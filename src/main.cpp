@@ -12,6 +12,7 @@
 #include <format>
 #include <print>
 #include <optional>
+#include <array>
 #include <set>
 #include <string_view>
 #include <utility>
@@ -48,6 +49,8 @@ struct Options {
     bool dump_state = false;
     int dump_every = 0;
     fs::path dump_vram;
+    fs::path harvest;
+    bool wander = false;
     fs::path load_sav, save_sav, load_state, save_state;
     fs::path record, replay;
     int scale = 4;
@@ -72,6 +75,8 @@ usage: ffa [options]
   --dump-state          print the native state view and cross-check it against OAM
   --dump-every <n>      also trace entity slots every n frames (implies --dump-state)
   --dump-vram <path>    write the 8 KiB of guest VRAM after the run
+  --harvest <path>      record every distinct room visited (map, coords, 80 metatiles)
+  --wander              drive the player around automatically, to visit rooms
   --record <path>       record every input to a replayable log
   --replay <path>       drive the game from a recorded log instead of the keyboard
   --scale <n>           window scale (default 4)
@@ -130,6 +135,8 @@ bool parse_args(int argc, char** argv, Options& o) {
         else if (a == "--headless") { o.headless = true; }
         else if (a == "--autopilot") { o.autopilot = true; o.headless = true; }
         else if (a == "--dump-state") { o.dump_state = true; }
+        else if (a == "--harvest") { const char* v = next("--harvest"); if (!v) return false; o.harvest = v; o.headless = true; }
+        else if (a == "--wander") { o.wander = true; }
         else if (a == "--dump-vram") { const char* v = next("--dump-vram"); if (!v) return false; o.dump_vram = v; }
         else if (a == "--dump-every") { const char* v = next("--dump-every"); if (!v) return false; o.dump_every = std::atoi(v); o.dump_state = true; }
         else if (a == "--record") { const char* v = next("--record"); if (!v) return false; o.record = v; }
@@ -301,6 +308,106 @@ void cross_check_against_oam(const ffa::game::Snapshot& s, std::span<const std::
     }
 }
 
+
+// Walks the player around so rooms can be collected without a human at the controls.
+//
+// Deliberately dumb: it picks a direction from a fixed pseudo-random sequence and holds it long
+// enough to cross a room boundary or step through a doorway. The goal is COVERAGE of whatever is
+// reachable, not a route — anything it fails to reach simply is not harvested, and the harvest
+// reports how many rooms it got so the shortfall is visible rather than assumed away.
+//
+// The sequence is a deterministic LCG keyed on the segment number, so a harvest run reproduces.
+void apply_wander(ffa::gb::Machine& m, int frame) {
+    using B = ffa::gb::Button;
+    static constexpr B kDirs[] = {B::kUp, B::kRight, B::kDown, B::kLeft};
+
+    // A lawnmower, not a random walk. Exits are single tiles on a room's edge, so a policy that
+    // changes direction randomly wanders off the door column and never comes back — measured: 150k
+    // frames of random walk left the player in the same one-room house it started in. Sweeping
+    // vertically while stepping sideways covers every column instead.
+    constexpr int kLong = 190;   // a full traversal of a room, with slack
+    constexpr int kStep = 22;    // roughly one tile sideways
+    constexpr int kGap = 14;
+
+    const int cycle = kLong + kGap + kStep + kGap;
+    const int n = frame / cycle;
+    const int phase = frame % cycle;
+
+    // Reverse the sweep every 8 columns, and reverse the sideways direction every 16, so the sweep
+    // eventually covers rooms in all four directions rather than drifting one way forever.
+    const B vertical = ((n / 8) % 2 == 0) ? B::kDown : B::kUp;
+    const B sideways = ((n / 16) % 2 == 0) ? B::kRight : B::kLeft;
+
+    B held = B::kA;  // sentinel: nothing
+    bool any = false;
+    if (phase < kLong) {
+        held = vertical;
+        any = true;
+    } else if (phase >= kLong + kGap && phase < kLong + kGap + kStep) {
+        held = sideways;
+        any = true;
+    }
+    for (const auto b : kDirs) m.set_button(b, any && b == held);
+    // Tap A in the gaps: doorways, chests, and any text a transition raises.
+    m.set_button(B::kA, phase == kLong + 4 || phase == cycle - 6);
+}
+
+// One line per distinct room seen: map, coords, then the 80 metatile indices. Text, because it gets
+// diffed against what the ROM decoder produces.
+class RoomHarvest {
+ public:
+    void observe(const ffa::game::Snapshot& s) {
+        const std::uint32_t key = static_cast<std::uint32_t>(s.room.map) << 16 |
+                                  static_cast<std::uint32_t>(s.room.x) << 8 | s.room.y;
+
+        // A room is only recorded once its identity AND its tiles have held still for several
+        // samples. Mid-transition the room registers already name the destination while wRoomTiles
+        // still holds the old grid, and a single sample there records a room that never existed —
+        // measured: map $00 room (0,0) captured that way matched the ROM at 28/80 while every
+        // settled room matched at 80/80.
+        if (s.room.scroll_direction != 0 || key != pending_key_ || s.room.tiles != pending_tiles_) {
+            pending_key_ = key;
+            pending_tiles_ = s.room.tiles;
+            stable_ = 0;
+            return;
+        }
+        if (++stable_ < kStableSamples) return;
+        if (!seen_.insert(key).second) return;
+        std::string line = std::format("{:02x} {:02x} {:02x}", s.room.map, s.room.x, s.room.y);
+        for (const auto v : s.room.tiles) line += std::format(" {:02x}", v);
+        rows_.push_back(std::move(line));
+    }
+
+    bool write(const fs::path& path, std::string& error) const {
+        if (rows_.empty()) {
+            error = "no rooms were observed — harvested NOTHING";
+            return false;
+        }
+        if (path.has_parent_path()) {
+            std::error_code ec;
+            fs::create_directories(path.parent_path(), ec);
+        }
+        std::ofstream out(path);
+        if (!out) {
+            error = std::format("cannot write {}", path.string());
+            return false;
+        }
+        out << "# map roomX roomY, then 80 metatile indices, as the GAME loaded them\n";
+        for (const auto& r : rows_) out << r << '\n';
+        return static_cast<bool>(out);
+    }
+
+    std::size_t count() const { return rows_.size(); }
+
+ private:
+    static constexpr int kStableSamples = 4;
+    std::set<std::uint32_t> seen_;
+    std::vector<std::string> rows_;
+    std::uint32_t pending_key_ = 0xFFFFFFFF;
+    std::array<std::uint8_t, ffa::game::kRoomW * ffa::game::kRoomH> pending_tiles_{};
+    int stable_ = 0;
+};
+
 // A scripted input sequence, so "does the game actually play?" is answerable without a human at the
 // controls.
 //
@@ -421,10 +528,11 @@ int main(int argc, char** argv) {
                        : opts.frames > 0     ? opts.frames
                        : replay              ? replay->last_frame() + 60
                                              : 600;
+    RoomHarvest harvest;
     ffa::game::StateView trace_view;
-    if (opts.dump_every > 0) {
+    if (opts.dump_every > 0 || !opts.harvest.empty()) {
         if (!have_syms || !trace_view.bind(syms, err)) {
-            lucent::error("state", "--dump-every needs the symbol table: {}", err);
+            lucent::error("state", "--dump-every/--harvest need the symbol table: {}", err);
             return 1;
         }
     }
@@ -432,12 +540,14 @@ int main(int argc, char** argv) {
     if (frames > 0) {
         for (int i = 0; i < frames; ++i) {
             if (replay) apply_replay(machine, *replay, i);
+            if (opts.wander) apply_wander(machine, i);
             apply_autopilot(machine, opts.autopilot, i);
             for (const auto& p : opts.presses) {
                 if (i == p.frame_down) machine.set_button(p.button, true);
                 if (i == p.frame_up) machine.set_button(p.button, false);
             }
             machine.run_frame();
+            if (!opts.harvest.empty() && i % 8 == 0) harvest.observe(trace_view.sample(machine));
             if (opts.dump_every > 0 && i % opts.dump_every == 0) {
                 const auto snap = trace_view.sample(machine);
                 lucent::Line line;
@@ -491,6 +601,15 @@ int main(int argc, char** argv) {
             return 1;
         }
         lucent::info("gb", "save state written to {}", opts.save_state.string());
+    }
+
+    if (!opts.harvest.empty()) {
+        if (!harvest.write(opts.harvest, err)) {
+            lucent::error("state", "{}", err);
+            return 1;
+        }
+        lucent::info("state", "harvested {} distinct room(s) -> {}", harvest.count(),
+                     opts.harvest.string());
     }
 
     if (!opts.dump_vram.empty()) {

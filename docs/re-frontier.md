@@ -81,7 +81,7 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 ### map-extract — Decode map headers, RLE room grids, metatiles + collision
 - status: re-partial
 - deps: disasm-gate
-- evidence: All 1100 rooms across all 16 maps decode without error (tools/extract/sweep.py). Verified against the running game for maps $00 and $01 (both RLE): 80/80 and 75/80 metatile indices identical to wRoomTiles, the latter with 5 tracked known divergences.
+- evidence: All 480 rooms of the 7 RLE maps decode. Verified against the running game two ways: scripts/check-extract.sh on recorded fixtures (maps $00, $01), and an automated wander-harvest from a save state that collected 8 distinct rooms across maps $00, $03, $07, $0e — of which every RLE room matched the ROM decode 80/80 exactly (7/7), the one template room being refused.
 - where: tools/extract/ffa_rom.py, tools/extract/dump_room.py, scripts/check-extract.sh
 - gap: Template-encoded maps (9 of 16) are REFUSED, not decoded — see step template-maps. Of the 7 RLE maps, all 480 rooms decode and maps $00, $01 and $07 are confirmed against the running game.
 - notes: 11-byte map headers (src/data/map/headers.asm), 6-byte metatiles (src/data/metatiles.asm)
@@ -116,7 +116,7 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 - evidence: 
 - where: 
 - gap: Maps $02-$06 and $08-$0d are refused. The first attempt — '+$1a to the table base, then dereference the room entry' from getRoomPointerTemplatedRoom (bank00:25d1) — scored 1/80 against map $03 room (0,0), where guessing the most common value scores 33/80. That reading of the code is wrong.
-- notes: LEAD: the first word at room_addr+4 (no $1a, no dereference) yields 59/80 for that room, with row 0 nearly exact — so the base RLE stream is reachable and the remaining ~21 cells are per-room overrides applied on top (loadRoomMetaTilesTemplated, bank00:255d, calls loadRoomMetaTilesRLE first and then patches). Ground truth available: scratch/saves/ffa.state is a house interior at scroll 0. Verify with tools/extract/check_extraction.py before believing any new reading.
+- notes: LEAD: the first word at room_addr+4 (no $1a, no dereference) yields 59/80 for map $03 room (0,0), row 0 nearly exact — base RLE stream reachable that way, remaining ~21 cells are per-room overrides (loadRoomMetaTilesTemplated, bank00:255d, calls loadRoomMetaTilesRLE then patches). GROUND TRUTH IS NOW SELF-SERVICE: ffa --load-state <state> --wander --harvest collects real room grids automatically; no hand-made fixture needed. The blocker is reaching more template rooms — the lawnmower found only one, so extend it to enter buildings.
 
 
 ## game
