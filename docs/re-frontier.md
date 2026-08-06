@@ -118,6 +118,14 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 - gap: One door in one room of 6 template rooms decodes wrong: map $04 room (4,0)'s SOUTH door gives ROM $42/$43 where the game has $52/$53 — i.e. door-value type 0 rather than type 1. The byte/slot mapping is NOT the cause: the current (byte=3-d, slot=3-d) scores 478/480 and every alternative is worse. LIKELY CAUSE: loadRoomMetaTilesTemplated takes a direction argument (objectReverseDirection); loadMap passes 0, but a room entered by SCROLLING passes a real direction, and the door walked through takes the 'open' branch instead of the value-table branch. Test by harvesting the same room entered by warping vs scrolling.
 - notes: The door-value base was pinned only by disassembling bank00:255d: PUSH DE/PUSH HL then POP DE/POP HL SWAPS them, so DE becomes the map table pointer and +2 lands on room_addr+6. The decompiled C left this ambiguous; the raw instructions settled it.
 
+### metatile-collision — Decode metatile terrain-type semantics
+- status: re-partial
+- deps: map-extract
+- evidence: Terrain type = metatile byte 5 & 7 (getRoomMetaTileAttributes bank00:16af returns *(u16*)(table+index*6+4); checkObjectTileCollisions bank00:18c0 masks & 0x700; checkTileCollision bank00:190f branches on & 7). Type 4 = solid, type 5 = walkable, corroborated by room shapes in map $01 room (4,7) and outdoor map $00.
+- where: 
+- gap: Only types 4 and 5 are identified. Types 0,1,2,3,6,7 map to distinct collision-bit sets (0x400, 0x200, 0x100, 0xc0, 0x30) whose meanings — water, stairs, damage, ledge? — are not decoded. The entity collision ORIGIN is also unknown; a 5-sample fit was rejected as noise.
+- notes: Type histograms: outdoor {0:1, 2:1, 4:60, 5:35, 6:2, 7:29}; indoor {0:34, 1:8, 3:1, 4:24, 5:39, 7:2}; caves {0:47, 1:1, 4:11, 5:59, 7:5}. Note the DX patch EDITS metatile tables (bank 08), so collision analysis must use the BASE ROM, not DX rooms.
+
 
 ## game
 
@@ -142,7 +150,7 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 
 ### metatile-heights — Height/material per metatile for 3D extrusion
 - status: todo
-- deps: map-extract, dx-palettes
+- deps: map-extract, dx-palettes, metatile-collision
 - evidence: 
 - where: 
 - gap: 
