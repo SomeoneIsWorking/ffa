@@ -59,7 +59,7 @@ def main() -> int:
                     )
                 except RomError:
                     err += 1
-                    continue
+                    continue  # template maps land here: refused, not silently approximated
                 ok += 1
                 cells += len(idx)
                 over += sum(1 for v in idx if v >= h.metatile_count)
@@ -80,9 +80,9 @@ def main() -> int:
         "map's metatile table"
     )
     print(
-        "NOTE: decoding without error is not the same as decoding CORRECTLY. Only maps a fixture "
-        "visits are verified against the running game — currently $00 and $01, both RLE. No "
-        "TEMPLATED map is verified."
+        "NOTE: errors here are mostly TEMPLATE maps, which are refused rather than approximated — "
+        "a decode attempt scored 1/80 against a real house interior (chance: 33/80). Of what does "
+        "decode, only maps a fixture visits are verified against the running game."
     )
     if args.fail_on_error and tot_err:
         return 1

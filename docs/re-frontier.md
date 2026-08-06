@@ -83,7 +83,7 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 - deps: disasm-gate
 - evidence: All 1100 rooms across all 16 maps decode without error (tools/extract/sweep.py). Verified against the running game for maps $00 and $01 (both RLE): 80/80 and 75/80 metatile indices identical to wRoomTiles, the latter with 5 tracked known divergences.
 - where: tools/extract/ffa_rom.py, tools/extract/dump_room.py, scripts/check-extract.sh
-- gap: NO TEMPLATED MAP IS VERIFIED. 9 of 16 maps use the template encoding; they now decode (room entry -> shared RLE stream, per bank00:255d) but no fixture visits one, so 'decodes without erroring' is all that is known. 1.8% of cells index past their map's metatile table, which is either something the game does or drift in this decoder — open until a templated map is visited.
+- gap: Template-encoded maps (9 of 16) are REFUSED, not decoded — see step template-maps. Of the 7 RLE maps, all 480 rooms decode and maps $00, $01 and $07 are confirmed against the running game.
 - notes: 11-byte map headers (src/data/map/headers.asm), 6-byte metatiles (src/data/metatiles.asm)
 
 ### gfx-extract — Decode tilesets, sprite sheets, metasprite tables
@@ -109,6 +109,14 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 - where: 
 - gap: 5 cells in map $01 room (4,7) differ between the ROM's static room data and wRoomTiles at runtime: a 2x2 north exit (0x0f/0x1f -> 0x6a) and one east-wall cell (0x49 -> 0x6c).
 - notes: Lead: doorMetatileLocation (bank00:221d) writes north (4,0)+(5,0), south (4,7)+(5,7), west (0,3)+(0,4), east (9,3)+(9,4). Two of map $01 room (4,7)'s five divergent cells ARE the north door pair. The other three — (4,1),(5,1),(9,5) — are not in that table, so a second mechanism is involved. loadRoomMetaTilesTemplated runs the door pass only for encoding 1, yet map $01 is encoding 0, so some other caller must reach it.
+
+### template-maps — Decode template-encoded room data (9 of 16 maps)
+- status: todo
+- deps: map-extract
+- evidence: 
+- where: 
+- gap: Maps $02-$06 and $08-$0d are refused. The first attempt — '+$1a to the table base, then dereference the room entry' from getRoomPointerTemplatedRoom (bank00:25d1) — scored 1/80 against map $03 room (0,0), where guessing the most common value scores 33/80. That reading of the code is wrong.
+- notes: LEAD: the first word at room_addr+4 (no $1a, no dereference) yields 59/80 for that room, with row 0 nearly exact — so the base RLE stream is reachable and the remaining ~21 cells are per-room overrides applied on top (loadRoomMetaTilesTemplated, bank00:255d, calls loadRoomMetaTilesRLE first and then patches). Ground truth available: scratch/saves/ffa.state is a house interior at scroll 0. Verify with tools/extract/check_extraction.py before believing any new reading.
 
 
 ## game

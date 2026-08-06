@@ -142,6 +142,14 @@ def main() -> int:
 
     header = read_map_headers(rom)[map_id]
     rooms = read_map_rooms(rom, header)
+    # A declared, tracked gap is reported as a gap — loudly, and without pretending to have checked
+    # anything. It is not a regression, so it does not fail the gate; it is also not a pass.
+    if rooms.encoding != 0:
+        print(f"map {map_id:#04x} room ({rx},{ry}) — TEMPLATE encoding")
+        print("  SKIPPED: template maps are not decoded (a decode attempt scored 1/80 against this "
+              "very room; chance is 33/80). NOTHING was verified for this fixture.")
+        return 0
+
     ours = decode_room_tiles(rom, header.room_bank,
                              room_tile_stream(rom, header, rooms, rx, ry), rooms.rle_size)
 

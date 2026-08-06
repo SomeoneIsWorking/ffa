@@ -155,10 +155,17 @@ def read_metatiles(rom: Rom, header: MapHeader) -> list[Metatile]:
     return out
 
 
-# Templated maps carry an extra 26-byte block between the 4-byte header and the room pointer table.
-# From getRoomPointerTemplatedRoom (bank00:25d1), which adds $1a to the table base where
-# getRoomPointerRLERoom (bank00:25f6) does not.
-TEMPLATE_TABLE_OFFSET = 0x1A
+# TEMPLATE MAPS ARE NOT DECODED. An earlier attempt read getRoomPointerTemplatedRoom (bank00:25d1)
+# as "+$1a to the table base, then dereference the room entry to reach a shared stream". Measured
+# against a real house interior (map $03 room (0,0)) that produced 1/80 correct metatiles — worse
+# than the 33/80 you get by guessing the most common value everywhere. It was wrong.
+#
+# What IS known, from the same measurement: the first word at room_addr+4 yields 59/80, with row 0
+# almost exact, so the base RLE stream is reachable that way and the remaining ~21 cells are the
+# per-room overrides the template applies on top. That is a lead, not a decoder.
+#
+# Until it reproduces a real room, read_map_rooms refuses these maps rather than returning a grid
+# that would look like a world and be fiction. See docs/re-frontier.md, step `template-maps`.
 
 
 @dataclass
@@ -192,7 +199,7 @@ def read_map_rooms(rom: Rom, header: MapHeader) -> MapRooms:
         raise RomError(f"map {header.index:#04x} reports RLE run length {rle_size}")
 
     rooms = MapRooms(encoding=encoding, rle_size=rle_size, width=width, height=height)
-    base = addr + 4 + (TEMPLATE_TABLE_OFFSET if encoding != 0 else 0)
+    base = addr + 4
     for i in range(width * height):
         entry = base + i * 4
         rooms.script_ptrs.append(rom.u16(bank, entry))
@@ -212,10 +219,12 @@ def room_tile_stream(rom: Rom, header: MapHeader, rooms: MapRooms, rx: int, ry: 
         raise RomError(
             f"room ({rx},{ry}) is outside map {header.index:#04x}'s {rooms.width}x{rooms.height} grid"
         )
-    entry = rooms.tile_ptrs[ry * rooms.width + rx]
-    if rooms.encoding == 0:
-        return entry
-    return rom.u16(header.room_bank, entry)
+    if rooms.encoding != 0:
+        raise RomError(
+            f"map {header.index:#04x} uses the template encoding, which is NOT decoded. A decode "
+            "attempt scored 1/80 against a real room (chance is 33/80), so no grid is returned."
+        )
+    return rooms.tile_ptrs[ry * rooms.width + rx]
 
 
 def decode_room_tiles(rom: Rom, bank: int, addr: int, rle_size: int) -> list[int]:
