@@ -33,7 +33,7 @@ trustworthiness in [`info/`](info/); past bugs and dead ends in [`issues/`](issu
 | Reference picture | ✅ | `src/gb/machine.cpp` | SameBoy's own output as RGBA8888 — the instrument for verifying extracted data and the state view, and the eventual "classic mode". |
 | Data extraction | ⬜ | _planned: tools/extract/_ | Maps, rooms (RLE), metatiles + collision, tilesets, metasprites, text, scripts. |
 | DX palettes | ⬜ | _planned: tools/extract/_ | Palette tables in the DX image are **not yet located** — real RE work, not a lookup. |
-| Game state view | ✅ | `src/game/state.cpp` | Binds 21 symbols; room grid, coords, doors, player stats and the entity table verified against real gameplay by `scripts/check-state.sh`. **Player is object slot 4** (ROM: `createPlayerObject` `ld C,$04`, collision `$c9`). Unverified: NPC/enemy slots and metasprite pointers — needs a fixture with enemies. |
+| Game state view | ✅ | `src/game/state.cpp` | Binds 21 symbols; room grid, coords, doors, player stats and the entity table verified against real gameplay by `scripts/check-state.sh`. **Player is object slot 4** (ROM: `createPlayerObject` `ld C,$04`, collision `$c9`). Entity table corroborated across 7 objects incl. 5 enemies. Unverified: struct bytes `0b-15`, and metasprite pointers are read but not yet resolved to graphics. |
 | Persistence | ✅ | `src/gb/machine.cpp` | Battery `.sav` (portable, 512 B for MBC2) and SameBoy save states. Round-trip verified; both refuse missing files loudly. |
 | Interactive shell | ✅ | `src/app/window.cpp`, `run.sh` | SDL3 window at integer scale, keyboard + gamepad, F5/F9 state, F2 screenshot. Draws the *reference* picture, not the diorama. |
 | Input recording | ✅ | `src/app/input_log.cpp` | Change-only text log; replay is deterministic (verified: identical screenshot hashes across runs). Rejects empty/unparsable/out-of-order logs. |
@@ -56,6 +56,9 @@ trustworthiness in [`info/`](info/); past bugs and dead ends in [`issues/`](issu
   (248,0) with their facing byte set, so "in use" ≠ "on screen".
   `00` facing (bit0 E, bit1 W, bit2 N, bit3 S; `$ff` unused) · `01` speed · `02` collision flags ·
   `04` Y · `05` X · `06-07` metasprite pointer · `08-09` shadow OAM address.
+- Input: the game's `updateJoypadInput` (bank02:4239) returns newly-pressed in **B** but leaves the
+  **held** state in **C**, and several callers use C — so dialogue advance is level-triggered. That
+  is authentic, not a port defect; see the issue catalog.
 - Coordinates: 8×8 tile, 16×16 metatile. Room height in tiles at `wRoomHeightInTiles`.
 - A room is **10×8 metatiles** = 160×128 px, exactly one screen. `wRoomTiles` is 80 bytes.
 - Name entry: `nameEntryInputOptions` (bank02) is a 9×9 grid; its last cell `<SPEL>` is a usable
@@ -71,6 +74,6 @@ trustworthiness in [`info/`](info/); past bugs and dead ends in [`issues/`](issu
 - **Guest machine / hooks / saves** → `src/gb/machine.cpp`
 - **Live world state** → `src/game/state.cpp:StateView::sample`
 - **Play the game** → `./run.sh`  ·  **replay a session** → `./run.sh --replay <log>`
-- **State-view gate** → `./scripts/check-state.sh` (replays `tests/fixtures/ingame.log`)
+- **State-view gate** → `./scripts/check-state.sh` (replays `tests/fixtures/*.log`, 2 fixtures)
 - **Symbol lookup** → `src/gb/symbols.cpp:SymbolTable::find`
 - **Registry CLIs** → `tools/info.py`, `tools/re_frontier.py`, `tools/catalog.py`, `tools/codemap.py`

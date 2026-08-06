@@ -437,7 +437,7 @@ int main(int argc, char** argv) {
             if (opts.dump_every > 0 && i % opts.dump_every == 0) {
                 const auto snap = trace_view.sample(machine);
                 lucent::Line line;
-                line.add("f{:<6} map ${:02x}({},{}) ", i, snap.room.map, snap.room.x, snap.room.y);
+                line.add("f{:<6} joy ${:02x} map ${:02x}({},{}) ", i, snap.joypad, snap.room.map, snap.room.x, snap.room.y);
                 for (const auto& e : snap.entities) {
                     if (!e.active()) continue;
                     line.add("[{}:{},{}] ", e.slot, e.x, e.y);

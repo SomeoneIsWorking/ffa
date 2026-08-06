@@ -88,6 +88,7 @@ struct PlayerStats {
 struct Snapshot {
     std::uint8_t main_state = 0;
     std::uint8_t main_state_flags = 0;
+    std::uint8_t joypad = 0;  // wJoypadInput: the buttons the GAME believes are held
     Room room;
     PlayerStats player;
     std::array<Entity, kEntitySlots> entities{};
@@ -120,7 +121,7 @@ class StateView {
     struct Bindings {
         std::uint16_t objects = 0, room_tiles = 0, map_number = 0, room_x = 0, room_y = 0;
         std::uint16_t door_states = 0, scroll_direction = 0;
-        std::uint16_t main_state = 0, main_state_flags = 0;
+        std::uint16_t main_state = 0, main_state_flags = 0, joypad = 0;
         std::uint16_t hp_low = 0, hp_high = 0, max_hp_low = 0, max_hp_high = 0;
         std::uint16_t mana_low = 0, mana_high = 0, max_mana_low = 0, max_mana_high = 0;
         std::uint16_t level = 0, stamina = 0, power = 0, wisdom = 0;

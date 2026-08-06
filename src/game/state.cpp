@@ -69,6 +69,7 @@ bool StateView::bind(const gb::SymbolTable& symbols, std::string& error) {
     need(b_.scroll_direction, "wScrollDirection");
     need(b_.main_state, "wMainGameState");
     need(b_.main_state_flags, "wMainGameStateFlags");
+    need(b_.joypad, "wJoypadInput");
     need(b_.hp_low, "wHPLow");
     need(b_.hp_high, "wHPHigh");
     need(b_.max_hp_low, "wMaxHPLow");
@@ -121,6 +122,7 @@ Snapshot StateView::sample(const gb::Machine& machine) const {
 
     s.main_state = at(b_.main_state);
     s.main_state_flags = at(b_.main_state_flags);
+    s.joypad = at(b_.joypad);
 
     s.room.map = at(b_.map_number);
     s.room.x = at(b_.room_x);

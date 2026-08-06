@@ -108,10 +108,10 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 ### state-view — Read player/entities/room from WRAM by symbol
 - status: re-verified
 - deps: sm83-core, symbol-table
-- evidence: scripts/check-state.sh replays a recorded play session (tests/fixtures/ingame.log) on the real ROM and asserts the state view against the running game: map $01 room (4,7), HP 19/19, player = slot 4 with collision $c9, and the OAM cross-check matching 1/1 on-screen entity within 16px. Player slot confirmed from the ROM independently: createPlayerObject (bank01:5090) does 'ld C,$04' and creates with C=$c9. Gate validated against BOTH classes — exits 1 with 'VERIFIED NOTHING' when the ROM is absent, and fails loudly when the fixture is truncated so the replay diverges.
+- evidence: scripts/check-state.sh replays two recorded sessions on the real ROM and asserts the state view against the running game. Fixture 1 (interior, map $01 room 4,7): 1 on-screen entity, 1/1 matched vs OAM. Fixture 2 (outdoors, map $00 room 6,6, HP 10/19): SIX on-screen entities — player plus five enemies in slots 7-11 (collision $91, speed 2) — 6/6 matched within 16px. Player slot 4 confirmed from the ROM (createPlayerObject 'ld C,$04', collision $c9). Gate refuses when the ROM is absent and when a fixture is truncated, and guards against a vacuous 0-on-screen pass.
 - where: src/game/state.cpp, scripts/check-state.sh, tests/fixtures/ingame.log
-- gap: Verified on ONE room with ONE on-screen entity (the player). NPC/enemy slots, the metasprite pointer and the collision-flag meanings are still only read, not corroborated — they need a fixture with enemies in the room.
-- notes: Corrected here: the player is slot 4, NOT slot 0. The earlier assumption came from reading the struct comment rather than the code.
+- gap: 
+- notes: Entity struct offsets (facing/speed/collision/Y/X/metasprite) now corroborated across 7 distinct objects of 3 kinds. Still unread: bytes 0b-15 of the struct, and the metasprite pointer is captured but not yet resolved to graphics (needs gfx-extract).
 
 ### native-overrides — Symbol-keyed native overrides (smooth movement, continuous camera)
 - status: todo
