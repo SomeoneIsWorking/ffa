@@ -81,9 +81,9 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 ### map-extract — Decode map headers, RLE room grids, metatiles + collision
 - status: re-verified
 - deps: disasm-gate
-- evidence: All 1100 rooms in all 16 maps decode. Every room harvested from the running game matches exactly — 15/15 rooms, 1200/1200 cells, covering both RLE and template encodings across maps $00, $02, $03, $04, $07, $0e.
+- evidence: All 1100 rooms in all 16 maps decode. Verified against 34 rooms captured from human play across seven maps and BOTH encodings (29 RLE, 5 template, including a cave): 2717/2720 cells, 32/34 rooms exact. The DX patch touches no records in banks 05-07, so DX-harvested rooms are valid ground truth for the base-ROM decoder.
 - where: tools/extract/ffa_rom.py, tools/extract/dump_room.py, scripts/check-extract.sh
-- gap: 1085 of 1100 rooms are decoded but unchecked, simply because no harvest has visited them. 1.2% of cells index past their map's metatile table into the next tileset's — still unexplained.
+- gap: Two rooms remain imperfect, both long-known: map $01 (4,7) cell (9,5) — unexplained runtime overlay — and map $04 (4,0)'s south door, where a room entered by scrolling appears to take a different door path. 1066 rooms decode but are unvisited.
 - notes: 11-byte map headers (src/data/map/headers.asm), 6-byte metatiles (src/data/metatiles.asm)
 
 ### gfx-extract — Decode tilesets, sprite sheets, metasprite tables
@@ -146,7 +146,7 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 - evidence: 
 - where: 
 - gap: 
-- notes: Colour half is now solvable: metatile -> BG palette -> RGB, via tools/extract/metatile_colours.py (verified, 15/15 metatiles, 0 conflicts on DX map $04). The harvester records a per-cell palette index alongside the metatile grid on CGB runs, so a wander builds the table. HEIGHT/material is still unstarted and is the remaining half.
+- notes: Colour half is solved and now has coverage: 127 metatile->palette assignments across seven maps from 13 settled rooms, only 6 contextual (one metatile under more than one palette). tools/extract/metatile_colours.py does the join; the harvester records per-cell palettes on any CGB run. HEIGHT/material remains unstarted and is the whole remaining half.
 
 ### hd2d-render — SDL3 GPU diorama renderer
 - status: todo
