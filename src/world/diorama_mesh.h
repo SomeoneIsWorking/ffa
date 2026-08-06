@@ -1,11 +1,13 @@
 // Turns a room into 3D geometry for the diorama.
 //
-// A room is 10x8 metatiles, each 16x16 px, and the diorama places one unit cube per metatile so the
-// world is 10x8 units with height in the same unit. Height comes from PASSABILITY for now — a cell
-// a land object cannot enter is a raised block — which is honest but crude: it makes a tree, a wall
-// and a cliff the same shape. Hand-authored per-metatile heights are the planned replacement
-// (docs/re-frontier.md, step `metatile-heights`); until they exist the renderer must not pretend
-// otherwise, so the source of every height is recorded per cell.
+// A room is 10x8 metatiles, each 16x16 px, and the diorama places one box per metatile so the world
+// is 10x8 units with height in the same unit. Height comes from the ROM's own passability flags:
+// walkable is flat, water is recessed, and a blocked cell is LOW or TALL depending on whether a
+// flying object may pass over it — the game's own distinction between furniture and a wall.
+//
+// That is two levels, not a shape. Within a level a tree and a cliff are still the same box, so
+// per-metatile heights remain the planned refinement (docs/re-frontier.md, step
+// `metatile-heights`) and the source of every height is recorded per cell.
 #pragma once
 
 #include <cstdint>
@@ -24,7 +26,18 @@ struct Vertex {
     float nx, ny, nz;
     float u, v;        // into the BG tile atlas (colour INDICES, not colours)
     float palette;     // which of the 8 BG palettes this tile uses
-    float shade;       // face darkening: 1 on top faces, less on sides
+    float shade;       // face darkening: 1 on top faces, less on sides; also carries ambient
+                       // occlusion on floor vertices that touch a raised cell
+    // Negative on a top face, which is TEXTURED. On a side face it is the height fraction, 1 at
+    // the top edge and 0 at the base, and the face is drawn as a flat gradient between the cell
+    // palette's two darkest colours instead.
+    //
+    // Sides are not textured because a Game Boy metatile is drawn from ABOVE: it has no vertical
+    // face to sample. Painting its top-down artwork onto a wall produced meaningless diagonal
+    // streaks across the whole bottom of the frame. The gradient keeps each material's own hue —
+    // purple rock stays purple, grey stone stays grey — without inventing artwork that does not
+    // exist in the ROM.
+    float side;
 };
 
 // What the game is actually drawing in a cell's four 8x8 quadrants.
@@ -48,7 +61,8 @@ struct CellArt {
 enum class HeightSource : std::uint8_t {
     kFloor,        // land-passable: flat
     kWaterSurface, // water-passable but not land: slightly recessed
-    kBlockedGuess, // not passable: raised. A GUESS at shape, not authored data.
+    kLowObstacle,  // blocks land but not air: furniture, rocks, bushes. From the ROM's air mask.
+    kTallBlock,    // blocks land AND air: walls, trees, cliffs. From the ROM's air mask.
 };
 
 struct CellInfo {
@@ -61,12 +75,13 @@ struct RoomMesh {
     std::vector<Vertex> vertices;
     std::array<CellInfo, kRoomW * kRoomH> cells{};
 
-    // How many cells got their height from a guess rather than authored data. Printed by the
-    // renderer so a diorama built almost entirely of guesses cannot look like a finished one.
-    int guessed_cells() const {
+    // Cells whose height came from the ROM's passability flags rather than a per-metatile shape.
+    // Printed by the renderer, because two levels is still not a shape: within each level a tree
+    // and a cliff, or a table and a pot, are the same box.
+    int classed_cells() const {
         int n = 0;
         for (const auto& c : cells) {
-            if (c.source == HeightSource::kBlockedGuess) ++n;
+            if (c.source == HeightSource::kLowObstacle || c.source == HeightSource::kTallBlock) ++n;
         }
         return n;
     }
@@ -96,7 +111,8 @@ struct SpriteVertex {
 };
 
 struct SpriteBatch {
-    std::vector<SpriteVertex> vertices;
+    std::vector<SpriteVertex> vertices;   // contact shadows first, then the characters
+    int shadow_vertices = 0;
     int quads = 0;
     int oam_entries_seen = 0;   // how many were visible; quads may differ if any were rejected
 };

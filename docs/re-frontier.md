@@ -154,14 +154,14 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 - evidence: 
 - where: 
 - gap: 
-- notes: Colour half is solved and now has coverage: 127 metatile->palette assignments across seven maps from 13 settled rooms, only 6 contextual (one metatile under more than one palette). tools/extract/metatile_colours.py does the join; the harvester records per-cell palettes on any CGB run. HEIGHT/material remains unstarted and is the whole remaining half.
+- notes: Colour half is solved and now has coverage: 127 metatile->palette assignments across seven maps from 13 settled rooms, only 6 contextual (one metatile under more than one palette). tools/extract/metatile_colours.py does the join; the harvester records per-cell palettes on any CGB run. HEIGHT now has a ROM-derived FIRST LEVEL: the air mask separates low obstacles (furniture, rocks, bushes) from tall ones (walls, trees, cliffs), verified on two harvested rooms (claim C021). What remains is per-metatile shape and material within each class.
 
 ### hd2d-render — SDL3 GPU diorama renderer
 - status: re-partial
 - deps: state-view, metatile-heights, gfx-extract
 - evidence: Draws a room as real 3D through SDL_GPU/Vulkan — perspective camera, one extruded box per metatile textured with the game's own tile art — with characters as camera-facing billboards from live OAM+VRAM. Terrain art, palette, VRAM bank and flips are read from the LIVE BG TILEMAP, because ROM metatile tile numbers index a per-map graphics set the game allocates into VRAM slots on first use (claim C020). Verified against the game's own frame for the same instant: the DX cave room (map $0d, room (0,5)) and the DMG interior (map $03, room (0,0)) render the same walls, rocks, furniture and characters in the same places. Runs LIVE IN THE WINDOW on TAB (--view diorama), rebuilt from the machine every frame. Also renders offscreen with readback, so frames stay verifiable headlessly (--diorama out.png).
 - where: src/render/diorama.cpp, src/world/diorama_mesh.cpp, src/world/rom_data.cpp, src/render/shaders/
-- gap: Heights are still a passability GUESS — a cell a land object cannot enter becomes a uniform block, so trees, walls, furniture and cliffs share one shape; every render prints the count. This is now the single biggest visual defect. No shadows, no ambient occlusion, no DOF/bloom/tilt-shift. A character built from several OAM entries is still several billboards rather than one image. Nothing is drawn while the BG is scrolled (SCX/SCY nonzero), i.e. during room transitions — the renderer says so rather than guessing.
+- gap: Heights are TWO LEVELS from the ROM's air mask (claim C021), not per-metatile shapes — within a level a tree and a cliff, or a table and a pot, are still the same box; every render prints the count. Side faces are a palette gradient, not artwork, because a top-down metatile has no vertical face to sample. Ambient occlusion and character contact shadows are in; no DOF, bloom or tilt-shift. A character built from several OAM entries is still several billboards rather than one image. Nothing is drawn while the BG is scrolled (SCX/SCY nonzero), i.e. during room transitions — the renderer says so rather than guessing.
 - notes: 
 
 

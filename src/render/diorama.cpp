@@ -175,12 +175,13 @@ bool Diorama::create_pipeline(std::string& error) {
     vb.pitch = sizeof(world::Vertex);
     vb.input_rate = SDL_GPU_VERTEXINPUTRATE_VERTEX;
 
-    SDL_GPUVertexAttribute attrs[5]{};
+    SDL_GPUVertexAttribute attrs[6]{};
     attrs[0] = {0, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT3, 0};
     attrs[1] = {1, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT3, sizeof(float) * 3};
     attrs[2] = {2, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT2, sizeof(float) * 6};
     attrs[3] = {3, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT, sizeof(float) * 8};
     attrs[4] = {4, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT, sizeof(float) * 9};
+    attrs[5] = {5, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT, sizeof(float) * 10};
 
     SDL_GPUColorTargetDescription colour{};
     colour.format = SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM;
@@ -192,7 +193,7 @@ bool Diorama::create_pipeline(std::string& error) {
     pi.vertex_input_state.vertex_buffer_descriptions = &vb;
     pi.vertex_input_state.num_vertex_buffers = 1;
     pi.vertex_input_state.vertex_attributes = attrs;
-    pi.vertex_input_state.num_vertex_attributes = 5;
+    pi.vertex_input_state.num_vertex_attributes = 6;
     pi.rasterizer_state.fill_mode = SDL_GPU_FILLMODE_FILL;
     pi.rasterizer_state.cull_mode = SDL_GPU_CULLMODE_NONE;
     pi.depth_stencil_state.enable_depth_test = true;
@@ -249,6 +250,16 @@ bool Diorama::create_sprite_pipeline(std::string& error) {
 
     SDL_GPUColorTargetDescription colour{};
     colour.format = SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM;
+    // Contact shadows are the only translucent thing drawn; characters output alpha 1.
+    colour.blend_state.enable_blend = true;
+    colour.blend_state.src_color_blendfactor = SDL_GPU_BLENDFACTOR_SRC_ALPHA;
+    colour.blend_state.dst_color_blendfactor = SDL_GPU_BLENDFACTOR_ONE_MINUS_SRC_ALPHA;
+    colour.blend_state.color_blend_op = SDL_GPU_BLENDOP_ADD;
+    // Keep the target's alpha at 1: it is read back straight into a PNG, and letting a shadow's
+    // 0.42 alpha through made the shadow render as a pale patch instead of a dark one.
+    colour.blend_state.src_alpha_blendfactor = SDL_GPU_BLENDFACTOR_ZERO;
+    colour.blend_state.dst_alpha_blendfactor = SDL_GPU_BLENDFACTOR_ONE;
+    colour.blend_state.alpha_blend_op = SDL_GPU_BLENDOP_ADD;
 
     SDL_GPUGraphicsPipelineCreateInfo pi{};
     pi.vertex_shader = vertex;

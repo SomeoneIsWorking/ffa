@@ -33,7 +33,7 @@ struct Camera {
     float pitch_degrees = 52.0f;
     // Framed so a whole 10x8 room fits with margin: at this pitch the room is foreshortened, so the
     // distance is set from the room's diagonal rather than its width.
-    float distance = 17.5f;
+    float distance = 15.4f;
     float fov_degrees = 40.0f;
     float target_x = world::kRoomW * 0.5f;
     float target_z = world::kRoomH * 0.5f;

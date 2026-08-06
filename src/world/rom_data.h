@@ -40,6 +40,18 @@ struct Metatile {
     bool passable(std::uint16_t mask) const { return (word() & mask) != 0; }
     bool walkable() const { return passable(kMaskLand); }
     bool swimmable() const { return passable(kMaskWater); }
+    bool flyable() const { return passable(kMaskAir); }
+
+    // Whether a cell a land object cannot enter is a LOW obstacle or a TALL one. The game already
+    // distinguishes them: a flying object passes over furniture, rocks and bushes but not over
+    // walls, trees and cliffs, and that is the air mask. Checked against the running game — in the
+    // house on map $03 every cell of the outer wall blocks air while the bed, table, pots, counter
+    // and chairs do not; in the cave on map $0d the wall blocks air and the rocks do not.
+    //
+    // This is a real ROM flag, not authored data. It gives the diorama two heights instead of one,
+    // which is why a table no longer stands as tall as the wall behind it — but it is still not a
+    // per-metatile SHAPE, so a tree and a cliff remain the same box.
+    bool low_obstacle() const { return !walkable() && flyable(); }
 };
 
 struct MapHeader {

@@ -929,10 +929,11 @@ int main(int argc, char** argv) {
         // renderer pointed somewhere empty. Say what came out.
         report_picture_named("diorama", diorama.pixels());
         lucent::info("render",
-                     "diorama of map ${:02x} room ({},{}) -> {}  ({} of {} cells raised from a "
-                     "passability GUESS, not authored heights; {} sprite quads)",
+                     "diorama of map ${:02x} room ({},{}) -> {}  ({} of {} cells raised from the "
+                     "ROM's passability flags — two LEVELS, not per-metatile shapes; {} sprite "
+                     "quads)",
                      scene.room.map, scene.room.x, scene.room.y, opts.diorama.string(),
-                     scene.mesh.guessed_cells(), ffa::world::kRoomW * ffa::world::kRoomH,
+                     scene.mesh.classed_cells(), ffa::world::kRoomW * ffa::world::kRoomH,
                      scene.sprites.quads);
     }
 
