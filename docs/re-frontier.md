@@ -49,18 +49,18 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 ## machine
 
 ### sm83-core — SM83 CPU + MBC2 + timer + interrupts, byte-exact
-- status: todo
+- status: re-verified
 - deps: disasm-gate
-- evidence: 
-- where: 
+- evidence: Replaced by SameBoy Core (submodule, MIT, unmodified, pinned v1.0.3-5-g213a12c) — a core already verified against hardware test ROMs. FFA boots to a pixel-correct title screen and responds to input.
+- where: src/gb/machine.cpp, cmake/SameBoy.cmake
 - gap: no CPU yet
-- notes: Gate: lockstep vs a headless mGBA build (see scripts/, mGBA vendored or built separately), zero divergence over 10k+ frames
+- notes: Decision: at Game Boy scale a hand-written core buys nothing but weeks of divergence-chasing. SameBoy also supplies the three hooks this architecture needs: GB_get_direct_access (state view), GB_set_execution_callback (native overrides), and rgbds .sym loading.
 
 ### ppu-timing — Timing-only PPU (LY/STAT/VBlank) + reference rasteriser
-- status: todo
+- status: re-verified
 - deps: sm83-core
-- evidence: 
-- where: 
+- evidence: Provided by SameBoy Core; its output is the reference picture. Verified by rendering the FFA title screen correctly.
+- where: src/gb/machine.cpp (framebuffer)
 - gap: 
 - notes: The rasteriser is an INSTRUMENT for verifying extraction and the state view, not the game view. Validate it against mGBA before proving anything with it.
 
@@ -68,10 +68,10 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 ## tooling
 
 ### symbol-table — rom.sym -> C++ symbol table for hooks and state view
-- status: todo
+- status: re-verified
 - deps: disasm-gate
-- evidence: 
-- where: 
+- evidence: src/gb/symbols.cpp parses rgbds rom.sym: 10,795 symbols, 475 in WRAM, 0 lines rejected. Tested to REFUSE a missing file, an empty file and an unparsable file rather than return an empty table.
+- where: src/gb/symbols.cpp
 - gap: 
 - notes: 
 

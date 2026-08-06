@@ -7,10 +7,15 @@ Legend: ✅ done (verified on real data) · 🟡 partial (documented gap) · �
 
 ## What this project is
 
-An embedded SM83 core runs the player's real ROM, so game logic is byte-exact. The renderer does
-not read Game Boy video memory — it reads *semantic* state (room, metatiles, the 20 entity slots)
-from known WRAM addresses and draws a 3D HD-2D diorama from data extracted out of the ROM. Native
-C++ then replaces original routines one at a time through a symbol-keyed hook table.
+SameBoy's core runs the player's real ROM, so game logic is byte-exact. The renderer does not read
+Game Boy video memory — it reads *semantic* state (room, metatiles, the 20 entity slots) from known
+WRAM addresses and draws a 3D HD-2D diorama from data extracted out of the ROM. Native C++ then
+replaces original routines one at a time through a symbol-keyed hook table.
+
+The guest core is SameBoy (submodule, MIT, **unmodified**). It is not a placeholder: at Game Boy
+scale a hand-written core buys no performance, only weeks of divergence-chasing, and SameBoy happens
+to expose exactly the three hooks this design needs — `GB_get_direct_access` (state view),
+`GB_set_execution_callback` (native overrides) and rgbds `.sym` loading.
 
 Ordered RE progress lives in [`re-frontier.md`](re-frontier.md); proven facts and tool
 trustworthiness in [`info/`](info/); past bugs and dead ends in [`issues/`](issues/).
@@ -21,10 +26,11 @@ trustworthiness in [`info/`](info/); past bugs and dead ends in [`issues/`](issu
 |---|---|---|---|
 | ROM provisioning | ✅ | `src/core/rom_source.cpp` | Finds base ROM + optional DX patch via `--rom`/env/dotenv/drop-in, verifies SHA-1, applies the IPS in memory. Every failure enumerates all locations searched. |
 | SHA-1 / IPS | ✅ | `src/core/sha1.cpp`, `src/core/ips.cpp` | Both tested against published vectors and against inputs that MUST be rejected. |
+| PNG writer | ✅ | `src/core/png.cpp` | Dependency-free (stored deflate). For screenshots and extraction dumps. |
 | Disassembly gate | ✅ | `scripts/build-rom.sh` | Reassembles the submodule and proves byte-equality with the player's ROM; emits `rom.sym` (10,795 symbols). Validated in both directions. |
-| Symbol table | ⬜ | _planned: tools/symbols/_ | `rom.sym` → C++ table for hooks and the state view. |
-| SM83 machine | ⬜ | _planned: src/sm83/_ | CPU, MBC2 + 512×4-bit save RAM, timer, joypad, interrupts, timing-only PPU. Gate: lockstep vs headless mGBA. |
-| Reference rasteriser | ⬜ | _planned: src/sm83/_ | An *instrument* for verifying extraction and the state view, plus "classic mode". Must be validated against mGBA before anything is proven with it. |
+| Symbol table | ✅ | `src/gb/symbols.cpp` | Parses rgbds `rom.sym`: 10,795 symbols, 475 in WRAM. Refuses a missing/empty/unparsable file rather than returning an empty table. |
+| Guest machine | ✅ | `src/gb/machine.cpp` | SameBoy Core wrapped behind run_frame / memory views / execute hook. Boots FFA to a pixel-correct title screen. Boot ROM is SameBoy's own MIT one, assembled from source at build time and embedded. |
+| Reference picture | ✅ | `src/gb/machine.cpp` | SameBoy's own output as RGBA8888 — the instrument for verifying extracted data and the state view, and the eventual "classic mode". |
 | Data extraction | ⬜ | _planned: tools/extract/_ | Maps, rooms (RLE), metatiles + collision, tilesets, metasprites, text, scripts. |
 | DX palettes | ⬜ | _planned: tools/extract/_ | Palette tables in the DX image are **not yet located** — real RE work, not a lookup. |
 | Game state view | ⬜ | _planned: src/game/_ | Player, 20 entity slots, room/map read from WRAM by symbol. |
@@ -54,4 +60,6 @@ trustworthiness in [`info/`](info/); past bugs and dead ends in [`issues/`](issu
 - **Symbol addresses** → `third_party/FFA-Disassembly/rom.sym` (built, not committed)
 - **WRAM layout** → `third_party/FFA-Disassembly/src/memory.asm` (387 named symbols)
 - **Map/room data** → `third_party/FFA-Disassembly/src/data/map/`
+- **Guest machine / hooks** → `src/gb/machine.cpp`
+- **Symbol lookup** → `src/gb/symbols.cpp:SymbolTable::find`
 - **Registry CLIs** → `tools/info.py`, `tools/re_frontier.py`, `tools/catalog.py`, `tools/codemap.py`

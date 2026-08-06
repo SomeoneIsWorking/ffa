@@ -31,8 +31,10 @@ decoded with addresses that would silently be wrong for it.
 
 ## How it works
 
-The original game logic is not reimplemented and not guessed at. An embedded SM83 core runs your
-real ROM, so combat, AI, scripting and physics are byte-exact from the first frame. The renderer
+The original game logic is not reimplemented and not guessed at. [SameBoy](https://github.com/LIJI32/SameBoy)'s
+core (vendored unmodified) runs your real ROM, so combat, AI, scripting and physics are byte-exact
+from the first frame. Its boot ROM is SameBoy's own MIT one, assembled from source during the build
+— no Nintendo boot ROM is used or needed. The renderer
 does not read the Game Boy's video memory — it reads *semantic* world state (which room, which
 metatile, where each of the 20 entity slots is) directly from known WRAM addresses, and draws a 3D
 diorama from data extracted out of your ROM.
@@ -51,13 +53,14 @@ trusted.
 | Path | Role |
 | --- | --- |
 | `src/core/` | ROM provisioning, config, logging |
-| `src/sm83/` | CPU, MBC2 mapper, timers, interrupts, timing-only PPU |
+| `src/gb/` | the guest machine (SameBoy Core) and the ROM symbol table |
 | `src/hooks/` | symbol-keyed native override registry |
 | `src/game/` | native view of live game state, read from WRAM by symbol |
 | `src/world/` | extracted maps, metatiles, heights, materials |
 | `src/render/` | SDL3 GPU diorama renderer |
 | `tools/` | ROM extraction, symbol generation, metatile authoring |
 | `third_party/FFA-Disassembly/` | submodule — the address/symbol ground truth |
+| `third_party/SameBoy/` | submodule — the guest core (MIT, unmodified) |
 | `docs/` | codemap, claims/instruments registry, issue catalog, RE frontier |
 
 ## Diagnostics
@@ -75,9 +78,14 @@ FFA_LUCENT_LOG_FILE=scratch/logs/ffa.log ./build/ffa
 ./scripts/build-rom.sh     # foundation gate: disassembly rebuilds your exact ROM
 cmake --build build && ctest --test-dir build
 ./build/ffa --selftest
+
+# boot the real game headless and dump what it drew
+./build/ffa --headless --frames 600 --screenshot scratch/screenshots/title.png
 ```
 
 ## Licence
 
-The code in this repository is MIT. It contains no Square Enix material. *Final Fantasy Adventure*
+The code in this repository is MIT, as are both vendored submodules
+([SameBoy](https://github.com/LIJI32/SameBoy), Expat licence) and the boot ROM built from SameBoy's
+sources. It contains no Square Enix material. *Final Fantasy Adventure*
 and *Seiken Densetsu* are trademarks of their respective owners; this project is unaffiliated.

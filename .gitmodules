@@ -1,3 +1,6 @@
 [submodule "third_party/FFA-Disassembly"]
 	path = third_party/FFA-Disassembly
 	url = https://github.com/daid/FFA-Disassembly.git
+[submodule "third_party/SameBoy"]
+	path = third_party/SameBoy
+	url = https://github.com/LIJI32/SameBoy.git
