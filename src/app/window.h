@@ -7,6 +7,7 @@
 #pragma once
 
 #include <cstdint>
+#include <functional>
 #include <filesystem>
 #include <string>
 
@@ -40,9 +41,14 @@ class Window {
 
     bool open(const std::string& title, const WindowOptions& opts, std::string& error);
 
+    // Called after every emulated frame. This is how a human playing can feed the same data
+    // collection a headless run does — a person finds a room's exit in seconds where an automated
+    // sweep can comb an interior for 60,000 frames and never leave it.
+    using FrameHook = std::function<void(int frame)>;
+
     // Runs until the user quits. `replay`, when non-null, drives the buttons instead of the
     // keyboard, so a recorded session reproduces exactly.
-    void run(gb::Machine& machine, const InputLog* replay);
+    void run(gb::Machine& machine, const InputLog* replay, const FrameHook& on_frame = {});
 
     const InputLog& recorded() const { return recorded_; }
 

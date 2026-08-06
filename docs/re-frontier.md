@@ -146,7 +146,7 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 - evidence: 
 - where: 
 - gap: 
-- notes: ~600 entries across 5 tilesets. Auto-derive from collision byte then hand-author. Unauthored metatiles render in a loud debug colour, never a silent default.
+- notes: Colour half is now solvable: metatile -> BG palette -> RGB, via tools/extract/metatile_colours.py (verified, 15/15 metatiles, 0 conflicts on DX map $04). The harvester records a per-cell palette index alongside the metatile grid on CGB runs, so a wander builds the table. HEIGHT/material is still unstarted and is the remaining half.
 
 ### hd2d-render — SDL3 GPU diorama renderer
 - status: todo

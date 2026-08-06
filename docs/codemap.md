@@ -99,7 +99,8 @@ OAM already holds the answer the game computed.
 - **Coverage sweep** → `tools/extract/sweep.py` (all 1100 rooms)
 - **Decompile SM83 to C** → `./scripts/ghidra-decomp.sh <hex-addr>...` → `build/decomp/`
   (one-time: `./scripts/ghidra-setup-sm83.sh` — Ghidra ships no SM83, and Z80 is NOT a substitute)
-- **Harvest ground truth** → `ffa --load-state <s> --wander --harvest <out>` (no hand-made fixture needed)
+- **Harvest ground truth** → `./scripts/explore.sh [--dx]` (play; rooms + palettes recorded as you go)
+  or headless: `ffa --load-state <s> --wander --harvest <out>`
 - **Character sprites** → `--dump-oam`/`--dump-vram` then `tools/extract/compose_sprites.py`
 - **DX colour** → `--dx --dump-palettes`  ·  **isolate CGB faults** → `--cgb` on the base ROM
 - **Symbol lookup** → `src/gb/symbols.cpp:SymbolTable::find`

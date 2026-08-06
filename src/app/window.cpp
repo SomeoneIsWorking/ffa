@@ -125,7 +125,7 @@ void Window::take_screenshot(const gb::Machine& machine) {
         lucent::error("app", "screenshot: {}", err);
 }
 
-void Window::run(gb::Machine& machine, const InputLog* replay) {
+void Window::run(gb::Machine& machine, const InputLog* replay, const FrameHook& on_frame) {
     lucent::info("app",
                  "controls: arrows/WASD move · Z or Enter = A · X or Backspace = B · "
                  "Space or LShift = Start · Tab or RShift = Select");
@@ -187,6 +187,7 @@ void Window::run(gb::Machine& machine, const InputLog* replay) {
             recorded_.record(frame_, mask);
             apply(machine, mask);
             machine.run_frame();
+            if (on_frame) on_frame(frame_);
             ++frame_;
         }
         present(machine);

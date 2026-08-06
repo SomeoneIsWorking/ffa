@@ -85,7 +85,8 @@ usage: ffa [options]
   --dx                  run the DX colour image (CGB) instead of the base ROM
   --cgb                 run as a CGB even for the base ROM (isolates CGB problems)
   --dump-palettes <p>   write the CGB palette RAM as text (needs --dx)
-  --harvest <path>      record every distinct room visited (map, coords, 80 metatiles)
+  --harvest <path>      record every distinct room visited (map, coords, 80 metatiles,
+                        and on CGB the per-cell palette). Works while you play, too.
   --wander              drive the player around automatically, to visit rooms
   --wander-seed <n>     vary the sweep; different seeds explore differently
   --record <path>       record every input to a replayable log
@@ -146,7 +147,7 @@ bool parse_args(int argc, char** argv, Options& o) {
         else if (a == "--headless") { o.headless = true; }
         else if (a == "--autopilot") { o.autopilot = true; o.headless = true; }
         else if (a == "--dump-state") { o.dump_state = true; }
-        else if (a == "--harvest") { const char* v = next("--harvest"); if (!v) return false; o.harvest = v; o.headless = true; }
+        else if (a == "--harvest") { const char* v = next("--harvest"); if (!v) return false; o.harvest = v; }
         else if (a == "--wander") { o.wander = true; }
         else if (a == "--wander-seed") { const char* v = next("--wander-seed"); if (!v) return false; o.wander_seed = std::atoi(v); o.wander = true; }
         else if (a == "--dx") { o.use_dx = true; }
@@ -337,26 +338,34 @@ void apply_wander(ffa::gb::Machine& m, int frame, int seed) {
     using B = ffa::gb::Button;
     static constexpr B kDirs[] = {B::kUp, B::kRight, B::kDown, B::kLeft};
 
-    // A lawnmower, not a random walk. Exits are single tiles on a room's edge, so a policy that
-    // changes direction randomly wanders off the door column and never comes back — measured: 150k
-    // frames of random walk left the player in the same one-room house it started in. Sweeping
-    // vertically while stepping sideways covers every column instead.
-    constexpr int kLong = 190;   // a full traversal of a room, with slack
-    constexpr int kStep = 22;    // roughly one tile sideways
+    // PROLOGUE: hold each direction, one at a time, for long enough to cross a whole room.
+    // A starting room usually has exactly one exit, and simply leaning on a direction finds it —
+    // that is how a person leaves a house. The lawnmower below is good at combing an open area but
+    // bad at this: measured, six seeded 60k-frame sweeps never escaped one interior, because the
+    // sweep's first sideways step takes the player off the door column and it never returns.
+    constexpr int kProbe = 800;
+    if (frame < kProbe * 4) {
+        const auto dir = kDirs[(frame / kProbe + seed) % 4];
+        for (const auto b : kDirs) m.set_button(b, b == dir);
+        m.set_button(B::kA, (frame % kProbe) > kProbe - 40 && (frame % 8) < 4);
+        return;
+    }
+    const int after = frame - kProbe * 4;
+
+    // Then a lawnmower, not a random walk: sweeping vertically while stepping sideways covers every
+    // column, where random direction changes wander off and never come back.
+    constexpr int kLong = 190;
+    constexpr int kStep = 22;
     constexpr int kGap = 14;
 
     const int cycle = kLong + kGap + kStep + kGap;
-    // The seed shifts both the starting column and the sweep length, so different runs comb the
-    // same rooms along different lines. One sweep reliably gets stuck; a spread of them does not.
-    const int n = frame / cycle + seed * 3;
-    const int phase = frame % cycle;
+    const int n = after / cycle + seed * 3;
+    const int phase = after % cycle;
 
-    // Reverse the sweep every 8 columns, and reverse the sideways direction every 16, so the sweep
-    // eventually covers rooms in all four directions rather than drifting one way forever.
     const B vertical = ((n / (6 + seed % 5)) % 2 == 0) ? B::kDown : B::kUp;
     const B sideways = ((n / (12 + seed % 7)) % 2 == 0) ? B::kRight : B::kLeft;
 
-    B held = B::kA;  // sentinel: nothing
+    B held = B::kA;
     bool any = false;
     if (phase < kLong) {
         held = vertical;
@@ -366,15 +375,21 @@ void apply_wander(ffa::gb::Machine& m, int frame, int seed) {
         any = true;
     }
     for (const auto b : kDirs) m.set_button(b, any && b == held);
-    // Tap A in the gaps: doorways, chests, and any text a transition raises.
     m.set_button(B::kA, phase == kLong + 4 || phase == cycle - 6);
 }
+
+// Samples the world and records the room, including the per-cell BG palette when running as a CGB.
+// Shared by the headless loop and the windowed session so both collect identical data.
+void observe_room(const ffa::gb::Machine& machine, const ffa::game::StateView& view,
+                  class RoomHarvest& harvest);
 
 // One line per distinct room seen: map, coords, then the 80 metatile indices. Text, because it gets
 // diffed against what the ROM decoder produces.
 class RoomHarvest {
  public:
-    void observe(const ffa::game::Snapshot& s) {
+    void observe(const ffa::game::Snapshot& s,
+                 const std::array<std::uint8_t, ffa::game::kRoomW * ffa::game::kRoomH>& palettes,
+                 bool have_palettes) {
         const std::uint32_t key = static_cast<std::uint32_t>(s.room.map) << 16 |
                                   static_cast<std::uint32_t>(s.room.x) << 8 | s.room.y;
 
@@ -393,6 +408,16 @@ class RoomHarvest {
         if (!seen_.insert(key).second) return;
         std::string line = std::format("{:02x} {:02x} {:02x}", s.room.map, s.room.x, s.room.y);
         for (const auto v : s.room.tiles) line += std::format(" {:02x}", v);
+        // On a CGB, also record the palette each cell is drawn with. That is the only place
+        // per-metatile colour exists: the DX patch stores a palette index per 8x8 BG tile in VRAM
+        // bank 1, not a colour per metatile. Written as a second block so a DMG harvest stays
+        // readable and Python can tell the two apart by row length.
+        // An explicit flag, not an all-zero test: palette 0 is a real palette, and a room drawn
+        // entirely in it would otherwise be recorded as having no colour data at all.
+        if (have_palettes) {
+            line += " |";
+            for (const auto v : palettes) line += std::format(" {:x}", v);
+        }
         rows_.push_back(std::move(line));
     }
 
@@ -410,7 +435,8 @@ class RoomHarvest {
             error = std::format("cannot write {}", path.string());
             return false;
         }
-        out << "# map roomX roomY, then 80 metatile indices, as the GAME loaded them\n";
+        out << "# map roomX roomY, 80 metatile indices as the GAME loaded them,\n"
+               "# then (CGB only) '|' and the BG palette index each cell is drawn with\n";
         for (const auto& r : rows_) out << r << '\n';
         return static_cast<bool>(out);
     }
@@ -463,6 +489,25 @@ void apply_autopilot(ffa::gb::Machine& m, bool enabled, int frame) {
                      "sequence; reaching the overworld needs the state view",
                      frame);
     }
+}
+
+void observe_room(const ffa::gb::Machine& machine, const ffa::game::StateView& view,
+                  RoomHarvest& harvest) {
+    const auto snap = view.sample(machine);
+    std::array<std::uint8_t, ffa::game::kRoomW * ffa::game::kRoomH> pals{};
+    const auto vram = machine.vram();
+    // Only meaningful on a CGB (16 KiB of VRAM = two banks) and at scroll 0, where a room cell sits
+    // at a known BG-map tile. Reported as absent otherwise rather than guessed.
+    const bool usable =
+        vram.size() >= 0x4000 && machine.peek(0xFF43) == 0 && machine.peek(0xFF42) == 0;
+    if (usable) {
+        const std::size_t base = (machine.peek(0xFF40) & 0x08) ? 0x1C00 : 0x1800;
+        for (int cy = 0; cy < ffa::game::kRoomH; ++cy)
+            for (int cx = 0; cx < ffa::game::kRoomW; ++cx)
+                pals[cy * ffa::game::kRoomW + cx] =
+                    vram[0x2000 + base + (cy * 2) * 32 + cx * 2] & 0x07;
+    }
+    harvest.observe(snap, pals, usable);
 }
 
 }  // namespace
@@ -571,7 +616,7 @@ int main(int argc, char** argv) {
                 if (i == p.frame_up) machine.set_button(p.button, false);
             }
             machine.run_frame();
-            if (!opts.harvest.empty() && i % 8 == 0) harvest.observe(trace_view.sample(machine));
+            if (!opts.harvest.empty() && i % 8 == 0) observe_room(machine, trace_view, harvest);
             if (opts.dump_every > 0 && i % opts.dump_every == 0) {
                 const auto snap = trace_view.sample(machine);
                 lucent::Line line;
@@ -627,7 +672,7 @@ int main(int argc, char** argv) {
         lucent::info("gb", "save state written to {}", opts.save_state.string());
     }
 
-    if (!opts.harvest.empty()) {
+    if (opts.headless && !opts.harvest.empty()) {
         if (!harvest.write(opts.harvest, err)) {
             lucent::error("state", "{}", err);
             return 1;
@@ -730,7 +775,28 @@ int main(int argc, char** argv) {
             SDL_Quit();
             return 1;
         }
-        win.run(machine, replay);
+        ffa::app::Window::FrameHook hook;
+        if (!opts.harvest.empty()) {
+            if (!trace_view.bound()) {
+                lucent::error("state", "--harvest needs the symbol table");
+                SDL_Quit();
+                return 1;
+            }
+            lucent::info("state", "harvesting rooms as you play -> {}", opts.harvest.string());
+            hook = [&](int frame) {
+                if (frame % 8 == 0) observe_room(machine, trace_view, harvest);
+            };
+        }
+        win.run(machine, replay, hook);
+    }
+
+    if (!opts.harvest.empty() && !opts.headless) {
+        if (!harvest.write(opts.harvest, err)) {
+            lucent::error("state", "{}", err);
+            return 1;
+        }
+        lucent::info("state", "harvested {} distinct room(s) -> {}", harvest.count(),
+                     opts.harvest.string());
     }
     SDL_Quit();
     return 0;
