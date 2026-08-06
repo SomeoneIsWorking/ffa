@@ -16,9 +16,13 @@ struct SDL_GPUDevice;
 struct SDL_GPUGraphicsPipeline;
 struct SDL_GPUBuffer;
 struct SDL_GPUTexture;
+struct SDL_GPUSampler;
 struct SDL_Window;
 
 namespace ffa::render {
+
+// 16x16 tiles of 8x8 pixels: the guest's whole $8000 sprite tile block.
+inline constexpr int kSpriteAtlasDim = 128;
 
 struct Camera {
     // An HD-2D camera: high, tilted down, looking at the middle of the room. Not a top-down view —
@@ -41,6 +45,10 @@ class Diorama {
 
     void set_mesh(const world::RoomMesh& mesh);
 
+    // Characters. `atlas_rgba` is a 128x128 RGBA image of the guest's 256 sprite tiles with the
+    // palette already applied and colour 0 made transparent — i.e. exactly what OAM indexes.
+    void set_sprites(const world::SpriteBatch& batch, std::span<const std::uint32_t> atlas_rgba);
+
     // Renders one frame. With a window, presents to it; otherwise renders offscreen.
     bool render(const Camera& camera, std::string& error);
 
@@ -52,12 +60,18 @@ class Diorama {
 
  private:
     bool create_pipeline(std::string& error);
+    bool create_sprite_pipeline(std::string& error);
     bool read_back(std::string& error);
 
     SDL_GPUDevice* device_ = nullptr;
     SDL_Window* window_ = nullptr;
     SDL_GPUGraphicsPipeline* pipeline_ = nullptr;
     SDL_GPUBuffer* vertex_buffer_ = nullptr;
+    SDL_GPUGraphicsPipeline* sprite_pipeline_ = nullptr;
+    SDL_GPUBuffer* sprite_buffer_ = nullptr;
+    SDL_GPUTexture* sprite_atlas_ = nullptr;
+    SDL_GPUSampler* sampler_ = nullptr;
+    std::uint32_t sprite_vertex_count_ = 0;
     SDL_GPUTexture* colour_target_ = nullptr;
     SDL_GPUTexture* depth_target_ = nullptr;
     int width_ = 0, height_ = 0;

@@ -7,6 +7,8 @@
 #include <format>
 
 #include "diorama_frag.h"
+#include "sprite_frag.h"
+#include "sprite_vert.h"
 #include "diorama_vert.h"
 #include "lucent/log.h"
 
@@ -16,6 +18,11 @@ namespace {
 struct Uniforms {
     float view_proj[16];
     float light_dir[4];
+};
+
+struct SpriteUniforms {
+    float view_proj[16];
+    float camera_right[4];
 };
 
 void mat_identity(float m[16]) {
@@ -71,6 +78,10 @@ void mat_perspective(float fov_deg, float aspect, float znear, float zfar, float
 Diorama::~Diorama() {
     if (!device_) return;
     if (vertex_buffer_) SDL_ReleaseGPUBuffer(device_, vertex_buffer_);
+    if (sprite_buffer_) SDL_ReleaseGPUBuffer(device_, sprite_buffer_);
+    if (sprite_atlas_) SDL_ReleaseGPUTexture(device_, sprite_atlas_);
+    if (sampler_) SDL_ReleaseGPUSampler(device_, sampler_);
+    if (sprite_pipeline_) SDL_ReleaseGPUGraphicsPipeline(device_, sprite_pipeline_);
     if (colour_target_) SDL_ReleaseGPUTexture(device_, colour_target_);
     if (depth_target_) SDL_ReleaseGPUTexture(device_, depth_target_);
     if (pipeline_) SDL_ReleaseGPUGraphicsPipeline(device_, pipeline_);
@@ -100,6 +111,7 @@ bool Diorama::init(SDL_Window* window, int width, int height, std::string& error
         return false;
     }
     if (!create_pipeline(error)) return false;
+    if (!create_sprite_pipeline(error)) return false;
 
     SDL_GPUTextureCreateInfo ci{};
     ci.type = SDL_GPU_TEXTURETYPE_2D;
@@ -186,6 +198,136 @@ bool Diorama::create_pipeline(std::string& error) {
     return true;
 }
 
+bool Diorama::create_sprite_pipeline(std::string& error) {
+    SDL_GPUShaderCreateInfo vs{};
+    vs.code = kSpriteVertSpv.data();
+    vs.code_size = kSpriteVertSpv.size();
+    vs.entrypoint = "main";
+    vs.format = SDL_GPU_SHADERFORMAT_SPIRV;
+    vs.stage = SDL_GPU_SHADERSTAGE_VERTEX;
+    vs.num_uniform_buffers = 1;
+    SDL_GPUShader* vertex = SDL_CreateGPUShader(device_, &vs);
+
+    SDL_GPUShaderCreateInfo fs{};
+    fs.code = kSpriteFragSpv.data();
+    fs.code_size = kSpriteFragSpv.size();
+    fs.entrypoint = "main";
+    fs.format = SDL_GPU_SHADERFORMAT_SPIRV;
+    fs.stage = SDL_GPU_SHADERSTAGE_FRAGMENT;
+    fs.num_samplers = 1;
+    SDL_GPUShader* fragment = SDL_CreateGPUShader(device_, &fs);
+    if (!vertex || !fragment) {
+        error = std::format("sprite shader creation failed: {}", SDL_GetError());
+        return false;
+    }
+
+    SDL_GPUVertexBufferDescription vb{};
+    vb.slot = 0;
+    vb.pitch = sizeof(world::SpriteVertex);
+    vb.input_rate = SDL_GPU_VERTEXINPUTRATE_VERTEX;
+    SDL_GPUVertexAttribute attrs[3]{};
+    attrs[0] = {0, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT3, 0};
+    attrs[1] = {1, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT2, sizeof(float) * 3};
+    attrs[2] = {2, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT2, sizeof(float) * 5};
+
+    SDL_GPUColorTargetDescription colour{};
+    colour.format = SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM;
+
+    SDL_GPUGraphicsPipelineCreateInfo pi{};
+    pi.vertex_shader = vertex;
+    pi.fragment_shader = fragment;
+    pi.primitive_type = SDL_GPU_PRIMITIVETYPE_TRIANGLELIST;
+    pi.vertex_input_state.vertex_buffer_descriptions = &vb;
+    pi.vertex_input_state.num_vertex_buffers = 1;
+    pi.vertex_input_state.vertex_attributes = attrs;
+    pi.vertex_input_state.num_vertex_attributes = 3;
+    pi.rasterizer_state.cull_mode = SDL_GPU_CULLMODE_NONE;
+    pi.depth_stencil_state.enable_depth_test = true;
+    pi.depth_stencil_state.enable_depth_write = true;
+    pi.depth_stencil_state.compare_op = SDL_GPU_COMPAREOP_LESS;
+    pi.target_info.color_target_descriptions = &colour;
+    pi.target_info.num_color_targets = 1;
+    pi.target_info.depth_stencil_format = SDL_GPU_TEXTUREFORMAT_D16_UNORM;
+    pi.target_info.has_depth_stencil_target = true;
+
+    sprite_pipeline_ = SDL_CreateGPUGraphicsPipeline(device_, &pi);
+    SDL_ReleaseGPUShader(device_, vertex);
+    SDL_ReleaseGPUShader(device_, fragment);
+    if (!sprite_pipeline_) {
+        error = std::format("sprite pipeline failed: {}", SDL_GetError());
+        return false;
+    }
+
+    // Nearest neighbour: these are 8x8 Game Boy tiles and any filtering is a lie about the pixels.
+    SDL_GPUSamplerCreateInfo si{};
+    si.min_filter = SDL_GPU_FILTER_NEAREST;
+    si.mag_filter = SDL_GPU_FILTER_NEAREST;
+    si.address_mode_u = SDL_GPU_SAMPLERADDRESSMODE_CLAMP_TO_EDGE;
+    si.address_mode_v = SDL_GPU_SAMPLERADDRESSMODE_CLAMP_TO_EDGE;
+    sampler_ = SDL_CreateGPUSampler(device_, &si);
+    return sampler_ != nullptr;
+}
+
+void Diorama::set_sprites(const world::SpriteBatch& batch,
+                          std::span<const std::uint32_t> atlas_rgba) {
+    sprite_vertex_count_ = 0;
+    if (batch.vertices.empty()) return;
+    if (atlas_rgba.size() < static_cast<std::size_t>(kSpriteAtlasDim) * kSpriteAtlasDim) {
+        lucent::error("render", "sprite atlas is {} pixels, expected {} — characters not drawn",
+                      atlas_rgba.size(), kSpriteAtlasDim * kSpriteAtlasDim);
+        return;
+    }
+
+    if (!sprite_atlas_) {
+        SDL_GPUTextureCreateInfo ci{};
+        ci.type = SDL_GPU_TEXTURETYPE_2D;
+        ci.format = SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM;
+        ci.usage = SDL_GPU_TEXTUREUSAGE_SAMPLER;
+        ci.width = kSpriteAtlasDim;
+        ci.height = kSpriteAtlasDim;
+        ci.layer_count_or_depth = 1;
+        ci.num_levels = 1;
+        sprite_atlas_ = SDL_CreateGPUTexture(device_, &ci);
+    }
+
+    const Uint32 vbytes = static_cast<Uint32>(batch.vertices.size() * sizeof(world::SpriteVertex));
+    const Uint32 tbytes = kSpriteAtlasDim * kSpriteAtlasDim * 4;
+    if (sprite_buffer_) SDL_ReleaseGPUBuffer(device_, sprite_buffer_);
+    SDL_GPUBufferCreateInfo bi{};
+    bi.usage = SDL_GPU_BUFFERUSAGE_VERTEX;
+    bi.size = vbytes;
+    sprite_buffer_ = SDL_CreateGPUBuffer(device_, &bi);
+
+    SDL_GPUTransferBufferCreateInfo ti{};
+    ti.usage = SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD;
+    ti.size = vbytes + tbytes;
+    SDL_GPUTransferBuffer* transfer = SDL_CreateGPUTransferBuffer(device_, &ti);
+    auto* dst = static_cast<std::uint8_t*>(SDL_MapGPUTransferBuffer(device_, transfer, false));
+    std::memcpy(dst, batch.vertices.data(), vbytes);
+    std::memcpy(dst + vbytes, atlas_rgba.data(), tbytes);
+    SDL_UnmapGPUTransferBuffer(device_, transfer);
+
+    SDL_GPUCommandBuffer* cmd = SDL_AcquireGPUCommandBuffer(device_);
+    SDL_GPUCopyPass* copy = SDL_BeginGPUCopyPass(cmd);
+    SDL_GPUTransferBufferLocation src{transfer, 0};
+    SDL_GPUBufferRegion region{sprite_buffer_, 0, vbytes};
+    SDL_UploadToGPUBuffer(copy, &src, &region, false);
+    SDL_GPUTextureTransferInfo tsrc{};
+    tsrc.transfer_buffer = transfer;
+    tsrc.offset = vbytes;
+    SDL_GPUTextureRegion treg{};
+    treg.texture = sprite_atlas_;
+    treg.w = kSpriteAtlasDim;
+    treg.h = kSpriteAtlasDim;
+    treg.d = 1;
+    SDL_UploadToGPUTexture(copy, &tsrc, &treg, false);
+    SDL_EndGPUCopyPass(copy);
+    SDL_SubmitGPUCommandBuffer(cmd);
+    SDL_ReleaseGPUTransferBuffer(device_, transfer);
+
+    sprite_vertex_count_ = static_cast<Uint32>(batch.vertices.size());
+}
+
 void Diorama::set_mesh(const world::RoomMesh& mesh) {
     if (mesh.vertices.empty()) {
         lucent::error("render", "empty mesh — nothing will be drawn");
@@ -234,6 +376,16 @@ bool Diorama::render(const Camera& camera, std::string& error) {
 
     float view[16], proj[16];
     mat_look_at(eye, at, view);
+
+    // The camera's right vector, for billboarding. Taken from the eye/target directly rather than
+    // pulled out of view_proj, whose rows carry the projection scale as well as the basis — that
+    // mix is what made the first sprites lie flat instead of standing up.
+    float fwd[3] = {at[0] - eye[0], at[1] - eye[1], at[2] - eye[2]};
+    const float fl = std::sqrt(fwd[0] * fwd[0] + fwd[1] * fwd[1] + fwd[2] * fwd[2]);
+    for (float& v : fwd) v /= fl;
+    float right[3] = {fwd[1] * 0.0f - fwd[2] * 1.0f, 0.0f, fwd[0] * 1.0f - fwd[1] * 0.0f};
+    const float rl = std::sqrt(right[0] * right[0] + right[1] * right[1] + right[2] * right[2]);
+    for (float& v : right) v /= rl;
     mat_perspective(camera.fov_degrees, static_cast<float>(width_) / static_cast<float>(height_),
                     0.1f, 100.0f, proj);
 
@@ -268,6 +420,21 @@ bool Diorama::render(const Camera& camera, std::string& error) {
     SDL_BindGPUVertexBuffers(pass, 0, &binding, 1);
     SDL_PushGPUVertexUniformData(cmd, 0, &u, sizeof(u));
     SDL_DrawGPUPrimitives(pass, vertex_count_, 1, 0, 0);
+
+    if (sprite_vertex_count_ > 0 && sprite_atlas_) {
+        SpriteUniforms su{};
+        std::memcpy(su.view_proj, u.view_proj, sizeof(su.view_proj));
+        su.camera_right[0] = right[0];
+        su.camera_right[1] = right[1];
+        su.camera_right[2] = right[2];
+        SDL_BindGPUGraphicsPipeline(pass, sprite_pipeline_);
+        SDL_GPUBufferBinding sb{sprite_buffer_, 0};
+        SDL_BindGPUVertexBuffers(pass, 0, &sb, 1);
+        SDL_GPUTextureSamplerBinding tsb{sprite_atlas_, sampler_};
+        SDL_BindGPUFragmentSamplers(pass, 0, &tsb, 1);
+        SDL_PushGPUVertexUniformData(cmd, 0, &su, sizeof(su));
+        SDL_DrawGPUPrimitives(pass, sprite_vertex_count_, 1, 0, 0);
+    }
     SDL_EndGPURenderPass(pass);
     SDL_SubmitGPUCommandBuffer(cmd);
 

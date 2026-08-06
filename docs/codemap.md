@@ -40,7 +40,7 @@ trustworthiness in [`info/`](info/); past bugs and dead ends in [`issues/`](issu
 | Metatile collision | ✅ | `docs/re-frontier.md` step `metatile-collision` | Passability is per movement mode: object byte `& 7` picks the mode, tile word answers it. **Land = `attr_a & $30`.** Entity collision origin still unknown. |
 | World data (C++) | ✅ | `src/world/rom_data.cpp` | Map headers + metatile attributes for the renderer; mirrors the verified Python pipeline. Refuses a ROM that is not the supported image. |
 | Metatile heights | ⬜ | _planned: tools/tileauthor/_ | ~600 entries auto-derived then hand-authored. Colour is solved; height/material is not started. |
-| HD-2D renderer | 🟡 | `src/render/diorama.cpp` | SDL_GPU/Vulkan, perspective camera, one extruded box per metatile, colour from live CGB palettes. Renders offscreen + reads back so frames are checkable headlessly (`--diorama <png>`). **Heights are a passability GUESS**, and every render says how many cells came from it. No sprites, lighting or post yet. |
+| HD-2D renderer | 🟡 | `src/render/diorama.cpp` | SDL_GPU/Vulkan, perspective camera, one extruded box per metatile, colour from live CGB palettes. Renders offscreen + reads back so frames are checkable headlessly (`--diorama <png>`). Characters draw as camera-facing billboards from a live-VRAM atlas. **Heights are a passability GUESS**, and every render says how many cells came from it. Atlas uses OBJ palette 0 only. No lighting or post yet. |
 | Native overrides | ⬜ | _planned: src/hooks/_ | Symbol-keyed, original body kept runnable as an A/B reference. |
 | Audio | ⬜ | _planned: src/audio/_ | APU synthesis from the ROM's channel programs. |
 

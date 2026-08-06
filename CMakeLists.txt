@@ -61,7 +61,9 @@ set(SHADER_DIR ${CMAKE_BINARY_DIR}/generated)
 file(MAKE_DIRECTORY ${SHADER_DIR})
 set(SHADER_HEADERS)
 foreach(pair "diorama.vert:vertex:kDioramaVertSpv:diorama_vert.h"
-             "diorama.frag:fragment:kDioramaFragSpv:diorama_frag.h")
+             "diorama.frag:fragment:kDioramaFragSpv:diorama_frag.h"
+             "sprite.vert:vertex:kSpriteVertSpv:sprite_vert.h"
+             "sprite.frag:fragment:kSpriteFragSpv:sprite_frag.h")
     string(REPLACE ":" ";" parts ${pair})
     list(GET parts 0 src)
     list(GET parts 1 stage)

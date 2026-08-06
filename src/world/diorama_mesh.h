@@ -60,4 +60,27 @@ RoomMesh build_room_mesh(std::span<const std::uint8_t> room_tiles,
                          std::span<const float> palette_rgb,
                          std::span<const std::uint8_t> cell_palette);
 
+// ── characters ──────────────────────────────────────────────────────────────────────────────────
+// Sprites are billboards: upright quads that face the camera, standing on the floor at the entity's
+// position. That is the HD-2D convention and it is also the honest one here — the game's characters
+// ARE 2D, and the pixels come from live OAM+VRAM rather than anything invented.
+
+struct SpriteVertex {
+    float x, y, z;     // world position of the quad corner
+    float u, v;        // into the sprite atlas
+    float ox, oy;      // billboard offset in camera space, applied in the vertex shader
+};
+
+struct SpriteBatch {
+    std::vector<SpriteVertex> vertices;
+    int quads = 0;
+    int oam_entries_seen = 0;   // how many were visible; quads may differ if any were rejected
+};
+
+// `oam` is the guest's 160 bytes. `tall` selects 8x16 sprite mode (FFA uses it). Sprites parked
+// offscreen are skipped, and the count of those actually seen is reported so an empty batch is
+// distinguishable from a batch that was never given anything.
+SpriteBatch build_sprite_batch(std::span<const std::uint8_t> oam, bool tall);
+
+
 }  // namespace ffa::world

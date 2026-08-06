@@ -762,6 +762,41 @@ int main(int argc, char** argv) {
                         vram[0x2000 + base + (cy * 2) * 32 + cx * 2] & 0x07;
         }
 
+        // Sprite atlas: the guest's 256 sprite tiles with the palette applied and colour 0 made
+        // transparent. On a CGB each OAM entry picks one of 8 palettes; the atlas is built with
+        // palette 0 for now, so multi-palette scenes will be tinted wrong — stated, not hidden.
+        std::vector<std::uint32_t> atlas(ffa::render::kSpriteAtlasDim *
+                                         ffa::render::kSpriteAtlasDim, 0u);
+        const auto obj = machine.obj_palettes();
+        for (int tile = 0; tile < 256; ++tile) {
+            for (int row = 0; row < 8; ++row) {
+                const std::size_t o = static_cast<std::size_t>(tile) * 16 + row * 2;
+                if (o + 1 >= vram.size()) break;
+                const std::uint8_t lo = vram[o], hi = vram[o + 1];
+                for (int col = 0; col < 8; ++col) {
+                    const int bit = 7 - col;
+                    const int idx = ((lo >> bit) & 1) | (((hi >> bit) & 1) << 1);
+                    const int px = (tile % 16) * 8 + col;
+                    const int py = (tile / 16) * 8 + row;
+                    std::uint32_t rgba = 0;      // colour 0 is transparent for sprites
+                    if (idx != 0) {
+                        if (obj.size() >= 8) {
+                            const unsigned v = obj[idx * 2] | obj[idx * 2 + 1] << 8;
+                            rgba = 0xFF000000u | ((v & 0x1F) * 255 / 31) |
+                                   (((v >> 5) & 0x1F) * 255 / 31) << 8 |
+                                   (((v >> 10) & 0x1F) * 255 / 31) << 16;
+                        } else {
+                            const std::uint32_t g = 255 - idx * 70;
+                            rgba = 0xFF000000u | g | g << 8 | g << 16;
+                        }
+                    }
+                    atlas[static_cast<std::size_t>(py) * ffa::render::kSpriteAtlasDim + px] = rgba;
+                }
+            }
+        }
+        const auto sprites = ffa::world::build_sprite_batch(machine.oam(),
+                                                           (machine.peek(0xFF40) & 0x04) != 0);
+
         const auto mesh = ffa::world::build_room_mesh(
             snap.room.tiles, world_rom.metatiles(snap.room.map), palette_rgb, cell_pal);
 
@@ -769,6 +804,7 @@ int main(int argc, char** argv) {
         constexpr int kW = 960, kH = 720;
         if (!diorama.init(nullptr, kW, kH, err)) { lucent::error("render", "{}", err); return 1; }
         diorama.set_mesh(mesh);
+        diorama.set_sprites(sprites, atlas);
         if (!diorama.render(ffa::render::Camera{}, err)) {
             lucent::error("render", "{}", err);
             return 1;
@@ -782,9 +818,9 @@ int main(int argc, char** argv) {
         report_picture_named("diorama", diorama.pixels());
         lucent::info("render",
                      "diorama of map ${:02x} room ({},{}) -> {}  ({} of {} cells raised from a "
-                     "passability GUESS, not authored heights)",
+                     "passability GUESS, not authored heights; {} sprite quads)",
                      snap.room.map, snap.room.x, snap.room.y, opts.diorama.string(),
-                     mesh.guessed_cells(), ffa::world::kRoomW * ffa::world::kRoomH);
+                     mesh.guessed_cells(), ffa::world::kRoomW * ffa::world::kRoomH, sprites.quads);
     }
 
     if (!opts.dump_palettes.empty()) {
