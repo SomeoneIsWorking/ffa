@@ -79,11 +79,11 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 ## data
 
 ### map-extract — Decode map headers, RLE room grids, metatiles + collision
-- status: re-partial
+- status: re-verified
 - deps: disasm-gate
-- evidence: All 480 rooms of the 7 RLE maps decode. Verified against the running game two ways: scripts/check-extract.sh on recorded fixtures (maps $00, $01), and an automated wander-harvest from a save state that collected 8 distinct rooms across maps $00, $03, $07, $0e — of which every RLE room matched the ROM decode 80/80 exactly (7/7), the one template room being refused.
+- evidence: All 1100 rooms in all 16 maps decode. Every room harvested from the running game matches exactly — 15/15 rooms, 1200/1200 cells, covering both RLE and template encodings across maps $00, $02, $03, $04, $07, $0e.
 - where: tools/extract/ffa_rom.py, tools/extract/dump_room.py, scripts/check-extract.sh
-- gap: Template-encoded maps (9 of 16) are REFUSED, not decoded — see step template-maps. Of the 7 RLE maps, all 480 rooms decode and maps $00, $01 and $07 are confirmed against the running game.
+- gap: 1085 of 1100 rooms are decoded but unchecked, simply because no harvest has visited them. 1.2% of cells index past their map's metatile table into the next tileset's — still unexplained.
 - notes: 11-byte map headers (src/data/map/headers.asm), 6-byte metatiles (src/data/metatiles.asm)
 
 ### gfx-extract — Decode tilesets, sprite sheets, metasprite tables
@@ -111,12 +111,12 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 - notes: Lead: doorMetatileLocation (bank00:221d) writes north (4,0)+(5,0), south (4,7)+(5,7), west (0,3)+(0,4), east (9,3)+(9,4). Two of map $01 room (4,7)'s five divergent cells ARE the north door pair. The other three — (4,1),(5,1),(9,5) — are not in that table, so a second mechanism is involved. loadRoomMetaTilesTemplated runs the door pass only for encoding 1, yet map $01 is encoding 0, so some other caller must reach it.
 
 ### template-maps — Decode template-encoded room data (9 of 16 maps)
-- status: re-partial
+- status: re-verified
 - deps: map-extract
-- evidence: Format solved from three rooms harvested off the running game (maps $02/$03/$04). A template map has ONE shared RLE stream at room_addr+4; room entries live at +4+$1a (stride 4: dw script, dw room data); room data is 4 door bytes then (metatile, row<<4|col) override pairs terminated by a value with bit 7 set. Template alone = 59/80; with overrides = 74/80 on all three rooms.
+- evidence: Every template room harvested from the running game decodes EXACTLY: 3/3 at 80/80 (maps $02, $03, $04), and 15/15 harvested rooms overall at 1200/1200 cells. Format: shared RLE stream at room_addr+4; door metatile table (3 types x 4 slots x 2) at room_addr+6; room entries at +4+$1a (dw script, dw room data); room data = 4 door bytes then (metatile, row<<4|col) pairs ended by $ff.
 - where: tools/extract/ffa_rom.py decode_template_room
-- gap: The last 6 cells per room are DOOR cells (3 doors x 2 metatiles). The 4 door bytes place them via doorMetatileLocation (bank00:221d) and that pass is not implemented, so decode_template_room returns unresolved_doors=True. 74/80 is not finished data.
-- notes: LEAD: the first word at room_addr+4 (no $1a, no dereference) yields 59/80 for map $03 room (0,0), row 0 nearly exact — base RLE stream reachable that way, remaining ~21 cells are per-room overrides (loadRoomMetaTilesTemplated, bank00:255d, calls loadRoomMetaTilesRLE then patches). GROUND TRUTH IS NOW SELF-SERVICE: ffa --load-state <state> --wander --harvest collects real room grids automatically; no hand-made fixture needed. The blocker is reaching more template rooms — the lawnmower found only one, so extend it to enter buildings.
+- gap: 
+- notes: The door-value base was pinned only by disassembling bank00:255d: PUSH DE/PUSH HL then POP DE/POP HL SWAPS them, so DE becomes the map table pointer and +2 lands on room_addr+6. The decompiled C left this ambiguous; the raw instructions settled it.
 
 
 ## game

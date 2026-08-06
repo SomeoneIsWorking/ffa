@@ -159,7 +159,7 @@ def read_metatiles(rom: Rom, header: MapHeader) -> list[Metatile]:
 #
 #   +0   db encoding, rle_size, height, width
 #   +4   dw template stream        <- ONE shared RLE room layout for the WHOLE map
-#   +6   24 bytes (not yet identified)
+#   +6   24 bytes: door metatiles, [door type 0..2][door slot 0..3][2 metatiles]
 #   +30  room entries, 4 bytes each: dw script, dw room data      (+4+$1a; getRoomPointerTemplatedRoom)
 #
 # and each room's data is:
@@ -169,14 +169,24 @@ def read_metatiles(rom: Rom, header: MapHeader) -> list[Metatile]:
 #        getRoomMetaTilePointerYXinA (bank00:2546), which Ghidra renders as
 #        `&wRoomTiles + ((A >> 4) * 10 + (A & 0x0F))` -- i.e. row << 4 | col.
 #
-# So a room is the shared template with a handful of cells overwritten. Measured against three real
-# rooms harvested from the running game (maps $02, $03, $04): the template alone gives 59/80, and
-# applying the override pairs gives 74/80 on all three. The remaining 6 cells per room are the door
-# cells — 3 doors x 2 metatiles — which the 4 door bytes place via doorMetatileLocation. That pass
-# is NOT implemented, so decode_template_room reports how many cells it could not account for and
-# callers must not treat its output as complete.
+# A room is the shared template, with its doors placed and then a handful of cells overwritten.
+# Measured against three real rooms harvested from the running game (maps $02, $03, $04): template
+# alone 59/80, plus overrides 74/80, plus the door pass 80/80 — exact on all three.
+#
+# The door pass was only pinned by disassembling bank00:255d. loadRoomMetaTilesTemplated does
+# `PUSH DE / PUSH HL ... POP DE / POP HL`, which SWAPS them, so the door-value base ends up as
+# (map table pointer + 2) = room_addr+6 — the block that had looked unidentifiable — while HL
+# becomes the room data pointer. Reading the C alone left that ambiguous.
 TEMPLATE_TABLE_OFFSET = 0x1A
 TEMPLATE_DOOR_BYTES = 4
+TEMPLATE_DOOR_VALUES = 6      # room_addr + 6: the door metatile table
+
+# doorMetatileLocation (bank00:$221d): 4 entries of 8 bytes, each holding two wRoomTiles pointers
+# then the same positions as (x,y). Entry order is south, north, west, east; the door loop indexes
+# it with (counter - 1) where counter runs 4..1, so the room's first door byte drives the LAST
+# entry. Resolved to cells here so nothing downstream deals in raw WRAM addresses.
+DOOR_METATILE_LOCATION = 0x221D
+WROOMTILES_ADDR = 0xC350
 @dataclass
 class MapRooms:
     encoding: int      # 0 = RLE, 1 = template (wMapEncodingType)
@@ -235,10 +245,19 @@ def room_tile_stream(rom: Rom, header: MapHeader, rooms: MapRooms, rx: int, ry: 
     return rooms.tile_ptrs[ry * rooms.width + rx]
 
 
+def _door_cells(rom: Rom) -> list[tuple[int, int]]:
+    """The two wRoomTiles cell indices each door slot writes, read from doorMetatileLocation."""
+    out = []
+    for slot in range(4):
+        base = DOOR_METATILE_LOCATION + slot * 8
+        a = rom.data[base] | rom.data[base + 1] << 8
+        b = rom.data[base + 2] | rom.data[base + 3] << 8
+        out.append((a - WROOMTILES_ADDR, b - WROOMTILES_ADDR))
+    return out
+
+
 def decode_template_room(rom: Rom, header: MapHeader, rooms: MapRooms, rx: int, ry: int):
-    """Returns (grid, unresolved_doors). The grid is the shared template with per-room overrides
-    applied; `unresolved_doors` is True because the door pass is not implemented, so up to 8 cells
-    (2 per door) may still hold template values rather than the room's real ones."""
+    """The full grid for one room of a template-encoded map: shared template, doors, overrides."""
     if rooms.encoding == 0:
         raise RomError("decode_template_room called on an RLE map")
     if not (0 <= rx < rooms.width and 0 <= ry < rooms.height):
@@ -248,7 +267,25 @@ def decode_template_room(rom: Rom, header: MapHeader, rooms: MapRooms, rx: int, 
     grid = decode_room_tiles(rom, header.room_bank, template_ptr, rooms.rle_size)
 
     entry = header.room_addr + 4 + TEMPLATE_TABLE_OFFSET + (ry * rooms.width + rx) * 4
-    ptr = rom.u16(header.room_bank, entry + 2) + TEMPLATE_DOOR_BYTES
+    room_data = rom.u16(header.room_bank, entry + 2)
+
+    # Doors, before the overrides — an override may legitimately sit on a door cell and must win.
+    values = header.room_addr + TEMPLATE_DOOR_VALUES
+    cells = _door_cells(rom)
+    for counter in (4, 3, 2, 1):
+        slot = 4 - counter
+        door = rom.u8(header.room_bank, room_data + slot)
+        if door & 0x80:
+            continue                     # open: the template's own metatiles stand
+        idx = ((door & 0x03) * 4 + slot) * 2
+        first = rom.u8(header.room_bank, values + idx)
+        second = rom.u8(header.room_bank, values + idx + 1)
+        a, b = cells[counter - 1]
+        for cell, value in ((a, second), (b, first)):
+            if 0 <= cell < ROOM_TILES:
+                grid[cell] = value
+
+    ptr = room_data + TEMPLATE_DOOR_BYTES
     for _ in range(ROOM_TILES):          # bounded: a bad pointer stops here, it does not run away
         value = rom.u8(header.room_bank, ptr)
         if value == 0xFF:                # exact terminator, per the decompiled loop (bank00:255d)
@@ -259,7 +296,7 @@ def decode_template_room(rom: Rom, header: MapHeader, rooms: MapRooms, rx: int, 
         if row >= ROOM_H or col >= ROOM_W:
             break
         grid[row * ROOM_W + col] = value
-    return grid, True
+    return grid
 
 
 def decode_room_tiles(rom: Rom, bank: int, addr: int, rle_size: int) -> list[int]:
