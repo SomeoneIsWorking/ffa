@@ -1,10 +1,11 @@
 ---
 id: C016
 kind: claim
-status: holds
+status: falsified
 created: 2026-08-06
 tags: collision,metatiles
 depends: third_party/FFA-Disassembly
+falsified_on: 2026-08-06
 ---
 
 ## Claim
@@ -18,3 +19,9 @@ From the code: getRoomMetaTileAttributes (bank00:16af) decompiles to *(u16*)(tab
 ## What would falsify it
 
 a room whose type-4 cells do not correspond to its solid areas, or an entity standing on a type-4 cell once the collision origin is known
+
+## FALSIFIED 2026-08-06
+
+Stated the mechanism BACKWARDS. checkTileCollision (bank00:190f) carries an authored header comment — "A = object collision flags, HL = tile attributes" — so the `& 7` is on the OBJECT byte, selecting a movement mode (.land/.air/.water are the disassemblys own labels), and the mask is applied to the TILE attribute word. Land passability is therefore attr_a & $30, NOT attr_b & 7. The empirical correlation I saw was real but incidental: attr_b & 7 happens to track it in the rooms examined. Replaced by the corrected claim.
+
+> Anything that cited this claim as proof must be re-checked. Grep the repo for it.

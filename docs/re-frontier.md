@@ -119,11 +119,11 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 - notes: The door-value base was pinned only by disassembling bank00:255d: PUSH DE/PUSH HL then POP DE/POP HL SWAPS them, so DE becomes the map table pointer and +2 lands on room_addr+6. The decompiled C left this ambiguous; the raw instructions settled it.
 
 ### metatile-collision — Decode metatile terrain-type semantics
-- status: re-partial
+- status: re-verified
 - deps: map-extract
-- evidence: Terrain type = metatile byte 5 & 7 (getRoomMetaTileAttributes bank00:16af returns *(u16*)(table+index*6+4); checkObjectTileCollisions bank00:18c0 masks & 0x700; checkTileCollision bank00:190f branches on & 7). Type 4 = solid, type 5 = walkable, corroborated by room shapes in map $01 room (4,7) and outdoor map $00.
+- evidence: Mechanism read from checkTileCollision (bank00:190f), whose authored header says A = object collision flags and HL = tile attributes. The object byte & 7 selects a movement mode — .land (1), .air (3), .water (5) are the disassembly own labels — and each masks the tile attribute word: land $30, water $c0, air $400, mode 4 $200, mode 2 $100. Word = attr_a | attr_b<<8. Confirmed by the player and enemies all being mode 1 (bytes $c9 and $91), and by attr_a & $30 drawing a correct walkable interior for map $01 room (4,7).
 - where: 
-- gap: Only types 4 and 5 are identified. Types 0,1,2,3,6,7 map to distinct collision-bit sets (0x400, 0x200, 0x100, 0xc0, 0x30) whose meanings — water, stairs, damage, ledge? — are not decoded. The entity collision ORIGIN is also unknown; a 5-sample fit was rejected as noise.
+- gap: The entity collision ORIGIN is still unknown — the best offset puts only 3 of 5 standing entities on land-passable cells, and with 54% base rate that is not distinguishable from chance. Modes 0, 2, 4, 6, 7 are handled by the branch table but their meaning is unnamed.
 - notes: Type histograms: outdoor {0:1, 2:1, 4:60, 5:35, 6:2, 7:29}; indoor {0:34, 1:8, 3:1, 4:24, 5:39, 7:2}; caves {0:47, 1:1, 4:11, 5:59, 7:5}. Note the DX patch EDITS metatile tables (bank 08), so collision analysis must use the BASE ROM, not DX rooms.
 
 

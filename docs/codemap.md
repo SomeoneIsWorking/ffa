@@ -37,7 +37,7 @@ trustworthiness in [`info/`](info/); past bugs and dead ends in [`issues/`](issu
 | Persistence | ✅ | `src/gb/machine.cpp` | Battery `.sav` (portable, 512 B for MBC2) and SameBoy save states. Round-trip verified; both refuse missing files loudly. |
 | Interactive shell | ✅ | `src/app/window.cpp`, `run.sh` | SDL3 window at integer scale, keyboard + gamepad, F5/F9 state, F2 screenshot. Draws the *reference* picture, not the diorama. |
 | Input recording | ✅ | `src/app/input_log.cpp` | Change-only text log; replay is deterministic (verified: identical screenshot hashes across runs). Rejects empty/unparsable/out-of-order logs. |
-| Metatile collision | 🟡 | `docs/re-frontier.md` step `metatile-collision` | Terrain type = byte 5 `& 7`; **4 = solid, 5 = walkable** verified against room shapes. Six other type values undecoded, and the entity collision origin is unknown. |
+| Metatile collision | ✅ | `docs/re-frontier.md` step `metatile-collision` | Passability is per movement mode: object byte `& 7` picks the mode, tile word answers it. **Land = `attr_a & $30`.** Entity collision origin still unknown. |
 | Metatile heights | ⬜ | _planned: tools/tileauthor/_ | ~600 entries auto-derived then hand-authored. Colour is solved; height/material is not started. |
 | HD-2D renderer | ⬜ | _planned: src/render/_ | SDL3 GPU diorama, billboards, lighting, DOF/bloom/tilt-shift. |
 | Native overrides | ⬜ | _planned: src/hooks/_ | Symbol-keyed, original body kept runnable as an A/B reference. |
@@ -59,9 +59,11 @@ OAM already holds the answer the game computed.
   RLE metatile stream. `third_party/FFA-Disassembly/src/data/map/` (11-byte headers, `*_rooms.asm`).
 - Metatiles: 6 bytes — four 8×8 tile indices then two attribute bytes. ~128 per tileset; tilesets
   are outdoor / indoor / caves / title (+ others).
-  **Byte 5's low 3 bits are a terrain type**: 4 = solid, 5 = walkable floor (the other six values
-  are not decoded). `getRoomMetaTileAttributes` bank00:`$16af` returns `*(u16*)(table+index*6+4)`;
-  `checkTileCollision` bank00:`$190f` branches on `& 7`.
+  Bytes 4-5 form a little-endian **tile attribute word** (`attr_a | attr_b<<8`).
+  **Passability is per movement mode.** The OBJECT's collision byte (entity offset 2) `& 7` picks
+  the mode — `.land` = 1, `.air` = 3, `.water` = 5 (`checkTileCollision` bank00:`$190f`, authored
+  labels) — and each masks the tile word: land `$30`, water `$c0`, air `$400`, mode 4 `$200`,
+  mode 2 `$100`. So **land passability is `attr_a & $30`**. The player and enemies are all mode 1.
   **The DX patch edits the metatile tables**, so collision must be read from the BASE ROM.
 - Entities: `wObjectRuntimeData` @ `$c200`, 16 bytes × 20 slots. **The player is slot 4**, created
   with collision byte `$c9` (`createPlayerObject`, bank01:5090). Unused slots stay parked at
