@@ -57,6 +57,8 @@ get_filename_component(RGBDS_BIN_DIR ${RGBASM_EXE} DIRECTORY)
 
 set(BOOTROM_BIN ${SAMEBOY_DIR}/build/bin/BootROMs/dmg_boot.bin)
 set(BOOTROM_HEADER ${CMAKE_BINARY_DIR}/generated/dmg_boot.h)
+set(CGB_BOOTROM_BIN ${SAMEBOY_DIR}/build/bin/BootROMs/cgb_boot.bin)
+set(CGB_BOOTROM_HEADER ${CMAKE_BINARY_DIR}/generated/cgb_boot.h)
 
 add_custom_command(
     OUTPUT ${BOOTROM_BIN}
@@ -81,4 +83,17 @@ add_custom_command(
     VERBATIM
 )
 
-add_custom_target(bootrom DEPENDS ${BOOTROM_HEADER})
+add_custom_command(
+    OUTPUT ${CGB_BOOTROM_HEADER}
+    COMMAND ${CMAKE_COMMAND}
+            -DIN=${CGB_BOOTROM_BIN}
+            -DOUT=${CGB_BOOTROM_HEADER}
+            -DSYMBOL=kCgbBootRom
+            -DEXPECTED_SIZE=2304
+            -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/BinToHeader.cmake
+    DEPENDS ${BOOTROM_BIN} ${CMAKE_CURRENT_SOURCE_DIR}/cmake/BinToHeader.cmake
+    COMMENT "Embedding cgb_boot.bin"
+    VERBATIM
+)
+
+add_custom_target(bootrom DEPENDS ${BOOTROM_HEADER} ${CGB_BOOTROM_HEADER})

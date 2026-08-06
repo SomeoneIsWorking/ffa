@@ -32,7 +32,7 @@ trustworthiness in [`info/`](info/); past bugs and dead ends in [`issues/`](issu
 | Guest machine | ✅ | `src/gb/machine.cpp` | SameBoy Core wrapped behind run_frame / memory views / execute hook. Boots FFA to a pixel-correct title screen. Boot ROM is SameBoy's own MIT one, assembled from source at build time and embedded. |
 | Reference picture | ✅ | `src/gb/machine.cpp` | SameBoy's own output as RGBA8888 — the instrument for verifying extracted data and the state view, and the eventual "classic mode". |
 | Data extraction | 🟡 | `tools/extract/ffa_rom.py` | Map headers, metatile tables, RLE room grids and background tilesets decode and are verified against the running game. All 1100 rooms decode, both encodings. **Every room harvested from the running game matches exactly — 15/15 rooms, 1200/1200 cells.** 1085 rooms decoded but unvisited. Character sprites come from live OAM+VRAM (`compose_sprites.py`), not static extraction — see the design note. Text/scripts not started. |
-| DX palettes | ⬜ | _planned: tools/extract/_ | Palette tables in the DX image are **not yet located** — real RE work, not a lookup. |
+| DX palettes | 🟡 | `src/gb/machine.cpp`, `--dx --dump-palettes` | The DX image runs as CGB and programs 55/64 palette entries, which are dumpable. **But its picture renders garbled**, so the colours are not yet trustworthy. Our CGB path is proven fine (base ROM renders perfectly with `--cgb`). |
 | Game state view | ✅ | `src/game/state.cpp` | Binds 21 symbols; room grid, coords, doors, player stats and the entity table verified against real gameplay by `scripts/check-state.sh`. **Player is object slot 4** (ROM: `createPlayerObject` `ld C,$04`, collision `$c9`). Entity table corroborated across 7 objects incl. 5 enemies. Unverified: struct bytes `0b-15`, and metasprite pointers are read but not yet resolved to graphics. |
 | Persistence | ✅ | `src/gb/machine.cpp` | Battery `.sav` (portable, 512 B for MBC2) and SameBoy save states. Round-trip verified; both refuse missing files loudly. |
 | Interactive shell | ✅ | `src/app/window.cpp`, `run.sh` | SDL3 window at integer scale, keyboard + gamepad, F5/F9 state, F2 screenshot. Draws the *reference* picture, not the diorama. |
@@ -101,5 +101,6 @@ OAM already holds the answer the game computed.
   (one-time: `./scripts/ghidra-setup-sm83.sh` — Ghidra ships no SM83, and Z80 is NOT a substitute)
 - **Harvest ground truth** → `ffa --load-state <s> --wander --harvest <out>` (no hand-made fixture needed)
 - **Character sprites** → `--dump-oam`/`--dump-vram` then `tools/extract/compose_sprites.py`
+- **DX colour** → `--dx --dump-palettes`  ·  **isolate CGB faults** → `--cgb` on the base ROM
 - **Symbol lookup** → `src/gb/symbols.cpp:SymbolTable::find`
 - **Registry CLIs** → `tools/info.py`, `tools/re_frontier.py`, `tools/catalog.py`, `tools/codemap.py`

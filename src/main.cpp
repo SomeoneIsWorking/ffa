@@ -51,6 +51,9 @@ struct Options {
     int dump_every = 0;
     fs::path dump_vram;
     fs::path dump_oam;
+    fs::path dump_palettes;
+    bool use_dx = false;
+    bool force_cgb = false;
     fs::path harvest;
     bool wander = false;
     int wander_seed = 0;
@@ -79,6 +82,9 @@ usage: ffa [options]
   --dump-every <n>      also trace entity slots every n frames (implies --dump-state)
   --dump-vram <path>    write the 8 KiB of guest VRAM after the run
   --dump-oam <path>     write the 160 bytes of guest OAM after the run
+  --dx                  run the DX colour image (CGB) instead of the base ROM
+  --cgb                 run as a CGB even for the base ROM (isolates CGB problems)
+  --dump-palettes <p>   write the CGB palette RAM as text (needs --dx)
   --harvest <path>      record every distinct room visited (map, coords, 80 metatiles)
   --wander              drive the player around automatically, to visit rooms
   --wander-seed <n>     vary the sweep; different seeds explore differently
@@ -143,6 +149,9 @@ bool parse_args(int argc, char** argv, Options& o) {
         else if (a == "--harvest") { const char* v = next("--harvest"); if (!v) return false; o.harvest = v; o.headless = true; }
         else if (a == "--wander") { o.wander = true; }
         else if (a == "--wander-seed") { const char* v = next("--wander-seed"); if (!v) return false; o.wander_seed = std::atoi(v); o.wander = true; }
+        else if (a == "--dx") { o.use_dx = true; }
+        else if (a == "--cgb") { o.force_cgb = true; }
+        else if (a == "--dump-palettes") { const char* v = next("--dump-palettes"); if (!v) return false; o.dump_palettes = v; }
         else if (a == "--dump-oam") { const char* v = next("--dump-oam"); if (!v) return false; o.dump_oam = v; }
         else if (a == "--dump-vram") { const char* v = next("--dump-vram"); if (!v) return false; o.dump_vram = v; }
         else if (a == "--dump-every") { const char* v = next("--dump-every"); if (!v) return false; o.dump_every = std::atoi(v); o.dump_state = true; }
@@ -500,8 +509,14 @@ int main(int argc, char** argv) {
     const bool have_syms = syms.load(sym_path, err);
     if (!have_syms) lucent::warn("symbols", "{}", err);
 
-    ffa::gb::Machine machine;
-    if (!machine.load(roms.base.data, err)) {
+    // The DX patch is a different machine, not a skin: CGB-only header, MBC5, 1 MiB.
+    if (opts.use_dx && !roms.dx) {
+        lucent::error("boot", "--dx needs the DX colour patch; none was supplied");
+        return 1;
+    }
+    ffa::gb::Machine machine((opts.use_dx || opts.force_cgb) ? ffa::gb::Model::kCgb
+                                                            : ffa::gb::Model::kDmg);
+    if (!machine.load(opts.use_dx ? roms.dx->data : roms.base.data, err)) {
         lucent::error("gb", "{}", err);
         return 1;
     }
@@ -619,6 +634,38 @@ int main(int argc, char** argv) {
         }
         lucent::info("state", "harvested {} distinct room(s) -> {}", harvest.count(),
                      opts.harvest.string());
+    }
+
+    if (!opts.dump_palettes.empty()) {
+        const auto bg = machine.bg_palettes();
+        const auto obj = machine.obj_palettes();
+        if (bg.empty() || obj.empty()) {
+            lucent::error("gb",
+                          "no CGB palette RAM — this is a DMG machine, so there is NOTHING to dump "
+                          "(did you mean --dx?)");
+            return 1;
+        }
+        if (opts.dump_palettes.has_parent_path()) {
+            std::error_code ec;
+            fs::create_directories(opts.dump_palettes.parent_path(), ec);
+        }
+        std::ofstream out(opts.dump_palettes);
+        out << "# CGB palette RAM as the game programmed it. 8 palettes x 4 colours.\n";
+        out << "# kind palette colour r g b   (r/g/b are 5-bit, 0-31)\n";
+        int nonzero = 0;
+        for (const auto& [kind, pal] : {std::pair{"bg", bg}, std::pair{"obj", obj}}) {
+            for (std::size_t i = 0; i + 1 < pal.size(); i += 2) {
+                const unsigned v = pal[i] | pal[i + 1] << 8;
+                if (v != 0) ++nonzero;
+                out << std::format("{} {} {} {} {} {}\n", kind, i / 8, (i % 8) / 2, v & 0x1F,
+                                   (v >> 5) & 0x1F, (v >> 10) & 0x1F);
+            }
+        }
+        lucent::info("gb", "wrote palettes to {} ({} of {} entries non-zero)",
+                     opts.dump_palettes.string(), nonzero, (bg.size() + obj.size()) / 2);
+        // All-zero palette RAM is black, which is exactly what an un-programmed machine looks like.
+        if (nonzero == 0)
+            lucent::warn("gb", "  every entry is zero — the game had not programmed palettes yet");
     }
 
     // OAM and VRAM together are how the renderer will get character pixels: metasprite tile

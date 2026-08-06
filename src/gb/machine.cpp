@@ -6,6 +6,7 @@ extern "C" {
 #include "Core/gb.h"
 }
 
+#include "cgb_boot.h"
 #include "dmg_boot.h"  // generated: SameBoy's MIT boot ROM, assembled from source at build time
 #include "lucent/log.h"
 
@@ -48,13 +49,14 @@ void Machine::Deleter::operator()(GB_gameboy_s* gb) const {
     ::operator delete(gb);
 }
 
-Machine::Machine()
+Machine::Machine(Model model)
     : gb_(static_cast<GB_gameboy_s*>(::operator new(sizeof(GB_gameboy_t)))),
-      pixels_(std::make_unique<std::uint32_t[]>(kScreenW * kScreenH)) {
+      pixels_(std::make_unique<std::uint32_t[]>(kScreenW * kScreenH)),
+      model_(model) {
     auto* gb = gb_.get();
-    // DMG-B: Final Fantasy Adventure is a DMG-only cartridge (no CGB flag in its header), so this is
-    // the machine it was written for. Running it as a CGB would change palettes and timing.
-    GB_init(gb, GB_MODEL_DMG_B);
+    // The base cartridge is DMG-only, so DMG-B is the machine it was written for and running it as
+    // a CGB would change palettes and timing. The DX patch is CGB-only and needs the other.
+    GB_init(gb, model == Model::kCgb ? GB_MODEL_CGB_E : GB_MODEL_DMG_B);
     GB_set_user_data(gb, this);
     GB_set_rgb_encode_callback(gb, rgb_encode);
     GB_set_pixels_output(gb, pixels_.get());
@@ -65,7 +67,11 @@ Machine::Machine()
     // itself is left compiled in — it is useful for RE work — but nothing drives it from stdin.
     GB_set_async_input_callback(gb, nullptr);
 
-    GB_load_boot_rom_from_buffer(gb, kDmgBootRom.data(), kDmgBootRom.size());
+    if (model == Model::kCgb) {
+        GB_load_boot_rom_from_buffer(gb, kCgbBootRom.data(), kCgbBootRom.size());
+    } else {
+        GB_load_boot_rom_from_buffer(gb, kDmgBootRom.data(), kDmgBootRom.size());
+    }
 }
 
 Machine::~Machine() = default;
@@ -80,7 +86,8 @@ bool Machine::load(std::span<const std::uint8_t> rom, std::string& error) {
     GB_reset(gb);
     loaded_ = true;
     frames_ = 0;
-    lucent::info("gb", "machine ready: DMG-B, {} KiB ROM, SameBoy core", rom.size() / 1024);
+    lucent::info("gb", "machine ready: {}, {} KiB ROM, SameBoy core",
+                 model_ == Model::kCgb ? "CGB-E" : "DMG-B", rom.size() / 1024);
     return true;
 }
 
@@ -191,6 +198,9 @@ std::span<const std::uint8_t> Machine::wram() const { return direct(GB_DIRECT_AC
 std::span<const std::uint8_t> Machine::vram() const { return direct(GB_DIRECT_ACCESS_VRAM); }
 std::span<const std::uint8_t> Machine::oam() const { return direct(GB_DIRECT_ACCESS_OAM); }
 std::span<const std::uint8_t> Machine::hram() const { return direct(GB_DIRECT_ACCESS_HRAM); }
+
+std::span<const std::uint8_t> Machine::bg_palettes() const { return direct(GB_DIRECT_ACCESS_BGP); }
+std::span<const std::uint8_t> Machine::obj_palettes() const { return direct(GB_DIRECT_ACCESS_OBP); }
 
 std::uint8_t Machine::peek(std::uint16_t addr) const {
     auto* gb = const_cast<GB_gameboy_s*>(gb_.get());

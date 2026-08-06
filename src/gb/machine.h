@@ -28,9 +28,14 @@ inline constexpr int kScreenH = 144;
 
 enum class Button { kRight, kLeft, kUp, kDown, kA, kB, kSelect, kStart };
 
+// FFA's base cartridge is DMG-only (no CGB flag), so DMG-B is the machine it was written for.
+// The DX colour patch sets the CGB-only flag ($c0) and must run as a CGB or its palettes never
+// get programmed.
+enum class Model { kDmg, kCgb };
+
 class Machine {
  public:
-    Machine();
+    explicit Machine(Model model = Model::kDmg);
     ~Machine();
     Machine(const Machine&) = delete;
     Machine& operator=(const Machine&) = delete;
@@ -50,6 +55,13 @@ class Machine {
     std::span<const std::uint8_t> vram() const;
     std::span<const std::uint8_t> oam() const;
     std::span<const std::uint8_t> hram() const;
+
+    // CGB palette RAM: 8 palettes x 4 colours x 2 bytes, little-endian BGR555. Empty on a DMG.
+    // This is what the DX patch actually programs, and reading it beats hunting for the tables in
+    // a remapped 1 MiB image — the game computes the answer for us, per scene.
+    std::span<const std::uint8_t> bg_palettes() const;
+    std::span<const std::uint8_t> obj_palettes() const;
+    Model model() const { return model_; }
 
     // Reads through the guest memory map. Prefer wram() for bulk state; use this for IO registers
     // and for addresses whose region you do not want to hard-code.
@@ -103,6 +115,7 @@ class Machine {
     ExecuteHook execute_hook_;
     std::uint64_t frames_ = 0;
     bool loaded_ = false;
+    Model model_ = Model::kDmg;
 };
 
 }  // namespace ffa::gb
