@@ -52,6 +52,7 @@ struct Options {
     fs::path dump_vram;
     fs::path dump_oam;
     fs::path dump_palettes;
+    fs::path probe_collision;
     bool use_dx = false;
     bool force_cgb = false;
     fs::path harvest;
@@ -85,6 +86,8 @@ usage: ffa [options]
   --dx                  run the DX colour image (CGB) instead of the base ROM
   --cgb                 run as a CGB even for the base ROM (isolates CGB problems)
   --dump-palettes <p>   write the CGB palette RAM as text (needs --dx)
+  --probe-collision <p> log the player's room + tile position every settled frame,
+                        for testing the collision rule against thousands of samples
   --harvest <path>      record every distinct room visited (map, coords, 80 metatiles,
                         and on CGB the per-cell palette). Works while you play, too.
   --wander              drive the player around automatically, to visit rooms
@@ -152,6 +155,7 @@ bool parse_args(int argc, char** argv, Options& o) {
         else if (a == "--wander-seed") { const char* v = next("--wander-seed"); if (!v) return false; o.wander_seed = std::atoi(v); o.wander = true; }
         else if (a == "--dx") { o.use_dx = true; }
         else if (a == "--cgb") { o.force_cgb = true; }
+        else if (a == "--probe-collision") { const char* v = next("--probe-collision"); if (!v) return false; o.probe_collision = v; o.headless = true; }
         else if (a == "--dump-palettes") { const char* v = next("--dump-palettes"); if (!v) return false; o.dump_palettes = v; }
         else if (a == "--dump-oam") { const char* v = next("--dump-oam"); if (!v) return false; o.dump_oam = v; }
         else if (a == "--dump-vram") { const char* v = next("--dump-vram"); if (!v) return false; o.dump_vram = v; }
@@ -598,8 +602,10 @@ int main(int argc, char** argv) {
                        : replay              ? replay->last_frame() + 60
                                              : 600;
     RoomHarvest harvest;
+    std::ofstream probe;
+    std::size_t probe_rows = 0;
     ffa::game::StateView trace_view;
-    if (opts.dump_every > 0 || !opts.harvest.empty()) {
+    if (opts.dump_every > 0 || !opts.harvest.empty() || !opts.probe_collision.empty()) {
         if (!have_syms || !trace_view.bind(syms, err)) {
             lucent::error("state", "--dump-every/--harvest need the symbol table: {}", err);
             return 1;
@@ -617,6 +623,23 @@ int main(int argc, char** argv) {
             }
             machine.run_frame();
             if (!opts.harvest.empty() && i % 8 == 0) observe_room(machine, trace_view, harvest);
+            if (!probe.is_open() && !opts.probe_collision.empty()) {
+                probe.open(opts.probe_collision);
+                probe << "# map roomX roomY playerX playerY   (settled frames only: scroll 0, no "
+                         "room transition in progress)\n";
+            }
+            if (probe.is_open()) {
+                const auto s = trace_view.sample(machine);
+                const auto& p = s.player_entity();
+                // Only frames where the world is settled: mid-transition the room registers and the
+                // player's position describe different moments, and every such sample is noise.
+                if (p.onscreen() && s.room.scroll_direction == 0 && machine.peek(0xFF43) == 0 &&
+                    machine.peek(0xFF42) == 0) {
+                    probe << std::format("{:02x} {:02x} {:02x} {:3} {:3}\n", s.room.map, s.room.x,
+                                         s.room.y, p.x, p.y);
+                    ++probe_rows;
+                }
+            }
             if (opts.dump_every > 0 && i % opts.dump_every == 0) {
                 const auto snap = trace_view.sample(machine);
                 lucent::Line line;
@@ -670,6 +693,14 @@ int main(int argc, char** argv) {
             return 1;
         }
         lucent::info("gb", "save state written to {}", opts.save_state.string());
+    }
+
+    if (probe.is_open()) {
+        probe.close();
+        lucent::info("state", "collision probe: {} settled frame(s) -> {}", probe_rows,
+                     opts.probe_collision.string());
+        if (probe_rows == 0)
+            lucent::warn("state", "  no settled frames — this probe PROVES NOTHING");
     }
 
     if (opts.headless && !opts.harvest.empty()) {

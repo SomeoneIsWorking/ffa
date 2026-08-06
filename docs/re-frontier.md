@@ -123,7 +123,7 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 - deps: map-extract
 - evidence: Mechanism read from checkTileCollision (bank00:190f), whose authored header says A = object collision flags and HL = tile attributes. The object byte & 7 selects a movement mode — .land (1), .air (3), .water (5) are the disassembly own labels — and each masks the tile attribute word: land $30, water $c0, air $400, mode 4 $200, mode 2 $100. Word = attr_a | attr_b<<8. Confirmed by the player and enemies all being mode 1 (bytes $c9 and $91), and by attr_a & $30 drawing a correct walkable interior for map $01 room (4,7).
 - where: 
-- gap: The entity collision ORIGIN is still unknown — the best offset puts only 3 of 5 standing entities on land-passable cells, and with 54% base rate that is not distinguishable from chance. Modes 0, 2, 4, 6, 7 are handled by the branch table but their meaning is unnamed.
+- gap: The pixel-to-tile conversion for a MOVING object is not read. The rule itself is exact (two tiles ANDed, per-mode mask), and land/water/air masks are known, but how an object's stored (x,y) becomes D/E is still open — fitting 7135 samples gave 96.9% with rivals at 96%, which does not settle it. Read playerCollisionHandling (bank01) instead of fitting. Modes 0, 2, 4, 6, 7 also remain unnamed.
 - notes: Type histograms: outdoor {0:1, 2:1, 4:60, 5:35, 6:2, 7:29}; indoor {0:34, 1:8, 3:1, 4:24, 5:39, 7:2}; caves {0:47, 1:1, 4:11, 5:59, 7:5}. Note the DX patch EDITS metatile tables (bank 08), so collision analysis must use the BASE ROM, not DX rooms.
 
 
