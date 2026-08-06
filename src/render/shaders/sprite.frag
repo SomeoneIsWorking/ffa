@@ -1,11 +1,18 @@
 #version 450
-// Colour 0 is transparent for Game Boy sprites; the atlas encodes that as alpha 0.
+// The atlas stores colour INDICES, not colours, so every one of the eight OBJ palettes works from
+// one upload — baking palette 0 into the atlas drew every character in the player's colours.
+// Index 0 is transparent on Game Boy sprites.
 layout(location = 0) in vec2 v_uv;
+layout(location = 1) in float v_palette;
 layout(location = 0) out vec4 out_colour;
-layout(set = 2, binding = 0) uniform sampler2D atlas;
+
+layout(set = 2, binding = 0) uniform sampler2D index_atlas;
+layout(set = 3, binding = 0) uniform Palette {
+    vec4 colour[32];     // 8 OBJ palettes x 4 entries, GBC-corrected
+} p;
 
 void main() {
-    vec4 c = texture(atlas, v_uv);
-    if (c.a < 0.5) discard;
-    out_colour = c;
+    int idx = int(texture(index_atlas, v_uv).r * 255.0 + 0.5);
+    if (idx == 0) discard;
+    out_colour = vec4(p.colour[clamp(int(v_palette) * 4 + idx, 0, 31)].rgb, 1.0);
 }

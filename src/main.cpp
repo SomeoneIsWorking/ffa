@@ -54,6 +54,7 @@ struct Options {
     bool dump_state = false;
     int dump_every = 0;
     fs::path dump_vram;
+    fs::path dump_wram;
     fs::path dump_oam;
     fs::path dump_palettes;
     fs::path probe_collision;
@@ -88,6 +89,7 @@ usage: ffa [options]
   --dump-state          print the native state view and cross-check it against OAM
   --dump-every <n>      also trace entity slots every n frames (implies --dump-state)
   --dump-vram <path>    write the 8 KiB of guest VRAM after the run
+  --dump-wram <path>    write guest WRAM after the run (rooms, entity slots)
   --dump-oam <path>     write the 160 bytes of guest OAM after the run
   --dx                  run the DX colour image (CGB) instead of the base ROM
   --cgb                 run as a CGB even for the base ROM (isolates CGB problems)
@@ -168,6 +170,7 @@ bool parse_args(int argc, char** argv, Options& o) {
         else if (a == "--dump-palettes") { const char* v = next("--dump-palettes"); if (!v) return false; o.dump_palettes = v; }
         else if (a == "--dump-oam") { const char* v = next("--dump-oam"); if (!v) return false; o.dump_oam = v; }
         else if (a == "--dump-vram") { const char* v = next("--dump-vram"); if (!v) return false; o.dump_vram = v; }
+        else if (a == "--dump-wram") { const char* v = next("--dump-wram"); if (!v) return false; o.dump_wram = v; }
         else if (a == "--dump-every") { const char* v = next("--dump-every"); if (!v) return false; o.dump_every = std::atoi(v); o.dump_state = true; }
         else if (a == "--record") { const char* v = next("--record"); if (!v) return false; o.record = v; }
         else if (a == "--replay") { const char* v = next("--replay"); if (!v) return false; o.replay = v; }
@@ -519,9 +522,10 @@ void apply_autopilot(ffa::gb::Machine& m, bool enabled, int frame) {
 struct Scene {
     ffa::world::RoomMesh mesh;
     ffa::world::SpriteBatch sprites;
-    std::vector<std::uint32_t> atlas;        // sprite atlas, RGBA with colour 0 transparent
-    std::vector<std::uint8_t> tile_atlas;    // BG tiles as colour INDICES 0-3
-    std::vector<float> palette_rgb;          // 32 RGB triples, GBC-corrected
+    std::vector<std::uint8_t> atlas;         // OBJ tiles as colour INDICES 0-3, both VRAM banks
+    std::vector<std::uint8_t> tile_atlas;    // BG tiles as colour INDICES 0-3, both VRAM banks
+    std::vector<float> palette_rgb;          // 32 BG RGB triples, GBC-corrected
+    std::vector<float> obj_palette_rgb;      // 32 OBJ RGB triples, GBC-corrected
     ffa::game::Room room;
 };
 
@@ -533,8 +537,7 @@ void gbc_correct(int r5, int g5, int b5, float out[3]) {
     out[0] = (r * 26.0f + g * 4.0f + b * 2.0f) / 32.0f;
     out[1] = (g * 24.0f + b * 8.0f) / 32.0f;
     out[2] = (r * 6.0f + g * 4.0f + b * 22.0f) / 32.0f;
-    // Lift toward the display's gamma; straight linear values render far darker than the handheld.
-    for (int i = 0; i < 3; ++i) out[i] = std::pow(std::clamp(out[i], 0.0f, 1.0f), 1.0f / 1.45f);
+    for (int i = 0; i < 3; ++i) out[i] = std::clamp(out[i], 0.0f, 1.0f);
 }
 
 Scene build_scene(const ffa::gb::Machine& machine, const ffa::game::StateView& view,
@@ -544,7 +547,6 @@ Scene build_scene(const ffa::gb::Machine& machine, const ffa::game::StateView& v
     s.room = snap.room;
 
     const auto vram = machine.vram();
-    std::vector<std::uint8_t> cell_pal;
     s.palette_rgb.assign(32 * 3, 0.0f);
     // Key off the MODEL, not the buffer size: a DMG machine still exposes 64 bytes of CGB palette
     // RAM, all zeros, so a size check silently produced a black world.
@@ -567,71 +569,113 @@ Scene build_scene(const ffa::gb::Machine& machine, const ffa::game::StateView& v
             }
         }
     }
-    if (vram.size() >= 0x4000 && machine.peek(0xFF43) == 0 && machine.peek(0xFF42) == 0) {
-        const std::size_t base = (machine.peek(0xFF40) & 0x08) ? 0x1C00 : 0x1800;
-        cell_pal.resize(ffa::world::kRoomW * ffa::world::kRoomH);
-        for (int cy = 0; cy < ffa::world::kRoomH; ++cy)
-            for (int cx = 0; cx < ffa::world::kRoomW; ++cx)
-                cell_pal[cy * ffa::world::kRoomW + cx] =
-                    vram[0x2000 + base + (cy * 2) * 32 + cx * 2] & 0x07;
+    // What the game is drawing in each cell, taken from the live BG tilemap. The ROM metatile
+    // table's tile numbers index a per-map graphics set that the game copies into VRAM through a
+    // first-use allocator — ROM tile $1b lands in VRAM slot $93 in one room and elsewhere in the
+    // next — so those numbers are not VRAM slots and using them as such drew the HUD font on the
+    // terrain. The tilemap holds the resolved slot, and on a CGB its attribute byte holds the
+    // palette, the VRAM bank and the flips.
+    const std::uint8_t lcdc = machine.peek(0xFF40);
+    const bool cgb = machine.model() == ffa::gb::Model::kCgb && vram.size() >= 0x4000;
+    std::vector<ffa::world::CellArt> art;
+    const bool scrolled = machine.peek(0xFF43) != 0 || machine.peek(0xFF42) != 0;
+    if (!scrolled && vram.size() >= 0x2000) {
+        const std::size_t map = (lcdc & 0x08) ? 0x1C00 : 0x1800;
+        art.resize(ffa::world::kRoomW * ffa::world::kRoomH);
+        for (int cy = 0; cy < ffa::world::kRoomH; ++cy) {
+            for (int cx = 0; cx < ffa::world::kRoomW; ++cx) {
+                ffa::world::CellArt& a = art[cy * ffa::world::kRoomW + cx];
+                for (int q = 0; q < 4; ++q) {
+                    const std::size_t o = map + (cy * 2 + q / 2) * 32 + cx * 2 + (q % 2);
+                    const std::uint8_t attr = cgb ? vram[0x2000 + o] : 0;
+                    a.sub[q].tile = static_cast<std::uint16_t>(
+                        vram[o] + ((cgb && (attr & 0x08)) ? 256 : 0));
+                    a.sub[q].palette = static_cast<std::uint8_t>(attr & 0x07);
+                    a.sub[q].flip_x = (attr & 0x20) != 0;
+                    a.sub[q].flip_y = (attr & 0x40) != 0;
+                }
+            }
+        }
+    } else {
+        lucent::warn("render",
+                     "BG is scrolled (SCX={}, SCY={}) — a room cell is not at a fixed tilemap "
+                     "position, so no art is taken and the diorama renders untextured",
+                     machine.peek(0xFF43), machine.peek(0xFF42));
     }
 
-    s.atlas.assign(ffa::render::kSpriteAtlasDim * ffa::render::kSpriteAtlasDim, 0u);
+    // OBJ palettes, and the OBJ tiles as colour INDICES. Baking palette 0 into an RGBA atlas drew
+    // every character in the player's colours; the index atlas lets each sprite pick its own.
+    s.obj_palette_rgb.assign(32 * 3, 0.0f);
     const auto obj = machine.obj_palettes();
-    for (int tile = 0; tile < 256; ++tile) {
-        for (int row = 0; row < 8; ++row) {
-            const std::size_t o = static_cast<std::size_t>(tile) * 16 + row * 2;
-            if (o + 1 >= vram.size()) break;
-            const std::uint8_t lo = vram[o], hi = vram[o + 1];
-            for (int col = 0; col < 8; ++col) {
-                const int bit = 7 - col;
-                const int idx = ((lo >> bit) & 1) | (((hi >> bit) & 1) << 1);
-                std::uint32_t rgba = 0;   // colour 0 is transparent for sprites
-                if (idx != 0) {
-                    if (machine.model() == ffa::gb::Model::kCgb && obj.size() >= 8) {
-                        const unsigned v = obj[idx * 2] | obj[idx * 2 + 1] << 8;
-                        float c[3];
-                        gbc_correct(v & 0x1F, (v >> 5) & 0x1F, (v >> 10) & 0x1F, c);
-                        rgba = 0xFF000000u |
-                               static_cast<std::uint32_t>(c[0] * 255.0f) |
-                               static_cast<std::uint32_t>(c[1] * 255.0f) << 8 |
-                               static_cast<std::uint32_t>(c[2] * 255.0f) << 16;
-                    } else {
-                        // DMG sprites go through OBP0 ($ff48), same as the hardware.
-                        const int shade = (machine.peek(0xFF48) >> (idx * 2)) & 3;
-                        const std::uint32_t g =
-                            static_cast<std::uint32_t>((1.0f - shade * 0.30f) * 255.0f);
-                        rgba = 0xFF000000u | g | g << 8 | g << 16;
-                    }
-                }
-                s.atlas[static_cast<std::size_t>((tile / 16) * 8 + row) *
-                            ffa::render::kSpriteAtlasDim +
-                        (tile % 16) * 8 + col] = rgba;
+    if (cgb && obj.size() >= 64) {
+        for (int i = 0; i < 32; ++i) {
+            const unsigned v = obj[i * 2] | obj[i * 2 + 1] << 8;
+            gbc_correct(v & 0x1F, (v >> 5) & 0x1F, (v >> 10) & 0x1F, &s.obj_palette_rgb[i * 3]);
+        }
+    } else {
+        // DMG: OBP0 and OBP1 ($ff48/$ff49), as the hardware maps them.
+        for (int p = 0; p < 8; ++p) {
+            const std::uint8_t obp = machine.peek(p & 1 ? 0xFF49 : 0xFF48);
+            for (int c = 0; c < 4; ++c) {
+                const float g = 1.0f - ((obp >> (c * 2)) & 3) * 0.30f;
+                s.obj_palette_rgb[(p * 4 + c) * 3 + 0] = g * 0.94f;
+                s.obj_palette_rgb[(p * 4 + c) * 3 + 1] = g;
+                s.obj_palette_rgb[(p * 4 + c) * 3 + 2] = g * 0.86f;
             }
         }
     }
 
-    // BG tile atlas: the same 256 tiles, but stored as colour INDICES so the shader can apply
-    // whichever of the 8 palettes each cell uses.
-    s.tile_atlas.assign(ffa::render::kSpriteAtlasDim * ffa::render::kSpriteAtlasDim, 0u);
-    for (int tile = 0; tile < 256; ++tile) {
-        for (int row = 0; row < 8; ++row) {
-            const std::size_t o = static_cast<std::size_t>(tile) * 16 + row * 2;
-            if (o + 1 >= vram.size()) break;
-            const std::uint8_t lo = vram[o], hi = vram[o + 1];
-            for (int col = 0; col < 8; ++col) {
-                const int bit = 7 - col;
-                const int idx = ((lo >> bit) & 1) | (((hi >> bit) & 1) << 1);
-                s.tile_atlas[static_cast<std::size_t>((tile / 16) * 8 + row) *
-                                 ffa::render::kSpriteAtlasDim +
-                             (tile % 16) * 8 + col] = static_cast<std::uint8_t>(idx);
+    // BG tile atlas: 256 slots per VRAM bank, stored as colour INDICES so the shader can apply
+    // whichever of the 8 palettes each tile uses. Slot numbering follows the tilemap byte, so the
+    // $8000/$8800 addressing mode LCDC bit 4 selects is resolved HERE — reading slot n from
+    // VRAM offset n*16 regardless is only right in $8000 mode.
+    s.tile_atlas.assign(static_cast<std::size_t>(ffa::render::kBgAtlasW) * ffa::render::kBgAtlasH,
+                        0u);
+    const bool unsigned_tiles = (lcdc & 0x10) != 0;
+    const int banks = vram.size() >= 0x4000 ? 2 : 1;
+    for (int bank = 0; bank < banks; ++bank) {
+        for (int tile = 0; tile < 256; ++tile) {
+            const std::size_t addr =
+                unsigned_tiles ? static_cast<std::size_t>(tile) * 16
+                               : static_cast<std::size_t>(
+                                     0x1000 + static_cast<std::int8_t>(tile) * 16);
+            const std::size_t slot = static_cast<std::size_t>(bank) * 256 + tile;
+            for (int row = 0; row < 8; ++row) {
+                const std::size_t o = bank * 0x2000 + addr + row * 2;
+                if (o + 1 >= vram.size()) break;
+                const std::uint8_t lo = vram[o], hi = vram[o + 1];
+                for (int col = 0; col < 8; ++col) {
+                    const int bit = 7 - col;
+                    const int idx = ((lo >> bit) & 1) | (((hi >> bit) & 1) << 1);
+                    s.tile_atlas[((slot / 16) * 8 + row) * ffa::render::kBgAtlasW +
+                                 (slot % 16) * 8 + col] = static_cast<std::uint8_t>(idx);
+                }
+            }
+        }
+    }
+
+    // OBJ tiles. Sprites always address $8000 unsigned regardless of LCDC bit 4, so this is the
+    // plain layout — the two are NOT the same atlas whenever the BG is in $8800 mode.
+    s.atlas.assign(static_cast<std::size_t>(ffa::render::kBgAtlasW) * ffa::render::kBgAtlasH, 0u);
+    for (int bank = 0; bank < banks; ++bank) {
+        for (int tile = 0; tile < 256; ++tile) {
+            const std::size_t slot = static_cast<std::size_t>(bank) * 256 + tile;
+            for (int row = 0; row < 8; ++row) {
+                const std::size_t o = bank * 0x2000 + static_cast<std::size_t>(tile) * 16 + row * 2;
+                if (o + 1 >= vram.size()) break;
+                const std::uint8_t lo = vram[o], hi = vram[o + 1];
+                for (int col = 0; col < 8; ++col) {
+                    const int bit = 7 - col;
+                    const int idx = ((lo >> bit) & 1) | (((hi >> bit) & 1) << 1);
+                    s.atlas[((slot / 16) * 8 + row) * ffa::render::kBgAtlasW + (slot % 16) * 8 +
+                            col] = static_cast<std::uint8_t>(idx);
+                }
             }
         }
     }
 
     s.sprites = ffa::world::build_sprite_batch(machine.oam(), (machine.peek(0xFF40) & 0x04) != 0);
-    s.mesh = ffa::world::build_room_mesh(snap.room.tiles, world_rom.metatiles(snap.room.map),
-                                         cell_pal);
+    s.mesh = ffa::world::build_room_mesh(snap.room.tiles, world_rom.metatiles(snap.room.map), art);
     return s;
 }
 
@@ -872,7 +916,7 @@ int main(int argc, char** argv) {
         constexpr int kW = 960, kH = 720;
         if (!diorama.init(nullptr, kW, kH, err)) { lucent::error("render", "{}", err); return 1; }
         diorama.set_mesh(scene.mesh, scene.tile_atlas, scene.palette_rgb);
-        diorama.set_sprites(scene.sprites, scene.atlas);
+        diorama.set_sprites(scene.sprites, scene.atlas, scene.obj_palette_rgb);
         if (!diorama.render(ffa::render::Camera{}, err)) {
             lucent::error("render", "{}", err);
             return 1;
@@ -929,7 +973,8 @@ int main(int argc, char** argv) {
     // cannot resolve them without also emulating the upload. Live is simpler and always correct.
     for (const auto& [path, view, what] :
          {std::tuple{opts.dump_oam, machine.oam(), "OAM"},
-          std::tuple{opts.dump_vram, machine.vram(), "VRAM"}}) {
+          std::tuple{opts.dump_vram, machine.vram(), "VRAM"},
+          std::tuple{opts.dump_wram, machine.wram(), "WRAM"}}) {
         if (path.empty()) continue;
         if (view.empty()) {
             lucent::error("gb", "{} view is empty — nothing written", what);
@@ -1001,7 +1046,7 @@ int main(int argc, char** argv) {
                     const Scene scene = build_scene(machine, live_view, world_rom);
                     if (scene.mesh.vertices.empty()) return {};
                     live.set_mesh(scene.mesh, scene.tile_atlas, scene.palette_rgb);
-                    live.set_sprites(scene.sprites, scene.atlas);
+                    live.set_sprites(scene.sprites, scene.atlas, scene.obj_palette_rgb);
                     std::string e;
                     if (!live.render(ffa::render::Camera{}, e)) return {};
                     w = live.width();

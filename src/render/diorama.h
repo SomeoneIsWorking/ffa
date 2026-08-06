@@ -21,8 +21,11 @@ struct SDL_Window;
 
 namespace ffa::render {
 
-// 16x16 tiles of 8x8 pixels: the guest's whole $8000 sprite tile block.
-inline constexpr int kSpriteAtlasDim = 128;
+// The tile atlases hold BOTH VRAM banks — 256 tiles each, bank 1 stacked under bank 0 — because on a
+// CGB the tilemap's attribute byte picks the bank per tile, and reading only bank 0 draws the wrong
+// artwork wherever the game used bank 1. 16 tiles across, 32 down: 256 slots per bank.
+inline constexpr int kBgAtlasW = 128;
+inline constexpr int kBgAtlasH = 256;
 
 struct Camera {
     // An HD-2D camera: high, tilted down, looking at the middle of the room. Not a top-down view —
@@ -43,14 +46,16 @@ class Diorama {
     // `window` may be null for a headless render. Returns false with `error` filled.
     bool init(SDL_Window* window, int width, int height, std::string& error);
 
-    // `index_atlas` is a 128x128 R8 image of the guest's BG tiles storing a colour INDEX 0-3 per
+    // `index_atlas` is a 128x256 R8 image of the guest's BG tiles storing a colour INDEX 0-3 per
     // pixel; `palette_rgb` is 32 RGB triples (8 palettes x 4), GBC-corrected.
     void set_mesh(const world::RoomMesh& mesh, std::span<const std::uint8_t> index_atlas,
                   std::span<const float> palette_rgb);
 
-    // Characters. `atlas_rgba` is a 128x128 RGBA image of the guest's 256 sprite tiles with the
-    // palette already applied and colour 0 made transparent — i.e. exactly what OAM indexes.
-    void set_sprites(const world::SpriteBatch& batch, std::span<const std::uint32_t> atlas_rgba);
+    // Characters. `index_atlas` is a 128x256 R8 image of the guest's OBJ tiles across both VRAM
+    // banks, storing a colour INDEX 0-3 per pixel; `obj_palette_rgb` is 32 GBC-corrected RGB
+    // triples (8 OBJ palettes x 4). Index 0 is transparent, as on the hardware.
+    void set_sprites(const world::SpriteBatch& batch, std::span<const std::uint8_t> index_atlas,
+                     std::span<const float> obj_palette_rgb);
 
     // Renders one frame. With a window, presents to it; otherwise renders offscreen.
     bool render(const Camera& camera, std::string& error);
@@ -75,6 +80,7 @@ class Diorama {
     SDL_GPUTexture* sprite_atlas_ = nullptr;
     SDL_GPUTexture* tile_atlas_ = nullptr;
     float palette_[32 * 4]{};
+    float obj_palette_[32 * 4]{};
     SDL_GPUSampler* sampler_ = nullptr;
     std::uint32_t sprite_vertex_count_ = 0;
     SDL_GPUTexture* colour_target_ = nullptr;

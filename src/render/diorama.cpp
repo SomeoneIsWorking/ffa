@@ -66,12 +66,18 @@ void mat_look_at(const float eye[3], const float at[3], float out[16]) {
     out[14] = f[0] * eye[0] + f[1] * eye[1] + f[2] * eye[2];
 }
 
-// Vulkan-style clip space: depth 0..1, Y pointing down.
+// Perspective for SDL_GPU's clip space: depth 0..1, +Y up.
+//
+// This used to negate Y "for Vulkan's Y-down NDC". That rendered the whole scene vertically
+// mirrored, which is not obvious in a symmetric room: it reads as a plausible diorama with the
+// light coming from the wrong side. It was caught against the game's own frame — the two
+// characters sit at OAM y=32, i.e. two metatiles from the FAR wall, and they were drawn against
+// the near wall; the rocks were mirrored the same way.
 void mat_perspective(float fov_deg, float aspect, float znear, float zfar, float out[16]) {
     const float t = 1.0f / std::tan(fov_deg * 3.14159265f / 360.0f);
     std::memset(out, 0, sizeof(float) * 16);
     out[0] = t / aspect;
-    out[5] = -t;
+    out[5] = t;
     out[10] = zfar / (znear - zfar);
     out[11] = -1.0f;
     out[14] = (znear * zfar) / (znear - zfar);
@@ -224,6 +230,7 @@ bool Diorama::create_sprite_pipeline(std::string& error) {
     fs.format = SDL_GPU_SHADERFORMAT_SPIRV;
     fs.stage = SDL_GPU_SHADERSTAGE_FRAGMENT;
     fs.num_samplers = 1;
+    fs.num_uniform_buffers = 1;
     SDL_GPUShader* fragment = SDL_CreateGPUShader(device_, &fs);
     if (!vertex || !fragment) {
         error = std::format("sprite shader creation failed: {}", SDL_GetError());
@@ -234,10 +241,11 @@ bool Diorama::create_sprite_pipeline(std::string& error) {
     vb.slot = 0;
     vb.pitch = sizeof(world::SpriteVertex);
     vb.input_rate = SDL_GPU_VERTEXINPUTRATE_VERTEX;
-    SDL_GPUVertexAttribute attrs[3]{};
+    SDL_GPUVertexAttribute attrs[4]{};
     attrs[0] = {0, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT3, 0};
     attrs[1] = {1, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT2, sizeof(float) * 3};
     attrs[2] = {2, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT2, sizeof(float) * 5};
+    attrs[3] = {3, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT, sizeof(float) * 7};
 
     SDL_GPUColorTargetDescription colour{};
     colour.format = SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM;
@@ -249,7 +257,7 @@ bool Diorama::create_sprite_pipeline(std::string& error) {
     pi.vertex_input_state.vertex_buffer_descriptions = &vb;
     pi.vertex_input_state.num_vertex_buffers = 1;
     pi.vertex_input_state.vertex_attributes = attrs;
-    pi.vertex_input_state.num_vertex_attributes = 3;
+    pi.vertex_input_state.num_vertex_attributes = 4;
     pi.rasterizer_state.cull_mode = SDL_GPU_CULLMODE_NONE;
     pi.depth_stencil_state.enable_depth_test = true;
     pi.depth_stencil_state.enable_depth_write = true;
@@ -278,29 +286,38 @@ bool Diorama::create_sprite_pipeline(std::string& error) {
 }
 
 void Diorama::set_sprites(const world::SpriteBatch& batch,
-                          std::span<const std::uint32_t> atlas_rgba) {
+                          std::span<const std::uint8_t> index_atlas,
+                          std::span<const float> obj_palette_rgb) {
     sprite_vertex_count_ = 0;
+    if (obj_palette_rgb.size() >= 32 * 3) {
+        for (int i = 0; i < 32; ++i) {
+            obj_palette_[i * 4 + 0] = obj_palette_rgb[i * 3 + 0];
+            obj_palette_[i * 4 + 1] = obj_palette_rgb[i * 3 + 1];
+            obj_palette_[i * 4 + 2] = obj_palette_rgb[i * 3 + 2];
+            obj_palette_[i * 4 + 3] = 1.0f;
+        }
+    }
     if (batch.vertices.empty()) return;
-    if (atlas_rgba.size() < static_cast<std::size_t>(kSpriteAtlasDim) * kSpriteAtlasDim) {
+    if (index_atlas.size() < static_cast<std::size_t>(kBgAtlasW) * kBgAtlasH) {
         lucent::error("render", "sprite atlas is {} pixels, expected {} — characters not drawn",
-                      atlas_rgba.size(), kSpriteAtlasDim * kSpriteAtlasDim);
+                      index_atlas.size(), kBgAtlasW * kBgAtlasH);
         return;
     }
 
     if (!sprite_atlas_) {
         SDL_GPUTextureCreateInfo ci{};
         ci.type = SDL_GPU_TEXTURETYPE_2D;
-        ci.format = SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM;
+        ci.format = SDL_GPU_TEXTUREFORMAT_R8_UNORM;
         ci.usage = SDL_GPU_TEXTUREUSAGE_SAMPLER;
-        ci.width = kSpriteAtlasDim;
-        ci.height = kSpriteAtlasDim;
+        ci.width = kBgAtlasW;
+        ci.height = kBgAtlasH;
         ci.layer_count_or_depth = 1;
         ci.num_levels = 1;
         sprite_atlas_ = SDL_CreateGPUTexture(device_, &ci);
     }
 
     const Uint32 vbytes = static_cast<Uint32>(batch.vertices.size() * sizeof(world::SpriteVertex));
-    const Uint32 tbytes = kSpriteAtlasDim * kSpriteAtlasDim * 4;
+    const Uint32 tbytes = kBgAtlasW * kBgAtlasH;
     if (sprite_buffer_) SDL_ReleaseGPUBuffer(device_, sprite_buffer_);
     SDL_GPUBufferCreateInfo bi{};
     bi.usage = SDL_GPU_BUFFERUSAGE_VERTEX;
@@ -313,7 +330,7 @@ void Diorama::set_sprites(const world::SpriteBatch& batch,
     SDL_GPUTransferBuffer* transfer = SDL_CreateGPUTransferBuffer(device_, &ti);
     auto* dst = static_cast<std::uint8_t*>(SDL_MapGPUTransferBuffer(device_, transfer, false));
     std::memcpy(dst, batch.vertices.data(), vbytes);
-    std::memcpy(dst + vbytes, atlas_rgba.data(), tbytes);
+    std::memcpy(dst + vbytes, index_atlas.data(), tbytes);
     SDL_UnmapGPUTransferBuffer(device_, transfer);
 
     SDL_GPUCommandBuffer* cmd = SDL_AcquireGPUCommandBuffer(device_);
@@ -326,8 +343,8 @@ void Diorama::set_sprites(const world::SpriteBatch& batch,
     tsrc.offset = vbytes;
     SDL_GPUTextureRegion treg{};
     treg.texture = sprite_atlas_;
-    treg.w = kSpriteAtlasDim;
-    treg.h = kSpriteAtlasDim;
+    treg.w = kBgAtlasW;
+    treg.h = kBgAtlasH;
     treg.d = 1;
     SDL_UploadToGPUTexture(copy, &tsrc, &treg, false);
     SDL_EndGPUCopyPass(copy);
@@ -347,19 +364,19 @@ void Diorama::set_mesh(const world::RoomMesh& mesh, std::span<const std::uint8_t
             palette_[i * 4 + 3] = 1.0f;
         }
     }
-    if (index_atlas.size() >= static_cast<std::size_t>(kSpriteAtlasDim) * kSpriteAtlasDim) {
+    if (index_atlas.size() >= static_cast<std::size_t>(kBgAtlasW) * kBgAtlasH) {
         if (!tile_atlas_) {
             SDL_GPUTextureCreateInfo ci{};
             ci.type = SDL_GPU_TEXTURETYPE_2D;
             ci.format = SDL_GPU_TEXTUREFORMAT_R8_UNORM;
             ci.usage = SDL_GPU_TEXTUREUSAGE_SAMPLER;
-            ci.width = kSpriteAtlasDim;
-            ci.height = kSpriteAtlasDim;
+            ci.width = kBgAtlasW;
+            ci.height = kBgAtlasH;
             ci.layer_count_or_depth = 1;
             ci.num_levels = 1;
             tile_atlas_ = SDL_CreateGPUTexture(device_, &ci);
         }
-        const Uint32 tbytes = kSpriteAtlasDim * kSpriteAtlasDim;
+        const Uint32 tbytes = kBgAtlasW * kBgAtlasH;
         SDL_GPUTransferBufferCreateInfo ti{};
         ti.usage = SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD;
         ti.size = tbytes;
@@ -372,8 +389,8 @@ void Diorama::set_mesh(const world::RoomMesh& mesh, std::span<const std::uint8_t
         src.transfer_buffer = tb;
         SDL_GPUTextureRegion reg{};
         reg.texture = tile_atlas_;
-        reg.w = kSpriteAtlasDim;
-        reg.h = kSpriteAtlasDim;
+        reg.w = kBgAtlasW;
+        reg.h = kBgAtlasH;
         reg.d = 1;
         SDL_UploadToGPUTexture(cp, &src, &reg, false);
         SDL_EndGPUCopyPass(cp);
@@ -491,6 +508,9 @@ bool Diorama::render(const Camera& camera, std::string& error) {
         SDL_BindGPUVertexBuffers(pass, 0, &sb, 1);
         SDL_GPUTextureSamplerBinding tsb{sprite_atlas_, sampler_};
         SDL_BindGPUFragmentSamplers(pass, 0, &tsb, 1);
+        PaletteBlock ob{};
+        std::memcpy(ob.colour, obj_palette_, sizeof(ob.colour));
+        SDL_PushGPUFragmentUniformData(cmd, 0, &ob, sizeof(ob));
         SDL_PushGPUVertexUniformData(cmd, 0, &su, sizeof(su));
         SDL_DrawGPUPrimitives(pass, sprite_vertex_count_, 1, 0, 0);
     }

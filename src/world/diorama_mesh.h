@@ -27,6 +27,24 @@ struct Vertex {
     float shade;       // face darkening: 1 on top faces, less on sides
 };
 
+// What the game is actually drawing in a cell's four 8x8 quadrants.
+//
+// This does NOT come from the ROM metatile table. The tile indices there address a per-map
+// graphics set, and the game copies only the tiles a room needs into VRAM through a first-use
+// allocator — so ROM tile $1b is VRAM slot $93 in one room and something else in the next. Reading
+// the ROM index as a VRAM slot put the HUD font on the terrain. The BG tilemap is where the
+// resolved answer lives, together with the CGB attribute byte that carries palette, VRAM bank and
+// flips, so the art is taken from there.
+struct CellArt {
+    struct Sub {
+        std::uint16_t tile = 0;      // atlas slot: BG tile index + 256 per VRAM bank
+        std::uint8_t palette = 0;    // BG palette 0-7
+        bool flip_x = false;
+        bool flip_y = false;
+    };
+    std::array<Sub, 4> sub{};        // top-left, top-right, bottom-left, bottom-right
+};
+
 enum class HeightSource : std::uint8_t {
     kFloor,        // land-passable: flat
     kWaterSurface, // water-passable but not land: slightly recessed
@@ -54,15 +72,16 @@ struct RoomMesh {
     }
 };
 
-// `palette_rgb` is 8 palettes x 4 colours of linear RGB; `cell_palette` is the BG palette index per
-// cell, both as harvested from the running machine. Pass empty spans to fall back to grey, which is
-// rendered obviously flat rather than invented.
-// Each 16x16 metatile is emitted as four textured 8x8 quads so the game's own artwork lands on the
-// geometry — that is what makes this a diorama rather than coloured boxes. `cell_palette` gives the
-// BG palette index per cell; colours themselves live in a uniform the shader indexes.
+// Each 16x16 metatile becomes four textured 8x8 quads so the game's own artwork lands on the
+// geometry — that is what makes this a diorama rather than coloured boxes.
+//
+// `room_tiles` and `metatiles` decide SHAPE (which cells are raised); `art` decides what is drawn,
+// one entry per cell, read from the live BG tilemap. Passing fewer art entries than cells is not
+// papered over: the mesh is built flat and untextured and the renderer says so, because a diorama
+// textured from stale or absent data is indistinguishable from a working one.
 RoomMesh build_room_mesh(std::span<const std::uint8_t> room_tiles,
                          std::span<const Metatile> metatiles,
-                         std::span<const std::uint8_t> cell_palette);
+                         std::span<const CellArt> art);
 
 // ── characters ──────────────────────────────────────────────────────────────────────────────────
 // Sprites are billboards: upright quads that face the camera, standing on the floor at the entity's
@@ -71,8 +90,9 @@ RoomMesh build_room_mesh(std::span<const std::uint8_t> room_tiles,
 
 struct SpriteVertex {
     float x, y, z;     // world position of the quad corner
-    float u, v;        // into the sprite atlas
+    float u, v;        // into the sprite atlas (colour INDICES, not colours)
     float ox, oy;      // billboard offset in camera space, applied in the vertex shader
+    float palette;     // which of the 8 OBJ palettes this sprite uses
 };
 
 struct SpriteBatch {
