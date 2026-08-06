@@ -16,6 +16,8 @@
 #include <utility>
 #include <vector>
 
+#include "app/input_log.h"
+#include "app/window.h"
 #include "core/png.h"
 #include "core/rom_source.h"
 #include "gb/machine.h"
@@ -44,6 +46,9 @@ struct Options {
     bool autopilot = false;
     bool dump_state = false;
     fs::path load_sav, save_sav, load_state, save_state;
+    fs::path record, replay;
+    int scale = 4;
+    bool no_vsync = false;
     std::vector<ScriptedPress> presses;  // --press BUTTON@FRAME[:HOLD]
     bool selftest = false;
     bool help = false;
@@ -62,6 +67,10 @@ usage: ffa [options]
   --frames <n>          run this many frames, then exit
   --screenshot <path>   write the reference picture as a PNG after the run
   --dump-state          print the native state view and cross-check it against OAM
+  --record <path>       record every input to a replayable log
+  --replay <path>       drive the game from a recorded log instead of the keyboard
+  --scale <n>           window scale (default 4)
+  --no-vsync            do not wait for vsync
   --load-sav <path>     load a battery save (.sav) — interchangeable with other emulators
   --save-sav <path>     write the battery save after the run
   --load-state <path>   load a SameBoy save state (whole machine; not portable)
@@ -116,6 +125,10 @@ bool parse_args(int argc, char** argv, Options& o) {
         else if (a == "--headless") { o.headless = true; }
         else if (a == "--autopilot") { o.autopilot = true; o.headless = true; }
         else if (a == "--dump-state") { o.dump_state = true; }
+        else if (a == "--record") { const char* v = next("--record"); if (!v) return false; o.record = v; }
+        else if (a == "--replay") { const char* v = next("--replay"); if (!v) return false; o.replay = v; }
+        else if (a == "--scale") { const char* v = next("--scale"); if (!v) return false; o.scale = std::max(1, std::atoi(v)); }
+        else if (a == "--no-vsync") { o.no_vsync = true; }
         else if (a == "--load-sav") { const char* v = next("--load-sav"); if (!v) return false; o.load_sav = v; }
         else if (a == "--save-sav") { const char* v = next("--save-sav"); if (!v) return false; o.save_sav = v; }
         else if (a == "--load-state") { const char* v = next("--load-state"); if (!v) return false; o.load_state = v; }
@@ -291,6 +304,15 @@ constexpr ScriptedPress kNewGameScript[] = {
 
 constexpr int kAutopilotReaches = 400;  // frames after which the script has nothing left to do
 
+void apply_replay(ffa::gb::Machine& m, const ffa::app::InputLog& log, int frame) {
+    static constexpr ffa::gb::Button kAll[] = {
+        ffa::gb::Button::kRight, ffa::gb::Button::kLeft,   ffa::gb::Button::kUp,
+        ffa::gb::Button::kDown,  ffa::gb::Button::kA,      ffa::gb::Button::kB,
+        ffa::gb::Button::kSelect, ffa::gb::Button::kStart};
+    const auto mask = log.at(frame);
+    for (const auto b : kAll) m.set_button(b, (mask & (1u << static_cast<int>(b))) != 0);
+}
+
 void apply_autopilot(ffa::gb::Machine& m, bool enabled, int frame) {
     if (!enabled) return;
     for (const auto& p : kNewGameScript) {
@@ -364,9 +386,31 @@ int main(int argc, char** argv) {
         return 1;
     }
 
-    const int frames = opts.frames > 0 ? opts.frames : (opts.headless ? 600 : 0);
+    ffa::app::InputLog replay_log;
+    const ffa::app::InputLog* replay = nullptr;
+    if (!opts.replay.empty()) {
+        if (!replay_log.load(opts.replay, err)) {
+            lucent::error("app", "{}", err);
+            return 1;
+        }
+        replay = &replay_log;
+        // A headless replay that stops before the log does silently tests only its beginning.
+        if (opts.headless && opts.frames > 0 && opts.frames < replay_log.last_frame()) {
+            lucent::warn("app",
+                         "--frames {} stops before the log's last input at frame {} — {} frames of "
+                         "the recording will not be replayed",
+                         opts.frames, replay_log.last_frame(),
+                         replay_log.last_frame() - opts.frames);
+        }
+    }
+
+    const int frames = !opts.headless        ? 0                            // the window drives it
+                       : opts.frames > 0     ? opts.frames
+                       : replay              ? replay->last_frame() + 60
+                                             : 600;
     if (frames > 0) {
         for (int i = 0; i < frames; ++i) {
+            if (replay) apply_replay(machine, *replay, i);
             apply_autopilot(machine, opts.autopilot, i);
             for (const auto& p : opts.presses) {
                 if (i == p.frame_down) machine.set_button(p.button, true);
@@ -425,17 +469,35 @@ int main(int argc, char** argv) {
         lucent::info("gb", "screenshot written to {}", opts.screenshot.string());
     }
 
-    if (!opts.headless) {
-        if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMEPAD)) {
-            lucent::error("boot", "SDL_Init failed: {}", SDL_GetError());
+    if (opts.headless) return 0;
+
+    if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMEPAD)) {
+        lucent::error("boot", "SDL_Init failed: {}", SDL_GetError());
+        return 1;
+    }
+    const int sdl_v = SDL_GetVersion();
+    lucent::info("boot", "SDL {}.{}.{}, video driver '{}'", SDL_VERSIONNUM_MAJOR(sdl_v),
+                 SDL_VERSIONNUM_MINOR(sdl_v), SDL_VERSIONNUM_MICRO(sdl_v),
+                 SDL_GetCurrentVideoDriver() ? SDL_GetCurrentVideoDriver() : "none");
+
+    ffa::app::WindowOptions wo;
+    wo.scale = opts.scale;
+    wo.vsync = !opts.no_vsync;
+    wo.state_path = opts.save_state.empty() ? opts.load_state : opts.save_state;
+    wo.battery_path = opts.save_sav.empty() ? opts.load_sav : opts.save_sav;
+    wo.record_path = opts.record;
+    wo.screenshot_dir = opts.screenshot.empty() ? fs::path{} : opts.screenshot.parent_path();
+    wo.max_frames = opts.frames;
+
+    {
+        ffa::app::Window win;
+        if (!win.open("Final Fantasy Adventure — HD-2D", wo, err)) {
+            lucent::error("app", "{}", err);
+            SDL_Quit();
             return 1;
         }
-        const int v = SDL_GetVersion();
-        lucent::info("boot", "SDL {}.{}.{}, video driver '{}'", SDL_VERSIONNUM_MAJOR(v),
-                     SDL_VERSIONNUM_MINOR(v), SDL_VERSIONNUM_MICRO(v),
-                     SDL_GetCurrentVideoDriver() ? SDL_GetCurrentVideoDriver() : "none");
-        SDL_Quit();
+        win.run(machine, replay);
     }
-
+    SDL_Quit();
     return 0;
 }

@@ -1,0 +1,223 @@
+#include "app/window.h"
+
+#include <SDL3/SDL.h>
+
+#include <format>
+
+#include "core/png.h"
+#include "gb/machine.h"
+#include "lucent/log.h"
+
+namespace ffa::app {
+namespace {
+
+// The Game Boy's real frame rate. Rounding this to 60 drifts about four frames a minute, which is
+// audible once there is audio and visible against a recorded input log.
+constexpr double kFrameSeconds = 1.0 / 59.727500569606;
+
+struct KeyBinding {
+    SDL_Scancode key;
+    gb::Button button;
+};
+
+constexpr KeyBinding kBindings[] = {
+    {SDL_SCANCODE_UP, gb::Button::kUp},        {SDL_SCANCODE_W, gb::Button::kUp},
+    {SDL_SCANCODE_DOWN, gb::Button::kDown},    {SDL_SCANCODE_S, gb::Button::kDown},
+    {SDL_SCANCODE_LEFT, gb::Button::kLeft},    {SDL_SCANCODE_A, gb::Button::kLeft},
+    {SDL_SCANCODE_RIGHT, gb::Button::kRight},  {SDL_SCANCODE_D, gb::Button::kRight},
+    {SDL_SCANCODE_Z, gb::Button::kA},          {SDL_SCANCODE_RETURN, gb::Button::kA},
+    {SDL_SCANCODE_X, gb::Button::kB},          {SDL_SCANCODE_BACKSPACE, gb::Button::kB},
+    {SDL_SCANCODE_RSHIFT, gb::Button::kSelect},{SDL_SCANCODE_TAB, gb::Button::kSelect},
+    {SDL_SCANCODE_LSHIFT, gb::Button::kStart}, {SDL_SCANCODE_SPACE, gb::Button::kStart},
+};
+
+constexpr gb::Button kAllButtons[] = {gb::Button::kRight, gb::Button::kLeft,  gb::Button::kUp,
+                                      gb::Button::kDown,  gb::Button::kA,     gb::Button::kB,
+                                      gb::Button::kSelect, gb::Button::kStart};
+
+}  // namespace
+
+Window::~Window() {
+    if (texture_) SDL_DestroyTexture(texture_);
+    if (renderer_) SDL_DestroyRenderer(renderer_);
+    if (window_) SDL_DestroyWindow(window_);
+}
+
+bool Window::open(const std::string& title, const WindowOptions& opts, std::string& error) {
+    opts_ = opts;
+    const int w = gb::kScreenW * opts.scale;
+    const int h = gb::kScreenH * opts.scale;
+
+    if (!SDL_CreateWindowAndRenderer(title.c_str(), w, h, SDL_WINDOW_RESIZABLE, &window_,
+                                     &renderer_)) {
+        error = std::format("SDL_CreateWindowAndRenderer failed: {}", SDL_GetError());
+        return false;
+    }
+    SDL_SetRenderVSync(renderer_, opts.vsync ? 1 : 0);
+
+    texture_ = SDL_CreateTexture(renderer_, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STREAMING,
+                                 gb::kScreenW, gb::kScreenH);
+    if (!texture_) {
+        error = std::format("SDL_CreateTexture failed: {}", SDL_GetError());
+        return false;
+    }
+    // Nearest neighbour: this is a 160x144 picture and any smoothing is a lie about the pixels.
+    SDL_SetTextureScaleMode(texture_, SDL_SCALEMODE_NEAREST);
+    // Letterbox rather than stretch, so the aspect ratio survives a resize.
+    SDL_SetRenderLogicalPresentation(renderer_, gb::kScreenW, gb::kScreenH,
+                                     SDL_LOGICAL_PRESENTATION_INTEGER_SCALE);
+    return true;
+}
+
+ButtonMask Window::poll_keyboard() const {
+    const bool* keys = SDL_GetKeyboardState(nullptr);
+    ButtonMask mask = 0;
+    for (const auto& b : kBindings) {
+        if (keys[b.key]) mask |= static_cast<ButtonMask>(1u << static_cast<int>(b.button));
+    }
+
+    // Any connected gamepad, first one wins.
+    int count = 0;
+    if (SDL_JoystickID* pads = SDL_GetGamepads(&count)) {
+        if (count > 0) {
+            if (SDL_Gamepad* pad = SDL_GetGamepadFromID(pads[0])) {
+                auto held = [&](SDL_GamepadButton gb_btn, gb::Button out) {
+                    if (SDL_GetGamepadButton(pad, gb_btn))
+                        mask |= static_cast<ButtonMask>(1u << static_cast<int>(out));
+                };
+                held(SDL_GAMEPAD_BUTTON_DPAD_UP, gb::Button::kUp);
+                held(SDL_GAMEPAD_BUTTON_DPAD_DOWN, gb::Button::kDown);
+                held(SDL_GAMEPAD_BUTTON_DPAD_LEFT, gb::Button::kLeft);
+                held(SDL_GAMEPAD_BUTTON_DPAD_RIGHT, gb::Button::kRight);
+                held(SDL_GAMEPAD_BUTTON_SOUTH, gb::Button::kA);
+                held(SDL_GAMEPAD_BUTTON_EAST, gb::Button::kB);
+                held(SDL_GAMEPAD_BUTTON_BACK, gb::Button::kSelect);
+                held(SDL_GAMEPAD_BUTTON_START, gb::Button::kStart);
+            }
+        }
+        SDL_free(pads);
+    }
+    return mask;
+}
+
+void Window::apply(gb::Machine& machine, ButtonMask mask) {
+    for (const auto b : kAllButtons) {
+        machine.set_button(b, (mask & (1u << static_cast<int>(b))) != 0);
+    }
+}
+
+void Window::present(const gb::Machine& machine) {
+    const auto fb = machine.framebuffer();
+    SDL_UpdateTexture(texture_, nullptr, fb.data(), gb::kScreenW * sizeof(std::uint32_t));
+    SDL_RenderClear(renderer_);
+    SDL_RenderTexture(renderer_, texture_, nullptr, nullptr);
+    SDL_RenderPresent(renderer_);
+}
+
+void Window::take_screenshot(const gb::Machine& machine) {
+    const auto dir = opts_.screenshot_dir.empty() ? std::filesystem::path("scratch/screenshots")
+                                                  : opts_.screenshot_dir;
+    const auto path = dir / std::format("shot-{:04}.png", screenshot_index_++);
+    std::string err;
+    if (ffa::write_png(path, machine.framebuffer(), gb::kScreenW, gb::kScreenH, err))
+        lucent::info("app", "screenshot {}", path.string());
+    else
+        lucent::error("app", "screenshot: {}", err);
+}
+
+void Window::run(gb::Machine& machine, const InputLog* replay) {
+    lucent::info("app",
+                 "controls: arrows/WASD move · Z or Enter = A · X or Backspace = B · "
+                 "Space or LShift = Start · Tab or RShift = Select");
+    lucent::info("app",
+                 "hotkeys: F5 save state · F9 load state · F2 screenshot · P pause · Esc quit");
+    if (replay) lucent::info("app", "REPLAYING an input log — the keyboard does not drive the game");
+
+    bool running = true;
+    std::uint64_t next_frame_ns = SDL_GetTicksNS();
+
+    while (running) {
+        SDL_Event ev;
+        while (SDL_PollEvent(&ev)) {
+            if (ev.type == SDL_EVENT_QUIT) running = false;
+            if (ev.type == SDL_EVENT_KEY_DOWN) {
+                std::string err;
+                switch (ev.key.scancode) {
+                    case SDL_SCANCODE_ESCAPE:
+                        running = false;
+                        break;
+                    case SDL_SCANCODE_F5:
+                        if (opts_.state_path.empty())
+                            lucent::warn("app", "no --state path given, nothing to save to");
+                        else if (machine.save_state(opts_.state_path, err))
+                            lucent::info("app", "saved state at frame {} -> {}", frame_,
+                                         opts_.state_path.string());
+                        else
+                            lucent::error("app", "{}", err);
+                        break;
+                    case SDL_SCANCODE_F9:
+                        if (opts_.state_path.empty())
+                            lucent::warn("app", "no --state path given, nothing to load from");
+                        else if (machine.load_state(opts_.state_path, err))
+                            lucent::info("app", "state restored");
+                        else
+                            lucent::error("app", "{}", err);
+                        break;
+                    case SDL_SCANCODE_F2:
+                        take_screenshot(machine);
+                        break;
+                    case SDL_SCANCODE_P:
+                        paused_ = !paused_;
+                        lucent::info("app", "{}", paused_ ? "paused" : "resumed");
+                        break;
+                    default:
+                        break;
+                }
+            }
+        }
+
+        if (opts_.max_frames > 0 && frame_ >= opts_.max_frames) {
+            lucent::info("app", "reached --frames {}, quitting", opts_.max_frames);
+            running = false;
+        }
+
+        if (!paused_) {
+            const ButtonMask mask = replay ? replay->at(frame_) : poll_keyboard();
+            // Recorded even when replaying, so a replay can be re-saved after being trimmed.
+            recorded_.record(frame_, mask);
+            apply(machine, mask);
+            machine.run_frame();
+            ++frame_;
+        }
+        present(machine);
+
+        // Pace to the real frame rate. With vsync on a 60 Hz display this mostly no-ops; it matters
+        // on other refresh rates and when vsync is off.
+        next_frame_ns += static_cast<std::uint64_t>(kFrameSeconds * 1e9);
+        const std::uint64_t now = SDL_GetTicksNS();
+        if (next_frame_ns > now) {
+            SDL_DelayNS(next_frame_ns - now);
+        } else {
+            next_frame_ns = now;  // fell behind; do not try to catch up in a burst
+        }
+    }
+
+    lucent::info("app", "ran {} frame(s)", frame_);
+
+    std::string err;
+    if (!opts_.record_path.empty()) {
+        if (recorded_.save(opts_.record_path, err))
+            lucent::info("app", "input log written to {} ({} changes over {} frames)",
+                         opts_.record_path.string(), recorded_.entries(), frame_);
+        else
+            lucent::error("app", "input log: {}", err);
+    }
+    if (!opts_.battery_path.empty() && machine.has_battery()) {
+        if (machine.save_battery(opts_.battery_path, err))
+            lucent::info("app", "battery save written to {}", opts_.battery_path.string());
+        else
+            lucent::error("app", "battery save: {}", err);
+    }
+}
+
+}  // namespace ffa::app

@@ -34,7 +34,9 @@ trustworthiness in [`info/`](info/); past bugs and dead ends in [`issues/`](issu
 | Data extraction | ⬜ | _planned: tools/extract/_ | Maps, rooms (RLE), metatiles + collision, tilesets, metasprites, text, scripts. |
 | DX palettes | ⬜ | _planned: tools/extract/_ | Palette tables in the DX image are **not yet located** — real RE work, not a lookup. |
 | Game state view | 🟡 | `src/game/state.cpp` | Binds 21 symbols; room grid, room coords, doors and player stats verified (starting stats read correctly). **The 20-slot entity table is NOT verified** — no gameplay scene reached yet, so the OAM cross-check has only run vacuously. |
-| Persistence | ✅ | `src/gb/machine.cpp` | Battery `.sav` (portable) and SameBoy save states. Round-trip verified; both refuse missing files loudly. |
+| Persistence | ✅ | `src/gb/machine.cpp` | Battery `.sav` (portable, 512 B for MBC2) and SameBoy save states. Round-trip verified; both refuse missing files loudly. |
+| Interactive shell | ✅ | `src/app/window.cpp`, `run.sh` | SDL3 window at integer scale, keyboard + gamepad, F5/F9 state, F2 screenshot. Draws the *reference* picture, not the diorama. |
+| Input recording | ✅ | `src/app/input_log.cpp` | Change-only text log; replay is deterministic (verified: identical screenshot hashes across runs). Rejects empty/unparsable/out-of-order logs. |
 | Metatile heights | ⬜ | _planned: tools/tileauthor/_ | ~600 entries auto-derived then hand-authored. |
 | HD-2D renderer | ⬜ | _planned: src/render/_ | SDL3 GPU diorama, billboards, lighting, DOF/bloom/tilt-shift. |
 | Native overrides | ⬜ | _planned: src/hooks/_ | Symbol-keyed, original body kept runnable as an A/B reference. |
@@ -66,5 +68,6 @@ trustworthiness in [`info/`](info/); past bugs and dead ends in [`issues/`](issu
 - **Map/room data** → `third_party/FFA-Disassembly/src/data/map/`
 - **Guest machine / hooks / saves** → `src/gb/machine.cpp`
 - **Live world state** → `src/game/state.cpp:StateView::sample`
+- **Play the game** → `./run.sh`  ·  **replay a session** → `./run.sh --replay <log>`
 - **Symbol lookup** → `src/gb/symbols.cpp:SymbolTable::find`
 - **Registry CLIs** → `tools/info.py`, `tools/re_frontier.py`, `tools/catalog.py`, `tools/codemap.py`

@@ -1,0 +1,107 @@
+// Input-log tests.
+//
+// The log is meant to be a REPRODUCIBLE fixture, so the properties that matter are: a replay
+// returns exactly what was recorded, a round-trip through disk changes nothing, and a log that
+// cannot be trusted is rejected rather than replayed as "no buttons pressed" — which looks
+// identical to a recording of someone standing still.
+
+#include <filesystem>
+#include <fstream>
+#include <print>
+#include <string>
+
+#include "app/input_log.h"
+
+namespace {
+
+int g_checks = 0, g_failures = 0;
+
+void check(bool cond, std::string_view what) {
+    ++g_checks;
+    if (!cond) {
+        ++g_failures;
+        std::println("FAIL  {}", what);
+    }
+}
+
+std::filesystem::path temp(std::string_view name) {
+    return std::filesystem::temp_directory_path() / name;
+}
+
+void test_record_and_query() {
+    ffa::app::InputLog log;
+    log.record(0, 0x00);
+    log.record(1, 0x00);   // unchanged — must not add an entry
+    log.record(2, 0x80);   // start
+    log.record(3, 0x80);   // unchanged
+    log.record(9, 0x00);
+
+    check(log.entries() == 3, "only changes are stored");
+    check(log.at(0) == 0x00, "frame 0 reads the first state");
+    check(log.at(1) == 0x00, "a frame between changes holds the previous state");
+    check(log.at(2) == 0x80, "the change frame reads the new state");
+    check(log.at(5) == 0x80, "the state persists until the next change");
+    check(log.at(9) == 0x00, "the last change applies");
+    check(log.at(10000) == 0x00,
+          "a frame past the end holds the final state rather than reading garbage");
+    check(log.last_frame() == 9, "last_frame reports the final change");
+}
+
+void test_round_trip() {
+    ffa::app::InputLog log;
+    log.record(0, 0x00);
+    log.record(30, 0x10);
+    log.record(34, 0x00);
+    log.record(120, 0x81);
+
+    const auto path = temp("ffa_input_roundtrip.log");
+    std::string err;
+    check(log.save(path, err), "a log saves");
+
+    ffa::app::InputLog loaded;
+    check(loaded.load(path, err), "a saved log loads");
+    check(loaded.entries() == log.entries(), "the same number of changes survive");
+    bool identical = true;
+    for (int f = 0; f <= 200; ++f) {
+        if (loaded.at(f) != log.at(f)) identical = false;
+    }
+    check(identical, "every frame in 0..200 replays identically after a round trip");
+    std::filesystem::remove(path);
+}
+
+void test_rejections() {
+    ffa::app::InputLog log;
+    std::string err;
+
+    check(!log.load("/nonexistent/input.log", err), "a missing log is an error");
+
+    const auto empty = temp("ffa_input_empty.log");
+    std::ofstream(empty) << "# only comments\n# and nothing else\n";
+    check(!log.load(empty, err), "a log with no entries is an error, not a silent empty replay");
+    check(err.find("no usable input entries") != std::string::npos,
+          "the error says the log had no entries");
+
+    const auto garbage = temp("ffa_input_garbage.log");
+    std::ofstream(garbage) << "hello\nworld\n";
+    check(!log.load(garbage, err), "an unparsable log is an error");
+
+    // Out-of-order frames would break the binary search in at(), silently returning wrong input.
+    const auto unsorted = temp("ffa_input_unsorted.log");
+    std::ofstream(unsorted) << "0 00\n100 10\n50 20\n";
+    check(!log.load(unsorted, err), "frames out of order are rejected");
+    check(err.find("ascending") != std::string::npos, "the error names the ordering problem");
+
+    std::filesystem::remove(empty);
+    std::filesystem::remove(garbage);
+    std::filesystem::remove(unsorted);
+}
+
+}  // namespace
+
+int main() {
+    test_record_and_query();
+    test_round_trip();
+    test_rejections();
+    std::println("{} check(s) run, {} failed", g_checks, g_failures);
+    return g_failures == 0 ? 0 : 1;
+}

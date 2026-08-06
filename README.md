@@ -21,8 +21,20 @@ on your machine and kept in a private cache.
 ```sh
 git clone --recurse-submodules <this repo>
 cp .env.example .env      # then point FFA_ROM at your ROM
-cmake -S . -B build -G Ninja && cmake --build build
-./build/ffa
+./run.sh                  # builds if needed, then plays
+```
+
+`run.sh` keeps everything in `scratch/` (gitignored): your battery save (`ffa.sav`, an ordinary
+`.sav` that works in any emulator), an F5/F9 snapshot slot, and a replayable input log of every
+session. In the window: **F5** save state · **F9** load state · **F2** screenshot · **P** pause ·
+**Esc** quit.
+
+Because the guest machine is deterministic, a recorded log replays exactly — which is how gameplay
+becomes a regression fixture rather than an anecdote:
+
+```sh
+./run.sh --replay scratch/saves/session-*.log        # watch it back
+./build/ffa --headless --replay <log> --dump-state   # same run, no window, prints world state
 ```
 
 Instead of `.env` you may simply drop `rom.gb` (and `ffa-dx.ips`) into the project directory — both

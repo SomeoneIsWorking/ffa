@@ -52,8 +52,16 @@ add_library(ffa_game STATIC
 target_include_directories(ffa_game PUBLIC src)
 target_link_libraries(ffa_game PUBLIC ffa_gb)
 
+# ── app: the interactive shell ─────────────────────────────────────────────────────────────────
+add_library(ffa_app STATIC
+    src/app/input_log.cpp
+    src/app/window.cpp
+)
+target_include_directories(ffa_app PUBLIC src)
+target_link_libraries(ffa_app PUBLIC ffa_game SDL3::SDL3)
+
 add_executable(ffa src/main.cpp)
-target_link_libraries(ffa PRIVATE ffa_game SDL3::SDL3)
+target_link_libraries(ffa PRIVATE ffa_app)
 
 # ── tests ───────────────────────────────────────────────────────────────────────────────────────
 enable_testing()
@@ -68,3 +76,7 @@ add_test(NAME gb COMMAND ffa_gb_tests)
 add_executable(ffa_game_tests tests/game_tests.cpp)
 target_link_libraries(ffa_game_tests PRIVATE ffa_game)
 add_test(NAME game COMMAND ffa_game_tests)
+
+add_executable(ffa_app_tests tests/app_tests.cpp)
+target_link_libraries(ffa_app_tests PRIVATE ffa_app)
+add_test(NAME app COMMAND ffa_app_tests)
