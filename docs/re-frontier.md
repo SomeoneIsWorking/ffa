@@ -103,11 +103,11 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 - notes: Real RE work on the patched image, not a lookup. Do not fabricate colours pending it.
 
 ### room-overlays — Identify what rewrites room tiles after loading (exits/doors)
-- status: todo
+- status: re-partial
 - deps: map-extract
-- evidence: 
+- evidence: Decompiled loadRoomMetaTilesTemplated (bank00:255d) with Ghidra+SM83. Structure is now readable: a 4-iteration door loop (slot = 4 - counter) that writes TWO metatiles per door through the pointer pair in doorMetatileLocation[slot*8], with the tile values read from a 2-byte entry at index ((doorByte & 3) * 4 + 4 - counter) * 2; then a separate override loop terminated by $ff. getRoomMetaTilePointerYXinA (bank00:2546) confirms the row<<4|col packing.
 - where: 
-- gap: 5 cells in map $01 room (4,7) differ between the ROM's static room data and wRoomTiles at runtime: a 2x2 north exit (0x0f/0x1f -> 0x6a) and one east-wall cell (0x49 -> 0x6c).
+- gap: The BASE POINTER for the door-value lookup is still ambiguous — the decompiler's register plumbing for this calling convention is approximate, so which pointer 'param_1 + 2' corresponds to is not yet pinned. That is the only thing between here and the last 6 cells per template room.
 - notes: Lead: doorMetatileLocation (bank00:221d) writes north (4,0)+(5,0), south (4,7)+(5,7), west (0,3)+(0,4), east (9,3)+(9,4). Two of map $01 room (4,7)'s five divergent cells ARE the north door pair. The other three — (4,1),(5,1),(9,5) — are not in that table, so a second mechanism is involved. loadRoomMetaTilesTemplated runs the door pass only for encoding 1, yet map $01 is encoding 0, so some other caller must reach it.
 
 ### template-maps — Decode template-encoded room data (9 of 16 maps)

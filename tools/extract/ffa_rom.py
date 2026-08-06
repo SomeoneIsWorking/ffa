@@ -165,7 +165,9 @@ def read_metatiles(rom: Rom, header: MapHeader) -> list[Metatile]:
 # and each room's data is:
 #
 #   +0   4 door bytes              (loadRoomMetaTilesTemplated's `ld B,$04` loop)
-#   +4   (metatile, packedYX) pairs, packedYX = row << 4 | col    (the SCRIPT_AT_POS packing)
+#   +4   (metatile, packedYX) pairs, terminated by a $ff metatile byte. packedYX is decoded by
+#        getRoomMetaTilePointerYXinA (bank00:2546), which Ghidra renders as
+#        `&wRoomTiles + ((A >> 4) * 10 + (A & 0x0F))` -- i.e. row << 4 | col.
 #
 # So a room is the shared template with a handful of cells overwritten. Measured against three real
 # rooms harvested from the running game (maps $02, $03, $04): the template alone gives 59/80, and
@@ -249,7 +251,7 @@ def decode_template_room(rom: Rom, header: MapHeader, rooms: MapRooms, rx: int, 
     ptr = rom.u16(header.room_bank, entry + 2) + TEMPLATE_DOOR_BYTES
     for _ in range(ROOM_TILES):          # bounded: a bad pointer stops here, it does not run away
         value = rom.u8(header.room_bank, ptr)
-        if value & 0x80:                 # metatile indices are all < $80 on these maps
+        if value == 0xFF:                # exact terminator, per the decompiled loop (bank00:255d)
             break
         packed = rom.u8(header.room_bank, ptr + 1)
         ptr += 2

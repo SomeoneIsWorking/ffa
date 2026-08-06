@@ -27,3 +27,10 @@ compile_commands.json
 .DS_Store
 .idea/
 .vscode/
+
+# Python bytecode
+__pycache__/
+*.pyc
+
+# Ghidra project (regenerate with scripts/ghidra-decomp.sh)
+/build/

@@ -75,6 +75,17 @@ trusted.
 | `third_party/SameBoy/` | submodule — the guest core (MIT, unmodified) |
 | `docs/` | codemap, claims/instruments registry, issue catalog, RE frontier |
 
+## Reverse engineering
+
+Ghidra ships no SM83 (Game Boy) processor — only Z80, which is a different CPU and would decode
+silently wrong. Install the language once, then decompile bank-0 routines to C with the
+disassembly's symbol names already applied:
+
+```sh
+./scripts/ghidra-setup-sm83.sh          # installs GhidraBoy's SLEIGH language
+./scripts/ghidra-decomp.sh 255d 2546    # -> build/decomp/<addr>_<name>.c
+```
+
 ## Diagnostics
 
 Everything goes through one channel-gated logger. No ad-hoc prints.

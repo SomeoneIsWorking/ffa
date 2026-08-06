@@ -90,6 +90,8 @@ trustworthiness in [`info/`](info/); past bugs and dead ends in [`issues/`](issu
 - **State-view gate** → `./scripts/check-state.sh` (replays `tests/fixtures/*.log`, 2 fixtures)
 - **Extraction gate** → `./scripts/check-extract.sh`  ·  **dump a room** → `tools/extract/dump_room.py`
 - **Coverage sweep** → `tools/extract/sweep.py` (all 1100 rooms)
+- **Decompile SM83 to C** → `./scripts/ghidra-decomp.sh <hex-addr>...` → `build/decomp/`
+  (one-time: `./scripts/ghidra-setup-sm83.sh` — Ghidra ships no SM83, and Z80 is NOT a substitute)
 - **Harvest ground truth** → `ffa --load-state <s> --wander --harvest <out>` (no hand-made fixture needed)
 - **Symbol lookup** → `src/gb/symbols.cpp:SymbolTable::find`
 - **Registry CLIs** → `tools/info.py`, `tools/re_frontier.py`, `tools/catalog.py`, `tools/codemap.py`
