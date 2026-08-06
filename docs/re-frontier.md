@@ -111,11 +111,11 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 - notes: Lead: doorMetatileLocation (bank00:221d) writes north (4,0)+(5,0), south (4,7)+(5,7), west (0,3)+(0,4), east (9,3)+(9,4). Two of map $01 room (4,7)'s five divergent cells ARE the north door pair. The other three — (4,1),(5,1),(9,5) — are not in that table, so a second mechanism is involved. loadRoomMetaTilesTemplated runs the door pass only for encoding 1, yet map $01 is encoding 0, so some other caller must reach it.
 
 ### template-maps — Decode template-encoded room data (9 of 16 maps)
-- status: re-verified
+- status: re-partial
 - deps: map-extract
 - evidence: Every template room harvested from the running game decodes EXACTLY: 3/3 at 80/80 (maps $02, $03, $04), and 15/15 harvested rooms overall at 1200/1200 cells. Format: shared RLE stream at room_addr+4; door metatile table (3 types x 4 slots x 2) at room_addr+6; room entries at +4+$1a (dw script, dw room data); room data = 4 door bytes then (metatile, row<<4|col) pairs ended by $ff.
 - where: tools/extract/ffa_rom.py decode_template_room
-- gap: 
+- gap: One door in one room of 6 template rooms decodes wrong: map $04 room (4,0)'s SOUTH door gives ROM $42/$43 where the game has $52/$53 — i.e. door-value type 0 rather than type 1. The byte/slot mapping is NOT the cause: the current (byte=3-d, slot=3-d) scores 478/480 and every alternative is worse. LIKELY CAUSE: loadRoomMetaTilesTemplated takes a direction argument (objectReverseDirection); loadMap passes 0, but a room entered by SCROLLING passes a real direction, and the door walked through takes the 'open' branch instead of the value-table branch. Test by harvesting the same room entered by warping vs scrolling.
 - notes: The door-value base was pinned only by disassembling bank00:255d: PUSH DE/PUSH HL then POP DE/POP HL SWAPS them, so DE becomes the map table pointer and +2 lands on room_addr+6. The decompiled C left this ambiguous; the raw instructions settled it.
 
 
