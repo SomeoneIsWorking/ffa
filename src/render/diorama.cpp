@@ -1,0 +1,313 @@
+#include "render/diorama.h"
+
+#include <SDL3/SDL.h>
+
+#include <cmath>
+#include <cstring>
+#include <format>
+
+#include "diorama_frag.h"
+#include "diorama_vert.h"
+#include "lucent/log.h"
+
+namespace ffa::render {
+namespace {
+
+struct Uniforms {
+    float view_proj[16];
+    float light_dir[4];
+};
+
+void mat_identity(float m[16]) {
+    std::memset(m, 0, sizeof(float) * 16);
+    m[0] = m[5] = m[10] = m[15] = 1.0f;
+}
+
+void mat_mul(const float a[16], const float b[16], float out[16]) {
+    float t[16];
+    for (int c = 0; c < 4; ++c) {
+        for (int r = 0; r < 4; ++r) {
+            t[c * 4 + r] = a[0 * 4 + r] * b[c * 4 + 0] + a[1 * 4 + r] * b[c * 4 + 1] +
+                           a[2 * 4 + r] * b[c * 4 + 2] + a[3 * 4 + r] * b[c * 4 + 3];
+        }
+    }
+    std::memcpy(out, t, sizeof(t));
+}
+
+// Right-handed look-at, column-major.
+void mat_look_at(const float eye[3], const float at[3], float out[16]) {
+    float f[3] = {at[0] - eye[0], at[1] - eye[1], at[2] - eye[2]};
+    const float fl = std::sqrt(f[0] * f[0] + f[1] * f[1] + f[2] * f[2]);
+    for (float& v : f) v /= fl;
+    const float up[3] = {0, 1, 0};
+    float s[3] = {f[1] * up[2] - f[2] * up[1], f[2] * up[0] - f[0] * up[2],
+                  f[0] * up[1] - f[1] * up[0]};
+    const float sl = std::sqrt(s[0] * s[0] + s[1] * s[1] + s[2] * s[2]);
+    for (float& v : s) v /= sl;
+    const float u[3] = {s[1] * f[2] - s[2] * f[1], s[2] * f[0] - s[0] * f[2],
+                        s[0] * f[1] - s[1] * f[0]};
+    mat_identity(out);
+    out[0] = s[0];  out[4] = s[1];  out[8] = s[2];
+    out[1] = u[0];  out[5] = u[1];  out[9] = u[2];
+    out[2] = -f[0]; out[6] = -f[1]; out[10] = -f[2];
+    out[12] = -(s[0] * eye[0] + s[1] * eye[1] + s[2] * eye[2]);
+    out[13] = -(u[0] * eye[0] + u[1] * eye[1] + u[2] * eye[2]);
+    out[14] = f[0] * eye[0] + f[1] * eye[1] + f[2] * eye[2];
+}
+
+// Vulkan-style clip space: depth 0..1, Y pointing down.
+void mat_perspective(float fov_deg, float aspect, float znear, float zfar, float out[16]) {
+    const float t = 1.0f / std::tan(fov_deg * 3.14159265f / 360.0f);
+    std::memset(out, 0, sizeof(float) * 16);
+    out[0] = t / aspect;
+    out[5] = -t;
+    out[10] = zfar / (znear - zfar);
+    out[11] = -1.0f;
+    out[14] = (znear * zfar) / (znear - zfar);
+}
+
+}  // namespace
+
+Diorama::~Diorama() {
+    if (!device_) return;
+    if (vertex_buffer_) SDL_ReleaseGPUBuffer(device_, vertex_buffer_);
+    if (colour_target_) SDL_ReleaseGPUTexture(device_, colour_target_);
+    if (depth_target_) SDL_ReleaseGPUTexture(device_, depth_target_);
+    if (pipeline_) SDL_ReleaseGPUGraphicsPipeline(device_, pipeline_);
+    if (window_) SDL_ReleaseWindowFromGPUDevice(device_, window_);
+    SDL_DestroyGPUDevice(device_);
+}
+
+bool Diorama::init(SDL_Window* window, int width, int height, std::string& error) {
+    width_ = width;
+    height_ = height;
+    window_ = window;
+
+    // A GPU device needs the video subsystem even when rendering offscreen with no window.
+    if (!SDL_WasInit(SDL_INIT_VIDEO) && !SDL_InitSubSystem(SDL_INIT_VIDEO)) {
+        error = std::format("SDL video subsystem failed to start: {}", SDL_GetError());
+        return false;
+    }
+    device_ = SDL_CreateGPUDevice(SDL_GPU_SHADERFORMAT_SPIRV, /*debug=*/false, nullptr);
+    if (!device_) {
+        error = std::format("SDL_CreateGPUDevice failed: {}", SDL_GetError());
+        return false;
+    }
+    lucent::info("render", "GPU device: {}", SDL_GetGPUDeviceDriver(device_));
+
+    if (window_ && !SDL_ClaimWindowForGPUDevice(device_, window_)) {
+        error = std::format("SDL_ClaimWindowForGPUDevice failed: {}", SDL_GetError());
+        return false;
+    }
+    if (!create_pipeline(error)) return false;
+
+    SDL_GPUTextureCreateInfo ci{};
+    ci.type = SDL_GPU_TEXTURETYPE_2D;
+    ci.format = SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM;
+    ci.usage = SDL_GPU_TEXTUREUSAGE_COLOR_TARGET | SDL_GPU_TEXTUREUSAGE_SAMPLER;
+    ci.width = static_cast<Uint32>(width_);
+    ci.height = static_cast<Uint32>(height_);
+    ci.layer_count_or_depth = 1;
+    ci.num_levels = 1;
+    colour_target_ = SDL_CreateGPUTexture(device_, &ci);
+
+    ci.format = SDL_GPU_TEXTUREFORMAT_D16_UNORM;
+    ci.usage = SDL_GPU_TEXTUREUSAGE_DEPTH_STENCIL_TARGET;
+    depth_target_ = SDL_CreateGPUTexture(device_, &ci);
+
+    if (!colour_target_ || !depth_target_) {
+        error = std::format("could not create render targets: {}", SDL_GetError());
+        return false;
+    }
+    return true;
+}
+
+bool Diorama::create_pipeline(std::string& error) {
+    SDL_GPUShaderCreateInfo vs{};
+    vs.code = kDioramaVertSpv.data();
+    vs.code_size = kDioramaVertSpv.size();
+    vs.entrypoint = "main";
+    vs.format = SDL_GPU_SHADERFORMAT_SPIRV;
+    vs.stage = SDL_GPU_SHADERSTAGE_VERTEX;
+    vs.num_uniform_buffers = 1;
+    SDL_GPUShader* vertex = SDL_CreateGPUShader(device_, &vs);
+
+    SDL_GPUShaderCreateInfo fs{};
+    fs.code = kDioramaFragSpv.data();
+    fs.code_size = kDioramaFragSpv.size();
+    fs.entrypoint = "main";
+    fs.format = SDL_GPU_SHADERFORMAT_SPIRV;
+    fs.stage = SDL_GPU_SHADERSTAGE_FRAGMENT;
+    SDL_GPUShader* fragment = SDL_CreateGPUShader(device_, &fs);
+
+    if (!vertex || !fragment) {
+        error = std::format("shader creation failed: {}", SDL_GetError());
+        return false;
+    }
+
+    SDL_GPUVertexBufferDescription vb{};
+    vb.slot = 0;
+    vb.pitch = sizeof(world::Vertex);
+    vb.input_rate = SDL_GPU_VERTEXINPUTRATE_VERTEX;
+
+    SDL_GPUVertexAttribute attrs[3]{};
+    attrs[0] = {0, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT3, 0};
+    attrs[1] = {1, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT3, sizeof(float) * 3};
+    attrs[2] = {2, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT3, sizeof(float) * 6};
+
+    SDL_GPUColorTargetDescription colour{};
+    colour.format = SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM;
+
+    SDL_GPUGraphicsPipelineCreateInfo pi{};
+    pi.vertex_shader = vertex;
+    pi.fragment_shader = fragment;
+    pi.primitive_type = SDL_GPU_PRIMITIVETYPE_TRIANGLELIST;
+    pi.vertex_input_state.vertex_buffer_descriptions = &vb;
+    pi.vertex_input_state.num_vertex_buffers = 1;
+    pi.vertex_input_state.vertex_attributes = attrs;
+    pi.vertex_input_state.num_vertex_attributes = 3;
+    pi.rasterizer_state.fill_mode = SDL_GPU_FILLMODE_FILL;
+    pi.rasterizer_state.cull_mode = SDL_GPU_CULLMODE_NONE;
+    pi.depth_stencil_state.enable_depth_test = true;
+    pi.depth_stencil_state.enable_depth_write = true;
+    pi.depth_stencil_state.compare_op = SDL_GPU_COMPAREOP_LESS;
+    pi.target_info.color_target_descriptions = &colour;
+    pi.target_info.num_color_targets = 1;
+    pi.target_info.depth_stencil_format = SDL_GPU_TEXTUREFORMAT_D16_UNORM;
+    pi.target_info.has_depth_stencil_target = true;
+
+    pipeline_ = SDL_CreateGPUGraphicsPipeline(device_, &pi);
+    SDL_ReleaseGPUShader(device_, vertex);
+    SDL_ReleaseGPUShader(device_, fragment);
+    if (!pipeline_) {
+        error = std::format("SDL_CreateGPUGraphicsPipeline failed: {}", SDL_GetError());
+        return false;
+    }
+    return true;
+}
+
+void Diorama::set_mesh(const world::RoomMesh& mesh) {
+    if (mesh.vertices.empty()) {
+        lucent::error("render", "empty mesh — nothing will be drawn");
+        vertex_count_ = 0;
+        return;
+    }
+    const Uint32 bytes = static_cast<Uint32>(mesh.vertices.size() * sizeof(world::Vertex));
+    if (vertex_buffer_) SDL_ReleaseGPUBuffer(device_, vertex_buffer_);
+
+    SDL_GPUBufferCreateInfo bi{};
+    bi.usage = SDL_GPU_BUFFERUSAGE_VERTEX;
+    bi.size = bytes;
+    vertex_buffer_ = SDL_CreateGPUBuffer(device_, &bi);
+
+    SDL_GPUTransferBufferCreateInfo ti{};
+    ti.usage = SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD;
+    ti.size = bytes;
+    SDL_GPUTransferBuffer* transfer = SDL_CreateGPUTransferBuffer(device_, &ti);
+    void* dst = SDL_MapGPUTransferBuffer(device_, transfer, false);
+    std::memcpy(dst, mesh.vertices.data(), bytes);
+    SDL_UnmapGPUTransferBuffer(device_, transfer);
+
+    SDL_GPUCommandBuffer* cmd = SDL_AcquireGPUCommandBuffer(device_);
+    SDL_GPUCopyPass* copy = SDL_BeginGPUCopyPass(cmd);
+    SDL_GPUTransferBufferLocation src{transfer, 0};
+    SDL_GPUBufferRegion region{vertex_buffer_, 0, bytes};
+    SDL_UploadToGPUBuffer(copy, &src, &region, false);
+    SDL_EndGPUCopyPass(copy);
+    SDL_SubmitGPUCommandBuffer(cmd);
+    SDL_ReleaseGPUTransferBuffer(device_, transfer);
+
+    vertex_count_ = static_cast<Uint32>(mesh.vertices.size());
+}
+
+bool Diorama::render(const Camera& camera, std::string& error) {
+    if (vertex_count_ == 0) {
+        error = "no geometry uploaded — refusing to present an empty frame as a render";
+        return false;
+    }
+
+    const float pitch = camera.pitch_degrees * 3.14159265f / 180.0f;
+    const float eye[3] = {camera.target_x,
+                          std::sin(pitch) * camera.distance,
+                          camera.target_z + std::cos(pitch) * camera.distance};
+    const float at[3] = {camera.target_x, 0.0f, camera.target_z};
+
+    float view[16], proj[16];
+    mat_look_at(eye, at, view);
+    mat_perspective(camera.fov_degrees, static_cast<float>(width_) / static_cast<float>(height_),
+                    0.1f, 100.0f, proj);
+
+    Uniforms u{};
+    mat_mul(proj, view, u.view_proj);
+    // A high, slightly side-on key light: enough to separate top faces from walls.
+    u.light_dir[0] = 0.42f;
+    u.light_dir[1] = 0.84f;
+    u.light_dir[2] = 0.34f;
+
+    SDL_GPUCommandBuffer* cmd = SDL_AcquireGPUCommandBuffer(device_);
+    if (!cmd) {
+        error = std::format("SDL_AcquireGPUCommandBuffer failed: {}", SDL_GetError());
+        return false;
+    }
+
+    SDL_GPUColorTargetInfo colour{};
+    colour.texture = colour_target_;
+    colour.clear_color = {0.05f, 0.05f, 0.08f, 1.0f};
+    colour.load_op = SDL_GPU_LOADOP_CLEAR;
+    colour.store_op = SDL_GPU_STOREOP_STORE;
+
+    SDL_GPUDepthStencilTargetInfo depth{};
+    depth.texture = depth_target_;
+    depth.clear_depth = 1.0f;
+    depth.load_op = SDL_GPU_LOADOP_CLEAR;
+    depth.store_op = SDL_GPU_STOREOP_DONT_CARE;
+
+    SDL_GPURenderPass* pass = SDL_BeginGPURenderPass(cmd, &colour, 1, &depth);
+    SDL_BindGPUGraphicsPipeline(pass, pipeline_);
+    SDL_GPUBufferBinding binding{vertex_buffer_, 0};
+    SDL_BindGPUVertexBuffers(pass, 0, &binding, 1);
+    SDL_PushGPUVertexUniformData(cmd, 0, &u, sizeof(u));
+    SDL_DrawGPUPrimitives(pass, vertex_count_, 1, 0, 0);
+    SDL_EndGPURenderPass(pass);
+    SDL_SubmitGPUCommandBuffer(cmd);
+
+    return read_back(error);
+}
+
+bool Diorama::read_back(std::string& error) {
+    const Uint32 bytes = static_cast<Uint32>(width_) * height_ * 4;
+    SDL_GPUTransferBufferCreateInfo ti{};
+    ti.usage = SDL_GPU_TRANSFERBUFFERUSAGE_DOWNLOAD;
+    ti.size = bytes;
+    SDL_GPUTransferBuffer* transfer = SDL_CreateGPUTransferBuffer(device_, &ti);
+
+    SDL_GPUCommandBuffer* cmd = SDL_AcquireGPUCommandBuffer(device_);
+    SDL_GPUCopyPass* copy = SDL_BeginGPUCopyPass(cmd);
+    SDL_GPUTextureRegion region{};
+    region.texture = colour_target_;
+    region.w = static_cast<Uint32>(width_);
+    region.h = static_cast<Uint32>(height_);
+    region.d = 1;
+    SDL_GPUTextureTransferInfo dst{};
+    dst.transfer_buffer = transfer;
+    SDL_DownloadFromGPUTexture(copy, &region, &dst);
+    SDL_EndGPUCopyPass(copy);
+
+    SDL_GPUFence* fence = SDL_SubmitGPUCommandBufferAndAcquireFence(cmd);
+    SDL_WaitForGPUFences(device_, true, &fence, 1);
+    SDL_ReleaseGPUFence(device_, fence);
+
+    void* src = SDL_MapGPUTransferBuffer(device_, transfer, false);
+    if (!src) {
+        error = std::format("could not map readback buffer: {}", SDL_GetError());
+        SDL_ReleaseGPUTransferBuffer(device_, transfer);
+        return false;
+    }
+    readback_.resize(static_cast<std::size_t>(width_) * height_);
+    std::memcpy(readback_.data(), src, bytes);
+    SDL_UnmapGPUTransferBuffer(device_, transfer);
+    SDL_ReleaseGPUTransferBuffer(device_, transfer);
+    return true;
+}
+
+}  // namespace ffa::render

@@ -22,6 +22,9 @@
 #include "app/input_log.h"
 #include "app/window.h"
 #include "core/png.h"
+#include "render/diorama.h"
+#include "world/diorama_mesh.h"
+#include "world/rom_data.h"
 #include "core/rom_source.h"
 #include "gb/machine.h"
 #include "game/state.h"
@@ -53,6 +56,7 @@ struct Options {
     fs::path dump_oam;
     fs::path dump_palettes;
     fs::path probe_collision;
+    fs::path diorama;
     bool use_dx = false;
     bool force_cgb = false;
     fs::path harvest;
@@ -86,6 +90,7 @@ usage: ffa [options]
   --dx                  run the DX colour image (CGB) instead of the base ROM
   --cgb                 run as a CGB even for the base ROM (isolates CGB problems)
   --dump-palettes <p>   write the CGB palette RAM as text (needs --dx)
+  --diorama <path>      render the current room as a 3D diorama to a PNG
   --probe-collision <p> log the player's room + tile position every settled frame,
                         for testing the collision rule against thousands of samples
   --harvest <path>      record every distinct room visited (map, coords, 80 metatiles,
@@ -155,6 +160,7 @@ bool parse_args(int argc, char** argv, Options& o) {
         else if (a == "--wander-seed") { const char* v = next("--wander-seed"); if (!v) return false; o.wander_seed = std::atoi(v); o.wander = true; }
         else if (a == "--dx") { o.use_dx = true; }
         else if (a == "--cgb") { o.force_cgb = true; }
+        else if (a == "--diorama") { const char* v = next("--diorama"); if (!v) return false; o.diorama = v; o.headless = true; }
         else if (a == "--probe-collision") { const char* v = next("--probe-collision"); if (!v) return false; o.probe_collision = v; o.headless = true; }
         else if (a == "--dump-palettes") { const char* v = next("--dump-palettes"); if (!v) return false; o.dump_palettes = v; }
         else if (a == "--dump-oam") { const char* v = next("--dump-oam"); if (!v) return false; o.dump_oam = v; }
@@ -227,6 +233,12 @@ int run_selftest(const Options& o) {
 // Reports the picture in a way that distinguishes "drew a frame" from "drew nothing". A screenshot
 // that is a single flat colour is the classic broken-instrument signature, so the colour count is
 // always printed rather than only on failure.
+void report_picture_named(const char* what, std::span<const std::uint32_t> fb) {
+    std::set<std::uint32_t> colours(fb.begin(), fb.end());
+    lucent::info("render", "{}: {} pixels, {} distinct colour(s){}", what, fb.size(), colours.size(),
+                 colours.size() <= 2 ? "  <-- FLAT: nothing was drawn" : "");
+}
+
 void report_picture(std::span<const std::uint32_t> fb) {
     std::set<std::uint32_t> colours(fb.begin(), fb.end());
     lucent::info("gb", "picture: {}x{}, {} distinct colour(s){}", ffa::gb::kScreenW,
@@ -710,6 +722,69 @@ int main(int argc, char** argv) {
         }
         lucent::info("state", "harvested {} distinct room(s) -> {}", harvest.count(),
                      opts.harvest.string());
+    }
+
+    if (!opts.diorama.empty()) {
+        if (!have_syms) {
+            lucent::error("render", "--diorama needs the symbol table; run ./scripts/build-rom.sh");
+            return 1;
+        }
+        ffa::game::StateView view;
+        if (!view.bind(syms, err)) { lucent::error("render", "{}", err); return 1; }
+        const auto snap = view.sample(machine);
+
+        ffa::world::RomData world_rom;
+        if (!world_rom.load(roms.base.data, err)) {
+            lucent::error("render", "{}", err);
+            return 1;
+        }
+
+        // Colour comes from the live machine when running the DX image; otherwise the mesh builder
+        // says plainly that it is falling back to grey.
+        std::vector<float> palette_rgb;
+        std::vector<std::uint8_t> cell_pal;
+        const auto bg = machine.bg_palettes();
+        const auto vram = machine.vram();
+        if (bg.size() >= 64 && vram.size() >= 0x4000 && machine.peek(0xFF43) == 0 &&
+            machine.peek(0xFF42) == 0) {
+            palette_rgb.resize(8 * 4 * 3);
+            for (int i = 0; i < 32; ++i) {
+                const unsigned v = bg[i * 2] | bg[i * 2 + 1] << 8;
+                palette_rgb[i * 3 + 0] = (v & 0x1F) / 31.0f;
+                palette_rgb[i * 3 + 1] = ((v >> 5) & 0x1F) / 31.0f;
+                palette_rgb[i * 3 + 2] = ((v >> 10) & 0x1F) / 31.0f;
+            }
+            const std::size_t base = (machine.peek(0xFF40) & 0x08) ? 0x1C00 : 0x1800;
+            cell_pal.resize(ffa::world::kRoomW * ffa::world::kRoomH);
+            for (int cy = 0; cy < ffa::world::kRoomH; ++cy)
+                for (int cx = 0; cx < ffa::world::kRoomW; ++cx)
+                    cell_pal[cy * ffa::world::kRoomW + cx] =
+                        vram[0x2000 + base + (cy * 2) * 32 + cx * 2] & 0x07;
+        }
+
+        const auto mesh = ffa::world::build_room_mesh(
+            snap.room.tiles, world_rom.metatiles(snap.room.map), palette_rgb, cell_pal);
+
+        ffa::render::Diorama diorama;
+        constexpr int kW = 960, kH = 720;
+        if (!diorama.init(nullptr, kW, kH, err)) { lucent::error("render", "{}", err); return 1; }
+        diorama.set_mesh(mesh);
+        if (!diorama.render(ffa::render::Camera{}, err)) {
+            lucent::error("render", "{}", err);
+            return 1;
+        }
+        if (!ffa::write_png(opts.diorama, diorama.pixels(), kW, kH, err)) {
+            lucent::error("render", "{}", err);
+            return 1;
+        }
+        // A render that drew nothing is a flat clear colour, which looks exactly like a working
+        // renderer pointed somewhere empty. Say what came out.
+        report_picture_named("diorama", diorama.pixels());
+        lucent::info("render",
+                     "diorama of map ${:02x} room ({},{}) -> {}  ({} of {} cells raised from a "
+                     "passability GUESS, not authored heights)",
+                     snap.room.map, snap.room.x, snap.room.y, opts.diorama.string(),
+                     mesh.guessed_cells(), ffa::world::kRoomW * ffa::world::kRoomH);
     }
 
     if (!opts.dump_palettes.empty()) {

@@ -157,11 +157,11 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 - notes: Colour half is solved and now has coverage: 127 metatile->palette assignments across seven maps from 13 settled rooms, only 6 contextual (one metatile under more than one palette). tools/extract/metatile_colours.py does the join; the harvester records per-cell palettes on any CGB run. HEIGHT/material remains unstarted and is the whole remaining half.
 
 ### hd2d-render — SDL3 GPU diorama renderer
-- status: todo
+- status: re-partial
 - deps: state-view, metatile-heights, gfx-extract
-- evidence: 
-- where: 
-- gap: 
+- evidence: src/render/diorama.cpp draws a room as real 3D geometry through SDL_GPU on Vulkan: perspective camera tilted 52 degrees, one extruded box per metatile, colour from the live CGB palettes. Renders offscreen and reads back, so a frame is verifiable headlessly — 'ffa --dx --replay <log> --diorama out.png' produced map $04 room (4,1) with its purple floor, raised walls and the doorway gap, 69 distinct colours.
+- where: src/render/diorama.cpp, src/world/diorama_mesh.cpp, src/world/rom_data.cpp, src/render/shaders/
+- gap: HEIGHTS ARE A GUESS: a cell that a land object cannot enter is raised to a uniform block, so a tree, a wall and a cliff are the same shape. Every render prints how many cells came from that guess. No sprites yet (characters exist as composed images but are not drawn into the scene), no real lighting, no DOF/bloom/tilt-shift, and the window still shows the reference picture rather than the diorama.
 - notes: 
 
 

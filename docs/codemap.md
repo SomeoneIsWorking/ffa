@@ -38,8 +38,9 @@ trustworthiness in [`info/`](info/); past bugs and dead ends in [`issues/`](issu
 | Interactive shell | ✅ | `src/app/window.cpp`, `run.sh` | SDL3 window at integer scale, keyboard + gamepad, F5/F9 state, F2 screenshot. Draws the *reference* picture, not the diorama. |
 | Input recording | ✅ | `src/app/input_log.cpp` | Change-only text log; replay is deterministic (verified: identical screenshot hashes across runs). Rejects empty/unparsable/out-of-order logs. |
 | Metatile collision | ✅ | `docs/re-frontier.md` step `metatile-collision` | Passability is per movement mode: object byte `& 7` picks the mode, tile word answers it. **Land = `attr_a & $30`.** Entity collision origin still unknown. |
+| World data (C++) | ✅ | `src/world/rom_data.cpp` | Map headers + metatile attributes for the renderer; mirrors the verified Python pipeline. Refuses a ROM that is not the supported image. |
 | Metatile heights | ⬜ | _planned: tools/tileauthor/_ | ~600 entries auto-derived then hand-authored. Colour is solved; height/material is not started. |
-| HD-2D renderer | ⬜ | _planned: src/render/_ | SDL3 GPU diorama, billboards, lighting, DOF/bloom/tilt-shift. |
+| HD-2D renderer | 🟡 | `src/render/diorama.cpp` | SDL_GPU/Vulkan, perspective camera, one extruded box per metatile, colour from live CGB palettes. Renders offscreen + reads back so frames are checkable headlessly (`--diorama <png>`). **Heights are a passability GUESS**, and every render says how many cells came from it. No sprites, lighting or post yet. |
 | Native overrides | ⬜ | _planned: src/hooks/_ | Symbol-keyed, original body kept runnable as an A/B reference. |
 | Audio | ⬜ | _planned: src/audio/_ | APU synthesis from the ROM's channel programs. |
 

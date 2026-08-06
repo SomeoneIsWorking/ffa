@@ -52,13 +52,55 @@ add_library(ffa_game STATIC
 target_include_directories(ffa_game PUBLIC src)
 target_link_libraries(ffa_game PUBLIC ffa_gb)
 
+# ── shaders: GLSL -> SPIR-V, embedded so the binary needs no data files ────────────────────────
+find_program(GLSLC_EXE glslc)
+if(NOT GLSLC_EXE)
+    message(FATAL_ERROR "glslc not found — needed to compile the diorama shaders to SPIR-V")
+endif()
+set(SHADER_DIR ${CMAKE_BINARY_DIR}/generated)
+file(MAKE_DIRECTORY ${SHADER_DIR})
+set(SHADER_HEADERS)
+foreach(pair "diorama.vert:vertex:kDioramaVertSpv:diorama_vert.h"
+             "diorama.frag:fragment:kDioramaFragSpv:diorama_frag.h")
+    string(REPLACE ":" ";" parts ${pair})
+    list(GET parts 0 src)
+    list(GET parts 1 stage)
+    list(GET parts 2 sym)
+    list(GET parts 3 hdr)
+    add_custom_command(
+        OUTPUT ${SHADER_DIR}/${hdr}
+        COMMAND ${GLSLC_EXE} -fshader-stage=${stage}
+                ${CMAKE_CURRENT_SOURCE_DIR}/src/render/shaders/${src} -o ${SHADER_DIR}/${src}.spv
+        COMMAND ${CMAKE_COMMAND} -DIN=${SHADER_DIR}/${src}.spv -DOUT=${SHADER_DIR}/${hdr}
+                -DSYMBOL=${sym} -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/BinToHeader.cmake
+        DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/src/render/shaders/${src}
+                ${CMAKE_CURRENT_SOURCE_DIR}/cmake/BinToHeader.cmake
+        COMMENT "Compiling ${src} to SPIR-V"
+        VERBATIM)
+    list(APPEND SHADER_HEADERS ${SHADER_DIR}/${hdr})
+endforeach()
+add_custom_target(shaders DEPENDS ${SHADER_HEADERS})
+
+# ── world + render: the diorama ────────────────────────────────────────────────────────────────
+add_library(ffa_world STATIC
+    src/world/rom_data.cpp
+    src/world/diorama_mesh.cpp
+)
+target_include_directories(ffa_world PUBLIC src)
+target_link_libraries(ffa_world PUBLIC ffa_core)
+
+add_library(ffa_render STATIC src/render/diorama.cpp)
+target_include_directories(ffa_render PUBLIC src ${SHADER_DIR})
+target_link_libraries(ffa_render PUBLIC ffa_world SDL3::SDL3)
+add_dependencies(ffa_render shaders)
+
 # ── app: the interactive shell ─────────────────────────────────────────────────────────────────
 add_library(ffa_app STATIC
     src/app/input_log.cpp
     src/app/window.cpp
 )
 target_include_directories(ffa_app PUBLIC src)
-target_link_libraries(ffa_app PUBLIC ffa_game SDL3::SDL3)
+target_link_libraries(ffa_app PUBLIC ffa_game ffa_render SDL3::SDL3)
 
 add_executable(ffa src/main.cpp)
 target_link_libraries(ffa PRIVATE ffa_app)
@@ -76,6 +118,10 @@ add_test(NAME gb COMMAND ffa_gb_tests)
 add_executable(ffa_game_tests tests/game_tests.cpp)
 target_link_libraries(ffa_game_tests PRIVATE ffa_game)
 add_test(NAME game COMMAND ffa_game_tests)
+
+add_executable(ffa_world_tests tests/world_tests.cpp)
+target_link_libraries(ffa_world_tests PRIVATE ffa_world)
+add_test(NAME world COMMAND ffa_world_tests)
 
 add_executable(ffa_app_tests tests/app_tests.cpp)
 target_link_libraries(ffa_app_tests PRIVATE ffa_app)
