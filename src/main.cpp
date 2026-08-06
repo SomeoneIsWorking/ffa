@@ -15,6 +15,7 @@
 #include <array>
 #include <set>
 #include <string_view>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -49,6 +50,7 @@ struct Options {
     bool dump_state = false;
     int dump_every = 0;
     fs::path dump_vram;
+    fs::path dump_oam;
     fs::path harvest;
     bool wander = false;
     int wander_seed = 0;
@@ -76,6 +78,7 @@ usage: ffa [options]
   --dump-state          print the native state view and cross-check it against OAM
   --dump-every <n>      also trace entity slots every n frames (implies --dump-state)
   --dump-vram <path>    write the 8 KiB of guest VRAM after the run
+  --dump-oam <path>     write the 160 bytes of guest OAM after the run
   --harvest <path>      record every distinct room visited (map, coords, 80 metatiles)
   --wander              drive the player around automatically, to visit rooms
   --wander-seed <n>     vary the sweep; different seeds explore differently
@@ -140,6 +143,7 @@ bool parse_args(int argc, char** argv, Options& o) {
         else if (a == "--harvest") { const char* v = next("--harvest"); if (!v) return false; o.harvest = v; o.headless = true; }
         else if (a == "--wander") { o.wander = true; }
         else if (a == "--wander-seed") { const char* v = next("--wander-seed"); if (!v) return false; o.wander_seed = std::atoi(v); o.wander = true; }
+        else if (a == "--dump-oam") { const char* v = next("--dump-oam"); if (!v) return false; o.dump_oam = v; }
         else if (a == "--dump-vram") { const char* v = next("--dump-vram"); if (!v) return false; o.dump_vram = v; }
         else if (a == "--dump-every") { const char* v = next("--dump-every"); if (!v) return false; o.dump_every = std::atoi(v); o.dump_state = true; }
         else if (a == "--record") { const char* v = next("--record"); if (!v) return false; o.record = v; }
@@ -617,25 +621,31 @@ int main(int argc, char** argv) {
                      opts.harvest.string());
     }
 
-    if (!opts.dump_vram.empty()) {
-        const auto vram = machine.vram();
-        if (vram.empty()) {
-            lucent::error("gb", "VRAM view is empty — nothing written");
+    // OAM and VRAM together are how the renderer will get character pixels: metasprite tile
+    // numbers are VRAM slots the game fills dynamically, not ROM offsets, so static extraction
+    // cannot resolve them without also emulating the upload. Live is simpler and always correct.
+    for (const auto& [path, view, what] :
+         {std::tuple{opts.dump_oam, machine.oam(), "OAM"},
+          std::tuple{opts.dump_vram, machine.vram(), "VRAM"}}) {
+        if (path.empty()) continue;
+        if (view.empty()) {
+            lucent::error("gb", "{} view is empty — nothing written", what);
             return 1;
         }
-        if (opts.dump_vram.has_parent_path()) {
+        if (path.has_parent_path()) {
             std::error_code ec;
-            fs::create_directories(opts.dump_vram.parent_path(), ec);
+            fs::create_directories(path.parent_path(), ec);
         }
-        std::ofstream out(opts.dump_vram, std::ios::binary);
-        out.write(reinterpret_cast<const char*>(vram.data()),
-                  static_cast<std::streamsize>(vram.size()));
+        std::ofstream out(path, std::ios::binary);
+        out.write(reinterpret_cast<const char*>(view.data()),
+                  static_cast<std::streamsize>(view.size()));
         if (!out) {
-            lucent::error("gb", "could not write {}", opts.dump_vram.string());
+            lucent::error("gb", "could not write {}", path.string());
             return 1;
         }
-        lucent::info("gb", "wrote {} bytes of VRAM to {}", vram.size(), opts.dump_vram.string());
+        lucent::info("gb", "wrote {} bytes of {} to {}", view.size(), what, path.string());
     }
+
 
     if (!opts.screenshot.empty()) {
         if (!ffa::write_png(opts.screenshot, machine.framebuffer(), ffa::gb::kScreenW,

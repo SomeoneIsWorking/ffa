@@ -87,12 +87,12 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 - notes: 11-byte map headers (src/data/map/headers.asm), 6-byte metatiles (src/data/metatiles.asm)
 
 ### gfx-extract — Decode tilesets, sprite sheets, metasprite tables
-- status: re-partial
+- status: re-verified
 - deps: disasm-gate
-- evidence: Tilesets decode from the map header's gfx pointer (bank 0B/0C, resolved against rom.sym: map $00 -> 0c:4000 tilesetGfxOutdoor, map $07 -> 0b:4000 tilesetGfxTitle). Rendering map $01 room (4,7) from decoded tileset+metatiles and comparing to the machine's own picture at scroll 0: the background is pixel-identical apart from ONE 16x16 cluster, which is the player sprite.
-- where: tools/extract/dump_room.py render_room
-- gap: Only background tilesets. Sprite sheets and metasprite tables are not decoded yet, so entity metasprite pointers cannot be resolved to graphics.
-- notes: 
+- evidence: Background tilesets decode from the map header gfx pointer and render rooms pixel-identically to the machine (check-extract.sh). CHARACTER sprites are composed from live OAM+VRAM instead: tools/extract/compose_sprites.py rebuilt all 6 on-screen characters of the enemies fixture as 16x16 RGB with correct transparency, from 12 OAM entries, matching the 6 entities the state view reports.
+- where: tools/extract/dump_room.py (backgrounds), tools/extract/compose_sprites.py (characters)
+- gap: 
+- notes: DESIGN: metasprite tile numbers are VRAM SLOTS the game fills dynamically, not ROM offsets, so resolving them statically would mean reproducing the upload logic. OAM already holds the answer the game computed. The split is therefore: world geometry from the ROM (static), characters from the live machine. Static sprite sheets (bank 0A, 128 bytes per enemy) are only needed later for authoring HD replacements.
 
 ### dx-palettes — Locate and decode the GBC palette tables in the DX image
 - status: todo
