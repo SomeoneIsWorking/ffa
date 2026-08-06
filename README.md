@@ -88,6 +88,7 @@ FFA_LUCENT_LOG_FILE=scratch/logs/ffa.log ./build/ffa
 
 ```sh
 ./scripts/build-rom.sh     # foundation gate: disassembly rebuilds your exact ROM
+./scripts/check-state.sh   # replays a recorded session; state view must match the running game
 cmake --build build && ctest --test-dir build
 ./build/ffa --selftest
 

@@ -45,6 +45,7 @@ struct Options {
     bool headless = false;
     bool autopilot = false;
     bool dump_state = false;
+    int dump_every = 0;
     fs::path load_sav, save_sav, load_state, save_state;
     fs::path record, replay;
     int scale = 4;
@@ -67,6 +68,7 @@ usage: ffa [options]
   --frames <n>          run this many frames, then exit
   --screenshot <path>   write the reference picture as a PNG after the run
   --dump-state          print the native state view and cross-check it against OAM
+  --dump-every <n>      also trace entity slots every n frames (implies --dump-state)
   --record <path>       record every input to a replayable log
   --replay <path>       drive the game from a recorded log instead of the keyboard
   --scale <n>           window scale (default 4)
@@ -125,6 +127,7 @@ bool parse_args(int argc, char** argv, Options& o) {
         else if (a == "--headless") { o.headless = true; }
         else if (a == "--autopilot") { o.autopilot = true; o.headless = true; }
         else if (a == "--dump-state") { o.dump_state = true; }
+        else if (a == "--dump-every") { const char* v = next("--dump-every"); if (!v) return false; o.dump_every = std::atoi(v); o.dump_state = true; }
         else if (a == "--record") { const char* v = next("--record"); if (!v) return false; o.record = v; }
         else if (a == "--replay") { const char* v = next("--replay"); if (!v) return false; o.replay = v; }
         else if (a == "--scale") { const char* v = next("--scale"); if (!v) return false; o.scale = std::max(1, std::atoi(v)); }
@@ -234,12 +237,16 @@ void dump_room(const ffa::game::Room& room) {
 }
 
 void dump_entities(const ffa::game::Snapshot& s) {
-    lucent::info("state", "entities: {} of {} slots active", s.active_entity_count(),
-                 ffa::game::kEntitySlots);
+    lucent::info("state", "entities: {} of {} slots in use, {} on screen; player slot {} {}",
+                 s.active_entity_count(), ffa::game::kEntitySlots, s.onscreen_entity_count(),
+                 ffa::game::kPlayerSlot,
+                 s.player_slot_looks_right() ? "carries the expected collision byte $c9"
+                                             : "DOES NOT carry collision $c9 — layout may have moved");
     for (const auto& e : s.entities) {
         if (!e.active()) continue;
-        lucent::info("state", "  slot {:2}  ({:3},{:3})  {:<6} speed {:2}  collision ${:02x}  meta ${:04x}{}",
+        lucent::info("state", "  slot {:2}  ({:3},{:3})  {:<6} speed {:2}  collision ${:02x}  meta ${:04x}  {}{}",
                      e.slot, e.x, e.y, e.facing_name(), e.speed, e.collision, e.metasprite,
+                     e.onscreen() ? "on-screen" : "parked",
                      e.slot == ffa::game::kPlayerSlot ? "  <- player" : "");
     }
 }
@@ -259,7 +266,9 @@ void cross_check_against_oam(const ffa::game::Snapshot& s, std::span<const std::
 
     int matched = 0, compared = 0, worst = 0;
     for (const auto& e : s.entities) {
-        if (!e.active()) continue;
+        // Only entities actually on screen can have sprites. Comparing parked slots at (248,0)
+        // guarantees mismatches and buries the signal.
+        if (!e.onscreen()) continue;
         ++compared;
         // OAM stores screen position biased by (+8, +16).
         int best = 1000;
@@ -274,9 +283,9 @@ void cross_check_against_oam(const ffa::game::Snapshot& s, std::span<const std::
     }
 
     lucent::info("state",
-                 "OAM cross-check: {} active entities vs {} visible sprites — {}/{} matched within "
-                 "16px (worst {}px)",
-                 compared, visible_sprites, matched, compared, worst);
+                 "OAM cross-check: {} on-screen entities ({} slots in use) vs {} visible sprites — "
+                 "{}/{} matched within 16px (worst {}px)",
+                 compared, s.active_entity_count(), visible_sprites, matched, compared, worst);
     if (compared == 0) {
         lucent::warn("state",
                      "  nothing was compared: no active entities. This check proves NOTHING here — "
@@ -408,6 +417,14 @@ int main(int argc, char** argv) {
                        : opts.frames > 0     ? opts.frames
                        : replay              ? replay->last_frame() + 60
                                              : 600;
+    ffa::game::StateView trace_view;
+    if (opts.dump_every > 0) {
+        if (!have_syms || !trace_view.bind(syms, err)) {
+            lucent::error("state", "--dump-every needs the symbol table: {}", err);
+            return 1;
+        }
+    }
+
     if (frames > 0) {
         for (int i = 0; i < frames; ++i) {
             if (replay) apply_replay(machine, *replay, i);
@@ -417,6 +434,16 @@ int main(int argc, char** argv) {
                 if (i == p.frame_up) machine.set_button(p.button, false);
             }
             machine.run_frame();
+            if (opts.dump_every > 0 && i % opts.dump_every == 0) {
+                const auto snap = trace_view.sample(machine);
+                lucent::Line line;
+                line.add("f{:<6} map ${:02x}({},{}) ", i, snap.room.map, snap.room.x, snap.room.y);
+                for (const auto& e : snap.entities) {
+                    if (!e.active()) continue;
+                    line.add("[{}:{},{}] ", e.slot, e.x, e.y);
+                }
+                line.flush(lucent::Level::Info, "trace");
+            }
         }
         lucent::info("gb", "ran {} frame(s)", machine.frames());
         report_picture(machine.framebuffer());
@@ -445,14 +472,16 @@ int main(int argc, char** argv) {
         }
     }
 
-    if (!opts.save_sav.empty()) {
+    // Headless only. In windowed mode the Window writes these when the session ENDS; doing it here
+    // as well would overwrite a real save with a snapshot of the machine before it was played.
+    if (opts.headless && !opts.save_sav.empty()) {
         if (!machine.save_battery(opts.save_sav, err)) {
             lucent::error("gb", "{}", err);
             return 1;
         }
         lucent::info("gb", "battery save written to {}", opts.save_sav.string());
     }
-    if (!opts.save_state.empty()) {
+    if (opts.headless && !opts.save_state.empty()) {
         if (!machine.save_state(opts.save_state, err)) {
             lucent::error("gb", "{}", err);
             return 1;

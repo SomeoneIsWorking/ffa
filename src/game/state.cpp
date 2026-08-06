@@ -30,6 +30,14 @@ const char* Entity::facing_name() const {
     }
 }
 
+int Snapshot::onscreen_entity_count() const {
+    int n = 0;
+    for (const auto& e : entities) {
+        if (e.onscreen()) ++n;
+    }
+    return n;
+}
+
 int Snapshot::active_entity_count() const {
     int n = 0;
     for (const auto& e : entities) {

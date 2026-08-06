@@ -24,11 +24,16 @@ class SymbolTable;
 
 namespace ffa::game {
 
-// wObjectRuntimeData holds 20 slots of 16 bytes ($c200..$c33f). Slot 0 is the player; slot 6 onward
-// is the first NPC or the player's follower.
+// wObjectRuntimeData holds 20 slots of 16 bytes ($c200..$c33f). Unused slots are parked at (248,0)
+// with their facing byte still set, so "in use" and "on screen" are different questions.
 inline constexpr int kEntitySlots = 20;
 inline constexpr int kEntityStride = 16;
-inline constexpr int kPlayerSlot = 0;
+// The player lives in slot 4, not slot 0. This is from the ROM, not induction: createPlayerObject
+// (bank01:5090) does `ld C, $04` before destroyObject and then creates the object with collision
+// byte $c9 and playerMetaspriteTable. Observation agrees — replaying a recorded session, slot 4 is
+// the only slot whose X/Y tracks the d-pad, and it carries collision $c9.
+inline constexpr int kPlayerSlot = 4;
+inline constexpr std::uint8_t kPlayerCollisionByte = 0xC9;
 
 // wRoomTiles is 80 bytes: a room is 10x8 metatiles, and a metatile is 16x16 pixels, so a room is
 // exactly one 160x128 screen of world.
@@ -38,6 +43,10 @@ inline constexpr int kMetatilePx = 16;
 
 // Facing bits from entity offset 0. Not an enum: the game can have more than one set.
 enum Facing : std::uint8_t { kEast = 1, kWest = 2, kNorth = 4, kSouth = 8 };
+
+// A room is one screen, so an entity outside these bounds is parked, not merely off-camera.
+inline constexpr int kScreenW = 160;
+inline constexpr int kScreenH = 144;
 
 struct Entity {
     int slot = 0;
@@ -53,6 +62,9 @@ struct Entity {
     std::uint8_t facing() const { return static_cast<std::uint8_t>(raw_facing & 0x0F); }
     bool grid_aligned() const { return (raw_facing & 0x80) == 0; }
     const char* facing_name() const;
+
+    // Parked slots sit at (248,0). Screen-space bounds, since a room is exactly one screen.
+    bool onscreen() const { return active() && x < kScreenW && y < kScreenH && !(x == 248 && y == 0); }
 };
 
 struct Room {
@@ -82,6 +94,17 @@ struct Snapshot {
 
     const Entity& player_entity() const { return entities[kPlayerSlot]; }
     int active_entity_count() const;
+
+    // Slots are "in use" (facing != $ff) far more often than they are on screen: unused ones sit
+    // parked at (248,0). Anything reasoning about what is VISIBLE must use this, not active().
+    int onscreen_entity_count() const;
+
+    // Cheap corroboration that slot 4 really is the player in this build: the ROM creates it with
+    // collision byte $c9. False means the entity layout has moved and nothing downstream should be
+    // trusted.
+    bool player_slot_looks_right() const {
+        return entities[kPlayerSlot].collision == kPlayerCollisionByte;
+    }
 };
 
 class StateView {

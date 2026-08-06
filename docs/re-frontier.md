@@ -106,12 +106,12 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 ## game
 
 ### state-view — Read player/entities/room from WRAM by symbol
-- status: re-partial
+- status: re-verified
 - deps: sm83-core, symbol-table
-- evidence: src/game/state.cpp binds 21 symbols and reads real data: room grid, room coords, doors, and player stats reading HP 19/19 MP 6/6 L1 sta/pow/wis 2 — exactly FFA's starting stats. Binding REFUSES and names the symbol when the table is incomplete (tested).
-- where: src/game/state.cpp, src/game/state.h
-- gap: The 20-slot ENTITY TABLE is NOT verified. Every reachable scene so far is a menu/cutscene where all slots hold identical parked values and OAM is empty, so the OAM cross-check ran vacuously and said so. Entity struct offsets are taken from the disassembly's comment, not yet confirmed against a running room.
-- notes: Unblock is now in place: --load-sav (portable .sav) and --load-state (SameBoy snapshot), round-trip verified. Reach gameplay once, freeze it, then the cross-check has something real to compare. Do NOT mark this re-verified until active entities match OAM sprite positions in a real room.
+- evidence: scripts/check-state.sh replays a recorded play session (tests/fixtures/ingame.log) on the real ROM and asserts the state view against the running game: map $01 room (4,7), HP 19/19, player = slot 4 with collision $c9, and the OAM cross-check matching 1/1 on-screen entity within 16px. Player slot confirmed from the ROM independently: createPlayerObject (bank01:5090) does 'ld C,$04' and creates with C=$c9. Gate validated against BOTH classes — exits 1 with 'VERIFIED NOTHING' when the ROM is absent, and fails loudly when the fixture is truncated so the replay diverges.
+- where: src/game/state.cpp, scripts/check-state.sh, tests/fixtures/ingame.log
+- gap: Verified on ONE room with ONE on-screen entity (the player). NPC/enemy slots, the metasprite pointer and the collision-flag meanings are still only read, not corroborated — they need a fixture with enemies in the room.
+- notes: Corrected here: the player is slot 4, NOT slot 0. The earlier assumption came from reading the struct comment rather than the code.
 
 ### native-overrides — Symbol-keyed native overrides (smooth movement, continuous camera)
 - status: todo
