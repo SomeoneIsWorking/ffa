@@ -1,0 +1,51 @@
+# ffa — project directives
+
+Durable rules only. Findings go to the registries, not here.
+
+## Start here, every session
+
+```sh
+python3 tools/info.py brief <words>      # one query across claims, instruments, issues, codemap, frontier
+python3 tools/re_frontier.py next        # the RE step that is actually ready
+```
+
+- `docs/codemap.md` — what exists, per subsystem. Update it in the SAME commit that changes one.
+- `docs/re-frontier.md` — ordered RE steps: what is real vs `⛔ hack`. Work the step `next` names.
+- `docs/info/` — claims (with falsifiers) and instruments (with proof they can show the other answer).
+- `docs/issues/` — past bugs and dead ends. Search before re-deriving.
+
+## Hard rules
+
+**The disassembly is the address ground truth, and the gate proves it applies.** Run
+`scripts/build-rom.sh` before trusting any address, symbol or offset. It must print
+`byte-identical`; `gate 2 SKIPPED` is not a pass. If the submodule pin moves, re-run it and
+re-confirm claim C001.
+
+**Never commit game content.** No ROM, no IPS, no extracted graphics, audio, text or map data. The
+player supplies both files at runtime via env/`.env`/drop-in. `data/generated/` is a private cache
+and is gitignored. Grep the staged set before committing.
+
+**Never fake a mechanism's output.** No magic offset, no hardcoded expected value, no placeholder
+standing in for RE that is not done. If a shortcut is genuinely needed, mark the step `⛔ hack` in
+the frontier and say so — an unrecorded hack makes a broken port look finished.
+
+**Every diagnostic through lucent, channel-gated.** `lucent::info/warn/error` for what a normal run
+should print; `lucent::debug("channel", …)` for what is shown only when asked. Channels: `boot`,
+`cpu`, `ppu`, `extract`, `render`, `audio`. No bare `printf`, no `if (verbose)` two-step.
+
+**A negative result must carry its denominator.** Any check that can report "nothing found" must
+also report how much it looked at and what it structurally cannot see. Extractors exit non-zero when
+their input is missing rather than emitting empty output. Every instrument gets a `--selftest` that
+must produce a positive, and is run against both classes before being trusted.
+
+**The reference rasteriser is an instrument, not the game view.** It exists to verify extraction and
+the state view against mGBA. Validate it against mGBA before proving anything with it.
+
+## Build
+
+```sh
+cmake -S . -B build -G Ninja && cmake --build build
+ctest --test-dir build && ./build/ffa --selftest
+```
+
+Requires C++23 (GCC 16+ / Clang 20+), SDL3 3.4+, CMake 3.24+.

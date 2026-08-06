@@ -1,0 +1,29 @@
+# --- Never commit game content -------------------------------------------
+# The base ROM and the DX IPS patch are supplied by the user at runtime.
+*.gb
+*.gbc
+*.sgb
+*.ips
+*.bps
+*.sav
+*.srm
+.env
+
+# Private cache generated from the user's ROM on first boot.
+/data/generated/
+
+# --- Scratch / build ------------------------------------------------------
+/scratch/
+/build/
+/build-*/
+compile_commands.json
+.cache/
+
+# --- Read-only reference checkouts (not part of this project) -------------
+/reference/
+
+# --- Editor / OS ----------------------------------------------------------
+*.swp
+.DS_Store
+.idea/
+.vscode/
