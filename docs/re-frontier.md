@@ -106,12 +106,12 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 ## game
 
 ### state-view — Read player/entities/room from WRAM by symbol
-- status: todo
+- status: re-partial
 - deps: sm83-core, symbol-table
-- evidence: 
-- where: 
-- gap: 
-- notes: wObjectRuntimeData $c200, 16 bytes x 20 slots; offsets 00 facing, 01 speed, 02 collision, 04 Y, 05 X, 06-07 metasprite ptr
+- evidence: src/game/state.cpp binds 21 symbols and reads real data: room grid, room coords, doors, and player stats reading HP 19/19 MP 6/6 L1 sta/pow/wis 2 — exactly FFA's starting stats. Binding REFUSES and names the symbol when the table is incomplete (tested).
+- where: src/game/state.cpp, src/game/state.h
+- gap: The 20-slot ENTITY TABLE is NOT verified. Every reachable scene so far is a menu/cutscene where all slots hold identical parked values and OAM is empty, so the OAM cross-check ran vacuously and said so. Entity struct offsets are taken from the disassembly's comment, not yet confirmed against a running room.
+- notes: Unblock is now in place: --load-sav (portable .sav) and --load-state (SameBoy snapshot), round-trip verified. Reach gameplay once, freeze it, then the cross-check has something real to compare. Do NOT mark this re-verified until active entities match OAM sprite positions in a real room.
 
 ### native-overrides — Symbol-keyed native overrides (smooth movement, continuous camera)
 - status: todo

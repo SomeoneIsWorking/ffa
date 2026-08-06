@@ -33,7 +33,8 @@ trustworthiness in [`info/`](info/); past bugs and dead ends in [`issues/`](issu
 | Reference picture | ✅ | `src/gb/machine.cpp` | SameBoy's own output as RGBA8888 — the instrument for verifying extracted data and the state view, and the eventual "classic mode". |
 | Data extraction | ⬜ | _planned: tools/extract/_ | Maps, rooms (RLE), metatiles + collision, tilesets, metasprites, text, scripts. |
 | DX palettes | ⬜ | _planned: tools/extract/_ | Palette tables in the DX image are **not yet located** — real RE work, not a lookup. |
-| Game state view | ⬜ | _planned: src/game/_ | Player, 20 entity slots, room/map read from WRAM by symbol. |
+| Game state view | 🟡 | `src/game/state.cpp` | Binds 21 symbols; room grid, room coords, doors and player stats verified (starting stats read correctly). **The 20-slot entity table is NOT verified** — no gameplay scene reached yet, so the OAM cross-check has only run vacuously. |
+| Persistence | ✅ | `src/gb/machine.cpp` | Battery `.sav` (portable) and SameBoy save states. Round-trip verified; both refuse missing files loudly. |
 | Metatile heights | ⬜ | _planned: tools/tileauthor/_ | ~600 entries auto-derived then hand-authored. |
 | HD-2D renderer | ⬜ | _planned: src/render/_ | SDL3 GPU diorama, billboards, lighting, DOF/bloom/tilt-shift. |
 | Native overrides | ⬜ | _planned: src/hooks/_ | Symbol-keyed, original body kept runnable as an A/B reference. |
@@ -52,6 +53,9 @@ trustworthiness in [`info/`](info/); past bugs and dead ends in [`issues/`](issu
   `00` facing (bit0 E, bit1 W, bit2 N, bit3 S; `$ff` unused) · `01` speed · `02` collision flags ·
   `04` Y · `05` X · `06-07` metasprite pointer · `08-09` shadow OAM address.
 - Coordinates: 8×8 tile, 16×16 metatile. Room height in tiles at `wRoomHeightInTiles`.
+- A room is **10×8 metatiles** = 160×128 px, exactly one screen. `wRoomTiles` is 80 bytes.
+- Name entry: `nameEntryInputOptions` (bank02) is a 9×9 grid; its last cell `<SPEL>` is a usable
+  character, **not** an END marker. Max name length 4 (`wNameEntryNameLength`). See issue #7.
 
 ## Where is X? (quick index)
 
@@ -60,6 +64,7 @@ trustworthiness in [`info/`](info/); past bugs and dead ends in [`issues/`](issu
 - **Symbol addresses** → `third_party/FFA-Disassembly/rom.sym` (built, not committed)
 - **WRAM layout** → `third_party/FFA-Disassembly/src/memory.asm` (387 named symbols)
 - **Map/room data** → `third_party/FFA-Disassembly/src/data/map/`
-- **Guest machine / hooks** → `src/gb/machine.cpp`
+- **Guest machine / hooks / saves** → `src/gb/machine.cpp`
+- **Live world state** → `src/game/state.cpp:StateView::sample`
 - **Symbol lookup** → `src/gb/symbols.cpp:SymbolTable::find`
 - **Registry CLIs** → `tools/info.py`, `tools/re_frontier.py`, `tools/catalog.py`, `tools/codemap.py`

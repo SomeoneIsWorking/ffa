@@ -45,8 +45,15 @@ target_include_directories(ffa_gb PUBLIC src ${CMAKE_BINARY_DIR}/generated)
 target_link_libraries(ffa_gb PUBLIC ffa_core sameboy_core)
 add_dependencies(ffa_gb bootrom)
 
+# ── game: the native view of live state ────────────────────────────────────────────────────────
+add_library(ffa_game STATIC
+    src/game/state.cpp
+)
+target_include_directories(ffa_game PUBLIC src)
+target_link_libraries(ffa_game PUBLIC ffa_gb)
+
 add_executable(ffa src/main.cpp)
-target_link_libraries(ffa PRIVATE ffa_gb SDL3::SDL3)
+target_link_libraries(ffa PRIVATE ffa_game SDL3::SDL3)
 
 # ── tests ───────────────────────────────────────────────────────────────────────────────────────
 enable_testing()
@@ -57,3 +64,7 @@ add_test(NAME core COMMAND ffa_core_tests)
 add_executable(ffa_gb_tests tests/gb_tests.cpp)
 target_link_libraries(ffa_gb_tests PRIVATE ffa_gb)
 add_test(NAME gb COMMAND ffa_gb_tests)
+
+add_executable(ffa_game_tests tests/game_tests.cpp)
+target_link_libraries(ffa_game_tests PRIVATE ffa_game)
+add_test(NAME game COMMAND ffa_game_tests)

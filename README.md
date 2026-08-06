@@ -81,6 +81,12 @@ cmake --build build && ctest --test-dir build
 
 # boot the real game headless and dump what it drew
 ./build/ffa --headless --frames 600 --screenshot scratch/screenshots/title.png
+
+# read live world state out of the running game
+./build/ffa --headless --frames 600 --dump-state
+
+# bring your own save; .sav files are interchangeable with other emulators
+./build/ffa --load-sav mysave.sav
 ```
 
 ## Licence

@@ -10,12 +10,16 @@
 #include <filesystem>
 #include <format>
 #include <print>
+#include <optional>
 #include <set>
 #include <string_view>
+#include <utility>
+#include <vector>
 
 #include "core/png.h"
 #include "core/rom_source.h"
 #include "gb/machine.h"
+#include "game/state.h"
 #include "gb/symbols.h"
 #include "lucent/config.h"
 #include "lucent/log.h"
@@ -23,6 +27,12 @@
 namespace fs = std::filesystem;
 
 namespace {
+
+struct ScriptedPress {
+    int frame_down;
+    int frame_up;
+    ffa::gb::Button button;
+};
 
 struct Options {
     fs::path project_dir = fs::current_path();
@@ -32,6 +42,9 @@ struct Options {
     int frames = 0;
     bool headless = false;
     bool autopilot = false;
+    bool dump_state = false;
+    fs::path load_sav, save_sav, load_state, save_state;
+    std::vector<ScriptedPress> presses;  // --press BUTTON@FRAME[:HOLD]
     bool selftest = false;
     bool help = false;
 };
@@ -48,6 +61,13 @@ usage: ffa [options]
   --autopilot           drive a scripted sequence to the name-entry screen (implies --headless)
   --frames <n>          run this many frames, then exit
   --screenshot <path>   write the reference picture as a PNG after the run
+  --dump-state          print the native state view and cross-check it against OAM
+  --load-sav <path>     load a battery save (.sav) — interchangeable with other emulators
+  --save-sav <path>     write the battery save after the run
+  --load-state <path>   load a SameBoy save state (whole machine; not portable)
+  --save-state <path>   write a SameBoy save state after the run
+  --press B@FRAME[:HOLD] tap a button at FRAME, held HOLD frames (default 4, repeatable)
+                        BUTTON: up down left right a b start select
   --selftest            run the built-in self-checks and exit
   -h, --help            this message
 
@@ -63,6 +83,19 @@ void report_search(const ffa::RomLoadResult& r) {
         const std::string where = step.path.empty() ? std::string("-") : step.path.string();
         lucent::info("boot", "  {:<16} {}  [{}]", step.origin, where, step.outcome);
     }
+}
+
+std::optional<ffa::gb::Button> button_from_name(std::string_view name) {
+    using B = ffa::gb::Button;
+    if (name == "up") return B::kUp;
+    if (name == "down") return B::kDown;
+    if (name == "left") return B::kLeft;
+    if (name == "right") return B::kRight;
+    if (name == "a") return B::kA;
+    if (name == "b") return B::kB;
+    if (name == "start") return B::kStart;
+    if (name == "select") return B::kSelect;
+    return std::nullopt;
 }
 
 bool parse_args(int argc, char** argv, Options& o) {
@@ -82,6 +115,36 @@ bool parse_args(int argc, char** argv, Options& o) {
         else if (a == "--frames") { const char* v = next("--frames"); if (!v) return false; o.frames = std::atoi(v); }
         else if (a == "--headless") { o.headless = true; }
         else if (a == "--autopilot") { o.autopilot = true; o.headless = true; }
+        else if (a == "--dump-state") { o.dump_state = true; }
+        else if (a == "--load-sav") { const char* v = next("--load-sav"); if (!v) return false; o.load_sav = v; }
+        else if (a == "--save-sav") { const char* v = next("--save-sav"); if (!v) return false; o.save_sav = v; }
+        else if (a == "--load-state") { const char* v = next("--load-state"); if (!v) return false; o.load_state = v; }
+        else if (a == "--save-state") { const char* v = next("--save-state"); if (!v) return false; o.save_state = v; }
+        else if (a == "--press") {
+            const char* v = next("--press"); if (!v) return false;
+            const std::string_view spec = v;
+            const auto at = spec.find('@');
+            if (at == std::string_view::npos) {
+                lucent::error("boot", "--press wants BUTTON@FRAME, got '{}'", spec);
+                return false;
+            }
+            const auto btn = button_from_name(spec.substr(0, at));
+            if (!btn) {
+                lucent::error("boot", "--press: unknown button '{}'", spec.substr(0, at));
+                return false;
+            }
+            // Hold duration matters: menus auto-repeat while a direction is held
+            // (wMenuSelectionMoveRepeatDelay), so a long hold moves the cursor several cells. The
+            // default is a short tap; ":HOLD" overrides it.
+            auto tail = spec.substr(at + 1);
+            int hold = 4;
+            if (const auto colon = tail.find(':'); colon != std::string_view::npos) {
+                hold = std::atoi(std::string(tail.substr(colon + 1)).c_str());
+                tail = tail.substr(0, colon);
+            }
+            const int frame = std::atoi(std::string(tail).c_str());
+            o.presses.push_back({frame, frame + hold, *btn});
+        }
         else if (a == "--selftest") { o.selftest = true; }
         else if (a == "-h" || a == "--help") { o.help = true; }
         else {
@@ -139,6 +202,79 @@ void report_state(const ffa::gb::Machine& m, const ffa::gb::SymbolTable& syms) {
     }
 }
 
+
+// ── the state view, and an independent check on it ──────────────────────────────────────────────
+
+void dump_room(const ffa::game::Room& room) {
+    lucent::info("state", "room: map ${:02x} at ({},{}), doors ${:x}, scroll ${:x}", room.map,
+                 room.x, room.y, room.door_states, room.scroll_direction);
+    // One row per line, accumulated then flushed once — a grid built with one log call per cell
+    // would be unreadable and would interleave with anything else logging.
+    for (int y = 0; y < ffa::game::kRoomH; ++y) {
+        lucent::Line line;
+        line.add("  ");
+        for (int x = 0; x < ffa::game::kRoomW; ++x) {
+            line.add("{:02x} ", room.tile_at(x, y));
+        }
+        line.flush(lucent::Level::Info, "state");
+    }
+}
+
+void dump_entities(const ffa::game::Snapshot& s) {
+    lucent::info("state", "entities: {} of {} slots active", s.active_entity_count(),
+                 ffa::game::kEntitySlots);
+    for (const auto& e : s.entities) {
+        if (!e.active()) continue;
+        lucent::info("state", "  slot {:2}  ({:3},{:3})  {:<6} speed {:2}  collision ${:02x}  meta ${:04x}{}",
+                     e.slot, e.x, e.y, e.facing_name(), e.speed, e.collision, e.metasprite,
+                     e.slot == ffa::game::kPlayerSlot ? "  <- player" : "");
+    }
+}
+
+// Cross-check: the entity table lives in WRAM and is maintained by the game's logic; OAM is written
+// by the game's own sprite code from that same table. They are produced by different code paths, so
+// agreement between them is real evidence that the struct offsets are right — whereas reading the
+// table and then believing it proves nothing.
+//
+// Reported as numbers, always, including the denominator. "No mismatches" out of zero comparisons is
+// the failure this is meant to catch, not a pass.
+void cross_check_against_oam(const ffa::game::Snapshot& s, std::span<const std::uint8_t> oam) {
+    int visible_sprites = 0;
+    for (std::size_t i = 0; i + 3 < oam.size(); i += 4) {
+        if (oam[i] != 0 && oam[i] < 160) ++visible_sprites;
+    }
+
+    int matched = 0, compared = 0, worst = 0;
+    for (const auto& e : s.entities) {
+        if (!e.active()) continue;
+        ++compared;
+        // OAM stores screen position biased by (+8, +16).
+        int best = 1000;
+        for (std::size_t i = 0; i + 3 < oam.size(); i += 4) {
+            if (oam[i] == 0 || oam[i] >= 160) continue;
+            const int dy = static_cast<int>(oam[i]) - 16 - static_cast<int>(e.y);
+            const int dx = static_cast<int>(oam[i + 1]) - 8 - static_cast<int>(e.x);
+            best = std::min(best, std::abs(dx) + std::abs(dy));
+        }
+        if (best <= 16) ++matched;
+        if (best < 1000) worst = std::max(worst, best);
+    }
+
+    lucent::info("state",
+                 "OAM cross-check: {} active entities vs {} visible sprites — {}/{} matched within "
+                 "16px (worst {}px)",
+                 compared, visible_sprites, matched, compared, worst);
+    if (compared == 0) {
+        lucent::warn("state",
+                     "  nothing was compared: no active entities. This check proves NOTHING here — "
+                     "it needs a running room with entities in it.");
+    } else if (visible_sprites == 0) {
+        lucent::warn("state",
+                     "  OAM is empty, so every comparison was vacuous. Sprites may be off, or the "
+                     "machine may be mid-transition.");
+    }
+}
+
 // A scripted input sequence, so "does the game actually play?" is answerable without a human at the
 // controls.
 //
@@ -148,12 +284,6 @@ void report_state(const ffa::gb::Machine& m, const ffa::gb::SymbolTable& syms) {
 // re-enters it. The fix is to drive input from the game's own state (docs/re-frontier.md, step
 // `state-view`), not to hunt for frame numbers that happen to work; those rot the moment timing
 // changes, and rot silently.
-struct ScriptedPress {
-    int frame_down;
-    int frame_up;
-    ffa::gb::Button button;
-};
-
 constexpr ScriptedPress kNewGameScript[] = {
     {240, 250, ffa::gb::Button::kStart},   // skip the title
     {320, 330, ffa::gb::Button::kA},       // confirm "New Game"
@@ -225,15 +355,65 @@ int main(int argc, char** argv) {
         return 1;
     }
 
+    if (!opts.load_sav.empty() && !machine.load_battery(opts.load_sav, err)) {
+        lucent::error("gb", "{}", err);
+        return 1;
+    }
+    if (!opts.load_state.empty() && !machine.load_state(opts.load_state, err)) {
+        lucent::error("gb", "{}", err);
+        return 1;
+    }
+
     const int frames = opts.frames > 0 ? opts.frames : (opts.headless ? 600 : 0);
     if (frames > 0) {
         for (int i = 0; i < frames; ++i) {
             apply_autopilot(machine, opts.autopilot, i);
+            for (const auto& p : opts.presses) {
+                if (i == p.frame_down) machine.set_button(p.button, true);
+                if (i == p.frame_up) machine.set_button(p.button, false);
+            }
             machine.run_frame();
         }
         lucent::info("gb", "ran {} frame(s)", machine.frames());
         report_picture(machine.framebuffer());
         if (have_syms) report_state(machine, syms);
+
+        if (opts.dump_state) {
+            if (!have_syms) {
+                lucent::error("state",
+                              "--dump-state needs the symbol table; run ./scripts/build-rom.sh");
+                return 1;
+            }
+            ffa::game::StateView view;
+            if (!view.bind(syms, err)) {
+                lucent::error("state", "{}", err);
+                return 1;
+            }
+            const ffa::game::Snapshot snap = view.sample(machine);
+            lucent::info("state", "mainState ${:02x} flags ${:02x}  |  HP {}/{}  MP {}/{}  L{}  "
+                                  "sta {} pow {} wis {}",
+                         snap.main_state, snap.main_state_flags, snap.player.hp, snap.player.max_hp,
+                         snap.player.mana, snap.player.max_mana, snap.player.level,
+                         snap.player.stamina, snap.player.power, snap.player.wisdom);
+            dump_room(snap.room);
+            dump_entities(snap);
+            cross_check_against_oam(snap, machine.oam());
+        }
+    }
+
+    if (!opts.save_sav.empty()) {
+        if (!machine.save_battery(opts.save_sav, err)) {
+            lucent::error("gb", "{}", err);
+            return 1;
+        }
+        lucent::info("gb", "battery save written to {}", opts.save_sav.string());
+    }
+    if (!opts.save_state.empty()) {
+        if (!machine.save_state(opts.save_state, err)) {
+            lucent::error("gb", "{}", err);
+            return 1;
+        }
+        lucent::info("gb", "save state written to {}", opts.save_state.string());
     }
 
     if (!opts.screenshot.empty()) {

@@ -114,6 +114,68 @@ void Machine::dispatch_execute(std::uint16_t pc, std::uint8_t opcode) {
     if (execute_hook_) execute_hook_(pc, opcode);
 }
 
+// ── persistence ──
+
+bool Machine::load_battery(const std::filesystem::path& path, std::string& error) {
+    if (!std::filesystem::exists(path)) {
+        error = std::format("no save file at {}", path.string());
+        return false;
+    }
+    if (GB_load_battery(gb_.get(), path.string().c_str()) != 0) {
+        error = std::format("{} is not a save this cartridge can load", path.string());
+        return false;
+    }
+    lucent::info("gb", "loaded battery save {} ({} bytes)", path.filename().string(),
+                 std::filesystem::file_size(path));
+    return true;
+}
+
+bool Machine::save_battery(const std::filesystem::path& path, std::string& error) const {
+    auto* gb = const_cast<GB_gameboy_s*>(gb_.get());
+    if (GB_save_battery_size(gb) <= 0) {
+        error = "this cartridge has no battery-backed save RAM";
+        return false;
+    }
+    if (path.has_parent_path()) {
+        std::error_code ec;
+        std::filesystem::create_directories(path.parent_path(), ec);
+    }
+    if (GB_save_battery(gb, path.string().c_str()) != 0) {
+        error = std::format("could not write {}", path.string());
+        return false;
+    }
+    return true;
+}
+
+bool Machine::has_battery() const {
+    return GB_save_battery_size(const_cast<GB_gameboy_s*>(gb_.get())) > 0;
+}
+
+bool Machine::save_state(const std::filesystem::path& path, std::string& error) const {
+    if (path.has_parent_path()) {
+        std::error_code ec;
+        std::filesystem::create_directories(path.parent_path(), ec);
+    }
+    if (GB_save_state(const_cast<GB_gameboy_s*>(gb_.get()), path.string().c_str()) != 0) {
+        error = std::format("could not write save state {}", path.string());
+        return false;
+    }
+    return true;
+}
+
+bool Machine::load_state(const std::filesystem::path& path, std::string& error) {
+    if (!std::filesystem::exists(path)) {
+        error = std::format("no save state at {}", path.string());
+        return false;
+    }
+    if (GB_load_state(gb_.get(), path.string().c_str()) != 0) {
+        error = std::format("{} is not a save state for this ROM", path.string());
+        return false;
+    }
+    lucent::info("gb", "loaded save state {}", path.filename().string());
+    return true;
+}
+
 // ── memory views ────────────────────────────────────────────────────────────────────────────────
 
 std::span<const std::uint8_t> Machine::direct(int access) const {

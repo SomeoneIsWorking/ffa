@@ -13,6 +13,7 @@
 #pragma once
 
 #include <cstdint>
+#include <filesystem>
 #include <functional>
 #include <memory>
 #include <span>
@@ -61,6 +62,19 @@ class Machine {
     // not how the HD-2D game is drawn.
     std::span<const std::uint32_t> framebuffer() const;
     std::uint64_t frames() const { return frames_; }
+
+    // ── persistence ──
+    // The battery save is the cartridge's own SRAM (MBC2: 512 four-bit cells), i.e. an ordinary
+    // .sav interchangeable with any emulator. Players expect their saves to travel, and it is also
+    // how a test run reaches real gameplay without replaying the opening.
+    bool load_battery(const std::filesystem::path& path, std::string& error);
+    bool save_battery(const std::filesystem::path& path, std::string& error) const;
+    bool has_battery() const;
+
+    // Save states are SameBoy's own format: a whole-machine snapshot, used for fast iteration and as
+    // regression fixtures. Unlike a .sav these are emulator-specific.
+    bool save_state(const std::filesystem::path& path, std::string& error) const;
+    bool load_state(const std::filesystem::path& path, std::string& error);
 
     // ── native overrides ──
     // Called before every instruction, with the guest PC. A hook that returns true has handled the
