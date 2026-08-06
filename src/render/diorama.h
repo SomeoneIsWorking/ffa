@@ -30,8 +30,8 @@ struct Camera {
     float pitch_degrees = 52.0f;
     // Framed so a whole 10x8 room fits with margin: at this pitch the room is foreshortened, so the
     // distance is set from the room's diagonal rather than its width.
-    float distance = 22.0f;
-    float fov_degrees = 38.0f;
+    float distance = 17.5f;
+    float fov_degrees = 40.0f;
     float target_x = world::kRoomW * 0.5f;
     float target_z = world::kRoomH * 0.5f;
 };
@@ -43,7 +43,10 @@ class Diorama {
     // `window` may be null for a headless render. Returns false with `error` filled.
     bool init(SDL_Window* window, int width, int height, std::string& error);
 
-    void set_mesh(const world::RoomMesh& mesh);
+    // `index_atlas` is a 128x128 R8 image of the guest's BG tiles storing a colour INDEX 0-3 per
+    // pixel; `palette_rgb` is 32 RGB triples (8 palettes x 4), GBC-corrected.
+    void set_mesh(const world::RoomMesh& mesh, std::span<const std::uint8_t> index_atlas,
+                  std::span<const float> palette_rgb);
 
     // Characters. `atlas_rgba` is a 128x128 RGBA image of the guest's 256 sprite tiles with the
     // palette already applied and colour 0 made transparent — i.e. exactly what OAM indexes.
@@ -70,6 +73,8 @@ class Diorama {
     SDL_GPUGraphicsPipeline* sprite_pipeline_ = nullptr;
     SDL_GPUBuffer* sprite_buffer_ = nullptr;
     SDL_GPUTexture* sprite_atlas_ = nullptr;
+    SDL_GPUTexture* tile_atlas_ = nullptr;
+    float palette_[32 * 4]{};
     SDL_GPUSampler* sampler_ = nullptr;
     std::uint32_t sprite_vertex_count_ = 0;
     SDL_GPUTexture* colour_target_ = nullptr;

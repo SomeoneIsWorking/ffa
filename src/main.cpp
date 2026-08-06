@@ -15,6 +15,7 @@
 #include <array>
 #include <set>
 #include <string_view>
+#include <cmath>
 #include <tuple>
 #include <utility>
 #include <vector>
@@ -518,9 +519,23 @@ void apply_autopilot(ffa::gb::Machine& m, bool enabled, int frame) {
 struct Scene {
     ffa::world::RoomMesh mesh;
     ffa::world::SpriteBatch sprites;
-    std::vector<std::uint32_t> atlas;
+    std::vector<std::uint32_t> atlas;        // sprite atlas, RGBA with colour 0 transparent
+    std::vector<std::uint8_t> tile_atlas;    // BG tiles as colour INDICES 0-3
+    std::vector<float> palette_rgb;          // 32 RGB triples, GBC-corrected
     ffa::game::Room room;
 };
+
+// Raw BGR555 read straight out of palette RAM looks muddy and dark on a modern display: the Game
+// Boy Color's screen was not linear. This is the standard GBC correction — the same shape SameBoy
+// uses for its "modern" modes — and without it the diorama comes out grey-green sludge.
+void gbc_correct(int r5, int g5, int b5, float out[3]) {
+    const float r = r5 / 31.0f, g = g5 / 31.0f, b = b5 / 31.0f;
+    out[0] = (r * 26.0f + g * 4.0f + b * 2.0f) / 32.0f;
+    out[1] = (g * 24.0f + b * 8.0f) / 32.0f;
+    out[2] = (r * 6.0f + g * 4.0f + b * 22.0f) / 32.0f;
+    // Lift toward the display's gamma; straight linear values render far darker than the handheld.
+    for (int i = 0; i < 3; ++i) out[i] = std::pow(std::clamp(out[i], 0.0f, 1.0f), 1.0f / 1.45f);
+}
 
 Scene build_scene(const ffa::gb::Machine& machine, const ffa::game::StateView& view,
                   const ffa::world::RomData& world_rom) {
@@ -529,18 +544,30 @@ Scene build_scene(const ffa::gb::Machine& machine, const ffa::game::StateView& v
     s.room = snap.room;
 
     const auto vram = machine.vram();
-    std::vector<float> palette_rgb;
     std::vector<std::uint8_t> cell_pal;
-    const auto bg = machine.bg_palettes();
-    if (bg.size() >= 64 && vram.size() >= 0x4000 && machine.peek(0xFF43) == 0 &&
-        machine.peek(0xFF42) == 0) {
-        palette_rgb.resize(8 * 4 * 3);
-        for (int i = 0; i < 32; ++i) {
+    s.palette_rgb.assign(32 * 3, 0.0f);
+    // Key off the MODEL, not the buffer size: a DMG machine still exposes 64 bytes of CGB palette
+    // RAM, all zeros, so a size check silently produced a black world.
+    if (machine.model() == ffa::gb::Model::kCgb) {
+        const auto bg = machine.bg_palettes();
+        for (int i = 0; i < 32 && bg.size() >= 64; ++i) {
             const unsigned v = bg[i * 2] | bg[i * 2 + 1] << 8;
-            palette_rgb[i * 3 + 0] = (v & 0x1F) / 31.0f;
-            palette_rgb[i * 3 + 1] = ((v >> 5) & 0x1F) / 31.0f;
-            palette_rgb[i * 3 + 2] = ((v >> 10) & 0x1F) / 31.0f;
+            gbc_correct(v & 0x1F, (v >> 5) & 0x1F, (v >> 10) & 0x1F, &s.palette_rgb[i * 3]);
         }
+    } else {
+        // DMG: four shades through BGP ($ff47), as the hardware maps them — not invented greys.
+        const std::uint8_t bgp = machine.peek(0xFF47);
+        for (int p = 0; p < 8; ++p) {
+            for (int c = 0; c < 4; ++c) {
+                const int shade = (bgp >> (c * 2)) & 3;
+                const float g = 1.0f - shade * 0.30f;
+                s.palette_rgb[(p * 4 + c) * 3 + 0] = g * 0.94f;
+                s.palette_rgb[(p * 4 + c) * 3 + 1] = g;
+                s.palette_rgb[(p * 4 + c) * 3 + 2] = g * 0.86f;
+            }
+        }
+    }
+    if (vram.size() >= 0x4000 && machine.peek(0xFF43) == 0 && machine.peek(0xFF42) == 0) {
         const std::size_t base = (machine.peek(0xFF40) & 0x08) ? 0x1C00 : 0x1800;
         cell_pal.resize(ffa::world::kRoomW * ffa::world::kRoomH);
         for (int cy = 0; cy < ffa::world::kRoomH; ++cy)
@@ -561,13 +588,19 @@ Scene build_scene(const ffa::gb::Machine& machine, const ffa::game::StateView& v
                 const int idx = ((lo >> bit) & 1) | (((hi >> bit) & 1) << 1);
                 std::uint32_t rgba = 0;   // colour 0 is transparent for sprites
                 if (idx != 0) {
-                    if (obj.size() >= 8) {
+                    if (machine.model() == ffa::gb::Model::kCgb && obj.size() >= 8) {
                         const unsigned v = obj[idx * 2] | obj[idx * 2 + 1] << 8;
-                        rgba = 0xFF000000u | ((v & 0x1F) * 255 / 31) |
-                               (((v >> 5) & 0x1F) * 255 / 31) << 8 |
-                               (((v >> 10) & 0x1F) * 255 / 31) << 16;
+                        float c[3];
+                        gbc_correct(v & 0x1F, (v >> 5) & 0x1F, (v >> 10) & 0x1F, c);
+                        rgba = 0xFF000000u |
+                               static_cast<std::uint32_t>(c[0] * 255.0f) |
+                               static_cast<std::uint32_t>(c[1] * 255.0f) << 8 |
+                               static_cast<std::uint32_t>(c[2] * 255.0f) << 16;
                     } else {
-                        const std::uint32_t g = 255 - idx * 70;
+                        // DMG sprites go through OBP0 ($ff48), same as the hardware.
+                        const int shade = (machine.peek(0xFF48) >> (idx * 2)) & 3;
+                        const std::uint32_t g =
+                            static_cast<std::uint32_t>((1.0f - shade * 0.30f) * 255.0f);
                         rgba = 0xFF000000u | g | g << 8 | g << 16;
                     }
                 }
@@ -578,9 +611,27 @@ Scene build_scene(const ffa::gb::Machine& machine, const ffa::game::StateView& v
         }
     }
 
+    // BG tile atlas: the same 256 tiles, but stored as colour INDICES so the shader can apply
+    // whichever of the 8 palettes each cell uses.
+    s.tile_atlas.assign(ffa::render::kSpriteAtlasDim * ffa::render::kSpriteAtlasDim, 0u);
+    for (int tile = 0; tile < 256; ++tile) {
+        for (int row = 0; row < 8; ++row) {
+            const std::size_t o = static_cast<std::size_t>(tile) * 16 + row * 2;
+            if (o + 1 >= vram.size()) break;
+            const std::uint8_t lo = vram[o], hi = vram[o + 1];
+            for (int col = 0; col < 8; ++col) {
+                const int bit = 7 - col;
+                const int idx = ((lo >> bit) & 1) | (((hi >> bit) & 1) << 1);
+                s.tile_atlas[static_cast<std::size_t>((tile / 16) * 8 + row) *
+                                 ffa::render::kSpriteAtlasDim +
+                             (tile % 16) * 8 + col] = static_cast<std::uint8_t>(idx);
+            }
+        }
+    }
+
     s.sprites = ffa::world::build_sprite_batch(machine.oam(), (machine.peek(0xFF40) & 0x04) != 0);
     s.mesh = ffa::world::build_room_mesh(snap.room.tiles, world_rom.metatiles(snap.room.map),
-                                         palette_rgb, cell_pal);
+                                         cell_pal);
     return s;
 }
 
@@ -820,7 +871,7 @@ int main(int argc, char** argv) {
         ffa::render::Diorama diorama;
         constexpr int kW = 960, kH = 720;
         if (!diorama.init(nullptr, kW, kH, err)) { lucent::error("render", "{}", err); return 1; }
-        diorama.set_mesh(scene.mesh);
+        diorama.set_mesh(scene.mesh, scene.tile_atlas, scene.palette_rgb);
         diorama.set_sprites(scene.sprites, scene.atlas);
         if (!diorama.render(ffa::render::Camera{}, err)) {
             lucent::error("render", "{}", err);
@@ -949,7 +1000,7 @@ int main(int argc, char** argv) {
                 win.set_alt_view([&](int& w, int& h) -> std::span<const std::uint32_t> {
                     const Scene scene = build_scene(machine, live_view, world_rom);
                     if (scene.mesh.vertices.empty()) return {};
-                    live.set_mesh(scene.mesh);
+                    live.set_mesh(scene.mesh, scene.tile_atlas, scene.palette_rgb);
                     live.set_sprites(scene.sprites, scene.atlas);
                     std::string e;
                     if (!live.render(ffa::render::Camera{}, e)) return {};

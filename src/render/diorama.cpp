@@ -20,6 +20,10 @@ struct Uniforms {
     float light_dir[4];
 };
 
+struct PaletteBlock {
+    float colour[32][4];
+};
+
 struct SpriteUniforms {
     float view_proj[16];
     float camera_right[4];
@@ -80,6 +84,7 @@ Diorama::~Diorama() {
     if (vertex_buffer_) SDL_ReleaseGPUBuffer(device_, vertex_buffer_);
     if (sprite_buffer_) SDL_ReleaseGPUBuffer(device_, sprite_buffer_);
     if (sprite_atlas_) SDL_ReleaseGPUTexture(device_, sprite_atlas_);
+    if (tile_atlas_) SDL_ReleaseGPUTexture(device_, tile_atlas_);
     if (sampler_) SDL_ReleaseGPUSampler(device_, sampler_);
     if (sprite_pipeline_) SDL_ReleaseGPUGraphicsPipeline(device_, sprite_pipeline_);
     if (colour_target_) SDL_ReleaseGPUTexture(device_, colour_target_);
@@ -150,6 +155,8 @@ bool Diorama::create_pipeline(std::string& error) {
     fs.entrypoint = "main";
     fs.format = SDL_GPU_SHADERFORMAT_SPIRV;
     fs.stage = SDL_GPU_SHADERSTAGE_FRAGMENT;
+    fs.num_samplers = 1;
+    fs.num_uniform_buffers = 1;
     SDL_GPUShader* fragment = SDL_CreateGPUShader(device_, &fs);
 
     if (!vertex || !fragment) {
@@ -162,10 +169,12 @@ bool Diorama::create_pipeline(std::string& error) {
     vb.pitch = sizeof(world::Vertex);
     vb.input_rate = SDL_GPU_VERTEXINPUTRATE_VERTEX;
 
-    SDL_GPUVertexAttribute attrs[3]{};
+    SDL_GPUVertexAttribute attrs[5]{};
     attrs[0] = {0, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT3, 0};
     attrs[1] = {1, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT3, sizeof(float) * 3};
-    attrs[2] = {2, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT3, sizeof(float) * 6};
+    attrs[2] = {2, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT2, sizeof(float) * 6};
+    attrs[3] = {3, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT, sizeof(float) * 8};
+    attrs[4] = {4, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT, sizeof(float) * 9};
 
     SDL_GPUColorTargetDescription colour{};
     colour.format = SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM;
@@ -177,7 +186,7 @@ bool Diorama::create_pipeline(std::string& error) {
     pi.vertex_input_state.vertex_buffer_descriptions = &vb;
     pi.vertex_input_state.num_vertex_buffers = 1;
     pi.vertex_input_state.vertex_attributes = attrs;
-    pi.vertex_input_state.num_vertex_attributes = 3;
+    pi.vertex_input_state.num_vertex_attributes = 5;
     pi.rasterizer_state.fill_mode = SDL_GPU_FILLMODE_FILL;
     pi.rasterizer_state.cull_mode = SDL_GPU_CULLMODE_NONE;
     pi.depth_stencil_state.enable_depth_test = true;
@@ -328,7 +337,50 @@ void Diorama::set_sprites(const world::SpriteBatch& batch,
     sprite_vertex_count_ = static_cast<Uint32>(batch.vertices.size());
 }
 
-void Diorama::set_mesh(const world::RoomMesh& mesh) {
+void Diorama::set_mesh(const world::RoomMesh& mesh, std::span<const std::uint8_t> index_atlas,
+                       std::span<const float> palette_rgb) {
+    if (palette_rgb.size() >= 32 * 3) {
+        for (int i = 0; i < 32; ++i) {
+            palette_[i * 4 + 0] = palette_rgb[i * 3 + 0];
+            palette_[i * 4 + 1] = palette_rgb[i * 3 + 1];
+            palette_[i * 4 + 2] = palette_rgb[i * 3 + 2];
+            palette_[i * 4 + 3] = 1.0f;
+        }
+    }
+    if (index_atlas.size() >= static_cast<std::size_t>(kSpriteAtlasDim) * kSpriteAtlasDim) {
+        if (!tile_atlas_) {
+            SDL_GPUTextureCreateInfo ci{};
+            ci.type = SDL_GPU_TEXTURETYPE_2D;
+            ci.format = SDL_GPU_TEXTUREFORMAT_R8_UNORM;
+            ci.usage = SDL_GPU_TEXTUREUSAGE_SAMPLER;
+            ci.width = kSpriteAtlasDim;
+            ci.height = kSpriteAtlasDim;
+            ci.layer_count_or_depth = 1;
+            ci.num_levels = 1;
+            tile_atlas_ = SDL_CreateGPUTexture(device_, &ci);
+        }
+        const Uint32 tbytes = kSpriteAtlasDim * kSpriteAtlasDim;
+        SDL_GPUTransferBufferCreateInfo ti{};
+        ti.usage = SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD;
+        ti.size = tbytes;
+        SDL_GPUTransferBuffer* tb = SDL_CreateGPUTransferBuffer(device_, &ti);
+        std::memcpy(SDL_MapGPUTransferBuffer(device_, tb, false), index_atlas.data(), tbytes);
+        SDL_UnmapGPUTransferBuffer(device_, tb);
+        SDL_GPUCommandBuffer* c = SDL_AcquireGPUCommandBuffer(device_);
+        SDL_GPUCopyPass* cp = SDL_BeginGPUCopyPass(c);
+        SDL_GPUTextureTransferInfo src{};
+        src.transfer_buffer = tb;
+        SDL_GPUTextureRegion reg{};
+        reg.texture = tile_atlas_;
+        reg.w = kSpriteAtlasDim;
+        reg.h = kSpriteAtlasDim;
+        reg.d = 1;
+        SDL_UploadToGPUTexture(cp, &src, &reg, false);
+        SDL_EndGPUCopyPass(cp);
+        SDL_SubmitGPUCommandBuffer(c);
+        SDL_ReleaseGPUTransferBuffer(device_, tb);
+    }
+
     if (mesh.vertices.empty()) {
         lucent::error("render", "empty mesh — nothing will be drawn");
         vertex_count_ = 0;
@@ -392,9 +444,9 @@ bool Diorama::render(const Camera& camera, std::string& error) {
     Uniforms u{};
     mat_mul(proj, view, u.view_proj);
     // A high, slightly side-on key light: enough to separate top faces from walls.
-    u.light_dir[0] = 0.42f;
-    u.light_dir[1] = 0.84f;
-    u.light_dir[2] = 0.34f;
+    u.light_dir[0] = 0.40f;
+    u.light_dir[1] = 0.80f;
+    u.light_dir[2] = 0.45f;
 
     SDL_GPUCommandBuffer* cmd = SDL_AcquireGPUCommandBuffer(device_);
     if (!cmd) {
@@ -404,7 +456,7 @@ bool Diorama::render(const Camera& camera, std::string& error) {
 
     SDL_GPUColorTargetInfo colour{};
     colour.texture = colour_target_;
-    colour.clear_color = {0.05f, 0.05f, 0.08f, 1.0f};
+    colour.clear_color = {0.10f, 0.11f, 0.16f, 1.0f};
     colour.load_op = SDL_GPU_LOADOP_CLEAR;
     colour.store_op = SDL_GPU_STOREOP_STORE;
 
@@ -418,6 +470,13 @@ bool Diorama::render(const Camera& camera, std::string& error) {
     SDL_BindGPUGraphicsPipeline(pass, pipeline_);
     SDL_GPUBufferBinding binding{vertex_buffer_, 0};
     SDL_BindGPUVertexBuffers(pass, 0, &binding, 1);
+    if (tile_atlas_) {
+        SDL_GPUTextureSamplerBinding tb{tile_atlas_, sampler_};
+        SDL_BindGPUFragmentSamplers(pass, 0, &tb, 1);
+    }
+    PaletteBlock pb{};
+    std::memcpy(pb.colour, palette_, sizeof(pb.colour));
+    SDL_PushGPUFragmentUniformData(cmd, 0, &pb, sizeof(pb));
     SDL_PushGPUVertexUniformData(cmd, 0, &u, sizeof(u));
     SDL_DrawGPUPrimitives(pass, vertex_count_, 1, 0, 0);
 

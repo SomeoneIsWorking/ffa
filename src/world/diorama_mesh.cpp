@@ -10,44 +10,52 @@ namespace {
 constexpr float kBlockHeight = 0.85f;   // a blocked cell rises by this much
 constexpr float kWaterDepth = -0.12f;   // water sits slightly below the floor
 
-void push_quad(std::vector<Vertex>& out, const float p[4][3], const float n[3], const float c[3]) {
-    // Two triangles, counter-clockwise seen from the normal's side.
-    const int order[6] = {0, 1, 2, 0, 2, 3};
-    for (const int i : order) {
-        out.push_back({p[i][0], p[i][1], p[i][2], n[0], n[1], n[2], c[0], c[1], c[2]});
+// One textured quad. `tile` indexes the BG atlas (16x16 tiles of 8x8).
+void push_quad(std::vector<Vertex>& out, const float p[4][3], const float n[3], int tile,
+               float palette, float shade) {
+    const float u0 = (tile % 16) / 16.0f, u1 = u0 + 1.0f / 16.0f;
+    const float v0 = (tile / 16) / 16.0f, v1 = v0 + 1.0f / 16.0f;
+    const float uv[4][2] = {{u0, v0}, {u0, v1}, {u1, v1}, {u1, v0}};
+    for (const int i : {0, 1, 2, 0, 2, 3}) {
+        out.push_back({p[i][0], p[i][1], p[i][2], n[0], n[1], n[2], uv[i][0], uv[i][1], palette,
+                       shade});
     }
 }
 
-// The four corners of a cell's top face at height h, and the walls down to `floor`.
-void push_box(std::vector<Vertex>& out, int cx, int cy, float top, float floor, const float c[3]) {
-    const float x0 = static_cast<float>(cx), x1 = x0 + 1.0f;
-    const float z0 = static_cast<float>(cy), z1 = z0 + 1.0f;
-
+// A cell: its top face as four 8x8 tiles carrying the metatile's own artwork, and side walls where
+// it is raised. Sides reuse the metatile's lower tiles so a wall's face still looks like the wall.
+void push_cell(std::vector<Vertex>& out, int cx, int cy, float top, float floor,
+               const std::array<std::uint8_t, 4>& tiles, float palette) {
+    const float x0 = static_cast<float>(cx), z0 = static_cast<float>(cy);
     const float up[3] = {0, 1, 0};
-    const float t[4][3] = {{x0, top, z0}, {x0, top, z1}, {x1, top, z1}, {x1, top, z0}};
-    push_quad(out, t, up, c);
 
+    for (int q = 0; q < 4; ++q) {
+        const float sx = x0 + (q % 2) * 0.5f, sz = z0 + (q / 2) * 0.5f;
+        const float quad[4][3] = {{sx, top, sz},
+                                  {sx, top, sz + 0.5f},
+                                  {sx + 0.5f, top, sz + 0.5f},
+                                  {sx + 0.5f, top, sz}};
+        push_quad(out, quad, up, tiles[q], palette, 1.0f);
+    }
     if (top <= floor) return;
 
-    // Sides are shaded slightly darker so a flat-lit diorama still reads as three-dimensional
-    // before any real lighting exists.
-    const float side[3] = {c[0] * 0.72f, c[1] * 0.72f, c[2] * 0.72f};
+    const float x1 = x0 + 1.0f, z1 = z0 + 1.0f;
+    const int lo_l = tiles[2], lo_r = tiles[3];
     const float front[4][3] = {{x0, floor, z1}, {x1, floor, z1}, {x1, top, z1}, {x0, top, z1}};
     const float back[4][3] = {{x1, floor, z0}, {x0, floor, z0}, {x0, top, z0}, {x1, top, z0}};
     const float left[4][3] = {{x0, floor, z0}, {x0, floor, z1}, {x0, top, z1}, {x0, top, z0}};
     const float right[4][3] = {{x1, floor, z1}, {x1, floor, z0}, {x1, top, z0}, {x1, top, z1}};
     const float nf[3] = {0, 0, 1}, nb[3] = {0, 0, -1}, nl[3] = {-1, 0, 0}, nr[3] = {1, 0, 0};
-    push_quad(out, front, nf, side);
-    push_quad(out, back, nb, side);
-    push_quad(out, left, nl, side);
-    push_quad(out, right, nr, side);
+    push_quad(out, front, nf, lo_l, palette, 0.62f);
+    push_quad(out, back, nb, lo_r, palette, 0.50f);
+    push_quad(out, left, nl, lo_l, palette, 0.56f);
+    push_quad(out, right, nr, lo_r, palette, 0.56f);
 }
 
 }  // namespace
 
 RoomMesh build_room_mesh(std::span<const std::uint8_t> room_tiles,
                          std::span<const Metatile> metatiles,
-                         std::span<const float> palette_rgb,
                          std::span<const std::uint8_t> cell_palette) {
     RoomMesh mesh;
     if (room_tiles.size() < kRoomW * kRoomH) {
@@ -55,14 +63,9 @@ RoomMesh build_room_mesh(std::span<const std::uint8_t> room_tiles,
                       kRoomW * kRoomH);
         return mesh;
     }
-    const bool have_colour = palette_rgb.size() >= 8 * 4 * 3 && cell_palette.size() >= kRoomW * kRoomH;
-    if (!have_colour) {
-        lucent::warn("world",
-                     "no palette data — the diorama will be flat grey, which is NOT the game's "
-                     "colour (run with --dx to capture it)");
-    }
+    const bool have_palettes = cell_palette.size() >= kRoomW * kRoomH;
 
-    mesh.vertices.reserve(kRoomW * kRoomH * 30);
+    mesh.vertices.reserve(kRoomW * kRoomH * 48);
     for (int cy = 0; cy < kRoomH; ++cy) {
         for (int cx = 0; cx < kRoomW; ++cx) {
             const int i = cy * kRoomW + cx;
@@ -70,8 +73,10 @@ RoomMesh build_room_mesh(std::span<const std::uint8_t> room_tiles,
             CellInfo info;
             info.metatile = mt;
 
+            std::array<std::uint8_t, 4> tiles{};
             if (mt < metatiles.size()) {
                 const Metatile& m = metatiles[mt];
+                tiles = m.tiles;
                 if (m.walkable()) {
                     info.height = 0.0f;
                     info.source = HeightSource::kFloor;
@@ -83,24 +88,12 @@ RoomMesh build_room_mesh(std::span<const std::uint8_t> room_tiles,
                     info.source = HeightSource::kBlockedGuess;
                 }
             } else {
-                // Out of range: the map's table does not define this metatile. Raised and flagged
-                // rather than silently treated as floor.
                 info.height = kBlockHeight;
                 info.source = HeightSource::kBlockedGuess;
             }
             mesh.cells[i] = info;
-
-            float colour[3] = {0.55f, 0.55f, 0.58f};
-            if (have_colour) {
-                const int pal = cell_palette[i] & 7;
-                // Colour 1 of the palette reads as the cell's dominant tone better than colour 0,
-                // which is usually the lightest and washes the diorama out.
-                const std::size_t base = (static_cast<std::size_t>(pal) * 4 + 1) * 3;
-                colour[0] = palette_rgb[base];
-                colour[1] = palette_rgb[base + 1];
-                colour[2] = palette_rgb[base + 2];
-            }
-            push_box(mesh.vertices, cx, cy, info.height, kWaterDepth - 0.3f, colour);
+            const float pal = have_palettes ? static_cast<float>(cell_palette[i] & 7) : 0.0f;
+            push_cell(mesh.vertices, cx, cy, info.height, kWaterDepth - 0.35f, tiles, pal);
         }
     }
 

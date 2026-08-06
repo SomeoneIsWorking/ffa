@@ -22,7 +22,9 @@ inline constexpr int kRoomH = 8;
 struct Vertex {
     float x, y, z;
     float nx, ny, nz;
-    float r, g, b;
+    float u, v;        // into the BG tile atlas (colour INDICES, not colours)
+    float palette;     // which of the 8 BG palettes this tile uses
+    float shade;       // face darkening: 1 on top faces, less on sides
 };
 
 enum class HeightSource : std::uint8_t {
@@ -55,9 +57,11 @@ struct RoomMesh {
 // `palette_rgb` is 8 palettes x 4 colours of linear RGB; `cell_palette` is the BG palette index per
 // cell, both as harvested from the running machine. Pass empty spans to fall back to grey, which is
 // rendered obviously flat rather than invented.
+// Each 16x16 metatile is emitted as four textured 8x8 quads so the game's own artwork lands on the
+// geometry — that is what makes this a diorama rather than coloured boxes. `cell_palette` gives the
+// BG palette index per cell; colours themselves live in a uniform the shader indexes.
 RoomMesh build_room_mesh(std::span<const std::uint8_t> room_tiles,
                          std::span<const Metatile> metatiles,
-                         std::span<const float> palette_rgb,
                          std::span<const std::uint8_t> cell_palette);
 
 // ── characters ──────────────────────────────────────────────────────────────────────────────────

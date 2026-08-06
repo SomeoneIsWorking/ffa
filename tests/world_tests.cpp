@@ -29,19 +29,19 @@ int main() {
     std::vector<std::uint8_t> tiles(ffa::world::kRoomW * ffa::world::kRoomH, 0);
     std::vector<ffa::world::Metatile> mts(1);
     mts[0].attr_a = 0x00;  // neither land nor water passable
-    const auto blocked = ffa::world::build_room_mesh(tiles, mts, {}, {});
+    const auto blocked = ffa::world::build_room_mesh(tiles, mts, {});
     check(!blocked.vertices.empty(), "a full room produces geometry");
     check(blocked.guessed_cells() == ffa::world::kRoomW * ffa::world::kRoomH,
           "every blocked cell is reported as a height GUESS, not authored data");
 
     mts[0].attr_a = 0x30;  // land-passable
-    const auto floor = ffa::world::build_room_mesh(tiles, mts, {}, {});
+    const auto floor = ffa::world::build_room_mesh(tiles, mts, {});
     check(floor.guessed_cells() == 0, "walkable cells are not counted as guesses");
     check(floor.cells[0].height == 0.0f, "a walkable cell sits at floor level");
 
     // A short room must not produce a partial mesh.
     std::vector<std::uint8_t> shortRoom(10, 0);
-    check(ffa::world::build_room_mesh(shortRoom, mts, {}, {}).vertices.empty(),
+    check(ffa::world::build_room_mesh(shortRoom, mts, {}).vertices.empty(),
           "an undersized room yields no mesh rather than a partial one");
 
     std::println("{} check(s) run, {} failed", g_checks, g_failures);

@@ -161,7 +161,7 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 - deps: state-view, metatile-heights, gfx-extract
 - evidence: Draws a room as real 3D through SDL_GPU/Vulkan — perspective camera, one extruded box per metatile, colour from live CGB palettes — with characters as camera-facing billboards textured from a live-VRAM atlas. Runs LIVE IN THE WINDOW on TAB (--view diorama), rebuilt from the machine every frame: 91 frames rendered in a windowed run. Also renders offscreen with readback, so frames stay verifiable headlessly (--diorama out.png).
 - where: src/render/diorama.cpp, src/world/diorama_mesh.cpp, src/world/rom_data.cpp, src/render/shaders/
-- gap: HEIGHTS ARE STILL A GUESS — a cell a land object cannot enter becomes a uniform block, so trees, walls and cliffs share one shape; every render prints the count (43 of 80 for the forest room). The sprite atlas is built with OBJ palette 0 only, so a multi-palette scene will be tinted wrong. No real lighting, no DOF/bloom/tilt-shift, and the window still shows the reference picture rather than the diorama.
+- gap: Heights are still a passability GUESS — a cell a land object cannot enter becomes a uniform block, so trees, walls and cliffs share one shape; every render prints the count. No shadows, no ambient occlusion, no DOF/bloom/tilt-shift. The sprite atlas is a flat 8x16 billboard per OAM entry, so a character built from several entries is several quads rather than one image.
 - notes: 
 
 
