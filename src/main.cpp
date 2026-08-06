@@ -66,6 +66,7 @@ struct Options {
     fs::path record, replay;
     int scale = 4;
     bool no_vsync = false;
+    bool start_diorama = false;
     std::vector<ScriptedPress> presses;  // --press BUTTON@FRAME[:HOLD]
     bool selftest = false;
     bool help = false;
@@ -101,6 +102,7 @@ usage: ffa [options]
   --replay <path>       drive the game from a recorded log instead of the keyboard
   --scale <n>           window scale (default 4)
   --no-vsync            do not wait for vsync
+  --view 2d|diorama     which view to start in (TAB switches at any time)
   --load-sav <path>     load a battery save (.sav) — interchangeable with other emulators
   --save-sav <path>     write the battery save after the run
   --load-state <path>   load a SameBoy save state (whole machine; not portable)
@@ -170,6 +172,9 @@ bool parse_args(int argc, char** argv, Options& o) {
         else if (a == "--replay") { const char* v = next("--replay"); if (!v) return false; o.replay = v; }
         else if (a == "--scale") { const char* v = next("--scale"); if (!v) return false; o.scale = std::max(1, std::atoi(v)); }
         else if (a == "--no-vsync") { o.no_vsync = true; }
+        else if (a == "--view") { const char* v = next("--view"); if (!v) return false;
+            if (std::string_view(v) == "diorama") o.start_diorama = true;
+            else if (std::string_view(v) != "2d") { lucent::error("boot", "--view wants 2d or diorama"); return false; } }
         else if (a == "--load-sav") { const char* v = next("--load-sav"); if (!v) return false; o.load_sav = v; }
         else if (a == "--save-sav") { const char* v = next("--save-sav"); if (!v) return false; o.save_sav = v; }
         else if (a == "--load-state") { const char* v = next("--load-state"); if (!v) return false; o.load_state = v; }
@@ -507,6 +512,78 @@ void apply_autopilot(ffa::gb::Machine& m, bool enabled, int frame) {
     }
 }
 
+// Builds the diorama's inputs from the machine as it is right now: the room from WRAM, colour from
+// the live CGB palettes, characters from OAM + VRAM. Shared by the headless --diorama dump and the
+// live window so the two cannot drift apart.
+struct Scene {
+    ffa::world::RoomMesh mesh;
+    ffa::world::SpriteBatch sprites;
+    std::vector<std::uint32_t> atlas;
+    ffa::game::Room room;
+};
+
+Scene build_scene(const ffa::gb::Machine& machine, const ffa::game::StateView& view,
+                  const ffa::world::RomData& world_rom) {
+    Scene s;
+    const auto snap = view.sample(machine);
+    s.room = snap.room;
+
+    const auto vram = machine.vram();
+    std::vector<float> palette_rgb;
+    std::vector<std::uint8_t> cell_pal;
+    const auto bg = machine.bg_palettes();
+    if (bg.size() >= 64 && vram.size() >= 0x4000 && machine.peek(0xFF43) == 0 &&
+        machine.peek(0xFF42) == 0) {
+        palette_rgb.resize(8 * 4 * 3);
+        for (int i = 0; i < 32; ++i) {
+            const unsigned v = bg[i * 2] | bg[i * 2 + 1] << 8;
+            palette_rgb[i * 3 + 0] = (v & 0x1F) / 31.0f;
+            palette_rgb[i * 3 + 1] = ((v >> 5) & 0x1F) / 31.0f;
+            palette_rgb[i * 3 + 2] = ((v >> 10) & 0x1F) / 31.0f;
+        }
+        const std::size_t base = (machine.peek(0xFF40) & 0x08) ? 0x1C00 : 0x1800;
+        cell_pal.resize(ffa::world::kRoomW * ffa::world::kRoomH);
+        for (int cy = 0; cy < ffa::world::kRoomH; ++cy)
+            for (int cx = 0; cx < ffa::world::kRoomW; ++cx)
+                cell_pal[cy * ffa::world::kRoomW + cx] =
+                    vram[0x2000 + base + (cy * 2) * 32 + cx * 2] & 0x07;
+    }
+
+    s.atlas.assign(ffa::render::kSpriteAtlasDim * ffa::render::kSpriteAtlasDim, 0u);
+    const auto obj = machine.obj_palettes();
+    for (int tile = 0; tile < 256; ++tile) {
+        for (int row = 0; row < 8; ++row) {
+            const std::size_t o = static_cast<std::size_t>(tile) * 16 + row * 2;
+            if (o + 1 >= vram.size()) break;
+            const std::uint8_t lo = vram[o], hi = vram[o + 1];
+            for (int col = 0; col < 8; ++col) {
+                const int bit = 7 - col;
+                const int idx = ((lo >> bit) & 1) | (((hi >> bit) & 1) << 1);
+                std::uint32_t rgba = 0;   // colour 0 is transparent for sprites
+                if (idx != 0) {
+                    if (obj.size() >= 8) {
+                        const unsigned v = obj[idx * 2] | obj[idx * 2 + 1] << 8;
+                        rgba = 0xFF000000u | ((v & 0x1F) * 255 / 31) |
+                               (((v >> 5) & 0x1F) * 255 / 31) << 8 |
+                               (((v >> 10) & 0x1F) * 255 / 31) << 16;
+                    } else {
+                        const std::uint32_t g = 255 - idx * 70;
+                        rgba = 0xFF000000u | g | g << 8 | g << 16;
+                    }
+                }
+                s.atlas[static_cast<std::size_t>((tile / 16) * 8 + row) *
+                            ffa::render::kSpriteAtlasDim +
+                        (tile % 16) * 8 + col] = rgba;
+            }
+        }
+    }
+
+    s.sprites = ffa::world::build_sprite_batch(machine.oam(), (machine.peek(0xFF40) & 0x04) != 0);
+    s.mesh = ffa::world::build_room_mesh(snap.room.tiles, world_rom.metatiles(snap.room.map),
+                                         palette_rgb, cell_pal);
+    return s;
+}
+
 void observe_room(const ffa::gb::Machine& machine, const ffa::game::StateView& view,
                   RoomHarvest& harvest) {
     const auto snap = view.sample(machine);
@@ -738,73 +815,13 @@ int main(int argc, char** argv) {
             lucent::error("render", "{}", err);
             return 1;
         }
-
-        // Colour comes from the live machine when running the DX image; otherwise the mesh builder
-        // says plainly that it is falling back to grey.
-        std::vector<float> palette_rgb;
-        std::vector<std::uint8_t> cell_pal;
-        const auto bg = machine.bg_palettes();
-        const auto vram = machine.vram();
-        if (bg.size() >= 64 && vram.size() >= 0x4000 && machine.peek(0xFF43) == 0 &&
-            machine.peek(0xFF42) == 0) {
-            palette_rgb.resize(8 * 4 * 3);
-            for (int i = 0; i < 32; ++i) {
-                const unsigned v = bg[i * 2] | bg[i * 2 + 1] << 8;
-                palette_rgb[i * 3 + 0] = (v & 0x1F) / 31.0f;
-                palette_rgb[i * 3 + 1] = ((v >> 5) & 0x1F) / 31.0f;
-                palette_rgb[i * 3 + 2] = ((v >> 10) & 0x1F) / 31.0f;
-            }
-            const std::size_t base = (machine.peek(0xFF40) & 0x08) ? 0x1C00 : 0x1800;
-            cell_pal.resize(ffa::world::kRoomW * ffa::world::kRoomH);
-            for (int cy = 0; cy < ffa::world::kRoomH; ++cy)
-                for (int cx = 0; cx < ffa::world::kRoomW; ++cx)
-                    cell_pal[cy * ffa::world::kRoomW + cx] =
-                        vram[0x2000 + base + (cy * 2) * 32 + cx * 2] & 0x07;
-        }
-
-        // Sprite atlas: the guest's 256 sprite tiles with the palette applied and colour 0 made
-        // transparent. On a CGB each OAM entry picks one of 8 palettes; the atlas is built with
-        // palette 0 for now, so multi-palette scenes will be tinted wrong — stated, not hidden.
-        std::vector<std::uint32_t> atlas(ffa::render::kSpriteAtlasDim *
-                                         ffa::render::kSpriteAtlasDim, 0u);
-        const auto obj = machine.obj_palettes();
-        for (int tile = 0; tile < 256; ++tile) {
-            for (int row = 0; row < 8; ++row) {
-                const std::size_t o = static_cast<std::size_t>(tile) * 16 + row * 2;
-                if (o + 1 >= vram.size()) break;
-                const std::uint8_t lo = vram[o], hi = vram[o + 1];
-                for (int col = 0; col < 8; ++col) {
-                    const int bit = 7 - col;
-                    const int idx = ((lo >> bit) & 1) | (((hi >> bit) & 1) << 1);
-                    const int px = (tile % 16) * 8 + col;
-                    const int py = (tile / 16) * 8 + row;
-                    std::uint32_t rgba = 0;      // colour 0 is transparent for sprites
-                    if (idx != 0) {
-                        if (obj.size() >= 8) {
-                            const unsigned v = obj[idx * 2] | obj[idx * 2 + 1] << 8;
-                            rgba = 0xFF000000u | ((v & 0x1F) * 255 / 31) |
-                                   (((v >> 5) & 0x1F) * 255 / 31) << 8 |
-                                   (((v >> 10) & 0x1F) * 255 / 31) << 16;
-                        } else {
-                            const std::uint32_t g = 255 - idx * 70;
-                            rgba = 0xFF000000u | g | g << 8 | g << 16;
-                        }
-                    }
-                    atlas[static_cast<std::size_t>(py) * ffa::render::kSpriteAtlasDim + px] = rgba;
-                }
-            }
-        }
-        const auto sprites = ffa::world::build_sprite_batch(machine.oam(),
-                                                           (machine.peek(0xFF40) & 0x04) != 0);
-
-        const auto mesh = ffa::world::build_room_mesh(
-            snap.room.tiles, world_rom.metatiles(snap.room.map), palette_rgb, cell_pal);
+        const Scene scene = build_scene(machine, view, world_rom);
 
         ffa::render::Diorama diorama;
         constexpr int kW = 960, kH = 720;
         if (!diorama.init(nullptr, kW, kH, err)) { lucent::error("render", "{}", err); return 1; }
-        diorama.set_mesh(mesh);
-        diorama.set_sprites(sprites, atlas);
+        diorama.set_mesh(scene.mesh);
+        diorama.set_sprites(scene.sprites, scene.atlas);
         if (!diorama.render(ffa::render::Camera{}, err)) {
             lucent::error("render", "{}", err);
             return 1;
@@ -819,8 +836,9 @@ int main(int argc, char** argv) {
         lucent::info("render",
                      "diorama of map ${:02x} room ({},{}) -> {}  ({} of {} cells raised from a "
                      "passability GUESS, not authored heights; {} sprite quads)",
-                     snap.room.map, snap.room.x, snap.room.y, opts.diorama.string(),
-                     mesh.guessed_cells(), ffa::world::kRoomW * ffa::world::kRoomH, sprites.quads);
+                     scene.room.map, scene.room.x, scene.room.y, opts.diorama.string(),
+                     scene.mesh.guessed_cells(), ffa::world::kRoomW * ffa::world::kRoomH,
+                     scene.sprites.quads);
     }
 
     if (!opts.dump_palettes.empty()) {
@@ -909,6 +927,7 @@ int main(int argc, char** argv) {
     wo.record_path = opts.record;
     wo.screenshot_dir = opts.screenshot.empty() ? fs::path{} : opts.screenshot.parent_path();
     wo.max_frames = opts.frames;
+    wo.start_in_diorama = opts.start_diorama;
 
     {
         ffa::app::Window win;
@@ -917,6 +936,36 @@ int main(int argc, char** argv) {
             SDL_Quit();
             return 1;
         }
+        // The diorama, rebuilt from the machine every frame and shown on TAB. Built only when the
+        // symbol table is present, since the room comes from WRAM by symbol.
+        ffa::world::RomData world_rom;
+        ffa::render::Diorama live;
+        ffa::game::StateView live_view;
+        bool live_ready = false;
+        if (have_syms && live_view.bind(syms, err) && world_rom.load(roms.base.data, err)) {
+            constexpr int kW = 1280, kH = 960;
+            if (live.init(nullptr, kW, kH, err)) {
+                live_ready = true;
+                win.set_alt_view([&](int& w, int& h) -> std::span<const std::uint32_t> {
+                    const Scene scene = build_scene(machine, live_view, world_rom);
+                    if (scene.mesh.vertices.empty()) return {};
+                    live.set_mesh(scene.mesh);
+                    live.set_sprites(scene.sprites, scene.atlas);
+                    std::string e;
+                    if (!live.render(ffa::render::Camera{}, e)) return {};
+                    w = live.width();
+                    h = live.height();
+                    return live.pixels();
+                });
+                lucent::info("render", "diorama ready — press TAB to switch view");
+            } else {
+                lucent::warn("render", "diorama unavailable: {}", err);
+            }
+        } else {
+            lucent::warn("render", "diorama unavailable (needs the symbol table): {}", err);
+        }
+        (void)live_ready;
+
         ffa::app::Window::FrameHook hook;
         if (!opts.harvest.empty()) {
             if (!trace_view.bound()) {

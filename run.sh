@@ -12,7 +12,8 @@
 #   scratch/saves/ffa.state        F5/F9 snapshot slot
 #   scratch/saves/session.log      input log, replayable and diffable
 #
-# In the window: F5 save state · F9 load state · F2 screenshot · P pause · Esc quit.
+# In the window: TAB switch view (2D / 3D diorama) · F5 save state · F9 load state ·
+# F2 screenshot · P pause · Esc quit.
 set -euo pipefail
 
 readonly REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"

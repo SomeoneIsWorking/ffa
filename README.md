@@ -26,8 +26,12 @@ cp .env.example .env      # then point FFA_ROM at your ROM
 
 `run.sh` keeps everything in `scratch/` (gitignored): your battery save (`ffa.sav`, an ordinary
 `.sav` that works in any emulator), an F5/F9 snapshot slot, and a replayable input log of every
-session. In the window: **F5** save state · **F9** load state · **F2** screenshot · **P** pause ·
-**Esc** quit.
+session. In the window: **TAB** switch between the 2D reference picture and the **3D diorama** ·
+**F5** save state · **F9** load state · **F2** screenshot · **P** pause · **Esc** quit.
+
+Start straight in the diorama with `./run.sh --view diorama`. It is built live from the running
+game — the room from WRAM, colour from the DX palettes, characters from OAM — so it follows the
+game wherever you walk.
 
 Because the guest machine is deterministic, a recorded log replays exactly — which is how gameplay
 becomes a regression fixture rather than an anecdote:

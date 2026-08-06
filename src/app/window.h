@@ -9,6 +9,7 @@
 #include <cstdint>
 #include <functional>
 #include <filesystem>
+#include <span>
 #include <string>
 
 #include "app/input_log.h"
@@ -30,6 +31,7 @@ struct WindowOptions {
     std::filesystem::path battery_path;  // written on exit when the cartridge has save RAM
     std::filesystem::path record_path;   // written on exit when recording
     std::filesystem::path screenshot_dir;
+    bool start_in_diorama = false;
     // Quit automatically after this many frames (0 = run until the user quits).
     // Used to exercise the real windowed path in an automated run.
     int max_frames = 0;
@@ -45,6 +47,12 @@ class Window {
     // collection a headless run does — a person finds a room's exit in seconds where an automated
     // sweep can comb an interior for 60,000 frames and never leave it.
     using FrameHook = std::function<void(int frame)>;
+
+    // Supplies an alternate picture to show instead of the reference one — the diorama. Returns
+    // the pixels and sets their dimensions; an empty span means "nothing to show this frame", and
+    // the window falls back to the reference picture rather than presenting a blank.
+    using ViewHook = std::function<std::span<const std::uint32_t>(int& w, int& h)>;
+    void set_alt_view(ViewHook hook) { alt_view_ = std::move(hook); }
 
     // Runs until the user quits. `replay`, when non-null, drives the buttons instead of the
     // keyboard, so a recorded session reproduces exactly.
@@ -66,6 +74,10 @@ class Window {
     int frame_ = 0;
     int screenshot_index_ = 0;
     bool paused_ = false;
+    ViewHook alt_view_;
+    bool showing_alt_ = false;
+    SDL_Texture* alt_texture_ = nullptr;
+    int alt_w_ = 0, alt_h_ = 0;
 };
 
 }  // namespace ffa::app

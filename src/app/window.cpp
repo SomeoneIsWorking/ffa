@@ -38,6 +38,7 @@ constexpr gb::Button kAllButtons[] = {gb::Button::kRight, gb::Button::kLeft,  gb
 }  // namespace
 
 Window::~Window() {
+    if (alt_texture_) SDL_DestroyTexture(alt_texture_);
     if (texture_) SDL_DestroyTexture(texture_);
     if (renderer_) SDL_DestroyRenderer(renderer_);
     if (window_) SDL_DestroyWindow(window_);
@@ -66,6 +67,7 @@ bool Window::open(const std::string& title, const WindowOptions& opts, std::stri
     // Letterbox rather than stretch, so the aspect ratio survives a resize.
     SDL_SetRenderLogicalPresentation(renderer_, gb::kScreenW, gb::kScreenH,
                                      SDL_LOGICAL_PRESENTATION_INTEGER_SCALE);
+    showing_alt_ = opts.start_in_diorama;
     return true;
 }
 
@@ -107,6 +109,31 @@ void Window::apply(gb::Machine& machine, ButtonMask mask) {
 }
 
 void Window::present(const gb::Machine& machine) {
+    if (showing_alt_ && alt_view_) {
+        int w = 0, h = 0;
+        const auto pixels = alt_view_(w, h);
+        if (!pixels.empty() && w > 0 && h > 0) {
+            if (!alt_texture_ || w != alt_w_ || h != alt_h_) {
+                if (alt_texture_) SDL_DestroyTexture(alt_texture_);
+                alt_texture_ = SDL_CreateTexture(renderer_, SDL_PIXELFORMAT_RGBA32,
+                                                 SDL_TEXTUREACCESS_STREAMING, w, h);
+                SDL_SetTextureScaleMode(alt_texture_, SDL_SCALEMODE_LINEAR);
+                alt_w_ = w;
+                alt_h_ = h;
+            }
+            SDL_UpdateTexture(alt_texture_, nullptr, pixels.data(), w * sizeof(std::uint32_t));
+            // The diorama has its own aspect; drop the Game Boy letterbox while it is shown.
+            SDL_SetRenderLogicalPresentation(renderer_, w, h,
+                                             SDL_LOGICAL_PRESENTATION_LETTERBOX);
+            SDL_RenderClear(renderer_);
+            SDL_RenderTexture(renderer_, alt_texture_, nullptr, nullptr);
+            SDL_RenderPresent(renderer_);
+            return;
+        }
+        // Fall through to the reference picture rather than presenting nothing.
+    }
+    SDL_SetRenderLogicalPresentation(renderer_, gb::kScreenW, gb::kScreenH,
+                                     SDL_LOGICAL_PRESENTATION_INTEGER_SCALE);
     const auto fb = machine.framebuffer();
     SDL_UpdateTexture(texture_, nullptr, fb.data(), gb::kScreenW * sizeof(std::uint32_t));
     SDL_RenderClear(renderer_);
@@ -130,7 +157,8 @@ void Window::run(gb::Machine& machine, const InputLog* replay, const FrameHook& 
                  "controls: arrows/WASD move · Z or Enter = A · X or Backspace = B · "
                  "Space or LShift = Start · Tab or RShift = Select");
     lucent::info("app",
-                 "hotkeys: F5 save state · F9 load state · F2 screenshot · P pause · Esc quit");
+                 "hotkeys: TAB switch view (2D / diorama) · F5 save state · F9 load state · "
+                 "F2 screenshot · P pause · Esc quit");
     if (replay) lucent::info("app", "REPLAYING an input log — the keyboard does not drive the game");
 
     bool running = true;
@@ -165,6 +193,15 @@ void Window::run(gb::Machine& machine, const InputLog* replay, const FrameHook& 
                         break;
                     case SDL_SCANCODE_F2:
                         take_screenshot(machine);
+                        break;
+                    case SDL_SCANCODE_TAB:
+                        if (!alt_view_) {
+                            lucent::warn("app", "no diorama available in this run");
+                        } else {
+                            showing_alt_ = !showing_alt_;
+                            lucent::info("app", "view: {}",
+                                         showing_alt_ ? "DIORAMA" : "reference picture");
+                        }
                         break;
                     case SDL_SCANCODE_P:
                         paused_ = !paused_;

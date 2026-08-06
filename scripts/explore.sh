@@ -13,7 +13,8 @@
 # sweep once combed one interior for 60,000 frames without leaving it. Walk anywhere new — towns,
 # houses, caves, dungeons — and the unusual rooms are worth more than the common ones.
 #
-# In the window: F5 save state · F9 load state · F2 screenshot · P pause · Esc quit.
+# In the window: TAB switch view (2D / 3D diorama) · F5 save state · F9 load state ·
+# F2 screenshot · P pause · Esc quit.
 # The harvest is written when you quit, so quit with Esc rather than killing the window.
 set -euo pipefail
 
