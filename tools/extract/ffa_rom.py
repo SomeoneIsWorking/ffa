@@ -155,19 +155,26 @@ def read_metatiles(rom: Rom, header: MapHeader) -> list[Metatile]:
     return out
 
 
-# TEMPLATE MAPS ARE NOT DECODED. An earlier attempt read getRoomPointerTemplatedRoom (bank00:25d1)
-# as "+$1a to the table base, then dereference the room entry to reach a shared stream". Measured
-# against a real house interior (map $03 room (0,0)) that produced 1/80 correct metatiles — worse
-# than the 33/80 you get by guessing the most common value everywhere. It was wrong.
+# Template-encoded maps (wMapEncodingType 1) are laid out as:
 #
-# What IS known, from the same measurement: the first word at room_addr+4 yields 59/80, with row 0
-# almost exact, so the base RLE stream is reachable that way and the remaining ~21 cells are the
-# per-room overrides the template applies on top. That is a lead, not a decoder.
+#   +0   db encoding, rle_size, height, width
+#   +4   dw template stream        <- ONE shared RLE room layout for the WHOLE map
+#   +6   24 bytes (not yet identified)
+#   +30  room entries, 4 bytes each: dw script, dw room data      (+4+$1a; getRoomPointerTemplatedRoom)
 #
-# Until it reproduces a real room, read_map_rooms refuses these maps rather than returning a grid
-# that would look like a world and be fiction. See docs/re-frontier.md, step `template-maps`.
-
-
+# and each room's data is:
+#
+#   +0   4 door bytes              (loadRoomMetaTilesTemplated's `ld B,$04` loop)
+#   +4   (metatile, packedYX) pairs, packedYX = row << 4 | col    (the SCRIPT_AT_POS packing)
+#
+# So a room is the shared template with a handful of cells overwritten. Measured against three real
+# rooms harvested from the running game (maps $02, $03, $04): the template alone gives 59/80, and
+# applying the override pairs gives 74/80 on all three. The remaining 6 cells per room are the door
+# cells — 3 doors x 2 metatiles — which the 4 door bytes place via doorMetatileLocation. That pass
+# is NOT implemented, so decode_template_room reports how many cells it could not account for and
+# callers must not treat its output as complete.
+TEMPLATE_TABLE_OFFSET = 0x1A
+TEMPLATE_DOOR_BYTES = 4
 @dataclass
 class MapRooms:
     encoding: int      # 0 = RLE, 1 = template (wMapEncodingType)
@@ -221,10 +228,36 @@ def room_tile_stream(rom: Rom, header: MapHeader, rooms: MapRooms, rx: int, ry: 
         )
     if rooms.encoding != 0:
         raise RomError(
-            f"map {header.index:#04x} uses the template encoding, which is NOT decoded. A decode "
-            "attempt scored 1/80 against a real room (chance is 33/80), so no grid is returned."
+            f"map {header.index:#04x} is template-encoded; use decode_template_room()"
         )
     return rooms.tile_ptrs[ry * rooms.width + rx]
+
+
+def decode_template_room(rom: Rom, header: MapHeader, rooms: MapRooms, rx: int, ry: int):
+    """Returns (grid, unresolved_doors). The grid is the shared template with per-room overrides
+    applied; `unresolved_doors` is True because the door pass is not implemented, so up to 8 cells
+    (2 per door) may still hold template values rather than the room's real ones."""
+    if rooms.encoding == 0:
+        raise RomError("decode_template_room called on an RLE map")
+    if not (0 <= rx < rooms.width and 0 <= ry < rooms.height):
+        raise RomError(f"room ({rx},{ry}) is outside map {header.index:#04x}")
+
+    template_ptr = rom.u16(header.room_bank, header.room_addr + 4)
+    grid = decode_room_tiles(rom, header.room_bank, template_ptr, rooms.rle_size)
+
+    entry = header.room_addr + 4 + TEMPLATE_TABLE_OFFSET + (ry * rooms.width + rx) * 4
+    ptr = rom.u16(header.room_bank, entry + 2) + TEMPLATE_DOOR_BYTES
+    for _ in range(ROOM_TILES):          # bounded: a bad pointer stops here, it does not run away
+        value = rom.u8(header.room_bank, ptr)
+        if value & 0x80:                 # metatile indices are all < $80 on these maps
+            break
+        packed = rom.u8(header.room_bank, ptr + 1)
+        ptr += 2
+        row, col = packed >> 4, packed & 0x0F
+        if row >= ROOM_H or col >= ROOM_W:
+            break
+        grid[row * ROOM_W + col] = value
+    return grid, True
 
 
 def decode_room_tiles(rom: Rom, bank: int, addr: int, rle_size: int) -> list[int]:

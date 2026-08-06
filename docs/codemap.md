@@ -31,7 +31,7 @@ trustworthiness in [`info/`](info/); past bugs and dead ends in [`issues/`](issu
 | Symbol table | ✅ | `src/gb/symbols.cpp` | Parses rgbds `rom.sym`: 10,795 symbols, 475 in WRAM. Refuses a missing/empty/unparsable file rather than returning an empty table. |
 | Guest machine | ✅ | `src/gb/machine.cpp` | SameBoy Core wrapped behind run_frame / memory views / execute hook. Boots FFA to a pixel-correct title screen. Boot ROM is SameBoy's own MIT one, assembled from source at build time and embedded. |
 | Reference picture | ✅ | `src/gb/machine.cpp` | SameBoy's own output as RGBA8888 — the instrument for verifying extracted data and the state view, and the eventual "classic mode". |
-| Data extraction | 🟡 | `tools/extract/ffa_rom.py` | Map headers, metatile tables, RLE room grids and background tilesets decode and are verified against the running game. All 480 rooms of the 7 RLE maps decode; `$00`/`$01`/`$07` confirmed against the running game. **The 9 template-encoded maps are REFUSED** — a decode attempt scored 1/80 on a real house. Sprites/metasprites/text/scripts not started. |
+| Data extraction | 🟡 | `tools/extract/ffa_rom.py` | Map headers, metatile tables, RLE room grids and background tilesets decode and are verified against the running game. All 1100 rooms decode. RLE rooms exact (7/7 harvested at 80/80). **Template rooms 74/80 — the 6 missing cells per room are doors, not implemented.** Sprites/metasprites/text/scripts not started. |
 | DX palettes | ⬜ | _planned: tools/extract/_ | Palette tables in the DX image are **not yet located** — real RE work, not a lookup. |
 | Game state view | ✅ | `src/game/state.cpp` | Binds 21 symbols; room grid, coords, doors, player stats and the entity table verified against real gameplay by `scripts/check-state.sh`. **Player is object slot 4** (ROM: `createPlayerObject` `ld C,$04`, collision `$c9`). Entity table corroborated across 7 objects incl. 5 enemies. Unverified: struct bytes `0b-15`, and metasprite pointers are read but not yet resolved to graphics. |
 | Persistence | ✅ | `src/gb/machine.cpp` | Battery `.sav` (portable, 512 B for MBC2) and SameBoy save states. Round-trip verified; both refuse missing files loudly. |
@@ -64,9 +64,11 @@ trustworthiness in [`info/`](info/); past bugs and dead ends in [`issues/`](issu
   `db metatile_count`; `db room_bank`; `dw rooms`; `db ?`, `db ?`.
 - Room pointer table: `db encoding, rle_size, **height**, **width**` (height first —
   `loadMap` bank00:272b), then `width*height` pairs of (script ptr, tile ptr).
-- Encoding 0 = RLE: the tile pointer is the metatile stream. Encoding 1 = template: **not decoded**
-  (see `docs/re-frontier.md`, step `template-maps`). The `+$1a`/dereference reading of
-  `getRoomPointerTemplatedRoom` is WRONG — measured at 1/80 against a real room.
+- Encoding 0 = RLE: the tile pointer is the metatile stream.
+- Encoding 1 = template: **one shared RLE stream** at `room_addr+4` for the whole map; room entries
+  at `+4+$1a` (stride 4: `dw script, dw room data`); room data is 4 door bytes then
+  `(metatile, row<<4|col)` override pairs ended by a value with bit 7 set. Gets 74/80; the last
+  6 cells are door placement (`doorMetatileLocation`), **not implemented**.
 - Doors write fixed cells (`doorMetatileLocation`, bank00:221d): N (4,0)+(5,0), S (4,7)+(5,7),
   W (0,3)+(0,4), E (9,3)+(9,4).
 - Room RLE: a byte with bit 7 set expands to `value & $7f` repeated `rle_size` times.

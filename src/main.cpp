@@ -51,6 +51,7 @@ struct Options {
     fs::path dump_vram;
     fs::path harvest;
     bool wander = false;
+    int wander_seed = 0;
     fs::path load_sav, save_sav, load_state, save_state;
     fs::path record, replay;
     int scale = 4;
@@ -77,6 +78,7 @@ usage: ffa [options]
   --dump-vram <path>    write the 8 KiB of guest VRAM after the run
   --harvest <path>      record every distinct room visited (map, coords, 80 metatiles)
   --wander              drive the player around automatically, to visit rooms
+  --wander-seed <n>     vary the sweep; different seeds explore differently
   --record <path>       record every input to a replayable log
   --replay <path>       drive the game from a recorded log instead of the keyboard
   --scale <n>           window scale (default 4)
@@ -137,6 +139,7 @@ bool parse_args(int argc, char** argv, Options& o) {
         else if (a == "--dump-state") { o.dump_state = true; }
         else if (a == "--harvest") { const char* v = next("--harvest"); if (!v) return false; o.harvest = v; o.headless = true; }
         else if (a == "--wander") { o.wander = true; }
+        else if (a == "--wander-seed") { const char* v = next("--wander-seed"); if (!v) return false; o.wander_seed = std::atoi(v); o.wander = true; }
         else if (a == "--dump-vram") { const char* v = next("--dump-vram"); if (!v) return false; o.dump_vram = v; }
         else if (a == "--dump-every") { const char* v = next("--dump-every"); if (!v) return false; o.dump_every = std::atoi(v); o.dump_state = true; }
         else if (a == "--record") { const char* v = next("--record"); if (!v) return false; o.record = v; }
@@ -317,7 +320,7 @@ void cross_check_against_oam(const ffa::game::Snapshot& s, std::span<const std::
 // reports how many rooms it got so the shortfall is visible rather than assumed away.
 //
 // The sequence is a deterministic LCG keyed on the segment number, so a harvest run reproduces.
-void apply_wander(ffa::gb::Machine& m, int frame) {
+void apply_wander(ffa::gb::Machine& m, int frame, int seed) {
     using B = ffa::gb::Button;
     static constexpr B kDirs[] = {B::kUp, B::kRight, B::kDown, B::kLeft};
 
@@ -330,13 +333,15 @@ void apply_wander(ffa::gb::Machine& m, int frame) {
     constexpr int kGap = 14;
 
     const int cycle = kLong + kGap + kStep + kGap;
-    const int n = frame / cycle;
+    // The seed shifts both the starting column and the sweep length, so different runs comb the
+    // same rooms along different lines. One sweep reliably gets stuck; a spread of them does not.
+    const int n = frame / cycle + seed * 3;
     const int phase = frame % cycle;
 
     // Reverse the sweep every 8 columns, and reverse the sideways direction every 16, so the sweep
     // eventually covers rooms in all four directions rather than drifting one way forever.
-    const B vertical = ((n / 8) % 2 == 0) ? B::kDown : B::kUp;
-    const B sideways = ((n / 16) % 2 == 0) ? B::kRight : B::kLeft;
+    const B vertical = ((n / (6 + seed % 5)) % 2 == 0) ? B::kDown : B::kUp;
+    const B sideways = ((n / (12 + seed % 7)) % 2 == 0) ? B::kRight : B::kLeft;
 
     B held = B::kA;  // sentinel: nothing
     bool any = false;
@@ -540,7 +545,7 @@ int main(int argc, char** argv) {
     if (frames > 0) {
         for (int i = 0; i < frames; ++i) {
             if (replay) apply_replay(machine, *replay, i);
-            if (opts.wander) apply_wander(machine, i);
+            if (opts.wander) apply_wander(machine, i, opts.wander_seed);
             apply_autopilot(machine, opts.autopilot, i);
             for (const auto& p : opts.presses) {
                 if (i == p.frame_down) machine.set_button(p.button, true);

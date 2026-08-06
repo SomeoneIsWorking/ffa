@@ -111,11 +111,11 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 - notes: Lead: doorMetatileLocation (bank00:221d) writes north (4,0)+(5,0), south (4,7)+(5,7), west (0,3)+(0,4), east (9,3)+(9,4). Two of map $01 room (4,7)'s five divergent cells ARE the north door pair. The other three — (4,1),(5,1),(9,5) — are not in that table, so a second mechanism is involved. loadRoomMetaTilesTemplated runs the door pass only for encoding 1, yet map $01 is encoding 0, so some other caller must reach it.
 
 ### template-maps — Decode template-encoded room data (9 of 16 maps)
-- status: todo
+- status: re-partial
 - deps: map-extract
-- evidence: 
-- where: 
-- gap: Maps $02-$06 and $08-$0d are refused. The first attempt — '+$1a to the table base, then dereference the room entry' from getRoomPointerTemplatedRoom (bank00:25d1) — scored 1/80 against map $03 room (0,0), where guessing the most common value scores 33/80. That reading of the code is wrong.
+- evidence: Format solved from three rooms harvested off the running game (maps $02/$03/$04). A template map has ONE shared RLE stream at room_addr+4; room entries live at +4+$1a (stride 4: dw script, dw room data); room data is 4 door bytes then (metatile, row<<4|col) override pairs terminated by a value with bit 7 set. Template alone = 59/80; with overrides = 74/80 on all three rooms.
+- where: tools/extract/ffa_rom.py decode_template_room
+- gap: The last 6 cells per room are DOOR cells (3 doors x 2 metatiles). The 4 door bytes place them via doorMetatileLocation (bank00:221d) and that pass is not implemented, so decode_template_room returns unresolved_doors=True. 74/80 is not finished data.
 - notes: LEAD: the first word at room_addr+4 (no $1a, no dereference) yields 59/80 for map $03 room (0,0), row 0 nearly exact — base RLE stream reachable that way, remaining ~21 cells are per-room overrides (loadRoomMetaTilesTemplated, bank00:255d, calls loadRoomMetaTilesRLE then patches). GROUND TRUTH IS NOW SELF-SERVICE: ffa --load-state <state> --wander --harvest collects real room grids automatically; no hand-made fixture needed. The blocker is reaching more template rooms — the lawnmower found only one, so extend it to enter buildings.
 
 

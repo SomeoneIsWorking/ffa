@@ -27,6 +27,7 @@ from ffa_rom import (  # noqa: E402
     read_map_headers,
     read_map_rooms,
     room_tile_stream,
+    decode_template_room,
 )
 
 
@@ -54,9 +55,12 @@ def main() -> int:
         for ry in range(rooms.height):
             for rx in range(rooms.width):
                 try:
-                    idx = decode_room_tiles(
-                        rom, h.room_bank, room_tile_stream(rom, h, rooms, rx, ry), rooms.rle_size
-                    )
+                    if rooms.encoding != 0:
+                        idx, _ = decode_template_room(rom, h, rooms, rx, ry)
+                    else:
+                        idx = decode_room_tiles(
+                            rom, h.room_bank, room_tile_stream(rom, h, rooms, rx, ry), rooms.rle_size
+                        )
                 except RomError:
                     err += 1
                     continue  # template maps land here: refused, not silently approximated
@@ -80,9 +84,9 @@ def main() -> int:
         "map's metatile table"
     )
     print(
-        "NOTE: errors here are mostly TEMPLATE maps, which are refused rather than approximated — "
-        "a decode attempt scored 1/80 against a real house interior (chance: 33/80). Of what does "
-        "decode, only maps a fixture visits are verified against the running game."
+        "NOTE: RLE rooms are exact where checked (7/7 harvested rooms at 80/80). TEMPLATE rooms are "
+        "INCOMPLETE: measured 74/80 on three real rooms, the missing 6 being door cells whose "
+        "placement pass is not implemented. Do not treat a template room as finished data."
     )
     if args.fail_on_error and tot_err:
         return 1
