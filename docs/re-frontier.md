@@ -95,11 +95,11 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 - notes: DESIGN: metasprite tile numbers are VRAM SLOTS the game fills dynamically, not ROM offsets, so resolving them statically would mean reproducing the upload logic. OAM already holds the answer the game computed. The split is therefore: world geometry from the ROM (static), characters from the live machine. Static sprite sheets (bank 0A, 128 bytes per enemy) are only needed later for authoring HD replacements.
 
 ### dx-palettes — Locate and decode the GBC palette tables in the DX image
-- status: re-partial
+- status: re-verified
 - deps: rom-provision
-- evidence: The DX image boots as CGB, runs its game logic correctly (map $07 title, WRAM symbols still valid) and programs 55/64 CGB palette entries, readable via --dump-palettes. Reading the palettes the game programs beats hunting tables in a remapped 1 MiB image.
-- where: src/gb/machine.cpp (Model::kCgb, bg_palettes/obj_palettes), src/main.cpp --dx --dump-palettes
-- gap: The DX picture is GARBLED and frozen, so the palettes it programs cannot yet be trusted as a colour baseline. Our CGB path is proven fine — the base ROM renders perfectly with --cgb — so the fault is DX-specific and unidentified. Do not build colour on this until the picture is right.
+- evidence: The DX image renders correctly once the IPS expansion pads with $00 (was $ff): title screen exact, gameplay in full colour, 61/64 CGB palette entries programmed and dumpable via --dump-palettes. Verified against SameBoy's own headless tester, which reproduced the garbled output before the fix and the correct picture after. The state view still works on the DX image (OAM cross-check 2/2).
+- where: src/core/ips.cpp, src/gb/machine.cpp (Model::kCgb), src/main.cpp --dx --dump-palettes
+- gap: Palettes are captured per SCENE. Turning them into per-METATILE colour still needs the BG-map-to-attribute mapping (VRAM bank 1) resolved against the room's metatile grid — that is the next step for the HD-2D material baseline.
 - notes: Real RE work on the patched image, not a lookup. Do not fabricate colours pending it.
 
 ### room-overlays — Identify what rewrites room tiles after loading (exits/doors)

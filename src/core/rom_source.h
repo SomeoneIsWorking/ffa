@@ -33,7 +33,7 @@ inline constexpr KnownImage kBaseRom{
 inline constexpr KnownImage kDxPatch{
     "Final Fantasy Adventure DX (USA) IPS", "ac7226022c61756468aaac6cf0921ede7a158f99", 48696};
 inline constexpr KnownImage kDxRom{
-    "Final Fantasy Adventure DX (USA), patched", "f47e6ca7dad316821e28dc6e2ef30d206292f07e",
+    "Final Fantasy Adventure DX (USA), patched", "1ef57a4e566ad2339ed0a66389f838752df9c071",
     1024u * 1024};
 
 struct LoadedImage {

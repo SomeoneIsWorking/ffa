@@ -76,6 +76,16 @@ void test_ips() {
     check(r.grew && r.data.size() == 20, "IPS: image grew to 20 bytes");
     check(r.data[2] == 0xAA && r.data[3] == 0xBB && r.data[4] == 0xCC, "IPS: literal written");
     check(r.data[16] == 0x7F && r.data[19] == 0x7F, "IPS: RLE run written");
+
+    // Expansion padding must be ZERO. Padding with $ff instead produced a 1 MiB ROM whose header
+    // checksum still validated (the header is in the base region) but which rendered garbage.
+    const auto gap = ffa::apply_ips(base, make_ips({
+        {0x00, 0x00, 0x14, 0x00, 0x01, 0x99},          // offset 20, one byte, leaving 16..19 a gap
+    }));
+    check(gap.ok && gap.data.size() == 21, "IPS: a record past the end extends the image");
+    check(gap.data[16] == 0x00 && gap.data[19] == 0x00,
+          "IPS: the extension gap is padded with 0x00, not 0xff");
+    check(gap.data[20] == 0x99, "IPS: the record itself lands past the gap");
     check(r.data[0] == 0x00 && r.data[5] == 0x00, "IPS: untouched bytes preserved");
 
     // Negatives — each must FAIL, and failing must not yield a usable image.

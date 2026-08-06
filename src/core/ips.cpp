@@ -69,7 +69,11 @@ IpsResult apply_ips(std::span<const std::uint8_t> base, std::span<const std::uin
         const std::size_t end = static_cast<std::size_t>(offset) + write_len;
         if (end > kMaxImage) return fail(std::format("IPS record writes past sanity ceiling ({:#x})", end));
         if (end > r.data.size()) {
-            r.data.resize(end, 0xFF);
+            // ZERO, not $ff. Standard IPS appliers (Lunar IPS, Flips) pad an expanded image with
+            // 0x00; $ff is the erased-flash convention and is wrong here. Padding with $ff produced
+            // a DX image whose header checksum still passed — the header lives in the base region,
+            // so it cannot catch this — but which rendered garbage while running its logic fine.
+            r.data.resize(end, 0x00);
             r.grew = true;
         }
         if (src) {
