@@ -79,11 +79,11 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 ## data
 
 ### map-extract — Decode map headers, RLE room grids, metatiles + collision
-- status: re-verified
+- status: re-partial
 - deps: disasm-gate
-- evidence: tools/extract decodes map headers, metatile tables and RLE room grids straight from the ROM. scripts/check-extract.sh compares against the game's own wRoomTiles: map $00 room (6,6) matches 80/80 exactly; map $01 room (4,7) matches 75/80 with the 5 remaining cells on a tracked known-divergence list. Gate validated both ways — an unlisted difference fails, and a listed one that stops occurring fails as stale.
+- evidence: All 1100 rooms across all 16 maps decode without error (tools/extract/sweep.py). Verified against the running game for maps $00 and $01 (both RLE): 80/80 and 75/80 metatile indices identical to wRoomTiles, the latter with 5 tracked known divergences.
 - where: tools/extract/ffa_rom.py, tools/extract/dump_room.py, scripts/check-extract.sh
-- gap: Only the RLE encoding (wMapEncodingType 0) is decoded — 9 of 16 maps use the TEMPLATE encoding and the tool refuses them rather than emitting a wrong grid. Metatile collision bytes are carried through but their semantics are not RE'd.
+- gap: NO TEMPLATED MAP IS VERIFIED. 9 of 16 maps use the template encoding; they now decode (room entry -> shared RLE stream, per bank00:255d) but no fixture visits one, so 'decodes without erroring' is all that is known. 1.8% of cells index past their map's metatile table, which is either something the game does or drift in this decoder — open until a templated map is visited.
 - notes: 11-byte map headers (src/data/map/headers.asm), 6-byte metatiles (src/data/metatiles.asm)
 
 ### gfx-extract — Decode tilesets, sprite sheets, metasprite tables
@@ -108,7 +108,7 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 - evidence: 
 - where: 
 - gap: 5 cells in map $01 room (4,7) differ between the ROM's static room data and wRoomTiles at runtime: a 2x2 north exit (0x0f/0x1f -> 0x6a) and one east-wall cell (0x49 -> 0x6c).
-- notes: getDoorStatus (bank00:23b9) returns early when wMapEncodingType==0 and this map IS encoding 0, so the templated-map door path is NOT the mechanism. Candidates: a load-time exit pass, or the per-room script. Tracked in tests/fixtures/known-divergences.json; removing those entries is the goal.
+- notes: Lead: doorMetatileLocation (bank00:221d) writes north (4,0)+(5,0), south (4,7)+(5,7), west (0,3)+(0,4), east (9,3)+(9,4). Two of map $01 room (4,7)'s five divergent cells ARE the north door pair. The other three — (4,1),(5,1),(9,5) — are not in that table, so a second mechanism is involved. loadRoomMetaTilesTemplated runs the door pass only for encoding 1, yet map $01 is encoding 0, so some other caller must reach it.
 
 
 ## game

@@ -155,6 +155,12 @@ def read_metatiles(rom: Rom, header: MapHeader) -> list[Metatile]:
     return out
 
 
+# Templated maps carry an extra 26-byte block between the 4-byte header and the room pointer table.
+# From getRoomPointerTemplatedRoom (bank00:25d1), which adds $1a to the table base where
+# getRoomPointerRLERoom (bank00:25f6) does not.
+TEMPLATE_TABLE_OFFSET = 0x1A
+
+
 @dataclass
 class MapRooms:
     encoding: int      # 0 = RLE, 1 = template (wMapEncodingType)
@@ -162,7 +168,7 @@ class MapRooms:
     width: int         # in rooms
     height: int
     script_ptrs: list[int] = field(default_factory=list)
-    tile_ptrs: list[int] = field(default_factory=list)
+    tile_ptrs: list[int] = field(default_factory=list)   # for templates: the ROOM ENTRY pointer
 
 
 def read_map_rooms(rom: Rom, header: MapHeader) -> MapRooms:
@@ -172,8 +178,10 @@ def read_map_rooms(rom: Rom, header: MapHeader) -> MapRooms:
     bank, addr = header.room_bank, header.room_addr
     encoding = rom.u8(bank, addr)
     rle_size = rom.u8(bank, addr + 1)
-    width = rom.u8(bank, addr + 2)
-    height = rom.u8(bank, addr + 3)
+    # HEIGHT comes before WIDTH. loadMap (bank00:272b) stores the third byte to wMapHeight and the
+    # fourth to wMapWidth. Both test maps were square, which hid this for a while.
+    height = rom.u8(bank, addr + 2)
+    width = rom.u8(bank, addr + 3)
 
     if not 1 <= width <= 32 or not 1 <= height <= 32:
         raise RomError(
@@ -184,11 +192,30 @@ def read_map_rooms(rom: Rom, header: MapHeader) -> MapRooms:
         raise RomError(f"map {header.index:#04x} reports RLE run length {rle_size}")
 
     rooms = MapRooms(encoding=encoding, rle_size=rle_size, width=width, height=height)
+    base = addr + 4 + (TEMPLATE_TABLE_OFFSET if encoding != 0 else 0)
     for i in range(width * height):
-        entry = addr + 4 + i * 4
+        entry = base + i * 4
         rooms.script_ptrs.append(rom.u16(bank, entry))
         rooms.tile_ptrs.append(rom.u16(bank, entry + 2))
     return rooms
+
+
+def room_tile_stream(rom: Rom, header: MapHeader, rooms: MapRooms, rx: int, ry: int) -> int:
+    """Address of the RLE metatile stream for one room.
+
+    RLE maps point at the stream directly. TEMPLATED maps point at a room entry whose first two
+    bytes are a pointer to a SHARED stream — several rooms reuse one template — followed by up to
+    four door override bytes. From loadRoomMetaTilesTemplated (bank00:255d), which dereferences
+    `ld A,[HL+] / ld H,[HL] / ld L,A` before calling loadRoomMetaTilesRLE.
+    """
+    if not (0 <= rx < rooms.width and 0 <= ry < rooms.height):
+        raise RomError(
+            f"room ({rx},{ry}) is outside map {header.index:#04x}'s {rooms.width}x{rooms.height} grid"
+        )
+    entry = rooms.tile_ptrs[ry * rooms.width + rx]
+    if rooms.encoding == 0:
+        return entry
+    return rom.u16(header.room_bank, entry)
 
 
 def decode_room_tiles(rom: Rom, bank: int, addr: int, rle_size: int) -> list[int]:

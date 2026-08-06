@@ -30,7 +30,7 @@ import zlib
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 
-from ffa_rom import ROOM_H, ROOM_W, Rom, RomError, decode_room_tiles, read_map_headers, read_map_rooms, read_metatiles  # noqa: E402
+from ffa_rom import ROOM_H, ROOM_W, Rom, RomError, decode_room_tiles, read_map_headers, read_map_rooms, read_metatiles, room_tile_stream  # noqa: E402
 from dump_room import render_room  # noqa: E402
 
 
@@ -142,12 +142,8 @@ def main() -> int:
 
     header = read_map_headers(rom)[map_id]
     rooms = read_map_rooms(rom, header)
-    if rooms.encoding != 0:
-        print(f"error: map {map_id:#04x} uses the template encoding, which is not decoded yet",
-              file=sys.stderr)
-        return 1
     ours = decode_room_tiles(rom, header.room_bank,
-                            rooms.tile_ptrs[ry * rooms.width + rx], rooms.rle_size)
+                             room_tile_stream(rom, header, rooms, rx, ry), rooms.rle_size)
 
     print(f"map {map_id:#04x} room ({rx},{ry}) — grid {rooms.width}x{rooms.height}, rle {rooms.rle_size}")
     mismatches = [i for i in range(ROOM_W * ROOM_H) if ours[i] != game_grid[i]]

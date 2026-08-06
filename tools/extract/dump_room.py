@@ -29,6 +29,7 @@ from ffa_rom import (  # noqa: E402
     read_map_headers,
     read_map_rooms,
     read_metatiles,
+    room_tile_stream,
 )
 
 # The four DMG shades, darkest last, as the reference picture renders them.
@@ -123,20 +124,12 @@ def main() -> int:
             file=sys.stderr,
         )
         return 1
-    if rooms.encoding != 0:
-        print(
-            f"error: map {args.map:#04x} uses encoding {rooms.encoding} (template), which is NOT "
-            "decoded yet — refusing rather than emitting a wrong grid",
-            file=sys.stderr,
-        )
-        return 1
-
-    room_index = ry * rooms.width + rx
-    indices = decode_room_tiles(rom, header.room_bank, rooms.tile_ptrs[room_index], rooms.rle_size)
+    stream = room_tile_stream(rom, header, rooms, rx, ry)
+    indices = decode_room_tiles(rom, header.room_bank, stream, rooms.rle_size)
 
     print(
         f"map {args.map:#04x} room ({rx},{ry})  grid {rooms.width}x{rooms.height}  "
-        f"rle {rooms.rle_size}  metatiles {header.metatile_count}  "
+        f"rle {rooms.rle_size}  enc {rooms.encoding}  metatiles {header.metatile_count}  "
         f"gfx {header.gfx_bank:02x}:{header.gfx_addr:04x}"
     )
     for y in range(ROOM_H):
