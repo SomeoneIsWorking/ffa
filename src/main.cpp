@@ -8,6 +8,7 @@
 #include <algorithm>
 #include <cstdlib>
 #include <filesystem>
+#include <fstream>
 #include <format>
 #include <print>
 #include <optional>
@@ -46,6 +47,7 @@ struct Options {
     bool autopilot = false;
     bool dump_state = false;
     int dump_every = 0;
+    fs::path dump_vram;
     fs::path load_sav, save_sav, load_state, save_state;
     fs::path record, replay;
     int scale = 4;
@@ -69,6 +71,7 @@ usage: ffa [options]
   --screenshot <path>   write the reference picture as a PNG after the run
   --dump-state          print the native state view and cross-check it against OAM
   --dump-every <n>      also trace entity slots every n frames (implies --dump-state)
+  --dump-vram <path>    write the 8 KiB of guest VRAM after the run
   --record <path>       record every input to a replayable log
   --replay <path>       drive the game from a recorded log instead of the keyboard
   --scale <n>           window scale (default 4)
@@ -127,6 +130,7 @@ bool parse_args(int argc, char** argv, Options& o) {
         else if (a == "--headless") { o.headless = true; }
         else if (a == "--autopilot") { o.autopilot = true; o.headless = true; }
         else if (a == "--dump-state") { o.dump_state = true; }
+        else if (a == "--dump-vram") { const char* v = next("--dump-vram"); if (!v) return false; o.dump_vram = v; }
         else if (a == "--dump-every") { const char* v = next("--dump-every"); if (!v) return false; o.dump_every = std::atoi(v); o.dump_state = true; }
         else if (a == "--record") { const char* v = next("--record"); if (!v) return false; o.record = v; }
         else if (a == "--replay") { const char* v = next("--replay"); if (!v) return false; o.replay = v; }
@@ -487,6 +491,26 @@ int main(int argc, char** argv) {
             return 1;
         }
         lucent::info("gb", "save state written to {}", opts.save_state.string());
+    }
+
+    if (!opts.dump_vram.empty()) {
+        const auto vram = machine.vram();
+        if (vram.empty()) {
+            lucent::error("gb", "VRAM view is empty — nothing written");
+            return 1;
+        }
+        if (opts.dump_vram.has_parent_path()) {
+            std::error_code ec;
+            fs::create_directories(opts.dump_vram.parent_path(), ec);
+        }
+        std::ofstream out(opts.dump_vram, std::ios::binary);
+        out.write(reinterpret_cast<const char*>(vram.data()),
+                  static_cast<std::streamsize>(vram.size()));
+        if (!out) {
+            lucent::error("gb", "could not write {}", opts.dump_vram.string());
+            return 1;
+        }
+        lucent::info("gb", "wrote {} bytes of VRAM to {}", vram.size(), opts.dump_vram.string());
     }
 
     if (!opts.screenshot.empty()) {

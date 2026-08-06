@@ -31,7 +31,7 @@ trustworthiness in [`info/`](info/); past bugs and dead ends in [`issues/`](issu
 | Symbol table | ✅ | `src/gb/symbols.cpp` | Parses rgbds `rom.sym`: 10,795 symbols, 475 in WRAM. Refuses a missing/empty/unparsable file rather than returning an empty table. |
 | Guest machine | ✅ | `src/gb/machine.cpp` | SameBoy Core wrapped behind run_frame / memory views / execute hook. Boots FFA to a pixel-correct title screen. Boot ROM is SameBoy's own MIT one, assembled from source at build time and embedded. |
 | Reference picture | ✅ | `src/gb/machine.cpp` | SameBoy's own output as RGBA8888 — the instrument for verifying extracted data and the state view, and the eventual "classic mode". |
-| Data extraction | ⬜ | _planned: tools/extract/_ | Maps, rooms (RLE), metatiles + collision, tilesets, metasprites, text, scripts. |
+| Data extraction | 🟡 | `tools/extract/ffa_rom.py` | Map headers, metatile tables, RLE room grids and background tilesets decode and are verified against the running game. **Template-encoded maps (9 of 16) are refused, not guessed.** Sprites/metasprites/text/scripts not started. |
 | DX palettes | ⬜ | _planned: tools/extract/_ | Palette tables in the DX image are **not yet located** — real RE work, not a lookup. |
 | Game state view | ✅ | `src/game/state.cpp` | Binds 21 symbols; room grid, coords, doors, player stats and the entity table verified against real gameplay by `scripts/check-state.sh`. **Player is object slot 4** (ROM: `createPlayerObject` `ld C,$04`, collision `$c9`). Entity table corroborated across 7 objects incl. 5 enemies. Unverified: struct bytes `0b-15`, and metasprite pointers are read but not yet resolved to graphics. |
 | Persistence | ✅ | `src/gb/machine.cpp` | Battery `.sav` (portable, 512 B for MBC2) and SameBoy save states. Round-trip verified; both refuse missing files loudly. |
@@ -59,6 +59,12 @@ trustworthiness in [`info/`](info/); past bugs and dead ends in [`issues/`](issu
 - Input: the game's `updateJoypadInput` (bank02:4239) returns newly-pressed in **B** but leaves the
   **held** state in **C**, and several callers use C — so dialogue advance is level-triggered. That
   is authentic, not a port defect; see the issue catalog.
+- Map header (11 B at 08:4000): `dw gfx` with the bank folded in — **a stored value below `$4000`
+  means bank 0C** (`addr + $4000`), otherwise bank 0B; `db ?`; `dw metatiles` (bank 08);
+  `db metatile_count`; `db room_bank`; `dw rooms`; `db ?`, `db ?`.
+- Room pointer table: `db encoding, rle_size, width, height`, then `width*height` pairs of
+  (script ptr, tile ptr). Encoding 0 = RLE, 1 = template (**not decoded**).
+- Room RLE: a byte with bit 7 set expands to `value & $7f` repeated `rle_size` times.
 - Coordinates: 8×8 tile, 16×16 metatile. Room height in tiles at `wRoomHeightInTiles`.
 - A room is **10×8 metatiles** = 160×128 px, exactly one screen. `wRoomTiles` is 80 bytes.
 - Name entry: `nameEntryInputOptions` (bank02) is a 9×9 grid; its last cell `<SPEL>` is a usable
@@ -75,5 +81,6 @@ trustworthiness in [`info/`](info/); past bugs and dead ends in [`issues/`](issu
 - **Live world state** → `src/game/state.cpp:StateView::sample`
 - **Play the game** → `./run.sh`  ·  **replay a session** → `./run.sh --replay <log>`
 - **State-view gate** → `./scripts/check-state.sh` (replays `tests/fixtures/*.log`, 2 fixtures)
+- **Extraction gate** → `./scripts/check-extract.sh`  ·  **dump a room** → `tools/extract/dump_room.py`
 - **Symbol lookup** → `src/gb/symbols.cpp:SymbolTable::find`
 - **Registry CLIs** → `tools/info.py`, `tools/re_frontier.py`, `tools/catalog.py`, `tools/codemap.py`

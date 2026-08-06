@@ -79,19 +79,19 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 ## data
 
 ### map-extract — Decode map headers, RLE room grids, metatiles + collision
-- status: todo
+- status: re-verified
 - deps: disasm-gate
-- evidence: 
-- where: 
-- gap: 
+- evidence: tools/extract decodes map headers, metatile tables and RLE room grids straight from the ROM. scripts/check-extract.sh compares against the game's own wRoomTiles: map $00 room (6,6) matches 80/80 exactly; map $01 room (4,7) matches 75/80 with the 5 remaining cells on a tracked known-divergence list. Gate validated both ways — an unlisted difference fails, and a listed one that stops occurring fails as stale.
+- where: tools/extract/ffa_rom.py, tools/extract/dump_room.py, scripts/check-extract.sh
+- gap: Only the RLE encoding (wMapEncodingType 0) is decoded — 9 of 16 maps use the TEMPLATE encoding and the tool refuses them rather than emitting a wrong grid. Metatile collision bytes are carried through but their semantics are not RE'd.
 - notes: 11-byte map headers (src/data/map/headers.asm), 6-byte metatiles (src/data/metatiles.asm)
 
 ### gfx-extract — Decode tilesets, sprite sheets, metasprite tables
-- status: todo
+- status: re-partial
 - deps: disasm-gate
-- evidence: 
-- where: 
-- gap: 
+- evidence: Tilesets decode from the map header's gfx pointer (bank 0B/0C, resolved against rom.sym: map $00 -> 0c:4000 tilesetGfxOutdoor, map $07 -> 0b:4000 tilesetGfxTitle). Rendering map $01 room (4,7) from decoded tileset+metatiles and comparing to the machine's own picture at scroll 0: the background is pixel-identical apart from ONE 16x16 cluster, which is the player sprite.
+- where: tools/extract/dump_room.py render_room
+- gap: Only background tilesets. Sprite sheets and metasprite tables are not decoded yet, so entity metasprite pointers cannot be resolved to graphics.
 - notes: 
 
 ### dx-palettes — Locate and decode the GBC palette tables in the DX image
@@ -101,6 +101,14 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 - where: 
 - gap: DX image is MBC5/1MiB with remapped banks; the palette tables have NOT been located yet
 - notes: Real RE work on the patched image, not a lookup. Do not fabricate colours pending it.
+
+### room-overlays — Identify what rewrites room tiles after loading (exits/doors)
+- status: todo
+- deps: map-extract
+- evidence: 
+- where: 
+- gap: 5 cells in map $01 room (4,7) differ between the ROM's static room data and wRoomTiles at runtime: a 2x2 north exit (0x0f/0x1f -> 0x6a) and one east-wall cell (0x49 -> 0x6c).
+- notes: getDoorStatus (bank00:23b9) returns early when wMapEncodingType==0 and this map IS encoding 0, so the templated-map door path is NOT the mechanism. Candidates: a load-time exit pass, or the per-room script. Tracked in tests/fixtures/known-divergences.json; removing those entries is the goal.
 
 
 ## game

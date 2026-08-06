@@ -1,0 +1,237 @@
+#!/usr/bin/env python3
+"""Gate: does data decoded from the ROM agree with the game that is running?
+
+Two independent comparisons, because either one alone is weak:
+
+  1. METATILE GRID — the 80 indices this pipeline decodes for a room, against the copy the game's own
+     map loader put in wRoomTiles. Different code, same bytes, or the format is not understood.
+
+  2. RENDERED PIXELS — the room drawn from the decoded tileset + metatiles, against the picture the
+     machine actually produced. Requires the room to be at scroll 0, otherwise the screen is a
+     window into a scrolled tilemap and the comparison is meaningless.
+
+The pixel check does NOT demand 100%: sprites are drawn over the background, so the player and any
+objects legitimately differ. What it demands instead is that the differences are CLUSTERED into
+sprite-sized blocks. Scattered single-tile differences across the room mean a tile decode is wrong,
+and a bare percentage would hide exactly that.
+
+Exits non-zero, saying what it could not check, rather than passing when it did not run.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import pathlib
+import re
+import struct
+import sys
+import zlib
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+
+from ffa_rom import ROOM_H, ROOM_W, Rom, RomError, decode_room_tiles, read_map_headers, read_map_rooms, read_metatiles  # noqa: E402
+from dump_room import render_room  # noqa: E402
+
+
+def read_png(path: pathlib.Path):
+    d = path.read_bytes()
+    if d[:8] != b"\x89PNG\r\n\x1a\n":
+        raise RomError(f"{path} is not a PNG")
+    i, idat, w, h, ct = 8, b"", 0, 0, 0
+    while i < len(d):
+        ln = int.from_bytes(d[i : i + 4], "big")
+        tag, pay = d[i + 4 : i + 8], d[i + 8 : i + 8 + ln]
+        i += 12 + ln
+        if tag == b"IHDR":
+            w, h, _, ct = struct.unpack(">IIBB", pay[:10])
+        elif tag == b"IDAT":
+            idat += pay
+    raw = zlib.decompress(idat)
+    bpp = 4 if ct == 6 else 3
+    stride = w * bpp
+    rows, prev, pos = [], bytearray(stride), 0
+    for _ in range(h):
+        f = raw[pos]
+        pos += 1
+        line = bytearray(raw[pos : pos + stride])
+        pos += stride
+        for x in range(stride):
+            a = line[x - bpp] if x >= bpp else 0
+            b = prev[x]
+            c = prev[x - bpp] if x >= bpp else 0
+            if f == 1:
+                line[x] = (line[x] + a) & 0xFF
+            elif f == 2:
+                line[x] = (line[x] + b) & 0xFF
+            elif f == 3:
+                line[x] = (line[x] + ((a + b) >> 1)) & 0xFF
+            elif f == 4:
+                pa, pb, pc = abs(b - c), abs(a - c), abs(a + b - 2 * c)
+                pr = a if (pa <= pb and pa <= pc) else (b if pb <= pc else c)
+                line[x] = (line[x] + pr) & 0xFF
+        rows.append(bytes(line))
+        prev = line
+    return w, h, bpp, rows
+
+
+def parse_state_dump(text: str):
+    """Pulls the map/room and the 8 rows of wRoomTiles out of `ffa --dump-state` output."""
+    m = re.search(r"room: map \$([0-9a-f]{2}) at \((\d+),(\d+)\)", text)
+    if not m:
+        raise RomError("no 'room: map' line in the state dump — did --dump-state run?")
+    grid = [
+        [int(v, 16) for v in row.split()]
+        for row in re.findall(r"\[state\]\s+((?:[0-9a-f]{2} ){10})", text)
+    ]
+    if len(grid) < ROOM_H:
+        raise RomError(f"state dump contained {len(grid)} tile rows, expected {ROOM_H}")
+    scroll = re.search(r"wVideoSCX\s+\$[0-9a-f]+ = \$([0-9a-f]{2}).*?wVideoSCY\s+\$[0-9a-f]+ = \$([0-9a-f]{2})",
+                       text, re.S)
+    return (
+        int(m.group(1), 16),
+        int(m.group(2)),
+        int(m.group(3)),
+        [v for row in grid[:ROOM_H] for v in row],
+        (int(scroll.group(1), 16), int(scroll.group(2), 16)) if scroll else None,
+    )
+
+
+def cluster_report(bad_tiles: set[tuple[int, int]]) -> list[tuple[int, int, int, int]]:
+    """Groups differing 8x8 tiles into connected blocks, so sprite overlays (a few compact blocks)
+    are distinguishable from a broken tile decode (many scattered ones)."""
+    remaining = set(bad_tiles)
+    blocks = []
+    while remaining:
+        seed = remaining.pop()
+        stack, group = [seed], {seed}
+        while stack:
+            cx, cy = stack.pop()
+            for nx, ny in ((cx + 1, cy), (cx - 1, cy), (cx, cy + 1), (cx, cy - 1)):
+                if (nx, ny) in remaining:
+                    remaining.discard((nx, ny))
+                    group.add((nx, ny))
+                    stack.append((nx, ny))
+        xs = [t[0] for t in group]
+        ys = [t[1] for t in group]
+        blocks.append((min(xs) * 8, min(ys) * 8, (max(xs) - min(xs) + 1) * 8, (max(ys) - min(ys) + 1) * 8))
+    return sorted(blocks)
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description=__doc__,
+                                 formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--rom", required=True, type=pathlib.Path)
+    ap.add_argument("--state-dump", required=True, type=pathlib.Path,
+                    help="output of `ffa --headless --replay ... --dump-state`")
+    ap.add_argument("--screenshot", type=pathlib.Path,
+                    help="the machine's picture for the same moment; enables the pixel check")
+    ap.add_argument("--known-divergences", type=pathlib.Path,
+                    help="JSON list of cells the game legitimately rewrites after loading")
+    ap.add_argument("--max-blocks", type=int, default=6,
+                    help="most differing clusters tolerated before this is called a decode fault")
+    args = ap.parse_args()
+
+    for p in (args.rom, args.state_dump):
+        if not p.exists():
+            print(f"error: {p} does not exist — CHECKED NOTHING", file=sys.stderr)
+            return 1
+
+    rom = Rom(args.rom.read_bytes())
+    map_id, rx, ry, game_grid, scroll = parse_state_dump(args.state_dump.read_text())
+
+    header = read_map_headers(rom)[map_id]
+    rooms = read_map_rooms(rom, header)
+    if rooms.encoding != 0:
+        print(f"error: map {map_id:#04x} uses the template encoding, which is not decoded yet",
+              file=sys.stderr)
+        return 1
+    ours = decode_room_tiles(rom, header.room_bank,
+                            rooms.tile_ptrs[ry * rooms.width + rx], rooms.rle_size)
+
+    print(f"map {map_id:#04x} room ({rx},{ry}) — grid {rooms.width}x{rooms.height}, rle {rooms.rle_size}")
+    mismatches = [i for i in range(ROOM_W * ROOM_H) if ours[i] != game_grid[i]]
+    print(f"  metatile grid: {ROOM_W * ROOM_H - len(mismatches)}/{ROOM_W * ROOM_H} indices identical "
+          f"to the game's own wRoomTiles")
+
+    # Cells the game is KNOWN to rewrite after loading. Each is a tracked debt, not an exemption:
+    # an unlisted difference fails, and so does a listed one that no longer happens, so the list
+    # cannot rot into a blanket pass.
+    expected: set[tuple[int, int]] = set()
+    if args.known_divergences and args.known_divergences.exists():
+        for d in json.loads(args.known_divergences.read_text())["divergences"]:
+            if d["map"] == map_id and tuple(d["room"]) == (rx, ry):
+                expected |= {(c[0], c[1]) for c in d["cells"]}
+
+    seen = {(i % ROOM_W, i // ROOM_W) for i in mismatches}
+    unexplained = sorted(seen - expected)
+    vanished = sorted(expected - seen)
+
+    for i in mismatches:
+        cell = (i % ROOM_W, i // ROOM_W)
+        tag = "known" if cell in expected else "UNEXPLAINED"
+        print(f"    cell {cell}: ROM {ours[i]:#04x} vs game {game_grid[i]:#04x}  [{tag}]")
+    if expected:
+        print(f"  {len(expected)} cell(s) are on the known-divergence list "
+              f"({args.known_divergences.name}) — tracked debt, not an exemption")
+    if unexplained:
+        print(f"  FAIL — {len(unexplained)} cell(s) differ for no recorded reason: {unexplained}",
+              file=sys.stderr)
+        return 1
+    if vanished:
+        print(f"  FAIL — {len(vanished)} known-divergence cell(s) no longer differ: {vanished}. "
+              "The list is stale; delete those entries.", file=sys.stderr)
+        return 1
+
+    if not args.screenshot:
+        print("  pixel check: SKIPPED (no --screenshot given). The grid matched; the TILE GRAPHICS "
+              "were NOT checked.")
+        return 0
+    if scroll and scroll != (0, 0):
+        print(f"  pixel check: SKIPPED — scroll is {scroll}, so the screen is a window into a "
+              "scrolled tilemap and cannot be compared to a room rendered at the origin. "
+              "The TILE GRAPHICS were NOT checked.")
+        return 0
+
+    metatiles = read_metatiles(rom, header)
+    ours_rgb = render_room(rom, header, metatiles, ours)
+    rw, rh, rb, ref = read_png(args.screenshot)
+
+    bad = set()
+    compared = 0
+    for y in range(min(rh, ROOM_H * 16)):
+        for x in range(min(rw, ROOM_W * 16)):
+            compared += 1
+            if ref[y][x * rb : x * rb + 3] != ours_rgb[y][x * 3 : x * 3 + 3]:
+                bad.add((x // 8, y // 8))
+
+    # A known-divergent cell is 16x16 px, i.e. four 8x8 tiles; drop those so the cluster count
+    # measures sprite overlays rather than re-reporting the metatile deviations above.
+    for (mx, my) in expected:
+        for dy in range(2):
+            for dx in range(2):
+                bad.discard((mx * 2 + dx, my * 2 + dy))
+
+    blocks = cluster_report(bad)
+    total_tiles = (ROOM_W * 16 // 8) * (ROOM_H * 16 // 8)
+    print(f"  rendered pixels: {compared} compared, {len(bad)}/{total_tiles} 8x8 tiles differ, "
+          f"in {len(blocks)} cluster(s)")
+    for x, y, w, h in blocks:
+        print(f"    cluster at ({x:3},{y:3})  {w}x{h}px")
+
+    if len(blocks) > args.max_blocks:
+        print(f"  FAIL — {len(blocks)} clusters is more than sprite overlays explain; a tile decode "
+              "is wrong", file=sys.stderr)
+        return 1
+    if not bad:
+        print("  (no differences at all — no sprites were on screen)")
+    print("  OK — the background renders identically except where sprites overlay it")
+    return 0
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main())
+    except RomError as e:
+        print(f"error: {e}", file=sys.stderr)
+        sys.exit(1)

@@ -1,0 +1,33 @@
+{
+  "_comment": [
+    "Cells where data decoded from the ROM legitimately differs from what the game has in",
+    "wRoomTiles, because the game REWRITES them after loading the room.",
+    "",
+    "This is a debt list, not a licence. Every entry names a mechanism that is not yet",
+    "reverse-engineered, and scripts/check-extract.sh fails on ANY divergence not listed here — and",
+    "ALSO fails when a listed divergence stops happening, so the list cannot quietly rot into a",
+    "blanket exemption.",
+    "",
+    "Removing entries from this file is the goal. See docs/re-frontier.md, step `room-overlays`."
+  ],
+  "divergences": [
+    {
+      "map": 1,
+      "room": [4, 7],
+      "cells": [[4, 0], [5, 0], [4, 1], [5, 1]],
+      "rom": ["0x0f", "0x0f", "0x1f", "0x1f"],
+      "game": ["0x6a", "0x6a", "0x6a", "0x6a"],
+      "reason": "The 2x2 north exit. The ROM's static room data holds metatiles 0x0f/0x1f here; the running game shows 0x6a, which renders as the dark passage visible in the screenshot. Some load-time or script-time pass rewrites the exit. getDoorStatus (bank00:23b9) returns early when wMapEncodingType == 0, and this map IS encoding 0, so the templated-map door path is NOT the mechanism. Not yet identified.",
+      "issue": "room tile runtime overlays"
+    },
+    {
+      "map": 1,
+      "room": [4, 7],
+      "cells": [[9, 5]],
+      "rom": ["0x49"],
+      "game": ["0x6c"],
+      "reason": "East wall. The ROM has 0x49 where the running game has 0x6c, the map's common wall metatile (141 occurrences vs 14 for 0x0f). Consistent with the same unidentified pass closing an exit that the static data leaves open.",
+      "issue": "room tile runtime overlays"
+    }
+  ]
+}

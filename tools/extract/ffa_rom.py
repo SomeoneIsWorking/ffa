@@ -1,0 +1,235 @@
+"""Decoders for Final Fantasy Adventure's ROM data structures.
+
+Every format here was read out of the disassembly, and the citation is on the function that uses it.
+Nothing is guessed: where a field is not yet understood it is carried through as `unknown_*` rather
+than given a confident name.
+
+The hard rule in this file: a decoder that cannot do its job RAISES. It never returns an empty list
+or a zero-filled grid, because "extracted 0 rooms" and "never ran" look identical downstream, and a
+plausible-looking empty world is the worst possible output.
+"""
+
+from __future__ import annotations
+
+import hashlib
+from dataclasses import dataclass, field
+
+BASE_ROM_SHA1 = "8b93c55ee2660c60cf86dd70058f96ace98782c8"
+
+BANK_SIZE = 0x4000
+MAP_COUNT = 16
+MAP_HEADER_BANK = 0x08
+MAP_HEADER_ADDR = 0x4000
+MAP_HEADER_SIZE = 11
+
+ROOM_W = 10
+ROOM_H = 8
+ROOM_TILES = ROOM_W * ROOM_H
+METATILE_SIZE = 6  # four 8x8 tile indices + two bytes of collision/attributes
+
+
+class RomError(Exception):
+    """Raised whenever a decode cannot be completed. Never swallowed inside this module."""
+
+
+class Rom:
+    def __init__(self, data: bytes):
+        if len(data) != 256 * 1024:
+            raise RomError(f"expected a 256 KiB ROM, got {len(data)} bytes")
+        digest = hashlib.sha1(data).hexdigest()
+        if digest != BASE_ROM_SHA1:
+            raise RomError(
+                f"ROM sha1 {digest} is not the supported image {BASE_ROM_SHA1}; "
+                "decoding it with these addresses would produce confident nonsense"
+            )
+        self.data = data
+
+    def offset(self, bank: int, addr: int) -> int:
+        """Flat file offset for a (bank, address) pair, as symbols are written."""
+        if not 0 <= bank < len(self.data) // BANK_SIZE:
+            raise RomError(f"bank {bank:#x} is outside this ROM")
+        if addr < 0x4000:
+            # Bank 0 addresses are absolute; a banked read of them would be wrong.
+            return addr
+        if addr >= 0x8000:
+            raise RomError(f"address {addr:#06x} is not in the ROM window")
+        return bank * BANK_SIZE + (addr - 0x4000)
+
+    def u8(self, bank: int, addr: int) -> int:
+        return self.data[self.offset(bank, addr)]
+
+    def u16(self, bank: int, addr: int) -> int:
+        o = self.offset(bank, addr)
+        return self.data[o] | self.data[o + 1] << 8
+
+    def slice(self, bank: int, addr: int, length: int) -> bytes:
+        o = self.offset(bank, addr)
+        return self.data[o : o + length]
+
+
+@dataclass
+class MapHeader:
+    """One of the 16 entries at 08:4000.
+
+    Layout, from the MAP_HEADER macro in src/include/macros.inc:
+
+        dw (gfx) - ($4000 * (BANK(gfx) - $0B))   ; graphics live in bank 0B or 0C, and the bank is
+        db unknown_1                             ;   folded in: a value < $4000 means bank 0C
+        dw metatiles                             ; same bank as the header (08)
+        db metatile_count                        ; $80 outdoor, $6c indoor, $7b caves, $4a title
+        db BANK(rooms)
+        dw rooms
+        db unknown_2
+        db unknown_3
+    """
+
+    index: int
+    gfx_bank: int
+    gfx_addr: int
+    unknown_1: int
+    metatile_addr: int
+    metatile_count: int
+    room_bank: int
+    room_addr: int
+    unknown_2: int
+    unknown_3: int
+
+
+def read_map_headers(rom: Rom) -> list[MapHeader]:
+    headers: list[MapHeader] = []
+    for i in range(MAP_COUNT):
+        addr = MAP_HEADER_ADDR + i * MAP_HEADER_SIZE
+        raw_gfx = rom.u16(MAP_HEADER_BANK, addr)
+        # `dw (gfx) - ($4000 * (BANK(gfx) - $0B))`: bank 0B keeps its address ($4000-$7fff), bank 0C
+        # has $4000 subtracted and so lands BELOW $4000. Verified against rom.sym — map 00 stores
+        # $0000 and tilesetGfxOutdoor is at 0c:4000; map 07 stores $4000 and tilesetGfxTitle is at
+        # 0b:4000.
+        if raw_gfx < 0x4000:
+            gfx_bank, gfx_addr = 0x0C, raw_gfx + 0x4000
+        else:
+            gfx_bank, gfx_addr = 0x0B, raw_gfx
+        headers.append(
+            MapHeader(
+                index=i,
+                gfx_bank=gfx_bank,
+                gfx_addr=gfx_addr,
+                unknown_1=rom.u8(MAP_HEADER_BANK, addr + 2),
+                metatile_addr=rom.u16(MAP_HEADER_BANK, addr + 3),
+                metatile_count=rom.u8(MAP_HEADER_BANK, addr + 5),
+                room_bank=rom.u8(MAP_HEADER_BANK, addr + 6),
+                room_addr=rom.u16(MAP_HEADER_BANK, addr + 7),
+                unknown_2=rom.u8(MAP_HEADER_BANK, addr + 9),
+                unknown_3=rom.u8(MAP_HEADER_BANK, addr + 10),
+            )
+        )
+    if len(headers) != MAP_COUNT:
+        raise RomError(f"decoded {len(headers)} map headers, expected {MAP_COUNT}")
+    return headers
+
+
+@dataclass
+class Metatile:
+    """Six bytes: four 8x8 tile indices (top-left, top-right, bottom-left, bottom-right) and two
+    bytes the disassembly labels 'Collision info?' (src/data/metatiles.asm)."""
+
+    tiles: tuple[int, int, int, int]
+    attr_a: int
+    attr_b: int
+
+    @property
+    def solid(self) -> bool:
+        # NOT yet reverse-engineered. Deliberately not exposed as a confident answer — see
+        # docs/re-frontier.md, step `metatile-heights`.
+        raise NotImplementedError("metatile collision semantics are not reverse-engineered yet")
+
+
+def read_metatiles(rom: Rom, header: MapHeader) -> list[Metatile]:
+    if header.metatile_count == 0:
+        raise RomError(f"map {header.index:#04x} declares 0 metatiles")
+    out = []
+    for i in range(header.metatile_count):
+        b = rom.slice(MAP_HEADER_BANK, header.metatile_addr + i * METATILE_SIZE, METATILE_SIZE)
+        if len(b) != METATILE_SIZE:
+            raise RomError(f"metatile {i} of map {header.index:#04x} runs past the bank")
+        out.append(Metatile(tiles=(b[0], b[1], b[2], b[3]), attr_a=b[4], attr_b=b[5]))
+    return out
+
+
+@dataclass
+class MapRooms:
+    encoding: int      # 0 = RLE, 1 = template (wMapEncodingType)
+    rle_size: int      # run length a $80-flagged byte expands to
+    width: int         # in rooms
+    height: int
+    script_ptrs: list[int] = field(default_factory=list)
+    tile_ptrs: list[int] = field(default_factory=list)
+
+
+def read_map_rooms(rom: Rom, header: MapHeader) -> MapRooms:
+    """The room pointer table: `db encoding, rle_size, width, height` then width*height pairs of
+    (script pointer, tile pointer). Seen in src/data/map/00_rooms.asm, where the header is
+    `db $00, $03, $10, $10` followed by `DEF RLE_SIZE = 3`."""
+    bank, addr = header.room_bank, header.room_addr
+    encoding = rom.u8(bank, addr)
+    rle_size = rom.u8(bank, addr + 1)
+    width = rom.u8(bank, addr + 2)
+    height = rom.u8(bank, addr + 3)
+
+    if not 1 <= width <= 32 or not 1 <= height <= 32:
+        raise RomError(
+            f"map {header.index:#04x} reports a {width}x{height} room grid, which is not credible "
+            "— the header layout or bank is wrong"
+        )
+    if encoding == 0 and not 2 <= rle_size <= 16:
+        raise RomError(f"map {header.index:#04x} reports RLE run length {rle_size}")
+
+    rooms = MapRooms(encoding=encoding, rle_size=rle_size, width=width, height=height)
+    for i in range(width * height):
+        entry = addr + 4 + i * 4
+        rooms.script_ptrs.append(rom.u16(bank, entry))
+        rooms.tile_ptrs.append(rom.u16(bank, entry + 2))
+    return rooms
+
+
+def decode_room_tiles(rom: Rom, bank: int, addr: int, rle_size: int) -> list[int]:
+    """Expands one room's 80 metatile indices.
+
+    From the RLE macro (src/include/macros.inc): a byte with bit 7 set expands to `value & $7f`
+    repeated RLE_SIZE times; any other byte is a single literal.
+    """
+    out: list[int] = []
+    cursor = addr
+    # Bounded so a wrong pointer fails here rather than walking the whole bank.
+    while len(out) < ROOM_TILES:
+        if cursor >= 0x8000:
+            raise RomError(f"room data at {bank:02x}:{addr:04x} ran past the end of the bank")
+        b = rom.u8(bank, cursor)
+        cursor += 1
+        if b & 0x80:
+            out.extend([b & 0x7F] * rle_size)
+        else:
+            out.append(b)
+    if len(out) != ROOM_TILES:
+        # A run can overshoot the last row; that is normal in the source data, but a decoder that
+        # silently truncated would hide a genuine misparse, so it is stated.
+        if len(out) > ROOM_TILES:
+            out = out[:ROOM_TILES]
+        else:
+            raise RomError(
+                f"room at {bank:02x}:{addr:04x} decoded {len(out)} of {ROOM_TILES} metatiles"
+            )
+    return out
+
+
+def decode_tile(rom: Rom, bank: int, addr: int) -> list[int]:
+    """One 8x8 2bpp Game Boy tile -> 64 colour indices 0..3."""
+    raw = rom.slice(bank, addr, 16)
+    if len(raw) != 16:
+        raise RomError(f"tile at {bank:02x}:{addr:04x} runs past the bank")
+    px = []
+    for y in range(8):
+        lo, hi = raw[y * 2], raw[y * 2 + 1]
+        for x in range(8):
+            bit = 7 - x
+            px.append(((lo >> bit) & 1) | (((hi >> bit) & 1) << 1))
+    return px
