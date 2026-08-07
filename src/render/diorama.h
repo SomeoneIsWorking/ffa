@@ -77,6 +77,11 @@ class Diorama {
     // Characters. `index_atlas` is a 128x256 R8 image of the guest's OBJ tiles across both VRAM
     // banks, storing a colour INDEX 0-3 per pixel; `obj_palette_rgb` is 32 GBC-corrected RGB
     // triples (8 OBJ palettes x 4). Index 0 is transparent, as on the hardware.
+    // Uploads the hand-designed artwork atlas and the quads that use it. An empty atlas or an
+    // empty quad list leaves the pass switched off rather than drawing something blank.
+    void set_art(const world::RoomMesh& mesh, std::span<const std::uint32_t> atlas, int atlas_w,
+                 int atlas_h);
+
     void set_sprites(const world::SpriteBatch& batch, std::span<const std::uint8_t> index_atlas,
                      std::span<const float> obj_palette_rgb);
 
@@ -95,6 +100,7 @@ class Diorama {
  private:
     bool create_pipeline(std::string& error);
     bool create_sprite_pipeline(std::string& error);
+    bool create_art_pipeline(std::string& error);
     bool create_post_pipeline(std::string& error);
     bool read_back(std::string& error);
 
@@ -111,6 +117,13 @@ class Diorama {
     SDL_GPUSampler* sampler_ = nullptr;
     SDL_GPUSampler* sampler_linear_ = nullptr;   // for the post pass, which must interpolate
     std::uint32_t sprite_vertex_count_ = 0;
+    // Hand-designed artwork: a full-colour RGBA atlas and its own pass. Separate from the tile
+    // atlas because that one holds colour INDICES for the game's palettes, and the whole point of
+    // authored artwork is that it carries its own colour.
+    SDL_GPUGraphicsPipeline* art_pipeline_ = nullptr;
+    SDL_GPUTexture* art_atlas_ = nullptr;
+    SDL_GPUBuffer* art_buffer_ = nullptr;
+    std::uint32_t art_vertex_count_ = 0;
     SDL_GPUGraphicsPipeline* post_pipeline_ = nullptr;
     SDL_GPUTexture* scene_target_ = nullptr;
     SDL_GPUTexture* colour_target_ = nullptr;

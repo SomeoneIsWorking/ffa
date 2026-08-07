@@ -121,7 +121,8 @@ void push_standing(std::vector<Vertex>& out, const float base[3], const float ri
 
 RoomMesh build_room_mesh(std::span<const std::uint8_t> room_tiles,
                          std::span<const Metatile> metatiles, std::span<const CellArt> art,
-                         const ShapeTable* shapes, int map, float ambient_occlusion) {
+                         const ShapeTable* shapes, int map, const ArtAtlas* assets,
+                         float ambient_occlusion) {
     RoomMesh mesh;
     if (room_tiles.size() < kRoomW * kRoomH) {
         lucent::error("world", "room has {} cells, expected {} — no mesh built", room_tiles.size(),
@@ -207,6 +208,7 @@ RoomMesh build_room_mesh(std::span<const std::uint8_t> room_tiles,
     };
 
     mesh.vertices.reserve(kRoomW * kRoomH * 40);
+    int ground_art_cells = 0;
 
     // ── the ground ──────────────────────────────────────────────────────────────────────────────
     // Every cell's picture lies flat, including under a standing object: the game draws the object
@@ -252,6 +254,39 @@ RoomMesh build_room_mesh(std::span<const std::uint8_t> room_tiles,
             };
 
             const float x0 = static_cast<float>(cx), z0 = static_cast<float>(cy);
+
+            // Hand-designed ground, if this cell asked for some. A floor drawn for this camera is
+            // the largest single surface in the room, so leaving it as 16x16 tiles under hand-drawn
+            // walls is the most visible mismatch there is. One asset covers one cell.
+            // A flat cell's own art IS its ground; a standing object names its floor separately,
+            // because it has floor underneath it either way.
+            const std::string& ground_name =
+                cell.spec.shape == Shape::kFlat ? cell.spec.art : cell.spec.ground;
+            const ArtRect* ground_art =
+                (assets && !ground_name.empty()) ? assets->find(ground_name) : nullptr;
+            if (ground_art) {
+                ++ground_art_cells;
+                const float y = cell.spec.lift;
+                // A ground asset may cover several cells. Which part of it this cell takes is its
+                // position modulo the asset's size, so the floor repeats every few cells instead of
+                // showing the same square eighty times.
+                const int tiles_x = std::max(1, ground_art->width / kArtCellPixels);
+                const int tiles_y = std::max(1, ground_art->height / kArtCellPixels);
+                const int sx = ((cx % tiles_x) + tiles_x) % tiles_x;
+                const int sz = ((cy % tiles_y) + tiles_y) % tiles_y;
+                const float du = (ground_art->u1 - ground_art->u0) / tiles_x;
+                const float dv = (ground_art->v1 - ground_art->v0) / tiles_y;
+                const float u0 = ground_art->u0 + du * sx, u1 = u0 + du;
+                const float v0 = ground_art->v0 + dv * sz, v1 = v0 + dv;
+                const ArtVertex quad[4] = {
+                    {x0,        y, z0,        u0, v0, shade_at(0, 0)},
+                    {x0,        y, z0 + 1.0f, u0, v1, shade_at(0, 1)},
+                    {x0 + 1.0f, y, z0 + 1.0f, u1, v1, shade_at(1, 1)},
+                    {x0 + 1.0f, y, z0,        u1, v0, shade_at(1, 0)},
+                };
+                for (const int k : {0, 1, 2, 0, 2, 3}) mesh.art_vertices.push_back(quad[k]);
+                continue;
+            }
             push_ground(mesh.vertices, x0, z0, x0 + 1.0f, z0 + 1.0f, cell.spec.lift, art_at(i),
                         shade_at);
         }
@@ -263,7 +298,7 @@ RoomMesh build_room_mesh(std::span<const std::uint8_t> room_tiles,
     // of it. Those are split into maximal horizontal RUNS instead — a rock formation three cells
     // wide is one three-cell picture, not three separate ones — which is the largest piece of the
     // object that is guaranteed to be entirely its own.
-    int ragged = 0, standing_objects = 0, art_requests = 0;
+    int ragged = 0, standing_objects = 0, art_requests = 0, art_drawn = 0;
     for (int id = 0; id < component_count; ++id) {
         int min_x = kRoomW, min_y = kRoomH, max_x = -1, max_y = -1, cells = 0, first = -1;
         for (int i = 0; i < kRoomW * kRoomH; ++i) {
@@ -287,6 +322,13 @@ RoomMesh build_room_mesh(std::span<const std::uint8_t> room_tiles,
         const bool rectangular = cells == cols * rows;
         if (!rectangular) ++ragged;
 
+        // Hand-designed artwork, if this object asked for some and it loaded. Resolved here but
+        // emitted inside `emit` below, so a ragged object's artwork follows the same per-run
+        // decomposition its tiles would — drawing it across the bounding box instead would stretch
+        // it over cells belonging to something else.
+        const ArtRect* asset = (assets && !s.art.empty()) ? assets->find(s.art) : nullptr;
+        if (asset) ++art_drawn;
+
         // Which way this object faces. `auto` reads it off the footprint: a run that is wider than
         // it is deep is a thing seen from the front, and a run that is deeper than it is wide is a
         // thing seen from the side — with the visible side being the one the room is on.
@@ -297,6 +339,57 @@ RoomMesh build_room_mesh(std::span<const std::uint8_t> room_tiles,
         }
 
         const auto emit = [&](int bx, int by, int bw, int bh) {
+            if (asset) {
+                // One picture drawn for this camera, in place of the game's top-down tiles stood on
+                // end. The asset's PIXEL SIZE states its footprint (kArtCellPixels per cell), so its
+                // height never depends on how long a run it happens to sit in, and an asset shorter
+                // than the run TILES along it. Scaling one drawing to fit instead turned a
+                // three-cell rock formation into a single boulder two cells tall.
+                const float natural = static_cast<float>(asset->width) / kArtCellPixels;
+                const float height = s.height > 0.0f
+                                         ? s.height
+                                         : static_cast<float>(asset->height) / kArtCellPixels;
+                const bool sideways = facing == Facing::kXPlus || facing == Facing::kXMinus;
+                const float span = sideways ? static_cast<float>(bh) : static_cast<float>(bw);
+                const float shade = 1.0f - ambient_occlusion * 0.25f;
+                // Where the plane stands across the object's other axis.
+                const float across = sideways ? bx + s.depth * bw : by + s.depth * bh;
+
+                for (float at = 0.0f; at < span - 0.001f; at += natural) {
+                    const float piece = std::min(natural, span - at);
+                    // A partial tile takes only the matching fraction of the drawing, so the run
+                    // ends on a cut rather than on a squashed copy.
+                    const float frac = piece / natural;
+                    const float u_lo = asset->u0, u_hi = asset->u0 + (asset->u1 - asset->u0) * frac;
+                    const float y0 = s.lift, y1 = s.lift + height;
+                    ArtVertex quad[4];
+                    if (!sideways) {
+                        const float a = bx + at, b = a + piece;
+                        quad[0] = {a, y1, across, u_lo, asset->v0, shade};
+                        quad[1] = {a, y0, across, u_lo, asset->v1, shade};
+                        quad[2] = {b, y0, across, u_hi, asset->v1, shade};
+                        quad[3] = {b, y1, across, u_hi, asset->v0, shade};
+                    } else if (facing == Facing::kXPlus) {
+                        // Runs front-to-back with its face toward +x, so the drawing's left edge is
+                        // at the far end of the run.
+                        const float a = by + at, b = a + piece;
+                        quad[0] = {across, y1, a, u_lo, asset->v0, shade};
+                        quad[1] = {across, y0, a, u_lo, asset->v1, shade};
+                        quad[2] = {across, y0, b, u_hi, asset->v1, shade};
+                        quad[3] = {across, y1, b, u_hi, asset->v0, shade};
+                    } else {
+                        // Facing -x, so the run is read the other way and the drawing is not
+                        // mirrored.
+                        const float a = by + bh - at, b = a - piece;
+                        quad[0] = {across, y1, a, u_lo, asset->v0, shade};
+                        quad[1] = {across, y0, a, u_lo, asset->v1, shade};
+                        quad[2] = {across, y0, b, u_hi, asset->v1, shade};
+                        quad[3] = {across, y1, b, u_hi, asset->v0, shade};
+                    }
+                    for (const int k : {0, 1, 2, 0, 2, 3}) mesh.art_vertices.push_back(quad[k]);
+                }
+                return;
+            }
             // The block of artwork, laid out in the order the plane reads it: left-to-right across
             // the plane, top-to-bottom down it.
             const bool sideways = facing == Facing::kXPlus || facing == Facing::kXMinus;
@@ -380,21 +473,17 @@ RoomMesh build_room_mesh(std::span<const std::uint8_t> room_tiles,
     mesh.unauthored_cells = kRoomW * kRoomH - authored;
     mesh.standing_objects = standing_objects;
     mesh.authored_art_requests = art_requests;
+    mesh.authored_art_drawn = art_drawn;
+    mesh.ground_art_cells = ground_art_cells;
 
-    // Hand-designed replacement art is a declared seam with no loader behind it yet: the renderer
-    // has no way to read an image, so every art= name is unresolved. It is named rather than
-    // counted, and the object falls back to the game's own pixels — an object that asked for its
-    // own artwork and quietly got the game's tiles is exactly the kind of thing that reads as
-    // finished when it is not.
-    if (art_requests > 0) {
-        std::string names;
-        for (const auto& n : (shapes ? shapes->art_names() : std::vector<std::string>{})) {
-            names += (names.empty() ? "" : ", ") + n;
-        }
+    // Requested but not drawn means the artwork was named and not found. Those objects fell back
+    // to the game's own tiles, which looks like badly drawn art rather than missing art unless it
+    // is said out loud.
+    if (art_requests > art_drawn) {
         lucent::warn("world",
-                     "{} standing object(s) asked for hand-designed art ({}) — NO asset loader "
-                     "exists yet, so all of them are drawing the game's own tiles instead",
-                     art_requests, names);
+                     "{} of {} object(s) that asked for hand-designed art did NOT get it and are "
+                     "drawing the game's own tiles instead",
+                     art_requests - art_drawn, art_requests);
     }
     if (ragged > 0) {
         lucent::info("world",

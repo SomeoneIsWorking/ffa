@@ -64,6 +64,8 @@ foreach(pair "diorama.vert:vertex:kDioramaVertSpv:diorama_vert.h"
              "diorama.frag:fragment:kDioramaFragSpv:diorama_frag.h"
              "sprite.vert:vertex:kSpriteVertSpv:sprite_vert.h"
              "sprite.frag:fragment:kSpriteFragSpv:sprite_frag.h"
+             "art.vert:vertex:kArtVertSpv:art_vert.h"
+             "art.frag:fragment:kArtFragSpv:art_frag.h"
              "post.vert:vertex:kPostVertSpv:post_vert.h"
              "post.frag:fragment:kPostFragSpv:post_frag.h")
     string(REPLACE ":" ";" parts ${pair})
@@ -90,6 +92,7 @@ add_library(ffa_world STATIC
     src/world/rom_data.cpp
     src/world/diorama_mesh.cpp
     src/world/metatile_shapes.cpp
+    src/world/art_assets.cpp
 )
 target_include_directories(ffa_world PUBLIC src)
 target_link_libraries(ffa_world PUBLIC ffa_core)

@@ -87,13 +87,32 @@
 03 $16 upright h=0.55              # small floor object
 
 # ── map $0d — the caves ─────────────────────────────────────────────────────────────────────────
-0d $16 upright group=wall-top      # top-left corner (a wall HERE; furniture on map $03)
-0d $01 upright group=wall-top      # top wall
-0d $00 flat                        # cave floor
+# Hand-designed artwork, drawn for this camera (tools/art/draw.py). Only the COLOUR version gets
+# it: the DMG rooms are four shades of green and full-colour art in one would look far worse than
+# the game's own tiles do. Everything else in this file still uses the game's pixels.
+0d $16 upright group=wall-top art=cave-wall   # top-left corner (a wall HERE; furniture on map $03)
+0d $01 upright group=wall-top art=cave-wall   # top wall
+0d $00 flat art=cave-floor         # cave floor
 # Squashed on purpose: the boulder artwork is drawn from further above than the wall art
 # is, so standing it at full height turned every rock into a stalagmite. h= scales the picture,
 # which is an authored decision about the same pixels — nothing new is drawn.
-0d $2c upright h=0.62 group=rock    # boulders: one formation stands as one picture
-0d $5b flat                        # scattered pale stones — walkable, so they stay on the ground
-0d $44 cross group=plant           # cave plants
+0d $2c upright group=rock art=cave-boulder ground=cave-floor   # boulders
+0d $5b flat art=cave-floor                        # scattered pale stones — walkable, so they stay on the ground
+0d $44 upright group=plant art=cave-plant ground=cave-floor    # cave plants
 0d $11 flat                        # walkable floor detail
+0d $04 upright group=wall-top art=cave-wall
+0d $05 upright group=wall-top art=cave-wall
+0d $10 upright face=x+ group=wall-left  art=cave-wall
+0d $40 upright face=x+ group=wall-left  art=cave-wall
+0d $15 upright face=x- group=wall-right art=cave-wall
+0d $45 upright face=x- group=wall-right art=cave-wall
+
+# The near wall of the cave, seen from above rather than face-on — the camera looks down over it,
+# so it takes the wall's upper surface. Per map, because these indices are wildcards elsewhere.
+0d $50 flat art=cave-wall-top
+0d $51 flat art=cave-wall-top
+0d $54 flat art=cave-wall-top
+0d $55 flat art=cave-wall-top
+0d $52 flat art=cave-floor       # the door opening reads as floor from above
+0d $53 flat art=cave-floor
+0d $11 flat art=cave-floor       # walkable floor detail

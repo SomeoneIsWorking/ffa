@@ -137,12 +137,14 @@ bool parse_shape_line(const std::string& raw, int line_no, int& map, int& metati
             }
             continue;
         }
-        if (key == "group" || key == "art") {
+        if (key == "group" || key == "art" || key == "ground") {
             if (val.empty()) {
                 error = std::format("line {}: {}= is empty — omit the key instead", line_no, key);
                 return false;
             }
-            (key == "group" ? spec.group : spec.art) = val;
+            if (key == "group") spec.group = val;
+            else if (key == "art") spec.art = val;
+            else spec.ground = val;
             continue;
         }
         float* target = nullptr;
@@ -151,7 +153,8 @@ bool parse_shape_line(const std::string& raw, int line_no, int& map, int& metati
         else if (key == "depth") target = &spec.depth;
         if (!target) {
             error = std::format(
-                "line {}: unknown key '{}' — want h, lift, depth, face, group or art", line_no,
+                "line {}: unknown key '{}' — want h, lift, depth, face, group, art or ground",
+                line_no,
                 key);
             return false;
         }
@@ -177,6 +180,11 @@ bool parse_shape_line(const std::string& raw, int line_no, int& map, int& metati
     if (spec.shape == Shape::kFlat && (spec.height != 0.0f || spec.facing != Facing::kAuto)) {
         error = std::format("line {}: a flat picture has no height or facing — did you mean "
                             "upright?", line_no);
+        return false;
+    }
+    if (spec.shape == Shape::kFlat && !spec.ground.empty()) {
+        error = std::format("line {}: a flat picture's ground IS its art — use art=, not ground=",
+                            line_no);
         return false;
     }
     if (spec.shape == Shape::kHidden && !spec.art.empty()) {
@@ -266,7 +274,10 @@ const ShapeSpec* ShapeTable::find(int map, int metatile) const {
 
 std::vector<std::string> ShapeTable::art_names() const {
     std::set<std::string> unique;
-    for (const auto& [key, spec] : entries_) if (!spec.art.empty()) unique.insert(spec.art);
+    for (const auto& [key, spec] : entries_) {
+        if (!spec.art.empty()) unique.insert(spec.art);
+        if (!spec.ground.empty()) unique.insert(spec.ground);
+    }
     return {unique.begin(), unique.end()};
 }
 

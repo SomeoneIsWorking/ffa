@@ -79,6 +79,12 @@ struct ShapeSpec {
     // reported and the object falls back to the game's tiles, so a typo cannot quietly blank it.
     std::string art;
 
+    // The artwork for the GROUND this cell stands on. A standing object still has floor underneath
+    // it, and without this that floor stays a Game Boy tile — which showed as a square of pixel art
+    // around the base of every hand-drawn object. Flat cells use `art` for their ground and ignore
+    // this.
+    std::string ground;
+
     std::string note;   // the authoring note, echoed in diagnostics so a bad entry is findable
     int line = 0;       // where in the file it was authored
 };

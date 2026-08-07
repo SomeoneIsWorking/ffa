@@ -719,9 +719,17 @@ void report_tuning(const ffa::game::Snapshot& snap, const ffa::world::RomData& w
     }
 }
 
+// Where the hand-designed artwork lives: beside the placement file that names it.
+std::filesystem::path art_dir_for(const ffa::world::ShapeTable& shapes, const fs::path& exe) {
+    if (shapes.loaded()) return shapes.path().parent_path() / "art";
+    if (const char* env = std::getenv("FFA_SHAPES")) return fs::path(env).parent_path() / "art";
+    std::error_code ec;
+    return fs::absolute(exe, ec).parent_path() / "data" / "diorama" / "art";
+}
+
 Scene build_scene(const ffa::gb::Machine& machine, const ffa::game::StateView& view,
                   const ffa::world::RomData& world_rom, const ffa::world::ShapeTable& shapes,
-                  const ffa::render::Look& look) {
+                  const ffa::world::ArtAtlas& assets, const ffa::render::Look& look) {
     Scene s;
     const auto snap = view.sample(machine);
     s.room = snap.room;
@@ -858,6 +866,7 @@ Scene build_scene(const ffa::gb::Machine& machine, const ffa::game::StateView& v
                                               look.contact_shadows);
     s.mesh = ffa::world::build_room_mesh(snap.room.tiles, world_rom.metatiles(snap.room.map),
                                         art, shapes.loaded() ? &shapes : nullptr, snap.room.map,
+                                        assets.empty() ? nullptr : &assets,
                                         look.ambient_occlusion);
     return s;
 }
@@ -1095,7 +1104,12 @@ int main(int argc, char** argv) {
         }
         ffa::world::ShapeTable shapes;
         find_shape_table(opts.argv0, shapes);
-        const Scene scene = build_scene(machine, view, world_rom, shapes, opts.look);
+        ffa::world::ArtAtlas assets;
+        std::string art_err;
+        if (!assets.load(art_dir_for(shapes, opts.argv0), shapes.art_names(), art_err)) {
+            lucent::error("render", "{}", art_err);
+        }
+        const Scene scene = build_scene(machine, view, world_rom, shapes, assets, opts.look);
         if (opts.tune) report_tuning(snap, world_rom, shapes, scene.mesh);
         if (opts.diorama.empty()) return 0;
 
@@ -1104,6 +1118,7 @@ int main(int argc, char** argv) {
         if (!diorama.init(nullptr, kW, kH, err)) { lucent::error("render", "{}", err); return 1; }
         diorama.set_mesh(scene.mesh, scene.tile_atlas, scene.palette_rgb);
         diorama.set_sprites(scene.sprites, scene.atlas, scene.obj_palette_rgb);
+        diorama.set_art(scene.mesh, assets.pixels(), assets.width(), assets.height());
         if (!diorama.render(opts.camera, opts.look, opts.grade, err)) {
             lucent::error("render", "{}", err);
             return 1;
@@ -1117,12 +1132,13 @@ int main(int argc, char** argv) {
         report_picture_named("diorama", diorama.pixels());
         lucent::info("render",
                      "diorama of map ${:02x} room ({},{}) -> {}  ({} of {} cells authored, {} "
-                     "lying flat unauthored, {} standing object(s), {} asked for hand-designed "
-                     "art; {} sprite quads)",
+                     "lying flat unauthored, {} standing object(s), {} of {} drawn from "
+                     "hand-designed art; {} sprite quads)",
                      scene.room.map, scene.room.x, scene.room.y, opts.diorama.string(),
                      scene.mesh.authored_cells, ffa::world::kRoomW * ffa::world::kRoomH,
                      scene.mesh.unauthored_cells, scene.mesh.standing_objects,
-                     scene.mesh.authored_art_requests, scene.sprites.quads);
+                     scene.mesh.authored_art_drawn, scene.mesh.authored_art_requests,
+                     scene.sprites.quads);
     }
 
     if (!opts.dump_palettes.empty()) {
@@ -1230,6 +1246,12 @@ int main(int argc, char** argv) {
         // changes: save the file and the next frame shows the new shapes without a restart.
         ffa::world::ShapeTable shapes;
         find_shape_table(opts.argv0, shapes);
+        ffa::world::ArtAtlas assets;
+        std::string art_err;
+        const auto art_dir = art_dir_for(shapes, opts.argv0);
+        if (!assets.load(art_dir, shapes.art_names(), art_err)) {
+            lucent::error("render", "{}", art_err);
+        }
         bool live_ready = false;
         if (have_syms && live_view.bind(syms, err) && world_rom.load(roms.base.data, err)) {
             constexpr int kW = 1280, kH = 960;
@@ -1237,14 +1259,21 @@ int main(int argc, char** argv) {
                 live_ready = true;
                 win.set_alt_view([&](int& w, int& h) -> std::span<const std::uint32_t> {
                     if (shapes.reload_if_changed()) {
-                        lucent::info("render", "shape table reloaded — {} entries",
+                        lucent::info("render", "placement table reloaded — {} entries",
                                      shapes.entry_count());
                     }
-                    const Scene scene = build_scene(machine, live_view, world_rom, shapes,
+                    // Artwork reloads on the same edit-look-edit loop as the placements, so a
+                    // redrawn asset appears without a restart.
+                    if (assets.reload_if_changed(shapes.art_names())) {
+                        lucent::info("render", "art assets reloaded — {} resolved",
+                                     assets.resolved());
+                    }
+                    const Scene scene = build_scene(machine, live_view, world_rom, shapes, assets,
                                                     opts.look);
                     if (scene.mesh.vertices.empty()) return {};
                     live.set_mesh(scene.mesh, scene.tile_atlas, scene.palette_rgb);
                     live.set_sprites(scene.sprites, scene.atlas, scene.obj_palette_rgb);
+                    live.set_art(scene.mesh, assets.pixels(), assets.width(), assets.height());
                     std::string e;
                     if (!live.render(opts.camera, opts.look, opts.grade, e)) return {};
                     w = live.width();
