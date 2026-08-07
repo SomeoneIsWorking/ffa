@@ -72,19 +72,35 @@
 *  $55 flat            # bottom-right corner
 
 # ── map $03 — the house interiors ───────────────────────────────────────────────────────────────
-03 $06 upright group=wall-top     # top-left corner
-03 $28 upright group=wall-top     # top wall
-03 $00 flat                       # tiled floor
-03 $38 flat                       # the mat the bed stands on — walkable, so it stays on the ground
+# Hand-designed artwork in the DMG's OWN four-shade ramp (tools/art/draw.py). Full-colour art in a
+# monochrome room would look far worse than the game's tiles; drawn in the room's own shades it
+# belongs to it. The $04/$05/$10/$15/$40/$45 wall pieces are wildcards elsewhere, so this map
+# restates them to attach its artwork.
+03 $06 upright group=wall-top art=house-wall     # top-left corner
+03 $28 upright group=wall-top art=house-wall     # top wall
+03 $04 upright group=wall-top art=house-wall
+03 $05 upright group=wall-top art=house-wall
+03 $10 upright face=x+ group=wall-left  art=house-wall
+03 $40 upright face=x+ group=wall-left  art=house-wall
+03 $15 upright face=x- group=wall-right art=house-wall
+03 $45 upright face=x- group=wall-right art=house-wall
+03 $50 flat art=house-wall-top
+03 $51 flat art=house-wall-top
+03 $54 flat art=house-wall-top
+03 $55 flat art=house-wall-top
+03 $52 flat art=house-floor       # the doorway reads as floor from above
+03 $53 flat art=house-floor
+03 $00 flat art=house-floor       # tiled floor
+03 $38 flat art=house-floor       # the mat the bed stands on — walkable, so it stays on the ground
 # The bed. Its head blocks the player and its foot does not, so the ROM splits one piece of
 # furniture across two classes; naming both `bed` is what makes them one object again. It runs
 # front-to-back, which `auto` would read as a side-on wall, so its facing is stated.
-03 $0f upright face=camera group=bed h=0.70   # bed, head
-03 $1f upright face=camera group=bed h=0.70   # bed, foot
-03 $1a upright h=0.62 group=pots   # the pair of pots
-03 $1d upright h=0.62              # stool
-03 $0d upright h=0.62              # stool
-03 $16 upright h=0.55              # small floor object
+03 $0f upright face=camera group=bed art=house-bed ground=house-floor   # bed, head
+03 $1f upright face=camera group=bed art=house-bed ground=house-floor   # bed, foot
+03 $1a upright group=pots art=house-pot   ground=house-floor   # the pair of pots
+03 $1d upright art=house-stool ground=house-floor              # stool
+03 $0d upright art=house-stool ground=house-floor              # stool
+03 $16 upright art=house-pot   ground=house-floor              # small floor object
 
 # ── map $0d — the caves ─────────────────────────────────────────────────────────────────────────
 # Hand-designed artwork, drawn for this camera (tools/art/draw.py). Only the COLOUR version gets

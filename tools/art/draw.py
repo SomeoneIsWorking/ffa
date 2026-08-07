@@ -254,10 +254,16 @@ def cave_boulder(variants=3):
                 base = shade(ROCK, (lit - 0.44) * 1.30)
                 # Faceted, and the facets are shaded by their own lean so they read as planes.
                 fid, fdx, fdy, crack = cellular(x + ox, y, seed, facet)
-                base = shade(base, (key_light(fdx * 1.6, fdy * 1.6) - 0.5) * 0.52
-                                   + ((fid & 0xFF) / 255.0 - 0.5) * 0.22)
-                if crack < 0.32:
-                    base = shade(base, -0.58 * (1.0 - crack / 0.32))
+                # Wider per-facet spread and a harder crack: the facets should read as distinct
+                # planes of stone, and a soft gradient between them just looks like blurred noise.
+                base = shade(base, (key_light(fdx * 1.7, fdy * 1.7) - 0.5) * 0.74
+                                   + ((fid & 0xFF) / 255.0 - 0.5) * 0.30)
+                if crack < 0.26:
+                    base = shade(base, -0.70 * (1.0 - crack / 0.26) ** 0.6)
+                # The shaded side. A rock lit from the upper left has a genuinely dark lower right,
+                # and without it the form reads as evenly lit and therefore flat.
+                away = max(0.0, (nx * 0.55 + ny * 0.78))
+                base = shade(base, -0.34 * away ** 1.2)
                 # The rock darkens into the ground instead of ending on a ruled line, which is what
                 # makes it sit rather than stand cut out.
                 foot = (y - h * 0.74) / (h * 0.26)
@@ -342,11 +348,201 @@ def cave_wall_top(cells=4):
     c = Canvas(w, h)
     for y in range(h):
         for x in range(w):
-            col = rock_surface(x, y, 91, 15.0)
-            # A horizontal surface catches more light than a vertical one.
-            col = shade(col, 0.16)
+            # Same stone and the same break-up scale as `cave-wall`, so the top of the wall and its
+            # face read as one material. An earlier version used a different scale and lifted the
+            # tone by 0.16, which made the near wall look like a different rock from the far one.
+            col = rock_surface(x, y, 91, 17.0)
+            # A horizontal surface catches a little more light than a vertical one — a little.
+            col = shade(col, 0.05)
             c.put(x, y, opaque(col))
     return c
+
+
+# ── the house set (map $03) ─────────────────────────────────────────────────────────────────────
+# The DMG rooms are monochrome: the hardware maps four shades through BGP and the renderer turns
+# them into a pale yellow-green ramp. Full-colour artwork in one of these rooms would look far worse
+# than the game's own tiles, so this set is drawn in the SAME ramp — it belongs to the room rather
+# than sitting on top of it. The shades below are the four the renderer actually produces.
+DMG = [(240, 255, 219), (168, 179, 153), (96, 102, 88), (24, 26, 22)]
+
+
+def dmg(t):
+    """A tone along the DMG ramp. t = 0 is the lightest shade, 1 the darkest.
+
+    Continuous rather than snapped to the four steps: the artwork is drawn at 4x the game's
+    resolution, so it can carry gradients the hardware never could while staying in the same
+    colours the room is already using.
+    """
+    t = max(0.0, min(0.999, t)) * 3.0
+    i = int(t)
+    f = t - i
+    a, b = DMG[i], DMG[min(3, i + 1)]
+    return (int(a[0] + (b[0] - a[0]) * f), int(a[1] + (b[1] - a[1]) * f),
+            int(a[2] + (b[2] - a[2]) * f))
+
+
+def house_wall(cells=6):
+    """An interior wall: courses of dressed stone, seen face-on, with mortar between them."""
+    w, h = CELL * cells, int(CELL * 1.75)
+    c = Canvas(w, h)
+    course = h // 5                       # five courses up the wall
+    for y in range(h):
+        for x in range(w):
+            row = y // course
+            # Alternate courses are offset by half a block, as coursed stone is laid.
+            off = (row % 2) * (CELL * 0.5)
+            bx = (x + off) % (CELL * 0.92)
+            by = y % course
+            # Mortar: the recess between blocks, darkest at the top edge where it is in shadow.
+            edge = min(bx / 3.0, (CELL * 0.92 - bx) / 3.0, by / 3.0, (course - by) / 3.0)
+            block = fbm(x + row * 37, y, 41, 9.0)
+            depth = y / h
+            t = 0.30 + (1.0 - block) * 0.18 + depth * 0.34
+            if edge < 1.0:
+                t += 0.30 * (1.0 - edge)          # into the mortar
+            elif by < course * 0.16:
+                t -= 0.14                          # the lit top lip of each block
+            c.put(x, y, opaque(dmg(t)))
+    return c
+
+
+def house_wall_top(cells=4):
+    """The top of an interior wall, seen from above — the near wall of the room."""
+    w = h = CELL * cells
+    c = Canvas(w, h)
+    for y in range(h):
+        for x in range(w):
+            bx, by = x % int(CELL * 0.92), y % int(CELL * 0.62)
+            edge = min(bx / 3.0, (CELL * 0.92 - bx) / 3.0, by / 3.0, (CELL * 0.62 - by) / 3.0)
+            t = 0.26 + (1.0 - fbm(x, y, 43, 9.0)) * 0.16
+            if edge < 1.0:
+                t += 0.34 * (1.0 - edge)
+            c.put(x, y, opaque(dmg(t)))
+    return c
+
+
+def house_floor(cells=4):
+    """The tiled floor of a house: square flags with a worn quatrefoil motif, seen from above."""
+    w = h = CELL * cells
+    c = Canvas(w, h)
+    flag = CELL // 2                       # two flags per cell, as the game's own tile has
+    for y in range(h):
+        for x in range(w):
+            fx, fy = x % flag, y % flag
+            t = 0.06 + fbm(x, y, 47, 11.0) * 0.10
+            # The grout between flags.
+            edge = min(fx, flag - 1 - fx, fy, flag - 1 - fy)
+            if edge < 2:
+                t += 0.30 - edge * 0.10
+            else:
+                # A four-lobed motif in the middle of each flag, worn and faint.
+                u, v = (fx / flag - 0.5) * 2, (fy / flag - 0.5) * 2
+                r = math.hypot(u, v)
+                lobe = abs(math.cos(math.atan2(v, u) * 2))
+                if abs(r - 0.52 - lobe * 0.16) < 0.13:
+                    t += 0.16
+            c.put(x, y, opaque(dmg(t)))
+    return c
+
+
+def house_bed():
+    """A bed seen face-on: headboard, pillow, blanket and a shaded recess beneath.
+
+    Drawn with more separation between its parts than the game's own tile has. At this size the bed
+    is a small object in a large room, and pillow-against-blanket needs a real tonal step or the
+    whole thing reads as one pale rectangle.
+    """
+    w, h = CELL, int(CELL * 1.55)
+    c = Canvas(w, h)
+    for y in range(h):
+        for x in range(w):
+            u, v = x / w, y / h
+            if u < 0.06 or u > 0.94:
+                continue
+            if v < 0.10:
+                continue
+            if v < 0.30:                       # headboard: the darkest part, so it reads first
+                t = 0.62 + (v - 0.10) * 0.6 + fbm(x, y, 51, 7.0) * 0.10
+                if v < 0.145:
+                    t -= 0.34                  # its lit top edge
+            elif v < 0.46:                     # pillow: the lightest, against the dark headboard
+                t = 0.04 + abs(u - 0.5) * 0.42 + (v - 0.30) * 0.5
+                if v > 0.43:
+                    t += 0.34                  # the shadow it casts on the blanket
+            elif v < 0.84:                     # blanket, with folds
+                fold = abs(math.sin((u + fbm(x, y, 53, 14.0) * 0.3) * 7.0))
+                t = 0.30 + fold * 0.30 + (v - 0.46) * 0.42
+            else:                              # the shadow under the frame
+                t = 0.86 + (v - 0.84) * 0.7
+            c.put(x, y, opaque(dmg(t)))
+    return c
+
+
+def house_pot():
+    """A round storage jar: wide belly, narrow neck, banded."""
+    w, h = CELL, int(CELL * 1.30)
+    c = Canvas(w, h)
+    for y in range(h):
+        for x in range(w):
+            v = y / h
+            if v < 0.14:
+                continue
+            # The profile: neck, shoulder, belly, foot.
+            if v < 0.26:
+                half = 0.20 + (v - 0.14) * 1.1
+            elif v < 0.66:
+                half = 0.33 + math.sin((v - 0.26) / 0.40 * math.pi) * 0.14
+            else:
+                half = 0.47 - (v - 0.66) * 0.62
+            u = x / w - 0.5
+            if abs(u) > half:
+                continue
+            # Round the form: lit on the upper left, dark toward the right edge.
+            n = u / max(half, 0.001)
+            t = 0.20 + (n * 0.5 + 0.5) * 0.52 + v * 0.14
+            t -= 0.14 * math.sqrt(max(0.0, 1.0 - n * n))
+            # Decorative bands, as the game's own pots have.
+            if abs(v - 0.38) < 0.030 or abs(v - 0.56) < 0.030:
+                t += 0.22
+            if v > 0.93:
+                t += 0.30                       # contact shadow at the foot
+            c.put(x, y, opaque(dmg(t)))
+    return c
+
+
+def house_stool():
+    """A low round stool: a seat with visible thickness, on two splayed legs.
+
+    Narrower than a full cell. At full width three stools standing in a row ran together into one
+    bar with a comb of legs under it — an object needs floor visible either side of it to read as an
+    object at all.
+    """
+    w, h = CELL, int(CELL * 1.05)
+    c = Canvas(w, h)
+    half = 0.30                                  # of the cell, so stools do not touch
+    for y in range(h):
+        for x in range(w):
+            u, v = x / w - 0.5, y / h
+            if v < 0.30:
+                continue
+            if v < 0.44:                         # the seat's top, seen slightly from above
+                if abs(u) > half:
+                    continue
+                n = u / half
+                t = 0.16 + (n * 0.5 + 0.5) * 0.30 - 0.10 * math.sqrt(max(0.0, 1 - n * n))
+            elif v < 0.56:                       # its edge: the thickness that makes it a solid
+                if abs(u) > half:
+                    continue
+                t = 0.52 + (u / half * 0.5 + 0.5) * 0.22
+            else:                                # two splayed legs
+                spread = 0.16 + (v - 0.56) * 0.26
+                leg = min(abs(u + spread), abs(u - spread))
+                if leg > 0.055:
+                    continue
+                t = 0.50 + (v - 0.56) * 0.55 + leg * 2.2
+            c.put(x, y, opaque(dmg(t)))
+    return c
+
 
 
 ASSETS = {
@@ -355,6 +551,12 @@ ASSETS = {
     "cave-wall": cave_wall,
     "cave-boulder": cave_boulder,
     "cave-plant": cave_plant,
+    "house-wall": house_wall,
+    "house-wall-top": house_wall_top,
+    "house-floor": house_floor,
+    "house-bed": house_bed,
+    "house-pot": house_pot,
+    "house-stool": house_stool,
 }
 
 
