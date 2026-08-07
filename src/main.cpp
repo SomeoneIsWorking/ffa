@@ -296,6 +296,25 @@ int run_selftest(const Options& o) {
     check(!syms.load("/nonexistent/rom.sym", err), "a missing symbol file fails");
     check(!err.empty(), "the symbol failure explains how to produce the file");
 
+    // The PNG reader decodes files other programs wrote, so it gets a case it MUST decode right:
+    // a dynamic-Huffman image cycling every scanline filter, checked pixel by pixel. A decoder is
+    // exactly the kind of component that fails silently — wrong artwork looks like bad artwork.
+    std::string png_err;
+    check(ffa::png_selftest(png_err), "the PNG reader decodes a known image exactly");
+    if (!png_err.empty()) lucent::error("selftest", "  {}", png_err);
+
+    // The authored placement parser must reject what it cannot represent, not skip it.
+    {
+        int map = 0, mt = 0;
+        ffa::world::ShapeSpec spec;
+        std::string e;
+        check(ffa::world::parse_shape_line("0d $2c upright group=rock", 1, map, mt, spec, e) &&
+                  spec.shape == ffa::world::Shape::kUpright && spec.group == "rock",
+              "a well-formed placement line parses");
+        check(!ffa::world::parse_shape_line("0d $2c uprght", 2, map, mt, spec, e),
+              "a misspelt placement is rejected rather than silently dropped");
+    }
+
     lucent::info("selftest", "{} check(s) run, {} failed", checks, failures);
     return failures == 0 ? 0 : 1;
 }
