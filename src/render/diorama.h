@@ -27,6 +27,29 @@ namespace ffa::render {
 inline constexpr int kBgAtlasW = 128;
 inline constexpr int kBgAtlasH = 256;
 
+// Everything the renderer adds on top of the game's own pixels, as named scalars so a frame can be
+// reproduced and each one tuned on its own. All of them start at zero: effects hide defects, so the
+// raw geometry has to be right before any of this goes back on. `--fx` switches them.
+struct Look {
+    float ambient_occlusion = 0.0f;  // corner darkening baked into the mesh, 0..1
+    float directional = 0.0f;        // how much the key light shapes faces, 0..1
+    float fog = 0.0f;                // aerial perspective toward the far side, 0..1
+    bool contact_shadows = false;    // an ellipse on the floor under each character
+};
+
+// The HD-2D grade. Off by default in no sense — it is what the look IS — but every knob is named
+// so a frame can be reproduced, and `enabled` turns the whole pass off for verification against
+// the raw render.
+struct Grade {
+    bool enabled = false;   // off until the geometry itself is right — effects hide defects
+    float focus_centre = 0.56f;   // screen Y the diorama is sharp at, 0 top .. 1 bottom
+    float focus_half = 0.20f;     // half-height of the in-focus band
+    float blur_radius = 2.6f;     // pixels, at full defocus
+    float bloom = 0.30f;
+    float bloom_threshold = 0.62f;
+    float vignette = 0.42f;
+};
+
 struct Camera {
     // An HD-2D camera: high, tilted down, looking at the middle of the room. Not a top-down view —
     // the tilt is what makes extruded geometry read as a diorama.
@@ -58,7 +81,10 @@ class Diorama {
                      std::span<const float> obj_palette_rgb);
 
     // Renders one frame. With a window, presents to it; otherwise renders offscreen.
-    bool render(const Camera& camera, std::string& error);
+    bool render(const Camera& camera, std::string& error) {
+        return render(camera, Look{}, Grade{}, error);
+    }
+    bool render(const Camera& camera, const Look& look, const Grade& grade, std::string& error);
 
     // The last rendered frame as RGBA8888, for headless verification. Empty if nothing was drawn.
     std::span<const std::uint32_t> pixels() const { return readback_; }
@@ -69,6 +95,7 @@ class Diorama {
  private:
     bool create_pipeline(std::string& error);
     bool create_sprite_pipeline(std::string& error);
+    bool create_post_pipeline(std::string& error);
     bool read_back(std::string& error);
 
     SDL_GPUDevice* device_ = nullptr;
@@ -82,7 +109,10 @@ class Diorama {
     float palette_[32 * 4]{};
     float obj_palette_[32 * 4]{};
     SDL_GPUSampler* sampler_ = nullptr;
+    SDL_GPUSampler* sampler_linear_ = nullptr;   // for the post pass, which must interpolate
     std::uint32_t sprite_vertex_count_ = 0;
+    SDL_GPUGraphicsPipeline* post_pipeline_ = nullptr;
+    SDL_GPUTexture* scene_target_ = nullptr;
     SDL_GPUTexture* colour_target_ = nullptr;
     SDL_GPUTexture* depth_target_ = nullptr;
     int width_ = 0, height_ = 0;

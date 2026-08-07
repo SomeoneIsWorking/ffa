@@ -7,6 +7,7 @@
 
 #include <algorithm>
 #include <cstdlib>
+#include <cstdio>
 #include <filesystem>
 #include <fstream>
 #include <format>
@@ -69,9 +70,14 @@ struct Options {
     int scale = 4;
     bool no_vsync = false;
     bool start_diorama = false;
+    ffa::render::Look look{};        // all effects off by default — see --fx
+    ffa::render::Grade grade{};
+    ffa::render::Camera camera{};
     std::vector<ScriptedPress> presses;  // --press BUTTON@FRAME[:HOLD]
     bool selftest = false;
+    bool tune = false;    // print the room's cells and their authored/derived shapes, then stop
     bool help = false;
+    fs::path argv0;   // where the binary was run from, for finding repo data next to the source
 };
 
 void print_usage() {
@@ -95,6 +101,11 @@ usage: ffa [options]
   --cgb                 run as a CGB even for the base ROM (isolates CGB problems)
   --dump-palettes <p>   write the CGB palette RAM as text (needs --dx)
   --diorama <path>      render the current room as a 3D diorama to a PNG
+  --tune                print this room's cells, what the ROM says about each,
+                        and the authored shape or a line to author one with
+                        (data/diorama/shapes.txt; FFA_SHAPES overrides. The file
+                        is re-read whenever it changes, so the window updates
+                        while you edit it.)
   --probe-collision <p> log the player's room + tile position every settled frame,
                         for testing the collision rule against thousands of samples
   --harvest <path>      record every distinct room visited (map, coords, 80 metatiles,
@@ -106,6 +117,14 @@ usage: ffa [options]
   --scale <n>           window scale (default 4)
   --no-vsync            do not wait for vsync
   --view 2d|diorama     which view to start in (TAB switches at any time)
+  --camera p,d,f        camera pitch degrees, distance, field of view
+                        (default 52,15.4,40; --camera 90,60,10 is near top-down,
+                        which is what the diorama can be compared to the game with)
+  --fx <list>           renderer effects, comma separated, each optionally =VALUE:
+                        ao, light, fog (0..1), shadows, post (on/off).
+                        'none' (the default) draws the raw geometry with the game's
+                        own colours and nothing added; 'all' turns everything on at
+                        its tuned value. e.g. --fx ao=0.3,light=0.8,shadows
   --load-sav <path>     load a battery save (.sav) — interchangeable with other emulators
   --save-sav <path>     write the battery save after the run
   --load-state <path>   load a SameBoy save state (whole machine; not portable)
@@ -143,6 +162,7 @@ std::optional<ffa::gb::Button> button_from_name(std::string_view name) {
 }
 
 bool parse_args(int argc, char** argv, Options& o) {
+    if (argc > 0 && argv[0]) o.argv0 = argv[0];
     for (int i = 1; i < argc; ++i) {
         const std::string_view a = argv[i];
         auto next = [&](const char* what) -> const char* {
@@ -170,6 +190,46 @@ bool parse_args(int argc, char** argv, Options& o) {
         else if (a == "--dump-palettes") { const char* v = next("--dump-palettes"); if (!v) return false; o.dump_palettes = v; }
         else if (a == "--dump-oam") { const char* v = next("--dump-oam"); if (!v) return false; o.dump_oam = v; }
         else if (a == "--dump-vram") { const char* v = next("--dump-vram"); if (!v) return false; o.dump_vram = v; }
+        else if (a == "--camera") {
+            const char* v = next("--camera"); if (!v) return false;
+            if (std::sscanf(v, "%f,%f,%f", &o.camera.pitch_degrees, &o.camera.distance,
+                            &o.camera.fov_degrees) != 3) {
+                lucent::error("boot", "--camera wants pitch,distance,fov — got '{}'", v);
+                return false;
+            }
+        }
+        else if (a == "--fx") {
+            const char* v = next("--fx"); if (!v) return false;
+            std::string_view list{v};
+            if (list == "all") {
+                o.look = {0.34f, 1.0f, 1.0f, true};
+                o.grade.enabled = true;
+            } else if (list != "none") {
+                while (!list.empty()) {
+                    const auto comma = list.find(',');
+                    std::string_view item = list.substr(0, comma);
+                    list = comma == std::string_view::npos ? std::string_view{}
+                                                           : list.substr(comma + 1);
+                    const auto eq = item.find('=');
+                    const std::string_view name = item.substr(0, eq);
+                    const float value =
+                        eq == std::string_view::npos
+                            ? 1.0f
+                            : std::strtof(std::string(item.substr(eq + 1)).c_str(), nullptr);
+                    if (name == "ao") o.look.ambient_occlusion = value;
+                    else if (name == "light") o.look.directional = value;
+                    else if (name == "fog") o.look.fog = value;
+                    else if (name == "shadows") o.look.contact_shadows = value != 0.0f;
+                    else if (name == "post") o.grade.enabled = value != 0.0f;
+                    else {
+                        // A typo must not silently become "effect off" — that reads as a tuned
+                        // choice in the resulting picture.
+                        lucent::error("boot", "--fx: unknown effect '{}'", name);
+                        return false;
+                    }
+                }
+            }
+        }
         else if (a == "--dump-wram") { const char* v = next("--dump-wram"); if (!v) return false; o.dump_wram = v; }
         else if (a == "--dump-every") { const char* v = next("--dump-every"); if (!v) return false; o.dump_every = std::atoi(v); o.dump_state = true; }
         else if (a == "--record") { const char* v = next("--record"); if (!v) return false; o.record = v; }
@@ -209,6 +269,7 @@ bool parse_args(int argc, char** argv, Options& o) {
             o.presses.push_back({frame, frame + hold, *btn});
         }
         else if (a == "--selftest") { o.selftest = true; }
+        else if (a == "--tune") { o.tune = true; o.headless = true; }
         else if (a == "-h" || a == "--help") { o.help = true; }
         else {
             lucent::error("boot", "unknown option: {}", a);
@@ -540,8 +601,108 @@ void gbc_correct(int r5, int g5, int b5, float out[3]) {
     for (int i = 0; i < 3; ++i) out[i] = std::clamp(out[i], 0.0f, 1.0f);
 }
 
+// Finds the hand-authored shape table. It is repo data, not generated and not game content, so it
+// travels with the source — but the binary can be run from anywhere, so the search walks up from
+// both the working directory and the executable. Every candidate is reported with its outcome: a
+// diorama that silently found no table renders the old two-level guess and looks like a bug in the
+// geometry rather than a missing file.
+bool find_shape_table(const fs::path& exe, ffa::world::ShapeTable& out) {
+    constexpr const char* kRelative = "data/diorama/shapes.txt";
+    std::vector<fs::path> candidates;
+    if (const char* env = std::getenv("FFA_SHAPES")) candidates.emplace_back(env);
+    std::error_code ec;
+    for (fs::path dir = fs::current_path(ec); !dir.empty(); dir = dir.parent_path()) {
+        candidates.push_back(dir / kRelative);
+        if (dir == dir.parent_path()) break;
+    }
+    for (fs::path dir = fs::absolute(exe, ec).parent_path(); !dir.empty();
+         dir = dir.parent_path()) {
+        candidates.push_back(dir / kRelative);
+        if (dir == dir.parent_path()) break;
+    }
+
+    for (const auto& path : candidates) {
+        if (!fs::exists(path, ec)) {
+            lucent::debug("render", "  shape table not at {}", path.string());
+            continue;
+        }
+        std::string error;
+        if (out.load(path, error)) return true;
+        // Found but unreadable is a hard failure worth shouting about, not a reason to keep
+        // looking: the author edited THIS file and needs to know it did not parse.
+        lucent::error("render", "{}", error);
+        return false;
+    }
+    lucent::warn("render",
+                 "no authored shape table found ({} candidate paths tried, set FFA_SHAPES to point "
+                 "at one) — EVERY cell will fall back to the ROM's two passability bits",
+                 candidates.size());
+    return false;
+}
+
+// The hand-authoring instrument: what every cell of the current room IS, so a shape can be written
+// for it. Prints the room as a grid of metatile indices, then one row per DISTINCT metatile with
+// the ROM's passability, how many cells it covers, and either the authored shape or the word
+// DERIVED and a ready-to-paste line to author it with.
+//
+// Authoring without this means reading hex out of a harvest file and guessing which blob in the
+// render it is. The grid is laid out exactly as the room is drawn, so a cell in the picture can be
+// found in the grid by eye.
+void report_tuning(const ffa::game::Snapshot& snap, const ffa::world::RomData& world_rom,
+                   const ffa::world::ShapeTable& shapes, const ffa::world::RoomMesh& mesh) {
+    const int map = snap.room.map;
+    const auto metatiles = world_rom.metatiles(map);
+    lucent::info("tune", "map ${:02x} room ({},{}) — {} metatiles defined for this map", map,
+                 snap.room.x, snap.room.y, metatiles.size());
+
+    for (int cy = 0; cy < ffa::world::kRoomH; ++cy) {
+        lucent::Line row;
+        row.add("  ");
+        for (int cx = 0; cx < ffa::world::kRoomW; ++cx) {
+            const auto& cell = mesh.cells[cy * ffa::world::kRoomW + cx];
+            // A trailing '*' marks a cell still guessed from passability, so the unauthored parts
+            // of the room are visible as a shape in the grid rather than as a count.
+            row.add("{:02x}{} ", cell.metatile, cell.authored ? ' ' : '*');
+        }
+        row.flush(lucent::Level::Info, "tune");
+    }
+
+    struct Seen { int count = 0; };
+    std::map<std::uint8_t, Seen> distinct;
+    for (const auto& cell : mesh.cells) ++distinct[cell.metatile].count;
+
+    lucent::info("tune", "{} distinct metatile(s) in this room:", distinct.size());
+    for (const auto& [mt, seen] : distinct) {
+        std::string rom_says = "not defined by this map";
+        if (mt < metatiles.size()) {
+            const auto& m = metatiles[mt];
+            rom_says = m.walkable()    ? "walkable"
+                       : m.swimmable() ? "water"
+                       : m.low_obstacle() ? "blocks land, passes air (furniture-like)"
+                                          : "blocks land AND air (wall-like)";
+        }
+        if (const auto* spec = shapes.loaded() ? shapes.find(map, mt) : nullptr) {
+            lucent::info("tune", "  ${:02x} x{:<2}  {:<42}  AUTHORED {}{}{}", mt, seen.count,
+                         rom_says, ffa::world::shape_name(spec->shape),
+                         spec->group.empty() ? "" : std::format(" group={}", spec->group),
+                         spec->note.empty() ? "" : std::format("  # {}", spec->note));
+        } else {
+            // The line to paste. An instrument that reports a gap without saying how to close it
+            // makes the author transcribe hex by hand, which is where the typos come from. The
+            // suggestion is only a starting point: the ROM cannot tell a tree from a cliff, so
+            // what a blocking metatile should actually look like is a judgement about the picture.
+            lucent::info("tune",
+                         "  ${:02x} x{:<2}  {:<42}  UNAUTHORED, lying flat — start with: {:02x} "
+                         "${:02x} {}",
+                         mt, seen.count, rom_says, map, mt,
+                         (mt < metatiles.size() && metatiles[mt].walkable()) ? "flat" : "upright");
+        }
+    }
+}
+
 Scene build_scene(const ffa::gb::Machine& machine, const ffa::game::StateView& view,
-                  const ffa::world::RomData& world_rom) {
+                  const ffa::world::RomData& world_rom, const ffa::world::ShapeTable& shapes,
+                  const ffa::render::Look& look) {
     Scene s;
     const auto snap = view.sample(machine);
     s.room = snap.room;
@@ -674,8 +835,11 @@ Scene build_scene(const ffa::gb::Machine& machine, const ffa::game::StateView& v
         }
     }
 
-    s.sprites = ffa::world::build_sprite_batch(machine.oam(), (machine.peek(0xFF40) & 0x04) != 0);
-    s.mesh = ffa::world::build_room_mesh(snap.room.tiles, world_rom.metatiles(snap.room.map), art);
+    s.sprites = ffa::world::build_sprite_batch(machine.oam(), (machine.peek(0xFF40) & 0x04) != 0,
+                                              look.contact_shadows);
+    s.mesh = ffa::world::build_room_mesh(snap.room.tiles, world_rom.metatiles(snap.room.map),
+                                        art, shapes.loaded() ? &shapes : nullptr, snap.room.map,
+                                        look.ambient_occlusion);
     return s;
 }
 
@@ -896,7 +1060,7 @@ int main(int argc, char** argv) {
                      opts.harvest.string());
     }
 
-    if (!opts.diorama.empty()) {
+    if (!opts.diorama.empty() || opts.tune) {
         if (!have_syms) {
             lucent::error("render", "--diorama needs the symbol table; run ./scripts/build-rom.sh");
             return 1;
@@ -910,14 +1074,18 @@ int main(int argc, char** argv) {
             lucent::error("render", "{}", err);
             return 1;
         }
-        const Scene scene = build_scene(machine, view, world_rom);
+        ffa::world::ShapeTable shapes;
+        find_shape_table(opts.argv0, shapes);
+        const Scene scene = build_scene(machine, view, world_rom, shapes, opts.look);
+        if (opts.tune) report_tuning(snap, world_rom, shapes, scene.mesh);
+        if (opts.diorama.empty()) return 0;
 
         ffa::render::Diorama diorama;
         constexpr int kW = 960, kH = 720;
         if (!diorama.init(nullptr, kW, kH, err)) { lucent::error("render", "{}", err); return 1; }
         diorama.set_mesh(scene.mesh, scene.tile_atlas, scene.palette_rgb);
         diorama.set_sprites(scene.sprites, scene.atlas, scene.obj_palette_rgb);
-        if (!diorama.render(ffa::render::Camera{}, err)) {
+        if (!diorama.render(opts.camera, opts.look, opts.grade, err)) {
             lucent::error("render", "{}", err);
             return 1;
         }
@@ -929,12 +1097,13 @@ int main(int argc, char** argv) {
         // renderer pointed somewhere empty. Say what came out.
         report_picture_named("diorama", diorama.pixels());
         lucent::info("render",
-                     "diorama of map ${:02x} room ({},{}) -> {}  ({} of {} cells raised from the "
-                     "ROM's passability flags — two LEVELS, not per-metatile shapes; {} sprite "
-                     "quads)",
+                     "diorama of map ${:02x} room ({},{}) -> {}  ({} of {} cells authored, {} "
+                     "lying flat unauthored, {} standing object(s), {} asked for hand-designed "
+                     "art; {} sprite quads)",
                      scene.room.map, scene.room.x, scene.room.y, opts.diorama.string(),
-                     scene.mesh.classed_cells(), ffa::world::kRoomW * ffa::world::kRoomH,
-                     scene.sprites.quads);
+                     scene.mesh.authored_cells, ffa::world::kRoomW * ffa::world::kRoomH,
+                     scene.mesh.unauthored_cells, scene.mesh.standing_objects,
+                     scene.mesh.authored_art_requests, scene.sprites.quads);
     }
 
     if (!opts.dump_palettes.empty()) {
@@ -1038,18 +1207,27 @@ int main(int argc, char** argv) {
         ffa::world::RomData world_rom;
         ffa::render::Diorama live;
         ffa::game::StateView live_view;
+        // Hand-authoring is an edit-look-edit loop, so the table is re-read whenever the file
+        // changes: save the file and the next frame shows the new shapes without a restart.
+        ffa::world::ShapeTable shapes;
+        find_shape_table(opts.argv0, shapes);
         bool live_ready = false;
         if (have_syms && live_view.bind(syms, err) && world_rom.load(roms.base.data, err)) {
             constexpr int kW = 1280, kH = 960;
             if (live.init(nullptr, kW, kH, err)) {
                 live_ready = true;
                 win.set_alt_view([&](int& w, int& h) -> std::span<const std::uint32_t> {
-                    const Scene scene = build_scene(machine, live_view, world_rom);
+                    if (shapes.reload_if_changed()) {
+                        lucent::info("render", "shape table reloaded — {} entries",
+                                     shapes.entry_count());
+                    }
+                    const Scene scene = build_scene(machine, live_view, world_rom, shapes,
+                                                    opts.look);
                     if (scene.mesh.vertices.empty()) return {};
                     live.set_mesh(scene.mesh, scene.tile_atlas, scene.palette_rgb);
                     live.set_sprites(scene.sprites, scene.atlas, scene.obj_palette_rgb);
                     std::string e;
-                    if (!live.render(ffa::render::Camera{}, e)) return {};
+                    if (!live.render(opts.camera, opts.look, opts.grade, e)) return {};
                     w = live.width();
                     h = live.height();
                     return live.pixels();

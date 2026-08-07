@@ -5,6 +5,8 @@ status: holds
 created: 2026-08-06
 tags: render,vram
 depends: src/main.cpp, src/world/diorama_mesh.cpp, src/render/diorama.cpp
+reconfirmed: 2026-08-07
+verified_at: 2026-08-07 09:16:37
 ---
 
 ## Claim
@@ -18,3 +20,7 @@ Map $0d room (0,5), from a save state: ROM metatile $00 = tiles 1b 1c 1d 1e is d
 ## What would falsify it
 
 if a room is found where the BG tilemap's 2x2 tile group at (cx*2, cy*2) does not correspond to the metatile the game loaded at wRoomTiles[cy*10+cx] — e.g. any room drawn with a nonzero SCX/SCY, where the mapping is not fixed
+
+## Re-confirmed 2026-08-07
+
+Re-verified after the diorama moved to flat/standing placement: build_scene still reads tile, palette, VRAM bank and flips from the live BG tilemap (src/main.cpp), and both verified rooms render the correct artwork — map $0d room (0,5) on DX and map $03 room (0,0) on DMG, checked against the game's own frame for the same instant. The placement rewrite changed WHERE a picture is drawn, never where the picture comes from.

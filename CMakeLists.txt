@@ -63,7 +63,9 @@ set(SHADER_HEADERS)
 foreach(pair "diorama.vert:vertex:kDioramaVertSpv:diorama_vert.h"
              "diorama.frag:fragment:kDioramaFragSpv:diorama_frag.h"
              "sprite.vert:vertex:kSpriteVertSpv:sprite_vert.h"
-             "sprite.frag:fragment:kSpriteFragSpv:sprite_frag.h")
+             "sprite.frag:fragment:kSpriteFragSpv:sprite_frag.h"
+             "post.vert:vertex:kPostVertSpv:post_vert.h"
+             "post.frag:fragment:kPostFragSpv:post_frag.h")
     string(REPLACE ":" ";" parts ${pair})
     list(GET parts 0 src)
     list(GET parts 1 stage)
@@ -87,6 +89,7 @@ add_custom_target(shaders DEPENDS ${SHADER_HEADERS})
 add_library(ffa_world STATIC
     src/world/rom_data.cpp
     src/world/diorama_mesh.cpp
+    src/world/metatile_shapes.cpp
 )
 target_include_directories(ffa_world PUBLIC src)
 target_link_libraries(ffa_world PUBLIC ffa_core)

@@ -1,19 +1,26 @@
-// Turns a room into 3D geometry for the diorama.
+// Turns a room into diorama geometry.
 //
-// A room is 10x8 metatiles, each 16x16 px, and the diorama places one box per metatile so the world
-// is 10x8 units with height in the same unit. Height comes from the ROM's own passability flags:
-// walkable is flat, water is recessed, and a blocked cell is LOW or TALL depending on whether a
-// flying object may pass over it — the game's own distinction between furniture and a wall.
+// A room is 10x8 metatiles, each 16x16 px, and one metatile is one world unit. Every picture the
+// game draws is used UNMODIFIED, in one of two positions: lying flat on the ground, or standing up
+// facing the camera. Which one, and what each standing object's footprint is, comes from the
+// hand-authored placement table (world/metatile_shapes.h).
 //
-// That is two levels, not a shape. Within a level a tree and a cliff are still the same box, so
-// per-metatile heights remain the planned refinement (docs/re-frontier.md, step
-// `metatile-heights`) and the source of every height is recorded per cell.
+// Nothing is extruded and no vertical face is ever painted. A Game Boy metatile is drawn from
+// above and contains no picture of the object's side, so a box could only be finished with a
+// fabrication — top-down art stretched down a wall, or a palette gradient standing in for one.
+// Both were tried and both are inventions. Standing the picture up instead is the HD-2D convention
+// for a 2D game, and it is what the character sprites already do.
+//
+// A metatile with no authored entry lies FLAT, and those cells are COUNTED and named in the log:
+// flat is the only fallback that invents nothing, and a room that should have things standing in
+// it then looks visibly unfinished rather than quietly guessed.
 #pragma once
 
 #include <cstdint>
 #include <span>
 #include <vector>
 
+#include "world/metatile_shapes.h"
 #include "world/rom_data.h"
 
 namespace ffa::world {
@@ -26,18 +33,8 @@ struct Vertex {
     float nx, ny, nz;
     float u, v;        // into the BG tile atlas (colour INDICES, not colours)
     float palette;     // which of the 8 BG palettes this tile uses
-    float shade;       // face darkening: 1 on top faces, less on sides; also carries ambient
-                       // occlusion on floor vertices that touch a raised cell
-    // Negative on a top face, which is TEXTURED. On a side face it is the height fraction, 1 at
-    // the top edge and 0 at the base, and the face is drawn as a flat gradient between the cell
-    // palette's two darkest colours instead.
-    //
-    // Sides are not textured because a Game Boy metatile is drawn from ABOVE: it has no vertical
-    // face to sample. Painting its top-down artwork onto a wall produced meaningless diagonal
-    // streaks across the whole bottom of the frame. The gradient keeps each material's own hue —
-    // purple rock stays purple, grey stone stays grey — without inventing artwork that does not
-    // exist in the ROM.
-    float side;
+    float shade;       // darkening: ambient occlusion on the ground beside a standing object, and
+                       // a flat step on standing pictures so they do not wash into the floor
 };
 
 // What the game is actually drawing in a cell's four 8x8 quadrants.
@@ -58,45 +55,56 @@ struct CellArt {
     std::array<Sub, 4> sub{};        // top-left, top-right, bottom-left, bottom-right
 };
 
-enum class HeightSource : std::uint8_t {
-    kFloor,        // land-passable: flat
-    kWaterSurface, // water-passable but not land: slightly recessed
-    kLowObstacle,  // blocks land but not air: furniture, rocks, bushes. From the ROM's air mask.
-    kTallBlock,    // blocks land AND air: walls, trees, cliffs. From the ROM's air mask.
+// What the ROM says about a cell. It never decides the drawing — it is two bits and cannot tell a
+// tree from a cliff — but the tuning report prints it, because it is the strongest hint available
+// about what a metatile is before a human looks at the picture.
+enum class RomClass : std::uint8_t {
+    kWalkable,
+    kWater,
+    kBlocksLandOnly,     // a flying object passes over: furniture, rocks, bushes
+    kBlocksLandAndAir,   // walls, trees, cliffs
+    kUndefined,          // the map's metatile table does not define this index
 };
 
 struct CellInfo {
     std::uint8_t metatile = 0;
-    float height = 0.0f;
-    HeightSource source = HeightSource::kFloor;
+    ShapeSpec spec{};
+    int object = -1;       // which merged object this cell belongs to; ungrouped cells get their own
+    bool authored = false;
+    RomClass rom_class = RomClass::kWalkable;
 };
 
 struct RoomMesh {
     std::vector<Vertex> vertices;
     std::array<CellInfo, kRoomW * kRoomH> cells{};
 
-    // Cells whose height came from the ROM's passability flags rather than a per-metatile shape.
-    // Printed by the renderer, because two levels is still not a shape: within each level a tree
-    // and a cliff, or a table and a pot, are the same box.
-    int classed_cells() const {
-        int n = 0;
-        for (const auto& c : cells) {
-            if (c.source == HeightSource::kLowObstacle || c.source == HeightSource::kTallBlock) ++n;
-        }
-        return n;
-    }
+    // How finished this room is, reported with its denominator every time. An unauthored cell lies
+    // flat, so a room full of them looks like a floor plan rather than a diorama — which is the
+    // honest appearance for a room nobody has placed yet.
+    int authored_cells = 0;
+    int unauthored_cells = 0;
+    int standing_objects = 0;
+
+    // How many standing objects asked for hand-designed replacement art by name. Reported against
+    // how many resolved, so an authored world that expects its own art cannot quietly render the
+    // game's tiles instead.
+    int authored_art_requests = 0;
 };
 
 // Each 16x16 metatile becomes four textured 8x8 quads so the game's own artwork lands on the
 // geometry — that is what makes this a diorama rather than coloured boxes.
 //
-// `room_tiles` and `metatiles` decide SHAPE (which cells are raised); `art` decides what is drawn,
-// one entry per cell, read from the live BG tilemap. Passing fewer art entries than cells is not
-// papered over: the mesh is built flat and untextured and the renderer says so, because a diorama
-// textured from stale or absent data is indistinguishable from a working one.
+// `shapes` + `map` decide the FORM of each cell; `metatiles` is the fallback for anything not yet
+// authored; `art` decides what is drawn, one entry per cell, read from the live BG tilemap. Passing
+// fewer art entries than cells is not papered over: the mesh is built untextured and the renderer
+// says so, because a diorama textured from stale or absent data is indistinguishable from a working
+// one. A null `shapes` means nothing is authored and every cell is derived — which is reported, not
+// silently accepted.
+// `ambient_occlusion` bakes corner darkening into the vertices; 0 leaves every surface uniformly
+// lit, which is the raw geometry with no effect on top of it.
 RoomMesh build_room_mesh(std::span<const std::uint8_t> room_tiles,
-                         std::span<const Metatile> metatiles,
-                         std::span<const CellArt> art);
+                         std::span<const Metatile> metatiles, std::span<const CellArt> art,
+                         const ShapeTable* shapes, int map, float ambient_occlusion = 0.34f);
 
 // ── characters ──────────────────────────────────────────────────────────────────────────────────
 // Sprites are billboards: upright quads that face the camera, standing on the floor at the entity's
@@ -120,7 +128,8 @@ struct SpriteBatch {
 // `oam` is the guest's 160 bytes. `tall` selects 8x16 sprite mode (FFA uses it). Sprites parked
 // offscreen are skipped, and the count of those actually seen is reported so an empty batch is
 // distinguishable from a batch that was never given anything.
-SpriteBatch build_sprite_batch(std::span<const std::uint8_t> oam, bool tall);
+SpriteBatch build_sprite_batch(std::span<const std::uint8_t> oam, bool tall,
+                               bool contact_shadows = true);
 
 
 }  // namespace ffa::world

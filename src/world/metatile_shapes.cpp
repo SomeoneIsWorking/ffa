@@ -1,0 +1,273 @@
+#include "world/metatile_shapes.h"
+
+#include <charconv>
+#include <format>
+#include <fstream>
+#include <set>
+#include <sstream>
+
+#include "lucent/log.h"
+
+namespace ffa::world {
+namespace {
+
+struct NamedShape { const char* name; Shape value; };
+constexpr NamedShape kShapes[] = {
+    {"flat", Shape::kFlat},
+    {"upright", Shape::kUpright},
+    {"cross", Shape::kCross},
+    {"hidden", Shape::kHidden},
+};
+
+struct NamedFacing { const char* name; Facing value; };
+constexpr NamedFacing kFacings[] = {
+    {"auto", Facing::kAuto},
+    {"camera", Facing::kCamera},
+    {"x+", Facing::kXPlus},
+    {"x-", Facing::kXMinus},
+};
+
+// Every accepted name, for an error message. A parser that rejects a typo without saying what it
+// would have accepted just moves the guessing to the author.
+template <typename T, std::size_t N>
+std::string names_of(const T (&table)[N]) {
+    std::string s;
+    for (const auto& n : table) { if (!s.empty()) s += ", "; s += n.name; }
+    return s;
+}
+
+bool parse_hex(std::string_view t, int& out) {
+    if (!t.empty() && t.front() == '$') t.remove_prefix(1);
+    if (t.empty()) return false;
+    int v = 0;
+    const auto r = std::from_chars(t.data(), t.data() + t.size(), v, 16);
+    if (r.ec != std::errc{} || r.ptr != t.data() + t.size()) return false;
+    out = v;
+    return true;
+}
+
+bool parse_float(std::string_view t, float& out) {
+    const auto r = std::from_chars(t.data(), t.data() + t.size(), out);
+    return r.ec == std::errc{} && r.ptr == t.data() + t.size();
+}
+
+}  // namespace
+
+const char* shape_name(Shape s) {
+    for (const auto& n : kShapes) if (n.value == s) return n.name;
+    return "?";
+}
+
+const char* facing_name(Facing f) {
+    for (const auto& n : kFacings) if (n.value == f) return n.name;
+    return "?";
+}
+
+bool parse_shape_line(const std::string& raw, int line_no, int& map, int& metatile,
+                      ShapeSpec& spec, std::string& error) {
+    metatile = -1;
+    spec = ShapeSpec{};
+    spec.line = line_no;
+
+    // The note is everything after '#'. It is kept, not discarded: it is the only record of WHY a
+    // metatile was placed the way it is, and it is echoed when that entry is implicated.
+    std::string body = raw;
+    if (const auto hash = body.find('#'); hash != std::string::npos) {
+        spec.note = body.substr(hash + 1);
+        while (!spec.note.empty() && spec.note.front() == ' ') spec.note.erase(0, 1);
+        while (!spec.note.empty() && spec.note.back() == ' ') spec.note.pop_back();
+        body = body.substr(0, hash);
+    }
+
+    std::istringstream in(body);
+    std::string map_tok;
+    if (!(in >> map_tok)) return true;   // blank or comment-only: no entry, not an error
+
+    if (map_tok == "*") {
+        map = -1;
+    } else if (!parse_hex(map_tok, map) || map < 0 || map >= kMapCount) {
+        error = std::format("line {}: '{}' is not a map — want '*' or $00..${:02x}", line_no,
+                            map_tok, kMapCount - 1);
+        return false;
+    }
+
+    std::string mt_tok;
+    if (!(in >> mt_tok)) {
+        error = std::format("line {}: map given but no metatile", line_no);
+        return false;
+    }
+    if (!parse_hex(mt_tok, metatile) || metatile < 0 || metatile > 0xFF) {
+        error = std::format("line {}: '{}' is not a metatile index ($00..$ff)", line_no, mt_tok);
+        return false;
+    }
+
+    std::string shape_tok;
+    if (!(in >> shape_tok)) {
+        error = std::format("line {}: metatile ${:02x} has no placement — want one of: {}", line_no,
+                            metatile, names_of(kShapes));
+        return false;
+    }
+    bool found = false;
+    for (const auto& n : kShapes) {
+        if (shape_tok == n.name) { spec.shape = n.value; found = true; break; }
+    }
+    if (!found) {
+        error = std::format("line {}: '{}' is not a placement — want one of: {}", line_no,
+                            shape_tok, names_of(kShapes));
+        return false;
+    }
+
+    std::string kv;
+    while (in >> kv) {
+        const auto eq = kv.find('=');
+        if (eq == std::string::npos) {
+            error = std::format("line {}: '{}' is not key=value", line_no, kv);
+            return false;
+        }
+        const std::string key = kv.substr(0, eq);
+        const std::string val = kv.substr(eq + 1);
+
+        if (key == "face") {
+            bool ok = false;
+            for (const auto& n : kFacings) if (val == n.name) { spec.facing = n.value; ok = true; }
+            if (!ok) {
+                error = std::format("line {}: face='{}' — want one of: {}", line_no, val,
+                                    names_of(kFacings));
+                return false;
+            }
+            continue;
+        }
+        if (key == "group" || key == "art") {
+            if (val.empty()) {
+                error = std::format("line {}: {}= is empty — omit the key instead", line_no, key);
+                return false;
+            }
+            (key == "group" ? spec.group : spec.art) = val;
+            continue;
+        }
+        float* target = nullptr;
+        if (key == "h") target = &spec.height;
+        else if (key == "lift") target = &spec.lift;
+        else if (key == "depth") target = &spec.depth;
+        if (!target) {
+            error = std::format(
+                "line {}: unknown key '{}' — want h, lift, depth, face, group or art", line_no,
+                key);
+            return false;
+        }
+        if (!parse_float(val, *target)) {
+            error = std::format("line {}: {}='{}' is not a number", line_no, key, val);
+            return false;
+        }
+    }
+
+    if (spec.height < 0.0f) {
+        error = std::format("line {}: h={} is negative — 0 means aspect-correct", line_no,
+                            spec.height);
+        return false;
+    }
+    if (spec.depth < 0.0f || spec.depth > 1.0f) {
+        error = std::format("line {}: depth={} is outside 0..1 (back to front of the object)",
+                            line_no, spec.depth);
+        return false;
+    }
+    // A placement key that the placement ignores is nearly always a mistake about what the
+    // placement does, and silently accepting it means the author tunes a number that changes
+    // nothing and concludes the renderer is broken.
+    if (spec.shape == Shape::kFlat && (spec.height != 0.0f || spec.facing != Facing::kAuto)) {
+        error = std::format("line {}: a flat picture has no height or facing — did you mean "
+                            "upright?", line_no);
+        return false;
+    }
+    if (spec.shape == Shape::kHidden && !spec.art.empty()) {
+        error = std::format("line {}: a hidden cell draws nothing, so art= cannot apply", line_no);
+        return false;
+    }
+    return true;
+}
+
+bool ShapeTable::load(const std::filesystem::path& path, std::string& error) {
+    std::ifstream in(path);
+    if (!in) {
+        // Refuse rather than come back empty: an unreadable table and a table of zero entries are
+        // very different states, and "0 authored placements" from a missing file reads as "nothing
+        // has been authored yet" when in fact the authoring exists and was not found.
+        error = std::format("cannot read the authored placement table at {}", path.string());
+        return false;
+    }
+
+    std::map<std::pair<int, int>, ShapeSpec> parsed;
+    std::string line;
+    int line_no = 0, duplicates = 0;
+    while (std::getline(in, line)) {
+        ++line_no;
+        int map = 0, metatile = -1;
+        ShapeSpec spec;
+        if (!parse_shape_line(line, line_no, map, metatile, spec, error)) {
+            error = std::format("{}: {}", path.filename().string(), error);
+            return false;
+        }
+        if (metatile < 0) continue;
+        const auto key = std::make_pair(map, metatile);
+        if (const auto it = parsed.find(key); it != parsed.end()) {
+            // Later wins, but say so — a duplicate is nearly always an editing mistake, and a
+            // silently shadowed entry is a tuning session spent editing a line that does nothing.
+            const std::string where = map < 0 ? std::string("*") : std::format("${:02x}", map);
+            lucent::warn("world",
+                         "placement table line {} re-authors map {} metatile ${:02x} (first at "
+                         "line {}) — the later entry wins",
+                         line_no, where, metatile, it->second.line);
+            ++duplicates;
+        }
+        parsed[key] = spec;
+    }
+
+    entries_ = std::move(parsed);
+    path_ = path;
+    loaded_ = true;
+    std::error_code ec;
+    mtime_ = std::filesystem::last_write_time(path, ec);
+
+    int wildcard = 0;
+    for (const auto& [key, spec] : entries_) if (key.first < 0) ++wildcard;
+    lucent::info("world",
+                 "authored placements: {} entries from {} ({} apply to every map, {} duplicate(s))",
+                 entries_.size(), path.filename().string(), wildcard, duplicates);
+    return true;
+}
+
+bool ShapeTable::reload_if_changed() {
+    if (!loaded_) return false;
+    std::error_code ec;
+    const auto now = std::filesystem::last_write_time(path_, ec);
+    if (ec || now == mtime_) return false;
+
+    // Keep the old table if the new one does not parse. Editors write files non-atomically, so a
+    // reload can catch a half-written file; blanking the diorama on every save would make the
+    // hot-reload loop unusable exactly when it is being used.
+    const auto previous = entries_;
+    std::string error;
+    if (!load(path_, error)) {
+        lucent::error("world",
+                      "placement table reload REJECTED, keeping the previous {} entries: {}",
+                      previous.size(), error);
+        entries_ = previous;
+        mtime_ = now;   // do not retry the same broken content every frame
+        return false;
+    }
+    return true;
+}
+
+const ShapeSpec* ShapeTable::find(int map, int metatile) const {
+    if (const auto it = entries_.find({map, metatile}); it != entries_.end()) return &it->second;
+    if (const auto it = entries_.find({-1, metatile}); it != entries_.end()) return &it->second;
+    return nullptr;
+}
+
+std::vector<std::string> ShapeTable::art_names() const {
+    std::set<std::string> unique;
+    for (const auto& [key, spec] : entries_) if (!spec.art.empty()) unique.insert(spec.art);
+    return {unique.begin(), unique.end()};
+}
+
+}  // namespace ffa::world

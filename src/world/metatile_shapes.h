@@ -1,0 +1,128 @@
+// Hand-authored placement for the diorama: which of the game's pictures lie flat and which stand
+// up, and what each standing object's footprint is.
+//
+// WHY THIS FILE EXISTS. The ROM knows two things bearing on a metatile's form: whether a walking
+// object may enter it, and whether a flying one may pass over it. Two bits. A tree, a cliff and a
+// house wall all block both; a table, a pot, a bush and a boulder all block only the first. There
+// is no third bit and no shape table to recover, so the placement below is a judgement about what
+// each picture depicts — authored, on purpose, and the only part of the diorama that is.
+//
+// WHY NOTHING IS EXTRUDED. An earlier version gave each metatile a box and painted a vertical face
+// on it — the top-down art stretched down the side, or a palette gradient standing in for one. Both
+// are fabrications: a Game Boy metatile is drawn from above and simply does not contain a picture
+// of the object's side. Every knob for choosing WHICH fabrication to use (taper, gradient, face)
+// was a way of choosing how to lie, and no setting of them was right.
+//
+// So the game's pictures are used unmodified, in one of two positions: FLAT on the ground, or
+// STANDING UP. That is the HD-2D convention for a 2D game, and it is what the character sprites
+// already do. No pixel is invented anywhere.
+//
+// Authoring NEVER changes collision. The ROM's passability remains the only thing the player is
+// stopped by; this file decides what is drawn, nothing else.
+#pragma once
+
+#include <cstdint>
+#include <filesystem>
+#include <map>
+#include <string>
+#include <vector>
+
+#include "world/rom_data.h"   // kMapCount — the authored key's map range is the ROM's
+
+namespace ffa::world {
+
+enum class Shape : std::uint8_t {
+    kFlat,      // the picture lies on the ground: floor, paths, rugs, walkable decoration
+    kUpright,   // the picture stands up, unmodified: walls, rocks, trees, furniture
+    kCross,     // two upright copies at right angles, for something that must read from any angle
+    kHidden,    // nothing is drawn — the cell's picture belongs to an object standing next to it
+};
+
+// Which way a standing picture faces. A wall running left-to-right faces the camera; a wall running
+// front-to-back faces sideways, and which of its two sides is the visible one depends on which side
+// of it the room is. There is no correct default for that, so it is authored.
+enum class Facing : std::uint8_t {
+    kCamera,   // +z, where the diorama camera always sits
+    kXPlus,    // faces +x — a wall down the room's LEFT edge
+    kXMinus,   // faces -x — a wall down the room's RIGHT edge
+    kAuto,     // +z if the object is wider than it is deep, otherwise sideways away from the room
+};
+
+struct ShapeSpec {
+    Shape shape = Shape::kFlat;
+    Facing facing = Facing::kAuto;
+
+    // Height of a standing picture, in cells. 0 means aspect-correct — one cell of artwork is one
+    // cell tall, so the picture is neither stretched nor squashed. Any other value distorts it on
+    // purpose, which is sometimes what a low wall wants.
+    float height = 0.0f;
+
+    float lift = 0.0f;    // base offset, for something that hangs
+    float depth = 0.5f;   // where across the object's own depth the plane stands, 0 back .. 1 front
+
+    // WHAT THIS CELL IS PART OF, and the reason placement is object-based rather than tile-based.
+    //
+    // A metatile is 16x16 px and almost nothing in the game is 16x16. A rock formation, a bed, a
+    // counter, a stretch of wall each span several cells, and the game's own passability splits
+    // them — the foot of a bed is walkable while its head is not. Standing each cell up separately
+    // draws a row of sliced half-objects; standing the GROUP up draws the one picture it is.
+    //
+    // Cells whose group matches and which touch orthogonally are one object. An empty group means
+    // the cell stands alone. A group spans DIFFERENT metatiles on purpose: a bed's head and foot
+    // are different indices with different passability, and naming both `bed` is what makes them
+    // one piece of furniture.
+    std::string group;
+
+    // An authored replacement picture for this object, by name, instead of the game's own tiles.
+    // This is the seam for hand-designed HD-2D art: an object opts in by name and everything else
+    // keeps using the game's pixels. Nothing is drawn from an unresolved name — a missing asset is
+    // reported and the object falls back to the game's tiles, so a typo cannot quietly blank it.
+    std::string art;
+
+    std::string note;   // the authoring note, echoed in diagnostics so a bad entry is findable
+    int line = 0;       // where in the file it was authored
+};
+
+// Authored placement, keyed by (map, metatile). A `*` map in the file means "every map", which is
+// only correct where a metatile index means the same thing map-wide — the room BORDER indices do,
+// and are authored that way.
+class ShapeTable {
+ public:
+    // Parses the file. Returns false with `error` filled on ANY malformed line — an unknown shape
+    // name or key is a hard error, never a skipped line, because a typo that silently drops an
+    // entry looks exactly like a metatile that was never authored.
+    bool load(const std::filesystem::path& path, std::string& error);
+
+    // Re-reads the file if its mtime moved. Returns true if the table changed, so a caller can
+    // rebuild. A file that has become malformed is REPORTED and the previous good table is kept —
+    // a half-saved file must not silently blank the diorama.
+    bool reload_if_changed();
+
+    // Null when this metatile has no authored placement. Callers must fall back visibly.
+    const ShapeSpec* find(int map, int metatile) const;
+
+    bool loaded() const { return loaded_; }
+    int entry_count() const { return static_cast<int>(entries_.size()); }
+    const std::filesystem::path& path() const { return path_; }
+
+    // Every distinct authored art name, so the renderer can say how many hand-designed assets an
+    // authored world asks for and how many actually resolved.
+    std::vector<std::string> art_names() const;
+
+ private:
+    std::map<std::pair<int, int>, ShapeSpec> entries_;   // map (-1 = any) -> metatile -> spec
+    std::filesystem::path path_;
+    std::filesystem::file_time_type mtime_{};
+    bool loaded_ = false;
+};
+
+// Parses one line of the authored format, for tests and for the selftest. `map` is -1 for `*`.
+// Returns false with `error` on anything malformed. `metatile` of -1 means the line was blank or a
+// comment and produced no entry.
+bool parse_shape_line(const std::string& line, int line_no, int& map, int& metatile,
+                      ShapeSpec& spec, std::string& error);
+
+const char* shape_name(Shape s);
+const char* facing_name(Facing f);
+
+}  // namespace ffa::world

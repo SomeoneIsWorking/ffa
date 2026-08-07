@@ -1,81 +1,127 @@
 #include "world/diorama_mesh.h"
 
 #include <algorithm>
+#include <cmath>
+#include <format>
+#include <string>
 
 #include "lucent/log.h"
 
 namespace ffa::world {
 namespace {
 
-constexpr float kTallHeight = 0.92f;    // blocks land AND air: wall, tree, cliff
-constexpr float kLowHeight = 0.34f;     // blocks land but not air: furniture, rock, bush
-constexpr float kWaterDepth = -0.12f;   // water sits slightly below the floor
-constexpr float kSkirtDepth = -0.30f;   // how far the diorama's base extends below the floor
-
 // The BG atlas is 16 tiles across and 32 down: 256 slots per VRAM bank, bank 1 stacked under
 // bank 0, so a slot number carries its bank.
 constexpr int kAtlasCols = 16;
 constexpr int kAtlasRows = 32;
+constexpr float kHalfTexelU = 0.5f / (kAtlasCols * 8);
+constexpr float kHalfTexelV = 0.5f / (kAtlasRows * 8);
 
-// One quad. `art` names the atlas slot, the palette and the flips, exactly as the CGB attribute
-// byte does. `side` is -1 for a textured top face; on a side face it is the height fraction at each
-// of the four corners, in the same order as `p`.
+// How much darker a standing picture is than the ground. Not a lighting model — a single step that
+// keeps a standing object from washing into the floor behind it.
+constexpr float kStandingShade = 0.94f;
+
+// One quad of the game's artwork. `art` names the atlas slot, the palette and the flips, exactly as
+// the CGB attribute byte does. Everything here is textured: no face is ever filled with an invented
+// colour, because the fabricated vertical faces are precisely what this renderer stopped doing.
 void push_quad(std::vector<Vertex>& out, const float p[4][3], const float n[3],
-               const CellArt::Sub& art, const float shade[4], const float side[4]) {
-    float u0 = (art.tile % kAtlasCols) / static_cast<float>(kAtlasCols);
-    float u1 = u0 + 1.0f / kAtlasCols;
-    float v0 = (art.tile / kAtlasCols) / static_cast<float>(kAtlasRows);
-    float v1 = v0 + 1.0f / kAtlasRows;
+               const CellArt::Sub& art, float shade) {
+    // Inset by half a texel. A quad's edge UV lands exactly on the boundary between two atlas
+    // tiles, and nearest sampling there can pick the neighbour — which drew a faint seam along
+    // every metatile edge across the floor.
+    float u0 = (art.tile % kAtlasCols) / static_cast<float>(kAtlasCols) + kHalfTexelU;
+    float u1 = u0 + 1.0f / kAtlasCols - 2.0f * kHalfTexelU;
+    float v0 = (art.tile / kAtlasCols) / static_cast<float>(kAtlasRows) + kHalfTexelV;
+    float v1 = v0 + 1.0f / kAtlasRows - 2.0f * kHalfTexelV;
     if (art.flip_x) std::swap(u0, u1);
     if (art.flip_y) std::swap(v0, v1);
     const float uv[4][2] = {{u0, v0}, {u0, v1}, {u1, v1}, {u1, v0}};
     const float palette = static_cast<float>(art.palette);
     for (const int i : {0, 1, 2, 0, 2, 3}) {
         out.push_back({p[i][0], p[i][1], p[i][2], n[0], n[1], n[2], uv[i][0], uv[i][1], palette,
-                       shade[i], side[i]});
+                       shade});
     }
 }
 
-// A cell: its top face as the four 8x8 tiles the game is drawing there, and flat gradient sides
-// where it is raised. `ao` is the per-corner ambient occlusion of the top face, in the same
-// quadrant order as the art.
-void push_cell(std::vector<Vertex>& out, int cx, int cy, float top, float floor,
-               const CellArt& art, const std::array<float, 4>& ao) {
-    const float x0 = static_cast<float>(cx), z0 = static_cast<float>(cy);
+// The metatile's 2x2 artwork lying FLAT on the ground at height `y`, as four quads. `shade_at` is
+// sampled per corner in cell-local 0..1 coordinates so ambient occlusion interpolates across the
+// whole cell instead of stepping at each quadrant's edge.
+template <typename ShadeAt>
+void push_ground(std::vector<Vertex>& out, float x0, float z0, float x1, float z1, float y,
+                 const CellArt& art, ShadeAt shade_at) {
     const float up[3] = {0, 1, 0};
-    const float flat[4] = {-1.0f, -1.0f, -1.0f, -1.0f};
-
     for (int q = 0; q < 4; ++q) {
-        const float sx = x0 + (q % 2) * 0.5f, sz = z0 + (q / 2) * 0.5f;
-        const float quad[4][3] = {{sx, top, sz},
-                                  {sx, top, sz + 0.5f},
-                                  {sx + 0.5f, top, sz + 0.5f},
-                                  {sx + 0.5f, top, sz}};
-        const float shade[4] = {ao[q], ao[q], ao[q], ao[q]};
-        push_quad(out, quad, up, art.sub[q], shade, flat);
+        const int qx = q % 2, qz = q / 2;
+        const float ax = x0 + (x1 - x0) * (qx * 0.5f), bx = x0 + (x1 - x0) * ((qx + 1) * 0.5f);
+        const float az = z0 + (z1 - z0) * (qz * 0.5f), bz = z0 + (z1 - z0) * ((qz + 1) * 0.5f);
+        const float quad[4][3] = {{ax, y, az}, {ax, y, bz}, {bx, y, bz}, {bx, y, az}};
+        // Corner order matches `quad`. push_quad's UV order is (u0,v0),(u0,v1),(u1,v1),(u1,v0), so
+        // +z is "down" in the picture, which is how the room is laid out on screen.
+        //
+        // Written out here rather than through push_quad because ambient occlusion needs a shade
+        // per CORNER — one flat value per quadrant left hard-edged half-cell squares on the floor.
+        const float shade[4] = {shade_at(qx * 0.5f, qz * 0.5f),
+                                shade_at(qx * 0.5f, (qz + 1) * 0.5f),
+                                shade_at((qx + 1) * 0.5f, (qz + 1) * 0.5f),
+                                shade_at((qx + 1) * 0.5f, qz * 0.5f)};
+        const CellArt::Sub& sub = art.sub[q];
+        float u0 = (sub.tile % kAtlasCols) / static_cast<float>(kAtlasCols) + kHalfTexelU;
+        float u1 = u0 + 1.0f / kAtlasCols - 2.0f * kHalfTexelU;
+        float v0 = (sub.tile / kAtlasCols) / static_cast<float>(kAtlasRows) + kHalfTexelV;
+        float v1 = v0 + 1.0f / kAtlasRows - 2.0f * kHalfTexelV;
+        if (sub.flip_x) std::swap(u0, u1);
+        if (sub.flip_y) std::swap(v0, v1);
+        const float uv[4][2] = {{u0, v0}, {u0, v1}, {u1, v1}, {u1, v0}};
+        const float pal = static_cast<float>(sub.palette);
+        for (const int i : {0, 1, 2, 0, 2, 3}) {
+            out.push_back({quad[i][0], quad[i][1], quad[i][2], up[0], up[1], up[2], uv[i][0],
+                           uv[i][1], pal, shade[i]});
+        }
     }
-    if (top <= floor) return;
+}
 
-    const float x1 = x0 + 1.0f, z1 = z0 + 1.0f;
-    const float nf[3] = {0, 0, 1}, nb[3] = {0, 0, -1}, nl[3] = {-1, 0, 0}, nr[3] = {1, 0, 0};
-    // Corner order matches push_quad's: base, base, top, top.
-    const float grad[4] = {0.0f, 0.0f, 1.0f, 1.0f};
-    const float front[4][3] = {{x0, floor, z1}, {x1, floor, z1}, {x1, top, z1}, {x0, top, z1}};
-    const float back[4][3] = {{x1, floor, z0}, {x0, floor, z0}, {x0, top, z0}, {x1, top, z0}};
-    const float left[4][3] = {{x0, floor, z0}, {x0, floor, z1}, {x0, top, z1}, {x0, top, z0}};
-    const float right[4][3] = {{x1, floor, z1}, {x1, floor, z0}, {x1, top, z0}, {x1, top, z1}};
-    const float lit[4] = {1.0f, 1.0f, 1.0f, 1.0f};
-    push_quad(out, front, nf, art.sub[2], lit, grad);
-    push_quad(out, back, nb, art.sub[0], lit, grad);
-    push_quad(out, left, nl, art.sub[2], lit, grad);
-    push_quad(out, right, nr, art.sub[3], lit, grad);
+// Artwork STANDING UP. `arts` is a `cols` x `rows` block of metatiles in row-major order, and each
+// contributes its 2x2 sub-tiles, so the plane carries the whole object's picture however many cells
+// it spans — a two-cell-wide tree is one image on one quad, not two half-trees side by side.
+//
+// The picture is used exactly as the game draws it. Nothing is stretched onto a face that does not
+// exist, which was the whole defect: a Game Boy metatile is drawn from above and contains no
+// picture of the object's side, so an extruded box could only ever be painted with a fabrication.
+//
+// `base` is the bottom-left corner of the plane as seen from the front, `right` spans it to the
+// bottom-right, and `up` spans it to the top.
+void push_standing(std::vector<Vertex>& out, const float base[3], const float right[3],
+                   const float up[3], const float n[3], const CellArt* arts, int cols, int rows,
+                   float shade) {
+    const float du = 1.0f / (cols * 2), dv = 1.0f / (rows * 2);
+    const auto at = [&](float u, float v, float o[3]) {
+        for (int i = 0; i < 3; ++i) o[i] = base[i] + right[i] * u + up[i] * v;
+    };
+    for (int cell = 0; cell < cols * rows; ++cell) {
+        const int cell_x = cell % cols, cell_y = cell / cols;
+        for (int q = 0; q < 4; ++q) {
+            const int qx = q % 2, qy = q / 2;
+            const int sx = cell_x * 2 + qx;
+            // Row 0 of the artwork is the TOP of the plane, so the block's first row takes the
+            // highest band.
+            const int sy = cell_y * 2 + qy;
+            const float a = sx * du, b = a + du;
+            const float hi = 1.0f - sy * dv, lo = hi - dv;
+            float quad[4][3];
+            at(a, hi, quad[0]);   // top-left of this sub-tile
+            at(a, lo, quad[1]);   // bottom-left
+            at(b, lo, quad[2]);   // bottom-right
+            at(b, hi, quad[3]);   // top-right
+            push_quad(out, quad, n, arts[cell].sub[q], shade);
+        }
+    }
 }
 
 }  // namespace
 
 RoomMesh build_room_mesh(std::span<const std::uint8_t> room_tiles,
-                         std::span<const Metatile> metatiles,
-                         std::span<const CellArt> art) {
+                         std::span<const Metatile> metatiles, std::span<const CellArt> art,
+                         const ShapeTable* shapes, int map, float ambient_occlusion) {
     RoomMesh mesh;
     if (room_tiles.size() < kRoomW * kRoomH) {
         lucent::error("world", "room has {} cells, expected {} — no mesh built", room_tiles.size(),
@@ -89,78 +135,303 @@ RoomMesh build_room_mesh(std::span<const std::uint8_t> room_tiles,
                       "UNTEXTURED, not wrong-textured",
                       art.size(), kRoomW * kRoomH);
     }
+    const auto art_at = [&](int i) { return have_art ? art[i] : CellArt{}; };
 
-    // Heights first: ambient occlusion needs to know a cell's neighbours before any of them is
-    // emitted.
+    // Pass one: what each cell's authored placement is. A metatile with no entry lies FLAT and is
+    // counted — flat is the only fallback that invents nothing, and a cell that should have been
+    // standing is then visibly missing rather than quietly guessed into a box.
     for (int i = 0; i < kRoomW * kRoomH; ++i) {
         const std::uint8_t mt = room_tiles[i];
         CellInfo info;
         info.metatile = mt;
+        if (const ShapeSpec* spec = shapes ? shapes->find(map, mt) : nullptr) {
+            info.spec = *spec;
+            info.authored = true;
+        } else {
+            info.spec = ShapeSpec{};   // flat
+            info.authored = false;
+        }
+        // The ROM's own answer, kept per cell for the tuning report. It never decides the drawing:
+        // it is two bits and cannot tell a tree from a cliff, which is why placement is authored.
         if (mt < metatiles.size()) {
             const Metatile& m = metatiles[mt];
-            if (m.walkable()) {
-                info.height = 0.0f;
-                info.source = HeightSource::kFloor;
-            } else if (m.swimmable()) {
-                info.height = kWaterDepth;
-                info.source = HeightSource::kWaterSurface;
-            } else if (m.low_obstacle()) {
-                info.height = kLowHeight;
-                info.source = HeightSource::kLowObstacle;
-            } else {
-                info.height = kTallHeight;
-                info.source = HeightSource::kTallBlock;
-            }
+            info.rom_class = m.walkable()       ? RomClass::kWalkable
+                             : m.swimmable()    ? RomClass::kWater
+                             : m.low_obstacle() ? RomClass::kBlocksLandOnly
+                                                : RomClass::kBlocksLandAndAir;
         } else {
-            // A metatile the map does not define. Raised, and counted, rather than silently floor.
-            info.height = kTallHeight;
-            info.source = HeightSource::kTallBlock;
+            info.rom_class = RomClass::kUndefined;
         }
         mesh.cells[i] = info;
     }
 
-    // A cell outside the room is treated as raised, so the room's own edge darkens rather than
-    // reading as an open floor that stops.
-    const auto raised_above = [&](int cx, int cy, float h) {
-        if (cx < 0 || cy < 0 || cx >= kRoomW || cy >= kRoomH) return true;
-        return mesh.cells[cy * kRoomW + cx].height > h + 0.05f;
+    // Pass two: group cells into OBJECTS. Orthogonally adjacent cells whose authored group matches
+    // are one thing — one rock formation, one bed, one run of wall — and stand up as a single
+    // picture. A cell with no group is its own object.
+    std::array<int, kRoomW * kRoomH> component{};
+    component.fill(-1);
+    int component_count = 0;
+    {
+        std::vector<int> stack;
+        for (int start = 0; start < kRoomW * kRoomH; ++start) {
+            if (component[start] >= 0) continue;
+            const std::string& group = mesh.cells[start].spec.group;
+            const int id = component_count++;
+            component[start] = id;
+            if (group.empty()) continue;   // ungrouped cells never merge
+            stack.assign(1, start);
+            while (!stack.empty()) {
+                const int at = stack.back();
+                stack.pop_back();
+                const int ax = at % kRoomW, ay = at / kRoomW;
+                const int steps[4][2] = {{0, 1}, {0, -1}, {-1, 0}, {1, 0}};
+                for (const auto& d : steps) {
+                    const int nx = ax + d[0], ny = ay + d[1];
+                    if (nx < 0 || ny < 0 || nx >= kRoomW || ny >= kRoomH) continue;
+                    const int ni = ny * kRoomW + nx;
+                    if (component[ni] >= 0) continue;
+                    if (mesh.cells[ni].spec.group != group) continue;
+                    component[ni] = id;
+                    stack.push_back(ni);
+                }
+            }
+        }
+    }
+    for (int i = 0; i < kRoomW * kRoomH; ++i) mesh.cells[i].object = component[i];
+
+    // Which cells stand up, so ambient occlusion can darken the ground beside them.
+    const auto stands = [&](int cx, int cy) {
+        if (cx < 0 || cy < 0 || cx >= kRoomW || cy >= kRoomH) return false;
+        const Shape s = mesh.cells[cy * kRoomW + cx].spec.shape;
+        return s == Shape::kUpright || s == Shape::kCross;
     };
 
-    mesh.vertices.reserve(kRoomW * kRoomH * 60);
+    mesh.vertices.reserve(kRoomW * kRoomH * 40);
+
+    // ── the ground ──────────────────────────────────────────────────────────────────────────────
+    // Every cell's picture lies flat, including under a standing object: the game draws the object
+    // together with the floor it sits on, so the same picture on the ground is what keeps the room
+    // reading correctly from above. A hidden cell is the exception — its picture belongs to the
+    // object standing next to it and drawing it twice would double the object.
     for (int cy = 0; cy < kRoomH; ++cy) {
         for (int cx = 0; cx < kRoomW; ++cx) {
             const int i = cy * kRoomW + cx;
-            const float h = mesh.cells[i].height;
+            const CellInfo& cell = mesh.cells[i];
+            if (cell.spec.shape == Shape::kHidden) continue;
 
-            // Per-quadrant ambient occlusion from the three neighbours that quadrant touches. This
-            // is what puts a cell's own shadow on the floor beside it; without it every surface is
-            // uniformly lit and the room reads as flat cardboard.
-            std::array<float, 4> ao{};
-            for (int q = 0; q < 4; ++q) {
-                const int dx = (q % 2) ? 1 : -1, dy = (q / 2) ? 1 : -1;
-                const int n = static_cast<int>(raised_above(cx + dx, cy, h)) +
-                              static_cast<int>(raised_above(cx, cy + dy, h)) +
-                              static_cast<int>(raised_above(cx + dx, cy + dy, h));
-                ao[q] = 1.0f - 0.15f * static_cast<float>(n);
+            // Ambient occlusion at the cell's nine corner points: a corner darkens by the fraction
+            // of the cells touching it that have something standing on them. This is the contact
+            // shadow that stops a standing picture looking pasted over the floor.
+            std::array<float, 9> ao{};
+            for (int jz = 0; jz < 3; ++jz) {
+                for (int jx = 0; jx < 3; ++jx) {
+                    const int xs = (jx == 0) ? -1 : (jx == 2 ? 1 : 0);
+                    const int zs = (jz == 0) ? -1 : (jz == 2 ? 1 : 0);
+                    int touching = 0, raised = 0;
+                    for (int dx : {0, xs}) {
+                        for (int dz : {0, zs}) {
+                            ++touching;
+                            if (stands(cx + dx, cy + dz)) ++raised;
+                            if (dz == 0 && zs == 0) break;
+                        }
+                        if (dx == 0 && xs == 0) break;
+                    }
+                    ao[jz * 3 + jx] =
+                        1.0f - ambient_occlusion * static_cast<float>(raised) / touching;
+                }
             }
-            push_cell(mesh.vertices, cx, cy, h, kSkirtDepth,
-                      have_art ? art[i] : CellArt{}, ao);
+            const auto shade_at = [&](float u, float v) {
+                const float fu = std::clamp(u, 0.0f, 1.0f) * 2.0f;
+                const float fv = std::clamp(v, 0.0f, 1.0f) * 2.0f;
+                const int iu = std::min(static_cast<int>(fu), 1);
+                const int iv = std::min(static_cast<int>(fv), 1);
+                const float tu = fu - iu, tv = fv - iv;
+                const float a00 = ao[iv * 3 + iu], a10 = ao[iv * 3 + iu + 1];
+                const float a01 = ao[(iv + 1) * 3 + iu], a11 = ao[(iv + 1) * 3 + iu + 1];
+                return (a00 * (1 - tu) + a10 * tu) * (1 - tv) + (a01 * (1 - tu) + a11 * tu) * tv;
+            };
+
+            const float x0 = static_cast<float>(cx), z0 = static_cast<float>(cy);
+            push_ground(mesh.vertices, x0, z0, x0 + 1.0f, z0 + 1.0f, cell.spec.lift, art_at(i),
+                        shade_at);
         }
     }
 
-    int low = 0, tall = 0;
-    for (const auto& c : mesh.cells) {
-        if (c.source == HeightSource::kLowObstacle) ++low;
-        if (c.source == HeightSource::kTallBlock) ++tall;
+    // ── the standing pictures, one per OBJECT ───────────────────────────────────────────────────
+    // A rectangular object stands as ONE plane carrying its whole picture. A ragged one cannot:
+    // its bounding box would take in cells belonging to something else and stand those up as part
+    // of it. Those are split into maximal horizontal RUNS instead — a rock formation three cells
+    // wide is one three-cell picture, not three separate ones — which is the largest piece of the
+    // object that is guaranteed to be entirely its own.
+    int ragged = 0, standing_objects = 0, art_requests = 0;
+    for (int id = 0; id < component_count; ++id) {
+        int min_x = kRoomW, min_y = kRoomH, max_x = -1, max_y = -1, cells = 0, first = -1;
+        for (int i = 0; i < kRoomW * kRoomH; ++i) {
+            if (component[i] != id) continue;
+            const Shape sh = mesh.cells[i].spec.shape;
+            if (sh != Shape::kUpright && sh != Shape::kCross) { cells = 0; break; }
+            min_x = std::min(min_x, i % kRoomW); max_x = std::max(max_x, i % kRoomW);
+            min_y = std::min(min_y, i / kRoomW); max_y = std::max(max_y, i / kRoomW);
+            if (first < 0) first = i;
+            ++cells;
+        }
+        if (cells == 0) continue;
+        ++standing_objects;
+
+        const int cols = max_x - min_x + 1, rows = max_y - min_y + 1;
+        // From a cell that is actually IN the object. The bounding box's own corner need not be:
+        // an L-shaped rock formation's corner cell is floor, and reading the spec from there gave
+        // every ragged object the floor's placement instead of its own.
+        const ShapeSpec& s = mesh.cells[first].spec;
+        if (!s.art.empty()) ++art_requests;
+        const bool rectangular = cells == cols * rows;
+        if (!rectangular) ++ragged;
+
+        // Which way this object faces. `auto` reads it off the footprint: a run that is wider than
+        // it is deep is a thing seen from the front, and a run that is deeper than it is wide is a
+        // thing seen from the side — with the visible side being the one the room is on.
+        Facing facing = s.facing;
+        if (facing == Facing::kAuto) {
+            if (cols >= rows) facing = Facing::kCamera;
+            else facing = (min_x < kRoomW / 2) ? Facing::kXPlus : Facing::kXMinus;
+        }
+
+        const auto emit = [&](int bx, int by, int bw, int bh) {
+            // The block of artwork, laid out in the order the plane reads it: left-to-right across
+            // the plane, top-to-bottom down it.
+            const bool sideways = facing == Facing::kXPlus || facing == Facing::kXMinus;
+            const int pcols = sideways ? bh : bw;
+            const int prows = sideways ? bw : bh;
+            std::vector<CellArt> block(static_cast<std::size_t>(pcols) * prows);
+            for (int r = 0; r < bh; ++r) {
+                for (int c = 0; c < bw; ++c) {
+                    const int i = (by + r) * kRoomW + bx + c;
+                    // Sideways, the plane runs along z, and for a wall facing +x the near end (+z)
+                    // is on the plane's right; facing -x it is on the left.
+                    const int pc = sideways ? (facing == Facing::kXPlus ? r : bh - 1 - r) : c;
+                    const int pr = sideways ? c : r;
+                    block[static_cast<std::size_t>(pr) * pcols + pc] = art_at(i);
+                }
+            }
+
+            // Aspect-correct by default: one cell of artwork is one cell tall, so the picture is
+            // neither stretched nor squashed. h= overrides it, per cell-row of artwork.
+            const float height = (s.height > 0.0f ? s.height : 1.0f) * prows;
+            const float span = static_cast<float>(pcols);
+            const float up[3] = {0.0f, height, 0.0f};
+
+            if (sideways) {
+                // The plane lies along z at a chosen depth across the object's width.
+                const float px = bx + s.depth * bw;
+                const float z_lo = static_cast<float>(by), z_hi = static_cast<float>(by + bh);
+                const bool plus = facing == Facing::kXPlus;
+                const float base[3] = {px, s.lift, plus ? z_lo : z_hi};
+                const float right[3] = {0.0f, 0.0f, plus ? (z_hi - z_lo) : (z_lo - z_hi)};
+                const float n[3] = {plus ? 1.0f : -1.0f, 0.0f, 0.0f};
+                push_standing(mesh.vertices, base, right, up, n, block.data(), pcols, prows,
+                              kStandingShade);
+                return;
+            }
+
+            const float pz = by + s.depth * bh;
+            if (s.shape == Shape::kUpright) {
+                const float base[3] = {static_cast<float>(bx), s.lift, pz};
+                const float right[3] = {span, 0.0f, 0.0f};
+                const float n[3] = {0.0f, 0.0f, 1.0f};
+                push_standing(mesh.vertices, base, right, up, n, block.data(), pcols, prows,
+                              kStandingShade);
+            } else {
+                // Two planes at right angles, each turned 45 degrees off the camera axis, so the
+                // object keeps a silhouette from any direction the camera could take.
+                constexpr float kQuarter = 3.14159265f * 0.25f;
+                const float cxm = bx + bw * 0.5f, czm = pz;
+                for (const float yaw : {kQuarter, -kQuarter}) {
+                    const float sn = std::sin(yaw), cs = std::cos(yaw);
+                    const float half = span * 0.5f;
+                    const float base[3] = {cxm - half * cs, s.lift, czm - half * sn};
+                    const float right[3] = {span * cs, 0.0f, span * sn};
+                    const float n[3] = {-sn, 0.0f, cs};
+                    push_standing(mesh.vertices, base, right, up, n, block.data(), pcols, prows,
+                                  kStandingShade);
+                }
+            }
+        };
+
+        if (rectangular) {
+            emit(min_x, min_y, cols, rows);
+        } else {
+            for (int cy = min_y; cy <= max_y; ++cy) {
+                int run_start = -1;
+                for (int cx = min_x; cx <= max_x + 1; ++cx) {
+                    const bool mine = cx <= max_x && component[cy * kRoomW + cx] == id;
+                    if (mine && run_start < 0) run_start = cx;
+                    if (!mine && run_start >= 0) {
+                        emit(run_start, cy, cx - run_start, 1);
+                        run_start = -1;
+                    }
+                }
+            }
+        }
     }
-    lucent::info("world",
-                 "room mesh: {} vertices, {} of {} cells raised from the ROM's passability flags "
-                 "({} tall, {} low) — two LEVELS, not per-metatile shapes",
-                 mesh.vertices.size(), mesh.classed_cells(), kRoomW * kRoomH, tall, low);
+
+    int authored = 0;
+    for (const auto& c : mesh.cells) if (c.authored) ++authored;
+    mesh.authored_cells = authored;
+    mesh.unauthored_cells = kRoomW * kRoomH - authored;
+    mesh.standing_objects = standing_objects;
+    mesh.authored_art_requests = art_requests;
+
+    // Hand-designed replacement art is a declared seam with no loader behind it yet: the renderer
+    // has no way to read an image, so every art= name is unresolved. It is named rather than
+    // counted, and the object falls back to the game's own pixels — an object that asked for its
+    // own artwork and quietly got the game's tiles is exactly the kind of thing that reads as
+    // finished when it is not.
+    if (art_requests > 0) {
+        std::string names;
+        for (const auto& n : (shapes ? shapes->art_names() : std::vector<std::string>{})) {
+            names += (names.empty() ? "" : ", ") + n;
+        }
+        lucent::warn("world",
+                     "{} standing object(s) asked for hand-designed art ({}) — NO asset loader "
+                     "exists yet, so all of them are drawing the game's own tiles instead",
+                     art_requests, names);
+    }
+    if (ragged > 0) {
+        lucent::info("world",
+                     "{} standing object(s) are not a rectangle, so each was stood up as one plane "
+                     "per horizontal run rather than as a single picture",
+                     ragged);
+    }
+    if (mesh.unauthored_cells == 0) {
+        lucent::info("world",
+                     "room mesh: {} vertices, all {} cells authored, {} standing object(s)",
+                     mesh.vertices.size(), kRoomW * kRoomH, standing_objects);
+    } else {
+        // The denominator, always. "Some cells are unauthored" with no count says nothing, and a
+        // room that is 78/80 authored must not read like one that is 2/80.
+        lucent::warn("world",
+                     "room mesh: {} vertices, {} of {} cells authored, {} standing object(s); {} "
+                     "cell(s) have no authored placement and are lying FLAT by default",
+                     mesh.vertices.size(), authored, kRoomW * kRoomH, standing_objects,
+                     mesh.unauthored_cells);
+        std::string unauthored;
+        int listed = 0;
+        for (int i = 0; i < kRoomW * kRoomH && listed < 24; ++i) {
+            if (mesh.cells[i].authored) continue;
+            // One entry per distinct metatile, not per cell: the author needs the list of lines to
+            // write, and forty repeats of the same floor tile is not that list.
+            const auto id = std::format("${:02x}", mesh.cells[i].metatile);
+            if (unauthored.find(id) != std::string::npos) continue;
+            unauthored += (unauthored.empty() ? "" : " ") + id;
+            ++listed;
+        }
+        lucent::warn("world", "  unauthored metatiles on map ${:02x}: {}", map, unauthored);
+    }
     return mesh;
 }
 
-SpriteBatch build_sprite_batch(std::span<const std::uint8_t> oam, bool tall) {
+SpriteBatch build_sprite_batch(std::span<const std::uint8_t> oam, bool tall,
+                               bool contact_shadows) {
     SpriteBatch batch;
     if (oam.size() < 160) {
         lucent::error("world", "OAM is {} bytes, expected 160 — no sprites built", oam.size());
@@ -195,7 +466,7 @@ SpriteBatch build_sprite_batch(std::span<const std::uint8_t> oam, bool tall) {
         // A contact shadow on the floor. Without one a billboard has no visible connection to the
         // ground and reads as floating — the single cheapest thing that makes a character look
         // like it is standing in the room rather than pasted over it. Marked by a negative palette.
-        {
+        if (contact_shadows) {
             const float rx = 0.30f, rz = 0.19f, y = 0.02f;
             const SpriteVertex q[4] = {{wx - rx, y, wz - rz, 0.0f, 0.0f, 0.0f, 0.0f, -1.0f},
                                        {wx + rx, y, wz - rz, 1.0f, 0.0f, 0.0f, 0.0f, -1.0f},
@@ -212,8 +483,8 @@ SpriteBatch build_sprite_batch(std::span<const std::uint8_t> oam, bool tall) {
         for (int half = 0; half < halves; ++half) {
             // Y-flip swaps which tile is on top as well as flipping within each tile.
             const int slot = bank + tile + (flip_y ? (halves - 1 - half) : half);
-            float u0 = (slot % 16) / 16.0f, u1 = u0 + 1.0f / 16.0f;
-            float v0 = (slot / 16) / 32.0f, v1 = v0 + 1.0f / 32.0f;
+            float u0 = (slot % 16) / 16.0f + kHalfTexelU, u1 = u0 + 1.0f / 16.0f - 2.0f * kHalfTexelU;
+            float v0 = (slot / 16) / 32.0f + kHalfTexelV, v1 = v0 + 1.0f / 32.0f - 2.0f * kHalfTexelV;
             if (flip_x) std::swap(u0, u1);
             if (flip_y) std::swap(v0, v1);
 

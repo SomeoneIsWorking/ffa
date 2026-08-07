@@ -1,0 +1,99 @@
+# Hand-authored placement for the diorama, one line per metatile.
+#
+#   <map|*>  <metatile>  <placement>  [h= lift= depth= face= group= art=]   # note
+#
+# WHY THIS FILE IS AUTHORED. The ROM knows two things bearing on a metatile's form: whether a
+# walking object may enter it, and whether a flying one may pass over it. Two bits. A tree, a cliff
+# and a house wall all block both; a table, a pot, a bush and a boulder all block only the first.
+# There is no third bit and no shape table to recover, so what each picture depicts is a judgement,
+# made here, by hand.
+#
+# WHY NOTHING IS EXTRUDED. An earlier version gave each metatile a box and painted a vertical face
+# on it — the top-down art stretched down the side, or a palette gradient standing in for one. Both
+# are fabrications: a Game Boy metatile is drawn from above and contains no picture of the object's
+# side. Every knob for choosing WHICH fabrication to use was a way of choosing how to lie. So the
+# game's pictures are used unmodified, in one of two positions.
+#
+# Authoring NEVER changes collision. The ROM's passability stays the only thing the player is
+# stopped by; this file decides what is drawn, nothing else.
+#
+# Placements:
+#   flat      the picture lies on the ground — floor, paths, rugs, walkable decoration
+#   upright   the picture stands up, unmodified — walls, rocks, trees, furniture
+#   cross     two upright copies at right angles, for something that must read from any angle
+#   hidden    nothing is drawn; the cell's picture belongs to an object standing next to it
+#
+# Keys:
+#   h=        height in cells of ONE cell-row of artwork. Omit for aspect-correct (the default),
+#             which neither stretches nor squashes the picture.
+#   lift=     base offset, for something that hangs
+#   depth=    where across the object's own depth the plane stands, 0 back .. 1 front (default 0.5)
+#   face=     auto (default) | camera | x+ | x-   — which way a standing picture faces
+#   group=    cells with the same group that touch each other are ONE object and stand up as one
+#             picture. It spans different metatiles on purpose: a bed's head and foot are different
+#             indices with different passability, and naming both `bed` makes them one bed.
+#   art=      name of a hand-designed replacement picture for this object, instead of the game's
+#             tiles. Nothing is drawn from an unresolved name — a missing asset is reported and the
+#             object falls back to the game's pixels.
+#
+# `*` applies to every map. Only the room BORDER indices are authored that way: the map format lays
+# every room out with the same border metatile numbers, so $04/$05/$10/$15/$40/$45/$50..$55 mean the
+# same structural piece in every map even though the artwork differs.
+#
+# Run `./build/ffa --tune` (with a save state loaded) to list the current room's cells and what is
+# still unauthored.
+
+# ── room border, every map ──────────────────────────────────────────────────────────────────────
+# The walls of a room, standing up as the pictures they are. The top wall faces the camera; the
+# side walls run front-to-back, so they face inward across the room. Each run is one group, so a
+# whole wall is one standing picture rather than ten sliced ones.
+# A `*` line is a CLAIM that the index means the same structural piece in every map, and it can be
+# wrong: $16 is the top-left corner on map $0d but a piece of furniture in the middle of the room on
+# map $03, which `--tune` showed by printing the ROM's own class beside the authored placement.
+# Only the indices seen in the same border position on every map opened so far are wildcards; the
+# rest are per map. Check `--tune` when opening a new map before trusting one of these.
+*  $04 upright group=wall-top     # top wall
+*  $05 upright group=wall-top     # top-right corner
+
+*  $10 upright face=x+ group=wall-left    # left wall, upper
+*  $40 upright face=x+ group=wall-left    # left wall, lower
+*  $15 upright face=x- group=wall-right   # right wall, upper
+*  $45 upright face=x- group=wall-right   # right wall, lower
+
+# The bottom wall is between the camera and the room. Standing it up at full height would hide
+# everything behind it, so it stays flat: the camera looks down over it and reads it as the near
+# lip of the room. $52/$53 are the door in it — the ROM blocks them for land AND air, so it is a
+# closed door and not a gap, but it is drawn flat for the same reason as the rest of that wall.
+*  $50 flat            # bottom-left corner
+*  $51 flat            # bottom wall
+*  $52 flat            # bottom door, left half
+*  $53 flat            # bottom door, right half
+*  $54 flat            # bottom wall
+*  $55 flat            # bottom-right corner
+
+# ── map $03 — the house interiors ───────────────────────────────────────────────────────────────
+03 $06 upright group=wall-top     # top-left corner
+03 $28 upright group=wall-top     # top wall
+03 $00 flat                       # tiled floor
+03 $38 flat                       # the mat the bed stands on — walkable, so it stays on the ground
+# The bed. Its head blocks the player and its foot does not, so the ROM splits one piece of
+# furniture across two classes; naming both `bed` is what makes them one object again. It runs
+# front-to-back, which `auto` would read as a side-on wall, so its facing is stated.
+03 $0f upright face=camera group=bed h=0.70   # bed, head
+03 $1f upright face=camera group=bed h=0.70   # bed, foot
+03 $1a upright h=0.62 group=pots   # the pair of pots
+03 $1d upright h=0.62              # stool
+03 $0d upright h=0.62              # stool
+03 $16 upright h=0.55              # small floor object
+
+# ── map $0d — the caves ─────────────────────────────────────────────────────────────────────────
+0d $16 upright group=wall-top      # top-left corner (a wall HERE; furniture on map $03)
+0d $01 upright group=wall-top      # top wall
+0d $00 flat                        # cave floor
+# Squashed on purpose: the boulder artwork is drawn from further above than the wall art
+# is, so standing it at full height turned every rock into a stalagmite. h= scales the picture,
+# which is an authored decision about the same pixels — nothing new is drawn.
+0d $2c upright h=0.62 group=rock    # boulders: one formation stands as one picture
+0d $5b flat                        # scattered pale stones — walkable, so they stay on the ground
+0d $44 cross group=plant           # cave plants
+0d $11 flat                        # walkable floor detail

@@ -8,6 +8,8 @@
 
 #include "diorama_frag.h"
 #include "sprite_frag.h"
+#include "post_vert.h"
+#include "post_frag.h"
 #include "sprite_vert.h"
 #include "diorama_vert.h"
 #include "lucent/log.h"
@@ -18,10 +20,16 @@ namespace {
 struct Uniforms {
     float view_proj[16];
     float light_dir[4];
+    float look[4];        // x: directional amount, y: fog amount
 };
 
 struct PaletteBlock {
     float colour[32][4];
+};
+
+struct PostUniforms {
+    float texel[4];
+    float grade[4];
 };
 
 struct SpriteUniforms {
@@ -92,7 +100,10 @@ Diorama::~Diorama() {
     if (sprite_atlas_) SDL_ReleaseGPUTexture(device_, sprite_atlas_);
     if (tile_atlas_) SDL_ReleaseGPUTexture(device_, tile_atlas_);
     if (sampler_) SDL_ReleaseGPUSampler(device_, sampler_);
+    if (sampler_linear_) SDL_ReleaseGPUSampler(device_, sampler_linear_);
     if (sprite_pipeline_) SDL_ReleaseGPUGraphicsPipeline(device_, sprite_pipeline_);
+    if (post_pipeline_) SDL_ReleaseGPUGraphicsPipeline(device_, post_pipeline_);
+    if (scene_target_) SDL_ReleaseGPUTexture(device_, scene_target_);
     if (colour_target_) SDL_ReleaseGPUTexture(device_, colour_target_);
     if (depth_target_) SDL_ReleaseGPUTexture(device_, depth_target_);
     if (pipeline_) SDL_ReleaseGPUGraphicsPipeline(device_, pipeline_);
@@ -123,6 +134,7 @@ bool Diorama::init(SDL_Window* window, int width, int height, std::string& error
     }
     if (!create_pipeline(error)) return false;
     if (!create_sprite_pipeline(error)) return false;
+    if (!create_post_pipeline(error)) return false;
 
     SDL_GPUTextureCreateInfo ci{};
     ci.type = SDL_GPU_TEXTURETYPE_2D;
@@ -133,12 +145,13 @@ bool Diorama::init(SDL_Window* window, int width, int height, std::string& error
     ci.layer_count_or_depth = 1;
     ci.num_levels = 1;
     colour_target_ = SDL_CreateGPUTexture(device_, &ci);
+    scene_target_ = SDL_CreateGPUTexture(device_, &ci);
 
     ci.format = SDL_GPU_TEXTUREFORMAT_D16_UNORM;
     ci.usage = SDL_GPU_TEXTUREUSAGE_DEPTH_STENCIL_TARGET;
     depth_target_ = SDL_CreateGPUTexture(device_, &ci);
 
-    if (!colour_target_ || !depth_target_) {
+    if (!colour_target_ || !scene_target_ || !depth_target_) {
         error = std::format("could not create render targets: {}", SDL_GetError());
         return false;
     }
@@ -175,13 +188,12 @@ bool Diorama::create_pipeline(std::string& error) {
     vb.pitch = sizeof(world::Vertex);
     vb.input_rate = SDL_GPU_VERTEXINPUTRATE_VERTEX;
 
-    SDL_GPUVertexAttribute attrs[6]{};
+    SDL_GPUVertexAttribute attrs[5]{};
     attrs[0] = {0, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT3, 0};
     attrs[1] = {1, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT3, sizeof(float) * 3};
     attrs[2] = {2, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT2, sizeof(float) * 6};
     attrs[3] = {3, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT, sizeof(float) * 8};
     attrs[4] = {4, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT, sizeof(float) * 9};
-    attrs[5] = {5, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT, sizeof(float) * 10};
 
     SDL_GPUColorTargetDescription colour{};
     colour.format = SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM;
@@ -193,7 +205,7 @@ bool Diorama::create_pipeline(std::string& error) {
     pi.vertex_input_state.vertex_buffer_descriptions = &vb;
     pi.vertex_input_state.num_vertex_buffers = 1;
     pi.vertex_input_state.vertex_attributes = attrs;
-    pi.vertex_input_state.num_vertex_attributes = 6;
+    pi.vertex_input_state.num_vertex_attributes = 5;
     pi.rasterizer_state.fill_mode = SDL_GPU_FILLMODE_FILL;
     pi.rasterizer_state.cull_mode = SDL_GPU_CULLMODE_NONE;
     pi.depth_stencil_state.enable_depth_test = true;
@@ -293,6 +305,11 @@ bool Diorama::create_sprite_pipeline(std::string& error) {
     si.address_mode_u = SDL_GPU_SAMPLERADDRESSMODE_CLAMP_TO_EDGE;
     si.address_mode_v = SDL_GPU_SAMPLERADDRESSMODE_CLAMP_TO_EDGE;
     sampler_ = SDL_CreateGPUSampler(device_, &si);
+
+    // The post pass is the one place filtering is right: it resamples a finished frame, not tiles.
+    si.min_filter = SDL_GPU_FILTER_LINEAR;
+    si.mag_filter = SDL_GPU_FILTER_LINEAR;
+    sampler_linear_ = SDL_CreateGPUSampler(device_, &si);
     return sampler_ != nullptr;
 }
 
@@ -442,7 +459,52 @@ void Diorama::set_mesh(const world::RoomMesh& mesh, std::span<const std::uint8_t
     vertex_count_ = static_cast<Uint32>(mesh.vertices.size());
 }
 
-bool Diorama::render(const Camera& camera, std::string& error) {
+bool Diorama::create_post_pipeline(std::string& error) {
+    SDL_GPUShaderCreateInfo vs{};
+    vs.code = kPostVertSpv.data();
+    vs.code_size = kPostVertSpv.size();
+    vs.entrypoint = "main";
+    vs.format = SDL_GPU_SHADERFORMAT_SPIRV;
+    vs.stage = SDL_GPU_SHADERSTAGE_VERTEX;
+    SDL_GPUShader* vertex = SDL_CreateGPUShader(device_, &vs);
+
+    SDL_GPUShaderCreateInfo fs{};
+    fs.code = kPostFragSpv.data();
+    fs.code_size = kPostFragSpv.size();
+    fs.entrypoint = "main";
+    fs.format = SDL_GPU_SHADERFORMAT_SPIRV;
+    fs.stage = SDL_GPU_SHADERSTAGE_FRAGMENT;
+    fs.num_samplers = 1;
+    fs.num_uniform_buffers = 1;
+    SDL_GPUShader* fragment = SDL_CreateGPUShader(device_, &fs);
+    if (!vertex || !fragment) {
+        error = std::format("post shader creation failed: {}", SDL_GetError());
+        return false;
+    }
+
+    SDL_GPUColorTargetDescription colour{};
+    colour.format = SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM;
+
+    SDL_GPUGraphicsPipelineCreateInfo pi{};
+    pi.vertex_shader = vertex;
+    pi.fragment_shader = fragment;
+    pi.primitive_type = SDL_GPU_PRIMITIVETYPE_TRIANGLELIST;
+    pi.rasterizer_state.cull_mode = SDL_GPU_CULLMODE_NONE;
+    pi.target_info.color_target_descriptions = &colour;
+    pi.target_info.num_color_targets = 1;
+
+    post_pipeline_ = SDL_CreateGPUGraphicsPipeline(device_, &pi);
+    SDL_ReleaseGPUShader(device_, vertex);
+    SDL_ReleaseGPUShader(device_, fragment);
+    if (!post_pipeline_) {
+        error = std::format("post pipeline failed: {}", SDL_GetError());
+        return false;
+    }
+    return true;
+}
+
+bool Diorama::render(const Camera& camera, const Look& look, const Grade& grade,
+                     std::string& error) {
     if (vertex_count_ == 0) {
         error = "no geometry uploaded — refusing to present an empty frame as a render";
         return false;
@@ -475,6 +537,8 @@ bool Diorama::render(const Camera& camera, std::string& error) {
     u.light_dir[0] = 0.40f;
     u.light_dir[1] = 0.80f;
     u.light_dir[2] = 0.45f;
+    u.look[0] = look.directional;
+    u.look[1] = look.fog;
 
     SDL_GPUCommandBuffer* cmd = SDL_AcquireGPUCommandBuffer(device_);
     if (!cmd) {
@@ -483,7 +547,7 @@ bool Diorama::render(const Camera& camera, std::string& error) {
     }
 
     SDL_GPUColorTargetInfo colour{};
-    colour.texture = colour_target_;
+    colour.texture = grade.enabled ? scene_target_ : colour_target_;
     colour.clear_color = {0.10f, 0.11f, 0.16f, 1.0f};
     colour.load_op = SDL_GPU_LOADOP_CLEAR;
     colour.store_op = SDL_GPU_STOREOP_STORE;
@@ -526,6 +590,32 @@ bool Diorama::render(const Camera& camera, std::string& error) {
         SDL_DrawGPUPrimitives(pass, sprite_vertex_count_, 1, 0, 0);
     }
     SDL_EndGPURenderPass(pass);
+
+    // The grade: tilt-shift depth of field, bloom and vignette over the finished scene. This is
+    // what separates a correct 3D room from an HD-2D one, and it is a separate pass so
+    // `Grade{.enabled = false}` still yields the raw render to check against.
+    if (grade.enabled) {
+        SDL_GPUColorTargetInfo out{};
+        out.texture = colour_target_;
+        out.load_op = SDL_GPU_LOADOP_DONT_CARE;
+        out.store_op = SDL_GPU_STOREOP_STORE;
+        SDL_GPURenderPass* post = SDL_BeginGPURenderPass(cmd, &out, 1, nullptr);
+        SDL_BindGPUGraphicsPipeline(post, post_pipeline_);
+        SDL_GPUTextureSamplerBinding sb{scene_target_, sampler_linear_};
+        SDL_BindGPUFragmentSamplers(post, 0, &sb, 1);
+        PostUniforms pu{};
+        pu.texel[0] = 1.0f / static_cast<float>(width_);
+        pu.texel[1] = 1.0f / static_cast<float>(height_);
+        pu.texel[2] = grade.focus_centre;
+        pu.texel[3] = grade.focus_half;
+        pu.grade[0] = grade.blur_radius;
+        pu.grade[1] = grade.bloom;
+        pu.grade[2] = grade.bloom_threshold;
+        pu.grade[3] = grade.vignette;
+        SDL_PushGPUFragmentUniformData(cmd, 0, &pu, sizeof(pu));
+        SDL_DrawGPUPrimitives(post, 3, 1, 0, 0);
+        SDL_EndGPURenderPass(post);
+    }
     SDL_SubmitGPUCommandBuffer(cmd);
 
     return read_back(error);
