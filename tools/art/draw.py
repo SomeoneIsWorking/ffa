@@ -214,56 +214,65 @@ def cave_wall(cells=6):
     return c
 
 
-def cave_boulder():
-    """A single boulder: a rounded mass lit from the upper left, dark underneath.
+def cave_boulder(variants=3):
+    """A row of DIFFERENT boulders, one cell each.
 
-    Shaded as a hemisphere rather than as a flat cut-out, which is the whole reason it exists — the
-    game's own picture of this is drawn from directly above and has no lit side at all.
+    Three in one asset rather than one, because the renderer tiles an asset along the run it covers:
+    a formation three cells wide therefore gets three distinct rocks instead of the same rock
+    printed three times, which read as wallpaper. Each variant differs in height, lean and how it
+    breaks up, driven off its index so the set stays reproducible.
 
     Drawn TALLER than the rock is wide. A standing plane is foreshortened by the camera's downward
-    tilt, so artwork drawn at its true proportions reads as a flat disc on screen; the drawing is
-    stretched to compensate, once, here, rather than by a fudge factor in the renderer.
+    tilt, so artwork at true proportions reads as a flat disc; the stretch is applied once, here,
+    rather than as a fudge factor in the renderer.
     """
-    w, h = CELL, int(CELL * 1.55)
+    w, h = CELL * variants, int(CELL * 1.55)
     c = Canvas(w, h)
-    cx, cy = w * 0.5, h * 0.62
-    rx, ry = w * 0.46, h * 0.50
-    for y in range(h):
-        for x in range(w):
-            # The silhouette, roughened so it is a rock and not an egg.
-            ang = math.atan2((y - cy) / ry, (x - cx) / rx)
-            wobble = 1.0 + (fbm(math.cos(ang) * 40 + 60, math.sin(ang) * 40 + 60, 23, 13.0) - 0.5) * 0.26
-            d = math.hypot((x - cx) / (rx * wobble), (y - cy) / (ry * wobble))
-            if d > 1.0:
-                continue
-            # Hemisphere normal, so the light wraps the form.
-            nx, ny = (x - cx) / rx, (y - cy) / ry
-            nz = math.sqrt(max(0.0, 1.0 - min(1.0, nx * nx + ny * ny)))
-            lit = key_light(nx, ny) * (0.45 + 0.55 * nz)
-            base = shade(ROCK, (lit - 0.46) * 1.15)
-            # Broken into facets, so it is a lump of stone and not a ball. The facets are shaded
-            # relative to the boulder's own light, so they read as planes catching it differently.
-            fid, fdx, fdy, crack = cellular(x, y, 31, 13.0)
-            base = shade(base, (key_light(fdx * 1.5, fdy * 1.5) - 0.5) * 0.46
-                               + ((fid & 0xFF) / 255.0 - 0.5) * 0.18)
-            if crack < 0.34:
-                base = shade(base, -0.52 * (1.0 - crack / 0.34))
-            # Occlusion where it meets the ground.
-            if y > h * 0.86:
-                base = shade(base, -0.45 * (y - h * 0.86) / (h * 0.14))
-            c.put(x, y, opaque(base))
-    # A rim of bounce light along the lit edge: the single cheapest thing that separates an object
-    # from what is behind it.
-    for y in range(h):
-        for x in range(w):
-            if c.get(x, y)[3] == 0:
-                continue
-            # Only on the LIT side. A rim all the way round reads as a sticker outline; a rim
-            # where the key light grazes the form reads as the light catching an edge.
-            if c.get(x - 1, y)[3] == 0 or c.get(x, y - 1)[3] == 0:
+    for v in range(variants):
+        ox = v * CELL
+        seed = 31 + v * 137
+        # Each rock sits differently: squatter or taller, leaning left or right.
+        tall = [1.00, 0.82, 0.93][v % 3]
+        lean = [0.00, 0.10, -0.07][v % 3]
+        facet = [13.0, 9.0, 17.0][v % 3]
+        cx, cy = CELL * (0.5 + lean), h * 0.60
+        rx, ry = CELL * 0.44, h * 0.46 * tall
+        for y in range(h):
+            for x in range(CELL):
+                ang = math.atan2((y - cy) / ry, (x - cx) / rx)
+                # A rough silhouette. Rocks are broken, not elliptical, and the outline is what the
+                # eye reads first — a smooth edge undoes however good the shading is.
+                wobble = (1.0
+                          + (fbm(math.cos(ang) * 46 + 80, math.sin(ang) * 46 + 80, seed, 11.0) - 0.5) * 0.30
+                          + (fbm(math.cos(ang) * 90, math.sin(ang) * 90, seed + 5, 5.0) - 0.5) * 0.14)
+                d = math.hypot((x - cx) / (rx * wobble), (y - cy) / (ry * wobble))
+                if d > 1.0:
+                    continue
                 nx, ny = (x - cx) / rx, (y - cy) / ry
-                if key_light(nx, ny) > 0.58:
-                    c.put(x, y, opaque(shade(ROCK_LIT, 0.05)))
+                nz = math.sqrt(max(0.0, 1.0 - min(1.0, nx * nx + ny * ny)))
+                lit = key_light(nx, ny) * (0.42 + 0.58 * nz)
+                base = shade(ROCK, (lit - 0.44) * 1.30)
+                # Faceted, and the facets are shaded by their own lean so they read as planes.
+                fid, fdx, fdy, crack = cellular(x + ox, y, seed, facet)
+                base = shade(base, (key_light(fdx * 1.6, fdy * 1.6) - 0.5) * 0.52
+                                   + ((fid & 0xFF) / 255.0 - 0.5) * 0.22)
+                if crack < 0.32:
+                    base = shade(base, -0.58 * (1.0 - crack / 0.32))
+                # The rock darkens into the ground instead of ending on a ruled line, which is what
+                # makes it sit rather than stand cut out.
+                foot = (y - h * 0.74) / (h * 0.26)
+                if foot > 0:
+                    base = shade(base, -0.55 * foot ** 1.4)
+                c.put(ox + x, y, opaque(base))
+        # Bounce light along the lit edge only. All the way round reads as a sticker outline.
+        for y in range(h):
+            for x in range(CELL):
+                if c.get(ox + x, y)[3] == 0:
+                    continue
+                if c.get(ox + x - 1, y)[3] == 0 or c.get(ox + x, y - 1)[3] == 0:
+                    nx, ny = (x - cx) / rx, (y - cy) / ry
+                    if key_light(nx, ny) > 0.60:
+                        c.put(ox + x, y, opaque(shade(ROCK_LIT, 0.02)))
     return c
 
 
@@ -312,8 +321,10 @@ def cave_floor(cells=4):
             col = shade(base, tone * (0.50 if tone >= 0 else 0.66))
             # Pale chips of stone, as the game's own floor tile shows. Sparse, and lit on their
             # upper-left edge so they read as sitting on the floor rather than as speckle.
-            chip, cdx, cdy, edge = cellular(x, y, 71, 9.0)
-            if (chip & 0xFF) > 216 and edge > 0.30:
+            # Sparse on purpose. At one chip in six cells the floor reads as scattered stone; at
+            # one in three it read as confetti and fought everything standing on it.
+            chip, cdx, cdy, edge = cellular(x, y, 71, 13.0)
+            if (chip & 0xFF) > 238 and edge > 0.36:
                 col = shade(col, 0.30 + (key_light(cdx * 2.0, cdy * 2.0) - 0.5) * 0.34)
             c.put(x, y, opaque(col))
     return c

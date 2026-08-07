@@ -42,12 +42,15 @@ struct Look {
 // the raw render.
 struct Grade {
     bool enabled = false;   // off until the geometry itself is right — effects hide defects
-    float focus_centre = 0.56f;   // screen Y the diorama is sharp at, 0 top .. 1 bottom
-    float focus_half = 0.20f;     // half-height of the in-focus band
-    float blur_radius = 2.6f;     // pixels, at full defocus
-    float bloom = 0.30f;
-    float bloom_threshold = 0.62f;
-    float vignette = 0.42f;
+    // Retuned once the artwork carried its own contrast. The first set of numbers was chosen
+    // against flat palette-coloured boxes, where heavy bloom and a wide defocus band added the
+    // depth the geometry lacked; over hand-drawn stone the same numbers only washed it out.
+    float focus_centre = 0.54f;   // screen Y the diorama is sharp at, 0 top .. 1 bottom
+    float focus_half = 0.32f;     // half-height of the in-focus band
+    float blur_radius = 1.7f;     // pixels, at full defocus
+    float bloom = 0.09f;          // a lift on the brightest stone, not a glow over everything
+    float bloom_threshold = 0.84f;
+    float vignette = 0.30f;
 };
 
 struct Camera {

@@ -41,9 +41,17 @@ void main() {
     vec3 bright = max(wide - vec3(u.grade.z), vec3(0.0)) / max(1.0 - u.grade.z, 0.001);
     base += bright * u.grade.y;
 
-    // Vignette, then a gentle filmic shoulder so the bloom cannot clip to flat white.
+    // Vignette.
     vec2 d = (v_uv - 0.5) * vec2(1.0, 0.85);
     base *= 1.0 - u.grade.w * dot(d, d) * 2.4;
     base = max(base, vec3(0.0));
-    out_colour = vec4(base / (base + 0.85) * 1.85, 1.0);
+
+    // A shoulder on the HIGHLIGHTS ONLY, so bloom cannot clip to flat white while the midtones
+    // keep their contrast. The previous curve, base/(base+0.85)*1.85, was a global tonemap: it
+    // lifted a 0.6 midtone to 0.77 and turned the whole room milky once the artwork had real
+    // tonal range of its own to preserve.
+    const float knee = 0.72;
+    vec3 over = max(base - knee, vec3(0.0));
+    base = min(base, vec3(knee)) + over / (over + 0.55) * 0.55;
+    out_colour = vec4(base, 1.0);
 }
