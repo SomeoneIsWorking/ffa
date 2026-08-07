@@ -27,7 +27,9 @@ constexpr KeyBinding kBindings[] = {
     {SDL_SCANCODE_RIGHT, gb::Button::kRight},  {SDL_SCANCODE_D, gb::Button::kRight},
     {SDL_SCANCODE_Z, gb::Button::kA},          {SDL_SCANCODE_RETURN, gb::Button::kA},
     {SDL_SCANCODE_X, gb::Button::kB},          {SDL_SCANCODE_BACKSPACE, gb::Button::kB},
-    {SDL_SCANCODE_RSHIFT, gb::Button::kSelect},{SDL_SCANCODE_TAB, gb::Button::kSelect},
+    // TAB is NOT a Select binding: it switches the view, and having it do both meant every
+    // view change also pressed Select in the game. Right Shift is Select.
+    {SDL_SCANCODE_RSHIFT, gb::Button::kSelect},
     {SDL_SCANCODE_LSHIFT, gb::Button::kStart}, {SDL_SCANCODE_SPACE, gb::Button::kStart},
 };
 
