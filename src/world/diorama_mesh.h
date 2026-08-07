@@ -123,6 +123,13 @@ struct SpriteBatch {
     int shadow_vertices = 0;
     int quads = 0;
     int oam_entries_seen = 0;   // how many were visible; quads may differ if any were rejected
+    // How many CHARACTERS those entries were grouped into. A character is drawn from several
+    // hardware sprites, and each one is a quad — but they share one world anchor so the picture
+    // turns as a whole. Reported next to the entry count, because the two being equal means the
+    // grouping found nothing and every sprite is standing on its own again.
+    int characters = 0;
+    // Groups too wide to be one character, i.e. where the touching heuristic probably merged two.
+    int suspect_groups = 0;
 };
 
 // `oam` is the guest's 160 bytes. `tall` selects 8x16 sprite mode (FFA uses it). Sprites parked

@@ -437,37 +437,92 @@ SpriteBatch build_sprite_batch(std::span<const std::uint8_t> oam, bool tall,
         lucent::error("world", "OAM is {} bytes, expected 160 — no sprites built", oam.size());
         return batch;
     }
-    const float h = tall ? 16.0f : 8.0f;
+    const int sprite_h = tall ? 16 : 8;
+
+    // ── which OAM entries are ONE character ─────────────────────────────────────────────────────
+    // A character is drawn from several hardware sprites side by side, and giving each its own
+    // world position pinned each 8-pixel slice to the floor independently: the slices splayed
+    // apart as the camera looked across them, because two billboards at different world positions
+    // turn toward the camera about different axes. The same object-based fix as the terrain — one
+    // object, one anchor — keeps a character one picture.
+    //
+    // Entries are grouped by TOUCHING in screen space, which needs nothing but OAM. Matching them
+    // to WRAM entity slots would give a stable identity to author against, but it would also make
+    // the characters depend on the entity layout being right; this cannot be wrong about what the
+    // screen shows, because it reads what the screen is showing.
+    struct Entry { int index, x, y; };
+    std::vector<Entry> visible;
+    for (int i = 0; i < 40; ++i) {
+        const int oy = oam[i * 4], ox = oam[i * 4 + 1];
+        if (oy == 0 || oy >= 160) continue;          // parked offscreen
+        visible.push_back({i, ox, oy});
+    }
+    batch.oam_entries_seen = static_cast<int>(visible.size());
+
+    std::vector<int> group(visible.size(), -1);
+    int group_count = 0;
+    for (std::size_t start = 0; start < visible.size(); ++start) {
+        if (group[start] >= 0) continue;
+        const int id = group_count++;
+        std::vector<std::size_t> stack{start};
+        group[start] = id;
+        while (!stack.empty()) {
+            const Entry a = visible[stack.back()];
+            stack.pop_back();
+            for (std::size_t j = 0; j < visible.size(); ++j) {
+                if (group[j] >= 0) continue;
+                const Entry b = visible[j];
+                // Touching or overlapping, with a pixel of slack: hardware sprites of one
+                // character abut exactly, and separate characters standing next to each other are
+                // normally further apart than that.
+                if (std::abs(a.x - b.x) <= 8 && std::abs(a.y - b.y) <= sprite_h) {
+                    group[j] = id;
+                    stack.push_back(j);
+                }
+            }
+        }
+    }
+
     // Contact shadows go in their own list so every one of them is drawn before any character:
     // they are blended, and a character already in the depth buffer would stop the blend.
     std::vector<SpriteVertex> shadows;
 
-    for (int i = 0; i < 40; ++i) {
-        const int oy = oam[i * 4];
-        const int ox = oam[i * 4 + 1];
-        if (oy == 0 || oy >= 160) continue;          // parked offscreen
-        ++batch.oam_entries_seen;
-
-        const int tile = tall ? (oam[i * 4 + 2] & 0xFE) : oam[i * 4 + 2];
-        const std::uint8_t attr = oam[i * 4 + 3];
-        const bool flip_x = (attr & 0x20) != 0;
-        const bool flip_y = (attr & 0x40) != 0;
-        // CGB: attribute bits 0-2 are the OBJ palette, bit 3 the VRAM bank. The atlas stacks the
-        // banks, so the bank becomes part of the slot number.
-        const float palette = static_cast<float>(attr & 0x07);
-        const int bank = (attr & 0x08) ? 256 : 0;
-
+    for (int id = 0; id < group_count; ++id) {
+        // The character's anchor: the middle of its width, at the bottom of its lowest sprite —
+        // where its feet touch the floor. Every tile of the character is then placed as a camera
+        // space OFFSET from this one world point, so the whole picture turns as one.
+        int min_x = 255, max_x = -255, max_y = -255;
+        for (std::size_t k = 0; k < visible.size(); ++k) {
+            if (group[k] != id) continue;
+            min_x = std::min(min_x, visible[k].x - 8);
+            max_x = std::max(max_x, visible[k].x);
+            max_y = std::max(max_y, visible[k].y - 16 + sprite_h);
+        }
         // Screen position -> world. A metatile is 16 px and one world unit, and OAM is biased by
-        // (+8, +16), so the sprite's foot lands where the entity actually stands.
-        const float wx = (ox - 8) / 16.0f;
-        const float wz = (oy - 16 + h) / 16.0f;
-        const float half_w = 8.0f / 16.0f * 0.5f;
+        // (+8, +16), so the anchor lands where the character actually stands.
+        const float anchor_px = (min_x + max_x) * 0.5f;
+        const float wx = anchor_px / 16.0f;
+        const float wz = max_y / 16.0f;
+        ++batch.characters;
 
-        // A contact shadow on the floor. Without one a billboard has no visible connection to the
-        // ground and reads as floating — the single cheapest thing that makes a character look
-        // like it is standing in the room rather than pasted over it. Marked by a negative palette.
+        // Touching in screen space is a heuristic, and its failure mode is MERGING: two characters
+        // standing shoulder to shoulder abut exactly as one character's own sprites do, and would
+        // then share a single anchor and a single shadow. A group wider than any one character in
+        // this game says so rather than being quietly accepted, because the picture looks fine
+        // either way and only the depth sorting between them goes wrong.
+        if (max_x - min_x > 32) {
+            ++batch.suspect_groups;
+            lucent::warn("world",
+                         "character {} spans {} px of screen — wider than one character, so two "
+                         "that are touching have probably been merged into one anchor",
+                         id, max_x - min_x);
+        }
+
         if (contact_shadows) {
-            const float rx = 0.30f, rz = 0.19f, y = 0.02f;
+            // Sized to the character rather than fixed, so a big enemy does not get a small
+            // creature's shadow. Marked by a negative palette.
+            const float rx = std::max(0.18f, (max_x - min_x) / 16.0f * 0.32f);
+            const float rz = rx * 0.62f, y = 0.02f;
             const SpriteVertex q[4] = {{wx - rx, y, wz - rz, 0.0f, 0.0f, 0.0f, 0.0f, -1.0f},
                                        {wx + rx, y, wz - rz, 1.0f, 0.0f, 0.0f, 0.0f, -1.0f},
                                        {wx + rx, y, wz + rz, 1.0f, 1.0f, 0.0f, 0.0f, -1.0f},
@@ -475,37 +530,59 @@ SpriteBatch build_sprite_batch(std::span<const std::uint8_t> oam, bool tall,
             for (const int k : {0, 1, 2, 0, 2, 3}) shadows.push_back(q[k]);
         }
 
-        // An 8x16 sprite is TWO tiles, n and n+1, and they are consecutive in VRAM — which in a
-        // 16-wide atlas puts them side by side, not stacked. Spanning two atlas ROWS therefore drew
-        // the tile 16 slots later as the sprite's lower half, which is what turned the characters
-        // into garbage. Each half gets its own quad and its own single-tile UVs instead.
-        const int halves = tall ? 2 : 1;
-        for (int half = 0; half < halves; ++half) {
-            // Y-flip swaps which tile is on top as well as flipping within each tile.
-            const int slot = bank + tile + (flip_y ? (halves - 1 - half) : half);
-            float u0 = (slot % 16) / 16.0f + kHalfTexelU, u1 = u0 + 1.0f / 16.0f - 2.0f * kHalfTexelU;
-            float v0 = (slot / 16) / 32.0f + kHalfTexelV, v1 = v0 + 1.0f / 32.0f - 2.0f * kHalfTexelV;
-            if (flip_x) std::swap(u0, u1);
-            if (flip_y) std::swap(v0, v1);
+        for (std::size_t k = 0; k < visible.size(); ++k) {
+            if (group[k] != id) continue;
+            const int i = visible[k].index;
+            const int tile = tall ? (oam[i * 4 + 2] & 0xFE) : oam[i * 4 + 2];
+            const std::uint8_t attr = oam[i * 4 + 3];
+            const bool flip_x = (attr & 0x20) != 0;
+            const bool flip_y = (attr & 0x40) != 0;
+            // CGB: attribute bits 0-2 are the OBJ palette, bit 3 the VRAM bank. The atlas stacks
+            // the banks, so the bank becomes part of the slot number.
+            const float palette = static_cast<float>(attr & 0x07);
+            const int bank = (attr & 0x08) ? 256 : 0;
 
-            // Bottom-up: half 0 is the sprite's TOP half, so it sits higher off the floor.
-            const float y_lo = (halves - 1 - half) * 8.0f / 16.0f;
-            const float y_hi = y_lo + 8.0f / 16.0f;
+            // This sprite's place WITHIN the character, in world units, measured from the anchor.
+            const float off_x = (visible[k].x - 8 - anchor_px) / 16.0f;
+            const float foot = (max_y - (visible[k].y - 16 + sprite_h)) / 16.0f;
 
-            // Quad corners as camera-space offsets in world units; the shader turns them into a
-            // camera-facing billboard standing on the floor.
-            const SpriteVertex quad[4] = {
-                {wx, 0.0f, wz, u0, v1, -half_w, y_lo, palette},
-                {wx, 0.0f, wz, u1, v1,  half_w, y_lo, palette},
-                {wx, 0.0f, wz, u1, v0,  half_w, y_hi, palette},
-                {wx, 0.0f, wz, u0, v0, -half_w, y_hi, palette},
-            };
-            for (const int k : {0, 1, 2, 0, 2, 3}) batch.vertices.push_back(quad[k]);
-            ++batch.quads;
+            // An 8x16 sprite is TWO tiles, n and n+1, and they are consecutive in VRAM — which in
+            // a 16-wide atlas puts them side by side, not stacked. Spanning two atlas ROWS drew the
+            // tile 16 slots later as the sprite's lower half, which turned characters into garbage.
+            // Each half gets its own quad and its own single-tile UVs instead.
+            const int halves = tall ? 2 : 1;
+            for (int half = 0; half < halves; ++half) {
+                // Y-flip swaps which tile is on top as well as flipping within each tile.
+                const int slot = bank + tile + (flip_y ? (halves - 1 - half) : half);
+                float u0 = (slot % 16) / 16.0f + kHalfTexelU;
+                float u1 = u0 + 1.0f / 16.0f - 2.0f * kHalfTexelU;
+                float v0 = (slot / 16) / 32.0f + kHalfTexelV;
+                float v1 = v0 + 1.0f / 32.0f - 2.0f * kHalfTexelV;
+                if (flip_x) std::swap(u0, u1);
+                if (flip_y) std::swap(v0, v1);
+
+                // Bottom-up: half 0 is the sprite's TOP half, so it sits higher off the floor.
+                const float y_lo = foot + (halves - 1 - half) * 8.0f / 16.0f;
+                const float y_hi = y_lo + 8.0f / 16.0f;
+                const float x_lo = off_x, x_hi = off_x + 8.0f / 16.0f;
+
+                // Every quad of the character shares the SAME world position and differs only in
+                // its camera-space offset, so the shader turns the whole character into one
+                // camera-facing picture standing on the floor.
+                const SpriteVertex quad[4] = {
+                    {wx, 0.0f, wz, u0, v1, x_lo, y_lo, palette},
+                    {wx, 0.0f, wz, u1, v1, x_hi, y_lo, palette},
+                    {wx, 0.0f, wz, u1, v0, x_hi, y_hi, palette},
+                    {wx, 0.0f, wz, u0, v0, x_lo, y_hi, palette},
+                };
+                for (const int c : {0, 1, 2, 0, 2, 3}) batch.vertices.push_back(quad[c]);
+                ++batch.quads;
+            }
+            lucent::debug("render",
+                          "  OAM {:2}: screen ({},{}) tile ${:02x} attr ${:02x} -> character {} at "
+                          "({:.2f}, {:.2f}) offset {:+.2f}",
+                          i, visible[k].x, visible[k].y, tile, attr, id, wx, wz, off_x);
         }
-        lucent::debug("render",
-                      "  OAM {:2}: screen ({},{}) tile ${:02x} attr ${:02x} -> foot ({:.2f}, {:.2f})",
-                      i, ox, oy, tile, attr, wx, wz);
     }
 
     batch.vertices.insert(batch.vertices.begin(), shadows.begin(), shadows.end());
@@ -514,8 +591,9 @@ SpriteBatch build_sprite_batch(std::span<const std::uint8_t> oam, bool tall,
     if (batch.oam_entries_seen == 0) {
         lucent::warn("world", "no visible OAM entries — the scene will have NO characters in it");
     } else {
-        lucent::info("world", "sprites: {} quads from {} visible OAM entries", batch.quads,
-                     batch.oam_entries_seen);
+        lucent::info("world",
+                     "sprites: {} quads from {} visible OAM entries, grouped into {} character(s)",
+                     batch.quads, batch.oam_entries_seen, batch.characters);
     }
     return batch;
 }
