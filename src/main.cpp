@@ -606,6 +606,7 @@ struct Scene {
     std::vector<std::uint8_t> tile_atlas;    // BG tiles as colour INDICES 0-3, both VRAM banks
     std::vector<float> palette_rgb;          // 32 BG RGB triples, GBC-corrected
     std::vector<float> obj_palette_rgb;      // 32 OBJ RGB triples, GBC-corrected
+    std::vector<ffa::world::CellArt> art;    // what the live tilemap shows per cell
     ffa::game::Room room;
 };
 
@@ -668,7 +669,8 @@ bool find_shape_table(const fs::path& exe, ffa::world::ShapeTable& out) {
 // render it is. The grid is laid out exactly as the room is drawn, so a cell in the picture can be
 // found in the grid by eye.
 void report_tuning(const ffa::game::Snapshot& snap, const ffa::world::RomData& world_rom,
-                   const ffa::world::ShapeTable& shapes, const ffa::world::RoomMesh& mesh) {
+                   const ffa::world::ShapeTable& shapes, const ffa::world::RoomMesh& mesh,
+                   const Scene& scene) {
     const int map = snap.room.map;
     const auto metatiles = world_rom.metatiles(map);
     lucent::info("tune", "map ${:02x} room ({},{}) — {} metatiles defined for this map", map,
@@ -699,6 +701,46 @@ void report_tuning(const ffa::game::Snapshot& snap, const ffa::world::RomData& w
                        : m.swimmable() ? "water"
                        : m.low_obstacle() ? "blocks land, passes air (furniture-like)"
                                           : "blocks land AND air (wall-like)";
+        }
+        // Which of the four colour indices this metatile's 16x16 actually uses, and what colour
+        // each one currently resolves to. This is what `raise=` on a voxel cell needs: which
+        // indices are the OBJECT and which are the floor it stands on. Guessing at it costs a
+        // render per guess, which is exactly the kind of thing an instrument should remove.
+        if (!scene.art.empty() && !scene.tile_atlas.empty()) {
+            int found = -1;
+            for (int c = 0; c < ffa::world::kRoomW * ffa::world::kRoomH; ++c) {
+                if (mesh.cells[c].metatile == mt) { found = c; break; }
+            }
+            if (found >= 0) {
+                int hist[4] = {0, 0, 0, 0};
+                int pal = 0;
+                const ffa::world::CellArt& a = scene.art[found];
+                for (int py = 0; py < 16; ++py) {
+                    for (int px = 0; px < 16; ++px) {
+                        const int q = (py / 8) * 2 + (px / 8);
+                        const auto& sub = a.sub[q];
+                        int lx = px % 8, ly = py % 8;
+                        if (sub.flip_x) lx = 7 - lx;
+                        if (sub.flip_y) ly = 7 - ly;
+                        const int ax = (sub.tile % 16) * 8 + lx;
+                        const int ay = (sub.tile / 16) * 8 + ly;
+                        const std::size_t o = static_cast<std::size_t>(ay) * 128 + ax;
+                        if (o < scene.tile_atlas.size()) ++hist[scene.tile_atlas[o] & 3];
+                        pal = sub.palette;
+                    }
+                }
+                lucent::Line line;
+                line.add("      pixels by colour index (palette {}):", pal);
+                for (int c = 0; c < 4; ++c) {
+                    if (hist[c] == 0) { line.add("  {}:—", c); continue; }
+                    const int base = (pal * 4 + c) * 3;
+                    const auto& p = scene.palette_rgb;
+                    line.add("  {}:{:<3} #{:02x}{:02x}{:02x}", c, hist[c],
+                             static_cast<int>(p[base] * 255), static_cast<int>(p[base + 1] * 255),
+                             static_cast<int>(p[base + 2] * 255));
+                }
+                line.flush(lucent::Level::Info, "tune");
+            }
         }
         if (const auto* spec = shapes.loaded() ? shapes.find(map, mt) : nullptr) {
             lucent::info("tune", "  ${:02x} x{:<2}  {:<42}  AUTHORED {}{}{}", mt, seen.count,
@@ -864,9 +906,10 @@ Scene build_scene(const ffa::gb::Machine& machine, const ffa::game::StateView& v
 
     s.sprites = ffa::world::build_sprite_batch(machine.oam(), (machine.peek(0xFF40) & 0x04) != 0,
                                               look.contact_shadows);
+    s.art = art;
     s.mesh = ffa::world::build_room_mesh(snap.room.tiles, world_rom.metatiles(snap.room.map),
                                         art, shapes.loaded() ? &shapes : nullptr, snap.room.map,
-                                        assets.empty() ? nullptr : &assets,
+                                        assets.empty() ? nullptr : &assets, s.tile_atlas,
                                         look.ambient_occlusion);
     return s;
 }
@@ -1110,7 +1153,7 @@ int main(int argc, char** argv) {
             lucent::error("render", "{}", art_err);
         }
         const Scene scene = build_scene(machine, view, world_rom, shapes, assets, opts.look);
-        if (opts.tune) report_tuning(snap, world_rom, shapes, scene.mesh);
+        if (opts.tune) report_tuning(snap, world_rom, shapes, scene.mesh, scene);
         if (opts.diorama.empty()) return 0;
 
         ffa::render::Diorama diorama;

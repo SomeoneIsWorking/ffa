@@ -105,6 +105,9 @@ struct RoomMesh {
     // separately because the floor is the biggest surface in the room: a room whose walls are drawn
     // and whose floor is not looks worse than one where neither is.
     int ground_art_cells = 0;
+    // Cells built from voxel columns of the game's own pixels, and how many columns that took.
+    int voxel_cells = 0;
+    int voxel_columns = 0;
 };
 
 // Each 16x16 metatile becomes four textured 8x8 quads so the game's own artwork lands on the
@@ -118,9 +121,14 @@ struct RoomMesh {
 // silently accepted.
 // `ambient_occlusion` bakes corner darkening into the vertices; 0 leaves every surface uniformly
 // lit, which is the raw geometry with no effect on top of it.
+// `tile_pixels` is the BG tile atlas as colour INDICES, the same buffer the renderer uploads. The
+// voxel placement needs it on the CPU: it decides which PIXELS of a tile stand up, and it points
+// every face of a raised column at that pixel's own texel so the sides are the game's own colours.
+// Without it a voxel cell cannot be built and says so rather than drawing a flat square.
 RoomMesh build_room_mesh(std::span<const std::uint8_t> room_tiles,
                          std::span<const Metatile> metatiles, std::span<const CellArt> art,
                          const ShapeTable* shapes, int map, const ArtAtlas* assets = nullptr,
+                         std::span<const std::uint8_t> tile_pixels = {},
                          float ambient_occlusion = 0.34f);
 
 // ── characters ──────────────────────────────────────────────────────────────────────────────────

@@ -21,6 +21,17 @@ constexpr float kHalfTexelV = 0.5f / (kAtlasRows * 8);
 // keeps a standing object from washing into the floor behind it.
 constexpr float kStandingShade = 0.94f;
 
+// How much darker each face of a voxel column is than its top. Not a lighting model — a flat step
+// per direction, which is what gives a mass of same-coloured cubes any form at all. The lit side is
+// the one the diorama's key light comes from.
+// Gentle, because the palette these sample from is already dark: the Game Boy's four shades run to
+// near-black, so a face step tuned as if the colours were mid-tones drove every side of every
+// column into the shadows and the rocks came out as silhouettes.
+constexpr float kFaceFront = 0.96f;   // +z, toward the camera
+constexpr float kFaceBack = 0.80f;    // -z
+constexpr float kFaceLeft = 1.04f;    // -x, the lit side — brightened, not just less dark
+constexpr float kFaceRight = 0.86f;   // +x
+
 // One quad of the game's artwork. `art` names the atlas slot, the palette and the flips, exactly as
 // the CGB attribute byte does. Everything here is textured: no face is ever filled with an invented
 // colour, because the fabricated vertical faces are precisely what this renderer stopped doing.
@@ -117,12 +128,48 @@ void push_standing(std::vector<Vertex>& out, const float base[3], const float ri
     }
 }
 
+// ── voxels ──────────────────────────────────────────────────────────────────────────────────────
+// The atlas is 16 tiles across; a metatile's 16x16 pixels come from its four 8x8 sub-tiles.
+struct Texel {
+    float u, v;              // centre of this pixel in the atlas
+    std::uint8_t index;      // its colour index 0..3
+    std::uint8_t palette;
+};
+
+// Where pixel (px, py) of a metatile lives in the atlas, honouring each sub-tile's own flips.
+Texel texel_of(const CellArt& art, std::span<const std::uint8_t> pixels, int px, int py) {
+    const int q = (py / 8) * 2 + (px / 8);
+    const CellArt::Sub& sub = art.sub[q];
+    int lx = px % 8, ly = py % 8;
+    if (sub.flip_x) lx = 7 - lx;
+    if (sub.flip_y) ly = 7 - ly;
+    const int ax = (sub.tile % kAtlasCols) * 8 + lx;
+    const int ay = (sub.tile / kAtlasCols) * 8 + ly;
+    Texel t;
+    t.u = (ax + 0.5f) / (kAtlasCols * 8);
+    t.v = (ay + 0.5f) / (kAtlasRows * 8);
+    t.palette = sub.palette;
+    const std::size_t o = static_cast<std::size_t>(ay) * (kAtlasCols * 8) + ax;
+    t.index = o < pixels.size() ? pixels[o] : 0;
+    return t;
+}
+
+// One face of a voxel column. Every corner samples the SAME texel, so the face is a flat patch of
+// the game's own colour — which is the whole point: a solid voxel has no side artwork to invent.
+void push_voxel_face(std::vector<Vertex>& out, const float p[4][3], const float n[3],
+                     const Texel& t, float shade) {
+    for (const int i : {0, 1, 2, 0, 2, 3}) {
+        out.push_back({p[i][0], p[i][1], p[i][2], n[0], n[1], n[2], t.u, t.v,
+                       static_cast<float>(t.palette), shade});
+    }
+}
+
 }  // namespace
 
 RoomMesh build_room_mesh(std::span<const std::uint8_t> room_tiles,
                          std::span<const Metatile> metatiles, std::span<const CellArt> art,
                          const ShapeTable* shapes, int map, const ArtAtlas* assets,
-                         float ambient_occlusion) {
+                         std::span<const std::uint8_t> tile_pixels, float ambient_occlusion) {
     RoomMesh mesh;
     if (room_tiles.size() < kRoomW * kRoomH) {
         lucent::error("world", "room has {} cells, expected {} — no mesh built", room_tiles.size(),
@@ -208,7 +255,7 @@ RoomMesh build_room_mesh(std::span<const std::uint8_t> room_tiles,
     };
 
     mesh.vertices.reserve(kRoomW * kRoomH * 40);
-    int ground_art_cells = 0;
+    int ground_art_cells = 0, voxel_cells = 0, voxel_columns = 0;
 
     // ── the ground ──────────────────────────────────────────────────────────────────────────────
     // Every cell's picture lies flat, including under a standing object: the game draws the object
@@ -254,6 +301,98 @@ RoomMesh build_room_mesh(std::span<const std::uint8_t> room_tiles,
             };
 
             const float x0 = static_cast<float>(cx), z0 = static_cast<float>(cy);
+
+            // VOXELS: the game's own pixels, standing up as columns.
+            if (cell.spec.shape == Shape::kVoxel) {
+                if (tile_pixels.empty() || !have_art) {
+                    // Refuse rather than draw a flat square where an object should be. A voxel cell
+                    // silently falling back to flat is indistinguishable from one authored flat.
+                    if (cx == 0 && cy == 0) {
+                        lucent::error("world",
+                                      "voxel cells need the BG tile pixels and the live tilemap; "
+                                      "neither was given, so NOTHING is drawn for them");
+                    }
+                    continue;
+                }
+                ++voxel_cells;
+                const CellArt& a = art[i];
+                const float top = cell.spec.height + cell.spec.lift;
+                constexpr float kPx = 1.0f / 16.0f;   // one pixel of a metatile, in world units
+
+                // Whether pixel (px, py) of THIS cell is raised. Reaching into the neighbouring
+                // cell is what lets an object spanning several cells present one unbroken side:
+                // a face is only drawn where the pixel beside it is genuinely not part of the mass.
+                const auto raised = [&](int px, int py) {
+                    int ncx = cx, ncy = cy;
+                    if (px < 0) { --ncx; px += 16; } else if (px > 15) { ++ncx; px -= 16; }
+                    if (py < 0) { --ncy; py += 16; } else if (py > 15) { ++ncy; py -= 16; }
+                    if (ncx < 0 || ncy < 0 || ncx >= kRoomW || ncy >= kRoomH) return false;
+                    const CellInfo& n = mesh.cells[ncy * kRoomW + ncx];
+                    if (n.spec.shape != Shape::kVoxel) return false;
+                    // A neighbour standing at a different height does not seal this face.
+                    if (n.spec.height != cell.spec.height || n.spec.lift != cell.spec.lift) {
+                        return false;
+                    }
+                    const Texel t = texel_of(art[ncy * kRoomW + ncx], tile_pixels, px, py);
+                    return (n.spec.raise_mask >> t.index & 1) != 0;
+                };
+
+                for (int py = 0; py < 16; ++py) {
+                    for (int px = 0; px < 16; ++px) {
+                        const Texel t = texel_of(a, tile_pixels, px, py);
+                        const float fx = x0 + px * kPx, fz = z0 + py * kPx;
+                        const float gx = fx + kPx, gz = fz + kPx;
+                        if ((cell.spec.raise_mask >> t.index & 1) == 0) {
+                            // Not part of the object: it is the floor this thing stands on, drawn
+                            // flat with its own pixel, so the ground under an object is the game's
+                            // own ground.
+                            const float base = cell.spec.lift;
+                            const float quad[4][3] = {{fx, base, fz}, {fx, base, gz},
+                                                      {gx, base, gz}, {gx, base, fz}};
+                            const float up[3] = {0, 1, 0};
+                            push_voxel_face(mesh.vertices, quad, up, t,
+                                            shade_at((px + 0.5f) / 16.0f, (py + 0.5f) / 16.0f));
+                            continue;
+                        }
+                        ++voxel_columns;
+                        // The top of the column.
+                        const float up[3] = {0, 1, 0};
+                        const float lid[4][3] = {{fx, top, fz}, {fx, top, gz},
+                                                 {gx, top, gz}, {gx, top, fz}};
+                        push_voxel_face(mesh.vertices, lid, up, t, 1.0f);
+
+                        // Sides, only where the column is actually exposed. A face buried inside
+                        // the mass is invisible and emitting it would multiply the geometry for
+                        // nothing.
+                        const float base = cell.spec.lift;
+                        if (!raised(px, py + 1)) {
+                            const float f[4][3] = {{fx, base, gz}, {gx, base, gz},
+                                                   {gx, top, gz}, {fx, top, gz}};
+                            const float n[3] = {0, 0, 1};
+                            push_voxel_face(mesh.vertices, f, n, t, kFaceFront);
+                        }
+                        if (!raised(px, py - 1)) {
+                            const float f[4][3] = {{gx, base, fz}, {fx, base, fz},
+                                                   {fx, top, fz}, {gx, top, fz}};
+                            const float n[3] = {0, 0, -1};
+                            push_voxel_face(mesh.vertices, f, n, t, kFaceBack);
+                        }
+                        if (!raised(px - 1, py)) {
+                            const float f[4][3] = {{fx, base, fz}, {fx, base, gz},
+                                                   {fx, top, gz}, {fx, top, fz}};
+                            const float n[3] = {-1, 0, 0};
+                            push_voxel_face(mesh.vertices, f, n, t, kFaceLeft);
+                        }
+                        if (!raised(px + 1, py)) {
+                            const float f[4][3] = {{gx, base, gz}, {gx, base, fz},
+                                                   {gx, top, fz}, {gx, top, gz}};
+                            const float n[3] = {1, 0, 0};
+                            push_voxel_face(mesh.vertices, f, n, t, kFaceRight);
+                        }
+                    }
+                }
+                continue;
+            }
 
             // Hand-designed ground, if this cell asked for some. A floor drawn for this camera is
             // the largest single surface in the room, so leaving it as 16x16 tiles under hand-drawn
@@ -475,6 +614,12 @@ RoomMesh build_room_mesh(std::span<const std::uint8_t> room_tiles,
     mesh.authored_art_requests = art_requests;
     mesh.authored_art_drawn = art_drawn;
     mesh.ground_art_cells = ground_art_cells;
+    mesh.voxel_cells = voxel_cells;
+    mesh.voxel_columns = voxel_columns;
+    if (voxel_cells > 0) {
+        lucent::info("world", "{} voxel cell(s), {} raised column(s) of the game's own pixels",
+                     voxel_cells, voxel_columns);
+    }
 
     // Requested but not drawn means the artwork was named and not found. Those objects fell back
     // to the game's own tiles, which looks like badly drawn art rather than missing art unless it

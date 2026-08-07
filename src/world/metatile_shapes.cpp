@@ -17,6 +17,7 @@ constexpr NamedShape kShapes[] = {
     {"upright", Shape::kUpright},
     {"cross", Shape::kCross},
     {"hidden", Shape::kHidden},
+    {"voxel", Shape::kVoxel},
 };
 
 struct NamedFacing { const char* name; Facing value; };
@@ -127,6 +128,25 @@ bool parse_shape_line(const std::string& raw, int line_no, int& map, int& metati
         const std::string key = kv.substr(0, eq);
         const std::string val = kv.substr(eq + 1);
 
+        if (key == "raise") {
+            // A comma-separated list of colour indices, e.g. raise=1,2.
+            spec.raise_mask = 0;
+            std::size_t at = 0;
+            while (at < val.size()) {
+                const std::size_t comma = val.find(',', at);
+                const std::string tok = val.substr(at, comma - at);
+                if (tok.size() != 1 || tok[0] < '0' || tok[0] > '3') {
+                    error = std::format(
+                        "line {}: raise='{}' — want colour indices 0..3, e.g. raise=1,2", line_no,
+                        val);
+                    return false;
+                }
+                spec.raise_mask |= static_cast<std::uint8_t>(1u << (tok[0] - '0'));
+                if (comma == std::string::npos) break;
+                at = comma + 1;
+            }
+            continue;
+        }
         if (key == "face") {
             bool ok = false;
             for (const auto& n : kFacings) if (val == n.name) { spec.facing = n.value; ok = true; }
@@ -153,7 +173,8 @@ bool parse_shape_line(const std::string& raw, int line_no, int& map, int& metati
         else if (key == "depth") target = &spec.depth;
         if (!target) {
             error = std::format(
-                "line {}: unknown key '{}' — want h, lift, depth, face, group, art or ground",
+                "line {}: unknown key '{}' — want h, lift, depth, face, raise, group, art or "
+                "ground",
                 line_no,
                 key);
             return false;
@@ -177,6 +198,10 @@ bool parse_shape_line(const std::string& raw, int line_no, int& map, int& metati
     // A placement key that the placement ignores is nearly always a mistake about what the
     // placement does, and silently accepting it means the author tunes a number that changes
     // nothing and concludes the renderer is broken.
+    if (spec.shape == Shape::kVoxel && spec.height <= 0.0f) {
+        error = std::format("line {}: a voxel cell needs h= — how far its pixels stand up", line_no);
+        return false;
+    }
     if (spec.shape == Shape::kFlat && (spec.height != 0.0f || spec.facing != Facing::kAuto)) {
         error = std::format("line {}: a flat picture has no height or facing — did you mean "
                             "upright?", line_no);
@@ -185,6 +210,17 @@ bool parse_shape_line(const std::string& raw, int line_no, int& map, int& metati
     if (spec.shape == Shape::kFlat && !spec.ground.empty()) {
         error = std::format("line {}: a flat picture's ground IS its art — use art=, not ground=",
                             line_no);
+        return false;
+    }
+    // A voxel cell that raises nothing draws a flat floor and looks like the placement did not
+    // take, so it is rejected rather than silently doing nothing.
+    if (spec.shape == Shape::kVoxel && spec.raise_mask == 0) {
+        error = std::format("line {}: a voxel cell needs raise= naming which colour indices stand "
+                            "up, e.g. raise=1,2", line_no);
+        return false;
+    }
+    if (spec.shape != Shape::kVoxel && spec.raise_mask != 0) {
+        error = std::format("line {}: raise= only applies to a voxel cell", line_no);
         return false;
     }
     if (spec.shape == Shape::kHidden && !spec.art.empty()) {

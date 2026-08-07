@@ -36,6 +36,16 @@ enum class Shape : std::uint8_t {
     kUpright,   // the picture stands up, unmodified: walls, rocks, trees, furniture
     kCross,     // two upright copies at right angles, for something that must read from any angle
     kHidden,    // nothing is drawn — the cell's picture belongs to an object standing next to it
+
+    // VOXELS. Each PIXEL of the game's own tile becomes a column of the given height, and every
+    // face of that column — top and sides alike — samples that same pixel.
+    //
+    // This is the answer to the problem the rest of this file works around. A flat picture stood up
+    // is a paper standee; an extruded box needs a side face the top-down artwork does not contain.
+    // A solid-coloured voxel has neither problem: its side IS its colour, so nothing is invented and
+    // nothing has to be hand-drawn, and the silhouette becomes the object's real pixel outline
+    // rather than a rectangle. The same trick gen1recomp's `voxel_world` uses.
+    kVoxel,
 };
 
 // Which way a standing picture faces. A wall running left-to-right faces the camera; a wall running
@@ -84,6 +94,12 @@ struct ShapeSpec {
     // around the base of every hand-drawn object. Flat cells use `art` for their ground and ignore
     // this.
     std::string ground;
+
+    // Which of the four colour indices a kVoxel cell RAISES, as a bit per index. The rest stay flat
+    // and are the floor the object sits on — a boulder metatile is rock pixels over floor pixels,
+    // and raising all sixteen-by-sixteen of them would give a solid block. Authored, because which
+    // indices are the object is a fact about the picture, not about the ROM.
+    std::uint8_t raise_mask = 0;
 
     std::string note;   // the authoring note, echoed in diagnostics so a bad entry is findable
     int line = 0;       // where in the file it was authored
