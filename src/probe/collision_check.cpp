@@ -93,6 +93,10 @@ bool CollisionCheck::install_oracle(gb::Machine& machine, const gb::SymbolTable&
                 return metatile_attr(static_cast<std::uint8_t>(dd),
                                      static_cast<std::uint8_t>(ee));
             };
+            // The door-location table lives at $2221, in bank 0, which is always mapped — so read
+            // it out of the RUNNING machine rather than from a separate copy of the ROM. Same bytes
+            // the game itself is comparing against, by construction.
+            door.rom_byte = [&machine](std::uint16_t a) { return machine.peek(a); };
             const bool is_door = (pending_.mode & world::kModeMask) == 1 &&
                                  (pending_.attr & 0x0030) == 0;
             const auto got = world::tile_collision(pending_.mode, pending_.attr, pending_.d,
@@ -363,8 +367,8 @@ bool CollisionCheck::report() const {
         if (door_total > 0) {
             lucent::info("probe",
                          "  DOOR PATH ($1991-$1a0a): {} land call(s) with (attr & $30) == 0 — {} "
-                         "answered ({} agreed, {} DISAGREED), {} declined (encoding-1 maps, where "
-                         "getDoorStatus reads a door table that is still unread)",
+                         "answered ({} agreed, {} DISAGREED), {} declined — the $199c branch, taken when "
+                         "getDoorStatus reports NOT a door location, which is not transcribed",
                          door_total, t.door_answered, t.door_agreed, t.door_disagreed,
                          t.door_declined);
             lucent::info("probe",

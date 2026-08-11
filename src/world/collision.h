@@ -62,7 +62,17 @@ struct DoorContext {
     // getRoomMetaTileAttributes (bank00:$16af): ONE metatile's attribute word from 8-pixel
     // coordinates. Not the AND of a pair — the door path deliberately looks at a single tile.
     std::function<std::uint16_t(int d, int e)> metatile_attr;
+
+    // ROM bank 0, for the door-location table at $221d. Only encoding-1 maps consult it; leave it
+    // unset and those keep declining instead of guessing.
+    std::function<std::uint8_t(std::uint16_t addr)> rom_byte;
 };
+
+// doorMetatileLocation (bank00:$221d) — 8 records of 8 bytes. The first four bytes of each are
+// pointers the collision path does not use; the last four are TWO (x, y) metatile pairs, which is
+// why checkMovingInPossibleDoorLocation starts at $2221 rather than $221d.
+inline constexpr std::uint16_t kDoorTable = 0x2221;
+inline constexpr int kDoorSlots = 8, kDoorStride = 8;
 
 // The low 3 bits of an object's collision byte, dispatched at $1911-$1929.
 inline constexpr std::uint8_t kModeMask = 0x07;
@@ -82,9 +92,9 @@ enum class Passability : std::uint8_t {
 // `d`,`e` tile coordinates in 8-pixel units, already adjusted by the caller and by
 //         checkObjectTileCollisions' `inc D`.
 // `door`  optional. Without it, a land cell with (attr & $30) == 0 returns kDoorDependent. With it,
-//         the door branch is evaluated and returns a real verdict — EXCEPT on encoding-1 maps,
-//         where getDoorStatus consults wDoorStates and a per-room door table that are still unread;
-//         those still return kDoorDependent rather than a guess.
+//         both encodings are evaluated. kDoorDependent still comes back for the one path that is
+//         not transcribed: when getDoorStatus reports "not a door location" on an encoding-1 map,
+//         the game falls into $199c rather than the branch modelled here.
 Passability tile_collision(std::uint8_t mode, std::uint16_t attr, std::uint8_t d, std::uint8_t e,
                            const DoorContext* door = nullptr);
 

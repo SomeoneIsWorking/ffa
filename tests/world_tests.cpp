@@ -365,6 +365,9 @@ int main() {
         // the time.
         {
             using ffa::world::DoorContext;
+            using ffa::world::kDoorSlots;
+            using ffa::world::kDoorStride;
+            using ffa::world::kDoorTable;
             int consulted_d = -1, consulted_e = -1;
             DoorContext ctx;
             ctx.metatile_attr = [&](int d, int e) -> std::uint16_t {
@@ -420,12 +423,104 @@ int main() {
             ctx.metatile_attr = [&](int, int) -> std::uint16_t { return 0x0000; };
             check(probe(0x00, 4, 5) == B, "door: clear $08 on the consulted metatile blocks");
 
-            // Encoding 1 must DECLINE, not guess: getDoorStatus does real work there.
-            ctx.metatile_attr = [&](int, int) -> std::uint16_t { return 0x0008; };
+            // ── encoding 1: the door-location table decides, and it REPLACES C ────────────────
+            //
+            // The table is 8 records of 8 bytes from $2221; bytes 0-1 and 2-3 of each are two
+            // (x, y) METATILE pairs. A hand-built one here, so the expected slot mask is known.
+            // Restore the RECORDING lookup: the encoding-0 block above swapped in one that ignores
+            // its arguments, and with that left in place consulted_e stays -1 and every assertion
+            // about WHICH cell was consulted fails for a reason unrelated to the code.
+            ctx.metatile_attr = [&](int d, int e) -> std::uint16_t {
+                consulted_d = d;
+                consulted_e = e;
+                return 0x0008;
+            };
             ctx.encoding = 1;
+            std::vector<std::uint8_t> table(kDoorSlots * kDoorStride, 0xEE);
+            const auto put = [&](int slot, int pair, std::uint8_t x, std::uint8_t y) {
+                table[slot * kDoorStride + pair * 2] = x;
+                table[slot * kDoorStride + pair * 2 + 1] = y;
+            };
+            ctx.rom_byte = [&](std::uint16_t a) -> std::uint8_t {
+                const int i = a - kDoorTable;
+                return (i >= 0 && i < static_cast<int>(table.size())) ? table[i] : 0xEE;
+            };
+            const auto enc1 = [&](std::uint8_t c, std::uint8_t d, std::uint8_t e) {
+                consulted_d = consulted_e = -1;
+                ctx.dir_flags = c;
+                return tile_collision(1, 0x0000, d, e, &ctx);
+            };
+
+            // A cell in NO record: getDoorStatus says "not a door location", the game falls into
+            // $199c, and that path is not transcribed — so this must DECLINE, not answer.
+            check(enc1(0x00, 4, 5) == ffa::world::Passability::kDoorDependent,
+                  "door enc1: a cell absent from the table declines ($199c is not transcribed)");
+
+            // D=4,E=5 -> metatile (2,2); the second call uses E+1=6 -> metatile (3,2). Both must be
+            // present or the path declines. Slot 0 is mask $08, whose bits 0 and 1 are CLEAR, so
+            // this takes the vertical test at $19f1 — on E+1=6, which is even, so it passes.
+            put(0, 0, /*x=*/2, /*y=*/2);
+            put(0, 1, /*x=*/3, /*y=*/2);
+            check(enc1(0x00, 4, 5) == P && consulted_e == 6,
+                  std::format("door enc1: slot 0 gives mask $08, vertical test, saw E={}",
+                              consulted_e));
+            // The caller's C is IGNORED here — it was overwritten by the table lookup. Passing a
+            // C whose bit 0 is set must NOT switch to the horizontal test.
+            check(enc1(0x01, 4, 5) == P && consulted_e == 6,
+                  "door enc1: the caller's C is replaced by the slot mask, not merged with it");
+
+            // Slot 3 is mask $01 (8 -> 4 -> 2 -> 1), whose bit 0 IS set, so the same cell now takes
+            // the horizontal test instead. Same coordinates, different branch, purely from which
+            // slot matched — which is the whole point of the mask.
+            put(0, 0, 0xEE, 0xEE); put(0, 1, 0xEE, 0xEE);
+            // Slot 3's mask is $01 (the sequence is 8, 4, 2, 1), whose bit 0 IS set, so the same
+            // cell now takes the HORIZONTAL test instead. Both lookups must land on a FIRST pair,
+            // or bit 7 gets set and $19bc's parity decides instead — which is the next case.
+            // Slot 7 is used for the second lookup because the mask WRAPS every four slots
+            // (`ld C,$08` at $23aa), so slot 7 is also $01.
+            put(3, 0, 2, 2);
+            put(7, 0, 3, 2);
+            check(enc1(0x00, 4, 5) == P && consulted_e == 7,
+                  std::format("door enc1: mask $01 takes the horizontal test, saw E={}",
+                              consulted_e));
+            // The wrap itself: slot 7 must behave as slot 3 does, not run off the end of the mask.
+            put(3, 0, 0xEE, 0xEE);
+            put(7, 0, 2, 2);
+            put(3, 0, 3, 2);
+            check(enc1(0x00, 4, 5) == P && consulted_e == 7,
+                  "door enc1: the slot mask wraps 8,4,2,1,8,4,2,1 — slot 7 matches slot 3");
+
+            // Matching a record's SECOND pair sets bit 7, which $19bc XORs against D. Slot 3's
+            // second pair with an even D must therefore BLOCK where the first pair passed.
+            put(3, 0, 0xEE, 0xEE); put(7, 0, 0xEE, 0xEE);
+            put(3, 0, 2, 2);
+            put(7, 1, 3, 2);   // second PAIR -> bit 7 set
+            check(enc1(0x00, 4, 5) == B,
+                  "door enc1: a second-pair match sets bit 7, which flips the $19bc parity");
+            // ... and with an ODD D the same bit 7 passes instead, so it is the XOR that decides
+            // and not simply "bit 7 blocks". D=5 -> metatile row 2, so the table still matches.
+            check(enc1(0x00, 5, 5) == P,
+                  "door enc1: bit 7 XORs against D — odd D passes where even D blocked");
+
+            // ASYMMETRIC coordinates, because every case above happens to use metatile (2,2) or a
+            // pair that fails the same way when x and y are swapped — a transposed comparison
+            // survives all of them. Here D=4,E=7 is metatile (x=3, y=2), so a swap looks up (2,3),
+            // finds nothing, and declines instead of answering.
+            for (auto& b : table) b = 0xEE;
+            put(3, 0, /*x=*/3, /*y=*/2);
+            put(7, 0, /*x=*/4, /*y=*/2);
+            check(enc1(0x00, 4, 7) == P,
+                  "door enc1: the table is keyed (x, y) — E is compared first, then D");
+            for (auto& b : table) b = 0xEE;
+            put(3, 0, /*x=*/2, /*y=*/3);
+            put(7, 0, /*x=*/2, /*y=*/4);
+            check(enc1(0x00, 4, 7) == ffa::world::Passability::kDoorDependent,
+                  "door enc1: a transposed table entry does NOT match — proves the key order");
+
+            ctx.rom_byte = nullptr;
             ctx.dir_flags = 0;
             check(tile_collision(1, 0x0000, 4, 5, &ctx) == ffa::world::Passability::kDoorDependent,
-                  "door: encoding 1 declines rather than answering from an unread table");
+                  "door enc1: without the table, decline rather than read nothing and answer");
             // And with no context at all, the old behaviour is unchanged.
             check(tile_collision(1, 0x0000, 4, 5) == ffa::world::Passability::kDoorDependent,
                   "door: no context still returns kDoorDependent");
