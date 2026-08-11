@@ -109,6 +109,10 @@ struct CollisionTally {
     // maps, where getDoorStatus consults a table nobody has read — those are still unanswerable
     // and must not be counted as anything else.
     int door_answered = 0, door_agreed = 0, door_disagreed = 0, door_declined = 0;
+    // WHICH door sub-branch each answered call took. 29 agreements that are all one branch verify
+    // one branch, not the path — claim C028's own falsifier says to check this before leaning on
+    // it, so the number is reported rather than left to be asked for.
+    int door_horizontal = 0, door_vertical = 0;
     int exact_open = 0, exact_half_parity = 0, exact_door = 0;
     int exact_abandoned = 0;    // captured at $190f but no verdict site followed in that frame
 };

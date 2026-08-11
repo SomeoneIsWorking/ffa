@@ -119,6 +119,11 @@ bool CollisionCheck::install_oracle(gb::Machine& machine, const gb::SymbolTable&
                                                    pending_.e, have_prev_ ? &door : nullptr);
             ++tally_.exact_calls;
             if (is_door) {
+                if (got != world::Passability::kDoorDependent) {
+                    // $19f1: bits 0 and 1 of C are east and west.
+                    if (pending_.c & 0x03) ++tally_.door_horizontal;
+                    else ++tally_.door_vertical;
+                }
                 if (got == world::Passability::kDoorDependent) ++tally_.door_declined;
                 else if (got == want) { ++tally_.door_answered; ++tally_.door_agreed; }
                 else { ++tally_.door_answered; ++tally_.door_disagreed; }
@@ -150,18 +155,10 @@ bool CollisionCheck::install_oracle(gb::Machine& machine, const gb::SymbolTable&
 }
 
 std::uint16_t CollisionCheck::metatile_attr(std::uint8_t d, std::uint8_t e) const {
-    // getRoomMetaTileAttributes (bank00:$16af). The clamp is ASYMMETRIC and that is not a quirk to
-    // tidy up: out of range with bit 7 SET (i.e. the coordinate went negative and wrapped) snaps to
-    // 0, and out of range with bit 7 clear snaps to the far edge. Clamping both ends to the nearest
-    // edge would silently disagree with the game on exactly the boundary cells the door path cares
-    // about.
-    if (e > 0x13) e = (e & 0x80) ? 0 : 0x13;
-    if (d > 0x0F) d = (d & 0x80) ? 0 : 0x0F;
+    // The door path and the delta path must resolve a metatile IDENTICALLY, or a disagreement
+    // between them would be this file's bug rather than the rule's. One attr_at, one clamp.
     if (!rom_) return 0;
-    const auto mts = rom_->metatiles(prev_.room.map);
-    if (mts.empty()) return 0;
-    const std::uint8_t idx = prev_.room.tile_at(e >> 1, d >> 1);
-    return idx < mts.size() ? mts[idx].word() : 0;
+    return attr_at(prev_.room, rom_->metatiles(prev_.room.map), d, e);
 }
 
 void CollisionCheck::observe(const game::Snapshot& s) {
@@ -365,6 +362,11 @@ bool CollisionCheck::report() const {
                          "getDoorStatus reads a door table that is still unread)",
                          door_total, t.door_answered, t.door_agreed, t.door_disagreed,
                          t.door_declined);
+            lucent::info("probe",
+                         "    of the {} answered: {} took the horizontal test ($19bc), {} the "
+                         "vertical one ($19f1). A run where one of these is 0 has verified ONE "
+                         "sub-branch, not the door path.",
+                         t.door_answered, t.door_horizontal, t.door_vertical);
         }
         if (t.exact_abandoned > 0) {
             lucent::warn("probe",
