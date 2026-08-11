@@ -41,8 +41,10 @@ also report how much it looked at and what it structurally cannot see. Extractor
 their input is missing rather than emitting empty output. Every instrument gets a `--selftest` that
 must produce a positive, and is run against both classes before being trusted.
 
-**The reference rasteriser is an instrument, not the game view.** It exists to verify extraction and
-the state view against mGBA. Validate it against mGBA before proving anything with it.
+**The room rasteriser is an instrument, not the game view.** `render_room` (`tools/extract/`) exists
+to verify extraction, and its oracle is SameBoy's own picture — `check-extract.sh` compares them
+pixel for pixel. Do not weaken that gate to make a run pass; it has already shipped once unable to
+fail (instrument I008).
 
 ## Build
 

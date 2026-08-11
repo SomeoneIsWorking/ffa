@@ -50,6 +50,8 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 
 
 
+
+
 ## foundation
 
 ### rom-provision — Identify and provision the base ROM + DX patch
@@ -84,8 +86,8 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 - deps: sm83-core
 - evidence: Provided by SameBoy Core; its output is the reference picture. Verified by rendering the FFA title screen correctly.
 - where: src/gb/machine.cpp (framebuffer)
-- gap: Verified against its OWN OUTPUT. The evidence is 'verified by rendering the FFA title screen correctly', i.e. a rasteriser checked by looking at the picture it drew. This step's own notes field, and CLAUDE.md as a hard rule, both say to validate it against mGBA before proving anything with it — and docs/info/instruments/ holds no mGBA comparison. That matters more than it looks, because this rasteriser is the reference every extraction gate compares against: if it and the extraction share a fault, check-extract.sh agrees with itself. Either run the mGBA cross-check and record it as an instrument, or drop the requirement deliberately and delete the note — leaving it as a standing instruction nobody follows is the worst of the three.
-- notes: The rasteriser is an INSTRUMENT for verifying extraction and the state view, not the game view. Validate it against mGBA before proving anything with it.
+- gap: THE mGBA REQUIREMENT IS RETIRED, DELIBERATELY, AND SOMETHING BETTER IS IN ITS PLACE — but the audit
+- notes: render_room (tools/extract/dump_room.py) is an INSTRUMENT for verifying extraction, not the game view. It is validated by comparing it against SameBoy's own picture pixel for pixel in check-extract.sh, and that gate is itself validated against corrupted renders (instrument I008). The former requirement to validate against mGBA is retired: there is no hand-written rasteriser to validate, and SameBoy's picture is already the independent oracle.
 
 ### timing-surface — Enumerate every way cycle count can leak into game state
 - status: re-verified
@@ -231,27 +233,6 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 - evidence: READ, not fitted, and now checked against real play. getObjectPositionAndCollisionInfo (bank00:0678) gives D=(y>>3)-2, E=(x>>3)-1 — stated in the disassembly's own header comment. The four call sites add one directional adjustment each (.south 0719 inc D, .east 074e inc E, .west 0786 dec E, .north 07bd dec D) and checkObjectTileCollisions adds a final inc D (00:18c0) after ANDing the two horizontally adjacent metatile words (HLandDE 00:29b2). getRoomMetaTileAttributes (00:16af) clamps E to 0..19 and D to 0..15 — to the FAR edge when bit 7 is set, the near edge otherwise — then srl each to metatile coords. THE CHECK IS GATED ON 8-PIXEL ALIGNMENT: at each call site 'and A,$07' masks getObjectPositionAndCollisionInfo's return value (x ORed with y) and the call is 'call Z', so FFA tests terrain only when the object sits exactly on an 8px grid point. checkTileCollision (00:190f) dispatches on collision&7: 0 passes everything, 2=$100, 3=$400, 4=$200, 6/7 block; land (00:1983) and water (00:1957) are TWO-STAGE with a half-tile parity second stage (call_00_1a0b 00:1a0b). Since D,E are 8px units and a metatile is 16px, D&1/E&1 select the quadrant. VERIFIED BY DISCRIMINATION, not just agreement: replaying tests/fixtures/enemies.log with the OLD one-stage rule produces 26 disagreements and exit 1 — the player walking north through doorway cells (attr $0008, x=80) that the old rule called blocked — while the transcribed rule produces 0 and exit 0. Branch reach measured over the real ROM by tools/collision_classes.py: 8 of 8 reached across 1864 metatiles.
 - where: src/world/collision.{h,cpp}, src/probe/collision_check.{h,cpp}, scripts/check-collision.sh, tools/collision_classes.py, tests/world_tests.cpp
 - gap: THE RULE IS VERIFIED AGAINST THE RUNNING GAME ON ITS OWN CALLS, INCLUDING BOTH BRANCHES THAT USED
-TO HAVE NO EVIDENCE. A 200,000-frame autonomous session on dx.state (map $01):
-
-  EXACT: 1163 player call(s) to checkTileCollision — 1163 agreed, 0 DISAGREED, 0 unanswerable
-         Land branches reached: 282 open, 425 half-tile, 456 door
-  DOOR PATH ($1991-$1a0a): 456 answered, 456 agreed, 0 DISAGREED, 0 declined
-
-Inputs are the guest's own A/HL/D/E/C read at $190f; the verdict is the Z flag the game itself
-branched on at $0720/$0755/$078d/$07c4. The half-tile second stage (bank00:$1a0b) had ZERO
-real-play calls before this and now has 425. The door path was 1040 of 1864 metatiles returning
-"I decline" and is now read for encoding-0 maps (claim C028).
-
-WHAT IS LEFT:
-(1) ENCODING-1 MAPS. getDoorStatus does real work there — banks in wMapTableBankNr, looks the cell
-    up, consults wDoorStates. Unread. enemies.log has 17 such calls and they still decline. The
-    200k run above is all encoding-0, so its 0-declined is a fact about that session, not about
-    the branch.
-(2) Movement modes 0, 2, 4, 6 and 7 are unnamed. Their masks are read (0 passes everything, 2=$100,
-    4=$200, 6 and 7 block) but nothing says what they MEAN.
-(3) The rule is verified as a FUNCTION, on coordinates the game supplies. Nothing yet reproduces
-    the coordinate CHAIN ($0678 + the call-site adjustment + $18c0's inc D) well enough to ask the
-    rule a hypothetical question. Issue #38 is the measured failure of assuming otherwise.
 - notes: Door path READ but not implemented — see claim C027. The key that unlocked it: the C register threaded through checkTileCollision is the object's DIRECTION byte, set by the movement dispatcher at 00:06fc with the same bit layout as Entity::facing(), so every 'bit n,C' on the door path is asking which way the object is moving. On the five RLE maps ($00 $01 $07 $0e $0f) getDoorStatus returns immediately with B=0 and no door table is needed at all; only the eleven template maps reach checkMovingInPossibleDoorLocation. Attribute bit $08 is the door-passability bit, and 124 of the 128 metatiles carrying it have land field $00, the class that consults it. Both paths are exercised in real play: 17 of 26 observed door passes are on map $01 (RLE), 9 on map $04 (template). Replaces the fitting dead end of issue #29 — see that entry for why 96.9%% was the ceiling of a wrong model.
 
 ### reimpl-tick — Whole-tick migration boundary: decide and record where the port takes over

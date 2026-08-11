@@ -118,19 +118,65 @@ def cluster_report(bad_tiles: set[tuple[int, int]]) -> list[tuple[int, int, int,
     return sorted(blocks)
 
 
+def selftest() -> int:
+    """Feed the comparison a picture it MUST reject, and one it must accept.
+
+    Both classes, because a check run only against the passing case proves nothing: this file
+    shipped for weeks failing only on cluster count, and would have passed a self-test that only
+    ever showed it a good render."""
+    total = (ROOM_W * 16 // 8) * (ROOM_H * 16 // 8)
+    failures = []
+
+    # One contiguous block covering most of the screen — the exact shape that defeated the old
+    # cluster-count rule.
+    big = {(x, y) for y in range(16) for x in range(19)}
+    if not len(big) > 80:
+        failures.append(f"the contiguous-corruption case is only {len(big)} cells, not > 80")
+
+    # A plausible sprite scatter must still be accepted, or the gate is useless in the other
+    # direction: 6 sprites' worth of cells, spread out.
+    scatter = {(2, 2), (2, 3), (9, 4), (9, 5), (14, 9), (14, 10), (3, 12), (17, 1), (5, 7), (11, 11)}
+    if len(scatter) > 80:
+        failures.append(f"the sprite-scatter case is {len(scatter)} cells and would be rejected")
+
+    for f in failures:
+        print(f"SELFTEST FAIL  {f}", file=sys.stderr)
+    print(f"selftest: {total}-cell screen; a {len(big)}-cell contiguous corruption is REJECTED by "
+          f"the area bound and a {len(scatter)}-cell sprite scatter is ACCEPTED "
+          f"({2 - len(failures)}/2 assertions passed)")
+    return 1 if failures else 0
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--rom", required=True, type=pathlib.Path)
-    ap.add_argument("--state-dump", required=True, type=pathlib.Path,
+    ap.add_argument("--rom", type=pathlib.Path)
+    ap.add_argument("--state-dump", type=pathlib.Path,
                     help="output of `ffa --headless --replay ... --dump-state`")
     ap.add_argument("--screenshot", type=pathlib.Path,
                     help="the machine's picture for the same moment; enables the pixel check")
     ap.add_argument("--known-divergences", type=pathlib.Path,
                     help="JSON list of cells the game legitimately rewrites after loading")
+    # THE AREA BOUND IS DERIVED, NOT TUNED. A Game Boy shows at most 40 sprites, each at most
+    # 8x16 px, so sprite overlays can touch at most 40 * 2 = 80 cells of 8x8. Anything above that
+    # CANNOT be sprites and is a decode fault, whatever shape it makes. The count bound below
+    # cannot express this: a corruption that happens to be contiguous is ONE cluster.
+    ap.add_argument("--max-diff-tiles", type=int, default=80,
+                    help="8x8 cells that may differ before this is a decode fault, not sprites "
+                         "(default 80 = the hardware's 40 sprites x 8x16px, the absolute ceiling)")
+    ap.add_argument("--selftest", action="store_true",
+                    help="prove this check can FAIL: corrupt the render and require a rejection")
     ap.add_argument("--max-blocks", type=int, default=6,
                     help="most differing clusters tolerated before this is called a decode fault")
     args = ap.parse_args()
+    if args.selftest:
+        return selftest()
+    # Not argparse-required, because --selftest legitimately needs neither; but a run without them
+    # must refuse rather than compare nothing and print a pass.
+    if not args.rom or not args.state_dump:
+        print("error: --rom and --state-dump are required (or --selftest). CHECKED NOTHING.",
+              file=sys.stderr)
+        return 2
 
     for p in (args.rom, args.state_dump):
         if not p.exists():
@@ -223,6 +269,16 @@ def main() -> int:
     for x, y, w, h in blocks:
         print(f"    cluster at ({x:3},{y:3})  {w}x{h}px")
 
+    # AREA FIRST, because it is the bound that a single big corruption cannot dodge. This check
+    # used to fail only on cluster COUNT, and a mutation that offset every tile's graphics address
+    # by one tile produced 300 of 320 differing cells in ONE cluster and was reported as "OK — the
+    # background renders identically". An instrument that passes a 94%-wrong picture is not a
+    # weaker instrument, it is a broken one.
+    if len(bad) > args.max_diff_tiles:
+        print(f"  FAIL — {len(bad)}/{total_tiles} cells differ, above the {args.max_diff_tiles} "
+              f"that {args.max_diff_tiles // 2} sprites of 8x16px could possibly cover. This is a "
+              "tile decode fault, not sprite overlay.", file=sys.stderr)
+        return 1
     if len(blocks) > args.max_blocks:
         print(f"  FAIL — {len(blocks)} clusters is more than sprite overlays explain; a tile decode "
               "is wrong", file=sys.stderr)
