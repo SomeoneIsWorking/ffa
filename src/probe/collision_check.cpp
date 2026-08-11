@@ -1,5 +1,7 @@
 #include "probe/collision_check.h"
 
+#include "probe/room_attr.h"
+
 #include "gb/symbols.h"
 #include "lucent/log.h"
 
@@ -16,28 +18,6 @@ namespace ffa::probe {
 enum class Heading : std::uint8_t { kEast, kWest, kNorth, kSouth };
 
 namespace {
-
-// getRoomMetaTileAttributes (bank00:$16af) clamps before it divides, and the clamp is SIGNED-ish:
-// a coordinate at or past the room edge is pulled to the far edge if bit 7 is set and to the near
-// edge otherwise. Transcribed rather than replaced with std::clamp, because "past the end" and
-// "negative" land on opposite edges and a symmetric clamp would quietly get one of them wrong.
-std::uint8_t clamp_axis(std::uint8_t v, std::uint8_t limit, std::uint8_t high) {
-    if (v < limit) return v;              // $16b7 cp $14 / jr C  (and $16c6 cp $10 / jr C)
-    if (v & 0x80) return 0;               // $16bb bit 7,E / jr NZ -> ld E,$00
-    return high;                          // $16bf ld E,$13       (and $16ce ld D,$0f)
-}
-
-// -> the attribute word of the metatile covering the 8-pixel tile (d, e).
-std::uint16_t attr_at(const game::Room& room, std::span<const world::Metatile> mts,
-                      std::uint8_t d, std::uint8_t e) {
-    const std::uint8_t ce = clamp_axis(e, 0x14, 0x13);
-    const std::uint8_t cd = clamp_axis(d, 0x10, 0x0F);
-    const int col = ce >> 1;              // $16d6 srl E
-    const int row = cd >> 1;              // $16d4 srl D
-    const std::uint8_t index = room.tile_at(col, row);
-    if (index >= mts.size()) return 0;    // an out-of-range index is blocking, never open
-    return mts[index].word();
-}
 
 const char* class_name(world::LandClass c) {
     switch (c) {
@@ -123,6 +103,7 @@ bool CollisionCheck::install_oracle(gb::Machine& machine, const gb::SymbolTable&
                     // $19f1: bits 0 and 1 of C are east and west.
                     if (pending_.c & 0x03) ++tally_.door_horizontal;
                     else ++tally_.door_vertical;
+                    if (pending_.c & 0x80) ++tally_.door_c_bit7;
                 }
                 if (got == world::Passability::kDoorDependent) ++tally_.door_declined;
                 else if (got == want) { ++tally_.door_answered; ++tally_.door_agreed; }
@@ -158,7 +139,7 @@ std::uint16_t CollisionCheck::metatile_attr(std::uint8_t d, std::uint8_t e) cons
     // The door path and the delta path must resolve a metatile IDENTICALLY, or a disagreement
     // between them would be this file's bug rather than the rule's. One attr_at, one clamp.
     if (!rom_) return 0;
-    return attr_at(prev_.room, rom_->metatiles(prev_.room.map), d, e);
+    return room_attr(prev_.room, rom_->metatiles(prev_.room.map), d, e);
 }
 
 void CollisionCheck::observe(const game::Snapshot& s) {
@@ -259,8 +240,8 @@ void CollisionCheck::observe(const game::Snapshot& s) {
     }
     // Two horizontally adjacent metatiles, ANDed ($18c7-$18d4).
     const std::uint16_t attr =
-        static_cast<std::uint16_t>(attr_at(s.room, mts, d, e) &
-                                   attr_at(s.room, mts, d, static_cast<std::uint8_t>(e + 1)));
+        static_cast<std::uint16_t>(room_attr(s.room, mts, d, e) &
+                                   room_attr(s.room, mts, d, static_cast<std::uint8_t>(e + 1)));
 
     const world::LandClass cls = world::land_class(attr);
     switch (cls) {
@@ -367,6 +348,12 @@ bool CollisionCheck::report() const {
                          "vertical one ($19f1). A run where one of these is 0 has verified ONE "
                          "sub-branch, not the door path.",
                          t.door_answered, t.door_horizontal, t.door_vertical);
+            lucent::info("probe",
+                         "    {} of those {} arrived with bit 7 of C set, which $19bc XORs into "
+                         "its verdict. Reported because it is the one input to the branch that is "
+                         "not the direction; a run where it is never set says the branch was only "
+                         "exercised one way, not that bit 7 does not matter.",
+                         t.door_c_bit7, t.door_answered);
         }
         if (t.exact_abandoned > 0) {
             lucent::warn("probe",

@@ -113,6 +113,12 @@ struct CollisionTally {
     // one branch, not the path — claim C028's own falsifier says to check this before leaning on
     // it, so the number is reported rather than left to be asked for.
     int door_horizontal = 0, door_vertical = 0;
+    // Of the PLAYER's door calls, how many arrived with bit 7 of C set. $19bc's verdict is
+    // (C>>7) XOR (D&1), so bit 7 is the one input to that branch which is not the direction.
+    // Counted for the player ALONE and that distinction is the point: a --trace count sees every
+    // object and gave 5-of-26 here, where the player's own share is 0-of-29. Claim C029 was built
+    // on the --trace number and was falsified by this one.
+    int door_c_bit7 = 0;
     int exact_open = 0, exact_half_parity = 0, exact_door = 0;
     int exact_abandoned = 0;    // captured at $190f but no verdict site followed in that frame
 };

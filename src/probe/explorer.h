@@ -38,6 +38,10 @@ struct ExplorerStats {
     int replans = 0;
     int skip_offscreen = 0, skip_scroll = 0;
     int unstick_presses = 0;
+    // What the RULE says, counted over every (cell, direction) the planner asks about. Without
+    // this a planner that thinks the whole room is a wall looks exactly like one that cannot find
+    // a goal, and both look like "the explorer is stuck".
+    mutable long rule_passable = 0, rule_blocked = 0, rule_declined = 0;
     int unstick_in_menu = 0;   // of those, how many were pressed while the game held the input
 };
 
@@ -62,7 +66,9 @@ class Explorer {
     // `in_world` decides whether START is in the rotation — see the body for why it must.
     void unstick(gb::Machine& machine, const game::Snapshot& s, int age, bool in_world);
 
-    bool walkable(const game::Snapshot& s, int d, int e) const;
+    // Can the player step OUT of the 8-pixel cell (bd, be) heading `dir`? Reproduces the game's
+    // whole coordinate chain, which is the part that has to be right — see the body.
+    bool can_step(const game::Snapshot& s, int bd, int be, int dir) const;
     bool learned_blocked(std::uint32_t rk, int d, int e, int dir) const;
     // Breadth-first over the room's 20x16 grid of 8-pixel tiles. Returns the first step of a route
     // to the best goal it can reach, or kNone if it cannot reach anything worth going to.

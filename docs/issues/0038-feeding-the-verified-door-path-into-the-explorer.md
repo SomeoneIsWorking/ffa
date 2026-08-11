@@ -41,3 +41,73 @@ real piece of work and it is the correct one; the heuristic stays until it is do
 
 DO NOT re-try the naive substitution. The rule being verified is not sufficient; it has to be
 called the way the game calls it.
+
+### Note (2026-08-11)
+CORRECTION — THIS ISSUE'S DIAGNOSIS WAS WRONG, MEASURED.
+
+It blamed the coordinate chain: the explorer asking "is grid cell (d,e) walkable" where the game
+asks "from this position, heading this way". That chain has now been implemented properly --
+can_step() applies $0678, the direction-specific call-site adjustment ($0719/$074e/$0786/$07bd) and
+$18c0's inc D, and the BFS grid holds BASE coordinates instead of baking in one of them.
+
+The numbers did not move. At all:
+
+  naive substitution     ffa.state 155 steps,  dx.state 1100
+  correct chain          ffa.state 155 steps,  dx.state 1100
+
+An A/B settled it: correct chain + the OLD door heuristic restores the baseline exactly
+(ffa.state 4 rooms / 2476, dx.state 2 rooms / 2215). So the coordinate chain was never the cause.
+The DOOR VERDICT is.
+
+THE REAL CAUSE: C IS NOT RECONSTRUCTIBLE FOR A HYPOTHETICAL MOVE. $19bc's entire verdict is
+(C >> 7) XOR (D & 1). Bits 0-2 of C are the direction, which a planner knows -- but bit 7 is
+something else and is unread. Traced over tests/fixtures/enemies.log, C reaches $19bc with bit 7
+set on 5 of 26 calls and $19f1 on 7 of 27, so a synthesised C (bit 7 always clear) inverts roughly
+a quarter of door verdicts. That is precisely the shape of the regression.
+
+This is why the rule can be verified 456/456 and still be unusable here: the probe reads the real C
+out of the guest, and a planner cannot. The verified set is calls the game MADE; asking the rule
+about a move nobody made needs an input nobody has.
+
+WHAT IS KEPT: the corrected coordinate chain, because it is right and costs nothing (measured
+identical). The door class keeps the doorway heuristic, now with the reason written beside it.
+
+WHAT WOULD UNBLOCK IT: read what bit 7 of C means. Grep back from `pop BC` at $06f3. Until then a
+planner cannot use the door path, and no amount of coordinate work changes that.
+
+METHOD LESSON, and it is the third time this project has hit it: a plausible root cause that
+explains the symptom is not a root cause. The coordinate story was coherent, specific, and cited
+real addresses. The A/B took two minutes and killed it. Run the A/B first.
+
+### Note (2026-08-11)
+SECOND CORRECTION — the bit-7 explanation is ALSO wrong, and it was falsified by the check its own
+claim asked for.
+
+Claim C029 said $19bc's (C >> 7) XOR (D & 1) was the blocker, citing --trace counts of 5-of-26 at
+$19bc and 7-of-27 at $19f1. Its falsifier noted those counts did not separate the player from
+enemies. Counted for the PLAYER alone, through the probe's wObjectIDCopy filter: 0 of 29 player
+door calls had bit 7 set. A synthesised C with bit 7 clear would have been right every time.
+C029 is falsified.
+
+WHAT STILL STANDS, because it was measured by swapping one thing:
+  correct coordinate chain + real door path        ffa 155 steps,  dx 1100
+  correct coordinate chain + doorway heuristic     ffa 2476 steps, dx 2215
+The DOOR VERDICT is the cause. The coordinate chain is not (fixing it moved nothing).
+
+WHAT IS UNKNOWN: why the verified rule plans worse than a guess. The honest framing, without a
+third story: the rule is right about calls the game MADE, and a planner asks about moves nobody
+made. A door opens given state the planner does not have, so "correct" and "useful for planning"
+are not the same property. An optimistic guess that observation corrects beats an accurate refusal
+that ends the search.
+
+One measurement that has NOT been done and would settle it: count how many EDGE cells the real rule
+calls passable for a hypothetical outward step. If that is zero, the planner can never target an
+exit and 155 steps is just the random fallback, which fits.
+
+WHAT IS KEPT: the corrected coordinate chain, which is right and measured identical, and the shared
+room_attr.h so the probe and the explorer cannot drift. The door class keeps the heuristic.
+
+METHOD, now three for three on this issue: a plausible root cause that explains the symptom is not
+a root cause. Both wrong explanations were specific, cited real addresses, and had numbers. The A/B
+took two minutes; the player-only count took five. Measure the discriminator before writing the
+story.

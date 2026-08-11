@@ -1,6 +1,7 @@
 #include "probe/explorer.h"
 
 #include "lucent/log.h"
+#include "probe/room_attr.h"
 #include "world/collision.h"
 
 #include <array>
@@ -37,38 +38,71 @@ bool Explorer::bind(const world::RomData* rom, std::string& error) {
     return true;
 }
 
-// The collision rule as a PRIOR. Coordinates follow the same chain the game uses
-// (world/collision.h): 8-pixel tiles, two horizontally adjacent metatiles ANDed.
-bool Explorer::walkable(const game::Snapshot& s, int d, int e) const {
-    if (d < 0 || e < 0 || d > 15 || e > 19) return false;
+// CAN THE PLAYER STEP OUT OF (bd, be) HEADING `dir`? Asked the way the GAME asks it.
+//
+// This used to ask "is grid cell (d,e) walkable", which is a different question and quietly a
+// wrong one. The game never evaluates a cell in isolation: getObjectPositionAndCollisionInfo
+// ($0678) turns the object's pixel position into D = (y>>3)-2, E = (x>>3)-1; the movement call site
+// then applies a DIRECTION-SPECIFIC adjustment (inc D south $0719, inc E east $074e, dec E west
+// $0786, dec D north $07bd); and checkObjectTileCollisions ($18c0) adds one more inc D before
+// reading the pair of metatiles. Only then does checkTileCollision see a D and an E.
+//
+// The difference did not show while kDoorDependent was answered by a hand-drawn guess about where
+// doorways sit, because that guess ignored coordinates. The real door path does not: it increments
+// E at $19d9 and tests bit 0 of it at $19f9, so being one off in E inverts the verdict on half the
+// cells. Issue #38 is that regression, measured — substituting the verified rule into the old
+// grid question dropped ffa.state from 2476 steps to 155. The rule was never the problem.
+bool Explorer::can_step(const game::Snapshot& s, int bd, int be, int dir) const {
     const auto mts = rom_->metatiles(s.room.map);
     if (mts.empty()) return false;
-    const auto attr_at = [&](int dd, int ee) -> std::uint16_t {
-        const int col = (ee < 0 ? 0 : ee > 19 ? 19 : ee) >> 1;
-        const int row = (dd < 0 ? 0 : dd > 15 ? 15 : dd) >> 1;
-        const std::uint8_t idx = s.room.tile_at(col, row);
-        return idx < mts.size() ? mts[idx].word() : 0;
-    };
-    const std::uint16_t attr =
-        static_cast<std::uint16_t>(attr_at(d, e) & attr_at(d, e + 1));
-    switch (world::tile_collision(s.player_entity().collision, attr,
-                                  static_cast<std::uint8_t>(d), static_cast<std::uint8_t>(e))) {
+
+    // $0719/$074e/$0786/$07bd, then $18c0's inc D. Byte arithmetic: these are registers, and a
+    // west step out of column 0 wraps E to 255, which is what drives $16af's bit-7 clamp branch.
+    const std::uint8_t d = static_cast<std::uint8_t>(bd + (dir == 3 ? 1 : dir == 2 ? -1 : 0) + 1);
+    const std::uint8_t e = static_cast<std::uint8_t>(be + (dir == 0 ? 1 : dir == 1 ? -1 : 0));
+
+    // $18c7-$18d4: the two HORIZONTALLY ADJACENT metatiles, ANDed.
+    const std::uint16_t attr = static_cast<std::uint16_t>(
+        room_attr(s.room, mts, d, e) & room_attr(s.room, mts, d, static_cast<std::uint8_t>(e + 1)));
+
+    // NO DoorContext, ON PURPOSE, AND THE REASON IS MEASURED WHILE THE MECHANISM IS NOT.
+    //
+    // The door path is transcribed and verified 456/456 against the game's own calls (claim C028),
+    // so using it here looks obviously right. It measurably is not: ffa.state drops 2476 steps ->
+    // 155 and dx.state 2215 -> 1100. An A/B that holds this function's coordinate chain fixed and
+    // swaps ONLY the door verdict restores both exactly, so the door verdict is the cause and the
+    // coordinates are not.
+    //
+    // WHY the true rule plans worse than a guess is NOT established, and two confident explanations
+    // have already been wrong (issue #38, claim C029 falsified). What is known: the rule is right
+    // about calls the game MADE, and a planner asks about moves nobody made. A door is a thing the
+    // game opens given state the planner does not have, so "correct" and "useful for planning" are
+    // not the same property here — an optimistic guess that observation can correct beats an
+    // accurate refusal that ends the search. Do not re-substitute the rule without an A/B.
+    //
+    // The probe, which reads the real registers out of the guest, uses the real rule.
+
+    switch (world::tile_collision(s.player_entity().collision, attr, d, e)) {
         case world::Passability::kPassable:
+            ++stats_.rule_passable;
             return true;
         case world::Passability::kBlocked:
+            ++stats_.rule_blocked;
             return false;
         case world::Passability::kDoorDependent: {
-            // getDoorStatus is unread, so this class covers walls AND doorways — 55.7% of cells in
-            // real rooms. Being optimistic about the whole outer ring (the first version) walked
-            // the player into the boundary WALL at x=0, where E clamps to column 0 and every
-            // direction then tests wall: issue #37. So be optimistic only where a doorway actually
-            // is, which is the MIDDLE of an edge, and pessimistic everywhere else.
-            const bool left_or_right = (e <= 1 || e >= 18);
-            const bool top_or_bottom = (d <= 1 || d >= 14);
-            if (left_or_right && !top_or_bottom) return d >= 6 && d <= 9;
-            if (top_or_bottom && !left_or_right) return e >= 8 && e <= 11;
-            return false;   // corners are never doorways
+            // Walls AND doorways land here. Be optimistic only where a doorway plausibly is -- the
+            // middle of an edge -- and pessimistic elsewhere. Being optimistic about the whole
+            // outer ring walked the player into the boundary wall (issue #37); corners are never
+            // doorways. Observation corrects whatever this gets wrong.
+            ++stats_.rule_declined;
+            const bool lr = (e <= 1 || e >= 18), tb = (d <= 1 || d >= 14);
+            if (lr && !tb) return d >= 6 && d <= 9;
+            if (tb && !lr) return e >= 8 && e <= 11;
+            return false;
         }
+            // Encoding-1 maps only — there getDoorStatus reads a table nobody has decoded yet. Be
+            // optimistic: a wrong guess costs one learned block, refusing costs the room.
+            return true;
     }
     return false;
 }
@@ -82,7 +116,11 @@ bool Explorer::learned_blocked(std::uint32_t rk, int d, int e, int dir) const {
 
 Explorer::Dir Explorer::plan(const game::Snapshot& s) {
     const auto& p = s.player_entity();
-    const int sd = (p.y >> 3) - 2 + 1;
+    // BASE coordinates, straight out of getObjectPositionAndCollisionInfo ($0678) with NO
+    // adjustment. The grid used to carry $18c0's inc D baked in, which made every cell index a
+    // coordinate that only made sense for one of the four directions. can_step() applies the
+    // call-site adjustment and the inc D itself, per direction, because that is what the game does.
+    const int sd = (p.y >> 3) - 2;
     const int se = (p.x >> 3) - 1;
     const std::uint32_t rk = room_key(s.room);
     // CLAMP, DO NOT BAIL. At x=0 the chain gives e = (0>>3)-1 = -1, and the old guard returned
@@ -158,7 +196,7 @@ Explorer::Dir Explorer::plan(const game::Snapshot& s) {
             // stranded the moment it succeeds at leaving a room.
             const bool on_ring = cd <= 0 || cd >= H - 1 || ce <= 0 || ce >= W - 1;
             const bool inward = on_ring && !(nd <= 0 || nd >= H - 1 || ne <= 0 || ne >= W - 1);
-            if (!inward && !walkable(s, nd, ne)) continue;
+            if (!inward && !can_step(s, cd, ce, dir)) continue;
             seen[nxt] = true;
             first_step[nxt] = (cur == start_d * W + start_e) ? dir : first_step[cur];
             queue[tail++] = nxt;
@@ -263,7 +301,7 @@ void Explorer::step(gb::Machine& machine, const game::Snapshot& s) {
     // tried. This is what makes the explorer robust to the door path being unread.
     constexpr int kStuckFrames = 24;
     if (heading_ != Dir::kNone && since_move_ > kStuckFrames) {
-        const int base_d = (last_y_ >> 3) - 2 + 1;
+        const int base_d = (last_y_ >> 3) - 2;
         const int base_e = (last_x_ >> 3) - 1;
         const std::uint64_t key = (static_cast<std::uint64_t>(rk) << 24) |
                                   (static_cast<std::uint64_t>(base_d & 31) << 12) |
@@ -310,6 +348,13 @@ void Explorer::report() const {
                  "{} unstick press(es) to get out, {} of them while the game held the input "
                  "(wMainGameState != $00)",
                  t.skip_offscreen, t.skip_scroll, t.unstick_presses, t.unstick_in_menu);
+    const long asked = t.rule_passable + t.rule_blocked + t.rule_declined;
+    lucent::info("explore",
+                 "  the rule was asked about {} (cell, direction) pair(s): {} passable, {} blocked, "
+                 "{} left to the doorway heuristic (the door path needs the guest's C register, "
+                 "which a hypothetical move cannot supply). A planner that finds nothing may be "
+                 "looking at a room the rule calls solid.",
+                 asked, t.rule_passable, t.rule_blocked, t.rule_declined);
     lucent::info("explore",
                  "  observation corrected the rule {} time(s) at {} distinct (spot, direction) "
                  "pair(s) — the door path is unread, so this is expected, not a fault",
