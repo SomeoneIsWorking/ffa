@@ -1,7 +1,7 @@
 ---
 id: 37
 title: Player freezes permanently from one save state and no input recovers it
-status: open
+status: resolved
 symptom: From ffa.state the explorer takes 171 steps then the player never moves again over 60k frames
 tags: state
 created: 2026-08-11
@@ -84,3 +84,32 @@ It got there because of a heuristic I wrote: src/probe/explorer.cpp treats kDoor
 THE FIX is in the explorer, not the game: the outer ring should only be optimistic where a door plausibly is (the middle of an edge, or a cell the game has actually let the player pass), and the explorer should treat "I am on the boundary ring" as a state to step inward out of. Worth noting the irony — this is the door path being unread biting through a workaround for the door path being unread.
 
 STILL UNEXPLAINED and worth one more look: why the player cannot step back EAST out of column 0. Moving east from x=0 gives E=0, still the wall column, which would explain it — if so the player is genuinely trapped by the game's own rule and only prevention works, not recovery.
+
+### Resolution (2026-08-11)
+ROOT CAUSE, two of them, both in the explorer and neither in the game.
+
+1. Explorer::plan() computed the start cell as e = (x>>3)-1, which is -1 at x=0, and a negative
+   guard returned kNone there. So at the left boundary the planner never ran and no button was
+   pressed at all -- the "freeze" was the explorer declining to play. It clamps now, as the game
+   itself does in getRoomMetaTileAttributes (bank00:$16af).
+
+2. The BFS loop named its expanding cell cd/ce, shadowing the start cell of the same name, so
+   first_step[] compared cur against itself, was always true, and every cell recorded the direction
+   it happened to be reached by rather than inheriting the first step of the route to it. Routes
+   were one step long; the planner searched the room and then ignored the result.
+
+Separately, the unstick rotation pressed START while the player was in the world, which opens
+windowMenuStartSpecial (bank02:$4852); bank00:$1d20 gates player-side per-frame work behind
+wMainGameState being $00, so the button meant to end a stall caused one. START is now pressed only
+when there is no player object -- title/save screens, where dx.state starts and where it is the
+only button that advances anything. Dropping START outright was tried and is WRONG: dx.state then
+parks for 19,990 of 20,000 frames and takes 0 steps.
+
+Measured over 20,000 frames, c348e7b -> ba7c25f:
+  ffa.state   3 rooms /  171 steps  ->  4 rooms / 2476 steps
+  dx.state    3 rooms / 1723 steps  ->  3 rooms / 2217 steps
+
+DEAD END for the next session: "the game freezes the player" was wrong and cost two rounds.
+--watch on wMainGameState showed the byte at $00 and the player object written 7810 times in 8000
+frames, i.e. the game was running fine and accepting input the whole time. When an autonomous
+driver looks stuck, instrument the DRIVER before the game.
