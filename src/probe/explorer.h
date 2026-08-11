@@ -38,6 +38,7 @@ struct ExplorerStats {
     int replans = 0;
     int skip_offscreen = 0, skip_scroll = 0;
     int unstick_presses = 0;
+    int unstick_in_menu = 0;   // of those, how many were pressed while the game held the input
 };
 
 class Explorer {
@@ -55,6 +56,11 @@ class Explorer {
  private:
     // A heading, in the dispatcher's own bit order (bank00:$06fc): E, W, N, S.
     enum class Dir : std::uint8_t { kEast, kWest, kNorth, kSouth, kNone };
+
+    // What to press when the player will not move. `age` is how long it has been stuck, and the
+    // caller passes its own counter so the off-screen and in-world cases share one policy.
+    // `in_world` decides whether START is in the rotation — see the body for why it must.
+    void unstick(gb::Machine& machine, const game::Snapshot& s, int age, bool in_world);
 
     bool walkable(const game::Snapshot& s, int d, int e) const;
     bool learned_blocked(std::uint32_t rk, int d, int e, int dir) const;

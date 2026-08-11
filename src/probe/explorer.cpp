@@ -182,6 +182,33 @@ Explorer::Dir Explorer::plan(const game::Snapshot& s) {
     return static_cast<Dir>(first_step[best_cell]);
 }
 
+void Explorer::unstick(gb::Machine& machine, const game::Snapshot& s, int age, bool in_world) {
+    // A HELD BUTTON IS ONE PRESS. The game edges its input, so the button has to be let go before
+    // it counts again: press for four frames, release for four, and rotate which button on each
+    // eight-frame cycle.
+    if ((age % 8) >= 4) return;
+    if (age % 8 == 0) {
+        ++stats_.unstick_presses;
+        if (s.main_state != 0x00) ++stats_.unstick_in_menu;
+    }
+
+    // WHETHER START HELPS DEPENDS ENTIRELY ON WHETHER THE PLAYER IS IN THE WORLD, and that is the
+    // whole reason it took two attempts to get right. With no player object on screen the game is
+    // on a title, save-select or intro screen and START is often the ONLY button that advances it:
+    // dx.state opens on exactly such a screen, and a rotation without START leaves it there for all
+    // 20,000 frames, 0 steps taken. Once the player IS in the world the sign flips — START opens
+    // windowMenuStartSpecial (bank02:$4852), and bank00:$1d20 gates every player-side per-frame
+    // update behind wMainGameState being $00, so the menu freezes the player outright. Watching
+    // wMainGameState through a run showed the explorer opening that menu itself and then walking
+    // the $00 -> $11 -> $0f -> $10 chain for the rest of the run: the action meant to end a stall
+    // was causing one.
+    const int cycle = (age / 8) % (in_world ? 2 : 3);
+    machine.set_button(cycle == 0   ? gb::Button::kA
+                       : cycle == 1 ? gb::Button::kB
+                                    : gb::Button::kStart,
+                       true);
+}
+
 void Explorer::step(gb::Machine& machine, const game::Snapshot& s) {
     ++stats_.frames;
     rng_ = rng_ * 1664525u + 1013904223u;
@@ -190,12 +217,6 @@ void Explorer::step(gb::Machine& machine, const game::Snapshot& s) {
     for (int i = 0; i < 4; ++i) machine.set_button(button_for(i), false);
     machine.set_button(gb::Button::kA, false);
     machine.set_button(gb::Button::kB, false);
-    // B IS IN THE ROTATION BECAUSE START CAN TRAP THE EXPLORER. START opens
-    // windowMenuStartSpecial (bank02:$4852), which sets wMainGameState to $0f, and bank00:$1d20
-    // gates all player-side per-frame work behind that being $00 — so while the menu is up the
-    // player cannot move at all. B cancels. START stays in the rotation because removing it made
-    // one save state strictly worse (dx.state went from 3905 steps to 0), so something there needs
-    // it; the fix is to have a way OUT, not to ban the way in.
 
     // NOT onscreen(): that requires x < 160, and 160 is exactly where the player STANDS while
     // stepping through the right-hand doorway. Using it here made the explorer walk to the edge,
@@ -213,13 +234,7 @@ void Explorer::step(gb::Machine& machine, const game::Snapshot& s) {
         // that only that will clear.
         if (!in_world) {
             ++off_frames_;
-            if (off_frames_ > 30) {
-                const int phase = (off_frames_ / 8) % 6;
-                if (phase == 0) machine.set_button(gb::Button::kA, true);
-                else if (phase == 2) machine.set_button(gb::Button::kB, true);
-                else if (phase == 4) machine.set_button(gb::Button::kStart, true);
-                if (off_frames_ % 8 == 0) ++stats_.unstick_presses;
-            }
+            if (off_frames_ > 30) unstick(machine, s, off_frames_, false);
         }
         return;
     }
@@ -267,13 +282,7 @@ void Explorer::step(gb::Machine& machine, const game::Snapshot& s) {
     // of where the player is.
     // `still_` and not `since_move_`: the stuck detector resets since_move_ every 24 frames,
     // so it could never reach this threshold and the unstick never fired.
-    if (still_ > 90) {
-        const int phase = (still_ / 8) % 6;
-        if (phase == 0) machine.set_button(gb::Button::kA, true);
-        else if (phase == 2) machine.set_button(gb::Button::kB, true);
-        else if (phase == 4) machine.set_button(gb::Button::kStart, true);
-        if (still_ % 8 == 0) ++stats_.unstick_presses;
-    }
+    if (still_ > 90) unstick(machine, s, still_, /*in_world=*/true);
 
     last_x_ = p.x;
     last_y_ = p.y;
@@ -298,8 +307,9 @@ void Explorer::report() const {
                  t.frames, t.rooms_seen, t.room_changes, t.steps_taken, t.replans);
     lucent::info("explore",
                  "  not driving: {} frame(s) player parked (dialog/menu/cutscene), {} mid-scroll; "
-                 "{} A/START press(es) to get out",
-                 t.skip_offscreen, t.skip_scroll, t.unstick_presses);
+                 "{} unstick press(es) to get out, {} of them while the game held the input "
+                 "(wMainGameState != $00)",
+                 t.skip_offscreen, t.skip_scroll, t.unstick_presses, t.unstick_in_menu);
     lucent::info("explore",
                  "  observation corrected the rule {} time(s) at {} distinct (spot, direction) "
                  "pair(s) — the door path is unread, so this is expected, not a fault",
