@@ -819,15 +819,28 @@ Scene build_scene(const ffa::gb::Machine& machine, const ffa::game::StateView& v
     const std::uint8_t lcdc = machine.peek(0xFF40);
     const bool cgb = machine.model() == ffa::gb::Model::kCgb && vram.size() >= 0x4000;
     std::vector<ffa::world::CellArt> art;
-    const bool scrolled = machine.peek(0xFF43) != 0 || machine.peek(0xFF42) != 0;
-    if (!scrolled && vram.size() >= 0x2000) {
+    // THE SCROLL IS AN OFFSET, NOT A REASON TO GIVE UP. This used to require SCX and SCY to be
+    // zero, which is true only of interiors — every outdoor map parks its rooms elsewhere in the
+    // tilemap and holds a fixed nonzero scroll, so the diorama refused to texture them and the two
+    // maps anyone had authored (03 and 0d) were exactly the two that happen to sit at the origin.
+    //
+    // The BG map is 32x32 tiles and wraps, so a room whose scroll is a whole number of TILES is at
+    // a perfectly fixed position — just not the origin. What genuinely cannot be sampled per cell
+    // is a scroll that is not tile-aligned, because then one cell straddles two tilemap entries;
+    // that is the case this still refuses, and it says which of the two it hit.
+    const std::uint8_t scx = machine.peek(0xFF43), scy = machine.peek(0xFF42);
+    const bool tile_aligned = (scx % 8) == 0 && (scy % 8) == 0;
+    if (tile_aligned && vram.size() >= 0x2000) {
         const std::size_t map = (lcdc & 0x08) ? 0x1C00 : 0x1800;
+        const int tx0 = scx / 8, ty0 = scy / 8;
         art.resize(ffa::world::kRoomW * ffa::world::kRoomH);
         for (int cy = 0; cy < ffa::world::kRoomH; ++cy) {
             for (int cx = 0; cx < ffa::world::kRoomW; ++cx) {
                 ffa::world::CellArt& a = art[cy * ffa::world::kRoomW + cx];
                 for (int q = 0; q < 4; ++q) {
-                    const std::size_t o = map + (cy * 2 + q / 2) * 32 + cx * 2 + (q % 2);
+                    const int tx = (tx0 + cx * 2 + (q % 2)) & 31;
+                    const int ty = (ty0 + cy * 2 + q / 2) & 31;
+                    const std::size_t o = map + static_cast<std::size_t>(ty) * 32 + tx;
                     const std::uint8_t attr = cgb ? vram[0x2000 + o] : 0;
                     a.sub[q].tile = static_cast<std::uint16_t>(
                         vram[o] + ((cgb && (attr & 0x08)) ? 256 : 0));
@@ -837,11 +850,26 @@ Scene build_scene(const ffa::gb::Machine& machine, const ffa::game::StateView& v
                 }
             }
         }
-    } else {
+        // A DIALOGUE BOX IS DRAWN INTO THE BG MAP, not into a separate layer, so while one is up
+        // the top rows of what this samples are TEXT rather than the room. wMainGameState is $00
+        // only during normal play (bank00:$1d20 gates player movement on it), so anything else is
+        // a menu, a dialog or a cutscene and the picture may not be the room at all.
+        if (machine.peek(0xC0A0) != 0x00) {
+            lucent::warn("render",
+                         "wMainGameState is ${:02x}, not $00 — a menu or dialogue box may be drawn "
+                         "INTO the BG tilemap, in which case some cells here are text and not "
+                         "terrain. The diorama draws what the tilemap holds and cannot tell them "
+                         "apart.",
+                         machine.peek(0xC0A0));
+        }
+    } else if (!tile_aligned) {
         lucent::warn("render",
-                     "BG is scrolled (SCX={}, SCY={}) — a room cell is not at a fixed tilemap "
-                     "position, so no art is taken and the diorama renders untextured",
-                     machine.peek(0xFF43), machine.peek(0xFF42));
+                     "BG scroll (SCX={}, SCY={}) is not tile-aligned, so a room cell straddles two "
+                     "tilemap entries and no art can be taken per cell — the diorama renders "
+                     "untextured. This is a mid-scroll frame, not a fixed room.",
+                     scx, scy);
+    } else {
+        lucent::warn("render", "VRAM is {} bytes, too small to read a tilemap from", vram.size());
     }
 
     // OBJ palettes, and the OBJ tiles as colour INDICES. Baking palette 0 into an RGBA atlas drew
