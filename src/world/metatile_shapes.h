@@ -108,6 +108,15 @@ struct ShapeSpec {
     // the same rule `art` follows.
     std::string model;
 
+    // Which metatile's picture lies on the floor under this cell, or -1 for the cell's own.
+    //
+    // A cell drawn as an object still needs ground beneath it, and its OWN picture is a picture of
+    // the object — so a woven pot ends up standing on a painted pot. Naming the room's floor tile
+    // instead invents nothing: the artwork used is that metatile's own, taken from the live tilemap
+    // where the room actually uses it. If the room contains no such cell, the miss is reported and
+    // the cell falls back to its own picture rather than to a guess.
+    int floor_metatile = -1;
+
     // Which of the four colour indices a kVoxel cell RAISES, as a bit per index. The rest stay flat
     // and are the floor the object sits on — a boulder metatile is rock pixels over floor pixels,
     // and raising all sixteen-by-sixteen of them would give a solid block. Authored, because which

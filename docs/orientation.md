@@ -170,8 +170,21 @@ FFA_LUCENT_DEBUG=render,world ./build/ffa ...
 | File | Machine | Room | State |
 |---|---|---|---|
 | `scratch/saves/ffa.state` | DMG (base ROM) | map `$03` room (0,0) — house interior | 80/80 cells authored, 3 characters |
-| `scratch/saves/dx.state` | CGB (`--dx`) | map `$0d` room (0,5) — cave | 80/80 cells authored, 1 character |
-| `tests/fixtures/ingame.log`, `enemies.log` | input logs | — | replayed by `scripts/check-state.sh` |
+| `scratch/saves/dx.state` | CGB (`--dx`) | map `$0d` room (0,5) — cave, when it was made | 80/80 cells authored |
+| `tests/fixtures/ingame.log`, `enemies.log` | input logs | — | replayed by `scripts/check-state.sh` and `check-overrides.sh` |
+
+**The save states are play-session artifacts and they MOVE.** They live in gitignored `scratch/`,
+F5 overwrites them, and they cannot be committed anyway — a SameBoy state contains VRAM, which is
+game content. So the room in that table is where the state was LAST left, not a promise. Check
+before trusting one:
+
+```sh
+./build/ffa --dx --load-state scratch/saves/dx.state --frames 1 --tune | head -12
+```
+
+If the room is scrolled (`SCX`/`SCY` nonzero, i.e. mid-transition) the renderer refuses to texture
+anything and says so — that is the state sitting between rooms, not a broken renderer. The input
+logs are the durable fixtures; they are in the repo and replay identically.
 
 Those two rooms are the **only** placed rooms. Everywhere else every cell lies flat and is counted
 as unauthored on every render — that is by design, not a bug to chase.

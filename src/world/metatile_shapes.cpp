@@ -129,6 +129,16 @@ bool parse_shape_line(const std::string& raw, int line_no, int& map, int& metati
         const std::string key = kv.substr(0, eq);
         const std::string val = kv.substr(eq + 1);
 
+        if (key == "floor") {
+            int mt = 0;
+            if (!parse_hex(val, mt) || mt < 0 || mt > 0xFF) {
+                error = std::format("line {}: floor='{}' — want a metatile index like floor=$00",
+                                    line_no, val);
+                return false;
+            }
+            spec.floor_metatile = mt;
+            continue;
+        }
         if (key == "raise") {
             // A comma-separated list of colour indices, e.g. raise=1,2.
             spec.raise_mask = 0;
@@ -176,7 +186,7 @@ bool parse_shape_line(const std::string& raw, int line_no, int& map, int& metati
         if (!target) {
             error = std::format(
                 "line {}: unknown key '{}' — want h, lift, depth, face, raise, group, art, "
-                "ground or model",
+                "ground, model or floor",
                 line_no,
                 key);
             return false;

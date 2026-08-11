@@ -279,6 +279,23 @@ RoomMesh build_room_mesh(std::span<const std::uint8_t> room_tiles,
     }
     const auto art_at = [&](int i) { return have_art ? art[i] : CellArt{}; };
 
+    // The artwork for the ground under cell `i`. Normally the cell's own — but a cell drawn as an
+    // object is a picture OF that object, so `floor=$xx` names the room's floor tile instead and
+    // this finds a cell that actually uses it and borrows its live artwork. Borrowed, never
+    // synthesised: it is the same metatile the game is drawing elsewhere in this same room.
+    const auto floor_art = [&](int i) {
+        const int want = mesh.cells[i].spec.floor_metatile;
+        if (want < 0) return art_at(i);
+        for (int k = 0; k < kRoomW * kRoomH; ++k) {
+            if (room_tiles[k] == want) return art_at(k);
+        }
+        lucent::warn("world",
+                     "cell {} asks for floor=${:02x} and this room has no such metatile — its own "
+                     "picture is on the floor instead",
+                     i, want);
+        return art_at(i);
+    };
+
     // Pass one: what each cell's authored placement is. A metatile with no entry lies FLAT and is
     // counted — flat is the only fallback that invents nothing, and a cell that should have been
     // standing is then visibly missing rather than quietly guessed into a box.
@@ -419,7 +436,8 @@ RoomMesh build_room_mesh(std::span<const std::uint8_t> room_tiles,
                 // draws its own. Laying the cell's tile down is what the voxel placement does with
                 // the pixels it does not raise; skipping it left a hole the clear colour showed
                 // through, which reads as a hole in the world rather than as an object.
-                push_ground(mesh.vertices, x0, z0, x0 + 1.0f, z0 + 1.0f, 0.0f, art_at(i), shade_at);
+                push_ground(mesh.vertices, x0, z0, x0 + 1.0f, z0 + 1.0f, 0.0f, floor_art(i),
+                            shade_at);
 
                 // One model per OBJECT. Grouped cells share a component, and only the first of them
                 // in scan order emits — the rest have already contributed their floor. Emitting per

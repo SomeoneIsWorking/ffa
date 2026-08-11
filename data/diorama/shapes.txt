@@ -35,6 +35,10 @@
 #   group=    cells with the same group that touch each other are ONE object and stand up as one
 #             picture. It spans different metatiles on purpose: a bed's head and foot are different
 #             indices with different passability, and naming both `bed` makes them one bed.
+#   floor=    which metatile's picture lies on the floor under this cell, e.g. floor=$00. A cell
+#             drawn as an OBJECT has a picture of that object, so without this a woven pot stands
+#             on a painted pot. The artwork is taken from a cell in this same room that really uses
+#             that metatile, so nothing is invented; a room with no such cell says so.
 #   raise=    voxel only: which colour indices stand up, e.g. raise=0,2,3. The rest stay flat and
 #             are the floor the object sits on. `--tune` prints each metatile's colour-index
 #             histogram WITH the colour each index resolves to, which is how to pick these — the
@@ -88,15 +92,15 @@
 # The bed is one hand-woven model spanning both cells: a bed stands on legs and has a pillow lying
 # on it, and neither is in a picture drawn from above. `group=bed` is what makes the two cells one
 # object, exactly as it did when they were one standing picture.
-03 $0f model model=bed group=bed            # bed, head
-03 $1f model model=bed group=bed            # bed, foot
+03 $0f model model=bed group=bed floor=$38  # bed, head
+03 $1f model model=bed group=bed floor=$38  # bed, foot
 # HAND-WOVEN, the two cells where the game's own picture cannot state the shape. A pot's belly and
 # a stool's legs are both in the vertical section a top-down 16x16 tile does not have, so these two
 # are sculpted voxel by voxel in data/diorama/voxels/ (plans in voxels/src/, woven by
 # tools/vox/weave.py) — in the room's own four shades, so they sit in it rather than on it.
 # Everything else here is still the game's own pixels extruded, which invents nothing.
-03 $1a model model=pot                      # the pair of pots
-03 $1d model model=stool                    # stool
+03 $1a model model=pot floor=$00            # the pair of pots
+03 $1d model model=stool floor=$00          # stool
 03 $0d voxel h=0.38 raise=1,3               # stool (this one has no index 2 to speak of)
 03 $16 voxel h=0.30 raise=1,2,3             # small floor object
 
