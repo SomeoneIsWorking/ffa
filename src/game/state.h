@@ -72,6 +72,10 @@ struct Room {
     std::uint8_t x = 0, y = 0;              // room coordinates within the map
     std::uint8_t door_states = 0;           // bit0 E, bit1 W, bit2 N, bit3 S; set = open
     std::uint8_t scroll_direction = 0;
+    // wMapEncodingType: 0 = RLE, else template. Read LIVE rather than inferred from the
+    // map table, because issue #36 is a case where the static byte did not predict the
+    // branch the game took and cost a wrong implementation.
+    std::uint8_t encoding_type = 0;
     std::array<std::uint8_t, kRoomW * kRoomH> tiles{};  // metatile indices
 
     std::uint8_t tile_at(int tx, int ty) const {
@@ -120,7 +124,7 @@ class StateView {
     // Addresses actually in use, for diagnostics and for the hook registry.
     struct Bindings {
         std::uint16_t objects = 0, room_tiles = 0, map_number = 0, room_x = 0, room_y = 0;
-        std::uint16_t door_states = 0, scroll_direction = 0;
+        std::uint16_t door_states = 0, scroll_direction = 0, encoding_type = 0;
         std::uint16_t main_state = 0, main_state_flags = 0, joypad = 0;
         std::uint16_t hp_low = 0, hp_high = 0, max_hp_low = 0, max_hp_high = 0;
         std::uint16_t mana_low = 0, mana_high = 0, max_mana_low = 0, max_mana_high = 0;

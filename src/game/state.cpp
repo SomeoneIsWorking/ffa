@@ -67,6 +67,7 @@ bool StateView::bind(const gb::SymbolTable& symbols, std::string& error) {
     need(b_.room_y, "wRoomY");
     need(b_.door_states, "wDoorStates");
     need(b_.scroll_direction, "wScrollDirection");
+    need(b_.encoding_type, "wMapEncodingType");
     need(b_.main_state, "wMainGameState");
     need(b_.main_state_flags, "wMainGameStateFlags");
     need(b_.joypad, "wJoypadInput");
@@ -129,6 +130,7 @@ Snapshot StateView::sample(const gb::Machine& machine) const {
     s.room.y = at(b_.room_y);
     s.room.door_states = at(b_.door_states);
     s.room.scroll_direction = at(b_.scroll_direction);
+    s.room.encoding_type = at(b_.encoding_type);
     for (int i = 0; i < kRoomW * kRoomH; ++i) {
         s.room.tiles[i] = at(static_cast<std::uint16_t>(b_.room_tiles + i));
     }

@@ -131,8 +131,8 @@ void CollisionCheck::observe(const game::Snapshot& s) {
             // maps $00 $01 $07 $0e $0f), and only does real work on the eleven template maps.
             lucent::debug("probe",
                           "door-dependent pass: map ${:02x} room ({},{}) at ({},{}) D={} E={} "
-                          "attr=${:04x} doors=${:02x}",
-                          s.room.map, s.room.x, s.room.y, a.x, a.y, d, e, attr, s.room.door_states);
+                          "attr=${:04x} doors=${:02x} enc={}",
+                          s.room.map, s.room.x, s.room.y, a.x, a.y, d, e, attr, s.room.door_states, s.room.encoding_type);
             break;
         case world::Passability::kBlocked:
             ++tally_.disagreed;

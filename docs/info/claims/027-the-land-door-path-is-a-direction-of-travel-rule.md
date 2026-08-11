@@ -38,3 +38,13 @@ So this is now a NEGATIVE result on file, which is worth as much as the positive
 - The failing cases are concrete and reusable: map `$01` room (3,6) moving south at D=0..7 E=14 with `attr=$0400`, and room (2,7) at D=8..17 E=10/11 with `attr=$0500`. Any candidate rule must pass these.
 
 The transcription of the `$19f1`/`$19bc` branch itself is not disproven — only the claim that those maps reach it. Recovering it means re-reading `$1991` onward with the runtime `wMapEncodingType` in hand.
+
+## Correction to the section above (measured the same day)
+
+That section blamed the failure on the static map-encoding byte not predicting the runtime branch. **That is wrong, and it was measured wrong within the hour.** `wMapEncodingType` is now bound in the state view and read live at the moment collision runs: all 17 failing moves on map `$01` report `enc 0` and all 9 on map `$04` report `enc 1`, exactly matching the static table. The encoding premise was sound.
+
+So `getDoorStatus` *does* take its early return on map `$01`, control *does* reach `$19d8` and `$19f1`, and the `$199c` path is *not* what those moves take — which demotes reading `$199c` from "next thing to do" to a side branch.
+
+The 17 disagreements stand and are now better localised: the defect is in a VALUE reaching `$19f1` — the `E` tested by `bit 0,E`, the `attr` feeding the `$30` test, or the mode — not in which branch is selected. Every static path traced ends in "blocked", so more listing-reading is not the tool. The decisive instrument is a read-only execution hook at `$19f1` logging C/D/E/HL; `GB_set_execution_callback` is already wired for native overrides, so it is a small build.
+
+Recorded rather than quietly amended because the wrong diagnosis was committed and cited, and because it repeats issue #29's lesson one level up: when a trace and an observation disagree, the *confident* part of the trace is the suspect. Here the confident part was right, and blaming it produced a plausible, well-evidenced, wrong root cause. A failing gate localises a defect; it does not name it.
