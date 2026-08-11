@@ -100,11 +100,78 @@ bool Explorer::can_step(const game::Snapshot& s, int bd, int be, int dir) const 
             if (tb && !lr) return e >= 8 && e <= 11;
             return false;
         }
-            // Encoding-1 maps only — there getDoorStatus reads a table nobody has decoded yet. Be
-            // optimistic: a wrong guess costs one learned block, refusing costs the room.
-            return true;
     }
     return false;
+}
+
+// DOES THE REAL DOOR PATH EVER LET THE PLAYER OUT OF A ROOM?
+//
+// This is the measurement issue #38 named and did not have. Two explanations for why the verified
+// rule plans worse than a guess have already been wrong, so instead of a third story: walk the
+// room's boundary ring, ask BOTH rules whether an outward step is allowed, and count.
+//
+// IT ALREADY KILLED THE THIRD STORY. The guess was that the real path allows nothing out, leaving
+// the planner unable to target an exit. It is the OPPOSITE: on ffa.state the real path allows 110
+// outward steps across 4 rooms where the heuristic allows 83. The rule that plans worse is the
+// MORE permissive one, so the failure is misplaced permission, not refusal. A real room has one or
+// two exits, so both rules are wrong by a wide margin; the heuristic is wrong in a way that
+// happens to concentrate its guesses where doors actually are.
+//
+// Run once per room ENTERED, on rooms the explorer actually reaches, so the denominator is real
+// play rather than a sweep over rooms nobody visits.
+void Explorer::audit_edges(const game::Snapshot& s) {
+    const auto mts = rom_->metatiles(s.room.map);
+    if (mts.empty()) return;
+    constexpr int W = 20, H = 16;
+    ++stats_.rooms_audited;
+
+    int real_open = 0, heur_open = 0, tried = 0;
+    for (int bd = 0; bd < H; ++bd) {
+        for (int be = 0; be < W; ++be) {
+            // Which way is OUT of the room from this ring cell? Interior cells have no answer.
+            int dir = -1;
+            if (be <= 0) dir = 1;                 // west
+            else if (be >= W - 1) dir = 0;        // east
+            else if (bd <= 0) dir = 2;            // north
+            else if (bd >= H - 1) dir = 3;        // south
+            if (dir < 0) continue;
+            ++tried;
+
+            const std::uint8_t d =
+                static_cast<std::uint8_t>(bd + (dir == 3 ? 1 : dir == 2 ? -1 : 0) + 1);
+            const std::uint8_t e = static_cast<std::uint8_t>(be + (dir == 0 ? 1 : dir == 1 ? -1 : 0));
+            const std::uint16_t attr = static_cast<std::uint16_t>(
+                room_attr(s.room, mts, d, e) &
+                room_attr(s.room, mts, d, static_cast<std::uint8_t>(e + 1)));
+
+            world::DoorContext door;
+            door.encoding = s.room.encoding_type;
+            door.dir_flags = static_cast<std::uint8_t>(dir == 0 ? 0x01 : dir == 1 ? 0x02
+                                                       : dir == 2 ? 0x04 : 0x00);
+            door.metatile_attr = [&](int dd, int ee) {
+                return room_attr(s.room, mts, static_cast<std::uint8_t>(dd),
+                                 static_cast<std::uint8_t>(ee));
+            };
+            const auto mode = s.player_entity().collision;
+            if (world::tile_collision(mode, attr, d, e, &door) != world::Passability::kBlocked)
+                ++real_open;
+
+            // The heuristic, evaluated on the same cell so the two are comparable.
+            if (world::tile_collision(mode, attr, d, e) == world::Passability::kDoorDependent) {
+                const bool lr = (e <= 1 || e >= 18), tb = (d <= 1 || d >= 14);
+                if ((lr && !tb && d >= 6 && d <= 9) || (tb && !lr && e >= 8 && e <= 11)) ++heur_open;
+            } else if (world::tile_collision(mode, attr, d, e) != world::Passability::kBlocked) {
+                ++heur_open;
+            }
+        }
+    }
+    stats_.edge_cells += tried;
+    stats_.edge_real_open += real_open;
+    stats_.edge_heur_open += heur_open;
+    lucent::debug("explore",
+                  "edge audit map ${:02x} room ({},{}): {} ring cell(s) — real door path allows "
+                  "{} outward step(s), the doorway heuristic allows {}",
+                  s.room.map, s.room.x, s.room.y, tried, real_open, heur_open);
 }
 
 bool Explorer::learned_blocked(std::uint32_t rk, int d, int e, int dir) const {
@@ -282,6 +349,7 @@ void Explorer::step(gb::Machine& machine, const game::Snapshot& s) {
     if (visited_rooms_.insert(rk).second) stats_.rooms_seen = static_cast<int>(visited_rooms_.size());
     if (rk != last_room_) {
         ++stats_.room_changes;
+        audit_edges(s);
         last_room_ = rk;
         // Remember which way we would have to go to undo the transition we just made.
         if (heading_ != Dir::kNone) {
@@ -349,6 +417,14 @@ void Explorer::report() const {
                  "(wMainGameState != $00)",
                  t.skip_offscreen, t.skip_scroll, t.unstick_presses, t.unstick_in_menu);
     const long asked = t.rule_passable + t.rule_blocked + t.rule_declined;
+    if (t.rooms_audited > 0) {
+        lucent::info("explore",
+                     "  EDGE AUDIT over {} room(s) entered, {} boundary cell(s): the real door "
+                     "path allows {} outward step(s), the doorway heuristic allows {}. Neither "
+                     "number is a count of REAL exits — a room has one or two — so the gap says "
+                     "how differently the two rules are wrong, not which is right.",
+                     t.rooms_audited, t.edge_cells, t.edge_real_open, t.edge_heur_open);
+    }
     lucent::info("explore",
                  "  the rule was asked about {} (cell, direction) pair(s): {} passable, {} blocked, "
                  "{} left to the doorway heuristic (the door path needs the guest's C register, "

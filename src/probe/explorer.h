@@ -42,6 +42,10 @@ struct ExplorerStats {
     // this a planner that thinks the whole room is a wall looks exactly like one that cannot find
     // a goal, and both look like "the explorer is stuck".
     mutable long rule_passable = 0, rule_blocked = 0, rule_declined = 0;
+    // Issue #38's outstanding measurement: over the rooms actually entered, how many outward steps
+    // does the REAL door path allow versus the doorway heuristic. Zero from the real path explains
+    // the whole regression without needing a mechanism for it.
+    int rooms_audited = 0, edge_cells = 0, edge_real_open = 0, edge_heur_open = 0;
     int unstick_in_menu = 0;   // of those, how many were pressed while the game held the input
 };
 
@@ -69,6 +73,9 @@ class Explorer {
     // Can the player step OUT of the 8-pixel cell (bd, be) heading `dir`? Reproduces the game's
     // whole coordinate chain, which is the part that has to be right — see the body.
     bool can_step(const game::Snapshot& s, int bd, int be, int dir) const;
+
+    // Ask both rules whether the room can be LEFT, and count. See the body.
+    void audit_edges(const game::Snapshot& s);
     bool learned_blocked(std::uint32_t rk, int d, int e, int dir) const;
     // Breadth-first over the room's 20x16 grid of 8-pixel tiles. Returns the first step of a route
     // to the best goal it can reach, or kNone if it cannot reach anything worth going to.

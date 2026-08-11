@@ -111,3 +111,37 @@ METHOD, now three for three on this issue: a plausible root cause that explains 
 a root cause. Both wrong explanations were specific, cited real addresses, and had numbers. The A/B
 took two minutes; the player-only count took five. Measure the discriminator before writing the
 story.
+
+### Note (2026-08-11)
+THE OUTSTANDING MEASUREMENT IS DONE, AND IT KILLED THE THIRD EXPLANATION TOO.
+
+The guess recorded here was: the real door path calls every edge cell blocked for a hypothetical
+outward step, so the planner can never target an exit and 155 steps is just the random fallback.
+
+Measured, by an edge audit that walks the boundary ring of every room the explorer actually enters
+and asks BOTH rules whether an outward step is allowed:
+
+  ffa.state   4 rooms, 272 ring cells:  real door path 110 outward steps,  heuristic 83
+  dx.state    2 rooms, 136 ring cells:  real door path  70 outward steps,  heuristic 86
+
+The opposite of the guess. On ffa.state -- the state where the regression is worst, 2476 steps down
+to 155 -- the real path is MORE permissive than the heuristic, not less. So "the planner cannot
+find an exit" is wrong.
+
+WHAT THIS REFRAMES: the failure is MISPLACED PERMISSION, not refusal. A real room has one or two
+exits, so both rules are wrong by a wide margin -- 110 and 83 against a truth of about 2. The
+heuristic is wrong in a way that concentrates its guesses where doors actually are (the middle of
+an edge); the real path spreads its permissions elsewhere, so the planner routes to a false exit,
+bumps a wall, learns a block, and replans. ffa.state's run shows exactly that: 790 learned blocks
+against 155 steps.
+
+That also explains why an accurate rule loses to a guess without either being contradictory. The
+rule is right about the question the GAME asks -- can this object, in this state, cross this tile
+now. It is not an answer to the question a planner asks -- is there a way out over there. Those
+differ wherever passability depends on state the planner has not got.
+
+The edge audit is now permanent (Explorer::audit_edges, reported every run), so the next attempt
+starts with the number rather than a story.
+
+STILL OPEN: which specific cells the real path opens that the heuristic does not, and whether any
+of them is a genuine exit. That is a per-cell diff, not a count, and it is the next measurement.
