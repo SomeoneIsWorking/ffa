@@ -120,6 +120,92 @@ int main() {
         check(missing.find(0x0d, 0x2c) == nullptr, "an unloaded table authors nothing");
     }
 
+
+    // ── hand-woven models ───────────────────────────────────────────────────────────────────────
+    // The geometry, which up to now had only been looked at. What a wrong emitter still LOOKS fine
+    // doing: culling nothing (a solid block costs six faces per voxel instead of the surface),
+    // placing a model in a cell's corner, or drawing a grouped model once per cell.
+    {
+        std::string error;
+        int map = 0, mt = 0;
+        ffa::world::ShapeSpec spec;
+        check(ffa::world::parse_shape_line("03 $1d model model=stool", 1, map, mt, spec, error) &&
+                  spec.shape == ffa::world::Shape::kModel && spec.model == "stool",
+              "a model placement parses and carries its name");
+        check(!ffa::world::parse_shape_line("03 $1d model", 2, map, mt, spec, error),
+              "a model placement with no model= is REJECTED — it names nothing to draw");
+        check(!ffa::world::parse_shape_line("03 $1d voxel h=1 model=stool", 3, map, mt, spec, error),
+              "model= on a placement that never draws one is REJECTED");
+        check(ffa::world::parse_shape_line("03 $1d model model=x floor=$38", 4, map, mt, spec,
+                                           error) && spec.floor_metatile == 0x38,
+              "floor= names the metatile whose picture lies underneath");
+        check(!ffa::world::parse_shape_line("03 $1d model model=x floor=zz", 5, map, mt, spec,
+                                            error),
+              "a floor= that is not a metatile index is REJECTED");
+    }
+
+    // The mesh a model actually produces. Built through the real path — a real authored table and
+    // a real library — because the interesting failures are in the wiring, not in the arithmetic.
+    {
+        using namespace ffa::world;
+        // A 2x2x2 solid cube of one colour. Every voxel has exactly three exposed faces, so the
+        // whole surface is 24 faces: a culling emitter says 24 and one that culls nothing says 48.
+        VoxModel cube;
+        cube.size_x = cube.size_y = cube.size_z = 2;
+        cube.palette[1] = 0xFF808080u;
+        for (int z = 0; z < 2; ++z)
+            for (int y = 0; y < 2; ++y)
+                for (int x = 0; x < 2; ++x)
+                    cube.voxels.push_back({static_cast<std::uint8_t>(x),
+                                           static_cast<std::uint8_t>(y),
+                                           static_cast<std::uint8_t>(z), 1});
+        cube.occupancy.assign(8, 1);
+        check(cube.solid(1, 1, 1) && !cube.solid(2, 0, 0),
+              "a model knows which of its own cells are solid");
+
+        VoxLibrary lib;
+        lib.insert("cube", cube);
+
+        std::vector<std::uint8_t> tiles(kRoomW * kRoomH, 0x00);
+        tiles[0] = 0x10;                       // one lone model cell
+        tiles[11] = tiles[21] = 0x20;          // two cells of one grouped model, stacked in z
+        tiles[13] = 0x30;                      // a model whose name does not resolve
+        std::vector<Metatile> mts(0x40);
+        std::vector<CellArt> art(kRoomW * kRoomH);
+
+        std::string error;
+        ShapeTable table;
+        check(table.load_text("03 $00 flat\n"
+                              "03 $10 model model=cube\n"
+                              "03 $20 model model=cube group=thing\n"
+                              "03 $30 model model=missing\n",
+                              "<test>", error),
+              "a placement table parses from text");
+
+        const RoomMesh mesh = build_room_mesh(tiles, mts, art, &table, 3, nullptr, {}, 0.0f, &lib);
+        check(mesh.model_drawn == 2,
+              "the lone model and the GROUPED pair are two objects, not three");
+        check(mesh.model_requests == 3, "and the unresolved one is still counted as asked for");
+        check(mesh.model_faces == 48, "each cube is its 24-face surface, not its 48 raw faces");
+        check(mesh.model_vertices.size() == static_cast<std::size_t>(mesh.model_faces) * 6,
+              "every face is two triangles");
+
+        // Centred on its footprint. The lone cube is 2/16 of a cell wide in cell (0,0), so it sits
+        // around x = 0.5; if it hugged the corner it would be at 0.0..0.125.
+        float min_x = 1e9f, max_x = -1e9f, min_y = 1e9f;
+        for (const auto& v : mesh.model_vertices) {
+            if (v.z > 1.0f) continue;          // only the lone cube, which is in the first row
+            min_x = std::min(min_x, v.x);
+            max_x = std::max(max_x, v.x);
+            min_y = std::min(min_y, v.y);
+        }
+        check(min_x > 0.4f && max_x < 0.6f, "a model narrower than its cell is CENTRED in it");
+        check(min_y == 0.0f, "and stands on the floor");
+
+        // The unresolved name must not draw and must not blank the cell: its own tile lies flat.
+        check(!mesh.vertices.empty(), "an unresolved model still leaves ground under the cell");
+    }
+
     std::println("{} check(s) run, {} failed", g_checks, g_failures);
     return g_failures == 0 ? 0 : 1;
 }

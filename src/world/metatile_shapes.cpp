@@ -263,7 +263,16 @@ bool ShapeTable::load(const std::filesystem::path& path, std::string& error) {
         error = std::format("cannot read the authored placement table at {}", path.string());
         return false;
     }
+    const std::string text{std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
+    if (!load_text(text, path.filename().string(), error)) return false;
+    path_ = path;
+    std::error_code ec;
+    mtime_ = std::filesystem::last_write_time(path, ec);
+    return true;
+}
 
+bool ShapeTable::load_text(std::string_view text, const std::string& source, std::string& error) {
+    std::istringstream in{std::string(text)};
     std::map<std::pair<int, int>, ShapeSpec> parsed;
     std::string line;
     int line_no = 0, duplicates = 0;
@@ -272,7 +281,7 @@ bool ShapeTable::load(const std::filesystem::path& path, std::string& error) {
         int map = 0, metatile = -1;
         ShapeSpec spec;
         if (!parse_shape_line(line, line_no, map, metatile, spec, error)) {
-            error = std::format("{}: {}", path.filename().string(), error);
+            error = std::format("{}: {}", source, error);
             return false;
         }
         if (metatile < 0) continue;
@@ -291,16 +300,13 @@ bool ShapeTable::load(const std::filesystem::path& path, std::string& error) {
     }
 
     entries_ = std::move(parsed);
-    path_ = path;
     loaded_ = true;
-    std::error_code ec;
-    mtime_ = std::filesystem::last_write_time(path, ec);
 
     int wildcard = 0;
     for (const auto& [key, spec] : entries_) if (key.first < 0) ++wildcard;
     lucent::info("world",
                  "authored placements: {} entries from {} ({} apply to every map, {} duplicate(s))",
-                 entries_.size(), path.filename().string(), wildcard, duplicates);
+                 entries_.size(), source, wildcard, duplicates);
     return true;
 }
 

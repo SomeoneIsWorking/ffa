@@ -137,6 +137,11 @@ class ShapeTable {
     // entry looks exactly like a metatile that was never authored.
     bool load(const std::filesystem::path& path, std::string& error);
 
+    // The same, from the text itself. `load` is this plus reading the file, so a table can be built
+    // without touching the disk — which is what lets the mesh builder be tested against real
+    // authored placements instead of against a hand-poked struct.
+    bool load_text(std::string_view text, const std::string& source, std::string& error);
+
     // Re-reads the file if its mtime moved. Returns true if the table changed, so a caller can
     // rebuild. A file that has become malformed is REPORTED and the previous good table is kept —
     // a half-saved file must not silently blank the diorama.

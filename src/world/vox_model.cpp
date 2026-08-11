@@ -233,6 +233,10 @@ bool VoxLibrary::reload_if_changed(const std::vector<std::string>& names) {
     return true;
 }
 
+void VoxLibrary::insert(const std::string& name, VoxModel model) {
+    models_[name] = std::move(model);
+}
+
 const VoxModel* VoxLibrary::find(const std::string& name) const {
     const auto it = models_.find(name);
     return it == models_.end() ? nullptr : &it->second;

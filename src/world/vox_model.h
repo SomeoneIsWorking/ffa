@@ -81,6 +81,11 @@ class VoxLibrary {
     bool reload_if_changed(const std::vector<std::string>& names);
 
     const VoxModel* find(const std::string& name) const;
+
+    // A model from somewhere other than a file. The library is a name-to-model map and nothing
+    // about it requires the disk; this is what lets the mesh builder be tested on a model whose
+    // exact shape the test chose.
+    void insert(const std::string& name, VoxModel model);
     int resolved() const { return static_cast<int>(models_.size()); }
     const std::vector<std::string>& missing() const { return missing_; }
     bool empty() const { return models_.empty(); }
