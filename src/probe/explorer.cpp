@@ -57,11 +57,18 @@ bool Explorer::walkable(const game::Snapshot& s, int d, int e) const {
             return true;
         case world::Passability::kBlocked:
             return false;
-        case world::Passability::kDoorDependent:
-            // getDoorStatus is unread, so this covers both walls and doorways. Optimistic near the
-            // room edge (where doors are) and pessimistic inside it. This is a PATHING heuristic,
-            // not a claim about the rule — observation corrects it either way.
-            return d <= 1 || d >= 14 || e <= 1 || e >= 18;
+        case world::Passability::kDoorDependent: {
+            // getDoorStatus is unread, so this class covers walls AND doorways — 55.7% of cells in
+            // real rooms. Being optimistic about the whole outer ring (the first version) walked
+            // the player into the boundary WALL at x=0, where E clamps to column 0 and every
+            // direction then tests wall: issue #37. So be optimistic only where a doorway actually
+            // is, which is the MIDDLE of an edge, and pessimistic everywhere else.
+            const bool left_or_right = (e <= 1 || e >= 18);
+            const bool top_or_bottom = (d <= 1 || d >= 14);
+            if (left_or_right && !top_or_bottom) return d >= 6 && d <= 9;
+            if (top_or_bottom && !left_or_right) return e >= 8 && e <= 11;
+            return false;   // corners are never doorways
+        }
     }
     return false;
 }
@@ -78,7 +85,12 @@ Explorer::Dir Explorer::plan(const game::Snapshot& s) {
     const int sd = (p.y >> 3) - 2 + 1;
     const int se = (p.x >> 3) - 1;
     const std::uint32_t rk = room_key(s.room);
-    if (sd < 0 || se < 0 || sd > 15 || se > 19) return Dir::kNone;
+    // CLAMP, DO NOT BAIL. At x=0 the chain gives e = (0>>3)-1 = -1, and the old guard returned
+    // kNone there — so the planner never ran, no button was pressed, and the player sat still
+    // forever. That single `return` is issue #37: not the game, not a menu, not collision. The
+    // game itself clamps these coordinates (getRoomMetaTileAttributes, bank00:$16af); so does this.
+    const int start_d = sd < 0 ? 0 : sd > 15 ? 15 : sd;
+    const int start_e = se < 0 ? 0 : se > 19 ? 19 : se;
 
     constexpr int W = 20, H = 16;
     std::array<int, W * H> first_step{};
@@ -86,10 +98,14 @@ Explorer::Dir Explorer::plan(const game::Snapshot& s) {
     first_step.fill(-1);
     seen.fill(false);
 
+    // The cell the player is STANDING ON is walkable, whatever the rule thinks: the game put it
+    // there. BFS used to start from a cell its own heuristic rejected — which happens every time
+    // the player steps through a doorway into x=0 — find nothing reachable, and fall back to
+    // random flailing that then learned every direction was blocked. The start is never re-tested.
     std::array<int, W * H> queue{};
     int head = 0, tail = 0;
-    queue[tail++] = sd * W + se;
-    seen[sd * W + se] = true;
+    queue[tail++] = start_d * W + start_e;
+    seen[start_d * W + start_e] = true;
 
     int best_cell = -1, best_score = -1;
     while (head < tail) {
@@ -100,6 +116,15 @@ Explorer::Dir Explorer::plan(const game::Snapshot& s) {
         // nobody has seen is the point of the point.
         int score = 0;
         const bool edge = cd <= 0 || cd >= H - 1 || ce <= 0 || ce >= W - 1;
+        // Standing ON the boundary ring is how the player got trapped, so a cell there is only a
+        // goal if it is plausibly a doorway; otherwise it is somewhere to avoid, not aim for.
+        if (edge) {
+            const bool door_col = ce >= 8 && ce <= 11;
+            const bool door_row = cd >= 6 && cd <= 9;
+            const bool plausible = ((ce <= 0 || ce >= W - 1) && door_row) ||
+                                   ((cd <= 0 || cd >= H - 1) && door_col);
+            if (!plausible) { if (score > best_score) {} goto skip_goal; }
+        }
         if (edge) {
             score = 2;
             const int nx = s.room.x + (ce >= W - 1 ? 1 : ce <= 0 ? -1 : 0);
@@ -119,6 +144,7 @@ Explorer::Dir Explorer::plan(const game::Snapshot& s) {
             }
         }
         if (score > best_score) { best_score = score; best_cell = cur; }
+    skip_goal:
 
         for (int dir = 0; dir < 4; ++dir) {
             const int nd = cd + kDy[dir], ne = ce + kDx[dir];
@@ -126,9 +152,15 @@ Explorer::Dir Explorer::plan(const game::Snapshot& s) {
             const int nxt = nd * W + ne;
             if (seen[nxt]) continue;
             if (learned_blocked(rk, cd, ce, dir)) continue;
-            if (!walkable(s, nd, ne)) continue;
+            // Always allow stepping INWARD off the boundary ring. The player arrives at x=0 by
+            // walking through a doorway, and the door heuristic calls the whole ring unwalkable,
+            // so without this every neighbour of the arrival cell is rejected and the explorer is
+            // stranded the moment it succeeds at leaving a room.
+            const bool on_ring = cd <= 0 || cd >= H - 1 || ce <= 0 || ce >= W - 1;
+            const bool inward = on_ring && !(nd <= 0 || nd >= H - 1 || ne <= 0 || ne >= W - 1);
+            if (!inward && !walkable(s, nd, ne)) continue;
             seen[nxt] = true;
-            first_step[nxt] = (cur == sd * W + se) ? dir : first_step[cur];
+            first_step[nxt] = (cur == start_d * W + start_e) ? dir : first_step[cur];
             queue[tail++] = nxt;
         }
     }
@@ -139,12 +171,12 @@ Explorer::Dir Explorer::plan(const game::Snapshot& s) {
         // instead of freezing on a spot the rule has no opinion about.
         for (int i = 0; i < 4; ++i) {
             const int dir = static_cast<int>((rng_ >> 8) + i) & 3;
-            if (!learned_blocked(rk, sd, se, dir)) return static_cast<Dir>(dir);
+            if (!learned_blocked(rk, start_d, start_e, dir)) return static_cast<Dir>(dir);
         }
         for (int dir = 0; dir < 4; ++dir)
             blocked_.erase((static_cast<std::uint64_t>(rk) << 24) |
-                           (static_cast<std::uint64_t>(sd & 31) << 12) |
-                           (static_cast<std::uint64_t>(se & 31) << 4) | dir);
+                           (static_cast<std::uint64_t>(start_d & 31) << 12) |
+                           (static_cast<std::uint64_t>(start_e & 31) << 4) | dir);
         return static_cast<Dir>((rng_ >> 8) & 3);
     }
     return static_cast<Dir>(first_step[best_cell]);
