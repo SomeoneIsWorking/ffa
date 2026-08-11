@@ -105,6 +105,20 @@ bool CollisionCheck::install_oracle(gb::Machine& machine, const gb::SymbolTable&
                     else ++tally_.door_vertical;
                     if (pending_.c & 0x80) ++tally_.door_c_bit7;
                 }
+                // What the explorer's heuristic would have said about this same call.
+                const world::Passability plain = world::tile_collision(
+                    pending_.mode, pending_.attr, pending_.d, pending_.e);
+                bool heur = plain != world::Passability::kBlocked;
+                if (plain == world::Passability::kDoorDependent) {
+                    const int hd = pending_.d, he = pending_.e;
+                    const bool lr = (he <= 1 || he >= 18), tb = (hd <= 1 || hd >= 14);
+                    heur = (lr && !tb && hd >= 6 && hd <= 9) || (tb && !lr && he >= 8 && he <= 11);
+                }
+                if ((heur ? world::Passability::kPassable : world::Passability::kBlocked) == want)
+                    ++tally_.heur_agreed;
+                else
+                    ++tally_.heur_disagreed;
+
                 if (got == world::Passability::kDoorDependent) ++tally_.door_declined;
                 else if (got == want) { ++tally_.door_answered; ++tally_.door_agreed; }
                 else { ++tally_.door_answered; ++tally_.door_disagreed; }
@@ -354,6 +368,11 @@ bool CollisionCheck::report() const {
                          "not the direction; a run where it is never set says the branch was only "
                          "exercised one way, not that bit 7 does not matter.",
                          t.door_c_bit7, t.door_answered);
+            lucent::info("probe",
+                         "    THE PLANNER'S HEURISTIC on these same {} door call(s): {} agreed, {} "
+                         "DISAGREED. The explorer uses this because the door path needs the guest's "
+                         "C register; this is what that costs in accuracy (issue #38).",
+                         door_total, t.heur_agreed, t.heur_disagreed);
         }
         if (t.exact_abandoned > 0) {
             lucent::warn("probe",

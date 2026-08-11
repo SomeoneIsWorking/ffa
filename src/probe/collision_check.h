@@ -119,6 +119,11 @@ struct CollisionTally {
     // object and gave 5-of-26 here, where the player's own share is 0-of-29. Claim C029 was built
     // on the --trace number and was falsified by this one.
     int door_c_bit7 = 0;
+    // THE PLANNER'S RULE, scored on the same calls as the real one. The explorer cannot use the
+    // door path and falls back to a doorway heuristic; this says what that heuristic would have
+    // answered on calls the game actually made, so the two are compared on identical evidence
+    // instead of on their effect on a wandering run (issue #38).
+    int heur_agreed = 0, heur_disagreed = 0;
     int exact_open = 0, exact_half_parity = 0, exact_door = 0;
     int exact_abandoned = 0;    // captured at $190f but no verdict site followed in that frame
 };

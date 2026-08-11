@@ -174,3 +174,34 @@ WHAT WOULD BREAK THE CIRCLE, in rough order of cost:
      the room's actual geometry.
 
 (2) is probably the answer and reuses machinery that exists.
+
+### Note (2026-08-11)
+MEASUREMENT (2) DONE, and it produces the number this issue was missing. The probe now scores the
+EXPLORER'S HEURISTIC on the same calls the real rule is scored on -- the game's own player calls to
+checkTileCollision, against the Z flag the game itself branched on.
+
+  DOOR PATH   46 door calls: 29 answered, 29 agreed, 0 disagreed  (17 declined, encoding-1)
+  HEURISTIC   the same 46:   30 agreed, 16 DISAGREED
+
+So the heuristic is about 65% accurate where the door path is 100% on everything it will answer.
+The less accurate rule is the one that plans better. That is now measured from two independent
+directions and is not an artifact of a wandering run.
+
+THE PICTURE, with all three numbers together:
+  real door path   100% accurate on the game's calls,  110 ring permissions,  plans WORSE
+  heuristic         65% accurate on the game's calls,   83 ring permissions,  plans BETTER
+
+Both the accuracy gap and the permission gap point the "wrong" way, which rules out the two easy
+stories (too strict, too inaccurate). What is left is that the two rules answer different
+questions. The door path answers "may this object cross this tile in the state it is in NOW", which
+is what the game asks and what the probe can verify. A planner asks "is there a way out over
+there", about a cell the player is not standing on and a state that does not exist yet. A rule can
+be exactly right about the first and useless for the second, and this is a case of it.
+
+CONSEQUENCE FOR THE PORT, and it is the part that generalises beyond the explorer: verified-against-
+the-game is the right bar for REIMPLEMENTATION and the wrong bar for PREDICTION. Anything in the
+port that wants to know what the game WOULD do at a place the game has not been needs its own
+evidence, not a citation of the collision gate.
+
+STILL OPEN: which 16 calls the heuristic gets wrong and whether they cluster. Cheap now -- the
+probe has the call, the coordinates and both verdicts at the point of comparison.
