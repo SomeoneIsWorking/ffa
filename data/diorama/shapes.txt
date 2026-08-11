@@ -197,3 +197,40 @@
 00 $5e voxel h=0.90 raise=0,1,2,3    # boarding
 00 $64 voxel h=1.20 raise=0,1,2,3    # canopy
 00 $7c voxel h=0.40 raise=1,2,3      # low scrub
+
+# ── map $0e, the town ───────────────────────────────────────────────────────────────────────────
+# 25 metatiles are placed by rooms anyone has walked; the table holds 128. Classified the ROM's
+# way first — 8 walkable, 17 solid, and unlike the overworld no water and no half-tile cells at all.
+
+0e $00 flat                          # dirt
+0e $09 flat                          # dirt, worn edge
+0e $24 flat                          # boardwalk
+0e $2d flat                          # dirt
+0e $37 flat                          # doorway — walkable, so this is the opening and not the door
+0e $5b flat                          # dirt
+0e $5e flat                          # paving
+0e $6b flat                          # dirt
+
+# Building fabric. Whole-tile masonry, so every shade rises and the wall keeps its own coursing.
+0e $06 voxel h=1.15 raise=0,1,2,3    # wall
+0e $07 voxel h=1.15 raise=0,1,2,3    # wall
+0e $16 voxel h=1.15 raise=0,1,2,3    # wall
+0e $17 voxel h=1.15 raise=0,1,2,3    # wall
+0e $79 voxel h=1.15 raise=0,1,2,3    # wall
+0e $70 voxel h=1.15 raise=0,1,2,3    # wall, window
+0e $72 voxel h=1.15 raise=0,1,2,3    # wall, window
+0e $11 voxel h=0.80 raise=0,1,2,3    # hedge
+0e $12 voxel h=0.80 raise=0,1,2,3    # hedge
+
+# Signs hang flat against a building and have no depth to give them, which is the one case
+# `upright` exists for — a voxel of a sign is a slab with lettering on its roof.
+0e $0e upright                       # shop sign
+0e $0f upright                       # shop sign
+0e $1d upright                       # the inn's sign
+
+# Vegetation reuses the woven models rather than a second carve of the same shapes.
+0e $1c model model=conifer floor=$00 # tree
+0e $60 model model=bush floor=$00    # bush
+0e $61 model model=bush floor=$00    # bush
+0e $62 model model=bush floor=$00    # bush
+0e $1e model model=pot floor=$00     # barrel — the pot's carve is the closest woven profile
