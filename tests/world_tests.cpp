@@ -356,6 +356,81 @@ int main() {
         check(tile_collision(5, 0x0080, 2, 0) == P, "water $80 passes at even D (inc D)");
         check(tile_collision(5, 0x0080, 1, 1) == B, "water $80 blocks at odd D (inc D)");
 
+        // ── the door path ($1991-$1a0a) ────────────────────────────────────────────────────────
+        //
+        // Every case below records which cell the branch is expected to CONSULT, not just its
+        // verdict. Getting the verdict right off the wrong metatile is the mistake this invites:
+        // the E that reaches $19cd has been incremented once at $19d9 and then adjusted again, and
+        // a transcription that drops one of those still passes a verdict-only test roughly half
+        // the time.
+        {
+            using ffa::world::DoorContext;
+            int consulted_d = -1, consulted_e = -1;
+            DoorContext ctx;
+            ctx.metatile_attr = [&](int d, int e) -> std::uint16_t {
+                consulted_d = d;
+                consulted_e = e;
+                return 0x0008;   // the bit the path tests, so "passable" means it looked here
+            };
+            const auto probe = [&](std::uint8_t c, std::uint8_t d, std::uint8_t e) {
+                consulted_d = consulted_e = -1;
+                ctx.encoding = 0;
+                ctx.dir_flags = c;
+                return tile_collision(1, 0x0000, d, e, &ctx);
+            };
+
+            // Vertical move (neither bit 0 nor bit 1 of C). $19f9 tests bit 0 of the ALREADY
+            // INCREMENTED E, so an even E passes through to the attribute test and an odd one is
+            // blocked outright -- the opposite of what testing the caller's E would give.
+            check(probe(0x00, 4, 5) == P && consulted_e == 6,
+                  std::format("door: vertical at E=5 consults E+1=6, saw {}", consulted_e));
+            check(probe(0x00, 4, 4) == B,
+                  "door: vertical at E=4 blocks, because E+1=5 is odd ($19f9)");
+
+            // Horizontal move takes $19bc instead. Bit 7 of C XOR bit 0 of D blocks; with that
+            // passed, bit 0 of C picks E+1 (east) or E-1 (west) from the incremented E.
+            check(probe(0x01, 4, 5) == P && consulted_e == 7,
+                  std::format("door: east consults (E+1)+1=7, saw {}", consulted_e));
+            check(probe(0x02, 4, 5) == P && consulted_e == 5,
+                  std::format("door: west consults (E+1)-1=5, saw {}", consulted_e));
+            check(probe(0x81, 4, 5) == B,
+                  "door: C bit 7 set with even D blocks at $19bc ((C>>7) ^ D)");
+            check(probe(0x81, 5, 5) == P,
+                  "door: C bit 7 set with odd D passes the $19bc parity test");
+            // E is a register: west out of column 0 wraps to 255, which is what drives
+            // getRoomMetaTileAttributes' bit-7 clamp. Computing it in int would consult -1.
+            check(probe(0x02, 4, 255) == P && consulted_e == 255,
+                  std::format("door: west from E=255 wraps to 255 like the ROM, saw {}",
+                              consulted_e));
+
+            // ONLY bits 0 and 1 of C are horizontal. $19f1 tests exactly those two; bit 2 is the
+            // dispatcher's NORTH and must still take the vertical path, and the high flag bits are
+            // not direction at all. Without these, widening the test to `c & 0x07` survives.
+            check(probe(0x04, 4, 5) == P && consulted_e == 6,
+                  std::format("door: C bit 2 (north) is VERTICAL, consults E+1=6, saw {}",
+                              consulted_e));
+            check(probe(0x04, 4, 4) == B,
+                  "door: north at E=4 blocks on the $19f9 parity, like any vertical move");
+            check(probe(0x08, 4, 5) == P && consulted_e == 6,
+                  "door: C bit 3 is not a direction bit and does not reach $19bc");
+            // C = 12 is bits 2 and 3 together, an observed real value (instrument I007).
+            check(probe(0x0C, 4, 4) == B, "door: C=$0c stays vertical");
+
+            // The verdict is the $08 bit of the CONSULTED metatile, not of the ANDed pair.
+            ctx.metatile_attr = [&](int, int) -> std::uint16_t { return 0x0000; };
+            check(probe(0x00, 4, 5) == B, "door: clear $08 on the consulted metatile blocks");
+
+            // Encoding 1 must DECLINE, not guess: getDoorStatus does real work there.
+            ctx.metatile_attr = [&](int, int) -> std::uint16_t { return 0x0008; };
+            ctx.encoding = 1;
+            ctx.dir_flags = 0;
+            check(tile_collision(1, 0x0000, 4, 5, &ctx) == ffa::world::Passability::kDoorDependent,
+                  "door: encoding 1 declines rather than answering from an unread table");
+            // And with no context at all, the old behaviour is unchanged.
+            check(tile_collision(1, 0x0000, 4, 5) == ffa::world::Passability::kDoorDependent,
+                  "door: no context still returns kDoorDependent");
+        }
+
         // land_class must partition the whole 16-bit space: every word falls in exactly one class,
         // and the class agrees with what tile_collision does at a quadrant where it can differ.
         using ffa::world::land_class;

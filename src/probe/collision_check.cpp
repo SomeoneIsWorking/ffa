@@ -92,7 +92,8 @@ bool CollisionCheck::install_oracle(gb::Machine& machine, const gb::SymbolTable&
             // selection, no reconstruction to be wrong about.
             pending_ = Pending{static_cast<std::uint8_t>(r.af >> 8), r.hl,
                                static_cast<std::uint8_t>(r.de >> 8),
-                               static_cast<std::uint8_t>(r.de & 0xFF)};
+                               static_cast<std::uint8_t>(r.de & 0xFF),
+                               static_cast<std::uint8_t>(r.bc & 0xFF)};
             have_pending_ = true;
             oracle_de_.emplace_back(pending_.d, pending_.e);
             return false;
@@ -105,9 +106,23 @@ bool CollisionCheck::install_oracle(gb::Machine& machine, const gb::SymbolTable&
             have_pending_ = false;
             const bool z = (machine.registers().af & 0x80) != 0;   // Z = collision, per the ROM
             const auto want = z ? world::Passability::kBlocked : world::Passability::kPassable;
+            world::DoorContext door;
+            door.encoding = prev_.room.encoding_type;
+            door.dir_flags = pending_.c;
+            door.metatile_attr = [this](int dd, int ee) {
+                return metatile_attr(static_cast<std::uint8_t>(dd),
+                                     static_cast<std::uint8_t>(ee));
+            };
+            const bool is_door = (pending_.mode & world::kModeMask) == 1 &&
+                                 (pending_.attr & 0x0030) == 0;
             const auto got = world::tile_collision(pending_.mode, pending_.attr, pending_.d,
-                                                   pending_.e);
+                                                   pending_.e, have_prev_ ? &door : nullptr);
             ++tally_.exact_calls;
+            if (is_door) {
+                if (got == world::Passability::kDoorDependent) ++tally_.door_declined;
+                else if (got == want) { ++tally_.door_answered; ++tally_.door_agreed; }
+                else { ++tally_.door_answered; ++tally_.door_disagreed; }
+            }
             if (got == world::Passability::kDoorDependent) {
                 ++tally_.exact_unanswerable;
             } else if (got == want) {
@@ -132,6 +147,21 @@ bool CollisionCheck::install_oracle(gb::Machine& machine, const gb::SymbolTable&
         return false;
     });
     return true;
+}
+
+std::uint16_t CollisionCheck::metatile_attr(std::uint8_t d, std::uint8_t e) const {
+    // getRoomMetaTileAttributes (bank00:$16af). The clamp is ASYMMETRIC and that is not a quirk to
+    // tidy up: out of range with bit 7 SET (i.e. the coordinate went negative and wrapped) snaps to
+    // 0, and out of range with bit 7 clear snaps to the far edge. Clamping both ends to the nearest
+    // edge would silently disagree with the game on exactly the boundary cells the door path cares
+    // about.
+    if (e > 0x13) e = (e & 0x80) ? 0 : 0x13;
+    if (d > 0x0F) d = (d & 0x80) ? 0 : 0x0F;
+    if (!rom_) return 0;
+    const auto mts = rom_->metatiles(prev_.room.map);
+    if (mts.empty()) return 0;
+    const std::uint8_t idx = prev_.room.tile_at(e >> 1, d >> 1);
+    return idx < mts.size() ? mts[idx].word() : 0;
 }
 
 void CollisionCheck::observe(const game::Snapshot& s) {
@@ -324,6 +354,18 @@ bool CollisionCheck::report() const {
                      "(door path unread). Land branches reached: {} open, {} half-tile, {} door.",
                      t.exact_calls, t.exact_agreed, t.exact_disagreed, t.exact_unanswerable,
                      t.exact_open, t.exact_half_parity, t.exact_door);
+        // The door path gets its own line, with the declined count beside the answered one. A
+        // "0 disagreements" that came from answering nothing is the failure mode this reports its
+        // way out of.
+        const int door_total = t.door_answered + t.door_declined;
+        if (door_total > 0) {
+            lucent::info("probe",
+                         "  DOOR PATH ($1991-$1a0a): {} land call(s) with (attr & $30) == 0 — {} "
+                         "answered ({} agreed, {} DISAGREED), {} declined (encoding-1 maps, where "
+                         "getDoorStatus reads a door table that is still unread)",
+                         door_total, t.door_answered, t.door_agreed, t.door_disagreed,
+                         t.door_declined);
+        }
         if (t.exact_abandoned > 0) {
             lucent::warn("probe",
                          "  {} capture(s) never reached a verdict site and were dropped rather "

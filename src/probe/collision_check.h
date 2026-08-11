@@ -105,6 +105,10 @@ struct CollisionTally {
     // position delta, no reconstructed coordinate, no frame selection, so none of the things that
     // made the counters above untrustworthy can affect these.
     int exact_calls = 0, exact_agreed = 0, exact_disagreed = 0, exact_unanswerable = 0;
+    // Of the calls the door path was asked about, how it went. `door_declined` is the encoding-1
+    // maps, where getDoorStatus consults a table nobody has read — those are still unanswerable
+    // and must not be counted as anything else.
+    int door_answered = 0, door_agreed = 0, door_disagreed = 0, door_declined = 0;
     int exact_open = 0, exact_half_parity = 0, exact_door = 0;
     int exact_abandoned = 0;    // captured at $190f but no verdict site followed in that frame
 };
@@ -135,7 +139,12 @@ class CollisionCheck {
     CollisionTally tally_{};
     // Filled by the hook during a frame, drained by the next observe().
     std::vector<std::pair<std::uint8_t, std::uint8_t>> oracle_de_;
-    struct Pending { std::uint8_t mode; std::uint16_t attr; std::uint8_t d, e; };
+    // `c` is the C register at the call: the door path branches on it, so a capture without it
+    // cannot evaluate that branch. See world::DoorContext for what C actually carries.
+    struct Pending { std::uint8_t mode; std::uint16_t attr; std::uint8_t d, e, c; };
+
+    // getRoomMetaTileAttributes (bank00:$16af) against the last observed room, for the door path.
+    std::uint16_t metatile_attr(std::uint8_t d, std::uint8_t e) const;
     Pending pending_{};
     bool have_pending_ = false;
 };

@@ -46,9 +46,50 @@ Passability water(std::uint16_t attr, std::uint8_t d) {
     return parity(static_cast<std::uint8_t>(d + 1));      // $1977-$1978  inc D / bit 0,D
 }
 
+// $19bc. Reached from three places, and E is the INCREMENTED E in all of them — the `inc E` at
+// $19d9 (and at $19a8 on the other path) survives its push/pop pair, which is easy to miss.
+Passability door_19bc(const DoorContext& door, std::uint8_t c, std::uint8_t d, std::uint8_t e1) {
+    // $19bc-$19c1  ld A,C / rlca / xor A,D / and A,$01 / jr NZ,.jr_00_19ee
+    // rlca rotates bit 7 into bit 0, so this is (C >> 7) XOR (D & 1).
+    if ((((c >> 7) ^ d) & 1) != 0) return Passability::kBlocked;
+    // $19c6-$19cc  inc E, then bit 0,C decides whether to keep it or step back two.
+    // BYTE arithmetic, deliberately. E is a register: stepping back from column 0 wraps to 255,
+    // which is what sends getRoomMetaTileAttributes down its bit-7 clamp branch. Computing this in
+    // int would index a negative column instead of reproducing the wrap.
+    const std::uint8_t e2 = static_cast<std::uint8_t>((c & 0x01) ? e1 + 1 : e1 - 1);
+    // $19cd-$19d7  getRoomMetaTileAttributes / and $08. Z set (bit clear) = collision.
+    return from_z((door.metatile_attr(d, e2) & 0x0008) == 0);
+}
+
+// $1991-$1a0a, the branch taken when a land cell's $30 pair is empty.
+//
+// ONLY THE ENCODING-0 CASE IS REAL HERE. getDoorStatus ($23b9) returns immediately with Z set and C
+// untouched when wMapEncodingType is 0 (its first two instructions), so on those maps both calls
+// fall straight through and the control flow is fully determined by C, D and E. On encoding-1 maps
+// it banks in wMapTableBankNr, looks the cell up, and consults wDoorStates — none of which is read
+// yet, so this declines rather than inventing an answer.
+Passability door_path(const DoorContext& door, std::uint8_t d, std::uint8_t e) {
+    if (door.encoding != 0 || !door.metatile_attr) return Passability::kDoorDependent;
+
+    const std::uint8_t c = door.dir_flags;
+    // $199a  first getDoorStatus returns Z, so .jr_00_19d8 is taken.
+    // $19d9  inc E — and it sticks, because the pop at $19e2 restores the pushed (already
+    //        incremented) DE. Every path below sees E+1.
+    const std::uint8_t e1 = static_cast<std::uint8_t>(e + 1);
+    // $19e4  second getDoorStatus also returns Z, so .jr_00_19f1 is taken.
+
+    // $19f1-$19f7  a horizontal move (bit 0 = east, bit 1 = west) takes the other test entirely.
+    if (c & 0x03) return door_19bc(door, c, d, e1);
+    // $19f9  bit 0,E / jr NZ,.jr_00_19ee — a vertical move across an odd column is blocked.
+    if (e1 & 1) return Passability::kBlocked;
+    // $19fd-$1a0a  res 7,C (unused after this), then the same single-metatile $08 test.
+    return from_z((door.metatile_attr(d, e1) & 0x0008) == 0);
+}
+
 }  // namespace
 
-Passability tile_collision(std::uint8_t mode, std::uint16_t attr, std::uint8_t d, std::uint8_t e) {
+Passability tile_collision(std::uint8_t mode, std::uint16_t attr, std::uint8_t d, std::uint8_t e,
+                           const DoorContext* door) {
     switch (mode & kModeMask) {           // $1911 and A,$07
         // $192f: `xor A,A / inc A` leaves A=1 and Z CLEAR, i.e. no collision. Mode 0 passes
         // everything — it is not "no mode set", it is a real branch that ignores the terrain.
@@ -56,7 +97,7 @@ Passability tile_collision(std::uint8_t mode, std::uint16_t attr, std::uint8_t d
             return Passability::kPassable;
         case 1:                           // $1929 .land
             if ((attr & 0x0030) == 0) {   // $1987-$198b  and $30, jr Z
-                return Passability::kDoorDependent;
+                return door ? door_path(*door, d, e) : Passability::kDoorDependent;
             }
             return land_second_stage(attr, d, e);
         case 2:                           // $1921 -> $194c

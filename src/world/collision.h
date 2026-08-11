@@ -29,11 +29,40 @@
 // The land and water branches both use that: their mask is not one bit but a pair, and when only
 // one of the pair is set the game falls through to a parity test on the coordinates. That is what
 // $10/$20 (land) and $40/$80 (water) actually encode — half-tile walkability, not a plain flag.
+//
+// ── the door path ──────────────────────────────────────────────────────────────────────────────
+//
+// When (attr & $30) is zero the game does not block: it runs $1991-$1a0a, which needs two things
+// this file cannot derive from its own arguments — the C register the caller was holding, and the
+// attributes of a DIFFERENT metatile than the one being tested. Supply a DoorContext and the branch
+// is evaluated; supply nothing and kDoorDependent is returned as before. Both are honest; the
+// second just declines to answer.
 #pragma once
 
 #include <cstdint>
+#include <functional>
 
 namespace ffa::world {
+
+// What the door path reads that the terrain word does not carry.
+//
+// `dir_flags` IS THE C REGISTER, and it matters because $19f1 branches on its low two bits. C is
+// popped at $06f3 and drives the movement dispatcher at $06fc — bit 0 east, bit 1 west, bit 2
+// north, otherwise south — and nothing between there and here reloads BC, so "bit 0 or 1 of C" is
+// literally "is this a horizontal move". Horizontal and vertical moves take different door tests.
+// (Claim C027 called C "the object's direction byte" and was falsified for reading it as an enum:
+// it is a bitfield, and bits 3, 4 and 7 carry other things — observed values include 6, 12 and
+// $84. The direction bits are still the direction bits.)
+struct DoorContext {
+    // wMapEncodingType ($c3f8). Read it LIVE, not from the static map table: issue #36 committed a
+    // wrong root cause built on the difference. (They do in fact agree — measured — but the branch
+    // below is conditioned on what the game actually holds.)
+    std::uint8_t encoding = 0;
+    std::uint8_t dir_flags = 0;
+    // getRoomMetaTileAttributes (bank00:$16af): ONE metatile's attribute word from 8-pixel
+    // coordinates. Not the AND of a pair — the door path deliberately looks at a single tile.
+    std::function<std::uint16_t(int d, int e)> metatile_attr;
+};
 
 // The low 3 bits of an object's collision byte, dispatched at $1911-$1929.
 inline constexpr std::uint8_t kModeMask = 0x07;
@@ -52,7 +81,12 @@ enum class Passability : std::uint8_t {
 // `mode`  the object's collision byte; only the low 3 bits are used.
 // `d`,`e` tile coordinates in 8-pixel units, already adjusted by the caller and by
 //         checkObjectTileCollisions' `inc D`.
-Passability tile_collision(std::uint8_t mode, std::uint16_t attr, std::uint8_t d, std::uint8_t e);
+// `door`  optional. Without it, a land cell with (attr & $30) == 0 returns kDoorDependent. With it,
+//         the door branch is evaluated and returns a real verdict — EXCEPT on encoding-1 maps,
+//         where getDoorStatus consults wDoorStates and a per-room door table that are still unread;
+//         those still return kDoorDependent rather than a guess.
+Passability tile_collision(std::uint8_t mode, std::uint16_t attr, std::uint8_t d, std::uint8_t e,
+                           const DoorContext* door = nullptr);
 
 // How a SINGLE metatile behaves for a land object, ignoring the AND with its neighbour. This is
 // the shape of the rule, useful for classifying the ROM's tables and for the renderer.
