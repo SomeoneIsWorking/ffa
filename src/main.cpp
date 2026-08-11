@@ -28,7 +28,9 @@
 #include "render/camera_rig.h"
 #include "render/diorama.h"
 #include "world/diorama_mesh.h"
+#include "core/gbc_colour.h"
 #include "probe/collision_check.h"
+#include "probe/room_harvest.h"
 #include "probe/trace_points.h"
 #include "app/scene_assets.h"
 #include "world/rom_data.h"
@@ -619,96 +621,6 @@ void apply_wander(ffa::gb::Machine& m, int frame, int seed) {
     m.set_button(B::kA, phase == kLong + 4 || phase == cycle - 6);
 }
 
-// Samples the world and records the room, including the per-cell BG palette when running as a CGB.
-// Shared by the headless loop and the windowed session so both collect identical data.
-void observe_room(const ffa::gb::Machine& machine, const ffa::game::StateView& view,
-                  class RoomHarvest& harvest);
-
-// One line per distinct room seen: map, coords, then the 80 metatile indices. Text, because it gets
-// diffed against what the ROM decoder produces.
-class RoomHarvest {
- public:
-    // `bgp_rgb` is the 32 BG palette colours the scene is drawn with, GBC-corrected, or empty on a
-    // DMG. Recorded alongside the per-cell palette INDEX, because an index on its own says which of
-    // eight palettes a cell uses and nothing at all about what colour that is — and the colour is
-    // exactly what a hand-woven model has to match. Palettes are per SCENE (frontier: dx-palettes),
-    // so they belong to the room that was on screen when they were read.
-    void observe(const ffa::game::Snapshot& s,
-                 const std::array<std::uint8_t, ffa::game::kRoomW * ffa::game::kRoomH>& palettes,
-                 bool have_palettes, std::span<const float> bgp_rgb = {}) {
-        const std::uint32_t key = static_cast<std::uint32_t>(s.room.map) << 16 |
-                                  static_cast<std::uint32_t>(s.room.x) << 8 | s.room.y;
-
-        // A room is only recorded once its identity AND its tiles have held still for several
-        // samples. Mid-transition the room registers already name the destination while wRoomTiles
-        // still holds the old grid, and a single sample there records a room that never existed —
-        // measured: map $00 room (0,0) captured that way matched the ROM at 28/80 while every
-        // settled room matched at 80/80.
-        if (s.room.scroll_direction != 0 || key != pending_key_ || s.room.tiles != pending_tiles_) {
-            pending_key_ = key;
-            pending_tiles_ = s.room.tiles;
-            stable_ = 0;
-            return;
-        }
-        if (++stable_ < kStableSamples) return;
-        if (!seen_.insert(key).second) return;
-        std::string line = std::format("{:02x} {:02x} {:02x}", s.room.map, s.room.x, s.room.y);
-        for (const auto v : s.room.tiles) line += std::format(" {:02x}", v);
-        // On a CGB, also record the palette each cell is drawn with. That is the only place
-        // per-metatile colour exists: the DX patch stores a palette index per 8x8 BG tile in VRAM
-        // bank 1, not a colour per metatile. Written as a second block so a DMG harvest stays
-        // readable and Python can tell the two apart by row length.
-        // An explicit flag, not an all-zero test: palette 0 is a real palette, and a room drawn
-        // entirely in it would otherwise be recorded as having no colour data at all.
-        if (have_palettes) {
-            line += " |";
-            for (const auto v : palettes) line += std::format(" {:x}", v);
-        }
-        // The colours those indices resolve to, as 32 rrggbb values after the second bar. Same
-        // rule as above: written only when they were really read, never as zeros standing in.
-        if (bgp_rgb.size() >= 32 * 3) {
-            line += " |";
-            for (int i = 0; i < 32; ++i) {
-                line += std::format(" {:02x}{:02x}{:02x}",
-                                    static_cast<int>(bgp_rgb[i * 3 + 0] * 255.0f + 0.5f),
-                                    static_cast<int>(bgp_rgb[i * 3 + 1] * 255.0f + 0.5f),
-                                    static_cast<int>(bgp_rgb[i * 3 + 2] * 255.0f + 0.5f));
-            }
-        }
-        rows_.push_back(std::move(line));
-    }
-
-    bool write(const fs::path& path, std::string& error) const {
-        if (rows_.empty()) {
-            error = "no rooms were observed — harvested NOTHING";
-            return false;
-        }
-        if (path.has_parent_path()) {
-            std::error_code ec;
-            fs::create_directories(path.parent_path(), ec);
-        }
-        std::ofstream out(path);
-        if (!out) {
-            error = std::format("cannot write {}", path.string());
-            return false;
-        }
-        out << "# map roomX roomY, 80 metatile indices as the GAME loaded them,\n"
-               "# then (CGB only) '|' and the BG palette index each cell is drawn with,\n"
-               "# then '|' and that scene's 32 BG palette colours as rrggbb (8 palettes x 4)\n";
-        for (const auto& r : rows_) out << r << '\n';
-        return static_cast<bool>(out);
-    }
-
-    std::size_t count() const { return rows_.size(); }
-
- private:
-    static constexpr int kStableSamples = 4;
-    std::set<std::uint32_t> seen_;
-    std::vector<std::string> rows_;
-    std::uint32_t pending_key_ = 0xFFFFFFFF;
-    std::array<std::uint8_t, ffa::game::kRoomW * ffa::game::kRoomH> pending_tiles_{};
-    int stable_ = 0;
-};
 
 // A scripted input sequence, so "does the game actually play?" is answerable without a human at the
 // controls.
@@ -766,16 +678,6 @@ struct Scene {
     ffa::render::RigInput rig{};
 };
 
-// Raw BGR555 read straight out of palette RAM looks muddy and dark on a modern display: the Game
-// Boy Color's screen was not linear. This is the standard GBC correction — the same shape SameBoy
-// uses for its "modern" modes — and without it the diorama comes out grey-green sludge.
-void gbc_correct(int r5, int g5, int b5, float out[3]) {
-    const float r = r5 / 31.0f, g = g5 / 31.0f, b = b5 / 31.0f;
-    out[0] = (r * 26.0f + g * 4.0f + b * 2.0f) / 32.0f;
-    out[1] = (g * 24.0f + b * 8.0f) / 32.0f;
-    out[2] = (r * 6.0f + g * 4.0f + b * 22.0f) / 32.0f;
-    for (int i = 0; i < 3; ++i) out[i] = std::clamp(out[i], 0.0f, 1.0f);
-}
 
 
 // The hand-authoring instrument: what every cell of the current room IS, so a shape can be written
@@ -977,7 +879,7 @@ Scene build_scene(const ffa::gb::Machine& machine, const ffa::game::StateView& v
         const auto bg = machine.bg_palettes();
         for (int i = 0; i < 32 && bg.size() >= 64; ++i) {
             const unsigned v = bg[i * 2] | bg[i * 2 + 1] << 8;
-            gbc_correct(v & 0x1F, (v >> 5) & 0x1F, (v >> 10) & 0x1F, &s.palette_rgb[i * 3]);
+            ffa::core::gbc_correct(v & 0x1F, (v >> 5) & 0x1F, (v >> 10) & 0x1F, &s.palette_rgb[i * 3]);
         }
     } else {
         // DMG: four shades through BGP ($ff47), as the hardware maps them — not invented greys.
@@ -1033,7 +935,7 @@ Scene build_scene(const ffa::gb::Machine& machine, const ffa::game::StateView& v
     if (cgb && obj.size() >= 64) {
         for (int i = 0; i < 32; ++i) {
             const unsigned v = obj[i * 2] | obj[i * 2 + 1] << 8;
-            gbc_correct(v & 0x1F, (v >> 5) & 0x1F, (v >> 10) & 0x1F, &s.obj_palette_rgb[i * 3]);
+            ffa::core::gbc_correct(v & 0x1F, (v >> 5) & 0x1F, (v >> 10) & 0x1F, &s.obj_palette_rgb[i * 3]);
         }
     } else {
         // DMG: OBP0 and OBP1 ($ff48/$ff49), as the hardware maps them.
@@ -1121,37 +1023,6 @@ Scene build_scene(const ffa::gb::Machine& machine, const ffa::game::StateView& v
     return s;
 }
 
-void observe_room(const ffa::gb::Machine& machine, const ffa::game::StateView& view,
-                  RoomHarvest& harvest) {
-    const auto snap = view.sample(machine);
-    std::array<std::uint8_t, ffa::game::kRoomW * ffa::game::kRoomH> pals{};
-    const auto vram = machine.vram();
-    // Only meaningful on a CGB (16 KiB of VRAM = two banks) and at scroll 0, where a room cell sits
-    // at a known BG-map tile. Reported as absent otherwise rather than guessed.
-    const bool usable =
-        vram.size() >= 0x4000 && machine.peek(0xFF43) == 0 && machine.peek(0xFF42) == 0;
-    if (usable) {
-        const std::size_t base = (machine.peek(0xFF40) & 0x08) ? 0x1C00 : 0x1800;
-        for (int cy = 0; cy < ffa::game::kRoomH; ++cy)
-            for (int cx = 0; cx < ffa::game::kRoomW; ++cx)
-                pals[cy * ffa::game::kRoomW + cx] =
-                    vram[0x2000 + base + (cy * 2) * 32 + cx * 2] & 0x07;
-    }
-    // The colours themselves, GBC-corrected the same way the renderer corrects them, so a value
-    // written here is the value the diorama draws.
-    std::vector<float> bgp;
-    if (machine.model() == ffa::gb::Model::kCgb) {
-        const auto bg = machine.bg_palettes();
-        if (bg.size() >= 64) {
-            bgp.assign(32 * 3, 0.0f);
-            for (int i = 0; i < 32; ++i) {
-                const unsigned v = bg[i * 2] | bg[i * 2 + 1] << 8;
-                gbc_correct(v & 0x1F, (v >> 5) & 0x1F, (v >> 10) & 0x1F, &bgp[i * 3]);
-            }
-        }
-    }
-    harvest.observe(snap, pals, usable, bgp);
-}
 
 }  // namespace
 
@@ -1266,7 +1137,7 @@ int main(int argc, char** argv) {
                        : opts.frames > 0     ? opts.frames
                        : replay              ? replay->last_frame() + 60
                                              : 600;
-    RoomHarvest harvest;
+    ffa::probe::RoomHarvest harvest;
     std::ofstream probe;
     std::size_t probe_rows = 0;
     ffa::probe::CollisionCheck collision_check;
@@ -1329,7 +1200,7 @@ int main(int argc, char** argv) {
                 if (i == p.frame_up) machine.set_button(p.button, false);
             }
             machine.run_frame();
-            if (!opts.harvest.empty() && i % 8 == 0) observe_room(machine, trace_view, harvest);
+            if (!opts.harvest.empty() && i % 8 == 0) ffa::probe::observe_room(machine, trace_view, harvest);
             // Every frame, not every eighth: the 8-pixel gate already selects the frames that are
             // evidence, and sampling on top of it would silently drop most of them.
             if (opts.check_collision) collision_check.observe(trace_view.sample(machine));
@@ -1747,7 +1618,7 @@ int main(int argc, char** argv) {
             }
             lucent::info("state", "harvesting rooms as you play -> {}", opts.harvest.string());
             hook = [&](int frame) {
-                if (frame % 8 == 0) observe_room(machine, trace_view, harvest);
+                if (frame % 8 == 0) ffa::probe::observe_room(machine, trace_view, harvest);
             };
         }
         win.run(machine, replay, hook);
