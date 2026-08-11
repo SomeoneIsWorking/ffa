@@ -129,6 +129,18 @@ bool parse_shape_line(const std::string& raw, int line_no, int& map, int& metati
         const std::string key = kv.substr(0, eq);
         const std::string val = kv.substr(eq + 1);
 
+        if (key == "palette") {
+            if (val == "game") {
+                spec.game_palette = true;
+            } else if (val == "own") {
+                spec.game_palette = false;
+            } else {
+                error = std::format("line {}: palette='{}' — want 'game' (the cell's own colours) "
+                                    "or 'own' (the colours in the .vox)", line_no, val);
+                return false;
+            }
+            continue;
+        }
         if (key == "floor") {
             int mt = 0;
             if (!parse_hex(val, mt) || mt < 0 || mt > 0xFF) {
@@ -186,7 +198,7 @@ bool parse_shape_line(const std::string& raw, int line_no, int& map, int& metati
         if (!target) {
             error = std::format(
                 "line {}: unknown key '{}' — want h, lift, depth, face, raise, group, art, "
-                "ground, model or floor",
+                "ground, model, floor or palette",
                 line_no,
                 key);
             return false;
@@ -210,6 +222,12 @@ bool parse_shape_line(const std::string& raw, int line_no, int& map, int& metati
     // A placement key that the placement ignores is nearly always a mistake about what the
     // placement does, and silently accepting it means the author tunes a number that changes
     // nothing and concludes the renderer is broken.
+    if (spec.game_palette && spec.shape != Shape::kModel) {
+        error = std::format("line {}: palette=game on a '{}' cell, which already draws the game's "
+                            "own pixels — it only means something for a model",
+                            line_no, shape_name(spec.shape));
+        return false;
+    }
     if (spec.shape == Shape::kModel && spec.model.empty()) {
         error = std::format(
             "line {}: a model cell needs model=<name>, naming a file in data/diorama/voxels",

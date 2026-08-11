@@ -45,6 +45,7 @@ class PlanError(Exception):
 def parse_plan(text, source="<plan>"):
     """-> (palette {char: (r,g,b)}, layers [ [row_string, ...], ... ])."""
     palette = {}
+    game_colours = {}      # char -> game colour index 0..3
     layers = []
     current = None
     mode = None
@@ -75,6 +76,14 @@ def parse_plan(text, source="<plan>"):
             char, value = m.group(1), m.group(2).lower().lstrip("#")
             if value == "none":
                 continue
+            # g0..g3 mean "the game's colour index N in whatever palette this cell is drawn with",
+            # resolved live by the renderer when the placement says palette=game. They still need an
+            # RGB in the file, because MagicaVoxel has nowhere else to put one — so they get a grey
+            # ramp, which is what the model looks like in the editor and never what it looks like in
+            # the game. The MAPPING is the palette slot: g0..g3 must land in entries 1..4.
+            if re.fullmatch(r"g[0-3]", value):
+                game_colours[char] = int(value[1])
+                continue
             if not re.fullmatch(r"[0-9a-f]{6}", value):
                 raise PlanError(f"{source}:{lineno}: '{value}' is not rrggbb")
             palette[char] = (int(value[0:2], 16), int(value[2:4], 16), int(value[4:6], 16))
@@ -98,25 +107,35 @@ def parse_plan(text, source="<plan>"):
                 raise PlanError(
                     f"{source}: layer {z} row {y} is {len(row)} wide, layer 0 is {width}. Pad it "
                     f"with '.' so what is empty is written down")
-    return palette, layers
+    return palette, layers, game_colours
 
 
-def plan_to_voxels(palette, layers, source="<plan>"):
+def plan_to_voxels(palette, layers, game_colours, source="<plan>"):
     """-> (size, voxels, colours) in MagicaVoxel's axes: x right, y away, z up."""
     rows = len(layers[0])
     width = len(layers[0][0])
     colours = []              # index i of this list is palette index i+1
     index_of = {}
     voxels = []
+    # A plan that uses the game's colours pins entries 1..4 to indices 0..3, in that order and
+    # whether or not every one of them is used: the renderer reads the slot, so a gap would shift
+    # every colour after it. The grey ramp is only what MagicaVoxel shows.
+    GAME_RAMP = [(0xEF, 0xFF, 0xDB), (0xA7, 0xB2, 0x99), (0x5F, 0x65, 0x57), (0x17, 0x19, 0x15)]
+    if game_colours:
+        colours.extend(GAME_RAMP)
     for z, layer in enumerate(layers):
         for r, row in enumerate(layer):
             for x, char in enumerate(row):
                 if char == ".":
                     continue
+                if char in game_colours:
+                    voxels.append((x, rows - 1 - r, z, game_colours[char] + 1))
+                    continue
                 if char not in palette:
                     raise PlanError(
                         f"{source}: layer {z} row {r} uses '{char}', which the palette does not "
-                        f"define. Known: {' '.join(sorted(palette)) or '(none)'}")
+                        f"define. Known: "
+                        f"{' '.join(sorted(set(palette) | set(game_colours))) or '(none)'}")
                 rgb = palette[char]
                 if rgb not in index_of:
                     if len(colours) >= 255:
@@ -175,15 +194,16 @@ def main():
         out_path = os.path.join(out_dir, name + ".vox")
         try:
             with open(plan_path) as f:
-                palette, layers = parse_plan(f.read(), plan_path)
-            size, voxels, colours = plan_to_voxels(palette, layers, plan_path)
+                palette, layers, game_colours = parse_plan(f.read(), plan_path)
+            size, voxels, colours = plan_to_voxels(palette, layers, game_colours, plan_path)
         except PlanError as e:
             print(f"error: {e}", file=sys.stderr)
             failures += 1
             continue
         write_vox(out_path, size, voxels, colours)
+        how = "the game's own palette" if game_colours else "its own colours"
         print(f"{plan_path} -> {out_path}: {size[0]}x{size[1]}x{size[2]}, "
-              f"{len(voxels)} voxel(s), {len(colours)} colour(s)")
+              f"{len(voxels)} voxel(s), {len(colours)} colour(s), drawn in {how}")
 
     # A run that wrote nothing must not look like a run that wrote everything.
     if failures:

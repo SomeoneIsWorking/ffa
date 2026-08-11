@@ -204,6 +204,41 @@ int main() {
 
         // The unresolved name must not draw and must not blank the cell: its own tile lies flat.
         check(!mesh.vertices.empty(), "an unresolved model still leaves ground under the cell");
+
+        // palette=game: the model must come out in the CELL's colours, not the file's. This is what
+        // makes one model right on the DMG image and on the coloured DX image both, and a wrong
+        // implementation looks perfectly fine in a screenshot of whichever image it was woven for.
+        ShapeTable gp;
+        check(gp.load_text("03 $00 flat\n03 $10 model model=cube palette=game\n", "<test>", error),
+              "palette=game parses");
+        check(!gp.load_text("03 $10 voxel h=1 palette=game\n", "<x>", error),
+              "palette=game on a placement that has no model is REJECTED");
+
+        VoxModel painted = cube;
+        painted.palette[1] = 0xFF0000FFu;          // the file says RED
+        VoxLibrary plib;
+        plib.insert("cube", painted);
+
+        std::vector<float> pal(32 * 3, 0.0f);
+        pal[0] = 0.0f; pal[1] = 1.0f; pal[2] = 0.0f;   // palette 0, colour index 0: GREEN
+        std::vector<std::uint8_t> one(kRoomW * kRoomH, 0x00);
+        one[0] = 0x10;
+        const RoomMesh own = build_room_mesh(one, mts, art, &table, 3, nullptr, {}, 0.0f, &plib);
+        const RoomMesh game = build_room_mesh(one, mts, art, &gp, 3, nullptr, {}, 0.0f, &plib, pal);
+        check(!own.model_vertices.empty() && !game.model_vertices.empty(),
+              "both models are drawn");
+        check(own.model_vertices[0].r > 0.9f && own.model_vertices[0].g < 0.1f,
+              "without palette=game the model keeps the colour in the .vox");
+        check(game.model_vertices[0].g > 0.9f && game.model_vertices[0].r < 0.1f,
+              "with palette=game it takes the CELL's colour instead");
+
+        // And it follows the palette: the same model, a different scene, a different colour.
+        std::vector<float> other(32 * 3, 0.0f);
+        other[2] = 1.0f;                                // now colour index 0 is BLUE
+        const RoomMesh dx =
+            build_room_mesh(one, mts, art, &gp, 3, nullptr, {}, 0.0f, &plib, other);
+        check(dx.model_vertices[0].b > 0.9f && dx.model_vertices[0].g < 0.1f,
+              "and re-colours when the scene's palette changes — which is what DX is");
     }
 
     std::println("{} check(s) run, {} failed", g_checks, g_failures);

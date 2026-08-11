@@ -149,7 +149,8 @@ RoomMesh build_room_mesh(std::span<const std::uint8_t> room_tiles,
                          std::span<const Metatile> metatiles, std::span<const CellArt> art,
                          const ShapeTable* shapes, int map, const ArtAtlas* assets = nullptr,
                          std::span<const std::uint8_t> tile_pixels = {},
-                         float ambient_occlusion = 0.34f, const VoxLibrary* models = nullptr);
+                         float ambient_occlusion = 0.34f, const VoxLibrary* models = nullptr,
+                         std::span<const float> bg_palette_rgb = {});
 
 // ── characters ──────────────────────────────────────────────────────────────────────────────────
 // Sprites are billboards: upright quads that face the camera, standing on the floor at the entity's

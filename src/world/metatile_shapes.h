@@ -117,6 +117,20 @@ struct ShapeSpec {
     // the cell falls back to its own picture rather than to a guess.
     int floor_metatile = -1;
 
+    // A model drawn in the GAME's colours instead of its own.
+    //
+    // A .vox carries RGB, and RGB baked at weaving time is a colour chosen for one image. This
+    // project targets the DX image, where the same room is coloured — so a model woven in the DMG's
+    // four greys is simply wrong there, and one woven in DX colours is wrong on the base image and
+    // wrong again the moment the game swaps the scene's palette. With `palette=game` the model's
+    // first four palette entries mean the cell's own colour indices 0..3 instead, resolved live, so
+    // one model is right on both images and follows every palette the scene is drawn with.
+    //
+    // The convention is entries 1,2,3,4 of the .vox palette = colour index 0,1,2,3. It has to be a
+    // convention because MagicaVoxel round-trips the palette and would drop anything else; a model
+    // that uses a colour outside that range is REPORTED rather than drawn in a guessed colour.
+    bool game_palette = false;
+
     // Which of the four colour indices a kVoxel cell RAISES, as a bit per index. The rest stay flat
     // and are the floor the object sits on — a boulder metatile is rock pixels over floor pixels,
     // and raising all sixteen-by-sixteen of them would give a solid block. Authored, because which

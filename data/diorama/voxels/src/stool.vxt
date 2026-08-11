@@ -5,14 +5,16 @@
 # picture, because from above they are hidden under the seat. This is the case the hand-woven
 # placement exists for.
 #
-# Four shades, and they are the room's own: --tune reports map $03 palette 0 as
-# 0 #efffdb (the floor), 1 #a7b299, 2 #5f6557, 3 #171915. Weaving in those means the stool sits in
-# the room instead of on top of it.
+#
+# COLOURS ARE THE GAME'S, NOT THIS FILE'S. g0..g3 mean colour index 0..3 of whatever palette the
+# cell is drawn with, resolved live — so this model is right on the DMG image AND on the coloured DX
+# image, and it follows the scene when the game swaps palettes. Baking rrggbb here would have been a
+# choice made for one image only. The placement says `palette=game`; MagicaVoxel shows a grey ramp.
 palette
   . = none
-  h = 171915      # index 3 — the legs, and the shadow under the seat
-  d = 5f6557      # index 2 — the seat
-  t = a7b299      # index 1 — the light catching the top of the seat
+  h = g3                # index 3 — the legs, and the shadow under the seat
+  d = g2                # index 2 — the seat
+  t = g1                # index 1 — the light catching the top of the seat
 
 layer 0
   ..........

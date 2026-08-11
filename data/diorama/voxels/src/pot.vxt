@@ -4,12 +4,16 @@
 # and the thing that makes it a POT — the belly, the narrow neck, the lip — is entirely in the
 # vertical section the game's picture does not have.
 #
-# Map $03 palette 0: 1 #a7b299, 2 #5f6557, 3 #171915.
+#
+# COLOURS ARE THE GAME'S, NOT THIS FILE'S. g0..g3 mean colour index 0..3 of whatever palette the
+# cell is drawn with, resolved live — so this model is right on the DMG image AND on the coloured DX
+# image, and it follows the scene when the game swaps palettes. Baking rrggbb here would have been a
+# choice made for one image only. The placement says `palette=game`; MagicaVoxel shows a grey ramp.
 palette
   . = none
-  h = 171915      # the shadowed base and the mouth
-  d = 5f6557      # the body
-  t = a7b299      # the light down one side and along the lip
+  h = g3                # the shadowed base and the mouth
+  d = g2                # the body
+  t = g1                # the light down one side and along the lip
 
 layer 0
   ..hhhh..

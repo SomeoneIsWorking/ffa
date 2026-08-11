@@ -1040,7 +1040,7 @@ Scene build_scene(const ffa::gb::Machine& machine, const ffa::game::StateView& v
                                         art, shapes.loaded() ? &shapes : nullptr, snap.room.map,
                                         assets.empty() ? nullptr : &assets, s.tile_atlas,
                                         look.ambient_occlusion,
-                                        models.empty() ? nullptr : &models);
+                                        models.empty() ? nullptr : &models, s.palette_rgb);
     return s;
 }
 

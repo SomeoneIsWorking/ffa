@@ -196,15 +196,32 @@ void push_model_face(std::vector<ModelVertex>& out, const float p[4][3], const f
 //
 // A face is emitted only where the neighbouring voxel is empty, which for a solid model is the
 // difference between a few hundred faces and several thousand.
+// `game_colours`, when non-empty, is the four RGB triples of the cell's own BG palette, and the
+// model's palette entries 1..4 mean those instead of the colours in the file. That is what lets one
+// model be right on the DMG image and on the coloured DX image and through every palette the scene
+// is drawn with, instead of being woven for one of them.
 int emit_model(std::vector<ModelVertex>& out, const VoxModel& m, float x0, float z0, int cells_w,
-               int cells_h, const ShapeSpec& spec) {
+               int cells_h, const ShapeSpec& spec, const float* game_colours, int& out_of_range) {
     constexpr float kV = 1.0f / kVoxelsPerCell;   // one model voxel, in world units
     const float scale_y = spec.height > 0.0f ? spec.height / m.cells_y() : 1.0f;
     const float ox = x0 + (static_cast<float>(cells_w) - m.cells_x()) * 0.5f;
     const float oz = z0 + (static_cast<float>(cells_h) - m.cells_z()) * 0.5f;
     int faces = 0;
     for (const auto& v : m.voxels) {
-        const std::uint32_t rgba = m.palette[v.colour];
+        std::uint32_t rgba = m.palette[v.colour];
+        if (game_colours) {
+            if (v.colour >= 1 && v.colour <= 4) {
+                const float* c = game_colours + (v.colour - 1) * 3;
+                rgba = 0xFF000000u | static_cast<std::uint32_t>(c[0] * 255.0f + 0.5f) |
+                       static_cast<std::uint32_t>(c[1] * 255.0f + 0.5f) << 8 |
+                       static_cast<std::uint32_t>(c[2] * 255.0f + 0.5f) << 16;
+            } else {
+                // Counted and reported by the caller, never quietly drawn in the file's own colour:
+                // a model half in the game's palette and half in its own reads as a shading bug.
+                ++out_of_range;
+                continue;
+            }
+        }
         if ((rgba >> 24) == 0) continue;   // fully transparent palette entry: nothing to draw
 
         // File axes to world axes: x stays, the file's z is up, and the file's y runs away from the
@@ -263,7 +280,7 @@ RoomMesh build_room_mesh(std::span<const std::uint8_t> room_tiles,
                          std::span<const Metatile> metatiles, std::span<const CellArt> art,
                          const ShapeTable* shapes, int map, const ArtAtlas* assets,
                          std::span<const std::uint8_t> tile_pixels, float ambient_occlusion,
-                         const VoxLibrary* models) {
+                         const VoxLibrary* models, std::span<const float> bg_palette_rgb) {
     RoomMesh mesh;
     if (room_tiles.size() < kRoomW * kRoomH) {
         lucent::error("world", "room has {} cells, expected {} — no mesh built", room_tiles.size(),
@@ -456,10 +473,37 @@ RoomMesh build_room_mesh(std::span<const std::uint8_t> room_tiles,
                 if (first != i) continue;   // another cell of this object emits it
                 ++model_requests;
                 ++model_drawn;
+                // The cell's own four colours, for a model that asked to be drawn in them. Which of
+                // the cell's four sub-tiles supplies the palette: the first, because a metatile's
+                // quadrants share a palette in every room seen so far, and a cell where they did
+                // not would be a cell drawn in two palettes at once.
+                const float* game_colours = nullptr;
+                float resolved[12];
+                if (cell.spec.game_palette) {
+                    if (bg_palette_rgb.size() >= 32 * 3) {
+                        const int pal = art_at(i).sub[0].palette & 7;
+                        for (int k = 0; k < 12; ++k) resolved[k] = bg_palette_rgb[pal * 12 + k];
+                        game_colours = resolved;
+                    } else {
+                        lucent::error("world",
+                                      "cell ({},{}) asked for palette=game and no palette was "
+                                      "given to the mesh builder — it is drawn in the .vox's own "
+                                      "colours, which is NOT what was authored",
+                                      cx, cy);
+                    }
+                }
+                int out_of_range = 0;
                 model_faces +=
                     emit_model(mesh.model_vertices, *m, static_cast<float>(min_x),
                                static_cast<float>(min_y), max_x - min_x + 1, max_y - min_y + 1,
-                               cell.spec);
+                               cell.spec, game_colours, out_of_range);
+                if (out_of_range > 0) {
+                    lucent::warn("world",
+                                 "model '{}' has {} voxel(s) whose colour is outside the four the "
+                                 "game's palette can supply — palette=game draws entries 1..4 only, "
+                                 "and those voxels were left out",
+                                 cell.spec.model, out_of_range);
+                }
                 continue;
             }
 

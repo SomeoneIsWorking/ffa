@@ -32,9 +32,15 @@ the running window on the next frame.
   model too big overhangs its cell visibly, because a model quietly stretched would make a
   mis-sized file look deliberate. `h=` scales the height on purpose; `lift=` raises it off the floor.
 - **It is centred on its cell** in both horizontal axes and stands on the floor.
-- **Use the room's own colours.** `./build/ffa --tune` prints each metatile's palette with the RGB
-  each index resolves to; the models here are woven in map $03's four shades, which is why they sit
-  in the room rather than on top of it.
+- **Take the game's colours, do not bake your own.** Write `g0`..`g3` in a plan instead of `rrggbb`
+  and put `palette=game` on the placement: the model is then drawn in colour index 0..3 of whatever
+  palette that cell is using, resolved live. That is what makes ONE model right on the base image
+  and on the coloured **DX** image, and what makes it follow the scene when the game swaps palettes.
+  Baking `rrggbb` is a choice made for one image; it is still available (`palette=own`, the default)
+  for something the game has no colour for. In MagicaVoxel a `g0..g3` model shows a grey ramp —
+  that is the editor's stand-in, never what the game draws.
+- **`palette=game` uses .vox palette entries 1..4** for game colour indices 0..3. A voxel outside
+  that range is reported and left out, not drawn in a colour the room is not using.
 - **A file with no palette is refused**, not given a default one. A model in colours nobody chose
   looks like a model drawn badly rather than like a file that lost its colours.
 - **A name that does not resolve** is reported and the cell falls back to the game's own tile lying

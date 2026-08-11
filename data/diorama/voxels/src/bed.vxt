@@ -8,14 +8,18 @@
 #
 # 14x28x8 voxels: just under one cell wide and just under two deep, so it sits inside its own
 # footprint with a little floor showing around it. Map $03 palette 0: 1 #a7b299, 2 #5f6557,
-# 3 #171915.
 #
 # The first row of a layer is the BACK of the object, which here is the head of the bed.
+#
+# COLOURS ARE THE GAME'S, NOT THIS FILE'S. g0..g3 mean colour index 0..3 of whatever palette the
+# cell is drawn with, resolved live — so this model is right on the DMG image AND on the coloured DX
+# image, and it follows the scene when the game swaps palettes. Baking rrggbb here would have been a
+# choice made for one image only. The placement says `palette=game`; MagicaVoxel shows a grey ramp.
 palette
   . = none
-  h = 171915      # the frame and the legs
-  d = 5f6557      # the mattress under the blanket, and the blanket itself
-  t = a7b299      # the sheet, the pillow, and the turned-back edge of the blanket
+  h = g3                # the frame and the legs
+  d = g2                # the mattress under the blanket, and the blanket itself
+  t = g1                # the sheet, the pillow, and the turned-back edge of the blanket
 
 
 layer 0
