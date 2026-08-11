@@ -66,75 +66,88 @@ bool Explorer::walkable(const game::Snapshot& s, int d, int e) const {
     return false;
 }
 
-Explorer::Dir Explorer::choose(const game::Snapshot& s) {
+bool Explorer::learned_blocked(std::uint32_t rk, int d, int e, int dir) const {
+    return blocked_.count((static_cast<std::uint64_t>(rk) << 24) |
+                          (static_cast<std::uint64_t>(d & 31) << 12) |
+                          (static_cast<std::uint64_t>(e & 31) << 4) |
+                          static_cast<std::uint64_t>(dir)) != 0;
+}
+
+Explorer::Dir Explorer::plan(const game::Snapshot& s) {
     const auto& p = s.player_entity();
-    const int base_d = (p.y >> 3) - 2 + 1;   // the chain in world/collision.h, minus the heading step
-    const int base_e = (p.x >> 3) - 1;
+    const int sd = (p.y >> 3) - 2 + 1;
+    const int se = (p.x >> 3) - 1;
     const std::uint32_t rk = room_key(s.room);
+    if (sd < 0 || se < 0 || sd > 15 || se > 19) return Dir::kNone;
 
-    // Prefer a heading that leaves the room toward somewhere unvisited, then any heading that is
-    // walkable and not already ruled out, then anything at all.
-    std::array<int, 4> order{0, 1, 2, 3};
-    // Rotate the preference so the explorer does not always try east first and grind on one wall.
-    const int spin = static_cast<int>((rng_ >> 16) & 3);
-    for (int i = 0; i < 4; ++i) order[i] = (i + spin) & 3;
+    constexpr int W = 20, H = 16;
+    std::array<int, W * H> first_step{};
+    std::array<bool, W * H> seen{};
+    first_step.fill(-1);
+    seen.fill(false);
 
-    Dir best = Dir::kNone;
-    int best_score = -1;
-    for (int dir : order) {
-        const int d = base_d + kDy[dir];
-        const int e = base_e + kDx[dir];
-        const std::uint64_t key = (static_cast<std::uint64_t>(rk) << 24) |
-                                  (static_cast<std::uint64_t>(base_d & 31) << 12) |
-                                  (static_cast<std::uint64_t>(base_e & 31) << 4) | dir;
-        if (blocked_.count(key)) continue;
-        if (!walkable(s, d, e)) continue;
+    std::array<int, W * H> queue{};
+    int head = 0, tail = 0;
+    queue[tail++] = sd * W + se;
+    seen[sd * W + se] = true;
 
-        int score = 1;
-        // Heading toward the edge of the room is how you leave it; leaving toward a room nobody has
-        // seen is the whole point.
-        const bool toward_edge = (dir == 0 && e >= 16) || (dir == 1 && e <= 3) ||
-                                 (dir == 2 && d <= 3) || (dir == 3 && d >= 12);
-        if (toward_edge) {
+    int best_cell = -1, best_score = -1;
+    while (head < tail) {
+        const int cur = queue[head++];
+        const int cd = cur / W, ce = cur % W;
+
+        // Is this a place worth walking to? Leaving the room is the point; leaving toward a room
+        // nobody has seen is the point of the point.
+        int score = 0;
+        const bool edge = cd <= 0 || cd >= H - 1 || ce <= 0 || ce >= W - 1;
+        if (edge) {
             score = 2;
-            const int nx = s.room.x + (dir == 0 ? 1 : dir == 1 ? -1 : 0);
-            const int ny = s.room.y + (dir == 3 ? 1 : dir == 2 ? -1 : 0);
+            const int nx = s.room.x + (ce >= W - 1 ? 1 : ce <= 0 ? -1 : 0);
+            const int ny = s.room.y + (cd >= H - 1 ? 1 : cd <= 0 ? -1 : 0);
             if (nx >= 0 && ny >= 0) {
                 const std::uint32_t nk = static_cast<std::uint32_t>(s.room.map) << 16 |
                                          static_cast<std::uint32_t>(nx) << 8 |
                                          static_cast<std::uint32_t>(ny);
-                if (!visited_rooms_.count(nk)) score = 3;
+                if (!visited_rooms_.count(nk)) score = 4;
+                // The doorway we just came out of is a legal route but the least interesting one.
+                if (came_from_ != Dir::kNone) {
+                    const int back = static_cast<int>(came_from_);
+                    const bool is_back = (back == 0 && ce >= W - 1) || (back == 1 && ce <= 0) ||
+                                         (back == 2 && cd <= 0) || (back == 3 && cd >= H - 1);
+                    if (is_back) score = 1;
+                }
             }
         }
-        // Never immediately walk back through the doorway you just came out of. Without this the
-        // explorer oscillates between two rooms forever: it enters B, the edge it came from is the
-        // nearest one, and A is "a neighbour" so it scores as well as anywhere else. 12 room
-        // changes across 2 distinct rooms is what that looks like.
-        if (dir == static_cast<int>(came_from_)) score = 0;
-        if (score > best_score) { best_score = score; best = static_cast<Dir>(dir); }
-    }
-    if (best != Dir::kNone) return best;
+        if (score > best_score) { best_score = score; best_cell = cur; }
 
-    // THE RULE IS A PRIOR, NOT A GATE. getDoorStatus is unread, so kDoorDependent covers 1040 of
-    // 1864 metatiles — including ordinary floor in plenty of rooms. Refusing to move when the rule
-    // has no opinion left the explorer re-planning every single frame and going nowhere. So when
-    // nothing scores, pick any direction observation has not already ruled out and let the stuck
-    // detector prune it. Moving and being wrong teaches something; standing still teaches nothing.
-    for (int i = 0; i < 4; ++i) {
-        const int dir = order[i];
-        const std::uint64_t key = (static_cast<std::uint64_t>(rk) << 24) |
-                                  (static_cast<std::uint64_t>(base_d & 31) << 12) |
-                                  (static_cast<std::uint64_t>(base_e & 31) << 4) | dir;
-        if (!blocked_.count(key)) return static_cast<Dir>(dir);
+        for (int dir = 0; dir < 4; ++dir) {
+            const int nd = cd + kDy[dir], ne = ce + kDx[dir];
+            if (nd < 0 || ne < 0 || nd >= H || ne >= W) continue;
+            const int nxt = nd * W + ne;
+            if (seen[nxt]) continue;
+            if (learned_blocked(rk, cd, ce, dir)) continue;
+            if (!walkable(s, nd, ne)) continue;
+            seen[nxt] = true;
+            first_step[nxt] = (cur == sd * W + se) ? dir : first_step[cur];
+            queue[tail++] = nxt;
+        }
     }
-    // Every direction here is exhausted; clear this spot's memory so the explorer can try again
-    // rather than freezing on a cell it has fully condemned.
-    for (int dir = 0; dir < 4; ++dir) {
-        blocked_.erase((static_cast<std::uint64_t>(rk) << 24) |
-                       (static_cast<std::uint64_t>(base_d & 31) << 12) |
-                       (static_cast<std::uint64_t>(base_e & 31) << 4) | dir);
+
+    if (best_cell < 0 || first_step[best_cell] < 0) {
+        // Nothing reachable is worth going to — including the cell we are standing on. Try any
+        // direction observation has not ruled out, so the explorer keeps generating evidence
+        // instead of freezing on a spot the rule has no opinion about.
+        for (int i = 0; i < 4; ++i) {
+            const int dir = static_cast<int>((rng_ >> 8) + i) & 3;
+            if (!learned_blocked(rk, sd, se, dir)) return static_cast<Dir>(dir);
+        }
+        for (int dir = 0; dir < 4; ++dir)
+            blocked_.erase((static_cast<std::uint64_t>(rk) << 24) |
+                           (static_cast<std::uint64_t>(sd & 31) << 12) |
+                           (static_cast<std::uint64_t>(se & 31) << 4) | dir);
+        return static_cast<Dir>((rng_ >> 8) & 3);
     }
-    return static_cast<Dir>(order[0]);
+    return static_cast<Dir>(first_step[best_cell]);
 }
 
 void Explorer::step(gb::Machine& machine, const game::Snapshot& s) {
@@ -228,7 +241,7 @@ void Explorer::step(gb::Machine& machine, const game::Snapshot& s) {
     // Re-plan when there is no heading, or periodically so a long corridor does not become a rut.
     constexpr int kMaxHold = 96;
     if (heading_ == Dir::kNone || held_ > kMaxHold) {
-        heading_ = choose(s);
+        heading_ = plan(s);
         held_ = 0;
         ++stats_.replans;
     }
