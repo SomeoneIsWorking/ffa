@@ -125,6 +125,13 @@ void CollisionCheck::observe(const game::Snapshot& s) {
             break;
         case world::Passability::kDoorDependent:
             ++tally_.door_dependent;
+            // Which maps these land on decides how much of the door path has to be reimplemented:
+            // getDoorStatus returns immediately with B=0 when wMapEncodingType is 0 (the five RLE
+            // maps $00 $01 $07 $0e $0f), and only does real work on the eleven template maps.
+            lucent::debug("probe",
+                          "door-dependent pass: map ${:02x} room ({},{}) at ({},{}) D={} E={} "
+                          "attr=${:04x} doors=${:02x}",
+                          s.room.map, s.room.x, s.room.y, a.x, a.y, d, e, attr, s.room.door_states);
             break;
         case world::Passability::kBlocked:
             ++tally_.disagreed;
