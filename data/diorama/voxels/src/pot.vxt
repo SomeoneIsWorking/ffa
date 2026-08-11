@@ -1,24 +1,8 @@
 # Map $03 metatile $1a, seeded by --weave from the pixels the game is drawing.
 #
-# The picture below is the tile as the game draws it, one character per pixel: 0 1 2 3 are
-# its four colour indices. It is a COMMENT — carve against it, do not edit it.
+# The tile's own picture is NOT reproduced here — it is the ROM's art and this file is
+# committed. Regenerate it into gitignored scratch/weave/ with `ffa --weave $XX`.
 #
-#   0111003333110001
-#   1000330000330000
-#   0033303333033301
-#   0313032222303130
-#   0303033333303130
-#   3030303333031313
-#   3130130000311323
-#   3030013333101313
-#   3013001111013213
-#   3201300000231023
-#   0302133333312031
-#   1321002002001232
-#   0131020110201322
-#   0013100120013222
-#   0010321001232221
-#   0010033333322110
 #
 # CARVED. The silhouette is the tile's own ring; the profile is the judgement -
 # a foot, a belly that swells, a shoulder drawing in, and a mouth sunk below the

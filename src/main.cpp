@@ -649,16 +649,32 @@ bool write_weave_plan(const fs::path& path, const ffa::world::CellArt& art,
         }
     }
 
-    out << std::format(
-        "# Map ${:02x} metatile ${:02x}, seeded by --weave from the pixels the game is drawing.\n"
-        "#\n"
-        "# The picture below is the tile as the game draws it, one character per pixel: 0 1 2 3 are\n"
-        "# its four colour indices. It is a COMMENT — carve against it, do not edit it.\n#\n",
-        map, metatile);
-    for (int py = 0; py < 16; ++py) {
-        out << "#   ";
-        for (int px = 0; px < 16; ++px) out << static_cast<char>('0' + idx[py][px]);
-        out << '\n';
+    // THE TILE'S PIXELS DO NOT GO IN THE PLAN. A 16x16 grid of the ROM's colour indices IS
+    // extracted graphics, and the plan is a tracked file — four of them already carry one, which
+    // is game content sitting in the repo against this project's own hard rule. The picture is
+    // genuinely useful while carving, so it is still written, to gitignored scratch/ where anyone
+    // with the ROM can regenerate it. What stays in the plan is only what a human decided.
+    {
+        std::error_code ec;
+        std::filesystem::create_directories("scratch/weave", ec);
+        const auto ref = std::format("scratch/weave/{:02x}-{:02x}.txt", map, metatile);
+        std::ofstream pic(ref);
+        pic << std::format("map ${:02x} metatile ${:02x} as the game draws it — one character per "
+                           "pixel, colour indices 0-3.\nCarve the heights grid in the plan against "
+                           "this. NOT tracked: it is the ROM's art.\n\n", map, metatile);
+        for (int py = 0; py < 16; ++py) {
+            pic << "   ";
+            for (int px = 0; px < 16; ++px) pic << static_cast<char>('0' + idx[py][px]);
+            pic << '\n';
+        }
+        lucent::info("tune", "reference picture -> {} (gitignored; the plan itself carries no ROM art)",
+                     ref);
+        out << std::format(
+            "# Map ${:02x} metatile ${:02x}. Carve against the tile's own picture, which --weave\n"
+            "# wrote to scratch/weave/{:02x}-{:02x}.txt — it is the ROM's art and is deliberately\n"
+            "# NOT reproduced here, because this file is committed and that would be shipping\n"
+            "# extracted graphics. Regenerate it any time with --weave.\n#\n",
+            map, metatile, map, metatile);
     }
     out << std::format(
         "#\n"

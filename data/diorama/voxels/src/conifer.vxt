@@ -1,0 +1,44 @@
+# Map $00 metatile $37, seeded by --weave from the pixels the game is drawing.
+#
+# The tile's own picture is NOT reproduced here — it is the ROM's art and this file is
+# committed. Regenerate it into gitignored scratch/weave/ with `ffa --weave $XX`.
+#
+#
+# Below is the only thing you have to decide: HOW TALL each of those pixels stands, in
+# voxels (0-9 a-f, or '.' for nothing there). Every pixel starts at 8, a flat slab; the
+# work is taking it away — the floor pixels down to '.', the legs left standing while the
+# seat between them is cut, the belly of a pot rounded, the pillow raised.
+#
+# You do NOT choose the colours. `paint=tile` (the default) colours every column with the
+# very pixel of this tile that stands above it, live, so the model is right on the base
+# image and on the coloured DX image and follows whatever palette the scene is using.
+#
+# Then:  python3 tools/vox/weave.py <this file>
+#        and in data/diorama/shapes.txt:  00 $37 model model=<name>
+
+# CARVED: a cone. The tile's picture is a conifer seen from directly above, which says where the
+# tree IS and nothing about its shape — from above a conifer and a bush are the same blob. The
+# third dimension is the whole judgement here, and for a conifer it is a taper: tallest at the
+# trunk line, falling away to nothing before the tile edge so neighbouring trees read as separate
+# trunks instead of one hedge. The slight flare below the midpoint is the lowest branches.
+#
+# Colours are NOT chosen here. paint=tile takes each column's colour from the pixel it grew out of,
+# live, so this is right on the DMG image and on the coloured DX image without a second version.
+
+heights
+  ......1111......
+  ....12333321....
+  ...2345555432...
+  ..235656656532..
+  .13556788765531.
+  .246689aa986642.
+  135579bccb975531
+  13568aceeca86531
+  13568aceeca86531
+  135579bccb975531
+  .246689aa986642.
+  .13556788765531.
+  ..235656656532..
+  ...2345555432...
+  ....12333321....
+  ......1111......

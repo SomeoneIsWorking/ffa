@@ -121,3 +121,79 @@
 0d $5b flat                         # scattered pale stones — walkable, so they stay on the ground
 0d $44 voxel h=0.40 raise=1,2,3     # cave plants
 0d $11 flat                         # walkable floor detail
+
+# ── map $00, the overworld ──────────────────────────────────────────────────────────────────────
+# Authored against tools/extract/metatile_sheet.py --map 00, and only the 45 metatiles that real
+# play has actually placed — the table holds 128 and the rest are pictures nobody has stood in
+# front of.
+#
+# THE SPLIT IS THE ROM'S, AND IT IS THREE-WAY, NOT TWO. The first version of this block asked only
+# whether land bits were $30 and treated everything else as an obstacle, which stood WATER up as
+# scrub and built a hillside out of a shoreline. `--tune` caught it by printing the class the game
+# assigns beside the placement, which disagreed with the comment I had written.
+#
+#   land $30            walkable            -> flat
+#   land $10/$20        HALF-tile, passable at some quadrants: an edge or a shore, never a wall
+#                                           -> flat, because half of it is ground
+#   land $00, water $c0 WATER                -> flat; it is a surface, and standing it up walls the
+#                                              lake off
+#   land $00, water $00 solid                -> stands up
+#
+# What remains a judgement is only the height, and which shades rise.
+
+00 $00 flat                          # grass
+00 $0b flat                          # leafy ground
+00 $24 flat                          # wavy grass
+00 $29 flat                          # planking
+00 $2a flat                          # planking
+00 $2e flat                          # doorway — walkable, so it is the opening, not the door
+00 $4c flat                          # dark ground
+00 $69 flat                          # pale slope
+00 $6e flat                          # pale ground
+00 $70 flat                          # pale ground
+
+# Half-tile: the player walks on part of each of these, so none of them is a wall.
+00 $19 flat                          # rocky edge
+00 $1a flat                          # rocky edge
+00 $30 flat                          # slope
+00 $33 flat                          # slope
+00 $34 flat                          # slope
+00 $50 flat                          # bank
+00 $52 flat                          # bank
+00 $53 flat                          # bank
+00 $60 flat                          # shore
+00 $61 flat                          # shore
+00 $62 flat                          # shore
+00 $63 flat                          # shore
+
+# Water. A surface, so it lies flat — the ROM blocks a walker here and passes a swimmer, which is
+# a fact about movement and not about height.
+00 $03 flat                          # water
+00 $04 flat                          # water
+00 $06 flat                          # water
+00 $07 flat                          # water
+00 $08 flat                          # water
+00 $13 flat                          # water
+00 $14 flat                          # water
+00 $16 flat                          # water
+00 $17 flat                          # water
+00 $18 flat                          # water
+00 $26 flat                          # water
+00 $27 flat                          # water
+00 $28 flat                          # water
+
+# Solid. These are the only cells that stand up.
+00 $37 model model=conifer floor=$00 # conifer — hand-woven, voxels/src/conifer.vxt
+00 $09 voxel h=0.50 raise=0,1,2,3    # rock
+00 $0a voxel h=0.50 raise=0,1,2,3    # rock
+00 $31 voxel h=1.15 raise=1,2,3      # cliff
+00 $41 voxel h=1.15 raise=1,2,3      # cliff
+00 $42 voxel h=1.15 raise=1,2,3      # cliff
+00 $35 voxel h=0.50 raise=1,2,3      # reeds
+00 $36 voxel h=0.50 raise=1,2,3      # reeds
+00 $4f voxel h=0.40 raise=1,2,3      # stones
+00 $5b voxel h=0.30 raise=1,2,3      # low growth
+00 $5d voxel h=0.90 raise=0,1,2,3    # palisade
+00 $5e voxel h=0.90 raise=0,1,2,3    # boarding
+00 $64 voxel h=1.20 raise=0,1,2,3    # canopy
+00 $7c voxel h=0.40 raise=1,2,3      # low scrub
