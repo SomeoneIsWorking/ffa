@@ -196,10 +196,84 @@ void push_model_face(std::vector<ModelVertex>& out, const float p[4][3], const f
 //
 // A face is emitted only where the neighbouring voxel is empty, which for a solid model is the
 // difference between a few hundred faces and several thousand.
-// `game_colours`, when non-empty, is the four RGB triples of the cell's own BG palette, and the
-// model's palette entries 1..4 mean those instead of the colours in the file. That is what lets one
-// model be right on the DMG image and on the coloured DX image and through every palette the scene
-// is drawn with, instead of being woven for one of them.
+//
+// WHERE THE SURFACE COMES FROM. The shape is the author's and has to be: no amount of reverse
+// engineering recovers what a bed looks like from the side, because the ROM's picture of it is
+// 16x16 pixels seen from directly above. The SURFACE is a different question, and the honest answer
+// is the same one the extruded `voxel` placement gives — the game's own pixels. With paint=tile
+// (the default) every voxel is coloured by the metatile pixel directly ABOVE it, top and sides
+// alike, so a woven model is the game's object converted into voxels rather than a separate drawing
+// standing where the object was. Those faces go into the TERRAIN vertex stream, not the model
+// stream, because that stream already resolves a colour index against the live palette in the
+// shader: same atlas, same palette, same VRAM bank, same everything the flat tile gets.
+//
+// `painter` maps a voxel column of the footprint to its texel, or returns false where the model
+// overhangs the cells it was placed on and there is no pixel above it to take.
+template <typename Painter>
+int emit_model_tiled(std::vector<Vertex>& out, const VoxModel& m, float x0, float z0, int cells_w,
+                     int cells_h, const ShapeSpec& spec, Painter painter, int& unpainted) {
+    constexpr float kV = 1.0f / kVoxelsPerCell;
+    const float scale_y = spec.height > 0.0f ? spec.height / m.cells_y() : 1.0f;
+    const float ox = x0 + (static_cast<float>(cells_w) - m.cells_x()) * 0.5f;
+    const float oz = z0 + (static_cast<float>(cells_h) - m.cells_z()) * 0.5f;
+    // Which pixel of the footprint this voxel column stands on. The model is centred, so the offset
+    // is in voxels and can be negative where the model is wider than the cells under it.
+    const int px_off = static_cast<int>(std::lround((ox - x0) * kVoxelsPerCell));
+    const int pz_off = static_cast<int>(std::lround((oz - z0) * kVoxelsPerCell));
+    int faces = 0;
+    for (const auto& v : m.voxels) {
+        Texel t;
+        if (!painter(px_off + v.x, pz_off + (m.size_y - 1 - v.y), t)) {
+            ++unpainted;
+            continue;
+        }
+        const float wx = ox + v.x * kV;
+        const float wy = spec.lift + v.z * kV * scale_y;
+        const float wz = oz + (m.size_y - 1 - v.y) * kV;
+        const float ex = wx + kV, ey = wy + kV * scale_y, ez = wz + kV;
+
+        if (!m.solid(v.x, v.y, v.z + 1)) {
+            const float f[4][3] = {{wx, ey, wz}, {wx, ey, ez}, {ex, ey, ez}, {ex, ey, wz}};
+            const float n[3] = {0, 1, 0};
+            push_voxel_face(out, f, n, t, 1.0f);
+            ++faces;
+        }
+        if (!m.solid(v.x, v.y, v.z - 1)) {
+            const float f[4][3] = {{wx, wy, ez}, {wx, wy, wz}, {ex, wy, wz}, {ex, wy, ez}};
+            const float n[3] = {0, -1, 0};
+            push_voxel_face(out, f, n, t, kFaceBack);
+            ++faces;
+        }
+        if (!m.solid(v.x, v.y - 1, v.z)) {
+            const float f[4][3] = {{wx, wy, ez}, {ex, wy, ez}, {ex, ey, ez}, {wx, ey, ez}};
+            const float n[3] = {0, 0, 1};
+            push_voxel_face(out, f, n, t, kFaceFront);
+            ++faces;
+        }
+        if (!m.solid(v.x, v.y + 1, v.z)) {
+            const float f[4][3] = {{ex, wy, wz}, {wx, wy, wz}, {wx, ey, wz}, {ex, ey, wz}};
+            const float n[3] = {0, 0, -1};
+            push_voxel_face(out, f, n, t, kFaceBack);
+            ++faces;
+        }
+        if (!m.solid(v.x - 1, v.y, v.z)) {
+            const float f[4][3] = {{wx, wy, wz}, {wx, wy, ez}, {wx, ey, ez}, {wx, ey, wz}};
+            const float n[3] = {-1, 0, 0};
+            push_voxel_face(out, f, n, t, kFaceLeft);
+            ++faces;
+        }
+        if (!m.solid(v.x + 1, v.y, v.z)) {
+            const float f[4][3] = {{ex, wy, ez}, {ex, wy, wz}, {ex, ey, wz}, {ex, ey, ez}};
+            const float n[3] = {1, 0, 0};
+            push_voxel_face(out, f, n, t, kFaceRight);
+            ++faces;
+        }
+    }
+    return faces;
+}
+
+// The other two paints: the model carries its own colours, or the cell's four by index. Used where
+// a shape does not line up with the tile's pixels and its shading has to be authored.
 int emit_model(std::vector<ModelVertex>& out, const VoxModel& m, float x0, float z0, int cells_w,
                int cells_h, const ShapeSpec& spec, const float* game_colours, int& out_of_range) {
     constexpr float kV = 1.0f / kVoxelsPerCell;   // one model voxel, in world units
@@ -477,30 +551,70 @@ RoomMesh build_room_mesh(std::span<const std::uint8_t> room_tiles,
                 // the cell's four sub-tiles supplies the palette: the first, because a metatile's
                 // quadrants share a palette in every room seen so far, and a cell where they did
                 // not would be a cell drawn in two palettes at once.
+                const int fw = max_x - min_x + 1, fh = max_y - min_y + 1;
+
+                if (cell.spec.paint == ShapeSpec::Paint::kTile) {
+                    // The game's own pixels on a hand-woven shape. A voxel column standing over
+                    // footprint pixel (px, pz) takes the texel of whichever CELL of the footprint
+                    // that pixel falls in — so a model spanning two metatiles is painted by both,
+                    // and each part of it carries the artwork the game drew there.
+                    if (tile_pixels.empty() || !have_art) {
+                        lucent::error("world",
+                                      "model '{}' is painted from the game's tiles and neither the "
+                                      "tile pixels nor the live tilemap were given — NOTHING is "
+                                      "drawn for it",
+                                      cell.spec.model);
+                        continue;
+                    }
+                    int unpainted = 0;
+                    const auto painter = [&](int px, int pz, Texel& out) {
+                        if (px < 0 || pz < 0) return false;
+                        const int ccx = min_x + px / 16, ccy = min_y + pz / 16;
+                        if (ccx > max_x || ccy > max_y) return false;
+                        out = texel_of(art_at(ccy * kRoomW + ccx), tile_pixels, px % 16, pz % 16);
+                        return true;
+                    };
+                    model_faces +=
+                        emit_model_tiled(mesh.vertices, *m, static_cast<float>(min_x),
+                                         static_cast<float>(min_y), fw, fh, cell.spec, painter,
+                                         unpainted);
+                    if (unpainted > 0) {
+                        // Overhang. Reported rather than filled with a borrowed pixel: a model
+                        // wider than the cells it was placed on is a mis-sized model, and painting
+                        // the overhang with the nearest edge pixel would hide exactly that.
+                        lucent::warn("world",
+                                     "model '{}' has {} voxel(s) hanging outside the {}x{} cell "
+                                     "footprint it was placed on, so no tile pixel stands above "
+                                     "them — those voxels were left out",
+                                     cell.spec.model, unpainted, fw, fh);
+                    }
+                    continue;
+                }
+
                 const float* game_colours = nullptr;
                 float resolved[12];
-                if (cell.spec.game_palette) {
+                if (cell.spec.paint == ShapeSpec::Paint::kGame) {
                     if (bg_palette_rgb.size() >= 32 * 3) {
                         const int pal = art_at(i).sub[0].palette & 7;
                         for (int k = 0; k < 12; ++k) resolved[k] = bg_palette_rgb[pal * 12 + k];
                         game_colours = resolved;
                     } else {
                         lucent::error("world",
-                                      "cell ({},{}) asked for palette=game and no palette was "
-                                      "given to the mesh builder — it is drawn in the .vox's own "
-                                      "colours, which is NOT what was authored",
+                                      "cell ({},{}) asked for paint=game and no palette was given "
+                                      "to the mesh builder — it is drawn in the .vox's own colours, "
+                                      "which is NOT what was authored",
                                       cx, cy);
                     }
                 }
                 int out_of_range = 0;
                 model_faces +=
                     emit_model(mesh.model_vertices, *m, static_cast<float>(min_x),
-                               static_cast<float>(min_y), max_x - min_x + 1, max_y - min_y + 1,
-                               cell.spec, game_colours, out_of_range);
+                               static_cast<float>(min_y), fw, fh, cell.spec, game_colours,
+                               out_of_range);
                 if (out_of_range > 0) {
                     lucent::warn("world",
                                  "model '{}' has {} voxel(s) whose colour is outside the four the "
-                                 "game's palette can supply — palette=game draws entries 1..4 only, "
+                                 "game's palette can supply — paint=game draws entries 1..4 only, "
                                  "and those voxels were left out",
                                  cell.spec.model, out_of_range);
                 }

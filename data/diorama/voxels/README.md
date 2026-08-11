@@ -9,6 +9,20 @@ default for everything: it invents nothing and its silhouette is the object's re
 is a judgement about what an object looks like, made by hand, the same kind of authoring as
 `shapes.txt` itself — and it is worth it only where the ROM genuinely cannot say.
 
+## The loop
+
+```sh
+# 1. seed a plan from the pixels the game is drawing RIGHT NOW, in the room you are standing in
+./build/ffa --load-state scratch/saves/ffa.state --frames 1 --weave '$1a,9'
+
+# 2. carve it. The plan holds the tile's own picture as a comment and one HEIGHT per pixel;
+#    the height is the only thing a human has to supply, because the picture already exists.
+
+# 3. weave and place
+python3 tools/vox/weave.py data/diorama/voxels/src/map03-mt1a.vxt
+#    then in ../shapes.txt:   03 $1a model model=map03-mt1a floor=$00
+```
+
 ## Weaving one
 
 The `.vox` files are MagicaVoxel's format, so you can open, edit and save them in
@@ -32,15 +46,15 @@ the running window on the next frame.
   model too big overhangs its cell visibly, because a model quietly stretched would make a
   mis-sized file look deliberate. `h=` scales the height on purpose; `lift=` raises it off the floor.
 - **It is centred on its cell** in both horizontal axes and stands on the floor.
-- **Take the game's colours, do not bake your own.** Write `g0`..`g3` in a plan instead of `rrggbb`
-  and put `palette=game` on the placement: the model is then drawn in colour index 0..3 of whatever
-  palette that cell is using, resolved live. That is what makes ONE model right on the base image
-  and on the coloured **DX** image, and what makes it follow the scene when the game swaps palettes.
-  Baking `rrggbb` is a choice made for one image; it is still available (`palette=own`, the default)
-  for something the game has no colour for. In MagicaVoxel a `g0..g3` model shows a grey ramp —
-  that is the editor's stand-in, never what the game draws.
-- **`palette=game` uses .vox palette entries 1..4** for game colour indices 0..3. A voxel outside
-  that range is reported and left out, not drawn in a colour the room is not using.
+- **You weave the SHAPE. The game supplies the SURFACE.** `paint=tile`, the default, colours every
+  voxel with the pixel of the game's own metatile standing directly above it — top and sides alike,
+  exactly as an extruded voxel column is coloured. So a model is the game's object CONVERTED into
+  voxels, not a separate drawing that happens to stand where the object was, and it is right on the
+  base image, right on the coloured **DX** image, and it follows the scene's palette. This is the
+  whole point; reach for the other two only when it fails.
+- `paint=game` uses the .vox's palette entries 1..4 as the cell's colour indices 0..3 — for a shape
+  whose shading has to be authored because it does not line up with the tile's pixels. `paint=own`
+  uses the literal colours in the file, for something the game has no colour for.
 - **A file with no palette is refused**, not given a default one. A model in colours nobody chose
   looks like a model drawn badly rather than like a file that lost its colours.
 - **A name that does not resolve** is reported and the cell falls back to the game's own tile lying

@@ -86,6 +86,9 @@ struct Options {
     bool done = false;    // a flag that printed what it was asked for and wants no run
     bool selftest = false;
     bool tune = false;    // print the room's cells and their authored/derived shapes, then stop
+    int weave_metatile = -1;      // --weave $xx: seed a model plan from that metatile's pixels
+    int weave_layers = 8;
+    fs::path weave_out;
     bool help = false;
     fs::path argv0;   // where the binary was run from, for finding repo data next to the source
 };
@@ -116,6 +119,12 @@ usage: ffa [options]
                         (data/diorama/shapes.txt; FFA_SHAPES overrides. The file
                         is re-read whenever it changes, so the window updates
                         while you edit it.)
+  --weave $XX[,N]       write a starting .vxt plan for metatile $XX in the current
+                        room: the tile's own 16x16 picture as a comment to carve
+                        against, and a heights grid every pixel N tall (default 8).
+                        Carve it, weave it with tools/vox/weave.py, place it with
+                        `model model=NAME`. Goes to data/diorama/voxels/src/.
+  --weave-out <path>    where --weave writes its plan
   --probe-collision <p> log the player's room + tile position every settled frame,
                         for testing the collision rule against thousands of samples
   --harvest <path>      record every distinct room visited (map, coords, 80 metatiles,
@@ -229,6 +238,29 @@ bool parse_args(int argc, char** argv, Options& o) {
             const char* v = next("--camera-yaw"); if (!v) return false;
             o.camera_yaw = static_cast<float>(std::atof(v));
         }
+        else if (a == "--weave") {
+            const char* v = next("--weave"); if (!v) return false;
+            int mt = 0, layers = 8;
+            const std::string_view spec{v};
+            const auto comma = spec.find(',');
+            const std::string head{spec.substr(0, comma)};
+            if (std::sscanf(head.c_str(), head.starts_with("$") ? "$%x" : "%x", &mt) != 1 ||
+                mt < 0 || mt > 0xFF) {
+                lucent::error("boot", "--weave wants a metatile index like $1d — got '{}'", v);
+                return false;
+            }
+            if (comma != std::string_view::npos) {
+                layers = std::atoi(std::string(spec.substr(comma + 1)).c_str());
+                if (layers < 1 || layers > 64) {
+                    lucent::error("boot", "--weave layer count {} is outside 1..64", layers);
+                    return false;
+                }
+            }
+            o.weave_metatile = mt;
+            o.weave_layers = layers;
+            o.headless = true;
+        }
+        else if (a == "--weave-out") { const char* v = next("--weave-out"); if (!v) return false; o.weave_out = v; }
         else if (a == "--override") {
             const char* v = next("--override"); if (!v) return false;
             const std::string_view spec{v};
@@ -774,6 +806,87 @@ bool find_shape_table(const fs::path& exe, ffa::world::ShapeTable& out) {
 // Authoring without this means reading hex out of a harvest file and guessing which blob in the
 // render it is. The grid is laid out exactly as the room is drawn, so a cell in the picture can be
 // found in the grid by eye.
+// Writes a starting PLAN for a hand-woven model, seeded from the game's own tile.
+//
+// This is the instrument that was missing while three models were woven from imagination. A model
+// is meant to be the game's object converted into voxels, and the game's object is 16x16 pixels of
+// colour INDICES — so the plan starts as exactly those pixels, extruded to a chosen height, and the
+// author's whole job is to carve the third dimension: take the legs down, round the belly, lift the
+// pillow. What comes out is guaranteed to line up with the tile's own pixels, which is what
+// paint=tile then colours it with.
+//
+// Every pixel is written, including the ones that are floor: which of the four indices are the
+// OBJECT is a judgement, and hiding the floor pixels here would make it for the author invisibly.
+bool write_weave_plan(const fs::path& path, const ffa::world::CellArt& art,
+                      std::span<const std::uint8_t> tile_pixels, int metatile, int map, int height,
+                      std::string& error) {
+    if (tile_pixels.empty()) {
+        error = "no tile pixels — the plan would be blank, which is not a plan";
+        return false;
+    }
+    if (path.has_parent_path()) {
+        std::error_code ec;
+        fs::create_directories(path.parent_path(), ec);
+    }
+    std::ofstream out(path);
+    if (!out) {
+        error = std::format("cannot write {}", path.string());
+        return false;
+    }
+
+    // The tile's own 16x16 colour indices. Read once and used twice: as a picture the author carves
+    // against, and as the starting height of every pixel.
+    int idx[16][16]{};
+    for (int py = 0; py < 16; ++py) {
+        for (int px = 0; px < 16; ++px) {
+            const int q = (py / 8) * 2 + (px / 8);
+            const auto& sub = art.sub[q];
+            int lx = px % 8, ly = py % 8;
+            if (sub.flip_x) lx = 7 - lx;
+            if (sub.flip_y) ly = 7 - ly;
+            const int ax = (sub.tile % 16) * 8 + lx;
+            const int ay = (sub.tile / 16) * 8 + ly;
+            const std::size_t o = static_cast<std::size_t>(ay) * ffa::render::kBgAtlasW + ax;
+            idx[py][px] = (o < tile_pixels.size() ? tile_pixels[o] : 0) & 3;
+        }
+    }
+
+    out << std::format(
+        "# Map ${:02x} metatile ${:02x}, seeded by --weave from the pixels the game is drawing.\n"
+        "#\n"
+        "# The picture below is the tile as the game draws it, one character per pixel: 0 1 2 3 are\n"
+        "# its four colour indices. It is a COMMENT — carve against it, do not edit it.\n#\n",
+        map, metatile);
+    for (int py = 0; py < 16; ++py) {
+        out << "#   ";
+        for (int px = 0; px < 16; ++px) out << static_cast<char>('0' + idx[py][px]);
+        out << '\n';
+    }
+    out << std::format(
+        "#\n"
+        "# Below is the only thing you have to decide: HOW TALL each of those pixels stands, in\n"
+        "# voxels (0-9 a-f, or '.' for nothing there). Every pixel starts at {}, a flat slab; the\n"
+        "# work is taking it away — the floor pixels down to '.', the legs left standing while the\n"
+        "# seat between them is cut, the belly of a pot rounded, the pillow raised.\n"
+        "#\n"
+        "# You do NOT choose the colours. `paint=tile` (the default) colours every column with the\n"
+        "# very pixel of this tile that stands above it, live, so the model is right on the base\n"
+        "# image and on the coloured DX image and follows whatever palette the scene is using.\n"
+        "#\n"
+        "# Then:  python3 tools/vox/weave.py <this file>\n"
+        "#        and in data/diorama/shapes.txt:  {:02x} ${:02x} model model=<name>\n"
+        "\nheights\n",
+        height, map, metatile);
+    const char tall = height <= 9 ? static_cast<char>('0' + height)
+                                  : static_cast<char>('a' + height - 10);
+    for (int py = 0; py < 16; ++py) {
+        out << "  ";
+        for (int px = 0; px < 16; ++px) out << tall;
+        out << '\n';
+    }
+    return static_cast<bool>(out);
+}
+
 void report_tuning(const ffa::game::Snapshot& snap, const ffa::world::RomData& world_rom,
                    const ffa::world::ShapeTable& shapes, const ffa::world::RoomMesh& mesh,
                    const Scene& scene) {
@@ -1300,7 +1413,7 @@ int main(int argc, char** argv) {
                      opts.harvest.string());
     }
 
-    if (!opts.diorama.empty() || opts.tune) {
+    if (!opts.diorama.empty() || opts.tune || opts.weave_metatile >= 0) {
         if (!have_syms) {
             lucent::error("render", "--diorama needs the symbol table; run ./scripts/build-rom.sh");
             return 1;
@@ -1333,6 +1446,38 @@ int main(int argc, char** argv) {
                                         opts.look,
                                         opts.camera_mode == ffa::render::CameraMode::kFirst);
         if (opts.tune) report_tuning(snap, world_rom, shapes, scene.mesh, scene);
+        if (opts.weave_metatile >= 0) {
+            // Seeded from a cell in THIS room that really uses the metatile, so the pixels are the
+            // ones the game is drawing right now — the same live tilemap the renderer reads.
+            int found = -1;
+            for (int i = 0; i < ffa::world::kRoomW * ffa::world::kRoomH; ++i) {
+                if (snap.room.tiles[i] == opts.weave_metatile) { found = i; break; }
+            }
+            if (found < 0) {
+                lucent::error("tune",
+                              "metatile ${:02x} is not in map ${:02x} room ({},{}) — walk to a room "
+                              "that has it, since the plan is seeded from the pixels the game is "
+                              "actually drawing",
+                              opts.weave_metatile, snap.room.map, snap.room.x, snap.room.y);
+                return 1;
+            }
+            auto out = opts.weave_out;
+            if (out.empty()) {
+                out = model_dir_for(shapes, opts.argv0) / "src" /
+                      std::format("map{:02x}-mt{:02x}.vxt", snap.room.map, opts.weave_metatile);
+            }
+            if (!write_weave_plan(out, scene.art[found], scene.tile_atlas, opts.weave_metatile,
+                                  snap.room.map, opts.weave_layers, err)) {
+                lucent::error("tune", "{}", err);
+                return 1;
+            }
+            lucent::info("tune",
+                         "plan for map ${:02x} metatile ${:02x} -> {}: the tile's own 16x16 picture "
+                         "to carve against, and a heights grid starting at {}. Carve it, then: "
+                         "python3 tools/vox/weave.py {}",
+                         snap.room.map, opts.weave_metatile, out.string(), opts.weave_layers,
+                         out.string());
+        }
         if (opts.diorama.empty()) return 0;
 
         ffa::render::Diorama diorama;

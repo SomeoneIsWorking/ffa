@@ -11,8 +11,21 @@ a diff, edited over ssh, and — the point here — WRITTEN, one layer at a time
 16-voxel object out of four Game Boy shades. A binary blob in the repo is a thing nobody can read;
 its plan is a thing anyone can.
 
-THE FORMAT. Layers from the ground up; within a layer, the first row is the BACK of the object
-(furthest from the camera), so a layer reads like the top-down view the game itself draws.
+TWO FORMATS, and the first one is the one to reach for.
+
+A HEIGHTS grid: one character per pixel of the game's own tile, saying how tall that pixel stands.
+This is what "convert the game's object into voxels" actually is — the picture is already there, and
+the only thing missing is the third dimension, which is the only thing a human has to supply. Place
+it with paint=tile (the default) and every column is coloured by the very pixel it grew out of.
+
+    heights                 # 0-9 a-f = column height in voxels, '.' = nothing there
+      ................
+      ....4444....
+      ...
+
+LAYERS, for a shape a heightmap cannot express — anything that overhangs, like a table top wider
+than its legs. Layers run from the ground up; within a layer, the first row is the BACK of the
+object (furthest from the camera), so a layer reads like the top-down view the game itself draws.
 
     # a stool, in the four shades of map $03
     palette
@@ -42,11 +55,16 @@ class PlanError(Exception):
     pass
 
 
+HEIGHT_CHARS = "0123456789abcdef"
+
+
 def parse_plan(text, source="<plan>"):
-    """-> (palette {char: (r,g,b)}, layers [ [row_string, ...], ... ])."""
+    """-> (palette, layers, game_colours). A heights grid is expanded into layers here, so
+    everything downstream sees one representation."""
     palette = {}
     game_colours = {}      # char -> game colour index 0..3
     layers = []
+    heights = []           # rows of ints, when the plan is a heightmap
     current = None
     mode = None
     for lineno, raw in enumerate(text.splitlines(), 1):
@@ -56,6 +74,12 @@ def parse_plan(text, source="<plan>"):
         stripped = line.strip()
         if stripped == "palette":
             mode = "palette"
+            continue
+        if stripped == "heights":
+            if layers:
+                raise PlanError(f"{source}:{lineno}: a plan is either a heights grid or layers, "
+                                f"not both — they say the same thing two ways and would disagree")
+            mode = "heights"
             continue
         m = re.fullmatch(r"layer\s+(\d+)", stripped)
         if m:
@@ -88,13 +112,41 @@ def parse_plan(text, source="<plan>"):
                 raise PlanError(f"{source}:{lineno}: '{value}' is not rrggbb")
             palette[char] = (int(value[0:2], 16), int(value[2:4], 16), int(value[4:6], 16))
             continue
+        if mode == "heights":
+            row = stripped
+            for ch in row:
+                if ch != "." and ch not in HEIGHT_CHARS:
+                    raise PlanError(
+                        f"{source}:{lineno}: '{ch}' is not a height — want 0-9 or a-f (0 to 15 "
+                        f"voxels tall), or '.' for nothing")
+            heights.append([0 if c == "." else HEIGHT_CHARS.index(c) for c in row])
+            continue
         if mode == "layer":
             current.append(line.strip("\n").lstrip())
             continue
         raise PlanError(f"{source}:{lineno}: expected 'palette' or 'layer <n>' first")
 
+    if heights:
+        # One grid becomes N layers, N being the tallest column. Expanded here rather than handled
+        # separately downstream, so a heightmap and a layered plan cannot drift apart in behaviour.
+        width = max(len(r) for r in heights)
+        for y, row in enumerate(heights):
+            if len(row) != width:
+                raise PlanError(
+                    f"{source}: heights row {y} is {len(row)} wide and row 0 is {width}. Pad it "
+                    f"with '.' so what is empty is written down")
+        tallest = max((max(r) if r else 0) for r in heights)
+        if tallest == 0:
+            raise PlanError(f"{source}: every column in the heights grid is 0 — nothing to weave")
+        # 'h' is a stand-in colour. A heightmap plan is coloured by the game's own tile
+        # (paint=tile), so the file's palette is never what the game draws; it exists because the
+        # format demands one and because MagicaVoxel has to show something.
+        palette.setdefault("h", (0x9E, 0x9E, 0x9E))
+        for z in range(tallest):
+            layers.append(["".join("h" if h > z else "." for h in row) for row in heights])
+
     if not layers:
-        raise PlanError(f"{source}: no layers — there is nothing to weave")
+        raise PlanError(f"{source}: no layers and no heights grid — there is nothing to weave")
     rows = len(layers[0])
     width = max(len(r) for r in layers[0])
     for z, layer in enumerate(layers):

@@ -129,14 +129,18 @@ bool parse_shape_line(const std::string& raw, int line_no, int& map, int& metati
         const std::string key = kv.substr(0, eq);
         const std::string val = kv.substr(eq + 1);
 
-        if (key == "palette") {
-            if (val == "game") {
-                spec.game_palette = true;
+        if (key == "paint") {
+            if (val == "tile") {
+                spec.paint = ShapeSpec::Paint::kTile;
+            } else if (val == "game") {
+                spec.paint = ShapeSpec::Paint::kGame;
             } else if (val == "own") {
-                spec.game_palette = false;
+                spec.paint = ShapeSpec::Paint::kOwn;
             } else {
-                error = std::format("line {}: palette='{}' — want 'game' (the cell's own colours) "
-                                    "or 'own' (the colours in the .vox)", line_no, val);
+                error = std::format(
+                    "line {}: paint='{}' — want 'tile' (the game's own pixels, the default), "
+                    "'game' (the cell's four colours, by index) or 'own' (the colours in the .vox)",
+                    line_no, val);
                 return false;
             }
             continue;
@@ -198,7 +202,7 @@ bool parse_shape_line(const std::string& raw, int line_no, int& map, int& metati
         if (!target) {
             error = std::format(
                 "line {}: unknown key '{}' — want h, lift, depth, face, raise, group, art, "
-                "ground, model, floor or palette",
+                "ground, model, floor or paint",
                 line_no,
                 key);
             return false;
@@ -222,9 +226,8 @@ bool parse_shape_line(const std::string& raw, int line_no, int& map, int& metati
     // A placement key that the placement ignores is nearly always a mistake about what the
     // placement does, and silently accepting it means the author tunes a number that changes
     // nothing and concludes the renderer is broken.
-    if (spec.game_palette && spec.shape != Shape::kModel) {
-        error = std::format("line {}: palette=game on a '{}' cell, which already draws the game's "
-                            "own pixels — it only means something for a model",
+    if (spec.paint != ShapeSpec::Paint::kTile && spec.shape != Shape::kModel) {
+        error = std::format("line {}: paint= on a '{}' cell, which has no model to paint",
                             line_no, shape_name(spec.shape));
         return false;
     }

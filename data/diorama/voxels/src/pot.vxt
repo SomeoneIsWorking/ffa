@@ -1,98 +1,55 @@
-# A storage pot, for map $03's metatile $1a — the pair of pots in the corner of the house.
+# Map $03 metatile $1a, seeded by --weave from the pixels the game is drawing.
 #
-# The same problem as the stool and a different shape: from above a pot is a disc with a dark ring,
-# and the thing that makes it a POT — the belly, the narrow neck, the lip — is entirely in the
-# vertical section the game's picture does not have.
+# The picture below is the tile as the game draws it, one character per pixel: 0 1 2 3 are
+# its four colour indices. It is a COMMENT — carve against it, do not edit it.
 #
+#   0111003333110001
+#   1000330000330000
+#   0033303333033301
+#   0313032222303130
+#   0303033333303130
+#   3030303333031313
+#   3130130000311323
+#   3030013333101313
+#   3013001111013213
+#   3201300000231023
+#   0302133333312031
+#   1321002002001232
+#   0131020110201322
+#   0013100120013222
+#   0010321001232221
+#   0010033333322110
 #
-# COLOURS ARE THE GAME'S, NOT THIS FILE'S. g0..g3 mean colour index 0..3 of whatever palette the
-# cell is drawn with, resolved live — so this model is right on the DMG image AND on the coloured DX
-# image, and it follows the scene when the game swaps palettes. Baking rrggbb here would have been a
-# choice made for one image only. The placement says `palette=game`; MagicaVoxel shows a grey ramp.
-palette
-  . = none
-  h = g3                # the shadowed base and the mouth
-  d = g2                # the body
-  t = g1                # the light down one side and along the lip
+# CARVED. The silhouette is the tile's own ring; the profile is the judgement -
+# a foot, a belly that swells, a shoulder drawing in, and a mouth sunk below the
+# lip. Nothing here says what colour any of it is.
+#
+# Below is the only thing you have to decide: HOW TALL each of those pixels stands, in
+# voxels (0-9 a-f, or '.' for nothing there). Every pixel starts at 9, a flat slab; the
+# work is taking it away — the floor pixels down to '.', the legs left standing while the
+# seat between them is cut, the belly of a pot rounded, the pillow raised.
+#
+# You do NOT choose the colours. `paint=tile` (the default) colours every column with the
+# very pixel of this tile that stands above it, live, so the model is right on the base
+# image and on the coloured DX image and follows whatever palette the scene is using.
+#
+# Then:  python3 tools/vox/weave.py <this file>
+#        and in data/diorama/shapes.txt:  03 $1a model model=<name>
 
-layer 0
-  ..hhhh..
-  .hhhhhh.
-  hhhhhhhh
-  hhhhhhhh
-  hhhhhhhh
-  hhhhhhhh
-  .hhhhhh.
-  ..hhhh..
-layer 1
-  ..dddd..
-  .dddddd.
-  dddddddd
-  dddddddd
-  dddddddd
-  dddddddd
-  .dddddd.
-  ..dddd..
-layer 2
-  .dddddd.
-  dddddddd
-  dddddddd
-  dddddddd
-  dddddddd
-  dddddddd
-  dddddddd
-  .dddddd.
-layer 3
-  .dddddd.
-  dddddddd
-  ddttdddd
-  ddttdddd
-  dddddddd
-  dddddddd
-  dddddddd
-  .dddddd.
-layer 4
-  .dddddd.
-  dddddddd
-  ddttdddd
-  ddttdddd
-  dddddddd
-  dddddddd
-  dddddddd
-  .dddddd.
-layer 5
-  ..dddd..
-  .dddddd.
-  dddddddd
-  dddddddd
-  dddddddd
-  dddddddd
-  .dddddd.
-  ..dddd..
-layer 6
-  ........
-  ..dddd..
-  .dddddd.
-  .dddddd.
-  .dddddd.
-  .dddddd.
-  ..dddd..
-  ........
-layer 7
-  ........
-  ...dd...
-  ..dddd..
-  ..dddd..
-  ..dddd..
-  ..dddd..
-  ...dd...
-  ........
-layer 8
-  ........
-  ..tttt..
-  .tttttt.
-  .tthhtt.
-  .tthhtt.
-  .tttttt.
-  ..tttt..
-  ........
+heights
+  ................
+  ................
+  ......6666......
+  ....66999966....
+  ...669bbbb966...
+  ...69bbaabb96...
+  ...69baaaab96...
+  ...69bbaabb96...
+  ...669bbbb966...
+  ....66999966....
+  ......6666......
+  ................
+  ................
+  ................
+  ................
+  ................

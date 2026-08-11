@@ -3,6 +3,8 @@
 
 #include <print>
 #include <string>
+#include <set>
+#include <utility>
 #include <vector>
 
 #include "world/diorama_mesh.h"
@@ -175,10 +177,13 @@ int main() {
 
         std::string error;
         ShapeTable table;
+        // paint=own: these check the model's own vertex stream and its geometry. The DEFAULT is
+        // paint=tile, which paints from the game's pixels and emits into the terrain stream
+        // instead; that path is checked separately below.
         check(table.load_text("03 $00 flat\n"
-                              "03 $10 model model=cube\n"
-                              "03 $20 model model=cube group=thing\n"
-                              "03 $30 model model=missing\n",
+                              "03 $10 model model=cube paint=own\n"
+                              "03 $20 model model=cube group=thing paint=own\n"
+                              "03 $30 model model=missing paint=own\n",
                               "<test>", error),
               "a placement table parses from text");
 
@@ -209,10 +214,10 @@ int main() {
         // makes one model right on the DMG image and on the coloured DX image both, and a wrong
         // implementation looks perfectly fine in a screenshot of whichever image it was woven for.
         ShapeTable gp;
-        check(gp.load_text("03 $00 flat\n03 $10 model model=cube palette=game\n", "<test>", error),
-              "palette=game parses");
-        check(!gp.load_text("03 $10 voxel h=1 palette=game\n", "<x>", error),
-              "palette=game on a placement that has no model is REJECTED");
+        check(gp.load_text("03 $00 flat\n03 $10 model model=cube paint=game\n", "<test>", error),
+              "paint=game parses");
+        check(!gp.load_text("03 $10 voxel h=1 paint=game\n", "<x>", error),
+              "paint= on a placement that has no model is REJECTED");
 
         VoxModel painted = cube;
         painted.palette[1] = 0xFF0000FFu;          // the file says RED
@@ -223,22 +228,68 @@ int main() {
         pal[0] = 0.0f; pal[1] = 1.0f; pal[2] = 0.0f;   // palette 0, colour index 0: GREEN
         std::vector<std::uint8_t> one(kRoomW * kRoomH, 0x00);
         one[0] = 0x10;
-        const RoomMesh own = build_room_mesh(one, mts, art, &table, 3, nullptr, {}, 0.0f, &plib);
+        ShapeTable op;
+        check(op.load_text("03 $00 flat\n03 $10 model model=cube paint=own\n", "<test>", error),
+              "paint=own parses");
+        const RoomMesh own = build_room_mesh(one, mts, art, &op, 3, nullptr, {}, 0.0f, &plib);
         const RoomMesh game = build_room_mesh(one, mts, art, &gp, 3, nullptr, {}, 0.0f, &plib, pal);
         check(!own.model_vertices.empty() && !game.model_vertices.empty(),
               "both models are drawn");
-        check(own.model_vertices[0].r > 0.9f && own.model_vertices[0].g < 0.1f,
-              "without palette=game the model keeps the colour in the .vox");
-        check(game.model_vertices[0].g > 0.9f && game.model_vertices[0].r < 0.1f,
-              "with palette=game it takes the CELL's colour instead");
+        if (own.model_vertices.empty() || game.model_vertices.empty()) {
+            std::println("      (skipping the colour checks: nothing was drawn to check)");
+        } else {
+            check(own.model_vertices[0].r > 0.9f && own.model_vertices[0].g < 0.1f,
+                  "with paint=own the model keeps the colour in the .vox");
+            check(game.model_vertices[0].g > 0.9f && game.model_vertices[0].r < 0.1f,
+                  "with paint=game it takes the CELL's colour instead");
+        }
 
         // And it follows the palette: the same model, a different scene, a different colour.
         std::vector<float> other(32 * 3, 0.0f);
         other[2] = 1.0f;                                // now colour index 0 is BLUE
         const RoomMesh dx =
             build_room_mesh(one, mts, art, &gp, 3, nullptr, {}, 0.0f, &plib, other);
-        check(dx.model_vertices[0].b > 0.9f && dx.model_vertices[0].g < 0.1f,
+        check(!dx.model_vertices.empty() && dx.model_vertices[0].b > 0.9f &&
+                  dx.model_vertices[0].g < 0.1f,
               "and re-colours when the scene's palette changes — which is what DX is");
+
+        // paint=tile, the DEFAULT and the point of the whole thing: the model is coloured by the
+        // game's own tile pixels, so its faces go into the TERRAIN stream where a colour index is
+        // resolved against the live palette, and NOT into the model stream at all.
+        ShapeTable tp;
+        check(tp.load_text("03 $00 flat\n03 $10 model model=cube\n", "<test>", error),
+              "paint defaults to tile with no key at all");
+        // Every atlas pixel a DIFFERENT index, so "which pixel did this face sample" is a question
+        // the test can actually answer. A uniform atlas cannot tell a correct lookup from one that
+        // reads pixel (0,0) for everything — which is exactly the mutation that first slipped
+        // through here.
+        std::vector<std::uint8_t> pixels(128 * 256);
+        for (std::size_t i = 0; i < pixels.size(); ++i) pixels[i] = static_cast<std::uint8_t>(i & 3);
+        std::vector<CellArt> art2(kRoomW * kRoomH);
+        const RoomMesh tiled =
+            build_room_mesh(one, mts, art2, &tp, 3, nullptr, pixels, 0.0f, &plib);
+        check(tiled.model_vertices.empty(),
+              "a tile-painted model puts NOTHING in the model stream");
+        check(tiled.model_faces == 24, "and its 24-face surface goes into the terrain stream");
+        // The cube is 2x2 voxels in plan, so it stands over exactly FOUR pixels of the tile and
+        // must sample four DISTINCT texels — one per column, every face of a column sharing its
+        // own. One distinct texel means the lookup is reading the same pixel for everything; more
+        // than four means a face is sampling a pixel its column does not stand on. The flat ground
+        // quads are excluded by taking only vertices above the floor.
+        std::set<std::pair<float, float>> texels;
+        for (const auto& v : tiled.vertices) {
+            if (v.y <= 0.0f) continue;
+            texels.insert({v.u, v.v});
+        }
+        check(texels.size() == 4,
+              std::format("the 2x2 model samples one texel per column — 4 distinct, saw {}",
+                          texels.size()));
+
+        // Without the tile pixels it must draw NOTHING and say so, never fall back to the file's
+        // colours: a model silently painted in its own colours looks like a working model.
+        const RoomMesh starved = build_room_mesh(one, mts, art2, &tp, 3, nullptr, {}, 0.0f, &plib);
+        check(starved.model_faces == 0 && starved.model_vertices.empty(),
+              "with no tile pixels a tile-painted model draws nothing rather than guessing");
     }
 
     std::println("{} check(s) run, {} failed", g_checks, g_failures);
