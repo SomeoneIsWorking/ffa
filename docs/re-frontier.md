@@ -52,6 +52,8 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 
 
 
+
+
 ## foundation
 
 ### rom-provision — Identify and provision the base ROM + DX patch
@@ -62,6 +64,8 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 - gap: 
 - notes: 
 
+
+
 ### disasm-gate — Prove the disassembly describes exactly this ROM
 - status: re-verified
 - deps: rom-provision
@@ -69,6 +73,12 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 - where: scripts/build-rom.sh
 - gap: 
 - notes: 
+
+
+
+
+
+
 
 
 ## machine
@@ -81,13 +91,45 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 - gap: no CPU yet
 - notes: Decision: at Game Boy scale a hand-written core buys nothing but weeks of divergence-chasing. SameBoy also supplies the three hooks this architecture needs: GB_get_direct_access (state view), GB_set_execution_callback (native overrides), and rgbds .sym loading.
 
+
+
 ### ppu-timing — Timing-only PPU (LY/STAT/VBlank) + reference rasteriser
 - status: re-partial
 - deps: sm83-core
 - evidence: Provided by SameBoy Core; its output is the reference picture. Verified by rendering the FFA title screen correctly.
 - where: src/gb/machine.cpp (framebuffer)
-- gap: THE mGBA REQUIREMENT IS RETIRED, DELIBERATELY, AND SOMETHING BETTER IS IN ITS PLACE — but the audit
+- gap: THE mGBA REQUIREMENT IS RETIRED, DELIBERATELY, AND THE AUDIT THAT RETIRED IT FOUND THE GATE BROKEN.
+
+  WHAT THE NOTE ASSUMED vs WHAT IS THERE. There is no hand-written rasteriser in the port: the
+  reference PICTURE is SameBoy's own framebuffer (src/gb/machine.cpp). The thing that rasterises from
+  ROM tables is render_room in tools/extract/dump_room.py, and check-extract.sh already compares it
+  against SameBoy's picture pixel for pixel. Those two are independent -- SameBoy runs the real ROM
+  code, render_room decodes the tables -- so "if it and the extraction share a fault the gate agrees
+  with itself" does not apply. An mGBA cross-check would test one emulator core against another.
+
+  WHAT THE AUDIT FOUND, by running the gate against BOTH classes rather than reasoning about it: two
+  of four rasteriser corruptions PASSED. The only failure condition was the number of differing
+  CLUSTERS, and a contiguous corruption is one cluster however large. Offsetting every tile's
+  graphics address by one tile gave 300 of 320 differing cells and printed "OK -- the background
+  renders identically except where sprites overlay it".
+
+  FIXED: the gate now also bounds the differing AREA at 80 cells of 8x8, derived from the hardware's
+  40 sprites of 8x16px rather than tuned. All four corruptions are rejected and the clean tree still
+  passes. Instrument I008, with a --selftest asserting both directions.
+
+  STILL OPEN:
+  (1) Only ONE of the two fixtures exercises the pixel comparison. 'enemies' sits at scroll (160,0)
+      and the check skips, so the rasteriser's real denominator is ONE ROOM on ONE MAP. Attempted and
+      not solved: --explore --harvest on both save states reaches 4 rooms across maps $03 and $0e and
+      none is settled at scroll 0. The detector was validated against a file that does contain such
+      rooms (tests/fixtures/harvest-dx.txt, 13 of 34), so the zero is real. harvest-dx.txt cannot
+      supply one either: it is the DX image, whose metatile graphics differ, and its own header says
+      rendered pixels must not be compared across images. What is needed is a base-ROM input log that
+      ends parked at scroll 0 on a map other than $01.
+  (2) The gate compares a room at the ORIGIN only, so scrolled rendering is untested by construction.
 - notes: render_room (tools/extract/dump_room.py) is an INSTRUMENT for verifying extraction, not the game view. It is validated by comparing it against SameBoy's own picture pixel for pixel in check-extract.sh, and that gate is itself validated against corrupted renders (instrument I008). The former requirement to validate against mGBA is retired: there is no hand-written rasteriser to validate, and SameBoy's picture is already the independent oracle.
+
+
 
 ### timing-surface — Enumerate every way cycle count can leak into game state
 - status: re-verified
@@ -96,6 +138,12 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 - where: third_party/FFA-Disassembly/src/bank00.asm
 - gap: 
 - notes: This bounds the override problem instead of leaving it as folklore. The rLY sites are one-shot deadlines that TRUNCATE work, so a routine that finishes early changes how much the frame gets done — that is the leak. The rSTAT sites are busy-waits that absorb timing differences rather than transmitting them. Claim C023 and issue #35 attribute the observed divergence to processBackgroundRenderRequests, but the two symbols issue #35 cites as first divergences belong to the MainLoop catch-up loop and to vblankGraphicsVRAMCopy; PBRR touches neither and is gated on wVBlankDone==1 exactly, so during catch-up it does nothing at all. The class is right, the named cause is under-determined, and neither larger coupling is recorded there.
+
+
+
+
+
+
 
 
 ## tooling
@@ -108,6 +156,8 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 - gap: 
 - notes: 
 
+
+
 ### write-watchpoint — Watch a guest address and report who wrote it
 - status: re-verified
 - deps: symbol-table
@@ -115,6 +165,12 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 - where: src/probe/ (alongside trace_points.cpp); SameBoy exposes GB_set_write_memory_callback in third_party/SameBoy/Core/memory.h
 - gap: 
 - notes: Read-only in the same sense as trace_points: a write callback observes, it does not alter the guest. Keep it in src/probe/, which is the directory's rule.
+
+
+
+
+
+
 
 
 ## data
@@ -127,6 +183,8 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 - gap: Three room-visits do not match the running game, so by this document's own rule (a step is re-verified only when its OUTPUT matches the real target) this is re-partial: map $01 (4,7) cell (9,5) rom $49 vs game $6c — an unexplained runtime overlay — and maps $04 (4,0) and $06 (3,1), both differing on cells (4,7)/(5,7) where a door decodes as type 0 rather than type 1. Claims C007 and C009 asserted the opposite until 2026-08-11 and have been falsified. SEPARATELY, and the larger gap: 'all 1100 rooms decode' is a MECHANISM check — nothing crashed — not faithfulness. coverage.py reports 51 of 1100 rooms have ever been walked, so 95%% of the decoder's output has never been compared with anything. (The gap used to say '1066 rooms decode but are unvisited'; that was stale arithmetic from the 34-room era.)
 - notes: 11-byte map headers (src/data/map/headers.asm), 6-byte metatiles (src/data/metatiles.asm)
 
+
+
 ### gfx-extract — Decode tilesets, sprite sheets, metasprite tables
 - status: re-verified
 - deps: disasm-gate
@@ -134,6 +192,8 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 - where: tools/extract/dump_room.py (backgrounds), tools/extract/compose_sprites.py (characters)
 - gap: 
 - notes: DESIGN: metasprite tile numbers are VRAM SLOTS the game fills dynamically, not ROM offsets, so resolving them statically would mean reproducing the upload logic. OAM already holds the answer the game computed. The split is therefore: world geometry from the ROM (static), characters from the live machine. Static sprite sheets (bank 0A, 128 bytes per enemy) are only needed later for authoring HD replacements.
+
+
 
 ### dx-palettes — Locate and decode the GBC palette tables in the DX image
 - status: re-verified
@@ -143,6 +203,8 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 - gap: Palettes are captured per SCENE. Turning them into per-METATILE colour still needs the BG-map-to-attribute mapping (VRAM bank 1) resolved against the room's metatile grid — that is the next step for the HD-2D material baseline.
 - notes: Real RE work on the patched image, not a lookup. Do not fabricate colours pending it.
 
+
+
 ### room-overlays — Identify what rewrites room tiles after loading (exits/doors)
 - status: re-partial
 - deps: map-extract
@@ -150,6 +212,8 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 - where: 
 - gap: The BASE POINTER for the door-value lookup is still ambiguous — the decompiler's register plumbing for this calling convention is approximate, so which pointer 'param_1 + 2' corresponds to is not yet pinned. That is the only thing between here and the last 6 cells per template room.
 - notes: Denominator, from tools/coverage.py over every room anyone has walked into: 49 of 52 harvested room-visits decode EXACTLY from the ROM. The 3 that do not are all overlay cells and two of the three are the SOUTH door pair (4,7)+(5,7) — map $04 room (4,0) and map $06 room (3,1), both $42/$43 in the ROM and $52/$53 in the running game. The third is map $01 room (4,7) cell (9,5), which is not in doorMetatileLocation at all. So the residue is small, bounded and named rather than a vague 'some cells differ'. Lead: doorMetatileLocation (bank00:221d) writes north (4,0)+(5,0), south (4,7)+(5,7), west (0,3)+(0,4), east (9,3)+(9,4). Two of map $01 room (4,7)'s five divergent cells ARE the north door pair. The other three — (4,1),(5,1),(9,5) — are not in that table, so a second mechanism is involved. loadRoomMetaTilesTemplated runs the door pass only for encoding 1, yet map $01 is encoding 0, so some other caller must reach it.
+
+
 
 ### template-maps — Decode template-encoded room data (9 of 16 maps)
 - status: re-partial
@@ -159,6 +223,8 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 - gap: One door in one room of 6 template rooms decodes wrong: map $04 room (4,0)'s SOUTH door gives ROM $42/$43 where the game has $52/$53 — i.e. door-value type 0 rather than type 1. The byte/slot mapping is NOT the cause: the current (byte=3-d, slot=3-d) scores 478/480 and every alternative is worse. LIKELY CAUSE: loadRoomMetaTilesTemplated takes a direction argument (objectReverseDirection); loadMap passes 0, but a room entered by SCROLLING passes a real direction, and the door walked through takes the 'open' branch instead of the value-table branch. Test by harvesting the same room entered by warping vs scrolling.
 - notes: The door-value base was pinned only by disassembling bank00:255d: PUSH DE/PUSH HL then POP DE/POP HL SWAPS them, so DE becomes the map table pointer and +2 lands on room_addr+6. The decompiled C left this ambiguous; the raw instructions settled it.
 
+
+
 ### metatile-collision — Decode metatile terrain-type semantics
 - status: re-partial
 - deps: map-extract
@@ -166,6 +232,12 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 - where: 
 - gap: The rule recorded here was the FIRST STAGE only. bank00:1983 shows the land branch is two-stage — (attr & $30)==0 takes a getDoorStatus path that can still pass, and call_00_1a0b (00:1a0b) splits $20 from $10 into a half-tile parity test on the coordinates — and .water (00:1957) has the identical shape with $c0/$80/$40. The full rule is now transcribed in reimpl-tile-collision; what remains unread here is getDoorStatus itself, and movement modes 0, 2, 4, 6 and 7 remain unnamed (their masks are read: 0 passes everything, 2=$100, 4=$200, 6 and 7 block). This step was marked re-verified on the incomplete rule with no verification against the running game at all — its only empirical support was an eyeballed walkable interior for one room plus a fit that failed at 96.9%%.
 - notes: Type histograms: outdoor {0:1, 2:1, 4:60, 5:35, 6:2, 7:29}; indoor {0:34, 1:8, 3:1, 4:24, 5:39, 7:2}; caves {0:47, 1:1, 4:11, 5:59, 7:5}. Note the DX patch EDITS metatile tables (bank 08), so collision analysis must use the BASE ROM, not DX rooms.
+
+
+
+
+
+
 
 
 ## game
@@ -178,6 +250,8 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 - gap: 
 - notes: Entity struct offsets (facing/speed/collision/Y/X/metasprite) now corroborated across 7 distinct objects of 3 kinds. Still unread: bytes 0b-15 of the struct, and the metasprite pointer is captured but not yet resolved to graphics (needs gfx-extract).
 
+
+
 ### native-overrides — Symbol-keyed native override seam (the mechanism, not the routines)
 - status: re-partial
 - deps: state-view, symbol-table
@@ -185,6 +259,12 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 - where: src/hooks/overrides.cpp, src/gb/machine.cpp, scripts/check-overrides.sh, tests/hooks_tests.cpp
 - gap: ONE routine is done, and it is a pure arithmetic helper — no routine that matters to the port's goals (smooth movement, a continuous camera) has been touched. And `verify` proves only that a body COMPUTES the same thing: with =on the game still diverges, because the override costs 16 cycles where the routine cost hundreds and FFA's per-frame tile copying is gated on rLY (claim C023, issue #35). Nothing here is cycle-faithful, so `on` is currently only honest for overrides that are MEANT to change behaviour.
 - notes: The seam is the deliverable of this step; the ROUTINES are the reimpl-* steps.
+
+
+
+
+
+
 
 
 ## render
@@ -197,6 +277,8 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 - gap: Only two maps of sixteen are placed. Every other map's cells lie FLAT and are counted as unauthored on every render.
 - notes: THIS STEP IS NOT REVERSE ENGINEERING AND MUST NOT BE TREATED AS SUCH. The ROM has two bits bearing on form — blocks-land and blocks-air — and no shape table exists to recover: a tree, a cliff and a house wall all block both. So placement is a judgement about what each picture depicts, authored by hand, and marked `authored` rather than `re-verified` on purpose. What IS reverse-engineered here is unchanged: passability (claim C021) still decides collision, and authoring never touches it.
 
+
+
 ### hd2d-render — SDL3 GPU diorama renderer
 - status: re-partial
 - deps: state-view, metatile-placement, gfx-extract
@@ -205,6 +287,8 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 - gap: Only maps $03 and $0d are placed; elsewhere every cell lies flat and is counted as unauthored on every render. VOXELS of the game's own pixels are the technique for terrain, and hand-woven .vox MODELS (three: bed, stool, pot) cover what a top-down tile cannot state; paint=tile colours a model from the metatile above it so it is the game's object converted rather than an independent drawing. The hand-drawn PNG art seam (art=/ground=) has been REMOVED — it worked end to end and nothing ever used it, because voxels beat it everywhere it was tried; a key that parses but draws nothing is worse than one that is rejected, so a stale shapes.txt now gets a message saying what to use instead. Remaining gaps: a model cell still lays its own metatile flat as its floor, so the object's top-down picture is painted under it (floor=$xx names a different tile as a workaround). There is no authored table for CHARACTERS — no per-object-type lift, scale or replacement — so a character cannot be hand-tuned the way terrain can. face=camera uprights are baked +z, so a rotated view shows them edge-on; nothing placed today is affected because both rooms are voxels. No ceiling and no world beyond the room, so first person sees the void above the walls. Nothing is drawn while the BG is scrolled (room transitions) — the renderer says so rather than guessing. The camera modes are presentation, not RE.
 - notes: 
 
+
+
 ### entity-interpolation — Interpolate entity poses between guest ticks (the smooth-movement want)
 - status: todo
 - deps: state-view
@@ -212,6 +296,12 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 - where: src/world/, src/render/camera_rig.cpp (the camera already does this)
 - gap: Not started. grep for interpolat/lerp/smooth across src/ finds nothing in src/world/ or src/game/ — only camera_rig, a shader sampler comment and an AO comment. Characters therefore still step one guest pixel per guest tick while the camera glides.
 - notes: Recorded because it REMOVES a stated requirement rather than adding one. 'Smooth movement' was the headline motive for the whole override table, but the standard solution in a hybrid emulated port is interpolating between OBSERVED guest states — which costs zero guest cycles and so sidesteps claim C023 entirely. The port already does exactly this for the camera. Settle this BEFORE building more override machinery: it may be that no override is needed for the presentation goals at all. Dusklight's model is record-and-replace, not substitute-and-re-issue: guest state is never mutated (see the console-port note in CLAUDE.md).
+
+
+
+
+
+
 
 
 ## audio
@@ -225,6 +315,12 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 - notes: 
 
 
+
+
+
+
+
+
 ## reimpl
 
 ### reimpl-tile-collision — Tile collision: pixel->tile conversion and the half-tile walkability rule
@@ -233,7 +329,33 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 - evidence: READ, not fitted, and now checked against real play. getObjectPositionAndCollisionInfo (bank00:0678) gives D=(y>>3)-2, E=(x>>3)-1 — stated in the disassembly's own header comment. The four call sites add one directional adjustment each (.south 0719 inc D, .east 074e inc E, .west 0786 dec E, .north 07bd dec D) and checkObjectTileCollisions adds a final inc D (00:18c0) after ANDing the two horizontally adjacent metatile words (HLandDE 00:29b2). getRoomMetaTileAttributes (00:16af) clamps E to 0..19 and D to 0..15 — to the FAR edge when bit 7 is set, the near edge otherwise — then srl each to metatile coords. THE CHECK IS GATED ON 8-PIXEL ALIGNMENT: at each call site 'and A,$07' masks getObjectPositionAndCollisionInfo's return value (x ORed with y) and the call is 'call Z', so FFA tests terrain only when the object sits exactly on an 8px grid point. checkTileCollision (00:190f) dispatches on collision&7: 0 passes everything, 2=$100, 3=$400, 4=$200, 6/7 block; land (00:1983) and water (00:1957) are TWO-STAGE with a half-tile parity second stage (call_00_1a0b 00:1a0b). Since D,E are 8px units and a metatile is 16px, D&1/E&1 select the quadrant. VERIFIED BY DISCRIMINATION, not just agreement: replaying tests/fixtures/enemies.log with the OLD one-stage rule produces 26 disagreements and exit 1 — the player walking north through doorway cells (attr $0008, x=80) that the old rule called blocked — while the transcribed rule produces 0 and exit 0. Branch reach measured over the real ROM by tools/collision_classes.py: 8 of 8 reached across 1864 metatiles.
 - where: src/world/collision.{h,cpp}, src/probe/collision_check.{h,cpp}, scripts/check-collision.sh, tools/collision_classes.py, tests/world_tests.cpp
 - gap: THE RULE IS VERIFIED AGAINST THE RUNNING GAME ON ITS OWN CALLS, INCLUDING BOTH BRANCHES THAT USED
+  TO HAVE NO EVIDENCE. A 200,000-frame autonomous session on dx.state (map $01):
+
+    EXACT: 1163 player call(s) to checkTileCollision -- 1163 agreed, 0 DISAGREED, 0 unanswerable
+           Land branches reached: 282 open, 425 half-tile, 456 door
+    DOOR PATH ($1991-$1a0a): 456 answered, 456 agreed, 0 DISAGREED, 0 declined
+
+  Inputs are the guest's own A/HL/D/E/C read at $190f; the verdict is the Z flag the game itself
+  branched on at $0720/$0755/$078d/$07c4. The half-tile second stage (bank00:$1a0b) had ZERO
+  real-play calls before this and now has 425. The door path was 1040 of 1864 metatiles declining to
+  answer and is now read for encoding-0 maps (claim C028).
+
+  WHAT IS LEFT:
+  (1) ENCODING-1 MAPS. getDoorStatus does real work there -- banks in wMapTableBankNr, looks the cell
+      up, consults wDoorStates. Unread. enemies.log has 17 such calls and they still decline. The
+      200k run above is all encoding-0, so its 0-declined is a fact about that session, not the
+      branch.
+  (2) Movement modes 0, 2, 4, 6 and 7 are unnamed. Their masks are read (0 passes everything, 2=$100,
+      4=$200, 6 and 7 block) but nothing says what they MEAN.
+  (3) The rule is verified as a FUNCTION, on coordinates and registers the game supplies. It is NOT
+      usable for a hypothetical move: issue #38 measured that substituting it into the explorer's
+      planner costs ffa.state 2476 steps -> 155, and claim C030 records why -- the heuristic it lost
+      to is 65% accurate against 100%, so accuracy against the game's calls does not predict planning
+      value. Verified-against-the-game is the right bar for REIMPLEMENTATION and the wrong bar for
+      PREDICTION.
 - notes: Door path READ but not implemented — see claim C027. The key that unlocked it: the C register threaded through checkTileCollision is the object's DIRECTION byte, set by the movement dispatcher at 00:06fc with the same bit layout as Entity::facing(), so every 'bit n,C' on the door path is asking which way the object is moving. On the five RLE maps ($00 $01 $07 $0e $0f) getDoorStatus returns immediately with B=0 and no door table is needed at all; only the eleven template maps reach checkMovingInPossibleDoorLocation. Attribute bit $08 is the door-passability bit, and 124 of the 128 metatiles carrying it have land field $00, the class that consults it. Both paths are exercised in real play: 17 of 26 observed door passes are on map $01 (RLE), 9 on map $04 (template). Replaces the fitting dead end of issue #29 — see that entry for why 96.9%% was the ceiling of a wrong model.
+
+
 
 ### reimpl-tick — Whole-tick migration boundary: decide and record where the port takes over
 - status: todo
@@ -242,4 +364,6 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 - where: third_party/FFA-Disassembly/src/bank00.asm MainLoop 00:1fd5, mainLoopPreInput 00:217b, mainLoopPostInput 00:2190
 - gap: Nothing decided or written down. The architecture line 'native C++ progressively replaces the original routines one at a time' has no terminus: claim C023 means ROUTINE-level replacement is not cycle-faithful for anything reached during gameplay, so that path cannot reach 100%% and nobody has written down what 100%% would mean. The boundary the evidence supports is the TICK: MainLoop calls exactly three routines per logic tick, and at that granularity the cycle problem dissolves by construction because the rLY-gated loops and their gates are inside what you reimplement. Requires: a decision recorded here, and a whole-state (WRAM+HRAM+OAM) A/B gate against SameBoy as permanent oracle.
 - notes: SameBoy stays in the tree regardless — it is the oracle every existing gate depends on (check-state, check-extract, coverage). The precondition for a genuine source port is unusually well met and unexploited: the disassembly is 59,531 lines over 16 banks with only 1,692 unidentified 'db ????????' lines, banks 05/06/07/0C are pure data, and the target is a 256 KiB SM83 binary. DO NOT start translating banks before this step records a decision and a gate.
+
+
 

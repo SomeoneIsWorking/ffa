@@ -114,7 +114,15 @@ class Entry:
         out.append(f"- status: {self.status}")
         out.append(f"- deps: {', '.join(self.deps)}")
         for f in ("evidence", "where", "gap", "notes"):
-            out.append(f"- {f}: {getattr(self, f)}")
+            value = str(getattr(self, f))
+            # MULTI-LINE VALUES ARE INDENTED, so load() can tell a continuation from a new field.
+            # They used to be written flat, which round-tripped as silent DATA LOSS: the writer
+            # emitted every line, the parser matched only the first, and the next save wrote back
+            # the truncated version. Two gap entries were destroyed that way before it was noticed —
+            # the tool reported success both times.
+            first, *rest = value.split("\n")
+            out.append(f"- {f}: {first}")
+            out.extend(f"  {line}" if line.strip() else "" for line in rest)
         return "\n".join(out)
 
 
@@ -154,10 +162,22 @@ def load():
             m = re.match(r"^- +(\w+): ?(.*)$", line)
             if m and cur:
                 key, val = m.group(1), m.group(2).strip()
+                last_key = None
                 if key == "deps":
                     cur.deps = [d.strip() for d in val.split(",") if d.strip()]
                 elif key in ("status", "evidence", "where", "gap", "notes"):
                     setattr(cur, key, val)
+                    last_key = key
+                cur._last_key = last_key
+                continue
+            # A continuation of the field above: indented, or blank inside a multi-line value.
+            if cur is not None and getattr(cur, "_last_key", None) and not line.startswith("###"):
+                if line.startswith("  ") or line == "":
+                    key = cur._last_key
+                    setattr(cur, key, (getattr(cur, key) + "\n" + line[2:]).rstrip()
+                            if line else getattr(cur, key) + "\n")
+                    continue
+                cur._last_key = None
     return entries, order
 
 
@@ -354,8 +374,45 @@ def cmd_stats(entries, order, args):
             print(f"  {emoji(st)} {st:<14} {counts[st]}")
 
 
+def roundtrip_selftest():
+    """Prove a multi-line field survives save -> load. Runs on a COPY, never the real roadmap.
+
+    This exists because it already failed once, silently: multi-line values were written flat, the
+    parser matched only the first line, and the next save wrote the truncation back. Two gap fields
+    were destroyed and the tool printed "updated" both times. A registry that loses what it is told
+    is worse than no registry, so this is checked rather than assumed."""
+    import tempfile
+    global ROADMAP
+    value = "FIRST line.\n\nTHIRD line after a blank.\n  indented continuation\nLAST line."
+    saved = ROADMAP
+    with tempfile.TemporaryDirectory() as tmp:
+        path = os.path.join(tmp, "roadmap.md")
+        with open(path, "w", encoding="utf-8") as fh:
+            fh.write("## test\n\n### probe — a step\n- status: todo\n- deps: \n"
+                     "- evidence: \n- where: \n- gap: \n- notes: tail field must survive too\n")
+        ROADMAP = path
+        try:
+            entries, order = load()
+            entries["probe"].gap = value
+            save(entries, order)
+            entries2, _ = load()
+            got, notes = entries2["probe"].gap, entries2["probe"].notes
+        finally:
+            ROADMAP = saved
+    bad = []
+    if got.strip() != value.strip():
+        bad.append(f"multi-line gap did not survive: wrote {value!r}, read {got!r}")
+    if notes.strip() != "tail field must survive too":
+        bad.append(f"the field AFTER a multi-line one was corrupted: {notes!r}")
+    for b in bad:
+        print(f"SELFTEST FAIL  {b}", file=sys.stderr)
+    print(f"selftest: a 5-line value with a blank and an indent round-trips through save/load, "
+          f"and the field after it is intact ({2 - len(bad)}/2 assertions passed)")
+    return 1 if bad else 0
+
+
 def cmd_check(entries, order, args):
-    problems = 0
+    problems = roundtrip_selftest()
     for eid in order:
         e = entries[eid]
         if e.status not in VALID_STATUS:
@@ -475,6 +532,7 @@ def main():
     sp = sub.add_parser("tree"); sp.add_argument("--area")
     sub.add_parser("stats")
     sub.add_parser("check")
+    sub.add_parser("selftest")
     sp = sub.add_parser("scaffold"); sp.add_argument("--area")
     sp = sub.add_parser("add")
     sp.add_argument("id"); sp.add_argument("--title", required=True)
@@ -488,6 +546,8 @@ def main():
     # scaffold BOOTSTRAPS the roadmap, so it must not require the roadmap to
     # already exist -- load() exits when the file is missing, which made
     # scaffold impossible to run on a project that had never used the tool.
+    if args.cmd == "selftest":
+        sys.exit(roundtrip_selftest())
     entries, order = ({}, []) if args.cmd == "scaffold" else load()
     fn = {
         "list": cmd_list, "show": cmd_show, "next": cmd_next, "hacks": cmd_hacks,
