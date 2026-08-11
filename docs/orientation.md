@@ -51,7 +51,8 @@ Two things follow from this shape and are worth holding onto:
 |---|---|
 | What a metatile looks like in 3D (flat / upright / voxel / hidden) | `data/diorama/shapes.txt` — **no rebuild**, it hot-reloads |
 | How a placement keyword behaves | `src/world/metatile_shapes.cpp` (parser) + `src/world/diorama_mesh.cpp` (geometry) |
-| Camera, lighting, post | `src/render/diorama.{h,cpp}`, `src/render/shaders/` |
+| Where the camera is and what it follows | `src/render/camera_rig.{h,cpp}` |
+| How a pose becomes a picture (lighting, post) | `src/render/diorama.{h,cpp}`, `src/render/shaders/` |
 | What state the port can see | `src/game/state.{h,cpp}` — add the symbol to `bind()`, it is fatal if missing |
 | ROM-side tables (maps, metatiles, collision) | `src/world/rom_data.cpp` (C++) and `tools/extract/ffa_rom.py` (Python, the verified pipeline) |
 | Guest machine, hooks, save states | `src/gb/machine.cpp` (SameBoy is a submodule and is **unmodified**) |
@@ -84,6 +85,18 @@ and differ only by a camera-space offset applied in `sprite.vert` using a `camer
 So the camera can be moved or rotated without touching the sprite builder. The terrain's
 `face=camera` uprights are the exception: those are baked +z at mesh-build time.
 
+**The camera is a rig, not a pose.** `render::Camera` is only where the eye is: an orbit about a
+target, `eye = target + distance * (cos p sin y, sin p, cos p cos y)`, with **distance 0 meaning
+first person** — the eye is the target and the same two angles say which way it looks.
+`render::CameraRig` is what turns live state into one of those, in three modes (`room`, `follow`,
+`first`) with the viewer's own yaw/pitch/zoom on top. `camera_basis()` resolves a pose into
+eye/forward/right/up and is exposed precisely so it can be tested without a GPU.
+
+The follow and first-person cameras anchor to the player's **own billboard** — `build_sprite_batch`
+is given the player's entity position, matches it to a character group within 16 px and hands back
+that group's world anchor. Not a second pixel-to-world conversion: two answers to one question
+disagree by a pixel or two every frame and look like jitter.
+
 **A character is one picture.** OAM entries that touch in screen space are grouped, and the group
 gets a single anchor; a group wider than 32 px warns, because that is how two characters standing
 shoulder to shoulder get merged.
@@ -107,6 +120,11 @@ ctest --test-dir build && ./build/ffa --selftest
 # one headless diorama frame from a save state — the fastest look at a render change
 ./build/ffa --load-state scratch/saves/ffa.state --frames 1 --diorama scratch/screenshots/x.png
 ./build/ffa --dx --load-state scratch/saves/dx.state --frames 1 --diorama scratch/screenshots/x.png
+
+# the same frame from each camera: the whole room, behind the player, through their eyes
+./build/ffa --load-state scratch/saves/ffa.state --frames 1 --camera-mode follow --diorama a.png
+./build/ffa --load-state scratch/saves/ffa.state --frames 1 --camera-yaw 90 --diorama b.png
+./build/ffa --load-state scratch/saves/ffa.state --frames 1 --camera 89,60,10 --diorama c.png
 
 # what the current room contains and what is still unauthored
 ./build/ffa --load-state scratch/saves/ffa.state --frames 1 --tune
@@ -134,6 +152,13 @@ as unauthored on every render — that is by design, not a bug to chase.
 - **A stale CMake cache pins SDL3's exact soname.** After a system SDL upgrade the build fails with
   `'/usr/lib64/libSDL3.so.0.4.x', needed by 'ffa', missing and no known rule to make it`. Re-run
   `cmake -S . -B build -G Ninja`; it is not a code problem.
+- **`face=camera` uprights are baked +z, not actually camera-facing.** Turn the camera and they are
+  seen edge-on or from behind. Characters are fine — those billboard in the shader — and both
+  authored rooms are voxels today, so nothing in them is affected. It bites the first time an
+  upright is authored and the view is rotated.
+- **A camera basis that goes NaN draws a blank frame**, which is indistinguishable from a camera
+  correctly pointed at nothing. Looking straight down used to do exactly that (issue #34). This is
+  why `camera_basis()` is public and covered by tests instead of only being looked at.
 - **ROM metatile tile numbers are not VRAM slots.** The game copies the tiles a room needs into VRAM
   through a first-use allocator, so the same ROM index means different artwork in different rooms.
   Read the **live BG tilemap** instead (claim C020, issue #32). Reading the ROM index as a slot put

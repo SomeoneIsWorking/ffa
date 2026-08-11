@@ -24,6 +24,7 @@
 #include "app/input_log.h"
 #include "app/window.h"
 #include "core/png.h"
+#include "render/camera_rig.h"
 #include "render/diorama.h"
 #include "world/diorama_mesh.h"
 #include "world/rom_data.h"
@@ -72,7 +73,11 @@ struct Options {
     bool start_diorama = false;
     ffa::render::Look look{};        // all effects off by default — see --fx
     ffa::render::Grade grade{};
-    ffa::render::Camera camera{};
+    // The camera is a RIG, not a fixed pose: --camera sets the room framing it starts from, and the
+    // mode decides whether it frames the room, follows the player or looks through their eyes.
+    ffa::render::CameraRig::Framing framing{};
+    ffa::render::CameraMode camera_mode = ffa::render::CameraMode::kRoom;
+    float camera_yaw = 0.0f;
     std::vector<ScriptedPress> presses;  // --press BUTTON@FRAME[:HOLD]
     bool selftest = false;
     bool tune = false;    // print the room's cells and their authored/derived shapes, then stop
@@ -117,9 +122,14 @@ usage: ffa [options]
   --scale <n>           window scale (default 4)
   --no-vsync            do not wait for vsync
   --view 2d|diorama     which view to start in (TAB switches at any time)
-  --camera p,d,f        camera pitch degrees, distance, field of view
-                        (default 52,15.4,40; --camera 90,60,10 is near top-down,
+  --camera p,d,f        the ROOM framing: pitch degrees, distance, field of view
+                        (default 52,15.4,40; --camera 90,60,10 is straight down,
                         which is what the diorama can be compared to the game with)
+  --camera-mode <m>     room (default) frames the whole room · follow tracks the
+                        player from behind · first looks through the player's eyes
+  --camera-yaw <deg>    turn the camera about the room, 0 = the usual view from +z
+                        (in the window: C cycles the mode, Q/E turn, R/F tilt,
+                        -/= zoom, 0 resets)
   --fx <list>           renderer effects, comma separated, each optionally =VALUE:
                         ao, light, fog (0..1), shadows, post (on/off).
                         'none' (the default) draws the raw geometry with the game's
@@ -192,11 +202,22 @@ bool parse_args(int argc, char** argv, Options& o) {
         else if (a == "--dump-vram") { const char* v = next("--dump-vram"); if (!v) return false; o.dump_vram = v; }
         else if (a == "--camera") {
             const char* v = next("--camera"); if (!v) return false;
-            if (std::sscanf(v, "%f,%f,%f", &o.camera.pitch_degrees, &o.camera.distance,
-                            &o.camera.fov_degrees) != 3) {
+            if (std::sscanf(v, "%f,%f,%f", &o.framing.room_pitch, &o.framing.room_distance,
+                            &o.framing.room_fov) != 3) {
                 lucent::error("boot", "--camera wants pitch,distance,fov — got '{}'", v);
                 return false;
             }
+        }
+        else if (a == "--camera-mode") {
+            const char* v = next("--camera-mode"); if (!v) return false;
+            if (!ffa::render::parse_camera_mode(v, o.camera_mode)) {
+                lucent::error("boot", "--camera-mode wants room, follow or first — got '{}'", v);
+                return false;
+            }
+        }
+        else if (a == "--camera-yaw") {
+            const char* v = next("--camera-yaw"); if (!v) return false;
+            o.camera_yaw = static_cast<float>(std::atof(v));
         }
         else if (a == "--fx") {
             const char* v = next("--fx"); if (!v) return false;
@@ -608,6 +629,9 @@ struct Scene {
     std::vector<float> obj_palette_rgb;      // 32 OBJ RGB triples, GBC-corrected
     std::vector<ffa::world::CellArt> art;    // what the live tilemap shows per cell
     ffa::game::Room room;
+    // What the camera rig needs out of the same sample, so the camera and the picture describe one
+    // instant. Taking a second sample for the camera would let the two disagree by a frame.
+    ffa::render::RigInput rig{};
 };
 
 // Raw BGR555 read straight out of palette RAM looks muddy and dark on a modern display: the Game
@@ -771,7 +795,8 @@ std::filesystem::path art_dir_for(const ffa::world::ShapeTable& shapes, const fs
 
 Scene build_scene(const ffa::gb::Machine& machine, const ffa::game::StateView& view,
                   const ffa::world::RomData& world_rom, const ffa::world::ShapeTable& shapes,
-                  const ffa::world::ArtAtlas& assets, const ffa::render::Look& look) {
+                  const ffa::world::ArtAtlas& assets, const ffa::render::Look& look,
+                  bool hide_player = false) {
     Scene s;
     const auto snap = view.sample(machine);
     s.room = snap.room;
@@ -904,8 +929,21 @@ Scene build_scene(const ffa::gb::Machine& machine, const ffa::game::StateView& v
         }
     }
 
+    // The player, for the camera. The entity table says WHERE the player is; the sprite builder
+    // turns that into the anchor its own billboard stands on, so the camera and the character agree
+    // by construction. A player that is not on screen is not located at all — there is nothing to
+    // follow during a room transition, and the rig says so rather than following a parked slot at
+    // (248,0).
+    const auto& pe = snap.player_entity();
+    const ffa::world::PlayerLocate locate{pe.x, pe.y, hide_player};
     s.sprites = ffa::world::build_sprite_batch(machine.oam(), (machine.peek(0xFF40) & 0x04) != 0,
-                                              look.contact_shadows);
+                                              look.contact_shadows,
+                                              pe.onscreen() ? &locate : nullptr);
+    s.rig.have_player = s.sprites.player_found;
+    s.rig.player_x = s.sprites.player_x;
+    s.rig.player_z = s.sprites.player_z;
+    s.rig.facing_known = ffa::render::yaw_for_facing(pe.facing(), s.rig.facing_yaw);
+    s.rig.room_key = ffa::render::room_key(snap.room.map, snap.room.x, snap.room.y);
     s.art = art;
     s.mesh = ffa::world::build_room_mesh(snap.room.tiles, world_rom.metatiles(snap.room.map),
                                         art, shapes.loaded() ? &shapes : nullptr, snap.room.map,
@@ -1152,7 +1190,12 @@ int main(int argc, char** argv) {
         if (!assets.load(art_dir_for(shapes, opts.argv0), shapes.art_names(), art_err)) {
             lucent::error("render", "{}", art_err);
         }
-        const Scene scene = build_scene(machine, view, world_rom, shapes, assets, opts.look);
+        ffa::render::CameraRig rig;
+        rig.framing() = opts.framing;
+        rig.set_mode(opts.camera_mode);
+        rig.nudge(opts.camera_yaw, 0.0f, 0.0f);
+        const Scene scene = build_scene(machine, view, world_rom, shapes, assets, opts.look,
+                                        opts.camera_mode == ffa::render::CameraMode::kFirst);
         if (opts.tune) report_tuning(snap, world_rom, shapes, scene.mesh, scene);
         if (opts.diorama.empty()) return 0;
 
@@ -1162,7 +1205,10 @@ int main(int argc, char** argv) {
         diorama.set_mesh(scene.mesh, scene.tile_atlas, scene.palette_rgb);
         diorama.set_sprites(scene.sprites, scene.atlas, scene.obj_palette_rgb);
         diorama.set_art(scene.mesh, assets.pixels(), assets.width(), assets.height());
-        if (!diorama.render(opts.camera, opts.look, opts.grade, err)) {
+        // dt 0: a single frame has no previous pose to move from, so the rig snaps rather than
+        // handing back something between two poses that were never both real.
+        const ffa::render::Camera cam = rig.solve(scene.rig, 0.0f);
+        if (!diorama.render(cam, opts.look, opts.grade, err)) {
             lucent::error("render", "{}", err);
             return 1;
         }
@@ -1173,6 +1219,12 @@ int main(int argc, char** argv) {
         // A render that drew nothing is a flat clear colour, which looks exactly like a working
         // renderer pointed somewhere empty. Say what came out.
         report_picture_named("diorama", diorama.pixels());
+        lucent::info("render",
+                     "camera: {} at ({:.2f}, {:.2f}, {:.2f}) yaw {:+.0f} pitch {:.0f} distance "
+                     "{:.1f} fov {:.0f}{}",
+                     ffa::render::mode_name(opts.camera_mode), cam.target_x, cam.target_y,
+                     cam.target_z, cam.yaw_degrees, cam.pitch_degrees, cam.distance,
+                     cam.fov_degrees, rig.fell_back() ? "  (fell back: no player)" : "");
         lucent::info("render",
                      "diorama of map ${:02x} room ({},{}) -> {}  ({} of {} cells authored, {} "
                      "lying flat unauthored, {} standing object(s), {} of {} drawn from "
@@ -1295,12 +1347,49 @@ int main(int argc, char** argv) {
         if (!assets.load(art_dir, shapes.art_names(), art_err)) {
             lucent::error("render", "{}", art_err);
         }
+        // The camera rig lives across frames: it smooths toward where it should be, and a pose
+        // recomputed from scratch every frame could not.
+        ffa::render::CameraRig rig;
+        rig.framing() = opts.framing;
+        rig.set_mode(opts.camera_mode);
+        rig.nudge(opts.camera_yaw, 0.0f, 0.0f);
+        std::uint64_t last_solve_ns = 0;
+
         bool live_ready = false;
         if (have_syms && live_view.bind(syms, err) && world_rom.load(roms.base.data, err)) {
             constexpr int kW = 1280, kH = 960;
             if (live.init(nullptr, kW, kH, err)) {
                 live_ready = true;
+                win.set_key_hook([&](int scancode) {
+                    switch (scancode) {
+                        case SDL_SCANCODE_C: rig.cycle_mode(); break;
+                        case SDL_SCANCODE_0:
+                            rig.reset();
+                            lucent::info("render", "camera reset");
+                            break;
+                        default: break;
+                    }
+                });
                 win.set_alt_view([&](int& w, int& h) -> std::span<const std::uint32_t> {
+                    // Turning, tilting and zooming are HELD keys, so they are read as state and
+                    // scaled by the frame's own length rather than counted as events — otherwise
+                    // the turn rate is the key-repeat rate, which is a setting of the desktop.
+                    const std::uint64_t now = SDL_GetTicksNS();
+                    const float dt = last_solve_ns == 0
+                                         ? 0.0f
+                                         : static_cast<float>(now - last_solve_ns) * 1e-9f;
+                    last_solve_ns = now;
+                    const bool* keys = SDL_GetKeyboardState(nullptr);
+                    // Clamped: a frame that took a long time (a save state load, a hitch) must not
+                    // spin the camera round in one step.
+                    const float step = std::min(dt, 0.1f);
+                    const float turn = 110.0f * step, tilt = 60.0f * step, zoom = 8.0f * step;
+                    rig.nudge((keys[SDL_SCANCODE_Q] ? turn : 0.0f) -
+                                  (keys[SDL_SCANCODE_E] ? turn : 0.0f),
+                              (keys[SDL_SCANCODE_R] ? tilt : 0.0f) -
+                                  (keys[SDL_SCANCODE_F] ? tilt : 0.0f),
+                              (keys[SDL_SCANCODE_MINUS] ? zoom : 0.0f) -
+                                  (keys[SDL_SCANCODE_EQUALS] ? zoom : 0.0f));
                     if (shapes.reload_if_changed()) {
                         lucent::info("render", "placement table reloaded — {} entries",
                                      shapes.entry_count());
@@ -1311,14 +1400,15 @@ int main(int argc, char** argv) {
                         lucent::info("render", "art assets reloaded — {} resolved",
                                      assets.resolved());
                     }
-                    const Scene scene = build_scene(machine, live_view, world_rom, shapes, assets,
-                                                    opts.look);
+                    const Scene scene =
+                        build_scene(machine, live_view, world_rom, shapes, assets, opts.look,
+                                    rig.mode() == ffa::render::CameraMode::kFirst);
                     if (scene.mesh.vertices.empty()) return {};
                     live.set_mesh(scene.mesh, scene.tile_atlas, scene.palette_rgb);
                     live.set_sprites(scene.sprites, scene.atlas, scene.obj_palette_rgb);
                     live.set_art(scene.mesh, assets.pixels(), assets.width(), assets.height());
                     std::string e;
-                    if (!live.render(opts.camera, opts.look, opts.grade, e)) return {};
+                    if (!live.render(rig.solve(scene.rig, dt), opts.look, opts.grade, e)) return {};
                     w = live.width();
                     h = live.height();
                     return live.pixels();

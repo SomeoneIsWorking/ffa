@@ -19,6 +19,9 @@ Statuses (the core axis — real RE vs jumped-ahead hack):
   hack          a shortcut standing in for absent RE -- DEBT. Must be removed and
                 replaced with the real mechanism (no-hacks / no-fallbacks hard rule).
   blocked       cannot start: a dependency's RE isn't done (usually COMPUTED, not stored)
+  authored      NOT reverse engineering and never can be: the information does not exist in the
+                target, so the step is a hand-made judgement (placement, look, framing). Marked
+                this way so it is never mistaken for RE and never counted as debt either.
   todo          not started
   skip-by-design deliberately not implemented (e.g. Bink startup movies)
 
@@ -54,10 +57,11 @@ STATUS_EMOJI = {
     "hack": "⛔",
     "todo": "⬜",
     "skip-by-design": "➖",
+    "authored": "✍",
     "blocked": "⏸",  # computed
 }
 # Statuses that count as "the RE this step depends on is done enough to build on".
-SATISFIED = {"re-verified", "re-partial", "skip-by-design"}
+SATISFIED = {"re-verified", "re-partial", "skip-by-design", "authored"}
 FIELDS = ["status", "area", "deps", "evidence", "where", "gap", "notes"]
 VALID_STATUS = set(STATUS_EMOJI) - {"blocked"}
 
@@ -85,7 +89,8 @@ overrides any internal trace.
 unless the fallback IS intended behavior of the real target being reproduced.
 
 Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
-⛔ hack (debt, must remove) · ⬜ todo · ➖ skip-by-design · ⏸ blocked (computed).
+⛔ hack (debt, must remove) · ✍ authored (a judgement, not RE) · ⬜ todo ·
+➖ skip-by-design · ⏸ blocked (computed).
 
 <!-- Machine-edited by tools/re_frontier.py add/set. Format: `## <area>` sections;
      each entry is `### <id> — <title>` followed by `- <field>: <value>` lines. -->
@@ -304,7 +309,8 @@ def cmd_stats(entries, order, args):
         counts[eff] = counts.get(eff, 0) + 1
     total = len(order)
     print(f"{total} step(s) tracked:")
-    for st in ["re-verified", "re-partial", "in-progress", "blocked", "todo", "hack", "skip-by-design"]:
+    for st in ["re-verified", "re-partial", "in-progress", "blocked", "todo", "hack",
+               "authored", "skip-by-design"]:
         if counts.get(st):
             print(f"  {emoji(st)} {st:<14} {counts[st]}")
 

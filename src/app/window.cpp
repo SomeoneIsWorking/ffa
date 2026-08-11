@@ -161,6 +161,10 @@ void Window::run(gb::Machine& machine, const InputLog* replay, const FrameHook& 
     lucent::info("app",
                  "hotkeys: TAB switch view (2D / diorama) · F5 save state · F9 load state · "
                  "F2 screenshot · P pause · Esc quit");
+    if (key_hook_)
+        lucent::info("app",
+                     "camera (diorama view): C cycle room/follow/first-person · Q/E turn · "
+                     "R/F tilt · -/= zoom · 0 reset");
     if (replay) lucent::info("app", "REPLAYING an input log — the keyboard does not drive the game");
 
     bool running = true;
@@ -210,6 +214,7 @@ void Window::run(gb::Machine& machine, const InputLog* replay, const FrameHook& 
                         lucent::info("app", "{}", paused_ ? "paused" : "resumed");
                         break;
                     default:
+                        if (key_hook_) key_hook_(static_cast<int>(ev.key.scancode));
                         break;
                 }
             }

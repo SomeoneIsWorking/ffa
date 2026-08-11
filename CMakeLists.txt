@@ -97,9 +97,14 @@ add_library(ffa_world STATIC
 target_include_directories(ffa_world PUBLIC src)
 target_link_libraries(ffa_world PUBLIC ffa_core)
 
-add_library(ffa_render STATIC src/render/diorama.cpp)
+add_library(ffa_render STATIC
+    src/render/diorama.cpp
+    src/render/camera_rig.cpp
+)
 target_include_directories(ffa_render PUBLIC src ${SHADER_DIR})
-target_link_libraries(ffa_render PUBLIC ffa_world SDL3::SDL3)
+# ffa_game for the camera rig: it turns the game's own facing byte into a camera yaw, and reading
+# that meaning from the state view is better than a second copy of the bit values living in here.
+target_link_libraries(ffa_render PUBLIC ffa_world ffa_game SDL3::SDL3)
 add_dependencies(ffa_render shaders)
 
 # ── app: the interactive shell ─────────────────────────────────────────────────────────────────
@@ -130,6 +135,10 @@ add_test(NAME game COMMAND ffa_game_tests)
 add_executable(ffa_world_tests tests/world_tests.cpp)
 target_link_libraries(ffa_world_tests PRIVATE ffa_world)
 add_test(NAME world COMMAND ffa_world_tests)
+
+add_executable(ffa_render_tests tests/render_tests.cpp)
+target_link_libraries(ffa_render_tests PRIVATE ffa_render)
+add_test(NAME render COMMAND ffa_render_tests)
 
 add_executable(ffa_app_tests tests/app_tests.cpp)
 target_link_libraries(ffa_app_tests PRIVATE ffa_app)

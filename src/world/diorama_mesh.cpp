@@ -664,8 +664,8 @@ RoomMesh build_room_mesh(std::span<const std::uint8_t> room_tiles,
     return mesh;
 }
 
-SpriteBatch build_sprite_batch(std::span<const std::uint8_t> oam, bool tall,
-                               bool contact_shadows) {
+SpriteBatch build_sprite_batch(std::span<const std::uint8_t> oam, bool tall, bool contact_shadows,
+                               const PlayerLocate* player) {
     SpriteBatch batch;
     if (oam.size() < 160) {
         lucent::error("world", "OAM is {} bytes, expected 160 — no sprites built", oam.size());
@@ -717,6 +717,34 @@ SpriteBatch build_sprite_batch(std::span<const std::uint8_t> oam, bool tall,
         }
     }
 
+    // Which group is the player, decided BEFORE anything is emitted so the group can be left out
+    // entirely rather than drawn and then hidden. The rule is the one the OAM cross-check already
+    // uses: OAM is biased by (+8, +16) from an entity's stored position, and a match within 16 px
+    // is a match. Nothing within 16 px means NO match — the nearest group is not adopted, because
+    // an unrelated character adopted as the player aims the camera at the wrong thing and looks
+    // like a camera bug rather than a matching failure.
+    int player_group = -1, player_match = -1;
+    if (player) {
+        int best = 1000;
+        for (std::size_t k = 0; k < visible.size(); ++k) {
+            const int d = std::abs(visible[k].x - 8 - player->screen_x) +
+                          std::abs(visible[k].y - 16 - player->screen_y);
+            if (d < best) {
+                best = d;
+                player_group = group[k];
+            }
+        }
+        if (best > 16) {
+            lucent::warn("world",
+                         "no character matches the player at ({},{}) — nearest OAM entry is {} px "
+                         "away across {} visible entr(ies) in {} group(s)",
+                         player->screen_x, player->screen_y, best, visible.size(), group_count);
+            player_group = -1;
+        } else {
+            player_match = best;
+        }
+    }
+
     // Contact shadows go in their own list so every one of them is drawn before any character:
     // they are blended, and a character already in the depth buffer would stop the blend.
     std::vector<SpriteVertex> shadows;
@@ -738,6 +766,16 @@ SpriteBatch build_sprite_batch(std::span<const std::uint8_t> oam, bool tall,
         const float wx = anchor_px / 16.0f;
         const float wz = max_y / 16.0f;
         ++batch.characters;
+
+        if (id == player_group) {
+            batch.player_found = true;
+            batch.player_x = wx;
+            batch.player_z = wz;
+            batch.player_match_px = player_match;
+            // Its shadow goes too: a shadow with nothing above it is a smudge on the floor that
+            // follows you around.
+            if (player->hide) continue;
+        }
 
         // Touching in screen space is a heuristic, and its failure mode is MERGING: two characters
         // standing shoulder to shoulder abut exactly as one character's own sprites do, and would
@@ -828,6 +866,14 @@ SpriteBatch build_sprite_batch(std::span<const std::uint8_t> oam, bool tall,
         lucent::info("world",
                      "sprites: {} quads from {} visible OAM entries, grouped into {} character(s)",
                      batch.quads, batch.oam_entries_seen, batch.characters);
+        if (player) {
+            if (batch.player_found)
+                lucent::debug("render", "  player is the character at ({:.2f}, {:.2f}), matched {} px{}",
+                              batch.player_x, batch.player_z, batch.player_match_px,
+                              player->hide ? ", hidden for first person" : "");
+            else
+                lucent::debug("render", "  the player was asked for and not found among them");
+        }
     }
     return batch;
 }

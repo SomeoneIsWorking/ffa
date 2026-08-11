@@ -54,6 +54,15 @@ class Window {
     using ViewHook = std::function<std::span<const std::uint32_t>(int& w, int& h)>;
     void set_alt_view(ViewHook hook) { alt_view_ = std::move(hook); }
 
+    // A key press the window itself does not handle, offered to the owner. The int is an
+    // SDL_Scancode, kept as an int so this header does not drag SDL in.
+    //
+    // Anything bound here must NOT be a game button: TAB was once both "switch view" and Select,
+    // so every view change also pressed Select in the game. The window's own hotkeys are tried
+    // first, so this cannot shadow them either.
+    using KeyHook = std::function<void(int scancode)>;
+    void set_key_hook(KeyHook hook) { key_hook_ = std::move(hook); }
+
     // Runs until the user quits. `replay`, when non-null, drives the buttons instead of the
     // keyboard, so a recorded session reproduces exactly.
     void run(gb::Machine& machine, const InputLog* replay, const FrameHook& on_frame = {});
@@ -75,6 +84,7 @@ class Window {
     int screenshot_index_ = 0;
     bool paused_ = false;
     ViewHook alt_view_;
+    KeyHook key_hook_;
     bool showing_alt_ = false;
     SDL_Texture* alt_texture_ = nullptr;
     int alt_w_ = 0, alt_h_ = 0;

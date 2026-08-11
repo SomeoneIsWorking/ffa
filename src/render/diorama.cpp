@@ -55,18 +55,12 @@ void mat_mul(const float a[16], const float b[16], float out[16]) {
     std::memcpy(out, t, sizeof(t));
 }
 
-// Right-handed look-at, column-major.
-void mat_look_at(const float eye[3], const float at[3], float out[16]) {
-    float f[3] = {at[0] - eye[0], at[1] - eye[1], at[2] - eye[2]};
-    const float fl = std::sqrt(f[0] * f[0] + f[1] * f[1] + f[2] * f[2]);
-    for (float& v : f) v /= fl;
-    const float up[3] = {0, 1, 0};
-    float s[3] = {f[1] * up[2] - f[2] * up[1], f[2] * up[0] - f[0] * up[2],
-                  f[0] * up[1] - f[1] * up[0]};
-    const float sl = std::sqrt(s[0] * s[0] + s[1] * s[1] + s[2] * s[2]);
-    for (float& v : s) v /= sl;
-    const float u[3] = {s[1] * f[2] - s[2] * f[1], s[2] * f[0] - s[0] * f[2],
-                        s[0] * f[1] - s[1] * f[0]};
+// Right-handed look-at, column-major, from a basis that has already been resolved.
+void mat_look_at(const CameraBasis& b, float out[16]) {
+    const float* eye = b.eye;
+    const float* f = b.forward;
+    const float* s = b.right;
+    const float* u = b.up;
     mat_identity(out);
     out[0] = s[0];  out[4] = s[1];  out[8] = s[2];
     out[1] = u[0];  out[5] = u[1];  out[9] = u[2];
@@ -94,6 +88,42 @@ void mat_perspective(float fov_deg, float aspect, float znear, float zfar, float
 }
 
 }  // namespace
+
+CameraBasis camera_basis(const Camera& camera) {
+    const float pitch = camera.pitch_degrees * 3.14159265f / 180.0f;
+    const float yaw = camera.yaw_degrees * 3.14159265f / 180.0f;
+    CameraBasis b{};
+    // The orbit direction from the target out to the eye. At yaw 0 this is +z, which is where the
+    // room camera has always sat and what "facing the camera" means everywhere else in the port.
+    const float orbit[3] = {std::cos(pitch) * std::sin(yaw), std::sin(pitch),
+                            std::cos(pitch) * std::cos(yaw)};
+    // distance 0 is first person: the eye IS the target, and the same pitch and yaw then say which
+    // way it looks instead of where it stands. ONE formula for both — a separate first-person
+    // branch is how two definitions of the same two angles drift apart.
+    b.eye[0] = camera.target_x + orbit[0] * camera.distance;
+    b.eye[1] = camera.target_y + orbit[1] * camera.distance;
+    b.eye[2] = camera.target_z + orbit[2] * camera.distance;
+    for (int i = 0; i < 3; ++i) b.forward[i] = -orbit[i];
+
+    // Right comes from the YAW ALONE, and up is then right x forward. Crossing forward with (0,1,0)
+    // instead says the same thing at every pitch except straight down, where it is the ZERO vector:
+    // the divisions that followed produced NaN and the whole frame — geometry and sprites — came
+    // out blank. That was not a corner case, because --camera 90,... is the documented way to
+    // compare the diorama against the game's own top-down picture. Yaw-derived, there is no
+    // degenerate direction at all, and looking straight down puts north at the top of the screen.
+    //
+    // A character stands upright, so its billboard turns about the world's y axis only: this same
+    // horizontal right is what the sprite shader offsets along. (It must not be pulled out of
+    // view_proj either — those rows carry the projection scale as well as the basis, which is what
+    // made the first sprites lie flat instead of standing up.)
+    b.right[0] = std::cos(yaw);
+    b.right[1] = 0.0f;
+    b.right[2] = -std::sin(yaw);
+    b.up[0] = b.right[1] * b.forward[2] - b.right[2] * b.forward[1];
+    b.up[1] = b.right[2] * b.forward[0] - b.right[0] * b.forward[2];
+    b.up[2] = b.right[0] * b.forward[1] - b.right[1] * b.forward[0];
+    return b;
+}
 
 Diorama::~Diorama() {
     if (!device_) return;
@@ -647,24 +677,11 @@ bool Diorama::render(const Camera& camera, const Look& look, const Grade& grade,
         return false;
     }
 
-    const float pitch = camera.pitch_degrees * 3.14159265f / 180.0f;
-    const float eye[3] = {camera.target_x,
-                          std::sin(pitch) * camera.distance,
-                          camera.target_z + std::cos(pitch) * camera.distance};
-    const float at[3] = {camera.target_x, 0.0f, camera.target_z};
+    const CameraBasis basis = camera_basis(camera);
+    const float* right = basis.right;
 
     float view[16], proj[16];
-    mat_look_at(eye, at, view);
-
-    // The camera's right vector, for billboarding. Taken from the eye/target directly rather than
-    // pulled out of view_proj, whose rows carry the projection scale as well as the basis — that
-    // mix is what made the first sprites lie flat instead of standing up.
-    float fwd[3] = {at[0] - eye[0], at[1] - eye[1], at[2] - eye[2]};
-    const float fl = std::sqrt(fwd[0] * fwd[0] + fwd[1] * fwd[1] + fwd[2] * fwd[2]);
-    for (float& v : fwd) v /= fl;
-    float right[3] = {fwd[1] * 0.0f - fwd[2] * 1.0f, 0.0f, fwd[0] * 1.0f - fwd[1] * 0.0f};
-    const float rl = std::sqrt(right[0] * right[0] + right[1] * right[1] + right[2] * right[2]);
-    for (float& v : right) v /= rl;
+    mat_look_at(basis, view);
     mat_perspective(camera.fov_degrees, static_cast<float>(width_) / static_cast<float>(height_),
                     0.1f, 100.0f, proj);
 
