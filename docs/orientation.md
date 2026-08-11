@@ -22,6 +22,11 @@ python3 tools/info.py brief <words>
                      ▼
                StateView::sample()          src/game/state.cpp
                      │  Snapshot: room (map, x, y, 80 metatiles), 20 entity slots, player stats
+                     │
+                     ├──► src/probe/   observation only: room_harvest (coverage DB),
+                     │                 session_checks (OAM cross-check, autopilot),
+                     │                 collision_check (is the reimplemented rule right?),
+                     │                 trace_points (--trace, guest registers, read-only)
                      ▼
                build_scene()                src/main.cpp  ← THE SEAM. Everything meets here.
                      │  · BG tilemap + CGB attributes ─► CellArt  (art, palette, bank, flips)
@@ -60,11 +65,25 @@ Two things follow from this shape and are worth holding onto:
 | A ROM routine reimplemented in C++ | `src/hooks/overrides.cpp` — add it to `routines()`, then `--override <sym>=verify` |
 | CLI flags, headless paths, the live loop wiring | `src/main.cpp` |
 | Keys and the window | `src/app/window.cpp` |
+| Finding and loading the diorama's assets | `src/app/scene_assets.{h,cpp}` — ROM tables, shape table, art, models, in one place |
+| Recording rooms for the coverage DB | `src/probe/room_harvest.{h,cpp}` — what `tools/coverage.py` reads back |
+| Checks that run beside a session | `src/probe/session_checks.{h,cpp}` — the OAM cross-check, the autopilot |
+| Does a reimplemented rule match the game? | `src/probe/collision_check.{h,cpp}`, `scripts/check-collision.sh` |
+| Watching guest registers at an address | `src/probe/trace_points.{h,cpp}` — `--trace <sym\|$hex>`, read-only |
 
-`main.cpp` is ~1300 lines and is the only place that knows about everything. Its landmarks:
-`parse_args()`, `build_scene()`, `report_tuning()` (`--tune`), the headless `--diorama` block, and
-at the very end the live loop, where `win.set_alt_view(...)` takes a lambda that rebuilds the scene
-and renders it each frame.
+`main.cpp` is ~1540 lines. It used to be the only place that knew about everything; the pieces that
+are EVIDENCE rather than plumbing have moved to `src/probe/`, and asset loading to
+`src/app/scene_assets` (it was duplicated verbatim between the headless and windowed paths). What
+remains in `main.cpp`: `parse_args()`, `build_scene()` — still the seam — `report_tuning()`
+(`--tune`), the headless `--diorama` block, and at the very end the live loop, where
+`win.set_alt_view(...)` takes a lambda that rebuilds the scene and renders it each frame.
+
+**`src/probe/` is read-only, and that is the rule of the directory.** Everything in it observes:
+`trace_points` reads registers in SameBoy's execution callback, which fires *after* the opcode's
+`cycle_read`, so it costs the guest nothing and claim C023 does not apply to it. Anything that
+needs to CHANGE guest state belongs in `src/hooks/`, not here. Note that `--trace`, `--override`
+and the collision oracle all want the one execution callback, so they refuse to run together
+rather than letting one silently win.
 
 ## Conventions you will otherwise re-derive
 
@@ -220,6 +239,20 @@ as unauthored on every render — that is by design, not a bug to chase.
   than guessing, and every state probe filters on settled frames for the same reason.
 - **The DX patch edits metatile tables** (bank 08). Collision analysis must use the base ROM.
 - **IPS expansion pads `$00`, not `$ff`** — the other way silently corrupts a growing patch.
+- **A verifier that reconstructs the guest's inputs will lie to you, convincingly.** The collision
+  probe inferred which frames were tile tests from the player's position delta, and on one fixture
+  it counted nine "agreements" on frames where the game made no collision call at all — real
+  arithmetic about events that never happened. The cure was to stop reconstructing: hook the
+  routine, take the guest's own registers as the inputs and the flag the caller branches on as the
+  answer. Prefer asking the guest over modelling it, and treat a green gate whose inputs you
+  computed yourself as unproven (instrument I006, claim C027).
+- **`ldh A,[C]` hides an I/O read from grep.** Enumerating rLY reads by searching for the symbol
+  finds five sites and misses `$1e0e`, which reaches `$ff44` through the C register — and misses
+  six rSTAT polling loops entirely. Any "these are all the accesses" claim must enumerate the
+  indirect forms and trace each C (claim C026).
+- **A fit that plateaus below 100% with close rivals is a wrong MODEL, not a noisy measurement.**
+  7135 samples were spent fitting a coordinate origin that was documented in the disassembly's own
+  header comment; the real gap was a rule branch the model had no term for (issue #29).
 - **Never fabricate a vertical face.** A top-down metatile contains no picture of an object's side;
   extrusion with stretched art or a palette gradient was built twice and is a recorded dead end.
   Voxels work because every face samples the pixel's *own* texel, so nothing is invented.
