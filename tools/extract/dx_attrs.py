@@ -1,0 +1,176 @@
+#!/usr/bin/env python3
+"""Predict the DX per-cell CGB palette from the ROM, and check it against what the game drew.
+
+    tools/extract/dx_attrs.py --image scratch/raw/dx-image.gb \
+        --vram scratch/raw/vram.bin --wram scratch/raw/wram.bin --scroll 0,0
+    tools/extract/dx_attrs.py --selftest
+
+WHY THIS EXISTS. The diorama takes each cell's palette from the LIVE BG tilemap, which is correct
+and which is also why rendering a room in colour requires standing in it. The base ROM is DMG-only
+and has no CGB attributes at all, so the assignment is added by the DX patch and appears in no
+disassembly. This is the reimplementation of it, and the gate that says the reimplementation still
+agrees with the game.
+
+THE MECHANISM, reverse engineered from DX bank $12 at $4040 (the routine that writes the attribute
+map; found with `--watch $9c22`, read with `FFA_BANK=12 FFA_IMAGE=dx scripts/ghidra-decomp.sh`):
+
+    attr(cell) = image[ bank $12 ][ (([$DC00] + $41) << 8 | [$DA00 + tile(cell)]) - $4000 ]
+
+so a cell's palette is a function of its TILE INDEX alone, through two indirections:
+
+    $DA00 + tile   a 256-byte WRAM table, tile -> an offset within a page
+    [$DC00] + $41  the page, i.e. which of bank $12's tables this scene uses
+
+WHAT IT DOES NOT ANSWER. $DA00 and $DC00 are WRAM, written by the room loader, so this still needs
+a running machine — it moves the dependency from "the tilemap the PPU drew" to "two tables the
+loader filled", which is one step, not the whole way. Deriving those two from the map number and
+room coordinates is what would let a room be coloured without visiting it.
+
+WHAT IT STRUCTURALLY CANNOT SEE. Only the 20x16 tiles of the ROOM, taken from the scroll position.
+Outside that the window/HUD is drawn by the same routine's other branch, which fixes the attribute
+at 7 regardless of tile, so counting those cells would mix two mechanisms and inflate or deflate
+the score depending on how much HUD happened to be on screen. The room is the denominator.
+"""
+from __future__ import annotations
+
+import argparse
+import pathlib
+import sys
+
+BANK = 0x12          # measured: of the image's 64 banks, exactly one satisfies every pair
+DA_TABLE = 0xDA00    # tile -> page offset
+DC_SELECT = 0xDC00   # scene -> which page of bank $12
+PAGE_BIAS = 0x41
+ROOM_W, ROOM_H = 20, 16   # tiles, i.e. 10x8 metatiles
+
+
+def wram_d000(wram: bytes, addr: int, svbk: int = 1) -> int:
+    """A byte from the switchable $D000-$DFFF window.
+
+    GB_DIRECT_ACCESS_RAM hands back all eight banks end to end, so the bank has to be chosen here.
+    Bank 1 is the power-on mapping and the one the game uses; passing anything else is for proving
+    that the choice matters rather than for normal use."""
+    if not 0xD000 <= addr <= 0xDFFF:
+        raise ValueError(f"${addr:04x} is not in the switchable window")
+    off = svbk * 0x1000 + (addr - 0xD000)
+    if off >= len(wram):
+        raise ValueError(f"WRAM dump is {len(wram)} bytes, too short for bank {svbk}")
+    return wram[off]
+
+
+def predict(image: bytes, tile: int, da: list[int], select: int):
+    """The attribute this tile should be drawn with, or None if the lookup leaves the ROM window."""
+    addr = (((select + PAGE_BIAS) & 0xFF) << 8) | da[tile]
+    if not 0x4000 <= addr < 0x8000:
+        return None
+    off = BANK * 0x4000 + (addr - 0x4000)
+    return image[off] if off < len(image) else None
+
+
+def compare(image: bytes, vram: bytes, wram: bytes, scx: int, scy: int, svbk: int = 1):
+    """Returns (hits, total, misses) over the ROOM's cells only."""
+    if len(vram) < 0x4000:
+        raise ValueError(f"VRAM dump is {len(vram)} bytes; both banks (16384) are needed — bank 1 "
+                         f"holds the attributes and is the whole point")
+    tiles, attrs = vram[0x1800:0x1C00], vram[0x3800:0x3C00]
+    da = [wram_d000(wram, DA_TABLE + i, svbk) for i in range(256)]
+    select = wram_d000(wram, DC_SELECT, svbk)
+    tx0, ty0 = scx // 8, scy // 8
+    hits, misses = 0, []
+    for y in range(ROOM_H):
+        for x in range(ROOM_W):
+            i = ((ty0 + y) & 31) * 32 + ((tx0 + x) & 31)
+            got, want = predict(image, tiles[i], da, select), attrs[i]
+            if got == want:
+                hits += 1
+            elif len(misses) < 8:
+                misses.append((x, y, tiles[i], want, got))
+            else:
+                misses.append(None)
+    total = ROOM_W * ROOM_H
+    return hits, total, [m for m in misses if m], select
+
+
+def selftest() -> int:
+    """Prove the check can say YES and can say NO, on synthetic data with no ROM involved.
+
+    A comparison that only ever agrees is the failure mode here: it would certify the mechanism
+    every time, including after the mechanism changed. So the negative case is constructed and
+    must be REPORTED as a miss."""
+    fails = []
+    # A tiny fake image: bank $12's page $46 holds attribute (tile & 7) at offset `tile`.
+    image = bytearray(BANK * 0x4000 + 0x4000)
+    for t in range(256):
+        image[BANK * 0x4000 + (0x4600 - 0x4000) + t] = t & 7
+    vram = bytearray(0x4000)
+    wram = bytearray(0x8000)
+    for i in range(256):
+        wram[0x1000 + (DA_TABLE - 0xD000) + i] = i          # identity tile -> offset
+    wram[0x1000 + (DC_SELECT - 0xD000)] = 0x46 - PAGE_BIAS  # select page $46
+    for y in range(ROOM_H):
+        for x in range(ROOM_W):
+            i = y * 32 + x
+            tile = (y * ROOM_W + x) & 0xFF
+            vram[0x1800 + i] = tile
+            vram[0x3800 + i] = tile & 7                      # what the mechanism would draw
+
+    hits, total, misses, _ = compare(bytes(image), bytes(vram), bytes(wram), 0, 0)
+    if hits != total:
+        fails.append(f"POSITIVE case scored {hits}/{total} — the check cannot confirm a scene it "
+                     f"was handed agreeing data for")
+
+    # Negative: one cell drawn with the wrong palette must be caught.
+    vram[0x3800 + 5 * 32 + 3] ^= 0x04
+    hits2, total2, misses2, _ = compare(bytes(image), bytes(vram), bytes(wram), 0, 0)
+    if hits2 != total2 - 1 or not misses2:
+        fails.append(f"NEGATIVE case scored {hits2}/{total2} with {len(misses2)} miss(es) — one "
+                     f"corrupted cell was NOT reported, so a disagreeing scene would pass")
+
+    for f in fails:
+        print(f"SELFTEST FAIL  {f}", file=sys.stderr)
+    print(f"selftest: positive {hits}/{total}, negative {hits2}/{total2} with "
+          f"{len(misses2)} reported miss(es) ({2 - len(fails)}/2 assertions passed)")
+    return 1 if fails else 0
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description=__doc__,
+                                 formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--image", help="the DX-patched image (./build/ffa --dx --dump-image ...)")
+    ap.add_argument("--vram", help="16 KiB VRAM dump (--dump-vram)")
+    ap.add_argument("--wram", help="32 KiB WRAM dump (--dump-wram)")
+    ap.add_argument("--scroll", default="0,0", help="SCX,SCY of the frame those dumps came from")
+    ap.add_argument("--svbk", type=int, default=1)
+    ap.add_argument("--selftest", action="store_true")
+    args = ap.parse_args()
+    if args.selftest:
+        return selftest()
+
+    missing = [n for n in ("image", "vram", "wram") if not getattr(args, n)]
+    if missing:
+        print(f"error: --{' --'.join(missing)} required (or --selftest). COMPARED NOTHING.",
+              file=sys.stderr)
+        return 2
+    for n in ("image", "vram", "wram"):
+        if not pathlib.Path(getattr(args, n)).is_file():
+            print(f"error: no file at {getattr(args, n)}. COMPARED NOTHING.", file=sys.stderr)
+            return 2
+
+    scx, scy = (int(v, 0) for v in args.scroll.split(","))
+    hits, total, misses, select = compare(pathlib.Path(args.image).read_bytes(),
+                                          pathlib.Path(args.vram).read_bytes(),
+                                          pathlib.Path(args.wram).read_bytes(),
+                                          scx, scy, args.svbk)
+    print(f"[$DC00]=${select:02x} -> bank ${BANK:02x} page ${(select + PAGE_BIAS) & 0xFF:02x}00; "
+          f"{hits}/{total} room cell(s) predicted from the ROM")
+    if misses:
+        print(f"  {len(misses)} disagreement(s), first few (x, y, tile, drawn, predicted):")
+        for m in misses[:8]:
+            print(f"    ({m[0]:2},{m[1]:2}) tile ${m[2]:02x}  drawn {m[3]}  predicted {m[4]}")
+        return 1
+    print("  the ROM reproduces every cell the game drew in this room")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

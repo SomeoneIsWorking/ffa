@@ -65,3 +65,33 @@ right WRAM bank, compare against the $9800 map, and only then write it up as a c
   imported at the address its bank is MAPPED at. It says plainly that a non-base-bank-0 target has
   no symbols applied, so no name in that output is mistaken for the disassembly's.
 - traces and watches print `bank:PC`.
+
+### Note (2026-08-12)
+CONFIRMED, and the hypothesis above was right about the shape and wrong about nothing important.
+
+    attr(cell) = image[bank $12][ ((([$DC00] + $41) << 8) | [$DA00 + tile(cell)]) - $4000 ]
+
+Claim C034, instrument I009 (tools/extract/dx_attrs.py, --selftest).
+
+How each part was pinned rather than assumed:
+
+  the bank    of the image's 64 banks, exactly ONE ($12) satisfies all 42 (tile,attr) pairs of
+              the first scene. Not read off the writer's own bank and hoped for.
+  per tile    inside the ROOM, tile -> attr has ZERO conflicts over 42 distinct tiles in 320
+              cells. Over the whole 32x32 map it has 288 conflicts — all of them outside the
+              room, where the same routine's other branch fixes the attribute at 7. That is why
+              the earlier "all attrs are 7" reading was mine and not the game's.
+  not per     a flat metatile-indexed byte table was searched for across all 1048320 candidate
+  metatile    offsets of the image: found NOWHERE. Metatile -> attr does happen to be conflict
+              free within one room (14 distinct metatiles, 75 of 80 cells with a uniform 2x2),
+              which is exactly the kind of coincidence that would have become a wrong claim
+              without the search.
+  two scenes  dx.state room (10,9) scroll (0,0), [$DC00]=$05 page $46 -> 320/320; room (6,5)
+              scroll (136,128), [$DC00]=$01 page $42 -> 320/320. Different selector, different
+              page, same formula.
+
+WHAT IS STILL MISSING FOR "RENDER A ROOM WITHOUT VISITING IT". $DA00 and $DC00 are WRAM, filled by
+the room loader, so this moves the dependency from "the tilemap the PPU drew" to "two tables the
+loader filled" — one step, not the whole way. The next RE step is where the loader gets them from:
+if [$DC00] is a function of (map, room) and $DA00 of the map's tileset, both come out of the ROM
+and the visit requirement is gone. `--watch $dc00` on a room transition is the measurement.
