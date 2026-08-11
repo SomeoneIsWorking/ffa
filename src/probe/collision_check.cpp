@@ -75,15 +75,61 @@ bool CollisionCheck::install_oracle(gb::Machine& machine, const gb::SymbolTable&
     const std::uint16_t addr = *entry;
     const std::uint16_t id_addr = *objid;
     tally_.oracle_on = true;
+    // The verdict sites: each of the four movement call sites does `call Z,
+    // checkObjectTileCollisions` and then immediately branches on Z, so the flag at these
+    // addresses IS the game's answer for the call that just returned.
+    static constexpr std::uint16_t kVerdict[] = {0x0720, 0x0755, 0x078d, 0x07c4};
+
     machine.on_execute([this, &machine, addr, id_addr](std::uint16_t pc, std::uint8_t) {
-        if (pc != addr) return false;
-        // Only the player's own call. wObjectIDCopy is written at bank00:$069b, before the
-        // movement dispatch, so it names the object whose move is being tested.
-        if (machine.peek(id_addr) != game::kPlayerSlot) return false;
-        const auto r = machine.registers();
-        oracle_de_.emplace_back(static_cast<std::uint8_t>(r.de >> 8),
-                                static_cast<std::uint8_t>(r.de & 0xFF));
-        return false;   // observe only
+        if (pc == addr) {
+            // Only the player's own call. wObjectIDCopy is written at bank00:$069b, before the
+            // movement dispatch, so it names the object whose move is being tested.
+            if (machine.peek(id_addr) != game::kPlayerSlot) return false;
+            const auto r = machine.registers();
+            // Everything the rule needs is in the guest's registers right here: A is the object's
+            // collision byte, HL the ANDed attribute word, D and E the final tile coordinates. So
+            // the rule can be evaluated on the game's OWN inputs — no position delta, no frame
+            // selection, no reconstruction to be wrong about.
+            pending_ = Pending{static_cast<std::uint8_t>(r.af >> 8), r.hl,
+                               static_cast<std::uint8_t>(r.de >> 8),
+                               static_cast<std::uint8_t>(r.de & 0xFF)};
+            have_pending_ = true;
+            oracle_de_.emplace_back(pending_.d, pending_.e);
+            return false;
+        }
+        for (std::uint16_t v : kVerdict) {
+            if (pc != v) continue;
+            // checkObjectTileCollisions can return via noCollision ($1909) without ever reaching
+            // checkTileCollision, so a verdict with nothing pending is not this rule's business.
+            if (!have_pending_) return false;
+            have_pending_ = false;
+            const bool z = (machine.registers().af & 0x80) != 0;   // Z = collision, per the ROM
+            const auto want = z ? world::Passability::kBlocked : world::Passability::kPassable;
+            const auto got = world::tile_collision(pending_.mode, pending_.attr, pending_.d,
+                                                   pending_.e);
+            ++tally_.exact_calls;
+            if (got == world::Passability::kDoorDependent) {
+                ++tally_.exact_unanswerable;
+            } else if (got == want) {
+                ++tally_.exact_agreed;
+            } else {
+                ++tally_.exact_disagreed;
+                lucent::warn("probe",
+                             "EXACT DISAGREE @${:04x}: mode={} attr=${:04x} D={} E={} — the game "
+                             "said {}, the rule says {}",
+                             v, pending_.mode & world::kModeMask, pending_.attr, pending_.d,
+                             pending_.e, z ? "BLOCKED" : "passable",
+                             got == world::Passability::kBlocked ? "BLOCKED" : "passable");
+            }
+            const auto cls = world::land_class(pending_.attr);
+            if ((pending_.mode & world::kModeMask) == 1) {
+                if (cls == world::LandClass::kHalfParity) ++tally_.exact_half_parity;
+                else if (cls == world::LandClass::kOpen) ++tally_.exact_open;
+                else ++tally_.exact_door;
+            }
+            return false;
+        }
+        return false;
     });
     return true;
 }
@@ -93,6 +139,13 @@ void CollisionCheck::observe(const game::Snapshot& s) {
     // Drained EVERY frame, including ones this probe skips. A call the game made on a frame the
     // probe declined to predict is still a fact about the coordinate model, and letting those
     // accumulate silently would flatter the match rate.
+    // A capture whose verdict site is never reached must NOT pair with the next frame's verdict:
+    // that would invent a disagreement out of two unrelated events. Staleness is bounded to one
+    // frame here, and the drop is counted so it cannot hide.
+    if (have_pending_) {
+        ++tally_.exact_abandoned;
+        have_pending_ = false;
+    }
     std::vector<std::pair<std::uint8_t, std::uint8_t>> calls;
     calls.swap(oracle_de_);
     tally_.oracle_calls += static_cast<int>(calls.size());
@@ -264,6 +317,30 @@ bool CollisionCheck::report() const {
                  t.cls_open, t.cls_half_parity, t.cls_door);
 
     if (t.oracle_on) {
+        // The authoritative verdict first, because everything below it is the weaker check.
+        lucent::info("probe",
+                     "  EXACT (the guest's own inputs and the guest's own answer): {} player "
+                     "call(s) to checkTileCollision — {} agreed, {} DISAGREED, {} unanswerable "
+                     "(door path unread). Land branches reached: {} open, {} half-tile, {} door.",
+                     t.exact_calls, t.exact_agreed, t.exact_disagreed, t.exact_unanswerable,
+                     t.exact_open, t.exact_half_parity, t.exact_door);
+        if (t.exact_abandoned > 0) {
+            lucent::warn("probe",
+                         "  {} capture(s) never reached a verdict site and were dropped rather "
+                         "than paired with a later call — if this is large the pairing is wrong",
+                         t.exact_abandoned);
+        }
+        if (t.exact_calls == 0) {
+            lucent::warn("probe",
+                         "  0 exact call(s): this replay never made the player test a tile, so it "
+                         "is not evidence about the rule in either direction");
+        }
+        if (t.exact_half_parity == 0 && t.exact_calls > 0) {
+            lucent::warn("probe",
+                         "  0 of {} exact call(s) hit a half-tile cell, so the SECOND STAGE "
+                         "(bank00:$1a0b) is still checked by unit tests only",
+                         t.exact_calls);
+        }
         const int denom = t.oracle_calls;
         lucent::info("probe",
                      "  PER-EVENT vs the guest: the game made {} player call(s) to "
@@ -293,33 +370,21 @@ bool CollisionCheck::report() const {
                      "probe computes is the (D,E) the game used");
     }
 
-    if (t.tested == 0) {
-        lucent::error("probe",
-                      "0 moves tested — this run PROVES NOTHING about the collision rule. A pass "
-                      "here would be vacuous, so it is a failure.");
-        return false;
-    }
-    // The whole point of the second stage is the half-tile branch. A run that only ever walked
-    // through $30 cells has tested the rule the port ALREADY had, and saying otherwise would be
-    // the exact overstatement this rewrite exists to undo.
-    if (t.cls_half_parity == 0) {
-        lucent::warn("probe",
-                     "  0 of {} tested moves touched a half-tile cell, so the SECOND STAGE "
-                     "(bank00:$1a0b) is untested by this run — it verifies the first stage only. "
-                     "Walk somewhere with $10/$20 terrain to exercise it.",
-                     t.tested);
-    }
-    // A run whose predictions never coincided with a real call has verified nothing, however
-    // many "agreements" it counted. This is the vacuous pass in its most convincing disguise:
-    // the numbers look like evidence and are arithmetic about frames the game never tested.
-    if (t.oracle_on && t.oracle_calls == 0 && t.tested > 0) {
-        return false;
-    }
+    // THE DELTA PATH NO LONGER DECIDES ANYTHING. Its frame selection is unsound — it counted nine
+    // "agreements" on a fixture where the game made no player call at all — so its agreements are
+    // not evidence and its disagreements are only a hint. The exact check above asks the same
+    // question of the guest instead of reconstructing it, and that is what the gate turns on.
     if (t.disagreed > 0) {
+        lucent::warn("probe",
+                     "  {} disagreement(s) from the untrusted DELTA path — a hint about where to "
+                     "look, not a result",
+                     t.disagreed);
+    }
+    if (t.oracle_on && t.exact_disagreed > 0) {
         lucent::error("probe",
-                      "{} move(s) the rule forbids and the game made anyway — the transcription in "
-                      "src/world/collision.cpp is WRONG, or the coordinate chain is",
-                      t.disagreed);
+                      "{} call(s) where the rule disagreed with the game on the game's OWN inputs. "
+                      "This is not a reconstruction error — src/world/collision.cpp is wrong.",
+                      t.exact_disagreed);
         return false;
     }
     return true;

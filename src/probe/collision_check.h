@@ -99,6 +99,14 @@ struct CollisionTally {
     int oracle_mispredicted = 0;// ... where it predicted a DIFFERENT (D,E)
     int oracle_unpredicted = 0; // ... where the probe predicted nothing at all
     int predicted_no_call = 0;  // the probe predicted a test the game never made
+
+    // THE AUTHORITATIVE CHECK. Evaluated on the guest's OWN inputs at checkTileCollision — its A,
+    // HL, D and E — against the guest's OWN answer, the Z flag the call site branches on. No
+    // position delta, no reconstructed coordinate, no frame selection, so none of the things that
+    // made the counters above untrustworthy can affect these.
+    int exact_calls = 0, exact_agreed = 0, exact_disagreed = 0, exact_unanswerable = 0;
+    int exact_open = 0, exact_half_parity = 0, exact_door = 0;
+    int exact_abandoned = 0;    // captured at $190f but no verdict site followed in that frame
 };
 
 class CollisionCheck {
@@ -127,6 +135,9 @@ class CollisionCheck {
     CollisionTally tally_{};
     // Filled by the hook during a frame, drained by the next observe().
     std::vector<std::pair<std::uint8_t, std::uint8_t>> oracle_de_;
+    struct Pending { std::uint8_t mode; std::uint16_t attr; std::uint8_t d, e; };
+    Pending pending_{};
+    bool have_pending_ = false;
 };
 
 }  // namespace ffa::probe

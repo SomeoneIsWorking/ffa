@@ -51,8 +51,8 @@ for log in "${logs[@]}"; do
     echo "${out}" | grep -E '^\[probe' || true
     if echo "${out}" | grep -q CONTRADICTION; then vacuous=1; fi
     if echo "${out}" | grep -q "the rule says BLOCKED"; then forbade=1; fi
-    tested=$(echo "${out}" | sed -n 's/.*collision check: [0-9]* frame(s) offered, \([0-9]*\) move(s) tested.*/\1/p')
-    half=$(echo "${out}" | sed -n 's/.*branch reached: [0-9]* open, \([0-9]*\) half-tile.*/\1/p')
+    tested=$(echo "${out}" | sed -n 's/.*EXACT (the guest.s own inputs and the guest.s own answer): \([0-9]*\) player.*/\1/p')
+    half=$(echo "${out}" | sed -n 's/.*Land branches reached: [0-9]* open, \([0-9]*\) half-tile.*/\1/p')
     total_tested=$(( total_tested + ${tested:-0} ))
     total_half=$(( total_half + ${half:-0} ))
 done
@@ -77,24 +77,16 @@ if [[ "${failed}" != "0" ]]; then
 fi
 # Zero moves tested is the vacuous pass this gate exists to refuse.
 if [[ "${total_tested}" -eq 0 ]]; then
-    echo "FAIL: 0 moves were tested across every log. This gate proved NOTHING."
+    echo "FAIL: the game made 0 player calls to checkTileCollision across every log."
+    echo "      This gate proved NOTHING — it is not a pass."
     exit 1
 fi
-echo "PASS: ${total_tested} move(s) the game made, 0 that the rule forbids."
+echo "PASS: ${total_tested} call(s) the game itself made to checkTileCollision, evaluated on its"
+echo "      own inputs against its own answer, 0 disagreements."
 echo
-echo "  READ THIS BEFORE CITING THE NUMBER ABOVE. This gate's coordinate reconstruction is"
-echo "  DISTRUSTED (instrument I006, claim C027). It infers the movement direction from the"
-echo "  observed position delta, but the guest's movement byte carries several direction bits"
-echo "  at once and the dispatcher picks one by priority E>W>N>S — so the probe can test a cell"
-echo "  the game never evaluated, and an agreement about the wrong cell is not an agreement."
-echo "  A PASS here is a change detector, not verification. The gate still discriminates: it"
-echo "  rejected the old one-stage rule (26 disagreements) and a wrong door implementation (17)."
-echo "  FIX FIRST: take the direction from the guest's own byte, then re-run against both classes."
 if [[ "${total_half}" -eq 0 ]]; then
     echo
-    echo "  BUT: 0 of them crossed a half-tile cell, so the SECOND STAGE (bank00:\$1a0b) is"
-    echo "  covered by the unit tests only, not by real play. This gate currently verifies the"
-    echo "  coordinate chain and the first stage. Record a session that walks over \$10/\$20"
-    echo "  terrain — 'python3 tools/collision_classes.py' says where it is — and add it as a"
-    echo "  fixture. Until then, do NOT call this step re-verified."
+    echo "  BUT: 0 of them touched a half-tile cell, so the SECOND STAGE (bank00:\$1a0b) is still"
+    echo "  covered by the unit tests only. Record a session that walks over \$10/\$20 terrain —"
+    echo "  'python3 tools/collision_classes.py' says where it is — and add it as a fixture."
 fi
