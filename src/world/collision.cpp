@@ -94,6 +94,15 @@ bool door_location(const DoorContext& door, std::uint8_t d_mt, std::uint8_t e_mt
         c = static_cast<std::uint8_t>(c >> 1);
         if (carry) c = 0x08;                        // $23aa the mask wraps rather than reaching 0
     }
+    // NOT FOUND. Eight iterations of 8 -> 4 -> 2 -> 1 -> 8 land back on $08 exactly, so a miss
+    // always leaves C=$08, and that is what the hardware hands back.
+    //
+    // NO CURRENT CALLER CAN OBSERVE IT — checked by mutation, which is why this note exists rather
+    // than a claim that it matters. In $199c the second lookup either overwrites C or misses and
+    // returns blocked without reading it, and the $19d8 branch is only reachable when the first
+    // lookup HIT. Kept because it is what the routine does, and because the moment $199c's shape
+    // changes it stops being unobservable. Do not delete it as dead.
+    c_out = c;
     return false;                                   // $23af xor A / inc A -> Z clear
 }
 
@@ -111,6 +120,29 @@ bool door_status(const DoorContext& door, std::uint8_t d, std::uint8_t e, std::u
                          static_cast<std::uint8_t>(static_cast<std::int8_t>(e) >> 1), c);
 }
 
+// $199c-$19ba — where control lands when the FIRST getDoorStatus says "not a door location".
+//
+// Only reachable on encoding-1 maps, because encoding-0 always returns Z. Unlike the main branch
+// this one looks at the SINGLE metatile under (D, E) rather than the ANDed pair, and runs the
+// ordinary half-tile second stage on it before considering doors at all.
+//
+// A PREDICTION FALLS OUT OF IT, and it is worth stating because it is checkable: a miss leaves C at
+// $08, so `bit 3, C` at $19b8 always fires and this branch always ends at $19ee. Anything that
+// survives to $19bc from here would mean the C model is wrong.
+Passability door_199c(const DoorContext& door, std::uint8_t c, std::uint8_t d, std::uint8_t e) {
+    // $199d-$19a6  getRoomMetaTileAttributes on ONE metatile, then call_00_1a0b. Z = collision.
+    if (land_second_stage(door.metatile_attr(d, e), d, e) == Passability::kBlocked)
+        return Passability::kBlocked;               // $19a6 jr Z,.jr_00_19ee
+
+    // $19a8  inc E, and it survives the push/pop pair at $19a9/$19b1 just as $19d9's does.
+    const std::uint8_t e1 = static_cast<std::uint8_t>(e + 1);
+    // $19ae  a second getDoorStatus; NOT a door location here either means blocked outright.
+    if (!door_status(door, d, e1, c)) return Passability::kBlocked;   // $19b2 jr NZ
+    if (c & 0x04) return Passability::kBlocked;     // $19b4 bit 2,C
+    if (c & 0x08) return Passability::kBlocked;     // $19b8 bit 3,C
+    return door_19bc(door, c, d, e1);               // falls through
+}
+
 // $1991-$1a0a, the branch taken when a land cell's $30 pair is empty. BOTH ENCODINGS.
 //
 // Encoding 0: getDoorStatus returns at its second instruction with Z set and C untouched, so both
@@ -118,10 +150,7 @@ bool door_status(const DoorContext& door, std::uint8_t d, std::uint8_t e, std::u
 // Encoding 1: getDoorStatus looks the METATILE cell up in the door table and REPLACES C with a slot
 // mask, so the same downstream tests read something else entirely (see door_location).
 //
-// WHAT IS STILL NOT TRANSCRIBED: the $199c path. When the FIRST getDoorStatus reports "not a door
-// location", $199a does not jump and control falls into a different branch that tests the single
-// left metatile and can call getDoorStatus a third time. That declines rather than guessing, and it
-// is the whole of the remaining unanswerable set — 8 of 46 door calls on the fixtures.
+// Both exits of the first getDoorStatus are transcribed now: Z takes $19d8 below, NZ takes $199c.
 Passability door_path(const DoorContext& door, std::uint8_t d, std::uint8_t e) {
     if (!door.metatile_attr) return Passability::kDoorDependent;
     if (door.encoding != 0 && !door.rom_byte) return Passability::kDoorDependent;
@@ -131,13 +160,21 @@ Passability door_path(const DoorContext& door, std::uint8_t d, std::uint8_t e) {
     //        report "not a door location", and then $199a does NOT jump — control falls into $199c,
     //        a different path that tests the single LEFT metatile. That path is not transcribed, so
     //        say so rather than answer.
-    if (!door_status(door, d, e, c)) return Passability::kDoorDependent;
+    if (!door_status(door, d, e, c)) return door_199c(door, c, d, e);
 
     // $19d9  inc E — and it sticks, because the pop at $19e2 restores the pushed (already
     //        incremented) DE. Every path below sees E+1.
     const std::uint8_t e1 = static_cast<std::uint8_t>(e + 1);
-    // $19df  second getDoorStatus, on the incremented E. Same two outcomes.
-    if (!door_status(door, d, e1, c)) {
+    // $19df  second getDoorStatus, on the incremented E.
+    //
+    // ITS EFFECT ON C IS THROWN AWAY. $19d8 pushes BC before the call and $19e3 pops it straight
+    // back, so only the Z flag survives — C is still whatever the FIRST lookup left. The $199c
+    // branch has no such push/pop pair and therefore does keep its second lookup's C, which is why
+    // these two otherwise-identical-looking sequences need different handling. Getting this wrong
+    // cost one disagreement on a real call: D=8 E=1 matches slot 2 (mask $02) on the first lookup
+    // and misses on the second, so a shared C fell to $08 and blocked a move the game allowed.
+    std::uint8_t discarded = c;
+    if (!door_status(door, d, e1, discarded)) {
         // $19e6-$19ec: not a door location here, so only bits 0 and 1 of C can rescue it.
         if (c & 0x03) return door_19bc(door, c, d, e1);
         return Passability::kBlocked;               // $19ee

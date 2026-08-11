@@ -367,8 +367,8 @@ bool CollisionCheck::report() const {
         if (door_total > 0) {
             lucent::info("probe",
                          "  DOOR PATH ($1991-$1a0a): {} land call(s) with (attr & $30) == 0 — {} "
-                         "answered ({} agreed, {} DISAGREED), {} declined — the $199c branch, taken when "
-                         "getDoorStatus reports NOT a door location, which is not transcribed",
+                         "answered ({} agreed, {} DISAGREED), {} declined. Every branch is transcribed now, so "
+                         "a NON-ZERO declined count means a path nobody has seen yet",
                          door_total, t.door_answered, t.door_agreed, t.door_disagreed,
                          t.door_declined);
             lucent::info("probe",

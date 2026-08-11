@@ -451,10 +451,11 @@ int main() {
                 return tile_collision(1, 0x0000, d, e, &ctx);
             };
 
-            // A cell in NO record: getDoorStatus says "not a door location", the game falls into
-            // $199c, and that path is not transcribed — so this must DECLINE, not answer.
-            check(enc1(0x00, 4, 5) == ffa::world::Passability::kDoorDependent,
-                  "door enc1: a cell absent from the table declines ($199c is not transcribed)");
+            // A cell in NO record sends the game into $199c, which runs the half-tile stage on the
+            // SINGLE metatile: attr $0008 has neither $10 nor $20, so parity(D & E) decides and
+            // 4 & 5 = 4 is even -> blocked.
+            check(enc1(0x00, 4, 5) == B,
+                  "door enc1: a cell absent from the table falls into $199c, not into a decline");
 
             // D=4,E=5 -> metatile (2,2); the second call uses E+1=6 -> metatile (3,2). Both must be
             // present or the path declines. Slot 0 is mask $08, whose bits 0 and 1 are CLEAR, so
@@ -492,13 +493,15 @@ int main() {
 
             // Matching a record's SECOND pair sets bit 7, which $19bc XORs against D. Slot 3's
             // second pair with an even D must therefore BLOCK where the first pair passed.
-            put(3, 0, 0xEE, 0xEE); put(7, 0, 0xEE, 0xEE);
-            put(3, 0, 2, 2);
-            put(7, 1, 3, 2);   // second PAIR -> bit 7 set
+            // Bit 7 must come from the FIRST lookup, because the second one's C is discarded by the
+            // push/pop at $19d8/$19e3. So put the match on slot 3's SECOND pair.
+            for (auto& b : table) b = 0xEE;
+            put(3, 1, 2, 2);   // first lookup hits a second pair -> C = $01 | $80
+            put(7, 0, 3, 2);   // second lookup must hit, but its C is thrown away
             check(enc1(0x00, 4, 5) == B,
-                  "door enc1: a second-pair match sets bit 7, which flips the $19bc parity");
-            // ... and with an ODD D the same bit 7 passes instead, so it is the XOR that decides
-            // and not simply "bit 7 blocks". D=5 -> metatile row 2, so the table still matches.
+                  "door enc1: a FIRST-lookup second-pair match sets bit 7 and $19bc's parity blocks");
+            // ... and with an ODD D the same bit 7 passes, so it is the XOR that decides rather
+            // than bit 7 blocking outright. D=5 is still metatile row 2, so the table still hits.
             check(enc1(0x00, 5, 5) == P,
                   "door enc1: bit 7 XORs against D — odd D passes where even D blocked");
 
@@ -514,8 +517,73 @@ int main() {
             for (auto& b : table) b = 0xEE;
             put(3, 0, /*x=*/2, /*y=*/3);
             put(7, 0, /*x=*/2, /*y=*/4);
-            check(enc1(0x00, 4, 7) == ffa::world::Passability::kDoorDependent,
+            // A transposed entry does not match, so this drops into $199c and blocks on the
+            // single-metatile parity — a different answer from the P above, which is what makes
+            // the key order observable.
+            check(enc1(0x00, 4, 7) == B,
                   "door enc1: a transposed table entry does NOT match — proves the key order");
+
+            // ── $199c: the branch taken when the FIRST lookup misses ──────────────────────────
+            //
+            // Two things distinguish it and both are easy to get backwards. It runs the ordinary
+            // half-tile stage on the SINGLE metatile first, and its second getDoorStatus KEEPS its
+            // effect on C — where the $19d8 branch pushes BC around the call and throws it away.
+            for (auto& b : table) b = 0xEE;
+            // First lookup misses (nothing at metatile (2,2)); the single-metatile stage must run.
+            // attr $0030 is open at every quadrant, so it passes and the branch continues.
+            ctx.metatile_attr = [&](int d, int e) -> std::uint16_t {
+                consulted_d = d; consulted_e = e;
+                return 0x0030;
+            };
+            check(enc1(0x00, 4, 5) == B,
+                  "door $199c: first lookup misses, second misses too -> C is $08, bit 3 blocks");
+
+            // Now let the SECOND lookup hit slot 3 (mask $01). Its C survives here, so bits 2 and 3
+            // are clear and control reaches $19bc. If C were discarded as it is on the other
+            // branch, the miss value $08 would block instead.
+            put(3, 0, /*x=*/3, /*y=*/2);
+            ctx.metatile_attr = [&](int d, int e) -> std::uint16_t {
+                consulted_d = d; consulted_e = e;
+                return 0x0038;   // $30 open for the half-tile stage, $08 set for the door verdict
+            };
+            check(enc1(0x00, 4, 5) == P && consulted_e == 7,
+                  std::format("door $199c: the second lookup's C SURVIVES here, saw E={}",
+                              consulted_e));
+
+            // The half-tile stage must run BEFORE the door tests, and the only way to see that is a
+            // case where it blocks while the door test would have passed. attr $0008 has neither
+            // $10 nor $20, so parity(D & E) decides and 4 & 5 = 4 is even -> blocked; but bit 3 is
+            // set, so if the stage were skipped the door verdict would say passable.
+            for (auto& b : table) b = 0xEE;
+            put(3, 0, /*x=*/3, /*y=*/2);            // second lookup hits, so only the stage blocks
+            ctx.metatile_attr = [&](int, int) -> std::uint16_t { return 0x0008; };
+            check(enc1(0x00, 4, 5) == B,
+                  "door $199c: the half-tile stage runs FIRST and can block a door that would pass");
+
+            // attr $0038 passes the half-tile stage ($10 and $20 both set) and has $08 for the door
+            // verdict, so from here the C bits alone decide. Slot 1 is mask $04 and slot 0 is $08 —
+            // the two the branch rejects at $19b4 and $19b8.
+            ctx.metatile_attr = [&](int d, int e) -> std::uint16_t {
+                consulted_d = d; consulted_e = e;
+                return 0x0038;
+            };
+            for (auto& b : table) b = 0xEE;
+            put(1, 0, 3, 2);
+            check(enc1(0x00, 4, 5) == B, "door $199c: bit 2 of C (slot mask $04) blocks at $19b4");
+            for (auto& b : table) b = 0xEE;
+            put(0, 0, 3, 2);
+            check(enc1(0x00, 4, 5) == B, "door $199c: bit 3 of C (slot mask $08) blocks at $19b8");
+            for (auto& b : table) b = 0xEE;
+            put(2, 0, 3, 2);                        // mask $02: neither bit set, so it continues
+            check(enc1(0x00, 4, 5) == P,
+                  "door $199c: mask $02 clears both tests and reaches $19bc");
+
+            // BOTH lookups miss. C must be the $08 the loop leaves behind, NOT the caller's
+            // direction bits — bit 3 then blocks. Passing dir_flags=$01 makes the difference
+            // visible: keeping the caller's C would clear both tests and pass.
+            for (auto& b : table) b = 0xEE;
+            check(enc1(0x01, 4, 5) == B,
+                  "door $199c: a missed lookup leaves C=$08, not the caller's direction bits");
 
             ctx.rom_byte = nullptr;
             ctx.dir_flags = 0;
