@@ -111,3 +111,30 @@ once per room ENTRY and held for the visit. The flag's help text and --stop-on-m
 message now say plainly that the seed barely varies --explore, instead of recommending it.
 
 STILL OPEN: only 4 distinct rooms in 20000 frames — the explorer now moves freely but circles.
+
+### Note (2026-08-12)
+The remaining 4-room ceiling is REACHABILITY, not scoring — and there is a measurement that says so.
+
+After the START fix the explorer moves freely (120000 frames from dx.state: 75535 steps, 78 room
+changes, 15% frozen) and still sees only 4 distinct rooms, on maps $00 and $07.
+
+The obvious suspect was the planner's goal score: a doorway to an unvisited room scores 4 and every
+other doorway scores 2, so once the pocket's neighbours have all been entered the scores go flat
+and there is no gradient pointing outward. That was tested by replacing the binary
+`visited_rooms_.count()` with a per-room visit COUNT and grading the score by it (100 unvisited,
+90 - 10*visits, floored at 20), which gives a gradient inside explored territory.
+
+RESULT: BIT-IDENTICAL. 4 distinct rooms, 14 room changes, 12512 steps on 20000 frames, exactly as
+before. A scoring change that alters no decision means the ranking is never consulted with more
+than one candidate — the pocket's other exits are not being REJECTED by the score, they are not
+reaching the planner as candidates at all. Reverted rather than kept, because an inert change
+carrying a confident comment is worse than no change.
+
+Where to look next, in order:
+  1. `can_step` / the doorway heuristic may call the pocket's real exits unwalkable. The edge audit
+     already prints how many outward steps each rule allows per room; compare that against the
+     exits the map actually has.
+  2. The plausible-doorway filter in plan() only treats edge cells at ce 8..11 / cd 6..9 as goals.
+     An exit outside that band can never become a goal.
+  3. Some exits may need something the explorer cannot do (an item, a pit it keeps falling into —
+     "AAAA fell.." was the dialog it sat in).
