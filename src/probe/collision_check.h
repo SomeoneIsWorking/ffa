@@ -15,13 +15,21 @@
 // on, so the D/E computed below can name a cell the game never evaluated. The trace confirms it:
 // the game never evaluates the (D=0, E=14) this probe attributed to the failing map $01 moves.
 //
-// A PASS FROM THIS IS A CHANGE DETECTOR, NOT VERIFICATION — an agreement about the wrong cell is
-// not an agreement. It still discriminates, which is why it is kept: it rejected the old one-stage
-// rule with 26 disagreements and a wrong door implementation with 17, both correctly localised.
+// FIXED, MEASURABLY BUT NOT COMPLETELY (2026-08-11). The heading now comes from the guest's own
+// movement byte with the dispatcher's priority applied, and the improvement is measured rather
+// than asserted: dumping every coordinate this probe claims the game evaluated and comparing it
+// against a guest trace of $190f gives 124 of 141 distinct (D,E) pairs present in the set the game
+// really evaluated. Before the fix, the coordinates behind the failing moves were absent entirely.
 //
-// THE FIX: read the direction from the guest's own movement byte and apply the dispatcher's
-// priority order, instead of deriving it from `dx`/`dy` below. Then re-run against both classes
-// and re-trust I006. Do this before any further work on the door path.
+// SEVENTEEN ARE STILL OUTSIDE THAT SET, so this stays DISTRUSTED (instrument I006). Note also that
+// set containment is necessary, not sufficient: the traced set includes every object, not just the
+// player, so a probe coordinate can be "present" because an enemy happened to use it. A per-event
+// comparison is the honest next check.
+//
+// A PASS FROM THIS IS THEREFORE STILL A CHANGE DETECTOR, NOT VERIFICATION. It does discriminate,
+// which is why it is kept: the old one-stage rule fails it with 21 disagreements and exit 1 while
+// the transcribed rule passes with 0. Reproduce the coordinate check with
+// FFA_LUCENT_DEBUG=probe (the `tested D=.. E=..` lines) against `--trace '$190f'`.
 //
 // ── the test, and why it is one-directional on purpose ─────────────────────────────────────────
 //
@@ -62,7 +70,10 @@ struct CollisionTally {
     int skipped_room_change = 0; // the room changed between the two samples
     int skipped_unaligned = 0;   // (x|y) & 7 != 0: the game did not run the check either
     int skipped_still = 0;       // aligned but did not move: no evidence, see the header
-    int skipped_diagonal = 0;    // moved on both axes at once; no single call site describes it
+    // The dispatcher's chosen heading did not match the axis the sprite moved on, so
+    // something other than this call moved it. Not evidence either way — but a LARGE
+    // number here means the heading model is wrong again and the gate should be doubted.
+    int skipped_heading_mismatch = 0;
 
     int tested = 0;              // moves the rule was asked about
     int agreed = 0;              // rule said passable, the game moved

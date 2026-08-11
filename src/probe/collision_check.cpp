@@ -6,6 +6,9 @@
 #include <span>
 
 namespace ffa::probe {
+
+enum class Heading : std::uint8_t { kEast, kWest, kNorth, kSouth };
+
 namespace {
 
 // getRoomMetaTileAttributes (bank00:$16af) clamps before it divides, and the clamp is SIGNED-ish:
@@ -83,22 +86,44 @@ void CollisionCheck::observe(const game::Snapshot& s) {
         ++tally_.skipped_still;
         return;
     }
-    if (dx != 0 && dy != 0) {
-        // Each of the four call sites adjusts ONE axis ($0719 inc D, $074e inc E, $0786 dec E,
-        // $07bd dec D). A frame that moved on both is either two calls or a warp, and guessing
-        // which would be inventing the very thing under test.
-        ++tally_.skipped_diagonal;
+
+    // THE HEADING COMES FROM THE GUEST'S OWN BYTE, NOT FROM THE POSITION DELTA. This probe used to
+    // infer it from dx/dy, which is wrong and made it test cells the game never evaluated: the
+    // movement byte carries SEVERAL direction bits at once (0, 2, 6, 8, 10, 12, 14 and 129/132/136
+    // observed at $1991 — 12 is north AND south) and the dispatcher at bank00:$06fc picks exactly
+    // one by priority. Transcribed in its own order, including the fall-through: `bit 0,C -> .east
+    // / bit 1,C -> .west / bit 2,C -> .north / else .south`, so a byte with NO direction bits set
+    // still means south.
+    const std::uint8_t dir = a.facing();
+    const Heading heading = (dir & 0x01) ? Heading::kEast
+                          : (dir & 0x02) ? Heading::kWest
+                          : (dir & 0x04) ? Heading::kNorth
+                                         : Heading::kSouth;
+
+    // The dispatcher's heading and the axis the sprite actually moved on should agree. When they
+    // do not, the frame is not evidence about the tile rule — something other than this call moved
+    // the object (a script, knockback, a second call) — and counting it either way would be an
+    // invented result. It is counted separately instead, because a large number here would mean
+    // the heading model is still wrong and the whole gate should be doubted again.
+    const bool consistent = (heading == Heading::kEast  && dx > 0 && dy == 0) ||
+                            (heading == Heading::kWest  && dx < 0 && dy == 0) ||
+                            (heading == Heading::kNorth && dy < 0 && dx == 0) ||
+                            (heading == Heading::kSouth && dy > 0 && dx == 0);
+    if (!consistent) {
+        ++tally_.skipped_heading_mismatch;
         return;
     }
 
     // getObjectPositionAndCollisionInfo (bank00:$0678).
     std::uint8_t d = static_cast<std::uint8_t>((a.y >> 3) - 2);
     std::uint8_t e = static_cast<std::uint8_t>((a.x >> 3) - 1);
-    // The direction-specific adjustment at the call site, chosen by the axis that actually moved.
-    if (dy > 0) d = static_cast<std::uint8_t>(d + 1);        // .south $0719
-    else if (dy < 0) d = static_cast<std::uint8_t>(d - 1);   // .north $07bd
-    else if (dx > 0) e = static_cast<std::uint8_t>(e + 1);   // .east  $074e
-    else e = static_cast<std::uint8_t>(e - 1);               // .west  $0786
+    // The adjustment made at the call site the dispatcher chose.
+    switch (heading) {
+        case Heading::kSouth: d = static_cast<std::uint8_t>(d + 1); break;   // $0719 inc D
+        case Heading::kNorth: d = static_cast<std::uint8_t>(d - 1); break;   // $07bd dec D
+        case Heading::kEast:  e = static_cast<std::uint8_t>(e + 1); break;   // $074e inc E
+        case Heading::kWest:  e = static_cast<std::uint8_t>(e - 1); break;   // $0786 dec E
+    }
     // checkObjectTileCollisions ($18c0).
     d = static_cast<std::uint8_t>(d + 1);
 
@@ -119,6 +144,9 @@ void CollisionCheck::observe(const game::Snapshot& s) {
         case world::LandClass::kDoorDependent: ++tally_.cls_door; break;
     }
 
+    // Every coordinate this probe claims the game evaluated, so it can be CHECKED against a
+    // guest trace of $190f rather than trusted. See scripts/check-collision.sh --verify-coords.
+    lucent::debug("probe", "tested D={} E={} mode={}", d, e, a.collision & world::kModeMask);
     ++tally_.tested;
     switch (world::tile_collision(a.collision, attr, d, e)) {
         case world::Passability::kPassable:
@@ -154,9 +182,9 @@ bool CollisionCheck::report() const {
                  t.frames, t.tested, t.agreed, t.disagreed, t.door_dependent);
     lucent::info("probe",
                  "  not evidence: {} unsettled, {} room change, {} not 8px-aligned (the game did "
-                 "not run the check either), {} did not move, {} diagonal",
+                 "not run the check either), {} did not move, {} moved on an axis the dispatcher did not choose",
                  t.skipped_unsettled, t.skipped_room_change, t.skipped_unaligned, t.skipped_still,
-                 t.skipped_diagonal);
+                 t.skipped_heading_mismatch);
     lucent::info("probe", "  branch reached: {} open, {} half-tile, {} door-dependent",
                  t.cls_open, t.cls_half_parity, t.cls_door);
 
