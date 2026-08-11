@@ -1195,7 +1195,12 @@ int main(int argc, char** argv) {
     // run that stood in the target map for 400 frames without the camera ever settling are the same
     // sentence otherwise, and they call for opposite fixes.
     int stop_frame = -1, stop_map_frames = 0;
+    bool stop_on_map_failed = false;
     std::map<std::uint8_t, int> maps_seen;
+    // Distinct ROOMS, because "map $00 x30000" is equally true of a run that combed the whole
+    // overworld and of one that spent 30000 frames stuck against a rock. The first 30000-frame hunt
+    // reported the former wording for the latter fact and sent me looking for a better seed.
+    std::set<std::uint32_t> rooms_seen;
 
     if (frames > 0) {
         for (int i = 0; i < frames; ++i) {
@@ -1232,6 +1237,8 @@ int main(int argc, char** argv) {
             if (opts.stop_on_map >= 0) {
                 const auto s = trace_view.sample(machine);
                 ++maps_seen[s.room.map];
+                rooms_seen.insert((static_cast<std::uint32_t>(s.room.map) << 16) |
+                                  (static_cast<std::uint32_t>(s.room.x) << 8) | s.room.y);
                 if (s.room.map == opts.stop_on_map) {
                     ++stop_map_frames;
                     // DRAWABLE, not merely "on the right map". The diorama textures itself from the
@@ -1269,10 +1276,17 @@ int main(int argc, char** argv) {
             line.add("NEVER stopped: map ${:02x} was not drawable in {} frame(s). ",
                      opts.stop_on_map, frames);
             if (stop_map_frames == 0) {
-                line.add("The run never entered it at all. Maps it did visit:");
-                for (const auto& [m, n] : maps_seen) line.add(" ${:02x}x{}", m, n);
-                line.add(" — a route problem, not a timing one: try another --wander-seed, more "
-                         "--frames, or a starting state closer to it.");
+                line.add("The run never entered it at all. It stood in {} distinct room(s) "
+                         "across these maps:", rooms_seen.size());
+                for (const auto& [m, n] : maps_seen) line.add(" ${:02x}x{}f", m, n);
+                if (rooms_seen.size() <= 2) {
+                    line.add(" — that is STUCK, not unlucky: it barely left where it started, so "
+                             "another --wander-seed or more --frames will not help. Look at the "
+                             "explorer's own stats below.");
+                } else {
+                    line.add(" — a route problem, not a timing one: try another --wander-seed, "
+                             "more --frames, or a starting state closer to it.");
+                }
             } else {
                 line.add("It WAS there for {} frame(s), but never in normal play with a "
                          "tile-aligned scroll — a timing problem, not a route one: the run left "
@@ -1280,9 +1294,12 @@ int main(int argc, char** argv) {
                          stop_map_frames);
             }
             line.flush(lucent::Level::Error, "gb");
-            // Non-zero BEFORE --save-state runs, so a failed hunt cannot park a state on the wrong
-            // map and have it be reused for weeks as if it were the right one.
-            return 1;
+            // NOT an early return. Returning here skipped the harvest write and every report in
+            // finish() — including the explorer's own stats, which say whether it was exploring or
+            // stuck — so the one run that needed evidence produced none. The exit code is carried
+            // to finish() instead, and only --save-state is suppressed, so a failed hunt cannot
+            // park a state on the wrong map and have it reused for weeks as the right one.
+            stop_on_map_failed = true;
         }
 
         if (opts.dump_state) {
@@ -1317,7 +1334,10 @@ int main(int argc, char** argv) {
         }
         lucent::info("gb", "battery save written to {}", opts.save_sav.string());
     }
-    if (opts.headless && !opts.save_state.empty()) {
+    if (opts.headless && !opts.save_state.empty() && stop_on_map_failed) {
+        lucent::warn("gb", "NOT writing {} — --stop-on-map never fired, so this state is not on "
+                           "the map that was asked for", opts.save_state.string());
+    } else if (opts.headless && !opts.save_state.empty()) {
         if (!machine.save_state(opts.save_state, err)) {
             lucent::error("gb", "{}", err);
             return 1;
@@ -1527,7 +1547,7 @@ int main(int argc, char** argv) {
         return code;
     };
 
-    if (opts.headless) return finish(0);
+    if (opts.headless) return finish(stop_on_map_failed ? 1 : 0);
 
     if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMEPAD)) {
         lucent::error("boot", "SDL_Init failed: {}", SDL_GetError());

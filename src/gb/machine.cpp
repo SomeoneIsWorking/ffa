@@ -2,6 +2,8 @@
 
 #include <algorithm>
 #include <format>
+#include <string>
+#include <string_view>
 
 extern "C" {
 #include "Core/gb.h"
@@ -52,6 +54,24 @@ std::uint8_t read_callback(GB_gameboy_t* gb, std::uint16_t addr, std::uint8_t da
     return data;
 }
 
+// SameBoy's own diagnostics. Without a callback the core writes them to stdout with no prefix,
+// which is both outside lucent and easy to lose in a run's output — and one of those lines is the
+// only place a failed save-state load is reported at all (see load_state).
+std::string g_core_log;          // what the core said since the last clear
+bool g_core_log_capture = false; // while true, hold the lines instead of only printing them
+
+void log_callback(GB_gameboy_t*, const char* text, GB_log_attributes_t) {
+    if (!text) return;
+    std::string_view line(text);
+    while (!line.empty() && (line.back() == '\n' || line.back() == '\r')) line.remove_suffix(1);
+    if (line.empty()) return;
+    if (g_core_log_capture) {
+        if (!g_core_log.empty()) g_core_log += " / ";
+        g_core_log += line;
+    }
+    lucent::debug("gb", "core: {}", line);
+}
+
 }  // namespace
 
 void Machine::Deleter::operator()(GB_gameboy_s* gb) const {
@@ -70,6 +90,7 @@ Machine::Machine(Model model)
     GB_init(gb, model == Model::kCgb ? GB_MODEL_CGB_E : GB_MODEL_DMG_B);
     GB_set_user_data(gb, this);
     GB_set_rgb_encode_callback(gb, rgb_encode);
+    GB_set_log_callback(gb, log_callback);
     GB_set_pixels_output(gb, pixels_.get());
 
     // SameBoy's core polls an async input callback once per frame, and its DEFAULT implementation
@@ -256,8 +277,25 @@ bool Machine::load_state(const std::filesystem::path& path, std::string& error) 
         error = std::format("no save state at {}", path.string());
         return false;
     }
-    if (GB_load_state(gb_.get(), path.string().c_str()) != 0) {
+    // GB_LOAD_STATE RETURNS 0 ON A REFUSED LOAD. save_state.c:1317 rejects a state whose Game Boy
+    // model, version, VRAM size or MBC RAM size does not match, logs why, and then does
+    // `return errno` — errno being 0, because nothing made a syscall fail. The machine is left
+    // half-written and the frontend is told everything is fine.
+    //
+    // This was not theory: a DMG state loaded into the CGB build reported "loaded save state", ran
+    // 13000 frames on a machine whose wMapNumber was $da, and the only clue was one unprefixed
+    // line on stdout. So the core's own log for the duration of the load IS the return value here.
+    g_core_log.clear();
+    g_core_log_capture = true;
+    const int rc = GB_load_state(gb_.get(), path.string().c_str());
+    g_core_log_capture = false;
+    if (rc != 0) {
         error = std::format("{} is not a save state for this ROM", path.string());
+        return false;
+    }
+    if (!g_core_log.empty()) {
+        error = std::format("{} was REFUSED by the core, which returned success anyway: {}",
+                            path.string(), g_core_log);
         return false;
     }
     lucent::info("gb", "loaded save state {}", path.filename().string());
