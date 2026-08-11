@@ -73,6 +73,15 @@ bool TracePoints::watch(const std::vector<std::string>& specs, const gb::SymbolT
     return true;
 }
 
+namespace {
+// bank:PC, the way the disassembly writes an address. A PC below $4000 is always bank 0; above it
+// the mapped bank is the other half of the address and a line without it names 64 places at once
+// in the DX image.
+std::uint16_t bank_of(const gb::Machine& machine, std::uint16_t pc) {
+    return pc < 0x4000 ? 0 : machine.rom_bank();
+}
+}  // namespace
+
 void TracePoints::install_watch(gb::Machine& machine) {
     if (watches_.empty()) return;
     machine.on_write([this, &machine](std::uint16_t addr, std::uint8_t value) {
@@ -86,10 +95,10 @@ void TracePoints::install_watch(gb::Machine& machine) {
                 // PC has already advanced past the storing instruction, so the write came from
                 // shortly BEFORE this address — enough to find it in the listing.
                 lucent::info("watch",
-                             "{} @${:04x}: ${:02x} -> ${:02x}  by PC~${:04x}  "
+                             "{} @${:04x}: ${:02x} -> ${:02x}  by {:02x}:${:04x}  "
                              "AF=${:04x} BC=${:04x} DE=${:04x} HL=${:04x}",
-                             w.label, addr, w.have_last ? w.last : 0, value, r.pc, r.af, r.bc,
-                             r.de, r.hl);
+                             w.label, addr, w.have_last ? w.last : 0, value,
+                             bank_of(machine, r.pc), r.pc, r.af, r.bc, r.de, r.hl);
                 ++w.printed;
             }
             w.last = value;
@@ -112,9 +121,10 @@ void TracePoints::install(gb::Machine& machine) {
             const bool novel = !st.have_last || !(r == st.last);
             if (st.printed < limit_ || novel) {
                 lucent::info("trace",
-                             "{} @${:04x} #{}  AF=${:04x} BC=${:04x} DE=${:04x} HL=${:04x} "
-                             "SP=${:04x}  (B={:3} C={:3} D={:3} E={:3}) op=${:02x}",
-                             st.pt.label, pc, st.pt.hits, r.af, r.bc, r.de, r.hl, r.sp,
+                             "{} @{:02x}:${:04x} #{}  AF=${:04x} BC=${:04x} DE=${:04x} "
+                             "HL=${:04x} SP=${:04x}  (B={:3} C={:3} D={:3} E={:3}) op=${:02x}",
+                             st.pt.label, bank_of(machine, pc), pc, st.pt.hits, r.af, r.bc, r.de,
+                             r.hl, r.sp,
                              r.bc >> 8, r.bc & 0xFF, r.de >> 8, r.de & 0xFF, opcode);
                 ++st.printed;
             }

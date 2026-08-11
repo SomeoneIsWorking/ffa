@@ -54,6 +54,12 @@ class Machine {
     // by --explore has no other way to write a replayable log of what it pressed.
     std::uint8_t buttons() const { return buttons_; }
 
+    // Which ROM bank is mapped at $4000-$7FFF right now. A 16-bit PC in that window is not an
+    // address in a 1 MiB image — the DX patch has 64 candidate banks for the same PC — so every
+    // trace and watch line that reports a PC there has to report this beside it or it names
+    // nothing findable.
+    std::uint16_t rom_bank() const;
+
     // ── live state ──
     // Direct views into guest memory. Reading these has no side effects on the machine, which is
     // what makes them safe for the renderer to sample mid-frame.

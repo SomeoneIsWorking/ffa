@@ -143,6 +143,17 @@ void Machine::set_button(Button b, bool pressed) {
     GB_set_key_state(gb_.get(), to_gb_key(b), pressed);
 }
 
+std::uint16_t Machine::rom_bank() const {
+    // Through the public accessor, not gb->mbc_rom_bank: the struct is opaque bytes without
+    // GB_INTERNAL, and defining that to read one field would couple this port to SameBoy's
+    // internals for no gain. GB_get_direct_access hands back the same number, already masked to
+    // the image's bank count.
+    std::uint16_t bank = 0;
+    std::size_t size = 0;
+    GB_get_direct_access(const_cast<GB_gameboy_s*>(gb_.get()), GB_DIRECT_ACCESS_ROM, &size, &bank);
+    return bank;
+}
+
 void Machine::on_execute(ExecuteHook hook) {
     execute_hook_ = std::move(hook);
     auto* gb = gb_.get();
