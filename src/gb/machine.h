@@ -114,6 +114,18 @@ class Machine {
     using ExecuteHook = std::function<bool(std::uint16_t pc, std::uint8_t opcode)>;
     void on_execute(ExecuteHook hook);
 
+    // Called before every guest memory WRITE, with the address and the byte about to be stored.
+    // Observation only: the hook cannot cancel the write, because a watchpoint that could change
+    // the run is not a watchpoint. Separate from the execution callback, so a write watch and a
+    // register trace can be active at once.
+    //
+    // This answers a question execution tracing structurally cannot: "who changed this byte".
+    // Issue #37 is the case — every one of the 33 instructions that stores to wMainGameState was
+    // traced and none of them runs, yet the value changes, so the write is indirect and no search
+    // of the disassembly for the symbol will ever find it.
+    using WriteHook = std::function<void(std::uint16_t addr, std::uint8_t value)>;
+    void on_write(WriteHook hook);
+
     // Makes the CPU FETCH `$c9` (ret) at each of these addresses instead of the byte that is really
     // there. The ROM is untouched; only the instruction fetch is answered differently, so the
     // original body is still in memory, still disassembles, and still runs the moment the stub is
@@ -133,6 +145,7 @@ class Machine {
     // Called from SameBoy's C callbacks. Public because a C trampoline cannot be a friend, not
     // because anything above this layer should call them.
     void dispatch_execute(std::uint16_t pc, std::uint8_t opcode);
+    void dispatch_write(std::uint16_t addr, std::uint8_t value);
     std::uint8_t dispatch_read(std::uint16_t addr, std::uint8_t data);
 
  private:
@@ -146,6 +159,7 @@ class Machine {
     std::unique_ptr<GB_gameboy_s, Deleter> gb_;
     std::unique_ptr<std::uint32_t[]> pixels_;
     ExecuteHook execute_hook_;
+    WriteHook write_hook_;
     std::vector<std::uint16_t> ret_stubs_;   // sorted; almost always one or two entries
     std::uint64_t stub_fetches_ = 0;         // fetches answered with $c9
     std::uint64_t stub_data_reads_ = 0;      // reads of the same address that were NOT fetches

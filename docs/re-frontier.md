@@ -47,6 +47,7 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 
 
 
+
 ## foundation
 
 ### rom-provision — Identify and provision the base ROM + DX patch
@@ -104,11 +105,11 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 - notes: 
 
 ### write-watchpoint — Watch a guest address and report who wrote it
-- status: todo
+- status: re-verified
 - deps: symbol-table
-- evidence: 
+- evidence: Built as ffa --watch <sym|$hex> (src/probe/trace_points.cpp, src/gb/machine.cpp on_write). SameBoy's GB_set_write_memory_callback, observation only — the callback always returns true so a write is never prevented. Reports only value CHANGES, with the PC that made them. Validated against both classes: an address that is written prints the transitions ($dfff, 1500 writes, 1 change), an address never written prints an explicit NEVER WRITTEN line, and an unresolvable name is refused naming it rather than silently watching nothing. IT ANSWERED THE QUESTION IT WAS BUILT FOR ON THE FIRST RUN: wMainGameState $00 -> $0f by PC~$485f, i.e. windowMenuStartSpecial (bank02:$4852) — issue #37's writer, after execution tracing had failed to find it.
 - where: src/probe/ (alongside trace_points.cpp); SameBoy exposes GB_set_write_memory_callback in third_party/SameBoy/Core/memory.h
-- gap: Not built. Issue #37 is the case that shows why: every one of the 33 'ld [wMainGameState], A' sites was traced and NONE executes, yet the value changes — so the write is indirect, through a pointer, a literal address, or a block copy, and no amount of grepping the symbol will find it. Execution tracing answers 'was this code reached'; nothing yet answers 'who changed this byte', which is the question that actually comes up. Same shape as claim C026's rLY enumeration, where grepping the register name missed an 'ldh A,[C]'.
+- gap: 
 - notes: Read-only in the same sense as trace_points: a write callback observes, it does not alter the guest. Keep it in src/probe/, which is the directory's rule.
 
 

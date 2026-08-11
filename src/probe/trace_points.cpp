@@ -50,6 +50,54 @@ bool TracePoints::bind(const std::vector<std::string>& specs, const gb::SymbolTa
     return true;
 }
 
+bool TracePoints::watch(const std::vector<std::string>& specs, const gb::SymbolTable& syms,
+                        std::string& error) {
+    watches_.clear();
+    for (const auto& spec : specs) {
+        Watch w;
+        w.label = spec;
+        std::uint16_t addr = 0;
+        if (parse_hex(spec, addr)) {
+            w.addr = addr;
+        } else if (const auto found = syms.address_of(spec)) {
+            w.addr = *found;
+        } else {
+            error = std::format(
+                "--watch: '{}' is neither a symbol in the {}-symbol table nor a $hex address. "
+                "Refusing rather than watching nothing, which would report 'never written'.",
+                spec, syms.size());
+            return false;
+        }
+        watches_.push_back(w);
+    }
+    return true;
+}
+
+void TracePoints::install_watch(gb::Machine& machine) {
+    if (watches_.empty()) return;
+    machine.on_write([this, &machine](std::uint16_t addr, std::uint8_t value) {
+        for (auto& w : watches_) {
+            if (w.addr != addr) continue;
+            ++w.writes;
+            if (w.have_last && w.last == value) continue;   // rewriting the same byte is noise
+            ++w.changes;
+            if (w.printed < limit_) {
+                const auto r = machine.registers();
+                // PC has already advanced past the storing instruction, so the write came from
+                // shortly BEFORE this address — enough to find it in the listing.
+                lucent::info("watch",
+                             "{} @${:04x}: ${:02x} -> ${:02x}  by PC~${:04x}  "
+                             "AF=${:04x} BC=${:04x} DE=${:04x} HL=${:04x}",
+                             w.label, addr, w.have_last ? w.last : 0, value, r.pc, r.af, r.bc,
+                             r.de, r.hl);
+                ++w.printed;
+            }
+            w.last = value;
+            w.have_last = true;
+        }
+    });
+}
+
 void TracePoints::install(gb::Machine& machine) {
     if (points_.empty()) return;
     machine.on_execute([this, &machine](std::uint16_t pc, std::uint8_t opcode) {
@@ -78,6 +126,17 @@ void TracePoints::install(gb::Machine& machine) {
 }
 
 void TracePoints::report() const {
+    for (const auto& w : watches_) {
+        if (w.writes == 0) {
+            lucent::warn("watch",
+                         "{} @${:04x}: NEVER WRITTEN in this run — which is a fact about the run, "
+                         "not about the address",
+                         w.label, w.addr);
+        } else {
+            lucent::info("watch", "{} @${:04x}: {} write(s), {} value change(s), {} shown",
+                         w.label, w.addr, w.writes, w.changes, w.printed);
+        }
+    }
     if (points_.empty()) return;
     for (const auto& st : points_) {
         if (st.pt.hits == 0) {

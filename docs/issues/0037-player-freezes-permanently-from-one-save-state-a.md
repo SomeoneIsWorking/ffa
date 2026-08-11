@@ -47,3 +47,20 @@ CAVEAT ON THE METHOD JUST USED, so it is not over-trusted: `--trace` matches on 
 THE RIGHT TOOL IS A WRITE WATCHPOINT, not more execution tracing. SameBoy exposes GB_set_write_memory_callback (third_party/SameBoy/Core/memory.h), which would report the PC that wrote $c0a0 the moment it changes and end this in one run. That is a small addition to src/probe/, read-only in the same sense trace_points is, and it generalises: "who wrote this address" is a question this project will keep asking.
 
 Until then #37 stands as: the freeze mechanism is understood (mainState $0f gates the player's update off at bank00:$1d20), the trigger is understood (walking into the left map edge at x=0), and only the writer is unidentified.
+
+### Note (2026-08-11)
+CORRECTION — MY PREVIOUS NOTE ON THIS ISSUE WAS WRONG, AND WRONG BECAUSE I HID THE TOOL'S REFUSAL FROM MYSELF.
+
+That note said "every one of the 33 `ld [wMainGameState], A` sites was traced and NONE executes". False. The trace never ran. The command built its arguments as `--trace \$$a` inside an `eval`, so `$4a93` was expanded by the shell as positional parameter `$4` (empty) followed by `a93` — the tool received `--trace a93`. It correctly REFUSED that as neither a symbol nor a $hex address and said so on stderr as `[trace:error]`... and my grep pattern was `^\[trace\] `, with the trailing space, which does not match `[trace:error]`. So the instrument behaved exactly as designed, printed the refusal, and I filtered it out and read the resulting silence as a finding.
+
+Two lessons, and the second is the one worth keeping. First: never build addresses starting with `$` through `eval`. Second, and general: A GREP THAT SELECTS SUCCESS LINES WILL TURN A REFUSAL INTO A NEGATIVE RESULT. The tool's careful "I refuse, here is why" was defeated by the reader, not by the tool. When filtering instrument output, match the channel (`[trace`) not the success form (`[trace] `).
+
+THE ACTUAL ANSWER, from the write watchpoint (`--watch wMainGameState`), in one run:
+
+    wMainGameState @$c0a0: $00 -> $0f  by PC~$485f
+
+$485c is inside `windowMenuStartSpecial` (bank02:$4852), which does `ld A,$0f / ld [wMainGameState],A`. So **mainState $0f is "the START menu is open"**, and bank00:$1d20's `cp A,$00 / ret NZ` gates all player-side per-frame work behind it. The player cannot move while the menu is up. That is the freeze.
+
+The explorer's own unstick was pressing START. It opened the menu, then pressed A inside it. B is now in the rotation to cancel out.
+
+STILL NOT FIXED, and measured rather than assumed: adding B did not change ffa.state (still 171 steps), and REMOVING START made dx.state strictly worse (3905 steps -> 0), so something there needs START. So the menu explains the mechanism and is not the whole trigger — ffa.state freezes before any unstick press fires. Next: `--watch` the player's own object bytes ($c240-$c24f) across the freeze to see what stops changing first, which is the same trick that worked here.

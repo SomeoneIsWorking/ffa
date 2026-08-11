@@ -157,7 +157,13 @@ void Explorer::step(gb::Machine& machine, const game::Snapshot& s) {
     const auto& p = s.player_entity();
     for (int i = 0; i < 4; ++i) machine.set_button(button_for(i), false);
     machine.set_button(gb::Button::kA, false);
-    machine.set_button(gb::Button::kStart, false);
+    machine.set_button(gb::Button::kB, false);
+    // B IS IN THE ROTATION BECAUSE START CAN TRAP THE EXPLORER. START opens
+    // windowMenuStartSpecial (bank02:$4852), which sets wMainGameState to $0f, and bank00:$1d20
+    // gates all player-side per-frame work behind that being $00 — so while the menu is up the
+    // player cannot move at all. B cancels. START stays in the rotation because removing it made
+    // one save state strictly worse (dx.state went from 3905 steps to 0), so something there needs
+    // it; the fix is to have a way OUT, not to ban the way in.
 
     // NOT onscreen(): that requires x < 160, and 160 is exactly where the player STANDS while
     // stepping through the right-hand doorway. Using it here made the explorer walk to the edge,
@@ -176,8 +182,9 @@ void Explorer::step(gb::Machine& machine, const game::Snapshot& s) {
         if (!in_world) {
             ++off_frames_;
             if (off_frames_ > 30) {
-                const int phase = (off_frames_ / 8) % 8;
+                const int phase = (off_frames_ / 8) % 6;
                 if (phase == 0) machine.set_button(gb::Button::kA, true);
+                else if (phase == 2) machine.set_button(gb::Button::kB, true);
                 else if (phase == 4) machine.set_button(gb::Button::kStart, true);
                 if (off_frames_ % 8 == 0) ++stats_.unstick_presses;
             }
@@ -229,8 +236,9 @@ void Explorer::step(gb::Machine& machine, const game::Snapshot& s) {
     // `still_` and not `since_move_`: the stuck detector resets since_move_ every 24 frames,
     // so it could never reach this threshold and the unstick never fired.
     if (still_ > 90) {
-        const int phase = (still_ / 8) % 8;
+        const int phase = (still_ / 8) % 6;
         if (phase == 0) machine.set_button(gb::Button::kA, true);
+        else if (phase == 2) machine.set_button(gb::Button::kB, true);
         else if (phase == 4) machine.set_button(gb::Button::kStart, true);
         if (still_ % 8 == 0) ++stats_.unstick_presses;
     }

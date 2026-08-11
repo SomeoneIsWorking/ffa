@@ -42,6 +42,11 @@ void execute_callback(GB_gameboy_t* gb, std::uint16_t addr, std::uint8_t opcode)
     if (Machine* m = owner_of(gb)) m->dispatch_execute(addr, opcode);
 }
 
+bool write_callback(GB_gameboy_t* gb, std::uint16_t addr, std::uint8_t data) {
+    if (Machine* m = owner_of(gb)) m->dispatch_write(addr, data);
+    return true;   // never prevent the write: this observes, it does not intervene
+}
+
 std::uint8_t read_callback(GB_gameboy_t* gb, std::uint16_t addr, std::uint8_t data) {
     if (Machine* m = owner_of(gb)) return m->dispatch_read(addr, data);
     return data;
@@ -125,6 +130,18 @@ void Machine::on_execute(ExecuteHook hook) {
 
 void Machine::dispatch_execute(std::uint16_t pc, std::uint8_t opcode) {
     if (execute_hook_) execute_hook_(pc, opcode);
+}
+
+void Machine::on_write(WriteHook hook) {
+    write_hook_ = std::move(hook);
+    auto* gb = gb_.get();
+    // Same reasoning as the execution callback: a call per guest write is not free, so it is only
+    // installed while something is watching.
+    GB_set_write_memory_callback(gb, write_hook_ ? write_callback : nullptr);
+}
+
+void Machine::dispatch_write(std::uint16_t addr, std::uint8_t value) {
+    if (write_hook_) write_hook_(addr, value);
 }
 
 Machine::Registers Machine::registers() const {

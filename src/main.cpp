@@ -71,6 +71,7 @@ struct Options {
     fs::path probe_collision;
     bool check_collision = false;
     std::vector<std::string> trace_points;
+    std::vector<std::string> watch_addrs;
     std::uint64_t trace_limit = 8;
     fs::path diorama;
     bool use_dx = false;
@@ -143,6 +144,10 @@ usage: ffa [options]
                         Lines are capped by NOVELTY — the first --trace-limit hits
                         plus every hit whose registers differ from the last shown.
   --trace-limit <n>     how many non-novel lines per trace point (default 8)
+  --watch <sym|$hex>    report every CHANGE to this guest address and the PC that
+                        made it. Answers "who wrote this byte", which tracing
+                        execution cannot. Read-only; repeatable; combines with
+                        --explore and --check-collision.
   --check-collision     replay and assert src/world/collision.h against what the game
                         actually did: every move the game made must be one the rule
                         permits. Exits non-zero on a disagreement AND on zero moves
@@ -241,6 +246,7 @@ bool parse_args(int argc, char** argv, Options& o) {
         else if (a == "--cgb") { o.force_cgb = true; }
         else if (a == "--diorama") { const char* v = next("--diorama"); if (!v) return false; o.diorama = v; o.headless = true; }
         else if (a == "--check-collision") { o.check_collision = true; o.headless = true; }
+        else if (a == "--watch") { const char* v = next("--watch"); if (!v) return false; o.watch_addrs.emplace_back(v); o.headless = true; }
         else if (a == "--trace") { const char* v = next("--trace"); if (!v) return false; o.trace_points.emplace_back(v); o.headless = true; }
         else if (a == "--trace-limit") { const char* v = next("--trace-limit"); if (!v) return false; o.trace_limit = std::strtoull(v, nullptr, 10); }
         else if (a == "--probe-collision") { const char* v = next("--probe-collision"); if (!v) return false; o.probe_collision = v; o.headless = true; }
@@ -1062,6 +1068,20 @@ int main(int argc, char** argv) {
         }
     }
     ffa::probe::TracePoints traces;
+    if (!opts.watch_addrs.empty()) {
+        if (!have_syms) {
+            lucent::error("watch", "--watch needs the symbol table; run ./scripts/build-rom.sh");
+            return 1;
+        }
+        if (!traces.watch(opts.watch_addrs, syms, err)) {
+            lucent::error("watch", "{}", err);
+            return 1;
+        }
+        traces.set_limit(opts.trace_limit);
+        // The WRITE callback is its own hook, so this composes with --explore and the collision
+        // oracle; only --trace and --override contend for the execution callback.
+        traces.install_watch(machine);
+    }
     if (!opts.trace_points.empty()) {
         if (!have_syms) {
             lucent::error("trace", "--trace needs the symbol table; run ./scripts/build-rom.sh");

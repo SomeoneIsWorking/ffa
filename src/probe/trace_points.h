@@ -51,6 +51,18 @@ class TracePoints {
     // cap is how "showed 4 of 78,278 events" turns into a wrong conclusion about the other 78,274.
     void set_limit(std::uint64_t limit) { limit_ = limit; }
 
+    // Watch guest ADDRESSES for writes, reporting the PC that did it. Answers the question
+    // execution tracing structurally cannot — "who changed this byte" — which is exactly where
+    // issue #37 stalled: all 33 instructions that store to wMainGameState were traced, none of
+    // them runs, and the value changes anyway, so the write is indirect and unfindable by search.
+    //
+    // Only VALUE CHANGES are reported, not every write. A byte rewritten with what it already held
+    // is noise, and the interesting event is almost always the transition.
+    bool watch(const std::vector<std::string>& specs, const gb::SymbolTable& syms,
+               std::string& error);
+    void install_watch(gb::Machine& machine);
+    bool watching() const { return !watches_.empty(); }
+
     void report() const;
 
  private:
@@ -60,6 +72,16 @@ class TracePoints {
         bool have_last = false;
         gb::Machine::Registers last{};
     };
+    struct Watch {
+        std::uint16_t addr = 0;
+        std::string label;
+        std::uint64_t writes = 0;
+        std::uint64_t changes = 0;
+        std::uint64_t printed = 0;
+        bool have_last = false;
+        std::uint8_t last = 0;
+    };
+    std::vector<Watch> watches_;
     std::vector<State> points_;
     std::uint64_t limit_ = 8;
 };
