@@ -114,6 +114,7 @@ add_library(ffa_probe STATIC
     src/probe/trace_points.cpp
     src/probe/room_harvest.cpp
     src/probe/session_checks.cpp
+    src/probe/explorer.cpp
 )
 target_include_directories(ffa_probe PUBLIC src)
 target_link_libraries(ffa_probe PUBLIC ffa_world ffa_game ffa_gb)

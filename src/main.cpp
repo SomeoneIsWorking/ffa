@@ -30,6 +30,7 @@
 #include "world/diorama_mesh.h"
 #include "core/gbc_colour.h"
 #include "probe/collision_check.h"
+#include "probe/explorer.h"
 #include "probe/room_harvest.h"
 #include "probe/session_checks.h"
 #include "probe/trace_points.h"
@@ -76,6 +77,7 @@ struct Options {
     bool force_cgb = false;
     fs::path harvest;
     bool wander = false;
+    bool explore = false;
     int wander_seed = 0;
     fs::path load_sav, save_sav, load_state, save_state;
     fs::path record, replay;
@@ -147,7 +149,11 @@ usage: ffa [options]
                         tested. Reports which branches the run reached.
   --harvest <path>      record every distinct room visited (map, coords, 80 metatiles,
                         and on CGB the per-cell palette). Works while you play, too.
-  --wander              drive the player around automatically, to visit rooms
+  --wander              random-walk the player (superseded by --explore; kept because
+                        it is deterministic and some fixtures were recorded with it)
+  --explore             drive the player from the WORLD, not a frame counter: reads the
+                        room and the collision rule to pick a heading, and learns from
+                        what actually moved. Presses buttons only.
   --wander-seed <n>     vary the sweep; different seeds explore differently
   --record <path>       record every input to a replayable log
   --replay <path>       drive the game from a recorded log instead of the keyboard
@@ -229,6 +235,7 @@ bool parse_args(int argc, char** argv, Options& o) {
         else if (a == "--dump-state") { o.dump_state = true; }
         else if (a == "--harvest") { const char* v = next("--harvest"); if (!v) return false; o.harvest = v; }
         else if (a == "--wander") { o.wander = true; }
+        else if (a == "--explore") { o.explore = true; o.headless = true; }
         else if (a == "--wander-seed") { const char* v = next("--wander-seed"); if (!v) return false; o.wander_seed = std::atoi(v); o.wander = true; }
         else if (a == "--dx") { o.use_dx = true; }
         else if (a == "--cgb") { o.force_cgb = true; }
@@ -1044,10 +1051,11 @@ int main(int argc, char** argv) {
     std::ofstream probe;
     std::size_t probe_rows = 0;
     ffa::probe::CollisionCheck collision_check;
+    ffa::probe::Explorer explorer;
     ffa::world::RomData collision_rom;
     ffa::game::StateView trace_view;
     if (opts.dump_every > 0 || !opts.harvest.empty() || !opts.probe_collision.empty() ||
-        opts.check_collision) {
+        opts.check_collision || opts.explore) {
         if (!have_syms || !trace_view.bind(syms, err)) {
             lucent::error("state", "--dump-every/--harvest need the symbol table: {}", err);
             return 1;
@@ -1073,7 +1081,21 @@ int main(int argc, char** argv) {
         traces.set_limit(opts.trace_limit);
         traces.install(machine);
     }
-    if (opts.check_collision) {
+    if (opts.explore) {
+        if (!have_syms) {
+            lucent::error("explore", "--explore needs the symbol table; run ./scripts/build-rom.sh");
+            return 1;
+        }
+        if (!collision_rom.loaded() && !collision_rom.load(roms.base.data, err)) {
+            lucent::error("explore", "{}", err);
+            return 1;
+        }
+        if (!explorer.bind(&collision_rom, err)) {
+            lucent::error("explore", "{}", err);
+            return 1;
+        }
+    }
+    if (opts.check_collision || opts.explore) {
         // Metatile attributes come from the BASE image: the DX patch edits the metatile tables,
         // so reading collision from the patched ROM would be reading the wrong bytes.
         if (!collision_rom.load(roms.base.data, err)) {
@@ -1097,6 +1119,7 @@ int main(int argc, char** argv) {
         for (int i = 0; i < frames; ++i) {
             if (replay) apply_replay(machine, *replay, i);
             if (opts.wander) ffa::probe::apply_wander(machine, i, opts.wander_seed);
+            if (opts.explore) explorer.step(machine, trace_view.sample(machine));
             apply_autopilot(machine, opts.autopilot, i);
             for (const auto& p : opts.presses) {
                 if (i == p.frame_down) machine.set_button(p.button, true);
@@ -1366,6 +1389,7 @@ int main(int argc, char** argv) {
         // be skipped entirely in headless mode by an early return, which made a silent run look
         // like a clean one; everything that decides an exit code goes through here.
         traces.report();
+        if (opts.explore) explorer.report();
         if (opts.check_collision && !collision_check.report()) code = 1;
         if (opts.override_modes.empty()) return code;
         machine.stub_report();

@@ -1,0 +1,81 @@
+// Plays the game well enough to collect rooms, without a human.
+//
+// The old autopilot was a frame-timed random walk and managed one room in three thousand frames,
+// which is why every coverage question ended up needing someone to sit and play. This one reads
+// the world instead: where the player is, which rooms it has already seen, and — from
+// world/collision.h, the rule read out of the ROM — which way it can actually walk.
+//
+// IT ONLY PRESSES BUTTONS. Nothing here writes guest memory or registers; every effect on the game
+// is one a player could produce with a d-pad. That keeps it usable as evidence: a run driven by
+// this is a real play session, so what it harvests is as good as what a human would harvest.
+//
+// LEARNED OBSTACLES, because the rule is a prior and not an oracle. The collision transcription is
+// verified on 220 of the game's own calls but the door path is unread, so `kDoorDependent` covers
+// 1040 of 1864 metatiles — most walls AND every doorway. Planning purely from the rule would
+// either refuse to leave the room or walk into walls. So the rule picks the direction and
+// OBSERVATION overrides it: a direction that fails to move the player is remembered as blocked for
+// that spot, and the explorer tries elsewhere. That is also why this doubles as collision
+// evidence — it is constantly testing the rule against the game.
+#pragma once
+
+#include <cstdint>
+#include <set>
+#include <string>
+
+#include "game/state.h"
+#include "gb/machine.h"
+#include "world/rom_data.h"
+
+namespace ffa::probe {
+
+struct ExplorerStats {
+    int frames = 0;
+    int rooms_seen = 0;
+    int room_changes = 0;
+    int steps_taken = 0;      // frames where the player actually moved
+    int stuck_events = 0;     // gave up on a heading because nothing happened
+    int learned_blocks = 0;   // (spot, direction) pairs observation ruled out
+    int replans = 0;
+    int skip_offscreen = 0, skip_scroll = 0;
+    int unstick_presses = 0;
+};
+
+class Explorer {
+ public:
+    // `rom` supplies metatile attributes. Returns false if it is not loaded, rather than wandering
+    // blind and reporting the result as coverage.
+    bool bind(const world::RomData* rom, std::string& error);
+
+    // Call once per frame, before run_frame(). Sets or clears the d-pad.
+    void step(gb::Machine& machine, const game::Snapshot& s);
+
+    const ExplorerStats& stats() const { return stats_; }
+    void report() const;
+
+ private:
+    // A heading, in the dispatcher's own bit order (bank00:$06fc): E, W, N, S.
+    enum class Dir : std::uint8_t { kEast, kWest, kNorth, kSouth, kNone };
+
+    bool walkable(const game::Snapshot& s, int d, int e) const;
+    Dir choose(const game::Snapshot& s);
+
+    const world::RomData* rom_ = nullptr;
+    ExplorerStats stats_{};
+
+    std::set<std::uint32_t> visited_rooms_;
+    // (room, tile, direction) triples that did not move the player. Keyed tightly so the memory is
+    // per-spot: a wall blocks one cell, not the whole room.
+    std::set<std::uint64_t> blocked_;
+
+    Dir heading_ = Dir::kNone;
+    Dir came_from_ = Dir::kNone;   // the way back into the room we just left
+    int held_ = 0;             // frames the current heading has been held
+    int since_move_ = 0;       // frames since the player's position last changed
+    std::uint8_t last_x_ = 0, last_y_ = 0;
+    std::uint32_t last_room_ = 0xFFFFFFFF;
+    int off_frames_ = 0;
+    int still_ = 0;   // frames since the player last moved, NOT reset by re-planning
+    std::uint32_t rng_ = 0x1234567u;
+};
+
+}  // namespace ffa::probe
