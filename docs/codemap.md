@@ -17,8 +17,10 @@ scale a hand-written core buys no performance, only weeks of divergence-chasing,
 to expose exactly the three hooks this design needs — `GB_get_direct_access` (state view),
 `GB_set_execution_callback` (native overrides) and rgbds `.sym` loading.
 
-Ordered RE progress lives in [`re-frontier.md`](re-frontier.md); proven facts and tool
-trustworthiness in [`info/`](info/); past bugs and dead ends in [`issues/`](issues/).
+How the code is wired — the data flow, the coordinate and atlas conventions, the fixtures and the
+traps — is [`orientation.md`](orientation.md). Ordered RE progress lives in
+[`re-frontier.md`](re-frontier.md); proven facts and tool trustworthiness in [`info/`](info/); past
+bugs and dead ends in [`issues/`](issues/).
 
 ## Subsystems
 

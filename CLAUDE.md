@@ -9,6 +9,9 @@ python3 tools/info.py brief <words>      # one query across claims, instruments,
 python3 tools/re_frontier.py next        # the RE step that is actually ready
 ```
 
+- `docs/orientation.md` — **how the code is wired**: the data flow, where each thing lives, the
+  coordinate and atlas conventions, the fixtures, and the traps. Read it instead of re-deriving the
+  layout from `main.cpp`. Keep it current when a seam moves.
 - `docs/codemap.md` — what exists, per subsystem. Update it in the SAME commit that changes one.
 - `docs/re-frontier.md` — ordered RE steps: what is real vs `⛔ hack`. Work the step `next` names.
 - `docs/info/` — claims (with falsifiers) and instruments (with proof they can show the other answer).

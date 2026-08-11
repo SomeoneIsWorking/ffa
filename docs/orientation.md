@@ -1,0 +1,158 @@
+# Orientation
+
+**Read this before touching code.** It is the answer to "how is this wired", so that a session
+spends its first minutes on the task rather than on grepping `main.cpp` for where things meet.
+
+The other four documents answer different questions and are not duplicated here:
+[`codemap.md`](codemap.md) = what exists and how finished it is · [`re-frontier.md`](re-frontier.md)
+= what is real RE vs a hack · [`info/`](info/) = claims and instruments ·
+[`issues/`](issues/) = past bugs and dead ends. One query across all four:
+
+```sh
+python3 tools/info.py brief <words>
+```
+
+## The one-minute model
+
+```
+  real ROM ──► SameBoy Core ──────────────────────────► reference picture (160x144 RGBA)
+  (+DX IPS)    src/gb/machine.cpp                       the ORACLE, and the "classic" view
+                     │
+                     │  guest WRAM + VRAM + OAM
+                     ▼
+               StateView::sample()          src/game/state.cpp
+                     │  Snapshot: room (map, x, y, 80 metatiles), 20 entity slots, player stats
+                     ▼
+               build_scene()                src/main.cpp  ← THE SEAM. Everything meets here.
+                     │  · BG tilemap + CGB attributes ─► CellArt  (art, palette, bank, flips)
+                     │  · VRAM ─► two 128x256 R8 atlases of colour INDICES (BG, OBJ)
+                     │  · palette RAM ─► 32 GBC-corrected RGB triples per atlas
+                     ▼
+     build_room_mesh()  +  build_sprite_batch()          src/world/diorama_mesh.cpp
+                     │  geometry, placed by data/diorama/shapes.txt (hand-authored)
+                     ▼
+               Diorama::render()            src/render/diorama.cpp + src/render/shaders/
+                     │  SDL_GPU/Vulkan, always to a texture, always read back
+                     ▼
+               Window::present()            src/app/window.cpp   TAB switches the two views
+```
+
+Two things follow from this shape and are worth holding onto:
+
+- **The renderer never reads the framebuffer.** It reads *semantic* state (a room, a metatile index,
+  an entity slot) plus VRAM as artwork. That is why a 3D diorama is possible at all.
+- **The whole scene is rebuilt from the machine every frame** — mesh, atlases, palettes, sprites.
+  Nothing is cached across frames, so anything you want to depend on live state (camera, lighting,
+  a per-frame decision) can simply read the snapshot. There is no invalidation problem to solve.
+
+## Where things live
+
+| You want to change… | Touch |
+|---|---|
+| What a metatile looks like in 3D (flat / upright / voxel / hidden) | `data/diorama/shapes.txt` — **no rebuild**, it hot-reloads |
+| How a placement keyword behaves | `src/world/metatile_shapes.cpp` (parser) + `src/world/diorama_mesh.cpp` (geometry) |
+| Camera, lighting, post | `src/render/diorama.{h,cpp}`, `src/render/shaders/` |
+| What state the port can see | `src/game/state.{h,cpp}` — add the symbol to `bind()`, it is fatal if missing |
+| ROM-side tables (maps, metatiles, collision) | `src/world/rom_data.cpp` (C++) and `tools/extract/ffa_rom.py` (Python, the verified pipeline) |
+| Guest machine, hooks, save states | `src/gb/machine.cpp` (SameBoy is a submodule and is **unmodified**) |
+| CLI flags, headless paths, the live loop wiring | `src/main.cpp` |
+| Keys and the window | `src/app/window.cpp` |
+
+`main.cpp` is ~1300 lines and is the only place that knows about everything. Its landmarks:
+`parse_args()`, `build_scene()`, `report_tuning()` (`--tune`), the headless `--diorama` block, and
+at the very end the live loop, where `win.set_alt_view(...)` takes a lambda that rebuilds the scene
+and renders it each frame.
+
+## Conventions you will otherwise re-derive
+
+**World space.** One metatile = 16 guest pixels = **1 world unit**. A room is 10 x 8 units.
+`x` grows east, `z` grows south, `y` is up. `screen_px / 16.0` converts directly in both axes.
+The camera sits on **+z** looking down and north, so "facing the camera" means +z.
+
+**OAM bias.** OAM stores screen position biased by **(+8, +16)**. An entity's WRAM `x`,`y` are the
+unbiased values — `oam.x - 8`, `oam.y - 16` — which is how `cross_check_against_oam()` matches the
+two, within 16 px.
+
+**Tile atlases.** 128x256 R8, one byte per pixel holding a colour **index 0-3**, never a colour.
+16 slots across, 32 down = 256 slots per VRAM bank, bank 1 stacked under bank 0 (slot = `tile +
+256*bank`). BG honours LCDC bit 4 ($8000 vs $8800 addressing); **OBJ always uses $8000**, so the two
+atlases are genuinely different whenever the BG is in $8800 mode. Palette resolution happens in the
+fragment shader.
+
+**Billboards are free of the camera.** A character's quads all share one world position (its feet)
+and differ only by a camera-space offset applied in `sprite.vert` using a `camera_right` uniform.
+So the camera can be moved or rotated without touching the sprite builder. The terrain's
+`face=camera` uprights are the exception: those are baked +z at mesh-build time.
+
+**A character is one picture.** OAM entries that touch in screen space are grouped, and the group
+gets a single anchor; a group wider than 32 px warns, because that is how two characters standing
+shoulder to shoulder get merged.
+
+**TAB is not Select.** TAB switches the view only; Right Shift is Select. A hotkey that is also a
+game button presses the button too — that bug has been shipped once already.
+
+**The player is entity slot 4**, collision byte `$c9`. Not slot 0.
+
+## Commands
+
+```sh
+# build (C++23, SDL3 3.4+, CMake 3.24+)
+cmake -S . -B build -G Ninja && cmake --build build -j"$(nproc)"
+ctest --test-dir build && ./build/ffa --selftest
+
+# play, keeping the battery save and an input log (scratch/saves/)
+./run.sh
+./scripts/explore.sh --dx          # play and harvest every room you walk into
+
+# one headless diorama frame from a save state — the fastest look at a render change
+./build/ffa --load-state scratch/saves/ffa.state --frames 1 --diorama scratch/screenshots/x.png
+./build/ffa --dx --load-state scratch/saves/dx.state --frames 1 --diorama scratch/screenshots/x.png
+
+# what the current room contains and what is still unauthored
+./build/ffa --load-state scratch/saves/ffa.state --frames 1 --tune
+
+# the address gate: reassemble the disassembly and prove it is this exact ROM
+./scripts/build-rom.sh             # must print byte-identical; "gate 2 SKIPPED" is NOT a pass
+
+# diagnostics (channels: boot, gb, cpu, ppu, symbols, extract, render, world, state, app)
+FFA_LUCENT_DEBUG=render,world ./build/ffa ...
+```
+
+**Fixtures that already exist**, and what they are — use these rather than replaying to a room:
+
+| File | Machine | Room | State |
+|---|---|---|---|
+| `scratch/saves/ffa.state` | DMG (base ROM) | map `$03` room (0,0) — house interior | 80/80 cells authored, 3 characters |
+| `scratch/saves/dx.state` | CGB (`--dx`) | map `$0d` room (0,5) — cave | 80/80 cells authored, 1 character |
+| `tests/fixtures/ingame.log`, `enemies.log` | input logs | — | replayed by `scripts/check-state.sh` |
+
+Those two rooms are the **only** placed rooms. Everywhere else every cell lies flat and is counted
+as unauthored on every render — that is by design, not a bug to chase.
+
+## Traps this project has actually fallen into
+
+- **A stale CMake cache pins SDL3's exact soname.** After a system SDL upgrade the build fails with
+  `'/usr/lib64/libSDL3.so.0.4.x', needed by 'ffa', missing and no known rule to make it`. Re-run
+  `cmake -S . -B build -G Ninja`; it is not a code problem.
+- **ROM metatile tile numbers are not VRAM slots.** The game copies the tiles a room needs into VRAM
+  through a first-use allocator, so the same ROM index means different artwork in different rooms.
+  Read the **live BG tilemap** instead (claim C020, issue #32). Reading the ROM index as a slot put
+  the HUD font on the terrain.
+- **Nothing is drawn while the BG is scrolled** (SCX/SCY nonzero), i.e. mid room-transition: the
+  room registers and the on-screen picture describe different moments. The renderer says so rather
+  than guessing, and every state probe filters on settled frames for the same reason.
+- **The DX patch edits metatile tables** (bank 08). Collision analysis must use the base ROM.
+- **IPS expansion pads `$00`, not `$ff`** — the other way silently corrupts a growing patch.
+- **Never fabricate a vertical face.** A top-down metatile contains no picture of an object's side;
+  extrusion with stretched art or a palette gradient was built twice and is a recorded dead end.
+  Voxels work because every face samples the pixel's *own* texel, so nothing is invented.
+
+## Working rules that bite here specifically
+
+- Game content never enters the repo — no ROM, no IPS, no extracted graphics or map data.
+  `data/generated/` is a gitignored cache. Grep the staged set before committing.
+- Scratch output goes to `scratch/`, never `/tmp` (RAM-backed, small quota, shared).
+- Every diagnostic goes through `lucent`, channel-gated. No `printf`, no `if (verbose)`.
+- A negative result carries its denominator. "Nothing found" without "out of how many" is a lie the
+  instruments rule exists to catch, and `--selftest` exists to prove each check can fire.
+- Update `codemap.md` and `re-frontier.md` in the **same commit** that changes a subsystem.
