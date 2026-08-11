@@ -55,7 +55,8 @@ Two things follow from this shape and are worth holding onto:
 | How a pose becomes a picture (lighting, post) | `src/render/diorama.{h,cpp}`, `src/render/shaders/` |
 | What state the port can see | `src/game/state.{h,cpp}` — add the symbol to `bind()`, it is fatal if missing |
 | ROM-side tables (maps, metatiles, collision) | `src/world/rom_data.cpp` (C++) and `tools/extract/ffa_rom.py` (Python, the verified pipeline) |
-| Guest machine, hooks, save states | `src/gb/machine.cpp` (SameBoy is a submodule and is **unmodified**) |
+| Guest machine, save states, the hook plumbing | `src/gb/machine.cpp` (SameBoy is a submodule and is **unmodified**) |
+| A ROM routine reimplemented in C++ | `src/hooks/overrides.cpp` — add it to `routines()`, then `--override <sym>=verify` |
 | CLI flags, headless paths, the live loop wiring | `src/main.cpp` |
 | Keys and the window | `src/app/window.cpp` |
 
@@ -97,6 +98,19 @@ is given the player's entity position, matches it to a character group within 16
 that group's world anchor. Not a second pixel-to-world conversion: two answers to one question
 disagree by a pixel or two every frame and look like jitter.
 
+**An override cannot cancel an instruction.** SameBoy's execution callback fires AFTER the opcode
+is fetched, and the interpreter runs that opcode as soon as the hook returns. So a whole-routine
+override works by answering the FETCH at the entry point with `$c9` (the read-memory callback) —
+the hook does the work, the synthesised `ret` returns. The ROM is never written to. A fetch is told
+apart from a data read by the program counter, which during a fetch has already stepped past the
+byte being read.
+
+**A native body proven identical per call is still not transparent.** Registers matching says
+nothing about cycles, and FFA's per-frame tile copying is gated on `rLY` — so a routine replaced by
+a 16-cycle `ret` lets the frame do more work, and the world diverges within a few hundred frames
+(claim C023, issue #35). `verify` is the correctness gate; transparency is a separate, unsolved
+question.
+
 **A character is one picture.** OAM entries that touch in screen space are grouped, and the group
 gets a single anchor; a group wider than 32 px warns, because that is how two characters standing
 shoulder to shoulder get merged.
@@ -128,6 +142,10 @@ ctest --test-dir build && ./build/ffa --selftest
 
 # what the current room contains and what is still unauthored
 ./build/ffa --load-state scratch/saves/ffa.state --frames 1 --tune
+
+# the override gate: every native body run BESIDE the routine it replaces, over real play
+./scripts/check-overrides.sh        # fails on any disagreement AND on zero calls compared
+./build/ffa --override list
 
 # the address gate: reassemble the disassembly and prove it is this exact ROM
 ./scripts/build-rom.sh             # must print byte-identical; "gate 2 SKIPPED" is NOT a pass

@@ -1,5 +1,6 @@
 #include "gb/machine.h"
 
+#include <algorithm>
 #include <format>
 
 extern "C" {
@@ -39,6 +40,11 @@ Machine* owner_of(GB_gameboy_t* gb) {
 
 void execute_callback(GB_gameboy_t* gb, std::uint16_t addr, std::uint8_t opcode) {
     if (Machine* m = owner_of(gb)) m->dispatch_execute(addr, opcode);
+}
+
+std::uint8_t read_callback(GB_gameboy_t* gb, std::uint16_t addr, std::uint8_t data) {
+    if (Machine* m = owner_of(gb)) return m->dispatch_read(addr, data);
+    return data;
 }
 
 }  // namespace
@@ -119,6 +125,64 @@ void Machine::on_execute(ExecuteHook hook) {
 
 void Machine::dispatch_execute(std::uint16_t pc, std::uint8_t opcode) {
     if (execute_hook_) execute_hook_(pc, opcode);
+}
+
+Machine::Registers Machine::registers() const {
+    const GB_registers_t* r = GB_get_registers(const_cast<GB_gameboy_t*>(gb_.get()));
+    return Registers{r->af, r->bc, r->de, r->hl, r->sp, r->pc};
+}
+
+void Machine::set_registers(const Registers& v) {
+    GB_registers_t* r = GB_get_registers(gb_.get());
+    r->af = static_cast<std::uint16_t>(v.af & 0xFFF0);  // the low nibble of F does not exist
+    r->bc = v.bc;
+    r->de = v.de;
+    r->hl = v.hl;
+    r->sp = v.sp;
+    r->pc = v.pc;
+}
+
+void Machine::set_ret_stubs(std::span<const std::uint16_t> addresses) {
+    ret_stubs_.assign(addresses.begin(), addresses.end());
+    std::sort(ret_stubs_.begin(), ret_stubs_.end());
+    ret_stubs_.erase(std::unique(ret_stubs_.begin(), ret_stubs_.end()), ret_stubs_.end());
+    stub_fetches_ = 0;
+    stub_data_reads_ = 0;
+    // The callback costs a branch on every memory read, so it is only installed while something is
+    // stubbed, and removing the last stub removes it again.
+    GB_set_read_memory_callback(gb_.get(), ret_stubs_.empty() ? nullptr : read_callback);
+    for (const std::uint16_t a : ret_stubs_)
+        lucent::info("gb", "ret stub at ${:04x}: the fetch there now reads $c9", a);
+}
+
+std::uint8_t Machine::dispatch_read(std::uint16_t addr, std::uint8_t data) {
+    if (ret_stubs_.empty()) return data;
+    if (!std::binary_search(ret_stubs_.begin(), ret_stubs_.end(), addr)) return data;
+    // An opcode fetch has already stepped the program counter past the byte it is reading; a data
+    // read of the same address has not. Without this test a table that happens to live at a stubbed
+    // address would start reading $c9, which is a corruption no log would mention.
+    const GB_registers_t* r = GB_get_registers(gb_.get());
+    if (r->pc != static_cast<std::uint16_t>(addr + 1)) {
+        ++stub_data_reads_;
+        return data;
+    }
+    ++stub_fetches_;
+    return 0xC9;  // ret
+}
+
+void Machine::stub_report() const {
+    if (ret_stubs_.empty()) {
+        lucent::info("gb", "ret stubs: none installed");
+        return;
+    }
+    lucent::info("gb",
+                 "ret stubs: {} address(es), {} fetch(es) answered with $c9, {} read(s) of those "
+                 "addresses left alone because they were data, not instructions",
+                 ret_stubs_.size(), stub_fetches_, stub_data_reads_);
+    if (stub_fetches_ == 0)
+        lucent::warn("gb",
+                     "  NO stub ever fired: nothing was overridden this run, whatever the mode "
+                     "says. The routine was never called, or the address is wrong.");
 }
 
 // ── persistence ──

@@ -24,6 +24,7 @@
 #include "app/input_log.h"
 #include "app/window.h"
 #include "core/png.h"
+#include "hooks/overrides.h"
 #include "render/camera_rig.h"
 #include "render/diorama.h"
 #include "world/diorama_mesh.h"
@@ -79,6 +80,9 @@ struct Options {
     ffa::render::CameraMode camera_mode = ffa::render::CameraMode::kRoom;
     float camera_yaw = 0.0f;
     std::vector<ScriptedPress> presses;  // --press BUTTON@FRAME[:HOLD]
+    // Native overrides: name -> mode, in the order they were given. "*" means every routine.
+    std::vector<std::pair<std::string, ffa::hooks::Mode>> override_modes;
+    bool done = false;    // a flag that printed what it was asked for and wants no run
     bool selftest = false;
     bool tune = false;    // print the room's cells and their authored/derived shapes, then stop
     bool help = false;
@@ -130,6 +134,11 @@ usage: ffa [options]
   --camera-yaw <deg>    turn the camera about the room, 0 = the usual view from +z
                         (in the window: C cycles the mode, Q/E turn, R/F tilt,
                         -/= zoom, 0 resets)
+  --override <sym>=<m>  run a ROM routine natively. <m> is off, verify or on;
+                        <sym> may be * for every routine that has a native body.
+                        verify runs BOTH and reports where they disagree — that is
+                        the gate a routine must pass before it is worth turning on.
+                        Repeatable. --override list prints what is available.
   --fx <list>           renderer effects, comma separated, each optionally =VALUE:
                         ao, light, fog (0..1), shadows, post (on/off).
                         'none' (the default) draws the raw geometry with the game's
@@ -218,6 +227,29 @@ bool parse_args(int argc, char** argv, Options& o) {
         else if (a == "--camera-yaw") {
             const char* v = next("--camera-yaw"); if (!v) return false;
             o.camera_yaw = static_cast<float>(std::atof(v));
+        }
+        else if (a == "--override") {
+            const char* v = next("--override"); if (!v) return false;
+            const std::string_view spec{v};
+            if (spec == "list") {
+                std::println("native overrides available:");
+                for (const auto& r : ffa::hooks::routines())
+                    std::println("  {:<24} {}", r.symbol, r.what);
+                o.done = true;   // printed what was asked for; nothing else to do
+                return true;
+            }
+            const auto eq = spec.find('=');
+            if (eq == std::string_view::npos) {
+                lucent::error("boot", "--override wants <symbol>=off|verify|on — got '{}'", v);
+                return false;
+            }
+            ffa::hooks::Mode mode{};
+            if (!ffa::hooks::parse_mode(spec.substr(eq + 1), mode)) {
+                lucent::error("boot", "--override mode must be off, verify or on — got '{}'",
+                              spec.substr(eq + 1));
+                return false;
+            }
+            o.override_modes.emplace_back(std::string(spec.substr(0, eq)), mode);
         }
         else if (a == "--fx") {
             const char* v = next("--fx"); if (!v) return false;
@@ -978,6 +1010,7 @@ int main(int argc, char** argv) {
 
     Options opts;
     if (!parse_args(argc, argv, opts)) return 2;
+    if (opts.done) return 0;
     if (opts.help) {
         print_usage();
         return 0;
@@ -1034,6 +1067,31 @@ int main(int argc, char** argv) {
     if (!opts.load_state.empty() && !machine.load_state(opts.load_state, err)) {
         lucent::error("gb", "{}", err);
         return 1;
+    }
+
+    // Native overrides. Bound before anything runs, because a hook installed halfway through a run
+    // would have seen only part of it — and because an unresolved symbol must stop the run rather
+    // than hook address zero.
+    ffa::hooks::Overrides overrides;
+    if (!opts.override_modes.empty()) {
+        if (!have_syms) {
+            lucent::error("hooks",
+                          "--override needs the symbol table; run ./scripts/build-rom.sh");
+            return 1;
+        }
+        if (!overrides.bind(syms, err)) {
+            lucent::error("hooks", "{}", err);
+            return 1;
+        }
+        for (const auto& [name, mode] : opts.override_modes) {
+            if (name == "*") {
+                overrides.set_all(mode);
+            } else if (!overrides.set_mode(name, mode, err)) {
+                lucent::error("hooks", "{}", err);
+                return 1;
+            }
+        }
+        overrides.install(machine);
     }
 
     ffa::app::InputLog replay_log;
@@ -1304,7 +1362,24 @@ int main(int argc, char** argv) {
         lucent::info("gb", "screenshot written to {}", opts.screenshot.string());
     }
 
-    if (opts.headless) return 0;
+    // The overrides verdict, and it decides the exit code: a verify run that found a disagreement
+    // must FAIL, or the gate that wraps it is decoration. Both the headless and the windowed path
+    // end through this, so neither can quietly skip it.
+    const auto finish = [&](int code) {
+        if (opts.override_modes.empty()) return code;
+        machine.stub_report();
+        overrides.report();
+        if (overrides.mismatches() > 0) {
+            lucent::error("hooks",
+                          "{} call(s) where the native body disagreed with the ROM — this run does "
+                          "NOT pass",
+                          overrides.mismatches());
+            return 1;
+        }
+        return code;
+    };
+
+    if (opts.headless) return finish(0);
 
     if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMEPAD)) {
         lucent::error("boot", "SDL_Init failed: {}", SDL_GetError());
@@ -1445,6 +1520,7 @@ int main(int argc, char** argv) {
         lucent::info("state", "harvested {} distinct room(s) -> {}", harvest.count(),
                      opts.harvest.string());
     }
+
     SDL_Quit();
-    return 0;
+    return finish(0);
 }

@@ -18,6 +18,7 @@
 #include <memory>
 #include <span>
 #include <string>
+#include <vector>
 
 struct GB_gameboy_s;
 
@@ -89,18 +90,50 @@ class Machine {
     bool load_state(const std::filesystem::path& path, std::string& error);
 
     // ── native overrides ──
-    // Called before every instruction, with the guest PC. A hook that returns true has handled the
-    // routine natively; the callee is responsible for leaving the machine in a consistent state.
-    // The original body stays in the ROM and stays runnable, so any override can be A/B compared
-    // against the code it replaces.
+    //
+    // The SM83 register file, as the guest sees it. A copy, not a window: a native routine is
+    // handed one, mutates it, and hands it back, so the machine is only ever changed at one point.
+    // `f`'s low nibble is always zero on this CPU.
+    struct Registers {
+        std::uint16_t af = 0, bc = 0, de = 0, hl = 0, sp = 0, pc = 0;
+
+        std::uint8_t a() const { return static_cast<std::uint8_t>(af >> 8); }
+        std::uint8_t f() const { return static_cast<std::uint8_t>(af & 0xF0); }
+        std::uint8_t b() const { return static_cast<std::uint8_t>(bc >> 8); }
+        std::uint8_t c() const { return static_cast<std::uint8_t>(bc & 0xFF); }
+        bool operator==(const Registers&) const = default;
+    };
+    Registers registers() const;
+    void set_registers(const Registers& r);
+
+    // Called before every instruction, with the guest PC and the opcode ALREADY FETCHED. The
+    // interpreter runs that opcode as soon as the hook returns — the hook cannot cancel it — so a
+    // native routine that replaces a body must also arrange for the fetched opcode to be harmless.
+    // That is what ret_stubs() below is for. The return value is unused today and kept so a future
+    // hook can report "handled" without changing every call site.
     using ExecuteHook = std::function<bool(std::uint16_t pc, std::uint8_t opcode)>;
     void on_execute(ExecuteHook hook);
 
+    // Makes the CPU FETCH `$c9` (ret) at each of these addresses instead of the byte that is really
+    // there. The ROM is untouched; only the instruction fetch is answered differently, so the
+    // original body is still in memory, still disassembles, and still runs the moment the stub is
+    // removed. Paired with an on_execute hook that does the routine's work natively, this is a
+    // whole-routine override with correct control flow: the hook computes, the synthesised `ret`
+    // returns.
+    //
+    // A stub applies ONLY to an instruction fetch — an address read as DATA reads its real byte.
+    // The two are told apart by the program counter, which during a fetch has already been stepped
+    // past the byte being read. Both cases are counted, and stub_report() prints the counts,
+    // because "the stub never fired" and "the stub fired every time" look identical from outside.
+    void set_ret_stubs(std::span<const std::uint16_t> addresses);
+    void stub_report() const;
+
     GB_gameboy_s* raw() { return gb_.get(); }
 
-    // Called from SameBoy's C callback. Public because a C trampoline cannot be a friend, not
-    // because anything above this layer should call it.
+    // Called from SameBoy's C callbacks. Public because a C trampoline cannot be a friend, not
+    // because anything above this layer should call them.
     void dispatch_execute(std::uint16_t pc, std::uint8_t opcode);
+    std::uint8_t dispatch_read(std::uint16_t addr, std::uint8_t data);
 
  private:
     // Wraps GB_get_direct_access; the int is a GB_direct_access_t, kept untyped so this header does
@@ -113,6 +146,9 @@ class Machine {
     std::unique_ptr<GB_gameboy_s, Deleter> gb_;
     std::unique_ptr<std::uint32_t[]> pixels_;
     ExecuteHook execute_hook_;
+    std::vector<std::uint16_t> ret_stubs_;   // sorted; almost always one or two entries
+    std::uint64_t stub_fetches_ = 0;         // fetches answered with $c9
+    std::uint64_t stub_data_reads_ = 0;      // reads of the same address that were NOT fetches
     std::uint64_t frames_ = 0;
     bool loaded_ = false;
     Model model_ = Model::kDmg;

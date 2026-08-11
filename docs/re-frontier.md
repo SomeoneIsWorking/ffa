@@ -22,7 +22,8 @@ overrides any internal trace.
 unless the fallback IS intended behavior of the real target being reproduced.
 
 Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
-⛔ hack (debt, must remove) · ⬜ todo · ➖ skip-by-design · ⏸ blocked (computed).
+⛔ hack (debt, must remove) · ✍ authored (a judgement, not RE) · ⬜ todo ·
+➖ skip-by-design · ⏸ blocked (computed).
 
 <!-- Machine-edited by tools/re_frontier.py add/set. Format: `## <area>` sections;
      each entry is `### <id> — <title>` followed by `- <field>: <value>` lines. -->
@@ -138,11 +139,11 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 - notes: Entity struct offsets (facing/speed/collision/Y/X/metasprite) now corroborated across 7 distinct objects of 3 kinds. Still unread: bytes 0b-15 of the struct, and the metasprite pointer is captured but not yet resolved to graphics (needs gfx-extract).
 
 ### native-overrides — Symbol-keyed native overrides (smooth movement, continuous camera)
-- status: todo
+- status: re-partial
 - deps: hd2d-render
-- evidence: 
-- where: 
-- gap: 
+- evidence: The SEAM exists and is gated. A routine is named by symbol and has three modes: off (the ROM runs), verify (both run and are compared at the routine's return, every register including F, with counts), and on (the native body runs and the instruction FETCH at the entry point is answered with $c9, so a synthesised ret returns to the caller; the ROM body is never written to and runs again the moment the stub is removed). First routine: MultiplyHL_by_A (bank00 $2b7b), reimplemented instruction for instruction including the flags the final `dec B` leaves — 354 of 354 calls identical to the ROM across both fixture replays (scripts/check-overrides.sh). The gate fails on any disagreement AND on zero calls compared, and both failures were confirmed by mutation.
+- where: src/hooks/overrides.cpp, src/gb/machine.cpp, scripts/check-overrides.sh, tests/hooks_tests.cpp
+- gap:  ONE routine is done, and it is a pure arithmetic helper — no routine that matters to the port's goals (smooth movement, a continuous camera) has been touched. And `verify` proves only that a body COMPUTES the same thing: with =on the game still diverges, because the override costs 16 cycles where the routine cost hundreds and FFA's per-frame tile copying is gated on rLY (claim C023, issue #35). Nothing here is cycle-faithful, so `on` is currently only honest for overrides that are MEANT to change behaviour.
 - notes: 
 
 
@@ -155,8 +156,6 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 - where: data/diorama/shapes.txt, src/world/metatile_shapes.cpp, src/world/diorama_mesh.cpp
 - gap: Only two maps of sixteen are placed. Every other map's cells lie FLAT and are counted as unauthored on every render.
 - notes: THIS STEP IS NOT REVERSE ENGINEERING AND MUST NOT BE TREATED AS SUCH. The ROM has two bits bearing on form — blocks-land and blocks-air — and no shape table exists to recover: a tree, a cliff and a house wall all block both. So placement is a judgement about what each picture depicts, authored by hand, and marked `authored` rather than `re-verified` on purpose. What IS reverse-engineered here is unchanged: passability (claim C021) still decides collision, and authoring never touches it.
-
-  DEAD END, recorded so it is not retried: deriving 3D FORM from the passability bits. It was built (two heights: low obstacle vs wall) and it cannot work, because the information is not in the ROM. Equally dead: painting a vertical face on an extruded box, whether with the top-down art stretched down the side or with a palette gradient. A Game Boy metatile is drawn from above and contains no picture of the object's side, so every such face was a fabrication and no choice between them was right.
 
 ### hd2d-render — SDL3 GPU diorama renderer
 - status: re-partial

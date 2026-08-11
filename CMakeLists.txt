@@ -107,6 +107,11 @@ target_include_directories(ffa_render PUBLIC src ${SHADER_DIR})
 target_link_libraries(ffa_render PUBLIC ffa_world ffa_game SDL3::SDL3)
 add_dependencies(ffa_render shaders)
 
+# ── hooks: ROM routines reimplemented natively, chosen per routine at run time ──────────────────
+add_library(ffa_hooks STATIC src/hooks/overrides.cpp)
+target_include_directories(ffa_hooks PUBLIC src)
+target_link_libraries(ffa_hooks PUBLIC ffa_gb)
+
 # ── app: the interactive shell ─────────────────────────────────────────────────────────────────
 add_library(ffa_app STATIC
     src/app/input_log.cpp
@@ -116,7 +121,7 @@ target_include_directories(ffa_app PUBLIC src)
 target_link_libraries(ffa_app PUBLIC ffa_game ffa_render SDL3::SDL3)
 
 add_executable(ffa src/main.cpp)
-target_link_libraries(ffa PRIVATE ffa_app)
+target_link_libraries(ffa PRIVATE ffa_app ffa_hooks)
 
 # ── tests ───────────────────────────────────────────────────────────────────────────────────────
 enable_testing()
@@ -135,6 +140,10 @@ add_test(NAME game COMMAND ffa_game_tests)
 add_executable(ffa_world_tests tests/world_tests.cpp)
 target_link_libraries(ffa_world_tests PRIVATE ffa_world)
 add_test(NAME world COMMAND ffa_world_tests)
+
+add_executable(ffa_hooks_tests tests/hooks_tests.cpp)
+target_link_libraries(ffa_hooks_tests PRIVATE ffa_hooks)
+add_test(NAME hooks COMMAND ffa_hooks_tests)
 
 add_executable(ffa_render_tests tests/render_tests.cpp)
 target_link_libraries(ffa_render_tests PRIVATE ffa_render)
