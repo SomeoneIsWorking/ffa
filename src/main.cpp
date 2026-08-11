@@ -916,7 +916,7 @@ void report_tuning(const ffa::game::Snapshot& snap, const ffa::world::RomData& w
         std::string rom_says = "not defined by this map";
         if (mt < metatiles.size()) {
             const auto& m = metatiles[mt];
-            rom_says = m.walkable()    ? "walkable"
+            rom_says = m.renders_as_floor()    ? "walkable"
                        : m.swimmable() ? "water"
                        : m.low_obstacle() ? "blocks land, passes air (furniture-like)"
                                           : "blocks land AND air (wall-like)";
@@ -975,7 +975,7 @@ void report_tuning(const ffa::game::Snapshot& snap, const ffa::world::RomData& w
                          "  ${:02x} x{:<2}  {:<42}  UNAUTHORED, lying flat — start with: {:02x} "
                          "${:02x} {}",
                          mt, seen.count, rom_says, map, mt,
-                         (mt < metatiles.size() && metatiles[mt].walkable()) ? "flat" : "upright");
+                         (mt < metatiles.size() && metatiles[mt].renders_as_floor()) ? "flat" : "upright");
         }
     }
 }

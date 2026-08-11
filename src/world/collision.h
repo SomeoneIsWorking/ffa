@@ -1,0 +1,67 @@
+// FFA's tile-collision rule, transcribed from the ROM.
+//
+// THIS IS A REIMPLEMENTATION, NOT A MODEL FIT. Every branch below has an address beside it and
+// corresponds to one branch of checkTileCollision (bank00:$190f). An earlier attempt fitted the
+// rule to 7135 observed samples and stalled at 96.9% with rivals at 96% (issue #29); the reason
+// was not an unknown coordinate origin — it was that the rule has a SECOND STAGE the fit had no
+// term for. Both are read out of the disassembly here.
+//
+// ── how a caller reaches this ──────────────────────────────────────────────────────────────────
+//
+// getObjectPositionAndCollisionInfo (bank00:$0678) converts an object's pixel position to tile
+// coordinates, and the disassembly's own header comment states the conversion:
+//
+//     D = (y / 8) - 2        E = (x / 8) - 1        B = the object's collision byte
+//
+// so the units below are 8-PIXEL TILES, not 16-pixel metatiles and not pixels. Each of the four
+// call sites ($0716, $074b, $0783, $07ba) then adds a direction-specific `inc D` / `inc E` for the
+// edge of the object being tested, and checkObjectTileCollisions adds one more `inc D` ($18c0).
+// By the time control reaches checkTileCollision, D and E are final — which is why this function
+// takes them already adjusted and does not try to re-derive them.
+//
+// checkObjectTileCollisions ($18c7-$18d4) then reads the attribute words of the two HORIZONTALLY
+// ADJACENT metatiles at E and E+1 and ANDs them (HLandDE, $29b2). `attr` below is that AND, not a
+// single metatile's word. A bit therefore survives only where BOTH metatiles allow it.
+//
+// ── the half-tile rule ─────────────────────────────────────────────────────────────────────────
+//
+// A metatile is 16 pixels and D/E count 8, so D&1 and E&1 select the QUADRANT within the metatile.
+// The land and water branches both use that: their mask is not one bit but a pair, and when only
+// one of the pair is set the game falls through to a parity test on the coordinates. That is what
+// $10/$20 (land) and $40/$80 (water) actually encode — half-tile walkability, not a plain flag.
+#pragma once
+
+#include <cstdint>
+
+namespace ffa::world {
+
+// The low 3 bits of an object's collision byte, dispatched at $1911-$1929.
+inline constexpr std::uint8_t kModeMask = 0x07;
+
+enum class Passability : std::uint8_t {
+    kBlocked,
+    kPassable,
+    // Land, with (attr & $30) == 0. The game does NOT simply block: it branches to a getDoorStatus
+    // path ($1991-$1a0a) that can still let the object through, and that path reads live room
+    // state this function is not given. Returning kBlocked here would be a fabricated answer, so
+    // the ambiguity is returned instead and the caller must say what it does with it.
+    kDoorDependent,
+};
+
+// `attr`  the AND of the two adjacent metatile attribute words (see above), NOT one metatile's.
+// `mode`  the object's collision byte; only the low 3 bits are used.
+// `d`,`e` tile coordinates in 8-pixel units, already adjusted by the caller and by
+//         checkObjectTileCollisions' `inc D`.
+Passability tile_collision(std::uint8_t mode, std::uint16_t attr, std::uint8_t d, std::uint8_t e);
+
+// How a SINGLE metatile behaves for a land object, ignoring the AND with its neighbour. This is
+// the shape of the rule, useful for classifying the ROM's tables and for the renderer.
+enum class LandClass : std::uint8_t {
+    kOpen,           // $30: passable at every quadrant
+    kHalfParity,     // $10 or $20 alone: passable only where (D & E) is odd — see tile_collision
+    kDoorDependent,  // $00: getDoorStatus decides
+};
+
+LandClass land_class(std::uint16_t attr);
+
+}  // namespace ffa::world

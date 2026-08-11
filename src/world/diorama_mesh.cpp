@@ -405,7 +405,7 @@ RoomMesh build_room_mesh(std::span<const std::uint8_t> room_tiles,
         // it is two bits and cannot tell a tree from a cliff, which is why placement is authored.
         if (mt < metatiles.size()) {
             const Metatile& m = metatiles[mt];
-            info.rom_class = m.walkable()       ? RomClass::kWalkable
+            info.rom_class = m.renders_as_floor()       ? RomClass::kWalkable
                              : m.swimmable()    ? RomClass::kWater
                              : m.low_obstacle() ? RomClass::kBlocksLandOnly
                                                 : RomClass::kBlocksLandAndAir;

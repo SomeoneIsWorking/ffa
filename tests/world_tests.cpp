@@ -1,6 +1,7 @@
 // World tests: the C++ ROM reader must agree with the Python pipeline that is verified against the
 // running game, and the mesh builder must not silently invent geometry.
 
+#include <format>
 #include <print>
 #include <string>
 #include <set>
@@ -8,6 +9,7 @@
 #include <vector>
 
 #include "world/diorama_mesh.h"
+#include "world/collision.h"
 #include "world/rom_data.h"
 
 namespace {
@@ -290,6 +292,93 @@ int main() {
         const RoomMesh starved = build_room_mesh(one, mts, art2, &tp, 3, nullptr, {}, 0.0f, &plib);
         check(starved.model_faces == 0 && starved.model_vertices.empty(),
               "with no tile pixels a tile-painted model draws nothing rather than guessing");
+    }
+
+    // ── the tile-collision rule (world/collision.h) ────────────────────────────────────────────
+    //
+    // Every branch of checkTileCollision gets a case, because the branch that was MISSING is
+    // exactly what stalled the earlier fit at 96.9% (issue #29). A test that only covered "$30 is
+    // walkable" would pass against the old one-line predicate too, and prove nothing.
+    {
+        using ffa::world::Passability;
+        using ffa::world::tile_collision;
+        const auto P = Passability::kPassable;
+        const auto B = Passability::kBlocked;
+        const auto D = Passability::kDoorDependent;
+
+        // Mode 0 ($192f) ignores the terrain entirely: A=1, Z clear. An all-zero attribute word is
+        // the strongest case — if this ever returns blocked, the branch has been dropped.
+        check(tile_collision(0, 0x0000, 0, 0) == P, "mode 0 passes even a fully blocking tile");
+        // Modes 6 and 7 fall past every `cp` to `xor A,A` ($192b) — Z set, collision — and must do
+        // so even when every bit in the word is set.
+        check(tile_collision(6, 0xFFFF, 0, 0) == B, "mode 6 blocks even a fully open tile");
+        check(tile_collision(7, 0xFFFF, 0, 0) == B, "mode 7 blocks even a fully open tile");
+
+        // Single-mask modes. Each is checked with its OWN bit and with the OTHERS' bits, so a
+        // transposed mask fails rather than passing on a word that happens to have several set.
+        check(tile_collision(3, 0x0400, 0, 0) == P, "air passes on $400");
+        check(tile_collision(3, 0x0200 | 0x0100 | 0x00F0, 0, 0) == B, "air blocks without $400");
+        check(tile_collision(4, 0x0200, 0, 0) == P, "mode 4 passes on $200");
+        check(tile_collision(4, 0x0400 | 0x0100 | 0x00F0, 0, 0) == B, "mode 4 blocks without $200");
+        check(tile_collision(2, 0x0100, 0, 0) == P, "mode 2 passes on $100");
+        check(tile_collision(2, 0x0400 | 0x0200 | 0x00F0, 0, 0) == B, "mode 2 blocks without $100");
+
+        // Land, stage one ($1987): neither bit is NOT a plain block — the game branches to
+        // getDoorStatus and can still let the object through. Answering kBlocked here would be a
+        // fabricated answer, so the distinct third value is the thing under test.
+        check(tile_collision(1, 0x0000, 0, 0) == D, "land with neither $10 nor $20 is door-dependent");
+        check(tile_collision(1, 0x0F0F & ~0x0030, 3, 3) == D,
+              "and that holds regardless of every other bit and of the coordinates");
+
+        // Land, stage two ($1a0b). $30 is open at every quadrant; a rule that only implemented
+        // stage one would agree here and nowhere below.
+        for (std::uint8_t d = 0; d < 4; ++d) {
+            for (std::uint8_t e = 0; e < 4; ++e) {
+                check(tile_collision(1, 0x0030, d, e) == P,
+                      std::format("land $30 is open at quadrant ({},{})", d, e));
+            }
+        }
+        // $10 alone ($1a28): passable iff (D & E) is odd, D unchanged. All four parities, so an
+        // implementation testing D or E alone — or the wrong polarity — fails.
+        check(tile_collision(1, 0x0010, 1, 1) == P, "land $10 passes at odd D, odd E");
+        check(tile_collision(1, 0x0010, 1, 2) == B, "land $10 blocks at odd D, even E");
+        check(tile_collision(1, 0x0010, 2, 1) == B, "land $10 blocks at even D, odd E");
+        check(tile_collision(1, 0x0010, 2, 2) == B, "land $10 blocks at even D, even E");
+        // $20 alone ($1a20): the same test AFTER `inc D`, so the D parity is inverted and only
+        // the D parity. This is the pair that a copy-paste of the $10 branch would get wrong.
+        check(tile_collision(1, 0x0020, 2, 1) == P, "land $20 passes at even D, odd E (inc D)");
+        check(tile_collision(1, 0x0020, 1, 1) == B, "land $20 blocks at odd D, odd E (inc D)");
+        check(tile_collision(1, 0x0020, 2, 2) == B, "land $20 blocks at even D, even E");
+        // `inc D` is 8-bit and wraps: D=255 must behave as D=0, not as D=256.
+        check(tile_collision(1, 0x0020, 255, 1) == B, "land $20 wraps inc D at 255 like the ROM");
+
+        // Water ($1957) has the same two-stage shape but tests D ALONE — half-tiled in Y only.
+        // E is varied across every case to prove it is genuinely not consulted.
+        check(tile_collision(5, 0x0000, 1, 1) == B, "water blocks with neither $40 nor $80");
+        check(tile_collision(5, 0x00C0, 0, 0) == P, "water $c0 is open");
+        check(tile_collision(5, 0x0040, 1, 0) == P, "water $40 passes at odd D");
+        check(tile_collision(5, 0x0040, 2, 1) == B, "water $40 blocks at even D");
+        check(tile_collision(5, 0x0080, 2, 0) == P, "water $80 passes at even D (inc D)");
+        check(tile_collision(5, 0x0080, 1, 1) == B, "water $80 blocks at odd D (inc D)");
+
+        // land_class must partition the whole 16-bit space: every word falls in exactly one class,
+        // and the class agrees with what tile_collision does at a quadrant where it can differ.
+        using ffa::world::land_class;
+        using ffa::world::LandClass;
+        int open = 0, half = 0, door = 0;
+        for (int bits = 0; bits < 4; ++bits) {
+            const std::uint16_t w = static_cast<std::uint16_t>(bits << 4);
+            switch (land_class(w)) {
+                case LandClass::kOpen: ++open; break;
+                case LandClass::kHalfParity: ++half; break;
+                case LandClass::kDoorDependent: ++door; break;
+            }
+        }
+        check(open == 1 && half == 2 && door == 1,
+              std::format("land_class partitions the $30 field 1/2/1, saw {}/{}/{}",
+                          open, half, door));
+        check(land_class(0xFFCF) == LandClass::kDoorDependent,
+              "land_class looks at $30 only, not at the bits around it");
     }
 
     std::println("{} check(s) run, {} failed", g_checks, g_failures);

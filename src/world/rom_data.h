@@ -38,7 +38,23 @@ struct Metatile {
         return static_cast<std::uint16_t>(attr_a | (attr_b << 8));
     }
     bool passable(std::uint16_t mask) const { return (word() & mask) != 0; }
-    bool walkable() const { return passable(kMaskLand); }
+
+    // FIRST STAGE ONLY, and deliberately so — this is a RENDERING question, not the game's rule.
+    //
+    // The real predicate is positional and lives in world/collision.h: the land mask is a PAIR of
+    // bits, and a cell with only one of them set is passable in half its quadrants (bank00:$1a0b),
+    // while a cell with neither is decided by getDoorStatus rather than simply blocked. Neither
+    // answer is a property of a metatile on its own, and the diorama needs a per-metatile one to
+    // choose a height with.
+    //
+    // The judgement made here: a half-passable cell renders as floor (you can stand in part of
+    // it) and a door-dependent cell renders as an obstacle (it is scenery until a door opens).
+    // Over the ROM's own tables that covers 123 of 1864 metatiles in the first case and 1040 in
+    // the second — measured by `python3 tools/collision_classes.py`, which re-derives it from the
+    // player's own image rather than restating a number from a comment.
+    //
+    // Do NOT reach for this to decide where an object may move. Call tile_collision().
+    bool renders_as_floor() const { return passable(kMaskLand); }
     bool swimmable() const { return passable(kMaskWater); }
     bool flyable() const { return passable(kMaskAir); }
 
@@ -51,7 +67,7 @@ struct Metatile {
     // This is a real ROM flag, not authored data. It gives the diorama two heights instead of one,
     // which is why a table no longer stands as tall as the wall behind it — but it is still not a
     // per-metatile SHAPE, so a tree and a cliff remain the same box.
-    bool low_obstacle() const { return !walkable() && flyable(); }
+    bool low_obstacle() const { return !renders_as_floor() && flyable(); }
 };
 
 struct MapHeader {

@@ -33,6 +33,8 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 
 
 
+
+
 ## foundation
 
 ### rom-provision — Identify and provision the base ROM + DX patch
@@ -133,11 +135,11 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 - notes: The door-value base was pinned only by disassembling bank00:255d: PUSH DE/PUSH HL then POP DE/POP HL SWAPS them, so DE becomes the map table pointer and +2 lands on room_addr+6. The decompiled C left this ambiguous; the raw instructions settled it.
 
 ### metatile-collision — Decode metatile terrain-type semantics
-- status: re-verified
+- status: re-partial
 - deps: map-extract
 - evidence: Mechanism read from checkTileCollision (bank00:190f), whose authored header says A = object collision flags and HL = tile attributes. The object byte & 7 selects a movement mode — .land (1), .air (3), .water (5) are the disassembly own labels — and each masks the tile attribute word: land $30, water $c0, air $400, mode 4 $200, mode 2 $100. Word = attr_a | attr_b<<8. Confirmed by the player and enemies all being mode 1 (bytes $c9 and $91), and by attr_a & $30 drawing a correct walkable interior for map $01 room (4,7).
 - where: 
-- gap: The pixel-to-tile conversion for a MOVING object is not read. The rule itself is exact (two tiles ANDed, per-mode mask), and land/water/air masks are known, but how an object's stored (x,y) becomes D/E is still open — fitting 7135 samples gave 96.9% with rivals at 96%, which does not settle it. Read playerCollisionHandling (bank01) instead of fitting. Modes 0, 2, 4, 6, 7 also remain unnamed.
+- gap: The rule recorded here was the FIRST STAGE only. bank00:1983 shows the land branch is two-stage — (attr & $30)==0 takes a getDoorStatus path that can still pass, and call_00_1a0b (00:1a0b) splits $20 from $10 into a half-tile parity test on the coordinates — and .water (00:1957) has the identical shape with $c0/$80/$40. The full rule is now transcribed in reimpl-tile-collision; what remains unread here is getDoorStatus itself, and movement modes 0, 2, 4, 6 and 7 remain unnamed (their masks are read: 0 passes everything, 2=$100, 4=$200, 6 and 7 block). This step was marked re-verified on the incomplete rule with no verification against the running game at all — its only empirical support was an eyeballed walkable interior for one room plus a fit that failed at 96.9%%.
 - notes: Type histograms: outdoor {0:1, 2:1, 4:60, 5:35, 6:2, 7:29}; indoor {0:34, 1:8, 3:1, 4:24, 5:39, 7:2}; caves {0:47, 1:1, 4:11, 5:59, 7:5}. Note the DX patch EDITS metatile tables (bank 08), so collision analysis must use the BASE ROM, not DX rooms.
 
 
@@ -201,12 +203,12 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 ## reimpl
 
 ### reimpl-tile-collision — Tile collision: pixel->tile conversion and the half-tile walkability rule
-- status: in-progress
+- status: re-partial
 - deps: metatile-collision, state-view
 - evidence: READ, not fitted. getObjectPositionAndCollisionInfo (bank00:0678, five instructions) converts an object's pixel position to tile coords: D=(y>>3)-2, E=(x>>3)-1, B=collision byte — and the disassembly's own header comment states exactly that. It is called immediately before every checkObjectTileCollisions site (00:0716, 00:074b, 00:0783, 00:07ba), each adding a direction-specific inc D/inc E; checkObjectTileCollisions adds one more inc D (00:18c0) and ANDs the attribute words of the two horizontally adjacent metatiles at E and E+1 (00:18c7-18d4, HLandDE at 00:29b2). checkTileCollision (00:190f) then dispatches on collision flags & $07: mode 0 passes everything, 3=air ($400), 4=($200), 2=($100), 5=water, 1=land. LAND (00:1983) is TWO-STAGE: if (attr & $30)==0 it takes a getDoorStatus path (00:1991-1a0a) that can still pass; otherwise call_00_1a0b (00:1a0b) splits $20 from $10 — both set = passable; $20 only = inc D then passable iff (D&E)&1; $10 only = passable iff (D&E)&1 with D unchanged. Since D,E are 8px units and a metatile is 16px, (D&1)/(E&1) select the quadrant: $10/$20 encode HALF-TILE walkability. WATER (00:1957) has the identical shape with $c0/$80/$40 and 'inc D / bit 0,D'.
-- where: third_party/FFA-Disassembly/src/bank00.asm 00:0678, 00:18c0, 00:190f, 00:1983, 00:1a0b; src/world/rom_data.h
-- gap: The port implements STAGE ONE ONLY: src/world/rom_data.h walkable() is (word & 0x0030) != 0. Over the ROM's own tables (16 maps, 1864 metatiles) 123 metatiles (6.6%) are $10-or-$20-only and take the parity path — reported unconditionally walkable — and 1040 are $00 and reported unconditionally blocked although the door path can pass some. Not yet verified against the running game at all: needs a probe that walks the player and compares the port's predicate against where the game actually let it stand.
-- notes: This replaces the fitting dead end recorded in issue #29, whose 'read playerCollisionHandling (bank01) instead' is a MISDIRECTION: playerCollisionHandling (01:4f7b) is object-vs-OBJECT collision and never touches tile coordinates. The 96.9%% fit ceiling is explained by the missing half-tile parity rule, not by an unknown origin — the model being fitted was wrong.
+- where: src/world/collision.h, src/world/collision.cpp, tools/collision_classes.py, tests/world_tests.cpp; ROM at third_party/FFA-Disassembly/src/bank00.asm 00:0678, 00:18c0, 00:190f, 00:1983, 00:1a0b
+- gap: NOT YET VERIFIED AGAINST THE RUNNING GAME. Every branch is transcribed and unit-tested, but the only evidence that the transcription is CORRECT is that it reads the same as the listing — no probe has yet walked the player and compared this predicate against where the game actually let it stand. That is the difference between re-partial and re-verified and it is the next thing to build. Also untranscribed: the getDoorStatus path itself (00:1991-1a0a), which tile_collision returns kDoorDependent for rather than guessing; it needs live room state and the C-register door bits, and until it is read 1040 of 1864 metatiles have no answer here. src/world/rom_data.h renders_as_floor() remains a deliberate RENDERING judgement over that ambiguity, and now says so.
+- notes: Replaces the fitting dead end of issue #29, whose 'read playerCollisionHandling (bank01)' is a misdirection — that routine (01:4f7b) is object-vs-OBJECT collision and never touches tile coordinates. The 96.9%% fit ceiling is explained by the missing second stage, not by an unknown origin: the origin was documented in the disassembly's own header comment at 00:0678 the whole time. Branch reach measured, not assumed: tools/collision_classes.py reports 8 of 8 branches reached over 1864 metatiles (land 1040/47/76/701, water 1789/6/8/61), so the second stage is not dead code. Five mutations confirmed the tests fail without it: reverting to the one-stage rule (6 failures), swapping $10/$20 (6), inverting the parity polarity (12), answering the door path as blocked (2), and testing water's parity on the wrong axis (1).
 
 ### reimpl-tick — Whole-tick migration boundary: decide and record where the port takes over
 - status: todo

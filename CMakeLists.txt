@@ -93,6 +93,7 @@ add_custom_target(shaders DEPENDS ${SHADER_HEADERS})
 add_library(ffa_world STATIC
     src/world/vox_model.cpp
     src/world/rom_data.cpp
+    src/world/collision.cpp
     src/world/diorama_mesh.cpp
     src/world/metatile_shapes.cpp
     src/world/art_assets.cpp
