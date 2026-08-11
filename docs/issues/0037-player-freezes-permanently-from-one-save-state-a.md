@@ -64,3 +64,23 @@ $485c is inside `windowMenuStartSpecial` (bank02:$4852), which does `ld A,$0f / 
 The explorer's own unstick was pressing START. It opened the menu, then pressed A inside it. B is now in the rotation to cancel out.
 
 STILL NOT FIXED, and measured rather than assumed: adding B did not change ffa.state (still 171 steps), and REMOVING START made dx.state strictly worse (3905 steps -> 0), so something there needs START. So the menu explains the mechanism and is not the whole trigger — ffa.state freezes before any unstick press fires. Next: `--watch` the player's own object bytes ($c240-$c24f) across the freeze to see what stops changing first, which is the same trick that worked here.
+
+### Note (2026-08-11)
+ROOT CAUSE, and it is the explorer's own pathing heuristic — not the game, not a menu, not a disabled update. Two of my earlier notes on this issue are wrong and are corrected here.
+
+WHAT THE WATCHPOINT SHOWS, over 8000 frames from ffa.state:
+- The player's x ($c245) is written 7810 times — essentially every frame — and changes value 178 times, ending $08 -> $04 -> $00 by PC~$09a7. It then never changes again.
+- y ($c244) likewise stops.
+- wMainGameState ends at $00, having changed 316 times. NORMAL. Not $0f.
+
+CORRECTION 1: "mainState $0f gates the player's update off" is not this freeze. $0f (the START menu, windowMenuStartSpecial) does gate player work at bank00:$1d20 and that reading stands on its own, but it is a transient here — by the time the player is stuck, mainState is $00.
+
+CORRECTION 2: "the movement dispatcher runs but never for the player" is wrong. It was drawn from three tail lines of a novelty-capped trace. The player object is written every single frame; the update runs fine.
+
+WHAT ACTUALLY HAPPENS: the player ends at x=0, the extreme left of the screen, and cannot leave. At x=0 the coordinate chain gives E = (0>>3)-1 = -1, which getRoomMetaTileAttributes clamps (bit 7 set, so to the NEAR edge) to column 0 — the boundary wall column. The player is standing INSIDE the wall column, so every direction tests a wall cell and nothing moves.
+
+It got there because of a heuristic I wrote: src/probe/explorer.cpp treats kDoorDependent cells as walkable when they are on the outer ring, on the reasoning that doors live at room edges. That is true of doorways and false of the rest of the boundary, so BFS happily routes the player into the wall and then has nowhere to go.
+
+THE FIX is in the explorer, not the game: the outer ring should only be optimistic where a door plausibly is (the middle of an edge, or a cell the game has actually let the player pass), and the explorer should treat "I am on the boundary ring" as a state to step inward out of. Worth noting the irony — this is the door path being unread biting through a workaround for the door path being unread.
+
+STILL UNEXPLAINED and worth one more look: why the player cannot step back EAST out of column 0. Moving east from x=0 gives E=0, still the wall column, which would explain it — if so the player is genuinely trapped by the game's own rule and only prevention works, not recovery.
