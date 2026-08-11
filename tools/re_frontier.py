@@ -161,14 +161,32 @@ def load():
     return entries, order
 
 
+def existing_header():
+    """The file's OWN prose above the first `## <area>`, so a hand-edit to the header survives
+    the next `add`/`set`. save() used to stamp the HEADER template over it unconditionally,
+    which silently reverted every hand edit — including this project's title, which read as
+    another project's name for as long as the doc existed because every fix was overwritten
+    by the next tool write. HEADER is now only the seed for a file that does not exist yet."""
+    try:
+        with open(ROADMAP, encoding="utf-8") as fh:
+            text = fh.read()
+    except FileNotFoundError:
+        return HEADER
+    marker = text.find("\n## ")
+    if marker == -1:
+        return HEADER
+    return text[:marker + 1]
+
+
 def save(entries, order):
     areas = []
     for eid in order:
         a = entries[eid].area
         if a not in areas:
             areas.append(a)
+    header = existing_header()
     with open(ROADMAP, "w", encoding="utf-8") as fh:
-        fh.write(HEADER)
+        fh.write(header)
         for a in areas:
             fh.write(f"\n## {a}\n\n")
             for eid in order:
@@ -223,21 +241,42 @@ def cmd_show(entries, order, args):
     return 0
 
 
+# A step is RE-ready when there is RE left to do on it and nothing upstream blocks it.
+# `re-partial` BELONGS HERE and used not to: it is the status for "the mechanism runs but a
+# named gap remains", which is the most actionable RE state a step can be in — more actionable
+# than `todo`, because the gap field already says what to read next. Filtering it out made
+# `next` answer "the frontier is exhausted" while every real gap in the project sat open, and
+# a session obeying the start-here ritual was steered into greenfield or authoring instead.
+READY_STATUSES = ("todo", "in-progress", "re-partial")
+
+
 def cmd_next(entries, order, args):
     ready = []
+    scanned = 0
+    blocked = 0
     for eid in order:
         e = entries[eid]
         if args.area and e.area != args.area:
             continue
-        if e.status in ("todo", "in-progress") and effective_status(e, entries) != "blocked":
-            ready.append(e)
+        scanned += 1
+        if e.status not in READY_STATUSES:
+            continue
+        if effective_status(e, entries) == "blocked":
+            blocked += 1
+            continue
+        ready.append(e)
     print("== RE-ready steps (all deps satisfied) ==")
     if not ready:
-        print("  (none — every unblocked step is done, or blocked on upstream RE)")
+        # A negative carries its denominator: "none" must be distinguishable from "never looked".
+        print(f"  (none of {scanned} step(s) is RE-ready; {blocked} blocked upstream. "
+              f"Ready statuses: {', '.join(READY_STATUSES)}.)")
     for e in ready:
         print(f"  {emoji(e.status)} {e.id:<34} {e.title}")
         if e.gap:
             print(f"      gap: {e.gap}")
+    if ready:
+        print(f"\n  ({len(ready)} of {scanned} step(s) RE-ready; {blocked} blocked upstream. "
+              f"'authored' and 're-verified' steps are not RE work and are not listed.)")
     hacks = [entries[i] for i in order if entries[i].status == "hack"
              and (not args.area or entries[i].area == args.area)]
     if hacks:

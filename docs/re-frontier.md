@@ -1,4 +1,4 @@
-# RE Frontier — the ordered RE dependency chain toward a faithful BL2
+# RE Frontier — the ordered RE dependency chain toward a faithful FFA port
 
 Tracked by `tools/re_frontier.py` (consult it FIRST; update it in the SAME commit
 that changes a step). This is the fine-grained companion to `docs/codemap.md`:
@@ -27,6 +27,11 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 
 <!-- Machine-edited by tools/re_frontier.py add/set. Format: `## <area>` sections;
      each entry is `### <id> — <title>` followed by `- <field>: <value>` lines. -->
+
+
+
+
+
 
 ## foundation
 
@@ -64,6 +69,14 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 - where: src/gb/machine.cpp (framebuffer)
 - gap: 
 - notes: The rasteriser is an INSTRUMENT for verifying extraction and the state view, not the game view. Validate it against mGBA before proving anything with it.
+
+### timing-surface — Enumerate every way cycle count can leak into game state
+- status: todo
+- deps: disasm-gate
+- evidence: 
+- where: third_party/FFA-Disassembly/src/bank00.asm
+- gap: Not yet recorded as a claim, though the reads are enumerable today: rLY is read at exactly five sites in the whole ROM (00:1de6 and 00:1e0e in processBackgroundRenderRequests, 00:2168/00:216e in DisableLCD, 00:2d7a/00:2d83 in vblankGraphicsVRAMCopy); there is NO read of rDIV, rTIMA or rTAC in any bank and the timer ISR is DummyInterruptHandler; DisableLCD is called once, from InitPreIntEnable at boot, so the LCD is never off during gameplay. Add the MainLoop catch-up loop (00:1fe7 dec [wVBlankDone] / jr NZ .skipVBlankWait, ISR inc at 00:0081), which decides the NUMBER of logic ticks per frame and is a far coarser lever than any tile-copy count. VERIFY each site by grep against the reassembled listing and record the denominator.
+- notes: Why this matters: it converts 'overrides are unsafe' (issue #35, claim C023) from an impossibility into a bounded engineering problem with a named, finite leak set. C023's own text attributes the divergence to processBackgroundRenderRequests, but the two symbols issue #35 cites as first divergences belong to the MainLoop catch-up loop and to vblankGraphicsVRAMCopy — PBRR touches neither (its state is wBackgroundRenderRequests $c8e8) and is additionally gated on wVBlankDone==1 exactly, so during catch-up it does nothing at all. The class is right; the named cause is under-determined.
 
 
 ## tooling
@@ -138,13 +151,13 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 - gap: 
 - notes: Entity struct offsets (facing/speed/collision/Y/X/metasprite) now corroborated across 7 distinct objects of 3 kinds. Still unread: bytes 0b-15 of the struct, and the metasprite pointer is captured but not yet resolved to graphics (needs gfx-extract).
 
-### native-overrides — Symbol-keyed native overrides (smooth movement, continuous camera)
+### native-overrides — Symbol-keyed native override seam (the mechanism, not the routines)
 - status: re-partial
-- deps: hd2d-render
+- deps: state-view, symbol-table
 - evidence: The SEAM exists and is gated. A routine is named by symbol and has three modes: off (the ROM runs), verify (both run and are compared at the routine's return, every register including F, with counts), and on (the native body runs and the instruction FETCH at the entry point is answered with $c9, so a synthesised ret returns to the caller; the ROM body is never written to and runs again the moment the stub is removed). First routine: MultiplyHL_by_A (bank00 $2b7b), reimplemented instruction for instruction including the flags the final `dec B` leaves — 354 of 354 calls identical to the ROM across both fixture replays (scripts/check-overrides.sh). The gate fails on any disagreement AND on zero calls compared, and both failures were confirmed by mutation.
 - where: src/hooks/overrides.cpp, src/gb/machine.cpp, scripts/check-overrides.sh, tests/hooks_tests.cpp
-- gap:  ONE routine is done, and it is a pure arithmetic helper — no routine that matters to the port's goals (smooth movement, a continuous camera) has been touched. And `verify` proves only that a body COMPUTES the same thing: with =on the game still diverges, because the override costs 16 cycles where the routine cost hundreds and FFA's per-frame tile copying is gated on rLY (claim C023, issue #35). Nothing here is cycle-faithful, so `on` is currently only honest for overrides that are MEANT to change behaviour.
-- notes: 
+- gap: ONE routine is done, and it is a pure arithmetic helper — no routine that matters to the port's goals (smooth movement, a continuous camera) has been touched. And `verify` proves only that a body COMPUTES the same thing: with =on the game still diverges, because the override costs 16 cycles where the routine cost hundreds and FFA's per-frame tile copying is gated on rLY (claim C023, issue #35). Nothing here is cycle-faithful, so `on` is currently only honest for overrides that are MEANT to change behaviour.
+- notes: The seam is the deliverable of this step; the ROUTINES are the reimpl-* steps.
 
 
 ## render
@@ -165,6 +178,14 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 - gap: Only maps $03 and $0d are placed; elsewhere every cell lies flat and is counted as unauthored on every render. Hand-designed replacement art WORKS end to end: `art=`/`ground=` name a PNG under data/diorama/art/, loaded through the project's own PNG reader into an RGBA atlas and drawn by a depth-tested alpha-tested pass. BOTH verified rooms are built from VOXELS of the game's own pixels — walls, boulders, plants, furniture — with flat floors. No hand-drawn asset remains: a set was built and deleted once voxels beat it. `--tune` prints each metatile's colour-index histogram with resolved RGB, which is how `raise=` is chosen. An asset's PIXEL SIZE states its footprint (64 px per cell), so an asset shorter than the run it covers tiles along it. An art name that does not resolve is reported and the object falls back to the game's tiles. A ragged object stands as one plane per horizontal run rather than one picture. Characters are grouped from touching OAM entries and share ONE world anchor, so a multi-sprite character turns as one picture; the heuristic's failure mode is MERGING two characters standing shoulder to shoulder, and a group too wide to be one character warns rather than being accepted quietly. There is no authored table for characters — no per-object-type lift, scale or replacement art — so a character cannot yet be hand-tuned the way terrain can. Ambient occlusion and character contact shadows are in; DOF, bloom and tilt-shift exist behind --fx but are OFF by default. Nothing is drawn while the BG is scrolled (SCX/SCY nonzero), i.e. during room transitions — the renderer says so rather than guessing. The camera modes are presentation, not RE: which pose looks right is a judgement, the same kind as metatile placement. `face=camera` uprights are still baked +z, so a rotated view shows them edge-on — nothing in the two placed rooms is affected because both are voxels, but the first authored upright will be. There is no ceiling and no world beyond the room, so first person sees the void above the walls. Hand-woven models are AUTHORING, like placement: a model is a judgement about what an object looks like, and it is the exception rather than the method — `voxel` extrusion of the game's own pixels stays the default because it invents nothing. Two models exist. A model cell lays its own metatile flat as its floor, which means the object's top-down picture is still painted under the model; that follows the voxel placement's own convention (unraised pixels are the floor) but for a model it IS the object drawn twice, and there is no non-inventing alternative until a cell can name which tile its floor should be. A model spans its GROUP, so a bed whose head and foot are different metatiles is one bed; three objects are woven (bed, stool, pot).
 - notes: 
 
+### entity-interpolation — Interpolate entity poses between guest ticks (the smooth-movement want)
+- status: todo
+- deps: state-view
+- evidence: 
+- where: src/world/, src/render/camera_rig.cpp (the camera already does this)
+- gap: Not started. grep for interpolat/lerp/smooth across src/ finds nothing in src/world/ or src/game/ — only camera_rig, a shader sampler comment and an AO comment. Characters therefore still step one guest pixel per guest tick while the camera glides.
+- notes: Recorded because it REMOVES a stated requirement rather than adding one. 'Smooth movement' was the headline motive for the whole override table, but the standard solution in a hybrid emulated port is interpolating between OBSERVED guest states — which costs zero guest cycles and so sidesteps claim C023 entirely. The port already does exactly this for the camera. Settle this BEFORE building more override machinery: it may be that no override is needed for the presentation goals at all. Dusklight's model is record-and-replace, not substitute-and-re-issue: guest state is never mutated (see the console-port note in CLAUDE.md).
+
 
 ## audio
 
@@ -175,4 +196,23 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 - where: 
 - gap: 
 - notes: 
+
+
+## reimpl
+
+### reimpl-tile-collision — Tile collision: pixel->tile conversion and the half-tile walkability rule
+- status: in-progress
+- deps: metatile-collision, state-view
+- evidence: READ, not fitted. getObjectPositionAndCollisionInfo (bank00:0678, five instructions) converts an object's pixel position to tile coords: D=(y>>3)-2, E=(x>>3)-1, B=collision byte — and the disassembly's own header comment states exactly that. It is called immediately before every checkObjectTileCollisions site (00:0716, 00:074b, 00:0783, 00:07ba), each adding a direction-specific inc D/inc E; checkObjectTileCollisions adds one more inc D (00:18c0) and ANDs the attribute words of the two horizontally adjacent metatiles at E and E+1 (00:18c7-18d4, HLandDE at 00:29b2). checkTileCollision (00:190f) then dispatches on collision flags & $07: mode 0 passes everything, 3=air ($400), 4=($200), 2=($100), 5=water, 1=land. LAND (00:1983) is TWO-STAGE: if (attr & $30)==0 it takes a getDoorStatus path (00:1991-1a0a) that can still pass; otherwise call_00_1a0b (00:1a0b) splits $20 from $10 — both set = passable; $20 only = inc D then passable iff (D&E)&1; $10 only = passable iff (D&E)&1 with D unchanged. Since D,E are 8px units and a metatile is 16px, (D&1)/(E&1) select the quadrant: $10/$20 encode HALF-TILE walkability. WATER (00:1957) has the identical shape with $c0/$80/$40 and 'inc D / bit 0,D'.
+- where: third_party/FFA-Disassembly/src/bank00.asm 00:0678, 00:18c0, 00:190f, 00:1983, 00:1a0b; src/world/rom_data.h
+- gap: The port implements STAGE ONE ONLY: src/world/rom_data.h walkable() is (word & 0x0030) != 0. Over the ROM's own tables (16 maps, 1864 metatiles) 123 metatiles (6.6%) are $10-or-$20-only and take the parity path — reported unconditionally walkable — and 1040 are $00 and reported unconditionally blocked although the door path can pass some. Not yet verified against the running game at all: needs a probe that walks the player and compares the port's predicate against where the game actually let it stand.
+- notes: This replaces the fitting dead end recorded in issue #29, whose 'read playerCollisionHandling (bank01) instead' is a MISDIRECTION: playerCollisionHandling (01:4f7b) is object-vs-OBJECT collision and never touches tile coordinates. The 96.9%% fit ceiling is explained by the missing half-tile parity rule, not by an unknown origin — the model being fitted was wrong.
+
+### reimpl-tick — Whole-tick migration boundary: decide and record where the port takes over
+- status: todo
+- deps: timing-surface, reimpl-tile-collision
+- evidence: 
+- where: third_party/FFA-Disassembly/src/bank00.asm MainLoop 00:1fd5, mainLoopPreInput 00:217b, mainLoopPostInput 00:2190
+- gap: Nothing decided or written down. The architecture line 'native C++ progressively replaces the original routines one at a time' has no terminus: claim C023 means ROUTINE-level replacement is not cycle-faithful for anything reached during gameplay, so that path cannot reach 100%% and nobody has written down what 100%% would mean. The boundary the evidence supports is the TICK: MainLoop calls exactly three routines per logic tick, and at that granularity the cycle problem dissolves by construction because the rLY-gated loops and their gates are inside what you reimplement. Requires: a decision recorded here, and a whole-state (WRAM+HRAM+OAM) A/B gate against SameBoy as permanent oracle.
+- notes: SameBoy stays in the tree regardless — it is the oracle every existing gate depends on (check-state, check-extract, coverage). The precondition for a genuine source port is unusually well met and unexploited: the disassembly is 59,531 lines over 16 banks with only 1,692 unidentified 'db ????????' lines, banks 05/06/07/0C are pure data, and the target is a 256 KiB SM83 binary. DO NOT start translating banks before this step records a decision and a gate.
 
