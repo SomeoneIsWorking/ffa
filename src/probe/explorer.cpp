@@ -379,6 +379,34 @@ void Explorer::step(gb::Machine& machine, const game::Snapshot& s) {
     // frames. The question that actually matters is whether the slot is IN USE, i.e. not the
     // (248,0) park position, and that is what this asks.
     const bool in_world = p.active() && !(p.x == 248 && p.y == 0);
+
+    // THE GAME'S OWN GATE, NOT A PROXY FOR IT. bank00:$1d20 runs no player-side per-frame update
+    // unless wMainGameState is $00, so while it is anything else the d-pad does nothing at all.
+    //
+    // The explorer used to infer this from the player OBJECT instead — "is the slot in use" — and
+    // that is wrong for the commonest case there is. An overworld dialog leaves the player standing
+    // in the room, so the slot says yes, the planner keeps steering into a text box, and the stats
+    // reported "0 frame(s) player parked" through 6000 frames of exactly that. What the state
+    // actually was: $10, a SCRIPT holding the game (claim C033) parked on wScriptCommand $04, the
+    // sTXT opcode — a dialog, waiting for a button and never getting a considered one. Two rooms in
+    // 30000 frames, and the flag hunting for the town read it as a route problem (issue #41).
+    if (s.main_state != 0x00) {
+        ++stats_.skip_frozen;
+        heading_ = Dir::kNone;
+        // still_ must NOT climb here. It measures "the player will not move", and a frozen game is
+        // not evidence about the terrain — letting it climb is how a dialog teaches the explorer
+        // that the tile it is standing on is a dead end.
+        still_ = 0;
+        since_move_ = 0;
+        ++frozen_frames_;
+        // Press from the first frame, not after a delay: the delay exists for a player that MIGHT
+        // still be walking, and this one provably is not. `in_world` picks the rotation — with the
+        // player on screen START opens the menu and makes it worse.
+        unstick(machine, s, frozen_frames_, in_world);
+        return;
+    }
+    frozen_frames_ = 0;
+
     if (!in_world || s.room.scroll_direction != 0) {
         if (!in_world) ++stats_.skip_offscreen; else ++stats_.skip_scroll;
         heading_ = Dir::kNone;
@@ -466,10 +494,18 @@ void Explorer::report() const {
                  "{} replan(s)",
                  t.frames, t.rooms_seen, t.room_changes, t.steps_taken, t.replans);
     lucent::info("explore",
-                 "  not driving: {} frame(s) player parked (dialog/menu/cutscene), {} mid-scroll; "
-                 "{} unstick press(es) to get out, {} of them while the game held the input "
-                 "(wMainGameState != $00)",
-                 t.skip_offscreen, t.skip_scroll, t.unstick_presses, t.unstick_in_menu);
+                 "  not driving: {} frame(s) the game was FROZEN (wMainGameState != $00 — a "
+                 "dialog, script or menu holds it), {} frame(s) no player object, {} mid-scroll; "
+                 "{} unstick press(es) to get out, {} of them while frozen",
+                 t.skip_frozen, t.skip_offscreen, t.skip_scroll, t.unstick_presses,
+                 t.unstick_in_menu);
+    if (t.frames > 0 && t.skip_frozen * 2 > t.frames) {
+        lucent::warn("explore",
+                     "  the game was frozen for {} of {} frame(s) — MOST of this run was spent "
+                     "not being allowed to move, so its room coverage says more about what held "
+                     "the game than about the map",
+                     t.skip_frozen, t.frames);
+    }
     const long asked = t.rule_passable + t.rule_blocked + t.rule_declined;
     lucent::info("explore",
                  "  REAL EXITS the game itself performed: {}. The door path allows {} of them, the "

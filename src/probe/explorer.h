@@ -37,6 +37,11 @@ struct ExplorerStats {
     int learned_blocks = 0;   // (spot, direction) pairs observation ruled out
     int replans = 0;
     int skip_offscreen = 0, skip_scroll = 0;
+    // Frames where wMainGameState was not $00, i.e. the game was NOT accepting movement. Counted
+    // separately from skip_offscreen because the two look nothing alike from the outside: a dialog
+    // in the overworld leaves the player object standing in the room, so "is the slot in use"
+    // answers yes all the way through it.
+    int skip_frozen = 0;
     int unstick_presses = 0;
     // What the RULE says, counted over every (cell, direction) the planner asks about. Without
     // this a planner that thinks the whole room is a wall looks exactly like one that cannot find
@@ -108,6 +113,7 @@ class Explorer {
     std::uint32_t last_room_ = 0xFFFFFFFF;
     game::Snapshot prev_snapshot_{};   // the room as it was BEFORE the change
     int off_frames_ = 0;
+    int frozen_frames_ = 0;   // consecutive frames with wMainGameState != $00, for the unstick pulse
     int still_ = 0;   // frames since the player last moved, NOT reset by re-planning
     std::uint32_t rng_ = 0x1234567u;
 };

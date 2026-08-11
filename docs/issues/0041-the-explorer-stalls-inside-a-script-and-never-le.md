@@ -1,7 +1,7 @@
 ---
 id: 41
 title: The explorer stalls inside a script and never leaves the overworld
-status: open
+status: investigating
 symptom: --explore under --dx from dx.state visits 2 distinct rooms in 6000-30000 frames and ends at wMainGameState $10 / flags $0e; the explorer reports 622 unstick presses, every one of them while the game held the input. Blocks any run that needs to reach another map (e.g. --stop-on-map 0e for the town).
 tags: explorer,scripts,hd2d
 created: 2026-08-12
@@ -57,3 +57,27 @@ The DX colour render of the town (map $0e) is blocked on this: `dx.state` sits o
 autonomous route out of it currently exists. Under DMG, `scratch/harvest/explore-ffa.txt` did reach
 $0e, so the route exists in principle — but `ffa.state` is a DMG state and cannot be loaded into
 the CGB build (see issue #40).
+
+### Note (2026-08-12)
+Root cause found, and it is in the explorer, not the game.
+
+`Explorer::step` decided "can I act?" from the player OBJECT — `p.active() && !(x==248 && y==0)`.
+An overworld dialog leaves the player standing in the room, so that test answers YES all the way
+through one. The planner kept steering into a text box, `still_` climbed, the stuck detector
+learned the tile as a dead end, and the stats reported "0 frame(s) player parked".
+
+The game's own gate is `wMainGameState == $00` — bank00:$1d20 runs no player-side per-frame update
+otherwise — and the explorer now tests exactly that (claim C033). While frozen it stops steering,
+holds `still_`/`since_move_` at zero so a dialog cannot teach it that a tile is solid, and pulses
+the unstick from the FIRST frozen frame instead of after a 90-frame delay.
+
+Measured on the same 6000-frame run from dx.state, before -> after:
+
+    distinct rooms      2    -> 4
+    room changes        2    -> 4
+    steps taken         649  -> 1276
+    maps visited        $00  -> $00 and $07   (it left the overworld for the first time)
+    frames "parked"     0 (a lie) -> 4331 frozen of 6000 (measured)
+
+STILL OPEN: 72% of the run is frozen. Some of that is real script time (fades, scrolling) and some
+is a dialog being advanced one box per 8-frame pulse. Map $0e is still not reached in 6000 frames.
