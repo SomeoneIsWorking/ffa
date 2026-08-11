@@ -58,9 +58,14 @@
 
 #include <cstdint>
 
+#include <vector>
+
+#include "gb/machine.h"
 #include "game/state.h"
 #include "world/collision.h"
 #include "world/rom_data.h"
+
+namespace ffa::gb { class SymbolTable; }
 
 namespace ffa::probe {
 
@@ -83,6 +88,17 @@ struct CollisionTally {
     // Which branch each tested move exercised. A run whose `half_parity` is 0 has not tested the
     // second stage at all, and must not be reported as having verified it.
     int cls_open = 0, cls_half_parity = 0, cls_door = 0;
+
+    // The per-event oracle: what the GAME actually passed to checkTileCollision for the player,
+    // on the same frame, compared against what this probe predicted. This is the check that
+    // decides whether the coordinate chain is right; the earlier set-containment comparison could
+    // be satisfied by an enemy happening to use the same cell.
+    bool oracle_on = false;
+    int oracle_calls = 0;       // player calls the game made
+    int oracle_matched = 0;     // ... where the probe predicted the same (D,E) that frame
+    int oracle_mispredicted = 0;// ... where it predicted a DIFFERENT (D,E)
+    int oracle_unpredicted = 0; // ... where the probe predicted nothing at all
+    int predicted_no_call = 0;  // the probe predicted a test the game never made
 };
 
 class CollisionCheck {
@@ -90,6 +106,11 @@ class CollisionCheck {
     // Needs the ROM for metatile attributes. Returns false if `rom` is not loaded — a checker
     // silently running with no attribute table would agree with everything.
     bool bind(const world::RomData* rom);
+
+    // Installs an execution hook at checkTileCollision that records the (D,E) the GAME used for
+    // the PLAYER's own call, identified by wObjectIDCopy. Read-only. Returns false, loudly, if
+    // either symbol is missing — an oracle bound to nothing reports perfect agreement.
+    bool install_oracle(gb::Machine& machine, const gb::SymbolTable& syms, std::string& error);
 
     void observe(const game::Snapshot& s);
 
@@ -104,6 +125,8 @@ class CollisionCheck {
     bool have_prev_ = false;
     game::Snapshot prev_{};
     CollisionTally tally_{};
+    // Filled by the hook during a frame, drained by the next observe().
+    std::vector<std::pair<std::uint8_t, std::uint8_t>> oracle_de_;
 };
 
 }  // namespace ffa::probe

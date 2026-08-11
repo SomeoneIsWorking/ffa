@@ -1,6 +1,12 @@
 #include "probe/collision_check.h"
 
+#include "gb/symbols.h"
 #include "lucent/log.h"
+
+#include <algorithm>
+#include <format>
+#include <string>
+#include <utility>
 
 #include <cstdlib>
 #include <span>
@@ -55,8 +61,47 @@ bool CollisionCheck::bind(const world::RomData* rom) {
     return true;
 }
 
+bool CollisionCheck::install_oracle(gb::Machine& machine, const gb::SymbolTable& syms,
+                                    std::string& error) {
+    const auto entry = syms.address_of("checkTileCollision");
+    const auto objid = syms.address_of("wObjectIDCopy");
+    if (!entry || !objid) {
+        // An oracle bound to nothing records zero calls and then agrees with everything, which is
+        // the single most misleading result this check could produce.
+        error = "collision oracle needs checkTileCollision and wObjectIDCopy in rom.sym; "
+                "refusing rather than recording nothing and calling it agreement";
+        return false;
+    }
+    const std::uint16_t addr = *entry;
+    const std::uint16_t id_addr = *objid;
+    tally_.oracle_on = true;
+    machine.on_execute([this, &machine, addr, id_addr](std::uint16_t pc, std::uint8_t) {
+        if (pc != addr) return false;
+        // Only the player's own call. wObjectIDCopy is written at bank00:$069b, before the
+        // movement dispatch, so it names the object whose move is being tested.
+        if (machine.peek(id_addr) != game::kPlayerSlot) return false;
+        const auto r = machine.registers();
+        oracle_de_.emplace_back(static_cast<std::uint8_t>(r.de >> 8),
+                                static_cast<std::uint8_t>(r.de & 0xFF));
+        return false;   // observe only
+    });
+    return true;
+}
+
 void CollisionCheck::observe(const game::Snapshot& s) {
     ++tally_.frames;
+    // Drained EVERY frame, including ones this probe skips. A call the game made on a frame the
+    // probe declined to predict is still a fact about the coordinate model, and letting those
+    // accumulate silently would flatter the match rate.
+    std::vector<std::pair<std::uint8_t, std::uint8_t>> calls;
+    calls.swap(oracle_de_);
+    tally_.oracle_calls += static_cast<int>(calls.size());
+    struct Drain {
+        CollisionTally* t;
+        const std::vector<std::pair<std::uint8_t, std::uint8_t>>* c;
+        bool counted = false;
+        ~Drain() { if (!counted) t->oracle_unpredicted += static_cast<int>(c->size()); }
+    } drain{&tally_, &calls};
     const game::Snapshot prev = prev_;
     const bool had_prev = have_prev_;
     prev_ = s;
@@ -144,10 +189,40 @@ void CollisionCheck::observe(const game::Snapshot& s) {
         case world::LandClass::kDoorDependent: ++tally_.cls_door; break;
     }
 
-    // Every coordinate this probe claims the game evaluated, so it can be CHECKED against a
-    // guest trace of $190f rather than trusted. See scripts/check-collision.sh --verify-coords.
+    // Every coordinate this probe claims the game evaluated, dumpable so it can be CHECKED
+    // against a guest trace of $190f rather than trusted.
     lucent::debug("probe", "tested D={} E={} mode={}", d, e, a.collision & world::kModeMask);
     ++tally_.tested;
+
+    if (tally_.oracle_on) {
+        drain.counted = true;
+        if (calls.empty()) {
+            ++tally_.predicted_no_call;
+            lucent::debug("probe", "predicted D={} E={} but the game made no player call", d, e);
+        } else {
+            // The game can make several calls in one frame (the dispatcher may run more than one
+            // object step). A match against ANY of them is the weakest honest test; a mismatch
+            // against ALL of them is unambiguous.
+            const bool hit = std::any_of(calls.begin(), calls.end(), [&](const auto& p) {
+                return p.first == d && p.second == e;
+            });
+            if (hit) {
+                ++tally_.oracle_matched;
+            } else {
+                ++tally_.oracle_mispredicted;
+                lucent::debug("probe",
+                              "MISPREDICT map ${:02x} predicted D={} E={}, game used {}",
+                              s.room.map, d, e, [&] {
+                                  std::string out;
+                                  for (const auto& p : calls)
+                                      out += std::format("({},{}) ", p.first, p.second);
+                                  return out;
+                              }());
+            }
+            // Any extra calls beyond the one matched are unpredicted.
+            tally_.oracle_unpredicted += static_cast<int>(calls.size()) - (hit ? 1 : 0);
+        }
+    }
     switch (world::tile_collision(a.collision, attr, d, e)) {
         case world::Passability::kPassable:
             ++tally_.agreed;
@@ -188,6 +263,36 @@ bool CollisionCheck::report() const {
     lucent::info("probe", "  branch reached: {} open, {} half-tile, {} door-dependent",
                  t.cls_open, t.cls_half_parity, t.cls_door);
 
+    if (t.oracle_on) {
+        const int denom = t.oracle_calls;
+        lucent::info("probe",
+                     "  PER-EVENT vs the guest: the game made {} player call(s) to "
+                     "checkTileCollision; this probe predicted the same (D,E) on {}, a DIFFERENT "
+                     "one on {}, and predicted nothing for {}. It also predicted {} test(s) the "
+                     "game never made.",
+                     denom, t.oracle_matched, t.oracle_mispredicted, t.oracle_unpredicted,
+                     t.predicted_no_call);
+        if (denom == 0 && t.tested > 0) {
+            lucent::error("probe",
+                          "  CONTRADICTION: this probe claims it tested {} move(s), and the game "
+                          "made ZERO player calls to checkTileCollision in the same run. Those "
+                          "moves were not collision events at all — the player was moved by "
+                          "something else. Every one of those {} 'agreements' is vacuous.",
+                          t.tested, t.tested);
+        } else if (denom == 0) {
+            lucent::warn("probe", "  the replay never made a player collision call; nothing here "
+                                  "is evidence either way");
+        } else {
+            lucent::info("probe", "  coordinate model agrees on {}/{} ({:.1f}%) of the game's own "
+                                  "player calls",
+                         t.oracle_matched, denom, 100.0 * t.oracle_matched / denom);
+        }
+    } else {
+        lucent::warn("probe",
+                     "  per-event oracle NOT installed, so nothing here checks that the (D,E) this "
+                     "probe computes is the (D,E) the game used");
+    }
+
     if (t.tested == 0) {
         lucent::error("probe",
                       "0 moves tested — this run PROVES NOTHING about the collision rule. A pass "
@@ -203,6 +308,12 @@ bool CollisionCheck::report() const {
                      "(bank00:$1a0b) is untested by this run — it verifies the first stage only. "
                      "Walk somewhere with $10/$20 terrain to exercise it.",
                      t.tested);
+    }
+    // A run whose predictions never coincided with a real call has verified nothing, however
+    // many "agreements" it counted. This is the vacuous pass in its most convincing disguise:
+    // the numbers look like evidence and are arithmetic about frames the game never tested.
+    if (t.oracle_on && t.oracle_calls == 0 && t.tested > 0) {
+        return false;
     }
     if (t.disagreed > 0) {
         lucent::error("probe",

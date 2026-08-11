@@ -1307,6 +1307,16 @@ int main(int argc, char** argv) {
             return 1;
         }
         if (!collision_check.bind(&collision_rom)) return 1;
+        // The per-event oracle needs the execution hook, which --trace and --override also want.
+        if (opts.trace_points.empty() && opts.override_modes.empty()) {
+            if (have_syms && !collision_check.install_oracle(machine, syms, err)) {
+                lucent::error("probe", "{}", err);
+                return 1;
+            }
+        } else {
+            lucent::warn("probe", "--trace/--override are using the execution hook, so the "
+                                  "per-event coordinate oracle is OFF for this run");
+        }
     }
 
     if (frames > 0) {

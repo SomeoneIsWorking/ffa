@@ -33,3 +33,15 @@ The heading now comes from the guest's own movement byte with the dispatcher's p
 **Why it stays DISTRUSTED.** 17 probe coordinates are still outside the traced set, and 48 frames are excluded as "moved on an axis the dispatcher did not choose" — a bucket that should be near zero if the heading model were right. And set containment is necessary but **not sufficient**: the traced set covers every object, not just the player, so a probe coordinate can appear to match because an enemy happened to use it. A per-event comparison — same frame, same object — is the check that would settle it.
 
 Until then its positive result (315 moves, 0 forbidden) is a change detector and must not be cited as verification.
+
+## Per-event measurement: the frame selection is wrong, and the gate is now RED (2026-08-11)
+
+The set-containment check above was necessary but not sufficient, so a proper per-event oracle was built: an execution hook at `checkTileCollision` filtered by `wObjectIDCopy == kPlayerSlot`, recording what the game actually passed, compared against the probe's prediction on the same frame.
+
+On `enemies.log`: the game made **279** player calls. The probe predicted the same (D,E) on **178**, a **different** one on **zero**, predicted nothing for **101**, and predicted **128** tests the game never made.
+
+That splits the question cleanly. **The arithmetic is right** — whenever both the probe and the game fire on the same frame, they agree, with no exceptions in 178 events. **The frame selection is wrong**, in both directions.
+
+On `ingame.log` it is worse: the game made **zero** player collision calls while the probe counted **9 agreements**. Those moves were not collision events at all — the player was moved by a script or a warp. All nine were vacuous, and the gate now treats that as a hard failure instead of a pass, because it is the vacuous pass in its most convincing disguise: real arithmetic about frames the game never tested.
+
+**The fix follows from the measurement**: the oracle already identifies the game's own calls exactly, so the probe should be DRIVEN BY it rather than checked against it — select frames from the guest, not from observed movement. Until then no number from this instrument means anything, and the gate says so by failing.

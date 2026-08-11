@@ -38,6 +38,8 @@ fi
 total_tested=0
 total_half=0
 failed=0
+vacuous=0
+forbade=0
 for log in "${logs[@]}"; do
     path="${log}"; [[ -f "${REPO_DIR}/${log}" ]] && path="${REPO_DIR}/${log}"
     [[ -f "${path}" ]] || die "no such input log: ${log}"
@@ -47,6 +49,8 @@ for log in "${logs[@]}"; do
     echo "── ${log}: ${last} frames"
     out=$("${FFA}" --headless --replay "${path}" --frames "${last}" --check-collision 2>&1) || failed=1
     echo "${out}" | grep -E '^\[probe' || true
+    if echo "${out}" | grep -q CONTRADICTION; then vacuous=1; fi
+    if echo "${out}" | grep -q "the rule says BLOCKED"; then forbade=1; fi
     tested=$(echo "${out}" | sed -n 's/.*collision check: [0-9]* frame(s) offered, \([0-9]*\) move(s) tested.*/\1/p')
     half=$(echo "${out}" | sed -n 's/.*branch reached: [0-9]* open, \([0-9]*\) half-tile.*/\1/p')
     total_tested=$(( total_tested + ${tested:-0} ))
@@ -55,8 +59,20 @@ done
 
 echo
 if [[ "${failed}" != "0" ]]; then
-    echo "FAIL: the game made a move the rule forbids. Either the transcription in"
-    echo "      src/world/collision.cpp is wrong or the coordinate chain feeding it is."
+    if [[ "${forbade}" != "0" ]]; then
+        echo "FAIL: the game made a move the rule forbids. Either the transcription in"
+        echo "      src/world/collision.cpp is wrong or the coordinate chain feeding it is."
+    fi
+    if [[ "${vacuous}" != "0" ]]; then
+        echo "FAIL: a fixture's 'agreements' are VACUOUS — this probe counted moves as tested on"
+        echo "      frames where the game made no player call to checkTileCollision at all, so the"
+        echo "      player was moved by something other than the movement routine (a script, a"
+        echo "      warp, knockback). Those are not evidence about the tile rule and must not be"
+        echo "      counted. Fix the probe's frame selection, not the rule."
+    fi
+    if [[ "${forbade}" == "0" && "${vacuous}" == "0" ]]; then
+        echo "FAIL: a run exited non-zero without a recognised reason — read the [probe] lines."
+    fi
     exit 1
 fi
 # Zero moves tested is the vacuous pass this gate exists to refuse.
