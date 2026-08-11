@@ -28,6 +28,7 @@
 #include "render/camera_rig.h"
 #include "render/diorama.h"
 #include "world/diorama_mesh.h"
+#include "probe/collision_check.h"
 #include "world/rom_data.h"
 #include "world/vox_model.h"
 #include "core/rom_source.h"
@@ -62,6 +63,7 @@ struct Options {
     fs::path dump_oam;
     fs::path dump_palettes;
     fs::path probe_collision;
+    bool check_collision = false;
     fs::path diorama;
     bool use_dx = false;
     bool force_cgb = false;
@@ -127,6 +129,10 @@ usage: ffa [options]
   --weave-out <path>    where --weave writes its plan
   --probe-collision <p> log the player's room + tile position every settled frame,
                         for testing the collision rule against thousands of samples
+  --check-collision     replay and assert src/world/collision.h against what the game
+                        actually did: every move the game made must be one the rule
+                        permits. Exits non-zero on a disagreement AND on zero moves
+                        tested. Reports which branches the run reached.
   --harvest <path>      record every distinct room visited (map, coords, 80 metatiles,
                         and on CGB the per-cell palette). Works while you play, too.
   --wander              drive the player around automatically, to visit rooms
@@ -215,6 +221,7 @@ bool parse_args(int argc, char** argv, Options& o) {
         else if (a == "--dx") { o.use_dx = true; }
         else if (a == "--cgb") { o.force_cgb = true; }
         else if (a == "--diorama") { const char* v = next("--diorama"); if (!v) return false; o.diorama = v; o.headless = true; }
+        else if (a == "--check-collision") { o.check_collision = true; o.headless = true; }
         else if (a == "--probe-collision") { const char* v = next("--probe-collision"); if (!v) return false; o.probe_collision = v; o.headless = true; }
         else if (a == "--dump-palettes") { const char* v = next("--dump-palettes"); if (!v) return false; o.dump_palettes = v; }
         else if (a == "--dump-oam") { const char* v = next("--dump-oam"); if (!v) return false; o.dump_oam = v; }
@@ -1305,12 +1312,24 @@ int main(int argc, char** argv) {
     RoomHarvest harvest;
     std::ofstream probe;
     std::size_t probe_rows = 0;
+    ffa::probe::CollisionCheck collision_check;
+    ffa::world::RomData collision_rom;
     ffa::game::StateView trace_view;
-    if (opts.dump_every > 0 || !opts.harvest.empty() || !opts.probe_collision.empty()) {
+    if (opts.dump_every > 0 || !opts.harvest.empty() || !opts.probe_collision.empty() ||
+        opts.check_collision) {
         if (!have_syms || !trace_view.bind(syms, err)) {
             lucent::error("state", "--dump-every/--harvest need the symbol table: {}", err);
             return 1;
         }
+    }
+    if (opts.check_collision) {
+        // Metatile attributes come from the BASE image: the DX patch edits the metatile tables,
+        // so reading collision from the patched ROM would be reading the wrong bytes.
+        if (!collision_rom.load(roms.base.data, err)) {
+            lucent::error("probe", "{}", err);
+            return 1;
+        }
+        if (!collision_check.bind(&collision_rom)) return 1;
     }
 
     if (frames > 0) {
@@ -1324,6 +1343,9 @@ int main(int argc, char** argv) {
             }
             machine.run_frame();
             if (!opts.harvest.empty() && i % 8 == 0) observe_room(machine, trace_view, harvest);
+            // Every frame, not every eighth: the 8-pixel gate already selects the frames that are
+            // evidence, and sampling on top of it would silently drop most of them.
+            if (opts.check_collision) collision_check.observe(trace_view.sample(machine));
             if (!probe.is_open() && !opts.probe_collision.empty()) {
                 probe.open(opts.probe_collision);
                 probe << "# map roomX roomY playerX playerY   (settled frames only: scroll 0, no "
@@ -1590,6 +1612,10 @@ int main(int argc, char** argv) {
     // must FAIL, or the gate that wraps it is decoration. Both the headless and the windowed path
     // end through this, so neither can quietly skip it.
     const auto finish = [&](int code) {
+        // The collision verdict runs on BOTH exits. It used to be possible for a gate's report to
+        // be skipped entirely in headless mode by an early return, which made a silent run look
+        // like a clean one; everything that decides an exit code goes through here.
+        if (opts.check_collision && !collision_check.report()) code = 1;
         if (opts.override_modes.empty()) return code;
         machine.stub_report();
         overrides.report();

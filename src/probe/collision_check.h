@@ -1,0 +1,80 @@
+// Does src/world/collision.h agree with what the game actually did?
+//
+// world/collision.cpp is a TRANSCRIPTION: every branch has a ROM address beside it, and the unit
+// tests prove the C++ says what the listing says. That is not the same as proving the listing is
+// the rule the running game obeys, and the difference is exactly what separates `re-partial` from
+// `re-verified` in docs/re-frontier.md. This closes it.
+//
+// ── the test, and why it is one-directional on purpose ─────────────────────────────────────────
+//
+// If the player MOVED from one 8-pixel grid point into a neighbouring cell, the game evaluated the
+// rule at that moment and let it through. So the rule must not say kBlocked. Every such move is a
+// falsification opportunity, and the whole reason the earlier fitting attempt (issue #29) could
+// not settle anything is that it had no term for the branches this now exercises.
+//
+// The converse — the player did NOT move, so the rule must say blocked — is NOT tested, and must
+// not be, because it has confounders the probe cannot see: no input was given, the playfield
+// boundary refused it (checkPlayfieldBoundaryCollision), another object was in the way
+// (playerCollisionHandling), or the game was in a state that skips movement entirely. Counting
+// those as disagreements would produce failures that say nothing about this rule. A one-directional
+// test that can actually fire beats a two-directional one whose negative half is noise.
+//
+// ── the 8-pixel gate ───────────────────────────────────────────────────────────────────────────
+//
+// The tile check is not run every frame. At each of the four call sites the sequence is
+// `call getObjectPositionAndCollisionInfo / inc D / and A,$07 / ld A,B / call Z, ...` — and the A
+// being masked is that routine's return value, "x position ORed with y position". So the collision
+// call is CONDITIONAL on (x|y) & 7 == 0: FFA tests terrain only when the object sits exactly on an
+// 8-pixel grid point, and between grid points a move already in progress simply continues. Frames
+// that are not aligned are therefore not evidence either way and are excluded — and counted, so
+// the exclusion is visible rather than silent.
+#pragma once
+
+#include <cstdint>
+
+#include "game/state.h"
+#include "world/collision.h"
+#include "world/rom_data.h"
+
+namespace ffa::probe {
+
+struct CollisionTally {
+    int frames = 0;              // every frame offered
+    int skipped_unsettled = 0;   // mid-transition or the player is not on screen
+    int skipped_room_change = 0; // the room changed between the two samples
+    int skipped_unaligned = 0;   // (x|y) & 7 != 0: the game did not run the check either
+    int skipped_still = 0;       // aligned but did not move: no evidence, see the header
+    int skipped_diagonal = 0;    // moved on both axes at once; no single call site describes it
+
+    int tested = 0;              // moves the rule was asked about
+    int agreed = 0;              // rule said passable, the game moved
+    int disagreed = 0;           // rule said BLOCKED and the game moved anyway — a falsification
+    int door_dependent = 0;      // rule declined to answer; getDoorStatus is unread
+
+    // Which branch each tested move exercised. A run whose `half_parity` is 0 has not tested the
+    // second stage at all, and must not be reported as having verified it.
+    int cls_open = 0, cls_half_parity = 0, cls_door = 0;
+};
+
+class CollisionCheck {
+ public:
+    // Needs the ROM for metatile attributes. Returns false if `rom` is not loaded — a checker
+    // silently running with no attribute table would agree with everything.
+    bool bind(const world::RomData* rom);
+
+    void observe(const game::Snapshot& s);
+
+    const CollisionTally& tally() const { return tally_; }
+
+    // Prints the verdict WITH its denominators and its blind spots. Returns false if the run
+    // falsifies the rule, or if it tested nothing — "0 disagreements out of 0 moves" is not a pass.
+    bool report() const;
+
+ private:
+    const world::RomData* rom_ = nullptr;
+    bool have_prev_ = false;
+    game::Snapshot prev_{};
+    CollisionTally tally_{};
+};
+
+}  // namespace ffa::probe

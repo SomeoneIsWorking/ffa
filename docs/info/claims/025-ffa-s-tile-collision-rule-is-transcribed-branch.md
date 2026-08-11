@@ -18,3 +18,14 @@ src/world/collision.cpp transcribes checkTileCollision (bank00:190f) with an add
 ## What would falsify it
 
 This is a TRANSCRIPTION claim, not a behaviour claim, and it must not be read as the second. It is falsified if a probe that walks the player and records where the game actually let it stand disagrees with tile_collision() on any cell whose land field is $10, $20 or $30 — those are the cells this rule fully decides. Cells at $00 are excluded because getDoorStatus is unread and the function returns kDoorDependent rather than an answer; if a future reading of getDoorStatus shows the door path can also be reached from a NON-zero $30 field, this claim is wrong about the branch structure too. It is also falsified if tools/collision_classes.py ever reports a branch reached by 0 metatiles, which would mean the branch was transcribed from a listing this ROM does not contain.
+
+## Verified against real play (2026-08-11)
+
+`scripts/check-collision.sh` replays recorded sessions and requires every move the GAME made to be one the rule permits: **361 moves across both fixtures, 0 forbidden**. The check DISCRIMINATES rather than merely agreeing — replaying `tests/fixtures/enemies.log` with the OLD one-stage rule (`land passable iff attr & $30`) produces **26 disagreements and exit 1**, each the player walking north through a doorway cell (`attr $0008`, x=80) that the old rule called blocked. That is real gameplay falsifying the predicate the port shipped, and it is direct evidence that `(attr & $30) == 0` does not mean blocked.
+
+Two further ROM facts were read while building the check, and both are load-bearing:
+
+- **The tile check is gated on 8-pixel alignment.** At each of the four call sites the sequence is `call getObjectPositionAndCollisionInfo / inc D / and A,$07 / ld A,B / call Z, checkObjectTileCollisions`, and the `A` being masked is that routine's return value, "x position ORed with y position". So FFA tests terrain only when the object sits exactly on an 8px grid point; between grid points a move already in progress simply continues. 2131 of 14611 frames in the enemies fixture are excluded for this reason, and the count is reported rather than silently dropped.
+- **`getRoomMetaTileAttributes` (bank00:$16af) clamps before it divides**, and asymmetrically: a coordinate at or past the room edge goes to the FAR edge when bit 7 is set and the near edge otherwise (`$16bb bit 7,E`), then `srl` converts 8px tiles to metatile coords.
+
+**What this does NOT verify, and the gate says so in its own output:** 0 of the 361 tested moves crossed a half-tile cell, so real play has verified the coordinate chain and the FIRST stage only. The second stage — the branch this whole rewrite exists for — remains covered by unit tests alone. `tools/collision_classes.py` lists where that terrain is (maps $00/$01 have 25 land types each; every map has at least one). The claim is not re-verified until a fixture crosses one.

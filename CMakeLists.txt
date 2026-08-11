@@ -111,6 +111,11 @@ target_include_directories(ffa_render PUBLIC src ${SHADER_DIR})
 target_link_libraries(ffa_render PUBLIC ffa_world ffa_game SDL3::SDL3)
 add_dependencies(ffa_render shaders)
 
+# ── probe: does the port's reimplementation agree with the running game? ─────────────────
+add_library(ffa_probe STATIC src/probe/collision_check.cpp)
+target_include_directories(ffa_probe PUBLIC src)
+target_link_libraries(ffa_probe PUBLIC ffa_world ffa_game)
+
 # ── hooks: ROM routines reimplemented natively, chosen per routine at run time ──────────────────
 add_library(ffa_hooks STATIC src/hooks/overrides.cpp)
 target_include_directories(ffa_hooks PUBLIC src)
@@ -125,7 +130,7 @@ target_include_directories(ffa_app PUBLIC src)
 target_link_libraries(ffa_app PUBLIC ffa_game ffa_render SDL3::SDL3)
 
 add_executable(ffa src/main.cpp)
-target_link_libraries(ffa PRIVATE ffa_app ffa_hooks)
+target_link_libraries(ffa PRIVATE ffa_app ffa_hooks ffa_probe)
 
 # ── tests ───────────────────────────────────────────────────────────────────────────────────────
 enable_testing()

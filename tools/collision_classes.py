@@ -103,6 +103,37 @@ def report(headers, counts, per_map, total):
     return reached
 
 
+def where_to_walk(rom):
+    """Which maps hold the half-tile terrain, so the branch that is hardest to exercise can be.
+
+    `ffa --check-collision` verifies the rule against real play, and its honest weakness is that
+    the half-tile branches are ~7% of metatiles and a player walking normally may never touch one.
+    A warning that says "go find some" is only useful with an address attached."""
+    print("\n== where the half-tile branches live (walk here to exercise them) ==")
+    headers = ffa_rom.read_map_headers(rom)
+    any_found = False
+    for h in headers:
+        tiles = ffa_rom.read_metatiles(rom, h)
+        land = [i for i, m in enumerate(tiles)
+                if (m.attr_a | (m.attr_b << 8)) & 0x30 in (0x10, 0x20)]
+        water = [i for i, m in enumerate(tiles)
+                 if (m.attr_a | (m.attr_b << 8)) & 0xC0 in (0x40, 0x80)]
+        if not land and not water:
+            continue
+        any_found = True
+        parts = []
+        if land:
+            parts.append(f"land {len(land)}: " + " ".join(f"${i:02x}" for i in land[:12]) +
+                         (" ..." if len(land) > 12 else ""))
+        if water:
+            parts.append(f"water {len(water)}: " + " ".join(f"${i:02x}" for i in water[:12]) +
+                         (" ..." if len(water) > 12 else ""))
+        print(f"  map ${h.index:02x}  " + "   ".join(parts))
+    if not any_found:
+        print("  NONE in any of the 16 maps — which would mean the second stage is unreachable "
+              "and this ROM never uses half-tile terrain. Treat that as a finding, not a blank.")
+
+
 def selftest():
     """Feed a hand-built table whose answer is known, so the instrument is proven to produce a
     POSITIVE. Without this, a run against a ROM whose metatiles failed to decode would print
@@ -156,6 +187,7 @@ def main():
               "this is a failure, not an empty histogram.", file=sys.stderr)
         return 2
     report(headers, counts, per_map, total)
+    where_to_walk(rom)
     return 0
 
 
