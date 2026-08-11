@@ -170,7 +170,8 @@ usage: ffa [options]
                         With --save-state that parks a reusable state on that map.
                         Never reaching it is reported with its denominator, and
                         exits non-zero rather than saving the wrong room.
-  --record <path>       record every input to a replayable log
+  --record <path>       record every input to a replayable log. Works headless too,
+                        so an --explore sweep can hand over the route it found.
   --replay <path>       drive the game from a recorded log instead of the keyboard
   --scale <n>           window scale (default 4)
   --no-vsync            do not wait for vsync
@@ -1129,6 +1130,7 @@ int main(int argc, char** argv) {
                        : replay              ? replay->last_frame() + 60
                                              : 600;
     ffa::probe::RoomHarvest harvest;
+    ffa::app::InputLog headless_record;
     std::ofstream probe;
     std::size_t probe_rows = 0;
     ffa::probe::CollisionCheck collision_check;
@@ -1233,6 +1235,11 @@ int main(int argc, char** argv) {
                 if (i == p.frame_down) machine.set_button(p.button, true);
                 if (i == p.frame_up) machine.set_button(p.button, false);
             }
+            // The pad AS PRESSED, before the frame runs, so the log replays what drove this run.
+            // Headless recording exists because --explore only runs headless, and the one thing
+            // the extraction gate is short of is an input log that ends parked somewhere useful:
+            // a sweep that finds such a place could not, until now, hand over how it got there.
+            if (!opts.record.empty()) headless_record.record(i, machine.buttons());
             machine.run_frame();
             if (!opts.harvest.empty() && i % 8 == 0) ffa::probe::observe_room(machine, trace_view, harvest);
             // Every frame, not every eighth: the 8-pixel gate already selects the frames that are
@@ -1374,6 +1381,19 @@ int main(int argc, char** argv) {
                      opts.probe_collision.string());
         if (probe_rows == 0)
             lucent::warn("state", "  no settled frames — this probe PROVES NOTHING");
+    }
+
+    if (opts.headless && !opts.record.empty()) {
+        if (!headless_record.save(opts.record, err)) {
+            lucent::error("gb", "{}", err);
+            return 1;
+        }
+        lucent::info("gb", "recorded {} input change(s) over {} frame(s) -> {}",
+                     headless_record.entries(), machine.frames(), opts.record.string());
+        if (headless_record.entries() <= 1) {
+            lucent::warn("gb", "  that is ONE state for the whole run — nothing pressed a button, "
+                               "so replaying this log drives nothing");
+        }
     }
 
     if (opts.headless && !opts.harvest.empty()) {

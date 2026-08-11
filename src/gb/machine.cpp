@@ -138,6 +138,8 @@ void Machine::run_frame() {
 }
 
 void Machine::set_button(Button b, bool pressed) {
+    const std::uint8_t bit = static_cast<std::uint8_t>(1u << static_cast<int>(b));
+    if (pressed) buttons_ |= bit; else buttons_ &= static_cast<std::uint8_t>(~bit);
     GB_set_key_state(gb_.get(), to_gb_key(b), pressed);
 }
 

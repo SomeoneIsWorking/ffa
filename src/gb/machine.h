@@ -49,6 +49,11 @@ class Machine {
 
     void set_button(Button b, bool pressed);
 
+    // The pad as it stands, one bit per Button in the same order app::InputLog uses. Mirrored here
+    // because SameBoy owns the real state and offers no getter, and because a headless run driven
+    // by --explore has no other way to write a replayable log of what it pressed.
+    std::uint8_t buttons() const { return buttons_; }
+
     // ── live state ──
     // Direct views into guest memory. Reading these has no side effects on the machine, which is
     // what makes them safe for the renderer to sample mid-frame.
@@ -165,6 +170,7 @@ class Machine {
     std::uint64_t stub_data_reads_ = 0;      // reads of the same address that were NOT fetches
     std::uint64_t frames_ = 0;
     bool loaded_ = false;
+    std::uint8_t buttons_ = 0;
     Model model_ = Model::kDmg;
 };
 
