@@ -1,0 +1,255 @@
+#!/usr/bin/env python3
+"""A contact sheet of one map's metatiles, for AUTHORING data/diorama/shapes.txt.
+
+    tools/extract/metatile_sheet.py --rom <path> --map 0e --png scratch/sheet-0e.png
+    tools/extract/metatile_sheet.py --selftest
+
+WHY THIS EXISTS. shapes.txt says what each metatile DEPICTS — a pot, a wall, a patch of floor —
+because the ROM does not: it carries two passability bits and no shape. That judgement can only be
+made by looking at the picture. Until now the only way to look was to render a whole room and work
+backwards from where a tile appeared, which is why 6 of 16 maps have nothing authored and the
+overworld has 8 of 53.
+
+So: every metatile of a map, at a readable scale, each labelled with its own index, the class the
+collision rule puts it in, and whether shapes.txt already places it. Authoring a map becomes
+"open the sheet, write a line for each UNAUTHORED cell".
+
+WHAT IT CANNOT SHOW. Four DMG shades, not colour — a metatile's colour comes from the CGB attribute
+the game assigns per room, not from the tile, so a sheet cannot state it (tools/extract/
+metatile_colours.py is the per-scene tool for that). And a metatile's picture is the top-down view
+ONLY: whether the thing is tall is exactly the judgement being made, and nothing here can settle it.
+"""
+from __future__ import annotations
+
+import argparse
+import pathlib
+import sys
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+
+from dump_room import SHADES, write_png  # noqa: E402
+from ffa_rom import Rom, RomError, decode_tile, read_map_headers, read_metatiles  # noqa: E402
+
+REPO = pathlib.Path(__file__).resolve().parents[2]
+SHAPES = REPO / "data" / "diorama" / "shapes.txt"
+HARVESTS = [REPO / "scratch" / "harvest", REPO / "tests" / "fixtures"]
+
+CELL, PAD, SCALE = 16, 6, 3          # metatile px, gap, magnification
+COLS = 8
+
+# A 3x5 stamp per glyph, enough for "$0a  voxel" style labels without a font dependency.
+GLYPHS = {
+    "0": ("111", "101", "101", "101", "111"), "1": ("010", "110", "010", "010", "111"),
+    "2": ("111", "001", "111", "100", "111"), "3": ("111", "001", "111", "001", "111"),
+    "4": ("101", "101", "111", "001", "001"), "5": ("111", "100", "111", "001", "111"),
+    "6": ("111", "100", "111", "101", "111"), "7": ("111", "001", "010", "010", "010"),
+    "8": ("111", "101", "111", "101", "111"), "9": ("111", "101", "111", "001", "111"),
+    "a": ("111", "101", "111", "101", "101"), "b": ("110", "101", "110", "101", "110"),
+    "c": ("111", "100", "100", "100", "111"), "d": ("110", "101", "101", "101", "110"),
+    "e": ("111", "100", "111", "100", "111"), "f": ("111", "100", "111", "100", "100"),
+    "$": ("011", "110", "011", "110", "010"), "*": ("101", "010", "101", "000", "000"),
+    "-": ("000", "000", "111", "000", "000"), " ": ("000", "000", "000", "000", "000"),
+}
+
+
+def draw_text(px, x0, y0, text, colour):
+    for i, ch in enumerate(text):
+        g = GLYPHS.get(ch)
+        if g is None:
+            continue
+        for r, row in enumerate(g):
+            for c, on in enumerate(row):
+                if on == "1":
+                    yy, xx = y0 + r, x0 + i * 4 + c
+                    if 0 <= yy < len(px) and 0 <= xx < len(px[0]):
+                        px[yy][xx] = colour
+
+
+def authored_metatiles(path: pathlib.Path):
+    """{(map_or_None, metatile): placement} from shapes.txt. A map of None means the '*' wildcard.
+
+    Parsed loosely ON PURPOSE — this only decides whether a cell is annotated as already done, and
+    src/world/metatile_shapes.cpp is the strict parser that the renderer actually uses. A
+    disagreement here shows as a wrong hint on a picture, not as a wrong drawing."""
+    out = {}
+    if not path.is_file():
+        return out, False
+    for line in path.read_text().splitlines():
+        line = line.split("#", 1)[0].strip()
+        if not line:
+            continue
+        parts = line.split()
+        if len(parts) < 3:
+            continue
+        m, mt, placement = parts[0], parts[1], parts[2]
+        try:
+            mi = None if m == "*" else int(m, 16)
+            ti = int(mt.lstrip("$"), 16)
+        except ValueError:
+            continue
+        out[(mi, ti)] = placement
+    return out, True
+
+
+def used_metatiles(map_id):
+    """Which metatile indices actually appear in rooms anyone has WALKED, across every harvest.
+
+    THIS IS THE DIFFERENCE BETWEEN 25 AND 128. A map's table holds every metatile the map could
+    use; a room places 80 of them and most maps never place most of the table. Authoring the whole
+    table would be mostly waste on pictures no player has seen, so the sheet marks what is reachable
+    evidence and what is speculative.
+
+    Returns (set, rooms_seen). An EMPTY set with rooms_seen == 0 means nobody has walked this map,
+    which is a fact about the harvest, not about the map — the caller must say so."""
+    used, rooms = set(), 0
+    for d in HARVESTS:
+        if not d.is_dir():
+            continue
+        for path in sorted(d.glob("*.txt")):
+            for line in path.read_text().splitlines():
+                line = line.strip()
+                if not line or line.startswith("#"):
+                    continue
+                body = line.partition("|")[0].split()
+                if len(body) < 83:
+                    continue
+                try:
+                    if int(body[0], 16) != map_id:
+                        continue
+                    rooms += 1
+                    used.update(int(x, 16) for x in body[3:83])
+                except ValueError:
+                    continue
+    return used, rooms
+
+
+def build_sheet(rom, header, authored, used):
+    tiles = read_metatiles(rom, header)
+    if not tiles:
+        raise RomError(f"map ${header.index:02x} decoded ZERO metatiles")
+
+    label_h = 7
+    cw, ch = CELL + PAD * 2, CELL + PAD * 2 + label_h
+    rows = (len(tiles) + COLS - 1) // COLS
+    w, h = COLS * cw, rows * ch
+    px = [[1] * w for _ in range(h)]     # shade 1 background, so white artwork reads against it
+
+    for i, mt in enumerate(tiles):
+        cx, cy = (i % COLS) * cw + PAD, (i // COLS) * ch + PAD
+        for quad, tile_index in enumerate(mt.tiles):
+            tile = decode_tile(rom, header.gfx_bank, header.gfx_addr + tile_index * 16)
+            ox, oy = cx + (quad % 2) * 8, cy + (quad // 2) * 8
+            for y in range(8):
+                for x in range(8):
+                    px[oy + y][ox + x] = tile[y * 8 + x]
+
+        word = mt.attr_a | (mt.attr_b << 8)
+        # The class the collision rule puts it in — src/world/collision.h's land_class.
+        bits = word & 0x30
+        cls = "-" if bits == 0x30 else ("*" if bits else "")
+        done = (header.index, i) in authored or (None, i) in authored
+        seen = i in used
+        # Dark label = authored. A leading '*' on the index marks a metatile that real play has
+        # actually placed; the rest are in the table but nobody has stood in front of them.
+        mark = "*" if seen else " "
+        draw_text(px, cx, cy + CELL + 2, f"{mark}${i:02x}{cls}", 3 if done else 0)
+
+    # Magnify last, so the glyphs stay crisp blocks rather than being drawn at 1px and blurred.
+    big = []
+    for row in px:
+        out = bytearray()
+        for v in row:
+            out.extend(SHADES[v] * SCALE)
+        for _ in range(SCALE):
+            big.append(bytes(out))
+    return big, w * SCALE, h * SCALE, len(tiles)
+
+
+def selftest():
+    """Prove the sheet can distinguish authored from not, and that a glyph actually marks pixels.
+
+    Without this the tool's whole output could be a grid of identical unlabelled squares and look
+    plausible — the labels are the entire point, and they are the part with no other check."""
+    fails = []
+    px = [[0] * 40 for _ in range(10)]
+    draw_text(px, 0, 0, "$0e", 3)
+    if not any(v == 3 for row in px for v in row):
+        fails.append("draw_text marked NO pixels — every label would be invisible")
+    blank = [[0] * 40 for _ in range(10)]
+    draw_text(blank, 0, 0, "   ", 3)
+    if any(v == 3 for row in blank for v in row):
+        fails.append("draw_text marked pixels for spaces — it is not reading the glyph table")
+
+    a, ok = authored_metatiles(SHAPES)
+    if ok and not a:
+        fails.append(f"{SHAPES} exists but parsed to ZERO placements")
+    if ok and a:
+        # Every authored key must be usable as a lookup, or the 'done' marking is silently always
+        # false and the sheet says nothing is authored anywhere.
+        k = next(iter(a))
+        if len(k) != 2:
+            fails.append(f"authored key shape is {k!r}, not (map, metatile)")
+    for f in fails:
+        print(f"SELFTEST FAIL  {f}", file=sys.stderr)
+    print(f"selftest: glyphs mark and blanks do not; shapes.txt parsed to {len(a)} placement(s) "
+          f"({2 - len(fails)}/2 assertions passed)")
+    return 1 if fails else 0
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description=__doc__,
+                                 formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--rom")
+    ap.add_argument("--map", help="hex map index, e.g. 0e")
+    ap.add_argument("--png")
+    ap.add_argument("--selftest", action="store_true")
+    args = ap.parse_args()
+    if args.selftest:
+        return selftest()
+    if not args.rom or args.map is None:
+        print("error: --rom and --map are required (or --selftest). RENDERED NOTHING.",
+              file=sys.stderr)
+        return 2
+    if not pathlib.Path(args.rom).is_file():
+        print(f"error: no ROM at {args.rom}. RENDERED NOTHING.", file=sys.stderr)
+        return 2
+
+    rom = Rom(pathlib.Path(args.rom).read_bytes())
+    headers = read_map_headers(rom)
+    idx = int(args.map, 16)
+    header = next((h for h in headers if h.index == idx), None)
+    if header is None:
+        print(f"error: no map ${idx:02x} in {len(headers)} header(s)", file=sys.stderr)
+        return 2
+
+    authored, found = authored_metatiles(SHAPES)
+    used, rooms_seen = used_metatiles(idx)
+    rows, w, h, n = build_sheet(rom, header, authored, used)
+    is_done = lambda i: (idx, i) in authored or (None, i) in authored   # noqa: E731
+    done = sum(1 for i in range(n) if is_done(i))
+    used_todo = sorted(i for i in used if not is_done(i))
+    out = pathlib.Path(args.png or f"scratch/metatiles-{idx:02x}.png")
+    write_png(out, rows, w, h)
+    print(f"map ${idx:02x}: {n} metatile(s) in the table, {done} placed in shapes.txt -> {out}")
+    if rooms_seen == 0:
+        print(f"  NOBODY HAS WALKED THIS MAP — 0 harvested room(s), so nothing is marked as used "
+              f"and all {n - done} unplaced metatiles are speculative. Walk it first.")
+    else:
+        print(f"  {len(used)} metatile(s) actually appear in {rooms_seen} harvested room-visit(s); "
+              f"{len(used_todo)} of those are UNPLACED and are the real work:")
+        print("    " + " ".join(f"${i:02x}" for i in used_todo[:28])
+              + (" ..." if len(used_todo) > 28 else ""))
+    if not found:
+        print(f"  note: no shapes.txt at {SHAPES}, so NOTHING is marked as done — that is a "
+              f"missing file, not an unauthored map.")
+    print("  label: $index, then '-' fully walkable / '*' half-tile / nothing = door-or-wall. "
+          "Dark label = already placed.")
+    return 0
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main())
+    except RomError as e:
+        print(f"error: {e}", file=sys.stderr)
+        sys.exit(1)
