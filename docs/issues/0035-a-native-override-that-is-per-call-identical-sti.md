@@ -1,7 +1,7 @@
 ---
 id: 35
 title: A native override that is per-call identical still changes the game
-status: resolved
+status: open
 symptom: MultiplyHL_by_A=on: verify mode reports 114/114 calls identical, yet with the override ON the world state diverges — 202 WRAM bytes at frame 1500, including object slots and boss HP
 tags: hooks,overrides,timing,gotcha
 created: 2026-08-11
@@ -38,3 +38,16 @@ transparent in this game. So:
   says what that costs.
 - The A/B evidence must be whole-state, never registers alone. Registers alone said this was
   perfect.
+
+### Note (2026-08-11)
+BOUNDED BY CLAIM C026 (2026-08-11). This issue says 'nothing that replaces a routine with fewer cycles can be transparent in this game'. That is too strong as stated, and the correction matters because an impossibility stops work while a bounded problem does not.
+
+The leak set is finite and now enumerated. rLY is read at six sites, rSTAT is polled at six more, there is NO read or write of any timer register in any bank, isrTimer is a dummy handler, and DisableLCD is called once at boot. And the two kinds behave oppositely: the rLY sites are one-shot DEADLINES that truncate work when the beam has passed a line, so finishing early changes how much gets done — those are the leaks; the six rSTAT sites are busy-waits that consume whatever is needed and therefore ABSORB timing differences instead of transmitting them.
+
+METHOD WARNING carried from C026: a grep for the symbol 'rLY' finds five sites and misses 00:1e0e, which reaches $ff44 through 'ldh A,[C]'. The six rSTAT loops are invisible to that method too. Enumerate the indirect forms and trace each C.
+
+The named cause here is also under-determined. The two symbols this issue cites as the first divergences belong to the MainLoop vblank catch-up loop (00:1fe7 dec [wVBlankDone] / jr NZ) and to vblankGraphicsVRAMCopy — not to processBackgroundRenderRequests, whose state is wBackgroundRenderRequests $c8e8 and which is gated on wVBlankDone==1 exactly, so during catch-up it does nothing at all. The catch-up loop is the coarser and more important coupling: cycles decide the NUMBER OF LOGIC TICKS per frame, not just a tile-copy count, and that was never recorded.
+
+The decision-relevant number was also missing. MultiplyHL_by_A's ROM body costs roughly 376 cycles against 16 for the stub, about 360 saved per call; at 114 calls over ~1500 frames that averages ~27 cycles per frame, 0.04%% of a 70,224-cycle frame — and it still produced 202 divergent WRAM bytes. So the honest statement is not 'transparency is impossible' but 'one unlucky frame is enough, and for any routine reached during gameplay non-transparency is near-certain unless cycles are accounted for exactly'.
+
+STILL TRUE and unchanged: nothing in the port is cycle-faithful, and 'on' remains honest only for overrides meant to change behaviour.

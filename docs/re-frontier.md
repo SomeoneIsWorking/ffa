@@ -38,6 +38,7 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 
 
 
+
 ## foundation
 
 ### rom-provision — Identify and provision the base ROM + DX patch
@@ -76,12 +77,12 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 - notes: The rasteriser is an INSTRUMENT for verifying extraction and the state view, not the game view. Validate it against mGBA before proving anything with it.
 
 ### timing-surface — Enumerate every way cycle count can leak into game state
-- status: todo
+- status: re-verified
 - deps: disasm-gate
-- evidence: 
+- evidence: See claim C026 for the full enumeration and the method caveat. Six rLY reads (five direct, one indirect via 'ldh A,[C]' with C=$44 at 00:1e0e), six rSTAT mode-0 spin loops (00:0360/0365, 00:1d67/1d6c, 00:1d7c/1d81), no read or write of any timer register in any bank, isrTimer is a dummy handler, DisableLCD called once at boot. Plus the MainLoop vblank catch-up loop (00:1fe7), which decides how many logic ticks run per frame.
 - where: third_party/FFA-Disassembly/src/bank00.asm
-- gap: Not yet recorded as a claim, though the reads are enumerable today: rLY is read at exactly five sites in the whole ROM (00:1de6 and 00:1e0e in processBackgroundRenderRequests, 00:2168/00:216e in DisableLCD, 00:2d7a/00:2d83 in vblankGraphicsVRAMCopy); there is NO read of rDIV, rTIMA or rTAC in any bank and the timer ISR is DummyInterruptHandler; DisableLCD is called once, from InitPreIntEnable at boot, so the LCD is never off during gameplay. Add the MainLoop catch-up loop (00:1fe7 dec [wVBlankDone] / jr NZ .skipVBlankWait, ISR inc at 00:0081), which decides the NUMBER of logic ticks per frame and is a far coarser lever than any tile-copy count. VERIFY each site by grep against the reassembled listing and record the denominator.
-- notes: Why this matters: it converts 'overrides are unsafe' (issue #35, claim C023) from an impossibility into a bounded engineering problem with a named, finite leak set. C023's own text attributes the divergence to processBackgroundRenderRequests, but the two symbols issue #35 cites as first divergences belong to the MainLoop catch-up loop and to vblankGraphicsVRAMCopy — PBRR touches neither (its state is wBackgroundRenderRequests $c8e8) and is additionally gated on wVBlankDone==1 exactly, so during catch-up it does nothing at all. The class is right; the named cause is under-determined.
+- gap: 
+- notes: This bounds the override problem instead of leaving it as folklore. The rLY sites are one-shot deadlines that TRUNCATE work, so a routine that finishes early changes how much the frame gets done — that is the leak. The rSTAT sites are busy-waits that absorb timing differences rather than transmitting them. Claim C023 and issue #35 attribute the observed divergence to processBackgroundRenderRequests, but the two symbols issue #35 cites as first divergences belong to the MainLoop catch-up loop and to vblankGraphicsVRAMCopy; PBRR touches neither and is gated on wVBlankDone==1 exactly, so during catch-up it does nothing at all. The class is right, the named cause is under-determined, and neither larger coupling is recorded there.
 
 
 ## tooling

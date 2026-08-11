@@ -850,8 +850,26 @@ def _grep_dir(d, words, label, limit=6):
         return 0, 0
     hits = []
     for e in entries(d):
-        blob = (e["_body"] + " " + " ".join(e.values() if False else [])).lower()
-        score = sum(blob.count(w.lower()) for w in words)
+        # THE FRONT MATTER IS PART OF THE ENTRY AND MUST BE SEARCHED. This line used to read
+        # `" ".join(e.values() if False else [])` — a disabled expression that always joined an
+        # empty list — so only the body was ever indexed and `tags:` was invisible. The effect was
+        # the worst one this tool has: `brief hooks` returned an EMPTY claims section while C023,
+        # whose front matter is literally `tags: hooks,timing`, sat on disk governing the whole
+        # subsystem. An empty section reads as "nothing has been proven here", which was the exact
+        # opposite of the truth, at the one moment the tool is consulted.
+        meta = " ".join(str(v) for k, v in e.items() if not k.startswith("_"))
+        blob = (e["_body"] + " " + meta).lower()
+        score = 0
+        for w in words:
+            wl = w.lower()
+            n = blob.count(wl)
+            if n == 0 and len(wl) > 3:
+                # Fold the trivial plural both ways. "overrides"/"override" and "hooks"/"hook" are
+                # the same query to a human, and a registry that only answers one spelling is a
+                # registry that answers "nothing known" to half the people who ask.
+                alt = wl[:-1] if wl.endswith("s") else wl + "s"
+                n = blob.count(alt)
+            score += n
         if score:
             hits.append((score, e))
     shown = sorted(hits, key=lambda x: -x[0])[:limit]
