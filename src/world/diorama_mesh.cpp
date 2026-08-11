@@ -184,19 +184,24 @@ void push_model_face(std::vector<ModelVertex>& out, const float p[4][3], const f
 // and the size is the one thing the author can fix in seconds. `h=` scales the height on purpose,
 // for a model reused at two sizes; `lift=` raises it off the floor.
 //
-// It is CENTRED on the cell in x and z and stands on the floor. A stool is not 16 voxels wide and
-// nothing about it says which corner to hug, so the middle is the only answer that does not have to
-// be authored. A model wider than a cell therefore overhangs both sides evenly, which reads as a
-// model too big rather than as a model in the wrong place.
+// It is CENTRED on its FOOTPRINT — `cells_w` x `cells_h` cells starting at (x0, z0) — and stands on
+// the floor. A stool is not 16 voxels wide and nothing about it says which corner to hug, so the
+// middle is the only answer that does not have to be authored. A model wider than its footprint
+// therefore overhangs both sides evenly, which reads as a model too big rather than as a model in
+// the wrong place.
+//
+// The footprint is the whole GROUP where the cells were grouped: a bed is two metatiles because the
+// ROM gives its head and its foot different passability, and one bed is one model spanning both,
+// not two half-beds side by side. That is the rule the standing-picture placement already follows.
 //
 // A face is emitted only where the neighbouring voxel is empty, which for a solid model is the
 // difference between a few hundred faces and several thousand.
-int emit_model(std::vector<ModelVertex>& out, const VoxModel& m, float x0, float z0,
-               const ShapeSpec& spec) {
+int emit_model(std::vector<ModelVertex>& out, const VoxModel& m, float x0, float z0, int cells_w,
+               int cells_h, const ShapeSpec& spec) {
     constexpr float kV = 1.0f / kVoxelsPerCell;   // one model voxel, in world units
     const float scale_y = spec.height > 0.0f ? spec.height / m.cells_y() : 1.0f;
-    const float ox = x0 + (1.0f - m.cells_x()) * 0.5f;
-    const float oz = z0 + (1.0f - m.cells_z()) * 0.5f;
+    const float ox = x0 + (static_cast<float>(cells_w) - m.cells_x()) * 0.5f;
+    const float oz = z0 + (static_cast<float>(cells_h) - m.cells_z()) * 0.5f;
     int faces = 0;
     for (const auto& v : m.voxels) {
         const std::uint32_t rgba = m.palette[v.colour];
@@ -396,9 +401,9 @@ RoomMesh build_room_mesh(std::span<const std::uint8_t> room_tiles,
             // does not come from the game's artwork at all, which is why it is opt-in per metatile
             // and why an unresolved name falls back to the game's pixels rather than to nothing.
             if (cell.spec.shape == Shape::kModel) {
-                ++model_requests;
                 const VoxModel* m = models ? models->find(cell.spec.model) : nullptr;
                 if (!m) {
+                    ++model_requests;
                     // Named and not found. Reported once per cell with the name, and the cell's own
                     // tile is laid flat so the room still reads — a blank square would look like a
                     // hole in the floor rather than like a missing file.
@@ -410,13 +415,33 @@ RoomMesh build_room_mesh(std::span<const std::uint8_t> room_tiles,
                                 art_at(i), [](float, float) { return 1.0f; });
                     continue;
                 }
-                ++model_drawn;
-                // The floor the model stands on is still the room's. Laying the cell's own tile
-                // down first is what the voxel placement does with the pixels it does not raise,
-                // and skipping it here left a hole the clear colour showed through — which reads
-                // as a hole in the world, not as an object.
+                // The floor the model stands on is still the room's, and EVERY cell of the group
+                // draws its own. Laying the cell's tile down is what the voxel placement does with
+                // the pixels it does not raise; skipping it left a hole the clear colour showed
+                // through, which reads as a hole in the world rather than as an object.
                 push_ground(mesh.vertices, x0, z0, x0 + 1.0f, z0 + 1.0f, 0.0f, art_at(i), shade_at);
-                model_faces += emit_model(mesh.model_vertices, *m, x0, z0, cell.spec);
+
+                // One model per OBJECT. Grouped cells share a component, and only the first of them
+                // in scan order emits — the rest have already contributed their floor. Emitting per
+                // cell instead would stack a whole bed on each half of the bed.
+                const int id = component[i];
+                int min_x = cx, max_x = cx, min_y = cy, max_y = cy, first = i;
+                if (!cell.spec.group.empty()) {
+                    min_x = kRoomW; max_x = -1; min_y = kRoomH; max_y = -1; first = -1;
+                    for (int k = 0; k < kRoomW * kRoomH; ++k) {
+                        if (component[k] != id) continue;
+                        if (first < 0) first = k;
+                        min_x = std::min(min_x, k % kRoomW); max_x = std::max(max_x, k % kRoomW);
+                        min_y = std::min(min_y, k / kRoomW); max_y = std::max(max_y, k / kRoomW);
+                    }
+                }
+                if (first != i) continue;   // another cell of this object emits it
+                ++model_requests;
+                ++model_drawn;
+                model_faces +=
+                    emit_model(mesh.model_vertices, *m, static_cast<float>(min_x),
+                               static_cast<float>(min_y), max_x - min_x + 1, max_y - min_y + 1,
+                               cell.spec);
                 continue;
             }
 

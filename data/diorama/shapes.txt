@@ -85,8 +85,11 @@
 03 $38 flat                         # the mat the bed stands on — walkable, so it stays on the ground
 # The bed. Its head blocks the player and its foot does not, so the ROM splits one piece of
 # furniture across two classes; the same group and height make them one bed again.
-03 $0f voxel h=0.34 raise=1,2,3 group=bed   # bed, head
-03 $1f voxel h=0.34 raise=1,2,3 group=bed   # bed, foot
+# The bed is one hand-woven model spanning both cells: a bed stands on legs and has a pillow lying
+# on it, and neither is in a picture drawn from above. `group=bed` is what makes the two cells one
+# object, exactly as it did when they were one standing picture.
+03 $0f model model=bed group=bed            # bed, head
+03 $1f model model=bed group=bed            # bed, foot
 # HAND-WOVEN, the two cells where the game's own picture cannot state the shape. A pot's belly and
 # a stool's legs are both in the vertical section a top-down 16x16 tile does not have, so these two
 # are sculpted voxel by voxel in data/diorama/voxels/ (plans in voxels/src/, woven by
