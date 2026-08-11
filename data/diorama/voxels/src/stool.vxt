@@ -1,0 +1,104 @@
+# A stool, for map $03's metatile $1d.
+#
+# The ROM's picture of this is 16x16 pixels seen from directly above: a rounded blob with a darker
+# ring. Extruded, that is a cylinder — the legs a stool actually stands on are simply not in the
+# picture, because from above they are hidden under the seat. This is the case the hand-woven
+# placement exists for.
+#
+# Four shades, and they are the room's own: --tune reports map $03 palette 0 as
+# 0 #efffdb (the floor), 1 #a7b299, 2 #5f6557, 3 #171915. Weaving in those means the stool sits in
+# the room instead of on top of it.
+palette
+  . = none
+  h = 171915      # index 3 — the legs, and the shadow under the seat
+  d = 5f6557      # index 2 — the seat
+  t = a7b299      # index 1 — the light catching the top of the seat
+
+layer 0
+  ..........
+  .hh....hh.
+  .hh....hh.
+  ..........
+  ..........
+  ..........
+  ..........
+  .hh....hh.
+  .hh....hh.
+  ..........
+layer 1
+  ..........
+  .hh....hh.
+  .hh....hh.
+  ..........
+  ..........
+  ..........
+  ..........
+  .hh....hh.
+  .hh....hh.
+  ..........
+layer 2
+  ..........
+  .hh....hh.
+  .hh....hh.
+  ..........
+  ..........
+  ..........
+  ..........
+  .hh....hh.
+  .hh....hh.
+  ..........
+layer 3
+  ..........
+  .hh....hh.
+  .hh....hh.
+  ..........
+  ...hhhh...
+  ...hhhh...
+  ..........
+  .hh....hh.
+  .hh....hh.
+  ..........
+layer 4
+  ..........
+  .hh....hh.
+  .hh....hh.
+  ..........
+  ...hhhh...
+  ...hhhh...
+  ..........
+  .hh....hh.
+  .hh....hh.
+  ..........
+layer 5
+  ..hhhhhh..
+  .hhhhhhhh.
+  hhhhhhhhhh
+  hhhhhhhhhh
+  hhhhhhhhhh
+  hhhhhhhhhh
+  hhhhhhhhhh
+  hhhhhhhhhh
+  .hhhhhhhh.
+  ..hhhhhh..
+layer 6
+  ..dddddd..
+  .dddddddd.
+  dddddddddd
+  dddddddddd
+  dddddddddd
+  dddddddddd
+  dddddddddd
+  dddddddddd
+  .dddddddd.
+  ..dddddd..
+layer 7
+  ..dddddd..
+  .dttttttd.
+  dttttttttd
+  dttttttttd
+  dttttttttd
+  dttttttttd
+  dttttttttd
+  dttttttttd
+  .dttttttd.
+  ..dddddd..

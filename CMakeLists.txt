@@ -66,6 +66,8 @@ foreach(pair "diorama.vert:vertex:kDioramaVertSpv:diorama_vert.h"
              "sprite.frag:fragment:kSpriteFragSpv:sprite_frag.h"
              "art.vert:vertex:kArtVertSpv:art_vert.h"
              "art.frag:fragment:kArtFragSpv:art_frag.h"
+             "model.vert:vertex:kModelVertSpv:model_vert.h"
+             "model.frag:fragment:kModelFragSpv:model_frag.h"
              "post.vert:vertex:kPostVertSpv:post_vert.h"
              "post.frag:fragment:kPostFragSpv:post_frag.h")
     string(REPLACE ":" ";" parts ${pair})
@@ -89,6 +91,7 @@ add_custom_target(shaders DEPENDS ${SHADER_HEADERS})
 
 # ── world + render: the diorama ────────────────────────────────────────────────────────────────
 add_library(ffa_world STATIC
+    src/world/vox_model.cpp
     src/world/rom_data.cpp
     src/world/diorama_mesh.cpp
     src/world/metatile_shapes.cpp

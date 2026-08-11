@@ -29,6 +29,7 @@
 #include "render/diorama.h"
 #include "world/diorama_mesh.h"
 #include "world/rom_data.h"
+#include "world/vox_model.h"
 #include "core/rom_source.h"
 #include "gb/machine.h"
 #include "game/state.h"
@@ -366,6 +367,38 @@ int run_selftest(const Options& o) {
               "a well-formed placement line parses");
         check(!ffa::world::parse_shape_line("0d $2c uprght", 2, map, mt, spec, e),
               "a misspelt placement is rejected rather than silently dropped");
+    }
+
+    // The .vox reader. A parser that only ever refuses bad input is a parser nobody has seen
+    // succeed, so this feeds it a file it MUST read, and checks the two things a plausible-looking
+    // wrong reader gets wrong: the palette's off-by-one, and which voxel is where.
+    {
+        ffa::world::VoxModel m;
+        std::string e;
+        const auto bytes = ffa::world::make_test_vox();
+        const bool ok = ffa::world::parse_vox(bytes, m, e);
+        check(ok, "the .vox reader reads a valid model");
+        if (!ok) lucent::error("selftest", "  {}", e);
+        check(ok && m.size_x == 2 && m.size_y == 1 && m.size_z == 2, "and its declared size");
+        check(ok && m.voxels.size() == 2, "and every voxel in it");
+        // Chunk entry 0 is palette index 1. Reading the chunk as if entry i were index i shifts
+        // every colour by one, which looks like a model drawn in the wrong palette.
+        check(ok && m.palette[1] == 0xFF0000FFu, "palette index 1 is the FIRST RGBA entry");
+        check(ok && m.palette[2] == 0xFF00FF00u, "palette index 2 is the second");
+        check(ok && m.solid(0, 0, 0) && m.solid(1, 0, 1) && !m.solid(1, 0, 0),
+              "and the occupancy grid puts each voxel where the file put it");
+
+        // Refusals, each for a different reason, so a reader that accepts anything is caught.
+        auto refuses = [&](std::vector<std::uint8_t> b, const char* what) {
+            ffa::world::VoxModel bad;
+            std::string why;
+            check(!ffa::world::parse_vox(b, bad, why), what);
+        };
+        refuses({}, "an empty file is refused");
+        refuses({'N', 'O', 'P', 'E', 0, 0, 0, 0}, "a file that is not .vox is refused");
+        auto truncated = bytes;
+        truncated.resize(bytes.size() - 40);
+        refuses(truncated, "a truncated file is refused rather than half-read");
     }
 
     lucent::info("selftest", "{} check(s) run, {} failed", checks, failures);
@@ -818,17 +851,26 @@ void report_tuning(const ffa::game::Snapshot& snap, const ffa::world::RomData& w
 }
 
 // Where the hand-designed artwork lives: beside the placement file that names it.
-std::filesystem::path art_dir_for(const ffa::world::ShapeTable& shapes, const fs::path& exe) {
-    if (shapes.loaded()) return shapes.path().parent_path() / "art";
-    if (const char* env = std::getenv("FFA_SHAPES")) return fs::path(env).parent_path() / "art";
+std::filesystem::path asset_dir_for(const ffa::world::ShapeTable& shapes, const fs::path& exe,
+                                    const char* leaf) {
+    if (shapes.loaded()) return shapes.path().parent_path() / leaf;
+    if (const char* env = std::getenv("FFA_SHAPES")) return fs::path(env).parent_path() / leaf;
     std::error_code ec;
-    return fs::absolute(exe, ec).parent_path() / "data" / "diorama" / "art";
+    return fs::absolute(exe, ec).parent_path() / "data" / "diorama" / leaf;
+}
+
+std::filesystem::path art_dir_for(const ffa::world::ShapeTable& shapes, const fs::path& exe) {
+    return asset_dir_for(shapes, exe, "art");
+}
+
+std::filesystem::path model_dir_for(const ffa::world::ShapeTable& shapes, const fs::path& exe) {
+    return asset_dir_for(shapes, exe, "voxels");
 }
 
 Scene build_scene(const ffa::gb::Machine& machine, const ffa::game::StateView& view,
                   const ffa::world::RomData& world_rom, const ffa::world::ShapeTable& shapes,
-                  const ffa::world::ArtAtlas& assets, const ffa::render::Look& look,
-                  bool hide_player = false) {
+                  const ffa::world::ArtAtlas& assets, const ffa::world::VoxLibrary& models,
+                  const ffa::render::Look& look, bool hide_player = false) {
     Scene s;
     const auto snap = view.sample(machine);
     s.room = snap.room;
@@ -980,7 +1022,8 @@ Scene build_scene(const ffa::gb::Machine& machine, const ffa::game::StateView& v
     s.mesh = ffa::world::build_room_mesh(snap.room.tiles, world_rom.metatiles(snap.room.map),
                                         art, shapes.loaded() ? &shapes : nullptr, snap.room.map,
                                         assets.empty() ? nullptr : &assets, s.tile_atlas,
-                                        look.ambient_occlusion);
+                                        look.ambient_occlusion,
+                                        models.empty() ? nullptr : &models);
     return s;
 }
 
@@ -1248,11 +1291,16 @@ int main(int argc, char** argv) {
         if (!assets.load(art_dir_for(shapes, opts.argv0), shapes.art_names(), art_err)) {
             lucent::error("render", "{}", art_err);
         }
+        ffa::world::VoxLibrary models;
+        if (!models.load(model_dir_for(shapes, opts.argv0), shapes.model_names(), art_err)) {
+            lucent::error("render", "{}", art_err);
+        }
         ffa::render::CameraRig rig;
         rig.framing() = opts.framing;
         rig.set_mode(opts.camera_mode);
         rig.nudge(opts.camera_yaw, 0.0f, 0.0f);
-        const Scene scene = build_scene(machine, view, world_rom, shapes, assets, opts.look,
+        const Scene scene = build_scene(machine, view, world_rom, shapes, assets, models,
+                                        opts.look,
                                         opts.camera_mode == ffa::render::CameraMode::kFirst);
         if (opts.tune) report_tuning(snap, world_rom, shapes, scene.mesh, scene);
         if (opts.diorama.empty()) return 0;
@@ -1263,6 +1311,7 @@ int main(int argc, char** argv) {
         diorama.set_mesh(scene.mesh, scene.tile_atlas, scene.palette_rgb);
         diorama.set_sprites(scene.sprites, scene.atlas, scene.obj_palette_rgb);
         diorama.set_art(scene.mesh, assets.pixels(), assets.width(), assets.height());
+        diorama.set_models(scene.mesh);
         // dt 0: a single frame has no previous pose to move from, so the rig snaps rather than
         // handing back something between two poses that were never both real.
         const ffa::render::Camera cam = rig.solve(scene.rig, 0.0f);
@@ -1422,6 +1471,10 @@ int main(int argc, char** argv) {
         if (!assets.load(art_dir, shapes.art_names(), art_err)) {
             lucent::error("render", "{}", art_err);
         }
+        ffa::world::VoxLibrary models;
+        if (!models.load(model_dir_for(shapes, opts.argv0), shapes.model_names(), art_err)) {
+            lucent::error("render", "{}", art_err);
+        }
         // The camera rig lives across frames: it smooths toward where it should be, and a pose
         // recomputed from scratch every frame could not.
         ffa::render::CameraRig rig;
@@ -1475,13 +1528,20 @@ int main(int argc, char** argv) {
                         lucent::info("render", "art assets reloaded — {} resolved",
                                      assets.resolved());
                     }
+                    // Woven models reload on the same loop: save the .vox in MagicaVoxel and the
+                    // next frame shows it.
+                    if (models.reload_if_changed(shapes.model_names())) {
+                        lucent::info("render", "voxel models reloaded — {} resolved",
+                                     models.resolved());
+                    }
                     const Scene scene =
-                        build_scene(machine, live_view, world_rom, shapes, assets, opts.look,
-                                    rig.mode() == ffa::render::CameraMode::kFirst);
+                        build_scene(machine, live_view, world_rom, shapes, assets, models,
+                                    opts.look, rig.mode() == ffa::render::CameraMode::kFirst);
                     if (scene.mesh.vertices.empty()) return {};
                     live.set_mesh(scene.mesh, scene.tile_atlas, scene.palette_rgb);
                     live.set_sprites(scene.sprites, scene.atlas, scene.obj_palette_rgb);
                     live.set_art(scene.mesh, assets.pixels(), assets.width(), assets.height());
+                    live.set_models(scene.mesh);
                     std::string e;
                     if (!live.render(rig.solve(scene.rig, dt), opts.look, opts.grade, e)) return {};
                     w = live.width();

@@ -164,12 +164,101 @@ void push_voxel_face(std::vector<Vertex>& out, const float p[4][3], const float 
     }
 }
 
+// ── hand-woven models ───────────────────────────────────────────────────────────────────────────
+// One cube face of a .vox model, in the model's own colour. There is no texture and no palette
+// lookup at draw time: the colour came out of the file and is written straight into the vertices.
+void push_model_face(std::vector<ModelVertex>& out, const float p[4][3], const float n[3],
+                     std::uint32_t rgba, float shade) {
+    const float r = (rgba & 0xFF) / 255.0f;
+    const float g = (rgba >> 8 & 0xFF) / 255.0f;
+    const float b = (rgba >> 16 & 0xFF) / 255.0f;
+    for (const int i : {0, 1, 2, 0, 2, 3})
+        out.push_back({p[i][0], p[i][1], p[i][2], n[0], n[1], n[2], r, g, b, shade});
+}
+
+// Emits a model standing on cell (x0, z0). Returns how many faces it came to.
+//
+// The model is placed by its own size, never scaled to fit: one model voxel is 1/16 of a cell, so a
+// 16x16x16 model fills the cell exactly and anything else hangs over or falls short VISIBLY. That
+// is deliberate — a model quietly stretched to the cell would make a mis-sized file look correct,
+// and the size is the one thing the author can fix in seconds. `h=` scales the height on purpose,
+// for a model reused at two sizes; `lift=` raises it off the floor.
+//
+// It is CENTRED on the cell in x and z and stands on the floor. A stool is not 16 voxels wide and
+// nothing about it says which corner to hug, so the middle is the only answer that does not have to
+// be authored. A model wider than a cell therefore overhangs both sides evenly, which reads as a
+// model too big rather than as a model in the wrong place.
+//
+// A face is emitted only where the neighbouring voxel is empty, which for a solid model is the
+// difference between a few hundred faces and several thousand.
+int emit_model(std::vector<ModelVertex>& out, const VoxModel& m, float x0, float z0,
+               const ShapeSpec& spec) {
+    constexpr float kV = 1.0f / kVoxelsPerCell;   // one model voxel, in world units
+    const float scale_y = spec.height > 0.0f ? spec.height / m.cells_y() : 1.0f;
+    const float ox = x0 + (1.0f - m.cells_x()) * 0.5f;
+    const float oz = z0 + (1.0f - m.cells_z()) * 0.5f;
+    int faces = 0;
+    for (const auto& v : m.voxels) {
+        const std::uint32_t rgba = m.palette[v.colour];
+        if ((rgba >> 24) == 0) continue;   // fully transparent palette entry: nothing to draw
+
+        // File axes to world axes: x stays, the file's z is up, and the file's y runs away from the
+        // editor's camera, which is -z here. See the header.
+        const float wx = ox + v.x * kV;
+        const float wy = spec.lift + v.z * kV * scale_y;
+        const float wz = oz + (m.size_y - 1 - v.y) * kV;
+        const float ex = wx + kV, ey = wy + kV * scale_y, ez = wz + kV;
+
+        if (!m.solid(v.x, v.y, v.z + 1)) {
+            const float f[4][3] = {{wx, ey, wz}, {wx, ey, ez}, {ex, ey, ez}, {ex, ey, wz}};
+            const float n[3] = {0, 1, 0};
+            push_model_face(out, f, n, rgba, 1.0f);
+            ++faces;
+        }
+        if (!m.solid(v.x, v.y, v.z - 1)) {
+            const float f[4][3] = {{wx, wy, ez}, {wx, wy, wz}, {ex, wy, wz}, {ex, wy, ez}};
+            const float n[3] = {0, -1, 0};
+            push_model_face(out, f, n, rgba, kFaceBack);
+            ++faces;
+        }
+        // The file's -y is the world's +z, so an empty voxel BEHIND in the file leaves the face
+        // toward the camera exposed.
+        if (!m.solid(v.x, v.y - 1, v.z)) {
+            const float f[4][3] = {{wx, wy, ez}, {ex, wy, ez}, {ex, ey, ez}, {wx, ey, ez}};
+            const float n[3] = {0, 0, 1};
+            push_model_face(out, f, n, rgba, kFaceFront);
+            ++faces;
+        }
+        if (!m.solid(v.x, v.y + 1, v.z)) {
+            const float f[4][3] = {{ex, wy, wz}, {wx, wy, wz}, {wx, ey, wz}, {ex, ey, wz}};
+            const float n[3] = {0, 0, -1};
+            push_model_face(out, f, n, rgba, kFaceBack);
+            ++faces;
+        }
+        if (!m.solid(v.x - 1, v.y, v.z)) {
+            const float f[4][3] = {{wx, wy, wz}, {wx, wy, ez}, {wx, ey, ez}, {wx, ey, wz}};
+            const float n[3] = {-1, 0, 0};
+            push_model_face(out, f, n, rgba, kFaceLeft);
+            ++faces;
+        }
+        if (!m.solid(v.x + 1, v.y, v.z)) {
+            const float f[4][3] = {{ex, wy, ez}, {ex, wy, wz}, {ex, ey, wz}, {ex, ey, ez}};
+            const float n[3] = {1, 0, 0};
+            push_model_face(out, f, n, rgba, kFaceRight);
+            ++faces;
+        }
+    }
+    return faces;
+}
+
 }  // namespace
+
 
 RoomMesh build_room_mesh(std::span<const std::uint8_t> room_tiles,
                          std::span<const Metatile> metatiles, std::span<const CellArt> art,
                          const ShapeTable* shapes, int map, const ArtAtlas* assets,
-                         std::span<const std::uint8_t> tile_pixels, float ambient_occlusion) {
+                         std::span<const std::uint8_t> tile_pixels, float ambient_occlusion,
+                         const VoxLibrary* models) {
     RoomMesh mesh;
     if (room_tiles.size() < kRoomW * kRoomH) {
         lucent::error("world", "room has {} cells, expected {} — no mesh built", room_tiles.size(),
@@ -256,6 +345,7 @@ RoomMesh build_room_mesh(std::span<const std::uint8_t> room_tiles,
 
     mesh.vertices.reserve(kRoomW * kRoomH * 40);
     int ground_art_cells = 0, voxel_cells = 0, voxel_columns = 0;
+    int model_requests = 0, model_drawn = 0, model_faces = 0;
 
     // ── the ground ──────────────────────────────────────────────────────────────────────────────
     // Every cell's picture lies flat, including under a standing object: the game draws the object
@@ -301,6 +391,34 @@ RoomMesh build_room_mesh(std::span<const std::uint8_t> room_tiles,
             };
 
             const float x0 = static_cast<float>(cx), z0 = static_cast<float>(cy);
+
+            // A HAND-WOVEN MODEL, from its own .vox file. Unlike every other placement this one
+            // does not come from the game's artwork at all, which is why it is opt-in per metatile
+            // and why an unresolved name falls back to the game's pixels rather than to nothing.
+            if (cell.spec.shape == Shape::kModel) {
+                ++model_requests;
+                const VoxModel* m = models ? models->find(cell.spec.model) : nullptr;
+                if (!m) {
+                    // Named and not found. Reported once per cell with the name, and the cell's own
+                    // tile is laid flat so the room still reads — a blank square would look like a
+                    // hole in the floor rather than like a missing file.
+                    lucent::warn("world",
+                                 "cell ({},{}) metatile ${:02x} wants model '{}' and it did not "
+                                 "load — the game's own tile is lying flat there instead",
+                                 cx, cy, cell.metatile, cell.spec.model);
+                    push_ground(mesh.vertices, x0, z0, x0 + 1.0f, z0 + 1.0f, cell.spec.lift,
+                                art_at(i), [](float, float) { return 1.0f; });
+                    continue;
+                }
+                ++model_drawn;
+                // The floor the model stands on is still the room's. Laying the cell's own tile
+                // down first is what the voxel placement does with the pixels it does not raise,
+                // and skipping it here left a hole the clear colour showed through — which reads
+                // as a hole in the world, not as an object.
+                push_ground(mesh.vertices, x0, z0, x0 + 1.0f, z0 + 1.0f, 0.0f, art_at(i), shade_at);
+                model_faces += emit_model(mesh.model_vertices, *m, x0, z0, cell.spec);
+                continue;
+            }
 
             // VOXELS: the game's own pixels, standing up as columns.
             if (cell.spec.shape == Shape::kVoxel) {
@@ -616,6 +734,20 @@ RoomMesh build_room_mesh(std::span<const std::uint8_t> room_tiles,
     mesh.ground_art_cells = ground_art_cells;
     mesh.voxel_cells = voxel_cells;
     mesh.voxel_columns = voxel_columns;
+    mesh.model_requests = model_requests;
+    mesh.model_drawn = model_drawn;
+    mesh.model_faces = model_faces;
+    if (model_requests > 0) {
+        if (model_drawn == model_requests) {
+            lucent::info("world", "{} hand-woven model(s) drawn, {} face(s)", model_drawn,
+                         model_faces);
+        } else {
+            lucent::warn("world",
+                         "{} of {} hand-woven model(s) drawn ({} face(s)); the rest were named and "
+                         "did not load, and are lying flat as the game's own tiles",
+                         model_drawn, model_requests, model_faces);
+        }
+    }
     if (voxel_cells > 0) {
         lucent::info("world", "{} voxel cell(s), {} raised column(s) of the game's own pixels",
                      voxel_cells, voxel_columns);

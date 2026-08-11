@@ -18,6 +18,7 @@ constexpr NamedShape kShapes[] = {
     {"cross", Shape::kCross},
     {"hidden", Shape::kHidden},
     {"voxel", Shape::kVoxel},
+    {"model", Shape::kModel},
 };
 
 struct NamedFacing { const char* name; Facing value; };
@@ -157,13 +158,14 @@ bool parse_shape_line(const std::string& raw, int line_no, int& map, int& metati
             }
             continue;
         }
-        if (key == "group" || key == "art" || key == "ground") {
+        if (key == "group" || key == "art" || key == "ground" || key == "model") {
             if (val.empty()) {
                 error = std::format("line {}: {}= is empty — omit the key instead", line_no, key);
                 return false;
             }
             if (key == "group") spec.group = val;
             else if (key == "art") spec.art = val;
+            else if (key == "model") spec.model = val;
             else spec.ground = val;
             continue;
         }
@@ -173,8 +175,8 @@ bool parse_shape_line(const std::string& raw, int line_no, int& map, int& metati
         else if (key == "depth") target = &spec.depth;
         if (!target) {
             error = std::format(
-                "line {}: unknown key '{}' — want h, lift, depth, face, raise, group, art or "
-                "ground",
+                "line {}: unknown key '{}' — want h, lift, depth, face, raise, group, art, "
+                "ground or model",
                 line_no,
                 key);
             return false;
@@ -198,6 +200,18 @@ bool parse_shape_line(const std::string& raw, int line_no, int& map, int& metati
     // A placement key that the placement ignores is nearly always a mistake about what the
     // placement does, and silently accepting it means the author tunes a number that changes
     // nothing and concludes the renderer is broken.
+    if (spec.shape == Shape::kModel && spec.model.empty()) {
+        error = std::format(
+            "line {}: a model cell needs model=<name>, naming a file in data/diorama/voxels",
+            line_no);
+        return false;
+    }
+    if (!spec.model.empty() && spec.shape != Shape::kModel) {
+        error = std::format("line {}: model={} on a '{}' cell, which never draws a model — did you "
+                            "mean the 'model' placement?",
+                            line_no, spec.model, shape_name(spec.shape));
+        return false;
+    }
     if (spec.shape == Shape::kVoxel && spec.height <= 0.0f) {
         error = std::format("line {}: a voxel cell needs h= — how far its pixels stand up", line_no);
         return false;
@@ -306,6 +320,13 @@ const ShapeSpec* ShapeTable::find(int map, int metatile) const {
     if (const auto it = entries_.find({map, metatile}); it != entries_.end()) return &it->second;
     if (const auto it = entries_.find({-1, metatile}); it != entries_.end()) return &it->second;
     return nullptr;
+}
+
+std::vector<std::string> ShapeTable::model_names() const {
+    std::set<std::string> unique;
+    for (const auto& [key, spec] : entries_)
+        if (!spec.model.empty()) unique.insert(spec.model);
+    return {unique.begin(), unique.end()};
 }
 
 std::vector<std::string> ShapeTable::art_names() const {

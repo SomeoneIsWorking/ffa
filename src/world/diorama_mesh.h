@@ -22,6 +22,7 @@
 
 #include "world/art_assets.h"
 #include "world/metatile_shapes.h"
+#include "world/vox_model.h"
 #include "world/rom_data.h"
 
 namespace ffa::world {
@@ -83,9 +84,21 @@ struct ArtVertex {
     float shade;   // the same ambient-occlusion darkening the ground gets, so it sits in the room
 };
 
+// A face of a hand-woven voxel model. It carries its COLOUR rather than a texture coordinate: the
+// model's palette came with the file, so there is nothing to look up and no atlas to pack. That is
+// also why these are a stream of their own instead of joining the art pass — a model needs no
+// texture at all, and giving it one would mean inventing a place to put 256 colours.
+struct ModelVertex {
+    float x, y, z;
+    float nx, ny, nz;
+    float r, g, b;
+    float shade;
+};
+
 struct RoomMesh {
     std::vector<Vertex> vertices;
     std::vector<ArtVertex> art_vertices;   // objects drawn from hand-designed artwork instead
+    std::vector<ModelVertex> model_vertices;   // hand-woven .vox objects
     std::array<CellInfo, kRoomW * kRoomH> cells{};
 
     // How finished this room is, reported with its denominator every time. An unauthored cell lies
@@ -108,6 +121,13 @@ struct RoomMesh {
     // Cells built from voxel columns of the game's own pixels, and how many columns that took.
     int voxel_cells = 0;
     int voxel_columns = 0;
+    // Hand-woven models: how many cells asked for one, how many got one, and how many faces they
+    // came to. Requested and drawn differing means a model was named and not found, and those
+    // objects fell back to the game's pixels — which looks like a badly woven model rather than a
+    // missing one unless it is said.
+    int model_requests = 0;
+    int model_drawn = 0;
+    int model_faces = 0;
 };
 
 // Each 16x16 metatile becomes four textured 8x8 quads so the game's own artwork lands on the
@@ -129,7 +149,7 @@ RoomMesh build_room_mesh(std::span<const std::uint8_t> room_tiles,
                          std::span<const Metatile> metatiles, std::span<const CellArt> art,
                          const ShapeTable* shapes, int map, const ArtAtlas* assets = nullptr,
                          std::span<const std::uint8_t> tile_pixels = {},
-                         float ambient_occlusion = 0.34f);
+                         float ambient_occlusion = 0.34f, const VoxLibrary* models = nullptr);
 
 // ── characters ──────────────────────────────────────────────────────────────────────────────────
 // Sprites are billboards: upright quads that face the camera, standing on the floor at the entity's

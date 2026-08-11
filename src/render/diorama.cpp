@@ -10,6 +10,8 @@
 #include "sprite_frag.h"
 #include "art_vert.h"
 #include "art_frag.h"
+#include "model_vert.h"
+#include "model_frag.h"
 #include "post_vert.h"
 #include "post_frag.h"
 #include "sprite_vert.h"
@@ -135,6 +137,8 @@ Diorama::~Diorama() {
     if (sampler_linear_) SDL_ReleaseGPUSampler(device_, sampler_linear_);
     if (sprite_pipeline_) SDL_ReleaseGPUGraphicsPipeline(device_, sprite_pipeline_);
     if (art_pipeline_) SDL_ReleaseGPUGraphicsPipeline(device_, art_pipeline_);
+    if (model_pipeline_) SDL_ReleaseGPUGraphicsPipeline(device_, model_pipeline_);
+    if (model_buffer_) SDL_ReleaseGPUBuffer(device_, model_buffer_);
     if (art_atlas_) SDL_ReleaseGPUTexture(device_, art_atlas_);
     if (art_buffer_) SDL_ReleaseGPUBuffer(device_, art_buffer_);
     if (post_pipeline_) SDL_ReleaseGPUGraphicsPipeline(device_, post_pipeline_);
@@ -170,6 +174,7 @@ bool Diorama::init(SDL_Window* window, int width, int height, std::string& error
     if (!create_pipeline(error)) return false;
     if (!create_sprite_pipeline(error)) return false;
     if (!create_art_pipeline(error)) return false;
+    if (!create_model_pipeline(error)) return false;
     if (!create_post_pipeline(error)) return false;
 
     SDL_GPUTextureCreateInfo ci{};
@@ -350,6 +355,73 @@ bool Diorama::create_sprite_pipeline(std::string& error) {
 }
 
 
+
+bool Diorama::create_model_pipeline(std::string& error) {
+    SDL_GPUShaderCreateInfo vs{};
+    vs.code = kModelVertSpv.data();
+    vs.code_size = kModelVertSpv.size();
+    vs.entrypoint = "main";
+    vs.format = SDL_GPU_SHADERFORMAT_SPIRV;
+    vs.stage = SDL_GPU_SHADERSTAGE_VERTEX;
+    vs.num_uniform_buffers = 1;
+    SDL_GPUShader* vertex = SDL_CreateGPUShader(device_, &vs);
+
+    SDL_GPUShaderCreateInfo fs{};
+    fs.code = kModelFragSpv.data();
+    fs.code_size = kModelFragSpv.size();
+    fs.entrypoint = "main";
+    fs.format = SDL_GPU_SHADERFORMAT_SPIRV;
+    fs.stage = SDL_GPU_SHADERSTAGE_FRAGMENT;
+    // No samplers and no fragment uniforms: a woven model's colour arrives in its vertices.
+    SDL_GPUShader* fragment = SDL_CreateGPUShader(device_, &fs);
+    if (!vertex || !fragment) {
+        error = std::format("model shader creation failed: {}", SDL_GetError());
+        return false;
+    }
+
+    SDL_GPUVertexBufferDescription vb{};
+    vb.slot = 0;
+    vb.pitch = sizeof(world::ModelVertex);
+    vb.input_rate = SDL_GPU_VERTEXINPUTRATE_VERTEX;
+    SDL_GPUVertexAttribute attrs[4]{};
+    attrs[0] = {0, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT3, 0};
+    attrs[1] = {1, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT3, sizeof(float) * 3};
+    attrs[2] = {2, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT3, sizeof(float) * 6};
+    attrs[3] = {3, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT, sizeof(float) * 9};
+
+    SDL_GPUColorTargetDescription colour{};
+    colour.format = SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM;
+
+    SDL_GPUGraphicsPipelineCreateInfo pi{};
+    pi.vertex_shader = vertex;
+    pi.fragment_shader = fragment;
+    pi.primitive_type = SDL_GPU_PRIMITIVETYPE_TRIANGLELIST;
+    pi.vertex_input_state.vertex_buffer_descriptions = &vb;
+    pi.vertex_input_state.num_vertex_buffers = 1;
+    pi.vertex_input_state.vertex_attributes = attrs;
+    pi.vertex_input_state.num_vertex_attributes = 4;
+    // A model is closed geometry with only its outside faces emitted, so back faces are genuinely
+    // never wanted — but culling them would hide a model woven inside out, and that is worth
+    // seeing. NONE, like every other pass here.
+    pi.rasterizer_state.cull_mode = SDL_GPU_CULLMODE_NONE;
+    pi.depth_stencil_state.enable_depth_test = true;
+    pi.depth_stencil_state.enable_depth_write = true;
+    pi.depth_stencil_state.compare_op = SDL_GPU_COMPAREOP_LESS;
+    pi.target_info.color_target_descriptions = &colour;
+    pi.target_info.num_color_targets = 1;
+    pi.target_info.depth_stencil_format = SDL_GPU_TEXTUREFORMAT_D16_UNORM;
+    pi.target_info.has_depth_stencil_target = true;
+
+    model_pipeline_ = SDL_CreateGPUGraphicsPipeline(device_, &pi);
+    SDL_ReleaseGPUShader(device_, vertex);
+    SDL_ReleaseGPUShader(device_, fragment);
+    if (!model_pipeline_) {
+        error = std::format("model pipeline failed: {}", SDL_GetError());
+        return false;
+    }
+    return true;
+}
+
 bool Diorama::create_art_pipeline(std::string& error) {
     SDL_GPUShaderCreateInfo vs{};
     vs.code = kArtVertSpv.data();
@@ -478,6 +550,38 @@ void Diorama::set_art(const world::RoomMesh& mesh, std::span<const std::uint32_t
     SDL_ReleaseGPUTransferBuffer(device_, transfer);
 
     art_vertex_count_ = static_cast<Uint32>(mesh.art_vertices.size());
+}
+
+void Diorama::set_models(const world::RoomMesh& mesh) {
+    model_vertex_count_ = 0;
+    if (mesh.model_vertices.empty()) return;   // pass stays off; nothing blank is drawn through it
+
+    const Uint32 bytes =
+        static_cast<Uint32>(mesh.model_vertices.size() * sizeof(world::ModelVertex));
+    if (model_buffer_) SDL_ReleaseGPUBuffer(device_, model_buffer_);
+    SDL_GPUBufferCreateInfo bi{};
+    bi.usage = SDL_GPU_BUFFERUSAGE_VERTEX;
+    bi.size = bytes;
+    model_buffer_ = SDL_CreateGPUBuffer(device_, &bi);
+
+    SDL_GPUTransferBufferCreateInfo ti{};
+    ti.usage = SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD;
+    ti.size = bytes;
+    SDL_GPUTransferBuffer* transfer = SDL_CreateGPUTransferBuffer(device_, &ti);
+    std::memcpy(SDL_MapGPUTransferBuffer(device_, transfer, false), mesh.model_vertices.data(),
+                bytes);
+    SDL_UnmapGPUTransferBuffer(device_, transfer);
+
+    SDL_GPUCommandBuffer* cmd = SDL_AcquireGPUCommandBuffer(device_);
+    SDL_GPUCopyPass* copy = SDL_BeginGPUCopyPass(cmd);
+    SDL_GPUTransferBufferLocation src{transfer, 0};
+    SDL_GPUBufferRegion region{model_buffer_, 0, bytes};
+    SDL_UploadToGPUBuffer(copy, &src, &region, false);
+    SDL_EndGPUCopyPass(copy);
+    SDL_SubmitGPUCommandBuffer(cmd);
+    SDL_ReleaseGPUTransferBuffer(device_, transfer);
+
+    model_vertex_count_ = static_cast<Uint32>(mesh.model_vertices.size());
 }
 
 void Diorama::set_sprites(const world::SpriteBatch& batch,
@@ -735,6 +839,14 @@ bool Diorama::render(const Camera& camera, const Look& look, const Grade& grade,
         SDL_PushGPUFragmentUniformData(cmd, 0, &u.look, sizeof(u.look));
         SDL_PushGPUVertexUniformData(cmd, 0, &u, sizeof(u));
         SDL_DrawGPUPrimitives(pass, art_vertex_count_, 1, 0, 0);
+    }
+
+    if (model_vertex_count_ > 0 && model_pipeline_) {
+        SDL_BindGPUGraphicsPipeline(pass, model_pipeline_);
+        SDL_GPUBufferBinding mb{model_buffer_, 0};
+        SDL_BindGPUVertexBuffers(pass, 0, &mb, 1);
+        SDL_PushGPUVertexUniformData(cmd, 0, &u, sizeof(u));
+        SDL_DrawGPUPrimitives(pass, model_vertex_count_, 1, 0, 0);
     }
 
     if (sprite_vertex_count_ > 0 && sprite_atlas_) {

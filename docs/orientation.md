@@ -49,7 +49,8 @@ Two things follow from this shape and are worth holding onto:
 
 | You want to change… | Touch |
 |---|---|
-| What a metatile looks like in 3D (flat / upright / voxel / hidden) | `data/diorama/shapes.txt` — **no rebuild**, it hot-reloads |
+| What a metatile looks like in 3D (flat / upright / voxel / model / hidden) | `data/diorama/shapes.txt` — **no rebuild**, it hot-reloads |
+| Sculpt an object by hand | a `.vox` in `data/diorama/voxels/` (MagicaVoxel, or `tools/vox/weave.py` from a text plan) — also hot-reloads |
 | How a placement keyword behaves | `src/world/metatile_shapes.cpp` (parser) + `src/world/diorama_mesh.cpp` (geometry) |
 | Where the camera is and what it follows | `src/render/camera_rig.{h,cpp}` |
 | How a pose becomes a picture (lighting, post) | `src/render/diorama.{h,cpp}`, `src/render/shaders/` |
@@ -115,6 +116,13 @@ question.
 gets a single anchor; a group wider than 32 px warns, because that is how two characters standing
 shoulder to shoulder get merged.
 
+**Four ways an object can be drawn, in order of how much they invent.** `flat` lays the game's
+picture on the ground and `upright` stands it up — neither invents anything but neither has depth.
+`voxel` extrudes each PIXEL of the game's tile into a column whose every face samples that same
+pixel: still nothing invented, and it is the DEFAULT for anything solid. `model` draws a hand-woven
+`.vox` instead, and it is the one placement that is pure judgement — reserved for objects whose
+shape a top-down 16x16 tile genuinely cannot state. One model voxel is 1/16 of a cell.
+
 **TAB is not Select.** TAB switches the view only; Right Shift is Select. A hotkey that is also a
 game button presses the button too — that bug has been shipped once already.
 
@@ -139,6 +147,9 @@ ctest --test-dir build && ./build/ffa --selftest
 ./build/ffa --load-state scratch/saves/ffa.state --frames 1 --camera-mode follow --diorama a.png
 ./build/ffa --load-state scratch/saves/ffa.state --frames 1 --camera-yaw 90 --diorama b.png
 ./build/ffa --load-state scratch/saves/ffa.state --frames 1 --camera 89,60,10 --diorama c.png
+
+# weave a voxel model from its text plan (or just edit the .vox in MagicaVoxel)
+python3 tools/vox/weave.py data/diorama/voxels/src/stool.vxt
 
 # what the current room contains and what is still unauthored
 ./build/ffa --load-state scratch/saves/ffa.state --frames 1 --tune

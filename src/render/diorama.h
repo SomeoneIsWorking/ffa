@@ -115,6 +115,10 @@ class Diorama {
     void set_sprites(const world::SpriteBatch& batch, std::span<const std::uint8_t> index_atlas,
                      std::span<const float> obj_palette_rgb);
 
+    // Hand-woven voxel models. An empty stream leaves the pass switched off rather than drawing
+    // nothing through it.
+    void set_models(const world::RoomMesh& mesh);
+
     // Renders one frame. With a window, presents to it; otherwise renders offscreen.
     bool render(const Camera& camera, std::string& error) {
         return render(camera, Look{}, Grade{}, error);
@@ -131,6 +135,7 @@ class Diorama {
     bool create_pipeline(std::string& error);
     bool create_sprite_pipeline(std::string& error);
     bool create_art_pipeline(std::string& error);
+    bool create_model_pipeline(std::string& error);
     bool create_post_pipeline(std::string& error);
     bool read_back(std::string& error);
 
@@ -154,6 +159,11 @@ class Diorama {
     SDL_GPUTexture* art_atlas_ = nullptr;
     SDL_GPUBuffer* art_buffer_ = nullptr;
     std::uint32_t art_vertex_count_ = 0;
+    // Hand-woven .vox models: their own pass, because they need no texture at all — the colour is
+    // in the vertices, straight out of the file's palette.
+    SDL_GPUGraphicsPipeline* model_pipeline_ = nullptr;
+    SDL_GPUBuffer* model_buffer_ = nullptr;
+    std::uint32_t model_vertex_count_ = 0;
     SDL_GPUGraphicsPipeline* post_pipeline_ = nullptr;
     SDL_GPUTexture* scene_target_ = nullptr;
     SDL_GPUTexture* colour_target_ = nullptr;

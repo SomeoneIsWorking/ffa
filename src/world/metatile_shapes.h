@@ -46,6 +46,14 @@ enum class Shape : std::uint8_t {
     // nothing has to be hand-drawn, and the silhouette becomes the object's real pixel outline
     // rather than a rectangle. The same trick gen1recomp's `voxel_world` uses.
     kVoxel,
+
+    // A HAND-WOVEN voxel model, from its own `.vox` file (world/vox_model.h). The one placement
+    // where the shape is not derived from the game's artwork at all: some objects — a chair, a
+    // signpost, a barrel — have a form a 16x16 picture seen from above simply does not state, and
+    // for those the only honest options are to leave them as pixels or to sculpt them. `voxel`
+    // stays the default because it invents nothing; `model` is the deliberate exception, and like
+    // `flat`/`upright` it is AUTHORING, not reverse engineering.
+    kModel,
 };
 
 // Which way a standing picture faces. A wall running left-to-right faces the camera; a wall running
@@ -95,6 +103,11 @@ struct ShapeSpec {
     // this.
     std::string ground;
 
+    // The hand-woven model this object is, by name: data/diorama/voxels/<name>.vox. Only meaningful
+    // for kModel. An unresolved name draws the game's own pixels instead and is reported by name,
+    // the same rule `art` follows.
+    std::string model;
+
     // Which of the four colour indices a kVoxel cell RAISES, as a bit per index. The rest stay flat
     // and are the floor the object sits on — a boulder metatile is rock pixels over floor pixels,
     // and raising all sixteen-by-sixteen of them would give a solid block. Authored, because which
@@ -130,6 +143,8 @@ class ShapeTable {
     // Every distinct authored art name, so the renderer can say how many hand-designed assets an
     // authored world asks for and how many actually resolved.
     std::vector<std::string> art_names() const;
+    // Every hand-woven model named by any entry, for the loader.
+    std::vector<std::string> model_names() const;
 
  private:
     std::map<std::pair<int, int>, ShapeSpec> entries_;   // map (-1 = any) -> metatile -> spec
