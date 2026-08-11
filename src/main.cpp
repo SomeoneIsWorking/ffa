@@ -84,6 +84,7 @@ struct Options {
     int stop_on_map = -1;   // --stop-on-map $xx: end the run the moment this map is DRAWABLE
     fs::path load_sav, save_sav, load_state, save_state;
     fs::path record, replay;
+    fs::path dump_image;   // --dump-image: the image as the machine will run it, for RE tooling
     int scale = 4;
     bool no_vsync = false;
     bool start_diorama = false;
@@ -170,6 +171,10 @@ usage: ffa [options]
                         With --save-state that parks a reusable state on that map.
                         Never reaching it is reported with its denominator, and
                         exits non-zero rather than saving the wrong room.
+  --dump-image <path>   write the image the machine will RUN — the base ROM, or the
+                        DX patch applied to it with --dx. For disassembly and
+                        Ghidra, which need the patched bytes the port never stores.
+                        GAME CONTENT: write it under scratch/, never into the repo.
   --record <path>       record every input to a replayable log. Works headless too,
                         so an --explore sweep can hand over the route it found.
   --replay <path>       drive the game from a recorded log instead of the keyboard
@@ -376,6 +381,7 @@ bool parse_args(int argc, char** argv, Options& o) {
         }
         else if (a == "--dump-wram") { const char* v = next("--dump-wram"); if (!v) return false; o.dump_wram = v; }
         else if (a == "--dump-every") { const char* v = next("--dump-every"); if (!v) return false; o.dump_every = std::atoi(v); o.dump_state = true; }
+        else if (a == "--dump-image") { const char* v = next("--dump-image"); if (!v) return false; o.dump_image = v; o.headless = true; }
         else if (a == "--record") { const char* v = next("--record"); if (!v) return false; o.record = v; }
         else if (a == "--replay") { const char* v = next("--replay"); if (!v) return false; o.replay = v; }
         else if (a == "--scale") { const char* v = next("--scale"); if (!v) return false; o.scale = std::max(1, std::atoi(v)); }
@@ -1068,6 +1074,21 @@ int main(int argc, char** argv) {
     }
     ffa::gb::Machine machine((opts.use_dx || opts.force_cgb) ? ffa::gb::Model::kCgb
                                                             : ffa::gb::Model::kDmg);
+    if (!opts.dump_image.empty()) {
+        const auto& image = opts.use_dx ? roms.dx->data : roms.base.data;
+        std::error_code ec;
+        fs::create_directories(opts.dump_image.parent_path(), ec);
+        std::ofstream out(opts.dump_image, std::ios::binary);
+        out.write(reinterpret_cast<const char*>(image.data()),
+                  static_cast<std::streamsize>(image.size()));
+        if (!out) {
+            lucent::error("boot", "could not write {}", opts.dump_image.string());
+            return 1;
+        }
+        lucent::info("boot", "wrote the {} image, {} KiB -> {} (game content — keep it out of the "
+                             "repo)", opts.use_dx ? "DX" : "base", image.size() / 1024,
+                     opts.dump_image.string());
+    }
     if (!machine.load(opts.use_dx ? roms.dx->data : roms.base.data, err)) {
         lucent::error("gb", "{}", err);
         return 1;

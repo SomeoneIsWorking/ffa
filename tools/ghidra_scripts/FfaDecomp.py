@@ -5,6 +5,8 @@
 # Env:
 #   FFA_DECOMP   comma-separated hex addresses, e.g. 255d,221d
 #   FFA_OUT      output directory (default build/decomp)
+#   FFA_PREFIX   filename prefix, e.g. "dx-12-" — two banks have code at the same $4095, and
+#                without this the second decompile silently overwrites the first
 #
 # Prints one line per target saying whether it produced a body, so a run that decompiled nothing is
 # visible rather than looking like a clean run with empty files.
@@ -15,6 +17,7 @@ from ghidra.util.task import ConsoleTaskMonitor
 
 targets = os.environ.get("FFA_DECOMP", "")
 outdir = os.environ.get("FFA_OUT", "build/decomp")
+prefix = os.environ.get("FFA_PREFIX", "")
 
 if not targets.strip():
     print("FfaDecomp: FFA_DECOMP not set -- DECOMPILED NOTHING")
@@ -54,7 +57,7 @@ else:
                   % (tok, fn.getName(), res.getErrorMessage()))
             continue
         src = res.getDecompiledFunction().getC()
-        path = os.path.join(outdir, "%s_%s.c" % (tok, fn.getName()))
+        path = os.path.join(outdir, "%s%s_%s.c" % (prefix, tok, fn.getName()))
         f = open(path, "w")
         f.write(src)
         f.close()
