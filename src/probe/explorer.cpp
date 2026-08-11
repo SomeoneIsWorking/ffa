@@ -274,11 +274,25 @@ Explorer::Dir Explorer::plan(const game::Snapshot& s) {
         // Standing ON the boundary ring is how the player got trapped, so a cell there is only a
         // goal if it is plausibly a doorway; otherwise it is somewhere to avoid, not aim for.
         if (edge) {
+            // A DOORWAY IN THE MIDDLE OF EACH WALL IS AN INTERIOR'S GEOMETRY, NOT THE OVERWORLD'S.
+            // This band — the middle two metatiles of a side — is right for maps $03 and $0d,
+            // where a room is walled and has one opening per side. The overworld is continuous
+            // terrain: you leave room (7,4) for (8,4) by walking off the right edge ANYWHERE the
+            // ground continues. Applied there it means a side whose middle happens to be cliff or
+            // water can never be aimed at, which is how the explorer stayed in a 4-room pocket for
+            // 120000 frames while its own edge audit said the rule allowed 131 outward steps.
+            //
+            // So the band is now the FALLBACK, and the first question is the one with an answer in
+            // the ROM: does the collision rule let this cell step outward? Where it does, that is a
+            // way out whatever the room's shape. Where nothing on the ring does — a walled interior
+            // whose door the heuristic cannot see — the band still supplies a guess.
+            const int out_dir = ce >= W - 1 ? 0 : ce <= 0 ? 1 : cd <= 0 ? 2 : 3;
+            const bool rule_lets_out = can_step(s, cd, ce, out_dir);
             const bool door_col = ce >= 8 && ce <= 11;
             const bool door_row = cd >= 6 && cd <= 9;
-            const bool plausible = ((ce <= 0 || ce >= W - 1) && door_row) ||
-                                   ((cd <= 0 || cd >= H - 1) && door_col);
-            if (!plausible) { if (score > best_score) {} goto skip_goal; }
+            const bool in_band = ((ce <= 0 || ce >= W - 1) && door_row) ||
+                                 ((cd <= 0 || cd >= H - 1) && door_col);
+            if (!rule_lets_out && !in_band) goto skip_goal;
         }
         if (edge) {
             score = 2;
