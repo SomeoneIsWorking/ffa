@@ -26,3 +26,15 @@ Falsifier (b) said the "door passable" meaning of attribute bit `$08` was inferr
 That concentration is not proof — a bit could correlate with blocked terrain for another reason — but the alternative requires `$08` to be almost perfectly aligned with the one land class that consults it, by coincidence. Reproduce with the histogram in `tools/collision_classes.py`.
 
 Still open from falsifier (b): nothing has confirmed that the 124 are *doors* specifically rather than some wider class of conditionally-passable scenery.
+
+## An implementation attempt FAILED, and what it ruled out (2026-08-11)
+
+The RLE branch above was implemented and wired into `scripts/check-collision.sh`, on the premise that maps `$00 $01 $07 $0e $0f` take `getDoorStatus`'s early return. **The gate rejected it: 17 disagreements, exactly the 17 observed door passes on map `$01`.** The code was reverted rather than kept behind a flag — an uncalled transcription whose premise is disproven is dead weight in the source, and this is where the knowledge belongs.
+
+So this is now a NEGATIVE result on file, which is worth as much as the positive:
+
+- **The static map-table byte does not predict the runtime branch.** `wMapEncodingType` is loaded at `00:2724` from the first byte at `wMapTablePointer`, which is what `ffa_rom.py` reads — but nothing verified the runtime value still matches when collision runs, and the behaviour says it does not. **Read `$c3f8` through the symbol table before trusting any encoding-dependent branch.**
+- **The likely real path is `$199c`, not `$19d8`.** If `getDoorStatus` returns NZ ("not a door location"), `.jr_00_1991` falls through to `$199c`, which calls `getRoomMetaTileAttributes` for the **single left metatile** and runs `call_00_1a0b` on *that* — so a cell whose ANDed pair is `$00` can still pass when only one of the two tiles is blocking. That mechanism explains the observed passes without any door table, and it is the next thing to read.
+- The failing cases are concrete and reusable: map `$01` room (3,6) moving south at D=0..7 E=14 with `attr=$0400`, and room (2,7) at D=8..17 E=10/11 with `attr=$0500`. Any candidate rule must pass these.
+
+The transcription of the `$19f1`/`$19bc` branch itself is not disproven — only the claim that those maps reach it. Recovering it means re-reading `$1991` onward with the runtime `wMapEncodingType` in hand.

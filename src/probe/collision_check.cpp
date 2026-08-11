@@ -3,6 +3,7 @@
 #include "lucent/log.h"
 
 #include <cstdlib>
+#include <span>
 
 namespace ffa::probe {
 namespace {
