@@ -134,6 +134,81 @@ def where_to_walk(rom):
               "and this ROM never uses half-tile terrain. Treat that as a finding, not a blank.")
 
 
+def half_tile_indices(rom, header):
+    """(land, water) sets of metatile indices on this map that take a half-tile branch."""
+    tiles = ffa_rom.read_metatiles(rom, header)
+    land, water = set(), set()
+    for i, m in enumerate(tiles):
+        word = m.attr_a | (m.attr_b << 8)
+        if word & 0x30 in (0x10, 0x20):
+            land.add(i)
+        if word & 0xC0 in (0x40, 0x80):
+            water.add(i)
+    return land, water
+
+
+def rooms_to_walk(rom, limit):
+    """WHICH ROOMS place half-tile terrain — the coordinates you can actually steer to.
+
+    Naming the metatile INDICES (above) says the terrain exists somewhere on a map; it does not say
+    where to go, and a map is up to 32x32 rooms. This decodes every room and reports the ones that
+    place a half-tile metatile, richest first, so `--explore` can be pointed at one and the second
+    stage of the rule can finally be exercised against the running game.
+
+    Decode failures are COUNTED AND NAMED, never skipped quietly: a map whose rooms fail to parse
+    would otherwise contribute zero rooms and read as "no half-tile terrain here"."""
+    print("\n== rooms that PLACE half-tile terrain (steer --explore to these) ==")
+    headers = ffa_rom.read_map_headers(rom)
+    hits, decoded, failed = [], 0, collections.Counter()
+    for h in headers:
+        try:
+            land, water = half_tile_indices(rom, h)
+            rooms = ffa_rom.read_map_rooms(rom, h)
+        except Exception as exc:                                  # noqa: BLE001 — reported, below
+            failed[f"map ${h.index:02x} header/metatiles: {exc}"] += 1
+            continue
+        if not land and not water:
+            continue
+        for ry in range(rooms.height):
+            for rx in range(rooms.width):
+                try:
+                    if rooms.encoding != 0:
+                        cells = ffa_rom.decode_template_room(rom, h, rooms, rx, ry)
+                    else:
+                        addr = ffa_rom.room_tile_stream(rom, h, rooms, rx, ry)
+                        cells = ffa_rom.decode_room_tiles(rom, h.room_bank, addr, rooms.rle_size)
+                except Exception as exc:                          # noqa: BLE001 — reported, below
+                    failed[f"map ${h.index:02x}: {type(exc).__name__}"] += 1
+                    continue
+                decoded += 1
+                nl = sum(1 for c in cells if c in land)
+                nw = sum(1 for c in cells if c in water)
+                if nl or nw:
+                    hits.append((nl + nw, h.index, rx, ry, nl, nw))
+
+    hits.sort(reverse=True)
+    for n, m, rx, ry, nl, nw in hits[:limit]:
+        parts = []
+        if nl:
+            parts.append(f"{nl} land")
+        if nw:
+            parts.append(f"{nw} water")
+        print(f"  map ${m:02x} room ({rx},{ry})  {n:3} half-tile cell(s) of 80  ({', '.join(parts)})")
+    if len(hits) > limit:
+        print(f"  ... and {len(hits) - limit} more (--rooms N to see them)")
+
+    # The denominator, always — including when the answer is none.
+    print(f"  {len(hits)} of {decoded} decoded room(s) place half-tile terrain"
+          + (f"; {sum(failed.values())} room(s) failed to decode and were NOT searched" if failed
+             else "; every room on every half-tile map decoded"))
+    for why, n in failed.most_common(5):
+        print(f"    NOT SEARCHED: {n} x {why}")
+    if not hits and decoded:
+        print("  NONE — every half-tile metatile exists in a table but no room places one. That is "
+              "a finding about the second stage being unreachable IN PRACTICE, not a blank result.")
+    return hits
+
+
 def selftest():
     """Feed a hand-built table whose answer is known, so the instrument is proven to produce a
     POSITIVE. Without this, a run against a ROM whose metatiles failed to decode would print
@@ -162,7 +237,22 @@ def selftest():
         failures.append(f"land open: want 1, got {land[0x30]}")
     for f in failures:
         print(f"SELFTEST FAIL  {f}", file=sys.stderr)
-    print(f"selftest: 7 hand-built metatiles, {3 - len(failures)}/3 assertions passed")
+    # The room locator gets the same treatment: a hand-built map whose answer is known, so a run
+    # that reports "no room places half-tile terrain" is known to be capable of the other answer.
+    class FakeRom:
+        pass
+    fake_tiles = [FakeTile(0x30, 0), FakeTile(0x10, 0), FakeTile(0xC0, 0), FakeTile(0x40, 0)]
+    saved = ffa_rom.read_metatiles
+    ffa_rom.read_metatiles = lambda rom, header: fake_tiles
+    try:
+        land, water = half_tile_indices(FakeRom(), FakeHeader())
+    finally:
+        ffa_rom.read_metatiles = saved
+    if land != {1} or water != {3}:
+        failures.append(f"half_tile_indices: want land {{1}} water {{3}}, got {land} and {water}")
+
+    print(f"selftest: 7 hand-built metatiles + a 4-tile map, {4 - len(failures)}/4 "
+          f"assertions passed")
     return 1 if failures else 0
 
 
@@ -171,6 +261,8 @@ def main():
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--rom", default=None)
     ap.add_argument("--selftest", action="store_true")
+    ap.add_argument("--rooms", type=int, default=15,
+                    help="how many half-tile rooms to list (default 15)")
     args = ap.parse_args()
     if args.selftest:
         return selftest()
@@ -188,6 +280,7 @@ def main():
         return 2
     report(headers, counts, per_map, total)
     where_to_walk(rom)
+    rooms_to_walk(rom, args.rooms)
     return 0
 
 
