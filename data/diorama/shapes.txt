@@ -183,6 +183,19 @@
 00 $28 flat                          # water
 
 # Solid. These are the only cells that stand up.
+#
+# WHY THE ROCKS AND CLIFFS ARE NOT HAND-WOVEN, having been listed as owing a carve. A model is
+# worth weaving when the top-down tile cannot state the shape — a pot's belly, a stool's legs, a
+# conifer's cone. $09/$0a and $41/$42 are not that: dumped with --weave, all four are DITHERED
+# ROCK TEXTURE, a noisy field of colour indices with no silhouette and no object outline in them
+# (the 16x16 for $09 is one 8-row pattern repeated twice). There is no shape in the picture to
+# recover, so a carve would be a shape I invented and then attributed to the game. The per-pixel
+# voxel column IS the honest reading of a texture: its outline is the tile's own outline and its
+# sides are the tile's own pixels.
+#
+# $09/$0a and $41/$42 each pair left-and-right and tile vertically — in room (10,9) they stand as
+# two columns three cells tall — so they are a rock FACE, not scattered boulders. Height is still
+# the judgement, and it is the only one made here.
 00 $37 model model=conifer floor=$00 # conifer — hand-woven, voxels/src/conifer.vxt
 00 $09 voxel h=0.50 raise=0,1,2,3    # rock
 00 $0a voxel h=0.50 raise=0,1,2,3    # rock
