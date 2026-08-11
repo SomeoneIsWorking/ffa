@@ -65,6 +65,15 @@ if [[ "${total_tested}" -eq 0 ]]; then
     exit 1
 fi
 echo "PASS: ${total_tested} move(s) the game made, 0 that the rule forbids."
+echo
+echo "  READ THIS BEFORE CITING THE NUMBER ABOVE. This gate's coordinate reconstruction is"
+echo "  DISTRUSTED (instrument I006, claim C027). It infers the movement direction from the"
+echo "  observed position delta, but the guest's movement byte carries several direction bits"
+echo "  at once and the dispatcher picks one by priority E>W>N>S — so the probe can test a cell"
+echo "  the game never evaluated, and an agreement about the wrong cell is not an agreement."
+echo "  A PASS here is a change detector, not verification. The gate still discriminates: it"
+echo "  rejected the old one-stage rule (26 disagreements) and a wrong door implementation (17)."
+echo "  FIX FIRST: take the direction from the guest's own byte, then re-run against both classes."
 if [[ "${total_half}" -eq 0 ]]; then
     echo
     echo "  BUT: 0 of them crossed a half-tile cell, so the SECOND STAGE (bank00:\$1a0b) is"

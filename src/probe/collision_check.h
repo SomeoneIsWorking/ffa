@@ -5,6 +5,24 @@
 // the rule the running game obeys, and the difference is exactly what separates `re-partial` from
 // `re-verified` in docs/re-frontier.md. This closes it.
 //
+// ── DISTRUSTED: the direction inference below is unsound ───────────────────────────────────────
+//
+// This probe infers the movement direction from the position delta between two frames. A guest
+// trace (ffa --trace, instrument I007) shows that is not what the game does: the object's movement
+// byte carries SEVERAL direction bits at once — 0, 2, 6, 8, 10, 12, 14 and 129/132/136 all observed
+// at bank00:$1991, and 12 is north AND south — and the dispatcher at 00:06fc picks ONE heading from
+// them by priority E > W > N > S. That heading is not necessarily the axis the sprite visibly moved
+// on, so the D/E computed below can name a cell the game never evaluated. The trace confirms it:
+// the game never evaluates the (D=0, E=14) this probe attributed to the failing map $01 moves.
+//
+// A PASS FROM THIS IS A CHANGE DETECTOR, NOT VERIFICATION — an agreement about the wrong cell is
+// not an agreement. It still discriminates, which is why it is kept: it rejected the old one-stage
+// rule with 26 disagreements and a wrong door implementation with 17, both correctly localised.
+//
+// THE FIX: read the direction from the guest's own movement byte and apply the dispatcher's
+// priority order, instead of deriving it from `dx`/`dy` below. Then re-run against both classes
+// and re-trust I006. Do this before any further work on the door path.
+//
 // ── the test, and why it is one-directional on purpose ─────────────────────────────────────────
 //
 // If the player MOVED from one 8-pixel grid point into a neighbouring cell, the game evaluated the

@@ -1,8 +1,9 @@
 ---
 id: I006
 kind: instrument
-status: trusted
+status: DISTRUSTED
 created: 2026-08-11
+distrusted_on: 2026-08-11
 ---
 
 ## Instrument
@@ -16,3 +17,9 @@ Run against BOTH classes, which is the whole reason to trust it. NEGATIVE CLASS 
 ## Known failure modes
 
 (none recorded yet)
+
+## DISTRUSTED 2026-08-11
+
+Its coordinate reconstruction is unsound, caught by instrument I007. src/probe/collision_check.cpp infers the movement direction from the observed position delta between two frames and derives D/E from that. A guest trace at $1991 shows the game evaluating D/E pairs the probe never produces — and specifically NOT the (D=0,E=14) the probe attributed to the failing map $01 moves. The cause is that the guest's movement byte carries SEVERAL direction bits at once (observed: 0, 2, 6, 8, 10, 12, 14, and 129/132/136 with bit 7) and the dispatcher at 00:06fc picks ONE heading from them by priority E>W>N>S, which is not the axis the sprite visibly moved on. WHAT THIS DOES AND DOES NOT INVALIDATE: it still DISCRIMINATES — it rejected the old one-stage rule with 26 disagreements and rejected an incorrect door implementation with 17, both correctly localised — so it is useful as a change detector. What cannot be cited is its POSITIVE result: '361 moves, 0 forbidden' is not verification of the coordinate chain, because an agreement about the wrong cell is not an agreement. FIX: take the direction from the guest's own byte (the object's movement flags, entity offset 0) and apply the dispatcher's priority order, instead of guessing from a position delta. Re-trust only after re-running against both classes.
+
+> Every result this instrument produced is suspect until it is re-validated.

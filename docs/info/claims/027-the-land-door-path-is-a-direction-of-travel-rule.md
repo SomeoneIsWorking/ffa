@@ -1,10 +1,11 @@
 ---
 id: C027
 kind: claim
-status: holds
+status: falsified
 created: 2026-08-11
 tags: collision,doors,reimpl
 depends: third_party/FFA-Disassembly, src/world/collision.cpp
+falsified_on: 2026-08-11
 ---
 
 ## Claim
@@ -48,3 +49,19 @@ So `getDoorStatus` *does* take its early return on map `$01`, control *does* rea
 The 17 disagreements stand and are now better localised: the defect is in a VALUE reaching `$19f1` — the `E` tested by `bit 0,E`, the `attr` feeding the `$30` test, or the mode — not in which branch is selected. Every static path traced ends in "blocked", so more listing-reading is not the tool. The decisive instrument is a read-only execution hook at `$19f1` logging C/D/E/HL; `GB_set_execution_callback` is already wired for native overrides, so it is a small build.
 
 Recorded rather than quietly amended because the wrong diagnosis was committed and cited, and because it repeats issue #29's lesson one level up: when a trace and an observation disagree, the *confident* part of the trace is the suspect. Here the confident part was right, and blaming it produced a plausible, well-evidenced, wrong root cause. A failing gate localises a defect; it does not name it.
+
+## MEASURED AT THE GUEST — this claim's headline is WRONG (2026-08-11)
+
+A read-only execution trace at `$1991` and `$19f1` (`ffa --trace`, instrument I007) over `enemies.log` gives the register values directly instead of inferring them. Two results, and the first retracts the claim above.
+
+**`C` is not "the direction the object is moving".** The distinct `C` values arriving at the door path are `0, 2, 6, 8, 10, 12, 14` and, with bit 7 set, `129, 132, 136`. `12` is bits 2+3 — north AND south — and `0` is no direction at all; neither is a coherent single heading. The byte is a multi-bit movement/facing FLAG set, and the dispatcher at `00:06fc` selects one heading from it by priority (E > W > N > S). So the `bit 0,C` / `bit 1,C` tests inside the door path are asking "is EAST or WEST among the bits", which is **not** the same question as "is the object moving east or west". The claim's central sentence overstated a real observation. What survives: the bits do come from the object's movement byte, and **bit 7 is confirmed as the not-8px-aligned flag** — `$81`/`$84`/`$88` all appear.
+
+**The 17 disagreements are probably the PROBE's fault, not the rule's.** `src/probe/collision_check.cpp` infers the direction from the observed position delta and derives D/E from it. The trace shows the game evaluating D/E pairs like (3,10), (8,17), (10,14), (7,1) — and it never evaluates the `D=0, E=14` the probe attributed to the failing map `$01` moves. So the probe reconstructed a coordinate the game did not use. That is consistent with the above: when `C` carries several bits, the axis the dispatcher tests is chosen by priority, not by which axis the sprite visibly moved on.
+
+**This puts the gate's own 361-move pass in question**, and that has to be said plainly rather than kept as a green number: if the direction inference is wrong in general, some of those 361 agreements may be agreements about the wrong cell. The gate is not worthless — it still discriminates, and it caught both this and the old one-stage rule — but "361 moves, 0 forbidden" cannot be cited as verification of the coordinate chain until the probe takes its direction from the guest's own byte instead of guessing it from a position delta. That is the fix, and it is now the next step ahead of anything about doors.
+
+## FALSIFIED 2026-08-11
+
+Headline overstated. 'C is the object's DIRECTION byte' and 'every bit n,C is asking which way the object is moving' are wrong: a guest trace at $1991 shows C taking the values 0, 2, 6, 8, 10, 12, 14 and (with bit 7) 129, 132, 136 — and 12 is north AND south while 0 is no direction, so it is a multi-bit movement flag set from which the dispatcher at 00:06fc picks one heading by priority, not a heading itself. What survives and is worth keeping: the bits come from the object's movement byte; bit 7 IS the not-8px-aligned flag ($81/$84/$88 observed); getDoorStatus's early return on encoding 0 is real and measured; attribute bit $08 is the door test and 124 of the 128 metatiles carrying it have land field $00. See the appended sections for the full measurement and for the consequence that matters more — the collision probe infers direction from a position delta and reconstructs coordinates the game never evaluates.
+
+> Anything that cited this claim as proof must be re-checked. Grep the repo for it.

@@ -29,6 +29,7 @@
 #include "render/diorama.h"
 #include "world/diorama_mesh.h"
 #include "probe/collision_check.h"
+#include "probe/trace_points.h"
 #include "app/scene_assets.h"
 #include "world/rom_data.h"
 #include "world/vox_model.h"
@@ -65,6 +66,8 @@ struct Options {
     fs::path dump_palettes;
     fs::path probe_collision;
     bool check_collision = false;
+    std::vector<std::string> trace_points;
+    std::uint64_t trace_limit = 8;
     fs::path diorama;
     bool use_dx = false;
     bool force_cgb = false;
@@ -130,6 +133,11 @@ usage: ffa [options]
   --weave-out <path>    where --weave writes its plan
   --probe-collision <p> log the player's room + tile position every settled frame,
                         for testing the collision rule against thousands of samples
+  --trace <sym|$hex>    log the guest's registers every time execution reaches this
+                        address. Read-only: it cannot change the run. Repeatable.
+                        Lines are capped by NOVELTY — the first --trace-limit hits
+                        plus every hit whose registers differ from the last shown.
+  --trace-limit <n>     how many non-novel lines per trace point (default 8)
   --check-collision     replay and assert src/world/collision.h against what the game
                         actually did: every move the game made must be one the rule
                         permits. Exits non-zero on a disagreement AND on zero moves
@@ -223,6 +231,8 @@ bool parse_args(int argc, char** argv, Options& o) {
         else if (a == "--cgb") { o.force_cgb = true; }
         else if (a == "--diorama") { const char* v = next("--diorama"); if (!v) return false; o.diorama = v; o.headless = true; }
         else if (a == "--check-collision") { o.check_collision = true; o.headless = true; }
+        else if (a == "--trace") { const char* v = next("--trace"); if (!v) return false; o.trace_points.emplace_back(v); o.headless = true; }
+        else if (a == "--trace-limit") { const char* v = next("--trace-limit"); if (!v) return false; o.trace_limit = std::strtoull(v, nullptr, 10); }
         else if (a == "--probe-collision") { const char* v = next("--probe-collision"); if (!v) return false; o.probe_collision = v; o.headless = true; }
         else if (a == "--dump-palettes") { const char* v = next("--dump-palettes"); if (!v) return false; o.dump_palettes = v; }
         else if (a == "--dump-oam") { const char* v = next("--dump-oam"); if (!v) return false; o.dump_oam = v; }
@@ -1269,6 +1279,26 @@ int main(int argc, char** argv) {
             return 1;
         }
     }
+    ffa::probe::TracePoints traces;
+    if (!opts.trace_points.empty()) {
+        if (!have_syms) {
+            lucent::error("trace", "--trace needs the symbol table; run ./scripts/build-rom.sh");
+            return 1;
+        }
+        if (!opts.override_modes.empty()) {
+            // Both want the single execution callback, and whichever installed last would silently
+            // win. Refusing is the only answer that cannot produce a quietly half-working run.
+            lucent::error("trace", "--trace and --override both need the execution hook; run them "
+                                   "separately");
+            return 1;
+        }
+        if (!traces.bind(opts.trace_points, syms, err)) {
+            lucent::error("trace", "{}", err);
+            return 1;
+        }
+        traces.set_limit(opts.trace_limit);
+        traces.install(machine);
+    }
     if (opts.check_collision) {
         // Metatile attributes come from the BASE image: the DX patch edits the metatile tables,
         // so reading collision from the patched ROM would be reading the wrong bytes.
@@ -1555,6 +1585,7 @@ int main(int argc, char** argv) {
         // The collision verdict runs on BOTH exits. It used to be possible for a gate's report to
         // be skipped entirely in headless mode by an early return, which made a silent run look
         // like a clean one; everything that decides an exit code goes through here.
+        traces.report();
         if (opts.check_collision && !collision_check.report()) code = 1;
         if (opts.override_modes.empty()) return code;
         machine.stub_report();
