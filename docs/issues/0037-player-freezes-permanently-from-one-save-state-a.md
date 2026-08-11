@@ -34,3 +34,16 @@ WHAT SETS $0f IS STILL UNKNOWN. bank01_player.asm has ~10 writers of wMainGameSt
 LIKELY SHAPE, to be confirmed rather than assumed: walking into the map edge put the game into a transition/scripted state that cannot complete because there is no room that way, and nothing in normal input clears it. That would make it a genuine edge-of-map trap rather than anything the explorer did wrong — the explorer only found it because it walks further than a random walk does.
 
 PRACTICAL CONSEQUENCE, unchanged and worth repeating: ffa.state is one of two save states used for manual checks, and anything driven from it stops producing evidence after ~171 steps while still looking like a run.
+
+### Note (2026-08-11)
+NEGATIVE RESULT, and it points at the tool rather than the routine.
+
+Every one of the 33 `ld [wMainGameState], A` sites in the disassembly was traced during a run that reaches the freeze — 20 in banks 00/01, 11 in bank 02. NONE of them executes. Denominator: 3000 frames from ffa.state, which is well past the point where wMainGameState has already become $0f (it is $00 at frame 2 and $0f by frame 4000).
+
+So the value is not written by any instruction a grep for the symbol can find. That is the SAME failure mode as claim C026's rLY enumeration one level up: `grep wMainGameState` finds the direct stores and misses everything else — a write through HL/DE, a `ld [$c0a0], A` written as a literal, a fillMemory/copy that spans the address, or a write from a bank whose disassembly labels it differently.
+
+CAVEAT ON THE METHOD JUST USED, so it is not over-trusted: `--trace` matches on PC alone and $4000-$7fff is bank-switched, so a bank-01 address and a bank-02 address at the same offset are indistinguishable to it. That WEAKENS a positive (a hit would not say which bank) but not this negative — zero hits means no bank executed those addresses at all.
+
+THE RIGHT TOOL IS A WRITE WATCHPOINT, not more execution tracing. SameBoy exposes GB_set_write_memory_callback (third_party/SameBoy/Core/memory.h), which would report the PC that wrote $c0a0 the moment it changes and end this in one run. That is a small addition to src/probe/, read-only in the same sense trace_points is, and it generalises: "who wrote this address" is a question this project will keep asking.
+
+Until then #37 stands as: the freeze mechanism is understood (mainState $0f gates the player's update off at bank00:$1d20), the trigger is understood (walking into the left map edge at x=0), and only the writer is unidentified.
