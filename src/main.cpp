@@ -29,6 +29,7 @@
 #include "render/diorama.h"
 #include "world/diorama_mesh.h"
 #include "probe/collision_check.h"
+#include "app/scene_assets.h"
 #include "world/rom_data.h"
 #include "world/vox_model.h"
 #include "core/rom_source.h"
@@ -766,44 +767,6 @@ void gbc_correct(int r5, int g5, int b5, float out[3]) {
     for (int i = 0; i < 3; ++i) out[i] = std::clamp(out[i], 0.0f, 1.0f);
 }
 
-// Finds the hand-authored shape table. It is repo data, not generated and not game content, so it
-// travels with the source — but the binary can be run from anywhere, so the search walks up from
-// both the working directory and the executable. Every candidate is reported with its outcome: a
-// diorama that silently found no table renders the old two-level guess and looks like a bug in the
-// geometry rather than a missing file.
-bool find_shape_table(const fs::path& exe, ffa::world::ShapeTable& out) {
-    constexpr const char* kRelative = "data/diorama/shapes.txt";
-    std::vector<fs::path> candidates;
-    if (const char* env = std::getenv("FFA_SHAPES")) candidates.emplace_back(env);
-    std::error_code ec;
-    for (fs::path dir = fs::current_path(ec); !dir.empty(); dir = dir.parent_path()) {
-        candidates.push_back(dir / kRelative);
-        if (dir == dir.parent_path()) break;
-    }
-    for (fs::path dir = fs::absolute(exe, ec).parent_path(); !dir.empty();
-         dir = dir.parent_path()) {
-        candidates.push_back(dir / kRelative);
-        if (dir == dir.parent_path()) break;
-    }
-
-    for (const auto& path : candidates) {
-        if (!fs::exists(path, ec)) {
-            lucent::debug("render", "  shape table not at {}", path.string());
-            continue;
-        }
-        std::string error;
-        if (out.load(path, error)) return true;
-        // Found but unreadable is a hard failure worth shouting about, not a reason to keep
-        // looking: the author edited THIS file and needs to know it did not parse.
-        lucent::error("render", "{}", error);
-        return false;
-    }
-    lucent::warn("render",
-                 "no authored shape table found ({} candidate paths tried, set FFA_SHAPES to point "
-                 "at one) — EVERY cell will fall back to the ROM's two passability bits",
-                 candidates.size());
-    return false;
-}
 
 // The hand-authoring instrument: what every cell of the current room IS, so a shape can be written
 // for it. Prints the room as a grid of metatile indices, then one row per DISTINCT metatile with
@@ -987,22 +950,6 @@ void report_tuning(const ffa::game::Snapshot& snap, const ffa::world::RomData& w
     }
 }
 
-// Where the hand-designed artwork lives: beside the placement file that names it.
-std::filesystem::path asset_dir_for(const ffa::world::ShapeTable& shapes, const fs::path& exe,
-                                    const char* leaf) {
-    if (shapes.loaded()) return shapes.path().parent_path() / leaf;
-    if (const char* env = std::getenv("FFA_SHAPES")) return fs::path(env).parent_path() / leaf;
-    std::error_code ec;
-    return fs::absolute(exe, ec).parent_path() / "data" / "diorama" / leaf;
-}
-
-std::filesystem::path art_dir_for(const ffa::world::ShapeTable& shapes, const fs::path& exe) {
-    return asset_dir_for(shapes, exe, "art");
-}
-
-std::filesystem::path model_dir_for(const ffa::world::ShapeTable& shapes, const fs::path& exe) {
-    return asset_dir_for(shapes, exe, "voxels");
-}
 
 Scene build_scene(const ffa::gb::Machine& machine, const ffa::game::StateView& view,
                   const ffa::world::RomData& world_rom, const ffa::world::ShapeTable& shapes,
@@ -1444,22 +1391,15 @@ int main(int argc, char** argv) {
         if (!view.bind(syms, err)) { lucent::error("render", "{}", err); return 1; }
         const auto snap = view.sample(machine);
 
-        ffa::world::RomData world_rom;
-        if (!world_rom.load(roms.base.data, err)) {
+        ffa::app::SceneAssets scene_assets;
+        if (!scene_assets.load(roms.base.data, opts.argv0, err)) {
             lucent::error("render", "{}", err);
             return 1;
         }
-        ffa::world::ShapeTable shapes;
-        find_shape_table(opts.argv0, shapes);
-        ffa::world::ArtAtlas assets;
-        std::string art_err;
-        if (!assets.load(art_dir_for(shapes, opts.argv0), shapes.art_names(), art_err)) {
-            lucent::error("render", "{}", art_err);
-        }
-        ffa::world::VoxLibrary models;
-        if (!models.load(model_dir_for(shapes, opts.argv0), shapes.model_names(), art_err)) {
-            lucent::error("render", "{}", art_err);
-        }
+        auto& world_rom = scene_assets.rom;
+        auto& shapes = scene_assets.shapes;
+        auto& assets = scene_assets.art;
+        auto& models = scene_assets.models;
         ffa::render::CameraRig rig;
         rig.framing() = opts.framing;
         rig.set_mode(opts.camera_mode);
@@ -1485,7 +1425,7 @@ int main(int argc, char** argv) {
             }
             auto out = opts.weave_out;
             if (out.empty()) {
-                out = model_dir_for(shapes, opts.argv0) / "src" /
+                out = scene_assets.model_dir / "src" /
                       std::format("map{:02x}-mt{:02x}.vxt", snap.room.map, opts.weave_metatile);
             }
             if (!write_weave_plan(out, scene.art[found], scene.tile_atlas, opts.weave_metatile,
@@ -1659,23 +1599,20 @@ int main(int argc, char** argv) {
         }
         // The diorama, rebuilt from the machine every frame and shown on TAB. Built only when the
         // symbol table is present, since the room comes from WRAM by symbol.
-        ffa::world::RomData world_rom;
         ffa::render::Diorama live;
         ffa::game::StateView live_view;
         // Hand-authoring is an edit-look-edit loop, so the table is re-read whenever the file
         // changes: save the file and the next frame shows the new shapes without a restart.
-        ffa::world::ShapeTable shapes;
-        find_shape_table(opts.argv0, shapes);
-        ffa::world::ArtAtlas assets;
+        ffa::app::SceneAssets scene_assets;
         std::string art_err;
-        const auto art_dir = art_dir_for(shapes, opts.argv0);
-        if (!assets.load(art_dir, shapes.art_names(), art_err)) {
+        if (!scene_assets.load(roms.base.data, opts.argv0, art_err)) {
             lucent::error("render", "{}", art_err);
         }
-        ffa::world::VoxLibrary models;
-        if (!models.load(model_dir_for(shapes, opts.argv0), shapes.model_names(), art_err)) {
-            lucent::error("render", "{}", art_err);
-        }
+        auto& world_rom = scene_assets.rom;
+        auto& shapes = scene_assets.shapes;
+        auto& assets = scene_assets.art;
+        auto& models = scene_assets.models;
+        const auto& art_dir = scene_assets.art_dir;
         // The camera rig lives across frames: it smooths toward where it should be, and a pose
         // recomputed from scratch every frame could not.
         ffa::render::CameraRig rig;
@@ -1685,7 +1622,9 @@ int main(int argc, char** argv) {
         std::uint64_t last_solve_ns = 0;
 
         bool live_ready = false;
-        if (have_syms && live_view.bind(syms, err) && world_rom.load(roms.base.data, err)) {
+        // world_rom is already loaded by SceneAssets above; re-loading it here would decode the
+        // whole metatile set a second time and, worse, would let the two copies disagree.
+        if (have_syms && live_view.bind(syms, err) && world_rom.loaded()) {
             constexpr int kW = 1280, kH = 960;
             if (live.init(nullptr, kW, kH, err)) {
                 live_ready = true;

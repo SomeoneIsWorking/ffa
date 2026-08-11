@@ -125,6 +125,7 @@ target_link_libraries(ffa_hooks PUBLIC ffa_gb)
 add_library(ffa_app STATIC
     src/app/input_log.cpp
     src/app/window.cpp
+    src/app/scene_assets.cpp
 )
 target_include_directories(ffa_app PUBLIC src)
 target_link_libraries(ffa_app PUBLIC ffa_game ffa_render SDL3::SDL3)
