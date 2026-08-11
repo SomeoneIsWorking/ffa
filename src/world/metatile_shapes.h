@@ -92,16 +92,7 @@ struct ShapeSpec {
     std::string group;
 
     // An authored replacement picture for this object, by name, instead of the game's own tiles.
-    // This is the seam for hand-designed HD-2D art: an object opts in by name and everything else
-    // keeps using the game's pixels. Nothing is drawn from an unresolved name — a missing asset is
-    // reported and the object falls back to the game's tiles, so a typo cannot quietly blank it.
-    std::string art;
 
-    // The artwork for the GROUND this cell stands on. A standing object still has floor underneath
-    // it, and without this that floor stays a Game Boy tile — which showed as a square of pixel art
-    // around the base of every hand-drawn object. Flat cells use `art` for their ground and ignore
-    // this.
-    std::string ground;
 
     // The hand-woven model this object is, by name: data/diorama/voxels/<name>.vox. Only meaningful
     // for kModel. An unresolved name draws the game's own pixels instead and is reported by name,
@@ -170,8 +161,6 @@ class ShapeTable {
     const std::filesystem::path& path() const { return path_; }
 
     // Every distinct authored art name, so the renderer can say how many hand-designed assets an
-    // authored world asks for and how many actually resolved.
-    std::vector<std::string> art_names() const;
     // Every hand-woven model named by any entry, for the loader.
     std::vector<std::string> model_names() const;
 

@@ -20,7 +20,6 @@
 #include <span>
 #include <vector>
 
-#include "world/art_assets.h"
 #include "world/metatile_shapes.h"
 #include "world/vox_model.h"
 #include "world/rom_data.h"
@@ -76,14 +75,6 @@ struct CellInfo {
     RomClass rom_class = RomClass::kWalkable;
 };
 
-// A quad of hand-designed artwork: plain world-space corners and atlas UVs. It carries no palette,
-// because the artwork is already in colour — that is the whole point of it existing.
-struct ArtVertex {
-    float x, y, z;
-    float u, v;
-    float shade;   // the same ambient-occlusion darkening the ground gets, so it sits in the room
-};
-
 // A face of a hand-woven voxel model. It carries its COLOUR rather than a texture coordinate: the
 // model's palette came with the file, so there is nothing to look up and no atlas to pack. That is
 // also why these are a stream of their own instead of joining the art pass — a model needs no
@@ -97,7 +88,6 @@ struct ModelVertex {
 
 struct RoomMesh {
     std::vector<Vertex> vertices;
-    std::vector<ArtVertex> art_vertices;   // objects drawn from hand-designed artwork instead
     std::vector<ModelVertex> model_vertices;   // hand-woven .vox objects
     std::array<CellInfo, kRoomW * kRoomH> cells{};
 
@@ -108,17 +98,6 @@ struct RoomMesh {
     int unauthored_cells = 0;
     int standing_objects = 0;
 
-    // How many standing objects asked for hand-designed replacement art by name, and how many
-    // actually got it. The two being different means artwork was requested and not found, and
-    // those objects fell back to the game's own tiles — which looks like badly drawn art rather
-    // than missing art unless it is said out loud.
-    int authored_art_requests = 0;
-    int authored_art_drawn = 0;
-    // Ground cells drawn from hand-designed artwork rather than the game's tiles. Counted
-    // separately because the floor is the biggest surface in the room: a room whose walls are drawn
-    // and whose floor is not looks worse than one where neither is.
-    int ground_art_cells = 0;
-    // Cells built from voxel columns of the game's own pixels, and how many columns that took.
     int voxel_cells = 0;
     int voxel_columns = 0;
     // Hand-woven models: how many cells asked for one, how many got one, and how many faces they
@@ -147,7 +126,7 @@ struct RoomMesh {
 // Without it a voxel cell cannot be built and says so rather than drawing a flat square.
 RoomMesh build_room_mesh(std::span<const std::uint8_t> room_tiles,
                          std::span<const Metatile> metatiles, std::span<const CellArt> art,
-                         const ShapeTable* shapes, int map, const ArtAtlas* assets = nullptr,
+                         const ShapeTable* shapes, int map,
                          std::span<const std::uint8_t> tile_pixels = {},
                          float ambient_occlusion = 0.34f, const VoxLibrary* models = nullptr,
                          std::span<const float> bg_palette_rgb = {});

@@ -15,7 +15,6 @@
 #include <filesystem>
 #include <string>
 
-#include "world/art_assets.h"
 #include "world/metatile_shapes.h"
 #include "world/rom_data.h"
 #include "world/vox_model.h"
@@ -25,10 +24,8 @@ namespace ffa::app {
 struct SceneAssets {
     world::RomData rom;         // map headers + metatile attributes, from the BASE image
     world::ShapeTable shapes;   // the hand-authored placement table
-    world::ArtAtlas art;        // hand-drawn replacement art named by `art=`
     world::VoxLibrary models;   // hand-woven .vox models named by `model=`
 
-    std::filesystem::path art_dir;
     std::filesystem::path model_dir;
 
     // `rom_image` must be the BASE ROM, not the DX image: the DX patch edits the metatile tables,

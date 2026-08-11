@@ -8,8 +8,6 @@
 
 #include "diorama_frag.h"
 #include "sprite_frag.h"
-#include "art_vert.h"
-#include "art_frag.h"
 #include "model_vert.h"
 #include "model_frag.h"
 #include "post_vert.h"
@@ -136,11 +134,8 @@ Diorama::~Diorama() {
     if (sampler_) SDL_ReleaseGPUSampler(device_, sampler_);
     if (sampler_linear_) SDL_ReleaseGPUSampler(device_, sampler_linear_);
     if (sprite_pipeline_) SDL_ReleaseGPUGraphicsPipeline(device_, sprite_pipeline_);
-    if (art_pipeline_) SDL_ReleaseGPUGraphicsPipeline(device_, art_pipeline_);
     if (model_pipeline_) SDL_ReleaseGPUGraphicsPipeline(device_, model_pipeline_);
     if (model_buffer_) SDL_ReleaseGPUBuffer(device_, model_buffer_);
-    if (art_atlas_) SDL_ReleaseGPUTexture(device_, art_atlas_);
-    if (art_buffer_) SDL_ReleaseGPUBuffer(device_, art_buffer_);
     if (post_pipeline_) SDL_ReleaseGPUGraphicsPipeline(device_, post_pipeline_);
     if (scene_target_) SDL_ReleaseGPUTexture(device_, scene_target_);
     if (colour_target_) SDL_ReleaseGPUTexture(device_, colour_target_);
@@ -173,7 +168,6 @@ bool Diorama::init(SDL_Window* window, int width, int height, std::string& error
     }
     if (!create_pipeline(error)) return false;
     if (!create_sprite_pipeline(error)) return false;
-    if (!create_art_pipeline(error)) return false;
     if (!create_model_pipeline(error)) return false;
     if (!create_post_pipeline(error)) return false;
 
@@ -420,136 +414,6 @@ bool Diorama::create_model_pipeline(std::string& error) {
         return false;
     }
     return true;
-}
-
-bool Diorama::create_art_pipeline(std::string& error) {
-    SDL_GPUShaderCreateInfo vs{};
-    vs.code = kArtVertSpv.data();
-    vs.code_size = kArtVertSpv.size();
-    vs.entrypoint = "main";
-    vs.format = SDL_GPU_SHADERFORMAT_SPIRV;
-    vs.stage = SDL_GPU_SHADERSTAGE_VERTEX;
-    vs.num_uniform_buffers = 1;
-    SDL_GPUShader* vertex = SDL_CreateGPUShader(device_, &vs);
-
-    SDL_GPUShaderCreateInfo fs{};
-    fs.code = kArtFragSpv.data();
-    fs.code_size = kArtFragSpv.size();
-    fs.entrypoint = "main";
-    fs.format = SDL_GPU_SHADERFORMAT_SPIRV;
-    fs.stage = SDL_GPU_SHADERSTAGE_FRAGMENT;
-    fs.num_samplers = 1;
-    fs.num_uniform_buffers = 1;
-    SDL_GPUShader* fragment = SDL_CreateGPUShader(device_, &fs);
-    if (!vertex || !fragment) {
-        error = std::format("art shader creation failed: {}", SDL_GetError());
-        return false;
-    }
-
-    SDL_GPUVertexBufferDescription vb{};
-    vb.slot = 0;
-    vb.pitch = sizeof(world::ArtVertex);
-    vb.input_rate = SDL_GPU_VERTEXINPUTRATE_VERTEX;
-    SDL_GPUVertexAttribute attrs[3]{};
-    attrs[0] = {0, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT3, 0};
-    attrs[1] = {1, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT2, sizeof(float) * 3};
-    attrs[2] = {2, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT, sizeof(float) * 5};
-
-    SDL_GPUColorTargetDescription colour{};
-    colour.format = SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM;
-    // No blending: the shader alpha-TESTS instead, so artwork writes depth honestly and two pieces
-    // that overlap sort by depth rather than by submission order.
-
-    SDL_GPUGraphicsPipelineCreateInfo pi{};
-    pi.vertex_shader = vertex;
-    pi.fragment_shader = fragment;
-    pi.primitive_type = SDL_GPU_PRIMITIVETYPE_TRIANGLELIST;
-    pi.vertex_input_state.vertex_buffer_descriptions = &vb;
-    pi.vertex_input_state.num_vertex_buffers = 1;
-    pi.vertex_input_state.vertex_attributes = attrs;
-    pi.vertex_input_state.num_vertex_attributes = 3;
-    // Both faces: a standing picture seen from behind should still be there, not vanish.
-    pi.rasterizer_state.cull_mode = SDL_GPU_CULLMODE_NONE;
-    pi.depth_stencil_state.enable_depth_test = true;
-    pi.depth_stencil_state.enable_depth_write = true;
-    pi.depth_stencil_state.compare_op = SDL_GPU_COMPAREOP_LESS;
-    pi.target_info.color_target_descriptions = &colour;
-    pi.target_info.num_color_targets = 1;
-    pi.target_info.depth_stencil_format = SDL_GPU_TEXTUREFORMAT_D16_UNORM;
-    pi.target_info.has_depth_stencil_target = true;
-
-    art_pipeline_ = SDL_CreateGPUGraphicsPipeline(device_, &pi);
-    SDL_ReleaseGPUShader(device_, vertex);
-    SDL_ReleaseGPUShader(device_, fragment);
-    if (!art_pipeline_) {
-        error = std::format("art pipeline failed: {}", SDL_GetError());
-        return false;
-    }
-    return true;
-}
-
-void Diorama::set_art(const world::RoomMesh& mesh, std::span<const std::uint32_t> atlas,
-                      int atlas_w, int atlas_h) {
-    art_vertex_count_ = 0;
-    if (mesh.art_vertices.empty()) return;
-    if (atlas.size() < static_cast<std::size_t>(atlas_w) * atlas_h || atlas_w <= 0 ||
-        atlas_h <= 0) {
-        // Quads exist but their artwork does not. Refuse rather than draw them against whatever
-        // the texture happened to hold — untextured artwork looks like a drawing mistake.
-        lucent::error("render",
-                      "{} art quad(s) but the atlas is {}x{} with {} pixels — artwork NOT drawn",
-                      mesh.art_vertices.size() / 6, atlas_w, atlas_h, atlas.size());
-        return;
-    }
-
-    if (art_atlas_) { SDL_ReleaseGPUTexture(device_, art_atlas_); art_atlas_ = nullptr; }
-    SDL_GPUTextureCreateInfo ci{};
-    ci.type = SDL_GPU_TEXTURETYPE_2D;
-    ci.format = SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM;
-    ci.usage = SDL_GPU_TEXTUREUSAGE_SAMPLER;
-    ci.width = static_cast<Uint32>(atlas_w);
-    ci.height = static_cast<Uint32>(atlas_h);
-    ci.layer_count_or_depth = 1;
-    ci.num_levels = 1;
-    art_atlas_ = SDL_CreateGPUTexture(device_, &ci);
-
-    const Uint32 vbytes =
-        static_cast<Uint32>(mesh.art_vertices.size() * sizeof(world::ArtVertex));
-    const Uint32 tbytes = static_cast<Uint32>(atlas_w * atlas_h * 4);
-    if (art_buffer_) SDL_ReleaseGPUBuffer(device_, art_buffer_);
-    SDL_GPUBufferCreateInfo bi{};
-    bi.usage = SDL_GPU_BUFFERUSAGE_VERTEX;
-    bi.size = vbytes;
-    art_buffer_ = SDL_CreateGPUBuffer(device_, &bi);
-
-    SDL_GPUTransferBufferCreateInfo ti{};
-    ti.usage = SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD;
-    ti.size = vbytes + tbytes;
-    SDL_GPUTransferBuffer* transfer = SDL_CreateGPUTransferBuffer(device_, &ti);
-    auto* dst = static_cast<std::uint8_t*>(SDL_MapGPUTransferBuffer(device_, transfer, false));
-    std::memcpy(dst, mesh.art_vertices.data(), vbytes);
-    std::memcpy(dst + vbytes, atlas.data(), tbytes);
-    SDL_UnmapGPUTransferBuffer(device_, transfer);
-
-    SDL_GPUCommandBuffer* cmd = SDL_AcquireGPUCommandBuffer(device_);
-    SDL_GPUCopyPass* copy = SDL_BeginGPUCopyPass(cmd);
-    SDL_GPUTransferBufferLocation src{transfer, 0};
-    SDL_GPUBufferRegion region{art_buffer_, 0, vbytes};
-    SDL_UploadToGPUBuffer(copy, &src, &region, false);
-    SDL_GPUTextureTransferInfo tsrc{};
-    tsrc.transfer_buffer = transfer;
-    tsrc.offset = vbytes;
-    SDL_GPUTextureRegion treg{};
-    treg.texture = art_atlas_;
-    treg.w = static_cast<Uint32>(atlas_w);
-    treg.h = static_cast<Uint32>(atlas_h);
-    treg.d = 1;
-    SDL_UploadToGPUTexture(copy, &tsrc, &treg, false);
-    SDL_EndGPUCopyPass(copy);
-    SDL_SubmitGPUCommandBuffer(cmd);
-    SDL_ReleaseGPUTransferBuffer(device_, transfer);
-
-    art_vertex_count_ = static_cast<Uint32>(mesh.art_vertices.size());
 }
 
 void Diorama::set_models(const world::RoomMesh& mesh) {
@@ -829,17 +693,6 @@ bool Diorama::render(const Camera& camera, const Look& look, const Grade& grade,
     SDL_PushGPUFragmentUniformData(cmd, 0, &pb, sizeof(pb));
     SDL_PushGPUVertexUniformData(cmd, 0, &u, sizeof(u));
     SDL_DrawGPUPrimitives(pass, vertex_count_, 1, 0, 0);
-
-    if (art_vertex_count_ > 0 && art_atlas_ && art_pipeline_) {
-        SDL_BindGPUGraphicsPipeline(pass, art_pipeline_);
-        SDL_GPUBufferBinding ab{art_buffer_, 0};
-        SDL_BindGPUVertexBuffers(pass, 0, &ab, 1);
-        SDL_GPUTextureSamplerBinding atb{art_atlas_, sampler_};
-        SDL_BindGPUFragmentSamplers(pass, 0, &atb, 1);
-        SDL_PushGPUFragmentUniformData(cmd, 0, &u.look, sizeof(u.look));
-        SDL_PushGPUVertexUniformData(cmd, 0, &u, sizeof(u));
-        SDL_DrawGPUPrimitives(pass, art_vertex_count_, 1, 0, 0);
-    }
 
     if (model_vertex_count_ > 0 && model_pipeline_) {
         SDL_BindGPUGraphicsPipeline(pass, model_pipeline_);

@@ -768,7 +768,7 @@ void report_tuning(const ffa::game::Snapshot& snap, const ffa::world::RomData& w
 
 Scene build_scene(const ffa::gb::Machine& machine, const ffa::game::StateView& view,
                   const ffa::world::RomData& world_rom, const ffa::world::ShapeTable& shapes,
-                  const ffa::world::ArtAtlas& assets, const ffa::world::VoxLibrary& models,
+                  const ffa::world::VoxLibrary& models,
                   const ffa::render::Look& look, bool hide_player = false) {
     Scene s;
     const auto snap = view.sample(machine);
@@ -919,10 +919,10 @@ Scene build_scene(const ffa::gb::Machine& machine, const ffa::game::StateView& v
     s.rig.room_key = ffa::render::room_key(snap.room.map, snap.room.x, snap.room.y);
     s.art = art;
     s.mesh = ffa::world::build_room_mesh(snap.room.tiles, world_rom.metatiles(snap.room.map),
-                                        art, shapes.loaded() ? &shapes : nullptr, snap.room.map,
-                                        assets.empty() ? nullptr : &assets, s.tile_atlas,
-                                        look.ambient_occlusion,
-                                        models.empty() ? nullptr : &models, s.palette_rgb);
+                                         art, shapes.loaded() ? &shapes : nullptr, snap.room.map,
+                                         s.tile_atlas,
+                                         look.ambient_occlusion,
+                                         models.empty() ? nullptr : &models, s.palette_rgb);
     return s;
 }
 
@@ -1212,13 +1212,12 @@ int main(int argc, char** argv) {
         }
         auto& world_rom = scene_assets.rom;
         auto& shapes = scene_assets.shapes;
-        auto& assets = scene_assets.art;
         auto& models = scene_assets.models;
         ffa::render::CameraRig rig;
         rig.framing() = opts.framing;
         rig.set_mode(opts.camera_mode);
         rig.nudge(opts.camera_yaw, 0.0f, 0.0f);
-        const Scene scene = build_scene(machine, view, world_rom, shapes, assets, models,
+        const Scene scene = build_scene(machine, view, world_rom, shapes, models,
                                         opts.look,
                                         opts.camera_mode == ffa::render::CameraMode::kFirst);
         if (opts.tune) report_tuning(snap, world_rom, shapes, scene.mesh, scene);
@@ -1261,7 +1260,6 @@ int main(int argc, char** argv) {
         if (!diorama.init(nullptr, kW, kH, err)) { lucent::error("render", "{}", err); return 1; }
         diorama.set_mesh(scene.mesh, scene.tile_atlas, scene.palette_rgb);
         diorama.set_sprites(scene.sprites, scene.atlas, scene.obj_palette_rgb);
-        diorama.set_art(scene.mesh, assets.pixels(), assets.width(), assets.height());
         diorama.set_models(scene.mesh);
         // dt 0: a single frame has no previous pose to move from, so the rig snaps rather than
         // handing back something between two poses that were never both real.
@@ -1285,12 +1283,10 @@ int main(int argc, char** argv) {
                      cam.fov_degrees, rig.fell_back() ? "  (fell back: no player)" : "");
         lucent::info("render",
                      "diorama of map ${:02x} room ({},{}) -> {}  ({} of {} cells authored, {} "
-                     "lying flat unauthored, {} standing object(s), {} of {} drawn from "
-                     "hand-designed art; {} sprite quads)",
+                     "lying flat unauthored, {} standing object(s); {} sprite quads)",
                      scene.room.map, scene.room.x, scene.room.y, opts.diorama.string(),
                      scene.mesh.authored_cells, ffa::world::kRoomW * ffa::world::kRoomH,
                      scene.mesh.unauthored_cells, scene.mesh.standing_objects,
-                     scene.mesh.authored_art_drawn, scene.mesh.authored_art_requests,
                      scene.sprites.quads);
     }
 
@@ -1425,9 +1421,7 @@ int main(int argc, char** argv) {
         }
         auto& world_rom = scene_assets.rom;
         auto& shapes = scene_assets.shapes;
-        auto& assets = scene_assets.art;
         auto& models = scene_assets.models;
-        const auto& art_dir = scene_assets.art_dir;
         // The camera rig lives across frames: it smooths toward where it should be, and a pose
         // recomputed from scratch every frame could not.
         ffa::render::CameraRig rig;
@@ -1477,12 +1471,6 @@ int main(int argc, char** argv) {
                         lucent::info("render", "placement table reloaded — {} entries",
                                      shapes.entry_count());
                     }
-                    // Artwork reloads on the same edit-look-edit loop as the placements, so a
-                    // redrawn asset appears without a restart.
-                    if (assets.reload_if_changed(shapes.art_names())) {
-                        lucent::info("render", "art assets reloaded — {} resolved",
-                                     assets.resolved());
-                    }
                     // Woven models reload on the same loop: save the .vox in MagicaVoxel and the
                     // next frame shows it.
                     if (models.reload_if_changed(shapes.model_names())) {
@@ -1490,12 +1478,11 @@ int main(int argc, char** argv) {
                                      models.resolved());
                     }
                     const Scene scene =
-                        build_scene(machine, live_view, world_rom, shapes, assets, models,
+                        build_scene(machine, live_view, world_rom, shapes, models,
                                     opts.look, rig.mode() == ffa::render::CameraMode::kFirst);
                     if (scene.mesh.vertices.empty()) return {};
                     live.set_mesh(scene.mesh, scene.tile_atlas, scene.palette_rgb);
                     live.set_sprites(scene.sprites, scene.atlas, scene.obj_palette_rgb);
-                    live.set_art(scene.mesh, assets.pixels(), assets.width(), assets.height());
                     live.set_models(scene.mesh);
                     std::string e;
                     if (!live.render(rig.solve(scene.rig, dt), opts.look, opts.grade, e)) return {};

@@ -60,14 +60,12 @@ bool SceneAssets::load(std::span<const std::uint8_t> rom_image, const fs::path& 
 
     find_shape_table(exe, shapes);
 
-    art_dir = asset_dir_for(shapes, exe, "art");
     model_dir = asset_dir_for(shapes, exe, "voxels");
 
     // An asset that will not load is reported and then left alone: the placement falls back to the
     // game's own tile lying flat, which invents nothing. Returning false here would refuse to draw
     // a room over one bad filename.
     std::string asset_err;
-    if (!art.load(art_dir, shapes.art_names(), asset_err)) lucent::error("render", "{}", asset_err);
     if (!models.load(model_dir, shapes.model_names(), asset_err))
         lucent::error("render", "{}", asset_err);
     return true;

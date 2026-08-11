@@ -91,9 +91,6 @@ int main() {
         check(parse_shape_line("03 $1a upright", 5, map, mt, spec, error) && spec.height == 0.0f &&
                   spec.facing == Facing::kAuto,
               "a bare upright is aspect-correct and works its facing out from its footprint");
-        check(parse_shape_line("0d $2c upright art=boulder-hd", 6, map, mt, spec, error) &&
-                  spec.art == "boulder-hd",
-              "an object can name hand-designed replacement art");
 
         check(!parse_shape_line("0d $2c uprght", 7, map, mt, spec, error),
               "a misspelt placement is REJECTED, not skipped");
@@ -112,8 +109,6 @@ int main() {
         // silently means tuning a number that changes nothing.
         check(!parse_shape_line("0d $00 flat h=1.0", 13, map, mt, spec, error),
               "a height on a FLAT picture is REJECTED rather than silently ignored");
-        check(!parse_shape_line("0d $00 hidden art=x", 14, map, mt, spec, error),
-              "art on a HIDDEN cell is REJECTED — it draws nothing to replace");
 
         // A table that cannot be read must FAIL, not come back empty: "0 authored shapes" from a
         // missing file is indistinguishable from a project where nothing has been authored yet.
@@ -189,7 +184,7 @@ int main() {
                               "<test>", error),
               "a placement table parses from text");
 
-        const RoomMesh mesh = build_room_mesh(tiles, mts, art, &table, 3, nullptr, {}, 0.0f, &lib);
+        const RoomMesh mesh = build_room_mesh(tiles, mts, art, &table, 3, {}, 0.0f, &lib);
         check(mesh.model_drawn == 2,
               "the lone model and the GROUPED pair are two objects, not three");
         check(mesh.model_requests == 3, "and the unresolved one is still counted as asked for");
@@ -233,8 +228,8 @@ int main() {
         ShapeTable op;
         check(op.load_text("03 $00 flat\n03 $10 model model=cube paint=own\n", "<test>", error),
               "paint=own parses");
-        const RoomMesh own = build_room_mesh(one, mts, art, &op, 3, nullptr, {}, 0.0f, &plib);
-        const RoomMesh game = build_room_mesh(one, mts, art, &gp, 3, nullptr, {}, 0.0f, &plib, pal);
+        const RoomMesh own = build_room_mesh(one, mts, art, &op, 3, {}, 0.0f, &plib);
+        const RoomMesh game = build_room_mesh(one, mts, art, &gp, 3, {}, 0.0f, &plib, pal);
         check(!own.model_vertices.empty() && !game.model_vertices.empty(),
               "both models are drawn");
         if (own.model_vertices.empty() || game.model_vertices.empty()) {
@@ -250,7 +245,7 @@ int main() {
         std::vector<float> other(32 * 3, 0.0f);
         other[2] = 1.0f;                                // now colour index 0 is BLUE
         const RoomMesh dx =
-            build_room_mesh(one, mts, art, &gp, 3, nullptr, {}, 0.0f, &plib, other);
+            build_room_mesh(one, mts, art, &gp, 3, {}, 0.0f, &plib, other);
         check(!dx.model_vertices.empty() && dx.model_vertices[0].b > 0.9f &&
                   dx.model_vertices[0].g < 0.1f,
               "and re-colours when the scene's palette changes — which is what DX is");
@@ -269,7 +264,7 @@ int main() {
         for (std::size_t i = 0; i < pixels.size(); ++i) pixels[i] = static_cast<std::uint8_t>(i & 3);
         std::vector<CellArt> art2(kRoomW * kRoomH);
         const RoomMesh tiled =
-            build_room_mesh(one, mts, art2, &tp, 3, nullptr, pixels, 0.0f, &plib);
+            build_room_mesh(one, mts, art2, &tp, 3, pixels, 0.0f, &plib);
         check(tiled.model_vertices.empty(),
               "a tile-painted model puts NOTHING in the model stream");
         check(tiled.model_faces == 24, "and its 24-face surface goes into the terrain stream");
@@ -289,7 +284,7 @@ int main() {
 
         // Without the tile pixels it must draw NOTHING and say so, never fall back to the file's
         // colours: a model silently painted in its own colours looks like a working model.
-        const RoomMesh starved = build_room_mesh(one, mts, art2, &tp, 3, nullptr, {}, 0.0f, &plib);
+        const RoomMesh starved = build_room_mesh(one, mts, art2, &tp, 3, {}, 0.0f, &plib);
         check(starved.model_faces == 0 && starved.model_vertices.empty(),
               "with no tile pixels a tile-painted model draws nothing rather than guessing");
     }

@@ -1,6 +1,6 @@
 # Hand-authored placement for the diorama, one line per metatile.
 #
-#   <map|*>  <metatile>  <placement>  [h= lift= depth= face= group= art=]   # note
+#   <map|*>  <metatile>  <placement>  [h= lift= depth= face= group= raise= paint= floor= model=]   # note
 #
 # WHY THIS FILE IS AUTHORED. The ROM knows two things bearing on a metatile's form: whether a
 # walking object may enter it, and whether a flying one may pass over it. Two bits. A tree, a cliff

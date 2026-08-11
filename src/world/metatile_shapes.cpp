@@ -184,15 +184,22 @@ bool parse_shape_line(const std::string& raw, int line_no, int& map, int& metati
             }
             continue;
         }
-        if (key == "group" || key == "art" || key == "ground" || key == "model") {
+        // art= and ground= were the seam for hand-drawn replacement art. Removed: voxels of the
+        // game's own pixels beat it, no asset ever shipped, and a key that parses but draws nothing
+        // is worse than one that is rejected. They are named here so a stale shapes.txt gets a
+        // useful error instead of "unknown key".
+        if (key == "art" || key == "ground") {
+            error = std::format("line {}: {}= was the hand-drawn-art seam and no longer exists — "
+                                "use `voxel raise=` or `model model=` instead", line_no, key);
+            return false;
+        }
+        if (key == "group" || key == "model") {
             if (val.empty()) {
                 error = std::format("line {}: {}= is empty — omit the key instead", line_no, key);
                 return false;
             }
             if (key == "group") spec.group = val;
-            else if (key == "art") spec.art = val;
-            else if (key == "model") spec.model = val;
-            else spec.ground = val;
+            else spec.model = val;
             continue;
         }
         float* target = nullptr;
@@ -252,11 +259,6 @@ bool parse_shape_line(const std::string& raw, int line_no, int& map, int& metati
                             "upright?", line_no);
         return false;
     }
-    if (spec.shape == Shape::kFlat && !spec.ground.empty()) {
-        error = std::format("line {}: a flat picture's ground IS its art — use art=, not ground=",
-                            line_no);
-        return false;
-    }
     // A voxel cell that raises nothing draws a flat floor and looks like the placement did not
     // take, so it is rejected rather than silently doing nothing.
     if (spec.shape == Shape::kVoxel && spec.raise_mask == 0) {
@@ -266,10 +268,6 @@ bool parse_shape_line(const std::string& raw, int line_no, int& map, int& metati
     }
     if (spec.shape != Shape::kVoxel && spec.raise_mask != 0) {
         error = std::format("line {}: raise= only applies to a voxel cell", line_no);
-        return false;
-    }
-    if (spec.shape == Shape::kHidden && !spec.art.empty()) {
-        error = std::format("line {}: a hidden cell draws nothing, so art= cannot apply", line_no);
         return false;
     }
     return true;
@@ -366,13 +364,5 @@ std::vector<std::string> ShapeTable::model_names() const {
     return {unique.begin(), unique.end()};
 }
 
-std::vector<std::string> ShapeTable::art_names() const {
-    std::set<std::string> unique;
-    for (const auto& [key, spec] : entries_) {
-        if (!spec.art.empty()) unique.insert(spec.art);
-        if (!spec.ground.empty()) unique.insert(spec.ground);
-    }
-    return {unique.begin(), unique.end()};
-}
 
 }  // namespace ffa::world

@@ -108,9 +108,6 @@ class Diorama {
     // banks, storing a colour INDEX 0-3 per pixel; `obj_palette_rgb` is 32 GBC-corrected RGB
     // triples (8 OBJ palettes x 4). Index 0 is transparent, as on the hardware.
     // Uploads the hand-designed artwork atlas and the quads that use it. An empty atlas or an
-    // empty quad list leaves the pass switched off rather than drawing something blank.
-    void set_art(const world::RoomMesh& mesh, std::span<const std::uint32_t> atlas, int atlas_w,
-                 int atlas_h);
 
     void set_sprites(const world::SpriteBatch& batch, std::span<const std::uint8_t> index_atlas,
                      std::span<const float> obj_palette_rgb);
@@ -134,7 +131,6 @@ class Diorama {
  private:
     bool create_pipeline(std::string& error);
     bool create_sprite_pipeline(std::string& error);
-    bool create_art_pipeline(std::string& error);
     bool create_model_pipeline(std::string& error);
     bool create_post_pipeline(std::string& error);
     bool read_back(std::string& error);
@@ -155,10 +151,6 @@ class Diorama {
     // Hand-designed artwork: a full-colour RGBA atlas and its own pass. Separate from the tile
     // atlas because that one holds colour INDICES for the game's palettes, and the whole point of
     // authored artwork is that it carries its own colour.
-    SDL_GPUGraphicsPipeline* art_pipeline_ = nullptr;
-    SDL_GPUTexture* art_atlas_ = nullptr;
-    SDL_GPUBuffer* art_buffer_ = nullptr;
-    std::uint32_t art_vertex_count_ = 0;
     // Hand-woven .vox models: their own pass, because they need no texture at all — the colour is
     // in the vertices, straight out of the file's palette.
     SDL_GPUGraphicsPipeline* model_pipeline_ = nullptr;
