@@ -125,6 +125,35 @@ CameraBasis camera_basis(const Camera& camera) {
     return b;
 }
 
+bool Diorama::lost_ = false;
+std::string Diorama::lost_reason_;
+
+void Diorama::latch_device_lost(std::string_view where) {
+    if (lost_) return;   // one-way: the FIRST fault is the one worth reading
+    lost_ = true;
+    lost_reason_ = std::string(where) + ": " + SDL_GetError();
+    lucent::error("render",
+                  "GPU DEVICE LOST at {} — {}. The renderer is now latched OFF for the whole "
+                  "process and this run will end. The kernel is resetting the card; submitting "
+                  "again is what turns one lost frame into a lost desktop session.",
+                  where, SDL_GetError());
+}
+
+SDL_GPUCommandBuffer* Diorama::acquire(const char* where) {
+    if (lost_) return nullptr;
+    SDL_GPUCommandBuffer* cmd = SDL_AcquireGPUCommandBuffer(device_);
+    if (!cmd) latch_device_lost(where);
+    return cmd;
+}
+
+bool Diorama::submit(SDL_GPUCommandBuffer* cmd, const char* where) {
+    if (!SDL_SubmitGPUCommandBuffer(cmd)) {
+        latch_device_lost(where);
+        return false;
+    }
+    return true;
+}
+
 Diorama::~Diorama() {
     if (!device_) return;
     if (vertex_buffer_) SDL_ReleaseGPUBuffer(device_, vertex_buffer_);
@@ -417,6 +446,7 @@ bool Diorama::create_model_pipeline(std::string& error) {
 }
 
 void Diorama::set_models(const world::RoomMesh& mesh) {
+    if (lost_) return;
     model_vertex_count_ = 0;
     if (mesh.model_vertices.empty()) return;   // pass stays off; nothing blank is drawn through it
 
@@ -436,13 +466,14 @@ void Diorama::set_models(const world::RoomMesh& mesh) {
                 bytes);
     SDL_UnmapGPUTransferBuffer(device_, transfer);
 
-    SDL_GPUCommandBuffer* cmd = SDL_AcquireGPUCommandBuffer(device_);
+    SDL_GPUCommandBuffer* cmd = acquire("set_models upload");
+    if (!cmd) { SDL_ReleaseGPUTransferBuffer(device_, transfer); return; }
     SDL_GPUCopyPass* copy = SDL_BeginGPUCopyPass(cmd);
     SDL_GPUTransferBufferLocation src{transfer, 0};
     SDL_GPUBufferRegion region{model_buffer_, 0, bytes};
     SDL_UploadToGPUBuffer(copy, &src, &region, false);
     SDL_EndGPUCopyPass(copy);
-    SDL_SubmitGPUCommandBuffer(cmd);
+    submit(cmd, "set_models upload");
     SDL_ReleaseGPUTransferBuffer(device_, transfer);
 
     model_vertex_count_ = static_cast<Uint32>(mesh.model_vertices.size());
@@ -451,6 +482,7 @@ void Diorama::set_models(const world::RoomMesh& mesh) {
 void Diorama::set_sprites(const world::SpriteBatch& batch,
                           std::span<const std::uint8_t> index_atlas,
                           std::span<const float> obj_palette_rgb) {
+    if (lost_) return;
     sprite_vertex_count_ = 0;
     if (obj_palette_rgb.size() >= 32 * 3) {
         for (int i = 0; i < 32; ++i) {
@@ -496,7 +528,8 @@ void Diorama::set_sprites(const world::SpriteBatch& batch,
     std::memcpy(dst + vbytes, index_atlas.data(), tbytes);
     SDL_UnmapGPUTransferBuffer(device_, transfer);
 
-    SDL_GPUCommandBuffer* cmd = SDL_AcquireGPUCommandBuffer(device_);
+    SDL_GPUCommandBuffer* cmd = acquire("set_sprites upload");
+    if (!cmd) { SDL_ReleaseGPUTransferBuffer(device_, transfer); return; }
     SDL_GPUCopyPass* copy = SDL_BeginGPUCopyPass(cmd);
     SDL_GPUTransferBufferLocation src{transfer, 0};
     SDL_GPUBufferRegion region{sprite_buffer_, 0, vbytes};
@@ -511,7 +544,7 @@ void Diorama::set_sprites(const world::SpriteBatch& batch,
     treg.d = 1;
     SDL_UploadToGPUTexture(copy, &tsrc, &treg, false);
     SDL_EndGPUCopyPass(copy);
-    SDL_SubmitGPUCommandBuffer(cmd);
+    submit(cmd, "set_sprites upload");
     SDL_ReleaseGPUTransferBuffer(device_, transfer);
 
     sprite_vertex_count_ = static_cast<Uint32>(batch.vertices.size());
@@ -519,6 +552,7 @@ void Diorama::set_sprites(const world::SpriteBatch& batch,
 
 void Diorama::set_mesh(const world::RoomMesh& mesh, std::span<const std::uint8_t> index_atlas,
                        std::span<const float> palette_rgb) {
+    if (lost_) return;
     if (palette_rgb.size() >= 32 * 3) {
         for (int i = 0; i < 32; ++i) {
             palette_[i * 4 + 0] = palette_rgb[i * 3 + 0];
@@ -546,7 +580,8 @@ void Diorama::set_mesh(const world::RoomMesh& mesh, std::span<const std::uint8_t
         SDL_GPUTransferBuffer* tb = SDL_CreateGPUTransferBuffer(device_, &ti);
         std::memcpy(SDL_MapGPUTransferBuffer(device_, tb, false), index_atlas.data(), tbytes);
         SDL_UnmapGPUTransferBuffer(device_, tb);
-        SDL_GPUCommandBuffer* c = SDL_AcquireGPUCommandBuffer(device_);
+        SDL_GPUCommandBuffer* c = acquire("tile atlas upload");
+        if (!c) { SDL_ReleaseGPUTransferBuffer(device_, tb); return; }
         SDL_GPUCopyPass* cp = SDL_BeginGPUCopyPass(c);
         SDL_GPUTextureTransferInfo src{};
         src.transfer_buffer = tb;
@@ -557,7 +592,7 @@ void Diorama::set_mesh(const world::RoomMesh& mesh, std::span<const std::uint8_t
         reg.d = 1;
         SDL_UploadToGPUTexture(cp, &src, &reg, false);
         SDL_EndGPUCopyPass(cp);
-        SDL_SubmitGPUCommandBuffer(c);
+        submit(c, "tile atlas upload");
         SDL_ReleaseGPUTransferBuffer(device_, tb);
     }
 
@@ -582,13 +617,14 @@ void Diorama::set_mesh(const world::RoomMesh& mesh, std::span<const std::uint8_t
     std::memcpy(dst, mesh.vertices.data(), bytes);
     SDL_UnmapGPUTransferBuffer(device_, transfer);
 
-    SDL_GPUCommandBuffer* cmd = SDL_AcquireGPUCommandBuffer(device_);
+    SDL_GPUCommandBuffer* cmd = acquire("set_mesh upload");
+    if (!cmd) { SDL_ReleaseGPUTransferBuffer(device_, transfer); return; }
     SDL_GPUCopyPass* copy = SDL_BeginGPUCopyPass(cmd);
     SDL_GPUTransferBufferLocation src{transfer, 0};
     SDL_GPUBufferRegion region{vertex_buffer_, 0, bytes};
     SDL_UploadToGPUBuffer(copy, &src, &region, false);
     SDL_EndGPUCopyPass(copy);
-    SDL_SubmitGPUCommandBuffer(cmd);
+    submit(cmd, "set_mesh upload");
     SDL_ReleaseGPUTransferBuffer(device_, transfer);
 
     vertex_count_ = static_cast<Uint32>(mesh.vertices.size());
@@ -640,6 +676,10 @@ bool Diorama::create_post_pipeline(std::string& error) {
 
 bool Diorama::render(const Camera& camera, const Look& look, const Grade& grade,
                      std::string& error) {
+    if (lost_) {
+        error = "GPU device lost earlier this run (" + lost_reason_ + ") — not submitting again";
+        return false;
+    }
     if (vertex_count_ == 0) {
         error = "no geometry uploaded — refusing to present an empty frame as a render";
         return false;
@@ -662,9 +702,9 @@ bool Diorama::render(const Camera& camera, const Look& look, const Grade& grade,
     u.look[0] = look.directional;
     u.look[1] = look.fog;
 
-    SDL_GPUCommandBuffer* cmd = SDL_AcquireGPUCommandBuffer(device_);
+    SDL_GPUCommandBuffer* cmd = acquire("render");
     if (!cmd) {
-        error = std::format("SDL_AcquireGPUCommandBuffer failed: {}", SDL_GetError());
+        error = lost_reason_;
         return false;
     }
 
@@ -746,7 +786,10 @@ bool Diorama::render(const Camera& camera, const Look& look, const Grade& grade,
         SDL_DrawGPUPrimitives(post, 3, 1, 0, 0);
         SDL_EndGPURenderPass(post);
     }
-    SDL_SubmitGPUCommandBuffer(cmd);
+    if (!submit(cmd, "render")) {
+        error = lost_reason_;
+        return false;
+    }
 
     return read_back(error);
 }
@@ -758,7 +801,12 @@ bool Diorama::read_back(std::string& error) {
     ti.size = bytes;
     SDL_GPUTransferBuffer* transfer = SDL_CreateGPUTransferBuffer(device_, &ti);
 
-    SDL_GPUCommandBuffer* cmd = SDL_AcquireGPUCommandBuffer(device_);
+    SDL_GPUCommandBuffer* cmd = acquire("read_back");
+    if (!cmd) {
+        error = lost_reason_;
+        SDL_ReleaseGPUTransferBuffer(device_, transfer);
+        return false;
+    }
     SDL_GPUCopyPass* copy = SDL_BeginGPUCopyPass(cmd);
     SDL_GPUTextureRegion region{};
     region.texture = colour_target_;
@@ -771,7 +819,29 @@ bool Diorama::read_back(std::string& error) {
     SDL_EndGPUCopyPass(copy);
 
     SDL_GPUFence* fence = SDL_SubmitGPUCommandBufferAndAcquireFence(cmd);
-    SDL_WaitForGPUFences(device_, true, &fence, 1);
+    if (!fence) {
+        latch_device_lost("read_back submit");
+        error = lost_reason_;
+        SDL_ReleaseGPUTransferBuffer(device_, transfer);
+        return false;
+    }
+    // POLLED WITH A DEADLINE, not SDL_WaitForGPUFences. That call has no timeout, so when the card
+    // is being reset out from under us it does not return at all — and a process held open inside
+    // the driver through a reset is exactly how a lost frame becomes a lost desktop. A wait that
+    // outlasts the deadline is not slow, it is a hang, and it latches like any other fault.
+    const std::uint64_t deadline = SDL_GetTicks() + kFenceTimeoutMs;
+    while (!SDL_QueryGPUFence(device_, fence)) {
+        if (SDL_GetTicks() > deadline) {
+            SDL_SetError("fence did not signal within %llu ms",
+                         static_cast<unsigned long long>(kFenceTimeoutMs));
+            latch_device_lost("read_back fence wait");
+            error = lost_reason_;
+            SDL_ReleaseGPUFence(device_, fence);
+            SDL_ReleaseGPUTransferBuffer(device_, transfer);
+            return false;
+        }
+        SDL_Delay(1);
+    }
     SDL_ReleaseGPUFence(device_, fence);
 
     void* src = SDL_MapGPUTransferBuffer(device_, transfer, false);

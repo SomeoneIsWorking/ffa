@@ -8,10 +8,12 @@
 #include <cstdint>
 #include <span>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "world/diorama_mesh.h"
 
+struct SDL_GPUCommandBuffer;
 struct SDL_GPUDevice;
 struct SDL_GPUGraphicsPipeline;
 struct SDL_GPUBuffer;
@@ -96,6 +98,33 @@ class Diorama {
  public:
     ~Diorama();
 
+    // ── the device-loss latch ──────────────────────────────────────────────────────────────────
+    //
+    // A GPU fault is NOT a per-frame error you retry. The hang belongs to the whole card, the
+    // kernel resets it, and the process that loses that fight is the one drawing the desktop. The
+    // damage from a bad render path is never the first fault — it is the fifteen submits after it,
+    // fired into a card that is mid-reset because the frame loop treated an empty frame as a
+    // hiccup and came round again.
+    //
+    // So the latch is PROCESS-WIDE and one-way. The first failed acquire, failed submit, or fence
+    // wait that outlasts its deadline sets it; after that every entry point below returns without
+    // touching the device, and the caller's loop is expected to END rather than draw again. It is
+    // static because the fault is a property of the card, not of one Diorama: a second renderer
+    // constructed after the first died would otherwise happily start submitting again.
+    static bool device_lost() { return lost_; }
+    static const std::string& device_lost_reason() { return lost_reason_; }
+    // Records the first fault and logs it once. Public so the offscreen and windowed drivers can
+    // latch on a failure they detect outside this class.
+    static void latch_device_lost(std::string_view where);
+    // Tests only: the latch is one-way by design, and this is the door that lets a self-test prove
+    // it FIRES. Nothing in the app calls it.
+    static void reset_device_lost_for_test() { lost_ = false; lost_reason_.clear(); }
+
+    // How long a readback may wait for its fence before the wait is called a hang. Generous for a
+    // real frame, far short of the "process held open through a GPU reset" case an unbounded
+    // SDL_WaitForGPUFences produces.
+    static constexpr std::uint64_t kFenceTimeoutMs = 2000;
+
     // `window` may be null for a headless render. Returns false with `error` filled.
     bool init(SDL_Window* window, int width, int height, std::string& error);
 
@@ -129,6 +158,14 @@ class Diorama {
     int height() const { return height_; }
 
  private:
+    // Submits `cmd` and latches the device lost if it fails. Returns false when it did.
+    bool submit(SDL_GPUCommandBuffer* cmd, const char* where);
+    // Acquires a command buffer, latching on failure. Null means "do not proceed".
+    SDL_GPUCommandBuffer* acquire(const char* where);
+
+    static bool lost_;
+    static std::string lost_reason_;
+
     bool create_pipeline(std::string& error);
     bool create_sprite_pipeline(std::string& error);
     bool create_model_pipeline(std::string& error);

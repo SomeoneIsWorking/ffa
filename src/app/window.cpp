@@ -110,6 +110,10 @@ void Window::apply(gb::Machine& machine, ButtonMask mask) {
     }
 }
 
+void Window::request_quit(std::string reason) {
+    if (quit_reason_.empty()) quit_reason_ = std::move(reason);
+}
+
 void Window::present(const gb::Machine& machine) {
     if (showing_alt_ && alt_view_) {
         int w = 0, h = 0;
@@ -218,6 +222,11 @@ void Window::run(gb::Machine& machine, const InputLog* replay, const FrameHook& 
                         break;
                 }
             }
+        }
+
+        if (!quit_reason_.empty()) {
+            lucent::error("app", "ending the run at frame {}: {}", frame_, quit_reason_);
+            running = false;
         }
 
         if (opts_.max_frames > 0 && frame_ >= opts_.max_frames) {

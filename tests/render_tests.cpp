@@ -201,6 +201,43 @@ int main() {
           "a mode name parses");
     check(!parse_camera_mode("overhead", parsed), "an unknown mode name is REFUSED, not defaulted");
 
+    // ── the device-loss latch, against BOTH classes ───────────────────────────────────────────
+    //
+    // This one needs no GPU on purpose: the whole point of the latch is that after a fault the
+    // renderer answers WITHOUT touching the device, so a null device is the honest fixture. Both
+    // classes are run because a latch that reports "lost" unconditionally would pass a one-sided
+    // test and would also switch the renderer off on a healthy card forever.
+    {
+        Diorama::reset_device_lost_for_test();
+        Diorama d;   // no init(): device_ is null, so any GPU call would crash if one were made
+        std::string err;
+        check(!Diorama::device_lost(), "a fresh process has NOT lost the device");
+        const bool healthy_render = d.render(Camera{}, err);
+        check(!healthy_render && err.find("no geometry") != std::string::npos,
+              "with the latch clear, render fails for its own reason, not the latch's");
+
+        Diorama::latch_device_lost("unit test");
+        check(Diorama::device_lost(), "a fault latches");
+        check(!Diorama::device_lost_reason().empty(), "and records where it happened");
+        err.clear();
+        check(!d.render(Camera{}, err), "a latched renderer refuses to render");
+        check(err.find("device lost") != std::string::npos,
+              "and says the device is gone rather than blaming the geometry");
+        // Every upload path must be a no-op too — they submit command buffers of their own, and a
+        // frame loop that keeps feeding a dead device is the failure this whole latch exists for.
+        // With device_ null these would segfault if the guard were missing.
+        d.set_mesh(ffa::world::RoomMesh{}, {}, {});
+        d.set_sprites(ffa::world::SpriteBatch{}, {}, {});
+        d.set_models(ffa::world::RoomMesh{});
+        check(Diorama::device_lost(), "and the uploads returned without clearing the latch");
+
+        Diorama::latch_device_lost("a second, different fault");
+        check(Diorama::device_lost_reason().find("unit test") != std::string::npos,
+              "the latch is one-way: the FIRST fault is the one kept");
+        Diorama::reset_device_lost_for_test();
+        check(!Diorama::device_lost(), "and the test door clears it again");
+    }
+
     std::println("{} checks, {} failure(s)", g_checks, g_failures);
     return g_failures == 0 ? 0 : 1;
 }

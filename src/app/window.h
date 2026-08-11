@@ -69,6 +69,12 @@ class Window {
 
     const InputLog& recorded() const { return recorded_; }
 
+    // Ends the run at the top of the next iteration. The reason it exists: a GPU device loss must
+    // stop the frame loop, not merely blank the diorama — a view hook that returns "nothing to
+    // show" is indistinguishable from a hitch, so the loop comes round and submits again into a
+    // card the kernel is resetting. Callers latch, then say so here.
+    void request_quit(std::string reason);
+
  private:
     void present(const gb::Machine& machine);
     ButtonMask poll_keyboard() const;
@@ -86,6 +92,7 @@ class Window {
     ViewHook alt_view_;
     KeyHook key_hook_;
     bool showing_alt_ = false;
+    std::string quit_reason_;   // non-empty once request_quit has been called
     SDL_Texture* alt_texture_ = nullptr;
     int alt_w_ = 0, alt_h_ = 0;
 };

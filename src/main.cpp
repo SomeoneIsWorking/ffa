@@ -14,6 +14,7 @@
 #include <print>
 #include <optional>
 #include <array>
+#include <map>
 #include <set>
 #include <string_view>
 #include <cmath>
@@ -80,6 +81,7 @@ struct Options {
     bool wander = false;
     bool explore = false;
     int wander_seed = 0;
+    int stop_on_map = -1;   // --stop-on-map $xx: end the run the moment this map is DRAWABLE
     fs::path load_sav, save_sav, load_state, save_state;
     fs::path record, replay;
     int scale = 4;
@@ -160,6 +162,11 @@ usage: ffa [options]
                         room and the collision rule to pick a heading, and learns from
                         what actually moved. Presses buttons only.
   --wander-seed <n>     vary the sweep; different seeds explore differently
+  --stop-on-map $XX     end the run the first frame map $XX is actually DRAWABLE:
+                        in normal play, not mid-transition, scroll tile-aligned.
+                        With --save-state that parks a reusable state on that map.
+                        Never reaching it is reported with its denominator, and
+                        exits non-zero rather than saving the wrong room.
   --record <path>       record every input to a replayable log
   --replay <path>       drive the game from a recorded log instead of the keyboard
   --scale <n>           window scale (default 4)
@@ -241,6 +248,10 @@ bool parse_args(int argc, char** argv, Options& o) {
         else if (a == "--harvest") { const char* v = next("--harvest"); if (!v) return false; o.harvest = v; }
         else if (a == "--wander") { o.wander = true; }
         else if (a == "--explore") { o.explore = true; o.headless = true; }
+        else if (a == "--stop-on-map") {
+            const char* v = next("--stop-on-map"); if (!v) return false;
+            o.stop_on_map = static_cast<int>(std::strtoul(*v == '$' ? v + 1 : v, nullptr, 16));
+        }
         else if (a == "--wander-seed") { const char* v = next("--wander-seed"); if (!v) return false; o.wander_seed = std::atoi(v); o.wander = true; }
         else if (a == "--dx") { o.use_dx = true; }
         else if (a == "--cgb") { o.force_cgb = true; }
@@ -1105,7 +1116,7 @@ int main(int argc, char** argv) {
     ffa::world::RomData collision_rom;
     ffa::game::StateView trace_view;
     if (opts.dump_every > 0 || !opts.harvest.empty() || !opts.probe_collision.empty() ||
-        opts.check_collision || opts.explore) {
+        opts.check_collision || opts.explore || opts.stop_on_map >= 0) {
         if (!have_syms || !trace_view.bind(syms, err)) {
             lucent::error("state", "--dump-every/--harvest need the symbol table: {}", err);
             return 1;
@@ -1179,6 +1190,13 @@ int main(int argc, char** argv) {
         }
     }
 
+    // --stop-on-map's denominator. "Never got there" is the answer this flag will give most often,
+    // and it is useless without saying what it DID see: a run that never left the overworld and a
+    // run that stood in the target map for 400 frames without the camera ever settling are the same
+    // sentence otherwise, and they call for opposite fixes.
+    int stop_frame = -1, stop_map_frames = 0;
+    std::map<std::uint8_t, int> maps_seen;
+
     if (frames > 0) {
         for (int i = 0; i < frames; ++i) {
             if (replay) apply_replay(machine, *replay, i);
@@ -1211,6 +1229,26 @@ int main(int argc, char** argv) {
                     ++probe_rows;
                 }
             }
+            if (opts.stop_on_map >= 0) {
+                const auto s = trace_view.sample(machine);
+                ++maps_seen[s.room.map];
+                if (s.room.map == opts.stop_on_map) {
+                    ++stop_map_frames;
+                    // DRAWABLE, not merely "on the right map". The diorama textures itself from the
+                    // live BG tilemap, which during a transition holds two rooms at once and during
+                    // dialogue holds a text box; and a scroll that is not a multiple of 8 puts the
+                    // tilemap half a tile out of step with the metatile grid.
+                    if (s.main_state == 0x00 && s.room.scroll_direction == 0 &&
+                        (machine.peek(0xFF43) % 8) == 0 && (machine.peek(0xFF42) % 8) == 0) {
+                        stop_frame = i;
+                        lucent::info("gb", "stopped at frame {}: map ${:02x} room ({},{}) is "
+                                           "drawable — normal play, scroll ({},{})",
+                                     i, s.room.map, s.room.x, s.room.y, machine.peek(0xFF43),
+                                     machine.peek(0xFF42));
+                        break;
+                    }
+                }
+            }
             if (opts.dump_every > 0 && i % opts.dump_every == 0) {
                 const auto snap = trace_view.sample(machine);
                 lucent::Line line;
@@ -1225,6 +1263,27 @@ int main(int argc, char** argv) {
         lucent::info("gb", "ran {} frame(s)", machine.frames());
         report_picture(machine.framebuffer());
         if (have_syms) report_state(machine, syms);
+
+        if (opts.stop_on_map >= 0 && stop_frame < 0) {
+            lucent::Line line;
+            line.add("NEVER stopped: map ${:02x} was not drawable in {} frame(s). ",
+                     opts.stop_on_map, frames);
+            if (stop_map_frames == 0) {
+                line.add("The run never entered it at all. Maps it did visit:");
+                for (const auto& [m, n] : maps_seen) line.add(" ${:02x}x{}", m, n);
+                line.add(" — a route problem, not a timing one: try another --wander-seed, more "
+                         "--frames, or a starting state closer to it.");
+            } else {
+                line.add("It WAS there for {} frame(s), but never in normal play with a "
+                         "tile-aligned scroll — a timing problem, not a route one: the run left "
+                         "again mid-transition, or a dialogue box was up the whole time.",
+                         stop_map_frames);
+            }
+            line.flush(lucent::Level::Error, "gb");
+            // Non-zero BEFORE --save-state runs, so a failed hunt cannot park a state on the wrong
+            // map and have it be reused for weeks as if it were the right one.
+            return 1;
+        }
 
         if (opts.dump_state) {
             if (!have_syms) {
@@ -1536,6 +1595,14 @@ int main(int argc, char** argv) {
                     }
                 });
                 win.set_alt_view([&](int& w, int& h) -> std::span<const std::uint32_t> {
+                    // The device-loss check comes FIRST and touches no GPU call. Everything below
+                    // uploads and submits, and after a fault every one of those is a submit into a
+                    // card the kernel is resetting.
+                    if (ffa::render::Diorama::device_lost()) {
+                        win.request_quit("GPU device lost — " +
+                                         ffa::render::Diorama::device_lost_reason());
+                        return {};
+                    }
                     // Turning, tilting and zooming are HELD keys, so they are read as state and
                     // scaled by the frame's own length rather than counted as events — otherwise
                     // the turn rate is the key-repeat rate, which is a setting of the desktop.
@@ -1573,7 +1640,15 @@ int main(int argc, char** argv) {
                     live.set_sprites(scene.sprites, scene.atlas, scene.obj_palette_rgb);
                     live.set_models(scene.mesh);
                     std::string e;
-                    if (!live.render(rig.solve(scene.rig, dt), opts.look, opts.grade, e)) return {};
+                    if (!live.render(rig.solve(scene.rig, dt), opts.look, opts.grade, e)) {
+                        // A failed render is NOT a dropped frame to shrug at when the device is
+                        // gone: returning empty here is what made the loop try again.
+                        if (ffa::render::Diorama::device_lost()) {
+                            win.request_quit("GPU device lost — " +
+                                             ffa::render::Diorama::device_lost_reason());
+                        }
+                        return {};
+                    }
                     w = live.width();
                     h = live.height();
                     return live.pixels();
