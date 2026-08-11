@@ -59,7 +59,7 @@ OAM already holds the answer the game computed.
 
 - Base ROM: `SEIKEN DENSETSU`, 256 KiB, 16 banks, **MBC2+battery**, DMG-only.
   sha1 `8b93c55ee2660c60cf86dd70058f96ace98782c8`.
-- DX IPS: 1451 records → 1 MiB, 64 banks, MBC5, CGB-only (`0xC0`). Patched sha1 `f47e6ca7…`.
+- DX IPS: 1451 records → 1 MiB, 64 banks, MBC5, CGB-only (`0xC0`). Patched sha1 `1ef57a4e…` (was recorded as `f47e6ca7…` until the `$ff`-padding bug in issue #22; that value is retracted).
 - World: 16 maps → grids of rooms (map 00 is 16×16). Per room: a script/object table pointer and an
   RLE metatile stream. `third_party/FFA-Disassembly/src/data/map/` (11-byte headers, `*_rooms.asm`).
 - Metatiles: 6 bytes — four 8×8 tile indices then two attribute bytes. ~128 per tileset; tilesets
@@ -118,7 +118,7 @@ OAM already holds the answer the game computed.
 - **State-view gate** → `./scripts/check-state.sh` (replays `tests/fixtures/*.log`, 2 fixtures)
 - **Extraction gate** → `./scripts/check-extract.sh`  ·  **dump a room** → `tools/extract/dump_room.py`
 - **Coverage sweep** → `tools/extract/sweep.py` (all 1100 rooms)
-- **Decompile SM83 to C** → `./scripts/ghidra-decomp.sh <hex-addr>...` → `build/decomp/`
+- **Decompile SM83 to C** → `./scripts/ghidra-decomp.sh <hex-addr>...` (output under scratch/decomp/, created on demand)
   (one-time: `./scripts/ghidra-setup-sm83.sh` — Ghidra ships no SM83, and Z80 is NOT a substitute)
 - **Harvest ground truth** → `./scripts/explore.sh [--dx]` (play; rooms + palettes recorded as you go)
   or headless: `ffa --load-state <s> --wander --harvest <out>`

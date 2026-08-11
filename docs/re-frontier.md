@@ -36,12 +36,14 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 
 
 
+
+
 ## foundation
 
 ### rom-provision — Identify and provision the base ROM + DX patch
 - status: re-verified
 - deps: 
-- evidence: SHA-1 verified against known images; DX patch applied in C++ reproduces sha1 f47e6ca7 (1451 records/42594 bytes), cross-checked by an independent Python applier
+- evidence: SHA-1 verified against known images; DX patch applied in C++ reproduces sha1 1ef57a4e566ad2339ed0a66389f838752df9c071 (1451 records/42594 bytes), confirmed live by --dx on the player's own files. NOTE: this field cited f47e6ca7 and an 'independent' Python cross-check until 2026-08-11; issue #22 had already retracted both — the $ff-padding bug made 768 KiB of the expanded image wrong, and the cross-check was CIRCULAR because the expected value came from the same faulty applier. src/core/rom_source.h has been right the whole time
 - where: src/core/rom_source.cpp
 - gap: 
 - notes: 
@@ -66,11 +68,11 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 - notes: Decision: at Game Boy scale a hand-written core buys nothing but weeks of divergence-chasing. SameBoy also supplies the three hooks this architecture needs: GB_get_direct_access (state view), GB_set_execution_callback (native overrides), and rgbds .sym loading.
 
 ### ppu-timing — Timing-only PPU (LY/STAT/VBlank) + reference rasteriser
-- status: re-verified
+- status: re-partial
 - deps: sm83-core
 - evidence: Provided by SameBoy Core; its output is the reference picture. Verified by rendering the FFA title screen correctly.
 - where: src/gb/machine.cpp (framebuffer)
-- gap: 
+- gap: Verified against its OWN OUTPUT. The evidence is 'verified by rendering the FFA title screen correctly', i.e. a rasteriser checked by looking at the picture it drew. This step's own notes field, and CLAUDE.md as a hard rule, both say to validate it against mGBA before proving anything with it — and docs/info/instruments/ holds no mGBA comparison. That matters more than it looks, because this rasteriser is the reference every extraction gate compares against: if it and the extraction share a fault, check-extract.sh agrees with itself. Either run the mGBA cross-check and record it as an instrument, or drop the requirement deliberately and delete the note — leaving it as a standing instruction nobody follows is the worst of the three.
 - notes: The rasteriser is an INSTRUMENT for verifying extraction and the state view, not the game view. Validate it against mGBA before proving anything with it.
 
 ### timing-surface — Enumerate every way cycle count can leak into game state
@@ -96,11 +98,11 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 ## data
 
 ### map-extract — Decode map headers, RLE room grids, metatiles + collision
-- status: re-verified
+- status: re-partial
 - deps: disasm-gate
 - evidence: All 1100 rooms in all 16 maps decode. Verified against 34 rooms captured from human play across seven maps and BOTH encodings (29 RLE, 5 template, including a cave): 2717/2720 cells, 32/34 rooms exact. The DX patch touches no records in banks 05-07, so DX-harvested rooms are valid ground truth for the base-ROM decoder.
 - where: tools/extract/ffa_rom.py, tools/extract/dump_room.py, scripts/check-extract.sh
-- gap: Two rooms remain imperfect, both long-known: map $01 (4,7) cell (9,5) — unexplained runtime overlay — and map $04 (4,0)'s south door, where a room entered by scrolling appears to take a different door path. 1066 rooms decode but are unvisited.
+- gap: Three room-visits do not match the running game, so by this document's own rule (a step is re-verified only when its OUTPUT matches the real target) this is re-partial: map $01 (4,7) cell (9,5) rom $49 vs game $6c — an unexplained runtime overlay — and maps $04 (4,0) and $06 (3,1), both differing on cells (4,7)/(5,7) where a door decodes as type 0 rather than type 1. Claims C007 and C009 asserted the opposite until 2026-08-11 and have been falsified. SEPARATELY, and the larger gap: 'all 1100 rooms decode' is a MECHANISM check — nothing crashed — not faithfulness. coverage.py reports 51 of 1100 rooms have ever been walked, so 95%% of the decoder's output has never been compared with anything. (The gap used to say '1066 rooms decode but are unvisited'; that was stale arithmetic from the 34-room era.)
 - notes: 11-byte map headers (src/data/map/headers.asm), 6-byte metatiles (src/data/metatiles.asm)
 
 ### gfx-extract — Decode tilesets, sprite sheets, metasprite tables

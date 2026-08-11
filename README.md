@@ -87,7 +87,7 @@ disassembly's symbol names already applied:
 
 ```sh
 ./scripts/ghidra-setup-sm83.sh          # installs GhidraBoy's SLEIGH language
-./scripts/ghidra-decomp.sh 255d 2546    # -> build/decomp/<addr>_<name>.c
+./scripts/ghidra-decomp.sh 255d 2546    # -> scratch/decomp/<addr>_<name>.c
 ```
 
 ## Diagnostics

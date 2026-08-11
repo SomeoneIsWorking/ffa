@@ -19,10 +19,23 @@
 //
 // WHAT AN OVERRIDE MUST REPRODUCE. Everything the caller can observe: every register including F,
 // and every byte of memory the routine writes. Not "the answer in HL" — the flags too, because the
-// caller may branch on them and nothing says which ones it reads. Timing is the one thing an
-// override does NOT reproduce: a native body plus a synthesised `ret` takes 16 cycles where the
-// original took hundreds. That is a real difference, it is why the A/B gate compares the whole
-// frame and not just the registers, and it is recorded rather than hidden.
+// caller may branch on them and nothing says which ones it reads.
+//
+// WHAT THE GATE ACTUALLY COMPARES, AND WHAT IT DOES NOT. Four register pairs at the routine's
+// return: AF, BC, DE, HL. That is all. There is no memory comparison, no OAM or HRAM comparison,
+// and no frame comparison — not in the hook, not in scripts/check-overrides.sh, not in the unit
+// test. (This header used to claim it "compares the whole frame". It never did, and a contract
+// that overstates its own gate is worse than no contract: it tells the next author their work was
+// checked when it was not.)
+//
+// The consequence, stated plainly because `Body` is handed a `gb::Machine&` specifically so a
+// routine CAN touch memory: the first override that writes to memory will be validated by a gate
+// structurally blind to its main effect, and will pass. Do not add one until the comparison covers
+// what it writes. MultiplyHL_by_A is safe under this gate only because it touches no memory at all.
+//
+// Timing is a separate gap and a known one: a native body plus a synthesised `ret` takes 16 cycles
+// where the original took hundreds. See claim C023 and issue #35 — `verify` is unaffected (the ROM
+// still runs), but `on` diverges, and nothing here is cycle-faithful.
 #pragma once
 
 #include <cstdint>
@@ -45,6 +58,13 @@ bool parse_mode(std::string_view text, Mode& out);
 
 // A native body. It is handed the registers as the routine was entered and mutates them into the
 // state the routine would have left behind; `machine` is there for routines that touch memory.
+//
+// A body MUST NOT WRITE GUEST MEMORY IN VERIFY MODE. In verify the ROM body is the one that counts
+// and the native body is only predicting, but it is handed the LIVE machine in both modes — so a
+// write while "only predicting" corrupts the very baseline the comparison is made against and
+// produces a green gate on a poisoned run. There is no isolation enforcing this yet; the proper
+// fix is a copy-on-write memory view for verify, or a `const Machine&` in verify with writes
+// declared to the harness rather than performed.
 // It must not advance the program counter or the stack pointer — returning is the mechanism's job,
 // not the body's.
 using Body = void (*)(gb::Machine::Registers& regs, gb::Machine& machine);

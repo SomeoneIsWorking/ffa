@@ -12,7 +12,7 @@ updated: 2026-08-06
 
 **Fix:** `./scripts/ghidra-setup-sm83.sh` installs GhidraBoy's SLEIGH language. No Gradle needed — only the language is required, not GhidraBoy's loader/analyzer, because this project imports bank 0 as a raw binary at $0000 where the addresses are already correct (bank 0 is not banked).
 
-**Usage:** `./scripts/ghidra-decomp.sh 255d 2546` -> `build/decomp/<addr>_<name>.c`. FfaApplySymbols.py applies the 1514 bank-0 symbols from rom.sym and creates uninitialised VRAM/WRAM/OAM/IO blocks, so the C reads with real names instead of bare hex.
+**Usage:** `./scripts/ghidra-decomp.sh 255d 2546` -> `scratch/decomp/<addr>_<name>.c`. FfaApplySymbols.py applies the 1514 bank-0 symbols from rom.sym and creates uninitialised VRAM/WRAM/OAM/IO blocks, so the C reads with real names instead of bare hex.
 
 **Jython gotcha:** scripts need `# -*- coding: utf-8 -*-` or any non-ASCII character in a comment is a SyntaxError.
 

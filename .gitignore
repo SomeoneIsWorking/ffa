@@ -32,5 +32,5 @@ compile_commands.json
 __pycache__/
 *.pyc
 
-# Ghidra project (regenerate with scripts/ghidra-decomp.sh)
-/build/
+# Ghidra project and decompiler output now live under /scratch/ (ignored above), because
+# `rm -rf build` should not destroy a slow ROM import. Nothing extra to ignore here.

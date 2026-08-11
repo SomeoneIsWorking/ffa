@@ -3,7 +3,8 @@
 #
 #   ./scripts/ghidra-decomp.sh 255d 2546 23b9
 #
-# Output lands in build/decomp/<addr>_<name>.c
+# Output lands in scratch/decomp/<addr>_<name>.c — NOT build/, which `rm -rf build` destroys and
+# which is for build products. Re-importing a 256 KiB ROM into a fresh Ghidra project is slow.
 #
 # Ghidra ships no SM83 processor (only Z80, which is a DIFFERENT CPU — it has IX/IY where SM83 has
 # LDH and LD (HL+), so a Z80 decode would be silently wrong). The language module comes from
@@ -11,7 +12,7 @@
 set -euo pipefail
 
 readonly REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-readonly PROJ="${REPO_DIR}/build/ghidra"
+readonly PROJ="${REPO_DIR}/scratch/ghidra"
 readonly ROM_SYM="${REPO_DIR}/third_party/FFA-Disassembly/rom.sym"
 
 die() { echo "error: $*" >&2; exit 1; }
@@ -27,7 +28,7 @@ if [[ ! -d "${PROJ}/ffa.rep" ]]; then
     fi
     [[ -n "${ROM}" && -f "${ROM}" ]] || die "no ROM found (FFA_ROM or .env) — cannot import"
 
-    mkdir -p "${PROJ}" "${REPO_DIR}/scratch/raw"
+    mkdir -p "${PROJ}" "${REPO_DIR}/scratch/raw" "${REPO_DIR}/scratch/decomp"
     head -c 16384 "${ROM}" > "${REPO_DIR}/scratch/raw/bank00.bin"
     echo "importing bank 0 as SM83..."
     analyzeHeadless "${PROJ}" ffa -import "${REPO_DIR}/scratch/raw/bank00.bin" \
@@ -39,7 +40,7 @@ if [[ ! -d "${PROJ}/ffa.rep" ]]; then
 fi
 
 targets="$(IFS=,; echo "$*")"
-FFA_DECOMP="${targets}" FFA_OUT="${REPO_DIR}/build/decomp" \
+FFA_DECOMP="${targets}" FFA_OUT="${REPO_DIR}/scratch/decomp" \
 analyzeHeadless "${PROJ}" ffa -process bank00.bin -noanalysis \
     -scriptPath "${REPO_DIR}/tools/ghidra_scripts" -postScript FfaDecomp.py \
     2>&1 | grep -E '^FfaDecomp:' || die "decompile produced no output"
