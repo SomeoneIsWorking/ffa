@@ -49,6 +49,7 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 
 
 
+
 ## foundation
 
 ### rom-provision — Identify and provision the base ROM + DX patch
@@ -229,24 +230,28 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 - deps: metatile-collision, state-view
 - evidence: READ, not fitted, and now checked against real play. getObjectPositionAndCollisionInfo (bank00:0678) gives D=(y>>3)-2, E=(x>>3)-1 — stated in the disassembly's own header comment. The four call sites add one directional adjustment each (.south 0719 inc D, .east 074e inc E, .west 0786 dec E, .north 07bd dec D) and checkObjectTileCollisions adds a final inc D (00:18c0) after ANDing the two horizontally adjacent metatile words (HLandDE 00:29b2). getRoomMetaTileAttributes (00:16af) clamps E to 0..19 and D to 0..15 — to the FAR edge when bit 7 is set, the near edge otherwise — then srl each to metatile coords. THE CHECK IS GATED ON 8-PIXEL ALIGNMENT: at each call site 'and A,$07' masks getObjectPositionAndCollisionInfo's return value (x ORed with y) and the call is 'call Z', so FFA tests terrain only when the object sits exactly on an 8px grid point. checkTileCollision (00:190f) dispatches on collision&7: 0 passes everything, 2=$100, 3=$400, 4=$200, 6/7 block; land (00:1983) and water (00:1957) are TWO-STAGE with a half-tile parity second stage (call_00_1a0b 00:1a0b). Since D,E are 8px units and a metatile is 16px, D&1/E&1 select the quadrant. VERIFIED BY DISCRIMINATION, not just agreement: replaying tests/fixtures/enemies.log with the OLD one-stage rule produces 26 disagreements and exit 1 — the player walking north through doorway cells (attr $0008, x=80) that the old rule called blocked — while the transcribed rule produces 0 and exit 0. Branch reach measured over the real ROM by tools/collision_classes.py: 8 of 8 reached across 1864 metatiles.
 - where: src/world/collision.{h,cpp}, src/probe/collision_check.{h,cpp}, scripts/check-collision.sh, tools/collision_classes.py, tests/world_tests.cpp
-- gap: THE GATE IS GREEN AND THE ORACLE IS THE THING THAT MADE IT MEAN ANYTHING. The probe used to select
-frames from OBSERVED MOVEMENT and was wrong in both directions -- on ingame.log the game made ZERO
-player collision calls while the probe counted 9 "agreements", all vacuous. It is now driven BY the
-guest's own calls: an execution hook at checkTileCollision reads the game's own A/HL/D/E, and hooks
-at the four call sites ($0720, $0755, $078d, $07c4) read the Z flag the game itself acted on.
-Result on the fixtures: 266 player calls, 220 agreed, 0 DISAGREED, 46 unanswerable (door path).
-scripts/check-collision.sh gates on exactly that and PASSes.
+- gap: THE RULE IS VERIFIED AGAINST THE RUNNING GAME ON ITS OWN CALLS, INCLUDING BOTH BRANCHES THAT USED
+TO HAVE NO EVIDENCE. A 200,000-frame autonomous session on dx.state (map $01):
 
-WHAT IS STILL MISSING, and it is the reason this is not re-verified:
-(1) HALF-TILE HAS ZERO REAL-PLAY EVIDENCE. All 220 answered calls took the "open" branch; the
-    second stage (bank00:$1a0b) is covered by unit tests only. tools/collision_classes.py now names
-    the ROOMS to walk, not just the metatile indices -- 360 of 1068 decoded rooms place half-tile
-    terrain, richest being map $00 (13,2) with 35 cells of 80, and map $01 (3,2) with 28. dx.state
-    starts on map $01, so --explore can reach one. Get a fixture that crosses one.
-(2) getDoorStatus is unread, which is the 46 unanswerable calls and 1040 of 1864 metatiles. One
-    failed attempt is recorded in issue #36.
-(3) Movement modes 0, 2, 4, 6 and 7 are unnamed; their masks are read (0 passes everything, 2=$100,
+  EXACT: 1163 player call(s) to checkTileCollision — 1163 agreed, 0 DISAGREED, 0 unanswerable
+         Land branches reached: 282 open, 425 half-tile, 456 door
+  DOOR PATH ($1991-$1a0a): 456 answered, 456 agreed, 0 DISAGREED, 0 declined
+
+Inputs are the guest's own A/HL/D/E/C read at $190f; the verdict is the Z flag the game itself
+branched on at $0720/$0755/$078d/$07c4. The half-tile second stage (bank00:$1a0b) had ZERO
+real-play calls before this and now has 425. The door path was 1040 of 1864 metatiles returning
+"I decline" and is now read for encoding-0 maps (claim C028).
+
+WHAT IS LEFT:
+(1) ENCODING-1 MAPS. getDoorStatus does real work there — banks in wMapTableBankNr, looks the cell
+    up, consults wDoorStates. Unread. enemies.log has 17 such calls and they still decline. The
+    200k run above is all encoding-0, so its 0-declined is a fact about that session, not about
+    the branch.
+(2) Movement modes 0, 2, 4, 6 and 7 are unnamed. Their masks are read (0 passes everything, 2=$100,
     4=$200, 6 and 7 block) but nothing says what they MEAN.
+(3) The rule is verified as a FUNCTION, on coordinates the game supplies. Nothing yet reproduces
+    the coordinate CHAIN ($0678 + the call-site adjustment + $18c0's inc D) well enough to ask the
+    rule a hypothetical question. Issue #38 is the measured failure of assuming otherwise.
 - notes: Door path READ but not implemented — see claim C027. The key that unlocked it: the C register threaded through checkTileCollision is the object's DIRECTION byte, set by the movement dispatcher at 00:06fc with the same bit layout as Entity::facing(), so every 'bit n,C' on the door path is asking which way the object is moving. On the five RLE maps ($00 $01 $07 $0e $0f) getDoorStatus returns immediately with B=0 and no door table is needed at all; only the eleven template maps reach checkMovingInPossibleDoorLocation. Attribute bit $08 is the door-passability bit, and 124 of the 128 metatiles carrying it have land field $00, the class that consults it. Both paths are exercised in real play: 17 of 26 observed door passes are on map $01 (RLE), 9 on map $04 (template). Replaces the fitting dead end of issue #29 — see that entry for why 96.9%% was the ceiling of a wrong model.
 
 ### reimpl-tick — Whole-tick migration boundary: decide and record where the port takes over

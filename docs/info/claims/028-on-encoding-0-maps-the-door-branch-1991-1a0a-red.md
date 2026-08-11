@@ -5,6 +5,8 @@ status: holds
 created: 2026-08-11
 tags: collision,re
 depends: src/world/collision.cpp, src/probe/collision_check.cpp
+reconfirmed: 2026-08-11
+verified_at: 2026-08-11 23:01:39
 ---
 
 ## Claim
@@ -18,3 +20,7 @@ scripts/check-collision.sh on tests/fixtures/enemies.log: 46 land calls with (at
 ## What would falsify it
 
 A run where an encoding-0 door call DISAGREES (the gate prints 'DOOR PATH ... N DISAGREED' and exits non-zero). Also falsified if the 29 agreements turn out to be dominated by one C value or one direction — the claim is about the whole branch, and enemies.log is one fixture on maps $01/$04. Check the spread before leaning on it.
+
+## Re-confirmed 2026-08-11
+
+Re-measured on a 200,000-frame autonomous session (dx.state, map $01, --explore --check-collision): 456 door calls, 456 answered, 456 agreed, 0 DISAGREED. Sub-branch spread on enemies.log is 18 horizontal ($19bc) / 11 vertical ($19f1), so the falsifier's 'dominated by one branch' concern is checked and does not hold. Same run: 1163 exact calls total, 1163 agreed, 0 disagreed, 0 unanswerable, with 425 half-tile calls.
