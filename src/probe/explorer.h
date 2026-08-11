@@ -18,6 +18,7 @@
 // evidence — it is constantly testing the rule against the game.
 #pragma once
 
+#include <array>
 #include <cstdint>
 #include <set>
 #include <string>
@@ -42,6 +43,10 @@ struct ExplorerStats {
     // in the overworld leaves the player object standing in the room, so "is the slot in use"
     // answers yes all the way through it.
     int skip_frozen = 0;
+    // WHICH state held it, by value. "72% frozen" is not actionable; "$10 for 4200 of those
+    // frames" names a script, and $11/$0f name the menu. Sized 256 because the field is one byte
+    // and a value nobody predicted is exactly what this is for.
+    std::array<int, 256> frozen_by_state{};
     int unstick_presses = 0;
     // What the RULE says, counted over every (cell, direction) the planner asks about. Without
     // this a planner that thinks the whole room is a wall looks exactly like one that cannot find
@@ -61,6 +66,11 @@ class Explorer {
  public:
     // `rom` supplies metatile attributes. Returns false if it is not loaded, rather than wandering
     // blind and reporting the result as coverage.
+    // Varies the planner's tie-breaking. --wander-seed reaches the explorer through this;
+    // before it did not, and three seeds produced three BIT-IDENTICAL 40000-frame runs while
+    // the flag's help text promised they would differ.
+    void set_seed(unsigned seed) { rng_ = 0x1234567u + seed * 2654435761u; }
+
     bool bind(const world::RomData* rom, std::string& error);
 
     // Call once per frame, before run_frame(). Sets or clears the d-pad.

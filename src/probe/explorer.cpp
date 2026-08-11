@@ -298,6 +298,12 @@ Explorer::Dir Explorer::plan(const game::Snapshot& s) {
                 }
             }
         }
+        // TIES GO TO THE NEAREST, and that is deliberate — BFS order is distance order, so `>`
+        // keeps the first-reached cell of an equal score. A seeded tie-break was tried here to make
+        // --wander-seed vary the route and it COLLAPSED coverage from 4 rooms to 1: the goal is
+        // re-planned every 96 frames, so randomising it makes the explorer oscillate between two
+        // doorways and commit to neither. Diversifying the route would have to be a choice made
+        // once per room ENTRY and held, which is a different design; see issue #41.
         if (score > best_score) { best_score = score; best_cell = cur; }
     skip_goal:
 
@@ -372,6 +378,13 @@ void Explorer::step(gb::Machine& machine, const game::Snapshot& s) {
     for (int i = 0; i < 4; ++i) machine.set_button(button_for(i), false);
     machine.set_button(gb::Button::kA, false);
     machine.set_button(gb::Button::kB, false);
+    // START TOO. The unstick presses it and nothing ever released it, so the FIRST time the
+    // rotation reached START the button stayed down for the rest of the process — and the game
+    // edges its input, so a held START is not a repeated press but a permanently asserted one.
+    // Measured: a run held START from about frame 1700 and then sat in wMainGameState $10 for the
+    // remaining 18000 frames, taking 0 further steps, while the same dialog reloaded from a save
+    // state cleared in 261 frames with a fresh (all-released) pad.
+    machine.set_button(gb::Button::kStart, false);
 
     // NOT onscreen(): that requires x < 160, and 160 is exactly where the player STANDS while
     // stepping through the right-hand doorway. Using it here made the explorer walk to the edge,
@@ -392,6 +405,7 @@ void Explorer::step(gb::Machine& machine, const game::Snapshot& s) {
     // 30000 frames, and the flag hunting for the town read it as a route problem (issue #41).
     if (s.main_state != 0x00) {
         ++stats_.skip_frozen;
+        ++stats_.frozen_by_state[s.main_state];
         heading_ = Dir::kNone;
         // still_ must NOT climb here. It measures "the player will not move", and a frozen game is
         // not evidence about the terrain — letting it climb is how a dialog teaches the explorer
@@ -499,6 +513,15 @@ void Explorer::report() const {
                  "{} unstick press(es) to get out, {} of them while frozen",
                  t.skip_frozen, t.skip_offscreen, t.skip_scroll, t.unstick_presses,
                  t.unstick_in_menu);
+    if (t.skip_frozen > 0) {
+        lucent::Line line;
+        line.add("  frozen by wMainGameState:");
+        for (int v = 0; v < 256; ++v) {
+            if (t.frozen_by_state[v] > 0) line.add(" ${:02x}x{}f", v, t.frozen_by_state[v]);
+        }
+        line.add("  ($10 is a script holding the game — claim C033)");
+        line.flush(lucent::Level::Info, "explore");
+    }
     if (t.frames > 0 && t.skip_frozen * 2 > t.frames) {
         lucent::warn("explore",
                      "  the game was frozen for {} of {} frame(s) — MOST of this run was spent "

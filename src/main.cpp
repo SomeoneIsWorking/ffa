@@ -161,7 +161,10 @@ usage: ffa [options]
   --explore             drive the player from the WORLD, not a frame counter: reads the
                         room and the collision rule to pick a heading, and learns from
                         what actually moved. Presses buttons only.
-  --wander-seed <n>     vary the sweep; different seeds explore differently
+  --wander-seed <n>     vary the sweep. It varies --wander outright; for --explore
+                        it reaches only the fallback taken when the planner finds
+                        nothing reachable, so two seeds usually walk the same route
+                        (the goal choice is deterministic on purpose — see issue #41).
   --stop-on-map $XX     end the run the first frame map $XX is actually DRAWABLE:
                         in normal play, not mid-transition, scroll tile-aligned.
                         With --save-state that parks a reusable state on that map.
@@ -247,12 +250,21 @@ bool parse_args(int argc, char** argv, Options& o) {
         else if (a == "--dump-state") { o.dump_state = true; }
         else if (a == "--harvest") { const char* v = next("--harvest"); if (!v) return false; o.harvest = v; }
         else if (a == "--wander") { o.wander = true; }
-        else if (a == "--explore") { o.explore = true; o.headless = true; }
+        // Order must not matter: `--wander-seed 2 --explore` set wander on before --explore was
+        // seen, and the two sweeps would then both drive the buttons.
+        else if (a == "--explore") { o.explore = true; o.wander = false; o.headless = true; }
         else if (a == "--stop-on-map") {
             const char* v = next("--stop-on-map"); if (!v) return false;
             o.stop_on_map = static_cast<int>(std::strtoul(*v == '$' ? v + 1 : v, nullptr, 16));
         }
-        else if (a == "--wander-seed") { const char* v = next("--wander-seed"); if (!v) return false; o.wander_seed = std::atoi(v); o.wander = true; }
+        // Sets the seed for BOTH sweeps. It only switches --wander on when --explore has not been
+        // asked for, so `--explore --wander-seed 2` means "explore, differently" rather than
+        // "explore and random-walk at the same time".
+        else if (a == "--wander-seed") {
+            const char* v = next("--wander-seed"); if (!v) return false;
+            o.wander_seed = std::atoi(v);
+            if (!o.explore) o.wander = true;
+        }
         else if (a == "--dx") { o.use_dx = true; }
         else if (a == "--cgb") { o.force_cgb = true; }
         else if (a == "--diorama") { const char* v = next("--diorama"); if (!v) return false; o.diorama = v; o.headless = true; }
@@ -406,6 +418,14 @@ bool parse_args(int argc, char** argv, Options& o) {
             lucent::error("boot", "unknown option: {}", a);
             return false;
         }
+    }
+    // --wander-seed switches --wander on, which is right on its own and WRONG beside --explore:
+    // both would drive the buttons in the same frame, and the result is neither sweep. Refused
+    // rather than silently letting one win.
+    if (o.wander && o.explore) {
+        lucent::error("boot", "--wander and --explore both drive the buttons; pick one "
+                              "(--wander-seed implies --wander, and it varies --explore too)");
+        return false;
     }
     return true;
 }
@@ -1165,6 +1185,7 @@ int main(int argc, char** argv) {
             lucent::error("explore", "{}", err);
             return 1;
         }
+        explorer.set_seed(static_cast<unsigned>(opts.wander_seed));
         if (!explorer.bind(&collision_rom, err)) {
             lucent::error("explore", "{}", err);
             return 1;
@@ -1284,8 +1305,10 @@ int main(int argc, char** argv) {
                              "another --wander-seed or more --frames will not help. Look at the "
                              "explorer's own stats below.");
                 } else {
-                    line.add(" — a route problem, not a timing one: try another --wander-seed, "
-                             "more --frames, or a starting state closer to it.");
+                    line.add(" — a route problem, not a timing one. NOTE that --wander-seed "
+                             "barely varies --explore (the planner's goal choice is "
+                             "deterministic), so more --frames or a starting state closer to the "
+                             "map are the levers that actually differ.");
                 }
             } else {
                 line.add("It WAS there for {} frame(s), but never in normal play with a "

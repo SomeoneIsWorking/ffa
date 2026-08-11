@@ -81,3 +81,33 @@ Measured on the same 6000-frame run from dx.state, before -> after:
 
 STILL OPEN: 72% of the run is frozen. Some of that is real script time (fades, scrolling) and some
 is a dialog being advanced one box per 8-frame pulse. Map $0e is still not reached in 6000 frames.
+
+### Note (2026-08-12)
+Second root cause, and the big one: A HELD START BUTTON THAT NOTHING EVER RELEASED.
+
+`Explorer::step` began each frame by releasing the four directions, A and B — but not START. The
+unstick rotation presses START (it is the only button that clears the title/save-select screens, so
+it cannot simply be dropped), and the game edges its input, so from the first START press onward
+the pad had START permanently asserted.
+
+Symptom this produced: from about frame 1700 the run took ZERO further steps and sat in
+wMainGameState $10 for the remaining 18000 frames, always on the same screen — a text box reading
+"AAAA fell..". What made it look like a game-side mystery is that the SAME dialog, saved to a state
+and reloaded, cleared in 261 frames: a freshly loaded machine has an all-released pad.
+
+Measured on 20000 frames from dx.state, before -> after releasing START:
+
+    steps taken        1276  -> 12512
+    room changes       4     -> 14
+    frozen frames      19216 -> 3049   (96% -> 15%)
+
+DEAD END, recorded so it is not retried: making --wander-seed vary --explore by breaking planner
+score ties with a seeded hash. Scores take four values so ties are common, and BFS order is
+DISTANCE order — `>` keeping the first-reached cell is what makes the goal stable across the
+replan every 96 frames. Randomising it (whether over all cells or only over score>=2 doorway
+candidates) made the explorer oscillate between two doorways and commit to neither: coverage fell
+from 4 distinct rooms to 1, with steps unchanged. Route diversity would have to be a choice made
+once per room ENTRY and held for the visit. The flag's help text and --stop-on-map's failure
+message now say plainly that the seed barely varies --explore, instead of recommending it.
+
+STILL OPEN: only 4 distinct rooms in 20000 frames — the explorer now moves freely but circles.
