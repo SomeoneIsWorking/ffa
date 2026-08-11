@@ -119,6 +119,56 @@ bool Explorer::can_step(const game::Snapshot& s, int bd, int be, int dir) const 
 //
 // Run once per room ENTERED, on rooms the explorer actually reaches, so the denominator is real
 // play rather than a sweep over rooms nobody visits.
+// GROUND TRUTH, AND THE ONLY KIND THIS EXPLORER CAN GET. When the room changes, the cell the
+// player was standing on and the heading it was holding were a genuine, walkable exit — the game
+// just proved it. Both rules are scored against those, which is the discriminator run against a
+// POSITIVE class rather than counted over the ring in the abstract.
+//
+// The negative class is the edge audit above: cells each rule permits. A rule that says yes to
+// everything scores perfectly here and terribly there, so the two numbers only mean something
+// together — permission count AND real-exit recall.
+void Explorer::score_real_exit(const game::Snapshot& s) {
+    const int bd = (last_y_ >> 3) - 2;
+    const int be = (last_x_ >> 3) - 1;
+    const int dir = static_cast<int>(heading_);
+    if (bd < 0 || be < 0 || bd > 15 || be > 19) return;
+    ++stats_.real_exits;
+
+    const auto mts = rom_->metatiles(s.room.map);
+    if (mts.empty()) return;
+    const std::uint8_t d = static_cast<std::uint8_t>(bd + (dir == 3 ? 1 : dir == 2 ? -1 : 0) + 1);
+    const std::uint8_t e = static_cast<std::uint8_t>(be + (dir == 0 ? 1 : dir == 1 ? -1 : 0));
+    const std::uint16_t attr = static_cast<std::uint16_t>(
+        room_attr(s.room, mts, d, e) & room_attr(s.room, mts, d, static_cast<std::uint8_t>(e + 1)));
+    const auto mode = s.player_entity().collision;
+
+    world::DoorContext door;
+    door.encoding = s.room.encoding_type;
+    door.dir_flags = static_cast<std::uint8_t>(dir == 0 ? 0x01 : dir == 1 ? 0x02
+                                               : dir == 2 ? 0x04 : 0x00);
+    door.metatile_attr = [&](int dd, int ee) {
+        return room_attr(s.room, mts, static_cast<std::uint8_t>(dd), static_cast<std::uint8_t>(ee));
+    };
+    if (world::tile_collision(mode, attr, d, e, &door) != world::Passability::kBlocked)
+        ++stats_.real_exits_real_rule;
+
+    const auto plain = world::tile_collision(mode, attr, d, e);
+    bool heur = plain != world::Passability::kBlocked;
+    if (plain == world::Passability::kDoorDependent) {
+        const bool lr = (e <= 1 || e >= 18), tb = (d <= 1 || d >= 14);
+        heur = (lr && !tb && d >= 6 && d <= 9) || (tb && !lr && e >= 8 && e <= 11);
+    }
+    if (heur) ++stats_.real_exits_heuristic;
+
+    lucent::debug("explore",
+                  "real exit map ${:02x} room ({},{}) from cell ({},{}) heading {}: real rule {}, "
+                  "heuristic {}",
+                  s.room.map, s.room.x, s.room.y, bd, be, dir,
+                  world::tile_collision(mode, attr, d, e, &door) != world::Passability::kBlocked
+                      ? "ALLOWS" : "blocks",
+                  heur ? "ALLOWS" : "blocks");
+}
+
 void Explorer::audit_edges(const game::Snapshot& s) {
     const auto mts = rom_->metatiles(s.room.map);
     if (mts.empty()) return;
@@ -349,6 +399,9 @@ void Explorer::step(gb::Machine& machine, const game::Snapshot& s) {
     if (visited_rooms_.insert(rk).second) stats_.rooms_seen = static_cast<int>(visited_rooms_.size());
     if (rk != last_room_) {
         ++stats_.room_changes;
+        // The cell and heading the player was on when the room changed IS a real exit. Score both
+        // rules against it before the coordinates are overwritten.
+        if (last_room_ != 0xFFFFFFFF && heading_ != Dir::kNone) score_real_exit(prev_snapshot_);
         audit_edges(s);
         last_room_ = rk;
         // Remember which way we would have to go to undo the transition we just made.
@@ -390,6 +443,7 @@ void Explorer::step(gb::Machine& machine, const game::Snapshot& s) {
     // so it could never reach this threshold and the unstick never fired.
     if (still_ > 90) unstick(machine, s, still_, /*in_world=*/true);
 
+    prev_snapshot_ = s;
     last_x_ = p.x;
     last_y_ = p.y;
 
@@ -417,6 +471,21 @@ void Explorer::report() const {
                  "(wMainGameState != $00)",
                  t.skip_offscreen, t.skip_scroll, t.unstick_presses, t.unstick_in_menu);
     const long asked = t.rule_passable + t.rule_blocked + t.rule_declined;
+    lucent::info("explore",
+                 "  REAL EXITS the game itself performed: {}. The door path allows {} of them, the "
+                 "doorway heuristic {}. Read this WITH the edge audit — a rule that permits "
+                 "everything scores 100% here and is useless.",
+                 t.real_exits, t.real_exits_real_rule, t.real_exits_heuristic);
+    if (t.real_exits < 5) {
+        // The sample is the explorer's own room changes, so a run that explores badly cannot
+        // produce the evidence needed to explain why it explores badly. Say so: "1 of 1" is not a
+        // score, and this is the shape of number that gets quoted as one.
+        lucent::warn("explore",
+                     "  {} real exit(s) is TOO FEW TO DISCRIMINATE — both rules score the same on a "
+                     "sample this size, and they would whether or not they differ. This measurement "
+                     "needs a run that changes rooms often, which is the very thing that is broken.",
+                     t.real_exits);
+    }
     if (t.rooms_audited > 0) {
         lucent::info("explore",
                      "  EDGE AUDIT over {} room(s) entered, {} boundary cell(s): the real door "

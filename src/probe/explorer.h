@@ -46,6 +46,9 @@ struct ExplorerStats {
     // does the REAL door path allow versus the doorway heuristic. Zero from the real path explains
     // the whole regression without needing a mechanism for it.
     int rooms_audited = 0, edge_cells = 0, edge_real_open = 0, edge_heur_open = 0;
+    // Scored against exits the GAME performed — the positive class. Meaningless without the edge
+    // audit beside it, since a rule that permits everything gets all of these right.
+    int real_exits = 0, real_exits_real_rule = 0, real_exits_heuristic = 0;
     int unstick_in_menu = 0;   // of those, how many were pressed while the game held the input
 };
 
@@ -76,6 +79,9 @@ class Explorer {
 
     // Ask both rules whether the room can be LEFT, and count. See the body.
     void audit_edges(const game::Snapshot& s);
+
+    // Score both rules against an exit the game just performed. See the body.
+    void score_real_exit(const game::Snapshot& s);
     bool learned_blocked(std::uint32_t rk, int d, int e, int dir) const;
     // Breadth-first over the room's 20x16 grid of 8-pixel tiles. Returns the first step of a route
     // to the best goal it can reach, or kNone if it cannot reach anything worth going to.
@@ -100,6 +106,7 @@ class Explorer {
     int since_move_ = 0;       // frames since the player's position last changed
     std::uint8_t last_x_ = 0, last_y_ = 0;
     std::uint32_t last_room_ = 0xFFFFFFFF;
+    game::Snapshot prev_snapshot_{};   // the room as it was BEFORE the change
     int off_frames_ = 0;
     int still_ = 0;   // frames since the player last moved, NOT reset by re-planning
     std::uint32_t rng_ = 0x1234567u;

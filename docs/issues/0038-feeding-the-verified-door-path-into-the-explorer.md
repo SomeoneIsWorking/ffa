@@ -145,3 +145,32 @@ starts with the number rather than a story.
 
 STILL OPEN: which specific cells the real path opens that the heuristic does not, and whether any
 of them is a genuine exit. That is a per-cell diff, not a count, and it is the next measurement.
+
+### Note (2026-08-11)
+PER-CELL SCORING AGAINST REAL EXITS: BUILT, AND IT CANNOT SETTLE THIS YET. Recording the dead end
+so the next session does not build it again.
+
+Explorer::score_real_exit() scores both rules against the positive class -- the cell and heading
+the player held when the room actually changed, which the game just proved was a walkable exit.
+That is the right discriminator in principle: the edge audit counts PERMISSIONS (the negative side)
+and this counts RECALL on exits that really happened.
+
+The sample is the problem. ffa.state produced 1 scored exit in 20,000 frames and dx.state 0. Both
+rules score identically on that, and would whether or not they differ. The instrument now warns
+below 5 rather than printing "1 of 1" as though it were a score.
+
+WHY IT CANNOT GROW: the sample is the explorer's own room changes, so a run that explores badly
+cannot produce the evidence needed to explain why it explores badly. Circular, and not fixable by
+running longer -- a 200,000-frame run yields 2 to 4 room changes, the same as 20,000.
+
+WHAT WOULD BREAK THE CIRCLE, in rough order of cost:
+  1. Score against a RECORDED HUMAN session instead of the explorer's own. tests/fixtures has
+     replayable input logs; a log that walks through several doors gives a real positive class with
+     no dependence on the planner. This is the cheap one and should be tried first.
+  2. Score against the guest's own successful moves rather than room changes -- the probe already
+     identifies every player call to checkTileCollision and its verdict, so every PASSABLE verdict
+     at a boundary cell is a positive. Much bigger sample, no new play needed.
+  3. Diff the two rules cell by cell over the ring and inspect where they disagree by hand against
+     the room's actual geometry.
+
+(2) is probably the answer and reuses machinery that exists.
