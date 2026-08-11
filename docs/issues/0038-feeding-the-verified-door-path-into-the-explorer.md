@@ -1,7 +1,7 @@
 ---
 id: 38
 title: Feeding the verified door path into the explorer's grid made it worse: coordinate frames differ
-status: open
+status: resolved
 symptom: Explorer::walkable using the real door path drops ffa.state from 2476 steps to 155
 tags: explorer
 created: 2026-08-11
@@ -205,3 +205,39 @@ evidence, not a citation of the collision gate.
 
 STILL OPEN: which 16 calls the heuristic gets wrong and whether they cluster. Cheap now -- the
 probe has the call, the coordinates and both verdicts at the point of comparison.
+
+### Resolution (2026-08-11)
+THE MECHANISM, FINALLY, AND IT IS SUPPORTED BY THREE MEASUREMENTS RATHER THAN A STORY.
+
+Splitting the heuristic's 16 wrong answers on the game's own door calls:
+
+  16 wrong: 14 on the boundary ring, 2 in the interior; 14 falsely OPEN, 2 falsely SHUT
+
+Put beside the edge audit, which counts permissions over the whole ring:
+
+  heuristic    83 ring permissions,  65% accurate,  4 rooms / 2476 steps
+  door path   110 ring permissions, 100% accurate,  3 rooms /  155 steps
+
+The heuristic permits FEWER ring cells in total, yet is falsely open 14 times on the calls the game
+actually made. Both are true because its permissions are CONCENTRATED at the middle of each edge --
+where doors are, and therefore where the player walks and where the game evaluates. The door path's
+110 permissions are diffuse: accurate cell by cell, spread across ring cells the player has no
+reason to be near.
+
+So the heuristic's errors are PRODUCTIVE. Each false-open is a hypothesis at a plausible door,
+which the planner walks to and the game answers; a wrong one costs a bump and a learned block, and
+the explorer's learned-obstacle memory is built precisely to absorb that. The door path's accurate
+refusals at those same cells end the search instead of generating a test, and its diffuse
+permissions send the planner to ring cells that are not doors at all.
+
+That is why 65% beats 100% here, and it needs no contradiction between them: one rule is a better
+ORACLE and the other is a better HYPOTHESIS GENERATOR. The explorer is a search, and a search wants
+the second.
+
+STATUS: this is an inference across three measurements (accuracy split, permission count, planning
+outcome), not a direct observation of the planner choosing a wrong goal. It is consistent with all
+three and no competing account is. Claim C030 carries it with a falsifier.
+
+CLOSING THIS ISSUE. The regression is understood, the code documents why the heuristic stays, and
+the instruments (edge audit, real-exit scorer, heuristic scoring in the probe) all report every run
+so a future attempt starts from numbers.

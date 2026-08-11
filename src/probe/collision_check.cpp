@@ -114,10 +114,20 @@ bool CollisionCheck::install_oracle(gb::Machine& machine, const gb::SymbolTable&
                     const bool lr = (he <= 1 || he >= 18), tb = (hd <= 1 || hd >= 14);
                     heur = (lr && !tb && hd >= 6 && hd <= 9) || (tb && !lr && he >= 8 && he <= 11);
                 }
-                if ((heur ? world::Passability::kPassable : world::Passability::kBlocked) == want)
+                if ((heur ? world::Passability::kPassable : world::Passability::kBlocked) == want) {
                     ++tally_.heur_agreed;
-                else
+                } else {
                     ++tally_.heur_disagreed;
+                    const int hd = pending_.d, he = pending_.e;
+                    if (hd <= 1 || hd >= 14 || he <= 1 || he >= 18) ++tally_.heur_wrong_ring;
+                    else ++tally_.heur_wrong_interior;
+                    if (heur) ++tally_.heur_false_open; else ++tally_.heur_false_shut;
+                    lucent::debug("probe",
+                                  "heuristic wrong @${:04x}: D={} E={} C=${:02x} attr=${:04x} — "
+                                  "game said {}, heuristic said {}",
+                                  v, hd, he, pending_.c, pending_.attr,
+                                  z ? "BLOCKED" : "passable", heur ? "passable" : "BLOCKED");
+                }
 
                 if (got == world::Passability::kDoorDependent) ++tally_.door_declined;
                 else if (got == want) { ++tally_.door_answered; ++tally_.door_agreed; }
@@ -373,6 +383,15 @@ bool CollisionCheck::report() const {
                          "DISAGREED. The explorer uses this because the door path needs the guest's "
                          "C register; this is what that costs in accuracy (issue #38).",
                          door_total, t.heur_agreed, t.heur_disagreed);
+            if (t.heur_disagreed > 0) {
+                lucent::info("probe",
+                             "      of those {} wrong: {} on the boundary ring, {} in the interior; "
+                             "{} were falsely OPEN and {} falsely SHUT. The heuristic is a claim "
+                             "about the ring, so interior errors mean its shape is wrong, not just "
+                             "its extent — and false-open is the error a planner pays for.",
+                             t.heur_disagreed, t.heur_wrong_ring, t.heur_wrong_interior,
+                             t.heur_false_open, t.heur_false_shut);
+            }
         }
         if (t.exact_abandoned > 0) {
             lucent::warn("probe",

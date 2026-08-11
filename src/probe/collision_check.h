@@ -124,6 +124,11 @@ struct CollisionTally {
     // answered on calls the game actually made, so the two are compared on identical evidence
     // instead of on their effect on a wandering run (issue #38).
     int heur_agreed = 0, heur_disagreed = 0;
+    // WHERE the heuristic is wrong, split the way it is BUILT: it is a statement about the
+    // boundary ring, so if its errors were all in the interior the shape of the guess would be
+    // fine and only its extent wrong. Split so that distinction is visible instead of assumed.
+    int heur_wrong_ring = 0, heur_wrong_interior = 0;
+    int heur_false_open = 0, heur_false_shut = 0;   // said passable / said blocked, wrongly
     int exact_open = 0, exact_half_parity = 0, exact_door = 0;
     int exact_abandoned = 0;    // captured at $190f but no verdict site followed in that frame
 };
