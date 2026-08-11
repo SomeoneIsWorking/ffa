@@ -128,6 +128,13 @@ game button presses the button too — that bug has been shipped once already.
 
 **The player is entity slot 4**, collision byte `$c9`. Not slot 0.
 
+**DX is the target, and it lays rooms out identically.** The coloured image is what the port aims
+at; the base ROM is the collision and layout ground truth (the DX patch edits metatile *tables*, so
+collision analysis uses the base image). Room metatile INDICES are the same on both — claim C024,
+49/52 harvested room-visits byte-identical — so `shapes.txt`, which is keyed by index, means the
+same thing on either. What is NOT the same is colour, and colour is per SCENE: it has to be read
+from the running DX game, which is why the harvest now records it.
+
 ## Commands
 
 ```sh
@@ -153,6 +160,9 @@ python3 tools/vox/weave.py data/diorama/voxels/src/stool.vxt
 
 # what the current room contains and what is still unauthored
 ./build/ffa --load-state scratch/saves/ffa.state --frames 1 --tune
+
+# what the world DB covers, whether it agrees with the ROM, and where to walk next
+python3 tools/coverage.py --rom "$FFA_ROM"            # add --check to gate it, --map 0d for detail
 
 # the override gate: every native body run BESIDE the routine it replaces, over real play
 ./scripts/check-overrides.sh        # fails on any disagreement AND on zero calls compared

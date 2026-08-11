@@ -578,9 +578,14 @@ void observe_room(const ffa::gb::Machine& machine, const ffa::game::StateView& v
 // diffed against what the ROM decoder produces.
 class RoomHarvest {
  public:
+    // `bgp_rgb` is the 32 BG palette colours the scene is drawn with, GBC-corrected, or empty on a
+    // DMG. Recorded alongside the per-cell palette INDEX, because an index on its own says which of
+    // eight palettes a cell uses and nothing at all about what colour that is — and the colour is
+    // exactly what a hand-woven model has to match. Palettes are per SCENE (frontier: dx-palettes),
+    // so they belong to the room that was on screen when they were read.
     void observe(const ffa::game::Snapshot& s,
                  const std::array<std::uint8_t, ffa::game::kRoomW * ffa::game::kRoomH>& palettes,
-                 bool have_palettes) {
+                 bool have_palettes, std::span<const float> bgp_rgb = {}) {
         const std::uint32_t key = static_cast<std::uint32_t>(s.room.map) << 16 |
                                   static_cast<std::uint32_t>(s.room.x) << 8 | s.room.y;
 
@@ -609,6 +614,17 @@ class RoomHarvest {
             line += " |";
             for (const auto v : palettes) line += std::format(" {:x}", v);
         }
+        // The colours those indices resolve to, as 32 rrggbb values after the second bar. Same
+        // rule as above: written only when they were really read, never as zeros standing in.
+        if (bgp_rgb.size() >= 32 * 3) {
+            line += " |";
+            for (int i = 0; i < 32; ++i) {
+                line += std::format(" {:02x}{:02x}{:02x}",
+                                    static_cast<int>(bgp_rgb[i * 3 + 0] * 255.0f + 0.5f),
+                                    static_cast<int>(bgp_rgb[i * 3 + 1] * 255.0f + 0.5f),
+                                    static_cast<int>(bgp_rgb[i * 3 + 2] * 255.0f + 0.5f));
+            }
+        }
         rows_.push_back(std::move(line));
     }
 
@@ -627,7 +643,8 @@ class RoomHarvest {
             return false;
         }
         out << "# map roomX roomY, 80 metatile indices as the GAME loaded them,\n"
-               "# then (CGB only) '|' and the BG palette index each cell is drawn with\n";
+               "# then (CGB only) '|' and the BG palette index each cell is drawn with,\n"
+               "# then '|' and that scene's 32 BG palette colours as rrggbb (8 palettes x 4)\n";
         for (const auto& r : rows_) out << r << '\n';
         return static_cast<bool>(out);
     }
@@ -1043,7 +1060,20 @@ void observe_room(const ffa::gb::Machine& machine, const ffa::game::StateView& v
                 pals[cy * ffa::game::kRoomW + cx] =
                     vram[0x2000 + base + (cy * 2) * 32 + cx * 2] & 0x07;
     }
-    harvest.observe(snap, pals, usable);
+    // The colours themselves, GBC-corrected the same way the renderer corrects them, so a value
+    // written here is the value the diorama draws.
+    std::vector<float> bgp;
+    if (machine.model() == ffa::gb::Model::kCgb) {
+        const auto bg = machine.bg_palettes();
+        if (bg.size() >= 64) {
+            bgp.assign(32 * 3, 0.0f);
+            for (int i = 0; i < 32; ++i) {
+                const unsigned v = bg[i * 2] | bg[i * 2 + 1] << 8;
+                gbc_correct(v & 0x1F, (v >> 5) & 0x1F, (v >> 10) & 0x1F, &bgp[i * 3]);
+            }
+        }
+    }
+    harvest.observe(snap, pals, usable, bgp);
 }
 
 }  // namespace
