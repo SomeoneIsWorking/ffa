@@ -74,7 +74,40 @@ struct DoorContext {
 inline constexpr std::uint16_t kDoorTable = 0x2221;
 inline constexpr int kDoorSlots = 8, kDoorStride = 8;
 
-// The low 3 bits of an object's collision byte, dispatched at $1911-$1929.
+// The low 3 bits of an object's collision byte (object struct offset $02), dispatched at
+// $1911-$1929.
+//
+// THE MODE IS A THREE-BIT FIELD, NOT AN ENUM, and reading it that way makes the dispatch table
+// stop looking arbitrary. The disassembly's own memory map (src/memory.asm, "02: Collision flags")
+// names two of the three bits:
+//
+//     bit 0 ($01)   blocked by walls
+//     bit 1 ($02)   NOT named there — but mode 3 is bit0|bit1 and the ROM labels its branch
+//                   ".air", so this reads as "flies"
+//     bit 2 ($04)   walk on water (and not on land)
+//
+// which accounts for all eight branches:
+//
+//     0  ---   passes everything ($192f: xor A / inc A, Z clear)
+//     1  W--   .land ($1929) — the two-stage terrain rule
+//     2  -F-   mask $100 ($1921 -> $194c)
+//     3  WF-   .air ($1919), mask $400
+//     4  --A   mask $200 ($191d -> $1941)
+//     5  W-A   .water ($1925) — the two-stage water rule
+//     6  -FA   blocked ($192b, falls past every cp)
+//     7  WFA   blocked
+//
+// STATUS: the meanings of bits 0 and 2 are the disassembly's own, the reading of bit 1 is
+// INFERENCE from the ".air" label and the mask layout, and none of it is measured. Real play has
+// produced only modes 0 and 1, over two independent samples:
+//
+//     tests/fixtures      494 calls by any object — mode 0: 152, mode 1: 342 (player: all mode 1)
+//     200k dx.state run  1163 calls by any object — mode 1: 1163
+//
+// So six of the eight branches, WATER INCLUDED, are transcribed against no evidence whatsoever,
+// and the collision gate's "0 disagreements" is a statement about land movement. To confirm bit 1,
+// find an object whose collision byte has it set and check it crosses a cell whose attribute word
+// has $400 but not $30; for water, an object with bit 2 over a $c0 cell.
 inline constexpr std::uint8_t kModeMask = 0x07;
 
 enum class Passability : std::uint8_t {

@@ -128,6 +128,12 @@ struct CollisionTally {
     // boundary ring, so if its errors were all in the interior the shape of the guess would be
     // fine and only its extent wrong. Split so that distinction is visible instead of assumed.
     int heur_wrong_ring = 0, heur_wrong_interior = 0;
+    // Every call to checkTileCollision by ANY object, tallied by movement mode. The verified set
+    // above is player-only and turns out to be entirely mode 1, so "0 disagreements" says nothing
+    // about the other seven branches. This is the denominator for that: which modes the game
+    // actually uses, and which are transcribed against no evidence at all.
+    long mode_calls[8] = {0, 0, 0, 0, 0, 0, 0, 0};
+    long mode_calls_player[8] = {0, 0, 0, 0, 0, 0, 0, 0};
     int heur_false_open = 0, heur_false_shut = 0;   // said passable / said blocked, wrongly
     int exact_open = 0, exact_half_parity = 0, exact_door = 0;
     int exact_abandoned = 0;    // captured at $190f but no verdict site followed in that frame

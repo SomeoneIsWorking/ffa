@@ -62,6 +62,11 @@ bool CollisionCheck::install_oracle(gb::Machine& machine, const gb::SymbolTable&
 
     machine.on_execute([this, &machine, addr, id_addr](std::uint16_t pc, std::uint8_t) {
         if (pc == addr) {
+            // Tally EVERY object's mode before the player filter — see CollisionTally.
+            const auto ra = machine.registers();
+            const int m = (ra.af >> 8) & world::kModeMask;
+            ++tally_.mode_calls[m];
+            if (machine.peek(id_addr) == game::kPlayerSlot) ++tally_.mode_calls_player[m];
             // Only the player's own call. wObjectIDCopy is written at bank00:$069b, before the
             // movement dispatch, so it names the object whose move is being tested.
             if (machine.peek(id_addr) != game::kPlayerSlot) return false;
@@ -396,6 +401,23 @@ bool CollisionCheck::report() const {
                              t.heur_disagreed, t.heur_wrong_ring, t.heur_wrong_interior,
                              t.heur_false_open, t.heur_false_shut);
             }
+        }
+        {
+            std::string all, mine;
+            long total = 0;
+            for (int m = 0; m < 8; ++m) {
+                total += t.mode_calls[m];
+                if (t.mode_calls[m])
+                    all += std::format("{}:{} ", m, t.mode_calls[m]);
+                if (t.mode_calls_player[m])
+                    mine += std::format("{}:{} ", m, t.mode_calls_player[m]);
+            }
+            lucent::info("probe",
+                         "  MOVEMENT MODES over all {} call(s) by any object — {}| player only: {}",
+                         total, all.empty() ? "(none) " : all, mine.empty() ? "(none)" : mine);
+            lucent::warn("probe",
+                         "  a mode absent from that list is transcribed against NO evidence: mode 1 "
+                         "is land, 5 is water, and 0/2/3/4/6/7 are not even named");
         }
         if (t.exact_abandoned > 0) {
             lucent::warn("probe",
