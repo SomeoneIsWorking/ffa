@@ -38,13 +38,34 @@ intensities differ, unevenly: map $0e pal0 is uniformly brighter than predicted,
 That reads like a runtime TRANSFORM of a block rather than a different block — a per-map tint, a
 lighting state, or a second table applied on top.
 
-## What has not been ruled out
+## Running the full six steps was ATTEMPTED and does not work yet
 
-**The warp itself.** `--goto` calls `drawRoomFromMap`, which is step 2 of the six-step
-`loadMapInstantSequence`; steps 4 and 5 (`loadMapInstantFinalSetup`, `LoadMapEnd`) do not run. If
-either touches palettes for some maps, this is an artefact of the instrument and not a fact about
-the ROM. That is the first thing to test, and until it is tested this issue proves only that
-something differs — not that the derivation is wrong.
+The obvious next move — run all six steps instead of just `drawRoomFromMap` — was tried and
+reverted. It is written down here because the three failures each taught something and the next
+attempt should not rediscover them.
 
-The six rooms that match 32/32 went through the same warp, so whatever it is, it is not something
-the warp does to every room.
+**1. Whole frames are the wrong granularity.** `call_guest` originally ran `run_frame()` until the
+PC reached the sentinel. A routine that rets in microseconds then leaves the rest of the frame
+executing whatever `$0038` leads to. One call survived that; six chained did not.
+
+**2. The game's main loop runs FROM the VBlank handler.** With interrupts live, an interrupt taken
+mid-call buries the call's stack frame under a loop that never rets. The diagnostic that showed it
+was worth adding: the failure message now reports where the PC actually ended up, and it was
+`$1fd6` in bank 2 — the game's own main loop, not anywhere in the routine.
+
+**3. The CPU is usually HALTED when you hijack it.** Masking interrupts to fix (2) made it worse:
+the game spends most of a frame halted waiting for VBlank, `set_registers()` does not clear
+SameBoy's `halted` flag (it needs `GB_INTERNAL`, which this port deliberately does not take), and
+a halted CPU with `IE = 0` never executes again — 2.4 million steps with the PC pinned at `$1fd6`.
+Stepping with interrupts on until the PC moves, and only then masking, gets steps 0-3 through.
+
+**Where it stops.** Step 4, `loadMapInstantFinalSetup`, leaves the CPU wedged with the PC in WRAM
+at `$cf5e`. Not diagnosed. Note that step 4 takes `BC` = the PLAYER'S TILE, not the map and room —
+the script opcode's operands are four bytes, `map, room, playerY, playerX`, and each step re-reads
+`BC` from a script pointer that `drawRoomFromMap` advances by two. Driving the steps individually
+means supplying that by hand, and the wedge may well be a consequence of getting it wrong.
+
+`--goto` therefore still runs the single step that lands the room. **So this issue remains
+unresolved in the same way it was: the mismatch is real, and whether it is the ROM or the warp is
+still open.** The six rooms that match 32/32 went through the identical warp, so whatever it is, it
+is not something the warp does to every room — but that is an argument, not a measurement.
