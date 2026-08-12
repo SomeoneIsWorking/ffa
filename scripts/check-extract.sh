@@ -38,13 +38,15 @@ for fixture in "${REPO_DIR}"/tests/fixtures/*.log; do
     dump="${WORK}/extract-${name}.txt"
     shot="${WORK}/extract-${name}.png"
 
+    oam="${WORK}/extract-${name}.oam"
     "${FFA}" --headless --replay "${fixture}" --dump-state --screenshot "${shot}" \
-             --rom "${ROM}" > "${dump}" 2>&1 || die "replay of ${name} failed — see ${dump}"
+             --dump-oam "${oam}" --rom "${ROM}" > "${dump}" 2>&1 \
+        || die "replay of ${name} failed — see ${dump}"
 
     echo
     echo "=== ${name} ==="
     if python3 "${CHECK}" --rom "${ROM}" --state-dump "${dump}" --screenshot "${shot}" \
-            --known-divergences "${KNOWN}"; then
+            --oam "${oam}" --known-divergences "${KNOWN}"; then
         checked=$((checked + 1))
     else
         fail=1

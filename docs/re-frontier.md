@@ -205,14 +205,22 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
   being 6 clusters of actual sprites on a fixture named for its enemies. The gate's denominator is now
   TWO fixtures, TWO maps ($00 and $01), two rooms.
 
-  NEWLY FOUND BLIND SPOT, recorded rather than papered over: mutation-tested on the enemies fixture,
-  an off-by-one-tile graphics offset and a quadrant swap are both REJECTED, but a SINGLE wrong
-  metatile PASSES. Four differing cells hide under the 28 the sprites already contribute. This is not
-  a threshold to tighten -- tightening it would fail every frame with a character in it -- it is the
-  sprite noise floor, and the gate now PRINTS its own sensitivity on every pass instead of implying it
-  found nothing wrong. Closing it properly means excluding the cells OAM says a sprite covers, which
-  would let the tolerance drop to zero; the state dump already carries OAM, so it is possible and
-  simply not built.
+  BLIND SPOT FOUND AND CLOSED, same session. Mutation-testing the newly-enabled fixture showed an
+  off-by-one-tile offset and a quadrant swap REJECTED but a SINGLE wrong metatile PASSING -- its 4
+  cells hiding under the 28 the sprites contribute. Not a threshold to tighten (that would fail
+  every frame with a character in it): it was the sprite noise floor. Fixed properly rather than
+  left recorded -- check-extract.sh dumps OAM alongside the screenshot and check_extraction.py
+  subtracts every cell a sprite could touch, then requires the REMAINDER to be pixel-identical with
+  ZERO tolerance. Both fixtures pass exactly: enemies 28 of 28 differing cells under a sprite (11
+  sprites, 8x16), ingame 4 of 4, leaving 292 and 316 cells matched with no slack. All four
+  mutations are now rejected on both fixtures, including the one that used to pass and a newly
+  added SINGLE FLIPPED PIXEL. Instrument I012. The coarse area/cluster bounds remain as the
+  fallback when --oam is absent and the tool states which mode it ran in.
+
+  REMAINING BLINDNESS, deliberate: inside the sprite boxes only. The whole bounding box is excluded
+  rather than the pixels a sprite paints, because colour 0 is transparent and the priority bit can
+  put a sprite behind the background -- over-excluding loses coverage, under-excluding would fail a
+  correct rasteriser.
 
   STILL OPEN: the gate compares a room at the ORIGIN only, so scrolled rendering -- a genuinely
   mid-transition frame, SCX not a multiple of 8 -- is untested by construction.

@@ -45,8 +45,19 @@ swap are both rejected, but a SINGLE wrong metatile PASSES — its 4 differing c
 28 the sprites already contribute. That is not a threshold to tighten; tightening it would fail
 every frame with a character in it. It is the sprite noise floor. The gate now PRINTS its own
 sensitivity on every pass rather than implying it found nothing wrong. Closing it properly means
-excluding the cells OAM says a sprite covers, which would let the tolerance drop to zero — the
-state dump already carries OAM, so it is possible and simply not built.
+excluding the cells OAM says a sprite covers, which lets the tolerance drop to zero.
+
+**BUILT, same session.** `check-extract.sh` now passes `--dump-oam` and `check_extraction.py`
+subtracts every cell a sprite could touch, then requires the remainder to be pixel-identical with
+no tolerance at all. Both fixtures pass exactly: enemies 28 of 28 differing cells under a sprite
+(11 sprites, 8x16 mode), ingame 4 of 4 — leaving 292 and 316 cells matched with zero slack. The
+mutation battery was re-run and all four are rejected on both fixtures, including the
+one-wrong-metatile case that motivated this and a newly added single-flipped-pixel case. The
+`--selftest` gained 8 assertions over the OAM path in both directions and was itself
+mutation-checked (forcing `tall=True` makes it exit 1). Instrument I012. Remaining blindness is
+INSIDE the sprite boxes only, and is deliberate: the bounding box is excluded rather than the
+pixels a sprite paints, because colour 0 is transparent and the priority bit can put a sprite
+behind the background.
 
 ## The transferable lesson
 

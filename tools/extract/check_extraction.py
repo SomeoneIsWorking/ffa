@@ -86,6 +86,7 @@ def parse_state_dump(text: str):
     ]
     if len(grid) < ROOM_H:
         raise RomError(f"state dump contained {len(grid)} tile rows, expected {ROOM_H}")
+    lcdc_m = re.search(r"wVideoLCDC\s+\$[0-9a-f]+ = \$([0-9a-f]{2})", text)
     scroll = re.search(r"wVideoSCX\s+\$[0-9a-f]+ = \$([0-9a-f]{2}).*?wVideoSCY\s+\$[0-9a-f]+ = \$([0-9a-f]{2})",
                        text, re.S)
     return (
@@ -94,6 +95,7 @@ def parse_state_dump(text: str):
         int(m.group(3)),
         [v for row in grid[:ROOM_H] for v in row],
         (int(scroll.group(1), 16), int(scroll.group(2), 16)) if scroll else None,
+        int(lcdc_m.group(1), 16) if lcdc_m else None,
     )
 
 
@@ -118,6 +120,38 @@ def cluster_report(bad_tiles: set[tuple[int, int]]) -> list[tuple[int, int, int,
     return sorted(blocks)
 
 
+def sprite_covered_cells(oam: bytes, lcdc: int | None) -> tuple[set[tuple[int, int]], int]:
+    """The 8x8 SCREEN cells any sprite could touch, and how many sprites were on screen.
+
+    THIS IS WHAT LETS THE PIXEL GATE HAVE A ZERO TOLERANCE. Without it the check must tolerate
+    whatever area 40 sprites could cover (80 cells), and a fault smaller than the sprites actually
+    present hides underneath — measured: a single wrong metatile (4 cells) passed on the `enemies`
+    fixture, whose sprites already differ in 28.
+
+    DELIBERATELY CONSERVATIVE: the whole bounding box of every sprite is excluded, not the pixels
+    it actually paints. A sprite's colour-0 pixels are transparent and its priority bit can put it
+    BEHIND the background, so the box over-excludes — which loses coverage rather than inventing a
+    pass, the safe direction. What it must never do is under-exclude, because that fails a correct
+    rasteriser.
+
+    OAM is 40 entries of (Y+16, X+8, tile, attr). LCDC bit 2 selects 8x16 sprites."""
+    tall = bool(lcdc is not None and (lcdc & 0x04))
+    height = 16 if tall else 8
+    covered: set[tuple[int, int]] = set()
+    on_screen = 0
+    for i in range(0, min(len(oam), 160), 4):
+        sy, sx = oam[i] - 16, oam[i + 1] - 8
+        # Hardware hides a sprite entirely when Y is off either end; X=0 or >=168 hides it too.
+        if oam[i] == 0 or oam[i] >= 160 or oam[i + 1] == 0 or oam[i + 1] >= 168:
+            continue
+        on_screen += 1
+        for py in range(sy, sy + height):
+            for px in range(sx, sx + 8):
+                if 0 <= px < ROOM_W * 16 and 0 <= py < ROOM_H * 16:
+                    covered.add((px // 8, py // 8))
+    return covered, on_screen
+
+
 def selftest() -> int:
     """Feed the comparison a picture it MUST reject, and one it must accept.
 
@@ -139,11 +173,33 @@ def selftest() -> int:
     if len(scatter) > 80:
         failures.append(f"the sprite-scatter case is {len(scatter)} cells and would be rejected")
 
+    # THE OAM PATH, both directions. This is the branch that gives the gate its real sensitivity,
+    # so it needs its own positive AND negative — a sprite-cover set that swallowed everything
+    # would make every render pass and would look exactly like a clean run.
+    # One 8x16 sprite at screen (16,32): OAM stores Y+16, X+8.
+    oam = bytes([32 + 16, 16 + 8, 0, 0]) + bytes(156)
+    covered, n = sprite_covered_cells(oam, 0x04)          # LCDC bit 2 = 8x16
+    if n != 1:
+        failures.append(f"one visible sprite was counted as {n}")
+    if covered != {(2, 4), (2, 5)}:
+        failures.append(f"an 8x16 sprite at (16,32) covers {sorted(covered)}, expected [(2,4),(2,5)]")
+    if sprite_covered_cells(oam, 0x00)[0] != {(2, 4)}:
+        failures.append("LCDC bit 2 clear should give an 8x8 sprite covering ONE cell")
+    # Off-screen entries must not be counted, or the cover set silently grows to excuse anything.
+    if sprite_covered_cells(bytes(160), 0x04)[1] != 0:
+        failures.append("an all-zero OAM (every sprite hidden at Y=0) reported visible sprites")
+    # The decision the gate makes on top of that set, both ways.
+    if {(2, 4)} - covered:
+        failures.append("a differing cell UNDER the sprite was not excused")
+    if not ({(9, 9)} - covered):
+        failures.append("a differing cell NOWHERE NEAR a sprite was excused — the gate is blind")
+
     for f in failures:
         print(f"SELFTEST FAIL  {f}", file=sys.stderr)
     print(f"selftest: {total}-cell screen; a {len(big)}-cell contiguous corruption is REJECTED by "
-          f"the area bound and a {len(scatter)}-cell sprite scatter is ACCEPTED "
-          f"({2 - len(failures)}/2 assertions passed)")
+          f"the area bound and a {len(scatter)}-cell sprite scatter is ACCEPTED; an 8x16 sprite "
+          f"covers exactly 2 cells, an 8x8 one 1, a hidden one 0, and a cell away from any sprite "
+          f"is NOT excused ({8 - len(failures)}/8 assertions passed)")
     return 1 if failures else 0
 
 
@@ -164,6 +220,11 @@ def main() -> int:
     ap.add_argument("--max-diff-tiles", type=int, default=80,
                     help="8x8 cells that may differ before this is a decode fault, not sprites "
                          "(default 80 = the hardware's 40 sprites x 8x16px, the absolute ceiling)")
+    ap.add_argument("--oam", type=pathlib.Path,
+                    help="160 bytes of guest OAM for the same frame (--dump-oam). Given this, the "
+                         "cells sprites cover are EXCLUDED and the remainder must match exactly, "
+                         "which is what makes a small fault visible; without it the check falls "
+                         "back to the coarse area/cluster bounds and says so.")
     ap.add_argument("--selftest", action="store_true",
                     help="prove this check can FAIL: corrupt the render and require a rejection")
     ap.add_argument("--max-blocks", type=int, default=6,
@@ -184,7 +245,7 @@ def main() -> int:
             return 1
 
     rom = Rom(args.rom.read_bytes())
-    map_id, rx, ry, game_grid, scroll = parse_state_dump(args.state_dump.read_text())
+    map_id, rx, ry, game_grid, scroll, lcdc = parse_state_dump(args.state_dump.read_text())
 
     header = read_map_headers(rom)[map_id]
     rooms = read_map_rooms(rom, header)
@@ -268,6 +329,27 @@ def main() -> int:
           f"in {len(blocks)} cluster(s)")
     for x, y, w, h in blocks:
         print(f"    cluster at ({x:3},{y:3})  {w}x{h}px")
+
+    # THE EXACT CHECK, when OAM is available: subtract the cells sprites could have touched and
+    # require the rest to be pixel-identical. This is the bound the coarse ones below cannot give —
+    # they must tolerate the sprites actually on screen, so anything smaller hides under them.
+    if args.oam and args.oam.exists():
+        covered, n_sprites = sprite_covered_cells(args.oam.read_bytes(), lcdc)
+        unexplained = sorted(bad - covered)
+        print(f"  OAM: {n_sprites} sprite(s) on screen covering {len(covered)}/{total_tiles} "
+              f"cell(s) ({'8x16' if lcdc is not None and lcdc & 4 else '8x8'} mode); "
+              f"{len(bad & covered)} of the {len(bad)} differing cell(s) are under one")
+        if unexplained:
+            print(f"  FAIL — {len(unexplained)} differing cell(s) are NOT under any sprite and are "
+                  f"therefore a tile decode fault: {unexplained[:12]}"
+                  f"{' ...' if len(unexplained) > 12 else ''}", file=sys.stderr)
+            return 1
+        print(f"  OK — every differing cell is under a sprite; the {total_tiles - len(covered)} "
+              f"cell(s) no sprite touches are pixel-identical to the machine's own picture. "
+              f"SENSITIVITY: exact outside the sprite boxes, blind inside them.")
+        return 0
+    print("  NOTE: no --oam given, so the sprite cells cannot be excluded and the checks below are "
+          "the coarse area/cluster bounds — see SENSITIVITY on the pass line.")
 
     # AREA FIRST, because it is the bound that a single big corruption cannot dodge. This check
     # used to fail only on cluster COUNT, and a mutation that offset every tile's graphics address
