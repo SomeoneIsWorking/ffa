@@ -70,6 +70,24 @@ The black tiles ($03 $0c $11 $12 $21 $22 $23 $2f $30 $3f $40..$42 $50 $51) were 
 left alone: rendered in the blackest town room, map $0e (4,6), they read as a flat dark void
 beyond the wall, which is what they are.
 
+## The cliff had no corners
+
+`$30 $32 $33 $40 $52 $53 $60 $61 $62 $63` — about 1900 cells — were `flat`, so a cliff plateau
+stopped dead at the last full-rock cell and the diagonal tiles beside it stayed on the ground. The
+mass had a straight edge wherever the map turns a corner, which is every corner it has.
+
+Three wedges, `cliff_nw` / `cliff_se` / `cliff_sw`, each **masked from `cliff.vxt` rather than
+re-carved** so a wedge butted against a full cliff cell continues the same broken crown with no
+seam. No `floor=`: half the cell IS the ground the cliff stands next to, so its own picture belongs
+underneath. Not a ramp — the collision data has no way up, and a slope would invent one.
+
+**The orientation was run against both classes, not reasoned about.** A wrong mask raises the
+GRASS half instead of the rock half, and because `paint=tile` colours each column from the pixel
+above it, that shows as green vertical faces standing out of the lawn. Deliberately flipping
+`cliff_sw` to the NE half and re-rendering map $00 (15,0) produced exactly that — 23629 of 691200
+pixels changed, green wedges along the bottom edge and bottom-left. The shipped orientation raises
+only grey. Restoring the file reproduced the pre-flip PNG to 0 differing pixels.
+
 ## What to take from this
 
 * **A `raise=` subset is a claim that the tile is an object ON a floor.** If the tile is a shaded

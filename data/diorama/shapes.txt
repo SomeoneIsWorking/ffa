@@ -167,16 +167,18 @@
 # Half-tile: the player walks on part of each of these, so none of them is a wall.
 00,01 $19 flat                          # rocky edge
 00,01 $1a flat                          # rocky edge
-00,01 $30 flat                          # slope
+00,01 $30 model model=cliff_se          # cliff corner — rock on the SE half, voxels/src/cliff_se.vxt
+00,01 $32 model model=cliff_sw          # cliff corner — rock on the SW half. $32/$33 had no outdoor
+00,01 $33 model model=cliff_sw          # line and fell through the `*` border block, as $51 did.
 00,01 $33 flat                          # slope
 00,01 $34 flat                          # slope
 00,01 $50 flat                          # bank
-00,01 $52 flat                          # bank
-00,01 $53 flat                          # bank
-00,01 $60 flat                          # shore
-00,01 $61 flat                          # shore
-00,01 $62 flat                          # shore
-00,01 $63 flat                          # shore
+00,01 $52 model model=cliff_nw          # cliff corner — rock on the NW half
+00,01 $53 model model=cliff_nw          # cliff corner — rock on the NW half
+00,01 $60 model model=cliff_se          # cliff corner — rock on the SE half
+00,01 $61 model model=cliff_sw          # cliff corner — rock on the SW half
+00,01 $62 model model=cliff_nw          # cliff corner — rock on the NW half
+00,01 $63 model model=cliff_nw          # cliff corner — rock on the NW half
 
 # Water. A surface, so it lies flat — the ROM blocks a walker here and passes a swimmer, which is
 # a fact about movement and not about height.
@@ -334,7 +336,7 @@
 00,01 $05 flat                         # walkable (1994 cells)
 00,01 $10 flat                         # water (140 cells)
 00,01 $15 flat                         # half-tile (37 cells)
-00,01 $40 flat                         # half-tile (350 cells)
+00,01 $40 model model=cliff_sw         # cliff corner — rock on the SW half (350 cells)
 07 $04 flat                         # walkable (4 cells)
 07 $05 flat                         # walkable (4 cells)
 07 $10 flat                         # walkable (1168 cells)
