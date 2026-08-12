@@ -157,7 +157,12 @@ bool CollisionCheck::install_oracle(gb::Machine& machine, const gb::SymbolTable&
             }
             const auto cls = world::land_class(pending_.attr);
             if ((pending_.mode & world::kModeMask) == 1) {
-                if (cls == world::LandClass::kHalfParity) ++tally_.exact_half_parity;
+                if (cls == world::LandClass::kHalfParity) {
+                    ++tally_.exact_half_parity;
+                    // Same discriminator the rule uses at $1a14: $20 clear means the $1a28 form.
+                    if ((pending_.attr & 0x0020) == 0) ++tally_.exact_parity_1a28;
+                    else ++tally_.exact_parity_1a20;
+                }
                 else if (cls == world::LandClass::kOpen) ++tally_.exact_open;
                 else ++tally_.exact_door;
             }
@@ -365,6 +370,14 @@ bool CollisionCheck::report() const {
                      "(door path unread). Land branches reached: {} open, {} half-tile, {} door.",
                      t.exact_calls, t.exact_agreed, t.exact_disagreed, t.exact_unanswerable,
                      t.exact_open, t.exact_half_parity, t.exact_door);
+    if (t.exact_half_parity > 0) {
+        lucent::info("probe",
+                     "    of those half-tile call(s): {} took $1a28 ((D & E) odd, attr $10 alone) "
+                     "and {} took $1a20 (((D+1) & E) odd, attr $20 alone). A ZERO on either side "
+                     "means that sub-branch is still covered by unit tests only, however large the "
+                     "total is.",
+                     t.exact_parity_1a28, t.exact_parity_1a20);
+    }
         // The door path gets its own line, with the declined count beside the answered one. A
         // "0 disagreements" that came from answering nothing is the failure mode this reports its
         // way out of.

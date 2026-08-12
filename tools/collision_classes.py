@@ -147,6 +147,12 @@ def half_tile_indices(rom, header):
     return land, water
 
 
+def attr_word(mts, index):
+    """The metatile's 16-bit attribute word — the thing checkTileCollision is handed."""
+    m = mts[index]
+    return m.attr_a | (m.attr_b << 8)
+
+
 def rooms_to_walk(rom, limit):
     """WHICH ROOMS place half-tile terrain — the coordinates you can actually steer to.
 
@@ -164,6 +170,7 @@ def rooms_to_walk(rom, limit):
         try:
             land, water = half_tile_indices(rom, h)
             rooms = ffa_rom.read_map_rooms(rom, h)
+            mts = ffa_rom.read_metatiles(rom, h)
         except Exception as exc:                                  # noqa: BLE001 — reported, below
             failed[f"map ${h.index:02x} header/metatiles: {exc}"] += 1
             continue
@@ -183,17 +190,37 @@ def rooms_to_walk(rom, limit):
                 decoded += 1
                 nl = sum(1 for c in cells if c in land)
                 nw = sum(1 for c in cells if c in water)
-                if nl or nw:
-                    hits.append((nl + nw, h.index, rx, ry, nl, nw))
+                # WHAT THE GAME ACTUALLY EVALUATES IS A PAIR, NOT A CELL. checkObjectTileCollisions
+                # ANDs metatile (d,e) with (d,e+1) at $18c7-$18d4 and only then branches, so a room
+                # ranked by how many half-tile METATILES it holds is ranked by a number the rule
+                # never sees. It matters: map $01 room (4,7) holds 6 half-tile metatiles and only 2
+                # positions where the AND is still half-tile, and map $00 room (11,9) holds 1 and
+                # ZERO — steering there could never have exercised the branch. Reported beside the
+                # cell count rather than instead of it, because the two disagreeing is the point.
+                pl, pw, spots = 0, 0, []
+                for r in range(8):
+                    for c in range(9):
+                        w = attr_word(mts, cells[r * 10 + c]) & attr_word(mts, cells[r * 10 + c + 1])
+                        if (w & 0x30) in (0x10, 0x20):
+                            pl += 1
+                            spots.append((c, r))
+                        if (w & 0xc0) in (0x40, 0x80):
+                            pw += 1
+                            spots.append((c, r))
+                if pl or pw:
+                    hits.append((pl + pw, h.index, rx, ry, nl, nw, pl, pw, spots))
 
-    hits.sort(reverse=True)
-    for n, m, rx, ry, nl, nw in hits[:limit]:
+    hits.sort(key=lambda t: (-t[0], t[1], t[2], t[3]))
+    for n, m, rx, ry, nl, nw, pl, pw, spots in hits[:limit]:
         parts = []
-        if nl:
-            parts.append(f"{nl} land")
-        if nw:
-            parts.append(f"{nw} water")
-        print(f"  map ${m:02x} room ({rx},{ry})  {n:3} half-tile cell(s) of 80  ({', '.join(parts)})")
+        if pl:
+            parts.append(f"{pl} land")
+        if pw:
+            parts.append(f"{pw} water")
+        where = " ".join(f"({a},{b})" for a, b in sorted(set(spots))[:8])
+        print(f"  map ${m:02x} room ({rx},{ry})  {n:3} PAIR position(s) the rule sees "
+              f"({', '.join(parts)}); {nl + nw} half-tile metatile(s) of 80")
+        print(f"      walk to metatile {where}{' ...' if len(set(spots)) > 8 else ''}")
     if len(hits) > limit:
         print(f"  ... and {len(hits) - limit} more (--rooms N to see them)")
 

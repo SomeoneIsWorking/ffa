@@ -82,6 +82,7 @@ struct Options {
     bool wander = false;
     bool explore = false;
     int wander_seed = 0;
+    bool exercise_parity = false;
     int stop_on_map = -1;   // --stop-on-map $xx: end the run the moment this map is DRAWABLE
     fs::path load_sav, save_sav, load_state, save_state;
     fs::path record, replay;
@@ -170,6 +171,9 @@ usage: ffa [options]
   --explore             drive the player from the WORLD, not a frame counter: reads the
                         room and the collision rule to pick a heading, and learns from
                         what actually moved. Presses buttons only.
+  --exercise-parity     with --explore: step ONTO half-tile terrain instead of refusing it.
+                        The planner's refusal is faithful but self-fulfilling — the game is never
+                        asked, so bank00:$1a0b has no real-play evidence. Off by default.
   --wander-seed <n>     vary the sweep. It varies --wander outright; for --explore
                         it reaches only the fallback taken when the planner finds
                         nothing reachable, so two seeds usually walk the same route
@@ -283,6 +287,7 @@ bool parse_args(int argc, char** argv, Options& o) {
         // Sets the seed for BOTH sweeps. It only switches --wander on when --explore has not been
         // asked for, so `--explore --wander-seed 2` means "explore, differently" rather than
         // "explore and random-walk at the same time".
+        else if (a == "--exercise-parity") { o.exercise_parity = true; }
         else if (a == "--wander-seed") {
             const char* v = next("--wander-seed"); if (!v) return false;
             o.wander_seed = std::atoi(v);
@@ -1427,6 +1432,7 @@ int main(int argc, char** argv) {
             return 1;
         }
         explorer.set_seed(static_cast<unsigned>(opts.wander_seed));
+        explorer.set_exercise_parity(opts.exercise_parity);
         if (!explorer.bind(&collision_rom, err)) {
             lucent::error("explore", "{}", err);
             return 1;

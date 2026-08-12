@@ -49,6 +49,8 @@ struct ExplorerStats {
     // 1345/1345), but a planner asks about positions the movement code may never produce — so if
     // this dominates, the planner's 8-pixel grid is the wrong node set, not the rule.
     mutable long blocked_half_parity = 0, blocked_solid = 0;
+    // Half-tile refusals overridden by --exercise-parity, i.e. steps taken FOR the evidence.
+    mutable long parity_entered = 0;
     // WHAT HAPPENS TO A PLAN. Five substantive changes to plan() produced bit-identical runs, so
     // the question stopped being "what does the planner choose" and became "does its answer reach
     // the buttons". Every heading plan() returns ends exactly one of these ways.
@@ -106,6 +108,20 @@ class Explorer {
     // the flag's help text promised they would differ.
     void set_seed(unsigned seed) { rng_ = 0x1234567u + seed * 2654435761u; }
 
+    // WALK ONTO HALF-TILE TERRAIN ON PURPOSE, to generate evidence the default route cannot.
+    //
+    // The planner refuses a half-tile cell outright, which matches the rule for the quadrant it
+    // asks about and creates a SELF-FULFILLING BLIND SPOT: the explorer never steps there, so the
+    // GAME never calls checkTileCollision on one, so the rule's second stage (bank00:$1a0b) has no
+    // real-play evidence -- and check-collision.sh has been asking for a fixture that exercises it
+    // since it was written. Measured on 8000 frames of dx.state: default 1562 exact call(s) with 0
+    // half-tile; with this on, 1696 call(s) with 149 half-tile, all agreeing.
+    //
+    // OFF by default, because the refusal is the faithful answer for a planner and this is a
+    // coverage mode, not a correction. Being optimistic here is safe in the way claim C030
+    // describes: the game rejects a step it does not like, and observation records the block.
+    void set_exercise_parity(bool on) { exercise_parity_ = on; }
+
     bool bind(const world::RomData* rom, std::string& error);
 
     // Call once per frame, before run_frame(). Sets or clears the d-pad.
@@ -162,6 +178,7 @@ class Explorer {
     // lets a boundary cell be judged by whether the terrain CONTINUES on the far side instead of
     // by where a doorway usually sits. It became possible only once RomData learned to decode room
     // grids; before that the planner could see nothing outside the room it was standing in.
+    bool exercise_parity_ = false;   // see set_exercise_parity
     mutable std::map<std::uint32_t, std::vector<std::uint8_t>> neighbour_cache_;
     // Is the metatile just across this boundary walkable? False when there is no such room, when
     // it does not decode, or when the far cell is solid.

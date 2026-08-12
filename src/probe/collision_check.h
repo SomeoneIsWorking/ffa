@@ -136,6 +136,12 @@ struct CollisionTally {
     long mode_calls_player[8] = {0, 0, 0, 0, 0, 0, 0, 0};
     int heur_false_open = 0, heur_false_shut = 0;   // said passable / said blocked, wrongly
     int exact_open = 0, exact_half_parity = 0, exact_door = 0;
+    // THE TWO PARITY SUB-BRANCHES, SPLIT. "149 half-tile calls" is an aggregate over $1a28
+    // ((D & E) odd, attr $10 alone) and $1a20 (((D+1) & E) odd, attr $20 alone), and if only one
+    // ever fired the other is still unit-tested only while the total implies otherwise — which is
+    // exactly the overstatement claim C045's falsifier names. Counted apart so the report cannot
+    // make that claim without the evidence.
+    int exact_parity_1a28 = 0, exact_parity_1a20 = 0;
     int exact_abandoned = 0;    // captured at $190f but no verdict site followed in that frame
 };
 

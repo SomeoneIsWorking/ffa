@@ -125,6 +125,8 @@ bool Explorer::can_step(const game::Snapshot& s, int bd, int be, int dir) const 
             ++stats_.rule_blocked;
             if (world::land_class(attr) == world::LandClass::kHalfParity) {
                 ++stats_.blocked_half_parity;
+                // See set_exercise_parity: stepping in is how the game gets asked at all.
+                if (exercise_parity_) { ++stats_.parity_entered; return true; }
             } else {
                 ++stats_.blocked_solid;
             }

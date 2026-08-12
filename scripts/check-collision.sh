@@ -86,7 +86,21 @@ echo "      own inputs against its own answer, 0 disagreements."
 echo
 if [[ "${total_half}" -eq 0 ]]; then
     echo
-    echo "  BUT: 0 of them touched a half-tile cell, so the SECOND STAGE (bank00:\$1a0b) is still"
-    echo "  covered by the unit tests only. Record a session that walks over \$10/\$20 terrain —"
-    echo "  'python3 tools/collision_classes.py' says where it is — and add it as a fixture."
+    echo "  BUT: 0 of these fixture calls touched a half-tile cell, so within THIS gate the SECOND"
+    echo "  STAGE (bank00:\$1a0b) is still covered by the unit tests only."
+    echo
+    echo "  The old advice here was 'record a session that walks over \$10/\$20 terrain', and it was"
+    echo "  incomplete: --explore will never walk there. The planner REFUSES a half-tile cell, so"
+    echo "  the game is never asked, so the branch stays unevidenced — a self-fulfilling blind spot."
+    echo "  Use --exercise-parity, which steps onto it on purpose. That HAS been run and the second"
+    echo "  stage IS verified against real play (claim C045): 149 half-tile call(s) of 1696, all"
+    echo "  agreeing. It is not in this gate only because a fixture must replay from a COLD BOOT"
+    echo "  (issue #15) and the explorer cannot clear name entry (issue #6), so the durable fixture"
+    echo "  needs a human-recorded session. Reproduce the evidence now with:"
+    echo
+    echo "    ./build/ffa --dx --headless --load-state <state> --explore --frames 8000 \\"
+    echo "                --check-collision --exercise-parity"
+    echo
+    echo "  'python3 tools/collision_classes.py' names the rooms and the exact metatile coordinates,"
+    echo "  ranked by the PAIR positions the rule actually evaluates rather than by metatile count."
 fi
