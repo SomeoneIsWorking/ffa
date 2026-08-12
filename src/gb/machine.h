@@ -141,6 +141,20 @@ class Machine {
     // than leaving a half-run routine and reporting success.
     bool call_guest(std::uint16_t addr, const Registers& in, int max_frames, std::string& error);
 
+    // As call_guest, but stepping INSTRUCTIONS instead of frames, with interrupts masked for the
+    // duration. Needed to chain several calls: frame granularity leaves the rest of a frame
+    // running after the routine rets, and this game's main loop runs FROM the VBlank handler, so
+    // an interrupt taken mid-call buries the call's stack frame under a loop that never rets.
+    //
+    // It waits for the CPU to be AWAKE before taking it over. The game spends most of a frame
+    // halted waiting for VBlank, SameBoy's halted flag is not something set_registers() clears
+    // (that needs GB_INTERNAL, which this port does not take), and a halted CPU with interrupts
+    // masked never executes again.
+    //
+    // Kept separate from call_guest rather than replacing it: call_guest is the mechanism the
+    // verified --goto result rests on, and this one is still being brought up (issue #53).
+    bool call_guest_stepped(std::uint16_t addr, const Registers& in, std::string& error);
+
     // Called before every instruction, with the guest PC and the opcode ALREADY FETCHED. The
     // interpreter runs that opcode as soon as the hook returns — the hook cannot cancel it — so a
     // native routine that replaces a body must also arrange for the fetched opcode to be harmless.

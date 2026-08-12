@@ -59,11 +59,32 @@ SameBoy's `halted` flag (it needs `GB_INTERNAL`, which this port deliberately do
 a halted CPU with `IE = 0` never executes again — 2.4 million steps with the PC pinned at `$1fd6`.
 Stepping with interrupts on until the PC moves, and only then masking, gets steps 0-3 through.
 
-**Where it stops.** Step 4, `loadMapInstantFinalSetup`, leaves the CPU wedged with the PC in WRAM
-at `$cf5e`. Not diagnosed. Note that step 4 takes `BC` = the PLAYER'S TILE, not the map and room —
-the script opcode's operands are four bytes, `map, room, playerY, playerX`, and each step re-reads
-`BC` from a script pointer that `drawRoomFromMap` advances by two. Driving the steps individually
-means supplying that by hand, and the wedge may well be a consequence of getting it wrong.
+**4. The steps do not all want the same treatment.** `drawRoomFromMap` kicks off VRAM copies and
+only works with interrupts LIVE (the frame-based call). The short bookkeeping steps only work with
+them masked. Mixing the two — frame-based for `drawRoomFromMap`, stepped for the rest — is what
+finally got steps 0-3 through cleanly.
+
+**5. `DE` was NOT the cause, and the four-operand reading is confirmed.** The script engine writes
+`HL` back to `wScriptPointerLow`/`High` after every opcode (`bank00.asm` `.ret_by_push`, `$3274`),
+so `drawRoomFromMap`'s closing `inc HL; inc HL` really does advance the pointer: the opcode's
+operands are four bytes, `map, room, playerY, playerX`, and step 4 really does get the player tile
+in `BC`. Setting `DE` to the live script pointer for every step changed nothing.
+
+**Where it stops, and why the approach is wrong.** Step 4, `loadMapInstantFinalSetup`, returns into
+`MainLoop` (`$1fd5`, `halt`) instead of to the sentinel — the stack comes out UNBALANCED. Its body
+branches on `checkForFollower` and `checkForMovingObjects` and those paths pop differently; entered
+synthetically, the game state those branches read is not what the real sequence would have set up.
+
+So calling the six steps by hand is the wrong shape of solution, and no amount of register fixing
+will make it right. **The next attempt should drive the game's OWN script engine**: point
+`wScriptPointerLow`/`High` at four bytes under our control, set the current opcode to
+load-room-instant, and let the engine dispatch the sequence frame by frame. Then every step runs in
+its natural context, with the stack, `HL`, `DE` and the game state the ROM expects — and nothing
+here has to guess at any of them.
+
+`--goto-full` is committed as an opt-in flag in exactly this unfinished state, so the next session
+starts from the failure rather than from scratch. Plain `--goto` is untouched and still reproduces
+map $09 (4,2) at 32/32.
 
 `--goto` therefore still runs the single step that lands the room. **So this issue remains
 unresolved in the same way it was: the mismatch is real, and whether it is the ROM or the warp is
