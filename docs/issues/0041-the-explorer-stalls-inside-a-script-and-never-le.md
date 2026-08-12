@@ -138,3 +138,41 @@ Where to look next, in order:
      An exit outside that band can never become a goal.
   3. Some exits may need something the explorer cannot do (an item, a pit it keeps falling into —
      "AAAA fell.." was the dialog it sat in).
+
+### Note (2026-08-12)
+TWO FINDINGS, and the second one only became visible because of the first.
+
+1. `heading_` WAS BEING DESTROYED AT EXACTLY THE MOMENT IT MATTERED. The frozen branch cleared it,
+   and a room transition runs with wMainGameState non-zero — so by the time the room register
+   changed, the explorer no longer knew which way it had gone. Everything gated on that was dead:
+   `came_from_`, the real-exit scoring, and the new per-side audit. "REAL EXITS the game itself
+   performed: 0" was printed on EVERY run of this session and every earlier one, and read as a
+   fact about the run rather than about the instrument. heading_ is a PLAN, not an input; it is
+   kept now, and the same 40000 frames report 24 real exits, of which the door path allows 23 and
+   the doorway heuristic 23. That is the first time either rule has been scored against exits the
+   game actually performed.
+
+2. THE CONFINEMENT IS THE PLANNER, NOT THE RULE, and the sides are now named. The report lists,
+   per room, which sides the collision rule permits an outward step on and which sides a
+   transition was actually seen through:
+
+       map $00 room ( 6, 5)  rule opens E - N S   used E - - -   OPEN BUT NEVER TAKEN: N S
+       map $00 room ( 7, 5)  rule opens E W N S   used E W - -   OPEN BUT NEVER TAKEN: N S
+       map $00 room (11, 9)  rule opens E W N -   used - - N -   OPEN BUT NEVER TAKEN: E W
+
+   Six sides the rule opens and the planner never used. The aggregate edge audit could never show
+   this — 2872 permitted outward steps across 87 room-entries sounds like plenty and is perfectly
+   compatible with being stuck in six rooms, because a room can have three open sides that all
+   lead back and one that is the way on.
+
+NEXT: take one of those rooms and one of those sides — (7,5) south is the obvious first — and find
+out why plan() never aims there. Candidates: BFS cannot reach the ring cell because the interior
+between is called solid; `learned_blocked` accumulated an entry for it; or the goal is chosen and
+the walk there fails. All three are observable from a single room with --trace on plan().
+
+CAVEAT recorded in the tool's own output: `map $00 room (0,0)` with all four sides open and no
+transitions is a register artefact, not a room. bank00:$2b59 zeroes wRoomX and wRoomY during a map
+load and $273f/$2743 write the new values after, so a sample landing between them reads (0,0).
+Measured with --watch. A two-consecutive-samples guard was tried and did NOT remove it (the window
+is longer than one frame) and it cut room changes 47 -> 28 by skipping a frame per transition, so
+it was reverted rather than kept for a rationale that turned out to be wrong.

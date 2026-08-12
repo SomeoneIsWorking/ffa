@@ -20,6 +20,7 @@
 
 #include <array>
 #include <cstdint>
+#include <map>
 #include <set>
 #include <string>
 
@@ -43,6 +44,18 @@ struct ExplorerStats {
     // in the overworld leaves the player object standing in the room, so "is the slot in use"
     // answers yes all the way through it.
     int skip_frozen = 0;
+    // PER ROOM, WHICH SIDES ARE SEALED. The aggregate edge audit says the rule allows 2872 outward
+    // steps across 87 room-entries, which sounds like plenty and is compatible with the explorer
+    // being confined to six rooms — because a room can have three open sides that all lead back
+    // where it came from and one sealed side that is the way on. This records, per distinct room,
+    // which of the four sides the rule permits NO outward step on, and which sides a transition
+    // was actually observed through. The difference between those two is the list of places to
+    // look, which is what issue #41 needs and what a total could never give.
+    struct RoomSides {
+        std::uint8_t rule_open = 0;   // bit per dir: 0 east, 1 west, 2 north, 3 south
+        std::uint8_t used = 0;        // sides a room change was actually observed through
+    };
+    std::map<std::uint32_t, RoomSides> sides;
     // WHICH state held it, by value. "72% frozen" is not actionable; "$10 for 4200 of those
     // frames" names a script, and $11/$0f name the menu. Sized 256 because the field is one byte
     // and a value nobody predicted is exactly what this is for.

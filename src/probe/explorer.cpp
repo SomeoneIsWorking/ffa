@@ -203,8 +203,10 @@ void Explorer::audit_edges(const game::Snapshot& s) {
                                  static_cast<std::uint8_t>(ee));
             };
             const auto mode = s.player_entity().collision;
-            if (world::tile_collision(mode, attr, d, e, &door) != world::Passability::kBlocked)
+            if (world::tile_collision(mode, attr, d, e, &door) != world::Passability::kBlocked) {
                 ++real_open;
+                stats_.sides[room_key(s.room)].rule_open |= static_cast<std::uint8_t>(1u << dir);
+            }
 
             // The heuristic, evaluated on the same cell so the two are comparable.
             if (world::tile_collision(mode, attr, d, e) == world::Passability::kDoorDependent) {
@@ -420,7 +422,11 @@ void Explorer::step(gb::Machine& machine, const game::Snapshot& s) {
     if (s.main_state != 0x00) {
         ++stats_.skip_frozen;
         ++stats_.frozen_by_state[s.main_state];
-        heading_ = Dir::kNone;
+        // heading_ is KEPT. It is a plan, not an input, and a room transition runs with
+        // wMainGameState non-zero — so clearing it here threw away the one thing that says which
+        // way the room was left. That is why "REAL EXITS the game itself performed" was 0 on every
+        // run: the scoring, the came_from_ memory and the per-side audit are all gated on knowing
+        // the heading at the moment the room register changes, and it was always None by then.
         // still_ must NOT climb here. It measures "the player will not move", and a frozen game is
         // not evidence about the terrain — letting it climb is how a dialog teaches the explorer
         // that the tile it is standing on is a dead end.
@@ -458,6 +464,11 @@ void Explorer::step(gb::Machine& machine, const game::Snapshot& s) {
         // The cell and heading the player was on when the room changed IS a real exit. Score both
         // rules against it before the coordinates are overwritten.
         if (last_room_ != 0xFFFFFFFF && heading_ != Dir::kNone) score_real_exit(prev_snapshot_);
+        // The side we LEFT the previous room through. Recorded against that room, not this one.
+        if (last_room_ != 0xFFFFFFFF && heading_ != Dir::kNone) {
+            stats_.sides[last_room_].used |=
+                static_cast<std::uint8_t>(1u << static_cast<int>(heading_));
+        }
         audit_edges(s);
         last_room_ = rk;
         // Remember which way we would have to go to undo the transition we just made.
@@ -542,6 +553,33 @@ void Explorer::report() const {
                      "not being allowed to move, so its room coverage says more about what held "
                      "the game than about the map",
                      t.skip_frozen, t.frames);
+    }
+    if (!t.sides.empty()) {
+        static constexpr const char* kDir[4] = {"E", "W", "N", "S"};
+        lucent::info("explore",
+                     "WHERE IT DID NOT GO, per room — sides the rule permits an outward step on, "
+                     "and sides a transition was actually seen through. A side the rule opens that "
+                     "was never used is a lead; a side the rule seals on every cell is either real "
+                     "terrain or the heuristic being wrong, and issue #41 is about telling those "
+                     "apart. A row with all four sides open and no transitions is probably not a "
+                     "room at all: bank00:$2b59 ZEROES wRoomX and wRoomY during a map load and "
+                     "$273f/$2743 write the new ones after, so a sample landing between them reads "
+                     "(0,0). Measured with --watch wRoomX --watch wRoomY; left visible rather than "
+                     "filtered, because a filter would also hide a genuine visit to (0,0).");
+        for (const auto& [key, v] : t.sides) {
+            lucent::Line line;
+            line.add("    map ${:02x} room ({:2},{:2})  rule opens", (key >> 16) & 0xFF,
+                     (key >> 8) & 0xFF, key & 0xFF);
+            for (int d = 0; d < 4; ++d) line.add(" {}", (v.rule_open >> d) & 1 ? kDir[d] : "-");
+            line.add("   used");
+            for (int d = 0; d < 4; ++d) line.add(" {}", (v.used >> d) & 1 ? kDir[d] : "-");
+            const std::uint8_t untried = static_cast<std::uint8_t>(v.rule_open & ~v.used);
+            if (untried) {
+                line.add("   OPEN BUT NEVER TAKEN:");
+                for (int d = 0; d < 4; ++d) if ((untried >> d) & 1) line.add(" {}", kDir[d]);
+            }
+            line.flush(lucent::Level::Info, "explore");
+        }
     }
     const long asked = t.rule_passable + t.rule_blocked + t.rule_declined;
     lucent::info("explore",
