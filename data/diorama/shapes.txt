@@ -648,3 +648,19 @@
 0e,0f $0d flat                           # one flat colour, nothing to stand up
 0e,0f $43 flat                           # dense foliage, walkable
 0e,0f $0b flat                           # the same growth in browns
+
+# ── caves wall edges: a "room conflict" that inspection dissolves ──────────────────────────────
+# $20, $30 and $25 are the top and bottom edges of a cave wall — the upper (or lower) half of the
+# cell is rock, the rest is floor. tile_look flags them as disagreeing across 24-27 rooms, and
+# choosing the majority mask was measured at raising 23-24% of the cell as floor in the minority.
+#
+# The PICTURE says the flag is a false alarm. Index 2 is part of the rock mass: it is contiguous
+# with indices 0 and 3 and forms the wall face, while the floor is a clean separate region drawn in
+# index 1. In 7 of the 27 rooms the palette merely gives index 2 the same RGB as the floor. That is
+# colour ALIASING, not two things being the same thing — and colour equality is all the derivation
+# can see, which is exactly its blind spot (issue #49).
+#
+# So the majority mask is right for the right reason, not by vote.
+08,09,0a,0b,0c,0d $20 voxel h=1.15 raise=0,2,3   # cave wall, top edge; floor is index 1
+08,09,0a,0b,0c,0d $30 voxel h=1.15 raise=0,2,3   # cave wall, bottom edge; floor is index 1
+08,09,0a,0b,0c,0d $25 voxel h=1.15 raise=0,2,3   # cave wall edge; floor is index 1

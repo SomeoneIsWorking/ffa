@@ -42,3 +42,23 @@ Bulk-apply `raise=0,1,2,3` because it is 54 of 64 existing lines. It is a majori
 other 10 leave the floor flat, and applying the majority would put a solid block of bush-plus-grass
 where a bush on grass belongs, in ~16% of cases, indistinguishable in the file from an authored
 decision.
+
+### Note (2026-08-12)
+THIRD SHORTCUT TRIED AND FAILED, 2026-08-12 — a shape discriminator, not a colour one.
+
+Idea: an OBJECT on a walkable tile should be one compact blob of non-ground pixels, while a
+SURFACE (grass, paving, ripples) should be dispersed texture. Measured as the largest 4-connected
+run of non-ground pixels, as a percentage of the cell, and CALIBRATED AGAINST BOTH CLASSES BEFORE
+USE — which is the only reason it did not get used:
+
+    known OBJECTS (authored to stand)      indoor $0d 62%   caves $44 81%
+    known SURFACES (authored flat)         outdoor $24 13%  town $18 42%
+                                           outdoor $0b 84%  town $7f 86%
+
+It is wrong in both directions. 'Leafy ground' scores higher than either object. Dense foliage is
+one connected blob covering most of the cell and is still a surface you walk on.
+
+So all three shortcuts are dead: floor-colour matching (28%), the stricter per-index version (37%),
+and now shape compactness. What distinguishes a walkable object from a walkable surface is what the
+picture DEPICTS, and nothing measurable stands in for it. The remaining ~65 clean walkable tiles
+need eyes, roughly six per pass with tools/extract/tile_look.py.
