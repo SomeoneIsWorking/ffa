@@ -652,6 +652,12 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
   AND MODE 5 DOES NOT NEED A BOAT, correcting an assumption I recorded earlier: two NPCs carry the
   water mode, so spawning either exercises the water branch that has never had a real call.
 
+  DO NOT READ THIS AS 'MODES 4 AND 6 ARE UNREACHABLE'. Mode 2 also has zero NPCs and no static
+  caller, and it was OBSERVED 56 times in a 30000-frame run, verified. So the dynamic paths
+  provably emit modes that appear in no table — mode 2 is the counterexample sitting in the same
+  data. The status of 4 and 6 is NO SOURCE FOUND YET, narrowed to two routines. The projectile
+  path's C arrives via `pop BC` at 09:$4268, so it needs one more hop to its own caller.
+
   METHOD WARNING, because it nearly went wrong: reading the table unbounded to the end of the bank
   shows ALL EIGHT modes and would have 'proved' modes 4 and 6 are used. The first mode-4 and mode-6
   bytes sit at records #197 and #199 — immediately past the 191-record boundary. The whole result
