@@ -14,6 +14,7 @@ agrees with the game.
 THE MECHANISM, reverse engineered from three DX banks (found by watching the address each stage
 writes, read with `FFA_BANK=<n> FFA_IMAGE=dx scripts/ghidra-decomp.sh`):
 
+    scene_id   = (roomX << 4) | roomY                                  // the room, in hex
     page       = image[ bank $11 ][ (((map & $7f) + $41) << 8 | scene_id) - $4000 ]   // = [$DC00]
     attr(cell) = image[ bank $12 ][ ((page + $41) << 8 | [$DA00 + tile(cell)]) - $4000 ]
 
@@ -27,10 +28,13 @@ So a cell's palette is a function of its TILE INDEX alone within a scene, throug
     $DA00 + tile   a 256-byte WRAM table, tile -> an offset within a page
     [$DC00] + $41  the page, i.e. which of bank $12's tables this scene uses
 
-WHAT IT DOES NOT ANSWER. The $DA00 table and the scene id are still LIVE state: $DA00 is filled by
-bank $13 at $4009 and the scene id is whatever pushed the MRU list. So this moves the dependency
-from "the tilemap the PPU drew" to "one table and one byte the loader produced" — most of the way,
-not all of it. Deriving the scene id from (map, room) is what would remove the visit entirely.
+WHAT IS STILL LIVE: THE $DA00 TABLE, AND ONLY THAT. The scene id turned out to be the room number
+written as two nibbles — room (7,5) is id $75, room (11,9) is $b9 — so it comes out of
+wRoomX/wRoomY and needs nothing observed. $DA00 does not: bank $13 at $4009 fills it one entry at
+a time as tiles are uploaded, `[$DA00 + vram_slot] = class`, so it is indexed by WHERE a tile
+landed in VRAM rather than by which tile it is. Searching the image for its 256 live bytes finds
+them NOWHERE, on all three scenes — it is built, not copied. Deriving it means modelling the tile
+loader's source-tile-to-VRAM-slot mapping, which is the remaining step.
 
 WHAT IT STRUCTURALLY CANNOT SEE. Only the 20x16 tiles of the ROOM, taken from the scroll position.
 Outside that the window/HUD is drawn by the same routine's other branch, which fixes the attribute
@@ -84,6 +88,13 @@ def page_from_rom(image: bytes, map_id: int, scene_id: int):
     return image[off] if off < len(image) else None
 
 
+def scene_id_from_room(room_x: int, room_y: int) -> int:
+    """The room number as two nibbles. Measured on three scenes across two maps: (10,9) -> $a9,
+    (6,5) -> $65, (1,1) -> $11. It also says a map can hold at most 16x16 rooms, which is a
+    prediction this will fail on if it is wrong."""
+    return ((room_x & 0x0F) << 4) | (room_y & 0x0F)
+
+
 def compare(image: bytes, vram: bytes, wram: bytes, scx: int, scy: int, svbk: int = 1):
     """Returns (hits, total, misses) over the ROOM's cells only."""
     if len(vram) < 0x4000:
@@ -95,7 +106,11 @@ def compare(image: bytes, vram: bytes, wram: bytes, scx: int, scy: int, svbk: in
     # The same number, derived rather than read: bank $11's table for this map, indexed by the
     # scene id at the front of the MRU list. Reported beside the live value so a divergence shows
     # up as a divergence instead of being hidden by using the live one for everything.
-    derived = page_from_rom(image, wram[SCENE - 0xC000], wram[SCENE + 1 - 0xC000])
+    # The scene id from wRoomX/wRoomY rather than from $C401, so the whole chain down to the room
+    # coordinates is exercised. If the nibble rule is wrong this diverges instead of agreeing by
+    # construction, which reading $C401 would guarantee.
+    from_room = scene_id_from_room(wram[0x3F6], wram[0x3F7])
+    derived = page_from_rom(image, wram[0x3F5], from_room)
     tx0, ty0 = scx // 8, scy // 8
     hits, misses = 0, []
     for y in range(ROOM_H):
