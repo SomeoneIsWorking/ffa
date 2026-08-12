@@ -142,10 +142,15 @@ usage: ffa [options]
   --weave-out <path>    where --weave writes its plan
   --probe-collision <p> log the player's room + tile position every settled frame,
                         for testing the collision rule against thousands of samples
-  --trace <sym|$hex>    log the guest's registers every time execution reaches this
+  --trace <sym|$hex|BB:$hex>
+                        log the guest's registers every time execution reaches this
                         address. Read-only: it cannot change the run. Repeatable.
                         Lines are capped by NOVELTY — the first --trace-limit hits
                         plus every hit whose registers differ from the last shown.
+                        BB:$hex pins it to ROM bank BB — an address in $4000-$7fff
+                        exists in every bank, and in the DX image most hits on an
+                        unqualified one are a different routine that shares the
+                        offset.
   --trace-limit <n>     how many non-novel lines per trace point (default 8)
   --watch <sym|$hex>    report every CHANGE to this guest address and the PC that
                         made it. Answers "who wrote this byte", which tracing

@@ -115,3 +115,25 @@ recording (slot, class) together with the loader's source pointer from the regis
 the class against a per-tileset table beside the graphics in ROM.
 
 Tracked from here as re-frontier step `dx-attributes`.
+
+### Note (2026-08-12)
+$DA00 is allocated PER ROOM, not per map, so it cannot be extracted once per tileset.
+
+Measured across three dumps: two rooms of map $00 differ in 83 of 256 entries; map $00 vs map $07
+differ in 87. (Some of that is stale entries for slots the room does not use, but the used slots
+differ too — the two map $00 rooms use different tiles.)
+
+With --trace bank-qualified, the writer in DX bank $13 at $4009 is isolated and shows the shape:
+
+    #1  A=$aa C=$a6  HL=$daaa  D=0 E=$14
+    #2  A=$ab C=$a7  HL=$daab  D=0 E=$14
+    #3  A=$ac C=$a8  HL=$daac  D=1 E=$14
+    #4  A=$ad C=$a9  HL=$daad  D=1 E=$14
+
+`[$DA00 + A] = C`, A being the VRAM tile slot and C a class id, walked in groups that line up with
+a metatile's four tiles while D counts up. So the DX patch records a class as each tile is uploaded
+and the VRAM slot is whatever the loader happened to assign.
+
+CONSEQUENCE FOR THE PORT: deriving $DA00 needs the tile loader modelled — which tiles a room
+uploads and to which slots — not a table lookup. That is `gfx-extract` / `room-overlays` territory
+rather than a DX-patch question, and it is the honest boundary of the dx-attributes step.

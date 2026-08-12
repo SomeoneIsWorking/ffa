@@ -33,9 +33,29 @@ bool TracePoints::bind(const std::vector<std::string>& specs, const gb::SymbolTa
         State st;
         st.pt.label = spec;
         std::uint16_t addr = 0;
-        if (parse_hex(spec, addr)) {
+        std::string_view body(spec);
+        if (const auto colon = body.find(':'); colon != std::string_view::npos) {
+            // The bank half is bare hex — `13:$4009`, the way the disassembly and the trace
+            // output both write it. parse_hex demands a $ because a bare word there would be a
+            // symbol; here there is no such ambiguity, so the sigil is optional.
+            std::uint16_t bank = 0;
+            std::string_view bank_text = body.substr(0, colon);
+            if (!bank_text.empty() && bank_text.front() == '$') bank_text.remove_prefix(1);
+            const auto* bend = bank_text.data() + bank_text.size();
+            unsigned bval = 0;
+            const auto bres = std::from_chars(bank_text.data(), bend, bval, 16);
+            if (bank_text.empty() || bres.ec != std::errc{} || bres.ptr != bend || bval > 0x1FF) {
+                error = std::format("--trace: '{}' looks bank-qualified but '{}' is not a hex "
+                                    "bank number", spec, body.substr(0, colon));
+                return false;
+            }
+            bank = static_cast<std::uint16_t>(bval);
+            st.pt.bank = static_cast<int>(bank);
+            body = body.substr(colon + 1);
+        }
+        if (parse_hex(body, addr)) {
             st.pt.addr = addr;
-        } else if (const auto found = syms.address_of(spec)) {
+        } else if (const auto found = syms.address_of(std::string(body))) {
             st.pt.addr = *found;
         } else {
             error = std::format(
@@ -112,6 +132,10 @@ void TracePoints::install(gb::Machine& machine) {
     machine.on_execute([this, &machine](std::uint16_t pc, std::uint8_t opcode) {
         for (auto& st : points_) {
             if (st.pt.addr != pc) continue;
+            if (st.pt.bank >= 0 && bank_of(machine, pc) != st.pt.bank) {
+                ++st.pt.hits_other_bank;
+                continue;
+            }
             ++st.pt.hits;
             const auto r = machine.registers();
             // Novelty, not a flat cap: print the first `limit_`, and after that only when the
@@ -152,13 +176,30 @@ void TracePoints::report() const {
         if (st.pt.hits == 0) {
             // A point that never fired is the most misreadable result this tool can produce, so it
             // is an explicit line rather than an absence.
-            lucent::warn("trace",
-                         "{} @${:04x}: NEVER REACHED in this run — this says nothing about the "
-                         "address being wrong or right, only that the replay did not get there",
-                         st.pt.label, st.pt.addr);
+            if (st.pt.hits_other_bank > 0) {
+                // The difference between "the code never ran" and "the code never ran IN THAT
+                // BANK, but the address was reached this many times elsewhere" is the whole
+                // reason bank qualification exists. Saying only the first would send the reader
+                // looking for a wrong address.
+                lucent::warn("trace",
+                             "{} @${:04x}: never reached IN BANK ${:02x} — but the address was "
+                             "executed {} time(s) in other banks, so the address is live and the "
+                             "BANK is what did not come up",
+                             st.pt.label, st.pt.addr, st.pt.bank, st.pt.hits_other_bank);
+            } else {
+                lucent::warn("trace",
+                             "{} @${:04x}: NEVER REACHED in this run — this says nothing about "
+                             "the address being wrong or right, only that the replay did not get "
+                             "there",
+                             st.pt.label, st.pt.addr);
+            }
         } else {
-            lucent::info("trace", "{} @${:04x}: {} hit(s), {} line(s) shown", st.pt.label,
-                         st.pt.addr, st.pt.hits, st.printed);
+            lucent::info("trace", "{} @${:04x}: {} hit(s){}, {} line(s) shown", st.pt.label,
+                         st.pt.addr, st.pt.hits,
+                         st.pt.hits_other_bank > 0
+                             ? std::format(" (+{} in other banks, excluded)", st.pt.hits_other_bank)
+                             : std::string{},
+                         st.printed);
         }
     }
 }

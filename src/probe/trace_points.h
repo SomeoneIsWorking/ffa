@@ -28,13 +28,21 @@ namespace ffa::probe {
 
 struct TracePoint {
     std::uint16_t addr = 0;
+    // WHICH BANK, or -1 for "any". A 16-bit address in the $4000-$7FFF window exists in every
+    // bank, so an unqualified point in the 64-bank DX image fires mostly in routines that merely
+    // share the offset: tracing $4009 to find the DX tile-class writer in bank $13 returned a
+    // steady stream of hits from banks $14 and $0f and none from $13. Unqualified stays the
+    // default because bank 0 code and the base image do not need it.
+    int bank = -1;
     std::string label;          // the symbol or literal the user asked for
     std::uint64_t hits = 0;
+    std::uint64_t hits_other_bank = 0;   // matched the address in a bank the user excluded
 };
 
 class TracePoints {
  public:
-    // Each spec is `SYMBOL` or `$HEX`. A symbol that does not resolve is a hard failure naming it:
+    // Each spec is `SYMBOL`, `$HEX`, or `BB:$HEX` / `BB:HEX` to pin it to ROM bank BB (hex).
+    // A symbol that does not resolve is a hard failure naming it:
     // a trace point silently bound to nothing reports "never hit", which reads as a fact about the
     // game rather than a typo.
     bool bind(const std::vector<std::string>& specs, const gb::SymbolTable& syms,
