@@ -602,9 +602,28 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
   342/342 verified of seen, 0 dropped. An 8000-frame explore: mode 1 2537/2537, mode 2 8/8, mode 3
   18/18, 0 dropped. Zero disagreements anywhere. Claim C046.
 
-  STILL UNEVIDENCED: modes 4, 5, 6 and 7, which no run reaches at all (5 is water, which a land
-  player cannot enter). The probe prints CALLED-BUT-NEVER-VERIFIED and DROPPED counts every run, so
-  a ninth consumer site or a pairing break announces itself instead of hiding as a missing mode.
+  STILL UNEVIDENCED: modes 4, 5, 6 and 7. The probe prints CALLED-BUT-NEVER-VERIFIED and DROPPED
+  counts every run, so a ninth consumer site or a pairing break announces itself instead of hiding
+  as a missing mode.
+
+  MEASURED 2026-08-12 rather than assumed: a LONGER RUN DOES NOT HELP. 30000 frames from dx.state
+  with --exercise-parity reaches 8490 calls and still only modes 1 (8416), 2 (56) and 3 (18), all
+  verified, nothing dropped. The missing modes are tied to object types the explorer never causes
+  to exist, not to a sample size.
+
+  WHERE THE ANSWER LIVES, located so the next attempt does not start from a question. The movement
+  mode is the low 3 bits of the object's collision byte, which getObjectCollisionFlags (00:$0c6d)
+  reads from wObjectRuntimeData[slot * 16 + 2] — RUNTIME WRAM, so it is written at spawn, not read
+  from a table the extractor can walk. Watching that byte names the two writers:
+
+      00:$0a97  spawn        slot 0 <- $40   (mode 0; note $40 & $f0 == $40 is exactly the
+                                              projectile branch condition at $18e1)
+      00:$0c97  per-object   slot 4 <- $c1 / $c9 toggling (the player, mode 1)
+
+  So the static question 'does any object in this ROM have mode 4, 6 or 7' reduces to enumerating
+  what feeds $0a97. If nothing does, those branches are dead code in this ROM and the gap closes as
+  UNREACHABLE with evidence rather than staying open forever. Mode 5 is water and needs a boat
+  regardless.
 
   CAUTION, recorded as issue #46: the first widening produced 98 mode-1 'disagreements' and two
   newly-'verified' modes, ALL of them mispairings — an object's call scored against a different
