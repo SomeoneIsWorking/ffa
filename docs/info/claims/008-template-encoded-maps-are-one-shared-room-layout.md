@@ -6,7 +6,7 @@ created: 2026-08-06
 tags: extraction,maps
 depends: tools/extract/ffa_rom.py#decode_template_room
 reconfirmed: 2026-08-12
-verified_at: 2026-08-12 08:18:05
+verified_at: 2026-08-12 08:39:46
 ---
 
 ## Claim
@@ -28,3 +28,7 @@ RE-VERIFIED 2026-08-12: ./scripts/check-extract.sh green. NOTE THE LIMIT HONESTL
 ## Re-confirmed 2026-08-12
 
 GREATLY WIDENED 2026-08-12. The original evidence was three harvested rooms on maps $02/$03/$04 (template alone 59/80, with overrides 74/80). tools/extract/check_harvest_grids.py now scores the decoder against the 80 metatile indices the GAME loaded on EVERY harvested room-visit: template-encoded maps come to 2074/2080 cells across five maps ($02 320/320, $03 240/240, $04 476/480, $06 158/160, $0d 880/880). The whole corpus, both encodings, is 15629/15680 over 196 room-visits, 52 distinct rooms, 10 maps, 0 unparsable lines. The only template failures are FOUR cells: the south door pair $42/$43 where the game has $52/$53 in map $04 room (4,0) and map $06 room (3,1) — that is issue #43 and nothing else. So the format described here holds on every template room real play has reached, with one known door-value exception.
+
+## Re-confirmed 2026-08-12
+
+RE-VERIFIED 2026-08-12 after decode_template_room gained the entry_dir parameter (claim C047). check_harvest_grids.py now scores TEMPLATE-encoded maps at 2080/2080 cells across five maps — $02 320/320, $03 240/240, $04 480/480, $06 160/160, $0d 880/880 — with the two formerly-failing rooms reported as explained at entry_dir $4 rather than as divergences. Whole corpus both encodings 15635/15680 over 196 room-visits, 52 distinct rooms, 10 maps, 0 unparsable lines. The format described by this claim now has NO unexplained failure in the corpus.

@@ -5,6 +5,8 @@ status: holds
 created: 2026-08-11
 tags: dx,maps,authoring
 depends: tools/coverage.py, tools/extract/ffa_rom.py#decode_template_room
+reconfirmed: 2026-08-12
+verified_at: 2026-08-12 08:39:46
 ---
 
 ## Claim
@@ -18,3 +20,7 @@ tools/coverage.py decodes every harvested room from the BASE ROM and compares it
 ## What would falsify it
 
 a harvested DX room whose 80 indices differ from the base ROM decode in a cell that is not an overlay cell — tools/coverage.py --check reports exactly this, so walking new rooms on DX keeps testing it
+
+## Re-confirmed 2026-08-12
+
+RE-VERIFIED 2026-08-12. tools/coverage.py had to be repaired first — it crashed with a ValueError on harvest rows carrying 'tiles | colours' with no palette column, so this claim's gate could not run at all; the parser now tells the two shapes apart by token shape rather than position. With it running: 9 of 10 room(s) walked on BOTH images loaded identical metatile indices, and 58 of 62 rooms agree with the ROM exactly. All 4 exceptions are understood and none contradicts this claim: map $04 (4,0) and map $06 (3,1) are the entry-direction door cells (claim C047, and they differ from the ROM decode, not between images), map $01 (4,7) cell (9,5) is on the known-divergences list, and map $07 (1,1) is issue #47 and was walked only on the base image.

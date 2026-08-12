@@ -80,8 +80,25 @@ def read_harvest(directory):
                 continue
             map_id, rx, ry = (int(x, 16) for x in parts[:3])
             tiles = [int(x, 16) for x in parts[3:3 + ROOM_TILES]]
+            # THE CORPUS HAS TWO SHAPES AND THIS ASSUMED ONE. A row may carry
+            # `tiles | palettes | colours` OR just `tiles | colours` — the palette column is only
+            # written for rooms sampled where the BG tilemap could be read, so older files and any
+            # room harvested before that was possible have two fields, not three. Reading the
+            # second field as palettes then crashed on '1eb31e' with a ValueError, which took the
+            # whole tool down and made claim C024 unverifiable rather than degrading gracefully.
+            # Palette indices are single decimal digits 0-7; colours are 6-hex-digit rrggbb, so the
+            # two are told apart by shape rather than by position.
+            def _looks_like_palettes(field):
+                toks = field.split()
+                return bool(toks) and all(len(t) <= 1 and t.isdigit() for t in toks)
+
+            if not rgb.strip() and pal.strip() and not _looks_like_palettes(pal):
+                pal, rgb = "", pal          # two-field row: that was the colours
             palettes = [int(x) for x in pal.split()] if pal.strip() else None
-            colours = [int(x, 16) for x in rgb.split()] if rgb.strip() else None
+            try:
+                colours = [int(x, 16) for x in rgb.split()] if rgb.strip() else None
+            except ValueError:
+                colours = None              # unreadable colour field: no colours, not a crash
             room = Harvested(map_id, rx, ry, tiles, palettes, path, dx)
             room.colours = colours
             rooms[(map_id, rx, ry, dx)] = room
