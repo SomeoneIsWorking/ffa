@@ -628,3 +628,23 @@
 # stop reading as "nobody has looked", which is the whole point of the distinction.
 0e,0f $18 flat                           # cobbled path — walkable paving, mortar is not a ridge
 0e,0f $7f flat                           # dense grass over sand, as leafy ground is on outdoor
+
+# ── town: the walkable surfaces, each looked at ────────────────────────────────────────────────
+# The town tileset's remainder is almost all walkable (21 of 25), and walkable defaults to flat, so
+# nothing here changes a pixel. It records the decision so these stop reading as unexamined — and
+# each WAS examined, because the derivation's suggestion is wrong on most of them.
+#
+#   $29  rippling shallow water, two blues, no ground colour. Suggested raise=0,1 would stand the
+#        ripples up as a field of blue posts.
+#   $08  scattered plants on grass, 85% of the cell IS the ground colour — walkable decoration.
+#   $0d  a single flat colour across the whole cell (197,148,148). Nothing to raise.
+#   $43  dense foliage, greens only; walkable, so it is growth you push through, not a hedge.
+#   $0b  the same growth pattern in browns.
+#
+# The file's own header calls this class flat: "the picture lies on the ground — floor, paths,
+# rugs, walkable decoration".
+0e,0f $29 flat                           # rippling shallow water
+0e,0f $08 flat                           # scattered plants on grass, 85% ground
+0e,0f $0d flat                           # one flat colour, nothing to stand up
+0e,0f $43 flat                           # dense foliage, walkable
+0e,0f $0b flat                           # the same growth in browns

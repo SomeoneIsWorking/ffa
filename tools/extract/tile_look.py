@@ -246,7 +246,7 @@ def main() -> int:
         if args.brief:
             gidx = [v for v, c in colour.items() if c == ground]
             share = sum(1 for row in grid for v in row if colour[v] == ground) * 100 // 256
-            print(f"  ${tile:02x} {n:>5} cells  in {len(all_rooms[(home, tile)]):>3} room(s)  "
+            print(f"  ${tile:02x} {n:>5} cells {cls:>9}  in {len(all_rooms[(home, tile)]):>3} room(s)  "
                   f"ground={gidx if gidx else 'ABSENT'} ({share}%)  ->  "
                   f"{keystr} ${tile:02x} voxel h=1.15 "
                   f"raise={','.join(str(v) for v in suggest_raise(colour, ground))}"
