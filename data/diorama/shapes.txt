@@ -129,7 +129,7 @@
 08,09,0a,0b,0c,0d $16 voxel h=1.15 raise=0,1,2,3   # top-left corner (a wall HERE; furniture on map $03)
 08,09,0a,0b,0c,0d $01 voxel h=1.15 raise=0,1,2,3   # top wall
 08,09,0a,0b,0c,0d $00 flat                         # cave floor
-08,09,0a,0b,0c,0d $2c voxel h=0.45 raise=0,2,3 group=rock   # boulders
+08,09,0a,0b,0c,0d $2c model model=boulder floor=$00         # round faceted boulder — hand-woven
 08,09,0a,0b,0c,0d $5b flat                         # scattered pale stones — walkable, so they stay on the ground
 08,09,0a,0b,0c,0d $44 voxel h=0.40 raise=1,2,3     # cave plants
 08,09,0a,0b,0c,0d $11 flat                         # walkable floor detail
@@ -448,7 +448,7 @@
 00,01 $47 model model=broadleaf floor=$00 # broadleaf tree — hand-woven crown, voxels/src/broadleaf.vxt
 02,03,04,05,06 $2a voxel h=1.15 raise=1,2,3  # posts and crossbars; index 0 is the floor between them
 02,03,04,05,06 $46 voxel h=1.15 raise=0,1,2,3  # violet wall texture, no ground colour in it at all
-08,09,0a,0b,0c,0d $4f voxel h=1.15 raise=0,2,3  # crystal/rock; the cave floor here is index 1, not 0
+08,09,0a,0b,0c,0d $4f model model=crystal floor=$00  # rock spire cluster — hand-woven, voxels/src/crystal.vxt
 0e,0f $28 voxel h=1.15 raise=0,1,2,3     # the barred gate — greys throughout, no grass in the cell
 0e,0f $5c voxel h=1.15 raise=0,1,2,3     # banded roof/awning, tan over greys, no ground colour
 
@@ -458,7 +458,7 @@
 # floor on a different colour index from room to room. Where the rooms disagree the tile is left
 # unauthored on purpose — caves $30, $25, $35, $14 and $03 each give two different answers across
 # 14-27 rooms, and one raise= cannot serve them all. They need a person to choose, not a default.
-08,09,0a,0b,0c,0d $5a voxel h=1.15 raise=1,2,3   # rock over floor; ground is index 0 here (5 rooms agree)
+08,09,0a,0b,0c,0d $5a model model=thicket floor=$00  # a plant, not rock — curved leaves round a pink centre
 08,09,0a,0b,0c,0d $5c voxel h=1.15 raise=0,2,3   # rock over floor; ground is index 1 (4 rooms agree)
 08,09,0a,0b,0c,0d $47 voxel h=1.15 raise=1,2,3   # small feature on floor, 13% ground (3 rooms agree)
 08,09,0a,0b,0c,0d $12 voxel h=1.15 raise=0,1,2,3 # solid rock, no floor colour in the cell (15 rooms)
@@ -494,15 +494,15 @@
 08,09,0a,0b,0c,0d $37 voxel h=1.15 raise=0,2,3      # floor showing through stays flat; 1 room(s) agree (24 cells)
 08,09,0a,0b,0c,0d $4a voxel h=1.15 raise=0,1,2,3    # no ground colour in the cell; 1 room(s) agree (23 cells)
 08,09,0a,0b,0c,0d $3b voxel h=1.15 raise=0,1,2,3    # no ground colour in the cell; 1 room(s) agree (23 cells)
-08,09,0a,0b,0c,0d $2a voxel h=1.15 raise=0,2,3      # floor showing through stays flat; 1 room(s) agree (21 cells)
+08,09,0a,0b,0c,0d $2a model model=pot floor=$00     # lidded urn — the pot's carve is this exact profile
 08,09,0a,0b,0c,0d $48 voxel h=1.15 raise=0,1,2,3    # no ground colour in the cell; 2 room(s) agree (20 cells)
 08,09,0a,0b,0c,0d $08 voxel h=1.15 raise=0,2,3      # floor showing through stays flat; 2 room(s) agree (20 cells)
 08,09,0a,0b,0c,0d $0c voxel h=1.15 raise=0,2,3      # floor showing through stays flat; 3 room(s) agree (14 cells)
 08,09,0a,0b,0c,0d $1c voxel h=1.15 raise=0,2,3      # floor showing through stays flat; 3 room(s) agree (14 cells)
 08,09,0a,0b,0c,0d $1d voxel h=1.15 raise=0,2,3      # floor showing through stays flat; 1 room(s) agree (4 cells)
-08,09,0a,0b,0c,0d $6a voxel h=1.15 raise=0,2,3      # floor showing through stays flat; 1 room(s) agree (3 cells)
+08,09,0a,0b,0c,0d $6a model model=boulder floor=$00 # round faceted boulder, same picture as $2c
 08,09,0a,0b,0c,0d $1a voxel h=1.15 raise=0,2,3      # floor showing through stays flat; 3 room(s) agree (3 cells)
-08,09,0a,0b,0c,0d $5f voxel h=1.15 raise=0,2,3      # floor showing through stays flat; 1 room(s) agree (2 cells)
+08,09,0a,0b,0c,0d $5f model model=crystal floor=$00 # rock spire cluster, same picture as $4f
 08,09,0a,0b,0c,0d $0f voxel h=1.15 raise=0,1,2,3    # no ground colour in the cell; 1 room(s) agree (2 cells)
 08,09,0a,0b,0c,0d $2e voxel h=1.15 raise=0,2,3      # floor showing through stays flat; 1 room(s) agree (2 cells)
 08,09,0a,0b,0c,0d $2d voxel h=1.15 raise=0,2,3      # floor showing through stays flat; 1 room(s) agree (1 cells)

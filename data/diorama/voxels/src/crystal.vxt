@@ -1,0 +1,37 @@
+# Cave rock spire — caves metatiles $4f and $5f.
+#
+# The tile's own picture is NOT reproduced here; this file is committed and that would be
+# shipping extracted graphics. Look at it with the contact sheet.
+#
+# WHY THIS IS A MODEL. The picture is a cluster of pointed spires, and every part of "pointed" is
+# in the third dimension — from above a spire and a puddle are the same outline. `raise=0,2,3`
+# gave it a flat top at the height of a cave wall and dropped the one index that is the lit face
+# of each spike, so 246 cells of the caves stood as square-topped stumps with slots cut in them.
+#
+# CARVED: a dominant peak with a lower shoulder to its left, both tapering to a point rather than
+# a plateau — the difference from boulder.vxt, which has a shoulder and a rounded crown, and from
+# cliff.vxt, which is flat on top by definition. The main peak reaches 15 voxels, just under a
+# full cell, so it stands as tall as the cave wall behind it without poking through the ceiling
+# the room does not draw. The base spreads to every edge: these appear in runs, and a spire ring
+# that stopped short of the tile edge would leave a gutter between neighbours.
+#
+# Then:  python3 tools/vox/weave.py data/diorama/voxels/src/crystal.vxt
+#        and in shapes.txt:  08,09,0a,0b,0c,0d $4f model model=crystal floor=$00
+
+heights
+  ................
+  .......22.......
+  ......3553......
+  .....4799974....
+  ....369bb963....
+  ...258adfda852..
+  ..2469cdfdc9642.
+  .13579bdfdb97531
+  2468acefecca8642
+  357bcddedcba9753
+  468cdedcdba98764
+  .57bcdcbcba98753
+  ..46789aba987654
+  ...3567898765431
+  ....2456765432..
+  .....13454321...
