@@ -39,7 +39,13 @@ checked=0
 # pixel check skips entirely. Advisory here (a divergence can be a runtime script edit, claim C040),
 # so it reports and does not gate; a hard failure would be it refusing to compare anything.
 echo "=== harvest grid corpus ==="
+# The DX image, when one can be produced: harvest rows come from runs on EITHER image and the patch
+# relocates some room data to banks the base ROM lacks (issue #47), so a DX row scored against the
+# base reports a difference that is neither image being wrong.
+DXIMG="${WORK}/dx-image.gb"
+"${FFA}" --dx --headless --dump-image "${DXIMG}" --frames 1 >/dev/null 2>&1 || DXIMG=""
 python3 "${REPO_DIR}/tools/extract/check_harvest_grids.py" --rom "${ROM}" \
+    ${DXIMG:+--dx-image "${DXIMG}"} \
     --harvest "${REPO_DIR}/scratch/harvest" --harvest "${REPO_DIR}/tests/fixtures" \
     || die "the harvest grid check refused to run — see above"
 

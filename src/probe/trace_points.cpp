@@ -116,7 +116,7 @@ void TracePoints::install_watch(gb::Machine& machine) {
                 // shortly BEFORE this address — enough to find it in the listing.
                 lucent::info("watch",
                              "{} @${:04x}: ${:02x} -> ${:02x}  by {:02x}:${:04x}  "
-                             "map ${:02x} room ({},{})  "
+                             "map ${:02x} room ({},{})  romb ${:02x}  "
                              "AF=${:04x} BC=${:04x} DE=${:04x} HL=${:04x}",
                              w.label, addr, w.have_last ? w.last : 0, value,
                              bank_of(machine, r.pc), r.pc,
@@ -127,6 +127,12 @@ void TracePoints::install_watch(gb::Machine& machine) {
                              // wMapNumber/wRoomX/wRoomY are fixed WRAM addresses (bank00:$26dc
                              // and $273b/$273f write them), so this costs three peeks.
                              machine.peek(0xC3F5), machine.peek(0xC3F6), machine.peek(0xC3F7),
+                             // THE MAPPED ROM BANK. A register pointing into $4000-$7FFF names a
+                             // different byte in every bank, so a line without this cannot be read
+                             // as "the data it was looking at" — on issue #47 I ended up searching
+                             // all sixteen banks by hand for a value the instrument could have
+                             // named. Same class of gap as the room field beside it.
+                             machine.rom_bank(),
                              r.af, r.bc, r.de, r.hl);
                 ++w.printed;
             }

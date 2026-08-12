@@ -135,6 +135,12 @@ def main() -> int:
     ap.add_argument("--rom", type=pathlib.Path, help="the BASE ROM (the DX patch edits bank 08)")
     ap.add_argument("--harvest", action="append", default=[],
                     help="directory of harvest .txt files (repeatable; defaults to the usual two)")
+    ap.add_argument("--dx-image", type=pathlib.Path,
+                    help="the DX-patched image. Harvest rows come from runs on EITHER image, and "
+                         "the DX patch does not merely edit bank 08 — it RELOCATES some room data "
+                         "to banks the base ROM does not have (map $07's is at bank $18) and edits "
+                         "it there. Given this, a row that does not match the base is also scored "
+                         "against DX before being called a difference.")
     ap.add_argument("--max-report", type=int, default=12)
     ap.add_argument("--selftest", action="store_true")
     args = ap.parse_args()
@@ -149,6 +155,12 @@ def main() -> int:
     rom = Rom(args.rom.read_bytes())
     headers = {h.index: h for h in read_map_headers(rom)}
     cache = {}
+    dxrom = dxheaders = None
+    dxcache = {}
+    if args.dx_image and args.dx_image.is_file():
+        dxrom = Rom(args.dx_image.read_bytes())
+        dxheaders = {h.index: h for h in read_map_headers(dxrom)}
+    matched_dx = collections.Counter()
     per_map = collections.defaultdict(lambda: [0, 0, 0, set()])   # cells, hits, visits, rooms
     undecodable = collections.Counter()
     by_entry_dir = collections.Counter()
@@ -169,6 +181,14 @@ def main() -> int:
         # differs on exactly those cells. Claim C047. If some direction reproduces the game's grid
         # exactly, that is the answer and the decoder is right — it is recorded as explained, with
         # the direction, rather than counted as a divergence.
+        # THE OTHER IMAGE. A harvest row records what a run on SOME image loaded, and the DX
+        # patch relocates and edits room data (map $07 -> bank $18). Scoring a DX row against the
+        # base ROM reports a difference that is neither image being wrong.
+        if ours != grid and dxrom is not None:
+            alt, _ = decode(dxrom, dxheaders, dxcache, map_id, rx, ry)
+            if alt == grid:
+                ours = alt
+                matched_dx[(map_id, rx, ry)] += 1
         explained_dir = None
         if map_id in cache and cache[map_id].encoding != 0 and ours != grid:
             for d in range(1, 16):
@@ -221,6 +241,12 @@ def main() -> int:
     else:
         print("  NO template-encoded map appears in this corpus, so the template decoder is "
               "NOT exercised by this run at all.")
+    if matched_dx:
+        print("\n  MATCHED THE DX IMAGE, NOT THE BASE (the row came from a DX run, and the patch\n"
+              "  relocates/edits that room's data — map $07's lives at bank $18, which the base\n"
+              "  ROM does not have at all):")
+        for (m, rx, ry), n in sorted(matched_dx.items()):
+            print(f"    map ${m:02x} room ({rx},{ry})  x{n}")
     if by_entry_dir:
         print("\n  EXPLAINED BY ENTRY DIRECTION (not divergences — the decoder is right, the room "
               "was\n  entered by scrolling and the door walked through was left open, C047):")

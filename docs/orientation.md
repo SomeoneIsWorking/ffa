@@ -256,7 +256,12 @@ as unauthored on every render — that is by design, not a bug to chase.
   columns, for months (claim C044, issue #44). What genuinely cannot be sampled per cell is a
   scroll that is not a multiple of 8, because then a cell straddles two tilemap entries; keep that
   distinction, it is the real one.
-- **The DX patch edits metatile tables** (bank 08). Collision analysis must use the base ROM.
+- **The DX patch edits metatile tables (bank 08) AND RELOCATES room data into banks the base ROM
+  does not have.** Map `$07`'s room stream lives at bank `$18` in the DX image; the base ROM has
+  only `$00`-`$0f`. So "use the base ROM" is right for collision analysis and WRONG for comparing
+  anything a DX run produced — scoring DX harvests against the base reported 42 phantom differences
+  and cost six wrong hypotheses before the watchpoint was taught to print the mapped bank
+  (issue #47). A register pointing into `$4000-$7fff` is meaningless without the bank beside it.
 - **IPS expansion pads `$00`, not `$ff`** — the other way silently corrupts a growing patch.
 - **A verifier that reconstructs the guest's inputs will lie to you, convincingly.** The collision
   probe inferred which frames were tile tests from the player's position delta, and on one fixture

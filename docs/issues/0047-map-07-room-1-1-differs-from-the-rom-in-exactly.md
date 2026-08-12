@@ -1,7 +1,7 @@
 ---
 id: 47
-title: Map $07 room (1,1) differs from the ROM in exactly 3 cells, and I twice asserted the wrong reason
-status: open
+title: The DX patch RELOCATES room data to banks the base ROM lacks, so DX harvests must not be scored against the base image
+status: resolved
 symptom: check_harvest_grids.py reports 42 differing cells on map $07 room (1,1). That is a SUM over 15 visits: each visit differs in the same 3 cells — (7,3), (7,4), (8,4), where the ROM has $13 and the game has $02, $01, $04.
 tags: map-extract,minimap,gotcha,instruments
 created: 2026-08-12
@@ -162,3 +162,45 @@ check_harvest_grids' output has an explanation to point at, not because it block
 Two plausible stories in a row, neither checked before being written down, one of them shipped in a
 commit message and an instrument record. The measurement that killed both took under a minute:
 print the two grids side by side, and read what the routine actually calls.
+
+
+## RESOLVED 2026-08-12 — and the instrument I fixed one commit earlier is what found it
+
+Adding the mapped ROM bank to `--watch` output answered it on the first line:
+
+```
+$c375: $00 -> $02  by 00:$2458  map $07 room (1,1)  romb $18  DE=$7f07
+```
+
+**Bank `$18`.** The base ROM has sixteen banks, `$00`-`$0f`. Bank `$18` exists only in the
+DX-patched image, and `DX bank $18 $7f07/$7f11/$7f12` = `$02/$01/$04` — exactly the three values,
+confirmed against the dumped image.
+
+So there was never a decoder bug, a script, an overlay or an RLE discrepancy. **The DX patch
+relocates map $07's room stream into a bank the base image does not have, and edits it there**, and
+`check_harvest_grids.py` was scoring DX-run harvest rows against the BASE ROM. 14 of the 15 visits
+came from DX runs; the 1 that showed no difference was a base run, which is why it matched.
+
+## Fix
+
+`check_harvest_grids.py` takes `--dx-image` and scores a row against the DX image when it does not
+match the base, reporting which one it matched. `ffa_rom.Rom` now names the DX image as a SECOND
+supported layout (by sha1) rather than relaxing its guard — the "confident nonsense" refusal still
+applies to anything else.
+
+```
+map $07   1200/1200   (was 1158/1200)
+TOTAL    15677/15680  (was 15635/15680)
+```
+
+The remaining 3 cells are map $01 room (4,7) cell (9,5) across 3 visits — the long-standing entry
+on check-extract's known-divergences list. The corpus is now fully accounted for.
+
+## Why it took six wrong guesses
+
+Every one of them was a story about the GAME (a script, a marker, minimap composition, a stale run
+length, a patch edit in place, a bank mix-up) when the fault was in **what I was comparing against**.
+The instrument printed the writing PC, the registers and eventually the room — everything except
+the one field that made the register meaningful. A pointer into `$4000-$7fff` names a different
+byte in every bank, and the tool never said which bank. Adding it cost two lines and ended the
+investigation immediately.

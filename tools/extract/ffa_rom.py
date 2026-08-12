@@ -15,6 +15,12 @@ import hashlib
 from dataclasses import dataclass, field
 
 BASE_ROM_SHA1 = "8b93c55ee2660c60cf86dd70058f96ace98782c8"
+# The DX-patched image is a SECOND supported layout, not a relaxation of the check above. Its
+# banks $00-$0f carry the same structures at the same addresses, which is why these decoders work
+# on it — but it is 1 MiB and it RELOCATES some data into banks the base ROM does not have (map
+# $07's room stream lives at bank $18). Naming it explicitly keeps the "confident nonsense" guard
+# intact for everything else.
+DX_IMAGE_SHA1 = "1ef57a4e566ad2339ed0a66389f838752df9c071"
 
 BANK_SIZE = 0x4000
 MAP_COUNT = 16
@@ -34,13 +40,16 @@ class RomError(Exception):
 
 class Rom:
     def __init__(self, data: bytes):
-        if len(data) != 256 * 1024:
-            raise RomError(f"expected a 256 KiB ROM, got {len(data)} bytes")
         digest = hashlib.sha1(data).hexdigest()
-        if digest != BASE_ROM_SHA1:
+        if digest == BASE_ROM_SHA1:
+            self.is_dx = False
+        elif digest == DX_IMAGE_SHA1:
+            self.is_dx = True
+        else:
             raise RomError(
-                f"ROM sha1 {digest} is not the supported image {BASE_ROM_SHA1}; "
-                "decoding it with these addresses would produce confident nonsense"
+                f"ROM sha1 {digest} is neither the supported base image ({BASE_ROM_SHA1}) nor the "
+                f"DX image ({DX_IMAGE_SHA1}); decoding it with these addresses would produce "
+                "confident nonsense"
             )
         self.data = data
 
