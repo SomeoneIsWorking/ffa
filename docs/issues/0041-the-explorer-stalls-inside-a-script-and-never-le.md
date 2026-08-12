@@ -176,3 +176,39 @@ load and $273f/$2743 write the new values after, so a sample landing between the
 Measured with --watch. A two-consecutive-samples guard was tried and did NOT remove it (the window
 is longer than one frame) and it cut room changes 47 -> 28 by skipping a frame per transition, so
 it was reverted rather than kept for a rationale that turned out to be wrong.
+
+### Note (2026-08-12)
+LOCALISED, with a mechanism and a measured dead end.
+
+The `explore` debug channel now reports, per replan: how far the BFS flooded, how many moves
+can_step allows, which ring cells the BFS reached per side, and how many cells per side WOULD be
+goals. Room (7,5) and room (7,4) both say the same thing:
+
+    BFS flooded 98/320 cell(s) [by (d&1,e&1): 28/80 22/80 28/80 20/80],
+    can_step allows 506/1280 moves
+    ring REACHED by BFS E0 W0 N4 S2   would-be GOALS E5 W7 N4 S6
+
+So the south and east sides are never aimed at because THE BFS NEVER ARRIVES THERE — not because
+their score loses. Two hypotheses killed on the spot: the room is not solid (506 of 1280 moves are
+allowed) and it is not a parity sublattice (the flood is spread 28/22/28/20 across the four
+(d&1, e&1) classes, not concentrated in one).
+
+THE MECHANISM. can_step's door-dependent fallback is optimistic only in the middle of an edge:
+
+    if (lr && !tb) return d >= 6 && d <= 9;      // horizontal: rows 6..9 only
+    if (tb && !lr) return e >= 8 && e <= 11;
+
+Room (7,4)'s west opening is at metatile rows 5-6, i.e. d around 10..13, outside that band — so
+the BFS cannot WALK to a cell that plan() is now perfectly willing to aim at (the goal filter was
+widened earlier; this is the other half of the same assumption, and it is still in force).
+
+THE OBVIOUS FIX IS WORSE — A/B'd, 20000 frames from dx.state each:
+
+    band d 6..9 / e 8..11 (current)   6 rooms, 33 room changes, 12332 steps, 17 real exits
+    any non-corner ring cell           6 rooms, 22 room changes, 11116 steps, 11 real exits
+
+Reverted. Issue #37's warning holds: optimism about the whole ring sends the planner walking into
+the boundary wall, and the crude band is net positive. A real fix needs to know whether the cell
+on the OTHER side of the boundary is walkable, which is information about the neighbouring room —
+the planner has the ROM and could decode that room (RomData::room_grid exists now), which is the
+first idea here that is not a re-tuning of a guess.

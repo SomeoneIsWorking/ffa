@@ -342,6 +342,56 @@ Explorer::Dir Explorer::plan(const game::Snapshot& s) {
         }
     }
 
+    // WHY A SIDE IS NEVER AIMED AT. The per-side audit says the rule opens sides the planner never
+    // uses; this says which of the three possible reasons applies, per replan, on the `explore`
+    // debug channel. Reachability is the question a score cannot answer: a doorway the BFS never
+    // arrives at is not a rejected goal, it is a goal that was never a candidate.
+    if (lucent::channel_on("explore")) {
+        int reach[4] = {0, 0, 0, 0}, cand[4] = {0, 0, 0, 0};
+        int flooded = 0, step_ok = 0, step_tried = 0;
+        int par[4] = {0, 0, 0, 0}, par_all[4] = {0, 0, 0, 0};
+        for (int i = 0; i < W * H; ++i) {
+            const int q = ((i / W) & 1) * 2 + ((i % W) & 1);
+            ++par_all[q];
+            if (seen[i]) { ++flooded; ++par[q]; }
+        }
+        for (int cd = 0; cd < H; ++cd) {
+            for (int ce = 0; ce < W; ++ce) {
+                for (int dir = 0; dir < 4; ++dir) {
+                    ++step_tried;
+                    if (can_step(s, cd, ce, dir)) ++step_ok;
+                }
+            }
+        }
+        for (int cd = 0; cd < H; ++cd) {
+            for (int ce = 0; ce < W; ++ce) {
+                int dir = -1;
+                if (ce <= 0) dir = 1;
+                else if (ce >= W - 1) dir = 0;
+                else if (cd <= 0) dir = 2;
+                else if (cd >= H - 1) dir = 3;
+                if (dir < 0) continue;
+                if (seen[cd * W + ce]) ++reach[dir];
+                const bool door_col = ce >= 8 && ce <= 11, door_row = cd >= 6 && cd <= 9;
+                if (((ce <= 0 || ce >= W - 1) && door_row) ||
+                    ((cd <= 0 || cd >= H - 1) && door_col) || can_step(s, cd, ce, dir)) {
+                    ++cand[dir];
+                }
+            }
+        }
+        lucent::debug("explore",
+                      "plan map ${:02x} room ({},{}) from ({},{}): goal cell {} score {} -> dir {}"
+                      "   BFS flooded {}/{} cell(s) [by (d&1,e&1): {}/{} {}/{} {}/{} {}/{}], "
+                      "can_step allows {}/{} moves"
+                      "   ring REACHED by BFS E{} W{} N{} S{}   would-be GOALS E{} W{} N{} S{}",
+                      s.room.map, s.room.x, s.room.y, start_e, start_d, best_cell, best_score,
+                      best_cell >= 0 ? first_step[best_cell] : -1, flooded, W * H,
+                      par[0], par_all[0], par[1], par_all[1], par[2], par_all[2], par[3],
+                      par_all[3], step_ok,
+                      step_tried, reach[0], reach[1], reach[2],
+                      reach[3], cand[0], cand[1], cand[2], cand[3]);
+    }
+
     if (best_cell < 0 || first_step[best_cell] < 0) {
         // Nothing reachable is worth going to — including the cell we are standing on. Try any
         // direction observation has not ruled out, so the explorer keeps generating evidence
