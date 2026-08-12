@@ -547,11 +547,24 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 
       mode 0: 152 call(s) seen but 0 VERIFIED (no verdict of its own)
 
-  Mode-0 objects DO call checkTileCollision, but their answer never comes back through the four
-  verdict sites the oracle watches ($0720/$0755/$078d/$07c4) — those are the player-style movement
-  dispatch. So the 152 calls are evidence the mode is REACHED, not evidence the rule is right about
-  it. The next RE step for this gap is finding where a mode-0 caller consumes the result; until then
-  modes 0/2/3/4/6/7 stay transcribed against no evidence and the probe says so on every run.
+  RESOLVED the same day, and 'mode 0' turned out not to be a movement mode at all.
+  checkObjectTileCollisions ($18c0) calls checkTileCollision exactly ONCE, at $18d9, then returns;
+  the other two call sites ($18f0, $1902) belong to a SEPARATE routine,
+  checkProjectileTileCollisions ($18dd) -- 'used for enemy projectiles, player attacks, and spells'
+  per the disassembly's own header. Its verdicts sit at $18f3 and $1905, which nothing was
+  watching. Those 152 calls a run reach mode 0 legitimately because the $18f6 branch, taken when
+  (flags & $f0) == $40, skips the 'and A,$07 / jr Z, noCollision' guard the sibling path applies at
+  $18e6.
+
+  With all EIGHT consumer sites watched -- four in bank 00's movement dispatch, two NPC sites in
+  bank 03 ($44a0, $550f, bank-qualified because those addresses exist in every bank), and the two
+  projectile sites -- every call the game makes is accounted for. Fixtures: mode 0 152/152, mode 1
+  342/342 verified of seen, 0 dropped. An 8000-frame explore: mode 1 2537/2537, mode 2 8/8, mode 3
+  18/18, 0 dropped. Zero disagreements anywhere. Claim C046.
+
+  STILL UNEVIDENCED: modes 4, 5, 6 and 7, which no run reaches at all (5 is water, which a land
+  player cannot enter). The probe prints CALLED-BUT-NEVER-VERIFIED and DROPPED counts every run, so
+  a ninth consumer site or a pairing break announces itself instead of hiding as a missing mode.
 
   CAUTION, recorded as issue #46: the first widening produced 98 mode-1 'disagreements' and two
   newly-'verified' modes, ALL of them mispairings — an object's call scored against a different

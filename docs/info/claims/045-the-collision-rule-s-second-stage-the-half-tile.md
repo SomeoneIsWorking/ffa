@@ -6,7 +6,7 @@ created: 2026-08-12
 tags: collision,re,explorer
 depends: src/world/collision.cpp#tile_collision, src/probe/explorer.cpp#can_step
 reconfirmed: 2026-08-12
-verified_at: 2026-08-12 07:47:47
+verified_at: 2026-08-12 08:13:56
 ---
 
 ## Claim
@@ -24,3 +24,7 @@ SETTLED 2026-08-12 — the counter was split rather than left as an open questio
 ## Re-confirmed 2026-08-12
 
 RE-VERIFIED 2026-08-12 after can_step gained the --exercise-parity branch and collision_check gained the sub-branch split. Same command, 8000 frames from dx.state under --dx: 1696 exact player call(s) to checkTileCollision, 1696 agreed, 0 DISAGREED; land branches 674 open, 149 half-tile, 873 door; and the half-tile 149 now split 73 via $1a28 and 76 via $1a20, so BOTH land parity sub-branches are covered by real play rather than one hiding inside an aggregate.
+
+## Re-confirmed 2026-08-12
+
+RE-VERIFIED 2026-08-12 after the oracle gained four more verdict sites (two NPC in bank 03, two projectile) and the object-identity pairing guard. Figures moved slightly upward because more captures now find their verdict, and the conclusion is unchanged: 8000 frames from dx.state under --dx with --exercise-parity give 1779 exact player call(s), 1779 agreed, 0 DISAGREED; land branches 713 open, 153 HALF-TILE, 911 door; and the 153 split 76 via $1a28 ((D & E) odd) and 77 via $1a20 (((D+1) & E) odd), so both land parity sub-branches remain covered rather than one hiding in an aggregate. The run also reports 0 captures dropped for object mismatch and 0 modes called-but-never-verified, so nothing is being silently excluded from these totals.

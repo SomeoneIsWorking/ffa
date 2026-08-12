@@ -56,6 +56,7 @@
 // the exclusion is visible rather than silent.
 #pragma once
 
+#include <map>
 #include <cstdint>
 
 #include <vector>
@@ -157,6 +158,11 @@ struct CollisionTally {
     // reported, never silently dropped, because 98 "disagreements" that are really mispairings
     // would read as a defect in the collision rule.
     int any_obj_mismatch = 0;
+    // WHO CALLS checkObjectTileCollisions, by return address, for the modes that never reach a
+    // verdict site. Mode 0 is called 152 times a run and verified zero times even with all six
+    // known verdict sites watched, so it enters from a caller nobody has enumerated. Read off the
+    // stack at $18c0's entry, before it pushes anything, so [SP] IS the caller's return address.
+    std::map<std::uint32_t, int> caller_by_mode;   // (mode << 16) | return address -> count
     int exact_abandoned = 0;    // captured at $190f but no verdict site followed in that frame
 };
 

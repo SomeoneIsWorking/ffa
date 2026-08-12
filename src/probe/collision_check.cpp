@@ -58,9 +58,49 @@ bool CollisionCheck::install_oracle(gb::Machine& machine, const gb::SymbolTable&
     // The verdict sites: each of the four movement call sites does `call Z,
     // checkObjectTileCollisions` and then immediately branches on Z, so the flag at these
     // addresses IS the game's answer for the call that just returned.
-    static constexpr std::uint16_t kVerdict[] = {0x0720, 0x0755, 0x078d, 0x07c4};
+    // EVERY site that consumes the verdict, and there are SIX, not four.
+    //
+    // The first four are bank 00's player-style movement dispatch: each is the instruction after a
+    // `call Z, checkObjectTileCollisions` at $071d/$0752/$078a/$07c1. The other two are the NPC
+    // path in BANK 03 — $449d and $550c also call checkObjectTileCollisions, and their verdicts
+    // land at $44a0 (`pop DE / pop BC / pop HL / ret Z`; the pops preserve flags, so Z there is
+    // still the collision answer) and $550f (`jr Z`). Watching only the first four is why 152
+    // mode-0 calls a run were seen and never verified: mode-0 objects come through bank 03 and
+    // their answer was consumed somewhere the oracle was not looking.
+    //
+    // BANK-QUALIFIED, because $44a0 and $550f are in the switchable region and every other bank has
+    // an instruction at those addresses. An unqualified match here would pair a collision call with
+    // whatever unrelated code happened to execute there — the same trap --trace hit when tracing
+    // $4009 returned hits from banks $14 and $0f.
+    struct Verdict { std::uint16_t pc; int bank; };   // bank < 0 => bank 00 / always-mapped
+    static constexpr Verdict kVerdicts[] = {
+        {0x0720, -1}, {0x0755, -1}, {0x078d, -1}, {0x07c4, -1}, {0x44a0, 0x03}, {0x550f, 0x03},
+        // AND THE PROJECTILE PATH, which is a DIFFERENT ROUTINE and was the whole mystery.
+        // checkObjectTileCollisions ($18c0) calls the rule ONCE, at $18d9, and returns. The other
+        // two call sites, $18f0 and $1902, belong to checkProjectileTileCollisions ($18dd) —
+        // "used for enemy projectiles, player attacks, and spells" per the disassembly's own
+        // header. Its verdicts land at $18f3 (`ld A,$00` does not touch flags) and $1905 (`pop BC
+        // / pop DE / ld A,B` all preserve them). So the 152 calls a run that were "mode 0, seen
+        // but never verified" are not an unnamed MOVEMENT MODE at all: they are projectile tests,
+        // and they reach mode 0 legitimately because the $18f6 branch — taken when
+        // (flags & $f0) == $40 — skips the `and A,$07 / jr Z, noCollision` guard that the other
+        // path applies at $18e6.
+        {0x18f3, -1}, {0x1905, -1}};
 
     machine.on_execute([this, &machine, addr, id_addr](std::uint16_t pc, std::uint8_t) {
+        if (pc == 0x18C0) {
+            // Entry to checkObjectTileCollisions, before its own pushes: [SP] is the caller.
+            const auto r = machine.registers();
+            const std::uint16_t ret = static_cast<std::uint16_t>(
+                machine.peek(r.sp) | (machine.peek(static_cast<std::uint16_t>(r.sp + 1)) << 8));
+            const int m = machine.peek(id_addr) == game::kPlayerSlot ? -1 : 0;
+            (void)m;
+            // Below $4000 is always bank 00 whatever is currently mapped; labelling those with
+            // the live bank printed "01:$0720" and "03:$0720" for the same bank-00 site.
+            const std::uint32_t bank = ret < 0x4000 ? 0u : machine.rom_bank();
+            ++tally_.caller_by_mode[(bank << 16) | ret];
+            return false;
+        }
         if (pc == addr) {
             // Tally EVERY object's mode before the player filter — see CollisionTally.
             const auto ra = machine.registers();
@@ -84,8 +124,10 @@ bool CollisionCheck::install_oracle(gb::Machine& machine, const gb::SymbolTable&
             oracle_de_.emplace_back(pending_.d, pending_.e);
             return false;
         }
-        for (std::uint16_t v : kVerdict) {
-            if (pc != v) continue;
+        for (const auto& vd : kVerdicts) {
+            if (pc != vd.pc) continue;
+            if (vd.bank >= 0 && machine.rom_bank() != vd.bank) continue;
+            const std::uint16_t v = vd.pc;
             // checkObjectTileCollisions can return via noCollision ($1909) without ever reaching
             // checkTileCollision, so a verdict with nothing pending is not this rule's business.
             if (!have_pending_) return false;
@@ -483,6 +525,16 @@ bool CollisionCheck::report() const {
         ln.add("  {} mode(s) verified, {} CALLED BUT NEVER VERIFIED, {} not reached at all. Only "
                "the first group has evidence; a mode in either of the others is transcribed "
                "against none, whatever the call totals say.", named, seen_unverified, unseen);
+        {
+            lucent::Line cl;
+            cl.add("  CALLERS of checkObjectTileCollisions seen this run (bank:return-addr x n):");
+            for (const auto& [k, n] : t.caller_by_mode)
+                cl.add(" {:02x}:${:04x} x{}", k >> 16, k & 0xffff, n);
+            cl.add("  — a return address NOT in {{00:$0720 $0755 $078d $07c4, 03:$44a0 $550f}} is a "
+                   "verdict site the oracle does not watch, and every call through it is counted "
+                   "as seen and never verified.");
+            cl.flush(lucent::Level::Info, "probe");
+        }
         ln.add("  {} capture(s) DROPPED because the verdict site belonged to a different object "
                "than the call; those are pairing failures, not rule failures, and are scored as "
                "neither.", t.any_obj_mismatch);
