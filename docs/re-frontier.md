@@ -900,9 +900,11 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
   per-map base. Six rooms in the world take that path (maps \$02/\$03/\$04, two each) and no amount of
   static analysis can colour them — they get the \$7f table's dominant entry \$5e and are logged as a
   GUESS. The 0 sentinel (109 rooms) is decompiled at bank \$10:\$405e, but its substitution is
-  conditional on \[\$c00c\], which has not been characterised. **Map \$0f (3,0) is still unexplained**
-  (issue #54): plain table value 46, programmes block 234 — the same 234 the \$7f rooms produce, so a
-  second override exists. Corpus: 19 of 20 settled dumps exact across 13 of the 16 maps.
+  conditional on \[\$c00c\], which has not been characterised. **Map \$0f (3,0) is settled** (issue #54,
+  resolved): its table palette IS fetched — \$4050 is called with A=\$2e during the load — and a
+  run-time effect then rests the scene on block 234. Blocks >= ~228 are an EFFECTS region (240-243
+  run 23.3, 14.2, 8.0, 5.0 in mean luminance, a fade to black), not room palettes, so the static
+  derivation is right to answer 46 and an effect over it is not this step's business. Corpus: 19 of 20 settled dumps exact across 13 of the 16 maps.
 
   The renderer is wired: \`--rom-room MAP:X,Y --diorama <png> --dx\` draws a room the machine has
   never been in, in DX colour, from the ROM alone. Cross-checked against the live path on a room

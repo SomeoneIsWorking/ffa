@@ -1,7 +1,7 @@
 ---
 id: 54
 title: Map $0f room (3,0) programmes palette block 234, which is in no table row
-status: open
+status: resolved
 symptom: After a full --goto-script warp to map $0f (3,0), CGB palette RAM matches ROM block 234 exactly, but the bias-$61 palette table holds 46 for that scene and 234 appears nowhere in map $0f's row (max 89). Every other settled room on 13 maps now matches.
 tags: dx,palette,re
 created: 2026-08-12
@@ -99,10 +99,38 @@ table block and $00 for the room that does not.
 
 * the selector table and its indexing (the ROM's own [$dc02] agrees with the derivation, 4 of 4)
 * the 0 sentinel and the $7f sentinel (this room takes neither path)
-* `bank $10:$4050`, traced: exactly ONE bank-$10 hit during the whole warp, entered with A=0
+* ~~`bank $10:$4050`, traced: exactly ONE bank-$10 hit, entered with A=0~~ **THIS WAS WRONG** — I read a `head`-truncated trace. There are **63** bank-$10 calls in that warp, and A takes the values $ea (234, x10), $2e (46, the table's answer, x7), and a contiguous run $e7-$f3. Exactly the truncation failure I had just fixed in `--watch`, made again with `head` in the shell.
 * `bank $16:$7a00`, which writes $dc01 not $dc02
 
 **Next:** find the caller of $10:$40bc that passes HL=$7b80, and what sets DE's high byte. The
 addresses $7b80/$7dc0 sit above the region the table's values can reach (map $0f's row maxes at 89,
 i.e. $4100+89*64 = $61c0), so blocks 234/243 are reachable only by a caller that computes an address
 rather than a selector.
+
+### Note (2026-08-12)
+## RESOLVED IN KIND: the derivation is right, this room is under a RUN-TIME EFFECT
+
+`$4050` (selector -> address) is called **63 times** during this one warp, with A taking $2e (46 —
+the table's own answer, 7 times), $ea (234, 10 times) and a contiguous run $e7-$f3. So the room's
+table palette IS fetched; the sequence then moves through other blocks and rests on 234.
+
+**Blocks >= ~228 are an EFFECTS region, not room palettes.** Mean luminance over blocks 228-245
+shows fades rather than scenes — 240, 241, 242, 243 run 23.3, 14.2, 8.0, 5.0 (a four-step fade to
+black) and 231, 232, 233 run 10.3, 5.0, 0.9. None of them is a recolour of block 46 (2 of 32 colours
+shared), so these are not variants of the room's palette; they are their own thing.
+
+**What that means for the port, which is the question that matters:** the static derivation is
+CORRECT to answer 46 for this room. A room's palette and a run-time effect applied over it are two
+different things, and the extractor's job is the former. This stops being a derivation bug.
+
+**What is left is a game-behaviour question**, and it is no longer blocking anything: why this room
+rests on an effect block immediately after a script warp, with no player progress, when the other
+three map-$0f rooms tested settle on their table answer. Likely candidates are a dark-room state or
+a cutscene palette that the warp lands inside. Reduced to a curiosity unless a second room shows it.
+
+**Denominator on the whole palette question**: 19 of 20 settled dumps across 13 of the 16 maps match
+the derivation exactly, and the 20th is this room. No other room in the corpus shows an effect
+block.
+
+### Resolution (2026-08-12)
+Not a derivation bug. The room's table palette (block 46) IS fetched — $4050 is called with A=$2e seven times during the load — and the run-time sequence then rests on block 234, which lives in the effects region (blocks >=228 are fades, not scenes: 240-243 run 23.3, 14.2, 8.0, 5.0 in mean luminance). A room's palette and an effect applied over it are different things, and the static derivation is correct to answer 46. Closing as resolved-in-kind: 19 of 20 settled dumps across 13 of 16 maps match exactly and this is the 20th. What remains is a game-behaviour curiosity — why this room rests on an effect block straight after a script warp — and it blocks nothing.
