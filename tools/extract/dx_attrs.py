@@ -78,12 +78,29 @@ PAGE_BIAS = 0x41
 # indexing, its own bias. It is not the attribute page: the two tables agree on most maps (which is
 # why one number stood in for both for so long) and disagree on $08 and $0e. Issue #53.
 PAL_PAGE_BIAS = 0x61
-# A table entry of 0 is a SENTINEL, not block 0. Seven rooms on seven maps ($05 (7,3), $06 (2,0),
-# $08 (5,0), $09 (4,2), $0a (1,1), $0b (0,0), $0b (3,0), $0f (0,7), $0f (4,5)) all hold 0 and all
-# have the game programme block 31 — 64/64 bytes, every one. MEASURED, and the ROM code that does
-# it has NOT been found yet, so this is an empirical rule (see docs/re-frontier.md). Believing 0
-# meant block 0 is what made issue #51 report 109 rooms as white-on-black.
-PAL_DEFAULT = 31
+# TWO sentinels, both DECOMPILED from the DX patch rather than fitted — see claim C059.
+#
+#   bank $11:$4000   the selector routine itself:
+#       ld a,[$c400] / and $7f / add $41 / ld h,a / ld a,[$c401] / ld l,a / ld a,[hl]
+#       ld [$dc00],a          <- the ATTRIBUTE page
+#       ld a,h / add $20 / ld h,a / call $4020 / ld [$dc02],a   <- the PALETTE selector
+#   `add $20` to the high byte is why the palette table sits at bias $41+$20 = $61.
+#
+#   bank $10:$4050   selector -> address, and the 0 sentinel:
+#       cp $00 / ... / ld a,$1f          <- 0 becomes 31, CONDITIONAL on [$c00c] != 0
+#       srl a / srl a / add $41 / ld h,a / (add a,a) x6 / ld l,a
+#   i.e. HL = $4100 + sel * $40, which is where PAL_BASE comes from.
+#
+#   bank $11:$4020   the $7f sentinel: cp $7f / ret nz / call $7f00, which indexes a table at
+#   bank $11:$7f80 by [$d7d4] plus a per-map base ($80 map $02, $90 map $03, $a0 otherwise, +$30
+#   when the scene id is 1). [$d7d4] is LIVE GAME STATE, so those rooms are not derivable from the
+#   ROM alone. Only 6 rooms in the world take this path, all on maps $02/$03/$04.
+PAL_DEFAULT = 31          # bank $10:$405e, `ld a,$1f`
+PAL_COMPUTED = 0x7F       # bank $11:$4021, `cp $7f`
+# The $7f table's own dominant entry, used when there is no live [$d7d4] to read. This is the ROM's
+# most common answer for that path, NOT an invented colour — but it is still a guess for 6 rooms,
+# and `palette_path()` exists so a caller can say so instead of pretending otherwise.
+PAL_COMPUTED_FALLBACK = 0x5E
 ROOM_W, ROOM_H = 20, 16   # tiles, i.e. 10x8 metatiles
 
 
@@ -132,7 +149,24 @@ def palette_selector_from_rom(image: bytes, map_id: int, scene_id: int):
     off = PAGE_BANK * 0x4000 + (addr - 0x4000)
     if off >= len(image):
         return None
-    return image[off] or PAL_DEFAULT
+    raw = image[off]
+    if raw == 0:
+        return PAL_DEFAULT
+    if raw == PAL_COMPUTED:
+        return PAL_COMPUTED_FALLBACK
+    return raw
+
+
+def palette_path(image: bytes, map_id: int, scene_id: int) -> str:
+    """Which of the three paths this scene's palette takes — so a caller can report a guess AS a
+    guess. "computed" means the answer depends on live [$d7d4] and the ROM alone cannot give it."""
+    addr = ((((map_id & 0x7F) + PAL_PAGE_BIAS) & 0xFF) << 8) | scene_id
+    off = PAGE_BANK * 0x4000 + (addr - 0x4000)
+    if not 0x4000 <= addr < 0x8000 or off >= len(image):
+        return "out-of-window"
+    raw = image[off]
+    return "table" if raw not in (0, PAL_COMPUTED) else (
+        "sentinel-0 -> 31" if raw == 0 else "computed (needs live [$d7d4]) — GUESSED")
 
 
 def scene_id_from_room(room_x: int, room_y: int) -> int:

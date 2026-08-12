@@ -889,15 +889,20 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
   palette block scores 26/64; forcing page \$46 scores 184/320; but forcing the wrong ROOM still
   scored 320/320, because pages \$42 and \$4a are byte-identical over the 27 tiles that room uses.
 - where: tools/extract/dx_attrs.py, docs/info/claims/034,035,036
-- gap: **The sentinel is MEASURED, NOT DECOMPILED, and that is the one honest hole in this step.** A
-  palette-table entry of 0 makes the game programme block 31; verified 64/64 on nine table-zero rooms
-  across seven maps, and not a stale palette (the pre-warp palette is block 0, the answer is 31). But
-  the DX code that performs the substitution has not been found, so `pal_sel or 31` is an empirical
-  rule standing in for a mechanism. It is not a fabricated output — the value is the game's own, read
-  back from CGB RAM — but until the code path is located it could be a default, a range check, or a
-  per-map fallback that happens to be 31 on all seven maps tested. **Map \$0f (3,0) is a live
-  counterexample to the table itself** (issue #54): it programmes block 234, which appears in no row.
-  Corpus: 19 of 20 settled dumps exact across 13 of the 16 maps.
+- gap: **The chain is now DECOMPILED (claim C059), including the bias.** bank \$11:\$4000 computes both
+  selectors and its \`add \$20\` to the high byte is why the palette table sits at bias \$61; bank
+  \$10:\$4050 turns the selector into \`\$4100 + sel*\$40\`. Both were previously found by fitting and are
+  now read out of the patch's own code. Confirmed live: the ROM's own \`[\$dc02]\` equals this
+  derivation on 4 of 4 rooms.
+
+  **What is genuinely NOT derivable, and it is a real limit rather than a to-do:** a table entry of
+  \$7f routes through bank \$11:\$7f00, which indexes a table at \$7f80 by **live [\$d7d4]** plus a
+  per-map base. Six rooms in the world take that path (maps \$02/\$03/\$04, two each) and no amount of
+  static analysis can colour them — they get the \$7f table's dominant entry \$5e and are logged as a
+  GUESS. The 0 sentinel (109 rooms) is decompiled at bank \$10:\$405e, but its substitution is
+  conditional on \[\$c00c\], which has not been characterised. **Map \$0f (3,0) is still unexplained**
+  (issue #54): plain table value 46, programmes block 234 — the same 234 the \$7f rooms produce, so a
+  second override exists. Corpus: 19 of 20 settled dumps exact across 13 of the 16 maps.
 
   The renderer is wired: \`--rom-room MAP:X,Y --diorama <png> --dx\` draws a room the machine has
   never been in, in DX colour, from the ROM alone. Cross-checked against the live path on a room

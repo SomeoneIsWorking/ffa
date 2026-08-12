@@ -1130,11 +1130,20 @@ Scene build_scene_from_rom(const ffa::world::RomData& world_rom,
             return dx_image[0x11 * 0x4000 + (addr - 0x4000)];
         };
         const std::uint8_t sel = selector(0x41);
-        // A palette-table entry of 0 is a SENTINEL: the game programmes block 31, not block 0.
-        // Measured 64/64 on nine table-zero rooms across seven maps. Block 0's palette 0 is white
-        // on black, so reading the sentinel literally produced 109 plausibly-broken-looking rooms
-        // and issue #51 was written about them.
-        const std::uint8_t pal_sel = selector(0x61) ? selector(0x61) : 31;
+        // Two sentinels, both DECOMPILED from the DX patch (claim C059), not fitted:
+        //   0    -> block $1f          bank $10:$405e `ld a,$1f`, conditional on [$c00c]
+        //   $7f  -> computed at run time from [$d7d4]   bank $11:$4020 `cp $7f` -> call $7f00
+        // The $7f path needs live game state, so the ROM alone cannot answer it; those 6 rooms
+        // (all on maps $02/$03/$04) get the $7f table's own dominant entry and are flagged as a
+        // guess rather than passed off as derived. Reading 0 as block 0 is what made issue #51
+        // report 109 rooms as white-on-black — block 0's palette 0 is literally white on black.
+        const std::uint8_t raw_pal = selector(0x61);
+        const std::uint8_t pal_sel = raw_pal == 0 ? 0x1F : (raw_pal == 0x7F ? 0x5E : raw_pal);
+        if (raw_pal == 0x7F) {
+            lucent::debug("render", "map ${:02x} room ({},{}): palette is computed from live "
+                                    "[$d7d4]; using the table's dominant ${:02x} — this is a GUESS",
+                          map, rx, ry, pal_sel);
+        }
         const std::size_t pal = 0x10 * 0x4000 + (0x4100 + pal_sel * 0x40 - 0x4000);
         for (int i = 0; i < 32; ++i) {
             const unsigned v = dx_image[pal + i * 2] | dx_image[pal + i * 2 + 1] << 8;
