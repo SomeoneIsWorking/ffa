@@ -4,7 +4,9 @@
 #include "probe/room_attr.h"
 #include "world/collision.h"
 
+#include <algorithm>
 #include <array>
+#include <cstdlib>
 
 namespace ffa::probe {
 namespace {
@@ -555,6 +557,8 @@ void Explorer::step(gb::Machine& machine, const game::Snapshot& s) {
     if (visited_rooms_.insert(rk).second) stats_.rooms_seen = static_cast<int>(visited_rooms_.size());
     if (rk != last_room_) {
         ++stats_.room_changes;
+        if (stats_.route.empty() && last_room_ != 0xFFFFFFFF) stats_.route.push_back(last_room_);
+        stats_.route.push_back(rk);
         // The cell and heading the player was on when the room changed IS a real exit. Score both
         // rules against it before the coordinates are overwritten.
         if (last_room_ != 0xFFFFFFFF && heading_ != Dir::kNone) score_real_exit(prev_snapshot_);
@@ -692,6 +696,49 @@ void Explorer::report() const {
                      "parity, the 8-pixel grid is the wrong node set rather than the rule being "
                      "wrong.",
                      t.rule_blocked, t.blocked_half_parity, t.blocked_solid);
+    }
+    // THE ROUTE, AS A SHAPE. A tour and an oscillation report the same room count and the same
+    // change count; only the order tells them apart, and the order is what was missing. Two kinds
+    // of transition get named because both were invisible and both mattered: a PING-PONG (A->B->A,
+    // the planner walking back the way it came) and a JUMP (a room change to a room that does not
+    // share an edge with the previous one — the game moved the player, not the explorer).
+    if (t.route.size() >= 2) {
+        std::map<std::uint64_t, int> pingpong;
+        int jumps = 0, adjacent = 0;
+        for (std::size_t i = 1; i < t.route.size(); ++i) {
+            const std::uint32_t a = t.route[i - 1], b = t.route[i];
+            const int ax = (a >> 8) & 0xff, ay = a & 0xff, bx = (b >> 8) & 0xff, by = b & 0xff;
+            const bool same_map = (a >> 16) == (b >> 16);
+            if (same_map && std::abs(ax - bx) + std::abs(ay - by) == 1) ++adjacent; else ++jumps;
+            if (i >= 2 && t.route[i - 2] == b)
+                ++pingpong[std::min(a, b) * 0x1000000ull + std::max(a, b)];
+        }
+        int worst = 0;
+        std::uint64_t worst_pair = 0;
+        for (const auto& [pair, n] : pingpong)
+            if (n > worst) { worst = n; worst_pair = pair; }
+        lucent::Line r;
+        r.add("  THE ROUTE, AS A SHAPE: {} transition(s) over {} distinct room(s) — {} between "
+              "ADJACENT rooms (the explorer walked), {} JUMPS to a non-adjacent room (the game "
+              "moved the player: a warp, a shutter transition or a death).",
+              t.route.size() - 1, t.rooms_seen, adjacent, jumps);
+        if (worst > 0) {
+            const std::uint32_t a = static_cast<std::uint32_t>(worst_pair >> 24);
+            const std::uint32_t b = static_cast<std::uint32_t>(worst_pair & 0xffffff);
+            r.add(" The most-repeated PING-PONG is ${:02x} ({},{}) <-> ({},{}), {} time(s) — {}% of "
+                  "all transitions. A high share here means the room count is measuring an "
+                  "oscillation, not a tour.",
+                  a >> 16, (a >> 8) & 0xff, a & 0xff, (b >> 8) & 0xff, b & 0xff, worst,
+                  worst * 100 / static_cast<int>(t.route.size() - 1));
+        } else {
+            r.add(" No A->B->A ping-pong at all: every transition led somewhere the route had not "
+                  "just come from.");
+        }
+        r.flush(lucent::Level::Info, "explore");
+    } else {
+        lucent::info("explore",
+                     "  THE ROUTE, AS A SHAPE: {} transition(s) — too few to have a shape.",
+                     t.route.empty() ? 0 : t.route.size() - 1);
     }
     {
         static constexpr const char* kDir[4] = {"E", "W", "N", "S"};

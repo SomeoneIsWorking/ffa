@@ -452,3 +452,73 @@ parity, directional sign error) and one killed earlier (terrain). What is kept f
 per-side audit, the plan-fate report, the per-direction can_step breakdown, and reachability.py —
 four instruments that between them turn every future guess here into something checkable in one
 run. That is the durable part; the room count is still 6.
+
+### Note (2026-08-12) — the node set is dead too, and the room count was never measuring a tour
+
+**THE METATILE-NODE PLANNER, THE ONE EXPERIMENT THE PREVIOUS NOTE NAMED, WAS WRITTEN AND RUN.**
+`plan_metatile()` floods the room as a 10x8 metatile grid (the same node set and the same
+`renders_as_floor` test `reachability.py` uses), scores ring metatiles with `far_side_open`, and
+falls back to the 8-pixel `plan()` only when it has nothing. 20000 frames from `dx.state`:
+
+|                         | 8-pixel nodes | metatile nodes |
+|-------------------------|---------------|----------------|
+| distinct rooms          | 6             | **6**          |
+| room changes            | 101           | **83**         |
+| plans ending in a room change | 95      | 78             |
+| plans killed by the stuck detector | 58 | **114**        |
+| planned N / S           | 8 / 18        | **65 / 21**    |
+| pressed N (frames)      | 585           | **2261**       |
+
+It is NOT another inert variant — it is the first change all session that moved the direction mix,
+and it moved it exactly where the previous note predicted (north planned 8x more often, held for
+4x as many frames). And coverage did not move at all: the same six rooms, and fewer room changes.
+Reverted, because it is worse on every axis that is not the direction mix.
+
+**That kills the last standing explanation.** A planner that almost never aims north and a planner
+that aims north eight times as often reach the same rooms. The confinement is downstream of the
+plan.
+
+**WHAT IT ACTUALLY IS.** The room sequence had never been looked at — only its size. Pulled from
+the `explore` channel and now printed by default (`THE ROUTE, AS A SHAPE`):
+
+```
+(10,9) -> (11,9) -> [warp] -> (7,4) -> (7,5) <-> (6,5) x24 -> [warp] -> (7,4) -> ... x4
+```
+
+```
+THE ROUTE, AS A SHAPE: 100 transition(s) over 6 distinct room(s) — 90 between ADJACENT rooms
+(the explorer walked), 10 JUMPS to a non-adjacent room (the game moved the player: a warp, a
+shutter transition or a death). The most-repeated PING-PONG is $00 (6,5) <-> (7,5), 79 time(s)
+— 79% of all transitions.
+```
+
+So "6 distinct rooms, 101 room changes" was **two rooms oscillating 79 times, plus 10 warps**. In
+20000 frames the explorer performed about eleven transitions that were neither a bounce nor a warp.
+Every A/B this session was scored on a number that could not tell a tour from a bounce.
+
+`loadMap` (bank00:`$26dc`) fires 8 times in the run and `loadMapWithShutterEffectSequence`'s
+trampoline (`$11c8`) 292 times (~36 frames of shutter per load) — so the JUMPS are real map-load
+events, not sampling artefacts, and the `(0,0)` reading that precedes each one is the documented
+`$2b59` zeroing window.
+
+**THE ASYMMETRY THAT EXPLAINS THE POCKET.** `(7,4)` is only ever ENTERED by a warp and only ever
+LEFT southward (`used - - - S`); `(7,5)` never once goes north into it, though the rule says the
+side is open. A one-way drop into a two-room pocket accounts for the whole route, and it agrees
+with `reachability.py`: `(6,5)`/`(7,4)`/`(7,5)` are in the OPTIMISTIC flood and not the strict one,
+while the 16 strict rooms around `(11,9)` are on the other side of the warp entirely.
+
+**THE INSTRUMENT DEFECT THIS EXPOSED, AND THE FIX.** `rooms_seen`/`room_changes` cannot distinguish
+an oscillation from exploration, and both were the acceptance metric for five A/Bs. The explorer
+now records the ordered transition list (`ExplorerStats::route`, one entry per room change, not
+capped — capping would cap the interesting case) and reports adjacency, jumps and the top ping-pong
+pair by default. Run against both classes, as required before trusting it:
+
+* `dx.state` — 79% ping-pong, 10 jumps: an oscillation.
+* `ffa.state` — 5 transitions over 5 distinct rooms, 20% ping-pong, 1 jump: a tour.
+
+It shows the other answer.
+
+**NEXT.** Not another planner variant — the planner is exonerated. The question is now about the
+world: what warps the player out of `(11,9)` and into `(7,4)`, and is the strict-16 region around
+`(11,9)` reachable at all before that warp fires. That is an RE question (`loadMap`'s caller and
+the warp/exit table feeding it), not a search-heuristic question.

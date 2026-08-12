@@ -71,6 +71,13 @@ struct ExplorerStats {
         std::uint8_t used = 0;        // sides a room change was actually observed through
     };
     std::map<std::uint32_t, RoomSides> sides;
+    // THE SHAPE OF THE ROUTE, not its size. "6 distinct rooms, 101 room changes" reads like an
+    // explorer working a six-room pocket. The actual route was two rooms ping-ponging 96 times
+    // with four warps punctuating it, and no total could show that — the number a summary reports
+    // has to be able to distinguish a tour from an oscillation, or it is describing something that
+    // did not happen. Recorded as the full ordered transition list, because it is one entry per
+    // room change (101 in a 20000-frame run) and capping it would cap the interesting case.
+    std::vector<std::uint32_t> route;
     // WHICH state held it, by value. "72% frozen" is not actionable; "$10 for 4200 of those
     // frames" names a script, and $11/$0f name the menu. Sized 256 because the field is one byte
     // and a value nobody predicted is exactly what this is for.
