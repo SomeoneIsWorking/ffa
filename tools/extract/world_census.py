@@ -69,23 +69,30 @@ def is_authored(authored, map_id: int, tile: int) -> bool:
     return (map_id, tile) in authored or (-1, tile) in authored
 
 
-def rank_unauthored(per_map_counts, authored, limit=None):
-    """[(tile, cells, [maps])] for unauthored metatiles, most world-covering first.
+def rank_unauthored(per_map_counts, authored, limit=None, tileset_of=None):
+    """[((tileset, tile), cells, [maps])] for unauthored metatiles, most world-covering first.
 
-    A tile is listed per (map, tile) authoring state, but aggregated across maps for the ranking:
-    the same index on two maps is usually the same picture (the metatile TABLE is per map, so this
-    is an approximation and the maps are printed so it can be checked)."""
+    KEYED BY TILESET, NOT BY METATILE INDEX. A metatile index does not mean the same picture on
+    every map — the index is into a per-map metatile table, and the 16 maps share only FIVE of
+    those (claim C054). Index $11 is walkable (attr $30) on the eleven indoor/cave maps, blocked
+    ($c0) on the two overworld maps and $00 on maps $0e/$0f: three different pictures behind one
+    number. The first version of this ranking summed them into one row, which would have sent
+    someone to author a single shape for three unrelated things.
+
+    `tileset_of` maps map_id -> a hashable tileset key. Without it this falls back to grouping by
+    index alone, which is the old wrong behaviour, so callers pass it."""
     cells = collections.Counter()
     maps = collections.defaultdict(set)
     for map_id, counts in per_map_counts.items():
+        ts = tileset_of(map_id) if tileset_of else None
         for tile, n in counts.items():
             if not is_authored(authored, map_id, tile):
-                cells[tile] += n
-                maps[tile].add(map_id)
-    ranked = sorted(cells.items(), key=lambda kv: (-kv[1], kv[0]))
+                cells[(ts, tile)] += n
+                maps[(ts, tile)].add(map_id)
+    ranked = sorted(cells.items(), key=lambda kv: (-kv[1], kv[0][1]))
     if limit is not None:
         ranked = ranked[:limit]
-    return [(tile, n, sorted(maps[tile])) for tile, n in ranked]
+    return [(key, n, sorted(maps[key])) for key, n in ranked]
 
 
 def authored_cell_share(per_map_counts, authored):
@@ -155,6 +162,22 @@ def sweep(rom, only_map=None, entry_dir=0):
 
 # ---------------------------------------------------------------- reporting
 
+def tileset_key(header):
+    """What actually decides which pictures a map's metatile indices name. Two maps with the same
+    tuple share one metatile table and one graphics set, so an authoring decision made for one is
+    literally the same decision for the other."""
+    return (header.metatile_addr, header.metatile_count, header.gfx_bank, header.gfx_addr)
+
+
+def tileset_name(key):
+    # metatile_count is the tell, and the MAP_HEADER macro's own comment names three of them:
+    # "$80 outdoor, $6c indoor, $7b caves, $4a title". There are two $80 sets, so the address
+    # disambiguates rather than the count.
+    addr, count, _gb, _ga = key
+    return {0x40b0: "outdoor", 0x43b0: "outdoor-b", 0x46b0: "indoor",
+            0x4938: "caves", 0x4c1a: "title"}.get(addr, f"${addr:04x}")
+
+
 def report(maps, header_failures, authored, shapes_path, is_dx, worklist, out=print):
     out(f"== WORLD CENSUS  (from the ROM alone — no emulator, no harvest, no explorer)")
     out(f"   image: {'DX' if is_dx else 'base'}    maps swept: {len(maps)} of {MAP_COUNT}"
@@ -206,8 +229,24 @@ def report(maps, header_failures, authored, shapes_path, is_dx, worklist, out=pr
             if len(fails) > len(shown):
                 out(f"     ${mid:02x} ... and {len(fails) - len(shown)} more on this map")
 
+    # THE TILESETS. This is the shape of the authoring job and it is not 16 maps.
+    ts_maps = collections.defaultdict(list)
+    for mid in sorted(maps):
+        ts_maps[tileset_key(maps[mid].header)].append(mid)
+    out("")
+    out(f"   TILESETS: {len(ts_maps)} metatile table(s) serve these {len(maps)} map(s) — an "
+        f"authoring decision is per TILESET, not per map")
+    for key, mids in sorted(ts_maps.items(), key=lambda kv: -len(kv[1])):
+        addr, count, gb, ga = key
+        cells = sum(sum(maps[m].counts.values()) for m in mids)
+        out(f"     {tileset_name(key):>10}  08:${addr:04x} x${count:02x}  gfx {gb:02x}:${ga:04x}  "
+            f"{cells:>6} cells  maps {' '.join(f'${m:02x}' for m in mids)}")
+
+    def ts_of(map_id):
+        return tileset_key(maps[map_id].header)
+
     if authored is not None:
-        ranked = rank_unauthored(per_map_counts, authored, worklist)
+        ranked = rank_unauthored(per_map_counts, authored, worklist, ts_of)
         out("")
         out(f"== AUTHORING WORKLIST — unauthored metatiles, by how many CELLS OF THE WORLD they "
             f"cover")
@@ -216,12 +255,13 @@ def report(maps, header_failures, authored, shapes_path, is_dx, worklist, out=pr
                 f"placement.")
         else:
             unauth_cells = total - good
-            out(f"   {len(rank_unauthored(per_map_counts, authored))} distinct unauthored "
-                f"metatile(s) cover {unauth_cells} cell(s); top {len(ranked)} shown")
-            out(f"   {'tile':>5}  {'cells':>6}  {'% world':>7}  maps")
-            for tile, n, mids in ranked:
+            allrows = rank_unauthored(per_map_counts, authored, None, ts_of)
+            out(f"   {len(allrows)} distinct (tileset, metatile) pair(s) cover {unauth_cells} "
+                f"cell(s); top {len(ranked)} shown")
+            out(f"   {'tileset':>10} {'tile':>5}  {'cells':>6}  {'% world':>7}  maps to write it on")
+            for (ts, tile), n, mids in ranked:
                 share = 100.0 * n / total if total else 0.0
-                out(f"   ${tile:02x}  {n:>6}  {share:6.2f}%  "
+                out(f"   {tileset_name(ts) if ts else '?':>10} ${tile:02x}  {n:>6}  {share:6.2f}%  "
                     f"{' '.join(f'${m:02x}' for m in mids)}")
 
     templated = [mid for mid in sorted(maps) if maps[mid].rooms.encoding != 0]
@@ -255,30 +295,41 @@ def selftest() -> int:
         fails.append("a MISSING shapes.txt reported a tile as authored")
 
     # --- ranking: impact order, not encounter order, and unauthored only
+    # Maps 0 and 1 SHARE tileset "A"; map 2 uses "B". Index $30 appears in both tilesets and must
+    # NOT be summed across them — that is the defect this keying exists to prevent.
     counts = {0: collections.Counter({0x10: 5, 0x20: 400, 0x30: 50}),
-              1: collections.Counter({0x30: 20, 0x40: 1})}
+              1: collections.Counter({0x30: 20, 0x40: 1}),
+              2: collections.Counter({0x30: 900})}
+    ts = {0: "A", 1: "A", 2: "B"}.get
     auth = {(-1, 0x20)}          # the 400-cell tile IS authored and must not appear
-    ranked = rank_unauthored(counts, auth)
-    tiles = [t for t, _, _ in ranked]
-    if 0x20 in tiles:
+    ranked = rank_unauthored(counts, auth, None, ts)
+    keys = [k for k, _, _ in ranked]
+    if any(t == 0x20 for _, t in keys):
         fails.append("an AUTHORED metatile appeared in the worklist")
-    if tiles[:1] != [0x30]:
-        fails.append(f"worklist is not impact-ordered: got {[hex(t) for t in tiles]}, expected the "
-                     f"70-cell $30 first — a list in any other order is encounter order, which is "
-                     f"the explorer's bias this tool exists to remove")
-    top = dict((t, (n, m)) for t, n, m in ranked)
-    if top[0x30][0] != 70:
-        fails.append(f"cells not summed across maps: $30 got {top[0x30][0]}, expected 50+20")
-    if top[0x30][1] != [0, 1]:
-        fails.append(f"the maps a tile appears on were lost: {top[0x30][1]}")
-    if rank_unauthored(counts, auth, 1) != ranked[:1]:
+    if keys[:1] != [("B", 0x30)]:
+        fails.append(f"worklist is not impact-ordered: got {keys}, expected ('B',$30) with 900 "
+                     f"cells first — any other order is encounter order, the explorer's bias this "
+                     f"tool exists to remove")
+    top = {k: (n, m) for k, n, m in ranked}
+    if top[("A", 0x30)][0] != 70:
+        fails.append(f"cells not summed across maps SHARING a tileset: got "
+                     f"{top[('A', 0x30)][0]}, expected 50+20")
+    if top[("B", 0x30)][0] != 900:
+        fails.append("tileset B's $30 lost its cells")
+    if ("A", 0x30) not in top or ("B", 0x30) not in top:
+        fails.append("the same index in two DIFFERENT tilesets collapsed into one row — index $11 "
+                     "is walkable on the indoor maps and blocked on the overworld, so this would "
+                     "prescribe one shape for unrelated pictures (claim C054)")
+    if top[("A", 0x30)][1] != [0, 1]:
+        fails.append(f"the maps a tile appears on were lost: {top[('A', 0x30)][1]}")
+    if rank_unauthored(counts, auth, 1, ts) != ranked[:1]:
         fails.append("--worklist limit did not truncate the ranking")
 
     good, total = authored_cell_share(counts, auth)
-    if (good, total) != (400, 476):
-        fails.append(f"authored share wrong: {good}/{total}, expected 400/476")
+    if (good, total) != (400, 1376):
+        fails.append(f"authored share wrong: {good}/{total}, expected 400/1376")
     # A census with NO authoring must report 0 authored and the full total, never 0/0.
-    if authored_cell_share(counts, set()) != (0, 476):
+    if authored_cell_share(counts, set()) != (0, 1376):
         fails.append("an empty placement table did not report the full cell denominator")
 
     # --- a failed room is COUNTED, never dropped
@@ -292,7 +343,7 @@ def selftest() -> int:
         print(f"SELFTEST FAIL  {f}", file=sys.stderr)
     print(f"selftest: authoring match (own-map / wrong-map / wildcard / no-table), impact ordering, "
           f"cross-map summing, share denominators and failure accounting "
-          f"({9 - len(fails)}/9 groups passed)")
+          f"({11 - len(fails)}/11 groups passed)")
     return 1 if fails else 0
 
 
