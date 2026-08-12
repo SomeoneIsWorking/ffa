@@ -137,3 +137,30 @@ and the VRAM slot is whatever the loader happened to assign.
 CONSEQUENCE FOR THE PORT: deriving $DA00 needs the tile loader modelled — which tiles a room
 uploads and to which slots — not a table lookup. That is `gfx-extract` / `room-overlays` territory
 rather than a DX-patch question, and it is the honest boundary of the dx-attributes step.
+
+### Note (2026-08-12)
+$DA00 IS NOT NEEDED. The class it stores is the tile's index in the ROM's own metatile table —
+measured 320/320 on a settled scene — so $DA00 is just the loader's record of which source tile
+landed in which VRAM slot, and a caller that already has the source index skips the slot entirely.
+
+    attr(quad) = image[bank $12][ ((page + $41) << 8 | metatile.tiles[quad]) - $4000 ]
+    page       = image[bank $11][ (((map & $7f) + $41) << 8 | (roomX << 4 | roomY)) - $4000 ]
+
+`dx_attrs.py --rom-only` predicts a room's whole attribute map from (map, roomX, roomY) plus the
+metatile grid, with no VRAM tilemap and no WRAM tables: 1920/1920 cells over six settled scenes.
+
+WHY THE EARLIER MEASUREMENT SAID "BUILT, NOT COPIED" AND WAS STILL RIGHT. $DA00 really is built
+per room and really does appear nowhere in the image. The mistake was assuming the port had to
+reproduce it. It does not — it has the source index on the other side of the loader's relocation.
+Confirming that took noticing the relocation: the ROM's tile index $42 sits in VRAM slot $80 in
+one room, a constant offset that varies per load, which is exactly what $DA00 undoes.
+
+A CONTROL THAT DID NOT DISCRIMINATE, recorded because the score looked like a pass. Forcing the
+wrong room coordinate still gave 320/320: pages $42 and $4a are byte-identical over the 27 tiles
+that room uses. Pages differ from each other in 94-213 of 256 bytes in general, so this is a
+property of the room's tile set, not of the mechanism — but it means a 320/320 does not by itself
+prove the page selection. The discriminating control is a page that differs on the tiles in use
+($46 against that room: 184/320).
+
+REMAINING: all six settled scenes are map $00, and nothing is wired into the renderer yet.
+Tracked in re-frontier step dx-attributes.

@@ -28,13 +28,21 @@ So a cell's palette is a function of its TILE INDEX alone within a scene, throug
     $DA00 + tile   a 256-byte WRAM table, tile -> an offset within a page
     [$DC00] + $41  the page, i.e. which of bank $12's tables this scene uses
 
-WHAT IS STILL LIVE: THE $DA00 TABLE, AND ONLY THAT. The scene id turned out to be the room number
-written as two nibbles — room (7,5) is id $75, room (11,9) is $b9 — so it comes out of
-wRoomX/wRoomY and needs nothing observed. $DA00 does not: bank $13 at $4009 fills it one entry at
-a time as tiles are uploaded, `[$DA00 + vram_slot] = class`, so it is indexed by WHERE a tile
-landed in VRAM rather than by which tile it is. Searching the image for its 256 live bytes finds
-them NOWHERE, on all three scenes — it is built, not copied. Deriving it means modelling the tile
-loader's source-tile-to-VRAM-slot mapping, which is the remaining step.
+$DA00 TURNS OUT NOT TO BE NEEDED. It looked like the last live input: bank $13 at $4009 fills it
+one entry at a time as tiles are uploaded, `[$DA00 + vram_slot] = class`, indexed by WHERE a tile
+landed rather than by which tile it is, and its 256 live bytes appear nowhere in the image. But
+the CLASS it stores is the tile's index in the ROM's own metatile table — measured, 320/320 on a
+settled scene — so $DA00 is just the loader's record of which source tile went into which slot,
+and a caller that already knows the source tile index (the port does: read_metatiles gives it)
+can skip the slot entirely and index the page directly.
+
+So --rom-only predicts a room's whole attribute map from (map, roomX, roomY) plus the metatile
+grid, with no VRAM and no WRAM tables. 1920/1920 cells over six settled scenes.
+
+THE DENOMINATOR ON THAT: all six are map $00, two rooms, two pages. No settled scene on another
+map has been captured yet — a run has to be standing in one, not mid-transition and not in a
+menu, and the identity is exactly the thing that fails on an unsettled frame (on a menu frame it
+scored 0/320, because the tilemap on screen is not the room's).
 
 WHAT IT STRUCTURALLY CANNOT SEE. Only the 20x16 tiles of the ROOM, taken from the scroll position.
 Outside that the window/HUD is drawn by the same routine's other branch, which fixes the attribute
@@ -46,6 +54,10 @@ from __future__ import annotations
 import argparse
 import pathlib
 import sys
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+
+from ffa_rom import Rom, read_map_headers, read_metatiles  # noqa: E402
 
 ATTR_BANK = 0x12     # measured: of the image's 64 banks, exactly one satisfies every pair
 PAGE_BANK = 0x11     # holds one 256-entry page-selector table per map
@@ -93,6 +105,49 @@ def scene_id_from_room(room_x: int, room_y: int) -> int:
     (6,5) -> $65, (1,1) -> $11. It also says a map can hold at most 16x16 rooms, which is a
     prediction this will fail on if it is wrong."""
     return ((room_x & 0x0F) << 4) | (room_y & 0x0F)
+
+
+def attrs_from_rom(image: bytes, base: bytes, map_id: int, room_x: int, room_y: int,
+                   grid: list[int]):
+    """A room's 10x8x4 attributes from the ROM alone. Returns (attrs, page) or raises.
+
+    `grid` is the room's 80 metatile indices. It comes from the map decoder (re-frontier step
+    map-extract), not from here — this function is about COLOUR, and taking the grid as an
+    argument keeps a map-decoding bug from being reported as a palette disagreement."""
+    header = next((h for h in read_map_headers(Rom(base)) if h.index == map_id), None)
+    if header is None:
+        raise ValueError(f"no map ${map_id:02x} in the base ROM's headers")
+    metatiles = read_metatiles(Rom(base), header)
+    page = page_from_rom(image, map_id, scene_id_from_room(room_x, room_y))
+    if page is None:
+        raise ValueError(f"map ${map_id:02x} room ({room_x},{room_y}) has no page selector")
+    out = []
+    for cell in grid:
+        quad = []
+        for tile in metatiles[cell].tiles:
+            addr = (((page + PAGE_BIAS) & 0xFF) << 8) | tile
+            off = ATTR_BANK * 0x4000 + (addr - 0x4000)
+            quad.append(image[off] if 0x4000 <= addr < 0x8000 and off < len(image) else None)
+        out.append(quad)
+    return out, page
+
+
+def compare_rom_only(image: bytes, base: bytes, vram: bytes, wram: bytes, scx: int, scy: int):
+    """The ROM-only prediction against what the PPU actually holds. (hits, total, page)."""
+    map_id, room_x, room_y = wram[0x3F5], wram[0x3F6], wram[0x3F7]
+    grid = list(wram[0x350:0x350 + 80])
+    quads, page = attrs_from_rom(image, base, map_id, room_x, room_y, grid)
+    attrs = vram[0x3800:0x3C00]
+    tx0, ty0 = scx // 8, scy // 8
+    hits = 0
+    for my in range(8):
+        for mx in range(10):
+            for q, pred in enumerate(quads[my * 10 + mx]):
+                cx = (tx0 + mx * 2 + (q % 2)) & 31
+                cy = (ty0 + my * 2 + (q // 2)) & 31
+                if pred == attrs[cy * 32 + cx]:
+                    hits += 1
+    return hits, 320, page
 
 
 def compare(image: bytes, vram: bytes, wram: bytes, scx: int, scy: int, svbk: int = 1):
@@ -177,6 +232,11 @@ def main() -> int:
     ap.add_argument("--wram", help="32 KiB WRAM dump (--dump-wram)")
     ap.add_argument("--scroll", default="0,0", help="SCX,SCY of the frame those dumps came from")
     ap.add_argument("--svbk", type=int, default=1)
+    ap.add_argument("--rom-only", action="store_true",
+                    help="predict from (map, room, metatile grid) with no VRAM/WRAM tables at all; "
+                         "needs --base. ONLY MEANINGFUL ON A SETTLED FRAME — normal play, scroll a "
+                         "multiple of 8 — because otherwise the tilemap on screen is not the room")
+    ap.add_argument("--base", help="the unpatched base ROM, for the metatile tables")
     ap.add_argument("--selftest", action="store_true")
     args = ap.parse_args()
     if args.selftest:
@@ -193,6 +253,25 @@ def main() -> int:
             return 2
 
     scx, scy = (int(v, 0) for v in args.scroll.split(","))
+    if args.rom_only:
+        if not args.base:
+            print("error: --rom-only needs --base (the metatile tables live in the base ROM). "
+                  "COMPARED NOTHING.", file=sys.stderr)
+            return 2
+        wram = pathlib.Path(args.wram).read_bytes()
+        state = wram[0x0A0]
+        if state != 0x00 or scx % 8 or scy % 8:
+            print(f"refusing: wMainGameState is ${state:02x} and the scroll is ({scx},{scy}). "
+                  f"--rom-only compares the ROOM against the tilemap, and on an unsettled frame "
+                  f"the tilemap is a transition or a menu — the comparison would score low and "
+                  f"say nothing. COMPARED NOTHING.", file=sys.stderr)
+            return 2
+        hits, total, page = compare_rom_only(pathlib.Path(args.image).read_bytes(),
+                                             pathlib.Path(args.base).read_bytes(),
+                                             pathlib.Path(args.vram).read_bytes(), wram, scx, scy)
+        print(f"map ${wram[0x3F5]:02x} room ({wram[0x3F6]},{wram[0x3F7]}) page ${page:02x}: "
+              f"{hits}/{total} cells predicted from the ROM ALONE — no VRAM tilemap, no $DA00")
+        return 0 if hits == total else 1
     hits, total, misses, select, derived = compare(pathlib.Path(args.image).read_bytes(),
                                                    pathlib.Path(args.vram).read_bytes(),
                                                    pathlib.Path(args.wram).read_bytes(),
