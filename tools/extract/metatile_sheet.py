@@ -32,7 +32,8 @@ import sys
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 
 from dump_room import SHADES, dx_colour, write_png  # noqa: E402
-from ffa_rom import Rom, RomError, decode_tile, read_map_headers, read_metatiles  # noqa: E402
+from ffa_rom import (Rom, RomError, decode_tile, read_map_headers, read_metatiles,
+                     resolve_rom)  # noqa: E402
 
 REPO = pathlib.Path(__file__).resolve().parents[2]
 SHAPES = REPO / "data" / "diorama" / "shapes.txt"
@@ -95,8 +96,26 @@ def authored_metatiles(path: pathlib.Path):
     return out, True
 
 
-def used_metatiles(map_id):
-    """Which metatile indices actually appear in rooms anyone has WALKED, across every harvest.
+def used_metatiles_static(rom, header):
+    """Which metatile indices actually appear in this map's rooms — ALL of them, from the ROM.
+
+    This replaces a harvest scan that asked the same question of "rooms anyone has WALKED". The
+    intent was right (a map's table holds every metatile the map COULD use, a room places 80, and
+    authoring the whole table is mostly waste) but the evidence was whatever a play session happened
+    to reach. The ROM answers it exactly: decode every room of the map and count. Returns
+    (Counter metatile -> cells, rooms_decoded).
+
+    The difference is not cosmetic. On map $00 the harvest scan reported 53 metatiles used and "0
+    UNPLACED — the real work" while metatile $11 alone covers 2232 unauthored cells of the outdoor
+    tileset: the tile was simply never walked past. A worklist sourced from where someone walked
+    reports "nothing to do" for the parts of the world nobody has visited."""
+    from world_census import census_map
+    mc = census_map(rom, header)
+    return mc.counts, mc.decoded
+
+
+def used_metatiles_harvested(map_id):
+    """Kept only to SHOW the gap: which indices appear in rooms anyone walked. Not the authority.
 
     THIS IS THE DIFFERENCE BETWEEN 25 AND 128. A map's table holds every metatile the map could
     use; a room places 80 of them and most maps never place most of the table. Authoring the whole
@@ -210,25 +229,39 @@ def selftest():
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--rom")
+    ap.add_argument("--rom", default=None,
+                    help="image to read; DEFAULTS TO THE DX IMAGE ($FFA_DX_ROM, then "
+                         "data/generated/ffa-dx.gbc). DX is the target.")
     ap.add_argument("--map", help="hex map index, e.g. 0e")
     ap.add_argument("--png")
-    ap.add_argument("--dx-image", help="the DX-patched image, to draw the sheet in colour")
+    ap.add_argument("--dx-image", default=None,
+                    help="DX-patched image for COLOUR; defaults to the image --rom resolved "
+                         "to when that is already DX, so --room alone is enough")
     ap.add_argument("--room", help="X,Y — WHICH ROOM's colours. Required with --dx-image, because "
                                    "a metatile's palette is a property of the room, not the tile")
     ap.add_argument("--selftest", action="store_true")
     args = ap.parse_args()
     if args.selftest:
         return selftest()
-    if not args.rom or args.map is None:
+    if args.map is None:
         print("error: --rom and --map are required (or --selftest). RENDERED NOTHING.",
               file=sys.stderr)
         return 2
-    if not pathlib.Path(args.rom).is_file():
+    if args.rom is not None and not pathlib.Path(args.rom).is_file():
         print(f"error: no ROM at {args.rom}. RENDERED NOTHING.", file=sys.stderr)
         return 2
 
-    rom = Rom(pathlib.Path(args.rom).read_bytes())
+    try:
+        rom, rom_path, note = resolve_rom(args.rom)
+    except RomError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+    if note:
+        print(f"metatile_sheet: {note}", file=sys.stderr)
+    # COLOUR COMES FROM DX. When the resolved image already IS the DX one, --room alone is enough;
+    # requiring the path twice is how a sheet ends up drawn from the base image by accident.
+    if args.room and not args.dx_image and rom.is_dx:
+        args.dx_image = str(rom_path)
     headers = read_map_headers(rom)
     idx = int(args.map, 16)
     header = next((h for h in headers if h.index == idx), None)
@@ -249,7 +282,9 @@ def main() -> int:
         colour = dx_colour(pathlib.Path(args.dx_image).read_bytes(), idx, rx, ry)
 
     authored, found = authored_metatiles(SHAPES)
-    used, rooms_seen = used_metatiles(idx)
+    used_counts, rooms_decoded = used_metatiles_static(rom, header)
+    used = set(used_counts)
+    harvested, rooms_seen = used_metatiles_harvested(idx)
     rows, w, h, n = build_sheet(rom, header, authored, used, colour)
     is_done = lambda i: (idx, i) in authored or (None, i) in authored   # noqa: E731
     done = sum(1 for i in range(n) if is_done(i))
@@ -257,14 +292,19 @@ def main() -> int:
     out = pathlib.Path(args.png or f"scratch/metatiles-{idx:02x}.png")
     write_png(out, rows, w, h)
     print(f"map ${idx:02x}: {n} metatile(s) in the table, {done} placed in shapes.txt -> {out}")
-    if rooms_seen == 0:
-        print(f"  NOBODY HAS WALKED THIS MAP — 0 harvested room(s), so nothing is marked as used "
-              f"and all {n - done} unplaced metatiles are speculative. Walk it first.")
-    else:
-        print(f"  {len(used)} metatile(s) actually appear in {rooms_seen} harvested room-visit(s); "
-              f"{len(used_todo)} of those are UNPLACED and are the real work:")
-        print("    " + " ".join(f"${i:02x}" for i in used_todo[:28])
-              + (" ..." if len(used_todo) > 28 else ""))
+    # THE WORKLIST IS FROM THE ROM, every room of the map, not from where anyone walked.
+    todo_by_cells = sorted(used_todo, key=lambda i: -used_counts[i])
+    cells_todo = sum(used_counts[i] for i in used_todo)
+    print(f"  {len(used)} metatile(s) appear in this map's {rooms_decoded} room(s), decoded from "
+          f"the ROM; {len(used_todo)} are UNPLACED and cover {cells_todo} cell(s) — the real work, "
+          f"biggest first:")
+    print("    " + " ".join(f"${i:02x}({used_counts[i]})" for i in todo_by_cells[:20])
+          + (" ..." if len(todo_by_cells) > 20 else ""))
+    # And what the harvest would have told you, so the gap is visible rather than argued.
+    missed = sorted(i for i in used_todo if i not in harvested)
+    print(f"  (a harvest-driven sheet saw {len(harvested)} of these in {rooms_seen} walked "
+          f"room-visit(s) and would have hidden {len(missed)} unplaced metatile(s) covering "
+          f"{sum(used_counts[i] for i in missed)} cell(s))")
     if not found:
         print(f"  note: no shapes.txt at {SHAPES}, so NOTHING is marked as done — that is a "
               f"missing file, not an unauthored map.")

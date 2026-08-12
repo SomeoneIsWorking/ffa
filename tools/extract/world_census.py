@@ -50,7 +50,8 @@ import sys
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 
 from ffa_rom import (Rom, RomError, decode_room_tiles, decode_template_room,  # noqa: E402
-                     read_map_headers, read_map_rooms, room_tile_stream, MAP_COUNT, ROOM_TILES)
+                     read_map_headers, read_map_rooms, resolve_rom, room_tile_stream,
+                     MAP_COUNT, ROOM_TILES)
 
 SHAPES = "data/diorama/shapes.txt"
 
@@ -350,8 +351,10 @@ def selftest() -> int:
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--rom", default=os.environ.get("FFA_ROM"),
-                    help="base ROM or DX image (default $FFA_ROM)")
+    ap.add_argument("--rom", default=None,
+                    help="image to read. DEFAULT IS THE DX IMAGE ($FFA_DX_ROM, then "
+                         "data/generated/ffa-dx.gbc) because DX is what the port targets; passing "
+                         "the base ROM works but says so loudly.")
     ap.add_argument("--shapes", default=SHAPES)
     ap.add_argument("--map", type=lambda s: int(s, 0), default=None,
                     help="census one map only")
@@ -367,20 +370,17 @@ def main() -> int:
 
     # REFUSE rather than emit an empty world. A census of a ROM that is not there must not print
     # tidy zeroes; that reads as "the world is empty", which is a finding, and it would be false.
-    if not args.rom:
-        print("world_census: no ROM given and $FFA_ROM is unset. Refusing rather than reporting an "
-              "empty world.", file=sys.stderr)
-        return 2
-    path = pathlib.Path(args.rom)
-    if not path.is_file():
-        print(f"world_census: {path} does not exist. Refusing — this searched NOTHING.",
+    if args.rom is not None and not pathlib.Path(args.rom).is_file():
+        print(f"world_census: {args.rom} does not exist. Refusing — this searched NOTHING.",
               file=sys.stderr)
         return 2
     try:
-        rom = Rom(path.read_bytes())
+        rom, path, note = resolve_rom(args.rom)
     except RomError as exc:
         print(f"world_census: {exc}", file=sys.stderr)
         return 2
+    if note:
+        print(f"world_census: {note}", file=sys.stderr)
 
     authored = None
     try:

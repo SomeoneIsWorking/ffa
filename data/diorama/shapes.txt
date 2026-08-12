@@ -259,3 +259,92 @@
 0e $61 model model=bush floor=$00    # bush
 0e $62 model model=bush floor=$00    # bush
 0e $1e model model=pot floor=$00     # barrel — the pot's carve is the closest woven profile
+
+# ── the outdoor tileset's remaining GROUND, from the ROM's own classification ───────────────────
+# Added after tools/extract/world_census.py showed the harvest-driven sheet was reporting '0
+# UNPLACED — the real work' for map $00 while 38 metatiles covering 4552 cells had no placement:
+# they were simply never walked past. Maps $00 and $01 share one metatile table (claim C054), so
+# these are the same pictures and the same decision.
+#
+# NOT a judgement about the art — every line here is settled by the three-way split documented in
+# the map $00 block above, and the rule was checked against the 13 tiles already authored as water
+# before it was trusted: all 13 are land $00 / water $c0, as it predicts. Only the 19 SOLID tiles
+# (land $00, water $00 — $47, $38, $7f, $46, $21 ...) still need someone to look at the picture,
+# and they are deliberately left out.
+#
+# $11 is the reason to state that. It is 2179 cells, the single biggest unauthored thing in the
+# world, and it looks like dark textured rock on a contact sheet — I was about to stand it up as a
+# cliff. It is WATER, and standing it up would wall off the lakes, which is the exact mistake the
+# block above records having made once already.
+# map $00
+00 $11 flat                         # water (2179 cells)
+00 $25 flat                         # walkable (561 cells)
+00 $49 flat                         # walkable (313 cells)
+00 $12 flat                         # water (120 cells)
+00 $02 flat                         # half-tile, so part of it is ground (58 cells)
+00 $2b flat                         # walkable (56 cells)
+00 $20 flat                         # half-tile, so part of it is ground (52 cells)
+00 $4a flat                         # walkable (33 cells)
+00 $22 flat                         # half-tile, so part of it is ground (31 cells)
+00 $4e flat                         # walkable (20 cells)
+00 $32 flat                         # half-tile, so part of it is ground (15 cells)
+00 $75 flat                         # half-tile, so part of it is ground (11 cells)
+00 $7b flat                         # walkable (7 cells)
+00 $6a flat                         # walkable (6 cells)
+00 $56 flat                         # walkable (3 cells)
+00 $57 flat                         # walkable (3 cells)
+00 $4d flat                         # walkable (2 cells)
+00 $7d flat                         # walkable (1 cells)
+00 $4b flat                         # walkable (1 cells)
+# map $01
+01 $25 flat                         # walkable (532 cells)
+01 $58 flat                         # walkable (222 cells)
+01 $49 flat                         # walkable (141 cells)
+01 $17 flat                         # water (100 cells)
+01 $24 flat                         # walkable (82 cells)
+01 $30 flat                         # half-tile, so part of it is ground (66 cells)
+01 $11 flat                         # water (53 cells)
+01 $3c flat                         # walkable (50 cells)
+01 $1d flat                         # half-tile, so part of it is ground (48 cells)
+01 $1e flat                         # half-tile, so part of it is ground (48 cells)
+01 $5c flat                         # water (44 cells)
+01 $34 flat                         # half-tile, so part of it is ground (39 cells)
+01 $65 flat                         # walkable (37 cells)
+01 $3f flat                         # half-tile, so part of it is ground (35 cells)
+01 $33 flat                         # half-tile, so part of it is ground (32 cells)
+01 $2b flat                         # walkable (25 cells)
+01 $66 flat                         # half-tile, so part of it is ground (22 cells)
+01 $27 flat                         # water (19 cells)
+01 $60 flat                         # half-tile, so part of it is ground (18 cells)
+01 $61 flat                         # half-tile, so part of it is ground (16 cells)
+01 $07 flat                         # water (16 cells)
+01 $29 flat                         # walkable (15 cells)
+01 $19 flat                         # half-tile, so part of it is ground (14 cells)
+01 $1a flat                         # half-tile, so part of it is ground (14 cells)
+01 $2c flat                         # walkable (13 cells)
+01 $0b flat                         # walkable (13 cells)
+01 $59 flat                         # walkable (12 cells)
+01 $6b flat                         # walkable (10 cells)
+01 $75 flat                         # half-tile, so part of it is ground (8 cells)
+01 $4c flat                         # walkable (7 cells)
+01 $18 flat                         # water (7 cells)
+01 $6a flat                         # walkable (6 cells)
+01 $16 flat                         # water (6 cells)
+01 $62 flat                         # half-tile, so part of it is ground (6 cells)
+01 $4d flat                         # walkable (4 cells)
+01 $70 flat                         # walkable (3 cells)
+01 $4e flat                         # walkable (3 cells)
+01 $08 flat                         # water (3 cells)
+01 $78 flat                         # walkable (3 cells)
+01 $2d flat                         # walkable (2 cells)
+01 $56 flat                         # walkable (2 cells)
+01 $57 flat                         # walkable (2 cells)
+01 $69 flat                         # walkable (2 cells)
+01 $71 flat                         # walkable (2 cells)
+01 $26 flat                         # water (2 cells)
+01 $6f flat                         # walkable (1 cells)
+01 $2e flat                         # walkable (1 cells)
+01 $74 flat                         # walkable (1 cells)
+01 $28 flat                         # water (1 cells)
+01 $03 flat                         # water (1 cells)
+01 $6e flat                         # walkable (1 cells)

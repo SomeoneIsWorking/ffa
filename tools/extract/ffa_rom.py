@@ -383,3 +383,63 @@ def decode_tile(rom: Rom, bank: int, addr: int) -> list[int]:
             bit = 7 - x
             px.append(((lo >> bit) & 1) | (((hi >> bit) & 1) << 1))
     return px
+
+
+# ---------------------------------------------------------------------------- which image to read
+
+DX_CACHE = "data/generated/ffa-dx.gbc"
+
+
+def dx_hint() -> str:
+    return (f"produce it once with:  ./build/ffa --dump-rom {DX_CACHE}\n"
+            f"  (that writes the patched bytes from the port's own applier, already verified "
+            f"against sha1 {DX_IMAGE_SHA1}; do NOT write a second IPS applier — issue #22)")
+
+
+def resolve_rom(explicit=None, *, need_dx=True):
+    """(Rom, path, note) — DX BY DEFAULT, because DX is what the port targets.
+
+    Every extractor here used to take `--rom` and cheerfully decode whatever it was handed, so
+    running one against the base image produced a confident answer about the wrong target. That is
+    not a hypothetical: it is a mistake made repeatedly, and the base image genuinely IS the right
+    input for one narrow thing (collision analysis, since the patch edits metatile TABLES), which is
+    what makes it easy to slip into everywhere else.
+
+    Search order: an explicit path, then $FFA_DX_ROM, then the cached DX image in the repo. The base
+    ROM is used only if nothing else is found, and then `note` is a WARNING rather than None — the
+    caller must print it. It is not a refusal, because base is legitimate for collision work; it is
+    loud, because silence is how this keeps happening.
+    """
+    import os
+    import pathlib
+
+    tried = []
+    candidates = []
+    if explicit:
+        candidates.append(("--rom", pathlib.Path(explicit)))
+    else:
+        if os.environ.get("FFA_DX_ROM"):
+            candidates.append(("env FFA_DX_ROM", pathlib.Path(os.environ["FFA_DX_ROM"])))
+        root = pathlib.Path(__file__).resolve().parents[2]
+        candidates.append(("cached DX image", root / DX_CACHE))
+        if os.environ.get("FFA_ROM"):
+            candidates.append(("env FFA_ROM (BASE)", pathlib.Path(os.environ["FFA_ROM"])))
+
+    for origin, path in candidates:
+        if not path.is_file():
+            tried.append(f"{origin}: {path} — not found")
+            continue
+        try:
+            rom = Rom(path.read_bytes())
+        except RomError as exc:
+            tried.append(f"{origin}: {path} — {exc}")
+            continue
+        note = None
+        if not rom.is_dx and need_dx:
+            note = (f"READ THE BASE IMAGE ({path}), NOT DX. DX is what the port targets and the two "
+                    f"do differ — the patch relocates map $07's rooms to bank $18 (issue #47). "
+                    f"Results here describe the base game.\n  {dx_hint()}")
+        return rom, path, note
+
+    raise RomError("no usable ROM image found. Looked at:\n  " + "\n  ".join(tried) +
+                   f"\n{dx_hint()}")

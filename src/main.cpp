@@ -67,6 +67,7 @@ struct Options {
     bool dump_state = false;
     int dump_every = 0;
     fs::path dump_vram;
+    fs::path dump_rom;
     fs::path dump_wram;
     fs::path dump_oam;
     fs::path dump_palettes;
@@ -126,6 +127,10 @@ usage: ffa [options]
   --screenshot <path>   write the reference picture as a PNG after the run
   --dump-state          print the native state view and cross-check it against OAM
   --dump-every <n>      also trace entity slots every n frames (implies --dump-state)
+  --dump-rom <path>     write the PATCHED DX IMAGE and exit. The Python tools take a
+                        --dx-image, and DX is what the port targets; this hands them
+                        the real thing from the applier that is already hash-verified,
+                        instead of a second IPS applier written to feed them.
   --dump-vram <path>    write the 8 KiB of guest VRAM after the run
   --dump-wram <path>    write guest WRAM after the run (rooms, entity slots)
   --dump-oam <path>     write the 160 bytes of guest OAM after the run
@@ -303,6 +308,7 @@ bool parse_args(int argc, char** argv, Options& o) {
         else if (a == "--probe-collision") { const char* v = next("--probe-collision"); if (!v) return false; o.probe_collision = v; o.headless = true; }
         else if (a == "--dump-palettes") { const char* v = next("--dump-palettes"); if (!v) return false; o.dump_palettes = v; }
         else if (a == "--dump-oam") { const char* v = next("--dump-oam"); if (!v) return false; o.dump_oam = v; }
+        else if (a == "--dump-rom") { const char* v = next("--dump-rom"); if (!v) return false; o.dump_rom = v; }
         else if (a == "--dump-vram") { const char* v = next("--dump-vram"); if (!v) return false; o.dump_vram = v; }
         else if (a == "--camera") {
             const char* v = next("--camera"); if (!v) return false;
@@ -1193,6 +1199,30 @@ int main(int argc, char** argv) {
     if (roms.dx)
         lucent::info("boot", "DX image  {} KiB, sha1 {}", roms.dx->data.size() / 1024,
                      roms.dx->sha1);
+
+    // WRITE OUT THE DX IMAGE AND STOP. The Python extractors all take a `--dx-image`, and DX is
+    // the target, so they need the patched bytes; the alternative was a second IPS applier in
+    // Python, which is precisely what issue #22 was — a $ff-padding bug that made 768 KiB wrong,
+    // with a cross-check that was circular because it compared against the same faulty applier.
+    // This hands out the bytes load_roms already produced and verified against kDxRom's sha1.
+    if (!opts.dump_rom.empty()) {
+        if (!roms.dx) {
+            lucent::error("boot", "--dump-rom writes the DX image and no DX patch was supplied; "
+                                  "pass --dx-ips <path> or set FFA_DX_IPS. Refusing to write the "
+                                  "base ROM under a name that says DX.");
+            return 1;
+        }
+        std::ofstream out(opts.dump_rom, std::ios::binary);
+        out.write(reinterpret_cast<const char*>(roms.dx->data.data()),
+                  static_cast<std::streamsize>(roms.dx->data.size()));
+        if (!out) {
+            lucent::error("boot", "could not write {}", opts.dump_rom.string());
+            return 1;
+        }
+        lucent::info("boot", "DX image -> {} ({} KiB, sha1 {})", opts.dump_rom.string(),
+                     roms.dx->data.size() / 1024, roms.dx->sha1);
+        return 0;
+    }
 
     // The symbol table is what makes this a port rather than an emulator front-end. Its absence is
     // not fatal yet, but it is reported as the real limitation it is.
