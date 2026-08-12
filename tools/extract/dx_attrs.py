@@ -61,6 +61,8 @@ from ffa_rom import Rom, read_map_headers, read_metatiles  # noqa: E402
 
 ATTR_BANK = 0x12     # measured: of the image's 64 banks, exactly one satisfies every pair
 PAGE_BANK = 0x11     # holds one 256-entry page-selector table per map
+PAL_BANK = 0x10      # holds the 8 BG palettes per selector, 64 bytes each
+PAL_BASE = 0x4100    # addr = PAL_BASE + selector * 0x40
 SCENE = 0xC400       # [$C400] map, [$C401] scene id — the front of bank $13's MRU list
 DA_TABLE = 0xDA00    # tile -> page offset
 DC_SELECT = 0xDC00   # scene -> which page of bank $12
@@ -150,6 +152,16 @@ def compare_rom_only(image: bytes, base: bytes, vram: bytes, wram: bytes, scx: i
     return hits, 320, page
 
 
+def palettes_from_rom(image: bytes, selector: int) -> bytes:
+    """The scene's 8 BG palettes, 4 colours each, BGR555 little-endian — 64 bytes, ROM only.
+
+    Verified byte-identical to CGB palette RAM on six scenes. The selectors are discriminating
+    here in a way they are not for the attribute page: all 32 give DISTINCT blocks, and the two
+    seen in play differ in 38 of 64 bytes, so a match is evidence rather than a coincidence."""
+    off = PAL_BANK * 0x4000 + (PAL_BASE + selector * 0x40 - 0x4000)
+    return image[off:off + 64]
+
+
 def compare(image: bytes, vram: bytes, wram: bytes, scx: int, scy: int, svbk: int = 1):
     """Returns (hits, total, misses) over the ROOM's cells only."""
     if len(vram) < 0x4000:
@@ -237,6 +249,7 @@ def main() -> int:
                          "needs --base. ONLY MEANINGFUL ON A SETTLED FRAME — normal play, scroll a "
                          "multiple of 8 — because otherwise the tilemap on screen is not the room")
     ap.add_argument("--base", help="the unpatched base ROM, for the metatile tables")
+    ap.add_argument("--palettes", help="raw 64-byte BG palette RAM to check the ROM block against")
     ap.add_argument("--selftest", action="store_true")
     args = ap.parse_args()
     if args.selftest:
@@ -269,9 +282,16 @@ def main() -> int:
         hits, total, page = compare_rom_only(pathlib.Path(args.image).read_bytes(),
                                              pathlib.Path(args.base).read_bytes(),
                                              pathlib.Path(args.vram).read_bytes(), wram, scx, scy)
+        pal = palettes_from_rom(pathlib.Path(args.image).read_bytes(), page)
+        live = pathlib.Path(args.palettes).read_bytes()[:64] if args.palettes else None
+        pal_note = ""
+        if live is not None:
+            same = sum(1 for a, b in zip(pal, live) if a == b)
+            pal_note = f"; palettes {same}/64 bytes match CGB palette RAM"
         print(f"map ${wram[0x3F5]:02x} room ({wram[0x3F6]},{wram[0x3F7]}) page ${page:02x}: "
-              f"{hits}/{total} cells predicted from the ROM ALONE — no VRAM tilemap, no $DA00")
-        return 0 if hits == total else 1
+              f"{hits}/{total} cells predicted from the ROM ALONE — no VRAM tilemap, no $DA00"
+              f"{pal_note}")
+        return 0 if hits == total and (live is None or pal == live) else 1
     hits, total, misses, select, derived = compare(pathlib.Path(args.image).read_bytes(),
                                                    pathlib.Path(args.vram).read_bytes(),
                                                    pathlib.Path(args.wram).read_bytes(),
