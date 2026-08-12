@@ -182,6 +182,21 @@ python3 tools/vox/weave.py data/diorama/voxels/src/stool.vxt
 # what the current room contains and what is still unauthored
 ./build/ffa --load-state scratch/saves/ffa.state --frames 1 --tune
 
+# put the machine in ANY of the 1100 rooms by handing the ROM a script it runs itself
+./build/ffa --headless --dx --goto 8:1,4 --goto-script --screenshot scratch/screenshots/x.png
+#   --goto alone does NOT reprogram palettes; --goto-script runs the real six-step load.
+#   --frames COMBINED with --goto-script breaks the warp — the game ends up somewhere else.
+
+# the whole world as one picture, from the ROM, on the CPU — no GPU, no save state
+python3 tools/extract/contact_sheet.py --out scratch/screenshots/sheet.png --cols 6
+python3 tools/extract/contact_sheet.py --pick uniform --out scratch/screenshots/sheet-u.png
+
+# one room, decoded and drawn from the ROM in DX colour (both encodings).
+#   --map is HEX in EVERY tool now (ffa_rom.map_arg). It used to be int(s,0) in three of them and
+#   int(s,16) in another, so `--map 14` drew map $0e in one and map $14 in the next.
+python3 tools/extract/dump_room.py --rom data/generated/ffa-dx.gbc \
+    --dx-image data/generated/ffa-dx.gbc --map 0e --room 1,5 --png scratch/screenshots/r.png
+
 # what the world DB covers, whether it agrees with the ROM, and where to walk next
 python3 tools/coverage.py --rom "$FFA_ROM"            # add --check to gate it, --map 0d for detail
 
@@ -241,8 +256,28 @@ as unauthored on every render — that is by design, not a bug to chase.
   through a first-use allocator, so the same ROM index means different artwork in different rooms.
   Read the **live BG tilemap** instead (claim C020, issue #32). Reading the ROM index as a slot put
   the HUD font on the terrain.
+- **The DX colour chain has TWO selector tables, and both have SENTINELS.** Bank `$11` holds two
+  16x256 tables of identical shape, indexed the same way: the ATTRIBUTE page at bias `$41`
+  (`$11:$4100`) and the PALETTE block at bias `$61` (`$11:$6100`). They hold the same value on only
+  228 of the world's 1100 rooms, so one number standing in for both mis-coloured 872 of them — and
+  it went unnoticed for as long as it did because the six rooms anyone had ever dumped all sat in
+  the agreeing set. The routine is decompiled, not fitted: `$11:$4000` computes both and its
+  `add $20` to the high byte IS the `$61` bias; `$10:$4050` turns a selector into `$4100 + sel*$40`.
+  A table entry of **0 means block `$1f`** (`$10:$405e`) and **`$7f` means a value computed at run
+  time from live `[$d7d4]`**, which the ROM alone cannot supply — 6 rooms, all on maps
+  `$02`/`$03`/`$04`. Reading the 0 sentinel literally renders white-on-black, which is what issue
+  #51 was written about; claims C058/C059, C038 falsified.
+- **An index drawn in the floor's COLOUR is not necessarily floor.** `raise=` asks which colour
+  indices are the object, and the obvious test — "is this index the ground colour" — compares
+  rendered RGB, so it conflates two indices whenever a palette draws them alike. That is **10.4% of
+  the world's (room, tile) instances**, concentrated in the dark maps. Caves `$20` index 2 is a
+  darker shade of its rock band in every room and reads as floor in 44% of them. Compare the
+  palette ENTRY (`slot*4 + index`) instead — `tile_look.ground_entry` — which is right on that
+  question, though it is NOT a better `raise=` suggester (58.2% vs 60.2% against hand masks, because
+  a hand mask also encodes judgement the ROM lacks: a shadow is not the ground and still lies flat).
+  Issue #55.
 - **A room is addressed by ONE byte, `sceneId = (roomX << 4) | roomY`, everywhere.** The DX colour
-  chain indexes its page table with it, and so does `scriptOpCodeLoadRoom` (bank00:`$11b7`), which
+  chain indexes both of its tables with it, and so does `scriptOpCodeLoadRoom` (bank00:`$11b7`), which
   is a completely unrelated code path — `drawRoomFromMap` (01:`$4387`) splits the nibbles and
   `loadMap` writes `wRoomY` from D and `wRoomX` from E. Two independent confirmations of the same
   packing (claim C041). When a room reads `(0,0)` mid-load that is the `$2b59` zeroing window, not
@@ -253,6 +288,16 @@ as unauthored on every render — that is by design, not a bug to chase.
   explorer cannot predict where it will end up. The explorer's route on `dx.state` is four such
   warps to map `$00` room (7,4), read straight out of `BC=$0074` at `00:$11c8` (claim C041,
   issue #41).
+- **A warp that lands the room has not necessarily drawn it.** `--goto` guest-calls
+  `drawRoomFromMap`, which never reprograms CGB palette RAM, so the palette read afterwards is
+  whatever was there before — at boot, block 0. A derivation predicting block 0 therefore
+  "confirms" at 64/64 without the game having agreed to anything, and that is how issue #51
+  certified 109 rooms. Use `--goto-script` for anything palette-related; it runs the ROM's own
+  six-step load to `scriptOpCodeEND` (instrument I019 is DISTRUSTED for palettes, I020 is the one
+  to use). Even then, some rooms come up with a UNIFORM BLACK screen despite `LCDC $e7`, scroll 0
+  and a grid matching 80/80 — map `$00` (1,0) and (10,9) do — so a capture must be checked for
+  being blank before anything is compared against it, or it reports 320 differing cells and reads
+  as catastrophic extraction failure.
 - **A tile-aligned scroll is not a reason to skip a comparison.** SCX/SCY record where a room sits
   in the wrapping 32x32 BG map, NOT where it sits on screen — a settled room is always displayed
   from the screen origin. Two call sites refused to sample unless the scroll was exactly zero, and

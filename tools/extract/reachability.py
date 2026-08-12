@@ -35,7 +35,7 @@ from collections import deque
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 
-from ffa_rom import (Rom, RomError, decode_room_tiles, decode_template_room,  # noqa: E402
+from ffa_rom import (map_arg, Rom, RomError, decode_room_tiles, decode_template_room,  # noqa: E402
                      read_map_headers, read_map_rooms, read_metatiles, room_tile_stream)
 
 ROOM_W, ROOM_H = 10, 8
@@ -166,7 +166,7 @@ def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--rom")
-    ap.add_argument("--map", type=lambda s: int(s, 0))
+    ap.add_argument("--map", type=map_arg, help="HEX map number, e.g. 0e")
     ap.add_argument("--from", dest="start", help="X,Y room to start the flood from")
     ap.add_argument("--selftest", action="store_true")
     args = ap.parse_args()

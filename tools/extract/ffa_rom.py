@@ -104,6 +104,35 @@ class MapHeader:
     unknown_3: int
 
 
+def map_arg(text: str) -> int:
+    """A --map argument, HEX, the way this project writes map numbers everywhere else.
+
+    ONE parser because there were three, and they disagreed: `int(s, 0)` in dump_room,
+    reachability and world_census, `int(s, 16)` in tile_look, free-form strings elsewhere. So
+    `--map 14` drew map $0e in one tool and map $14 in another, and `--map 0e` — the form the
+    codemap, the issues and `--goto 8:1,4` all use — was an ERROR in half of them. A flag that
+    silently means a different map depending on which script you typed it into is a wrong answer,
+    not an inconvenience.
+
+    Accepts `0e`, `$0e`, `0x0e`, `e`. Rejects anything out of range rather than letting an
+    IndexError surface later as a confusing traceback."""
+    t = text.strip().lower()
+    if t.startswith("-"):
+        raise ValueError(f"--map wants a HEX map number like 0e, $0e or 0x0e; got {text!r}")
+    if t.startswith("$"):
+        t = t[1:]
+    elif t.startswith("0x"):
+        t = t[2:]
+    try:
+        value = int(t, 16)
+    except ValueError:
+        raise ValueError(f"--map wants a HEX map number like 0e, $0e or 0x0e; got {text!r}") from None
+    if not 0 <= value < MAP_COUNT:
+        raise ValueError(f"--map {text!r} is map ${value:02x}, but there are only {MAP_COUNT} maps "
+                         f"($00-${MAP_COUNT - 1:02x})")
+    return value
+
+
 def read_map_headers(rom: Rom) -> list[MapHeader]:
     headers: list[MapHeader] = []
     for i in range(MAP_COUNT):

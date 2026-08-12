@@ -49,7 +49,7 @@ import sys
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 
-from ffa_rom import (Rom, RomError, decode_room_tiles, decode_template_room,  # noqa: E402
+from ffa_rom import (map_arg, Rom, RomError, decode_room_tiles, decode_template_room,  # noqa: E402
                      read_map_headers, read_map_rooms, resolve_rom, room_tile_stream,
                      MAP_COUNT, ROOM_TILES)
 
@@ -482,8 +482,8 @@ def main() -> int:
                          "data/generated/ffa-dx.gbc) because DX is what the port targets; passing "
                          "the base ROM works but says so loudly.")
     ap.add_argument("--shapes", default=SHAPES)
-    ap.add_argument("--map", type=lambda s: int(s, 0), default=None,
-                    help="census one map only")
+    ap.add_argument("--map", type=map_arg, default=None,
+                    help="census one map only; HEX map number, e.g. 0e")
     ap.add_argument("--entry-dir", type=lambda s: int(s, 0), default=0,
                     help="entry direction for templated rooms (claim C047)")
     ap.add_argument("--worklist", type=int, default=20,

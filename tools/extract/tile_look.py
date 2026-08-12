@@ -36,7 +36,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
 
 from dump_room import dx_colour                                          # noqa: E402
-from ffa_rom import (Rom, RomError, decode_room_tiles, decode_template_room,  # noqa: E402
+from ffa_rom import (map_arg, Rom, RomError, decode_room_tiles, decode_template_room,  # noqa: E402
                      decode_tile, read_map_headers, read_map_rooms, read_metatiles,
                      resolve_rom, room_tile_stream)
 from world_census import census_map, tileset_key, tileset_name           # noqa: E402
@@ -216,7 +216,7 @@ def main() -> int:
     ap.add_argument("--rom", default=None, help="defaults to the DX image, as everything should")
     ap.add_argument("--shapes", default=SHAPES)
     ap.add_argument("--tileset", help="outdoor / outdoor-b / indoor / caves / title")
-    ap.add_argument("--map", type=lambda s: int(s, 16))
+    ap.add_argument("--map", type=map_arg, help="HEX map number, e.g. 0e")
     ap.add_argument("-n", type=int, default=6)
     ap.add_argument("--include-walkable", action="store_true",
                     help="also show walkable tiles (left unauthored on purpose — they default to "

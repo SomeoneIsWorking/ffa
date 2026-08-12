@@ -19,7 +19,7 @@ import zlib
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 
-from ffa_rom import (  # noqa: E402
+from ffa_rom import (map_arg,   # noqa: E402
     ROOM_H,
     ROOM_W,
     Rom,
@@ -138,7 +138,7 @@ def render_room(rom: Rom, header, metatiles, indices: list[int], colour=None) ->
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--rom", required=True, type=pathlib.Path)
-    ap.add_argument("--map", type=lambda s: int(s, 0))
+    ap.add_argument("--map", type=map_arg, help="HEX map number, e.g. 0e")
     ap.add_argument("--room", help="X,Y room coordinates within the map")
     ap.add_argument("--png", type=pathlib.Path)
     ap.add_argument("--headers", action="store_true", help="list every map header and exit")
