@@ -1,0 +1,36 @@
+# Overworld boulder — outdoor metatiles $1b (mossy round rock) and $3b (faceted rock on grass).
+#
+# The tile's own picture is NOT reproduced here; this file is committed and that would be
+# shipping extracted graphics. Look at it with the contact sheet.
+#
+# WHY THIS IS A MODEL. `voxel h=1.15 raise=1,2,3` gave the boulder the height of a CLIFF and the
+# silhouette of a comb — the rock's highlight is its lit crown, dead centre, so raise= punched the
+# top out of it and left a ring of pillars around a hole. A boulder is the one thing in the
+# outdoor set whose whole character is that it is ROUND, and every part of that was lost.
+#
+# CARVED: a squat dome, wider than tall, sitting a little proud of the ground all round so the
+# grass reads underneath it. Twelve voxels at the crown — three quarters of a cell — which puts it
+# below the undergrowth-topped cliffs and well below a tree, where a rock you can walk around
+# belongs. The sides fall away steeply rather than tapering: a boulder has a shoulder, a bush does
+# not, and that difference is the only thing separating this from bush.vxt at a glance.
+#
+# Then:  python3 tools/vox/weave.py data/diorama/voxels/src/boulder.vxt
+#        and in shapes.txt:  00,01 $3b model model=boulder floor=$00
+
+heights
+  ....12333321....
+  ..135899998531..
+  .147acccccca741.
+  .269bccccccb962.
+  147acccccccca741
+  259bcccccccccb52
+  38accccccccccca8
+  49bcccccccccccb9
+  49bcccccccccccb9
+  38accccccccccca8
+  259bcccccccccb52
+  147acccccccca741
+  .269bccccccb962.
+  .147acccccca741.
+  ..135899998531..
+  ....12333321....

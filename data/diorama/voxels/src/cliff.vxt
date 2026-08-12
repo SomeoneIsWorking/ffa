@@ -1,0 +1,41 @@
+# Outdoor cliff mass — metatiles $31/$41/$42 and their neighbours.
+#
+# The tile's own picture is NOT reproduced here: this file is committed and that would be
+# shipping extracted graphics. Look at it with `ffa --tune`, or the contact sheet.
+#
+# WHY THIS IS A MODEL AND NOT A VOXEL EXTRUSION. `voxel raise=1,2,3` stood every pixel of the
+# craggy rock texture up except the lightest one, and the lightest one is the SUNLIT TOP of each
+# crag — scattered right across the tile. So the cliff came out as a comb: a forest of separate
+# grey pillars with daylight between them, when the thing depicted is one solid mass of rock. No
+# choice of raise= fixes it, because the picture's light and dark are shading, not object and
+# floor. The height has to be authored.
+#
+# CARVED: a plateau. Flat where rock is flat, with the top surface broken a voxel or two so a run
+# of these does not read as one extruded cube. The pattern is IDENTICAL in every copy on purpose —
+# adjacent cliff cells butt together and any per-cell variation would open a seam down the join.
+# Nothing steps down at the tile edge: a cliff's edge is where the cliff STOPS, drawn by the
+# neighbouring ground cell, not by a bevel inside this one.
+#
+# Colours are not chosen here. paint=tile takes each column's colour from the pixel it grew out
+# of, so this is the game's own rock on the DMG image and on the coloured DX image alike.
+#
+# Then:  python3 tools/vox/weave.py data/diorama/voxels/src/cliff.vxt
+#        and in shapes.txt:  00,01 $41 model model=cliff
+
+heights
+  ffffeffffffeffff
+  ffefeeffffeeefff
+  feeeeeffffeeeeef
+  feeedeeffffeedef
+  ffeeddeeffeeddee
+  fffeddeeeeeeddef
+  ffffedddeeedddee
+  fffffedddddddeee
+  ffffeedddddddeef
+  fffeeeddddddeeff
+  ffeeeeedddeeefff
+  feeeeffeeeeeffff
+  eeefffffeeeffffe
+  eeffffffffefffee
+  ffffffffffffffff
+  ffffffffffffffff

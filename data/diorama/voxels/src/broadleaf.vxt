@@ -1,0 +1,42 @@
+# Overworld broadleaf tree — outdoor metatile $47.
+#
+# The tile's own picture is NOT reproduced here; this file is committed and that would be
+# shipping extracted graphics. Look at it with `ffa --tune`.
+#
+# WHY THIS IS A MODEL. `voxel h=1.15 raise=1,2,3` turned the canopy into a bundle of tall thin
+# stalks: the tile's lightest index is the sunlit side of the leaves, scattered through the crown,
+# so it dropped out and left daylight between every remaining pixel. A tree read as a hairbrush.
+#
+# CARVED: a broad crown. Rounder and taller than the undergrowth dome in bush.vxt and blunter
+# than the cone in conifer.vxt — a conifer tapers to a point, a broadleaf spreads and then
+# flattens off on top. The crown reaches 15 voxels (nearly a full cell) at its centre and falls to
+# nothing before the tile edge, so a stand of them reads as separate trees rather than one hedge.
+#
+# A heights grid cannot carve a trunk with air around it, and that is the right answer here
+# anyway: the ROM draws this tree from directly above, where the trunk is hidden under the crown.
+# Inventing a visible one would be inventing a picture the game does not have.
+#
+# The fine leaf detail is deliberately NOT chased in the heightfield. It is the crown's TOP
+# surface and paint=tile reproduces it exactly, pixel for pixel; a heightmap tracing it would be
+# a relief map of the artwork rather than a shape.
+#
+# Then:  python3 tools/vox/weave.py data/diorama/voxels/src/broadleaf.vxt
+#        and in shapes.txt:  00,01 $47 model model=broadleaf floor=$00
+
+heights
+  ......2222......
+  ....34677643....
+  ...4689aa9864...
+  ..469bddddb964..
+  .3689cdeedc9863.
+  479bdeffffedb974
+  58acdeffffedca85
+  58aceffffffeca85
+  58aceffffffeca85
+  58acdeffffedca85
+  479bdeffffedb974
+  .3689cdeedc9863.
+  ..469bddddb964..
+  ...4689aa9864...
+  ....34677643....
+  ......2222......

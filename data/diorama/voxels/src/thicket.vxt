@@ -1,0 +1,36 @@
+# Spiked plant — outdoor metatile $46.
+#
+# The tile's own picture is NOT reproduced here; this file is committed and that would be
+# shipping extracted graphics. Look at it with the contact sheet.
+#
+# WHY THIS IS A MODEL, AND NOT bush.vxt. The picture is not a clump of foliage: it is a rosette of
+# stiff blades radiating from a centre, each blade a separate spike with grass visible between
+# them. bush.vxt's smooth dome would round all of that away into a pillow, and the extrusion it
+# replaces (`voxel h=1.15 raise=1,2,3`) did the opposite — it stood the blades up at the height of
+# a cliff, a metre-and-a-half of grey spears.
+#
+# CARVED: a rosette. Tall and narrow at the centre where the blades meet, falling in NOTCHED steps
+# rather than a smooth curve so the silhouette keeps the gaps between blades, and reaching the
+# tile edge at only a few points — the tips — instead of all round. Eleven voxels at the crown,
+# taller than the boulder and shorter than a tree, which is where a shrub you can see over sits.
+#
+# Then:  python3 tools/vox/weave.py data/diorama/voxels/src/thicket.vxt
+#        and in shapes.txt:  00,01 $46 model model=thicket floor=$00
+
+heights
+  .......55.......
+  ..3....77....3..
+  .353..3993..353.
+  .3653.59a95.3563
+  ..36536aba63563.
+  ...3658bcb8563..
+  .3.469bdb964.3..
+  3533acdedca53353
+  3533acdedca53353
+  .3.469bdb964.3..
+  ...3658bcb8563..
+  ..36536aba63563.
+  .3653.59a95.3563
+  .353..3993..353.
+  ..3....77....3..
+  .......55.......

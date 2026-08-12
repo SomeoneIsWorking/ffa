@@ -1,0 +1,36 @@
+# A pair of barrels — outdoor metatile $4f.
+#
+# The tile's own picture is NOT reproduced here; this file is committed and that would be
+# shipping extracted graphics. Look at it with the contact sheet.
+#
+# WHY THIS IS A MODEL. The cell was authored `voxel h=0.40 raise=1,2,3 # stones` — twice wrong.
+# It is not stones, it is two barrels standing side by side on grass, and a 0.4-high extrusion of
+# their staves made them a pair of low frayed stumps. The lightest index is the light down one
+# side of each barrel, so raise= also split each barrel in half lengthways.
+#
+# CARVED: two cylinders. Each is a straight-sided drum with a rim a voxel or two proud of its lid,
+# which is the whole difference between a barrel and a boulder and is not visible from above at
+# all — the ROM draws only the two circles. Ten voxels tall, a little over half a cell, so they
+# stand clear of the grass but read as something a person could tip over. They do NOT touch: the
+# gap down the middle is in the game's own picture and closing it would make one wide object.
+#
+# Then:  python3 tools/vox/weave.py data/diorama/voxels/src/barrels.vxt
+#        and in shapes.txt:  00,01 $4f model model=barrels floor=$00
+
+heights
+  ................
+  ....77....77....
+  ...7997..7997...
+  ..799997799997..
+  ..79aa9779aa97..
+  ..79aa9779aa97..
+  ..79aa9779aa97..
+  ..79aa9779aa97..
+  ..79aa9779aa97..
+  ..79aa9779aa97..
+  ..79aa9779aa97..
+  ..799997799997..
+  ...7997..7997...
+  ....77....77....
+  ................
+  ................
