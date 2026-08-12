@@ -26,7 +26,19 @@ The three counters do not agree with each other, which is why all three are prin
 WHAT IT CANNOT SEE, and this is the whole point of printing the denominator:
 
   * It says nothing about whether the tile is the right SHAPE, only whether the mask is coherent.
-    A perfectly connected mask on a tile that should be a woven model still scores 0 here.
+    A perfectly connected mask on a tile that should be a woven model still scores 0 here. This is
+    not hypothetical: outdoor `$7f`, 157 cells of CONIFER, sat at OK as a 1.15-cell prism until it
+    was found by ranking on cells rather than on score. Run with `--by-cells` and read the whole
+    top of the list, whatever its verdict says.
+  * TWO CONFIRMED FALSE-POSITIVE CLASSES, both checked by rendering rather than argued:
+      - DOOR JAMBS. Indoor `$03`/`$14` and `$20`/`$25`/`$30`/`$35` score COMB. They are half wall
+        and half floor with an opening between, and the "fragments" the score counts ARE the
+        doorway. Rendered on map $06 (7,7) and map $03 (2,2): correct as authored.
+      - FENCES AND RAILINGS. Indoor `$2a`, 256 cells and the largest subset left, scores SUSPECT
+        on 19 holes. It is a railing of posts and the holes are the gaps BETWEEN the posts.
+        Rendered on map $04 (5,2): correct as authored.
+    The common shape: where the game draws an object that genuinely has daylight through it, the
+    score cannot tell that from daylight punched through one that should not.
   * It cannot see `raise=0,1,2,3` (a solid block) or `flat` or `model`, because those make no
     object/floor claim at all. Those counts are printed so a small worklist is not mistaken for
     a clean file.
@@ -252,6 +264,11 @@ def main() -> int:
     ap.add_argument("--shapes", default=SHAPES)
     ap.add_argument("--map", help="one map only, hex")
     ap.add_argument("--all", action="store_true", help="list OK rows too")
+    ap.add_argument("--by-cells", action="store_true",
+                    help="rank by CELLS OF THE WORLD instead of by score. Use this. Ranking by "
+                         "score buried outdoor $7f — 157 cells of conifer still extruded as a "
+                         "1.15 prism — at OK, because its mask is solid and this tool cannot see "
+                         "the prism defect at all")
     ap.add_argument("--selftest", action="store_true")
     args = ap.parse_args()
     if args.selftest:
@@ -304,10 +321,16 @@ def main() -> int:
                 unresolved.append(f"line {line}: map ${m:02x} has no metatile ${tile:02x}")
                 continue
             c, l, hl = score(mask)
-            rows.append((verdict(c, l, hl), c, l, hl, m, tile, cells.get((m, tile), 0), line))
+            # Cells across every map the line names, not just this one: one shapes.txt line is one
+            # decision and its cost is the whole tileset's cells, not the first map's share.
+            span = sum(cells.get((mm, tile), 0) for mm in maps if mm != -1)
+            rows.append((verdict(c, l, hl), c, l, hl, m, tile, span, line))
 
     order = {"COMB": 0, "SUSPECT": 1, "OK": 2}
-    rows.sort(key=lambda r: (order[r[0]], -r[1], -r[2]))
+    if args.by_cells:
+        rows.sort(key=lambda r: -r[6])
+    else:
+        rows.sort(key=lambda r: (order[r[0]], -r[1], -r[2]))
     seen = set()
     shown = 0
     print(f"{'':4} {'verdict':8} {'cmp':>4} {'lone':>5} {'hole':>5}  {'map':>4} {'tile':>5} "
@@ -315,7 +338,7 @@ def main() -> int:
     for v, c, l, hl, m, tile, n, line in rows:
         if v == "OK" and not args.all:
             continue
-        key = (v, c, l, hl, tile)
+        key = (v, c, l, hl, tile, n)
         if key in seen:          # the same tile on every map of a tileset is one decision
             continue
         seen.add(key)

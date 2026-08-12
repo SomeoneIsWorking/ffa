@@ -16,3 +16,19 @@ Run against BOTH classes on real renders: caught 2 of 6 known-bad tiles (cliffs 
 ## Known failure modes
 
 (none recorded yet)
+
+## Later measurements (same session)
+
+**Missed the biggest one.** Outdoor `$7f` is 157 cells of CONIFER still authored as a 1.15-cell
+prism, and it scores OK — one component, no holes. It was found by ranking on CELLS, not on score.
+`--by-cells` now exists and is the right way to read the output; the score is a hint, the cell
+count is the cost.
+
+**Two false-positive classes confirmed by rendering, not by argument:** door jambs (indoor `$03`
+`$14` `$20` `$25` `$30` `$35`) and fences/railings (indoor `$2a`, 256 cells, the largest subset
+remaining). Both are objects the game draws WITH daylight through them, which the score cannot
+distinguish from daylight punched through something that should be solid.
+
+Net after working the list: the sweep went 67 -> 51 COMB, and the two genuine finds were the caves'
+dither pair `$03`/`$14` and the overworld scrub `$3d`/`$3e`. Every other real defect fixed this
+session was found by looking at a render.
