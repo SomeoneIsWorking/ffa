@@ -620,10 +620,28 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
                                               projectile branch condition at $18e1)
       00:$0c97  per-object   slot 4 <- $c1 / $c9 toggling (the player, mode 1)
 
-  So the static question 'does any object in this ROM have mode 4, 6 or 7' reduces to enumerating
-  what feeds $0a97. If nothing does, those branches are dead code in this ROM and the gap closes as
-  UNREACHABLE with evidence rather than staying open forever. Mode 5 is water and needs a boat
-  regardless.
+  ENUMERATED 2026-08-12. $0a97 is inside createObject (00:$0a74), whose `ld [HL], C` at $0a96
+  stores the collision byte — so the mode is simply createObject's C argument, and the ROM has
+  exactly SEVEN callers:
+
+      00:$0c04  initObjects.loop_2      C = $40   mode 0   (and $40 & $f0 == $40 is the projectile
+                                                            branch condition at $18e1)
+      00:$0ede  specialEffectInit       C = $07   MODE 7   <- named at last
+      01:$509e  (player creation)       C = $c9   mode 1
+      01:$5d71                          C = $40   mode 0
+      03:$42da  NPC creation            C = A, loaded from NPC definition data — DYNAMIC
+      04:$43e9  boss                    C from further back — not resolved statically
+      09:$426d  projectiles             C from a pushed BC — not resolved statically
+
+  So MODE 7 IS NOT DEAD CODE: it is the SPECIAL EFFECT object class. The explorer never triggers
+  one in the rooms it reaches, which is why 30000 frames never produced a mode-7 call — a fact
+  about the route, not about the branch. That retires 'mode 7 is transcribed against nothing, and
+  might be unreachable'; it is reachable and now has an owner.
+
+  WHAT IS LEFT: modes 4 and 6. Neither appears at a static call site, so if they exist they come
+  through one of the three dynamic C values, and the NPC path (03:$42da, C read out of NPC
+  definition data) is much the likeliest — enumerate that table and the question is answered
+  either way. Mode 5 is water and needs a boat regardless.
 
   CAUTION, recorded as issue #46: the first widening produced 98 mode-1 'disagreements' and two
   newly-'verified' modes, ALL of them mispairings — an object's call scored against a different
