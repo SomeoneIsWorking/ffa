@@ -86,6 +86,40 @@ here has to guess at any of them.
 starts from the failure rather than from scratch. Plain `--goto` is untouched and still reproduces
 map $09 (4,2) at 32/32.
 
+## The design that replaces it — the GAME ALREADY DOES THIS
+
+Loading a save is a warp, and the game performs it with its own script system rather than by
+calling anything directly. `loadSRAMCreateInitScript` (`02:7a7f`) BUILDS A SCRIPT IN WRAM:
+
+    ld   DE, wOpenChestScript3
+    ld   A, $f4        ; $f4 = scriptOpCodeLoadRoom  (the disassembly's own comment)
+    ld   [HL+], A
+    ld   B, $04        ; then copies exactly FOUR operand bytes
+    .loop: ...
+
+which independently confirms the four-operand layout deduced from `.ret_by_push`: `map`, `room`,
+`playerY`, `playerX`.
+
+Everything needed to do the same thing is now located, all of it statically:
+
+    $f4                 scriptOpCodeLoadRoom, four operands
+    $d613 $d623 $d633   wOpenChestScript1/2/3 — WRAM script buffers the game itself writes
+    $d8b6 $d8b7         wScriptPointerLow / High, rewritten by the engine after every opcode
+    $d86a               wScriptBank, with $0e special-cased (a RAM-resident script)
+    wMainGameState $10  selects gameStateScript, the state in which the engine runs opcodes
+
+So: write `$f4, map, room, playerY, playerX` into a script buffer, point the script pointer at it,
+set the bank and the game state, and run frames. **The engine dispatches all six sequence steps
+itself**, each in its natural context with the stack, `HL`, `DE` and game state the ROM expects —
+which is precisely what calling the steps by hand could not reproduce, and why step 4's stack came
+out unbalanced.
+
+Remaining unknown: how a script ENDS and hands control back. There is no `scriptOpCodeEnd` in
+`rom.sym` under that name; `LoadMapEnd` calls `setScriptMainGameStateBackup`, which suggests the
+system backs the state up on entry and restores it, so the terminator may be implicit. That has to
+be answered before this is written, because a script with no terminator runs off into whatever
+follows it in WRAM.
+
 `--goto` therefore still runs the single step that lands the room. **So this issue remains
 unresolved in the same way it was: the mismatch is real, and whether it is the ROM or the warp is
 still open.** The six rooms that match 32/32 went through the identical warp, so whatever it is, it
