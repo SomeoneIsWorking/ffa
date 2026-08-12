@@ -620,48 +620,38 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
                                               projectile branch condition at $18e1)
       00:$0c97  per-object   slot 4 <- $c1 / $c9 toggling (the player, mode 1)
 
-  ENUMERATED 2026-08-12. $0a97 is inside createObject (00:$0a74), whose `ld [HL], C` at $0a96
-  stores the collision byte — so the mode is simply createObject's C argument, and the ROM has
-  exactly SEVEN callers:
+  CLOSED 2026-08-12 — every source of a collision byte in this ROM is enumerated, and for two of
+  the modes the answer is that NOTHING uses them. The mode is createObject's C argument
+  (00:$0a96 `ld [HL], C`), createObject has exactly SEVEN callers, and that list is complete rather
+  than grep-complete: no `jp createObject`, no `dw createObject`, and no raw `$74 $0a` bytes
+  anywhere in the listing outside them, on a listing that reassembles byte-identical.
 
-      00:$0c04  initObjects.loop_2      C = $40   mode 0   (and $40 & $f0 == $40 is the projectile
-                                                            branch condition at $18e1)
-      00:$0ede  specialEffectInit       C = $07   MODE 7   <- named at last
-      01:$509e  (player creation)       C = $c9   mode 1
-      01:$5d71                          C = $40   mode 0
-      03:$42da  NPC creation            C = A, loaded from NPC definition data — DYNAMIC
-      04:$43e9  boss                    C from further back — not resolved statically
-      09:$426d  projectiles             C from a pushed BC — not resolved statically
+      00:$0c04  initObjects          C = $40                       mode 0
+      00:$0ede  specialEffectInit    C = $07                       mode 7
+      01:$509e  player creation      C = $c9                       mode 1
+      01:$5d71                       C = $40                       mode 0
+      04:$43e9  bossCreateObjects    C = $20 (ld C,$20 at $43da)    mode 0
+      03:$42da  spawnNPC             npcDataTable[type].byte0      modes 1x178, 3x8, 5x2, 7x3
+      09:$426d  spawnProjectile      projectileDataTable[t].byte0  modes 0x7, 2x33
 
-  So MODE 7 IS NOT DEAD CODE: it is the SPECIAL EFFECT object class. The explorer never triggers
-  one in the rooms it reaches, which is why 30000 frames never produced a mode-7 call — a fact
-  about the route, not about the branch. That retires 'mode 7 is transcribed against nothing, and
-  might be unreachable'; it is reachable and now has an owner.
+  Both tables are bounded by the next symbol and both divide with ZERO remainder at the stride read
+  off the code's own shifts: npcDataTable 03:$5f5a..$7142 = 4584/24 = 191 exactly;
+  projectileDataTable 09:$4479..$46f9 = 640/16 = 40 exactly.
 
-  NPC TABLE ENUMERATED, and it went the other way. spawnNPC (03:$42bd) indexes npcDataTable
-  (03:$5f5a) by type*24 and passes byte 0 as C. The table is bounded by the next symbol,
-  NPCSpawnPointers at $7142: 4584 bytes / 24 = EXACTLY 191 records, no remainder. Over those:
+  UNION: modes 0, 1, 2, 3, 5 and 7 have an owner. MODES 4 AND 6 HAVE NONE — dead branches in this
+  ROM (claim C050). This also explains the last mode that had no static source: mode 2, observed 56
+  times live, is the projectile class.
 
-      mode 1 = 178 NPCs      mode 3 = 8      mode 5 = 2 (#94, #95)      mode 7 = 3 (#12-#14)
-      modes 0, 2, 4, 6 = ZERO NPCs
+  WHAT REMAINS, small and named. Modes 0/1/2/3 are verified against real play (C046). Mode 5 is
+  water, carried by exactly two NPCs (#94, #95) — reachable, so the water branch can get real
+  evidence WITHOUT a boat, correcting an assumption recorded twice earlier. Mode 7 is
+  specialEffectInit plus three NPCs (#12-#14). Modes 4 and 6 need no evidence because nothing
+  reaches them, and the probe prints the per-mode census every run, so if one ever fires C050 is
+  falsified on the spot.
 
-  So modes 4 and 6 have no static caller AND no NPC. They can only come from the two unresolved
-  dynamic C values left: the boss path (04:$43e9) and the projectile path (09:$426d). That is the
-  next place to look, and it is now two routines rather than an open question.
-
-  AND MODE 5 DOES NOT NEED A BOAT, correcting an assumption I recorded earlier: two NPCs carry the
-  water mode, so spawning either exercises the water branch that has never had a real call.
-
-  DO NOT READ THIS AS 'MODES 4 AND 6 ARE UNREACHABLE'. Mode 2 also has zero NPCs and no static
-  caller, and it was OBSERVED 56 times in a 30000-frame run, verified. So the dynamic paths
-  provably emit modes that appear in no table — mode 2 is the counterexample sitting in the same
-  data. The status of 4 and 6 is NO SOURCE FOUND YET, narrowed to two routines. The projectile
-  path's C arrives via `pop BC` at 09:$4268, so it needs one more hop to its own caller.
-
-  METHOD WARNING, because it nearly went wrong: reading the table unbounded to the end of the bank
-  shows ALL EIGHT modes and would have 'proved' modes 4 and 6 are used. The first mode-4 and mode-6
-  bytes sit at records #197 and #199 — immediately past the 191-record boundary. The whole result
-  turns on bounding the table by the next symbol, so claim C049's falsifier is that boundary.
+  CAVEAT KEPT: each table's length rests on the next symbol marking its end. Reading npcDataTable
+  unbounded past that boundary DOES show modes 4 and 6, first at records #197/#199 — the whole
+  result turns on the bound, and the zero-remainder division is evidence for it, not proof.
 
   CAUTION, recorded as issue #46: the first widening produced 98 mode-1 'disagreements' and two
   newly-'verified' modes, ALL of them mispairings — an object's call scored against a different
