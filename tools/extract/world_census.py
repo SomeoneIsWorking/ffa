@@ -1,0 +1,357 @@
+#!/usr/bin/env python3
+"""What is the whole world, and how much of it is authored? Answered from the ROM alone.
+
+    tools/extract/world_census.py --rom <base.gb>
+    tools/extract/world_census.py --rom <base.gb> --map 0 --worklist 30
+    tools/extract/world_census.py --selftest
+
+WHY THIS EXISTS. Every existing coverage answer is keyed to where someone WALKED.
+`tools/coverage.py` reads `scratch/harvest/` — rooms real play sessions happened to reach — and
+even tells you "where to walk next"; `check_harvest_grids.py` scores the decoder against the grids
+the game loaded, and says in its own docstring that rooms nobody walked into are invisible to it.
+Both are the right tools for their questions, and both make the EXPLORER the instrument that
+discovers the world. That is backwards for a port: the world is static data in the ROM, it is fully
+decoded (`read_map_headers`, `read_map_rooms`, `decode_room_tiles`, `decode_template_room`), and
+walking around to find out what is in it is archaeology against a file we can just read.
+
+So this sweeps all 16 maps and every room in them, straight out of the ROM. No emulator, no save
+state, no harvest, no explorer. It reports what the world IS — maps, rooms, cells, the metatile
+census — and cross-references `data/diorama/shapes.txt` to say how much of it has an authored 3D
+placement, with the unauthored metatiles ranked by HOW MANY CELLS OF THE WORLD THEY COVER. That
+ranking is the authoring worklist, and it is impact-ordered rather than encounter-ordered: the
+tile you see first while walking is not the tile that covers the most ground.
+
+WHAT IT CANNOT SEE. These are structural, and a clean run does not mean they are absent:
+
+  * WHAT A METATILE DEPICTS. This counts INDICES. Whether index $2c is a tree or a rock is exactly
+    the judgement shapes.txt exists to make (claim C022 — the ROM carries two passability bits and
+    no shape table), and nothing here can make it.
+  * RUNTIME EDITS. scriptOpCodeSetRoomTile rewrites room cells after loading (claim C040), so the
+    static grid is the room as LOADED, not always as displayed.
+  * ENTRY DIRECTION. Templated rooms leave the door you walked through closed in the template
+    (claim C047); this decodes at entry_dir=0, so a handful of door cells per templated room may
+    differ from any particular visit. It affects door cells only, and the count of templated rooms
+    is printed so the exposure is visible.
+  * REACHABILITY. A room existing in the table does not mean the player can get to it.
+    `reachability.py` answers that; this deliberately does not, because "authored" should cover the
+    world as authored data, not as a walk.
+  * THE DX RELOCATION. The DX patch moves some room data to banks the base ROM lacks (map $07 ->
+    bank $18, issue #47). Run on the base image, map $07 is the base layout; `--rom` accepts the DX
+    image too, and the header line says which was read.
+"""
+from __future__ import annotations
+
+import argparse
+import collections
+import os
+import pathlib
+import sys
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+
+from ffa_rom import (Rom, RomError, decode_room_tiles, decode_template_room,  # noqa: E402
+                     read_map_headers, read_map_rooms, room_tile_stream, MAP_COUNT, ROOM_TILES)
+
+SHAPES = "data/diorama/shapes.txt"
+
+
+# ---------------------------------------------------------------- pure logic (selftested)
+
+def is_authored(authored, map_id: int, tile: int) -> bool:
+    """`authored` is a set of (map, metatile); map -1 is the `*` wildcard row in shapes.txt.
+
+    Kept a named function rather than an inline `in` test so the selftest exercises the SHIPPING
+    rule. The wildcard is the whole subtlety: a `*` placement authors a metatile on every map, so a
+    census that only checked (map, tile) would under-report authored coverage and send someone to
+    re-author tiles that are already done."""
+    if authored is None:
+        return False
+    return (map_id, tile) in authored or (-1, tile) in authored
+
+
+def rank_unauthored(per_map_counts, authored, limit=None):
+    """[(tile, cells, [maps])] for unauthored metatiles, most world-covering first.
+
+    A tile is listed per (map, tile) authoring state, but aggregated across maps for the ranking:
+    the same index on two maps is usually the same picture (the metatile TABLE is per map, so this
+    is an approximation and the maps are printed so it can be checked)."""
+    cells = collections.Counter()
+    maps = collections.defaultdict(set)
+    for map_id, counts in per_map_counts.items():
+        for tile, n in counts.items():
+            if not is_authored(authored, map_id, tile):
+                cells[tile] += n
+                maps[tile].add(map_id)
+    ranked = sorted(cells.items(), key=lambda kv: (-kv[1], kv[0]))
+    if limit is not None:
+        ranked = ranked[:limit]
+    return [(tile, n, sorted(maps[tile])) for tile, n in ranked]
+
+
+def authored_cell_share(per_map_counts, authored):
+    """(authored_cells, total_cells) over the whole census."""
+    good = total = 0
+    for map_id, counts in per_map_counts.items():
+        for tile, n in counts.items():
+            total += n
+            if is_authored(authored, map_id, tile):
+                good += n
+    return good, total
+
+
+# ---------------------------------------------------------------- the sweep
+
+class MapCensus:
+    def __init__(self, header, rooms):
+        self.header = header
+        self.rooms = rooms
+        self.counts = collections.Counter()
+        self.decoded = 0
+        self.failed = []          # (rx, ry, reason)
+
+    @property
+    def room_total(self):
+        return self.rooms.width * self.rooms.height
+
+
+def census_map(rom, header, entry_dir=0):
+    """Decode every room of one map. A room that will not decode is RECORDED, never skipped —
+    a census that silently drops what it cannot read reports a smaller world as a complete one."""
+    rooms = read_map_rooms(rom, header)
+    mc = MapCensus(header, rooms)
+    for ry in range(rooms.height):
+        for rx in range(rooms.width):
+            try:
+                if rooms.encoding == 0:
+                    grid = decode_room_tiles(rom, header.room_bank,
+                                             room_tile_stream(rom, header, rooms, rx, ry),
+                                             rooms.rle_size)
+                else:
+                    grid = decode_template_room(rom, header, rooms, rx, ry, entry_dir)
+            except (RomError, IndexError, ValueError) as exc:
+                mc.failed.append((rx, ry, f"{type(exc).__name__}: {exc}"))
+                continue
+            if len(grid) != ROOM_TILES:
+                mc.failed.append((rx, ry, f"decoded {len(grid)} cells, expected {ROOM_TILES}"))
+                continue
+            mc.decoded += 1
+            mc.counts.update(grid)
+    return mc
+
+
+def sweep(rom, only_map=None, entry_dir=0):
+    headers = read_map_headers(rom)
+    out = {}
+    header_failures = []
+    for h in headers:
+        if only_map is not None and h.index != only_map:
+            continue
+        try:
+            out[h.index] = census_map(rom, h, entry_dir)
+        except (RomError, IndexError, ValueError) as exc:
+            header_failures.append((h.index, f"{type(exc).__name__}: {exc}"))
+    return out, header_failures
+
+
+# ---------------------------------------------------------------- reporting
+
+def report(maps, header_failures, authored, shapes_path, is_dx, worklist, out=print):
+    out(f"== WORLD CENSUS  (from the ROM alone — no emulator, no harvest, no explorer)")
+    out(f"   image: {'DX' if is_dx else 'base'}    maps swept: {len(maps)} of {MAP_COUNT}"
+        f"    placement table: {shapes_path if authored is not None else 'MISSING'}")
+    out("")
+    out(f"   {'map':>4}  {'enc':>3}  {'rooms':>7}  {'decoded':>7}  {'failed':>6}  {'cells':>6}  "
+        f"{'tiles':>5}  {'authored cells':>14}")
+    tot_rooms = tot_dec = tot_fail = tot_cells = 0
+    per_map_counts = {}
+    for mid in sorted(maps):
+        mc = maps[mid]
+        per_map_counts[mid] = mc.counts
+        cells = sum(mc.counts.values())
+        good = sum(n for t, n in mc.counts.items() if is_authored(authored, mid, t))
+        pct = f"{100.0 * good / cells:5.1f}%" if cells else "    -"
+        out(f"   ${mid:02x}  {mc.rooms.encoding:>3}  {mc.rooms.width:>3}x{mc.rooms.height:<3}"
+            f"  {mc.decoded:>7}  {len(mc.failed):>6}  {cells:>6}  {len(mc.counts):>5}  "
+            f"{good:>7}/{cells:<6} {pct}")
+        tot_rooms += mc.room_total
+        tot_dec += mc.decoded
+        tot_fail += len(mc.failed)
+        tot_cells += cells
+    good, total = authored_cell_share(per_map_counts, authored)
+    out("")
+    out(f"   TOTAL: {tot_rooms} room(s) in the tables, {tot_dec} decoded, {tot_fail} FAILED, "
+        f"{tot_cells} cells")
+    if authored is None:
+        out(f"   AUTHORED: unknown — {shapes_path} was not readable, so every 'authored' column "
+            f"above is a floor of 0 and means nothing. This is not a world with no authoring.")
+    else:
+        pct = f"{100.0 * good / total:.1f}%" if total else "n/a"
+        out(f"   AUTHORED: {good} of {total} cells ({pct}) have a 3D placement")
+
+    # FAILURES, in full. A census whose failures are summarised as a count is a census you cannot
+    # act on, and a map that fails to decode entirely would otherwise look like a small map.
+    if header_failures:
+        out("")
+        out("   MAPS THAT WOULD NOT DECODE AT ALL (their rooms are absent from every number above):")
+        for mid, reason in header_failures:
+            out(f"     ${mid:02x}  {reason}")
+    any_room_fail = [(mid, maps[mid].failed) for mid in sorted(maps) if maps[mid].failed]
+    if any_room_fail:
+        out("")
+        out("   ROOMS THAT WOULD NOT DECODE (counted as failed, not as empty):")
+        for mid, fails in any_room_fail:
+            shown = fails[:6]
+            for rx, ry, reason in shown:
+                out(f"     ${mid:02x} ({rx},{ry})  {reason}")
+            if len(fails) > len(shown):
+                out(f"     ${mid:02x} ... and {len(fails) - len(shown)} more on this map")
+
+    if authored is not None:
+        ranked = rank_unauthored(per_map_counts, authored, worklist)
+        out("")
+        out(f"== AUTHORING WORKLIST — unauthored metatiles, by how many CELLS OF THE WORLD they "
+            f"cover")
+        if not ranked:
+            out(f"   nothing unauthored across {total} cells — every metatile the world uses has a "
+                f"placement.")
+        else:
+            unauth_cells = total - good
+            out(f"   {len(rank_unauthored(per_map_counts, authored))} distinct unauthored "
+                f"metatile(s) cover {unauth_cells} cell(s); top {len(ranked)} shown")
+            out(f"   {'tile':>5}  {'cells':>6}  {'% world':>7}  maps")
+            for tile, n, mids in ranked:
+                share = 100.0 * n / total if total else 0.0
+                out(f"   ${tile:02x}  {n:>6}  {share:6.2f}%  "
+                    f"{' '.join(f'${m:02x}' for m in mids)}")
+
+    templated = [mid for mid in sorted(maps) if maps[mid].rooms.encoding != 0]
+    out("")
+    out(f"   blind spots: this counts metatile INDICES, not what they depict (claim C022); it is "
+        f"the room as LOADED, before script edits (C040);")
+    out(f"   {len(templated)} templated map(s) "
+        f"({' '.join(f'${m:02x}' for m in templated) or 'none'}) decode at entry_dir=0, so their "
+        f"door cells may differ from a given visit (C047);")
+    out(f"   and a room existing in the table is not a claim that the player can reach it — that is "
+        f"reachability.py's question.")
+
+
+# ---------------------------------------------------------------- selftest
+
+def selftest() -> int:
+    """Run every rule against BOTH classes. No ROM needed: the logic under test is the authoring
+    match and the ranking, and those are the parts that decide what a person is told to go build."""
+    fails = []
+
+    # --- the wildcard, both directions
+    authored = {(3, 0x10), (-1, 0x20)}
+    if not is_authored(authored, 3, 0x10):
+        fails.append("a metatile authored for its own map read as UNAUTHORED")
+    if is_authored(authored, 4, 0x10):
+        fails.append("a map-3 placement authored a tile on map 4 — placements are per map")
+    if not is_authored(authored, 9, 0x20):
+        fails.append("a `*` wildcard placement did not author the tile on an arbitrary map; the "
+                     "worklist would send someone to re-author tiles that are already done")
+    if is_authored(None, 0, 0x20):
+        fails.append("a MISSING shapes.txt reported a tile as authored")
+
+    # --- ranking: impact order, not encounter order, and unauthored only
+    counts = {0: collections.Counter({0x10: 5, 0x20: 400, 0x30: 50}),
+              1: collections.Counter({0x30: 20, 0x40: 1})}
+    auth = {(-1, 0x20)}          # the 400-cell tile IS authored and must not appear
+    ranked = rank_unauthored(counts, auth)
+    tiles = [t for t, _, _ in ranked]
+    if 0x20 in tiles:
+        fails.append("an AUTHORED metatile appeared in the worklist")
+    if tiles[:1] != [0x30]:
+        fails.append(f"worklist is not impact-ordered: got {[hex(t) for t in tiles]}, expected the "
+                     f"70-cell $30 first — a list in any other order is encounter order, which is "
+                     f"the explorer's bias this tool exists to remove")
+    top = dict((t, (n, m)) for t, n, m in ranked)
+    if top[0x30][0] != 70:
+        fails.append(f"cells not summed across maps: $30 got {top[0x30][0]}, expected 50+20")
+    if top[0x30][1] != [0, 1]:
+        fails.append(f"the maps a tile appears on were lost: {top[0x30][1]}")
+    if rank_unauthored(counts, auth, 1) != ranked[:1]:
+        fails.append("--worklist limit did not truncate the ranking")
+
+    good, total = authored_cell_share(counts, auth)
+    if (good, total) != (400, 476):
+        fails.append(f"authored share wrong: {good}/{total}, expected 400/476")
+    # A census with NO authoring must report 0 authored and the full total, never 0/0.
+    if authored_cell_share(counts, set()) != (0, 476):
+        fails.append("an empty placement table did not report the full cell denominator")
+
+    # --- a failed room is COUNTED, never dropped
+    mc = MapCensus(type("H", (), {"index": 0})(), type("R", (), {"width": 2, "height": 1,
+                                                                 "encoding": 0})())
+    mc.failed.append((1, 0, "synthetic"))
+    if mc.room_total != 2 or mc.decoded != 0 or len(mc.failed) != 1:
+        fails.append("MapCensus lost a failed room; failures must stay visible against the total")
+
+    for f in fails:
+        print(f"SELFTEST FAIL  {f}", file=sys.stderr)
+    print(f"selftest: authoring match (own-map / wrong-map / wildcard / no-table), impact ordering, "
+          f"cross-map summing, share denominators and failure accounting "
+          f"({9 - len(fails)}/9 groups passed)")
+    return 1 if fails else 0
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description=__doc__,
+                                 formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--rom", default=os.environ.get("FFA_ROM"),
+                    help="base ROM or DX image (default $FFA_ROM)")
+    ap.add_argument("--shapes", default=SHAPES)
+    ap.add_argument("--map", type=lambda s: int(s, 0), default=None,
+                    help="census one map only")
+    ap.add_argument("--entry-dir", type=lambda s: int(s, 0), default=0,
+                    help="entry direction for templated rooms (claim C047)")
+    ap.add_argument("--worklist", type=int, default=20,
+                    help="how many unauthored metatiles to list (0 = all)")
+    ap.add_argument("--selftest", action="store_true")
+    args = ap.parse_args()
+
+    if args.selftest:
+        return selftest()
+
+    # REFUSE rather than emit an empty world. A census of a ROM that is not there must not print
+    # tidy zeroes; that reads as "the world is empty", which is a finding, and it would be false.
+    if not args.rom:
+        print("world_census: no ROM given and $FFA_ROM is unset. Refusing rather than reporting an "
+              "empty world.", file=sys.stderr)
+        return 2
+    path = pathlib.Path(args.rom)
+    if not path.is_file():
+        print(f"world_census: {path} does not exist. Refusing — this searched NOTHING.",
+              file=sys.stderr)
+        return 2
+    try:
+        rom = Rom(path.read_bytes())
+    except RomError as exc:
+        print(f"world_census: {exc}", file=sys.stderr)
+        return 2
+
+    authored = None
+    try:
+        sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
+        from coverage import authored_metatiles        # noqa: E402  (shared with tools/coverage.py)
+        authored = authored_metatiles(args.shapes)
+    except Exception as exc:                            # noqa: BLE001
+        print(f"world_census: could not read {args.shapes} ({exc}) — authoring columns will say so",
+              file=sys.stderr)
+
+    maps, header_failures = sweep(rom, args.map, args.entry_dir)
+    if not maps:
+        print(f"world_census: no map decoded"
+              f"{f' for --map {args.map:#04x}' if args.map is not None else ''}. Refusing to call "
+              f"that a census.", file=sys.stderr)
+        for mid, reason in header_failures:
+            print(f"  ${mid:02x}  {reason}", file=sys.stderr)
+        return 2
+    report(maps, header_failures, authored, args.shapes, rom.is_dx,
+           None if args.worklist == 0 else args.worklist)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

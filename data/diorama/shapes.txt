@@ -87,6 +87,18 @@
 *  $54 voxel h=0.34 raise=0,1,2,3            # bottom wall
 *  $55 voxel h=0.34 raise=0,1,2,3            # bottom-right corner
 
+# THE GROUND, ON EVERY MAP. Metatile $00 is the map's own floor — grass on $00, a tiled floor on
+# $03, cave rock on $0d, dirt on $0e — and those four were each judged `flat` independently before
+# this line existed. It is the same judgement on the other twelve maps, and it is not a guess: the
+# ROM gives metatile $00 land bits $30 (both set, i.e. walkable) on ALL SIXTEEN maps, and ground you
+# can walk on lies down. It is also by far the biggest single thing in the world — 20848 cells,
+# 23.7% of all 88000, measured by tools/extract/world_census.py from the ROM rather than from
+# wherever anyone happened to walk.
+#
+# A per-map line still overrides this (ShapeTable::find tries (map,tile) before (-1,tile)), so the
+# four below keep their own wording and are free to diverge later.
+*  $00 flat                                  # the map's ground
+
 # ── map $03 — the house interiors ───────────────────────────────────────────────────────────────
 # Palette 0 throughout: index 0 is #efffdb (the floor), 3 is #171915. Furniture raises 1,2,3 and
 # leaves 0 flat, so each object stands on the floor tile it is drawn over.
