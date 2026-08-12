@@ -91,7 +91,7 @@ struct Options {
     fs::path check_rooms;  // --check-rooms: decode every harvested room from ROM and compare
     int rom_room_map = -1, rom_room_x = 0, rom_room_y = 0;   // --rom-room MAP:X,Y
     int goto_map = -1, goto_x = 0, goto_y = 0;               // --goto MAP:X,Y (drives the ROM)
-    bool goto_full = false;                                  // --goto-full: all six sequence steps
+    bool goto_script = false;                                // --goto-script: run a WRAM script
     int scale = 4;
     bool no_vsync = false;
     bool start_diorama = false;
@@ -434,7 +434,7 @@ bool parse_args(int argc, char** argv, Options& o) {
             o.rom_room_y = std::atoi(std::string(sv.substr(comma + 1)).c_str());
             o.headless = true;
         }
-        else if (a == "--goto-full") { o.goto_full = true; }
+        else if (a == "--goto-script") { o.goto_script = true; }
         else if (a == "--goto") {
             const char* v = next("--goto"); if (!v) return false;
             std::string_view sv(v);
@@ -1618,72 +1618,89 @@ int main(int argc, char** argv) {
             // Page the bank the routine lives in. Written through the guest map so the MBC sees a
             // real bank-select, then read back: a silent failure here would call whatever else
             // happens to sit at that address in the current bank.
-            // --goto-full: all six steps of loadMapInstantSequence instead of just the one that
-            // draws. Issue #53 needs to know whether a palette mismatch on two maps is the ROM or
-            // this instrument stopping short, and only the full sequence can answer that.
+            // --goto-script: hand the ROM a SCRIPT and let its own engine run it. This is what
+            // the game itself does to warp — loading a save builds `$f4 map room playerY playerX`
+            // into a WRAM buffer (loadSRAMCreateInitScript, 02:7a7f) and lets the engine execute
+            // it. Nothing is called synthetically, so every step of the room-load sequence runs in
+            // its natural context with the stack and state the ROM expects. That is the thing
+            // --goto-full could not reproduce: its step 4 returned into MainLoop with the stack
+            // unbalanced (issue #53).
             //
-            // Each step is called directly, so the two things loadMapInstantSequence would have
-            // done for them have to be done here: DE = the script pointer (every step opens with
-            // `push DE` and closes with `pop HL`, then COMPUTES on H and L — leaving DE as
-            // whatever the game had is how step 4 ended up wedged with the PC in WRAM), and BC,
-            // which means something different per step because the opcode's operands are four
-            // bytes and drawRoomFromMap advances the pointer past the first two.
-            if (opts.goto_full) {
-                const auto a_lo = syms.address_of("wScriptPointerLow");
-                const auto a_hi = syms.address_of("wScriptPointerHigh");
-                const auto a_ctr2 = syms.address_of("wScriptOpCounter");
-                if (!a_lo || !a_hi || !a_ctr2) {
-                    lucent::error("gb", "--goto-full needs wScriptPointerLow/High and "
-                                        "wScriptOpCounter in rom.sym");
-                    return 1;
+            // The engine dispatches on wScriptCommand and points wScriptPointer at the OPERANDS,
+            // which is why the buffer holds no opcode byte: getNextScriptInstruction reads the
+            // command and leaves the pointer past it.
+            if (opts.goto_script) {
+                struct Want { const char* name; std::uint16_t addr; };
+                Want w[] = {{"wOpenChestScript3", 0}, {"wScriptCommand", 0}, {"wScriptPointerLow", 0},
+                            {"wScriptPointerHigh", 0}, {"wScriptBank", 0}, {"wScriptOpCounter", 0},
+                            {"wMainGameState", 0}, {"wMapNumber", 0}, {"wRoomX", 0}, {"wRoomY", 0}};
+                for (auto& it : w) {
+                    const auto a2 = syms.address_of(it.name);
+                    if (!a2) {
+                        lucent::error("gb", "--goto-script needs {} in rom.sym", it.name);
+                        return 1;
+                    }
+                    it.addr = *a2;
                 }
-                const std::uint16_t script_ptr = static_cast<std::uint16_t>(
-                    machine.peek(*a_lo) | (machine.peek(*a_hi) << 8));
-                const std::uint8_t room2 = static_cast<std::uint8_t>(
+                const std::uint16_t buf = w[0].addr;
+                const std::uint8_t room3 = static_cast<std::uint8_t>(
                     ((opts.goto_x & 0x0F) << 4) | (opts.goto_y & 0x0F));
-                // `stepped` = call with interrupts masked (needed to chain short bookkeeping
-                // routines). drawRoomFromMap is the exception: it kicks off VRAM copies and the
-                // frame-based call with interrupts LIVE is the one that is known to land a room.
-                struct Step { const char* name; std::uint16_t bc; bool stepped; };
-                const Step steps[] = {
-                    {"scriptCountersInit", 0, true},
-                    {"advanceScriptOpWhenVRAMCopiesDone", 0, true},
-                    {"drawRoomFromMap",
-                     static_cast<std::uint16_t>((opts.goto_map << 8) | room2), false},
-                    {"advanceScriptOpWhenVRAMCopiesDone", 0, true},
-                    {"loadMapInstantFinalSetup", 0x0405, true},   // B = tile y 4, C = tile x 5
-                    {"LoadMapEnd", 0, true},
-                };
-                for (const auto& st : steps) {
-                    const auto sa = syms.address_of(st.name);
-                    if (!sa) {
-                        lucent::error("gb", "--goto-full: rom.sym has no {}", st.name);
-                        return 1;
-                    }
-                    machine.poke(0x2100, 0x01);   // the frame between steps lets the bank drift
-                    auto regs = machine.registers();
-                    regs.bc = st.bc;
-                    regs.de = script_ptr;
-                    std::string gerr;
-                    const bool ok = st.stepped ? machine.call_guest_stepped(*sa, regs, gerr)
-                                               : machine.call_guest(*sa, regs, 120, gerr);
-                    if (!ok) {
-                        lucent::error("gb", "--goto-full step {}: {}", st.name, gerr);
-                        return 1;
-                    }
+                // operands, then $00 = scriptOpCodeEND so the script terminates instead of running
+                // off into whatever follows it in WRAM.
+                const std::uint8_t body[] = {static_cast<std::uint8_t>(opts.goto_map), room3,
+                                             0x04, 0x05, 0x00};
+                for (std::size_t i = 0; i < sizeof(body); ++i)
+                    machine.poke(static_cast<std::uint16_t>(buf + i), body[i]);
+                machine.poke(w[1].addr, 0xF4);                                   // wScriptCommand
+                machine.poke(w[2].addr, static_cast<std::uint8_t>(buf & 0xFF));  // pointer low
+                machine.poke(w[3].addr, static_cast<std::uint8_t>(buf >> 8));    // pointer high
+                machine.poke(w[4].addr, 0x0E);                                   // bank: RAM script
+                machine.poke(w[5].addr, 0x00);                                   // op counter
+                machine.poke(w[6].addr, 0x10);                                   // gameStateScript
+
+                bool arrived = false;
+                int frames_used = 0;
+                for (; frames_used < 600 && !arrived; ++frames_used) {
                     machine.run_frame();
+                    arrived = machine.peek(w[7].addr) == opts.goto_map &&
+                              machine.peek(w[8].addr) == opts.goto_x &&
+                              machine.peek(w[9].addr) == opts.goto_y;
                 }
-                for (int i = 0; i < 20; ++i) machine.run_frame();
-                if (machine.peek(*a_ctr2) != 0) {
-                    lucent::error("gb", "--goto-full: wScriptOpCounter is ${:02x}, not 0 — "
-                                        "LoadMapEnd did not finish the sequence",
-                                  machine.peek(*a_ctr2));
+                if (!arrived) {
+                    lucent::error("gb",
+                                  "--goto-script: after {} frames the game is in map ${:02x} "
+                                  "({},{}), not ${:02x} ({},{}); state ${:02x} command ${:02x}",
+                                  frames_used, machine.peek(w[7].addr), machine.peek(w[8].addr),
+                                  machine.peek(w[9].addr), opts.goto_map, opts.goto_x, opts.goto_y,
+                                  machine.peek(w[6].addr), machine.peek(w[1].addr));
                     return 1;
                 }
-                lucent::info("gb", "--goto-full: all six steps ran, counter back to 0");
+                // The room number changing is NOT the load completing. $f4 is the SHUTTER
+                // variant, so the palettes are mid-fade while the script is still running, and
+                // reading them then gave 4/32 against the ROM's block for a room that reads 32/32
+                // when the load has actually finished. Wait for the engine to LEAVE the script
+                // state, which is what scriptOpCodeEND does.
+                int settle = 0;
+                for (; settle < 900 && machine.peek(w[6].addr) == 0x10; ++settle)
+                    machine.run_frame();
+                if (machine.peek(w[6].addr) == 0x10) {
+                    lucent::error("gb",
+                                  "--goto-script: the room loaded but the script never ended — "
+                                  "wMainGameState is still $10 after {} more frame(s). The shutter "
+                                  "fade is mid-flight, so the palettes are NOT this room's",
+                                  settle);
+                    return 1;
+                }
+                for (int i = 0; i < 10; ++i) machine.run_frame();
+                lucent::info("gb", "--goto-script: the engine ran the script; map ${:02x} ({},{}) "
+                                   "after {} frame(s), script ended {} frame(s) later, state now "
+                                   "${:02x}",
+                             opts.goto_map, opts.goto_x, opts.goto_y, frames_used, settle,
+                             machine.peek(w[6].addr));
+                report_state(machine, syms);
             }
-            machine.poke(0x2100, 0x01);
-            if (!opts.goto_full && machine.rom_bank() != 1) {
+            if (!opts.goto_script) machine.poke(0x2100, 0x01);
+            if (!!opts.goto_script && machine.rom_bank() != 1) {
                 lucent::error("gb", "--goto could not page ROM bank 1 (bank is {} after the "
                                     "select); refusing to call ${:04x} in the wrong bank",
                               machine.rom_bank(), *addr);

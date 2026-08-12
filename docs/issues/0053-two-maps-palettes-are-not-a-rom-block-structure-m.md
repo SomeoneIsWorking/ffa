@@ -1,14 +1,36 @@
 ---
 id: 53
-title: Two maps' live palettes are not a ROM block — structure matches, intensities shifted
+title: Two maps' palettes are not a ROM block — confirmed real, the warp is excluded
 status: open
 symptom: With the machine warped into map $08 (1,4) or map $0e (1,5), the CGB palette RAM matches the predicted selector block in only 10 of 32 and 7 of 32 colours, while six other rooms across five maps match 32/32.
-tags: dx,palette,re,unsettled
+tags: dx,palette,re
 created: 2026-08-12
 updated: 2026-08-12
 ---
 
-## What was measured
+## CONFIRMED: the instrument is excluded, the mismatch is real
+
+`--goto-script` now warps by handing the ROM a SCRIPT and letting its own engine run it — the same
+mechanism the game uses to warp when loading a save. Nothing is called synthetically, all six steps
+of the load sequence run in their natural context, and the run waits for `scriptOpCodeEND` to put
+`wMainGameState` back to `$00` before anything is read.
+
+    room                partial --goto    full script, ended
+    map $09 (4,2) sel 0     32/32              32/32
+    map $08 (1,4) sel 8     10/32              10/32
+    map $0e (1,5) sel 4      7/32               7/32
+
+Identical. **So `--goto` stopping short was never the explanation**, and this is a real gap in the
+palette derivation for maps `$08` and `$0e`. Claims C036-C038 are true of what they were tested on
+and do not cover these two maps.
+
+One thing the full path caught that the partial one hid: **the room number changing is not the load
+completing.** Read while the script was still running, map `$09` — a room that reads 32/32 when the
+load has finished — gave 4/32, because `$f4` is the SHUTTER variant and the palettes were mid-fade.
+The wait is now on the script ending, not on the room number, and `--goto-script` fails loudly if
+the script never ends.
+
+## What was measured originally
 
 `--goto` puts the machine in a room by running the ROM's own loader, then `--dump-palettes` is
 compared against `dx_attrs.palettes_from_rom(selector)`:

@@ -240,57 +240,6 @@ bool Machine::call_guest(std::uint16_t addr, const Registers& in, int max_frames
     return true;
 }
 
-bool Machine::call_guest_stepped(std::uint16_t addr, const Registers& in, std::string& error) {
-    constexpr std::uint16_t kSentinel = 0x0038;
-
-    // Step with interrupts still on until the PC actually moves: that proves the CPU is running
-    // rather than halted, and only a running CPU can be taken over.
-    {
-        const std::uint16_t pc0 = registers().pc;
-        int spins = 0;
-        constexpr int kMaxSpins = 200000;
-        for (; spins < kMaxSpins && registers().pc == pc0; ++spins) GB_run(gb_.get());
-        if (spins >= kMaxSpins) {
-            error = std::format("the CPU never executed an instruction in {} steps (pc pinned at "
-                                "${:04x}): wedged, not merely halted", kMaxSpins, pc0);
-            return false;
-        }
-    }
-
-    const std::uint8_t saved_ie = peek(0xFFFF);
-    poke(0xFFFF, 0x00);
-    const Registers before = registers();
-
-    Registers r = in;
-    r.pc = addr;
-    r.sp = static_cast<std::uint16_t>(in.sp - 2);
-    set_registers(r);
-    poke(static_cast<std::uint16_t>(r.sp), static_cast<std::uint8_t>(kSentinel & 0xFF));
-    poke(static_cast<std::uint16_t>(r.sp + 1), static_cast<std::uint8_t>(kSentinel >> 8));
-
-    constexpr long kBudget = 2000000;
-    long steps = 0;
-    bool returned = false;
-    for (; steps < kBudget; ++steps) {
-        if (registers().pc == kSentinel) { returned = true; break; }
-        GB_run(gb_.get());
-    }
-    const std::uint16_t stuck_at = registers().pc;
-    const std::uint16_t stuck_bank = rom_bank();
-
-    poke(0xFFFF, saved_ie);
-    set_registers(before);
-
-    if (!returned) {
-        error = std::format("guest call to ${:04x} did not reach the ${:04x} sentinel in {} "
-                            "instruction(s); the PC was ${:04x} in bank {}",
-                            addr, kSentinel, steps, stuck_at, stuck_bank);
-        return false;
-    }
-    lucent::debug("gb", "stepped guest call ${:04x} returned after {} instruction(s)", addr, steps);
-    return true;
-}
-
 void Machine::set_ret_stubs(std::span<const std::uint16_t> addresses) {
     ret_stubs_.assign(addresses.begin(), addresses.end());
     std::sort(ret_stubs_.begin(), ret_stubs_.end());
