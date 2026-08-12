@@ -362,12 +362,28 @@ def _cached(key, produce):
     return LOG_CACHE.get(key, produce) if LOG_CACHE is not None else produce()
 
 
+def funcname_pattern(sym):
+    """git's `-L:<funcname>:<file>` splits its argument ON COLONS, so a C++ qualified name is
+    unparseable there: `-L:Window::run:src/app/window.cpp` makes git complain about a path named
+    `:run:src/app/window.cpp` and exit non-zero. sym_log then falls back to FILE scope — silently,
+    and while this tool's own advice is "narrow it with `--depends path.cpp#symbol`". For a codebase
+    of C++ methods that advice could not be followed, and the claim sat in COARSE forever looking
+    like the author's omission.
+
+    funcname is a REGEX, so `.` stands in for each colon: `Window..run` contains no colon for git to
+    split on and still anchors on the CLASS. Dropping the prefix and matching bare `run` was the
+    other option and is worse — in a file with two classes it would silently measure the wrong
+    method, which is the false-FRESH this checker exists to prevent."""
+    return sym.replace("::", "..") if "::" in sym else sym
+
+
 def sym_log(repo, rel, sym):
     """Commits touching the LINE RANGE of `sym` in `rel`. (None) when git cannot resolve the range —
     a declaration-only match, a macro, a renamed symbol — in which case the caller MUST fall back to
     file scope rather than reporting a clean 0, which would be a false negative dressed as a pass."""
     def run():
-        rc, out = git(repo, "log", f"-L:{sym}:{rel}", "-s", "--format=%ct%x09%h%x09%ci%x09%s")
+        pat = funcname_pattern(sym)
+        rc, out = git(repo, "log", f"-L:{pat}:{rel}", "-s", "--format=%ct%x09%h%x09%ci%x09%s")
         return None if rc != 0 else [l for l in out.splitlines() if l.strip()]
     return _cached(f"L\t{repo}\t{rel}\t{sym}", run)
 
@@ -770,6 +786,10 @@ def selftest():
     g("config", "user.name", "selftest")
     w("src/render.cpp", "void render_geom(){ clear(true); }\nvoid other(){ int x=1; }\n")
     w("src/boot.cpp", "void crt0_setup(){ sp=1; }\nvoid unrelated(){ int y=2; }\n")
+    # TWO CLASSES WITH A METHOD OF THE SAME NAME, for the C++ qualified-name cases (C005/C006).
+    # The name collision is the point: it is what distinguishes anchoring on `Window::run` from
+    # giving up on the class and matching bare `run`.
+    w("src/win.cpp", "void Window::run(){ int a=1; }\nvoid Other::run(){ int b=2; }\n")
     g("add", "-A"); commit("initial", "2020-01-01T00:00:00")
 
     w("docs/info/claims/001-stale-case.md",
@@ -788,6 +808,20 @@ def selftest():
       "---\nid: C004\nkind: claim\nstatus: holds\ncreated: 2020-01-02\n"
       "depends: src/boot.cpp\n---\n\n## Claim\n\nThe boot path is fine overall.\n\n"
       "## Evidence\n\nI read the whole file and it hung together.\n")
+    # C005/C006: C++ QUALIFIED NAMES, both directions. git's `-L:<funcname>:<file>` splits on
+    # colons, so `Window::run` used to make git exit non-zero and the checker fall back to FILE
+    # scope — silently, while printing "narrow it with path#symbol" as the remedy. C005 must be
+    # stale AT SYMBOL SCOPE (the qualified name resolves at all) and C006 must be FRESH (it anchors
+    # on the right CLASS: bare `run` would match the edited Window::run in the same file and report
+    # a change to a method nobody touched).
+    w("docs/info/claims/005-qualified-stale.md",
+      "---\nid: C005\nkind: claim\nstatus: holds\ncreated: 2020-01-02\n"
+      "depends: src/win.cpp#Window::run\n---\n\n## Claim\n\nThe window loop ticks once per frame.\n"
+      "\n## Evidence\n\nRead the loop.\n")
+    w("docs/info/claims/006-qualified-fresh.md",
+      "---\nid: C006\nkind: claim\nstatus: holds\ncreated: 2020-01-02\n"
+      "depends: src/win.cpp#Other::run\n---\n\n## Claim\n\nThe other runner is unchanged.\n"
+      "\n## Evidence\n\nRead it too.\n")
     w("docs/info/claims/003-no-dependency.md",
       "---\nid: C003\nkind: claim\nstatus: holds\ncreated: 2020-01-02\n---\n\n## Claim\n\n"
       "The artwork looks right.\n\n## Evidence\n\nI looked at the screenshot and it looked fine.\n")
@@ -797,6 +831,8 @@ def selftest():
     # function C002 names. File granularity would call C002 stale; symbol granularity must not.
     w("src/render.cpp", "void render_geom(){ if(!preserve) clear(true); }\nvoid other(){ int x=1; }\n")
     w("src/boot.cpp", "void crt0_setup(){ sp=1; }\nvoid unrelated(){ int y=2; int z=3; }\n")
+    # Edit Window::run and leave Other::run alone, in the SAME file.
+    w("src/win.cpp", "void Window::run(){ int a=1; tick(); }\nvoid Other::run(){ int b=2; }\n")
     g("add", "-A"); commit("later work", "2020-02-01T00:00:00")
 
     ROOT_SAVE, C_SAVE, I_SAVE = ROOT, CLAIMS, INSTR
@@ -842,6 +878,24 @@ def selftest():
         if kind.get("C001") == "stale" and strongest(detail["C001"]) != "symbol":
             fails.append("C001's staleness is not attributed to a symbol, so the actionable list "
                          "would be EMPTY and a real invalidation would be reported as advisory")
+
+        # C++ QUALIFIED NAMES, both classes. Either failure is silent in production: C005 wrong
+        # means every method-scoped claim quietly degrades to file scope, C006 wrong means the
+        # checker reports rot in a method nobody edited.
+        print(f"  qualified C005 (Window::run edited)             -> {kind.get('C005')}, "
+              f"strength {strongest(detail['C005']) if kind.get('C005') == 'stale' else 'n/a'}")
+        print(f"  qualified C006 (Other::run untouched, same file)-> {kind.get('C006')}")
+        if kind.get("C005") != "stale":
+            fails.append(f"C005 MUST be stale, got {kind.get('C005')} — a C++ qualified name does "
+                         f"not resolve at all and the edit to the method it names was not seen")
+        elif strongest(detail["C005"]) != "symbol":
+            fails.append(f"C005 is stale only at {strongest(detail['C005'])} scope — the qualified "
+                         f"name fell back to the whole FILE, which is the silent degradation this "
+                         f"fixture exists to catch, and the tool's own '#symbol' advice is a lie")
+        if kind.get("C006") != "fresh":
+            fails.append(f"C006 MUST be fresh, got {kind.get('C006')} — the pattern is not anchored "
+                         f"on the CLASS, so it matched the edited Window::run in the same file and "
+                         f"is reporting rot in a method nobody touched")
 
         # REFUSAL case: an empty corpus must never come back clean.
         empty = os.path.join(work, "empty")

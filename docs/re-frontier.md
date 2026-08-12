@@ -70,6 +70,8 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 
 
 
+
+
 ## foundation
 
 ### rom-provision — Identify and provision the base ROM + DX patch
@@ -79,6 +81,8 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 - where: src/core/rom_source.cpp
 - gap: 
 - notes: 
+
+
 
 
 
@@ -161,6 +165,12 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 
 
 
+
+
+
+
+
+
 ## machine
 
 ### sm83-core — SM83 CPU + MBC2 + timer + interrupts, byte-exact
@@ -170,6 +180,8 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 - where: src/gb/machine.cpp, cmake/SameBoy.cmake
 - gap: no CPU yet
 - notes: Decision: at Game Boy scale a hand-written core buys nothing but weeks of divergence-chasing. SameBoy also supplies the three hooks this architecture needs: GB_get_direct_access (state view), GB_set_execution_callback (native overrides), and rgbds .sym loading.
+
+
 
 
 
@@ -262,6 +274,8 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 
 
 
+
+
 ### timing-surface — Enumerate every way cycle count can leak into game state
 - status: re-verified
 - deps: disasm-gate
@@ -269,6 +283,12 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 - where: third_party/FFA-Disassembly/src/bank00.asm
 - gap: 
 - notes: This bounds the override problem instead of leaving it as folklore. The rLY sites are one-shot deadlines that TRUNCATE work, so a routine that finishes early changes how much the frame gets done — that is the leak. The rSTAT sites are busy-waits that absorb timing differences rather than transmitting them. Claim C023 and issue #35 attribute the observed divergence to processBackgroundRenderRequests, but the two symbols issue #35 cites as first divergences belong to the MainLoop catch-up loop and to vblankGraphicsVRAMCopy; PBRR touches neither and is gated on wVBlankDone==1 exactly, so during catch-up it does nothing at all. The class is right, the named cause is under-determined, and neither larger coupling is recorded there.
+
+
+
+
+
+
 
 
 
@@ -353,6 +373,8 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 
 
 
+
+
 ### write-watchpoint — Watch a guest address and report who wrote it
 - status: re-verified
 - deps: symbol-table
@@ -360,6 +382,12 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 - where: src/probe/ (alongside trace_points.cpp); SameBoy exposes GB_set_write_memory_callback in third_party/SameBoy/Core/memory.h
 - gap: 
 - notes: Read-only in the same sense as trace_points: a write callback observes, it does not alter the guest. Keep it in src/probe/, which is the directory's rule.
+
+
+
+
+
+
 
 
 
@@ -444,6 +472,8 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 
 
 
+
+
 ### gfx-extract — Decode tilesets, sprite sheets, metasprite tables
 - status: re-verified
 - deps: disasm-gate
@@ -470,6 +500,8 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 
 
 
+
+
 ### dx-palettes — Locate and decode the GBC palette tables in the DX image
 - status: re-verified
 - deps: rom-provision
@@ -477,6 +509,8 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 - where: src/core/ips.cpp, src/gb/machine.cpp (Model::kCgb), src/main.cpp --dx --dump-palettes
 - gap: Palettes are captured per SCENE. Turning them into per-METATILE colour is the dx-attributes step, which has transcribed the whole chain from room coordinates to a cell's palette and reproduces 320/320 room cells from the ROM; only the $DA00 tile-class table is still read live.
 - notes: Real RE work on the patched image, not a lookup. Do not fabricate colours pending it.
+
+
 
 
 
@@ -544,6 +578,8 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 
 
 
+
+
 ### template-maps — Decode template-encoded room data (9 of 16 maps)
 - status: re-verified
 - deps: map-extract
@@ -553,6 +589,8 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 - where: tools/extract/ffa_rom.py decode_template_room
 - gap: 
 - notes: The door-value base was pinned only by disassembling bank00:255d: PUSH DE/PUSH HL then POP DE/POP HL SWAPS them, so DE becomes the map table pointer and +2 lands on room_addr+6. The decompiled C left this ambiguous; the raw instructions settled it.
+
+
 
 
 
@@ -700,6 +738,8 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 
 
 
+
+
 ### dx-attributes — Per-cell CGB palette: derive the DX attribute map from the ROM
 - status: re-verified
 - deps: dx-palettes, gfx-extract
@@ -785,6 +825,12 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 
 
 
+
+
+
+
+
+
 ## game
 
 ### state-view — Read player/entities/room from WRAM by symbol
@@ -813,6 +859,8 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 
 
 
+
+
 ### native-overrides — Symbol-keyed native override seam (the mechanism, not the routines)
 - status: re-partial
 - deps: state-view, symbol-table
@@ -820,6 +868,12 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 - where: src/hooks/overrides.cpp, src/gb/machine.cpp, scripts/check-overrides.sh, tests/hooks_tests.cpp
 - gap: ONE routine is done, and it is a pure arithmetic helper — no routine that matters to the port's goals (smooth movement, a continuous camera) has been touched. And `verify` proves only that a body COMPUTES the same thing: with =on the game still diverges, because the override costs 16 cycles where the routine cost hundreds and FFA's per-frame tile copying is gated on rLY (claim C023, issue #35). Nothing here is cycle-faithful, so `on` is currently only honest for overrides that are MEANT to change behaviour.
 - notes: The seam is the deliverable of this step; the ROUTINES are the reimpl-* steps.
+
+
+
+
+
+
 
 
 
@@ -904,6 +958,8 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 
 
 
+
+
 ### hd2d-render — SDL3 GPU diorama renderer
 - status: re-partial
 - deps: state-view, metatile-placement, gfx-extract
@@ -930,67 +986,47 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 
 
 
+
+
 ### entity-interpolation — Interpolate entity poses between guest ticks (the smooth-movement want)
 - status: todo
 - deps: state-view
 - evidence: 
-- where: src/world/, src/render/camera_rig.cpp (the camera already does this)
-- gap: Not started. grep for interpolat/lerp/smooth across src/ finds nothing in src/world/ or src/game/ — only camera_rig, a shader sampler comment and an AO comment. Characters therefore still step one guest pixel per guest tick while the camera glides.
-- notes: Recorded because it REMOVES a stated requirement rather than adding one. 'Smooth movement' was the headline motive for the whole override table, but the standard solution in a hybrid emulated port is interpolating between OBSERVED guest states — which costs zero guest cycles and so sidesteps claim C023 entirely. The port already does exactly this for the camera. Settle this BEFORE building more override machinery: it may be that no override is needed for the presentation goals at all. Dusklight's model is record-and-replace, not substitute-and-re-issue: guest state is never mutated (see the console-port note in CLAUDE.md).
+- where: src/app/window.cpp (the loop — THE prerequisite), src/game/state.h (entity identity), src/main.cpp#build_scene (the draw site); NOT camera_rig.cpp, see the gap
+- gap: SCOPED 2026-08-12, and the scoping found TWO things in this step's own note to be wrong. Not started, and it is bigger than it looked.
 
+  (1) THERE ARE NO FRAMES TO INTERPOLATE YET. src/app/window.cpp:177-257 runs exactly one
+      machine.run_frame() and exactly one present() per iteration, in the same scope, paced to
+      1/59.7275 regardless of the display refresh. Presentation is locked 1:1 to the sim tick, so a
+      dusklight-style prev<->cur lerp added today evaluates at step=1.0 every frame and is a no-op.
+      DECOUPLING THE LOOP IS THE PREREQUISITE and it is the bulk of the work: run the guest on an
+      accumulator at 59.7275 Hz, present at the display's rate, and pass the leftover fraction as the
+      step. Claim C051.
 
+  (2) 'THE PORT ALREADY DOES EXACTLY THIS FOR THE CAMERA' IS FALSE, and following it would ship a
+      bug. camera_rig.cpp:20 is approach() = from + (to-from)*(1-exp(-dt/tau)) — exponential damping
+      toward a target, a lag filter that asymptotes and never arrives. Interpolation is bounded by
+      two KNOWN samples and arrives exactly on the sim frame. Damping an ENTITY means the player
+      sprite trails its own guest coordinate by a speed-dependent amount, so it clips into walls it
+      has already stopped against and the lag reads as input latency — and that coordinate is the one
+      the collision rule is verified against. Claim C052. The one piece the camera does have that the
+      entity path needs is the CUT on room change (solve() drops have_smoothed_, lines 98-101), which
+      is the same role dusklight's request_presentation_sync() plays.
 
+  WHAT THE DESIGN SHOULD BE, from dusklight (frame_interpolation.cpp, CC0, read 2026-08-12): keep two
+  recordings keyed by entity identity, lerp only keys present in BOTH — so a spawn is never lerped
+  from nothing and a despawn never lerped into it — and never mutate guest state, so nothing can leak
+  into the sim. The GB-specific hazards their matrix-address key does not face: entity SLOT REUSE (20
+  slots, a freed slot refilled by a different actor is a new identity wearing an old key, so the key
+  must be slot+something, and what that something is is unresolved), and the parked-slot sentinel
+  (248,0) which must count as absent rather than as a pose to lerp toward.
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
+  NOT MEASURED, AND SOMEONE SHOULD BEFORE PAYING FOR THE LOOP REWRITE: whether the artifact is
+  actually visible. One guest pixel is 1/16 of a world unit, so at 60 Hz the steppiness may be minor
+  and the real prize may be presenting at 144 Hz rather than smoothness at 60. I could not judge this
+  — it needs a display, and a GPU run is not something to start casually. That measurement, not the
+  implementation, is the honest next step.
+- notes: Recorded because it REMOVES a stated requirement rather than adding one. 'Smooth movement' was the headline motive for the whole override table, but the standard solution in a hybrid emulated port is interpolating between OBSERVED guest states — which costs zero guest cycles and so sidesteps claim C023 entirely. Settle this BEFORE building more override machinery: it may be that no override is needed for the presentation goals at all. Dusklight's model is record-and-replace, not substitute-and-re-issue: guest state is never mutated (see the console-port note in CLAUDE.md). This note used to add 'the port already does exactly this for the camera' — it does not, and the gap above says what it does instead (claim C052).
 
 
 ## audio
@@ -1002,6 +1038,12 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 - where: 
 - gap: 
 - notes: 
+
+
+
+
+
+
 
 
 
@@ -1110,6 +1152,8 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 
 
 
+
+
 ### reimpl-tick — Whole-tick migration boundary: decide and record where the port takes over
 - status: authored
 - deps: timing-surface, reimpl-tile-collision
@@ -1129,6 +1173,8 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
   WHEN TO ACTUALLY DO IT: not yet, and not for the number. Translating 59,531 lines as an end in itself finishes in a state that behaves exactly like what already ships. The one thing it buys is THE ABILITY TO CHANGE THE SIMULATION AT ALL — today the port is read-only behind the glass, because the only mutation seam that exists is the one C023 killed. Start translating when a specific gameplay-touching feature demands it, not before. The preconditions stay good in the meantime: 256 KiB of SM83, four banks pure data, 1,692 unidentified lines, byte-identical rebuild.
 
   INFERENCE BOUNDARY: that recorded-rLY injection is a COMPLETE interface rests entirely on C026's enumeration. If C026 falls, Gate A's interface is incomplete and this decision inherits the wound.
+
+
 
 
 
