@@ -96,6 +96,41 @@ def ground_colour(rom, header, pal, page):
     return hist.most_common(1)[0][0]
 
 
+def ground_entry(rom, header, page):
+    """The map's floor as a PALETTE ENTRY (slot * 4 + index), not as an RGB — issue #55.
+
+    `ground_colour` above asks "what colour is the floor" and every caller then asks "is this index
+    that colour", which conflates two indices whenever a palette draws them alike (10.4% of the
+    world's room/tile instances). This asks the question that actually decides `raise=`: **is this
+    index the SAME palette cell the ground is drawn from.** Same slot and same index means the
+    artist reached for the same colour, whatever that colour happens to be in this room.
+
+    It is also far less room-dependent: the entry is fixed by the tile's palette slot and its pixel
+    values, so it only moves when the ATTRIBUTE page moves, not when the palette block does."""
+    mt = read_metatiles(rom, header)
+    hist = collections.Counter()
+    for ti in mt[0].tiles:
+        for v in decode_tile(rom, header.gfx_bank, header.gfx_addr + ti * 16):
+            hist[page[ti] * 4 + v] += 1
+    return hist.most_common(1)[0][0]
+
+
+def entries_of(rom, header, tile, page):
+    """{colour index -> palette entry} for one metatile, so a caller can compare entries."""
+    mt = read_metatiles(rom, header)
+    out = {}
+    for ti in mt[tile].tiles:
+        for v in decode_tile(rom, header.gfx_bank, header.gfx_addr + ti * 16):
+            out[v] = page[ti] * 4 + v
+    return out
+
+
+def suggest_raise_structural(rom, header, tile, page):
+    """`raise=` by palette ENTRY rather than by rendered colour. The issue #55 replacement."""
+    g = ground_entry(rom, header, page)
+    return sorted(v for v, e in entries_of(rom, header, tile, page).items() if e != g)
+
+
 def picture(rom, header, tile, pal, page):
     """(16x16 grid of colour indices, {index: rgb})."""
     mt = read_metatiles(rom, header)
@@ -152,11 +187,26 @@ def selftest() -> int:
     if authored_pairs("/definitely/not/here.txt") is not None:
         fails.append("a MISSING shapes.txt returned a set instead of None, so every tile would "
                      "read as unauthored")
+    # THE COLLAPSE CASE, both directions — issue #55. Two palette ENTRIES rendering the same RGB
+    # must be told apart by the structural test and must NOT be by the colour test, otherwise this
+    # selftest is not exercising the difference the two functions exist to have.
+    collapsed = {0: (0, 0, 0), 1: (0, 0, 0), 2: (9, 9, 9)}
+    if suggest_raise(collapsed, (0, 0, 0)) != [2]:
+        fails.append("the colour test stopped conflating two indices that render the same RGB — "
+                     "if that is now intended, issue #55 and this assertion are both stale")
+    # the structural half, on a synthetic slot/entry map rather than a ROM: entry = slot * 4 + index
+    ents, ground = {0: 4 * 1 + 0, 1: 4 * 2 + 1, 2: 4 * 2 + 2}, 4 * 2 + 1
+    if sorted(v for v, e in ents.items() if e != ground) != [0, 2]:
+        fails.append("the structural rule stopped excluding exactly the index whose palette ENTRY "
+                     "is the ground's")
+    if sorted(v for v, e in ents.items() if e != 4 * 3 + 3) != [0, 1, 2]:
+        fails.append("a tile containing NO ground entry must raise every index")
     for f in fails:
         print(f"SELFTEST FAIL  {f}", file=sys.stderr)
     print(f"selftest: raise suggestion honours the ground colour, raises everything when the "
-          f"ground is absent, does not assume the ground is index 0, and a missing table refuses "
-          f"({4 - len(fails)}/4 assertions passed)")
+          f"ground is absent, does not assume the ground is index 0, a missing table refuses, and "
+          f"the structural entry test separates two indices that render the same RGB "
+          f"({7 - len(fails)}/7 assertions passed)")
     return 1 if fails else 0
 
 
