@@ -5,6 +5,8 @@ status: holds
 created: 2026-08-12
 tags: dx
 depends: tools/extract/dx_attrs.py
+reconfirmed: 2026-08-12
+verified_at: 2026-08-12 04:52:34
 ---
 
 ## Claim
@@ -18,3 +20,7 @@ tools/extract/dx_attrs.py --rom-only predicts 1920/1920 cells over SIX settled s
 ## What would falsify it
 
 a settled room whose 320 cells are not all predicted. NOTE the weak spot: a passing score does not by itself prove the PAGE right — pages $42 and $4a are byte-identical over the 27 tiles one tested room uses, so forcing that wrong page still scored 320/320. Only a page that differs on the tiles in use discriminates.
+
+## Re-confirmed 2026-08-12
+
+Denominator widened past map $00, which was this claim's stated weak spot. Replaying scratch/saves/explore-20260806-205325.log from dx.state lands settled in MAP $03 room (4,1), a map and a page ($0a) neither the settled check nor the palette check had seen: 320/320 cells predicted from the ROM alone and 64/64 palette bytes matching CGB palette RAM. The settled check now spans two maps and three pages, and the harvest cross-check (C039) already spanned ten.

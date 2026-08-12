@@ -5,6 +5,8 @@ status: holds
 created: 2026-08-12
 tags: dx
 depends: tools/extract/dx_attrs.py
+reconfirmed: 2026-08-12
+verified_at: 2026-08-12 04:52:34
 ---
 
 ## Claim
@@ -18,3 +20,7 @@ Found by dumping CGB palette RAM and searching the DX image for its 64 bytes: sc
 ## What would falsify it
 
 a scene whose CGB BG palette RAM is not byte-identical to bank $10's block for its selector — in particular a map other than $00, or a scene that programmes palettes mid-room (a fade, a flash). Note the check reads palette RAM AFTER the frame, so an effect in progress would show as a partial match.
+
+## Re-confirmed 2026-08-12
+
+Map $03 room (4,1), selector page $0a: 64/64 palette bytes byte-identical to CGB palette RAM. A second map, and a selector not previously exercised.
