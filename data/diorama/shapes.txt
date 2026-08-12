@@ -676,3 +676,11 @@
 08,09,0a,0b,0c,0d $23 flat               # the same mossy floor
 08,09,0a,0b,0c,0d $28 flat               # very sparse floor decoration
 08,09,0a,0b,0c,0d $60 flat               # plank walkway — a surface you cross
+
+# ── indoor: floors and rugs ────────────────────────────────────────────────────────────────────
+# All walkable, all examined, all surfaces. "rugs" is one of the classes this file's header names
+# as flat, and $2f is literally a circular rug.
+02,03,04,05,06 $3d flat                  # diamond-patterned tiled floor
+02,03,04,05,06 $2f flat                  # circular rug / floor medallion
+02,03,04,05,06 $27 flat                  # scattered floor debris
+02,03,04,05,06 $36 flat                  # one uniform colour across the whole cell
