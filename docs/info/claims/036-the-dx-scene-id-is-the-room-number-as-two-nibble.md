@@ -4,7 +4,9 @@ kind: claim
 status: holds
 created: 2026-08-12
 tags: dx
-depends: tools/extract/dx_attrs.py
+depends: tools/extract/dx_attrs.py#predict
+reconfirmed: 2026-08-12
+verified_at: 2026-08-12 07:36:23
 ---
 
 ## Claim
@@ -18,3 +20,7 @@ Sampled at ten points along a replay: room (11,9) -> [$C401]=$b9, (7,5) -> $75, 
 ## What would falsify it
 
 a room whose derived page disagrees with the live [$DC00] while the game is drawing that room correctly — dx_attrs.py prints both. A map with more than 16 rooms on an axis would also break it, since the nibbles would overlap.
+
+## Re-confirmed 2026-08-12
+
+RE-VERIFIED 2026-08-12: dx_attrs.py --harvest-check scores the ROM prediction at 7492/7520 cells over 94 harvested room-visits in 31 files spanning maps $00 $01 $02 $03 $04 $06 $07 $0d $0e $0f. The 28 disagreements are all map $07 room (1,1), the MINIMAP, at two cells. Corpus grew from 88 visits since the last confirmation and the new visits added zero disagreements. --selftest passes both classes (positive 320/320, negative 319/320 with the corrupted cell reported).

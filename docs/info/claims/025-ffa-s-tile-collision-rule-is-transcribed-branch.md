@@ -4,7 +4,9 @@ kind: claim
 status: holds
 created: 2026-08-11
 tags: collision,reimpl
-depends: src/world/collision.cpp, src/world/collision.h, tools/collision_classes.py
+depends: src/world/collision.cpp#tile_collision, src/world/collision.cpp#land_class, src/world/collision.h, tools/collision_classes.py
+reconfirmed: 2026-08-12
+verified_at: 2026-08-12 07:36:23
 ---
 
 ## Claim
@@ -29,3 +31,7 @@ Two further ROM facts were read while building the check, and both are load-bear
 - **`getRoomMetaTileAttributes` (bank00:$16af) clamps before it divides**, and asymmetrically: a coordinate at or past the room edge goes to the FAR edge when bit 7 is set and the near edge otherwise (`$16bb bit 7,E`), then `srl` converts 8px tiles to metatile coords.
 
 **What this does NOT verify, and the gate says so in its own output:** 0 of the 361 tested moves crossed a half-tile cell, so real play has verified the coordinate chain and the FIRST stage only. The second stage — the branch this whole rewrite exists for — remains covered by unit tests alone. `tools/collision_classes.py` lists where that terrain is (maps $00/$01 have 25 land types each; every map has at least one). The claim is not re-verified until a fixture crosses one.
+
+## Re-confirmed 2026-08-12
+
+RE-VERIFIED 2026-08-12: ./scripts/check-collision.sh PASS — 266 calls the game itself made to checkTileCollision, evaluated on its own inputs against its own answer (the Z flag it branched on), 0 disagreements. UNCHANGED CAVEAT, restated because it is the claim's real limit: 0 of those 266 touched a half-tile cell, so the SECOND STAGE at bank00:$1a0b is still covered by unit tests only, and modes 0/2/3/4/6/7 are transcribed against no real-play evidence.

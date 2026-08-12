@@ -4,7 +4,9 @@ kind: claim
 status: holds
 created: 2026-08-12
 tags: dx
-depends: tools/extract/dx_attrs.py
+depends: tools/extract/dx_attrs.py#predict
+reconfirmed: 2026-08-12
+verified_at: 2026-08-12 07:36:23
 ---
 
 ## Claim
@@ -18,3 +20,7 @@ Writer is bank 11:$4012, decompiled as DAT_dc00 = *(byte*)CONCAT11((\[$C400\] & 
 ## What would falsify it
 
 a scene where the derived page and the live [$DC00] disagree — dx_attrs.py prints them side by side and says DISAGREES rather than quietly using the live one. Also falsified by a map index above $0f, since (map + $41) would leave the 16 pages the $4000 window can hold.
+
+## Re-confirmed 2026-08-12
+
+RE-VERIFIED 2026-08-12: dx_attrs.py --harvest-check scores the ROM prediction at 7492/7520 cells over 94 harvested room-visits in 31 files spanning maps $00 $01 $02 $03 $04 $06 $07 $0d $0e $0f. The 28 disagreements are all map $07 room (1,1), the MINIMAP, at two cells. Corpus grew from 88 visits since the last confirmation and the new visits added zero disagreements. --selftest passes both classes (positive 320/320, negative 319/320 with the corrupted cell reported).

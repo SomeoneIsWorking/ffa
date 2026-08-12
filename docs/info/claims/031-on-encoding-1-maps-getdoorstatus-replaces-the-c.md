@@ -4,7 +4,7 @@ kind: claim
 status: holds
 created: 2026-08-12
 tags: collision,re
-depends: src/world/collision.cpp
+depends: src/world/collision.cpp#tile_collision
 ---
 
 ## Claim

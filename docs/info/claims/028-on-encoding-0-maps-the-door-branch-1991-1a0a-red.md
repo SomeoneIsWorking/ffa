@@ -4,9 +4,9 @@ kind: claim
 status: holds
 created: 2026-08-11
 tags: collision,re
-depends: src/world/collision.cpp, src/probe/collision_check.cpp
-reconfirmed: 2026-08-11
-verified_at: 2026-08-11 23:01:39
+depends: src/world/collision.cpp#tile_collision, src/probe/collision_check.cpp#observe
+reconfirmed: 2026-08-12
+verified_at: 2026-08-12 07:36:23
 ---
 
 ## Claim
@@ -24,3 +24,7 @@ A run where an encoding-0 door call DISAGREES (the gate prints 'DOOR PATH ... N 
 ## Re-confirmed 2026-08-11
 
 Re-measured on a 200,000-frame autonomous session (dx.state, map $01, --explore --check-collision): 456 door calls, 456 answered, 456 agreed, 0 DISAGREED. Sub-branch spread on enemies.log is 18 horizontal ($19bc) / 11 vertical ($19f1), so the falsifier's 'dominated by one branch' concern is checked and does not hold. Same run: 1163 exact calls total, 1163 agreed, 0 disagreed, 0 unanswerable, with 425 half-tile calls.
+
+## Re-confirmed 2026-08-12
+
+RE-VERIFIED 2026-08-12: ./scripts/check-collision.sh PASS, 266 exact calls, 0 disagreements, scored against the guest's own registers and the flag the caller branched on rather than a reconstruction.
