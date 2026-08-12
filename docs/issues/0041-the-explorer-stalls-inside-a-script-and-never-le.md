@@ -385,3 +385,35 @@ SO THE NEXT WORK IS NOT ANOTHER PLANNER TWEAK. It is either
   (b) a different outcome metric, since rooms/changes/steps demonstrably do not respond.
 
 All five variants reverted. The tree is back at the last commit and reproduces its numbers.
+
+### Note (2026-08-12)
+THE INSTRUMENT, AND IT KILLED MY OWN HYPOTHESIS.
+
+The previous note guessed that plan()'s answer was being discarded before it reached the buttons —
+by the stuck detector, the 96-frame re-plan, or the unstick pulse. The report now says what becomes
+of every heading plan() returns:
+
+    WHAT BECAME OF EACH PLAN: 208 issued — 95 ended in a ROOM CHANGE, 58 dropped by the stuck
+    detector without the player moving, 49 replaced after 96 frames in the same room, 0 had
+    nothing to suggest.
+      planned E=94 W=88 N=8 S=18   pressed (frames) E=5732 W=5916 N=585 S=1165
+      a heading was live for 13398 of 20000 frame(s)
+
+46% of plans END IN A ROOM CHANGE. The planner is not being ignored; it works, and a heading is
+live for two thirds of all frames. The "plans are being discarded" story is wrong.
+
+WHAT IS ACTUALLY THERE: the planner chooses EAST or WEST 182 times out of 208 and north or south
+26 times. That is the bias, and it lines up exactly with the sides the per-side audit says are
+never used — (6,5) N+S, (7,5) N+S — and with the per-room BFS reach, which for (7,5) was
+E0 W4 N1 S0. North and south ring cells are rarely REACHED by the in-room BFS, so they are rarely
+candidates, so they are rarely planned.
+
+That is the same interior-connectivity wall as before, but now it is quantified at the level where
+a fix would have to act, and the five null A/Bs are explained: none of them changed which ring
+cells the BFS arrives at, so none of them changed the direction mix.
+
+NEXT, and this time it follows from a number rather than a story: find out why the in-room BFS
+reaches so few NORTH and SOUTH ring cells specifically. A vertical boundary's ring is a row of 20
+cells and a horizontal one's is a column of 16, so the asymmetry is not the ring size. Suspect the
+coordinate adjustment in can_step: $18c0's `inc D` and the per-direction inc/dec are applied for
+all four directions, and a sign error in one axis would look exactly like this.

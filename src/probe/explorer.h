@@ -49,6 +49,16 @@ struct ExplorerStats {
     // 1345/1345), but a planner asks about positions the movement code may never produce — so if
     // this dominates, the planner's 8-pixel grid is the wrong node set, not the rule.
     mutable long blocked_half_parity = 0, blocked_solid = 0;
+    // WHAT HAPPENS TO A PLAN. Five substantive changes to plan() produced bit-identical runs, so
+    // the question stopped being "what does the planner choose" and became "does its answer reach
+    // the buttons". Every heading plan() returns ends exactly one of these ways.
+    long plan_none = 0;            // plan() had nothing to suggest
+    long plan_ended_stuck = 0;     // dropped by the stuck detector without the player moving
+    long plan_ended_room = 0;      // the room changed — the plan did its job
+    long plan_ended_maxhold = 0;   // replaced after kMaxHold frames, still in the same room
+    long plan_frames_held = 0;     // total frames a heading was the live one
+    std::array<long, 4> plan_dir{};      // what plan() returned, by direction
+    std::array<long, 4> pressed_dir{};   // what was actually pressed, by direction
     // PER ROOM, WHICH SIDES ARE SEALED. The aggregate edge audit says the rule allows 2872 outward
     // steps across 87 room-entries, which sounds like plenty and is compatible with the explorer
     // being confined to six rooms — because a room can have three open sides that all lead back

@@ -569,6 +569,7 @@ void Explorer::step(gb::Machine& machine, const game::Snapshot& s) {
             const int h = static_cast<int>(heading_);
             came_from_ = static_cast<Dir>(h == 0 ? 1 : h == 1 ? 0 : h == 2 ? 3 : 2);
         }
+        if (heading_ != Dir::kNone) ++stats_.plan_ended_room;
         heading_ = Dir::kNone;      // a new room deserves a fresh decision
         since_move_ = 0;
     }
@@ -590,6 +591,7 @@ void Explorer::step(gb::Machine& machine, const game::Snapshot& s) {
                                   static_cast<std::uint64_t>(heading_);
         if (blocked_.insert(key).second) ++stats_.learned_blocks;
         ++stats_.stuck_events;
+        ++stats_.plan_ended_stuck;
         heading_ = Dir::kNone;
         since_move_ = 0;
     }
@@ -610,13 +612,20 @@ void Explorer::step(gb::Machine& machine, const game::Snapshot& s) {
     // Re-plan when there is no heading, or periodically so a long corridor does not become a rut.
     constexpr int kMaxHold = 96;
     if (heading_ == Dir::kNone || held_ > kMaxHold) {
+        if (heading_ != Dir::kNone) ++stats_.plan_ended_maxhold;
         heading_ = plan(s);
         held_ = 0;
         ++stats_.replans;
+        if (heading_ == Dir::kNone) ++stats_.plan_none;
+        else ++stats_.plan_dir[static_cast<int>(heading_)];
     }
     ++held_;
 
-    if (heading_ != Dir::kNone) machine.set_button(button_for(static_cast<int>(heading_)), true);
+    if (heading_ != Dir::kNone) {
+        ++stats_.plan_frames_held;
+        ++stats_.pressed_dir[static_cast<int>(heading_)];
+        machine.set_button(button_for(static_cast<int>(heading_)), true);
+    }
 }
 
 void Explorer::report() const {
@@ -682,6 +691,30 @@ void Explorer::report() const {
                      "parity, the 8-pixel grid is the wrong node set rather than the rule being "
                      "wrong.",
                      t.rule_blocked, t.blocked_half_parity, t.blocked_solid);
+    }
+    {
+        static constexpr const char* kDir[4] = {"E", "W", "N", "S"};
+        lucent::Line line;
+        line.add("  WHAT BECAME OF EACH PLAN: {} issued", t.replans);
+        line.add(" — {} ended in a ROOM CHANGE, {} dropped by the stuck detector without the "
+                 "player moving, {} replaced after 96 frames in the same room, {} had nothing to "
+                 "suggest.", t.plan_ended_room, t.plan_ended_stuck, t.plan_ended_maxhold,
+                 t.plan_none);
+        line.flush(lucent::Level::Info, "explore");
+        lucent::Line dirs;
+        dirs.add("    planned");
+        for (int d = 0; d < 4; ++d) dirs.add(" {}={}", kDir[d], t.plan_dir[d]);
+        dirs.add("   pressed (frames)");
+        for (int d = 0; d < 4; ++d) dirs.add(" {}={}", kDir[d], t.pressed_dir[d]);
+        dirs.add("   a heading was live for {} of {} frame(s)", t.plan_frames_held, t.frames);
+        dirs.flush(lucent::Level::Info, "explore");
+        if (t.replans > 0 && t.plan_ended_stuck * 2 > t.replans) {
+            lucent::warn("explore",
+                         "  MOST plans die in the stuck detector: {} of {}. The planner's answer "
+                         "is being discarded before it can move the player, which is why changing "
+                         "what it answers does nothing.",
+                         t.plan_ended_stuck, t.replans);
+        }
     }
     const long asked = t.rule_passable + t.rule_blocked + t.rule_declined;
     lucent::info("explore",
