@@ -1,7 +1,7 @@
 ---
 id: 41
 title: The explorer stalls inside a script and never leaves the overworld
-status: resolved
+status: open
 symptom: --explore under --dx from dx.state visits 2 distinct rooms in 6000-30000 frames and ends at wMainGameState $10 / flags $0e; the explorer reports 622 unstick presses, every one of them while the game held the input. Blocks any run that needs to reach another map (e.g. --stop-on-map 0e for the town).
 tags: explorer,scripts,hd2d
 created: 2026-08-12
@@ -285,3 +285,37 @@ per transition).
 CONSEQUENCE FOR ISSUE #43: map $04 room (4,0) and map $06 room (3,1) are not reachable by
 exploring, and no amount of planner work will change that. They need a save state made by playing
 past the story gate.
+
+### Reopened (2026-08-12)
+CORRECTION. The previous note resolved this as "the last of the confinement is TERRAIN, not the
+planner". That is WRONG, and I committed it (a9aaf8b) before building anything that could
+contradict it.
+
+tools/extract/reachability.py floods the ROM's own room grids across room boundaries, no emulator
+and no explorer involved. From room (11,9) of map $00:
+
+    optimistic (attr & $30 != 0 per metatile)        760 cells, 25 rooms
+    strict     (ANDed with east neighbour, both bits) 330 cells, 16 rooms
+
+The explorer reaches SIX. That is below even the strict lower bound, so the terrain does not
+explain it and the planner is still the limit. The evidence I reasoned from — room (7,5) has water
+along its south edge, room (11,9) is walled — was true and did not support the conclusion: those
+rooms have other sides, and the strict flood walks out through them.
+
+WHAT I DID WRONG, so the shape is recognisable next time: I had a picture (the rendered room), a
+plausible story (FFA gates progression on items), and no independent measurement. The picture was
+consistent with the story and I stopped there. The tool that settles it took twenty minutes and
+existed only because I went looking AFTER committing the claim.
+
+The reachability tool is now the oracle to measure the explorer against, and it ships a --selftest
+that proves the flood can be bounded and blocked — a flood that always reports everything would
+have "confirmed" the wrong conclusion just as happily.
+
+STILL OPEN, and back to where the previous note's own measurements pointed: room (7,5)'s BFS
+reaches 0 of the 10 south-ring cells that can_step would let it out through, so the limit is
+interior connectivity in the planner's 8-pixel grid. The 186-of-186 parity finding is the live
+lead — every refusal is the half-tile branch, none is a solid cell, and the planner's node set may
+simply be the wrong granularity for a rule about a 16-pixel body.
+
+#43's prerequisite is unchanged in substance but not in reason: maps $04 and $06 are not in the
+25-room optimistic flood from (11,9) either, so they are genuinely elsewhere.
