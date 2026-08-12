@@ -8,8 +8,8 @@
 //   * wram() / peek()      read live world state (rooms, the 20 entity slots, the player)
 //   * on_execute()         a symbol-keyed hook point where native C++ takes over a routine
 //
-// Nothing above this layer knows it is talking to an emulator, which is what lets routines migrate
-// to native code one at a time without the renderer noticing.
+// Nothing above this layer knows it is talking to an emulator, which is what lets native code take
+// over without the renderer noticing.
 #pragma once
 
 #include <cstdint>

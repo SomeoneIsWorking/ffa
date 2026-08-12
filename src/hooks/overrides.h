@@ -1,6 +1,10 @@
-// Native overrides: ROM routines reimplemented in C++, one at a time.
+// Native overrides: ROM routines reimplemented in C++ and compared against the original.
 //
-// This is the seam the port migrates across. A routine is named by SYMBOL, its body is written in
+// This seam is for EVIDENCE and for deliberate change; it is not a migration path to a full port.
+// A native body that returns in fewer cycles than the ROM's changes the game even when its answer
+// is identical on every call (claim C023, issue #35), so `on` cannot be a faithfulness mode and
+// stacking overrides cannot converge on a port. The unit that could is the whole logic tick —
+// frontier step `reimpl-tick`. A routine is named by SYMBOL, its body is written in
 // C++, and the original stays in the ROM — untouched, still disassembling, still runnable. Which of
 // the two runs is a per-routine MODE, chosen at run time:
 //

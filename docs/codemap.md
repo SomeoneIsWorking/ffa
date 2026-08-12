@@ -9,8 +9,11 @@ Legend: ✅ done (verified on real data) · 🟡 partial (documented gap) · �
 
 SameBoy's core runs the player's real ROM, so game logic is byte-exact. The renderer does not read
 Game Boy video memory — it reads *semantic* state (room, metatiles, the 20 entity slots) from known
-WRAM addresses and draws a 3D HD-2D diorama from data extracted out of the ROM. Native C++ then
-replaces original routines one at a time through a symbol-keyed hook table.
+WRAM addresses and draws a 3D HD-2D diorama from data extracted out of the ROM. A symbol-keyed hook
+table lets native C++ run beside a ROM routine and be compared against it (`verify`), which is how
+reimplementations are proven; running one INSTEAD of the ROM (`on`) is for overrides meant to change
+behaviour, not for faithfulness — claim C023 measured why. The migration unit, if the port ever
+takes over the simulation, is the whole logic TICK, not the routine (frontier step `reimpl-tick`).
 
 The guest core is SameBoy (submodule, MIT, **unmodified**). It is not a placeholder: at Game Boy
 scale a hand-written core buys no performance, only weeks of divergence-chasing, and SameBoy happens

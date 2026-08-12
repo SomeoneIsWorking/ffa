@@ -55,9 +55,12 @@ does not read the Game Boy's video memory — it reads *semantic* world state (w
 metatile, where each of the 20 entity slots is) directly from known WRAM addresses, and draws a 3D
 diorama from data extracted out of your ROM.
 
-From there, native C++ progressively replaces the original routines one at a time — smooth
-sub-pixel movement, a continuous camera, no sprite-per-line limit — through a symbol-keyed hook
-table that keeps the original code runnable alongside as an A/B reference.
+Presentation on top of that is native C++ — smooth sub-pixel movement, a continuous camera, no
+sprite-per-line limit — reached through a symbol-keyed hook table that keeps the original code
+runnable alongside as an A/B reference. The hook's `verify` mode is what proves a C++ body computes
+what the routine it mirrors does; swapping one in for real is reserved for changes that are *meant*
+to change the game, because a native body that returns in fewer cycles than the ROM's does not
+leave the game unchanged even when its answer is identical.
 
 Addresses and symbols come from the [FFA-Disassembly](https://github.com/daid/FFA-Disassembly)
 project, vendored as a submodule. `scripts/build-rom.sh` reassembles it and proves the result is
