@@ -351,3 +351,37 @@ movement test changed the room count by zero. What is left is the level above: w
 chosen, and the fact that the room graph is explored by a planner that can only see one room at a
 time. reachability.py can see the whole graph — the obvious next experiment is to let the planner
 use it, i.e. pick the goal from a room-level frontier rather than from the current room's ring.
+
+### Note (2026-08-12)
+STOP USING THIS A/B HARNESS FOR PLANNER CHANGES — IT CANNOT SEE THEM.
+
+Three more variants, on top of D and E:
+
+  F.  A room-level frontier: BFS over the ROOM graph built from RomData::room_grid, returning the
+      first direction toward the nearest unvisited room, with that side scored above everything.
+      Built in three escalating versions — score bonus; bonus applied to every edge cell on that
+      side rather than only inside the came_from_ branch; and the side also exempted from the
+      plausibility filter.
+  G.  An outward step must LAND somewhere: a ring cell can be plainly passable while the far side
+      is wall, so leaving is made a property of the pair rather than of the cell being left.
+
+EVERY ONE produced a bit-identical run: 6 rooms, 101 room changes, 11325 steps, 53 real exits at
+20000 frames, and 6 / 25 / 3264 at 6000. Not "similar" — identical to the digit.
+
+The changes ARE live. frontier_dir logs real directions (from (11,9) it says east, which is exactly
+the side the audit reports as never used), and G moved the refusal split from 0 solid / 186 parity
+to 406 solid / 150 parity. So the planner's permissions and preferences both changed and the
+TRAJECTORY did not.
+
+WHAT THAT MEANS. The explorer's path is not being decided by plan() to any degree this metric can
+see. The likely driver is the layer plan() sits inside — kMaxHold re-planning every 96 frames, the
+stuck detector resetting since_move_ every 24, the unstick pulse — which together may re-issue the
+same headings regardless of what the planner returns. That is a hypothesis; what is MEASURED is
+that five substantive changes to permissions and goal choice moved nothing.
+
+SO THE NEXT WORK IS NOT ANOTHER PLANNER TWEAK. It is either
+  (a) an instrument that shows the heading actually sent per frame against the heading plan()
+      returned, to find where the planner's answer is being discarded; or
+  (b) a different outcome metric, since rooms/changes/steps demonstrably do not respond.
+
+All five variants reverted. The tree is back at the last commit and reproduces its numbers.
