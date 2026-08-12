@@ -42,3 +42,40 @@ rooms, `--dx` supplies the image, `--screenshot`/`--dump-oam`/`--dump-state` sup
 rooms that DISCRIMINATE — one plain-table room, one sentinel-0 room, one on a map where the two
 selector tables disagree — so the fixture can fail for each of the reasons the derivation can be
 wrong.
+
+### Note (2026-08-12)
+## Attempt 1: the tooling is ready, the FIXTURES are not. Gate NOT extended.
+
+Two real improvements landed and are tested:
+
+* `check_extraction.py --dx-image` — renders with the derived DX colour instead of DMG shades, so
+  the two selector tables, both sentinels, the palette block, the per-tile palette index and the
+  5-bit expansion can all fail there. It REFUSES (exit 2) if the image path is missing rather than
+  silently falling back to grey, which would compare a grey render against a colour screenshot and
+  report a fault that is not one.
+* **template maps are decoded now.** The gate used to print "SKIPPED: template maps are not decoded
+  (a decode attempt scored 1/80 against this very room)" — true when written, stale since
+  `decode_template_room` landed, and it was silently excusing **11 of the 16 maps, the caves among
+  them**. It now decodes both encodings and prints which.
+
+**The gate itself was NOT extended, because my three candidate fixtures all fail for reasons that
+are not decode faults, and shipping a red gate is worse than shipping none.** Recorded so the next
+attempt starts here rather than rediscovering it:
+
+    $00 (1,0)   the machine's screenshot is UNIFORM BLACK, though wVideoLCDC=$e7 (LCD and BG on),
+                scroll 0, state $00, and the grid matches 80/80. All 320 cells 'differ' against a
+                picture that shows nothing. Adding --frames to settle does not help: it makes the
+                warp itself fail ('after 600 frames the game is in map $07 (1,1)'), so --frames and
+                --goto-script interact and the ordering needs looking at.
+    $09 (4,2)   64 differing cells, only 8 under a sprite. My ad-hoc comparison of the SAME room
+                scored 20141/20480 px (98.3%) with every difference a sprite colour, so 339
+                scattered pixels are touching 64 cells while OAM only excuses 8. Either the gate
+                run has different sprites from my ad-hoc run, or the OAM cover set is too tight
+                for sprites drawn across cell boundaries.
+    $08 (4,4)   same shape of failure.
+
+**What the next attempt must establish FIRST, before wiring anything:** that a warped room actually
+DISPLAYS. A uniform screenshot is the classic broken-instrument tell and must be refused explicitly
+— `check_extraction` should treat a single-colour reference picture as 'compared nothing' and say
+so, exactly as it already does for a non-tile-aligned scroll, instead of reporting 320 differing
+cells.

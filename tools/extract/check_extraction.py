@@ -30,8 +30,10 @@ import zlib
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 
-from ffa_rom import ROOM_H, ROOM_W, Rom, RomError, decode_room_tiles, read_map_headers, read_map_rooms, read_metatiles, room_tile_stream  # noqa: E402
-from dump_room import render_room  # noqa: E402
+from ffa_rom import (ROOM_H, ROOM_W, Rom, RomError, decode_room_tiles,  # noqa: E402
+                     decode_template_room, read_map_headers, read_map_rooms,
+                     read_metatiles, room_tile_stream)
+from dump_room import dx_colour, render_room  # noqa: E402
 
 
 def read_png(path: pathlib.Path):
@@ -227,6 +229,12 @@ def main() -> int:
                          "back to the coarse area/cluster bounds and says so.")
     ap.add_argument("--selftest", action="store_true",
                     help="prove this check can FAIL: corrupt the render and require a rejection")
+    ap.add_argument("--dx-image", type=pathlib.Path,
+                    help="the DX-patched image. WITHOUT it the render uses the four DMG shades, so "
+                         "the whole DX colour path — two selector tables, two sentinels, the "
+                         "palette block, the per-tile palette index and the 5-bit expansion — is "
+                         "OUTSIDE this gate, which is how a one-per-channel expansion error stayed "
+                         "green (issue #56). With it, every one of those can fail here.")
     ap.add_argument("--max-blocks", type=int, default=6,
                     help="most differing clusters tolerated before this is called a decode fault")
     args = ap.parse_args()
@@ -251,16 +259,18 @@ def main() -> int:
     rooms = read_map_rooms(rom, header)
     # A declared, tracked gap is reported as a gap — loudly, and without pretending to have checked
     # anything. It is not a regression, so it does not fail the gate; it is also not a pass.
+    # Template maps ARE decoded now. This used to skip them — "a decode attempt scored 1/80
+    # against this very room" — which was true when written and stopped being true when
+    # decode_template_room landed. Skipping 11 of the 16 maps, the caves among them, is too big a
+    # hole to leave standing on the strength of a stale note.
     if rooms.encoding != 0:
-        print(f"map {map_id:#04x} room ({rx},{ry}) — TEMPLATE encoding")
-        print("  SKIPPED: template maps are not decoded (a decode attempt scored 1/80 against this "
-              "very room; chance is 33/80). NOTHING was verified for this fixture.")
-        return 0
+        ours = decode_template_room(rom, header, rooms, rx, ry, 0)
+    else:
+        ours = decode_room_tiles(rom, header.room_bank,
+                                 room_tile_stream(rom, header, rooms, rx, ry), rooms.rle_size)
 
-    ours = decode_room_tiles(rom, header.room_bank,
-                             room_tile_stream(rom, header, rooms, rx, ry), rooms.rle_size)
-
-    print(f"map {map_id:#04x} room ({rx},{ry}) — grid {rooms.width}x{rooms.height}, rle {rooms.rle_size}")
+    print(f"map {map_id:#04x} room ({rx},{ry}) — grid {rooms.width}x{rooms.height}, "
+          f"rle {rooms.rle_size}, {'TEMPLATE' if rooms.encoding else 'RLE'} encoding")
     mismatches = [i for i in range(ROOM_W * ROOM_H) if ours[i] != game_grid[i]]
     print(f"  metatile grid: {ROOM_W * ROOM_H - len(mismatches)}/{ROOM_W * ROOM_H} indices identical "
           f"to the game's own wRoomTiles")
@@ -305,8 +315,31 @@ def main() -> int:
         return 0
 
     metatiles = read_metatiles(rom, header)
-    ours_rgb = render_room(rom, header, metatiles, ours)
+    colour = None
+    if args.dx_image:
+        if not args.dx_image.is_file():
+            print(f"error: --dx-image {args.dx_image} does not exist — refusing to fall back to "
+                  f"DMG shades, which would compare a grey render against a colour screenshot and "
+                  f"report a fault that is not one", file=sys.stderr)
+            return 2
+        colour = dx_colour(args.dx_image.read_bytes(), header.index, rx, ry)
+    print(f"  colour: {'DX, derived from the ROM' if colour else 'four DMG shades (no --dx-image)'}")
+    ours_rgb = render_room(rom, header, metatiles, ours, colour)
     rw, rh, rb, ref = read_png(args.screenshot)
+
+    # A UNIFORM reference picture is nothing on screen, not a decode fault. It happens after a
+    # --goto-script warp into some rooms: LCDC says the LCD and BG are on, the scroll is 0 and the
+    # grid matches 80/80, yet every pixel is black. Comparing against it reported "320 differing
+    # cells", which reads as the extraction being catastrophically wrong when the truth is that the
+    # instrument was handed a blank. Refuse, the same way a non-tile-aligned scroll is refused.
+    room_px = {tuple(ref[y][x * rb:x * rb + 3])
+               for y in range(min(rh, ROOM_H * 16)) for x in range(min(rw, ROOM_W * 16))}
+    if len(room_px) < 2:
+        print(f"  pixel check: SKIPPED — the machine's picture is UNIFORM {room_px.pop()} across "
+              f"the whole room area, i.e. nothing was on screen when it was taken. The TILE "
+              f"GRAPHICS were NOT checked, and this is a fact about the capture, not about the "
+              f"extraction. COMPARED NOTHING.")
+        return 0
 
     bad = set()
     compared = 0
