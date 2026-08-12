@@ -1,0 +1,39 @@
+# Carved stone block — indoor metatile $46.
+#
+# The tile's own picture is NOT reproduced here; this file is committed and that would be
+# shipping extracted graphics. Look at it with the contact sheet.
+#
+# WHY THIS IS A MODEL. It was authored `voxel h=1.15 raise=0,1,2,3 # violet wall texture`, which
+# is a raw cube, and it is not wall — in map $03 room (2,2) six of them stand free in the middle
+# of the floor with walkable ground on all four sides. 262 cells of the interiors were untouched
+# cuboids: no top edge, no base, nothing to say the light is falling on an object rather than on
+# a hole in the room.
+#
+# CARVED: a plinth, a body and a raised cap, in three steps. The picture is a square inside a
+# recessed frame inside a square, drawn from above — which is exactly what a stepped block LOOKS
+# like from above, so the carve is reading the ROM's own drawing rather than inventing a profile
+# for it. The steps are one voxel of inset each, and the plinth is deliberately shallow: it should
+# read as a block sitting ON the floor, not as a pedestal built into it.
+#
+# Every copy is identical, so where two of these are adjacent the plinths meet without a seam.
+#
+# Then:  python3 tools/vox/weave.py data/diorama/voxels/src/stoneblock.vxt
+#        and in shapes.txt:  02,03,04,05,06 $46 model model=stoneblock floor=$00
+
+heights
+  2222222222222222
+  2cccccccccccccc2
+  2ceeeeeeeeeeeec2
+  2ceeeeeeeeeeeec2
+  2ceeeeeeeeeeeec2
+  2ceeeeeeeeeeeec2
+  2ceeeeeeeeeeeec2
+  2ceeeeeeeeeeeec2
+  2ceeeeeeeeeeeec2
+  2ceeeeeeeeeeeec2
+  2ceeeeeeeeeeeec2
+  2ceeeeeeeeeeeec2
+  2ceeeeeeeeeeeec2
+  2ceeeeeeeeeeeec2
+  2cccccccccccccc2
+  2222222222222222

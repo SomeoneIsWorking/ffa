@@ -447,7 +447,9 @@
 # already read is not evidence about the other 259.
 00,01 $47 model model=broadleaf floor=$00 # broadleaf tree — hand-woven crown, voxels/src/broadleaf.vxt
 02,03,04,05,06 $2a voxel h=1.15 raise=1,2,3  # posts and crossbars; index 0 is the floor between them
-02,03,04,05,06 $46 voxel h=1.15 raise=0,1,2,3  # violet wall texture, no ground colour in it at all
+02,03,04,05,06 $46 model model=stoneblock floor=$00  # carved block standing free on the floor —
+                                                     # hand-woven, voxels/src/stoneblock.vxt. NOT wall:
+                                                     # map $03 (2,2) has six with ground on all sides.
 08,09,0a,0b,0c,0d $4f model model=crystal floor=$00  # rock spire cluster — hand-woven, voxels/src/crystal.vxt
 0e,0f $28 voxel h=1.15 raise=0,1,2,3     # the barred gate — greys throughout, no grass in the cell
 0e,0f $5c voxel h=1.15 raise=0,1,2,3     # banded roof/awning, tan over greys, no ground colour
@@ -516,7 +518,8 @@
 02,03,04,05,06 $1c voxel h=1.15 raise=1,2,3         # floor showing through stays flat; 6 room(s) agree (88 cells)
 02,03,04,05,06 $14 voxel h=1.15 raise=1,2,3         # floor showing through stays flat; 5 room(s) agree (78 cells)
 02,03,04,05,06 $03 voxel h=1.15 raise=1,2,3         # floor showing through stays flat; 5 room(s) agree (78 cells)
-02,03,04,05,06 $37 voxel h=1.15 raise=1,2,3         # floor showing through stays flat; 1 room(s) agree (69 cells)
+02,03,04,05,06 $37 model model=cone floor=$00       # a cone — hand-woven, voxels/src/cone.vxt. raise=
+                                                    # had stood its lit and shaded faces up separately.
 02,03,04,05,06 $42 voxel h=1.15 raise=0,1,2,3       # no ground colour in the cell; 19 room(s) agree (67 cells)
 02,03,04,05,06 $43 voxel h=1.15 raise=0,1,2,3       # no ground colour in the cell; 19 room(s) agree (67 cells)
 02,03,04,05,06 $12 voxel h=1.15 raise=0,1,2,3       # no ground colour in the cell; 19 room(s) agree (67 cells)

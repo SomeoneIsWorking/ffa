@@ -1,0 +1,44 @@
+# Cone — indoor metatile $37.
+#
+# The tile's own picture is NOT reproduced here; this file is committed and that would be
+# shipping extracted graphics. Look at it with the contact sheet.
+#
+# WHY THIS IS A MODEL. The tile draws a cone in the way a top-down game has to: as a triangle
+# with a lit face and a shaded face. `voxel h=1.15 raise=1,2,3` took that literally and stood the
+# lit face up as a separate slab from the shaded one, so 69 cells of interior held a pair of
+# parallel walls where the game means one solid pointed thing.
+#
+# CARVED: a cone. Round in plan, straight in profile, apex at 15 voxels — just under a cell, so
+# it clears the furniture without reaching a ceiling the room never draws. Deliberately NOT
+# conifer.vxt: that one flares below the midpoint for its lowest branches and reads as foliage.
+# This is smooth all the way down, which is the whole difference between a tree and a made thing.
+#
+# The rim stops at 4 voxels rather than tapering to 1. A cone that thins to a single voxel all
+# round grows a fringe: a ring of one-voxel columns painted the floor's own colour, which from a
+# low camera reads as a shaggy skirt and turns the cone into a mound. Steep and cut off short is
+# the honest silhouette; the first carve was measured against map $03 (7,6) and failed on this.
+#
+# The footprint is also pulled in to 12 of the 16 columns. Edge to edge, adjacent cones merged
+# into one blob — and unlike a cliff, which SHOULD merge, these are separate objects with floor
+# between them in the game's own picture.
+#
+# Then:  python3 tools/vox/weave.py data/diorama/voxels/src/cone.vxt
+#        and in shapes.txt:  02,03,04,05,06 $37 model model=cone floor=$00
+
+heights
+  ................
+  ................
+  ......5555......
+  ....579aa975....
+  ...58bdeedb85...
+  ..58ceffffec85..
+  ..58deffffed85..
+  ..59effffffe95..
+  ..59effffffe95..
+  ..58deffffed85..
+  ..58ceffffec85..
+  ...58bdeedb85...
+  ....579aa975....
+  ......5555......
+  ................
+  ................
