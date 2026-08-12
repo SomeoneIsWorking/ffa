@@ -582,3 +582,49 @@
 07 $46 voxel h=1.15 raise=2,3                       # floor showing through stays flat; 1 room(s) agree (1 cells)
 07 $48 voxel h=1.15 raise=2,3                       # floor showing through stays flat; 1 room(s) agree (1 cells)
 07 $49 voxel h=1.15 raise=2,3                       # floor showing through stays flat; 1 room(s) agree (1 cells)
+
+
+# ── SOLID tiles whose rooms disagree, but where it COSTS NOTHING to pick one ───────────────────
+# 42 tiles gave more than one answer across the rooms holding them, which looked like a blocker.
+# It mostly is not. Measuring what the majority answer would actually get wrong in the minority
+# rooms — how much of the 16x16 is floor-coloured there but raised anyway — the MEDIAN is 0%: the
+# index the rooms disagree about usually is not in the picture at all.
+#
+# These are the ones costing 5% of the cell or less. Still excluded, because they are real:
+#   caves $35 — the majority mask raises 76% of the cell as floor in the minority rooms
+#   outdoor-b $63 — the majority mask raises 45% of the cell as floor in the minority rooms
+#   outdoor-b $41 — the majority mask raises 26% of the cell as floor in the minority rooms
+#   caves $30 — the majority mask raises 24% of the cell as floor in the minority rooms
+#   caves $20 — the majority mask raises 23% of the cell as floor in the minority rooms
+#   caves $25 — the majority mask raises 22% of the cell as floor in the minority rooms
+#   outdoor $5f — the majority mask raises 19% of the cell as floor in the minority rooms
+#   outdoor-b $58 — the majority mask raises 10% of the cell as floor in the minority rooms
+# Those need either a per-room placement scope or a person; they are in the worklist.
+# caves
+08,09,0a,0b,0c,0d $14 voxel h=1.15 raise=0,3        # 7/14 rooms agree, the rest cost 0% (108 cells)
+08,09,0a,0b,0c,0d $03 voxel h=1.15 raise=0,3        # 7/14 rooms agree, the rest cost 0% (108 cells)
+# outdoor
+00,01 $2f voxel h=1.15 raise=1,2,3                  # 10/19 rooms agree, the rest cost 0% (177 cells)
+00,01 $0e voxel h=1.15 raise=1,2,3                  # 11/18 rooms agree, the rest cost 0% (153 cells)
+00,01 $0d voxel h=1.15 raise=1,2,3                  # 11/18 rooms agree, the rest cost 0% (153 cells)
+00,01 $1f voxel h=1.15 raise=1,2,3                  # 2/3 rooms agree, the rest cost 0% (22 cells)
+# outdoor-b
+0e,0f $6d voxel h=1.15 raise=1,2                    # 2/3 rooms agree, the rest cost 0% (39 cells)
+# title
+07 $31 voxel h=1.15 raise=1,2,3                     # 1/2 rooms agree, the rest cost 0% (2 cells)
+
+# ── two walkable surfaces, looked at rather than deferred ──────────────────────────────────────
+# Walkable tiles are left unauthored by default (they already lie flat, and 16 of 134 authored
+# walkable tiles legitimately stand up, so a blanket `flat` would hide the next one). These two
+# were the largest unauthored things in the world, so they were inspected instead of deferred:
+#
+#   $18 is a cobbled path — index 0 is the map's sand, index 1 the mortar lines between the stones.
+#       The derivation suggests raise=1, which would stand the mortar up as a grid of ridges. It is
+#       a paved surface. This is why that suggestion is printed with its 37% attached.
+#   $7f is dense grass over sand, 13% ground colour showing. The file already calls this class flat
+#       on the other tileset: `00 $0b flat # leafy ground` and `00 $24 flat # wavy grass`.
+#
+# Neither changes a pixel — unauthored already renders flat. What it changes is that 1745 cells
+# stop reading as "nobody has looked", which is the whole point of the distinction.
+0e,0f $18 flat                           # cobbled path — walkable paving, mortar is not a ridge
+0e,0f $7f flat                           # dense grass over sand, as leafy ground is on outdoor
