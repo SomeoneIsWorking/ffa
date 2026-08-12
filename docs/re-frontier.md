@@ -638,10 +638,24 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
   about the route, not about the branch. That retires 'mode 7 is transcribed against nothing, and
   might be unreachable'; it is reachable and now has an owner.
 
-  WHAT IS LEFT: modes 4 and 6. Neither appears at a static call site, so if they exist they come
-  through one of the three dynamic C values, and the NPC path (03:$42da, C read out of NPC
-  definition data) is much the likeliest — enumerate that table and the question is answered
-  either way. Mode 5 is water and needs a boat regardless.
+  NPC TABLE ENUMERATED, and it went the other way. spawnNPC (03:$42bd) indexes npcDataTable
+  (03:$5f5a) by type*24 and passes byte 0 as C. The table is bounded by the next symbol,
+  NPCSpawnPointers at $7142: 4584 bytes / 24 = EXACTLY 191 records, no remainder. Over those:
+
+      mode 1 = 178 NPCs      mode 3 = 8      mode 5 = 2 (#94, #95)      mode 7 = 3 (#12-#14)
+      modes 0, 2, 4, 6 = ZERO NPCs
+
+  So modes 4 and 6 have no static caller AND no NPC. They can only come from the two unresolved
+  dynamic C values left: the boss path (04:$43e9) and the projectile path (09:$426d). That is the
+  next place to look, and it is now two routines rather than an open question.
+
+  AND MODE 5 DOES NOT NEED A BOAT, correcting an assumption I recorded earlier: two NPCs carry the
+  water mode, so spawning either exercises the water branch that has never had a real call.
+
+  METHOD WARNING, because it nearly went wrong: reading the table unbounded to the end of the bank
+  shows ALL EIGHT modes and would have 'proved' modes 4 and 6 are used. The first mode-4 and mode-6
+  bytes sit at records #197 and #199 — immediately past the 191-record boundary. The whole result
+  turns on bounding the table by the next symbol, so claim C049's falsifier is that boundary.
 
   CAUTION, recorded as issue #46: the first widening produced 98 mode-1 'disagreements' and two
   newly-'verified' modes, ALL of them mispairings — an object's call scored against a different
