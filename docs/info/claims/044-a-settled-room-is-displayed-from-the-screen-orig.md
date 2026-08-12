@@ -6,7 +6,7 @@ created: 2026-08-12
 tags: extract,render,gotcha
 depends: src/probe/room_harvest.cpp#observe_room, tools/extract/check_extraction.py#main
 reconfirmed: 2026-08-12
-verified_at: 2026-08-12 07:31:48
+verified_at: 2026-08-12 21:22:40
 ---
 
 ## Claim
@@ -24,3 +24,7 @@ if a settled room is found whose picture is NOT at the screen origin — i.e. a 
 ## Re-confirmed 2026-08-12
 
 RE-VERIFIED 2026-08-12 after commit 18711c3 edited check_extraction.py's main (the OAM sprite-cover exclusion). ./scripts/check-extract.sh passes on both fixtures with the stricter zero-tolerance path: enemies at SCX=$a0 reports 28 of 28 differing cells under a sprite and 292 cells pixel-identical, ingame 4 of 4 and 316 identical. The tile-aligned-scroll comparison the claim asserts is exactly what those runs exercise, and it now runs with NO area tolerance at all — a stronger test than the one the claim was originally verified against.
+
+## Re-confirmed 2026-08-12
+
+Re-verified 2026-08-12 after check_extraction.py#main changed. The scroll logic itself was not touched, and the fixture that proves this claim still passes: the 'enemies' fixture sits at wVideoSCX=$a0 (tile-aligned, non-zero) and is compared rather than skipped, giving 292 of 320 cells pixel-identical with every difference under a sprite. Also exercised in the other direction by the three new DX fixtures, which report scroll $0 and are compared the same way, so a settled room is compared whatever its SCX.

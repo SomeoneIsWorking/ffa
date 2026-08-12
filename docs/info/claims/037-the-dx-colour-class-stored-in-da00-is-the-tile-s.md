@@ -24,3 +24,14 @@ a settled room whose 320 cells are not all predicted. NOTE the weak spot: a pass
 ## Re-confirmed 2026-08-12
 
 Denominator widened past map $00, which was this claim's stated weak spot. Replaying scratch/saves/explore-20260806-205325.log from dx.state lands settled in MAP $03 room (4,1), a map and a page ($0a) neither the settled check nor the palette check had seen: 320/320 cells predicted from the ROM alone and 64/64 palette bytes matching CGB palette RAM. The settled check now spans two maps and three pages, and the harvest cross-check (C039) already spanned ten.
+
+## Scope note added 2026-08-12 — this is the ATTRIBUTE chain, not the palette
+
+Everything above concerns the per-cell palette INDEX: bank `$11`'s table at bias `$41`, feeding
+bank `$12`. It is untouched by the palette-block work of 2026-08-12 and was re-confirmed against the
+running machine on 4 of 4 rooms (see C035).
+
+**The 8 RGB values behind those indices come from a DIFFERENT table**: a second 16x256 table in the
+same bank at bias `$61`, with its own two sentinels. Assuming one selector serves both is precisely
+what falsified C038 and mis-coloured 872 of the world's 1100 rooms. If you are here to answer "what
+colour is this cell", you need C058 and C059 as well as this claim.

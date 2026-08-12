@@ -5,6 +5,8 @@ status: holds
 created: 2026-08-12
 tags: dx,palette
 depends: tools/extract/dx_attrs.py#palette_selector_from_rom
+reconfirmed: 2026-08-12
+verified_at: 2026-08-12 21:22:40
 ---
 
 ## Claim
@@ -45,3 +47,7 @@ is issue #54.
 ## What would falsify it
 
 a settled scene on any map whose CGB BG palette RAM is not byte-identical to bank $10's block for the bias-$61 selector — most valuable on the 9 maps with no live dump ($01 $02 $04 $05 $06 $07 $0c $0f), and on any second map where the two biases disagree
+
+## Re-confirmed 2026-08-12
+
+Re-verified 2026-08-12 after palette_selector_from_rom gained the two sentinels. Scored over the TRUSTED palette corpus only — captures made with --goto-script, after the eight older --goto captures were quarantined to scratch/pal/distrusted-goto/ because that instrument never reprograms palette RAM and agrees with a block-0 prediction by construction (I019 distrusted): 16 of 19 dumps byte-exact. The three that are not are individually accounted for and are NOT counter-evidence: S7-2-0-0 and S7-4-0-0 are the $7f computed path, which depends on live [$d7d4] and the ROM alone cannot supply; T-f-3-0 is issue #54, a run-time effect resting the scene on an effects-region block. Independently, the derivation is now GATED: check-extract.sh runs three DX fixtures and mutation testing shows reading the sentinel literally is rejected by $09 (4,2) alone, and taking the palette from the attribute table is rejected by $08 (4,4) and $00 (5,5) alone.

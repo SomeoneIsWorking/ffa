@@ -2056,6 +2056,31 @@ int main(int argc, char** argv) {
     }
 
 
+    if (const char* xf = std::getenv("FFA_EXTRA_FRAMES")) {  // TEMP DIAGNOSTIC — remove
+        const int n = std::atoi(xf);
+        for (int i = 0; i < n; ++i) {
+            machine.run_frame();
+            auto fbp = machine.framebuffer();
+            std::map<std::uint32_t, int> h;
+            for (auto px : fbp) h[px]++;
+            lucent::info("gb", "EXTRA frame +{}: distinct={} lcdc=${:02x}", i + 1, h.size(),
+                         machine.peek(0xFF40));
+        }
+    }
+    if (std::getenv("FFA_PPUPROBE")) {  // TEMP DIAGNOSTIC — remove
+        lucent::info("gb", "PPUPROBE LCDC=${:02x} STAT=${:02x} LY=${:02x} SCY=${:02x} SCX=${:02x} "
+                           "WY=${:02x} WX=${:02x} BGP=${:02x} VBK=${:02x} BGPI=${:02x} KEY1=${:02x}",
+                     machine.peek(0xFF40), machine.peek(0xFF41), machine.peek(0xFF44),
+                     machine.peek(0xFF42), machine.peek(0xFF43), machine.peek(0xFF4A),
+                     machine.peek(0xFF4B), machine.peek(0xFF47), machine.peek(0xFF4F),
+                     machine.peek(0xFF68), machine.peek(0xFF4D));
+        auto fbp = machine.framebuffer();
+        std::map<std::uint32_t, int> hist;
+        for (auto px : fbp) hist[px]++;
+        lucent::info("gb", "PPUPROBE framebuffer distinct={} top=${:08x}x{}", hist.size(),
+                     hist.begin()->first, hist.begin()->second);
+    }
+
     if (!opts.screenshot.empty()) {
         if (!ffa::write_png(opts.screenshot, machine.framebuffer(), ffa::gb::kScreenW,
                             ffa::gb::kScreenH, err)) {

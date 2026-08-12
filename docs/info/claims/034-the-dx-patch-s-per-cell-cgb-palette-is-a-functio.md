@@ -24,3 +24,14 @@ a room whose 320 cells are not all reproduced by the formula — in particular a
 ## Re-confirmed 2026-08-12
 
 RE-VERIFIED 2026-08-12: dx_attrs.py --harvest-check scores the ROM prediction at 7492/7520 cells over 94 harvested room-visits in 31 files spanning maps $00 $01 $02 $03 $04 $06 $07 $0d $0e $0f. The 28 disagreements are all map $07 room (1,1), the MINIMAP, at two cells. Corpus grew from 88 visits since the last confirmation and the new visits added zero disagreements. --selftest passes both classes (positive 320/320, negative 319/320 with the corrupted cell reported).
+
+## Scope note added 2026-08-12 — this is the ATTRIBUTE chain, not the palette
+
+Everything above concerns the per-cell palette INDEX: bank `$11`'s table at bias `$41`, feeding
+bank `$12`. It is untouched by the palette-block work of 2026-08-12 and was re-confirmed against the
+running machine on 4 of 4 rooms (see C035).
+
+**The 8 RGB values behind those indices come from a DIFFERENT table**: a second 16x256 table in the
+same bank at bias `$61`, with its own two sentinels. Assuming one selector serves both is precisely
+what falsified C038 and mis-coloured 872 of the world's 1100 rooms. If you are here to answer "what
+colour is this cell", you need C058 and C059 as well as this claim.
