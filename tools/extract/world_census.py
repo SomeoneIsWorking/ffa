@@ -96,6 +96,16 @@ def rank_unauthored(per_map_counts, authored, limit=None, tileset_of=None):
     return [(key, n, sorted(maps[key])) for key, n in ranked]
 
 
+def out_of_table(counts, metatile_count):
+    """Counter of indices at or past `metatile_count` — i.e. not metatiles of this map at all.
+
+    A named function with ONE definition because the boundary is off-by-one bait: a table of $4a
+    entries is indices $00..$49, so $4a is already past it. The selftest first carried its own copy
+    of this comparison and a `>=` -> `>` mutation passed clean, which is the same way a selftest
+    asserted against a duplicate rather than the shipping rule earlier in this project."""
+    return collections.Counter({t: n for t, n in counts.items() if t >= metatile_count})
+
+
 def authored_cell_share(per_map_counts, authored):
     """(authored_cells, total_cells) over the whole census."""
     good = total = 0
@@ -116,6 +126,10 @@ class MapCensus:
         self.counts = collections.Counter()
         self.decoded = 0
         self.failed = []          # (rx, ry, reason)
+        # Indices a room used that lie PAST the map's own declared metatile_count. Not a decode
+        # error — the rooms decode fine — but the byte cannot be a metatile of this map, so the
+        # cell is not authorable and must not sit in a worklist pretending to be.
+        self.over_table = collections.Counter()
 
     @property
     def room_total(self):
@@ -144,6 +158,7 @@ def census_map(rom, header, entry_dir=0):
                 continue
             mc.decoded += 1
             mc.counts.update(grid)
+    mc.over_table = out_of_table(mc.counts, header.metatile_count)
     return mc
 
 
@@ -246,6 +261,29 @@ def report(maps, header_failures, authored, shapes_path, is_dx, worklist, out=pr
     def ts_of(map_id):
         return tileset_key(maps[map_id].header)
 
+    # OUT-OF-TABLE INDICES. Reported before the worklist, because they would otherwise appear in
+    # it as large, confident, unauthorable rows.
+    over = {mid: maps[mid].over_table for mid in sorted(maps) if maps[mid].over_table}
+    if over:
+        out("")
+        out("   INDICES PAST THE MAP'S OWN METATILE TABLE — these cells are NOT authorable "
+            "metatiles and are excluded from the worklist below:")
+        for mid, counts in over.items():
+            tot_over = sum(counts.values())
+            out(f"     ${mid:02x}  table holds ${maps[mid].header.metatile_count:02x}, but "
+                f"{tot_over} cell(s) use {len(counts)} higher index/es: "
+                + " ".join(f"${t:02x}({n})" for t, n in
+                           sorted(counts.items(), key=lambda kv: -kv[1])[:6]))
+        out("     Whatever those bytes are, they are not this map's metatiles — authoring them "
+            "would be authoring a picture that does not exist.")
+
+    # The worklist must not offer them. Strip before ranking rather than filtering the output, so
+    # the 'N distinct pairs cover M cells' total is honest too.
+    per_map_counts = {mid: collections.Counter(
+                          {t: n for t, n in c.items()
+                           if t < maps[mid].header.metatile_count})
+                      for mid, c in per_map_counts.items()}
+
     if authored is not None:
         ranked = rank_unauthored(per_map_counts, authored, worklist, ts_of)
         out("")
@@ -333,6 +371,19 @@ def selftest() -> int:
     if authored_cell_share(counts, set()) != (0, 1376):
         fails.append("an empty placement table did not report the full cell denominator")
 
+    # --- out-of-table indices: census_map must flag them, and only them
+    class _H:
+        index, metatile_count = 0, 0x4a
+    class _R:
+        width = height = 1
+        encoding = 0
+    over = out_of_table(collections.Counter({0x10: 3, 0x49: 1, 0x4a: 5, 0x7f: 90}), 0x4a)
+    if set(over) != {0x4a, 0x7f}:
+        fails.append(f"out-of-table detection wrong: {sorted(over)}; a $4a-entry table is indices "
+                     f"$00..$49, so $4a IS past it and $49 is not — this is the off-by-one")
+    if over[0x7f] != 90:
+        fails.append("out-of-table cells were not counted, so the report would understate them")
+
     # --- a failed room is COUNTED, never dropped
     mc = MapCensus(type("H", (), {"index": 0})(), type("R", (), {"width": 2, "height": 1,
                                                                  "encoding": 0})())
@@ -344,7 +395,7 @@ def selftest() -> int:
         print(f"SELFTEST FAIL  {f}", file=sys.stderr)
     print(f"selftest: authoring match (own-map / wrong-map / wildcard / no-table), impact ordering, "
           f"cross-map summing, share denominators and failure accounting "
-          f"({11 - len(fails)}/11 groups passed)")
+          f"({13 - len(fails)}/13 groups passed)")
     return 1 if fails else 0
 
 

@@ -348,3 +348,38 @@
 01 $28 flat                         # water (1 cells)
 01 $03 flat                         # water (1 cells)
 01 $6e flat                         # walkable (1 cells)
+
+
+# ── WILDCARD LEAKS: ground and water that the interior-wall wildcards were standing up ─────────
+# The `*` block at the top of this file is the INTERIOR room shell — $04/$05/$10/$15/$40/$45/$50-$55
+# as 'top wall', 'left wall', 'bottom-right corner'. A wildcard applies to every map, and on the
+# outdoor, outdoor-b and title tilesets those same indices are not walls at all. With no per-map
+# line to beat them (ShapeTable::find takes (map,tile) before (-1,tile)) they stood 4049 cells of
+# ground and water up 1.15 units.
+#
+# It is visible, not theoretical: map $00 room (7,1) is 73 cells of $05, the desert, and it renders
+# as a sand PLATEAU stepping down onto the grass beside it. $00 $05 alone is 1994 cells.
+#
+# Found by classifying every cell against the ROM's own land/water bits rather than by looking at
+# renders — the same three-way split the map $00 block documents. Each line below just restores
+# what that split says, and a per-map line is the documented way to override a wildcard.
+00 $05 flat                         # walkable (1994 cells)
+00 $10 flat                         # water (140 cells)
+00 $15 flat                         # half-tile (37 cells)
+00 $40 flat                         # half-tile (350 cells)
+01 $05 flat                         # walkable (110 cells)
+01 $40 flat                         # half-tile (66 cells)
+01 $50 flat                         # half-tile (45 cells)
+01 $52 flat                         # half-tile (24 cells)
+01 $53 flat                         # half-tile (25 cells)
+07 $04 flat                         # walkable (4 cells)
+07 $05 flat                         # walkable (4 cells)
+07 $10 flat                         # walkable (1168 cells)
+07 $15 flat                         # walkable (2 cells)
+07 $40 flat                         # walkable (1 cells)
+0e $04 flat                         # half-tile (4 cells)
+0e $05 flat                         # half-tile (8 cells)
+0e $10 flat                         # half-tile (27 cells)
+0f $04 flat                         # half-tile (13 cells)
+0f $05 flat                         # half-tile (11 cells)
+0f $10 flat                         # half-tile (16 cells)
