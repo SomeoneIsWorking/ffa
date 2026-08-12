@@ -249,6 +249,13 @@ as unauthored on every render — that is by design, not a bug to chase.
   explorer cannot predict where it will end up. The explorer's route on `dx.state` is four such
   warps to map `$00` room (7,4), read straight out of `BC=$0074` at `00:$11c8` (claim C041,
   issue #41).
+- **A tile-aligned scroll is not a reason to skip a comparison.** SCX/SCY record where a room sits
+  in the wrapping 32x32 BG map, NOT where it sits on screen — a settled room is always displayed
+  from the screen origin. Two call sites refused to sample unless the scroll was exactly zero, and
+  between them they cost the extraction gate half its fixtures and the harvest half its palette
+  columns, for months (claim C044, issue #44). What genuinely cannot be sampled per cell is a
+  scroll that is not a multiple of 8, because then a cell straddles two tilemap entries; keep that
+  distinction, it is the real one.
 - **The DX patch edits metatile tables** (bank 08). Collision analysis must use the base ROM.
 - **IPS expansion pads `$00`, not `$ff`** — the other way silently corrupts a growing patch.
 - **A verifier that reconstructs the guest's inputs will lie to you, convincingly.** The collision

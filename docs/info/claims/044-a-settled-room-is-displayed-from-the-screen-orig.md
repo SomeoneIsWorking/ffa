@@ -1,0 +1,20 @@
+---
+id: C044
+kind: claim
+status: holds
+created: 2026-08-12
+tags: extract,render,gotcha
+depends: tools/extract/check_extraction.py, src/probe/room_harvest.cpp
+---
+
+## Claim
+
+A settled room is displayed from the SCREEN origin whatever SCX/SCY is, so a tile-aligned scroll needs no special handling — it records where the room sits in the wrapping tilemap, not where it sits on screen
+
+## Evidence
+
+The BG map is 32x32 tiles and wraps; a room is 20x16 tiles. The game writes each room somewhere in that map and sets SCX/SCY so the room's top-left lands at screen (0,0). Verified by DELETING the 'scroll must be (0,0)' skip in tools/extract/check_extraction.py and comparing the 'enemies' fixture, which sits at SCX=$a0 SCY=$00 (tile-aligned, scroll_direction 0): 20480 pixels compared, 292 of 320 8x8 cells pixel-IDENTICAL to SameBoy's own framebuffer, the 28 that differ forming 6 clusters of actual sprites on a fixture named for its enemies. No offset, roll or reindex was needed — the naive origin comparison simply works. Independently confirmed on the harvest path: src/probe/room_harvest.cpp had the same '== 0' test and recorded NO palette column for 3 of 6 rooms on a 4000-frame dx.state run; replacing it with a tile-aligned test plus the wrapped tilemap offset (tx0 = SCX/8, & 31) gives 6 of 6, and dx_attrs.py --harvest-check scores the 6 new room-visits at 480/480 cells agreeing with the ROM prediction — so the recovered columns are CORRECT, not merely present. The corpus went 88 -> 94 room-visits, 7040 -> 7520 cells, with zero new disagreements.
+
+## What would falsify it
+
+if a settled room is found whose picture is NOT at the screen origin — i.e. a frame with scroll_direction 0, SCX%8==0, and the room's art offset from screen (0,0) — this is wrong and the comparison needs a roll after all. The DISTINCTION that must survive: a scroll that is NOT a multiple of 8 genuinely cannot be sampled per cell (a cell straddles two tilemap entries) and both call sites still refuse those; do not weaken that into 'scroll never matters'. Note the pixel comparison was run against a fixture WITH sprites and one with almost none (28 vs 4 differing cells), so it is not one-case.

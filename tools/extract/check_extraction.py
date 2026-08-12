@@ -237,10 +237,10 @@ def main() -> int:
         print("  pixel check: SKIPPED (no --screenshot given). The grid matched; the TILE GRAPHICS "
               "were NOT checked.")
         return 0
-    if scroll and scroll != (0, 0):
-        print(f"  pixel check: SKIPPED — scroll is {scroll}, so the screen is a window into a "
-              "scrolled tilemap and cannot be compared to a room rendered at the origin. "
-              "The TILE GRAPHICS were NOT checked.")
+    if scroll and (scroll[0] % 8 or scroll[1] % 8):
+        print(f"  pixel check: SKIPPED — scroll is {scroll}, which is NOT tile-aligned, so a cell "
+              "straddles two tilemap entries and no comparison is possible. The TILE GRAPHICS were "
+              "NOT checked. (A tile-aligned scroll is fine and is compared; see below.)")
         return 0
 
     metatiles = read_metatiles(rom, header)
@@ -285,7 +285,19 @@ def main() -> int:
         return 1
     if not bad:
         print("  (no differences at all — no sprites were on screen)")
-    print("  OK — the background renders identically except where sprites overlay it")
+    # THE PASS MUST CARRY ITS SENSITIVITY, because this gate's tolerance is not a slack knob — it
+    # is the sprite noise floor, and a fault SMALLER than the sprites on screen is invisible here
+    # by construction. Measured: a single wrong metatile (4 cells of 8x8) added to the `enemies`
+    # fixture's 28 sprite cells still passes both bounds. That is not a threshold to tighten —
+    # tightening it would fail every frame with a character in it — so it is reported instead.
+    # Closing it properly means excluding the cells OAM says a sprite covers, which would let the
+    # tolerance drop to zero; the state dump carries OAM, so it is possible and simply not built.
+    headroom = args.max_diff_tiles - len(bad)
+    print(f"  OK — the background renders identically except where sprites overlay it. "
+          f"SENSITIVITY: {len(bad)} of {total_tiles} cells already differ from sprites, so this "
+          f"pass can only rule out faults larger than ~{max(0, headroom)} further cells "
+          f"({args.max_blocks - len(blocks)} further cluster(s)). A one-metatile graphics fault is "
+          f"4 cells and would NOT be caught here.")
     return 0
 
 
