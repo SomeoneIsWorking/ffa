@@ -5,6 +5,8 @@ status: holds
 created: 2026-08-12
 tags: world,authoring,re,metatiles
 depends: tools/extract/world_census.py#tileset_key
+reconfirmed: 2026-08-12
+verified_at: 2026-08-12 11:54:21
 ---
 
 ## Claim
@@ -18,3 +20,7 @@ Read straight out of the 16 map headers at 08:$4000, not inferred from the art: 
 ## What would falsify it
 
 a map whose metatile_addr matches another's while its rooms clearly use different art — that would mean the tuple is not the identity of a tileset. Also falsified if shapes.txt gains a per-tileset key and two maps in one group here need DIFFERENT placements for the same index, which would show the grouping is too coarse to author against.
+
+## Re-confirmed 2026-08-12
+
+RE-VERIFIED 2026-08-12 after the staleness gate flagged it: tileset_key's neighbourhood in world_census.py moved when the tilesets were renamed from the placeholder 'outdoor-b' to the disassembly's own TOWN (claim C055), so the check was right to ask. Re-ran the grouping against the DX image: still exactly FIVE distinct (metatile_addr, count, gfx_bank, gfx_addr) tuples across 16 maps — caves 08:$4938 x$7b ($08-$0d), indoor 08:$46b0 x$6c ($02-$06), outdoor 08:$40b0 x$80 ($00,$01), town 08:$43b0 x$80 ($0e,$0f), title 08:$4c1a x$4a ($07). Membership is unchanged; only the NAME of one group changed, and it changed to the one src/data/map/headers.asm already used.
