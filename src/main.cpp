@@ -1721,29 +1721,45 @@ int main(int argc, char** argv) {
             scene = build_scene(machine, view, world_rom, shapes, models, opts.look,
                                 opts.camera_mode == ffa::render::CameraMode::kFirst);
         }
-        if (opts.tune) report_tuning(snap, world_rom, shapes, scene.mesh, scene);
+        // --rom-room draws a room the machine has never been in, so the machine's own room is not
+        // the subject and nothing downstream may name or classify the scene from it. This cost a
+        // real mistake: --tune printed "map $07 room (1,1)" over map $00's grid and classified
+        // every tile against map $07's metatile table, and --weave searched the MACHINE's grid
+        // for the requested metatile and then indexed that position into the ROM room's art — so
+        // the plan it wrote could be seeded from a cell that is not the metatile at all.
+        ffa::game::Snapshot subject = snap;
+        if (opts.rom_room_map >= 0) {
+            subject.room.map = static_cast<std::uint8_t>(opts.rom_room_map);
+            subject.room.x = static_cast<std::uint8_t>(opts.rom_room_x);
+            subject.room.y = static_cast<std::uint8_t>(opts.rom_room_y);
+            for (std::size_t i = 0;
+                 i < subject.room.tiles.size() && i < scene.mesh.cells.size(); ++i) {
+                subject.room.tiles[i] = scene.mesh.cells[i].metatile;
+            }
+        }
+        if (opts.tune) report_tuning(subject, world_rom, shapes, scene.mesh, scene);
         if (opts.weave_metatile >= 0) {
             // Seeded from a cell in THIS room that really uses the metatile, so the pixels are the
             // ones the game is drawing right now — the same live tilemap the renderer reads.
             int found = -1;
             for (int i = 0; i < ffa::world::kRoomW * ffa::world::kRoomH; ++i) {
-                if (snap.room.tiles[i] == opts.weave_metatile) { found = i; break; }
+                if (subject.room.tiles[i] == opts.weave_metatile) { found = i; break; }
             }
             if (found < 0) {
                 lucent::error("tune",
                               "metatile ${:02x} is not in map ${:02x} room ({},{}) — walk to a room "
                               "that has it, since the plan is seeded from the pixels the game is "
                               "actually drawing",
-                              opts.weave_metatile, snap.room.map, snap.room.x, snap.room.y);
+                              opts.weave_metatile, subject.room.map, subject.room.x, subject.room.y);
                 return 1;
             }
             auto out = opts.weave_out;
             if (out.empty()) {
                 out = scene_assets.model_dir / "src" /
-                      std::format("map{:02x}-mt{:02x}.vxt", snap.room.map, opts.weave_metatile);
+                      std::format("map{:02x}-mt{:02x}.vxt", subject.room.map, opts.weave_metatile);
             }
             if (!write_weave_plan(out, scene.art[found], scene.tile_atlas, opts.weave_metatile,
-                                  snap.room.map, opts.weave_layers, err)) {
+                                  subject.room.map, opts.weave_layers, err)) {
                 lucent::error("tune", "{}", err);
                 return 1;
             }
@@ -1751,7 +1767,7 @@ int main(int argc, char** argv) {
                          "plan for map ${:02x} metatile ${:02x} -> {}: the tile's own 16x16 picture "
                          "to carve against, and a heights grid starting at {}. Carve it, then: "
                          "python3 tools/vox/weave.py {}",
-                         snap.room.map, opts.weave_metatile, out.string(), opts.weave_layers,
+                         subject.room.map, opts.weave_metatile, out.string(), opts.weave_layers,
                          out.string());
         }
         if (opts.diorama.empty()) return 0;

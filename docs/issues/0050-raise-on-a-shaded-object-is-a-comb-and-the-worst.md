@@ -113,6 +113,23 @@ narrow but real: `grep` for the tile in the whole file before adding a line, not
 being edited — the same index can appear in a themed block and again in a generated worklist block
 hundreds of lines away.
 
+## --tune and --weave were reading the wrong room
+
+Found while starting this work and worked around instead of fixed, which was the wrong call — it
+cost a plan file headed `Map $07` for a map $00 tile before I noticed. With `--rom-room MAP:X,Y`:
+
+* `report_tuning` printed the SCENE's grid under the MACHINE's room name, and classified every
+  metatile against the machine's map table — "74 metatiles defined for this map" is map $07's
+  count printed over map $00's room, and every `walkable`/`water`/`wall-like` beside it was the
+  wrong map's collision byte.
+* `--weave` searched `snap.room.tiles` — the machine's grid — for the requested metatile, then
+  indexed the position it found into `scene.art`, the ROM room's art. The plan could be seeded
+  from a cell that is not that metatile at all.
+
+Fixed in `src/main.cpp` by building a `subject` snapshot whose room identity and tiles come from
+the scene when `--rom-room` is in play. Verified: `--rom-room 00:0,8 --tune` now says
+`map $00 room (0,8) — 128 metatiles` and `--weave '$47'` writes `# Map $00 metatile $47`.
+
 ## What to take from this
 
 * **A `raise=` subset is a claim that the tile is an object ON a floor.** If the tile is a shaded
