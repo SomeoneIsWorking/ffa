@@ -379,3 +379,50 @@
 0e,0f $68 flat                          # half-tile (2 cells)
 0e,0f $67 flat                          # half-tile (1 cells)
 0e,0f $31 flat                          # half-tile (1 cells)
+
+
+# ── SOLID metatiles that are ONE FLAT COLOUR ───────────────────────────────────────────────────
+# The remaining SOLID tiles need a human because `raise=` asks which of the four colour indices
+# ARE the object and which are the floor it sits on — a fact about the picture, not about the ROM.
+# These ones do not: every pixel resolves to the SAME colour in the DX palette of a room that
+# actually contains them, so there is no object-versus-floor distinction to get wrong. Everything
+# rises, and that is the only answer the question has.
+#
+# Standing them is what the rest of the file already does: of 269 authored SOLID placements, 269
+# h=1.15 is not chosen to look nice: it is the height this file already uses for every full wall
+# in the `*` interior block. A voxel REQUIRES h= — the renderer refuses the whole file without it,
+# which is how I found out that "leave it off and get aspect-correct" is true of upright/model and
+# not of voxel.
+#
+# Mostly these are the black void beyond a room and the pale barrier on maps $0e/$0f. Verified by
+# resolving each metatile's 256 pixels through the palette of a room it appears in, not by eye:
+# an earlier sheet painted every tile from ONE room and several of these read as flat black when
+# they are not.
+# caves — maps $08 $09 $0a $0b $0c $0d
+08,09,0a,0b,0c,0d $09 voxel h=1.15 raise=0,1,2,3   # solid, one flat colour rgb(0, 0, 0) (215 cells)
+08,09,0a,0b,0c,0d $07 voxel h=1.15 raise=0,1,2,3   # solid, one flat colour rgb(65, 0, 32) (55 cells)
+# indoor — maps $02 $03 $04 $05 $06
+02,03,04,05,06 $09 voxel h=1.15 raise=0,1,2,3      # solid, one flat colour rgb(0, 0, 0) (32 cells)
+# outdoor — maps $00 $01
+00,01 $0c voxel h=1.15 raise=0,1,2,3               # solid, one flat colour rgb(0, 41, 0) (163 cells)
+00,01 $7e voxel h=1.15 raise=0,1,2,3               # solid, one flat colour rgb(222, 222, 148) (116 cells)
+00,01 $77 voxel h=1.15 raise=0,1,2,3               # solid, one flat colour rgb(197, 16, 90) (42 cells)
+# outdoor-b — maps $0e $0f
+0e,0f $64 voxel h=1.15 raise=0,1,2,3               # solid, one flat colour rgb(131, 131, 197) (519 cells)
+0e,0f $30 voxel h=1.15 raise=0,1,2,3               # solid, one flat colour rgb(0, 0, 0) (493 cells)
+0e,0f $0c voxel h=1.15 raise=0,1,2,3               # solid, one flat colour rgb(0, 0, 0) (457 cells)
+0e,0f $36 voxel h=1.15 raise=0,1,2,3               # solid, one flat colour rgb(0, 0, 0) (149 cells)
+0e,0f $21 voxel h=1.15 raise=0,1,2,3               # solid, one flat colour rgb(0, 0, 0) (137 cells)
+0e,0f $2f voxel h=1.15 raise=0,1,2,3               # solid, one flat colour rgb(0, 0, 0) (96 cells)
+0e,0f $3f voxel h=1.15 raise=0,1,2,3               # solid, one flat colour rgb(0, 0, 0) (92 cells)
+0e,0f $59 voxel h=1.15 raise=0,1,2,3               # solid, one flat colour rgb(0, 0, 0) (7 cells)
+0e,0f $46 voxel h=1.15 raise=0,1,2,3               # solid, one flat colour rgb(0, 0, 0) (6 cells)
+0e,0f $48 voxel h=1.15 raise=0,1,2,3               # solid, one flat colour rgb(0, 0, 0) (6 cells)
+0e,0f $35 voxel h=1.15 raise=0,1,2,3               # solid, one flat colour rgb(0, 0, 0) (4 cells)
+0e,0f $3a voxel h=1.15 raise=0,1,2,3               # solid, one flat colour rgb(0, 0, 0) (4 cells)
+0e,0f $4a voxel h=1.15 raise=0,1,2,3               # solid, one flat colour rgb(0, 0, 0) (4 cells)
+0e,0f $5a voxel h=1.15 raise=0,1,2,3               # solid, one flat colour rgb(0, 0, 0) (4 cells)
+0e,0f $39 voxel h=1.15 raise=0,1,2,3               # solid, one flat colour rgb(0, 0, 0) (3 cells)
+0e,0f $49 voxel h=1.15 raise=0,1,2,3               # solid, one flat colour rgb(0, 0, 0) (3 cells)
+0e,0f $56 voxel h=1.15 raise=0,1,2,3               # solid, one flat colour rgb(0, 0, 0) (2 cells)
+0e,0f $57 voxel h=1.15 raise=0,1,2,3               # solid, one flat colour rgb(0, 0, 0) (1 cells)

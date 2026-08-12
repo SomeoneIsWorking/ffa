@@ -32,8 +32,9 @@ import sys
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 
 from dump_room import SHADES, dx_colour, write_png  # noqa: E402
-from ffa_rom import (Rom, RomError, decode_tile, read_map_headers, read_metatiles,
-                     resolve_rom)  # noqa: E402
+from ffa_rom import (Rom, RomError, decode_room_tiles, decode_template_room, decode_tile,
+                     read_map_headers, read_map_rooms, read_metatiles, resolve_rom,
+                     room_tile_stream)  # noqa: E402
 
 REPO = pathlib.Path(__file__).resolve().parents[2]
 SHAPES = REPO / "data" / "diorama" / "shapes.txt"
@@ -157,7 +158,16 @@ def used_metatiles_harvested(map_id):
     return used, rooms
 
 
-def build_sheet(rom, header, authored, used, colour=None):
+def build_sheet(rom, header, authored, used, colour=None, colour_for=None):
+    """`colour_for(metatile_index)` returns that tile's own (palette, page), so each metatile is
+    drawn in the colours of a room it ACTUALLY appears in.
+
+    A DX palette is a property of the ROOM (claims C036-C038): the room number selects the palette
+    block and the per-tile page. Colouring a whole sheet from one room therefore paints every
+    metatile that room does not contain in a palette the game never uses for it. That is not a
+    cosmetic flaw on a sheet whose entire job is judging what a picture DEPICTS — several outdoor-b
+    tiles rendered as flat black under a borrowed palette. `colour` stays as the single-room
+    fallback for tiles that appear in no room at all."""
     tiles = read_metatiles(rom, header)
     if not tiles:
         raise RomError(f"map ${header.index:02x} decoded ZERO metatiles")
@@ -170,6 +180,9 @@ def build_sheet(rom, header, authored, used, colour=None):
     # Which palette each pixel belongs to. Parallel to px, because a metatile's four tiles can each
     # sit in a different palette and one colour per cell would be a guess.
     pal = [[None] * w for _ in range(h)]
+    # The PALETTE each pixel is drawn from, recorded alongside the slot: different metatiles on one
+    # sheet now come from different rooms, so a single sheet-wide palette is no longer enough.
+    pgrid = [[None] * w for _ in range(h)]
 
     for i, mt in enumerate(tiles):
         cx, cy = (i % COLS) * cw + PAD, (i // COLS) * ch + PAD
@@ -179,8 +192,10 @@ def build_sheet(rom, header, authored, used, colour=None):
             for y in range(8):
                 for x in range(8):
                     px[oy + y][ox + x] = tile[y * 8 + x]
-                    if colour:
-                        pal[oy + y][ox + x] = colour[1][tile_index]
+                    use = (colour_for(i) if colour_for else None) or colour
+                    if use:
+                        pal[oy + y][ox + x] = use[1][tile_index]
+                        pgrid[oy + y][ox + x] = use[0]
 
         word = mt.attr_a | (mt.attr_b << 8)
         # The class the collision rule puts it in — src/world/collision.h's land_class.
@@ -199,7 +214,8 @@ def build_sheet(rom, header, authored, used, colour=None):
         out = bytearray()
         for x, v in enumerate(row):
             slot = pal[y][x]
-            rgb = colour[0][slot * 4 + v] if (colour and slot is not None) else SHADES[v]
+            pl = pgrid[y][x]
+            rgb = pl[slot * 4 + v] if (pl is not None and slot is not None) else SHADES[v]
             out.extend(bytes(rgb) * SCALE)
         for _ in range(SCALE):
             big.append(bytes(out))
@@ -281,6 +297,7 @@ def main() -> int:
         return 2
 
     colour = None
+    colour_for = None
     if args.dx_image or args.room:
         if not (args.dx_image and args.room):
             print("error: --dx-image and --room go together — the image supplies the tables and "
@@ -290,13 +307,44 @@ def main() -> int:
             print(f"error: no DX image at {args.dx_image}. RENDERED NOTHING.", file=sys.stderr)
             return 2
         rx, ry = (int(v, 0) for v in args.room.split(","))
-        colour = dx_colour(pathlib.Path(args.dx_image).read_bytes(), idx, rx, ry)
+        image = pathlib.Path(args.dx_image).read_bytes()
+        colour = dx_colour(image, idx, rx, ry)
+        # PER-METATILE PALETTES. Find, for each metatile, a room of this map that actually contains
+        # it, and colour it from THAT room. Without this every tile absent from --room is painted in
+        # a palette the game never uses for it, which is indistinguishable from the tile being dark.
+        from world_census import census_map
+        rooms_of = {}
+        mrooms = read_map_rooms(rom, header)
+        for ry_ in range(mrooms.height):
+            for rx_ in range(mrooms.width):
+                try:
+                    grid = (decode_room_tiles(rom, header.room_bank,
+                                              room_tile_stream(rom, header, mrooms, rx_, ry_),
+                                              mrooms.rle_size)
+                            if mrooms.encoding == 0
+                            else decode_template_room(rom, header, mrooms, rx_, ry_))
+                except (RomError, IndexError, ValueError):
+                    continue
+                for t in set(grid):
+                    rooms_of.setdefault(t, (rx_, ry_))
+        cache = {}
+        def colour_for(i):
+            where = rooms_of.get(i)
+            if where is None:
+                return None            # in the table but in no room — fall back to --room
+            if where not in cache:
+                cache[where] = dx_colour(image, idx, where[0], where[1])
+            return cache[where]
+        print(f"  palettes: {len(rooms_of)} metatile(s) coloured from a room that contains them "
+              f"({len(set(rooms_of.values()))} distinct room palette(s)); "
+              f"{sum(1 for i in range(header.metatile_count) if i not in rooms_of)} appear in no "
+              f"room and use --room's palette as a fallback")
 
     authored, found = authored_metatiles(SHAPES)
     used_counts, rooms_decoded = used_metatiles_static(rom, header)
     used = set(used_counts)
     harvested, rooms_seen = used_metatiles_harvested(idx)
-    rows, w, h, n = build_sheet(rom, header, authored, used, colour)
+    rows, w, h, n = build_sheet(rom, header, authored, used, colour, colour_for)
     is_done = lambda i: (idx, i) in authored or (None, i) in authored   # noqa: E731
     done = sum(1 for i in range(n) if is_done(i))
     used_todo = sorted(i for i in used if not is_done(i))

@@ -58,6 +58,38 @@ SHAPES = "data/diorama/shapes.txt"
 
 # ---------------------------------------------------------------- pure logic (selftested)
 
+def unloadable_lines(path):
+    """Placement lines the C++ reader will REFUSE, as (line_no, text, why).
+
+    The census counts a cell as authored if a line mentions it. The renderer has its own opinion,
+    and when the two disagree the census is the one that lies: 24 `voxel` lines written without
+    `h=` made ShapeTable refuse the ENTIRE file — the room loaded 0 of 80 cells authored while this
+    tool went on reporting 85.4% of the world covered. A coverage number computed from a file the
+    renderer will not load is worse than no number.
+
+    This is a cheap pre-check of the two rules that actually bit, not a second parser:
+    metatile_shapes.cpp stays authoritative, and anything it rejects for another reason still shows
+    up as a refusal at render time."""
+    bad = []
+    try:
+        lines = open(path, encoding="utf-8").read().splitlines()
+    except OSError:
+        return bad
+    for no, raw in enumerate(lines, 1):
+        body = raw.split("#", 1)[0].split()
+        if len(body) < 3:
+            continue
+        shape, opts = body[2], body[3:]
+        keys = {o.split("=", 1)[0] for o in opts if "=" in o}
+        if shape == "voxel":
+            for need in ("h", "raise"):
+                if need not in keys:
+                    bad.append((no, raw.strip(), f"a voxel needs {need}="))
+        if shape == "flat" and "h" in keys:
+            bad.append((no, raw.strip(), "a flat cell cannot take h="))
+    return bad
+
+
 def is_authored(authored, map_id: int, tile: int) -> bool:
     """`authored` is a set of (map, metatile); map -1 is the `*` wildcard row in shapes.txt.
 
@@ -391,11 +423,34 @@ def selftest() -> int:
     if mc.room_total != 2 or mc.decoded != 0 or len(mc.failed) != 1:
         fails.append("MapCensus lost a failed room; failures must stay visible against the total")
 
+    # --- loadability pre-check, both directions, against a real temp file
+    import tempfile
+    with tempfile.TemporaryDirectory() as td:
+        good = os.path.join(td, "good.txt")
+        with open(good, "w") as fh:
+            fh.write("* $04 voxel h=1.15 raise=0,1,2,3  # wall\n"
+                     "03 $00 flat                       # floor\n"
+                     "0d $2c upright h=0.6              # a sign\n"
+                     "# comment only\n\n")
+        if unloadable_lines(good):
+            fails.append(f"a VALID placement file was called unloadable: "
+                         f"{unloadable_lines(good)} — this would refuse every census run")
+        bad = os.path.join(td, "bad.txt")
+        with open(bad, "w") as fh:
+            fh.write("00 $30 voxel raise=0,1,2,3\n"      # no h=
+                     "00 $31 voxel h=1.0\n"               # no raise=
+                     "00 $32 flat h=1.0\n")               # flat cannot take h
+        got = {n for n, _, _ in unloadable_lines(bad)}
+        if got != {1, 2, 3}:
+            fails.append(f"the loadability check missed some invalid lines: flagged {sorted(got)}, "
+                         f"expected all three — a voxel without h= made the renderer refuse the "
+                         f"WHOLE file while this tool reported 85.4% coverage")
+
     for f in fails:
         print(f"SELFTEST FAIL  {f}", file=sys.stderr)
     print(f"selftest: authoring match (own-map / wrong-map / wildcard / no-table), impact ordering, "
           f"cross-map summing, share denominators and failure accounting "
-          f"({13 - len(fails)}/13 groups passed)")
+          f"({15 - len(fails)}/15 groups passed)")
     return 1 if fails else 0
 
 
@@ -441,6 +496,18 @@ def main() -> int:
     except Exception as exc:                            # noqa: BLE001
         print(f"world_census: could not read {args.shapes} ({exc}) — authoring columns will say so",
               file=sys.stderr)
+
+    # REFUSE to report coverage over a file the renderer will not load.
+    bad = unloadable_lines(args.shapes)
+    if bad:
+        print(f"world_census: {len(bad)} placement line(s) would make the renderer REFUSE "
+              f"{args.shapes}. Every coverage number below would describe a file the game cannot "
+              f"load, so this is an error, not a warning:", file=sys.stderr)
+        for no, text, why in bad[:8]:
+            print(f"  line {no}: {why} — {text}", file=sys.stderr)
+        if len(bad) > 8:
+            print(f"  ... and {len(bad) - 8} more", file=sys.stderr)
+        return 2
 
     maps, header_failures = sweep(rom, args.map, args.entry_dir)
     if not maps:
