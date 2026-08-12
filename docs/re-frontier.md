@@ -895,6 +895,13 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
   now read out of the patch's own code. Confirmed live: the ROM's own \`[\$dc02]\` equals this
   derivation on 4 of 4 rooms.
 
+  **THE SENTINEL RULE IS WITHDRAWN (2026-08-12, same day).** Every measurement behind "0 means block
+  \$1f" was captured while `--goto-script` also ran a redundant synthetic loader call (issue #57).
+  Re-measured through the fixed path, the one sentinel room tested programmes block **234**, not 31.
+  The decompiled `ld a,\$1f` at bank \$10:\$405e is real code and its `[\$c00c]` condition has never
+  been characterised, so a table-zero room is UNRESOLVED, not defaulted. The two-table derivation
+  itself re-confirmed clean on three maps (\$00, \$08, \$0e) on rooms where the tables disagree.
+
   **What is genuinely NOT derivable, and it is a real limit rather than a to-do:** a table entry of
   \$7f routes through bank \$11:\$7f00, which indexes a table at \$7f80 by **live [\$d7d4]** plus a
   per-map base. Six rooms in the world take that path (maps \$02/\$03/\$04, two each) and no amount of

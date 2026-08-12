@@ -51,3 +51,29 @@ a settled scene on any map whose CGB BG palette RAM is not byte-identical to ban
 ## Re-confirmed 2026-08-12
 
 Re-verified 2026-08-12 after palette_selector_from_rom gained the two sentinels. Scored over the TRUSTED palette corpus only — captures made with --goto-script, after the eight older --goto captures were quarantined to scratch/pal/distrusted-goto/ because that instrument never reprograms palette RAM and agrees with a block-0 prediction by construction (I019 distrusted): 16 of 19 dumps byte-exact. The three that are not are individually accounted for and are NOT counter-evidence: S7-2-0-0 and S7-4-0-0 are the $7f computed path, which depends on live [$d7d4] and the ROM alone cannot supply; T-f-3-0 is issue #54, a run-time effect resting the scene on an effects-region block. Independently, the derivation is now GATED: check-extract.sh runs three DX fixtures and mutation testing shows reading the sentinel literally is rejected by $09 (4,2) alone, and taking the palette from the attribute table is rejected by $08 (4,4) and $00 (5,5) alone.
+
+## PARTIAL RETRACTION 2026-08-12 — the sentinel half is withdrawn, the core is re-confirmed CLEAN
+
+Everything above was measured through `--goto-script` while it was ALSO running a redundant
+synthetic `drawRoomFromMap` call on top of the script (issue #57). Every dump in the corpus is
+therefore a picture of the machine after a doubled load, not after the game's own one.
+
+Re-captured through the fixed path:
+
+    map $00 (5,5)   derivation 26   game programmes 26    MATCH
+    map $0e (1,5)   derivation 29   game programmes 29    MATCH
+    map $08 (1,4)   derivation 32   game programmes 32    MATCH
+    map $08 (4,4)   derivation 32   game programmes 32    MATCH
+    map $09 (4,2)   derivation 31   game programmes 234   DIFFERS
+
+**WHAT STANDS, and it is this claim's actual subject:** the palette selector is its own table at
+bias `$61`, distinct from the attribute page at `$41`. Confirmed on three maps through a clean path,
+on rooms where the two tables DISAGREE, so the confirmation discriminates. The decompiled routine at
+bank `$11:$4000` with its `add $20` is unaffected — that is code, not a capture.
+
+**WHAT IS WITHDRAWN:** "a table entry of 0 means block `$1f`". The nine-room, seven-map measurement
+behind it was entirely contaminated. The one sentinel room re-tested through the clean path
+programmes block **234** — the same effects-region block the `$7f` computed path and map `$0f` (3,0)
+produce. `PAL_DEFAULT = 31` therefore stands on the decompiled `ld a,$1f` at `$10:$405e` ALONE, and
+that substitution is conditional on `[$c00c]`, which has never been characterised. Treat any
+table-zero room as UNRESOLVED until re-measured. Issues #51 and #57.

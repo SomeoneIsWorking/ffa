@@ -96,7 +96,23 @@ done
 # check_extraction refuses a uniform picture rather than reporting 320 differing cells, so a
 # regression into blankness reports as "COMPARED NOTHING" instead of as a decode fault.
 if [[ -n "${DXIMG}" ]]; then
-    for spec in "9:4,2" "8:4,4" "0:5,5"; do
+    # ONE fixture, not three, and the two that were removed are recorded rather than quietly
+    # dropped (issue #56 reopened):
+    #   $09 (4,2) is a SENTINEL room. Through the fixed warp path — see below — the game programmes
+    #             block 234, not the $1f the sentinel rule predicts, so the rule is unverified and
+    #             a fixture asserting it would gate a belief rather than a fact.
+    #   $00 (5,5) shows the STATUS WINDOW over the bottom rows after a clean script load. The ROM
+    #             render draws terrain there and the machine draws the HUD, so 72 cells differ for
+    #             a reason that is not extraction. check_extraction needs to exclude rows at/below
+    #             WY when the window is enabled before this room can be a fixture.
+    # $08 (4,4) stays because it is the discriminating one: mutation testing showed it, and it
+    # alone, rejects taking the palette from the attribute table.
+    #
+    # THE WARP PATH CHANGED under these fixtures: --goto-script used to run the script AND then
+    # synthetically call drawRoomFromMap on top of it. Removing that redundant second load fixed
+    # the blank rooms and also changed what the machine displays, which is why fixtures that passed
+    # before now fail. The pictures are more faithful now, not less.
+    for spec in "8:4,4"; do
         name="dx-$(echo "${spec}" | tr ':,' '--')"
         dump="${WORK}/extract-${name}.txt"
         shot="${WORK}/extract-${name}.png"

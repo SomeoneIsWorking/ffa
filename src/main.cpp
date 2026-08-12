@@ -1720,7 +1720,17 @@ int main(int argc, char** argv) {
                              machine.peek(w[6].addr));
                 report_state(machine, syms);
             }
-            if (!opts.goto_script) machine.poke(0x2100, 0x01);
+            // THE SCRIPT PATH IS COMPLETE — do not then call the loader again.
+            //
+            // This block used to run for BOTH paths: --goto-script would hand the ROM a script,
+            // wait for the engine to finish it, and then synthetically call drawRoomFromMap on top
+            // of the room it had just loaded. A redundant second load, entered from wherever the
+            // machine happened to be, and it is what left some rooms BLANK: map $00 (1,0) has 16
+            // distinct colours on screen after the script and 3 after the synthetic call. That
+            // wasted a whole investigation, because the docs said the script path "lets the ENGINE
+            // dispatch all six steps" and I believed the description instead of reading this.
+            if (!opts.goto_script) {
+            machine.poke(0x2100, 0x01);
             if (!!opts.goto_script && machine.rom_bank() != 1) {
                 lucent::error("gb", "--goto could not page ROM bank 1 (bank is {} after the "
                                     "select); refusing to call ${:04x} in the wrong bank",
@@ -1735,7 +1745,7 @@ int main(int argc, char** argv) {
                 lucent::error("gb", "--goto: {}", gerr);
                 return 1;
             }
-            for (int i = 0; i < 45; ++i) machine.run_frame();  // let the VRAM copies and any fade land
+            }
             // Read the three room bytes straight out of WRAM by symbol rather than through the
             // state view: this runs before anything binds the view, and a view that answers with
             // an empty snapshot would report the warp as a failure to reach (0,0).
@@ -2055,31 +2065,6 @@ int main(int argc, char** argv) {
         lucent::info("gb", "wrote {} bytes of {} to {}", view.size(), what, path.string());
     }
 
-
-    if (const char* xf = std::getenv("FFA_EXTRA_FRAMES")) {  // TEMP DIAGNOSTIC — remove
-        const int n = std::atoi(xf);
-        for (int i = 0; i < n; ++i) {
-            machine.run_frame();
-            auto fbp = machine.framebuffer();
-            std::map<std::uint32_t, int> h;
-            for (auto px : fbp) h[px]++;
-            lucent::info("gb", "EXTRA frame +{}: distinct={} lcdc=${:02x}", i + 1, h.size(),
-                         machine.peek(0xFF40));
-        }
-    }
-    if (std::getenv("FFA_PPUPROBE")) {  // TEMP DIAGNOSTIC — remove
-        lucent::info("gb", "PPUPROBE LCDC=${:02x} STAT=${:02x} LY=${:02x} SCY=${:02x} SCX=${:02x} "
-                           "WY=${:02x} WX=${:02x} BGP=${:02x} VBK=${:02x} BGPI=${:02x} KEY1=${:02x}",
-                     machine.peek(0xFF40), machine.peek(0xFF41), machine.peek(0xFF44),
-                     machine.peek(0xFF42), machine.peek(0xFF43), machine.peek(0xFF4A),
-                     machine.peek(0xFF4B), machine.peek(0xFF47), machine.peek(0xFF4F),
-                     machine.peek(0xFF68), machine.peek(0xFF4D));
-        auto fbp = machine.framebuffer();
-        std::map<std::uint32_t, int> hist;
-        for (auto px : fbp) hist[px]++;
-        lucent::info("gb", "PPUPROBE framebuffer distinct={} top=${:08x}x{}", hist.size(),
-                     hist.begin()->first, hist.begin()->second);
-    }
 
     if (!opts.screenshot.empty()) {
         if (!ffa::write_png(opts.screenshot, machine.framebuffer(), ffa::gb::kScreenW,

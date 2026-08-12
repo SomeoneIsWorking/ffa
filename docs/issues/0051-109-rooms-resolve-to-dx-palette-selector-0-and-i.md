@@ -1,7 +1,7 @@
 ---
 id: 51
 title: 109 rooms resolve to DX palette selector 0 and render white-on-black — selector 0 is a SENTINEL for block 31
-status: fixed
+status: open
 symptom: A sweep of 32 rooms across all 16 maps found three (map $09 (4,2) and (4,3), map $0b (7,5)) drawn as white outlines on black, which does not look like a cave.
 tags: dx,palette,render
 created: 2026-08-12
@@ -145,3 +145,6 @@ Claims C036-C038 (the DX room palette derivation) are what this would falsify if
 turns out wrong; they were verified on six scenes and 320/320 room cells across two maps, none of
 which was a selector-0 room. That is the gap: the claims are true of what they were tested on and
 say nothing about this 9.9%.
+
+### Reopened (2026-08-12)
+REOPENED: the block-31 answer rests on contaminated captures. Every dump behind the 'selector 0 is a SENTINEL for block $1f' conclusion was taken through --goto-script while it ALSO ran a redundant synthetic drawRoomFromMap call (issue #57). Re-captured through the fixed path, map $09 (4,2) — one of this issue's own three rooms — programmes block 234, not 31. So the mechanism half stands (the DX code at bank $10:$405e really does contain cp $00 / ld a,$1f, conditional on [$c00c]) but the OBSERVED behaviour after a clean load does not match it, and 234 is the same effects-region block the $7f computed path yields. What is NOT in doubt: these rooms are not white-on-black, and the original white-on-black reading came from --goto never reprogramming palettes at all. What IS open: which block a table-zero room actually uses in normal play, and whether [$c00c] gates the substitution.

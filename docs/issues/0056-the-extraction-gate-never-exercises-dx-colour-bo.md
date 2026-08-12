@@ -1,7 +1,7 @@
 ---
 id: 56
 title: The extraction gate never exercises DX colour — both fixtures are base-ROM DMG shades
-status: resolved
+status: open
 symptom: check-extract.sh reports 'pixel-identical to the machine's own picture' across 2 fixtures, and passed unchanged through a colour bug that put every DX-rendered pixel one value below the game on 2414 of 20480 pixels.
 tags: gate,dx,palette,instrument
 created: 2026-08-12
@@ -93,3 +93,6 @@ Proved it can FAIL, by reintroducing each bug these fixtures exist to catch:
 $09 passing the second mutation is correct and is why the other two rooms are there — its two selectors agree, so it structurally cannot see that bug. Each fixture fails for its own reason and the set covers all three.
 
 Rooms also had to DISPLAY: map $00 (1,0) and (10,9) come up blank after a warp with LCDC $e7 and scroll 0, and a blank capture verifies nothing. check_extraction now refuses a uniform picture with COMPARED NOTHING instead of reporting 320 differing cells, so a regression into blankness cannot read as a decode fault. Why those rooms are blank is unexplained and is not blocking — noted here rather than chased.
+
+### Reopened (2026-08-12)
+REOPENED: cut from three DX fixtures to one. The warp path changed underneath them (issue #57 — --goto-script was running a redundant synthetic load on top of the script), which changed what the machine displays, so two of the three now fail for reasons that are not decode faults: $09 (4,2) is a sentinel room whose true block is now 234 rather than the predicted 31, so a fixture there would gate a belief; $00 (5,5) shows the STATUS WINDOW over its bottom rows after a clean load, 72 cells the ROM render cannot draw. $08 (4,4) remains and is the discriminating one — mutation testing showed it alone rejects taking the palette from the attribute table. To restore the other two: exclude rows at/below WY when the window is enabled, and settle the sentinel question first.

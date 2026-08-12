@@ -294,10 +294,16 @@ as unauthored on every render — that is by design, not a bug to chase.
   "confirms" at 64/64 without the game having agreed to anything, and that is how issue #51
   certified 109 rooms. Use `--goto-script` for anything palette-related; it runs the ROM's own
   six-step load to `scriptOpCodeEND` (instrument I019 is DISTRUSTED for palettes, I020 is the one
-  to use). Even then, some rooms come up with a UNIFORM BLACK screen despite `LCDC $e7`, scroll 0
-  and a grid matching 80/80 — map `$00` (1,0) and (10,9) do — so a capture must be checked for
-  being blank before anything is compared against it, or it reports 320 differing cells and reads
-  as catastrophic extraction failure.
+  to use). Rooms used to come up with a UNIFORM BLACK screen despite `LCDC $e7`, scroll 0 and a
+  grid matching 80/80 — map `$00` (1,0) and (10,9) did — because `--goto-script` ran the script and
+  THEN synthetically re-called the loader on top of it (issue #57, fixed). A capture is still
+  checked for being blank before anything is compared against it, because a uniform picture
+  otherwise reports 320 differing cells and reads as catastrophic extraction failure.
+- **A clean script load leaves the STATUS WINDOW on screen.** The ROM render draws terrain where
+  the machine draws the HUD — 72 cells on map `$00` (5,5) — so a pixel comparison must exclude rows
+  at/below WY when the window is enabled. This only became visible once the redundant synthetic
+  load was removed, which is a reminder that a harness shortcut can hide a real difference for as
+  long as it survives.
 - **A tile-aligned scroll is not a reason to skip a comparison.** SCX/SCY record where a room sits
   in the wrapping 32x32 BG map, NOT where it sits on screen — a settled room is always displayed
   from the screen origin. Two call sites refused to sample unless the scroll was exactly zero, and
