@@ -340,3 +340,42 @@
 0e,0f $04 flat                         # half-tile (4 cells)
 0e,0f $05 flat                         # half-tile (8 cells)
 0e,0f $10 flat                         # half-tile (27 cells)
+
+
+# ── half-tile and water, every tileset — the two classes the ROM settles OUTRIGHT ──────────────
+# Applied without looking at any picture, because these two are unanimous in what has already
+# been authored by hand: 52 of 52 half-tile placements are flat, and 34 of 34 water placements are
+# flat. A half-tile is passable at some quadrants, so half of it is ground; water is a surface and
+# standing it up walls the lake off.
+#
+# WALKABLE IS DELIBERATELY NOT INCLUDED, and that is the point of splitting them. It is only a
+# PRIOR — 118 of 134 authored walkable tiles are flat, but 16 are not, and those 16 are three real
+# objects (indoor $0d, indoor $1f, caves $44) that you walk over or behind. An unauthored cell
+# already lies flat, so auto-writing `flat` would change no pixel while converting 'nobody has
+# looked at this' into 'decided' — and the next $1f-shaped object would vanish from the worklist.
+# Those stay unauthored until someone looks.
+# caves — maps $08 $09 $0a $0b $0c $0d
+08,09,0a,0b,0c,0d $0b flat              # water (195 cells)
+# indoor — maps $02 $03 $04 $05 $06
+02,03,04,05,06 $07 flat                 # water (67 cells)
+02,03,04,05,06 $4f flat                 # half-tile (6 cells)
+02,03,04,05,06 $5c flat                 # half-tile (3 cells)
+02,03,04,05,06 $5d flat                 # half-tile (3 cells)
+# outdoor-b — maps $0e $0f
+0e,0f $32 flat                          # half-tile (62 cells)
+0e,0f $3b flat                          # half-tile (51 cells)
+0e,0f $75 flat                          # half-tile (45 cells)
+0e,0f $78 flat                          # half-tile (40 cells)
+0e,0f $22 flat                          # half-tile (35 cells)
+0e,0f $20 flat                          # half-tile (29 cells)
+0e,0f $7a flat                          # half-tile (21 cells)
+0e,0f $6c flat                          # half-tile (15 cells)
+0e,0f $4b flat                          # half-tile (10 cells)
+0e,0f $02 flat                          # half-tile (10 cells)
+0e,0f $44 flat                          # half-tile (9 cells)
+0e,0f $23 flat                          # half-tile (6 cells)
+0e,0f $6a flat                          # half-tile (4 cells)
+0e,0f $65 flat                          # half-tile (2 cells)
+0e,0f $68 flat                          # half-tile (2 cells)
+0e,0f $67 flat                          # half-tile (1 cells)
+0e,0f $31 flat                          # half-tile (1 cells)
