@@ -217,13 +217,25 @@ def tileset_key(header):
     return (header.metatile_addr, header.metatile_count, header.gfx_bank, header.gfx_addr)
 
 
+# THE DISASSEMBLY NAMES ALL FIVE, so none of these is a guess. src/data/map/headers.asm writes each
+# MAP_HEADER with its tileset symbol: tilesetGfxOutdoor/metatilesOutdoor, ...Indoor, ...Title,
+# ...Caves and ...Town. This used to call $43b0 "outdoor-b" — a placeholder invented while grouping
+# maps by address, for a set the ROM had already named TOWN. Reading the header table would have
+# said so, which is the cheaper move than inventing a name and is why these are cited now.
+TILESET_NAMES = {0x40b0: "outdoor", 0x43b0: "town", 0x46b0: "indoor",
+                 0x4938: "caves", 0x4c1a: "title"}
+
+# Not walkable world. Map $07 carries the TITLE tileset, and the in-game minimap does not use its
+# rooms at all — drawMinimap (bank00:$0de6) walks an 8x8 grid of the CURRENT map calling
+# checkRoomVisited, while bank01:$42b2 borrows only the first 16 tiles of tilesetGfxTitle as blanks.
+# So its 2560 cells are not a place the player stands, and counting them in "the world" understates
+# how much of the actual world is authored.
+NON_WORLD_TILESETS = {"title"}
+
+
 def tileset_name(key):
-    # metatile_count is the tell, and the MAP_HEADER macro's own comment names three of them:
-    # "$80 outdoor, $6c indoor, $7b caves, $4a title". There are two $80 sets, so the address
-    # disambiguates rather than the count.
     addr, count, _gb, _ga = key
-    return {0x40b0: "outdoor", 0x43b0: "outdoor-b", 0x46b0: "indoor",
-            0x4938: "caves", 0x4c1a: "title"}.get(addr, f"${addr:04x}")
+    return TILESET_NAMES.get(addr, f"${addr:04x}")
 
 
 def report(maps, header_failures, authored, shapes_path, is_dx, worklist, out=print):
@@ -249,6 +261,10 @@ def report(maps, header_failures, authored, shapes_path, is_dx, worklist, out=pr
         tot_fail += len(mc.failed)
         tot_cells += cells
     good, total = authored_cell_share(per_map_counts, authored)
+    # PLAYABLE WORLD vs the title map, reported apart. See NON_WORLD_TILESETS.
+    play = {mid: c for mid, c in per_map_counts.items()
+            if tileset_name(tileset_key(maps[mid].header)) not in NON_WORLD_TILESETS}
+    pgood, ptotal = authored_cell_share(play, authored)
     out("")
     out(f"   TOTAL: {tot_rooms} room(s) in the tables, {tot_dec} decoded, {tot_fail} FAILED, "
         f"{tot_cells} cells")
@@ -258,6 +274,10 @@ def report(maps, header_failures, authored, shapes_path, is_dx, worklist, out=pr
     else:
         pct = f"{100.0 * good / total:.1f}%" if total else "n/a"
         out(f"   AUTHORED: {good} of {total} cells ({pct}) have a 3D placement")
+        if ptotal != total:
+            ppct = f"{100.0 * pgood / ptotal:.1f}%" if ptotal else "n/a"
+            out(f"   OF THE PLAYABLE WORLD (excluding the title tileset, which is not a place the "
+                f"player stands): {pgood} of {ptotal} cells ({ppct})")
 
     # FAILURES, in full. A census whose failures are summarised as a count is a census you cannot
     # act on, and a map that fails to decode entirely would otherwise look like a small map.
