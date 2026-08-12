@@ -43,6 +43,12 @@ are discriminating in the corpus.
 (`palette_selector_from_rom`), and `tools/extract/dump_room.py` `dx_colour` — the room rasteriser,
 i.e. the extract gate's own oracle was rendering two tilesets in the wrong colours.
 
+**What it looks like.** `scratch/screenshots/pal53/m14-1,5{-OLD,}.png`, the town street rendered by
+`dump_room` before and after: roofs go olive-cream → green, walls cream → tan, the door → teal. Not
+a cosmetic shift, a different scene's colour set. The caves (`$08`) cannot be rendered this way at
+all — `dump_room` refuses template-encoded maps — so that half is covered by the palette numbers
+only.
+
 **One claim in this file was wrong and is corrected below**: "Not an index error … it matches none
 — best case 13/32". That search ran over partial-warp dumps, not settled ones. On settled dumps
 every live palette matches a block exactly, and it WAS an index error.
