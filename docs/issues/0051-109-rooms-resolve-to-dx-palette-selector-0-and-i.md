@@ -12,8 +12,19 @@ updated: 2026-08-12
 
 **The finding below is wrong and the mechanism behind it is now understood.** A table entry of 0 is
 a SENTINEL, not block 0: the game programmes **block 31**, which is dark blue and teal, not block 0,
-whose palette 0 is literally white `(31,31,31)` on black. So the 109 rooms were never white-on-black
-in the game; the derivation was.
+whose palette 0 is literally white `(31,31,31)` on black.
+
+**CORRECTION to my own first wording, made the same day after LOOKING at the game.** I wrote "so the
+109 rooms were never white-on-black in the game; the derivation was", and that overstated it. The
+rooms ARE dark: `--goto-script` into map $09 (4,2) and screenshotting SameBoy shows a black room
+with green cave outlines. What was wrong is the OUTLINE COLOUR — block 0 draws them white, block 31
+draws them green/teal — not the darkness. The symptom line at the top of this issue ("white outlines
+on black... does not look like a cave") was half right: it is a dark cave, and it looked wrong
+because the outlines were the wrong colour.
+
+The ROM render now agrees with the game's own picture on that room at **20141 of 20480 pixels
+(98.3%)**, the residual being the player and chest sprites, which a ROM render structurally cannot
+have.
 
 **Why this issue certified the wrong answer.** Its evidence was three rooms re-read with `--goto`,
 which lands the room by guest-calling `drawRoomFromMap` and **never reprograms the palette**. The

@@ -85,9 +85,18 @@ def dx_colour(image: bytes, map_id: int, room_x: int, room_y: int):
     for i in range(32):
         w = raw[i * 2] | (raw[i * 2 + 1] << 8)
         r, g, b = w & 0x1F, (w >> 5) & 0x1F, (w >> 10) & 0x1F
-        # The same 5-bit-to-8-bit expansion src/core/gbc_correct uses for the live path, so a ROM
-        # render and a live render are comparable rather than merely similar.
-        palette.append((r * 255 // 31, g * 255 // 31, b * 255 // 31))
+        # `(v << 3) | (v >> 2)` — SameBoy's expansion, which is what this renderer is CHECKED
+        # against (check-extract.sh compares it to SameBoy's framebuffer pixel for pixel).
+        #
+        # It used to be `v * 255 // 31` under a comment claiming it matched src/core/gbc_correct,
+        # and that was wrong twice over: gbc_correct is a channel-MIXING correction matrix used by
+        # the live diorama, not an expansion, and the floor division sits one below SameBoy on most
+        # values. Measured on map $09 (4,2) against the game's own screenshot: 2414 of 20480 room
+        # pixels differed, every one of them by exactly 1 in each channel — (32,131,106) where the
+        # game draws (33,132,107). Not visible, but it put a floor under the extract gate's
+        # pixel-exactness that had nothing to do with extraction.
+        expand = lambda v: (v << 3) | (v >> 2)
+        palette.append((expand(r), expand(g), expand(b)))
     page = 0x12 * 0x4000 + (((sel + 0x41) << 8) - 0x4000)
     return palette, [image[page + t] & 0x07 for t in range(256)]
 
