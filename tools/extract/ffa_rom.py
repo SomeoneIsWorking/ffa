@@ -256,8 +256,35 @@ def _door_cells(rom: Rom) -> list[tuple[int, int]]:
     return out
 
 
-def decode_template_room(rom: Rom, header: MapHeader, rooms: MapRooms, rx: int, ry: int):
-    """The full grid for one room of a template-encoded map: shared template, doors, overrides."""
+def object_reverse_direction(a: int) -> int:
+    """bank00:$29e4. A direction BITMASK with each axis flipped: swap bits 0/1, swap bits 2/3."""
+    a &= 0x0F
+    if a & 0x01 or a & 0x02:
+        a ^= 0x03
+    if a & 0x04 or a & 0x08:
+        a ^= 0x0C
+    return a
+
+
+def decode_template_room(rom: Rom, header: MapHeader, rooms: MapRooms, rx: int, ry: int,
+                         entry_dir: int = 0):
+    """The full grid for one room of a template-encoded map: shared template, doors, overrides.
+
+    `entry_dir` is the direction bitmask the loader was called with, and it is NOT cosmetic — it
+    decides, per door, whether the door-value table is consulted at all.
+
+    bank00:$255d passes A through objectReverseDirection into C, and the door loop does
+    `srl C / jr C, .jr_00_25ab`: when the bit shifted out is SET the door is recorded OPEN in
+    wDoorStates and the value table is SKIPPED, so the template's own metatiles stand. The two
+    callers differ exactly here — $2778 (the loadMap path) passes `ld A,$00`, so no door is open;
+    $26b9 (the room-change path) passes `ld A,C`, a live direction, so the door you walked through
+    is left open.
+
+    That is the whole of issue #43. Map $04 room (4,0) and map $06 room (3,1) were harvested after
+    SCROLLING in, so their south door was open and the game shows the template's $52/$53; a static
+    decode with entry_dir=0 applies the value table and gets $42/$43. Both are correct answers to
+    different questions, so the direction is a PARAMETER rather than something to fit away.
+    Default 0 = the loadMap path, which is what a static extractor is describing."""
     if rooms.encoding == 0:
         raise RomError("decode_template_room called on an RLE map")
     if not (0 <= rx < rooms.width and 0 <= ry < rooms.height):
@@ -272,11 +299,17 @@ def decode_template_room(rom: Rom, header: MapHeader, rooms: MapRooms, rx: int, 
     # Doors, before the overrides — an override may legitimately sit on a door cell and must win.
     values = header.room_addr + TEMPLATE_DOOR_VALUES
     cells = _door_cells(rom)
+    c = object_reverse_direction(entry_dir)
     for counter in (4, 3, 2, 1):
         slot = 4 - counter
         door = rom.u8(header.room_bank, room_data + slot)
+        # $2577: bit 7 set skips to $25a9, which ALSO shifts C — the shift happens on both paths.
+        open_bit = c & 1
+        c >>= 1
         if door & 0x80:
             continue                     # open: the template's own metatiles stand
+        if open_bit:
+            continue                     # $257d: this is the side we came from — door left open
         idx = ((door & 0x03) * 4 + slot) * 2
         first = rom.u8(header.room_bank, values + idx)
         second = rom.u8(header.room_bank, values + idx + 1)

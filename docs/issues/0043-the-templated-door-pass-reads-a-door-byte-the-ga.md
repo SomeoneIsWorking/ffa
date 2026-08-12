@@ -1,8 +1,8 @@
 ---
 id: 43
-title: The templated door pass reads a door byte the game updates at RUNTIME, so a static decode cannot produce the open-door cells
-status: investigating
-symptom: map $04 room (4,0) and map $06 room (3,1) both decode cells (4,7),(5,7) as $42/$43 while the running game shows $52/$53 — the same observed values from two maps whose STATIC door bytes differ
+title: A templated room entered by SCROLLING keeps its template metatiles, because the door you walked through is left open
+status: resolved
+symptom: map $04 room (4,0) and map $06 room (3,1) decode to $42/$43 at cells (4,7) and (5,7) where the harvested game shows $52/$53. Originally mis-titled as 'a door byte the game updates at RUNTIME, so a static decode cannot produce the open-door cells' — the door byte is static; the ENTRY DIRECTION is the runtime input, and it is a parameter, not an obstacle.
 tags: rooms,re,room-overlays
 created: 2026-08-12
 updated: 2026-08-12
@@ -58,3 +58,63 @@ here.
 i.e. slot 0 with the SOUTH pair and slot 3 with the NORTH pair. Both samples here exercise only
 slot 3 / south, so they cannot distinguish that pairing from its reverse. Do not "fix" it on the
 strength of this note.
+
+
+## RESOLVED 2026-08-12 — by reading, not by playing
+
+This was recorded as blocked on "a save state made by playing", because the hypothesis needed the
+same room entered by warping vs scrolling. The hypothesis was right and the premise was wrong: it
+is decidable statically.
+
+`loadRoomMetaTilesTemplated` (bank00:`$255d`) passes A through `objectReverseDirection` (`$29e4`:
+swap bits 0/1, swap bits 2/3) into C, and the door loop does:
+
+```
+.loadDoorTilesLoop:
+    ld   A, [HL+]        ; the door byte
+    bit  7, A
+    jr   NZ, .jr_00_25a9 ; bit 7 set -> open
+    srl  C
+    jr   C, .jr_00_25ab  ; <-- THIS. Bit shifted out set -> door OPEN, value table SKIPPED
+```
+
+When a door is marked open the value table is never consulted, so **the template's own metatiles
+stand**. And the two callers differ exactly there:
+
+* `$2778` — the `loadMap` path — does `ld A,$00`. No door is open.
+* `$26b9` — the room-change path — does `ld A,C`, a live direction.
+
+## The test that needed no save state
+
+If the south door was left open, then the bare template must ALREADY hold the values the game
+showed. It does, on both rooms:
+
+```
+map $04 room (4,0) cell (4,7):  template $52   door-value pass $42   game $52
+map $04 room (4,0) cell (5,7):  template $53   door-value pass $43   game $53
+map $06 room (3,1) cell (4,7):  template $52   door-value pass $42   game $52
+map $06 room (3,1) cell (5,7):  template $53   door-value pass $43   game $53
+```
+
+Sweeping `entry_dir` 0..15 through the ported decoder reproduces the game's grid for every
+direction with bit 2 (north) set and only those — which reverses to bit 3, south, the side walked
+in from. Both rooms land on the same answer independently.
+
+## So it was never a decoder fault
+
+Both answers are correct to different questions. `entry_dir` is now a parameter of
+`decode_template_room`, defaulting to 0 (the `loadMap` path, which is what a static extractor
+describes). `check_harvest_grids.py` scores template maps **2080/2080** and reports these two as
+explained-by-entry-direction rather than as divergences. Claim C047.
+
+## What is still inferred
+
+The direction is deduced from the grid matching, not observed — no trace confirms C at `$26b9` for
+those visits, and every bit-2 direction gives the same grid, so the evidence pins the AXIS rather
+than the exact bitmask. Recorded in C047's falsifier.
+
+## Lesson
+
+"Blocked on a save state" was a statement about the experiment I had imagined, not about the
+question. The mechanism was four instructions and a register, and the prediction it made was
+checkable against data already on disk.

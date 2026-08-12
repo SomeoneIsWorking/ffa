@@ -26,6 +26,10 @@ WHAT IT CANNOT SEE, and these matter:
     where an examined one gets recorded.
   * Whether the metatile INDEX means the right picture. This compares indices, not pixels. The
     pixel question is check-extract.sh's, and its denominator is still two rooms.
+  * Which direction a room was entered from. That is a real input to the templated loader (a door
+    walked through is left open, claim C047), so when a template room differs this tries every
+    entry_dir and reports the one that reproduces the game's grid exactly. That is an INFERENCE
+    from the match, not an observation of the guest — it pins the axis, not the caller's bitmask.
 """
 from __future__ import annotations
 
@@ -147,6 +151,7 @@ def main() -> int:
     cache = {}
     per_map = collections.defaultdict(lambda: [0, 0, 0, set()])   # cells, hits, visits, rooms
     undecodable = collections.Counter()
+    by_entry_dir = collections.Counter()
     bad = []
     files = skipped = 0
     for name, a, b, c, grid in harvested_rooms(dirs):
@@ -158,9 +163,29 @@ def main() -> int:
         if ours is None:
             undecodable[f"map ${map_id:02x}: {why}"] += 1
             continue
+        # ENTRY DIRECTION IS A REAL PARAMETER, so try it before calling anything a fault.
+        # loadRoomMetaTilesTemplated leaves the door you WALKED THROUGH open (bank00:$257d), and
+        # these rooms were harvested by scrolling in, so a static decode at direction 0 legitimately
+        # differs on exactly those cells. Claim C047. If some direction reproduces the game's grid
+        # exactly, that is the answer and the decoder is right — it is recorded as explained, with
+        # the direction, rather than counted as a divergence.
+        explained_dir = None
+        if map_id in cache and cache[map_id].encoding != 0 and ours != grid:
+            for d in range(1, 16):
+                try:
+                    alt = decode_template_room(rom, headers[map_id], cache[map_id], rx, ry,
+                                               entry_dir=d)
+                except RomError:
+                    continue
+                if alt == grid:
+                    explained_dir = d
+                    ours = alt
+                    break
         m = per_map[map_id]
         m[2] += 1
         m[3].add((rx, ry))
+        if explained_dir is not None:
+            by_entry_dir[(map_id, rx, ry, explained_dir)] += 1
         for cell, (want, got) in enumerate(zip(grid, ours)):
             m[0] += 1
             if want == got:
@@ -196,6 +221,11 @@ def main() -> int:
     else:
         print("  NO template-encoded map appears in this corpus, so the template decoder is "
               "NOT exercised by this run at all.")
+    if by_entry_dir:
+        print("\n  EXPLAINED BY ENTRY DIRECTION (not divergences — the decoder is right, the room "
+              "was\n  entered by scrolling and the door walked through was left open, C047):")
+        for (m, rx, ry, d), n in sorted(by_entry_dir.items()):
+            print(f"    map ${m:02x} room ({rx},{ry}) matches exactly at entry_dir ${d:x}  x{n}")
     if undecodable:
         print("\n  ROOMS THAT WOULD NOT DECODE (counted, not skipped quietly):")
         for k, n in undecodable.most_common(8):

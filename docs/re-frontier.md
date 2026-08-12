@@ -69,6 +69,7 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 
 
 
+
 ## foundation
 
 ### rom-provision — Identify and provision the base ROM + DX patch
@@ -78,6 +79,7 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 - where: src/core/rom_source.cpp
 - gap: 
 - notes: 
+
 
 
 
@@ -156,6 +158,9 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 
 
 
+
+
+
 ## machine
 
 ### sm83-core — SM83 CPU + MBC2 + timer + interrupts, byte-exact
@@ -165,6 +170,7 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 - where: src/gb/machine.cpp, cmake/SameBoy.cmake
 - gap: no CPU yet
 - notes: Decision: at Game Boy scale a hand-written core buys nothing but weeks of divergence-chasing. SameBoy also supplies the three hooks this architecture needs: GB_get_direct_access (state view), GB_set_execution_callback (native overrides), and rgbds .sym loading.
+
 
 
 
@@ -255,6 +261,7 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 
 
 
+
 ### timing-surface — Enumerate every way cycle count can leak into game state
 - status: re-verified
 - deps: disasm-gate
@@ -262,6 +269,9 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 - where: third_party/FFA-Disassembly/src/bank00.asm
 - gap: 
 - notes: This bounds the override problem instead of leaving it as folklore. The rLY sites are one-shot deadlines that TRUNCATE work, so a routine that finishes early changes how much the frame gets done — that is the leak. The rSTAT sites are busy-waits that absorb timing differences rather than transmitting them. Claim C023 and issue #35 attribute the observed divergence to processBackgroundRenderRequests, but the two symbols issue #35 cites as first divergences belong to the MainLoop catch-up loop and to vblankGraphicsVRAMCopy; PBRR touches neither and is gated on wVBlankDone==1 exactly, so during catch-up it does nothing at all. The class is right, the named cause is under-determined, and neither larger coupling is recorded there.
+
+
+
 
 
 
@@ -342,6 +352,7 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 
 
 
+
 ### write-watchpoint — Watch a guest address and report who wrote it
 - status: re-verified
 - deps: symbol-table
@@ -349,6 +360,9 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 - where: src/probe/ (alongside trace_points.cpp); SameBoy exposes GB_set_write_memory_callback in third_party/SameBoy/Core/memory.h
 - gap: 
 - notes: Read-only in the same sense as trace_points: a write callback observes, it does not alter the guest. Keep it in src/probe/, which is the directory's rule.
+
+
+
 
 
 
@@ -429,6 +443,7 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 
 
 
+
 ### gfx-extract — Decode tilesets, sprite sheets, metasprite tables
 - status: re-verified
 - deps: disasm-gate
@@ -454,6 +469,7 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 
 
 
+
 ### dx-palettes — Locate and decode the GBC palette tables in the DX image
 - status: re-verified
 - deps: rom-provision
@@ -461,6 +477,7 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 - where: src/core/ips.cpp, src/gb/machine.cpp (Model::kCgb), src/main.cpp --dx --dump-palettes
 - gap: Palettes are captured per SCENE. Turning them into per-METATILE colour is the dx-attributes step, which has transcribed the whole chain from room coordinates to a cell's palette and reproduces 320/320 room cells from the ROM; only the $DA00 tile-class table is still read live.
 - notes: Real RE work on the patched image, not a lookup. Do not fabricate colours pending it.
+
 
 
 
@@ -526,15 +543,17 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 
 
 
-### template-maps — Decode template-encoded room data (9 of 16 maps)
-- status: re-partial
-- deps: map-extract
-- evidence: check_harvest_grids.py scores the decoder against the 80 metatile indices the GAME loaded on every harvested room-visit: TEMPLATE maps 2074/2080 cell(s) across five maps ($02 320/320, $03 240/240, $04 476/480, $06 158/160, $0d 880/880). Whole corpus both encodings: 15629/15680 over 196 room-visit(s), 52 distinct rooms, 10 maps, 0 unparsable lines. Instrument I014, claim C008. The ONLY template failures are the four cells of issue #43.
-- where: tools/extract/ffa_rom.py decode_template_room
-- gap: Down to ONE defect, and it is issue #43. One door in two rooms decodes wrong: map $04 room (4,0) and map $06 room (3,1) give ROM $42/$43 for the SOUTH door where the game has $52/$53 — door-value type 0 rather than type 1. Four cells of 2080. The byte/slot mapping is NOT the cause: the current (byte=3-d, slot=3-d) scores best and every alternative is worse. LIKELY CAUSE: loadRoomMetaTilesTemplated takes a direction argument (objectReverseDirection); loadMap passes 0, but a room entered by SCROLLING passes a real direction, and the door walked through takes the 'open' branch instead of the value-table branch. Test by harvesting the same room entered by warping vs scrolling — BLOCKED because neither room is reachable from any save state on disk, from replaying any archived input log, or by the explorer (which is itself confined; see issue #41). Needs a save state made by playing.
 
-  WHAT IS NO LONGER THE GAP: the denominator. This step used to rest on three harvested rooms, and sweep.py's docstring said the correctness question stayed open 'until a fixture visits a templated map'. It never needed a fixture — the harvest corpus already carried the game's own grids for 5 template maps, and the check simply had not been written. Both that docstring and check-extract.sh now point at I014.
+### template-maps — Decode template-encoded room data (9 of 16 maps)
+- status: re-verified
+- deps: map-extract
+- evidence: check_harvest_grids.py scores the decoder against the 80 metatile indices the GAME loaded on every harvested room-visit: TEMPLATE maps 2080/2080 cell(s) across five maps ($02 320/320, $03 240/240, $04 480/480, $06 160/160, $0d 880/880). Whole corpus both encodings 15635/15680 over 196 room-visit(s), 52 distinct rooms, 10 maps, 0 unparsable lines. Instrument I014, claims C008 and C047. The last defect — the $42/$43-vs-$52/$53 south door on maps $04/$06 — was NOT a decode fault: loadRoomMetaTilesTemplated (bank00:$255d) leaves the door you walked through OPEN ('srl C / jr C' at $257b), so a room entered by scrolling keeps the template's own metatiles. Ported as decode_template_room(entry_dir=...), default 0 = the loadMap path. Proven statically: the bare template already holds $52/$53 in both rooms, and sweeping entry_dir reproduces the game's grid for exactly the bit-2 (north) directions, which reverse to south — the side walked in from. Issue #43 resolved.
+
+  REMAINING LIMIT, stated rather than hidden: this verifies metatile INDICES on rooms real play reached (52 distinct of a much larger world), not pixels and not unvisited rooms. The entry direction is INFERRED from grid matching rather than observed, so it pins the axis and not the exact bitmask (C047's falsifier).
+- where: tools/extract/ffa_rom.py decode_template_room
+- gap: 
 - notes: The door-value base was pinned only by disassembling bank00:255d: PUSH DE/PUSH HL then POP DE/POP HL SWAPS them, so DE becomes the map table pointer and +2 lands on room_addr+6. The decompiled C left this ambiguous; the raw instructions settled it.
+
 
 
 
@@ -593,6 +612,7 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
   captures (168 on an 8000-frame explore run) as pairing failures rather than as evidence. Do not
   trust a per-mode figure from a build without that guard.
 - notes: Type histograms: outdoor {0:1, 2:1, 4:60, 5:35, 6:2, 7:29}; indoor {0:34, 1:8, 3:1, 4:24, 5:39, 7:2}; caves {0:47, 1:1, 4:11, 5:59, 7:5}. Note the DX patch EDITS metatile tables (bank 08), so collision analysis must use the BASE ROM, not DX rooms.
+
 
 
 
@@ -703,6 +723,9 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 
 
 
+
+
+
 ## game
 
 ### state-view — Read player/entities/room from WRAM by symbol
@@ -730,6 +753,7 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 
 
 
+
 ### native-overrides — Symbol-keyed native override seam (the mechanism, not the routines)
 - status: re-partial
 - deps: state-view, symbol-table
@@ -737,6 +761,9 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 - where: src/hooks/overrides.cpp, src/gb/machine.cpp, scripts/check-overrides.sh, tests/hooks_tests.cpp
 - gap: ONE routine is done, and it is a pure arithmetic helper — no routine that matters to the port's goals (smooth movement, a continuous camera) has been touched. And `verify` proves only that a body COMPUTES the same thing: with =on the game still diverges, because the override costs 16 cycles where the routine cost hundreds and FFA's per-frame tile copying is gated on rLY (claim C023, issue #35). Nothing here is cycle-faithful, so `on` is currently only honest for overrides that are MEANT to change behaviour.
 - notes: The seam is the deliverable of this step; the ROUTINES are the reimpl-* steps.
+
+
+
 
 
 
@@ -817,6 +844,7 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 
 
 
+
 ### hd2d-render — SDL3 GPU diorama renderer
 - status: re-partial
 - deps: state-view, metatile-placement, gfx-extract
@@ -842,6 +870,7 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 
 
 
+
 ### entity-interpolation — Interpolate entity poses between guest ticks (the smooth-movement want)
 - status: todo
 - deps: state-view
@@ -849,6 +878,9 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 - where: src/world/, src/render/camera_rig.cpp (the camera already does this)
 - gap: Not started. grep for interpolat/lerp/smooth across src/ finds nothing in src/world/ or src/game/ — only camera_rig, a shader sampler comment and an AO comment. Characters therefore still step one guest pixel per guest tick while the camera glides.
 - notes: Recorded because it REMOVES a stated requirement rather than adding one. 'Smooth movement' was the headline motive for the whole override table, but the standard solution in a hybrid emulated port is interpolating between OBSERVED guest states — which costs zero guest cycles and so sidesteps claim C023 entirely. The port already does exactly this for the camera. Settle this BEFORE building more override machinery: it may be that no override is needed for the presentation goals at all. Dusklight's model is record-and-replace, not substitute-and-re-issue: guest state is never mutated (see the console-port note in CLAUDE.md).
+
+
+
 
 
 
@@ -964,6 +996,9 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 
 
 
+
+
+
 ## reimpl
 
 ### reimpl-tile-collision — Tile collision: pixel->tile conversion and the half-tile walkability rule
@@ -1015,6 +1050,7 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 
 
 
+
 ### reimpl-tick — Whole-tick migration boundary: decide and record where the port takes over
 - status: authored
 - deps: timing-surface, reimpl-tile-collision
@@ -1034,6 +1070,7 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
   WHEN TO ACTUALLY DO IT: not yet, and not for the number. Translating 59,531 lines as an end in itself finishes in a state that behaves exactly like what already ships. The one thing it buys is THE ABILITY TO CHANGE THE SIMULATION AT ALL — today the port is read-only behind the glass, because the only mutation seam that exists is the one C023 killed. Start translating when a specific gameplay-touching feature demands it, not before. The preconditions stay good in the meantime: 256 KiB of SM83, four banks pure data, 1,692 unidentified lines, byte-identical rebuild.
 
   INFERENCE BOUNDARY: that recorded-rLY injection is a COMPLETE interface rests entirely on C026's enumeration. If C026 falls, Gate A's interface is incomplete and this decision inherits the wound.
+
 
 
 
