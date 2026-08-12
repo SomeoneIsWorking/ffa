@@ -174,8 +174,15 @@ class ShapeTable {
 // Parses one line of the authored format, for tests and for the selftest. `map` is -1 for `*`.
 // Returns false with `error` on anything malformed. `metatile` of -1 means the line was blank or a
 // comment and produced no entry.
+// `more_maps`, when given, receives the SECOND and later maps of a comma-separated key like
+// `02,04,05,06 $28 voxel`. The 16 maps share only five metatile tables, so one index is one picture
+// across every map in a tileset and the placement is genuinely the same decision; a `*` wildcard
+// cannot say that, because it also covers the other four tilesets — which is exactly how issue #48
+// stood 4049 cells of outdoor ground up as interior walls. Passing nullptr with a multi-map key is
+// an ERROR rather than a silent truncation.
 bool parse_shape_line(const std::string& line, int line_no, int& map, int& metatile,
-                      ShapeSpec& spec, std::string& error);
+                      ShapeSpec& spec, std::string& error,
+                      std::vector<int>* more_maps = nullptr);
 
 const char* shape_name(Shape s);
 const char* facing_name(Facing f);

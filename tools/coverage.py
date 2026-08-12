@@ -116,7 +116,7 @@ def decode(rom, headers, map_id, rx, ry):
 
 def authored_metatiles(path):
     """(map, metatile) pairs with an authored placement; map -1 means every map."""
-    out = set()
+    out, skipped = set(), []
     if not os.path.isfile(path):
         return None
     for line in open(path):
@@ -124,11 +124,22 @@ def authored_metatiles(path):
         if len(line) < 3:
             continue
         try:
-            map_id = -1 if line[0] == "*" else int(line[0].lstrip("$"), 16)
+            # `02,04,05,06 $28 ...` — every map sharing one tileset. The C++ reader has taken
+            # comma-separated keys since they were added; this parser did not, and because a bad
+            # token here just `continue`s, 176 real placements silently vanished and the census
+            # reported map $00 dropping from 94.7% to 41.3% authored. A parser that skips what it
+            # cannot read reports someone else's work as missing.
+            maps = ([-1] if line[0] == "*"
+                    else [int(tok.lstrip("$"), 16) for tok in line[0].split(",")])
             metatile = int(line[1].lstrip("$"), 16)
         except ValueError:
+            skipped.append(" ".join(line))
             continue
-        out.add((map_id, metatile))
+        for map_id in maps:
+            out.add((map_id, metatile))
+    if skipped:
+        print(f"warning: {len(skipped)} placement line(s) unparsed and treated as UNAUTHORED. "
+              f"First: {skipped[0]!r}", file=sys.stderr)
     return out
 
 

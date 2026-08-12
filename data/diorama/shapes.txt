@@ -102,37 +102,37 @@
 # ── map $03 — the house interiors ───────────────────────────────────────────────────────────────
 # Palette 0 throughout: index 0 is #efffdb (the floor), 3 is #171915. Furniture raises 1,2,3 and
 # leaves 0 flat, so each object stands on the floor tile it is drawn over.
-03 $06 voxel h=1.15 raise=0,1,2,3   # top-left corner
-03 $28 voxel h=1.15 raise=0,1,2,3   # top wall
-03 $00 flat                         # tiled floor
-03 $38 flat                         # the mat the bed stands on — walkable, so it stays on the ground
+02,03,04,05,06 $06 voxel h=1.15 raise=0,1,2,3   # top-left corner
+02,03,04,05,06 $28 voxel h=1.15 raise=0,1,2,3   # top wall
+02,03,04,05,06 $00 flat                         # tiled floor
+02,03,04,05,06 $38 flat                         # the mat the bed stands on — walkable, so it stays on the ground
 # The bed. Its head blocks the player and its foot does not, so the ROM splits one piece of
 # furniture across two classes; the same group and height make them one bed again.
 # The bed is one hand-woven model spanning both cells: a bed stands on legs and has a pillow lying
 # on it, and neither is in a picture drawn from above. `group=bed` is what makes the two cells one
 # object, exactly as it did when they were one standing picture.
-03 $0f model model=bed group=bed floor=$38  # bed, head
-03 $1f model model=bed group=bed floor=$38  # bed, foot
+02,03,04,05,06 $0f model model=bed group=bed floor=$38  # bed, head
+02,03,04,05,06 $1f model model=bed group=bed floor=$38  # bed, foot
 # HAND-WOVEN, the two cells where the game's own picture cannot state the shape. A pot's belly and
 # a stool's legs are both in the vertical section a top-down 16x16 tile does not have, so these two
 # are sculpted voxel by voxel in data/diorama/voxels/ (plans in voxels/src/, woven by
 # tools/vox/weave.py) — in the room's own four shades, so they sit in it rather than on it.
 # Everything else here is still the game's own pixels extruded, which invents nothing.
-03 $1a model model=pot floor=$00            # the pair of pots
-03 $1d model model=stool floor=$00          # stool
-03 $0d voxel h=0.38 raise=1,3               # stool (this one has no index 2 to speak of)
-03 $16 voxel h=0.30 raise=1,2,3             # small floor object
+02,03,04,05,06 $1a model model=pot floor=$00            # the pair of pots
+02,03,04,05,06 $1d model model=stool floor=$00          # stool
+02,03,04,05,06 $0d voxel h=0.38 raise=1,3               # stool (this one has no index 2 to speak of)
+02,03,04,05,06 $16 voxel h=0.30 raise=1,2,3             # small floor object
 
 # ── map $0d — the caves ─────────────────────────────────────────────────────────────────────────
 # Palette 1/0 rock over a #7785a6 floor. The floor colour is index 1, which is why the boulders
 # raise 0,2,3 — raising 1 lifted the ground with them.
-0d $16 voxel h=1.15 raise=0,1,2,3   # top-left corner (a wall HERE; furniture on map $03)
-0d $01 voxel h=1.15 raise=0,1,2,3   # top wall
-0d $00 flat                         # cave floor
-0d $2c voxel h=0.45 raise=0,2,3 group=rock   # boulders
-0d $5b flat                         # scattered pale stones — walkable, so they stay on the ground
-0d $44 voxel h=0.40 raise=1,2,3     # cave plants
-0d $11 flat                         # walkable floor detail
+08,09,0a,0b,0c,0d $16 voxel h=1.15 raise=0,1,2,3   # top-left corner (a wall HERE; furniture on map $03)
+08,09,0a,0b,0c,0d $01 voxel h=1.15 raise=0,1,2,3   # top wall
+08,09,0a,0b,0c,0d $00 flat                         # cave floor
+08,09,0a,0b,0c,0d $2c voxel h=0.45 raise=0,2,3 group=rock   # boulders
+08,09,0a,0b,0c,0d $5b flat                         # scattered pale stones — walkable, so they stay on the ground
+08,09,0a,0b,0c,0d $44 voxel h=0.40 raise=1,2,3     # cave plants
+08,09,0a,0b,0c,0d $11 flat                         # walkable floor detail
 
 # ── map $00, the overworld ──────────────────────────────────────────────────────────────────────
 # Authored against tools/extract/metatile_sheet.py --map 00, and only the 45 metatiles that real
@@ -153,46 +153,46 @@
 #
 # What remains a judgement is only the height, and which shades rise.
 
-00 $00 flat                          # grass
-00 $0b flat                          # leafy ground
-00 $24 flat                          # wavy grass
-00 $29 flat                          # planking
-00 $2a flat                          # planking
-00 $2e flat                          # doorway — walkable, so it is the opening, not the door
-00 $4c flat                          # dark ground
-00 $69 flat                          # pale slope
-00 $6e flat                          # pale ground
-00 $70 flat                          # pale ground
+00,01 $00 flat                          # grass
+00,01 $0b flat                          # leafy ground
+00,01 $24 flat                          # wavy grass
+00,01 $29 flat                          # planking
+00,01 $2a flat                          # planking
+00,01 $2e flat                          # doorway — walkable, so it is the opening, not the door
+00,01 $4c flat                          # dark ground
+00,01 $69 flat                          # pale slope
+00,01 $6e flat                          # pale ground
+00,01 $70 flat                          # pale ground
 
 # Half-tile: the player walks on part of each of these, so none of them is a wall.
-00 $19 flat                          # rocky edge
-00 $1a flat                          # rocky edge
-00 $30 flat                          # slope
-00 $33 flat                          # slope
-00 $34 flat                          # slope
-00 $50 flat                          # bank
-00 $52 flat                          # bank
-00 $53 flat                          # bank
-00 $60 flat                          # shore
-00 $61 flat                          # shore
-00 $62 flat                          # shore
-00 $63 flat                          # shore
+00,01 $19 flat                          # rocky edge
+00,01 $1a flat                          # rocky edge
+00,01 $30 flat                          # slope
+00,01 $33 flat                          # slope
+00,01 $34 flat                          # slope
+00,01 $50 flat                          # bank
+00,01 $52 flat                          # bank
+00,01 $53 flat                          # bank
+00,01 $60 flat                          # shore
+00,01 $61 flat                          # shore
+00,01 $62 flat                          # shore
+00,01 $63 flat                          # shore
 
 # Water. A surface, so it lies flat — the ROM blocks a walker here and passes a swimmer, which is
 # a fact about movement and not about height.
-00 $03 flat                          # water
-00 $04 flat                          # water
-00 $06 flat                          # water
-00 $07 flat                          # water
-00 $08 flat                          # water
-00 $13 flat                          # water
-00 $14 flat                          # water
-00 $16 flat                          # water
-00 $17 flat                          # water
-00 $18 flat                          # water
-00 $26 flat                          # water
-00 $27 flat                          # water
-00 $28 flat                          # water
+00,01 $03 flat                          # water
+00,01 $04 flat                          # water
+00,01 $06 flat                          # water
+00,01 $07 flat                          # water
+00,01 $08 flat                          # water
+00,01 $13 flat                          # water
+00,01 $14 flat                          # water
+00,01 $16 flat                          # water
+00,01 $17 flat                          # water
+00,01 $18 flat                          # water
+00,01 $26 flat                          # water
+00,01 $27 flat                          # water
+00,01 $28 flat                          # water
 
 # Solid. These are the only cells that stand up.
 #
@@ -208,57 +208,57 @@
 # $09/$0a and $41/$42 each pair left-and-right and tile vertically — in room (10,9) they stand as
 # two columns three cells tall — so they are a rock FACE, not scattered boulders. Height is still
 # the judgement, and it is the only one made here.
-00 $37 model model=conifer floor=$00 # conifer — hand-woven, voxels/src/conifer.vxt
-00 $09 voxel h=0.50 raise=0,1,2,3    # rock
-00 $0a voxel h=0.50 raise=0,1,2,3    # rock
-00 $31 voxel h=1.15 raise=1,2,3      # cliff
-00 $41 voxel h=1.15 raise=1,2,3      # cliff
-00 $42 voxel h=1.15 raise=1,2,3      # cliff
-00 $35 model model=bush floor=$00    # undergrowth, same clump
-00 $36 model model=bush floor=$00    # undergrowth — hand-woven dome, voxels/src/bush.vxt
-00 $4f voxel h=0.40 raise=1,2,3      # stones
-00 $5b voxel h=0.30 raise=1,2,3      # low growth
-00 $5d voxel h=0.90 raise=0,1,2,3    # palisade
-00 $5e voxel h=0.90 raise=0,1,2,3    # boarding
-00 $64 voxel h=1.20 raise=0,1,2,3    # canopy
-00 $7c voxel h=0.40 raise=1,2,3      # low scrub
+00,01 $37 model model=conifer floor=$00 # conifer — hand-woven, voxels/src/conifer.vxt
+00,01 $09 voxel h=0.50 raise=0,1,2,3    # rock
+00,01 $0a voxel h=0.50 raise=0,1,2,3    # rock
+00,01 $31 voxel h=1.15 raise=1,2,3      # cliff
+00,01 $41 voxel h=1.15 raise=1,2,3      # cliff
+00,01 $42 voxel h=1.15 raise=1,2,3      # cliff
+00,01 $35 model model=bush floor=$00    # undergrowth, same clump
+00,01 $36 model model=bush floor=$00    # undergrowth — hand-woven dome, voxels/src/bush.vxt
+00,01 $4f voxel h=0.40 raise=1,2,3      # stones
+00,01 $5b voxel h=0.30 raise=1,2,3      # low growth
+00,01 $5d voxel h=0.90 raise=0,1,2,3    # palisade
+00,01 $5e voxel h=0.90 raise=0,1,2,3    # boarding
+00,01 $64 voxel h=1.20 raise=0,1,2,3    # canopy
+00,01 $7c voxel h=0.40 raise=1,2,3      # low scrub
 
 # ── map $0e, the town ───────────────────────────────────────────────────────────────────────────
 # 25 metatiles are placed by rooms anyone has walked; the table holds 128. Classified the ROM's
 # way first — 8 walkable, 17 solid, and unlike the overworld no water and no half-tile cells at all.
 
-0e $00 flat                          # dirt
-0e $09 flat                          # dirt, worn edge
-0e $24 flat                          # boardwalk
-0e $2d flat                          # dirt
-0e $37 flat                          # doorway — walkable, so this is the opening and not the door
-0e $5b flat                          # dirt
-0e $5e flat                          # paving
-0e $6b flat                          # dirt
+0e,0f $00 flat                          # dirt
+0e,0f $09 flat                          # dirt, worn edge
+0e,0f $24 flat                          # boardwalk
+0e,0f $2d flat                          # dirt
+0e,0f $37 flat                          # doorway — walkable, so this is the opening and not the door
+0e,0f $5b flat                          # dirt
+0e,0f $5e flat                          # paving
+0e,0f $6b flat                          # dirt
 
 # Building fabric. Whole-tile masonry, so every shade rises and the wall keeps its own coursing.
-0e $06 voxel h=1.15 raise=0,1,2,3    # wall
-0e $07 voxel h=1.15 raise=0,1,2,3    # wall
-0e $16 voxel h=1.15 raise=0,1,2,3    # wall
-0e $17 voxel h=1.15 raise=0,1,2,3    # wall
-0e $79 voxel h=1.15 raise=0,1,2,3    # wall
-0e $70 voxel h=1.15 raise=0,1,2,3    # wall, window
-0e $72 voxel h=1.15 raise=0,1,2,3    # wall, window
-0e $11 voxel h=0.80 raise=0,1,2,3    # hedge
-0e $12 voxel h=0.80 raise=0,1,2,3    # hedge
+0e,0f $06 voxel h=1.15 raise=0,1,2,3    # wall
+0e,0f $07 voxel h=1.15 raise=0,1,2,3    # wall
+0e,0f $16 voxel h=1.15 raise=0,1,2,3    # wall
+0e,0f $17 voxel h=1.15 raise=0,1,2,3    # wall
+0e,0f $79 voxel h=1.15 raise=0,1,2,3    # wall
+0e,0f $70 voxel h=1.15 raise=0,1,2,3    # wall, window
+0e,0f $72 voxel h=1.15 raise=0,1,2,3    # wall, window
+0e,0f $11 voxel h=0.80 raise=0,1,2,3    # hedge
+0e,0f $12 voxel h=0.80 raise=0,1,2,3    # hedge
 
 # Signs hang flat against a building and have no depth to give them, which is the one case
 # `upright` exists for — a voxel of a sign is a slab with lettering on its roof.
-0e $0e upright                       # shop sign
-0e $0f upright                       # shop sign
-0e $1d upright                       # the inn's sign
+0e,0f $0e upright                       # shop sign
+0e,0f $0f upright                       # shop sign
+0e,0f $1d upright                       # the inn's sign
 
 # Vegetation reuses the woven models rather than a second carve of the same shapes.
-0e $1c model model=conifer floor=$00 # tree
-0e $60 model model=bush floor=$00    # bush
-0e $61 model model=bush floor=$00    # bush
-0e $62 model model=bush floor=$00    # bush
-0e $1e model model=pot floor=$00     # barrel — the pot's carve is the closest woven profile
+0e,0f $1c model model=conifer floor=$00 # tree
+0e,0f $60 model model=bush floor=$00    # bush
+0e,0f $61 model model=bush floor=$00    # bush
+0e,0f $62 model model=bush floor=$00    # bush
+0e,0f $1e model model=pot floor=$00     # barrel — the pot's carve is the closest woven profile
 
 # ── the outdoor tileset's remaining GROUND, from the ROM's own classification ───────────────────
 # Added after tools/extract/world_census.py showed the harvest-driven sheet was reporting '0
@@ -277,77 +277,42 @@
 # cliff. It is WATER, and standing it up would wall off the lakes, which is the exact mistake the
 # block above records having made once already.
 # map $00
-00 $11 flat                         # water (2179 cells)
-00 $25 flat                         # walkable (561 cells)
-00 $49 flat                         # walkable (313 cells)
-00 $12 flat                         # water (120 cells)
-00 $02 flat                         # half-tile, so part of it is ground (58 cells)
-00 $2b flat                         # walkable (56 cells)
-00 $20 flat                         # half-tile, so part of it is ground (52 cells)
-00 $4a flat                         # walkable (33 cells)
-00 $22 flat                         # half-tile, so part of it is ground (31 cells)
-00 $4e flat                         # walkable (20 cells)
-00 $32 flat                         # half-tile, so part of it is ground (15 cells)
-00 $75 flat                         # half-tile, so part of it is ground (11 cells)
-00 $7b flat                         # walkable (7 cells)
-00 $6a flat                         # walkable (6 cells)
-00 $56 flat                         # walkable (3 cells)
-00 $57 flat                         # walkable (3 cells)
-00 $4d flat                         # walkable (2 cells)
-00 $7d flat                         # walkable (1 cells)
-00 $4b flat                         # walkable (1 cells)
+00,01 $11 flat                         # water (2179 cells)
+00,01 $25 flat                         # walkable (561 cells)
+00,01 $49 flat                         # walkable (313 cells)
+00,01 $12 flat                         # water (120 cells)
+00,01 $02 flat                         # half-tile, so part of it is ground (58 cells)
+00,01 $2b flat                         # walkable (56 cells)
+00,01 $20 flat                         # half-tile, so part of it is ground (52 cells)
+00,01 $4a flat                         # walkable (33 cells)
+00,01 $22 flat                         # half-tile, so part of it is ground (31 cells)
+00,01 $4e flat                         # walkable (20 cells)
+00,01 $32 flat                         # half-tile, so part of it is ground (15 cells)
+00,01 $75 flat                         # half-tile, so part of it is ground (11 cells)
+00,01 $7b flat                         # walkable (7 cells)
+00,01 $6a flat                         # walkable (6 cells)
+00,01 $56 flat                         # walkable (3 cells)
+00,01 $57 flat                         # walkable (3 cells)
+00,01 $4d flat                         # walkable (2 cells)
+00,01 $7d flat                         # walkable (1 cells)
+00,01 $4b flat                         # walkable (1 cells)
 # map $01
-01 $25 flat                         # walkable (532 cells)
-01 $58 flat                         # walkable (222 cells)
-01 $49 flat                         # walkable (141 cells)
-01 $17 flat                         # water (100 cells)
-01 $24 flat                         # walkable (82 cells)
-01 $30 flat                         # half-tile, so part of it is ground (66 cells)
-01 $11 flat                         # water (53 cells)
-01 $3c flat                         # walkable (50 cells)
-01 $1d flat                         # half-tile, so part of it is ground (48 cells)
-01 $1e flat                         # half-tile, so part of it is ground (48 cells)
-01 $5c flat                         # water (44 cells)
-01 $34 flat                         # half-tile, so part of it is ground (39 cells)
-01 $65 flat                         # walkable (37 cells)
-01 $3f flat                         # half-tile, so part of it is ground (35 cells)
-01 $33 flat                         # half-tile, so part of it is ground (32 cells)
-01 $2b flat                         # walkable (25 cells)
-01 $66 flat                         # half-tile, so part of it is ground (22 cells)
-01 $27 flat                         # water (19 cells)
-01 $60 flat                         # half-tile, so part of it is ground (18 cells)
-01 $61 flat                         # half-tile, so part of it is ground (16 cells)
-01 $07 flat                         # water (16 cells)
-01 $29 flat                         # walkable (15 cells)
-01 $19 flat                         # half-tile, so part of it is ground (14 cells)
-01 $1a flat                         # half-tile, so part of it is ground (14 cells)
-01 $2c flat                         # walkable (13 cells)
-01 $0b flat                         # walkable (13 cells)
-01 $59 flat                         # walkable (12 cells)
-01 $6b flat                         # walkable (10 cells)
-01 $75 flat                         # half-tile, so part of it is ground (8 cells)
-01 $4c flat                         # walkable (7 cells)
-01 $18 flat                         # water (7 cells)
-01 $6a flat                         # walkable (6 cells)
-01 $16 flat                         # water (6 cells)
-01 $62 flat                         # half-tile, so part of it is ground (6 cells)
-01 $4d flat                         # walkable (4 cells)
-01 $70 flat                         # walkable (3 cells)
-01 $4e flat                         # walkable (3 cells)
-01 $08 flat                         # water (3 cells)
-01 $78 flat                         # walkable (3 cells)
-01 $2d flat                         # walkable (2 cells)
-01 $56 flat                         # walkable (2 cells)
-01 $57 flat                         # walkable (2 cells)
-01 $69 flat                         # walkable (2 cells)
-01 $71 flat                         # walkable (2 cells)
-01 $26 flat                         # water (2 cells)
-01 $6f flat                         # walkable (1 cells)
-01 $2e flat                         # walkable (1 cells)
-01 $74 flat                         # walkable (1 cells)
-01 $28 flat                         # water (1 cells)
-01 $03 flat                         # water (1 cells)
-01 $6e flat                         # walkable (1 cells)
+00,01 $58 flat                         # walkable (222 cells)
+00,01 $3c flat                         # walkable (50 cells)
+00,01 $1d flat                         # half-tile, so part of it is ground (48 cells)
+00,01 $1e flat                         # half-tile, so part of it is ground (48 cells)
+00,01 $5c flat                         # water (44 cells)
+00,01 $65 flat                         # walkable (37 cells)
+00,01 $3f flat                         # half-tile, so part of it is ground (35 cells)
+00,01 $66 flat                         # half-tile, so part of it is ground (22 cells)
+00,01 $2c flat                         # walkable (13 cells)
+00,01 $59 flat                         # walkable (12 cells)
+00,01 $6b flat                         # walkable (10 cells)
+00,01 $78 flat                         # walkable (3 cells)
+00,01 $2d flat                         # walkable (2 cells)
+00,01 $71 flat                         # walkable (2 cells)
+00,01 $6f flat                         # walkable (1 cells)
+00,01 $74 flat                         # walkable (1 cells)
 
 
 # ── WILDCARD LEAKS: ground and water that the interior-wall wildcards were standing up ─────────
@@ -363,23 +328,15 @@
 # Found by classifying every cell against the ROM's own land/water bits rather than by looking at
 # renders — the same three-way split the map $00 block documents. Each line below just restores
 # what that split says, and a per-map line is the documented way to override a wildcard.
-00 $05 flat                         # walkable (1994 cells)
-00 $10 flat                         # water (140 cells)
-00 $15 flat                         # half-tile (37 cells)
-00 $40 flat                         # half-tile (350 cells)
-01 $05 flat                         # walkable (110 cells)
-01 $40 flat                         # half-tile (66 cells)
-01 $50 flat                         # half-tile (45 cells)
-01 $52 flat                         # half-tile (24 cells)
-01 $53 flat                         # half-tile (25 cells)
+00,01 $05 flat                         # walkable (1994 cells)
+00,01 $10 flat                         # water (140 cells)
+00,01 $15 flat                         # half-tile (37 cells)
+00,01 $40 flat                         # half-tile (350 cells)
 07 $04 flat                         # walkable (4 cells)
 07 $05 flat                         # walkable (4 cells)
 07 $10 flat                         # walkable (1168 cells)
 07 $15 flat                         # walkable (2 cells)
 07 $40 flat                         # walkable (1 cells)
-0e $04 flat                         # half-tile (4 cells)
-0e $05 flat                         # half-tile (8 cells)
-0e $10 flat                         # half-tile (27 cells)
-0f $04 flat                         # half-tile (13 cells)
-0f $05 flat                         # half-tile (11 cells)
-0f $10 flat                         # half-tile (16 cells)
+0e,0f $04 flat                         # half-tile (4 cells)
+0e,0f $05 flat                         # half-tile (8 cells)
+0e,0f $10 flat                         # half-tile (27 cells)

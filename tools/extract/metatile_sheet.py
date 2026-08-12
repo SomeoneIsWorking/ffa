@@ -79,6 +79,7 @@ def authored_metatiles(path: pathlib.Path):
     out = {}
     if not path.is_file():
         return out, False
+    skipped = []
     for line in path.read_text().splitlines():
         line = line.split("#", 1)[0].strip()
         if not line:
@@ -88,11 +89,21 @@ def authored_metatiles(path: pathlib.Path):
             continue
         m, mt, placement = parts[0], parts[1], parts[2]
         try:
-            mi = None if m == "*" else int(m, 16)
+            # `02,04,05,06 $28 ...` names every map sharing one tileset. Splitting on commas is
+            # not optional politeness: int("02,04", 16) raises, the old `continue` swallowed it,
+            # and 176 real placements read as absent — the census reported map $00 falling from
+            # 94.7% to 41.3% authored purely because this parser could not read the file.
+            maps = [None] if m == "*" else [int(tok, 16) for tok in m.split(",")]
             ti = int(mt.lstrip("$"), 16)
         except ValueError:
+            skipped.append(line)
             continue
-        out[(mi, ti)] = placement
+        for mi in maps:
+            out[(mi, ti)] = placement
+    if skipped:
+        print(f"  warning: {len(skipped)} placement line(s) in {path} could not be parsed and are "
+              f"being IGNORED — they will look unauthored here. First: {skipped[0]!r}",
+              file=sys.stderr)
     return out, True
 
 

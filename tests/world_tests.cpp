@@ -99,6 +99,24 @@ int main() {
               "an unknown key is REJECTED, not ignored");
         check(!parse_shape_line("0d $2c upright h=high", 9, map, mt, spec, error),
               "a non-numeric value is REJECTED");
+        // MULTI-MAP KEYS: the maps sharing one tileset get one decision. Both directions, plus
+        // the refusal — a caller that cannot take extra maps must ERROR, never silently keep the
+        // first and drop the rest, which would author one map and leave the others looking done.
+        {
+            std::vector<int> more;
+            check(parse_shape_line("02,04,05,06 $28 upright", 20, map, mt, spec, error, &more) &&
+                      map == 0x02 && more == std::vector<int>{0x04, 0x05, 0x06} && mt == 0x28,
+                  "a comma-separated map list parses to every map it names");
+            check(parse_shape_line("03 $28 upright", 21, map, mt, spec, error, &more) &&
+                      map == 0x03 && more.empty(),
+                  "a single map leaves the extra-map list empty");
+            check(!parse_shape_line("02,04 $28 upright", 22, map, mt, spec, error),
+                  "a multi-map key with nowhere to put the extras is refused, not truncated");
+            check(!parse_shape_line("02,zz $28 upright", 23, map, mt, spec, error, &more),
+                  "a bad map inside the list is refused");
+            check(!parse_shape_line("02, $28 upright", 24, map, mt, spec, error, &more),
+                  "an empty entry in the list is refused");
+        }
         check(!parse_shape_line("zz $2c upright", 10, map, mt, spec, error),
               "a bad map index is REJECTED");
         check(!parse_shape_line("0d $2c", 11, map, mt, spec, error),

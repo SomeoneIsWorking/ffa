@@ -66,7 +66,8 @@ const char* facing_name(Facing f) {
 }
 
 bool parse_shape_line(const std::string& raw, int line_no, int& map, int& metatile,
-                      ShapeSpec& spec, std::string& error) {
+                      ShapeSpec& spec, std::string& error, std::vector<int>* more_maps) {
+    if (more_maps) more_maps->clear();
     metatile = -1;
     spec = ShapeSpec{};
     spec.line = line_no;
@@ -87,10 +88,34 @@ bool parse_shape_line(const std::string& raw, int line_no, int& map, int& metati
 
     if (map_tok == "*") {
         map = -1;
-    } else if (!parse_hex(map_tok, map) || map < 0 || map >= kMapCount) {
-        error = std::format("line {}: '{}' is not a map — want '*' or $00..${:02x}", line_no,
-                            map_tok, kMapCount - 1);
-        return false;
+    } else {
+        // `02,04,05,06` — every map that shares one tileset, so the same picture gets the same
+        // decision without a wildcard reaching into tilesets where the index means something else.
+        std::vector<int> ids;
+        for (std::size_t at = 0; at <= map_tok.size();) {
+            const auto comma = map_tok.find(',', at);
+            const std::string tok = map_tok.substr(at, comma == std::string::npos
+                                                          ? std::string::npos : comma - at);
+            int one = 0;
+            if (tok.empty() || !parse_hex(tok, one) || one < 0 || one >= kMapCount) {
+                error = std::format("line {}: '{}' is not a map — want '*', $00..${:02x}, or a "
+                                    "comma-separated list of them", line_no, tok, kMapCount - 1);
+                return false;
+            }
+            ids.push_back(one);
+            if (comma == std::string::npos) break;
+            at = comma + 1;
+        }
+        map = ids.front();
+        if (ids.size() > 1) {
+            if (!more_maps) {
+                error = std::format("line {}: '{}' names {} maps but this caller cannot accept "
+                                    "more than one — refusing rather than dropping {} of them",
+                                    line_no, map_tok, ids.size(), ids.size() - 1);
+                return false;
+            }
+            more_maps->assign(ids.begin() + 1, ids.end());
+        }
     }
 
     std::string mt_tok;
@@ -299,16 +324,20 @@ bool ShapeTable::load_text(std::string_view text, const std::string& source, std
         ++line_no;
         int map = 0, metatile = -1;
         ShapeSpec spec;
-        if (!parse_shape_line(line, line_no, map, metatile, spec, error)) {
+        std::vector<int> more_maps;
+        if (!parse_shape_line(line, line_no, map, metatile, spec, error, &more_maps)) {
             error = std::format("{}: {}", source, error);
             return false;
         }
         if (metatile < 0) continue;
-        const auto key = std::make_pair(map, metatile);
+        std::vector<int> all_maps{map};
+        all_maps.insert(all_maps.end(), more_maps.begin(), more_maps.end());
+        for (const int one : all_maps) {
+        const auto key = std::make_pair(one, metatile);
         if (const auto it = parsed.find(key); it != parsed.end()) {
             // Later wins, but say so — a duplicate is nearly always an editing mistake, and a
             // silently shadowed entry is a tuning session spent editing a line that does nothing.
-            const std::string where = map < 0 ? std::string("*") : std::format("${:02x}", map);
+            const std::string where = one < 0 ? std::string("*") : std::format("${:02x}", one);
             lucent::warn("world",
                          "placement table line {} re-authors map {} metatile ${:02x} (first at "
                          "line {}) — the later entry wins",
@@ -316,6 +345,7 @@ bool ShapeTable::load_text(std::string_view text, const std::string& source, std
             ++duplicates;
         }
         parsed[key] = spec;
+        }
     }
 
     entries_ = std::move(parsed);
