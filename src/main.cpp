@@ -87,6 +87,7 @@ struct Options {
     fs::path record, replay;
     fs::path dump_image;   // --dump-image: the image as the machine will run it, for RE tooling
     fs::path check_rooms;  // --check-rooms: decode every harvested room from ROM and compare
+    int rom_room_map = -1, rom_room_x = 0, rom_room_y = 0;   // --rom-room MAP:X,Y
     int scale = 4;
     bool no_vsync = false;
     bool start_diorama = false;
@@ -178,6 +179,11 @@ usage: ffa [options]
                         With --save-state that parks a reusable state on that map.
                         Never reaching it is reported with its denominator, and
                         exits non-zero rather than saving the wrong room.
+  --rom-room MAP:X,Y    draw a room the machine has never been in. With --diorama
+                        the picture comes from the ROM alone: the room grid, the
+                        tiles, and (with --dx) the colours the DX patch would use.
+                        No save state. It is the STATIC room, so an exit a script
+                        has opened is drawn shut — see --check-rooms.
   --check-rooms <file>  decode every room a harvest recorded straight from the ROM and
                         compare against the metatiles the GAME loaded. Needs no
                         machine and no save state: it is the gate on the room
@@ -392,6 +398,22 @@ bool parse_args(int argc, char** argv, Options& o) {
         }
         else if (a == "--dump-wram") { const char* v = next("--dump-wram"); if (!v) return false; o.dump_wram = v; }
         else if (a == "--dump-every") { const char* v = next("--dump-every"); if (!v) return false; o.dump_every = std::atoi(v); o.dump_state = true; }
+        else if (a == "--rom-room") {
+            const char* v = next("--rom-room"); if (!v) return false;
+            const std::string_view sv(v);
+            const auto colon = sv.find(':'), comma = sv.find(',');
+            if (colon == std::string_view::npos || comma == std::string_view::npos ||
+                comma < colon) {
+                lucent::error("boot", "--rom-room wants MAP:X,Y (hex map, decimal room), got '{}'",
+                              v);
+                return false;
+            }
+            o.rom_room_map = static_cast<int>(
+                std::strtoul(std::string(sv.substr(0, colon)).c_str(), nullptr, 16));
+            o.rom_room_x = std::atoi(std::string(sv.substr(colon + 1, comma - colon - 1)).c_str());
+            o.rom_room_y = std::atoi(std::string(sv.substr(comma + 1)).c_str());
+            o.headless = true;
+        }
         else if (a == "--check-rooms") { const char* v = next("--check-rooms"); if (!v) return false; o.check_rooms = v; o.headless = true; }
         else if (a == "--dump-image") { const char* v = next("--dump-image"); if (!v) return false; o.dump_image = v; o.headless = true; }
         else if (a == "--record") { const char* v = next("--record"); if (!v) return false; o.record = v; }
@@ -1034,6 +1056,102 @@ Scene build_scene(const ffa::gb::Machine& machine, const ffa::game::StateView& v
 }
 
 
+// Builds the same Scene from the ROM instead of from a running machine, for a room the machine has
+// never been in. This is the whole point of the DX colour RE: claims C036-C038 turn (map, roomX,
+// roomY) into a palette block and an attribute page, both ROM data, so a room's colour no longer
+// requires standing in it.
+//
+// WHERE THIS IS WEAKER THAN THE LIVE PATH, stated because the two produce pictures that look alike:
+//   * the STATIC room. Scripts rewrite exit cells after loading (re-frontier step room-overlays),
+//     so a door the game has opened is drawn shut here. `--check-rooms` measures that residue.
+//   * no characters. OAM is machine state and there is none.
+//   * DMG grey without a DX image, because the base ROM carries no colour at all.
+Scene build_scene_from_rom(const ffa::world::RomData& world_rom,
+                           std::span<const std::uint8_t> dx_image, int map, int rx, int ry,
+                           const ffa::world::ShapeTable& shapes, const ffa::world::VoxLibrary& models,
+                           const ffa::render::Look& look, std::string& error) {
+    Scene s;
+    const auto grid = world_rom.room_grid(map, rx, ry, error);
+    if (grid.size() != static_cast<std::size_t>(ffa::world::kRoomW * ffa::world::kRoomH)) return s;
+
+    s.room.map = static_cast<std::uint8_t>(map);
+    s.room.x = static_cast<std::uint8_t>(rx);
+    s.room.y = static_cast<std::uint8_t>(ry);
+    s.room.encoding_type = world_rom.rooms(map).encoding;
+    std::copy(grid.begin(), grid.end(), s.room.tiles.begin());
+
+    // The DX chain. Without an image every cell falls to palette 0 and the four DMG shades, which
+    // is what the base ROM actually is rather than an invented grey.
+    std::array<std::uint8_t, 256> tile_palette{};
+    s.palette_rgb.assign(32 * 3, 0.0f);
+    bool colour = false;
+    if (dx_image.size() >= 0x13 * 0x4000) {
+        const std::size_t sel_addr =
+            static_cast<std::size_t>((((map & 0x7F) + 0x41) << 8) | ((rx & 0x0F) << 4) | (ry & 0x0F));
+        const std::uint8_t sel = dx_image[0x11 * 0x4000 + (sel_addr - 0x4000)];
+        const std::size_t pal = 0x10 * 0x4000 + (0x4100 + sel * 0x40 - 0x4000);
+        for (int i = 0; i < 32; ++i) {
+            const unsigned v = dx_image[pal + i * 2] | dx_image[pal + i * 2 + 1] << 8;
+            ffa::core::gbc_correct(v & 0x1F, (v >> 5) & 0x1F, (v >> 10) & 0x1F,
+                                   &s.palette_rgb[i * 3]);
+        }
+        const std::size_t page = 0x12 * 0x4000 + (((sel + 0x41) << 8) - 0x4000);
+        for (int t = 0; t < 256; ++t) tile_palette[t] = dx_image[page + t] & 0x07;
+        colour = true;
+    } else {
+        for (int pl = 0; pl < 8; ++pl) {
+            for (int c = 0; c < 4; ++c) {
+                const float g = 1.0f - c * 0.30f;
+                s.palette_rgb[(pl * 4 + c) * 3 + 0] = g * 0.94f;
+                s.palette_rgb[(pl * 4 + c) * 3 + 1] = g;
+                s.palette_rgb[(pl * 4 + c) * 3 + 2] = g * 0.86f;
+            }
+        }
+    }
+
+    // The atlas is indexed by the ROM's OWN tile number here, not by a VRAM slot — there is no
+    // VRAM. That is consistent because `art` below is filled from the metatile table, which holds
+    // the same numbering. Mixing the two is what draws the HUD font on the terrain.
+    s.tile_atlas.assign(static_cast<std::size_t>(ffa::render::kBgAtlasW) * ffa::render::kBgAtlasH,
+                        0u);
+    for (int tile = 0; tile < 256; ++tile) {
+        const auto px = world_rom.tile_pixels(map, tile);
+        for (int row = 0; row < 8; ++row) {
+            for (int col = 0; col < 8; ++col) {
+                s.tile_atlas[((tile / 16) * 8 + row) * ffa::render::kBgAtlasW + (tile % 16) * 8 +
+                             col] = px[row * 8 + col];
+            }
+        }
+    }
+
+    const auto metatiles = world_rom.metatiles(map);
+    s.art.resize(static_cast<std::size_t>(ffa::world::kRoomW) * ffa::world::kRoomH);
+    for (int cy = 0; cy < ffa::world::kRoomH; ++cy) {
+        for (int cx = 0; cx < ffa::world::kRoomW; ++cx) {
+            const std::size_t cell = static_cast<std::size_t>(cy) * ffa::world::kRoomW + cx;
+            ffa::world::CellArt& a = s.art[cell];
+            const std::uint8_t mti = s.room.tiles[cell];
+            if (mti >= metatiles.size()) continue;
+            for (int q = 0; q < 4; ++q) {
+                const std::uint8_t tile = metatiles[mti].tiles[q];
+                a.sub[q].tile = tile;
+                a.sub[q].palette = tile_palette[tile];
+                a.sub[q].flip_x = false;   // the metatile table carries no flips; the tilemap does
+                a.sub[q].flip_y = false;
+            }
+        }
+    }
+
+    s.rig.room_key = ffa::render::room_key(s.room.map, s.room.x, s.room.y);
+    s.mesh = ffa::world::build_room_mesh(s.room.tiles, metatiles, s.art,
+                                         shapes.loaded() ? &shapes : nullptr, s.room.map,
+                                         s.tile_atlas, look.ambient_occlusion,
+                                         models.empty() ? nullptr : &models, s.palette_rgb);
+    lucent::info("render", "room built from the ROM: map ${:02x} ({},{}), {}",
+                 map, rx, ry, colour ? "DX colour from bank $10/$12" : "DMG shades (no DX image)");
+    return s;
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
@@ -1547,9 +1665,26 @@ int main(int argc, char** argv) {
         rig.framing() = opts.framing;
         rig.set_mode(opts.camera_mode);
         rig.nudge(opts.camera_yaw, 0.0f, 0.0f);
-        const Scene scene = build_scene(machine, view, world_rom, shapes, models,
-                                        opts.look,
-                                        opts.camera_mode == ffa::render::CameraMode::kFirst);
+        Scene scene;
+        if (opts.rom_room_map >= 0) {
+            // No machine involved. The room the guest happens to be in is irrelevant here.
+            std::span<const std::uint8_t> image;
+            if (opts.use_dx && roms.dx) image = roms.dx->data;
+            scene = build_scene_from_rom(world_rom, image, opts.rom_room_map, opts.rom_room_x,
+                                         opts.rom_room_y, shapes, models, opts.look, err);
+            if (scene.mesh.vertices.empty()) {
+                lucent::error("render", "--rom-room: {}", err.empty() ? "no geometry built" : err);
+                return 1;
+            }
+            if (!opts.use_dx) {
+                lucent::warn("render",
+                             "no --dx, so this room is drawn in the four DMG shades. The colour "
+                             "tables are in the DX image and the base ROM has none.");
+            }
+        } else {
+            scene = build_scene(machine, view, world_rom, shapes, models, opts.look,
+                                opts.camera_mode == ffa::render::CameraMode::kFirst);
+        }
         if (opts.tune) report_tuning(snap, world_rom, shapes, scene.mesh, scene);
         if (opts.weave_metatile >= 0) {
             // Seeded from a cell in THIS room that really uses the metatile, so the pixels are the
