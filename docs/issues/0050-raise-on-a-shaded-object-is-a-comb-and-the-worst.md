@@ -16,6 +16,21 @@ trees were hairbrushes, and low brown stumps stood along the shore. Screenshots 
 
 ## Two distinct causes, and neither is "the voxel technique is wrong"
 
+**CORRECTION, measured after the fact.** This section originally said all of these were combs —
+that every one of them had daylight punched through it. That is true of the CLIFFS and false of
+the tree, the spire, the cone and the boulder. `comb_check.py` (instrument I018) scores the raised
+mask of outdoor `$47` at 1 component and 0 HOLES: it was a solid prism, not a bundle of stalks.
+Re-authoring `$47` back to `voxel h=1.15 raise=1,2,3` and rendering map $00 (15,13) shows what it
+really was — a solid canopy standing on a streaked skirt
+(`scratch/screenshots/weave/ab-47-old-crop.png`). **There are two defects, not one**, and the
+woven models were the right fix for both; the reason given below was only right for the first.
+
+  1. a fragmented mask — real daylight through the object. Cliffs `$41` (35 holes), `$31` (58),
+     and the flame `$16` (8 components, 4 loners).
+  2. a SOLID prism 1.15 cells tall whose vertical sides are `paint=tile` smearing the top pixel
+     downwards. Nothing is wrong with the mask; the object is simply a striped stump. `$47`,
+     `$4f`, `$37`, `$3b`.
+
 **1. `raise=` assumes the tile's colour indices split into OBJECT and FLOOR. On a shaded object
 they do not.** `raise=1,2,3` leaves index 0 flat. That is right for a tree drawn over plain grass,
 where index 0 *is* the grass. It is wrong for a craggy cliff face, where index 0 is the SUNLIT TOP
@@ -132,6 +147,11 @@ the scene when `--rom-room` is in play. Verified: `--rom-room 00:0,8 --tune` now
 
 ## What to take from this
 
+* **A discriminator has to be scored against renders, not against beliefs.** Validating I018 I
+  labelled five tiles "renders fine" from memory; two of them were not fine and one, `$16`, is a
+  flame that had been extruded 0.30 high with its bright core standing out as a separate chip. It
+  is now `upright face=camera`, which is what the placement exists for. The tool disagreeing with
+  me was right twice and wrong four times, and I could only tell which by rendering each one.
 * **A `raise=` subset is a claim that the tile is an object ON a floor.** If the tile is a shaded
   solid that fills its cell, the honest answers are `raise=0,1,2,3` (a block) or a woven model —
   never a subset.

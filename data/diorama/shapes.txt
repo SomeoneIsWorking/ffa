@@ -121,7 +121,11 @@
 02,03,04,05,06 $1a model model=pot floor=$00            # the pair of pots
 02,03,04,05,06 $1d model model=stool floor=$00          # stool
 02,03,04,05,06 $0d voxel h=0.38 raise=1,3               # stool (this one has no index 2 to speak of)
-02,03,04,05,06 $16 voxel h=0.30 raise=1,2,3             # small floor object
+02,03,04,05,06 $16 upright face=camera floor=$00       # a FLAME. Not a floor object: a 0.30 voxel
+                                                       # of fire is a low lump with the bright core
+                                                       # standing out of it as a separate chip.
+                                                       # Fire has no depth to give it, which is
+                                                       # exactly what `upright` is for.
 
 # ── map $0d — the caves ─────────────────────────────────────────────────────────────────────────
 # Palette 1/0 rock over a #7785a6 floor. The floor colour is index 1, which is why the boulders
