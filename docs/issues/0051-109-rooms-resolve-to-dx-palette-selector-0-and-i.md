@@ -49,6 +49,25 @@ front of an unfinished piece of RE.
 **Do not "fix" this by special-casing selector 0.** If the derivation is wrong the bug is in the
 index or the bank, and every room using every other selector is then also unproven.
 
+## More of the world is affected than the first sweep suggested
+
+The uniform-room sweep for claim C056 rendered 32 more rooms and **8 of them are the white-on-black
+case** — map `$09` (4,2) and (4,3), `$0a` (0,6) and (1,1), `$0b` (0,0) and (2,2), `$0c` (0,3) and
+(0,4). A quarter of that sample, against 9.9% of the world overall, because selector-0 rooms
+cluster in the caves and the caves are where the uniform rooms are.
+
+**The attribution was checked, not read off the thumbnails.** All eight resolve to selector 0.
+The four other cave rooms in the same sweep — `$08` (1,4), `$08` (6,5), `$0d` (0,1), `$0d` (1,1) —
+look normal and all four resolve to selector 8. Twelve rooms, no crossover in either direction.
+The symptom tracks the selector exactly, which is what makes this worth settling rather than
+shrugging at: whatever is happening, it is not noise in the renderer.
+
+Also worth recording, because it changes what the symptom means: caves `$03` and `$14` are DITHER
+tiles — a 50% checkerboard the Game Boy uses to fake a mid-tone. In a palette whose entries are
+black, black and white, a dither reads as a hard checkerboard rather than as a mid-grey, which is
+part of why these rooms look as stark as they do. That is evidence about the SYMPTOM's severity,
+not about whether the selector is right, and it does not settle anything.
+
 ## Related
 
 Claims C036-C038 (the DX room palette derivation) are what this would falsify if the derivation
