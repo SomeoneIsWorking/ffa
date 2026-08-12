@@ -116,9 +116,18 @@ void TracePoints::install_watch(gb::Machine& machine) {
                 // shortly BEFORE this address — enough to find it in the listing.
                 lucent::info("watch",
                              "{} @${:04x}: ${:02x} -> ${:02x}  by {:02x}:${:04x}  "
+                             "map ${:02x} room ({},{})  "
                              "AF=${:04x} BC=${:04x} DE=${:04x} HL=${:04x}",
                              w.label, addr, w.have_last ? w.last : 0, value,
-                             bank_of(machine, r.pc), r.pc, r.af, r.bc, r.de, r.hl);
+                             bank_of(machine, r.pc), r.pc,
+                             // WHICH ROOM WAS LOADING. Without this, a write caught during a room
+                             // load can only be attributed by guessing from the source address,
+                             // and I did exactly that on issue #47 — inferred the room from DE
+                             // falling inside its computed stream range, with no way to check.
+                             // wMapNumber/wRoomX/wRoomY are fixed WRAM addresses (bank00:$26dc
+                             // and $273b/$273f write them), so this costs three peeks.
+                             machine.peek(0xC3F5), machine.peek(0xC3F6), machine.peek(0xC3F7),
+                             r.af, r.bc, r.de, r.hl);
                 ++w.printed;
             }
             w.last = value;

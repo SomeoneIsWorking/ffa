@@ -119,6 +119,38 @@ which room was loading, and the same run loads many rooms — several other grou
 same three cells appear with quite different values. Confirming the association needs the room
 registers sampled at the write, which the watchpoint does not currently print.
 
+### Caveat RESOLVED, and three more causes eliminated (2026-08-12)
+
+The caveat above named a gap in the instrument, so I closed the gap instead of leaving the
+inference hanging: `--watch` now prints `map $XX room (x,y)` on every line, read from
+wMapNumber/wRoomX/wRoomY. It confirms the attribution directly rather than by argument:
+
+```
+$c375: $00 -> $02  by 00:$2458  map $07 room (1,1)  DE=$7f07
+```
+
+So the write really does belong to map $07 room (1,1). Measured now, not assumed.
+
+Which sharpens the puzzle rather than solving it. Replaying the decoder's own expansion cell by
+cell shows it reads **exactly the same source addresses the game did** — cell 37 from `$7f07`,
+47 from `$7f11`, 48 from `$7f12`. Same stream, same rle_size, same byte positions. And:
+
+* **base ROM** at bank $07 `$7f07` = `$13`, not `$02`.
+* **DX image** at the same offset = `$13` too, so it is not a patch edit.
+* **no bank at all** in the base image has `$02`/`$01`/`$04` at `$7f07`/`$7f11`/`$7f12` — searched
+  all 16.
+
+So `A` at the `$2457` write did not come from `[DE]` in any bank. The remaining shape that fits: on
+the RLE path the loop exits at `dec C / jr Z` with `A` still holding a RUN VALUE from an earlier
+byte while `DE` has not yet been incremented, so the reported DE is the run's own byte rather than
+the source of that cell. Following that through is the next step; it means the reported DE cannot
+be read as "the byte this cell came from", which is the assumption the whole comparison above rests
+on.
+
+ELIMINATED SO FAR, each by measurement rather than argument: a script (`setRoomTile`), the flashing
+marker (a sprite), runtime minimap composition (77 of 80 cells match), a stale run-length
+(wMapTileRLECount is correct at the load), a DX patch edit, and a bank mix-up.
+
 ## Priority
 
 LOW, and deliberately parked. This is three cells on the MINIMAP — not game terrain, not rendered
