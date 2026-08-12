@@ -160,9 +160,17 @@ void TracePoints::install(gb::Machine& machine) {
             const bool novel = !st.have_last || !(r == st.last);
             if (st.printed < limit_ || novel) {
                 lucent::info("trace",
-                             "{} @{:02x}:${:04x} #{}  AF=${:04x} BC=${:04x} DE=${:04x} "
+                             "{} @{:02x}:${:04x} #{}  romb ${:02x}  AF=${:04x} BC=${:04x} "
+                             "DE=${:04x} "
                              "HL=${:04x} SP=${:04x}  (B={:3} C={:3} D={:3} E={:3}) op=${:02x}",
-                             st.pt.label, bank_of(machine, pc), pc, st.pt.hits, r.af, r.bc, r.de,
+                             // THE MAPPED BANK, same reason as --watch. A register holding a
+                             // $4000-$7fff pointer names a different byte in every bank, and the
+                             // PC's bank (printed above) is NOT necessarily the data's — bank 00
+                             // code reads banked data constantly. Omitting it cost issue #47 six
+                             // wrong hypotheses: the answer was "bank $18", a bank the base ROM
+                             // does not even have.
+                             st.pt.label, bank_of(machine, pc), pc, st.pt.hits,
+                             machine.rom_bank(), r.af, r.bc, r.de,
                              r.hl, r.sp,
                              r.bc >> 8, r.bc & 0xFF, r.de >> 8, r.de & 0xFF, opcode);
                 ++st.printed;
