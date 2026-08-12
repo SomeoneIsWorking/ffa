@@ -746,3 +746,51 @@
 0e,0f $4e flat                            # framed floor panel
 0e,0f $4d flat                            # steps from above — not extruded
 0e,0f $38 flat                            # ground noise
+
+
+# ── the last walkable floors ───────────────────────────────────────────────────────────────────
+# Everything still unauthored in the playable world was WALKABLE — no solid tile left anywhere
+# outside the title map — and every one of these was viewed as a 16x16 picture before being
+# written. They are floor patterns, plank walkways, ladders seen from above, sparse decoration,
+# and several cells that are a single flat colour. None is an object.
+#
+# They render identically either way, since unauthored already lies flat. Writing them down is the
+# difference between 'this is floor' and 'nobody has looked at this', which is the distinction the
+# whole worklist is built on.
+# caves
+08,09,0a,0b,0c,0d $61 flat                  # walkable floor (38 cells)
+08,09,0a,0b,0c,0d $63 flat                  # walkable floor (33 cells)
+08,09,0a,0b,0c,0d $5e flat                  # walkable floor (24 cells)
+08,09,0a,0b,0c,0d $0d flat                  # walkable floor (24 cells)
+08,09,0a,0b,0c,0d $4e flat                  # walkable floor (22 cells)
+08,09,0a,0b,0c,0d $29 flat                  # walkable floor (22 cells)
+08,09,0a,0b,0c,0d $62 flat                  # walkable floor (17 cells)
+08,09,0a,0b,0c,0d $02 flat                  # walkable floor (12 cells)
+08,09,0a,0b,0c,0d $2b flat                  # walkable floor (7 cells)
+08,09,0a,0b,0c,0d $5d flat                  # walkable floor (4 cells)
+08,09,0a,0b,0c,0d $3f flat                  # walkable floor (2 cells)
+08,09,0a,0b,0c,0d $1f flat                  # walkable floor (2 cells)
+08,09,0a,0b,0c,0d $65 flat                  # walkable floor (1 cells)
+08,09,0a,0b,0c,0d $69 flat                  # walkable floor (1 cells)
+08,09,0a,0b,0c,0d $46 flat                  # walkable floor (1 cells)
+08,09,0a,0b,0c,0d $68 flat                  # walkable floor (1 cells)
+# indoor
+02,03,04,05,06 $29 flat                     # walkable floor (26 cells)
+02,03,04,05,06 $65 flat                     # walkable floor (23 cells)
+02,03,04,05,06 $47 flat                     # walkable floor (22 cells)
+02,03,04,05,06 $02 flat                     # walkable floor (21 cells)
+02,03,04,05,06 $41 flat                     # walkable floor (19 cells)
+02,03,04,05,06 $3f flat                     # walkable floor (15 cells)
+02,03,04,05,06 $69 flat                     # walkable floor (9 cells)
+02,03,04,05,06 $2e flat                     # walkable floor (8 cells)
+02,03,04,05,06 $68 flat                     # walkable floor (6 cells)
+02,03,04,05,06 $5a flat                     # walkable floor (3 cells)
+02,03,04,05,06 $5b flat                     # walkable floor (3 cells)
+02,03,04,05,06 $67 flat                     # walkable floor (3 cells)
+02,03,04,05,06 $3c flat                     # walkable floor (3 cells)
+02,03,04,05,06 $4a flat                     # walkable floor (2 cells)
+02,03,04,05,06 $0a flat                     # walkable floor (2 cells)
+02,03,04,05,06 $66 flat                     # walkable floor (2 cells)
+02,03,04,05,06 $4d flat                     # walkable floor (1 cells)
+02,03,04,05,06 $4e flat                     # walkable floor (1 cells)
+02,03,04,05,06 $6a flat                     # walkable floor (1 cells)
