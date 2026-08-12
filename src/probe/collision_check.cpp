@@ -69,7 +69,8 @@ bool CollisionCheck::install_oracle(gb::Machine& machine, const gb::SymbolTable&
             if (machine.peek(id_addr) == game::kPlayerSlot) ++tally_.mode_calls_player[m];
             // Only the player's own call. wObjectIDCopy is written at bank00:$069b, before the
             // movement dispatch, so it names the object whose move is being tested.
-            if (machine.peek(id_addr) != game::kPlayerSlot) return false;
+            pending_obj_ = machine.peek(id_addr);
+            pending_is_player_ = pending_obj_ == game::kPlayerSlot;
             const auto r = machine.registers();
             // Everything the rule needs is in the guest's registers right here: A is the object's
             // collision byte, HL the ANDed attribute word, D and E the final tile coordinates. So
@@ -106,6 +107,30 @@ bool CollisionCheck::install_oracle(gb::Machine& machine, const gb::SymbolTable&
                                  (pending_.attr & 0x0030) == 0;
             const auto got = world::tile_collision(pending_.mode, pending_.attr, pending_.d,
                                                    pending_.e, have_prev_ ? &door : nullptr);
+            // ALL objects, bucketed by mode — but ONLY when the verdict belongs to the same object
+            // as the call. checkTileCollision and the four verdict sites are separate hooks, so
+            // "the next verdict after this call" is an ASSUMPTION, and it is the assumption that
+            // would manufacture disagreements out of thin air.
+            if (machine.peek(id_addr) != pending_obj_) {
+                ++tally_.any_obj_mismatch;
+            } else {
+                const int m = pending_.mode & world::kModeMask;
+                ++tally_.any_calls[m];
+                if (got == world::Passability::kDoorDependent) ++tally_.any_unanswerable[m];
+                else if (got == want) ++tally_.any_agreed[m];
+                else {
+                    ++tally_.any_disagreed[m];
+                    lucent::warn("probe",
+                                 "EXACT DISAGREE (mode {}, non-player object allowed) @${:04x}: "
+                                 "attr=${:04x} D={} E={} — the game said {}, the rule says {}",
+                                 m, v, pending_.attr, pending_.d, pending_.e,
+                                 z ? "BLOCKED" : "passable",
+                                 got == world::Passability::kBlocked ? "BLOCKED" : "passable");
+                }
+            }
+            // Everything below this line stays PLAYER-ONLY, so the figures existing claims quote
+            // keep meaning exactly what they meant.
+            if (!pending_is_player_) return false;
             ++tally_.exact_calls;
             if (is_door) {
                 if (got != world::Passability::kDoorDependent) {
@@ -428,6 +453,41 @@ bool CollisionCheck::report() const {
             lucent::info("probe",
                          "  MOVEMENT MODES over all {} call(s) by any object — {}| player only: {}",
                          total, all.empty() ? "(none) " : all, mine.empty() ? "(none)" : mine);
+    {
+        // PER MODE, ACROSS EVERY OBJECT — the modes the player never uses are exactly the ones the
+        // rule was transcribed blind, so this is the report that can retire that gap or confirm it.
+        lucent::Line ln;
+        ln.add("  PER-MODE against the guest's own answer, ALL objects:");
+        // SEEN vs VERIFIED, per mode, because they are wildly different and only the first is
+        // obvious. Mode 0 is CALLED 152 times on the fixtures and verified ZERO times: its answer
+        // never comes back through the four verdict sites this oracle watches, so those calls are
+        // evidence that the mode exists, not evidence that the rule is right about it. Reporting
+        // only the verified count printed "mode 0 NOT reached", which is false and reads as
+        // "there is nothing to check here".
+        int named = 0, seen_unverified = 0, unseen = 0;
+        for (int m = 0; m < 8; ++m) {
+            const int seen = t.mode_calls[m];
+            if (seen == 0 && t.any_calls[m] == 0) { ++unseen; continue; }
+            if (t.any_calls[m] == 0) {
+                ++seen_unverified;
+                ln.add(" mode {}: {} call(s) seen but 0 VERIFIED (no verdict of its own);",
+                       m, seen);
+                continue;
+            }
+            ++named;
+            ln.add(" mode {}: {}/{} verified of {} seen", m, t.any_agreed[m], t.any_calls[m], seen);
+            if (t.any_disagreed[m]) ln.add(" **{} DISAGREED**", t.any_disagreed[m]);
+            if (t.any_unanswerable[m]) ln.add(" ({} unanswerable)", t.any_unanswerable[m]);
+            ln.add(";");
+        }
+        ln.add("  {} mode(s) verified, {} CALLED BUT NEVER VERIFIED, {} not reached at all. Only "
+               "the first group has evidence; a mode in either of the others is transcribed "
+               "against none, whatever the call totals say.", named, seen_unverified, unseen);
+        ln.add("  {} capture(s) DROPPED because the verdict site belonged to a different object "
+               "than the call; those are pairing failures, not rule failures, and are scored as "
+               "neither.", t.any_obj_mismatch);
+        ln.flush(lucent::Level::Info, "probe");
+    }
             lucent::warn("probe",
                          "  a mode absent from that list is transcribed against NO evidence: mode 1 "
                          "is land, 5 is water, and 0/2/3/4/6/7 are not even named");

@@ -142,6 +142,21 @@ struct CollisionTally {
     // exactly the overstatement claim C045's falsifier names. Counted apart so the report cannot
     // make that claim without the evidence.
     int exact_parity_1a28 = 0, exact_parity_1a20 = 0;
+    // EVERY OBJECT'S CALL, PER MODE — kept apart from the player-only tally above so the numbers
+    // existing claims cite do not silently change meaning.
+    //
+    // The exact oracle was filtered to the player, which was right for the DELTA-based model (it
+    // needed the player's position) and is a pure loss for this one: the guest hands us A, HL, D
+    // and E at the call and the Z flag at the verdict, and those are the object's own registers
+    // whoever it belongs to. The cost was concrete — modes 0/2/4/6/7 are transcribed against NO
+    // evidence (frontier step metatile-collision) while the game was making 152 mode-0 calls per
+    // run from other objects and the probe was dropping every one on the floor.
+    std::array<int, 8> any_calls{}, any_agreed{}, any_disagreed{}, any_unanswerable{};
+    // Captures whose verdict site belonged to a DIFFERENT object than the call. If this is nonzero
+    // the pairing is unsound for non-player objects and every per-mode figure above is suspect —
+    // reported, never silently dropped, because 98 "disagreements" that are really mispairings
+    // would read as a defect in the collision rule.
+    int any_obj_mismatch = 0;
     int exact_abandoned = 0;    // captured at $190f but no verdict site followed in that frame
 };
 
@@ -179,6 +194,8 @@ class CollisionCheck {
     std::uint16_t metatile_attr(std::uint8_t d, std::uint8_t e) const;
     Pending pending_{};
     bool have_pending_ = false;
+    bool pending_is_player_ = false;
+    std::uint8_t pending_obj_ = 0xFF;   // wObjectIDCopy at the CALL, re-checked at the verdict
 };
 
 }  // namespace ffa::probe
