@@ -644,7 +644,19 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 
   WHAT REMAINS, small and named. Modes 0/1/2/3 are verified against real play (C046). Mode 5 is
   water, carried by exactly two NPCs (#94, #95) — reachable, so the water branch can get real
-  evidence WITHOUT a boat, correcting an assumption recorded twice earlier. Mode 7 is
+  evidence WITHOUT a boat, correcting an assumption recorded twice earlier. AND THE TARGET IS NOW
+  A NUMBER: setNpcSpawnTable (03:$444a) indexes NPCSpawnPointers (03:$7142, bounded by
+  data_03_73d0, 654/6 = 109 entries exactly) and picks one of four options per slot. Exactly four
+  entries offer a water NPC, all on slot 2 and all at 3-in-4 odds:
+
+      index  0 and  8 -> $7518  options [2, 94, 94, 94]
+      index 28 and 29 -> $7520  options [3, 95, 95, 95]
+
+  The live index is readable with `--watch $c5ae` (and the rolled types at $c5a8..$c5ad). On
+  dx.state the explorer only ever sees index $03 and $32, which is why 30000 frames produced no
+  mode-5 call — the water tables are simply not active where issue #41 confines it. So exercising
+  the water branch means reaching a room whose spawn index is 0, 8, 28 or 29, and any candidate
+  room can be checked in one run without knowing the mapping in advance. Mode 7 is
   specialEffectInit plus three NPCs (#12-#14). Modes 4 and 6 need no evidence because nothing
   reaches them, and the probe prints the per-mode census every run, so if one ever fires C050 is
   falsified on the spot.
