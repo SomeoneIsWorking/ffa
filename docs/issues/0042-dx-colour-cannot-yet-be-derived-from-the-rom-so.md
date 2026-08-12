@@ -95,3 +95,23 @@ the room loader, so this moves the dependency from "the tilemap the PPU drew" to
 loader filled" — one step, not the whole way. The next RE step is where the loader gets them from:
 if [$DC00] is a function of (map, room) and $DA00 of the map's tileset, both come out of the ROM
 and the visit requirement is gone. `--watch $dc00` on a room transition is the measurement.
+
+### Note (2026-08-12)
+The scene id is the room number in hex (claim C036), so the page chain is entirely ROM data. What
+is left is $DA00, and two searches say it is BUILT rather than stored:
+
+  - its 256 live bytes appear NOWHERE in the 1 MiB image, on all three scenes;
+  - restricted to the 42 VRAM slots map $00's room actually uses, no offset in the image
+    reproduces them either.
+
+The second search on the map $07 dump is worthless and the tool said so: that dump has only ONE
+used slot, so seven offsets "matched". Recording that because a one-slot denominator is exactly
+the shape of evidence that reads as a result.
+
+Bank $13 at $4009 does `[$DA00 + vram_slot] = class`, indexed by WHERE a tile landed in VRAM
+rather than by which tile it is, which is why no flat slot-indexed table exists. Deriving it means
+modelling the tile loader's source-to-slot mapping. Next measurement: trace bank $13:$4009,
+recording (slot, class) together with the loader's source pointer from the registers, and check
+the class against a per-tileset table beside the graphics in ROM.
+
+Tracked from here as re-frontier step `dx-attributes`.
