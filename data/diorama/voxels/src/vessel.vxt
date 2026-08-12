@@ -1,0 +1,63 @@
+# A large urn — indoor metatiles $0c (shoulder) and $1c (body and foot), which are ONE object.
+#
+# The tile's own picture is NOT reproduced here; this file is committed and that would be
+# shipping extracted graphics. Look at it with the contact sheet.
+#
+# WHY ONE MODEL FOR TWO CELLS. The ROM gives the two halves different metatile indices, and in
+# every room that has them the $1c is directly below the $0c — checked, 4 of 4 in map $02 (7,5).
+# It is drawn the way a Game Boy has to draw something taller than a tile: the shouldered top in
+# the north cell and the tapering body and foot in the south one. Authored separately they were
+# two unrelated 1.15-high extrusions, 88 cells each, with a seam across the middle of every jar.
+# `group=urn` makes them one object the way `group=bed` does for $0f/$1f.
+#
+# CARVED: an amphora. Widest and tallest across the belly, which sits under the north cell where
+# the ROM draws the shoulder; drawing in gently through the cell boundary; then a body that flares
+# once more above a pinched foot. The profile is the whole judgement here — from directly above an
+# urn and a plate are the same drawing, and the ROM only ever draws it from above.
+#
+# The grid is 16 wide by 32 DEEP, one cell by two, and the first row is the BACK. It is at most 15
+# voxels tall because that is one cell: a model voxel is 1/16 of a cell and a height grid cannot
+# go higher. So this is an urn read as wide-and-low rather than tall-and-narrow — the honest limit
+# of the format, not a choice.
+#
+# The first carve pinched the body to a half-width of 3 and it rendered as a standing LAMP: a thin
+# dark stalk under a bright flared cap. Measured on map $02 (7,5). A jar's body is not much
+# narrower than its shoulder — the taper is gentle, and it is the foot that pinches in.
+#
+# Then:  python3 tools/vox/weave.py data/diorama/voxels/src/vessel.vxt
+#        and in shapes.txt:  02,03,04,05,06 $0c model model=vessel group=urn floor=$00
+#                            02,03,04,05,06 $1c model model=vessel group=urn floor=$00
+
+heights
+  ................
+  ................
+  ...9999999999...
+  ..cccccccccccc..
+  .eeeeeeeeeeeeee.
+  .ffffffffffffff.
+  .ffffffffffffff.
+  .ffffffffffffff.
+  .ffffffffffffff.
+  .ffffffffffffff.
+  .ffffffffffffff.
+  .ffffffffffffff.
+  .ffffffffffffff.
+  .ffffffffffffff.
+  .ffffffffffffff.
+  .eeeeeeeeeeeeee.
+  .eeeeeeeeeeeeee.
+  ..dddddddddddd..
+  ..cccccccccccc..
+  ..cccccccccccc..
+  ..bbbbbbbbbbbb..
+  ...bbbbbbbbbb...
+  ...aaaaaaaaaa...
+  ...aaaaaaaaaa...
+  ...9999999999...
+  ...9999999999...
+  ...8888888888...
+  ..777777777777..
+  ..555555555555..
+  ..444444444444..
+  ...3333333333...
+  ................

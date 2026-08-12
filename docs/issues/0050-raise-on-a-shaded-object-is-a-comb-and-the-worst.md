@@ -88,6 +88,31 @@ above it, that shows as green vertical faces standing out of the lawn. Deliberat
 pixels changed, green wedges along the bottom edge and bottom-left. The shipped orientation raises
 only grey. Restoring the file reproduced the pre-flip PNG to 0 differing pixels.
 
+## $0c and $1c are one urn, not two objects
+
+88 cells each, authored as two unrelated 1.15-high extrusions, so every jar in the interiors had a
+seam across its middle. In every room that has them the `$1c` sits directly below the `$0c` —
+checked before carving, 4 of 4 in map $02 (7,5) — which is the same two-cell arrangement as the
+bed's `$0f`/`$1f`. `vessel.vxt` is a 16-wide by 32-DEEP height grid placed with `group=urn`.
+
+The first carve pinched the body to a half-width of 3 and rendered as a standing LAMP: a thin dark
+stalk under a bright flared cap. A jar's body is not much narrower than its shoulder; the taper is
+gentle and it is the FOOT that pinches. That is now written into the plan, because it is invisible
+in the text grid and obvious in the render.
+
+**A model can be at most 15 voxels tall**, because a voxel is 1/16 of a cell and a height grid's
+characters stop at `f`. A two-cell-tall object therefore cannot be built as one — this urn is read
+wide-and-low. That is the format's limit, stated here rather than worked around.
+
+## A duplicate slipped in, and the warning caught it
+
+The cliff-corner commit added `00,01 $32` and `$33` lines claiming those tiles had none. They both
+did. `--diorama` printed `re-authors map $00 metatile $33 (first at line 172) — the later entry
+wins` on the next run and the placement loader's duplicate counter is now back to 0. The lesson is
+narrow but real: `grep` for the tile in the whole file before adding a line, not just in the block
+being edited — the same index can appear in a themed block and again in a generated worklist block
+hundreds of lines away.
+
 ## What to take from this
 
 * **A `raise=` subset is a claim that the tile is an object ON a floor.** If the tile is a shaded

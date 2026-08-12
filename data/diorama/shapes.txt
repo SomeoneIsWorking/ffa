@@ -168,9 +168,7 @@
 00,01 $19 flat                          # rocky edge
 00,01 $1a flat                          # rocky edge
 00,01 $30 model model=cliff_se          # cliff corner — rock on the SE half, voxels/src/cliff_se.vxt
-00,01 $32 model model=cliff_sw          # cliff corner — rock on the SW half. $32/$33 had no outdoor
-00,01 $33 model model=cliff_sw          # line and fell through the `*` border block, as $51 did.
-00,01 $33 flat                          # slope
+00,01 $33 model model=cliff_sw          # cliff corner — rock on the SW half
 00,01 $34 flat                          # slope
 00,01 $50 flat                          # bank
 00,01 $52 model model=cliff_nw          # cliff corner — rock on the NW half
@@ -292,7 +290,7 @@
 00,01 $4a flat                         # walkable (33 cells)
 00,01 $22 flat                         # half-tile, so part of it is ground (31 cells)
 00,01 $4e flat                         # walkable (20 cells)
-00,01 $32 flat                         # half-tile, so part of it is ground (15 cells)
+00,01 $32 model model=cliff_sw         # cliff corner — rock on the SW half (15 cells)
 00,01 $75 flat                         # half-tile, so part of it is ground (11 cells)
 00,01 $7b flat                         # walkable (7 cells)
 00,01 $6a flat                         # walkable (6 cells)
@@ -516,8 +514,10 @@
 02,03,04,05,06 $25 voxel h=1.15 raise=1,2,3         # floor showing through stays flat; 18 room(s) agree (94 cells)
 02,03,04,05,06 $30 voxel h=1.15 raise=1,2,3         # floor showing through stays flat; 18 room(s) agree (94 cells)
 02,03,04,05,06 $35 voxel h=1.15 raise=1,2,3         # floor showing through stays flat; 18 room(s) agree (93 cells)
-02,03,04,05,06 $0c voxel h=1.15 raise=1,2,3         # floor showing through stays flat; 6 room(s) agree (88 cells)
-02,03,04,05,06 $1c voxel h=1.15 raise=1,2,3         # floor showing through stays flat; 6 room(s) agree (88 cells)
+02,03,04,05,06 $0c model model=vessel group=urn floor=$00  # large urn, shoulder — hand-woven 16x32,
+                                                           # voxels/src/vessel.vxt. $1c is always the
+                                                           # cell below it (4 of 4 in map $02 (7,5)).
+02,03,04,05,06 $1c model model=vessel group=urn floor=$00  # large urn, body and foot — same object
 02,03,04,05,06 $14 voxel h=1.15 raise=1,2,3         # floor showing through stays flat; 5 room(s) agree (78 cells)
 02,03,04,05,06 $03 voxel h=1.15 raise=1,2,3         # floor showing through stays flat; 5 room(s) agree (78 cells)
 02,03,04,05,06 $37 model model=cone floor=$00       # a cone — hand-woven, voxels/src/cone.vxt. raise=
