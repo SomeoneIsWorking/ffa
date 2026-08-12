@@ -664,3 +664,15 @@
 08,09,0a,0b,0c,0d $20 voxel h=1.15 raise=0,2,3   # cave wall, top edge; floor is index 1
 08,09,0a,0b,0c,0d $30 voxel h=1.15 raise=0,2,3   # cave wall, bottom edge; floor is index 1
 08,09,0a,0b,0c,0d $25 voxel h=1.15 raise=0,2,3   # cave wall edge; floor is index 1
+
+# ── caves: walkable floor textures ─────────────────────────────────────────────────────────────
+# All examined; all are floor you stand on, so all flat. The suggestions were wrong on every one of
+# them — $56 and $58 would have had their scattered pebbles stood up as posts, $22 and $23 their
+# whole mossy floor raised as a slab.
+08,09,0a,0b,0c,0d $19 flat               # dark mossy floor noise, no ground colour but still floor
+08,09,0a,0b,0c,0d $56 flat               # scattered pebbles on the cave floor
+08,09,0a,0b,0c,0d $58 flat               # the same pebble scatter
+08,09,0a,0b,0c,0d $22 flat               # mossy green floor, 5% of the plain floor showing
+08,09,0a,0b,0c,0d $23 flat               # the same mossy floor
+08,09,0a,0b,0c,0d $28 flat               # very sparse floor decoration
+08,09,0a,0b,0c,0d $60 flat               # plank walkway — a surface you cross
