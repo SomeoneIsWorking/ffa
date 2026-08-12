@@ -152,6 +152,56 @@ def compare_rom_only(image: bytes, base: bytes, vram: bytes, wram: bytes, scx: i
     return hits, 320, page
 
 
+def harvest_check(image: bytes, base: bytes, harvest_dirs):
+    """Every harvested room-visit that recorded per-cell palettes, ROM prediction vs what was drawn.
+
+    THIS IS THE BROAD ORACLE, and it exists because the settled-scene check has a denominator of
+    one map. A harvest line carries the map, the room, the 80 metatiles the game loaded and, on
+    CGB, the palette index each cell was DRAWN with — recorded by real runs months apart. Nothing
+    here needs a save state or a visit: the prediction is (map, room, metatile) -> palette."""
+    from ffa_rom import Rom, read_map_headers, read_metatiles   # noqa: PLC0415
+    headers = {h.index: h for h in read_map_headers(Rom(base))}
+    cache, rows, hits, total, maps, bad = {}, 0, 0, 0, set(), []
+    files = 0
+    for d in harvest_dirs:
+        for path in sorted(pathlib.Path(d).glob("*.txt")):
+            files += 1
+            for line in path.read_text().splitlines():
+                if not line.strip() or line.startswith("#") or "|" not in line:
+                    continue
+                body, _, tail = line.partition("|")
+                b, t = body.split(), tail.split()
+                if len(b) < 83 or len(t) < 80:
+                    continue
+                try:
+                    map_id, rx, ry = (int(v, 16) for v in b[:3])
+                    grid = [int(v, 16) for v in b[3:83]]
+                    drawn = [int(v) for v in t[:80]]
+                except ValueError:
+                    continue
+                if map_id not in headers:
+                    continue
+                if map_id not in cache:
+                    cache[map_id] = read_metatiles(Rom(base), headers[map_id])
+                page = page_from_rom(image, map_id, scene_id_from_room(rx, ry))
+                if page is None:
+                    continue
+                maps.add(map_id)
+                rows += 1
+                for cell, mti in enumerate(grid):
+                    if mti >= len(cache[map_id]):
+                        continue
+                    addr = (((page + PAGE_BIAS) & 0xFF) << 8) | cache[map_id][mti].tiles[0]
+                    pred = image[ATTR_BANK * 0x4000 + (addr - 0x4000)] & 0x07
+                    total += 1
+                    if pred == drawn[cell]:
+                        hits += 1
+                    else:
+                        bad.append((path.name, map_id, rx, ry, cell % 10, cell // 10, mti,
+                                    drawn[cell], pred))
+    return hits, total, rows, files, sorted(maps), bad
+
+
 def palettes_from_rom(image: bytes, selector: int) -> bytes:
     """The scene's 8 BG palettes, 4 colours each, BGR555 little-endian — 64 bytes, ROM only.
 
@@ -250,10 +300,42 @@ def main() -> int:
                          "multiple of 8 — because otherwise the tilemap on screen is not the room")
     ap.add_argument("--base", help="the unpatched base ROM, for the metatile tables")
     ap.add_argument("--palettes", help="raw 64-byte BG palette RAM to check the ROM block against")
+    ap.add_argument("--harvest-check", action="store_true",
+                    help="check the ROM prediction against every harvested room-visit that recorded "
+                         "per-cell palettes. Needs --image and --base. This is the broad oracle: it "
+                         "spans every map anyone has walked, without needing a save state in any.")
     ap.add_argument("--selftest", action="store_true")
     args = ap.parse_args()
     if args.selftest:
         return selftest()
+
+    if args.harvest_check:
+        if not args.image or not args.base:
+            print("error: --harvest-check needs --image and --base. CHECKED NOTHING.",
+                  file=sys.stderr)
+            return 2
+        dirs = [pathlib.Path(__file__).resolve().parents[2] / "scratch" / "harvest",
+                pathlib.Path(__file__).resolve().parents[2] / "tests" / "fixtures"]
+        present = [d for d in dirs if d.is_dir()]
+        if not present:
+            print(f"error: none of {[str(d) for d in dirs]} exists — CHECKED NOTHING. A harvest is "
+                  f"produced by `--harvest <path>` on any run.", file=sys.stderr)
+            return 2
+        hits, total, rows, files, maps, bad = harvest_check(
+            pathlib.Path(args.image).read_bytes(), pathlib.Path(args.base).read_bytes(), present)
+        if total == 0:
+            print(f"error: {files} harvest file(s) held NO room-visit with per-cell palettes — "
+                  f"those are only recorded on CGB runs. CHECKED NOTHING.", file=sys.stderr)
+            return 2
+        print(f"{hits}/{total} cell(s) over {rows} harvested room-visit(s) in {files} file(s), "
+              f"maps {' '.join(f'${m:02x}' for m in maps)}")
+        if bad:
+            print(f"  {len(bad)} disagreement(s):")
+            for x in bad[:12]:
+                print(f"    {x[0]} map ${x[1]:02x} room ({x[2]},{x[3]}) cell ({x[4]},{x[5]}) "
+                      f"metatile ${x[6]:02x}  drawn {x[7]}  predicted {x[8]}")
+            return 1
+        return 0
 
     missing = [n for n in ("image", "vram", "wram") if not getattr(args, n)]
     if missing:

@@ -55,10 +55,36 @@ def write_png(path: pathlib.Path, rgb_rows: list[bytes], width: int, height: int
     )
 
 
-def render_room(rom: Rom, header, metatiles, indices: list[int]) -> list[bytes]:
-    """160x128 RGB. Metatile tile order is top-left, top-right, bottom-left, bottom-right."""
+def dx_colour(image: bytes, map_id: int, room_x: int, room_y: int):
+    """(palette_rgb, attr_of_tile) for a room, from the DX image alone. None if there is no image.
+
+    Claims C036-C038: the selector is the room number in hex, the 8 BG palettes are the 64 bytes
+    at bank $10 + $4100 + sel*$40, and a tile's palette index is bank $12's page (sel + $41).
+    Nothing here is observed from a running machine — that is the whole point, since the room being
+    drawn is usually one nobody has walked to."""
+    if image is None:
+        return None
+    sel_addr = (((map_id & 0x7F) + 0x41) << 8) | ((room_x & 0x0F) << 4) | (room_y & 0x0F)
+    sel = image[0x11 * 0x4000 + (sel_addr - 0x4000)]
+    raw = image[0x10 * 0x4000 + (0x4100 + sel * 0x40 - 0x4000):][:64]
+    palette = []
+    for i in range(32):
+        w = raw[i * 2] | (raw[i * 2 + 1] << 8)
+        r, g, b = w & 0x1F, (w >> 5) & 0x1F, (w >> 10) & 0x1F
+        # The same 5-bit-to-8-bit expansion src/core/gbc_correct uses for the live path, so a ROM
+        # render and a live render are comparable rather than merely similar.
+        palette.append((r * 255 // 31, g * 255 // 31, b * 255 // 31))
+    page = 0x12 * 0x4000 + (((sel + 0x41) << 8) - 0x4000)
+    return palette, [image[page + t] & 0x07 for t in range(256)]
+
+
+def render_room(rom: Rom, header, metatiles, indices: list[int], colour=None) -> list[bytes]:
+    """160x128 RGB. Metatile tile order is top-left, top-right, bottom-left, bottom-right.
+
+    `colour` is dx_colour()'s result, or None for the four DMG shades."""
     width, height = ROOM_W * 16, ROOM_H * 16
     pixels = [[0] * width for _ in range(height)]
+    pal_of = [[0] * width for _ in range(height)]
 
     for cell, mt_index in enumerate(indices):
         if mt_index >= len(metatiles):
@@ -71,15 +97,17 @@ def render_room(rom: Rom, header, metatiles, indices: list[int]) -> list[bytes]:
         for quad, tile_index in enumerate(mt.tiles):
             tile = decode_tile(rom, header.gfx_bank, header.gfx_addr + tile_index * 16)
             ox, oy = cx + (quad % 2) * 8, cy + (quad // 2) * 8
+            pal = colour[1][tile_index] if colour else 0
             for y in range(8):
                 for x in range(8):
                     pixels[oy + y][ox + x] = tile[y * 8 + x]
+                    pal_of[oy + y][ox + x] = pal
 
     rows = []
-    for row in pixels:
+    for y, row in enumerate(pixels):
         out = bytearray()
-        for v in row:
-            out.extend(SHADES[v])
+        for x, v in enumerate(row):
+            out.extend(colour[0][pal_of[y][x] * 4 + v] if colour else SHADES[v])
         rows.append(bytes(out))
     return rows
 
@@ -91,6 +119,10 @@ def main() -> int:
     ap.add_argument("--room", help="X,Y room coordinates within the map")
     ap.add_argument("--png", type=pathlib.Path)
     ap.add_argument("--headers", action="store_true", help="list every map header and exit")
+    ap.add_argument("--dx-image", type=pathlib.Path,
+                    help="the DX-patched image (./build/ffa --dx --dump-image ...). With it the "
+                         "room is drawn in the DX colours the game would use, derived from the ROM "
+                         "— no save state, no visit. Without it, four DMG shades.")
     args = ap.parse_args()
 
     if not args.rom.exists():
@@ -137,7 +169,14 @@ def main() -> int:
 
     if args.png:
         metatiles = read_metatiles(rom, header)
-        write_png(args.png, render_room(rom, header, metatiles, indices), ROOM_W * 16, ROOM_H * 16)
+        colour = None
+        if args.dx_image:
+            if not args.dx_image.exists():
+                print(f"error: no DX image at {args.dx_image} — RENDERED NOTHING", file=sys.stderr)
+                return 1
+            colour = dx_colour(args.dx_image.read_bytes(), args.map, rx, ry)
+        write_png(args.png, render_room(rom, header, metatiles, indices, colour),
+                  ROOM_W * 16, ROOM_H * 16)
         print(f"wrote {args.png}")
     return 0
 

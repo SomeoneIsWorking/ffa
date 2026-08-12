@@ -1,7 +1,7 @@
 ---
 id: 42
 title: DX colour cannot yet be derived from the ROM, so a room must be VISITED to render it
-status: investigating
+status: resolved
 symptom: the diorama takes per-cell CGB palette from the live BG tilemap, so rendering map $0e in DX colour needs a save state standing in it — and no autonomous route reaches it
 tags: dx,re,hd2d,palettes
 created: 2026-08-12
@@ -164,3 +164,27 @@ prove the page selection. The discriminating control is a page that differs on t
 
 REMAINING: all six settled scenes are map $00, and nothing is wired into the renderer yet.
 Tracked in re-frontier step dx-attributes.
+
+### Resolution (2026-08-12)
+RESOLVED for extraction. A room's DX colour — palette indices AND the RGB behind them — comes out
+of the ROM from (map, roomX, roomY) with no save state and no visit:
+
+    sel        = image[bank $11][ (((map & $7f) + $41) << 8 | (roomX << 4 | roomY)) - $4000 ]
+    rgb        = image[bank $10][ $4100 + sel * $40 ... +64 ]
+    attr(quad) = image[bank $12][ ((sel + $41) << 8 | metatile.tiles[quad]) - $4000 ]
+
+`tools/extract/dump_room.py --dx-image` draws any room of any map in DX colour. The town (map $0e)
+renders without anything ever having walked there in a DX run — which is what this issue was
+opened about.
+
+Checked against what real runs DREW: 4952/4960 cells over 62 harvested room-visits across ten
+maps ($00 $01 $02 $03 $04 $06 $07 $0d $0e $0f), including map $0e room (1,0) at 80/80. The
+harvests were recorded months before the mechanism was known, so the oracle is independent.
+
+The 8 failures are 2 distinct cells in one room repeated across four files of one deterministic
+run: map $07 room (1,1) cells (7,4) and (8,4). That room was captured in wMainGameState $11, a
+menu, where the tilemap on screen is not the room's — the explanation is consistent but NOT
+proven, and claim C039 carries it as the falsifier.
+
+STILL OPEN elsewhere: the 3D diorama reads the live tilemap. Wiring this lookup into
+src/main.cpp's build_scene is tracked on re-frontier step dx-attributes, not here.
