@@ -62,3 +62,21 @@ So all three shortcuts are dead: floor-colour matching (28%), the stricter per-i
 and now shape compactness. What distinguishes a walkable object from a walkable surface is what the
 picture DEPICTS, and nothing measurable stands in for it. The remaining ~65 clean walkable tiles
 need eyes, roughly six per pass with tools/extract/tile_look.py.
+
+
+## Partial explanation found 2026-08-12 (issue #55)
+
+The derivation and the hand-authored masks are not always answering the same question. The
+derivation asks "is this index drawn in the ground COLOUR", by RGB equality; the mask says "is this
+index part of the OBJECT". A palette that draws two of a tile's indices in the same RGB makes those
+two questions disagree, and **10.4% of the world's (room, tile) instances — 1749 of 16782 — have
+such a collapse**, concentrated in exactly the dark maps where authoring is hardest.
+
+Worked example: caves `$20` index 2 is a darker shade of its rock band. Map `$08` room (1,0) draws
+it `(82,41,41)` against a `(131,65,65)` floor and the derivation gets it right; room (5,0) draws
+both index 2 and the floor pure black and the derivation calls the rock floor. 44% of that tile's
+508 room-instances fall the wrong way, with the tile identical throughout.
+
+So some part of the missing 63% is this, not a defect in the masks. It does NOT make the derivation
+usable — the fix is to judge floor by structure rather than colour, which is unbuilt — but "37%
+agreement" overstates how wrong the derivation is about what it is actually asked.

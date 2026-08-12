@@ -75,7 +75,19 @@ def room_index(rom, headers):
 
 def ground_colour(rom, header, pal, page):
     """The map's own floor colour: the commonest colour of metatile $00, which every tileset uses
-    as its ground (verified walkable, land bits $30, on all 16 maps)."""
+    as its ground (verified walkable, land bits $30, on all 16 maps).
+
+    KNOWN FLAW, measured — this returns an RGB, and every caller tests `colour[i] == ground`, which
+    is an identity test on the RENDERED colour rather than on what the index MEANS. A palette that
+    draws two of a tile's indices in the same RGB therefore reports the OBJECT index as floor.
+    **1749 of 16782 (room, tile) instances in the world — 10.4% — have such a collapse**, heavily
+    concentrated in the dark maps ($0b 630, $06 293, $0c 231, $05 160, $08 147, $0a 126).
+
+    Concretely: caves $20 has index 2 as a darker shade of its rock band, and in map $08 room (1,0)
+    that reads correctly — but in room (5,0) the palette draws index 2 and the floor both as pure
+    black, so index 2 is reported as floor in 44% of the tile's rooms. The tile never changes; the
+    palette stops distinguishing it. So the "rooms disagree" warning below is partly an artefact,
+    and judging floor by structure rather than colour is the real fix (issue #55)."""
     hist = collections.Counter()
     mt = read_metatiles(rom, header)
     for ti in mt[0].tiles:
@@ -236,6 +248,10 @@ def main() -> int:
             og = ground_colour(rom, h, opal, opage)
             _, ocol = picture(rom, h, tile, opal, opage)
             verdicts.add(tuple(suggest_raise(ocol, og)))
+        # PARTLY AN ARTEFACT — see ground_colour's note and issue #55. A tile whose rooms
+        # "disagree" may simply have a palette that collapses two indices onto one RGB in some of
+        # them, which reads as the object index becoming floor. Treat this as "go and LOOK", which
+        # is what it was always for, not as evidence that the tile is genuinely ambiguous.
         disagree = (f"  !! {len(verdicts)} different answers across the "
                     f"{len(all_rooms[(home, tile)])} room(s) that hold it: "
                     f"{sorted(verdicts)} — palette varies by room, so pick deliberately"
