@@ -1,7 +1,7 @@
 ---
 id: 41
 title: The explorer stalls inside a script and never leaves the overworld
-status: investigating
+status: resolved
 symptom: --explore under --dx from dx.state visits 2 distinct rooms in 6000-30000 frames and ends at wMainGameState $10 / flags $0e; the explorer reports 622 unstick presses, every one of them while the game held the input. Blocks any run that needs to reach another map (e.g. --stop-on-map 0e for the town).
 tags: explorer,scripts,hd2d
 created: 2026-08-12
@@ -243,3 +243,45 @@ Kept anyway: it is a guess replaced by data, it triples transitions, it regresse
 makes the real-exit sample large enough to be worth reading (both rules now score 164/164, which
 the report already warns is uninformative — that is a fact about a sample where every exit is easy,
 not a vindication).
+
+### Note (2026-08-12)
+RESOLVED, and the premise was partly wrong: the last of the confinement is TERRAIN, not the planner.
+
+The check named at the end of the previous note — do the never-used sides get refused by
+far_side_open, or does the BFS still not reach them — has an answer, now that the debug line
+reports the SAME test can_step applies rather than the band it used to:
+
+    room (7,5)  can_step lets OUT E4 W6 N4 S10   ring REACHED by BFS E0 W4 N1 S0
+    room (6,5)  can_step lets OUT E6 W0 N2 S1    ring REACHED by BFS E4 W0 N1 S0
+    room (11,9) can_step lets OUT E6 W2 N4 S0    ring REACHED by BFS E4 W2 N0 S0
+
+Ten south-ring cells of (7,5) would let the player out and the BFS reaches none of them. So it is
+interior connectivity — and the interior is not the rule being wrong:
+
+    of 186 REFUSED move(s): 186 by the half-tile parity branch, 0 by a solid cell
+
+Not one refusal is a solid cell. What bounds the flood is the 4237-of-12333 door-dependent
+cells, which in an OUTDOOR room are cliff, tree and water — attr & $30 == 0 with no door behind
+them. Rendering the rooms from the ROM (`dump_room.py --dx-image`, possible only since this
+session) shows exactly that: room (7,5) is grass ringed by cliff with WATER across its southern
+edge, and (11,9) is cliff and forest with one path east.
+
+So the six rooms are the reachable set for a walker with no boat. Final Fantasy Adventure gates
+progression on items and story events, and the explorer is not failing to find a door — there is
+no door to find. The town (map $0e) is reached after events this run has not performed.
+
+WHAT THIS ISSUE DID FIX, all measured and all kept:
+  * the game's own gate (wMainGameState) instead of the player object: 1276 -> 12512 steps
+  * START released, which one press had held down for the rest of the process
+  * plan()'s goal filter judging a boundary by the rule, not by an interior's door geometry
+  * heading_ kept through a transition, which is what made "REAL EXITS: 0" a lie on every run
+  * can_step judging a boundary by whether the terrain CONTINUES, read from the neighbouring
+    room in the ROM: 33 -> 101 room changes, 17 -> 53 real exits over 20000 frames
+
+DEAD ENDS recorded above: the seeded planner tie-break (coverage 4 -> 1), the whole-ring optimism
+(33 -> 22 room changes), and a two-sample room guard (did not remove the artefact and cost a frame
+per transition).
+
+CONSEQUENCE FOR ISSUE #43: map $04 room (4,0) and map $06 room (3,1) are not reachable by
+exploring, and no amount of planner work will change that. They need a save state made by playing
+past the story gate.

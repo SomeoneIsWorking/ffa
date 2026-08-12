@@ -44,6 +44,11 @@ struct ExplorerStats {
     // in the overworld leaves the player object standing in the room, so "is the slot in use"
     // answers yes all the way through it.
     int skip_frozen = 0;
+    // Of the moves can_step REFUSES, how many were refused by the half-tile parity branch rather
+    // than by a solid cell. The parity rule is verified against calls the game MADE (claim C028's
+    // 1345/1345), but a planner asks about positions the movement code may never produce — so if
+    // this dominates, the planner's 8-pixel grid is the wrong node set, not the rule.
+    mutable long blocked_half_parity = 0, blocked_solid = 0;
     // PER ROOM, WHICH SIDES ARE SEALED. The aggregate edge audit says the rule allows 2872 outward
     // steps across 87 room-entries, which sounds like plenty and is compatible with the explorer
     // being confined to six rooms — because a room can have three open sides that all lead back

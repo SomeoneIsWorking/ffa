@@ -121,6 +121,11 @@ bool Explorer::can_step(const game::Snapshot& s, int bd, int be, int dir) const 
             return true;
         case world::Passability::kBlocked:
             ++stats_.rule_blocked;
+            if (world::land_class(attr) == world::LandClass::kHalfParity) {
+                ++stats_.blocked_half_parity;
+            } else {
+                ++stats_.blocked_solid;
+            }
             return false;
         case world::Passability::kDoorDependent: {
             // Walls AND doorways land here. Be optimistic only where a doorway plausibly is -- the
@@ -412,18 +417,16 @@ Explorer::Dir Explorer::plan(const game::Snapshot& s) {
                 else if (cd >= H - 1) dir = 3;
                 if (dir < 0) continue;
                 if (seen[cd * W + ce]) ++reach[dir];
-                const bool door_col = ce >= 8 && ce <= 11, door_row = cd >= 6 && cd <= 9;
-                if (((ce <= 0 || ce >= W - 1) && door_row) ||
-                    ((cd <= 0 || cd >= H - 1) && door_col) || can_step(s, cd, ce, dir)) {
-                    ++cand[dir];
-                }
+                // The SAME test plan() now applies, not the band it used to. A diagnostic that
+                // reports what the planner would have accepted last week is worse than none.
+                if (can_step(s, cd, ce, dir)) ++cand[dir];
             }
         }
         lucent::debug("explore",
                       "plan map ${:02x} room ({},{}) from ({},{}): goal cell {} score {} -> dir {}"
                       "   BFS flooded {}/{} cell(s) [by (d&1,e&1): {}/{} {}/{} {}/{} {}/{}], "
                       "can_step allows {}/{} moves"
-                      "   ring REACHED by BFS E{} W{} N{} S{}   would-be GOALS E{} W{} N{} S{}",
+                      "   ring REACHED by BFS E{} W{} N{} S{}   can_step lets OUT E{} W{} N{} S{}",
                       s.room.map, s.room.x, s.room.y, start_e, start_d, best_cell, best_score,
                       best_cell >= 0 ? first_step[best_cell] : -1, flooded, W * H,
                       par[0], par_all[0], par[1], par_all[1], par[2], par_all[2], par[3],
@@ -670,6 +673,15 @@ void Explorer::report() const {
             }
             line.flush(lucent::Level::Info, "explore");
         }
+    }
+    if (t.rule_blocked > 0) {
+        lucent::info("explore",
+                     "  of {} REFUSED move(s): {} by the half-tile parity branch, {} by a solid "
+                     "cell. Parity is right about moves the game MADE, and a planner asks about "
+                     "positions the movement code may never produce — if this is dominated by "
+                     "parity, the 8-pixel grid is the wrong node set rather than the rule being "
+                     "wrong.",
+                     t.rule_blocked, t.blocked_half_parity, t.blocked_solid);
     }
     const long asked = t.rule_passable + t.rule_blocked + t.rule_declined;
     lucent::info("explore",
