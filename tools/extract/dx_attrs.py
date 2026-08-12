@@ -11,20 +11,26 @@ and has no CGB attributes at all, so the assignment is added by the DX patch and
 disassembly. This is the reimplementation of it, and the gate that says the reimplementation still
 agrees with the game.
 
-THE MECHANISM, reverse engineered from DX bank $12 at $4040 (the routine that writes the attribute
-map; found with `--watch $9c22`, read with `FFA_BANK=12 FFA_IMAGE=dx scripts/ghidra-decomp.sh`):
+THE MECHANISM, reverse engineered from three DX banks (found by watching the address each stage
+writes, read with `FFA_BANK=<n> FFA_IMAGE=dx scripts/ghidra-decomp.sh`):
 
-    attr(cell) = image[ bank $12 ][ (([$DC00] + $41) << 8 | [$DA00 + tile(cell)]) - $4000 ]
+    page       = image[ bank $11 ][ (((map & $7f) + $41) << 8 | scene_id) - $4000 ]   // = [$DC00]
+    attr(cell) = image[ bank $12 ][ ((page + $41) << 8 | [$DA00 + tile(cell)]) - $4000 ]
 
-so a cell's palette is a function of its TILE INDEX alone, through two indirections:
+  bank $12 at $4040   writes the attribute map, one byte per cell, toggling VBK around each write
+  bank $11 at $4000   fills [$DC00] from a 16-page table — one page per map, indexed by scene id
+  bank $13 at $42e0   an MRU list of 64 (map, scene id) pairs at $C400; the FRONT pair is the
+                      live one, which is why the page selector is read from $C400/$C401
+
+So a cell's palette is a function of its TILE INDEX alone within a scene, through two indirections:
 
     $DA00 + tile   a 256-byte WRAM table, tile -> an offset within a page
     [$DC00] + $41  the page, i.e. which of bank $12's tables this scene uses
 
-WHAT IT DOES NOT ANSWER. $DA00 and $DC00 are WRAM, written by the room loader, so this still needs
-a running machine — it moves the dependency from "the tilemap the PPU drew" to "two tables the
-loader filled", which is one step, not the whole way. Deriving those two from the map number and
-room coordinates is what would let a room be coloured without visiting it.
+WHAT IT DOES NOT ANSWER. The $DA00 table and the scene id are still LIVE state: $DA00 is filled by
+bank $13 at $4009 and the scene id is whatever pushed the MRU list. So this moves the dependency
+from "the tilemap the PPU drew" to "one table and one byte the loader produced" — most of the way,
+not all of it. Deriving the scene id from (map, room) is what would remove the visit entirely.
 
 WHAT IT STRUCTURALLY CANNOT SEE. Only the 20x16 tiles of the ROOM, taken from the scroll position.
 Outside that the window/HUD is drawn by the same routine's other branch, which fixes the attribute
@@ -37,7 +43,9 @@ import argparse
 import pathlib
 import sys
 
-BANK = 0x12          # measured: of the image's 64 banks, exactly one satisfies every pair
+ATTR_BANK = 0x12     # measured: of the image's 64 banks, exactly one satisfies every pair
+PAGE_BANK = 0x11     # holds one 256-entry page-selector table per map
+SCENE = 0xC400       # [$C400] map, [$C401] scene id — the front of bank $13's MRU list
 DA_TABLE = 0xDA00    # tile -> page offset
 DC_SELECT = 0xDC00   # scene -> which page of bank $12
 PAGE_BIAS = 0x41
@@ -63,7 +71,16 @@ def predict(image: bytes, tile: int, da: list[int], select: int):
     addr = (((select + PAGE_BIAS) & 0xFF) << 8) | da[tile]
     if not 0x4000 <= addr < 0x8000:
         return None
-    off = BANK * 0x4000 + (addr - 0x4000)
+    off = ATTR_BANK * 0x4000 + (addr - 0x4000)
+    return image[off] if off < len(image) else None
+
+
+def page_from_rom(image: bytes, map_id: int, scene_id: int):
+    """What [$DC00] should be, straight out of bank $11. None if the lookup leaves the window."""
+    addr = ((((map_id & 0x7F) + PAGE_BIAS) & 0xFF) << 8) | scene_id
+    if not 0x4000 <= addr < 0x8000:
+        return None
+    off = PAGE_BANK * 0x4000 + (addr - 0x4000)
     return image[off] if off < len(image) else None
 
 
@@ -75,6 +92,10 @@ def compare(image: bytes, vram: bytes, wram: bytes, scx: int, scy: int, svbk: in
     tiles, attrs = vram[0x1800:0x1C00], vram[0x3800:0x3C00]
     da = [wram_d000(wram, DA_TABLE + i, svbk) for i in range(256)]
     select = wram_d000(wram, DC_SELECT, svbk)
+    # The same number, derived rather than read: bank $11's table for this map, indexed by the
+    # scene id at the front of the MRU list. Reported beside the live value so a divergence shows
+    # up as a divergence instead of being hidden by using the live one for everything.
+    derived = page_from_rom(image, wram[SCENE - 0xC000], wram[SCENE + 1 - 0xC000])
     tx0, ty0 = scx // 8, scy // 8
     hits, misses = 0, []
     for y in range(ROOM_H):
@@ -88,7 +109,7 @@ def compare(image: bytes, vram: bytes, wram: bytes, scx: int, scy: int, svbk: in
             else:
                 misses.append(None)
     total = ROOM_W * ROOM_H
-    return hits, total, [m for m in misses if m], select
+    return hits, total, [m for m in misses if m], select, derived
 
 
 def selftest() -> int:
@@ -99,9 +120,9 @@ def selftest() -> int:
     must be REPORTED as a miss."""
     fails = []
     # A tiny fake image: bank $12's page $46 holds attribute (tile & 7) at offset `tile`.
-    image = bytearray(BANK * 0x4000 + 0x4000)
+    image = bytearray(ATTR_BANK * 0x4000 + 0x4000)
     for t in range(256):
-        image[BANK * 0x4000 + (0x4600 - 0x4000) + t] = t & 7
+        image[ATTR_BANK * 0x4000 + (0x4600 - 0x4000) + t] = t & 7
     vram = bytearray(0x4000)
     wram = bytearray(0x8000)
     for i in range(256):
@@ -114,14 +135,14 @@ def selftest() -> int:
             vram[0x1800 + i] = tile
             vram[0x3800 + i] = tile & 7                      # what the mechanism would draw
 
-    hits, total, misses, _ = compare(bytes(image), bytes(vram), bytes(wram), 0, 0)
+    hits, total, misses, _, _ = compare(bytes(image), bytes(vram), bytes(wram), 0, 0)
     if hits != total:
         fails.append(f"POSITIVE case scored {hits}/{total} — the check cannot confirm a scene it "
                      f"was handed agreeing data for")
 
     # Negative: one cell drawn with the wrong palette must be caught.
     vram[0x3800 + 5 * 32 + 3] ^= 0x04
-    hits2, total2, misses2, _ = compare(bytes(image), bytes(vram), bytes(wram), 0, 0)
+    hits2, total2, misses2, _, _ = compare(bytes(image), bytes(vram), bytes(wram), 0, 0)
     if hits2 != total2 - 1 or not misses2:
         fails.append(f"NEGATIVE case scored {hits2}/{total2} with {len(misses2)} miss(es) — one "
                      f"corrupted cell was NOT reported, so a disagreeing scene would pass")
@@ -157,11 +178,14 @@ def main() -> int:
             return 2
 
     scx, scy = (int(v, 0) for v in args.scroll.split(","))
-    hits, total, misses, select = compare(pathlib.Path(args.image).read_bytes(),
-                                          pathlib.Path(args.vram).read_bytes(),
-                                          pathlib.Path(args.wram).read_bytes(),
-                                          scx, scy, args.svbk)
-    print(f"[$DC00]=${select:02x} -> bank ${BANK:02x} page ${(select + PAGE_BIAS) & 0xFF:02x}00; "
+    hits, total, misses, select, derived = compare(pathlib.Path(args.image).read_bytes(),
+                                                   pathlib.Path(args.vram).read_bytes(),
+                                                   pathlib.Path(args.wram).read_bytes(),
+                                                   scx, scy, args.svbk)
+    agree = "agrees" if derived == select else f"DISAGREES (rom says ${derived:02x})" \
+        if derived is not None else "could not be derived"
+    print(f"[$DC00]=${select:02x} -> bank ${ATTR_BANK:02x} page ${(select + PAGE_BIAS) & 0xFF:02x}00; "
+          f"bank ${PAGE_BANK:02x}'s page table {agree}; "
           f"{hits}/{total} room cell(s) predicted from the ROM")
     if misses:
         print(f"  {len(misses)} disagreement(s), first few (x, y, tile, drawn, predicted):")
