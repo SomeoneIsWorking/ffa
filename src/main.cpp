@@ -1130,7 +1130,12 @@ Scene build_scene_from_rom(const ffa::world::RomData& world_rom,
             return dx_image[0x11 * 0x4000 + (addr - 0x4000)];
         };
         const std::uint8_t sel = selector(0x41);
-        const std::size_t pal = 0x10 * 0x4000 + (0x4100 + selector(0x61) * 0x40 - 0x4000);
+        // A palette-table entry of 0 is a SENTINEL: the game programmes block 31, not block 0.
+        // Measured 64/64 on nine table-zero rooms across seven maps. Block 0's palette 0 is white
+        // on black, so reading the sentinel literally produced 109 plausibly-broken-looking rooms
+        // and issue #51 was written about them.
+        const std::uint8_t pal_sel = selector(0x61) ? selector(0x61) : 31;
+        const std::size_t pal = 0x10 * 0x4000 + (0x4100 + pal_sel * 0x40 - 0x4000);
         for (int i = 0; i < 32; ++i) {
             const unsigned v = dx_image[pal + i * 2] | dx_image[pal + i * 2 + 1] << 8;
             ffa::core::gbc_correct(v & 0x1F, (v >> 5) & 0x1F, (v >> 10) & 0x1F,

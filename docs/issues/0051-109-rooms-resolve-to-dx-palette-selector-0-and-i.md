@@ -1,6 +1,6 @@
 ---
 id: 51
-title: 109 rooms resolve to DX palette selector 0 and render white-on-black — unsettled
+title: 109 rooms resolve to DX palette selector 0 and render white-on-black — selector 0 is a SENTINEL for block 31
 status: fixed
 symptom: A sweep of 32 rooms across all 16 maps found three (map $09 (4,2) and (4,3), map $0b (7,5)) drawn as white outlines on black, which does not look like a cave.
 tags: dx,palette,render
@@ -8,7 +8,36 @@ created: 2026-08-12
 updated: 2026-08-12
 ---
 
-## SETTLED: the derivation is right and those rooms really are black and white
+## REVERSED 2026-08-12 — the rooms are NOT black and white, and this issue's own evidence was circular
+
+**The finding below is wrong and the mechanism behind it is now understood.** A table entry of 0 is
+a SENTINEL, not block 0: the game programmes **block 31**, which is dark blue and teal, not block 0,
+whose palette 0 is literally white `(31,31,31)` on black. So the 109 rooms were never white-on-black
+in the game; the derivation was.
+
+**Why this issue certified the wrong answer.** Its evidence was three rooms re-read with `--goto`,
+which lands the room by guest-calling `drawRoomFromMap` and **never reprograms the palette**. The
+palette left in CGB RAM was the boot palette — and the boot palette IS block 0. So the prediction
+said "block 0", the machine still held block 0, and they agreed 32/32. **The agreement was
+guaranteed by construction and measured nothing.** This is exactly the failure the project rule
+about instruments that cannot show the other answer is written against, and the 32/32 read as proof.
+
+Re-read with `--goto-script`, which runs the ROM's own load sequence to `scriptOpCodeEND`, the same
+three rooms give block 31, not block 0:
+
+    map $0b (0,0)   old dump -> block 0    full script warp -> block 31   (16/64 bytes differ)
+    map $09 (4,2)   old dump -> block 0    full script warp -> block 31
+    map $0a (1,1)   old dump -> block 0    full script warp -> block 31
+
+And the rule generalises: nine table-zero rooms across seven maps ($05 $06 $08 $09 $0a $0b $0f) all
+programme block 31, 64/64 bytes each. Ruled out that it is merely the previous palette persisting —
+the pre-warp palette is block 0, and the result is 31.
+
+`--goto` is now DISTRUSTED for any palette question (instrument I019); it remains fine for landing a
+room. The fix is in the three derivation sites, and the whole settled-dump corpus now scores 19 of
+20 rooms exactly across 13 of the 16 maps.
+
+## The original, WRONG conclusion, kept because the way it fooled me is the lesson
 
 Not a bug. The oracle that was missing — the machine actually IN one of those rooms — now exists:
 `--goto MAP:X,Y` drives the ROM's OWN room loader (`drawRoomFromMap`, bank 01) through a guest

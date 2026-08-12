@@ -33,9 +33,12 @@ untouched — it stands. C056 (the by-eye sweep over all 16 maps) does NOT: its 
 judged in the wrong colours, so its shape findings survive and its colour findings are void, and a
 caveat saying so is now on the claim.
 
-**Issue #51 is NOT affected, and that was checked rather than assumed.** The 109 rooms that resolve
-to selector 0 are the SAME 109 under both tables — zero rooms changed their zero-ness — so the
-white-on-black caves remain the game's own picture.
+**Issue #51: the first answer here was "not affected", and that was WRONG.** The 109 rooms do hold
+the same table value under both tables — zero changed their zero-ness — and I concluded from that
+that #51 survived. It does not: **0 is a SENTINEL and the game programmes block 31**, so none of
+those 109 rooms uses block 0 and none of them is white-on-black. Checking that the value was
+unchanged was not the same as checking what the value MEANS, and the distinction is the whole bug.
+See #51's reversal.
 
 **How it was found.** Not by more warping. Three settled live palette dumps were searched against
 the WHOLE 1 MiB image for an exact 64-byte match: each matched exactly one place, and every one was

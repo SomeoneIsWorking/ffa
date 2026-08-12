@@ -1,8 +1,9 @@
 ---
 id: I019
 kind: instrument
-status: trusted
+status: DISTRUSTED
 created: 2026-08-12
+distrusted_on: 2026-08-12
 ---
 
 ## Instrument
@@ -16,3 +17,9 @@ Puts the machine in any of the 1100 rooms by GUEST-CALLING the ROM's own drawRoo
 ## Known failure modes
 
 (none recorded yet)
+
+## DISTRUSTED 2026-08-12
+
+For PALETTE questions only, and it is a by-construction lie rather than noise. `--goto` lands a room by guest-calling drawRoomFromMap, which does NOT reprogram CGB palette RAM, so the palette read afterwards is whatever was there before — and at boot that is block 0. Any derivation predicting block 0 therefore 'confirms' at 64/64 without the game having agreed to anything. That is precisely how issue #51 certified 109 rooms as white-on-black. It remains TRUSTED for landing a room and for reading room/tilemap state, which it verifies against wMapNumber/wRoomX/wRoomY. Use I020 (--goto-script) for anything palette-related: it runs the ROM's own six-step load to scriptOpCodeEND.
+
+> Every result this instrument produced is suspect until it is re-validated.

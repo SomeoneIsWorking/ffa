@@ -74,7 +74,11 @@ def dx_colour(image: bytes, map_id: int, room_x: int, room_y: int):
         return image[0x11 * 0x4000 + ((((map_id & 0x7F) + bias) << 8 | scene) - 0x4000)]
 
     sel = selector(0x41)
-    raw = image[0x10 * 0x4000 + (0x4100 + selector(0x61) * 0x40 - 0x4000):][:64]
+    # A palette-table entry of 0 is a SENTINEL and the game programmes block 31 instead — measured
+    # 64/64 on nine table-zero rooms across seven maps. Reading it as block 0 is what made issue
+    # #51 report 109 rooms as white-on-black; block 0's palette 0 really is white on black, so the
+    # wrong answer looked like a finding.
+    raw = image[0x10 * 0x4000 + (0x4100 + (selector(0x61) or 31) * 0x40 - 0x4000):][:64]
     palette = []
     for i in range(32):
         w = raw[i * 2] | (raw[i * 2 + 1] << 8)

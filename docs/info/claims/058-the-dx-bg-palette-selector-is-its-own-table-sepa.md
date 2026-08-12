@@ -15,7 +15,32 @@ The DX BG palette selector is its OWN table, separate from the attribute page: b
 
 Found by exact-block search, not by guessing: three settled live CGB-palette dumps each match exactly ONE 64-byte run in the whole 1 MiB image, all of them aligned blocks of the bank-$10 table (indices 32, 29, 0) — so the palettes were never transformed, only mis-indexed. Searching the image for a base whose [map][scene] satisfies all three truths at once returned bank $11:$6100, uniquely among page-aligned bases. Measured over every saved live palette dump with a map/room in its name — 11 of 15, on 7 of the 16 maps: the new table gives the true selector 11/11, the old one 6/11. dump_room's derived palette vs live CGB RAM went 192/352 colours -> 352/352. DENOMINATOR, corrected: the two tables differ on 872 of the world's 1100 real rooms (79.3%) and every one of the 16 maps is affected, so the fix recolours most of the world. Only 5 of the 11 dumps are DISCRIMINATING — the other 6 sit on rooms where the two tables happen to agree, which is an accident of which rooms had ever been dumped rather than a property of their maps, and is why this read as a two-map bug. 9 maps have no live dump at all.
 
-Cross-checked downstream: the 109 rooms that resolve to selector 0 are the SAME 109 under both tables (zero rooms changed their zero-ness), so issue #51's finding that the white-on-black caves are the game's own picture survives this claim replacing C038.
+Cross-checked downstream: the 109 rooms that resolve to selector 0 are the SAME 109 under both tables (zero rooms changed their zero-ness). NOTE — the conclusion first drawn from that, "so issue #51's finding survives", is WRONG and was corrected within the hour: the 109 rooms are unchanged in their TABLE VALUE, but that value is a sentinel and none of them uses block 0 at all. See the section below.
+
+## Confirmed and EXTENDED 2026-08-12 — a sentinel, and four independent maps
+
+The original evidence rested on rooms that were largely non-discriminating, so four rooms were
+picked BECAUSE the two tables disagree there, on four maps with no prior dump, and warped with
+`--goto-script` (script run to `scriptOpCodeEND`):
+
+    map $00 (1,0)   attr 1  -> 20/64      palette table 62 -> 64/64   NEW correct
+    map $02 (1,0)   attr 10 -> 50/64      palette table 52 -> 64/64   NEW correct
+    map $01 (1,0)   attr 24 -> 10/64      palette table 80 -> 64/64   NEW correct
+    map $0f (3,0)   attr 19 ->  4/64      palette table 46 ->  5/64   NEITHER (issue #54)
+
+**A table entry of 0 is a SENTINEL for block 31, not block 0.** Nine table-zero rooms across seven
+maps ($05 (7,3), $06 (2,0), $08 (5,0), $09 (4,2), $0a (1,1), $0b (0,0), $0b (3,0), $0f (0,7),
+$0f (4,5)) all have the game programme block 31, 64/64 bytes each. Not a stale palette: the pre-warp
+palette is block 0 and the answer is 31. **The ROM code that performs this substitution has NOT been
+found** — it is an empirical rule, recorded as such in `docs/re-frontier.md`, not a decompiled one.
+
+Reading the sentinel literally is what made issue #51 report 109 rooms as white-on-black: block 0's
+palette 0 is white `(31,31,31)` on black, so the wrong answer looked like a finding, and it was
+"confirmed" by `--goto`, which never reprograms palettes and so returned the boot palette — block 0
+again (instrument I019 now distrusted for palette questions).
+
+Corpus after both fixes: **19 of 20 settled dumps exact, across 13 of the 16 maps**; the one failure
+is issue #54.
 
 ## What would falsify it
 

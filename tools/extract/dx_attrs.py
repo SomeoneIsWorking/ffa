@@ -78,6 +78,12 @@ PAGE_BIAS = 0x41
 # indexing, its own bias. It is not the attribute page: the two tables agree on most maps (which is
 # why one number stood in for both for so long) and disagree on $08 and $0e. Issue #53.
 PAL_PAGE_BIAS = 0x61
+# A table entry of 0 is a SENTINEL, not block 0. Seven rooms on seven maps ($05 (7,3), $06 (2,0),
+# $08 (5,0), $09 (4,2), $0a (1,1), $0b (0,0), $0b (3,0), $0f (0,7), $0f (4,5)) all hold 0 and all
+# have the game programme block 31 — 64/64 bytes, every one. MEASURED, and the ROM code that does
+# it has NOT been found yet, so this is an empirical rule (see docs/re-frontier.md). Believing 0
+# meant block 0 is what made issue #51 report 109 rooms as white-on-black.
+PAL_DEFAULT = 31
 ROOM_W, ROOM_H = 20, 16   # tiles, i.e. 10x8 metatiles
 
 
@@ -124,7 +130,9 @@ def palette_selector_from_rom(image: bytes, map_id: int, scene_id: int):
     if not 0x4000 <= addr < 0x8000:
         return None
     off = PAGE_BANK * 0x4000 + (addr - 0x4000)
-    return image[off] if off < len(image) else None
+    if off >= len(image):
+        return None
+    return image[off] or PAL_DEFAULT
 
 
 def scene_id_from_room(room_x: int, room_y: int) -> int:

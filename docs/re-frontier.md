@@ -863,9 +863,16 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 - deps: dx-palettes, gfx-extract
 - evidence: The chain is transcribed and reproduces what the game draws, with no live state at all:
 
-      sel        = image[bank \$11][ (((map & \$7f) + \$41) << 8 | (roomX << 4 | roomY)) - \$4000 ]
-      rgb        = image[bank \$10][ \$4100 + sel * \$40 ... +64 ]      // 8 palettes x 4, BGR555
+      scene      = (roomX << 4) | roomY
+      sel        = image[bank \$11][ (((map & \$7f) + \$41) << 8 | scene) - \$4000 ]   // ATTRIBUTE page
+      pal_sel    = image[bank \$11][ (((map & \$7f) + \$61) << 8 | scene) - \$4000 ]   // PALETTE block
+      pal_sel    = pal_sel or 31                                      // 0 is a SENTINEL, see gap
+      rgb        = image[bank \$10][ \$4100 + pal_sel * \$40 ... +64 ]  // 8 palettes x 4, BGR555
       attr(quad) = image[bank \$12][ ((sel + \$41) << 8 | metatile.tiles[quad]) - \$4000 ]
+
+  The two selectors are SEPARATE tables and this step asserted one for both until 2026-08-12; they
+  agree on only 228 of the world's 1100 rooms, so most of the world was coloured from the wrong
+  block (issue #53, claim C058 replacing the falsified C038).
 
   Found by watching each stage's write with bank-qualified traces and reading DX banks \$10-\$13 in
   Ghidra — code the base ROM does not contain, so no disassembly covers it. Claims C034-C039.
@@ -882,7 +889,17 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
   palette block scores 26/64; forcing page \$46 scores 184/320; but forcing the wrong ROOM still
   scored 320/320, because pages \$42 and \$4a are byte-identical over the 27 tiles that room uses.
 - where: tools/extract/dx_attrs.py, docs/info/claims/034,035,036
-- gap: The renderer is wired: \`--rom-room MAP:X,Y --diorama <png> --dx\` draws a room the machine has
+- gap: **The sentinel is MEASURED, NOT DECOMPILED, and that is the one honest hole in this step.** A
+  palette-table entry of 0 makes the game programme block 31; verified 64/64 on nine table-zero rooms
+  across seven maps, and not a stale palette (the pre-warp palette is block 0, the answer is 31). But
+  the DX code that performs the substitution has not been found, so `pal_sel or 31` is an empirical
+  rule standing in for a mechanism. It is not a fabricated output — the value is the game's own, read
+  back from CGB RAM — but until the code path is located it could be a default, a range check, or a
+  per-map fallback that happens to be 31 on all seven maps tested. **Map \$0f (3,0) is a live
+  counterexample to the table itself** (issue #54): it programmes block 234, which appears in no row.
+  Corpus: 19 of 20 settled dumps exact across 13 of the 16 maps.
+
+  The renderer is wired: \`--rom-room MAP:X,Y --diorama <png> --dx\` draws a room the machine has
   never been in, in DX colour, from the ROM alone. Cross-checked against the live path on a room
   that CAN be visited — map \$00 room (10,9) — where both build a 154344-vertex mesh, identical.
   The two pictures differ in 7.13% of pixels, which is the 8 sprite quads the live render has and
