@@ -147,12 +147,14 @@ game button presses the button too — that bug has been shipped once already.
 
 **The player is entity slot 4**, collision byte `$c9`. Not slot 0.
 
-**DX is the target, and it lays rooms out identically.** The coloured image is what the port aims
-at; the base ROM is the collision and layout ground truth (the DX patch edits metatile *tables*, so
-collision analysis uses the base image). Room metatile INDICES are the same on both — claim C024,
-49/52 harvested room-visits byte-identical — so `shapes.txt`, which is keyed by index, means the
-same thing on either. What is NOT the same is colour, and colour is per SCENE: it has to be read
-from the running DX game, which is why the harvest now records it.
+**DX is the target, and it lays rooms out identically — with one known exception.** The coloured
+image is what the port aims at; the base ROM is the collision ground truth. Room metatile INDICES
+are the same on both — claim C024: 9 of 10 rooms walked on BOTH images loaded identical indices,
+and 58 of 62 rooms agree with the ROM exactly — so `shapes.txt`, which is keyed by index, means the
+same thing on either. The exception is map `$07`, and the trap below says why it matters more than
+one map should: the patch RELOCATES room data, it does not only edit tables in place. What is NOT
+the same is colour, and colour is per SCENE: it has to be read from the running DX game, which is
+why the harvest now records it.
 
 ## Commands
 
@@ -211,9 +213,14 @@ before trusting one:
 ./build/ffa --dx --load-state scratch/saves/dx.state --frames 1 --tune | head -12
 ```
 
-If the room is scrolled (`SCX`/`SCY` nonzero, i.e. mid-transition) the renderer refuses to texture
-anything and says so — that is the state sitting between rooms, not a broken renderer. The input
-logs are the durable fixtures; they are in the repo and replay identically.
+If the scroll is not TILE-ALIGNED (`SCX`/`SCY` not a multiple of 8, i.e. genuinely mid-transition)
+the renderer refuses to texture anything and says so — that is the state sitting between rooms, not
+a broken renderer. A nonzero but tile-aligned scroll is FINE and is textured normally: SCX records
+where the room sits in the wrapping 32x32 BG map, not where it sits on screen, and a settled room
+is always displayed from the screen origin. This paragraph used to say "nonzero", and that single
+word cost the extraction gate half its fixtures and the harvest half its palette columns for
+months (claim C044, issue #44). The input logs are the durable fixtures; they are in the repo and
+replay identically.
 
 Those two rooms are the **only** placed rooms. Everywhere else every cell lies flat and is counted
 as unauthored on every render — that is by design, not a bug to chase.
@@ -234,9 +241,6 @@ as unauthored on every render — that is by design, not a bug to chase.
   through a first-use allocator, so the same ROM index means different artwork in different rooms.
   Read the **live BG tilemap** instead (claim C020, issue #32). Reading the ROM index as a slot put
   the HUD font on the terrain.
-- **Nothing is drawn while the BG is scrolled** (SCX/SCY nonzero), i.e. mid room-transition: the
-  room registers and the on-screen picture describe different moments. The renderer says so rather
-  than guessing, and every state probe filters on settled frames for the same reason.
 - **A room is addressed by ONE byte, `sceneId = (roomX << 4) | roomY`, everywhere.** The DX colour
   chain indexes its page table with it, and so does `scriptOpCodeLoadRoom` (bank00:`$11b7`), which
   is a completely unrelated code path — `drawRoomFromMap` (01:`$4387`) splits the nibbles and
