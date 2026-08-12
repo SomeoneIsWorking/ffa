@@ -4,7 +4,9 @@ kind: claim
 status: holds
 created: 2026-08-12
 tags: extract,render,gotcha
-depends: tools/extract/check_extraction.py, src/probe/room_harvest.cpp
+depends: src/probe/room_harvest.cpp#observe_room, tools/extract/check_extraction.py#main
+reconfirmed: 2026-08-12
+verified_at: 2026-08-12 07:31:48
 ---
 
 ## Claim
@@ -18,3 +20,7 @@ The BG map is 32x32 tiles and wraps; a room is 20x16 tiles. The game writes each
 ## What would falsify it
 
 if a settled room is found whose picture is NOT at the screen origin — i.e. a frame with scroll_direction 0, SCX%8==0, and the room's art offset from screen (0,0) — this is wrong and the comparison needs a roll after all. The DISTINCTION that must survive: a scroll that is NOT a multiple of 8 genuinely cannot be sampled per cell (a cell straddles two tilemap entries) and both call sites still refuse those; do not weaken that into 'scroll never matters'. Note the pixel comparison was run against a fixture WITH sprites and one with almost none (28 vs 4 differing cells), so it is not one-case.
+
+## Re-confirmed 2026-08-12
+
+RE-VERIFIED 2026-08-12 after commit 18711c3 edited check_extraction.py's main (the OAM sprite-cover exclusion). ./scripts/check-extract.sh passes on both fixtures with the stricter zero-tolerance path: enemies at SCX=$a0 reports 28 of 28 differing cells under a sprite and 292 cells pixel-identical, ingame 4 of 4 and 316 identical. The tile-aligned-scroll comparison the claim asserts is exactly what those runs exercise, and it now runs with NO area tolerance at all — a stronger test than the one the claim was originally verified against.

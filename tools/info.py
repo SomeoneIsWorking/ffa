@@ -426,6 +426,14 @@ class LogCache:
             pass
 
 
+def staleness_strength(row):
+    """"symbol" if a SYMBOL this claim names moved, else "file". THE definition — module scope on
+    purpose. The selftest first carried its own copy of this lambda and a mutation to the reporting
+    side passed the selftest clean: it was asserting against a duplicate, not against the shipping
+    code. One definition, both callers."""
+    return "symbol" if any(d.scope == "symbol" for d, *_ in row["changed"]) else "file"
+
+
 def dep_commits(dep, since_epoch, cache):
     """Commits to this dependency strictly after `since_epoch`. Sets dep.scope as a side effect so
     the report can say WHICH granularity produced the answer — a symbol-scoped 0 and a file-scoped 0
@@ -631,11 +639,22 @@ def cmd_claim_check(a):
     fresh = [r for r in rows if r["kind"] == "fresh"]
     stale = [r for r in rows if r["kind"] == "stale"]
     checked = fresh + stale
+    # STRENGTH OF EVIDENCE, SPLIT — because for months this printed 22 STALE out of 37 and every
+    # single one of them came from the weakest signal it has. Measured on 2026-08-12: 36 staleness
+    # hits, 36 of them file-scope, ZERO symbol-scope. A file-scope dep says "some commit touched a
+    # file this claim names"; src/main.cpp alone had moved 39 times. That cannot distinguish an
+    # unrelated edit from a real invalidation, so an alarm built on it fires forever and gets
+    # ignored — which is what happened. Symbol scope CAN distinguish them (the --selftest's negative
+    # case is exactly "file edited, function not" -> fresh), so the two are now reported apart:
+    # symbol-scope staleness is the actionable list and sets the exit status; file-scope is a
+    # counted, named advisory that says plainly it is not evidence of rot.
+    stale_sym = [r for r in stale if staleness_strength(r) == "symbol"]
+    stale_file = [r for r in stale if staleness_strength(r) == "file"]
     decl = len([r for r in checked if r.get("origin") == "declared"])
 
     print(f"== CLAIM STALENESS  ({index.files} tracked files across {len(index.repos)} repo(s): "
           f"{', '.join(os.path.relpath(p, ROOT) for p in index.repos)})\n")
-    for r in stale:
+    for r in stale_sym:
         print(f"STALE  {r['id']}  {r['title']}")
         print(f"       verified at: {r['baseline_why']}   deps: {r.get('origin')}")
         by = {}
@@ -647,6 +666,17 @@ def cmd_claim_check(a):
                 print(f"         {sha} {when[:10]} {subj[:78]}")
         print(f"       -> re-verify, then `info.py claim confirm {r['id']} --evidence '...'` "
               f"or `info.py claim falsify {r['id']} --why '...'`\n")
+
+    if stale_file:
+        print(f"COARSE  {len(stale_file)} claim(s) name a whole FILE that has moved, and nothing "
+              f"finer:\n"
+              f"        {', '.join(r['id'] for r in stale_file)}\n"
+              f"        THIS IS NOT EVIDENCE THEY ROTTED. A file-scope dependency cannot tell an\n"
+              f"        unrelated edit from a real invalidation — one of these names src/main.cpp,\n"
+              f"        which moves most sessions. Narrow one with `--depends path.cpp#symbol` (or\n"
+              f"        edit its `depends:` line) and it becomes a real signal; leave it and it\n"
+              f"        will be listed here forever. Not counted as stale and does not fail this\n"
+              f"        check, because an alarm that always fires is not an alarm.\n")
 
     if a.verbose:
         for r in fresh:
@@ -660,8 +690,9 @@ def cmd_claim_check(a):
     print(f"  not checked (not 'holds') ... {len(skipped)}  (falsified/other — already marked dead)")
     print(f"  CHECKED ..................... {len(checked)}  "
           f"({decl} declared `depends:`, {len(checked) - decl} inferred from evidence prose)")
-    print(f"     stale (code moved) ....... {len(stale)}")
-    print(f"     fresh .................... {len(fresh)}")
+    print(f"     STALE (a cited SYMBOL moved) {len(stale_sym)}   <- the actionable list")
+    print(f"     coarse (only a whole file) . {len(stale_file)}  advisory; see COARSE above")
+    print(f"     fresh ...................... {len(fresh)}")
     print(f"  *** CANNOT SEE .............. {len(blind)} ***  these record NO resolvable code "
           f"dependency.")
     if blind:
@@ -684,7 +715,7 @@ def cmd_claim_check(a):
         print(f"\n  RESOLVER FAILED on {len(index.sym_errors)} query/queries "
               f"({'; '.join(sorted(set(index.sym_errors))[:3])}) — the CANNOT SEE count above is an "
               f"UNDER-count and the checked count is an over-count.")
-    if stale:
+    if stale_sym:
         return 1
     if blind and a.strict:
         print("\n  --strict: exiting non-zero because unchecked claims exist.")
@@ -749,6 +780,14 @@ def selftest():
       "---\nid: C002\nkind: claim\nstatus: holds\ncreated: 2020-01-02\n---\n\n## Claim\n\n"
       "The boot entry matches the generic setup.\n\n## Evidence\n\nboot.cpp crt0_setup assigns sp "
       "field for field.\n")
+    # C004: declares a bare FILE that DID move, and its prose names no symbol. Before the
+    # file/symbol split this was reported identically to C001 and made the check unusable — 22 of
+    # 37 real claims were exactly this shape. It must now be COARSE: listed, not counted as stale,
+    # and NOT enough to fail the check.
+    w("docs/info/claims/004-file-scope-only.md",
+      "---\nid: C004\nkind: claim\nstatus: holds\ncreated: 2020-01-02\n"
+      "depends: src/boot.cpp\n---\n\n## Claim\n\nThe boot path is fine overall.\n\n"
+      "## Evidence\n\nI read the whole file and it hung together.\n")
     w("docs/info/claims/003-no-dependency.md",
       "---\nid: C003\nkind: claim\nstatus: holds\ncreated: 2020-01-02\n---\n\n## Claim\n\n"
       "The artwork looks right.\n\n## Evidence\n\nI looked at the screenshot and it looked fine.\n")
@@ -787,6 +826,23 @@ def selftest():
             if "symbol" not in scopes:
                 fails.append(f"C001 flagged at {scopes} scope, not symbol — the symbol path is dead "
                              f"and C002's pass is luck, not discrimination")
+        # THE FILE-vs-SYMBOL SPLIT, both directions. C004 is stale only because a whole file it
+        # names moved; it must NOT reach the actionable list, or the list goes back to being 22
+        # entries nobody reads. C001 must still reach it, or quieting the noise has silenced the
+        # signal too — which is the strictly worse failure and the reason both are asserted here.
+        strongest = staleness_strength      # the SHIPPING one, not a copy
+        print(f"  file-scope-only C004 (bare file moved)         -> {kind.get('C004')}, "
+              f"strength {strongest(detail['C004']) if kind.get('C004') == 'stale' else 'n/a'}")
+        if kind.get("C004") != "stale":
+            fails.append(f"C004 MUST still be detected as stale, got {kind.get('C004')} — the "
+                         f"coarse signal was removed rather than demoted")
+        elif strongest(detail["C004"]) != "file":
+            fails.append("C004's staleness was attributed to a SYMBOL it does not name, so the "
+                         "split cannot demote anything")
+        if kind.get("C001") == "stale" and strongest(detail["C001"]) != "symbol":
+            fails.append("C001's staleness is not attributed to a symbol, so the actionable list "
+                         "would be EMPTY and a real invalidation would be reported as advisory")
+
         # REFUSAL case: an empty corpus must never come back clean.
         empty = os.path.join(work, "empty")
         os.makedirs(os.path.join(empty, "docs", "info", "claims"), exist_ok=True)
@@ -806,7 +862,8 @@ def selftest():
         for f in fails:
             print(f"  - {f}")
         return 1
-    print("\n  selftest PASSED: positive flagged, negative not flagged, blind counted separately, "
+    print("\n  selftest PASSED: symbol-scope change flagged as ACTIONABLE, whole-file-only change "
+          "demoted to advisory, unrelated churn not flagged, blind counted separately, "
           "empty corpus refused.")
     shutil.rmtree(work, ignore_errors=True)
     return 0
@@ -1038,13 +1095,20 @@ def cmd_check(a):
             st = [r for r in rows if r["kind"] == "stale"]
             bl = [r for r in rows if r["kind"] == "blind"]
             ck = [r for r in rows if r["kind"] in ("stale", "fresh")]
-            for r in st:
-                print(f"STALE CLAIM {r['id']} — code it cites moved since it was verified "
+            # Same split as `claim check`, and it matters MORE here: this is the surface run at
+            # session start, so this is where 22 undifferentiated STALE lines were scrolling past
+            # and training the reader to ignore the word.
+            sym = [r for r in st if staleness_strength(r) == "symbol"]
+            coarse = [r for r in st if staleness_strength(r) == "file"]
+            for r in sym:
+                print(f"STALE CLAIM {r['id']} — a SYMBOL it cites moved since it was verified "
                       f"({len(r['changed'])} commit(s)); run `info.py claim check` for detail")
-            print(f"STALENESS: checked {len(ck)} of {len(rows)} claim(s); {len(st)} stale, "
+            print(f"STALENESS: checked {len(ck)} of {len(rows)} claim(s); {len(sym)} STALE at "
+                  f"symbol scope (actionable), {len(coarse)} coarse (a whole FILE they name moved "
+                  f"— weak, NOT evidence of rot; narrow with --depends path#symbol), "
                   f"{len(ck) - len(st)} fresh, {len(bl)} record NO code dependency and are "
                   f"NOT covered by this check")
-            problems += len(st)
+            problems += len(sym)
     return 1 if problems else 0
 
 
