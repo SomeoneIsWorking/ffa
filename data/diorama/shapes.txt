@@ -684,3 +684,35 @@
 02,03,04,05,06 $2f flat                  # circular rug / floor medallion
 02,03,04,05,06 $27 flat                  # scattered floor debris
 02,03,04,05,06 $36 flat                  # one uniform colour across the whole cell
+
+# ── indoor: stairs and dark floor textures ─────────────────────────────────────────────────────
+# $11 is a staircase seen from above — repeated tread columns with a diagonal top edge. It stays
+# FLAT deliberately: a voxel would extrude the picture of the steps into columns, which invents
+# geometry the tile does not contain, and this file's rule is that a picture is used unmodified in
+# one of two positions. Proper stepped geometry would be a hand-woven model, not a voxel.
+02,03,04,05,06 $11 flat                  # staircase from above — walkable, not extruded
+02,03,04,05,06 $22 flat                  # sparse floor decoration
+02,03,04,05,06 $23 flat                  # sparse floor decoration
+02,03,04,05,06 $48 flat                  # dark floor texture over the room's floor colour
+02,03,04,05,06 $49 flat                  # dark floor texture
+02,03,04,05,06 $58 flat                  # dark floor texture
+02,03,04,05,06 $59 flat                  # dark floor texture
+
+# ── town: more walkable surfaces ───────────────────────────────────────────────────────────────
+0e,0f $1a flat                           # dense foliage you push through, as $43 and $7f
+0e,0f $76 flat                           # paving meeting open ground
+0e,0f $77 flat                           # the same paving, second variant
+0e,0f $1b flat                           # the $7f growth pattern in stone greys
+0e,0f $13 flat                           # banded surface — furrows or decking
+0e,0f $25 flat                           # tall reeds, walkable
+
+# ── outdoor: the last four ─────────────────────────────────────────────────────────────────────
+# $38 and $21 are DEEP water — dominated by rgb(0,16,230) with a green shore fringe — but the ROM
+# marks them land $00 / water $00, impassable to a walker AND to a boat, so the three-way split
+# above files them under "solid" and would stand them up. The picture wins: this file already
+# records that standing water up walls the lake off, and a blue wall across open sea is the exact
+# failure that rule was written after. Flat, deliberately against the class default.
+00,01 $38 flat                           # deep water, impassable to both — still a surface
+00,01 $21 flat                           # deep water with a shore fringe
+00,01 $5f voxel h=1.15 raise=1,2,3        # dense olive scrub standing on grass; index 0 is the grass
+00,01 $6d voxel h=1.15 raise=0,1,2        # tan rock mass, no ground colour in the cell
