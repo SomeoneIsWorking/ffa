@@ -69,6 +69,56 @@ for fixture in "${REPO_DIR}"/tests/fixtures/*.log; do
     fi
 done
 
+# ── DX COLOUR ──────────────────────────────────────────────────────────────────
+# The fixtures above run the BASE ROM, where the renderer falls back to four DMG shades, so until
+# this section existed the entire DX colour path sat outside the gate — which is how an expansion
+# that was one value below the game on every channel stayed green (issue #56).
+#
+# No replay logs are needed: --goto-script hands the ROM a script and lets its own engine run the
+# six-step room load, so any of the 1100 rooms can be reached.
+#
+# --rom is the DX IMAGE here, not the base ROM. The machine is running the patched image, so the
+# tile GRAPHICS have to be decoded from it too; feeding the base ROM's graphics against a DX
+# screenshot reports a difference that is neither image being wrong. That mistake cost this section
+# its first run (64 differing cells that vanished when the image matched), and it is the same trap
+# the harvest-grid check above already warns about.
+#
+# The rooms are chosen so each can fail for a DIFFERENT reason, and so that both encodings appear:
+#
+#   $09 (4,2)  TEMPLATE. Palette selector 0 — the SENTINEL meaning block $1f. Read literally it
+#              renders white-on-black, which is what issue #51 was written about.
+#   $08 (4,4)  TEMPLATE. Attribute selector 8 but palette selector 32: the two tables DISAGREE, the
+#              divergence issue #53 turned on.
+#   $00 (5,5)  RLE, overworld. Tables disagree again (1 vs 26), different tileset, different block.
+#
+# Rooms were also picked for DISPLAYING: several rooms come up blank after a warp (map $00 (1,0)
+# and (10,9) both do, with LCDC and scroll looking healthy), and a blank capture can verify nothing.
+# check_extraction refuses a uniform picture rather than reporting 320 differing cells, so a
+# regression into blankness reports as "COMPARED NOTHING" instead of as a decode fault.
+if [[ -n "${DXIMG}" ]]; then
+    for spec in "9:4,2" "8:4,4" "0:5,5"; do
+        name="dx-$(echo "${spec}" | tr ':,' '--')"
+        dump="${WORK}/extract-${name}.txt"
+        shot="${WORK}/extract-${name}.png"
+        oam="${WORK}/extract-${name}.oam"
+        "${FFA}" --headless --dx --goto "${spec}" --goto-script --dump-state \
+                 --screenshot "${shot}" --dump-oam "${oam}" --rom "${ROM}" > "${dump}" 2>&1 \
+            || die "the warp to ${spec} failed — see ${dump}"
+
+        echo
+        echo "=== ${name} (DX colour) ==="
+        if python3 "${CHECK}" --rom "${DXIMG}" --dx-image "${DXIMG}" --state-dump "${dump}" \
+                --screenshot "${shot}" --oam "${oam}" --known-divergences "${KNOWN}"; then
+            checked=$((checked + 1))
+        else
+            fail=1
+        fi
+    done
+else
+    die "no DX image could be produced, so the DX colour path was NOT checked — and this gate does
+not pass on the base ROM alone (issue #56)"
+fi
+
 echo
 # Zero fixtures examined must never read as success.
 [[ ${checked} -gt 0 ]] || die "no fixtures were checked — CHECKED NOTHING"

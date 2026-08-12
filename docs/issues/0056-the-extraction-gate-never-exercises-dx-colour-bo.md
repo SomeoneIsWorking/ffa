@@ -1,7 +1,7 @@
 ---
 id: 56
 title: The extraction gate never exercises DX colour — both fixtures are base-ROM DMG shades
-status: open
+status: resolved
 symptom: check-extract.sh reports 'pixel-identical to the machine's own picture' across 2 fixtures, and passed unchanged through a colour bug that put every DX-rendered pixel one value below the game on 2414 of 20480 pixels.
 tags: gate,dx,palette,instrument
 created: 2026-08-12
@@ -79,3 +79,17 @@ DISPLAYS. A uniform screenshot is the classic broken-instrument tell and must be
 — `check_extraction` should treat a single-colour reference picture as 'compared nothing' and say
 so, exactly as it already does for a non-tile-aligned scroll, instead of reporting 320 differing
 cells.
+
+### Resolution (2026-08-12)
+Gate extended and MUTATION-TESTED. check-extract.sh now runs three DX-colour fixtures reached with --goto-script, alongside the two base-ROM replays: $09 (4,2) template/sentinel-0, $08 (4,4) template/tables-disagree (8 vs 32), $00 (5,5) RLE/tables-disagree (1 vs 26). Five fixtures, all green, 312 of 320 cells pixel-identical on each DX room with every difference under a sprite.
+
+The first attempt's failures were MY fixture wiring, not defects: --rom was the BASE ROM while the machine ran the DX image, so tile graphics were decoded from the wrong image — the same trap the harvest-grid check above it already warns about. Passing the DX image as --rom too took all three from 64 differing cells to 8.
+
+Proved it can FAIL, by reintroducing each bug these fixtures exist to catch:
+  sentinel read literally (#51)      $09 (4,2) REJECTS; the other two pass
+  palette from the attribute table (#53)  $08 (4,4) and $00 (5,5) REJECT; $09 passes
+  old v*255//31 expansion (#56)      all three REJECT
+  clean tree                          all three OK
+$09 passing the second mutation is correct and is why the other two rooms are there — its two selectors agree, so it structurally cannot see that bug. Each fixture fails for its own reason and the set covers all three.
+
+Rooms also had to DISPLAY: map $00 (1,0) and (10,9) come up blank after a warp with LCDC $e7 and scroll 0, and a blank capture verifies nothing. check_extraction now refuses a uniform picture with COMPARED NOTHING instead of reporting 320 differing cells, so a regression into blankness cannot read as a decode fault. Why those rooms are blank is unexplained and is not blocking — noted here rather than chased.
