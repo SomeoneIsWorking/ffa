@@ -444,3 +444,18 @@
 08,09,0a,0b,0c,0d $4f voxel h=1.15 raise=0,2,3  # crystal/rock; the cave floor here is index 1, not 0
 0e,0f $28 voxel h=1.15 raise=0,1,2,3     # the barred gate — greys throughout, no grass in the cell
 0e,0f $5c voxel h=1.15 raise=0,1,2,3     # banded roof/awning, tan over greys, no ground colour
+
+# ── caves: the tiles whose answer is the SAME in every room that holds them ────────────────────
+# tools/extract/tile_look.py --tileset caves --brief. Each of these was checked in ALL the rooms
+# that contain it, not one: a DX palette belongs to the room, so the same metatile can have its
+# floor on a different colour index from room to room. Where the rooms disagree the tile is left
+# unauthored on purpose — caves $30, $25, $35, $14 and $03 each give two different answers across
+# 14-27 rooms, and one raise= cannot serve them all. They need a person to choose, not a default.
+08,09,0a,0b,0c,0d $5a voxel h=1.15 raise=1,2,3   # rock over floor; ground is index 0 here (5 rooms agree)
+08,09,0a,0b,0c,0d $5c voxel h=1.15 raise=0,2,3   # rock over floor; ground is index 1 (4 rooms agree)
+08,09,0a,0b,0c,0d $47 voxel h=1.15 raise=1,2,3   # small feature on floor, 13% ground (3 rooms agree)
+08,09,0a,0b,0c,0d $12 voxel h=1.15 raise=0,1,2,3 # solid rock, no floor colour in the cell (15 rooms)
+08,09,0a,0b,0c,0d $13 voxel h=1.15 raise=0,1,2,3 # solid rock, no floor colour in the cell (15 rooms)
+08,09,0a,0b,0c,0d $42 voxel h=1.15 raise=0,1,2,3 # solid rock, no floor colour in the cell (12 rooms)
+08,09,0a,0b,0c,0d $43 voxel h=1.15 raise=0,1,2,3 # solid rock, no floor colour in the cell (12 rooms)
+08,09,0a,0b,0c,0d $21 voxel h=1.15 raise=0,1,2,3 # solid rock, no floor colour in the cell (8 rooms)
