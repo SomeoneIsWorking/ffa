@@ -426,3 +426,21 @@
 0e,0f $49 voxel h=1.15 raise=0,1,2,3               # solid, one flat colour rgb(0, 0, 0) (3 cells)
 0e,0f $56 voxel h=1.15 raise=0,1,2,3               # solid, one flat colour rgb(0, 0, 0) (2 cells)
 0e,0f $57 voxel h=1.15 raise=0,1,2,3               # solid, one flat colour rgb(0, 0, 0) (1 cells)
+
+# ── SOLID tiles authored BY LOOKING, six at a time ─────────────────────────────────────────────
+# These are the ones `raise=` actually needs a person for: which of the four colour indices are the
+# object and which are the floor it stands on. Each was read as a 16x16 picture with the palette of
+# a room that CONTAINS it, alongside that map's ground colour, so "index 0 is the floor" is checked
+# rather than assumed — on caves $4f the ground is index 1, not 0.
+#
+# TWO ATTEMPTS TO DERIVE THIS FAILED AND ARE RECORDED IN THE ISSUE CATALOG, so nobody spends a third
+# session on it: scoring "raise every index whose colour is not the map's ground colour" against the
+# 118 hand-authored masks agrees 28% one way and 37% the other. It happens to give the right answer
+# for all six below, which is why they are written this way — but agreeing with six pictures I had
+# already read is not evidence about the other 259.
+00,01 $47 voxel h=1.15 raise=1,2,3       # tree canopy on grass — index 0 IS the map's grass, stays flat
+02,03,04,05,06 $2a voxel h=1.15 raise=1,2,3  # posts and crossbars; index 0 is the floor between them
+02,03,04,05,06 $46 voxel h=1.15 raise=0,1,2,3  # violet wall texture, no ground colour in it at all
+08,09,0a,0b,0c,0d $4f voxel h=1.15 raise=0,2,3  # crystal/rock; the cave floor here is index 1, not 0
+0e,0f $28 voxel h=1.15 raise=0,1,2,3     # the barred gate — greys throughout, no grass in the cell
+0e,0f $5c voxel h=1.15 raise=0,1,2,3     # banded roof/awning, tan over greys, no ground colour
