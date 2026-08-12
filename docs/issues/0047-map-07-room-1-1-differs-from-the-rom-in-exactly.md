@@ -63,6 +63,62 @@ WHAT THE TEST STILL NEEDS: a run that opens the minimap, which is where map $07 
 from. The archived harvests that contain it (`cave-run.txt`, `frontier-ab.txt`) were made by earlier
 sessions; reproducing one needs the minimap opened deliberately, which the explorer does not do.
 
+## LOCALISED (2026-08-12) — it is an RLE decode divergence, not an overlay
+
+The earlier watchpoint run used the wrong save state. `dx.state`'s explorer enters map $07 within
+3000 frames (`wMapNumber $00 -> $07 by 00:$26df, DE=$0101` — room (1,1), exactly ours), so this is
+fully reproducible and my "needs a run that opens the minimap" was another premise that did not
+survive checking.
+
+Watching the three cells during that run catches the write:
+
+```
+$c375: $00 -> $02  by 00:$2458  DE=$7f07
+$c37f: $00 -> $01  by 00:$2458  DE=$7f11
+$c380: $00 -> $04  by 00:$2458  DE=$7f12
+```
+
+Those are exactly the game's three values, and `00:$2458` is `loadRoomMetaTilesRLE.jr_00_2457` —
+**the ordinary RLE room loader**. So every earlier theory is dead: not a script, not
+`setRoomTile`, not a sprite, not runtime minimap composition.
+
+And the source addresses are inside room (1,1)'s OWN stream. The decoder computes `(1,1)` at
+`$7ee5` and `(2,1)` at `$7f23`, so `$7f07`/`$7f11`/`$7f12` sit within `$7ee5..$7f22`. **The game and
+the decoder are reading the same bytes and disagreeing about them** — the pointer is right and the
+expansion is not.
+
+NEXT LEAD, concrete: the run-length. `loadRoomMetaTilesRLE` takes the repeat count from
+`wMapTileRLECount` ($2447), which `loadMap` writes from the map header at $2727. The decoder uses
+the header's `rle_size` unconditionally. If the minimap load runs with a count left over from
+another map — plausible, since the minimap path loads map $07 and then restores — the game's own
+expansion consumes source at a different rate and lands three cells differently. Test by watching
+`wMapTileRLECount` ($c3f9) across the map $07 load and comparing it to map $07's header value.
+
+### The run-length lead is dead too (same session)
+
+Tested immediately rather than left as a suggestion. `--watch $c3f9` (wMapTileRLECount) across the
+map $07 load:
+
+```
+$c3f9: $00 -> $04  by 00:$272b   (map $07 loading; header rle_size for $07 IS 4)
+$c3f9: $04 -> $03  by 00:$272b   (back to map $00, whose header says 3)
+```
+
+The count is correct at the moment of the load. So the game and the decoder read the same stream
+with the same run length and still disagree on three cells.
+
+I also re-derived the ROM's expansion against the port and they agree on the arithmetic: with
+C = rle_size, `dec C / jr Z` exits the inner loop after rle_size-1 writes and the exit path at
+$2457 writes once more and increments DE — rle_size writes and one source byte consumed, which is
+what `decode_room_tiles` does. No off-by-one found by reading.
+
+CAVEAT ON MY OWN INFERENCE, because this is the step most likely to be wrong: I assumed the write
+seen at DE=$7f07/$7f11/$7f12 belongs to map $07 room (1,1), on the grounds that those addresses
+fall inside the stream range the decoder computes for it ($7ee5..$7f22). The watch does not report
+which room was loading, and the same run loads many rooms — several other groups of writes to the
+same three cells appear with quite different values. Confirming the association needs the room
+registers sampled at the write, which the watchpoint does not currently print.
+
 ## Priority
 
 LOW, and deliberately parked. This is three cells on the MINIMAP — not game terrain, not rendered
