@@ -1,12 +1,51 @@
 ---
 id: 53
 title: Two maps' palettes are not a ROM block — confirmed real, the warp is excluded
-status: open
+status: fixed
 symptom: With the machine warped into map $08 (1,4) or map $0e (1,5), the CGB palette RAM matches the predicted selector block in only 10 of 32 and 7 of 32 colours, while six other rooms across five maps match 32/32.
 tags: dx,palette,re
 created: 2026-08-12
 updated: 2026-08-12
 ---
+
+## FIXED — the palette selector has its own table, and the port was reading the wrong one
+
+**Root cause.** Bank `$11` holds TWO 16x256 tables of identical shape, `$2000` apart:
+
+    bank $11:$4100   bias $41   ATTRIBUTE page  -> which of bank $12's tables gives a tile its palette index
+    bank $11:$6100   bias $61   PALETTE  block  -> which 64-byte block of bank $10 the 8 BG palettes come from
+
+Both are indexed the same way, `[(map & $7f) + bias][scene_id]`. The port derived ONE selector, at
+bias `$41`, and used it for both lookups. **The two tables hold the same value on most maps** —
+`$00`→5, `$03`→10, `$09`→0, `$0a`→0, `$0b`→0, `$0d`→8 — which is exactly why every room that had
+ever been checked agreed, and why the bug surfaced only where they diverge: map `$08` (attribute 8,
+palette 32) and map `$0e` (attribute 4, palette 29).
+
+**How it was found.** Not by more warping. Three settled live palette dumps were searched against
+the WHOLE 1 MiB image for an exact 64-byte match: each matched exactly one place, and every one was
+a properly aligned block of the same bank-`$10` table (indices 32, 29, 0). So the palettes were
+never transformed and never absent — only the index was wrong. Searching the image for a base
+offset whose `[map][scene]` satisfied all three truths at once returned bank `$11:$6100`.
+
+**Verification, with its denominator.** Every saved live CGB-palette dump, 11 of 15 (the other four
+have no map/room in their filename), across 7 of the 16 maps:
+
+    before  192/352 colours  — 5 dumps wrong (both map $08 rooms x3, map $0e x2)
+    after   352/352 colours  — 0 wrong, including all 5 the old derivation got wrong
+
+What this CANNOT see: 9 maps (`$01 $02 $04 $05 $06 $07 $0c $0f` and title `$07`) have no live dump,
+so they are covered by the table's structure and not by measurement. The two derivations agree on
+most maps, so a dump on a map where they agree cannot distinguish them — only maps `$08` and `$0e`
+are discriminating in the corpus.
+
+**Fixed in three places**, all of which had their own copy of the one-selector formula:
+`src/main.cpp` `build_scene_from_rom`, `tools/extract/dx_attrs.py`
+(`palette_selector_from_rom`), and `tools/extract/dump_room.py` `dx_colour` — the room rasteriser,
+i.e. the extract gate's own oracle was rendering two tilesets in the wrong colours.
+
+**One claim in this file was wrong and is corrected below**: "Not an index error … it matches none
+— best case 13/32". That search ran over partial-warp dumps, not settled ones. On settled dumps
+every live palette matches a block exactly, and it WAS an index error.
 
 ## CONFIRMED: the instrument is excluded, the mismatch is real
 

@@ -1,12 +1,13 @@
 ---
 id: C038
 kind: claim
-status: holds
+status: falsified
 created: 2026-08-12
 tags: dx
 depends: tools/extract/dx_attrs.py
 reconfirmed: 2026-08-12
 verified_at: 2026-08-12 04:52:34
+falsified_on: 2026-08-12
 ---
 
 ## Claim
@@ -24,3 +25,9 @@ a scene whose CGB BG palette RAM is not byte-identical to bank $10's block for i
 ## Re-confirmed 2026-08-12
 
 Map $03 room (4,1), selector page $0a: 64/64 palette bytes byte-identical to CGB palette RAM. A second map, and a selector not previously exercised.
+
+## FALSIFIED 2026-08-12
+
+The 'SAME selector as the attribute page' half is WRONG. Bank $11 holds TWO 16x256 tables of identical shape: the attribute page at bias $41 (bank $11:$4100) and the PALETTE block at bias $61 (bank $11:$6100). They hold the same value on maps $00 $03 $09 $0a $0b $0d, which is every map this claim was ever tested on, and DIFFER on $08 (8 vs 32) and $0e (4 vs 29). The addressing half (block = bank $10, $4100 + sel*$40) survives untouched and is re-stated in the replacement claim. Issue #53.
+
+> Anything that cited this claim as proof must be re-checked. Grep the repo for it.

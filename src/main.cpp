@@ -1120,10 +1120,17 @@ Scene build_scene_from_rom(const ffa::world::RomData& world_rom,
     s.palette_rgb.assign(32 * 3, 0.0f);
     bool colour = false;
     if (dx_image.size() >= 0x13 * 0x4000) {
-        const std::size_t sel_addr =
-            static_cast<std::size_t>((((map & 0x7F) + 0x41) << 8) | ((rx & 0x0F) << 4) | (ry & 0x0F));
-        const std::uint8_t sel = dx_image[0x11 * 0x4000 + (sel_addr - 0x4000)];
-        const std::size_t pal = 0x10 * 0x4000 + (0x4100 + sel * 0x40 - 0x4000);
+        // TWO selectors, not one. Bank $11 holds two 16x256 tables of the same shape: the
+        // attribute page at bias $41, and the palette block at bias $61. They agree on most maps,
+        // which is how one number stood in for both until maps $08 and $0e (issue #53) showed a
+        // cave and a town drawn in another scene's colours.
+        const std::size_t scene = static_cast<std::size_t>(((rx & 0x0F) << 4) | (ry & 0x0F));
+        const auto selector = [&](int bias) {
+            const std::size_t addr = (((map & 0x7F) + bias) << 8) | scene;
+            return dx_image[0x11 * 0x4000 + (addr - 0x4000)];
+        };
+        const std::uint8_t sel = selector(0x41);
+        const std::size_t pal = 0x10 * 0x4000 + (0x4100 + selector(0x61) * 0x40 - 0x4000);
         for (int i = 0; i < 32; ++i) {
             const unsigned v = dx_image[pal + i * 2] | dx_image[pal + i * 2 + 1] << 8;
             ffa::core::gbc_correct(v & 0x1F, (v >> 5) & 0x1F, (v >> 10) & 0x1F,

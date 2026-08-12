@@ -58,15 +58,22 @@ def write_png(path: pathlib.Path, rgb_rows: list[bytes], width: int, height: int
 def dx_colour(image: bytes, map_id: int, room_x: int, room_y: int):
     """(palette_rgb, attr_of_tile) for a room, from the DX image alone. None if there is no image.
 
-    Claims C036-C038: the selector is the room number in hex, the 8 BG palettes are the 64 bytes
-    at bank $10 + $4100 + sel*$40, and a tile's palette index is bank $12's page (sel + $41).
+    Claims C036/C037/C058: the scene id is the room number in hex, the 8 BG palettes are the 64 bytes
+    at bank $10 + $4100 + pal_sel*$40, and a tile's palette index is bank $12's page (sel + $41),
+    where the two selectors come from two SEPARATE tables in bank $11 (biases $61 and $41).
     Nothing here is observed from a running machine — that is the whole point, since the room being
     drawn is usually one nobody has walked to."""
     if image is None:
         return None
-    sel_addr = (((map_id & 0x7F) + 0x41) << 8) | ((room_x & 0x0F) << 4) | (room_y & 0x0F)
-    sel = image[0x11 * 0x4000 + (sel_addr - 0x4000)]
-    raw = image[0x10 * 0x4000 + (0x4100 + sel * 0x40 - 0x4000):][:64]
+    # TWO tables of the same shape in bank $11: attribute page at bias $41, palette block at bias
+    # $61. They agree on most maps and disagree on $08 and $0e — issue #53.
+    scene = ((room_x & 0x0F) << 4) | (room_y & 0x0F)
+
+    def selector(bias):
+        return image[0x11 * 0x4000 + ((((map_id & 0x7F) + bias) << 8 | scene) - 0x4000)]
+
+    sel = selector(0x41)
+    raw = image[0x10 * 0x4000 + (0x4100 + selector(0x61) * 0x40 - 0x4000):][:64]
     palette = []
     for i in range(32):
         w = raw[i * 2] | (raw[i * 2 + 1] << 8)

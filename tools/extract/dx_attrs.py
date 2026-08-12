@@ -17,6 +17,13 @@ writes, read with `FFA_BANK=<n> FFA_IMAGE=dx scripts/ghidra-decomp.sh`):
     scene_id   = (roomX << 4) | roomY                                  // the room, in hex
     page       = image[ bank $11 ][ (((map & $7f) + $41) << 8 | scene_id) - $4000 ]   // = [$DC00]
     attr(cell) = image[ bank $12 ][ ((page + $41) << 8 | [$DA00 + tile(cell)]) - $4000 ]
+    pal_sel    = image[ bank $11 ][ (((map & $7f) + $61) << 8 | scene_id) - $4000 ]
+    palettes   = image[ bank $10 ][ $4100 + pal_sel * $40 ]  .. + 64
+
+  The last two lines are a SECOND table in the same bank, $2000 after the first and indexed
+  identically. It is not the attribute page, though it holds the same value on most maps — which is
+  how one selector stood in for both until maps $08 and $0e drew a cave and a town in another
+  scene's colours (issue #53, claim C058, replacing the falsified C038).
 
   bank $12 at $4040   writes the attribute map, one byte per cell, toggling VBK around each write
   bank $11 at $4000   fills [$DC00] from a 16-page table — one page per map, indexed by scene id
@@ -67,6 +74,10 @@ SCENE = 0xC400       # [$C400] map, [$C401] scene id — the front of bank $13's
 DA_TABLE = 0xDA00    # tile -> page offset
 DC_SELECT = 0xDC00   # scene -> which page of bank $12
 PAGE_BIAS = 0x41
+# The PALETTE selector is a SECOND 16x256 table in the same bank, $2000 later — same shape, same
+# indexing, its own bias. It is not the attribute page: the two tables agree on most maps (which is
+# why one number stood in for both for so long) and disagree on $08 and $0e. Issue #53.
+PAL_PAGE_BIAS = 0x61
 ROOM_W, ROOM_H = 20, 16   # tiles, i.e. 10x8 metatiles
 
 
@@ -96,6 +107,20 @@ def predict(image: bytes, tile: int, da: list[int], select: int):
 def page_from_rom(image: bytes, map_id: int, scene_id: int):
     """What [$DC00] should be, straight out of bank $11. None if the lookup leaves the window."""
     addr = ((((map_id & 0x7F) + PAGE_BIAS) & 0xFF) << 8) | scene_id
+    if not 0x4000 <= addr < 0x8000:
+        return None
+    off = PAGE_BANK * 0x4000 + (addr - 0x4000)
+    return image[off] if off < len(image) else None
+
+
+def palette_selector_from_rom(image: bytes, map_id: int, scene_id: int):
+    """Which 64-byte block of bank $10 this scene's 8 BG palettes come from. None if out of window.
+
+    MEASURED, not assumed: over the 11 live CGB-palette dumps whose block appears exactly once in
+    the image, this returns the true selector 11/11, including the 5 (maps $08 and $0e) where the
+    attribute page selector returns the wrong one. It CANNOT distinguish itself from page_from_rom
+    on maps $00/$03/$09/$0a/$0b/$0d, where the two tables happen to hold the same value."""
+    addr = ((((map_id & 0x7F) + PAL_PAGE_BIAS) & 0xFF) << 8) | scene_id
     if not 0x4000 <= addr < 0x8000:
         return None
     off = PAGE_BANK * 0x4000 + (addr - 0x4000)
@@ -364,7 +389,10 @@ def main() -> int:
         hits, total, page = compare_rom_only(pathlib.Path(args.image).read_bytes(),
                                              pathlib.Path(args.base).read_bytes(),
                                              pathlib.Path(args.vram).read_bytes(), wram, scx, scy)
-        pal = palettes_from_rom(pathlib.Path(args.image).read_bytes(), page)
+        image_bytes = pathlib.Path(args.image).read_bytes()
+        pal_sel = palette_selector_from_rom(image_bytes, wram[0x3F5],
+                                            scene_id_from_room(wram[0x3F6], wram[0x3F7]))
+        pal = palettes_from_rom(image_bytes, pal_sel or 0)
         live = pathlib.Path(args.palettes).read_bytes()[:64] if args.palettes else None
         pal_note = ""
         if live is not None:
