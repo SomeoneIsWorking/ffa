@@ -1,9 +1,9 @@
 ---
 id: 52
 title: Town houses are flat-topped boxes with the facade painted on the roof
-status: open
+status: fixed
 symptom: In map $0e the houses render as cuboids whose TOP face carries the wall art — so a roof has windows and a door lintel lying flat on it, seen from above.
-tags: hd2d,render,paint,town,unsettled
+tags: hd2d,render,paint,town
 created: 2026-08-12
 updated: 2026-08-12
 ---
@@ -29,7 +29,38 @@ genuinely has a roof, and the port is drawing the wrong thing.
 **That does NOT license copying anything from the remake.** It is a reference for what a thing is
 meant to be, never a source of pixels or geometry; see C057's standing rule.
 
-## Why it is still open
+## RESOLVED, and it was never a design decision
+
+The premise below — that a roof is "a picture the Game Boy tile does not contain" — was WRONG, and
+checking it took one query. `$60`, `$61` and `$62` are the roof: olive shingle courses with a
+ridge, drawn from above, and **45% of the 285 facade cells in the town maps have one directly
+north of them** ($60 24.6%, $62 20.4%). A house in this tileset is roof cells on top of facade
+cells, exactly the two-cell arrangement as the bed's `$0f`/`$1f` and the urn's `$0c`/`$1c`.
+
+All three were authored `model=bush floor=$00`. **315 cells of roof were being drawn as
+shrubbery**, and in the street render (map $0e (1,5)) I looked straight at them and wrote "the
+bushes in the middle look like a row of domes — fine". The same failure as the flame `$16`: read
+the authored comment, not the picture.
+
+Now `voxel h=1.15 raise=0,1,2,3`, the same height as the facade, so a building is a box whose
+north face carries roof art and whose south face carries the facade. Nothing invented, no new
+key, no model. Verified on map $0e (1,5).
+
+`$5c` was investigated first as the candidate roof texture and is NOT one: it has wall
+passability (`attr_a=$00 attr_b=$04`, the same as `$70`) and tiles into large contiguous blocks —
+198 of its 311 cells have another `$5c` both north and south. It is a big structure's own roof
+SURFACE, which is why map $0e (4,2) is a whole room of it, and its current authoring was already
+right.
+
+## What is left, and it IS a judgement
+
+Where a building runs past the room edge its roof row is in the next room, so the top face of the
+remaining facade cells still shows the facade. A box cannot fix that; a pitched `house` model with
+`group=` spanning the building could. Adventures of Mana draws these with pitched roofs (C057),
+so that is what the thing is meant to be — but it is a bigger change than this issue needed, and
+the flat roof with the ROM's own roof art is honest as it stands.
+
+## Why it was thought to be open
 
 Fixing it means giving a wall cell a roof the Game Boy tile does not contain a picture of, which
 is the fabrication the whole placement design was built to avoid — `shapes.txt`'s own header says

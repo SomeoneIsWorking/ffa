@@ -262,9 +262,11 @@
 
 # Vegetation reuses the woven models rather than a second carve of the same shapes.
 0e,0f $1c model model=conifer floor=$00 # tree
-0e,0f $60 model model=bush floor=$00    # bush
-0e,0f $61 model model=bush floor=$00    # bush
-0e,0f $62 model model=bush floor=$00    # bush
+0e,0f $60 voxel h=1.15 raise=0,1,2,3    # ROOF, hip corner — not a bush. $60/$61/$62 are the
+                                        # shingle courses drawn above a $70/$71/$72 facade; 45%
+                                        # of facade cells have one directly north of them.
+0e,0f $61 voxel h=1.15 raise=0,1,2,3    # ROOF course — see $60
+0e,0f $62 voxel h=1.15 raise=0,1,2,3    # ROOF course — see $60
 0e,0f $1e model model=pot floor=$00     # barrel — the pot's carve is the closest woven profile
 
 # ── the outdoor tileset's remaining GROUND, from the ROM's own classification ───────────────────
