@@ -16,3 +16,21 @@ EXTENDED 2026-08-12 to print 'map $XX room (x,y)' on every line, from wMapNumber
 ## Known failure modes
 
 (none recorded yet)
+
+## Fixed 2026-08-12 — it capped on the wrong axis and so could not answer its own question
+
+`--watch` printed the first `--trace-limit` changes and nothing after, while `--trace` beside it
+already capped by NOVELTY. On issue #54 that meant **8 lines shown out of 4025 value changes**, all
+eight from the same generic uploader, and the one caller that mattered was invisible. A watch exists
+to answer "WHO changed this byte", so the axis novelty has to be measured on is the WRITER.
+
+Now: the first `--trace-limit` changes print, **plus every change from a bank:PC not seen before**,
+however late it appears — and the summary line lists **every** distinct writer with its count,
+uncapped, sorted by count. The same run went from "8 shown" to "16 shown, 9 distinct writer(s)" and
+immediately named `bank $10:$40bc-$40ca` as the palette uploader, which is what narrowed #54.
+
+Proof it can show the other answer: the writers list on that run is
+`00:$082a x1640  10:$40be x378  10:$40c0 x378  10:$40bc x377  10:$40c4 x282 …` — a rare writer and a
+hammering one are told apart rather than one hiding the other. The per-change lines are still capped
+(they have to be, at 4025 changes); the writers list is not, because a partial answer to "who" reads
+as a complete one.

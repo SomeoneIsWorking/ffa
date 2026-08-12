@@ -73,3 +73,36 @@ $05/$0d/$17). bank $16:$7a00 was checked and is unrelated — it writes $dc01, n
 so anything keyed on live progress ([$d7d4], [$c00c]) is pinned to one value across all 20 dumps.
 Two rooms with different table values giving the same 234 is exactly what that blind spot looks
 like.
+
+### Note (2026-08-12)
+## NARROWED: the table is right, and a LATER upload overrides it
+
+Found by watching `$ff69` (CGB palette data) with the writer-novelty watch, which is what made this
+visible — the old flat cap showed 8 of 4025 changes, all from one uploader, and could not name the
+caller that mattered.
+
+**The uploader is `bank $10:$40bc-$40ca`**, a six-store unrolled copy that reads through `HL`. So
+the source address is visible directly, and the resting palette is whatever the LAST upload read:
+
+    map $0f (1,0)  table 43 -> $4bc0   final upload read $4bc0   MATCHES, room is correct
+    map $0f (3,0)  table 46 -> $4c80   final upload read $7b80   block 234, the anomaly
+
+**$4c80 IS uploaded during (3,0)'s load** — it appears among the distinct `HL` bases ($4c, $7b, $7d,
+$7e). So the table's answer is fetched and then superseded. This is a sequence of uploads, i.e. a
+fade or a post-load effect, not a wrong table read.
+
+**A correlation worth chasing:** `DE` differs between the two final uploads — `DE=$0f38` for the
+correct room, `DE=$0038` for the anomalous one. The high byte is $0f for the room that lands on its
+table block and $00 for the room that does not.
+
+**What is now excluded:**
+
+* the selector table and its indexing (the ROM's own [$dc02] agrees with the derivation, 4 of 4)
+* the 0 sentinel and the $7f sentinel (this room takes neither path)
+* `bank $10:$4050`, traced: exactly ONE bank-$10 hit during the whole warp, entered with A=0
+* `bank $16:$7a00`, which writes $dc01 not $dc02
+
+**Next:** find the caller of $10:$40bc that passes HL=$7b80, and what sets DE's high byte. The
+addresses $7b80/$7dc0 sit above the region the table's values can reach (map $0f's row maxes at 89,
+i.e. $4100+89*64 = $61c0), so blocks 234/243 are reachable only by a caller that computes an address
+rather than a selector.

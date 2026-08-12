@@ -110,8 +110,16 @@ void TracePoints::install_watch(gb::Machine& machine) {
             ++w.writes;
             if (w.have_last && w.last == value) continue;   // rewriting the same byte is noise
             ++w.changes;
-            if (w.printed < limit_) {
-                const auto r = machine.registers();
+            const auto r = machine.registers();
+            // Novelty on the WRITER, not a flat cap: print the first `limit_` changes, and after
+            // that any change made from a bank:PC not seen before. A single uploader hammering the
+            // address stays at `limit_` lines; a rare second writer — the whole reason to run a
+            // watch — always prints.
+            const std::uint32_t who =
+                (static_cast<std::uint32_t>(bank_of(machine, r.pc)) << 16) | r.pc;
+            const bool new_writer = !w.writers.contains(who);
+            ++w.writers[who];
+            if (w.printed < limit_ || new_writer) {
                 // PC has already advanced past the storing instruction, so the write came from
                 // shortly BEFORE this address — enough to find it in the listing.
                 lucent::info("watch",
@@ -190,8 +198,23 @@ void TracePoints::report() const {
                          "not about the address",
                          w.label, w.addr);
         } else {
-            lucent::info("watch", "{} @${:04x}: {} write(s), {} value change(s), {} shown",
-                         w.label, w.addr, w.writes, w.changes, w.printed);
+            lucent::info("watch", "{} @${:04x}: {} write(s), {} value change(s), {} shown, "
+                                  "{} distinct writer(s)",
+                         w.label, w.addr, w.writes, w.changes, w.printed, w.writers.size());
+            // EVERY writer, with its count. The per-change lines are capped; this is not, because
+            // "which code touches this byte" is the question and a partial answer to it reads as a
+            // complete one. Sorted by count so the hammering uploader and the one rare caller are
+            // both visible and told apart.
+            std::vector<std::pair<std::uint32_t, std::uint64_t>> by_count(w.writers.begin(),
+                                                                          w.writers.end());
+            std::sort(by_count.begin(), by_count.end(),
+                      [](const auto& a, const auto& b) { return a.second > b.second; });
+            lucent::Line line;
+            line.add("{} writers: ", w.label);
+            for (const auto& [who, n] : by_count) {
+                line.add("{:02x}:${:04x} x{}  ", who >> 16, who & 0xFFFF, n);
+            }
+            line.flush(lucent::Level::Info, "watch");
         }
     }
     if (points_.empty()) return;

@@ -15,6 +15,7 @@
 #pragma once
 
 #include <cstdint>
+#include <map>
 #include <string>
 #include <vector>
 
@@ -88,6 +89,12 @@ class TracePoints {
         std::uint64_t printed = 0;
         bool have_last = false;
         std::uint8_t last = 0;
+        // WHO wrote it, keyed (bank << 16) | pc, with a count each. A watch exists to answer
+        // "who changed this byte", so the axis novelty has to be measured on is the WRITER — a flat
+        // cap showed 8 of 4025 changes to $ff69, all from the same uploader, and so could not name
+        // the one caller that mattered (issue #54). Every distinct writer now prints once however
+        // late it appears, and the summary lists them all with counts.
+        std::map<std::uint32_t, std::uint64_t> writers;
     };
     std::vector<Watch> watches_;
     std::vector<State> points_;
