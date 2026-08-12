@@ -237,6 +237,18 @@ as unauthored on every render — that is by design, not a bug to chase.
 - **Nothing is drawn while the BG is scrolled** (SCX/SCY nonzero), i.e. mid room-transition: the
   room registers and the on-screen picture describe different moments. The renderer says so rather
   than guessing, and every state probe filters on settled frames for the same reason.
+- **A room is addressed by ONE byte, `sceneId = (roomX << 4) | roomY`, everywhere.** The DX colour
+  chain indexes its page table with it, and so does `scriptOpCodeLoadRoom` (bank00:`$11b7`), which
+  is a completely unrelated code path — `drawRoomFromMap` (01:`$4387`) splits the nibbles and
+  `loadMap` writes `wRoomY` from D and `wRoomX` from E. Two independent confirmations of the same
+  packing (claim C041). When a room reads `(0,0)` mid-load that is the `$2b59` zeroing window, not
+  this encoding.
+- **There is no warp/exit table — warps are operand bytes inside script data.** A warp is the script
+  opcode `db map, sceneId` running an 8-step shutter state machine over ~36 frames, so a static
+  extractor cannot enumerate the world's connections without walking the scripts, and an autonomous
+  explorer cannot predict where it will end up. The explorer's route on `dx.state` is four such
+  warps to map `$00` room (7,4), read straight out of `BC=$0074` at `00:$11c8` (claim C041,
+  issue #41).
 - **The DX patch edits metatile tables** (bank 08). Collision analysis must use the base ROM.
 - **IPS expansion pads `$00`, not `$ff`** — the other way silently corrupts a growing patch.
 - **A verifier that reconstructs the guest's inputs will lie to you, convincingly.** The collision

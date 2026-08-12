@@ -522,3 +522,50 @@ It shows the other answer.
 world: what warps the player out of `(11,9)` and into `(7,4)`, and is the strict-16 region around
 `(11,9)` reachable at all before that warp fires. That is an RE question (`loadMap`'s caller and
 the warp/exit table feeding it), not a search-heuristic question.
+
+### Note (2026-08-12) — the warp is RE'd, and it is script data
+
+The previous note's NEXT was "what warps the player out of (11,9) into (7,4)". Answered, end to
+end, and recorded as claim C041.
+
+**IT IS A SCRIPT OPCODE, AND THERE IS NO EXIT TABLE.** `scriptOpCodeLoadRoom` (bank00:`$11b7`):
+
+```
+ld A,[HL+] ; ld B,A     B = script byte 0 = MAP NUMBER
+ld A,[HL-] ; ld C,A     C = script byte 1 = SCENE ID
+call loadMapWithShutterEffectSequence_trampoline   ; 00:$11c8, re-entered every frame
+ret NZ                  ; while wScriptOpCounter != 0
+```
+
+The trampoline runs an 8-step jumptable (01:`$413c`). Step 3, `drawRoomFromMap` (01:`$4387`),
+unpacks the scene id and calls `loadMap`:
+
+```
+A=C ; C=B ; E=A ; D = E & $0f ; E = swap(E) & $0f ; A=C ; call loadMap
+loadMap (00:$26dc):  wRoomY <- D ($273b)      wRoomX <- E ($273f)
+```
+
+So **`sceneId = (roomX << 4) | roomY`** — which is exactly the packing the DX colour chain uses for
+its page lookup, arrived at from a code path with nothing to do with colour. That is independent
+corroboration of a formula this project had only one derivation for.
+
+**MEASURED LIVE.** `--trace 00:$11b7 --trace 00:$11c8`, 20000 frames from `dx.state`:
+
+* every hit has `HL=$d614` — ONE script instruction, re-entered 292 frames across 8 completions
+  (~36 frames of shutter each), which is why `$11c8` looked like 292 events and `loadMap` like 8;
+* `BC=$0074` at the trampoline — map `$00`, scene id `$74` = **room (7,4)**.
+
+The destination predicted from the operand bytes is the destination the route-shape report observed,
+four times over. The pocket is entered by a script, not by walking.
+
+**WHAT THIS MEANS FOR THE EXPLORER, AND WHY #41 SHOULD NOT GET ANOTHER PLANNER VARIANT.** Warps live
+in script operand bytes, so nothing static can enumerate the world's connections and no planner can
+predict where a step will land it. `reachability.py`'s 16-25 rooms and the explorer's 6 were never
+comparable numbers: the flood models walking, and the run is dominated by a script that walks the
+player somewhere the flood does not connect to. The honest conclusion is that autonomous
+exploration cannot be the way this project reaches arbitrary rooms — which is fine, because it no
+longer needs to be: `--rom-room MAP:X,Y` builds any room's diorama straight from the ROM.
+
+STATUS: the root cause is named and verified. #41's original symptom (the explorer does not reach
+map $0e) stands, but it is no longer blocking anything, and the remaining work is not a search
+heuristic.
