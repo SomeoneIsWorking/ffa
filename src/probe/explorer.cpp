@@ -52,6 +52,39 @@ bool Explorer::bind(const world::RomData* rom, std::string& error) {
 // E at $19d9 and tests bit 0 of it at $19f9, so being one off in E inverts the verdict on half the
 // cells. Issue #38 is that regression, measured — substituting the verified rule into the old
 // grid question dropped ffa.state from 2476 steps to 155. The rule was never the problem.
+bool Explorer::far_side_open(const game::Snapshot& s, int d, int e, int dir) const {
+    // Room coordinates of the neighbour, and the cell we would arrive on. A room is 10x8
+    // metatiles; d and e are 8-pixel units, so the metatile is (d/2, e/2) and crossing an edge
+    // lands on the OPPOSITE edge's row or column with the other axis preserved.
+    const int mrow = d / 2, mcol = e / 2;
+    int nx = s.room.x, ny = s.room.y, cell;
+    switch (dir) {
+        case 0: nx += 1; cell = mrow * 10 + 0; break;              // east  -> their column 0
+        case 1: nx -= 1; cell = mrow * 10 + 9; break;              // west  -> their column 9
+        case 2: ny -= 1; cell = 7 * 10 + mcol; break;              // north -> their row 7
+        default: ny += 1; cell = 0 * 10 + mcol; break;             // south -> their row 0
+    }
+    if (nx < 0 || ny < 0 || mrow < 0 || mrow > 7 || mcol < 0 || mcol > 9) return false;
+
+    const std::uint32_t key = static_cast<std::uint32_t>(s.room.map) << 16 |
+                              static_cast<std::uint32_t>(nx) << 8 | static_cast<std::uint32_t>(ny);
+    auto it = neighbour_cache_.find(key);
+    if (it == neighbour_cache_.end()) {
+        std::string err;
+        // A room off the edge of the map decodes to nothing, and that is the right answer: there
+        // is no terrain to continue into. The empty vector is cached so it is not re-attempted.
+        it = neighbour_cache_.emplace(key, rom_->room_grid(s.room.map, nx, ny, err)).first;
+    }
+    if (it->second.size() != 80) return false;
+
+    const auto mts = rom_->metatiles(s.room.map);
+    const std::uint8_t mti = it->second[static_cast<std::size_t>(cell)];
+    if (mti >= mts.size()) return false;
+    // renders_as_floor() is (attr & $30) != 0 — walkable at least in part. A cell the far room
+    // also calls door-dependent is a wall meeting a wall, which is not a way through.
+    return mts[mti].renders_as_floor();
+}
+
 bool Explorer::can_step(const game::Snapshot& s, int bd, int be, int dir) const {
     const auto mts = rom_->metatiles(s.room.map);
     if (mts.empty()) return false;
@@ -96,9 +129,16 @@ bool Explorer::can_step(const game::Snapshot& s, int bd, int be, int dir) const 
             // doorways. Observation corrects whatever this gets wrong.
             ++stats_.rule_declined;
             const bool lr = (e <= 1 || e >= 18), tb = (d <= 1 || d >= 14);
-            if (lr && !tb) return d >= 6 && d <= 9;
-            if (tb && !lr) return e >= 8 && e <= 11;
-            return false;
+            if (!lr && !tb) return false;      // interior: door-dependent means wall
+            if (lr && tb) return false;        // a corner is never a doorway
+            // THE FAR SIDE, not the middle of the edge. The old test was `d >= 6 && d <= 9` for a
+            // horizontal boundary — a doorway sits in the middle of a wall, which is an INTERIOR's
+            // geometry. Room (7,4)'s west opening is at metatile rows 5-6 and was refused by it,
+            // so the BFS could not walk to a cell plan() was willing to aim at. Widening the band
+            // to the whole ring was measured and is WORSE (issue #41: 33 room changes -> 22),
+            // because then the planner walks at walls. Asking whether the terrain CONTINUES is
+            // neither guess: it reads the neighbouring room out of the ROM.
+            return far_side_open(s, d, e, dir);
         }
     }
     return false;

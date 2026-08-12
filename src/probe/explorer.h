@@ -136,6 +136,15 @@ class Explorer {
     std::uint32_t last_room_ = 0xFFFFFFFF;
     game::Snapshot prev_snapshot_{};   // the room as it was BEFORE the change
     int off_frames_ = 0;
+    // The NEIGHBOURING room's grid, decoded from the ROM and cached per (map, room). This is what
+    // lets a boundary cell be judged by whether the terrain CONTINUES on the far side instead of
+    // by where a doorway usually sits. It became possible only once RomData learned to decode room
+    // grids; before that the planner could see nothing outside the room it was standing in.
+    mutable std::map<std::uint32_t, std::vector<std::uint8_t>> neighbour_cache_;
+    // Is the metatile just across this boundary walkable? False when there is no such room, when
+    // it does not decode, or when the far cell is solid.
+    bool far_side_open(const game::Snapshot& s, int d, int e, int dir) const;
+
     int frozen_frames_ = 0;   // consecutive frames with wMainGameState != $00, for the unstick pulse
     int still_ = 0;   // frames since the player last moved, NOT reset by re-planning
     std::uint32_t rng_ = 0x1234567u;

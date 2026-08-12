@@ -212,3 +212,34 @@ the boundary wall, and the crude band is net positive. A real fix needs to know 
 on the OTHER side of the boundary is walkable, which is information about the neighbouring room —
 the planner has the ROM and could decode that room (RomData::room_grid exists now), which is the
 first idea here that is not a re-tuning of a guess.
+
+### Note (2026-08-12)
+THE FAR-SIDE TEST: replacing the doorway guess with the neighbouring room, read from the ROM.
+
+can_step's door-dependent fallback used to be "optimistic in the middle of an edge" — a doorway
+sits in the middle of a WALL, which is an interior's geometry. It now asks whether the terrain
+CONTINUES: decode the neighbouring room with RomData::room_grid (which only exists since this
+session's C++ port), look at the metatile the step would arrive on, and be optimistic exactly when
+that cell is walkable. Cached per (map, room); a room off the edge of the map decodes to nothing,
+which is the right answer — there is no terrain to continue into.
+
+MEASURED, 20000 frames from dx.state, against the two earlier variants:
+
+    band d 6..9 / e 8..11        6 rooms,  33 room changes, 12332 steps,  17 real exits
+    any non-corner ring cell     6 rooms,  22 room changes, 11116 steps,  11 real exits
+    far side open (this)         6 rooms, 101 room changes, 11325 steps,  53 real exits
+
+and at 60000 frames: 314 room changes and 164 real exits, against 87 and (before the heading fix)
+0. The collision gate still passes on the same run — 1345 moves tested, 0 disagreements.
+
+WHAT IT DID NOT DO: the room COUNT is unchanged at 6. The explorer moves through that set three
+times as freely and still does not leave it. So the remaining confinement is not the doorway guess.
+The per-side audit still reports (6,5) N+S, (7,5) N+S and (11,9) E+W as sides the real door path
+opens and the planner never uses — and note those two rules are now different tests, so the next
+step is to check those specific sides with far_side_open directly and see whether it refuses them
+or whether the BFS still cannot reach them.
+
+Kept anyway: it is a guess replaced by data, it triples transitions, it regresses nothing, and it
+makes the real-exit sample large enough to be worth reading (both rules now score 164/164, which
+the report already warns is uninformative — that is a fact about a sample where every exit is easy,
+not a vindication).
