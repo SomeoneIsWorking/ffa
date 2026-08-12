@@ -33,6 +33,16 @@ mkdir -p "${WORK}"
 fail=0
 checked=0
 
+# THE BROAD DENOMINATOR, first. The per-fixture pixel check below is the strong one and reaches two
+# rooms; this scores the decoder's metatile indices against the grids the GAME loaded on every
+# harvested room-visit — 196 visits over 10 maps, including the five template-encoded ones the
+# pixel check skips entirely. Advisory here (a divergence can be a runtime script edit, claim C040),
+# so it reports and does not gate; a hard failure would be it refusing to compare anything.
+echo "=== harvest grid corpus ==="
+python3 "${REPO_DIR}/tools/extract/check_harvest_grids.py" --rom "${ROM}" \
+    --harvest "${REPO_DIR}/scratch/harvest" --harvest "${REPO_DIR}/tests/fixtures" \
+    || die "the harvest grid check refused to run — see above"
+
 for fixture in "${REPO_DIR}"/tests/fixtures/*.log; do
     name="$(basename "${fixture}" .log)"
     dump="${WORK}/extract-${name}.txt"

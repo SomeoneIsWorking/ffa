@@ -2,13 +2,17 @@
 """Decode every room of every map and report coverage — including what is suspicious.
 
 This is a REACH report, not a correctness proof. It says how much of the world this pipeline can
-decode without erroring; it cannot say the result is right. Only scripts/check-extract.sh does that,
-by comparing against the running game, and it can only do so for rooms a fixture actually visits.
+decode without erroring; it cannot say the result is right. For that, see check_harvest_grids.py,
+which scores the decoder against the 80 metatile indices the GAME loaded on every harvested
+room-visit (196 visits, 52 rooms, 10 maps), and scripts/check-extract.sh, which is the only thing
+that compares rendered PIXELS and can still only do so for rooms a fixture visits.
 
 The out-of-range column is the honest part. A metatile index at or beyond a map's table size reads
 into the NEXT tileset's table (they are contiguous in bank 08), which is either something the game
-genuinely does or a sign this decoder drifts on those rooms. Until a fixture visits a templated map,
-that question is open, and printing the number is how it stays visible.
+genuinely does or a sign this decoder drifts on those rooms. That question is no longer open for
+the rooms real play has reached: check_harvest_grids.py scores templated maps at 2074/2080 cells
+against the game's own grids. It stays open for rooms nobody has walked into, and printing the
+number is how that stays visible.
 """
 
 from __future__ import annotations

@@ -120,7 +120,7 @@ OAM already holds the answer the game computed.
 - **Live world state** → `src/game/state.cpp:StateView::sample`
 - **Play the game** → `./run.sh`  ·  **replay a session** → `./run.sh --replay <log>`
 - **State-view gate** → `./scripts/check-state.sh` (replays `tests/fixtures/*.log`, 2 fixtures)
-- **Extraction gate** → `./scripts/check-extract.sh`  ·  **dump a room** → `tools/extract/dump_room.py`
+- **Extraction gate** → `./scripts/check-extract.sh` (pixels, 2 fixtures + the harvest grid corpus: 196 room-visits over 10 maps)  ·  **dump a room** → `tools/extract/dump_room.py`
 - **Coverage sweep** → `tools/extract/sweep.py` (all 1100 rooms)
 - **Decompile SM83 to C** → `./scripts/ghidra-decomp.sh <hex-addr>...` (output under scratch/decomp/, created on demand)
   (one-time: `./scripts/ghidra-setup-sm83.sh` — Ghidra ships no SM83, and Z80 is NOT a substitute)
