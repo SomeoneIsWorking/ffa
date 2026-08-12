@@ -117,6 +117,30 @@ class Machine {
     Registers registers() const;
     void set_registers(const Registers& r);
 
+    // Writes THROUGH the guest memory map, exactly as a guest `ld [addr], a` would — so an MBC
+    // register write pages a bank and an IO write has its side effects. This is a debug facility
+    // and nothing in the normal run may use it: the port's whole claim is that the ROM decides
+    // what happens, and a poke is the port deciding instead.
+    void poke(std::uint16_t addr, std::uint8_t value);
+
+    // Calls a routine IN THE GUEST and returns when it rets. The return address pushed is
+    // `sentinel`, an address the game never executes, so "it returned" is observed rather than
+    // guessed at from a cycle count.
+    //
+    // WHY THIS IS NOT CHEATING. The alternative to driving the game's own room loader is
+    // reimplementing it here, which would make the port's picture agree with the port's idea of
+    // the ROM by construction — the exact circularity the extract gate exists to break. This runs
+    // the ROM's code, on the ROM's data, and reads what the ROM produced.
+    //
+    // WHAT IT COSTS. The routine is entered from wherever the machine happened to be, so anything
+    // the game's own main loop was mid-way through is abandoned; the machine is CONSISTENT for
+    // reading room state and is NOT a machine you should keep playing. Interrupts still fire
+    // during the call, which is deliberate — a routine that waits on VBlank has to be able to.
+    //
+    // Returns false and fills `error` if the sentinel is not reached inside `max_frames`, rather
+    // than leaving a half-run routine and reporting success.
+    bool call_guest(std::uint16_t addr, const Registers& in, int max_frames, std::string& error);
+
     // Called before every instruction, with the guest PC and the opcode ALREADY FETCHED. The
     // interpreter runs that opcode as soon as the hook returns — the hook cannot cancel it — so a
     // native routine that replaces a body must also arrange for the fetched opcode to be harmless.

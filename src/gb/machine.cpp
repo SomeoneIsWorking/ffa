@@ -7,6 +7,7 @@
 
 extern "C" {
 #include "Core/gb.h"
+#include "Core/memory.h"
 }
 
 #include "cgb_boot.h"
@@ -191,6 +192,52 @@ void Machine::set_registers(const Registers& v) {
     r->hl = v.hl;
     r->sp = v.sp;
     r->pc = v.pc;
+}
+
+void Machine::poke(std::uint16_t addr, std::uint8_t value) {
+    GB_write_memory(gb_.get(), addr, value);
+}
+
+bool Machine::call_guest(std::uint16_t addr, const Registers& in, int max_frames,
+                         std::string& error) {
+    // $0038 is rst 38, the classic "ran off into unmapped space" vector. The game never calls it
+    // on purpose, so seeing the PC there means our own ret and nothing else. Picking an address
+    // the guest DOES execute would make a normal call look like a return.
+    constexpr std::uint16_t kSentinel = 0x0038;
+    // Where the game was. Restored on return so its main loop carries on from the instruction it
+    // was about to run, with only the routine's MEMORY side effects kept. Without this the CPU
+    // would fall out of the sentinel and execute $0038 onwards as if it were code.
+    const Registers before = registers();
+    Registers r = in;
+    r.pc = addr;
+    r.sp = static_cast<std::uint16_t>(in.sp - 2);
+    set_registers(r);
+    poke(static_cast<std::uint16_t>(r.sp), static_cast<std::uint8_t>(kSentinel & 0xFF));
+    poke(static_cast<std::uint16_t>(r.sp + 1), static_cast<std::uint8_t>(kSentinel >> 8));
+
+    bool returned = false;
+    ExecuteHook previous = execute_hook_;
+    on_execute([&](std::uint16_t pc, std::uint8_t) {
+        if (pc == kSentinel) returned = true;
+        return false;
+    });
+    int frames = 0;
+    for (; frames < max_frames && !returned; ++frames) run_frame();
+    on_execute(previous);
+
+    if (returned) set_registers(before);
+
+    if (!returned) {
+        error = std::format(
+            "guest call to ${:04x} did not return within {} frame(s): the PC never reached the "
+            "${:04x} sentinel. The machine is now in an UNDEFINED state — do not read room data "
+            "from it",
+            addr, max_frames, kSentinel);
+        return false;
+    }
+    lucent::debug("gb", "guest call ${:04x} returned after {} frame(s); registers restored to "
+                  "pc=${:04x} sp=${:04x}", addr, frames, before.pc, before.sp);
+    return true;
 }
 
 void Machine::set_ret_stubs(std::span<const std::uint16_t> addresses) {

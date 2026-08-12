@@ -1,14 +1,45 @@
 ---
 id: 51
 title: 109 rooms resolve to DX palette selector 0 and render white-on-black — unsettled
-status: open
+status: fixed
 symptom: A sweep of 32 rooms across all 16 maps found three (map $09 (4,2) and (4,3), map $0b (7,5)) drawn as white outlines on black, which does not look like a cave.
-tags: dx,palette,render,unsettled
+tags: dx,palette,render
 created: 2026-08-12
 updated: 2026-08-12
 ---
 
-## What was measured
+## SETTLED: the derivation is right and those rooms really are black and white
+
+Not a bug. The oracle that was missing — the machine actually IN one of those rooms — now exists:
+`--goto MAP:X,Y` drives the ROM's OWN room loader (`drawRoomFromMap`, bank 01) through a guest
+call, so the palette RAM afterwards is what the game programmed, not what this port thinks it
+would. Then `--dump-palettes` against `dx_attrs.palettes_from_rom`:
+
+    map $09 (4,2)   predicted selector 0    32/32 colours EXACT
+    map $0b (0,0)   predicted selector 0    32/32 colours EXACT
+    map $0a (1,1)   predicted selector 0    32/32 colours EXACT
+    map $00 (10,9)  predicted selector 5    32/32 colours EXACT   (control, no warp)
+    map $03 (2,2)   predicted selector 10   32/32 colours EXACT   (control)
+    map $0d (0,1)   predicted selector 8    32/32 colours EXACT   (control)
+
+Selector 0's block really is green/black/black/white, the caves really do use it, and the
+white-on-black rooms are the game's own picture. The suspicion that block 0 "looked like a default
+the caves were falling into" was wrong: no room of the two outdoor maps selects it because those
+maps' tables point elsewhere, not because 0 is a fallback.
+
+**Do not chase the appearance.** Caves `$03`/`$14` are DITHER — a 50% checkerboard faking a
+mid-tone — and a checkerboard of black and white in a palette with two black entries is a hard
+checker rather than a grey. That is the ROM's own art in the ROM's own palette.
+
+## A different mismatch turned up while checking, and it is NOT this issue
+
+Two maps do not match their predicted block: map $08 (1,4) and (6,5) at 10/32 for selector 8, and
+map $0e (1,5) at 7/32 for selector 4. It is not a fade (45 settle frames changed nothing) and not
+an index error (the live palette matches no ROM block at all). The STRUCTURE matches — the same
+colour repeats in the same slots as the prediction — with the intensities shifted. Filed as
+issue #53.
+
+## What was originally measured
 
 Every one of the odd-looking rooms resolves to **palette selector 0**; every normal-looking room
 in the same maps resolves to 8. The selector comes from bank `$11`'s per-map table, indexed by

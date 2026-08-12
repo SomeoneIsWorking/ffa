@@ -90,6 +90,7 @@ struct Options {
     fs::path dump_image;   // --dump-image: the image as the machine will run it, for RE tooling
     fs::path check_rooms;  // --check-rooms: decode every harvested room from ROM and compare
     int rom_room_map = -1, rom_room_x = 0, rom_room_y = 0;   // --rom-room MAP:X,Y
+    int goto_map = -1, goto_x = 0, goto_y = 0;               // --goto MAP:X,Y (drives the ROM)
     int scale = 4;
     bool no_vsync = false;
     bool start_diorama = false;
@@ -193,6 +194,13 @@ usage: ffa [options]
                         tiles, and (with --dx) the colours the DX patch would use.
                         No save state. It is the STATIC room, so an exit a script
                         has opened is drawn shut — see --check-rooms.
+  --goto MAP:X,Y        put the RUNNING MACHINE in that room, by guest-calling the
+                        ROM's own loader. Unlike --rom-room this is the game's
+                        answer, not the port's: the palette RAM, tilemap and picture
+                        afterwards are what the ROM produced. Verifies itself and
+                        exits non-zero if the warp did not take. Runs one step of a
+                        six-step sequence, so the final-setup steps do not run — the
+                        machine is good for READING room state, not for playing on.
   --check-rooms <file>  decode every room a harvest recorded straight from the ROM and
                         compare against the metatiles the GAME loaded. Needs no
                         machine and no save state: it is the gate on the room
@@ -424,6 +432,19 @@ bool parse_args(int argc, char** argv, Options& o) {
             o.rom_room_x = std::atoi(std::string(sv.substr(colon + 1, comma - colon - 1)).c_str());
             o.rom_room_y = std::atoi(std::string(sv.substr(comma + 1)).c_str());
             o.headless = true;
+        }
+        else if (a == "--goto") {
+            const char* v = next("--goto"); if (!v) return false;
+            std::string_view sv(v);
+            const auto colon = sv.find(':'), comma = sv.find(',');
+            if (colon == std::string_view::npos || comma == std::string_view::npos) {
+                lucent::error("boot", "--goto wants MAP:X,Y (hex map, decimal room), got '{}'", v);
+                return false;
+            }
+            o.goto_map = static_cast<int>(
+                std::strtol(std::string(sv.substr(0, colon)).c_str(), nullptr, 16));
+            o.goto_x = std::atoi(std::string(sv.substr(colon + 1, comma - colon - 1)).c_str());
+            o.goto_y = std::atoi(std::string(sv.substr(comma + 1)).c_str());
         }
         else if (a == "--check-rooms") { const char* v = next("--check-rooms"); if (!v) return false; o.check_rooms = v; o.headless = true; }
         else if (a == "--dump-image") { const char* v = next("--dump-image"); if (!v) return false; o.dump_image = v; o.headless = true; }
@@ -1573,6 +1594,71 @@ int main(int argc, char** argv) {
         lucent::info("gb", "ran {} frame(s)", machine.frames());
         report_picture(machine.framebuffer());
         if (have_syms) report_state(machine, syms);
+
+        // --goto: put the machine in a room it has never walked to, by running THE GAME'S OWN
+        // room loader. Everything downstream — the palette RAM, the tilemap, the picture — is then
+        // the ROM's answer for that room rather than this port's reimplementation of it, which is
+        // the whole point: issue #51 asks whether our DX palette-selector derivation is right, and
+        // an oracle built from that derivation could not tell us.
+        //
+        // The route is `drawRoomFromMap` (bank 01), the step the load-room script opcode runs. It
+        // takes B = map and C = the room as two nibbles, X high and Y low — the same packing the
+        // palette page table is indexed by — then calls loadMap and drawRoom itself.
+        if (opts.goto_map >= 0) {
+            const auto addr = syms.address_of("drawRoomFromMap");
+            if (!addr) {
+                lucent::error("gb", "--goto needs the symbol drawRoomFromMap and rom.sym has no "
+                                    "such name; nothing was loaded");
+                return 1;
+            }
+            const std::uint8_t room = static_cast<std::uint8_t>(((opts.goto_x & 0x0F) << 4) |
+                                                                (opts.goto_y & 0x0F));
+            // Page the bank the routine lives in. Written through the guest map so the MBC sees a
+            // real bank-select, then read back: a silent failure here would call whatever else
+            // happens to sit at that address in the current bank.
+            machine.poke(0x2100, 0x01);
+            if (machine.rom_bank() != 1) {
+                lucent::error("gb", "--goto could not page ROM bank 1 (bank is {} after the "
+                                    "select); refusing to call ${:04x} in the wrong bank",
+                              machine.rom_bank(), *addr);
+                return 1;
+            }
+            auto regs = machine.registers();
+            regs.bc = static_cast<std::uint16_t>((static_cast<std::uint16_t>(opts.goto_map) << 8) |
+                                                 room);
+            std::string gerr;
+            if (!machine.call_guest(*addr, regs, 120, gerr)) {
+                lucent::error("gb", "--goto: {}", gerr);
+                return 1;
+            }
+            for (int i = 0; i < 45; ++i) machine.run_frame();  // let the VRAM copies and any fade land
+            // Read the three room bytes straight out of WRAM by symbol rather than through the
+            // state view: this runs before anything binds the view, and a view that answers with
+            // an empty snapshot would report the warp as a failure to reach (0,0).
+            const auto a_map = syms.address_of("wMapNumber");
+            const auto a_x = syms.address_of("wRoomX");
+            const auto a_y = syms.address_of("wRoomY");
+            if (!a_map || !a_x || !a_y) {
+                lucent::error("gb", "--goto cannot verify itself: rom.sym is missing wMapNumber, "
+                                    "wRoomX or wRoomY, so there is no way to tell whether the warp "
+                                    "took. Refusing to report success");
+                return 1;
+            }
+            struct { int map, x, y; } after{machine.peek(*a_map), machine.peek(*a_x),
+                                           machine.peek(*a_y)};
+            if (after.map != opts.goto_map || after.x != opts.goto_x || after.y != opts.goto_y) {
+                lucent::error("gb",
+                              "--goto asked for map ${:02x} ({},{}) and the game says it is in map "
+                              "${:02x} ({},{}) — the warp did NOT take, so nothing read from this "
+                              "machine is about the room that was asked for",
+                              opts.goto_map, opts.goto_x, opts.goto_y, after.map, after.x,
+                              after.y);
+                return 1;
+            }
+            lucent::info("gb", "--goto: the game loaded map ${:02x} room ({},{}) itself",
+                         after.map, after.x, after.y);
+            report_state(machine, syms);
+        }
 
         if (opts.stop_on_map >= 0 && stop_frame < 0) {
             lucent::Line line;
