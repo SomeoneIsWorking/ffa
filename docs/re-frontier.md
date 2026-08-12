@@ -61,6 +61,7 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 
 
 
+
 ## foundation
 
 ### rom-provision — Identify and provision the base ROM + DX patch
@@ -70,6 +71,7 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 - where: src/core/rom_source.cpp
 - gap: 
 - notes: 
+
 
 
 
@@ -116,6 +118,9 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 
 
 
+
+
+
 ## machine
 
 ### sm83-core — SM83 CPU + MBC2 + timer + interrupts, byte-exact
@@ -125,6 +130,7 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 - where: src/gb/machine.cpp, cmake/SameBoy.cmake
 - gap: no CPU yet
 - notes: Decision: at Game Boy scale a hand-written core buys nothing but weeks of divergence-chasing. SameBoy also supplies the three hooks this architecture needs: GB_get_direct_access (state view), GB_set_execution_callback (native overrides), and rgbds .sym loading.
+
 
 
 
@@ -180,6 +186,7 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 
 
 
+
 ### timing-surface — Enumerate every way cycle count can leak into game state
 - status: re-verified
 - deps: disasm-gate
@@ -187,6 +194,9 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 - where: third_party/FFA-Disassembly/src/bank00.asm
 - gap: 
 - notes: This bounds the override problem instead of leaving it as folklore. The rLY sites are one-shot deadlines that TRUNCATE work, so a routine that finishes early changes how much the frame gets done — that is the leak. The rSTAT sites are busy-waits that absorb timing differences rather than transmitting them. Claim C023 and issue #35 attribute the observed divergence to processBackgroundRenderRequests, but the two symbols issue #35 cites as first divergences belong to the MainLoop catch-up loop and to vblankGraphicsVRAMCopy; PBRR touches neither and is gated on wVBlankDone==1 exactly, so during catch-up it does nothing at all. The class is right, the named cause is under-determined, and neither larger coupling is recorded there.
+
+
+
 
 
 
@@ -235,6 +245,7 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 
 
 
+
 ### write-watchpoint — Watch a guest address and report who wrote it
 - status: re-verified
 - deps: symbol-table
@@ -242,6 +253,9 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 - where: src/probe/ (alongside trace_points.cpp); SameBoy exposes GB_set_write_memory_callback in third_party/SameBoy/Core/memory.h
 - gap: 
 - notes: Read-only in the same sense as trace_points: a write callback observes, it does not alter the guest. Keep it in src/probe/, which is the directory's rule.
+
+
+
 
 
 
@@ -290,6 +304,7 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 
 
 
+
 ### gfx-extract — Decode tilesets, sprite sheets, metasprite tables
 - status: re-verified
 - deps: disasm-gate
@@ -297,6 +312,7 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 - where: tools/extract/dump_room.py (backgrounds), tools/extract/compose_sprites.py (characters)
 - gap: 
 - notes: DESIGN: metasprite tile numbers are VRAM SLOTS the game fills dynamically, not ROM offsets, so resolving them statically would mean reproducing the upload logic. OAM already holds the answer the game computed. The split is therefore: world geometry from the ROM (static), characters from the live machine. Static sprite sheets (bank 0A, 128 bytes per enemy) are only needed later for authoring HD replacements.
+
 
 
 
@@ -324,13 +340,30 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 
 
 
+
 ### room-overlays — Identify what rewrites room tiles after loading (exits/doors)
 - status: re-partial
 - deps: map-extract
 - evidence: Decompiled loadRoomMetaTilesTemplated (bank00:255d) with Ghidra+SM83. Structure is now readable: a 4-iteration door loop (slot = 4 - counter) that writes TWO metatiles per door through the pointer pair in doorMetatileLocation[slot*8], with the tile values read from a 2-byte entry at index ((doorByte & 3) * 4 + 4 - counter) * 2; then a separate override loop terminated by $ff. getRoomMetaTilePointerYXinA (bank00:2546) confirms the row<<4|col packing.
 - where: 
-- gap: The BASE POINTER for the door-value lookup is still ambiguous — the decompiler's register plumbing for this calling convention is approximate, so which pointer 'param_1 + 2' corresponds to is not yet pinned. That is the only thing between here and the last 6 cells per template room.
+- gap: IDENTIFIED, and it is not a decoding gap. On map \$01 room (4,7) all five divergent cells are
+  written by scriptOpCodeSetRoomTile (bank00:\$0f1e) -> setRoomTile (\$2400), traced with five paired
+  hits whose DE registers are exactly the five cells known-divergences.json lists (claim C040). The
+  static room data is CORRECT; the game rewrites it by RUNNING THE ROOM'S SCRIPT.
+
+  That answers the old question in the notes below — "loadRoomMetaTilesTemplated runs the door pass
+  only for encoding 1, yet map \$01 is encoding 0, so some other caller must reach it". The other
+  caller is the script interpreter, and it needs no map encoding at all.
+
+  WHAT REMAINS:
+  1. The two south-door cells (4,7)+(5,7) on maps \$04 and \$06 have NOT been traced. They may be
+     the same script mechanism or they may be the templated door pass; C040's falsifier names this.
+     Watching \$c39a and \$c39b on a run that enters either room settles it.
+  2. Closing the divergence for a STATIC render means executing the room's script, not decoding a
+     table — a different and much larger piece of work. Until then --rom-room draws the room as
+     loaded, which is correct and is now known to be correct rather than assumed.
 - notes: Denominator, from tools/coverage.py over every room anyone has walked into: 49 of 52 harvested room-visits decode EXACTLY from the ROM. The 3 that do not are all overlay cells and two of the three are the SOUTH door pair (4,7)+(5,7) — map $04 room (4,0) and map $06 room (3,1), both $42/$43 in the ROM and $52/$53 in the running game. The third is map $01 room (4,7) cell (9,5), which is not in doorMetatileLocation at all. So the residue is small, bounded and named rather than a vague 'some cells differ'. Lead: doorMetatileLocation (bank00:221d) writes north (4,0)+(5,0), south (4,7)+(5,7), west (0,3)+(0,4), east (9,3)+(9,4). Two of map $01 room (4,7)'s five divergent cells ARE the north door pair. The other three — (4,1),(5,1),(9,5) — are not in that table, so a second mechanism is involved. loadRoomMetaTilesTemplated runs the door pass only for encoding 1, yet map $01 is encoding 0, so some other caller must reach it.
+
 
 
 
@@ -358,6 +391,7 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 
 
 
+
 ### metatile-collision — Decode metatile terrain-type semantics
 - status: re-partial
 - deps: map-extract
@@ -365,6 +399,7 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 - where: 
 - gap: The rule recorded here was the FIRST STAGE only. bank00:1983 shows the land branch is two-stage — (attr & $30)==0 takes a getDoorStatus path that can still pass, and call_00_1a0b (00:1a0b) splits $20 from $10 into a half-tile parity test on the coordinates — and .water (00:1957) has the identical shape with $c0/$80/$40. The full rule is now transcribed in reimpl-tile-collision; what remains unread here is getDoorStatus itself, and movement modes 0, 2, 4, 6 and 7 remain unnamed (their masks are read: 0 passes everything, 2=$100, 4=$200, 6 and 7 block). This step was marked re-verified on the incomplete rule with no verification against the running game at all — its only empirical support was an eyeballed walkable interior for one room plus a fit that failed at 96.9%%.
 - notes: Type histograms: outdoor {0:1, 2:1, 4:60, 5:35, 6:2, 7:29}; indoor {0:34, 1:8, 3:1, 4:24, 5:39, 7:2}; caves {0:47, 1:1, 4:11, 5:59, 7:5}. Note the DX patch EDITS metatile tables (bank 08), so collision analysis must use the BASE ROM, not DX rooms.
+
 
 
 
@@ -438,6 +473,9 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 
 
 
+
+
+
 ## game
 
 ### state-view — Read player/entities/room from WRAM by symbol
@@ -457,6 +495,7 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 
 
 
+
 ### native-overrides — Symbol-keyed native override seam (the mechanism, not the routines)
 - status: re-partial
 - deps: state-view, symbol-table
@@ -464,6 +503,9 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 - where: src/hooks/overrides.cpp, src/gb/machine.cpp, scripts/check-overrides.sh, tests/hooks_tests.cpp
 - gap: ONE routine is done, and it is a pure arithmetic helper — no routine that matters to the port's goals (smooth movement, a continuous camera) has been touched. And `verify` proves only that a body COMPUTES the same thing: with =on the game still diverges, because the override costs 16 cycles where the routine cost hundreds and FFA's per-frame tile copying is gated on rLY (claim C023, issue #35). Nothing here is cycle-faithful, so `on` is currently only honest for overrides that are MEANT to change behaviour.
 - notes: The seam is the deliverable of this step; the ROUTINES are the reimpl-* steps.
+
+
+
 
 
 
@@ -512,6 +554,7 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 
 
 
+
 ### hd2d-render — SDL3 GPU diorama renderer
 - status: re-partial
 - deps: state-view, metatile-placement, gfx-extract
@@ -519,6 +562,7 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 - where: src/render/diorama.cpp, src/render/camera_rig.cpp, src/world/vox_model.cpp, tools/vox/weave.py, src/world/diorama_mesh.cpp, src/world/metatile_shapes.cpp, src/world/rom_data.cpp, src/render/shaders/, tests/render_tests.cpp
 - gap: Only maps $03 and $0d are placed; elsewhere every cell lies flat and is counted as unauthored on every render. VOXELS of the game's own pixels are the technique for terrain, and hand-woven .vox MODELS (three: bed, stool, pot) cover what a top-down tile cannot state; paint=tile colours a model from the metatile above it so it is the game's object converted rather than an independent drawing. The hand-drawn PNG art seam (art=/ground=) has been REMOVED — it worked end to end and nothing ever used it, because voxels beat it everywhere it was tried; a key that parses but draws nothing is worse than one that is rejected, so a stale shapes.txt now gets a message saying what to use instead. Remaining gaps: a model cell still lays its own metatile flat as its floor, so the object's top-down picture is painted under it (floor=$xx names a different tile as a workaround). There is no authored table for CHARACTERS — no per-object-type lift, scale or replacement — so a character cannot be hand-tuned the way terrain can. face=camera uprights are baked +z, so a rotated view shows them edge-on; nothing placed today is affected because both rooms are voxels. No ceiling and no world beyond the room, so first person sees the void above the walls. Nothing is drawn while the BG is scrolled (room transitions) — the renderer says so rather than guessing. The camera modes are presentation, not RE.
 - notes: 
+
 
 
 
@@ -565,6 +609,9 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 
 
 
+
+
+
 ## audio
 
 ### audio — GB APU synthesis from ROM channel programs
@@ -574,6 +621,9 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 - where: 
 - gap: 
 - notes: 
+
+
+
 
 
 
@@ -646,6 +696,7 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 
 
 
+
 ### reimpl-tick — Whole-tick migration boundary: decide and record where the port takes over
 - status: todo
 - deps: timing-surface, reimpl-tile-collision
@@ -653,6 +704,7 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 - where: third_party/FFA-Disassembly/src/bank00.asm MainLoop 00:1fd5, mainLoopPreInput 00:217b, mainLoopPostInput 00:2190
 - gap: Nothing decided or written down. The architecture line 'native C++ progressively replaces the original routines one at a time' has no terminus: claim C023 means ROUTINE-level replacement is not cycle-faithful for anything reached during gameplay, so that path cannot reach 100%% and nobody has written down what 100%% would mean. The boundary the evidence supports is the TICK: MainLoop calls exactly three routines per logic tick, and at that granularity the cycle problem dissolves by construction because the rLY-gated loops and their gates are inside what you reimplement. Requires: a decision recorded here, and a whole-state (WRAM+HRAM+OAM) A/B gate against SameBoy as permanent oracle.
 - notes: SameBoy stays in the tree regardless — it is the oracle every existing gate depends on (check-state, check-extract, coverage). The precondition for a genuine source port is unusually well met and unexploited: the disassembly is 59,531 lines over 16 banks with only 1,692 unidentified 'db ????????' lines, banks 05/06/07/0C are pure data, and the target is a 256 KiB SM83 binary. DO NOT start translating banks before this step records a decision and a gate.
+
 
 
 
