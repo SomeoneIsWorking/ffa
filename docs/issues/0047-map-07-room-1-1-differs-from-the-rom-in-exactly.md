@@ -46,6 +46,29 @@ What writes those three cells. Untested candidates: a script on map $07 entry;
 them being an earlier save. Cheap next test: trace `00:$240f` plus any `wRoomTiles` write during a
 run that actually opens the minimap.
 
+## Watchpoint attempt (2026-08-12) — a NEGATIVE with its denominator
+
+`--watch $c375 --watch $c37f --watch $c380` (the three cells) over a 12000-frame `--explore` run
+from `dx-cave.state`. Every write to all three came from `00:$2452` and `00:$2458`, which the
+symbol table places inside `loadRoomMetaTilesRLE.loop_inner` and `.jr_00_2457` — the **ordinary RLE
+room loader**, writing whole rooms as the player moves.
+
+**This says nothing about map $07.** The run never entered it; it stayed on map $00 the whole time
+(the explorer is confined, issue #41). So the result is "the watchpoint works, reports the writing
+PC, and saw only the normal loader on the maps it visited" — not "nothing else writes these cells".
+Recorded because a negative from a run that could not have produced a positive is worth exactly its
+denominator and no more.
+
+WHAT THE TEST STILL NEEDS: a run that opens the minimap, which is where map $07 room (1,1) comes
+from. The archived harvests that contain it (`cave-run.txt`, `frontier-ab.txt`) were made by earlier
+sessions; reproducing one needs the minimap opened deliberately, which the explorer does not do.
+
+## Priority
+
+LOW, and deliberately parked. This is three cells on the MINIMAP — not game terrain, not rendered
+by the diorama, and not used by any gate's pass/fail. It is filed so the number in
+check_harvest_grids' output has an explanation to point at, not because it blocks anything.
+
 ## Lesson
 
 Two plausible stories in a row, neither checked before being written down, one of them shipped in a
