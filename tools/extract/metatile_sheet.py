@@ -14,10 +14,14 @@ So: every metatile of a map, at a readable scale, each labelled with its own ind
 collision rule puts it in, and whether shapes.txt already places it. Authoring a map becomes
 "open the sheet, write a line for each UNAUTHORED cell".
 
-WHAT IT CANNOT SHOW. Four DMG shades, not colour — a metatile's colour comes from the CGB attribute
-the game assigns per room, not from the tile, so a sheet cannot state it (tools/extract/
-metatile_colours.py is the per-scene tool for that). And a metatile's picture is the top-down view
-ONLY: whether the thing is tall is exactly the judgement being made, and nothing here can settle it.
+COLOUR. With --dx-image and --room it draws each metatile in the colours the DX game would use in
+that room, derived from the ROM (claims C036-C038: the room number picks a palette block in bank
+$10 and an attribute page in bank $12). A sheet could not state colour before, because a metatile's
+palette is a property of the ROOM and not of the tile — which is why the room is a required
+argument here rather than a global. Without those two flags it falls back to the four DMG shades.
+
+WHAT IT CANNOT SHOW. A metatile's picture is the top-down view ONLY: whether the thing is tall is
+exactly the judgement being made, and nothing here can settle it.
 """
 from __future__ import annotations
 
@@ -27,7 +31,7 @@ import sys
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 
-from dump_room import SHADES, write_png  # noqa: E402
+from dump_room import SHADES, dx_colour, write_png  # noqa: E402
 from ffa_rom import Rom, RomError, decode_tile, read_map_headers, read_metatiles  # noqa: E402
 
 REPO = pathlib.Path(__file__).resolve().parents[2]
@@ -123,7 +127,7 @@ def used_metatiles(map_id):
     return used, rooms
 
 
-def build_sheet(rom, header, authored, used):
+def build_sheet(rom, header, authored, used, colour=None):
     tiles = read_metatiles(rom, header)
     if not tiles:
         raise RomError(f"map ${header.index:02x} decoded ZERO metatiles")
@@ -133,6 +137,9 @@ def build_sheet(rom, header, authored, used):
     rows = (len(tiles) + COLS - 1) // COLS
     w, h = COLS * cw, rows * ch
     px = [[1] * w for _ in range(h)]     # shade 1 background, so white artwork reads against it
+    # Which palette each pixel belongs to. Parallel to px, because a metatile's four tiles can each
+    # sit in a different palette and one colour per cell would be a guess.
+    pal = [[None] * w for _ in range(h)]
 
     for i, mt in enumerate(tiles):
         cx, cy = (i % COLS) * cw + PAD, (i // COLS) * ch + PAD
@@ -142,6 +149,8 @@ def build_sheet(rom, header, authored, used):
             for y in range(8):
                 for x in range(8):
                     px[oy + y][ox + x] = tile[y * 8 + x]
+                    if colour:
+                        pal[oy + y][ox + x] = colour[1][tile_index]
 
         word = mt.attr_a | (mt.attr_b << 8)
         # The class the collision rule puts it in — src/world/collision.h's land_class.
@@ -156,10 +165,12 @@ def build_sheet(rom, header, authored, used):
 
     # Magnify last, so the glyphs stay crisp blocks rather than being drawn at 1px and blurred.
     big = []
-    for row in px:
+    for y, row in enumerate(px):
         out = bytearray()
-        for v in row:
-            out.extend(SHADES[v] * SCALE)
+        for x, v in enumerate(row):
+            slot = pal[y][x]
+            rgb = colour[0][slot * 4 + v] if (colour and slot is not None) else SHADES[v]
+            out.extend(bytes(rgb) * SCALE)
         for _ in range(SCALE):
             big.append(bytes(out))
     return big, w * SCALE, h * SCALE, len(tiles)
@@ -202,6 +213,9 @@ def main() -> int:
     ap.add_argument("--rom")
     ap.add_argument("--map", help="hex map index, e.g. 0e")
     ap.add_argument("--png")
+    ap.add_argument("--dx-image", help="the DX-patched image, to draw the sheet in colour")
+    ap.add_argument("--room", help="X,Y — WHICH ROOM's colours. Required with --dx-image, because "
+                                   "a metatile's palette is a property of the room, not the tile")
     ap.add_argument("--selftest", action="store_true")
     args = ap.parse_args()
     if args.selftest:
@@ -222,9 +236,21 @@ def main() -> int:
         print(f"error: no map ${idx:02x} in {len(headers)} header(s)", file=sys.stderr)
         return 2
 
+    colour = None
+    if args.dx_image or args.room:
+        if not (args.dx_image and args.room):
+            print("error: --dx-image and --room go together — the image supplies the tables and "
+                  "the room chooses which of them apply. RENDERED NOTHING.", file=sys.stderr)
+            return 2
+        if not pathlib.Path(args.dx_image).is_file():
+            print(f"error: no DX image at {args.dx_image}. RENDERED NOTHING.", file=sys.stderr)
+            return 2
+        rx, ry = (int(v, 0) for v in args.room.split(","))
+        colour = dx_colour(pathlib.Path(args.dx_image).read_bytes(), idx, rx, ry)
+
     authored, found = authored_metatiles(SHAPES)
     used, rooms_seen = used_metatiles(idx)
-    rows, w, h, n = build_sheet(rom, header, authored, used)
+    rows, w, h, n = build_sheet(rom, header, authored, used, colour)
     is_done = lambda i: (idx, i) in authored or (None, i) in authored   # noqa: E731
     done = sum(1 for i in range(n) if is_done(i))
     used_todo = sorted(i for i in used if not is_done(i))
