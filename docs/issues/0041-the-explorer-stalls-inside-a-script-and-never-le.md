@@ -319,3 +319,35 @@ simply be the wrong granularity for a rule about a 16-pixel body.
 
 #43's prerequisite is unchanged in substance but not in reason: maps $04 and $06 are not in the
 25-room optimistic flood from (11,9) either, so they are genuinely elsewhere.
+
+### Note (2026-08-12)
+THREE MORE A/Bs, all measured, none an improvement — the local-movement hypotheses are exhausted.
+
+Baseline (far_side_open, 20000 frames from dx.state): 6 rooms, 101 room changes, 11325 steps,
+53 real exits.
+
+  D. Optimistic about half-tile parity in the PLANNER only (return true where the rule blocks on
+     the parity branch):                                6 rooms, 97 changes, 51 real exits.
+
+     This was called "the live lead" on the strength of "186 of 186 refusals are the parity
+     branch, none is a solid cell". That number is real and it is IRRELEVANT: 186 is 1.5% of the
+     12333 (cell, direction) pairs asked. The denominator was in the same log line and I did not
+     read it. A ratio without its share of the whole is not a lead.
+
+  E. Interior moves judged at METATILE granularity instead of per 8-pixel cell, on the theory that
+     the planner's node set is the wrong size for a rule about a 16-pixel body:
+                                                        6 rooms, 92 changes, 49 real exits.
+
+  (C, kept, from the previous note: far_side_open itself — 33 -> 101 changes, 17 -> 53 exits, and
+   no change to the room count either.)
+
+WHAT THE NUMBERS ACTUALLY SAY. Of 12333 pairs asked: 7910 passable (64%), 186 blocked (1.5%),
+4237 door-dependent (34%). The interior door-dependent cells are what bound the BFS flood, and in
+an outdoor room those are cliff, tree and water — attr & $30 == 0 with nothing behind them. The
+planner is refusing them correctly.
+
+So the room count is not limited by which MOVES are allowed. Three separate relaxations of the
+movement test changed the room count by zero. What is left is the level above: which GOAL gets
+chosen, and the fact that the room graph is explored by a planner that can only see one room at a
+time. reachability.py can see the whole graph — the obvious next experiment is to let the planner
+use it, i.e. pick the goal from a room-level frontier rather than from the current room's ring.
