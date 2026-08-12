@@ -411,8 +411,136 @@ def roundtrip_selftest():
     return 1 if bad else 0
 
 
+ISSUES_DIR = os.environ.get(
+    "ISSUE_CATALOG_DIR",
+    os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "docs", "issues"))
+
+# A step's prose ASSERTING that an issue is open, e.g. "(issue #43, open)". Deliberately narrow:
+# `#43` on its own is not a defect — most citations are legitimate background, and 10 of the 13
+# issue numbers this roadmap cites are resolved ones referenced exactly that way. A check firing on
+# all ten would be an alarm that always fires. Measured before it was written, which is why it is
+# this shape.
+OPEN_ASSERTION = re.compile(r"#(\d{1,3})\b[^.\n]{0,24}?\b(open|unresolved|still\s+open)\b", re.I)
+
+
+def issue_status_map():
+    """id -> status from the issue catalog. (None) when the catalog is MISSING, which the caller
+    must report rather than treat as 'no contradictions' — a search of a directory that does not
+    exist has to say it searched nothing."""
+    if not os.path.isdir(ISSUES_DIR):
+        return None
+    out = {}
+    for name in os.listdir(ISSUES_DIR):
+        if not name.endswith(".md"):
+            continue
+        try:
+            with open(os.path.join(ISSUES_DIR, name), encoding="utf-8") as fh:
+                text = fh.read()
+        except OSError:
+            continue
+        mid = re.search(r"^id:\s*(\d+)", text, re.M)
+        mst = re.search(r"^status:\s*(\S+)", text, re.M)
+        if mid:
+            out[mid.group(1)] = mst.group(1) if mst else "?"
+    return out
+
+
+def check_issue_contradictions(entries, order):
+    """The roadmap saying an issue is open while the catalog says resolved.
+
+    This is not hypothetical: room-overlays carried '(issue #43, open)' plus 'which is what stops
+    this' for a day after #43 was resolved, and `re_frontier.py next` kept pointing at a solved
+    problem until someone re-derived the answer from the listing. Cross-registry drift is invisible
+    to a check that only ever reads one registry."""
+    status = issue_status_map()
+    if status is None:
+        print(f"‼ issue catalog not found at {ISSUES_DIR} — this check scanned NOTHING. It is not "
+              f"reporting 'no contradictions'; set ISSUE_CATALOG_DIR or restore the catalog.",
+              file=sys.stderr)
+        return 1
+    problems, scanned = 0, 0
+    for eid in order:
+        e = entries[eid]
+        for field in ("gap", "evidence", "notes", "where"):
+            text = getattr(e, field, "") or ""
+            scanned += 1
+            for m in OPEN_ASSERTION.finditer(text):
+                num = m.group(1)
+                if status.get(num) == "resolved":
+                    print(f"‼ {eid}: {field} says issue #{num} is open ({m.group(0)!r}) but the "
+                          f"catalog marks it RESOLVED — `next` will keep pointing at a solved "
+                          f"problem", file=sys.stderr)
+                    problems += 1
+    if not problems:
+        print(f"cross-registry: scanned {scanned} field(s) against {len(status)} catalogued "
+              f"issue(s); no step asserts an issue is open that the catalog has resolved.")
+    return problems
+
+
+def contradiction_selftest():
+    """Run check_issue_contradictions against all three classes it must tell apart.
+
+    The noise case is the one that matters and the reason this check is shaped the way it is: a
+    resolved issue merely CITED as background must stay silent, because 10 of the 13 issue numbers
+    the real roadmap cites are resolved ones referenced exactly that way, and a check firing on
+    them would be muted within a day."""
+    import tempfile
+    global ROADMAP, ISSUES_DIR
+    saved_road, saved_iss = ROADMAP, ISSUES_DIR
+    with tempfile.TemporaryDirectory() as tmp:
+        iss = os.path.join(tmp, "issues")
+        os.makedirs(iss)
+        for num, st in (("99", "resolved"), ("98", "open")):
+            with open(os.path.join(iss, f"{num}.md"), "w", encoding="utf-8") as fh:
+                fh.write(f"---\nid: {num}\nstatus: {st}\n---\n\n# t\n")
+        path = os.path.join(tmp, "roadmap.md")
+        with open(path, "w", encoding="utf-8") as fh:
+            fh.write(
+                "## test\n\n"
+                # MUST fire: asserts open, catalog says resolved.
+                "### bad — asserts a resolved issue is open\n- status: todo\n- deps: \n"
+                "- evidence: \n- where: \n- gap: blocked by issue #99, open until traced\n"
+                "- notes: \n\n"
+                # MUST stay silent: the issue really is open.
+                "### genuinely-open — asserts an open issue is open\n- status: todo\n- deps: \n"
+                "- evidence: \n- where: \n- gap: issue #98, open and still blocking\n- notes: \n\n"
+                # MUST stay silent: background citation of a resolved issue. The noise case.
+                "### background — merely cites a resolved issue\n- status: todo\n- deps: \n"
+                "- evidence: \n- where: \n- gap: the cause was found and recorded in issue #99.\n"
+                "- notes: \n")
+        ROADMAP, ISSUES_DIR = path, iss
+        try:
+            entries, order = load()
+            import io, contextlib
+            buf = io.StringIO()
+            with contextlib.redirect_stderr(buf), contextlib.redirect_stdout(io.StringIO()):
+                n = check_issue_contradictions(entries, order)
+            out = buf.getvalue()
+        finally:
+            ROADMAP, ISSUES_DIR = saved_road, saved_iss
+    bad = []
+    if n != 1:
+        bad.append(f"expected exactly 1 contradiction, got {n} — see which class below")
+    if "bad:" not in out and "bad" not in out:
+        bad.append("the ASSERTED-OPEN resolved issue (#99) was not flagged; the check is inert and "
+                   "every clean run it reports is worthless")
+    if "genuinely-open" in out:
+        bad.append("an issue the catalog marks OPEN was flagged as a contradiction — the check "
+                   "cannot read the catalog and would fire on real blockers")
+    if "background" in out:
+        bad.append("a resolved issue merely CITED as background was flagged — this is the noise "
+                   "case; 10 of 13 real citations are this shape and the check would be muted")
+    for b in bad:
+        print(f"SELFTEST FAIL  {b}", file=sys.stderr)
+    print(f"selftest: cross-registry check tells asserted-open-but-resolved from genuinely-open "
+          f"and from a background citation ({3 - len(bad)}/3 assertions passed)")
+    return 1 if bad else 0
+
+
 def cmd_check(entries, order, args):
     problems = roundtrip_selftest()
+    problems += contradiction_selftest()
+    problems += check_issue_contradictions(entries, order)
     for eid in order:
         e = entries[eid]
         if e.status not in VALID_STATUS:
@@ -547,7 +675,7 @@ def main():
     # already exist -- load() exits when the file is missing, which made
     # scaffold impossible to run on a project that had never used the tool.
     if args.cmd == "selftest":
-        sys.exit(roundtrip_selftest())
+        sys.exit(roundtrip_selftest() + contradiction_selftest())
     entries, order = ({}, []) if args.cmd == "scaffold" else load()
     fn = {
         "list": cmd_list, "show": cmd_show, "next": cmd_next, "hacks": cmd_hacks,
