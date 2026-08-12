@@ -25,6 +25,7 @@ from ffa_rom import (  # noqa: E402
     Rom,
     RomError,
     decode_room_tiles,
+    decode_template_room,
     decode_tile,
     read_map_headers,
     read_map_rooms,
@@ -126,6 +127,11 @@ def main() -> int:
     ap.add_argument("--room", help="X,Y room coordinates within the map")
     ap.add_argument("--png", type=pathlib.Path)
     ap.add_argument("--headers", action="store_true", help="list every map header and exit")
+    ap.add_argument("--entry-dir", type=lambda s: int(s, 0), default=0,
+                    help="template maps only: the direction bitmask the room loader was called "
+                         "with. 0 (default) is the loadMap path, where no door is left open — what "
+                         "a static decode describes. A live direction leaves the door you walked "
+                         "through showing the template's own metatiles (issue #43).")
     ap.add_argument("--dx-image", type=pathlib.Path,
                     help="the DX-patched image (./build/ffa --dx --dump-image ...). With it the "
                          "room is drawn in the DX colours the game would use, derived from the ROM "
@@ -163,13 +169,23 @@ def main() -> int:
             file=sys.stderr,
         )
         return 1
-    stream = room_tile_stream(rom, header, rooms, rx, ry)
-    indices = decode_room_tiles(rom, header.room_bank, stream, rooms.rle_size)
+    # Both encodings, because refusing one of them made 11 of the 16 maps unrenderable by the only
+    # CPU-side rasteriser — including every cave — and the caves are exactly where a palette or
+    # placement question gets asked. `--entry-dir` is a real parameter, not a knob: it decides per
+    # door whether the door-value table is consulted at all, and 0 is the loadMap path a static
+    # decode describes (issue #43).
+    if rooms.encoding == 0:
+        stream = room_tile_stream(rom, header, rooms, rx, ry)
+        indices = decode_room_tiles(rom, header.room_bank, stream, rooms.rle_size)
+        how = "rle"
+    else:
+        indices = decode_template_room(rom, header, rooms, rx, ry, args.entry_dir)
+        how = f"template, entry_dir={args.entry_dir:#04x}"
 
     print(
         f"map {args.map:#04x} room ({rx},{ry})  grid {rooms.width}x{rooms.height}  "
-        f"rle {rooms.rle_size}  enc {rooms.encoding}  metatiles {header.metatile_count}  "
-        f"gfx {header.gfx_bank:02x}:{header.gfx_addr:04x}"
+        f"rle {rooms.rle_size}  enc {rooms.encoding} ({how})  "
+        f"metatiles {header.metatile_count}  gfx {header.gfx_bank:02x}:{header.gfx_addr:04x}"
     )
     for y in range(ROOM_H):
         print("  " + " ".join(f"{v:02x}" for v in indices[y * ROOM_W : (y + 1) * ROOM_W]))

@@ -33,3 +33,18 @@ GRID — most distinct metatiles, or most dominant one — and neither is chosen
 with whether a tile is well authored. The middle of the distribution is untouched, and a defect
 confined to a tile that is never a room's most common and never in its most varied rooms would
 not appear in either.
+
+## CAVEAT added 2026-08-12 — both sweeps were judged in the WRONG COLOURS
+
+The 64 renders behind this claim used the attribute-page selector as the palette selector, which
+issue #53 showed is a different table. That is not a small correction: it changes the palette on
+**872 of the world's 1100 rooms**, and this claim's own sample was picked for metatile variety,
+which does not correlate with landing on one of the 228 rooms that happened to be right.
+
+**The SHAPE judgements stand** — the placement, height and model decisions the sweeps were run to
+check are palette-independent, and the geometry in a montage does not change when the colours do.
+**Every COLOUR judgement in this claim is void**, including "the striping is paint=tile smearing
+the tower's masonry" (the masonry may not be that colour) and the reading of the cave rooms.
+
+Re-running both sweeps needs the GPU renderer, so it is not done here. Until then this claim means
+"no gross SHAPE defect", not "renders correctly".

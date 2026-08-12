@@ -16,10 +16,26 @@ updated: 2026-08-12
     bank $11:$6100   bias $61   PALETTE  block  -> which 64-byte block of bank $10 the 8 BG palettes come from
 
 Both are indexed the same way, `[(map & $7f) + bias][scene_id]`. The port derived ONE selector, at
-bias `$41`, and used it for both lookups. **The two tables hold the same value on most maps** —
-`$00`→5, `$03`→10, `$09`→0, `$0a`→0, `$0b`→0, `$0d`→8 — which is exactly why every room that had
-ever been checked agreed, and why the bug surfaced only where they diverge: map `$08` (attribute 8,
-palette 32) and map `$0e` (attribute 4, palette 29).
+bias `$41`, and used it for both lookups.
+
+**THE BLAST RADIUS IS THE WHOLE WORLD, and the first version of this write-up understated it.**
+Swept over the 1100 real rooms of all 16 map room tables: **the two tables differ on 872 of them
+(79.3%)**, and every one of the 16 maps is affected — map `$00` 224 of 256 rooms, `$02` 64 of 64,
+`$08` 49 of 56, `$0e` 47 of 64. What made this look like a two-map bug is that the tables agree at
+the particular rooms that happened to have live palette dumps (`$00` (10,9)→5 both, `$03` (2,2)→10
+both, `$09` (4,2)→0 both, `$0b` (0,0), `$0a` (1,1), `$0d` (0,1)) — **an accident of which six rooms
+had ever been dumped, not a property of those maps.** So the corpus was not merely thin, it was
+systematically unable to see this: six of the eleven dumps sat on agreeing rooms.
+
+**What else was checked for downstream damage.** C039 (4952/4960 cells over 62 harvested visits)
+measures the per-cell palette INDEX, which comes through the attribute page at bias `$41` and is
+untouched — it stands. C056 (the by-eye sweep over all 16 maps) does NOT: its 64 renders were
+judged in the wrong colours, so its shape findings survive and its colour findings are void, and a
+caveat saying so is now on the claim.
+
+**Issue #51 is NOT affected, and that was checked rather than assumed.** The 109 rooms that resolve
+to selector 0 are the SAME 109 under both tables — zero rooms changed their zero-ness — so the
+white-on-black caves remain the game's own picture.
 
 **How it was found.** Not by more warping. Three settled live palette dumps were searched against
 the WHOLE 1 MiB image for an exact 64-byte match: each matched exactly one place, and every one was
