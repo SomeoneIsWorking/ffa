@@ -240,11 +240,11 @@
 0e,0f $6b flat                          # dirt
 
 # Building fabric. Whole-tile masonry, so every shade rises and the wall keeps its own coursing.
-0e,0f $06 voxel h=1.15 raise=0,1,2,3    # wall
-0e,0f $07 voxel h=1.15 raise=0,1,2,3    # wall
-0e,0f $16 voxel h=1.15 raise=0,1,2,3    # wall
-0e,0f $17 voxel h=1.15 raise=0,1,2,3    # wall
-0e,0f $79 voxel h=1.15 raise=0,1,2,3    # wall
+0e,0f $06 flat                          # WATER with a bank corner — it was standing up as a wall
+0e,0f $07 flat                          # WATER with a bank corner
+0e,0f $16 flat                          # WATER with a bank corner
+0e,0f $17 flat                          # WATER with a bank corner
+0e,0f $79 flat                          # WATER, open — this is the river; it was a blue slab
 0e,0f $70 voxel h=1.15 raise=0,1,2,3    # wall, window
 0e,0f $72 voxel h=1.15 raise=0,1,2,3    # wall, window
 0e,0f $11 voxel h=0.80 raise=0,1,2,3    # hedge
@@ -411,7 +411,11 @@
 00,01 $7e voxel h=1.15 raise=0,1,2,3               # solid, one flat colour rgb(222, 222, 148) (116 cells)
 00,01 $77 voxel h=1.15 raise=0,1,2,3               # solid, one flat colour rgb(197, 16, 90) (42 cells)
 # outdoor-b — maps $0e $0f
-0e,0f $64 voxel h=1.15 raise=0,1,2,3               # solid, one flat colour rgb(131, 131, 197) (519 cells)
+0e,0f $53 flat                                     # SKY with a cloud. Town does NOT use $50..$55 as a room
+0e,0f $54 flat                                     # border, so the `*` block was drawing clouds as 0.34 kerbs.
+0e,0f $64 flat                                     # SKY. $53/$54/$63/$64 are a 2x2 cloud block — the
+                                                   # void past a battlement, and the only three that were
+                                                   # flat left this one standing as a step in mid-air.
 0e,0f $30 voxel h=1.15 raise=0,1,2,3               # solid, one flat colour rgb(0, 0, 0) (493 cells)
 0e,0f $0c voxel h=1.15 raise=0,1,2,3               # solid, one flat colour rgb(0, 0, 0) (457 cells)
 0e,0f $36 voxel h=1.15 raise=0,1,2,3               # solid, one flat colour rgb(0, 0, 0) (149 cells)
@@ -735,7 +739,7 @@
 # ── town: the remainder, all examined ──────────────────────────────────────────────────────────
 # SOLID ones stand; walkable ones are surfaces and lie flat. $4d and $03 are staircases seen from
 # above and stay flat for the same reason as indoor $11 — a voxel would extrude the treads.
-0e,0f $63 voxel h=1.15 raise=0,1          # the pale barrier meeting sand, diagonal corner
+0e,0f $63 flat                            # SKY with a cloud — see $64
 0e,0f $41 voxel h=1.15 raise=0,1,2,3      # brown structure, no ground colour in the cell
 0e,0f $2c voxel h=1.15 raise=0,1,2,3      # structure corner, tan over olive
 0e,0f $58 voxel h=1.15 raise=1,2,3        # dense foliage with highlights; index 0 is the ground

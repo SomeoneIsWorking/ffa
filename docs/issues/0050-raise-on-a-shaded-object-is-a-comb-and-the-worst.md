@@ -3,7 +3,7 @@ id: 50
 title: raise= on a shaded object makes a comb, and the worst-looking cells were mis-read tiles
 status: fixed
 symptom: The overworld diorama looked awful — every tree a bundle of stalks, every cliff a forest of grey pillars with daylight between them, and water standing up out of the lake.
-tags: hd2d,authoring,shapes,voxel,models,outdoor
+tags: hd2d,authoring,shapes,voxel,models,outdoor,town
 created: 2026-08-12
 updated: 2026-08-12
 ---
@@ -47,6 +47,28 @@ at them (contact sheet, `metatile_sheet.py --map 00 --room 0,8`) settled all thr
 `$51` had no outdoor line at all and fell through to the `*` room-border block, which drew 665
 cells of solid cliff as a 0.34 kerb — the same shape of mistake as issue #48, in the other
 direction.
+
+## The same mis-reading in the town tileset ($0e/$0f)
+
+Rendering one town room found the identical class of bug, twice over:
+
+    $79 $06 $07 $16 $17   authored 'wall', h=1.15   they are WATER. The river through
+                                                    map $0e stood up as a blue slab
+    $64                   authored from a colour    it is SKY. $53/$54/$63/$64 are a 2x2
+                          histogram, h=1.15         cloud block, the void past a
+                                                    battlement. 519 cells, a step in mid-air
+    $53 $54               no town line at all       fell through the `*` room-border block
+                                                    and drew clouds as 0.34 kerbs
+
+Town does not use `$50..$55` as room borders either — in this tileset they are black filler,
+brick, cloud and a grass slope. That is now the SECOND tileset where the `*` block reached into
+indices that mean something else (issue #48 was the first), and the pattern is worth stating:
+**the `*` block is only safe for indices whose STRUCTURAL role is the same everywhere, and
+whether that holds has to be checked per tileset, by looking.**
+
+The black tiles ($03 $0c $11 $12 $21 $22 $23 $2f $30 $3f $40..$42 $50 $51) were checked too and
+left alone: rendered in the blackest town room, map $0e (4,6), they read as a flat dark void
+beyond the wall, which is what they are.
 
 ## What to take from this
 
