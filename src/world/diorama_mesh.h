@@ -26,9 +26,6 @@
 
 namespace ffa::world {
 
-inline constexpr int kRoomW = 10;
-inline constexpr int kRoomH = 8;
-
 struct Vertex {
     float x, y, z;
     float nx, ny, nz;

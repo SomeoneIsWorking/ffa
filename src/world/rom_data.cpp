@@ -14,6 +14,15 @@ constexpr std::uint16_t kMapHeaderAddr = 0x4000;
 constexpr int kMapHeaderSize = 11;
 constexpr const char* kBaseRomSha1 = "8b93c55ee2660c60cf86dd70058f96ace98782c8";
 
+// Template-encoded maps. Offsets into the room table, from loadRoomMetaTilesTemplated
+// (bank00:$255d) — mirrored from tools/extract/ffa_rom.py, which is the verified reference.
+constexpr int kTemplateTableOffset = 0x1A;
+constexpr int kTemplateDoorBytes = 4;
+constexpr int kTemplateDoorValues = 6;      // room_addr + 6: the door metatile table
+constexpr std::uint16_t kDoorMetatileLocation = 0x221D;
+constexpr std::uint16_t kRoomTilesAddr = 0xC350;
+constexpr int kRoomTiles = kRoomW * kRoomH;
+
 std::size_t offset_of(int bank, std::uint16_t addr) {
     return addr < 0x4000 ? addr : bank * kBankSize + (addr - 0x4000);
 }
@@ -83,6 +92,32 @@ bool RomData::load(std::span<const std::uint8_t> rom, std::string& error) {
             mt.attr_b = rom_[o + 5];
             table.push_back(mt);
         }
+
+        // The room pointer table. A map whose grid does not decode is left `valid = false` rather
+        // than defaulted to 1x1: a caller asking for room (3,2) of such a map must get an error
+        // naming the map, not an out-of-range answer about a map that "has one room".
+        MapRooms r;
+        r.encoding = u8(h.room_bank, h.room_addr);
+        r.rle_size = u8(h.room_bank, static_cast<std::uint16_t>(h.room_addr + 1));
+        r.height = u8(h.room_bank, static_cast<std::uint16_t>(h.room_addr + 2));
+        r.width = u8(h.room_bank, static_cast<std::uint16_t>(h.room_addr + 3));
+        const bool grid_ok = r.width >= 1 && r.width <= 32 && r.height >= 1 && r.height <= 32;
+        const bool rle_ok = r.encoding != 0 || (r.rle_size >= 2 && r.rle_size <= 16);
+        if (grid_ok && rle_ok) {
+            const int n = r.width * r.height;
+            r.tile_ptrs.reserve(n);
+            for (int k = 0; k < n; ++k) {
+                r.tile_ptrs.push_back(
+                    u16(h.room_bank, static_cast<std::uint16_t>(h.room_addr + 4 + k * 4 + 2)));
+            }
+            r.valid = true;
+        } else {
+            lucent::warn("world",
+                         "map {:#04x} reports a {}x{} room grid with RLE run {} — not credible, so "
+                         "its room grids are UNAVAILABLE rather than wrong",
+                         i, r.width, r.height, r.rle_size);
+        }
+        rooms_[i] = std::move(r);
     }
 
     loaded_ = true;
@@ -97,6 +132,134 @@ bool RomData::load(std::span<const std::uint8_t> rom, std::string& error) {
 std::span<const Metatile> RomData::metatiles(int map) const {
     if (!loaded_ || map < 0 || map >= kMapCount) return {};
     return metatiles_[map];
+}
+
+namespace {
+
+// The RLE macro (src/include/macros.inc): a byte with bit 7 set expands to `value & $7f` repeated
+// rle_size times, anything else is one literal.
+bool expand_rle(std::span<const std::uint8_t> rom, int bank, std::uint16_t addr, int rle_size,
+                std::vector<std::uint8_t>& out, std::string& error) {
+    out.clear();
+    std::uint16_t cursor = addr;
+    while (static_cast<int>(out.size()) < kRoomTiles) {
+        if (cursor >= 0x8000) {
+            error = std::format("room data at {:02x}:{:04x} ran past the end of the bank", bank,
+                                addr);
+            return false;
+        }
+        const std::size_t o = offset_of(bank, cursor);
+        if (o >= rom.size()) {
+            error = std::format("room data at {:02x}:{:04x} runs past the ROM", bank, addr);
+            return false;
+        }
+        const std::uint8_t b = rom[o];
+        ++cursor;
+        if (b & 0x80) {
+            out.insert(out.end(), static_cast<std::size_t>(rle_size),
+                       static_cast<std::uint8_t>(b & 0x7F));
+        } else {
+            out.push_back(b);
+        }
+    }
+    // A run may overshoot the last row; that is normal in the source data. Truncating is right,
+    // and it is the only case where a short read would be masked — so the short case errors above.
+    out.resize(kRoomTiles);
+    return true;
+}
+
+}  // namespace
+
+std::vector<std::uint8_t> RomData::room_grid(int map, int rx, int ry, std::string& error) const {
+    if (!loaded_ || map < 0 || map >= kMapCount) {
+        error = std::format("no ROM data for map {:#04x}", map);
+        return {};
+    }
+    const MapHeader& h = headers_[map];
+    const MapRooms& r = rooms_[map];
+    if (!r.valid) {
+        error = std::format("map {:#04x}'s room table did not decode, so no grid can be given",
+                            map);
+        return {};
+    }
+    if (rx < 0 || ry < 0 || rx >= r.width || ry >= r.height) {
+        error = std::format("room ({},{}) is outside map {:#04x}'s {}x{} grid", rx, ry, map,
+                            r.width, r.height);
+        return {};
+    }
+    const int slot = ry * r.width + rx;
+
+    auto u8 = [&](int bank, std::uint16_t addr) -> std::uint8_t {
+        const std::size_t o = offset_of(bank, addr);
+        return o < rom_.size() ? rom_[o] : 0;
+    };
+    auto u16 = [&](int bank, std::uint16_t addr) -> std::uint16_t {
+        const std::size_t o = offset_of(bank, addr);
+        return o + 1 < rom_.size() ? static_cast<std::uint16_t>(rom_[o] | rom_[o + 1] << 8) : 0;
+    };
+
+    std::vector<std::uint8_t> grid;
+    if (r.encoding == 0) {
+        if (!expand_rle(rom_, h.room_bank, r.tile_ptrs[slot], r.rle_size, grid, error)) return {};
+        return grid;
+    }
+
+    // TEMPLATE-ENCODED. Several rooms share one RLE stream; each room then carries up to four door
+    // bytes and a list of (value, packed row/col) overrides. loadRoomMetaTilesTemplated
+    // (bank00:$255d).
+    const std::uint16_t template_ptr = u16(h.room_bank, static_cast<std::uint16_t>(h.room_addr + 4));
+    if (!expand_rle(rom_, h.room_bank, template_ptr, r.rle_size, grid, error)) return {};
+
+    const std::uint16_t entry = static_cast<std::uint16_t>(h.room_addr + 4 + kTemplateTableOffset +
+                                                           slot * 4);
+    const std::uint16_t room_data = u16(h.room_bank, static_cast<std::uint16_t>(entry + 2));
+    const std::uint16_t values = static_cast<std::uint16_t>(h.room_addr + kTemplateDoorValues);
+
+    // Doors BEFORE the overrides — an override may legitimately sit on a door cell and must win.
+    for (int counter = 4; counter >= 1; --counter) {
+        const int door_slot = 4 - counter;
+        const std::uint8_t door =
+            u8(h.room_bank, static_cast<std::uint16_t>(room_data + door_slot));
+        if (door & 0x80) continue;   // open: the template's own metatiles stand
+        const int idx = ((door & 0x03) * 4 + door_slot) * 2;
+        const std::uint8_t first = u8(h.room_bank, static_cast<std::uint16_t>(values + idx));
+        const std::uint8_t second = u8(h.room_bank, static_cast<std::uint16_t>(values + idx + 1));
+        const std::size_t base = kDoorMetatileLocation + static_cast<std::size_t>(counter - 1) * 8;
+        if (base + 3 >= rom_.size()) continue;
+        const int a = (rom_[base] | rom_[base + 1] << 8) - kRoomTilesAddr;
+        const int b = (rom_[base + 2] | rom_[base + 3] << 8) - kRoomTilesAddr;
+        if (a >= 0 && a < kRoomTiles) grid[a] = second;
+        if (b >= 0 && b < kRoomTiles) grid[b] = first;
+    }
+
+    std::uint16_t ptr = static_cast<std::uint16_t>(room_data + kTemplateDoorBytes);
+    for (int n = 0; n < kRoomTiles; ++n) {   // bounded: a bad pointer stops, it does not run away
+        const std::uint8_t value = u8(h.room_bank, ptr);
+        if (value == 0xFF) break;            // the decompiled loop's exact terminator
+        const std::uint8_t packed = u8(h.room_bank, static_cast<std::uint16_t>(ptr + 1));
+        ptr = static_cast<std::uint16_t>(ptr + 2);
+        const int row = packed >> 4, col = packed & 0x0F;
+        if (row >= kRoomH || col >= kRoomW) break;
+        grid[row * kRoomW + col] = value;
+    }
+    return grid;
+}
+
+std::array<std::uint8_t, 64> RomData::tile_pixels(int map, int tile) const {
+    std::array<std::uint8_t, 64> px{};
+    if (!loaded_ || map < 0 || map >= kMapCount) return px;
+    const MapHeader& h = headers_[map];
+    const std::size_t o =
+        offset_of(h.gfx_bank, static_cast<std::uint16_t>(h.gfx_addr + tile * 16));
+    if (o + 16 > rom_.size()) return px;     // zeros, i.e. colour index 0, not garbage
+    for (int y = 0; y < 8; ++y) {
+        const std::uint8_t lo = rom_[o + y * 2], hi = rom_[o + y * 2 + 1];
+        for (int x = 0; x < 8; ++x) {
+            const int bit = 7 - x;
+            px[y * 8 + x] = static_cast<std::uint8_t>(((lo >> bit) & 1) | (((hi >> bit) & 1) << 1));
+        }
+    }
+    return px;
 }
 
 }  // namespace ffa::world

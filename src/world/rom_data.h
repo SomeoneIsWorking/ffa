@@ -4,9 +4,13 @@
 // running game; this mirrors the subset the diorama needs at runtime. The two are kept honest by
 // tests/world_tests.cpp, which checks this against values the Python pipeline established.
 //
-// Only what the renderer actually consumes lives here: map headers and metatile attributes. Room
-// GRIDS are not decoded — the renderer reads the live room out of guest WRAM, which is already
-// verified and is always correct even for a room the game rewrote after loading.
+// Map headers, metatile attributes, ROOM GRIDS and TILE PIXELS.
+//
+// The grids and the pixels were left out for a long time on the grounds that the renderer reads the
+// live room out of guest WRAM, which is verified and is correct even for a room the game rewrote
+// after loading. That is still the right source for a room the player is STANDING IN. It is the
+// only possible source for no other room, and "the diorama can only draw where the machine already
+// is" turned out to be the thing blocking every picture of a place nobody had walked to.
 #pragma once
 
 #include <array>
@@ -18,6 +22,11 @@
 namespace ffa::world {
 
 inline constexpr int kMapCount = 16;
+
+// A room, in metatiles. Defined here rather than in diorama_mesh.h because the ROOM DECODER needs
+// it and the mesh builder is a layer above; diorama_mesh.h includes this header and uses these.
+inline constexpr int kRoomW = 10;
+inline constexpr int kRoomH = 8;
 inline constexpr int kMetatileSize = 6;
 
 // Movement modes, from checkTileCollision (bank00:$190f), whose branches the disassembly names.
@@ -70,6 +79,20 @@ struct Metatile {
     bool low_obstacle() const { return !renders_as_floor() && flyable(); }
 };
 
+// The room pointer table: `db encoding, rle_size, height, width` then width*height pairs of
+// (script pointer, tile pointer).
+//
+// HEIGHT COMES BEFORE WIDTH. loadMap (bank00:$272b) stores the third byte to wMapHeight and the
+// fourth to wMapWidth; both maps this was first read against were square, which hid it.
+struct MapRooms {
+    std::uint8_t encoding = 0;   // 0 = RLE, 1 = template (wMapEncodingType)
+    std::uint8_t rle_size = 0;   // how many cells a $80-flagged byte expands to
+    std::uint8_t width = 0;      // in rooms
+    std::uint8_t height = 0;
+    std::vector<std::uint16_t> tile_ptrs;   // for templates, the ROOM ENTRY pointer
+    bool valid = false;          // false when the header did not decode; never half-populated
+};
+
 struct MapHeader {
     int index = 0;
     std::uint8_t gfx_bank = 0;
@@ -93,9 +116,26 @@ class RomData {
     // over that with a default-constructed Metatile, which would render as walkable void.
     std::span<const Metatile> metatiles(int map) const;
 
+    const MapRooms& rooms(int map) const { return rooms_[map]; }
+
+    // One room's 80 metatile indices, decoded from the ROM. Empty with `error` filled rather than
+    // a partial grid: a half-decoded room renders as a plausible picture of nothing.
+    //
+    // This is the STATIC room, i.e. what loadMap would put in wRoomTiles before anything else ran.
+    // Scripts and events rewrite cells afterwards (re-frontier step room-overlays), so for the room
+    // the player is in, the live wRoomTiles is still the better source. This is for the other 99%.
+    std::vector<std::uint8_t> room_grid(int map, int rx, int ry, std::string& error) const;
+
+    // One 8x8 tile of a map's graphics as 64 colour indices 0..3. `tile` indexes the map's own
+    // graphics set, which is what a Metatile's `tiles` hold — NOT a VRAM slot. The two differ:
+    // the game copies tiles into VRAM through a first-use allocator, so ROM tile $42 can land in
+    // slot $80. Feeding a VRAM slot in here draws the HUD font on the terrain.
+    std::array<std::uint8_t, 64> tile_pixels(int map, int tile) const;
+
  private:
     std::vector<std::uint8_t> rom_;
     std::array<MapHeader, kMapCount> headers_{};
+    std::array<MapRooms, kMapCount> rooms_{};
     std::array<std::vector<Metatile>, kMapCount> metatiles_{};
     bool loaded_ = false;
 };

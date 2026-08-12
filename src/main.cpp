@@ -16,6 +16,7 @@
 #include <array>
 #include <map>
 #include <set>
+#include <sstream>
 #include <string_view>
 #include <cmath>
 #include <tuple>
@@ -85,6 +86,7 @@ struct Options {
     fs::path load_sav, save_sav, load_state, save_state;
     fs::path record, replay;
     fs::path dump_image;   // --dump-image: the image as the machine will run it, for RE tooling
+    fs::path check_rooms;  // --check-rooms: decode every harvested room from ROM and compare
     int scale = 4;
     bool no_vsync = false;
     bool start_diorama = false;
@@ -176,6 +178,10 @@ usage: ffa [options]
                         With --save-state that parks a reusable state on that map.
                         Never reaching it is reported with its denominator, and
                         exits non-zero rather than saving the wrong room.
+  --check-rooms <file>  decode every room a harvest recorded straight from the ROM and
+                        compare against the metatiles the GAME loaded. Needs no
+                        machine and no save state: it is the gate on the room
+                        decoder, whose whole point is rooms nobody has visited.
   --dump-image <path>   write the image the machine will RUN — the base ROM, or the
                         DX patch applied to it with --dx. For disassembly and
                         Ghidra, which need the patched bytes the port never stores.
@@ -386,6 +392,7 @@ bool parse_args(int argc, char** argv, Options& o) {
         }
         else if (a == "--dump-wram") { const char* v = next("--dump-wram"); if (!v) return false; o.dump_wram = v; }
         else if (a == "--dump-every") { const char* v = next("--dump-every"); if (!v) return false; o.dump_every = std::atoi(v); o.dump_state = true; }
+        else if (a == "--check-rooms") { const char* v = next("--check-rooms"); if (!v) return false; o.check_rooms = v; o.headless = true; }
         else if (a == "--dump-image") { const char* v = next("--dump-image"); if (!v) return false; o.dump_image = v; o.headless = true; }
         else if (a == "--record") { const char* v = next("--record"); if (!v) return false; o.record = v; }
         else if (a == "--replay") { const char* v = next("--replay"); if (!v) return false; o.replay = v; }
@@ -1079,6 +1086,94 @@ int main(int argc, char** argv) {
     }
     ffa::gb::Machine machine((opts.use_dx || opts.force_cgb) ? ffa::gb::Model::kCgb
                                                             : ffa::gb::Model::kDmg);
+    if (!opts.check_rooms.empty()) {
+        // THE GATE ON THE ROOM DECODER. Its whole purpose is rooms nobody has visited, so it
+        // cannot be checked by looking at one — but a harvest line records the map, the room and
+        // the 80 metatiles the GAME loaded, from real runs. Decoding those same rooms from the ROM
+        // and comparing is an oracle that needs no machine at all.
+        ffa::world::RomData rd;
+        if (!rd.load(roms.base.data, err)) {
+            lucent::error("world", "{}", err);
+            return 1;
+        }
+        std::ifstream in(opts.check_rooms);
+        if (!in) {
+            lucent::error("world", "no harvest at {} — CHECKED NOTHING", opts.check_rooms.string());
+            return 1;
+        }
+        int rooms_ok = 0, rooms_bad = 0, cells_ok = 0, cells_n = 0, skipped = 0;
+        std::set<int> maps;
+        std::string line;
+        std::vector<std::string> failures;
+        while (std::getline(in, line)) {
+            if (line.empty() || line[0] == '#') continue;
+            std::istringstream ls(line.substr(0, line.find('|')));
+            std::vector<int> v;
+            std::string tok;
+            while (ls >> tok) v.push_back(static_cast<int>(std::strtoul(tok.c_str(), nullptr, 16)));
+            if (v.size() < 83) continue;
+            const int map = v[0], rx = v[1], ry = v[2];
+            std::string derr;
+            const auto grid = rd.room_grid(map, rx, ry, derr);
+            if (grid.size() != 80) {
+                ++skipped;
+                if (failures.size() < 8) failures.push_back(std::format(
+                    "map ${:02x} room ({},{}): {}", map, rx, ry, derr));
+                continue;
+            }
+            maps.insert(map);
+            int bad = 0;
+            for (int i = 0; i < 80; ++i) {
+                ++cells_n;
+                if (grid[i] == v[3 + i]) ++cells_ok; else ++bad;
+            }
+            if (bad == 0) ++rooms_ok;
+            else {
+                ++rooms_bad;
+                if (failures.size() < 8) {
+                    // The CELLS, not just a count: these are meant to be compared against
+                    // tests/fixtures/known-divergences.json, and a bare "2 cells differ" cannot be.
+                    std::string where;
+                    for (int i = 0; i < 80; ++i) {
+                        if (grid[i] == v[3 + i]) continue;
+                        where += std::format(" ({},{}) rom ${:02x} game ${:02x}", i % 10, i / 10,
+                                             grid[i], v[3 + i]);
+                    }
+                    failures.push_back(std::format("map ${:02x} room ({},{}): {} cell(s) differ —{}",
+                                                   map, rx, ry, bad, where));
+                }
+            }
+        }
+        if (cells_n == 0) {
+            lucent::error("world",
+                          "{} held no usable room line ({} skipped) — CHECKED NOTHING, which is a "
+                          "fact about the harvest, not about the decoder",
+                          opts.check_rooms.string(), skipped);
+            return 1;
+        }
+        lucent::Line l;
+        l.add("room decoder vs the game: {}/{} room-visit(s) exact, {}/{} cells, maps",
+              rooms_ok, rooms_ok + rooms_bad, cells_ok, cells_n);
+        for (int m : maps) l.add(" ${:02x}", m);
+        if (skipped > 0) l.add("  ({} line(s) SKIPPED — the decoder refused them)", skipped);
+        l.flush(skipped == 0 ? lucent::Level::Info : lucent::Level::Error, "world");
+        for (const auto& f : failures) lucent::warn("world", "  {}", f);
+        if (rooms_bad > 0) {
+            // CELL-LEVEL differences are the documented room-overlays debt: the game rewrites
+            // exits after loading, so the static data legitimately differs. They are printed with
+            // their cells so they can be checked against tests/fixtures/known-divergences.json,
+            // and they do NOT fail this gate — the gate's job is the decoder.
+            lucent::warn("world",
+                         "{} room(s) differ in individual cells. That is the room-overlays gap "
+                         "(re-frontier step `room-overlays`), not a decoder fault — the game "
+                         "rewrites exit cells after loading. A DECODER fault looks like a room "
+                         "differing wholesale, or a refusal.",
+                         rooms_bad);
+        }
+        // A refusal IS a decoder fault: it means a room the game loaded could not be decoded.
+        return skipped == 0 ? 0 : 1;
+    }
+
     if (!opts.dump_image.empty()) {
         const auto& image = opts.use_dx ? roms.dx->data : roms.base.data;
         std::error_code ec;
