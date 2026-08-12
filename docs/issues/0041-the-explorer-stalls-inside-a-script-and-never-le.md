@@ -417,3 +417,38 @@ reaches so few NORTH and SOUTH ring cells specifically. A vertical boundary's ri
 cells and a horizontal one's is a column of 16, so the asymmetry is not the ring size. Suspect the
 coordinate adjustment in can_step: $18c0's `inc D` and the per-direction inc/dec are applied for
 all four directions, and a sign error in one axis would look exactly like this.
+
+### Note (2026-08-12)
+THE SIGN-ERROR HYPOTHESIS IS DEAD TOO. can_step now reports what it allows BY DIRECTION, over
+every cell of the room, and there is no asymmetry to find:
+
+    can_step allows 587/1280 moves (E145 W148 N139 S155)
+    can_step allows 222/1280 moves (E64  W46  N58  S54)
+    can_step allows 546/1280 moves (E141 W129 N146 S130)
+
+Vertical and horizontal moves are permitted at the same rate. The previous note suspected
+$18c0's `inc D` or a per-direction inc/dec sign — checked against the disassembly's own mapping
+(south inc D, north dec D, east inc E, west dec E, plus the unconditional inc D) and it is
+transcribed correctly, and now measured to behave symmetrically as well.
+
+SO THE N/S RING IS UNREACHED BECAUSE OF ROOM SHAPE, not because vertical movement is refused: the
+walkable region connected to where the player stands does not touch the top or bottom rows in
+those rooms.
+
+WHERE THAT LEAVES THE DISCREPANCY. reachability.py says 16-25 rooms are walk-connected and the
+explorer sees 6, but those two are not measuring the same thing and the gap may be the difference
+rather than a defect:
+
+  * reachability floods at METATILE level (10x8) with a per-metatile test;
+  * the planner floods at 8-PIXEL level (20x16) with the game's AND-of-two-metatiles rule and the
+    half-tile parity branch.
+
+Variant E tried metatile granularity for interior moves and changed nothing, but it kept the 20x16
+NODE SET — it changed the test, not the graph. The untried experiment is a planner whose nodes are
+metatiles, which is a different program rather than another knob.
+
+HONEST STATUS: five planner variants, three hypotheses killed by measurement (plans discarded,
+parity, directional sign error) and one killed earlier (terrain). What is kept from all of it: the
+per-side audit, the plan-fate report, the per-direction can_step breakdown, and reachability.py —
+four instruments that between them turn every future guess here into something checkable in one
+run. That is the durable part; the room count is still 6.
