@@ -147,7 +147,7 @@ usage: ffa [options]
                         while you edit it.)
   --weave $XX[,N]       write a starting .vxt plan for metatile $XX in the current
                         room: the tile's own 16x16 picture as a comment to carve
-                        against, and a heights grid every pixel N tall (default 8).
+                        against, and a heights grid every pixel N tall (default 8, maximum 256).
                         Carve it, weave it with tools/vox/weave.py, place it with
                         `model model=NAME`. Goes to data/diorama/voxels/src/.
   --weave-out <path>    where --weave writes its plan
@@ -351,8 +351,8 @@ bool parse_args(int argc, char** argv, Options& o) {
             }
             if (comma != std::string_view::npos) {
                 layers = std::atoi(std::string(spec.substr(comma + 1)).c_str());
-                if (layers < 1 || layers > 64) {
-                    lucent::error("boot", "--weave layer count {} is outside 1..64", layers);
+                if (layers < 1 || layers > 256) {
+                    lucent::error("boot", "--weave layer count {} is outside 1..256", layers);
                     return false;
                 }
             }
@@ -785,7 +785,8 @@ bool write_weave_plan(const fs::path& path, const ffa::world::CellArt& art,
     out << std::format(
         "#\n"
         "# Below is the only thing you have to decide: HOW TALL each of those pixels stands, in\n"
-        "# voxels (0-9 a-f, or '.' for nothing there). Every pixel starts at {}, a flat slab; the\n"
+        "# voxels. At 1..15 the compact grid uses 0-9/a-f; above that it writes decimal heights\n"
+        "# separated by spaces. '.' means nothing there. Every pixel starts at {}, a flat slab; the\n"
         "# work is taking it away — the floor pixels down to '.', the legs left standing while the\n"
         "# seat between them is cut, the belly of a pot rounded, the pillow raised.\n"
         "#\n"
@@ -795,13 +796,17 @@ bool write_weave_plan(const fs::path& path, const ffa::world::CellArt& art,
         "#\n"
         "# Then:  python3 tools/vox/weave.py <this file>\n"
         "#        and in data/diorama/shapes.txt:  {:02x} ${:02x} model model=<name>\n"
-        "\nheights\n",
-        height, map, metatile);
-    const char tall = height <= 9 ? static_cast<char>('0' + height)
-                                  : static_cast<char>('a' + height - 10);
+        "\n{}\n",
+        height, map, metatile, height <= 15 ? "heights" : "heights decimal");
     for (int py = 0; py < 16; ++py) {
         out << "  ";
-        for (int px = 0; px < 16; ++px) out << tall;
+        if (height <= 15) {
+            const char tall = height <= 9 ? static_cast<char>('0' + height)
+                                          : static_cast<char>('a' + height - 10);
+            for (int px = 0; px < 16; ++px) out << tall;
+        } else {
+            for (int px = 0; px < 16; ++px) out << height << (px == 15 ? "" : " ");
+        }
         out << '\n';
     }
     return static_cast<bool>(out);

@@ -16,9 +16,8 @@
 # urn and a plate are the same drawing, and the ROM only ever draws it from above.
 #
 # The grid is 16 wide by 32 DEEP, one cell by two, and the first row is the BACK. It is at most 15
-# voxels tall because that is one cell: a model voxel is 1/16 of a cell and a height grid cannot
-# go higher. So this is an urn read as wide-and-low rather than tall-and-narrow — the honest limit
-# of the format, not a choice.
+# voxels tall because that is one cell. Taller models now use the decimal height-grid form, but
+# this urn remains wide-and-low by judgement: a tall narrow carve read as a lamp in its render.
 #
 # The first carve pinched the body to a half-width of 3 and it rendered as a standing LAMP: a thin
 # dark stalk under a bright flared cap. Measured on map $02 (7,5). A jar's body is not much

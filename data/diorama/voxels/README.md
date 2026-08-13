@@ -42,7 +42,10 @@ the running window on the next frame.
 ## Rules
 
 - **One model voxel is 1/16 of a cell**, the same size as one pixel of the game's artwork. A
-  16x16x16 model exactly fills one cell and stands one cell tall. Nothing is scaled to fit — a
+  16x16x16 model exactly fills one cell and stands one cell tall. Heights 0–15 use the compact
+  one-character `heights` grid; taller columns use `heights decimal` with whitespace-separated
+  decimal values, up to 256 voxels
+  (the `.vox` coordinate limit). Nothing is scaled to fit — a
   model too big overhangs its cell visibly, because a model quietly stretched would make a
   mis-sized file look deliberate. `h=` scales the height on purpose; `lift=` raises it off the floor.
 - **It is centred on its cell** in both horizontal axes and stands on the floor.

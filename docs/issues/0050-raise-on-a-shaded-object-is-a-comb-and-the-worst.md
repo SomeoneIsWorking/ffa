@@ -115,9 +115,10 @@ stalk under a bright flared cap. A jar's body is not much narrower than its shou
 gentle and it is the FOOT that pinches. That is now written into the plan, because it is invisible
 in the text grid and obvious in the render.
 
-**A model can be at most 15 voxels tall**, because a voxel is 1/16 of a cell and a height grid's
-characters stop at `f`. A two-cell-tall object therefore cannot be built as one — this urn is read
-wide-and-low. That is the format's limit, stated here rather than worked around.
+At the time, compact height grids topped out at 15 voxels because each height was one hexadecimal
+character. The authoring format now also accepts whitespace-separated decimal heights up to 256,
+the `.vox` XYZI coordinate limit. The urn remains wide-and-low because its rendered silhouette,
+not the old text-format limit, calls for it.
 
 ## A duplicate slipped in, and the warning caught it
 

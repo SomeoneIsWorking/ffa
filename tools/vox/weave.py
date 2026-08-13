@@ -23,6 +23,14 @@ it with paint=tile (the default) and every column is coloured by the very pixel 
       ....4444....
       ...
 
+For a model taller than 15 voxels, use whitespace-separated decimal heights instead. The two forms
+are deliberately separate: `f` remains an existing compact-plan height of 15, never an ambiguous
+prefix of a larger number.
+
+    heights decimal
+      0 0 0 16 16 16 16 0 0
+      0 0 0 32 32 32 32 0 0
+
 LAYERS, for a shape a heightmap cannot express — anything that overhangs, like a table top wider
 than its legs. Layers run from the ground up; within a layer, the first row is the BACK of the
 object (furthest from the camera), so a layer reads like the top-down view the game itself draws.
@@ -56,6 +64,7 @@ class PlanError(Exception):
 
 
 HEIGHT_CHARS = "0123456789abcdef"
+MAX_VOXEL_AXIS = 256  # XYZI stores each coordinate in one byte: 0..255.
 
 
 def parse_plan(text, source="<plan>"):
@@ -80,6 +89,12 @@ def parse_plan(text, source="<plan>"):
                 raise PlanError(f"{source}:{lineno}: a plan is either a heights grid or layers, "
                                 f"not both — they say the same thing two ways and would disagree")
             mode = "heights"
+            continue
+        if stripped == "heights decimal":
+            if layers:
+                raise PlanError(f"{source}:{lineno}: a plan is either a heights grid or layers, "
+                                f"not both — they say the same thing two ways and would disagree")
+            mode = "heights-decimal"
             continue
         m = re.fullmatch(r"layer\s+(\d+)", stripped)
         if m:
@@ -112,14 +127,35 @@ def parse_plan(text, source="<plan>"):
                 raise PlanError(f"{source}:{lineno}: '{value}' is not rrggbb")
             palette[char] = (int(value[0:2], 16), int(value[2:4], 16), int(value[4:6], 16))
             continue
-        if mode == "heights":
-            row = stripped
-            for ch in row:
-                if ch != "." and ch not in HEIGHT_CHARS:
-                    raise PlanError(
-                        f"{source}:{lineno}: '{ch}' is not a height — want 0-9 or a-f (0 to 15 "
-                        f"voxels tall), or '.' for nothing")
-            heights.append([0 if c == "." else HEIGHT_CHARS.index(c) for c in row])
+        if mode == "heights" or mode == "heights-decimal":
+            # Existing plans use one hexadecimal digit per footprint pixel. Numeric rows are the
+            # extension for a taller model: whitespace keeps `f` unambiguously at 15.
+            fields = stripped.split()
+            if mode == "heights":
+                row = fields[0]
+                for ch in row:
+                    if ch != "." and ch not in HEIGHT_CHARS:
+                        raise PlanError(
+                            f"{source}:{lineno}: '{ch}' is not a compact height — want 0-9 or a-f "
+                            "(0 to 15), or whitespace-separated decimal heights up to 256")
+                heights.append([0 if c == "." else HEIGHT_CHARS.index(c) for c in row])
+            else:
+                numeric = []
+                for token in fields:
+                    if token == ".":
+                        numeric.append(0)
+                        continue
+                    if not token.isdecimal():
+                        raise PlanError(
+                            f"{source}:{lineno}: '{token}' is not a decimal height — want 0..256 "
+                            "or '.' for nothing")
+                    value = int(token)
+                    if value > MAX_VOXEL_AXIS:
+                        raise PlanError(
+                            f"{source}:{lineno}: height {value} exceeds {MAX_VOXEL_AXIS} voxels; "
+                            "the .vox XYZI coordinate is one byte")
+                    numeric.append(value)
+                heights.append(numeric)
             continue
         if mode == "layer":
             current.append(line.strip("\n").lstrip())
@@ -159,6 +195,10 @@ def parse_plan(text, source="<plan>"):
                 raise PlanError(
                     f"{source}: layer {z} row {y} is {len(row)} wide, layer 0 is {width}. Pad it "
                     f"with '.' so what is empty is written down")
+    if width > MAX_VOXEL_AXIS or rows > MAX_VOXEL_AXIS or len(layers) > MAX_VOXEL_AXIS:
+        raise PlanError(
+            f"{source}: model is {width}x{rows}x{len(layers)}, but .vox XYZI coordinates permit "
+            f"at most {MAX_VOXEL_AXIS} along each axis")
     return palette, layers, game_colours
 
 
@@ -226,14 +266,59 @@ def write_vox(path, size, voxels, colours):
         f.write(chunk(b"MAIN", b"", body))
 
 
+def selftest():
+    """Prove both height syntaxes and the coordinate limit can produce their opposite answer."""
+    failures = 0
+
+    def check(condition, message):
+        nonlocal failures
+        if condition:
+            print(f"selftest: OK — {message}")
+        else:
+            print(f"selftest: FAIL — {message}", file=sys.stderr)
+            failures += 1
+
+    palette, layers, _ = parse_plan("heights\n  .f.\n", "<legacy>")
+    size, voxels, _ = plan_to_voxels(palette, layers, {}, "<legacy>")
+    check(size == (3, 1, 15) and len(voxels) == 15,
+          "legacy compact f remains a 15-voxel column")
+
+    palette, layers, _ = parse_plan("heights decimal\n  . 16 256 .\n", "<numeric>")
+    size, voxels, _ = plan_to_voxels(palette, layers, {}, "<numeric>")
+    check(size == (4, 1, 256) and len(voxels) == 272 and max(v[2] for v in voxels) == 255,
+          "numeric heights produce columns above 15 and reach coordinate 255")
+
+    try:
+        parse_plan("heights decimal\n  257\n", "<too-tall>")
+    except PlanError:
+        check(True, "height 257 is refused instead of overflowing the XYZI byte")
+    else:
+        check(False, "height 257 is refused instead of overflowing the XYZI byte")
+
+    try:
+        parse_plan("heights decimal\n  1 1\n 1\n", "<ragged>")
+    except PlanError:
+        check(True, "numeric rows with different widths are refused")
+    else:
+        check(False, "numeric rows with different widths are refused")
+    return 1 if failures else 0
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("plan", nargs="+", help="one or more .vxt plans")
+    ap.add_argument("plan", nargs="*", help="one or more .vxt plans")
     ap.add_argument("-o", "--out-dir", default=None,
                     help="where the .vox files go (default: the plan's parent's parent, i.e. "
-                         "src/foo.vxt -> ../foo.vox)")
+                        "src/foo.vxt -> ../foo.vox)")
+    ap.add_argument("--selftest", action="store_true",
+                    help="exercise legacy and numeric height grids, including the XYZI limit")
     args = ap.parse_args()
+
+    if args.selftest:
+        return selftest()
+    if not args.plan:
+        ap.error("provide at least one .vxt plan, or run --selftest")
 
     failures = 0
     for plan_path in args.plan:
