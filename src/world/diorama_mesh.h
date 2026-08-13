@@ -140,14 +140,13 @@ struct SpriteVertex {
     float palette;     // which of the 8 OBJ palettes this sprite uses
 };
 
-// Which of the characters is the player, and what to do about it. The camera follows the player's
-// OWN BILLBOARD rather than converting the entity's coordinates a second time: the billboard anchor
-// is what the character is actually drawn at, and a camera derived from a parallel conversion can
-// disagree with it by a few pixels every frame in a way that looks like jitter and is really two
-// answers to one question.
-struct PlayerLocate {
+// A live entity that may own one or more OAM sprites. OAM alone cannot distinguish two characters
+// standing shoulder-to-shoulder: their sprite rectangles touch exactly like the pieces of one
+// metasprite do. The state view supplies the semantic owner, while OAM still supplies the pixels.
+struct CharacterLocate {
     int screen_x = 0;   // the player entity's WRAM position: OAM biased back by (-8, -16)
     int screen_y = 0;
+    bool player = false;
     bool hide = false;  // first person: you do not see your own body plastered across the lens
 };
 
@@ -161,6 +160,7 @@ struct SpriteBatch {
     float player_x = 0.0f, player_z = 0.0f;
     int player_match_px = -1;   // how far the match was, in screen pixels; the evidence for it
     int oam_entries_seen = 0;   // how many were visible; quads may differ if any were rejected
+    int entity_owned_entries = 0; // entries matched to a live entity, rather than spatial fallback
     // How many CHARACTERS those entries were grouped into. A character is drawn from several
     // hardware sprites, and each one is a quad — but they share one world anchor so the picture
     // turns as a whole. Reported next to the entry count, because the two being equal means the
@@ -173,10 +173,12 @@ struct SpriteBatch {
 // `oam` is the guest's 160 bytes. `tall` selects 8x16 sprite mode (FFA uses it). Sprites parked
 // offscreen are skipped, and the count of those actually seen is reported so an empty batch is
 // distinguishable from a batch that was never given anything.
-// `player` is optional: with it, the character group nearest the player's entity position is
-// identified (and hidden if asked), which is what the follow and first-person cameras anchor to.
+// `characters` identifies OAM pieces belonging to each on-screen entity. Unmatched entries still
+// use the touching fallback, but they are counted so an incomplete state/OAM match cannot look like
+// a complete entity-aware grouping. The player location controls the follow/first-person anchor.
 SpriteBatch build_sprite_batch(std::span<const std::uint8_t> oam, bool tall,
-                               bool contact_shadows = true, const PlayerLocate* player = nullptr);
+                               bool contact_shadows = true,
+                               std::span<const CharacterLocate> characters = {});
 
 
 }  // namespace ffa::world

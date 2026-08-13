@@ -1076,10 +1076,15 @@ Scene build_scene(const ffa::gb::Machine& machine, const ffa::game::StateView& v
     // follow during a room transition, and the rig says so rather than following a parked slot at
     // (248,0).
     const auto& pe = snap.player_entity();
-    const ffa::world::PlayerLocate locate{pe.x, pe.y, hide_player};
+    std::vector<ffa::world::CharacterLocate> character_locations;
+    for (const auto& entity : snap.entities) {
+        if (!entity.onscreen()) continue;
+        character_locations.push_back({entity.x, entity.y, entity.slot == ffa::game::kPlayerSlot,
+                                       entity.slot == ffa::game::kPlayerSlot && hide_player});
+    }
     s.sprites = ffa::world::build_sprite_batch(machine.oam(), (machine.peek(0xFF40) & 0x04) != 0,
                                               look.contact_shadows,
-                                              pe.onscreen() ? &locate : nullptr);
+                                              character_locations);
     s.rig.have_player = s.sprites.player_found;
     s.rig.player_x = s.sprites.player_x;
     s.rig.player_z = s.sprites.player_z;

@@ -67,7 +67,9 @@ limit as a 15-voxel model limit. It is no longer true: `heights decimal` represe
 World geometry (maps, metatiles, tilesets) is extracted from the ROM and drives the 3D diorama.
 **Character sprites are read from live OAM+VRAM instead** — metasprite tile numbers are VRAM slots
 the game allocates at runtime, so resolving them statically would mean reproducing its upload logic.
-OAM already holds the answer the game computed.
+OAM already holds the pixels the game computed; live entity positions assign those OAM pieces to
+separate billboard anchors, so adjacent characters cannot be merged merely because their sprites
+touch on screen.
 
 ## Ground truth (established, do not re-derive)
 

@@ -137,6 +137,27 @@ int main() {
         check(missing.find(0x0d, 0x2c) == nullptr, "an unloaded table authors nothing");
     }
 
+    // ── entity-anchored billboards ────────────────────────────────────────────────────────────
+    // Two 16px characters touch vertically. OAM-only grouping used to merge all four sprite
+    // pieces into one billboard; the state positions are the discriminator that must split them.
+    {
+        std::array<std::uint8_t, 160> oam{};
+        const auto put = [&](int i, int x, int y, int tile) {
+            oam[i * 4] = static_cast<std::uint8_t>(y + 16);
+            oam[i * 4 + 1] = static_cast<std::uint8_t>(x + 8);
+            oam[i * 4 + 2] = static_cast<std::uint8_t>(tile);
+        };
+        put(0, 72, 64, 0x20); put(1, 80, 64, 0x22);   // player, two adjacent pieces
+        put(2, 72, 80, 0x24); put(3, 80, 80, 0x26);   // enemy, touching the player vertically
+        const std::array<ffa::world::CharacterLocate, 2> people{{{80, 64, true, false},
+                                                                    {80, 80, false, false}}};
+        const auto batch = ffa::world::build_sprite_batch(oam, true, false, people);
+        check(batch.characters == 2 && batch.entity_owned_entries == 4,
+              "touching OAM characters stay separate when their entities identify them");
+        check(batch.player_found && batch.player_match_px <= 16,
+              "the player camera still anchors to its own entity-owned billboard");
+    }
+
 
     // ── hand-woven models ───────────────────────────────────────────────────────────────────────
     // The geometry, which up to now had only been looked at. What a wrong emitter still LOOKS fine

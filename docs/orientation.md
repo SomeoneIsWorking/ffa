@@ -113,10 +113,11 @@ first person** — the eye is the target and the same two angles say which way i
 `first`) with the viewer's own yaw/pitch/zoom on top. `camera_basis()` resolves a pose into
 eye/forward/right/up and is exposed precisely so it can be tested without a GPU.
 
-The follow and first-person cameras anchor to the player's **own billboard** — `build_sprite_batch`
-is given the player's entity position, matches it to a character group within 16 px and hands back
-that group's world anchor. Not a second pixel-to-world conversion: two answers to one question
-disagree by a pixel or two every frame and look like jitter.
+The follow and first-person cameras anchor to the player's **own billboard**. Every on-screen
+entity supplies an OAM ownership anchor, so touching sprites from two nearby characters cannot merge
+into one billboard; only unmatched OAM entries use the touching fallback and their count is reported.
+`build_sprite_batch` hands back the player-owned group's world anchor, not a second pixel-to-world
+conversion that could disagree by a pixel or two every frame and look like jitter.
 
 **An override cannot cancel an instruction.** SameBoy's execution callback fires AFTER the opcode
 is fetched, and the interpreter runs that opcode as soon as the hook returns. So a whole-routine

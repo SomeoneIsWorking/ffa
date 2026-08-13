@@ -904,7 +904,7 @@ RoomMesh build_room_mesh(std::span<const std::uint8_t> room_tiles,
 }
 
 SpriteBatch build_sprite_batch(std::span<const std::uint8_t> oam, bool tall, bool contact_shadows,
-                               const PlayerLocate* player) {
+                               std::span<const CharacterLocate> characters) {
     SpriteBatch batch;
     if (oam.size() < 160) {
         lucent::error("world", "OAM is {} bytes, expected 160 — no sprites built", oam.size());
@@ -923,17 +923,34 @@ SpriteBatch build_sprite_batch(std::span<const std::uint8_t> oam, bool tall, boo
     // to WRAM entity slots would give a stable identity to author against, but it would also make
     // the characters depend on the entity layout being right; this cannot be wrong about what the
     // screen shows, because it reads what the screen is showing.
-    struct Entry { int index, x, y; };
+    struct Entry { int index, x, y, owner = -1; };
     std::vector<Entry> visible;
     for (int i = 0; i < 40; ++i) {
         const int oy = oam[i * 4], ox = oam[i * 4 + 1];
         if (oy == 0 || oy >= 160) continue;          // parked offscreen
-        visible.push_back({i, ox, oy});
+        // The entity position is compared to OAM with the hardware's (+8,+16) bias removed. A
+        // 16px-tall OAM piece can be up to 24 Manhattan pixels from its owner's origin (8 across
+        // plus 16 vertically), so that is the widest defensible ownership envelope. The existing
+        // state/OAM check measured an enemy at 18px; a 16px cut-off was silently dropping it.
+        int owner = -1, best = 1000;
+        for (std::size_t e = 0; e < characters.size(); ++e) {
+            const int d = std::abs(ox - 8 - characters[e].screen_x) +
+                          std::abs(oy - 16 - characters[e].screen_y);
+            if (d < best) { best = d; owner = static_cast<int>(e); }
+        }
+        if (best > 24) owner = -1;
+        visible.push_back({i, ox, oy, owner});
     }
     batch.oam_entries_seen = static_cast<int>(visible.size());
 
     std::vector<int> group(visible.size(), -1);
-    int group_count = 0;
+    int group_count = static_cast<int>(characters.size());
+    for (std::size_t i = 0; i < visible.size(); ++i) {
+        if (visible[i].owner >= 0) {
+            group[i] = visible[i].owner;
+            ++batch.entity_owned_entries;
+        }
+    }
     for (std::size_t start = 0; start < visible.size(); ++start) {
         if (group[start] >= 0) continue;
         const int id = group_count++;
@@ -956,33 +973,9 @@ SpriteBatch build_sprite_batch(std::span<const std::uint8_t> oam, bool tall, boo
         }
     }
 
-    // Which group is the player, decided BEFORE anything is emitted so the group can be left out
-    // entirely rather than drawn and then hidden. The rule is the one the OAM cross-check already
-    // uses: OAM is biased by (+8, +16) from an entity's stored position, and a match within 16 px
-    // is a match. Nothing within 16 px means NO match — the nearest group is not adopted, because
-    // an unrelated character adopted as the player aims the camera at the wrong thing and looks
-    // like a camera bug rather than a matching failure.
-    int player_group = -1, player_match = -1;
-    if (player) {
-        int best = 1000;
-        for (std::size_t k = 0; k < visible.size(); ++k) {
-            const int d = std::abs(visible[k].x - 8 - player->screen_x) +
-                          std::abs(visible[k].y - 16 - player->screen_y);
-            if (d < best) {
-                best = d;
-                player_group = group[k];
-            }
-        }
-        if (best > 16) {
-            lucent::warn("world",
-                         "no character matches the player at ({},{}) — nearest OAM entry is {} px "
-                         "away across {} visible entr(ies) in {} group(s)",
-                         player->screen_x, player->screen_y, best, visible.size(), group_count);
-            player_group = -1;
-        } else {
-            player_match = best;
-        }
-    }
+    int player_group = -1;
+    for (std::size_t i = 0; i < characters.size(); ++i)
+        if (characters[i].player) { player_group = static_cast<int>(i); break; }
 
     // Contact shadows go in their own list so every one of them is drawn before any character:
     // they are blended, and a character already in the depth buffer would stop the blend.
@@ -1010,10 +1003,14 @@ SpriteBatch build_sprite_batch(std::span<const std::uint8_t> oam, bool tall, boo
             batch.player_found = true;
             batch.player_x = wx;
             batch.player_z = wz;
-            batch.player_match_px = player_match;
+            int best = 1000;
+            for (std::size_t k = 0; k < visible.size(); ++k) if (group[k] == id)
+                best = std::min(best, std::abs(visible[k].x - 8 - characters[id].screen_x) +
+                                      std::abs(visible[k].y - 16 - characters[id].screen_y));
+            batch.player_match_px = best;
             // Its shadow goes too: a shadow with nothing above it is a smudge on the floor that
             // follows you around.
-            if (player->hide) continue;
+            if (characters[id].hide) continue;
         }
 
         // Touching in screen space is a heuristic, and its failure mode is MERGING: two characters
@@ -1105,11 +1102,11 @@ SpriteBatch build_sprite_batch(std::span<const std::uint8_t> oam, bool tall, boo
         lucent::info("world",
                      "sprites: {} quads from {} visible OAM entries, grouped into {} character(s)",
                      batch.quads, batch.oam_entries_seen, batch.characters);
-        if (player) {
+        if (player_group >= 0) {
             if (batch.player_found)
                 lucent::debug("render", "  player is the character at ({:.2f}, {:.2f}), matched {} px{}",
                               batch.player_x, batch.player_z, batch.player_match_px,
-                              player->hide ? ", hidden for first person" : "");
+                              characters[player_group].hide ? ", hidden for first person" : "");
             else
                 lucent::debug("render", "  the player was asked for and not found among them");
         }
