@@ -56,6 +56,12 @@ In the DX room it made a wide, striped vertical mass from a top-down awning pict
 vanilla-flat until a particular roof has its own hand-authored model; a generic extrusion is not a
 valid substitute for that model.
 
+The same DX render exposed the related border case: opaque town `$30` cells became five tall black
+blocks across the foreground. Those and the other opaque placeholder cells are vanilla-flat now.
+`$70`/`$71`/`$72` remain the original facade artwork as camera-facing panels, so windows remain
+windows rather than becoming a texture on a cuboid. This is a placement decision, not a claim that
+the game supplied a full house mesh.
+
 ## What is left, and it IS a judgement
 
 Where a building runs past the room edge its roof row is in the next room, so the top face of the

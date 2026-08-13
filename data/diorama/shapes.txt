@@ -243,16 +243,17 @@
 0e,0f $5e flat                          # paving
 0e,0f $6b flat                          # dirt
 
-# Building fabric. Whole-tile masonry, so every shade rises and the wall keeps its own coursing.
+# Building fabric. A facade is vanilla artwork facing the room camera, not a copied picture spread
+# across an invented horizontal roof. Hedges reuse the explicit hand-woven thicket.
 0e,0f $06 flat                          # WATER with a bank corner — it was standing up as a wall
 0e,0f $07 flat                          # WATER with a bank corner
 0e,0f $16 flat                          # WATER with a bank corner
 0e,0f $17 flat                          # WATER with a bank corner
 0e,0f $79 flat                          # WATER, open — this is the river; it was a blue slab
-0e,0f $70 voxel h=1.15 raise=0,1,2,3    # wall, window
-0e,0f $72 voxel h=1.15 raise=0,1,2,3    # wall, window
-0e,0f $11 voxel h=0.80 raise=0,1,2,3    # hedge
-0e,0f $12 voxel h=0.80 raise=0,1,2,3    # hedge
+0e,0f $70 upright                       # wall/window facade — vanilla artwork, camera-facing
+0e,0f $72 upright                       # wall/window facade — vanilla artwork, camera-facing
+0e,0f $11 model model=thicket floor=$00 # hedge — hand-woven rosette foliage
+0e,0f $12 model model=thicket floor=$00 # hedge — hand-woven rosette foliage
 
 # Signs hang flat against a building and have no depth to give them, which is the one case
 # `upright` exists for — a voxel of a sign is a slab with lettering on its roof.
@@ -262,11 +263,9 @@
 
 # Vegetation reuses the woven models rather than a second carve of the same shapes.
 0e,0f $1c model model=conifer floor=$00 # tree
-0e,0f $60 voxel h=1.15 raise=0,1,2,3    # ROOF, hip corner — not a bush. $60/$61/$62 are the
-                                        # shingle courses drawn above a $70/$71/$72 facade; 45%
-                                        # of facade cells have one directly north of them.
-0e,0f $61 voxel h=1.15 raise=0,1,2,3    # ROOF course — see $60
-0e,0f $62 voxel h=1.15 raise=0,1,2,3    # ROOF course — see $60
+0e,0f $60 flat                          # roof hip corner — vanilla top-down shingle artwork
+0e,0f $61 flat                          # roof course — vanilla top-down shingle artwork
+0e,0f $62 flat                          # roof course — vanilla top-down shingle artwork
 0e,0f $1e model model=pot floor=$00     # barrel — the pot's carve is the closest woven profile
 
 # ── the outdoor tileset's remaining GROUND, from the ROM's own classification ───────────────────
@@ -417,28 +416,32 @@
 00,01 $7e voxel h=1.15 raise=0,1,2,3               # solid, one flat colour rgb(222, 222, 148) (116 cells)
 00,01 $77 voxel h=1.15 raise=0,1,2,3               # solid, one flat colour rgb(197, 16, 90) (42 cells)
 # outdoor-b — maps $0e $0f
-0e,0f $53 flat                                     # SKY with a cloud. Town does NOT use $50..$55 as a room
-0e,0f $54 flat                                     # border, so the `*` block was drawing clouds as 0.34 kerbs.
+0e,0f $50 flat                                     # town sky/edge, not the wildcard's interior border
+0e,0f $51 flat                                     # town sky/edge, not the wildcard's interior border
+0e,0f $52 flat                                     # town sky/edge, not the wildcard's interior border
+0e,0f $53 flat                                     # town sky with cloud, not the wildcard's interior border
+0e,0f $54 flat                                     # town sky with cloud, not the wildcard's interior border
+0e,0f $55 flat                                     # town sky/edge, not the wildcard's interior border
 0e,0f $64 flat                                     # SKY. $53/$54/$63/$64 are a 2x2 cloud block — the
                                                    # void past a battlement, and the only three that were
                                                    # flat left this one standing as a step in mid-air.
-0e,0f $30 voxel h=1.15 raise=0,1,2,3               # solid, one flat colour rgb(0, 0, 0) (493 cells)
-0e,0f $0c voxel h=1.15 raise=0,1,2,3               # solid, one flat colour rgb(0, 0, 0) (457 cells)
-0e,0f $36 voxel h=1.15 raise=0,1,2,3               # solid, one flat colour rgb(0, 0, 0) (149 cells)
-0e,0f $21 voxel h=1.15 raise=0,1,2,3               # solid, one flat colour rgb(0, 0, 0) (137 cells)
-0e,0f $2f voxel h=1.15 raise=0,1,2,3               # solid, one flat colour rgb(0, 0, 0) (96 cells)
-0e,0f $3f voxel h=1.15 raise=0,1,2,3               # solid, one flat colour rgb(0, 0, 0) (92 cells)
-0e,0f $59 voxel h=1.15 raise=0,1,2,3               # solid, one flat colour rgb(0, 0, 0) (7 cells)
-0e,0f $46 voxel h=1.15 raise=0,1,2,3               # solid, one flat colour rgb(0, 0, 0) (6 cells)
-0e,0f $48 voxel h=1.15 raise=0,1,2,3               # solid, one flat colour rgb(0, 0, 0) (6 cells)
-0e,0f $35 voxel h=1.15 raise=0,1,2,3               # solid, one flat colour rgb(0, 0, 0) (4 cells)
-0e,0f $3a voxel h=1.15 raise=0,1,2,3               # solid, one flat colour rgb(0, 0, 0) (4 cells)
-0e,0f $4a voxel h=1.15 raise=0,1,2,3               # solid, one flat colour rgb(0, 0, 0) (4 cells)
-0e,0f $5a voxel h=1.15 raise=0,1,2,3               # solid, one flat colour rgb(0, 0, 0) (4 cells)
-0e,0f $39 voxel h=1.15 raise=0,1,2,3               # solid, one flat colour rgb(0, 0, 0) (3 cells)
-0e,0f $49 voxel h=1.15 raise=0,1,2,3               # solid, one flat colour rgb(0, 0, 0) (3 cells)
-0e,0f $56 voxel h=1.15 raise=0,1,2,3               # solid, one flat colour rgb(0, 0, 0) (2 cells)
-0e,0f $57 voxel h=1.15 raise=0,1,2,3               # solid, one flat colour rgb(0, 0, 0) (1 cells)
+0e,0f $30 flat                                      # vanilla opaque surface; no individual 3D form yet
+0e,0f $0c flat                                      # vanilla opaque surface; no individual 3D form yet
+0e,0f $36 flat                                      # vanilla opaque surface; no individual 3D form yet
+0e,0f $21 flat                                      # vanilla opaque surface; no individual 3D form yet
+0e,0f $2f flat                                      # vanilla opaque surface; no individual 3D form yet
+0e,0f $3f flat                                      # vanilla opaque surface; no individual 3D form yet
+0e,0f $59 flat                                      # vanilla opaque surface; no individual 3D form yet
+0e,0f $46 flat                                      # vanilla opaque surface; no individual 3D form yet
+0e,0f $48 flat                                      # vanilla opaque surface; no individual 3D form yet
+0e,0f $35 flat                                      # vanilla opaque surface; no individual 3D form yet
+0e,0f $3a flat                                      # vanilla opaque surface; no individual 3D form yet
+0e,0f $4a flat                                      # vanilla opaque surface; no individual 3D form yet
+0e,0f $5a flat                                      # vanilla opaque surface; no individual 3D form yet
+0e,0f $39 flat                                      # vanilla opaque surface; no individual 3D form yet
+0e,0f $49 flat                                      # vanilla opaque surface; no individual 3D form yet
+0e,0f $56 flat                                      # vanilla opaque surface; no individual 3D form yet
+0e,0f $57 flat                                      # vanilla opaque surface; no individual 3D form yet
 
 # ── SOLID tiles authored BY LOOKING, six at a time ─────────────────────────────────────────────
 # These are the ones `raise=` actually needs a person for: which of the four colour indices are the
@@ -575,7 +578,7 @@
 00,01 $1c model model=cliff                         # bare rock face
 00,01 $73 voxel h=1.15 raise=1,2,3                  # floor showing through stays flat; 1 room(s) agree (2 cells)
 # outdoor-b
-0e,0f $71 voxel h=1.15 raise=0,1,2,3                # no ground colour in the cell; 17 room(s) agree (134 cells)
+0e,0f $71 upright                                    # wall facade — vanilla artwork, camera-facing
 0e,0f $2a voxel h=1.15 raise=0,1,2,3                # no ground colour in the cell; 10 room(s) agree (71 cells)
 0e,0f $2e voxel h=1.15 raise=0,1,2,3                # no ground colour in the cell; 11 room(s) agree (62 cells)
 0e,0f $3e voxel h=1.15 raise=0,1,2,3                # no ground colour in the cell; 7 room(s) agree (14 cells)
