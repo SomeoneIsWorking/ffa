@@ -47,6 +47,25 @@ int main() {
     check(bare.cells[0].rom_class == ffa::world::RomClass::kBlocksLandAndAir,
           "the ROM's own class is still reported, even though it does not decide the drawing");
 
+    // `face=camera` is not a synonym for the historical +z plane. Its mesh must retain the
+    // horizontal offset that the terrain shader rotates into the current camera basis; otherwise
+    // an indoor flame is a thin edge as soon as the player turns the room camera.
+    {
+        ffa::world::ShapeTable table;
+        check(table.load_text("00 $00 upright face=camera\n", "<camera-facing>", err),
+              "a camera-facing upright placement parses");
+        const auto mesh = ffa::world::build_room_mesh(tiles, mts, {}, &table, 0);
+        bool tagged = false, has_left = false, has_right = false;
+        for (const auto& v : mesh.vertices) {
+            if (v.billboard_enabled < 0.5f) continue;
+            tagged = true;
+            has_left |= v.billboard_offset < -0.1f;
+            has_right |= v.billboard_offset > 0.1f;
+        }
+        check(tagged && has_left && has_right,
+              "a camera-facing upright carries signed offsets for shader-time rotation");
+    }
+
     mts[0].attr_b = 0x04;  // kMaskAir: blocks land but a flying object passes over
     check(ffa::world::build_room_mesh(tiles, mts, {}, nullptr, 0).cells[0].rom_class ==
               ffa::world::RomClass::kBlocksLandOnly,

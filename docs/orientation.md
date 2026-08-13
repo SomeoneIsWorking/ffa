@@ -104,7 +104,8 @@ fragment shader.
 **Billboards are free of the camera.** A character's quads all share one world position (its feet)
 and differ only by a camera-space offset applied in `sprite.vert` using a `camera_right` uniform.
 So the camera can be moved or rotated without touching the sprite builder. The terrain's
-`face=camera` uprights are the exception: those are baked +z at mesh-build time.
+`face=camera` uprights use the same camera-right basis in the terrain shader, so their mesh stays
+static while their plane turns with the room camera.
 
 **The camera is a rig, not a pose.** `render::Camera` is only where the eye is: an orbit about a
 target, `eye = target + distance * (cos p sin y, sin p, cos p cos y)`, with **distance 0 meaning
@@ -248,10 +249,10 @@ as unauthored on every render — that is by design, not a bug to chase.
 - **A stale CMake cache pins SDL3's exact soname.** After a system SDL upgrade the build fails with
   `'/usr/lib64/libSDL3.so.0.4.x', needed by 'ffa', missing and no known rule to make it`. Re-run
   `cmake -S . -B build -G Ninja`; it is not a code problem.
-- **`face=camera` uprights are baked +z, not actually camera-facing.** Turn the camera and they are
-  seen edge-on or from behind. Characters are fine — those billboard in the shader — and both
-  authored rooms are voxels today, so nothing in them is affected. It bites the first time an
-  upright is authored and the view is rotated.
+- **Camera-facing terrain must retain a centre and signed horizontal offsets.** `face=camera`
+  upright vertices are tagged by the mesh builder and rotated by the terrain shader using the same
+  camera-right basis as character billboards. Do not rebuild the room mesh just to turn them: that
+  makes a camera change modify static world geometry.
 - **A camera basis that goes NaN draws a blank frame**, which is indistinguishable from a camera
   correctly pointed at nothing. Looking straight down used to do exactly that (issue #34). This is
   why `camera_basis()` is public and covered by tests instead of only being looked at.

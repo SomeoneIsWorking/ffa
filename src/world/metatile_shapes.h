@@ -60,10 +60,10 @@ enum class Shape : std::uint8_t {
 // front-to-back faces sideways, and which of its two sides is the visible one depends on which side
 // of it the room is. There is no correct default for that, so it is authored.
 enum class Facing : std::uint8_t {
-    kCamera,   // +z, where the diorama camera always sits
+    kCamera,   // turns to the current camera in the terrain vertex shader
     kXPlus,    // faces +x — a wall down the room's LEFT edge
     kXMinus,   // faces -x — a wall down the room's RIGHT edge
-    kAuto,     // +z if the object is wider than it is deep, otherwise sideways away from the room
+    kAuto,     // faces the camera if wide, otherwise sideways away from the room
 };
 
 struct ShapeSpec {

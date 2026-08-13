@@ -23,6 +23,7 @@ struct Uniforms {
     float view_proj[16];
     float light_dir[4];
     float look[4];        // x: directional amount, y: fog amount
+    float camera_right[4];
 };
 
 struct PaletteBlock {
@@ -252,12 +253,14 @@ bool Diorama::create_pipeline(std::string& error) {
     vb.pitch = sizeof(world::Vertex);
     vb.input_rate = SDL_GPU_VERTEXINPUTRATE_VERTEX;
 
-    SDL_GPUVertexAttribute attrs[5]{};
+    SDL_GPUVertexAttribute attrs[7]{};
     attrs[0] = {0, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT3, 0};
     attrs[1] = {1, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT3, sizeof(float) * 3};
     attrs[2] = {2, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT2, sizeof(float) * 6};
     attrs[3] = {3, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT, sizeof(float) * 8};
     attrs[4] = {4, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT, sizeof(float) * 9};
+    attrs[5] = {5, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT, sizeof(float) * 10};
+    attrs[6] = {6, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT, sizeof(float) * 11};
 
     SDL_GPUColorTargetDescription colour{};
     colour.format = SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM;
@@ -269,7 +272,7 @@ bool Diorama::create_pipeline(std::string& error) {
     pi.vertex_input_state.vertex_buffer_descriptions = &vb;
     pi.vertex_input_state.num_vertex_buffers = 1;
     pi.vertex_input_state.vertex_attributes = attrs;
-    pi.vertex_input_state.num_vertex_attributes = 5;
+    pi.vertex_input_state.num_vertex_attributes = 7;
     pi.rasterizer_state.fill_mode = SDL_GPU_FILLMODE_FILL;
     pi.rasterizer_state.cull_mode = SDL_GPU_CULLMODE_NONE;
     pi.depth_stencil_state.enable_depth_test = true;
@@ -701,6 +704,9 @@ bool Diorama::render(const Camera& camera, const Look& look, const Grade& grade,
     u.light_dir[2] = 0.45f;
     u.look[0] = look.directional;
     u.look[1] = look.fog;
+    u.camera_right[0] = right[0];
+    u.camera_right[1] = right[1];
+    u.camera_right[2] = right[2];
 
     SDL_GPUCommandBuffer* cmd = acquire("render");
     if (!cmd) {

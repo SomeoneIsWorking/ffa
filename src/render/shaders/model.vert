@@ -15,6 +15,7 @@ layout(set = 1, binding = 0) uniform Uniforms {
     mat4 view_proj;
     vec4 light_dir;
     vec4 look;          // x: directional light amount, y: fog amount
+    vec4 camera_right;  // unused by voxel models; kept ABI-identical to the terrain pass
 } u;
 
 void main() {

@@ -36,7 +36,8 @@ constexpr float kFaceRight = 0.86f;   // +x
 // the CGB attribute byte does. Everything here is textured: no face is ever filled with an invented
 // colour, because the fabricated vertical faces are precisely what this renderer stopped doing.
 void push_quad(std::vector<Vertex>& out, const float p[4][3], const float n[3],
-               const CellArt::Sub& art, float shade) {
+               const CellArt::Sub& art, float shade, bool camera_facing = false,
+               float centre_x = 0.0f) {
     // Inset by half a texel. A quad's edge UV lands exactly on the boundary between two atlas
     // tiles, and nearest sampling there can pick the neighbour — which drew a faint seam along
     // every metatile edge across the floor.
@@ -49,8 +50,9 @@ void push_quad(std::vector<Vertex>& out, const float p[4][3], const float n[3],
     const float uv[4][2] = {{u0, v0}, {u0, v1}, {u1, v1}, {u1, v0}};
     const float palette = static_cast<float>(art.palette);
     for (const int i : {0, 1, 2, 0, 2, 3}) {
-        out.push_back({p[i][0], p[i][1], p[i][2], n[0], n[1], n[2], uv[i][0], uv[i][1], palette,
-                       shade});
+        const float offset = camera_facing ? p[i][0] - centre_x : 0.0f;
+        out.push_back({camera_facing ? centre_x : p[i][0], p[i][1], p[i][2], n[0], n[1], n[2],
+                       uv[i][0], uv[i][1], palette, shade, offset, camera_facing ? 1.0f : 0.0f});
     }
 }
 
@@ -103,7 +105,7 @@ void push_ground(std::vector<Vertex>& out, float x0, float z0, float x1, float z
 // bottom-right, and `up` spans it to the top.
 void push_standing(std::vector<Vertex>& out, const float base[3], const float right[3],
                    const float up[3], const float n[3], const CellArt* arts, int cols, int rows,
-                   float shade) {
+                   float shade, bool camera_facing = false) {
     const float du = 1.0f / (cols * 2), dv = 1.0f / (rows * 2);
     const auto at = [&](float u, float v, float o[3]) {
         for (int i = 0; i < 3; ++i) o[i] = base[i] + right[i] * u + up[i] * v;
@@ -123,7 +125,8 @@ void push_standing(std::vector<Vertex>& out, const float base[3], const float ri
             at(a, lo, quad[1]);   // bottom-left
             at(b, lo, quad[2]);   // bottom-right
             at(b, hi, quad[3]);   // top-right
-            push_quad(out, quad, n, arts[cell].sub[q], shade);
+            push_quad(out, quad, n, arts[cell].sub[q], shade, camera_facing,
+                      base[0] + right[0] * 0.5f);
         }
     }
 }
@@ -805,7 +808,7 @@ RoomMesh build_room_mesh(std::span<const std::uint8_t> room_tiles,
                 const float right[3] = {span, 0.0f, 0.0f};
                 const float n[3] = {0.0f, 0.0f, 1.0f};
                 push_standing(mesh.vertices, base, right, up, n, block.data(), pcols, prows,
-                              kStandingShade);
+                              kStandingShade, facing == Facing::kCamera);
             } else {
                 // Two planes at right angles, each turned 45 degrees off the camera axis, so the
                 // object keeps a silhouette from any direction the camera could take.

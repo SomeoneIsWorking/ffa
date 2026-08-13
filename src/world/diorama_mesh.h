@@ -33,6 +33,11 @@ struct Vertex {
     float palette;     // which of the 8 BG palettes this tile uses
     float shade;       // darkening: ambient occlusion on the ground beside a standing object, and
                        // a flat step on standing pictures so they do not wash into the floor
+    // A `face=camera` standing picture retains this signed horizontal distance from its centre.
+    // The terrain vertex shader turns that offset toward the current camera every frame; all other
+    // geometry leaves both values zero and stays ordinary world-space geometry.
+    float billboard_offset = 0.0f;
+    float billboard_enabled = 0.0f;
 };
 
 // What the game is actually drawing in a cell's four 8x8 quadrants.

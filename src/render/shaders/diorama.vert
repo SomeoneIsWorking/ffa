@@ -7,6 +7,8 @@ layout(location = 1) in vec3 in_normal;
 layout(location = 2) in vec2 in_uv;
 layout(location = 3) in float in_palette;
 layout(location = 4) in float in_shade;
+layout(location = 5) in float in_billboard_offset;
+layout(location = 6) in float in_billboard_enabled;
 
 layout(location = 0) out vec2 v_uv;
 layout(location = 1) out float v_palette;
@@ -18,14 +20,22 @@ layout(set = 1, binding = 0) uniform Uniforms {
     mat4 view_proj;
     vec4 light_dir;
     vec4 look;          // x: directional light amount, y: fog amount
+    vec4 camera_right;  // horizontal right, for `face=camera` upright pictures
 } u;
 
 void main() {
-    vec4 clip = u.view_proj * vec4(in_pos, 1.0);
+    vec3 world = in_pos;
+    vec3 normal = in_normal;
+    if (in_billboard_enabled > 0.5) {
+        world += u.camera_right.xyz * in_billboard_offset;
+        // right x up points from the plane toward the camera at every yaw.
+        normal = normalize(cross(u.camera_right.xyz, vec3(0.0, 1.0, 0.0)));
+    }
+    vec4 clip = u.view_proj * vec4(world, 1.0);
     gl_Position = clip;
     v_uv = in_uv;
     v_palette = in_palette;
-    float lambert = max(dot(normalize(in_normal), normalize(u.light_dir.xyz)), 0.0);
+    float lambert = max(dot(normalize(normal), normalize(u.light_dir.xyz)), 0.0);
     v_light = in_shade * mix(1.0, 0.55 + 0.45 * lambert, u.look.x);
     v_depth = clip.w;
     v_fog = u.look.y;
