@@ -70,22 +70,22 @@
 # Walls are voxels: solid masses of the game's own pixels, with real thickness and a top the camera
 # can see over. `raise=0,1,2,3` because a wall metatile is wall all the way across — unlike an
 # object tile, none of it is the floor underneath.
-*  $04 voxel h=1.15 raise=0,1,2,3    # top wall
-*  $05 voxel h=1.15 raise=0,1,2,3    # top-right corner
-*  $10 voxel h=1.15 raise=0,1,2,3    # left wall, upper
-*  $40 voxel h=1.15 raise=0,1,2,3    # left wall, lower
-*  $15 voxel h=1.15 raise=0,1,2,3    # right wall, upper
-*  $45 voxel h=1.15 raise=0,1,2,3    # right wall, lower
+*  $04 upright                       # top wall — vanilla artwork, camera-facing
+*  $05 upright                       # top-right corner — vanilla artwork, camera-facing
+*  $10 upright                       # left wall, upper — vanilla artwork, camera-facing
+*  $40 upright                       # left wall, lower — vanilla artwork, camera-facing
+*  $15 upright                       # right wall, upper — vanilla artwork, camera-facing
+*  $45 upright                       # right wall, lower — vanilla artwork, camera-facing
 
 # The bottom wall is between the camera and the room. At full height it would hide everything
 # behind it, so it stands much lower and the camera looks down over it. $52/$53 are the door in it —
 # the ROM blocks them for land AND air, so it is a closed door, not a gap.
-*  $50 voxel h=0.34 raise=0,1,2,3            # bottom-left corner
-*  $51 voxel h=0.34 raise=0,1,2,3            # bottom wall
-*  $52 voxel h=0.34 raise=0,1,2,3            # bottom door, left half
-*  $53 voxel h=0.34 raise=0,1,2,3            # bottom door, right half
-*  $54 voxel h=0.34 raise=0,1,2,3            # bottom wall
-*  $55 voxel h=0.34 raise=0,1,2,3            # bottom-right corner
+*  $50 upright                                  # bottom-left corner — vanilla artwork, camera-facing
+*  $51 upright                                  # bottom wall — vanilla artwork, camera-facing
+*  $52 upright                                  # bottom door, left half — vanilla artwork, camera-facing
+*  $53 upright                                  # bottom door, right half — vanilla artwork, camera-facing
+*  $54 upright                                  # bottom wall — vanilla artwork, camera-facing
+*  $55 upright                                  # bottom-right corner — vanilla artwork, camera-facing
 
 # THE GROUND, ON EVERY MAP. Metatile $00 is the map's own floor — grass on $00, a tiled floor on
 # $03, cave rock on $0d, dirt on $0e — and those four were each judged `flat` independently before
