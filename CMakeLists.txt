@@ -25,6 +25,7 @@ FetchContent_Declare(lucent
 FetchContent_MakeAvailable(lucent)
 
 find_package(SDL3 REQUIRED CONFIG)
+find_package(Python3 REQUIRED COMPONENTS Interpreter)
 
 # ── core: ROM provisioning, hashing, patching ───────────────────────────────────────────────────
 add_library(ffa_core STATIC
@@ -165,3 +166,10 @@ add_test(NAME render COMMAND ffa_render_tests)
 add_executable(ffa_app_tests tests/app_tests.cpp)
 target_link_libraries(ffa_app_tests PRIVATE ffa_app)
 add_test(NAME app COMMAND ffa_app_tests)
+
+# .vox is generated from a reviewable text plan.  Keep the committed binary from drifting after a
+# sculpt is edited; the weaver's --check path refuses a missing or non-identical output.
+file(GLOB VOXEL_PLANS CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/data/diorama/voxels/src/*.vxt")
+add_test(NAME woven_models
+         COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tools/vox/weave.py --check
+                 ${VOXEL_PLANS})
