@@ -31,6 +31,8 @@ The `.vox` files are MagicaVoxel's format, so you can open, edit and save them i
 
 ```sh
 python3 tools/vox/weave.py data/diorama/voxels/src/stool.vxt   # -> ../stool.vox
+# verify that every checked-in binary still comes from its reviewable plan
+python3 tools/vox/weave.py --check data/diorama/voxels/src/*.vxt
 ```
 
 A plan is layers from the ground up; the first row of a layer is the BACK of the object, so a layer

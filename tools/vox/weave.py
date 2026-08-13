@@ -242,7 +242,8 @@ def plan_to_voxels(palette, layers, game_colours, source="<plan>"):
     return (width, rows, len(layers)), voxels, colours
 
 
-def write_vox(path, size, voxels, colours):
+def vox_bytes(size, voxels, colours):
+    """Encode one plan deterministically so checked-in models can be verified, not just rewritten."""
     def chunk(cid, content, children=b""):
         return cid + struct.pack("<ii", len(content), len(children)) + content + children
 
@@ -261,9 +262,12 @@ def write_vox(path, size, voxels, colours):
             rgba += bytes((0, 0, 0, 255))
     body += chunk(b"RGBA", rgba)
 
+    return b"VOX " + struct.pack("<i", 150) + chunk(b"MAIN", b"", body)
+
+
+def write_vox(path, size, voxels, colours):
     with open(path, "wb") as f:
-        f.write(b"VOX " + struct.pack("<i", 150))
-        f.write(chunk(b"MAIN", b"", body))
+        f.write(vox_bytes(size, voxels, colours))
 
 
 def selftest():
@@ -301,6 +305,11 @@ def selftest():
         check(True, "numeric rows with different widths are refused")
     else:
         check(False, "numeric rows with different widths are refused")
+
+    encoded = vox_bytes((1, 1, 1), [(0, 0, 0, 1)], [(1, 2, 3)])
+    check(encoded == vox_bytes((1, 1, 1), [(0, 0, 0, 1)], [(1, 2, 3)])
+          and encoded != vox_bytes((1, 1, 1), [(0, 0, 0, 1)], [(3, 2, 1)]),
+          "model encoding is deterministic and detects a changed palette")
     return 1 if failures else 0
 
 
@@ -311,6 +320,8 @@ def main():
     ap.add_argument("-o", "--out-dir", default=None,
                     help="where the .vox files go (default: the plan's parent's parent, i.e. "
                         "src/foo.vxt -> ../foo.vox)")
+    ap.add_argument("--check", action="store_true",
+                    help="verify each existing .vox is exactly what its .vxt plan weaves; do not write")
     ap.add_argument("--selftest", action="store_true",
                     help="exercise legacy and numeric height grids, including the XYZI limit")
     args = ap.parse_args()
@@ -337,9 +348,25 @@ def main():
             print(f"error: {e}", file=sys.stderr)
             failures += 1
             continue
-        write_vox(out_path, size, voxels, colours)
+        encoded = vox_bytes(size, voxels, colours)
+        if args.check:
+            try:
+                with open(out_path, "rb") as f:
+                    existing = f.read()
+            except OSError as e:
+                print(f"error: {out_path}: cannot verify model: {e}", file=sys.stderr)
+                failures += 1
+                continue
+            if existing != encoded:
+                print(f"error: {out_path}: does not match {plan_path}; run "
+                      f"tools/vox/weave.py {plan_path}", file=sys.stderr)
+                failures += 1
+                continue
+        else:
+            write_vox(out_path, size, voxels, colours)
         how = "the game's own palette" if game_colours else "its own colours"
-        print(f"{plan_path} -> {out_path}: {size[0]}x{size[1]}x{size[2]}, "
+        verb = "matches" if args.check else "->"
+        print(f"{plan_path} {verb} {out_path}: {size[0]}x{size[1]}x{size[2]}, "
               f"{len(voxels)} voxel(s), {len(colours)} colour(s), drawn in {how}")
 
     # A run that wrote nothing must not look like a run that wrote everything.

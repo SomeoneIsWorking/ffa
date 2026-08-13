@@ -179,6 +179,8 @@ ctest --test-dir build && ./build/ffa --selftest
 
 # weave a voxel model from its text plan (or just edit the .vox in MagicaVoxel)
 python3 tools/vox/weave.py data/diorama/voxels/src/stool.vxt
+# prove generated models still match their reviewable source plans, without rewriting them
+python3 tools/vox/weave.py --check data/diorama/voxels/src/*.vxt
 
 # what the current room contains and what is still unauthored
 ./build/ffa --load-state scratch/saves/ffa.state --frames 1 --tune
