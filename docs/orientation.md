@@ -107,6 +107,13 @@ So the camera can be moved or rotated without touching the sprite builder. The t
 `face=camera` uprights use the same camera-right basis in the terrain shader, so their mesh stays
 static while their plane turns with the room camera.
 
+**Visible stairs carry sprite feet.** A `model ... surface=walk` placement fills the room mesh's
+160×128 surface grid from the exact occupied voxel columns that the model renders. `build_sprite_batch`
+samples that grid at the OAM-derived foot anchor and raises both billboard and contact shadow by the
+same amount. This is visual elevation only: ROM collision still decides whether an entity may stand
+there. No non-stair model gets a surface unless its author explicitly opts in, so furniture does not
+silently become a floor.
+
 **The camera is a rig, not a pose.** `render::Camera` is only where the eye is: an orbit about a
 target, `eye = target + distance * (cos p sin y, sin p, cos p cos y)`, with **distance 0 meaning
 first person** — the eye is the target and the same two angles say which way it looks.

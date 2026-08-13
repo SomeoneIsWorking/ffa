@@ -716,7 +716,7 @@
 # $11 is a staircase seen from above — repeated tread columns with a diagonal top edge. `voxel`
 # would extrude the picture into a comb, so its discrete treads are hand-woven in
 # voxels/src/stairs_diagonal.vxt and painted from the live tile.
-02,03,04,05,06 $11 model model=stairs_diagonal floor=$00  # diagonal staircase
+02,03,04,05,06 $11 model model=stairs_diagonal floor=$00 surface=walk  # diagonal staircase
 02,03,04,05,06 $22 flat                  # sparse floor decoration
 02,03,04,05,06 $23 flat                  # sparse floor decoration
 02,03,04,05,06 $48 flat                  # dark floor texture over the room's floor colour
@@ -766,11 +766,11 @@
 0e,0f $7b flat                            # rows of crops
 0e,0f $34 flat                            # dark hollow in the ground, walkable
 0e,0f $2b flat                            # grey paving
-0e,0f $03 model model=stairs_treads floor=$00  # six real, horizontal treads
+0e,0f $03 model model=stairs_treads floor=$00 surface=walk  # six real, horizontal treads
 0e,0f $5d flat                            # sparse ground decoration
 0e,0f $7e flat                            # banded surface, as $13
 0e,0f $4e flat                            # framed floor panel
-0e,0f $4d model model=stairs_diagonal floor=$00  # same diagonal staircase as indoor $11
+0e,0f $4d model model=stairs_diagonal floor=$00 surface=walk  # same diagonal staircase as indoor $11
 0e,0f $38 flat                            # ground noise
 
 

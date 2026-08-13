@@ -1070,6 +1070,11 @@ Scene build_scene(const ffa::gb::Machine& machine, const ffa::game::StateView& v
         }
     }
 
+    s.mesh = ffa::world::build_room_mesh(snap.room.tiles, world_rom.metatiles(snap.room.map),
+                                         art, shapes.loaded() ? &shapes : nullptr, snap.room.map,
+                                         s.tile_atlas, look.ambient_occlusion,
+                                         models.empty() ? nullptr : &models, s.palette_rgb);
+
     // The player, for the camera. The entity table says WHERE the player is; the sprite builder
     // turns that into the anchor its own billboard stands on, so the camera and the character agree
     // by construction. A player that is not on screen is not located at all — there is nothing to
@@ -1084,18 +1089,13 @@ Scene build_scene(const ffa::gb::Machine& machine, const ffa::game::StateView& v
     }
     s.sprites = ffa::world::build_sprite_batch(machine.oam(), (machine.peek(0xFF40) & 0x04) != 0,
                                               look.contact_shadows,
-                                              character_locations);
+                                              character_locations, &s.mesh);
     s.rig.have_player = s.sprites.player_found;
     s.rig.player_x = s.sprites.player_x;
     s.rig.player_z = s.sprites.player_z;
     s.rig.facing_known = ffa::render::yaw_for_facing(pe.facing(), s.rig.facing_yaw);
     s.rig.room_key = ffa::render::room_key(snap.room.map, snap.room.x, snap.room.y);
     s.art = art;
-    s.mesh = ffa::world::build_room_mesh(snap.room.tiles, world_rom.metatiles(snap.room.map),
-                                         art, shapes.loaded() ? &shapes : nullptr, snap.room.map,
-                                         s.tile_atlas,
-                                         look.ambient_occlusion,
-                                         models.empty() ? nullptr : &models, s.palette_rgb);
     return s;
 }
 

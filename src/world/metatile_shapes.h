@@ -99,6 +99,10 @@ struct ShapeSpec {
     // the same rule `art` follows.
     std::string model;
 
+    // A model may provide the floor a character walks on. This does not alter ROM collision; it
+    // only states that an authored shape such as stairs has a visible surface above y=0.
+    bool walk_surface = false;
+
     // Which metatile's picture lies on the floor under this cell, or -1 for the cell's own.
     //
     // A cell drawn as an object still needs ground beneath it, and its OWN picture is a picture of

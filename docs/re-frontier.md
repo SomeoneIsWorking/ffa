@@ -1170,15 +1170,21 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
   room that contains it. Four attempts to derive that mask are dead and recorded in issue #49.
 
   THE REMAINING GAPS ARE NO LONGER ABOUT COVERAGE. A model cell lays its own metatile flat as its
-  floor (floor=$xx is the workaround). There is no authored table for CHARACTERS — no per-object
-  lift, scale or replacement — so a character cannot be hand-tuned the way terrain can, and that is
-  now the biggest visual gap. `face=camera` uprights now turn in the terrain shader from their
+  floor (floor=$xx is the workaround). There is deliberately no per-character replacement or scale
+  table: the live OAM+VRAM picture remains authoritative, and the runtime metasprite pointer is a
+  pose pointer rewritten for walking and attacks, not a stable actor identity. The genuine shared
+  height case is covered: an explicit `surface=walk` on a woven model samples its occupied voxel
+  columns at the OAM-derived foot anchor and raises both billboard and shadow. It is visual only;
+  ROM collision remains authoritative, and furniture cannot become a floor without the explicit
+  authoring key. `face=camera` uprights now turn in the terrain shader from their
   tagged centre and horizontal offset, verified in map $03 room (0,0) at yaw 0 and 90; no room-mesh
   rebuild is needed when the camera rotates. There is no ceiling and no world beyond the room, so
   first person sees the void above the walls.
   The three staircase indices now use two hand-woven, tile-surfaced heightfields rather than a voxel
   extrusion: indoor $11/town $4d share diagonal treads, and town $03 has horizontal treads. Both
-  were rendered in their source rooms before acceptance. The camera modes are presentation, not RE.
+  were rendered in their source rooms before acceptance. The new surface sampler is unit-tested on
+  both classes (an opted-in model raises its sprite; ordinary ground remains zero). The camera modes
+  are presentation, not RE; first person is intentionally out of scope.
 - notes: 
 
 
@@ -1399,7 +1405,6 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
   WHEN TO ACTUALLY DO IT: not yet, and not for the number. Translating 59,531 lines as an end in itself finishes in a state that behaves exactly like what already ships. The one thing it buys is THE ABILITY TO CHANGE THE SIMULATION AT ALL — today the port is read-only behind the glass, because the only mutation seam that exists is the one C023 killed. Start translating when a specific gameplay-touching feature demands it, not before. The preconditions stay good in the meantime: 256 KiB of SM83, four banks pure data, 1,692 unidentified lines, byte-identical rebuild.
 
   INFERENCE BOUNDARY: that recorded-rLY injection is a COMPLETE interface rests entirely on C026's enumeration. If C026 falls, Gate A's interface is incomplete and this decision inherits the wound.
-
 
 
 

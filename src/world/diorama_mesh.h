@@ -16,6 +16,7 @@
 // it then looks visibly unfinished rather than quietly guessed.
 #pragma once
 
+#include <array>
 #include <cstdint>
 #include <span>
 #include <vector>
@@ -92,6 +93,14 @@ struct RoomMesh {
     std::vector<Vertex> vertices;
     std::vector<ModelVertex> model_vertices;   // hand-woven .vox objects
     std::array<CellInfo, kRoomW * kRoomH> cells{};
+
+    // One height per original screen pixel for opt-in model walk surfaces. The model columns that
+    // render the stairs fill this grid, so sprite feet use their real visible elevation.
+    static constexpr int kSurfaceW = kRoomW * kVoxelsPerCell;
+    static constexpr int kSurfaceH = kRoomH * kVoxelsPerCell;
+    std::array<float, kSurfaceW * kSurfaceH> walk_surface{};
+
+    float walk_height_at(float x, float z) const;
 
     // How finished this room is, reported with its denominator every time. An unauthored cell lies
     // flat, so a room full of them looks like a floor plan rather than a diorama — which is the
@@ -183,7 +192,8 @@ struct SpriteBatch {
 // a complete entity-aware grouping. The player location controls the follow/first-person anchor.
 SpriteBatch build_sprite_batch(std::span<const std::uint8_t> oam, bool tall,
                                bool contact_shadows = true,
-                               std::span<const CharacterLocate> characters = {});
+                               std::span<const CharacterLocate> characters = {},
+                               const RoomMesh* terrain = nullptr);
 
 
 }  // namespace ffa::world

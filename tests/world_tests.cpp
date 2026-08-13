@@ -175,6 +175,14 @@ int main() {
               "touching OAM characters stay separate when their entities identify them");
         check(batch.player_found && batch.player_match_px <= 16,
               "the player camera still anchors to its own entity-owned billboard");
+
+        ffa::world::RoomMesh elevated;
+        elevated.walk_surface[80 * ffa::world::RoomMesh::kSurfaceW + 80] = 0.75f;
+        const auto raised = ffa::world::build_sprite_batch(oam, true, true, people, &elevated);
+        check(raised.shadow_vertices == 12 &&
+                  std::abs(raised.vertices.front().y - 0.77f) < 0.0001f &&
+                  std::abs(raised.vertices[raised.shadow_vertices].y - 0.75f) < 0.0001f,
+              "a sprite's feet and its contact shadow follow the model surface at its OAM anchor");
     }
 
 
@@ -199,6 +207,12 @@ int main() {
         check(!ffa::world::parse_shape_line("03 $1d model model=x floor=zz", 5, map, mt, spec,
                                             error),
               "a floor= that is not a metatile index is REJECTED");
+        check(ffa::world::parse_shape_line("03 $1d model model=x surface=walk", 6, map, mt,
+                                           spec, error) && spec.walk_surface,
+              "surface=walk explicitly marks a model as a character walk surface");
+        check(!ffa::world::parse_shape_line("03 $1d voxel surface=walk", 7, map, mt, spec,
+                                            error),
+              "surface=walk on a non-model is REJECTED rather than ignored");
     }
 
     // The mesh a model actually produces. Built through the real path — a real authored table and
@@ -236,7 +250,7 @@ int main() {
         // paint=tile, which paints from the game's pixels and emits into the terrain stream
         // instead; that path is checked separately below.
         check(table.load_text("03 $00 flat\n"
-                              "03 $10 model model=cube paint=own\n"
+                              "03 $10 model model=cube paint=own surface=walk\n"
                               "03 $20 model model=cube group=thing paint=own\n"
                               "03 $30 model model=missing paint=own\n",
                               "<test>", error),
@@ -261,6 +275,9 @@ int main() {
         }
         check(min_x > 0.4f && max_x < 0.6f, "a model narrower than its cell is CENTRED in it");
         check(min_y == 0.0f, "and stands on the floor");
+        check(std::abs(mesh.walk_height_at(0.5f, 0.5f) - 0.125f) < 0.0001f &&
+                  mesh.walk_height_at(1.5f, 1.5f) == 0.0f,
+              "an opted-in model records its real occupied height, while ordinary ground stays flat");
 
         // The unresolved name must not draw and must not blank the cell: its own tile lies flat.
         check(!mesh.vertices.empty(), "an unresolved model still leaves ground under the cell");

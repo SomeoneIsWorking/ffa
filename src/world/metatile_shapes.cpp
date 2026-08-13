@@ -227,6 +227,18 @@ bool parse_shape_line(const std::string& raw, int line_no, int& map, int& metati
             else spec.model = val;
             continue;
         }
+        if (key == "surface") {
+            if (spec.shape != Shape::kModel) {
+                error = std::format("line {}: surface= only applies to a model", line_no);
+                return false;
+            }
+            if (val != "walk") {
+                error = std::format("line {}: surface='{}' — want surface=walk", line_no, val);
+                return false;
+            }
+            spec.walk_surface = true;
+            continue;
+        }
         float* target = nullptr;
         if (key == "h") target = &spec.height;
         else if (key == "lift") target = &spec.lift;
@@ -234,7 +246,7 @@ bool parse_shape_line(const std::string& raw, int line_no, int& map, int& metati
         if (!target) {
             error = std::format(
                 "line {}: unknown key '{}' — want h, lift, depth, face, raise, group, art, "
-                "ground, model, floor or paint",
+                "ground, model, floor, paint or surface",
                 line_no,
                 key);
             return false;

@@ -352,6 +352,12 @@ int emit_model(std::vector<ModelVertex>& out, const VoxModel& m, float x0, float
 
 }  // namespace
 
+float RoomMesh::walk_height_at(float x, float z) const {
+    const int px = static_cast<int>(std::floor(x * kVoxelsPerCell));
+    const int pz = static_cast<int>(std::floor(z * kVoxelsPerCell));
+    if (px < 0 || pz < 0 || px >= kSurfaceW || pz >= kSurfaceH) return 0.0f;
+    return walk_surface[static_cast<std::size_t>(pz) * kSurfaceW + px];
+}
 
 RoomMesh build_room_mesh(std::span<const std::uint8_t> room_tiles,
                          std::span<const Metatile> metatiles, std::span<const CellArt> art,
@@ -463,6 +469,26 @@ RoomMesh build_room_mesh(std::span<const std::uint8_t> room_tiles,
     int voxel_cells = 0, voxel_columns = 0;
     int model_requests = 0, model_drawn = 0, model_faces = 0;
 
+    // A model's occupied columns are the only defensible elevated floor: the exact geometry that
+    // renders the stairs. An author must opt in, so a chest does not become walkable by accident.
+    const auto record_walk_surface = [&](const VoxModel& m, float x0, float z0, int cells_w,
+                                         int cells_h, const ShapeSpec& spec) {
+        if (!spec.walk_surface) return;
+        constexpr float kV = 1.0f / kVoxelsPerCell;
+        const float scale_y = spec.height > 0.0f ? spec.height / m.cells_y() : 1.0f;
+        const float ox = x0 + (static_cast<float>(cells_w) - m.cells_x()) * 0.5f;
+        const float oz = z0 + (static_cast<float>(cells_h) - m.cells_z()) * 0.5f;
+        for (const auto& v : m.voxels) {
+            const int px = static_cast<int>(std::floor((ox + v.x * kV) * kVoxelsPerCell));
+            const int pz = static_cast<int>(std::floor(
+                (oz + (m.size_y - 1 - v.y) * kV) * kVoxelsPerCell));
+            if (px < 0 || pz < 0 || px >= RoomMesh::kSurfaceW || pz >= RoomMesh::kSurfaceH) continue;
+            const float top = spec.lift + (v.z + 1) * kV * scale_y;
+            float& at = mesh.walk_surface[static_cast<std::size_t>(pz) * RoomMesh::kSurfaceW + px];
+            at = std::max(at, top);
+        }
+    };
+
     // ── the ground ──────────────────────────────────────────────────────────────────────────────
     // Every cell's picture lies flat, including under a standing object: the game draws the object
     // together with the floor it sits on, so the same picture on the ground is what keeps the room
@@ -569,6 +595,8 @@ RoomMesh build_room_mesh(std::span<const std::uint8_t> room_tiles,
                                       cell.spec.model);
                         continue;
                     }
+                    record_walk_surface(*m, static_cast<float>(min_x), static_cast<float>(min_y),
+                                        fw, fh, cell.spec);
                     int unpainted = 0;
                     const auto painter = [&](int px, int pz, Texel& out) {
                         if (px < 0 || pz < 0) return false;
@@ -594,6 +622,8 @@ RoomMesh build_room_mesh(std::span<const std::uint8_t> room_tiles,
                     continue;
                 }
 
+                record_walk_surface(*m, static_cast<float>(min_x), static_cast<float>(min_y),
+                                    fw, fh, cell.spec);
                 const float* game_colours = nullptr;
                 float resolved[12];
                 if (cell.spec.paint == ShapeSpec::Paint::kGame) {
@@ -907,7 +937,8 @@ RoomMesh build_room_mesh(std::span<const std::uint8_t> room_tiles,
 }
 
 SpriteBatch build_sprite_batch(std::span<const std::uint8_t> oam, bool tall, bool contact_shadows,
-                               std::span<const CharacterLocate> characters) {
+                               std::span<const CharacterLocate> characters,
+                               const RoomMesh* terrain) {
     SpriteBatch batch;
     if (oam.size() < 160) {
         lucent::error("world", "OAM is {} bytes, expected 160 — no sprites built", oam.size());
@@ -1000,6 +1031,7 @@ SpriteBatch build_sprite_batch(std::span<const std::uint8_t> oam, bool tall, boo
         const float anchor_px = (min_x + max_x) * 0.5f;
         const float wx = anchor_px / 16.0f;
         const float wz = max_y / 16.0f;
+        const float wy = terrain ? terrain->walk_height_at(wx, wz) : 0.0f;
         ++batch.characters;
 
         if (id == player_group) {
@@ -1033,7 +1065,7 @@ SpriteBatch build_sprite_batch(std::span<const std::uint8_t> oam, bool tall, boo
             // Sized to the character rather than fixed, so a big enemy does not get a small
             // creature's shadow. Marked by a negative palette.
             const float rx = std::max(0.18f, (max_x - min_x) / 16.0f * 0.32f);
-            const float rz = rx * 0.62f, y = 0.02f;
+            const float rz = rx * 0.62f, y = wy + 0.02f;
             const SpriteVertex q[4] = {{wx - rx, y, wz - rz, 0.0f, 0.0f, 0.0f, 0.0f, -1.0f},
                                        {wx + rx, y, wz - rz, 1.0f, 0.0f, 0.0f, 0.0f, -1.0f},
                                        {wx + rx, y, wz + rz, 1.0f, 1.0f, 0.0f, 0.0f, -1.0f},
@@ -1081,10 +1113,10 @@ SpriteBatch build_sprite_batch(std::span<const std::uint8_t> oam, bool tall, boo
                 // its camera-space offset, so the shader turns the whole character into one
                 // camera-facing picture standing on the floor.
                 const SpriteVertex quad[4] = {
-                    {wx, 0.0f, wz, u0, v1, x_lo, y_lo, palette},
-                    {wx, 0.0f, wz, u1, v1, x_hi, y_lo, palette},
-                    {wx, 0.0f, wz, u1, v0, x_hi, y_hi, palette},
-                    {wx, 0.0f, wz, u0, v0, x_lo, y_hi, palette},
+                    {wx, wy, wz, u0, v1, x_lo, y_lo, palette},
+                    {wx, wy, wz, u1, v1, x_hi, y_lo, palette},
+                    {wx, wy, wz, u1, v0, x_hi, y_hi, palette},
+                    {wx, wy, wz, u0, v0, x_lo, y_hi, palette},
                 };
                 for (const int c : {0, 1, 2, 0, 2, 3}) batch.vertices.push_back(quad[c]);
                 ++batch.quads;
