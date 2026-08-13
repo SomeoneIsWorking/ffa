@@ -1,0 +1,32 @@
+# Diagonal staircase — indoor metatile $11 and town metatile $4d.
+#
+# These are the same 16x16 picture in their respective tilesets: repeating tread columns under a
+# diagonal top edge. The pixel colours describe the lit and shaded faces of a stair, not islands of
+# object over a floor, so `raise=` produces a comb. This is a hand-woven profile: eight two-pixel
+# treads rise from left to right, each two voxels above the last.
+#
+# The top tread is 15 voxels rather than 16 because compact grids deliberately use one hexadecimal
+# digit per height. It is still just under one cell tall, safely below the surrounding wall while
+# keeping every tread visible at the diorama's normal pitch. The surface colour comes from the
+# tile live through paint=tile; no extracted art lives in this committed plan.
+#
+# Then: python3 tools/vox/weave.py data/diorama/voxels/src/stairs_diagonal.vxt
+#       shapes: 02,03,04,05,06 $11 and 0e,0f $4d
+
+heights
+  22446688aacceeff
+  22446688aacceeff
+  22446688aacceeff
+  22446688aacceeff
+  22446688aacceeff
+  22446688aacceeff
+  22446688aacceeff
+  22446688aacceeff
+  22446688aacceeff
+  22446688aacceeff
+  22446688aacceeff
+  22446688aacceeff
+  22446688aacceeff
+  22446688aacceeff
+  22446688aacceeff
+  22446688aacceeff

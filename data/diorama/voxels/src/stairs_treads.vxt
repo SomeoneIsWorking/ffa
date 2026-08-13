@@ -1,0 +1,35 @@
+# Town staircase — metatile $03 on maps $0e/$0f.
+#
+# The game draws six horizontal treads: pairs of rows alternate between the floor-colour and the
+# darker riser. A flat tile preserves that picture but loses the thing it depicts when viewed from
+# the diorama camera. A voxel extrusion would turn every pixel into an unrelated pillar. This
+# heightfield gives every two-pixel tread one discrete rise instead: steps, not a ramp.
+#
+# The first row is the BACK of the object. It is the top tread; each two-pixel band toward the
+# camera drops two voxels. The lowest two rows stay two voxels above the floor so the lowest tread
+# has a visible front edge instead of dissolving into the ground. The 12-voxel top is below a wall
+# but high enough for six actual risers to read at the room camera's pitch.
+#
+# Colour is supplied by paint=tile at placement time, from the town's live tile artwork. This plan
+# therefore commits only the vertical judgement, not extracted game pixels.
+#
+# Then: python3 tools/vox/weave.py data/diorama/voxels/src/stairs_treads.vxt
+#       shapes: 0e,0f $03 model model=stairs_treads floor=$00
+
+heights
+  cccccccccccccccc
+  cccccccccccccccc
+  aaaaaaaaaaaaaaaa
+  aaaaaaaaaaaaaaaa
+  8888888888888888
+  8888888888888888
+  6666666666666666
+  6666666666666666
+  4444444444444444
+  4444444444444444
+  2222222222222222
+  2222222222222222
+  2222222222222222
+  2222222222222222
+  2222222222222222
+  2222222222222222

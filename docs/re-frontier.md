@@ -1176,9 +1176,9 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
   tagged centre and horizontal offset, verified in map $03 room (0,0) at yaw 0 and 90; no room-mesh
   rebuild is needed when the camera rotates. There is no ceiling and no world beyond the room, so
   first person sees the void above the walls.
-  Staircases are drawn flat on purpose (indoor $11, town $03/$4d): a voxel would extrude the treads
-  and invent geometry, so real steps would need a woven model. The camera modes are presentation, not
-  RE.
+  The three staircase indices now use two hand-woven, tile-surfaced heightfields rather than a voxel
+  extrusion: indoor $11/town $4d share diagonal treads, and town $03 has horizontal treads. Both
+  were rendered in their source rooms before acceptance. The camera modes are presentation, not RE.
 - notes: 
 
 
@@ -1399,7 +1399,6 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
   WHEN TO ACTUALLY DO IT: not yet, and not for the number. Translating 59,531 lines as an end in itself finishes in a state that behaves exactly like what already ships. The one thing it buys is THE ABILITY TO CHANGE THE SIMULATION AT ALL — today the port is read-only behind the glass, because the only mutation seam that exists is the one C023 killed. Start translating when a specific gameplay-touching feature demands it, not before. The preconditions stay good in the meantime: 256 KiB of SM83, four banks pure data, 1,692 unidentified lines, byte-identical rebuild.
 
   INFERENCE BOUNDARY: that recorded-rLY injection is a COMPLETE interface rests entirely on C026's enumeration. If C026 falls, Gate A's interface is incomplete and this decision inherits the wound.
-
 
 
 
