@@ -224,8 +224,8 @@
 00,01 $36 model model=bush floor=$00    # undergrowth — hand-woven dome, voxels/src/bush.vxt
 00,01 $4f model model=barrels floor=$00 # two barrels — hand-woven, voxels/src/barrels.vxt
 00,01 $5b flat                          # WATER — ripples, not growth; it was standing up
-00,01 $5d voxel h=0.90 raise=0,1,2,3    # palisade
-00,01 $5e voxel h=0.90 raise=0,1,2,3    # boarding
+00,01 $5d model model=fence floor=$00   # palisade — hand-woven posts and rails
+00,01 $5e model model=fence floor=$00   # boarding — hand-woven posts and rails
 00,01 $64 model model=cliff             # cliff face with a grass fringe — NOT a canopy
 00,01 $7c flat                          # plain grass with a few tufts — it was standing up
 
@@ -572,7 +572,7 @@
 00,01 $3d model model=bush floor=$00                # the other half of the same scrub pair — see $3e
 00,01 $44 voxel h=1.15 raise=0,1,2,3                # no ground colour in the cell; 3 room(s) agree (16 cells)
 00,01 $5a voxel h=1.15 raise=0,1,2,3                # no ground colour in the cell; 2 room(s) agree (16 cells)
-00,01 $0f voxel h=0.90 raise=0,1,2,3                # plank fencing, green — same height as $0d/$0e
+00,01 $0f model model=fence floor=$00                # plank fencing — hand-woven posts and rails
 00,01 $67 voxel h=1.15 raise=0,1,2,3                # no ground colour in the cell; 1 room(s) agree (3 cells)
 00,01 $1c model model=cliff                         # bare rock face
 00,01 $73 voxel h=1.15 raise=1,2,3                  # floor showing through stays flat; 1 room(s) agree (2 cells)
@@ -632,10 +632,8 @@
 08,09,0a,0b,0c,0d $03 voxel h=1.15 raise=0,1,2,3   # DITHER, the other half of the pair — see $14
 # outdoor
 00,01 $2f voxel h=1.15 raise=0,1,2,3                # stone structure; the light index is mortar, not floor
-00,01 $0e voxel h=0.90 raise=0,1,2,3                # plank fencing — a solid barrier, not planks on a
-                                                    # floor. Matches $5d/$5e, the same picture. Raising
-                                                    # all but index 0 dropped the lit plank faces out.
-00,01 $0d voxel h=0.90 raise=0,1,2,3                # plank fencing — see $0e
+00,01 $0e model model=fence floor=$00                # plank fencing — hand-woven posts and rails
+00,01 $0d model model=fence floor=$00                # plank fencing — hand-woven posts and rails
 00,01 $1f voxel h=1.15 raise=1,2,3                  # 2/3 rooms agree, the rest cost 0% (22 cells)
 # outdoor-b
 0e,0f $6d voxel h=1.15 raise=1,2                    # 2/3 rooms agree, the rest cost 0% (39 cells)
