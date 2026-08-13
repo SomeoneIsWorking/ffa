@@ -49,8 +49,12 @@ key, no model. Verified on map $0e (1,5).
 `$5c` was investigated first as the candidate roof texture and is NOT one: it has wall
 passability (`attr_a=$00 attr_b=$04`, the same as `$70`) and tiles into large contiguous blocks —
 198 of its 311 cells have another `$5c` both north and south. It is a big structure's own roof
-SURFACE, which is why map $0e (4,2) is a whole room of it, and its current authoring was already
-right.
+SURFACE, which is why map $0e (4,2) is a whole room of it.
+
+2026-08-13 correction: the old generic `voxel h=... raise=...` treatment was not right visually.
+In the DX room it made a wide, striped vertical mass from a top-down awning picture. `$5c` is now
+vanilla-flat until a particular roof has its own hand-authored model; a generic extrusion is not a
+valid substitute for that model.
 
 ## What is left, and it IS a judgement
 

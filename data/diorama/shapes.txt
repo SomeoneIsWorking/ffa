@@ -458,7 +458,7 @@
                                                      # map $03 (2,2) has six with ground on all sides.
 08,09,0a,0b,0c,0d $4f model model=crystal floor=$00  # rock spire cluster — hand-woven, voxels/src/crystal.vxt
 0e,0f $28 voxel h=1.15 raise=0,1,2,3     # the barred gate — greys throughout, no grass in the cell
-0e,0f $5c voxel h=1.15 raise=0,1,2,3     # banded roof/awning, tan over greys, no ground colour
+0e,0f $5c flat                            # roof/awning is a top-down surface; its sides are not in the DX art
 
 # ── caves: the tiles whose answer is the SAME in every room that holds them ────────────────────
 # tools/extract/tile_look.py --tileset caves --brief. Each of these was checked in ALL the rooms
@@ -582,13 +582,13 @@
 0e,0f $73 voxel h=1.15 raise=1,2,3                  # no ground colour in the cell; 2 room(s) agree (14 cells)
 0e,0f $74 voxel h=1.15 raise=1,2,3                  # no ground colour in the cell; 2 room(s) agree (14 cells)
 0e,0f $14 voxel h=1.15 raise=1,2,3                  # no ground colour in the cell; 6 room(s) agree (8 cells)
-0e,0f $26 voxel h=1.15 raise=1,2,3                  # floor showing through stays flat; 2 room(s) agree (8 cells)
+0e,0f $26 flat                                       # vanilla gate/trim surface; no hand-authored 3D form yet
 0e,0f $47 voxel h=1.15 raise=1                      # floor showing through stays flat; 1 room(s) agree (8 cells)
 0e,0f $69 voxel h=1.15 raise=1,2,3                  # floor showing through stays flat; 1 room(s) agree (6 cells)
 0e,0f $01 voxel h=1.15 raise=1,2,3                  # floor showing through stays flat; 2 room(s) agree (5 cells)
 0e,0f $0a voxel h=1.15 raise=1,2,3                  # floor showing through stays flat; 3 room(s) agree (4 cells)
 0e,0f $3c voxel h=1.15 raise=0,1,2,3                # no ground colour in the cell; 2 room(s) agree (3 cells)
-0e,0f $66 voxel h=1.15 raise=1,2,3                  # floor showing through stays flat; 1 room(s) agree (3 cells)
+0e,0f $66 flat                                       # vanilla gate/trim surface; no hand-authored 3D form yet
 # title
 07 $29 voxel h=1.15 raise=2,3                       # floor showing through stays flat; 3 room(s) agree (4 cells)
 07 $2a voxel h=1.15 raise=2,3                       # floor showing through stays flat; 2 room(s) agree (2 cells)
@@ -766,7 +766,7 @@
 0e,0f $7b flat                            # rows of crops
 0e,0f $34 flat                            # dark hollow in the ground, walkable
 0e,0f $2b flat                            # grey paving
-0e,0f $03 model model=stairs_treads floor=$00 surface=walk  # six real, horizontal treads
+0e,0f $03 model model=stairs_treads floor=$00 paint=own surface=walk  # hand-authored olive stone treads
 0e,0f $5d flat                            # sparse ground decoration
 0e,0f $7e flat                            # banded surface, as $13
 0e,0f $4e flat                            # framed floor panel
