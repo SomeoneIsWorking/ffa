@@ -102,8 +102,8 @@
 # ── map $03 — the house interiors ───────────────────────────────────────────────────────────────
 # Palette 0 throughout: index 0 is #efffdb (the floor), 3 is #171915. Furniture raises 1,2,3 and
 # leaves 0 flat, so each object stands on the floor tile it is drawn over.
-02,03,04,05,06 $06 voxel h=1.15 raise=0,1,2,3   # top-left corner
-02,03,04,05,06 $28 voxel h=1.15 raise=0,1,2,3   # top wall
+02,03,04,05,06 $06 upright                       # top-left wall corner — vanilla artwork, camera-facing
+02,03,04,05,06 $28 upright                       # top wall — vanilla artwork, camera-facing
 02,03,04,05,06 $00 flat                         # tiled floor
 02,03,04,05,06 $38 flat                         # the mat the bed stands on — walkable, so it stays on the ground
 # The bed. Its head blocks the player and its foot does not, so the ROM splits one piece of
