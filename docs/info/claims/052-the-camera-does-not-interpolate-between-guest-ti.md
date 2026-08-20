@@ -5,6 +5,8 @@ status: holds
 created: 2026-08-12
 tags: render,interpolation,camera
 depends: src/render/camera_rig.cpp#CameraRig::solve
+reconfirmed: 2026-08-20
+verified_at: 2026-08-20 23:05:37
 ---
 
 ## Claim
@@ -18,3 +20,7 @@ src/render/camera_rig.cpp:20-24: approach(from,to,dt,tau) returns from + (to-fro
 ## What would falsify it
 
 a prev/cur pair appearing in camera_rig.cpp, i.e. the camera being rewritten to true interpolation; or a measurement showing the damped player sprite stays within a guest pixel of the guest coordinate at the game's top speed, which would make the desync objection academic rather than real
+
+## Re-confirmed 2026-08-20
+
+2026-08-20: CameraRig::solve still owns only sx_/sz_/syaw_ current state and applies approach/approach_angle; no prev/cur sample pair exists. Render tests and full Clang verifier pass.

@@ -13,6 +13,6 @@ void push_standing_art(std::vector<Vertex>& out, const float base[3], const floa
                        bool camera_facing = false);
 
 void apply_manual_levels(RoomMesh& mesh);
-void append_manual_edges(RoomMesh& mesh, std::span<const CellArt> art, float shade);
+void append_manual_scene_finishes(RoomMesh& mesh, std::span<const CellArt> art, float shade);
 
 } // namespace ffa::world

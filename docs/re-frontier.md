@@ -77,6 +77,7 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 
 
 
+
 ## foundation
 
 ### rom-provision — Identify and provision the base ROM + DX patch
@@ -112,6 +113,7 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 
 
 
+
 ### disasm-gate — Prove the disassembly describes exactly this ROM
 - status: re-verified
 - deps: rom-provision
@@ -119,6 +121,9 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 - where: scripts/build-rom.sh
 - gap: 
 - notes: 
+
+
+
 
 
 
@@ -231,6 +236,7 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 
 
 
+
 ### ppu-timing — Timing-only PPU (LY/STAT/VBlank) + reference rasteriser
 - status: re-partial
 - deps: sm83-core
@@ -311,6 +317,7 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 
 
 
+
 ### timing-surface — Enumerate every way cycle count can leak into game state
 - status: re-verified
 - deps: disasm-gate
@@ -318,6 +325,9 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 - where: third_party/FFA-Disassembly/src/bank00.asm
 - gap: 
 - notes: This bounds the override problem instead of leaving it as folklore. The rLY sites are one-shot deadlines that TRUNCATE work, so a routine that finishes early changes how much the frame gets done — that is the leak. The rSTAT sites are busy-waits that absorb timing differences rather than transmitting them. Claim C023 and issue #35 attribute the observed divergence to processBackgroundRenderRequests, but the two symbols issue #35 cites as first divergences belong to the MainLoop catch-up loop and to vblankGraphicsVRAMCopy; PBRR touches neither and is gated on wVBlankDone==1 exactly, so during catch-up it does nothing at all. The class is right, the named cause is under-determined, and neither larger coupling is recorded there.
+
+
+
 
 
 
@@ -430,6 +440,7 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 
 
 
+
 ### write-watchpoint — Watch a guest address and report who wrote it
 - status: re-verified
 - deps: symbol-table
@@ -437,6 +448,9 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 - where: src/probe/ (alongside trace_points.cpp); SameBoy exposes GB_set_write_memory_callback in third_party/SameBoy/Core/memory.h
 - gap: 
 - notes: Read-only in the same sense as trace_points: a write callback observes, it does not alter the guest. Keep it in src/probe/, which is the directory's rule.
+
+
+
 
 
 
@@ -562,6 +576,7 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 
 
 
+
 ### gfx-extract — Decode tilesets, sprite sheets, metasprite tables
 - status: re-verified
 - deps: disasm-gate
@@ -595,6 +610,7 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 
 
 
+
 ### dx-palettes — Locate and decode the GBC palette tables in the DX image
 - status: re-verified
 - deps: rom-provision
@@ -602,6 +618,7 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 - where: src/core/ips.cpp, src/gb/machine.cpp (Model::kCgb), src/main.cpp --dx --dump-palettes
 - gap: Palettes are captured per SCENE. Turning them into per-METATILE colour is the dx-attributes step, which has transcribed the whole chain from room coordinates to a cell's palette and reproduces 320/320 room cells from the ROM; only the $DA00 tile-class table is still read live.
 - notes: Real RE work on the patched image, not a lookup. Do not fabricate colours pending it.
+
 
 
 
@@ -688,6 +705,7 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 
 
 
+
 ### template-maps — Decode template-encoded room data (9 of 16 maps)
 - status: re-verified
 - deps: map-extract
@@ -697,6 +715,7 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 - where: tools/extract/ffa_rom.py decode_template_room
 - gap: 
 - notes: The door-value base was pinned only by disassembling bank00:255d: PUSH DE/PUSH HL then POP DE/POP HL SWAPS them, so DE becomes the map table pointer and +2 lands on room_addr+6. The decompiled C left this ambiguous; the raw instructions settled it.
+
 
 
 
@@ -822,6 +841,7 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
   captures (168 on an 8000-frame explore run) as pairing failures rather than as evidence. Do not
   trust a per-mode figure from a build without that guard.
 - notes: Type histograms: outdoor {0:1, 2:1, 4:60, 5:35, 6:2, 7:29}; indoor {0:34, 1:8, 3:1, 4:24, 5:39, 7:2}; caves {0:47, 1:1, 4:11, 5:59, 7:5}. Note the DX patch EDITS metatile tables (bank 08), so collision analysis must use the BASE ROM, not DX rooms.
+
 
 
 
@@ -995,6 +1015,9 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 
 
 
+
+
+
 ## game
 
 ### state-view — Read player/entities/room from WRAM by symbol
@@ -1030,6 +1053,7 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 
 
 
+
 ### native-overrides — Symbol-keyed native override seam (the mechanism, not the routines)
 - status: re-partial
 - deps: state-view, symbol-table
@@ -1037,6 +1061,9 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 - where: src/hooks/overrides.cpp, src/gb/machine.cpp, scripts/check-overrides.sh, tests/hooks_tests.cpp
 - gap: ONE routine is done, and it is a pure arithmetic helper — no routine that matters to the port's goals (smooth movement, a continuous camera) has been touched. And `verify` proves only that a body COMPUTES the same thing: with =on the game still diverges, because the override costs 16 cycles where the routine cost hundreds and FFA's per-frame tile copying is gated on rLY (claim C023, issue #35). Nothing here is cycle-faithful, so `on` is currently only honest for overrides that are MEANT to change behaviour.
 - notes: The seam is the deliverable of this step; the ROUTINES are the reimpl-* steps.
+
+
+
 
 
 
@@ -1149,71 +1176,14 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 
 
 
+
 ### hd2d-render — SDL3 GPU diorama renderer
 - status: re-partial
 - deps: state-view, metatile-placement, gfx-extract
-- evidence: Draws a room through SDL_GPU/Vulkan with a perspective camera. Every picture the game draws is used UNMODIFIED in one of two positions — lying flat on the ground, or standing up facing the camera — with characters as camera-facing billboards from live OAM+VRAM. Nothing is extruded and no vertical face is painted. Terrain art, palette, VRAM bank and flips are read from the LIVE BG TILEMAP, because ROM metatile tile numbers index a per-map graphics set the game allocates into VRAM slots on first use (claim C020). Verified against the game's own frame for the same instant: the DX cave room (map $0d, room (0,5)) and the DMG interior (map $03, room (0,0)) render the same walls, rocks, furniture and characters in the same places. Runs LIVE IN THE WINDOW on TAB (--view diorama), rebuilt from the machine every frame, with the placement file re-read whenever it changes. Also renders offscreen with readback, so frames stay verifiable headlessly (--diorama out.png). Three CAMERAS after gen1recomp's voxel mod: room (the historical framing, the same pose every earlier render used), follow (tracks the player from behind) and first person (the player's own billboard hidden). The camera anchors to the player's OWN billboard anchor instead of converting the entity's pixel coordinates a second time — matched to a character group within 16 px by the same rule the OAM cross-check uses, and no match is REPORTED rather than substituted. Verified headlessly on both fixtures, map $03 room (0,0) on DMG and map $0d room (0,5) on DX, in all three modes and at yaw 90. Fixed on the way: a camera looking straight down built an all-NaN basis and drew a blank frame (issue #34), so --camera 90,60,10 — the documented pose for comparing the diorama with the game's own top-down picture — had never once worked. tests/render_tests.cpp checks the basis and the rig without a GPU: 39 checks, proven able to fail by mutating the code they cover. HAND-WOVEN MODELS: a `model model=NAME` placement draws a `.vox` sculpted by hand instead of the game's pixels, for objects whose shape a top-down 16x16 tile cannot state. The reader is the project's own, self-tested on a file built in memory (palette off-by-one, occupancy, and three refusals) — instrument I004, whose caveat is that reader and writer are both ours and have not been checked against MagicaVoxel itself. Map $03's stool and pots are woven and render correctly in the room's own four shades. PROCEDURAL EXTRUSION REMOVAL: the `voxel` placement, `raise=` key, mesh emission path, counters and automatic `--weave` slab seeder are gone; both legacy spellings now fail parsing. All 120 procedural placements were changed to vanilla-flat pending explicit model files. RMLUI: the live window now overlays a data-bound controls document for DX/DMG colour, camera mode/angle/tilt/distance, light, fog, contact shadows and grade; a two-frame Wayland/Vulkan run loaded the RmlUi font and document and completed normally. GRAPHICS: the four authored cliff variants now use their DX game palette material and pass the `.vxt`→`.vox` identity gate.
-- where: src/render/diorama.cpp, src/render/camera_rig.cpp, src/world/vox_model.cpp, tools/vox/weave.py, src/world/diorama_mesh.cpp, src/world/metatile_shapes.cpp, src/app/control_panel.cpp, src/app/rml_renderer.cpp, data/ui/, data/diorama/voxels/, tests/render_tests.cpp, tests/world_tests.cpp
-- gap: AUTHORING IS DONE FOR THE PLAYABLE WORLD — 85440 of 85440 cells, all fifteen walkable maps at
-  100.0% (tools/extract/world_census.py, 2026-08-12). This field has said 'only maps $03 and $0d are
-  placed' for most of the project's life. The only remainder is map $07, the TITLE map, which is not
-  a place the player stands (claim C055), at 48.5%.
-
-  A placement is either VANILLA (the source tile remains flat) or a HAND-WOVEN `.vox` MODEL. New
-  geometry must be authored as an explicit layered plan — never generated by extruding source pixels
-  or a `raise=` mask. `paint=tile` is only suitable where the source art truly supplies the material;
-  a model may instead own its deliberately authored palette.
-
-  HOW IT WAS DONE, because the method matters more than the number: the world was read out of the DX
-  image rather than walked (claim C053 — 1100 rooms, 88000 cells, no emulator), authoring was keyed
-  by TILESET rather than by map (C054/C055 — five tables, not sixteen), the classes the ROM settles
-  outright were applied mechanically, and the rest — which of a metatile's four colour indices are
-  the object and which are the floor — was decided by looking at each picture in the palette of a
-  room that contains it. Four attempts to derive that mask are dead and recorded in issue #49.
-
-  THE REMAINING GAPS ARE NO LONGER ABOUT COVERAGE. A model cell lays its own metatile flat as its
-  floor (floor=$xx is the workaround). There is deliberately no per-character replacement or scale
-  table: the live OAM+VRAM picture remains authoritative, and the runtime metasprite pointer is a
-  pose pointer rewritten for walking and attacks, not a stable actor identity. The genuine shared
-  height case is covered: an explicit `surface=walk` on a woven model samples its occupied voxel
-  columns at the OAM-derived foot anchor and raises both billboard and shadow. It is visual only;
-  ROM collision remains authoritative, and furniture cannot become a floor without the explicit
-  authoring key. `face=camera` uprights now turn in the terrain shader from their
-  tagged centre and horizontal offset, verified in map $03 room (0,0) at yaw 0 and 90; no room-mesh
-  rebuild is needed when the camera rotates. There is no ceiling and no world beyond the room, so
-  first person sees the void above the walls.
-  The three staircase indices now use two hand-woven heightfields rather than a voxel extrusion:
-  indoor $11/town $4d share diagonal treads, and town $03 has horizontal treads with an authored
-  moss, stone, and riser palette because its DX source is black. Both were rendered in their source
-  rooms before acceptance. The new surface sampler is unit-tested on
-  both classes (an opted-in model raises its sprite; ordinary ground remains zero). The camera modes
-  are presentation, not RE; first person is intentionally out of scope.
+- evidence: The SDL3 GPU renderer draws exact room scenes from live BG/OAM artwork. Shipping form comes only from data/diorama/rooms/MM-XX-YY.scene and separately named hand-woven .vox files; the former map-wide classifier and generated raise/extrusion path are absent. Map $00 rooms (5,6) and (10,9) have been rendered headlessly at yaw 0 and 30: the cliff uses explicit terrace levels/faces, and the castle uses manually partitioned rock, tower and keep planes with named depth returns. Escape toggles RmlUi; selected diorama view persists across game states.
+- where: src/render/diorama.cpp, src/render/camera_rig.cpp, src/world/diorama_mesh.cpp, src/world/room_scenes.cpp, src/world/room_scene_geometry.cpp, src/world/vox_model.cpp, data/diorama/rooms/, data/diorama/voxels/, src/app/control_panel.cpp, src/app/window.cpp, tests/render_tests.cpp, tests/world_tests.cpp, tests/room_scene_geometry_tests.cpp
+- gap: The old 85440/85440 authoring figure measured the retired map/metatile classifier and is not shipping coverage. Exact manual coverage is currently 2 of 1100 rooms and 85 of 88000 cells; every other cell honestly remains flat. The two authored rooms are improved but not final: castle battlement silhouettes and further room-by-room graphics still need manual work. No procedural propagation may be used to close that gap.
 - notes: 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 ### entity-interpolation — Interpolate entity poses between guest ticks (the smooth-movement want)
 - status: skip-by-design
@@ -1244,6 +1214,9 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 
 
 
+
+
+
 ## audio
 
 ### audio — GB APU synthesis from ROM channel programs
@@ -1253,6 +1226,9 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 - where: 
 - gap: 
 - notes: 
+
+
+
 
 
 
@@ -1389,6 +1365,7 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 
 
 
+
 ### reimpl-tick — Whole-tick migration boundary: decide and record where the port takes over
 - status: authored
 - deps: timing-surface, reimpl-tile-collision
@@ -1408,10 +1385,3 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
   WHEN TO ACTUALLY DO IT: not yet, and not for the number. Translating 59,531 lines as an end in itself finishes in a state that behaves exactly like what already ships. The one thing it buys is THE ABILITY TO CHANGE THE SIMULATION AT ALL — today the port is read-only behind the glass, because the only mutation seam that exists is the one C023 killed. Start translating when a specific gameplay-touching feature demands it, not before. The preconditions stay good in the meantime: 256 KiB of SM83, four banks pure data, 1,692 unidentified lines, byte-identical rebuild.
 
   INFERENCE BOUNDARY: that recorded-rLY injection is a COMPLETE interface rests entirely on C026's enumeration. If C026 falls, Gate A's interface is incomplete and this decision inherits the wound.
-
-
-
-
-
-
-

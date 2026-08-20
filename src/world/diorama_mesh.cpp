@@ -714,7 +714,7 @@ RoomMesh build_room_mesh(std::span<const std::uint8_t> room_tiles, std::span<con
         }
     }
 
-    append_manual_edges(mesh, art, kStandingShade);
+    append_manual_scene_finishes(mesh, art, kStandingShade);
 
     int authored = 0;
     for (const auto& c : mesh.cells)

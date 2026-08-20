@@ -64,6 +64,8 @@ void apply_manual_levels(RoomMesh& mesh) {
     }
 }
 
+namespace {
+
 void append_manual_edges(RoomMesh& mesh, std::span<const CellArt> art, float shade) {
     if (art.size() < kRoomW * kRoomH) return;
     for (int cell_y = 0; cell_y < kRoomH; ++cell_y) {
@@ -104,6 +106,52 @@ void append_manual_edges(RoomMesh& mesh, std::span<const CellArt> art, float sha
             }
         }
     }
+}
+
+void append_manual_depth_returns(RoomMesh& mesh, std::span<const CellArt> art, float shade) {
+    if (art.size() < kRoomW * kRoomH) return;
+    std::array<bool, kRoomW * kRoomH> handled{};
+    for (int start = 0; start < kRoomW * kRoomH; ++start) {
+        const ShapeSpec& spec = mesh.cells[start].spec;
+        if (handled[start] || spec.depth_returns == ShapeSpec::kNoEdge) continue;
+
+        const int object = mesh.cells[start].object;
+        int min_x = kRoomW, max_x = -1, min_y = kRoomH, max_y = -1;
+        for (int i = 0; i < kRoomW * kRoomH; ++i) {
+            if (mesh.cells[i].object != object) continue;
+            handled[i] = true;
+            min_x      = std::min(min_x, i % kRoomW);
+            max_x      = std::max(max_x, i % kRoomW);
+            min_y      = std::min(min_y, i / kRoomW);
+            max_y      = std::max(max_y, i / kRoomW);
+        }
+        if (max_x < min_x || max_y < min_y) continue;
+
+        const int rows    = max_y - min_y + 1;
+        const float front = min_y + spec.depth * rows;
+        const float back  = min_y + spec.return_depth * rows;
+        const float up[3] = {0.0f, (spec.height > 0.0f ? spec.height : 1.0f) * rows, 0.0f};
+        const auto emit   = [&](bool east) {
+            std::vector<CellArt> strip(static_cast<std::size_t>(rows));
+            const int source_x = east ? max_x : min_x;
+            for (int row = 0; row < rows; ++row) strip[row] = art[(min_y + row) * kRoomW + source_x];
+
+            const float x         = east ? static_cast<float>(max_x + 1) : static_cast<float>(min_x);
+            const float base[3]   = {x, spec.lift, east ? front : back};
+            const float right[3]  = {0.0f, 0.0f, east ? back - front : front - back};
+            const float normal[3] = {east ? 1.0f : -1.0f, 0.0f, 0.0f};
+            push_standing_art(mesh.vertices, base, right, up, normal, strip.data(), 1, rows, shade);
+        };
+        if ((spec.depth_returns & ShapeSpec::kEastEdge) != 0) emit(true);
+        if ((spec.depth_returns & ShapeSpec::kWestEdge) != 0) emit(false);
+    }
+}
+
+} // namespace
+
+void append_manual_scene_finishes(RoomMesh& mesh, std::span<const CellArt> art, float shade) {
+    append_manual_edges(mesh, art, shade);
+    append_manual_depth_returns(mesh, art, shade);
 }
 
 } // namespace ffa::world

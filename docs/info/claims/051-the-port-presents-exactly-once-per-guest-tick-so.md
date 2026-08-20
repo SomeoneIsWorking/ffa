@@ -5,6 +5,8 @@ status: holds
 created: 2026-08-12
 tags: render,interpolation,loop
 depends: src/app/window.cpp#Window::run
+reconfirmed: 2026-08-20
+verified_at: 2026-08-20 23:05:37
 ---
 
 ## Claim
@@ -18,3 +20,7 @@ Static read of the whole interactive loop, src/app/window.cpp:177-257. It contai
 ## What would falsify it
 
 a present counter and a guest-tick counter incremented in Window::run that disagree during unpaused play, or any second presenting call site appearing in src/ — either would mean the loop is no longer 1:1 and the prerequisite has already been met
+
+## Re-confirmed 2026-08-20
+
+2026-08-20: current Window::run still has one machine.run_frame call at line 249 and one present call at line 253 in the same loop; the other run_frame sites are headless main paths and no other Window present call exists. Full verifier and four-frame launcher smoke pass.

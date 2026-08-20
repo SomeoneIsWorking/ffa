@@ -189,6 +189,10 @@ target_link_libraries(ffa_world_tests PRIVATE ffa_world)
 add_test(NAME world COMMAND ffa_world_tests)
 set_tests_properties(world PROPERTIES WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
 
+add_executable(ffa_room_scene_geometry_tests tests/room_scene_geometry_tests.cpp)
+target_link_libraries(ffa_room_scene_geometry_tests PRIVATE ffa_world)
+add_test(NAME room_scene_geometry COMMAND ffa_room_scene_geometry_tests)
+
 add_executable(ffa_hooks_tests tests/hooks_tests.cpp)
 target_link_libraries(ffa_hooks_tests PRIVATE ffa_hooks)
 add_test(NAME hooks COMMAND ffa_hooks_tests)
@@ -218,7 +222,7 @@ set(FORMATTED_SOURCES
     src/world/diorama_mesh.cpp src/world/diorama_mesh.h src/world/metatile_shapes.cpp
     src/world/metatile_shapes.h src/world/room_scene_geometry.cpp src/world/room_scene_geometry.h
     src/world/room_scenes.cpp src/world/room_scenes.h
-    src/world/vox_model.h tests/app_tests.cpp tests/world_tests.cpp)
+    src/world/vox_model.h tests/app_tests.cpp tests/room_scene_geometry_tests.cpp tests/world_tests.cpp)
 add_test(NAME format COMMAND ${CLANG_FORMAT_EXE} --dry-run --Werror ${FORMATTED_SOURCES})
 set_tests_properties(format PROPERTIES WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
 add_test(NAME structure COMMAND ${Python3_EXECUTABLE}

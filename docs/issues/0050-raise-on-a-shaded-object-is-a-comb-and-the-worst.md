@@ -164,3 +164,6 @@ the scene when `--rom-room` is in play. Verified: `--rom-room 00:0,8 --tune` now
 
 ### Note (2026-08-20)
 2026-08-20 correction: the hand-woven cliff plateau/corner family was itself a gross defect, not the resolution. Its d/e/f height field made nearly every voxel column 13-15 units tall, producing the user's massive wall blocks in map 00 room (5,6) and erasing the castle in room (10,9). All four cliff .vox/.vxt files and every live placement were removed. Shipping placement is now exact per-room/per-cell; room (5,6) uses manually listed fixed cliff-art faces, side closures, and explicit upper-tree levels, while room (10,9) uses a manually listed castle facade. C056 was falsified by these screenshots.
+
+### Note (2026-08-20)
+Follow-up after user review: map $00 room (10,9) was still one flat castle facade. The original 3x9 artwork was manually partitioned into a separate west rock face, projecting 2-column towers, and a recessed 3-column keep. Explicit return=/return-to= side planes close only the named depth gaps. Android Adventures of Mana room M0000_10_09.smdl was inspected from the external APK under scratch/ and confirms projecting towers plus a recessed keep; no extracted asset is tracked.

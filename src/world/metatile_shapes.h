@@ -77,6 +77,12 @@ struct ShapeSpec {
     // beside a tree: the tree stays a tree while its named side closure uses the room's cliff art.
     int edge_metatile = -1;
 
+    // A return joins a deliberately projecting standing group to another authored depth. Unlike
+    // `edge`, this spans the full height of the grouped artwork and exists only when both the side
+    // and destination depth are written in the room file.
+    std::uint8_t depth_returns = kNoEdge;
+    float return_depth         = -1.0f;
+
     // WHAT THIS CELL IS PART OF, and the reason placement is object-based rather than tile-based.
     //
     // A metatile is 16x16 px and almost nothing in the game is 16x16. A rock formation, a bed, a

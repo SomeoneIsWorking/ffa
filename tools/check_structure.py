@@ -9,7 +9,7 @@ import sys
 ROOT = Path(__file__).resolve().parents[1]
 LEGACY_LIMITS = {
     "src/main.cpp": 2130,
-    "src/world/diorama_mesh.cpp": 1055,
+    "src/world/diorama_mesh.cpp": 991,
     "src/render/diorama.cpp": 870,
     "src/probe/explorer.cpp": 815,
 }

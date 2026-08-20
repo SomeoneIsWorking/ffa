@@ -5,6 +5,8 @@ status: holds
 created: 2026-08-13
 tags: render,sprites,voxels
 depends: src/world/diorama_mesh.cpp#RoomMesh::walk_height_at, src/world/diorama_mesh.cpp#build_sprite_batch, tests/world_tests.cpp
+reconfirmed: 2026-08-20
+verified_at: 2026-08-20 23:05:38
 ---
 
 ## Claim
@@ -18,3 +20,7 @@ Opted-in woven model surfaces place OAM billboard feet and shadows at the model'
 ## What would falsify it
 
 a live OAM billboard or its contact shadow renders at a y different from walk_height_at() at the same OAM-derived foot anchor, or a model without surface=walk raises that sampler
+
+## Re-confirmed 2026-08-20
+
+2026-08-20: shipping build_sprite_batch still reads RoomMesh::walk_height_at at the OAM-derived anchor. tests/world_tests.cpp verifies 0.75 billboard feet, 0.77 shadow, 0.125 opted-in model surface and 0.0 unmarked surface; 11/11 CTest passes.

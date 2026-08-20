@@ -152,6 +152,8 @@ bool parse_shape_line(const std::string& raw, int line_no, int& map, int& metati
         return false;
     }
 
+    bool return_seen       = false;
+    bool return_depth_seen = false;
     std::string kv;
     while (in >> kv) {
         const auto eq = kv.find('=');
@@ -209,6 +211,16 @@ bool parse_shape_line(const std::string& raw, int line_no, int& map, int& metati
             }
             continue;
         }
+        if (key == "return") {
+            return_seen = true;
+            if (val == "east") spec.depth_returns |= ShapeSpec::kEastEdge;
+            else if (val == "west") spec.depth_returns |= ShapeSpec::kWestEdge;
+            else {
+                error = std::format("line {}: return='{}' — want east or west", line_no, val);
+                return false;
+            }
+            continue;
+        }
         // Removed seams are named here so stale authoring fails with a useful migration message.
         if (key == "art" || key == "ground") {
             error = std::format("line {}: {}= was the hand-drawn-art seam and no longer exists — "
@@ -248,9 +260,13 @@ bool parse_shape_line(const std::string& raw, int line_no, int& map, int& metati
         else if (key == "lift") target = &spec.lift;
         else if (key == "level") target = &spec.level;
         else if (key == "depth") target = &spec.depth;
+        else if (key == "return-to") {
+            target            = &spec.return_depth;
+            return_depth_seen = true;
+        }
         if (!target) {
             error = std::format("line {}: unknown key '{}' — want h, lift, level, depth, face, edge, edge-art, "
-                                "group, art, ground, model, floor, paint or surface",
+                                "return, return-to, group, art, ground, model, floor, paint or surface",
                                 line_no, key);
             return false;
         }
@@ -270,6 +286,18 @@ bool parse_shape_line(const std::string& raw, int line_no, int& map, int& metati
     }
     if (spec.depth < 0.0f || spec.depth > 1.0f) {
         error = std::format("line {}: depth={} is outside 0..1 (back to front of the object)", line_no, spec.depth);
+        return false;
+    }
+    if (return_seen != return_depth_seen) {
+        error = std::format("line {}: return= and return-to= must be authored together", line_no);
+        return false;
+    }
+    if (return_depth_seen && (spec.return_depth < 0.0f || spec.return_depth > 1.0f)) {
+        error = std::format("line {}: return-to={} is outside 0..1", line_no, spec.return_depth);
+        return false;
+    }
+    if (spec.depth_returns != ShapeSpec::kNoEdge && spec.shape != Shape::kUpright) {
+        error = std::format("line {}: return= only applies to an upright grouped picture", line_no);
         return false;
     }
     // A placement key that the placement ignores is nearly always a mistake about what the

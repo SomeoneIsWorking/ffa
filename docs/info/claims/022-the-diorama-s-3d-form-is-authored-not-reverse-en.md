@@ -6,7 +6,7 @@ created: 2026-08-07
 tags: render,design
 depends: src/world/room_scenes.cpp#RoomSceneLibrary::load, src/world/diorama_mesh.cpp#build_room_mesh
 reconfirmed: 2026-08-20
-verified_at: 2026-08-20 22:36:41
+verified_at: 2026-08-20 23:05:37
 ---
 
 ## Claim
@@ -30,3 +30,7 @@ Verified by Clang build, 10/10 CTest, ffa --selftest, and a two-frame live DX Wa
 ## Re-confirmed 2026-08-20
 
 2026-08-20: shipping SceneAssets loads exact MM-XX-YY.scene files and build_scene passes a RoomScene, never the map-wide ShapeTable. RoomSceneLibrary rejects wrong expected metatiles; build_room_mesh treats a present room scene as authoritative and leaves omitted cells flat. Tests assert both directions. Clang verifier passes 10/10 CTest plus 16/16 selftest. Map 00 rooms (5,6) and (10,9) rendered from the ROM after the change.
+
+## Re-confirmed 2026-08-20
+
+2026-08-20: exact RoomScene remains authoritative; omitted cells stay flat, all volume still requires a named .vox, and explicit cliff/castle faces plus depth returns exist only where the room file names them. No classifier, neighbour inference, flood fill or source-pixel extrusion path exists. Full Clang verifier passes 11/11 CTest plus 16/16 binary selftests.
