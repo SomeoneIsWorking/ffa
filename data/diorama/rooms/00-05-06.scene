@@ -1,9 +1,10 @@
 # Northwest cliff bend — map $00, room ($05,$06).
 #
 # This is deliberately literal. Each tree and each hand-cut shelf piece is named at its exact room
-# cell. `level=1` puts only the listed upper-terrace trees one storey above the field; there is no
+# cell. `level=1` puts only the listed upper-terrace trees one storey above the field; the authored
+# cliff plans beneath them contain the matching terrace mass. There is no
 # region fill, neighbour inference, or picture-driven extrusion. Cliff volume exists only in the
-# five named .vox files below. `paint=front` lays the original cliff pixels over those voxels and
+# seven named .vox files below. `paint=front` lays the original cliff pixels over those voxels and
 # changes colour with the live DMG/DX palette, but never creates or removes a voxel.
 
 # Upper-terrace trees.
@@ -25,20 +26,22 @@
 9,2 $37 model model=conifer floor=$00 level=1
 0,3 $37 model model=conifer floor=$00 level=1
 
-# Three separately carved two-cell ledges break the long northern shelf. They meet at the same
-# one-cell crest, but their falls and chipped lips are intentionally different.
-2,1 $51 model group=north_cliff_west model=cliff_ledge_west paint=front top=$00 h=1 floor=$00
-3,1 $51 model group=north_cliff_west model=cliff_ledge_west paint=front top=$00 h=1 floor=$00
-4,1 $51 model group=north_cliff_middle model=cliff_ledge_middle paint=front top=$00 h=1 floor=$00
-5,1 $51 model group=north_cliff_middle model=cliff_ledge_middle paint=front top=$00 h=1 floor=$00
-6,1 $51 model group=north_cliff_east model=cliff_ledge_east paint=front top=$00 h=1 floor=$00
-7,1 $51 model group=north_cliff_east model=cliff_ledge_east paint=front top=$00 h=1 floor=$00
+# Three separately carved two-by-two-cell ledges form the north plateau. Their rear halves carry
+# the upper tree line; their front halves supply the visible cliff face.
+2,1 $51 model group=north_cliff_west model=cliff_ledge_west paint=front top=$00 h=1 offset-z=-0.5 floor=$00
+3,1 $51 model group=north_cliff_west model=cliff_ledge_west paint=front top=$00 h=1 offset-z=-0.5 floor=$00
+4,1 $51 model group=north_cliff_middle model=cliff_ledge_middle paint=front top=$00 h=1 offset-z=-0.5 floor=$00
+5,1 $51 model group=north_cliff_middle model=cliff_ledge_middle paint=front top=$00 h=1 offset-z=-0.5 floor=$00
+6,1 $51 model group=north_cliff_east model=cliff_ledge_east paint=front top=$00 h=1 offset-z=-0.5 floor=$00
+7,1 $51 model group=north_cliff_east model=cliff_ledge_east paint=front top=$00 h=1 offset-z=-0.5 floor=$00
 
-# The staggered ends are individual turns, not side faces generated from adjacent heights.
-1,2 $51 model model=cliff_turn_left paint=front top=$00 h=1 offset-z=-0.5 floor=$00
-8,2 $51 model model=cliff_turn_right paint=front top=$00 h=1 offset-z=-0.5 floor=$00
-9,3 $51 model model=cliff_turn_right paint=front top=$00 h=1 offset-z=-0.5 floor=$00
-0,4 $51 model model=cliff_turn_left paint=front top=$00 h=1 offset-z=-0.5 floor=$00
+# The staggered ends are four room-specific plateau strips. Their written depths reach back under
+# every raised side tree and stop at the precise stepped cliff line; adjoining strips and the north
+# shelf meet into one land mass. None is a generic block or inferred side face.
+1,2 $51 model model=cliff_corner_west paint=front top=$00 h=1 offset-z=-1 floor=$00
+8,2 $51 model model=cliff_corner_east paint=front top=$00 h=1 offset-z=-1 floor=$00
+9,3 $51 model model=cliff_wall_east_lower paint=front top=$00 h=1 offset-z=-1.5 floor=$00
+0,4 $51 model model=cliff_wall_west_lower paint=front top=$00 h=1 offset-z=-2 floor=$00
 
 # Lower-field trees.
 9,5 $37 model model=conifer floor=$00

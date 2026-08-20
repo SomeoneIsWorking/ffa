@@ -55,7 +55,7 @@ int main() {
     {
         ffa::world::RoomSceneLibrary rooms;
         check(rooms.load("data/diorama/rooms", err), "the committed manual room scenes load");
-        check(rooms.scene_count() == 2 && rooms.placement_count() == 85,
+        check(rooms.scene_count() == 2 && rooms.placement_count() == 89,
               "both manual rooms and every explicit cell are counted");
         const auto* cliff = rooms.find(0x00, 0x05, 0x06);
         check(cliff != nullptr, "the outdoor cliff room is keyed by its exact map and room coordinates");
@@ -63,9 +63,13 @@ int main() {
         check(upper_tree && upper_tree->spec.shape == ffa::world::Shape::kModel && upper_tree->spec.level == 1.0f,
               "the northwest tree is explicitly modelled on the upper terrace");
         const auto* bend = cliff ? cliff->find(0, 4, 0x51) : nullptr;
-        check(bend && bend->spec.shape == ffa::world::Shape::kModel && bend->spec.model == "cliff_turn_left" &&
+        check(bend && bend->spec.shape == ffa::world::Shape::kModel && bend->spec.model == "cliff_wall_west_lower" &&
                   bend->spec.top_metatile == 0x00,
               "the terrace bend names its carved model and grass top explicitly");
+        const auto* castle     = rooms.find(0x00, 0x0a, 0x09);
+        const auto* tower_base = castle ? castle->find(2, 3, 0x19) : nullptr;
+        check(tower_base && tower_base->spec.model == "castle_tower" && tower_base->spec.top_metatile == 0x54,
+              "the lower tower artwork belongs to the projecting tower and names its stone cap");
         check(cliff && cliff->find(0, 0, 0x36) == nullptr,
               "a room placement refuses a cell whose expected metatile no longer matches");
         check(cliff && cliff->find(2, 2, 0x69) == nullptr,

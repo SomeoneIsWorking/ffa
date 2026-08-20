@@ -1,5 +1,6 @@
 # Map $00 room ($05,$06), middle third of the northern shelf. Its face differs from both adjacent
-# pieces deliberately; its one-voxel lip cuts differ rather than being renderer-generated noise.
+# pieces deliberately. Its two-cell depth is the actual upper ground, and its one-voxel lip cuts
+# differ rather than being renderer-generated noise.
 heights
   ffffffffffffffffffffffffffffffff
   ffffffffffffffffffffffffffffffff
@@ -15,5 +16,21 @@ heights
   ffffffffffffffffffffffffffffffff
   ffffffffffffffffffffffffffffffff
   ffffffffffffffffffffffffffffffff
+  ffffffffffffffffffffffffffffffff
+  ffffffffffffffffffffffffffffffff
+  ffffffffffffffffffffffffffffffff
+  ffffffffffffffffffffffffffffffff
+  ffffffffffffffffffffffffffffffff
+  ffffffffffffffffffffffffffffffff
+  ffffffffffffffffffffffffffffffff
+  ffffffffffffffffffffffffffffffff
+  ffffffffffffffffffffffffffffffff
+  ffffffffffffffffffffffffffffffff
+  ffffffffffffffffffffffffffffffff
+  ffffffffffffffffffffffffffffffff
+  ffffffffffffffffffffffffffffffff
+  ffffffffffffffffffffffffffffffff
+  ffffffffffffffffffffffffffffffff
+  ffffffffffffffffffffffffffffffff
+  ffffffffffffffffffffffffffffffff
   fffff.fffffffff.ffffffffff.fffff
-  ................................

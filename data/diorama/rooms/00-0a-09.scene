@@ -1,59 +1,65 @@
 # Castle exterior — map $00, room ($0a,$09).
 #
 # Every line names one cell and the metatile expected there. Nothing outside this list is promoted
-# into 3D. The west rock, tower and keep silhouettes are hand-written in their named .vox files;
-# source pixels supply only their surface through `paint=front`. The two 1.5-cell-deep chamfered
-# towers project beyond the one-cell-deep keep, whose own model includes the entrance steps. The
-# three source-art rows describe vertical facades, not three automatic ground blocks.
+# into 3D. The west cliff, tower and keep silhouettes are hand-written in their named .vox files;
+# source pixels supply only their vertical surfaces through `paint=front`, while `$54` supplies
+# their stone caps. Each two-by-four-cell tower owns its complete four-row facade and projects one
+# cell beyond the keep, whose three-cell plan explicitly reserves empty courtyard behind its steps.
 
-0,0 $41 model group=west_rock model=castle_west_rock paint=front floor=$00
-1,0 $42 model group=west_rock model=castle_west_rock paint=front floor=$00
-2,0 $09 model group=castle_left_tower model=castle_tower paint=front floor=$00
-3,0 $0a model group=castle_left_tower model=castle_tower paint=front floor=$00
-4,0 $55 model group=castle_keep model=castle_keep paint=front floor=$00
-5,0 $55 model group=castle_keep model=castle_keep paint=front floor=$00
-6,0 $55 model group=castle_keep model=castle_keep paint=front floor=$00
-7,0 $09 model group=castle_right_tower model=castle_tower paint=front floor=$00
-8,0 $0a model group=castle_right_tower model=castle_tower paint=front floor=$00
+0,0 $41 model group=west_cliff model=castle_west_cliff paint=front top=$24 floor=$24
+1,0 $42 model group=west_cliff model=castle_west_cliff paint=front top=$24 floor=$24
+2,0 $09 model group=castle_left_tower model=castle_tower paint=front top=$54 floor=$24
+3,0 $0a model group=castle_left_tower model=castle_tower paint=front top=$54 floor=$24
+4,0 $55 model group=castle_keep model=castle_keep paint=front top=$54 floor=$24
+5,0 $55 model group=castle_keep model=castle_keep paint=front top=$54 floor=$24
+6,0 $55 model group=castle_keep model=castle_keep paint=front top=$54 floor=$24
+7,0 $09 model group=castle_right_tower model=castle_tower paint=front top=$54 floor=$24
+8,0 $0a model group=castle_right_tower model=castle_tower paint=front top=$54 floor=$24
 
-0,1 $41 model group=west_rock model=castle_west_rock paint=front floor=$00
-1,1 $42 model group=west_rock model=castle_west_rock paint=front floor=$00
-2,1 $09 model group=castle_left_tower model=castle_tower paint=front floor=$00
-3,1 $0a model group=castle_left_tower model=castle_tower paint=front floor=$00
-4,1 $55 model group=castle_keep model=castle_keep paint=front floor=$00
-5,1 $55 model group=castle_keep model=castle_keep paint=front floor=$00
-6,1 $55 model group=castle_keep model=castle_keep paint=front floor=$00
-7,1 $09 model group=castle_right_tower model=castle_tower paint=front floor=$00
-8,1 $0a model group=castle_right_tower model=castle_tower paint=front floor=$00
+0,1 $41 model group=west_cliff model=castle_west_cliff paint=front top=$24 floor=$24
+1,1 $42 model group=west_cliff model=castle_west_cliff paint=front top=$24 floor=$24
+2,1 $09 model group=castle_left_tower model=castle_tower paint=front top=$54 floor=$24
+3,1 $0a model group=castle_left_tower model=castle_tower paint=front top=$54 floor=$24
+4,1 $55 model group=castle_keep model=castle_keep paint=front top=$54 floor=$24
+5,1 $55 model group=castle_keep model=castle_keep paint=front top=$54 floor=$24
+6,1 $55 model group=castle_keep model=castle_keep paint=front top=$54 floor=$24
+7,1 $09 model group=castle_right_tower model=castle_tower paint=front top=$54 floor=$24
+8,1 $0a model group=castle_right_tower model=castle_tower paint=front top=$54 floor=$24
 
-0,2 $51 model group=west_rock model=castle_west_rock paint=front floor=$00
-1,2 $52 model group=west_rock model=castle_west_rock paint=front floor=$00
-2,2 $09 model group=castle_left_tower model=castle_tower paint=front floor=$00
-3,2 $0a model group=castle_left_tower model=castle_tower paint=front floor=$00
-4,2 $54 model group=castle_keep model=castle_keep paint=front floor=$00
-5,2 $2e model group=castle_keep model=castle_keep paint=front floor=$00
-6,2 $54 model group=castle_keep model=castle_keep paint=front floor=$00
-7,2 $09 model group=castle_right_tower model=castle_tower paint=front floor=$00
-8,2 $0a model group=castle_right_tower model=castle_tower paint=front floor=$00
+0,2 $51 model group=west_cliff model=castle_west_cliff paint=front top=$24 floor=$24
+1,2 $52 model group=west_cliff model=castle_west_cliff paint=front top=$24 floor=$24
+2,2 $09 model group=castle_left_tower model=castle_tower paint=front top=$54 floor=$24
+3,2 $0a model group=castle_left_tower model=castle_tower paint=front top=$54 floor=$24
+4,2 $54 model group=castle_keep model=castle_keep paint=front top=$54 floor=$24
+5,2 $2e model group=castle_keep model=castle_keep paint=front top=$54 floor=$24
+6,2 $54 model group=castle_keep model=castle_keep paint=front top=$54 floor=$24
+7,2 $09 model group=castle_right_tower model=castle_tower paint=front top=$54 floor=$24
+8,2 $0a model group=castle_right_tower model=castle_tower paint=front top=$54 floor=$24
 
-9,0 $37 model model=conifer floor=$00
-9,1 $37 model model=conifer floor=$00
-9,2 $37 model model=conifer floor=$00
-0,3 $37 model model=conifer floor=$00
-9,3 $37 model model=conifer floor=$00
-0,4 $37 model model=conifer floor=$00
-9,4 $37 model model=conifer floor=$00
-0,5 $37 model model=conifer floor=$00
-9,5 $37 model model=conifer floor=$00
-0,6 $37 model model=conifer floor=$00
-1,6 $37 model model=conifer floor=$00
-0,7 $37 model model=conifer floor=$00
-1,7 $37 model model=conifer floor=$00
-2,7 $37 model model=conifer floor=$00
-3,7 $37 model model=conifer floor=$00
-4,7 $37 model model=conifer floor=$00
-5,7 $37 model model=conifer floor=$00
-6,7 $37 model model=conifer floor=$00
-7,7 $37 model model=conifer floor=$00
-8,7 $37 model model=conifer floor=$00
-9,7 $37 model model=conifer floor=$00
+# The fourth facade row is the front half of each tower, not two loose objects on the courtyard.
+2,3 $19 model group=castle_left_tower model=castle_tower paint=front top=$54 floor=$24
+3,3 $1a model group=castle_left_tower model=castle_tower paint=front top=$54 floor=$24
+7,3 $19 model group=castle_right_tower model=castle_tower paint=front top=$54 floor=$24
+8,3 $1a model group=castle_right_tower model=castle_tower paint=front top=$54 floor=$24
+
+9,0 $37 model model=conifer floor=$24
+9,1 $37 model model=conifer floor=$24
+9,2 $37 model model=conifer floor=$24
+0,3 $37 model model=conifer floor=$24
+9,3 $37 model model=conifer floor=$24
+0,4 $37 model model=conifer floor=$24
+9,4 $37 model model=conifer floor=$24
+0,5 $37 model model=conifer floor=$24
+9,5 $37 model model=conifer floor=$24
+0,6 $37 model model=conifer floor=$24
+1,6 $37 model model=conifer floor=$24
+0,7 $37 model model=conifer floor=$24
+1,7 $37 model model=conifer floor=$24
+2,7 $37 model model=conifer floor=$24
+3,7 $37 model model=conifer floor=$24
+4,7 $37 model model=conifer floor=$24
+5,7 $37 model model=conifer floor=$24
+6,7 $37 model model=conifer floor=$24
+7,7 $37 model model=conifer floor=$24
+8,7 $37 model model=conifer floor=$24
+9,7 $37 model model=conifer floor=$24

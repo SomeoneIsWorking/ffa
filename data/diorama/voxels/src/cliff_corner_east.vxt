@@ -1,5 +1,5 @@
-# A two-cell-deep shelf turn for the west-hand bends in room ($05,$06). Its rear half supports the
-# raised tree cell; its front half supplies the visible cliff. The lip is explicit, not inferred.
+# Map $00 room ($05,$06), the independently authored east shoulder. It carries the x=8 trees
+# from the rear edge to their visible bend and meets the north shelf without renderer mirroring.
 heights
   ffffffffffffffff
   ffffffffffffffff
@@ -31,5 +31,21 @@ heights
   ffffffffffffffff
   ffffffffffffffff
   ffffffffffffffff
-  ffffffffffff.fff
-  ................
+  ffffffffffffffff
+  ffffffffffffffff
+  ffffffffffffffff
+  ffffffffffffffff
+  ffffffffffffffff
+  ffffffffffffffff
+  ffffffffffffffff
+  ffffffffffffffff
+  ffffffffffffffff
+  ffffffffffffffff
+  ffffffffffffffff
+  ffffffffffffffff
+  ffffffffffffffff
+  ffffffffffffffff
+  ffffffffffffffff
+  ffffffffffffffff
+  ffffffffffffffff
+  ffffffff.fffffff
