@@ -62,6 +62,10 @@ int main() {
         const auto* upper_tree = cliff ? cliff->find(0, 0, 0x37) : nullptr;
         check(upper_tree && upper_tree->spec.shape == ffa::world::Shape::kModel && upper_tree->spec.level == 1.0f,
               "the northwest tree is explicitly modelled on the upper terrace");
+        const auto* bend_tree = cliff ? cliff->find(0, 3, 0x37) : nullptr;
+        check(bend_tree && bend_tree->spec.edge_metatile == 0x51 &&
+                  (bend_tree->spec.extra_edges & ffa::world::ShapeSpec::kEastEdge) != 0,
+              "the terrace bend explicitly names its cliff-art side closure");
         check(cliff && cliff->find(0, 0, 0x36) == nullptr,
               "a room placement refuses a cell whose expected metatile no longer matches");
         check(cliff && cliff->find(2, 2, 0x69) == nullptr,
@@ -123,10 +127,10 @@ int main() {
         check(spec.facing == Facing::kXPlus, "face=x+ is read");
         check(spec.group == "rock", "the group is read");
         check(spec.note == "boulder", "the authoring note is kept, not discarded");
-        check(parse_shape_line("00 $51 upright face=z+ edge=east level=1", 2, map, mt, spec, error) &&
-                  spec.facing == Facing::kZPlus && spec.level == 1.0f && (spec.extra_edges & ShapeSpec::kEastEdge) != 0,
+        check(parse_shape_line("00 $51 upright face=z+ edge=east edge-art=$51 level=1", 2, map, mt, spec, error) &&
+                  spec.facing == Facing::kZPlus && spec.level == 1.0f && spec.edge_metatile == 0x51 &&
+                  (spec.extra_edges & ShapeSpec::kEastEdge) != 0,
               "a fixed cliff front, explicit side closure and exact ground level parse together");
-
         check(parse_shape_line("* $52 flat", 2, map, mt, spec, error) && map == -1, "'*' means every map");
         check(parse_shape_line("  # just a comment", 3, map, mt, spec, error) && mt == -1,
               "a comment line yields no entry and is not an error");

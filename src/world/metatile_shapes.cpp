@@ -177,13 +177,14 @@ bool parse_shape_line(const std::string& raw, int line_no, int& map, int& metati
             }
             continue;
         }
-        if (key == "floor") {
+        if (key == "floor" || key == "edge-art") {
             int mt = 0;
             if (!parse_hex(val, mt) || mt < 0 || mt > 0xFF) {
-                error = std::format("line {}: floor='{}' — want a metatile index like floor=$00", line_no, val);
+                error = std::format("line {}: {}='{}' — want a metatile index like ${:02x}", line_no, key, val, 0);
                 return false;
             }
-            spec.floor_metatile = mt;
+            if (key == "floor") spec.floor_metatile = mt;
+            else spec.edge_metatile = mt;
             continue;
         }
         if (key == "face") {
@@ -248,8 +249,8 @@ bool parse_shape_line(const std::string& raw, int line_no, int& map, int& metati
         else if (key == "level") target = &spec.level;
         else if (key == "depth") target = &spec.depth;
         if (!target) {
-            error = std::format("line {}: unknown key '{}' — want h, lift, level, depth, face, edge, group, art, "
-                                "ground, model, floor, paint or surface",
+            error = std::format("line {}: unknown key '{}' — want h, lift, level, depth, face, edge, edge-art, "
+                                "group, art, ground, model, floor, paint or surface",
                                 line_no, key);
             return false;
         }

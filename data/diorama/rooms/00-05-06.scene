@@ -2,7 +2,8 @@
 #
 # This is deliberately literal. Each tree and each cliff face is named at its exact room cell.
 # `level=1` puts only the explicitly listed upper-terrace cells one storey above the field; there
-# is no region fill or inference from the neighbouring cliff artwork.
+# is no region fill or inference from the neighbouring cliff artwork. `edge-art=$51` on the bend's
+# tree names the cliff artwork for that one side closure; it is not derived from either neighbour.
 
 # Upper-terrace trees.
 0,0 $37 model model=conifer floor=$00 level=1
@@ -21,7 +22,7 @@
 9,1 $37 model model=conifer floor=$00 level=1
 0,2 $37 model model=conifer floor=$00 level=1
 9,2 $37 model model=conifer floor=$00 level=1
-0,3 $37 model model=conifer floor=$00 level=1
+0,3 $37 model model=conifer floor=$00 level=1 edge=east edge-art=$51
 
 # The cliff is painted source artwork standing at the terrace boundary, never a solid block.
 2,1 $51 upright group=north_cliff face=z+ depth=1 floor=$00 level=1

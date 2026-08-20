@@ -2,6 +2,8 @@
 
 #include <algorithm>
 
+#include "lucent/log.h"
+
 namespace ffa::world {
 namespace {
 
@@ -69,19 +71,36 @@ void append_manual_edges(RoomMesh& mesh, std::span<const CellArt> art, float sha
             const int index       = cell_y * kRoomW + cell_x;
             const ShapeSpec& spec = mesh.cells[index].spec;
             if (spec.extra_edges == ShapeSpec::kNoEdge) continue;
-            const float height = spec.height > 0.0f ? spec.height : 1.0f;
-            const float up[3]  = {0.0f, height, 0.0f};
+            const float height      = spec.height > 0.0f ? spec.height : 1.0f;
+            const float up[3]       = {0.0f, height, 0.0f};
+            const CellArt* edge_art = &art[index];
+            if (spec.edge_metatile >= 0) {
+                edge_art = nullptr;
+                for (int candidate = 0; candidate < kRoomW * kRoomH; ++candidate) {
+                    if (mesh.cells[candidate].metatile == spec.edge_metatile) {
+                        edge_art = &art[candidate];
+                        break;
+                    }
+                }
+                if (edge_art == nullptr) {
+                    lucent::warn("world",
+                                 "cell ({},{}) asks for explicit edge artwork ${:02x}, but none of the {} room "
+                                 "cells uses that metatile; its side closure was not drawn",
+                                 cell_x, cell_y, spec.edge_metatile, kRoomW * kRoomH);
+                    continue;
+                }
+            }
             if ((spec.extra_edges & ShapeSpec::kEastEdge) != 0) {
                 const float base[3]   = {static_cast<float>(cell_x + 1), spec.lift, static_cast<float>(cell_y)};
                 const float right[3]  = {0.0f, 0.0f, 1.0f};
                 const float normal[3] = {1.0f, 0.0f, 0.0f};
-                push_standing_art(mesh.vertices, base, right, up, normal, &art[index], 1, 1, shade);
+                push_standing_art(mesh.vertices, base, right, up, normal, edge_art, 1, 1, shade);
             }
             if ((spec.extra_edges & ShapeSpec::kWestEdge) != 0) {
                 const float base[3]   = {static_cast<float>(cell_x), spec.lift, static_cast<float>(cell_y + 1)};
                 const float right[3]  = {0.0f, 0.0f, -1.0f};
                 const float normal[3] = {-1.0f, 0.0f, 0.0f};
-                push_standing_art(mesh.vertices, base, right, up, normal, &art[index], 1, 1, shade);
+                push_standing_art(mesh.vertices, base, right, up, normal, edge_art, 1, 1, shade);
             }
         }
     }

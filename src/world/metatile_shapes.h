@@ -73,6 +73,10 @@ struct ShapeSpec {
     enum Edge : std::uint8_t { kNoEdge = 0, kEastEdge = 1, kWestEdge = 2 };
     std::uint8_t extra_edges = kNoEdge;
 
+    // Optional artwork source for an explicitly authored edge. This exists for a terrace edge
+    // beside a tree: the tree stays a tree while its named side closure uses the room's cliff art.
+    int edge_metatile = -1;
+
     // WHAT THIS CELL IS PART OF, and the reason placement is object-based rather than tile-based.
     //
     // A metatile is 16x16 px and almost nothing in the game is 16x16. A rock formation, a bed, a
