@@ -7,8 +7,9 @@
 #pragma once
 
 #include <cstdint>
-#include <functional>
 #include <filesystem>
+#include <functional>
+#include <memory>
 #include <span>
 #include <string>
 
@@ -24,12 +25,15 @@ class Machine;
 
 namespace ffa::app {
 
+class ControlPanel;
+struct ControlState;
+
 struct WindowOptions {
-    int scale = 4;
+    int scale  = 4;
     bool vsync = true;
-    std::filesystem::path state_path;    // F5 saves here, F9 loads
-    std::filesystem::path battery_path;  // written on exit when the cartridge has save RAM
-    std::filesystem::path record_path;   // written on exit when recording
+    std::filesystem::path state_path;   // F5 saves here, F9 loads
+    std::filesystem::path battery_path; // written on exit when the cartridge has save RAM
+    std::filesystem::path record_path;  // written on exit when recording
     std::filesystem::path screenshot_dir;
     bool start_in_diorama = false;
     // Quit automatically after this many frames (0 = run until the user quits).
@@ -38,7 +42,8 @@ struct WindowOptions {
 };
 
 class Window {
- public:
+  public:
+    Window();
     ~Window();
 
     bool open(const std::string& title, const WindowOptions& opts, std::string& error);
@@ -63,6 +68,10 @@ class Window {
     using KeyHook = std::function<void(int scancode)>;
     void set_key_hook(KeyHook hook) { key_hook_ = std::move(hook); }
 
+    // Adds the RmlUi presentation panel to the diorama view. The caller owns `state` for the whole
+    // run; the UI and renderer deliberately share it rather than synchronising two copies.
+    bool enable_controls(ControlState& state, const std::filesystem::path& data_dir, std::string& error);
+
     // Runs until the user quits. `replay`, when non-null, drives the buttons instead of the
     // keyboard, so a recorded session reproduces exactly.
     void run(gb::Machine& machine, const InputLog* replay, const FrameHook& on_frame = {});
@@ -75,26 +84,27 @@ class Window {
     // card the kernel is resetting. Callers latch, then say so here.
     void request_quit(std::string reason);
 
- private:
+  private:
     void present(const gb::Machine& machine);
     ButtonMask poll_keyboard() const;
     void apply(gb::Machine& machine, ButtonMask mask);
     void take_screenshot(const gb::Machine& machine);
 
-    SDL_Window* window_ = nullptr;
+    SDL_Window* window_     = nullptr;
     SDL_Renderer* renderer_ = nullptr;
-    SDL_Texture* texture_ = nullptr;
+    SDL_Texture* texture_   = nullptr;
     WindowOptions opts_;
     InputLog recorded_;
-    int frame_ = 0;
+    int frame_            = 0;
     int screenshot_index_ = 0;
-    bool paused_ = false;
+    bool paused_          = false;
     ViewHook alt_view_;
     KeyHook key_hook_;
     bool showing_alt_ = false;
-    std::string quit_reason_;   // non-empty once request_quit has been called
+    std::string quit_reason_; // non-empty once request_quit has been called
     SDL_Texture* alt_texture_ = nullptr;
     int alt_w_ = 0, alt_h_ = 0;
+    std::unique_ptr<ControlPanel> controls_;
 };
 
-}  // namespace ffa::app
+} // namespace ffa::app

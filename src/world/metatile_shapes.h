@@ -27,32 +27,18 @@
 #include <string>
 #include <vector>
 
-#include "world/rom_data.h"   // kMapCount — the authored key's map range is the ROM's
+#include "world/rom_data.h" // kMapCount — the authored key's map range is the ROM's
 
 namespace ffa::world {
 
 enum class Shape : std::uint8_t {
-    kFlat,      // the picture lies on the ground: floor, paths, rugs, walkable decoration
-    kUpright,   // the picture stands up, unmodified: walls, rocks, trees, furniture
-    kCross,     // two upright copies at right angles, for something that must read from any angle
-    kHidden,    // nothing is drawn — the cell's picture belongs to an object standing next to it
+    kFlat,    // the picture lies on the ground: floor, paths, rugs, walkable decoration
+    kUpright, // the picture stands up, unmodified: walls, rocks, trees, furniture
+    kCross,   // two upright copies at right angles, for something that must read from any angle
+    kHidden,  // nothing is drawn — the cell's picture belongs to an object standing next to it
 
-    // VOXELS. Each PIXEL of the game's own tile becomes a column of the given height, and every
-    // face of that column — top and sides alike — samples that same pixel.
-    //
-    // This is the answer to the problem the rest of this file works around. A flat picture stood up
-    // is a paper standee; an extruded box needs a side face the top-down artwork does not contain.
-    // A solid-coloured voxel has neither problem: its side IS its colour, so nothing is invented and
-    // nothing has to be hand-drawn, and the silhouette becomes the object's real pixel outline
-    // rather than a rectangle. The same trick gen1recomp's `voxel_world` uses.
-    kVoxel,
-
-    // A HAND-WOVEN voxel model, from its own `.vox` file (world/vox_model.h). The one placement
-    // where the shape is not derived from the game's artwork at all: some objects — a chair, a
-    // signpost, a barrel — have a form a 16x16 picture seen from above simply does not state, and
-    // for those the only honest options are to leave them as pixels or to sculpt them. `voxel`
-    // stays the default because it invents nothing; `model` is the deliberate exception, and like
-    // `flat`/`upright` it is AUTHORING, not reverse engineering.
+    // A HAND-WOVEN voxel model from its own `.vox` file (world/vox_model.h). No placement derives
+    // geometry from the source pixels: if a model has not been authored, the tile stays flat.
     kModel,
 };
 
@@ -60,14 +46,14 @@ enum class Shape : std::uint8_t {
 // front-to-back faces sideways, and which of its two sides is the visible one depends on which side
 // of it the room is. There is no correct default for that, so it is authored.
 enum class Facing : std::uint8_t {
-    kCamera,   // turns to the current camera in the terrain vertex shader
-    kXPlus,    // faces +x — a wall down the room's LEFT edge
-    kXMinus,   // faces -x — a wall down the room's RIGHT edge
-    kAuto,     // faces the camera if wide, otherwise sideways away from the room
+    kCamera, // turns to the current camera in the terrain vertex shader
+    kXPlus,  // faces +x — a wall down the room's LEFT edge
+    kXMinus, // faces -x — a wall down the room's RIGHT edge
+    kAuto,   // faces the camera if wide, otherwise sideways away from the room
 };
 
 struct ShapeSpec {
-    Shape shape = Shape::kFlat;
+    Shape shape   = Shape::kFlat;
     Facing facing = Facing::kAuto;
 
     // Height of a standing picture, in cells. 0 means aspect-correct — one cell of artwork is one
@@ -75,8 +61,8 @@ struct ShapeSpec {
     // purpose, which is sometimes what a low wall wants.
     float height = 0.0f;
 
-    float lift = 0.0f;    // base offset, for something that hangs
-    float depth = 0.5f;   // where across the object's own depth the plane stands, 0 back .. 1 front
+    float lift  = 0.0f; // base offset, for something that hangs
+    float depth = 0.5f; // where across the object's own depth the plane stands, 0 back .. 1 front
 
     // WHAT THIS CELL IS PART OF, and the reason placement is object-based rather than tile-based.
     //
@@ -92,7 +78,6 @@ struct ShapeSpec {
     std::string group;
 
     // An authored replacement picture for this object, by name, instead of the game's own tiles.
-
 
     // The hand-woven model this object is, by name: data/diorama/voxels/<name>.vox. Only meaningful
     // for kModel. An unresolved name draws the game's own pixels instead and is reported by name,
@@ -115,33 +100,23 @@ struct ShapeSpec {
     // Where a hand-woven model's SURFACE comes from. The shape is always the author's — no amount
     // of RE recovers what a bed looks like from the side — but the surface need not be.
     //
-    //   tile  (the default, and the point of the whole thing) every voxel is coloured by the pixel
-    //         of the GAME's own metatile directly above it, exactly as the `voxel` placement
-    //         colours an extruded column. The model is then the game's object converted into
-    //         voxels rather than a separate drawing that happens to sit in the same place: it is
-    //         right on the DMG image, right on the coloured DX image, and it follows the tilemap,
-    //         the palette and the VRAM bank the game is actually using this frame.
+    //   tile  (the default) colours each authored voxel column from the GAME's own metatile pixel
+    //         directly above it. Geometry still comes exclusively from the `.vox` file.
     //   game  the .vox's palette entries 1..4 mean the cell's colour indices 0..3. For a model
     //         whose shape does not line up with the tile's pixels and needs its shading authored.
     //   own   the colours in the .vox file, literally. For something the game has no colour for.
     enum class Paint : std::uint8_t { kTile, kGame, kOwn };
     Paint paint = Paint::kTile;
 
-    // Which of the four colour indices a kVoxel cell RAISES, as a bit per index. The rest stay flat
-    // and are the floor the object sits on — a boulder metatile is rock pixels over floor pixels,
-    // and raising all sixteen-by-sixteen of them would give a solid block. Authored, because which
-    // indices are the object is a fact about the picture, not about the ROM.
-    std::uint8_t raise_mask = 0;
-
-    std::string note;   // the authoring note, echoed in diagnostics so a bad entry is findable
-    int line = 0;       // where in the file it was authored
+    std::string note; // the authoring note, echoed in diagnostics so a bad entry is findable
+    int line = 0;     // where in the file it was authored
 };
 
 // Authored placement, keyed by (map, metatile). A `*` map in the file means "every map", which is
 // only correct where a metatile index means the same thing map-wide — the room BORDER indices do,
 // and are authored that way.
 class ShapeTable {
- public:
+  public:
     // Parses the file. Returns false with `error` filled on ANY malformed line — an unknown shape
     // name or key is a hard error, never a skipped line, because a typo that silently drops an
     // entry looks exactly like a metatile that was never authored.
@@ -168,8 +143,8 @@ class ShapeTable {
     // Every hand-woven model named by any entry, for the loader.
     std::vector<std::string> model_names() const;
 
- private:
-    std::map<std::pair<int, int>, ShapeSpec> entries_;   // map (-1 = any) -> metatile -> spec
+  private:
+    std::map<std::pair<int, int>, ShapeSpec> entries_; // map (-1 = any) -> metatile -> spec
     std::filesystem::path path_;
     std::filesystem::file_time_type mtime_{};
     bool loaded_ = false;
@@ -184,11 +159,10 @@ class ShapeTable {
 // cannot say that, because it also covers the other four tilesets — which is exactly how issue #48
 // stood 4049 cells of outdoor ground up as interior walls. Passing nullptr with a multi-map key is
 // an ERROR rather than a silent truncation.
-bool parse_shape_line(const std::string& line, int line_no, int& map, int& metatile,
-                      ShapeSpec& spec, std::string& error,
-                      std::vector<int>* more_maps = nullptr);
+bool parse_shape_line(const std::string& line, int line_no, int& map, int& metatile, ShapeSpec& spec,
+                      std::string& error, std::vector<int>* more_maps = nullptr);
 
 const char* shape_name(Shape s);
 const char* facing_name(Facing f);
 
-}  // namespace ffa::world
+} // namespace ffa::world

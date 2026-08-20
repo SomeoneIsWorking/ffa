@@ -1,8 +1,8 @@
 # ffa — Final Fantasy Adventure, HD-2D
 
 A native PC game of *Final Fantasy Adventure* (Game Boy, 1991) rendered as a full HD-2D diorama:
-perspective camera, the tilemap extruded into real 3D geometry, billboard sprites, dynamic lighting,
-depth of field and tilt-shift.
+perspective camera, hand-authored voxel models, billboard sprites, dynamic lighting, depth of field
+and tilt-shift. Source pixels are never procedurally extruded into geometry.
 
 **This project ships no game content.** No ROM, no patch, no extracted graphics, audio or text is
 stored in this repository. You supply your own legally obtained files; everything else is generated
@@ -10,11 +10,11 @@ on your machine and kept in a private cache.
 
 ## Requirements
 
-- A C++23 compiler (GCC 16 / Clang 20 or newer), CMake 3.24+, Ninja
+- Clang 20 or newer with C++23 support, clang-format, clang-tidy, CMake 3.24+, Ninja
 - SDL3 (3.4+)
 - Your own copy of **Final Fantasy Adventure (USA)** — 256 KiB, sha1 `8b93c55e…`
-- Optional: the **FFA DX** IPS colour patch, which supplies the GBC palettes used as the colour
-  baseline for HD-2D materials
+- The **FFA DX** IPS colour patch for the default coloured HD-2D target; the base-ROM presentation
+  remains available through explicit executable options
 
 ## Getting started
 
@@ -26,19 +26,20 @@ cp .env.example .env      # then point FFA_ROM at your ROM
 
 `run.sh` keeps everything in `scratch/` (gitignored): your battery save (`ffa.sav`, an ordinary
 `.sav` that works in any emulator), an F5/F9 snapshot slot, and a replayable input log of every
-session. In the window: **TAB** switch between the 2D reference picture and the **3D diorama** ·
-**F5** save state · **F9** load state · **F2** screenshot · **P** pause · **Esc** quit.
+session. The diorama is the default view. In the window: **F1** toggle its RmlUi controls · **TAB**
+switch to the 2D reference picture · **F5** save state · **F9** load state · **F2** screenshot ·
+**P** pause · **Esc** quit.
 
-Start straight in the diorama with `./run.sh --view diorama`. It is built live from the running
-game — the room from WRAM, colour from the DX palettes, characters from OAM — so it follows the
-game wherever you walk.
+It is built live from the running game — the room from WRAM, colour from the DX palettes,
+characters from OAM — so it follows the game wherever you walk. The RmlUi panel changes DX colour,
+camera mode and angle, lighting, fog, contact shadows, depth of field, bloom and vignette live.
 
 Because the guest machine is deterministic, a recorded log replays exactly — which is how gameplay
 becomes a regression fixture rather than an anecdote:
 
 ```sh
 ./run.sh --replay scratch/saves/session-*.log        # watch it back
-./build/ffa --headless --replay <log> --dump-state   # same run, no window, prints world state
+./build-clang/ffa --headless --replay <log> --dump-state # same run, no window, prints world state
 ```
 
 Instead of `.env` you may simply drop `rom.gb` (and `ffa-dx.ips`) into the project directory — both
@@ -77,6 +78,7 @@ trusted.
 | `src/game/` | native view of live game state, read from WRAM by symbol |
 | `src/world/` | extracted maps, metatiles, heights, materials |
 | `src/render/` | SDL3 GPU diorama renderer |
+| `src/app/` | SDL window, RmlUi control panel, input and asset orchestration |
 | `tools/` | ROM extraction, symbol generation, metatile authoring |
 | `third_party/FFA-Disassembly/` | submodule — the address/symbol ground truth |
 | `third_party/SameBoy/` | submodule — the guest core (MIT, unmodified) |
@@ -98,8 +100,8 @@ disassembly's symbol names already applied:
 Everything goes through one channel-gated logger. No ad-hoc prints.
 
 ```sh
-FFA_LUCENT_DEBUG=boot,cpu,render ./build/ffa      # or 'all'
-FFA_LUCENT_LOG_FILE=scratch/logs/ffa.log ./build/ffa
+FFA_LUCENT_DEBUG=boot,cpu,render ./build-clang/ffa      # or 'all'
+FFA_LUCENT_LOG_FILE=scratch/logs/ffa.log ./build-clang/ffa
 ```
 
 ## Verification
@@ -108,17 +110,16 @@ FFA_LUCENT_LOG_FILE=scratch/logs/ffa.log ./build/ffa
 ./scripts/build-rom.sh     # foundation gate: disassembly rebuilds your exact ROM
 ./scripts/check-state.sh   # replays a recorded session; state view must match the running game
 ./scripts/check-extract.sh # ROM-decoded maps/tiles must match the running game
-cmake --build build && ctest --test-dir build
-./build/ffa --selftest
+./scripts/verify.sh        # format, structure, Clang build, tests, selftest and clang-tidy
 
 # boot the real game headless and dump what it drew
-./build/ffa --headless --frames 600 --screenshot scratch/screenshots/title.png
+./build-clang/ffa --headless --frames 600 --screenshot scratch/screenshots/title.png
 
 # read live world state out of the running game
-./build/ffa --headless --frames 600 --dump-state
+./build-clang/ffa --headless --frames 600 --dump-state
 
 # bring your own save; .sav files are interchangeable with other emulators
-./build/ffa --load-sav mysave.sav
+./build-clang/ffa --load-sav mysave.sav
 ```
 
 ## Licence

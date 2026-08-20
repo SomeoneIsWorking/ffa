@@ -1,10 +1,8 @@
 // Hand-woven voxel models, in MagicaVoxel's `.vox` format.
 //
-// The `voxel` placement extrudes the GAME's own pixels, and that is still the default: it invents
-// nothing and its silhouette is the object's real outline. But a Game Boy tile is 16x16 pixels seen
-// from directly above, and for some objects that is simply not enough of a description — a chair,
-// a signpost, a barrel have a shape the top-down view cannot state. Those get a model woven by
-// hand, one voxel at a time, and it lives in its own file.
+// A Game Boy tile is 16x16 pixels seen from directly above, which cannot state the side geometry
+// of a chair, signpost or barrel. Geometry is therefore never inferred from those pixels. Every
+// voxel shown by the renderer was placed by a person in a model that lives in its own file.
 //
 // WHY .vox AND NOT A FORMAT OF OUR OWN. It is what voxel models are actually authored in: MagicaVoxel
 // (free, and the standard tool) reads and writes it, so a model can be edited by dragging voxels
@@ -35,19 +33,19 @@
 namespace ffa::world {
 
 // How many voxels tall/wide one world cell is. The same 16 the game's own tiles use, on purpose:
-// a hand-woven model and an extruded metatile then share a grid and can stand side by side.
+// authored geometry lines up exactly with the source artwork's pixel grid.
 inline constexpr int kVoxelsPerCell = 16;
 
 struct VoxModel {
     struct Voxel {
-        std::uint8_t x = 0, y = 0, z = 0;   // in the FILE's axes
-        std::uint8_t colour = 0;            // palette index 1..255; 0 never appears
+        std::uint8_t x = 0, y = 0, z = 0; // in the FILE's axes
+        std::uint8_t colour = 0;          // palette index 1..255; 0 never appears
     };
     int size_x = 0, size_y = 0, size_z = 0;
     std::vector<Voxel> voxels;
     // Index 0 is unused by the format and left transparent, so a lookup with a stray 0 draws
     // nothing rather than drawing whatever happened to be first.
-    std::array<std::uint32_t, 256> palette{};   // 0xAABBGGRR, as read from the file
+    std::array<std::uint32_t, 256> palette{}; // 0xAABBGGRR, as read from the file
     // One byte per cell of the model's box, built once at parse time. The mesh is rebuilt every
     // frame and every face asks whether its neighbour is solid, so a linear scan of the voxel list
     // would be the whole frame's cost.
@@ -58,7 +56,7 @@ struct VoxModel {
     bool solid(int x, int y, int z) const;
     // Footprint and height in world cells, from the model's own dimensions.
     float cells_x() const { return static_cast<float>(size_x) / kVoxelsPerCell; }
-    float cells_y() const { return static_cast<float>(size_z) / kVoxelsPerCell; }  // height
+    float cells_y() const { return static_cast<float>(size_z) / kVoxelsPerCell; } // height
     float cells_z() const { return static_cast<float>(size_y) / kVoxelsPerCell; }
 };
 
@@ -75,9 +73,8 @@ bool parse_vox(std::span<const std::uint8_t> data, VoxModel& out, std::string& e
 // that does not resolve is collected and reported, never silently skipped, and the set re-reads
 // when a file changes so a model can be edited with the game running.
 class VoxLibrary {
- public:
-    bool load(const std::filesystem::path& dir, const std::vector<std::string>& names,
-              std::string& error);
+  public:
+    bool load(const std::filesystem::path& dir, const std::vector<std::string>& names, std::string& error);
     bool reload_if_changed(const std::vector<std::string>& names);
 
     const VoxModel* find(const std::string& name) const;
@@ -90,7 +87,7 @@ class VoxLibrary {
     const std::vector<std::string>& missing() const { return missing_; }
     bool empty() const { return models_.empty(); }
 
- private:
+  private:
     std::map<std::string, VoxModel> models_;
     std::map<std::string, std::filesystem::file_time_type> mtimes_;
     std::vector<std::string> missing_;
@@ -101,4 +98,4 @@ class VoxLibrary {
 // produce a positive rather than only refuse bad input.
 std::vector<std::uint8_t> make_test_vox();
 
-}  // namespace ffa::world
+} // namespace ffa::world

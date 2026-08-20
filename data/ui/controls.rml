@@ -1,0 +1,37 @@
+<rml>
+<head>
+  <title>Diorama controls</title>
+  <link type="text/rcss" href="controls.rcss" />
+</head>
+<body data-model="controls">
+  <div id="panel">
+    <h1>DIORAMA</h1>
+    <p class="hint">F1 hides this panel</p>
+    <label class="check"><input type="checkbox" data-checked="dx_colours" /> DX colours</label>
+
+    <h2>CAMERA</h2>
+    <label>Mode
+      <select data-value="camera_mode">
+        <option value="0">Room</option><option value="1">Follow</option><option value="2">First person</option>
+      </select>
+    </label>
+    <label>Angle <span>{{ camera_yaw | format(0) }}°</span><input type="range" min="-180" max="180" step="1" data-value="camera_yaw" /></label>
+    <label>Tilt <span>{{ camera_pitch | format(0) }}°</span><input type="range" min="-50" max="35" step="1" data-value="camera_pitch" /></label>
+    <label>Distance <span>{{ camera_distance | format(1) }}</span><input type="range" min="-10" max="18" step="0.2" data-value="camera_distance" /></label>
+
+    <h2>LIGHT</h2>
+    <label>Direction <span>{{ directional | format(2) }}</span><input type="range" min="0" max="1" step="0.02" data-value="directional" /></label>
+    <label>Occlusion <span>{{ ambient_occlusion | format(2) }}</span><input type="range" min="0" max="0.8" step="0.02" data-value="ambient_occlusion" /></label>
+    <label>Fog <span>{{ fog | format(2) }}</span><input type="range" min="0" max="1" step="0.02" data-value="fog" /></label>
+    <label class="check"><input type="checkbox" data-checked="contact_shadows" /> Contact shadows</label>
+
+    <h2>GRADE</h2>
+    <label class="check"><input type="checkbox" data-checked="grade_enabled" /> Enable grade</label>
+    <label>Focus <span>{{ focus_centre | format(2) }}</span><input type="range" min="0" max="1" step="0.01" data-value="focus_centre" /></label>
+    <label>Focus width <span>{{ focus_half | format(2) }}</span><input type="range" min="0.05" max="0.5" step="0.01" data-value="focus_half" /></label>
+    <label>Blur <span>{{ blur_radius | format(1) }}</span><input type="range" min="0" max="5" step="0.1" data-value="blur_radius" /></label>
+    <label>Bloom <span>{{ bloom | format(2) }}</span><input type="range" min="0" max="0.5" step="0.01" data-value="bloom" /></label>
+    <label>Vignette <span>{{ vignette | format(2) }}</span><input type="range" min="0" max="1" step="0.02" data-value="vignette" /></label>
+  </div>
+</body>
+</rml>

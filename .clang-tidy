@@ -1,0 +1,6 @@
+# RmlUi defines geometry and texture handles as integers, so its required SDL adapter necessarily
+# crosses the integer/pointer boundary. Keep the rest of the performance family enabled.
+Checks: '-*,bugprone-dangling-handle,bugprone-use-after-move,performance-*,-performance-no-int-to-ptr'
+WarningsAsErrors: '*'
+HeaderFilterRegex: '^.*/(src|tests)/.*'
+FormatStyle: file

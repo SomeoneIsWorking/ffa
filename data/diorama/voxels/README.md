@@ -4,23 +4,17 @@
 pixels. These are the objects whose shape a 16x16 tile seen from directly above simply does not
 state — a stool's legs and a pot's belly are both in the vertical section the picture does not have.
 
-**This is the exception, not the method.** `voxel`, which extrudes the game's own pixels, stays the
-default for everything: it invents nothing and its silhouette is the object's real outline. A model
-is a judgement about what an object looks like, made by hand, the same kind of authoring as
-`shapes.txt` itself — and it is worth it only where the ROM genuinely cannot say.
+This is the only path that creates volumetric geometry. A model is a judgement about what an
+object looks like, made by hand, and every voxel shown in the game must exist in one of these files.
+Tiles without a named model remain vanilla flat or upright artwork.
 
 ## The loop
 
 ```sh
-# 1. seed a plan from the pixels the game is drawing RIGHT NOW, in the room you are standing in
-./build/ffa --load-state scratch/saves/ffa.state --frames 1 --weave '$1a,9'
-
-# 2. carve it. The plan holds the tile's own picture as a comment and one HEIGHT per pixel;
-#    the height is the only thing a human has to supply, because the picture already exists.
-
-# 3. weave and place
-python3 tools/vox/weave.py data/diorama/voxels/src/map03-mt1a.vxt
-#    then in ../shapes.txt:   03 $1a model model=map03-mt1a floor=$00
+# 1. author an explicit layered plan in src/; copy an existing plan only when its form matches
+# 2. weave and place
+python3 tools/vox/weave.py data/diorama/voxels/src/stool.vxt
+#    then in ../shapes.txt:   03 $1d model model=stool floor=$00
 ```
 
 ## Weaving one
@@ -51,12 +45,9 @@ the running window on the next frame.
   model too big overhangs its cell visibly, because a model quietly stretched would make a
   mis-sized file look deliberate. `h=` scales the height on purpose; `lift=` raises it off the floor.
 - **It is centred on its cell** in both horizontal axes and stands on the floor.
-- **You weave the SHAPE. The game supplies the SURFACE.** `paint=tile`, the default, colours every
-  voxel with the pixel of the game's own metatile standing directly above it — top and sides alike,
-  exactly as an extruded voxel column is coloured. So a model is the game's object CONVERTED into
-  voxels, not a separate drawing that happens to stand where the object was, and it is right on the
-  base image, right on the coloured **DX** image, and it follows the scene's palette. This is the
-  whole point; reach for the other two only when it fails.
+- **You weave the SHAPE. The game may supply the SURFACE.** `paint=tile`, the default, colours every
+  authored voxel with the metatile pixel directly above it. This only paints an existing model; it
+  never produces geometry. It follows both the base and coloured **DX** palettes.
 - `paint=game` uses the .vox's palette entries 1..4 as the cell's colour indices 0..3 — for a shape
   whose shading has to be authored because it does not line up with the tile's pixels. `paint=own`
   uses the literal colours in the file, for something the game has no colour for.

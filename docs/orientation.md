@@ -54,7 +54,7 @@ Two things follow from this shape and are worth holding onto:
 
 | You want to change… | Touch |
 |---|---|
-| What a metatile looks like in 3D (flat / upright / voxel / model / hidden) | `data/diorama/shapes.txt` — **no rebuild**, it hot-reloads |
+| What a metatile looks like in 3D (flat / upright / model / hidden) | `data/diorama/shapes.txt` — **no rebuild**, it hot-reloads |
 | Sculpt an object by hand | a `.vox` in `data/diorama/voxels/` (MagicaVoxel, or `tools/vox/weave.py` from a text plan) — also hot-reloads |
 | How a placement keyword behaves | `src/world/metatile_shapes.cpp` (parser) + `src/world/diorama_mesh.cpp` (geometry) |
 | Where the camera is and what it follows | `src/render/camera_rig.{h,cpp}` |
@@ -144,12 +144,11 @@ question.
 gets a single anchor; a group wider than 32 px warns, because that is how two characters standing
 shoulder to shoulder get merged.
 
-**Four ways an object can be drawn, in order of how much they invent.** `flat` lays the game's
-picture on the ground and `upright` stands it up — neither invents anything but neither has depth.
-`voxel` extrudes each PIXEL of the game's tile into a column whose every face samples that same
-pixel: still nothing invented, and it is the DEFAULT for anything solid. `model` draws a hand-woven
-`.vox` instead, and it is the one placement that is pure judgement — reserved for objects whose
-shape a top-down 16x16 tile genuinely cannot state. One model voxel is 1/16 of a cell.
+**Only authored files create volume.** `flat` lays the game's picture on the ground and `upright`
+stands it up; `cross` uses two upright planes and `hidden` assigns the picture to an adjacent grouped
+object. `model` draws a hand-authored `.vox`, one model voxel per 1/16 of a cell. There is no
+pixel-extrusion placement, no colour-index height mask, and no runtime path that derives geometry
+from source artwork. `paint=tile` and `paint=game` can colour authored geometry but cannot create it.
 
 **TAB is not Select.** TAB switches the view only; Right Shift is Select. A hotkey that is also a
 game button presses the button too — that bug has been shipped once already.
@@ -169,21 +168,22 @@ why the harvest now records it.
 
 ```sh
 # build (C++23, SDL3 3.4+, CMake 3.24+)
-cmake -S . -B build -G Ninja && cmake --build build -j"$(nproc)"
-ctest --test-dir build && ./build/ffa --selftest
+CXX=clang++ cmake -S . -B build-clang -G Ninja
+CCACHE_DIR=scratch/ccache cmake --build build-clang -j"$(nproc)"
+ctest --test-dir build-clang && ./build-clang/ffa --selftest
 
 # play, keeping the battery save and an input log (scratch/saves/)
 ./run.sh
 ./scripts/explore.sh --dx          # play and harvest every room you walk into
 
 # one headless diorama frame from a save state — the fastest look at a render change
-./build/ffa --load-state scratch/saves/ffa.state --frames 1 --diorama scratch/screenshots/x.png
-./build/ffa --dx --load-state scratch/saves/dx.state --frames 1 --diorama scratch/screenshots/x.png
+./build-clang/ffa --load-state scratch/saves/ffa.state --frames 1 --diorama scratch/screenshots/x.png
+./build-clang/ffa --dx --load-state scratch/saves/dx.state --frames 1 --diorama scratch/screenshots/x.png
 
 # the same frame from each camera: the whole room, behind the player, through their eyes
-./build/ffa --load-state scratch/saves/ffa.state --frames 1 --camera-mode follow --diorama a.png
-./build/ffa --load-state scratch/saves/ffa.state --frames 1 --camera-yaw 90 --diorama b.png
-./build/ffa --load-state scratch/saves/ffa.state --frames 1 --camera 89,60,10 --diorama c.png
+./build-clang/ffa --load-state scratch/saves/ffa.state --frames 1 --camera-mode follow --diorama a.png
+./build-clang/ffa --load-state scratch/saves/ffa.state --frames 1 --camera-yaw 90 --diorama b.png
+./build-clang/ffa --load-state scratch/saves/ffa.state --frames 1 --camera 89,60,10 --diorama c.png
 
 # weave a voxel model from its text plan (or just edit the .vox in MagicaVoxel)
 python3 tools/vox/weave.py data/diorama/voxels/src/stool.vxt
@@ -191,10 +191,10 @@ python3 tools/vox/weave.py data/diorama/voxels/src/stool.vxt
 python3 tools/vox/weave.py --check data/diorama/voxels/src/*.vxt
 
 # what the current room contains and what is still unauthored
-./build/ffa --load-state scratch/saves/ffa.state --frames 1 --tune
+./build-clang/ffa --load-state scratch/saves/ffa.state --frames 1 --tune
 
 # put the machine in ANY of the 1100 rooms by handing the ROM a script it runs itself
-./build/ffa --headless --dx --goto 8:1,4 --goto-script --screenshot scratch/screenshots/x.png
+./build-clang/ffa --headless --dx --goto 8:1,4 --goto-script --screenshot scratch/screenshots/x.png
 #   --goto alone does NOT reprogram palettes; --goto-script runs the real six-step load.
 #   --frames COMBINED with --goto-script breaks the warp — the game ends up somewhere else.
 
@@ -213,13 +213,13 @@ python3 tools/coverage.py --rom "$FFA_ROM"            # add --check to gate it, 
 
 # the override gate: every native body run BESIDE the routine it replaces, over real play
 ./scripts/check-overrides.sh        # fails on any disagreement AND on zero calls compared
-./build/ffa --override list
+./build-clang/ffa --override list
 
 # the address gate: reassemble the disassembly and prove it is this exact ROM
 ./scripts/build-rom.sh             # must print byte-identical; "gate 2 SKIPPED" is NOT a pass
 
 # diagnostics (channels: boot, gb, cpu, ppu, symbols, extract, render, world, state, app)
-FFA_LUCENT_DEBUG=render,world ./build/ffa ...
+FFA_LUCENT_DEBUG=render,world ./build-clang/ffa ...
 ```
 
 **Fixtures that already exist**, and what they are — use these rather than replaying to a room:
@@ -236,7 +236,7 @@ game content. So the room in that table is where the state was LAST left, not a 
 before trusting one:
 
 ```sh
-./build/ffa --dx --load-state scratch/saves/dx.state --frames 1 --tune | head -12
+./build-clang/ffa --dx --load-state scratch/saves/dx.state --frames 1 --tune | head -12
 ```
 
 If the scroll is not TILE-ALIGNED (`SCX`/`SCY` not a multiple of 8, i.e. genuinely mid-transition)
@@ -278,15 +278,11 @@ as unauthored on every render — that is by design, not a bug to chase.
   time from live `[$d7d4]`**, which the ROM alone cannot supply — 6 rooms, all on maps
   `$02`/`$03`/`$04`. Reading the 0 sentinel literally renders white-on-black, which is what issue
   #51 was written about; claims C058/C059, C038 falsified.
-- **An index drawn in the floor's COLOUR is not necessarily floor.** `raise=` asks which colour
-  indices are the object, and the obvious test — "is this index the ground colour" — compares
-  rendered RGB, so it conflates two indices whenever a palette draws them alike. That is **10.4% of
-  the world's (room, tile) instances**, concentrated in the dark maps. Caves `$20` index 2 is a
-  darker shade of its rock band in every room and reads as floor in 44% of them. Compare the
-  palette ENTRY (`slot*4 + index`) instead — `tile_look.ground_entry` — which is right on that
-  question, though it is NOT a better `raise=` suggester (58.2% vs 60.2% against hand masks, because
-  a hand mask also encodes judgement the ROM lacks: a shadow is not the ground and still lies flat).
-  Issue #55.
+- **Colour is material, never geometry.** Older `raise=` experiments tried to decide which pixels
+  stood up by comparing their palette entries with the floor. Palette aliasing proved that even the
+  classification was unstable (issue #55), and a top-down colour still cannot state a side profile.
+  The grammar now rejects that mechanism. `tile_look` only displays source art and palette context;
+  the obsolete mask generator and comb checker have been removed.
 - **A room is addressed by ONE byte, `sceneId = (roomX << 4) | roomY`, everywhere.** The DX colour
   chain indexes both of its tables with it, and so does `scriptOpCodeLoadRoom` (bank00:`$11b7`), which
   is a completely unrelated code path — `drawRoomFromMap` (01:`$4387`) splits the nibbles and

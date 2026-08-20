@@ -55,7 +55,7 @@ class SymbolTable;
 
 namespace ffa::hooks {
 
-enum class Mode { kOff, kVerify, kOn };
+enum class Mode : std::uint8_t { kOff, kVerify, kOn };
 
 const char* mode_name(Mode mode);
 bool parse_mode(std::string_view text, Mode& out);
@@ -74,8 +74,8 @@ bool parse_mode(std::string_view text, Mode& out);
 using Body = void (*)(gb::Machine::Registers& regs, gb::Machine& machine);
 
 struct Routine {
-    const char* symbol;   // the entry label, as it appears in rom.sym
-    const char* what;     // one line: what the routine computes
+    const char* symbol; // the entry label, as it appears in rom.sym
+    const char* what;   // one line: what the routine computes
     Body body;
 };
 
@@ -84,7 +84,7 @@ struct Routine {
 std::vector<Routine> routines();
 
 class Overrides {
- public:
+  public:
     // Resolves every routine's symbol. A symbol that is not in the table is a HARD failure naming
     // it: an override bound to address 0 would hook the boot vector.
     bool bind(const gb::SymbolTable& symbols, std::string& error);
@@ -104,23 +104,23 @@ class Overrides {
     std::uint64_t verified_calls() const;
     std::uint64_t mismatches() const;
 
- private:
+  private:
     struct Entry {
         Routine routine{};
         std::uint16_t address = 0;
-        Mode mode = Mode::kOff;
+        Mode mode             = Mode::kOff;
         // verify mode: a call in flight. The routine can be re-entered (an interrupt during it, or
         // recursion), so these are a stack and each is matched by BOTH the return address and the
         // stack pointer it will have when it returns.
         struct Pending {
             std::uint16_t return_addr = 0;
-            std::uint16_t return_sp = 0;
+            std::uint16_t return_sp   = 0;
             gb::Machine::Registers predicted{};
             gb::Machine::Registers entered{};
         };
         std::vector<Pending> pending;
         std::uint64_t calls = 0, compared = 0, mismatched = 0, replaced = 0;
-        std::uint64_t abandoned = 0;   // entered, never seen to return — reported, not ignored
+        std::uint64_t abandoned = 0; // entered, never seen to return — reported, not ignored
         std::string first_mismatch;
     };
 
@@ -130,4 +130,4 @@ class Overrides {
     bool bound_ = false;
 };
 
-}  // namespace ffa::hooks
+} // namespace ffa::hooks

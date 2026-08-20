@@ -1,6 +1,10 @@
 cmake_minimum_required(VERSION 3.24)
 project(ffa VERSION 0.1.0 LANGUAGES C CXX)
 
+if(NOT CMAKE_CXX_COMPILER_ID STREQUAL "Clang")
+    message(FATAL_ERROR "ffa requires Clang for every C++ translation unit; configure with CXX=clang++")
+endif()
+
 set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
@@ -11,6 +15,7 @@ if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
 endif()
 
 include(FetchContent)
+set(FETCHCONTENT_UPDATES_DISCONNECTED ON)
 include(cmake/SameBoy.cmake)
 
 # ── lucent: the single diagnostics logger ───────────────────────────────────────────────────────
@@ -24,8 +29,21 @@ FetchContent_Declare(lucent
 )
 FetchContent_MakeAvailable(lucent)
 
+# ── RmlUi: live controls over the shipping SDL window ─────────────────────────────────────────
+set(RMLUI_SAMPLES OFF CACHE BOOL "" FORCE)
+set(RMLUI_LUA_BINDINGS OFF CACHE BOOL "" FORCE)
+set(RMLUI_SVG_PLUGIN OFF CACHE BOOL "" FORCE)
+set(RMLUI_LOTTIE_PLUGIN OFF CACHE BOOL "" FORCE)
+FetchContent_Declare(rmlui
+    GIT_REPOSITORY https://github.com/mikke89/RmlUi.git
+    GIT_TAG        6.2
+    GIT_SHALLOW    TRUE
+)
+FetchContent_MakeAvailable(rmlui)
+
 find_package(SDL3 REQUIRED CONFIG)
 find_package(Python3 REQUIRED COMPONENTS Interpreter)
+find_program(CLANG_FORMAT_EXE clang-format REQUIRED)
 
 # ── core: ROM provisioning, hashing, patching ───────────────────────────────────────────────────
 add_library(ffa_core STATIC
@@ -127,12 +145,25 @@ target_link_libraries(ffa_hooks PUBLIC ffa_gb)
 
 # ── app: the interactive shell ─────────────────────────────────────────────────────────────────
 add_library(ffa_app STATIC
+    src/app/control_panel.cpp
     src/app/input_log.cpp
+    src/app/live_palette.cpp
+    src/app/live_tile_atlas.cpp
+    src/app/rml_renderer.cpp
     src/app/window.cpp
     src/app/scene_assets.cpp
+    ${rmlui_SOURCE_DIR}/Backends/RmlUi_Platform_SDL.cpp
 )
-target_include_directories(ffa_app PUBLIC src)
-target_link_libraries(ffa_app PUBLIC ffa_game ffa_render SDL3::SDL3)
+target_include_directories(ffa_app PUBLIC src PRIVATE ${rmlui_SOURCE_DIR}/Backends)
+target_compile_definitions(ffa_app PRIVATE RMLUI_SDL_VERSION_MAJOR=3)
+target_link_libraries(ffa_app PUBLIC ffa_game ffa_render SDL3::SDL3 RmlUi::Core)
+
+# Runtime UI data is copied next to the binary. The font comes from RmlUi's own MIT-licensed sample
+# assets; keeping one configured copy avoids committing a binary font to this source tree.
+file(MAKE_DIRECTORY ${CMAKE_BINARY_DIR}/data/ui)
+file(COPY ${CMAKE_CURRENT_SOURCE_DIR}/data/ui/ DESTINATION ${CMAKE_BINARY_DIR}/data/ui)
+configure_file(${rmlui_SOURCE_DIR}/Samples/assets/LatoLatin-Regular.ttf
+               ${CMAKE_BINARY_DIR}/data/ui/LatoLatin-Regular.ttf COPYONLY)
 
 add_executable(ffa src/main.cpp)
 target_link_libraries(ffa PRIVATE ffa_app ffa_hooks ffa_probe)
@@ -173,3 +204,17 @@ file(GLOB VOXEL_PLANS CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/data/dioram
 add_test(NAME woven_models
          COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tools/vox/weave.py --check
                  ${VOXEL_PLANS})
+
+set(FORMATTED_SOURCES
+    src/app/control_panel.cpp src/app/control_panel.h src/app/control_state.h
+    src/app/live_palette.cpp src/app/live_palette.h
+    src/app/live_tile_atlas.cpp src/app/live_tile_atlas.h
+    src/app/rml_renderer.cpp src/app/rml_renderer.h src/app/window.cpp src/app/window.h
+    src/gb/machine.h src/hooks/overrides.h src/main.cpp src/render/camera_rig.cpp
+    src/render/camera_rig.h src/render/diorama.h
+    src/world/diorama_mesh.cpp src/world/diorama_mesh.h src/world/metatile_shapes.cpp
+    src/world/metatile_shapes.h src/world/vox_model.h tests/world_tests.cpp)
+add_test(NAME format COMMAND ${CLANG_FORMAT_EXE} --dry-run --Werror ${FORMATTED_SOURCES})
+set_tests_properties(format PROPERTIES WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
+add_test(NAME structure COMMAND ${Python3_EXECUTABLE}
+         ${CMAKE_CURRENT_SOURCE_DIR}/tools/check_structure.py)

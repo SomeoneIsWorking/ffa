@@ -1,0 +1,11 @@
+body { margin: 0; font-family: LatoLatin; color: #f3ead0; }
+#panel { position: absolute; top: 18dp; right: 18dp; width: 282dp; padding: 18dp; background-color: #101722e8; border: 1dp #d4ad62; border-radius: 5dp; }
+h1 { margin: 0; color: #f1c879; font-size: 22dp; letter-spacing: 2dp; }
+h2 { margin: 14dp 0 5dp; padding-bottom: 3dp; color: #d4ad62; font-size: 12dp; border-bottom: 1dp #526071; }
+.hint { margin: 1dp 0 10dp; color: #98a3b2; font-size: 11dp; }
+label { display: block; margin: 4dp 0; font-size: 13dp; }
+label span { float: right; color: #aab6c5; }
+input[type="range"] { display: block; width: 100%; height: 18dp; margin-top: 1dp; }
+input[type="checkbox"] { margin-right: 6dp; }
+.check { padding: 3dp 0; }
+select { float: right; width: 132dp; background-color: #263342; color: #f3ead0; border: 1dp #607086; }

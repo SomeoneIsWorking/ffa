@@ -1,13 +1,5 @@
-# Map $00 metatile $37, seeded by --weave from the pixels the game is drawing.
-#
-# The tile's own picture is NOT reproduced here — it is the ROM's art and this file is
-# committed. Regenerate it into gitignored scratch/weave/ with `ffa --weave $XX`.
-#
-#
-# Below is the only thing you have to decide: HOW TALL each of those pixels stands, in
-# voxels (0-9 a-f, or '.' for nothing there). Every pixel starts at 8, a flat slab; the
-# work is taking it away — the floor pixels down to '.', the legs left standing while the
-# seat between them is cut, the belly of a pot rounded, the pillow raised.
+# Map $00 metatile $37. Its source picture is deliberately absent because this tracked plan must
+# not contain extracted ROM graphics. The height field below is entirely hand-authored.
 #
 # You do NOT choose the colours. `paint=tile` (the default) colours every column with the
 # very pixel of this tile that stands above it, live, so the model is right on the base

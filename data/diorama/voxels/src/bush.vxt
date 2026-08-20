@@ -1,13 +1,5 @@
-# Map $00 metatile $36. Carve against the tile's own picture, which --weave
-# wrote to scratch/weave/00-36.txt — it is the ROM's art and is deliberately
-# NOT reproduced here, because this file is committed and that would be shipping
-# extracted graphics. Regenerate it any time with --weave.
-#
-#
-# Below is the only thing you have to decide: HOW TALL each of those pixels stands, in
-# voxels (0-9 a-f, or '.' for nothing there). Every pixel starts at 8, a flat slab; the
-# work is taking it away — the floor pixels down to '.', the legs left standing while the
-# seat between them is cut, the belly of a pot rounded, the pillow raised.
+# Map $00 metatile $36. Its source picture is deliberately absent because this tracked plan must
+# not contain extracted ROM graphics. The height field below is entirely hand-authored.
 #
 # You do NOT choose the colours. `paint=tile` (the default) colours every column with the
 # very pixel of this tile that stands above it, live, so the model is right on the base

@@ -22,22 +22,22 @@
 #include <vector>
 
 #include "world/metatile_shapes.h"
-#include "world/vox_model.h"
 #include "world/rom_data.h"
+#include "world/vox_model.h"
 
 namespace ffa::world {
 
 struct Vertex {
     float x, y, z;
     float nx, ny, nz;
-    float u, v;        // into the BG tile atlas (colour INDICES, not colours)
-    float palette;     // which of the 8 BG palettes this tile uses
-    float shade;       // darkening: ambient occlusion on the ground beside a standing object, and
-                       // a flat step on standing pictures so they do not wash into the floor
+    float u, v;    // into the BG tile atlas (colour INDICES, not colours)
+    float palette; // which of the 8 BG palettes this tile uses
+    float shade;   // darkening: ambient occlusion on the ground beside a standing object, and
+                   // a flat step on standing pictures so they do not wash into the floor
     // A `face=camera` standing picture retains this signed horizontal distance from its centre.
     // The terrain vertex shader turns that offset toward the current camera every frame; all other
     // geometry leaves both values zero and stays ordinary world-space geometry.
-    float billboard_offset = 0.0f;
+    float billboard_offset  = 0.0f;
     float billboard_enabled = 0.0f;
 };
 
@@ -51,12 +51,12 @@ struct Vertex {
 // flips, so the art is taken from there.
 struct CellArt {
     struct Sub {
-        std::uint16_t tile = 0;      // atlas slot: BG tile index + 256 per VRAM bank
-        std::uint8_t palette = 0;    // BG palette 0-7
-        bool flip_x = false;
-        bool flip_y = false;
+        std::uint16_t tile   = 0; // atlas slot: BG tile index + 256 per VRAM bank
+        std::uint8_t palette = 0; // BG palette 0-7
+        bool flip_x          = false;
+        bool flip_y          = false;
     };
-    std::array<Sub, 4> sub{};        // top-left, top-right, bottom-left, bottom-right
+    std::array<Sub, 4> sub{}; // top-left, top-right, bottom-left, bottom-right
 };
 
 // What the ROM says about a cell. It never decides the drawing — it is two bits and cannot tell a
@@ -65,16 +65,16 @@ struct CellArt {
 enum class RomClass : std::uint8_t {
     kWalkable,
     kWater,
-    kBlocksLandOnly,     // a flying object passes over: furniture, rocks, bushes
-    kBlocksLandAndAir,   // walls, trees, cliffs
-    kUndefined,          // the map's metatile table does not define this index
+    kBlocksLandOnly,   // a flying object passes over: furniture, rocks, bushes
+    kBlocksLandAndAir, // walls, trees, cliffs
+    kUndefined,        // the map's metatile table does not define this index
 };
 
 struct CellInfo {
     std::uint8_t metatile = 0;
     ShapeSpec spec{};
-    int object = -1;       // which merged object this cell belongs to; ungrouped cells get their own
-    bool authored = false;
+    int object         = -1; // which merged object this cell belongs to; ungrouped cells get their own
+    bool authored      = false;
     RomClass rom_class = RomClass::kWalkable;
 };
 
@@ -91,7 +91,7 @@ struct ModelVertex {
 
 struct RoomMesh {
     std::vector<Vertex> vertices;
-    std::vector<ModelVertex> model_vertices;   // hand-woven .vox objects
+    std::vector<ModelVertex> model_vertices; // hand-woven .vox objects
     std::array<CellInfo, kRoomW * kRoomH> cells{};
 
     // One height per original screen pixel for opt-in model walk surfaces. The model columns that
@@ -105,19 +105,17 @@ struct RoomMesh {
     // How finished this room is, reported with its denominator every time. An unauthored cell lies
     // flat, so a room full of them looks like a floor plan rather than a diorama — which is the
     // honest appearance for a room nobody has placed yet.
-    int authored_cells = 0;
+    int authored_cells   = 0;
     int unauthored_cells = 0;
     int standing_objects = 0;
 
-    int voxel_cells = 0;
-    int voxel_columns = 0;
     // Hand-woven models: how many cells asked for one, how many got one, and how many faces they
     // came to. Requested and drawn differing means a model was named and not found, and those
     // objects fell back to the game's pixels — which looks like a badly woven model rather than a
     // missing one unless it is said.
     int model_requests = 0;
-    int model_drawn = 0;
-    int model_faces = 0;
+    int model_drawn    = 0;
+    int model_faces    = 0;
 };
 
 // Each 16x16 metatile becomes four textured 8x8 quads so the game's own artwork lands on the
@@ -131,16 +129,13 @@ struct RoomMesh {
 // silently accepted.
 // `ambient_occlusion` bakes corner darkening into the vertices; 0 leaves every surface uniformly
 // lit, which is the raw geometry with no effect on top of it.
-// `tile_pixels` is the BG tile atlas as colour INDICES, the same buffer the renderer uploads. The
-// voxel placement needs it on the CPU: it decides which PIXELS of a tile stand up, and it points
-// every face of a raised column at that pixel's own texel so the sides are the game's own colours.
-// Without it a voxel cell cannot be built and says so rather than drawing a flat square.
-RoomMesh build_room_mesh(std::span<const std::uint8_t> room_tiles,
-                         std::span<const Metatile> metatiles, std::span<const CellArt> art,
-                         const ShapeTable* shapes, int map,
-                         std::span<const std::uint8_t> tile_pixels = {},
-                         float ambient_occlusion = 0.34f, const VoxLibrary* models = nullptr,
-                         std::span<const float> bg_palette_rgb = {});
+// `tile_pixels` is the BG tile atlas as colour INDICES, the same buffer the renderer uploads.
+// Hand-authored models using `paint=tile` need it on the CPU so each model column can sample the
+// original pixel directly above it. Geometry still comes exclusively from the model's `.vox` file.
+RoomMesh build_room_mesh(std::span<const std::uint8_t> room_tiles, std::span<const Metatile> metatiles,
+                         std::span<const CellArt> art, const ShapeTable* shapes, int map,
+                         std::span<const std::uint8_t> tile_pixels = {}, float ambient_occlusion = 0.34f,
+                         const VoxLibrary* models = nullptr, std::span<const float> bg_palette_rgb = {});
 
 // ── characters ──────────────────────────────────────────────────────────────────────────────────
 // Sprites are billboards: upright quads that face the camera, standing on the floor at the entity's
@@ -148,33 +143,33 @@ RoomMesh build_room_mesh(std::span<const std::uint8_t> room_tiles,
 // ARE 2D, and the pixels come from live OAM+VRAM rather than anything invented.
 
 struct SpriteVertex {
-    float x, y, z;     // world position of the quad corner
-    float u, v;        // into the sprite atlas (colour INDICES, not colours)
-    float ox, oy;      // billboard offset in camera space, applied in the vertex shader
-    float palette;     // which of the 8 OBJ palettes this sprite uses
+    float x, y, z; // world position of the quad corner
+    float u, v;    // into the sprite atlas (colour INDICES, not colours)
+    float ox, oy;  // billboard offset in camera space, applied in the vertex shader
+    float palette; // which of the 8 OBJ palettes this sprite uses
 };
 
 // A live entity that may own one or more OAM sprites. OAM alone cannot distinguish two characters
 // standing shoulder-to-shoulder: their sprite rectangles touch exactly like the pieces of one
 // metasprite do. The state view supplies the semantic owner, while OAM still supplies the pixels.
 struct CharacterLocate {
-    int screen_x = 0;   // the player entity's WRAM position: OAM biased back by (-8, -16)
+    int screen_x = 0; // the player entity's WRAM position: OAM biased back by (-8, -16)
     int screen_y = 0;
-    bool player = false;
-    bool hide = false;  // first person: you do not see your own body plastered across the lens
+    bool player  = false;
+    bool hide    = false; // first person: you do not see your own body plastered across the lens
 };
 
 struct SpriteBatch {
-    std::vector<SpriteVertex> vertices;   // contact shadows first, then the characters
+    std::vector<SpriteVertex> vertices; // contact shadows first, then the characters
     int shadow_vertices = 0;
-    int quads = 0;
+    int quads           = 0;
     // Where the player's character was found, in world units, when a PlayerLocate was given.
     // `player_found` false means no character matched — reported, never substituted.
     bool player_found = false;
     float player_x = 0.0f, player_z = 0.0f;
-    int player_match_px = -1;   // how far the match was, in screen pixels; the evidence for it
-    int oam_entries_seen = 0;   // how many were visible; quads may differ if any were rejected
-    int entity_owned_entries = 0; // entries matched to a live entity, rather than spatial fallback
+    int player_match_px      = -1; // how far the match was, in screen pixels; the evidence for it
+    int oam_entries_seen     = 0;  // how many were visible; quads may differ if any were rejected
+    int entity_owned_entries = 0;  // entries matched to a live entity, rather than spatial fallback
     // How many CHARACTERS those entries were grouped into. A character is drawn from several
     // hardware sprites, and each one is a quad — but they share one world anchor so the picture
     // turns as a whole. Reported next to the entry count, because the two being equal means the
@@ -190,10 +185,7 @@ struct SpriteBatch {
 // `characters` identifies OAM pieces belonging to each on-screen entity. Unmatched entries still
 // use the touching fallback, but they are counted so an incomplete state/OAM match cannot look like
 // a complete entity-aware grouping. The player location controls the follow/first-person anchor.
-SpriteBatch build_sprite_batch(std::span<const std::uint8_t> oam, bool tall,
-                               bool contact_shadows = true,
-                               std::span<const CharacterLocate> characters = {},
-                               const RoomMesh* terrain = nullptr);
+SpriteBatch build_sprite_batch(std::span<const std::uint8_t> oam, bool tall, bool contact_shadows = true,
+                               std::span<const CharacterLocate> characters = {}, const RoomMesh* terrain = nullptr);
 
-
-}  // namespace ffa::world
+} // namespace ffa::world

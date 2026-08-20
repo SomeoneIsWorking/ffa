@@ -27,18 +27,18 @@ namespace ffa::gb {
 inline constexpr int kScreenW = 160;
 inline constexpr int kScreenH = 144;
 
-enum class Button { kRight, kLeft, kUp, kDown, kA, kB, kSelect, kStart };
+enum class Button : std::uint8_t { kRight, kLeft, kUp, kDown, kA, kB, kSelect, kStart };
 
 // FFA's base cartridge is DMG-only (no CGB flag), so DMG-B is the machine it was written for.
 // The DX colour patch sets the CGB-only flag ($c0) and must run as a CGB or its palettes never
 // get programmed.
-enum class Model { kDmg, kCgb };
+enum class Model : std::uint8_t { kDmg, kCgb };
 
 class Machine {
- public:
+  public:
     explicit Machine(Model model = Model::kDmg);
     ~Machine();
-    Machine(const Machine&) = delete;
+    Machine(const Machine&)            = delete;
     Machine& operator=(const Machine&) = delete;
 
     // The ROM is passed as bytes and never written to disk. Returns false with `error` filled.
@@ -141,8 +141,6 @@ class Machine {
     // than leaving a half-run routine and reporting success.
     bool call_guest(std::uint16_t addr, const Registers& in, int max_frames, std::string& error);
 
-
-
     // Called before every instruction, with the guest PC and the opcode ALREADY FETCHED. The
     // interpreter runs that opcode as soon as the hook returns — the hook cannot cancel it — so a
     // native routine that replaces a body must also arrange for the fetched opcode to be harmless.
@@ -185,7 +183,7 @@ class Machine {
     void dispatch_write(std::uint16_t addr, std::uint8_t value);
     std::uint8_t dispatch_read(std::uint16_t addr, std::uint8_t data);
 
- private:
+  private:
     // Wraps GB_get_direct_access; the int is a GB_direct_access_t, kept untyped so this header does
     // not have to drag SameBoy's headers into everything that renders.
     std::span<const std::uint8_t> direct(int access) const;
@@ -197,13 +195,13 @@ class Machine {
     std::unique_ptr<std::uint32_t[]> pixels_;
     ExecuteHook execute_hook_;
     WriteHook write_hook_;
-    std::vector<std::uint16_t> ret_stubs_;   // sorted; almost always one or two entries
-    std::uint64_t stub_fetches_ = 0;         // fetches answered with $c9
-    std::uint64_t stub_data_reads_ = 0;      // reads of the same address that were NOT fetches
-    std::uint64_t frames_ = 0;
-    bool loaded_ = false;
-    std::uint8_t buttons_ = 0;
-    Model model_ = Model::kDmg;
+    std::vector<std::uint16_t> ret_stubs_; // sorted; almost always one or two entries
+    std::uint64_t stub_fetches_    = 0;    // fetches answered with $c9
+    std::uint64_t stub_data_reads_ = 0;    // reads of the same address that were NOT fetches
+    std::uint64_t frames_          = 0;
+    bool loaded_                   = false;
+    std::uint8_t buttons_          = 0;
+    Model model_                   = Model::kDmg;
 };
 
-}  // namespace ffa::gb
+} // namespace ffa::gb

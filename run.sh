@@ -12,12 +12,13 @@
 #   scratch/saves/ffa.state        F5/F9 snapshot slot
 #   scratch/saves/session.log      input log, replayable and diffable
 #
-# In the window: TAB switch view (2D / 3D diorama) · F5 save state · F9 load state ·
-# F2 screenshot · P pause · Esc quit.
+# In the window: TAB switch view (2D / 3D diorama) · F1 toggle controls · F5 save state ·
+# F9 load state · F2 screenshot · P pause · Esc quit.
 set -euo pipefail
 
 readonly REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-readonly BUILD_DIR="${REPO_DIR}/build"
+readonly BUILD_DIR="${REPO_DIR}/build-clang"
+readonly FFA_CCACHE_DIR="${REPO_DIR}/scratch/ccache"
 readonly SAVE_DIR="${REPO_DIR}/scratch/saves"
 
 die() { echo "error: $*" >&2; exit 1; }
@@ -39,9 +40,9 @@ if [[ ! -x "${BUILD_DIR}/ffa" ]]; then
         die "submodules missing — run: git submodule update --init --recursive"
     command -v rgbasm >/dev/null 2>&1 || [[ -x "${REPO_DIR}/scratch/bin/rgbasm" ]] || \
         "${REPO_DIR}/scripts/build-rom.sh"
-    cmake -S "${REPO_DIR}" -B "${BUILD_DIR}" -G Ninja >/dev/null
+    CXX=clang++ cmake -S "${REPO_DIR}" -B "${BUILD_DIR}" -G Ninja >/dev/null
 fi
-cmake --build "${BUILD_DIR}" -j"$(nproc)" >/dev/null || die "build failed"
+CCACHE_DIR="${FFA_CCACHE_DIR}" cmake --build "${BUILD_DIR}" -j"$(nproc)" >/dev/null || die "build failed"
 
 # The symbol table is what makes --dump-state and the native overrides work. Absent, the game still
 # runs — so this is a warning with the fix attached, not a hard stop.
@@ -55,7 +56,9 @@ readonly SAV="${SAVE_DIR}/ffa.sav"
 readonly STATE="${SAVE_DIR}/ffa.state"
 readonly LOG="${SAVE_DIR}/session-$(date +%Y%m%d-%H%M%S).log"
 
-args=(--scale 4 --save-sav "${SAV}" --save-state "${STATE}")
+# The current product is the coloured HD-2D view. These are required launch semantics, not
+# defaults that arbitrary passthrough arguments can accidentally replace.
+args=(--scale 4 --dx --view diorama --save-sav "${SAV}" --save-state "${STATE}")
 
 # Resume from the existing save unless asked not to. A save you did not mean to keep is far more
 # annoying than one you have to opt back into.

@@ -1,7 +1,7 @@
 ---
 id: I018
 kind: instrument
-status: trusted
+status: retired
 created: 2026-08-12
 ---
 
@@ -15,7 +15,9 @@ Run against BOTH classes on real renders: caught 2 of 6 known-bad tiles (cliffs 
 
 ## Known failure modes
 
-(none recorded yet)
+Retired 2026-08-20 with the procedural `raise=` extrusion mechanism it measured. The executable
+was removed rather than retained as a path back to generated geometry. This record remains only as
+historical evidence for why palette-index masks were rejected.
 
 ## Later measurements (same session)
 

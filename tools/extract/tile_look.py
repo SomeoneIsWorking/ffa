@@ -1,15 +1,13 @@
 #!/usr/bin/env python3
-"""Look at the metatiles that still need authoring, as pictures, biggest first.
+"""Inspect metatile pictures and their room-specific palettes, biggest first.
 
     tools/extract/tile_look.py --tileset outdoor-b -n 6
     tools/extract/tile_look.py --map 08 -n 10 --include-walkable
     tools/extract/tile_look.py --selftest
 
 WHY THIS EXISTS. `world_census.py` says WHICH metatiles are unauthored and how much of the world
-they cover; it cannot say what they depict, and `shapes.txt` needs exactly that — `raise=` asks
-which of a metatile's four colour indices are the object and which are the floor beneath it.
-Deriving that from the ROM was tried twice and does not work (issue #49: 28% and 37% agreement with
-the masks already authored by hand), so the answer is to look, and this makes looking cheap.
+they cover; it cannot say what they depict. This tool makes the source picture and palette cheap to
+inspect while leaving every geometry decision to a hand-authored model file.
 
 WHAT IT PUTS IN FRONT OF YOU, per tile:
 
@@ -17,13 +15,8 @@ WHAT IT PUTS IN FRONT OF YOU, per tile:
   * every index with its actual RGB **in the palette of a room that contains this tile** — not a
     borrowed one. A DX palette belongs to the room (claims C036-C038), and colouring a tile from
     the wrong room is how several outdoor-b tiles came to look like flat black,
-  * that map's GROUND colour, marked wherever it appears among the indices. This is the whole
-    decision: an index drawn in the ground colour is floor showing through and must stay flat.
-    Do not assume it is index 0 — on caves $4f the cave floor is index 1.
-
-The suggested `raise=` is a SUGGESTION and says so. It is the derivation issue #49 measured at 37%
-against hand-authored masks, printed because it is right often enough to be worth a glance and
-wrong often enough that it must not be pasted unread.
+  * that map's GROUND colour, marked wherever it appears among the indices. This is visual context,
+    never a mask or geometry suggestion. Do not assume it is index 0.
 """
 from __future__ import annotations
 
@@ -51,9 +44,8 @@ def room_index(rom, headers):
     Picking the first room found was wrong and produced wrong pictures. A DX palette belongs to the
     room, and a metatile that appears in 40 rooms has 40 palettes; caves $14 in map $08 room (5,0)
     resolves to white-on-black with a BLACK ground colour, while across the tileset as a whole it is
-    ordinary cave rock. Judging `raise=` from an unrepresentative room is judging a different
-    picture. So: the modal room, and the caller is told how many rooms disagree about the ground so
-    an outlier cannot pass silently."""
+    ordinary cave rock. So: the modal room, and the caller is told how many rooms disagree about
+    the ground colour so an outlier cannot pass silently."""
     first = {}
     for h in headers:
         rooms = read_map_rooms(rom, h)
@@ -96,41 +88,6 @@ def ground_colour(rom, header, pal, page):
     return hist.most_common(1)[0][0]
 
 
-def ground_entry(rom, header, page):
-    """The map's floor as a PALETTE ENTRY (slot * 4 + index), not as an RGB — issue #55.
-
-    `ground_colour` above asks "what colour is the floor" and every caller then asks "is this index
-    that colour", which conflates two indices whenever a palette draws them alike (10.4% of the
-    world's room/tile instances). This asks the question that actually decides `raise=`: **is this
-    index the SAME palette cell the ground is drawn from.** Same slot and same index means the
-    artist reached for the same colour, whatever that colour happens to be in this room.
-
-    It is also far less room-dependent: the entry is fixed by the tile's palette slot and its pixel
-    values, so it only moves when the ATTRIBUTE page moves, not when the palette block does."""
-    mt = read_metatiles(rom, header)
-    hist = collections.Counter()
-    for ti in mt[0].tiles:
-        for v in decode_tile(rom, header.gfx_bank, header.gfx_addr + ti * 16):
-            hist[page[ti] * 4 + v] += 1
-    return hist.most_common(1)[0][0]
-
-
-def entries_of(rom, header, tile, page):
-    """{colour index -> palette entry} for one metatile, so a caller can compare entries."""
-    mt = read_metatiles(rom, header)
-    out = {}
-    for ti in mt[tile].tiles:
-        for v in decode_tile(rom, header.gfx_bank, header.gfx_addr + ti * 16):
-            out[v] = page[ti] * 4 + v
-    return out
-
-
-def suggest_raise_structural(rom, header, tile, page):
-    """`raise=` by palette ENTRY rather than by rendered colour. The issue #55 replacement."""
-    g = ground_entry(rom, header, page)
-    return sorted(v for v, e in entries_of(rom, header, tile, page).items() if e != g)
-
-
 def picture(rom, header, tile, pal, page):
     """(16x16 grid of colour indices, {index: rgb})."""
     mt = read_metatiles(rom, header)
@@ -147,17 +104,9 @@ def picture(rom, header, tile, pal, page):
     return grid, colour
 
 
-def suggest_raise(colour, ground):
-    """Every index whose colour is not the ground colour. See issue #49 — a SUGGESTION, 37%."""
-    return sorted(v for v, c in colour.items() if c != ground)
-
-
-def authored_pairs(path):
+def authored_pairs_text(text):
     out = set()
-    p = pathlib.Path(path)
-    if not p.is_file():
-        return None
-    for line in p.read_text().splitlines():
+    for line in text.splitlines():
         body = line.split("#", 1)[0].split()
         if len(body) < 3:
             continue
@@ -172,41 +121,25 @@ def authored_pairs(path):
     return out
 
 
+def authored_pairs(path):
+    p = pathlib.Path(path)
+    if not p.is_file():
+        return None
+    return authored_pairs_text(p.read_text())
+
+
 def selftest() -> int:
     fails = []
-    # suggest_raise, both directions
-    if suggest_raise({0: (1, 1, 1), 1: (2, 2, 2)}, (1, 1, 1)) != [1]:
-        fails.append("an index drawn in the GROUND colour was suggested for raising — it is floor "
-                     "showing through and must stay flat")
-    if suggest_raise({0: (9, 9, 9), 1: (2, 2, 2)}, (1, 1, 1)) != [0, 1]:
-        fails.append("a tile with no ground colour in it must raise every index")
-    # the ground is NOT always index 0 — caves $4f is index 1, and assuming 0 is the bug this
-    # tool exists to prevent
-    if suggest_raise({0: (5, 5, 5), 1: (1, 1, 1), 2: (7, 7, 7)}, (1, 1, 1)) != [0, 2]:
-        fails.append("the ground was assumed to be index 0; on caves $4f it is index 1")
+    got = authored_pairs_text("* $04 upright\n00,01 $30 model model=cliff_se\n")
+    if got != {(-1, 0x04), (0, 0x30), (1, 0x30)}:
+        fails.append(f"placement coverage parsed as {got}")
     if authored_pairs("/definitely/not/here.txt") is not None:
         fails.append("a MISSING shapes.txt returned a set instead of None, so every tile would "
                      "read as unauthored")
-    # THE COLLAPSE CASE, both directions — issue #55. Two palette ENTRIES rendering the same RGB
-    # must be told apart by the structural test and must NOT be by the colour test, otherwise this
-    # selftest is not exercising the difference the two functions exist to have.
-    collapsed = {0: (0, 0, 0), 1: (0, 0, 0), 2: (9, 9, 9)}
-    if suggest_raise(collapsed, (0, 0, 0)) != [2]:
-        fails.append("the colour test stopped conflating two indices that render the same RGB — "
-                     "if that is now intended, issue #55 and this assertion are both stale")
-    # the structural half, on a synthetic slot/entry map rather than a ROM: entry = slot * 4 + index
-    ents, ground = {0: 4 * 1 + 0, 1: 4 * 2 + 1, 2: 4 * 2 + 2}, 4 * 2 + 1
-    if sorted(v for v, e in ents.items() if e != ground) != [0, 2]:
-        fails.append("the structural rule stopped excluding exactly the index whose palette ENTRY "
-                     "is the ground's")
-    if sorted(v for v, e in ents.items() if e != 4 * 3 + 3) != [0, 1, 2]:
-        fails.append("a tile containing NO ground entry must raise every index")
     for f in fails:
         print(f"SELFTEST FAIL  {f}", file=sys.stderr)
-    print(f"selftest: raise suggestion honours the ground colour, raises everything when the "
-          f"ground is absent, does not assume the ground is index 0, a missing table refuses, and "
-          f"the structural entry test separates two indices that render the same RGB "
-          f"({7 - len(fails)}/7 assertions passed)")
+    print(f"selftest: placement coverage reads wildcard/map-list rows and a missing table refuses "
+          f"({2 - len(fails)}/2 assertions passed)")
     return 1 if fails else 0
 
 
@@ -222,9 +155,8 @@ def main() -> int:
                     help="also show walkable tiles (left unauthored on purpose — they default to "
                          "flat, and 16 of 134 authored walkable tiles legitimately stand up)")
     ap.add_argument("--brief", action="store_true",
-                    help="one line per tile: which indices exist, which is the ground, how much of "
-                         "the cell is ground, and the suggested key. Enough to decide the common "
-                         "cases; drop --brief for the picture when a tile is ambiguous")
+                    help="one line per tile: indices, ground colour share and room denominator; "
+                         "drop --brief to see the picture and RGB values")
     ap.add_argument("--selftest", action="store_true")
     args = ap.parse_args()
     if args.selftest:
@@ -289,23 +221,18 @@ def main() -> int:
         pal, page = dx_colour(rom.data, home, rx, ry)
         ground = ground_colour(rom, h, pal, page)
         grid, colour = picture(rom, h, tile, pal, page)
-        # DO THE ROOMS AGREE? Same tile, different room, different palette — if the set of indices
-        # drawn in the ground colour is not the same everywhere, one `raise=` cannot serve them all
-        # and the tile needs a human rather than a suggestion.
-        verdicts = set()
+        # Same tile, different room, different palette. Report the variation as visual context;
+        # never turn it into geometry.
+        ground_sets = set()
         for orx, ory in sorted(all_rooms[(home, tile)]):
             opal, opage = dx_colour(rom.data, home, orx, ory)
             og = ground_colour(rom, h, opal, opage)
             _, ocol = picture(rom, h, tile, opal, opage)
-            verdicts.add(tuple(suggest_raise(ocol, og)))
-        # PARTLY AN ARTEFACT — see ground_colour's note and issue #55. A tile whose rooms
-        # "disagree" may simply have a palette that collapses two indices onto one RGB in some of
-        # them, which reads as the object index becoming floor. Treat this as "go and LOOK", which
-        # is what it was always for, not as evidence that the tile is genuinely ambiguous.
-        disagree = (f"  !! {len(verdicts)} different answers across the "
+            ground_sets.add(tuple(v for v, c in ocol.items() if c == og))
+        disagree = (f"  !! {len(ground_sets)} ground-index sets across the "
                     f"{len(all_rooms[(home, tile)])} room(s) that hold it: "
-                    f"{sorted(verdicts)} — palette varies by room, so pick deliberately"
-                    if len(verdicts) > 1 else "")
+                    f"{sorted(ground_sets)} — palette varies by room"
+                    if len(ground_sets) > 1 else "")
         ts = tileset_name(tileset_key(h))
         keystr = (",".join(f"{m:02x}" for m in sorted(mids)) if args.map is None
                   else f"{args.map:02x}")
@@ -313,10 +240,7 @@ def main() -> int:
             gidx = [v for v, c in colour.items() if c == ground]
             share = sum(1 for row in grid for v in row if colour[v] == ground) * 100 // 256
             print(f"  ${tile:02x} {n:>5} cells {cls:>9}  in {len(all_rooms[(home, tile)]):>3} room(s)  "
-                  f"ground={gidx if gidx else 'ABSENT'} ({share}%)  ->  "
-                  f"{keystr} ${tile:02x} voxel h=1.15 "
-                  f"raise={','.join(str(v) for v in suggest_raise(colour, ground))}"
-                  f"{disagree}")
+                  f"ground={gidx if gidx else 'ABSENT'} ({share}%) maps={keystr}{disagree}")
             shown += 1
             continue
         print(f"\n=== {ts} ${tile:02x} — {n} cells — {cls} (attr ${attr:02x}) — map ${home:02x} "
@@ -328,9 +252,6 @@ def main() -> int:
             mark = "   <-- THIS MAP'S GROUND: floor showing through, keep it flat" \
                    if colour[v] == ground else ""
             print(f"      {GLYPH[v]} index {v}  rgb{colour[v]}{mark}")
-        print(f"      suggestion (issue #49 — 37% against hand-authored, READ IT FIRST):")
-        print(f"      {keystr} ${tile:02x} voxel h=1.15 "
-              f"raise={','.join(str(v) for v in suggest_raise(colour, ground))}")
         shown += 1
 
     if shown == 0:

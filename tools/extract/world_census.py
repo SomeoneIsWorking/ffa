@@ -43,7 +43,6 @@ from __future__ import annotations
 
 import argparse
 import collections
-import os
 import pathlib
 import sys
 
@@ -62,29 +61,33 @@ def unloadable_lines(path):
     """Placement lines the C++ reader will REFUSE, as (line_no, text, why).
 
     The census counts a cell as authored if a line mentions it. The renderer has its own opinion,
-    and when the two disagree the census is the one that lies: 24 `voxel` lines written without
-    `h=` made ShapeTable refuse the ENTIRE file — the room loaded 0 of 80 cells authored while this
-    tool went on reporting 85.4% of the world covered. A coverage number computed from a file the
-    renderer will not load is worse than no number.
+    and when the two disagree the census is the one that lies. A coverage number computed from a
+    file the renderer will not load is worse than no number.
 
     This is a cheap pre-check of the two rules that actually bit, not a second parser:
     metatile_shapes.cpp stays authoritative, and anything it rejects for another reason still shows
     up as a refusal at render time."""
-    bad = []
     try:
-        lines = open(path, encoding="utf-8").read().splitlines()
+        text = pathlib.Path(path).read_text(encoding="utf-8")
     except OSError:
-        return bad
-    for no, raw in enumerate(lines, 1):
+        return []
+    return unloadable_text(text)
+
+
+def unloadable_text(text):
+    bad = []
+    for no, raw in enumerate(text.splitlines(), 1):
         body = raw.split("#", 1)[0].split()
         if len(body) < 3:
             continue
         shape, opts = body[2], body[3:]
         keys = {o.split("=", 1)[0] for o in opts if "=" in o}
         if shape == "voxel":
-            for need in ("h", "raise"):
-                if need not in keys:
-                    bad.append((no, raw.strip(), f"a voxel needs {need}="))
+            bad.append((no, raw.strip(), "the procedural voxel placement was removed"))
+        if "raise" in keys:
+            bad.append((no, raw.strip(), "the procedural raise= key was removed"))
+        if shape == "model" and "model" not in keys:
+            bad.append((no, raw.strip(), "a model cell needs model="))
         if shape == "flat" and "h" in keys:
             bad.append((no, raw.strip(), "a flat cell cannot take h="))
     return bad
@@ -443,28 +446,21 @@ def selftest() -> int:
     if mc.room_total != 2 or mc.decoded != 0 or len(mc.failed) != 1:
         fails.append("MapCensus lost a failed room; failures must stay visible against the total")
 
-    # --- loadability pre-check, both directions, against a real temp file
-    import tempfile
-    with tempfile.TemporaryDirectory() as td:
-        good = os.path.join(td, "good.txt")
-        with open(good, "w") as fh:
-            fh.write("* $04 voxel h=1.15 raise=0,1,2,3  # wall\n"
-                     "03 $00 flat                       # floor\n"
-                     "0d $2c upright h=0.6              # a sign\n"
-                     "# comment only\n\n")
-        if unloadable_lines(good):
-            fails.append(f"a VALID placement file was called unloadable: "
-                         f"{unloadable_lines(good)} — this would refuse every census run")
-        bad = os.path.join(td, "bad.txt")
-        with open(bad, "w") as fh:
-            fh.write("00 $30 voxel raise=0,1,2,3\n"      # no h=
-                     "00 $31 voxel h=1.0\n"               # no raise=
-                     "00 $32 flat h=1.0\n")               # flat cannot take h
-        got = {n for n, _, _ in unloadable_lines(bad)}
-        if got != {1, 2, 3}:
-            fails.append(f"the loadability check missed some invalid lines: flagged {sorted(got)}, "
-                         f"expected all three — a voxel without h= made the renderer refuse the "
-                         f"WHOLE file while this tool reported 85.4% coverage")
+    # --- loadability pre-check, both directions, without writing a duplicate fixture to disk
+    good = ("* $04 upright                     # wall\n"
+            "03 $00 flat                       # floor\n"
+            "0d $2c model model=sign           # a sign\n"
+            "# comment only\n\n")
+    if unloadable_text(good):
+        fails.append(f"a VALID placement file was called unloadable: "
+                     f"{unloadable_text(good)} — this would refuse every census run")
+    bad = ("00 $30 voxel h=1 raise=0,1,2,3\n"
+           "00 $31 model\n"
+           "00 $32 flat h=1.0\n")
+    got = {n for n, _, _ in unloadable_text(bad)}
+    if got != {1, 2, 3}:
+        fails.append(f"the loadability check missed some invalid lines: flagged {sorted(got)}, "
+                     f"expected all three")
 
     for f in fails:
         print(f"SELFTEST FAIL  {f}", file=sys.stderr)

@@ -3,22 +3,25 @@
 
 #include <format>
 #include <print>
-#include <string>
 #include <set>
+#include <string>
 #include <utility>
 #include <vector>
 
-#include "world/diorama_mesh.h"
 #include "world/collision.h"
+#include "world/diorama_mesh.h"
 #include "world/rom_data.h"
 
 namespace {
 int g_checks = 0, g_failures = 0;
 void check(bool cond, std::string_view what) {
     ++g_checks;
-    if (!cond) { ++g_failures; std::println("FAIL  {}", what); }
+    if (!cond) {
+        ++g_failures;
+        std::println("FAIL  {}", what);
+    }
 }
-}  // namespace
+} // namespace
 
 int main() {
     // Without a ROM there is nothing to compare against, and that must be stated rather than
@@ -34,8 +37,8 @@ int main() {
     // look finished while being a guess.
     std::vector<std::uint8_t> tiles(ffa::world::kRoomW * ffa::world::kRoomH, 0);
     std::vector<ffa::world::Metatile> mts(1);
-    mts[0].attr_a = 0x00;  // blocks land, water and air
-    mts[0].attr_b = 0x00;
+    mts[0].attr_a   = 0x00; // blocks land, water and air
+    mts[0].attr_b   = 0x00;
     const auto bare = ffa::world::build_room_mesh(tiles, mts, {}, nullptr, 0);
     check(!bare.vertices.empty(), "a full room produces geometry");
     check(bare.unauthored_cells == ffa::world::kRoomW * ffa::world::kRoomH,
@@ -66,13 +69,12 @@ int main() {
               "a camera-facing upright carries signed offsets for shader-time rotation");
     }
 
-    mts[0].attr_b = 0x04;  // kMaskAir: blocks land but a flying object passes over
+    mts[0].attr_b = 0x04; // kMaskAir: blocks land but a flying object passes over
     check(ffa::world::build_room_mesh(tiles, mts, {}, nullptr, 0).cells[0].rom_class ==
               ffa::world::RomClass::kBlocksLandOnly,
           "a cell that blocks land but not air is reported as furniture-like");
-    mts[0].attr_a = 0x30;  // land-passable
-    check(ffa::world::build_room_mesh(tiles, mts, {}, nullptr, 0).cells[0].rom_class ==
-              ffa::world::RomClass::kWalkable,
+    mts[0].attr_a = 0x30; // land-passable
+    check(ffa::world::build_room_mesh(tiles, mts, {}, nullptr, 0).cells[0].rom_class == ffa::world::RomClass::kWalkable,
           "a land-passable cell is reported as walkable");
 
     // A short room must not produce a partial mesh.
@@ -89,8 +91,7 @@ int main() {
         ShapeSpec spec;
         std::string error;
 
-        check(parse_shape_line("0d $2c upright h=0.6 face=x+ group=rock # boulder", 1, map, mt,
-                               spec, error),
+        check(parse_shape_line("0d $2c upright h=0.6 face=x+ group=rock # boulder", 1, map, mt, spec, error),
               "a well-formed authored line parses");
         check(map == 0x0d && mt == 0x2c, "the map and metatile are read as hex");
         check(spec.shape == Shape::kUpright, "the placement name is read");
@@ -99,8 +100,7 @@ int main() {
         check(spec.group == "rock", "the group is read");
         check(spec.note == "boulder", "the authoring note is kept, not discarded");
 
-        check(parse_shape_line("* $52 flat", 2, map, mt, spec, error) && map == -1,
-              "'*' means every map");
+        check(parse_shape_line("* $52 flat", 2, map, mt, spec, error) && map == -1, "'*' means every map");
         check(parse_shape_line("  # just a comment", 3, map, mt, spec, error) && mt == -1,
               "a comment line yields no entry and is not an error");
         check(parse_shape_line("", 4, map, mt, spec, error) && mt == -1,
@@ -116,18 +116,16 @@ int main() {
         check(error.find("uprght") != std::string::npos, "the rejection names the bad token");
         check(!parse_shape_line("0d $2c upright wobble=3", 8, map, mt, spec, error),
               "an unknown key is REJECTED, not ignored");
-        check(!parse_shape_line("0d $2c upright h=high", 9, map, mt, spec, error),
-              "a non-numeric value is REJECTED");
+        check(!parse_shape_line("0d $2c upright h=high", 9, map, mt, spec, error), "a non-numeric value is REJECTED");
         // MULTI-MAP KEYS: the maps sharing one tileset get one decision. Both directions, plus
         // the refusal — a caller that cannot take extra maps must ERROR, never silently keep the
         // first and drop the rest, which would author one map and leave the others looking done.
         {
             std::vector<int> more;
-            check(parse_shape_line("02,04,05,06 $28 upright", 20, map, mt, spec, error, &more) &&
-                      map == 0x02 && more == std::vector<int>{0x04, 0x05, 0x06} && mt == 0x28,
+            check(parse_shape_line("02,04,05,06 $28 upright", 20, map, mt, spec, error, &more) && map == 0x02 &&
+                      more == std::vector<int>{0x04, 0x05, 0x06} && mt == 0x28,
                   "a comma-separated map list parses to every map it names");
-            check(parse_shape_line("03 $28 upright", 21, map, mt, spec, error, &more) &&
-                      map == 0x03 && more.empty(),
+            check(parse_shape_line("03 $28 upright", 21, map, mt, spec, error, &more) && map == 0x03 && more.empty(),
                   "a single map leaves the extra-map list empty");
             check(!parse_shape_line("02,04 $28 upright", 22, map, mt, spec, error),
                   "a multi-map key with nowhere to put the extras is refused, not truncated");
@@ -136,10 +134,8 @@ int main() {
             check(!parse_shape_line("02, $28 upright", 24, map, mt, spec, error, &more),
                   "an empty entry in the list is refused");
         }
-        check(!parse_shape_line("zz $2c upright", 10, map, mt, spec, error),
-              "a bad map index is REJECTED");
-        check(!parse_shape_line("0d $2c", 11, map, mt, spec, error),
-              "a line with no placement is REJECTED");
+        check(!parse_shape_line("zz $2c upright", 10, map, mt, spec, error), "a bad map index is REJECTED");
+        check(!parse_shape_line("0d $2c", 11, map, mt, spec, error), "a line with no placement is REJECTED");
         check(!parse_shape_line("0d $2c upright depth=2", 12, map, mt, spec, error),
               "a depth outside the object is REJECTED");
         // A key the placement ignores is a mistake about what the placement does, and accepting it
@@ -162,14 +158,15 @@ int main() {
     {
         std::array<std::uint8_t, 160> oam{};
         const auto put = [&](int i, int x, int y, int tile) {
-            oam[i * 4] = static_cast<std::uint8_t>(y + 16);
+            oam[i * 4]     = static_cast<std::uint8_t>(y + 16);
             oam[i * 4 + 1] = static_cast<std::uint8_t>(x + 8);
             oam[i * 4 + 2] = static_cast<std::uint8_t>(tile);
         };
-        put(0, 72, 64, 0x20); put(1, 80, 64, 0x22);   // player, two adjacent pieces
-        put(2, 72, 80, 0x24); put(3, 80, 80, 0x26);   // enemy, touching the player vertically
-        const std::array<ffa::world::CharacterLocate, 2> people{{{80, 64, true, false},
-                                                                    {80, 80, false, false}}};
+        put(0, 72, 64, 0x20);
+        put(1, 80, 64, 0x22); // player, two adjacent pieces
+        put(2, 72, 80, 0x24);
+        put(3, 80, 80, 0x26); // enemy, touching the player vertically
+        const std::array<ffa::world::CharacterLocate, 2> people{{{80, 64, true, false}, {80, 80, false, false}}};
         const auto batch = ffa::world::build_sprite_batch(oam, true, false, people);
         check(batch.characters == 2 && batch.entity_owned_entries == 4,
               "touching OAM characters stay separate when their entities identify them");
@@ -179,12 +176,10 @@ int main() {
         ffa::world::RoomMesh elevated;
         elevated.walk_surface[80 * ffa::world::RoomMesh::kSurfaceW + 80] = 0.75f;
         const auto raised = ffa::world::build_sprite_batch(oam, true, true, people, &elevated);
-        check(raised.shadow_vertices == 12 &&
-                  std::abs(raised.vertices.front().y - 0.77f) < 0.0001f &&
+        check(raised.shadow_vertices == 12 && std::abs(raised.vertices.front().y - 0.77f) < 0.0001f &&
                   std::abs(raised.vertices[raised.shadow_vertices].y - 0.75f) < 0.0001f,
               "a sprite's feet and its contact shadow follow the model surface at its OAM anchor");
     }
-
 
     // ── hand-woven models ───────────────────────────────────────────────────────────────────────
     // The geometry, which up to now had only been looked at. What a wrong emitter still LOOKS fine
@@ -199,20 +194,20 @@ int main() {
               "a model placement parses and carries its name");
         check(!ffa::world::parse_shape_line("03 $1d model", 2, map, mt, spec, error),
               "a model placement with no model= is REJECTED — it names nothing to draw");
-        check(!ffa::world::parse_shape_line("03 $1d voxel h=1 model=stool", 3, map, mt, spec, error),
-              "model= on a placement that never draws one is REJECTED");
-        check(ffa::world::parse_shape_line("03 $1d model model=x floor=$38", 4, map, mt, spec,
-                                           error) && spec.floor_metatile == 0x38,
+        check(!ffa::world::parse_shape_line("03 $1d voxel h=1", 3, map, mt, spec, error),
+              "the removed pixel-extrusion placement is REJECTED");
+        check(ffa::world::parse_shape_line("03 $1d model model=x floor=$38", 4, map, mt, spec, error) &&
+                  spec.floor_metatile == 0x38,
               "floor= names the metatile whose picture lies underneath");
-        check(!ffa::world::parse_shape_line("03 $1d model model=x floor=zz", 5, map, mt, spec,
-                                            error),
+        check(!ffa::world::parse_shape_line("03 $1d model model=x floor=zz", 5, map, mt, spec, error),
               "a floor= that is not a metatile index is REJECTED");
-        check(ffa::world::parse_shape_line("03 $1d model model=x surface=walk", 6, map, mt,
-                                           spec, error) && spec.walk_surface,
+        check(ffa::world::parse_shape_line("03 $1d model model=x surface=walk", 6, map, mt, spec, error) &&
+                  spec.walk_surface,
               "surface=walk explicitly marks a model as a character walk surface");
-        check(!ffa::world::parse_shape_line("03 $1d voxel surface=walk", 7, map, mt, spec,
-                                            error),
+        check(!ffa::world::parse_shape_line("03 $1d flat surface=walk", 7, map, mt, spec, error),
               "surface=walk on a non-model is REJECTED rather than ignored");
+        check(!ffa::world::parse_shape_line("03 $1d flat raise=1,2", 8, map, mt, spec, error),
+              "raise= is REJECTED instead of silently restoring procedural extrusion");
     }
 
     // The mesh a model actually produces. Built through the real path — a real authored table and
@@ -223,24 +218,22 @@ int main() {
         // whole surface is 24 faces: a culling emitter says 24 and one that culls nothing says 48.
         VoxModel cube;
         cube.size_x = cube.size_y = cube.size_z = 2;
-        cube.palette[1] = 0xFF808080u;
+        cube.palette[1]                         = 0xFF808080u;
         for (int z = 0; z < 2; ++z)
             for (int y = 0; y < 2; ++y)
                 for (int x = 0; x < 2; ++x)
-                    cube.voxels.push_back({static_cast<std::uint8_t>(x),
-                                           static_cast<std::uint8_t>(y),
-                                           static_cast<std::uint8_t>(z), 1});
+                    cube.voxels.push_back(
+                        {static_cast<std::uint8_t>(x), static_cast<std::uint8_t>(y), static_cast<std::uint8_t>(z), 1});
         cube.occupancy.assign(8, 1);
-        check(cube.solid(1, 1, 1) && !cube.solid(2, 0, 0),
-              "a model knows which of its own cells are solid");
+        check(cube.solid(1, 1, 1) && !cube.solid(2, 0, 0), "a model knows which of its own cells are solid");
 
         VoxLibrary lib;
         lib.insert("cube", cube);
 
         std::vector<std::uint8_t> tiles(kRoomW * kRoomH, 0x00);
-        tiles[0] = 0x10;                       // one lone model cell
-        tiles[11] = tiles[21] = 0x20;          // two cells of one grouped model, stacked in z
-        tiles[13] = 0x30;                      // a model whose name does not resolve
+        tiles[0]  = 0x10;             // one lone model cell
+        tiles[11] = tiles[21] = 0x20; // two cells of one grouped model, stacked in z
+        tiles[13]             = 0x30; // a model whose name does not resolve
         std::vector<Metatile> mts(0x40);
         std::vector<CellArt> art(kRoomW * kRoomH);
 
@@ -257,8 +250,7 @@ int main() {
               "a placement table parses from text");
 
         const RoomMesh mesh = build_room_mesh(tiles, mts, art, &table, 3, {}, 0.0f, &lib);
-        check(mesh.model_drawn == 2,
-              "the lone model and the GROUPED pair are two objects, not three");
+        check(mesh.model_drawn == 2, "the lone model and the GROUPED pair are two objects, not three");
         check(mesh.model_requests == 3, "and the unresolved one is still counted as asked for");
         check(mesh.model_faces == 48, "each cube is its 24-face surface, not its 48 raw faces");
         check(mesh.model_vertices.size() == static_cast<std::size_t>(mesh.model_faces) * 6,
@@ -268,15 +260,14 @@ int main() {
         // around x = 0.5; if it hugged the corner it would be at 0.0..0.125.
         float min_x = 1e9f, max_x = -1e9f, min_y = 1e9f;
         for (const auto& v : mesh.model_vertices) {
-            if (v.z > 1.0f) continue;          // only the lone cube, which is in the first row
+            if (v.z > 1.0f) continue; // only the lone cube, which is in the first row
             min_x = std::min(min_x, v.x);
             max_x = std::max(max_x, v.x);
             min_y = std::min(min_y, v.y);
         }
         check(min_x > 0.4f && max_x < 0.6f, "a model narrower than its cell is CENTRED in it");
         check(min_y == 0.0f, "and stands on the floor");
-        check(std::abs(mesh.walk_height_at(0.5f, 0.5f) - 0.125f) < 0.0001f &&
-                  mesh.walk_height_at(1.5f, 1.5f) == 0.0f,
+        check(std::abs(mesh.walk_height_at(0.5f, 0.5f) - 0.125f) < 0.0001f && mesh.walk_height_at(1.5f, 1.5f) == 0.0f,
               "an opted-in model records its real occupied height, while ordinary ground stays flat");
 
         // The unresolved name must not draw and must not blank the cell: its own tile lies flat.
@@ -286,27 +277,26 @@ int main() {
         // makes one model right on the DMG image and on the coloured DX image both, and a wrong
         // implementation looks perfectly fine in a screenshot of whichever image it was woven for.
         ShapeTable gp;
-        check(gp.load_text("03 $00 flat\n03 $10 model model=cube paint=game\n", "<test>", error),
-              "paint=game parses");
-        check(!gp.load_text("03 $10 voxel h=1 paint=game\n", "<x>", error),
+        check(gp.load_text("03 $00 flat\n03 $10 model model=cube paint=game\n", "<test>", error), "paint=game parses");
+        check(!gp.load_text("03 $10 flat paint=game\n", "<x>", error),
               "paint= on a placement that has no model is REJECTED");
 
-        VoxModel painted = cube;
-        painted.palette[1] = 0xFF0000FFu;          // the file says RED
+        VoxModel painted   = cube;
+        painted.palette[1] = 0xFF0000FFu; // the file says RED
         VoxLibrary plib;
         plib.insert("cube", painted);
 
         std::vector<float> pal(32 * 3, 0.0f);
-        pal[0] = 0.0f; pal[1] = 1.0f; pal[2] = 0.0f;   // palette 0, colour index 0: GREEN
+        pal[0] = 0.0f;
+        pal[1] = 1.0f;
+        pal[2] = 0.0f; // palette 0, colour index 0: GREEN
         std::vector<std::uint8_t> one(kRoomW * kRoomH, 0x00);
         one[0] = 0x10;
         ShapeTable op;
-        check(op.load_text("03 $00 flat\n03 $10 model model=cube paint=own\n", "<test>", error),
-              "paint=own parses");
-        const RoomMesh own = build_room_mesh(one, mts, art, &op, 3, {}, 0.0f, &plib);
+        check(op.load_text("03 $00 flat\n03 $10 model model=cube paint=own\n", "<test>", error), "paint=own parses");
+        const RoomMesh own  = build_room_mesh(one, mts, art, &op, 3, {}, 0.0f, &plib);
         const RoomMesh game = build_room_mesh(one, mts, art, &gp, 3, {}, 0.0f, &plib, pal);
-        check(!own.model_vertices.empty() && !game.model_vertices.empty(),
-              "both models are drawn");
+        check(!own.model_vertices.empty() && !game.model_vertices.empty(), "both models are drawn");
         if (own.model_vertices.empty() || game.model_vertices.empty()) {
             std::println("      (skipping the colour checks: nothing was drawn to check)");
         } else {
@@ -318,11 +308,9 @@ int main() {
 
         // And it follows the palette: the same model, a different scene, a different colour.
         std::vector<float> other(32 * 3, 0.0f);
-        other[2] = 1.0f;                                // now colour index 0 is BLUE
-        const RoomMesh dx =
-            build_room_mesh(one, mts, art, &gp, 3, {}, 0.0f, &plib, other);
-        check(!dx.model_vertices.empty() && dx.model_vertices[0].b > 0.9f &&
-                  dx.model_vertices[0].g < 0.1f,
+        other[2]          = 1.0f; // now colour index 0 is BLUE
+        const RoomMesh dx = build_room_mesh(one, mts, art, &gp, 3, {}, 0.0f, &plib, other);
+        check(!dx.model_vertices.empty() && dx.model_vertices[0].b > 0.9f && dx.model_vertices[0].g < 0.1f,
               "and re-colours when the scene's palette changes — which is what DX is");
 
         // paint=tile, the DEFAULT and the point of the whole thing: the model is coloured by the
@@ -338,10 +326,8 @@ int main() {
         std::vector<std::uint8_t> pixels(128 * 256);
         for (std::size_t i = 0; i < pixels.size(); ++i) pixels[i] = static_cast<std::uint8_t>(i & 3);
         std::vector<CellArt> art2(kRoomW * kRoomH);
-        const RoomMesh tiled =
-            build_room_mesh(one, mts, art2, &tp, 3, pixels, 0.0f, &plib);
-        check(tiled.model_vertices.empty(),
-              "a tile-painted model puts NOTHING in the model stream");
+        const RoomMesh tiled = build_room_mesh(one, mts, art2, &tp, 3, pixels, 0.0f, &plib);
+        check(tiled.model_vertices.empty(), "a tile-painted model puts NOTHING in the model stream");
         check(tiled.model_faces == 24, "and its 24-face surface goes into the terrain stream");
         // The cube is 2x2 voxels in plan, so it stands over exactly FOUR pixels of the tile and
         // must sample four DISTINCT texels — one per column, every face of a column sharing its
@@ -354,8 +340,7 @@ int main() {
             texels.insert({v.u, v.v});
         }
         check(texels.size() == 4,
-              std::format("the 2x2 model samples one texel per column — 4 distinct, saw {}",
-                          texels.size()));
+              std::format("the 2x2 model samples one texel per column — 4 distinct, saw {}", texels.size()));
 
         // Without the tile pixels it must draw NOTHING and say so, never fall back to the file's
         // colours: a model silently painted in its own colours looks like a working model.
@@ -404,8 +389,7 @@ int main() {
         // stage one would agree here and nowhere below.
         for (std::uint8_t d = 0; d < 4; ++d) {
             for (std::uint8_t e = 0; e < 4; ++e) {
-                check(tile_collision(1, 0x0030, d, e) == P,
-                      std::format("land $30 is open at quadrant ({},{})", d, e));
+                check(tile_collision(1, 0x0030, d, e) == P, std::format("land $30 is open at quadrant ({},{})", d, e));
             }
         }
         // $10 alone ($1a28): passable iff (D & E) is odd, D unchanged. All four parities, so an
@@ -448,12 +432,12 @@ int main() {
             ctx.metatile_attr = [&](int d, int e) -> std::uint16_t {
                 consulted_d = d;
                 consulted_e = e;
-                return 0x0008;   // the bit the path tests, so "passable" means it looked here
+                return 0x0008; // the bit the path tests, so "passable" means it looked here
             };
             const auto probe = [&](std::uint8_t c, std::uint8_t d, std::uint8_t e) {
                 consulted_d = consulted_e = -1;
-                ctx.encoding = 0;
-                ctx.dir_flags = c;
+                ctx.encoding              = 0;
+                ctx.dir_flags             = c;
                 return tile_collision(1, 0x0000, d, e, &ctx);
             };
 
@@ -462,8 +446,7 @@ int main() {
             // blocked outright -- the opposite of what testing the caller's E would give.
             check(probe(0x00, 4, 5) == P && consulted_e == 6,
                   std::format("door: vertical at E=5 consults E+1=6, saw {}", consulted_e));
-            check(probe(0x00, 4, 4) == B,
-                  "door: vertical at E=4 blocks, because E+1=5 is odd ($19f9)");
+            check(probe(0x00, 4, 4) == B, "door: vertical at E=4 blocks, because E+1=5 is odd ($19f9)");
 
             // Horizontal move takes $19bc instead. Bit 7 of C XOR bit 0 of D blocks; with that
             // passed, bit 0 of C picks E+1 (east) or E-1 (west) from the incremented E.
@@ -471,24 +454,19 @@ int main() {
                   std::format("door: east consults (E+1)+1=7, saw {}", consulted_e));
             check(probe(0x02, 4, 5) == P && consulted_e == 5,
                   std::format("door: west consults (E+1)-1=5, saw {}", consulted_e));
-            check(probe(0x81, 4, 5) == B,
-                  "door: C bit 7 set with even D blocks at $19bc ((C>>7) ^ D)");
-            check(probe(0x81, 5, 5) == P,
-                  "door: C bit 7 set with odd D passes the $19bc parity test");
+            check(probe(0x81, 4, 5) == B, "door: C bit 7 set with even D blocks at $19bc ((C>>7) ^ D)");
+            check(probe(0x81, 5, 5) == P, "door: C bit 7 set with odd D passes the $19bc parity test");
             // E is a register: west out of column 0 wraps to 255, which is what drives
             // getRoomMetaTileAttributes' bit-7 clamp. Computing it in int would consult -1.
             check(probe(0x02, 4, 255) == P && consulted_e == 255,
-                  std::format("door: west from E=255 wraps to 255 like the ROM, saw {}",
-                              consulted_e));
+                  std::format("door: west from E=255 wraps to 255 like the ROM, saw {}", consulted_e));
 
             // ONLY bits 0 and 1 of C are horizontal. $19f1 tests exactly those two; bit 2 is the
             // dispatcher's NORTH and must still take the vertical path, and the high flag bits are
             // not direction at all. Without these, widening the test to `c & 0x07` survives.
             check(probe(0x04, 4, 5) == P && consulted_e == 6,
-                  std::format("door: C bit 2 (north) is VERTICAL, consults E+1=6, saw {}",
-                              consulted_e));
-            check(probe(0x04, 4, 4) == B,
-                  "door: north at E=4 blocks on the $19f9 parity, like any vertical move");
+                  std::format("door: C bit 2 (north) is VERTICAL, consults E+1=6, saw {}", consulted_e));
+            check(probe(0x04, 4, 4) == B, "door: north at E=4 blocks on the $19f9 parity, like any vertical move");
             check(probe(0x08, 4, 5) == P && consulted_e == 6,
                   "door: C bit 3 is not a direction bit and does not reach $19bc");
             // C = 12 is bits 2 and 3 together, an observed real value (instrument I007).
@@ -513,7 +491,7 @@ int main() {
             ctx.encoding = 1;
             std::vector<std::uint8_t> table(kDoorSlots * kDoorStride, 0xEE);
             const auto put = [&](int slot, int pair, std::uint8_t x, std::uint8_t y) {
-                table[slot * kDoorStride + pair * 2] = x;
+                table[slot * kDoorStride + pair * 2]     = x;
                 table[slot * kDoorStride + pair * 2 + 1] = y;
             };
             ctx.rom_byte = [&](std::uint16_t a) -> std::uint8_t {
@@ -522,7 +500,7 @@ int main() {
             };
             const auto enc1 = [&](std::uint8_t c, std::uint8_t d, std::uint8_t e) {
                 consulted_d = consulted_e = -1;
-                ctx.dir_flags = c;
+                ctx.dir_flags             = c;
                 return tile_collision(1, 0x0000, d, e, &ctx);
             };
 
@@ -538,8 +516,7 @@ int main() {
             put(0, 0, /*x=*/2, /*y=*/2);
             put(0, 1, /*x=*/3, /*y=*/2);
             check(enc1(0x00, 4, 5) == P && consulted_e == 6,
-                  std::format("door enc1: slot 0 gives mask $08, vertical test, saw E={}",
-                              consulted_e));
+                  std::format("door enc1: slot 0 gives mask $08, vertical test, saw E={}", consulted_e));
             // The caller's C is IGNORED here — it was overwritten by the table lookup. Passing a
             // C whose bit 0 is set must NOT switch to the horizontal test.
             check(enc1(0x01, 4, 5) == P && consulted_e == 6,
@@ -548,7 +525,8 @@ int main() {
             // Slot 3 is mask $01 (8 -> 4 -> 2 -> 1), whose bit 0 IS set, so the same cell now takes
             // the horizontal test instead. Same coordinates, different branch, purely from which
             // slot matched — which is the whole point of the mask.
-            put(0, 0, 0xEE, 0xEE); put(0, 1, 0xEE, 0xEE);
+            put(0, 0, 0xEE, 0xEE);
+            put(0, 1, 0xEE, 0xEE);
             // Slot 3's mask is $01 (the sequence is 8, 4, 2, 1), whose bit 0 IS set, so the same
             // cell now takes the HORIZONTAL test instead. Both lookups must land on a FIRST pair,
             // or bit 7 gets set and $19bc's parity decides instead — which is the next case.
@@ -557,8 +535,7 @@ int main() {
             put(3, 0, 2, 2);
             put(7, 0, 3, 2);
             check(enc1(0x00, 4, 5) == P && consulted_e == 7,
-                  std::format("door enc1: mask $01 takes the horizontal test, saw E={}",
-                              consulted_e));
+                  std::format("door enc1: mask $01 takes the horizontal test, saw E={}", consulted_e));
             // The wrap itself: slot 7 must behave as slot 3 does, not run off the end of the mask.
             put(3, 0, 0xEE, 0xEE);
             put(7, 0, 2, 2);
@@ -571,14 +548,13 @@ int main() {
             // Bit 7 must come from the FIRST lookup, because the second one's C is discarded by the
             // push/pop at $19d8/$19e3. So put the match on slot 3's SECOND pair.
             for (auto& b : table) b = 0xEE;
-            put(3, 1, 2, 2);   // first lookup hits a second pair -> C = $01 | $80
-            put(7, 0, 3, 2);   // second lookup must hit, but its C is thrown away
+            put(3, 1, 2, 2); // first lookup hits a second pair -> C = $01 | $80
+            put(7, 0, 3, 2); // second lookup must hit, but its C is thrown away
             check(enc1(0x00, 4, 5) == B,
                   "door enc1: a FIRST-lookup second-pair match sets bit 7 and $19bc's parity blocks");
             // ... and with an ODD D the same bit 7 passes, so it is the XOR that decides rather
             // than bit 7 blocking outright. D=5 is still metatile row 2, so the table still hits.
-            check(enc1(0x00, 5, 5) == P,
-                  "door enc1: bit 7 XORs against D — odd D passes where even D blocked");
+            check(enc1(0x00, 5, 5) == P, "door enc1: bit 7 XORs against D — odd D passes where even D blocked");
 
             // ASYMMETRIC coordinates, because every case above happens to use metatile (2,2) or a
             // pair that fails the same way when x and y are swapped — a transposed comparison
@@ -587,16 +563,14 @@ int main() {
             for (auto& b : table) b = 0xEE;
             put(3, 0, /*x=*/3, /*y=*/2);
             put(7, 0, /*x=*/4, /*y=*/2);
-            check(enc1(0x00, 4, 7) == P,
-                  "door enc1: the table is keyed (x, y) — E is compared first, then D");
+            check(enc1(0x00, 4, 7) == P, "door enc1: the table is keyed (x, y) — E is compared first, then D");
             for (auto& b : table) b = 0xEE;
             put(3, 0, /*x=*/2, /*y=*/3);
             put(7, 0, /*x=*/2, /*y=*/4);
             // A transposed entry does not match, so this drops into $199c and blocks on the
             // single-metatile parity — a different answer from the P above, which is what makes
             // the key order observable.
-            check(enc1(0x00, 4, 7) == B,
-                  "door enc1: a transposed table entry does NOT match — proves the key order");
+            check(enc1(0x00, 4, 7) == B, "door enc1: a transposed table entry does NOT match — proves the key order");
 
             // ── $199c: the branch taken when the FIRST lookup misses ──────────────────────────
             //
@@ -607,7 +581,8 @@ int main() {
             // First lookup misses (nothing at metatile (2,2)); the single-metatile stage must run.
             // attr $0030 is open at every quadrant, so it passes and the branch continues.
             ctx.metatile_attr = [&](int d, int e) -> std::uint16_t {
-                consulted_d = d; consulted_e = e;
+                consulted_d = d;
+                consulted_e = e;
                 return 0x0030;
             };
             check(enc1(0x00, 4, 5) == B,
@@ -618,19 +593,19 @@ int main() {
             // branch, the miss value $08 would block instead.
             put(3, 0, /*x=*/3, /*y=*/2);
             ctx.metatile_attr = [&](int d, int e) -> std::uint16_t {
-                consulted_d = d; consulted_e = e;
-                return 0x0038;   // $30 open for the half-tile stage, $08 set for the door verdict
+                consulted_d = d;
+                consulted_e = e;
+                return 0x0038; // $30 open for the half-tile stage, $08 set for the door verdict
             };
             check(enc1(0x00, 4, 5) == P && consulted_e == 7,
-                  std::format("door $199c: the second lookup's C SURVIVES here, saw E={}",
-                              consulted_e));
+                  std::format("door $199c: the second lookup's C SURVIVES here, saw E={}", consulted_e));
 
             // The half-tile stage must run BEFORE the door tests, and the only way to see that is a
             // case where it blocks while the door test would have passed. attr $0008 has neither
             // $10 nor $20, so parity(D & E) decides and 4 & 5 = 4 is even -> blocked; but bit 3 is
             // set, so if the stage were skipped the door verdict would say passable.
             for (auto& b : table) b = 0xEE;
-            put(3, 0, /*x=*/3, /*y=*/2);            // second lookup hits, so only the stage blocks
+            put(3, 0, /*x=*/3, /*y=*/2); // second lookup hits, so only the stage blocks
             ctx.metatile_attr = [&](int, int) -> std::uint16_t { return 0x0008; };
             check(enc1(0x00, 4, 5) == B,
                   "door $199c: the half-tile stage runs FIRST and can block a door that would pass");
@@ -639,7 +614,8 @@ int main() {
             // verdict, so from here the C bits alone decide. Slot 1 is mask $04 and slot 0 is $08 —
             // the two the branch rejects at $19b4 and $19b8.
             ctx.metatile_attr = [&](int d, int e) -> std::uint16_t {
-                consulted_d = d; consulted_e = e;
+                consulted_d = d;
+                consulted_e = e;
                 return 0x0038;
             };
             for (auto& b : table) b = 0xEE;
@@ -649,18 +625,16 @@ int main() {
             put(0, 0, 3, 2);
             check(enc1(0x00, 4, 5) == B, "door $199c: bit 3 of C (slot mask $08) blocks at $19b8");
             for (auto& b : table) b = 0xEE;
-            put(2, 0, 3, 2);                        // mask $02: neither bit set, so it continues
-            check(enc1(0x00, 4, 5) == P,
-                  "door $199c: mask $02 clears both tests and reaches $19bc");
+            put(2, 0, 3, 2); // mask $02: neither bit set, so it continues
+            check(enc1(0x00, 4, 5) == P, "door $199c: mask $02 clears both tests and reaches $19bc");
 
             // BOTH lookups miss. C must be the $08 the loop leaves behind, NOT the caller's
             // direction bits — bit 3 then blocks. Passing dir_flags=$01 makes the difference
             // visible: keeping the caller's C would clear both tests and pass.
             for (auto& b : table) b = 0xEE;
-            check(enc1(0x01, 4, 5) == B,
-                  "door $199c: a missed lookup leaves C=$08, not the caller's direction bits");
+            check(enc1(0x01, 4, 5) == B, "door $199c: a missed lookup leaves C=$08, not the caller's direction bits");
 
-            ctx.rom_byte = nullptr;
+            ctx.rom_byte  = nullptr;
             ctx.dir_flags = 0;
             check(tile_collision(1, 0x0000, 4, 5, &ctx) == ffa::world::Passability::kDoorDependent,
                   "door enc1: without the table, decline rather than read nothing and answer");
@@ -677,14 +651,13 @@ int main() {
         for (int bits = 0; bits < 4; ++bits) {
             const std::uint16_t w = static_cast<std::uint16_t>(bits << 4);
             switch (land_class(w)) {
-                case LandClass::kOpen: ++open; break;
-                case LandClass::kHalfParity: ++half; break;
-                case LandClass::kDoorDependent: ++door; break;
+            case LandClass::kOpen: ++open; break;
+            case LandClass::kHalfParity: ++half; break;
+            case LandClass::kDoorDependent: ++door; break;
             }
         }
         check(open == 1 && half == 2 && door == 1,
-              std::format("land_class partitions the $30 field 1/2/1, saw {}/{}/{}",
-                          open, half, door));
+              std::format("land_class partitions the $30 field 1/2/1, saw {}/{}/{}", open, half, door));
         check(land_class(0xFFCF) == LandClass::kDoorDependent,
               "land_class looks at $30 only, not at the bits around it");
     }

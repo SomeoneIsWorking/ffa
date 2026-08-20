@@ -22,6 +22,9 @@
 # Then:  python3 tools/vox/weave.py data/diorama/voxels/src/cliff_sw.vxt
 #        and in shapes.txt:  00,01 $xx model model=cliff_sw
 
+palette
+  h = g2
+
 heights
   f...............
   ff..............

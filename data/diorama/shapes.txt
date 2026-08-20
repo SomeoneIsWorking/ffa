@@ -1,822 +1,494 @@
 # Hand-authored placement for the diorama, one line per metatile.
 #
-#   <map|*>  <metatile>  <placement>  [h= lift= depth= face= group= raise= paint= floor= model=]   # note
+#   <map|*> <metatile> <placement> [h= lift= depth= face= group= paint= floor= model= surface=]
 #
-# WHY THIS FILE IS AUTHORED. The ROM knows two things bearing on a metatile's form: whether a
-# walking object may enter it, and whether a flying one may pass over it. Two bits. A tree, a cliff
-# and a house wall all block both; a table, a pot, a bush and a boulder all block only the first.
-# There is no third bit and no shape table to recover, so what each picture depicts is a judgement,
-# made here, by hand.
+# The ROM supplies collision and top-down pixels, not 3D form. `flat`, `upright`, `cross`, and
+# `hidden` place the original picture without inventing volume. `model` names a hand-authored
+# `.vox` file; it is the only volumetric placement and every visible voxel comes from that file.
+# Pixel colours may paint an authored model, but never create, raise, or remove its geometry.
 #
-# WHY NOTHING IS EXTRUDED. An earlier version gave each metatile a box and painted a vertical face
-# on it — the top-down art stretched down the side, or a palette gradient standing in for one. Both
-# are fabrications: a Game Boy metatile is drawn from above and contains no picture of the object's
-# side. Every knob for choosing WHICH fabrication to use was a way of choosing how to lie. So the
-# game's pictures are used unmodified, in one of two positions.
-#
-# Authoring NEVER changes collision. The ROM's passability stays the only thing the player is
-# stopped by; this file decides what is drawn, nothing else.
-#
-# Placements:
-#   voxel     each PIXEL of the tile becomes a column of height h=; raise= names which colour
-#             indices stand up. THE DEFAULT CHOICE for anything solid — a voxel's side IS its
-#             colour, so nothing is invented and the silhouette is the object's real pixel outline.
-#   flat      the picture lies on the ground — floor, paths, rugs, walkable decoration
-#   upright   the picture stands up as one flat plane — for something with no depth to give it
-#   cross     two upright copies at right angles, for something that must read from any angle
-#   hidden    nothing is drawn; the cell's picture belongs to an object standing next to it
-#
-# Keys:
-#   h=        height in cells of ONE cell-row of artwork. Omit for aspect-correct (the default),
-#             which neither stretches nor squashes the picture.
-#   lift=     base offset, for something that hangs
-#   depth=    where across the object's own depth the plane stands, 0 back .. 1 front (default 0.5)
-#   face=     auto (default) | camera | x+ | x-   — which way a standing picture faces
-#   group=    cells with the same group that touch each other are ONE object and stand up as one
-#             picture. It spans different metatiles on purpose: a bed's head and foot are different
-#             indices with different passability, and naming both `bed` makes them one bed.
-#   paint=    model only: where the SURFACE comes from. `tile` (the default) colours every voxel
-#             with the pixel of the game's own metatile directly above it — top and sides alike,
-#             exactly as an extruded voxel column is coloured — so the model is the game's object
-#             CONVERTED to voxels rather than a separate drawing standing where it was. The shape
-#             is authored; the surface is not. `game` uses the .vox's palette entries 1..4 as the
-#             cell's colour indices 0..3, for a shape whose shading has to be authored because it
-#             does not line up with the tile's pixels. `own` uses the colours in the file.
-#   floor=    which metatile's picture lies on the floor under this cell, e.g. floor=$00. A cell
-#             drawn as an OBJECT has a picture of that object, so without this a woven pot stands
-#             on a painted pot. The artwork is taken from a cell in this same room that really uses
-#             that metatile, so nothing is invented; a room with no such cell says so.
-#   raise=    voxel only: which colour indices stand up, e.g. raise=0,2,3. The rest stay flat and
-#             are the floor the object sits on. `--tune` prints each metatile's colour-index
-#             histogram WITH the colour each index resolves to, which is how to pick these — the
-#             cave floor is #7785a6 and reading that off the histogram settles it in one look.
-#
-# `*` applies to every map. Only the room BORDER indices are authored that way: the map format lays
-# every room out with the same border metatile numbers, so $04/$05/$10/$15/$40/$45/$50..$55 mean the
-# same structural piece in every map even though the artwork differs.
-#
-# Run `./build/ffa --tune` (with a save state loaded) to list the current room's cells and what is
-# still unauthored.
+# Authoring changes presentation only. Collision always remains the ROM's own rule.
+# Run `build-clang/ffa --tune` to inspect the current room; saved models reload on the next frame.
 
 # ── room border, every map ──────────────────────────────────────────────────────────────────────
-# The walls of a room, standing up as the pictures they are. The top wall faces the camera; the
-# side walls run front-to-back, so they face inward across the room. Each run is one group, so a
-# whole wall is one standing picture rather than ten sliced ones.
-# A `*` line is a CLAIM that the index means the same structural piece in every map, and it can be
-# wrong: $16 is the top-left corner on map $0d but a piece of furniture in the middle of the room on
-# map $03, which `--tune` showed by printing the ROM's own class beside the authored placement.
-# Only the indices seen in the same border position on every map opened so far are wildcards; the
-# rest are per map. Check `--tune` when opening a new map before trusting one of these.
-# Walls are voxels: solid masses of the game's own pixels, with real thickness and a top the camera
-# can see over. `raise=0,1,2,3` because a wall metatile is wall all the way across — unlike an
-# object tile, none of it is the floor underneath.
-*  $04 upright                       # top wall — vanilla artwork, camera-facing
-*  $05 upright                       # top-right corner — vanilla artwork, camera-facing
-*  $10 upright                       # left wall, upper — vanilla artwork, camera-facing
-*  $40 upright                       # left wall, lower — vanilla artwork, camera-facing
-*  $15 upright                       # right wall, upper — vanilla artwork, camera-facing
-*  $45 upright                       # right wall, lower — vanilla artwork, camera-facing
-
-# The bottom wall is between the camera and the room. At full height it would hide everything
-# behind it, so it stands much lower and the camera looks down over it. $52/$53 are the door in it —
-# the ROM blocks them for land AND air, so it is a closed door, not a gap.
-*  $50 upright                                  # bottom-left corner — vanilla artwork, camera-facing
-*  $51 upright                                  # bottom wall — vanilla artwork, camera-facing
-*  $52 upright                                  # bottom door, left half — vanilla artwork, camera-facing
-*  $53 upright                                  # bottom door, right half — vanilla artwork, camera-facing
-*  $54 upright                                  # bottom wall — vanilla artwork, camera-facing
-*  $55 upright                                  # bottom-right corner — vanilla artwork, camera-facing
-
-# THE GROUND, ON EVERY MAP. Metatile $00 is the map's own floor — grass on $00, a tiled floor on
-# $03, cave rock on $0d, dirt on $0e — and those four were each judged `flat` independently before
-# this line existed. It is the same judgement on the other twelve maps, and it is not a guess: the
-# ROM gives metatile $00 land bits $30 (both set, i.e. walkable) on ALL SIXTEEN maps, and ground you
-# can walk on lies down. It is also by far the biggest single thing in the world — 20848 cells,
-# 23.7% of all 88000, measured by tools/extract/world_census.py from the ROM rather than from
-# wherever anyone happened to walk.
-#
-# A per-map line still overrides this (ShapeTable::find tries (map,tile) before (-1,tile)), so the
-# four below keep their own wording and are free to diverge later.
-*  $00 flat                                  # the map's ground
+*  $04 upright  # top wall — vanilla artwork, camera-facing
+*  $05 upright  # top-right corner — vanilla artwork, camera-facing
+*  $10 upright  # left wall, upper — vanilla artwork, camera-facing
+*  $40 upright  # left wall, lower — vanilla artwork, camera-facing
+*  $15 upright  # right wall, upper — vanilla artwork, camera-facing
+*  $45 upright  # right wall, lower — vanilla artwork, camera-facing
+*  $50 upright  # bottom-left corner — vanilla artwork, camera-facing
+*  $51 upright  # bottom wall — vanilla artwork, camera-facing
+*  $52 upright  # bottom door, left half — vanilla artwork, camera-facing
+*  $53 upright  # bottom door, right half — vanilla artwork, camera-facing
+*  $54 upright  # bottom wall — vanilla artwork, camera-facing
+*  $55 upright  # bottom-right corner — vanilla artwork, camera-facing
+*  $00 flat  # the map's ground
 
 # ── map $03 — the house interiors ───────────────────────────────────────────────────────────────
-# Palette 0 throughout: index 0 is #efffdb (the floor), 3 is #171915. Furniture raises 1,2,3 and
-# leaves 0 flat, so each object stands on the floor tile it is drawn over.
-02,03,04,05,06 $06 upright                       # top-left wall corner — vanilla artwork, camera-facing
-02,03,04,05,06 $28 upright                       # top wall — vanilla artwork, camera-facing
-02,03,04,05,06 $00 flat                         # tiled floor
-02,03,04,05,06 $38 flat                         # the mat the bed stands on — walkable, so it stays on the ground
-# The bed. Its head blocks the player and its foot does not, so the ROM splits one piece of
-# furniture across two classes; the same group and height make them one bed again.
-# The bed is one hand-woven model spanning both cells: a bed stands on legs and has a pillow lying
-# on it, and neither is in a picture drawn from above. `group=bed` is what makes the two cells one
-# object, exactly as it did when they were one standing picture.
+02,03,04,05,06 $06 upright  # top-left wall corner — vanilla artwork, camera-facing
+02,03,04,05,06 $28 upright  # top wall — vanilla artwork, camera-facing
+02,03,04,05,06 $00 flat  # tiled floor
+02,03,04,05,06 $38 flat  # the mat the bed stands on — walkable, so it stays on the ground
 02,03,04,05,06 $0f model model=bed group=bed floor=$38  # bed, head
 02,03,04,05,06 $1f model model=bed group=bed floor=$38  # bed, foot
-# HAND-WOVEN, the two cells where the game's own picture cannot state the shape. A pot's belly and
-# a stool's legs are both in the vertical section a top-down 16x16 tile does not have, so these two
-# are sculpted voxel by voxel in data/diorama/voxels/ (plans in voxels/src/, woven by
-# tools/vox/weave.py) — in the room's own four shades, so they sit in it rather than on it.
-02,03,04,05,06 $1a model model=pot floor=$00            # the pair of pots
-02,03,04,05,06 $1d model model=stool floor=$00          # stool
-02,03,04,05,06 $0d model model=stool floor=$00          # stool — same hand-woven construction as $1d
-02,03,04,05,06 $16 upright face=camera floor=$00       # a FLAME. Not a floor object: a 0.30 voxel
-                                                       # of fire is a low lump with the bright core
-                                                       # standing out of it as a separate chip.
-                                                       # Fire has no depth to give it, which is
-                                                       # exactly what `upright` is for.
+02,03,04,05,06 $1a model model=pot floor=$00  # the pair of pots
+02,03,04,05,06 $1d model model=stool floor=$00  # stool
+02,03,04,05,06 $0d model model=stool floor=$00  # stool — same hand-woven construction as $1d
+02,03,04,05,06 $16 upright face=camera floor=$00  # original artwork; no generated volume
 
 # ── map $0d — the caves ─────────────────────────────────────────────────────────────────────────
-# Palette 1/0 rock over a #7785a6 floor. The floor colour is index 1, which is why the boulders
-# raise 0,2,3 — raising 1 lifted the ground with them.
-08,09,0a,0b,0c,0d $16 upright                       # cave wall corner — vanilla artwork, camera-facing
-08,09,0a,0b,0c,0d $01 upright                       # cave wall — vanilla artwork, camera-facing
-08,09,0a,0b,0c,0d $00 flat                         # cave floor
-08,09,0a,0b,0c,0d $2c model model=boulder floor=$00         # round faceted boulder — hand-woven
-08,09,0a,0b,0c,0d $5b flat                         # scattered pale stones — walkable, so they stay on the ground
-08,09,0a,0b,0c,0d $44 flat                          # cave plant picture remains vanilla until individually woven
-08,09,0a,0b,0c,0d $11 flat                         # walkable floor detail
+08,09,0a,0b,0c,0d $16 upright  # cave wall corner — vanilla artwork, camera-facing
+08,09,0a,0b,0c,0d $01 upright  # cave wall — vanilla artwork, camera-facing
+08,09,0a,0b,0c,0d $00 flat  # cave floor
+08,09,0a,0b,0c,0d $2c model model=boulder floor=$00  # round faceted boulder — hand-woven
+08,09,0a,0b,0c,0d $5b flat  # scattered pale stones — walkable, so they stay on the ground
+08,09,0a,0b,0c,0d $44 flat  # cave plant picture remains vanilla until individually woven
+08,09,0a,0b,0c,0d $11 flat  # walkable floor detail
 
 # ── map $00, the overworld ──────────────────────────────────────────────────────────────────────
-# Authored against tools/extract/metatile_sheet.py --map 00, and only the 45 metatiles that real
-# play has actually placed — the table holds 128 and the rest are pictures nobody has stood in
-# front of.
-#
-# THE SPLIT IS THE ROM'S, AND IT IS THREE-WAY, NOT TWO. The first version of this block asked only
-# whether land bits were $30 and treated everything else as an obstacle, which stood WATER up as
-# scrub and built a hillside out of a shoreline. `--tune` caught it by printing the class the game
-# assigns beside the placement, which disagreed with the comment I had written.
-#
-#   land $30            walkable            -> flat
-#   land $10/$20        HALF-tile, passable at some quadrants: an edge or a shore, never a wall
-#                                           -> flat, because half of it is ground
-#   land $00, water $c0 WATER                -> flat; it is a surface, and standing it up walls the
-#                                              lake off
-#   land $00, water $00 solid                -> stands up
-#
-# What remains a judgement is only the height, and which shades rise.
-
-00,01 $00 flat                          # grass
-00,01 $0b flat                          # leafy ground
-00,01 $24 flat                          # wavy grass
-00,01 $29 flat                          # planking
-00,01 $2a flat                          # planking
-00,01 $2e flat                          # doorway — walkable, so it is the opening, not the door
-00,01 $4c flat                          # dark ground
-00,01 $69 flat                          # pale slope
-00,01 $6e flat                          # pale ground
-00,01 $70 flat                          # pale ground
-
-# Half-tile: the player walks on part of each of these, so none of them is a wall.
-00,01 $19 flat                          # rocky edge
-00,01 $1a flat                          # rocky edge
-00,01 $30 model model=cliff_se          # cliff corner — rock on the SE half, voxels/src/cliff_se.vxt
-00,01 $33 model model=cliff_sw          # cliff corner — rock on the SW half
-00,01 $34 flat                          # slope
-00,01 $50 flat                          # bank
-00,01 $52 model model=cliff_nw          # cliff corner — rock on the NW half
-00,01 $53 model model=cliff_nw          # cliff corner — rock on the NW half
-00,01 $60 model model=cliff_se          # cliff corner — rock on the SE half
-00,01 $61 model model=cliff_sw          # cliff corner — rock on the SW half
-00,01 $62 model model=cliff_nw          # cliff corner — rock on the NW half
-00,01 $63 model model=cliff_nw          # cliff corner — rock on the NW half
-
-# Water. A surface, so it lies flat — the ROM blocks a walker here and passes a swimmer, which is
-# a fact about movement and not about height.
-00,01 $03 flat                          # water
-00,01 $04 flat                          # water
-00,01 $06 flat                          # water
-00,01 $07 flat                          # water
-00,01 $08 flat                          # water
-00,01 $13 flat                          # water
-00,01 $14 flat                          # water
-00,01 $16 flat                          # water
-00,01 $17 flat                          # water
-00,01 $18 flat                          # water
-00,01 $26 flat                          # water
-00,01 $27 flat                          # water
-00,01 $28 flat                          # water
-
-# Solid. These are the only cells that stand up.
-#
-# WHY THE ROCKS AND CLIFFS ARE NOT HAND-WOVEN, having been listed as owing a carve. A model is
-# worth weaving when the top-down tile cannot state the shape — a pot's belly, a stool's legs, a
-# conifer's cone. $09/$0a and $41/$42 are not that: dumped with --weave, all four are DITHERED
-# ROCK TEXTURE, a noisy field of colour indices with no silhouette and no object outline in them
-# (the 16x16 for $09 is one 8-row pattern repeated twice). There is no shape in the picture to
-# recover, so a carve would be a shape I invented and then attributed to the game. The per-pixel
-# voxel column IS the honest reading of a texture: its outline is the tile's own outline and its
-# sides are the tile's own pixels.
-#
-# $09/$0a and $41/$42 each pair left-and-right and tile vertically — in room (10,9) they stand as
-# two columns three cells tall — so they are a rock FACE, not scattered boulders. Height is still
-# the judgement, and it is the only one made here.
-00,01 $37 model model=conifer floor=$00 # conifer — hand-woven, voxels/src/conifer.vxt
-00,01 $09 model model=cliff             # rock face — same mass as $41, voxels/src/cliff.vxt
-00,01 $0a model model=cliff             # rock face at the waterline — same mass as $41
-00,01 $31 model model=cliff             # cliff — hand-woven plateau, voxels/src/cliff.vxt
-00,01 $41 model model=cliff             # cliff — hand-woven plateau, voxels/src/cliff.vxt
-00,01 $42 model model=cliff             # cliff — hand-woven plateau, voxels/src/cliff.vxt
-00,01 $51 model model=cliff             # cliff — solid rock. Outdoor does NOT use $50..$55 as a
-                                        # room border (see the `*` block); here they are the foot
-                                        # of a cliff, and the wildcard was drawing a 0.34 kerb.
-00,01 $35 model model=bush floor=$00    # undergrowth, same clump
-00,01 $36 model model=bush floor=$00    # undergrowth — hand-woven dome, voxels/src/bush.vxt
-00,01 $4f model model=barrels floor=$00 # two barrels — hand-woven, voxels/src/barrels.vxt
-00,01 $5b flat                          # WATER — ripples, not growth; it was standing up
-00,01 $5d model model=fence floor=$00   # palisade — hand-woven posts and rails
-00,01 $5e model model=fence floor=$00   # boarding — hand-woven posts and rails
-00,01 $64 model model=cliff             # cliff face with a grass fringe — NOT a canopy
-00,01 $7c flat                          # plain grass with a few tufts — it was standing up
+00,01 $00 flat  # grass
+00,01 $0b flat  # leafy ground
+00,01 $24 flat  # wavy grass
+00,01 $29 flat  # planking
+00,01 $2a flat  # planking
+00,01 $2e flat  # doorway — walkable, so it is the opening, not the door
+00,01 $4c flat  # dark ground
+00,01 $69 flat  # pale slope
+00,01 $6e flat  # pale ground
+00,01 $70 flat  # pale ground
+00,01 $19 flat  # rocky edge
+00,01 $1a flat  # rocky edge
+00,01 $30 model model=cliff_se paint=game  # geometry is hand-authored in its named .vox file
+00,01 $33 model model=cliff_sw paint=game  # cliff corner — rock on the SW half
+00,01 $34 flat  # slope
+00,01 $50 flat  # bank
+00,01 $52 model model=cliff_nw paint=game  # cliff corner — rock on the NW half
+00,01 $53 model model=cliff_nw paint=game  # cliff corner — rock on the NW half
+00,01 $60 model model=cliff_se paint=game  # cliff corner — rock on the SE half
+00,01 $61 model model=cliff_sw paint=game  # cliff corner — rock on the SW half
+00,01 $62 model model=cliff_nw paint=game  # cliff corner — rock on the NW half
+00,01 $63 model model=cliff_nw paint=game  # cliff corner — rock on the NW half
+00,01 $03 flat  # water
+00,01 $04 flat  # water
+00,01 $06 flat  # water
+00,01 $07 flat  # water
+00,01 $08 flat  # water
+00,01 $13 flat  # water
+00,01 $14 flat  # water
+00,01 $16 flat  # water
+00,01 $17 flat  # water
+00,01 $18 flat  # water
+00,01 $26 flat  # water
+00,01 $27 flat  # water
+00,01 $28 flat  # water
+00,01 $37 model model=conifer floor=$00  # geometry is hand-authored in its named .vox file
+00,01 $09 model model=cliff paint=game  # geometry is hand-authored in its named .vox file
+00,01 $0a model model=cliff paint=game  # rock face at the waterline — same mass as $41
+00,01 $31 model model=cliff paint=game  # geometry is hand-authored in its named .vox file
+00,01 $41 model model=cliff paint=game  # geometry is hand-authored in its named .vox file
+00,01 $42 model model=cliff paint=game  # geometry is hand-authored in its named .vox file
+00,01 $51 model model=cliff paint=game  # cliff — solid rock. Outdoor does NOT use $50..$55 as a
+00,01 $35 model model=bush floor=$00  # undergrowth, same clump
+00,01 $36 model model=bush floor=$00  # geometry is hand-authored in its named .vox file
+00,01 $4f model model=barrels floor=$00  # geometry is hand-authored in its named .vox file
+00,01 $5b flat  # WATER — ripples, not growth; it was standing up
+00,01 $5d model model=fence floor=$00  # palisade — hand-woven posts and rails
+00,01 $5e model model=fence floor=$00  # boarding — hand-woven posts and rails
+00,01 $64 model model=cliff paint=game  # cliff face with a grass fringe — NOT a canopy
+00,01 $7c flat  # plain grass with a few tufts — it was standing up
 
 # ── map $0e, the town ───────────────────────────────────────────────────────────────────────────
-# 25 metatiles are placed by rooms anyone has walked; the table holds 128. Classified the ROM's
-# way first — 8 walkable, 17 solid, and unlike the overworld no water and no half-tile cells at all.
-
-0e,0f $00 flat                          # dirt
-0e,0f $09 flat                          # dirt, worn edge
-0e,0f $24 flat                          # boardwalk
-0e,0f $2d flat                          # dirt
-0e,0f $37 flat                          # doorway — walkable, so this is the opening and not the door
-0e,0f $5b flat                          # dirt
-0e,0f $5e flat                          # paving
-0e,0f $6b flat                          # dirt
-
-# Building fabric. A facade is vanilla artwork facing the room camera, not a copied picture spread
-# across an invented horizontal roof. Hedges reuse the explicit hand-woven thicket.
-0e,0f $06 flat                          # WATER with a bank corner — it was standing up as a wall
-0e,0f $07 flat                          # WATER with a bank corner
-0e,0f $16 flat                          # WATER with a bank corner
-0e,0f $17 flat                          # WATER with a bank corner
-0e,0f $79 flat                          # WATER, open — this is the river; it was a blue slab
-0e,0f $70 upright                       # wall/window facade — vanilla artwork, camera-facing
-0e,0f $72 upright                       # wall/window facade — vanilla artwork, camera-facing
-0e,0f $11 model model=thicket floor=$00 # hedge — hand-woven rosette foliage
-0e,0f $12 model model=thicket floor=$00 # hedge — hand-woven rosette foliage
-
-# Signs hang flat against a building and have no depth to give them, which is the one case
-# `upright` exists for — a voxel of a sign is a slab with lettering on its roof.
-0e,0f $0e upright                       # shop sign
-0e,0f $0f upright                       # shop sign
-0e,0f $1d upright                       # the inn's sign
-
-# Vegetation reuses the woven models rather than a second carve of the same shapes.
-0e,0f $1c model model=conifer floor=$00 # tree
-0e,0f $60 flat                          # roof hip corner — vanilla top-down shingle artwork
-0e,0f $61 flat                          # roof course — vanilla top-down shingle artwork
-0e,0f $62 flat                          # roof course — vanilla top-down shingle artwork
-0e,0f $1e model model=pot floor=$00     # barrel — the pot's carve is the closest woven profile
+0e,0f $00 flat  # dirt
+0e,0f $09 flat  # dirt, worn edge
+0e,0f $24 flat  # boardwalk
+0e,0f $2d flat  # dirt
+0e,0f $37 flat  # doorway — walkable, so this is the opening and not the door
+0e,0f $5b flat  # dirt
+0e,0f $5e flat  # paving
+0e,0f $6b flat  # dirt
+0e,0f $06 flat  # WATER with a bank corner — it was standing up as a wall
+0e,0f $07 flat  # WATER with a bank corner
+0e,0f $16 flat  # WATER with a bank corner
+0e,0f $17 flat  # WATER with a bank corner
+0e,0f $79 flat  # WATER, open — this is the river; it was a blue slab
+0e,0f $70 upright  # wall/window facade — vanilla artwork, camera-facing
+0e,0f $72 upright  # wall/window facade — vanilla artwork, camera-facing
+0e,0f $11 model model=thicket floor=$00  # hedge — hand-woven rosette foliage
+0e,0f $12 model model=thicket floor=$00  # hedge — hand-woven rosette foliage
+0e,0f $0e upright  # shop sign
+0e,0f $0f upright  # shop sign
+0e,0f $1d upright  # the inn's sign
+0e,0f $1c model model=conifer floor=$00  # tree
+0e,0f $60 flat  # roof hip corner — vanilla top-down shingle artwork
+0e,0f $61 flat  # roof course — vanilla top-down shingle artwork
+0e,0f $62 flat  # roof course — vanilla top-down shingle artwork
+0e,0f $1e model model=pot floor=$00  # barrel — the pot's carve is the closest woven profile
 
 # ── the outdoor tileset's remaining GROUND, from the ROM's own classification ───────────────────
-# Added after tools/extract/world_census.py showed the harvest-driven sheet was reporting '0
-# UNPLACED — the real work' for map $00 while 38 metatiles covering 4552 cells had no placement:
-# they were simply never walked past. Maps $00 and $01 share one metatile table (claim C054), so
-# these are the same pictures and the same decision.
-#
-# NOT a judgement about the art — every line here is settled by the three-way split documented in
-# the map $00 block above, and the rule was checked against the 13 tiles already authored as water
-# before it was trusted: all 13 are land $00 / water $c0, as it predicts. Only the 19 SOLID tiles
-# (land $00, water $00 — $47, $38, $7f, $46, $21 ...) still need someone to look at the picture,
-# and they are deliberately left out.
-#
-# $11 is the reason to state that. It is 2179 cells, the single biggest unauthored thing in the
-# world, and it looks like dark textured rock on a contact sheet — I was about to stand it up as a
-# cliff. It is WATER, and standing it up would wall off the lakes, which is the exact mistake the
-# block above records having made once already.
-# map $00
-00,01 $11 flat                         # water (2179 cells)
-00,01 $25 flat                         # walkable (561 cells)
-00,01 $49 flat                         # walkable (313 cells)
-00,01 $12 flat                         # water (120 cells)
-00,01 $02 flat                         # half-tile, so part of it is ground (58 cells)
-00,01 $2b flat                         # walkable (56 cells)
-00,01 $20 flat                         # half-tile, so part of it is ground (52 cells)
-00,01 $4a flat                         # walkable (33 cells)
-00,01 $22 flat                         # half-tile, so part of it is ground (31 cells)
-00,01 $4e flat                         # walkable (20 cells)
-00,01 $32 model model=cliff_sw         # cliff corner — rock on the SW half (15 cells)
-00,01 $75 flat                         # half-tile, so part of it is ground (11 cells)
-00,01 $7b flat                         # walkable (7 cells)
-00,01 $6a flat                         # walkable (6 cells)
-00,01 $56 flat                         # walkable (3 cells)
-00,01 $57 flat                         # walkable (3 cells)
-00,01 $4d flat                         # walkable (2 cells)
-00,01 $7d flat                         # walkable (1 cells)
-00,01 $4b flat                         # walkable (1 cells)
-# map $01
-00,01 $58 flat                         # walkable (222 cells)
-00,01 $3c flat                         # walkable (50 cells)
-00,01 $1d flat                         # half-tile, so part of it is ground (48 cells)
-00,01 $1e flat                         # half-tile, so part of it is ground (48 cells)
-00,01 $5c flat                         # water (44 cells)
-00,01 $65 flat                         # walkable (37 cells)
-00,01 $3f flat                         # half-tile, so part of it is ground (35 cells)
-00,01 $66 flat                         # half-tile, so part of it is ground (22 cells)
-00,01 $2c flat                         # walkable (13 cells)
-00,01 $59 flat                         # walkable (12 cells)
-00,01 $6b flat                         # walkable (10 cells)
-00,01 $78 flat                         # walkable (3 cells)
-00,01 $2d flat                         # walkable (2 cells)
-00,01 $71 flat                         # walkable (2 cells)
-00,01 $6f flat                         # walkable (1 cells)
-00,01 $74 flat                         # walkable (1 cells)
-
+00,01 $11 flat  # water (2179 cells)
+00,01 $25 flat  # walkable (561 cells)
+00,01 $49 flat  # walkable (313 cells)
+00,01 $12 flat  # water (120 cells)
+00,01 $02 flat  # half-tile, so part of it is ground (58 cells)
+00,01 $2b flat  # walkable (56 cells)
+00,01 $20 flat  # half-tile, so part of it is ground (52 cells)
+00,01 $4a flat  # walkable (33 cells)
+00,01 $22 flat  # half-tile, so part of it is ground (31 cells)
+00,01 $4e flat  # walkable (20 cells)
+00,01 $32 model model=cliff_sw paint=game  # cliff corner — rock on the SW half (15 cells)
+00,01 $75 flat  # half-tile, so part of it is ground (11 cells)
+00,01 $7b flat  # walkable (7 cells)
+00,01 $6a flat  # walkable (6 cells)
+00,01 $56 flat  # walkable (3 cells)
+00,01 $57 flat  # walkable (3 cells)
+00,01 $4d flat  # walkable (2 cells)
+00,01 $7d flat  # walkable (1 cells)
+00,01 $4b flat  # walkable (1 cells)
+00,01 $58 flat  # walkable (222 cells)
+00,01 $3c flat  # walkable (50 cells)
+00,01 $1d flat  # half-tile, so part of it is ground (48 cells)
+00,01 $1e flat  # half-tile, so part of it is ground (48 cells)
+00,01 $5c flat  # water (44 cells)
+00,01 $65 flat  # walkable (37 cells)
+00,01 $3f flat  # half-tile, so part of it is ground (35 cells)
+00,01 $66 flat  # half-tile, so part of it is ground (22 cells)
+00,01 $2c flat  # walkable (13 cells)
+00,01 $59 flat  # walkable (12 cells)
+00,01 $6b flat  # walkable (10 cells)
+00,01 $78 flat  # walkable (3 cells)
+00,01 $2d flat  # walkable (2 cells)
+00,01 $71 flat  # walkable (2 cells)
+00,01 $6f flat  # walkable (1 cells)
+00,01 $74 flat  # walkable (1 cells)
 
 # ── WILDCARD LEAKS: ground and water that the interior-wall wildcards were standing up ─────────
-# The `*` block at the top of this file is the INTERIOR room shell — $04/$05/$10/$15/$40/$45/$50-$55
-# as 'top wall', 'left wall', 'bottom-right corner'. A wildcard applies to every map, and on the
-# outdoor, outdoor-b and title tilesets those same indices are not walls at all. With no per-map
-# line to beat them (ShapeTable::find takes (map,tile) before (-1,tile)) they stood 4049 cells of
-# ground and water up 1.15 units.
-#
-# It is visible, not theoretical: map $00 room (7,1) is 73 cells of $05, the desert, and it renders
-# as a sand PLATEAU stepping down onto the grass beside it. $00 $05 alone is 1994 cells.
-#
-# Found by classifying every cell against the ROM's own land/water bits rather than by looking at
-# renders — the same three-way split the map $00 block documents. Each line below just restores
-# what that split says, and a per-map line is the documented way to override a wildcard.
-00,01 $05 flat                         # walkable (1994 cells)
-00,01 $10 flat                         # water (140 cells)
-00,01 $15 flat                         # half-tile (37 cells)
-00,01 $40 model model=cliff_sw         # cliff corner — rock on the SW half (350 cells)
-07 $04 flat                         # walkable (4 cells)
-07 $05 flat                         # walkable (4 cells)
-07 $10 flat                         # walkable (1168 cells)
-07 $15 flat                         # walkable (2 cells)
-07 $40 flat                         # walkable (1 cells)
-0e,0f $04 flat                         # half-tile (4 cells)
-0e,0f $05 flat                         # half-tile (8 cells)
-0e,0f $10 flat                         # half-tile (27 cells)
-
+00,01 $05 flat  # walkable (1994 cells)
+00,01 $10 flat  # water (140 cells)
+00,01 $15 flat  # half-tile (37 cells)
+00,01 $40 model model=cliff_sw paint=game  # cliff corner — rock on the SW half (350 cells)
+07 $04 flat  # walkable (4 cells)
+07 $05 flat  # walkable (4 cells)
+07 $10 flat  # walkable (1168 cells)
+07 $15 flat  # walkable (2 cells)
+07 $40 flat  # walkable (1 cells)
+0e,0f $04 flat  # half-tile (4 cells)
+0e,0f $05 flat  # half-tile (8 cells)
+0e,0f $10 flat  # half-tile (27 cells)
 
 # ── half-tile and water, every tileset — the two classes the ROM settles OUTRIGHT ──────────────
-# Applied without looking at any picture, because these two are unanimous in what has already
-# been authored by hand: 52 of 52 half-tile placements are flat, and 34 of 34 water placements are
-# flat. A half-tile is passable at some quadrants, so half of it is ground; water is a surface and
-# standing it up walls the lake off.
-#
-# WALKABLE IS DELIBERATELY NOT INCLUDED, and that is the point of splitting them. It is only a
-# PRIOR — 118 of 134 authored walkable tiles are flat, but 16 are not, and those 16 are three real
-# objects (indoor $0d, indoor $1f, caves $44) that you walk over or behind. An unauthored cell
-# already lies flat, so auto-writing `flat` would change no pixel while converting 'nobody has
-# looked at this' into 'decided' — and the next $1f-shaped object would vanish from the worklist.
-# Those stay unauthored until someone looks.
 # caves — maps $08 $09 $0a $0b $0c $0d
-08,09,0a,0b,0c,0d $0b flat              # water (195 cells)
+08,09,0a,0b,0c,0d $0b flat  # water (195 cells)
 # indoor — maps $02 $03 $04 $05 $06
-02,03,04,05,06 $07 flat                 # water (67 cells)
-02,03,04,05,06 $4f flat                 # half-tile (6 cells)
-02,03,04,05,06 $5c flat                 # half-tile (3 cells)
-02,03,04,05,06 $5d flat                 # half-tile (3 cells)
+02,03,04,05,06 $07 flat  # water (67 cells)
+02,03,04,05,06 $4f flat  # half-tile (6 cells)
+02,03,04,05,06 $5c flat  # half-tile (3 cells)
+02,03,04,05,06 $5d flat  # half-tile (3 cells)
 # outdoor-b — maps $0e $0f
-0e,0f $32 flat                          # half-tile (62 cells)
-0e,0f $3b flat                          # half-tile (51 cells)
-0e,0f $75 flat                          # half-tile (45 cells)
-0e,0f $78 flat                          # half-tile (40 cells)
-0e,0f $22 flat                          # half-tile (35 cells)
-0e,0f $20 flat                          # half-tile (29 cells)
-0e,0f $7a flat                          # half-tile (21 cells)
-0e,0f $6c flat                          # half-tile (15 cells)
-0e,0f $4b flat                          # half-tile (10 cells)
-0e,0f $02 flat                          # half-tile (10 cells)
-0e,0f $44 flat                          # half-tile (9 cells)
-0e,0f $23 flat                          # half-tile (6 cells)
-0e,0f $6a flat                          # half-tile (4 cells)
-0e,0f $65 flat                          # half-tile (2 cells)
-0e,0f $68 flat                          # half-tile (2 cells)
-0e,0f $67 flat                          # half-tile (1 cells)
-0e,0f $31 flat                          # half-tile (1 cells)
-
+0e,0f $32 flat  # half-tile (62 cells)
+0e,0f $3b flat  # half-tile (51 cells)
+0e,0f $75 flat  # half-tile (45 cells)
+0e,0f $78 flat  # half-tile (40 cells)
+0e,0f $22 flat  # half-tile (35 cells)
+0e,0f $20 flat  # half-tile (29 cells)
+0e,0f $7a flat  # half-tile (21 cells)
+0e,0f $6c flat  # half-tile (15 cells)
+0e,0f $4b flat  # half-tile (10 cells)
+0e,0f $02 flat  # half-tile (10 cells)
+0e,0f $44 flat  # half-tile (9 cells)
+0e,0f $23 flat  # half-tile (6 cells)
+0e,0f $6a flat  # half-tile (4 cells)
+0e,0f $65 flat  # half-tile (2 cells)
+0e,0f $68 flat  # half-tile (2 cells)
+0e,0f $67 flat  # half-tile (1 cells)
+0e,0f $31 flat  # half-tile (1 cells)
 
 # ── SOLID metatiles that are ONE FLAT COLOUR ───────────────────────────────────────────────────
-# The remaining SOLID tiles need a human because `raise=` asks which of the four colour indices
-# ARE the object and which are the floor it sits on — a fact about the picture, not about the ROM.
-# These ones do not: every pixel resolves to the SAME colour in the DX palette of a room that
-# actually contains them, so there is no object-versus-floor distinction to get wrong. Everything
-# rises, and that is the only answer the question has.
-#
-# Standing them is what the rest of the file already does: of 269 authored SOLID placements, 269
-# h=1.15 is not chosen to look nice: it is the height this file already uses for every full wall
-# in the `*` interior block. A voxel REQUIRES h= — the renderer refuses the whole file without it,
-# which is how I found out that "leave it off and get aspect-correct" is true of upright/model and
-# not of voxel.
-#
-# Mostly these are the black void beyond a room and the pale barrier on maps $0e/$0f. Verified by
-# resolving each metatile's 256 pixels through the palette of a room it appears in, not by eye:
-# an earlier sheet painted every tile from ONE room and several of these read as flat black when
-# they are not.
 # caves — maps $08 $09 $0a $0b $0c $0d
-08,09,0a,0b,0c,0d $09 voxel h=1.15 raise=0,1,2,3   # solid, one flat colour rgb(0, 0, 0) (215 cells)
-08,09,0a,0b,0c,0d $07 voxel h=1.15 raise=0,1,2,3   # solid, one flat colour rgb(65, 0, 32) (55 cells)
+08,09,0a,0b,0c,0d $09 flat  # vanilla tile; 3D waits for a named hand-authored .vox file
+08,09,0a,0b,0c,0d $07 flat  # vanilla tile; 3D waits for a named hand-authored .vox file
 # indoor — maps $02 $03 $04 $05 $06
-02,03,04,05,06 $09 voxel h=1.15 raise=0,1,2,3      # solid, one flat colour rgb(0, 0, 0) (32 cells)
+02,03,04,05,06 $09 flat  # vanilla tile; 3D waits for a named hand-authored .vox file
 # outdoor — maps $00 $01
-00,01 $0c voxel h=1.15 raise=0,1,2,3               # solid, one flat colour rgb(0, 41, 0) (163 cells)
-00,01 $7e voxel h=1.15 raise=0,1,2,3               # solid, one flat colour rgb(222, 222, 148) (116 cells)
-00,01 $77 voxel h=1.15 raise=0,1,2,3               # solid, one flat colour rgb(197, 16, 90) (42 cells)
+00,01 $0c flat  # vanilla tile; 3D waits for a named hand-authored .vox file
+00,01 $7e flat  # vanilla tile; 3D waits for a named hand-authored .vox file
+00,01 $77 flat  # vanilla tile; 3D waits for a named hand-authored .vox file
 # outdoor-b — maps $0e $0f
-0e,0f $50 flat                                     # town sky/edge, not the wildcard's interior border
-0e,0f $51 flat                                     # town sky/edge, not the wildcard's interior border
-0e,0f $52 flat                                     # town sky/edge, not the wildcard's interior border
-0e,0f $53 flat                                     # town sky with cloud, not the wildcard's interior border
-0e,0f $54 flat                                     # town sky with cloud, not the wildcard's interior border
-0e,0f $55 flat                                     # town sky/edge, not the wildcard's interior border
-0e,0f $64 flat                                     # SKY. $53/$54/$63/$64 are a 2x2 cloud block — the
-                                                   # void past a battlement, and the only three that were
-                                                   # flat left this one standing as a step in mid-air.
-0e,0f $30 flat                                      # vanilla opaque surface; no individual 3D form yet
-0e,0f $0c flat                                      # vanilla opaque surface; no individual 3D form yet
-0e,0f $36 flat                                      # vanilla opaque surface; no individual 3D form yet
-0e,0f $21 flat                                      # vanilla opaque surface; no individual 3D form yet
-0e,0f $2f flat                                      # vanilla opaque surface; no individual 3D form yet
-0e,0f $3f flat                                      # vanilla opaque surface; no individual 3D form yet
-0e,0f $59 flat                                      # vanilla opaque surface; no individual 3D form yet
-0e,0f $46 flat                                      # vanilla opaque surface; no individual 3D form yet
-0e,0f $48 flat                                      # vanilla opaque surface; no individual 3D form yet
-0e,0f $35 flat                                      # vanilla opaque surface; no individual 3D form yet
-0e,0f $3a flat                                      # vanilla opaque surface; no individual 3D form yet
-0e,0f $4a flat                                      # vanilla opaque surface; no individual 3D form yet
-0e,0f $5a flat                                      # vanilla opaque surface; no individual 3D form yet
-0e,0f $39 flat                                      # vanilla opaque surface; no individual 3D form yet
-0e,0f $49 flat                                      # vanilla opaque surface; no individual 3D form yet
-0e,0f $56 flat                                      # vanilla opaque surface; no individual 3D form yet
-0e,0f $57 flat                                      # vanilla opaque surface; no individual 3D form yet
+0e,0f $50 flat  # town sky/edge, not the wildcard's interior border
+0e,0f $51 flat  # town sky/edge, not the wildcard's interior border
+0e,0f $52 flat  # town sky/edge, not the wildcard's interior border
+0e,0f $53 flat  # town sky with cloud, not the wildcard's interior border
+0e,0f $54 flat  # town sky with cloud, not the wildcard's interior border
+0e,0f $55 flat  # town sky/edge, not the wildcard's interior border
+0e,0f $64 flat  # SKY. $53/$54/$63/$64 are a 2x2 cloud block — the
+0e,0f $30 flat  # vanilla opaque surface; no individual 3D form yet
+0e,0f $0c flat  # vanilla opaque surface; no individual 3D form yet
+0e,0f $36 flat  # vanilla opaque surface; no individual 3D form yet
+0e,0f $21 flat  # vanilla opaque surface; no individual 3D form yet
+0e,0f $2f flat  # vanilla opaque surface; no individual 3D form yet
+0e,0f $3f flat  # vanilla opaque surface; no individual 3D form yet
+0e,0f $59 flat  # vanilla opaque surface; no individual 3D form yet
+0e,0f $46 flat  # vanilla opaque surface; no individual 3D form yet
+0e,0f $48 flat  # vanilla opaque surface; no individual 3D form yet
+0e,0f $35 flat  # vanilla opaque surface; no individual 3D form yet
+0e,0f $3a flat  # vanilla opaque surface; no individual 3D form yet
+0e,0f $4a flat  # vanilla opaque surface; no individual 3D form yet
+0e,0f $5a flat  # vanilla opaque surface; no individual 3D form yet
+0e,0f $39 flat  # vanilla opaque surface; no individual 3D form yet
+0e,0f $49 flat  # vanilla opaque surface; no individual 3D form yet
+0e,0f $56 flat  # vanilla opaque surface; no individual 3D form yet
+0e,0f $57 flat  # vanilla opaque surface; no individual 3D form yet
 
 # ── SOLID tiles authored BY LOOKING, six at a time ─────────────────────────────────────────────
-# These are the ones `raise=` actually needs a person for: which of the four colour indices are the
-# object and which are the floor it stands on. Each was read as a 16x16 picture with the palette of
-# a room that CONTAINS it, alongside that map's ground colour, so "index 0 is the floor" is checked
-# rather than assumed — on caves $4f the ground is index 1, not 0.
-#
-# TWO ATTEMPTS TO DERIVE THIS FAILED AND ARE RECORDED IN THE ISSUE CATALOG, so nobody spends a third
-# session on it: scoring "raise every index whose colour is not the map's ground colour" against the
-# 118 hand-authored masks agrees 28% one way and 37% the other. It happens to give the right answer
-# for all six below, which is why they are written this way — but agreeing with six pictures I had
-# already read is not evidence about the other 259.
-00,01 $47 model model=broadleaf floor=$00 # broadleaf tree — hand-woven crown, voxels/src/broadleaf.vxt
-02,03,04,05,06 $2a voxel h=1.15 raise=1,2,3  # posts and crossbars; index 0 is the floor between them
+00,01 $47 model model=broadleaf floor=$00  # geometry is hand-authored in its named .vox file
+02,03,04,05,06 $2a flat  # vanilla tile; 3D waits for a named hand-authored .vox file
 02,03,04,05,06 $46 model model=stoneblock floor=$00  # carved block standing free on the floor —
-                                                     # hand-woven, voxels/src/stoneblock.vxt. NOT wall:
-                                                     # map $03 (2,2) has six with ground on all sides.
-08,09,0a,0b,0c,0d $4f model model=crystal floor=$00  # rock spire cluster — hand-woven, voxels/src/crystal.vxt
-0e,0f $28 voxel h=1.15 raise=0,1,2,3     # the barred gate — greys throughout, no grass in the cell
-0e,0f $5c flat                            # roof/awning is a top-down surface; its sides are not in the DX art
+08,09,0a,0b,0c,0d $4f model model=crystal floor=$00  # geometry is hand-authored in its named .vox file
+0e,0f $28 flat  # vanilla tile; 3D waits for a named hand-authored .vox file
+0e,0f $5c flat  # roof/awning is a top-down surface; its sides are not in the DX art
 
 # ── caves: the tiles whose answer is the SAME in every room that holds them ────────────────────
-# tools/extract/tile_look.py --tileset caves --brief. Each of these was checked in ALL the rooms
-# that contain it, not one: a DX palette belongs to the room, so the same metatile can have its
-# floor on a different colour index from room to room. Where the rooms disagree the tile is left
-# unauthored on purpose — caves $30, $25, $35, $14 and $03 each give two different answers across
-# 14-27 rooms, and one raise= cannot serve them all. They need a person to choose, not a default.
 08,09,0a,0b,0c,0d $5a model model=thicket floor=$00  # a plant, not rock — curved leaves round a pink centre
-08,09,0a,0b,0c,0d $5c voxel h=1.15 raise=0,2,3   # rock over floor; ground is index 1 (4 rooms agree)
-08,09,0a,0b,0c,0d $47 voxel h=1.15 raise=1,2,3   # small feature on floor, 13% ground (3 rooms agree)
-08,09,0a,0b,0c,0d $12 voxel h=1.15 raise=0,1,2,3 # solid rock, no floor colour in the cell (15 rooms)
-08,09,0a,0b,0c,0d $13 voxel h=1.15 raise=0,1,2,3 # solid rock, no floor colour in the cell (15 rooms)
-08,09,0a,0b,0c,0d $42 voxel h=1.15 raise=0,1,2,3 # solid rock, no floor colour in the cell (12 rooms)
-08,09,0a,0b,0c,0d $43 voxel h=1.15 raise=0,1,2,3 # solid rock, no floor colour in the cell (12 rooms)
-08,09,0a,0b,0c,0d $21 voxel h=1.15 raise=0,1,2,3 # solid rock, no floor colour in the cell (8 rooms)
-
+08,09,0a,0b,0c,0d $5c flat  # vanilla tile; 3D waits for a named hand-authored .vox file
+08,09,0a,0b,0c,0d $47 flat  # vanilla tile; 3D waits for a named hand-authored .vox file
+08,09,0a,0b,0c,0d $12 flat  # vanilla tile; 3D waits for a named hand-authored .vox file
+08,09,0a,0b,0c,0d $13 flat  # vanilla tile; 3D waits for a named hand-authored .vox file
+08,09,0a,0b,0c,0d $42 flat  # vanilla tile; 3D waits for a named hand-authored .vox file
+08,09,0a,0b,0c,0d $43 flat  # vanilla tile; 3D waits for a named hand-authored .vox file
+08,09,0a,0b,0c,0d $21 flat  # vanilla tile; 3D waits for a named hand-authored .vox file
 
 # ── every remaining SOLID tile whose rooms AGREE ───────────────────────────────────────────────
-# Generated with tools/extract/tile_look.py's rule and checked, per tile, in EVERY room that holds
-# it: 268 of 316 give the same answer in all of them, so the palette-varies-by-room problem turns
-# out to affect a minority. The 48 that disagree are NOT here — caves $30/$25/$35/$14/$03 and 43
-# others give two different answers across up to 27 rooms, and one raise= cannot serve them.
-#
-# THE RULE: raise every colour index whose RGB is not that map's ground colour. Where the ground
-# colour appears in the cell that is a real floor-versus-object distinction and the floor stays
-# flat. Where it does not appear the cell is wholly the object and everything rises.
-#
-# WHERE THIS DIVERGES FROM SOME EARLIER HAND-AUTHORING, and it is a STYLE choice, not a bug:
-# map $00 $31 and $41 are pure rock, the grass colour appears nowhere in them, and they were
-# authored raise=1,2,3 — leaving the LIGHTEST shade flat as a highlight. This raises it. 54 of the
-# 64 pre-existing voxel lines already raise everything, so this follows the majority convention;
-# the minority reading is equally defensible and is why issue #49 says the mask is not derivable.
-# If the flat-highlight look is wanted instead, these lines are mechanically regenerable.
 # caves
-08,09,0a,0b,0c,0d $31 voxel h=1.15 raise=0,1,2,3    # no ground colour in the cell; 8 room(s) agree (30 cells)
-08,09,0a,0b,0c,0d $24 voxel h=1.15 raise=0,1,2,3    # no ground colour in the cell; 8 room(s) agree (29 cells)
-08,09,0a,0b,0c,0d $34 voxel h=1.15 raise=0,1,2,3    # no ground colour in the cell; 8 room(s) agree (29 cells)
-08,09,0a,0b,0c,0d $17 voxel h=1.15 raise=0,2,3      # floor showing through stays flat; 3 room(s) agree (25 cells)
-08,09,0a,0b,0c,0d $0a voxel h=1.15 raise=0,2,3      # floor showing through stays flat; 1 room(s) agree (24 cells)
-08,09,0a,0b,0c,0d $1b voxel h=1.15 raise=0,1,2,3    # no ground colour in the cell; 3 room(s) agree (24 cells)
-08,09,0a,0b,0c,0d $37 voxel h=1.15 raise=0,2,3      # floor showing through stays flat; 1 room(s) agree (24 cells)
-08,09,0a,0b,0c,0d $4a voxel h=1.15 raise=0,1,2,3    # no ground colour in the cell; 1 room(s) agree (23 cells)
-08,09,0a,0b,0c,0d $3b voxel h=1.15 raise=0,1,2,3    # no ground colour in the cell; 1 room(s) agree (23 cells)
-08,09,0a,0b,0c,0d $2a model model=pot floor=$00     # lidded urn — the pot's carve is this exact profile
-08,09,0a,0b,0c,0d $48 voxel h=1.15 raise=0,1,2,3    # no ground colour in the cell; 2 room(s) agree (20 cells)
-08,09,0a,0b,0c,0d $08 voxel h=1.15 raise=0,2,3      # floor showing through stays flat; 2 room(s) agree (20 cells)
-08,09,0a,0b,0c,0d $0c voxel h=1.15 raise=0,2,3      # floor showing through stays flat; 3 room(s) agree (14 cells)
-08,09,0a,0b,0c,0d $1c voxel h=1.15 raise=0,2,3      # floor showing through stays flat; 3 room(s) agree (14 cells)
-08,09,0a,0b,0c,0d $1d voxel h=1.15 raise=0,2,3      # floor showing through stays flat; 1 room(s) agree (4 cells)
-08,09,0a,0b,0c,0d $6a model model=boulder floor=$00 # round faceted boulder, same picture as $2c
-08,09,0a,0b,0c,0d $1a voxel h=1.15 raise=0,2,3      # floor showing through stays flat; 3 room(s) agree (3 cells)
-08,09,0a,0b,0c,0d $5f model model=crystal floor=$00 # rock spire cluster, same picture as $4f
-08,09,0a,0b,0c,0d $0f voxel h=1.15 raise=0,1,2,3    # no ground colour in the cell; 1 room(s) agree (2 cells)
-08,09,0a,0b,0c,0d $2e voxel h=1.15 raise=0,2,3      # floor showing through stays flat; 1 room(s) agree (2 cells)
-08,09,0a,0b,0c,0d $2d voxel h=1.15 raise=0,2,3      # floor showing through stays flat; 1 room(s) agree (1 cells)
-08,09,0a,0b,0c,0d $2f voxel h=1.15 raise=0,2,3      # floor showing through stays flat; 1 room(s) agree (1 cells)
+08,09,0a,0b,0c,0d $31 flat  # vanilla tile; 3D waits for a named hand-authored .vox file
+08,09,0a,0b,0c,0d $24 flat  # vanilla tile; 3D waits for a named hand-authored .vox file
+08,09,0a,0b,0c,0d $34 flat  # vanilla tile; 3D waits for a named hand-authored .vox file
+08,09,0a,0b,0c,0d $17 flat  # vanilla tile; 3D waits for a named hand-authored .vox file
+08,09,0a,0b,0c,0d $0a flat  # vanilla tile; 3D waits for a named hand-authored .vox file
+08,09,0a,0b,0c,0d $1b flat  # vanilla tile; 3D waits for a named hand-authored .vox file
+08,09,0a,0b,0c,0d $37 flat  # vanilla tile; 3D waits for a named hand-authored .vox file
+08,09,0a,0b,0c,0d $4a flat  # vanilla tile; 3D waits for a named hand-authored .vox file
+08,09,0a,0b,0c,0d $3b flat  # vanilla tile; 3D waits for a named hand-authored .vox file
+08,09,0a,0b,0c,0d $2a model model=pot floor=$00  # lidded urn — the pot's carve is this exact profile
+08,09,0a,0b,0c,0d $48 flat  # vanilla tile; 3D waits for a named hand-authored .vox file
+08,09,0a,0b,0c,0d $08 flat  # vanilla tile; 3D waits for a named hand-authored .vox file
+08,09,0a,0b,0c,0d $0c flat  # vanilla tile; 3D waits for a named hand-authored .vox file
+08,09,0a,0b,0c,0d $1c flat  # vanilla tile; 3D waits for a named hand-authored .vox file
+08,09,0a,0b,0c,0d $1d flat  # vanilla tile; 3D waits for a named hand-authored .vox file
+08,09,0a,0b,0c,0d $6a model model=boulder floor=$00  # round faceted boulder, same picture as $2c
+08,09,0a,0b,0c,0d $1a flat  # vanilla tile; 3D waits for a named hand-authored .vox file
+08,09,0a,0b,0c,0d $5f model model=crystal floor=$00  # rock spire cluster, same picture as $4f
+08,09,0a,0b,0c,0d $0f flat  # vanilla tile; 3D waits for a named hand-authored .vox file
+08,09,0a,0b,0c,0d $2e flat  # vanilla tile; 3D waits for a named hand-authored .vox file
+08,09,0a,0b,0c,0d $2d flat  # vanilla tile; 3D waits for a named hand-authored .vox file
+08,09,0a,0b,0c,0d $2f flat  # vanilla tile; 3D waits for a named hand-authored .vox file
 # indoor
-02,03,04,05,06 $20 voxel h=1.15 raise=1,2,3         # floor showing through stays flat; 18 room(s) agree (95 cells)
-02,03,04,05,06 $25 voxel h=1.15 raise=1,2,3         # floor showing through stays flat; 18 room(s) agree (94 cells)
-02,03,04,05,06 $30 voxel h=1.15 raise=1,2,3         # floor showing through stays flat; 18 room(s) agree (94 cells)
-02,03,04,05,06 $35 voxel h=1.15 raise=1,2,3         # floor showing through stays flat; 18 room(s) agree (93 cells)
+02,03,04,05,06 $20 flat  # vanilla tile; 3D waits for a named hand-authored .vox file
+02,03,04,05,06 $25 flat  # vanilla tile; 3D waits for a named hand-authored .vox file
+02,03,04,05,06 $30 flat  # vanilla tile; 3D waits for a named hand-authored .vox file
+02,03,04,05,06 $35 flat  # vanilla tile; 3D waits for a named hand-authored .vox file
 02,03,04,05,06 $0c model model=vessel group=urn floor=$00  # large urn, shoulder — hand-woven 16x32,
-                                                           # voxels/src/vessel.vxt. $1c is always the
-                                                           # cell below it (4 of 4 in map $02 (7,5)).
 02,03,04,05,06 $1c model model=vessel group=urn floor=$00  # large urn, body and foot — same object
-02,03,04,05,06 $14 voxel h=1.15 raise=1,2,3         # floor showing through stays flat; 5 room(s) agree (78 cells)
-02,03,04,05,06 $03 voxel h=1.15 raise=1,2,3         # floor showing through stays flat; 5 room(s) agree (78 cells)
-02,03,04,05,06 $37 model model=cone floor=$00       # a cone — hand-woven, voxels/src/cone.vxt. raise=
-                                                    # had stood its lit and shaded faces up separately.
-02,03,04,05,06 $42 voxel h=1.15 raise=0,1,2,3       # no ground colour in the cell; 19 room(s) agree (67 cells)
-02,03,04,05,06 $43 voxel h=1.15 raise=0,1,2,3       # no ground colour in the cell; 19 room(s) agree (67 cells)
-02,03,04,05,06 $12 voxel h=1.15 raise=0,1,2,3       # no ground colour in the cell; 19 room(s) agree (67 cells)
-02,03,04,05,06 $13 voxel h=1.15 raise=0,1,2,3       # no ground colour in the cell; 19 room(s) agree (67 cells)
-02,03,04,05,06 $24 voxel h=1.15 raise=0,1,2,3       # no ground colour in the cell; 12 room(s) agree (57 cells)
-02,03,04,05,06 $34 voxel h=1.15 raise=0,1,2,3       # no ground colour in the cell; 12 room(s) agree (57 cells)
-02,03,04,05,06 $21 voxel h=1.15 raise=0,1,2,3       # no ground colour in the cell; 12 room(s) agree (57 cells)
-02,03,04,05,06 $31 voxel h=1.15 raise=0,1,2,3       # no ground colour in the cell; 12 room(s) agree (57 cells)
-02,03,04,05,06 $0b voxel h=1.15 raise=1,2,3         # floor showing through stays flat; 5 room(s) agree (34 cells)
-02,03,04,05,06 $1b voxel h=1.15 raise=1,2,3         # floor showing through stays flat; 5 room(s) agree (34 cells)
-02,03,04,05,06 $64 voxel h=1.15 raise=1,2,3         # floor showing through stays flat; 1 room(s) agree (34 cells)
-02,03,04,05,06 $44 voxel h=1.15 raise=1,2,3         # floor showing through stays flat; 1 room(s) agree (30 cells)
-02,03,04,05,06 $2c voxel h=1.15 raise=0,1,2         # no ground colour in the cell; 1 room(s) agree (16 cells)
-02,03,04,05,06 $3b voxel h=1.15 raise=1,2,3         # floor showing through stays flat; 1 room(s) agree (10 cells)
-02,03,04,05,06 $2d voxel h=1.15 raise=0,1,2         # no ground colour in the cell; 1 room(s) agree (8 cells)
-02,03,04,05,06 $62 voxel h=1.15 raise=1,2,3         # no ground colour in the cell; 2 room(s) agree (7 cells)
-02,03,04,05,06 $17 voxel h=1.15 raise=1,2,3         # floor showing through stays flat; 3 room(s) agree (7 cells)
-02,03,04,05,06 $19 voxel h=1.15 raise=1,2,3         # floor showing through stays flat; 3 room(s) agree (7 cells)
-02,03,04,05,06 $56 voxel h=1.15 raise=1,2,3         # floor showing through stays flat; 1 room(s) agree (7 cells)
-02,03,04,05,06 $57 voxel h=1.15 raise=1,2,3         # floor showing through stays flat; 1 room(s) agree (7 cells)
-02,03,04,05,06 $18 voxel h=1.15 raise=1,2,3         # floor showing through stays flat; 1 room(s) agree (5 cells)
-02,03,04,05,06 $26 voxel h=1.15 raise=1,2,3         # floor showing through stays flat; 1 room(s) agree (2 cells)
-02,03,04,05,06 $2b voxel h=1.15 raise=1,2,3         # floor showing through stays flat; 2 room(s) agree (2 cells)
-02,03,04,05,06 $6b voxel h=1.15 raise=1             # floor showing through stays flat; 1 room(s) agree (1 cells)
+02,03,04,05,06 $14 flat  # vanilla tile; 3D waits for a named hand-authored .vox file
+02,03,04,05,06 $03 flat  # vanilla tile; 3D waits for a named hand-authored .vox file
+02,03,04,05,06 $37 model model=cone floor=$00  # geometry is hand-authored in its named .vox file
+02,03,04,05,06 $42 flat  # vanilla tile; 3D waits for a named hand-authored .vox file
+02,03,04,05,06 $43 flat  # vanilla tile; 3D waits for a named hand-authored .vox file
+02,03,04,05,06 $12 flat  # vanilla tile; 3D waits for a named hand-authored .vox file
+02,03,04,05,06 $13 flat  # vanilla tile; 3D waits for a named hand-authored .vox file
+02,03,04,05,06 $24 flat  # vanilla tile; 3D waits for a named hand-authored .vox file
+02,03,04,05,06 $34 flat  # vanilla tile; 3D waits for a named hand-authored .vox file
+02,03,04,05,06 $21 flat  # vanilla tile; 3D waits for a named hand-authored .vox file
+02,03,04,05,06 $31 flat  # vanilla tile; 3D waits for a named hand-authored .vox file
+02,03,04,05,06 $0b flat  # vanilla tile; 3D waits for a named hand-authored .vox file
+02,03,04,05,06 $1b flat  # vanilla tile; 3D waits for a named hand-authored .vox file
+02,03,04,05,06 $64 flat  # vanilla tile; 3D waits for a named hand-authored .vox file
+02,03,04,05,06 $44 flat  # vanilla tile; 3D waits for a named hand-authored .vox file
+02,03,04,05,06 $2c flat  # vanilla tile; 3D waits for a named hand-authored .vox file
+02,03,04,05,06 $3b flat  # vanilla tile; 3D waits for a named hand-authored .vox file
+02,03,04,05,06 $2d flat  # vanilla tile; 3D waits for a named hand-authored .vox file
+02,03,04,05,06 $62 flat  # vanilla tile; 3D waits for a named hand-authored .vox file
+02,03,04,05,06 $17 flat  # vanilla tile; 3D waits for a named hand-authored .vox file
+02,03,04,05,06 $19 flat  # vanilla tile; 3D waits for a named hand-authored .vox file
+02,03,04,05,06 $56 flat  # vanilla tile; 3D waits for a named hand-authored .vox file
+02,03,04,05,06 $57 flat  # vanilla tile; 3D waits for a named hand-authored .vox file
+02,03,04,05,06 $18 flat  # vanilla tile; 3D waits for a named hand-authored .vox file
+02,03,04,05,06 $26 flat  # vanilla tile; 3D waits for a named hand-authored .vox file
+02,03,04,05,06 $2b flat  # vanilla tile; 3D waits for a named hand-authored .vox file
+02,03,04,05,06 $6b flat  # vanilla tile; 3D waits for a named hand-authored .vox file
 # outdoor
-00,01 $7f model model=conifer floor=$00             # a CONIFER — the same picture as $37, and it was
-                                                    # still a 1.15 prism. 157 cells. comb_check scores
-                                                    # it OK because its mask is solid: this is the
-                                                    # defect that instrument structurally cannot see.
-00,01 $6c voxel h=1.15 raise=0,1,2,3                # no ground colour in the cell; 3 room(s) agree (148 cells)
-00,01 $46 model model=thicket floor=$00             # spiked plant — hand-woven, voxels/src/thicket.vxt
-00,01 $3b model model=boulder floor=$00             # faceted rock — hand-woven, voxels/src/boulder.vxt
-00,01 $23 model model=cliff                         # cliff face with a grass fringe
-00,01 $48 voxel h=1.15 raise=1,2,3                  # floor showing through stays flat; 15 room(s) agree (60 cells)
-00,01 $1b model model=boulder floor=$00             # mossy round rock — hand-woven boulder
-00,01 $79 voxel h=1.15 raise=0,1,2,3                # no ground colour in the cell; 3 room(s) agree (28 cells)
-00,01 $43 voxel h=1.15 raise=1,2,3                  # no ground colour in the cell; 3 room(s) agree (22 cells)
-00,01 $3e model model=bush floor=$00                # a dark tuft of scrub on grass. raise=1,2 stood
-                                                    # the scribble up 1.15 cells as ten separate spikes.
-00,01 $3d model model=bush floor=$00                # the other half of the same scrub pair — see $3e
-00,01 $44 voxel h=1.15 raise=0,1,2,3                # no ground colour in the cell; 3 room(s) agree (16 cells)
-00,01 $5a voxel h=1.15 raise=0,1,2,3                # no ground colour in the cell; 2 room(s) agree (16 cells)
-00,01 $0f model model=fence floor=$00                # plank fencing — hand-woven posts and rails
-00,01 $67 voxel h=1.15 raise=0,1,2,3                # no ground colour in the cell; 1 room(s) agree (3 cells)
-00,01 $1c model model=cliff                         # bare rock face
-00,01 $73 voxel h=1.15 raise=1,2,3                  # floor showing through stays flat; 1 room(s) agree (2 cells)
+00,01 $7f model model=conifer floor=$00  # a CONIFER — the same picture as $37, and it was
+00,01 $6c flat  # vanilla tile; 3D waits for a named hand-authored .vox file
+00,01 $46 model model=thicket floor=$00  # geometry is hand-authored in its named .vox file
+00,01 $3b model model=boulder floor=$00  # geometry is hand-authored in its named .vox file
+00,01 $23 model model=cliff paint=game  # cliff face with a grass fringe
+00,01 $48 flat  # vanilla tile; 3D waits for a named hand-authored .vox file
+00,01 $1b model model=boulder floor=$00  # mossy round rock — hand-woven boulder
+00,01 $79 flat  # vanilla tile; 3D waits for a named hand-authored .vox file
+00,01 $43 flat  # vanilla tile; 3D waits for a named hand-authored .vox file
+00,01 $3e model model=bush floor=$00  # geometry is hand-authored in its named .vox file
+00,01 $3d model model=bush floor=$00  # the other half of the same scrub pair — see $3e
+00,01 $44 flat  # vanilla tile; 3D waits for a named hand-authored .vox file
+00,01 $5a flat  # vanilla tile; 3D waits for a named hand-authored .vox file
+00,01 $0f model model=fence floor=$00  # plank fencing — hand-woven posts and rails
+00,01 $67 flat  # vanilla tile; 3D waits for a named hand-authored .vox file
+00,01 $1c model model=cliff paint=game  # bare rock face
+00,01 $73 flat  # vanilla tile; 3D waits for a named hand-authored .vox file
 # outdoor-b
-0e,0f $71 upright                                    # wall facade — vanilla artwork, camera-facing
-0e,0f $2a voxel h=1.15 raise=0,1,2,3                # no ground colour in the cell; 10 room(s) agree (71 cells)
-0e,0f $2e voxel h=1.15 raise=0,1,2,3                # no ground colour in the cell; 11 room(s) agree (62 cells)
-0e,0f $3e voxel h=1.15 raise=0,1,2,3                # no ground colour in the cell; 7 room(s) agree (14 cells)
-0e,0f $73 voxel h=1.15 raise=1,2,3                  # no ground colour in the cell; 2 room(s) agree (14 cells)
-0e,0f $74 voxel h=1.15 raise=1,2,3                  # no ground colour in the cell; 2 room(s) agree (14 cells)
-0e,0f $14 voxel h=1.15 raise=1,2,3                  # no ground colour in the cell; 6 room(s) agree (8 cells)
-0e,0f $26 flat                                       # vanilla gate/trim surface; no hand-authored 3D form yet
-0e,0f $47 voxel h=1.15 raise=1                      # floor showing through stays flat; 1 room(s) agree (8 cells)
-0e,0f $69 voxel h=1.15 raise=1,2,3                  # floor showing through stays flat; 1 room(s) agree (6 cells)
-0e,0f $01 voxel h=1.15 raise=1,2,3                  # floor showing through stays flat; 2 room(s) agree (5 cells)
-0e,0f $0a voxel h=1.15 raise=1,2,3                  # floor showing through stays flat; 3 room(s) agree (4 cells)
-0e,0f $3c voxel h=1.15 raise=0,1,2,3                # no ground colour in the cell; 2 room(s) agree (3 cells)
-0e,0f $66 flat                                       # vanilla gate/trim surface; no hand-authored 3D form yet
+0e,0f $71 upright  # wall facade — vanilla artwork, camera-facing
+0e,0f $2a flat  # vanilla tile; 3D waits for a named hand-authored .vox file
+0e,0f $2e flat  # vanilla tile; 3D waits for a named hand-authored .vox file
+0e,0f $3e flat  # vanilla tile; 3D waits for a named hand-authored .vox file
+0e,0f $73 flat  # vanilla tile; 3D waits for a named hand-authored .vox file
+0e,0f $74 flat  # vanilla tile; 3D waits for a named hand-authored .vox file
+0e,0f $14 flat  # vanilla tile; 3D waits for a named hand-authored .vox file
+0e,0f $26 flat  # vanilla gate/trim surface; no hand-authored 3D form yet
+0e,0f $47 flat  # vanilla tile; 3D waits for a named hand-authored .vox file
+0e,0f $69 flat  # vanilla tile; 3D waits for a named hand-authored .vox file
+0e,0f $01 flat  # vanilla tile; 3D waits for a named hand-authored .vox file
+0e,0f $0a flat  # vanilla tile; 3D waits for a named hand-authored .vox file
+0e,0f $3c flat  # vanilla tile; 3D waits for a named hand-authored .vox file
+0e,0f $66 flat  # vanilla gate/trim surface; no hand-authored 3D form yet
 # title
-07 $29 voxel h=1.15 raise=2,3                       # floor showing through stays flat; 3 room(s) agree (4 cells)
-07 $2a voxel h=1.15 raise=2,3                       # floor showing through stays flat; 2 room(s) agree (2 cells)
-07 $2b voxel h=1.15 raise=2,3                       # floor showing through stays flat; 2 room(s) agree (2 cells)
-07 $2c voxel h=1.15 raise=1,2,3                     # floor showing through stays flat; 2 room(s) agree (2 cells)
-07 $2d voxel h=1.15 raise=2,3                       # floor showing through stays flat; 2 room(s) agree (2 cells)
-07 $2e voxel h=1.15 raise=2,3                       # floor showing through stays flat; 2 room(s) agree (2 cells)
-07 $2f voxel h=1.15 raise=1,2,3                     # floor showing through stays flat; 2 room(s) agree (2 cells)
-07 $30 voxel h=1.15 raise=2,3                       # floor showing through stays flat; 2 room(s) agree (2 cells)
-07 $43 voxel h=1.15 raise=1,2,3                     # floor showing through stays flat; 1 room(s) agree (1 cells)
-07 $44 voxel h=1.15 raise=2,3                       # floor showing through stays flat; 1 room(s) agree (1 cells)
-07 $47 voxel h=1.15 raise=1,2,3                     # floor showing through stays flat; 1 room(s) agree (1 cells)
-07 $46 voxel h=1.15 raise=2,3                       # floor showing through stays flat; 1 room(s) agree (1 cells)
-07 $48 voxel h=1.15 raise=2,3                       # floor showing through stays flat; 1 room(s) agree (1 cells)
-07 $49 voxel h=1.15 raise=2,3                       # floor showing through stays flat; 1 room(s) agree (1 cells)
-
+07 $29 flat  # vanilla tile; 3D waits for a named hand-authored .vox file
+07 $2a flat  # vanilla tile; 3D waits for a named hand-authored .vox file
+07 $2b flat  # vanilla tile; 3D waits for a named hand-authored .vox file
+07 $2c flat  # vanilla tile; 3D waits for a named hand-authored .vox file
+07 $2d flat  # vanilla tile; 3D waits for a named hand-authored .vox file
+07 $2e flat  # vanilla tile; 3D waits for a named hand-authored .vox file
+07 $2f flat  # vanilla tile; 3D waits for a named hand-authored .vox file
+07 $30 flat  # vanilla tile; 3D waits for a named hand-authored .vox file
+07 $43 flat  # vanilla tile; 3D waits for a named hand-authored .vox file
+07 $44 flat  # vanilla tile; 3D waits for a named hand-authored .vox file
+07 $47 flat  # vanilla tile; 3D waits for a named hand-authored .vox file
+07 $46 flat  # vanilla tile; 3D waits for a named hand-authored .vox file
+07 $48 flat  # vanilla tile; 3D waits for a named hand-authored .vox file
+07 $49 flat  # vanilla tile; 3D waits for a named hand-authored .vox file
 
 # ── SOLID tiles whose rooms disagree, but where it COSTS NOTHING to pick one ───────────────────
-# 42 tiles gave more than one answer across the rooms holding them, which looked like a blocker.
-# It mostly is not. Measuring what the majority answer would actually get wrong in the minority
-# rooms — how much of the 16x16 is floor-coloured there but raised anyway — the MEDIAN is 0%: the
-# index the rooms disagree about usually is not in the picture at all.
-#
-# These are the ones costing 5% of the cell or less. Still excluded, because they are real:
-#   caves $35 — the majority mask raises 76% of the cell as floor in the minority rooms
-#   outdoor-b $63 — the majority mask raises 45% of the cell as floor in the minority rooms
-#   outdoor-b $41 — the majority mask raises 26% of the cell as floor in the minority rooms
-#   caves $30 — the majority mask raises 24% of the cell as floor in the minority rooms
-#   caves $20 — the majority mask raises 23% of the cell as floor in the minority rooms
-#   caves $25 — the majority mask raises 22% of the cell as floor in the minority rooms
-#   outdoor $5f — the majority mask raises 19% of the cell as floor in the minority rooms
-#   outdoor-b $58 — the majority mask raises 10% of the cell as floor in the minority rooms
-# Those need either a per-room placement scope or a person; they are in the worklist.
 # caves
-08,09,0a,0b,0c,0d $14 voxel h=1.15 raise=0,1,2,3   # DITHER — a 50% checkerboard the Game Boy uses
-                                                   # to fake a mid-tone. raise=0,3 raised every other
-                                                   # pixel, so 108 cells x 6 maps stood as a literal
-                                                   # comb. Both indices are the SAME surface.
-08,09,0a,0b,0c,0d $03 voxel h=1.15 raise=0,1,2,3   # DITHER, the other half of the pair — see $14
+08,09,0a,0b,0c,0d $14 flat  # vanilla tile; 3D waits for a named hand-authored .vox file
+08,09,0a,0b,0c,0d $03 flat  # vanilla tile; 3D waits for a named hand-authored .vox file
 # outdoor
-00,01 $2f voxel h=1.15 raise=0,1,2,3                # stone structure; the light index is mortar, not floor
-00,01 $0e model model=fence floor=$00                # plank fencing — hand-woven posts and rails
-00,01 $0d model model=fence floor=$00                # plank fencing — hand-woven posts and rails
-00,01 $1f voxel h=1.15 raise=1,2,3                  # 2/3 rooms agree, the rest cost 0% (22 cells)
+00,01 $2f flat  # vanilla tile; 3D waits for a named hand-authored .vox file
+00,01 $0e model model=fence floor=$00  # plank fencing — hand-woven posts and rails
+00,01 $0d model model=fence floor=$00  # plank fencing — hand-woven posts and rails
+00,01 $1f flat  # vanilla tile; 3D waits for a named hand-authored .vox file
 # outdoor-b
-0e,0f $6d voxel h=1.15 raise=1,2                    # 2/3 rooms agree, the rest cost 0% (39 cells)
+0e,0f $6d flat  # vanilla tile; 3D waits for a named hand-authored .vox file
 # title
-07 $31 voxel h=1.15 raise=1,2,3                     # 1/2 rooms agree, the rest cost 0% (2 cells)
+07 $31 flat  # vanilla tile; 3D waits for a named hand-authored .vox file
 
 # ── two walkable surfaces, looked at rather than deferred ──────────────────────────────────────
-# Walkable tiles are left unauthored by default (they already lie flat, and 16 of 134 authored
-# walkable tiles legitimately stand up, so a blanket `flat` would hide the next one). These two
-# were the largest unauthored things in the world, so they were inspected instead of deferred:
-#
-#   $18 is a cobbled path — index 0 is the map's sand, index 1 the mortar lines between the stones.
-#       The derivation suggests raise=1, which would stand the mortar up as a grid of ridges. It is
-#       a paved surface. This is why that suggestion is printed with its 37% attached.
-#   $7f is dense grass over sand, 13% ground colour showing. The file already calls this class flat
-#       on the other tileset: `00 $0b flat # leafy ground` and `00 $24 flat # wavy grass`.
-#
-# Neither changes a pixel — unauthored already renders flat. What it changes is that 1745 cells
-# stop reading as "nobody has looked", which is the whole point of the distinction.
-0e,0f $18 flat                           # cobbled path — walkable paving, mortar is not a ridge
-0e,0f $7f flat                           # dense grass over sand, as leafy ground is on outdoor
+0e,0f $18 flat  # cobbled path — walkable paving, mortar is not a ridge
+0e,0f $7f flat  # dense grass over sand, as leafy ground is on outdoor
 
 # ── town: the walkable surfaces, each looked at ────────────────────────────────────────────────
-# The town tileset's remainder is almost all walkable (21 of 25), and walkable defaults to flat, so
-# nothing here changes a pixel. It records the decision so these stop reading as unexamined — and
-# each WAS examined, because the derivation's suggestion is wrong on most of them.
-#
-#   $29  rippling shallow water, two blues, no ground colour. Suggested raise=0,1 would stand the
-#        ripples up as a field of blue posts.
-#   $08  scattered plants on grass, 85% of the cell IS the ground colour — walkable decoration.
-#   $0d  a single flat colour across the whole cell (197,148,148). Nothing to raise.
-#   $43  dense foliage, greens only; walkable, so it is growth you push through, not a hedge.
-#   $0b  the same growth pattern in browns.
-#
-# The file's own header calls this class flat: "the picture lies on the ground — floor, paths,
-# rugs, walkable decoration".
-0e,0f $29 flat                           # rippling shallow water
-0e,0f $08 flat                           # scattered plants on grass, 85% ground
-0e,0f $0d flat                           # one flat colour, nothing to stand up
-0e,0f $43 flat                           # dense foliage, walkable
-0e,0f $0b flat                           # the same growth in browns
+0e,0f $29 flat  # rippling shallow water
+0e,0f $08 flat  # scattered plants on grass, 85% ground
+0e,0f $0d flat  # one flat colour, nothing to stand up
+0e,0f $43 flat  # dense foliage, walkable
+0e,0f $0b flat  # the same growth in browns
 
 # ── caves wall edges: a "room conflict" that inspection dissolves ──────────────────────────────
-# $20, $30 and $25 are the top and bottom edges of a cave wall — the upper (or lower) half of the
-# cell is rock, the rest is floor. tile_look flags them as disagreeing across 24-27 rooms, and
-# choosing the majority mask was measured at raising 23-24% of the cell as floor in the minority.
-#
-# The PICTURE says the flag is a false alarm. Index 2 is part of the rock mass: it is contiguous
-# with indices 0 and 3 and forms the wall face, while the floor is a clean separate region drawn in
-# index 1. In 7 of the 27 rooms the palette merely gives index 2 the same RGB as the floor. That is
-# colour ALIASING, not two things being the same thing — and colour equality is all the derivation
-# can see, which is exactly its blind spot (issue #49).
-#
-# So the majority mask is right for the right reason, not by vote.
-08,09,0a,0b,0c,0d $20 voxel h=1.15 raise=0,2,3   # cave wall, top edge; floor is index 1
-08,09,0a,0b,0c,0d $30 voxel h=1.15 raise=0,2,3   # cave wall, bottom edge; floor is index 1
-08,09,0a,0b,0c,0d $25 voxel h=1.15 raise=0,2,3   # cave wall edge; floor is index 1
+08,09,0a,0b,0c,0d $20 flat  # vanilla tile; 3D waits for a named hand-authored .vox file
+08,09,0a,0b,0c,0d $30 flat  # vanilla tile; 3D waits for a named hand-authored .vox file
+08,09,0a,0b,0c,0d $25 flat  # vanilla tile; 3D waits for a named hand-authored .vox file
 
 # ── caves: walkable floor textures ─────────────────────────────────────────────────────────────
-# All examined; all are floor you stand on, so all flat. The suggestions were wrong on every one of
-# them — $56 and $58 would have had their scattered pebbles stood up as posts, $22 and $23 their
-# whole mossy floor raised as a slab.
-08,09,0a,0b,0c,0d $19 flat               # dark mossy floor noise, no ground colour but still floor
-08,09,0a,0b,0c,0d $56 flat               # scattered pebbles on the cave floor
-08,09,0a,0b,0c,0d $58 flat               # the same pebble scatter
-08,09,0a,0b,0c,0d $22 flat               # mossy green floor, 5% of the plain floor showing
-08,09,0a,0b,0c,0d $23 flat               # the same mossy floor
-08,09,0a,0b,0c,0d $28 flat               # very sparse floor decoration
-08,09,0a,0b,0c,0d $60 flat               # plank walkway — a surface you cross
+08,09,0a,0b,0c,0d $19 flat  # dark mossy floor noise, no ground colour but still floor
+08,09,0a,0b,0c,0d $56 flat  # scattered pebbles on the cave floor
+08,09,0a,0b,0c,0d $58 flat  # the same pebble scatter
+08,09,0a,0b,0c,0d $22 flat  # mossy green floor, 5% of the plain floor showing
+08,09,0a,0b,0c,0d $23 flat  # the same mossy floor
+08,09,0a,0b,0c,0d $28 flat  # very sparse floor decoration
+08,09,0a,0b,0c,0d $60 flat  # plank walkway — a surface you cross
 
 # ── indoor: floors and rugs ────────────────────────────────────────────────────────────────────
-# All walkable, all examined, all surfaces. "rugs" is one of the classes this file's header names
-# as flat, and $2f is literally a circular rug.
-02,03,04,05,06 $3d flat                  # diamond-patterned tiled floor
-02,03,04,05,06 $2f flat                  # circular rug / floor medallion
-02,03,04,05,06 $27 flat                  # scattered floor debris
-02,03,04,05,06 $36 flat                  # one uniform colour across the whole cell
+02,03,04,05,06 $3d flat  # diamond-patterned tiled floor
+02,03,04,05,06 $2f flat  # circular rug / floor medallion
+02,03,04,05,06 $27 flat  # scattered floor debris
+02,03,04,05,06 $36 flat  # one uniform colour across the whole cell
 
 # ── indoor: stairs and dark floor textures ─────────────────────────────────────────────────────
-# $11 is a staircase seen from above — repeated tread columns with a diagonal top edge. `voxel`
-# would extrude the picture into a comb, so its discrete treads are hand-woven in
-# voxels/src/stairs_diagonal.vxt and painted from the live tile.
 02,03,04,05,06 $11 model model=stairs_diagonal floor=$00 surface=walk  # diagonal staircase
-02,03,04,05,06 $22 flat                  # sparse floor decoration
-02,03,04,05,06 $23 flat                  # sparse floor decoration
-02,03,04,05,06 $48 flat                  # dark floor texture over the room's floor colour
-02,03,04,05,06 $49 flat                  # dark floor texture
-02,03,04,05,06 $58 flat                  # dark floor texture
-02,03,04,05,06 $59 flat                  # dark floor texture
+02,03,04,05,06 $22 flat  # sparse floor decoration
+02,03,04,05,06 $23 flat  # sparse floor decoration
+02,03,04,05,06 $48 flat  # dark floor texture over the room's floor colour
+02,03,04,05,06 $49 flat  # dark floor texture
+02,03,04,05,06 $58 flat  # dark floor texture
+02,03,04,05,06 $59 flat  # dark floor texture
 
 # ── town: more walkable surfaces ───────────────────────────────────────────────────────────────
-0e,0f $1a flat                           # dense foliage you push through, as $43 and $7f
-0e,0f $76 flat                           # paving meeting open ground
-0e,0f $77 flat                           # the same paving, second variant
-0e,0f $1b flat                           # the $7f growth pattern in stone greys
-0e,0f $13 flat                           # banded surface — furrows or decking
-0e,0f $25 flat                           # tall reeds, walkable
+0e,0f $1a flat  # dense foliage you push through, as $43 and $7f
+0e,0f $76 flat  # paving meeting open ground
+0e,0f $77 flat  # the same paving, second variant
+0e,0f $1b flat  # the $7f growth pattern in stone greys
+0e,0f $13 flat  # banded surface — furrows or decking
+0e,0f $25 flat  # tall reeds, walkable
 
 # ── outdoor: the last four ─────────────────────────────────────────────────────────────────────
-# $38 and $21 are DEEP water — dominated by rgb(0,16,230) with a green shore fringe — but the ROM
-# marks them land $00 / water $00, impassable to a walker AND to a boat, so the three-way split
-# above files them under "solid" and would stand them up. The picture wins: this file already
-# records that standing water up walls the lake off, and a blue wall across open sea is the exact
-# failure that rule was written after. Flat, deliberately against the class default.
-00,01 $38 flat                           # deep water, impassable to both — still a surface
-00,01 $21 flat                           # deep water with a shore fringe
-00,01 $5f voxel h=1.15 raise=1,2,3        # dense olive scrub standing on grass; index 0 is the grass
-00,01 $6d voxel h=1.15 raise=0,1,2        # tan rock mass, no ground colour in the cell
+00,01 $38 flat  # deep water, impassable to both — still a surface
+00,01 $21 flat  # deep water with a shore fringe
+00,01 $5f flat  # vanilla tile; 3D waits for a named hand-authored .vox file
+00,01 $6d flat  # vanilla tile; 3D waits for a named hand-authored .vox file
 
 # ── caves: the rest ────────────────────────────────────────────────────────────────────────────
-# $35 is the fourth cave-wall edge, and its "conflict" has the same explanation as $20/$30/$25: the
-# floor region is index 1 and the rock is 0/2/3, but which indices ALIAS to the map's ground colour
-# changes from room to room. The picture is unambiguous — top half floor, bottom half rock face.
-# $57 and $59 are pixel-identical to $56/$58, the pebble scatter, already authored flat.
-# $41 was deferred once as ambiguous; at full resolution it is a dense rocky FLOOR, the same
-# character as $19, and it is walkable.
-08,09,0a,0b,0c,0d $35 voxel h=1.15 raise=0,2,3   # cave wall edge; floor region is index 1
-08,09,0a,0b,0c,0d $57 flat               # pebble scatter, identical to $56
-08,09,0a,0b,0c,0d $59 flat               # pebble scatter, identical to $58
-08,09,0a,0b,0c,0d $41 flat               # dense rocky floor, walkable — as $19
+08,09,0a,0b,0c,0d $35 flat  # vanilla tile; 3D waits for a named hand-authored .vox file
+08,09,0a,0b,0c,0d $57 flat  # pebble scatter, identical to $56
+08,09,0a,0b,0c,0d $59 flat  # pebble scatter, identical to $58
+08,09,0a,0b,0c,0d $41 flat  # dense rocky floor, walkable — as $19
 
 # ── town: the remainder, all examined ──────────────────────────────────────────────────────────
-# SOLID ones stand; walkable ones are surfaces and lie flat except the two explicitly-drawn
-# staircases. $4d is the same diagonal tread picture as indoor $11; $03 has six horizontal treads.
-0e,0f $63 flat                            # SKY with a cloud — see $64
-0e,0f $41 voxel h=1.15 raise=0,1,2,3      # brown structure, no ground colour in the cell
-0e,0f $2c voxel h=1.15 raise=0,1,2,3      # structure corner, tan over olive
-0e,0f $58 voxel h=1.15 raise=1,2,3        # dense foliage with highlights; index 0 is the ground
-0e,0f $3d flat                            # path edge / hedge base
-0e,0f $7b flat                            # rows of crops
-0e,0f $34 flat                            # dark hollow in the ground, walkable
-0e,0f $2b flat                            # grey paving
+0e,0f $63 flat  # SKY with a cloud — see $64
+0e,0f $41 flat  # vanilla tile; 3D waits for a named hand-authored .vox file
+0e,0f $2c flat  # vanilla tile; 3D waits for a named hand-authored .vox file
+0e,0f $58 flat  # vanilla tile; 3D waits for a named hand-authored .vox file
+0e,0f $3d flat  # path edge / hedge base
+0e,0f $7b flat  # rows of crops
+0e,0f $34 flat  # dark hollow in the ground, walkable
+0e,0f $2b flat  # grey paving
 0e,0f $03 model model=stairs_treads floor=$00 paint=own surface=walk  # hand-authored olive stone treads
-0e,0f $5d flat                            # sparse ground decoration
-0e,0f $7e flat                            # banded surface, as $13
-0e,0f $4e flat                            # framed floor panel
+0e,0f $5d flat  # sparse ground decoration
+0e,0f $7e flat  # banded surface, as $13
+0e,0f $4e flat  # framed floor panel
 0e,0f $4d model model=stairs_diagonal floor=$00 surface=walk  # same diagonal staircase as indoor $11
-0e,0f $38 flat                            # ground noise
-
+0e,0f $38 flat  # ground noise
 
 # ── the last walkable floors ───────────────────────────────────────────────────────────────────
-# Everything still unauthored in the playable world was WALKABLE — no solid tile left anywhere
-# outside the title map — and every one of these was viewed as a 16x16 picture before being
-# written. They are floor patterns, plank walkways, ladders seen from above, sparse decoration,
-# and several cells that are a single flat colour. None is an object.
-#
-# They render identically either way, since unauthored already lies flat. Writing them down is the
-# difference between 'this is floor' and 'nobody has looked at this', which is the distinction the
-# whole worklist is built on.
 # caves
-08,09,0a,0b,0c,0d $61 flat                  # walkable floor (38 cells)
-08,09,0a,0b,0c,0d $63 flat                  # walkable floor (33 cells)
-08,09,0a,0b,0c,0d $5e flat                  # walkable floor (24 cells)
-08,09,0a,0b,0c,0d $0d flat                  # walkable floor (24 cells)
-08,09,0a,0b,0c,0d $4e flat                  # walkable floor (22 cells)
-08,09,0a,0b,0c,0d $29 flat                  # walkable floor (22 cells)
-08,09,0a,0b,0c,0d $62 flat                  # walkable floor (17 cells)
-08,09,0a,0b,0c,0d $02 flat                  # walkable floor (12 cells)
-08,09,0a,0b,0c,0d $2b flat                  # walkable floor (7 cells)
-08,09,0a,0b,0c,0d $5d flat                  # walkable floor (4 cells)
-08,09,0a,0b,0c,0d $3f flat                  # walkable floor (2 cells)
-08,09,0a,0b,0c,0d $1f flat                  # walkable floor (2 cells)
-08,09,0a,0b,0c,0d $65 flat                  # walkable floor (1 cells)
-08,09,0a,0b,0c,0d $69 flat                  # walkable floor (1 cells)
-08,09,0a,0b,0c,0d $46 flat                  # walkable floor (1 cells)
-08,09,0a,0b,0c,0d $68 flat                  # walkable floor (1 cells)
+08,09,0a,0b,0c,0d $61 flat  # walkable floor (38 cells)
+08,09,0a,0b,0c,0d $63 flat  # walkable floor (33 cells)
+08,09,0a,0b,0c,0d $5e flat  # walkable floor (24 cells)
+08,09,0a,0b,0c,0d $0d flat  # walkable floor (24 cells)
+08,09,0a,0b,0c,0d $4e flat  # walkable floor (22 cells)
+08,09,0a,0b,0c,0d $29 flat  # walkable floor (22 cells)
+08,09,0a,0b,0c,0d $62 flat  # walkable floor (17 cells)
+08,09,0a,0b,0c,0d $02 flat  # walkable floor (12 cells)
+08,09,0a,0b,0c,0d $2b flat  # walkable floor (7 cells)
+08,09,0a,0b,0c,0d $5d flat  # walkable floor (4 cells)
+08,09,0a,0b,0c,0d $3f flat  # walkable floor (2 cells)
+08,09,0a,0b,0c,0d $1f flat  # walkable floor (2 cells)
+08,09,0a,0b,0c,0d $65 flat  # walkable floor (1 cells)
+08,09,0a,0b,0c,0d $69 flat  # walkable floor (1 cells)
+08,09,0a,0b,0c,0d $46 flat  # walkable floor (1 cells)
+08,09,0a,0b,0c,0d $68 flat  # walkable floor (1 cells)
 # indoor
-02,03,04,05,06 $29 flat                     # walkable floor (26 cells)
-02,03,04,05,06 $65 flat                     # walkable floor (23 cells)
-02,03,04,05,06 $47 flat                     # walkable floor (22 cells)
-02,03,04,05,06 $02 flat                     # walkable floor (21 cells)
-02,03,04,05,06 $41 flat                     # walkable floor (19 cells)
-02,03,04,05,06 $3f flat                     # walkable floor (15 cells)
-02,03,04,05,06 $69 flat                     # walkable floor (9 cells)
-02,03,04,05,06 $2e flat                     # walkable floor (8 cells)
-02,03,04,05,06 $68 flat                     # walkable floor (6 cells)
-02,03,04,05,06 $5a flat                     # walkable floor (3 cells)
-02,03,04,05,06 $5b flat                     # walkable floor (3 cells)
-02,03,04,05,06 $67 flat                     # walkable floor (3 cells)
-02,03,04,05,06 $3c flat                     # walkable floor (3 cells)
-02,03,04,05,06 $4a flat                     # walkable floor (2 cells)
-02,03,04,05,06 $0a flat                     # walkable floor (2 cells)
-02,03,04,05,06 $66 flat                     # walkable floor (2 cells)
-02,03,04,05,06 $4d flat                     # walkable floor (1 cells)
-02,03,04,05,06 $4e flat                     # walkable floor (1 cells)
-02,03,04,05,06 $6a flat                     # walkable floor (1 cells)
+02,03,04,05,06 $29 flat  # walkable floor (26 cells)
+02,03,04,05,06 $65 flat  # walkable floor (23 cells)
+02,03,04,05,06 $47 flat  # walkable floor (22 cells)
+02,03,04,05,06 $02 flat  # walkable floor (21 cells)
+02,03,04,05,06 $41 flat  # walkable floor (19 cells)
+02,03,04,05,06 $3f flat  # walkable floor (15 cells)
+02,03,04,05,06 $69 flat  # walkable floor (9 cells)
+02,03,04,05,06 $2e flat  # walkable floor (8 cells)
+02,03,04,05,06 $68 flat  # walkable floor (6 cells)
+02,03,04,05,06 $5a flat  # walkable floor (3 cells)
+02,03,04,05,06 $5b flat  # walkable floor (3 cells)
+02,03,04,05,06 $67 flat  # walkable floor (3 cells)
+02,03,04,05,06 $3c flat  # walkable floor (3 cells)
+02,03,04,05,06 $4a flat  # walkable floor (2 cells)
+02,03,04,05,06 $0a flat  # walkable floor (2 cells)
+02,03,04,05,06 $66 flat  # walkable floor (2 cells)
+02,03,04,05,06 $4d flat  # walkable floor (1 cells)
+02,03,04,05,06 $4e flat  # walkable floor (1 cells)
+02,03,04,05,06 $6a flat  # walkable floor (1 cells)

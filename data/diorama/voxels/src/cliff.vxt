@@ -16,11 +16,15 @@
 # Nothing steps down at the tile edge: a cliff's edge is where the cliff STOPS, drawn by the
 # neighbouring ground cell, not by a bevel inside this one.
 #
-# Colours are not chosen here. paint=tile takes each column's colour from the pixel it grew out
-# of, so this is the game's own rock on the DMG image and on the coloured DX image alike.
+# The hand-carved shape owns its material direction too: one live DX rock slot is applied to the
+# whole mass and the renderer's face lighting supplies the shade. Painting every vertical face from
+# its top-down source pixel produced blue-and-pink stripes, not rock.
 #
 # Then:  python3 tools/vox/weave.py data/diorama/voxels/src/cliff.vxt
 #        and in shapes.txt:  00,01 $41 model model=cliff
+
+palette
+  h = g2
 
 heights
   ffffeffffffeffff

@@ -34,25 +34,25 @@ inline constexpr int kBgAtlasH = 256;
 // raw geometry has to be right before any of this goes back on. `--fx` switches them.
 struct Look {
     float ambient_occlusion = 0.0f;  // corner darkening baked into the mesh, 0..1
-    float directional = 0.0f;        // how much the key light shapes faces, 0..1
-    float fog = 0.0f;                // aerial perspective toward the far side, 0..1
-    bool contact_shadows = false;    // an ellipse on the floor under each character
+    float directional       = 0.0f;  // how much the key light shapes faces, 0..1
+    float fog               = 0.0f;  // aerial perspective toward the far side, 0..1
+    bool contact_shadows    = false; // an ellipse on the floor under each character
 };
 
 // The HD-2D grade. Off by default in no sense — it is what the look IS — but every knob is named
 // so a frame can be reproduced, and `enabled` turns the whole pass off for verification against
 // the raw render.
 struct Grade {
-    bool enabled = false;   // off until the geometry itself is right — effects hide defects
+    bool enabled = false; // off until the geometry itself is right — effects hide defects
     // Retuned once the artwork carried its own contrast. The first set of numbers was chosen
     // against flat palette-coloured boxes, where heavy bloom and a wide defocus band added the
     // depth the geometry lacked; over hand-drawn stone the same numbers only washed it out.
-    float focus_centre = 0.54f;   // screen Y the diorama is sharp at, 0 top .. 1 bottom
-    float focus_half = 0.32f;     // half-height of the in-focus band
-    float blur_radius = 1.7f;     // pixels, at full defocus
-    float bloom = 0.09f;          // a lift on the brightest stone, not a glow over everything
+    float focus_centre    = 0.54f; // screen Y the diorama is sharp at, 0 top .. 1 bottom
+    float focus_half      = 0.32f; // half-height of the in-focus band
+    float blur_radius     = 1.7f;  // pixels, at full defocus
+    float bloom           = 0.09f; // a lift on the brightest stone, not a glow over everything
     float bloom_threshold = 0.84f;
-    float vignette = 0.30f;
+    float vignette        = 0.30f;
 };
 
 // A camera POSE, and nothing else: it knows where it is and what it looks at, and nothing about the
@@ -67,16 +67,16 @@ struct Grade {
 // target, and the same yaw/pitch then say which way it looks rather than where it stands.
 struct Camera {
     // An HD-2D camera: high, tilted down, looking at the middle of the room. Not a top-down view —
-    // the tilt is what makes extruded geometry read as a diorama.
+    // the tilt is what makes authored geometry read as a diorama.
     float pitch_degrees = 52.0f;
-    float yaw_degrees = 0.0f;
+    float yaw_degrees   = 0.0f;
     // Framed so a whole 10x8 room fits with margin: at this pitch the room is foreshortened, so the
     // distance is set from the room's diagonal rather than its width.
-    float distance = 15.4f;
+    float distance    = 15.4f;
     float fov_degrees = 40.0f;
-    float target_x = world::kRoomW * 0.5f;
-    float target_y = 0.0f;
-    float target_z = world::kRoomH * 0.5f;
+    float target_x    = world::kRoomW * 0.5f;
+    float target_y    = 0.0f;
+    float target_z    = world::kRoomH * 0.5f;
 
     bool first_person() const { return distance < 0.001f; }
 };
@@ -87,15 +87,15 @@ struct Camera {
 // camera pointed at nothing — and because a GPU is not needed to check it.
 struct CameraBasis {
     float eye[3];
-    float forward[3];  // unit, from the eye toward what it is looking at
-    float right[3];    // unit, horizontal
-    float up[3];       // the up used for the view matrix; not (0,1,0) when looking straight down
+    float forward[3]; // unit, from the eye toward what it is looking at
+    float right[3];   // unit, horizontal
+    float up[3];      // the up used for the view matrix; not (0,1,0) when looking straight down
 };
 
 CameraBasis camera_basis(const Camera& camera);
 
 class Diorama {
- public:
+  public:
     ~Diorama();
 
     // ── the device-loss latch ──────────────────────────────────────────────────────────────────
@@ -118,7 +118,10 @@ class Diorama {
     static void latch_device_lost(std::string_view where);
     // Tests only: the latch is one-way by design, and this is the door that lets a self-test prove
     // it FIRES. Nothing in the app calls it.
-    static void reset_device_lost_for_test() { lost_ = false; lost_reason_.clear(); }
+    static void reset_device_lost_for_test() {
+        lost_ = false;
+        lost_reason_.clear();
+    }
 
     // How long a readback may wait for its fence before the wait is called a hang. Generous for a
     // real frame, far short of the "process held open through a GPU reset" case an unbounded
@@ -146,9 +149,7 @@ class Diorama {
     void set_models(const world::RoomMesh& mesh);
 
     // Renders one frame. With a window, presents to it; otherwise renders offscreen.
-    bool render(const Camera& camera, std::string& error) {
-        return render(camera, Look{}, Grade{}, error);
-    }
+    bool render(const Camera& camera, std::string& error) { return render(camera, Look{}, Grade{}, error); }
     bool render(const Camera& camera, const Look& look, const Grade& grade, std::string& error);
 
     // The last rendered frame as RGBA8888, for headless verification. Empty if nothing was drawn.
@@ -157,7 +158,7 @@ class Diorama {
     int width() const { return width_; }
     int height() const { return height_; }
 
- private:
+  private:
     // Submits `cmd` and latches the device lost if it fails. Returns false when it did.
     bool submit(SDL_GPUCommandBuffer* cmd, const char* where);
     // Acquires a command buffer, latching on failure. Null means "do not proceed".
@@ -172,18 +173,18 @@ class Diorama {
     bool create_post_pipeline(std::string& error);
     bool read_back(std::string& error);
 
-    SDL_GPUDevice* device_ = nullptr;
-    SDL_Window* window_ = nullptr;
-    SDL_GPUGraphicsPipeline* pipeline_ = nullptr;
-    SDL_GPUBuffer* vertex_buffer_ = nullptr;
+    SDL_GPUDevice* device_                    = nullptr;
+    SDL_Window* window_                       = nullptr;
+    SDL_GPUGraphicsPipeline* pipeline_        = nullptr;
+    SDL_GPUBuffer* vertex_buffer_             = nullptr;
     SDL_GPUGraphicsPipeline* sprite_pipeline_ = nullptr;
-    SDL_GPUBuffer* sprite_buffer_ = nullptr;
-    SDL_GPUTexture* sprite_atlas_ = nullptr;
-    SDL_GPUTexture* tile_atlas_ = nullptr;
+    SDL_GPUBuffer* sprite_buffer_             = nullptr;
+    SDL_GPUTexture* sprite_atlas_             = nullptr;
+    SDL_GPUTexture* tile_atlas_               = nullptr;
     float palette_[32 * 4]{};
     float obj_palette_[32 * 4]{};
-    SDL_GPUSampler* sampler_ = nullptr;
-    SDL_GPUSampler* sampler_linear_ = nullptr;   // for the post pass, which must interpolate
+    SDL_GPUSampler* sampler_           = nullptr;
+    SDL_GPUSampler* sampler_linear_    = nullptr; // for the post pass, which must interpolate
     std::uint32_t sprite_vertex_count_ = 0;
     // Hand-designed artwork: a full-colour RGBA atlas and its own pass. Separate from the tile
     // atlas because that one holds colour INDICES for the game's palettes, and the whole point of
@@ -191,15 +192,15 @@ class Diorama {
     // Hand-woven .vox models: their own pass, because they need no texture at all — the colour is
     // in the vertices, straight out of the file's palette.
     SDL_GPUGraphicsPipeline* model_pipeline_ = nullptr;
-    SDL_GPUBuffer* model_buffer_ = nullptr;
-    std::uint32_t model_vertex_count_ = 0;
-    SDL_GPUGraphicsPipeline* post_pipeline_ = nullptr;
-    SDL_GPUTexture* scene_target_ = nullptr;
-    SDL_GPUTexture* colour_target_ = nullptr;
-    SDL_GPUTexture* depth_target_ = nullptr;
+    SDL_GPUBuffer* model_buffer_             = nullptr;
+    std::uint32_t model_vertex_count_        = 0;
+    SDL_GPUGraphicsPipeline* post_pipeline_  = nullptr;
+    SDL_GPUTexture* scene_target_            = nullptr;
+    SDL_GPUTexture* colour_target_           = nullptr;
+    SDL_GPUTexture* depth_target_            = nullptr;
     int width_ = 0, height_ = 0;
     std::uint32_t vertex_count_ = 0;
     std::vector<std::uint32_t> readback_;
 };
 
-}  // namespace ffa::render
+} // namespace ffa::render

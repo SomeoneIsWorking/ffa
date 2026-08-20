@@ -4,7 +4,9 @@ kind: claim
 status: holds
 created: 2026-08-07
 tags: render,design
-depends: src/world/metatile_shapes.cpp, src/world/diorama_mesh.cpp, src/world/rom_data.h
+depends: src/world/metatile_shapes.cpp#parse_shape_line, src/world/diorama_mesh.cpp#build_room_mesh
+reconfirmed: 2026-08-20
+verified_at: 2026-08-20 21:25:42
 ---
 
 ## Claim
@@ -18,3 +20,9 @@ The ROM's only form-bearing data is two passability bits per metatile: blocks-la
 ## What would falsify it
 
 If a per-metatile shape, height or material table is ever found in the ROM or the disassembly, this claim is wrong and placement should be derived from it instead. Also wrong if a metatile is found whose artwork genuinely depicts its own vertical face in a way the flat/standing pair cannot show.
+
+## Re-confirmed 2026-08-20
+
+2026-08-20: placement parser rejects both the removed voxel placement and raise=; build_room_mesh
+has no source-pixel extrusion branch; all volumetric placements resolve a named .vox model.
+Verified by Clang build, 10/10 CTest, ffa --selftest, and a two-frame live DX Wayland/Vulkan run.

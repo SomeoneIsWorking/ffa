@@ -1,9 +1,5 @@
-# Map $03 metatile $1a, seeded by --weave from the pixels the game is drawing.
-#
-# The tile's own picture is NOT reproduced here — it is the ROM's art and this file is
-# committed. Regenerate it into gitignored scratch/weave/ with `ffa --weave $XX`.
-#
-#
+# Map $03 metatile $1a. Its source picture is deliberately absent because this tracked plan must
+# not contain extracted ROM graphics. The height field below is entirely hand-authored.
 # CARVED. The silhouette is the tile's own ring; the profile is the judgement -
 # a foot, a belly that swells, a shoulder drawing in, and a mouth sunk below the
 # lip. Nothing here says what colour any of it is.
