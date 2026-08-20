@@ -44,10 +44,16 @@ the running window on the next frame.
   (the `.vox` coordinate limit). Nothing is scaled to fit — a
   model too big overhangs its cell visibly, because a model quietly stretched would make a
   mis-sized file look deliberate. `h=` scales the height on purpose; `lift=` raises it off the floor.
-- **It is centred on its cell** in both horizontal axes and stands on the floor.
+- **It is centred on its authored cell/group** in both horizontal axes and stands on the floor.
+  `offset-x=`/`offset-z=` explicitly moves that placement when a model deliberately supports an
+  adjacent object; the room file must state the offset rather than the renderer inferring it.
 - **You weave the SHAPE. The game may supply the SURFACE.** `paint=tile`, the default, colours every
   authored voxel with the metatile pixel directly above it. This only paints an existing model; it
   never produces geometry. It follows both the base and coloured **DX** palettes.
+- `paint=front` projects the grouped room artwork across model width and height when the source is
+  a facade rather than a top view. `top=$NN` can independently name the upward-face artwork: the
+  cliff room uses cliff pixels on its vertical fall and the room's grass tile on its shelf. These
+  modes colour occupied voxels only; neither derives occupancy from a pixel.
 - `paint=game` uses the .vox's palette entries 1..4 as the cell's colour indices 0..3 — for a shape
   whose shading has to be authored because it does not line up with the tile's pixels. `paint=own`
   uses the literal colours in the file, for something the game has no colour for.

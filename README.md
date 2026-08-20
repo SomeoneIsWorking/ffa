@@ -26,9 +26,9 @@ cp .env.example .env      # then point FFA_ROM at your ROM
 
 `run.sh` keeps everything in `scratch/` (gitignored): your battery save (`ffa.sav`, an ordinary
 `.sav` that works in any emulator), an F5/F9 snapshot slot, and a replayable input log of every
-session. The diorama is the default view. In the window: **F1** toggle its RmlUi controls · **TAB**
-switch to the 2D reference picture · **F5** save state · **F9** load state · **F2** screenshot ·
-**P** pause · **Esc** quit.
+session. The diorama is the default view. In the window: **Esc** (or F1) toggles its RmlUi controls ·
+**TAB** switches to the 2D reference picture · **F5** saves state · **F9** loads state · **F2**
+takes a screenshot · **P** pauses. Close the window to quit.
 
 It is built live from the running game — the room from WRAM, colour from the DX palettes,
 characters from OAM — so it follows the game wherever you walk. The RmlUi panel changes DX colour,

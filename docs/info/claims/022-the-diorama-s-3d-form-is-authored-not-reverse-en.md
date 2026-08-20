@@ -4,9 +4,9 @@ kind: claim
 status: holds
 created: 2026-08-07
 tags: render,design
-depends: src/world/room_scenes.cpp#RoomSceneLibrary::load, src/world/diorama_mesh.cpp#build_room_mesh
-reconfirmed: 2026-08-20
-verified_at: 2026-08-20 23:10:57
+depends: src/world/voxel_surface_mesh.cpp#emit_textured_vox_model
+reconfirmed: 2026-08-21
+verified_at: 2026-08-21 00:14:35
 ---
 
 ## Claim
@@ -38,3 +38,7 @@ Verified by Clang build, 10/10 CTest, ffa --selftest, and a two-frame live DX Wa
 ## Re-confirmed 2026-08-20
 
 2026-08-20 after ea7bcad: build_room_mesh still applies only exact RoomScene specs; append_manual_scene_finishes consumes only explicit edge/return fields, and unlisted cells remain flat. No map-wide classifier, neighbour inference, flood fill or procedural extrusion exists. Full Clang verifier passed 11/11 CTest, 16/16 selftests and both authored rooms rendered at yaw 0/30.
+
+## Re-confirmed 2026-08-21
+
+2026-08-21: all volume in the two authored rooms resolves named .vox assets; cliff shelves, turns, castle towers, keep and rock have reviewable .vxt sources. paint=front and top= colour occupied model surfaces only through emit_textured_vox_model; exposed-face tests prove the painter cannot create occupancy. No upright/edge/return geometry remains in either scene. Full Clang verifier passed 12/12 CTest, 16/16 binary selftests and clang-tidy; both rooms rendered from ROM/DX at yaw 35, and the no-argument launcher reached Wayland/Vulkan with the RmlUi hotkey reported.

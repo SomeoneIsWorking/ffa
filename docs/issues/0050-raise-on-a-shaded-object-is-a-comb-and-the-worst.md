@@ -162,8 +162,15 @@ the scene when `--rom-room` is in play. Verified: `--rom-room 00:0,8 --tune` now
   counts placements, not whether a placement is right, and says so — but it means a number that
   looks finished is worth nothing as evidence about how it looks.
 
-### Note (2026-08-20)
-2026-08-20 correction: the hand-woven cliff plateau/corner family was itself a gross defect, not the resolution. Its d/e/f height field made nearly every voxel column 13-15 units tall, producing the user's massive wall blocks in map 00 room (5,6) and erasing the castle in room (10,9). All four cliff .vox/.vxt files and every live placement were removed. Shipping placement is now exact per-room/per-cell; room (5,6) uses manually listed fixed cliff-art faces, side closures, and explicit upper-tree levels, while room (10,9) uses a manually listed castle facade. C056 was falsified by these screenshots.
+### Resolution correction (2026-08-21)
 
-### Note (2026-08-20)
-Follow-up after user review: map $00 room (10,9) was still one flat castle facade. The original 3x9 artwork was manually partitioned into a separate west rock face, projecting 2-column towers, and a recessed 3-column keep. Explicit return=/return-to= side planes close only the named depth gaps. Android Adventures of Mana room M0000_10_09.smdl was inspected from the external APK under scratch/ and confirms projecting towers plus a recessed keep; no extracted asset is tracked.
+The map-wide plateau/corner family was the same automated error in a different file: repeating one
+near-solid cell wherever a cliff-like tile occurred produced wall blocks and could turn unrelated
+castle art into cliffs. It is gone from the shipping path. Exact room `(5,6)` now names three
+independently cut northern ledges and two turn models; their flat grass caps, near-vertical earth
+faces, offsets beneath the raised trees, and every occupied voxel live in those named `.vxt/.vox`
+files. Exact room `(10,9)` names a separate rock, two chamfered tower instances and a recessed
+crenellated keep with entrance steps. The original pixels only paint those surfaces through
+`paint=front`/`top=` and still change with the live DMG/DX palette. AoM/Vita3K views were used only
+to check proportions—flat capped ledges, upper trees, projecting towers—and no remake asset is
+tracked. Headless yaw 0/35 renders are under `scratch/screenshots/manual-{cliff,castle}-*`.

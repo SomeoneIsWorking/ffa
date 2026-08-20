@@ -3,7 +3,8 @@
 #
 # Historical hand-authored placement, one line per metatile.
 #
-#   <map|*> <metatile> <placement> [h= lift= depth= face= group= paint= floor= model= surface=]
+#   <map|*> <metatile> <placement> [h= lift= level= depth= face= group= paint= floor=
+#                                  model= surface= top= offset-x= offset-z=]
 #
 # The ROM supplies collision and top-down pixels, not 3D form. `flat`, `upright`, `cross`, and
 # `hidden` place the original picture without inventing volume. `model` names a hand-authored

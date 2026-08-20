@@ -1,19 +1,16 @@
 // Turns a room into diorama geometry.
 //
-// A room is 10x8 metatiles, each 16x16 px, and one metatile is one world unit. Every picture the
-// game draws is used UNMODIFIED, in one of two positions: lying flat on the ground, or standing up
-// facing the camera. Which one, and what each standing object's footprint is, comes from the
-// exact manual room scene (world/room_scenes.h).
+// A room is 10x8 metatiles, each 16x16 px, and one metatile is one world unit. Its exact manual
+// scene (world/room_scenes.h) may leave the game's picture flat, stand it up unchanged, or place a
+// named hand-authored voxel model from its own file.
 //
-// Nothing is extruded and no vertical face is ever painted. A Game Boy metatile is drawn from
-// above and contains no picture of the object's side, so a box could only be finished with a
-// fabrication — top-down art stretched down a wall, or a palette gradient standing in for one.
-// Both were tried and both are inventions. Standing the picture up instead is the HD-2D convention
-// for a 2D game, and it is what the character sprites already do.
+// Nothing derives volume from the room pixels, collision bits, or object classification. Every
+// volumetric cell comes from a .vox asset. A model may explicitly ask the game's art to colour its
+// already-authored surfaces; the pixels never create, raise, or remove geometry.
 //
 // A metatile with no authored entry lies FLAT, and those cells are COUNTED and named in the log:
-// flat is the only fallback that invents nothing, and a room that should have things standing in
-// it then looks visibly unfinished rather than quietly guessed.
+// flat is the only fallback that invents nothing, and a room that should have authored models then
+// looks visibly unfinished rather than quietly guessed.
 #pragma once
 
 #include <array>

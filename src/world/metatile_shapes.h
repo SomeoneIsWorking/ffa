@@ -14,9 +14,9 @@
 // of the object's side. Every knob for choosing WHICH fabrication to use (taper, gradient, face)
 // was a way of choosing how to lie, and no setting of them was right.
 //
-// So the game's pictures are used unmodified, in one of two positions: FLAT on the ground, or
-// STANDING UP. That is the HD-2D convention for a 2D game, and it is what the character sprites
-// already do. No pixel is invented anywhere.
+// So ordinary scene entries use the game's pictures unmodified, FLAT on the ground or STANDING UP.
+// Volumetric entries instead name a hand-woven `.vox`; optional surface paint colours only the
+// voxels present in that file. No volume is inferred from the picture.
 //
 // Authoring NEVER changes collision. The ROM's passability remains the only thing the player is
 // stopped by; this file decides what is drawn, nothing else.
@@ -68,6 +68,12 @@ struct ShapeSpec {
     float level = 0.0f; // explicitly authored ground elevation for this exact room cell
     float depth = 0.5f; // where across the object's own depth the plane stands, 0 back .. 1 front
 
+    // Explicit horizontal placement offsets for a model, in world cells. Models are centred on
+    // their authored cell/group first; these move that chosen result when an asset deliberately
+    // spans beneath an adjacent object, such as a cliff shelf supporting a tree.
+    float offset_x = 0.0f;
+    float offset_z = 0.0f;
+
     // Additional vertical faces on explicitly named cell edges. These are never inferred from a
     // height difference; a room scene must name each one needed to close a hand-authored terrace.
     enum Edge : std::uint8_t { kNoEdge = 0, kEastEdge = 1, kWestEdge = 2 };
@@ -116,15 +122,22 @@ struct ShapeSpec {
     // the cell falls back to its own picture rather than to a guess.
     int floor_metatile = -1;
 
+    // Which metatile paints the upward faces of a facade-painted model, or -1 to use the facade.
+    // A cliff has grass on its shelf and cliff art on its fall; naming both is manual surface
+    // authoring, not a rule inferred from the model's height or its neighbours.
+    int top_metatile = -1;
+
     // Where a hand-woven model's SURFACE comes from. The shape is always the author's — no amount
     // of RE recovers what a bed looks like from the side — but the surface need not be.
     //
     //   tile  (the default) colours each authored voxel column from the GAME's own metatile pixel
     //         directly above it. Geometry still comes exclusively from the `.vox` file.
+    //   front projects the grouped room cells' pixels across the model's width and height. This is
+    //         for a facade whose source picture is a front elevation rather than a top view.
     //   game  the .vox's palette entries 1..4 mean the cell's colour indices 0..3. For a model
     //         whose shape does not line up with the tile's pixels and needs its shading authored.
     //   own   the colours in the .vox file, literally. For something the game has no colour for.
-    enum class Paint : std::uint8_t { kTile, kGame, kOwn };
+    enum class Paint : std::uint8_t { kTile, kFront, kGame, kOwn };
     Paint paint = Paint::kTile;
 
     std::string note; // the authoring note, echoed in diagnostics so a bad entry is findable

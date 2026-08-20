@@ -1,0 +1,20 @@
+# Map $00 room ($05,$06), west third of the northern shelf. This is a hand-cut landform, not a
+# tile extrusion: every character below is the chosen height of one voxel column. The shelf stays
+# flat and the final two rows hand-cut its nearly vertical lip, matching the remake reference.
+heights
+  ffffffffffffffffffffffffffffffff
+  ffffffffffffffffffffffffffffffff
+  ffffffffffffffffffffffffffffffff
+  ffffffffffffffffffffffffffffffff
+  ffffffffffffffffffffffffffffffff
+  ffffffffffffffffffffffffffffffff
+  ffffffffffffffffffffffffffffffff
+  ffffffffffffffffffffffffffffffff
+  ffffffffffffffffffffffffffffffff
+  ffffffffffffffffffffffffffffffff
+  ffffffffffffffffffffffffffffffff
+  ffffffffffffffffffffffffffffffff
+  ffffffffffffffffffffffffffffffff
+  ffffffffffffffffffffffffffffffff
+  fffffff.ffffffffffff.fffffffffff
+  ................................

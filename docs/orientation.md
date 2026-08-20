@@ -54,9 +54,9 @@ Two things follow from this shape and are worth holding onto:
 
 | You want to change… | Touch |
 |---|---|
-| Place geometry in one exact room | `data/diorama/rooms/MM-XX-YY.scene` — every line names cell x,y and its expected metatile; `return=east|west return-to=0..1` explicitly joins a projecting grouped facade to another authored depth |
+| Place geometry in one exact room | `data/diorama/rooms/MM-XX-YY.scene` — every line names cell x,y and its expected metatile; models can explicitly name facade/top paint and placement offsets |
 | Sculpt an object by hand | a `.vox` in `data/diorama/voxels/` (MagicaVoxel, or `tools/vox/weave.py` from a text plan) — also hot-reloads |
-| How a placement keyword behaves | `src/world/metatile_shapes.cpp` (parser), `src/world/room_scene_geometry.cpp` (manual levels/edges) + `src/world/diorama_mesh.cpp` (mesh assembly) |
+| How a placement keyword behaves | `src/world/metatile_shapes.cpp` (parser), `src/world/room_scene_geometry.cpp` (manual levels/planes), `src/world/diorama_mesh.cpp` (room assembly), `src/world/voxel_surface_mesh.cpp` (only exposed faces of authored voxels) |
 | Where the camera is and what it follows | `src/render/camera_rig.{h,cpp}` |
 | How a pose becomes a picture (lighting, post) | `src/render/diorama.{h,cpp}`, `src/render/shaders/` |
 | What state the port can see | `src/game/state.{h,cpp}` — add the symbol to `bind()`, it is fatal if missing |
@@ -148,7 +148,9 @@ shoulder to shoulder get merged.
 stands it up; `cross` uses two upright planes and `hidden` assigns the picture to an adjacent grouped
 object. `model` draws a hand-authored `.vox`, one model voxel per 1/16 of a cell. There is no
 pixel-extrusion placement, no colour-index height mask, and no runtime path that derives geometry
-from source artwork. `paint=tile` and `paint=game` can colour authored geometry but cannot create it.
+from source artwork. `paint=tile`, `paint=front` and `paint=game` can colour authored geometry but
+cannot create it. A facade model may name `top=$NN` separately (cliff face versus grass cap), and
+`offset-x`/`offset-z` moves an explicitly named model rather than inferring support from neighbours.
 
 **TAB is not Select.** TAB switches the view only; Right Shift is Select. A hotkey that is also a
 game button presses the button too — that bug has been shipped once already.
@@ -339,9 +341,10 @@ as unauthored on every render — that is by design, not a bug to chase.
 - **A fit that plateaus below 100% with close rivals is a wrong MODEL, not a noisy measurement.**
   7135 samples were spent fitting a coordinate origin that was documented in the disassembly's own
   header comment; the real gap was a rule branch the model had no term for (issue #29).
-- **Never fabricate a vertical face.** A top-down metatile contains no picture of an object's side;
-  extrusion with stretched art or a palette gradient was built twice and is a recorded dead end.
-  Voxels work because every face samples the pixel's *own* texel, so nothing is invented.
+- **Never infer a vertical face.** A top-down metatile contains no shape information about an
+  object's side; extrusion from pixels or collision was built twice and is a recorded dead end.
+  A vertical face exists only when a named `.vox` contains it. Its scene entry then explicitly
+  chooses the surface artwork (`paint=front`, optional `top=`); colour never creates geometry.
 
 ## Working rules that bite here specifically
 

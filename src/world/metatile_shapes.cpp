@@ -167,25 +167,29 @@ bool parse_shape_line(const std::string& raw, int line_no, int& map, int& metati
         if (key == "paint") {
             if (val == "tile") {
                 spec.paint = ShapeSpec::Paint::kTile;
+            } else if (val == "front") {
+                spec.paint = ShapeSpec::Paint::kFront;
             } else if (val == "game") {
                 spec.paint = ShapeSpec::Paint::kGame;
             } else if (val == "own") {
                 spec.paint = ShapeSpec::Paint::kOwn;
             } else {
-                error = std::format("line {}: paint='{}' — want 'tile' (the game's own pixels, the default), "
-                                    "'game' (the cell's four colours, by index) or 'own' (the colours in the .vox)",
+                error = std::format("line {}: paint='{}' — want 'tile' (pixels above the model, the default), "
+                                    "'front' (grouped pixels across its facade), 'game' (the cell's four colours, "
+                                    "by index) or 'own' (the colours in the .vox)",
                                     line_no, val);
                 return false;
             }
             continue;
         }
-        if (key == "floor" || key == "edge-art") {
+        if (key == "floor" || key == "top" || key == "edge-art") {
             int mt = 0;
             if (!parse_hex(val, mt) || mt < 0 || mt > 0xFF) {
                 error = std::format("line {}: {}='{}' — want a metatile index like ${:02x}", line_no, key, val, 0);
                 return false;
             }
             if (key == "floor") spec.floor_metatile = mt;
+            else if (key == "top") spec.top_metatile = mt;
             else spec.edge_metatile = mt;
             continue;
         }
@@ -260,13 +264,16 @@ bool parse_shape_line(const std::string& raw, int line_no, int& map, int& metati
         else if (key == "lift") target = &spec.lift;
         else if (key == "level") target = &spec.level;
         else if (key == "depth") target = &spec.depth;
+        else if (key == "offset-x") target = &spec.offset_x;
+        else if (key == "offset-z") target = &spec.offset_z;
         else if (key == "return-to") {
             target            = &spec.return_depth;
             return_depth_seen = true;
         }
         if (!target) {
-            error = std::format("line {}: unknown key '{}' — want h, lift, level, depth, face, edge, edge-art, "
-                                "return, return-to, group, art, ground, model, floor, paint or surface",
+            error = std::format("line {}: unknown key '{}' — want h, lift, level, depth, offset-x, offset-z, face, "
+                                "edge, edge-art, return, return-to, group, art, ground, model, floor, top, paint "
+                                "or surface",
                                 line_no, key);
             return false;
         }
@@ -306,6 +313,14 @@ bool parse_shape_line(const std::string& raw, int line_no, int& map, int& metati
     if (spec.paint != ShapeSpec::Paint::kTile && spec.shape != Shape::kModel) {
         error =
             std::format("line {}: paint= on a '{}' cell, which has no model to paint", line_no, shape_name(spec.shape));
+        return false;
+    }
+    if (spec.top_metatile >= 0 && (spec.shape != Shape::kModel || spec.paint != ShapeSpec::Paint::kFront)) {
+        error = std::format("line {}: top= only paints upward faces of a model using paint=front", line_no);
+        return false;
+    }
+    if ((spec.offset_x != 0.0f || spec.offset_z != 0.0f) && spec.shape != Shape::kModel) {
+        error = std::format("line {}: offset-x/offset-z only place a model", line_no);
         return false;
     }
     if (spec.shape == Shape::kModel && spec.model.empty()) {
