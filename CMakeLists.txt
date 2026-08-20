@@ -113,6 +113,8 @@ add_library(ffa_world STATIC
     src/world/collision.cpp
     src/world/diorama_mesh.cpp
     src/world/metatile_shapes.cpp
+    src/world/room_scene_geometry.cpp
+    src/world/room_scenes.cpp
 )
 target_include_directories(ffa_world PUBLIC src)
 target_link_libraries(ffa_world PUBLIC ffa_core)
@@ -185,6 +187,7 @@ add_test(NAME game COMMAND ffa_game_tests)
 add_executable(ffa_world_tests tests/world_tests.cpp)
 target_link_libraries(ffa_world_tests PRIVATE ffa_world)
 add_test(NAME world COMMAND ffa_world_tests)
+set_tests_properties(world PROPERTIES WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
 
 add_executable(ffa_hooks_tests tests/hooks_tests.cpp)
 target_link_libraries(ffa_hooks_tests PRIVATE ffa_hooks)
@@ -213,7 +216,9 @@ set(FORMATTED_SOURCES
     src/gb/machine.h src/hooks/overrides.h src/main.cpp src/render/camera_rig.cpp
     src/render/camera_rig.h src/render/diorama.h
     src/world/diorama_mesh.cpp src/world/diorama_mesh.h src/world/metatile_shapes.cpp
-    src/world/metatile_shapes.h src/world/vox_model.h tests/world_tests.cpp)
+    src/world/metatile_shapes.h src/world/room_scene_geometry.cpp src/world/room_scene_geometry.h
+    src/world/room_scenes.cpp src/world/room_scenes.h
+    src/world/vox_model.h tests/app_tests.cpp tests/world_tests.cpp)
 add_test(NAME format COMMAND ${CLANG_FORMAT_EXE} --dry-run --Werror ${FORMATTED_SOURCES})
 set_tests_properties(format PROPERTIES WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
 add_test(NAME structure COMMAND ${Python3_EXECUTABLE}

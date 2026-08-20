@@ -1,4 +1,7 @@
-# Hand-authored placement for the diorama, one line per metatile.
+# LEGACY metatile catalogue for census/inspection tools. THE SHIPPING RENDERER DOES NOT LOAD THIS.
+# New geometry belongs in rooms/MM-XX-YY.scene and names every exact cell it affects.
+#
+# Historical hand-authored placement, one line per metatile.
 #
 #   <map|*> <metatile> <placement> [h= lift= depth= face= group= paint= floor= model= surface=]
 #
@@ -8,21 +11,23 @@
 # Pixel colours may paint an authored model, but never create, raise, or remove its geometry.
 #
 # Authoring changes presentation only. Collision always remains the ROM's own rule.
-# Run `build-clang/ffa --tune` to inspect the current room; saved models reload on the next frame.
+# Run `build-clang/ffa --tune` to inspect exact current-room placement coverage.
 
-# ── room border, every map ──────────────────────────────────────────────────────────────────────
-*  $04 upright  # top wall — vanilla artwork, camera-facing
-*  $05 upright  # top-right corner — vanilla artwork, camera-facing
-*  $10 upright  # left wall, upper — vanilla artwork, camera-facing
-*  $40 upright  # left wall, lower — vanilla artwork, camera-facing
-*  $15 upright  # right wall, upper — vanilla artwork, camera-facing
-*  $45 upright  # right wall, lower — vanilla artwork, camera-facing
-*  $50 upright  # bottom-left corner — vanilla artwork, camera-facing
-*  $51 upright  # bottom wall — vanilla artwork, camera-facing
-*  $52 upright  # bottom door, left half — vanilla artwork, camera-facing
-*  $53 upright  # bottom door, right half — vanilla artwork, camera-facing
-*  $54 upright  # bottom wall — vanilla artwork, camera-facing
-*  $55 upright  # bottom-right corner — vanilla artwork, camera-facing
+# ── interior/cave room borders ──────────────────────────────────────────────────────────────────
+# These indices are room-shell pieces only in the indoor and cave tilesets. A wildcard previously
+# reached the title, outdoor and town tables, where the same numbers are unrelated pictures.
+02,03,04,05,06,08,09,0a,0b,0c,0d $04 upright  # top wall — vanilla artwork, camera-facing
+02,03,04,05,06,08,09,0a,0b,0c,0d $05 upright  # top-right corner — vanilla artwork, camera-facing
+02,03,04,05,06,08,09,0a,0b,0c,0d $10 upright  # left wall, upper — vanilla artwork, camera-facing
+02,03,04,05,06,08,09,0a,0b,0c,0d $40 upright  # left wall, lower — vanilla artwork, camera-facing
+02,03,04,05,06,08,09,0a,0b,0c,0d $15 upright  # right wall, upper — vanilla artwork, camera-facing
+02,03,04,05,06,08,09,0a,0b,0c,0d $45 upright  # right wall, lower — vanilla artwork, camera-facing
+02,03,04,05,06,08,09,0a,0b,0c,0d $50 upright  # bottom-left corner — vanilla artwork, camera-facing
+02,03,04,05,06,08,09,0a,0b,0c,0d $51 upright  # bottom wall — vanilla artwork, camera-facing
+02,03,04,05,06,08,09,0a,0b,0c,0d $52 upright  # bottom door, left half — vanilla artwork
+02,03,04,05,06,08,09,0a,0b,0c,0d $53 upright  # bottom door, right half — vanilla artwork
+02,03,04,05,06,08,09,0a,0b,0c,0d $54 upright  # bottom wall — vanilla artwork, camera-facing
+02,03,04,05,06,08,09,0a,0b,0c,0d $55 upright  # bottom-right corner — vanilla artwork
 *  $00 flat  # the map's ground
 
 # ── map $03 — the house interiors ───────────────────────────────────────────────────────────────
@@ -59,16 +64,16 @@
 00,01 $70 flat  # pale ground
 00,01 $19 flat  # rocky edge
 00,01 $1a flat  # rocky edge
-00,01 $30 model model=cliff_se paint=game  # geometry is hand-authored in its named .vox file
-00,01 $33 model model=cliff_sw paint=game  # cliff corner — rock on the SW half
+00,01 $30 flat  # cliff/castle artwork stays vanilla; room geometry must be placed explicitly
+00,01 $33 flat  # cliff/castle artwork stays vanilla; room geometry must be placed explicitly
 00,01 $34 flat  # slope
 00,01 $50 flat  # bank
-00,01 $52 model model=cliff_nw paint=game  # cliff corner — rock on the NW half
-00,01 $53 model model=cliff_nw paint=game  # cliff corner — rock on the NW half
-00,01 $60 model model=cliff_se paint=game  # cliff corner — rock on the SE half
-00,01 $61 model model=cliff_sw paint=game  # cliff corner — rock on the SW half
-00,01 $62 model model=cliff_nw paint=game  # cliff corner — rock on the NW half
-00,01 $63 model model=cliff_nw paint=game  # cliff corner — rock on the NW half
+00,01 $52 flat  # cliff/castle artwork stays vanilla; room geometry must be placed explicitly
+00,01 $53 flat  # cliff/castle artwork stays vanilla; room geometry must be placed explicitly
+00,01 $60 flat  # cliff/castle artwork stays vanilla; room geometry must be placed explicitly
+00,01 $61 flat  # cliff/castle artwork stays vanilla; room geometry must be placed explicitly
+00,01 $62 flat  # cliff/castle artwork stays vanilla; room geometry must be placed explicitly
+00,01 $63 flat  # cliff/castle artwork stays vanilla; room geometry must be placed explicitly
 00,01 $03 flat  # water
 00,01 $04 flat  # water
 00,01 $06 flat  # water
@@ -83,19 +88,19 @@
 00,01 $27 flat  # water
 00,01 $28 flat  # water
 00,01 $37 model model=conifer floor=$00  # geometry is hand-authored in its named .vox file
-00,01 $09 model model=cliff paint=game  # geometry is hand-authored in its named .vox file
-00,01 $0a model model=cliff paint=game  # rock face at the waterline — same mass as $41
-00,01 $31 model model=cliff paint=game  # geometry is hand-authored in its named .vox file
-00,01 $41 model model=cliff paint=game  # geometry is hand-authored in its named .vox file
-00,01 $42 model model=cliff paint=game  # geometry is hand-authored in its named .vox file
-00,01 $51 model model=cliff paint=game  # cliff — solid rock. Outdoor does NOT use $50..$55 as a
+00,01 $09 flat  # cliff/castle artwork stays vanilla; room geometry must be placed explicitly
+00,01 $0a flat  # cliff/castle artwork stays vanilla; room geometry must be placed explicitly
+00,01 $31 flat  # cliff/castle artwork stays vanilla; room geometry must be placed explicitly
+00,01 $41 flat  # cliff/castle artwork stays vanilla; room geometry must be placed explicitly
+00,01 $42 flat  # cliff/castle artwork stays vanilla; room geometry must be placed explicitly
+00,01 $51 flat  # cliff/castle artwork stays vanilla; room geometry must be placed explicitly
 00,01 $35 model model=bush floor=$00  # undergrowth, same clump
 00,01 $36 model model=bush floor=$00  # geometry is hand-authored in its named .vox file
 00,01 $4f model model=barrels floor=$00  # geometry is hand-authored in its named .vox file
 00,01 $5b flat  # WATER — ripples, not growth; it was standing up
 00,01 $5d model model=fence floor=$00  # palisade — hand-woven posts and rails
 00,01 $5e model model=fence floor=$00  # boarding — hand-woven posts and rails
-00,01 $64 model model=cliff paint=game  # cliff face with a grass fringe — NOT a canopy
+00,01 $64 flat  # cliff/castle artwork stays vanilla; room geometry must be placed explicitly
 00,01 $7c flat  # plain grass with a few tufts — it was standing up
 
 # ── map $0e, the town ───────────────────────────────────────────────────────────────────────────
@@ -136,7 +141,7 @@
 00,01 $4a flat  # walkable (33 cells)
 00,01 $22 flat  # half-tile, so part of it is ground (31 cells)
 00,01 $4e flat  # walkable (20 cells)
-00,01 $32 model model=cliff_sw paint=game  # cliff corner — rock on the SW half (15 cells)
+00,01 $32 flat  # cliff/castle artwork stays vanilla; room geometry must be placed explicitly
 00,01 $75 flat  # half-tile, so part of it is ground (11 cells)
 00,01 $7b flat  # walkable (7 cells)
 00,01 $6a flat  # walkable (6 cells)
@@ -166,7 +171,7 @@
 00,01 $05 flat  # walkable (1994 cells)
 00,01 $10 flat  # water (140 cells)
 00,01 $15 flat  # half-tile (37 cells)
-00,01 $40 model model=cliff_sw paint=game  # cliff corner — rock on the SW half (350 cells)
+00,01 $40 flat  # cliff/castle artwork stays vanilla; room geometry must be placed explicitly
 07 $04 flat  # walkable (4 cells)
 07 $05 flat  # walkable (4 cells)
 07 $10 flat  # walkable (1168 cells)
@@ -320,7 +325,7 @@
 00,01 $6c flat  # vanilla tile; 3D waits for a named hand-authored .vox file
 00,01 $46 model model=thicket floor=$00  # geometry is hand-authored in its named .vox file
 00,01 $3b model model=boulder floor=$00  # geometry is hand-authored in its named .vox file
-00,01 $23 model model=cliff paint=game  # cliff face with a grass fringe
+00,01 $23 flat  # cliff/castle artwork stays vanilla; room geometry must be placed explicitly
 00,01 $48 flat  # vanilla tile; 3D waits for a named hand-authored .vox file
 00,01 $1b model model=boulder floor=$00  # mossy round rock — hand-woven boulder
 00,01 $79 flat  # vanilla tile; 3D waits for a named hand-authored .vox file
@@ -331,7 +336,7 @@
 00,01 $5a flat  # vanilla tile; 3D waits for a named hand-authored .vox file
 00,01 $0f model model=fence floor=$00  # plank fencing — hand-woven posts and rails
 00,01 $67 flat  # vanilla tile; 3D waits for a named hand-authored .vox file
-00,01 $1c model model=cliff paint=game  # bare rock face
+00,01 $1c flat  # cliff/castle artwork stays vanilla; room geometry must be placed explicitly
 00,01 $73 flat  # vanilla tile; 3D waits for a named hand-authored .vox file
 # outdoor-b
 0e,0f $71 upright  # wall facade — vanilla artwork, camera-facing

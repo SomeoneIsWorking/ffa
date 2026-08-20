@@ -110,7 +110,7 @@ struct Options {
     std::vector<std::pair<std::string, ffa::hooks::Mode>> override_modes;
     bool done     = false; // a flag that printed what it was asked for and wants no run
     bool selftest = false;
-    bool tune     = false; // print the room's cells and their authored/derived shapes, then stop
+    bool tune     = false; // print the room's cells and exact manual placements, then stop
     bool help     = false;
     fs::path argv0; // where the binary was run from, for finding repo data next to the source
 };
@@ -141,10 +141,8 @@ usage: ffa [options]
   --dump-palettes <p>   write the CGB palette RAM as text (needs --dx)
   --diorama <path>      render the current room as a 3D diorama to a PNG
   --tune                print this room's cells, what the ROM says about each,
-                        and the authored shape or a line to author one with
-                        (data/diorama/shapes.txt; FFA_SHAPES overrides. The file
-                        is re-read whenever it changes, so the window updates
-                        while you edit it.)
+                        and which exact cells have manual room placements
+                        (data/diorama/rooms/MM-XX-YY.scene)
   --probe-collision <p> log the player's room + tile position every settled frame,
                         for testing the collision rule against thousands of samples
   --trace <sym|$hex|BB:$hex>
@@ -775,7 +773,7 @@ struct Scene {
 // render it is. The grid is laid out exactly as the room is drawn, so a cell in the picture can be
 // found in the grid by eye.
 void report_tuning(const ffa::game::Snapshot& snap, const ffa::world::RomData& world_rom,
-                   const ffa::world::ShapeTable& shapes, const ffa::world::RoomMesh& mesh, const Scene& scene) {
+                   const ffa::world::RoomMesh& mesh, const Scene& scene) {
     const int map        = snap.room.map;
     const auto metatiles = world_rom.metatiles(map);
     lucent::info("tune", "map ${:02x} room ({},{}) — {} metatiles defined for this map", map, snap.room.x, snap.room.y,
@@ -853,32 +851,19 @@ void report_tuning(const ffa::game::Snapshot& snap, const ffa::world::RomData& w
                 line.flush(lucent::Level::Info, "tune");
             }
         }
-        if (const auto* spec = shapes.loaded() ? shapes.find(map, mt) : nullptr) {
-            lucent::info("tune", "  ${:02x} x{:<2}  {:<42}  AUTHORED {}{}{}", mt, seen.count, rom_says,
-                         ffa::world::shape_name(spec->shape),
-                         spec->group.empty() ? "" : std::format(" group={}", spec->group),
-                         spec->note.empty() ? "" : std::format("  # {}", spec->note));
-        } else {
-            // The line to paste. An instrument that reports a gap without saying how to close it
-            // makes the author transcribe hex by hand, which is where the typos come from. The
-            // suggestion is only a starting point: the ROM cannot tell a tree from a cliff, so
-            // what a blocking metatile should actually look like is a judgement about the picture.
-            lucent::info("tune",
-                         "  ${:02x} x{:<2}  {:<42}  UNAUTHORED, lying flat — start with: {:02x} "
-                         "${:02x} {}",
-                         mt, seen.count, rom_says, map, mt,
-                         (mt < metatiles.size() && metatiles[mt].renders_as_floor()) ? "flat" : "upright");
-        }
+        int explicitly_placed = 0;
+        for (const auto& cell : mesh.cells) explicitly_placed += cell.metatile == mt && cell.authored;
+        lucent::info("tune", "  ${:02x} x{:<2}  {:<42}  {} of {} cell(s) explicitly placed", mt, seen.count, rom_says,
+                     explicitly_placed, seen.count);
     }
 }
 
-Scene build_scene(const ffa::gb::Machine& machine, const ffa::game::StateView& view,
-                  const ffa::world::RomData& world_rom, const ffa::world::ShapeTable& shapes,
+Scene build_scene(const ffa::gb::Machine& machine, const ffa::game::Snapshot& snap,
+                  const ffa::world::RomData& world_rom, const ffa::world::RoomSceneLibrary& rooms,
                   const ffa::world::VoxLibrary& models, const ffa::render::Look& look, bool hide_player = false,
                   bool dx_colours = true) {
     Scene s;
-    const auto snap = view.sample(machine);
-    s.room          = snap.room;
+    s.room = snap.room;
 
     const auto vram   = machine.vram();
     auto palettes     = ffa::app::build_live_palette(machine, dx_colours);
@@ -923,18 +908,6 @@ Scene build_scene(const ffa::gb::Machine& machine, const ffa::game::StateView& v
                 }
             }
         }
-        // A DIALOGUE BOX IS DRAWN INTO THE BG MAP, not into a separate layer, so while one is up
-        // the top rows of what this samples are TEXT rather than the room. wMainGameState is $00
-        // only during normal play (bank00:$1d20 gates player movement on it), so anything else is
-        // a menu, a dialog or a cutscene and the picture may not be the room at all.
-        if (machine.peek(0xC0A0) != 0x00) {
-            lucent::warn("render",
-                         "wMainGameState is ${:02x}, not $00 — a menu or dialogue box may be drawn "
-                         "INTO the BG tilemap, in which case some cells here are text and not "
-                         "terrain. The diorama draws what the tilemap holds and cannot tell them "
-                         "apart.",
-                         machine.peek(0xC0A0));
-        }
     } else if (!tile_aligned) {
         lucent::warn("render",
                      "BG scroll (SCX={}, SCY={}) is not tile-aligned, so a room cell straddles two "
@@ -949,9 +922,10 @@ Scene build_scene(const ffa::gb::Machine& machine, const ffa::game::StateView& v
     s.tile_atlas = std::move(atlases.background);
     s.atlas      = std::move(atlases.objects);
 
-    s.mesh = ffa::world::build_room_mesh(snap.room.tiles, world_rom.metatiles(snap.room.map), art,
-                                         shapes.loaded() ? &shapes : nullptr, snap.room.map, s.tile_atlas,
-                                         look.ambient_occlusion, models.empty() ? nullptr : &models, s.palette_rgb);
+    const auto* room_scene = rooms.find(snap.room.map, snap.room.x, snap.room.y);
+    s.mesh = ffa::world::build_room_mesh(snap.room.tiles, world_rom.metatiles(snap.room.map), art, nullptr,
+                                         snap.room.map, s.tile_atlas, look.ambient_occlusion,
+                                         models.empty() ? nullptr : &models, s.palette_rgb, room_scene);
 
     // The player, for the camera. The entity table says WHERE the player is; the sprite builder
     // turns that into the anchor its own billboard stands on, so the camera and the character agree
@@ -987,8 +961,8 @@ Scene build_scene(const ffa::gb::Machine& machine, const ffa::game::StateView& v
 //   * no characters. OAM is machine state and there is none.
 //   * DMG grey without a DX image, because the base ROM carries no colour at all.
 Scene build_scene_from_rom(const ffa::world::RomData& world_rom, std::span<const std::uint8_t> dx_image, int map,
-                           int rx, int ry, const ffa::world::ShapeTable& shapes, const ffa::world::VoxLibrary& models,
-                           const ffa::render::Look& look, std::string& error) {
+                           int rx, int ry, const ffa::world::RoomSceneLibrary& rooms,
+                           const ffa::world::VoxLibrary& models, const ffa::render::Look& look, std::string& error) {
     Scene s;
     const auto grid = world_rom.room_grid(map, rx, ry, error);
     if (grid.size() != static_cast<std::size_t>(ffa::world::kRoomW * ffa::world::kRoomH)) return s;
@@ -1081,10 +1055,11 @@ Scene build_scene_from_rom(const ffa::world::RomData& world_rom, std::span<const
         }
     }
 
-    s.rig.room_key = ffa::render::room_key(s.room.map, s.room.x, s.room.y);
-    s.mesh         = ffa::world::build_room_mesh(s.room.tiles, metatiles, s.art, shapes.loaded() ? &shapes : nullptr,
-                                                 s.room.map, s.tile_atlas, look.ambient_occlusion,
-                                                 models.empty() ? nullptr : &models, s.palette_rgb);
+    s.rig.room_key         = ffa::render::room_key(s.room.map, s.room.x, s.room.y);
+    const auto* room_scene = rooms.find(s.room.map, s.room.x, s.room.y);
+    s.mesh = ffa::world::build_room_mesh(s.room.tiles, metatiles, s.art, nullptr, s.room.map, s.tile_atlas,
+                                         look.ambient_occlusion, models.empty() ? nullptr : &models, s.palette_rgb,
+                                         room_scene);
     lucent::info("render", "room built from the ROM: map ${:02x} ({},{}), {}", map, rx, ry,
                  colour ? "DX colour from bank $10/$12" : "DMG shades (no DX image)");
     return s;
@@ -1780,7 +1755,7 @@ int main(int argc, char** argv) {
             return 1;
         }
         auto& world_rom = scene_assets.rom;
-        auto& shapes    = scene_assets.shapes;
+        auto& rooms     = scene_assets.rooms;
         auto& models    = scene_assets.models;
         ffa::render::CameraRig rig;
         rig.framing() = opts.framing;
@@ -1791,7 +1766,7 @@ int main(int argc, char** argv) {
             // No machine involved. The room the guest happens to be in is irrelevant here.
             std::span<const std::uint8_t> image;
             if (opts.use_dx && roms.dx) image = roms.dx->data;
-            scene = build_scene_from_rom(world_rom, image, opts.rom_room_map, opts.rom_room_x, opts.rom_room_y, shapes,
+            scene = build_scene_from_rom(world_rom, image, opts.rom_room_map, opts.rom_room_x, opts.rom_room_y, rooms,
                                          models, opts.look, err);
             if (scene.mesh.vertices.empty()) {
                 lucent::error("render", "--rom-room: {}", err.empty() ? "no geometry built" : err);
@@ -1802,7 +1777,7 @@ int main(int argc, char** argv) {
                                        "tables are in the DX image and the base ROM has none.");
             }
         } else {
-            scene = build_scene(machine, view, world_rom, shapes, models, opts.look,
+            scene = build_scene(machine, snap, world_rom, rooms, models, opts.look,
                                 opts.camera_mode == ffa::render::CameraMode::kFirst);
         }
         // --rom-room draws a room the machine has never been in, so the machine's own room is not
@@ -1818,7 +1793,7 @@ int main(int argc, char** argv) {
                 subject.room.tiles[i] = scene.mesh.cells[i].metatile;
             }
         }
-        if (opts.tune) report_tuning(subject, world_rom, shapes, scene.mesh, scene);
+        if (opts.tune) report_tuning(subject, world_rom, scene.mesh, scene);
         if (opts.diorama.empty()) return 0;
 
         ffa::render::Diorama diorama;
@@ -1980,7 +1955,7 @@ int main(int argc, char** argv) {
         std::string art_err;
         if (!scene_assets.load(roms.base.data, opts.argv0, art_err)) { lucent::error("render", "{}", art_err); }
         auto& world_rom = scene_assets.rom;
-        auto& shapes    = scene_assets.shapes;
+        auto& rooms     = scene_assets.rooms;
         auto& models    = scene_assets.models;
         // The camera rig lives across frames: it smooths toward where it should be, and a pose
         // recomputed from scratch every frame could not.
@@ -2027,6 +2002,7 @@ int main(int argc, char** argv) {
                         win.request_quit("GPU device lost — " + ffa::render::Diorama::device_lost_reason());
                         return {};
                     }
+                    const auto snap = live_view.sample(machine);
                     // Turning, tilting and zooming are HELD keys, so they are read as state and
                     // scaled by the frame's own length rather than counted as events — otherwise
                     // the turn rate is the key-repeat rate, which is a setting of the desktop.
@@ -2049,15 +2025,12 @@ int main(int argc, char** argv) {
                     const auto mode = static_cast<ffa::render::CameraMode>(std::clamp(controls.camera_mode, 0, 2));
                     rig.set_mode(mode);
                     rig.set_adjustment(controls.camera_yaw, controls.camera_pitch, controls.camera_distance);
-                    if (shapes.reload_if_changed()) {
-                        lucent::info("render", "placement table reloaded — {} entries", shapes.entry_count());
-                    }
                     // Woven models reload on the same loop: save the .vox in MagicaVoxel and the
                     // next frame shows it.
-                    if (models.reload_if_changed(shapes.model_names())) {
+                    if (models.reload_if_changed(rooms.model_names())) {
                         lucent::info("render", "voxel models reloaded — {} resolved", models.resolved());
                     }
-                    const Scene scene = build_scene(machine, live_view, world_rom, shapes, models, controls.look,
+                    const Scene scene = build_scene(machine, snap, world_rom, rooms, models, controls.look,
                                                     rig.mode() == ffa::render::CameraMode::kFirst, controls.dx_colours);
                     if (scene.mesh.vertices.empty()) return {};
                     live.set_mesh(scene.mesh, scene.tile_atlas, scene.palette_rgb);

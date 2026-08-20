@@ -25,10 +25,8 @@ struct NamedFacing {
     Facing value;
 };
 constexpr NamedFacing kFacings[] = {
-    {"auto", Facing::kAuto},
-    {"camera", Facing::kCamera},
-    {"x+", Facing::kXPlus},
-    {"x-", Facing::kXMinus},
+    {"auto", Facing::kAuto}, {"camera", Facing::kCamera}, {"x+", Facing::kXPlus},
+    {"x-", Facing::kXMinus}, {"z+", Facing::kZPlus},      {"z-", Facing::kZMinus},
 };
 
 // Every accepted name, for an error message. A parser that rejects a typo without saying what it
@@ -201,6 +199,15 @@ bool parse_shape_line(const std::string& raw, int line_no, int& map, int& metati
             }
             continue;
         }
+        if (key == "edge") {
+            if (val == "east") spec.extra_edges |= ShapeSpec::kEastEdge;
+            else if (val == "west") spec.extra_edges |= ShapeSpec::kWestEdge;
+            else {
+                error = std::format("line {}: edge='{}' — want east or west", line_no, val);
+                return false;
+            }
+            continue;
+        }
         // Removed seams are named here so stale authoring fails with a useful migration message.
         if (key == "art" || key == "ground") {
             error = std::format("line {}: {}= was the hand-drawn-art seam and no longer exists — "
@@ -238,9 +245,10 @@ bool parse_shape_line(const std::string& raw, int line_no, int& map, int& metati
         float* target = nullptr;
         if (key == "h") target = &spec.height;
         else if (key == "lift") target = &spec.lift;
+        else if (key == "level") target = &spec.level;
         else if (key == "depth") target = &spec.depth;
         if (!target) {
-            error = std::format("line {}: unknown key '{}' — want h, lift, depth, face, group, art, "
+            error = std::format("line {}: unknown key '{}' — want h, lift, level, depth, face, edge, group, art, "
                                 "ground, model, floor, paint or surface",
                                 line_no, key);
             return false;
@@ -253,6 +261,10 @@ bool parse_shape_line(const std::string& raw, int line_no, int& map, int& metati
 
     if (spec.height < 0.0f) {
         error = std::format("line {}: h={} is negative — 0 means aspect-correct", line_no, spec.height);
+        return false;
+    }
+    if (spec.level < 0.0f) {
+        error = std::format("line {}: level={} is negative", line_no, spec.level);
         return false;
     }
     if (spec.depth < 0.0f || spec.depth > 1.0f) {

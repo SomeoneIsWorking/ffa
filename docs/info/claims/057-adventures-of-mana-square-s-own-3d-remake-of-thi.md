@@ -1,10 +1,11 @@
 ---
 id: C057
 kind: claim
-status: holds
+status: falsified
 created: 2026-08-12
 tags: hd2d,render,authoring,reference
 depends: data/diorama/voxels/src/cliff.vxt, data/diorama/voxels/src/conifer.vxt, data/diorama/voxels/src/boulder.vxt
+falsified_on: 2026-08-20
 ---
 
 ## Claim
@@ -39,3 +40,9 @@ are separate works, and this project ships no game content of any kind.
 ## What would falsify it
 
 AoM is a REMAKE, not a decompilation: Square re-authored the art and was free to reinterpret. A disagreement between it and this port is evidence about what the place is meant to be, never proof about what the Game Boy tile depicts. It is also a different room set (1026 rooms vs 1100) and no room-to-room correspondence has been established, so 'the same place' is my reading of the screenshots, not a mapping anyone has verified.
+
+## FALSIFIED 2026-08-20
+
+The user explicitly allowed reading the remake's world geometry; the claim's 'standing user constraint' forbidding geometry reference was invented. More importantly, the claimed AoM validation of cliff.vxt is contradicted by the actual render: cliff.vxt was a 13-15-voxel slab that turned cliff faces and the castle into blocks, and it has been removed. AoM remains a non-shipping reference; no copyrighted assets are committed.
+
+> Anything that cited this claim as proof must be re-checked. Grep the repo for it.

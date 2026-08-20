@@ -1,0 +1,52 @@
+// Explicit, per-cell diorama authoring.
+//
+// A room scene is authoritative for one (map, room-x, room-y). Every non-flat object in it names
+// its exact cell and expected metatile. There is deliberately no tile classification, neighbour
+// inference, flood fill, or generated elevation: an omitted cell stays as the game's flat picture.
+#pragma once
+
+#include <array>
+#include <cstdint>
+#include <filesystem>
+#include <map>
+#include <optional>
+#include <string>
+#include <vector>
+
+#include "world/metatile_shapes.h"
+#include "world/rom_data.h"
+
+namespace ffa::world {
+
+struct RoomPlacement {
+    std::uint8_t expected_metatile = 0;
+    ShapeSpec spec;
+};
+
+struct RoomScene {
+    int map    = 0;
+    int room_x = 0;
+    int room_y = 0;
+    std::filesystem::path path;
+    std::array<std::optional<RoomPlacement>, kRoomW * kRoomH> cells;
+
+    const RoomPlacement* find(int cell_x, int cell_y, std::uint8_t actual_metatile) const;
+};
+
+class RoomSceneLibrary {
+  public:
+    // Loads every NN-NN-NN.scene file in `directory`. One malformed file rejects the complete set:
+    // a partially loaded room set looks like missing authoring and is not a trustworthy fallback.
+    bool load(const std::filesystem::path& directory, std::string& error);
+
+    const RoomScene* find(int map, int room_x, int room_y) const;
+    std::vector<std::string> model_names() const;
+    int scene_count() const { return static_cast<int>(scenes_.size()); }
+    int placement_count() const { return placement_count_; }
+
+  private:
+    std::map<std::array<int, 3>, RoomScene> scenes_;
+    int placement_count_ = 0;
+};
+
+} // namespace ffa::world

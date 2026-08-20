@@ -1,5 +1,6 @@
-// Hand-authored placement for the diorama: which of the game's pictures lie flat and which stand
-// up, and what each standing object's footprint is.
+// Shared grammar for a manually placed diorama object. Shipping placement itself is exact per
+// room and cell in room_scenes.h. ShapeTable remains for legacy census tools and mesh unit tests;
+// SceneAssets never loads its map/metatile-wide rules.
 //
 // WHY THIS FILE EXISTS. The ROM knows two things bearing on a metatile's form: whether a walking
 // object may enter it, and whether a flying one may pass over it. Two bits. A tree, a cliff and a
@@ -49,6 +50,8 @@ enum class Facing : std::uint8_t {
     kCamera, // turns to the current camera in the terrain vertex shader
     kXPlus,  // faces +x — a wall down the room's LEFT edge
     kXMinus, // faces -x — a wall down the room's RIGHT edge
+    kZPlus,  // faces +z — a fixed facade or cliff front
+    kZMinus, // faces -z — the reverse fixed facade
     kAuto,   // faces the camera if wide, otherwise sideways away from the room
 };
 
@@ -62,7 +65,13 @@ struct ShapeSpec {
     float height = 0.0f;
 
     float lift  = 0.0f; // base offset, for something that hangs
+    float level = 0.0f; // explicitly authored ground elevation for this exact room cell
     float depth = 0.5f; // where across the object's own depth the plane stands, 0 back .. 1 front
+
+    // Additional vertical faces on explicitly named cell edges. These are never inferred from a
+    // height difference; a room scene must name each one needed to close a hand-authored terrace.
+    enum Edge : std::uint8_t { kNoEdge = 0, kEastEdge = 1, kWestEdge = 2 };
+    std::uint8_t extra_edges = kNoEdge;
 
     // WHAT THIS CELL IS PART OF, and the reason placement is object-based rather than tile-based.
     //
@@ -112,9 +121,8 @@ struct ShapeSpec {
     int line = 0;     // where in the file it was authored
 };
 
-// Authored placement, keyed by (map, metatile). A `*` map in the file means "every map", which is
-// only correct where a metatile index means the same thing map-wide — the room BORDER indices do,
-// and are authored that way.
+// Legacy placement keyed by (map, metatile). It is deliberately not a shipping scene source: the
+// same picture index can mean a castle, a cliff or UI artwork depending on the exact room/screen.
 class ShapeTable {
   public:
     // Parses the file. Returns false with `error` filled on ANY malformed line — an unknown shape

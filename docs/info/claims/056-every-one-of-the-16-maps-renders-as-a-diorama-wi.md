@@ -1,10 +1,11 @@
 ---
 id: C056
 kind: claim
-status: holds
+status: falsified
 created: 2026-08-12
 tags: hd2d,render,verification
 depends: data/diorama/shapes.txt
+falsified_on: 2026-08-20
 ---
 
 ## Claim
@@ -48,3 +49,9 @@ the tower's masonry" (the masonry may not be that colour) and the reading of the
 
 Re-running both sweeps needs the GPU renderer, so it is not done here. Until then this claim means
 "no gross SHAPE defect", not "renders correctly".
+
+## FALSIFIED 2026-08-20
+
+User screenshots and direct rerenders exposed gross defects outside the sampled rooms: map 00 room (5,6) turned cliff faces into massive slabs and left its upper trees at the lower level; map 00 room (10,9) replaced the castle facade with the same slab family. The map-wide shapes.txt placement mechanism has been removed from the shipping scene path.
+
+> Anything that cited this claim as proof must be re-checked. Grep the repo for it.

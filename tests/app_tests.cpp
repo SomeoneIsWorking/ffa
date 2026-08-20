@@ -24,16 +24,18 @@ void check(bool cond, std::string_view what) {
     }
 }
 
-std::filesystem::path temp(std::string_view name) {
-    return std::filesystem::temp_directory_path() / name;
+std::filesystem::path test_path(std::string_view name) {
+    const auto directory = std::filesystem::current_path() / "scratch" / "tests";
+    std::filesystem::create_directories(directory);
+    return directory / name;
 }
 
 void test_record_and_query() {
     ffa::app::InputLog log;
     log.record(0, 0x00);
-    log.record(1, 0x00);   // unchanged — must not add an entry
-    log.record(2, 0x80);   // start
-    log.record(3, 0x80);   // unchanged
+    log.record(1, 0x00); // unchanged — must not add an entry
+    log.record(2, 0x80); // start
+    log.record(3, 0x80); // unchanged
     log.record(9, 0x00);
 
     check(log.entries() == 3, "only changes are stored");
@@ -42,8 +44,7 @@ void test_record_and_query() {
     check(log.at(2) == 0x80, "the change frame reads the new state");
     check(log.at(5) == 0x80, "the state persists until the next change");
     check(log.at(9) == 0x00, "the last change applies");
-    check(log.at(10000) == 0x00,
-          "a frame past the end holds the final state rather than reading garbage");
+    check(log.at(10000) == 0x00, "a frame past the end holds the final state rather than reading garbage");
     check(log.last_frame() == 9, "last_frame reports the final change");
 }
 
@@ -54,7 +55,7 @@ void test_round_trip() {
     log.record(34, 0x00);
     log.record(120, 0x81);
 
-    const auto path = temp("ffa_input_roundtrip.log");
+    const auto path = test_path("ffa_input_roundtrip.log");
     std::string err;
     check(log.save(path, err), "a log saves");
 
@@ -75,18 +76,17 @@ void test_rejections() {
 
     check(!log.load("/nonexistent/input.log", err), "a missing log is an error");
 
-    const auto empty = temp("ffa_input_empty.log");
+    const auto empty = test_path("ffa_input_empty.log");
     std::ofstream(empty) << "# only comments\n# and nothing else\n";
     check(!log.load(empty, err), "a log with no entries is an error, not a silent empty replay");
-    check(err.find("no usable input entries") != std::string::npos,
-          "the error says the log had no entries");
+    check(err.find("no usable input entries") != std::string::npos, "the error says the log had no entries");
 
-    const auto garbage = temp("ffa_input_garbage.log");
+    const auto garbage = test_path("ffa_input_garbage.log");
     std::ofstream(garbage) << "hello\nworld\n";
     check(!log.load(garbage, err), "an unparsable log is an error");
 
     // Out-of-order frames would break the binary search in at(), silently returning wrong input.
-    const auto unsorted = temp("ffa_input_unsorted.log");
+    const auto unsorted = test_path("ffa_input_unsorted.log");
     std::ofstream(unsorted) << "0 00\n100 10\n50 20\n";
     check(!log.load(unsorted, err), "frames out of order are rejected");
     check(err.find("ascending") != std::string::npos, "the error names the ordering problem");
@@ -96,7 +96,7 @@ void test_rejections() {
     std::filesystem::remove(unsorted);
 }
 
-}  // namespace
+} // namespace
 
 int main() {
     test_record_and_query();

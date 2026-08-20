@@ -25,7 +25,9 @@ sources=(
     src/gb/machine.h src/hooks/overrides.h src/main.cpp src/render/camera_rig.cpp
     src/render/camera_rig.h src/render/diorama.h
     src/world/diorama_mesh.cpp src/world/diorama_mesh.h src/world/metatile_shapes.cpp
-    src/world/metatile_shapes.h src/world/vox_model.h tests/world_tests.cpp
+    src/world/metatile_shapes.h src/world/room_scene_geometry.cpp src/world/room_scene_geometry.h
+    src/world/room_scenes.cpp src/world/room_scenes.h
+    src/world/vox_model.h tests/app_tests.cpp tests/world_tests.cpp
 )
 clang-format --dry-run --Werror "${sources[@]}"
 python3 tools/check_structure.py
@@ -41,4 +43,5 @@ ctest --test-dir "${BUILD_DIR}" --output-on-failure
     src/app/control_panel.cpp src/app/live_palette.cpp src/app/live_tile_atlas.cpp \
     src/app/rml_renderer.cpp src/app/window.cpp src/main.cpp \
     src/render/camera_rig.cpp src/world/diorama_mesh.cpp src/world/metatile_shapes.cpp \
-    src/world/vox_model.cpp tests/world_tests.cpp
+    src/world/room_scene_geometry.cpp src/world/room_scenes.cpp src/world/vox_model.cpp \
+    tests/app_tests.cpp tests/world_tests.cpp

@@ -6,7 +6,7 @@
 <body data-model="controls">
   <div id="panel">
     <h1>DIORAMA</h1>
-    <p class="hint">F1 hides this panel</p>
+    <p class="hint">ESC hides this panel</p>
     <label class="check"><input type="checkbox" data-checked="dx_colours" /> DX colours</label>
 
     <h2>CAMERA</h2>

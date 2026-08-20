@@ -1,11 +1,11 @@
 ---
 id: 50
 title: raise= on a shaded object makes a comb, and the worst-looking cells were mis-read tiles
-status: fixed
+status: resolved
 symptom: The overworld diorama looked awful — every tree a bundle of stalks, every cliff a forest of grey pillars with daylight between them, and water standing up out of the lake.
 tags: hd2d,authoring,shapes,voxel,models,outdoor,town
 created: 2026-08-12
-updated: 2026-08-12
+updated: 2026-08-20
 ---
 
 ## The symptom
@@ -161,3 +161,6 @@ the scene when `--rom-room` is in play. Verified: `--rom-room 00:0,8 --tune` now
 * Coverage stayed at 100.0% of the playable world through every one of these bugs. The census
   counts placements, not whether a placement is right, and says so — but it means a number that
   looks finished is worth nothing as evidence about how it looks.
+
+### Note (2026-08-20)
+2026-08-20 correction: the hand-woven cliff plateau/corner family was itself a gross defect, not the resolution. Its d/e/f height field made nearly every voxel column 13-15 units tall, producing the user's massive wall blocks in map 00 room (5,6) and erasing the castle in room (10,9). All four cliff .vox/.vxt files and every live placement were removed. Shipping placement is now exact per-room/per-cell; room (5,6) uses manually listed fixed cliff-art faces, side closures, and explicit upper-tree levels, while room (10,9) uses a manually listed castle facade. C056 was falsified by these screenshots.

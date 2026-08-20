@@ -1,6 +1,6 @@
 # Hand-woven voxel models
 
-`model model=NAME` in `../shapes.txt` draws `NAME.vox` from this directory instead of the game's own
+`model model=NAME` in an exact `../rooms/MM-XX-YY.scene` cell draws `NAME.vox` from this directory instead of the game's own
 pixels. These are the objects whose shape a 16x16 tile seen from directly above simply does not
 state — a stool's legs and a pot's belly are both in the vertical section the picture does not have.
 
@@ -14,7 +14,7 @@ Tiles without a named model remain vanilla flat or upright artwork.
 # 1. author an explicit layered plan in src/; copy an existing plan only when its form matches
 # 2. weave and place
 python3 tools/vox/weave.py data/diorama/voxels/src/stool.vxt
-#    then in ../shapes.txt:   03 $1d model model=stool floor=$00
+#    then in a room scene:    4,3 $1d model model=stool floor=$00
 ```
 
 ## Weaving one

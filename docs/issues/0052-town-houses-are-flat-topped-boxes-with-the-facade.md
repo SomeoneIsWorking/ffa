@@ -5,7 +5,7 @@ status: fixed
 symptom: In map $0e the houses render as cuboids whose TOP face carries the wall art — so a roof has windows and a door lintel lying flat on it, seen from above.
 tags: hd2d,render,paint,town
 created: 2026-08-12
-updated: 2026-08-12
+updated: 2026-08-20
 ---
 
 ## The defect
@@ -88,3 +88,6 @@ The options, none of which is obviously right:
 
 This is a design decision about the port's rules, not a bug with one correct fix, so it waits for
 the user rather than being quietly resolved.
+
+### Note (2026-08-20)
+2026-08-20 correction: C057 was falsified. The user explicitly allowed reading AoM world geometry, so the statement that 'reference only, never geometry' was a user constraint was invented. The repo still must not commit copyrighted AoM assets. The pitched-roof observation remains an observation, not validation of any authored model.

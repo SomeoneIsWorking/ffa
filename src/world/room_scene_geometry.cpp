@@ -1,0 +1,90 @@
+#include "world/room_scene_geometry.h"
+
+#include <algorithm>
+
+namespace ffa::world {
+namespace {
+
+void push_quad(std::vector<Vertex>& out, const float points[4][3], const float normal[3], const CellArt::Sub& art,
+               float shade, bool camera_facing, float centre_x) {
+    float u0 = (art.tile % kBgAtlasCols) / static_cast<float>(kBgAtlasCols) + kBgHalfTexelU;
+    float u1 = u0 + 1.0f / kBgAtlasCols - 2.0f * kBgHalfTexelU;
+    float v0 = (art.tile / kBgAtlasCols) / static_cast<float>(kBgAtlasRows) + kBgHalfTexelV;
+    float v1 = v0 + 1.0f / kBgAtlasRows - 2.0f * kBgHalfTexelV;
+    if (art.flip_x) std::swap(u0, u1);
+    if (art.flip_y) std::swap(v0, v1);
+    const float uv[4][2] = {{u0, v0}, {u0, v1}, {u1, v1}, {u1, v0}};
+    for (const int i : {0, 1, 2, 0, 2, 3}) {
+        const float offset = camera_facing ? points[i][0] - centre_x : 0.0f;
+        out.push_back({camera_facing ? centre_x : points[i][0], points[i][1], points[i][2], normal[0], normal[1],
+                       normal[2], uv[i][0], uv[i][1], static_cast<float>(art.palette), shade, offset,
+                       camera_facing ? 1.0f : 0.0f});
+    }
+}
+
+} // namespace
+
+void push_standing_art(std::vector<Vertex>& out, const float base[3], const float right[3], const float up[3],
+                       const float normal[3], const CellArt* art, int cols, int rows, float shade, bool camera_facing) {
+    const float du = 1.0f / (cols * 2), dv = 1.0f / (rows * 2);
+    const auto at = [&](float u, float v, float point[3]) {
+        for (int i = 0; i < 3; ++i) point[i] = base[i] + right[i] * u + up[i] * v;
+    };
+    for (int cell = 0; cell < cols * rows; ++cell) {
+        const int cell_x = cell % cols, cell_y = cell / cols;
+        for (int quadrant = 0; quadrant < 4; ++quadrant) {
+            const int sx     = cell_x * 2 + quadrant % 2;
+            const int sy     = cell_y * 2 + quadrant / 2;
+            const float left = sx * du, right_uv = left + du;
+            const float top = 1.0f - sy * dv, bottom = top - dv;
+            float points[4][3];
+            at(left, top, points[0]);
+            at(left, bottom, points[1]);
+            at(right_uv, bottom, points[2]);
+            at(right_uv, top, points[3]);
+            push_quad(out, points, normal, art[cell].sub[quadrant], shade, camera_facing, base[0] + right[0] * 0.5f);
+        }
+    }
+}
+
+void apply_manual_levels(RoomMesh& mesh) {
+    for (int cell_y = 0; cell_y < kRoomH; ++cell_y) {
+        for (int cell_x = 0; cell_x < kRoomW; ++cell_x) {
+            const float level = mesh.cells[cell_y * kRoomW + cell_x].spec.level;
+            for (int pixel_y = 0; pixel_y < kVoxelsPerCell; ++pixel_y) {
+                for (int pixel_x = 0; pixel_x < kVoxelsPerCell; ++pixel_x) {
+                    const int x = cell_x * kVoxelsPerCell + pixel_x;
+                    const int y = cell_y * kVoxelsPerCell + pixel_y;
+                    mesh.walk_surface[static_cast<std::size_t>(y) * RoomMesh::kSurfaceW + x] = level;
+                }
+            }
+        }
+    }
+}
+
+void append_manual_edges(RoomMesh& mesh, std::span<const CellArt> art, float shade) {
+    if (art.size() < kRoomW * kRoomH) return;
+    for (int cell_y = 0; cell_y < kRoomH; ++cell_y) {
+        for (int cell_x = 0; cell_x < kRoomW; ++cell_x) {
+            const int index       = cell_y * kRoomW + cell_x;
+            const ShapeSpec& spec = mesh.cells[index].spec;
+            if (spec.extra_edges == ShapeSpec::kNoEdge) continue;
+            const float height = spec.height > 0.0f ? spec.height : 1.0f;
+            const float up[3]  = {0.0f, height, 0.0f};
+            if ((spec.extra_edges & ShapeSpec::kEastEdge) != 0) {
+                const float base[3]   = {static_cast<float>(cell_x + 1), spec.lift, static_cast<float>(cell_y)};
+                const float right[3]  = {0.0f, 0.0f, 1.0f};
+                const float normal[3] = {1.0f, 0.0f, 0.0f};
+                push_standing_art(mesh.vertices, base, right, up, normal, &art[index], 1, 1, shade);
+            }
+            if ((spec.extra_edges & ShapeSpec::kWestEdge) != 0) {
+                const float base[3]   = {static_cast<float>(cell_x), spec.lift, static_cast<float>(cell_y + 1)};
+                const float right[3]  = {0.0f, 0.0f, -1.0f};
+                const float normal[3] = {-1.0f, 0.0f, 0.0f};
+                push_standing_art(mesh.vertices, base, right, up, normal, &art[index], 1, 1, shade);
+            }
+        }
+    }
+}
+
+} // namespace ffa::world

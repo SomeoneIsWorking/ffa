@@ -34,7 +34,7 @@ python3 tools/info.py brief <words>
                      │  · palette RAM ─► 32 GBC-corrected RGB triples per atlas
                      ▼
      build_room_mesh()  +  build_sprite_batch()          src/world/diorama_mesh.cpp
-                     │  geometry, placed by data/diorama/shapes.txt (hand-authored)
+                     │  geometry, placed by data/diorama/rooms/MM-XX-YY.scene
                      ▼
                Diorama::render()            src/render/diorama.cpp + src/render/shaders/
                      │  SDL_GPU/Vulkan, always to a texture, always read back
@@ -54,7 +54,7 @@ Two things follow from this shape and are worth holding onto:
 
 | You want to change… | Touch |
 |---|---|
-| What a metatile looks like in 3D (flat / upright / model / hidden) | `data/diorama/shapes.txt` — **no rebuild**, it hot-reloads |
+| Place geometry in one exact room | `data/diorama/rooms/MM-XX-YY.scene` — every line names cell x,y and its expected metatile |
 | Sculpt an object by hand | a `.vox` in `data/diorama/voxels/` (MagicaVoxel, or `tools/vox/weave.py` from a text plan) — also hot-reloads |
 | How a placement keyword behaves | `src/world/metatile_shapes.cpp` (parser) + `src/world/diorama_mesh.cpp` (geometry) |
 | Where the camera is and what it follows | `src/render/camera_rig.{h,cpp}` |
@@ -65,7 +65,7 @@ Two things follow from this shape and are worth holding onto:
 | A ROM routine reimplemented in C++ | `src/hooks/overrides.cpp` — add it to `routines()`, then `--override <sym>=verify` |
 | CLI flags, headless paths, the live loop wiring | `src/main.cpp` |
 | Keys and the window | `src/app/window.cpp` |
-| Finding and loading the diorama's assets | `src/app/scene_assets.{h,cpp}` — ROM tables, shape table, art, models, in one place |
+| Finding and loading the diorama's assets | `src/app/scene_assets.{h,cpp}` — ROM tables, manual room scenes and models, in one place |
 | Recording rooms for the coverage DB | `src/probe/room_harvest.{h,cpp}` — what `tools/coverage.py` reads back |
 | Checks that run beside a session | `src/probe/session_checks.{h,cpp}` — the OAM cross-check, the autopilot |
 | Does a reimplemented rule match the game? | `src/probe/collision_check.{h,cpp}`, `scripts/check-collision.sh` |
@@ -158,8 +158,8 @@ game button presses the button too — that bug has been shipped once already.
 **DX is the target, and it lays rooms out identically — with one known exception.** The coloured
 image is what the port aims at; the base ROM is the collision ground truth. Room metatile INDICES
 are the same on both — claim C024: 9 of 10 rooms walked on BOTH images loaded identical indices,
-and 58 of 62 rooms agree with the ROM exactly — so `shapes.txt`, which is keyed by index, means the
-same thing on either. The exception is map `$07`, and the trap below says why it matters more than
+and 58 of 62 rooms agree with the ROM exactly — so an exact room-scene cell names the same source
+picture on either image. The exception is map `$07`, and the trap below says why it matters more than
 one map should: the patch RELOCATES room data, it does not only edit tables in place. What is NOT
 the same is colour, and colour is per SCENE: it has to be read from the running DX game, which is
 why the harvest now records it.

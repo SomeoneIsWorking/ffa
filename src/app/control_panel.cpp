@@ -92,7 +92,9 @@ bool ControlPanel::open(SDL_Window* window, SDL_Renderer* renderer, const std::f
         error = std::format("RmlUi could not load {}", (data_dir / "controls.rml").string());
         return false;
     }
-    impl_->document->Show();
+    // The panel is summoned, not permanently overlaid. Escape's first press must SHOW it; starting
+    // visible made the first press hide a panel the user had never seen.
+    impl_->document->Hide();
     return true;
 }
 

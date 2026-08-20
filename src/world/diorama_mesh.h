@@ -3,7 +3,7 @@
 // A room is 10x8 metatiles, each 16x16 px, and one metatile is one world unit. Every picture the
 // game draws is used UNMODIFIED, in one of two positions: lying flat on the ground, or standing up
 // facing the camera. Which one, and what each standing object's footprint is, comes from the
-// hand-authored placement table (world/metatile_shapes.h).
+// exact manual room scene (world/room_scenes.h).
 //
 // Nothing is extruded and no vertical face is ever painted. A Game Boy metatile is drawn from
 // above and contains no picture of the object's side, so a box could only be finished with a
@@ -23,9 +23,15 @@
 
 #include "world/metatile_shapes.h"
 #include "world/rom_data.h"
+#include "world/room_scenes.h"
 #include "world/vox_model.h"
 
 namespace ffa::world {
+
+inline constexpr int kBgAtlasCols    = 16;
+inline constexpr int kBgAtlasRows    = 32;
+inline constexpr float kBgHalfTexelU = 0.5f / (kBgAtlasCols * 8);
+inline constexpr float kBgHalfTexelV = 0.5f / (kBgAtlasRows * 8);
 
 struct Vertex {
     float x, y, z;
@@ -121,8 +127,9 @@ struct RoomMesh {
 // Each 16x16 metatile becomes four textured 8x8 quads so the game's own artwork lands on the
 // geometry — that is what makes this a diorama rather than coloured boxes.
 //
-// `shapes` + `map` decide the FORM of each cell; `metatiles` is the fallback for anything not yet
-// authored; `art` decides what is drawn, one entry per cell, read from the live BG tilemap. Passing
+// `room_scene` decides the shipping FORM of each exact cell. `shapes` remains only as a test seam
+// for the shared placement grammar; a non-null room scene is authoritative and never falls through
+// to it. `art` decides what is drawn, one entry per cell, read from the live BG tilemap. Passing
 // fewer art entries than cells is not papered over: the mesh is built untextured and the renderer
 // says so, because a diorama textured from stale or absent data is indistinguishable from a working
 // one. A null `shapes` means nothing is authored and every cell is derived — which is reported, not
@@ -135,7 +142,8 @@ struct RoomMesh {
 RoomMesh build_room_mesh(std::span<const std::uint8_t> room_tiles, std::span<const Metatile> metatiles,
                          std::span<const CellArt> art, const ShapeTable* shapes, int map,
                          std::span<const std::uint8_t> tile_pixels = {}, float ambient_occlusion = 0.34f,
-                         const VoxLibrary* models = nullptr, std::span<const float> bg_palette_rgb = {});
+                         const VoxLibrary* models = nullptr, std::span<const float> bg_palette_rgb = {},
+                         const RoomScene* room_scene = nullptr);
 
 // ── characters ──────────────────────────────────────────────────────────────────────────────────
 // Sprites are billboards: upright quads that face the camera, standing on the floor at the entity's

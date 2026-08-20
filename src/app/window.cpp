@@ -174,8 +174,8 @@ void Window::take_screenshot(const gb::Machine& machine) {
 void Window::run(gb::Machine& machine, const InputLog* replay, const FrameHook& on_frame) {
     lucent::info("app", "controls: arrows/WASD move · Z or Enter = A · X or Backspace = B · "
                         "Space or LShift = Start · Tab or RShift = Select");
-    lucent::info("app", "hotkeys: TAB switch view (2D / diorama) · F1 controls · F5 save state · "
-                        "F9 load state · F2 screenshot · P pause · Esc quit");
+    lucent::info("app", "hotkeys: TAB switch view (2D / diorama) · Esc or F1 controls · F5 save state · "
+                        "F9 load state · F2 screenshot · P pause · close window to quit");
     if (key_hook_)
         lucent::info("app", "camera (diorama view): C cycle room/follow/first-person · Q/E turn · "
                             "R/F tilt · -/= zoom · 0 reset");
@@ -191,7 +191,9 @@ void Window::run(gb::Machine& machine, const InputLog* replay, const FrameHook& 
             if (ev.type == SDL_EVENT_KEY_DOWN) {
                 std::string err;
                 switch (ev.key.scancode) {
-                case SDL_SCANCODE_ESCAPE: running = false; break;
+                case SDL_SCANCODE_ESCAPE:
+                    if (controls_) controls_->toggle();
+                    break;
                 case SDL_SCANCODE_F1:
                     if (controls_) controls_->toggle();
                     break;

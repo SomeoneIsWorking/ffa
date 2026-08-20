@@ -50,6 +50,30 @@ int main() {
     check(bare.cells[0].rom_class == ffa::world::RomClass::kBlocksLandAndAir,
           "the ROM's own class is still reported, even though it does not decide the drawing");
 
+    // Shipping placement is per room and per cell. A loaded room scene is authoritative: a
+    // missing cell does not fall through to the old map-wide metatile classifier.
+    {
+        ffa::world::RoomSceneLibrary rooms;
+        check(rooms.load("data/diorama/rooms", err), "the committed manual room scenes load");
+        check(rooms.scene_count() == 2 && rooms.placement_count() == 85,
+              "both manual rooms and every explicit cell are counted");
+        const auto* cliff = rooms.find(0x00, 0x05, 0x06);
+        check(cliff != nullptr, "the outdoor cliff room is keyed by its exact map and room coordinates");
+        const auto* upper_tree = cliff ? cliff->find(0, 0, 0x37) : nullptr;
+        check(upper_tree && upper_tree->spec.shape == ffa::world::Shape::kModel && upper_tree->spec.level == 1.0f,
+              "the northwest tree is explicitly modelled on the upper terrace");
+        check(cliff && cliff->find(0, 0, 0x36) == nullptr,
+              "a room placement refuses a cell whose expected metatile no longer matches");
+        check(cliff && cliff->find(2, 2, 0x69) == nullptr,
+              "an omitted cell stays unplaced instead of inheriting a tile-wide rule");
+
+        ffa::world::ShapeTable legacy;
+        check(legacy.load_text("00 $00 upright\n", "<legacy>", err), "the legacy rule used by the falsifier parses");
+        const auto manual = ffa::world::build_room_mesh(tiles, mts, {}, &legacy, 0, {}, 0.0f, nullptr, {}, cliff);
+        check(manual.cells[0].spec.shape == ffa::world::Shape::kFlat,
+              "a manual room never falls through to a map-wide tile classifier");
+    }
+
     // `face=camera` is not a synonym for the historical +z plane. Its mesh must retain the
     // horizontal offset that the terrain shader rotates into the current camera basis; otherwise
     // an indoor flame is a thin edge as soon as the player turns the room camera.
@@ -99,6 +123,9 @@ int main() {
         check(spec.facing == Facing::kXPlus, "face=x+ is read");
         check(spec.group == "rock", "the group is read");
         check(spec.note == "boulder", "the authoring note is kept, not discarded");
+        check(parse_shape_line("00 $51 upright face=z+ edge=east level=1", 2, map, mt, spec, error) &&
+                  spec.facing == Facing::kZPlus && spec.level == 1.0f && (spec.extra_edges & ShapeSpec::kEastEdge) != 0,
+              "a fixed cliff front, explicit side closure and exact ground level parse together");
 
         check(parse_shape_line("* $52 flat", 2, map, mt, spec, error) && map == -1, "'*' means every map");
         check(parse_shape_line("  # just a comment", 3, map, mt, spec, error) && mt == -1,
@@ -138,9 +165,11 @@ int main() {
         check(!parse_shape_line("0d $2c", 11, map, mt, spec, error), "a line with no placement is REJECTED");
         check(!parse_shape_line("0d $2c upright depth=2", 12, map, mt, spec, error),
               "a depth outside the object is REJECTED");
+        check(!parse_shape_line("0d $2c upright level=-1", 13, map, mt, spec, error),
+              "a negative manual ground level is REJECTED");
         // A key the placement ignores is a mistake about what the placement does, and accepting it
         // silently means tuning a number that changes nothing.
-        check(!parse_shape_line("0d $00 flat h=1.0", 13, map, mt, spec, error),
+        check(!parse_shape_line("0d $00 flat h=1.0", 14, map, mt, spec, error),
               "a height on a FLAT picture is REJECTED rather than silently ignored");
 
         // A table that cannot be read must FAIL, not come back empty: "0 authored shapes" from a
