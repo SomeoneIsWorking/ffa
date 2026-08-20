@@ -6,7 +6,7 @@ created: 2026-08-07
 tags: render,design
 depends: src/world/voxel_surface_mesh.cpp#emit_textured_vox_model
 reconfirmed: 2026-08-21
-verified_at: 2026-08-21 00:14:35
+verified_at: 2026-08-21 00:16:51
 ---
 
 ## Claim
@@ -42,3 +42,7 @@ Verified by Clang build, 10/10 CTest, ffa --selftest, and a two-frame live DX Wa
 ## Re-confirmed 2026-08-21
 
 2026-08-21: all volume in the two authored rooms resolves named .vox assets; cliff shelves, turns, castle towers, keep and rock have reviewable .vxt sources. paint=front and top= colour occupied model surfaces only through emit_textured_vox_model; exposed-face tests prove the painter cannot create occupancy. No upright/edge/return geometry remains in either scene. Full Clang verifier passed 12/12 CTest, 16/16 binary selftests and clang-tidy; both rooms rendered from ROM/DX at yaw 35, and the no-argument launcher reached Wayland/Vulkan with the RmlUi hotkey reported.
+
+## Re-confirmed 2026-08-21
+
+2026-08-21 after 86e2788: named .vox assets remain the only volumetric authority; emit_textured_vox_model paints and culls occupied voxels without creating occupancy. Full Clang verifier passed 12/12 CTest, 16/16 binary selftests and clang-tidy; cliff and castle rendered from ROM/DX at yaw 35; the no-argument launcher reached Wayland/Vulkan and reported Esc/F1 RmlUi controls.
