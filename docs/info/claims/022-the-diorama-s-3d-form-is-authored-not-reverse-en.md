@@ -6,7 +6,7 @@ created: 2026-08-07
 tags: render,design
 depends: src/world/room_scenes.cpp#RoomSceneLibrary::load, src/world/diorama_mesh.cpp#build_room_mesh
 reconfirmed: 2026-08-20
-verified_at: 2026-08-20 23:05:37
+verified_at: 2026-08-20 23:10:57
 ---
 
 ## Claim
@@ -34,3 +34,7 @@ Verified by Clang build, 10/10 CTest, ffa --selftest, and a two-frame live DX Wa
 ## Re-confirmed 2026-08-20
 
 2026-08-20: exact RoomScene remains authoritative; omitted cells stay flat, all volume still requires a named .vox, and explicit cliff/castle faces plus depth returns exist only where the room file names them. No classifier, neighbour inference, flood fill or source-pixel extrusion path exists. Full Clang verifier passes 11/11 CTest plus 16/16 binary selftests.
+
+## Re-confirmed 2026-08-20
+
+2026-08-20 after ea7bcad: build_room_mesh still applies only exact RoomScene specs; append_manual_scene_finishes consumes only explicit edge/return fields, and unlisted cells remain flat. No map-wide classifier, neighbour inference, flood fill or procedural extrusion exists. Full Clang verifier passed 11/11 CTest, 16/16 selftests and both authored rooms rendered at yaw 0/30.
