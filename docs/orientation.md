@@ -40,6 +40,7 @@ python3 tools/info.py brief <words>
                      │  SDL_GPU/Vulkan, always to a texture, always read back
                      ▼
                Window::present()            src/app/window.cpp   TAB switches the two views
+                     │  default_window_extent(): one 16:9 sizing policy for live + headless
 ```
 
 Two things follow from this shape and are worth holding onto:
@@ -66,14 +67,14 @@ Two things follow from this shape and are worth holding onto:
 | Guest machine, save states, the hook plumbing | `src/gb/machine.cpp` (SameBoy is a submodule and is **unmodified**) |
 | A ROM routine reimplemented in C++ | `src/hooks/overrides.cpp` — add it to `routines()`, then `--override <sym>=verify` |
 | CLI flags, headless paths, the live loop wiring | `src/main.cpp` |
-| Keys and the window | `src/app/window.cpp` |
+| Keys and the window | `src/app/window.cpp` — owns the shipping 16:9 extent; the 160×144 reference view remains integer-scaled and letterboxed rather than stretched |
 | Finding and loading the diorama's assets | `src/app/scene_assets.{h,cpp}` — ROM tables, manual room scenes and models, in one place |
 | Recording rooms for the coverage DB | `src/probe/room_harvest.{h,cpp}` — what `tools/coverage.py` reads back |
 | Checks that run beside a session | `src/probe/session_checks.{h,cpp}` — the OAM cross-check, the autopilot |
 | Does a reimplemented rule match the game? | `src/probe/collision_check.{h,cpp}`, `scripts/check-collision.sh` |
 | Watching guest registers at an address | `src/probe/trace_points.{h,cpp}` — `--trace <sym\|$hex>`, read-only |
 
-`main.cpp` is ~1540 lines. It used to be the only place that knew about everything; the pieces that
+`main.cpp` is still a critical legacy monolith. It used to be the only place that knew about everything; the pieces that
 are EVIDENCE rather than plumbing have moved to `src/probe/`, and asset loading to
 `src/app/scene_assets` (it was duplicated verbatim between the headless and windowed paths). What
 remains in `main.cpp`: `parse_args()`, `build_scene()` — still the seam — `report_tuning()`

@@ -4,9 +4,9 @@ kind: claim
 status: holds
 created: 2026-08-21
 tags: hd2d,render,sprites,camera
-depends: src/render/camera_view.cpp#camera_basis
+depends: src/render/camera_view.cpp#camera_basis, src/render/diorama.cpp#Diorama
 reconfirmed: 2026-08-21
-verified_at: 2026-08-21 12:51:55
+verified_at: 2026-08-21 13:01:55
 ---
 
 ## Claim
@@ -24,3 +24,7 @@ a pitched shipping render visibly foreshortens a character again while the camer
 ## Re-confirmed 2026-08-21
 
 Verified 2026-08-21: the same eight-quad DX save-state scene at pitch 52/yaw 35 changes from visibly foreshortened in upright-current.png to full-height in upright-fixed.png; after camera_view extraction the corrected PNG is byte-identical. Full 15/15 CTest, binary selftest, format, structure and clang-tidy passed.
+
+## Re-confirmed 2026-08-21
+
+Full scripts/verify.sh passed on 2026-08-21 after the camera-basis commit; the before/after upright renders still show world-anchored feet and camera-up pixel offsets.

@@ -12,6 +12,7 @@
 
 #include "app/input_log.h"
 #include "app/live_geometry_cache.h"
+#include "app/window.h"
 
 namespace {
 
@@ -136,6 +137,17 @@ void test_live_geometry_cache() {
     check(!cache.find(room, art, atlas, palette, 0.34f), "clearing the geometry cache drops its mesh");
 }
 
+void test_default_window_extent() {
+    const auto normal = ffa::app::default_window_extent(4);
+    check(normal.width == 1024 && normal.height == 576,
+          "the default shipping window is true 16:9 at the historical vertical scale");
+    check(normal.width * 9 == normal.height * 16, "the default window has an exact 16:9 aspect ratio");
+
+    const auto minimum = ffa::app::default_window_extent(0);
+    check(minimum.width == 256 && minimum.height == 144,
+          "a non-positive scale is clamped to one without losing widescreen composition");
+}
+
 } // namespace
 
 int main() {
@@ -143,6 +155,7 @@ int main() {
     test_round_trip();
     test_rejections();
     test_live_geometry_cache();
+    test_default_window_extent();
     std::println("{} check(s) run, {} failed", g_checks, g_failures);
     return g_failures == 0 ? 0 : 1;
 }

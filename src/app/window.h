@@ -29,6 +29,8 @@ class ControlPanel;
 struct ControlState;
 
 struct WindowOptions {
+    // Vertical Game Boy scale. The shipping window is 16:9; scale 4 means 1024x576 rather than
+    // stretching the 160x144 reference picture. The reference remains integer-scaled inside it.
     int scale  = 4;
     bool vsync = true;
     std::filesystem::path state_path;   // F5 saves here, F9 loads
@@ -40,6 +42,15 @@ struct WindowOptions {
     // Used to exercise the real windowed path in an automated run.
     int max_frames = 0;
 };
+
+struct WindowExtent {
+    int width  = 0;
+    int height = 0;
+};
+
+// Pure sizing policy used by Window::open and tests. A 16:9 default is part of the shipping target,
+// not a flag that only insiders know; the original Game Boy picture is letterboxed inside it.
+WindowExtent default_window_extent(int vertical_scale);
 
 class Window {
   public:

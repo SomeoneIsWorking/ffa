@@ -207,7 +207,7 @@ usage: ffa [options]
   --record <path>       record every input to a replayable log. Works headless too,
                         so an --explore sweep can hand over the route it found.
   --replay <path>       drive the game from a recorded log instead of the keyboard
-  --scale <n>           window scale (default 4)
+  --scale <n>           vertical window scale (default 4 = 1024x576 widescreen)
   --no-vsync            do not wait for vsync
   --view 2d|diorama     which view to start in (TAB switches at any time)
   --camera p,d,f        the ROOM framing: pitch degrees, distance, field of view
@@ -1807,8 +1807,8 @@ int main(int argc, char** argv) {
         if (opts.diorama.empty()) return 0;
 
         ffa::render::Diorama diorama;
-        constexpr int kW = 960, kH = 720;
-        if (!diorama.init(nullptr, kW, kH, err)) {
+        const ffa::app::WindowExtent extent = ffa::app::default_window_extent(opts.scale);
+        if (!diorama.init(nullptr, extent.width, extent.height, err)) {
             lucent::error("render", "{}", err);
             return 1;
         }
@@ -1822,7 +1822,7 @@ int main(int argc, char** argv) {
             lucent::error("render", "{}", err);
             return 1;
         }
-        if (!ffa::write_png(opts.diorama, diorama.pixels(), kW, kH, err)) {
+        if (!ffa::write_png(opts.diorama, diorama.pixels(), extent.width, extent.height, err)) {
             lucent::error("render", "{}", err);
             return 1;
         }

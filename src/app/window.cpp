@@ -2,6 +2,7 @@
 
 #include <SDL3/SDL.h>
 
+#include <algorithm>
 #include <format>
 
 #include "app/control_panel.h"
@@ -48,6 +49,13 @@ constexpr gb::Button kAllButtons[] = {gb::Button::kRight, gb::Button::kLeft, gb:
 
 Window::Window() = default;
 
+WindowExtent default_window_extent(int vertical_scale) {
+    constexpr int kAspectWidth  = 16;
+    constexpr int kAspectHeight = 9;
+    const int height            = gb::kScreenH * std::max(1, vertical_scale);
+    return {height * kAspectWidth / kAspectHeight, height};
+}
+
 Window::~Window() {
     controls_.reset();
     if (alt_texture_) SDL_DestroyTexture(alt_texture_);
@@ -64,11 +72,11 @@ bool Window::enable_controls(ControlState& state, const std::filesystem::path& d
 }
 
 bool Window::open(const std::string& title, const WindowOptions& opts, std::string& error) {
-    opts_       = opts;
-    const int w = gb::kScreenW * opts.scale;
-    const int h = gb::kScreenH * opts.scale;
+    opts_                     = opts;
+    const WindowExtent extent = default_window_extent(opts.scale);
 
-    if (!SDL_CreateWindowAndRenderer(title.c_str(), w, h, SDL_WINDOW_RESIZABLE, &window_, &renderer_)) {
+    if (!SDL_CreateWindowAndRenderer(title.c_str(), extent.width, extent.height, SDL_WINDOW_RESIZABLE, &window_,
+                                     &renderer_)) {
         error = std::format("SDL_CreateWindowAndRenderer failed: {}", SDL_GetError());
         return false;
     }
