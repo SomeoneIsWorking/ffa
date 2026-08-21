@@ -167,18 +167,24 @@ the scene when `--rom-room` is in play. Verified: `--rom-room 00:0,8 --tune` now
 The map-wide plateau/corner family was the same automated error in a different file: repeating one
 near-solid cell wherever a cliff-like tile occurred produced wall blocks and could turn unrelated
 castle art into cliffs. It is gone from the shipping path. Exact room `(5,6)` now names three
-independently cut north ledges and four room-specific side strips. The first revision still made
-the north pieces one cell deep while lifting trees behind them, and reused two short turn blocks;
-the result was floating trees and disconnected walls. The current `.vxt` plans explicitly reach
-from each visible cliff lip to the rear tree line, meet into one stepped plateau, and have source-
-art coverage for every occupied voxel.
+independently cut north ledges and four room-specific side strips. The first revision put short
+one-cell blocks inside the facade cells, leaving the raised trees unsupported. The next revision
+reached back under the trees but also extended THROUGH each facade cell, so that cell appeared as
+an empty horizontal grass cap—the exact gap in the 2026-08-21 user crop. The current `.vxt` plans
+reach from the rear tree line only to the BACK boundary of each cliff-art cell. Their front faces
+therefore occupy the intended vertical plane, the seven pieces meet into one stepped plateau, and
+the last tree crown nearly reaches each lip with no invented empty cell.
 
-Exact room `(10,9)` names a broad west cliff, two projecting towers and a recessed crenellated keep
-with entrance steps. Its first revision omitted the fourth tower-art row, leaving two loose shapes
-on the ground, and chamfered the towers away from the keep; those cells now belong to the tower
-groups and the tower backs attach squarely while their fronts remain octagonal. The original pixels
-only paint these surfaces through `paint=front`/`top=` and still change with the live DMG/DX palette.
+Exact room `(10,9)` names a broad west cliff, two projecting towers and a recessed crenellated keep.
+Its first revision omitted the fourth tower-art row, leaving two loose shapes on the ground, and
+chamfered the towers away from the keep; those cells now belong to the tower groups and the tower
+backs attach squarely while their fronts remain octagonal. A later keep plan invented eight rows of
+stair voxels in front of `$2e`, but that source art is a door: all stair voxels are removed and the
+door remains painted on the vertical wall. The old 14-voxel conifer heightfield was also too squat
+and could not overhang. `conifer.vxt` now writes a trunk and four reflaring branch tiers explicitly
+across 27 layers. The original pixels only paint these surfaces through `paint=front`/`top=` and
+still change with the live DMG/DX palette.
 AoM/Vita3K views were used only to check proportions—flat capped ledges, upper trees, attached
 projecting towers—and no remake asset is tracked. The reviewed views are
-`scratch/screenshots/manual-cliff-rework2-{front,yaw35,top}.png` and
-`scratch/screenshots/manual-castle-rework2-{front,yaw35}.png`.
+`scratch/screenshots/cliff-door-tree-fix-{front,yaw35,top}.png` and
+`scratch/screenshots/castle-door-tree-fix-{front,yaw35,top}.png`.

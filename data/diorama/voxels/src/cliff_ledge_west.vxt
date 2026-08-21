@@ -1,24 +1,7 @@
-# Map $00 room ($05,$06), west third of the northern shelf. This is a hand-cut landform, not a
-# tile extrusion: every character below is the chosen height of one voxel column. The shelf stays
-# flat for two cells of depth, including the terrace beneath the trees. The final row hand-cuts its
-# nearly vertical lip, matching the remake reference.
+# Map $00 room ($05,$06), west third of the north cliff. Its single-cell depth runs from
+# the rear tree row to the BACK edge of the row-$1 facade cell, so that facade remains vertical
+# instead of becoming an empty horizontal tile. The front lip has its own selected chips.
 heights
-  ffffffffffffffffffffffffffffffff
-  ffffffffffffffffffffffffffffffff
-  ffffffffffffffffffffffffffffffff
-  ffffffffffffffffffffffffffffffff
-  ffffffffffffffffffffffffffffffff
-  ffffffffffffffffffffffffffffffff
-  ffffffffffffffffffffffffffffffff
-  ffffffffffffffffffffffffffffffff
-  ffffffffffffffffffffffffffffffff
-  ffffffffffffffffffffffffffffffff
-  ffffffffffffffffffffffffffffffff
-  ffffffffffffffffffffffffffffffff
-  ffffffffffffffffffffffffffffffff
-  ffffffffffffffffffffffffffffffff
-  ffffffffffffffffffffffffffffffff
-  ffffffffffffffffffffffffffffffff
   ffffffffffffffffffffffffffffffff
   ffffffffffffffffffffffffffffffff
   ffffffffffffffffffffffffffffffff

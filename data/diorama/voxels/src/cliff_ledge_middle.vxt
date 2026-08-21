@@ -1,23 +1,6 @@
-# Map $00 room ($05,$06), middle third of the northern shelf. Its face differs from both adjacent
-# pieces deliberately. Its two-cell depth is the actual upper ground, and its one-voxel lip cuts
-# differ rather than being renderer-generated noise.
+# Map $00 room ($05,$06), middle third of the north cliff. It stops on the same precise lip as
+# its neighbours but carries an independently selected chipped edge.
 heights
-  ffffffffffffffffffffffffffffffff
-  ffffffffffffffffffffffffffffffff
-  ffffffffffffffffffffffffffffffff
-  ffffffffffffffffffffffffffffffff
-  ffffffffffffffffffffffffffffffff
-  ffffffffffffffffffffffffffffffff
-  ffffffffffffffffffffffffffffffff
-  ffffffffffffffffffffffffffffffff
-  ffffffffffffffffffffffffffffffff
-  ffffffffffffffffffffffffffffffff
-  ffffffffffffffffffffffffffffffff
-  ffffffffffffffffffffffffffffffff
-  ffffffffffffffffffffffffffffffff
-  ffffffffffffffffffffffffffffffff
-  ffffffffffffffffffffffffffffffff
-  ffffffffffffffffffffffffffffffff
   ffffffffffffffffffffffffffffffff
   ffffffffffffffffffffffffffffffff
   ffffffffffffffffffffffffffffffff

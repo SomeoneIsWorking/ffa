@@ -1,23 +1,7 @@
-# Map $00 room ($05,$06), the complete west plateau strip. Its five-cell depth carries all four
-# raised trees at x=0 and stops at the river-side cliff face. It is the room's authored land mass,
-# not a block inferred from the repeated tree or cliff tiles.
+# Map $00 room ($05,$06), the complete west plateau strip. Four cells of depth carry the four
+# raised trees at x=$0; the volume ends at the back edge of the row-$4 cliff facade, with no
+# extra empty top cell between the last trunk and the drop.
 heights
-  ffffffffffffffff
-  ffffffffffffffff
-  ffffffffffffffff
-  ffffffffffffffff
-  ffffffffffffffff
-  ffffffffffffffff
-  ffffffffffffffff
-  ffffffffffffffff
-  ffffffffffffffff
-  ffffffffffffffff
-  ffffffffffffffff
-  ffffffffffffffff
-  ffffffffffffffff
-  ffffffffffffffff
-  ffffffffffffffff
-  ffffffffffffffff
   ffffffffffffffff
   ffffffffffffffff
   ffffffffffffffff

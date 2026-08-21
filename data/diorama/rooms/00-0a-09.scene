@@ -4,7 +4,7 @@
 # into 3D. The west cliff, tower and keep silhouettes are hand-written in their named .vox files;
 # source pixels supply only their vertical surfaces through `paint=front`, while `$54` supplies
 # their stone caps. Each two-by-four-cell tower owns its complete four-row facade and projects one
-# cell beyond the keep, whose three-cell plan explicitly reserves empty courtyard behind its steps.
+# cell beyond the keep, whose three-cell plan keeps its painted door on a vertical recessed wall.
 
 0,0 $41 model group=west_cliff model=castle_west_cliff paint=front top=$24 floor=$24
 1,0 $42 model group=west_cliff model=castle_west_cliff paint=front top=$24 floor=$24

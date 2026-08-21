@@ -1,6 +1,7 @@
 // World tests: the C++ ROM reader must agree with the Python pipeline that is verified against the
 // running game, and the mesh builder must not silently invent geometry.
 
+#include <algorithm>
 #include <format>
 #include <print>
 #include <set>
@@ -11,6 +12,7 @@
 #include "world/collision.h"
 #include "world/diorama_mesh.h"
 #include "world/rom_data.h"
+#include "world/vox_model.h"
 
 namespace {
 int g_checks = 0, g_failures = 0;
@@ -80,6 +82,34 @@ int main() {
         const auto manual = ffa::world::build_room_mesh(tiles, mts, {}, &legacy, 0, {}, 0.0f, nullptr, {}, cliff);
         check(manual.cells[0].spec.shape == ffa::world::Shape::kFlat,
               "a manual room never falls through to a map-wide tile classifier");
+    }
+
+    // The reviewed landmark assets carry geometric invariants that a valid .vox file alone cannot
+    // express. Keep the castle door on its wall, the cliff lip at the facade boundary, and the
+    // conifer's authored branch reflaring from silently regressing into earlier shapes.
+    {
+        ffa::world::VoxModel keep;
+        check(ffa::world::read_vox("data/diorama/voxels/castle_keep.vox", keep, err),
+              "the shipping castle keep model loads");
+        check(keep.size_y == 48 && std::ranges::all_of(keep.voxels, [](const auto& voxel) { return voxel.y >= 32; }),
+              "the keep occupies only its rear wall cell, with no stair voxels in the courtyard");
+
+        ffa::world::VoxModel north_cliff, west_cliff;
+        check(ffa::world::read_vox("data/diorama/voxels/cliff_ledge_west.vox", north_cliff, err) &&
+                  ffa::world::read_vox("data/diorama/voxels/cliff_wall_west_lower.vox", west_cliff, err),
+              "the corrected north and west cliff models load");
+        check(north_cliff.size_y == 16 && west_cliff.size_y == 64,
+              "cliff volumes end at the back edge of their facade cells without an empty cap cell");
+
+        ffa::world::VoxModel conifer;
+        check(ffa::world::read_vox("data/diorama/voxels/conifer.vox", conifer, err),
+              "the shipping conifer model loads");
+        const auto layer_size = [&](int z) {
+            return std::ranges::count_if(conifer.voxels, [=](const auto& voxel) { return voxel.z == z; });
+        };
+        check(conifer.size_z == 27 && layer_size(5) > layer_size(4) && layer_size(11) > layer_size(10) &&
+                  layer_size(17) > layer_size(16),
+              "the conifer is tall and its separately authored branch tiers flare back outward");
     }
 
     // `face=camera` is not a synonym for the historical +z plane. Its mesh must retain the

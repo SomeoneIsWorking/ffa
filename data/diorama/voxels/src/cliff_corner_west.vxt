@@ -1,23 +1,7 @@
-# Map $00 room ($05,$06), the west shoulder from the rear tree line to the visible bend.
-# Its one-cell width joins the north shelf at x=2; its three-cell depth is the actual plateau
-# beneath the two trees at x=1. The final chipped column is the selected cliff lip.
+# Map $00 room ($05,$06), the west shoulder beneath the x=$1 tree column. Its two-cell depth
+# ends at the back edge of the row-$2 cliff-art cell, joining the north shelf without leaving a
+# bare cap over the vertical facade.
 heights
-  ffffffffffffffff
-  ffffffffffffffff
-  ffffffffffffffff
-  ffffffffffffffff
-  ffffffffffffffff
-  ffffffffffffffff
-  ffffffffffffffff
-  ffffffffffffffff
-  ffffffffffffffff
-  ffffffffffffffff
-  ffffffffffffffff
-  ffffffffffffffff
-  ffffffffffffffff
-  ffffffffffffffff
-  ffffffffffffffff
-  ffffffffffffffff
   ffffffffffffffff
   ffffffffffffffff
   ffffffffffffffff

@@ -1,22 +1,6 @@
-# Map $00 room ($05,$06), the complete east plateau strip. Its four-cell depth carries the three
-# raised trees at x=9 and ends at the room's shorter east cliff face.
+# Map $00 room ($05,$06), the complete east plateau strip. Three cells of depth carry the three
+# raised trees at x=$9 and stop at the back edge of the shorter row-$3 facade.
 heights
-  ffffffffffffffff
-  ffffffffffffffff
-  ffffffffffffffff
-  ffffffffffffffff
-  ffffffffffffffff
-  ffffffffffffffff
-  ffffffffffffffff
-  ffffffffffffffff
-  ffffffffffffffff
-  ffffffffffffffff
-  ffffffffffffffff
-  ffffffffffffffff
-  ffffffffffffffff
-  ffffffffffffffff
-  ffffffffffffffff
-  ffffffffffffffff
   ffffffffffffffff
   ffffffffffffffff
   ffffffffffffffff

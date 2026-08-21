@@ -1,22 +1,6 @@
-# Map $00 room ($05,$06), the independently authored east shoulder. It carries the x=8 trees
-# from the rear edge to their visible bend and meets the north shelf without renderer mirroring.
+# Map $00 room ($05,$06), the independently authored east shoulder. It carries the x=$8 tree
+# column to the row-$2 lip and is not a renderer-mirrored west piece.
 heights
-  ffffffffffffffff
-  ffffffffffffffff
-  ffffffffffffffff
-  ffffffffffffffff
-  ffffffffffffffff
-  ffffffffffffffff
-  ffffffffffffffff
-  ffffffffffffffff
-  ffffffffffffffff
-  ffffffffffffffff
-  ffffffffffffffff
-  ffffffffffffffff
-  ffffffffffffffff
-  ffffffffffffffff
-  ffffffffffffffff
-  ffffffffffffffff
   ffffffffffffffff
   ffffffffffffffff
   ffffffffffffffff
