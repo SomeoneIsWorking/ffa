@@ -67,8 +67,11 @@ int main() {
               "the northwest tree is explicitly modelled and voxel-shaded on the upper terrace");
         const auto* bend = cliff ? cliff->find(0, 4, 0x51) : nullptr;
         check(bend && bend->spec.shape == ffa::world::Shape::kModel && bend->spec.model == "cliff_wall_west_lower" &&
-                  bend->spec.top_metatile == 0x00,
+                  bend->spec.top_metatile == 0x00 && bend->spec.offset_z == -1.5f,
               "the terrace bend names its carved model and grass top explicitly");
+        const auto* north_face = cliff ? cliff->find(2, 1, 0x51) : nullptr;
+        check(north_face && north_face->spec.offset_z == 0.0f,
+              "the north cliff occupies its facade cell instead of exposing it as lower grass");
         const auto* castle     = rooms.find(0x00, 0x0a, 0x09);
         const auto* tower_base = castle ? castle->find(2, 3, 0x19) : nullptr;
         check(tower_base && tower_base->spec.model == "castle_tower" && tower_base->spec.top_metatile == 0x54,
@@ -102,7 +105,11 @@ int main() {
                   ffa::world::read_vox("data/diorama/voxels/cliff_wall_west_lower.vox", west_cliff, err),
               "the corrected north and west cliff models load");
         check(north_cliff.size_y == 16 && west_cliff.size_y == 64,
-              "cliff volumes end at the back edge of their facade cells without an empty cap cell");
+              "cliff volumes carry the exact one-cell and four-cell terrace depths");
+        const float north_front = 1.0f + north_cliff.cells_z();
+        const float west_front  = 4.0f + (1.0f - west_cliff.cells_z()) * 0.5f - 1.5f + west_cliff.cells_z();
+        check(north_front == 2.0f && west_front == 5.0f,
+              "the authored cliff front follows the remake's z=2..5 boundary and meets the river at z=5");
 
         ffa::world::VoxModel conifer;
         check(ffa::world::read_vox("data/diorama/voxels/conifer.vox", conifer, err),

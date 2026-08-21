@@ -156,6 +156,11 @@ an exact room placement may give it an explicit `size-x`/`size-z` display footpr
 or removing any model voxel. AoM geometry may be measured as a proportion reference, but no AoM
 mesh, texture or generated conversion is a runtime input.
 `offset-x`/`offset-z` moves an explicitly named model rather than inferring support from neighbours.
+In room `$00:(5,6)`, those offsets put the cliff's forward faces on the remake reference's measured
+cell boundaries: z=2 across the north ledge, stepping to z=3, z=4 and z=5 at the sides. The west
+face and river both start/end at z=5. A Game Boy facade occupies a top-down tile, but its vertical
+3D face has no horizontal footprint; moving that face to the rear boundary exposes a bogus grass
+tile between the cliff and water.
 An exact `flat floor=$NN` placement replaces that cell's complete picture with live room-floor art;
 it exists for baked top-down decoration, such as a shadow, that becomes wrong once its object is 3D.
 It is per-cell authoring, never a metatile-wide cleanup rule.

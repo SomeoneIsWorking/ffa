@@ -5,8 +5,8 @@ status: holds
 created: 2026-08-20
 tags: ui,render
 depends: src/app/control_panel.cpp#ControlPanel::open, src/main.cpp#main
-reconfirmed: 2026-08-20
-verified_at: 2026-08-20 23:05:38
+reconfirmed: 2026-08-21
+verified_at: 2026-08-21 12:15:26
 ---
 
 ## Claim
@@ -24,3 +24,7 @@ A control is copied into separate state instead of bound/read from ControlState,
 ## Re-confirmed 2026-08-20
 
 2026-08-20: ControlPanel::open directly binds all 15 RmlUi fields to the shared ControlState, and the live callback reads that same controls object for palette, camera, look and grade. Default launcher loaded RmlUi on Wayland/Vulkan and completed.
+
+## Re-confirmed 2026-08-21
+
+2026-08-21: the default run.sh DX diorama target loaded RmlUi on SDL Wayland/Vulkan and completed a bounded live-window run; controls still share the live ControlState.

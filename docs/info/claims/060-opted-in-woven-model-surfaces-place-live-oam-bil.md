@@ -5,8 +5,8 @@ status: holds
 created: 2026-08-13
 tags: render,sprites,voxels
 depends: src/world/diorama_mesh.cpp#RoomMesh::walk_height_at, src/world/diorama_mesh.cpp#build_sprite_batch, tests/world_tests.cpp
-reconfirmed: 2026-08-20
-verified_at: 2026-08-20 23:05:38
+reconfirmed: 2026-08-21
+verified_at: 2026-08-21 12:15:26
 ---
 
 ## Claim
@@ -24,3 +24,7 @@ a live OAM billboard or its contact shadow renders at a y different from walk_he
 ## Re-confirmed 2026-08-20
 
 2026-08-20: shipping build_sprite_batch still reads RoomMesh::walk_height_at at the OAM-derived anchor. tests/world_tests.cpp verifies 0.75 billboard feet, 0.77 shadow, 0.125 opted-in model surface and 0.0 unmarked surface; 11/11 CTest passes.
+
+## Re-confirmed 2026-08-21
+
+2026-08-21: full 13/13 CTest passed after the cliff placement correction; world_tests still exercises build_sprite_batch at the OAM-derived anchor and verifies 0.75 billboard feet and 0.77 contact shadow.

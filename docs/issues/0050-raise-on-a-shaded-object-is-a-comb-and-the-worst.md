@@ -5,7 +5,7 @@ status: resolved
 symptom: The overworld diorama looked awful — every tree a bundle of stalks, every cliff a forest of grey pillars with daylight between them, and water standing up out of the lake.
 tags: hd2d,authoring,shapes,voxel,models,outdoor,town
 created: 2026-08-12
-updated: 2026-08-20
+updated: 2026-08-21
 ---
 
 ## The symptom
@@ -169,11 +169,14 @@ near-solid cell wherever a cliff-like tile occurred produced wall blocks and cou
 castle art into cliffs. It is gone from the shipping path. Exact room `(5,6)` now names three
 independently cut north ledges and four room-specific side strips. The first revision put short
 one-cell blocks inside the facade cells, leaving the raised trees unsupported. The next revision
-reached back under the trees but also extended THROUGH each facade cell, so that cell appeared as
-an empty horizontal grass cap—the exact gap in the 2026-08-21 user crop. The current `.vxt` plans
-reach from the rear tree line only to the BACK boundary of each cliff-art cell. Their front faces
-therefore occupy the intended vertical plane, the seven pieces meet into one stepped plateau, and
-the last tree crown nearly reaches each lip with no invented empty cell.
+reached back under the trees. Its models had the correct depths, but all seven placements then
+shifted those models one cell north, to the BACK boundary of each cliff-art cell. That exposed each
+facade cell as lower grass; at the west bend it produced a whole bogus tile between cliff and river.
+The AoM `M0000_05_06.smdl` cliff draw range supplies an independent room-layout reference: its
+interior face is a zero-footprint boundary at z=2 across the north, steps through z=3 and z=4, and
+the west face ends at z=5 exactly where its water draw begins. The room placements now put the
+existing seven hand-authored solids on those forward boundaries. No AoM vertices or textures enter
+the port, the seven pieces still meet into one stepped plateau, and Game Boy collision is unchanged.
 
 Exact room `(10,9)` names a broad west cliff, two projecting towers and a recessed crenellated keep.
 Its first revision omitted the fourth tower-art row, leaving two loose shapes on the ground, and
@@ -198,8 +201,9 @@ surface. There is no metatile-wide shadow removal rule.
 
 The original pixels still paint cliff surfaces through `paint=front`/`top=` and change with the
 live DMG/DX palette.
-AoM/Vita3K views were used only to check proportions—flat capped ledges, upper trees, attached
-projecting towers—and no remake asset is tracked. The reviewed views are
+AoM/Vita3K views and stable mesh bounds were used only as reference for proportions and the
+`M0000_05_06` cliff/river boundary; no remake asset is tracked or used at runtime. The reviewed views are
 `scratch/screenshots/cliff-voxel-tree-green-{front,yaw35}.png`,
 `scratch/screenshots/cliff-voxel-tree-shadow-fix-top.png`, and
-`scratch/screenshots/castle-voxel-tree-final-yaw35.png`.
+`scratch/screenshots/castle-voxel-tree-final-yaw35.png`. The boundary correction was checked in
+`scratch/screenshots/layout-{before,after}-{top,perspective}.png`.

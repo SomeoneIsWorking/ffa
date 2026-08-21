@@ -4,9 +4,9 @@ kind: claim
 status: holds
 created: 2026-08-07
 tags: render,design
-depends: src/world/voxel_surface_mesh.cpp#emit_textured_vox_model
+depends: data/diorama/rooms/00-05-06.scene, src/world/voxel_surface_mesh.cpp#emit_textured_vox_model
 reconfirmed: 2026-08-21
-verified_at: 2026-08-21 00:16:51
+verified_at: 2026-08-21 12:15:26
 ---
 
 ## Claim
@@ -46,3 +46,7 @@ Verified by Clang build, 10/10 CTest, ffa --selftest, and a two-frame live DX Wa
 ## Re-confirmed 2026-08-21
 
 2026-08-21 after 86e2788: named .vox assets remain the only volumetric authority; emit_textured_vox_model paints and culls occupied voxels without creating occupancy. Full Clang verifier passed 12/12 CTest, 16/16 binary selftests and clang-tidy; cliff and castle rendered from ROM/DX at yaw 35; the no-argument launcher reached Wayland/Vulkan and reported Esc/F1 RmlUi controls.
+
+## Re-confirmed 2026-08-21
+
+2026-08-21: the seven corrected cliff placements still resolve only named .vox assets; their forward-boundary change is offset-only authoring, paint remains surface-only, and full 13/13 CTest plus binary selftest and clang-tidy passed.
