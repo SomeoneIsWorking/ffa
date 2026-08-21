@@ -101,7 +101,7 @@ struct Options {
     int scale          = 4;
     bool no_vsync      = false;
     bool start_diorama = false;
-    ffa::render::Look look{}; // all effects off by default — see --fx
+    ffa::render::Look look{}; // shipping light rig; --fx none is the raw verification view
     ffa::render::Grade grade{};
     // The camera is a RIG, not a fixed pose: --camera sets the room framing it starts from, and the
     // mode decides whether it frames the room, follows the player or looks through their eyes.
@@ -226,9 +226,9 @@ usage: ffa [options]
                         Repeatable. --override list prints what is available.
   --fx <list>           renderer effects, comma separated, each optionally =VALUE:
                         ao, light, fog (0..1), shadows, post (on/off).
-                        'none' (the default) draws the raw geometry with the game's
-                        own colours and nothing added; 'all' turns everything on at
-                        its tuned value. e.g. --fx ao=0.3,light=0.8,shadows
+                        'none' draws raw verification geometry with the game's own
+                        colours. The default is the tuned shipping light rig; 'all'
+                        also enables the grade. e.g. --fx ao=0.3,light=0.8,shadows
   --load-sav <path>     load a battery save (.sav) — interchangeable with other emulators
   --save-sav <path>     write the battery save after the run
   --load-state <path>   load a SameBoy save state (whole machine; not portable)
@@ -422,9 +422,12 @@ bool parse_args(int argc, char** argv, Options& o) {
             if (!v) return false;
             std::string_view list{v};
             if (list == "all") {
-                o.look          = {0.34f, 1.0f, 1.0f, true};
+                o.look          = {};
                 o.grade.enabled = true;
-            } else if (list != "none") {
+            } else if (list == "none") {
+                o.look          = {0.0f, 0.0f, 0.0f, false, 0.0f};
+                o.grade.enabled = false;
+            } else {
                 while (!list.empty()) {
                     const auto comma      = list.find(',');
                     std::string_view item = list.substr(0, comma);
@@ -437,8 +440,10 @@ bool parse_args(int argc, char** argv, Options& o) {
                     if (name == "ao") o.look.ambient_occlusion = value;
                     else if (name == "light") o.look.directional = value;
                     else if (name == "fog") o.look.fog = value;
-                    else if (name == "shadows") o.look.contact_shadows = value != 0.0f;
-                    else if (name == "post") o.grade.enabled = value != 0.0f;
+                    else if (name == "shadows") {
+                        o.look.contact_shadows = value != 0.0f;
+                        o.look.cast_shadows    = value;
+                    } else if (name == "post") o.grade.enabled = value != 0.0f;
                     else {
                         // A typo must not silently become "effect off" — that reads as a tuned
                         // choice in the resulting picture.

@@ -5,8 +5,8 @@ status: holds
 created: 2026-08-12
 tags: render,interpolation,camera
 depends: src/render/camera_rig.cpp#CameraRig::solve
-reconfirmed: 2026-08-20
-verified_at: 2026-08-20 23:05:37
+reconfirmed: 2026-08-21
+verified_at: 2026-08-21 14:03:54
 ---
 
 ## Claim
@@ -24,3 +24,7 @@ a prev/cur pair appearing in camera_rig.cpp, i.e. the camera being rewritten to 
 ## Re-confirmed 2026-08-20
 
 2026-08-20: CameraRig::solve still owns only sx_/sz_/syaw_ current state and applies approach/approach_angle; no prev/cur sample pair exists. Render tests and full Clang verifier pass.
+
+## Re-confirmed 2026-08-21
+
+Reconfirmed after continuous-world integration: full 17/17 verification passed, including render/app tests; the lighting work did not alter CameraRig::solve.

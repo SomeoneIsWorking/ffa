@@ -14,6 +14,7 @@
 #include <vector>
 
 #include "render/camera_view.h"
+#include "render/shadow_map.h"
 #include "world/diorama_mesh.h"
 
 struct SDL_GPUCommandBuffer;
@@ -33,13 +34,14 @@ inline constexpr int kBgAtlasW = 128;
 inline constexpr int kBgAtlasH = 256;
 
 // Everything the renderer adds on top of the game's own pixels, as named scalars so a frame can be
-// reproduced and each one tuned on its own. All of them start at zero: effects hide defects, so the
-// raw geometry has to be right before any of this goes back on. `--fx` switches them.
+// reproduced and each one tuned on its own. These are the restrained shipping defaults; `--fx none`
+// selects the raw geometry view used to expose defects.
 struct Look {
-    float ambient_occlusion = 0.0f;  // corner darkening baked into the mesh, 0..1
-    float directional       = 0.0f;  // how much the key light shapes faces, 0..1
-    float fog               = 0.0f;  // aerial perspective toward the far side, 0..1
-    bool contact_shadows    = false; // an ellipse on the floor under each character
+    float ambient_occlusion = 0.28f; // corner darkening baked into the mesh, 0..1
+    float directional       = 0.78f; // how much the key light shapes faces, 0..1
+    float fog               = 0.12f; // aerial perspective toward the far side, 0..1
+    bool contact_shadows    = true;  // an ellipse on the floor under each character
+    float cast_shadows      = 0.72f; // directional depth-map strength, 0..1
 };
 
 // The HD-2D grade. Off by default in no sense — it is what the look IS — but every knob is named
@@ -182,6 +184,7 @@ class Diorama {
     SDL_GPUTexture* scene_target_            = nullptr;
     SDL_GPUTexture* colour_target_           = nullptr;
     SDL_GPUTexture* depth_target_            = nullptr;
+    ShadowMap shadow_map_;
     std::vector<TerrainGpu> terrain_;
     int width_ = 0, height_ = 0;
     std::vector<std::uint32_t> readback_;

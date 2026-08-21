@@ -24,6 +24,7 @@
     <label>Occlusion <span>{{ ambient_occlusion | format(2) }}</span><input type="range" min="0" max="0.8" step="0.02" data-value="ambient_occlusion" /></label>
     <label>Fog <span>{{ fog | format(2) }}</span><input type="range" min="0" max="1" step="0.02" data-value="fog" /></label>
     <label class="check"><input type="checkbox" data-checked="contact_shadows" /> Contact shadows</label>
+    <label>Cast shadows <span>{{ cast_shadows | format(2) }}</span><input type="range" min="0" max="1" step="0.02" data-value="cast_shadows" /></label>
 
     <h2>GRADE</h2>
     <label class="check"><input type="checkbox" data-checked="grade_enabled" /> Enable grade</label>

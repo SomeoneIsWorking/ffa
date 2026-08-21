@@ -2,6 +2,7 @@
 
 #include <SDL3/SDL.h>
 
+#include <algorithm>
 #include <cstring>
 #include <format>
 
@@ -12,6 +13,7 @@
 #include "model_vert.h"
 #include "post_frag.h"
 #include "post_vert.h"
+#include "render/lighting.h"
 #include "render/projection.h"
 #include "sprite_frag.h"
 #include "sprite_vert.h"
@@ -24,6 +26,7 @@ struct Uniforms {
     float light_dir[4];
     float look[4]; // x: directional amount, y: fog amount
     float camera_right[4];
+    float shadow_view_proj[16];
 };
 
 struct PaletteBlock {
@@ -74,6 +77,10 @@ bool Diorama::submit(SDL_GPUCommandBuffer* cmd, const char* where) {
 
 Diorama::~Diorama() {
     if (!device_) return;
+    // ShadowMap is a value member, so its destructor normally runs after this body. Release its
+    // device-owned resources now; otherwise SDL_DestroyGPUDevice below would leave it holding a
+    // dangling device through which its destructor attempted to free them.
+    shadow_map_.reset();
     for (const TerrainGpu& chunk : terrain_) {
         if (chunk.vertices) SDL_ReleaseGPUBuffer(device_, chunk.vertices);
         if (chunk.atlas) SDL_ReleaseGPUTexture(device_, chunk.atlas);
@@ -119,6 +126,7 @@ bool Diorama::init(SDL_Window* window, int width, int height, std::string& error
     if (!create_sprite_pipeline(error)) return false;
     if (!create_model_pipeline(error)) return false;
     if (!create_post_pipeline(error)) return false;
+    if (!shadow_map_.init(device_, error)) return false;
 
     SDL_GPUTextureCreateInfo ci{};
     ci.type                 = SDL_GPU_TEXTURETYPE_2D;
@@ -158,7 +166,7 @@ bool Diorama::create_pipeline(std::string& error) {
     fs.entrypoint           = "main";
     fs.format               = SDL_GPU_SHADERFORMAT_SPIRV;
     fs.stage                = SDL_GPU_SHADERSTAGE_FRAGMENT;
-    fs.num_samplers         = 1;
+    fs.num_samplers         = 2;
     fs.num_uniform_buffers  = 1;
     SDL_GPUShader* fragment = SDL_CreateGPUShader(device_, &fs);
 
@@ -315,7 +323,9 @@ bool Diorama::create_model_pipeline(std::string& error) {
     fs.entrypoint = "main";
     fs.format     = SDL_GPU_SHADERFORMAT_SPIRV;
     fs.stage      = SDL_GPU_SHADERSTAGE_FRAGMENT;
-    // No samplers and no fragment uniforms: a woven model's colour arrives in its vertices.
+    // One sampler is the shared directional shadow depth map. Model colour still arrives in the
+    // vertices rather than from an invented texture.
+    fs.num_samplers         = 1;
     SDL_GPUShader* fragment = SDL_CreateGPUShader(device_, &fs);
     if (!vertex || !fragment) {
         error = std::format("model shader creation failed: {}", SDL_GetError());
@@ -650,12 +660,13 @@ bool Diorama::render(const Camera& camera, const Look& look, const Grade& grade,
 
     Uniforms u{};
     multiply_matrices(proj, view, u.view_proj);
-    // A high, slightly side-on key light: enough to separate top faces from walls.
-    u.light_dir[0]    = 0.40f;
-    u.light_dir[1]    = 0.80f;
-    u.light_dir[2]    = 0.45f;
+    const LightingFrame lighting =
+        make_lighting_frame(camera, static_cast<float>(width_) / static_cast<float>(height_));
+    std::copy_n(lighting.direction, 3, u.light_dir);
+    std::copy_n(lighting.shadow_view_projection, 16, u.shadow_view_proj);
     u.look[0]         = look.directional;
     u.look[1]         = look.fog;
+    u.look[2]         = look.cast_shadows;
     u.camera_right[0] = right[0];
     u.camera_right[1] = right[1];
     u.camera_right[2] = right[2];
@@ -664,6 +675,15 @@ bool Diorama::render(const Camera& camera, const Look& look, const Grade& grade,
     if (!cmd) {
         error = lost_reason_;
         return false;
+    }
+
+    if (look.cast_shadows > 0.0f) {
+        std::vector<ShadowCaster> shadow_casters;
+        shadow_casters.reserve(terrain_.size());
+        for (const TerrainGpu& chunk : terrain_) shadow_casters.push_back({chunk.vertices, chunk.vertex_count});
+        if (!shadow_map_.render(cmd, shadow_casters, model_buffer_, model_vertex_count_, u.shadow_view_proj, error)) {
+            return false;
+        }
     }
 
     SDL_GPUColorTargetInfo colour{};
@@ -684,8 +704,9 @@ bool Diorama::render(const Camera& camera, const Look& look, const Grade& grade,
     for (const TerrainGpu& chunk : terrain_) {
         SDL_GPUBufferBinding binding{chunk.vertices, 0};
         SDL_BindGPUVertexBuffers(pass, 0, &binding, 1);
-        SDL_GPUTextureSamplerBinding tb{chunk.atlas, sampler_};
-        SDL_BindGPUFragmentSamplers(pass, 0, &tb, 1);
+        SDL_GPUTextureSamplerBinding samplers[2] = {{chunk.atlas, sampler_},
+                                                    {shadow_map_.texture(), shadow_map_.sampler()}};
+        SDL_BindGPUFragmentSamplers(pass, 0, samplers, 2);
         PaletteBlock pb{};
         std::memcpy(pb.colour, chunk.palette.data(), sizeof(pb.colour));
         SDL_PushGPUFragmentUniformData(cmd, 0, &pb, sizeof(pb));
@@ -696,6 +717,8 @@ bool Diorama::render(const Camera& camera, const Look& look, const Grade& grade,
         SDL_BindGPUGraphicsPipeline(pass, model_pipeline_);
         SDL_GPUBufferBinding mb{model_buffer_, 0};
         SDL_BindGPUVertexBuffers(pass, 0, &mb, 1);
+        SDL_GPUTextureSamplerBinding shadow_binding{shadow_map_.texture(), shadow_map_.sampler()};
+        SDL_BindGPUFragmentSamplers(pass, 0, &shadow_binding, 1);
         SDL_PushGPUVertexUniformData(cmd, 0, &u, sizeof(u));
         SDL_DrawGPUPrimitives(pass, model_vertex_count_, 1, 0, 0);
     }

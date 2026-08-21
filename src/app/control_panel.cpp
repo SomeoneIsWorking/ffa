@@ -79,6 +79,7 @@ bool ControlPanel::open(SDL_Window* window, SDL_Renderer* renderer, const std::f
     constructor.Bind("directional", &state.look.directional);
     constructor.Bind("fog", &state.look.fog);
     constructor.Bind("contact_shadows", &state.look.contact_shadows);
+    constructor.Bind("cast_shadows", &state.look.cast_shadows);
     constructor.Bind("grade_enabled", &state.grade.enabled);
     constructor.Bind("focus_centre", &state.grade.focus_centre);
     constructor.Bind("focus_half", &state.grade.focus_half);

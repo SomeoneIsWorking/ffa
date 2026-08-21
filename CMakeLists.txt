@@ -86,6 +86,8 @@ foreach(pair "diorama.vert:vertex:kDioramaVertSpv:diorama_vert.h"
              "sprite.frag:fragment:kSpriteFragSpv:sprite_frag.h"
              "model.vert:vertex:kModelVertSpv:model_vert.h"
              "model.frag:fragment:kModelFragSpv:model_frag.h"
+             "shadow.vert:vertex:kShadowVertSpv:shadow_vert.h"
+             "shadow.frag:fragment:kShadowFragSpv:shadow_frag.h"
              "post.vert:vertex:kPostVertSpv:post_vert.h"
              "post.frag:fragment:kPostFragSpv:post_frag.h")
     string(REPLACE ":" ";" parts ${pair})
@@ -96,10 +98,12 @@ foreach(pair "diorama.vert:vertex:kDioramaVertSpv:diorama_vert.h"
     add_custom_command(
         OUTPUT ${SHADER_DIR}/${hdr}
         COMMAND ${GLSLC_EXE} -fshader-stage=${stage}
+                -I ${CMAKE_CURRENT_SOURCE_DIR}/src/render/shaders
                 ${CMAKE_CURRENT_SOURCE_DIR}/src/render/shaders/${src} -o ${SHADER_DIR}/${src}.spv
         COMMAND ${CMAKE_COMMAND} -DIN=${SHADER_DIR}/${src}.spv -DOUT=${SHADER_DIR}/${hdr}
                 -DSYMBOL=${sym} -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/BinToHeader.cmake
         DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/src/render/shaders/${src}
+                ${CMAKE_CURRENT_SOURCE_DIR}/src/render/shaders/shadow_sample.glsl
                 ${CMAKE_CURRENT_SOURCE_DIR}/cmake/BinToHeader.cmake
         COMMENT "Compiling ${src} to SPIR-V"
         VERBATIM)
@@ -126,7 +130,9 @@ add_library(ffa_render STATIC
     src/render/camera_view.cpp
     src/render/diorama.cpp
     src/render/camera_rig.cpp
+    src/render/lighting.cpp
     src/render/projection.cpp
+    src/render/shadow_map.cpp
 )
 target_include_directories(ffa_render PUBLIC src ${SHADER_DIR})
 # ffa_game for the camera rig: it turns the game's own facing byte into a camera yaw, and reading
@@ -229,7 +235,9 @@ add_test(NAME tidy_room_props
 add_test(NAME tidy_camera_view
          COMMAND ${CLANG_TIDY_EXE} -p ${CMAKE_BINARY_DIR}
                  ${CMAKE_CURRENT_SOURCE_DIR}/src/render/camera_view.cpp
-                 ${CMAKE_CURRENT_SOURCE_DIR}/src/render/projection.cpp)
+                 ${CMAKE_CURRENT_SOURCE_DIR}/src/render/lighting.cpp
+                 ${CMAKE_CURRENT_SOURCE_DIR}/src/render/projection.cpp
+                 ${CMAKE_CURRENT_SOURCE_DIR}/src/render/shadow_map.cpp)
 add_test(NAME tidy_diorama
          COMMAND ${CLANG_TIDY_EXE} -p ${CMAKE_BINARY_DIR}
                  ${CMAKE_CURRENT_SOURCE_DIR}/src/render/diorama.cpp
@@ -252,7 +260,8 @@ set(FORMATTED_SOURCES
     src/app/window.cpp src/app/window.h
     src/gb/machine.h src/hooks/overrides.h src/main.cpp src/render/camera_rig.cpp
     src/render/camera_rig.h src/render/camera_view.cpp src/render/camera_view.h
-    src/render/diorama.cpp src/render/diorama.h src/render/projection.cpp src/render/projection.h
+    src/render/diorama.cpp src/render/diorama.h src/render/lighting.cpp src/render/lighting.h
+    src/render/projection.cpp src/render/projection.h src/render/shadow_map.cpp src/render/shadow_map.h
     src/world/diorama_mesh.cpp src/world/diorama_mesh.h src/world/metatile_shapes.cpp
     src/world/metatile_shapes.h src/world/room_scene_geometry.cpp src/world/room_scene_geometry.h
     src/world/room_prop_geometry.cpp src/world/room_prop_geometry.h

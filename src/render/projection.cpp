@@ -55,4 +55,13 @@ void make_perspective_matrix(float fov_degrees, float aspect, float near_plane, 
     out[14] = (near_plane * far_plane) / (near_plane - far_plane);
 }
 
+void make_orthographic_matrix(float half_width, float half_height, float near_plane, float far_plane, float out[16]) {
+    std::memset(out, 0, sizeof(float) * 16);
+    out[0]  = 1.0f / half_width;
+    out[5]  = 1.0f / half_height;
+    out[10] = 1.0f / (near_plane - far_plane);
+    out[14] = near_plane / (near_plane - far_plane);
+    out[15] = 1.0f;
+}
+
 } // namespace ffa::render

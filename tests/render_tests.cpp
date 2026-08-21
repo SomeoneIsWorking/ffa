@@ -13,6 +13,7 @@
 #include "game/state.h"
 #include "render/camera_rig.h"
 #include "render/diorama.h"
+#include "render/lighting.h"
 
 namespace {
 int g_checks = 0, g_failures = 0;
@@ -236,6 +237,24 @@ int main() {
     CameraMode parsed = CameraMode::kRoom;
     check(parse_camera_mode("follow", parsed) && parsed == CameraMode::kFollow, "a mode name parses");
     check(!parse_camera_mode("overhead", parsed), "an unknown mode name is REFUSED, not defaulted");
+
+    // The shipping light and shadow camera are one frame, so visible face shading and cast-shadow
+    // direction cannot drift into two contradictory suns.
+    {
+        const Look look;
+        check(look.directional > 0.0f && look.cast_shadows > 0.0f && look.contact_shadows,
+              "the shipping view enables face light, cast shadows, and character grounding");
+        Camera camera;
+        const LightingFrame light = make_lighting_frame(camera, 16.0f / 9.0f);
+        const float length =
+            std::sqrt(light.direction[0] * light.direction[0] + light.direction[1] * light.direction[1] +
+                      light.direction[2] * light.direction[2]);
+        check(near(length, 1.0f) && light.direction[1] > 0.5f,
+              "the shared directional light is normalized and comes from above");
+        bool finite_matrix = true;
+        for (float value : light.shadow_view_projection) finite_matrix = finite_matrix && std::isfinite(value);
+        check(finite_matrix, "the shadow view-projection is finite for the shipping camera");
+    }
 
     // ── the device-loss latch, against BOTH classes ───────────────────────────────────────────
     //

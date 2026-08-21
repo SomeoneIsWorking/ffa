@@ -23,8 +23,9 @@ python3 tools/re_frontier.py next        # the RE step that is actually ready
 OS window/event presentation, `render/camera_rig` turns game state into a pose,
 `render/camera_view` resolves that pose into one shared basis, `app/rom_room_scene` reconstructs a
 static room's art, `app/connected_world` owns the bounded map-space streaming set, and
-`render/diorama` owns GPU resources and passes. Keep these as peers; do not move camera policy,
-world assembly, or UI state into the GPU renderer or the host entry point.
+`render/lighting` owns the one light direction/projection, `render/shadow_map` owns its depth pass,
+and `render/diorama` composes GPU resources and passes. Keep these as peers; do not move camera
+policy, world assembly, lighting policy, or UI state into the GPU renderer or the host entry point.
 
 **The disassembly is the address ground truth, and the gate proves it applies.** Run
 `scripts/build-rom.sh` before trusting any address, symbol or offset. It must print

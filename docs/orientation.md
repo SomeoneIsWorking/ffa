@@ -66,7 +66,7 @@ Two things follow from this shape and are worth holding onto:
 | What the camera follows and how it moves | `src/render/camera_rig.{h,cpp}` |
 | Which adjoining rooms are resident | `src/app/connected_world.{h,cpp}` — active live room plus ROM-backed neighbors, all in map coordinates |
 | Reconstruct a non-active room's art and DX palette | `src/app/rom_room_scene.{h,cpp}` — shared by live streaming and `--rom-room` |
-| How a pose becomes a picture (lighting, post) | `src/render/diorama.{h,cpp}`, `src/render/shaders/` |
+| How a pose becomes a picture | `src/render/diorama.{h,cpp}` composes passes; `src/render/projection`, `lighting`, and `shadow_map` own their math/resources; `src/render/shaders/` owns surface evaluation |
 | What state the port can see | `src/game/state.{h,cpp}` — add the symbol to `bind()`, it is fatal if missing |
 | ROM-side tables (maps, metatiles, collision) | `src/world/rom_data.cpp` (C++) and `tools/extract/ffa_rom.py` (Python, the verified pipeline) |
 | Guest machine, save states, the hook plumbing | `src/gb/machine.cpp` (SameBoy is a submodule and is **unmodified**) |
