@@ -88,6 +88,10 @@ bool Window::open(const std::string& title, const WindowOptions& opts, std::stri
     return true;
 }
 
+bool Window::output_size(int& width, int& height) const {
+    return renderer_ && SDL_GetRenderOutputSize(renderer_, &width, &height);
+}
+
 ButtonMask Window::poll_keyboard() const {
     const bool* keys = SDL_GetKeyboardState(nullptr);
     ButtonMask mask  = 0;

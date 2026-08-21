@@ -266,14 +266,16 @@ bool parse_shape_line(const std::string& raw, int line_no, int& map, int& metati
         else if (key == "depth") target = &spec.depth;
         else if (key == "offset-x") target = &spec.offset_x;
         else if (key == "offset-z") target = &spec.offset_z;
+        else if (key == "size-x") target = &spec.model_width;
+        else if (key == "size-z") target = &spec.model_depth;
         else if (key == "return-to") {
             target            = &spec.return_depth;
             return_depth_seen = true;
         }
         if (!target) {
-            error = std::format("line {}: unknown key '{}' — want h, lift, level, depth, offset-x, offset-z, face, "
-                                "edge, edge-art, return, return-to, group, art, ground, model, floor, top, paint "
-                                "or surface",
+            error = std::format("line {}: unknown key '{}' — want h, lift, level, depth, offset-x, offset-z, "
+                                "size-x, size-z, face, edge, edge-art, return, return-to, group, art, ground, "
+                                "model, floor, top, paint or surface",
                                 line_no, key);
             return false;
         }
@@ -289,6 +291,10 @@ bool parse_shape_line(const std::string& raw, int line_no, int& map, int& metati
     }
     if (spec.level < 0.0f) {
         error = std::format("line {}: level={} is negative", line_no, spec.level);
+        return false;
+    }
+    if (spec.model_width < 0.0f || spec.model_depth < 0.0f) {
+        error = std::format("line {}: size-x/size-z cannot be negative — 0 preserves the model's native size", line_no);
         return false;
     }
     if (spec.depth < 0.0f || spec.depth > 1.0f) {
@@ -319,8 +325,9 @@ bool parse_shape_line(const std::string& raw, int line_no, int& map, int& metati
         error = std::format("line {}: top= only paints upward faces of a model using paint=front", line_no);
         return false;
     }
-    if ((spec.offset_x != 0.0f || spec.offset_z != 0.0f) && spec.shape != Shape::kModel) {
-        error = std::format("line {}: offset-x/offset-z only place a model", line_no);
+    if ((spec.offset_x != 0.0f || spec.offset_z != 0.0f || spec.model_width != 0.0f || spec.model_depth != 0.0f) &&
+        spec.shape != Shape::kModel) {
+        error = std::format("line {}: offset-x/offset-z/size-x/size-z only place a model", line_no);
         return false;
     }
     if (spec.shape == Shape::kModel && spec.model.empty()) {

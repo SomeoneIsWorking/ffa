@@ -74,6 +74,12 @@ struct ShapeSpec {
     float offset_x = 0.0f;
     float offset_z = 0.0f;
 
+    // Explicit displayed footprint for a model, in room cells. Zero preserves the .vox file's
+    // native 16-voxels-per-cell size. These are authored placement dimensions, useful when a
+    // deliberately chunky voxel interpretation must match a measured source silhouette.
+    float model_width = 0.0f;
+    float model_depth = 0.0f;
+
     // Additional vertical faces on explicitly named cell edges. These are never inferred from a
     // height difference; a room scene must name each one needed to close a hand-authored terrace.
     enum Edge : std::uint8_t { kNoEdge = 0, kEastEdge = 1, kWestEdge = 2 };

@@ -167,6 +167,11 @@ int main() {
         check(spec.facing == Facing::kXPlus, "face=x+ is read");
         check(spec.group == "rock", "the group is read");
         check(spec.note == "boulder", "the authoring note is kept, not discarded");
+        check(parse_shape_line("00 $37 model model=conifer size-x=1 size-z=1 h=1.5", 2, map, mt, spec, error) &&
+                  spec.model_width == 1.0f && spec.model_depth == 1.0f && spec.height == 1.5f,
+              "a model's exact displayed footprint and height are authored explicitly");
+        check(!parse_shape_line("00 $37 upright size-x=1", 2, map, mt, spec, error),
+              "a model footprint on a non-model placement is rejected");
         check(parse_shape_line("00 $51 upright face=z+ edge=east edge-art=$51 level=1", 2, map, mt, spec, error) &&
                   spec.facing == Facing::kZPlus && spec.level == 1.0f && spec.edge_metatile == 0x51 &&
                   (spec.extra_edges & ShapeSpec::kEastEdge) != 0,

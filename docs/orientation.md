@@ -46,9 +46,10 @@ Two things follow from this shape and are worth holding onto:
 
 - **The renderer never reads the framebuffer.** It reads *semantic* state (a room, a metatile index,
   an entity slot) plus VRAM as artwork. That is why a 3D diorama is possible at all.
-- **The whole scene is rebuilt from the machine every frame** — mesh, atlases, palettes, sprites.
-  Nothing is cached across frames, so anything you want to depend on live state (camera, lighting,
-  a per-frame decision) can simply read the snapshot. There is no invalidation problem to solve.
+- **The live snapshot is sampled every frame, but static room geometry is retained.**
+  `app::LiveGeometryCache` keys the immutable mesh by the exact room tiles, live cell art, BG atlas,
+  palette and baked AO. A change to any of those rebuilds and re-uploads it; camera and sprites stay
+  dynamic. This boundary prevents a 100,000-vertex authored room from being recreated every frame.
 
 ## Where things live
 
@@ -76,7 +77,8 @@ are EVIDENCE rather than plumbing have moved to `src/probe/`, and asset loading 
 `src/app/scene_assets` (it was duplicated verbatim between the headless and windowed paths). What
 remains in `main.cpp`: `parse_args()`, `build_scene()` — still the seam — `report_tuning()`
 (`--tune`), the headless `--diorama` block, and at the very end the live loop, where
-`win.set_alt_view(...)` takes a lambda that rebuilds the scene and renders it each frame.
+`win.set_alt_view(...)` takes a lambda that refreshes live inputs, reuses or rebuilds the room mesh,
+and renders each frame.
 
 **`src/probe/` is read-only, and that is the rule of the directory.** Everything in it observes:
 `trace_points` reads registers in SameBoy's execution callback, which fires *after* the opcode's
@@ -150,6 +152,9 @@ object. `model` draws a hand-authored `.vox`, one model voxel per 1/16 of a cell
 pixel-extrusion placement, no colour-index height mask, and no runtime path that derives geometry
 from source artwork. `paint=tile`, `paint=front` and `paint=game` can colour authored geometry but
 cannot create it. A facade model may name `top=$NN` separately (cliff face versus grass cap), and
+an exact room placement may give it an explicit `size-x`/`size-z` display footprint without adding
+or removing any model voxel. AoM geometry may be measured as a proportion reference, but no AoM
+mesh, texture or generated conversion is a runtime input.
 `offset-x`/`offset-z` moves an explicitly named model rather than inferring support from neighbours.
 An exact `flat floor=$NN` placement replaces that cell's complete picture with live room-floor art;
 it exists for baked top-down decoration, such as a shadow, that becomes wrong once its object is 3D.

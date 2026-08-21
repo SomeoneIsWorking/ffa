@@ -48,6 +48,11 @@ class Window {
 
     bool open(const std::string& title, const WindowOptions& opts, std::string& error);
 
+    // Physical pixels the window will actually present. The diorama's offscreen target must match
+    // this instead of rendering a fixed oversized image and synchronously reading back pixels the
+    // window immediately discards while scaling down.
+    bool output_size(int& width, int& height) const;
+
     // Called after every emulated frame. This is how a human playing can feed the same data
     // collection a headless run does — a person finds a room's exit in seconds where an automated
     // sweep can comb an interior for 60,000 frames and never leave it.

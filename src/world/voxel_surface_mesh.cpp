@@ -33,7 +33,8 @@ void push_coloured_face(std::vector<ModelVertex>& out, const float points[4][3],
 }
 
 struct Bounds {
-    float voxel;
+    float voxel_x;
+    float voxel_z;
     float scale_y;
     float origin_x;
     float origin_z;
@@ -41,12 +42,14 @@ struct Bounds {
 
 Bounds bounds_for(const VoxModel& model, float x, float z, int footprint_width, int footprint_height,
                   const ShapeSpec& spec) {
-    constexpr float kVoxel = 1.0f / kVoxelsPerCell;
+    const float width = spec.model_width > 0.0f ? spec.model_width : model.cells_x();
+    const float depth = spec.model_depth > 0.0f ? spec.model_depth : model.cells_z();
     return {
-        .voxel    = kVoxel,
+        .voxel_x  = width / model.size_x,
+        .voxel_z  = depth / model.size_y,
         .scale_y  = spec.height > 0.0f ? spec.height / model.cells_y() : 1.0f,
-        .origin_x = x + (static_cast<float>(footprint_width) - model.cells_x()) * 0.5f + spec.offset_x,
-        .origin_z = z + (static_cast<float>(footprint_height) - model.cells_z()) * 0.5f + spec.offset_z,
+        .origin_x = x + (static_cast<float>(footprint_width) - width) * 0.5f + spec.offset_x,
+        .origin_z = z + (static_cast<float>(footprint_height) - depth) * 0.5f + spec.offset_z,
     };
 }
 
@@ -60,19 +63,22 @@ int emit_textured_vox_model(std::vector<Vertex>& out, const VoxModel& model, flo
     int faces                = 0;
     for (const auto& voxel : model.voxels) {
         ModelTexel side;
-        const int paint_x = pixel_x_offset + voxel.x;
-        const int paint_z = pixel_z_offset + (model.size_y - 1 - voxel.y);
+        const int paint_x =
+            pixel_x_offset + static_cast<int>(std::floor((voxel.x + 0.5f) * bounds.voxel_x * kVoxelsPerCell));
+        const int paint_z =
+            pixel_z_offset +
+            static_cast<int>(std::floor((model.size_y - 0.5f - voxel.y) * bounds.voxel_z * kVoxelsPerCell));
         if (!painter(paint_x, paint_z, voxel.z, ModelPaintSurface::kFront, side)) {
             ++unpainted;
             continue;
         }
 
-        const float wx = bounds.origin_x + voxel.x * bounds.voxel;
-        const float wy = spec.lift + voxel.z * bounds.voxel * bounds.scale_y;
-        const float wz = bounds.origin_z + (model.size_y - 1 - voxel.y) * bounds.voxel;
-        const float ex = wx + bounds.voxel;
-        const float ey = wy + bounds.voxel * bounds.scale_y;
-        const float ez = wz + bounds.voxel;
+        const float wx = bounds.origin_x + voxel.x * bounds.voxel_x;
+        const float wy = spec.lift + voxel.z / static_cast<float>(kVoxelsPerCell) * bounds.scale_y;
+        const float wz = bounds.origin_z + (model.size_y - 1 - voxel.y) * bounds.voxel_z;
+        const float ex = wx + bounds.voxel_x;
+        const float ey = wy + bounds.scale_y / kVoxelsPerCell;
+        const float ez = wz + bounds.voxel_z;
 
         if (!model.solid(voxel.x, voxel.y, voxel.z + 1)) {
             const float points[4][3] = {{wx, ey, wz}, {wx, ey, ez}, {ex, ey, ez}, {ex, ey, wz}};
@@ -152,12 +158,12 @@ int emit_coloured_vox_model(std::vector<ModelVertex>& out, const VoxModel& model
         }
         if ((rgba >> 24) == 0) continue;
 
-        const float wx = bounds.origin_x + voxel.x * bounds.voxel;
-        const float wy = spec.lift + voxel.z * bounds.voxel * bounds.scale_y;
-        const float wz = bounds.origin_z + (model.size_y - 1 - voxel.y) * bounds.voxel;
-        const float ex = wx + bounds.voxel;
-        const float ey = wy + bounds.voxel * bounds.scale_y;
-        const float ez = wz + bounds.voxel;
+        const float wx = bounds.origin_x + voxel.x * bounds.voxel_x;
+        const float wy = spec.lift + voxel.z / static_cast<float>(kVoxelsPerCell) * bounds.scale_y;
+        const float wz = bounds.origin_z + (model.size_y - 1 - voxel.y) * bounds.voxel_z;
+        const float ex = wx + bounds.voxel_x;
+        const float ey = wy + bounds.scale_y / kVoxelsPerCell;
+        const float ez = wz + bounds.voxel_z;
 
         if (!model.solid(voxel.x, voxel.y, voxel.z + 1)) {
             const float points[4][3] = {{wx, ey, wz}, {wx, ey, ez}, {ex, ey, ez}, {ex, ey, wz}};

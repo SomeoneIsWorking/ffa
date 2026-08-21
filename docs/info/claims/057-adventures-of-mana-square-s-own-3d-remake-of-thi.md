@@ -45,4 +45,12 @@ AoM is a REMAKE, not a decompilation: Square re-authored the art and was free to
 
 The user explicitly allowed reading the remake's world geometry; the claim's 'standing user constraint' forbidding geometry reference was invented. More importantly, the claimed AoM validation of cliff.vxt is contradicted by the actual render: cliff.vxt was a 13-15-voxel slab that turned cliff faces and the castle into blocks, and it has been removed. AoM remains a non-shipping reference; no copyrighted assets are committed.
 
+## Current direction 2026-08-21
+
+The user now wants AoM world geometry used strictly as a reference while the FFA geometry remains
+manually authored. Stable mesh bounds and proportions may be measured to make the result match;
+AoM vertices, textures and generated runtime geometry must not enter this port. C057 remains
+falsified because its original claim said geometry could not even be measured and incorrectly
+presented that as the standing instruction at the time.
+
 > Anything that cited this claim as proof must be re-checked. Grep the repo for it.

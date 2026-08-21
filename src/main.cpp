@@ -14,6 +14,7 @@
 #include <format>
 #include <fstream>
 #include <map>
+#include <memory>
 #include <optional>
 #include <print>
 #include <set>
@@ -25,6 +26,7 @@
 
 #include "app/control_state.h"
 #include "app/input_log.h"
+#include "app/live_geometry_cache.h"
 #include "app/live_palette.h"
 #include "app/live_tile_atlas.h"
 #include "app/scene_assets.h"
@@ -751,7 +753,8 @@ void apply_autopilot(ffa::gb::Machine& m, bool enabled, int frame) {
 // the live CGB palettes, characters from OAM + VRAM. Shared by the headless --diorama dump and the
 // live window so the two cannot drift apart.
 struct Scene {
-    ffa::world::RoomMesh mesh;
+    std::shared_ptr<const ffa::world::RoomMesh> mesh;
+    bool geometry_changed = true;
     ffa::world::SpriteBatch sprites;
     std::vector<std::uint8_t> atlas;      // OBJ tiles as colour INDICES 0-3, both VRAM banks
     std::vector<std::uint8_t> tile_atlas; // BG tiles as colour INDICES 0-3, both VRAM banks
@@ -861,7 +864,7 @@ void report_tuning(const ffa::game::Snapshot& snap, const ffa::world::RomData& w
 Scene build_scene(const ffa::gb::Machine& machine, const ffa::game::Snapshot& snap,
                   const ffa::world::RomData& world_rom, const ffa::world::RoomSceneLibrary& rooms,
                   const ffa::world::VoxLibrary& models, const ffa::render::Look& look, bool hide_player = false,
-                  bool dx_colours = true) {
+                  bool dx_colours = true, ffa::app::LiveGeometryCache* geometry_cache = nullptr) {
     Scene s;
     s.room = snap.room;
 
@@ -922,10 +925,17 @@ Scene build_scene(const ffa::gb::Machine& machine, const ffa::game::Snapshot& sn
     s.tile_atlas = std::move(atlases.background);
     s.atlas      = std::move(atlases.objects);
 
-    const auto* room_scene = rooms.find(snap.room.map, snap.room.x, snap.room.y);
-    s.mesh = ffa::world::build_room_mesh(snap.room.tiles, world_rom.metatiles(snap.room.map), art, nullptr,
-                                         snap.room.map, s.tile_atlas, look.ambient_occlusion,
-                                         models.empty() ? nullptr : &models, s.palette_rgb, room_scene);
+    s.mesh = geometry_cache ? geometry_cache->find(s.room, art, s.tile_atlas, s.palette_rgb, look.ambient_occlusion)
+                            : nullptr;
+    s.geometry_changed = !s.mesh;
+    if (!s.mesh) {
+        const auto* room_scene = rooms.find(snap.room.map, snap.room.x, snap.room.y);
+        s.mesh                 = std::make_shared<ffa::world::RoomMesh>(ffa::world::build_room_mesh(
+            snap.room.tiles, world_rom.metatiles(snap.room.map), art, nullptr, snap.room.map, s.tile_atlas,
+            look.ambient_occlusion, models.empty() ? nullptr : &models, s.palette_rgb, room_scene));
+        if (geometry_cache)
+            geometry_cache->store(s.mesh, s.room, art, s.tile_atlas, s.palette_rgb, look.ambient_occlusion);
+    }
 
     // The player, for the camera. The entity table says WHERE the player is; the sprite builder
     // turns that into the anchor its own billboard stands on, so the camera and the character agree
@@ -940,7 +950,7 @@ Scene build_scene(const ffa::gb::Machine& machine, const ffa::game::Snapshot& sn
                                        entity.slot == ffa::game::kPlayerSlot && hide_player});
     }
     s.sprites = ffa::world::build_sprite_batch(machine.oam(), (machine.peek(0xFF40) & 0x04) != 0, look.contact_shadows,
-                                               character_locations, &s.mesh);
+                                               character_locations, s.mesh.get());
     s.rig.have_player  = s.sprites.player_found;
     s.rig.player_x     = s.sprites.player_x;
     s.rig.player_z     = s.sprites.player_z;
@@ -1057,9 +1067,9 @@ Scene build_scene_from_rom(const ffa::world::RomData& world_rom, std::span<const
 
     s.rig.room_key         = ffa::render::room_key(s.room.map, s.room.x, s.room.y);
     const auto* room_scene = rooms.find(s.room.map, s.room.x, s.room.y);
-    s.mesh = ffa::world::build_room_mesh(s.room.tiles, metatiles, s.art, nullptr, s.room.map, s.tile_atlas,
-                                         look.ambient_occlusion, models.empty() ? nullptr : &models, s.palette_rgb,
-                                         room_scene);
+    s.mesh                 = std::make_shared<ffa::world::RoomMesh>(ffa::world::build_room_mesh(
+        s.room.tiles, metatiles, s.art, nullptr, s.room.map, s.tile_atlas, look.ambient_occlusion,
+        models.empty() ? nullptr : &models, s.palette_rgb, room_scene));
     lucent::info("render", "room built from the ROM: map ${:02x} ({},{}), {}", map, rx, ry,
                  colour ? "DX colour from bank $10/$12" : "DMG shades (no DX image)");
     return s;
@@ -1768,7 +1778,7 @@ int main(int argc, char** argv) {
             if (opts.use_dx && roms.dx) image = roms.dx->data;
             scene = build_scene_from_rom(world_rom, image, opts.rom_room_map, opts.rom_room_x, opts.rom_room_y, rooms,
                                          models, opts.look, err);
-            if (scene.mesh.vertices.empty()) {
+            if (!scene.mesh || scene.mesh->vertices.empty()) {
                 lucent::error("render", "--rom-room: {}", err.empty() ? "no geometry built" : err);
                 return 1;
             }
@@ -1789,11 +1799,11 @@ int main(int argc, char** argv) {
             subject.room.map = static_cast<std::uint8_t>(opts.rom_room_map);
             subject.room.x   = static_cast<std::uint8_t>(opts.rom_room_x);
             subject.room.y   = static_cast<std::uint8_t>(opts.rom_room_y);
-            for (std::size_t i = 0; i < subject.room.tiles.size() && i < scene.mesh.cells.size(); ++i) {
-                subject.room.tiles[i] = scene.mesh.cells[i].metatile;
+            for (std::size_t i = 0; i < subject.room.tiles.size() && i < scene.mesh->cells.size(); ++i) {
+                subject.room.tiles[i] = scene.mesh->cells[i].metatile;
             }
         }
-        if (opts.tune) report_tuning(subject, world_rom, scene.mesh, scene);
+        if (opts.tune) report_tuning(subject, world_rom, *scene.mesh, scene);
         if (opts.diorama.empty()) return 0;
 
         ffa::render::Diorama diorama;
@@ -1802,9 +1812,9 @@ int main(int argc, char** argv) {
             lucent::error("render", "{}", err);
             return 1;
         }
-        diorama.set_mesh(scene.mesh, scene.tile_atlas, scene.palette_rgb);
+        diorama.set_mesh(*scene.mesh, scene.tile_atlas, scene.palette_rgb);
         diorama.set_sprites(scene.sprites, scene.atlas, scene.obj_palette_rgb);
-        diorama.set_models(scene.mesh);
+        diorama.set_models(*scene.mesh);
         // dt 0: a single frame has no previous pose to move from, so the rig snaps rather than
         // handing back something between two poses that were never both real.
         const ffa::render::Camera cam = rig.solve(scene.rig, 0.0f);
@@ -1828,9 +1838,9 @@ int main(int argc, char** argv) {
         lucent::info("render",
                      "diorama of map ${:02x} room ({},{}) -> {}  ({} of {} cells authored, {} "
                      "lying flat unauthored, {} standing object(s); {} sprite quads)",
-                     scene.room.map, scene.room.x, scene.room.y, opts.diorama.string(), scene.mesh.authored_cells,
-                     ffa::world::kRoomW * ffa::world::kRoomH, scene.mesh.unauthored_cells, scene.mesh.standing_objects,
-                     scene.sprites.quads);
+                     scene.room.map, scene.room.x, scene.room.y, opts.diorama.string(), scene.mesh->authored_cells,
+                     ffa::world::kRoomW * ffa::world::kRoomH, scene.mesh->unauthored_cells,
+                     scene.mesh->standing_objects, scene.sprites.quads);
     }
 
     if (!opts.dump_palettes.empty()) {
@@ -1945,12 +1955,11 @@ int main(int argc, char** argv) {
             SDL_Quit();
             return 1;
         }
-        // The diorama, rebuilt from the machine every frame and shown on TAB. Built only when the
-        // symbol table is present, since the room comes from WRAM by symbol.
+        // The diorama, refreshed from the machine every frame and shown on TAB. Static room
+        // geometry is retained until one of its authored inputs changes; characters stay live.
         ffa::render::Diorama live;
         ffa::game::StateView live_view;
-        // Hand-authoring is an edit-look-edit loop, so the table is re-read whenever the file
-        // changes: save the file and the next frame shows the new shapes without a restart.
+        // Hand-authored room scenes and models are loaded as one coherent asset set.
         ffa::app::SceneAssets scene_assets;
         std::string art_err;
         if (!scene_assets.load(roms.base.data, opts.argv0, art_err)) { lucent::error("render", "{}", art_err); }
@@ -1960,6 +1969,7 @@ int main(int argc, char** argv) {
         // The camera rig lives across frames: it smooths toward where it should be, and a pose
         // recomputed from scratch every frame could not.
         ffa::render::CameraRig rig;
+        ffa::app::LiveGeometryCache geometry_cache;
         rig.framing() = opts.framing;
         rig.set_mode(opts.camera_mode);
         ffa::app::ControlState controls;
@@ -1975,8 +1985,11 @@ int main(int argc, char** argv) {
         // world_rom is already loaded by SceneAssets above; re-loading it here would decode the
         // whole metatile set a second time and, worse, would let the two copies disagree.
         if (have_syms && live_view.bind(syms, err) && world_rom.loaded()) {
-            constexpr int kW = 1280, kH = 960;
-            if (live.init(nullptr, kW, kH, err)) {
+            int render_w = 0, render_h = 0;
+            if (!win.output_size(render_w, render_h) || render_w <= 0 || render_h <= 0) {
+                err = "SDL could not report a positive render output size";
+            }
+            if (err.empty() && live.init(nullptr, render_w, render_h, err)) {
                 live_ready            = true;
                 const fs::path ui_dir = fs::absolute(opts.argv0).parent_path() / "data" / "ui";
                 if (!win.enable_controls(controls, ui_dir, err)) {
@@ -2028,14 +2041,18 @@ int main(int argc, char** argv) {
                     // Woven models reload on the same loop: save the .vox in MagicaVoxel and the
                     // next frame shows it.
                     if (models.reload_if_changed(rooms.model_names())) {
+                        geometry_cache.clear();
                         lucent::info("render", "voxel models reloaded — {} resolved", models.resolved());
                     }
                     const Scene scene = build_scene(machine, snap, world_rom, rooms, models, controls.look,
-                                                    rig.mode() == ffa::render::CameraMode::kFirst, controls.dx_colours);
-                    if (scene.mesh.vertices.empty()) return {};
-                    live.set_mesh(scene.mesh, scene.tile_atlas, scene.palette_rgb);
+                                                    rig.mode() == ffa::render::CameraMode::kFirst, controls.dx_colours,
+                                                    &geometry_cache);
+                    if (!scene.mesh || scene.mesh->vertices.empty()) return {};
+                    if (scene.geometry_changed) {
+                        live.set_mesh(*scene.mesh, scene.tile_atlas, scene.palette_rgb);
+                        live.set_models(*scene.mesh);
+                    }
                     live.set_sprites(scene.sprites, scene.atlas, scene.obj_palette_rgb);
-                    live.set_models(scene.mesh);
                     std::string e;
                     if (!live.render(rig.solve(scene.rig, dt), controls.look, controls.grade, e)) {
                         // A failed render is NOT a dropped frame to shrug at when the device is

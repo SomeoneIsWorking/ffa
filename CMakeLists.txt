@@ -44,6 +44,7 @@ FetchContent_MakeAvailable(rmlui)
 find_package(SDL3 REQUIRED CONFIG)
 find_package(Python3 REQUIRED COMPONENTS Interpreter)
 find_program(CLANG_FORMAT_EXE clang-format REQUIRED)
+find_program(CLANG_TIDY_EXE clang-tidy REQUIRED)
 
 # ── core: ROM provisioning, hashing, patching ───────────────────────────────────────────────────
 add_library(ffa_core STATIC
@@ -150,6 +151,7 @@ target_link_libraries(ffa_hooks PUBLIC ffa_gb)
 add_library(ffa_app STATIC
     src/app/control_panel.cpp
     src/app/input_log.cpp
+    src/app/live_geometry_cache.cpp
     src/app/live_palette.cpp
     src/app/live_tile_atlas.cpp
     src/app/rml_renderer.cpp
@@ -209,6 +211,9 @@ add_test(NAME render COMMAND ffa_render_tests)
 add_executable(ffa_app_tests tests/app_tests.cpp)
 target_link_libraries(ffa_app_tests PRIVATE ffa_app)
 add_test(NAME app COMMAND ffa_app_tests)
+add_test(NAME tidy_live_geometry
+         COMMAND ${CLANG_TIDY_EXE} -p ${CMAKE_BINARY_DIR}
+                 ${CMAKE_CURRENT_SOURCE_DIR}/src/app/live_geometry_cache.cpp)
 
 # .vox is generated from a reviewable text plan.  Keep the committed binary from drifting after a
 # sculpt is edited; the weaver's --check path refuses a missing or non-identical output.
@@ -219,6 +224,7 @@ add_test(NAME woven_models
 
 set(FORMATTED_SOURCES
     src/app/control_panel.cpp src/app/control_panel.h src/app/control_state.h
+    src/app/live_geometry_cache.cpp src/app/live_geometry_cache.h
     src/app/live_palette.cpp src/app/live_palette.h
     src/app/live_tile_atlas.cpp src/app/live_tile_atlas.h
     src/app/rml_renderer.cpp src/app/rml_renderer.h src/app/window.cpp src/app/window.h

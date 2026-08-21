@@ -5,61 +5,63 @@
 # source pixels supply only their vertical surfaces through `paint=front`, while `$54` supplies
 # their stone caps. Each two-by-four-cell tower owns its complete four-row facade and projects one
 # cell beyond the keep, whose three-cell plan keeps its painted door on a vertical recessed wall.
+# The remake mesh is used only as a ruler: its wall top is 100/30 cells, tower merlons 110/30, and
+# tower projection about 3.5 cells. The geometry rendered here remains the named authored voxels.
 
 0,0 $41 model group=west_cliff model=castle_west_cliff paint=front top=$24 floor=$24
 1,0 $42 model group=west_cliff model=castle_west_cliff paint=front top=$24 floor=$24
-2,0 $09 model group=castle_left_tower model=castle_tower paint=front top=$54 floor=$24
-3,0 $0a model group=castle_left_tower model=castle_tower paint=front top=$54 floor=$24
-4,0 $55 model group=castle_keep model=castle_keep paint=front top=$54 floor=$24
-5,0 $55 model group=castle_keep model=castle_keep paint=front top=$54 floor=$24
-6,0 $55 model group=castle_keep model=castle_keep paint=front top=$54 floor=$24
-7,0 $09 model group=castle_right_tower model=castle_tower paint=front top=$54 floor=$24
-8,0 $0a model group=castle_right_tower model=castle_tower paint=front top=$54 floor=$24
+2,0 $09 model group=castle_left_tower model=castle_tower paint=front top=$54 floor=$24 h=3.67 size-z=3.5
+3,0 $0a model group=castle_left_tower model=castle_tower paint=front top=$54 floor=$24 h=3.67 size-z=3.5
+4,0 $55 model group=castle_keep model=castle_keep paint=front top=$54 floor=$24 h=3.33
+5,0 $55 model group=castle_keep model=castle_keep paint=front top=$54 floor=$24 h=3.33
+6,0 $55 model group=castle_keep model=castle_keep paint=front top=$54 floor=$24 h=3.33
+7,0 $09 model group=castle_right_tower model=castle_tower paint=front top=$54 floor=$24 h=3.67 size-z=3.5
+8,0 $0a model group=castle_right_tower model=castle_tower paint=front top=$54 floor=$24 h=3.67 size-z=3.5
 
 0,1 $41 model group=west_cliff model=castle_west_cliff paint=front top=$24 floor=$24
 1,1 $42 model group=west_cliff model=castle_west_cliff paint=front top=$24 floor=$24
-2,1 $09 model group=castle_left_tower model=castle_tower paint=front top=$54 floor=$24
-3,1 $0a model group=castle_left_tower model=castle_tower paint=front top=$54 floor=$24
-4,1 $55 model group=castle_keep model=castle_keep paint=front top=$54 floor=$24
-5,1 $55 model group=castle_keep model=castle_keep paint=front top=$54 floor=$24
-6,1 $55 model group=castle_keep model=castle_keep paint=front top=$54 floor=$24
-7,1 $09 model group=castle_right_tower model=castle_tower paint=front top=$54 floor=$24
-8,1 $0a model group=castle_right_tower model=castle_tower paint=front top=$54 floor=$24
+2,1 $09 model group=castle_left_tower model=castle_tower paint=front top=$54 floor=$24 h=3.67 size-z=3.5
+3,1 $0a model group=castle_left_tower model=castle_tower paint=front top=$54 floor=$24 h=3.67 size-z=3.5
+4,1 $55 model group=castle_keep model=castle_keep paint=front top=$54 floor=$24 h=3.33
+5,1 $55 model group=castle_keep model=castle_keep paint=front top=$54 floor=$24 h=3.33
+6,1 $55 model group=castle_keep model=castle_keep paint=front top=$54 floor=$24 h=3.33
+7,1 $09 model group=castle_right_tower model=castle_tower paint=front top=$54 floor=$24 h=3.67 size-z=3.5
+8,1 $0a model group=castle_right_tower model=castle_tower paint=front top=$54 floor=$24 h=3.67 size-z=3.5
 
 0,2 $51 model group=west_cliff model=castle_west_cliff paint=front top=$24 floor=$24
 1,2 $52 model group=west_cliff model=castle_west_cliff paint=front top=$24 floor=$24
-2,2 $09 model group=castle_left_tower model=castle_tower paint=front top=$54 floor=$24
-3,2 $0a model group=castle_left_tower model=castle_tower paint=front top=$54 floor=$24
-4,2 $54 model group=castle_keep model=castle_keep paint=front top=$54 floor=$24
-5,2 $2e model group=castle_keep model=castle_keep paint=front top=$54 floor=$24
-6,2 $54 model group=castle_keep model=castle_keep paint=front top=$54 floor=$24
-7,2 $09 model group=castle_right_tower model=castle_tower paint=front top=$54 floor=$24
-8,2 $0a model group=castle_right_tower model=castle_tower paint=front top=$54 floor=$24
+2,2 $09 model group=castle_left_tower model=castle_tower paint=front top=$54 floor=$24 h=3.67 size-z=3.5
+3,2 $0a model group=castle_left_tower model=castle_tower paint=front top=$54 floor=$24 h=3.67 size-z=3.5
+4,2 $54 model group=castle_keep model=castle_keep paint=front top=$54 floor=$24 h=3.33
+5,2 $2e model group=castle_keep model=castle_keep paint=front top=$54 floor=$24 h=3.33
+6,2 $54 model group=castle_keep model=castle_keep paint=front top=$54 floor=$24 h=3.33
+7,2 $09 model group=castle_right_tower model=castle_tower paint=front top=$54 floor=$24 h=3.67 size-z=3.5
+8,2 $0a model group=castle_right_tower model=castle_tower paint=front top=$54 floor=$24 h=3.67 size-z=3.5
 
 # The fourth facade row is the front half of each tower, not two loose objects on the courtyard.
-2,3 $19 model group=castle_left_tower model=castle_tower paint=front top=$54 floor=$24
-3,3 $1a model group=castle_left_tower model=castle_tower paint=front top=$54 floor=$24
-7,3 $19 model group=castle_right_tower model=castle_tower paint=front top=$54 floor=$24
-8,3 $1a model group=castle_right_tower model=castle_tower paint=front top=$54 floor=$24
+2,3 $19 model group=castle_left_tower model=castle_tower paint=front top=$54 floor=$24 h=3.67 size-z=3.5
+3,3 $1a model group=castle_left_tower model=castle_tower paint=front top=$54 floor=$24 h=3.67 size-z=3.5
+7,3 $19 model group=castle_right_tower model=castle_tower paint=front top=$54 floor=$24 h=3.67 size-z=3.5
+8,3 $1a model group=castle_right_tower model=castle_tower paint=front top=$54 floor=$24 h=3.67 size-z=3.5
 
-9,0 $37 model model=conifer paint=game floor=$24
-9,1 $37 model model=conifer paint=game floor=$24
-9,2 $37 model model=conifer paint=game floor=$24
-0,3 $37 model model=conifer paint=game floor=$24
-9,3 $37 model model=conifer paint=game floor=$24
-0,4 $37 model model=conifer paint=game floor=$24
-9,4 $37 model model=conifer paint=game floor=$24
-0,5 $37 model model=conifer paint=game floor=$24
-9,5 $37 model model=conifer paint=game floor=$24
-0,6 $37 model model=conifer paint=game floor=$24
-1,6 $37 model model=conifer paint=game floor=$24
-0,7 $37 model model=conifer paint=game floor=$24
-1,7 $37 model model=conifer paint=game floor=$24
-2,7 $37 model model=conifer paint=game floor=$24
-3,7 $37 model model=conifer paint=game floor=$24
-4,7 $37 model model=conifer paint=game floor=$24
-5,7 $37 model model=conifer paint=game floor=$24
-6,7 $37 model model=conifer paint=game floor=$24
-7,7 $37 model model=conifer paint=game floor=$24
-8,7 $37 model model=conifer paint=game floor=$24
-9,7 $37 model model=conifer paint=game floor=$24
+9,0 $37 model model=conifer paint=game floor=$24 size-x=1 size-z=1 h=1.5
+9,1 $37 model model=conifer paint=game floor=$24 size-x=1 size-z=1 h=1.5
+9,2 $37 model model=conifer paint=game floor=$24 size-x=1 size-z=1 h=1.5
+0,3 $37 model model=conifer paint=game floor=$24 size-x=1 size-z=1 h=1.5
+9,3 $37 model model=conifer paint=game floor=$24 size-x=1 size-z=1 h=1.5
+0,4 $37 model model=conifer paint=game floor=$24 size-x=1 size-z=1 h=1.5
+9,4 $37 model model=conifer paint=game floor=$24 size-x=1 size-z=1 h=1.5
+0,5 $37 model model=conifer paint=game floor=$24 size-x=1 size-z=1 h=1.5
+9,5 $37 model model=conifer paint=game floor=$24 size-x=1 size-z=1 h=1.5
+0,6 $37 model model=conifer paint=game floor=$24 size-x=1 size-z=1 h=1.5
+1,6 $37 model model=conifer paint=game floor=$24 size-x=1 size-z=1 h=1.5
+0,7 $37 model model=conifer paint=game floor=$24 size-x=1 size-z=1 h=1.5
+1,7 $37 model model=conifer paint=game floor=$24 size-x=1 size-z=1 h=1.5
+2,7 $37 model model=conifer paint=game floor=$24 size-x=1 size-z=1 h=1.5
+3,7 $37 model model=conifer paint=game floor=$24 size-x=1 size-z=1 h=1.5
+4,7 $37 model model=conifer paint=game floor=$24 size-x=1 size-z=1 h=1.5
+5,7 $37 model model=conifer paint=game floor=$24 size-x=1 size-z=1 h=1.5
+6,7 $37 model model=conifer paint=game floor=$24 size-x=1 size-z=1 h=1.5
+7,7 $37 model model=conifer paint=game floor=$24 size-x=1 size-z=1 h=1.5
+8,7 $37 model model=conifer paint=game floor=$24 size-x=1 size-z=1 h=1.5
+9,7 $37 model model=conifer paint=game floor=$24 size-x=1 size-z=1 h=1.5

@@ -207,11 +207,15 @@ RoomMesh build_room_mesh(std::span<const std::uint8_t> room_tiles, std::span<con
         if (!spec.walk_surface) return;
         constexpr float kV  = 1.0f / kVoxelsPerCell;
         const float scale_y = spec.height > 0.0f ? spec.height / m.cells_y() : 1.0f;
-        const float ox      = x0 + (static_cast<float>(cells_w) - m.cells_x()) * 0.5f + spec.offset_x;
-        const float oz      = z0 + (static_cast<float>(cells_h) - m.cells_z()) * 0.5f + spec.offset_z;
+        const float width   = spec.model_width > 0.0f ? spec.model_width : m.cells_x();
+        const float depth   = spec.model_depth > 0.0f ? spec.model_depth : m.cells_z();
+        const float voxel_x = width / m.size_x;
+        const float voxel_z = depth / m.size_y;
+        const float ox      = x0 + (static_cast<float>(cells_w) - width) * 0.5f + spec.offset_x;
+        const float oz      = z0 + (static_cast<float>(cells_h) - depth) * 0.5f + spec.offset_z;
         for (const auto& v : m.voxels) {
-            const int px = static_cast<int>(std::floor((ox + v.x * kV) * kVoxelsPerCell));
-            const int pz = static_cast<int>(std::floor((oz + (m.size_y - 1 - v.y) * kV) * kVoxelsPerCell));
+            const int px = static_cast<int>(std::floor((ox + v.x * voxel_x) * kVoxelsPerCell));
+            const int pz = static_cast<int>(std::floor((oz + (m.size_y - 1 - v.y) * voxel_z) * kVoxelsPerCell));
             if (px < 0 || pz < 0 || px >= RoomMesh::kSurfaceW || pz >= RoomMesh::kSurfaceH) continue;
             const float top = spec.lift + (v.z + 1) * kV * scale_y;
             float& at       = mesh.walk_surface[static_cast<std::size_t>(pz) * RoomMesh::kSurfaceW + px];
@@ -822,10 +826,10 @@ SpriteBatch build_sprite_batch(std::span<const std::uint8_t> oam, bool tall, boo
     batch.shadow_vertices = static_cast<int>(shadows.size());
 
     if (batch.oam_entries_seen == 0) {
-        lucent::warn("world", "no visible OAM entries — the scene will have NO characters in it");
+        lucent::debug("render", "no visible OAM entries — the scene will have NO characters in it");
     } else {
-        lucent::info("world", "sprites: {} quads from {} visible OAM entries, grouped into {} character(s)",
-                     batch.quads, batch.oam_entries_seen, batch.characters);
+        lucent::debug("render", "sprites: {} quads from {} visible OAM entries, grouped into {} character(s)",
+                      batch.quads, batch.oam_entries_seen, batch.characters);
         if (player_group >= 0) {
             if (batch.player_found)
                 lucent::debug("render", "  player is the character at ({:.2f}, {:.2f}), matched {} px{}",

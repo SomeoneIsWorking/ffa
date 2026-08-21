@@ -91,3 +91,10 @@ the user rather than being quietly resolved.
 
 ### Note (2026-08-20)
 2026-08-20 correction: C057 was falsified. The user explicitly allowed reading AoM world geometry, so the statement that 'reference only, never geometry' was a user constraint was invented. The repo still must not commit copyrighted AoM assets. The pitched-roof observation remains an observation, not validation of any authored model.
+
+### Note (2026-08-21)
+
+The user changed the direction again: AoM world geometry is now reference-only. Measuring stable
+bounds and proportions is wanted so the manual FFA voxels match, but importing meshes, generating a
+runtime geometry cache from AoM, or adding an AoM runtime dependency is not. This supersedes the
+2026-08-20 implementation permission without making the older historical correction false.

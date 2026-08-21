@@ -11,6 +11,7 @@
 #include <string>
 
 #include "app/input_log.h"
+#include "app/live_geometry_cache.h"
 
 namespace {
 
@@ -96,12 +97,52 @@ void test_rejections() {
     std::filesystem::remove(unsorted);
 }
 
+void test_live_geometry_cache() {
+    using ffa::app::LiveGeometryCache;
+    using ffa::world::CellArt;
+    using ffa::world::RoomMesh;
+
+    ffa::game::Room room;
+    room.map      = 3;
+    room.x        = 4;
+    room.y        = 5;
+    room.tiles[7] = 0x51;
+    std::vector<CellArt> art(ffa::game::kRoomW * ffa::game::kRoomH);
+    art[2].sub[1].tile              = 17;
+    std::vector<std::uint8_t> atlas = {0, 1, 2, 3};
+    std::vector<float> palette      = {0.1f, 0.2f, 0.3f};
+    auto mesh                       = std::make_shared<RoomMesh>();
+    mesh->authored_cells            = 9;
+
+    LiveGeometryCache cache;
+    check(!cache.find(room, art, atlas, palette, 0.34f), "an empty geometry cache misses");
+    cache.store(mesh, room, art, atlas, palette, 0.34f);
+    check(cache.find(room, art, atlas, palette, 0.34f) == mesh, "identical geometry inputs reuse the mesh");
+
+    auto changed_room = room;
+    changed_room.tiles[7] ^= 1;
+    check(!cache.find(changed_room, art, atlas, palette, 0.34f), "a changed room tile invalidates geometry");
+    auto changed_art             = art;
+    changed_art[2].sub[1].flip_x = true;
+    check(!cache.find(room, changed_art, atlas, palette, 0.34f), "changed live cell art invalidates geometry");
+    auto changed_atlas = atlas;
+    changed_atlas[1]   = 3;
+    check(!cache.find(room, art, changed_atlas, palette, 0.34f), "changed tile pixels invalidate geometry");
+    auto changed_palette = palette;
+    changed_palette[0]   = 0.9f;
+    check(!cache.find(room, art, atlas, changed_palette, 0.34f), "changed DX colours invalidate geometry");
+    check(!cache.find(room, art, atlas, palette, 0.5f), "changed baked occlusion invalidates geometry");
+    cache.clear();
+    check(!cache.find(room, art, atlas, palette, 0.34f), "clearing the geometry cache drops its mesh");
+}
+
 } // namespace
 
 int main() {
     test_record_and_query();
     test_round_trip();
     test_rejections();
+    test_live_geometry_cache();
     std::println("{} check(s) run, {} failed", g_checks, g_failures);
     return g_failures == 0 ? 0 : 1;
 }
