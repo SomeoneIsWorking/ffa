@@ -182,7 +182,7 @@ bool parse_shape_line(const std::string& raw, int line_no, int& map, int& metati
             }
             continue;
         }
-        if (key == "floor" || key == "top" || key == "edge-art") {
+        if (key == "floor" || key == "top" || key == "edge-art" || key == "palette") {
             int mt = 0;
             if (!parse_hex(val, mt) || mt < 0 || mt > 0xFF) {
                 error = std::format("line {}: {}='{}' — want a metatile index like ${:02x}", line_no, key, val, 0);
@@ -190,6 +190,7 @@ bool parse_shape_line(const std::string& raw, int line_no, int& map, int& metati
             }
             if (key == "floor") spec.floor_metatile = mt;
             else if (key == "top") spec.top_metatile = mt;
+            else if (key == "palette") spec.palette_metatile = mt;
             else spec.edge_metatile = mt;
             continue;
         }
@@ -275,7 +276,7 @@ bool parse_shape_line(const std::string& raw, int line_no, int& map, int& metati
         if (!target) {
             error = std::format("line {}: unknown key '{}' — want h, lift, level, depth, offset-x, offset-z, "
                                 "size-x, size-z, face, edge, edge-art, return, return-to, group, art, ground, "
-                                "model, floor, top, paint or surface",
+                                "model, floor, top, palette, paint or surface",
                                 line_no, key);
             return false;
         }
@@ -323,6 +324,10 @@ bool parse_shape_line(const std::string& raw, int line_no, int& map, int& metati
     }
     if (spec.top_metatile >= 0 && (spec.shape != Shape::kModel || spec.paint != ShapeSpec::Paint::kFront)) {
         error = std::format("line {}: top= only paints upward faces of a model using paint=front", line_no);
+        return false;
+    }
+    if (spec.palette_metatile >= 0 && (spec.shape != Shape::kModel || spec.paint != ShapeSpec::Paint::kGame)) {
+        error = std::format("line {}: palette= only supplies live colours to a model using paint=game", line_no);
         return false;
     }
     if ((spec.offset_x != 0.0f || spec.offset_z != 0.0f || spec.model_width != 0.0f || spec.model_depth != 0.0f) &&

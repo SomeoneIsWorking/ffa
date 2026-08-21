@@ -55,7 +55,7 @@ Two things follow from this shape and are worth holding onto:
 
 | You want to change… | Touch |
 |---|---|
-| Place geometry in one exact room | `data/diorama/rooms/MM-XX-YY.scene` — every line names cell x,y and its expected metatile; models can explicitly name facade/top paint and placement offsets |
+| Place geometry in one exact room | `data/diorama/rooms/MM-XX-YY.scene` — every line names cell x,y and its expected metatile; `prop x,y` adds a separately named model on a cell whose ground/support placement is already authored |
 | Sculpt an object by hand | a `.vox` in `data/diorama/voxels/` (MagicaVoxel, or `tools/vox/weave.py` from a text plan) — also hot-reloads |
 | How a placement keyword behaves | `src/world/metatile_shapes.cpp` (parser), `src/world/room_scene_geometry.cpp` (manual levels/planes), `src/world/diorama_mesh.cpp` (room assembly), `src/world/voxel_surface_mesh.cpp` (only exposed faces of authored voxels) |
 | Where the camera is and what it follows | `src/render/camera_rig.{h,cpp}` |
@@ -156,6 +156,12 @@ an exact room placement may give it an explicit `size-x`/`size-z` display footpr
 or removing any model voxel. AoM geometry may be measured as a proportion reference, but no AoM
 mesh, texture or generated conversion is a runtime input.
 `offset-x`/`offset-z` moves an explicitly named model rather than inferring support from neighbours.
+`prop x,y $NN model ...` is the deliberate same-cell overlay: the ordinary cell placement owns the
+ground or supporting cliff, while each prop names another `.vox` file. Props do not group cells,
+replace floors, create walk surfaces, or infer their palette. A `paint=game palette=$NN` prop names
+the live room metatile whose four colours paint its already-authored voxels. Room `$00:(5,6)` uses
+this for the AoM-referenced conifer at `(0,4)`, level 1, sharing the west cliff cell without baking
+the tree into the cliff or consuming a second Game Boy ground tile.
 In room `$00:(5,6)`, those offsets put the cliff's forward faces on the remake reference's measured
 cell boundaries: z=2 across the north ledge, stepping to z=3, z=4 and z=5 at the sides. The west
 face and river both start/end at z=5. A Game Boy facade occupies a top-down tile, but its vertical

@@ -178,6 +178,17 @@ the west face ends at z=5 exactly where its water draw begins. The room placemen
 existing seven hand-authored solids on those forward boundaries. No AoM vertices or textures enter
 the port, the seven pieces still meet into one stepped plateau, and Game Boy collision is unchanged.
 
+That boundary correction exposed a separate omission: AoM's room object table places a conifer at
+local cell centre `(0.5,4.5)`, level 1, on the west terrace immediately above the river. The first
+FFA room-scene format allowed only one placement per cell, and cell `(0,4)` already belonged to the
+west cliff, so the tree silently disappeared. Baking it into the cliff would make both assets worse
+and prevent either from being reused. The format now has an explicit `prop` overlay whose named
+model shares the cell with its support. The room adds `conifer` at `(0,4)`, level 1, and explicitly
+takes its live colours from metatile `$37`; the cliff remains its own model and no second ground tile
+is created. The shipping geometry path and exact anchor, height, footprint, and palette source are
+covered by `tests/world_tests.cpp` and the perspective render
+`scratch/screenshots/layout-tree-prop-perspective.png`.
+
 Exact room `(10,9)` names a broad west cliff, two projecting towers and a recessed crenellated keep.
 Its first revision omitted the fourth tower-art row, leaving two loose shapes on the ground, and
 chamfered the towers away from the keep; those cells now belong to the tower groups and the tower

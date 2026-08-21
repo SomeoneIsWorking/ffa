@@ -6,6 +6,7 @@
 #include <string>
 
 #include "lucent/log.h"
+#include "world/room_prop_geometry.h"
 #include "world/room_scene_geometry.h"
 #include "world/voxel_surface_mesh.h"
 
@@ -446,6 +447,11 @@ RoomMesh build_room_mesh(std::span<const std::uint8_t> room_tiles, std::span<con
                         (is_standing || replaces_flat_art) ? floor_art(i) : art_at(i), shade_at);
         }
     }
+
+    const PropGeometryStats prop_stats = append_room_props(mesh, room_tiles, art, models, bg_palette_rgb, room_scene);
+    model_requests += prop_stats.model_requests;
+    model_drawn += prop_stats.model_drawn;
+    model_faces += prop_stats.model_faces;
 
     // ── the standing pictures, one per OBJECT ───────────────────────────────────────────────────
     // A rectangular object stands as ONE plane carrying its whole picture. A ragged one cannot:

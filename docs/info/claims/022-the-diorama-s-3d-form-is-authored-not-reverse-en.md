@@ -6,7 +6,7 @@ created: 2026-08-07
 tags: render,design
 depends: data/diorama/rooms/00-05-06.scene, src/world/voxel_surface_mesh.cpp#emit_textured_vox_model
 reconfirmed: 2026-08-21
-verified_at: 2026-08-21 12:15:26
+verified_at: 2026-08-21 12:35:20
 ---
 
 ## Claim
@@ -50,3 +50,7 @@ Verified by Clang build, 10/10 CTest, ffa --selftest, and a two-frame live DX Wa
 ## Re-confirmed 2026-08-21
 
 2026-08-21: the seven corrected cliff placements still resolve only named .vox assets; their forward-boundary change is offset-only authoring, paint remains surface-only, and full 13/13 CTest plus binary selftest and clang-tidy passed.
+
+## Re-confirmed 2026-08-21
+
+Verified 2026-08-21 after adding same-cell props: prop geometry still requires an explicit scene line and named voxel model; it does not infer occupancy, group neighbours, replace floors, or create a walk surface. Full 14/14 CTest and binary selftest passed.

@@ -136,6 +136,11 @@ struct ShapeSpec {
     // authoring, not a rule inferred from the model's height or its neighbours.
     int top_metatile = -1;
 
+    // A paint=game model normally takes its four live colours from the cell it occupies. An
+    // overlay prop can stand on a different picture (a tree on a cliff cap), so it may explicitly
+    // name the metatile whose live palette supplies those colours.
+    int palette_metatile = -1;
+
     // Where a hand-woven model's SURFACE comes from. The shape is always the author's — no amount
     // of RE recovers what a bed looks like from the side — but the surface need not be.
     //

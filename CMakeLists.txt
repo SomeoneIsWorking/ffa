@@ -114,6 +114,7 @@ add_library(ffa_world STATIC
     src/world/collision.cpp
     src/world/diorama_mesh.cpp
     src/world/metatile_shapes.cpp
+    src/world/room_prop_geometry.cpp
     src/world/room_scene_geometry.cpp
     src/world/room_scenes.cpp
     src/world/voxel_surface_mesh.cpp
@@ -214,6 +215,9 @@ add_test(NAME app COMMAND ffa_app_tests)
 add_test(NAME tidy_live_geometry
          COMMAND ${CLANG_TIDY_EXE} -p ${CMAKE_BINARY_DIR}
                  ${CMAKE_CURRENT_SOURCE_DIR}/src/app/live_geometry_cache.cpp)
+add_test(NAME tidy_room_props
+         COMMAND ${CLANG_TIDY_EXE} -p ${CMAKE_BINARY_DIR}
+                 ${CMAKE_CURRENT_SOURCE_DIR}/src/world/room_prop_geometry.cpp)
 
 # .vox is generated from a reviewable text plan.  Keep the committed binary from drifting after a
 # sculpt is edited; the weaver's --check path refuses a missing or non-identical output.
@@ -232,6 +236,7 @@ set(FORMATTED_SOURCES
     src/render/camera_rig.h src/render/diorama.h
     src/world/diorama_mesh.cpp src/world/diorama_mesh.h src/world/metatile_shapes.cpp
     src/world/metatile_shapes.h src/world/room_scene_geometry.cpp src/world/room_scene_geometry.h
+    src/world/room_prop_geometry.cpp src/world/room_prop_geometry.h
     src/world/room_scenes.cpp src/world/room_scenes.h
     src/world/vox_model.h src/world/voxel_surface_mesh.cpp src/world/voxel_surface_mesh.h
     tests/app_tests.cpp tests/room_scene_geometry_tests.cpp tests/voxel_surface_tests.cpp

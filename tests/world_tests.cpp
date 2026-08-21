@@ -2,6 +2,7 @@
 // running game, and the mesh builder must not silently invent geometry.
 
 #include <algorithm>
+#include <cmath>
 #include <format>
 #include <print>
 #include <set>
@@ -57,8 +58,8 @@ int main() {
     {
         ffa::world::RoomSceneLibrary rooms;
         check(rooms.load("data/diorama/rooms", err), "the committed manual room scenes load");
-        check(rooms.scene_count() == 2 && rooms.placement_count() == 92,
-              "both manual rooms and every explicit cell are counted");
+        check(rooms.scene_count() == 2 && rooms.placement_count() == 92 && rooms.prop_count() == 1,
+              "both manual rooms, every explicit cell, and the separate overlay prop are counted");
         const auto* cliff = rooms.find(0x00, 0x05, 0x06);
         check(cliff != nullptr, "the outdoor cliff room is keyed by its exact map and room coordinates");
         const auto* upper_tree = cliff ? cliff->find(0, 0, 0x37) : nullptr;
@@ -69,6 +70,12 @@ int main() {
         check(bend && bend->spec.shape == ffa::world::Shape::kModel && bend->spec.model == "cliff_wall_west_lower" &&
                   bend->spec.top_metatile == 0x00 && bend->spec.offset_z == -1.5f,
               "the terrace bend names its carved model and grass top explicitly");
+        const auto* west_tree = cliff && cliff->props.size() == 1 ? &cliff->props.front() : nullptr;
+        check(west_tree && west_tree->cell_x == 0 && west_tree->cell_y == 4 && west_tree->expected_metatile == 0x51 &&
+                  west_tree->spec.model == "conifer" && west_tree->spec.level == 1.0f &&
+                  west_tree->spec.paint == ffa::world::ShapeSpec::Paint::kGame &&
+                  west_tree->spec.palette_metatile == 0x37,
+              "the AoM west-terrace tree is a separate authored model sharing the cliff cell");
         const auto* north_face = cliff ? cliff->find(2, 1, 0x51) : nullptr;
         check(north_face && north_face->spec.offset_z == 0.0f,
               "the north cliff occupies its facade cell instead of exposing it as lower grass");
@@ -88,6 +95,63 @@ int main() {
         const auto manual = ffa::world::build_room_mesh(tiles, mts, {}, &legacy, 0, {}, 0.0f, nullptr, {}, cliff);
         check(manual.cells[0].spec.shape == ffa::world::Shape::kFlat,
               "a manual room never falls through to a map-wide tile classifier");
+    }
+
+    // A prop is separate from the placement that owns its cell. Its height is relative to the
+    // authored terrace level, while palette= names a live room tile whose colours belong to the
+    // prop rather than sampling the cliff picture underneath it.
+    {
+        using namespace ffa::world;
+        std::vector<std::uint8_t> prop_tiles(kRoomW * kRoomH, 0);
+        prop_tiles[0]          = 0x37;
+        prop_tiles[4 * kRoomW] = 0x51;
+        std::vector<Metatile> prop_metatiles(0x52);
+        std::vector<CellArt> prop_art(kRoomW * kRoomH);
+        prop_art[0].sub[0].palette = 2;
+        std::array<float, 32 * 3> palettes{};
+        for (int i = 2 * 12; i < 3 * 12; i += 3) {
+            palettes[i + 0] = 0.75f;
+            palettes[i + 1] = 0.50f;
+            palettes[i + 2] = 0.25f;
+        }
+
+        VoxModel conifer;
+        VoxLibrary models;
+        check(read_vox("data/diorama/voxels/conifer.vox", conifer, err),
+              "the west-terrace prop's conifer model loads for the geometry check");
+        models.insert("conifer", std::move(conifer));
+
+        RoomScene prop_scene;
+        RoomProp prop;
+        prop.cell_x                = 0;
+        prop.cell_y                = 4;
+        prop.expected_metatile     = 0x51;
+        prop.spec.shape            = Shape::kModel;
+        prop.spec.model            = "conifer";
+        prop.spec.paint            = ShapeSpec::Paint::kGame;
+        prop.spec.palette_metatile = 0x37;
+        prop.spec.level            = 1.0f;
+        prop.spec.height           = 1.5f;
+        prop.spec.model_width      = 1.0f;
+        prop.spec.model_depth      = 1.0f;
+        prop_scene.props.push_back(prop);
+
+        const RoomMesh prop_mesh =
+            build_room_mesh(prop_tiles, prop_metatiles, prop_art, nullptr, 0, {}, 0.0f, &models, palettes, &prop_scene);
+        check(prop_mesh.model_requests == 1 && prop_mesh.model_drawn == 1 && !prop_mesh.model_vertices.empty(),
+              "the separate same-cell tree prop reaches the shipping model geometry path");
+        const auto [min_y, max_y] = std::ranges::minmax_element(prop_mesh.model_vertices, {},
+                                                                [](const ModelVertex& vertex) { return vertex.y; });
+        check(min_y->y >= 1.0f && max_y->y <= 2.5f,
+              "the tree stands on the level-one cliff cap instead of the lower ground");
+        check(std::ranges::all_of(prop_mesh.model_vertices,
+                                  [](const ModelVertex& vertex) {
+                                      return vertex.x >= 0.0f && vertex.x <= 1.0f && vertex.z >= 4.0f &&
+                                             vertex.z <= 5.0f && std::abs(vertex.r - 191.0f / 255.0f) < 0.001f &&
+                                             std::abs(vertex.g - 128.0f / 255.0f) < 0.001f &&
+                                             std::abs(vertex.b - 64.0f / 255.0f) < 0.001f;
+                                  }),
+              "the tree stays in cell (0,4) and takes live tree colours rather than cliff colours");
     }
 
     // The reviewed landmark assets carry geometric invariants that a valid .vox file alone cannot
@@ -177,6 +241,11 @@ int main() {
         check(parse_shape_line("00 $37 model model=conifer size-x=1 size-z=1 h=1.5", 2, map, mt, spec, error) &&
                   spec.model_width == 1.0f && spec.model_depth == 1.0f && spec.height == 1.5f,
               "a model's exact displayed footprint and height are authored explicitly");
+        check(parse_shape_line("00 $51 model model=conifer paint=game palette=$37", 2, map, mt, spec, error) &&
+                  spec.palette_metatile == 0x37 && spec.paint == ShapeSpec::Paint::kGame,
+              "a game-painted overlay can explicitly name the live tile that supplies its colours");
+        check(!parse_shape_line("00 $51 model model=conifer paint=own palette=$37", 2, map, mt, spec, error),
+              "palette= is rejected when the model does not use live game colours");
         check(!parse_shape_line("00 $37 upright size-x=1", 2, map, mt, spec, error),
               "a model footprint on a non-model placement is rejected");
         check(parse_shape_line("00 $51 upright face=z+ edge=east edge-art=$51 level=1", 2, map, mt, spec, error) &&

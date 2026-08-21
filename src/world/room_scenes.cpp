@@ -53,8 +53,14 @@ bool load_scene(const fs::path& path, const std::array<int, 3>& key, RoomScene& 
         const std::size_t comment = line.find('#');
         const std::string content = line.substr(0, comment);
         std::istringstream fields(content);
-        std::string coordinate;
-        if (!(fields >> coordinate)) continue;
+        std::string first;
+        if (!(fields >> first)) continue;
+        const bool is_prop     = first == "prop";
+        std::string coordinate = first;
+        if (is_prop && !(fields >> coordinate)) {
+            error = path.string() + ':' + std::to_string(line_number) + ": prop needs a cell coordinate";
+            return false;
+        }
 
         int x = 0, y = 0;
         if (!parse_coordinate(coordinate, x, y)) {
@@ -74,6 +80,25 @@ bool load_scene(const fs::path& path, const std::array<int, 3>& key, RoomScene& 
         if (metatile < 0) {
             error = path.string() + ':' + std::to_string(line_number) + ": placement needs an expected $NN metatile";
             return false;
+        }
+
+        if (is_prop) {
+            if (spec.shape != Shape::kModel) {
+                error = path.string() + ':' + std::to_string(line_number) + ": prop must name a model placement";
+                return false;
+            }
+            if (spec.paint != ShapeSpec::Paint::kGame && spec.paint != ShapeSpec::Paint::kOwn) {
+                error = path.string() + ':' + std::to_string(line_number) +
+                        ": prop paint must be game or own; tile/front painting belongs to a cell placement";
+                return false;
+            }
+            if (!spec.group.empty() || spec.floor_metatile >= 0 || spec.top_metatile >= 0 || spec.walk_surface) {
+                error = path.string() + ':' + std::to_string(line_number) +
+                        ": prop cannot group, replace the floor, paint a facade top, or provide a walk surface";
+                return false;
+            }
+            out.props.push_back({{static_cast<std::uint8_t>(metatile), std::move(spec)}, x, y});
+            continue;
         }
 
         const std::size_t index = static_cast<std::size_t>(y) * kRoomW + x;
@@ -114,7 +139,7 @@ bool RoomSceneLibrary::load(const fs::path& directory, std::string& error) {
     }
     std::ranges::sort(paths);
 
-    int placements = 0;
+    int placements = 0, props = 0;
     for (const fs::path& path : paths) {
         std::array<int, 3> key{};
         if (!parse_filename(path, key)) {
@@ -124,6 +149,7 @@ bool RoomSceneLibrary::load(const fs::path& directory, std::string& error) {
         RoomScene scene;
         if (!load_scene(path, key, scene, error)) return false;
         for (const auto& cell : scene.cells) placements += cell.has_value();
+        props += static_cast<int>(scene.props.size());
         if (!loaded.emplace(key, std::move(scene)).second) {
             error = "duplicate room scene key in " + path.string();
             return false;
@@ -132,8 +158,9 @@ bool RoomSceneLibrary::load(const fs::path& directory, std::string& error) {
 
     scenes_          = std::move(loaded);
     placement_count_ = placements;
-    lucent::info("world", "manual room scenes: {} room(s), {} explicit cell placement(s) from {}", scenes_.size(),
-                 placement_count_, directory.string());
+    prop_count_      = props;
+    lucent::info("world", "manual room scenes: {} room(s), {} explicit cell placement(s), {} overlay prop(s) from {}",
+                 scenes_.size(), placement_count_, prop_count_, directory.string());
     return true;
 }
 
@@ -149,6 +176,7 @@ std::vector<std::string> RoomSceneLibrary::model_names() const {
         for (const auto& cell : scene.cells) {
             if (cell && cell->spec.shape == Shape::kModel) names.insert(cell->spec.model);
         }
+        for (const auto& prop : scene.props) names.insert(prop.spec.model);
     }
     return {names.begin(), names.end()};
 }

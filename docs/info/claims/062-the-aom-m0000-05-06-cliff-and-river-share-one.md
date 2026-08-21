@@ -5,7 +5,8 @@ status: holds
 created: 2026-08-21
 tags: hd2d,authoring,reference,geometry,cliff
 depends: data/diorama/rooms/00-05-06.scene, tests/world_tests.cpp
-verified_at: 2026-08-21
+verified_at: 2026-08-21 12:35:20
+reconfirmed: 2026-08-21
 ---
 
 ## Claim
@@ -30,3 +31,7 @@ AoM vertices and textures remain outside the port and are neither committed nor 
 The AoM material/draw-range interpretation is disproved, the room correspondence is shown to be
 wrong, or a top-down FFA render shows a nonzero ground band between the west cliff face and the
 river while the authored front-boundary test still passes.
+
+## Re-confirmed 2026-08-21
+
+Verified 2026-08-21 after adding the west-terrace prop: the seven cliff placements and their tested z=2..5 forward boundaries are unchanged, while the separate tree shares cell (0,4). Full 14/14 CTest and the perspective room render passed.

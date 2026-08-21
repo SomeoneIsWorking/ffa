@@ -23,12 +23,20 @@ struct RoomPlacement {
     ShapeSpec spec;
 };
 
+// A second explicit model at one room cell. The ordinary cell placement still owns the ground or
+// supporting structure; this overlays a separately named .vox without baking it into that model.
+struct RoomProp : RoomPlacement {
+    int cell_x = 0;
+    int cell_y = 0;
+};
+
 struct RoomScene {
     int map    = 0;
     int room_x = 0;
     int room_y = 0;
     std::filesystem::path path;
     std::array<std::optional<RoomPlacement>, kRoomW * kRoomH> cells;
+    std::vector<RoomProp> props;
 
     const RoomPlacement* find(int cell_x, int cell_y, std::uint8_t actual_metatile) const;
 };
@@ -43,10 +51,12 @@ class RoomSceneLibrary {
     std::vector<std::string> model_names() const;
     int scene_count() const { return static_cast<int>(scenes_.size()); }
     int placement_count() const { return placement_count_; }
+    int prop_count() const { return prop_count_; }
 
   private:
     std::map<std::array<int, 3>, RoomScene> scenes_;
     int placement_count_ = 0;
+    int prop_count_      = 0;
 };
 
 } // namespace ffa::world
