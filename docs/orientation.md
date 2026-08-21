@@ -28,13 +28,16 @@ python3 tools/info.py brief <words>
                      │                 collision_check (is the reimplemented rule right?),
                      │                 trace_points (--trace, guest registers, read-only)
                      ▼
-               build_scene()                src/main.cpp  ← THE SEAM. Everything meets here.
+               build_scene()                src/main.cpp  ← live-room seam
                      │  · BG tilemap + CGB attributes ─► CellArt  (art, palette, bank, flips)
                      │  · VRAM ─► two 128x256 R8 atlases of colour INDICES (BG, OBJ)
                      │  · palette RAM ─► 32 GBC-corrected RGB triples per atlas
                      ▼
      build_room_mesh()  +  build_sprite_batch()          src/world/diorama_mesh.cpp
-                     │  geometry, placed by data/diorama/rooms/MM-XX-YY.scene
+                     │  active room from WRAM/VRAM; neighbors from app/rom_room_scene
+                     ▼
+          app/connected_world                 bounded 5×5 stream in map coordinates
+                     │  one independently-paletted WorldChunk per real room
                      ▼
                Diorama::render()            src/render/diorama.cpp + src/render/shaders/
                      │  SDL_GPU/Vulkan, always to a texture, always read back
@@ -61,6 +64,8 @@ Two things follow from this shape and are worth holding onto:
 | How a placement keyword behaves | `src/world/metatile_shapes.cpp` (parser), `src/world/room_scene_geometry.cpp` (manual levels/planes), `src/world/diorama_mesh.cpp` (room assembly), `src/world/voxel_surface_mesh.cpp` (only exposed faces of authored voxels) |
 | Camera pose and its resolved basis | `src/render/camera_view.{h,cpp}` |
 | What the camera follows and how it moves | `src/render/camera_rig.{h,cpp}` |
+| Which adjoining rooms are resident | `src/app/connected_world.{h,cpp}` — active live room plus ROM-backed neighbors, all in map coordinates |
+| Reconstruct a non-active room's art and DX palette | `src/app/rom_room_scene.{h,cpp}` — shared by live streaming and `--rom-room` |
 | How a pose becomes a picture (lighting, post) | `src/render/diorama.{h,cpp}`, `src/render/shaders/` |
 | What state the port can see | `src/game/state.{h,cpp}` — add the symbol to `bind()`, it is fatal if missing |
 | ROM-side tables (maps, metatiles, collision) | `src/world/rom_data.cpp` (C++) and `tools/extract/ffa_rom.py` (Python, the verified pipeline) |
@@ -77,7 +82,7 @@ Two things follow from this shape and are worth holding onto:
 `main.cpp` is still a critical legacy monolith. It used to be the only place that knew about everything; the pieces that
 are EVIDENCE rather than plumbing have moved to `src/probe/`, and asset loading to
 `src/app/scene_assets` (it was duplicated verbatim between the headless and windowed paths). What
-remains in `main.cpp`: `parse_args()`, `build_scene()` — still the seam — `report_tuning()`
+remains in `main.cpp`: `parse_args()`, the live-room half of `build_scene()` — still a seam — `report_tuning()`
 (`--tune`), the headless `--diorama` block, and at the very end the live loop, where
 `win.set_alt_view(...)` takes a lambda that refreshes live inputs, reuses or rebuilds the room mesh,
 and renders each frame.

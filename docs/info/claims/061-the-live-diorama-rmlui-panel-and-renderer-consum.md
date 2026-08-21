@@ -4,9 +4,9 @@ kind: claim
 status: holds
 created: 2026-08-20
 tags: ui,render
-depends: src/app/control_panel.cpp#ControlPanel::open, src/main.cpp#main
+depends: src/main.cpp#main, src/app/control_panel.cpp#ControlPanel
 reconfirmed: 2026-08-21
-verified_at: 2026-08-21 12:15:26
+verified_at: 2026-08-21 13:33:06
 ---
 
 ## Claim
@@ -28,3 +28,7 @@ A control is copied into separate state instead of bound/read from ControlState,
 ## Re-confirmed 2026-08-21
 
 2026-08-21: the default run.sh DX diorama target loaded RmlUi on SDL Wayland/Vulkan and completed a bounded live-window run; controls still share the live ControlState.
+
+## Re-confirmed 2026-08-21
+
+Default launcher on 2026-08-21 constructed one ControlState shared by the RmlUi panel, camera rig inputs, DX switch, and live renderer; full verify passed after connected-world integration.

@@ -24,14 +24,15 @@
 #include <utility>
 #include <vector>
 
+#include "app/connected_world.h"
 #include "app/control_state.h"
 #include "app/input_log.h"
 #include "app/live_geometry_cache.h"
 #include "app/live_palette.h"
 #include "app/live_tile_atlas.h"
+#include "app/rom_room_scene.h"
 #include "app/scene_assets.h"
 #include "app/window.h"
-#include "core/gbc_colour.h"
 #include "core/png.h"
 #include "core/rom_source.h"
 #include "game/state.h"
@@ -762,6 +763,9 @@ struct Scene {
     std::vector<float> obj_palette_rgb;   // 32 OBJ RGB triples, GBC-corrected
     std::vector<ffa::world::CellArt> art; // what the live tilemap shows per cell
     ffa::game::Room room;
+    // Present only when geometry_changed is true. Each chunk owns its room-specific palette and
+    // atlas and is uploaded into the shared map coordinate system as one streaming transaction.
+    std::vector<ffa::render::WorldChunk> world;
     // What the camera rig needs out of the same sample, so the camera and the picture describe one
     // instant. Taking a second sample for the camera would let the two disagree by a frame.
     ffa::render::RigInput rig{};
@@ -863,8 +867,9 @@ void report_tuning(const ffa::game::Snapshot& snap, const ffa::world::RomData& w
 
 Scene build_scene(const ffa::gb::Machine& machine, const ffa::game::Snapshot& snap,
                   const ffa::world::RomData& world_rom, const ffa::world::RoomSceneLibrary& rooms,
-                  const ffa::world::VoxLibrary& models, const ffa::render::Look& look, bool hide_player = false,
-                  bool dx_colours = true, ffa::app::LiveGeometryCache* geometry_cache = nullptr) {
+                  const ffa::world::VoxLibrary& models, std::span<const std::uint8_t> dx_image,
+                  const ffa::render::Look& look, bool hide_player = false, bool dx_colours = true,
+                  ffa::app::LiveGeometryCache* geometry_cache = nullptr) {
     Scene s;
     s.room = snap.room;
 
@@ -951,12 +956,42 @@ Scene build_scene(const ffa::gb::Machine& machine, const ffa::game::Snapshot& sn
     }
     s.sprites = ffa::world::build_sprite_batch(machine.oam(), (machine.peek(0xFF40) & 0x04) != 0, look.contact_shadows,
                                                character_locations, s.mesh.get());
-    s.rig.have_player  = s.sprites.player_found;
-    s.rig.player_x     = s.sprites.player_x;
-    s.rig.player_z     = s.sprites.player_z;
-    s.rig.facing_known = ffa::render::yaw_for_facing(pe.facing(), s.rig.facing_yaw);
-    s.rig.room_key     = ffa::render::room_key(snap.room.map, snap.room.x, snap.room.y);
-    s.art              = art;
+    const bool in_world       = ffa::app::room_is_in_map(world_rom, snap.room.map, snap.room.x, snap.room.y);
+    const float room_origin_x = in_world ? static_cast<float>(snap.room.x * ffa::world::kRoomW) : 0.0f;
+    const float room_origin_z = in_world ? static_cast<float>(snap.room.y * ffa::world::kRoomH) : 0.0f;
+    for (auto& vertex : s.sprites.vertices) {
+        vertex.x += room_origin_x;
+        vertex.z += room_origin_z;
+    }
+    if (s.sprites.player_found) {
+        s.sprites.player_x += room_origin_x;
+        s.sprites.player_z += room_origin_z;
+    }
+    s.rig.have_player   = s.sprites.player_found;
+    s.rig.player_x      = s.sprites.player_x;
+    s.rig.player_z      = s.sprites.player_z;
+    s.rig.facing_known  = ffa::render::yaw_for_facing(pe.facing(), s.rig.facing_yaw);
+    s.rig.room_center_x = room_origin_x + ffa::world::kRoomW * 0.5f;
+    s.rig.room_center_z = room_origin_z + ffa::world::kRoomH * 0.5f;
+    s.rig.map_key       = in_world ? snap.room.map : -1;
+    if (s.geometry_changed) {
+        if (in_world) {
+            std::string world_error;
+            s.world = ffa::app::build_connected_world(
+                world_rom, dx_colours ? dx_image : std::span<const std::uint8_t>{}, rooms, models, look, snap.room.map,
+                snap.room.x, snap.room.y, s.mesh, s.tile_atlas, s.palette_rgb, world_error);
+            if (s.world.empty()) {
+                lucent::error("render", "connected world build failed: {}", world_error);
+                s.mesh.reset();
+            }
+        } else {
+            // Title/menu/dialogue frames have no map coordinate at all. They remain in the
+            // selected diorama renderer as one local plane; this is presentation state, not a
+            // hidden view toggle or a fabricated neighboring map.
+            s.world.push_back({s.mesh, s.tile_atlas, s.palette_rgb, 0.0f, 0.0f});
+        }
+    }
+    s.art = art;
     return s;
 }
 
@@ -974,104 +1009,23 @@ Scene build_scene_from_rom(const ffa::world::RomData& world_rom, std::span<const
                            int rx, int ry, const ffa::world::RoomSceneLibrary& rooms,
                            const ffa::world::VoxLibrary& models, const ffa::render::Look& look, std::string& error) {
     Scene s;
-    const auto grid = world_rom.room_grid(map, rx, ry, error);
-    if (grid.size() != static_cast<std::size_t>(ffa::world::kRoomW * ffa::world::kRoomH)) return s;
-
-    s.room.map           = static_cast<std::uint8_t>(map);
-    s.room.x             = static_cast<std::uint8_t>(rx);
-    s.room.y             = static_cast<std::uint8_t>(ry);
-    s.room.encoding_type = world_rom.rooms(map).encoding;
-    std::copy(grid.begin(), grid.end(), s.room.tiles.begin());
-
-    // The DX chain. Without an image every cell falls to palette 0 and the four DMG shades, which
-    // is what the base ROM actually is rather than an invented grey.
-    std::array<std::uint8_t, 256> tile_palette{};
-    s.palette_rgb.assign(32 * 3, 0.0f);
-    bool colour = false;
-    if (dx_image.size() >= 0x13 * 0x4000) {
-        // TWO selectors, not one. Bank $11 holds two 16x256 tables of the same shape: the
-        // attribute page at bias $41, and the palette block at bias $61. They agree on most maps,
-        // which is how one number stood in for both until maps $08 and $0e (issue #53) showed a
-        // cave and a town drawn in another scene's colours.
-        const std::size_t scene = static_cast<std::size_t>(((rx & 0x0F) << 4) | (ry & 0x0F));
-        const auto selector     = [&](int bias) {
-            const std::size_t addr = (((map & 0x7F) + bias) << 8) | scene;
-            return dx_image[0x11 * 0x4000 + (addr - 0x4000)];
-        };
-        const std::uint8_t sel = selector(0x41);
-        // Two sentinels, both DECOMPILED from the DX patch (claim C059), not fitted:
-        //   0    -> block $1f          bank $10:$405e `ld a,$1f`, conditional on [$c00c]
-        //   $7f  -> computed at run time from [$d7d4]   bank $11:$4020 `cp $7f` -> call $7f00
-        // The $7f path needs live game state, so the ROM alone cannot answer it; those 6 rooms
-        // (all on maps $02/$03/$04) get the $7f table's own dominant entry and are flagged as a
-        // guess rather than passed off as derived. Reading 0 as block 0 is what made issue #51
-        // report 109 rooms as white-on-black — block 0's palette 0 is literally white on black.
-        const std::uint8_t raw_pal = selector(0x61);
-        const std::uint8_t pal_sel = raw_pal == 0 ? 0x1F : (raw_pal == 0x7F ? 0x5E : raw_pal);
-        if (raw_pal == 0x7F) {
-            lucent::debug("render",
-                          "map ${:02x} room ({},{}): palette is computed from live "
-                          "[$d7d4]; using the table's dominant ${:02x} — this is a GUESS",
-                          map, rx, ry, pal_sel);
-        }
-        const std::size_t pal = 0x10 * 0x4000 + (0x4100 + pal_sel * 0x40 - 0x4000);
-        for (int i = 0; i < 32; ++i) {
-            const unsigned v = dx_image[pal + i * 2] | dx_image[pal + i * 2 + 1] << 8;
-            ffa::core::gbc_correct(v & 0x1F, (v >> 5) & 0x1F, (v >> 10) & 0x1F, &s.palette_rgb[i * 3]);
-        }
-        const std::size_t page = 0x12 * 0x4000 + (((sel + 0x41) << 8) - 0x4000);
-        for (int t = 0; t < 256; ++t) tile_palette[t] = dx_image[page + t] & 0x07;
-        colour = true;
-    } else {
-        for (int pl = 0; pl < 8; ++pl) {
-            for (int c = 0; c < 4; ++c) {
-                const float g                       = 1.0f - c * 0.30f;
-                s.palette_rgb[(pl * 4 + c) * 3 + 0] = g * 0.94f;
-                s.palette_rgb[(pl * 4 + c) * 3 + 1] = g;
-                s.palette_rgb[(pl * 4 + c) * 3 + 2] = g * 0.86f;
-            }
-        }
+    ffa::app::RomRoomScene rom_scene =
+        ffa::app::build_rom_room_scene(world_rom, dx_image, map, rx, ry, rooms, models, look, error);
+    s.mesh              = std::move(rom_scene.mesh);
+    s.tile_atlas        = std::move(rom_scene.tile_atlas);
+    s.palette_rgb       = std::move(rom_scene.palette_rgb);
+    s.art               = std::move(rom_scene.art);
+    s.room              = rom_scene.room;
+    s.rig.room_center_x = static_cast<float>(rx * ffa::world::kRoomW) + ffa::world::kRoomW * 0.5f;
+    s.rig.room_center_z = static_cast<float>(ry * ffa::world::kRoomH) + ffa::world::kRoomH * 0.5f;
+    s.rig.map_key       = map;
+    if (s.mesh) {
+        s.world = ffa::app::build_connected_world(world_rom, dx_image, rooms, models, look, map, rx, ry, s.mesh,
+                                                  s.tile_atlas, s.palette_rgb, error);
+        if (s.world.empty()) s.mesh.reset();
     }
-
-    // The atlas is indexed by the ROM's OWN tile number here, not by a VRAM slot — there is no
-    // VRAM. That is consistent because `art` below is filled from the metatile table, which holds
-    // the same numbering. Mixing the two is what draws the HUD font on the terrain.
-    s.tile_atlas.assign(static_cast<std::size_t>(ffa::render::kBgAtlasW) * ffa::render::kBgAtlasH, 0u);
-    for (int tile = 0; tile < 256; ++tile) {
-        const auto px = world_rom.tile_pixels(map, tile);
-        for (int row = 0; row < 8; ++row) {
-            for (int col = 0; col < 8; ++col) {
-                s.tile_atlas[((tile / 16) * 8 + row) * ffa::render::kBgAtlasW + (tile % 16) * 8 + col] =
-                    px[row * 8 + col];
-            }
-        }
-    }
-
-    const auto metatiles = world_rom.metatiles(map);
-    s.art.resize(static_cast<std::size_t>(ffa::world::kRoomW) * ffa::world::kRoomH);
-    for (int cy = 0; cy < ffa::world::kRoomH; ++cy) {
-        for (int cx = 0; cx < ffa::world::kRoomW; ++cx) {
-            const std::size_t cell = static_cast<std::size_t>(cy) * ffa::world::kRoomW + cx;
-            ffa::world::CellArt& a = s.art[cell];
-            const std::uint8_t mti = s.room.tiles[cell];
-            if (mti >= metatiles.size()) continue;
-            for (int q = 0; q < 4; ++q) {
-                const std::uint8_t tile = metatiles[mti].tiles[q];
-                a.sub[q].tile           = tile;
-                a.sub[q].palette        = tile_palette[tile];
-                a.sub[q].flip_x         = false; // the metatile table carries no flips; the tilemap does
-                a.sub[q].flip_y         = false;
-            }
-        }
-    }
-
-    s.rig.room_key         = ffa::render::room_key(s.room.map, s.room.x, s.room.y);
-    const auto* room_scene = rooms.find(s.room.map, s.room.x, s.room.y);
-    s.mesh                 = std::make_shared<ffa::world::RoomMesh>(ffa::world::build_room_mesh(
-        s.room.tiles, metatiles, s.art, nullptr, s.room.map, s.tile_atlas, look.ambient_occlusion,
-        models.empty() ? nullptr : &models, s.palette_rgb, room_scene));
     lucent::info("render", "room built from the ROM: map ${:02x} ({},{}), {}", map, rx, ry,
-                 colour ? "DX colour from bank $10/$12" : "DMG shades (no DX image)");
+                 rom_scene.dx_colour ? "DX colour from bank $10/$12" : "DMG shades (no DX image)");
     return s;
 }
 
@@ -1787,8 +1741,10 @@ int main(int argc, char** argv) {
                                        "tables are in the DX image and the base ROM has none.");
             }
         } else {
-            scene = build_scene(machine, snap, world_rom, rooms, models, opts.look,
-                                opts.camera_mode == ffa::render::CameraMode::kFirst);
+            scene = build_scene(machine, snap, world_rom, rooms, models,
+                                opts.use_dx && roms.dx ? std::span<const std::uint8_t>(roms.dx->data)
+                                                       : std::span<const std::uint8_t>{},
+                                opts.look, opts.camera_mode == ffa::render::CameraMode::kFirst);
         }
         // --rom-room draws a room the machine has never been in, so the machine's own room is not
         // the subject and nothing downstream may name or classify the scene from it. This cost a
@@ -1812,9 +1768,8 @@ int main(int argc, char** argv) {
             lucent::error("render", "{}", err);
             return 1;
         }
-        diorama.set_mesh(*scene.mesh, scene.tile_atlas, scene.palette_rgb);
+        diorama.set_world(scene.world);
         diorama.set_sprites(scene.sprites, scene.atlas, scene.obj_palette_rgb);
-        diorama.set_models(*scene.mesh);
         // dt 0: a single frame has no previous pose to move from, so the rig snaps rather than
         // handing back something between two poses that were never both real.
         const ffa::render::Camera cam = rig.solve(scene.rig, 0.0f);
@@ -2044,14 +1999,14 @@ int main(int argc, char** argv) {
                         geometry_cache.clear();
                         lucent::info("render", "voxel models reloaded — {} resolved", models.resolved());
                     }
-                    const Scene scene = build_scene(machine, snap, world_rom, rooms, models, controls.look,
-                                                    rig.mode() == ffa::render::CameraMode::kFirst, controls.dx_colours,
-                                                    &geometry_cache);
+                    const Scene scene =
+                        build_scene(machine, snap, world_rom, rooms, models,
+                                    opts.use_dx && roms.dx ? std::span<const std::uint8_t>(roms.dx->data)
+                                                           : std::span<const std::uint8_t>{},
+                                    controls.look, rig.mode() == ffa::render::CameraMode::kFirst, controls.dx_colours,
+                                    &geometry_cache);
                     if (!scene.mesh || scene.mesh->vertices.empty()) return {};
-                    if (scene.geometry_changed) {
-                        live.set_mesh(*scene.mesh, scene.tile_atlas, scene.palette_rgb);
-                        live.set_models(*scene.mesh);
-                    }
+                    if (scene.geometry_changed) { live.set_world(scene.world); }
                     live.set_sprites(scene.sprites, scene.atlas, scene.obj_palette_rgb);
                     std::string e;
                     if (!live.render(rig.solve(scene.rig, dt), controls.look, controls.grade, e)) {

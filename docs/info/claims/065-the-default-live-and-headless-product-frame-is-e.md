@@ -6,7 +6,7 @@ created: 2026-08-21
 tags: render,window
 depends: src/app/window.cpp#default_window_extent, tests/app_tests.cpp#test_default_window_extent
 reconfirmed: 2026-08-21
-verified_at: 2026-08-21 13:01:32
+verified_at: 2026-08-21 13:33:06
 ---
 
 ## Claim
@@ -24,3 +24,7 @@ A default live or headless launch produces a non-16:9 frame, or the 2D reference
 ## Re-confirmed 2026-08-21
 
 Full scripts/verify.sh passed 16/16 CTest plus selftest, clang-format, clang-tidy, and structure on 2026-08-21; ./run.sh --frames 2 --no-vsync exercised the default live launcher successfully.
+
+## Re-confirmed 2026-08-21
+
+Full verify passed after connected-world integration and the default launcher opened successfully at the shared Window extent; the 1024x576 real headless render remains the sizing evidence.

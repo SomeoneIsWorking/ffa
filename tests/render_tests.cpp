@@ -192,7 +192,8 @@ int main() {
         check(near(c.yaw_degrees, 90.0f), "and looks the way the player faces");
     }
 
-    // Smoothing: with a real dt the camera moves PART of the way, and a room change is a cut.
+    // Smoothing: with a real dt the camera moves PART of the way. Crossing a room boundary on the
+    // same map stays continuous; changing maps is the only coordinate-space cut.
     {
         CameraRig rig;
         rig.set_mode(CameraMode::kFollow);
@@ -200,17 +201,21 @@ int main() {
         in.have_player = true;
         in.player_x    = 0.0f;
         in.player_z    = 0.0f;
-        in.room_key    = room_key(3, 0, 0);
+        in.map_key     = 3;
         rig.solve(in, 0.0f);
         in.player_x        = 10.0f;
         const Camera moved = rig.solve(in, 1.0f / 60.0f);
         check(moved.target_x > 0.0f && moved.target_x < 10.0f,
               "the camera moves part of the way toward the player in one frame");
 
-        in.room_key      = room_key(3, 1, 0);
+        in.player_x             = 11.0f;
+        const Camera continuous = rig.solve(in, 1.0f / 60.0f);
+        check(continuous.target_x > moved.target_x && continuous.target_x < 11.0f,
+              "walking into another room stays continuous in map coordinates");
+
+        in.map_key       = 4;
         const Camera cut = rig.solve(in, 1.0f / 60.0f);
-        check(near(cut.target_x, 10.0f),
-              "walking into another room CUTS to the new pose instead of gliding across the world");
+        check(near(cut.target_x, 11.0f), "changing maps resets smoothing because it changes coordinate space");
     }
 
     // Modes cycle, and the viewer's adjustments survive a mode change.

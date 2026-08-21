@@ -40,14 +40,16 @@ bool parse_camera_mode(const std::string& text, CameraMode& out);
 
 // What the rig needs from the running game, with absence spelled out rather than encoded as zero.
 struct RigInput {
-    bool have_player  = false;
-    float player_x    = 0.0f; // world units, the player's feet
-    float player_z    = 0.0f;
-    bool facing_known = false;
-    float facing_yaw  = 0.0f; // degrees; see yaw_for_facing()
-    // Identifies the room. Any change snaps the camera instead of gliding it across the world,
-    // because a room transition is a cut, not a movement.
-    int room_key = -1;
+    bool have_player    = false;
+    float player_x      = 0.0f; // world units, the player's feet
+    float player_z      = 0.0f;
+    bool facing_known   = false;
+    float facing_yaw    = 0.0f; // degrees; see yaw_for_facing()
+    float room_center_x = world::kRoomW * 0.5f;
+    float room_center_z = world::kRoomH * 0.5f;
+    // A room transition is ordinary movement in the connected map. Only changing maps is a real
+    // discontinuity that resets smoothing.
+    int map_key = -1;
 };
 
 // The player's facing byte (game::Facing bits) as a camera yaw. North is 0 and yaw increases
@@ -55,9 +57,6 @@ struct RigInput {
 // Returns false when the byte names no single direction, so the caller keeps the yaw it had rather
 // than snapping to north.
 bool yaw_for_facing(std::uint8_t facing, float& yaw_degrees);
-
-// Room key from the room registers, so a change in any of the three snaps the camera.
-inline int room_key(int map, int x, int y) { return (map << 16) | (x << 8) | y; }
 
 class CameraRig {
   public:
@@ -109,7 +108,7 @@ class CameraRig {
     // Smoothed state.
     bool have_smoothed_ = false;
     float sx_ = 0.0f, sz_ = 0.0f, syaw_ = 0.0f;
-    int last_room_  = -1;
+    int last_map_   = -1;
     bool fell_back_ = false;
 };
 

@@ -105,12 +105,11 @@ void CameraRig::reset() {
 }
 
 Camera CameraRig::solve(const RigInput& in, float dt) {
-    // Walking through a door is a cut, not a movement: the room's contents change wholesale and the
-    // player reappears on the far side. Gliding across that would be a camera sweeping through a
-    // wall into a room that no longer exists.
-    if (in.room_key != last_room_) {
+    // Rooms now coexist in one map-space scene. Resetting here would preserve the old screen cut
+    // even though the geometry is continuous; only a map change names a different coordinate space.
+    if (in.map_key != last_map_) {
         have_smoothed_ = false;
-        last_room_     = in.room_key;
+        last_map_      = in.map_key;
     }
 
     CameraMode mode = mode_;
@@ -130,17 +129,18 @@ Camera CameraRig::solve(const RigInput& in, float dt) {
     cam.fov_degrees = framing_.room_fov;
 
     if (mode == CameraMode::kRoom) {
-        const float tx = world::kRoomW * 0.5f, tz = world::kRoomH * 0.5f;
-        sx_               = tx;
-        sz_               = tz;
+        const float tx    = in.have_player ? in.player_x : in.room_center_x;
+        const float tz    = in.have_player ? in.player_z : in.room_center_z;
+        sx_               = approach(have_smoothed_ ? sx_ : tx, tx, dt, framing_.smoothing);
+        sz_               = approach(have_smoothed_ ? sz_ : tz, tz, dt, framing_.smoothing);
         syaw_             = approach_angle(have_smoothed_ ? syaw_ : yaw_, yaw_, dt, framing_.smoothing);
         have_smoothed_    = true;
         cam.pitch_degrees = std::clamp(framing_.room_pitch + pitch_offset_, 2.0f, 89.0f);
         cam.distance      = std::max(1.0f, framing_.room_distance + distance_offset_);
         cam.yaw_degrees   = syaw_;
-        cam.target_x      = tx;
+        cam.target_x      = sx_;
         cam.target_y      = 0.0f;
-        cam.target_z      = tz;
+        cam.target_z      = sz_;
         return cam;
     }
 

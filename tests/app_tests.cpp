@@ -10,6 +10,7 @@
 #include <print>
 #include <string>
 
+#include "app/connected_world.h"
 #include "app/input_log.h"
 #include "app/live_geometry_cache.h"
 #include "app/window.h"
@@ -148,6 +149,24 @@ void test_default_window_extent() {
           "a non-positive scale is clamped to one without losing widescreen composition");
 }
 
+void test_connected_room_bounds() {
+    const auto middle = ffa::app::connected_room_bounds(16, 16, 5, 6);
+    check(middle.min_x == 3 && middle.max_x == 7 && middle.min_y == 4 && middle.max_y == 8 && middle.count() == 25,
+          "the connected-world stream covers a five-by-five neighborhood away from map edges");
+
+    const auto corner = ffa::app::connected_room_bounds(16, 16, 0, 0);
+    check(corner.min_x == 0 && corner.max_x == 2 && corner.min_y == 0 && corner.max_y == 2 && corner.count() == 9,
+          "the connected-world stream clips to map bounds without inventing rooms");
+
+    const auto small = ffa::app::connected_room_bounds(4, 2, 1, 1);
+    check(small.count() == 8, "a small map is streamed in full rather than padded with empty screens");
+
+    ffa::world::RomData unloaded;
+    check(!ffa::app::room_is_in_map(unloaded, -1, 0, 0) &&
+              !ffa::app::room_is_in_map(unloaded, ffa::world::kMapCount, 0, 0),
+          "non-map presentation registers are refused before indexing the ROM map table");
+}
+
 } // namespace
 
 int main() {
@@ -156,6 +175,7 @@ int main() {
     test_rejections();
     test_live_geometry_cache();
     test_default_window_extent();
+    test_connected_room_bounds();
     std::println("{} check(s) run, {} failed", g_checks, g_failures);
     return g_failures == 0 ? 0 : 1;
 }

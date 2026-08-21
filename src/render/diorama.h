@@ -5,7 +5,9 @@
 // same way every other part of this port is checked, instead of only being looked at.
 #pragma once
 
+#include <array>
 #include <cstdint>
+#include <memory>
 #include <span>
 #include <string>
 #include <string_view>
@@ -56,6 +58,17 @@ struct Grade {
     float vignette        = 0.30f;
 };
 
+// One independently coloured room in map space. Rooms on the same map share tile graphics but
+// can select different DX palette blocks, so a connected world cannot be flattened into the old
+// single-palette draw without recolouring its neighbors.
+struct WorldChunk {
+    std::shared_ptr<const world::RoomMesh> mesh;
+    std::vector<std::uint8_t> tile_atlas;
+    std::vector<float> palette_rgb;
+    float origin_x = 0.0f;
+    float origin_z = 0.0f;
+};
+
 class Diorama {
   public:
     ~Diorama();
@@ -98,6 +111,10 @@ class Diorama {
     void set_mesh(const world::RoomMesh& mesh, std::span<const std::uint8_t> index_atlas,
                   std::span<const float> palette_rgb);
 
+    // Replaces the terrain with independently textured/paletted chunks in one map coordinate
+    // system. Origins are applied during upload, leaving the authored room meshes reusable.
+    void set_world(std::span<const WorldChunk> chunks);
+
     // Characters. `index_atlas` is a 128x256 R8 image of the guest's OBJ tiles across both VRAM
     // banks, storing a colour INDEX 0-3 per pixel; `obj_palette_rgb` is 32 GBC-corrected RGB
     // triples (8 OBJ palettes x 4). Index 0 is transparent, as on the hardware.
@@ -121,6 +138,13 @@ class Diorama {
     int height() const { return height_; }
 
   private:
+    struct TerrainGpu {
+        SDL_GPUBuffer* vertices = nullptr;
+        SDL_GPUTexture* atlas   = nullptr;
+        std::array<float, 32 * 4> palette{};
+        std::uint32_t vertex_count = 0;
+    };
+
     // Submits `cmd` and latches the device lost if it fails. Returns false when it did.
     bool submit(SDL_GPUCommandBuffer* cmd, const char* where);
     // Acquires a command buffer, latching on failure. Null means "do not proceed".
@@ -134,16 +158,14 @@ class Diorama {
     bool create_model_pipeline(std::string& error);
     bool create_post_pipeline(std::string& error);
     bool read_back(std::string& error);
+    void set_model_vertices(std::span<const world::ModelVertex> vertices);
 
     SDL_GPUDevice* device_                    = nullptr;
     SDL_Window* window_                       = nullptr;
     SDL_GPUGraphicsPipeline* pipeline_        = nullptr;
-    SDL_GPUBuffer* vertex_buffer_             = nullptr;
     SDL_GPUGraphicsPipeline* sprite_pipeline_ = nullptr;
     SDL_GPUBuffer* sprite_buffer_             = nullptr;
     SDL_GPUTexture* sprite_atlas_             = nullptr;
-    SDL_GPUTexture* tile_atlas_               = nullptr;
-    float palette_[32 * 4]{};
     float obj_palette_[32 * 4]{};
     SDL_GPUSampler* sampler_           = nullptr;
     SDL_GPUSampler* sampler_linear_    = nullptr; // for the post pass, which must interpolate
@@ -160,8 +182,8 @@ class Diorama {
     SDL_GPUTexture* scene_target_            = nullptr;
     SDL_GPUTexture* colour_target_           = nullptr;
     SDL_GPUTexture* depth_target_            = nullptr;
+    std::vector<TerrainGpu> terrain_;
     int width_ = 0, height_ = 0;
-    std::uint32_t vertex_count_ = 0;
     std::vector<std::uint32_t> readback_;
 };
 

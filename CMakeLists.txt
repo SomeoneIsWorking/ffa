@@ -126,6 +126,7 @@ add_library(ffa_render STATIC
     src/render/camera_view.cpp
     src/render/diorama.cpp
     src/render/camera_rig.cpp
+    src/render/projection.cpp
 )
 target_include_directories(ffa_render PUBLIC src ${SHADER_DIR})
 # ffa_game for the camera rig: it turns the game's own facing byte into a camera yaw, and reading
@@ -151,12 +152,14 @@ target_link_libraries(ffa_hooks PUBLIC ffa_gb)
 
 # ── app: the interactive shell ─────────────────────────────────────────────────────────────────
 add_library(ffa_app STATIC
+    src/app/connected_world.cpp
     src/app/control_panel.cpp
     src/app/input_log.cpp
     src/app/live_geometry_cache.cpp
     src/app/live_palette.cpp
     src/app/live_tile_atlas.cpp
     src/app/rml_renderer.cpp
+    src/app/rom_room_scene.cpp
     src/app/window.cpp
     src/app/scene_assets.cpp
     ${rmlui_SOURCE_DIR}/Backends/RmlUi_Platform_SDL.cpp
@@ -216,12 +219,17 @@ add_test(NAME app COMMAND ffa_app_tests)
 add_test(NAME tidy_live_geometry
          COMMAND ${CLANG_TIDY_EXE} -p ${CMAKE_BINARY_DIR}
                  ${CMAKE_CURRENT_SOURCE_DIR}/src/app/live_geometry_cache.cpp)
+add_test(NAME tidy_connected_world
+         COMMAND ${CLANG_TIDY_EXE} -p ${CMAKE_BINARY_DIR}
+                 ${CMAKE_CURRENT_SOURCE_DIR}/src/app/connected_world.cpp
+                 ${CMAKE_CURRENT_SOURCE_DIR}/src/app/rom_room_scene.cpp)
 add_test(NAME tidy_room_props
          COMMAND ${CLANG_TIDY_EXE} -p ${CMAKE_BINARY_DIR}
                  ${CMAKE_CURRENT_SOURCE_DIR}/src/world/room_prop_geometry.cpp)
 add_test(NAME tidy_camera_view
          COMMAND ${CLANG_TIDY_EXE} -p ${CMAKE_BINARY_DIR}
-                 ${CMAKE_CURRENT_SOURCE_DIR}/src/render/camera_view.cpp)
+                 ${CMAKE_CURRENT_SOURCE_DIR}/src/render/camera_view.cpp
+                 ${CMAKE_CURRENT_SOURCE_DIR}/src/render/projection.cpp)
 add_test(NAME tidy_diorama
          COMMAND ${CLANG_TIDY_EXE} -p ${CMAKE_BINARY_DIR}
                  ${CMAKE_CURRENT_SOURCE_DIR}/src/render/diorama.cpp
@@ -235,14 +243,16 @@ add_test(NAME woven_models
                  ${VOXEL_PLANS})
 
 set(FORMATTED_SOURCES
+    src/app/connected_world.cpp src/app/connected_world.h
     src/app/control_panel.cpp src/app/control_panel.h src/app/control_state.h
     src/app/live_geometry_cache.cpp src/app/live_geometry_cache.h
     src/app/live_palette.cpp src/app/live_palette.h
     src/app/live_tile_atlas.cpp src/app/live_tile_atlas.h
-    src/app/rml_renderer.cpp src/app/rml_renderer.h src/app/window.cpp src/app/window.h
+    src/app/rml_renderer.cpp src/app/rml_renderer.h src/app/rom_room_scene.cpp src/app/rom_room_scene.h
+    src/app/window.cpp src/app/window.h
     src/gb/machine.h src/hooks/overrides.h src/main.cpp src/render/camera_rig.cpp
     src/render/camera_rig.h src/render/camera_view.cpp src/render/camera_view.h
-    src/render/diorama.cpp src/render/diorama.h
+    src/render/diorama.cpp src/render/diorama.h src/render/projection.cpp src/render/projection.h
     src/world/diorama_mesh.cpp src/world/diorama_mesh.h src/world/metatile_shapes.cpp
     src/world/metatile_shapes.h src/world/room_scene_geometry.cpp src/world/room_scene_geometry.h
     src/world/room_prop_geometry.cpp src/world/room_prop_geometry.h
