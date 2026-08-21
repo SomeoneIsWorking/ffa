@@ -113,13 +113,16 @@ struct ShapeSpec {
     // only states that an authored shape such as stairs has a visible surface above y=0.
     bool walk_surface = false;
 
-    // Which metatile's picture lies on the floor under this cell, or -1 for the cell's own.
+    // Which metatile's picture lies on the floor under this cell, or -1 for the cell's own. On an
+    // explicitly authored flat cell this is also the complete visible surface: it removes baked
+    // top-down decoration such as a shadow that no longer belongs after its object moved into 3D.
     //
     // A cell drawn as an object still needs ground beneath it, and its OWN picture is a picture of
     // the object — so a woven pot ends up standing on a painted pot. Naming the room's floor tile
     // instead invents nothing: the artwork used is that metatile's own, taken from the live tilemap
-    // where the room actually uses it. If the room contains no such cell, the miss is reported and
-    // the cell falls back to its own picture rather than to a guess.
+    // where the room actually uses it. The same explicit replacement on a flat cell is useful for
+    // room art that bakes in an object's old top-down shadow. If the room contains no such cell, the
+    // miss is reported and the cell falls back to its own picture rather than to a guess.
     int floor_metatile = -1;
 
     // Which metatile paints the upward faces of a facade-painted model, or -1 to use the facade.

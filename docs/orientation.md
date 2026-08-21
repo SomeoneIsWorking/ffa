@@ -151,6 +151,9 @@ pixel-extrusion placement, no colour-index height mask, and no runtime path that
 from source artwork. `paint=tile`, `paint=front` and `paint=game` can colour authored geometry but
 cannot create it. A facade model may name `top=$NN` separately (cliff face versus grass cap), and
 `offset-x`/`offset-z` moves an explicitly named model rather than inferring support from neighbours.
+An exact `flat floor=$NN` placement replaces that cell's complete picture with live room-floor art;
+it exists for baked top-down decoration, such as a shadow, that becomes wrong once its object is 3D.
+It is per-cell authoring, never a metatile-wide cleanup rule.
 
 **TAB is not Select.** TAB switches the view only; Right Shift is Select. A hotkey that is also a
 game button presses the button too — that bug has been shipped once already.

@@ -57,13 +57,14 @@ int main() {
     {
         ffa::world::RoomSceneLibrary rooms;
         check(rooms.load("data/diorama/rooms", err), "the committed manual room scenes load");
-        check(rooms.scene_count() == 2 && rooms.placement_count() == 89,
+        check(rooms.scene_count() == 2 && rooms.placement_count() == 92,
               "both manual rooms and every explicit cell are counted");
         const auto* cliff = rooms.find(0x00, 0x05, 0x06);
         check(cliff != nullptr, "the outdoor cliff room is keyed by its exact map and room coordinates");
         const auto* upper_tree = cliff ? cliff->find(0, 0, 0x37) : nullptr;
-        check(upper_tree && upper_tree->spec.shape == ffa::world::Shape::kModel && upper_tree->spec.level == 1.0f,
-              "the northwest tree is explicitly modelled on the upper terrace");
+        check(upper_tree && upper_tree->spec.shape == ffa::world::Shape::kModel && upper_tree->spec.level == 1.0f &&
+                  upper_tree->spec.paint == ffa::world::ShapeSpec::Paint::kGame,
+              "the northwest tree is explicitly modelled and voxel-shaded on the upper terrace");
         const auto* bend = cliff ? cliff->find(0, 4, 0x51) : nullptr;
         check(bend && bend->spec.shape == ffa::world::Shape::kModel && bend->spec.model == "cliff_wall_west_lower" &&
                   bend->spec.top_metatile == 0x00,
@@ -74,8 +75,10 @@ int main() {
               "the lower tower artwork belongs to the projecting tower and names its stone cap");
         check(cliff && cliff->find(0, 0, 0x36) == nullptr,
               "a room placement refuses a cell whose expected metatile no longer matches");
-        check(cliff && cliff->find(2, 2, 0x69) == nullptr,
-              "an omitted cell stays unplaced instead of inheriting a tile-wide rule");
+        const auto* old_shadow = cliff ? cliff->find(2, 2, 0x69) : nullptr;
+        check(old_shadow && old_shadow->spec.shape == ffa::world::Shape::kFlat &&
+                  old_shadow->spec.floor_metatile == 0x00,
+              "the old top-down cliff shadow is explicitly replaced by this room's live grass");
 
         ffa::world::ShapeTable legacy;
         check(legacy.load_text("00 $00 upright\n", "<legacy>", err), "the legacy rule used by the falsifier parses");
@@ -107,9 +110,12 @@ int main() {
         const auto layer_size = [&](int z) {
             return std::ranges::count_if(conifer.voxels, [=](const auto& voxel) { return voxel.z == z; });
         };
-        check(conifer.size_z == 27 && layer_size(5) > layer_size(4) && layer_size(11) > layer_size(10) &&
-                  layer_size(17) > layer_size(16),
-              "the conifer is tall and its separately authored branch tiers flare back outward");
+        std::set<std::uint8_t> conifer_colours;
+        for (const auto& voxel : conifer.voxels) conifer_colours.insert(voxel.colour);
+        check(conifer.size_x == 11 && conifer.size_z == 27 && conifer_colours.size() == 3 &&
+                  layer_size(4) > layer_size(3) && layer_size(11) > layer_size(10) && layer_size(18) > layer_size(17) &&
+                  layer_size(23) > layer_size(22),
+              "the conifer has explicit voxel colours and four branch tiers that flare beyond the trunk");
     }
 
     // `face=camera` is not a synonym for the historical +z plane. Its mesh must retain the

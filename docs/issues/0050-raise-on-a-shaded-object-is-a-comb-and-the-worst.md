@@ -180,11 +180,26 @@ Its first revision omitted the fourth tower-art row, leaving two loose shapes on
 chamfered the towers away from the keep; those cells now belong to the tower groups and the tower
 backs attach squarely while their fronts remain octagonal. A later keep plan invented eight rows of
 stair voxels in front of `$2e`, but that source art is a door: all stair voxels are removed and the
-door remains painted on the vertical wall. The old 14-voxel conifer heightfield was also too squat
-and could not overhang. `conifer.vxt` now writes a trunk and four reflaring branch tiers explicitly
-across 27 layers. The original pixels only paint these surfaces through `paint=front`/`top=` and
-still change with the live DMG/DX palette.
+door remains painted on the vertical wall.
+
+The first 27-layer conifer revision fixed the occupancy but still used `paint=tile`, wrapping the
+old top-down tree pixels around large solid branch discs. It was technically voxel geometry and
+still read as the same muddy sprite. The current `conifer.vxt` is an 11x11x27, 581-voxel tree with
+a visible trunk, explicit gaps and four separately reflaring tiers. Its l/m/d/t assignments use
+`paint=game`: manually assigned voxel shade indices resolved through the live DMG/DX palette, not
+source pixels projected onto the shape.
+
+The three `$69/$6e` cells at `(2,2)`, `(1,3)` and `(1,4)` were also misdiagnosed as harmless flat
+grass shadows. They are correct for the original top-down picture but point in that picture's fixed
+direction after the cliff stands in 3D, producing the misaligned wedges in the 2026-08-21 crop.
+Those exact cells now say `flat floor=$00`, borrowing this room's live grass artwork; the renderer
+supports that explicit flat replacement generally and a unit test proves it actually changes the
+surface. There is no metatile-wide shadow removal rule.
+
+The original pixels still paint cliff surfaces through `paint=front`/`top=` and change with the
+live DMG/DX palette.
 AoM/Vita3K views were used only to check proportions—flat capped ledges, upper trees, attached
 projecting towers—and no remake asset is tracked. The reviewed views are
-`scratch/screenshots/cliff-door-tree-fix-{front,yaw35,top}.png` and
-`scratch/screenshots/castle-door-tree-fix-{front,yaw35,top}.png`.
+`scratch/screenshots/cliff-voxel-tree-green-{front,yaw35}.png`,
+`scratch/screenshots/cliff-voxel-tree-shadow-fix-top.png`, and
+`scratch/screenshots/castle-voxel-tree-final-yaw35.png`.

@@ -435,10 +435,11 @@ RoomMesh build_room_mesh(std::span<const std::uint8_t> room_tiles, std::span<con
             // walls is the most visible mismatch there is. One asset covers one cell.
             // (The hand-drawn ground-art path was removed with the art pipeline.)
 
-            const bool is_standing = cell.spec.shape == Shape::kUpright || cell.spec.shape == Shape::kCross;
-            const float ground_y   = cell.spec.level + (cell.spec.shape == Shape::kFlat ? cell.spec.lift : 0.0f);
-            push_ground(mesh.vertices, x0, z0, x0 + 1.0f, z0 + 1.0f, ground_y, is_standing ? floor_art(i) : art_at(i),
-                        shade_at);
+            const bool is_standing       = cell.spec.shape == Shape::kUpright || cell.spec.shape == Shape::kCross;
+            const bool replaces_flat_art = cell.spec.shape == Shape::kFlat && cell.spec.floor_metatile >= 0;
+            const float ground_y         = cell.spec.level + (cell.spec.shape == Shape::kFlat ? cell.spec.lift : 0.0f);
+            push_ground(mesh.vertices, x0, z0, x0 + 1.0f, z0 + 1.0f, ground_y,
+                        (is_standing || replaces_flat_art) ? floor_art(i) : art_at(i), shade_at);
         }
     }
 

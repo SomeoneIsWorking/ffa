@@ -43,6 +43,9 @@ int main() {
         check(ffa::world::parse_shape_line("03 $1d model model=x floor=$38", 4, map, mt, spec, error) &&
                   spec.floor_metatile == 0x38,
               "floor= names the metatile whose picture lies underneath");
+        check(ffa::world::parse_shape_line("03 $1d flat floor=$38", 4, map, mt, spec, error) &&
+                  spec.floor_metatile == 0x38,
+              "an exact flat placement can replace baked decoration with live room-floor artwork");
         check(ffa::world::parse_shape_line("03 $1d model model=x paint=front top=$38", 5, map, mt, spec, error) &&
                   spec.top_metatile == 0x38,
               "top= names a facade model's upward-face artwork");
@@ -228,6 +231,27 @@ int main() {
         const RoomMesh starved = build_room_mesh(one, mts, art2, &tp, 3, {}, 0.0f, &plib);
         check(starved.model_faces == 0 && starved.model_vertices.empty(),
               "with no tile pixels a tile-painted model draws nothing rather than guessing");
+    }
+
+    // An explicitly authored flat replacement is how a room removes top-down shadow pixels after
+    // the thing casting them has moved into 3D. It borrows a real floor cell from the live room;
+    // it must not fabricate a colour or quietly leave the original decorated tile in place.
+    {
+        using namespace ffa::world;
+        std::vector<std::uint8_t> tiles(kRoomW * kRoomH, 0x00);
+        tiles[0] = 0x10;
+        std::vector<Metatile> mts(0x20);
+        std::vector<CellArt> art(kRoomW * kRoomH);
+        for (auto& sub : art[0].sub) sub.tile = 15; // decorated cell, far right of atlas row
+        for (auto& sub : art[1].sub) sub.tile = 0;  // live floor source, far left
+
+        std::string error;
+        ShapeTable table;
+        check(table.load_text("03 $00 flat\n03 $10 flat floor=$00\n", "<test>", error),
+              "an explicit flat floor replacement parses");
+        const RoomMesh mesh = build_room_mesh(tiles, mts, art, &table, 3, {}, 0.0f);
+        check(!mesh.vertices.empty() && mesh.vertices.front().u < 0.1f,
+              "a flat floor replacement draws the borrowed live floor, not its baked decoration");
     }
 
     std::println("{} check(s) run, {} failed", g_checks, g_failures);
