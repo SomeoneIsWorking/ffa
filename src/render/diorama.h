@@ -11,6 +11,7 @@
 #include <string_view>
 #include <vector>
 
+#include "render/camera_view.h"
 #include "world/diorama_mesh.h"
 
 struct SDL_GPUCommandBuffer;
@@ -54,45 +55,6 @@ struct Grade {
     float bloom_threshold = 0.84f;
     float vignette        = 0.30f;
 };
-
-// A camera POSE, and nothing else: it knows where it is and what it looks at, and nothing about the
-// game. Turning live state into one of these is render/camera_rig.h's job.
-//
-// The eye sits on an orbit about the target:
-//
-//     eye = target + distance * (cos(pitch)*sin(yaw), sin(pitch), cos(pitch)*cos(yaw))
-//
-// so yaw 0 puts the camera on +z looking north, and yaw increases counter-clockwise seen from
-// above. `distance` 0 is the degenerate case ON PURPOSE — it is first person: the eye is the
-// target, and the same yaw/pitch then say which way it looks rather than where it stands.
-struct Camera {
-    // An HD-2D camera: high, tilted down, looking at the middle of the room. Not a top-down view —
-    // the tilt is what makes authored geometry read as a diorama.
-    float pitch_degrees = 52.0f;
-    float yaw_degrees   = 0.0f;
-    // Framed so a whole 10x8 room fits with margin: at this pitch the room is foreshortened, so the
-    // distance is set from the room's diagonal rather than its width.
-    float distance    = 15.4f;
-    float fov_degrees = 40.0f;
-    float target_x    = world::kRoomW * 0.5f;
-    float target_y    = 0.0f;
-    float target_z    = world::kRoomH * 0.5f;
-
-    bool first_person() const { return distance < 0.001f; }
-};
-
-// The pose resolved into vectors: where the eye is, which way it looks, and the horizontal right
-// the billboards turn about. Exposed because it is the part of the renderer that can be wrong in a
-// way a picture hides — a basis that has gone NaN draws an empty frame, which looks exactly like a
-// camera pointed at nothing — and because a GPU is not needed to check it.
-struct CameraBasis {
-    float eye[3];
-    float forward[3]; // unit, from the eye toward what it is looking at
-    float right[3];   // unit, horizontal
-    float up[3];      // the up used for the view matrix; not (0,1,0) when looking straight down
-};
-
-CameraBasis camera_basis(const Camera& camera);
 
 class Diorama {
   public:

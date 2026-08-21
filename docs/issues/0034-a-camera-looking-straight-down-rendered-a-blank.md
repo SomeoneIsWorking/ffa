@@ -21,9 +21,9 @@ too.
 
 **Fix:** the right vector now comes from the YAW ALONE — `(cos yaw, 0, -sin yaw)` — and up is
 `right x forward`. Yaw-derived, there is no degenerate direction at all: pitch 90 is an ordinary
-pose. It is also the correct vector for billboarding on its own terms, because an upright character
-turns about the world's y axis only. `camera_basis()` in `src/render/diorama.cpp` is now the single
-place both come from, and it is exposed in the header so it can be checked without a GPU.
+pose. `camera_basis()` in `src/render/diorama.cpp` is the single place both billboard axes come
+from, and it is exposed in the header so they can be checked without a GPU. Camera-right turns the
+sprite horizontally; camera-up keeps it screen-upright at pitched views (issue #30).
 
 **Why it survived so long:** an all-NaN frame and a camera pointed at nothing look identical, and
 the failing pose was one nobody rendered — it lived in the `--help` text as advice. The regression

@@ -1,17 +1,29 @@
 ---
 id: 30
-title: Billboards looked flat; the vertical offset was fine all along
+title: Billboards were world-vertical but visibly foreshortened by camera pitch
 status: resolved
 symptom: Sprites in the diorama appeared to lie flat on the floor rather than stand upright
 tags: render,method
 created: 2026-08-06
-updated: 2026-08-06
+updated: 2026-08-21
 ---
 
-They were upright the whole time. I first blamed the camera-right vector, derived from view_proj rows, and replaced it with one computed from eye/target — the render came out BYTE-IDENTICAL, because the derived vector had already normalised to (1,0,0).
+The first investigation proved that the quad had its requested world-space height: multiplying the
+height by four multiplied its rendered extent by four. That ruled out a missing/zero vertical
+offset, but the conclusion that the billboard was visually correct was too broad.
 
-What settled it was a diagnostic rather than another guess: multiply the billboard height by 4 and measure the rendered sprite. Extent went to 133 px, i.e. ~33 px at 1x, which is what a 16 px sprite should occupy when a 16 px metatile spans ~56 px. The billboard was correct; a small, largely transparent sprite simply does not look tall.
+The shipping vertex shader used camera-right for horizontal offsets and world `+Y` for vertical
+offsets. That makes a physically vertical card, but the normal 52-degree camera looks steeply down
+that axis. Projection foreshortens the sprite until it reads as a card laid into the terrain. The
+problem becomes obvious by rendering the same saved room at pitch 20 and pitch 52: the former looks
+upright, the latter squat and tilted, even though both contain the same world-height quad.
 
-Lesson: an identical render after a "fix" is information — it says the thing changed was not the cause. Measure the quantity in question instead of adjusting the next plausible suspect.
+The intended HD-2D contract is **screen-upright artwork with feet anchored in the world**, not a
+world-vertical plane. `sprite.vert` now offsets along the resolved camera-right and camera-up axes.
+The foot position remains the entity's world position, contact shadows remain on the terrain, and
+the full sprite height faces the viewer at every pitch. The before/after evidence is
+`scratch/screenshots/upright-{current,fixed}.png`; the camera-basis test proves its up axis is unit
+length and perpendicular to the view at the shipping pitch.
 
-(The eye/target derivation was kept anyway: it is clearer and stays correct if the camera ever orbits.)
+The original diagnostic remains useful: it correctly ruled out a zero height. It did not determine
+which coordinate frame the height needed to use.

@@ -10,7 +10,7 @@ ROOT = Path(__file__).resolve().parents[1]
 LEGACY_LIMITS = {
     "src/main.cpp": 2130,
     "src/world/diorama_mesh.cpp": 991,
-    "src/render/diorama.cpp": 870,
+    "src/render/diorama.cpp": 845,
     "src/probe/explorer.cpp": 815,
 }
 DEFAULT_LIMIT = 700

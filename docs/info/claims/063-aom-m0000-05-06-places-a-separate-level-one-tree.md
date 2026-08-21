@@ -6,7 +6,7 @@ created: 2026-08-21
 tags: hd2d,authoring,reference,tree
 depends: src/world/room_prop_geometry.cpp#append_room_props
 reconfirmed: 2026-08-21
-verified_at: 2026-08-21 12:35:20
+verified_at: 2026-08-21 12:52:12
 ---
 
 ## Claim
@@ -28,3 +28,7 @@ the AoM ODT object interpretation or room correspondence is disproved, or a ship
 ## Re-confirmed 2026-08-21
 
 Verified 2026-08-21: the parsed scene contains exactly one prop at cell (0,4), level 1; the shipping mesh test emits it within that cell using the requested live tree palette; the real DX perspective render shows it on the west terrace; full 14/14 CTest, binary selftest, clang-format, structure and clang-tidy passed.
+
+## Re-confirmed 2026-08-21
+
+Reverified after ed2874b landed: the room still loads one level-one conifer prop at cell (0,4), the focused geometry test and full 15/15 suite pass, and no camera-only change touched room prop emission.

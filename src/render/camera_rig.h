@@ -28,7 +28,7 @@
 #include <cstdint>
 #include <string>
 
-#include "render/diorama.h"
+#include "render/camera_view.h"
 
 namespace ffa::render {
 

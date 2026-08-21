@@ -18,13 +18,14 @@ namespace {
 int g_checks = 0, g_failures = 0;
 void check(bool cond, std::string_view what) {
     ++g_checks;
-    if (!cond) { ++g_failures; std::println("FAIL  {}", what); }
+    if (!cond) {
+        ++g_failures;
+        std::println("FAIL  {}", what);
+    }
 }
 bool near(float a, float b, float eps = 0.001f) { return std::abs(a - b) < eps; }
-bool finite3(const float v[3]) {
-    return std::isfinite(v[0]) && std::isfinite(v[1]) && std::isfinite(v[2]);
-}
-}  // namespace
+bool finite3(const float v[3]) { return std::isfinite(v[0]) && std::isfinite(v[1]) && std::isfinite(v[2]); }
+} // namespace
 
 int main() {
     using namespace ffa::render;
@@ -33,14 +34,13 @@ int main() {
     // Yaw 0 is where the room camera has always been: on +z, looking north, with +x to the right.
     {
         Camera c{};
-        c.pitch_degrees = 0.0f;
-        c.distance = 10.0f;
-        c.target_x = 0.0f;
-        c.target_y = 0.0f;
-        c.target_z = 0.0f;
+        c.pitch_degrees     = 0.0f;
+        c.distance          = 10.0f;
+        c.target_x          = 0.0f;
+        c.target_y          = 0.0f;
+        c.target_z          = 0.0f;
         const CameraBasis b = camera_basis(c);
-        check(near(b.eye[0], 0.0f) && near(b.eye[1], 0.0f) && near(b.eye[2], 10.0f),
-              "yaw 0 puts the eye on +z");
+        check(near(b.eye[0], 0.0f) && near(b.eye[1], 0.0f) && near(b.eye[2], 10.0f), "yaw 0 puts the eye on +z");
         check(near(b.forward[2], -1.0f), "yaw 0 looks north (-z)");
         check(near(b.right[0], 1.0f) && near(b.right[2], 0.0f), "yaw 0 has +x to the right");
         check(near(b.up[1], 1.0f), "a level camera has +y up");
@@ -52,36 +52,54 @@ int main() {
     // mirrored rather than as the camera being backwards.
     {
         float yaw = 0.0f;
-        check(yaw_for_facing(ffa::game::kEast, yaw) && near(yaw, -90.0f),
-              "facing east is yaw -90");
+        check(yaw_for_facing(ffa::game::kEast, yaw) && near(yaw, -90.0f), "facing east is yaw -90");
         Camera c{};
-        c.pitch_degrees = 0.0f;
-        c.distance = 0.0f;
-        c.yaw_degrees = yaw;
+        c.pitch_degrees     = 0.0f;
+        c.distance          = 0.0f;
+        c.yaw_degrees       = yaw;
         const CameraBasis b = camera_basis(c);
         check(near(b.forward[0], 1.0f, 0.01f), "yaw -90 looks along +x");
         check(near(b.right[2], 1.0f, 0.01f), "looking east, +z is to the right");
     }
 
-    check([] { float y; return yaw_for_facing(ffa::game::kNorth, y) && near(y, 0.0f); }(),
-          "facing north is yaw 0");
-    check([] { float y; return yaw_for_facing(ffa::game::kSouth, y) && near(y, 180.0f); }(),
-          "facing south is yaw 180");
-    check([] { float y; return yaw_for_facing(ffa::game::kWest, y) && near(y, 90.0f); }(),
-          "facing west is yaw 90");
+    check(
+        [] {
+            float y;
+            return yaw_for_facing(ffa::game::kNorth, y) && near(y, 0.0f);
+        }(),
+        "facing north is yaw 0");
+    check(
+        [] {
+            float y;
+            return yaw_for_facing(ffa::game::kSouth, y) && near(y, 180.0f);
+        }(),
+        "facing south is yaw 180");
+    check(
+        [] {
+            float y;
+            return yaw_for_facing(ffa::game::kWest, y) && near(y, 90.0f);
+        }(),
+        "facing west is yaw 90");
     // Refused, not averaged: two bits name no direction this can turn into an angle.
-    check([] { float y = 7.0f; return !yaw_for_facing(ffa::game::kNorth | ffa::game::kEast, y) &&
-                                      near(y, 7.0f); }(),
-          "a facing byte with two directions is REFUSED and leaves the yaw alone");
-    check([] { float y = 7.0f; return !yaw_for_facing(0x00, y); }(),
-          "a facing byte with no direction is refused");
+    check(
+        [] {
+            float y = 7.0f;
+            return !yaw_for_facing(ffa::game::kNorth | ffa::game::kEast, y) && near(y, 7.0f);
+        }(),
+        "a facing byte with two directions is REFUSED and leaves the yaw alone");
+    check(
+        [] {
+            float y = 7.0f;
+            return !yaw_for_facing(0x00, y);
+        }(),
+        "a facing byte with no direction is refused");
 
     // Straight down: the case that used to produce a blank frame. Every vector must still be
     // finite, and looking down the screen's up must be north.
     {
         Camera c{};
-        c.pitch_degrees = 90.0f;
-        c.distance = 20.0f;
+        c.pitch_degrees     = 90.0f;
+        c.distance          = 20.0f;
         const CameraBasis b = camera_basis(c);
         check(finite3(b.eye) && finite3(b.forward) && finite3(b.right) && finite3(b.up),
               "a camera looking STRAIGHT DOWN has a finite basis (it used to be all NaN)");
@@ -89,14 +107,30 @@ int main() {
         check(near(b.up[2], -1.0f, 0.01f), "looking down, north is up on screen");
     }
 
+    // Character quads use this resolved up vector, not world +Y. At the shipping HD-2D pitch,
+    // world +Y points partly into the camera and visibly squashes the character card into the
+    // terrain; camera up is perpendicular to the view and preserves the sprite's screen height.
+    {
+        Camera c{};
+        c.pitch_degrees         = 52.0f;
+        c.yaw_degrees           = 35.0f;
+        const CameraBasis b     = camera_basis(c);
+        const float up_length   = std::sqrt(b.up[0] * b.up[0] + b.up[1] * b.up[1] + b.up[2] * b.up[2]);
+        const float up_dot_view = b.up[0] * b.forward[0] + b.up[1] * b.forward[1] + b.up[2] * b.forward[2];
+        check(near(up_length, 1.0f) && near(up_dot_view, 0.0f),
+              "the sprite's camera-up axis is unit length and perpendicular to the view");
+        check(b.up[1] > 0.0f && b.up[1] < 1.0f && std::abs(b.up[2]) > 0.1f,
+              "a pitched sprite uses camera up rather than the foreshortened world +Y axis");
+    }
+
     // First person is the same formula with distance 0, not a second one.
     {
         Camera c{};
-        c.distance = 0.0f;
+        c.distance      = 0.0f;
         c.pitch_degrees = 0.0f;
-        c.target_x = 3.0f;
-        c.target_y = 0.7f;
-        c.target_z = 4.0f;
+        c.target_x      = 3.0f;
+        c.target_y      = 0.7f;
+        c.target_z      = 4.0f;
         check(c.first_person(), "distance 0 is first person");
         const CameraBasis b = camera_basis(c);
         check(near(b.eye[0], 3.0f) && near(b.eye[1], 0.7f) && near(b.eye[2], 4.0f),
@@ -122,11 +156,10 @@ int main() {
     {
         CameraRig rig;
         rig.set_mode(CameraMode::kFollow);
-        RigInput in;  // have_player = false
+        RigInput in; // have_player = false
         const Camera c = rig.solve(in, 0.0f);
         check(rig.fell_back(), "follow with no player reports that it fell back");
-        check(near(c.target_x, 5.0f) && near(c.target_z, 4.0f),
-              "and frames the room rather than (0,0)");
+        check(near(c.target_x, 5.0f) && near(c.target_z, 4.0f), "and frames the room rather than (0,0)");
     }
 
     // With a player it follows them, from a closer pose than the room camera.
@@ -135,8 +168,8 @@ int main() {
         rig.set_mode(CameraMode::kFollow);
         RigInput in;
         in.have_player = true;
-        in.player_x = 2.0f;
-        in.player_z = 7.0f;
+        in.player_x    = 2.0f;
+        in.player_z    = 7.0f;
         const Camera c = rig.solve(in, 0.0f);
         check(!rig.fell_back(), "a player present is not a fallback");
         check(near(c.target_x, 2.0f) && near(c.target_z, 7.0f), "follow targets the player");
@@ -148,12 +181,12 @@ int main() {
         CameraRig rig;
         rig.set_mode(CameraMode::kFirst);
         RigInput in;
-        in.have_player = true;
-        in.player_x = 2.0f;
-        in.player_z = 7.0f;
+        in.have_player  = true;
+        in.player_x     = 2.0f;
+        in.player_z     = 7.0f;
         in.facing_known = true;
-        in.facing_yaw = 90.0f;  // west
-        const Camera c = rig.solve(in, 0.0f);
+        in.facing_yaw   = 90.0f; // west
+        const Camera c  = rig.solve(in, 0.0f);
         check(c.first_person(), "first person has no orbit distance");
         check(c.target_y > 0.5f, "the eye is at head height, not on the floor");
         check(near(c.yaw_degrees, 90.0f), "and looks the way the player faces");
@@ -165,16 +198,16 @@ int main() {
         rig.set_mode(CameraMode::kFollow);
         RigInput in;
         in.have_player = true;
-        in.player_x = 0.0f;
-        in.player_z = 0.0f;
-        in.room_key = room_key(3, 0, 0);
+        in.player_x    = 0.0f;
+        in.player_z    = 0.0f;
+        in.room_key    = room_key(3, 0, 0);
         rig.solve(in, 0.0f);
-        in.player_x = 10.0f;
+        in.player_x        = 10.0f;
         const Camera moved = rig.solve(in, 1.0f / 60.0f);
         check(moved.target_x > 0.0f && moved.target_x < 10.0f,
               "the camera moves part of the way toward the player in one frame");
 
-        in.room_key = room_key(3, 1, 0);
+        in.room_key      = room_key(3, 1, 0);
         const Camera cut = rig.solve(in, 1.0f / 60.0f);
         check(near(cut.target_x, 10.0f),
               "walking into another room CUTS to the new pose instead of gliding across the world");
@@ -190,15 +223,13 @@ int main() {
         check(near(rig.yaw(), 30.0f), "a yaw nudge is kept");
         rig.nudge(0.0f, 500.0f, 0.0f);
         RigInput in;
-        check(rig.solve(in, 0.0f).pitch_degrees <= 89.0f,
-              "pitch is clamped to a pose that still has a horizon");
+        check(rig.solve(in, 0.0f).pitch_degrees <= 89.0f, "pitch is clamped to a pose that still has a horizon");
         rig.reset();
         check(near(rig.yaw(), 0.0f), "reset returns the viewer's adjustments to zero");
     }
 
     CameraMode parsed = CameraMode::kRoom;
-    check(parse_camera_mode("follow", parsed) && parsed == CameraMode::kFollow,
-          "a mode name parses");
+    check(parse_camera_mode("follow", parsed) && parsed == CameraMode::kFollow, "a mode name parses");
     check(!parse_camera_mode("overhead", parsed), "an unknown mode name is REFUSED, not defaulted");
 
     // ── the device-loss latch, against BOTH classes ───────────────────────────────────────────
@@ -209,7 +240,7 @@ int main() {
     // test and would also switch the renderer off on a healthy card forever.
     {
         Diorama::reset_device_lost_for_test();
-        Diorama d;   // no init(): device_ is null, so any GPU call would crash if one were made
+        Diorama d; // no init(): device_ is null, so any GPU call would crash if one were made
         std::string err;
         check(!Diorama::device_lost(), "a fresh process has NOT lost the device");
         const bool healthy_render = d.render(Camera{}, err);

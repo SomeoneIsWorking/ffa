@@ -58,7 +58,8 @@ Two things follow from this shape and are worth holding onto:
 | Place geometry in one exact room | `data/diorama/rooms/MM-XX-YY.scene` — every line names cell x,y and its expected metatile; `prop x,y` adds a separately named model on a cell whose ground/support placement is already authored |
 | Sculpt an object by hand | a `.vox` in `data/diorama/voxels/` (MagicaVoxel, or `tools/vox/weave.py` from a text plan) — also hot-reloads |
 | How a placement keyword behaves | `src/world/metatile_shapes.cpp` (parser), `src/world/room_scene_geometry.cpp` (manual levels/planes), `src/world/diorama_mesh.cpp` (room assembly), `src/world/voxel_surface_mesh.cpp` (only exposed faces of authored voxels) |
-| Where the camera is and what it follows | `src/render/camera_rig.{h,cpp}` |
+| Camera pose and its resolved basis | `src/render/camera_view.{h,cpp}` |
+| What the camera follows and how it moves | `src/render/camera_rig.{h,cpp}` |
 | How a pose becomes a picture (lighting, post) | `src/render/diorama.{h,cpp}`, `src/render/shaders/` |
 | What state the port can see | `src/game/state.{h,cpp}` — add the symbol to `bind()`, it is fatal if missing |
 | ROM-side tables (maps, metatiles, collision) | `src/world/rom_data.cpp` (C++) and `tools/extract/ffa_rom.py` (Python, the verified pipeline) |
@@ -104,7 +105,8 @@ atlases are genuinely different whenever the BG is in $8800 mode. Palette resolu
 fragment shader.
 
 **Billboards are free of the camera.** A character's quads all share one world position (its feet)
-and differ only by a camera-space offset applied in `sprite.vert` using a `camera_right` uniform.
+and differ only by camera-space offsets applied in `sprite.vert` using the resolved camera-right
+and camera-up axes.
 So the camera can be moved or rotated without touching the sprite builder. The terrain's
 `face=camera` uprights use the same camera-right basis in the terrain shader, so their mesh stays
 static while their plane turns with the room camera.
@@ -128,6 +130,9 @@ entity supplies an OAM ownership anchor, so touching sprites from two nearby cha
 into one billboard; only unmatched OAM entries use the touching fallback and their count is reported.
 `build_sprite_batch` hands back the player-owned group's world anchor, not a second pixel-to-world
 conversion that could disagree by a pixel or two every frame and look like jitter.
+The foot remains at that world anchor, while pixel offsets follow camera-right and camera-up. World
+`+Y` made a physically vertical card but the pitched view foreshortened it until it looked laid
+down; screen-upright artwork with world-anchored feet is the intended HD-2D contract.
 
 **An override cannot cancel an instruction.** SameBoy's execution callback fires AFTER the opcode
 is fetched, and the interpreter runs that opcode as soon as the hook returns. So a whole-routine

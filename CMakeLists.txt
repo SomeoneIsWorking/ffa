@@ -123,6 +123,7 @@ target_include_directories(ffa_world PUBLIC src)
 target_link_libraries(ffa_world PUBLIC ffa_core)
 
 add_library(ffa_render STATIC
+    src/render/camera_view.cpp
     src/render/diorama.cpp
     src/render/camera_rig.cpp
 )
@@ -218,6 +219,13 @@ add_test(NAME tidy_live_geometry
 add_test(NAME tidy_room_props
          COMMAND ${CLANG_TIDY_EXE} -p ${CMAKE_BINARY_DIR}
                  ${CMAKE_CURRENT_SOURCE_DIR}/src/world/room_prop_geometry.cpp)
+add_test(NAME tidy_camera_view
+         COMMAND ${CLANG_TIDY_EXE} -p ${CMAKE_BINARY_DIR}
+                 ${CMAKE_CURRENT_SOURCE_DIR}/src/render/camera_view.cpp)
+add_test(NAME tidy_diorama
+         COMMAND ${CLANG_TIDY_EXE} -p ${CMAKE_BINARY_DIR}
+                 ${CMAKE_CURRENT_SOURCE_DIR}/src/render/diorama.cpp
+                 ${CMAKE_CURRENT_SOURCE_DIR}/tests/render_tests.cpp)
 
 # .vox is generated from a reviewable text plan.  Keep the committed binary from drifting after a
 # sculpt is edited; the weaver's --check path refuses a missing or non-identical output.
@@ -233,13 +241,14 @@ set(FORMATTED_SOURCES
     src/app/live_tile_atlas.cpp src/app/live_tile_atlas.h
     src/app/rml_renderer.cpp src/app/rml_renderer.h src/app/window.cpp src/app/window.h
     src/gb/machine.h src/hooks/overrides.h src/main.cpp src/render/camera_rig.cpp
-    src/render/camera_rig.h src/render/diorama.h
+    src/render/camera_rig.h src/render/camera_view.cpp src/render/camera_view.h
+    src/render/diorama.cpp src/render/diorama.h
     src/world/diorama_mesh.cpp src/world/diorama_mesh.h src/world/metatile_shapes.cpp
     src/world/metatile_shapes.h src/world/room_scene_geometry.cpp src/world/room_scene_geometry.h
     src/world/room_prop_geometry.cpp src/world/room_prop_geometry.h
     src/world/room_scenes.cpp src/world/room_scenes.h
     src/world/vox_model.h src/world/voxel_surface_mesh.cpp src/world/voxel_surface_mesh.h
-    tests/app_tests.cpp tests/room_scene_geometry_tests.cpp tests/voxel_surface_tests.cpp
+    tests/app_tests.cpp tests/render_tests.cpp tests/room_scene_geometry_tests.cpp tests/voxel_surface_tests.cpp
     tests/world_tests.cpp)
 add_test(NAME format COMMAND ${CLANG_FORMAT_EXE} --dry-run --Werror ${FORMATTED_SOURCES})
 set_tests_properties(format PROPERTIES WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})

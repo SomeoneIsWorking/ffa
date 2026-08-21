@@ -19,6 +19,12 @@ python3 tools/re_frontier.py next        # the RE step that is actually ready
 
 ## Hard rules
 
+**Host rendering follows Dusklight's ownership boundaries, adapted to SDL_GPU.** `app/window` owns
+OS window/event presentation, `render/camera_rig` turns game state into a pose,
+`render/camera_view` resolves that pose into one shared basis, and `render/diorama` owns GPU
+resources and passes. Keep these as peers; do not move camera policy, world assembly, or UI state
+into the GPU renderer or the host entry point.
+
 **The disassembly is the address ground truth, and the gate proves it applies.** Run
 `scripts/build-rom.sh` before trusting any address, symbol or offset. It must print
 `byte-identical`; `gate 2 SKIPPED` is not a pass. If the submodule pin moves, re-run it and

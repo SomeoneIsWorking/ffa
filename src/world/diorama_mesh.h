@@ -143,14 +143,14 @@ RoomMesh build_room_mesh(std::span<const std::uint8_t> room_tiles, std::span<con
                          const RoomScene* room_scene = nullptr);
 
 // ── characters ──────────────────────────────────────────────────────────────────────────────────
-// Sprites are billboards: upright quads that face the camera, standing on the floor at the entity's
-// position. That is the HD-2D convention and it is also the honest one here — the game's characters
-// ARE 2D, and the pixels come from live OAM+VRAM rather than anything invented.
+// Sprites are billboards: screen-upright quads that face the camera, with their feet anchored on the
+// floor at the entity's position. That is the HD-2D convention and it is also the honest one here —
+// the game's characters ARE 2D, and the pixels come from live OAM+VRAM rather than anything invented.
 
 struct SpriteVertex {
     float x, y, z; // world position of the quad corner
     float u, v;    // into the sprite atlas (colour INDICES, not colours)
-    float ox, oy;  // billboard offset in camera space, applied in the vertex shader
+    float ox, oy;  // offset along camera-right/camera-up, applied in the vertex shader
     float palette; // which of the 8 OBJ palettes this sprite uses
 };
 

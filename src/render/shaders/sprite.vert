@@ -12,10 +12,11 @@ layout(location = 1) out float v_palette;
 layout(set = 1, binding = 0) uniform Uniforms {
     mat4 view_proj;
     vec4 camera_right;   // xyz: camera right vector in world space
+    vec4 camera_up;      // xyz: camera up, so pitch never foreshortens the character card
 } u;
 
 void main() {
-    vec3 world = in_pos + u.camera_right.xyz * in_offset.x + vec3(0.0, in_offset.y, 0.0);
+    vec3 world = in_pos + u.camera_right.xyz * in_offset.x + u.camera_up.xyz * in_offset.y;
     gl_Position = u.view_proj * vec4(world, 1.0);
     v_uv = in_uv;
     v_palette = in_palette;
