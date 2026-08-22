@@ -6,7 +6,7 @@ created: 2026-08-07
 tags: render,design
 depends: src/world/room_patterns.cpp#synthesize_room_scene, src/world/voxel_surface_mesh.cpp#emit_textured_vox_model
 reconfirmed: 2026-08-22
-verified_at: 2026-08-22 12:09:26
+verified_at: 2026-08-22 12:24:33
 ---
 
 ## Claim
@@ -19,9 +19,10 @@ The ROM's only form-bearing data is two passability bits per metatile: blocks-la
 (kMaskLand/kMaskWater) and blocks-air (kMaskAir), read in src/world/rom_data.h. A tree, a cliff and a
 house wall can share those bits, so they cannot determine form. The terrain classes and neighborhood
 patterns are therefore authored presentation rules, not recovered game facts. Pattern placement and
-exact room overrides may compose only separately named `.vox` models; neither collision bits nor
-source pixels generate occupancy. `Tree / Cliff / Land` is one such authored rule: it selects the
-tree and cliff models, retains the tree metatile on the collapsed cap, and adds a same-cell tree prop.
+exact room overrides may select explicit flat/upright planes or separately named `.vox` models;
+neither collision bits nor source pixels generate model occupancy. `Tree / Cliff / Land` is one such
+authored rule: it selects an upright wall plane, retains the tree metatile on its raised cap, and adds
+a same-cell tree model prop.
 
 ## What would falsify it
 
@@ -71,3 +72,7 @@ Verified 2026-08-21 after adding same-cell props: prop geometry still requires a
 ## Re-confirmed 2026-08-22
 
 Pattern placement now composes named authored voxel models from authored terrain classes and local neighborhoods; no collision bit or source pixel generates occupancy. Full verifier passed 19/19 tests, including the exact three-model tree-cliff pattern gate.
+
+## Re-confirmed 2026-08-22
+
+The post-fix pattern test proves the detected cliff is an explicit upright wall plane while both occupied tree volumes still resolve the named conifer model. The real radius-two render preserves the composite, and the full 19-test Clang verifier plus binary selftests passed.

@@ -6,7 +6,7 @@ created: 2026-08-21
 tags: hd2d,authoring,reference,tree
 depends: src/world/room_patterns.cpp#synthesize_room_scene, src/world/room_prop_geometry.cpp#append_room_props
 reconfirmed: 2026-08-22
-verified_at: 2026-08-22 12:09:26
+verified_at: 2026-08-22 12:24:33
 ---
 
 ## Claim
@@ -19,8 +19,8 @@ Parsing the supplied AoM `M0000_05_06.odt` with the project's roomdata parser yi
 26: tree object id 1 at local centre `(0.5,4.5)`, level 1. The FFA room grid has tree `$37` at
 `(0,3)` immediately above cliff `$51` at `(0,4)`. The reusable Tree / Cliff / Land pattern now
 retains `$37` on the collapsed cliff cap and adds a `conifer` prop at `(0,4)`, level 1, using the
-tree palette. Focused tests require the original tree, cliff, and same-cell prop all to emit real
-model faces and occupy both cells.
+tree palette. Focused tests require the cliff to emit its upright wall plane and both tree models to
+emit real faces occupying the original and composite cells.
 
 ## What would falsify it
 
@@ -37,3 +37,7 @@ Reverified after ed2874b landed: the room still loads one level-one conifer prop
 ## Re-confirmed 2026-08-22
 
 The focused pattern test requires Tree / Cliff / Land to emit the original tree, textured cliff, and same-cell level-one tree prop, with model vertices in both cells. A real map 00 room 5,6 DX render shows the composite.
+
+## Re-confirmed 2026-08-22
+
+The post-fix pattern test requires the raised tree-art cap, fixed-front wall plane, and separate level-one conifer prop; its exact terrain count rejects the former dense cliff model. The real DX render shows the tree-covered west cliff and the full verifier passed.
