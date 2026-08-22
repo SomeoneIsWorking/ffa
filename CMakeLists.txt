@@ -165,6 +165,7 @@ add_library(ffa_app STATIC
     src/app/gameplay_runtime.cpp
     src/app/input_log.cpp
     src/app/live_geometry_cache.cpp
+    src/app/native_actors.cpp
     src/app/live_scene.cpp
     src/app/live_palette.cpp
     src/app/live_tile_atlas.cpp
@@ -260,6 +261,9 @@ add_test(NAME tidy_diorama
                  ${CMAKE_CURRENT_SOURCE_DIR}/src/render/diorama.cpp
                  ${CMAKE_CURRENT_SOURCE_DIR}/src/render/gpu_readback.cpp
                  ${CMAKE_CURRENT_SOURCE_DIR}/tests/render_tests.cpp)
+add_test(NAME tidy_native_actors
+         COMMAND ${CLANG_TIDY_EXE} -p ${CMAKE_BINARY_DIR}
+                 ${CMAKE_CURRENT_SOURCE_DIR}/src/app/native_actors.cpp)
 
 # .vox is generated from a reviewable text plan.  Keep the committed binary from drifting after a
 # sculpt is edited; the weaver's --check path refuses a missing or non-identical output.
@@ -276,6 +280,7 @@ set(FORMATTED_SOURCES
     src/app/live_scene.cpp src/app/live_scene.h
     src/app/live_palette.cpp src/app/live_palette.h
     src/app/live_tile_atlas.cpp src/app/live_tile_atlas.h
+    src/app/native_actors.cpp src/app/native_actors.h
     src/app/rml_renderer.cpp src/app/rml_renderer.h src/app/rom_room_scene.cpp src/app/rom_room_scene.h
     src/app/window.cpp src/app/window.h
     src/gb/machine.h src/hooks/overrides.h src/main.cpp src/render/camera_rig.cpp

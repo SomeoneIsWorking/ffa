@@ -32,6 +32,7 @@
 #include "app/live_palette.h"
 #include "app/live_scene.h"
 #include "app/live_tile_atlas.h"
+#include "app/native_actors.h"
 #include "app/rom_room_scene.h"
 #include "app/scene_assets.h"
 #include "app/window.h"
@@ -81,7 +82,8 @@ struct Options {
     fs::path dump_oam;
     fs::path dump_palettes;
     fs::path probe_collision;
-    bool check_collision = false;
+    bool check_collision     = false;
+    bool check_native_actors = false;
     std::vector<std::string> trace_points;
     std::vector<std::string> watch_addrs;
     std::uint64_t trace_limit = 8;
@@ -150,6 +152,8 @@ usage: ffa [options]
   --cgb                 run as a CGB even for the base ROM (isolates CGB problems)
   --dump-palettes <p>   write the CGB palette RAM as text (needs --dx)
   --diorama <path>      render the current room as a 3D diorama to a PNG
+  --check-native-actors headless differential: compare every observed native metasprite
+                        selection with its object-owned hardware OAM pair; never renders from OAM
   --tune                print this room's cells, what the ROM says about each,
                         and which exact cells have manual room placements
                         (data/diorama/rooms/MM-XX-YY.scene)
@@ -353,6 +357,9 @@ bool parse_args(int argc, char** argv, Options& o) {
         } else if (a == "--check-collision") {
             o.check_collision = true;
             o.headless        = true;
+        } else if (a == "--check-native-actors") {
+            o.check_native_actors = true;
+            o.headless            = true;
         } else if (a == "--watch") {
             const char* v = next("--watch");
             if (!v) return false;
@@ -1207,6 +1214,25 @@ int main(int argc, char** argv) {
         }
     }
 
+    // The HD-2D actor path observes the semantic metasprite call, before the ROM emits shadow OAM.
+    // Install it before requested frames run so a one-frame headless reproduction has the complete
+    // call history. Reference-picture-only headless tools pay no hook cost.
+    const bool needs_native_actors = !opts.headless || !opts.diorama.empty() || opts.tune || opts.check_native_actors;
+    ffa::app::NativeActorState native_actors;
+    ffa::game::StateView native_actor_view;
+    if (needs_native_actors) {
+        if (!have_syms || !native_actor_view.bind(syms, err)) {
+            lucent::error("render", "native actors need the semantic state view: {}", err);
+            return 1;
+        }
+        const auto& executed_image = opts.use_dx ? roms.dx->data : roms.base.data;
+        if (!native_actors.bind(machine, syms, executed_image, opts.use_dx, err)) {
+            lucent::error("render", "{}", err);
+            return 1;
+        }
+        native_actors.seed(native_actor_view.sample(machine), machine.wram());
+    }
+
     // --stop-on-map's denominator. "Never got there" is the answer this flag will give most often,
     // and it is useless without saying what it DID see: a run that never left the overworld and a
     // run that stood in the target map for 400 frames without the camera ever settling are the same
@@ -1219,6 +1245,7 @@ int main(int argc, char** argv) {
     // reported the former wording for the latter fact and sent me looking for a better seed.
     std::set<std::uint32_t> rooms_seen;
     ffa::app::GameplayRuntime headless_gameplay(opts.gameplay_mode);
+    bool native_actor_check_failed = false;
 
     if (frames > 0) {
         for (int i = 0; i < frames; ++i) {
@@ -1497,6 +1524,13 @@ int main(int argc, char** argv) {
             stop_on_map_failed = true;
         }
 
+        if (opts.check_native_actors) {
+            const auto actor_snapshot = native_actor_view.sample(machine);
+            const auto oracle =
+                native_actors.compare_with_oam(actor_snapshot, machine.wram(), machine.oam(), machine.peek(0xC0AC));
+            native_actor_check_failed = !oracle.passed();
+        }
+
         if (opts.dump_state) {
             if (!have_syms) {
                 lucent::error("state", "--dump-state needs the symbol table; run ./scripts/build-rom.sh");
@@ -1609,10 +1643,10 @@ int main(int argc, char** argv) {
                                        "tables are in the DX image and the base ROM has none.");
             }
         } else {
-            scene = ffa::app::build_live_scene(machine, snap, world_rom, rooms, models,
-                                               opts.use_dx && roms.dx ? std::span<const std::uint8_t>(roms.dx->data)
-                                                                      : std::span<const std::uint8_t>{},
-                                               opts.look, opts.camera_mode == ffa::render::CameraMode::kFirst);
+            scene = ffa::app::build_live_scene(
+                machine, snap, world_rom, rooms, models,
+                opts.use_dx && roms.dx ? std::span<const std::uint8_t>(roms.dx->data) : std::span<const std::uint8_t>{},
+                native_actors, opts.look, opts.camera_mode == ffa::render::CameraMode::kFirst);
         }
         // --rom-room draws a room the machine has never been in, so the machine's own room is not
         // the subject and nothing downstream may name or classify the scene from it. This cost a
@@ -1696,9 +1730,8 @@ int main(int argc, char** argv) {
         if (nonzero == 0) lucent::warn("gb", "  every entry is zero — the game had not programmed palettes yet");
     }
 
-    // OAM and VRAM together are how the renderer will get character pixels: metasprite tile
-    // numbers are VRAM slots the game fills dynamically, not ROM offsets, so static extraction
-    // cannot resolve them without also emulating the upload. Live is simpler and always correct.
+    // Raw memory dumps are RE instruments. The shipping actor renderer does not consume OAM; its
+    // separate --check-native-actors gate uses OAM only as an oracle.
     for (const auto& [path, view, what] :
          {std::tuple{opts.dump_oam, machine.oam(), "OAM"}, std::tuple{opts.dump_vram, machine.vram(), "VRAM"},
           std::tuple{opts.dump_wram, machine.wram(), "WRAM"}}) {
@@ -1751,7 +1784,7 @@ int main(int argc, char** argv) {
         return code;
     };
 
-    if (opts.headless) return finish(stop_on_map_failed ? 1 : 0);
+    if (opts.headless) return finish(stop_on_map_failed || native_actor_check_failed ? 1 : 0);
 
     if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMEPAD)) {
         lucent::error("boot", "SDL_Init failed: {}", SDL_GetError());
@@ -1852,6 +1885,10 @@ int main(int argc, char** argv) {
                     default: break;
                     }
                 });
+                win.set_state_loaded_hook([&] {
+                    native_actors.seed(live_view.sample(machine), machine.wram());
+                    geometry_cache.clear();
+                });
                 win.set_alt_view([&](int& w, int& h) -> std::span<const std::uint32_t> {
                     // The device-loss check comes FIRST and touches no GPU call. Everything below
                     // uploads and submits, and after a fault every one of those is a submit into a
@@ -1889,12 +1926,12 @@ int main(int argc, char** argv) {
                         geometry_cache.clear();
                         lucent::info("render", "voxel models reloaded — {} resolved", models.resolved());
                     }
-                    const ffa::app::LiveScene scene =
-                        ffa::app::build_live_scene(machine, snap, world_rom, rooms, models,
-                                                   opts.use_dx && roms.dx ? std::span<const std::uint8_t>(roms.dx->data)
-                                                                          : std::span<const std::uint8_t>{},
-                                                   controls.look, rig.mode() == ffa::render::CameraMode::kFirst,
-                                                   controls.dx_colours, &geometry_cache);
+                    const ffa::app::LiveScene scene = ffa::app::build_live_scene(
+                        machine, snap, world_rom, rooms, models,
+                        opts.use_dx && roms.dx ? std::span<const std::uint8_t>(roms.dx->data)
+                                               : std::span<const std::uint8_t>{},
+                        native_actors, controls.look, rig.mode() == ffa::render::CameraMode::kFirst,
+                        controls.dx_colours, &geometry_cache);
                     if (!scene.mesh || scene.mesh->vertices.empty()) return {};
                     if (scene.geometry_changed) { live.set_world(scene.world); }
                     live.set_sprites(scene.sprites, scene.atlas, scene.obj_palette_rgb);

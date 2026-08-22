@@ -149,6 +149,14 @@ class Machine {
     using ExecuteHook = std::function<bool(std::uint16_t pc, std::uint8_t opcode)>;
     void on_execute(ExecuteHook hook);
 
+    // A semantic watch is cheaper and more composable than another general execution hook: the
+    // C++ callback runs only when the guest reaches `address`. The core still performs its one
+    // unlikely callback-presence branch per instruction, but diagnostics/overrides retain the
+    // single general hook independently. Watches are installed during boot and live until this
+    // Machine is destroyed.
+    using ExecuteWatch = std::function<void()>;
+    void watch_execute(std::uint16_t address, ExecuteWatch watch);
+
     // Called before every guest memory WRITE, with the address and the byte about to be stored.
     // Observation only: the hook cannot cancel the write, because a watchpoint that could change
     // the run is not a watchpoint. Separate from the execution callback, so a write watch and a
@@ -194,6 +202,11 @@ class Machine {
     std::unique_ptr<GB_gameboy_s, Deleter> gb_;
     std::unique_ptr<std::uint32_t[]> pixels_;
     ExecuteHook execute_hook_;
+    struct ExecuteWatchEntry {
+        std::uint16_t address = 0;
+        ExecuteWatch watch;
+    };
+    std::vector<ExecuteWatchEntry> execute_watches_;
     WriteHook write_hook_;
     std::vector<std::uint16_t> ret_stubs_; // sorted; almost always one or two entries
     std::uint64_t stub_fetches_    = 0;    // fetches answered with $c9

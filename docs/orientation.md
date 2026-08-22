@@ -18,7 +18,7 @@ python3 tools/info.py brief <words>
   real ROM ──► SameBoy Core ──────────────────────────► reference picture (160x144 RGBA)
   (+DX IPS)    src/gb/machine.cpp                       the ORACLE, and the "classic" view
                      │
-                     │  guest WRAM + VRAM + OAM
+                     │  guest WRAM + VRAM; setMetaspriteForObject semantic watch
                      ├──► app/gameplay_runtime         vanilla: one guest frame per presented step
                      │                                 enhanced: edge scroll states settle in one step
                      ▼
@@ -35,7 +35,7 @@ python3 tools/info.py brief <words>
                      │  · VRAM ─► two 128x256 R8 atlases of colour INDICES (BG, OBJ)
                      │  · palette RAM ─► 32 GBC-corrected RGB triples per atlas
                      ▼
-     build_room_mesh()  +  build_sprite_batch()          src/world/diorama_mesh.cpp
+     build_room_mesh()  +  build_actor_sprite_batch()    src/world/diorama_mesh.cpp
                      │  active room from WRAM/VRAM; neighbors from app/rom_room_scene
                      ▼
           app/connected_world                 bounded 5×5 stream in map coordinates
@@ -51,8 +51,8 @@ python3 tools/info.py brief <words>
 
 Two things follow from this shape and are worth holding onto:
 
-- **The renderer never reads the framebuffer.** It reads *semantic* state (a room, a metatile index,
-  an entity slot) plus VRAM as artwork. That is why a 3D diorama is possible at all.
+- **The renderer never reads the framebuffer or OAM.** It reads semantic world/object state plus
+  VRAM as the original tile-pixel atlas. OAM is only a headless differential oracle.
 - **The live snapshot is sampled every frame, but static room geometry is retained.**
   `app::LiveGeometryCache` keys the immutable mesh by the exact room tiles, live cell art, BG atlas,
   palette and baked AO. A change to any of those rebuilds and re-uploads it; camera and sprites stay
@@ -75,13 +75,14 @@ Two things follow from this shape and are worth holding onto:
 | What the camera follows and how it moves | `src/render/camera_rig.{h,cpp}` |
 | Which adjoining rooms are resident | `src/app/connected_world.{h,cpp}` — active live room plus ROM-backed neighbors, all in map coordinates |
 | Assemble renderer inputs from live or ROM state | `src/app/live_scene.{h,cpp}` — the one scene-building seam shared by headless and interactive paths |
+| Actor ownership, pose, metasprite table selection | `src/app/native_actors.{h,cpp}` — observes `setMetaspriteForObject` before shadow OAM emission; `--check-native-actors` is its OAM oracle |
 | Vanilla vs enhanced cadence | `src/app/gameplay_runtime.{h,cpp}` — the host scheduler boundary; no renderer code decides gameplay mode |
 | Reconstruct a non-active room's art and DX palette | `src/app/rom_room_scene.{h,cpp}` — shared by live streaming and `--rom-room` |
 | How a pose becomes a picture | `src/render/diorama.{h,cpp}` composes passes; `src/render/projection`, `lighting`, and `shadow_map` own their math/resources; `src/render/shaders/` owns surface evaluation |
 | How an offscreen texture reaches the host | `src/render/gpu_readback.{h,cpp}` — exact blocking captures for headless evidence and a three-slot non-blocking pipeline for live play |
 | What state the port can see | `src/game/state.{h,cpp}` — add the symbol to `bind()`, it is fatal if missing |
 | ROM-side tables (maps, metatiles, collision) | `src/world/rom_data.cpp` (C++) and `tools/extract/ffa_rom.py` (Python, the verified pipeline) |
-| Guest machine, save states, the hook plumbing | `src/gb/machine.cpp` (SameBoy is a submodule and is **unmodified**) |
+| Guest machine, save states, the hook plumbing | `src/gb/machine.cpp` (SameBoy is a submodule and is **unmodified**; address-filtered semantic watches compose with the general diagnostic hook) |
 | A ROM routine reimplemented in C++ | `src/hooks/overrides.cpp` — add it to `routines()`, then `--override <sym>=verify` |
 | CLI flags, headless paths, the live loop wiring | `src/main.cpp` |
 | Keys and the window | `src/app/window.cpp` — owns the shipping 16:9 extent; the 160×144 reference view remains integer-scaled and letterboxed rather than stretched |
@@ -133,9 +134,9 @@ So the camera can be moved or rotated without touching the sprite builder. The t
 static while their plane turns with the room camera.
 
 **Visible stairs carry sprite feet.** A `model ... surface=walk` placement fills the room mesh's
-160×128 surface grid from the exact occupied voxel columns that the model renders. `build_sprite_batch`
-samples that grid at the matched WRAM entity's stable foot anchor (or the OAM-bounds fallback for
-an unmatched group) and raises both billboard and contact shadow by the same amount. This is visual
+160×128 surface grid from the exact occupied voxel columns that the model renders. `build_actor_sprite_batch`
+samples that grid at each semantic WRAM entity foot anchor and raises both billboard and contact
+shadow by the same amount. This is visual
 elevation only: ROM collision still decides whether an entity may stand
 there. No non-stair model gets a surface unless its author explicitly opts in, so furniture does not
 silently become a floor.
@@ -147,11 +148,10 @@ first person** — the eye is the target and the same two angles say which way i
 `first`) with the viewer's own yaw/pitch/zoom on top. `camera_basis()` resolves a pose into
 eye/forward/right/up and is exposed precisely so it can be tested without a GPU.
 
-The follow and first-person cameras anchor to the player's **own billboard**. Every on-screen
-entity supplies an OAM ownership anchor, so touching sprites from two nearby characters cannot merge
-into one billboard; only unmatched OAM entries use the touching fallback and their count is reported.
-`build_sprite_batch` hands back the player-owned group's world anchor, not a second pixel-to-world
-conversion that could disagree by a pixel or two every frame and look like jitter.
+The follow and first-person cameras anchor to the player's **own semantic billboard**. Every
+on-screen entity is already one object before geometry is built, so touching sprites from two nearby
+characters cannot merge. `build_actor_sprite_batch` hands back slot 4's WRAM world anchor directly,
+not a changing rectangle bound or a second pixel-to-world conversion.
 The foot remains at that world anchor, while pixel offsets follow camera-right and camera-up. World
 `+Y` made a physically vertical card but the pitched view foreshortened it until it looked laid
 down; screen-upright artwork with world-anchored feet is the intended HD-2D contract.
@@ -169,9 +169,9 @@ a 16-cycle `ret` lets the frame do more work, and the world diverges within a fe
 (claim C023, issue #35). `verify` is the correctness gate; transparency is a separate, unsolved
 question.
 
-**A character is one picture.** OAM entries that touch in screen space are grouped, and the group
-gets a single anchor; a group wider than 32 px warns, because that is how two characters standing
-shoulder to shoulder get merged.
+**A character is one semantic object.** `setMetaspriteForObject` supplies its exact two-tile table
+selection. One `ActorSprite` enters and one billboard comes out. The retired touching/nearest-OAM
+grouping path remains callable only as a diagnostic oracle and unit-test regression fixture.
 
 **Only authored models create volume.** `flat` lays the game's picture on the ground and `upright`
 stands it up; `cross` uses two upright planes and `hidden` assigns the picture to an adjacent grouped

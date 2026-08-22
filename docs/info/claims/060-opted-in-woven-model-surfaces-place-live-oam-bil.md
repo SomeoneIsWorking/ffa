@@ -4,14 +4,14 @@ kind: claim
 status: holds
 created: 2026-08-13
 tags: render,sprites,voxels
-depends: src/world/diorama_mesh.cpp#RoomMesh::walk_height_at, src/world/diorama_mesh.cpp#build_sprite_batch, tests/world_tests.cpp
+depends: src/world/diorama_mesh.cpp#RoomMesh::walk_height_at, src/world/diorama_mesh.cpp#build_actor_sprite_batch, tests/world_tests.cpp
 reconfirmed: 2026-08-22
-verified_at: 2026-08-22 13:05:31
+verified_at: 2026-08-22 13:53:59
 ---
 
 ## Claim
 
-Opted-in woven model surfaces place OAM billboard feet and shadows at the model's occupied-voxel height, while unmarked models and ordinary terrain remain at zero.
+Opted-in woven model surfaces place native actor billboard feet and shadows at the model's occupied-voxel height, while unmarked models and ordinary terrain remain at zero.
 
 ## Evidence
 
@@ -31,4 +31,4 @@ a live billboard or its contact shadow renders at a y different from `walk_heigh
 
 ## Re-confirmed 2026-08-22
 
-The final world test still drives build_sprite_batch through a 0.75 walk surface and verifies billboard feet at 0.75 and contact shadow at 0.77 after entity-anchor stabilization; all 20 tests pass.
+2026-08-22: shipping build_actor_sprite_batch samples RoomMesh::walk_height_at from each native semantic actor anchor. world_tests verifies two touching actors remain separate, then verifies elevated billboard feet at 0.75 and contact shadow at 0.77; full 21-test CTest passes.

@@ -222,8 +222,10 @@ void Window::run(gb::Machine& machine, const InputLog* replay, const FrameHook& 
                     break;
                 case SDL_SCANCODE_F9:
                     if (opts_.state_path.empty()) lucent::warn("app", "no --state path given, nothing to load from");
-                    else if (machine.load_state(opts_.state_path, err)) lucent::info("app", "state restored");
-                    else lucent::error("app", "{}", err);
+                    else if (machine.load_state(opts_.state_path, err)) {
+                        if (state_loaded_hook_) state_loaded_hook_();
+                        lucent::info("app", "state restored");
+                    } else lucent::error("app", "{}", err);
                     break;
                 case SDL_SCANCODE_F2: take_screenshot(machine); break;
                 case SDL_SCANCODE_TAB:

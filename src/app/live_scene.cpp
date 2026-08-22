@@ -6,6 +6,7 @@
 #include "app/live_geometry_cache.h"
 #include "app/live_palette.h"
 #include "app/live_tile_atlas.h"
+#include "app/native_actors.h"
 #include "app/rom_room_scene.h"
 #include "gb/machine.h"
 #include "lucent/log.h"
@@ -58,8 +59,9 @@ std::vector<world::CellArt> read_live_cell_art(const gb::Machine& machine, bool 
 
 LiveScene build_live_scene(const gb::Machine& machine, const game::Snapshot& snap, const world::RomData& world_rom,
                            const world::RoomSceneLibrary& rooms, const world::VoxLibrary& models,
-                           std::span<const std::uint8_t> dx_image, const render::Look& look, bool hide_player,
-                           bool dx_colours, LiveGeometryCache* geometry_cache) {
+                           std::span<const std::uint8_t> dx_image, NativeActorState& actor_state,
+                           const render::Look& look, bool hide_player, bool dx_colours,
+                           LiveGeometryCache* geometry_cache) {
     LiveScene scene;
     scene.room = snap.room;
 
@@ -92,14 +94,13 @@ LiveScene build_live_scene(const gb::Machine& machine, const game::Snapshot& sna
         }
     }
 
-    std::vector<world::CharacterLocate> characters;
-    for (const auto& entity : snap.entities) {
-        if (!entity.onscreen()) continue;
-        const bool player = entity.slot == game::kPlayerSlot;
-        characters.push_back({entity.x, entity.y, player, player && hide_player});
+    NativeActorResult native = actor_state.resolve(snap, machine.wram(), machine.peek(0xC0AC));
+    for (auto& actor : native.actors) actor.hide = actor.player && hide_player;
+    scene.sprites = world::build_actor_sprite_batch(native.actors, look.contact_shadows, scene.mesh.get());
+    if (native.unresolved != 0) {
+        lucent::error("render", "native actor renderer resolved {} of {} on-screen object(s); {} are MISSING",
+                      native.actors.size(), native.requested, native.unresolved);
     }
-    scene.sprites = world::build_sprite_batch(machine.oam(), (machine.peek(0xFF40) & 0x04) != 0, look.contact_shadows,
-                                              characters, scene.mesh.get());
 
     const bool in_world  = room_is_in_map(world_rom, snap.room.map, snap.room.x, snap.room.y);
     const float origin_x = in_world ? static_cast<float>(snap.room.x * world::kRoomW) : 0.0f;

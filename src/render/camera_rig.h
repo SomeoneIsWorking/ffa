@@ -14,8 +14,8 @@
 //   first   the camera IS the player, looking the way the player looks.
 //
 // WHAT IS MEASURED AND WHAT IS CHOSEN. The player's position comes from the game — from the world
-// anchor of the player's own billboard, which is built from OAM, so it is the same number the
-// character is drawn at rather than a second conversion that could disagree with it. The facing
+// anchor of the player's own semantic billboard, so it is the same number the character is drawn
+// at rather than a second conversion that could disagree with it. The facing
 // comes from the entity's facing byte. Everything else here — heights, distances, how fast the
 // camera catches up — is a chosen framing, and is named so it can be tuned rather than discovered
 // in the code.

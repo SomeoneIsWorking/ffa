@@ -160,11 +160,19 @@ void Machine::on_execute(ExecuteHook hook) {
     auto* gb = gb_.get();
     // The callback costs a call per instruction, so it is only installed when something is actually
     // hooked. Clearing the last hook removes it again.
-    GB_set_execution_callback(gb, execute_hook_ ? execute_callback : nullptr);
+    GB_set_execution_callback(gb, (execute_hook_ || !execute_watches_.empty()) ? execute_callback : nullptr);
+}
+
+void Machine::watch_execute(std::uint16_t address, ExecuteWatch watch) {
+    execute_watches_.push_back({address, std::move(watch)});
+    GB_set_execution_callback(gb_.get(), execute_callback);
 }
 
 void Machine::dispatch_execute(std::uint16_t pc, std::uint8_t opcode) {
     if (execute_hook_) execute_hook_(pc, opcode);
+    for (const ExecuteWatchEntry& entry : execute_watches_) {
+        if (entry.address == pc) entry.watch();
+    }
 }
 
 void Machine::on_write(WriteHook hook) {

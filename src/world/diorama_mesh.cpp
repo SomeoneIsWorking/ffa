@@ -647,8 +647,84 @@ RoomMesh build_room_mesh(std::span<const std::uint8_t> room_tiles, std::span<con
     return mesh;
 }
 
-SpriteBatch build_sprite_batch(std::span<const std::uint8_t> oam, bool tall, bool contact_shadows,
-                               std::span<const CharacterLocate> characters, const RoomMesh* terrain) {
+SpriteBatch build_actor_sprite_batch(std::span<const ActorSprite> actors, bool contact_shadows,
+                                     const RoomMesh* terrain) {
+    SpriteBatch batch;
+    std::vector<SpriteVertex> shadows;
+
+    for (const ActorSprite& actor : actors) {
+        const float wx = static_cast<float>(actor.screen_x) / 16.0f;
+        const float wz = static_cast<float>(actor.screen_y + 16) / 16.0f;
+        const float wy = terrain ? terrain->walk_height_at(wx, wz) : 0.0f;
+        ++batch.characters;
+        ++batch.actors_resolved;
+
+        if (actor.player) {
+            batch.player_found    = true;
+            batch.player_x        = wx;
+            batch.player_z        = wz;
+            batch.player_match_px = 0;
+            if (actor.hide) continue;
+        }
+
+        if (contact_shadows) {
+            constexpr float kShadowX = 0.32f;
+            constexpr float kShadowZ = kShadowX * 0.62f;
+            const float y            = wy + 0.02f;
+            const SpriteVertex q[4]  = {
+                {wx - kShadowX, y, wz - kShadowZ, 0.0f, 0.0f, 0.0f, 0.0f, -1.0f},
+                {wx + kShadowX, y, wz - kShadowZ, 1.0f, 0.0f, 0.0f, 0.0f, -1.0f},
+                {wx + kShadowX, y, wz + kShadowZ, 1.0f, 1.0f, 0.0f, 0.0f, -1.0f},
+                {wx - kShadowX, y, wz + kShadowZ, 0.0f, 1.0f, 0.0f, 0.0f, -1.0f},
+            };
+            for (const int corner : {0, 1, 2, 0, 2, 3}) shadows.push_back(q[corner]);
+        }
+
+        const bool flip_x   = (actor.attr & 0x20) != 0;
+        const bool flip_y   = (actor.attr & 0x40) != 0;
+        const int bank      = (actor.attr & 0x08) ? 256 : 0;
+        const float palette = static_cast<float>(actor.attr & 0x07);
+        const std::array<std::uint8_t, 2> tiles{actor.tile_left, actor.tile_right};
+        for (int piece = 0; piece < 2; ++piece) {
+            const float x_lo = static_cast<float>(piece - 1) * 0.5f;
+            const float x_hi = x_lo + 0.5f;
+            for (int half = 0; half < 2; ++half) {
+                const int slot = bank + (tiles[piece] & 0xFE) + (flip_y ? 1 - half : half);
+                float u0       = (slot % 16) / 16.0f + kBgHalfTexelU;
+                float u1       = u0 + 1.0f / 16.0f - 2.0f * kBgHalfTexelU;
+                float v0       = (slot / 16) / 32.0f + kBgHalfTexelV;
+                float v1       = v0 + 1.0f / 32.0f - 2.0f * kBgHalfTexelV;
+                if (flip_x) std::swap(u0, u1);
+                if (flip_y) std::swap(v0, v1);
+
+                const float y_lo           = 1.0f + static_cast<float>(1 - half) * 0.5f;
+                const float y_hi           = y_lo + 0.5f;
+                const SpriteVertex quad[4] = {
+                    {wx, wy, wz, u0, v1, x_lo, y_lo, palette},
+                    {wx, wy, wz, u1, v1, x_hi, y_lo, palette},
+                    {wx, wy, wz, u1, v0, x_hi, y_hi, palette},
+                    {wx, wy, wz, u0, v0, x_lo, y_hi, palette},
+                };
+                for (const int corner : {0, 1, 2, 0, 2, 3}) batch.vertices.push_back(quad[corner]);
+                ++batch.quads;
+            }
+        }
+        lucent::debug("render",
+                      "  native actor slot {}: screen ({},{}) tiles ${:02x}/${:02x} attr ${:02x} "
+                      "at ({:.2f}, {:.2f})",
+                      actor.slot, actor.screen_x, actor.screen_y, actor.tile_left, actor.tile_right, actor.attr, wx,
+                      wz);
+    }
+
+    batch.vertices.insert(batch.vertices.begin(), shadows.begin(), shadows.end());
+    batch.shadow_vertices = static_cast<int>(shadows.size());
+    lucent::debug("render", "native actors: {} character(s), {} sprite quad(s), zero OAM inputs", batch.actors_resolved,
+                  batch.quads);
+    return batch;
+}
+
+SpriteBatch build_oam_oracle_batch(std::span<const std::uint8_t> oam, bool tall, bool contact_shadows,
+                                   std::span<const CharacterLocate> characters, const RoomMesh* terrain) {
     SpriteBatch batch;
     if (oam.size() < 160) {
         lucent::error("world", "OAM is {} bytes, expected 160 — no sprites built", oam.size());

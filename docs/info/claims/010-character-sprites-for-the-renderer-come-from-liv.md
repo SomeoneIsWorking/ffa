@@ -1,10 +1,11 @@
 ---
 id: C010
 kind: claim
-status: holds
+status: falsified
 created: 2026-08-06
 tags: render,sprites
 depends: tools/extract/compose_sprites.py, src/main.cpp
+falsified_on: 2026-08-22
 ---
 
 ## Claim
@@ -18,3 +19,9 @@ compose_sprites.py rebuilt all 6 on-screen characters of the enemies fixture —
 ## What would falsify it
 
 composed character count diverging from the state view's on-screen entity count, or a composed sprite coming out blank (colour 0 everywhere)
+
+## FALSIFIED 2026-08-22
+
+2026-08-22: the shipping actor path no longer reads or groups OAM. NativeActorState latches setMetaspriteForObject table selections per semantic object; OAM remains only in extraction tools and the explicit headless differential oracle. VRAM still supplies the original tile pixels.
+
+> Anything that cited this claim as proof must be re-checked. Grep the repo for it.

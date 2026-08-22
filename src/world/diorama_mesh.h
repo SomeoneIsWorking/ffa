@@ -145,7 +145,8 @@ RoomMesh build_room_mesh(std::span<const std::uint8_t> room_tiles, std::span<con
 // ── characters ──────────────────────────────────────────────────────────────────────────────────
 // Sprites are billboards: screen-upright quads that face the camera, with their feet anchored on the
 // floor at the entity's position. That is the HD-2D convention and it is also the honest one here —
-// the game's characters ARE 2D, and the pixels come from live OAM+VRAM rather than anything invented.
+// the game's characters ARE 2D. Actor ownership, pose, and tile selection come from native semantic
+// state; the shared tile atlas supplies the original 2bpp pixels.
 
 struct SpriteVertex {
     float x, y, z; // world position of the quad corner
@@ -154,9 +155,22 @@ struct SpriteVertex {
     float palette; // which of the 8 OBJ palettes this sprite uses
 };
 
-// A live entity that may own one or more OAM sprites. OAM alone cannot distinguish two characters
-// standing shoulder-to-shoulder: their sprite rectangles touch exactly like the pieces of one
-// metasprite do. The state view supplies the semantic owner, while OAM still supplies the pixels.
+// One native actor resolved from the ROM's metasprite tables. `screen_x/screen_y` are the object's
+// WRAM coordinates, and the two tiles are the 8x16 pieces selected by setMetaspriteForObject. The
+// renderer never groups hardware sprites: one semantic object enters and one billboard comes out.
+struct ActorSprite {
+    int slot                = 0;
+    int screen_x            = 0;
+    int screen_y            = 0;
+    std::uint8_t tile_left  = 0;
+    std::uint8_t tile_right = 0;
+    std::uint8_t attr       = 0;
+    bool player             = false;
+    bool hide               = false;
+};
+
+// OAM ownership input retained only by the diagnostic oracle below. It is deliberately not a
+// shipping renderer input.
 struct CharacterLocate {
     int screen_x = 0; // the player entity's WRAM position: OAM biased back by (-8, -16)
     int screen_y = 0;
@@ -179,18 +193,25 @@ struct SpriteBatch {
     // hardware sprites, and each one is a quad — but they share one world anchor so the picture
     // turns as a whole. Reported next to the entry count, because the two being equal means the
     // grouping found nothing and every sprite is standing on its own again.
-    int characters = 0;
+    int characters      = 0;
+    int actors_resolved = 0; // semantic actors on the shipping path; independent of OAM
     // Groups too wide to be one character, i.e. where the touching heuristic probably merged two.
     int suspect_groups = 0;
 };
 
-// `oam` is the guest's 160 bytes. `tall` selects 8x16 sprite mode (FFA uses it). Sprites parked
+// Shipping actor mesh. The input is already semantic and exact: each entry is one object and its
+// selected two-part metasprite. Tile pixels still address the shared OBJ atlas, but OAM positions,
+// touching groups, and nearest-neighbour ownership are absent from this path.
+SpriteBatch build_actor_sprite_batch(std::span<const ActorSprite> actors, bool contact_shadows = true,
+                                     const RoomMesh* terrain = nullptr);
+
+// DIAGNOSTIC ORACLE ONLY. `oam` is the guest's 160 bytes. `tall` selects 8x16 sprite mode. Sprites parked
 // offscreen are skipped, and the count of those actually seen is reported so an empty batch is
 // distinguishable from a batch that was never given anything.
 // `characters` identifies OAM pieces belonging to each on-screen entity. Unmatched entries still
 // use the touching fallback, but they are counted so an incomplete state/OAM match cannot look like
 // a complete entity-aware grouping. The player location controls the follow/first-person anchor.
-SpriteBatch build_sprite_batch(std::span<const std::uint8_t> oam, bool tall, bool contact_shadows = true,
-                               std::span<const CharacterLocate> characters = {}, const RoomMesh* terrain = nullptr);
+SpriteBatch build_oam_oracle_batch(std::span<const std::uint8_t> oam, bool tall, bool contact_shadows = true,
+                                   std::span<const CharacterLocate> characters = {}, const RoomMesh* terrain = nullptr);
 
 } // namespace ffa::world

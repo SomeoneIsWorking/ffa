@@ -90,6 +90,12 @@ class Window {
     using KeyHook = std::function<void(int scancode)>;
     void set_key_hook(KeyHook hook) { key_hook_ = std::move(hook); }
 
+    // Called only after F9 successfully replaces the whole guest state. Native presentation
+    // caches must re-seed at that boundary; treating a load as an ordinary frame leaves actor art
+    // and room geometry from the discarded timeline alive.
+    using StateLoadedHook = std::function<void()>;
+    void set_state_loaded_hook(StateLoadedHook hook) { state_loaded_hook_ = std::move(hook); }
+
     // Adds the RmlUi presentation panel to the diorama view. The caller owns `state` for the whole
     // run; the UI and renderer deliberately share it rather than synchronising two copies.
     bool enable_controls(ControlState& state, const std::filesystem::path& data_dir, std::string& error);
@@ -122,6 +128,7 @@ class Window {
     bool paused_          = false;
     ViewHook alt_view_;
     KeyHook key_hook_;
+    StateLoadedHook state_loaded_hook_;
     GameplayStepHook gameplay_step_;
     bool showing_alt_ = false;
     std::string quit_reason_; // non-empty once request_quit has been called
