@@ -1,0 +1,49 @@
+// Builds the renderer-facing scene from either live guest state or decoded ROM room data.
+#pragma once
+
+#include <cstdint>
+#include <memory>
+#include <span>
+#include <string>
+#include <vector>
+
+#include "game/state.h"
+#include "render/camera_rig.h"
+#include "render/diorama.h"
+#include "world/diorama_mesh.h"
+#include "world/rom_data.h"
+#include "world/room_scenes.h"
+#include "world/vox_model.h"
+
+namespace ffa::gb {
+class Machine;
+}
+
+namespace ffa::app {
+
+class LiveGeometryCache;
+
+struct LiveScene {
+    std::shared_ptr<const world::RoomMesh> mesh;
+    bool geometry_changed = true;
+    world::SpriteBatch sprites;
+    std::vector<std::uint8_t> atlas;
+    std::vector<std::uint8_t> tile_atlas;
+    std::vector<float> palette_rgb;
+    std::vector<float> obj_palette_rgb;
+    std::vector<world::CellArt> art;
+    game::Room room;
+    std::vector<render::WorldChunk> world;
+    render::RigInput rig{};
+};
+
+LiveScene build_live_scene(const gb::Machine& machine, const game::Snapshot& snap, const world::RomData& world_rom,
+                           const world::RoomSceneLibrary& rooms, const world::VoxLibrary& models,
+                           std::span<const std::uint8_t> dx_image, const render::Look& look, bool hide_player = false,
+                           bool dx_colours = true, LiveGeometryCache* geometry_cache = nullptr);
+
+LiveScene build_rom_scene(const world::RomData& world_rom, std::span<const std::uint8_t> dx_image, int map, int room_x,
+                          int room_y, const world::RoomSceneLibrary& rooms, const world::VoxLibrary& models,
+                          const render::Look& look, std::string& error);
+
+} // namespace ffa::app

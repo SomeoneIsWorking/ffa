@@ -81,6 +81,7 @@ Diorama::~Diorama() {
     // device-owned resources now; otherwise SDL_DestroyGPUDevice below would leave it holding a
     // dangling device through which its destructor attempted to free them.
     shadow_map_.reset();
+    readback_.reset();
     for (const TerrainGpu& chunk : terrain_) {
         if (chunk.vertices) SDL_ReleaseGPUBuffer(device_, chunk.vertices);
         if (chunk.atlas) SDL_ReleaseGPUTexture(device_, chunk.atlas);
@@ -101,7 +102,7 @@ Diorama::~Diorama() {
     SDL_DestroyGPUDevice(device_);
 }
 
-bool Diorama::init(SDL_Window* window, int width, int height, std::string& error) {
+bool Diorama::init(SDL_Window* window, int width, int height, std::string& error, ReadbackMode readback_mode) {
     width_  = width;
     height_ = height;
     window_ = window;
@@ -147,7 +148,7 @@ bool Diorama::init(SDL_Window* window, int width, int height, std::string& error
         error = std::format("could not create render targets: {}", SDL_GetError());
         return false;
     }
-    return true;
+    return readback_.init(device_, width_, height_, readback_mode, error);
 }
 
 bool Diorama::create_pipeline(std::string& error) {
@@ -779,65 +780,8 @@ bool Diorama::render(const Camera& camera, const Look& look, const Grade& grade,
 }
 
 bool Diorama::read_back(std::string& error) {
-    const Uint32 bytes = static_cast<Uint32>(width_) * height_ * 4;
-    SDL_GPUTransferBufferCreateInfo ti{};
-    ti.usage                        = SDL_GPU_TRANSFERBUFFERUSAGE_DOWNLOAD;
-    ti.size                         = bytes;
-    SDL_GPUTransferBuffer* transfer = SDL_CreateGPUTransferBuffer(device_, &ti);
-
-    SDL_GPUCommandBuffer* cmd = acquire("read_back");
-    if (!cmd) {
-        error = lost_reason_;
-        SDL_ReleaseGPUTransferBuffer(device_, transfer);
-        return false;
-    }
-    SDL_GPUCopyPass* copy = SDL_BeginGPUCopyPass(cmd);
-    SDL_GPUTextureRegion region{};
-    region.texture = colour_target_;
-    region.w       = static_cast<Uint32>(width_);
-    region.h       = static_cast<Uint32>(height_);
-    region.d       = 1;
-    SDL_GPUTextureTransferInfo dst{};
-    dst.transfer_buffer = transfer;
-    SDL_DownloadFromGPUTexture(copy, &region, &dst);
-    SDL_EndGPUCopyPass(copy);
-
-    SDL_GPUFence* fence = SDL_SubmitGPUCommandBufferAndAcquireFence(cmd);
-    if (!fence) {
-        latch_device_lost("read_back submit");
-        error = lost_reason_;
-        SDL_ReleaseGPUTransferBuffer(device_, transfer);
-        return false;
-    }
-    // POLLED WITH A DEADLINE, not SDL_WaitForGPUFences. That call has no timeout, so when the card
-    // is being reset out from under us it does not return at all — and a process held open inside
-    // the driver through a reset is exactly how a lost frame becomes a lost desktop. A wait that
-    // outlasts the deadline is not slow, it is a hang, and it latches like any other fault.
-    const std::uint64_t deadline = SDL_GetTicks() + kFenceTimeoutMs;
-    while (!SDL_QueryGPUFence(device_, fence)) {
-        if (SDL_GetTicks() > deadline) {
-            SDL_SetError("fence did not signal within %llu ms", static_cast<unsigned long long>(kFenceTimeoutMs));
-            latch_device_lost("read_back fence wait");
-            error = lost_reason_;
-            SDL_ReleaseGPUFence(device_, fence);
-            SDL_ReleaseGPUTransferBuffer(device_, transfer);
-            return false;
-        }
-        SDL_Delay(1);
-    }
-    SDL_ReleaseGPUFence(device_, fence);
-
-    void* src = SDL_MapGPUTransferBuffer(device_, transfer, false);
-    if (!src) {
-        error = std::format("could not map readback buffer: {}", SDL_GetError());
-        SDL_ReleaseGPUTransferBuffer(device_, transfer);
-        return false;
-    }
-    readback_.resize(static_cast<std::size_t>(width_) * height_);
-    std::memcpy(readback_.data(), src, bytes);
-    SDL_UnmapGPUTransferBuffer(device_, transfer);
-    SDL_ReleaseGPUTransferBuffer(device_, transfer);
-    return true;
+    if (readback_.download(colour_target_, error)) return true;
+    if (!readback_.device_fault().empty()) latch_device_lost(readback_.device_fault());
+    return false;
 }
-
 } // namespace ffa::render

@@ -14,6 +14,7 @@
 #include <vector>
 
 #include "render/camera_view.h"
+#include "render/gpu_readback.h"
 #include "render/shadow_map.h"
 #include "world/diorama_mesh.h"
 
@@ -73,6 +74,8 @@ struct WorldChunk {
 
 class Diorama {
   public:
+    using ReadbackMode = GpuReadback::Mode;
+
     ~Diorama();
 
     // ── the device-loss latch ──────────────────────────────────────────────────────────────────
@@ -103,10 +106,11 @@ class Diorama {
     // How long a readback may wait for its fence before the wait is called a hang. Generous for a
     // real frame, far short of the "process held open through a GPU reset" case an unbounded
     // SDL_WaitForGPUFences produces.
-    static constexpr std::uint64_t kFenceTimeoutMs = 2000;
+    static constexpr std::uint64_t kFenceTimeoutMs = GpuReadback::kFenceTimeoutMs;
 
     // `window` may be null for a headless render. Returns false with `error` filled.
-    bool init(SDL_Window* window, int width, int height, std::string& error);
+    bool init(SDL_Window* window, int width, int height, std::string& error,
+              ReadbackMode readback_mode = ReadbackMode::kBlocking);
 
     // `index_atlas` is a 128x256 R8 image of the guest's BG tiles storing a colour INDEX 0-3 per
     // pixel; `palette_rgb` is 32 RGB triples (8 palettes x 4), GBC-corrected.
@@ -129,12 +133,14 @@ class Diorama {
     // nothing through it.
     void set_models(const world::RoomMesh& mesh);
 
-    // Renders one frame. With a window, presents to it; otherwise renders offscreen.
+    // Renders one frame. The output remains offscreen: blocking mode makes that exact frame
+    // immediately available to verification, while pipelined mode returns the newest completed
+    // frame without stalling live play on a GPU fence.
     bool render(const Camera& camera, std::string& error) { return render(camera, Look{}, Grade{}, error); }
     bool render(const Camera& camera, const Look& look, const Grade& grade, std::string& error);
 
     // The last rendered frame as RGBA8888, for headless verification. Empty if nothing was drawn.
-    std::span<const std::uint32_t> pixels() const { return readback_; }
+    std::span<const std::uint32_t> pixels() const { return readback_.pixels(); }
 
     int width() const { return width_; }
     int height() const { return height_; }
@@ -185,9 +191,9 @@ class Diorama {
     SDL_GPUTexture* colour_target_           = nullptr;
     SDL_GPUTexture* depth_target_            = nullptr;
     ShadowMap shadow_map_;
+    GpuReadback readback_;
     std::vector<TerrainGpu> terrain_;
     int width_ = 0, height_ = 0;
-    std::vector<std::uint32_t> readback_;
 };
 
 } // namespace ffa::render

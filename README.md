@@ -22,24 +22,29 @@ on your machine and kept in a private cache.
 git clone --recurse-submodules <this repo>
 cp .env.example .env      # then point FFA_ROM at your ROM
 ./run.sh                  # builds if needed, then plays
+./run.sh --vanilla        # original per-frame room-scroll cadence and 2D start view
 ```
 
 `run.sh` keeps everything in `scratch/` (gitignored): your battery save (`ffa.sav`, an ordinary
 `.sav` that works in any emulator), an F5/F9 snapshot slot, and a replayable input log of every
-session. The diorama is the default view. In the window: **Esc** (or F1) toggles its RmlUi controls ·
+session. Enhanced gameplay and the diorama are the default; `--vanilla` preserves the original
+Game Boy room transitions and starts in the reference view. In the window: **Esc** (or F1) toggles its RmlUi controls ·
 **TAB** switches to the 2D reference picture · **F5** saves state · **F9** loads state · **F2**
 takes a screenshot · **P** pauses. Close the window to quit.
 
 It is built live from the running game — the room from WRAM, colour from the DX palettes,
 characters from OAM — so it follows the game wherever you walk. The RmlUi panel changes DX colour,
 camera mode and angle, lighting, fog, contact shadows, depth of field, bloom and vignette live.
+Enhanced mode treats the ROM's four room-scroll states as an internal load operation and returns
+only the settled destination as the next presented step. Vanilla presents those frames unchanged.
 
 Because the guest machine is deterministic, a recorded log replays exactly — which is how gameplay
 becomes a regression fixture rather than an anecdote:
 
 ```sh
 ./run.sh --replay scratch/saves/session-*.log        # watch it back
-./build-clang/ffa --headless --replay <log> --dump-state # same run, no window, prints world state
+./build-clang/ffa --headless --replay <log> --dump-state # faithful vanilla diagnostic cadence
+./build-clang/ffa --headless --gameplay enhanced --replay <log> --dump-state
 ```
 
 Instead of `.env` you may simply drop `rom.gb` (and `ffa-dx.ips`) into the project directory — both

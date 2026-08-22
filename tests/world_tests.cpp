@@ -58,7 +58,7 @@ int main() {
     {
         ffa::world::RoomSceneLibrary rooms;
         check(rooms.load("data/diorama/rooms", err), "the committed manual room scenes load");
-        check(rooms.scene_count() == 1 && rooms.placement_count() == 52 && rooms.prop_count() == 0,
+        check(rooms.scene_count() == 1 && rooms.placement_count() == 80 && rooms.prop_count() == 0,
               "the landmark manual room and its explicit cells are counted");
         const auto* castle = rooms.find(0x00, 0x0a, 0x09);
         check(castle != nullptr, "the castle room is keyed by its exact map and room coordinates");
@@ -291,6 +291,14 @@ int main() {
               "touching OAM characters stay separate when their entities identify them");
         check(batch.player_found && batch.player_match_px <= 16,
               "the player camera still anchors to its own entity-owned billboard");
+
+        auto attacking_oam       = oam;
+        attacking_oam[4 * 4]     = 64 + 16;
+        attacking_oam[4 * 4 + 1] = 88 + 8; // sword/effect extends the player's OAM bounds east
+        attacking_oam[4 * 4 + 2] = 0x28;
+        const auto attacking     = ffa::world::build_sprite_batch(attacking_oam, true, false, people);
+        check(attacking.player_found && attacking.player_x == batch.player_x && attacking.player_z == batch.player_z,
+              "an attack sprite can extend OAM bounds without panning the player camera anchor");
 
         ffa::world::RoomMesh elevated;
         elevated.walk_surface[80 * ffa::world::RoomMesh::kSurfaceW + 80] = 0.75f;

@@ -4,6 +4,7 @@
 #   ./run.sh                       play; saves battery + input log on exit
 #   ./run.sh --record              also keep a replayable input log (on by default)
 #   ./run.sh --replay <log>        replay a recorded session instead of taking input
+#   ./run.sh --vanilla             original Game Boy presentation and room transitions
 #   ./run.sh --fresh               ignore the existing save and start over
 #   ./run.sh -- <any ffa flags>    pass anything else straight through
 #
@@ -24,10 +25,12 @@ readonly SAVE_DIR="${REPO_DIR}/scratch/saves"
 die() { echo "error: $*" >&2; exit 1; }
 
 fresh=0
+gameplay=enhanced
 passthrough=()
 while [[ $# -gt 0 ]]; do
     case "$1" in
         --fresh)  fresh=1; shift ;;
+        --vanilla) gameplay=vanilla; shift ;;
         --)       shift; passthrough+=("$@"); break ;;
         *)        passthrough+=("$1"); shift ;;
     esac
@@ -58,7 +61,7 @@ readonly LOG="${SAVE_DIR}/session-$(date +%Y%m%d-%H%M%S).log"
 
 # The current product is the coloured HD-2D view. These are required launch semantics, not
 # defaults that arbitrary passthrough arguments can accidentally replace.
-args=(--scale 4 --dx --view diorama --save-sav "${SAV}" --save-state "${STATE}")
+args=(--scale 4 --dx --gameplay "${gameplay}" --save-sav "${SAV}" --save-state "${STATE}")
 
 # Resume from the existing save unless asked not to. A save you did not mean to keep is far more
 # annoying than one you have to opt back into.

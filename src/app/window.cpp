@@ -195,8 +195,13 @@ void Window::run(gb::Machine& machine, const InputLog* replay, const FrameHook& 
 
     bool running                = true;
     std::uint64_t next_frame_ns = SDL_GetTicksNS();
+    std::uint64_t total_work_ns = 0;
+    std::uint64_t max_work_ns   = 0;
+    int measured_frames         = 0;
+    int missed_frames           = 0;
 
     while (running) {
+        const std::uint64_t work_started_ns = SDL_GetTicksNS();
         SDL_Event ev;
         while (SDL_PollEvent(&ev)) {
             if (ev.type == SDL_EVENT_QUIT) running = false;
@@ -258,11 +263,29 @@ void Window::run(gb::Machine& machine, const InputLog* replay, const FrameHook& 
             // Recorded even when replaying, so a replay can be re-saved after being trimmed.
             recorded_.record(frame_, mask);
             apply(machine, mask);
-            machine.run_frame();
+            std::string gameplay_error;
+            if (gameplay_step_) {
+                if (!gameplay_step_(gameplay_error)) {
+                    // Enhanced mode promises never to present a partial room transition. A
+                    // safety-bound failure ends this run immediately; falling through would show
+                    // the exact half-transition the runtime refused to call a valid step.
+                    request_quit(std::move(gameplay_error));
+                    running = false;
+                    continue;
+                }
+            } else {
+                machine.run_frame();
+            }
             if (on_frame) on_frame(frame_);
             ++frame_;
         }
         present(machine);
+
+        const std::uint64_t work_ns = SDL_GetTicksNS() - work_started_ns;
+        total_work_ns += work_ns;
+        max_work_ns = std::max(max_work_ns, work_ns);
+        ++measured_frames;
+        if (static_cast<double>(work_ns) * 1e-9 > kFrameSeconds) ++missed_frames;
 
         // Pace to the real frame rate. With vsync on a 60 Hz display this mostly no-ops; it matters
         // on other refresh rates and when vsync is off.
@@ -276,6 +299,12 @@ void Window::run(gb::Machine& machine, const InputLog* replay, const FrameHook& 
     }
 
     lucent::info("app", "ran {} frame(s)", frame_);
+    if (measured_frames > 0) {
+        const double average_ms = static_cast<double>(total_work_ns) / measured_frames / 1e6;
+        const double maximum_ms = static_cast<double>(max_work_ns) / 1e6;
+        lucent::info("app", "frame work: average {:.2f} ms, maximum {:.2f} ms, {} of {} over {:.2f} ms", average_ms,
+                     maximum_ms, missed_frames, measured_frames, kFrameSeconds * 1000.0);
+    }
 
     std::string err;
     if (!opts_.record_path.empty()) {

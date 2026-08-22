@@ -5,6 +5,8 @@ status: holds
 created: 2026-08-22
 tags: render,patterns,performance
 depends: src/world/room_patterns.cpp#synthesize_room_scene
+reconfirmed: 2026-08-22
+verified_at: 2026-08-22 13:00:41
 ---
 
 ## Claim
@@ -18,3 +20,7 @@ Issue #64: the real radius-two map `$00:(5,6)` stream emits zero warnings and 23
 ## What would falsify it
 
 A pattern cliff names a voxel model, a real connected stream reports out-of-footprint cliff voxels, or Tree / Cliff / Land no longer yields a raised tree-art cap plus level-one tree prop.
+
+## Re-confirmed 2026-08-22
+
+Room-pattern tests still verify grouped upright cliff planes and tree-on-cliff retention after nearest-ground recovery; a 25-chunk headless replay emitted zero pattern warnings, and the full verifier passed.

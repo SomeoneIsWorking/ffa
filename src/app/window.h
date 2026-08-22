@@ -69,6 +69,12 @@ class Window {
     // sweep can comb an interior for 60,000 frames and never leave it.
     using FrameHook = std::function<void(int frame)>;
 
+    // Owns one presented simulation step. Vanilla leaves this unset and runs exactly one guest
+    // frame; enhanced mode installs its cadence here so input recording, presentation and room
+    // traversal still share one outer frame counter.
+    using GameplayStepHook = std::function<bool(std::string& error)>;
+    void set_gameplay_step(GameplayStepHook hook) { gameplay_step_ = std::move(hook); }
+
     // Supplies an alternate picture to show instead of the reference one — the diorama. Returns
     // the pixels and sets their dimensions; an empty span means "nothing to show this frame", and
     // the window falls back to the reference picture rather than presenting a blank.
@@ -116,6 +122,7 @@ class Window {
     bool paused_          = false;
     ViewHook alt_view_;
     KeyHook key_hook_;
+    GameplayStepHook gameplay_step_;
     bool showing_alt_ = false;
     std::string quit_reason_; // non-empty once request_quit has been called
     SDL_Texture* alt_texture_ = nullptr;

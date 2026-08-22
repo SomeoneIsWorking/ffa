@@ -19,6 +19,8 @@ python3 tools/info.py brief <words>
   (+DX IPS)    src/gb/machine.cpp                       the ORACLE, and the "classic" view
                      │
                      │  guest WRAM + VRAM + OAM
+                     ├──► app/gameplay_runtime         vanilla: one guest frame per presented step
+                     │                                 enhanced: edge scroll states settle in one step
                      ▼
                StateView::sample()          src/game/state.cpp
                      │  Snapshot: room (map, x, y, 80 metatiles), 20 entity slots, player stats
@@ -28,7 +30,7 @@ python3 tools/info.py brief <words>
                      │                 collision_check (is the reimplemented rule right?),
                      │                 trace_points (--trace, guest registers, read-only)
                      ▼
-               build_scene()                src/main.cpp  ← live-room seam
+          app::build_live_scene()            src/app/live_scene.cpp
                      │  · BG tilemap + CGB attributes ─► CellArt  (art, palette, bank, flips)
                      │  · VRAM ─► two 128x256 R8 atlases of colour INDICES (BG, OBJ)
                      │  · palette RAM ─► 32 GBC-corrected RGB triples per atlas
@@ -40,7 +42,8 @@ python3 tools/info.py brief <words>
                      │  one independently-paletted WorldChunk per real room
                      ▼
                Diorama::render()            src/render/diorama.cpp + src/render/shaders/
-                     │  SDL_GPU/Vulkan, always to a texture, always read back
+                     │  SDL_GPU/Vulkan, always to a texture
+                     │  render/gpu_readback: headless exact blocking · live 3-slot pipelined
                      ▼
                Window::present()            src/app/window.cpp   TAB switches the two views
                      │  default_window_extent(): one 16:9 sizing policy for live + headless
@@ -56,6 +59,9 @@ Two things follow from this shape and are worth holding onto:
   dynamic. This boundary prevents immutable authored geometry from being recreated every frame. The
   connected stream still has to be cheap enough to draw: pattern cliffs are grouped upright planes,
   not copies of dense room-specific voxel sculptures.
+- **Gameplay mode is not a view toggle.** `app::GameplayRuntime` owns presented cadence. Vanilla
+  exposes every ROM frame; enhanced consumes room-scroll states `$08..$0b` before returning the
+  settled destination. Headless tools default to vanilla unless `--gameplay enhanced` is explicit.
 
 ## Where things live
 
@@ -68,8 +74,11 @@ Two things follow from this shape and are worth holding onto:
 | Camera pose and its resolved basis | `src/render/camera_view.{h,cpp}` |
 | What the camera follows and how it moves | `src/render/camera_rig.{h,cpp}` |
 | Which adjoining rooms are resident | `src/app/connected_world.{h,cpp}` — active live room plus ROM-backed neighbors, all in map coordinates |
+| Assemble renderer inputs from live or ROM state | `src/app/live_scene.{h,cpp}` — the one scene-building seam shared by headless and interactive paths |
+| Vanilla vs enhanced cadence | `src/app/gameplay_runtime.{h,cpp}` — the host scheduler boundary; no renderer code decides gameplay mode |
 | Reconstruct a non-active room's art and DX palette | `src/app/rom_room_scene.{h,cpp}` — shared by live streaming and `--rom-room` |
 | How a pose becomes a picture | `src/render/diorama.{h,cpp}` composes passes; `src/render/projection`, `lighting`, and `shadow_map` own their math/resources; `src/render/shaders/` owns surface evaluation |
+| How an offscreen texture reaches the host | `src/render/gpu_readback.{h,cpp}` — exact blocking captures for headless evidence and a three-slot non-blocking pipeline for live play |
 | What state the port can see | `src/game/state.{h,cpp}` — add the symbol to `bind()`, it is fatal if missing |
 | ROM-side tables (maps, metatiles, collision) | `src/world/rom_data.cpp` (C++) and `tools/extract/ffa_rom.py` (Python, the verified pipeline) |
 | Guest machine, save states, the hook plumbing | `src/gb/machine.cpp` (SameBoy is a submodule and is **unmodified**) |
@@ -83,12 +92,10 @@ Two things follow from this shape and are worth holding onto:
 | Watching guest registers at an address | `src/probe/trace_points.{h,cpp}` — `--trace <sym\|$hex>`, read-only |
 
 `main.cpp` is still a critical legacy monolith. It used to be the only place that knew about everything; the pieces that
-are EVIDENCE rather than plumbing have moved to `src/probe/`, and asset loading to
-`src/app/scene_assets` (it was duplicated verbatim between the headless and windowed paths). What
-remains in `main.cpp`: `parse_args()`, the live-room half of `build_scene()` — still a seam — `report_tuning()`
-(`--tune`), the headless `--diorama` block, and at the very end the live loop, where
-`win.set_alt_view(...)` takes a lambda that refreshes live inputs, reuses or rebuilds the room mesh,
-and renders each frame.
+are EVIDENCE rather than plumbing have moved to `src/probe/`, asset loading to
+`src/app/scene_assets`, and the shared live/ROM scene assembly to `src/app/live_scene`. What remains
+in `main.cpp`: `parse_args()`, `report_tuning()` (`--tune`), the headless `--diorama` block, and at
+the very end the live loop, where `win.set_alt_view(...)` refreshes a `LiveScene` and renders it.
 
 **`src/probe/` is read-only, and that is the rule of the directory.** Everything in it observes:
 `trace_points` reads registers in SameBoy's execution callback, which fires *after* the opcode's
@@ -102,6 +109,11 @@ rather than letting one silently win.
 **World space.** One metatile = 16 guest pixels = **1 world unit**. A room is 10 x 8 units.
 `x` grows east, `z` grows south, `y` is up. `screen_px / 16.0` converts directly in both axes.
 The camera sits on **+z** looking down and north, so "facing the camera" means +z.
+
+**The shipping sun is north-west/top-left.** `render::make_lighting_frame()` places the shared key
+at world `-x, +y, -z`: top-left in the yaw-zero camera. Both Lambert shading and the 1024x1024
+shadow camera consume that one frame. North-facing cliff walls live in the terrain stream, so their
+shadow travels south-east onto the visible lower ground rather than north onto the raised cap.
 
 **OAM bias.** OAM stores screen position biased by **(+8, +16)**. An entity's WRAM `x`,`y` are the
 unbiased values — `oam.x - 8`, `oam.y - 16` — which is how `cross_check_against_oam()` matches the

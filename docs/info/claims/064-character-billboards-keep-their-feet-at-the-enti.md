@@ -4,9 +4,9 @@ kind: claim
 status: holds
 created: 2026-08-21
 tags: hd2d,render,sprites,camera
-depends: src/render/camera_view.cpp#camera_basis, src/render/diorama.cpp#Diorama
-reconfirmed: 2026-08-21
-verified_at: 2026-08-21 13:01:55
+depends: src/render/camera_view.cpp#camera_basis, src/render/diorama.cpp#Diorama::render, src/world/diorama_mesh.cpp#build_sprite_batch
+reconfirmed: 2026-08-22
+verified_at: 2026-08-22 13:00:41
 ---
 
 ## Claim
@@ -19,7 +19,7 @@ The same DX save-state room rendered at yaw 35 and pitch 52 before and after the
 
 ## What would falsify it
 
-a pitched shipping render visibly foreshortens a character again while the camera-basis test still passes, or feet no longer remain at the OAM-derived world anchor
+a pitched shipping render visibly foreshortens a character again while the camera-basis test still passes, or feet no longer remain at the WRAM entity-derived world anchor
 
 ## Re-confirmed 2026-08-21
 
@@ -28,3 +28,7 @@ Verified 2026-08-21: the same eight-quad DX save-state scene at pitch 52/yaw 35 
 ## Re-confirmed 2026-08-21
 
 Full scripts/verify.sh passed on 2026-08-21 after the camera-basis commit; the before/after upright renders still show world-anchored feet and camera-up pixel offsets.
+
+## Re-confirmed 2026-08-22
+
+The attack regression keeps the player anchor identical when an attack sprite extends the OAM bounds; a real 300-frame enhanced attack run held the anchor at (5.50, 6.00), and the full verifier passed.

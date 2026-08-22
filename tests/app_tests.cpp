@@ -12,6 +12,7 @@
 #include <string>
 
 #include "app/connected_world.h"
+#include "app/gameplay_runtime.h"
 #include "app/input_log.h"
 #include "app/live_geometry_cache.h"
 #include "app/scene_assets.h"
@@ -169,6 +170,37 @@ void test_connected_room_bounds() {
           "non-map presentation registers are refused before indexing the ROM map table");
 }
 
+void test_gameplay_runtime() {
+    using ffa::app::GameplayMode;
+    using ffa::app::GameplayRuntime;
+    using ffa::app::GameplayStep;
+
+    GameplayMode parsed{};
+    check(ffa::app::parse_gameplay_mode("vanilla", parsed) && parsed == GameplayMode::kVanilla,
+          "the vanilla gameplay mode parses explicitly");
+    check(ffa::app::parse_gameplay_mode("enhanced", parsed) && parsed == GameplayMode::kEnhanced,
+          "the enhanced gameplay mode parses explicitly");
+    check(!ffa::app::parse_gameplay_mode("diorama", parsed), "a renderer name is not accepted as a gameplay mode");
+
+    std::vector<std::uint8_t> states = {0x00, 0x08, 0x08, 0x09, 0x00};
+    std::size_t frame                = 0;
+    const auto run_frame             = [&] { ++frame; };
+    const auto read_state            = [&] { return states.at(frame); };
+    GameplayStep step;
+    std::string error;
+
+    GameplayRuntime enhanced(GameplayMode::kEnhanced);
+    check(enhanced.advance(run_frame, read_state, step, error), "enhanced gameplay completes a room crossing");
+    check(step.crossed_room && step.guest_frames == 4 && frame == 4,
+          "enhanced gameplay presents no intermediate room-scroll states");
+
+    frame = 0;
+    GameplayRuntime vanilla(GameplayMode::kVanilla);
+    check(vanilla.advance(run_frame, read_state, step, error), "vanilla gameplay advances normally");
+    check(!step.crossed_room && step.guest_frames == 1 && frame == 1,
+          "vanilla gameplay presents the first room-scroll frame instead of compressing it");
+}
+
 void test_scene_asset_model_names() {
     ffa::app::SceneAssets assets;
     std::string error;
@@ -190,6 +222,7 @@ int main() {
     test_live_geometry_cache();
     test_default_window_extent();
     test_connected_room_bounds();
+    test_gameplay_runtime();
     test_scene_asset_model_names();
     std::println("{} check(s) run, {} failed", g_checks, g_failures);
     return g_failures == 0 ? 0 : 1;

@@ -76,6 +76,19 @@ int main() {
         }
     }
 
+    {
+        // A courtyard/path room can have no grass `$00` at all. Pattern objects must borrow the
+        // ground that actually exists in that room instead of turning one hard-coded tile ID into
+        // warning spam and an object-painted floor.
+        std::array<std::uint8_t, kRoomW * kRoomH> tiles{};
+        tiles.fill(0x24);
+        tiles[3 * kRoomW + 4]     = 0x37;
+        const RoomScene scene     = synthesize_room_scene(0x00, 3, 2, tiles);
+        const RoomPlacement* tree = scene.find(4, 3, 0x37);
+        check(tree && tree->spec.floor_metatile == 0x24,
+              "pattern objects borrow the nearest real courtyard ground when `$00` is absent");
+    }
+
     // ── 3. Grass above Cliff: Cliff wall with grass top, but NO tree prop ───────────────────────
     {
         std::vector<std::uint8_t> tiles(kRoomW * kRoomH, 0x00);
@@ -139,6 +152,17 @@ int main() {
               "synthesized room mesh draws the upper tree and tree-on-cliff prop as models");
         check(mesh.model_faces > 0 && mesh.vertices.size() == kRoomW * kRoomH * 4 * 6 + 4 * 6,
               "the collapsed cliff is one upright textured wall over the room's ground quads");
+        const auto wall_vertex = [](const Vertex& vertex) {
+            return vertex.nz > 0.9f && std::abs(vertex.z - 2.0f) < 0.001f;
+        };
+        check(std::ranges::count_if(mesh.vertices, wall_vertex) == 4 * 6 &&
+                  std::ranges::any_of(
+                      mesh.vertices,
+                      [&](const Vertex& vertex) { return wall_vertex(vertex) && std::abs(vertex.y) < 0.001f; }) &&
+                  std::ranges::any_of(
+                      mesh.vertices,
+                      [&](const Vertex& vertex) { return wall_vertex(vertex) && std::abs(vertex.y - 1.0f) < 0.001f; }),
+              "the cliff has a full-height fixed wall in the terrain stream submitted to the shadow pass");
         check(!mesh.model_vertices.empty(), "model vertices are generated from synthesized pattern scene");
         check(std::ranges::any_of(mesh.model_vertices, [](const ModelVertex& vertex) { return vertex.z < 1.0f; }) &&
                   std::ranges::any_of(mesh.model_vertices, [](const ModelVertex& vertex) { return vertex.z > 1.0f; }),

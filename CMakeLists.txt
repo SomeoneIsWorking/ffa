@@ -130,6 +130,7 @@ target_link_libraries(ffa_world PUBLIC ffa_core)
 add_library(ffa_render STATIC
     src/render/camera_view.cpp
     src/render/diorama.cpp
+    src/render/gpu_readback.cpp
     src/render/camera_rig.cpp
     src/render/lighting.cpp
     src/render/projection.cpp
@@ -161,8 +162,10 @@ target_link_libraries(ffa_hooks PUBLIC ffa_gb)
 add_library(ffa_app STATIC
     src/app/connected_world.cpp
     src/app/control_panel.cpp
+    src/app/gameplay_runtime.cpp
     src/app/input_log.cpp
     src/app/live_geometry_cache.cpp
+    src/app/live_scene.cpp
     src/app/live_palette.cpp
     src/app/live_tile_atlas.cpp
     src/app/rml_renderer.cpp
@@ -236,6 +239,10 @@ add_test(NAME tidy_connected_world
          COMMAND ${CLANG_TIDY_EXE} -p ${CMAKE_BINARY_DIR}
                  ${CMAKE_CURRENT_SOURCE_DIR}/src/app/connected_world.cpp
                  ${CMAKE_CURRENT_SOURCE_DIR}/src/app/rom_room_scene.cpp)
+add_test(NAME tidy_gameplay_scene
+         COMMAND ${CLANG_TIDY_EXE} -p ${CMAKE_BINARY_DIR}
+                 ${CMAKE_CURRENT_SOURCE_DIR}/src/app/gameplay_runtime.cpp
+                 ${CMAKE_CURRENT_SOURCE_DIR}/src/app/live_scene.cpp)
 add_test(NAME tidy_room_props
          COMMAND ${CLANG_TIDY_EXE} -p ${CMAKE_BINARY_DIR}
                  ${CMAKE_CURRENT_SOURCE_DIR}/src/world/room_prop_geometry.cpp)
@@ -251,6 +258,7 @@ add_test(NAME tidy_camera_view
 add_test(NAME tidy_diorama
          COMMAND ${CLANG_TIDY_EXE} -p ${CMAKE_BINARY_DIR}
                  ${CMAKE_CURRENT_SOURCE_DIR}/src/render/diorama.cpp
+                 ${CMAKE_CURRENT_SOURCE_DIR}/src/render/gpu_readback.cpp
                  ${CMAKE_CURRENT_SOURCE_DIR}/tests/render_tests.cpp)
 
 # .vox is generated from a reviewable text plan.  Keep the committed binary from drifting after a
@@ -263,14 +271,17 @@ add_test(NAME woven_models
 set(FORMATTED_SOURCES
     src/app/connected_world.cpp src/app/connected_world.h
     src/app/control_panel.cpp src/app/control_panel.h src/app/control_state.h
+    src/app/gameplay_runtime.cpp src/app/gameplay_runtime.h
     src/app/live_geometry_cache.cpp src/app/live_geometry_cache.h
+    src/app/live_scene.cpp src/app/live_scene.h
     src/app/live_palette.cpp src/app/live_palette.h
     src/app/live_tile_atlas.cpp src/app/live_tile_atlas.h
     src/app/rml_renderer.cpp src/app/rml_renderer.h src/app/rom_room_scene.cpp src/app/rom_room_scene.h
     src/app/window.cpp src/app/window.h
     src/gb/machine.h src/hooks/overrides.h src/main.cpp src/render/camera_rig.cpp
     src/render/camera_rig.h src/render/camera_view.cpp src/render/camera_view.h
-    src/render/diorama.cpp src/render/diorama.h src/render/lighting.cpp src/render/lighting.h
+    src/render/diorama.cpp src/render/diorama.h src/render/gpu_readback.cpp src/render/gpu_readback.h
+    src/render/lighting.cpp src/render/lighting.h
     src/render/projection.cpp src/render/projection.h src/render/shadow_map.cpp src/render/shadow_map.h
     src/world/diorama_mesh.cpp src/world/diorama_mesh.h src/world/metatile_shapes.cpp
     src/world/metatile_shapes.h src/world/room_patterns.cpp src/world/room_patterns.h

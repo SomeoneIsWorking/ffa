@@ -663,10 +663,9 @@ SpriteBatch build_sprite_batch(std::span<const std::uint8_t> oam, bool tall, boo
     // turn toward the camera about different axes. The same object-based fix as the terrain — one
     // object, one anchor — keeps a character one picture.
     //
-    // Entries are grouped by TOUCHING in screen space, which needs nothing but OAM. Matching them
-    // to WRAM entity slots would give a stable identity to author against, but it would also make
-    // the characters depend on the entity layout being right; this cannot be wrong about what the
-    // screen shows, because it reads what the screen is showing.
+    // Live entities own every OAM piece that can be matched to them. Touching remains the explicit
+    // fallback for unmatched sprites; it must not become the anchor for an entity-owned character,
+    // because attack/effect pieces change the OAM bounds while the actor itself has not moved.
     struct Entry {
         int index, x, y, owner = -1;
     };
@@ -733,9 +732,10 @@ SpriteBatch build_sprite_batch(std::span<const std::uint8_t> oam, bool tall, boo
     std::vector<SpriteVertex> shadows;
 
     for (int id = 0; id < group_count; ++id) {
-        // The character's anchor: the middle of its width, at the bottom of its lowest sprite —
-        // where its feet touch the floor. Every tile of the character is then placed as a camera
-        // space OFFSET from this one world point, so the whole picture turns as one.
+        // The character's anchor is its semantic entity position when the state view supplied one.
+        // Only an unmatched OAM group falls back to the middle/bottom of its changing bounds. Every
+        // tile is a camera-space OFFSET from this one point, so an attack can extend the picture
+        // without dragging the actor, camera or contact shadow along with it.
         int min_x = 255, max_x = -255, max_y = -255;
         for (std::size_t k = 0; k < visible.size(); ++k) {
             if (group[k] != id) continue;
@@ -743,12 +743,13 @@ SpriteBatch build_sprite_batch(std::span<const std::uint8_t> oam, bool tall, boo
             max_x = std::max(max_x, visible[k].x);
             max_y = std::max(max_y, visible[k].y - 16 + sprite_h);
         }
-        // Screen position -> world. A metatile is 16 px and one world unit, and OAM is biased by
-        // (+8, +16), so the anchor lands where the character actually stands.
-        const float anchor_px = (min_x + max_x) * 0.5f;
-        const float wx        = anchor_px / 16.0f;
-        const float wz        = max_y / 16.0f;
-        const float wy        = terrain ? terrain->walk_height_at(wx, wz) : 0.0f;
+        const bool entity_owned = id < static_cast<int>(characters.size());
+        const float anchor_px   = entity_owned ? static_cast<float>(characters[id].screen_x) : (min_x + max_x) * 0.5f;
+        const float anchor_foot_px =
+            entity_owned ? static_cast<float>(characters[id].screen_y + sprite_h) : static_cast<float>(max_y);
+        const float wx = anchor_px / 16.0f;
+        const float wz = anchor_foot_px / 16.0f;
+        const float wy = terrain ? terrain->walk_height_at(wx, wz) : 0.0f;
         ++batch.characters;
 
         if (id == player_group) {
@@ -805,7 +806,7 @@ SpriteBatch build_sprite_batch(std::span<const std::uint8_t> oam, bool tall, boo
 
             // This sprite's place WITHIN the character, in world units, measured from the anchor.
             const float off_x = (visible[k].x - 8 - anchor_px) / 16.0f;
-            const float foot  = (max_y - (visible[k].y - 16 + sprite_h)) / 16.0f;
+            const float foot  = (anchor_foot_px - (visible[k].y - 16 + sprite_h)) / 16.0f;
 
             // An 8x16 sprite is TWO tiles, n and n+1, and they are consecutive in VRAM — which in
             // a 16-wide atlas puts them side by side, not stacked. Spanning two atlas ROWS drew the

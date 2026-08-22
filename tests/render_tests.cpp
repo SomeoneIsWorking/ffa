@@ -251,6 +251,15 @@ int main() {
                       light.direction[2] * light.direction[2]);
         check(near(length, 1.0f) && light.direction[1] > 0.5f,
               "the shared directional light is normalized and comes from above");
+        const CameraBasis view   = camera_basis(camera);
+        const float screen_right = light.direction[0] * view.right[0] + light.direction[1] * view.right[1] +
+                                   light.direction[2] * view.right[2];
+        const float screen_up =
+            light.direction[0] * view.up[0] + light.direction[1] * view.up[1] + light.direction[2] * view.up[2];
+        check(screen_right < -0.25f && screen_up > 0.25f,
+              "the shipping light comes from the top-left of the default view");
+        check(light.direction[2] < -0.25f,
+              "north light sends a north-facing cliff wall shadow south onto its lower ground");
         bool finite_matrix = true;
         for (float value : light.shadow_view_projection) finite_matrix = finite_matrix && std::isfinite(value);
         check(finite_matrix, "the shadow view-projection is finite for the shipping camera");

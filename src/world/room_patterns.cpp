@@ -139,6 +139,32 @@ RoomScene synthesize_room_scene(int map, int room_x, int room_y, std::span<const
         }
     }
 
+    // Objects need the room's actual ground art beneath them. `$00` is grass in some outdoor
+    // rooms, but paths/courtyards legitimately contain no `$00`; treating one tile number as a
+    // universal floor produced one warning per object and painted the object itself underneath.
+    // Prefer the nearest classified ground at the same terrace level, then the nearest ground at
+    // any level. If the room has none, leave the source cell visible and let authoring report it.
+    const auto nearest_ground = [&](int from_x, int from_y, float level) {
+        const auto find = [&](bool same_level) {
+            int best_distance = kRoomW + kRoomH;
+            int best_metatile = -1;
+            for (int y = 0; y < kRoomH; ++y) {
+                for (int x = 0; x < kRoomW; ++x) {
+                    const std::size_t i = static_cast<std::size_t>(y * kRoomW + x);
+                    if (classes[i] != TerrainClass::kWalkableGround) continue;
+                    if (same_level && levels[i] != level) continue;
+                    const int distance = std::abs(x - from_x) + std::abs(y - from_y);
+                    if (distance >= best_distance) continue;
+                    best_distance = distance;
+                    best_metatile = room_tiles[i];
+                }
+            }
+            return best_metatile;
+        };
+        const int same_level = find(true);
+        return same_level >= 0 ? same_level : find(false);
+    };
+
     // Phase 2: Evaluate spatial patterns and populate scene placements & props.
     for (int y = 0; y < kRoomH; ++y) {
         for (int x = 0; x < kRoomW; ++x) {
@@ -170,7 +196,7 @@ RoomScene synthesize_room_scene(int map, int room_x, int room_y, std::span<const
                 // The raised ground quad is the wall cap. Tree / Cliff / Land becomes Tree /
                 // tree-on-cliff / Land by retaining the tree artwork on that cap; the same-cell
                 // prop below supplies the tree's authored volume.
-                spec.floor_metatile = has_tree_above ? tree_metatile : 0x00;
+                spec.floor_metatile = has_tree_above ? tree_metatile : nearest_ground(x, y, 1.0f);
 
                 scene.cells[idx] = RoomPlacement{mt, std::move(spec)};
 
@@ -199,7 +225,7 @@ RoomScene synthesize_room_scene(int map, int room_x, int room_y, std::span<const
                 spec.shape          = Shape::kModel;
                 spec.model          = (mt == 0x47) ? "broadleaf" : "conifer";
                 spec.paint          = ShapeSpec::Paint::kGame;
-                spec.floor_metatile = 0x00;
+                spec.floor_metatile = nearest_ground(x, y, cell_lvl);
                 spec.level          = cell_lvl;
                 spec.height         = 1.5f;
                 spec.model_width    = 1.0f;
@@ -214,7 +240,7 @@ RoomScene synthesize_room_scene(int map, int room_x, int room_y, std::span<const
                 spec.shape          = Shape::kModel;
                 spec.model          = "bush";
                 spec.paint          = ShapeSpec::Paint::kTile;
-                spec.floor_metatile = 0x00;
+                spec.floor_metatile = nearest_ground(x, y, cell_lvl);
                 spec.level          = cell_lvl;
                 scene.cells[idx]    = RoomPlacement{mt, std::move(spec)};
                 continue;
@@ -225,7 +251,7 @@ RoomScene synthesize_room_scene(int map, int room_x, int room_y, std::span<const
                 ShapeSpec spec;
                 spec.shape          = Shape::kModel;
                 spec.model          = "barrels";
-                spec.floor_metatile = 0x00;
+                spec.floor_metatile = nearest_ground(x, y, cell_lvl);
                 spec.level          = cell_lvl;
                 scene.cells[idx]    = RoomPlacement{mt, std::move(spec)};
                 continue;
@@ -237,7 +263,7 @@ RoomScene synthesize_room_scene(int map, int room_x, int room_y, std::span<const
                 spec.shape          = Shape::kModel;
                 spec.model          = "fence";
                 spec.paint          = ShapeSpec::Paint::kGame;
-                spec.floor_metatile = 0x00;
+                spec.floor_metatile = nearest_ground(x, y, cell_lvl);
                 spec.level          = cell_lvl;
                 scene.cells[idx]    = RoomPlacement{mt, std::move(spec)};
                 continue;
@@ -247,7 +273,7 @@ RoomScene synthesize_room_scene(int map, int room_x, int room_y, std::span<const
             if (tc == TerrainClass::kCliffShadow) {
                 ShapeSpec spec;
                 spec.shape          = Shape::kFlat;
-                spec.floor_metatile = 0x00;
+                spec.floor_metatile = nearest_ground(x, y, cell_lvl);
                 spec.level          = cell_lvl;
                 scene.cells[idx]    = RoomPlacement{mt, std::move(spec)};
                 continue;

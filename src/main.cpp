@@ -26,9 +26,11 @@
 
 #include "app/connected_world.h"
 #include "app/control_state.h"
+#include "app/gameplay_runtime.h"
 #include "app/input_log.h"
 #include "app/live_geometry_cache.h"
 #include "app/live_palette.h"
+#include "app/live_scene.h"
 #include "app/live_tile_atlas.h"
 #include "app/rom_room_scene.h"
 #include "app/scene_assets.h"
@@ -98,12 +100,16 @@ struct Options {
     fs::path check_rooms; // --check-rooms: decode every harvested room from ROM and compare
     int rom_room_map = -1, rom_room_x = 0, rom_room_y = 0; // --rom-room MAP:X,Y
     int goto_map = -1, goto_x = 0, goto_y = 0;             // --goto MAP:X,Y (drives the ROM)
-    bool goto_script   = false;                            // --goto-script: run a WRAM script
-    int scale          = 4;
-    bool no_vsync      = false;
-    bool start_diorama = false;
+    bool goto_script                     = false;          // --goto-script: run a WRAM script
+    int scale                            = 4;
+    bool no_vsync                        = false;
+    bool start_diorama                   = false;
+    bool view_explicit                   = false;
+    bool gameplay_explicit               = false;
+    ffa::app::GameplayMode gameplay_mode = ffa::app::GameplayMode::kEnhanced;
     ffa::render::Look look{}; // shipping light rig; --fx none is the raw verification view
     ffa::render::Grade grade{};
+    ffa::render::Diorama::ReadbackMode live_readback = ffa::render::Diorama::ReadbackMode::kPipelined;
     // The camera is a RIG, not a fixed pose: --camera sets the room framing it starts from, and the
     // mode decides whether it frames the room, follows the player or looks through their eyes.
     ffa::render::CameraRig::Framing framing{};
@@ -212,6 +218,8 @@ usage: ffa [options]
   --scale <n>           vertical window scale (default 4 = 1024x576 widescreen)
   --no-vsync            do not wait for vsync
   --view 2d|diorama     which view to start in (TAB switches at any time)
+  --gameplay <mode>     enhanced (default): connected world with instant edge crossings;
+                        vanilla: original Game Boy room transitions and presentation cadence
   --camera p,d,f        the ROOM framing: pitch degrees, distance, field of view
                         (default 52,15.4,40; --camera 90,60,10 is straight down,
                         which is what the diorama can be compared to the game with)
@@ -230,6 +238,7 @@ usage: ffa [options]
                         'none' draws raw verification geometry with the game's own
                         colours. The default is the tuned shipping light rig; 'all'
                         also enables the grade. e.g. --fx ao=0.3,light=0.8,shadows
+  --readback <mode>     diagnostic: pipelined (shipping) or blocking (frame-time A/B)
   --load-sav <path>     load a battery save (.sav) — interchangeable with other emulators
   --save-sav <path>     write the battery save after the run
   --load-state <path>   load a SameBoy save state (whole machine; not portable)
@@ -453,6 +462,17 @@ bool parse_args(int argc, char** argv, Options& o) {
                     }
                 }
             }
+        } else if (a == "--readback") {
+            const char* v = next("--readback");
+            if (!v) return false;
+            if (std::string_view(v) == "pipelined") {
+                o.live_readback = ffa::render::Diorama::ReadbackMode::kPipelined;
+            } else if (std::string_view(v) == "blocking") {
+                o.live_readback = ffa::render::Diorama::ReadbackMode::kBlocking;
+            } else {
+                lucent::error("boot", "--readback wants pipelined or blocking — got '{}'", v);
+                return false;
+            }
         } else if (a == "--dump-wram") {
             const char* v = next("--dump-wram");
             if (!v) return false;
@@ -513,11 +533,23 @@ bool parse_args(int argc, char** argv, Options& o) {
             o.scale = std::max(1, std::atoi(v));
         } else if (a == "--no-vsync") {
             o.no_vsync = true;
+        } else if (a == "--gameplay") {
+            const char* v = next("--gameplay");
+            if (!v) return false;
+            if (!ffa::app::parse_gameplay_mode(v, o.gameplay_mode)) {
+                lucent::error("boot", "--gameplay wants vanilla or enhanced — got '{}'", v);
+                return false;
+            }
+            o.gameplay_explicit = true;
         } else if (a == "--view") {
             const char* v = next("--view");
             if (!v) return false;
-            if (std::string_view(v) == "diorama") o.start_diorama = true;
-            else if (std::string_view(v) != "2d") {
+            o.view_explicit = true;
+            if (std::string_view(v) == "diorama") {
+                o.start_diorama = true;
+            } else if (std::string_view(v) == "2d") {
+                o.start_diorama = false;
+            } else {
                 lucent::error("boot", "--view wants 2d or diorama");
                 return false;
             }
@@ -756,27 +788,6 @@ void apply_autopilot(ffa::gb::Machine& m, bool enabled, int frame) {
     }
 }
 
-// Builds the diorama's inputs from the machine as it is right now: the room from WRAM, colour from
-// the live CGB palettes, characters from OAM + VRAM. Shared by the headless --diorama dump and the
-// live window so the two cannot drift apart.
-struct Scene {
-    std::shared_ptr<const ffa::world::RoomMesh> mesh;
-    bool geometry_changed = true;
-    ffa::world::SpriteBatch sprites;
-    std::vector<std::uint8_t> atlas;      // OBJ tiles as colour INDICES 0-3, both VRAM banks
-    std::vector<std::uint8_t> tile_atlas; // BG tiles as colour INDICES 0-3, both VRAM banks
-    std::vector<float> palette_rgb;       // 32 BG RGB triples, GBC-corrected
-    std::vector<float> obj_palette_rgb;   // 32 OBJ RGB triples, GBC-corrected
-    std::vector<ffa::world::CellArt> art; // what the live tilemap shows per cell
-    ffa::game::Room room;
-    // Present only when geometry_changed is true. Each chunk owns its room-specific palette and
-    // atlas and is uploaded into the shared map coordinate system as one streaming transaction.
-    std::vector<ffa::render::WorldChunk> world;
-    // What the camera rig needs out of the same sample, so the camera and the picture describe one
-    // instant. Taking a second sample for the camera would let the two disagree by a frame.
-    ffa::render::RigInput rig{};
-};
-
 // The hand-authoring instrument: what every cell of the current room IS, so a shape can be written
 // for it. Prints the room as a grid of metatile indices, then one row per DISTINCT metatile with
 // the ROM's passability, how many cells it covers, and either the authored shape or the word
@@ -786,7 +797,7 @@ struct Scene {
 // render it is. The grid is laid out exactly as the room is drawn, so a cell in the picture can be
 // found in the grid by eye.
 void report_tuning(const ffa::game::Snapshot& snap, const ffa::world::RomData& world_rom,
-                   const ffa::world::RoomMesh& mesh, const Scene& scene) {
+                   const ffa::world::RoomMesh& mesh, const ffa::app::LiveScene& scene) {
     const int map        = snap.room.map;
     const auto metatiles = world_rom.metatiles(map);
     lucent::info("tune", "map ${:02x} room ({},{}) — {} metatiles defined for this map", map, snap.room.x, snap.room.y,
@@ -871,176 +882,6 @@ void report_tuning(const ffa::game::Snapshot& snap, const ffa::world::RomData& w
     }
 }
 
-Scene build_scene(const ffa::gb::Machine& machine, const ffa::game::Snapshot& snap,
-                  const ffa::world::RomData& world_rom, const ffa::world::RoomSceneLibrary& rooms,
-                  const ffa::world::VoxLibrary& models, std::span<const std::uint8_t> dx_image,
-                  const ffa::render::Look& look, bool hide_player = false, bool dx_colours = true,
-                  ffa::app::LiveGeometryCache* geometry_cache = nullptr) {
-    Scene s;
-    s.room = snap.room;
-
-    const auto vram   = machine.vram();
-    auto palettes     = ffa::app::build_live_palette(machine, dx_colours);
-    const bool cgb    = palettes.cgb_hardware;
-    s.palette_rgb     = std::move(palettes.background);
-    s.obj_palette_rgb = std::move(palettes.objects);
-    // What the game is drawing in each cell, taken from the live BG tilemap. The ROM metatile
-    // table's tile numbers index a per-map graphics set that the game copies into VRAM through a
-    // first-use allocator — ROM tile $1b lands in VRAM slot $93 in one room and elsewhere in the
-    // next — so those numbers are not VRAM slots and using them as such drew the HUD font on the
-    // terrain. The tilemap holds the resolved slot, and on a CGB its attribute byte holds the
-    // palette, the VRAM bank and the flips.
-    const std::uint8_t lcdc = machine.peek(0xFF40);
-    std::vector<ffa::world::CellArt> art;
-    // THE SCROLL IS AN OFFSET, NOT A REASON TO GIVE UP. This used to require SCX and SCY to be
-    // zero, which is true only of interiors — every outdoor map parks its rooms elsewhere in the
-    // tilemap and holds a fixed nonzero scroll, so the diorama refused to texture them and the two
-    // maps anyone had authored (03 and 0d) were exactly the two that happen to sit at the origin.
-    //
-    // The BG map is 32x32 tiles and wraps, so a room whose scroll is a whole number of TILES is at
-    // a perfectly fixed position — just not the origin. What genuinely cannot be sampled per cell
-    // is a scroll that is not tile-aligned, because then one cell straddles two tilemap entries;
-    // that is the case this still refuses, and it says which of the two it hit.
-    const std::uint8_t scx = machine.peek(0xFF43), scy = machine.peek(0xFF42);
-    const bool tile_aligned = (scx % 8) == 0 && (scy % 8) == 0;
-    if (tile_aligned && vram.size() >= 0x2000) {
-        const std::size_t map = (lcdc & 0x08) ? 0x1C00 : 0x1800;
-        const int tx0 = scx / 8, ty0 = scy / 8;
-        art.resize(ffa::world::kRoomW * ffa::world::kRoomH);
-        for (int cy = 0; cy < ffa::world::kRoomH; ++cy) {
-            for (int cx = 0; cx < ffa::world::kRoomW; ++cx) {
-                ffa::world::CellArt& a = art[cy * ffa::world::kRoomW + cx];
-                for (int q = 0; q < 4; ++q) {
-                    const int tx            = (tx0 + cx * 2 + (q % 2)) & 31;
-                    const int ty            = (ty0 + cy * 2 + q / 2) & 31;
-                    const std::size_t o     = map + static_cast<std::size_t>(ty) * 32 + tx;
-                    const std::uint8_t attr = cgb ? vram[0x2000 + o] : 0;
-                    a.sub[q].tile           = static_cast<std::uint16_t>(vram[o] + ((cgb && (attr & 0x08)) ? 256 : 0));
-                    a.sub[q].palette        = static_cast<std::uint8_t>(attr & 0x07);
-                    a.sub[q].flip_x         = (attr & 0x20) != 0;
-                    a.sub[q].flip_y         = (attr & 0x40) != 0;
-                }
-            }
-        }
-    } else if (!tile_aligned) {
-        lucent::warn("render",
-                     "BG scroll (SCX={}, SCY={}) is not tile-aligned, so a room cell straddles two "
-                     "tilemap entries and no art can be taken per cell — the diorama renders "
-                     "untextured. This is a mid-scroll frame, not a fixed room.",
-                     scx, scy);
-    } else {
-        lucent::warn("render", "VRAM is {} bytes, too small to read a tilemap from", vram.size());
-    }
-
-    auto atlases = ffa::app::build_live_tile_atlases(machine);
-    s.tile_atlas = std::move(atlases.background);
-    s.atlas      = std::move(atlases.objects);
-
-    s.mesh = geometry_cache ? geometry_cache->find(s.room, art, s.tile_atlas, s.palette_rgb, look.ambient_occlusion)
-                            : nullptr;
-    s.geometry_changed = !s.mesh;
-    if (!s.mesh) {
-        const auto* room_scene = rooms.find(snap.room.map, snap.room.x, snap.room.y);
-        ffa::world::RoomScene synthesized;
-        if (room_scene == nullptr) {
-            synthesized =
-                ffa::world::synthesize_room_scene(snap.room.map, snap.room.x, snap.room.y, snap.room.tiles, &world_rom);
-            room_scene = &synthesized;
-        }
-        s.mesh = std::make_shared<ffa::world::RoomMesh>(ffa::world::build_room_mesh(
-            snap.room.tiles, world_rom.metatiles(snap.room.map), art, nullptr, snap.room.map, s.tile_atlas,
-            look.ambient_occlusion, models.empty() ? nullptr : &models, s.palette_rgb, room_scene));
-        if (geometry_cache)
-            geometry_cache->store(s.mesh, s.room, art, s.tile_atlas, s.palette_rgb, look.ambient_occlusion);
-    }
-
-    // The player, for the camera. The entity table says WHERE the player is; the sprite builder
-    // turns that into the anchor its own billboard stands on, so the camera and the character agree
-    // by construction. A player that is not on screen is not located at all — there is nothing to
-    // follow during a room transition, and the rig says so rather than following a parked slot at
-    // (248,0).
-    const auto& pe = snap.player_entity();
-    std::vector<ffa::world::CharacterLocate> character_locations;
-    for (const auto& entity : snap.entities) {
-        if (!entity.onscreen()) continue;
-        character_locations.push_back({entity.x, entity.y, entity.slot == ffa::game::kPlayerSlot,
-                                       entity.slot == ffa::game::kPlayerSlot && hide_player});
-    }
-    s.sprites = ffa::world::build_sprite_batch(machine.oam(), (machine.peek(0xFF40) & 0x04) != 0, look.contact_shadows,
-                                               character_locations, s.mesh.get());
-    const bool in_world       = ffa::app::room_is_in_map(world_rom, snap.room.map, snap.room.x, snap.room.y);
-    const float room_origin_x = in_world ? static_cast<float>(snap.room.x * ffa::world::kRoomW) : 0.0f;
-    const float room_origin_z = in_world ? static_cast<float>(snap.room.y * ffa::world::kRoomH) : 0.0f;
-    for (auto& vertex : s.sprites.vertices) {
-        vertex.x += room_origin_x;
-        vertex.z += room_origin_z;
-    }
-    if (s.sprites.player_found) {
-        s.sprites.player_x += room_origin_x;
-        s.sprites.player_z += room_origin_z;
-    }
-    s.rig.have_player   = s.sprites.player_found;
-    s.rig.player_x      = s.sprites.player_x;
-    s.rig.player_z      = s.sprites.player_z;
-    s.rig.facing_known  = ffa::render::yaw_for_facing(pe.facing(), s.rig.facing_yaw);
-    s.rig.room_center_x = room_origin_x + ffa::world::kRoomW * 0.5f;
-    s.rig.room_center_z = room_origin_z + ffa::world::kRoomH * 0.5f;
-    s.rig.map_key       = in_world ? snap.room.map : -1;
-    if (s.geometry_changed) {
-        if (in_world) {
-            std::string world_error;
-            s.world = ffa::app::build_connected_world(
-                world_rom, dx_colours ? dx_image : std::span<const std::uint8_t>{}, rooms, models, look, snap.room.map,
-                snap.room.x, snap.room.y, s.mesh, s.tile_atlas, s.palette_rgb, world_error);
-            if (s.world.empty()) {
-                lucent::error("render", "connected world build failed: {}", world_error);
-                s.mesh.reset();
-            }
-        } else {
-            // Title/menu/dialogue frames have no map coordinate at all. They remain in the
-            // selected diorama renderer as one local plane; this is presentation state, not a
-            // hidden view toggle or a fabricated neighboring map.
-            s.world.push_back({s.mesh, s.tile_atlas, s.palette_rgb, 0.0f, 0.0f});
-        }
-    }
-    s.art = art;
-    return s;
-}
-
-// Builds the same Scene from the ROM instead of from a running machine, for a room the machine has
-// never been in. This is the whole point of the DX colour RE: claims C036-C038 turn (map, roomX,
-// roomY) into a palette block and an attribute page, both ROM data, so a room's colour no longer
-// requires standing in it.
-//
-// WHERE THIS IS WEAKER THAN THE LIVE PATH, stated because the two produce pictures that look alike:
-//   * the STATIC room. Scripts rewrite exit cells after loading (re-frontier step room-overlays),
-//     so a door the game has opened is drawn shut here. `--check-rooms` measures that residue.
-//   * no characters. OAM is machine state and there is none.
-//   * DMG grey without a DX image, because the base ROM carries no colour at all.
-Scene build_scene_from_rom(const ffa::world::RomData& world_rom, std::span<const std::uint8_t> dx_image, int map,
-                           int rx, int ry, const ffa::world::RoomSceneLibrary& rooms,
-                           const ffa::world::VoxLibrary& models, const ffa::render::Look& look, std::string& error) {
-    Scene s;
-    ffa::app::RomRoomScene rom_scene =
-        ffa::app::build_rom_room_scene(world_rom, dx_image, map, rx, ry, rooms, models, look, error);
-    s.mesh              = std::move(rom_scene.mesh);
-    s.tile_atlas        = std::move(rom_scene.tile_atlas);
-    s.palette_rgb       = std::move(rom_scene.palette_rgb);
-    s.art               = std::move(rom_scene.art);
-    s.room              = rom_scene.room;
-    s.rig.room_center_x = static_cast<float>(rx * ffa::world::kRoomW) + ffa::world::kRoomW * 0.5f;
-    s.rig.room_center_z = static_cast<float>(ry * ffa::world::kRoomH) + ffa::world::kRoomH * 0.5f;
-    s.rig.map_key       = map;
-    if (s.mesh) {
-        s.world = ffa::app::build_connected_world(world_rom, dx_image, rooms, models, look, map, rx, ry, s.mesh,
-                                                  s.tile_atlas, s.palette_rgb, error);
-        if (s.world.empty()) s.mesh.reset();
-    }
-    lucent::info("render", "room built from the ROM: map ${:02x} ({},{}), {}", map, rx, ry,
-                 rom_scene.dx_colour ? "DX colour from bank $10/$12" : "DMG shades (no DX image)");
-    return s;
-}
-
 } // namespace
 
 int main(int argc, char** argv) {
@@ -1048,6 +889,10 @@ int main(int argc, char** argv) {
 
     Options opts;
     if (!parse_args(argc, argv, opts)) return 2;
+    // Diagnostic/headless runs remain byte-faithful unless they explicitly ask to exercise the
+    // enhanced scheduler. The zero-argument interactive product is enhanced.
+    if (opts.headless && !opts.gameplay_explicit) opts.gameplay_mode = ffa::app::GameplayMode::kVanilla;
+    if (!opts.view_explicit) opts.start_diorama = opts.gameplay_mode == ffa::app::GameplayMode::kEnhanced;
     if (opts.done) return 0;
     if (opts.help) {
         print_usage();
@@ -1285,7 +1130,8 @@ int main(int argc, char** argv) {
     ffa::world::RomData collision_rom;
     ffa::game::StateView trace_view;
     if (opts.dump_every > 0 || !opts.harvest.empty() || !opts.probe_collision.empty() || opts.check_collision ||
-        opts.explore || opts.stop_on_map >= 0) {
+        opts.explore || opts.stop_on_map >= 0 ||
+        (opts.headless && opts.gameplay_mode == ffa::app::GameplayMode::kEnhanced)) {
         if (!have_syms || !trace_view.bind(syms, err)) {
             lucent::error("state", "--dump-every/--harvest need the symbol table: {}", err);
             return 1;
@@ -1372,6 +1218,7 @@ int main(int argc, char** argv) {
     // overworld and of one that spent 30000 frames stuck against a rock. The first 30000-frame hunt
     // reported the former wording for the latter fact and sent me looking for a better seed.
     std::set<std::uint32_t> rooms_seen;
+    ffa::app::GameplayRuntime headless_gameplay(opts.gameplay_mode);
 
     if (frames > 0) {
         for (int i = 0; i < frames; ++i) {
@@ -1388,7 +1235,16 @@ int main(int argc, char** argv) {
             // the extraction gate is short of is an input log that ends parked somewhere useful:
             // a sweep that finds such a place could not, until now, hand over how it got there.
             if (!opts.record.empty()) headless_record.record(i, machine.buttons());
-            machine.run_frame();
+            ffa::app::GameplayStep gameplay_step;
+            if (!headless_gameplay.advance([&] { machine.run_frame(); },
+                                           [&] { return trace_view.sample(machine).main_state; }, gameplay_step, err)) {
+                lucent::error("app", "{}", err);
+                return 1;
+            }
+            if (gameplay_step.crossed_room) {
+                lucent::debug("app", "enhanced traversal crossed a room in {} guest frame(s), one presented step",
+                              gameplay_step.guest_frames);
+            }
             if (!opts.harvest.empty() && i % 8 == 0) ffa::probe::observe_room(machine, trace_view, harvest);
             // Every frame, not every eighth: the 8-pixel gate already selects the frames that are
             // evidence, and sampling on top of it would silently drop most of them.
@@ -1737,13 +1593,13 @@ int main(int argc, char** argv) {
         rig.framing() = opts.framing;
         rig.set_mode(opts.camera_mode);
         rig.nudge(opts.camera_yaw, 0.0f, 0.0f);
-        Scene scene;
+        ffa::app::LiveScene scene;
         if (opts.rom_room_map >= 0) {
             // No machine involved. The room the guest happens to be in is irrelevant here.
             std::span<const std::uint8_t> image;
             if (opts.use_dx && roms.dx) image = roms.dx->data;
-            scene = build_scene_from_rom(world_rom, image, opts.rom_room_map, opts.rom_room_x, opts.rom_room_y, rooms,
-                                         models, opts.look, err);
+            scene = ffa::app::build_rom_scene(world_rom, image, opts.rom_room_map, opts.rom_room_x, opts.rom_room_y,
+                                              rooms, models, opts.look, err);
             if (!scene.mesh || scene.mesh->vertices.empty()) {
                 lucent::error("render", "--rom-room: {}", err.empty() ? "no geometry built" : err);
                 return 1;
@@ -1753,10 +1609,10 @@ int main(int argc, char** argv) {
                                        "tables are in the DX image and the base ROM has none.");
             }
         } else {
-            scene = build_scene(machine, snap, world_rom, rooms, models,
-                                opts.use_dx && roms.dx ? std::span<const std::uint8_t>(roms.dx->data)
-                                                       : std::span<const std::uint8_t>{},
-                                opts.look, opts.camera_mode == ffa::render::CameraMode::kFirst);
+            scene = ffa::app::build_live_scene(machine, snap, world_rom, rooms, models,
+                                               opts.use_dx && roms.dx ? std::span<const std::uint8_t>(roms.dx->data)
+                                                                      : std::span<const std::uint8_t>{},
+                                               opts.look, opts.camera_mode == ffa::render::CameraMode::kFirst);
         }
         // --rom-room draws a room the machine has never been in, so the machine's own room is not
         // the subject and nothing downstream may name or classify the scene from it. This cost a
@@ -1926,6 +1782,7 @@ int main(int argc, char** argv) {
         // geometry is retained until one of its authored inputs changes; characters stay live.
         ffa::render::Diorama live;
         ffa::game::StateView live_view;
+        ffa::app::GameplayRuntime gameplay(opts.gameplay_mode);
         // Hand-authored room scenes and models are loaded as one coherent asset set.
         ffa::app::SceneAssets scene_assets;
         std::string art_err;
@@ -1951,12 +1808,33 @@ int main(int argc, char** argv) {
         bool live_ready = false;
         // world_rom is already loaded by SceneAssets above; re-loading it here would decode the
         // whole metatile set a second time and, worse, would let the two copies disagree.
-        if (have_syms && live_view.bind(syms, err) && world_rom.loaded()) {
+        const bool live_view_ready = have_syms && live_view.bind(syms, err);
+        if (opts.gameplay_mode == ffa::app::GameplayMode::kEnhanced && !live_view_ready) {
+            lucent::error("app", "enhanced gameplay needs the semantic state view: {}", err);
+            SDL_Quit();
+            return 1;
+        }
+        if (live_view_ready) {
+            win.set_gameplay_step([&](std::string& gameplay_error) {
+                ffa::app::GameplayStep step;
+                const bool advanced =
+                    gameplay.advance([&] { machine.run_frame(); }, [&] { return live_view.sample(machine).main_state; },
+                                     step, gameplay_error);
+                if (advanced && step.crossed_room) {
+                    lucent::debug("app", "enhanced traversal crossed a room in {} guest frame(s), one presented step",
+                                  step.guest_frames);
+                }
+                return advanced;
+            });
+        }
+        lucent::info("app", "gameplay: {}", ffa::app::gameplay_mode_name(opts.gameplay_mode));
+
+        if (live_view_ready && world_rom.loaded()) {
             int render_w = 0, render_h = 0;
             if (!win.output_size(render_w, render_h) || render_w <= 0 || render_h <= 0) {
                 err = "SDL could not report a positive render output size";
             }
-            if (err.empty() && live.init(nullptr, render_w, render_h, err)) {
+            if (err.empty() && live.init(nullptr, render_w, render_h, err, opts.live_readback)) {
                 live_ready            = true;
                 const fs::path ui_dir = fs::absolute(opts.argv0).parent_path() / "data" / "ui";
                 if (!win.enable_controls(controls, ui_dir, err)) {
@@ -2011,12 +1889,12 @@ int main(int argc, char** argv) {
                         geometry_cache.clear();
                         lucent::info("render", "voxel models reloaded — {} resolved", models.resolved());
                     }
-                    const Scene scene =
-                        build_scene(machine, snap, world_rom, rooms, models,
-                                    opts.use_dx && roms.dx ? std::span<const std::uint8_t>(roms.dx->data)
-                                                           : std::span<const std::uint8_t>{},
-                                    controls.look, rig.mode() == ffa::render::CameraMode::kFirst, controls.dx_colours,
-                                    &geometry_cache);
+                    const ffa::app::LiveScene scene =
+                        ffa::app::build_live_scene(machine, snap, world_rom, rooms, models,
+                                                   opts.use_dx && roms.dx ? std::span<const std::uint8_t>(roms.dx->data)
+                                                                          : std::span<const std::uint8_t>{},
+                                                   controls.look, rig.mode() == ffa::render::CameraMode::kFirst,
+                                                   controls.dx_colours, &geometry_cache);
                     if (!scene.mesh || scene.mesh->vertices.empty()) return {};
                     if (scene.geometry_changed) { live.set_world(scene.world); }
                     live.set_sprites(scene.sprites, scene.atlas, scene.obj_palette_rgb);

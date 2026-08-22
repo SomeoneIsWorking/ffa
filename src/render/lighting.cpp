@@ -8,11 +8,14 @@
 namespace ffa::render {
 
 LightingFrame make_lighting_frame(const Camera& camera, float aspect) {
-    // A high north-eastern key separates top, west, and south faces without turning the palette
-    // art into a spotlight. These angles define both Lambert shading and the actual shadow camera,
-    // so a shadow can never point somewhere the visible light did not come from.
-    constexpr float kLightYaw      = 41.6335f;
-    constexpr float kLightPitch    = 53.3008f;
+    // A high north-western key reads as top-left in the shipping yaw-zero camera: west is -X
+    // (screen-left) and north is -Z (screen-up). The former 41-degree yaw was south-east in this
+    // camera convention, so cliff shadows fell north onto the raised terrace behind their caster
+    // instead of south onto the visible lower ground. These angles define both Lambert shading and
+    // the actual shadow camera, so a shadow can never point somewhere the visible light did not
+    // come from.
+    constexpr float kLightYaw      = -135.0f;
+    constexpr float kLightPitch    = 55.0f;
     constexpr float kLightDistance = 48.0f;
     constexpr float kShadowPadding = 8.0f;
 

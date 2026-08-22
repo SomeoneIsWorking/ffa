@@ -4,9 +4,9 @@ kind: claim
 status: holds
 created: 2026-08-21
 tags: render,world,camera
-depends: src/app/connected_world.cpp#build_connected_world, src/app/rom_room_scene.cpp#build_rom_room_scene, src/render/diorama.cpp#Diorama, src/render/camera_rig.cpp#CameraRig
+depends: src/app/connected_world.cpp#build_connected_world, src/app/live_scene.cpp#build_live_scene, src/app/rom_room_scene.cpp#build_rom_room_scene, src/render/camera_rig.cpp#CameraRig::solve
 reconfirmed: 2026-08-22
-verified_at: 2026-08-22 12:09:26
+verified_at: 2026-08-22 13:00:41
 ---
 
 ## Claim
@@ -32,3 +32,7 @@ Reconfirmed by real 1024x576 Vulkan renders of map 00 room (5,6): both shadow-on
 ## Re-confirmed 2026-08-22
 
 A real DX render of map 00 room 5,6 after pattern integration streamed 25 of 25 chunks in shared map coordinates; connected-world bounds tests and the full 19/19 suite pass.
+
+## Re-confirmed 2026-08-22
+
+A 2936-step headless enhanced replay crossed six same-map room edges, settled at map 00 room (7,5), and streamed 25 of 25 connected chunks without a camera reset or warning; the full verifier passed.
