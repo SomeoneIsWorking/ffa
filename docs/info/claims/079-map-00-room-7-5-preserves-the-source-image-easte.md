@@ -1,10 +1,11 @@
 ---
 id: C079
 kind: claim
-status: holds
+status: falsified
 created: 2026-08-22
 tags: terrain,rendering
 depends: src/world/terrain_facade_geometry.cpp#append_terrain_facades, src/world/terrain_layout.cpp#finish_facade
+falsified_on: 2026-08-22
 ---
 
 ## Claim
@@ -18,3 +19,9 @@ Map $00 room (7,5) preserves the source image eastern cliff turns as two non-axi
 ## What would falsify it
 
 A room (7,5) mesh reports anything other than two diagonal facade segments, a source column is omitted/duplicated, or the exact-room render shows the eastern faces flattened into straight rectangular walls.
+
+## FALSIFIED 2026-08-22
+
+The user-provided close-up shows the source cliff boundary has a concave staircase contour, while the rendered elevated support remains a full rectangular ground quad with a square edge. The test proved facade segments only, not the combined face-plus-cap silhouette.
+
+> Anything that cited this claim as proof must be re-checked. Grep the repo for it.

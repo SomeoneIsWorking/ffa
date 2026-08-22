@@ -1,0 +1,11 @@
+level-row 0  0 0 0 0 0 0 0 0 0 0
+level-row 1  0 0 0 0 0 0 0 0 0 0
+level-row 2  0 0 0 0 0 0 0 0 0 0
+level-row 3  0 0 0 0 0 0 0 0 0 0
+level-row 4  0 0 0 0 0 0 0 0 0 0
+level-row 5  0 0 0 0 0 0 0 0 0 0
+level-row 6  0 0 0 0 0 0 0 0 0 0
+level-row 7  0 0 0 0 0 0 0 0 0 0
+
+# Counter-clockwise input would make every later edge index name a different wall if normalized.
+support bad-winding level=1 wall=$51 open=-  0 0  1 0  1 1  0 1

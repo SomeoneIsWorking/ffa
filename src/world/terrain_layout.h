@@ -4,14 +4,18 @@
 #include <array>
 #include <cstdint>
 #include <filesystem>
+#include <limits>
 #include <map>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "world/rom_data.h"
 
 namespace ffa::world {
+
+inline constexpr float kTerrainGeometryEpsilon = std::numeric_limits<float>::epsilon() * 64.0f;
 
 class TerrainLayoutParserAccess;
 
@@ -27,6 +31,20 @@ struct TerrainFacadePoint {
     float z = 0.0f;
 };
 
+struct TerrainSupport {
+    std::string name;
+    float level       = 0.0f;
+    int wall_metatile = -1;
+    // Closed implicitly: the last point connects back to the first. The parser stores clockwise
+    // winding in the world X/Z plane so the cap normal is +Y and facade arcs face outwards.
+    std::vector<TerrainFacadePoint> outline;
+    std::vector<int> open_edges;
+
+    bool contains(float x, float z) const;
+    float area() const;
+    bool edge_is_open(int edge) const;
+};
+
 struct TerrainFacade {
     int source_x       = 0;
     int source_y       = 0;
@@ -36,6 +54,9 @@ struct TerrainFacade {
     float top          = 0.0f;
     int floor_metatile = -1;
     std::vector<TerrainFacadePoint> path;
+    std::string support_name;
+    int support_first_edge = -1;
+    std::vector<int> support_vertices;
 
     bool owns_source_cell(int x, int y) const;
     bool has_per_column_segments() const { return path.size() == static_cast<std::size_t>(source_cols + 1); }
@@ -65,9 +86,12 @@ class TerrainLayout {
     std::optional<float> cell_level(int x, int y) const;
     std::optional<TerrainPoint> project_climb(float guest_x, float guest_z) const;
     const TerrainFacade* facade_at_source_cell(int x, int y) const;
+    const TerrainSupport* support(std::string_view name) const;
+    std::optional<float> support_height_at(float x, float z) const;
 
     const std::vector<TerrainFacade>& facades() const { return facades_; }
     const std::vector<TerrainClimb>& climbs() const { return climbs_; }
+    const std::vector<TerrainSupport>& supports() const { return supports_; }
 
   private:
     friend class TerrainLayoutParserAccess;
@@ -75,10 +99,12 @@ class TerrainLayout {
     void set_cell_level(int x, int y, float level);
     void add_facade(TerrainFacade facade);
     void add_climb(TerrainClimb climb);
+    void add_support(TerrainSupport support);
 
     std::array<std::optional<float>, kRoomW * kRoomH> levels_{};
     std::vector<TerrainFacade> facades_;
     std::vector<TerrainClimb> climbs_;
+    std::vector<TerrainSupport> supports_;
 };
 
 class TerrainLayoutLibrary {

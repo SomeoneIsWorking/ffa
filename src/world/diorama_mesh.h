@@ -128,6 +128,12 @@ struct RoomMesh {
     int terrain_facade_source_cells      = 0;
     int terrain_facade_vertices          = 0;
     int terrain_diagonal_facade_segments = 0;
+    int terrain_supports                 = 0;
+    int terrain_support_triangles        = 0;
+    int terrain_support_vertices         = 0;
+    float terrain_support_projected_area = 0.0f;
+    int terrain_support_skirt_edges      = 0;
+    int terrain_support_skirt_vertices   = 0;
 };
 
 // Each 16x16 metatile becomes four textured 8x8 quads so the game's own artwork lands on the

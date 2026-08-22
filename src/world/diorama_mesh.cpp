@@ -9,6 +9,7 @@
 #include "world/room_prop_geometry.h"
 #include "world/room_scene_geometry.h"
 #include "world/terrain_facade_geometry.h"
+#include "world/terrain_support_geometry.h"
 #include "world/voxel_surface_mesh.h"
 
 namespace ffa::world {
@@ -28,40 +29,6 @@ constexpr float kFaceFront = 0.96f; // +z, toward the camera
 constexpr float kFaceBack  = 0.80f; // -z
 constexpr float kFaceLeft  = 1.04f; // -x, the lit side — brightened, not just less dark
 constexpr float kFaceRight = 0.86f; // +x
-
-// The metatile's 2x2 artwork lying FLAT on the ground at height `y`, as four quads. `shade_at` is
-// sampled per corner in cell-local 0..1 coordinates so ambient occlusion interpolates across the
-// whole cell instead of stepping at each quadrant's edge.
-template <typename ShadeAt>
-void push_ground(std::vector<Vertex>& out, float x0, float z0, float x1, float z1, float y, const CellArt& art,
-                 ShadeAt shade_at) {
-    const float up[3] = {0, 1, 0};
-    for (int q = 0; q < 4; ++q) {
-        const int qx = q % 2, qz = q / 2;
-        const float ax = x0 + (x1 - x0) * (qx * 0.5f), bx = x0 + (x1 - x0) * ((qx + 1) * 0.5f);
-        const float az = z0 + (z1 - z0) * (qz * 0.5f), bz = z0 + (z1 - z0) * ((qz + 1) * 0.5f);
-        const float quad[4][3] = {{ax, y, az}, {ax, y, bz}, {bx, y, bz}, {bx, y, az}};
-        // Corner order matches `quad`. push_quad's UV order is (u0,v0),(u0,v1),(u1,v1),(u1,v0), so
-        // +z is "down" in the picture, which is how the room is laid out on screen.
-        //
-        // Written out here rather than through push_quad because ambient occlusion needs a shade
-        // per CORNER — one flat value per quadrant left hard-edged half-cell squares on the floor.
-        const float shade[4]    = {shade_at(qx * 0.5f, qz * 0.5f), shade_at(qx * 0.5f, (qz + 1) * 0.5f),
-                                   shade_at((qx + 1) * 0.5f, (qz + 1) * 0.5f), shade_at((qx + 1) * 0.5f, qz * 0.5f)};
-        const CellArt::Sub& sub = art.sub[q];
-        float u0                = (sub.tile % kBgAtlasCols) / static_cast<float>(kBgAtlasCols) + kBgHalfTexelU;
-        float u1                = u0 + 1.0f / kBgAtlasCols - 2.0f * kBgHalfTexelU;
-        float v0                = (sub.tile / kBgAtlasCols) / static_cast<float>(kBgAtlasRows) + kBgHalfTexelV;
-        float v1                = v0 + 1.0f / kBgAtlasRows - 2.0f * kBgHalfTexelV;
-        if (sub.flip_x) std::swap(u0, u1);
-        if (sub.flip_y) std::swap(v0, v1);
-        const float uv[4][2] = {{u0, v0}, {u0, v1}, {u1, v1}, {u1, v0}};
-        const float pal      = static_cast<float>(sub.palette);
-        for (const int i : {0, 1, 2, 0, 2, 3}) {
-            out.push_back({quad[i][0], quad[i][1], quad[i][2], up[0], up[1], up[2], uv[i][0], uv[i][1], pal, shade[i]});
-        }
-    }
-}
 
 // ── tile-painted model surfaces ─────────────────────────────────────────────────────────────────
 // The atlas is 16 tiles across; a metatile's 16x16 pixels come from its four 8x8 sub-tiles.
@@ -84,10 +51,12 @@ ModelTexel texel_of(const CellArt& art, int px, int py) {
 } // namespace
 
 float RoomMesh::walk_height_at(float x, float z) const {
-    const int px = static_cast<int>(std::floor(x * kVoxelsPerCell));
-    const int pz = static_cast<int>(std::floor(z * kVoxelsPerCell));
-    if (px < 0 || pz < 0 || px >= kSurfaceW || pz >= kSurfaceH) return 0.0f;
-    return walk_surface[static_cast<std::size_t>(pz) * kSurfaceW + px];
+    const std::optional<float> support = terrain_layout ? terrain_layout->support_height_at(x, z) : std::nullopt;
+    const int px                       = static_cast<int>(std::floor(x * kVoxelsPerCell));
+    const int pz                       = static_cast<int>(std::floor(z * kVoxelsPerCell));
+    if (px < 0 || pz < 0 || px >= kSurfaceW || pz >= kSurfaceH) return support.value_or(0.0f);
+    const float cached = walk_surface[static_cast<std::size_t>(pz) * kSurfaceW + px];
+    return support ? std::max(cached, *support) : cached;
 }
 
 TerrainPoint RoomMesh::project_guest(float x, float z) const {
@@ -226,6 +195,17 @@ RoomMesh build_room_mesh(std::span<const std::uint8_t> room_tiles, std::span<con
         return s == Shape::kUpright || s == Shape::kCross;
     };
 
+    std::array<CellArt, kRoomW * kRoomH> ground_art{};
+    std::array<TerrainShadeGrid, kRoomW * kRoomH> ground_shading{};
+    for (int i = 0; i < kRoomW * kRoomH; ++i) {
+        const Shape shape      = mesh.cells[i].spec.shape;
+        const bool needs_floor = shape == Shape::kModel || shape == Shape::kUpright || shape == Shape::kCross ||
+                                 (shape == Shape::kFlat && mesh.cells[i].spec.floor_metatile >= 0);
+        ground_art[static_cast<std::size_t>(i)] = needs_floor ? floor_art(i) : art_at(i);
+    }
+    TerrainShadeGrid unshaded;
+    unshaded.fill(1.0f);
+
     mesh.vertices.reserve(kRoomW * kRoomH * 40);
     int model_requests = 0, model_drawn = 0, model_faces = 0;
 
@@ -263,7 +243,10 @@ RoomMesh build_room_mesh(std::span<const std::uint8_t> room_tiles, std::span<con
         for (int cx = 0; cx < kRoomW; ++cx) {
             const int i          = cy * kRoomW + cx;
             const CellInfo& cell = mesh.cells[i];
-            if (cell.spec.shape == Shape::kHidden) continue;
+            const bool support_owns_ground =
+                terrain_layout != nullptr && std::ranges::any_of(terrain_layout->supports(), [&](const auto& support) {
+                    return support.level == cell.spec.level && terrain_support_owns_cell(support, cx, cy);
+                });
 
             // Ambient occlusion at the cell's nine corner points: a corner darkens by the fraction
             // of the cells touching it that have something standing on them. This is the contact
@@ -285,16 +268,15 @@ RoomMesh build_room_mesh(std::span<const std::uint8_t> room_tiles, std::span<con
                     ao[jz * 3 + jx] = 1.0f - ambient_occlusion * static_cast<float>(raised) / touching;
                 }
             }
-            const auto shade_at = [&](float u, float v) {
-                const float fu = std::clamp(u, 0.0f, 1.0f) * 2.0f;
-                const float fv = std::clamp(v, 0.0f, 1.0f) * 2.0f;
-                const int iu   = std::min(static_cast<int>(fu), 1);
-                const int iv   = std::min(static_cast<int>(fv), 1);
-                const float tu = fu - iu, tv = fv - iv;
-                const float a00 = ao[iv * 3 + iu], a10 = ao[iv * 3 + iu + 1];
-                const float a01 = ao[(iv + 1) * 3 + iu], a11 = ao[(iv + 1) * 3 + iu + 1];
-                return (a00 * (1 - tu) + a10 * tu) * (1 - tv) + (a01 * (1 - tu) + a11 * tu) * tv;
-            };
+            ground_shading[static_cast<std::size_t>(i)] = ao;
+            // Authored supports are elevated layers, not cuts through the world's level-zero
+            // presentation plane. Their source cells still contribute ground beneath the clipped
+            // cap; without this layer, the part outside a concave outline reveals the clear colour
+            // instead of the lower terrain that support_height_at correctly reports as level zero.
+            if (support_owns_ground) {
+                append_cell_ground(mesh.vertices, cx, cy, 0.0f, ground_art[static_cast<std::size_t>(i)], ao);
+            }
+            if (cell.spec.shape == Shape::kHidden) continue;
 
             const float x0 = static_cast<float>(cx), z0 = static_cast<float>(cy);
 
@@ -314,15 +296,19 @@ RoomMesh build_room_mesh(std::span<const std::uint8_t> room_tiles, std::span<con
                                  "cell ({},{}) metatile ${:02x} wants model '{}' and it did not "
                                  "load — the game's own tile is lying flat there instead",
                                  cx, cy, cell.metatile, cell.spec.model);
-                    push_ground(mesh.vertices, x0, z0, x0 + 1.0f, z0 + 1.0f, cell.spec.level, art_at(i),
-                                [](float, float) { return 1.0f; });
+                    if (!support_owns_ground) {
+                        append_cell_ground(mesh.vertices, cx, cy, cell.spec.level, art_at(i), unshaded);
+                    }
                     continue;
                 }
                 // The floor the model stands on is still the room's, and EVERY cell of the group
                 // draws its own. Laying the cell's tile down preserves the original floor under
                 // the authored object; skipping it left a hole the clear colour showed
                 // through, which reads as a hole in the world rather than as an object.
-                push_ground(mesh.vertices, x0, z0, x0 + 1.0f, z0 + 1.0f, cell.spec.level, floor_art(i), shade_at);
+                if (!support_owns_ground) {
+                    append_cell_ground(mesh.vertices, cx, cy, cell.spec.level, ground_art[static_cast<std::size_t>(i)],
+                                       ao);
+                }
 
                 // One model per OBJECT. Grouped cells share a component, and only the first of them
                 // in scan order emits — the rest have already contributed their floor. Emitting per
@@ -473,11 +459,32 @@ RoomMesh build_room_mesh(std::span<const std::uint8_t> room_tiles, std::span<con
             // walls is the most visible mismatch there is. One asset covers one cell.
             // (The hand-drawn ground-art path was removed with the art pipeline.)
 
-            const bool is_standing       = cell.spec.shape == Shape::kUpright || cell.spec.shape == Shape::kCross;
-            const bool replaces_flat_art = cell.spec.shape == Shape::kFlat && cell.spec.floor_metatile >= 0;
-            const float ground_y         = cell.spec.level + (cell.spec.shape == Shape::kFlat ? cell.spec.lift : 0.0f);
-            push_ground(mesh.vertices, x0, z0, x0 + 1.0f, z0 + 1.0f, ground_y,
-                        (is_standing || replaces_flat_art) ? floor_art(i) : art_at(i), shade_at);
+            const float ground_y = cell.spec.level + (cell.spec.shape == Shape::kFlat ? cell.spec.lift : 0.0f);
+            if (!support_owns_ground) {
+                append_cell_ground(mesh.vertices, cx, cy, ground_y, ground_art[static_cast<std::size_t>(i)], ao);
+            }
+        }
+    }
+
+    if (terrain_layout != nullptr && have_art) {
+        for (const TerrainSupport& support : terrain_layout->supports()) {
+            const TerrainSupportGeometryStats stats =
+                append_terrain_support_cap(mesh.vertices, support, ground_art, ground_shading);
+            ++mesh.terrain_supports;
+            mesh.terrain_support_triangles += stats.triangles;
+            mesh.terrain_support_vertices += stats.vertices;
+            mesh.terrain_support_projected_area += stats.projected_area;
+            if (!stats.complete_room_art || !stats.complete_shading || stats.triangles == 0) {
+                lucent::error("world", "terrain support '{}' emitted no complete cap", support.name);
+            }
+        }
+        const TerrainSupportSkirtStats skirts =
+            append_terrain_support_skirts(mesh.vertices, *terrain_layout, room_tiles, art, kStandingShade);
+        mesh.terrain_support_skirt_edges    = skirts.edges;
+        mesh.terrain_support_skirt_vertices = skirts.vertices;
+        if (skirts.missing_wall_art > 0 || skirts.overlapping_facade > 0) {
+            lucent::error("world", "terrain support closure: {} missing wall-art support(s), {} overlapping facade(s)",
+                          skirts.missing_wall_art, skirts.overlapping_facade);
         }
     }
 

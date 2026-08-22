@@ -4,6 +4,7 @@
 #include <charconv>
 #include <cmath>
 #include <fstream>
+#include <span>
 #include <sstream>
 #include <string_view>
 #include <utility>
@@ -21,6 +22,7 @@ class TerrainLayoutParserAccess {
     static void set_cell_level(TerrainLayout& layout, int x, int y, float level) { layout.set_cell_level(x, y, level); }
     static void add_facade(TerrainLayout& layout, TerrainFacade facade) { layout.add_facade(std::move(facade)); }
     static void add_climb(TerrainLayout& layout, TerrainClimb climb) { layout.add_climb(climb); }
+    static void add_support(TerrainLayout& layout, TerrainSupport support) { layout.add_support(std::move(support)); }
 };
 
 namespace {
@@ -41,6 +43,143 @@ bool parse_filename(const fs::path& path, std::array<int, 3>& key) {
            parse_int(std::string_view(stem).substr(0, 2), 16, key[0]) &&
            parse_int(std::string_view(stem).substr(3, 2), 16, key[1]) &&
            parse_int(std::string_view(stem).substr(6, 2), 16, key[2]);
+}
+
+float turn(const TerrainFacadePoint& a, const TerrainFacadePoint& b, const TerrainFacadePoint& c) {
+    return (b.x - a.x) * (c.z - b.z) - (b.z - a.z) * (c.x - b.x);
+}
+
+bool between(float value, float a, float b) { return value >= std::min(a, b) && value <= std::max(a, b); }
+
+bool on_segment(const TerrainFacadePoint& point, const TerrainFacadePoint& a, const TerrainFacadePoint& b) {
+    return turn(a, point, b) == 0.0f && between(point.x, a.x, b.x) && between(point.z, a.z, b.z);
+}
+
+bool segments_intersect(const TerrainFacadePoint& a, const TerrainFacadePoint& b, const TerrainFacadePoint& c,
+                        const TerrainFacadePoint& d) {
+    const float ab_c = turn(a, b, c);
+    const float ab_d = turn(a, b, d);
+    const float cd_a = turn(c, d, a);
+    const float cd_b = turn(c, d, b);
+    if (((ab_c > 0.0f && ab_d < 0.0f) || (ab_c < 0.0f && ab_d > 0.0f)) &&
+        ((cd_a > 0.0f && cd_b < 0.0f) || (cd_a < 0.0f && cd_b > 0.0f))) {
+        return true;
+    }
+    return (ab_c == 0.0f && on_segment(c, a, b)) || (ab_d == 0.0f && on_segment(d, a, b)) ||
+           (cd_a == 0.0f && on_segment(a, c, d)) || (cd_b == 0.0f && on_segment(b, c, d));
+}
+
+float signed_twice_area(std::span<const TerrainFacadePoint> outline) {
+    float area = 0.0f;
+    for (std::size_t i = 0; i < outline.size(); ++i) {
+        const TerrainFacadePoint& a = outline[i];
+        const TerrainFacadePoint& b = outline[(i + 1) % outline.size()];
+        area += a.x * b.z - b.x * a.z;
+    }
+    return area;
+}
+
+bool validate_support(TerrainSupport& support, const fs::path& path, int line, std::string& error) {
+    if (support.name.empty() || !std::isfinite(support.level) || support.wall_metatile < 0 ||
+        support.wall_metatile > 0xFF || support.outline.size() < 3) {
+        error = path.string() + ':' + std::to_string(line) +
+                ": support needs a name, finite level, wall metatile, and at least three x/z points";
+        return false;
+    }
+    for (const TerrainFacadePoint& point : support.outline) {
+        if (!std::isfinite(point.x) || !std::isfinite(point.z) || point.x < 0.0f || point.z < 0.0f ||
+            point.x > static_cast<float>(kRoomW) || point.z > static_cast<float>(kRoomH)) {
+            error = path.string() + ':' + std::to_string(line) +
+                    ": support coordinates must be finite and inside the room bounds";
+            return false;
+        }
+    }
+    const std::size_t count = support.outline.size();
+    for (std::size_t i = 0; i < count; ++i) {
+        const TerrainFacadePoint& current = support.outline[i];
+        const TerrainFacadePoint& next    = support.outline[(i + 1) % count];
+        if (current.x == next.x && current.z == next.z) {
+            error = path.string() + ':' + std::to_string(line) + ": support outline has a duplicate point";
+            return false;
+        }
+        for (std::size_t j = i + 1; j < count; ++j) {
+            if (j == i + 1 || (i == 0 && j + 1 == count)) continue;
+            if (segments_intersect(current, next, support.outline[j], support.outline[(j + 1) % count])) {
+                error = path.string() + ':' + std::to_string(line) + ": support outline intersects itself";
+                return false;
+            }
+        }
+    }
+    std::ranges::sort(support.open_edges);
+    if (std::ranges::adjacent_find(support.open_edges) != support.open_edges.end() ||
+        std::ranges::any_of(support.open_edges, [count = support.outline.size()](int edge) {
+            return edge < 0 || edge >= static_cast<int>(count);
+        })) {
+        error = path.string() + ':' + std::to_string(line) + ": support open edges must be unique outline indices";
+        return false;
+    }
+    const float area = signed_twice_area(support.outline);
+    if (std::abs(area) <= kTerrainGeometryEpsilon) {
+        error = path.string() + ':' + std::to_string(line) + ": support outline has no tessellatable area";
+        return false;
+    }
+    if (area > 0.0f) {
+        error = path.string() + ':' + std::to_string(line) +
+                ": support outline must be authored clockwise so edge indices remain stable";
+        return false;
+    }
+    return true;
+}
+
+bool parse_edge_list(std::string_view text, std::vector<int>& edges) {
+    if (text == "-") return true;
+    while (!text.empty()) {
+        const std::size_t comma      = text.find(',');
+        const std::string_view token = text.substr(0, comma);
+        int edge                     = -1;
+        if (!parse_int(token, 10, edge)) return false;
+        edges.push_back(edge);
+        if (comma == std::string_view::npos) break;
+        text.remove_prefix(comma + 1);
+    }
+    return true;
+}
+
+bool parse_support(std::istringstream& fields, TerrainLayout& out, const fs::path& path, int line, std::string& error) {
+    TerrainSupport support;
+    std::string level;
+    std::string wall;
+    std::string open;
+    if (!(fields >> support.name >> level >> wall >> open) || !level.starts_with("level=") ||
+        !wall.starts_with("wall=$") || !open.starts_with("open=") ||
+        !parse_float(std::string_view(level).substr(6), support.level) ||
+        !parse_int(std::string_view(wall).substr(6), 16, support.wall_metatile) ||
+        !parse_edge_list(std::string_view(open).substr(5), support.open_edges)) {
+        error = path.string() + ':' + std::to_string(line) +
+                ": support needs name level=N wall=$NN open=N,N|- then a clockwise closed outline";
+        return false;
+    }
+    std::vector<std::string> coordinates;
+    for (std::string coordinate; fields >> coordinate;) coordinates.push_back(std::move(coordinate));
+    if (coordinates.size() < 6 || coordinates.size() % 2 != 0) {
+        error = path.string() + ':' + std::to_string(line) + ": support outline needs at least three x/z pairs";
+        return false;
+    }
+    support.outline.resize(coordinates.size() / 2);
+    for (std::size_t i = 0; i < support.outline.size(); ++i) {
+        if (!parse_float(coordinates[i * 2], support.outline[i].x) ||
+            !parse_float(coordinates[i * 2 + 1], support.outline[i].z)) {
+            error = path.string() + ':' + std::to_string(line) + ": invalid support coordinate";
+            return false;
+        }
+    }
+    if (out.support(support.name) != nullptr) {
+        error = path.string() + ':' + std::to_string(line) + ": duplicate support name '" + support.name + "'";
+        return false;
+    }
+    if (!validate_support(support, path, line, error)) return false;
+    TerrainLayoutParserAccess::add_support(out, std::move(support));
+    return true;
 }
 
 bool parse_level_row(std::istringstream& fields, TerrainLayout& out, std::array<bool, kRoomH>& rows,
@@ -173,6 +312,97 @@ bool parse_facade_path(std::istringstream& fields, TerrainLayout& out, const fs:
     return finish_facade(std::move(facade), out, path, line, error);
 }
 
+bool parse_facade_support(std::istringstream& fields, TerrainLayout& out, const fs::path& path, int line,
+                          std::string& error) {
+    TerrainFacade facade;
+    std::string support_field;
+    std::string path_field;
+    std::string floor;
+    if (!(fields >> facade.source_x >> facade.source_y >> facade.source_cols >> facade.source_rows >> facade.bottom >>
+          support_field >> path_field >> floor) ||
+        !support_field.starts_with("support=") || !parse_facade_floor(floor, facade, path, line, error)) {
+        if (error.empty()) {
+            error = path.string() + ':' + std::to_string(line) +
+                    ": facade-support needs sx sy cols rows bottom support=NAME edge=N|vertices=N,... floor=$NN";
+        }
+        return false;
+    }
+    std::string extra;
+    if (fields >> extra) {
+        error = path.string() + ':' + std::to_string(line) + ": facade-support has unexpected field '" + extra + "'";
+        return false;
+    }
+    facade.support_name           = support_field.substr(8);
+    const TerrainSupport* support = out.support(facade.support_name);
+    if (support == nullptr) {
+        error = path.string() + ':' + std::to_string(line) + ": facade-support names undeclared support '" +
+                facade.support_name + "'; declare supports before their facade arcs";
+        return false;
+    }
+    const int edge_count = static_cast<int>(support->outline.size());
+    if (path_field.starts_with("edge=")) {
+        if (!parse_int(std::string_view(path_field).substr(5), 10, facade.support_first_edge)) {
+            error = path.string() + ':' + std::to_string(line) + ": invalid facade-support edge";
+            return false;
+        }
+        if (facade.support_first_edge < 0 || facade.support_first_edge >= edge_count) {
+            error = path.string() + ':' + std::to_string(line) + ": facade-support edge is outside the support outline";
+            return false;
+        }
+        for (int point = 0; point <= facade.source_cols; ++point) {
+            facade.support_vertices.push_back((facade.support_first_edge + point) % edge_count);
+        }
+    } else if (path_field.starts_with("vertices=")) {
+        if (!parse_edge_list(std::string_view(path_field).substr(9), facade.support_vertices) ||
+            facade.support_vertices.size() != static_cast<std::size_t>(facade.source_cols + 1)) {
+            error = path.string() + ':' + std::to_string(line) +
+                    ": facade-support vertices needs one support vertex per source-column boundary";
+            return false;
+        }
+        facade.support_first_edge = facade.support_vertices.front();
+    } else {
+        error = path.string() + ':' + std::to_string(line) + ": facade-support path must be edge=N or vertices=N,...";
+        return false;
+    }
+    if (std::ranges::any_of(facade.support_vertices,
+                            [edge_count](int vertex) { return vertex < 0 || vertex >= edge_count; })) {
+        error = path.string() + ':' + std::to_string(line) + ": facade-support vertex is outside the support outline";
+        return false;
+    }
+    int traversed_edges = 0;
+    for (std::size_t point = 1; point < facade.support_vertices.size(); ++point) {
+        const int start = facade.support_vertices[point - 1];
+        const int end   = facade.support_vertices[point];
+        const int step  = (end - start + edge_count) % edge_count;
+        if (step == 0) {
+            error = path.string() + ':' + std::to_string(line) + ": facade-support path repeats a support vertex";
+            return false;
+        }
+        for (int skipped = 1; skipped < step; ++skipped) {
+            const TerrainFacadePoint& intermediate =
+                support->outline[static_cast<std::size_t>((start + skipped) % edge_count)];
+            if (!on_segment(intermediate, support->outline[static_cast<std::size_t>(start)],
+                            support->outline[static_cast<std::size_t>(end)])) {
+                error = path.string() + ':' + std::to_string(line) +
+                        ": facade-support may skip only collinear support vertices";
+                return false;
+            }
+        }
+        traversed_edges += step;
+    }
+    if (traversed_edges > edge_count) {
+        error = path.string() + ':' + std::to_string(line) +
+                ": facade-support cannot wrap around its support outline more than once";
+        return false;
+    }
+    facade.top = support->level;
+    facade.path.reserve(static_cast<std::size_t>(facade.source_cols + 1));
+    for (const int vertex : facade.support_vertices) {
+        facade.path.push_back(support->outline[static_cast<std::size_t>(vertex)]);
+    }
+    return finish_facade(std::move(facade), out, path, line, error);
+}
+
 bool parse_climb(std::istringstream& fields, TerrainLayout& out, const fs::path& path, int line, std::string& error) {
     TerrainClimb c;
     if (!(fields >> c.guest_x0 >> c.guest_z0 >> c.guest_x1 >> c.guest_z1 >> c.world_x0 >> c.world_z0 >> c.world_x1 >>
@@ -212,10 +442,14 @@ bool load_layout(const fs::path& path, const std::array<int, 3>& key, TerrainLay
         if (!(fields >> kind)) continue;
         if (kind == "level-row") {
             if (!parse_level_row(fields, out, rows, path, line, error)) return false;
+        } else if (kind == "support") {
+            if (!parse_support(fields, out, path, line, error)) return false;
         } else if (kind == "facade") {
             if (!parse_facade(fields, out, path, line, error)) return false;
         } else if (kind == "facade-path") {
             if (!parse_facade_path(fields, out, path, line, error)) return false;
+        } else if (kind == "facade-support") {
+            if (!parse_facade_support(fields, out, path, line, error)) return false;
         } else if (kind == "climb") {
             if (!parse_climb(fields, out, path, line, error)) return false;
         } else {
@@ -240,6 +474,24 @@ bool TerrainFacade::owns_source_cell(int x, int y) const {
     return x >= source_x && x < source_x + source_cols && y >= source_y && y < source_y + source_rows;
 }
 
+bool TerrainSupport::contains(float x, float z) const {
+    if (outline.size() < 3) return false;
+    const TerrainFacadePoint point{x, z};
+    bool inside = false;
+    for (std::size_t i = 0, previous = outline.size() - 1; i < outline.size(); previous = i++) {
+        const TerrainFacadePoint& a = outline[previous];
+        const TerrainFacadePoint& b = outline[i];
+        if (on_segment(point, a, b)) return true;
+        const bool crosses = (a.z > z) != (b.z > z);
+        if (crosses && x < (b.x - a.x) * (z - a.z) / (b.z - a.z) + a.x) inside = !inside;
+    }
+    return inside;
+}
+
+float TerrainSupport::area() const { return std::abs(signed_twice_area(outline)) * 0.5f; }
+
+bool TerrainSupport::edge_is_open(int edge) const { return std::ranges::binary_search(open_edges, edge); }
+
 std::optional<float> TerrainLayout::cell_level(int x, int y) const {
     if (x < 0 || y < 0 || x >= kRoomW || y >= kRoomH) return std::nullopt;
     return levels_[static_cast<std::size_t>(y * kRoomW + x)];
@@ -253,10 +505,27 @@ void TerrainLayout::add_facade(TerrainFacade facade) { facades_.push_back(std::m
 
 void TerrainLayout::add_climb(TerrainClimb climb) { climbs_.push_back(climb); }
 
+void TerrainLayout::add_support(TerrainSupport support) { supports_.push_back(std::move(support)); }
+
 const TerrainFacade* TerrainLayout::facade_at_source_cell(int x, int y) const {
     const auto it =
         std::ranges::find_if(facades_, [&](const TerrainFacade& facade) { return facade.owns_source_cell(x, y); });
     return it == facades_.end() ? nullptr : &*it;
+}
+
+const TerrainSupport* TerrainLayout::support(std::string_view name) const {
+    const auto it =
+        std::ranges::find_if(supports_, [&](const TerrainSupport& candidate) { return candidate.name == name; });
+    return it == supports_.end() ? nullptr : &*it;
+}
+
+std::optional<float> TerrainLayout::support_height_at(float x, float z) const {
+    std::optional<float> height;
+    for (const TerrainSupport& candidate : supports_) {
+        if (!candidate.contains(x, z)) continue;
+        height = height ? std::max(*height, candidate.level) : candidate.level;
+    }
+    return height;
 }
 
 std::optional<TerrainPoint> TerrainLayout::project_climb(float guest_x, float guest_z) const {

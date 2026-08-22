@@ -1,0 +1,11 @@
+level-row 0  0 0 0 0 0 0 0 0 0 0
+level-row 1  0 0 0 0 0 0 0 0 0 0
+level-row 2  0 0 0 0 0 0 0 0 0 0
+level-row 3  0 0 0 0 0 0 0 0 0 0
+level-row 4  0 0 0 0 0 0 0 0 0 0
+level-row 5  0 0 0 0 0 0 0 0 0 0
+level-row 6  0 0 0 0 0 0 0 0 0 0
+level-row 7  0 0 0 0 0 0 0 0 0 0
+
+support square level=1 wall=$51 open=-  0 0  0 1  1 1  1 0
+facade-support 0 0 1 1  0  support=square edge=99 floor=$00

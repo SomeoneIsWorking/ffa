@@ -3,6 +3,7 @@
 #include <algorithm>
 
 #include "lucent/log.h"
+#include "world/terrain_support_geometry.h"
 
 namespace ffa::world {
 namespace {
@@ -53,6 +54,12 @@ void apply_manual_levels(RoomMesh& mesh) {
     for (int cell_y = 0; cell_y < kRoomH; ++cell_y) {
         for (int cell_x = 0; cell_x < kRoomW; ++cell_x) {
             const float level = mesh.cells[cell_y * kRoomW + cell_x].spec.level;
+            const bool support_owns_cell =
+                mesh.terrain_layout &&
+                std::ranges::any_of(mesh.terrain_layout->supports(), [&](const TerrainSupport& support) {
+                    return support.level == level && terrain_support_owns_cell(support, cell_x, cell_y);
+                });
+            if (support_owns_cell) continue;
             for (int pixel_y = 0; pixel_y < kVoxelsPerCell; ++pixel_y) {
                 for (int pixel_x = 0; pixel_x < kVoxelsPerCell; ++pixel_x) {
                     const int x = cell_x * kVoxelsPerCell + pixel_x;
@@ -60,6 +67,17 @@ void apply_manual_levels(RoomMesh& mesh) {
                     mesh.walk_surface[static_cast<std::size_t>(y) * RoomMesh::kSurfaceW + x] = level;
                 }
             }
+        }
+    }
+    if (!mesh.terrain_layout) return;
+    for (int pixel_y = 0; pixel_y < RoomMesh::kSurfaceH; ++pixel_y) {
+        for (int pixel_x = 0; pixel_x < RoomMesh::kSurfaceW; ++pixel_x) {
+            const float x                      = (static_cast<float>(pixel_x) + 0.5f) / kVoxelsPerCell;
+            const float z                      = (static_cast<float>(pixel_y) + 0.5f) / kVoxelsPerCell;
+            const std::optional<float> support = mesh.terrain_layout->support_height_at(x, z);
+            if (!support) continue;
+            float& height = mesh.walk_surface[static_cast<std::size_t>(pixel_y) * RoomMesh::kSurfaceW + pixel_x];
+            height        = std::max(height, *support);
         }
     }
 }

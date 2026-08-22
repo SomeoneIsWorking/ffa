@@ -202,16 +202,29 @@ removing any model voxel. AoM geometry may be measured as a proportion reference
 texture or generated conversion is a runtime input.
 
 Long vine cliffs are not the reusable one-cell pattern. `data/diorama/terrain/MM-XX-YY.terrain`
-owns an exact room chunk's support elevations, multi-row facade strips, and guest-2D to world-3D
-climb links. A straight `facade` has two endpoints; `facade-path` has one boundary point per source
-column so a contour may turn without stretching one flat texture across the whole face. Geometry
-tessellation belongs to `terrain_facade_geometry`, while `diorama_mesh` only composes its result.
-The first chunk is map `$00` room `(7,5)`: its 39 cliff-art cells become four facades with two
-one-cell diagonal corners and one side return, spanning levels 0/1/3/4/5 rather than independent
-level-one walls, and five vine links interpolate between elevations. `TerrainLayout` contains repo-authored numeric topology only; the FFA ROM remains
-the source of pixels and collision semantics, while AoM is an offline layout reference. The same
-layout builds the terrain and backs `RoomMesh::project_guest` for actor and player-camera anchors, so
-climbing has no render-only correction. A dot in a level row means no horizontal support.
+owns an exact room chunk's closed plan-view supports, multi-row facade strips, and guest-2D to
+world-3D climb links. A `support NAME level=N ...` outline is the single topology authority:
+`terrain_support_geometry` triangulates and clips its cap per source-art quadrant,
+`apply_manual_levels` queries that same polygon for walk height, and `facade-support` derives each
+wall top from named outline edges. `vertices=N,...` may condense collinear boundary edges so source
+art columns and geometric edges need not have the same count; skipping a turn is rejected. Every
+remaining interior edge receives a wall skirt down to its adjacent support or level zero, using the
+support's named live wall metatile; `open=` is reserved for a real connected-room seam. Collinear
+outline vertices are retained because separate source columns may own them even though cap
+tessellation can omit them. Clockwise authoring is required so edge numbers cannot silently change.
+The level-zero ground picture
+continues underneath an elevated layer, so the outside of a concave cap reveals lower terrain rather
+than the renderer's clear colour.
+
+The first chunk is map `$00` room `(7,5)`: its elevated support areas are exactly 8/6/13/2 cell² at
+levels 4/5/3/1. The lower-east outline contains the source's vertical → diagonal-in → diagonal-out →
+horizontal V, five facade arcs consume all 39 cliff-art cells across 14 support-derived segments,
+and five exposed interior edges close to their exact lower levels.
+Five vine links interpolate between elevations. `TerrainLayout` contains repo-authored numeric
+topology only; the FFA ROM remains the source of pixels and collision semantics, while AoM is an
+offline layout reference. The same layout builds the terrain and backs `RoomMesh::project_guest` for
+actor and player-camera anchors, so climbing has no render-only correction. A dot in a level row means
+no horizontal support when that elevation has no authored outline.
 The shipping authoring target is therefore a repo-native enhanced-world dataset, not an AoM port at
 runtime: players provide only FFA plus the optional FFA DX patch. AoM is useful to an author as an
 offline topology reference, but neither an AoM ROM/install nor a converter is part of loading or play.
