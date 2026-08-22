@@ -187,6 +187,15 @@ int main() {
             check(terrain->facades().size() == 4 && terrain->facades().front().source_rows == 3 &&
                       terrain->facades().front().bottom == 0.0f && terrain->facades().front().top == 4.0f,
                   "the three-row western source strip is one four-level facade, not three independent walls");
+            const auto& upper_corner = terrain->facades()[2];
+            const auto& lower_corner = terrain->facades()[3];
+            check(upper_corner.has_per_column_segments() && upper_corner.path.size() == 4 &&
+                      std::abs(upper_corner.path.back().x - 10.0f) < 0.001f &&
+                      std::abs(upper_corner.path.back().z - 3.5f) < 0.001f && lower_corner.has_per_column_segments() &&
+                      lower_corner.path.size() == 5 && std::abs(lower_corner.path[3].x - 9.0f) < 0.001f &&
+                      std::abs(lower_corner.path[3].z - 5.5f) < 0.001f &&
+                      std::abs(lower_corner.path.back().z - 4.5f) < 0.001f,
+                  "the eastern source columns retain straight faces, angled corners, and side returns");
             check(terrain->climbs().size() == 5, "all five authored room (7,5) climb links are retained");
 
             const auto midpoint = terrain->project_climb(2.5f, 1.5f);
@@ -213,8 +222,11 @@ int main() {
                       std::abs(authored.walk_height_at(0.5f, 0.5f) - 4.0f) < 0.001f,
                   "the former one-level cliff model fails the real room's level-four western terrace");
 
-            check(authored.terrain_facades == 4 && authored.terrain_facade_source_cells == 39,
-                  "the terrain mesh consumes each of the four grouped facade strips exactly once");
+            check(authored.terrain_facades == 4 && authored.terrain_facade_segments == 9 &&
+                      authored.terrain_facade_source_cells == 39 && authored.terrain_facade_vertices == 39 * 4 * 6,
+                  "the terrain mesh consumes all 39 source cells once across the four paths and nine segments");
+            check(authored.terrain_diagonal_facade_segments == 2,
+                  "the authored mesh contains both diagonal cliff-corner segments from the source image");
 
             const ActorSprite player  = {.screen_x = 40, .screen_y = 8, .player = true};
             const SpriteBatch sprites = build_actor_sprite_batch(std::span(&player, 1), false, &authored);

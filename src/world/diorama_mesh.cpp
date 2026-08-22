@@ -8,6 +8,7 @@
 #include "lucent/log.h"
 #include "world/room_prop_geometry.h"
 #include "world/room_scene_geometry.h"
+#include "world/terrain_facade_geometry.h"
 #include "world/voxel_surface_mesh.h"
 
 namespace ffa::world {
@@ -609,26 +610,14 @@ RoomMesh build_room_mesh(std::span<const std::uint8_t> room_tiles, std::span<con
     // place each strip once between its real lower and upper elevations. This is the cliff-volume
     // owner; neither per-metatile classification nor the actor mapper has another height rule.
     if (terrain_layout != nullptr && have_art) {
-        for (const TerrainFacade& facade : terrain_layout->facades()) {
-            std::vector<CellArt> block;
-            block.reserve(static_cast<std::size_t>(facade.source_cols * facade.source_rows));
-            for (int row = 0; row < facade.source_rows; ++row) {
-                for (int col = 0; col < facade.source_cols; ++col) {
-                    const int source = (facade.source_y + row) * kRoomW + facade.source_x + col;
-                    block.push_back(art_at(source));
-                }
-            }
-            const float base[3]   = {facade.world_x0, facade.bottom, facade.world_z0};
-            const float right[3]  = {facade.world_x1 - facade.world_x0, 0.0f, facade.world_z1 - facade.world_z0};
-            const float up[3]     = {0.0f, facade.top - facade.bottom, 0.0f};
-            const float length    = std::hypot(right[0], right[2]);
-            const float normal[3] = {-right[2] / length, 0.0f, right[0] / length};
-            push_standing_art(mesh.vertices, base, right, up, normal, block.data(), facade.source_cols,
-                              facade.source_rows, kStandingShade);
-            ++standing_objects;
-            ++mesh.terrain_facades;
-            mesh.terrain_facade_source_cells += facade.source_cols * facade.source_rows;
-        }
+        const TerrainFacadeGeometryStats terrain =
+            append_terrain_facades(mesh.vertices, *terrain_layout, art, kStandingShade);
+        standing_objects += terrain.facades;
+        mesh.terrain_facades                  = terrain.facades;
+        mesh.terrain_facade_segments          = terrain.segments;
+        mesh.terrain_facade_source_cells      = terrain.source_cells;
+        mesh.terrain_facade_vertices          = terrain.vertices;
+        mesh.terrain_diagonal_facade_segments = terrain.diagonal_segments;
     }
 
     append_manual_scene_finishes(mesh, art, kStandingShade);

@@ -22,20 +22,23 @@ struct TerrainPoint {
     bool climbing = false;
 };
 
+struct TerrainFacadePoint {
+    float x = 0.0f;
+    float z = 0.0f;
+};
+
 struct TerrainFacade {
     int source_x       = 0;
     int source_y       = 0;
     int source_cols    = 0;
     int source_rows    = 0;
-    float world_x0     = 0.0f;
-    float world_z0     = 0.0f;
-    float world_x1     = 0.0f;
-    float world_z1     = 0.0f;
     float bottom       = 0.0f;
     float top          = 0.0f;
     int floor_metatile = -1;
+    std::vector<TerrainFacadePoint> path;
 
     bool owns_source_cell(int x, int y) const;
+    bool has_per_column_segments() const { return path.size() == static_cast<std::size_t>(source_cols + 1); }
 };
 
 struct TerrainClimb {

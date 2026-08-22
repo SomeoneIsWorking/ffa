@@ -19,7 +19,7 @@ namespace ffa::world {
 class TerrainLayoutParserAccess {
   public:
     static void set_cell_level(TerrainLayout& layout, int x, int y, float level) { layout.set_cell_level(x, y, level); }
-    static void add_facade(TerrainLayout& layout, TerrainFacade facade) { layout.add_facade(facade); }
+    static void add_facade(TerrainLayout& layout, TerrainFacade facade) { layout.add_facade(std::move(facade)); }
     static void add_climb(TerrainLayout& layout, TerrainClimb climb) { layout.add_climb(climb); }
 };
 
@@ -73,36 +73,104 @@ bool parse_level_row(std::istringstream& fields, TerrainLayout& out, std::array<
     return true;
 }
 
-bool parse_facade(std::istringstream& fields, TerrainLayout& out, const fs::path& path, int line, std::string& error) {
-    TerrainFacade f;
-    std::string floor;
-    if (!(fields >> f.source_x >> f.source_y >> f.source_cols >> f.source_rows >> f.world_x0 >> f.world_z0 >>
-          f.world_x1 >> f.world_z1 >> f.bottom >> f.top >> floor)) {
-        error = path.string() + ':' + std::to_string(line) +
-                ": facade needs sx sy cols rows wx0 wz0 wx1 wz1 bottom top floor=$NN";
-        return false;
-    }
-    if (f.source_x < 0 || f.source_y < 0 || f.source_cols <= 0 || f.source_rows <= 0 ||
-        f.source_x + f.source_cols > kRoomW || f.source_y + f.source_rows > kRoomH || f.top <= f.bottom ||
-        (f.world_x0 == f.world_x1 && f.world_z0 == f.world_z1)) {
-        error = path.string() + ':' + std::to_string(line) + ": invalid facade bounds or elevation span";
-        return false;
-    }
-    if (!floor.starts_with("floor=$") || !parse_int(std::string_view(floor).substr(7), 16, f.floor_metatile) ||
-        f.floor_metatile < 0 || f.floor_metatile > 0xFF) {
+bool parse_facade_floor(std::string_view floor, TerrainFacade& facade, const fs::path& path, int line,
+                        std::string& error) {
+    if (!floor.starts_with("floor=$") || !parse_int(floor.substr(7), 16, facade.floor_metatile) ||
+        facade.floor_metatile < 0 || facade.floor_metatile > 0xFF) {
         error = path.string() + ':' + std::to_string(line) + ": facade floor must be floor=$NN";
         return false;
     }
-    for (int y = f.source_y; y < f.source_y + f.source_rows; ++y) {
-        for (int x = f.source_x; x < f.source_x + f.source_cols; ++x) {
+    return true;
+}
+
+bool finish_facade(TerrainFacade facade, TerrainLayout& out, const fs::path& path, int line, std::string& error) {
+    if (facade.source_x < 0 || facade.source_y < 0 || facade.source_cols <= 0 || facade.source_rows <= 0 ||
+        facade.source_x + facade.source_cols > kRoomW || facade.source_y + facade.source_rows > kRoomH ||
+        !std::isfinite(facade.bottom) || !std::isfinite(facade.top) || facade.top <= facade.bottom) {
+        error = path.string() + ':' + std::to_string(line) + ": invalid facade bounds or elevation span";
+        return false;
+    }
+    if (facade.path.size() != 2 && facade.path.size() != static_cast<std::size_t>(facade.source_cols + 1)) {
+        error = path.string() + ':' + std::to_string(line) +
+                ": facade path needs two endpoints or one boundary point per source column";
+        return false;
+    }
+    for (const TerrainFacadePoint& point : facade.path) {
+        if (!std::isfinite(point.x) || !std::isfinite(point.z)) {
+            error = path.string() + ':' + std::to_string(line) + ": facade path coordinates must be finite";
+            return false;
+        }
+    }
+    for (std::size_t point = 1; point < facade.path.size(); ++point) {
+        if (facade.path[point - 1].x == facade.path[point].x && facade.path[point - 1].z == facade.path[point].z) {
+            error = path.string() + ':' + std::to_string(line) + ": facade path contains a zero-length segment";
+            return false;
+        }
+    }
+    for (int y = facade.source_y; y < facade.source_y + facade.source_rows; ++y) {
+        for (int x = facade.source_x; x < facade.source_x + facade.source_cols; ++x) {
             if (out.facade_at_source_cell(x, y) != nullptr) {
                 error = path.string() + ':' + std::to_string(line) + ": facade source rectangles overlap";
                 return false;
             }
         }
     }
-    TerrainLayoutParserAccess::add_facade(out, f);
+    TerrainLayoutParserAccess::add_facade(out, std::move(facade));
     return true;
+}
+
+bool parse_facade(std::istringstream& fields, TerrainLayout& out, const fs::path& path, int line, std::string& error) {
+    TerrainFacade facade;
+    TerrainFacadePoint start;
+    TerrainFacadePoint end;
+    std::string floor;
+    if (!(fields >> facade.source_x >> facade.source_y >> facade.source_cols >> facade.source_rows >> start.x >>
+          start.z >> end.x >> end.z >> facade.bottom >> facade.top >> floor)) {
+        error = path.string() + ':' + std::to_string(line) +
+                ": facade needs sx sy cols rows wx0 wz0 wx1 wz1 bottom top floor=$NN";
+        return false;
+    }
+    std::string extra;
+    if (fields >> extra) {
+        error = path.string() + ':' + std::to_string(line) + ": facade has unexpected field '" + extra + "'";
+        return false;
+    }
+    if (!parse_facade_floor(floor, facade, path, line, error)) return false;
+    facade.path = {start, end};
+    return finish_facade(std::move(facade), out, path, line, error);
+}
+
+bool parse_facade_path(std::istringstream& fields, TerrainLayout& out, const fs::path& path, int line,
+                       std::string& error) {
+    TerrainFacade facade;
+    std::string floor;
+    if (!(fields >> facade.source_x >> facade.source_y >> facade.source_cols >> facade.source_rows >> facade.bottom >>
+          facade.top >> floor) ||
+        !parse_facade_floor(floor, facade, path, line, error)) {
+        if (error.empty()) {
+            error = path.string() + ':' + std::to_string(line) +
+                    ": facade-path needs sx sy cols rows bottom top floor=$NN then cols+1 x/z points";
+        }
+        return false;
+    }
+    if (facade.source_cols <= 0 || facade.source_cols > kRoomW) {
+        error = path.string() + ':' + std::to_string(line) + ": facade-path source column count must be in 1..10";
+        return false;
+    }
+    facade.path.resize(static_cast<std::size_t>(facade.source_cols + 1));
+    for (TerrainFacadePoint& point : facade.path) {
+        if (!(fields >> point.x >> point.z)) {
+            error = path.string() + ':' + std::to_string(line) +
+                    ": facade-path needs one x/z boundary point per source column";
+            return false;
+        }
+    }
+    std::string extra;
+    if (fields >> extra) {
+        error = path.string() + ':' + std::to_string(line) + ": facade-path has unexpected field '" + extra + "'";
+        return false;
+    }
+    return finish_facade(std::move(facade), out, path, line, error);
 }
 
 bool parse_climb(std::istringstream& fields, TerrainLayout& out, const fs::path& path, int line, std::string& error) {
@@ -146,6 +214,8 @@ bool load_layout(const fs::path& path, const std::array<int, 3>& key, TerrainLay
             if (!parse_level_row(fields, out, rows, path, line, error)) return false;
         } else if (kind == "facade") {
             if (!parse_facade(fields, out, path, line, error)) return false;
+        } else if (kind == "facade-path") {
+            if (!parse_facade_path(fields, out, path, line, error)) return false;
         } else if (kind == "climb") {
             if (!parse_climb(fields, out, path, line, error)) return false;
         } else {
@@ -179,7 +249,7 @@ void TerrainLayout::set_cell_level(int x, int y, float level) {
     levels_[static_cast<std::size_t>(y * kRoomW + x)] = level;
 }
 
-void TerrainLayout::add_facade(TerrainFacade facade) { facades_.push_back(facade); }
+void TerrainLayout::add_facade(TerrainFacade facade) { facades_.push_back(std::move(facade)); }
 
 void TerrainLayout::add_climb(TerrainClimb climb) { climbs_.push_back(climb); }
 

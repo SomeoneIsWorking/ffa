@@ -203,9 +203,12 @@ texture or generated conversion is a runtime input.
 
 Long vine cliffs are not the reusable one-cell pattern. `data/diorama/terrain/MM-XX-YY.terrain`
 owns an exact room chunk's support elevations, multi-row facade strips, and guest-2D to world-3D
-climb links. The first chunk is map `$00` room `(7,5)`: its 39 cliff-art cells become four facades
-spanning levels 0/1/3/4/5 rather than independent level-one walls, and five vine links interpolate
-between elevations. `TerrainLayout` contains repo-authored numeric topology only; the FFA ROM remains
+climb links. A straight `facade` has two endpoints; `facade-path` has one boundary point per source
+column so a contour may turn without stretching one flat texture across the whole face. Geometry
+tessellation belongs to `terrain_facade_geometry`, while `diorama_mesh` only composes its result.
+The first chunk is map `$00` room `(7,5)`: its 39 cliff-art cells become four facades with two
+one-cell diagonal corners and one side return, spanning levels 0/1/3/4/5 rather than independent
+level-one walls, and five vine links interpolate between elevations. `TerrainLayout` contains repo-authored numeric topology only; the FFA ROM remains
 the source of pixels and collision semantics, while AoM is an offline layout reference. The same
 layout builds the terrain and backs `RoomMesh::project_guest` for actor and player-camera anchors, so
 climbing has no render-only correction. A dot in a level row means no horizontal support.

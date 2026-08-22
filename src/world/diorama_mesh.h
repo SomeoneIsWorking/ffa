@@ -120,11 +120,14 @@ struct RoomMesh {
     // came to. Requested and drawn differing means a model was named and not found, and those
     // objects fell back to the game's pixels — which looks like a badly woven model rather than a
     // missing one unless it is said.
-    int model_requests              = 0;
-    int model_drawn                 = 0;
-    int model_faces                 = 0;
-    int terrain_facades             = 0;
-    int terrain_facade_source_cells = 0;
+    int model_requests                   = 0;
+    int model_drawn                      = 0;
+    int model_faces                      = 0;
+    int terrain_facades                  = 0;
+    int terrain_facade_segments          = 0;
+    int terrain_facade_source_cells      = 0;
+    int terrain_facade_vertices          = 0;
+    int terrain_diagonal_facade_segments = 0;
 };
 
 // Each 16x16 metatile becomes four textured 8x8 quads so the game's own artwork lands on the
