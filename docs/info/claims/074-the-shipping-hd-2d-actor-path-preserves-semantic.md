@@ -6,7 +6,7 @@ created: 2026-08-22
 tags: render,sprites,re
 depends: src/app/native_actors.cpp#NativeActorState::observe_call, src/app/live_scene.cpp#build_live_scene, src/world/diorama_mesh.cpp#build_actor_sprite_batch
 reconfirmed: 2026-08-22
-verified_at: 2026-08-22 16:12:08
+verified_at: 2026-08-22 18:28:09
 ---
 
 ## Claim
@@ -35,3 +35,7 @@ anchor.
 ## Re-confirmed 2026-08-22
 
 Re-verified on the final native checkpoint: the exact oracle compared 5/5 semantic actors, 3168/3168 atlas bytes, and 64/64 palette bytes with zero differences; the render produced 20 distinct semantic quads and the camera anchor remains entity-derived.
+
+## Re-confirmed 2026-08-22
+
+Post-commit native render resolves 5/5 semantic actors and emits 20 quads from NativeActorState with zero OAM inputs; baseline/vine mapping only enriches those semantic actors and does not read OAM.

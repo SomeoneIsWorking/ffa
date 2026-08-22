@@ -6,7 +6,7 @@ created: 2026-08-13
 tags: render,sprites,voxels
 depends: src/world/diorama_mesh.cpp#RoomMesh::walk_height_at, src/world/diorama_mesh.cpp#build_actor_sprite_batch, tests/world_tests.cpp
 reconfirmed: 2026-08-22
-verified_at: 2026-08-22 18:26:23
+verified_at: 2026-08-22 18:28:09
 ---
 
 ## Claim
@@ -40,3 +40,7 @@ Re-verified after terrain projection changes: world tests pass in the final 24/2
 ## Re-confirmed 2026-08-22
 
 Re-verified after correcting ActorSprite to the native centre/baseline convention: world_tests samples the opted-in surface at the corrected foot coordinate and still proves billboard y=0.75 and contact-shadow y=0.77. Full 24/24 CTest, selftest, and headless launcher render pass.
+
+## Re-confirmed 2026-08-22
+
+Post-commit re-verification: corrected centre/baseline world_tests still prove opted-in feet y=0.75 and shadow y=0.77; full 24/24 CTest passed.
