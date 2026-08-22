@@ -6,7 +6,7 @@ created: 2026-08-22
 tags: render,sprites,re
 depends: src/app/native_actors.cpp#NativeActorState::observe_call, src/app/live_scene.cpp#build_live_scene, src/world/diorama_mesh.cpp#build_actor_sprite_batch
 reconfirmed: 2026-08-22
-verified_at: 2026-08-22 14:04:28
+verified_at: 2026-08-22 16:12:08
 ---
 
 ## Claim
@@ -31,3 +31,7 @@ anchor.
 ## Re-confirmed 2026-08-22
 
 2026-08-22: committed native semantic actor path at 1f5e1fa; ROM gate byte-identical, 21/21 CTest and 16/16 selftest pass, 2936-frame oracle 5/5 and active-attack oracle 3/3 with zero differences.
+
+## Re-confirmed 2026-08-22
+
+Re-verified on the final native checkpoint: the exact oracle compared 5/5 semantic actors, 3168/3168 atlas bytes, and 64/64 palette bytes with zero differences; the render produced 20 distinct semantic quads and the camera anchor remains entity-derived.

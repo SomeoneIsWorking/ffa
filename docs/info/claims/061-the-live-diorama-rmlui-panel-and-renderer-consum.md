@@ -6,7 +6,7 @@ created: 2026-08-20
 tags: ui,render
 depends: src/main.cpp#main, src/app/control_panel.cpp#ControlPanel::bind
 reconfirmed: 2026-08-22
-verified_at: 2026-08-22 14:04:44
+verified_at: 2026-08-22 16:12:07
 ---
 
 ## Claim
@@ -48,3 +48,7 @@ After live-scene extraction, main still passes the one ControlState instance to 
 ## Re-confirmed 2026-08-22
 
 2026-08-22: after 1f5e1fa, main still passes the same controls object to enable_controls and build_live_scene/diorama presentation; 21/21 CTest including render/app/tidy gates passed.
+
+## Re-confirmed 2026-08-22
+
+Re-verified after final main/live-scene wiring: app tests pass, the default ./run.sh enhanced launch completed 181 frames, and one ControlState still feeds both RmlUi callbacks and the diorama build/render loop.

@@ -6,7 +6,7 @@ created: 2026-08-21
 tags: render,world,camera
 depends: src/app/connected_world.cpp#build_connected_world, src/app/live_scene.cpp#build_live_scene, src/app/rom_room_scene.cpp#build_rom_room_scene, src/render/camera_rig.cpp#CameraRig::solve
 reconfirmed: 2026-08-22
-verified_at: 2026-08-22 14:05:12
+verified_at: 2026-08-22 16:12:08
 ---
 
 ## Claim
@@ -44,3 +44,7 @@ The landed 2936-step headless replay crossed six same-map edges and streamed 25 
 ## Re-confirmed 2026-08-22
 
 2026-08-22: after 1f5e1fa, active-attack headless diorama streamed 25/25 visible chunks around map 00 room 10,9 and rendered successfully; connected-world assembly, ROM-room reconstruction, and camera dependencies remain unchanged.
+
+## Re-confirmed 2026-08-22
+
+Re-verified on the final binary: strict headless and real 300-frame gameplay runs each built 25/25 adjacent chunks around map 00 room (7,5) once, with global actor/camera origins and independent room palettes.

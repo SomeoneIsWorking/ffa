@@ -5,6 +5,8 @@ status: holds
 created: 2026-08-11
 tags: hooks,timing
 depends: src/hooks/overrides.cpp#multiply_hl_by_a, src/gb/machine.cpp#dispatch_read
+reconfirmed: 2026-08-22
+verified_at: 2026-08-22 16:12:06
 ---
 
 ## Claim
@@ -18,3 +20,7 @@ processBackgroundRenderRequests (bank00 $1dda) returns early when rLY >= $8c and
 ## What would falsify it
 
 an override whose native body burns the same cycles as the routine it replaces produces byte-identical WRAM over the same replay — that would show the coupling is not cycles
+
+## Re-confirmed 2026-08-22
+
+Re-verified after the address-watch dispatch refactor: hooks tests and all 24 aggregate tests pass; the general override dispatch and rLY timing warning remain unchanged, while the new direct address lists only replace linear observer filtering.

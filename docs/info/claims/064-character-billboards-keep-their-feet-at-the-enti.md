@@ -6,7 +6,7 @@ created: 2026-08-21
 tags: hd2d,render,sprites,camera
 depends: src/render/camera_view.cpp#camera_basis, src/render/diorama.cpp#Diorama::render, src/world/diorama_mesh.cpp#build_sprite_batch
 reconfirmed: 2026-08-22
-verified_at: 2026-08-22 13:05:31
+verified_at: 2026-08-22 16:12:07
 ---
 
 ## Claim
@@ -36,3 +36,7 @@ The attack regression keeps the player anchor identical when an attack sprite ex
 ## Re-confirmed 2026-08-22
 
 The final attack regression keeps the player anchor fixed when attack OAM expands, while render tests retain the camera-right/up billboard basis; all 20 tests pass.
+
+## Re-confirmed 2026-08-22
+
+Re-verified after the native actor rewrite: render/world tests pass and the strict headless Vulkan render shows 20 semantic billboards; sprite shader camera-up/right offsets and entity-foot anchors remain separate.
