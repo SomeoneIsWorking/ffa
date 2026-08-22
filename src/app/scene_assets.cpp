@@ -1,9 +1,11 @@
 #include "app/scene_assets.h"
 
-#include "lucent/log.h"
-
+#include <algorithm>
 #include <cstdlib>
 #include <vector>
+
+#include "lucent/log.h"
+#include "world/room_patterns.h"
 
 namespace fs = std::filesystem;
 
@@ -38,12 +40,21 @@ bool SceneAssets::load(std::span<const std::uint8_t> rom_image, const fs::path& 
     std::string room_error;
     if (!rooms.load(room_dir, room_error)) lucent::error("render", "{}", room_error);
 
-    // An asset that will not load is reported and then left alone: the placement falls back to the
-    // game's own tile lying flat, which invents nothing. Returning false here would refuse to draw
-    // a room over one bad filename.
     std::string asset_err;
-    if (!models.load(model_dir, rooms.model_names(), asset_err)) lucent::error("render", "{}", asset_err);
+    if (!models.load(model_dir, required_model_names(), asset_err)) lucent::error("render", "{}", asset_err);
     return true;
 }
+
+std::vector<std::string> SceneAssets::required_model_names() const {
+    std::vector<std::string> needed_models = rooms.model_names();
+    for (const auto& name : world::pattern_model_names()) {
+        if (std::find(needed_models.begin(), needed_models.end(), name) == needed_models.end()) {
+            needed_models.push_back(name);
+        }
+    }
+    return needed_models;
+}
+
+bool SceneAssets::reload_models_if_changed() { return models.reload_if_changed(required_model_names()); }
 
 } // namespace ffa::app

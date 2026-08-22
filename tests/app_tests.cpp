@@ -5,6 +5,7 @@
 // cannot be trusted is rejected rather than replayed as "no buttons pressed" — which looks
 // identical to a recording of someone standing still.
 
+#include <algorithm>
 #include <filesystem>
 #include <fstream>
 #include <print>
@@ -13,6 +14,7 @@
 #include "app/connected_world.h"
 #include "app/input_log.h"
 #include "app/live_geometry_cache.h"
+#include "app/scene_assets.h"
 #include "app/window.h"
 
 namespace {
@@ -167,6 +169,18 @@ void test_connected_room_bounds() {
           "non-map presentation registers are refused before indexing the ROM map table");
 }
 
+void test_scene_asset_model_names() {
+    ffa::app::SceneAssets assets;
+    std::string error;
+    check(assets.rooms.load("data/diorama/rooms", error), "the room scene fixture loads for asset-name resolution");
+
+    const auto names = assets.required_model_names();
+    const auto has   = [&](std::string_view name) { return std::ranges::find(names, name) != names.end(); };
+    check(has("castle_keep"), "exact-room models are retained in the shared asset-name set");
+    check(has("conifer") && has("cliff_ledge_middle") && has("bush"),
+          "pattern-only models are retained in the same set used by live reload");
+}
+
 } // namespace
 
 int main() {
@@ -176,6 +190,7 @@ int main() {
     test_live_geometry_cache();
     test_default_window_extent();
     test_connected_room_bounds();
+    test_scene_asset_model_names();
     std::println("{} check(s) run, {} failed", g_checks, g_failures);
     return g_failures == 0 ? 0 : 1;
 }

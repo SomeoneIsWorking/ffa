@@ -14,6 +14,7 @@
 
 #include <filesystem>
 #include <string>
+#include <vector>
 
 #include "world/rom_data.h"
 #include "world/room_scenes.h"
@@ -35,6 +36,11 @@ struct SceneAssets {
     // impossible. A missing room scene or an unresolvable asset name is reported loudly and left
     // to the fallbacks that invent nothing — the room still draws, flat, and says it is unauthored.
     bool load(std::span<const std::uint8_t> rom_image, const std::filesystem::path& exe, std::string& error);
+
+    // One authoritative set for initial loading and live reload. Keeping these paths on separate
+    // name lists caused the first live frame to discard every pattern-only model.
+    std::vector<std::string> required_model_names() const;
+    bool reload_models_if_changed();
 };
 
 } // namespace ffa::app

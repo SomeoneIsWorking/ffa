@@ -4,7 +4,7 @@ kind: claim
 status: holds
 created: 2026-08-21
 tags: hd2d,authoring,reference,tree
-depends: src/world/room_prop_geometry.cpp#append_room_props
+depends: src/world/room_patterns.cpp#synthesize_room_scene, src/world/room_prop_geometry.cpp#append_room_props
 reconfirmed: 2026-08-21
 verified_at: 2026-08-21 12:52:12
 ---
@@ -16,10 +16,11 @@ AoM M0000_05_06 places a separate level-one tree on the west cliff cell at FFA c
 ## Evidence
 
 Parsing the supplied AoM `M0000_05_06.odt` with the project's roomdata parser yields object record
-26: tree object id 1 at local centre `(0.5,4.5)`, level 1. The FFA room grid has metatile `$51` at
-`(0,4)`, already occupied by `cliff_wall_west_lower`. The scene now adds a `conifer` prop at `(0,4)`,
-level 1, with palette source `$37`; `world_tests` verifies the parsed entry and shipping geometry
-anchor, bounds, height, and colours, and `layout-tree-prop-perspective.png` shows the result.
+26: tree object id 1 at local centre `(0.5,4.5)`, level 1. The FFA room grid has tree `$37` at
+`(0,3)` immediately above cliff `$51` at `(0,4)`. The reusable Tree / Cliff / Land pattern now
+retains `$37` on the collapsed cliff cap and adds a `conifer` prop at `(0,4)`, level 1, using the
+tree palette. Focused tests require the original tree, cliff, and same-cell prop all to emit real
+model faces and occupy both cells.
 
 ## What would falsify it
 

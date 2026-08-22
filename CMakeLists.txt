@@ -121,6 +121,7 @@ add_library(ffa_world STATIC
     src/world/room_prop_geometry.cpp
     src/world/room_scene_geometry.cpp
     src/world/room_scenes.cpp
+    src/world/room_patterns.cpp
     src/world/voxel_surface_mesh.cpp
 )
 target_include_directories(ffa_world PUBLIC src)
@@ -202,6 +203,11 @@ add_executable(ffa_world_tests tests/world_tests.cpp)
 target_link_libraries(ffa_world_tests PRIVATE ffa_world)
 add_test(NAME world COMMAND ffa_world_tests)
 
+add_executable(ffa_room_patterns_tests tests/room_patterns_tests.cpp)
+target_link_libraries(ffa_room_patterns_tests PRIVATE ffa_world)
+add_test(NAME room_patterns COMMAND ffa_room_patterns_tests)
+set_tests_properties(room_patterns PROPERTIES WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
+
 add_executable(ffa_voxel_surface_tests tests/voxel_surface_tests.cpp)
 target_link_libraries(ffa_voxel_surface_tests PRIVATE ffa_world)
 add_test(NAME voxel_surface COMMAND ffa_voxel_surface_tests)
@@ -222,6 +228,7 @@ add_test(NAME render COMMAND ffa_render_tests)
 add_executable(ffa_app_tests tests/app_tests.cpp)
 target_link_libraries(ffa_app_tests PRIVATE ffa_app)
 add_test(NAME app COMMAND ffa_app_tests)
+set_tests_properties(app PROPERTIES WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
 add_test(NAME tidy_live_geometry
          COMMAND ${CLANG_TIDY_EXE} -p ${CMAKE_BINARY_DIR}
                  ${CMAKE_CURRENT_SOURCE_DIR}/src/app/live_geometry_cache.cpp)
@@ -232,6 +239,9 @@ add_test(NAME tidy_connected_world
 add_test(NAME tidy_room_props
          COMMAND ${CLANG_TIDY_EXE} -p ${CMAKE_BINARY_DIR}
                  ${CMAKE_CURRENT_SOURCE_DIR}/src/world/room_prop_geometry.cpp)
+add_test(NAME tidy_room_patterns
+         COMMAND ${CLANG_TIDY_EXE} -p ${CMAKE_BINARY_DIR}
+                 ${CMAKE_CURRENT_SOURCE_DIR}/src/world/room_patterns.cpp)
 add_test(NAME tidy_camera_view
          COMMAND ${CLANG_TIDY_EXE} -p ${CMAKE_BINARY_DIR}
                  ${CMAKE_CURRENT_SOURCE_DIR}/src/render/camera_view.cpp
@@ -263,11 +273,13 @@ set(FORMATTED_SOURCES
     src/render/diorama.cpp src/render/diorama.h src/render/lighting.cpp src/render/lighting.h
     src/render/projection.cpp src/render/projection.h src/render/shadow_map.cpp src/render/shadow_map.h
     src/world/diorama_mesh.cpp src/world/diorama_mesh.h src/world/metatile_shapes.cpp
-    src/world/metatile_shapes.h src/world/room_scene_geometry.cpp src/world/room_scene_geometry.h
+    src/world/metatile_shapes.h src/world/room_patterns.cpp src/world/room_patterns.h
+    src/world/room_scene_geometry.cpp src/world/room_scene_geometry.h
     src/world/room_prop_geometry.cpp src/world/room_prop_geometry.h
     src/world/room_scenes.cpp src/world/room_scenes.h
     src/world/vox_model.h src/world/voxel_surface_mesh.cpp src/world/voxel_surface_mesh.h
-    tests/app_tests.cpp tests/render_tests.cpp tests/room_scene_geometry_tests.cpp tests/voxel_surface_tests.cpp
+    tests/app_tests.cpp tests/render_tests.cpp tests/room_patterns_tests.cpp
+    tests/room_scene_geometry_tests.cpp tests/voxel_surface_tests.cpp
     tests/world_tests.cpp)
 add_test(NAME format COMMAND ${CLANG_FORMAT_EXE} --dry-run --Werror ${FORMATTED_SOURCES})
 set_tests_properties(format PROPERTIES WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})

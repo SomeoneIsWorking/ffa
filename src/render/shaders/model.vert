@@ -7,12 +7,14 @@ layout(location = 2) in vec3 in_colour;
 layout(location = 3) in float in_shade;
 
 layout(location = 0) out vec3 v_colour;
-layout(location = 1) out float v_light;
-layout(location = 2) out float v_depth;
-layout(location = 3) out float v_fog;
-layout(location = 4) out vec4 v_shadow_pos;
-layout(location = 5) out float v_shadow_bias;
+layout(location = 1) out vec3 v_normal;
+layout(location = 2) out float v_shade;
+layout(location = 3) out float v_depth;
+layout(location = 4) out float v_fog;
+layout(location = 5) out vec4 v_shadow_pos;
 layout(location = 6) out float v_shadow_strength;
+layout(location = 7) out float v_light_strength;
+layout(location = 8) out vec3 v_light_dir;
 
 layout(set = 1, binding = 0) uniform Uniforms {
     mat4 view_proj;
@@ -25,12 +27,13 @@ layout(set = 1, binding = 0) uniform Uniforms {
 void main() {
     vec4 clip = u.view_proj * vec4(in_pos, 1.0);
     gl_Position = clip;
-    float lambert = max(dot(normalize(in_normal), normalize(u.light_dir.xyz)), 0.0);
     v_colour = in_colour;
-    v_light = in_shade * mix(1.0, 0.55 + 0.45 * lambert, u.look.x);
+    v_normal = in_normal;
+    v_shade = in_shade;
     v_depth = clip.w;
     v_fog = u.look.y;
     v_shadow_pos = u.shadow_view_proj * vec4(in_pos, 1.0);
-    v_shadow_bias = mix(0.0030, 0.0007, lambert);
     v_shadow_strength = u.look.z;
+    v_light_strength = u.look.x;
+    v_light_dir = normalize(u.light_dir.xyz);
 }

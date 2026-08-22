@@ -60,6 +60,7 @@ Two things follow from this shape and are worth holding onto:
 | You want to change… | Touch |
 |---|---|
 | Place geometry in one exact room | `data/diorama/rooms/MM-XX-YY.scene` — every line names cell x,y and its expected metatile; `prop x,y` adds a separately named model on a cell whose ground/support placement is already authored |
+| Change reusable room-pattern detection | `src/world/room_patterns.{h,cpp}` — classifies authored terrain semantics and composes named models from local tile neighborhoods; exact room scenes override it |
 | Sculpt an object by hand | a `.vox` in `data/diorama/voxels/` (MagicaVoxel, or `tools/vox/weave.py` from a text plan) — also hot-reloads |
 | How a placement keyword behaves | `src/world/metatile_shapes.cpp` (parser), `src/world/room_scene_geometry.cpp` (manual levels/planes), `src/world/diorama_mesh.cpp` (room assembly), `src/world/voxel_surface_mesh.cpp` (only exposed faces of authored voxels) |
 | Camera pose and its resolved basis | `src/render/camera_view.{h,cpp}` |
@@ -157,12 +158,15 @@ question.
 gets a single anchor; a group wider than 32 px warns, because that is how two characters standing
 shoulder to shoulder get merged.
 
-**Only authored files create volume.** `flat` lays the game's picture on the ground and `upright`
+**Only authored models create volume.** `flat` lays the game's picture on the ground and `upright`
 stands it up; `cross` uses two upright planes and `hidden` assigns the picture to an adjacent grouped
 object. `model` draws a hand-authored `.vox`, one model voxel per 1/16 of a cell. There is no
 pixel-extrusion placement, no colour-index height mask, and no runtime path that derives geometry
-from source artwork. `paint=tile`, `paint=front` and `paint=game` can colour authored geometry but
-cannot create it. A facade model may name `top=$NN` separately (cliff face versus grass cap), and
+from source artwork. For rooms without an exact scene, `room_patterns` may select and compose those
+named models from authored terrain classes and local tile neighborhoods. In particular,
+Tree / Cliff / Land becomes Tree / tree-on-cliff / Land: the collapsed wall cap inherits the tree
+metatile and a same-cell tree prop supplies its volume. `paint=tile`, `paint=front` and `paint=game`
+can colour authored geometry but cannot create it. A facade model may name `top=$NN` separately, and
 an exact room placement may give it an explicit `size-x`/`size-z` display footprint without adding
 or removing any model voxel. AoM geometry may be measured as a proportion reference, but no AoM
 mesh, texture or generated conversion is a runtime input.

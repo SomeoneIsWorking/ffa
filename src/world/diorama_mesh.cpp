@@ -316,7 +316,6 @@ RoomMesh build_room_mesh(std::span<const std::uint8_t> room_tiles, std::span<con
                 }
                 if (first != i) continue; // another cell of this object emits it
                 ++model_requests;
-                ++model_drawn;
                 // The cell's own four colours, for a model that asked to be drawn in them. Which of
                 // the cell's four sub-tiles supplies the palette: the first, because a metatile's
                 // quadrants share a palette in every room seen so far, and a cell where they did
@@ -389,9 +388,11 @@ RoomMesh build_room_mesh(std::span<const std::uint8_t> room_tiles, std::span<con
                         out = texel_of(art_at(ccy * kRoomW + ccx), px % kVoxelsPerCell, pz % kVoxelsPerCell);
                         return true;
                     };
-                    model_faces +=
+                    const int emitted =
                         emit_textured_vox_model(mesh.vertices, *m, static_cast<float>(min_x), static_cast<float>(min_y),
                                                 fw, fh, placed_spec, painter, unpainted);
+                    model_faces += emitted;
+                    if (emitted > 0) ++model_drawn;
                     if (unpainted > 0) {
                         // Missing surface coverage. Reported rather than filled with a borrowed
                         // pixel: painting it with the nearest edge pixel would hide a mismatch
@@ -422,9 +423,11 @@ RoomMesh build_room_mesh(std::span<const std::uint8_t> room_tiles, std::span<con
                     }
                 }
                 int out_of_range = 0;
-                model_faces +=
+                const int emitted =
                     emit_coloured_vox_model(mesh.model_vertices, *m, static_cast<float>(min_x),
                                             static_cast<float>(min_y), fw, fh, placed_spec, game_colours, out_of_range);
+                model_faces += emitted;
+                if (emitted > 0) ++model_drawn;
                 if (out_of_range > 0) {
                     lucent::warn("world",
                                  "model '{}' has {} voxel(s) whose colour is outside the four the "

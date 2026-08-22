@@ -5,6 +5,7 @@
 
 #include "core/gbc_colour.h"
 #include "lucent/log.h"
+#include "world/room_patterns.h"
 
 namespace ffa::app {
 namespace {
@@ -108,7 +109,12 @@ RomRoomScene build_rom_room_scene(const world::RomData& rom, std::span<const std
     }
 
     const auto* authored = rooms.find(map, rx, ry);
-    scene.mesh           = std::make_shared<world::RoomMesh>(world::build_room_mesh(
+    world::RoomScene synthesized;
+    if (authored == nullptr) {
+        synthesized = world::synthesize_room_scene(map, rx, ry, scene.room.tiles, &rom);
+        authored    = &synthesized;
+    }
+    scene.mesh = std::make_shared<world::RoomMesh>(world::build_room_mesh(
         scene.room.tiles, metatiles, scene.art, nullptr, map, scene.tile_atlas, look.ambient_occlusion,
         models.empty() ? nullptr : &models, scene.palette_rgb, authored));
     return scene;

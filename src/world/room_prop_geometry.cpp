@@ -67,10 +67,11 @@ PropGeometryStats append_room_props(RoomMesh& mesh, std::span<const std::uint8_t
         ShapeSpec placed = prop.spec;
         placed.lift += placed.level;
         int out_of_range = 0;
-        stats.model_faces +=
+        const int emitted =
             emit_coloured_vox_model(mesh.model_vertices, *model, static_cast<float>(prop.cell_x),
                                     static_cast<float>(prop.cell_y), 1, 1, placed, game_colours, out_of_range);
-        ++stats.model_drawn;
+        stats.model_faces += emitted;
+        if (emitted > 0) ++stats.model_drawn;
         if (out_of_range > 0) {
             lucent::warn("world",
                          "prop model '{}' has {} voxel(s) outside paint=game indices 1..4 — those "

@@ -50,6 +50,7 @@
 #include "render/diorama.h"
 #include "world/diorama_mesh.h"
 #include "world/rom_data.h"
+#include "world/room_patterns.h"
 #include "world/vox_model.h"
 
 namespace fs = std::filesystem;
@@ -940,7 +941,13 @@ Scene build_scene(const ffa::gb::Machine& machine, const ffa::game::Snapshot& sn
     s.geometry_changed = !s.mesh;
     if (!s.mesh) {
         const auto* room_scene = rooms.find(snap.room.map, snap.room.x, snap.room.y);
-        s.mesh                 = std::make_shared<ffa::world::RoomMesh>(ffa::world::build_room_mesh(
+        ffa::world::RoomScene synthesized;
+        if (room_scene == nullptr) {
+            synthesized =
+                ffa::world::synthesize_room_scene(snap.room.map, snap.room.x, snap.room.y, snap.room.tiles, &world_rom);
+            room_scene = &synthesized;
+        }
+        s.mesh = std::make_shared<ffa::world::RoomMesh>(ffa::world::build_room_mesh(
             snap.room.tiles, world_rom.metatiles(snap.room.map), art, nullptr, snap.room.map, s.tile_atlas,
             look.ambient_occlusion, models.empty() ? nullptr : &models, s.palette_rgb, room_scene));
         if (geometry_cache)
@@ -2000,7 +2007,7 @@ int main(int argc, char** argv) {
                     rig.set_adjustment(controls.camera_yaw, controls.camera_pitch, controls.camera_distance);
                     // Woven models reload on the same loop: save the .vox in MagicaVoxel and the
                     // next frame shows it.
-                    if (models.reload_if_changed(rooms.model_names())) {
+                    if (scene_assets.reload_models_if_changed()) {
                         geometry_cache.clear();
                         lucent::info("render", "voxel models reloaded — {} resolved", models.resolved());
                     }

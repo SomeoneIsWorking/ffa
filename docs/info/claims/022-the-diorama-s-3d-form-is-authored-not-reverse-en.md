@@ -4,7 +4,7 @@ kind: claim
 status: holds
 created: 2026-08-07
 tags: render,design
-depends: data/diorama/rooms/00-05-06.scene, src/world/voxel_surface_mesh.cpp#emit_textured_vox_model
+depends: src/world/room_patterns.cpp#synthesize_room_scene, src/world/voxel_surface_mesh.cpp#emit_textured_vox_model
 reconfirmed: 2026-08-21
 verified_at: 2026-08-21 12:35:20
 ---
@@ -15,11 +15,24 @@ The diorama's 3D form is AUTHORED, not reverse-engineered: the ROM carries no sh
 
 ## Evidence
 
-The ROM's only form-bearing data is two passability bits per metatile: blocks-land (kMaskLand/kMaskWater) and blocks-air (kMaskAir), read in src/world/rom_data.h. A tree, a cliff and a house wall can share those bits, so they cannot determine form. Both derivations were built and rejected on rendered evidence: two collision heights made unrelated objects share a height, while generated boxes needed invented sides. Shipping form now comes only from `data/diorama/rooms/MM-XX-YY.scene`, keyed by exact room and cell. An omitted cell stays as the original flat picture; a model exists only when that exact line names a separate `.vox` file.
+The ROM's only form-bearing data is two passability bits per metatile: blocks-land
+(kMaskLand/kMaskWater) and blocks-air (kMaskAir), read in src/world/rom_data.h. A tree, a cliff and a
+house wall can share those bits, so they cannot determine form. The terrain classes and neighborhood
+patterns are therefore authored presentation rules, not recovered game facts. Pattern placement and
+exact room overrides may compose only separately named `.vox` models; neither collision bits nor
+source pixels generate occupancy. `Tree / Cliff / Land` is one such authored rule: it selects the
+tree and cliff models, retains the tree metatile on the collapsed cap, and adds a same-cell tree prop.
 
 ## What would falsify it
 
 If a per-metatile shape, height or material table is ever found in the ROM or the disassembly, this claim is wrong and placement should be derived from it instead. Also wrong if a metatile is found whose artwork genuinely depicts its own vertical face in a way the flat/standing pair cannot show.
+
+## Re-confirmed 2026-08-22
+
+Pattern synthesis intentionally replaces the former exact-room-only placement policy, but does not
+change the claim's authority boundary: terrain classification and neighborhood composition are
+authored presentation, and every occupied voxel still comes from a named `.vox`. No pixels or
+collision bits create geometry.
 
 ## Re-confirmed 2026-08-20
 
