@@ -6,7 +6,7 @@ created: 2026-08-21
 tags: hd2d,authoring,reference,tree
 depends: src/world/room_patterns.cpp#synthesize_room_scene, src/world/room_prop_geometry.cpp#append_room_props
 reconfirmed: 2026-08-22
-verified_at: 2026-08-22 12:24:33
+verified_at: 2026-08-22 13:05:31
 ---
 
 ## Claim
@@ -41,3 +41,7 @@ The focused pattern test requires Tree / Cliff / Land to emit the original tree,
 ## Re-confirmed 2026-08-22
 
 The post-fix pattern test requires the raised tree-art cap, fixed-front wall plane, and separate level-one conifer prop; its exact terrain count rejects the former dense cliff model. The real DX render shows the tree-covered west cliff and the full verifier passed.
+
+## Re-confirmed 2026-08-22
+
+The final pattern test requires Tree / Cliff / Land to retain the tree-art cap and separate level-one conifer prop while the cliff remains a wall plane; all 20 tests pass.

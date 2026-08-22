@@ -6,7 +6,7 @@ created: 2026-08-21
 tags: render,lighting,shadow
 depends: src/render/lighting.cpp#make_lighting_frame, src/render/shadow_map.cpp#ShadowMap::render, src/render/diorama.cpp#Diorama::render
 reconfirmed: 2026-08-22
-verified_at: 2026-08-22 13:00:41
+verified_at: 2026-08-22 13:05:32
 ---
 
 ## Claim
@@ -24,3 +24,7 @@ A real frame shows shadow direction disagreeing with lit faces, a mirrored/proje
 ## Re-confirmed 2026-08-22
 
 Headless shadow-on/off Vulkan captures differ on 25.8 percent of the lower-cliff crop; lighting and pattern tests verify north-west projection and full-height cliff casters, and the full verifier passed.
+
+## Re-confirmed 2026-08-22
+
+The landed north-west light and cliff-caster tests pass; exact headless shadow captures retain a 25.8 percent lower-cliff crop difference, and all 20 tests pass.

@@ -6,7 +6,7 @@ created: 2026-08-07
 tags: render,design
 depends: src/world/room_patterns.cpp#synthesize_room_scene, src/world/voxel_surface_mesh.cpp#emit_textured_vox_model
 reconfirmed: 2026-08-22
-verified_at: 2026-08-22 12:24:33
+verified_at: 2026-08-22 13:05:30
 ---
 
 ## Claim
@@ -76,3 +76,7 @@ Pattern placement now composes named authored voxel models from authored terrain
 ## Re-confirmed 2026-08-22
 
 The post-fix pattern test proves the detected cliff is an explicit upright wall plane while both occupied tree volumes still resolve the named conifer model. The real radius-two render preserves the composite, and the full 19-test Clang verifier plus binary selftests passed.
+
+## Re-confirmed 2026-08-22
+
+Commit 3ed7823 keeps terrain classes and neighborhood composition as authored presentation rules: pattern tests prove the cliff is an explicit wall plane and every occupied tree volume still comes from a named model; all 20 tests and selftests pass.

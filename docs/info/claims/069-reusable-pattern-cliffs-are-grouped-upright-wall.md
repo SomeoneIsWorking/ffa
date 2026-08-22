@@ -6,7 +6,7 @@ created: 2026-08-22
 tags: render,patterns,performance
 depends: src/world/room_patterns.cpp#synthesize_room_scene
 reconfirmed: 2026-08-22
-verified_at: 2026-08-22 13:00:41
+verified_at: 2026-08-22 13:05:32
 ---
 
 ## Claim
@@ -24,3 +24,7 @@ A pattern cliff names a voxel model, a real connected stream reports out-of-foot
 ## Re-confirmed 2026-08-22
 
 Room-pattern tests still verify grouped upright cliff planes and tree-on-cliff retention after nearest-ground recovery; a 25-chunk headless replay emitted zero pattern warnings, and the full verifier passed.
+
+## Re-confirmed 2026-08-22
+
+The landed pattern test verifies grouped upright cliff planes and tree-on-cliff composition, the 25-chunk headless replay emits no pattern warning, and all 20 tests pass.

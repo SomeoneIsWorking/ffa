@@ -5,8 +5,8 @@ status: holds
 created: 2026-08-13
 tags: render,sprites,voxels
 depends: src/world/diorama_mesh.cpp#RoomMesh::walk_height_at, src/world/diorama_mesh.cpp#build_sprite_batch, tests/world_tests.cpp
-reconfirmed: 2026-08-21
-verified_at: 2026-08-21 12:15:26
+reconfirmed: 2026-08-22
+verified_at: 2026-08-22 13:05:31
 ---
 
 ## Claim
@@ -19,12 +19,16 @@ Opted-in woven model surfaces place OAM billboard feet and shadows at the model'
 
 ## What would falsify it
 
-a live OAM billboard or its contact shadow renders at a y different from walk_height_at() at the same OAM-derived foot anchor, or a model without surface=walk raises that sampler
+a live billboard or its contact shadow renders at a y different from `walk_height_at()` at the same WRAM entity-derived foot anchor, or a model without `surface=walk` raises that sampler
 
 ## Re-confirmed 2026-08-20
 
-2026-08-20: shipping build_sprite_batch still reads RoomMesh::walk_height_at at the OAM-derived anchor. tests/world_tests.cpp verifies 0.75 billboard feet, 0.77 shadow, 0.125 opted-in model surface and 0.0 unmarked surface; 11/11 CTest passes.
+2026-08-20: shipping `build_sprite_batch` reads `RoomMesh::walk_height_at` at the character anchor. `world_tests.cpp` verifies 0.75 billboard feet, 0.77 shadow, 0.125 opted-in model surface and 0.0 unmarked surface; 11/11 CTest passes.
 
 ## Re-confirmed 2026-08-21
 
-2026-08-21: full 13/13 CTest passed after the cliff placement correction; world_tests still exercises build_sprite_batch at the OAM-derived anchor and verifies 0.75 billboard feet and 0.77 contact shadow.
+2026-08-21: full 13/13 CTest passed after the cliff placement correction; `world_tests` still exercises `build_sprite_batch` at the character anchor and verifies 0.75 billboard feet and 0.77 contact shadow.
+
+## Re-confirmed 2026-08-22
+
+The final world test still drives build_sprite_batch through a 0.75 walk surface and verifies billboard feet at 0.75 and contact shadow at 0.77 after entity-anchor stabilization; all 20 tests pass.

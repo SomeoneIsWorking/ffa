@@ -6,7 +6,7 @@ created: 2026-08-21
 tags: hd2d,render,sprites,camera
 depends: src/render/camera_view.cpp#camera_basis, src/render/diorama.cpp#Diorama::render, src/world/diorama_mesh.cpp#build_sprite_batch
 reconfirmed: 2026-08-22
-verified_at: 2026-08-22 13:00:41
+verified_at: 2026-08-22 13:05:31
 ---
 
 ## Claim
@@ -32,3 +32,7 @@ Full scripts/verify.sh passed on 2026-08-21 after the camera-basis commit; the b
 ## Re-confirmed 2026-08-22
 
 The attack regression keeps the player anchor identical when an attack sprite extends the OAM bounds; a real 300-frame enhanced attack run held the anchor at (5.50, 6.00), and the full verifier passed.
+
+## Re-confirmed 2026-08-22
+
+The final attack regression keeps the player anchor fixed when attack OAM expands, while render tests retain the camera-right/up billboard basis; all 20 tests pass.

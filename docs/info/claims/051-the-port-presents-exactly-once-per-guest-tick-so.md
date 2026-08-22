@@ -1,12 +1,13 @@
 ---
 id: C051
 kind: claim
-status: holds
+status: falsified
 created: 2026-08-12
 tags: render,interpolation,loop
 depends: src/app/window.cpp#Window::run
 reconfirmed: 2026-08-20
 verified_at: 2026-08-20 23:05:37
+falsified_on: 2026-08-22
 ---
 
 ## Claim
@@ -24,3 +25,9 @@ a present counter and a guest-tick counter incremented in Window::run that disag
 ## Re-confirmed 2026-08-20
 
 2026-08-20: current Window::run still has one machine.run_frame call at line 249 and one present call at line 253 in the same loop; the other run_frame sites are headless main paths and no other Window present call exists. Full verifier and four-frame launcher smoke pass.
+
+## FALSIFIED 2026-08-22
+
+Commit 3ed7823 introduced explicit gameplay cadence. Vanilla remains one guest tick per presented step, but enhanced mode consumes 38-44 guest ticks while the ROM is in room-scroll states and presents only the settled destination; the former project-wide 1:1 statement is therefore false.
+
+> Anything that cited this claim as proof must be re-checked. Grep the repo for it.

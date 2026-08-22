@@ -10,7 +10,7 @@ updated: 2026-08-22
 
 ## Root cause
 
-`build_sprite_batch()` assigned OAM pieces to the player entity but still computed the group world anchor from the changing OAM bounding box. Sword/attack pieces expanded or shifted that box, so `Scene::rig` followed animation bounds instead of the actor.
+`build_sprite_batch()` assigned OAM pieces to the player entity but still computed the group world anchor from the changing OAM bounding box. Sword/attack pieces expanded or shifted that box, so `LiveScene::rig` followed animation bounds instead of the actor.
 
 ## Resolution
 

@@ -6,7 +6,7 @@ created: 2026-08-21
 tags: render,world,camera
 depends: src/app/connected_world.cpp#build_connected_world, src/app/live_scene.cpp#build_live_scene, src/app/rom_room_scene.cpp#build_rom_room_scene, src/render/camera_rig.cpp#CameraRig::solve
 reconfirmed: 2026-08-22
-verified_at: 2026-08-22 13:00:41
+verified_at: 2026-08-22 13:05:31
 ---
 
 ## Claim
@@ -36,3 +36,7 @@ A real DX render of map 00 room 5,6 after pattern integration streamed 25 of 25 
 ## Re-confirmed 2026-08-22
 
 A 2936-step headless enhanced replay crossed six same-map room edges, settled at map 00 room (7,5), and streamed 25 of 25 connected chunks without a camera reset or warning; the full verifier passed.
+
+## Re-confirmed 2026-08-22
+
+The landed 2936-step headless replay crossed six same-map edges and streamed 25 of 25 chunks without reset or warning; connected-world, camera and app tests pass.

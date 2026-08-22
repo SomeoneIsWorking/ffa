@@ -6,7 +6,7 @@ created: 2026-08-22
 tags: patterns,terrain,warnings
 depends: src/world/room_patterns.cpp#synthesize_room_scene
 reconfirmed: 2026-08-22
-verified_at: 2026-08-22 13:03:11
+verified_at: 2026-08-22 13:05:32
 ---
 
 ## Claim
@@ -24,3 +24,7 @@ a reusable object over a room with walkable ground emits a missing-floor warning
 ## Re-confirmed 2026-08-22
 
 The courtyard regression proves nearest classified ground is selected without metatile 00; the 2936-step headless connected-world replay emitted zero missing-floor warnings, and the full verifier passed.
+
+## Re-confirmed 2026-08-22
+
+The landed courtyard regression proves nearest real walkable ground is selected without metatile 00, the full headless replay emits no missing-floor warning, and all 20 tests pass.

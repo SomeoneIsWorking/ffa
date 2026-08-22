@@ -134,8 +134,9 @@ static while their plane turns with the room camera.
 
 **Visible stairs carry sprite feet.** A `model ... surface=walk` placement fills the room mesh's
 160×128 surface grid from the exact occupied voxel columns that the model renders. `build_sprite_batch`
-samples that grid at the OAM-derived foot anchor and raises both billboard and contact shadow by the
-same amount. This is visual elevation only: ROM collision still decides whether an entity may stand
+samples that grid at the matched WRAM entity's stable foot anchor (or the OAM-bounds fallback for
+an unmatched group) and raises both billboard and contact shadow by the same amount. This is visual
+elevation only: ROM collision still decides whether an entity may stand
 there. No non-stair model gets a surface unless its author explicitly opts in, so furniture does not
 silently become a floor.
 

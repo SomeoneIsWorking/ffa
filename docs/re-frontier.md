@@ -1189,7 +1189,7 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 - status: skip-by-design
 - deps: state-view
 - evidence: 
-- where: src/app/window.cpp (the loop — THE prerequisite), src/game/state.h (entity identity), src/main.cpp#build_scene (the draw site); NOT camera_rig.cpp, see the gap
+- where: src/app/window.cpp (the presentation loop), src/app/gameplay_runtime.cpp (vanilla/enhanced cadence), src/game/state.h (entity identity), src/app/live_scene.cpp (the draw-state seam); NOT camera_rig.cpp, see the gap
 - gap: NOT WANTED. The user declined this twice, the second time explicitly ('again I don't want
   interpolation'). It is not a technical block and nothing here is asking to be reconsidered — do not
   re-scope it, do not raise it as the next step, and do not treat the notes below as an invitation.
@@ -1198,11 +1198,12 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
   for the whole native override table, so a future session finding that motive in some other document
   needs to be able to see that the interpolation route was considered and declined, and not go build
   the override machinery to chase it.
-- notes: Kept only as the record of a declined route. Two things were established while scoping it
-  and are worth not re-deriving if the subject ever comes up: presentation is locked 1:1 to the guest
-  tick (claim C051), and the camera's smoothing is exponential damping toward a target, NOT
-  interpolation between ticks (claim C052) — so 'the camera already does this' was false. Both claims
-  stand on their own as facts about the loop and the camera; neither is a reason to build this.
+- notes: Kept only as the record of a declined route. Claim C051's project-wide 1:1 presentation
+  statement was falsified by the explicit gameplay-mode scheduler: vanilla remains one guest tick
+  per presented step, while enhanced consumes the ROM's room-scroll ticks and presents only the
+  settled destination. This is a transition-specific cadence change, not entity interpolation and
+  not a reason to revive the declined route. The camera's smoothing remains exponential damping
+  toward a target, NOT interpolation between ticks (claim C052).
 
 
 

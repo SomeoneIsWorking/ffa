@@ -6,7 +6,7 @@ created: 2026-08-20
 tags: ui,render
 depends: src/main.cpp#main, src/app/control_panel.cpp#ControlPanel
 reconfirmed: 2026-08-22
-verified_at: 2026-08-22 12:09:26
+verified_at: 2026-08-22 13:05:31
 ---
 
 ## Claim
@@ -40,3 +40,7 @@ Reconfirmed after adding the independent cast-shadow binding: full 17/17 verific
 ## Re-confirmed 2026-08-22
 
 The bounded default launcher opened RmlUi on Wayland/Vulkan and the live callback still reads the same ControlState instance for camera, look, grade and DX selection after SceneAssets reload ownership changed.
+
+## Re-confirmed 2026-08-22
+
+After live-scene extraction, main still passes the one ControlState instance to ControlPanel and reads that same object for palette, camera, look and grade in the live callback; clang-tidy and all 20 tests pass.
