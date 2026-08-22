@@ -4,9 +4,9 @@ kind: claim
 status: holds
 created: 2026-08-20
 tags: ui,render
-depends: src/main.cpp#main, src/app/control_panel.cpp#ControlPanel
+depends: src/main.cpp#main, src/app/control_panel.cpp#ControlPanel::bind
 reconfirmed: 2026-08-22
-verified_at: 2026-08-22 13:05:31
+verified_at: 2026-08-22 14:04:44
 ---
 
 ## Claim
@@ -44,3 +44,7 @@ The bounded default launcher opened RmlUi on Wayland/Vulkan and the live callbac
 ## Re-confirmed 2026-08-22
 
 After live-scene extraction, main still passes the one ControlState instance to ControlPanel and reads that same object for palette, camera, look and grade in the live callback; clang-tidy and all 20 tests pass.
+
+## Re-confirmed 2026-08-22
+
+2026-08-22: after 1f5e1fa, main still passes the same controls object to enable_controls and build_live_scene/diorama presentation; 21/21 CTest including render/app/tidy gates passed.

@@ -6,7 +6,7 @@ created: 2026-08-13
 tags: render,sprites,voxels
 depends: src/world/diorama_mesh.cpp#RoomMesh::walk_height_at, src/world/diorama_mesh.cpp#build_actor_sprite_batch, tests/world_tests.cpp
 reconfirmed: 2026-08-22
-verified_at: 2026-08-22 13:53:59
+verified_at: 2026-08-22 14:04:44
 ---
 
 ## Claim
@@ -31,4 +31,4 @@ a live billboard or its contact shadow renders at a y different from `walk_heigh
 
 ## Re-confirmed 2026-08-22
 
-2026-08-22: shipping build_actor_sprite_batch samples RoomMesh::walk_height_at from each native semantic actor anchor. world_tests verifies two touching actors remain separate, then verifies elevated billboard feet at 0.75 and contact shadow at 0.77; full 21-test CTest passes.
+2026-08-22: after 1f5e1fa, world_tests exercises build_actor_sprite_batch and verifies native actor feet at 0.75 and contact shadow at 0.77; full 21/21 CTest passed.

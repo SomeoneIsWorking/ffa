@@ -5,6 +5,8 @@ status: holds
 created: 2026-08-22
 tags: render,sprites,re
 depends: src/app/native_actors.cpp#NativeActorState::observe_call, src/app/live_scene.cpp#build_live_scene, src/world/diorama_mesh.cpp#build_actor_sprite_batch
+reconfirmed: 2026-08-22
+verified_at: 2026-08-22 14:04:28
 ---
 
 ## Claim
@@ -18,3 +20,7 @@ NativeActorState observes setMetaspriteForObject before shadow OAM emission and 
 ## What would falsify it
 
 Any shipping build_live_scene call reads machine.oam or build_actor_sprite_batch merges two ActorSprite inputs; or --check-native-actors reports a difference outside its explicitly counted one-call hardware latch.
+
+## Re-confirmed 2026-08-22
+
+2026-08-22: committed native semantic actor path at 1f5e1fa; ROM gate byte-identical, 21/21 CTest and 16/16 selftest pass, 2936-frame oracle 5/5 and active-attack oracle 3/3 with zero differences.
