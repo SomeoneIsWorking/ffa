@@ -74,18 +74,7 @@ TerrainClass classify_metatile(int map, std::uint8_t metatile) {
 
 std::vector<std::string> pattern_model_names() {
     return {
-        "conifer",
-        "broadleaf",
-        "bush",
-        "barrels",
-        "fence",
-        "cliff_ledge_middle",
-        "cliff_ledge_west",
-        "cliff_ledge_east",
-        "cliff_corner_west",
-        "cliff_corner_east",
-        "cliff_wall_west_lower",
-        "cliff_wall_east_lower",
+        "conifer", "broadleaf", "bush", "barrels", "fence",
     };
 }
 
@@ -95,6 +84,7 @@ RoomScene synthesize_room_scene(int map, int room_x, int room_y, std::span<const
     scene.map    = map;
     scene.room_x = room_x;
     scene.room_y = room_y;
+    scene.source = RoomScene::Source::kPattern;
 
     if (room_tiles.size() < kRoomW * kRoomH) return scene;
 
@@ -167,38 +157,20 @@ RoomScene synthesize_room_scene(int map, int room_x, int room_y, std::span<const
                     has_tree_above ? room_tiles[static_cast<std::size_t>((y - 1) * kRoomW + x)] : -1;
 
                 ShapeSpec spec;
-                spec.shape = Shape::kModel;
-                spec.paint = ShapeSpec::Paint::kFront;
-                // Collapsing the cliff into a wall must not leave an empty grass tile where the
-                // cliff footprint used to be. Tree / Cliff / Land becomes Tree /
-                // tree-on-cliff / Land: the cap inherits the detected tree artwork and the prop
-                // below supplies its volume.
-                spec.top_metatile   = has_tree_above ? tree_metatile : 0x00;
-                spec.floor_metatile = 0x00; // Live grass floor
-                spec.height         = 1.0f;
-                spec.level          = 0.0f;
-
-                if (tc == TerrainClass::kCliffCornerW) {
-                    spec.model = "cliff_corner_west";
-                } else if (tc == TerrainClass::kCliffCornerE) {
-                    spec.model = "cliff_corner_east";
-                } else {
-                    const bool left_is_cliff =
-                        (x > 0 &&
-                         (classes[static_cast<std::size_t>(y * kRoomW + x - 1)] == TerrainClass::kCliffWall ||
-                          classes[static_cast<std::size_t>(y * kRoomW + x - 1)] == TerrainClass::kCliffCornerW));
-                    const bool right_is_cliff =
-                        (x + 1 < kRoomW &&
-                         (classes[static_cast<std::size_t>(y * kRoomW + x + 1)] == TerrainClass::kCliffWall ||
-                          classes[static_cast<std::size_t>(y * kRoomW + x + 1)] == TerrainClass::kCliffCornerE));
-                    if (!left_is_cliff && right_is_cliff) {
-                        spec.model = "cliff_ledge_west";
-                    } else if (left_is_cliff && !right_is_cliff) {
-                        spec.model = "cliff_ledge_east";
-                    } else {
-                        spec.model = "cliff_ledge_middle";
-                    }
-                }
+                // A detected cliff cell is a wall, not one half of the old two-cell landmark
+                // sculpture. Reusing those dense room-specific models here stamped 32-pixel-wide
+                // geometry into a 16-pixel cell, leaving half outside its paint footprint and
+                // emitting millions of vertices across the connected-world stream.
+                spec.shape  = Shape::kUpright;
+                spec.facing = Facing::kZPlus;
+                spec.depth  = 1.0f;
+                spec.height = 1.0f;
+                spec.level  = 1.0f;
+                spec.group  = "pattern_cliff_row_" + std::to_string(y);
+                // The raised ground quad is the wall cap. Tree / Cliff / Land becomes Tree /
+                // tree-on-cliff / Land by retaining the tree artwork on that cap; the same-cell
+                // prop below supplies the tree's authored volume.
+                spec.floor_metatile = has_tree_above ? tree_metatile : 0x00;
 
                 scene.cells[idx] = RoomPlacement{mt, std::move(spec)};
 

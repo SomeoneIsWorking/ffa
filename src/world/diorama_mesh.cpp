@@ -612,10 +612,21 @@ RoomMesh build_room_mesh(std::span<const std::uint8_t> room_tiles, std::span<con
     } else {
         // The denominator, always. "Some cells are unauthored" with no count says nothing, and a
         // room that is 78/80 authored must not read like one that is 2/80.
-        lucent::warn("world",
-                     "room mesh: {} vertices, {} of {} cells authored, {} standing object(s); {} "
-                     "cell(s) have no authored placement and are lying FLAT by default",
-                     mesh.vertices.size(), authored, kRoomW * kRoomH, standing_objects, mesh.unauthored_cells);
+        const bool pattern_fallback = room_scene != nullptr && room_scene->source == RoomScene::Source::kPattern;
+        const auto report_summary   = [&] {
+            if (pattern_fallback) {
+                lucent::debug("world",
+                              "pattern room mesh: {} vertices, {} of {} cells matched, {} standing object(s); {} "
+                              "unmatched cell(s) deliberately retain their flat game artwork",
+                              mesh.vertices.size(), authored, kRoomW * kRoomH, standing_objects, mesh.unauthored_cells);
+            } else {
+                lucent::warn("world",
+                             "room mesh: {} vertices, {} of {} cells authored, {} standing object(s); {} "
+                             "cell(s) have no authored placement and are lying FLAT by default",
+                             mesh.vertices.size(), authored, kRoomW * kRoomH, standing_objects, mesh.unauthored_cells);
+            }
+        };
+        report_summary();
         std::string unauthored;
         int listed = 0;
         for (int i = 0; i < kRoomW * kRoomH && listed < 24; ++i) {
@@ -627,7 +638,11 @@ RoomMesh build_room_mesh(std::span<const std::uint8_t> room_tiles, std::span<con
             unauthored += (unauthored.empty() ? "" : " ") + id;
             ++listed;
         }
-        lucent::warn("world", "  unauthored metatiles on map ${:02x}: {}", map, unauthored);
+        if (pattern_fallback) {
+            lucent::debug("world", "  unmatched metatiles on map ${:02x}: {}", map, unauthored);
+        } else {
+            lucent::warn("world", "  unauthored metatiles on map ${:02x}: {}", map, unauthored);
+        }
     }
     return mesh;
 }

@@ -58,10 +58,9 @@ int main() {
         // becoming an empty grass tile when the cliff footprint collapses into a wall.
         const auto* cliff_cell = scene.find(0, 1, 0x51);
         check(cliff_cell != nullptr, "cliff cell is populated");
-        check(cliff_cell && cliff_cell->spec.shape == Shape::kModel &&
-                  cliff_cell->spec.paint == ShapeSpec::Paint::kFront && cliff_cell->spec.top_metatile == 0x37 &&
-                  cliff_cell->spec.floor_metatile == 0x00 && cliff_cell->spec.height == 1.0f &&
-                  cliff_cell->spec.level == 0.0f,
+        check(cliff_cell && cliff_cell->spec.shape == Shape::kUpright && cliff_cell->spec.facing == Facing::kZPlus &&
+                  cliff_cell->spec.depth == 1.0f && cliff_cell->spec.floor_metatile == 0x37 &&
+                  cliff_cell->spec.height == 1.0f && cliff_cell->spec.level == 1.0f,
               "Tree / Cliff / Land collapses into Tree / tree-on-cliff / Land");
 
         // scene.props should have automatically added the tree prop at (0,1) at level 1.0
@@ -128,20 +127,18 @@ int main() {
 
         VoxLibrary models;
         std::string err;
-        VoxModel conifer, ledge;
+        VoxModel conifer;
         check(read_vox("data/diorama/voxels/conifer.vox", conifer, err), "conifer.vox loads");
-        check(read_vox("data/diorama/voxels/cliff_ledge_middle.vox", ledge, err), "cliff_ledge_middle.vox loads");
         models.insert("conifer", std::move(conifer));
-        models.insert("cliff_ledge_middle", std::move(ledge));
 
         const RoomScene scene = synthesize_room_scene(0x00, 5, 6, tiles);
         const RoomMesh mesh =
             build_room_mesh(tiles, metatiles, art, nullptr, 0x00, tile_pixels, 0.0f, &models, palettes, &scene);
 
-        check(mesh.model_requests == 3 && mesh.model_drawn == 3,
-              "synthesized room mesh draws the upper tree, cliff wall, and tree-on-cliff prop");
-        check(mesh.model_faces > 0 && mesh.vertices.size() > kRoomW * kRoomH * 4 * 6,
-              "the collapsed cliff contributes textured model faces instead of only being counted as drawn");
+        check(mesh.model_requests == 2 && mesh.model_drawn == 2,
+              "synthesized room mesh draws the upper tree and tree-on-cliff prop as models");
+        check(mesh.model_faces > 0 && mesh.vertices.size() == kRoomW * kRoomH * 4 * 6 + 4 * 6,
+              "the collapsed cliff is one upright textured wall over the room's ground quads");
         check(!mesh.model_vertices.empty(), "model vertices are generated from synthesized pattern scene");
         check(std::ranges::any_of(mesh.model_vertices, [](const ModelVertex& vertex) { return vertex.z < 1.0f; }) &&
                   std::ranges::any_of(mesh.model_vertices, [](const ModelVertex& vertex) { return vertex.z > 1.0f; }),

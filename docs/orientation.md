@@ -53,7 +53,9 @@ Two things follow from this shape and are worth holding onto:
 - **The live snapshot is sampled every frame, but static room geometry is retained.**
   `app::LiveGeometryCache` keys the immutable mesh by the exact room tiles, live cell art, BG atlas,
   palette and baked AO. A change to any of those rebuilds and re-uploads it; camera and sprites stay
-  dynamic. This boundary prevents a 100,000-vertex authored room from being recreated every frame.
+  dynamic. This boundary prevents immutable authored geometry from being recreated every frame. The
+  connected stream still has to be cheap enough to draw: pattern cliffs are grouped upright planes,
+  not copies of dense room-specific voxel sculptures.
 
 ## Where things live
 
@@ -163,25 +165,25 @@ stands it up; `cross` uses two upright planes and `hidden` assigns the picture t
 object. `model` draws a hand-authored `.vox`, one model voxel per 1/16 of a cell. There is no
 pixel-extrusion placement, no colour-index height mask, and no runtime path that derives geometry
 from source artwork. For rooms without an exact scene, `room_patterns` may select and compose those
-named models from authored terrain classes and local tile neighborhoods. In particular,
-Tree / Cliff / Land becomes Tree / tree-on-cliff / Land: the collapsed wall cap inherits the tree
-metatile and a same-cell tree prop supplies its volume. `paint=tile`, `paint=front` and `paint=game`
-can colour authored geometry but cannot create it. A facade model may name `top=$NN` separately, and
-an exact room placement may give it an explicit `size-x`/`size-z` display footprint without adding
-or removing any model voxel. AoM geometry may be measured as a proportion reference, but no AoM
-mesh, texture or generated conversion is a runtime input.
+named models from authored terrain classes and local tile neighborhoods, or select an existing plane
+primitive when the detected semantic is itself a wall. In particular, Tree / Cliff / Land becomes
+Tree / tree-on-cliff / Land: the cliff cell is one grouped upright wall, its raised cap inherits the
+tree metatile, and a same-cell tree prop supplies authored volume. A detected one-cell cliff must not
+reuse a multi-cell landmark `.vox`; issue #64 records how that mismatch produced 6.49 million terrain
+vertices and 185 warnings in one radius-two stream. `paint=tile`, `paint=front` and `paint=game` can
+colour authored geometry but cannot create it. A facade model may name `top=$NN` separately, and an
+exact room placement may give it an explicit `size-x`/`size-z` display footprint without adding or
+removing any model voxel. AoM geometry may be measured as a proportion reference, but no AoM mesh,
+texture or generated conversion is a runtime input.
 `offset-x`/`offset-z` moves an explicitly named model rather than inferring support from neighbours.
 `prop x,y $NN model ...` is the deliberate same-cell overlay: the ordinary cell placement owns the
 ground or supporting cliff, while each prop names another `.vox` file. Props do not group cells,
 replace floors, create walk surfaces, or infer their palette. A `paint=game palette=$NN` prop names
-the live room metatile whose four colours paint its already-authored voxels. Room `$00:(5,6)` uses
-this for the AoM-referenced conifer at `(0,4)`, level 1, sharing the west cliff cell without baking
-the tree into the cliff or consuming a second Game Boy ground tile.
-In room `$00:(5,6)`, those offsets put the cliff's forward faces on the remake reference's measured
-cell boundaries: z=2 across the north ledge, stepping to z=3, z=4 and z=5 at the sides. The west
-face and river both start/end at z=5. A Game Boy facade occupies a top-down tile, but its vertical
-3D face has no horizontal footprint; moving that face to the rear boundary exposes a bogus grass
-tile between the cliff and water.
+the live room metatile whose four colours paint its already-authored voxels. Pattern synthesis uses
+this for the tree-on-cliff composite without baking a tree into the wall or consuming another Game
+Boy cell. Pattern scenes deliberately leave unmatched artwork flat; their matched/unmatched
+denominator is a `world` debug diagnostic, while a missing placement in an exact `.scene` remains a
+warning.
 An exact `flat floor=$NN` placement replaces that cell's complete picture with live room-floor art;
 it exists for baked top-down decoration, such as a shadow, that becomes wrong once its object is 3D.
 It is per-cell authoring, never a metatile-wide cleanup rule.

@@ -1,0 +1,20 @@
+---
+id: C069
+kind: claim
+status: holds
+created: 2026-08-22
+tags: render,patterns,performance
+depends: src/world/room_patterns.cpp#synthesize_room_scene
+---
+
+## Claim
+
+Reusable pattern cliffs are grouped upright wall planes; they do not instantiate multi-cell landmark voxel assets per detected cell.
+
+## Evidence
+
+Issue #64: the real radius-two map `$00:(5,6)` stream emits zero warnings and 233,374 model faces after the wall-plane change, versus 185 warnings and 1,264,253 model faces when landmark cliffs were stamped per cell. room_patterns_tests derives the one-cliff terrain mesh as 80 ground cells plus one wall plane and preserves both Tree / Cliff / Land tree placements.
+
+## What would falsify it
+
+A pattern cliff names a voxel model, a real connected stream reports out-of-footprint cliff voxels, or Tree / Cliff / Land no longer yields a raised tree-art cap plus level-one tree prop.

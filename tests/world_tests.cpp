@@ -131,25 +131,14 @@ int main() {
     }
 
     // The reviewed landmark assets carry geometric invariants that a valid .vox file alone cannot
-    // express. Keep the castle door on its wall, the cliff lip at the facade boundary, and the
-    // conifer's authored branch reflaring from silently regressing into earlier shapes.
+    // express. Keep the castle door on its wall and the conifer's authored branch reflaring from
+    // silently regressing into earlier shapes.
     {
         ffa::world::VoxModel keep;
         check(ffa::world::read_vox("data/diorama/voxels/castle_keep.vox", keep, err),
               "the shipping castle keep model loads");
         check(keep.size_y == 48 && std::ranges::all_of(keep.voxels, [](const auto& voxel) { return voxel.y >= 32; }),
               "the keep occupies only its rear wall cell, with no stair voxels in the courtyard");
-
-        ffa::world::VoxModel north_cliff, west_cliff;
-        check(ffa::world::read_vox("data/diorama/voxels/cliff_ledge_west.vox", north_cliff, err) &&
-                  ffa::world::read_vox("data/diorama/voxels/cliff_wall_west_lower.vox", west_cliff, err),
-              "the corrected north and west cliff models load");
-        check(north_cliff.size_y == 16 && west_cliff.size_y == 64,
-              "cliff volumes carry the exact one-cell and four-cell terrace depths");
-        const float north_front = 1.0f + north_cliff.cells_z();
-        const float west_front  = 4.0f + (1.0f - west_cliff.cells_z()) * 0.5f - 1.5f + west_cliff.cells_z();
-        check(north_front == 2.0f && west_front == 5.0f,
-              "the authored cliff front follows the remake's z=2..5 boundary and meets the river at z=5");
 
         ffa::world::VoxModel conifer;
         check(ffa::world::read_vox("data/diorama/voxels/conifer.vox", conifer, err),

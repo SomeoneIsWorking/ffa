@@ -177,7 +177,7 @@ void test_scene_asset_model_names() {
     const auto names = assets.required_model_names();
     const auto has   = [&](std::string_view name) { return std::ranges::find(names, name) != names.end(); };
     check(has("castle_keep"), "exact-room models are retained in the shared asset-name set");
-    check(has("conifer") && has("cliff_ledge_middle") && has("bush"),
+    check(has("conifer") && has("bush") && has("fence"),
           "pattern-only models are retained in the same set used by live reload");
 }
 

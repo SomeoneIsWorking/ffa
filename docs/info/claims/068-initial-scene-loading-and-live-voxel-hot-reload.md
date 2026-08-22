@@ -13,7 +13,7 @@ Initial scene loading and live voxel hot reload resolve the same union of exact-
 
 ## Evidence
 
-SceneAssets::required_model_names owns the union and both load and reload call it. app_tests proves castle_keep plus conifer, cliff_ledge_middle and bush are present. The bounded default launcher loaded 15 of 15 and did not replace them with the former four-name exact-room set.
+SceneAssets::required_model_names owns the union and both load and reload call it. app_tests proves castle_keep plus the pattern-only conifer, bush and fence are present. The bounded default launcher loads that same union and does not replace it with the exact-room set after the first frame.
 
 ## What would falsify it
 

@@ -31,9 +31,15 @@ struct RoomProp : RoomPlacement {
 };
 
 struct RoomScene {
-    int map    = 0;
-    int room_x = 0;
-    int room_y = 0;
+    enum class Source : std::uint8_t {
+        kExact,
+        kPattern,
+    };
+
+    int map       = 0;
+    int room_x    = 0;
+    int room_y    = 0;
+    Source source = Source::kExact;
     std::filesystem::path path;
     std::array<std::optional<RoomPlacement>, kRoomW * kRoomH> cells;
     std::vector<RoomProp> props;
