@@ -15,6 +15,7 @@
 
 #include "world/metatile_shapes.h"
 #include "world/rom_data.h"
+#include "world/terrain_layout.h"
 
 namespace ffa::world {
 
@@ -54,13 +55,16 @@ class RoomSceneLibrary {
     bool load(const std::filesystem::path& directory, std::string& error);
 
     const RoomScene* find(int map, int room_x, int room_y) const;
+    const TerrainLayout* terrain(int map, int room_x, int room_y) const;
     std::vector<std::string> model_names() const;
     int scene_count() const { return static_cast<int>(scenes_.size()); }
     int placement_count() const { return placement_count_; }
     int prop_count() const { return prop_count_; }
+    int terrain_count() const { return terrain_.layout_count(); }
 
   private:
     std::map<std::array<int, 3>, RoomScene> scenes_;
+    TerrainLayoutLibrary terrain_;
     int placement_count_ = 0;
     int prop_count_      = 0;
 };

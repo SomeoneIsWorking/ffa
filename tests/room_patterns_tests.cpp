@@ -3,10 +3,12 @@
 #include <format>
 #include <print>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "world/diorama_mesh.h"
 #include "world/room_patterns.h"
+#include "world/terrain_layout.h"
 #include "world/vox_model.h"
 
 namespace {
@@ -167,6 +169,61 @@ int main() {
         check(std::ranges::any_of(mesh.model_vertices, [](const ModelVertex& vertex) { return vertex.z < 1.0f; }) &&
                   std::ranges::any_of(mesh.model_vertices, [](const ModelVertex& vertex) { return vertex.z > 1.0f; }),
               "tree model geometry occupies both the original tree cell and collapsed cliff cell");
+    }
+
+    // ── 6. Long cliffs retain their authored multi-level topology and climb projection ──────────
+    {
+        TerrainLayoutLibrary terrain_library;
+        std::string terrain_error;
+        check(terrain_library.load("data/diorama/terrain", terrain_error),
+              std::format("authored terrain layouts load: {}", terrain_error));
+        const TerrainLayout* terrain = terrain_library.find(0x00, 7, 5);
+        check(terrain != nullptr, "map $00 room (7,5) has authored long-cliff topology");
+        if (terrain != nullptr) {
+            check(terrain->cell_level(0, 0) == 4.0f && terrain->cell_level(7, 2) == 3.0f &&
+                      terrain->cell_level(0, 7) == 0.0f && terrain->cell_level(9, 7) == 1.0f &&
+                      !terrain->cell_level(9, 0),
+                  "the room retains distinct 0/1/3/4/5 terrain levels instead of one binary upper terrace");
+            check(terrain->facades().size() == 4 && terrain->facades().front().source_rows == 3 &&
+                      terrain->facades().front().bottom == 0.0f && terrain->facades().front().top == 4.0f,
+                  "the three-row western source strip is one four-level facade, not three independent walls");
+            check(terrain->climbs().size() == 5, "all five authored room (7,5) climb links are retained");
+
+            const auto midpoint = terrain->project_climb(2.5f, 1.5f);
+            check(midpoint && midpoint->climbing && std::abs(midpoint->x - 2.5f) < 0.001f &&
+                      std::abs(midpoint->y - 2.0f) < 0.001f && std::abs(midpoint->z - 2.5f) < 0.001f,
+                  "guest movement through the long vine maps vertically at its fixed world cliff plane");
+
+            const std::array<std::uint8_t, kRoomW * kRoomH> tiles = {} /* taken out of the history: it was the ROM's */;
+            const RoomScene pattern = synthesize_room_scene(0x00, 7, 5, tiles);
+            std::vector<Metatile> metatiles(0x65);
+            std::vector<CellArt> art(kRoomW * kRoomH);
+            VoxLibrary terrain_models;
+            VoxModel terrain_conifer;
+            std::string terrain_model_error;
+            check(read_vox("data/diorama/voxels/conifer.vox", terrain_conifer, terrain_model_error),
+                  "long-cliff fixture conifer model loads");
+            terrain_models.insert("conifer", std::move(terrain_conifer));
+            std::array<float, 32 * 3> terrain_palettes{};
+            const RoomMesh old_binary = build_room_mesh(tiles, metatiles, art, nullptr, 0x00, {}, 0.0f, &terrain_models,
+                                                        terrain_palettes, &pattern);
+            const RoomMesh authored   = build_room_mesh(tiles, metatiles, art, nullptr, 0x00, {}, 0.0f, &terrain_models,
+                                                        terrain_palettes, &pattern, terrain);
+            check(std::abs(old_binary.walk_height_at(0.5f, 0.5f) - 1.0f) < 0.001f &&
+                      std::abs(authored.walk_height_at(0.5f, 0.5f) - 4.0f) < 0.001f,
+                  "the former one-level cliff model fails the real room's level-four western terrace");
+
+            check(authored.terrain_facades == 4 && authored.terrain_facade_source_cells == 39,
+                  "the terrain mesh consumes each of the four grouped facade strips exactly once");
+
+            const ActorSprite player  = {.screen_x = 40, .screen_y = 8, .player = true};
+            const SpriteBatch sprites = build_actor_sprite_batch(std::span(&player, 1), false, &authored);
+            check(sprites.player_found && std::abs(sprites.player_x - 2.5f) < 0.001f &&
+                      std::abs(sprites.player_z - 2.5f) < 0.001f && !sprites.vertices.empty() &&
+                      std::abs(sprites.vertices.front().y - 2.0f) < 0.001f &&
+                      std::abs(sprites.vertices.front().z - 2.5f) < 0.001f,
+                  "actor feet and the player camera anchor consume the same guest-to-world climb projection");
+        }
     }
 
     std::println("{} check(s) run, {} failed", g_checks, g_failures);

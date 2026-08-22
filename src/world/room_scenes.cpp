@@ -156,7 +156,11 @@ bool RoomSceneLibrary::load(const fs::path& directory, std::string& error) {
         }
     }
 
+    TerrainLayoutLibrary terrain;
+    if (!terrain.load(directory.parent_path() / "terrain", error)) return false;
+
     scenes_          = std::move(loaded);
+    terrain_         = std::move(terrain);
     placement_count_ = placements;
     prop_count_      = props;
     lucent::info("world", "manual room scenes: {} room(s), {} explicit cell placement(s), {} overlay prop(s) from {}",
@@ -167,6 +171,10 @@ bool RoomSceneLibrary::load(const fs::path& directory, std::string& error) {
 const RoomScene* RoomSceneLibrary::find(int map, int room_x, int room_y) const {
     const auto it = scenes_.find({map, room_x, room_y});
     return it == scenes_.end() ? nullptr : &it->second;
+}
+
+const TerrainLayout* RoomSceneLibrary::terrain(int map, int room_x, int room_y) const {
+    return terrain_.find(map, room_x, room_y);
 }
 
 std::vector<std::string> RoomSceneLibrary::model_names() const {

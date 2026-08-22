@@ -89,19 +89,28 @@ float RoomMesh::walk_height_at(float x, float z) const {
     return walk_surface[static_cast<std::size_t>(pz) * kSurfaceW + px];
 }
 
+TerrainPoint RoomMesh::project_guest(float x, float z) const {
+    if (terrain_layout) {
+        if (const auto climb = terrain_layout->project_climb(x, z)) return *climb;
+    }
+    return {.x = x, .y = walk_height_at(x, z), .z = z, .climbing = false};
+}
+
 RoomMesh build_room_mesh(std::span<const std::uint8_t> room_tiles, std::span<const Metatile> metatiles,
                          std::span<const CellArt> art, const ShapeTable* shapes, int map,
                          std::span<const std::uint8_t> tile_pixels, float ambient_occlusion, const VoxLibrary* models,
-                         std::span<const float> bg_palette_rgb, const RoomScene* room_scene) {
+                         std::span<const float> bg_palette_rgb, const RoomScene* room_scene,
+                         const TerrainLayout* terrain_layout) {
     RoomMesh mesh;
     if (room_tiles.size() < kRoomW * kRoomH) {
         lucent::error("world", "room has {} cells, expected {} — no mesh built", room_tiles.size(), kRoomW * kRoomH);
         return mesh;
     }
+    if (terrain_layout != nullptr) mesh.terrain_layout = *terrain_layout;
     const bool have_art = art.size() >= kRoomW * kRoomH;
     if (!have_art) {
         lucent::error("world",
-                      "no BG tilemap art for this room ({} of {} cells) — the diorama will be "
+                      "no resolved cell art for this room ({} of {} cells) — the diorama will be "
                       "UNTEXTURED, not wrong-textured",
                       art.size(), kRoomW * kRoomH);
     }
@@ -140,6 +149,26 @@ RoomMesh build_room_mesh(std::span<const std::uint8_t> room_tiles, std::span<con
         } else {
             info.spec     = ShapeSpec{}; // flat
             info.authored = false;
+        }
+        if (terrain_layout != nullptr) {
+            const auto level = terrain_layout->cell_level(i % kRoomW, i / kRoomW);
+            if (level) {
+                info.spec.level = *level;
+                info.authored   = true;
+            } else {
+                info.spec.shape = Shape::kHidden;
+                info.spec.group.clear();
+                info.authored = true;
+            }
+            if (const TerrainFacade* facade = terrain_layout->facade_at_source_cell(i % kRoomW, i / kRoomW)) {
+                // The facade record owns this source art as one multi-row face. Leaving the pattern
+                // synthesizer's independent upright placement active would draw the old wrong wall
+                // on top of it. The horizontal support remains, using explicitly named ground art.
+                info.spec.shape = level ? Shape::kFlat : Shape::kHidden;
+                info.spec.group.clear();
+                info.spec.floor_metatile = facade->floor_metatile;
+                info.authored            = true;
+            }
         }
         // The ROM's own answer, kept per cell for the tuning report. It never decides the drawing:
         // it is two bits and cannot tell a tree from a cliff, which is why placement is authored.
@@ -330,7 +359,7 @@ RoomMesh build_room_mesh(std::span<const std::uint8_t> room_tiles, std::span<con
                     if (tile_pixels.empty() || !have_art) {
                         lucent::error("world",
                                       "model '{}' is painted from the game's artwork and neither the "
-                                      "tile pixels nor the live tilemap were given — NOTHING is "
+                                      "tile pixels nor resolved cell art were given — NOTHING is "
                                       "drawn for it",
                                       cell.spec.model);
                         continue;
@@ -576,6 +605,32 @@ RoomMesh build_room_mesh(std::span<const std::uint8_t> room_tiles, std::span<con
         }
     }
 
+    // Authored terrain facades consume rectangular strips of the original 2D room picture and
+    // place each strip once between its real lower and upper elevations. This is the cliff-volume
+    // owner; neither per-metatile classification nor the actor mapper has another height rule.
+    if (terrain_layout != nullptr && have_art) {
+        for (const TerrainFacade& facade : terrain_layout->facades()) {
+            std::vector<CellArt> block;
+            block.reserve(static_cast<std::size_t>(facade.source_cols * facade.source_rows));
+            for (int row = 0; row < facade.source_rows; ++row) {
+                for (int col = 0; col < facade.source_cols; ++col) {
+                    const int source = (facade.source_y + row) * kRoomW + facade.source_x + col;
+                    block.push_back(art_at(source));
+                }
+            }
+            const float base[3]   = {facade.world_x0, facade.bottom, facade.world_z0};
+            const float right[3]  = {facade.world_x1 - facade.world_x0, 0.0f, facade.world_z1 - facade.world_z0};
+            const float up[3]     = {0.0f, facade.top - facade.bottom, 0.0f};
+            const float length    = std::hypot(right[0], right[2]);
+            const float normal[3] = {-right[2] / length, 0.0f, right[0] / length};
+            push_standing_art(mesh.vertices, base, right, up, normal, block.data(), facade.source_cols,
+                              facade.source_rows, kStandingShade);
+            ++standing_objects;
+            ++mesh.terrain_facades;
+            mesh.terrain_facade_source_cells += facade.source_cols * facade.source_rows;
+        }
+    }
+
     append_manual_scene_finishes(mesh, art, kStandingShade);
 
     int authored = 0;
@@ -589,7 +644,10 @@ RoomMesh build_room_mesh(std::span<const std::uint8_t> room_tiles, std::span<con
     mesh.model_faces      = model_faces;
     if (model_requests > 0) {
         if (model_drawn == model_requests) {
-            lucent::info("world", "{} hand-woven model(s) drawn, {} face(s)", model_drawn, model_faces);
+            // Connected-world streaming builds up to 25 chunks at once. A success line from this
+            // per-room primitive turns one topology refresh into dozens of normal-run messages;
+            // the connected-world owner prints the aggregate denominator after the batch.
+            lucent::debug("world", "{} hand-woven model(s) drawn, {} face(s)", model_drawn, model_faces);
         } else {
             lucent::warn("world",
                          "{} of {} hand-woven model(s) drawn ({} face(s)); the rest were named and "
@@ -601,14 +659,14 @@ RoomMesh build_room_mesh(std::span<const std::uint8_t> room_tiles, std::span<con
     // to the game's own tiles, which looks like badly drawn art rather than missing art unless it
     // is said out loud.
     if (ragged > 0) {
-        lucent::info("world",
-                     "{} standing object(s) are not a rectangle, so each was stood up as one plane "
-                     "per horizontal run rather than as a single picture",
-                     ragged);
+        lucent::debug("world",
+                      "{} standing object(s) are not a rectangle, so each was stood up as one plane "
+                      "per horizontal run rather than as a single picture",
+                      ragged);
     }
     if (mesh.unauthored_cells == 0) {
-        lucent::info("world", "room mesh: {} vertices, all {} cells authored, {} standing object(s)",
-                     mesh.vertices.size(), kRoomW * kRoomH, standing_objects);
+        lucent::debug("world", "room mesh: {} vertices, all {} cells authored, {} standing object(s)",
+                      mesh.vertices.size(), kRoomW * kRoomH, standing_objects);
     } else {
         // The denominator, always. "Some cells are unauthored" with no count says nothing, and a
         // room that is 78/80 authored must not read like one that is 2/80.
@@ -653,17 +711,19 @@ SpriteBatch build_actor_sprite_batch(std::span<const ActorSprite> actors, bool c
     std::vector<SpriteVertex> shadows;
 
     for (const ActorSprite& actor : actors) {
-        const float wx = static_cast<float>(actor.screen_x) / 16.0f;
-        const float wz = static_cast<float>(actor.screen_y + 16) / 16.0f;
-        const float wy = terrain ? terrain->walk_height_at(wx, wz) : 0.0f;
-        ++batch.characters;
+        const float guest_x = static_cast<float>(actor.screen_x) / 16.0f;
+        const float guest_z = static_cast<float>(actor.screen_y + 16) / 16.0f;
+        const TerrainPoint projected =
+            terrain ? terrain->project_guest(guest_x, guest_z) : TerrainPoint{.x = guest_x, .y = 0.0f, .z = guest_z};
+        const float wx = projected.x;
+        const float wy = projected.y;
+        const float wz = projected.z;
         ++batch.actors_resolved;
 
         if (actor.player) {
-            batch.player_found    = true;
-            batch.player_x        = wx;
-            batch.player_z        = wz;
-            batch.player_match_px = 0;
+            batch.player_found = true;
+            batch.player_x     = wx;
+            batch.player_z     = wz;
             if (actor.hide) continue;
         }
 
@@ -672,273 +732,58 @@ SpriteBatch build_actor_sprite_batch(std::span<const ActorSprite> actors, bool c
             constexpr float kShadowZ = kShadowX * 0.62f;
             const float y            = wy + 0.02f;
             const SpriteVertex q[4]  = {
-                {wx - kShadowX, y, wz - kShadowZ, 0.0f, 0.0f, 0.0f, 0.0f, -1.0f},
-                {wx + kShadowX, y, wz - kShadowZ, 1.0f, 0.0f, 0.0f, 0.0f, -1.0f},
-                {wx + kShadowX, y, wz + kShadowZ, 1.0f, 1.0f, 0.0f, 0.0f, -1.0f},
-                {wx - kShadowX, y, wz + kShadowZ, 0.0f, 1.0f, 0.0f, 0.0f, -1.0f},
+                {wx - kShadowX, y, wz - kShadowZ, 0.0f, 0.0f, 0.0f, 0.0f, -1.0f, 0.0f},
+                {wx + kShadowX, y, wz - kShadowZ, 1.0f, 0.0f, 0.0f, 0.0f, -1.0f, 0.0f},
+                {wx + kShadowX, y, wz + kShadowZ, 1.0f, 1.0f, 0.0f, 0.0f, -1.0f, 0.0f},
+                {wx - kShadowX, y, wz + kShadowZ, 0.0f, 1.0f, 0.0f, 0.0f, -1.0f, 0.0f},
             };
             for (const int corner : {0, 1, 2, 0, 2, 3}) shadows.push_back(q[corner]);
         }
 
-        const bool flip_x   = (actor.attr & 0x20) != 0;
-        const bool flip_y   = (actor.attr & 0x40) != 0;
-        const int bank      = (actor.attr & 0x08) ? 256 : 0;
-        const float palette = static_cast<float>(actor.attr & 0x07);
         const std::array<std::uint8_t, 2> tiles{actor.tile_left, actor.tile_right};
+        const std::array<std::uint8_t, 2> attrs{actor.attr_left, actor.attr_right};
         for (int piece = 0; piece < 2; ++piece) {
-            const float x_lo = static_cast<float>(piece - 1) * 0.5f;
-            const float x_hi = x_lo + 0.5f;
+            const bool flip_x   = (attrs[piece] & 0x20) != 0;
+            const bool flip_y   = (attrs[piece] & 0x40) != 0;
+            const int bank      = (attrs[piece] & 0x08) ? 256 : 0;
+            const float palette = static_cast<float>(attrs[piece] & 0x07);
+            const float x_lo    = static_cast<float>(piece - 1) * 0.5f;
+            const float x_hi    = x_lo + 0.5f;
             for (int half = 0; half < 2; ++half) {
                 const int slot = bank + (tiles[piece] & 0xFE) + (flip_y ? 1 - half : half);
-                float u0       = (slot % 16) / 16.0f + kBgHalfTexelU;
-                float u1       = u0 + 1.0f / 16.0f - 2.0f * kBgHalfTexelU;
-                float v0       = (slot / 16) / 32.0f + kBgHalfTexelV;
-                float v1       = v0 + 1.0f / 32.0f - 2.0f * kBgHalfTexelV;
+                batch.referenced_tiles.set(static_cast<std::size_t>(slot));
+                float u0 = (slot % 16) / 16.0f + kBgHalfTexelU;
+                float u1 = u0 + 1.0f / 16.0f - 2.0f * kBgHalfTexelU;
+                float v0 = (slot / 16) / 32.0f + kBgHalfTexelV;
+                float v1 = v0 + 1.0f / 32.0f - 2.0f * kBgHalfTexelV;
                 if (flip_x) std::swap(u0, u1);
                 if (flip_y) std::swap(v0, v1);
 
                 const float y_lo           = 1.0f + static_cast<float>(1 - half) * 0.5f;
                 const float y_hi           = y_lo + 0.5f;
+                const float guest_y_lo     = static_cast<float>(actor.screen_y + (half + 1) * 8);
+                const float guest_y_hi     = static_cast<float>(actor.screen_y + half * 8);
                 const SpriteVertex quad[4] = {
-                    {wx, wy, wz, u0, v1, x_lo, y_lo, palette},
-                    {wx, wy, wz, u1, v1, x_hi, y_lo, palette},
-                    {wx, wy, wz, u1, v0, x_hi, y_hi, palette},
-                    {wx, wy, wz, u0, v0, x_lo, y_hi, palette},
+                    {wx, wy, wz, u0, v1, x_lo, y_lo, palette, guest_y_lo},
+                    {wx, wy, wz, u1, v1, x_hi, y_lo, palette, guest_y_lo},
+                    {wx, wy, wz, u1, v0, x_hi, y_hi, palette, guest_y_hi},
+                    {wx, wy, wz, u0, v0, x_lo, y_hi, palette, guest_y_hi},
                 };
                 for (const int corner : {0, 1, 2, 0, 2, 3}) batch.vertices.push_back(quad[corner]);
                 ++batch.quads;
             }
         }
         lucent::debug("render",
-                      "  native actor slot {}: screen ({},{}) tiles ${:02x}/${:02x} attr ${:02x} "
+                      "  native actor slot {}: screen ({},{}) tiles ${:02x}/${:02x} attrs ${:02x}/${:02x} "
                       "at ({:.2f}, {:.2f})",
-                      actor.slot, actor.screen_x, actor.screen_y, actor.tile_left, actor.tile_right, actor.attr, wx,
-                      wz);
+                      actor.slot, actor.screen_x, actor.screen_y, actor.tile_left, actor.tile_right, actor.attr_left,
+                      actor.attr_right, wx, wz);
     }
 
     batch.vertices.insert(batch.vertices.begin(), shadows.begin(), shadows.end());
     batch.shadow_vertices = static_cast<int>(shadows.size());
     lucent::debug("render", "native actors: {} character(s), {} sprite quad(s), zero OAM inputs", batch.actors_resolved,
                   batch.quads);
-    return batch;
-}
-
-SpriteBatch build_oam_oracle_batch(std::span<const std::uint8_t> oam, bool tall, bool contact_shadows,
-                                   std::span<const CharacterLocate> characters, const RoomMesh* terrain) {
-    SpriteBatch batch;
-    if (oam.size() < 160) {
-        lucent::error("world", "OAM is {} bytes, expected 160 — no sprites built", oam.size());
-        return batch;
-    }
-    const int sprite_h = tall ? 16 : 8;
-
-    // ── which OAM entries are ONE character ─────────────────────────────────────────────────────
-    // A character is drawn from several hardware sprites side by side, and giving each its own
-    // world position pinned each 8-pixel slice to the floor independently: the slices splayed
-    // apart as the camera looked across them, because two billboards at different world positions
-    // turn toward the camera about different axes. The same object-based fix as the terrain — one
-    // object, one anchor — keeps a character one picture.
-    //
-    // Live entities own every OAM piece that can be matched to them. Touching remains the explicit
-    // fallback for unmatched sprites; it must not become the anchor for an entity-owned character,
-    // because attack/effect pieces change the OAM bounds while the actor itself has not moved.
-    struct Entry {
-        int index, x, y, owner = -1;
-    };
-    std::vector<Entry> visible;
-    for (int i = 0; i < 40; ++i) {
-        const int oy = oam[i * 4], ox = oam[i * 4 + 1];
-        if (oy == 0 || oy >= 160) continue; // parked offscreen
-        // The entity position is compared to OAM with the hardware's (+8,+16) bias removed. A
-        // 16px-tall OAM piece can be up to 24 Manhattan pixels from its owner's origin (8 across
-        // plus 16 vertically), so that is the widest defensible ownership envelope. The existing
-        // state/OAM check measured an enemy at 18px; a 16px cut-off was silently dropping it.
-        int owner = -1, best = 1000;
-        for (std::size_t e = 0; e < characters.size(); ++e) {
-            const int d = std::abs(ox - 8 - characters[e].screen_x) + std::abs(oy - 16 - characters[e].screen_y);
-            if (d < best) {
-                best  = d;
-                owner = static_cast<int>(e);
-            }
-        }
-        if (best > 24) owner = -1;
-        visible.push_back({i, ox, oy, owner});
-    }
-    batch.oam_entries_seen = static_cast<int>(visible.size());
-
-    std::vector<int> group(visible.size(), -1);
-    int group_count = static_cast<int>(characters.size());
-    for (std::size_t i = 0; i < visible.size(); ++i) {
-        if (visible[i].owner >= 0) {
-            group[i] = visible[i].owner;
-            ++batch.entity_owned_entries;
-        }
-    }
-    for (std::size_t start = 0; start < visible.size(); ++start) {
-        if (group[start] >= 0) continue;
-        const int id = group_count++;
-        std::vector<std::size_t> stack{start};
-        group[start] = id;
-        while (!stack.empty()) {
-            const Entry a = visible[stack.back()];
-            stack.pop_back();
-            for (std::size_t j = 0; j < visible.size(); ++j) {
-                if (group[j] >= 0) continue;
-                const Entry b = visible[j];
-                // Touching or overlapping, with a pixel of slack: hardware sprites of one
-                // character abut exactly, and separate characters standing next to each other are
-                // normally further apart than that.
-                if (std::abs(a.x - b.x) <= 8 && std::abs(a.y - b.y) <= sprite_h) {
-                    group[j] = id;
-                    stack.push_back(j);
-                }
-            }
-        }
-    }
-
-    int player_group = -1;
-    for (std::size_t i = 0; i < characters.size(); ++i)
-        if (characters[i].player) {
-            player_group = static_cast<int>(i);
-            break;
-        }
-
-    // Contact shadows go in their own list so every one of them is drawn before any character:
-    // they are blended, and a character already in the depth buffer would stop the blend.
-    std::vector<SpriteVertex> shadows;
-
-    for (int id = 0; id < group_count; ++id) {
-        // The character's anchor is its semantic entity position when the state view supplied one.
-        // Only an unmatched OAM group falls back to the middle/bottom of its changing bounds. Every
-        // tile is a camera-space OFFSET from this one point, so an attack can extend the picture
-        // without dragging the actor, camera or contact shadow along with it.
-        int min_x = 255, max_x = -255, max_y = -255;
-        for (std::size_t k = 0; k < visible.size(); ++k) {
-            if (group[k] != id) continue;
-            min_x = std::min(min_x, visible[k].x - 8);
-            max_x = std::max(max_x, visible[k].x);
-            max_y = std::max(max_y, visible[k].y - 16 + sprite_h);
-        }
-        const bool entity_owned = id < static_cast<int>(characters.size());
-        const float anchor_px   = entity_owned ? static_cast<float>(characters[id].screen_x) : (min_x + max_x) * 0.5f;
-        const float anchor_foot_px =
-            entity_owned ? static_cast<float>(characters[id].screen_y + sprite_h) : static_cast<float>(max_y);
-        const float wx = anchor_px / 16.0f;
-        const float wz = anchor_foot_px / 16.0f;
-        const float wy = terrain ? terrain->walk_height_at(wx, wz) : 0.0f;
-        ++batch.characters;
-
-        if (id == player_group) {
-            batch.player_found = true;
-            batch.player_x     = wx;
-            batch.player_z     = wz;
-            int best           = 1000;
-            for (std::size_t k = 0; k < visible.size(); ++k)
-                if (group[k] == id)
-                    best = std::min(best, std::abs(visible[k].x - 8 - characters[id].screen_x) +
-                                              std::abs(visible[k].y - 16 - characters[id].screen_y));
-            batch.player_match_px = best;
-            // Its shadow goes too: a shadow with nothing above it is a smudge on the floor that
-            // follows you around.
-            if (characters[id].hide) continue;
-        }
-
-        // Touching in screen space is a heuristic, and its failure mode is MERGING: two characters
-        // standing shoulder to shoulder abut exactly as one character's own sprites do, and would
-        // then share a single anchor and a single shadow. A group wider than any one character in
-        // this game says so rather than being quietly accepted, because the picture looks fine
-        // either way and only the depth sorting between them goes wrong.
-        if (max_x - min_x > 32) {
-            ++batch.suspect_groups;
-            lucent::warn("world",
-                         "character {} spans {} px of screen — wider than one character, so two "
-                         "that are touching have probably been merged into one anchor",
-                         id, max_x - min_x);
-        }
-
-        if (contact_shadows) {
-            // Sized to the character rather than fixed, so a big enemy does not get a small
-            // creature's shadow. Marked by a negative palette.
-            const float rx = std::max(0.18f, (max_x - min_x) / 16.0f * 0.32f);
-            const float rz = rx * 0.62f, y = wy + 0.02f;
-            const SpriteVertex q[4] = {{wx - rx, y, wz - rz, 0.0f, 0.0f, 0.0f, 0.0f, -1.0f},
-                                       {wx + rx, y, wz - rz, 1.0f, 0.0f, 0.0f, 0.0f, -1.0f},
-                                       {wx + rx, y, wz + rz, 1.0f, 1.0f, 0.0f, 0.0f, -1.0f},
-                                       {wx - rx, y, wz + rz, 0.0f, 1.0f, 0.0f, 0.0f, -1.0f}};
-            for (const int k : {0, 1, 2, 0, 2, 3}) shadows.push_back(q[k]);
-        }
-
-        for (std::size_t k = 0; k < visible.size(); ++k) {
-            if (group[k] != id) continue;
-            const int i             = visible[k].index;
-            const int tile          = tall ? (oam[i * 4 + 2] & 0xFE) : oam[i * 4 + 2];
-            const std::uint8_t attr = oam[i * 4 + 3];
-            const bool flip_x       = (attr & 0x20) != 0;
-            const bool flip_y       = (attr & 0x40) != 0;
-            // CGB: attribute bits 0-2 are the OBJ palette, bit 3 the VRAM bank. The atlas stacks
-            // the banks, so the bank becomes part of the slot number.
-            const float palette = static_cast<float>(attr & 0x07);
-            const int bank      = (attr & 0x08) ? 256 : 0;
-
-            // This sprite's place WITHIN the character, in world units, measured from the anchor.
-            const float off_x = (visible[k].x - 8 - anchor_px) / 16.0f;
-            const float foot  = (anchor_foot_px - (visible[k].y - 16 + sprite_h)) / 16.0f;
-
-            // An 8x16 sprite is TWO tiles, n and n+1, and they are consecutive in VRAM — which in
-            // a 16-wide atlas puts them side by side, not stacked. Spanning two atlas ROWS drew the
-            // tile 16 slots later as the sprite's lower half, which turned characters into garbage.
-            // Each half gets its own quad and its own single-tile UVs instead.
-            const int halves = tall ? 2 : 1;
-            for (int half = 0; half < halves; ++half) {
-                // Y-flip swaps which tile is on top as well as flipping within each tile.
-                const int slot = bank + tile + (flip_y ? (halves - 1 - half) : half);
-                float u0       = (slot % 16) / 16.0f + kBgHalfTexelU;
-                float u1       = u0 + 1.0f / 16.0f - 2.0f * kBgHalfTexelU;
-                float v0       = (slot / 16) / 32.0f + kBgHalfTexelV;
-                float v1       = v0 + 1.0f / 32.0f - 2.0f * kBgHalfTexelV;
-                if (flip_x) std::swap(u0, u1);
-                if (flip_y) std::swap(v0, v1);
-
-                // Bottom-up: half 0 is the sprite's TOP half, so it sits higher off the floor.
-                const float y_lo = foot + (halves - 1 - half) * 8.0f / 16.0f;
-                const float y_hi = y_lo + 8.0f / 16.0f;
-                const float x_lo = off_x, x_hi = off_x + 8.0f / 16.0f;
-
-                // Every quad of the character shares the SAME world position and differs only in
-                // its camera-space offset, so the shader turns the whole character into one
-                // camera-facing picture standing on the floor.
-                const SpriteVertex quad[4] = {
-                    {wx, wy, wz, u0, v1, x_lo, y_lo, palette},
-                    {wx, wy, wz, u1, v1, x_hi, y_lo, palette},
-                    {wx, wy, wz, u1, v0, x_hi, y_hi, palette},
-                    {wx, wy, wz, u0, v0, x_lo, y_hi, palette},
-                };
-                for (const int c : {0, 1, 2, 0, 2, 3}) batch.vertices.push_back(quad[c]);
-                ++batch.quads;
-            }
-            lucent::debug("render",
-                          "  OAM {:2}: screen ({},{}) tile ${:02x} attr ${:02x} -> character {} at "
-                          "({:.2f}, {:.2f}) offset {:+.2f}",
-                          i, visible[k].x, visible[k].y, tile, attr, id, wx, wz, off_x);
-        }
-    }
-
-    batch.vertices.insert(batch.vertices.begin(), shadows.begin(), shadows.end());
-    batch.shadow_vertices = static_cast<int>(shadows.size());
-
-    if (batch.oam_entries_seen == 0) {
-        lucent::debug("render", "no visible OAM entries — the scene will have NO characters in it");
-    } else {
-        lucent::debug("render", "sprites: {} quads from {} visible OAM entries, grouped into {} character(s)",
-                      batch.quads, batch.oam_entries_seen, batch.characters);
-        if (player_group >= 0) {
-            if (batch.player_found)
-                lucent::debug("render", "  player is the character at ({:.2f}, {:.2f}), matched {} px{}",
-                              batch.player_x, batch.player_z, batch.player_match_px,
-                              characters[player_group].hide ? ", hidden for first person" : "");
-            else lucent::debug("render", "  the player was asked for and not found among them");
-        }
-    }
     return batch;
 }
 

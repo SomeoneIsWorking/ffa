@@ -15,11 +15,18 @@ The shipping HD-2D actor path preserves semantic object ownership without readin
 
 ## Evidence
 
-NativeActorState observes setMetaspriteForObject before shadow OAM emission and build_actor_sprite_batch emits exactly one billboard per object. The 2936-step enhanced crossing replay compared 5/5 observed actors against object-owned hardware pairs with 0 differences (3 newest, 2 one-call hardware lag); active attack frame 55 compared 3/3 with 0 differences; world_tests fixes the two-touching-actor case at 2 actors and 8 quads.
+NativeActorState observes setMetaspriteForObject before shadow OAM emission, stages the semantic
+writes, and commits them at the shared post-VBlank `$0074` boundary. `build_actor_sprite_batch`
+emits exactly one billboard per object. The 2936-step enhanced crossing replay compared 5/5 exact
+presented actors with 0 differences; active attack frame 55 compared 3/3 with 0 differences;
+world_tests fixes the two-touching-actor case at 2 actors and 8 quads and retains a stable semantic
+player anchor when attack fragments extend the picture.
 
 ## What would falsify it
 
-Any shipping build_live_scene call reads machine.oam or build_actor_sprite_batch merges two ActorSprite inputs; or --check-native-actors reports a difference outside its explicitly counted one-call hardware latch.
+Any shipping `build_live_scene` call reads OAM, `build_actor_sprite_batch` merges two ActorSprite
+inputs, the native commit differs from hardware presentation, or attack artwork changes the player
+anchor.
 
 ## Re-confirmed 2026-08-22
 

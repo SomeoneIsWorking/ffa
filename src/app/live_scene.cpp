@@ -1,12 +1,16 @@
 #include "app/live_scene.h"
 
+#include <array>
+#include <cstddef>
+#include <format>
 #include <utility>
 
 #include "app/connected_world.h"
 #include "app/live_geometry_cache.h"
-#include "app/live_palette.h"
-#include "app/live_tile_atlas.h"
 #include "app/native_actors.h"
+#include "app/native_background.h"
+#include "app/native_obj_atlas.h"
+#include "app/native_obj_palette.h"
 #include "app/rom_room_scene.h"
 #include "gb/machine.h"
 #include "lucent/log.h"
@@ -15,44 +19,22 @@
 namespace ffa::app {
 namespace {
 
-std::vector<world::CellArt> read_live_cell_art(const gb::Machine& machine, bool cgb) {
-    const auto vram         = machine.vram();
-    const std::uint8_t scx  = machine.peek(0xFF43);
-    const std::uint8_t scy  = machine.peek(0xFF42);
-    const bool tile_aligned = (scx % 8) == 0 && (scy % 8) == 0;
-    if (!tile_aligned) {
-        lucent::warn("render",
-                     "BG scroll (SCX={}, SCY={}) is not tile-aligned, so a room cell straddles two "
-                     "tilemap entries and no art can be taken per cell — the diorama renders "
-                     "untextured. This is a mid-scroll frame, not a fixed room.",
-                     scx, scy);
-        return {};
-    }
-    if (vram.size() < 0x2000) {
-        lucent::warn("render", "VRAM is {} bytes, too small to read a tilemap from", vram.size());
-        return {};
-    }
+constexpr std::size_t kBackgroundGraphicsTileMappingOffset = 0x1070; // WRAM bank 1, $d070
+static_assert(kNativeObjRasterTransitionCapacity == render::kSpriteRasterTransitionCapacity);
 
-    const std::uint8_t lcdc = machine.peek(0xFF40);
-    const std::size_t map   = (lcdc & 0x08) ? 0x1C00 : 0x1800;
-    const int tx0 = scx / 8, ty0 = scy / 8;
-    std::vector<world::CellArt> art(world::kRoomW * world::kRoomH);
-    for (int cy = 0; cy < world::kRoomH; ++cy) {
-        for (int cx = 0; cx < world::kRoomW; ++cx) {
-            world::CellArt& cell = art[cy * world::kRoomW + cx];
-            for (int q = 0; q < 4; ++q) {
-                const int tx             = (tx0 + cx * 2 + (q % 2)) & 31;
-                const int ty             = (ty0 + cy * 2 + q / 2) & 31;
-                const std::size_t offset = map + static_cast<std::size_t>(ty) * 32 + tx;
-                const std::uint8_t attr  = cgb ? vram[0x2000 + offset] : 0;
-                cell.sub[q].tile    = static_cast<std::uint16_t>(vram[offset] + ((cgb && (attr & 0x08)) ? 256 : 0));
-                cell.sub[q].palette = static_cast<std::uint8_t>(attr & 0x07);
-                cell.sub[q].flip_x  = (attr & 0x20) != 0;
-                cell.sub[q].flip_y  = (attr & 0x40) != 0;
-            }
-        }
+std::array<NativeBackgroundAnimatedTile, 8> presented_two_frame_tiles(const gb::Machine& machine,
+                                                                      const NativeObjAtlas& atlas) {
+    std::array<NativeBackgroundAnimatedTile, 8> tiles{};
+    const auto wram = machine.wram();
+    if (wram.size() < kBackgroundGraphicsTileMappingOffset + tiles.size()) return tiles;
+
+    for (std::size_t logical_tile = 0; logical_tile < tiles.size(); ++logical_tile) {
+        const auto physical_tile  = wram[kBackgroundGraphicsTileMappingOffset + logical_tile];
+        const auto& presented     = atlas.tile(0, physical_tile);
+        tiles[logical_tile].raw   = presented.raw;
+        tiles[logical_tile].valid = presented.valid;
     }
-    return art;
+    return tiles;
 }
 
 } // namespace
@@ -60,21 +42,54 @@ std::vector<world::CellArt> read_live_cell_art(const gb::Machine& machine, bool 
 LiveScene build_live_scene(const gb::Machine& machine, const game::Snapshot& snap, const world::RomData& world_rom,
                            const world::RoomSceneLibrary& rooms, const world::VoxLibrary& models,
                            std::span<const std::uint8_t> dx_image, NativeActorState& actor_state,
+                           const NativeObjAtlas& obj_atlas, NativeObjPaletteState& obj_palette,
                            const render::Look& look, bool hide_player, bool dx_colours,
                            LiveGeometryCache* geometry_cache) {
     LiveScene scene;
     scene.room = snap.room;
 
-    auto palettes         = build_live_palette(machine, dx_colours);
-    scene.palette_rgb     = std::move(palettes.background);
-    scene.obj_palette_rgb = std::move(palettes.objects);
-    scene.art             = read_live_cell_art(machine, palettes.cgb_hardware);
-    auto atlases          = build_live_tile_atlases(machine);
-    scene.tile_atlas      = std::move(atlases.background);
-    scene.atlas           = std::move(atlases.objects);
+    // SameBoy's power-on WRAM is intentionally unspecified. Before the ROM has loaded its first
+    // map, the room bytes can name arbitrary maps and coordinates for many frames; they are not a
+    // rejected room and must not become one error per presentation step. Once the ROM publishes a
+    // coordinate inside its decoded map tables, the exact native reconstruction below owns every
+    // further acceptance or refusal.
+    if (!room_is_in_map(world_rom, snap.room.map, snap.room.x, snap.room.y)) return scene;
 
-    scene.mesh = geometry_cache ? geometry_cache->find(scene.room, scene.art, scene.tile_atlas, scene.palette_rgb,
-                                                       look.ambient_occlusion)
+    NativeBackground background;
+    std::string native_error;
+    const auto two_frame_tiles = presented_two_frame_tiles(machine, obj_atlas);
+    if (!build_native_background(world_rom, snap.room, dx_image, machine.wram(), two_frame_tiles, dx_colours,
+                                 background, native_error)) {
+        lucent::error("render", "native background rejected the active room: {}", native_error);
+        return scene;
+    }
+    scene.palette_rgb = std::move(background.palette_rgb);
+    scene.art         = std::move(background.art);
+    scene.tile_atlas  = std::move(background.tile_atlas);
+    const auto pixels = obj_atlas.decoded_pixels();
+    scene.atlas.assign(pixels.begin(), pixels.end());
+    scene.atlas_revision = obj_atlas.revision();
+    NativeObjPalette object_palette;
+    const NativeObjStaticPaletteStatus palette_status =
+        obj_palette.resolve_presentable(machine.wram(), object_palette, native_error);
+    if (palette_status != NativeObjStaticPaletteStatus::kReady) {
+        if (palette_status == NativeObjStaticPaletteStatus::kUnavailableFirst)
+            lucent::error("render", "native OBJ palette rejected the active state: {}", native_error);
+        return scene;
+    }
+    scene.obj_palette_rgb.static_rgb       = object_palette.rgb;
+    scene.obj_palette_rgb.leading_rgb      = object_palette.raster.leading_rgb;
+    scene.obj_palette_rgb.transition_count = object_palette.raster.transition_count;
+    scene.obj_palette_rgb.raster_active    = object_palette.raster.active;
+    for (std::size_t transition = 0; transition < object_palette.raster.transitions.size(); ++transition) {
+        scene.obj_palette_rgb.transitions[transition].first_scanline =
+            object_palette.raster.transitions[transition].first_scanline;
+        scene.obj_palette_rgb.transitions[transition].last_scanline =
+            object_palette.raster.transitions[transition].last_scanline;
+        scene.obj_palette_rgb.transitions[transition].rgb = object_palette.raster.transitions[transition].rgb;
+    }
+
+    scene.mesh = geometry_cache ? geometry_cache->find(scene.room, scene.art, scene.palette_rgb, look.ambient_occlusion)
                                 : nullptr;
     scene.geometry_changed = !scene.mesh;
     if (!scene.mesh) {
@@ -87,10 +102,10 @@ LiveScene build_live_scene(const gb::Machine& machine, const game::Snapshot& sna
         }
         scene.mesh = std::make_shared<world::RoomMesh>(world::build_room_mesh(
             snap.room.tiles, world_rom.metatiles(snap.room.map), scene.art, nullptr, snap.room.map, scene.tile_atlas,
-            look.ambient_occlusion, models.empty() ? nullptr : &models, scene.palette_rgb, room_scene));
+            look.ambient_occlusion, models.empty() ? nullptr : &models, scene.palette_rgb, room_scene,
+            rooms.terrain(snap.room.map, snap.room.x, snap.room.y)));
         if (geometry_cache) {
-            geometry_cache->store(scene.mesh, scene.room, scene.art, scene.tile_atlas, scene.palette_rgb,
-                                  look.ambient_occlusion);
+            geometry_cache->store(scene.mesh, scene.room, scene.art, scene.palette_rgb, look.ambient_occlusion);
         }
     }
 
@@ -100,6 +115,19 @@ LiveScene build_live_scene(const gb::Machine& machine, const game::Snapshot& sna
     if (native.unresolved != 0) {
         lucent::error("render", "native actor renderer resolved {} of {} on-screen object(s); {} are MISSING",
                       native.actors.size(), native.requested, native.unresolved);
+    }
+    std::string missing_tiles;
+    for (int slot = 0; slot < kNativeObjTiles; ++slot) {
+        if (!scene.sprites.referenced_tiles.test(static_cast<std::size_t>(slot))) continue;
+        if (obj_atlas.renderable(slot / 256, static_cast<std::uint8_t>(slot))) continue;
+        if (!missing_tiles.empty()) missing_tiles += " ";
+        missing_tiles += std::format("${:03x}", slot);
+    }
+    if (!missing_tiles.empty() || !obj_atlas.healthy()) {
+        lucent::error("render", "native OBJ atlas lacks actor tile provenance: {}{}", missing_tiles,
+                      obj_atlas.healthy() ? "" : std::format(" ({})", obj_atlas.last_error()));
+        scene.sprites.vertices.clear();
+        scene.sprites.quads = 0;
     }
 
     const bool in_world  = room_is_in_map(world_rom, snap.room.map, snap.room.x, snap.room.y);

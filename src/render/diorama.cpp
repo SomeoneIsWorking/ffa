@@ -15,6 +15,7 @@
 #include "post_vert.h"
 #include "render/lighting.h"
 #include "render/projection.h"
+#include "render/terrain_texture_upload.h"
 #include "sprite_frag.h"
 #include "sprite_vert.h"
 
@@ -86,8 +87,7 @@ Diorama::~Diorama() {
         if (chunk.vertices) SDL_ReleaseGPUBuffer(device_, chunk.vertices);
         if (chunk.atlas) SDL_ReleaseGPUTexture(device_, chunk.atlas);
     }
-    if (sprite_buffer_) SDL_ReleaseGPUBuffer(device_, sprite_buffer_);
-    if (sprite_atlas_) SDL_ReleaseGPUTexture(device_, sprite_atlas_);
+    sprite_gpu_.reset();
     if (sampler_) SDL_ReleaseGPUSampler(device_, sampler_);
     if (sampler_linear_) SDL_ReleaseGPUSampler(device_, sampler_linear_);
     if (sprite_pipeline_) SDL_ReleaseGPUGraphicsPipeline(device_, sprite_pipeline_);
@@ -117,6 +117,7 @@ bool Diorama::init(SDL_Window* window, int width, int height, std::string& error
         error = std::format("SDL_CreateGPUDevice failed: {}", SDL_GetError());
         return false;
     }
+    sprite_gpu_.init(device_);
     lucent::info("render", "GPU device: {}", SDL_GetGPUDeviceDriver(device_));
 
     if (window_ && !SDL_ClaimWindowForGPUDevice(device_, window_)) {
@@ -249,11 +250,12 @@ bool Diorama::create_sprite_pipeline(std::string& error) {
     vb.slot       = 0;
     vb.pitch      = sizeof(world::SpriteVertex);
     vb.input_rate = SDL_GPU_VERTEXINPUTRATE_VERTEX;
-    SDL_GPUVertexAttribute attrs[4]{};
+    SDL_GPUVertexAttribute attrs[5]{};
     attrs[0] = {0, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT3, 0};
     attrs[1] = {1, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT2, sizeof(float) * 3};
     attrs[2] = {2, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT2, sizeof(float) * 5};
     attrs[3] = {3, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT, sizeof(float) * 7};
+    attrs[4] = {4, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT, sizeof(float) * 8};
 
     SDL_GPUColorTargetDescription colour{};
     colour.format = SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM;
@@ -275,7 +277,7 @@ bool Diorama::create_sprite_pipeline(std::string& error) {
     pi.vertex_input_state.vertex_buffer_descriptions = &vb;
     pi.vertex_input_state.num_vertex_buffers         = 1;
     pi.vertex_input_state.vertex_attributes          = attrs;
-    pi.vertex_input_state.num_vertex_attributes      = 4;
+    pi.vertex_input_state.num_vertex_attributes      = 5;
     pi.rasterizer_state.cull_mode                    = SDL_GPU_CULLMODE_NONE;
     pi.depth_stencil_state.enable_depth_test         = true;
     pi.depth_stencil_state.enable_depth_write        = true;
@@ -417,76 +419,14 @@ void Diorama::set_model_vertices(std::span<const world::ModelVertex> vertices) {
 void Diorama::set_models(const world::RoomMesh& mesh) { set_model_vertices(mesh.model_vertices); }
 
 void Diorama::set_sprites(const world::SpriteBatch& batch, std::span<const std::uint8_t> index_atlas,
-                          std::span<const float> obj_palette_rgb) {
+                          std::uint64_t atlas_revision, const SpritePalettePresentation& palette) {
     if (lost_) return;
-    sprite_vertex_count_ = 0;
-    if (obj_palette_rgb.size() >= 32 * 3) {
-        for (int i = 0; i < 32; ++i) {
-            obj_palette_[i * 4 + 0] = obj_palette_rgb[i * 3 + 0];
-            obj_palette_[i * 4 + 1] = obj_palette_rgb[i * 3 + 1];
-            obj_palette_[i * 4 + 2] = obj_palette_rgb[i * 3 + 2];
-            obj_palette_[i * 4 + 3] = 1.0f;
-        }
+    const SpriteGpuCache::UploadResult result = sprite_gpu_.set(batch.vertices, index_atlas, atlas_revision, palette);
+    if (result == SpriteGpuCache::UploadResult::kAcquireFailure) {
+        latch_device_lost("set_sprites upload");
+    } else if (result == SpriteGpuCache::UploadResult::kSubmitFailure) {
+        latch_device_lost("set_sprites upload");
     }
-    if (batch.vertices.empty()) return;
-    if (index_atlas.size() < static_cast<std::size_t>(kBgAtlasW) * kBgAtlasH) {
-        lucent::error("render", "sprite atlas is {} pixels, expected {} — characters not drawn", index_atlas.size(),
-                      kBgAtlasW * kBgAtlasH);
-        return;
-    }
-
-    if (!sprite_atlas_) {
-        SDL_GPUTextureCreateInfo ci{};
-        ci.type                 = SDL_GPU_TEXTURETYPE_2D;
-        ci.format               = SDL_GPU_TEXTUREFORMAT_R8_UNORM;
-        ci.usage                = SDL_GPU_TEXTUREUSAGE_SAMPLER;
-        ci.width                = kBgAtlasW;
-        ci.height               = kBgAtlasH;
-        ci.layer_count_or_depth = 1;
-        ci.num_levels           = 1;
-        sprite_atlas_           = SDL_CreateGPUTexture(device_, &ci);
-    }
-
-    const Uint32 vbytes = static_cast<Uint32>(batch.vertices.size() * sizeof(world::SpriteVertex));
-    const Uint32 tbytes = kBgAtlasW * kBgAtlasH;
-    if (sprite_buffer_) SDL_ReleaseGPUBuffer(device_, sprite_buffer_);
-    SDL_GPUBufferCreateInfo bi{};
-    bi.usage       = SDL_GPU_BUFFERUSAGE_VERTEX;
-    bi.size        = vbytes;
-    sprite_buffer_ = SDL_CreateGPUBuffer(device_, &bi);
-
-    SDL_GPUTransferBufferCreateInfo ti{};
-    ti.usage                        = SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD;
-    ti.size                         = vbytes + tbytes;
-    SDL_GPUTransferBuffer* transfer = SDL_CreateGPUTransferBuffer(device_, &ti);
-    auto* dst                       = static_cast<std::uint8_t*>(SDL_MapGPUTransferBuffer(device_, transfer, false));
-    std::memcpy(dst, batch.vertices.data(), vbytes);
-    std::memcpy(dst + vbytes, index_atlas.data(), tbytes);
-    SDL_UnmapGPUTransferBuffer(device_, transfer);
-
-    SDL_GPUCommandBuffer* cmd = acquire("set_sprites upload");
-    if (!cmd) {
-        SDL_ReleaseGPUTransferBuffer(device_, transfer);
-        return;
-    }
-    SDL_GPUCopyPass* copy = SDL_BeginGPUCopyPass(cmd);
-    SDL_GPUTransferBufferLocation src{transfer, 0};
-    SDL_GPUBufferRegion region{sprite_buffer_, 0, vbytes};
-    SDL_UploadToGPUBuffer(copy, &src, &region, false);
-    SDL_GPUTextureTransferInfo tsrc{};
-    tsrc.transfer_buffer = transfer;
-    tsrc.offset          = vbytes;
-    SDL_GPUTextureRegion treg{};
-    treg.texture = sprite_atlas_;
-    treg.w       = kBgAtlasW;
-    treg.h       = kBgAtlasH;
-    treg.d       = 1;
-    SDL_UploadToGPUTexture(copy, &tsrc, &treg, false);
-    SDL_EndGPUCopyPass(copy);
-    submit(cmd, "set_sprites upload");
-    SDL_ReleaseGPUTransferBuffer(device_, transfer);
-
-    sprite_vertex_count_ = static_cast<Uint32>(batch.vertices.size());
 }
 
 void Diorama::set_mesh(const world::RoomMesh& mesh, std::span<const std::uint8_t> index_atlas,
@@ -527,17 +467,10 @@ void Diorama::set_world(std::span<const WorldChunk> chunks) {
         }
 
         TerrainGpu gpu;
-        if (source.palette_rgb.size() >= 32 * 3) {
-            for (int i = 0; i < 32; ++i) {
-                gpu.palette[static_cast<std::size_t>(i) * 4 + 0] =
-                    source.palette_rgb[static_cast<std::size_t>(i) * 3 + 0];
-                gpu.palette[static_cast<std::size_t>(i) * 4 + 1] =
-                    source.palette_rgb[static_cast<std::size_t>(i) * 3 + 1];
-                gpu.palette[static_cast<std::size_t>(i) * 4 + 2] =
-                    source.palette_rgb[static_cast<std::size_t>(i) * 3 + 2];
-                gpu.palette[static_cast<std::size_t>(i) * 4 + 3] = 1.0f;
-            }
-        }
+        resolve_terrain_palette(gpu.palette, source.palette_rgb);
+        gpu.origin_x = source.origin_x;
+        gpu.origin_z = source.origin_z;
+        gpu.atlas_pixels.assign(source.tile_atlas.begin(), source.tile_atlas.end());
 
         SDL_GPUTextureCreateInfo texture_info{};
         texture_info.type                 = SDL_GPU_TEXTURETYPE_2D;
@@ -724,7 +657,7 @@ bool Diorama::render(const Camera& camera, const Look& look, const Grade& grade,
         SDL_DrawGPUPrimitives(pass, model_vertex_count_, 1, 0, 0);
     }
 
-    if (sprite_vertex_count_ > 0 && sprite_atlas_) {
+    if (sprite_gpu_.vertex_count() > 0 && sprite_gpu_.atlas()) {
         SpriteUniforms su{};
         std::memcpy(su.view_proj, u.view_proj, sizeof(su.view_proj));
         su.camera_right[0] = right[0];
@@ -734,15 +667,14 @@ bool Diorama::render(const Camera& camera, const Look& look, const Grade& grade,
         su.camera_up[1]    = basis.up[1];
         su.camera_up[2]    = basis.up[2];
         SDL_BindGPUGraphicsPipeline(pass, sprite_pipeline_);
-        SDL_GPUBufferBinding sb{sprite_buffer_, 0};
+        SDL_GPUBufferBinding sb{sprite_gpu_.vertex_buffer(), 0};
         SDL_BindGPUVertexBuffers(pass, 0, &sb, 1);
-        SDL_GPUTextureSamplerBinding tsb{sprite_atlas_, sampler_};
+        SDL_GPUTextureSamplerBinding tsb{sprite_gpu_.atlas(), sampler_};
         SDL_BindGPUFragmentSamplers(pass, 0, &tsb, 1);
-        PaletteBlock ob{};
-        std::memcpy(ob.colour, obj_palette_, sizeof(ob.colour));
-        SDL_PushGPUFragmentUniformData(cmd, 0, &ob, sizeof(ob));
+        const SpritePaletteUniform& palette = sprite_gpu_.palette();
+        SDL_PushGPUFragmentUniformData(cmd, 0, &palette, sizeof(palette));
         SDL_PushGPUVertexUniformData(cmd, 0, &su, sizeof(su));
-        SDL_DrawGPUPrimitives(pass, sprite_vertex_count_, 1, 0, 0);
+        SDL_DrawGPUPrimitives(pass, sprite_gpu_.vertex_count(), 1, 0, 0);
     }
     SDL_EndGPURenderPass(pass);
 

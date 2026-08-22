@@ -125,8 +125,8 @@ struct ShapeSpec {
     //
     // A cell drawn as an object still needs ground beneath it, and its OWN picture is a picture of
     // the object — so a woven pot ends up standing on a painted pot. Naming the room's floor tile
-    // instead invents nothing: the artwork used is that metatile's own, taken from the live tilemap
-    // where the room actually uses it. The same explicit replacement on a flat cell is useful for
+    // instead invents nothing: the artwork used is that metatile's own, taken from the room's
+    // semantically reconstructed cell art. The same explicit replacement on a flat cell is useful for
     // room art that bakes in an object's old top-down shadow. If the room contains no such cell, the
     // miss is reported and the cell falls back to its own picture rather than to a guess.
     int floor_metatile = -1;

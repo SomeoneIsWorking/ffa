@@ -16,6 +16,7 @@
 #include "render/camera_view.h"
 #include "render/gpu_readback.h"
 #include "render/shadow_map.h"
+#include "render/sprite_gpu_cache.h"
 #include "world/diorama_mesh.h"
 
 struct SDL_GPUCommandBuffer;
@@ -28,11 +29,11 @@ struct SDL_Window;
 
 namespace ffa::render {
 
-// The tile atlases hold BOTH VRAM banks — 256 tiles each, bank 1 stacked under bank 0 — because on a
-// CGB the tilemap's attribute byte picks the bank per tile, and reading only bank 0 draws the wrong
-// artwork wherever the game used bank 1. 16 tiles across, 32 down: 256 slots per bank.
-inline constexpr int kBgAtlasW = 128;
-inline constexpr int kBgAtlasH = 256;
+// The GPU atlas contract has 512 slots: 16 tiles across and 32 down. Native room backgrounds use
+// the executed image's proved bank-0 artwork and leave the lower half empty; native OBJ provenance
+// can address both 256-slot banks. The dimensions are a renderer contract, not a guest-VRAM input.
+inline constexpr int kBgAtlasW = SpriteGpuCache::kAtlasWidth;
+inline constexpr int kBgAtlasH = SpriteGpuCache::kAtlasHeight;
 
 // Everything the renderer adds on top of the game's own pixels, as named scalars so a frame can be
 // reproduced and each one tuned on its own. These are the restrained shipping defaults; `--fx none`
@@ -75,6 +76,8 @@ struct WorldChunk {
 class Diorama {
   public:
     using ReadbackMode = GpuReadback::Mode;
+
+    using SpriteUploadStats = SpriteGpuCache::Stats;
 
     ~Diorama();
 
@@ -121,13 +124,19 @@ class Diorama {
     // system. Origins are applied during upload, leaving the authored room meshes reusable.
     void set_world(std::span<const WorldChunk> chunks);
 
-    // Characters. `index_atlas` is a 128x256 R8 image of the guest's OBJ tiles across both VRAM
-    // banks, storing a colour INDEX 0-3 per pixel; `obj_palette_rgb` is 32 GBC-corrected RGB
-    // triples (8 OBJ palettes x 4). Index 0 is transparent, as on the hardware.
-    // Uploads the hand-designed artwork atlas and the quads that use it. An empty atlas or an
+    // Updates only one already-streamed room's animated pixels and palette. Meshes, neighboring
+    // chunks, model buffers, and shadow geometry keep their immutable lifetime.
+    void update_world_chunk_visuals(float origin_x, float origin_z, std::span<const std::uint8_t> index_atlas,
+                                    std::span<const float> palette_rgb);
 
+    // Characters. `index_atlas` is a 128x256 R8 image of the native OBJ tiles across both banks,
+    // storing a colour INDEX 0-3 per pixel. The palette presentation includes the original LCD's
+    // ordered scanline transitions; `atlas_revision` changes exactly when the pixels change, so
+    // stable animation frames update only the vertex stream. Index 0 is transparent, as on hardware.
     void set_sprites(const world::SpriteBatch& batch, std::span<const std::uint8_t> index_atlas,
-                     std::span<const float> obj_palette_rgb);
+                     std::uint64_t atlas_revision, const SpritePalettePresentation& palette);
+
+    const SpriteUploadStats& sprite_upload_stats() const { return sprite_gpu_.stats(); }
 
     // Hand-woven voxel models. An empty stream leaves the pass switched off rather than drawing
     // nothing through it.
@@ -150,6 +159,9 @@ class Diorama {
         SDL_GPUBuffer* vertices = nullptr;
         SDL_GPUTexture* atlas   = nullptr;
         std::array<float, 32 * 4> palette{};
+        std::vector<std::uint8_t> atlas_pixels;
+        float origin_x             = 0.0f;
+        float origin_z             = 0.0f;
         std::uint32_t vertex_count = 0;
     };
 
@@ -172,12 +184,9 @@ class Diorama {
     SDL_Window* window_                       = nullptr;
     SDL_GPUGraphicsPipeline* pipeline_        = nullptr;
     SDL_GPUGraphicsPipeline* sprite_pipeline_ = nullptr;
-    SDL_GPUBuffer* sprite_buffer_             = nullptr;
-    SDL_GPUTexture* sprite_atlas_             = nullptr;
-    float obj_palette_[32 * 4]{};
-    SDL_GPUSampler* sampler_           = nullptr;
-    SDL_GPUSampler* sampler_linear_    = nullptr; // for the post pass, which must interpolate
-    std::uint32_t sprite_vertex_count_ = 0;
+    SpriteGpuCache sprite_gpu_;
+    SDL_GPUSampler* sampler_        = nullptr;
+    SDL_GPUSampler* sampler_linear_ = nullptr; // for the post pass, which must interpolate
     // Hand-designed artwork: a full-colour RGBA atlas and its own pass. Separate from the tile
     // atlas because that one holds colour INDICES for the game's palettes, and the whole point of
     // authored artwork is that it carries its own colour.

@@ -7,6 +7,8 @@
 *.bps
 *.sav
 *.srm
+*.state
+*.ffa-native
 .env
 
 # Private cache generated from the user's ROM on first boot.

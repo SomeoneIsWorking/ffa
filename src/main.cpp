@@ -29,10 +29,9 @@
 #include "app/gameplay_runtime.h"
 #include "app/input_log.h"
 #include "app/live_geometry_cache.h"
-#include "app/live_palette.h"
 #include "app/live_scene.h"
-#include "app/live_tile_atlas.h"
-#include "app/native_actors.h"
+#include "app/native_renderer_checkpoint.h"
+#include "app/native_renderer_state.h"
 #include "app/rom_room_scene.h"
 #include "app/scene_assets.h"
 #include "app/window.h"
@@ -1078,7 +1077,11 @@ int main(int argc, char** argv) {
         lucent::error("gb", "{}", err);
         return 1;
     }
-    if (!opts.load_state.empty() && !machine.load_state(opts.load_state, err)) {
+    // A native-rendered run restores the guest and its presentation history as one checkpoint
+    // after the semantic owners are bound below. Loading SameBoy here would put the guest on the
+    // requested timeline while leaving actors, tile provenance, and palette history at power-on.
+    const bool needs_native_renderer = !opts.headless || !opts.diorama.empty() || opts.tune || opts.check_native_actors;
+    if (!opts.load_state.empty() && !needs_native_renderer && !machine.load_state(opts.load_state, err)) {
         lucent::error("gb", "{}", err);
         return 1;
     }
@@ -1217,20 +1220,20 @@ int main(int argc, char** argv) {
     // The HD-2D actor path observes the semantic metasprite call, before the ROM emits shadow OAM.
     // Install it before requested frames run so a one-frame headless reproduction has the complete
     // call history. Reference-picture-only headless tools pay no hook cost.
-    const bool needs_native_actors = !opts.headless || !opts.diorama.empty() || opts.tune || opts.check_native_actors;
-    ffa::app::NativeActorState native_actors;
-    ffa::game::StateView native_actor_view;
-    if (needs_native_actors) {
-        if (!have_syms || !native_actor_view.bind(syms, err)) {
-            lucent::error("render", "native actors need the semantic state view: {}", err);
-            return 1;
-        }
+    ffa::app::NativeRendererState native_renderer;
+    std::unique_ptr<ffa::app::NativeRendererCheckpoint> native_checkpoint;
+    if (needs_native_renderer) {
         const auto& executed_image = opts.use_dx ? roms.dx->data : roms.base.data;
-        if (!native_actors.bind(machine, syms, executed_image, opts.use_dx, err)) {
+        if (!have_syms || !native_renderer.bind(machine, syms, executed_image, opts.use_dx, err)) {
             lucent::error("render", "{}", err);
             return 1;
         }
-        native_actors.seed(native_actor_view.sample(machine), machine.wram());
+        native_checkpoint =
+            std::make_unique<ffa::app::NativeRendererCheckpoint>(machine, native_renderer, executed_image);
+        if (!opts.load_state.empty() && !native_checkpoint->load(opts.load_state, err)) {
+            lucent::error("render", "{}", err);
+            return 1;
+        }
     }
 
     // --stop-on-map's denominator. "Never got there" is the answer this flag will give most often,
@@ -1524,12 +1527,7 @@ int main(int argc, char** argv) {
             stop_on_map_failed = true;
         }
 
-        if (opts.check_native_actors) {
-            const auto actor_snapshot = native_actor_view.sample(machine);
-            const auto oracle =
-                native_actors.compare_with_oam(actor_snapshot, machine.wram(), machine.oam(), machine.peek(0xC0AC));
-            native_actor_check_failed = !oracle.passed();
-        }
+        if (opts.check_native_actors) { native_actor_check_failed = !native_renderer.run_diagnostic().passed(); }
 
         if (opts.dump_state) {
             if (!have_syms) {
@@ -1569,7 +1567,9 @@ int main(int argc, char** argv) {
                      "the map that was asked for",
                      opts.save_state.string());
     } else if (opts.headless && !opts.save_state.empty()) {
-        if (!machine.save_state(opts.save_state, err)) {
+        const bool saved = native_checkpoint ? native_checkpoint->save(opts.save_state, err)
+                                             : machine.save_state(opts.save_state, err);
+        if (!saved) {
             lucent::error("gb", "{}", err);
             return 1;
         }
@@ -1643,10 +1643,12 @@ int main(int argc, char** argv) {
                                        "tables are in the DX image and the base ROM has none.");
             }
         } else {
-            scene = ffa::app::build_live_scene(
-                machine, snap, world_rom, rooms, models,
-                opts.use_dx && roms.dx ? std::span<const std::uint8_t>(roms.dx->data) : std::span<const std::uint8_t>{},
-                native_actors, opts.look, opts.camera_mode == ffa::render::CameraMode::kFirst);
+            scene = ffa::app::build_live_scene(machine, snap, world_rom, rooms, models,
+                                               opts.use_dx && roms.dx ? std::span<const std::uint8_t>(roms.dx->data)
+                                                                      : std::span<const std::uint8_t>(roms.base.data),
+                                               native_renderer.actor_state(), native_renderer.atlas(),
+                                               native_renderer.palette_state(), opts.look,
+                                               opts.camera_mode == ffa::render::CameraMode::kFirst);
         }
         // --rom-room draws a room the machine has never been in, so the machine's own room is not
         // the subject and nothing downstream may name or classify the scene from it. This cost a
@@ -1671,7 +1673,7 @@ int main(int argc, char** argv) {
             return 1;
         }
         diorama.set_world(scene.world);
-        diorama.set_sprites(scene.sprites, scene.atlas, scene.obj_palette_rgb);
+        diorama.set_sprites(scene.sprites, scene.atlas, scene.atlas_revision, scene.obj_palette_rgb);
         // dt 0: a single frame has no previous pose to move from, so the rig snaps rather than
         // handing back something between two poses that were never both real.
         const ffa::render::Camera cam = rig.solve(scene.rig, 0.0f);
@@ -1885,10 +1887,16 @@ int main(int argc, char** argv) {
                     default: break;
                     }
                 });
-                win.set_state_loaded_hook([&] {
-                    native_actors.seed(live_view.sample(machine), machine.wram());
-                    geometry_cache.clear();
-                });
+                if (native_checkpoint) {
+                    win.set_state_hooks(
+                        [&](const fs::path& path, std::string& checkpoint_error) {
+                            return native_checkpoint->save(path, checkpoint_error);
+                        },
+                        [&](const fs::path& path, std::string& checkpoint_error) {
+                            return native_checkpoint->load(path, checkpoint_error);
+                        });
+                }
+                win.set_state_loaded_hook([&] { geometry_cache.clear(); });
                 win.set_alt_view([&](int& w, int& h) -> std::span<const std::uint32_t> {
                     // The device-loss check comes FIRST and touches no GPU call. Everything below
                     // uploads and submits, and after a fault every one of those is a submit into a
@@ -1929,12 +1937,16 @@ int main(int argc, char** argv) {
                     const ffa::app::LiveScene scene = ffa::app::build_live_scene(
                         machine, snap, world_rom, rooms, models,
                         opts.use_dx && roms.dx ? std::span<const std::uint8_t>(roms.dx->data)
-                                               : std::span<const std::uint8_t>{},
-                        native_actors, controls.look, rig.mode() == ffa::render::CameraMode::kFirst,
-                        controls.dx_colours, &geometry_cache);
+                                               : std::span<const std::uint8_t>(roms.base.data),
+                        native_renderer.actor_state(), native_renderer.atlas(), native_renderer.palette_state(),
+                        controls.look, rig.mode() == ffa::render::CameraMode::kFirst, controls.dx_colours,
+                        &geometry_cache);
                     if (!scene.mesh || scene.mesh->vertices.empty()) return {};
                     if (scene.geometry_changed) { live.set_world(scene.world); }
-                    live.set_sprites(scene.sprites, scene.atlas, scene.obj_palette_rgb);
+                    live.update_world_chunk_visuals(static_cast<float>(scene.room.x * ffa::world::kRoomW),
+                                                    static_cast<float>(scene.room.y * ffa::world::kRoomH),
+                                                    scene.tile_atlas, scene.palette_rgb);
+                    live.set_sprites(scene.sprites, scene.atlas, scene.atlas_revision, scene.obj_palette_rgb);
                     std::string e;
                     if (!live.render(rig.solve(scene.rig, dt), controls.look, controls.grade, e)) {
                         // A failed render is NOT a dropped frame to shrug at when the device is

@@ -18,7 +18,7 @@ python3 tools/info.py brief <words>
   real ROM ──► SameBoy Core ──────────────────────────► reference picture (160x144 RGBA)
   (+DX IPS)    src/gb/machine.cpp                       the ORACLE, and the "classic" view
                      │
-                     │  guest WRAM + VRAM; setMetaspriteForObject semantic watch
+                     │  semantic guest WRAM + loader/presentation watches
                      ├──► app/gameplay_runtime         vanilla: one guest frame per presented step
                      │                                 enhanced: edge scroll states settle in one step
                      ▼
@@ -31,12 +31,12 @@ python3 tools/info.py brief <words>
                      │                 trace_points (--trace, guest registers, read-only)
                      ▼
           app::build_live_scene()            src/app/live_scene.cpp
-                     │  · BG tilemap + CGB attributes ─► CellArt  (art, palette, bank, flips)
-                     │  · VRAM ─► two 128x256 R8 atlases of colour INDICES (BG, OBJ)
-                     │  · palette RAM ─► 32 GBC-corrected RGB triples per atlas
+                     │  · executed ROM + room WRAM ─► native BG CellArt + index atlas
+                     │  · NativeRendererState ─► semantic actors + CPU-owned OBJ atlas/palette
+                     │  · loader selectors/events ─► GBC-corrected BG/OBJ palette timelines
                      ▼
      build_room_mesh()  +  build_actor_sprite_batch()    src/world/diorama_mesh.cpp
-                     │  active room from WRAM/VRAM; neighbors from app/rom_room_scene
+                     │  active room from semantic WRAM; neighbors from app/rom_room_scene
                      ▼
           app/connected_world                 bounded 5×5 stream in map coordinates
                      │  one independently-paletted WorldChunk per real room
@@ -51,14 +51,16 @@ python3 tools/info.py brief <words>
 
 Two things follow from this shape and are worth holding onto:
 
-- **The renderer never reads the framebuffer or OAM.** It reads semantic world/object state plus
-  VRAM as the original tile-pixel atlas. OAM is only a headless differential oracle.
+- **The renderer never reads the framebuffer, tilemaps, VRAM, palette RAM, or OAM.** BG presentation
+  is reconstructed from the executed image and named WRAM state; OBJ pixels and colours come from
+  retained semantic loader histories. Guest video memory appears only in explicit mutation-tested
+  headless oracles.
 - **The live snapshot is sampled every frame, but static room geometry is retained.**
-  `app::LiveGeometryCache` keys the immutable mesh by the exact room tiles, live cell art, BG atlas,
-  palette and baked AO. A change to any of those rebuilds and re-uploads it; camera and sprites stay
-  dynamic. This boundary prevents immutable authored geometry from being recreated every frame. The
-  connected stream still has to be cheap enough to draw: pattern cliffs are grouped upright planes,
-  not copies of dense room-specific voxel sculptures.
+  `app::LiveGeometryCache` keys the immutable mesh by room tiles, resolved cell art, palette and
+  baked AO. Animated BG pixel bytes are deliberately not a mesh input: they update only the active
+  chunk's existing GPU texture through `render/terrain_texture_upload`, while all 25 room meshes,
+  model buffers and shadow geometry survive. This boundary prevents ordinary two-frame tile
+  animation from rebuilding the connected world (issue #73).
 - **Gameplay mode is not a view toggle.** `app::GameplayRuntime` owns presented cadence. Vanilla
   exposes every ROM frame; enhanced consumes room-scroll states `$08..$0b` before returning the
   settled destination. Headless tools default to vanilla unless `--gameplay enhanced` is explicit.
@@ -76,9 +78,14 @@ Two things follow from this shape and are worth holding onto:
 | Which adjoining rooms are resident | `src/app/connected_world.{h,cpp}` — active live room plus ROM-backed neighbors, all in map coordinates |
 | Assemble renderer inputs from live or ROM state | `src/app/live_scene.{h,cpp}` — the one scene-building seam shared by headless and interactive paths |
 | Actor ownership, pose, metasprite table selection | `src/app/native_actors.{h,cpp}` — observes `setMetaspriteForObject` before shadow OAM emission; `--check-native-actors` is its OAM oracle |
+| Native actor/OBJ lifecycle and strict oracle | `src/app/native_renderer_state.{h,cpp}` — owns actor selection, tile-atlas, and palette presentation histories; `main.cpp` only binds and passes their products to scene assembly |
+| Coherent guest/native save states | `src/app/native_renderer_checkpoint.{h,cpp}` — saves and restores the three retained presentation histories beside the SameBoy state, bound to that exact state and executed ROM; missing, stale, corrupt, or obsolete sidecars are refused before live owners change |
+| OBJ tile pixels and upload provenance | `src/app/native_obj_atlas.{h,cpp}` — validates the six-byte guest queue at VBlank, commits only the consumed prefix, and semantically seeds legacy states without reading OBJ VRAM |
+| OBJ colours and retained/raster presentation | `src/app/native_obj_palette.{h,cpp}` + `native_obj_palette_checkpoint.cpp` — observes DX palette-copy boundaries, retains prior semantic bytes, and records the LCDC buffer's ordered palette transitions at their exact guest scanlines (up to all 16 effect entries); palette RAM is only its strict oracle |
 | Vanilla vs enhanced cadence | `src/app/gameplay_runtime.{h,cpp}` — the host scheduler boundary; no renderer code decides gameplay mode |
 | Reconstruct a non-active room's art and DX palette | `src/app/rom_room_scene.{h,cpp}` — shared by live streaming and `--rom-room` |
 | How a pose becomes a picture | `src/render/diorama.{h,cpp}` composes passes; `src/render/projection`, `lighting`, and `shadow_map` own their math/resources; `src/render/shaders/` owns surface evaluation |
+| Upload an animated active-room BG frame | `src/render/diorama_terrain_updates.cpp`, `terrain_texture_upload.{h,cpp}` — texture-only lifetime; it must not rebuild room meshes or the connected stream |
 | How an offscreen texture reaches the host | `src/render/gpu_readback.{h,cpp}` — exact blocking captures for headless evidence and a three-slot non-blocking pipeline for live play |
 | What state the port can see | `src/game/state.{h,cpp}` — add the symbol to `bind()`, it is fatal if missing |
 | ROM-side tables (maps, metatiles, collision) | `src/world/rom_data.cpp` (C++) and `tools/extract/ffa_rom.py` (Python, the verified pipeline) |
@@ -123,8 +130,13 @@ two, within 16 px.
 **Tile atlases.** 128x256 R8, one byte per pixel holding a colour **index 0-3**, never a colour.
 16 slots across, 32 down = 256 slots per VRAM bank, bank 1 stacked under bank 0 (slot = `tile +
 256*bank`). BG honours LCDC bit 4 ($8000 vs $8800 addressing); **OBJ always uses $8000**, so the two
-atlases are genuinely different whenever the BG is in $8800 mode. Palette resolution happens in the
-fragment shader.
+atlases are genuinely different whenever the BG is in $8800 mode. `NativeObjAtlas` owns raw 16-byte
+OBJ tiles, decoded pixels, validity and provenance; guest OBJ VRAM is only its mutation-tested
+diagnostic oracle. `NativeObjPaletteState` similarly owns the retained DX palette-copy timeline.
+Palette resolution happens in the fragment shader. Raster-active intervals carry the captured
+timeline of up to 16 ordered palette transitions plus each actor fragment's original 160x144 guest
+scanline Y; an incomplete timeline is rejected quietly after its first error instead of pretending
+one uniform palette is exact.
 
 **Billboards are free of the camera.** A character's quads all share one world position (its feet)
 and differ only by camera-space offsets applied in `sprite.vert` using the resolved camera-right
@@ -188,6 +200,19 @@ colour authored geometry but cannot create it. A facade model may name `top=$NN`
 exact room placement may give it an explicit `size-x`/`size-z` display footprint without adding or
 removing any model voxel. AoM geometry may be measured as a proportion reference, but no AoM mesh,
 texture or generated conversion is a runtime input.
+
+Long vine cliffs are not the reusable one-cell pattern. `data/diorama/terrain/MM-XX-YY.terrain`
+owns an exact room chunk's support elevations, multi-row facade strips, and guest-2D to world-3D
+climb links. The first chunk is map `$00` room `(7,5)`: its 39 cliff-art cells become four facades
+spanning levels 0/1/3/4/5 rather than independent level-one walls, and five vine links interpolate
+between elevations. `TerrainLayout` contains repo-authored numeric topology only; the FFA ROM remains
+the source of pixels and collision semantics, while AoM is an offline layout reference. The same
+layout builds the terrain and backs `RoomMesh::project_guest` for actor and player-camera anchors, so
+climbing has no render-only correction. A dot in a level row means no horizontal support.
+The shipping authoring target is therefore a repo-native enhanced-world dataset, not an AoM port at
+runtime: players provide only FFA plus the optional FFA DX patch. AoM is useful to an author as an
+offline topology reference, but neither an AoM ROM/install nor a converter is part of loading or play.
+
 `offset-x`/`offset-z` moves an explicitly named model rather than inferring support from neighbours.
 `prop x,y $NN model ...` is the deliberate same-cell overlay: the ordinary cell placement owns the
 ground or supporting cliff, while each prop names another `.vox` file. Props do not group cells,
@@ -278,16 +303,18 @@ FFA_LUCENT_DEBUG=render,world ./build-clang/ffa ...
 | File | Machine | Room | State |
 |---|---|---|---|
 | `scratch/saves/ffa.state` | DMG (base ROM) | map `$03` room (0,0) — house interior | 80/80 cells authored, 3 characters |
-| `scratch/saves/dx.state` | CGB (`--dx`) | map `$0d` room (0,5) — cave, when it was made | 80/80 cells authored |
+| `scratch/saves/native-dx.state` + `.ffa-native` | CGB (`--dx`) | map `$00` room (7,5), when the pair was last written | native guest/presentation checkpoint pair |
 | `tests/fixtures/ingame.log`, `enemies.log` | input logs | — | replayed by `scripts/check-state.sh` and `check-overrides.sh` |
 
 **The save states are play-session artifacts and they MOVE.** They live in gitignored `scratch/`,
 F5 overwrites them, and they cannot be committed anyway — a SameBoy state contains VRAM, which is
-game content. So the room in that table is where the state was LAST left, not a promise. Check
-before trusting one:
+game content. Native runs require the matching `.ffa-native` sidecar; move or copy the pair together.
+A SameBoy-only legacy state is deliberately refused because the already-presented actor, atlas and
+palette histories cannot be recovered exactly from guest hardware state. So the room in that table
+is where the pair was LAST left, not a promise. Check before trusting one:
 
 ```sh
-./build-clang/ffa --dx --load-state scratch/saves/dx.state --frames 1 --tune | head -12
+./build-clang/ffa --dx --load-state scratch/saves/native-dx.state --frames 1 --tune | head -12
 ```
 
 If the scroll is not TILE-ALIGNED (`SCX`/`SCY` not a multiple of 8, i.e. genuinely mid-transition)
@@ -314,10 +341,11 @@ as unauthored on every render — that is by design, not a bug to chase.
 - **A camera basis that goes NaN draws a blank frame**, which is indistinguishable from a camera
   correctly pointed at nothing. Looking straight down used to do exactly that (issue #34). This is
   why `camera_basis()` is public and covered by tests instead of only being looked at.
-- **ROM metatile tile numbers are not VRAM slots.** The game copies the tiles a room needs into VRAM
-  through a first-use allocator, so the same ROM index means different artwork in different rooms.
-  Read the **live BG tilemap** instead (claim C020, issue #32). Reading the ROM index as a slot put
-  the HUD font on the terrain.
+- **ROM metatile tile numbers are source indices, not cache slots.** Reading one as a live atlas slot
+  put the HUD font on the terrain (issue #32). The shipping path now keeps the source-domain answer:
+  it reads the executed image's metatile table and matching graphics set, then applies only proved
+  animated-tile presentation history. Do not reintroduce the guest's first-use VRAM allocation as a
+  renderer dependency.
 - **The DX colour chain has TWO selector tables, and both have SENTINELS.** Bank `$11` holds two
   16x256 tables of identical shape, indexed the same way: the ATTRIBUTE page at bias `$41`
   (`$11:$4100`) and the PALETTE block at bias `$61` (`$11:$6100`). They hold the same value on only

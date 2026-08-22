@@ -16,6 +16,13 @@ A static recomputation from current coordinates was also rejected: WRAM position
 
 ## Resolution
 
-`NativeActorState` observes `setMetaspriteForObject` at its semantic input boundary and latches the object slot, mapped ROM bank, metasprite table entry, two tile slots, and attributes before shadow OAM is written. Shipping geometry is built only from these per-object selections plus WRAM positions. OAM grouping remains diagnostic-only as `build_oam_oracle_batch`.
+`NativeActorState` observes `setMetaspriteForObject` at its semantic input boundary and stages the
+object slot, mapped ROM bank, metasprite table entry, tile slots, and resolved attributes without
+reading shadow OAM. The staged model is committed at the shared post-VBlank `$0074` presentation
+boundary. Shipping geometry is built only from those presented per-object selections plus semantic
+WRAM positions; hardware OAM remains an explicit differential oracle.
 
-The explicit `--check-native-actors` headless oracle compares object-owned pairs without feeding them into rendering and accepts/counts the Game Boy one-call presentation latch. A 2,936-step crossing replay compared 5/5 actors with 0 differences; an active attack frame compared 3/3 with 0 differences. The original two-actor reproduction renders 8 quads from 2 actors with zero OAM inputs.
+The explicit `--check-native-actors` headless oracle compares the exact presented model without
+feeding OAM into rendering. A 2,936-step crossing replay compared 5/5 actors with 0 differences; an
+active attack frame compared 3/3 with 0 differences. The original two-actor reproduction renders 8
+quads from 2 actors with zero OAM inputs, and attack fragments cannot move the player/camera anchor.

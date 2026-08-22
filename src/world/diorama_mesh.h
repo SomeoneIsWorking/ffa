@@ -4,9 +4,9 @@
 // scene (world/room_scenes.h) may leave the game's picture flat, stand it up unchanged, or place a
 // named hand-authored voxel model from its own file.
 //
-// Nothing derives volume from the room pixels, collision bits, or object classification. Every
-// volumetric cell comes from a .vox asset. A model may explicitly ask the game's art to colour its
-// already-authored surfaces; the pixels never create, raise, or remove geometry.
+// Nothing derives volume from the room pixels, collision bits, or object classification. Volume
+// comes from a named .vox asset or an explicit authored terrain facade. Either may ask the game's
+// art to colour its already-authored surfaces; the pixels never create, raise, or remove geometry.
 //
 // A metatile with no authored entry lies FLAT, and those cells are COUNTED and named in the log:
 // flat is the only fallback that invents nothing, and a room that should have authored models then
@@ -14,7 +14,9 @@
 #pragma once
 
 #include <array>
+#include <bitset>
 #include <cstdint>
+#include <optional>
 #include <span>
 #include <vector>
 
@@ -46,15 +48,13 @@ struct Vertex {
 
 // What the game is actually drawing in a cell's four 8x8 quadrants.
 //
-// This does NOT come from the ROM metatile table. The tile indices there address a per-map
-// graphics set, and the game copies only the tiles a room needs into VRAM through a first-use
-// allocator — so ROM tile $1b is VRAM slot $93 in one room and something else in the next. Reading
-// the ROM index as a VRAM slot put the HUD font on the terrain. The BG tilemap is where the
-// resolved answer lives, together with the CGB attribute byte that carries palette, VRAM bank and
-// flips, so the art is taken from there.
+// This is resolved presentation art, independent of where it came from. The shipping room path
+// reconstructs it from the executed image, live room/metatile state, and the DX patch's semantic
+// WRAM selectors; extraction fixtures may supply an independently captured answer. Mesh generation
+// never reads a guest tilemap or interprets per-map ROM indices as live cache slots.
 struct CellArt {
     struct Sub {
-        std::uint16_t tile   = 0; // atlas slot: BG tile index + 256 per VRAM bank
+        std::uint16_t tile   = 0; // slot in the supplied 512-slot GPU atlas contract
         std::uint8_t palette = 0; // BG palette 0-7
         bool flip_x          = false;
         bool flip_y          = false;
@@ -102,8 +102,12 @@ struct RoomMesh {
     static constexpr int kSurfaceW = kRoomW * kVoxelsPerCell;
     static constexpr int kSurfaceH = kRoomH * kVoxelsPerCell;
     std::array<float, kSurfaceW * kSurfaceH> walk_surface{};
+    // Copied into the built chunk so terrain geometry and every later actor/camera projection use
+    // the same authored coordinate transform even after the source asset loader goes out of scope.
+    std::optional<TerrainLayout> terrain_layout;
 
     float walk_height_at(float x, float z) const;
+    TerrainPoint project_guest(float x, float z) const;
 
     // How finished this room is, reported with its denominator every time. An unauthored cell lies
     // flat, so a room full of them looks like a floor plan rather than a diorama — which is the
@@ -116,9 +120,11 @@ struct RoomMesh {
     // came to. Requested and drawn differing means a model was named and not found, and those
     // objects fell back to the game's pixels — which looks like a badly woven model rather than a
     // missing one unless it is said.
-    int model_requests = 0;
-    int model_drawn    = 0;
-    int model_faces    = 0;
+    int model_requests              = 0;
+    int model_drawn                 = 0;
+    int model_faces                 = 0;
+    int terrain_facades             = 0;
+    int terrain_facade_source_cells = 0;
 };
 
 // Each 16x16 metatile becomes four textured 8x8 quads so the game's own artwork lands on the
@@ -126,7 +132,7 @@ struct RoomMesh {
 //
 // `room_scene` decides the shipping FORM of each exact cell. `shapes` remains only as a test seam
 // for the shared placement grammar; a non-null room scene is authoritative and never falls through
-// to it. `art` decides what is drawn, one entry per cell, read from the live BG tilemap. Passing
+// to it. `art` decides what is drawn, one resolved entry per cell. Passing
 // fewer art entries than cells is not papered over: the mesh is built untextured and the renderer
 // says so, because a diorama textured from stale or absent data is indistinguishable from a working
 // one. A null `shapes` means nothing is authored and every cell is derived — which is reported, not
@@ -140,7 +146,7 @@ RoomMesh build_room_mesh(std::span<const std::uint8_t> room_tiles, std::span<con
                          std::span<const CellArt> art, const ShapeTable* shapes, int map,
                          std::span<const std::uint8_t> tile_pixels = {}, float ambient_occlusion = 0.34f,
                          const VoxLibrary* models = nullptr, std::span<const float> bg_palette_rgb = {},
-                         const RoomScene* room_scene = nullptr);
+                         const RoomScene* room_scene = nullptr, const TerrainLayout* terrain_layout = nullptr);
 
 // ── characters ──────────────────────────────────────────────────────────────────────────────────
 // Sprites are billboards: screen-upright quads that face the camera, with their feet anchored on the
@@ -153,6 +159,7 @@ struct SpriteVertex {
     float u, v;    // into the sprite atlas (colour INDICES, not colours)
     float ox, oy;  // offset along camera-right/camera-up, applied in the vertex shader
     float palette; // which of the 8 OBJ palettes this sprite uses
+    float guest_y; // original 160x144 presentation Y, preserved through the HD-2D transform
 };
 
 // One native actor resolved from the ROM's metasprite tables. `screen_x/screen_y` are the object's
@@ -164,54 +171,31 @@ struct ActorSprite {
     int screen_y            = 0;
     std::uint8_t tile_left  = 0;
     std::uint8_t tile_right = 0;
-    std::uint8_t attr       = 0;
+    std::uint8_t attr_left  = 0;
+    std::uint8_t attr_right = 0;
     bool player             = false;
     bool hide               = false;
-};
-
-// OAM ownership input retained only by the diagnostic oracle below. It is deliberately not a
-// shipping renderer input.
-struct CharacterLocate {
-    int screen_x = 0; // the player entity's WRAM position: OAM biased back by (-8, -16)
-    int screen_y = 0;
-    bool player  = false;
-    bool hide    = false; // first person: you do not see your own body plastered across the lens
 };
 
 struct SpriteBatch {
     std::vector<SpriteVertex> vertices; // contact shadows first, then the characters
     int shadow_vertices = 0;
     int quads           = 0;
-    // Where the player's character was found, in world units, when a PlayerLocate was given.
-    // `player_found` false means no character matched — reported, never substituted.
+    // The player anchor comes directly from semantic object slot 4. `player_found` false is a
+    // missing semantic actor and is reported rather than substituted from changing pixel bounds.
     bool player_found = false;
     float player_x = 0.0f, player_z = 0.0f;
-    int player_match_px      = -1; // how far the match was, in screen pixels; the evidence for it
-    int oam_entries_seen     = 0;  // how many were visible; quads may differ if any were rejected
-    int entity_owned_entries = 0;  // entries matched to a live entity, rather than spatial fallback
-    // How many CHARACTERS those entries were grouped into. A character is drawn from several
-    // hardware sprites, and each one is a quad — but they share one world anchor so the picture
-    // turns as a whole. Reported next to the entry count, because the two being equal means the
-    // grouping found nothing and every sprite is standing on its own again.
-    int characters      = 0;
-    int actors_resolved = 0; // semantic actors on the shipping path; independent of OAM
-    // Groups too wide to be one character, i.e. where the touching heuristic probably merged two.
-    int suspect_groups = 0;
+    int actors_resolved = 0;
+    // The exact atlas slots addressed by the UV builder below. Native atlas coverage checks this
+    // result instead of duplicating 8x16/even-tile/flip rules in the app layer.
+    std::bitset<512> referenced_tiles;
 };
 
 // Shipping actor mesh. The input is already semantic and exact: each entry is one object and its
-// selected two-part metasprite. Tile pixels still address the shared OBJ atlas, but OAM positions,
-// touching groups, and nearest-neighbour ownership are absent from this path.
+// selected two-part metasprite. Tile pixels address the native CPU-owned OBJ atlas, but OAM positions,
+// touching groups, and nearest-neighbour ownership are absent from this path. Original screen Y is
+// retained per vertex because DX palette raster effects follow LCD scanlines, not world height.
 SpriteBatch build_actor_sprite_batch(std::span<const ActorSprite> actors, bool contact_shadows = true,
                                      const RoomMesh* terrain = nullptr);
-
-// DIAGNOSTIC ORACLE ONLY. `oam` is the guest's 160 bytes. `tall` selects 8x16 sprite mode. Sprites parked
-// offscreen are skipped, and the count of those actually seen is reported so an empty batch is
-// distinguishable from a batch that was never given anything.
-// `characters` identifies OAM pieces belonging to each on-screen entity. Unmatched entries still
-// use the touching fallback, but they are counted so an incomplete state/OAM match cannot look like
-// a complete entity-aware grouping. The player location controls the follow/first-person anchor.
-SpriteBatch build_oam_oracle_batch(std::span<const std::uint8_t> oam, bool tall, bool contact_shadows = true,
-                                   std::span<const CharacterLocate> characters = {}, const RoomMesh* terrain = nullptr);
 
 } // namespace ffa::world

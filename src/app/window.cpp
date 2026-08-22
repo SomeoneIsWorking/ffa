@@ -216,13 +216,15 @@ void Window::run(gb::Machine& machine, const InputLog* replay, const FrameHook& 
                     break;
                 case SDL_SCANCODE_F5:
                     if (opts_.state_path.empty()) lucent::warn("app", "no --state path given, nothing to save to");
-                    else if (machine.save_state(opts_.state_path, err))
+                    else if ((state_save_hook_ && state_save_hook_(opts_.state_path, err)) ||
+                             (!state_save_hook_ && machine.save_state(opts_.state_path, err)))
                         lucent::info("app", "saved state at frame {} -> {}", frame_, opts_.state_path.string());
                     else lucent::error("app", "{}", err);
                     break;
                 case SDL_SCANCODE_F9:
                     if (opts_.state_path.empty()) lucent::warn("app", "no --state path given, nothing to load from");
-                    else if (machine.load_state(opts_.state_path, err)) {
+                    else if ((state_load_hook_ && state_load_hook_(opts_.state_path, err)) ||
+                             (!state_load_hook_ && machine.load_state(opts_.state_path, err))) {
                         if (state_loaded_hook_) state_loaded_hook_();
                         lucent::info("app", "state restored");
                     } else lucent::error("app", "{}", err);

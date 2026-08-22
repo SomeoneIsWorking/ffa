@@ -1,4 +1,5 @@
-// SHA-1 over a byte span. Used only to identify which ROM the user supplied — never for security.
+// SHA-1 over a byte span. Used for exact local content identity (ROM provisioning and coherent
+// save-state sidecars), never for authentication or other security decisions.
 #pragma once
 
 #include <array>
@@ -20,4 +21,4 @@ std::string to_hex(const Sha1Digest& digest);
 // hash table is a hard failure rather than a silently-never-matching entry.
 bool parse_sha1(std::string_view hex, Sha1Digest& out);
 
-}  // namespace ffa
+} // namespace ffa

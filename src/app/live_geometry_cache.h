@@ -19,21 +19,20 @@ class LiveGeometryCache {
   public:
     using Mesh = std::shared_ptr<const world::RoomMesh>;
 
-    Mesh find(const game::Room& room, std::span<const world::CellArt> art, std::span<const std::uint8_t> tile_atlas,
-              std::span<const float> palette_rgb, float ambient_occlusion) const;
+    Mesh find(const game::Room& room, std::span<const world::CellArt> art, std::span<const float> palette_rgb,
+              float ambient_occlusion) const;
     void store(Mesh mesh, const game::Room& room, std::span<const world::CellArt> art,
-               std::span<const std::uint8_t> tile_atlas, std::span<const float> palette_rgb, float ambient_occlusion);
+               std::span<const float> palette_rgb, float ambient_occlusion);
     void clear();
 
   private:
-    bool matches(const game::Room& room, std::span<const world::CellArt> art, std::span<const std::uint8_t> tile_atlas,
-                 std::span<const float> palette_rgb, float ambient_occlusion) const;
+    bool matches(const game::Room& room, std::span<const world::CellArt> art, std::span<const float> palette_rgb,
+                 float ambient_occlusion) const;
 
     Mesh mesh_;
     std::uint8_t map_ = 0, room_x_ = 0, room_y_ = 0;
     std::array<std::uint8_t, game::kRoomW * game::kRoomH> room_tiles_{};
     std::vector<world::CellArt> art_;
-    std::vector<std::uint8_t> tile_atlas_;
     std::vector<float> palette_rgb_;
     float ambient_occlusion_ = 0.0f;
 };

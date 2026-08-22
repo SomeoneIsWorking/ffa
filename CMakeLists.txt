@@ -21,11 +21,11 @@ include(cmake/SameBoy.cmake)
 # ── lucent: the single diagnostics logger ───────────────────────────────────────────────────────
 # The env-var names are fixed at BUILD time so a line logged before main still reads the right
 # variable. Users type FFA_LUCENT_DEBUG=gb,extract,render — never a bare printf.
-set(LUCENT_CHANNEL_ENV  "FFA_LUCENT_DEBUG"    CACHE STRING "" FORCE)
+set(LUCENT_CHANNEL_ENV "FFA_LUCENT_DEBUG" CACHE STRING "" FORCE)
 set(LUCENT_LOG_FILE_ENV "FFA_LUCENT_LOG_FILE" CACHE STRING "" FORCE)
 FetchContent_Declare(lucent
     GIT_REPOSITORY https://github.com/SomeoneIsWorking/lucent.git
-    GIT_TAG        main
+    GIT_TAG main
 )
 FetchContent_MakeAvailable(lucent)
 
@@ -36,8 +36,8 @@ set(RMLUI_SVG_PLUGIN OFF CACHE BOOL "" FORCE)
 set(RMLUI_LOTTIE_PLUGIN OFF CACHE BOOL "" FORCE)
 FetchContent_Declare(rmlui
     GIT_REPOSITORY https://github.com/mikke89/RmlUi.git
-    GIT_TAG        6.2
-    GIT_SHALLOW    TRUE
+    GIT_TAG 6.2
+    GIT_SHALLOW TRUE
 )
 FetchContent_MakeAvailable(rmlui)
 
@@ -66,9 +66,7 @@ target_link_libraries(ffa_gb PUBLIC ffa_core sameboy_core)
 add_dependencies(ffa_gb bootrom)
 
 # ── game: the native view of live state ────────────────────────────────────────────────────────
-add_library(ffa_game STATIC
-    src/game/state.cpp
-)
+add_library(ffa_game STATIC src/game/state.cpp)
 target_include_directories(ffa_game PUBLIC src)
 target_link_libraries(ffa_game PUBLIC ffa_gb)
 
@@ -122,6 +120,7 @@ add_library(ffa_world STATIC
     src/world/room_scene_geometry.cpp
     src/world/room_scenes.cpp
     src/world/room_patterns.cpp
+    src/world/terrain_layout.cpp
     src/world/voxel_surface_mesh.cpp
 )
 target_include_directories(ffa_world PUBLIC src)
@@ -130,11 +129,14 @@ target_link_libraries(ffa_world PUBLIC ffa_core)
 add_library(ffa_render STATIC
     src/render/camera_view.cpp
     src/render/diorama.cpp
+    src/render/diorama_terrain_updates.cpp
     src/render/gpu_readback.cpp
     src/render/camera_rig.cpp
     src/render/lighting.cpp
     src/render/projection.cpp
     src/render/shadow_map.cpp
+    src/render/sprite_gpu_cache.cpp
+    src/render/terrain_texture_upload.cpp
 )
 target_include_directories(ffa_render PUBLIC src ${SHADER_DIR})
 # ffa_game for the camera rig: it turns the game's own facing byte into a camera yaw, and reading
@@ -142,7 +144,7 @@ target_include_directories(ffa_render PUBLIC src ${SHADER_DIR})
 target_link_libraries(ffa_render PUBLIC ffa_world ffa_game SDL3::SDL3)
 add_dependencies(ffa_render shaders)
 
-# ── probe: does the port's reimplementation agree with the running game? ─────────────────
+# ── probe: does the port's reimplementation agree with the running game? ───────────────────────
 add_library(ffa_probe STATIC
     src/probe/collision_check.cpp
     src/probe/trace_points.cpp
@@ -165,10 +167,15 @@ add_library(ffa_app STATIC
     src/app/gameplay_runtime.cpp
     src/app/input_log.cpp
     src/app/live_geometry_cache.cpp
+    src/app/native_background.cpp
     src/app/native_actors.cpp
+    src/app/native_obj_atlas.cpp
+    src/app/native_obj_atlas_checkpoint.cpp
+    src/app/native_obj_palette.cpp
+    src/app/native_obj_palette_checkpoint.cpp
+    src/app/native_renderer_checkpoint.cpp
+    src/app/native_renderer_state.cpp
     src/app/live_scene.cpp
-    src/app/live_palette.cpp
-    src/app/live_tile_atlas.cpp
     src/app/rml_renderer.cpp
     src/app/rom_room_scene.cpp
     src/app/window.cpp
@@ -206,6 +213,7 @@ add_test(NAME game COMMAND ffa_game_tests)
 add_executable(ffa_world_tests tests/world_tests.cpp)
 target_link_libraries(ffa_world_tests PRIVATE ffa_world)
 add_test(NAME world COMMAND ffa_world_tests)
+set_tests_properties(world PROPERTIES WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
 
 add_executable(ffa_room_patterns_tests tests/room_patterns_tests.cpp)
 target_link_libraries(ffa_room_patterns_tests PRIVATE ffa_world)
@@ -215,7 +223,6 @@ set_tests_properties(room_patterns PROPERTIES WORKING_DIRECTORY ${CMAKE_CURRENT_
 add_executable(ffa_voxel_surface_tests tests/voxel_surface_tests.cpp)
 target_link_libraries(ffa_voxel_surface_tests PRIVATE ffa_world)
 add_test(NAME voxel_surface COMMAND ffa_voxel_surface_tests)
-set_tests_properties(world PROPERTIES WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
 
 add_executable(ffa_room_scene_geometry_tests tests/room_scene_geometry_tests.cpp)
 target_link_libraries(ffa_room_scene_geometry_tests PRIVATE ffa_world)
@@ -233,6 +240,12 @@ add_executable(ffa_app_tests tests/app_tests.cpp)
 target_link_libraries(ffa_app_tests PRIVATE ffa_app)
 add_test(NAME app COMMAND ffa_app_tests)
 set_tests_properties(app PROPERTIES WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
+
+add_executable(ffa_native_renderer_checkpoint_tests tests/native_renderer_checkpoint_tests.cpp)
+target_link_libraries(ffa_native_renderer_checkpoint_tests PRIVATE ffa_app)
+add_test(NAME native_renderer_checkpoint COMMAND ffa_native_renderer_checkpoint_tests)
+set_tests_properties(native_renderer_checkpoint PROPERTIES WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
+
 add_test(NAME tidy_live_geometry
          COMMAND ${CLANG_TIDY_EXE} -p ${CMAKE_BINARY_DIR}
                  ${CMAKE_CURRENT_SOURCE_DIR}/src/app/live_geometry_cache.cpp)
@@ -250,6 +263,9 @@ add_test(NAME tidy_room_props
 add_test(NAME tidy_room_patterns
          COMMAND ${CLANG_TIDY_EXE} -p ${CMAKE_BINARY_DIR}
                  ${CMAKE_CURRENT_SOURCE_DIR}/src/world/room_patterns.cpp)
+add_test(NAME tidy_terrain_layout
+         COMMAND ${CLANG_TIDY_EXE} -p ${CMAKE_BINARY_DIR}
+                 ${CMAKE_CURRENT_SOURCE_DIR}/src/world/terrain_layout.cpp)
 add_test(NAME tidy_camera_view
          COMMAND ${CLANG_TIDY_EXE} -p ${CMAKE_BINARY_DIR}
                  ${CMAKE_CURRENT_SOURCE_DIR}/src/render/camera_view.cpp
@@ -259,13 +275,27 @@ add_test(NAME tidy_camera_view
 add_test(NAME tidy_diorama
          COMMAND ${CLANG_TIDY_EXE} -p ${CMAKE_BINARY_DIR}
                  ${CMAKE_CURRENT_SOURCE_DIR}/src/render/diorama.cpp
+                 ${CMAKE_CURRENT_SOURCE_DIR}/src/render/diorama_terrain_updates.cpp
                  ${CMAKE_CURRENT_SOURCE_DIR}/src/render/gpu_readback.cpp
+                 ${CMAKE_CURRENT_SOURCE_DIR}/src/render/sprite_gpu_cache.cpp
+                 ${CMAKE_CURRENT_SOURCE_DIR}/src/render/terrain_texture_upload.cpp
                  ${CMAKE_CURRENT_SOURCE_DIR}/tests/render_tests.cpp)
-add_test(NAME tidy_native_actors
+add_test(NAME tidy_native_rendering
          COMMAND ${CLANG_TIDY_EXE} -p ${CMAKE_BINARY_DIR}
-                 ${CMAKE_CURRENT_SOURCE_DIR}/src/app/native_actors.cpp)
+                 ${CMAKE_CURRENT_SOURCE_DIR}/src/app/native_actors.cpp
+                 ${CMAKE_CURRENT_SOURCE_DIR}/src/app/native_background.cpp
+                 ${CMAKE_CURRENT_SOURCE_DIR}/src/app/native_obj_atlas.cpp
+                 ${CMAKE_CURRENT_SOURCE_DIR}/src/app/native_obj_atlas_checkpoint.cpp
+                 ${CMAKE_CURRENT_SOURCE_DIR}/src/app/native_obj_palette.cpp
+                 ${CMAKE_CURRENT_SOURCE_DIR}/src/app/native_obj_palette_checkpoint.cpp
+                 ${CMAKE_CURRENT_SOURCE_DIR}/src/app/native_renderer_checkpoint.cpp
+                 ${CMAKE_CURRENT_SOURCE_DIR}/src/app/native_renderer_state.cpp)
+add_test(NAME tidy_machine
+         COMMAND ${CLANG_TIDY_EXE} -p ${CMAKE_BINARY_DIR}
+                 ${CMAKE_CURRENT_SOURCE_DIR}/src/gb/machine.cpp
+                 ${CMAKE_CURRENT_SOURCE_DIR}/tests/gb_tests.cpp)
 
-# .vox is generated from a reviewable text plan.  Keep the committed binary from drifting after a
+# .vox is generated from a reviewable text plan. Keep the committed binary from drifting after a
 # sculpt is edited; the weaver's --check path refuses a missing or non-identical output.
 file(GLOB VOXEL_PLANS CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/data/diorama/voxels/src/*.vxt")
 add_test(NAME woven_models
@@ -278,25 +308,37 @@ set(FORMATTED_SOURCES
     src/app/gameplay_runtime.cpp src/app/gameplay_runtime.h
     src/app/live_geometry_cache.cpp src/app/live_geometry_cache.h
     src/app/live_scene.cpp src/app/live_scene.h
-    src/app/live_palette.cpp src/app/live_palette.h
-    src/app/live_tile_atlas.cpp src/app/live_tile_atlas.h
+    src/app/native_background.cpp src/app/native_background.h
     src/app/native_actors.cpp src/app/native_actors.h
-    src/app/rml_renderer.cpp src/app/rml_renderer.h src/app/rom_room_scene.cpp src/app/rom_room_scene.h
+    src/app/native_obj_atlas.cpp src/app/native_obj_atlas.h src/app/native_obj_atlas_checkpoint.cpp
+    src/app/native_obj_palette.cpp src/app/native_obj_palette.h src/app/native_obj_palette_checkpoint.cpp
+    src/app/native_renderer_checkpoint.cpp src/app/native_renderer_checkpoint.h
+    src/app/native_renderer_state.cpp src/app/native_renderer_state.h
+    src/app/rml_renderer.cpp src/app/rml_renderer.h
+    src/app/rom_room_scene.cpp src/app/rom_room_scene.h
     src/app/window.cpp src/app/window.h
-    src/gb/machine.h src/hooks/overrides.h src/main.cpp src/render/camera_rig.cpp
-    src/render/camera_rig.h src/render/camera_view.cpp src/render/camera_view.h
-    src/render/diorama.cpp src/render/diorama.h src/render/gpu_readback.cpp src/render/gpu_readback.h
+    src/gb/machine.cpp src/gb/machine.h src/hooks/overrides.h src/main.cpp
+    src/render/camera_rig.cpp src/render/camera_rig.h
+    src/render/camera_view.cpp src/render/camera_view.h
+    src/render/diorama.cpp src/render/diorama.h
+    src/render/diorama_terrain_updates.cpp
+    src/render/gpu_readback.cpp src/render/gpu_readback.h
     src/render/lighting.cpp src/render/lighting.h
-    src/render/projection.cpp src/render/projection.h src/render/shadow_map.cpp src/render/shadow_map.h
-    src/world/diorama_mesh.cpp src/world/diorama_mesh.h src/world/metatile_shapes.cpp
-    src/world/metatile_shapes.h src/world/room_patterns.cpp src/world/room_patterns.h
+    src/render/projection.cpp src/render/projection.h
+    src/render/shadow_map.cpp src/render/shadow_map.h
+    src/render/sprite_gpu_cache.cpp src/render/sprite_gpu_cache.h
+    src/render/terrain_texture_upload.cpp src/render/terrain_texture_upload.h
+    src/world/diorama_mesh.cpp src/world/diorama_mesh.h
+    src/world/metatile_shapes.cpp src/world/metatile_shapes.h
+    src/world/room_patterns.cpp src/world/room_patterns.h
     src/world/room_scene_geometry.cpp src/world/room_scene_geometry.h
     src/world/room_prop_geometry.cpp src/world/room_prop_geometry.h
     src/world/room_scenes.cpp src/world/room_scenes.h
+    src/world/terrain_layout.cpp src/world/terrain_layout.h
     src/world/vox_model.h src/world/voxel_surface_mesh.cpp src/world/voxel_surface_mesh.h
-    tests/app_tests.cpp tests/render_tests.cpp tests/room_patterns_tests.cpp
-    tests/room_scene_geometry_tests.cpp tests/voxel_surface_tests.cpp
-    tests/world_tests.cpp)
+    tests/app_tests.cpp tests/gb_tests.cpp tests/native_renderer_checkpoint_tests.cpp
+    tests/render_tests.cpp tests/room_patterns_tests.cpp tests/room_scene_geometry_tests.cpp
+    tests/voxel_surface_tests.cpp tests/world_tests.cpp)
 add_test(NAME format COMMAND ${CLANG_FORMAT_EXE} --dry-run --Werror ${FORMATTED_SOURCES})
 set_tests_properties(format PROPERTIES WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
 add_test(NAME structure COMMAND ${Python3_EXECUTABLE}

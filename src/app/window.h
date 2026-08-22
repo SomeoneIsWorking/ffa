@@ -90,11 +90,21 @@ class Window {
     using KeyHook = std::function<void(int scancode)>;
     void set_key_hook(KeyHook hook) { key_hook_ = std::move(hook); }
 
-    // Called only after F9 successfully replaces the whole guest state. Native presentation
-    // caches must re-seed at that boundary; treating a load as an ordinary frame leaves actor art
-    // and room geometry from the discarded timeline alive.
+    // Called only after F9 successfully replaces the whole guest state and any installed native
+    // checkpoint. Derived geometry/camera caches must invalidate at that boundary; retained actor,
+    // atlas, and palette histories have already been restored by the state-load hook.
     using StateLoadedHook = std::function<void()>;
     void set_state_loaded_hook(StateLoadedHook hook) { state_loaded_hook_ = std::move(hook); }
+
+    // Enhanced rendering has native presentation history that must be saved and loaded with the
+    // guest state. Window still owns the F5/F9 hotkeys; an installed coordinator owns persistence.
+    // Leaving these unset preserves the direct SameBoy-state path for the vanilla renderer.
+    using StateSaveHook = std::function<bool(const std::filesystem::path&, std::string& error)>;
+    using StateLoadHook = std::function<bool(const std::filesystem::path&, std::string& error)>;
+    void set_state_hooks(StateSaveHook save, StateLoadHook load) {
+        state_save_hook_ = std::move(save);
+        state_load_hook_ = std::move(load);
+    }
 
     // Adds the RmlUi presentation panel to the diorama view. The caller owns `state` for the whole
     // run; the UI and renderer deliberately share it rather than synchronising two copies.
@@ -129,6 +139,8 @@ class Window {
     ViewHook alt_view_;
     KeyHook key_hook_;
     StateLoadedHook state_loaded_hook_;
+    StateSaveHook state_save_hook_;
+    StateLoadHook state_load_hook_;
     GameplayStepHook gameplay_step_;
     bool showing_alt_ = false;
     std::string quit_reason_; // non-empty once request_quit has been called

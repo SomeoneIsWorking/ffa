@@ -272,52 +272,32 @@ int main() {
     }
 
     // ── entity-anchored billboards ────────────────────────────────────────────────────────────
-    // Two 16px characters touch vertically. OAM-only grouping used to merge all four sprite
-    // pieces into one billboard; the state positions are the discriminator that must split them.
+    // Two 16px characters touch vertically. Their semantic object positions remain independent;
+    // presentation must never infer ownership by grouping adjacent sprite pieces.
     {
         const std::array<ffa::world::ActorSprite, 2> actors{{
-            {4, 80, 64, 0x00, 0x02, 0x00, true, false},
-            {7, 80, 80, 0x28, 0x2A, 0x05, false, false},
+            {4, 80, 64, 0x00, 0x02, 0x00, 0x00, true, false},
+            {7, 80, 80, 0x28, 0x2A, 0x05, 0x05, false, false},
         }};
         const auto native = ffa::world::build_actor_sprite_batch(actors, false);
-        check(native.actors_resolved == 2 && native.characters == 2 && native.quads == 8,
+        check(native.actors_resolved == 2 && native.quads == 8,
               "native touching actors remain two semantic billboards");
         check(native.player_found && native.player_x == 5.0f && native.player_z == 5.0f,
               "native player anchor comes directly from its object coordinates");
         check(native.vertices.size() == 48 && native.vertices[24].z - native.vertices[0].z == 1.0f,
               "native actor geometry keeps each object's own screen-space anchor");
-
-        std::array<std::uint8_t, 160> oam{};
-        const auto put = [&](int i, int x, int y, int tile) {
-            oam[i * 4]     = static_cast<std::uint8_t>(y + 16);
-            oam[i * 4 + 1] = static_cast<std::uint8_t>(x + 8);
-            oam[i * 4 + 2] = static_cast<std::uint8_t>(tile);
-        };
-        put(0, 72, 64, 0x20);
-        put(1, 80, 64, 0x22); // player, two adjacent pieces
-        put(2, 72, 80, 0x24);
-        put(3, 80, 80, 0x26); // enemy, touching the player vertically
-        const std::array<ffa::world::CharacterLocate, 2> people{{{80, 64, true, false}, {80, 80, false, false}}};
-        const auto batch = ffa::world::build_oam_oracle_batch(oam, true, false, people);
-        check(batch.characters == 2 && batch.entity_owned_entries == 4,
-              "touching OAM characters stay separate when their entities identify them");
-        check(batch.player_found && batch.player_match_px <= 16,
-              "the player camera still anchors to its own entity-owned billboard");
-
-        auto attacking_oam       = oam;
-        attacking_oam[4 * 4]     = 64 + 16;
-        attacking_oam[4 * 4 + 1] = 88 + 8; // sword/effect extends the player's OAM bounds east
-        attacking_oam[4 * 4 + 2] = 0x28;
-        const auto attacking     = ffa::world::build_oam_oracle_batch(attacking_oam, true, false, people);
-        check(attacking.player_found && attacking.player_x == batch.player_x && attacking.player_z == batch.player_z,
-              "an attack sprite can extend OAM bounds without panning the player camera anchor");
+        check(native.vertices[0].guest_y == 72.0f && native.vertices[2].guest_y == 64.0f &&
+                  native.vertices[6].guest_y == 80.0f && native.vertices[8].guest_y == 72.0f,
+              "native actor fragments retain their original LCD scanline through the billboard transform");
 
         ffa::world::RoomMesh elevated;
         elevated.walk_surface[80 * ffa::world::RoomMesh::kSurfaceW + 80] = 0.75f;
-        const auto raised = ffa::world::build_oam_oracle_batch(oam, true, true, people, &elevated);
+        const auto raised = ffa::world::build_actor_sprite_batch(actors, true, &elevated);
         check(raised.shadow_vertices == 12 && std::abs(raised.vertices.front().y - 0.77f) < 0.0001f &&
                   std::abs(raised.vertices[raised.shadow_vertices].y - 0.75f) < 0.0001f,
-              "a sprite's feet and its contact shadow follow the model surface at its OAM anchor");
+              "a sprite's feet and contact shadow follow the model surface at its semantic anchor");
+        check(raised.vertices.front().palette < 0.0f && raised.vertices.front().guest_y == 0.0f,
+              "contact shadows remain outside sprite palette raster selection");
     }
 
     // ── the tile-collision rule (world/collision.h) ────────────────────────────────────────────

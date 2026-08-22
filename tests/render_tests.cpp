@@ -265,6 +265,37 @@ int main() {
         check(finite_matrix, "the shadow view-projection is finite for the shipping camera");
     }
 
+    // ── native OBJ raster-palette uniform ─────────────────────────────────────────────────────
+    // DX can replace all six actor palettes at any of 16 ordered LCDC-effect scanlines. The GPU
+    // payload must retain every transition independently; a three-band model or a flattened final
+    // palette would make the high-index checks below fail.
+    {
+        SpritePalettePresentation source;
+        for (std::size_t i = 0; i < source.static_rgb.size(); ++i) source.static_rgb[i] = static_cast<float>(1000 + i);
+        for (std::size_t i = 0; i < source.leading_rgb.size(); ++i)
+            source.leading_rgb[i] = static_cast<float>(2000 + i);
+        for (std::size_t transition = 0; transition < source.transitions.size(); ++transition) {
+            source.transitions[transition].first_scanline = static_cast<std::uint8_t>(transition * 8);
+            source.transitions[transition].last_scanline  = static_cast<std::uint8_t>(transition * 8 + 7);
+            for (std::size_t i = 0; i < source.transitions[transition].rgb.size(); ++i)
+                source.transitions[transition].rgb[i] = static_cast<float>(3000 + transition * 100 + i);
+        }
+        source.transition_count = 16;
+        source.raster_active    = true;
+
+        const SpritePaletteUniform uniform = build_sprite_palette_uniform(source);
+        check(uniform.static_colours[24][0] == 1072.0f && uniform.static_colours[24][3] == 1.0f,
+              "static palettes 6-7 remain independent four-component GPU colours");
+        check(uniform.leading_colours[0][0] == 2000.0f && uniform.leading_colours[23][2] == 2071.0f,
+              "all six leading raster palettes reach the GPU payload");
+        check(uniform.transition_colours[0][0] == 3000.0f &&
+                  uniform.transition_colours[15 * 24 + 5 * 4 + 3][2] == 4571.0f,
+              "all 16 transitions retain independent values for every one of the six palettes");
+        check(uniform.transition_ranges[0][0] == 0.0f && uniform.transition_ranges[15][1] == 127.0f &&
+                  uniform.raster[0] == 1.0f && uniform.raster[1] == 16.0f,
+              "the GPU payload carries ordered scanline boundaries and the exact transition count");
+    }
+
     // ── the device-loss latch, against BOTH classes ───────────────────────────────────────────
     //
     // This one needs no GPU on purpose: the whole point of the latch is that after a fault the
@@ -291,9 +322,13 @@ int main() {
         // frame loop that keeps feeding a dead device is the failure this whole latch exists for.
         // With device_ null these would segfault if the guard were missing.
         d.set_mesh(ffa::world::RoomMesh{}, {}, {});
-        d.set_sprites(ffa::world::SpriteBatch{}, {}, {});
+        d.set_sprites(ffa::world::SpriteBatch{}, {}, 0, {});
         d.set_models(ffa::world::RoomMesh{});
         check(Diorama::device_lost(), "and the uploads returned without clearing the latch");
+        const auto& uploads = d.sprite_upload_stats();
+        check(uploads.vertex_buffer_allocations == 0 && uploads.transfer_buffer_allocations == 0 &&
+                  uploads.vertex_uploads == 0 && uploads.atlas_uploads == 0,
+              "a lost device performs no sprite allocation or upload work");
 
         Diorama::latch_device_lost("a second, different fault");
         check(Diorama::device_lost_reason().find("unit test") != std::string::npos,

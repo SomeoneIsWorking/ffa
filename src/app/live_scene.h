@@ -23,15 +23,18 @@ namespace ffa::app {
 
 class LiveGeometryCache;
 class NativeActorState;
+class NativeObjAtlas;
+class NativeObjPaletteState;
 
 struct LiveScene {
     std::shared_ptr<const world::RoomMesh> mesh;
     bool geometry_changed = true;
     world::SpriteBatch sprites;
     std::vector<std::uint8_t> atlas;
+    std::uint64_t atlas_revision = 0;
     std::vector<std::uint8_t> tile_atlas;
     std::vector<float> palette_rgb;
-    std::vector<float> obj_palette_rgb;
+    render::SpritePalettePresentation obj_palette_rgb;
     std::vector<world::CellArt> art;
     game::Room room;
     std::vector<render::WorldChunk> world;
@@ -41,6 +44,7 @@ struct LiveScene {
 LiveScene build_live_scene(const gb::Machine& machine, const game::Snapshot& snap, const world::RomData& world_rom,
                            const world::RoomSceneLibrary& rooms, const world::VoxLibrary& models,
                            std::span<const std::uint8_t> dx_image, NativeActorState& actor_state,
+                           const NativeObjAtlas& obj_atlas, NativeObjPaletteState& obj_palette,
                            const render::Look& look, bool hide_player = false, bool dx_colours = true,
                            LiveGeometryCache* geometry_cache = nullptr);
 

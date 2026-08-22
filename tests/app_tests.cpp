@@ -15,6 +15,8 @@
 #include "app/gameplay_runtime.h"
 #include "app/input_log.h"
 #include "app/live_geometry_cache.h"
+#include "app/native_obj_atlas.h"
+#include "app/native_renderer_state.h"
 #include "app/scene_assets.h"
 #include "app/window.h"
 
@@ -113,32 +115,30 @@ void test_live_geometry_cache() {
     room.y        = 5;
     room.tiles[7] = 0x51;
     std::vector<CellArt> art(ffa::game::kRoomW * ffa::game::kRoomH);
-    art[2].sub[1].tile              = 17;
-    std::vector<std::uint8_t> atlas = {0, 1, 2, 3};
-    std::vector<float> palette      = {0.1f, 0.2f, 0.3f};
-    auto mesh                       = std::make_shared<RoomMesh>();
-    mesh->authored_cells            = 9;
+    art[2].sub[1].tile         = 17;
+    std::vector<float> palette = {0.1f, 0.2f, 0.3f};
+    auto mesh                  = std::make_shared<RoomMesh>();
+    mesh->authored_cells       = 9;
 
     LiveGeometryCache cache;
-    check(!cache.find(room, art, atlas, palette, 0.34f), "an empty geometry cache misses");
-    cache.store(mesh, room, art, atlas, palette, 0.34f);
-    check(cache.find(room, art, atlas, palette, 0.34f) == mesh, "identical geometry inputs reuse the mesh");
+    check(!cache.find(room, art, palette, 0.34f), "an empty geometry cache misses");
+    cache.store(mesh, room, art, palette, 0.34f);
+    check(cache.find(room, art, palette, 0.34f) == mesh, "identical geometry inputs reuse the mesh");
 
     auto changed_room = room;
     changed_room.tiles[7] ^= 1;
-    check(!cache.find(changed_room, art, atlas, palette, 0.34f), "a changed room tile invalidates geometry");
+    check(!cache.find(changed_room, art, palette, 0.34f), "a changed room tile invalidates geometry");
     auto changed_art             = art;
     changed_art[2].sub[1].flip_x = true;
-    check(!cache.find(room, changed_art, atlas, palette, 0.34f), "changed live cell art invalidates geometry");
-    auto changed_atlas = atlas;
-    changed_atlas[1]   = 3;
-    check(!cache.find(room, art, changed_atlas, palette, 0.34f), "changed tile pixels invalidate geometry");
+    check(!cache.find(room, changed_art, palette, 0.34f), "changed live cell art invalidates geometry");
+    check(cache.find(room, art, palette, 0.34f) == mesh,
+          "tile pixels are not a geometry input; the active texture owns that lifetime");
     auto changed_palette = palette;
     changed_palette[0]   = 0.9f;
-    check(!cache.find(room, art, atlas, changed_palette, 0.34f), "changed DX colours invalidate geometry");
-    check(!cache.find(room, art, atlas, palette, 0.5f), "changed baked occlusion invalidates geometry");
+    check(!cache.find(room, art, changed_palette, 0.34f), "changed DX colours invalidate baked model colours");
+    check(!cache.find(room, art, palette, 0.5f), "changed baked occlusion invalidates geometry");
     cache.clear();
-    check(!cache.find(room, art, atlas, palette, 0.34f), "clearing the geometry cache drops its mesh");
+    check(!cache.find(room, art, palette, 0.34f), "clearing the geometry cache drops its mesh");
 }
 
 void test_default_window_extent() {
@@ -150,6 +150,39 @@ void test_default_window_extent() {
     const auto minimum = ffa::app::default_window_extent(0);
     check(minimum.width == 256 && minimum.height == 144,
           "a non-positive scale is clamped to one without losing widescreen composition");
+}
+
+void test_native_obj_tile_presentation() {
+    ffa::app::NativeObjTilePresentation state;
+
+    check(state.observe_player_tile(0xFF, 0x20), "an aligned $ff player tile event is accepted");
+    check(!state.suppressed(2), "a game-logic blank event does not alter the currently presented atlas");
+    check(state.present() && state.suppressed(2),
+          "the destination named by the $ff event becomes suppressed at VBlank presentation");
+    const auto committed = state.checkpoint();
+    check(!committed.pending_tiles.any() && !committed.pending_suppressed.any(),
+          "VBlank commit leaves no stale pending suppression in checkpoint state");
+    check(!state.suppressed(0) && !state.suppressed(1) && !state.suppressed(3),
+          "suppression is destination-tile state, not a whole-player rendering special case");
+
+    check(state.observe_player_tile(0x12, 0x20) && state.observe_player_tile(0xFF, 0x30),
+          "nonblank and blank requests can be pending together");
+    check(state.suppressed(2) && !state.suppressed(3),
+          "pending replacement events leave the prior presentation intact");
+    const auto pending = state.checkpoint();
+    ffa::app::NativeObjTilePresentation restored;
+    restored.restore_checkpoint(pending);
+    check(restored.suppressed(2) && !restored.suppressed(3),
+          "checkpoint restore keeps pending player-tile events behind the presentation boundary");
+    check(restored.present() && !restored.suppressed(2) && restored.suppressed(3),
+          "the restored pending events commit atomically at the next VBlank");
+    check(state.present() && !state.suppressed(2) && state.suppressed(3),
+          "the original pending events commit through the same owner path");
+
+    check(!state.observe_player_tile(0xFF, 0x31), "a destination that is not tile-aligned is rejected");
+    check(!state.present(), "a rejected event cannot silently change presentation state");
+    state.reset();
+    check(!state.suppressed(2) && !state.suppressed(3), "reset discards both presented and pending suppression");
 }
 
 void test_connected_room_bounds() {
@@ -201,6 +234,34 @@ void test_gameplay_runtime() {
           "vanilla gameplay presents the first room-scroll frame instead of compressing it");
 }
 
+void test_native_renderer_bootstrap_scope() {
+    ffa::game::Snapshot snapshot;
+    check(ffa::app::NativeRendererState::bootstrap_scope(snapshot) == ffa::app::NativeObjBootstrapScope::kBootOnly,
+          "fresh boot seeds only fixed boot OBJ tiles instead of interpreting leftover gameplay WRAM");
+
+    auto& player      = snapshot.entities[ffa::game::kPlayerSlot];
+    player.raw_facing = ffa::game::kSouth;
+    player.collision  = ffa::game::kPlayerCollisionByte;
+    player.x          = 80;
+    player.y          = 72;
+    check(ffa::app::NativeRendererState::bootstrap_scope(snapshot) ==
+              ffa::app::NativeObjBootstrapScope::kPresentedOwners,
+          "an on-screen ROM-identified player enables semantic player and NPC bootstrap");
+
+    player.x = 248;
+    player.y = 0;
+    check(ffa::app::NativeRendererState::bootstrap_scope(snapshot) == ffa::app::NativeObjBootstrapScope::kBootOnly,
+          "a parked player slot does not license gameplay cache reconstruction");
+}
+
+void test_dmg_actor_oracle_attributes() {
+    check(ffa::app::normalize_dmg_oam_attribute(0x00) == 0x00, "DMG OBP0 maps to native palette index zero");
+    check(ffa::app::normalize_dmg_oam_attribute(0x10) == 0x01,
+          "DMG OBP1 hardware bit maps to native palette index one");
+    check(ffa::app::normalize_dmg_oam_attribute(0xF0) == 0xE1,
+          "DMG oracle normalization preserves flip/priority bits while translating OBP1");
+}
+
 void test_scene_asset_model_names() {
     ffa::app::SceneAssets assets;
     std::string error;
@@ -221,8 +282,11 @@ int main() {
     test_rejections();
     test_live_geometry_cache();
     test_default_window_extent();
+    test_native_obj_tile_presentation();
     test_connected_room_bounds();
     test_gameplay_runtime();
+    test_native_renderer_bootstrap_scope();
+    test_dmg_actor_oracle_attributes();
     test_scene_asset_model_names();
     std::println("{} check(s) run, {} failed", g_checks, g_failures);
     return g_failures == 0 ? 0 : 1;

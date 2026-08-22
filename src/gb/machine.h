@@ -12,6 +12,7 @@
 // over without the renderer noticing.
 #pragma once
 
+#include <array>
 #include <cstdint>
 #include <filesystem>
 #include <functional>
@@ -203,9 +204,13 @@ class Machine {
     std::unique_ptr<std::uint32_t[]> pixels_;
     ExecuteHook execute_hook_;
     struct ExecuteWatchEntry {
-        std::uint16_t address = 0;
+        int next = -1;
         ExecuteWatch watch;
     };
+    // SameBoy must still cross its public execution callback while semantic observers are active,
+    // but dispatch inside the port is O(watches at this PC), not O(all native subsystems) for
+    // every guest opcode. Multiple owners may deliberately share one presentation boundary.
+    std::array<int, 65536> execute_watch_heads_{};
     std::vector<ExecuteWatchEntry> execute_watches_;
     WriteHook write_hook_;
     std::vector<std::uint16_t> ret_stubs_; // sorted; almost always one or two entries

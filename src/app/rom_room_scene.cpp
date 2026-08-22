@@ -116,7 +116,7 @@ RomRoomScene build_rom_room_scene(const world::RomData& rom, std::span<const std
     }
     scene.mesh = std::make_shared<world::RoomMesh>(world::build_room_mesh(
         scene.room.tiles, metatiles, scene.art, nullptr, map, scene.tile_atlas, look.ambient_occlusion,
-        models.empty() ? nullptr : &models, scene.palette_rgb, authored));
+        models.empty() ? nullptr : &models, scene.palette_rgb, authored, rooms.terrain(map, rx, ry)));
     return scene;
 }
 
