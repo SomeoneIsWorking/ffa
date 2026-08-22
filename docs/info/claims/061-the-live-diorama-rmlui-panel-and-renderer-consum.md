@@ -5,8 +5,8 @@ status: holds
 created: 2026-08-20
 tags: ui,render
 depends: src/main.cpp#main, src/app/control_panel.cpp#ControlPanel
-reconfirmed: 2026-08-21
-verified_at: 2026-08-21 14:03:54
+reconfirmed: 2026-08-22
+verified_at: 2026-08-22 12:09:26
 ---
 
 ## Claim
@@ -36,3 +36,7 @@ Default launcher on 2026-08-21 constructed one ControlState shared by the RmlUi 
 ## Re-confirmed 2026-08-21
 
 Reconfirmed after adding the independent cast-shadow binding: full 17/17 verification passed; the real launcher opened the same control state consumed by the renderer and exited normally.
+
+## Re-confirmed 2026-08-22
+
+The bounded default launcher opened RmlUi on Wayland/Vulkan and the live callback still reads the same ControlState instance for camera, look, grade and DX selection after SceneAssets reload ownership changed.

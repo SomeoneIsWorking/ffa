@@ -5,8 +5,8 @@ status: holds
 created: 2026-08-21
 tags: hd2d,authoring,reference,tree
 depends: src/world/room_patterns.cpp#synthesize_room_scene, src/world/room_prop_geometry.cpp#append_room_props
-reconfirmed: 2026-08-21
-verified_at: 2026-08-21 12:52:12
+reconfirmed: 2026-08-22
+verified_at: 2026-08-22 12:09:26
 ---
 
 ## Claim
@@ -33,3 +33,7 @@ Verified 2026-08-21: the parsed scene contains exactly one prop at cell (0,4), l
 ## Re-confirmed 2026-08-21
 
 Reverified after ed2874b landed: the room still loads one level-one conifer prop at cell (0,4), the focused geometry test and full 15/15 suite pass, and no camera-only change touched room prop emission.
+
+## Re-confirmed 2026-08-22
+
+The focused pattern test requires Tree / Cliff / Land to emit the original tree, textured cliff, and same-cell level-one tree prop, with model vertices in both cells. A real map 00 room 5,6 DX render shows the composite.

@@ -5,8 +5,8 @@ status: holds
 created: 2026-08-07
 tags: render,design
 depends: src/world/room_patterns.cpp#synthesize_room_scene, src/world/voxel_surface_mesh.cpp#emit_textured_vox_model
-reconfirmed: 2026-08-21
-verified_at: 2026-08-21 12:35:20
+reconfirmed: 2026-08-22
+verified_at: 2026-08-22 12:09:26
 ---
 
 ## Claim
@@ -67,3 +67,7 @@ Verified by Clang build, 10/10 CTest, ffa --selftest, and a two-frame live DX Wa
 ## Re-confirmed 2026-08-21
 
 Verified 2026-08-21 after adding same-cell props: prop geometry still requires an explicit scene line and named voxel model; it does not infer occupancy, group neighbours, replace floors, or create a walk surface. Full 14/14 CTest and binary selftest passed.
+
+## Re-confirmed 2026-08-22
+
+Pattern placement now composes named authored voxel models from authored terrain classes and local neighborhoods; no collision bit or source pixel generates occupancy. Full verifier passed 19/19 tests, including the exact three-model tree-cliff pattern gate.

@@ -5,8 +5,8 @@ status: holds
 created: 2026-08-21
 tags: render,world,camera
 depends: src/app/connected_world.cpp#build_connected_world, src/app/rom_room_scene.cpp#build_rom_room_scene, src/render/diorama.cpp#Diorama, src/render/camera_rig.cpp#CameraRig
-reconfirmed: 2026-08-21
-verified_at: 2026-08-21 14:03:54
+reconfirmed: 2026-08-22
+verified_at: 2026-08-22 12:09:26
 ---
 
 ## Claim
@@ -28,3 +28,7 @@ Full scripts/verify.sh passed 17/17 CTest plus selftest, clang-format, clang-tid
 ## Re-confirmed 2026-08-21
 
 Reconfirmed by real 1024x576 Vulkan renders of map 00 room (5,6): both shadow-on and shadow-off runs streamed 25 of 25 visible chunks and preserved exact continuous map-space origins; full 17/17 verification passed.
+
+## Re-confirmed 2026-08-22
+
+A real DX render of map 00 room 5,6 after pattern integration streamed 25 of 25 chunks in shared map coordinates; connected-world bounds tests and the full 19/19 suite pass.
