@@ -59,8 +59,8 @@ float RoomMesh::walk_height_at(float x, float z) const {
     return support ? std::max(cached, *support) : cached;
 }
 
-TerrainPoint RoomMesh::project_guest(float x, float z) const {
-    if (terrain_layout) {
+TerrainPoint RoomMesh::project_guest(float x, float z, bool on_vine) const {
+    if (on_vine && terrain_layout) {
         if (const auto climb = terrain_layout->project_climb(x, z)) return *climb;
     }
     return {.x = x, .y = walk_height_at(x, z), .z = z, .climbing = false};
@@ -707,13 +707,13 @@ SpriteBatch build_actor_sprite_batch(std::span<const ActorSprite> actors, bool c
     std::vector<SpriteVertex> shadows;
 
     for (const ActorSprite& actor : actors) {
-        const float guest_x = static_cast<float>(actor.screen_x) / 16.0f;
-        const float guest_z = static_cast<float>(actor.screen_y + 16) / 16.0f;
-        const TerrainPoint projected =
-            terrain ? terrain->project_guest(guest_x, guest_z) : TerrainPoint{.x = guest_x, .y = 0.0f, .z = guest_z};
-        const float wx = projected.x;
-        const float wy = projected.y;
-        const float wz = projected.z;
+        const float guest_x          = static_cast<float>(actor.foot_x) / 16.0f;
+        const float guest_z          = static_cast<float>(actor.foot_y) / 16.0f;
+        const TerrainPoint projected = terrain ? terrain->project_guest(guest_x, guest_z, actor.on_vine)
+                                               : TerrainPoint{.x = guest_x, .y = 0.0f, .z = guest_z};
+        const float wx               = projected.x;
+        const float wy               = projected.y;
+        const float wz               = projected.z;
         ++batch.actors_resolved;
 
         if (actor.player) {
@@ -755,10 +755,10 @@ SpriteBatch build_actor_sprite_batch(std::span<const ActorSprite> actors, bool c
                 if (flip_x) std::swap(u0, u1);
                 if (flip_y) std::swap(v0, v1);
 
-                const float y_lo           = 1.0f + static_cast<float>(1 - half) * 0.5f;
+                const float y_lo           = static_cast<float>(1 - half) * 0.5f;
                 const float y_hi           = y_lo + 0.5f;
-                const float guest_y_lo     = static_cast<float>(actor.screen_y + (half + 1) * 8);
-                const float guest_y_hi     = static_cast<float>(actor.screen_y + half * 8);
+                const float guest_y_lo     = static_cast<float>(actor.foot_y + (half - 1) * 8);
+                const float guest_y_hi     = static_cast<float>(actor.foot_y + (half - 2) * 8);
                 const SpriteVertex quad[4] = {
                     {wx, wy, wz, u0, v1, x_lo, y_lo, palette, guest_y_lo},
                     {wx, wy, wz, u1, v1, x_hi, y_lo, palette, guest_y_lo},
@@ -770,9 +770,9 @@ SpriteBatch build_actor_sprite_batch(std::span<const ActorSprite> actors, bool c
             }
         }
         lucent::debug("render",
-                      "  native actor slot {}: screen ({},{}) tiles ${:02x}/${:02x} attrs ${:02x}/${:02x} "
+                      "  native actor slot {}: foot ({},{}) tiles ${:02x}/${:02x} attrs ${:02x}/${:02x} "
                       "at ({:.2f}, {:.2f})",
-                      actor.slot, actor.screen_x, actor.screen_y, actor.tile_left, actor.tile_right, actor.attr_left,
+                      actor.slot, actor.foot_x, actor.foot_y, actor.tile_left, actor.tile_right, actor.attr_left,
                       actor.attr_right, wx, wz);
     }
 

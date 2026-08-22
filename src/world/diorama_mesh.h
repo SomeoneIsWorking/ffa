@@ -107,7 +107,7 @@ struct RoomMesh {
     std::optional<TerrainLayout> terrain_layout;
 
     float walk_height_at(float x, float z) const;
-    TerrainPoint project_guest(float x, float z) const;
+    TerrainPoint project_guest(float x, float z, bool on_vine) const;
 
     // How finished this room is, reported with its denominator every time. An unauthored cell lies
     // flat, so a room full of them looks like a floor plan rather than a diorama — which is the
@@ -171,19 +171,22 @@ struct SpriteVertex {
     float guest_y; // original 160x144 presentation Y, preserved through the HD-2D transform
 };
 
-// One native actor resolved from the ROM's metasprite tables. `screen_x/screen_y` are the object's
-// WRAM coordinates, and the two tiles are the 8x16 pieces selected by setMetaspriteForObject. The
-// renderer never groups hardware sprites: one semantic object enters and one billboard comes out.
+// One native actor resolved from the ROM's metasprite tables. `foot_x/foot_y` are the object's WRAM
+// coordinates and already name the 16px metasprite baseline (the hardware subtracts OAM's 16px Y
+// bias during presentation). The two tiles are the 8x16 pieces selected by setMetaspriteForObject.
+// The renderer never groups hardware sprites: one semantic object enters and one billboard comes
+// out. `on_vine` is the game's metatile-attribute predicate, not proximity to enhanced geometry.
 struct ActorSprite {
     int slot                = 0;
-    int screen_x            = 0;
-    int screen_y            = 0;
+    int foot_x              = 0;
+    int foot_y              = 0;
     std::uint8_t tile_left  = 0;
     std::uint8_t tile_right = 0;
     std::uint8_t attr_left  = 0;
     std::uint8_t attr_right = 0;
     bool player             = false;
     bool hide               = false;
+    bool on_vine            = false;
 };
 
 struct SpriteBatch {

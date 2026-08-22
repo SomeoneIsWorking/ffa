@@ -123,9 +123,14 @@ at world `-x, +y, -z`: top-left in the yaw-zero camera. Both Lambert shading and
 shadow camera consume that one frame. North-facing cliff walls live in the terrain stream, so their
 shadow travels south-east onto the visible lower ground rather than north onto the raised cap.
 
-**OAM bias.** OAM stores screen position biased by **(+8, +16)**. An entity's WRAM `x`,`y` are the
-unbiased values — `oam.x - 8`, `oam.y - 16` — which is how `cross_check_against_oam()` matches the
-two, within 16 px.
+**Actor baseline and OAM bias.** OAM's visible pixels begin at raw **(x - 8, y - 16)**, but the
+entity WRAM `x`,`y` match the metasprite's raw OAM anchor: `x` is its horizontal centre and `y` is
+its 16px baseline/foot. Do not subtract or add the hardware bias when mapping an entity into world
+space. Slot 8 in map `$00` room `(7,5)` proves both OAM pieces and WRAM carry raw `y=49`, while its
+visible pixels occupy rows 33..48. `actor_terrain` separately ports setFrameForObject's native vine
+predicate: sample `(y >> 3) - 1, x >> 3` and test metatile attribute `$0800`. Only a positive result
+may enter an authored climb corridor; ordinary actors standing over the same source-space line use
+the horizontal support beneath their foot.
 
 **Tile atlases.** 128x256 R8, one byte per pixel holding a colour **index 0-3**, never a colour.
 16 slots across, 32 down = 256 slots per VRAM bank, bank 1 stacked under bank 0 (slot = `tile +
@@ -209,7 +214,8 @@ world-3D climb links. A `support NAME level=N ...` outline is the single topolog
 wall top from named outline edges. `vertices=N,...` may condense collinear boundary edges so source
 art columns and geometric edges need not have the same count; skipping a turn is rejected. Every
 remaining interior edge receives a wall skirt down to its adjacent support or level zero, using the
-support's named live wall metatile; `open=` is reserved for a real connected-room seam. Collinear
+support's named live wall metatile; `open=` is accepted only when both endpoints lie on the same
+room boundary. An interior diagonal whose endpoint merely touches a boundary is not a seam. Collinear
 outline vertices are retained because separate source columns may own them even though cap
 tessellation can omit them. Clockwise authoring is required so edge numbers cannot silently change.
 The level-zero ground picture
@@ -219,11 +225,15 @@ than the renderer's clear colour.
 The first chunk is map `$00` room `(7,5)`: its elevated support areas are exactly 8/6/13/2 cell² at
 levels 4/5/3/1. The lower-east outline contains the source's vertical → diagonal-in → diagonal-out →
 horizontal V, five facade arcs consume all 39 cliff-art cells across 14 support-derived segments,
-and five exposed interior edges close to their exact lower levels.
+and eight exposed interior edges close to their exact lower levels.
 Five vine links interpolate between elevations. `TerrainLayout` contains repo-authored numeric
 topology only; the FFA ROM remains the source of pixels and collision semantics, while AoM is an
-offline layout reference. The same layout builds the terrain and backs `RoomMesh::project_guest` for
-actor and player-camera anchors, so climbing has no render-only correction. A dot in a level row means
+offline layout reference. Map `$00` room `(7,6)` adds the exact 5.5-cell² northwest contour—west
+boundary, south run, diagonal shoulder, and east return—plus its separate 2-cell² northeast shelf.
+The `$51/$52` and `$6e/$69` strips paint those real facades instead of the generic pattern flattening
+the contour into a six-cell rectangle. The same layouts build terrain and back
+`RoomMesh::project_guest`; `actor_terrain` decides from native semantics whether that projection may
+use a climb link. A dot in a level row means
 no horizontal support when that elevation has no authored outline.
 The shipping authoring target is therefore a repo-native enhanced-world dataset, not an AoM port at
 runtime: players provide only FFA plus the optional FFA DX patch. AoM is useful to an author as an

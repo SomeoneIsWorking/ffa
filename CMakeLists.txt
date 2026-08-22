@@ -111,6 +111,7 @@ add_custom_target(shaders DEPENDS ${SHADER_HEADERS})
 
 # ── world + render: the diorama ────────────────────────────────────────────────────────────────
 add_library(ffa_world STATIC
+    src/world/actor_terrain.cpp
     src/world/vox_model.cpp
     src/world/rom_data.cpp
     src/world/collision.cpp
@@ -267,6 +268,7 @@ add_test(NAME tidy_room_patterns
                  ${CMAKE_CURRENT_SOURCE_DIR}/src/world/room_patterns.cpp)
 add_test(NAME tidy_terrain_layout
          COMMAND ${CLANG_TIDY_EXE} -p ${CMAKE_BINARY_DIR}
+                 ${CMAKE_CURRENT_SOURCE_DIR}/src/world/actor_terrain.cpp
                  ${CMAKE_CURRENT_SOURCE_DIR}/src/world/diorama_mesh.cpp
                  ${CMAKE_CURRENT_SOURCE_DIR}/src/world/room_scene_geometry.cpp
                  ${CMAKE_CURRENT_SOURCE_DIR}/src/world/terrain_facade_geometry.cpp

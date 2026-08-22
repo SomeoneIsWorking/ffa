@@ -14,6 +14,7 @@
 #include "app/rom_room_scene.h"
 #include "gb/machine.h"
 #include "lucent/log.h"
+#include "world/actor_terrain.h"
 #include "world/room_patterns.h"
 
 namespace ffa::app {
@@ -110,7 +111,11 @@ LiveScene build_live_scene(const gb::Machine& machine, const game::Snapshot& sna
     }
 
     NativeActorResult native = actor_state.resolve(snap, machine.wram(), machine.peek(0xC0AC));
-    for (auto& actor : native.actors) actor.hide = actor.player && hide_player;
+    const auto metatiles     = world_rom.metatiles(snap.room.map);
+    for (auto& actor : native.actors) {
+        actor.hide    = actor.player && hide_player;
+        actor.on_vine = world::actor_is_on_vine(actor.foot_x, actor.foot_y, snap.room.tiles, metatiles);
+    }
     scene.sprites = world::build_actor_sprite_batch(native.actors, look.contact_shadows, scene.mesh.get());
     if (native.unresolved != 0) {
         lucent::error("render", "native actor renderer resolved {} of {} on-screen object(s); {} are MISSING",

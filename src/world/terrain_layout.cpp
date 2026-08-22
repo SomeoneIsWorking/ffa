@@ -110,13 +110,28 @@ bool validate_support(TerrainSupport& support, const fs::path& path, int line, s
             }
         }
     }
-    std::ranges::sort(support.open_edges);
-    if (std::ranges::adjacent_find(support.open_edges) != support.open_edges.end() ||
+    if (!std::ranges::is_sorted(support.open_edges) ||
+        std::ranges::adjacent_find(support.open_edges) != support.open_edges.end() ||
         std::ranges::any_of(support.open_edges, [count = support.outline.size()](int edge) {
             return edge < 0 || edge >= static_cast<int>(count);
         })) {
-        error = path.string() + ':' + std::to_string(line) + ": support open edges must be unique outline indices";
+        error =
+            path.string() + ':' + std::to_string(line) + ": support open edges must be sorted unique outline indices";
         return false;
+    }
+    const auto on_same_room_boundary = [](const TerrainFacadePoint& a, const TerrainFacadePoint& b) {
+        return (a.x == 0.0f && b.x == 0.0f) ||
+               (a.x == static_cast<float>(kRoomW) && b.x == static_cast<float>(kRoomW)) ||
+               (a.z == 0.0f && b.z == 0.0f) || (a.z == static_cast<float>(kRoomH) && b.z == static_cast<float>(kRoomH));
+    };
+    for (const int edge : support.open_edges) {
+        const TerrainFacadePoint& start = support.outline[static_cast<std::size_t>(edge)];
+        const TerrainFacadePoint& end   = support.outline[(static_cast<std::size_t>(edge) + 1) % count];
+        if (!on_same_room_boundary(start, end)) {
+            error = path.string() + ':' + std::to_string(line) +
+                    ": support open edge must lie completely on one room boundary";
+            return false;
+        }
     }
     const float area = signed_twice_area(support.outline);
     if (std::abs(area) <= kTerrainGeometryEpsilon) {
@@ -461,8 +476,8 @@ bool load_layout(const fs::path& path, const std::array<int, 3>& key, TerrainLay
         error = path.string() + ": terrain layout must contain all 8 level-row directives";
         return false;
     }
-    if (out.facades().empty() || out.climbs().empty()) {
-        error = path.string() + ": terrain layout needs at least one facade and one climb";
+    if (out.facades().empty()) {
+        error = path.string() + ": terrain layout needs at least one facade";
         return false;
     }
     return true;

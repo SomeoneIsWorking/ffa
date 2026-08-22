@@ -1,12 +1,13 @@
 ---
 id: C064
 kind: claim
-status: holds
+status: falsified
 created: 2026-08-21
 tags: hd2d,render,sprites,camera
 depends: src/render/camera_view.cpp#camera_basis, src/render/diorama.cpp#Diorama::render, src/world/diorama_mesh.cpp#build_sprite_batch
 reconfirmed: 2026-08-22
 verified_at: 2026-08-22 16:12:07
+falsified_on: 2026-08-22
 ---
 
 ## Claim
@@ -40,3 +41,9 @@ The final attack regression keeps the player anchor fixed when attack OAM expand
 ## Re-confirmed 2026-08-22
 
 Re-verified after the native actor rewrite: render/world tests pass and the strict headless Vulkan render shows 20 semantic billboards; sprite shader camera-up/right offsets and entity-foot anchors remain separate.
+
+## FALSIFIED 2026-08-22
+
+Slot 8 proves entity Y=49 is already the raw OAM metasprite baseline: the old builder added 16, so feet did not remain at the WRAM-derived anchor and the claim falsified itself.
+
+> Anything that cited this claim as proof must be re-checked. Grep the repo for it.

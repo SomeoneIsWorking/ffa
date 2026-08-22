@@ -282,16 +282,16 @@ int main() {
         const auto native = ffa::world::build_actor_sprite_batch(actors, false);
         check(native.actors_resolved == 2 && native.quads == 8,
               "native touching actors remain two semantic billboards");
-        check(native.player_found && native.player_x == 5.0f && native.player_z == 5.0f,
+        check(native.player_found && native.player_x == 5.0f && native.player_z == 4.0f,
               "native player anchor comes directly from its object coordinates");
         check(native.vertices.size() == 48 && native.vertices[24].z - native.vertices[0].z == 1.0f,
               "native actor geometry keeps each object's own screen-space anchor");
-        check(native.vertices[0].guest_y == 72.0f && native.vertices[2].guest_y == 64.0f &&
-                  native.vertices[6].guest_y == 80.0f && native.vertices[8].guest_y == 72.0f,
+        check(native.vertices[0].guest_y == 56.0f && native.vertices[2].guest_y == 48.0f &&
+                  native.vertices[6].guest_y == 64.0f && native.vertices[8].guest_y == 56.0f,
               "native actor fragments retain their original LCD scanline through the billboard transform");
 
         ffa::world::RoomMesh elevated;
-        elevated.walk_surface[80 * ffa::world::RoomMesh::kSurfaceW + 80] = 0.75f;
+        elevated.walk_surface[64 * ffa::world::RoomMesh::kSurfaceW + 80] = 0.75f;
         const auto raised = ffa::world::build_actor_sprite_batch(actors, true, &elevated);
         check(raised.shadow_vertices == 12 && std::abs(raised.vertices.front().y - 0.77f) < 0.0001f &&
                   std::abs(raised.vertices[raised.shadow_vertices].y - 0.75f) < 0.0001f,

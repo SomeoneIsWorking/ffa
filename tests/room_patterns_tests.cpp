@@ -6,6 +6,7 @@
 #include <utility>
 #include <vector>
 
+#include "world/actor_terrain.h"
 #include "world/diorama_mesh.h"
 #include "world/room_patterns.h"
 #include "world/terrain_layout.h"
@@ -208,6 +209,11 @@ int main() {
         check(!invalid_edge.load("tests/fixtures/terrain_invalid_edge", edge_error) &&
                   edge_error.contains("outside the support outline"),
               "terrain parsing rejects an out-of-range facade edge instead of modulo-wrapping it");
+        TerrainLayoutLibrary invalid_open_edge;
+        std::string open_edge_error;
+        check(!invalid_open_edge.load("tests/fixtures/terrain_invalid_open_edge", open_edge_error) &&
+                  open_edge_error.contains("one room boundary"),
+              "terrain parsing rejects an interior contour falsely declared as a room opening");
     }
 
     // ── 7. Long cliffs retain their authored multi-level topology and climb projection ──────────
@@ -262,6 +268,7 @@ int main() {
             const std::array<std::uint8_t, kRoomW * kRoomH> tiles = {} /* taken out of the history: it was the ROM's */;
             const RoomScene pattern = synthesize_room_scene(0x00, 7, 5, tiles);
             std::vector<Metatile> metatiles(0x65);
+            metatiles[0x0b].attr_b = 0x08;
             std::vector<CellArt> art(kRoomW * kRoomH);
             for (std::size_t cell = 0; cell < art.size(); ++cell) {
                 for (std::size_t quadrant = 0; quadrant < art[cell].sub.size(); ++quadrant) {
@@ -293,8 +300,8 @@ int main() {
                       authored.terrain_support_vertices == authored.terrain_support_triangles * 3 &&
                       std::abs(authored.terrain_support_projected_area - 29.0f) < 0.001f,
                   "rendered caps tessellate the same four supports without gaining bounding-box area");
-            check(authored.terrain_support_skirt_edges == 5 && authored.terrain_support_skirt_vertices == 240,
-                  "unpainted interior support boundaries close to their exact adjacent lower levels");
+            check(authored.terrain_support_skirt_edges == 8 && authored.terrain_support_skirt_vertices == 552,
+                  "every unpainted interior support boundary closes to its exact adjacent lower level");
             std::vector<Vertex> skirt_vertices;
             const TerrainSupportSkirtStats skirt_stats =
                 append_terrain_support_skirts(skirt_vertices, *terrain, tiles, art, 0.94f);
@@ -304,9 +311,9 @@ int main() {
             const auto level_one_to_zero  = std::ranges::any_of(skirt_vertices, [](const Vertex& vertex) {
                 return vertex.x == 9.0f && vertex.z == 6.0f && vertex.y == 0.0f && vertex.nx == -1.0f;
             });
-            check(skirt_stats.edges == 5 && skirt_stats.vertices == 240 && skirt_stats.missing_wall_art == 0 &&
+            check(skirt_stats.edges == 8 && skirt_stats.vertices == 552 && skirt_stats.missing_wall_art == 0 &&
                       skirt_stats.overlapping_facade == 0 && level_three_to_one && level_one_to_zero,
-                  "support skirts close the level-3/1 and level-1/0 boundaries at their exact endpoints and normals");
+                  "support skirts close internal diagonals and the level-3/1 and level-1/0 boundaries");
 
             check(authored.terrain_facades == 5 && authored.terrain_facade_segments == 14 &&
                       authored.terrain_facade_source_cells == 39 && authored.terrain_facade_vertices == 39 * 4 * 6,
@@ -314,13 +321,52 @@ int main() {
             check(authored.terrain_diagonal_facade_segments == 7,
                   "the authored mesh retains every diagonal segment in its support-derived facade arcs");
 
-            const ActorSprite player  = {.screen_x = 40, .screen_y = 8, .player = true};
+            const bool player_on_vine = actor_is_on_vine(40, 24, tiles, metatiles);
+            const ActorSprite player  = {.foot_x = 40, .foot_y = 24, .player = true, .on_vine = player_on_vine};
             const SpriteBatch sprites = build_actor_sprite_batch(std::span(&player, 1), false, &authored);
             check(sprites.player_found && std::abs(sprites.player_x - 2.5f) < 0.001f &&
                       std::abs(sprites.player_z - 2.5f) < 0.001f && !sprites.vertices.empty() &&
                       std::abs(sprites.vertices.front().y - 2.0f) < 0.001f &&
                       std::abs(sprites.vertices.front().z - 2.5f) < 0.001f,
-                  "actor feet and the player camera anchor consume the same guest-to-world climb projection");
+                  "a vine-positive actor and the player camera anchor consume the same climb projection");
+
+            const bool enemy_on_vine       = actor_is_on_vine(120, 49, tiles, metatiles);
+            const ActorSprite enemy        = {.slot = 8, .foot_x = 120, .foot_y = 49, .on_vine = enemy_on_vine};
+            const SpriteBatch enemy_sprite = build_actor_sprite_batch(std::span(&enemy, 1), false, &authored);
+            check(!enemy_on_vine && !enemy_sprite.vertices.empty() &&
+                      std::abs(enemy_sprite.vertices.front().x - 7.5f) < 0.001f &&
+                      std::abs(enemy_sprite.vertices.front().y - 3.0f) < 0.001f &&
+                      std::abs(enemy_sprite.vertices.front().z - 3.0625f) < 0.001f,
+                  "the real slot-8 baseline stands on level three instead of snapping onto an overlapping vine");
+
+            const TerrainLayout* contour_room = terrain_library.find(0x00, 7, 6);
+            check(contour_room != nullptr && terrain_library.layout_count() == 2,
+                  "map $00 room (7,6) has its own exact contour topology");
+            if (contour_room != nullptr) {
+                const TerrainSupport* northwest = contour_room->support("northwest-contour");
+                const TerrainSupport* northeast = contour_room->support("northeast-contour");
+                check(northwest && northeast && std::abs(northwest->area() - 5.5f) < 0.001f &&
+                          std::abs(northeast->area() - 2.0f) < 0.001f && contour_room->climbs().empty(),
+                      "room (7,6) retains both exact level-one collision loops without inventing a climb");
+                check(contour_room->support_height_at(1.1f, 2.75f) == 1.0f &&
+                          !contour_room->support_height_at(1.5f, 2.75f) &&
+                          contour_room->support_height_at(9.5f, 1.0f) == 1.0f,
+                      "walk support follows both sides of the northwest diagonal and the northeast shelf");
+
+                const std::array<std::uint8_t, kRoomW * kRoomH> contour_tiles = {} /* taken out of the history: it was the ROM's */;
+                const RoomScene contour_pattern = synthesize_room_scene(0x00, 7, 6, contour_tiles);
+                const RoomMesh contour_mesh =
+                    build_room_mesh(contour_tiles, metatiles, art, nullptr, 0x00, {}, 0.0f, &terrain_models,
+                                    terrain_palettes, &contour_pattern, contour_room);
+                check(contour_mesh.terrain_supports == 2 &&
+                          std::abs(contour_mesh.terrain_support_projected_area - 7.5f) < 0.001f &&
+                          contour_mesh.terrain_facades == 3 && contour_mesh.terrain_facade_segments == 4 &&
+                          contour_mesh.terrain_diagonal_facade_segments == 1,
+                      "room (7,6) cap and facade geometry consume the same two closed contours");
+                check(contour_mesh.terrain_support_skirt_edges == 1 &&
+                          contour_mesh.terrain_support_skirt_vertices == 24,
+                      "only the northeast south edge needs a generated closure skirt");
+            }
         }
     }
 
