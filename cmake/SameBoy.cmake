@@ -62,7 +62,9 @@ set(CGB_BOOTROM_HEADER ${CMAKE_BINARY_DIR}/generated/cgb_boot.h)
 
 add_custom_command(
     OUTPUT ${BOOTROM_BIN}
-    COMMAND ${CMAKE_COMMAND} -E env "PATH=${RGBDS_BIN_DIR}:$ENV{PATH}"
+    # SameBoy changes its working directory. A project-relative CCACHE_DIR would otherwise create
+    # an untracked cache inside the submodule even though this assembler-only target cannot use it.
+    COMMAND ${CMAKE_COMMAND} -E env --unset=CCACHE_DIR "PATH=${RGBDS_BIN_DIR}:$ENV{PATH}"
             make -C ${SAMEBOY_DIR} bootroms
     DEPENDS ${SAMEBOY_DIR}/BootROMs/dmg_boot.asm ${SAMEBOY_DIR}/BootROMs/pb12.c
     COMMENT "Assembling SameBoy's DMG boot ROM (MIT, built from source)"

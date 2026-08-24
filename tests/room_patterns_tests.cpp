@@ -212,8 +212,8 @@ int main() {
         TerrainLayoutLibrary invalid_open_edge;
         std::string open_edge_error;
         check(!invalid_open_edge.load("tests/fixtures/terrain_invalid_open_edge", open_edge_error) &&
-                  open_edge_error.contains("one room boundary"),
-              "terrain parsing rejects an interior contour falsely declared as a room opening");
+                  open_edge_error.contains("room files cannot own support topology"),
+              "terrain parsing rejects room-owned contour fragments before they can create false openings");
     }
 
     // ── 7. Long cliffs retain their authored multi-level topology and climb projection ──────────
@@ -242,17 +242,17 @@ int main() {
             check(upper_west && terrain_support_owns_cell(*upper_west, 0, 0) &&
                       !terrain_support_owns_cell(*upper_west, 9, 7),
                   "support replacement applies only to cells with positive polygon overlap");
-            check(lower_east && lower_east->outline.size() == 14 && lower_east->outline[13].x == 7.0f &&
-                      lower_east->outline[13].z == 4.0f && lower_east->outline[0].x == 6.0f &&
+            check(lower_east && lower_east->outline.size() == 11 && lower_east->outline[10].x == 7.0f &&
+                      lower_east->outline[10].z == 4.0f && lower_east->outline[0].x == 6.0f &&
                       lower_east->outline[0].z == 5.0f && lower_east->outline[1].x == 7.0f &&
                       lower_east->outline[1].z == 6.0f,
-                  "the lower support retains the inward and outward diagonal edges of the source V contour");
+                  "the room-clipped lower support retains both diagonal edges of the source V contour");
             check(terrain->support_height_at(7.5f, 2.0f) == 5.0f && terrain->support_height_at(7.5f, 2.25f) == 3.0f &&
                       !terrain->support_height_at(6.25f, 4.25f),
                   "support queries choose the highest shared edge and reject the V's bounding-box notch");
             const auto& lower_corner = terrain->facades().back();
-            check(lower_corner.support_name == "lower-east" && lower_corner.support_first_edge == 11 &&
-                      lower_corner.support_vertices == std::vector<int>({11, 13, 0, 1, 3}) &&
+            check(lower_corner.support_name == "lower-east" && lower_corner.support_first_edge == 8 &&
+                      lower_corner.support_vertices == std::vector<int>({8, 10, 0, 1, 3}) &&
                       lower_corner.path.size() == 5 && lower_corner.path[0].x == 7.0f &&
                       lower_corner.path[0].z == 2.0f && lower_corner.path[1].x == 7.0f &&
                       lower_corner.path[1].z == 4.0f && lower_corner.path[2].x == 6.0f &&
@@ -300,8 +300,8 @@ int main() {
                       authored.terrain_support_vertices == authored.terrain_support_triangles * 3 &&
                       std::abs(authored.terrain_support_projected_area - 29.0f) < 0.001f,
                   "rendered caps tessellate the same four supports without gaining bounding-box area");
-            check(authored.terrain_support_skirt_edges == 8 && authored.terrain_support_skirt_vertices == 552,
-                  "every unpainted interior support boundary closes to its exact adjacent lower level");
+            check(authored.terrain_support_skirt_edges == 13 && authored.terrain_support_skirt_vertices == 1080,
+                  "every true contour end closes while room-seam continuations remain open");
             std::vector<Vertex> skirt_vertices;
             const TerrainSupportSkirtStats skirt_stats =
                 append_terrain_support_skirts(skirt_vertices, *terrain, tiles, art, 0.94f);
@@ -311,7 +311,7 @@ int main() {
             const auto level_one_to_zero  = std::ranges::any_of(skirt_vertices, [](const Vertex& vertex) {
                 return vertex.x == 9.0f && vertex.z == 6.0f && vertex.y == 0.0f && vertex.nx == -1.0f;
             });
-            check(skirt_stats.edges == 8 && skirt_stats.vertices == 552 && skirt_stats.missing_wall_art == 0 &&
+            check(skirt_stats.edges == 13 && skirt_stats.vertices == 1080 && skirt_stats.missing_wall_art == 0 &&
                       skirt_stats.overlapping_facade == 0 && level_three_to_one && level_one_to_zero,
                   "support skirts close internal diagonals and the level-3/1 and level-1/0 boundaries");
 
@@ -339,14 +339,18 @@ int main() {
                       std::abs(enemy_sprite.vertices.front().z - 3.0625f) < 0.001f,
                   "the real slot-8 baseline stands on level three instead of snapping onto an overlapping vine");
 
-            const TerrainLayout* contour_room = terrain_library.find(0x00, 7, 6);
-            check(contour_room != nullptr && terrain_library.layout_count() == 2,
-                  "map $00 room (7,6) has its own exact contour topology");
+            const TerrainLayout* contour_room   = terrain_library.find(0x00, 7, 6);
+            const TerrainLayout* east_room      = terrain_library.find(0x00, 8, 5);
+            const TerrainLayout* southeast_room = terrain_library.find(0x00, 8, 6);
+            const TerrainLayout* west_room      = terrain_library.find(0x00, 6, 6);
+            check(contour_room != nullptr && east_room != nullptr && southeast_room != nullptr &&
+                      west_room != nullptr && terrain_library.layout_count() == 5,
+                  "map-space contours generate all five room views touched by their connected geometry");
             if (contour_room != nullptr) {
                 const TerrainSupport* northwest = contour_room->support("northwest-contour");
-                const TerrainSupport* northeast = contour_room->support("northeast-contour");
-                check(northwest && northeast && std::abs(northwest->area() - 5.5f) < 0.001f &&
-                          std::abs(northeast->area() - 2.0f) < 0.001f && contour_room->climbs().empty(),
+                const TerrainSupport* southeast = contour_room->support("southeast");
+                check(northwest && southeast && std::abs(northwest->area() - 5.5f) < 0.001f &&
+                          std::abs(southeast->area() - 2.0f) < 0.001f && contour_room->climbs().empty(),
                       "room (7,6) retains both exact level-one collision loops without inventing a climb");
                 check(contour_room->support_height_at(1.1f, 2.75f) == 1.0f &&
                           !contour_room->support_height_at(1.5f, 2.75f) &&
@@ -363,9 +367,32 @@ int main() {
                           contour_mesh.terrain_facades == 3 && contour_mesh.terrain_facade_segments == 4 &&
                           contour_mesh.terrain_diagonal_facade_segments == 1,
                       "room (7,6) cap and facade geometry consume the same two closed contours");
-                check(contour_mesh.terrain_support_skirt_edges == 1 &&
-                          contour_mesh.terrain_support_skirt_vertices == 24,
-                      "only the northeast south edge needs a generated closure skirt");
+                check(contour_mesh.terrain_support_skirt_edges == 3 &&
+                          contour_mesh.terrain_support_skirt_vertices == 72,
+                      "the contour's true north and south ends close without closing either room seam");
+            }
+
+            if (east_room != nullptr && southeast_room != nullptr && west_room != nullptr && contour_room != nullptr) {
+                const TerrainSupport* east_lower       = east_room->support("lower-east");
+                const TerrainSupport* room75_southeast = terrain->support("southeast");
+                const TerrainSupport* east_southeast   = east_room->support("southeast");
+                const TerrainSupport* south_southeast  = contour_room->support("southeast");
+                const TerrainSupport* far_southeast    = southeast_room->support("southeast");
+                const TerrainSupport* west_northwest   = west_room->support("northwest-contour");
+                const TerrainSupport* south_northwest  = contour_room->support("northwest-contour");
+                check(lower_east && east_lower && lower_east->edge_is_open(4) && east_lower->edge_is_open(12) &&
+                          lower_east->outline[4].x == 10.0f && east_lower->outline[12].x == 0.0f &&
+                          std::abs(lower_east->area() + east_lower->area() - 29.0f) < 0.001f,
+                      "the level-three cliff is one area-preserving contour across rooms (7,5) and (8,5)");
+                check(room75_southeast && east_southeast && south_southeast && far_southeast &&
+                          room75_southeast->edge_is_open(0) && room75_southeast->edge_is_open(4) &&
+                          std::abs(room75_southeast->area() + east_southeast->area() + south_southeast->area() +
+                                   far_southeast->area() - 9.5f) < 0.001f,
+                      "the southeast cliff remains one contour while clipped across four room views");
+                check(west_northwest && south_northwest && west_northwest->edge_is_open(11) &&
+                          south_northwest->edge_is_open(1) &&
+                          std::abs(west_northwest->area() + south_northwest->area() - 14.5f) < 0.001f,
+                      "the northwest cliff continues west with reversed matching seam edges and conserved area");
             }
         }
     }

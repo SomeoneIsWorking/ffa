@@ -4,12 +4,12 @@
 #include <array>
 #include <cmath>
 #include <cstddef>
-#include <cstdint>
 #include <numeric>
 #include <utility>
 #include <vector>
 
 #include "world/room_scene_geometry.h"
+#include "world/terrain_polygon.h"
 
 namespace ffa::world {
 namespace {
@@ -21,16 +21,6 @@ float cross(const Point& a, const Point& b, const Point& c) {
     return (b.x - a.x) * (c.z - a.z) - (b.z - a.z) * (c.x - a.x);
 }
 
-float signed_twice_area(std::span<const Point> polygon) {
-    float area = 0.0f;
-    for (std::size_t i = 0; i < polygon.size(); ++i) {
-        const Point& a = polygon[i];
-        const Point& b = polygon[(i + 1) % polygon.size()];
-        area += a.x * b.z - b.x * a.z;
-    }
-    return area;
-}
-
 float triangle_area(const Triangle& triangle) { return std::abs(cross(triangle[0], triangle[1], triangle[2])) * 0.5f; }
 
 bool point_in_clockwise_triangle(const Point& point, const Triangle& triangle) {
@@ -40,10 +30,11 @@ bool point_in_clockwise_triangle(const Point& point, const Triangle& triangle) {
 }
 
 std::vector<Triangle> triangulate(std::span<const Point> outline) {
-    if (outline.size() < 3 || std::abs(signed_twice_area(outline)) <= kTerrainGeometryEpsilon) return {};
+    if (outline.size() < 3 || std::abs(terrain_polygon_signed_twice_area(outline)) <= kTerrainGeometryEpsilon)
+        return {};
 
     std::vector<Point> polygon(outline.begin(), outline.end());
-    if (signed_twice_area(polygon) > 0.0f) std::reverse(polygon.begin(), polygon.end());
+    if (terrain_polygon_signed_twice_area(polygon) > 0.0f) std::reverse(polygon.begin(), polygon.end());
 
     // Collinear vertices remain meaningful in TerrainSupport: a facade source column can own each
     // of those edges independently. Tessellation has no such ownership, so remove only its local
@@ -98,65 +89,6 @@ std::vector<Triangle> triangulate(std::span<const Point> outline) {
     return triangles;
 }
 
-enum class ClipAxis : std::uint8_t { kX, kZ };
-
-float coordinate(const Point& point, ClipAxis axis) { return axis == ClipAxis::kX ? point.x : point.z; }
-
-Point intersect_boundary(const Point& a, const Point& b, ClipAxis axis, float boundary) {
-    const float from = coordinate(a, axis);
-    const float to   = coordinate(b, axis);
-    const float t    = (boundary - from) / (to - from);
-    return {.x = std::lerp(a.x, b.x, t), .z = std::lerp(a.z, b.z, t)};
-}
-
-std::vector<Point> clip_half_plane(std::span<const Point> input, ClipAxis axis, float boundary, bool keep_greater) {
-    std::vector<Point> output;
-    if (input.empty()) return output;
-    output.reserve(input.size() + 1);
-    const auto inside = [&](const Point& point) {
-        const float value = coordinate(point, axis);
-        return keep_greater ? value >= boundary - kTerrainGeometryEpsilon : value <= boundary + kTerrainGeometryEpsilon;
-    };
-
-    Point previous       = input.back();
-    bool previous_inside = inside(previous);
-    for (const Point& current : input) {
-        const bool current_inside = inside(current);
-        if (previous_inside != current_inside) {
-            output.push_back(intersect_boundary(previous, current, axis, boundary));
-        }
-        if (current_inside) output.push_back(current);
-        previous        = current;
-        previous_inside = current_inside;
-    }
-    return output;
-}
-
-bool same_point(const Point& a, const Point& b) {
-    return std::abs(a.x - b.x) <= kTerrainGeometryEpsilon && std::abs(a.z - b.z) <= kTerrainGeometryEpsilon;
-}
-
-void remove_duplicate_vertices(std::vector<Point>& polygon) {
-    if (polygon.empty()) return;
-    std::vector<Point> unique;
-    unique.reserve(polygon.size());
-    for (const Point& point : polygon) {
-        if (unique.empty() || !same_point(unique.back(), point)) unique.push_back(point);
-    }
-    if (unique.size() > 1 && same_point(unique.front(), unique.back())) unique.pop_back();
-    polygon = std::move(unique);
-}
-
-std::vector<Point> clip_to_rectangle(const Triangle& triangle, float x0, float z0, float x1, float z1) {
-    std::vector<Point> polygon(triangle.begin(), triangle.end());
-    polygon = clip_half_plane(polygon, ClipAxis::kX, x0, true);
-    polygon = clip_half_plane(polygon, ClipAxis::kX, x1, false);
-    polygon = clip_half_plane(polygon, ClipAxis::kZ, z0, true);
-    polygon = clip_half_plane(polygon, ClipAxis::kZ, z1, false);
-    remove_duplicate_vertices(polygon);
-    return polygon;
-}
-
 float sample_shade(const TerrainShadeGrid& grid, float local_x, float local_z) {
     const float fx  = std::clamp(local_x, 0.0f, 1.0f) * 2.0f;
     const float fz  = std::clamp(local_z, 0.0f, 1.0f) * 2.0f;
@@ -205,8 +137,11 @@ bool terrain_support_owns_cell(const TerrainSupport& support, int cell_x, int ce
     const float x1 = x0 + 1.0f;
     const float z1 = z0 + 1.0f;
     for (const Triangle& triangle : triangulate(support.outline)) {
-        std::vector<Point> clipped = clip_to_rectangle(triangle, x0, z0, x1, z1);
-        if (clipped.size() >= 3 && std::abs(signed_twice_area(clipped)) * 0.5f > kTerrainGeometryEpsilon) return true;
+        std::vector<Point> clipped = clip_terrain_polygon_to_rectangle(triangle, x0, z0, x1, z1);
+        if (clipped.size() >= 3 &&
+            std::abs(terrain_polygon_signed_twice_area(clipped)) * 0.5f > kTerrainGeometryEpsilon) {
+            return true;
+        }
     }
     return false;
 }
@@ -253,9 +188,11 @@ TerrainSupportGeometryStats append_terrain_support_cap(std::vector<Vertex>& vert
                     const float z1        = z0 + 0.5f;
                     bool quadrant_emitted = false;
                     for (const Triangle& source : support_triangles) {
-                        std::vector<Point> clipped = clip_to_rectangle(source, x0, z0, x1, z1);
+                        std::vector<Point> clipped = clip_terrain_polygon_to_rectangle(source, x0, z0, x1, z1);
                         if (clipped.size() < 3) continue;
-                        if (signed_twice_area(clipped) > 0.0f) std::reverse(clipped.begin(), clipped.end());
+                        if (terrain_polygon_signed_twice_area(clipped) > 0.0f) {
+                            std::reverse(clipped.begin(), clipped.end());
+                        }
 
                         const int quadrant = quadrant_z * 2 + quadrant_x;
                         for (std::size_t i = 1; i + 1 < clipped.size(); ++i) {

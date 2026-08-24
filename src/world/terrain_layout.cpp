@@ -4,12 +4,15 @@
 #include <charconv>
 #include <cmath>
 #include <fstream>
+#include <numeric>
 #include <span>
 #include <sstream>
 #include <string_view>
 #include <utility>
 
 #include "lucent/log.h"
+#include "world/terrain_map_topology.h"
+#include "world/terrain_polygon.h"
 
 namespace fs = std::filesystem;
 
@@ -23,6 +26,7 @@ class TerrainLayoutParserAccess {
     static void add_facade(TerrainLayout& layout, TerrainFacade facade) { layout.add_facade(std::move(facade)); }
     static void add_climb(TerrainLayout& layout, TerrainClimb climb) { layout.add_climb(climb); }
     static void add_support(TerrainLayout& layout, TerrainSupport support) { layout.add_support(std::move(support)); }
+    static void set_complete_levels(TerrainLayout& layout) { layout.owns_all_cell_levels_ = true; }
 };
 
 namespace {
@@ -43,6 +47,11 @@ bool parse_filename(const fs::path& path, std::array<int, 3>& key) {
            parse_int(std::string_view(stem).substr(0, 2), 16, key[0]) &&
            parse_int(std::string_view(stem).substr(3, 2), 16, key[1]) &&
            parse_int(std::string_view(stem).substr(6, 2), 16, key[2]);
+}
+
+bool parse_map_filename(const fs::path& path, int& map) {
+    const std::string stem = path.stem().string();
+    return stem.size() == 6 && stem.ends_with("-map") && parse_int(std::string_view(stem).substr(0, 2), 16, map);
 }
 
 float turn(const TerrainFacadePoint& a, const TerrainFacadePoint& b, const TerrainFacadePoint& c) {
@@ -69,17 +78,7 @@ bool segments_intersect(const TerrainFacadePoint& a, const TerrainFacadePoint& b
            (cd_a == 0.0f && on_segment(a, c, d)) || (cd_b == 0.0f && on_segment(b, c, d));
 }
 
-float signed_twice_area(std::span<const TerrainFacadePoint> outline) {
-    float area = 0.0f;
-    for (std::size_t i = 0; i < outline.size(); ++i) {
-        const TerrainFacadePoint& a = outline[i];
-        const TerrainFacadePoint& b = outline[(i + 1) % outline.size()];
-        area += a.x * b.z - b.x * a.z;
-    }
-    return area;
-}
-
-bool validate_support(TerrainSupport& support, const fs::path& path, int line, std::string& error) {
+bool validate_support(TerrainSupport& support, const fs::path& path, int line, bool room_bounded, std::string& error) {
     if (support.name.empty() || !std::isfinite(support.level) || support.wall_metatile < 0 ||
         support.wall_metatile > 0xFF || support.outline.size() < 3) {
         error = path.string() + ':' + std::to_string(line) +
@@ -88,9 +87,9 @@ bool validate_support(TerrainSupport& support, const fs::path& path, int line, s
     }
     for (const TerrainFacadePoint& point : support.outline) {
         if (!std::isfinite(point.x) || !std::isfinite(point.z) || point.x < 0.0f || point.z < 0.0f ||
-            point.x > static_cast<float>(kRoomW) || point.z > static_cast<float>(kRoomH)) {
-            error = path.string() + ':' + std::to_string(line) +
-                    ": support coordinates must be finite and inside the room bounds";
+            (room_bounded && (point.x > static_cast<float>(kRoomW) || point.z > static_cast<float>(kRoomH)))) {
+            error = path.string() + ':' + std::to_string(line) + ": support coordinates must be finite, non-negative" +
+                    (room_bounded ? ", and inside the room bounds" : "");
             return false;
         }
     }
@@ -110,30 +109,7 @@ bool validate_support(TerrainSupport& support, const fs::path& path, int line, s
             }
         }
     }
-    if (!std::ranges::is_sorted(support.open_edges) ||
-        std::ranges::adjacent_find(support.open_edges) != support.open_edges.end() ||
-        std::ranges::any_of(support.open_edges, [count = support.outline.size()](int edge) {
-            return edge < 0 || edge >= static_cast<int>(count);
-        })) {
-        error =
-            path.string() + ':' + std::to_string(line) + ": support open edges must be sorted unique outline indices";
-        return false;
-    }
-    const auto on_same_room_boundary = [](const TerrainFacadePoint& a, const TerrainFacadePoint& b) {
-        return (a.x == 0.0f && b.x == 0.0f) ||
-               (a.x == static_cast<float>(kRoomW) && b.x == static_cast<float>(kRoomW)) ||
-               (a.z == 0.0f && b.z == 0.0f) || (a.z == static_cast<float>(kRoomH) && b.z == static_cast<float>(kRoomH));
-    };
-    for (const int edge : support.open_edges) {
-        const TerrainFacadePoint& start = support.outline[static_cast<std::size_t>(edge)];
-        const TerrainFacadePoint& end   = support.outline[(static_cast<std::size_t>(edge) + 1) % count];
-        if (!on_same_room_boundary(start, end)) {
-            error = path.string() + ':' + std::to_string(line) +
-                    ": support open edge must lie completely on one room boundary";
-            return false;
-        }
-    }
-    const float area = signed_twice_area(support.outline);
+    const float area = terrain_polygon_signed_twice_area(support.outline);
     if (std::abs(area) <= kTerrainGeometryEpsilon) {
         error = path.string() + ':' + std::to_string(line) + ": support outline has no tessellatable area";
         return false;
@@ -160,18 +136,16 @@ bool parse_edge_list(std::string_view text, std::vector<int>& edges) {
     return true;
 }
 
-bool parse_support(std::istringstream& fields, TerrainLayout& out, const fs::path& path, int line, std::string& error) {
+bool parse_support(std::istringstream& fields, TerrainLayout& out, const fs::path& path, int line, bool room_bounded,
+                   std::string& error) {
     TerrainSupport support;
     std::string level;
     std::string wall;
-    std::string open;
-    if (!(fields >> support.name >> level >> wall >> open) || !level.starts_with("level=") ||
-        !wall.starts_with("wall=$") || !open.starts_with("open=") ||
+    if (!(fields >> support.name >> level >> wall) || !level.starts_with("level=") || !wall.starts_with("wall=$") ||
         !parse_float(std::string_view(level).substr(6), support.level) ||
-        !parse_int(std::string_view(wall).substr(6), 16, support.wall_metatile) ||
-        !parse_edge_list(std::string_view(open).substr(5), support.open_edges)) {
+        !parse_int(std::string_view(wall).substr(6), 16, support.wall_metatile)) {
         error = path.string() + ':' + std::to_string(line) +
-                ": support needs name level=N wall=$NN open=N,N|- then a clockwise closed outline";
+                ": support needs name level=N wall=$NN then a clockwise closed outline";
         return false;
     }
     std::vector<std::string> coordinates;
@@ -192,7 +166,7 @@ bool parse_support(std::istringstream& fields, TerrainLayout& out, const fs::pat
         error = path.string() + ':' + std::to_string(line) + ": duplicate support name '" + support.name + "'";
         return false;
     }
-    if (!validate_support(support, path, line, error)) return false;
+    if (!validate_support(support, path, line, room_bounded, error)) return false;
     TerrainLayoutParserAccess::add_support(out, std::move(support));
     return true;
 }
@@ -458,7 +432,9 @@ bool load_layout(const fs::path& path, const std::array<int, 3>& key, TerrainLay
         if (kind == "level-row") {
             if (!parse_level_row(fields, out, rows, path, line, error)) return false;
         } else if (kind == "support") {
-            if (!parse_support(fields, out, path, line, error)) return false;
+            error = path.string() + ':' + std::to_string(line) +
+                    ": room files cannot own support topology; put map-space supports in MM-map.terrain";
+            return false;
         } else if (kind == "facade") {
             if (!parse_facade(fields, out, path, line, error)) return false;
         } else if (kind == "facade-path") {
@@ -476,8 +452,39 @@ bool load_layout(const fs::path& path, const std::array<int, 3>& key, TerrainLay
         error = path.string() + ": terrain layout must contain all 8 level-row directives";
         return false;
     }
+    TerrainLayoutParserAccess::set_complete_levels(out);
     if (out.facades().empty()) {
         error = path.string() + ": terrain layout needs at least one facade";
+        return false;
+    }
+    return true;
+}
+
+bool load_map_supports(const fs::path& path, std::vector<TerrainSupport>& supports, std::string& error) {
+    std::ifstream input(path);
+    if (!input) {
+        error = "cannot read map terrain " + path.string();
+        return false;
+    }
+    TerrainLayout parsed;
+    std::string line_text;
+    int line = 0;
+    while (std::getline(input, line_text)) {
+        ++line;
+        const std::string content = line_text.substr(0, line_text.find('#'));
+        std::istringstream fields(content);
+        std::string kind;
+        if (!(fields >> kind)) continue;
+        if (kind != "support") {
+            error =
+                path.string() + ':' + std::to_string(line) + ": map terrain accepts only map-space support directives";
+            return false;
+        }
+        if (!parse_support(fields, parsed, path, line, false, error)) return false;
+    }
+    supports.assign(parsed.supports().begin(), parsed.supports().end());
+    if (supports.empty()) {
+        error = path.string() + ": map terrain needs at least one support";
         return false;
     }
     return true;
@@ -503,7 +510,7 @@ bool TerrainSupport::contains(float x, float z) const {
     return inside;
 }
 
-float TerrainSupport::area() const { return std::abs(signed_twice_area(outline)) * 0.5f; }
+float TerrainSupport::area() const { return std::abs(terrain_polygon_signed_twice_area(outline)) * 0.5f; }
 
 bool TerrainSupport::edge_is_open(int edge) const { return std::ranges::binary_search(open_edges, edge); }
 
@@ -592,18 +599,28 @@ bool TerrainLayoutLibrary::load(const fs::path& directory, std::string& error) {
     }
     std::ranges::sort(paths);
     for (const fs::path& path : paths) {
-        std::array<int, 3> key{};
-        if (!parse_filename(path, key)) {
-            error = "terrain layout filename must be MM-XX-YY.terrain: " + path.filename().string();
-            return false;
-        }
-        TerrainLayout layout;
-        if (!load_layout(path, key, layout, error)) return false;
-        if (!loaded.emplace(key, std::move(layout)).second) {
-            error = "duplicate terrain layout key in " + path.string();
+        int map = -1;
+        if (!parse_map_filename(path, map)) continue;
+        std::vector<TerrainSupport> supports;
+        if (!load_map_supports(path, supports, error) ||
+            !TerrainMapTopology::add_views(loaded, map, supports, path, error)) {
             return false;
         }
     }
+    for (const fs::path& path : paths) {
+        std::array<int, 3> key{};
+        int map = -1;
+        if (parse_map_filename(path, map)) continue;
+        if (!parse_filename(path, key)) {
+            error = "terrain layout filename must be MM-map.terrain or MM-XX-YY.terrain: " + path.filename().string();
+            return false;
+        }
+        TerrainLayout layout;
+        if (auto existing = loaded.find(key); existing != loaded.end()) layout = std::move(existing->second);
+        if (!load_layout(path, key, layout, error)) return false;
+        loaded.insert_or_assign(key, std::move(layout));
+    }
+    if (!TerrainMapTopology::validate_seams(loaded, error)) return false;
     layouts_ = std::move(loaded);
     lucent::info("world", "authored terrain topology: {} room chunk(s) from {}", layouts_.size(), directory.string());
     return true;

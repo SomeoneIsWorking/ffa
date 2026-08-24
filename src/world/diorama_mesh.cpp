@@ -121,11 +121,15 @@ RoomMesh build_room_mesh(std::span<const std::uint8_t> room_tiles, std::span<con
             info.authored = false;
         }
         if (terrain_layout != nullptr) {
-            const auto level = terrain_layout->cell_level(i % kRoomW, i / kRoomW);
+            std::optional<float> level = terrain_layout->cell_level(i % kRoomW, i / kRoomW);
+            for (const TerrainSupport& support : terrain_layout->supports()) {
+                if (!terrain_support_owns_cell(support, i % kRoomW, i / kRoomW)) continue;
+                level = level ? std::max(*level, support.level) : support.level;
+            }
             if (level) {
                 info.spec.level = *level;
                 info.authored   = true;
-            } else {
+            } else if (terrain_layout->owns_all_cell_levels()) {
                 info.spec.shape = Shape::kHidden;
                 info.spec.group.clear();
                 info.authored = true;

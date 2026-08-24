@@ -1,10 +1,11 @@
 ---
 id: C081
 kind: claim
-status: holds
+status: falsified
 created: 2026-08-22
 tags: terrain,rendering
 depends: src/world/terrain_layout.cpp#validate_support, src/world/terrain_support_geometry.cpp#append_terrain_support_skirts, data/diorama/terrain/00-07-06.terrain, tests/room_patterns_tests.cpp
+falsified_on: 2026-08-24
 ---
 
 ## Claim
@@ -18,3 +19,9 @@ The parser rejects an open edge unless both endpoints share one room boundary. T
 ## What would falsify it
 
 Any authored non-boundary edge is accepted as open, cap area differs from 29 or 7.5 cell^2, or a headless contour mask contains renderer clear colour.
+
+## FALSIFIED 2026-08-24
+
+The user observed the connected frame still had broken contours. Its parser gate only proved that a manually open edge lay on some room boundary; it never proved the same support continued through the neighboring room, and the authored supports had been split by room.
+
+> Anything that cited this claim as proof must be re-checked. Grep the repo for it.

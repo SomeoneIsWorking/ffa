@@ -38,6 +38,9 @@ struct TerrainSupport {
     // Closed implicitly: the last point connects back to the first. The parser stores clockwise
     // winding in the world X/Z plane so the cap normal is +Y and facade arcs face outwards.
     std::vector<TerrainFacadePoint> outline;
+    // Derived when one map-space support is clipped into room-sized render views. An edge is open
+    // only when the same polygon continues across that room boundary; terrain files never author
+    // this list directly.
     std::vector<int> open_edges;
 
     bool contains(float x, float z) const;
@@ -92,9 +95,12 @@ class TerrainLayout {
     const std::vector<TerrainFacade>& facades() const { return facades_; }
     const std::vector<TerrainClimb>& climbs() const { return climbs_; }
     const std::vector<TerrainSupport>& supports() const { return supports_; }
+    bool owns_all_cell_levels() const { return owns_all_cell_levels_; }
 
   private:
     friend class TerrainLayoutParserAccess;
+    friend class TerrainLayoutLibrary;
+    friend class TerrainMapTopology;
 
     void set_cell_level(int x, int y, float level);
     void add_facade(TerrainFacade facade);
@@ -102,6 +108,7 @@ class TerrainLayout {
     void add_support(TerrainSupport support);
 
     std::array<std::optional<float>, kRoomW * kRoomH> levels_{};
+    bool owns_all_cell_levels_ = false;
     std::vector<TerrainFacade> facades_;
     std::vector<TerrainClimb> climbs_;
     std::vector<TerrainSupport> supports_;

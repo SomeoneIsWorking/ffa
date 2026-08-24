@@ -206,30 +206,38 @@ exact room placement may give it an explicit `size-x`/`size-z` display footprint
 removing any model voxel. AoM geometry may be measured as a proportion reference, but no AoM mesh,
 texture or generated conversion is a runtime input.
 
-Long vine cliffs are not the reusable one-cell pattern. `data/diorama/terrain/MM-XX-YY.terrain`
-owns an exact room chunk's closed plan-view supports, multi-row facade strips, and guest-2D to
-world-3D climb links. A `support NAME level=N ...` outline is the single topology authority:
+Long vine cliffs are not the reusable one-cell pattern. `data/diorama/terrain/MM-map.terrain` owns
+each closed plan-view support once in map coordinates; `TerrainLayoutLibrary` clips that polygon
+into every room view it crosses. Room files `MM-XX-YY.terrain` own only their complete source-art
+level rows, multi-row facade strips, and guest-2D to world-3D climb links. They are rejected if they
+try to own a support fragment. `terrain_polygon` is the one rectangle-clipping implementation used
+by both loading and cap tessellation. A derived room-boundary edge is open only when sampling across
+it remains inside the map polygon, and loading fails unless the adjacent room has the same reversed
+edge at the same level. Thus a real contour end on a room line receives a wall, while a cliff that
+crosses that line does not gain a seam.
+
+A `support NAME level=N ...` outline remains the topology authority:
 `terrain_support_geometry` triangulates and clips its cap per source-art quadrant,
 `apply_manual_levels` queries that same polygon for walk height, and `facade-support` derives each
 wall top from named outline edges. `vertices=N,...` may condense collinear boundary edges so source
 art columns and geometric edges need not have the same count; skipping a turn is rejected. Every
-remaining interior edge receives a wall skirt down to its adjacent support or level zero, using the
-support's named live wall metatile; `open=` is accepted only when both endpoints lie on the same
-room boundary. An interior diagonal whose endpoint merely touches a boundary is not a seam. Collinear
-outline vertices are retained because separate source columns may own them even though cap
-tessellation can omit them. Clockwise authoring is required so edge numbers cannot silently change.
-The level-zero ground picture
+remaining contour edge receives a wall skirt down to its adjacent support or level zero, using the
+support's named live wall metatile. Collinear outline vertices are retained because separate source
+columns may own them even though cap tessellation can omit them. Clockwise authoring is required so
+edge numbers cannot silently change. The level-zero ground picture
 continues underneath an elevated layer, so the outside of a concave cap reveals lower terrain rather
 than the renderer's clear colour.
 
-The first chunk is map `$00` room `(7,5)`: its elevated support areas are exactly 8/6/13/2 cell² at
-levels 4/5/3/1. The lower-east outline contains the source's vertical → diagonal-in → diagonal-out →
-horizontal V, five facade arcs consume all 39 cliff-art cells across 14 support-derived segments,
-and eight exposed interior edges close to their exact lower levels.
-Five vine links interpolate between elevations. `TerrainLayout` contains repo-authored numeric
+Map `$00` currently has five map-space support loops. Their clipped views occupy five rooms: the
+level-3 eastern contour conserves 29 cell² across two rooms, the southeast level-1 contour conserves
+9.5 cell² across four, and the northwest level-1 contour conserves 14.5 cell² across two. Room
+`(7,5)` sees four supports with areas 8/6/13/2 cell² at levels 4/5/3/1. Its lower-east outline
+contains the source's vertical → diagonal-in → diagonal-out → horizontal V; five facade arcs consume
+all 39 cliff-art cells across 14 support-derived segments, and 13 true contour edges close to their
+exact lower levels. Five vine links interpolate between elevations. `TerrainLayout` contains repo-authored numeric
 topology only; the FFA ROM remains the source of pixels and collision semantics, while AoM is an
-offline layout reference. Map `$00` room `(7,6)` adds the exact 5.5-cell² northwest contour—west
-boundary, south run, diagonal shoulder, and east return—plus its separate 2-cell² northeast shelf.
+offline layout reference. Map `$00` room `(7,6)` sees the exact 5.5-cell² northwest contour—west
+boundary, south run, diagonal shoulder, and east return—plus 2 cell² of the southeast contour.
 The `$51/$52` and `$6e/$69` strips paint those real facades instead of the generic pattern flattening
 the contour into a six-cell rectangle. The same layouts build terrain and back
 `RoomMesh::project_guest`; `actor_terrain` decides from native semantics whether that projection may
