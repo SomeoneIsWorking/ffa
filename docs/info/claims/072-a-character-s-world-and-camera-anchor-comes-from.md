@@ -1,10 +1,11 @@
 ---
 id: C072
 kind: claim
-status: holds
+status: falsified
 created: 2026-08-22
 tags: camera,sprites,combat
 depends: src/world/diorama_mesh.cpp#build_sprite_batch
+falsified_on: 2026-08-25
 ---
 
 ## Claim
@@ -18,3 +19,9 @@ The world test adds an east-extending attack sprite and requires identical playe
 ## What would falsify it
 
 an OAM animation changes SpriteBatch player_x/player_z while the entity CharacterLocate position is unchanged
+
+## FALSIFIED 2026-08-25
+
+The live multi-level room disproved the broad camera-anchor statement: the evidence covered only stable WRAM-derived X/Z during attack animation, while terrain-projected Y was used for the billboard but discarded before CameraRig. The camera therefore aimed at level zero on an elevated terrace.
+
+> Anything that cited this claim as proof must be re-checked. Grep the repo for it.

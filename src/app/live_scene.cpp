@@ -40,6 +40,20 @@ std::array<NativeBackgroundAnimatedTile, 8> presented_two_frame_tiles(const gb::
 
 } // namespace
 
+render::RigInput make_live_rig_input(const world::SpriteBatch& sprites, std::uint8_t player_facing, float room_center_x,
+                                     float room_center_z, int map_key) {
+    render::RigInput input;
+    input.have_player   = sprites.player_found;
+    input.player_x      = sprites.player_x;
+    input.player_y      = sprites.player_y;
+    input.player_z      = sprites.player_z;
+    input.facing_known  = render::yaw_for_facing(player_facing, input.facing_yaw);
+    input.room_center_x = room_center_x;
+    input.room_center_z = room_center_z;
+    input.map_key       = map_key;
+    return input;
+}
+
 LiveScene build_live_scene(const gb::Machine& machine, const game::Snapshot& snap, const world::RomData& world_rom,
                            const world::RoomSceneLibrary& rooms, const world::VoxLibrary& models,
                            std::span<const std::uint8_t> dx_image, NativeActorState& actor_state,
@@ -147,14 +161,8 @@ LiveScene build_live_scene(const gb::Machine& machine, const game::Snapshot& sna
         scene.sprites.player_z += origin_z;
     }
 
-    const auto& player      = snap.player_entity();
-    scene.rig.have_player   = scene.sprites.player_found;
-    scene.rig.player_x      = scene.sprites.player_x;
-    scene.rig.player_z      = scene.sprites.player_z;
-    scene.rig.facing_known  = render::yaw_for_facing(player.facing(), scene.rig.facing_yaw);
-    scene.rig.room_center_x = origin_x + world::kRoomW * 0.5f;
-    scene.rig.room_center_z = origin_z + world::kRoomH * 0.5f;
-    scene.rig.map_key       = in_world ? snap.room.map : -1;
+    scene.rig = make_live_rig_input(scene.sprites, snap.player_entity().facing(), origin_x + world::kRoomW * 0.5f,
+                                    origin_z + world::kRoomH * 0.5f, in_world ? snap.room.map : -1);
 
     if (!scene.geometry_changed) return scene;
     if (!in_world) {

@@ -406,8 +406,8 @@ int main() {
             const ActorSprite player  = {.foot_x = 40, .foot_y = 24, .player = true, .on_vine = player_on_vine};
             const SpriteBatch sprites = build_actor_sprite_batch(std::span(&player, 1), false, &authored);
             check(sprites.player_found && std::abs(sprites.player_x - 2.5f) < 0.001f &&
-                      std::abs(sprites.player_z - 2.5f) < 0.001f && !sprites.vertices.empty() &&
-                      std::abs(sprites.vertices.front().y - 2.0f) < 0.001f &&
+                      std::abs(sprites.player_y - 2.0f) < 0.001f && std::abs(sprites.player_z - 2.5f) < 0.001f &&
+                      !sprites.vertices.empty() && std::abs(sprites.vertices.front().y - 2.0f) < 0.001f &&
                       std::abs(sprites.vertices.front().z - 2.5f) < 0.001f,
                   "a vine-positive actor and the player camera anchor consume the same climb projection");
 

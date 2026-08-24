@@ -41,6 +41,12 @@ struct LiveScene {
     render::RigInput rig{};
 };
 
+// Converts the already-projected, map-space player anchor into the camera rig's complete input.
+// Keeping this handoff in one tested operation prevents actor and camera terrain elevation from
+// diverging while preserving room framing when no semantic player is present.
+render::RigInput make_live_rig_input(const world::SpriteBatch& sprites, std::uint8_t player_facing, float room_center_x,
+                                     float room_center_z, int map_key);
+
 LiveScene build_live_scene(const gb::Machine& machine, const game::Snapshot& snap, const world::RomData& world_rom,
                            const world::RoomSceneLibrary& rooms, const world::VoxLibrary& models,
                            std::span<const std::uint8_t> dx_image, NativeActorState& actor_state,

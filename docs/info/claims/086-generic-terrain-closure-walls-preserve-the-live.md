@@ -6,7 +6,7 @@ created: 2026-08-25
 tags: terrain,rendering,texture
 depends: src/world/terrain_voxel_wall.cpp#append_repeating_terrain_voxel_wall, src/world/terrain_support_geometry.cpp#append_terrain_support_skirts, tests/room_patterns_tests.cpp
 reconfirmed: 2026-08-25
-verified_at: 2026-08-25 00:27:53
+verified_at: 2026-08-25 00:58:09
 ---
 
 ## Claim
@@ -24,3 +24,7 @@ A generic closure edge maps fewer or more than one 16-pixel cliff metatile per w
 ## Re-confirmed 2026-08-25
 
 The final regression covers both a 1.25-cell front edge and a 1.25-cell return edge at 1.25-cell height: both allocate a 2x2 repeated source grid, emit the same 25 coarse faces, and repeat the first cell UVs at the fractional tail. room_patterns passes 70/70. The earlier complete verifier passed all 25 CTests, application selftests, format, structure, and clang-tidy; the offscreen Vulkan map $00 room (5,6) render retains the same boxes with native-scale wall art.
+
+## Re-confirmed 2026-08-25
+
+room_patterns retains all 70 texture-repeat and coarse-geometry checks, including the 2x2 repeated source grids and 25 coarse faces, after the unrelated player-anchor assertion; full 25/25 Clang verifier passed.

@@ -165,11 +165,13 @@ first person** — the eye is the target and the same two angles say which way i
 `first`) with the viewer's own yaw/pitch/zoom on top. `camera_basis()` resolves a pose into
 eye/forward/right/up and is exposed precisely so it can be tested without a GPU.
 
-The follow and first-person cameras anchor to the player's **own semantic billboard**. Every
-on-screen entity is already one object before geometry is built, so touching sprites from two nearby
-characters cannot merge. `build_actor_sprite_batch` hands back slot 4's WRAM world anchor directly,
-not a changing rectangle bound or a second pixel-to-world conversion.
-The foot remains at that world anchor, while pixel offsets follow camera-right and camera-up. World
+All three live camera modes anchor to the player's **own semantic billboard**. Every on-screen entity
+is already one object before geometry is built, so touching sprites from two nearby characters cannot
+merge. `build_actor_sprite_batch` derives X/Z once from slot 4's stable WRAM entity position, projects
+the feet onto the room's visible walk surface to obtain Y, and hands that complete X/Y/Z anchor through
+`app/live_scene` to `CameraRig`. The camera therefore rises with a terrace instead of continuing to aim
+at level zero. A missing player and a player on level zero preserve the historical room framing.
+The foot remains at that shared world anchor, while pixel offsets follow camera-right and camera-up. World
 `+Y` made a physically vertical card but the pitched view foreshortened it until it looked laid
 down; screen-upright artwork with world-anchored feet is the intended HD-2D contract.
 

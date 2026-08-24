@@ -282,7 +282,7 @@ int main() {
         const auto native = ffa::world::build_actor_sprite_batch(actors, false);
         check(native.actors_resolved == 2 && native.quads == 8,
               "native touching actors remain two semantic billboards");
-        check(native.player_found && native.player_x == 5.0f && native.player_z == 4.0f,
+        check(native.player_found && native.player_x == 5.0f && native.player_y == 0.0f && native.player_z == 4.0f,
               "native player anchor comes directly from its object coordinates");
         check(native.vertices.size() == 48 && native.vertices[24].z - native.vertices[0].z == 1.0f,
               "native actor geometry keeps each object's own screen-space anchor");
@@ -294,8 +294,9 @@ int main() {
         elevated.walk_surface[64 * ffa::world::RoomMesh::kSurfaceW + 80] = 0.75f;
         const auto raised = ffa::world::build_actor_sprite_batch(actors, true, &elevated);
         check(raised.shadow_vertices == 12 && std::abs(raised.vertices.front().y - 0.77f) < 0.0001f &&
-                  std::abs(raised.vertices[raised.shadow_vertices].y - 0.75f) < 0.0001f,
-              "a sprite's feet and contact shadow follow the model surface at its semantic anchor");
+                  std::abs(raised.vertices[raised.shadow_vertices].y - 0.75f) < 0.0001f &&
+                  std::abs(raised.player_y - 0.75f) < 0.0001f,
+              "a sprite's feet, camera anchor, and contact shadow follow the model surface at its semantic anchor");
         check(raised.vertices.front().palette < 0.0f && raised.vertices.front().guest_y == 0.0f,
               "contact shadows remain outside sprite palette raster selection");
     }

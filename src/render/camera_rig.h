@@ -6,19 +6,19 @@
 //
 // Three modes, after gen1recomp's voxel mod, which offers the same three:
 //
-//   room    the whole room framed from a fixed high corner. The default, and the one every render
-//           so far has used — a diorama in a box, with nothing following anything.
+//   room    the whole room framed from a high corner. With a live player, its target follows the
+//           terrain-projected player anchor; without one, it retains the historical room centre.
 //   follow  the camera tracks the player at a lower, closer pose. Its yaw does NOT follow the
 //           player's facing: in a game where you change direction every few steps, a camera that
 //           swings with you is unusable. Yaw is the viewer's, moved with the camera keys.
 //   first   the camera IS the player, looking the way the player looks.
 //
-// WHAT IS MEASURED AND WHAT IS CHOSEN. The player's position comes from the game — from the world
-// anchor of the player's own semantic billboard, so it is the same number the character is drawn
-// at rather than a second conversion that could disagree with it. The facing
-// comes from the entity's facing byte. Everything else here — heights, distances, how fast the
-// camera catches up — is a chosen framing, and is named so it can be tuned rather than discovered
-// in the code.
+// WHAT IS MEASURED AND WHAT IS CHOSEN. The player's X/Z comes from the game and Y from the terrain
+// projection at those feet. All three are the world anchor of the player's own semantic billboard,
+// so the camera consumes the same position the character is drawn at rather than a second conversion
+// that could disagree with it. The facing comes from the entity's facing byte. Everything else here
+// — eye height, distances, how fast the camera catches up — is chosen framing, and is named so it can
+// be tuned rather than discovered in the code.
 //
 // A rig with no player does NOT quietly point at the origin: it says so and falls back to the room
 // framing, because a first-person camera at (0,0) looks like a rendering bug rather than a missing
@@ -42,6 +42,7 @@ bool parse_camera_mode(const std::string& text, CameraMode& out);
 struct RigInput {
     bool have_player    = false;
     float player_x      = 0.0f; // world units, the player's feet
+    float player_y      = 0.0f;
     float player_z      = 0.0f;
     bool facing_known   = false;
     float facing_yaw    = 0.0f; // degrees; see yaw_for_facing()
@@ -60,8 +61,8 @@ bool yaw_for_facing(std::uint8_t facing, float& yaw_degrees);
 
 class CameraRig {
   public:
-    // The framing constants, all named. The room pose is exactly the renderer's own default, so
-    // switching the rig on changes nothing until a mode is chosen.
+    // The framing constants, all named. With no player, or with a player on level zero, the room
+    // pose is exactly the renderer's historical default.
     struct Framing {
         float room_pitch = 52.0f, room_distance = 15.4f, room_fov = 40.0f;
         float follow_pitch = 38.0f, follow_distance = 6.0f, follow_fov = 45.0f;
@@ -107,7 +108,7 @@ class CameraRig {
     float distance_offset_ = 0.0f;
     // Smoothed state.
     bool have_smoothed_ = false;
-    float sx_ = 0.0f, sz_ = 0.0f, syaw_ = 0.0f;
+    float sx_ = 0.0f, sy_ = 0.0f, sz_ = 0.0f, syaw_ = 0.0f;
     int last_map_   = -1;
     bool fell_back_ = false;
 };

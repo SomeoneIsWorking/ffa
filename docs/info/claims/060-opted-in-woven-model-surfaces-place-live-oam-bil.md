@@ -5,8 +5,8 @@ status: holds
 created: 2026-08-13
 tags: render,sprites,voxels
 depends: src/world/diorama_mesh.cpp#RoomMesh::walk_height_at, src/world/diorama_mesh.cpp#build_actor_sprite_batch, tests/world_tests.cpp
-reconfirmed: 2026-08-22
-verified_at: 2026-08-22 18:28:09
+reconfirmed: 2026-08-25
+verified_at: 2026-08-25 00:58:08
 ---
 
 ## Claim
@@ -44,3 +44,7 @@ Re-verified after correcting ActorSprite to the native centre/baseline conventio
 ## Re-confirmed 2026-08-22
 
 Post-commit re-verification: corrected centre/baseline world_tests still prove opted-in feet y=0.75 and shadow y=0.77; full 24/24 CTest passed.
+
+## Re-confirmed 2026-08-25
+
+world_tests still prove opted-in surface height 0.75, billboard feet 0.75 and contact shadow 0.77; the new assertion also proves SpriteBatch retains player_y=0.75. Full 25/25 Clang verifier passed.

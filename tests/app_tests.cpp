@@ -15,6 +15,7 @@
 #include "app/gameplay_runtime.h"
 #include "app/input_log.h"
 #include "app/live_geometry_cache.h"
+#include "app/live_scene.h"
 #include "app/native_obj_atlas.h"
 #include "app/native_renderer_state.h"
 #include "app/scene_assets.h"
@@ -274,6 +275,20 @@ void test_scene_asset_model_names() {
           "pattern-only models are retained in the same set used by live reload");
 }
 
+void test_live_rig_input() {
+    ffa::world::SpriteBatch sprites;
+    sprites.player_found = true;
+    sprites.player_x     = 72.5f;
+    sprites.player_y     = 4.0f;
+    sprites.player_z     = 43.5f;
+    const auto input     = ffa::app::make_live_rig_input(sprites, ffa::game::kEast, 75.0f, 44.0f, 0);
+    check(input.have_player && input.player_x == 72.5f && input.player_y == 4.0f && input.player_z == 43.5f,
+          "the live scene gives the camera the complete terrain-projected player anchor");
+    check(input.facing_known && input.facing_yaw == -90.0f && input.room_center_x == 75.0f &&
+              input.room_center_z == 44.0f && input.map_key == 0,
+          "the shared rig handoff retains facing and connected-world framing");
+}
+
 } // namespace
 
 int main() {
@@ -288,6 +303,7 @@ int main() {
     test_native_renderer_bootstrap_scope();
     test_dmg_actor_oracle_attributes();
     test_scene_asset_model_names();
+    test_live_rig_input();
     std::println("{} check(s) run, {} failed", g_checks, g_failures);
     return g_failures == 0 ? 0 : 1;
 }

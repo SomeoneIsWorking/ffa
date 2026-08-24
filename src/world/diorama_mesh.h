@@ -193,10 +193,11 @@ struct SpriteBatch {
     std::vector<SpriteVertex> vertices; // contact shadows first, then the characters
     int shadow_vertices = 0;
     int quads           = 0;
-    // The player anchor comes directly from semantic object slot 4. `player_found` false is a
-    // missing semantic actor and is reported rather than substituted from changing pixel bounds.
+    // The player anchor comes directly from semantic object slot 4 and its terrain projection.
+    // `player_found` false is a missing semantic actor and is reported rather than substituted from
+    // changing pixel bounds.
     bool player_found = false;
-    float player_x = 0.0f, player_z = 0.0f;
+    float player_x = 0.0f, player_y = 0.0f, player_z = 0.0f;
     int actors_resolved = 0;
     // The exact atlas slots addressed by the UV builder below. Native atlas coverage checks this
     // result instead of duplicating 8x16/even-tile/flip rules in the app layer.

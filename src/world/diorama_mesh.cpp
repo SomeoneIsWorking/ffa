@@ -709,6 +709,7 @@ SpriteBatch build_actor_sprite_batch(std::span<const ActorSprite> actors, bool c
         if (actor.player) {
             batch.player_found = true;
             batch.player_x     = wx;
+            batch.player_y     = wy;
             batch.player_z     = wz;
             if (actor.hide) continue;
         }

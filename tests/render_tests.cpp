@@ -148,9 +148,27 @@ int main() {
         const Camera c = rig.solve(in, 0.0f);
         check(near(c.pitch_degrees, 52.0f) && near(c.distance, 15.4f) && near(c.fov_degrees, 40.0f),
               "the default rig is the historical room framing");
-        check(near(c.target_x, 5.0f) && near(c.target_z, 4.0f) && near(c.yaw_degrees, 0.0f),
+        check(near(c.target_x, 5.0f) && near(c.target_y, 0.0f) && near(c.target_z, 4.0f) && near(c.yaw_degrees, 0.0f),
               "and it frames the middle of the room from +z");
         check(!rig.fell_back(), "framing the room is not a fallback");
+    }
+
+    // Room mode follows the semantic player anchor in all three axes. Keeping Y at level zero
+    // buries the view in a cliff whenever the player stands on a raised terrace.
+    {
+        CameraRig rig;
+        RigInput in;
+        in.have_player          = true;
+        in.player_x             = 2.0f;
+        in.player_z             = 7.0f;
+        const Camera level_zero = rig.solve(in, 0.0f);
+        check(near(level_zero.target_y, 0.0f), "a level-zero player preserves the historical room target height");
+        in.player_y    = 4.0f;
+        const Camera c = rig.solve(in, 0.0f);
+        check(near(c.target_x, 2.0f) && near(c.target_y, 4.0f) && near(c.target_z, 7.0f),
+              "room framing targets an elevated player's complete world anchor");
+        check(near(c.pitch_degrees, 52.0f) && near(c.distance, 15.4f) && near(c.fov_degrees, 40.0f),
+              "elevation does not change the verified room framing");
     }
 
     // Follow with nothing to follow must SAY so and frame the room, not point at the origin.
@@ -168,12 +186,18 @@ int main() {
         CameraRig rig;
         rig.set_mode(CameraMode::kFollow);
         RigInput in;
-        in.have_player = true;
-        in.player_x    = 2.0f;
-        in.player_z    = 7.0f;
+        in.have_player          = true;
+        in.player_x             = 2.0f;
+        in.player_z             = 7.0f;
+        const Camera level_zero = rig.solve(in, 0.0f);
+        check(near(level_zero.target_y, rig.framing().eye_height * 0.5f),
+              "a level-zero player preserves the historical follow target height");
+        in.player_y    = 4.0f;
         const Camera c = rig.solve(in, 0.0f);
         check(!rig.fell_back(), "a player present is not a fallback");
-        check(near(c.target_x, 2.0f) && near(c.target_z, 7.0f), "follow targets the player");
+        check(near(c.target_x, 2.0f) && near(c.target_y, 4.0f + rig.framing().eye_height * 0.5f) &&
+                  near(c.target_z, 7.0f),
+              "follow targets the elevated player's middle");
         check(c.distance > 0.0f && c.distance < 15.4f, "from closer than the room camera");
     }
 
@@ -182,14 +206,19 @@ int main() {
         CameraRig rig;
         rig.set_mode(CameraMode::kFirst);
         RigInput in;
-        in.have_player  = true;
-        in.player_x     = 2.0f;
-        in.player_z     = 7.0f;
-        in.facing_known = true;
-        in.facing_yaw   = 90.0f; // west
-        const Camera c  = rig.solve(in, 0.0f);
+        in.have_player          = true;
+        in.player_x             = 2.0f;
+        in.player_z             = 7.0f;
+        in.facing_known         = true;
+        in.facing_yaw           = 90.0f; // west
+        const Camera level_zero = rig.solve(in, 0.0f);
+        check(near(level_zero.target_y, rig.framing().eye_height),
+              "a level-zero player preserves the historical first-person eye height");
+        in.player_y    = 4.0f;
+        const Camera c = rig.solve(in, 0.0f);
         check(c.first_person(), "first person has no orbit distance");
-        check(c.target_y > 0.5f, "the eye is at head height, not on the floor");
+        check(near(c.target_y, 4.0f + rig.framing().eye_height),
+              "the eye is at head height above the elevated player, not level zero");
         check(near(c.yaw_degrees, 90.0f), "and looks the way the player faces");
     }
 
@@ -205,9 +234,13 @@ int main() {
         in.map_key     = 3;
         rig.solve(in, 0.0f);
         in.player_x        = 10.0f;
+        in.player_y        = 4.0f;
         const Camera moved = rig.solve(in, 1.0f / 60.0f);
         check(moved.target_x > 0.0f && moved.target_x < 10.0f,
               "the camera moves part of the way toward the player in one frame");
+        check(moved.target_y > rig.framing().eye_height * 0.5f &&
+                  moved.target_y < 4.0f + rig.framing().eye_height * 0.5f,
+              "the same smoothing follows terrain elevation instead of cutting vertically");
 
         in.player_x             = 11.0f;
         const Camera continuous = rig.solve(in, 1.0f / 60.0f);
@@ -216,7 +249,22 @@ int main() {
 
         in.map_key       = 4;
         const Camera cut = rig.solve(in, 1.0f / 60.0f);
-        check(near(cut.target_x, 11.0f), "changing maps resets smoothing because it changes coordinate space");
+        check(near(cut.target_x, 11.0f) && near(cut.target_y, 4.0f + rig.framing().eye_height * 0.5f),
+              "changing maps resets horizontal and vertical smoothing because it changes coordinate space");
+    }
+
+    // Room mode uses its own smoothing branch; terrace steps must ease in Y just as map-space
+    // movement eases in X/Z instead of cutting the view vertically.
+    {
+        CameraRig rig;
+        RigInput in;
+        in.have_player = true;
+        in.map_key     = 3;
+        rig.solve(in, 0.0f);
+        in.player_y        = 4.0f;
+        const Camera moved = rig.solve(in, 1.0f / 60.0f);
+        check(moved.target_y > 0.0f && moved.target_y < 4.0f,
+              "room framing smooths toward the player's new terrain elevation");
     }
 
     // Modes cycle, and the viewer's adjustments survive a mode change.

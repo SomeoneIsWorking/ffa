@@ -130,8 +130,10 @@ Camera CameraRig::solve(const RigInput& in, float dt) {
 
     if (mode == CameraMode::kRoom) {
         const float tx    = in.have_player ? in.player_x : in.room_center_x;
+        const float ty    = in.have_player ? in.player_y : 0.0f;
         const float tz    = in.have_player ? in.player_z : in.room_center_z;
         sx_               = approach(have_smoothed_ ? sx_ : tx, tx, dt, framing_.smoothing);
+        sy_               = approach(have_smoothed_ ? sy_ : ty, ty, dt, framing_.smoothing);
         sz_               = approach(have_smoothed_ ? sz_ : tz, tz, dt, framing_.smoothing);
         syaw_             = approach_angle(have_smoothed_ ? syaw_ : yaw_, yaw_, dt, framing_.smoothing);
         have_smoothed_    = true;
@@ -139,18 +141,20 @@ Camera CameraRig::solve(const RigInput& in, float dt) {
         cam.distance      = std::max(1.0f, framing_.room_distance + distance_offset_);
         cam.yaw_degrees   = syaw_;
         cam.target_x      = sx_;
-        cam.target_y      = 0.0f;
+        cam.target_y      = sy_;
         cam.target_z      = sz_;
         return cam;
     }
 
     if (!have_smoothed_) {
         sx_            = in.player_x;
+        sy_            = in.player_y;
         sz_            = in.player_z;
         syaw_          = (mode == CameraMode::kFirst && in.facing_known) ? wrap180(in.facing_yaw + yaw_) : yaw_;
         have_smoothed_ = true;
     } else {
         sx_              = approach(sx_, in.player_x, dt, framing_.smoothing);
+        sy_              = approach(sy_, in.player_y, dt, framing_.smoothing);
         sz_              = approach(sz_, in.player_z, dt, framing_.smoothing);
         const float want = (mode == CameraMode::kFirst && in.facing_known) ? wrap180(in.facing_yaw + yaw_) : yaw_;
         syaw_            = approach_angle(syaw_, want, dt, framing_.smoothing);
@@ -166,14 +170,14 @@ Camera CameraRig::solve(const RigInput& in, float dt) {
         cam.fov_degrees   = framing_.follow_fov;
         // Look at the character's middle rather than at its feet, so it sits in the frame instead
         // of hugging the bottom edge.
-        cam.target_y = framing_.eye_height * 0.5f;
+        cam.target_y = sy_ + framing_.eye_height * 0.5f;
     } else {
         // First person: the eye IS the target, and the renderer looks along the pose's own
         // direction instead of at a point. Level by default — the pitch keys tilt from there.
         cam.pitch_degrees = pitch_offset_;
         cam.distance      = 0.0f;
         cam.fov_degrees   = framing_.first_fov;
-        cam.target_y      = framing_.eye_height;
+        cam.target_y      = sy_ + framing_.eye_height;
     }
     return cam;
 }

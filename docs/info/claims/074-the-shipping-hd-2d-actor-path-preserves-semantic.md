@@ -5,8 +5,8 @@ status: holds
 created: 2026-08-22
 tags: render,sprites,re
 depends: src/app/native_actors.cpp#NativeActorState::observe_call, src/app/live_scene.cpp#build_live_scene, src/world/diorama_mesh.cpp#build_actor_sprite_batch
-reconfirmed: 2026-08-22
-verified_at: 2026-08-22 18:28:09
+reconfirmed: 2026-08-25
+verified_at: 2026-08-25 00:58:08
 ---
 
 ## Claim
@@ -39,3 +39,7 @@ Re-verified on the final native checkpoint: the exact oracle compared 5/5 semant
 ## Re-confirmed 2026-08-22
 
 Post-commit native render resolves 5/5 semantic actors and emits 20 quads from NativeActorState with zero OAM inputs; baseline/vine mapping only enriches those semantic actors and does not read OAM.
+
+## Re-confirmed 2026-08-25
+
+world/app regressions keep one semantic ActorSprite per object, carry its stable X/Z plus projected Y through the live scene, and do not introduce any OAM input. Full 25/25 Clang verifier passed.

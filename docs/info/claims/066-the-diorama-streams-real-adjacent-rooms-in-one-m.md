@@ -5,8 +5,8 @@ status: holds
 created: 2026-08-21
 tags: render,world,camera
 depends: src/app/connected_world.cpp#build_connected_world, src/app/live_scene.cpp#build_live_scene, src/app/rom_room_scene.cpp#build_rom_room_scene, src/render/camera_rig.cpp#CameraRig::solve
-reconfirmed: 2026-08-22
-verified_at: 2026-08-22 18:28:09
+reconfirmed: 2026-08-25
+verified_at: 2026-08-25 00:58:07
 ---
 
 ## Claim
@@ -52,3 +52,7 @@ Re-verified on the final binary: strict headless and real 300-frame gameplay run
 ## Re-confirmed 2026-08-22
 
 Post-commit headless default-launcher render streamed 25/25 real room chunks around map $00 (7,5); active actors used the active mesh and the repaired contour came from neighbor (7,6) at its map-space origin.
+
+## Re-confirmed 2026-08-25
+
+camera regressions preserve same-map smoothing and map-key cuts while adding Y to the same coordinate-space anchor; connected-world/app tests and the full 25/25 Clang verifier passed.

@@ -5,8 +5,8 @@ status: holds
 created: 2026-08-12
 tags: render,interpolation,camera
 depends: src/render/camera_rig.cpp#CameraRig::solve
-reconfirmed: 2026-08-21
-verified_at: 2026-08-21 14:03:54
+reconfirmed: 2026-08-25
+verified_at: 2026-08-25 00:58:07
 ---
 
 ## Claim
@@ -28,3 +28,7 @@ a prev/cur pair appearing in camera_rig.cpp, i.e. the camera being rewritten to 
 ## Re-confirmed 2026-08-21
 
 Reconfirmed after continuous-world integration: full 17/17 verification passed, including render/app tests; the lighting work did not alter CameraRig::solve.
+
+## Re-confirmed 2026-08-25
+
+CameraRig::solve still owns one damped current target rather than a prev/cur pair; the elevation repair extends the same exponential approach from X/Z to Y, and render tests prove partial one-frame Y progress plus all three-axis map cuts. Full 25/25 Clang verifier passed.
