@@ -5,8 +5,8 @@
 // named hand-authored voxel model from its own file.
 //
 // Nothing derives volume from the room pixels, collision bits, or object classification. Volume
-// comes from a named .vox asset or an explicit authored terrain facade. Either may ask the game's
-// art to colour its already-authored surfaces; the pixels never create, raise, or remove geometry.
+// comes from a named .vox asset or an explicit authored terrain contour. Either may ask the game's
+// art to colour its already-authored voxel surfaces; the pixels never create, raise, or remove geometry.
 //
 // A metatile with no authored entry lies FLAT, and those cells are COUNTED and named in the log:
 // flat is the only fallback that invents nothing, and a room that should have authored models then

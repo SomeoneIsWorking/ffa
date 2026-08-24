@@ -11,7 +11,9 @@
 #include "world/room_patterns.h"
 #include "world/terrain_layout.h"
 #include "world/terrain_support_geometry.h"
+#include "world/terrain_voxel_wall.h"
 #include "world/vox_model.h"
+#include "world/voxel_surface_mesh.h"
 
 namespace {
 int g_checks = 0, g_failures = 0;
@@ -189,15 +191,36 @@ int main() {
         std::vector<Vertex> cap;
         const TerrainSupportGeometryStats stats =
             append_terrain_support_cap(cap, support, support_art, support_shading);
-        const float original_u1 = 1.0f / kBgAtlasCols + 1.0f / kBgAtlasCols - kBgHalfTexelU;
-        const float original_v1 = 1.0f / kBgAtlasRows + 1.0f / kBgAtlasRows - kBgHalfTexelV;
+        const ModelTexel expected_origin_texel = texel_of(support_art[0], 0, 0);
         const auto origin =
             std::ranges::find_if(cap, [](const Vertex& vertex) { return vertex.x == 0.0f && vertex.z == 0.0f; });
         check(stats.complete_room_art && stats.complete_shading && std::abs(stats.projected_area - 1.0f) < 0.001f &&
                   stats.vertices == stats.triangles * 3 && origin != cap.end() && origin->ny == 1.0f &&
-                  origin->palette == 5.0f && std::abs(origin->u - original_u1) < 0.001f &&
-                  std::abs(origin->v - original_v1) < 0.001f && std::abs(origin->shade - 0.75f) < 0.001f,
-              "support clipping preserves upward normals, flipped atlas UVs, palette, shade, and exact area");
+                  origin->palette == 5.0f && std::abs(origin->u - expected_origin_texel.u) < 0.001f &&
+                  std::abs(origin->v - expected_origin_texel.v) < 0.001f && std::abs(origin->shade - 0.75f) < 0.001f &&
+                  cap.size() >= 6 && cap[0].u != cap[2].u && cap[0].v != cap[1].v,
+              "voxel support caps preserve the full flipped texture, upward normals, palette, shade, and exact area");
+
+        std::vector<Vertex> diagonal_wall;
+        const std::array<CellArt, 1> wall_art = {support_art[0]};
+        const TerrainVoxelWallStats wall_stats =
+            append_terrain_voxel_wall(diagonal_wall, {0.0f, 0.0f}, {1.0f, 1.0f}, 0.0f, 1.0f, wall_art, 1, 1, 0.94f);
+        const auto on_voxel_grid = [](float value) {
+            return std::abs(value * static_cast<float>(kTerrainVoxelsPerCell) -
+                            std::round(value * static_cast<float>(kTerrainVoxelsPerCell))) < 0.001f;
+        };
+        check(wall_stats.faces == 8 * 4 && wall_stats.vertices == wall_stats.faces * 6 && diagonal_wall.size() >= 6 &&
+                  diagonal_wall[0].u != diagonal_wall[2].u && diagonal_wall[0].v != diagonal_wall[1].v &&
+                  std::ranges::all_of(diagonal_wall,
+                                      [&](const Vertex& vertex) {
+                                          return on_voxel_grid(vertex.x) && on_voxel_grid(vertex.y) &&
+                                                 on_voxel_grid(vertex.z) &&
+                                                 (std::abs(vertex.nx) + std::abs(vertex.nz) == 1.0f) &&
+                                                 vertex.ny == 0.0f;
+                                      }) &&
+                  std::ranges::any_of(diagonal_wall, [](const Vertex& vertex) { return vertex.nx != 0.0f; }) &&
+                  std::ranges::any_of(diagonal_wall, [](const Vertex& vertex) { return vertex.nz != 0.0f; }),
+              "a diagonal contour becomes a textured 1/4-cell staircase with axis-aligned exposed faces");
 
         TerrainLayoutLibrary invalid_winding;
         std::string winding_error;
@@ -218,9 +241,6 @@ int main() {
 
     // ── 7. Long cliffs retain their authored multi-level topology and climb projection ──────────
     {
-        check(terrain_tier_to_world(1.0f) == 0.25f && terrain_tier_to_world(4.0f) == 1.0f &&
-                  terrain_tier_to_world(5.0f) == 1.25f,
-              "terrain source tiers share one calibrated quarter-cell world-height conversion");
         TerrainLayoutLibrary terrain_library;
         std::string terrain_error;
         check(terrain_library.load("data/diorama/terrain", terrain_error),
@@ -228,13 +248,13 @@ int main() {
         const TerrainLayout* terrain = terrain_library.find(0x00, 7, 5);
         check(terrain != nullptr, "map $00 room (7,5) has authored long-cliff topology");
         if (terrain != nullptr) {
-            check(terrain->cell_level(0, 0) == 1.0f && terrain->cell_level(7, 2) == 0.75f &&
-                      terrain->cell_level(0, 7) == 0.0f && terrain->cell_level(9, 7) == 0.25f &&
+            check(terrain->cell_level(0, 0) == 4.0f && terrain->cell_level(7, 2) == 3.0f &&
+                      terrain->cell_level(0, 7) == 0.0f && terrain->cell_level(9, 7) == 1.0f &&
                       !terrain->cell_level(9, 0),
-                  "source tiers 0/1/3/4/5 retain distinct calibrated heights instead of one binary upper terrace");
+                  "the room retains distinct 0/1/3/4/5 terrain levels instead of one binary upper terrace");
             check(terrain->facades().size() == 5 && terrain->facades().front().source_rows == 3 &&
-                      terrain->facades().front().bottom == 0.0f && terrain->facades().front().top == 1.0f,
-                  "the three-row western source strip paints one calibrated tier-four facade");
+                      terrain->facades().front().bottom == 0.0f && terrain->facades().front().top == 4.0f,
+                  "the three-row western source strip is one four-level facade, not three independent walls");
             const TerrainSupport* upper_west = terrain->support("upper-west");
             const TerrainSupport* upper_east = terrain->support("upper-east");
             const TerrainSupport* lower_east = terrain->support("lower-east");
@@ -250,7 +270,7 @@ int main() {
                       lower_east->outline[0].z == 5.0f && lower_east->outline[1].x == 7.0f &&
                       lower_east->outline[1].z == 6.0f,
                   "the room-clipped lower support retains both diagonal edges of the source V contour");
-            check(terrain->support_height_at(7.5f, 2.0f) == 1.25f && terrain->support_height_at(7.5f, 2.25f) == 0.75f &&
+            check(terrain->support_height_at(7.5f, 2.0f) == 5.0f && terrain->support_height_at(7.5f, 2.25f) == 3.0f &&
                       !terrain->support_height_at(6.25f, 4.25f),
                   "support queries choose the highest shared edge and reject the V's bounding-box notch");
             const auto& lower_corner = terrain->facades().back();
@@ -265,7 +285,7 @@ int main() {
 
             const auto midpoint = terrain->project_climb(2.5f, 1.5f);
             check(midpoint && midpoint->climbing && std::abs(midpoint->x - 2.5f) < 0.001f &&
-                      std::abs(midpoint->y - 0.5f) < 0.001f && std::abs(midpoint->z - 2.5f) < 0.001f,
+                      std::abs(midpoint->y - 2.0f) < 0.001f && std::abs(midpoint->z - 2.5f) < 0.001f,
                   "guest movement through the long vine maps vertically at its fixed world cliff plane");
 
             const std::array<std::uint8_t, kRoomW * kRoomH> tiles = {} /* taken out of the history: it was the ROM's */;
@@ -292,35 +312,37 @@ int main() {
                                                         terrain_palettes, &pattern, terrain);
             check(std::abs(old_binary.walk_height_at(0.25f, 0.25f) - 1.0f) < 0.001f &&
                       std::abs(authored.walk_height_at(0.25f, 0.25f)) < 0.001f &&
-                      std::abs(authored.walk_height_at(1.5f, 0.5f) - 1.0f) < 0.001f,
-                  "the exact contour removes the old binary rectangle while retaining the tier-four western terrace");
+                      std::abs(authored.walk_height_at(1.5f, 0.5f) - 4.0f) < 0.001f,
+                  "the former one-level cliff model fails the real room's level-four western terrace");
             check(std::abs(authored.walk_height_at(6.25f, 4.25f)) < 0.001f &&
-                      std::abs(authored.walk_height_at(6.875f, 4.25f) - 0.75f) < 0.001f,
+                      std::abs(authored.walk_height_at(6.875f, 4.25f) - 3.0f) < 0.001f,
                   "walk height follows both sides of the V contour instead of its rectangular cell footprint");
-            check(std::abs(authored.walk_height_at(7.5f, 2.0f) - 1.25f) < 0.001f,
+            check(std::abs(authored.walk_height_at(7.5f, 2.0f) - 5.0f) < 0.001f,
                   "runtime walk queries choose the highest support on an exact shared edge");
             check(authored.terrain_supports == 4 && authored.terrain_support_triangles > 0 &&
                       authored.terrain_support_vertices == authored.terrain_support_triangles * 3 &&
                       std::abs(authored.terrain_support_projected_area - 29.0f) < 0.001f,
                   "rendered caps tessellate the same four supports without gaining bounding-box area");
-            check(authored.terrain_support_skirt_edges == 13 && authored.terrain_support_skirt_vertices == 384,
-                  "every true contour end closes while room-seam continuations remain open");
+            check(authored.terrain_support_skirt_edges == 13 && authored.terrain_support_skirt_vertices == 5568,
+                  "every true contour end closes with voxel faces while room-seam continuations remain open");
             std::vector<Vertex> skirt_vertices;
             const TerrainSupportSkirtStats skirt_stats =
                 append_terrain_support_skirts(skirt_vertices, *terrain, tiles, art, 0.94f);
             const auto level_three_to_one = std::ranges::any_of(skirt_vertices, [](const Vertex& vertex) {
-                return vertex.x == 9.0f && vertex.z == 6.0f && vertex.y == 0.25f && vertex.nz == 1.0f;
+                return vertex.x == 9.0f && vertex.z == 6.0f && vertex.y == 1.0f && vertex.nz == 1.0f;
             });
             const auto level_one_to_zero  = std::ranges::any_of(skirt_vertices, [](const Vertex& vertex) {
                 return vertex.x == 9.0f && vertex.z == 6.0f && vertex.y == 0.0f && vertex.nx == -1.0f;
             });
-            check(skirt_stats.edges == 13 && skirt_stats.vertices == 384 && skirt_stats.missing_wall_art == 0 &&
+            check(skirt_stats.edges == 13 && skirt_stats.vertices == 5568 && skirt_stats.missing_wall_art == 0 &&
                       skirt_stats.overlapping_facade == 0 && level_three_to_one && level_one_to_zero,
-                  "support skirts close internal diagonals and the level-3/1 and level-1/0 boundaries");
+                  "voxel skirts close internal diagonals and the level-3/1 and level-1/0 boundaries");
 
             check(authored.terrain_facades == 5 && authored.terrain_facade_segments == 14 &&
-                      authored.terrain_facade_source_cells == 39 && authored.terrain_facade_vertices == 39 * 4 * 6,
-                  "the terrain mesh consumes all 39 source cells once across five support-derived arcs");
+                      authored.terrain_facade_source_cells == 39 && authored.terrain_facade_vertices == 9360,
+                  std::format("the voxel terrain mesh consumes all 39 source cells once across five support-derived "
+                              "arcs ({} vertices)",
+                              authored.terrain_facade_vertices));
             check(authored.terrain_diagonal_facade_segments == 7,
                   "the authored mesh retains every diagonal segment in its support-derived facade arcs");
 
@@ -329,7 +351,7 @@ int main() {
             const SpriteBatch sprites = build_actor_sprite_batch(std::span(&player, 1), false, &authored);
             check(sprites.player_found && std::abs(sprites.player_x - 2.5f) < 0.001f &&
                       std::abs(sprites.player_z - 2.5f) < 0.001f && !sprites.vertices.empty() &&
-                      std::abs(sprites.vertices.front().y - 0.5f) < 0.001f &&
+                      std::abs(sprites.vertices.front().y - 2.0f) < 0.001f &&
                       std::abs(sprites.vertices.front().z - 2.5f) < 0.001f,
                   "a vine-positive actor and the player camera anchor consume the same climb projection");
 
@@ -338,7 +360,7 @@ int main() {
             const SpriteBatch enemy_sprite = build_actor_sprite_batch(std::span(&enemy, 1), false, &authored);
             check(!enemy_on_vine && !enemy_sprite.vertices.empty() &&
                       std::abs(enemy_sprite.vertices.front().x - 7.5f) < 0.001f &&
-                      std::abs(enemy_sprite.vertices.front().y - 0.75f) < 0.001f &&
+                      std::abs(enemy_sprite.vertices.front().y - 3.0f) < 0.001f &&
                       std::abs(enemy_sprite.vertices.front().z - 3.0625f) < 0.001f,
                   "the real slot-8 baseline stands on level three instead of snapping onto an overlapping vine");
 
@@ -355,9 +377,9 @@ int main() {
                 check(northwest && southeast && std::abs(northwest->area() - 5.5f) < 0.001f &&
                           std::abs(southeast->area() - 2.0f) < 0.001f && contour_room->climbs().empty(),
                       "room (7,6) retains both exact level-one collision loops without inventing a climb");
-                check(contour_room->support_height_at(1.1f, 2.75f) == 0.25f &&
+                check(contour_room->support_height_at(1.1f, 2.75f) == 1.0f &&
                           !contour_room->support_height_at(1.5f, 2.75f) &&
-                          contour_room->support_height_at(9.5f, 1.0f) == 0.25f,
+                          contour_room->support_height_at(9.5f, 1.0f) == 1.0f,
                       "walk support follows both sides of the northwest diagonal and the northeast shelf");
 
                 const std::array<std::uint8_t, kRoomW * kRoomH> contour_tiles = {} /* taken out of the history: it was the ROM's */;
@@ -371,8 +393,8 @@ int main() {
                           contour_mesh.terrain_diagonal_facade_segments == 1,
                       "room (7,6) cap and facade geometry consume the same two closed contours");
                 check(contour_mesh.terrain_support_skirt_edges == 3 &&
-                          contour_mesh.terrain_support_skirt_vertices == 72,
-                      "the contour's true north and south ends close without closing either room seam");
+                          contour_mesh.terrain_support_skirt_vertices == 288,
+                      "the contour's true north and south ends close with voxels without closing either room seam");
             }
 
             if (east_room != nullptr && southeast_room != nullptr && west_room != nullptr && contour_room != nullptr) {

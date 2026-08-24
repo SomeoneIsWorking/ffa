@@ -1,10 +1,85 @@
 #include "world/voxel_surface_mesh.h"
 
+#include <algorithm>
 #include <cmath>
+#include <cstddef>
 
 #include "world/diorama_mesh.h"
 
 namespace ffa::world {
+
+ModelTexel texel_of(const CellArt& art, int px, int py) {
+    const int q             = (py / 8) * 2 + (px / 8);
+    const CellArt::Sub& sub = art.sub[static_cast<std::size_t>(q)];
+    int lx                  = px % 8;
+    int ly                  = py % 8;
+    if (sub.flip_x) lx = 7 - lx;
+    if (sub.flip_y) ly = 7 - ly;
+    const int ax = (sub.tile % kBgAtlasCols) * 8 + lx;
+    const int ay = (sub.tile / kBgAtlasCols) * 8 + ly;
+    return {.u       = (static_cast<float>(ax) + 0.5f) / static_cast<float>(kBgAtlasCols * 8),
+            .v       = (static_cast<float>(ay) + 0.5f) / static_cast<float>(kBgAtlasRows * 8),
+            .palette = sub.palette};
+}
+
+int append_textured_art_patch(std::vector<Vertex>& out, const float points[4][3], const float normal[3],
+                              std::span<const CellArt> art, int cols, int rows, int pixel_x0, int pixel_y0,
+                              int pixel_x1, int pixel_y1, float shade) {
+    constexpr int kPixelsPerTile = 8;
+    const int art_width          = cols * kVoxelsPerCell;
+    const int art_height         = rows * kVoxelsPerCell;
+    if (cols <= 0 || rows <= 0 || art.size() < static_cast<std::size_t>(cols * rows) || pixel_x0 < 0 || pixel_y0 < 0 ||
+        pixel_x1 > art_width || pixel_y1 > art_height || pixel_x0 >= pixel_x1 || pixel_y0 >= pixel_y1) {
+        return 0;
+    }
+
+    const auto at = [&](float s, float t, float point[3]) {
+        for (int axis = 0; axis < 3; ++axis) {
+            const float top    = std::lerp(points[0][axis], points[3][axis], s);
+            const float bottom = std::lerp(points[1][axis], points[2][axis], s);
+            point[axis]        = std::lerp(top, bottom, t);
+        }
+    };
+    const auto texel = [&](int pixel_x, int pixel_y) {
+        const int cell_x = pixel_x / kVoxelsPerCell;
+        const int cell_y = pixel_y / kVoxelsPerCell;
+        return texel_of(art[static_cast<std::size_t>(cell_y * cols + cell_x)], pixel_x % kVoxelsPerCell,
+                        pixel_y % kVoxelsPerCell);
+    };
+
+    int quads = 0;
+    for (int patch_y0 = pixel_y0; patch_y0 < pixel_y1;) {
+        const int patch_y1 = std::min(pixel_y1, (patch_y0 / kPixelsPerTile + 1) * kPixelsPerTile);
+        for (int patch_x0 = pixel_x0; patch_x0 < pixel_x1;) {
+            const int patch_x1 = std::min(pixel_x1, (patch_x0 / kPixelsPerTile + 1) * kPixelsPerTile);
+            const float s0     = static_cast<float>(patch_x0 - pixel_x0) / static_cast<float>(pixel_x1 - pixel_x0);
+            const float s1     = static_cast<float>(patch_x1 - pixel_x0) / static_cast<float>(pixel_x1 - pixel_x0);
+            const float t0     = static_cast<float>(patch_y0 - pixel_y0) / static_cast<float>(pixel_y1 - pixel_y0);
+            const float t1     = static_cast<float>(patch_y1 - pixel_y0) / static_cast<float>(pixel_y1 - pixel_y0);
+            float patch_points[4][3];
+            at(s0, t0, patch_points[0]);
+            at(s0, t1, patch_points[1]);
+            at(s1, t1, patch_points[2]);
+            at(s1, t0, patch_points[3]);
+            const ModelTexel patch_texels[4] = {
+                texel(patch_x0, patch_y0),
+                texel(patch_x0, patch_y1 - 1),
+                texel(patch_x1 - 1, patch_y1 - 1),
+                texel(patch_x1 - 1, patch_y0),
+            };
+            for (const int index : {0, 1, 2, 0, 2, 3}) {
+                const ModelTexel& sample = patch_texels[index];
+                out.push_back({patch_points[index][0], patch_points[index][1], patch_points[index][2], normal[0],
+                               normal[1], normal[2], sample.u, sample.v, static_cast<float>(sample.palette), shade});
+            }
+            ++quads;
+            patch_x0 = patch_x1;
+        }
+        patch_y0 = patch_y1;
+    }
+    return quads;
+}
+
 namespace {
 
 // Gentle directional steps: the Game Boy's four shades already run to near-black, so stronger

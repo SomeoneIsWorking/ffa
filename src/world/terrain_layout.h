@@ -16,11 +16,6 @@
 namespace ffa::world {
 
 inline constexpr float kTerrainGeometryEpsilon = std::numeric_limits<float>::epsilon() * 64.0f;
-// Terrain files preserve the source collision tier numbers. Four tiers fill one 16px guest cell in
-// the enhanced world; treating each tier as a full cell made tier-five terrain tower over the diorama.
-inline constexpr float kTerrainTierHeight = 0.25f;
-
-constexpr float terrain_tier_to_world(float tier) { return tier * kTerrainTierHeight; }
 
 class TerrainLayoutParserAccess;
 

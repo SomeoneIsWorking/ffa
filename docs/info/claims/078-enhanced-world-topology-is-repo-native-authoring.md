@@ -6,7 +6,7 @@ created: 2026-08-22
 tags: terrain,authoring
 depends: src/world/terrain_layout.cpp#TerrainLayoutLibrary::load, src/app/scene_assets.cpp#SceneAssets::load
 reconfirmed: 2026-08-24
-verified_at: 2026-08-24 21:57:26
+verified_at: 2026-08-24 22:48:38
 ---
 
 ## Claim
@@ -34,4 +34,8 @@ Re-verified after commit c2a1fab: the final enhanced launch completed without an
 
 ## Re-confirmed 2026-08-24
 
-Re-verified after map-space topology and tier calibration: TerrainLayoutLibrary reads only repo-native MM-map.terrain and MM-XX-YY.terrain files; SceneAssets supplies their project data path, and a live native-dx.state render loaded five room views using only the configured FFA ROM plus DX patch. No AoM content is a runtime input.
+Re-verified after map-space topology and voxel contour rendering: TerrainLayoutLibrary reads only repo-native MM-map.terrain and MM-XX-YY.terrain files; SceneAssets supplies their project data path, and a live native-dx.state render loaded five room views using only the configured FFA ROM plus DX patch. No AoM content is a runtime input.
+
+## Re-confirmed 2026-08-24
+
+Terrain authoring again loads the original 1/3/4/5 world levels directly; the coarse 1/4-cell voxel conversion changes only emitted contour geometry and preserves full live-art texture. The complete headless verifier passes 24/24 tests, 16/16 selftests, format, structure, and clang-tidy.

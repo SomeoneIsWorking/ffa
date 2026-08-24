@@ -17,8 +17,8 @@ struct TerrainFacadeGeometryStats {
 };
 
 // The parser has already proved every source rectangle lies inside the caller's complete 10x8
-// room-art span. Straight paths emit one strip; per-column paths preserve each source column across
-// a turn.
+// room-art span. Paths emit 1/16-cell voxel staircases; per-column paths preserve each source column
+// across a turn, with one source texel sampled per exposed voxel face.
 TerrainFacadeGeometryStats append_terrain_facades(std::vector<Vertex>& vertices, const TerrainLayout& layout,
                                                   std::span<const CellArt> art, float shade);
 

@@ -8,11 +8,15 @@
 #include <utility>
 #include <vector>
 
-#include "world/room_scene_geometry.h"
 #include "world/terrain_polygon.h"
+#include "world/terrain_voxel_wall.h"
+#include "world/voxel_surface_mesh.h"
 
 namespace ffa::world {
 namespace {
+
+static_assert(kVoxelsPerCell % kTerrainVoxelsPerCell == 0);
+static_assert(kTerrainVoxelsPerCell % 2 == 0);
 
 using Point    = TerrainFacadePoint;
 using Triangle = std::array<Point, 3>;
@@ -128,6 +132,19 @@ Vertex make_vertex(const Point& point, float level, int cell_x, int cell_z, int 
             .shade   = sample_shade(shading, local_x, local_z)};
 }
 
+void push_voxel_top(std::vector<Vertex>& vertices, int pixel_x, int pixel_z, float level, const CellArt& art, int art_x,
+                    int art_z, int art_size, float shade) {
+    constexpr float kScale     = 1.0f / static_cast<float>(kTerrainVoxelsPerCell);
+    const float x0             = static_cast<float>(pixel_x) * kScale;
+    const float z0             = static_cast<float>(pixel_z) * kScale;
+    const float x1             = x0 + kScale;
+    const float z1             = z0 + kScale;
+    const float points[4][3]   = {{x0, level, z0}, {x0, level, z1}, {x1, level, z1}, {x1, level, z0}};
+    constexpr float kNormal[3] = {0.0f, 1.0f, 0.0f};
+    append_textured_art_patch(vertices, points, kNormal, std::span(&art, 1), 1, 1, art_x, art_z, art_x + art_size,
+                              art_z + art_size, shade);
+}
+
 } // namespace
 
 bool terrain_support_owns_cell(const TerrainSupport& support, int cell_x, int cell_z) {
@@ -176,45 +193,63 @@ TerrainSupportGeometryStats append_terrain_support_cap(std::vector<Vertex>& vert
     stats.source_triangles                        = static_cast<int>(support_triangles.size());
     if (support_triangles.empty()) return stats;
 
-    const std::size_t first_vertex = vertices.size();
-    for (int cell_z = 0; cell_z < kRoomH; ++cell_z) {
-        for (int cell_x = 0; cell_x < kRoomW; ++cell_x) {
-            const std::size_t cell = static_cast<std::size_t>(cell_z * kRoomW + cell_x);
-            for (int quadrant_z = 0; quadrant_z < 2; ++quadrant_z) {
-                for (int quadrant_x = 0; quadrant_x < 2; ++quadrant_x) {
-                    const float x0        = static_cast<float>(cell_x) + static_cast<float>(quadrant_x) * 0.5f;
-                    const float z0        = static_cast<float>(cell_z) + static_cast<float>(quadrant_z) * 0.5f;
-                    const float x1        = x0 + 0.5f;
-                    const float z1        = z0 + 0.5f;
-                    bool quadrant_emitted = false;
-                    for (const Triangle& source : support_triangles) {
-                        std::vector<Point> clipped = clip_terrain_polygon_to_rectangle(source, x0, z0, x1, z1);
-                        if (clipped.size() < 3) continue;
-                        if (terrain_polygon_signed_twice_area(clipped) > 0.0f) {
-                            std::reverse(clipped.begin(), clipped.end());
-                        }
-
-                        const int quadrant = quadrant_z * 2 + quadrant_x;
-                        for (std::size_t i = 1; i + 1 < clipped.size(); ++i) {
-                            const Triangle emitted = {clipped[0], clipped[i], clipped[i + 1]};
-                            const float area       = triangle_area(emitted);
-                            if (area <= kTerrainGeometryEpsilon) continue;
-                            for (const Point& point : emitted) {
-                                vertices.push_back(make_vertex(point, support.level, cell_x, cell_z, quadrant_x,
-                                                               quadrant_z, room_art[cell].sub[quadrant],
-                                                               room_shading[cell]));
-                            }
-                            stats.projected_area += area;
-                            ++stats.triangles;
-                            quadrant_emitted = true;
-                        }
-                    }
-                    if (quadrant_emitted) ++stats.clipped_quadrants;
+    struct Pixel {
+        int x;
+        int z;
+        float coverage;
+    };
+    std::vector<Pixel> pixels;
+    constexpr float kPixel = 1.0f / static_cast<float>(kTerrainVoxelsPerCell);
+    for (int pixel_z = 0; pixel_z < kRoomH * kTerrainVoxelsPerCell; ++pixel_z) {
+        for (int pixel_x = 0; pixel_x < kRoomW * kTerrainVoxelsPerCell; ++pixel_x) {
+            const float x0 = static_cast<float>(pixel_x) * kPixel;
+            const float z0 = static_cast<float>(pixel_z) * kPixel;
+            float coverage = 0.0f;
+            for (const Triangle& source : support_triangles) {
+                const std::vector<Point> clipped =
+                    clip_terrain_polygon_to_rectangle(source, x0, z0, x0 + kPixel, z0 + kPixel);
+                if (clipped.size() < 3) continue;
+                for (std::size_t i = 1; i + 1 < clipped.size(); ++i) {
+                    coverage += triangle_area({clipped[0], clipped[i], clipped[i + 1]});
                 }
             }
+            if (coverage > kTerrainGeometryEpsilon) pixels.push_back({pixel_x, pixel_z, coverage});
         }
     }
-    stats.vertices = static_cast<int>(vertices.size() - first_vertex);
+    std::ranges::sort(pixels, [](const Pixel& lhs, const Pixel& rhs) {
+        if (std::abs(lhs.coverage - rhs.coverage) > kTerrainGeometryEpsilon) return lhs.coverage > rhs.coverage;
+        if ((lhs.x & 1) != (rhs.x & 1)) return (lhs.x & 1) == 0;
+        if (lhs.z != rhs.z) return lhs.z < rhs.z;
+        return lhs.x < rhs.x;
+    });
+    const int target_pixels =
+        static_cast<int>(std::lround(support.area() * kTerrainVoxelsPerCell * kTerrainVoxelsPerCell));
+    if (target_pixels < 0 || static_cast<std::size_t>(target_pixels) > pixels.size()) return stats;
+
+    const std::size_t first_vertex = vertices.size();
+    std::array<bool, kRoomW * kRoomH * 4> quadrant_emitted{};
+    for (const Pixel& pixel : std::span(pixels).first(static_cast<std::size_t>(target_pixels))) {
+        const int cell_x                        = pixel.x / kTerrainVoxelsPerCell;
+        const int cell_z                        = pixel.z / kTerrainVoxelsPerCell;
+        const int local_x                       = pixel.x % kTerrainVoxelsPerCell;
+        const int local_z                       = pixel.z % kTerrainVoxelsPerCell;
+        constexpr int kArtPixelsPerTerrainVoxel = kVoxelsPerCell / kTerrainVoxelsPerCell;
+        const int art_x                         = local_x * kArtPixelsPerTerrainVoxel;
+        const int art_z                         = local_z * kArtPixelsPerTerrainVoxel;
+        const std::size_t cell                  = static_cast<std::size_t>(cell_z * kRoomW + cell_x);
+        const float x                           = (static_cast<float>(pixel.x) + 0.5f) * kPixel;
+        const float z                           = (static_cast<float>(pixel.z) + 0.5f) * kPixel;
+        push_voxel_top(
+            vertices, pixel.x, pixel.z, support.level, room_art[cell], art_x, art_z, kArtPixelsPerTerrainVoxel,
+            sample_shade(room_shading[cell], x - static_cast<float>(cell_x), z - static_cast<float>(cell_z)));
+        constexpr int kTerrainVoxelsPerQuadrant = kTerrainVoxelsPerCell / 2;
+        quadrant_emitted[cell * 4 + static_cast<std::size_t>((local_z / kTerrainVoxelsPerQuadrant) * 2 +
+                                                             local_x / kTerrainVoxelsPerQuadrant)] = true;
+    }
+    stats.projected_area    = static_cast<float>(target_pixels) * kPixel * kPixel;
+    stats.triangles         = target_pixels * 2;
+    stats.clipped_quadrants = static_cast<int>(std::ranges::count(quadrant_emitted, true));
+    stats.vertices          = static_cast<int>(vertices.size() - first_vertex);
     return stats;
 }
 
@@ -275,12 +310,7 @@ TerrainSupportSkirtStats append_terrain_support_skirts(std::vector<Vertex>& vert
             const float height = skirt_top - adjacent_level;
             const int rows     = std::max(1, static_cast<int>(std::ceil(height)));
             std::vector<CellArt> repeated_art(static_cast<std::size_t>(rows), wall_art);
-            const float base[3]   = {start.x, adjacent_level, start.z};
-            const float right[3]  = {end.x - start.x, 0.0f, end.z - start.z};
-            const float up[3]     = {0.0f, height, 0.0f};
-            const float length    = std::hypot(right[0], right[2]);
-            const float normal[3] = {-right[2] / length, 0.0f, right[0] / length};
-            push_standing_art(vertices, base, right, up, normal, repeated_art.data(), 1, rows, shade);
+            append_terrain_voxel_wall(vertices, start, end, adjacent_level, skirt_top, repeated_art, 1, rows, shade);
             ++stats.edges;
         }
     }

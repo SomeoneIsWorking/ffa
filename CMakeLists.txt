@@ -126,6 +126,7 @@ add_library(ffa_world STATIC
     src/world/terrain_map_topology.cpp
     src/world/terrain_polygon.cpp
     src/world/terrain_support_geometry.cpp
+    src/world/terrain_voxel_wall.cpp
     src/world/voxel_surface_mesh.cpp
 )
 target_include_directories(ffa_world PUBLIC src)
@@ -278,6 +279,7 @@ add_test(NAME tidy_terrain_layout
                  ${CMAKE_CURRENT_SOURCE_DIR}/src/world/terrain_map_topology.cpp
                  ${CMAKE_CURRENT_SOURCE_DIR}/src/world/terrain_polygon.cpp
                  ${CMAKE_CURRENT_SOURCE_DIR}/src/world/terrain_support_geometry.cpp
+                 ${CMAKE_CURRENT_SOURCE_DIR}/src/world/terrain_voxel_wall.cpp
                  ${CMAKE_CURRENT_SOURCE_DIR}/tests/room_patterns_tests.cpp)
 add_test(NAME tidy_camera_view
          COMMAND ${CLANG_TIDY_EXE} -p ${CMAKE_BINARY_DIR}
@@ -352,6 +354,7 @@ set(FORMATTED_SOURCES
     src/world/terrain_map_topology.cpp src/world/terrain_map_topology.h
     src/world/terrain_polygon.cpp src/world/terrain_polygon.h
     src/world/terrain_support_geometry.cpp src/world/terrain_support_geometry.h
+    src/world/terrain_voxel_wall.cpp src/world/terrain_voxel_wall.h
     src/world/vox_model.h src/world/voxel_surface_mesh.cpp src/world/voxel_surface_mesh.h
     tests/app_tests.cpp tests/gb_tests.cpp tests/native_renderer_checkpoint_tests.cpp
     tests/render_tests.cpp tests/room_patterns_tests.cpp tests/room_scene_geometry_tests.cpp

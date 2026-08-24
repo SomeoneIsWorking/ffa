@@ -43,6 +43,8 @@ FORMAT_PATHS = (
     "src/world/room_scenes.h",
     "src/world/terrain_layout.cpp",
     "src/world/terrain_layout.h",
+    "src/world/terrain_voxel_wall.cpp",
+    "src/world/terrain_voxel_wall.h",
     "src/world/vox_model.h",
     "src/world/voxel_surface_mesh.cpp",
     "src/world/voxel_surface_mesh.h",

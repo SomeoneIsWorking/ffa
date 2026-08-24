@@ -17,8 +17,8 @@ updated: 2026-08-22
 - FFA room grid contains vine metatile `$0b` in two long strips; its ROM attributes `$0d30` make it land-passable traversal art.
 - Offline AoM room `M0000_07_05` has five wall traversal links connecting levels 0/3/4/5/6, and its collision sample independently shows support levels 0/1/3/4/5. AoM assets are not runtime inputs.
 - Offline AoM horizontal collision triangles normalize directly to the FFA room's 10x8 cell space and union into four elevated closed supports with areas 8/6/13/2 cell². The level-3 western boundary contains the source's vertical, diagonal-in, diagonal-out, horizontal V.
-- The negative fixture reports elevation 1 under the former binary synthesis but level 0 outside the authored western contour and calibrated world height 1 inside source tier 4.
-- The room-pattern fixture requires five facade arcs, 14 segments, 39 source cells / 936 facade vertices consumed once, seven diagonal segments, exactly 29 cell² of emitted cap area, and 13 true-end closure skirts / 384 vertices at the calibrated adjacent heights. It also probes both sides of the tier-3 notch, the highest shared walk edge, and the tier-3 contour's matching continuation in room `(8,5)`.
+- The negative fixture reports elevation 1 under the former binary synthesis but level 0 outside the authored western contour and level 4 inside it.
+- The room-pattern fixture requires five textured voxel facade arcs, 14 segments, 39 source cells / 9360 facade vertices consumed once, seven diagonal segments, exactly 29 cell² of emitted voxel-cap area, and 13 true-end voxel closures / 5568 vertices at the exact adjacent levels. It also probes both sides of the level-3 notch, the highest shared walk edge, and the level-3 contour's matching continuation in room `(8,5)`.
 
 ## Resolution
 

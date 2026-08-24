@@ -41,10 +41,10 @@ void append_cell_ground(std::vector<Vertex>& vertices, int cell_x, int cell_z, f
 // predicate so a disconnected cell at the same elevation is not accidentally suppressed.
 bool terrain_support_owns_cell(const TerrainSupport& support, int cell_x, int cell_z);
 
-// Tessellates one authored horizontal support at `support.level`. The outline may be concave. It is
-// triangulated once, then clipped against every 0.5x0.5 artwork quadrant in the 10x8 room. Computing
-// atlas UVs and shade from each clipped vertex's world position preserves the original sub-tile,
-// flips, and AO interpolation rather than stretching one texture over the support's bounding box.
+// Emits one authored horizontal support at `support.level` as 1/16-cell voxel-top faces. Exact
+// polygon coverage selects the boundary voxels while preserving the support's projected area.
+// Every face samples the corresponding resolved room-art texel and AO position, so the shape is
+// voxelized without stretching one texture over the support's bounding box.
 //
 // Both input spans are all-or-nothing contracts: fewer than 80 entries emits no geometry and the
 // corresponding completeness flag remains false. The caller therefore cannot accidentally texture
@@ -54,8 +54,8 @@ TerrainSupportGeometryStats append_terrain_support_cap(std::vector<Vertex>& vert
                                                        std::span<const TerrainShadeGrid> room_shading);
 
 // Closes every non-open support edge not already covered down to its adjacent lower support (or
-// level zero). Explicit facade art remains authoritative; this emits only the missing lower span or
-// an entirely unpainted return, using the support's named live wall metatile.
+// level zero) with voxel faces. Explicit facade art remains authoritative; this emits only the
+// missing lower span or an entirely unpainted return, using the support's named live wall metatile.
 TerrainSupportSkirtStats append_terrain_support_skirts(std::vector<Vertex>& vertices, const TerrainLayout& layout,
                                                        std::span<const std::uint8_t> room_tiles,
                                                        std::span<const CellArt> room_art, float shade);

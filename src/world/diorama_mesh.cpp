@@ -30,24 +30,6 @@ constexpr float kFaceBack  = 0.80f; // -z
 constexpr float kFaceLeft  = 1.04f; // -x, the lit side — brightened, not just less dark
 constexpr float kFaceRight = 0.86f; // +x
 
-// ── tile-painted model surfaces ─────────────────────────────────────────────────────────────────
-// The atlas is 16 tiles across; a metatile's 16x16 pixels come from its four 8x8 sub-tiles.
-// Where pixel (px, py) of a metatile lives in the atlas, honouring each sub-tile's own flips.
-ModelTexel texel_of(const CellArt& art, int px, int py) {
-    const int q             = (py / 8) * 2 + (px / 8);
-    const CellArt::Sub& sub = art.sub[q];
-    int lx = px % 8, ly = py % 8;
-    if (sub.flip_x) lx = 7 - lx;
-    if (sub.flip_y) ly = 7 - ly;
-    const int ax = (sub.tile % kBgAtlasCols) * 8 + lx;
-    const int ay = (sub.tile / kBgAtlasCols) * 8 + ly;
-    ModelTexel t;
-    t.u       = (ax + 0.5f) / (kBgAtlasCols * 8);
-    t.v       = (ay + 0.5f) / (kBgAtlasRows * 8);
-    t.palette = sub.palette;
-    return t;
-}
-
 } // namespace
 
 float RoomMesh::walk_height_at(float x, float z) const {

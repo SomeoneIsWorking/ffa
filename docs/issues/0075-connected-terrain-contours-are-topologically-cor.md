@@ -1,8 +1,8 @@
 ---
 id: 75
-title: Connected terrain contours are topologically correct but render as giant striped slabs
+title: Connected terrain contours rendered as smooth stretched planes instead of voxels
 status: resolved
-symptom: Map 00 room (7,5) has continuous cross-room cliffs now, but the live diorama is dominated by four/five-cell vertical walls and repeated rock wallpaper; the eastern contour reads as a bridge-like slab.
+symptom: Map 00 room (7,5) has continuous cross-room cliffs, but their smooth polygon caps and planar textured walls make the contour silhouettes ugly and inconsistent with the voxel diorama.
 tags: terrain,rendering,visual,cliff,enhanced-world
 created: 2026-08-24
 updated: 2026-08-24
@@ -10,28 +10,30 @@ updated: 2026-08-24
 
 ## Root cause
 
-The contour migration fixed X/Z ownership but preserved imported terrain tier numbers as literal
-world Y coordinates. In this renderer one horizontal guest cell is one world unit, so source tiers
-4 and 5 became four- and five-cell towers. The facade mapper then stretched the correct three-row
-pixel-art strips over those excessive heights, making connected contours read as striped slabs.
-Every vertical field repeated the same semantic error: supports, level rows, facade endpoints, and
-climb endpoints had no shared tier-to-world conversion boundary.
+The cross-room migration fixed topology but retained the old surface emitters. Support caps were
+arbitrary clipped triangles, and facades/closures were large standing quads with the source picture
+interpolated across them. The contour geometry therefore stayed smooth and planar while every
+hand-authored model around it used voxel geometry. Diagonal paths especially read as cut polygon
+slabs rather than part of the same voxel world.
 
 ## What was tried / dead ends
 
-Camera pitches 60/66/72 degrees hid progressively more wall area but retained the stacked-box
-silhouette. A half-cell tier reduced the towers but still left 2-2.5-cell relief dominating a room
-whose established short-cliff treatment is about one cell high. Neither changed the actual contour
-topology, and camera framing alone could not repair the scale mismatch.
+Camera pitches 60/66/72 degrees only hid portions of the planar walls. The first attempted fix
+misread "ugly contours" as excessive Y scale and reduced the authored levels to quarter height.
+That changed the cliffs instead of their contours and was rejected by the user; the conversion and
+all dependent actor/climb/facade changes were removed. The first coarse-voxel version then sampled
+only one source pixel per large face, visibly destroying the cliff texture. Geometry and texture
+resolution are now independent. Levels 1/3/4/5 remain unchanged.
 
 ## Resolution
 
-`terrain_tier_to_world` now converts all authored vertical values exactly once during parsing, at
-one quarter guest-cell per source tier. The maximum tier-five support is therefore 1.25 world units,
-while tiers 1/3/4/5 remain ordered and distinct. The conversion feeds caps, walk surfaces, facade
-tops and bottoms, climbs, actor placement, and closure skirts from the same values; map-space X/Z
-polygons and cross-room seam validation are unchanged. The focused gate passes 65/65, and the live
-native-dx.state Vulkan frame retains continuous contours without the former tower silhouette.
+Support caps now emit one textured top face per selected 1/4-cell terrain voxel. Exact polygon coverage
+ranks boundary voxels so the discretized caps retain their authored 29/9.5/14.5 cell² areas rather
+than growing around diagonals. `terrain_voxel_wall` converts every facade and closure segment into
+an axis-aligned voxel staircase; each face maps its complete source-art rectangle and splits only
+where the live atlas or palette changes. Map polygons, seam pairing, walk surfaces, climb links, actors, and all Y
+levels are unchanged. The focused gate passes 65/65, including a diagonal fixture with 32 exposed
+voxel faces, and an offscreen native-dx Vulkan render shows the connected coarse-voxel contours.
 
 ### Resolution (2026-08-24)
-Resolved the vertical semantic mismatch at the parser boundary: all authored terrain tiers now use one quarter-cell world height, preserving cross-room topology and tier ordering while reducing tier five from a five-cell tower to 1.25 cells. The 65-check geometry gate and live native-dx Vulkan render pass.
+Replaced smooth clipped caps and standing quads with coarse 1/4-cell terrain voxel tops and axis-aligned facade/closure staircases whose full source textures remain intact; original 1/3/4/5 elevations and shared map-space seam topology remain unchanged. The 65-check contour gate passes and an offscreen Vulkan capture verifies the result.
