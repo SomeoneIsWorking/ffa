@@ -201,6 +201,26 @@ int main() {
                   cap.size() >= 6 && cap[0].u != cap[2].u && cap[0].v != cap[1].v,
               "voxel support caps preserve the full flipped texture, upward normals, palette, shade, and exact area");
 
+        TerrainLayout local_art_layout;
+        // Loaded through a fixture below; the direct cap test's support is reused after loading so
+        // local cliff lookup exercises the shipping classifier instead of a duplicate test rule.
+        std::array<std::uint8_t, kRoomW * kRoomH> local_tiles{};
+        std::array<CellArt, kRoomW * kRoomH> local_art{};
+        local_tiles[7]      = 0x52;
+        local_art[7].sub[0] = {.tile = 29, .palette = 3};
+        std::vector<Vertex> local_wall;
+        TerrainLayoutLibrary local_art_library;
+        std::string local_art_error;
+        check(local_art_library.load("tests/fixtures/terrain_split_topology", local_art_error),
+              std::format("local cliff-art topology loads: {}", local_art_error));
+        const TerrainLayout* local_layout = local_art_library.find(0, 0, 0);
+        const TerrainSupportSkirtStats local_stats =
+            local_layout ? append_terrain_support_skirts(local_wall, *local_layout, local_tiles, local_art, 0.9f)
+                         : TerrainSupportSkirtStats{};
+        check(local_layout != nullptr && local_stats.local_wall_art == 1 && local_stats.missing_wall_art == 0 &&
+                  !local_wall.empty(),
+              "a support whose named wall tile is absent uses the room's nearest real cliff art");
+
         std::vector<Vertex> diagonal_wall;
         const std::array<CellArt, 1> wall_art = {support_art[0]};
         const TerrainVoxelWallStats wall_stats =
@@ -237,6 +257,15 @@ int main() {
         check(!invalid_open_edge.load("tests/fixtures/terrain_invalid_open_edge", open_edge_error) &&
                   open_edge_error.contains("room files cannot own support topology"),
               "terrain parsing rejects room-owned contour fragments before they can create false openings");
+
+        TerrainLayoutLibrary split_sources;
+        std::string split_error;
+        check(split_sources.load("tests/fixtures/terrain_split_topology", "tests/fixtures/terrain_split_overlay",
+                                 split_error),
+              std::format("generated topology and committed overlays load from separate roots: {}", split_error));
+        const TerrainLayout* split = split_sources.find(0, 0, 0);
+        check(split != nullptr && split->support("generated") != nullptr && split->cell_level(0, 0) == 2.0f,
+              "a generated map support and committed room elevation coexist in one terrain view");
     }
 
     // ── 7. Long cliffs retain their authored multi-level topology and climb projection ──────────

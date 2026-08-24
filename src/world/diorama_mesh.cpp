@@ -468,6 +468,10 @@ RoomMesh build_room_mesh(std::span<const std::uint8_t> room_tiles, std::span<con
             append_terrain_support_skirts(mesh.vertices, *terrain_layout, room_tiles, art, kStandingShade);
         mesh.terrain_support_skirt_edges    = skirts.edges;
         mesh.terrain_support_skirt_vertices = skirts.vertices;
+        if (skirts.local_wall_art > 0) {
+            lucent::debug("render", "terrain support closure: {} support(s) use nearest local cliff art",
+                          skirts.local_wall_art);
+        }
         if (skirts.missing_wall_art > 0 || skirts.overlapping_facade > 0) {
             lucent::error("world", "terrain support closure: {} missing wall-art support(s), {} overlapping facade(s)",
                           skirts.missing_wall_art, skirts.overlapping_facade);

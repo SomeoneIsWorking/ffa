@@ -1,12 +1,13 @@
 ---
 id: C022
 kind: claim
-status: holds
+status: falsified
 created: 2026-08-07
 tags: render,design
 depends: src/world/room_patterns.cpp#synthesize_room_scene, src/world/voxel_surface_mesh.cpp#emit_textured_vox_model
 reconfirmed: 2026-08-22
 verified_at: 2026-08-22 13:05:30
+falsified_on: 2026-08-24
 ---
 
 ## Claim
@@ -80,3 +81,9 @@ The post-fix pattern test proves the detected cliff is an explicit upright wall 
 ## Re-confirmed 2026-08-22
 
 Commit 3ed7823 keeps terrain classes and neighborhood composition as authored presentation rules: pattern tests prove the cliff is an explicit wall plane and every occupied tree volume still comes from a named model; all 20 tests and selftests pass.
+
+## FALSIFIED 2026-08-24
+
+The ROM has no explicit height table, but that does not make derivation impossible: oriented FFA cliff-tile runs encode relative elevation changes and can be counted and accumulated across map space. The claim conflated absent explicit shape data with absent inferable structure.
+
+> Anything that cited this claim as proof must be re-checked. Grep the repo for it.

@@ -121,6 +121,10 @@ const RoomPlacement* RoomScene::find(int cell_x, int cell_y, std::uint8_t actual
 }
 
 bool RoomSceneLibrary::load(const fs::path& directory, std::string& error) {
+    return load(directory, directory.parent_path() / "terrain", error);
+}
+
+bool RoomSceneLibrary::load(const fs::path& directory, const fs::path& terrain_topology_directory, std::string& error) {
     std::map<std::array<int, 3>, RoomScene> loaded;
     std::error_code ec;
     if (!fs::exists(directory, ec)) {
@@ -157,7 +161,7 @@ bool RoomSceneLibrary::load(const fs::path& directory, std::string& error) {
     }
 
     TerrainLayoutLibrary terrain;
-    if (!terrain.load(directory.parent_path() / "terrain", error)) return false;
+    if (!terrain.load(terrain_topology_directory, directory.parent_path() / "terrain", error)) return false;
 
     scenes_          = std::move(loaded);
     terrain_         = std::move(terrain);

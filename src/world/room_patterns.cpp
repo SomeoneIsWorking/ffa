@@ -10,49 +10,10 @@ TerrainClass classify_metatile(int map, std::uint8_t metatile) {
     // Map $00 and $01: Overworld outdoor maps
     if (map == 0x00 || map == 0x01) {
         switch (metatile) {
-        case 0x37: return TerrainClass::kTree; // Conifer
-        case 0x47: return TerrainClass::kTree; // Broadleaf
-        case 0x35:
-        case 0x36: return TerrainClass::kBush;
-        case 0x4f: return TerrainClass::kBarrels;
-        case 0x5d:
-        case 0x5e: return TerrainClass::kFence;
-        case 0x51: return TerrainClass::kCliffWall;
-        case 0x41: return TerrainClass::kCliffCornerW;
-        case 0x42: return TerrainClass::kCliffCornerE;
-        case 0x30:
-        case 0x31:
-        case 0x32:
-        case 0x33:
-        case 0x40:
-        case 0x50:
-        case 0x52:
-        case 0x53:
-        case 0x60:
-        case 0x61:
-        case 0x62:
-        case 0x63: return TerrainClass::kCliffWall;
-        case 0x69:
-        case 0x6e: return TerrainClass::kCliffShadow;
-        case 0x03:
-        case 0x04:
-        case 0x06:
-        case 0x07:
-        case 0x08:
-        case 0x13:
-        case 0x14:
-        case 0x16:
-        case 0x17:
-        case 0x18:
-        case 0x26:
-        case 0x27:
-        case 0x28:
-        case 0x5b: return TerrainClass::kWater;
-        case 0x00:
-        case 0x05:
-        case 0x0b:
-        case 0x24:
-        case 0x7c: return TerrainClass::kWalkableGround;
+#define FFA_OUTDOOR_METATILE(value, terrain_class)                                                                     \
+    case value: return TerrainClass::terrain_class;
+#include "world/outdoor_metatile_classes.def"
+#undef FFA_OUTDOOR_METATILE
         default: return TerrainClass::kUnknown;
         }
     }

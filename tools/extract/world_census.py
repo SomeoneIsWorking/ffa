@@ -23,9 +23,8 @@ tile you see first while walking is not the tile that covers the most ground.
 
 WHAT IT CANNOT SEE. These are structural, and a clean run does not mean they are absent:
 
-  * WHAT A METATILE DEPICTS. This counts INDICES. Whether index $2c is a tree or a rock is exactly
-    the judgement shapes.txt exists to make (claim C022 — the ROM carries two passability bits and
-    no shape table), and nothing here can make it.
+  * WHAT A METATILE DEPICTS. This tool counts INDICES and does not load the authored semantic class
+    table. Terrain tooling may interpret connected cliff runs, but this frequency census cannot.
   * RUNTIME EDITS. scriptOpCodeSetRoomTile rewrites room cells after loading (claim C040), so the
     static grid is the room as LOADED, not always as displayed.
   * ENTRY DIRECTION. Templated rooms leave the door you walked through closed in the template
@@ -360,7 +359,7 @@ def report(maps, header_failures, authored, shapes_path, is_dx, worklist, out=pr
 
     templated = [mid for mid in sorted(maps) if maps[mid].rooms.encoding != 0]
     out("")
-    out(f"   blind spots: this counts metatile INDICES, not what they depict (claim C022); it is "
+    out(f"   blind spots: this counts metatile INDICES and loads no semantic class table; it is "
         f"the room as LOADED, before script edits (C040);")
     out(f"   {len(templated)} templated map(s) "
         f"({' '.join(f'${m:02x}' for m in templated) or 'none'}) decode at entry_dir=0, so their "

@@ -27,6 +27,7 @@ struct TerrainSupportGeometryStats {
 struct TerrainSupportSkirtStats {
     int edges              = 0;
     int vertices           = 0;
+    int local_wall_art     = 0;
     int missing_wall_art   = 0;
     int overlapping_facade = 0;
 };

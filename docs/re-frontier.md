@@ -78,6 +78,7 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 
 
 
+
 ## foundation
 
 ### rom-provision — Identify and provision the base ROM + DX patch
@@ -114,6 +115,7 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 
 
 
+
 ### disasm-gate — Prove the disassembly describes exactly this ROM
 - status: re-verified
 - deps: rom-provision
@@ -121,6 +123,9 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 - where: scripts/build-rom.sh
 - gap: 
 - notes: 
+
+
+
 
 
 
@@ -237,6 +242,7 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 
 
 
+
 ### ppu-timing — Timing-only PPU (LY/STAT/VBlank) + reference rasteriser
 - status: re-partial
 - deps: sm83-core
@@ -318,6 +324,7 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 
 
 
+
 ### timing-surface — Enumerate every way cycle count can leak into game state
 - status: re-verified
 - deps: disasm-gate
@@ -325,6 +332,9 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 - where: third_party/FFA-Disassembly/src/bank00.asm
 - gap: 
 - notes: This bounds the override problem instead of leaving it as folklore. The rLY sites are one-shot deadlines that TRUNCATE work, so a routine that finishes early changes how much the frame gets done — that is the leak. The rSTAT sites are busy-waits that absorb timing differences rather than transmitting them. Claim C023 and issue #35 attribute the observed divergence to processBackgroundRenderRequests, but the two symbols issue #35 cites as first divergences belong to the MainLoop catch-up loop and to vblankGraphicsVRAMCopy; PBRR touches neither and is gated on wVBlankDone==1 exactly, so during catch-up it does nothing at all. The class is right, the named cause is under-determined, and neither larger coupling is recorded there.
+
+
+
 
 
 
@@ -441,6 +451,7 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 
 
 
+
 ### write-watchpoint — Watch a guest address and report who wrote it
 - status: re-verified
 - deps: symbol-table
@@ -448,6 +459,9 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 - where: src/probe/ (alongside trace_points.cpp); SameBoy exposes GB_set_write_memory_callback in third_party/SameBoy/Core/memory.h
 - gap: 
 - notes: Read-only in the same sense as trace_points: a write callback observes, it does not alter the guest. Keep it in src/probe/, which is the directory's rule.
+
+
+
 
 
 
@@ -577,6 +591,7 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 
 
 
+
 ### gfx-extract — Decode tilesets, sprite sheets, metasprite tables
 - status: re-verified
 - deps: disasm-gate
@@ -611,6 +626,7 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 
 
 
+
 ### dx-palettes — Locate and decode the GBC palette tables in the DX image
 - status: re-verified
 - deps: rom-provision
@@ -618,6 +634,7 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 - where: src/core/ips.cpp, src/gb/machine.cpp (Model::kCgb), src/main.cpp --dx --dump-palettes
 - gap: Palettes are captured per SCENE. Turning them into per-METATILE colour is the dx-attributes step, which has transcribed the whole chain from room coordinates to a cell's palette and reproduces 320/320 room cells from the ROM; only the $DA00 tile-class table is still read live.
 - notes: Real RE work on the patched image, not a lookup. Do not fabricate colours pending it.
+
 
 
 
@@ -706,6 +723,7 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 
 
 
+
 ### template-maps — Decode template-encoded room data (9 of 16 maps)
 - status: re-verified
 - deps: map-extract
@@ -715,6 +733,7 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 - where: tools/extract/ffa_rom.py decode_template_room
 - gap: 
 - notes: The door-value base was pinned only by disassembling bank00:255d: PUSH DE/PUSH HL then POP DE/POP HL SWAPS them, so DE becomes the map table pointer and +2 lands on room_addr+6. The decompiled C left this ambiguous; the raw instructions settled it.
+
 
 
 
@@ -841,6 +860,7 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
   captures (168 on an 8000-frame explore run) as pairing failures rather than as evidence. Do not
   trust a per-mode figure from a build without that guard.
 - notes: Type histograms: outdoor {0:1, 2:1, 4:60, 5:35, 6:2, 7:29}; indoor {0:34, 1:8, 3:1, 4:24, 5:39, 7:2}; caves {0:47, 1:1, 4:11, 5:59, 7:5}. Note the DX patch EDITS metatile tables (bank 08), so collision analysis must use the BASE ROM, not DX rooms.
+
 
 
 
@@ -1018,6 +1038,9 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 
 
 
+
+
+
 ## game
 
 ### state-view — Read player/entities/room from WRAM by symbol
@@ -1054,6 +1077,7 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 
 
 
+
 ### native-overrides — Symbol-keyed native override seam (the mechanism, not the routines)
 - status: re-partial
 - deps: state-view, symbol-table
@@ -1061,6 +1085,9 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 - where: src/hooks/overrides.cpp, src/gb/machine.cpp, scripts/check-overrides.sh, tests/hooks_tests.cpp
 - gap: ONE routine is done, and it is a pure arithmetic helper — no routine that matters to the port's goals (smooth movement, a continuous camera) has been touched. And `verify` proves only that a body COMPUTES the same thing: with =on the game still diverges, because the override costs 16 cycles where the routine cost hundreds and FFA's per-frame tile copying is gated on rLY (claim C023, issue #35). Nothing here is cycle-faithful, so `on` is currently only honest for overrides that are MEANT to change behaviour.
 - notes: The seam is the deliverable of this step; the ROUTINES are the reimpl-* steps.
+
+
+
 
 
 
@@ -1177,13 +1204,15 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 
 
 
+
 ### hd2d-render — SDL3 GPU diorama renderer
 - status: re-partial
 - deps: state-view, metatile-placement, gfx-extract
-- evidence: The SDL3 GPU renderer reconstructs shipping BG art from the verified executed image, semantic room WRAM, and proved animated-tile copy history—never the guest tilemap, VRAM, or palette RAM. NativeActorState observes setMetaspriteForObject and commits at the exact shared presentation boundary; NativeObjAtlas consumes the validated graphics-copy stream; NativeObjPaletteState retains complete and partial DX loader writes. A 2936-step DX replay compared 5/5 actors, 3168/3168 known atlas bytes, and 64/64 palette bytes with zero differences, and the atlas mutation control rejected one changed byte. Fresh 3000-frame base/DX runs also compare exactly. Actor WRAM x/y are the native metasprite centre/baseline; actor_terrain ports setFrameForObject's `$0800` vine predicate so a non-climbing actor that overlaps a vine corridor remains on its horizontal support. GPU sprites retain original LCD scanlines for raster palette effects, and attack art cannot pan the follow camera. NativeRendererCheckpoint binds guest state plus all retained/in-flight presentation histories to exact ROM/state hashes. Shipping form comes from exact scenes, reusable patterns, named .vox files, and authored .terrain data. Map $00 owns five closed map-space contours which clip into five room views. Their global areas are conserved across seams (29 cell² over two views, 9.5 over four, and 14.5 over two); each derived open edge is accepted only with an equal reversed neighbor at the same level. Room (7,5) sees four supports at levels 1/3/4/5, five facade arcs, and 13 true-end closures. Caps, facades, and closures are coarse 1/4-cell voxel surfaces: exact coverage preserves cap area, diagonal paths become axis-aligned staircases, and each face retains its complete live-art texture. A 65-check focused gate includes a 32-face diagonal voxel fixture while leaving walk heights, climb projection, actors, and seam topology unchanged. Room (7,6) sees the reported diagonal shoulder/east return plus the continuing southeast shelf; its three closures do not close either seam. An offscreen native-dx.state Vulkan frame shows continuous voxel contours across room boundaries. The bounded connected map suppresses guest room-scroll presentation in enhanced mode. Animated BG pixels refresh only the active resident texture: the exact 300-frame gameplay replay improved from 37.87 ms average with repeated 25-chunk rebuilds to 4.64 ms and one stream build. One north-west light frame drives both shading and the 1024x1024 PCF shadow pass, so terrain and voxel cliffs cast/receive the same directional shadow.
-- where: src/app/native_background.cpp, src/app/native_renderer_state.cpp, src/app/native_renderer_checkpoint.cpp, src/app/native_actors.cpp, src/app/native_obj_atlas.cpp, src/app/native_obj_palette.cpp, src/app/live_scene.cpp, src/render/diorama.cpp, src/render/diorama_terrain_updates.cpp, src/render/sprite_gpu_cache.cpp, src/render/terrain_texture_upload.cpp, src/render/camera_rig.cpp, src/world/actor_terrain.cpp, src/world/diorama_mesh.cpp, src/world/terrain_facade_geometry.cpp, src/world/terrain_map_topology.cpp, src/world/terrain_polygon.cpp, src/world/terrain_support_geometry.cpp, src/world/terrain_layout.cpp, src/world/room_scenes.cpp, src/world/room_patterns.cpp, data/diorama/terrain/, data/diorama/rooms/, data/diorama/voxels/, src/app/control_panel.cpp, src/app/window.cpp, tests/native_renderer_checkpoint_tests.cpp, tests/app_tests.cpp, tests/render_tests.cpp, tests/world_tests.cpp, tests/room_patterns_tests.cpp
-- gap: The native room/actor presentation mechanism is implemented, but enhanced-world authoring coverage is still sparse: five connected contours now have collision-derived topology, while map $00 alone uses vine metatile $0b in 17 rooms/94 cells. Each remaining long cliff needs a map-space support region plus room-local facade strips and climb links where the native vine predicate permits them; a global $0b height would recreate the disproved binary model. UI/text presentation and native audio also remain outside this renderer step.
+- evidence: The SDL3 GPU renderer reconstructs shipping BG art and native actor/OBJ presentation through the existing verified boundaries. Enhanced map $00 terrain now has an offline whole-map authoring pass: tools/generate_world_terrain.py reads 256/256 AoM M0000 collision rooms, examines 71,586 triangles, samples 18,408 floor/ramp triangles onto the renderer 1/4-cell voxel grid, and gates the result against all 256 decoded FFA rooms. The measured cache contains 137,456 occupied voxels across 218 rooms that carry FFA cliff/vine evidence; 154 unrelated collision components and 7,449 partial voxels in no-evidence rooms are rejected. The generated map topology plus committed FFA room overlays pass the C++ seam validator. A nine-room negative headless audit reports no missing wall art or invented terrain closure. Room (7,5) retains its five stable exact supports/facades/climbs and renders with the same full local cliff textures. The cache is gitignored; runtime reads .terrain text only and never AoM content. FFA cliff-run counting remains a possible alternative relative-height backend. Connected-world animation, lighting, shadow, actor, atlas, palette, and checkpoint evidence remains as previously verified.
+- where: tools/generate_world_terrain.py, tools/terrain_topology.py, docs/terrain-generation.md, src/world/outdoor_metatile_classes.def, src/app/scene_assets.cpp, src/world/terrain_layout.cpp, src/world/terrain_map_topology.cpp, src/world/terrain_support_geometry.cpp, src/world/terrain_voxel_wall.cpp, src/world/room_patterns.cpp, data/diorama/terrain/, tests/room_patterns_tests.cpp
+- gap: Contour geometry and local closure texturing cover every FFA-evidenced map $00 room when the private cache is generated. Exact vine traversal projection is still committed only where room overlays provide climb links; inferring gameplay climb paths from collision is separate work. Maps beyond $00, UI/text presentation, and native audio remain outside this renderer step.
 - notes: 
+
 
 ### entity-interpolation — Interpolate entity poses between guest ticks (the smooth-movement want)
 - status: skip-by-design
@@ -1218,6 +1247,9 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 
 
 
+
+
+
 ## audio
 
 ### audio — GB APU synthesis from ROM channel programs
@@ -1227,6 +1259,9 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 - where: 
 - gap: 
 - notes: 
+
+
+
 
 
 
@@ -1340,6 +1375,7 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
   (4) The rule is verified as a FUNCTION on registers the game supplies. It is NOT usable for a
       hypothetical move — issue #38 measured that and claim C030 explains why.
 - notes: Door path READ but not implemented — see claim C027. The key that unlocked it: the C register threaded through checkTileCollision is the object's DIRECTION byte, set by the movement dispatcher at 00:06fc with the same bit layout as Entity::facing(), so every 'bit n,C' on the door path is asking which way the object is moving. On the five RLE maps ($00 $01 $07 $0e $0f) getDoorStatus returns immediately with B=0 and no door table is needed at all; only the eleven template maps reach checkMovingInPossibleDoorLocation. Attribute bit $08 is the door-passability bit, and 124 of the 128 metatiles carrying it have land field $00, the class that consults it. Both paths are exercised in real play: 17 of 26 observed door passes are on map $01 (RLE), 9 on map $04 (template). Replaces the fitting dead end of issue #29 — see that entry for why 96.9%% was the ceiling of a wrong model.
+
 
 
 

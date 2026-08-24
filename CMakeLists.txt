@@ -317,6 +317,9 @@ add_test(NAME woven_models
          COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tools/vox/weave.py --check
                  ${VOXEL_PLANS})
 
+add_test(NAME terrain_topology_generator
+         COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tools/generate_world_terrain.py --selftest)
+
 set(FORMATTED_SOURCES
     src/app/connected_world.cpp src/app/connected_world.h
     src/app/control_panel.cpp src/app/control_panel.h src/app/control_state.h

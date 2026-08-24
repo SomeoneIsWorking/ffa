@@ -5,8 +5,8 @@
 // lines. Two copies of a load sequence is two places to add the next asset kind to, and only the
 // path someone happens to run tells you when one was missed.
 //
-// WHY THE SEARCH WALKS UP FROM TWO ROOTS. The room scenes and models are repo DATA —
-// hand-authored, not generated, and not game content — so they travel with the source. But the
+// WHY THE SEARCH WALKS UP FROM TWO ROOTS. Room scenes and models are repo data; private generated
+// terrain sits beside them under data/generated. None is game content. But the
 // binary can be run from anywhere, so the search walks up from the working directory AND from the
 // executable. Every candidate is reported with its outcome, because a diorama that silently found
 // no table renders a flat default and reads as a bug in the geometry rather than a missing file.
@@ -24,7 +24,7 @@ namespace ffa::app {
 
 struct SceneAssets {
     world::RomData rom;            // map headers + metatile attributes, from the BASE image
-    world::RoomSceneLibrary rooms; // authoritative per-room, per-cell placement
+    world::RoomSceneLibrary rooms; // per-room placement plus selected terrain topology
     world::VoxLibrary models;      // hand-woven .vox models named by `model=`
 
     std::filesystem::path model_dir;

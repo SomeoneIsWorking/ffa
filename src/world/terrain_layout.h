@@ -1,4 +1,4 @@
-// Authored mapping from the guest's 2D room coordinates into the enhanced world's 3D terrain.
+// Validated mapping from the guest's 2D room coordinates into the enhanced world's 3D terrain.
 #pragma once
 
 #include <array>
@@ -117,6 +117,11 @@ class TerrainLayout {
 class TerrainLayoutLibrary {
   public:
     bool load(const std::filesystem::path& directory, std::string& error);
+    // Map-space support topology may be generated into a private cache while committed room files
+    // continue to own FFA source-art and traversal overlays. Keeping these roots separate prevents
+    // a generated map file from shadowing the hand-authored room semantics.
+    bool load(const std::filesystem::path& topology_directory, const std::filesystem::path& overlay_directory,
+              std::string& error);
     const TerrainLayout* find(int map, int room_x, int room_y) const;
     int layout_count() const { return static_cast<int>(layouts_.size()); }
 

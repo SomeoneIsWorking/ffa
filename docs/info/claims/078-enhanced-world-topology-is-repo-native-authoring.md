@@ -1,12 +1,13 @@
 ---
 id: C078
 kind: claim
-status: holds
+status: falsified
 created: 2026-08-22
 tags: terrain,authoring
 depends: src/world/terrain_layout.cpp#TerrainLayoutLibrary::load, src/app/scene_assets.cpp#SceneAssets::load
 reconfirmed: 2026-08-24
 verified_at: 2026-08-24 22:48:38
+falsified_on: 2026-08-24
 ---
 
 ## Claim
@@ -39,3 +40,9 @@ Re-verified after map-space topology and voxel contour rendering: TerrainLayoutL
 ## Re-confirmed 2026-08-24
 
 Terrain authoring again loads the original 1/3/4/5 world levels directly; the coarse 1/4-cell voxel conversion changes only emitted contour geometry and preserves full live-art texture. The complete headless verifier passes 24/24 tests, 16/16 selftests, format, structure, and clang-tidy.
+
+## FALSIFIED 2026-08-24
+
+The runtime can now load gitignored generated .terrain text as its map-topology source. AoM assets and parsers remain offline-only, but the claim explicitly said any generated AoM conversion entering the runtime data path would falsify it.
+
+> Anything that cited this claim as proof must be re-checked. Grep the repo for it.

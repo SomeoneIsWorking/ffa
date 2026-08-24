@@ -1,0 +1,57 @@
+# Whole-map terrain generation
+
+Map `$00` terrain can be authored in one offline pass:
+
+```sh
+AOM_REPO=/path/to/adventuresofmana \
+FFA_ROM=/path/to/base-ffa.gb \
+python3 tools/generate_world_terrain.py
+```
+
+The tool reads only the 256 `M0000_XX_YY.scol` entries from the user-supplied AoM `sk1.mpk` and
+writes `data/generated/terrain/00-map.terrain`. `data/generated/` is gitignored. No AoM mesh,
+archive, texture, parser, or path is committed or accessed during normal play. When the generated
+map file exists, `SceneAssets` loads its map-space supports and overlays the committed
+`data/diorama/terrain/MM-XX-YY.terrain` FFA art/climb files. Without the cache, the runtime falls
+back to the five committed supports.
+
+## Authority and filtering
+
+AoM supplies sampled X/Z floor coverage and Y elevation, not permission to reshape FFA. The
+generator decodes all 16×16 FFA map `$00` rooms from the base ROM and retains collision only in
+rooms carrying an FFA cliff-family or climb-vine cell. Connected collision that never reaches that
+evidence is rejected, as is all partial remake geometry in a room with no FFA facade evidence. This
+gate prevents AoM-only buildings and ledges from appearing in FFA and guarantees that every emitted
+wall can use real local FFA cliff/vine art.
+
+`src/world/outdoor_metatile_classes.def` is the one cliff-family mapping used by both the runtime
+classifier and generator. Do not copy its tile list into another tool.
+
+FFA does not have an explicit height field, but relative height is still derivable without AoM:
+oriented cliff-tile runs can be counted and accumulated across the map. AoM is the selected offline
+oracle because it supplies Square's multi-level remake topology directly; it is not the only
+possible algorithm. Source import is kept separate from voxel packing so an FFA cliff-counting
+backend can replace it without changing the runtime format.
+
+## Voxel conversion and invariants
+
+- SCol triangles are accepted only through AoM's evidenced GetFloor mask and nonzero X/Z area.
+- Floors and ramps are sampled at the renderer's 1/4-cell terrain-voxel centres. Y is quantized to
+  the same 1/4-cell grid, with the maximum error reported.
+- The five exact committed supports seed the output and retain their stable names for existing
+  facade/climb overlays. Generated collision does not replace those records.
+- Room-local simple components become one clockwise support. Cross-room components are packed into
+  rectangles that may span room boundaries, because clipping one large concave polygon can produce
+  two disconnected islands in a room and the runtime format intentionally refuses that ambiguity.
+- Packing is checked by rasterizing the result and requiring the exact occupied voxel set.
+- The C++ loader clips every map-space support, validates reversed equal seam edges, and rejects the
+  complete generated topology on any mismatch.
+
+The generator prints denominators for archive entries, rooms, triangles, quantization, FFA evidence,
+retained/rejected components, occupied voxels, levels, and emitted supports. `--selftest` exercises
+accepted floor, rejected mask, ramp quantization, lossless packing, cross-room anchoring, and the
+negative no-evidence-room path without requiring either game.
+
+The current generator automates contour geometry and closure texturing. Exact vine traversal links
+remain committed room overlays; inventing a generic climb path from collision would change gameplay
+projection semantics rather than merely automate the visible contour.

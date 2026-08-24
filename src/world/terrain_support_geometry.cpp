@@ -5,9 +5,11 @@
 #include <cmath>
 #include <cstddef>
 #include <numeric>
+#include <optional>
 #include <utility>
 #include <vector>
 
+#include "world/room_patterns.h"
 #include "world/terrain_polygon.h"
 #include "world/terrain_voxel_wall.h"
 #include "world/voxel_surface_mesh.h"
@@ -145,6 +147,44 @@ void push_voxel_top(std::vector<Vertex>& vertices, int pixel_x, int pixel_z, flo
                               art_z + art_size, shade);
 }
 
+bool is_cliff_art(TerrainClass terrain_class, bool include_shadow) {
+    return terrain_class == TerrainClass::kCliffWall || terrain_class == TerrainClass::kCliffCornerW ||
+           terrain_class == TerrainClass::kCliffCornerE ||
+           (include_shadow && terrain_class == TerrainClass::kCliffShadow);
+}
+
+std::optional<std::size_t> local_cliff_art_cell(const TerrainLayout& layout, const TerrainSupport& support,
+                                                std::span<const std::uint8_t> room_tiles) {
+    const auto exact = std::ranges::find(room_tiles, static_cast<std::uint8_t>(support.wall_metatile));
+    if (exact != room_tiles.end()) return static_cast<std::size_t>(exact - room_tiles.begin());
+
+    const float centre_x = std::accumulate(support.outline.begin(), support.outline.end(), 0.0f,
+                                           [](float sum, const Point& point) { return sum + point.x; }) /
+                           static_cast<float>(support.outline.size());
+    const float centre_z = std::accumulate(support.outline.begin(), support.outline.end(), 0.0f,
+                                           [](float sum, const Point& point) { return sum + point.z; }) /
+                           static_cast<float>(support.outline.size());
+    for (const bool include_shadow : {false, true}) {
+        std::optional<std::size_t> best;
+        float best_distance2 = 0.0f;
+        for (std::size_t index = 0; index < room_tiles.size(); ++index) {
+            if (!is_cliff_art(classify_metatile(layout.map, room_tiles[index]), include_shadow) &&
+                room_tiles[index] != 0x0b) {
+                continue;
+            }
+            const float dx        = static_cast<float>(index % kRoomW) + 0.5f - centre_x;
+            const float dz        = static_cast<float>(index / kRoomW) + 0.5f - centre_z;
+            const float distance2 = dx * dx + dz * dz;
+            if (!best || distance2 < best_distance2) {
+                best           = index;
+                best_distance2 = distance2;
+            }
+        }
+        if (best) return best;
+    }
+    return std::nullopt;
+}
+
 } // namespace
 
 bool terrain_support_owns_cell(const TerrainSupport& support, int cell_x, int cell_z) {
@@ -264,12 +304,14 @@ TerrainSupportSkirtStats append_terrain_support_skirts(std::vector<Vertex>& vert
     }
     const std::size_t first_vertex = vertices.size();
     for (const TerrainSupport& support : layout.supports()) {
-        const auto art_cell = std::ranges::find(room_tiles, static_cast<std::uint8_t>(support.wall_metatile));
-        if (art_cell == room_tiles.end()) {
+        const auto exact_art = std::ranges::find(room_tiles, static_cast<std::uint8_t>(support.wall_metatile));
+        const std::optional<std::size_t> art_cell = local_cliff_art_cell(layout, support, room_tiles);
+        if (!art_cell) {
             ++stats.missing_wall_art;
             continue;
         }
-        const CellArt wall_art = room_art[static_cast<std::size_t>(art_cell - room_tiles.begin())];
+        if (exact_art == room_tiles.end()) ++stats.local_wall_art;
+        const CellArt wall_art = room_art[*art_cell];
         const int edge_count   = static_cast<int>(support.outline.size());
         for (int edge = 0; edge < edge_count; ++edge) {
             if (support.edge_is_open(edge)) continue;

@@ -1,8 +1,9 @@
-// Explicit, per-cell diorama authoring.
+// Explicit, per-cell diorama authoring plus the terrain library selected by SceneAssets.
 //
 // A room scene is authoritative for one (map, room-x, room-y). Every non-flat object in it names
 // its exact cell and expected metatile. There is deliberately no tile classification, neighbour
-// inference, flood fill, or generated elevation: an omitted cell stays as the game's flat picture.
+// inference or flood fill: an omitted cell stays as the game's flat picture. Map terrain is owned
+// separately by TerrainLayoutLibrary and may come from the private generated topology cache.
 #pragma once
 
 #include <array>
@@ -53,6 +54,8 @@ class RoomSceneLibrary {
     // Loads every NN-NN-NN.scene file in `directory`. One malformed file rejects the complete set:
     // a partially loaded room set looks like missing authoring and is not a trustworthy fallback.
     bool load(const std::filesystem::path& directory, std::string& error);
+    bool load(const std::filesystem::path& directory, const std::filesystem::path& terrain_topology_directory,
+              std::string& error);
 
     const RoomScene* find(int map, int room_x, int room_y) const;
     const TerrainLayout* terrain(int map, int room_x, int room_y) const;

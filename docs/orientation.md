@@ -236,9 +236,9 @@ its complete source-art rectangle, splitting only at atlas/palette boundaries. D
 therefore keep the original cliff picture on a coarse voxel silhouette. The authored X/Z
 polygons and Y elevations remain authoritative and unchanged, including across room seams.
 
-Map `$00` currently has five map-space support loops. Their clipped views occupy five rooms: the
-level-3 eastern contour conserves 29 cell² across two rooms, the southeast level-1 contour conserves
-9.5 cell² across four, and the northwest level-1 contour conserves 14.5 cell² across two. Room
+The committed fallback for map `$00` has five map-space support loops. Their clipped views occupy
+five rooms: the level-3 eastern contour conserves 29 cell² across two rooms, the southeast level-1
+contour conserves 9.5 cell² across four, and the northwest level-1 contour conserves 14.5 cell² across two. Room
 `(7,5)` sees four supports with areas 8/6/13/2 cell² at levels 4/5/3/1. Its lower-east outline
 contains the source's vertical → diagonal-in → diagonal-out → horizontal V; five facade arcs consume
 all 39 cliff-art cells across 14 support-derived segments, and 13 true contour edges close to their
@@ -251,9 +251,14 @@ the contour into a six-cell rectangle. The same layouts build terrain and back
 `RoomMesh::project_guest`; `actor_terrain` decides from native semantics whether that projection may
 use a climb link. A dot in a level row means
 no horizontal support when that elevation has no authored outline.
-The shipping authoring target is therefore a repo-native enhanced-world dataset, not an AoM port at
-runtime: players provide only FFA plus the optional FFA DX patch. AoM is useful to an author as an
-offline topology reference, but neither an AoM ROM/install nor a converter is part of loading or play.
+`tools/generate_world_terrain.py` expands this to the complete map `$00` authoring pass. It reads the
+256 user-supplied AoM M0000 collision rooms offline, quantizes floors/ramps onto the same 1/4-cell
+voxel grid, and gates every component against decoded FFA cliff/vine evidence. Its output lives at
+`data/generated/terrain/00-map.terrain`, is gitignored, and is the map-topology source when present;
+committed room files still overlay exact FFA facade and climb semantics. The runtime never opens an
+AoM asset or parser. See `docs/terrain-generation.md` for the source boundary, denominators, and
+reproduction command. FFA-only cliff-run counting could also derive relative heights; AoM is the
+selected offline oracle, not the only possible mechanism.
 
 `offset-x`/`offset-z` moves an explicitly named model rather than inferring support from neighbours.
 `prop x,y $NN model ...` is the deliberate same-cell overlay: the ordinary cell placement owns the
@@ -460,10 +465,11 @@ as unauthored on every render — that is by design, not a bug to chase.
 - **A fit that plateaus below 100% with close rivals is a wrong MODEL, not a noisy measurement.**
   7135 samples were spent fitting a coordinate origin that was documented in the disassembly's own
   header comment; the real gap was a rule branch the model had no term for (issue #29).
-- **Never infer a vertical face.** A top-down metatile contains no shape information about an
-  object's side; extrusion from pixels or collision was built twice and is a recorded dead end.
-  A vertical face exists only when a named `.vox` contains it. Its scene entry then explicitly
-  chooses the surface artwork (`paint=front`, optional `top=`); colour never creates geometry.
+- **Never infer an object's side from one top-down tile, its pixels, or passability bits.** That
+  extrusion was built twice and is a recorded dead end; named objects get volume only from `.vox`.
+  Map terrain is different evidence: connected oriented cliff runs encode relative crossings, and
+  the offline AoM collision oracle supplies explicit multi-level floor topology. Both operate in
+  map space and still require FFA cliff/vine art before emitting a wall.
 
 ## Working rules that bite here specifically
 
