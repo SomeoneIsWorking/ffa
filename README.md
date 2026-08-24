@@ -115,7 +115,7 @@ FFA_LUCENT_LOG_FILE=scratch/logs/ffa.log ./build-clang/ffa
 ./scripts/build-rom.sh     # foundation gate: disassembly rebuilds your exact ROM
 ./scripts/check-state.sh   # replays a recorded session; state view must match the running game
 ./scripts/check-extract.sh # ROM-decoded maps/tiles must match the running game
-./scripts/verify.sh        # format, structure, Clang build, tests, selftest and clang-tidy
+./scripts/verify.py        # format, structure, Clang build, tests, selftest and clang-tidy
 
 # boot the real game headless and dump what it drew
 ./build-clang/ffa --headless --frames 600 --screenshot scratch/screenshots/title.png

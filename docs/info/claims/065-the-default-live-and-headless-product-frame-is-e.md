@@ -23,7 +23,7 @@ A default live or headless launch produces a non-16:9 frame, or the 2D reference
 
 ## Re-confirmed 2026-08-21
 
-Full scripts/verify.sh passed 16/16 CTest plus selftest, clang-format, clang-tidy, and structure on 2026-08-21; ./run.sh --frames 2 --no-vsync exercised the default live launcher successfully.
+The full project verifier passed 16/16 CTest plus selftest, clang-format, clang-tidy, and structure on 2026-08-21; ./run.sh --frames 2 --no-vsync exercised the default live launcher successfully.
 
 ## Re-confirmed 2026-08-21
 

@@ -1,0 +1,111 @@
+#!/usr/bin/env python3
+"""Run the complete first-party verification gate with the Clang toolchain."""
+
+from __future__ import annotations
+
+import os
+import pathlib
+import shutil
+import subprocess
+import sys
+
+
+REPO = pathlib.Path(__file__).resolve().parent.parent
+BUILD = REPO / "build-clang"
+CACHE = REPO / "scratch" / "ccache"
+FORMAT_PATHS = (
+    "src/app/control_panel.cpp",
+    "src/app/control_panel.h",
+    "src/app/control_state.h",
+    "src/app/native_obj_atlas.cpp",
+    "src/app/native_obj_atlas.h",
+    "src/app/native_obj_atlas_checkpoint.cpp",
+    "src/app/native_obj_palette.cpp",
+    "src/app/native_obj_palette.h",
+    "src/app/native_obj_palette_checkpoint.cpp",
+    "src/app/rml_renderer.cpp",
+    "src/app/rml_renderer.h",
+    "src/app/window.cpp",
+    "src/app/window.h",
+    "src/gb/machine.h",
+    "src/hooks/overrides.h",
+    "src/main.cpp",
+    "src/render/camera_rig.cpp",
+    "src/render/camera_rig.h",
+    "src/render/diorama.h",
+    "src/world/diorama_mesh.cpp",
+    "src/world/diorama_mesh.h",
+    "src/world/metatile_shapes.cpp",
+    "src/world/metatile_shapes.h",
+    "src/world/room_scene_geometry.cpp",
+    "src/world/room_scene_geometry.h",
+    "src/world/room_scenes.cpp",
+    "src/world/room_scenes.h",
+    "src/world/terrain_layout.cpp",
+    "src/world/terrain_layout.h",
+    "src/world/vox_model.h",
+    "src/world/voxel_surface_mesh.cpp",
+    "src/world/voxel_surface_mesh.h",
+    "tests/app_tests.cpp",
+    "tests/room_patterns_tests.cpp",
+    "tests/room_scene_geometry_tests.cpp",
+    "tests/voxel_surface_tests.cpp",
+    "tests/world_tests.cpp",
+)
+TIDY_PATHS = tuple(path for path in FORMAT_PATHS if pathlib.Path(path).suffix == ".cpp")
+
+
+def require(name: str, alternatives: tuple[pathlib.Path, ...] = ()) -> str:
+    found = shutil.which(name)
+    if found:
+        return found
+    for candidate in alternatives:
+        if candidate.is_file() and os.access(candidate, os.X_OK):
+            return str(candidate)
+    raise SystemExit(f"{name} is required")
+
+
+def checked_paths(relative_paths: tuple[str, ...]) -> list[pathlib.Path]:
+    paths = [REPO / path for path in relative_paths]
+    missing = [path.relative_to(REPO) for path in paths if not path.is_file()]
+    if missing:
+        raise SystemExit("verification list names missing file(s): " + ", ".join(map(str, missing)))
+    return paths
+
+
+def run(args: list[str | pathlib.Path], *, env: dict[str, str] | None = None) -> None:
+    display = " ".join(str(arg) for arg in args)
+    print(f"+ {display}", flush=True)
+    subprocess.run([str(arg) for arg in args], cwd=REPO, env=env, check=True)
+
+
+def main() -> int:
+    clangxx = require("clang++")
+    clang_format = require("clang-format")
+    clang_tidy = require("clang-tidy", (pathlib.Path("/usr/lib64/rocm/llvm/bin/clang-tidy"),))
+    sources = checked_paths(FORMAT_PATHS)
+
+    run([clang_format, "--dry-run", "--Werror", *sources])
+    run([sys.executable, "tools/check_structure.py"])
+    run([sys.executable, "tools/extract/tile_look.py", "--selftest"])
+    run([sys.executable, "tools/extract/world_census.py", "--selftest"])
+
+    configure_env = os.environ.copy()
+    configure_env["CXX"] = clangxx
+    run(
+        ["cmake", "-S", ".", "-B", BUILD, "-G", "Ninja", "-DCMAKE_BUILD_TYPE=RelWithDebInfo"],
+        env=configure_env,
+    )
+    build_env = os.environ.copy()
+    build_env["CCACHE_DIR"] = str(CACHE)
+    run(["cmake", "--build", BUILD, f"-j{os.cpu_count() or 1}"], env=build_env)
+    run(["ctest", "--test-dir", BUILD, "--output-on-failure"])
+    run([BUILD / "ffa", "--selftest"])
+
+    translation_units = checked_paths(TIDY_PATHS)
+    run([clang_tidy, "-p", BUILD, *translation_units])
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

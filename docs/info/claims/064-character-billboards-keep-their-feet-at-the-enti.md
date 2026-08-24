@@ -28,7 +28,7 @@ Verified 2026-08-21: the same eight-quad DX save-state scene at pitch 52/yaw 35 
 
 ## Re-confirmed 2026-08-21
 
-Full scripts/verify.sh passed on 2026-08-21 after the camera-basis commit; the before/after upright renders still show world-anchored feet and camera-up pixel offsets.
+The full project verifier passed on 2026-08-21 after the camera-basis commit; the before/after upright renders still show world-anchored feet and camera-up pixel offsets.
 
 ## Re-confirmed 2026-08-22
 

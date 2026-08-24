@@ -148,6 +148,7 @@ bool parse_support(std::istringstream& fields, TerrainLayout& out, const fs::pat
                 ": support needs name level=N wall=$NN then a clockwise closed outline";
         return false;
     }
+    support.level = terrain_tier_to_world(support.level);
     std::vector<std::string> coordinates;
     for (std::string coordinate; fields >> coordinate;) coordinates.push_back(std::move(coordinate));
     if (coordinates.size() < 6 || coordinates.size() % 2 != 0) {
@@ -190,7 +191,7 @@ bool parse_level_row(std::istringstream& fields, TerrainLayout& out, std::array<
             error = path.string() + ':' + std::to_string(line) + ": invalid terrain level '" + token + "'";
             return false;
         }
-        TerrainLayoutParserAccess::set_cell_level(out, x, row, level);
+        TerrainLayoutParserAccess::set_cell_level(out, x, row, terrain_tier_to_world(level));
     }
     std::string extra;
     if (fields >> extra) {
@@ -263,6 +264,8 @@ bool parse_facade(std::istringstream& fields, TerrainLayout& out, const fs::path
         error = path.string() + ':' + std::to_string(line) + ": facade has unexpected field '" + extra + "'";
         return false;
     }
+    facade.bottom = terrain_tier_to_world(facade.bottom);
+    facade.top    = terrain_tier_to_world(facade.top);
     if (!parse_facade_floor(floor, facade, path, line, error)) return false;
     facade.path = {start, end};
     return finish_facade(std::move(facade), out, path, line, error);
@@ -285,6 +288,8 @@ bool parse_facade_path(std::istringstream& fields, TerrainLayout& out, const fs:
         error = path.string() + ':' + std::to_string(line) + ": facade-path source column count must be in 1..10";
         return false;
     }
+    facade.bottom = terrain_tier_to_world(facade.bottom);
+    facade.top    = terrain_tier_to_world(facade.top);
     facade.path.resize(static_cast<std::size_t>(facade.source_cols + 1));
     for (TerrainFacadePoint& point : facade.path) {
         if (!(fields >> point.x >> point.z)) {
@@ -321,6 +326,7 @@ bool parse_facade_support(std::istringstream& fields, TerrainLayout& out, const 
         error = path.string() + ':' + std::to_string(line) + ": facade-support has unexpected field '" + extra + "'";
         return false;
     }
+    facade.bottom                 = terrain_tier_to_world(facade.bottom);
     facade.support_name           = support_field.substr(8);
     const TerrainSupport* support = out.support(facade.support_name);
     if (support == nullptr) {
@@ -400,6 +406,8 @@ bool parse_climb(std::istringstream& fields, TerrainLayout& out, const fs::path&
                 ": climb needs gx0 gz0 gx1 gz1 wx0 wz0 wx1 wz1 bottom top half-width";
         return false;
     }
+    c.bottom             = terrain_tier_to_world(c.bottom);
+    c.top                = terrain_tier_to_world(c.top);
     const float guest_dx = c.guest_x1 - c.guest_x0;
     const float guest_dz = c.guest_z1 - c.guest_z0;
     if (guest_dx * guest_dx + guest_dz * guest_dz <= 0.0f || c.top <= c.bottom || c.half_width <= 0.0f) {

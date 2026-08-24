@@ -23,7 +23,7 @@ An adjacent room differs from its standalone ROM render, an empty seam appears a
 
 ## Re-confirmed 2026-08-21
 
-Full scripts/verify.sh passed 17/17 CTest plus selftest, clang-format, clang-tidy, and structure on 2026-08-21; default ./run.sh --frames 2 stayed in the diorama through non-map presentation state; real map $00 (5,6) rendered 25/25 connected chunks.
+The full project verifier passed 17/17 CTest plus selftest, clang-format, clang-tidy, and structure on 2026-08-21; default ./run.sh --frames 2 stayed in the diorama through non-map presentation state; real map $00 (5,6) rendered 25/25 connected chunks.
 
 ## Re-confirmed 2026-08-21
 

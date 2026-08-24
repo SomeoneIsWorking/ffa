@@ -228,10 +228,18 @@ edge numbers cannot silently change. The level-zero ground picture
 continues underneath an elevated layer, so the outside of a concave cap reveals lower terrain rather
 than the renderer's clear colour.
 
+Terrain files preserve source tier numbers rather than pretending those ordinal values are world
+units. `terrain_tier_to_world` is the single parser-boundary conversion: four tiers occupy one 16px
+guest-cell height. Supports, level rows, facade bottoms/tops, and climb endpoints all pass through it,
+so cap art, collision, actors, walls, and traversal remain aligned. X/Z coordinates continue to use
+one world unit per guest cell. This presentation scale keeps the tier ordering while preventing a
+tier-five contour from becoming a five-cell tower.
+
 Map `$00` currently has five map-space support loops. Their clipped views occupy five rooms: the
 level-3 eastern contour conserves 29 cell² across two rooms, the southeast level-1 contour conserves
 9.5 cell² across four, and the northwest level-1 contour conserves 14.5 cell² across two. Room
-`(7,5)` sees four supports with areas 8/6/13/2 cell² at levels 4/5/3/1. Its lower-east outline
+`(7,5)` sees four supports with areas 8/6/13/2 cell² at source tiers 4/5/3/1, rendered at world
+heights 1/1.25/0.75/0.25. Its lower-east outline
 contains the source's vertical → diagonal-in → diagonal-out → horizontal V; five facade arcs consume
 all 39 cliff-art cells across 14 support-derived segments, and 13 true contour edges close to their
 exact lower levels. Five vine links interpolate between elevations. `TerrainLayout` contains repo-authored numeric

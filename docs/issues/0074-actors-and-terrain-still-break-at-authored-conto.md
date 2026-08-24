@@ -12,8 +12,8 @@ updated: 2026-08-24
 
 Two independent ownership errors appeared in one connected-world frame. Actor WRAM Y is already the
 16px metasprite baseline, but `build_actor_sprite_batch` added 16 again and spatially snapped every
-actor overlapping a climb corridor onto it. Slot 8 was moved from the level-3 support at
-`(7.5,3,3.0625)` to the vine at `(7.5,1.9375,6.5)`, where correct depth testing hid it.
+actor overlapping a climb corridor onto it. Slot 8 was moved from the tier-3 support at its actual
+baseline to a distant vine corridor, where correct depth testing hid it.
 
 The marked slit belongs to room `(7,6)`, not `(7,5)`. Generic patterns raised a six-cell rectangle,
 flattened `$6e/$69` as shadows, and emitted only a south-facing wall. The actual collision loop has
