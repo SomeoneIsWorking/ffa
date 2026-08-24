@@ -222,19 +222,23 @@ A `support NAME level=N ...` outline remains the topology authority:
 wall top from named outline edges. `vertices=N,...` may condense collinear boundary edges so source
 art columns and geometric edges need not have the same count; skipping a turn is rejected. Every
 remaining contour edge receives a wall skirt down to its adjacent support or level zero, using the
-support's named live wall metatile. Collinear outline vertices are retained because separate source
-columns may own them even though cap tessellation can omit them. Clockwise authoring is required so
-edge numbers cannot silently change. The level-zero ground picture
+support's named live wall metatile. Generic skirts repeat that metatile once per world cell at a
+fixed scale and clip a fractional final cell; they never fit one picture across an arbitrary edge.
+Collinear outline vertices are retained because separate source columns may own them even though cap
+tessellation can omit them. Clockwise authoring is required so edge numbers cannot silently change.
+The level-zero ground picture
 continues underneath an elevated layer, so the outside of a concave cap reveals lower terrain rather
 than the renderer's clear colour.
 
 Connected contour surfaces use deliberately coarse 1/4-cell cubes, distinct from the 1/16-cell
 resolution of hand-authored models. Support caps select whole voxel-top faces by exact polygon coverage while preserving the
 authored projected area; `terrain_voxel_wall` turns every facade and closure path into an
-axis-aligned voxel staircase. Voxel size does not reduce texture resolution: each exposed face maps
-its complete source-art rectangle, splitting only at atlas/palette boundaries. Diagonal contours
-therefore keep the original cliff picture on a coarse voxel silhouette. The authored X/Z
-polygons and Y elevations remain authoritative and unchanged, including across room seams.
+axis-aligned voxel staircase. Voxel size does not reduce texture resolution: authored facades map
+their complete source strip across the corresponding path, while generic closures repeat live FFA
+cliff art at one metatile per cell. Each coarse face samples only its matching source subrectangle,
+splitting at atlas/palette boundaries. Diagonal contours therefore keep the original cliff picture
+on a coarse voxel silhouette. The authored X/Z polygons and Y elevations remain authoritative and
+unchanged, including across room seams.
 
 The committed fallback for map `$00` has five map-space support loops. Their clipped views occupy
 five rooms: the level-3 eastern contour conserves 29 cell² across two rooms, the southeast level-1

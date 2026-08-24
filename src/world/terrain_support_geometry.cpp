@@ -349,10 +349,7 @@ TerrainSupportSkirtStats append_terrain_support_skirts(std::vector<Vertex>& vert
             }
             if (skirt_top <= adjacent_level + kTerrainGeometryEpsilon) continue;
 
-            const float height = skirt_top - adjacent_level;
-            const int rows     = std::max(1, static_cast<int>(std::ceil(height)));
-            std::vector<CellArt> repeated_art(static_cast<std::size_t>(rows), wall_art);
-            append_terrain_voxel_wall(vertices, start, end, adjacent_level, skirt_top, repeated_art, 1, rows, shade);
+            append_repeating_terrain_voxel_wall(vertices, start, end, adjacent_level, skirt_top, wall_art, shade);
             ++stats.edges;
         }
     }

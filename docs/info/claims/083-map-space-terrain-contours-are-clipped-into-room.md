@@ -5,8 +5,8 @@ status: holds
 created: 2026-08-24
 tags: terrain,rendering
 depends: src/world/terrain_map_topology.cpp#TerrainMapTopology::validate_seams, src/world/terrain_polygon.cpp#clip_terrain_polygon_to_rectangle, data/diorama/terrain/00-map.terrain, tests/room_patterns_tests.cpp
-reconfirmed: 2026-08-24
-verified_at: 2026-08-24 22:48:38
+reconfirmed: 2026-08-25
+verified_at: 2026-08-25 00:27:53
 ---
 
 ## Claim
@@ -28,3 +28,10 @@ Re-proved after coarse-voxel surface conversion: 65/65 room-pattern checks conse
 ## Re-confirmed 2026-08-24
 
 All 65 contour checks conserve the 29/9.5/14.5-cell-squared map contours and reversed seam pairs. The direct fixture proves 32 axis-aligned 1/4-cell voxel faces with nonconstant UVs inside each face; the offscreen native-dx.state Vulkan capture preserves the full cliff texture, authored heights, and connected eastern terrace. The complete headless verifier passes 24/24 tests plus selftests and clang-tidy.
+
+## Re-confirmed 2026-08-25
+
+After the closure UV correction, room_patterns passes 70/70 including conserved map-space contours,
+reversed room seams, the coarse diagonal wall fixture, and native-scale fractional front/return
+closures. The complete verifier passes all 25 CTests plus application selftests and clang-tidy; an
+offscreen Vulkan render of map $00 room (5,6) keeps the continuous map-owned boxes.

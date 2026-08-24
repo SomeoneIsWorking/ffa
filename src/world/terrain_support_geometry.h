@@ -42,7 +42,7 @@ void append_cell_ground(std::vector<Vertex>& vertices, int cell_x, int cell_z, f
 // predicate so a disconnected cell at the same elevation is not accidentally suppressed.
 bool terrain_support_owns_cell(const TerrainSupport& support, int cell_x, int cell_z);
 
-// Emits one authored horizontal support at `support.level` as 1/16-cell voxel-top faces. Exact
+// Emits one authored horizontal support at `support.level` as 1/4-cell voxel-top faces. Exact
 // polygon coverage selects the boundary voxels while preserving the support's projected area.
 // Every face samples the corresponding resolved room-art texel and AO position, so the shape is
 // voxelized without stretching one texture over the support's bounding box.
@@ -56,7 +56,8 @@ TerrainSupportGeometryStats append_terrain_support_cap(std::vector<Vertex>& vert
 
 // Closes every non-open support edge not already covered down to its adjacent lower support (or
 // level zero) with voxel faces. Explicit facade art remains authoritative; this emits only the
-// missing lower span or an entirely unpainted return, using the support's named live wall metatile.
+// missing lower span or an entirely unpainted return, repeating the support's named live wall
+// metatile at its natural scale rather than fitting one picture across the whole edge.
 TerrainSupportSkirtStats append_terrain_support_skirts(std::vector<Vertex>& vertices, const TerrainLayout& layout,
                                                        std::span<const std::uint8_t> room_tiles,
                                                        std::span<const CellArt> room_art, float shade);

@@ -55,3 +55,9 @@ negative no-evidence-room path without requiring either game.
 The current generator automates contour geometry and closure texturing. Exact vine traversal links
 remain committed room overlays; inventing a generic climb path from collision would change gameplay
 projection semantics rather than merely automate the visible contour.
+
+At runtime, generated closure edges use the nearest eligible live FFA cliff/vine metatile when their
+named wall tile is absent. `terrain_voxel_wall` repeats that 16-pixel picture at a fixed one-cell
+scale in X/Z and Y and clips fractional tails. The generated support's edge length therefore changes
+the number of repeats, not the size of the artwork or the 1/4-cell voxel boxes. Authored facade strips
+remain a separate fitted-art path because their source column count is part of the room overlay.

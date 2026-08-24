@@ -30,7 +30,7 @@ resolution are now independent. Levels 1/3/4/5 remain unchanged.
 Support caps now emit one textured top face per selected 1/4-cell terrain voxel. Exact polygon coverage
 ranks boundary voxels so the discretized caps retain their authored 29/9.5/14.5 cell² areas rather
 than growing around diagonals. `terrain_voxel_wall` converts every facade and closure segment into
-an axis-aligned voxel staircase; each face maps its complete source-art rectangle and splits only
+an axis-aligned voxel staircase; each face maps its matching source-art subrectangle and splits only
 where the live atlas or palette changes. Map polygons, seam pairing, walk surfaces, climb links, actors, and all Y
 levels are unchanged. The focused gate passes 65/65, including a diagonal fixture with 32 exposed
 voxel faces, and an offscreen native-dx Vulkan render shows the connected coarse-voxel contours.

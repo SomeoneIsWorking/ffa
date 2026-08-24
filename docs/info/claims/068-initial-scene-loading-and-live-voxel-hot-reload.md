@@ -5,6 +5,8 @@ status: holds
 created: 2026-08-22
 tags: render,assets,patterns
 depends: src/app/scene_assets.cpp#SceneAssets
+reconfirmed: 2026-08-25
+verified_at: 2026-08-25 00:28:16
 ---
 
 ## Claim
@@ -18,3 +20,7 @@ SceneAssets::required_model_names owns the union and both load and reload call i
 ## What would falsify it
 
 A live reload reports fewer resolved models than startup, or a pattern-only model disappears after the first presented diorama frame.
+
+## Re-confirmed 2026-08-25
+
+The generated-terrain source selection added above SceneAssets::load does not alter required_model_names: startup still calls models.load(model_dir, required_model_names()) and hot reload still calls models.reload_if_changed(required_model_names()). The complete verifier passes app_tests, whose scene-asset test retains castle_keep plus the pattern-only conifer, bush, and fence in that shared set.

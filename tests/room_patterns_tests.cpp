@@ -242,6 +242,33 @@ int main() {
                   std::ranges::any_of(diagonal_wall, [](const Vertex& vertex) { return vertex.nz != 0.0f; }),
               "a diagonal contour becomes a textured 1/4-cell staircase with axis-aligned exposed faces");
 
+        std::vector<Vertex> repeating_wall;
+        const TerrainVoxelWallStats repeating_stats = append_repeating_terrain_voxel_wall(
+            repeating_wall, {0.0f, 0.0f}, {1.25f, 0.0f}, 0.0f, 1.25f, wall_art[0], 0.94f);
+        std::vector<Vertex> repeating_return;
+        const TerrainVoxelWallStats return_stats = append_repeating_terrain_voxel_wall(
+            repeating_return, {0.0f, 0.0f}, {0.0f, 1.25f}, 0.0f, 1.25f, wall_art[0], 0.94f);
+        constexpr std::size_t kVerticesPerHorizontalStep = 5 * 6;
+        constexpr std::size_t kOneCellVertexOffset       = 4 * kVerticesPerHorizontalStep;
+        const auto cell_repeats                          = [&](const std::vector<Vertex>& wall) {
+            if (wall.size() < kOneCellVertexOffset + kVerticesPerHorizontalStep) return false;
+            for (std::size_t index = 0; index < kVerticesPerHorizontalStep; ++index) {
+                const Vertex& first = wall[index];
+                const Vertex& next  = wall[kOneCellVertexOffset + index];
+                if (std::abs(first.u - next.u) >= 0.00001f || std::abs(first.v - next.v) >= 0.00001f ||
+                    first.palette != next.palette) {
+                    return false;
+                }
+            }
+            return true;
+        };
+        check(repeating_stats.faces == 5 * 5 && repeating_stats.vertices == 5 * 5 * 6 &&
+                  repeating_stats.texture_columns == 2 && repeating_stats.texture_rows == 2 &&
+                  return_stats.faces == repeating_stats.faces && return_stats.vertices == repeating_stats.vertices &&
+                  return_stats.texture_columns == 2 && return_stats.texture_rows == 2 && cell_repeats(repeating_wall) &&
+                  cell_repeats(repeating_return),
+              "fractional front and return closures repeat one cliff metatile per cell and clip without stretch");
+
         TerrainLayoutLibrary invalid_winding;
         std::string winding_error;
         check(!invalid_winding.load("tests/fixtures/terrain_invalid_winding", winding_error) &&
