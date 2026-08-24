@@ -232,10 +232,12 @@ The level-zero ground picture
 continues underneath an elevated layer, so the outside of a concave cap reveals lower terrain rather
 than the renderer's clear colour.
 
-Connected contour surfaces use deliberately coarse 1/4-cell cubes, distinct from the 1/16-cell
-resolution of hand-authored models. Support caps select whole voxel-top faces by exact polygon coverage while preserving the
-authored projected area; `terrain_voxel_wall` turns every facade and closure path into an
-axis-aligned voxel staircase. Voxel size does not reduce texture resolution: authored facades map
+Connected contour surfaces keep the coarse 1/4-cell voxel grid for CAP selection — support caps
+select whole voxel-top faces by exact polygon coverage while preserving the
+authored projected area — but walls are not voxel steps: `terrain_wall_geometry` lays one vertical
+quad per facade/closure edge directly on the authored polygon line, and the atlas patch splitter
+subdivides it at 8x8-tile boundaries. Diagonal contours therefore render as straight walls instead
+of axis-aligned staircases. Voxel size does not reduce texture resolution: authored facades map
 their complete source strip across the corresponding path, while generic closures repeat live FFA
 cliff art at one metatile per cell. Each coarse face samples only its matching source subrectangle,
 splitting at atlas/palette boundaries. Diagonal contours therefore keep the original cliff picture

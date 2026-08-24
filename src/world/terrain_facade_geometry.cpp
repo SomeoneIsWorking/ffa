@@ -1,6 +1,6 @@
 #include "world/terrain_facade_geometry.h"
 
-#include "world/terrain_voxel_wall.h"
+#include "world/terrain_wall_geometry.h"
 
 namespace ffa::world {
 namespace {
@@ -8,7 +8,7 @@ namespace {
 void emit_art_segment(std::vector<Vertex>& vertices, const TerrainFacade& facade, std::span<const CellArt> art,
                       int columns, const TerrainFacadePoint& start, const TerrainFacadePoint& end, float shade,
                       TerrainFacadeGeometryStats& stats) {
-    append_terrain_voxel_wall(vertices, start, end, facade.bottom, facade.top, art, columns, facade.source_rows, shade);
+    append_terrain_wall(vertices, start, end, facade.bottom, facade.top, art, columns, facade.source_rows, shade);
     ++stats.segments;
     if (start.x != end.x && start.z != end.z) ++stats.diagonal_segments;
 }

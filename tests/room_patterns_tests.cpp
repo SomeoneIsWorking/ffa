@@ -11,7 +11,7 @@
 #include "world/room_patterns.h"
 #include "world/terrain_layout.h"
 #include "world/terrain_support_geometry.h"
-#include "world/terrain_voxel_wall.h"
+#include "world/terrain_wall_geometry.h"
 #include "world/vox_model.h"
 #include "world/voxel_surface_mesh.h"
 
@@ -223,51 +223,73 @@ int main() {
 
         std::vector<Vertex> diagonal_wall;
         const std::array<CellArt, 1> wall_art = {support_art[0]};
-        const TerrainVoxelWallStats wall_stats =
-            append_terrain_voxel_wall(diagonal_wall, {0.0f, 0.0f}, {1.0f, 1.0f}, 0.0f, 1.0f, wall_art, 1, 1, 0.94f);
+        const TerrainWallStats wall_stats =
+            append_terrain_wall(diagonal_wall, {0.0f, 0.0f}, {1.0f, 1.0f}, 0.0f, 1.0f, wall_art, 1, 1, 0.94f);
         const auto on_voxel_grid = [](float value) {
             return std::abs(value * static_cast<float>(kTerrainVoxelsPerCell) -
                             std::round(value * static_cast<float>(kTerrainVoxelsPerCell))) < 0.001f;
         };
-        check(wall_stats.faces == 8 * 4 && wall_stats.vertices == wall_stats.faces * 6 && diagonal_wall.size() >= 6 &&
-                  diagonal_wall[0].u != diagonal_wall[2].u && diagonal_wall[0].v != diagonal_wall[1].v &&
+        // A unit diagonal maps a 16x16-pixel metatile onto the true edge plane: the patch splitter
+        // emits one quad per 8x8 tile region (2x2 here), every vertex lying on the authored edge
+        // (x == z) rather than on an axis-aligned voxel staircase, with the edge's perpendicular
+        // normal. Fractional edges keep sub-voxel positions, covered by the closure test below.
+        check(wall_stats.faces == 2 * 2 && wall_stats.vertices == wall_stats.faces * 6 &&
+                  diagonal_wall.size() == wall_stats.vertices &&
                   std::ranges::all_of(diagonal_wall,
                                       [&](const Vertex& vertex) {
-                                          return on_voxel_grid(vertex.x) && on_voxel_grid(vertex.y) &&
-                                                 on_voxel_grid(vertex.z) &&
-                                                 (std::abs(vertex.nx) + std::abs(vertex.nz) == 1.0f) &&
-                                                 vertex.ny == 0.0f;
+                                          return std::abs(vertex.x - vertex.z) < 0.0001f && vertex.y >= 0.0f &&
+                                                 vertex.y <= 1.0f;
                                       }) &&
-                  std::ranges::any_of(diagonal_wall, [](const Vertex& vertex) { return vertex.nx != 0.0f; }) &&
-                  std::ranges::any_of(diagonal_wall, [](const Vertex& vertex) { return vertex.nz != 0.0f; }),
-              "a diagonal contour becomes a textured 1/4-cell staircase with axis-aligned exposed faces");
+                  std::ranges::any_of(
+                      diagonal_wall,
+                      [](const Vertex& vertex) { return vertex.y == 1.0f && std::abs(vertex.x) < 0.0001f; }) &&
+                  std::ranges::any_of(
+                      diagonal_wall,
+                      [](const Vertex& vertex) { return vertex.y == 1.0f && std::abs(vertex.x - 1.0f) < 0.0001f; }) &&
+                  std::ranges::all_of(diagonal_wall,
+                                      [](const Vertex& vertex) {
+                                          return vertex.ny == 0.0f && std::abs(vertex.nx + vertex.nz) < 0.001f &&
+                                                 std::abs(vertex.nx) > 0.001f;
+                                      }),
+              "a diagonal contour lies on the authored edge plane with a true perpendicular normal");
 
         std::vector<Vertex> repeating_wall;
-        const TerrainVoxelWallStats repeating_stats = append_repeating_terrain_voxel_wall(
-            repeating_wall, {0.0f, 0.0f}, {1.25f, 0.0f}, 0.0f, 1.25f, wall_art[0], 0.94f);
-        std::vector<Vertex> repeating_return;
-        const TerrainVoxelWallStats return_stats = append_repeating_terrain_voxel_wall(
-            repeating_return, {0.0f, 0.0f}, {0.0f, 1.25f}, 0.0f, 1.25f, wall_art[0], 0.94f);
-        constexpr std::size_t kVerticesPerHorizontalStep = 5 * 6;
-        constexpr std::size_t kOneCellVertexOffset       = 4 * kVerticesPerHorizontalStep;
-        const auto cell_repeats                          = [&](const std::vector<Vertex>& wall) {
-            if (wall.size() < kOneCellVertexOffset + kVerticesPerHorizontalStep) return false;
-            for (std::size_t index = 0; index < kVerticesPerHorizontalStep; ++index) {
-                const Vertex& first = wall[index];
-                const Vertex& next  = wall[kOneCellVertexOffset + index];
-                if (std::abs(first.u - next.u) >= 0.00001f || std::abs(first.v - next.v) >= 0.00001f ||
-                    first.palette != next.palette) {
-                    return false;
-                }
+        const TerrainWallStats repeating_stats =
+            append_repeating_terrain_wall(repeating_wall, {0.0f, 0.0f}, {1.25f, 0.0f}, 0.0f, 1.25f, wall_art[0], 0.94f);
+        std::vector<Vertex> fractional_wall;
+        const TerrainWallStats fractional_stats =
+            append_repeating_terrain_wall(fractional_wall, {0.0f, 0.0f}, {0.3f, 0.0f}, 0.0f, 1.0f, wall_art[0], 0.94f);
+        // Fixed density: one metatile per world cell along the wall. The 1.25-cell wall paints
+        // round(1.25*16)=20 pixels: the patch starting at x=1.0 restarts the repeated metatile (its
+        // left texels equal x=0's), x=0.5 lands in a different sub-tile, and a 0.3-cell wall keeps
+        // its true 0.3 extent instead of snapping to the voxel grid. Both neighbours of a patch
+        // boundary share the boundary position, so the restart is asserted by existence.
+        const auto top_us = [&](const std::vector<Vertex>& wall, float x) {
+            std::vector<float> values;
+            for (const Vertex& vertex : wall) {
+                if (vertex.y == 1.25f && std::abs(vertex.x - x) < 0.0001f && vertex.z == 0.0f)
+                    values.push_back(vertex.u);
             }
-            return true;
+            return values;
         };
-        check(repeating_stats.faces == 5 * 5 && repeating_stats.vertices == 5 * 5 * 6 &&
-                  repeating_stats.texture_columns == 2 && repeating_stats.texture_rows == 2 &&
-                  return_stats.faces == repeating_stats.faces && return_stats.vertices == repeating_stats.vertices &&
-                  return_stats.texture_columns == 2 && return_stats.texture_rows == 2 && cell_repeats(repeating_wall) &&
-                  cell_repeats(repeating_return),
-              "fractional front and return closures repeat one cliff metatile per cell and clip without stretch");
+        const std::vector<float> origin_us = top_us(repeating_wall, 0.0f);
+        check(
+            repeating_stats.faces == 3 * 3 && repeating_stats.vertices == 3 * 3 * 6 &&
+                repeating_stats.texture_columns == 2 && repeating_stats.texture_rows == 2 && !origin_us.empty() &&
+                origin_us[0] > 0.0f &&
+                std::ranges::any_of(top_us(repeating_wall, 1.0f),
+                                    [&](float u) { return std::abs(u - origin_us[0]) < 0.0001f; }) &&
+                std::ranges::any_of(top_us(repeating_wall, 0.5f),
+                                    [&](float u) { return std::abs(u - origin_us[0]) > 0.001f; }) &&
+                fractional_stats.faces == 2 && fractional_stats.vertices > 0 &&
+                std::ranges::any_of(fractional_wall,
+                                    [](const Vertex& vertex) { return std::abs(vertex.x - 0.3f) < 0.0001f; }) &&
+                !std::ranges::all_of(fractional_wall,
+                                     [&](const Vertex& vertex) {
+                                         return on_voxel_grid(vertex.x) && on_voxel_grid(vertex.y) &&
+                                                on_voxel_grid(vertex.z);
+                                     }),
+            "fractional closures repeat one cliff metatile per cell at the true edge extent and clip without stretch");
 
         TerrainLayoutLibrary invalid_winding;
         std::string winding_error;
@@ -379,8 +401,8 @@ int main() {
                       authored.terrain_support_vertices == authored.terrain_support_triangles * 3 &&
                       std::abs(authored.terrain_support_projected_area - 29.0f) < 0.001f,
                   "rendered caps tessellate the same four supports without gaining bounding-box area");
-            check(authored.terrain_support_skirt_edges == 13 && authored.terrain_support_skirt_vertices == 5568,
-                  "every true contour end closes with voxel faces while room-seam continuations remain open");
+            check(authored.terrain_support_skirt_edges == 13 && authored.terrain_support_skirt_vertices == 1236,
+                  "every true contour end closes with wall quads while room-seam continuations remain open");
             std::vector<Vertex> skirt_vertices;
             const TerrainSupportSkirtStats skirt_stats =
                 append_terrain_support_skirts(skirt_vertices, *terrain, tiles, art, 0.94f);
@@ -390,13 +412,13 @@ int main() {
             const auto level_one_to_zero  = std::ranges::any_of(skirt_vertices, [](const Vertex& vertex) {
                 return vertex.x == 9.0f && vertex.z == 6.0f && vertex.y == 0.0f && vertex.nx == -1.0f;
             });
-            check(skirt_stats.edges == 13 && skirt_stats.vertices == 5568 && skirt_stats.missing_wall_art == 0 &&
+            check(skirt_stats.edges == 13 && skirt_stats.vertices == 1236 && skirt_stats.missing_wall_art == 0 &&
                       skirt_stats.overlapping_facade == 0 && level_three_to_one && level_one_to_zero,
-                  "voxel skirts close internal diagonals and the level-3/1 and level-1/0 boundaries");
+                  "closure walls span internal diagonals and the level-3/1 and level-1/0 boundaries");
 
             check(authored.terrain_facades == 5 && authored.terrain_facade_segments == 14 &&
-                      authored.terrain_facade_source_cells == 39 && authored.terrain_facade_vertices == 9360,
-                  std::format("the voxel terrain mesh consumes all 39 source cells once across five support-derived "
+                      authored.terrain_facade_source_cells == 39 && authored.terrain_facade_vertices == 936,
+                  std::format("the terrain mesh consumes all 39 source cells once across five support-derived "
                               "arcs ({} vertices)",
                               authored.terrain_facade_vertices));
             check(authored.terrain_diagonal_facade_segments == 7,
@@ -449,8 +471,8 @@ int main() {
                           contour_mesh.terrain_diagonal_facade_segments == 1,
                       "room (7,6) cap and facade geometry consume the same two closed contours");
                 check(contour_mesh.terrain_support_skirt_edges == 3 &&
-                          contour_mesh.terrain_support_skirt_vertices == 288,
-                      "the contour's true north and south ends close with voxels without closing either room seam");
+                          contour_mesh.terrain_support_skirt_vertices == 72,
+                      "the contour's true north and south ends close with walls without closing either room seam");
             }
 
             if (east_room != nullptr && southeast_room != nullptr && west_room != nullptr && contour_room != nullptr) {

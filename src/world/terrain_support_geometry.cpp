@@ -11,7 +11,7 @@
 
 #include "world/room_patterns.h"
 #include "world/terrain_polygon.h"
-#include "world/terrain_voxel_wall.h"
+#include "world/terrain_wall_geometry.h"
 #include "world/voxel_surface_mesh.h"
 
 namespace ffa::world {
@@ -349,7 +349,7 @@ TerrainSupportSkirtStats append_terrain_support_skirts(std::vector<Vertex>& vert
             }
             if (skirt_top <= adjacent_level + kTerrainGeometryEpsilon) continue;
 
-            append_repeating_terrain_voxel_wall(vertices, start, end, adjacent_level, skirt_top, wall_art, shade);
+            append_repeating_terrain_wall(vertices, start, end, adjacent_level, skirt_top, wall_art, shade);
             ++stats.edges;
         }
     }
