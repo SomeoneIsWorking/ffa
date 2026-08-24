@@ -27,11 +27,15 @@ wall can use real local FFA cliff/vine art.
 `src/world/outdoor_metatile_classes.def` is the one cliff-family mapping used by both the runtime
 classifier and generator. Do not copy its tile list into another tool.
 
-FFA does not have an explicit height field, but relative height is still derivable without AoM:
-oriented cliff-tile runs can be counted and accumulated across the map. AoM is the selected offline
-oracle because it supplies Square's multi-level remake topology directly; it is not the only
-possible algorithm. Source import is kept separate from voxel packing so an FFA cliff-counting
-backend can replace it without changing the runtime format.
+FFA does not have an explicit height field, and 2026-08-25 measurement (claim C090) closed the
+hoped-for static fallback: attribute words carry no elevation signal, the overworld is one connected
+non-cliff surface so region labelling is undefined, cliff wall metatiles do not encode drop
+magnitude, and plain ground tiles bridge 1-3 level steps unmarked. Cliff runs give wall direction,
+never magnitude. AoM is therefore not merely the selected oracle for map $00 — for absolute terrain
+levels it is the only evidenced static source, and only where its layout registers to FFA's grids
+(the overworld; claim C089). Any other map's terrain levels are AUTHORED presentation, like the five
+committed supports were, and must be marked as such. Source import is kept separate from voxel
+packing so a future evidenced source can replace it without changing the runtime format.
 
 ## Voxel conversion and invariants
 
