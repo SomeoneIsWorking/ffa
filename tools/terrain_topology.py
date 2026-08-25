@@ -182,6 +182,8 @@ def parse_seed_supports(path: pathlib.Path) -> tuple[list[str], dict[int, set[tu
         body = raw.split("#", 1)[0].split()
         if not body:
             continue
+        if body[0] == "climb":
+            continue  # derived climb links are not support topology; supports are the seed surface
         if body[0] != "support" or len(body) < 9 or len(body[4:]) % 2:
             raise ValueError(f"{path}:{number}: expected a support record")
         try:

@@ -500,6 +500,34 @@ int main() {
         }
     }
 
+    // ── N. Map-space climbs distribute into every room view they touch ──────────────────────────
+    {
+        TerrainLayoutLibrary map_climbs;
+        std::string climbs_error;
+        check(map_climbs.load("tests/fixtures/terrain_map_climbs", climbs_error),
+              std::format("map topology with map-space climbs loads: {}", climbs_error));
+        const TerrainLayout* west = map_climbs.find(0, 0, 0);
+        const TerrainLayout* east = map_climbs.find(0, 1, 0);
+        check(west != nullptr && east != nullptr && west->climbs().size() == 1 && east->climbs().size() == 1,
+              "a map-space climb crossing a room seam lands in both room views");
+        if (west != nullptr && east != nullptr) {
+            const TerrainClimb& w = west->climbs().front();
+            const TerrainClimb& e = east->climbs().front();
+            check(std::abs(w.guest_x0 - 9.5f) < 0.001f && std::abs(w.guest_x1 - 10.5f) < 0.001f &&
+                      std::abs(w.guest_z0 - 4.0f) < 0.001f && w.bottom == 0.0f && w.top == 2.0f,
+                  "the west room view keeps the climb in its own guest coordinates");
+            check(std::abs(e.guest_x0 + 0.5f) < 0.001f && std::abs(e.guest_x1 - 0.5f) < 0.001f &&
+                      std::abs(e.world_x1 - 0.5f) < 0.001f && e.top == 2.0f,
+                  "the east room view receives the same climb translated by the room origin");
+            const auto west_mid = west->project_climb(10.0f, 4.0f);
+            const auto east_mid = east->project_climb(0.0f, 4.0f);
+            check(west_mid && east_mid && west_mid->climbing && east_mid->climbing &&
+                      std::abs(west_mid->y - 1.0f) < 0.001f && std::abs(east_mid->y - 1.0f) < 0.001f,
+                  "climb projection works from either side of the seam at the shared midpoint");
+        }
+        check(map_climbs.find(0, 0, 1) == nullptr, "a room the climb and support never touch gains no layout view");
+    }
+
     std::println("{} check(s) run, {} failed", g_checks, g_failures);
     return g_failures == 0 ? 0 : 1;
 }

@@ -460,7 +460,8 @@ bool load_layout(const fs::path& path, const std::array<int, 3>& key, TerrainLay
     return true;
 }
 
-bool load_map_supports(const fs::path& path, std::vector<TerrainSupport>& supports, std::string& error) {
+bool load_map_supports(const fs::path& path, std::vector<TerrainSupport>& supports, std::vector<TerrainClimb>& climbs,
+                       std::string& error) {
     std::ifstream input(path);
     if (!input) {
         error = "cannot read map terrain " + path.string();
@@ -475,16 +476,22 @@ bool load_map_supports(const fs::path& path, std::vector<TerrainSupport>& suppor
         std::istringstream fields(content);
         std::string kind;
         if (!(fields >> kind)) continue;
-        if (kind != "support") {
-            error =
-                path.string() + ':' + std::to_string(line) + ": map terrain accepts only map-space support directives";
+        if (kind == "support") {
+            if (!parse_support(fields, parsed, path, line, false, error)) return false;
+        } else if (kind == "climb") {
+            // Map-space climbs use map-global cell coordinates; add_views translates them into
+            // every room view they touch.
+            if (!parse_climb(fields, parsed, path, line, error)) return false;
+        } else {
+            error = path.string() + ':' + std::to_string(line) +
+                    ": map terrain accepts only map-space support and climb directives";
             return false;
         }
-        if (!parse_support(fields, parsed, path, line, false, error)) return false;
     }
     supports.assign(parsed.supports().begin(), parsed.supports().end());
-    if (supports.empty()) {
-        error = path.string() + ": map terrain needs at least one support";
+    climbs.assign(parsed.climbs().begin(), parsed.climbs().end());
+    if (supports.empty() && climbs.empty()) {
+        error = path.string() + ": map terrain needs at least one support or climb";
         return false;
     }
     return true;
@@ -619,8 +626,9 @@ bool TerrainLayoutLibrary::load(const fs::path& topology_directory, const fs::pa
         int map = -1;
         if (!parse_map_filename(path, map)) continue;
         std::vector<TerrainSupport> supports;
-        if (!load_map_supports(path, supports, error) ||
-            !TerrainMapTopology::add_views(loaded, map, supports, path, error)) {
+        std::vector<TerrainClimb> climbs;
+        if (!load_map_supports(path, supports, climbs, error) ||
+            !TerrainMapTopology::add_views(loaded, map, supports, climbs, path, error)) {
             return false;
         }
     }

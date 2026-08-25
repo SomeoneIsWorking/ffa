@@ -36,10 +36,10 @@ def load_cliff_metatiles(path: pathlib.Path) -> set[int]:
 
 
 def load_ffa_anchors(rom_path: pathlib.Path, class_def: pathlib.Path) \
-        -> tuple[set[tuple[int, int]], set[tuple[int, int]], int, int]:
+        -> tuple[set[tuple[int, int]], set[tuple[int, int]], int, int, set[tuple[int, int]]]:
     extract_dir = pathlib.Path(__file__).resolve().parent / "extract"
     sys.path.insert(0, str(extract_dir))
-    from ffa_rom import Rom, decode_room_tiles, read_map_headers, read_map_rooms, room_tile_stream
+    from ffa_rom import Rom, decode_room_tiles, read_map_headers, read_map_rooms, read_metatiles, room_tile_stream
 
     rom = Rom(rom_path.read_bytes())
     header = read_map_headers(rom)[0]
@@ -47,10 +47,14 @@ def load_ffa_anchors(rom_path: pathlib.Path, class_def: pathlib.Path) \
     if rooms.width != ROOMS_W or rooms.height != ROOMS_H or rooms.encoding != 0:
         raise ValueError(f"FFA map $00 is {rooms.width}x{rooms.height} encoding {rooms.encoding}, expected 16x16 RLE")
     cliff_tiles = load_cliff_metatiles(class_def)
-    evidence_tiles = cliff_tiles | {0x0b}  # climb-vine art marks a traversable cliff face
+    # The ROM's own $0800 attribute bit names the climbable-vine metatiles; it is not a hard-coded
+    # tile list. Those tiles mark a traversable cliff face.
+    vine_tiles = {i for i, mt in enumerate(read_metatiles(rom, header)) if (mt.attr_a | (mt.attr_b << 8)) & 0x0800}
+    evidence_tiles = cliff_tiles | vine_tiles
     anchors = set()
     evidence_rooms = set()
     evidence_cells = 0
+    vine_cells = set()
     for room_y in range(ROOMS_H):
         for room_x in range(ROOMS_W):
             tiles = decode_room_tiles(rom, header.room_bank, room_tile_stream(rom, header, rooms, room_x, room_y),
@@ -62,13 +66,122 @@ def load_ffa_anchors(rom_path: pathlib.Path, class_def: pathlib.Path) \
                 evidence_rooms.add((room_x, room_y))
                 cell_x = room_x * 10 + index % 10
                 cell_z = room_y * 8 + index // 10
+                if metatile in vine_tiles:
+                    vine_cells.add((cell_x, cell_z))
                 # AoM caps meet the FFA wall picture on either side of its one-cell footprint. A
                 # one-cell halo connects the cap component without admitting unrelated room data.
                 for z in range((cell_z - 1) * VOXELS_PER_CELL, (cell_z + 2) * VOXELS_PER_CELL):
                     for x in range((cell_x - 1) * VOXELS_PER_CELL, (cell_x + 2) * VOXELS_PER_CELL):
                         if x >= 0 and z >= 0:
                             anchors.add((x, z))
-    return anchors, evidence_rooms, evidence_cells, len(cliff_tiles)
+    return anchors, evidence_rooms, evidence_cells, len(cliff_tiles), vine_cells
+
+
+def support_height_at(cells: dict[int, set[tuple[int, int]]], cell_x: int, cell_z: int) -> float:
+    """Highest generated support level (in cells) occupying any voxel of this map cell."""
+    best = 0
+    for level, voxels in cells.items():
+        for vx in range(cell_x * VOXELS_PER_CELL, (cell_x + 1) * VOXELS_PER_CELL):
+            for vz in range(cell_z * VOXELS_PER_CELL, (cell_z + 1) * VOXELS_PER_CELL):
+                if (vx, vz) in voxels:
+                    best = max(best, level)
+                    break
+    return best / VOXELS_PER_CELL
+
+
+def vine_runs(vine_cells: set[tuple[int, int]]) -> tuple[list[list[tuple[int, int]]], int]:
+    """Split vine cells into straight axis-aligned runs; returns (runs, skipped non-linear cells)."""
+    runs = []
+    skipped = 0
+    remaining = set(vine_cells)
+    while remaining:
+        seed = min(remaining)
+        remaining.remove(seed)
+        component = {seed}
+        frontier = [seed]
+        while frontier:
+            x, z = frontier.pop()
+            for neighbour in ((x - 1, z), (x + 1, z), (x, z - 1), (x, z + 1)):
+                if neighbour in remaining:
+                    remaining.remove(neighbour)
+                    component.add(neighbour)
+                    frontier.append(neighbour)
+        xs = sorted({x for x, _ in component})
+        zs = sorted({z for _, z in component})
+        if len(xs) == 1 or len(zs) == 1:
+            runs.append(sorted(component))
+        else:
+            skipped += len(component)
+    return runs, skipped
+
+
+def load_committed_climbs(directory: pathlib.Path) -> list[tuple[float, float, float, float, float, float]]:
+    """Committed room-overlay climbs, converted to map-space guest segments (x0 z0 x1 z1 bottom top)."""
+    committed = []
+    for path in sorted(directory.glob("*-*-*.terrain")):
+        parts = [int(part, 16) for part in path.stem.split("-")]
+        origin_x, origin_z = parts[1] * 10, parts[2] * 8
+        for raw in path.read_text(encoding="utf-8").splitlines():
+            body = raw.split("#", 1)[0].split()
+            if not body or body[0] != "climb":
+                continue
+            values = [float(v) for v in body[1:]]
+            if len(values) != 11:
+                raise ValueError(f"{path}: climb needs 11 numbers")
+            committed.append((values[0] + origin_x, values[1] + origin_z, values[2] + origin_x,
+                              values[3] + origin_z, values[8], values[9]))
+    return committed
+
+
+def derive_vine_climbs(vine_cells: set[tuple[int, int]], cells: dict[int, set[tuple[int, int]]],
+                       calibrated_rooms: set[tuple[int, int]],
+                       committed: list[tuple[float, float, float, float, float, float]]) \
+        -> tuple[list[str], dict[str, int]]:
+    """Turn straight vine runs into map-space climb directives.
+
+    A climb is emitted when the run's high (north) end stands on generated support above its low
+    (south) end, mirroring the committed links' contract: guest path down the run's centre, world
+    path collapsed onto the same cliff plane, elevation interpolated between the two end levels.
+    Rooms that own committed climb overlays are calibration-only: their hand-authored links are the
+    oracle this derivation is scored against, and emitting there would double-cover the vine.
+    """
+    stats = {"runs": 0, "emitted": 0, "flat": 0, "calibration": 0, "skipped_nonlinear": 0}
+    lines = []
+    runs, stats["skipped_nonlinear"] = vine_runs(vine_cells)
+    for run in runs:
+        stats["runs"] += 1
+        # A run is calibrated away if ANY room it crosses owns a committed climb overlay: emitting
+        # there would double-cover a vine whose hand-authored link is the derivation's oracle.
+        xs = {x for x, _ in run}
+        zs = {z for _, z in run}
+        touched = {(x // 10, z // 8) for x in range(min(xs), max(xs) + 1) for z in range(min(zs), max(zs) + 1)}
+        vertical = len(xs) == 1
+        south_end = (max(run, key=lambda c: c[1]) if vertical else min(run, key=lambda c: c[0]))
+        north_end = (min(run, key=lambda c: c[1]) if vertical else max(run, key=lambda c: c[0]))
+        bottom = support_height_at(cells, *south_end)
+        top = support_height_at(cells, *north_end)
+        if top < bottom:
+            # Keep the elevation span positive and let the guest path run from the supported end.
+            south_end, north_end = north_end, south_end
+            bottom, top = top, bottom
+        if touched & calibrated_rooms:
+            stats["calibration"] += 1
+            # Score the derivation against the hand-authored oracle instead of just skipping.
+            if top > bottom:
+                d = (south_end[0] + 0.5, south_end[1] + 0.5, north_end[0] + 0.5, north_end[1] + 0.5, bottom, top)
+                matched = any(all(abs(a - b) <= 0.75 for a, b in zip(d, c)) for c in committed)
+                stats["calibration_matched" if matched else "calibration_unmatched"] = \
+                    stats.get("calibration_matched" if matched else "calibration_unmatched", 0) + 1
+            continue
+        if top <= bottom:
+            stats["flat"] += 1
+            continue
+        gx0, gz0 = south_end[0] + 0.5, south_end[1] + 0.5
+        gx1, gz1 = north_end[0] + 0.5, north_end[1] + 0.5
+        lines.append(f"climb {gx0:g} {gz0:g}  {gx1:g} {gz1:g}  {gx0:g} {gz0:g}  {gx1:g} {gz1:g}  "
+                     f"{bottom:g} {top:g}  0.34")
+        stats["emitted"] += 1
+    return lines, stats
 
 
 def load_mpk_module(aom_repo: pathlib.Path):
@@ -105,12 +218,22 @@ def generate(aom_repo: pathlib.Path, archive: pathlib.Path, rom: pathlib.Path, s
 
     stats = CollisionStats()
     collision_cells = rasterize_floor_triangles(triangles, stats)
-    anchors, evidence_rooms, evidence_cells, cliff_metatiles = load_ffa_anchors(rom, class_def)
+    anchors, evidence_rooms, evidence_cells, cliff_metatiles, vine_cells = load_ffa_anchors(rom, class_def)
     collision_cells, kept_components, rejected_components = retain_anchored_components(collision_cells, anchors)
     collision_cells, rejected_room_voxels = retain_evidenced_rooms(collision_cells, evidence_rooms)
     seed_lines, seed_cells = parse_seed_supports(seed)
     generated_cells = subtract_occupied(collision_cells, seed_cells)
     rectangles = pack_supports(generated_cells)
+
+    # Vine climbs are DIAGNOSED, not emitted: the calibration against the hand-authored (7,5)/(7,6)
+    # links shows the mount/dismount levels are underdetermined by art runs plus static supports
+    # (stacked supports put two real levels on one cell), so auto-emitted links contradict the
+    # gameplay oracle. Climb links stay committed room overlays; map-space climbs remain available
+    # to authors in MM-map.terrain.
+    calibrated_rooms = {tuple(int(part, 16) for part in name.stem.split("-"))[1:]  # (room_x, room_y)
+                        for name in seed.parent.glob("*-*-*.terrain")}
+    committed = load_committed_climbs(seed.parent)
+    climb_lines, climb_stats = derive_vine_climbs(vine_cells, collision_cells, calibrated_rooms, committed)
     if rectangle_cells(rectangles) != generated_cells:
         raise RuntimeError("rectangle packing changed the occupied voxel set")
     if not collision_cells or not rectangles or stats.accepted == 0 or stats.slopes == 0:
@@ -146,6 +269,13 @@ def generate(aom_repo: pathlib.Path, archive: pathlib.Path, rom: pathlib.Path, s
           f"{rejected_room_voxels} partial voxels removed from rooms with no facade evidence")
     print(f"topology: levels [{levels}], {occupied} occupied voxels, {generated} generated after seeds, "
           f"{len(seed_lines)} exact + {len(rectangles)} packed supports")
+    print(f"vine climbs: {climb_stats['runs']} straight run(s) from {len(vine_cells)} vine cell(s), "
+          f"{climb_stats['emitted']} derivable, {climb_stats['flat']} without an elevation span, "
+          f"{climb_stats['calibration']} on committed-overlay vines "
+          f"({climb_stats.get('calibration_matched', 0)} match the hand-authored oracle within 0.75 cell, "
+          f"{climb_stats.get('calibration_unmatched', 0)} differ), "
+          f"{climb_stats['skipped_nonlinear']} cell(s) in non-linear runs skipped; "
+          f"links stay authored overlays (stacked supports underdetermine mount/dismount levels)")
     print(f"wrote {output}; scanned all 16x16 FFA map-$00 rooms and emitted only FFA-evidenced terrain")
 
 
@@ -170,9 +300,33 @@ def main() -> int:
         cliff_tiles = load_cliff_metatiles(args.class_def)
         if 0x51 not in cliff_tiles or 0x52 not in cliff_tiles or 0x37 in cliff_tiles:
             raise AssertionError("shared outdoor class table did not distinguish cliffs from trees")
+        # A vertical vine run whose north end stands on a level-2 support emits one climb with the
+        # support's elevation span; the same run with no support underneath is counted flat.
+        supported = {8: {(x, z) for x in range(20, 24) for z in range(16, 20)}}  # under cell (5,4)
+        lines, stats = derive_vine_climbs({(5, 5), (5, 4)}, supported, set(), [])
+        assert lines == ["climb 5.5 5.5  5.5 4.5  5.5 5.5  5.5 4.5  0 2  0.34"], lines
+        flat_lines, flat_stats = derive_vine_climbs({(5, 5), (5, 4)}, {}, set(), [])
+        assert not flat_lines and flat_stats["flat"] == 1, flat_stats
+        cal_lines, cal_stats = derive_vine_climbs({(5, 5)}, supported, {(0, 0)}, [])
+        assert not cal_lines and cal_stats["calibration"] == 1, cal_stats
+        nonlinear, skipped = vine_runs({(5, 5), (5, 4), (6, 4)})
+        assert nonlinear == [] and skipped == 3, (nonlinear, skipped)
+        straight, straight_skipped = vine_runs({(5, 5), (5, 4), (5, 3)})
+        assert straight_skipped == 0 and len(straight) == 1 and straight[0] == [(5, 3), (5, 4), (5, 5)], straight
+        # A calibrated run whose derived link equals the committed oracle counts as matched. A
+        # single-cell run has no elevation span and is scored as neither match nor mismatch.
+        match_lines, match_stats = derive_vine_climbs({(5, 5), (5, 4)}, supported, {(0, 0)},
+                                                      [(5.5, 5.5, 5.5, 4.5, 0.0, 2.0)])
+        assert not match_lines and match_stats.get("calibration_matched") == 1, match_stats
+        miss_lines, miss_stats = derive_vine_climbs({(5, 5), (5, 4)}, supported, {(0, 0)},
+                                                    [(9.5, 5.5, 9.5, 4.5, 0.0, 2.0)])
+        assert miss_stats.get("calibration_unmatched") == 1, miss_stats
+        lone_lines, lone_stats = derive_vine_climbs({(5, 5)}, supported, {(0, 0)}, [])
+        assert lone_stats.get("calibration_matched") is None and lone_stats["calibration"] == 1, lone_stats
         print(f"terrain topology selftest: {accepted} accepted and {rejected} rejected triangles; "
               f"support packing and the FFA evidence gate preserved their exact voxel sets; "
-              f"{len(cliff_tiles)} shared cliff metatiles parsed")
+              f"vine derivation emitted {len(lines)} climb, counted {flat_stats['flat']} flat and "
+              f"{cal_stats['calibration']} calibration-only; {len(cliff_tiles)} shared cliff metatiles parsed")
         return 0
 
     aom_repo = args.aom_repo or (pathlib.Path(os.environ["AOM_REPO"]) if "AOM_REPO" in os.environ else None)

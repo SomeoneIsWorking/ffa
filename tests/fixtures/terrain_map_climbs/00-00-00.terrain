@@ -1,0 +1,10 @@
+# Room overlay for (0,0) so the layout is complete independent of the climb.
+level-row 0  . . . . . . . . . .
+level-row 1  . . 2 2 . . . . . .
+level-row 2  . . 2 2 . . . . . .
+level-row 3  . . . . . . . . . .
+level-row 4  . . . . . . . . . .
+level-row 5  . . . . . . . . . .
+level-row 6  . . . . . . . . . .
+level-row 7  . . . . . . . . . .
+facade 2 1 2 1   2 2  4 2   1 2  floor=$00

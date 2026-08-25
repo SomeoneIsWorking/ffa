@@ -58,8 +58,8 @@ bool same_coordinate(float a, float b) { return std::abs(a - b) <= kTerrainGeome
 } // namespace
 
 bool TerrainMapTopology::add_views(std::map<std::array<int, 3>, TerrainLayout>& layouts, int map,
-                                   std::span<const TerrainSupport> supports, const std::filesystem::path& path,
-                                   std::string& error) {
+                                   std::span<const TerrainSupport> supports, std::span<const TerrainClimb> climbs,
+                                   const std::filesystem::path& path, std::string& error) {
     for (const TerrainSupport& support : supports) {
         const auto [min_x, max_x] = std::ranges::minmax_element(support.outline, {}, &TerrainFacadePoint::x);
         const auto [min_z, max_z] = std::ranges::minmax_element(support.outline, {}, &TerrainFacadePoint::z);
@@ -83,6 +83,44 @@ bool TerrainMapTopology::add_views(std::map<std::array<int, 3>, TerrainLayout>& 
                     return false;
                 }
                 layout.add_support(std::move(*local));
+            }
+        }
+    }
+
+    // Map-space climbs are map-global cell segments; every room view they touch receives the
+    // climb translated into its own room-local guest coordinates. Unlike supports, a climb is not
+    // clipped: the full segment stays in each touched room so projection keeps working across the
+    // boundary, and a room overlay for the same vine remains the nearer, more exact authority.
+    for (const TerrainClimb& climb : climbs) {
+        const float min_x      = std::min(climb.guest_x0, climb.guest_x1) - climb.half_width;
+        const float max_x      = std::max(climb.guest_x0, climb.guest_x1) + climb.half_width;
+        const float min_z      = std::min(climb.guest_z0, climb.guest_z1) - climb.half_width;
+        const float max_z      = std::max(climb.guest_z0, climb.guest_z1) + climb.half_width;
+        const int first_room_x = static_cast<int>(std::floor(min_x / kRoomW));
+        const int last_room_x  = static_cast<int>(std::floor(max_x / kRoomW));
+        const int first_room_y = static_cast<int>(std::floor(min_z / kRoomH));
+        const int last_room_y  = static_cast<int>(std::floor(max_z / kRoomH));
+        for (int room_y = first_room_y; room_y <= last_room_y; ++room_y) {
+            for (int room_x = first_room_x; room_x <= last_room_x; ++room_x) {
+                if (room_x < 0 || room_y < 0) continue;
+                const std::array key  = {map, room_x, room_y};
+                TerrainLayout& layout = layouts[key];
+                layout.map            = map;
+                layout.room_x         = room_x;
+                layout.room_y         = room_y;
+                layout.path           = path;
+                const float origin_x  = static_cast<float>(room_x * kRoomW);
+                const float origin_z  = static_cast<float>(room_y * kRoomH);
+                TerrainClimb local    = climb;
+                local.guest_x0 -= origin_x;
+                local.guest_z0 -= origin_z;
+                local.guest_x1 -= origin_x;
+                local.guest_z1 -= origin_z;
+                local.world_x0 -= origin_x;
+                local.world_z0 -= origin_z;
+                local.world_x1 -= origin_x;
+                local.world_z1 -= origin_z;
+                layout.add_climb(local);
             }
         }
     }
