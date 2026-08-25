@@ -1,0 +1,25 @@
+<rml>
+<head>
+  <title>Diorama status</title>
+  <link type="text/rcss" href="controls.rcss" />
+  <style>
+    body { width: 100%; height: 100%; }
+    #hud { position: absolute; top: 18dp; left: 18dp; padding: 12dp 16dp; background-color: #101722d8;
+           border: 1dp #d4ad62; border-radius: 5dp; font-size: 14dp; }
+    #hud .row { display: block; margin: 2dp 0; }
+    #hud .name { color: #d4ad62; margin-right: 8dp; }
+    #hud .value { color: #f3ead0; }
+    #hud .bar { display: inline-block; width: 8dp; color: #98a3b2; }
+  </style>
+</head>
+<body data-model="controls">
+  <div id="hud">
+    <span class="row"><span class="name">HP</span><span class="value">{{ hud_hp }}/{{ hud_max_hp }}</span></span>
+    <span class="row"><span class="name">MP</span><span class="value">{{ hud_mana }}/{{ hud_max_mana }}</span></span>
+    <span class="row"><span class="name">Lv</span><span class="value">{{ hud_level }}</span>
+      <span class="bar">|</span><span class="name">ST</span><span class="value">{{ hud_stamina }}</span>
+      <span class="bar">|</span><span class="name">PW</span><span class="value">{{ hud_power }}</span>
+      <span class="bar">|</span><span class="name">WD</span><span class="value">{{ hud_wisdom }}</span></span>
+  </div>
+</body>
+</rml>

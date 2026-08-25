@@ -127,6 +127,8 @@ class Window {
     ButtonMask poll_keyboard() const;
     void apply(gb::Machine& machine, ButtonMask mask);
     void take_screenshot(const gb::Machine& machine);
+    // Reads back the presented frame (diorama + RmlUi overlays) for the automated-run evidence.
+    void capture_window(int width, int height);
 
     SDL_Window* window_     = nullptr;
     SDL_Renderer* renderer_ = nullptr;

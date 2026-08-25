@@ -1906,6 +1906,9 @@ int main(int argc, char** argv) {
                         return {};
                     }
                     const auto snap = live_view.sample(machine);
+                    // The status readout is semantic state: the same bound WRAM symbols, one copy,
+                    // handed to the RmlUi data model per frame.
+                    controls.hud = ffa::app::StatusHud{snap.player};
                     // Turning, tilting and zooming are HELD keys, so they are read as state and
                     // scaled by the frame's own length rather than counted as events — otherwise
                     // the turn rate is the key-repeat rate, which is a setting of the desktop.

@@ -160,6 +160,9 @@ void Window::present(const gb::Machine& machine) {
             logical_w = w;
             logical_h = h;
             if (controls_) controls_->render(logical_w, logical_h);
+            // The automated run's evidence is the WINDOW's final presented frame — diorama and
+            // RmlUi overlays together — not the machine framebuffer, which is the 2D oracle view.
+            if (opts_.max_frames > 0 && frame_ + 1 == opts_.max_frames) capture_window(w, h);
             SDL_RenderPresent(renderer_);
             return;
         }
@@ -181,6 +184,27 @@ void Window::take_screenshot(const gb::Machine& machine) {
     if (ffa::write_png(path, machine.framebuffer(), gb::kScreenW, gb::kScreenH, err))
         lucent::info("app", "screenshot {}", path.string());
     else lucent::error("app", "screenshot: {}", err);
+}
+
+void Window::capture_window(int width, int height) {
+    SDL_Surface* surface = SDL_RenderReadPixels(renderer_, nullptr);
+    if (surface == nullptr) {
+        lucent::error("app", "window capture: {}", SDL_GetError());
+        return;
+    }
+    const auto dir = opts_.screenshot_dir.empty() ? std::filesystem::path("scratch/screenshots") : opts_.screenshot_dir;
+    const auto path = dir / "window-final.png";
+    std::string err;
+    bool wrote = false;
+    if (surface->format == SDL_PIXELFORMAT_RGBA32 && surface->pitch == width * 4) {
+        const auto* pixels = static_cast<const std::uint32_t*>(surface->pixels);
+        wrote = ffa::write_png(path, {pixels, static_cast<std::size_t>(width) * height}, width, height, err);
+    } else {
+        err = std::format("unexpected surface format {} pitch {}", static_cast<int>(surface->format), surface->pitch);
+    }
+    SDL_DestroySurface(surface);
+    if (wrote) lucent::info("app", "window capture {}", path.string());
+    else lucent::error("app", "window capture: {}", err);
 }
 
 void Window::run(gb::Machine& machine, const InputLog* replay, const FrameHook& on_frame) {

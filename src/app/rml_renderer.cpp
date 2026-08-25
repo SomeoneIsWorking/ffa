@@ -2,6 +2,8 @@
 
 #include <SDL3/SDL.h>
 
+#include <algorithm>
+#include <print>
 #include <vector>
 
 namespace ffa::app {
