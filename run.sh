@@ -55,10 +55,6 @@ fi
 
 mkdir -p "${SAVE_DIR}" "${REPO_DIR}/scratch/screenshots"
 
-# The connected terrain cache is derived only from the player's FFA ROM. It carries no ROM bytes
-# and is regenerated so stale topology cannot survive a changed source image or generator.
-"${REPO_DIR}/tools/generate_ffa_world_terrain.py" || die "FFA terrain generation failed"
-
 readonly SAV="${SAVE_DIR}/ffa.sav"
 readonly STATE="${SAVE_DIR}/ffa.state"
 readonly LOG="${SAVE_DIR}/session-$(date +%Y%m%d-%H%M%S).log"

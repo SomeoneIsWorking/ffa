@@ -1,12 +1,13 @@
 ---
 id: C069
 kind: claim
-status: holds
+status: falsified
 created: 2026-08-22
 tags: render,patterns,performance
 depends: src/world/room_patterns.cpp#synthesize_room_scene
 reconfirmed: 2026-08-22
 verified_at: 2026-08-22 13:05:32
+falsified_on: 2026-08-27
 ---
 
 ## Claim
@@ -28,3 +29,9 @@ Room-pattern tests still verify grouped upright cliff planes and tree-on-cliff r
 ## Re-confirmed 2026-08-22
 
 The landed pattern test verifies grouped upright cliff planes and tree-on-cliff composition, the 25-chunk headless replay emits no pattern warning, and all 20 tests pass.
+
+## FALSIFIED 2026-08-27
+
+The no-landmark-model part still holds, but this claim's required raised cap and level-one prop were visually falsified with the tall terrain interpretation. Shipping cliffs now stand only at shallow contour starts while deeper cliff rows remain flat source art.
+
+> Anything that cited this claim as proof must be re-checked. Grep the repo for it.

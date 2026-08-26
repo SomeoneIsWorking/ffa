@@ -17,8 +17,8 @@ codemap describes ownership, and the RE frontier describes evidence order; none 
 
 ## Current focus
 
-S005 — derive the map-$00 height field from FFA evidence while keeping Vita strictly outside the
-product as a visual comparison oracle.
+S005 — preserve the complete FFA map picture as one connected world plane, then add shallow
+tile-semantic voxel forms without interpreting projected cliff depth as geographic height.
 
 ## Capability details
 
@@ -49,32 +49,31 @@ world coverage is not verified.
 ### S004 — Run enhanced gameplay in a connected HD-2D world
 
 Evidence: `app/connected_world`, `app/live_scene`, and the SDL_GPU renderer stream 25 FFA-derived
-room chunks. The default launcher regenerates the private map-$00 FFA topology before play. The room
-camera frames the actual FFA mesh bounds when no player anchor exists, and
-source-projected supports use the same FFA-owned world anchor for actors and geometry.
+room chunks from the decoded 256-room map. A normal launch loads no generated or committed terrain
+height hypothesis; every chunk shares the source plane, and `room_patterns` adds shallow models and
+only the first row of a cliff/vine contour as standing geometry. The `(7,4)` visual regression now
+renders 25/25 chunks with 3 shallow contour objects instead of 20 repeated walls.
 
-Gap: The complete FFA world height field is not yet derived. Native dialog/window presentation,
-audio, terrain beyond the evidenced map-$00 subset, and complete progression remain outside the
-demonstrated enhanced path.
+Gap: Native dialog/window presentation, audio, complete semantic coverage for every tileset, and
+complete progression remain outside the demonstrated enhanced path.
 
 ### S005 — Derive and render faithful world terrain geometry
 
-Evidence: C096 establishes FFA's source-picture projection
-`world_z = source_z + level`, while C097 records the generated product provenance/denominators. The
-committed map-$00 topology and I023/C094 independently recover
-room `(7,4)`'s three disconnected FFA-shaped platforms. The FFA-only generator scans 256/256 rooms,
-reaches 15/15 contour components, emits 14 additional cap polygons plus 230 source facade cells in
-90 room strips, and the running loader builds 19 terrain chunks from the provenance-specific cache.
-Room `(7,4)` emits 50 backdrop cells, three ledge lips, and zero generic support closures. The
-AoM/Vita harness remains an offline visual falsifier; none of its geometry, collision, materials, or
-heights is loaded by the product.
+Evidence: the renderer lays every decoded FFA metatile on the shared map plane, preserving the
+source picture and room seams. `room_patterns` identifies trees, bushes, fences, and contour starts;
+projected cliff rows after the start stay flat source art. It consults the decoded north-neighbour
+room at a seam instead of resetting the pattern per room. In the rejected `(7,4)` render, contour
+depth produced giant walls, separated platforms, and holes; the corrected oblique and top-down
+renders preserve the three grass contours, vine routes, and rock field with 3 shallow standing
+objects. Terrain-layout parsing and the 15-component contour solver remain mutation-tested offline
+diagnostics. AoM/Vita remains an offline visual falsifier and supplies no runtime geometry, height,
+collision, material, or texture.
 
-Gap: FFA does not expose an absolute height table, and passably connected terraces still collapse
-into the base. The derived set contains geometry in 19/256 map-$00 room chunks, not a proven height
-for every room. The complete map-$00 topology, maps beyond `$00`, and
-vine mount/dismount paths remain unverified. I024/I025 are distrusted for runtime acceptance;
-Vita-derived meshes and sampled-floor supports are reference-only because using either as product
-input violates source ownership and the latter also invents box walls.
+Gap: shallow semantics are currently proved visually only on map `$00` rooms `(7,4)` and `(5,6)`;
+other tilesets and contour orientations need comparable evidence. The source picture does not
+encode an absolute world height field, and vine traversal has no enhanced 3D mount/dismount path.
+I024/I025 and the tall FFA contour cache are rejected for runtime acceptance because support closure
+and projected depth both invented dominant geometry.
 
 ### S006 — Present native actors and live UI state in the diorama
 
@@ -100,8 +99,8 @@ synthesis as an unimplemented step.
 ### S009 — Verify first-party structure, formatting, lint, build, tests, and instruments
 
 Evidence: `scripts/verify.py` runs clang-format, the structure ratchet, Python instrument selftests,
-a Clang/Ninja build, CTest, the application selftest, and clang-tidy. The complete combined gate
-passed on 2026-08-27: all format and structure checks, all Python instrument selftests, 25/25 CTest
-cases, 16/16 application selftests, and all first-party translation units under clang-tidy. A
-deterministic default-launcher replay then loaded 19 FFA-derived terrain chunks and streamed 25/25
-visible connected-world chunks in room `(7,4)` without any Vita input.
+a Clang/Ninja build, CTest, the application selftest, and clang-tidy. The most recent complete gate
+passed on 2026-08-27 for the source-plane product path: format and structure checks, every Python
+instrument selftest, 25/25 CTest cases, 16/16 application selftests, and all first-party translation
+units under clang-tidy. The default launcher then rendered room `(7,4)`, streamed 25/25 chunks, and
+reported 3 shallow contour objects without loading terrain topology or Vita input.

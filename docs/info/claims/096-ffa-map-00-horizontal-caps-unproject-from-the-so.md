@@ -19,8 +19,9 @@ the identity crop, room (7,4) at unchanged z matched 0/20 cells within one heigh
 matched 12/20; full component-median correlation improved from 0.618 to 0.686. The shared full-world
 render visibly reduced the FFA-only result to sparse spikes. The user's real runtime render then
 falsified the separate claim that a private Vita floor field could stand in for visible terrain:
-support-box closure invented giant walls. The +level transform itself now runs through the C++ cap,
-facade, skirt, actor, and camera paths and is covered by `room_patterns_tests`.
+support-box closure invented giant walls. The +level transform remains available to the explicit
+terrain diagnostic and is covered by `room_patterns_tests`; the user's rejected runtime screenshot
+proves it is not product world-height authority.
 
 ## What would falsify it
 

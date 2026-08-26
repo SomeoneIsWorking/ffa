@@ -1,140 +1,96 @@
-# Whole-map terrain generation
+# World geometry and terrain diagnostics
 
-Map `$00` has a measured AoM registration, but Vita is an offline reference only. Shipping geometry
-comes exclusively from FFA ROM state, verified FFA collision behaviour, committed FFA terrain
-topology, FFA tile art/palettes, and independently authored voxel models. No SMDL mesh, SCOL floor,
-material, texture, or sampled height may be installed under `data/generated/` or loaded by
-`SceneAssets`. The only generated runtime terrain root is the provenance-specific
-`data/generated/ffa-terrain/`, derived from the player's FFA ROM.
+## Shipping contract
 
-The Vita floor/support generator writes diagnostic comparison data under `scratch/` only:
+The product world is the complete decoded FFA tilemap on one connected level-zero plane. This is a
+presentation decision forced by the source and by visual evidence: FFA provides a projected picture
+of cliffs, not an absolute geographic height field. Treating projected cliff depth as height made
+giant occluding walls, disconnected grassy platforms, and clear holes.
 
-```sh
-AOM_REPO=/path/to/adventuresofmana \
-AOM_VITA_ARCHIVE=/path/to/Vita/assets_psvita/sk1/sk1.mpk \
-FFA_ROM=/path/to/base-ffa.gb \
-python3 tools/generate_world_terrain.py --archive "$AOM_VITA_ARCHIVE" --geometry visual --scope full
-```
+`SceneAssets` loads FFA room scenes and independently authored voxel models. It deliberately does
+not load `TerrainLayout`, `data/generated/ffa-terrain/`, or committed `.terrain` overlays. `run.sh`
+does not generate terrain before play.
 
-The Vita archive contains 272/272 M0000 collision cells in a complete 16×17 rectangle. The measured
-registration is 30 AoM units per FFA metatile, with identical X/Z origin and orientation. AoM's
-17th row is appended south; the rasterizer clips it to FFA's canonical 160×128-cell footprint. It
-does not apply the tempting one-room Z offset: a 20,480-cell facade comparison scores identity at
-0.740 balanced accuracy versus 0.593 for `Z+8`, and every FFA room row chooses the same-numbered AoM
-row. The collision census rasterizes 18,408 floor/ramp triangles. The visual diagnostic additionally
-requires an SMDL floor sample and collision floor to agree at the same quarter-cell level, then
-inverse-projects visible samples into FFA source coordinates. Those denominators diagnose the input;
-they do not certify support-box output as renderable terrain.
+`room_patterns` is the reusable shipping geometry owner:
 
-The generator writes `scratch/raw/aom-map-00-support-diagnostic.terrain`. No game content or
-generated support text is committed. It refuses both the former shared
-`data/generated/terrain/00-map.terrain` path and the FFA-owned runtime root: Vita data is not a
-product input, and closing sampled floors into supports also invents walls. A normal launch never
-opens an AoM archive, parser, or derived cache.
+- every decoded metatile remains visible on the map plane;
+- trees, bushes, barrels, and fences select authored voxel models;
+- a cliff or vine cell becomes a one-cell-high upright only at the first row of a contour;
+- later rows of projected cliff depth remain flat source art;
+- a contour crossing a room boundary reads the north-neighbour room through `RomData`;
+- cliff shadows remain source art rather than being replaced by generic grass.
 
-The FFA-only contour pass is the independent product-side instrument:
+This keeps the Game Boy silhouette while adding shallow tile-scale form. Room `(7,4)` is the current
+visual regression: the corrected 25-chunk render has three shallow contour objects and preserves its
+three grass shapes, vine routes, and enclosing rock field. The rejected path authored 54/80 cells
+into 20 repeated/tall wall objects.
+
+## FFA contour diagnostic
+
+The FFA-only contour solver remains useful because it measures what the source picture contains:
 
 ```sh
 FFA_ROM=/path/to/base-ffa.gb python3 tools/generate_ffa_world_terrain.py
 ```
 
-The default launcher runs this tool before play. It decodes all 256 connected FFA rooms, treats
-cliff/vine cells as projected vertical facades, and measures 15 horizontal components, 22 directed
-descent candidates, and 15/15 paths to the base. The three closed islands in room `(7,4)`
-independently resolve to areas/levels 10/6, 6/4, and 4/5. The cache keeps 14 losslessly packed cap
-polygons and, crucially, 230 original FFA facade cells in 90 room-local strips; those supports use
-`closure=facades`, so absent wall art cannot turn them into generic boxes. The three exact authored
-rooms replace another 57 facade cells and retain their stable support/climb names.
+For map `$00` it decodes 256 rooms and 20,480 metatile cells, identifies 5,358 cliff/vine facade
+cells, labels 15 horizontal components, and finds 22 directed descent candidates. The generator can
+write complete `room-level-row` and `room-facade` records for all 256 room views. Those records are a
+terrain hypothesis for offline inspection only; they are not runtime assets.
 
-This remains partial world geometry, not a solved height table. Ramps, gates, and passages reconnect
-most terraces to the 14,967-cell base component, and only 19 room chunks currently contain derived
-support or facade geometry. The generator reports that denominator instead of claiming all 256 rooms
-have proven elevation. Long direct wall runs remain tall in 3D because one FFA facade row is one
-world-height cell; Vita may visually challenge that interpretation but cannot replace it.
+`TerrainLayoutLibrary` continues to parse, clip, and validate explicit support polygons, room rows,
+facades, and climb links. Its positive and negative fixtures cover complete/partial room rows,
+source-cell overlap, winding, support edges, room seams, and overlay replacement. This preserves a
+trustworthy analysis instrument without confusing the instrument's output with the game world.
 
-## Authority and filtering
+The measured source-picture relation `world_z = source_z + level` may be used inside that diagnostic
+projection. It is not evidence that `level` is the product's geographic elevation. Claims C094,
+C097, and C098 record the rejected promotion of that result into runtime terrain.
 
-FFA supplies the source-picture projection, runtime art, collision behaviour, and local traversal
-semantics. Vita supplies no runtime data. `--scope full` and `--scope evidenced` select diagnostic
-reference comparisons only; their outputs may falsify an FFA reconstruction but cannot fill a gap
-in it.
+## Vita/AoM reference
 
-FFA's own cap projection is still measurable: a horizontal cap painted at source row `z` and
-relative height `h` belongs at `world_z = z + h`. In room `(7,4)`, leaving z unchanged matched 0/20
-cap cells within one AoM height unit; unprojecting by `+h` matched 12/20. The empirical remake fit is
-slightly deformed, but no AoM-fitted coefficient is baked into the FFA rule.
+Vita is an offline visual reference and falsifier only. No SMDL mesh, SCOL floor, material, texture,
+collision, sampled height, or converted support may enter `SceneAssets` or a product cache.
 
-A room file with all eight `level-row` records is the runtime's complete FFA-authored topology
-authority. The generated map file retains the named committed supports so facade/climb references
-remain stable, excludes those exact rooms from generated caps/facades, and adds `room-facade`
-records only elsewhere. The contour solver remains the independent regression: room `(7,4)` derives
-the same three areas and levels.
-
-`src/world/outdoor_metatile_classes.def` is the one cliff-family mapping used by the runtime,
-contour instrument, and generators. Baked shadows remain horizontal art; the ROM's `$0800`
-attribute supplies the vine class. Do not copy either tile list into another tool.
-
-FFA does not contain an explicit absolute height field. It does contain relative contour magnitude:
-the facade depth between two horizontal components. Claim C090 was falsified by this distinction.
-The base component is a presentation anchor at level zero, so adding a constant to every level would
-produce the same topology. Maps beyond `$00` have not yet passed this contour solver and remain
-unimplemented rather than silently authored.
-
-## Full-world visual comparison
-
-`compare_world_geometry.py` renders FFA and AoM collision with one orthographic isometric projection,
-one scale, and one crop. It never independently auto-fits the two panels:
+The reference generator writes under `scratch/`:
 
 ```sh
 AOM_REPO=/path/to/adventuresofmana \
 AOM_VITA_ARCHIVE=/path/to/Vita/assets_psvita/sk1/sk1.mpk \
-python3 tools/compare_world_geometry.py \
-  --archive "$AOM_VITA_ARCHIVE" --aom-repo "$AOM_REPO" \
-  --ffa-terrain scratch/raw/aom-map-00-support-diagnostic.terrain
+FFA_ROM=/path/to/base-ffa.gb \
+python3 tools/generate_world_terrain.py \
+  --archive "$AOM_VITA_ARCHIVE" --geometry visual --scope full
 ```
 
-The tool writes private comparison/residual PNGs under `scratch/`, reports all room/mesh/triangle
-denominators, and renders both sources through the exact same `View`. The old run repacked 145,224
-occupied voxels into 16,995 preview rectangles. That result is retained only as negative evidence:
-the shared camera establishes registration, but instrument I025 is distrusted for runtime acceptance
-because its boxes hid the invented closure walls that dominate the real renderer.
+It refuses former runtime roots. `compare_world_geometry.py` and
+`render_aom_connected_map.py` likewise produce comparison images only under `scratch/`. Their output
+may disprove a reconstruction but may not fill missing FFA geometry.
 
-`render_aom_connected_map.py` is an untextured seam-diagnostic mosaic and is distrusted for runtime
-acceptance. AoM room meshes contain world coordinates but are mutually exclusive states: the AoM
-room harness loaded only `M0000_07_04` for room `(7,4)`, while a spatially merged view also included
-`M0000_07_03`'s overlapping Y=1020 plateau and recreated the giant columns/plane. The mosaic clips
-each decoded room state to its nominal cell; the shipping private path keeps the whole selected room
-mesh, matching AoM's ownership. Neither adds a room translation because SMDL vertices already
-contain it.
+## Visual acceptance
 
-## Voxel conversion and invariants
+Tests verify ownership and invariants; screenshots decide whether the presentation is acceptable.
+For a static connected-world comparison:
 
-- Vita floor samples and FFA-only elevated metatiles share the renderer's four-voxels-per-cell grid.
-  Vita slopes may occupy quarter levels; FFA contour levels are integral.
-- The eight exact committed supports retain their stable names for existing facade/climb overlays.
-  They are authored in FFA source-picture coordinates and explicitly restore
-  `world_z = source_z + level`; cap art and guest ownership remain in source coordinates.
-- Seed subtraction is level-specific because stacked supports at one X/Z position are real. Complete
-  eight-row room overrides, rather than a broad vertical-column subtraction, own whole-room replacement.
-- Room-local simple components become one clockwise support. Cross-room components are packed into
-  rectangles that may span room boundaries, because clipping one large concave polygon can produce
-  two disconnected islands in a room and the runtime format intentionally refuses that ambiguity.
-- Packing is checked by rasterizing the result and requiring the exact occupied voxel set.
-- The C++ loader clips every map-space support, validates reversed equal seam edges, rejects
-  overlapping `room-facade` source rectangles, and keeps room-level visual closure policy separate
-  from cross-room collision continuity.
+```sh
+./build-clang/ffa --rom-room 00:7,4 \
+  --diorama scratch/screenshots/ffa-shallow-contours-07-04.png \
+  --dx --camera 52,15.4,40 --fx none
 
-The generators print denominators for decoded rooms/cells, collision/facade triangles, quantization,
-authored-room replacements, occupied voxels, levels, and emitted supports. Their selftests exercise
-the collision raster, contour graph, registration-independent packing, and climb refusal without
-requiring either game.
+./build-clang/ffa --rom-room 00:7,4 \
+  --diorama scratch/screenshots/ffa-shallow-contours-top-07-04.png \
+  --dx --camera 90,60,10 --fx none
+```
 
-The FFA generator automates static caps and source-owned facade texturing. Exact vine traversal links
-remain committed room overlays; inventing a generic climb path from facade art would change gameplay
-projection semantics rather than merely automate the visible contour.
+The render must report 25/25 streamed chunks, no terrain topology load, and no Vita input. The
+oblique view must have no background holes or tall contour towers. The top-down view must still read
+as the FFA room. A green verifier cannot overrule a rejected runtime screenshot.
 
-At runtime, generated FFA supports deliberately emit no generic closure edges. Their
-`room-facade` records consume the original room pixels once and map each direct south-facing wall
-column at one source row per world-height cell. Committed fallback supports may still repeat a live
-FFA cliff/vine metatile on an unowned edge; that conservative path is not used to fill missing
-generated evidence.
+## Invariants
+
+- The FFA ROM is the shipping source of map cells, art, palettes, and collision semantics.
+- Semantic voxel promotion never raises a horizontal map region.
+- Pattern decisions crossing a room seam consult the decoded neighbour rather than resetting.
+- Exact `.scene` files may own landmarks; reusable terrain classes remain in
+  `src/world/outdoor_metatile_classes.def`.
+- Terrain hypotheses and Vita conversions stay under explicit diagnostic commands and `scratch/`.
+- No copyrighted game bytes or extracted assets are committed.

@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""Generate map-$00 terrain from FFA's connected cliff contours alone.
+"""Generate an offline map-$00 height hypothesis from FFA cliff contours.
 
 The ROM supplies the horizontal terrace components and projected facade depth.  Committed complete
 room topologies remain exact overrides because their facade/climb records refer to stable support
-names.  Output is a private derived cache under ``data/generated`` and contains no game bytes.
+names. Output is a private diagnostic under ``scratch/raw`` and contains no game bytes. The product
+does not load it: source-picture depth was visually falsified as geographic world elevation.
 """
 from __future__ import annotations
 
@@ -108,9 +109,39 @@ def format_room_facades(runs: list[tuple[int, int, int, int]], authored_rooms: s
     return lines, emitted_cells, skipped_cells
 
 
-def write_generated(output: pathlib.Path, seed_lines: list[str], supports: list[str], facades: list[str]) -> None:
+def format_room_levels(result, room_width: int = 10, room_height: int = 8) -> tuple[list[str], int, int]:
+    """Carry the connected component result into every room without assigning wall cells a cap.
+
+    A numeric value is the diagnostic horizontal-height hypothesis. A dot is facade art, whose
+    standing geometry remains owned by an explicit strip inside this offline representation.
+    """
+    map_height = len(result.labels)
+    map_width = len(result.labels[0]) if map_height else 0
+    if not map_width or map_width % room_width or map_height % room_height:
+        raise RuntimeError("connected level grid does not divide into complete FFA rooms")
+    lines = []
+    horizontal_cells = 0
+    for room_y in range(map_height // room_height):
+        for room_x in range(map_width // room_width):
+            for local_y in range(room_height):
+                z = room_y * room_height + local_y
+                tokens = []
+                for local_x in range(room_width):
+                    x = room_x * room_width + local_x
+                    component = result.labels[z][x]
+                    if component < 0:
+                        tokens.append(".")
+                    else:
+                        tokens.append(str(result.levels[component]))
+                        horizontal_cells += 1
+                lines.append(f"room-level-row {room_x} {room_y} {local_y}  " + " ".join(tokens))
+    return lines, horizontal_cells, (map_width // room_width) * (map_height // room_height)
+
+
+def write_generated(output: pathlib.Path, seed_lines: list[str], supports: list[str], levels: list[str],
+                    facades: list[str]) -> None:
     lines = [
-        "# GENERATED PRIVATE CACHE — do not commit.",
+        "# OFFLINE TERRAIN HYPOTHESIS — do not commit or load in the product.",
         "# Source: FFA map-$00 connected cliff/vine contours; no AoM data is used.",
         "# Each projected facade row contributes one relative terrain level.",
         "# Complete committed room topologies and their stable support names remain exact overrides.",
@@ -118,6 +149,8 @@ def write_generated(output: pathlib.Path, seed_lines: list[str], supports: list[
         *seed_lines,
         "",
         *supports,
+        "",
+        *levels,
         "",
         *facades,
         "",
@@ -154,7 +187,10 @@ def generate(rom, source: pathlib.Path, map_index: int, class_def: pathlib.Path,
     facade_lines, facade_cells, skipped_facade_cells = format_room_facades(runs, authored_rooms)
     if not facade_lines or facade_cells == 0:
         raise RuntimeError("FFA contour derivation exercised no room-owned facade strips")
-    write_generated(output, seed_lines, format_supports(supports, closure="facades"), facade_lines)
+    level_lines, horizontal_cells, level_rooms = format_room_levels(result)
+    if level_rooms != rooms.width * rooms.height or horizontal_cells + result.wall_cells != len(grid) * len(grid[0]):
+        raise RuntimeError("connected levels do not cover every horizontal or facade cell exactly once")
+    write_generated(output, seed_lines, format_supports(supports, closure="facades"), level_lines, facade_lines)
 
     raw_voxels = sum(len(cells) for cells in contour_voxels(result).values())
     derived_voxels = sum(len(cells) for cells in derived.values())
@@ -172,6 +208,8 @@ def generate(rom, source: pathlib.Path, map_index: int, class_def: pathlib.Path,
           f"{derived_voxels} retained")
     print(f"topology: {generated_voxels} generated voxels after {len(seed_lines)} stable seed supports, "
           f"packed losslessly into {len(supports)} support polygons")
+    print(f"levels: {horizontal_cells} horizontal cell(s) carried into {level_rooms}/{rooms.width * rooms.height} "
+          "room views; facade cells retain semantic wall ownership")
     print(f"facades: {len(runs)} direct source run(s), {facade_cells} cell(s) emitted in "
           f"{len(facade_lines)} room strip(s), {skipped_facade_cells} cell(s) owned by exact rooms")
     print(f"wrote {output}; AoM inputs read: 0")
@@ -197,6 +235,15 @@ def selftest() -> None:
     assert runs == [(x, 1, 3, 2) for x in range(5)]
     assert len(lines) == 5 and emitted == 10 and skipped == 0
 
+    room_grid = [[0] * 10 for _ in range(8)]
+    room_grid[1] = [1] * 10
+    room_contours = derive_contours(room_grid, {1})
+    level_lines, horizontal, rooms = format_room_levels(room_contours)
+    assert len(level_lines) == 8 and horizontal == 70 and rooms == 1
+    assert level_lines[0].endswith("1 1 1 1 1 1 1 1 1 1")
+    assert level_lines[1].endswith(". . . . . . . . . .")
+    assert level_lines[2].endswith("0 0 0 0 0 0 0 0 0 0")
+
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
@@ -207,13 +254,13 @@ def main() -> int:
     parser.add_argument("--seed", type=pathlib.Path,
                         default=PROJECT_ROOT / "data/diorama/terrain/00-map.terrain")
     parser.add_argument("--output", type=pathlib.Path,
-                        default=PROJECT_ROOT / "data/generated/ffa-terrain/00-map.terrain")
+                        default=PROJECT_ROOT / "scratch/raw/ffa-contour-diagnostic/00-map.terrain")
     parser.add_argument("--selftest", action="store_true")
     args = parser.parse_args()
     if args.selftest:
         selftest()
-        print("selftest: nested contour depths survived component-to-quarter-cell conversion "
-              "with exact level and extents (4/4 checks passed)")
+        print("selftest: nested contour depths and complete room-level emission preserved exact levels, extents, "
+              "and wall ownership (10/10 checks passed)")
         return 0
     try:
         rom, source, note = resolve_rom(args.rom)

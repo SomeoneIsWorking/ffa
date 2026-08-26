@@ -5,10 +5,10 @@
 // lines. Two copies of a load sequence is two places to add the next asset kind to, and only the
 // path someone happens to run tells you when one was missed.
 //
-// WHY THE SEARCH WALKS UP FROM TWO ROOTS. Room scenes and models are repo data. A private
-// data/generated/ffa-terrain cache is derived solely from the player's FFA ROM; the distinct path
-// prevents reference-remake output from entering the product asset set. Authored repo assets
-// contain no game content. Reference-remake geometry may be compared offline but is never loaded.
+// WHY THE SEARCH WALKS UP FROM TWO ROOTS. Room scenes and models are repo data. Authored repo assets
+// contain no game content. Terrain hypotheses and reference-remake geometry may be compared offline
+// but are never loaded into the connected product world: the Game Boy tilemap is its continuous
+// ground plane and semantic room patterns supply only shallow tile-scale forms.
 // The
 // binary can be run from anywhere, so the search walks up from the working directory AND from the
 // executable. Every candidate is reported with its outcome, because a diorama that silently found
@@ -27,7 +27,7 @@ namespace ffa::app {
 
 struct SceneAssets {
     world::RomData rom;            // map headers + metatile attributes, from the BASE image
-    world::RoomSceneLibrary rooms; // per-room placement plus selected terrain topology
+    world::RoomSceneLibrary rooms; // per-room placement; product terrain stays on the tilemap plane
     world::VoxLibrary models;      // hand-woven .vox models named by `model=`
 
     std::filesystem::path model_dir;

@@ -5,6 +5,14 @@
 #include <vector>
 
 namespace ffa::world {
+namespace {
+
+bool is_cliff_face(TerrainClass terrain) {
+    return terrain == TerrainClass::kVine || terrain == TerrainClass::kCliffWall ||
+           terrain == TerrainClass::kCliffCornerW || terrain == TerrainClass::kCliffCornerE;
+}
+
+} // namespace
 
 TerrainClass classify_metatile(int map, std::uint8_t metatile) {
     // Map $00 and $01: Overworld outdoor maps
@@ -40,7 +48,7 @@ std::vector<std::string> pattern_model_names() {
 }
 
 RoomScene synthesize_room_scene(int map, int room_x, int room_y, std::span<const std::uint8_t> room_tiles,
-                                const RomData*) {
+                                const RomData* rom) {
     RoomScene scene;
     scene.map    = map;
     scene.room_x = room_x;
@@ -54,76 +62,37 @@ RoomScene synthesize_room_scene(int map, int room_x, int room_y, std::span<const
         classes[static_cast<std::size_t>(i)] = classify_metatile(map, room_tiles[static_cast<std::size_t>(i)]);
     }
 
-    // Phase 1: Determine elevation levels across the room grid.
-    // A cliff wall separates the upper terrace (level 1.0 north) from lower ground (level 0.0 south).
-    std::array<float, kRoomW * kRoomH> levels{};
-    levels.fill(0.0f);
-
-    for (int x = 0; x < kRoomW; ++x) {
-        // Find the lowest cliff wall row in this column
-        int cliff_y = -1;
-        for (int y = kRoomH - 1; y >= 0; --y) {
-            const TerrainClass tc = classes[static_cast<std::size_t>(y * kRoomW + x)];
-            if (tc == TerrainClass::kCliffWall || tc == TerrainClass::kCliffCornerW ||
-                tc == TerrainClass::kCliffCornerE) {
-                cliff_y = y;
-                break;
-            }
-        }
-        if (cliff_y > 0) {
-            for (int y = 0; y < cliff_y; ++y) { levels[static_cast<std::size_t>(y * kRoomW + x)] = 1.0f; }
-        }
+    std::vector<std::uint8_t> north_room;
+    if (rom != nullptr && room_y > 0) {
+        std::string error;
+        north_room = rom->room_grid(map, room_x, room_y - 1, error);
     }
-
-    // Propagate level 1 across connected upper plateau columns where no cliff wall exists
-    for (int pass = 0; pass < 2; ++pass) {
-        for (int y = 0; y < kRoomH; ++y) {
-            for (int x = 0; x < kRoomW; ++x) {
-                const std::size_t idx = static_cast<std::size_t>(y * kRoomW + x);
-                if (levels[idx] > 0.0f) continue;
-                const TerrainClass tc = classes[idx];
-                if (tc == TerrainClass::kCliffWall || tc == TerrainClass::kCliffCornerW ||
-                    tc == TerrainClass::kCliffCornerE || tc == TerrainClass::kWater) {
-                    continue;
-                }
-                // If adjacent upper cells on the same row are level 1, and this cell is north of any cliff
-                const bool left_raised = (x > 0 && levels[static_cast<std::size_t>(y * kRoomW + x - 1)] > 0.0f);
-                const bool right_raised =
-                    (x + 1 < kRoomW && levels[static_cast<std::size_t>(y * kRoomW + x + 1)] > 0.0f);
-                const bool below_is_cliff =
-                    (y + 1 < kRoomH &&
-                     (classes[static_cast<std::size_t>((y + 1) * kRoomW + x)] == TerrainClass::kCliffWall ||
-                      classes[static_cast<std::size_t>((y + 1) * kRoomW + x)] == TerrainClass::kCliffCornerW ||
-                      classes[static_cast<std::size_t>((y + 1) * kRoomW + x)] == TerrainClass::kCliffCornerE));
-                if ((left_raised || right_raised) && below_is_cliff) { levels[idx] = 1.0f; }
-            }
+    const auto terrain_north_of = [&](int x, int y) {
+        if (y > 0) return classes[static_cast<std::size_t>((y - 1) * kRoomW + x)];
+        if (north_room.size() == kRoomW * kRoomH) {
+            return classify_metatile(map, north_room[static_cast<std::size_t>((kRoomH - 1) * kRoomW + x)]);
         }
-    }
+        return TerrainClass::kUnknown;
+    };
 
     // Objects need the room's actual ground art beneath them. `$00` is grass in some outdoor
     // rooms, but paths/courtyards legitimately contain no `$00`; treating one tile number as a
     // universal floor produced one warning per object and painted the object itself underneath.
-    // Prefer the nearest classified ground at the same terrace level, then the nearest ground at
-    // any level. If the room has none, leave the source cell visible and let authoring report it.
-    const auto nearest_ground = [&](int from_x, int from_y, float level) {
-        const auto find = [&](bool same_level) {
-            int best_distance = kRoomW + kRoomH;
-            int best_metatile = -1;
-            for (int y = 0; y < kRoomH; ++y) {
-                for (int x = 0; x < kRoomW; ++x) {
-                    const std::size_t i = static_cast<std::size_t>(y * kRoomW + x);
-                    if (classes[i] != TerrainClass::kWalkableGround) continue;
-                    if (same_level && levels[i] != level) continue;
-                    const int distance = std::abs(x - from_x) + std::abs(y - from_y);
-                    if (distance >= best_distance) continue;
-                    best_distance = distance;
-                    best_metatile = room_tiles[i];
-                }
+    // If the room has none, leave the source cell visible and let authoring report it.
+    const auto nearest_ground = [&](int from_x, int from_y) {
+        int best_distance = kRoomW + kRoomH;
+        int best_metatile = -1;
+        for (int y = 0; y < kRoomH; ++y) {
+            for (int x = 0; x < kRoomW; ++x) {
+                const std::size_t i = static_cast<std::size_t>(y * kRoomW + x);
+                if (classes[i] != TerrainClass::kWalkableGround) continue;
+                const int distance = std::abs(x - from_x) + std::abs(y - from_y);
+                if (distance >= best_distance) continue;
+                best_distance = distance;
+                best_metatile = room_tiles[i];
             }
-            return best_metatile;
-        };
-        const int same_level = find(true);
-        return same_level >= 0 ? same_level : find(false);
+        }
+        return best_metatile;
     };
 
     // Phase 2: Evaluate spatial patterns and populate scene placements & props.
@@ -133,11 +102,8 @@ RoomScene synthesize_room_scene(int map, int room_x, int room_y, std::span<const
             const std::size_t idx = static_cast<std::size_t>(i);
             const std::uint8_t mt = room_tiles[idx];
             const TerrainClass tc = classes[idx];
-            const float cell_lvl  = levels[idx];
-
             // Pattern: Cliff Wall / Ledge / Corner
-            if (tc == TerrainClass::kCliffWall || tc == TerrainClass::kCliffCornerW ||
-                tc == TerrainClass::kCliffCornerE) {
+            if (is_cliff_face(tc) && !is_cliff_face(terrain_north_of(x, y))) {
                 const bool has_tree_above =
                     y > 0 && classes[static_cast<std::size_t>((y - 1) * kRoomW + x)] == TerrainClass::kTree;
                 const int tree_metatile =
@@ -152,12 +118,11 @@ RoomScene synthesize_room_scene(int map, int room_x, int room_y, std::span<const
                 spec.facing = Facing::kZPlus;
                 spec.depth  = 1.0f;
                 spec.height = 1.0f;
-                spec.level  = 1.0f;
+                spec.level  = 0.0f;
                 spec.group  = "pattern_cliff_row_" + std::to_string(y);
-                // The raised ground quad is the wall cap. Tree / Cliff / Land becomes Tree /
-                // tree-on-cliff / Land by retaining the tree artwork on that cap; the same-cell
-                // prop below supplies the tree's authored volume.
-                spec.floor_metatile = has_tree_above ? tree_metatile : nearest_ground(x, y, 1.0f);
+                // The original cliff cell remains on the map plane beneath the shallow upright.
+                // Replacing it with generic grass erased the very contour the voxel form is meant
+                // to preserve. A same-cell prop supplies tree volume without raising world space.
 
                 scene.cells[idx] = RoomPlacement{mt, std::move(spec)};
 
@@ -171,7 +136,7 @@ RoomScene synthesize_room_scene(int map, int room_x, int room_y, std::span<const
                     prop.spec.model            = (tree_metatile == 0x47) ? "broadleaf" : "conifer";
                     prop.spec.paint            = ShapeSpec::Paint::kGame;
                     prop.spec.palette_metatile = tree_metatile;
-                    prop.spec.level            = 1.0f;
+                    prop.spec.level            = 0.0f;
                     prop.spec.height           = 1.5f;
                     prop.spec.model_width      = 1.0f;
                     prop.spec.model_depth      = 1.0f;
@@ -186,8 +151,7 @@ RoomScene synthesize_room_scene(int map, int room_x, int room_y, std::span<const
                 spec.shape          = Shape::kModel;
                 spec.model          = (mt == 0x47) ? "broadleaf" : "conifer";
                 spec.paint          = ShapeSpec::Paint::kGame;
-                spec.floor_metatile = nearest_ground(x, y, cell_lvl);
-                spec.level          = cell_lvl;
+                spec.floor_metatile = nearest_ground(x, y);
                 spec.height         = 1.5f;
                 spec.model_width    = 1.0f;
                 spec.model_depth    = 1.0f;
@@ -201,8 +165,7 @@ RoomScene synthesize_room_scene(int map, int room_x, int room_y, std::span<const
                 spec.shape          = Shape::kModel;
                 spec.model          = "bush";
                 spec.paint          = ShapeSpec::Paint::kTile;
-                spec.floor_metatile = nearest_ground(x, y, cell_lvl);
-                spec.level          = cell_lvl;
+                spec.floor_metatile = nearest_ground(x, y);
                 scene.cells[idx]    = RoomPlacement{mt, std::move(spec)};
                 continue;
             }
@@ -212,8 +175,7 @@ RoomScene synthesize_room_scene(int map, int room_x, int room_y, std::span<const
                 ShapeSpec spec;
                 spec.shape          = Shape::kModel;
                 spec.model          = "barrels";
-                spec.floor_metatile = nearest_ground(x, y, cell_lvl);
-                spec.level          = cell_lvl;
+                spec.floor_metatile = nearest_ground(x, y);
                 scene.cells[idx]    = RoomPlacement{mt, std::move(spec)};
                 continue;
             }
@@ -224,29 +186,13 @@ RoomScene synthesize_room_scene(int map, int room_x, int room_y, std::span<const
                 spec.shape          = Shape::kModel;
                 spec.model          = "fence";
                 spec.paint          = ShapeSpec::Paint::kGame;
-                spec.floor_metatile = nearest_ground(x, y, cell_lvl);
-                spec.level          = cell_lvl;
+                spec.floor_metatile = nearest_ground(x, y);
                 scene.cells[idx]    = RoomPlacement{mt, std::move(spec)};
                 continue;
             }
 
-            // Pattern: Baked 2D Cliff Shadows -> Replace with Clean Floor
-            if (tc == TerrainClass::kCliffShadow) {
-                ShapeSpec spec;
-                spec.shape          = Shape::kFlat;
-                spec.floor_metatile = nearest_ground(x, y, cell_lvl);
-                spec.level          = cell_lvl;
-                scene.cells[idx]    = RoomPlacement{mt, std::move(spec)};
-                continue;
-            }
-
-            // Elevated plain ground (upper terrace cells without models)
-            if (cell_lvl > 0.0f) {
-                ShapeSpec spec;
-                spec.shape       = Shape::kFlat;
-                spec.level       = cell_lvl;
-                scene.cells[idx] = RoomPlacement{mt, std::move(spec)};
-            }
+            // Cliff shadows remain the game's flat source art. They describe the contour's visual
+            // footprint, not a second geometry system to bleach into generic grass.
         }
     }
 

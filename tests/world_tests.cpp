@@ -63,6 +63,8 @@ int main() {
         check(rooms.load("data/diorama/rooms", err), "the committed manual room scenes load");
         check(rooms.scene_count() == 1 && rooms.placement_count() == 80 && rooms.prop_count() == 0,
               "the landmark manual room and its explicit cells are counted");
+        check(rooms.terrain_count() == 0,
+              "normal room loading cannot install tall contour hypotheses into the product world");
         const auto* castle = rooms.find(0x00, 0x0a, 0x09);
         check(castle != nullptr, "the castle room is keyed by its exact map and room coordinates");
         const auto* tower_base = castle ? castle->find(2, 3, 0x19) : nullptr;

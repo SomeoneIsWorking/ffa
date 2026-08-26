@@ -121,10 +121,6 @@ const RoomPlacement* RoomScene::find(int cell_x, int cell_y, std::uint8_t actual
 }
 
 bool RoomSceneLibrary::load(const fs::path& directory, std::string& error) {
-    return load(directory, directory.parent_path() / "terrain", error);
-}
-
-bool RoomSceneLibrary::load(const fs::path& directory, const fs::path& terrain_topology_directory, std::string& error) {
     std::map<std::array<int, 3>, RoomScene> loaded;
     std::error_code ec;
     if (!fs::exists(directory, ec)) {
@@ -160,15 +156,26 @@ bool RoomSceneLibrary::load(const fs::path& directory, const fs::path& terrain_t
         }
     }
 
-    TerrainLayoutLibrary terrain;
-    if (!terrain.load(terrain_topology_directory, directory.parent_path() / "terrain", error)) return false;
-
     scenes_          = std::move(loaded);
-    terrain_         = std::move(terrain);
+    terrain_         = TerrainLayoutLibrary{};
     placement_count_ = placements;
     prop_count_      = props;
     lucent::info("world", "manual room scenes: {} room(s), {} explicit cell placement(s), {} overlay prop(s) from {}",
                  scenes_.size(), placement_count_, prop_count_, directory.string());
+    return true;
+}
+
+bool RoomSceneLibrary::load(const fs::path& directory, const fs::path& terrain_topology_directory, std::string& error) {
+    RoomSceneLibrary loaded_scenes;
+    if (!loaded_scenes.load(directory, error)) return false;
+
+    TerrainLayoutLibrary terrain;
+    if (!terrain.load(terrain_topology_directory, directory.parent_path() / "terrain", error)) return false;
+
+    scenes_          = std::move(loaded_scenes.scenes_);
+    terrain_         = std::move(terrain);
+    placement_count_ = loaded_scenes.placement_count_;
+    prop_count_      = loaded_scenes.prop_count_;
     return true;
 }
 

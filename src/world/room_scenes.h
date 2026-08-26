@@ -53,7 +53,11 @@ class RoomSceneLibrary {
   public:
     // Loads every NN-NN-NN.scene file in `directory`. One malformed file rejects the complete set:
     // a partially loaded room set looks like missing authoring and is not a trustworthy fallback.
+    // Terrain is deliberately absent: the shipping connected world is one continuous Game Boy
+    // map plane, and source-picture contour depth is not evidence for geographic elevation.
     bool load(const std::filesystem::path& directory, std::string& error);
+    // Explicit diagnostic path for inspecting a terrain hypothesis with committed overlays. The
+    // product asset loader does not call this overload.
     bool load(const std::filesystem::path& directory, const std::filesystem::path& terrain_topology_directory,
               std::string& error);
 

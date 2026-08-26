@@ -123,6 +123,7 @@ add_library(ffa_world STATIC
     src/world/room_patterns.cpp
     src/world/terrain_facade_geometry.cpp
     src/world/terrain_layout.cpp
+    src/world/terrain_layout_library.cpp
     src/world/terrain_layout_runtime.cpp
     src/world/terrain_map_topology.cpp
     src/world/terrain_polygon.cpp
@@ -278,6 +279,7 @@ add_test(NAME tidy_terrain_layout
                  ${CMAKE_CURRENT_SOURCE_DIR}/src/world/room_scene_geometry.cpp
                  ${CMAKE_CURRENT_SOURCE_DIR}/src/world/terrain_facade_geometry.cpp
                  ${CMAKE_CURRENT_SOURCE_DIR}/src/world/terrain_layout.cpp
+                 ${CMAKE_CURRENT_SOURCE_DIR}/src/world/terrain_layout_library.cpp
                  ${CMAKE_CURRENT_SOURCE_DIR}/src/world/terrain_layout_runtime.cpp
                  ${CMAKE_CURRENT_SOURCE_DIR}/src/world/terrain_map_topology.cpp
                  ${CMAKE_CURRENT_SOURCE_DIR}/src/world/terrain_polygon.cpp
@@ -358,6 +360,7 @@ set(FORMATTED_SOURCES
     src/world/room_scenes.cpp src/world/room_scenes.h
     src/world/terrain_facade_geometry.cpp src/world/terrain_facade_geometry.h
     src/world/terrain_layout.cpp src/world/terrain_layout.h
+    src/world/terrain_layout_library.cpp src/world/terrain_layout_parser.h
     src/world/terrain_layout_runtime.cpp
     src/world/terrain_map_topology.cpp src/world/terrain_map_topology.h
     src/world/terrain_polygon.cpp src/world/terrain_polygon.h

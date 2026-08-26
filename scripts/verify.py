@@ -47,6 +47,8 @@ FORMAT_PATHS = (
     "src/world/room_scenes.h",
     "src/world/terrain_layout.cpp",
     "src/world/terrain_layout.h",
+    "src/world/terrain_layout_library.cpp",
+    "src/world/terrain_layout_parser.h",
     "src/world/terrain_layout_runtime.cpp",
     "src/world/terrain_wall_geometry.cpp",
     "src/world/terrain_wall_geometry.h",

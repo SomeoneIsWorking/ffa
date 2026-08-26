@@ -70,7 +70,7 @@ Two things follow from this shape and are worth holding onto:
 | You want to change… | Touch |
 |---|---|
 | Place geometry in one exact room | `data/diorama/rooms/MM-XX-YY.scene` — every line names cell x,y and its expected metatile; `prop x,y` adds a separately named model on a cell whose ground/support placement is already authored |
-| Change reusable room-pattern detection | `src/world/room_patterns.{h,cpp}` — classifies authored terrain semantics and composes named models from local tile neighborhoods; exact room scenes override it |
+| Change reusable room-pattern detection | `src/world/room_patterns.{h,cpp}` — classifies authored terrain semantics and composes named models from local tile neighborhoods, but never infers horizontal elevation; exact room scenes override it |
 | Sculpt an object by hand | a `.vox` in `data/diorama/voxels/` (MagicaVoxel, or `tools/vox/weave.py` from a text plan) — also hot-reloads |
 | How a placement keyword behaves | `src/world/metatile_shapes.cpp` (parser), `src/world/room_scene_geometry.cpp` (manual levels/planes), `src/world/diorama_mesh.cpp` (room assembly), `src/world/voxel_surface_mesh.cpp` (only exposed faces of authored voxels) |
 | Camera pose and its resolved basis | `src/render/camera_view.{h,cpp}` |
@@ -192,23 +192,23 @@ question.
 selection. One `ActorSprite` enters and one billboard comes out. The retired touching/nearest-OAM
 grouping path remains callable only as a diagnostic oracle and unit-test regression fixture.
 
-**Only authored models create volume.** `flat` lays the game's picture on the ground and `upright`
-stands it up; `cross` uses two upright planes and `hidden` assigns the picture to an adjacent grouped
-object. `model` draws a hand-authored `.vox`, one model voxel per 1/16 of a cell. There is no
-pixel-extrusion placement, no colour-index height mask, and no runtime path that derives geometry
-from source artwork. For rooms without an exact scene, `room_patterns` may select and compose those
-named models from authored terrain classes and local tile neighborhoods, or select an existing plane
-primitive when the detected semantic is itself a wall. In particular, Tree / Cliff / Land becomes
-Tree / tree-on-cliff / Land: the cliff cell is one grouped upright wall, its raised cap inherits the
-tree metatile, and a same-cell tree prop supplies authored volume. A detected one-cell cliff must not
-reuse a multi-cell landmark `.vox`; issue #64 records how that mismatch produced 6.49 million terrain
-vertices and 185 warnings in one radius-two stream. `paint=tile`, `paint=front` and `paint=game` can
-colour authored geometry but cannot create it. A facade model may name `top=$NN` separately, and an
-exact room placement may give it an explicit `size-x`/`size-z` display footprint without adding or
-removing any model voxel. AoM geometry may be measured as a proportion reference, but no AoM mesh,
-texture or generated conversion is a runtime input.
+**The shipping world is the connected source picture, not a height field.** Every decoded FFA
+metatile remains on one level-zero map plane. `room_patterns` may place a named `.vox` model or a
+shallow upright at a semantic contour start, but it never raises a horizontal region. A cliff/vine
+cell stands only when the cell immediately north is not another cliff/vine face; subsequent rows of
+projected cliff depth stay flat and retain their original art. At a room seam, the pattern reads the
+north-neighbour room from `RomData`, so the rule does not reset every eight rows. This preserves the
+Game Boy silhouette while adding tile-scale depth.
 
-Long vine cliffs are not the reusable one-cell pattern. `data/diorama/terrain/MM-map.terrain` owns
+`flat`, `upright`, `cross`, `hidden`, and `model` remain the scene primitives. Exact `.scene` files
+own landmark composition; patterns own only reusable semantics such as trees, bushes, fences, and
+contour starts. A shallow wall keeps its source cliff picture on the ground beneath it rather than
+replacing that footprint with generic grass. Baked cliff shadows likewise remain source art. AoM
+may challenge proportions offline, but no AoM mesh, texture, material, collision, or generated
+conversion is a runtime input.
+
+**Terrain layouts are explicit diagnostics, not shipping inputs.**
+`data/diorama/terrain/MM-map.terrain` can own
 each closed plan-view support once in map coordinates; `TerrainLayoutLibrary` clips that polygon
 into every room view it crosses. Room files `MM-XX-YY.terrain` own only their complete source-art
 level rows, multi-row facade strips, and guest-2D to world-3D climb links. They are rejected if they
@@ -218,7 +218,7 @@ it remains inside the map polygon, and loading fails unless the adjacent room ha
 edge at the same level. Thus a real contour end on a room line receives a wall, while a cliff that
 crosses that line does not gain a seam.
 
-A `support NAME level=N ...` outline remains the topology authority:
+Within that diagnostic, a `support NAME level=N ...` outline remains the topology authority:
 `terrain_support_geometry` triangulates and clips its cap per source-art quadrant,
 `apply_manual_levels` queries that same polygon for walk height, and `facade-support` derives each
 wall top from named outline edges. `vertices=N,...` may condense collinear boundary edges so source
@@ -246,7 +246,7 @@ splitting at atlas/palette boundaries. Diagonal contours therefore keep the orig
 on a coarse voxel silhouette. The authored X/Z polygons and Y elevations remain authoritative and
 unchanged, including across room seams.
 
-The committed fallback for map `$00` has eight map-space support loops. Five connected loops occupy
+The rejected map `$00` hypothesis has eight map-space support loops. Five connected loops occupy
 five room views: the level-3 eastern contour conserves 29 cell² across two rooms, the southeast level-1
 contour conserves 9.5 cell² across four, and the northwest level-1 contour conserves 14.5 cell² across two. Room
 `(7,5)` sees four supports with areas 8/6/13/2 cell² at levels 4/5/3/1. Its lower-east outline
@@ -268,17 +268,18 @@ The other three loops are room `(7,4)`'s FFA-shaped disconnected platforms (20 c
 connected contour solver independently reproduces its 10/6, 6/4, and 4/5 area/level pairs. `$34`
 and `$64` are cliff-family facade cells in
 the shared classifier, so the offline wall-footprint filter and runtime wall-art resolver agree.
-`tools/generate_ffa_world_terrain.py` measures the complete source picture but not the complete
-height field. It labels 15 horizontal components around 5,358 FFA cliff/vine cells and measures 22
-directed facade-depth candidates. The default launcher regenerates a private FFA-only cache with 14
-additional cap polygons and 230 directly owned facade cells in 90 room strips; exact authored rooms
-replace another 57 cells. Generated caps use `closure=facades`, and the C++ map parser rejects two
-strips claiming the same source cell. The derived set currently reaches 19 room chunks, not all 256;
-unproven terrain remains flat/pattern-authored instead of receiving Vita height.
+`tools/generate_ffa_world_terrain.py` measures the complete source picture as a falsifiable offline
+hypothesis, not product terrain. It labels 15 horizontal components around 5,358 FFA cliff/vine
+cells, measures 22 directed facade-depth candidates, and can write 15,122 horizontal levels plus
+5,358 facade cells into 256 diagnostic room views. The user's runtime screenshot falsified loading
+that result: it produced giant walls, disconnected platforms, and holes. `SceneAssets` therefore
+loads neither this cache nor committed room terrain overlays. Their parsers and geometry tests remain
+available for analysis.
 
-Room `(7,4)` is a special source-picture composition: 50 otherwise unowned rock cells form its rear
-cliff backdrop, while three support-derived one-cell facade lips and zero generic skirts form the
-ledges. This prevents the three collision platforms from closing independently into pillars.
+Room `(7,4)` is the visual regression. The shipping pattern keeps its 80-cell source picture on the
+shared plane and promotes only three contour starts into shallow standing objects. The rejected
+terrain path instead turned 50 rock cells into a backdrop and three grass contours into separated
+high platforms.
 
 AoM/Vita is an offline reference only. Its harness can identify which room the remake draws, and
 the shared-view tools can compare silhouettes and proportions, but no SMDL mesh, SCOL floor,
@@ -286,7 +287,7 @@ material, texture, or sampled height enters `SceneAssets` or the product rendere
 private SMDL runtime path visibly produced neutral dark cliffs and split actor/camera surfaces; it
 also violated the source boundary even where its silhouette was accurate. The shipping world is
 therefore reconstructed only from FFA ROM state, FFA tile art/palettes, verified collision
-behaviour, committed terrain topology, and independently authored voxel models. See
+behaviour, shallow semantic patterns, exact room scenes, and independently authored voxel models. See
 `docs/terrain-generation.md`.
 
 `offset-x`/`offset-z` moves an explicitly named model rather than inferring support from neighbours.
@@ -298,9 +299,8 @@ this for the tree-on-cliff composite without baking a tree into the wall or cons
 Boy cell. Pattern scenes deliberately leave unmatched artwork flat; their matched/unmatched
 denominator is a `world` debug diagnostic, while a missing placement in an exact `.scene` remains a
 warning.
-An exact `flat floor=$NN` placement replaces that cell's complete picture with live room-floor art;
-it exists for baked top-down decoration, such as a shadow, that becomes wrong once its object is 3D.
-It is per-cell authoring, never a metatile-wide cleanup rule.
+An exact `flat floor=$NN` placement can still replace one explicitly authored cell; reusable cliff
+shadows are not cleaned globally because they are part of the Game Boy contour footprint.
 
 **TAB is not Select.** TAB switches the view only; Right Shift is Select. A hotkey that is also a
 game button presses the button too — that bug has been shipped once already.

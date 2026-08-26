@@ -14,6 +14,8 @@ void TerrainLayout::set_cell_level(int x, int y, float level) {
     levels_[static_cast<std::size_t>(y * kRoomW + x)] = level;
 }
 
+void TerrainLayout::clear_cell_level(int x, int y) { levels_[static_cast<std::size_t>(y * kRoomW + x)].reset(); }
+
 void TerrainLayout::add_facade(TerrainFacade facade) { facades_.push_back(std::move(facade)); }
 
 void TerrainLayout::add_climb(TerrainClimb climb) { climbs_.push_back(climb); }

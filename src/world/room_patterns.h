@@ -1,8 +1,7 @@
-// Pattern-based 3D diorama synthesis from 2D room grids.
+// Pattern-based shallow voxel synthesis over the connected Game Boy map plane.
 //
-// Evaluates spatial neighborhood patterns (such as Tree / Cliff / Land) to automatically promote
-// 2D tilemaps into 3D diorama geometry with stepped elevations, cliff walls, and overlay props
-// across all maps and rooms without requiring manual per-cell authoring.
+// Evaluates spatial neighborhoods (such as horizontal art followed by a cliff face) to add
+// tile-scale forms without turning source-picture contour depth into geographic elevation.
 #pragma once
 
 #include <cstdint>
@@ -36,6 +35,7 @@ TerrainClass classify_metatile(int map, std::uint8_t metatile);
 std::vector<std::string> pattern_model_names();
 
 // Derives a complete RoomScene for a room using spatial patterns over its 10x8 metatile grid.
+// `rom` supplies the north-neighbour row at a room seam so one connected contour does not reset.
 RoomScene synthesize_room_scene(int map, int room_x, int room_y, std::span<const std::uint8_t> room_tiles,
                                 const RomData* rom = nullptr);
 

@@ -47,7 +47,7 @@ int main() {
     check(classify_metatile(0x00, 0x0b) == TerrainClass::kVine, "$0b is classified as Vine on map $00");
     check(classify_metatile(0x00, 0x03) == TerrainClass::kWater, "$03 is classified as Water");
 
-    // ── 2. The Canonical Pattern: Tree above Cliff collapses into Cliff Wall + Level 1 Tree Prop ──
+    // ── 2. Tree above a contour start keeps the source plane and a same-cell tree prop ──────────
     {
         std::vector<std::uint8_t> tiles(kRoomW * kRoomH, 0x00);
         // Column 0: (0,0) = Tree ($37), (0,1) = Cliff ($51), (0,2) = Land ($00)
@@ -57,33 +57,45 @@ int main() {
 
         const RoomScene scene = synthesize_room_scene(0x00, 5, 6, tiles);
 
-        // (0,0) should be upper-terrace conifer tree at level 1.0
+        // Pattern recognition owns the tree model but not a room-local guess at world elevation.
         const auto* tree_cell = scene.find(0, 0, 0x37);
-        check(tree_cell != nullptr, "upper-terrace tree cell is populated");
+        check(tree_cell != nullptr, "tree cell north of a cliff is populated");
         check(tree_cell && tree_cell->spec.shape == Shape::kModel && tree_cell->spec.model == "conifer" &&
-                  tree_cell->spec.level == 1.0f && tree_cell->spec.paint == ShapeSpec::Paint::kGame,
-              "upper-terrace tree is placed at level 1.0 with game palette");
+                  tree_cell->spec.level == 0.0f && tree_cell->spec.paint == ShapeSpec::Paint::kGame,
+              "pattern synthesis keeps the tree on the connected source plane");
 
-        // (0,1) should be a cliff wall whose cap retains the detected tree artwork rather than
-        // becoming an empty grass tile when the cliff footprint collapses into a wall.
+        // (0,1) should be a shallow cliff wall while the original cliff footprint remains below.
         const auto* cliff_cell = scene.find(0, 1, 0x51);
         check(cliff_cell != nullptr, "cliff cell is populated");
         check(cliff_cell && cliff_cell->spec.shape == Shape::kUpright && cliff_cell->spec.facing == Facing::kZPlus &&
-                  cliff_cell->spec.depth == 1.0f && cliff_cell->spec.floor_metatile == 0x37 &&
-                  cliff_cell->spec.height == 1.0f && cliff_cell->spec.level == 1.0f,
-              "Tree / Cliff / Land collapses into Tree / tree-on-cliff / Land");
+                  cliff_cell->spec.depth == 1.0f && cliff_cell->spec.floor_metatile < 0 &&
+                  cliff_cell->spec.height == 1.0f && cliff_cell->spec.level == 0.0f,
+              "Tree / Cliff / Land retains the source cliff footprint under a shallow wall");
 
-        // scene.props should have automatically added the tree prop at (0,1) at level 1.0
+        // scene.props should have automatically added the tree prop at (0,1) on the shared plane.
         check(scene.props.size() == 1, "exactly one prop was synthesized");
         if (!scene.props.empty()) {
             const auto& prop = scene.props.front();
             check(prop.cell_x == 0 && prop.cell_y == 1 && prop.expected_metatile == 0x51,
                   "prop is placed at cell (0,1) expecting metatile $51");
-            check(prop.spec.shape == Shape::kModel && prop.spec.model == "conifer" && prop.spec.level == 1.0f &&
+            check(prop.spec.shape == Shape::kModel && prop.spec.model == "conifer" && prop.spec.level == 0.0f &&
                       prop.spec.paint == ShapeSpec::Paint::kGame && prop.spec.palette_metatile == 0x37 &&
                       prop.spec.height == 1.5f,
-                  "prop is a level-1 conifer using the upper tree's $37 palette");
+                  "prop is a source-plane conifer using the upper tree's $37 palette");
         }
+    }
+
+    {
+        std::vector<std::uint8_t> tiles(kRoomW * kRoomH, 0x00);
+        tiles[1 * kRoomW + 3] = 0x51;
+        tiles[2 * kRoomW + 3] = 0x64;
+        tiles[1 * kRoomW + 4] = 0x0b;
+        tiles[2 * kRoomW + 4] = 0x0b;
+        const RoomScene scene = synthesize_room_scene(0x00, 7, 4, tiles);
+        check(scene.find(3, 1, 0x51) != nullptr && scene.find(4, 1, 0x0b) != nullptr,
+              "a cliff and vine stand only where the source contour begins");
+        check(scene.find(3, 2, 0x64) == nullptr && scene.find(4, 2, 0x0b) == nullptr,
+              "deeper projected cliff rows retain flat source art instead of becoming repeated walls");
     }
 
     {
@@ -124,10 +136,8 @@ int main() {
         const auto* shadow1   = scene.find(2, 2, 0x69);
         const auto* shadow2   = scene.find(1, 3, 0x6e);
 
-        check(shadow1 && shadow1->spec.shape == Shape::kFlat && shadow1->spec.floor_metatile == 0x00,
-              "$69 baked shadow is automatically replaced by live grass floor=$00");
-        check(shadow2 && shadow2->spec.shape == Shape::kFlat && shadow2->spec.floor_metatile == 0x00,
-              "$6e baked shadow is automatically replaced by live grass floor=$00");
+        check(shadow1 == nullptr, "$69 cliff contour art remains on the source map plane");
+        check(shadow2 == nullptr, "$6e cliff contour art remains on the source map plane");
     }
 
     // ── 5. End-to-end mesh synthesis with pattern-generated scene ──────────────────────────────
@@ -327,8 +337,9 @@ int main() {
                                  split_error),
               std::format("generated topology and committed overlays load from separate roots: {}", split_error));
         const TerrainLayout* split = split_sources.find(0, 0, 0);
-        check(split != nullptr && split->support("generated") != nullptr && split->cell_level(0, 0) == 2.0f,
-              "a generated map support and committed room elevation coexist in one terrain view");
+        check(split != nullptr && split->support("generated") != nullptr && split->cell_level(0, 0) == 2.0f &&
+                  !split->cell_level(1, 0),
+              "a complete room overlay replaces generated levels, including explicit dot cells");
 
         TerrainLayoutLibrary generated_facades;
         std::string generated_facade_error;
@@ -341,9 +352,11 @@ int main() {
             const TerrainFacadeGeometryStats generated_stats =
                 append_terrain_facades(generated_vertices, *generated, generated_art, 0.94f);
             const TerrainSupport* generated_support = generated->support("generated");
-            check(generated_support && !generated_support->close_unfacaded_edges && generated_stats.facades == 1 &&
-                      generated_stats.segments == 1 && generated_stats.source_cells == 2,
-                  "generated FFA strips own two source cells and suppress unpainted box closure");
+            check(generated_support && !generated_support->close_unfacaded_edges &&
+                      generated->cell_level(0, 0) == 3.0f && generated->cell_level(2, 1) == 0.0f &&
+                      !generated->cell_level(0, 1) && generated_stats.facades == 1 && generated_stats.segments == 1 &&
+                      generated_stats.source_cells == 2,
+                  "generated FFA levels and strips share one room view without assigning facade cells a cap");
         }
 
         TerrainLayoutLibrary invalid_map_facade;
@@ -351,6 +364,12 @@ int main() {
         check(!invalid_map_facade.load("tests/fixtures/terrain_invalid_map_facade", invalid_map_facade_error) &&
                   invalid_map_facade_error.contains("overlap"),
               "map terrain rejects generated facade strips that assign one FFA source cell twice");
+
+        TerrainLayoutLibrary invalid_map_levels;
+        std::string invalid_map_levels_error;
+        check(!invalid_map_levels.load("tests/fixtures/terrain_invalid_map_levels", invalid_map_levels_error) &&
+                  invalid_map_levels_error.contains("all 8 rows"),
+              "map terrain rejects a partial room-level authority before it can create a seam");
     }
 
     // ── 7. Long cliffs retain their authored multi-level topology and climb projection ──────────
@@ -455,10 +474,10 @@ int main() {
                                                         terrain_palettes, &pattern);
             const RoomMesh authored   = build_room_mesh(tiles, metatiles, art, nullptr, 0x00, {}, 0.0f, &terrain_models,
                                                         terrain_palettes, &pattern, terrain);
-            check(std::abs(old_binary.walk_height_at(0.25f, 0.25f) - 1.0f) < 0.001f &&
+            check(std::abs(old_binary.walk_height_at(0.25f, 0.25f)) < 0.001f &&
                       std::abs(authored.walk_height_at(0.25f, 0.25f)) < 0.001f &&
                       std::abs(authored.walk_height_at(1.5f, 0.5f) - 4.0f) < 0.001f,
-                  "the former one-level cliff model fails the real room's level-four western terrace");
+                  "the product pattern stays on its shared plane while the explicit diagnostic retains level four");
             check(std::abs(authored.walk_height_at(6.25f, 4.25f)) < 0.001f &&
                       std::abs(authored.walk_height_at(6.875f, 4.25f) - 3.0f) < 0.001f,
                   "walk height follows both sides of the V contour instead of its rectangular cell footprint");

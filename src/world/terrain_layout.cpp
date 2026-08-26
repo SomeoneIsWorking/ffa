@@ -12,6 +12,7 @@
 #include <utility>
 
 #include "lucent/log.h"
+#include "world/terrain_layout_parser.h"
 #include "world/terrain_map_topology.h"
 #include "world/terrain_polygon.h"
 
@@ -24,6 +25,7 @@ namespace ffa::world {
 class TerrainLayoutParserAccess {
   public:
     static void set_cell_level(TerrainLayout& layout, int x, int y, float level) { layout.set_cell_level(x, y, level); }
+    static void clear_cell_level(TerrainLayout& layout, int x, int y) { layout.clear_cell_level(x, y); }
     static void add_facade(TerrainLayout& layout, TerrainFacade facade) { layout.add_facade(std::move(facade)); }
     static void add_climb(TerrainLayout& layout, TerrainClimb climb) { layout.add_climb(climb); }
     static void add_support(TerrainLayout& layout, TerrainSupport support) { layout.add_support(std::move(support)); }
@@ -255,7 +257,10 @@ bool parse_level_row(std::istringstream& fields, TerrainLayout& out, std::array<
             error = path.string() + ':' + std::to_string(line) + ": level-row needs exactly 10 values";
             return false;
         }
-        if (token == ".") continue;
+        if (token == ".") {
+            TerrainLayoutParserAccess::clear_cell_level(out, x, row);
+            continue;
+        }
         float level = 0.0f;
         if (!parse_float(token, level)) {
             error = path.string() + ':' + std::to_string(line) + ": invalid terrain level '" + token + "'";
@@ -536,9 +541,10 @@ bool load_layout(const fs::path& path, const std::array<int, 3>& key, TerrainLay
     return true;
 }
 
-using RoomFacadeLayouts = std::map<std::array<int, 2>, TerrainLayout>;
+using RoomLayouts     = terrain_layout_parser::RoomLayouts;
+using RoomRowCoverage = std::map<std::array<int, 2>, std::array<bool, kRoomH>>;
 
-bool parse_room_facade(std::istringstream& fields, RoomFacadeLayouts& rooms, const fs::path& path, int line,
+bool parse_room_facade(std::istringstream& fields, RoomLayouts& rooms, const fs::path& path, int line,
                        std::string& error) {
     int room_x = -1;
     int room_y = -1;
@@ -550,14 +556,28 @@ bool parse_room_facade(std::istringstream& fields, RoomFacadeLayouts& rooms, con
     return parse_facade(fields, rooms[{room_x, room_y}], path, line, error);
 }
 
+bool parse_room_level_row(std::istringstream& fields, RoomLayouts& rooms, RoomRowCoverage& coverage,
+                          const fs::path& path, int line, std::string& error) {
+    int room_x = -1;
+    int room_y = -1;
+    if (!(fields >> room_x >> room_y) || room_x < 0 || room_y < 0) {
+        error = path.string() + ':' + std::to_string(line) +
+                ": room-level-row needs non-negative room X/Y before the row and ten levels";
+        return false;
+    }
+    const std::array room = {room_x, room_y};
+    return parse_level_row(fields, rooms[room], coverage[room], path, line, error);
+}
+
 bool load_map_supports(const fs::path& path, std::vector<TerrainSupport>& supports, std::vector<TerrainClimb>& climbs,
-                       RoomFacadeLayouts& room_facades, std::string& error) {
+                       RoomLayouts& rooms, std::string& error) {
     std::ifstream input(path);
     if (!input) {
         error = "cannot read map terrain " + path.string();
         return false;
     }
     TerrainLayout parsed;
+    RoomRowCoverage row_coverage;
     std::string line_text;
     int line = 0;
     while (std::getline(input, line_text)) {
@@ -569,27 +589,53 @@ bool load_map_supports(const fs::path& path, std::vector<TerrainSupport>& suppor
         if (kind == "support") {
             if (!parse_support(fields, parsed, path, line, false, error)) return false;
         } else if (kind == "room-facade") {
-            if (!parse_room_facade(fields, room_facades, path, line, error)) return false;
+            if (!parse_room_facade(fields, rooms, path, line, error)) return false;
+        } else if (kind == "room-level-row") {
+            if (!parse_room_level_row(fields, rooms, row_coverage, path, line, error)) return false;
         } else if (kind == "climb") {
             // Map-space climbs use map-global cell coordinates; add_views translates them into
             // every room view they touch.
             if (!parse_climb(fields, parsed, path, line, error)) return false;
         } else {
             error = path.string() + ':' + std::to_string(line) +
-                    ": map terrain accepts only map-space support, room-facade, and climb directives";
+                    ": map terrain accepts only map-space support, room-level-row, room-facade, and climb directives";
+            return false;
+        }
+    }
+    for (const auto& [room, rows] : row_coverage) {
+        if (!std::ranges::all_of(rows, [](bool present) { return present; })) {
+            error = path.string() + ": room-level-row set for room (" + std::to_string(room[0]) + "," +
+                    std::to_string(room[1]) + ") must contain all 8 rows";
             return false;
         }
     }
     supports.assign(parsed.supports().begin(), parsed.supports().end());
     climbs.assign(parsed.climbs().begin(), parsed.climbs().end());
-    if (supports.empty() && climbs.empty() && room_facades.empty()) {
-        error = path.string() + ": map terrain needs at least one support, room-facade, or climb";
+    if (supports.empty() && climbs.empty() && rooms.empty()) {
+        error = path.string() + ": map terrain needs at least one support, room-level-row, room-facade, or climb";
         return false;
     }
     return true;
 }
 
 } // namespace
+
+namespace terrain_layout_parser {
+
+bool parse_room_filename(const fs::path& path, std::array<int, 3>& key) { return parse_filename(path, key); }
+
+bool parse_map_filename(const fs::path& path, int& map) { return ffa::world::parse_map_filename(path, map); }
+
+bool load_room_file(const fs::path& path, const std::array<int, 3>& key, TerrainLayout& out, std::string& error) {
+    return load_layout(path, key, out, error);
+}
+
+bool load_map_file(const fs::path& path, std::vector<TerrainSupport>& supports, std::vector<TerrainClimb>& climbs,
+                   RoomLayouts& rooms, std::string& error) {
+    return load_map_supports(path, supports, climbs, rooms, error);
+}
+
+} // namespace terrain_layout_parser
 
 bool TerrainFacade::owns_source_cell(int x, int y) const {
     return x >= source_x && x < source_x + source_cols && y >= source_y && y < source_y + source_rows;
@@ -620,81 +666,4 @@ float TerrainSupport::area() const { return std::abs(terrain_polygon_signed_twic
 
 bool TerrainSupport::edge_is_open(int edge) const { return std::ranges::binary_search(open_edges, edge); }
 
-bool TerrainLayoutLibrary::load(const fs::path& directory, std::string& error) {
-    return load(directory, directory, error);
-}
-
-bool TerrainLayoutLibrary::load(const fs::path& topology_directory, const fs::path& overlay_directory,
-                                std::string& error) {
-    std::map<std::array<int, 3>, TerrainLayout> loaded;
-    const auto list_paths = [&](const fs::path& directory, std::vector<fs::path>& paths) {
-        std::error_code ec;
-        if (!fs::exists(directory, ec)) {
-            error = "terrain layout directory does not exist: " + directory.string();
-            return false;
-        }
-        for (const auto& entry : fs::directory_iterator(directory, ec)) {
-            if (ec) break;
-            if (entry.is_regular_file() && entry.path().extension() == ".terrain") paths.push_back(entry.path());
-        }
-        if (ec) {
-            error = "cannot enumerate terrain layouts in " + directory.string() + ": " + ec.message();
-            return false;
-        }
-        std::ranges::sort(paths);
-        return true;
-    };
-
-    std::vector<fs::path> topology_paths;
-    std::vector<fs::path> overlay_paths;
-    if (!list_paths(topology_directory, topology_paths)) return false;
-    if (overlay_directory == topology_directory) {
-        overlay_paths = topology_paths;
-    } else if (!list_paths(overlay_directory, overlay_paths)) {
-        return false;
-    }
-
-    for (const fs::path& path : topology_paths) {
-        int map = -1;
-        if (!parse_map_filename(path, map)) continue;
-        std::vector<TerrainSupport> supports;
-        std::vector<TerrainClimb> climbs;
-        RoomFacadeLayouts room_facades;
-        if (!load_map_supports(path, supports, climbs, room_facades, error) ||
-            !TerrainMapTopology::add_views(loaded, map, supports, climbs, path, error)) {
-            return false;
-        }
-        for (const auto& [room, facade_layout] : room_facades) {
-            TerrainLayout& view = loaded[{map, room[0], room[1]}];
-            view.map            = map;
-            view.room_x         = room[0];
-            view.room_y         = room[1];
-            view.path           = path;
-            for (const TerrainFacade& facade : facade_layout.facades()) view.add_facade(facade);
-        }
-    }
-    for (const fs::path& path : overlay_paths) {
-        std::array<int, 3> key{};
-        int map = -1;
-        if (parse_map_filename(path, map)) continue;
-        if (!parse_filename(path, key)) {
-            error = "terrain layout filename must be MM-map.terrain or MM-XX-YY.terrain: " + path.filename().string();
-            return false;
-        }
-        TerrainLayout layout;
-        if (auto existing = loaded.find(key); existing != loaded.end()) layout = std::move(existing->second);
-        if (!load_layout(path, key, layout, error)) return false;
-        loaded.insert_or_assign(key, std::move(layout));
-    }
-    if (!TerrainMapTopology::validate_seams(loaded, error)) return false;
-    layouts_ = std::move(loaded);
-    lucent::info("world", "terrain topology: {} room chunk(s), map supports from {}, room overlays from {}",
-                 layouts_.size(), topology_directory.string(), overlay_directory.string());
-    return true;
-}
-
-const TerrainLayout* TerrainLayoutLibrary::find(int map, int room_x, int room_y) const {
-    const auto it = layouts_.find({map, room_x, room_y});
-    return it == layouts_.end() ? nullptr : &it->second;
-}
 } // namespace ffa::world

@@ -121,6 +121,7 @@ class TerrainLayout {
     friend class TerrainMapTopology;
 
     void set_cell_level(int x, int y, float level);
+    void clear_cell_level(int x, int y);
     void add_facade(TerrainFacade facade);
     void add_climb(TerrainClimb climb);
     void add_support(TerrainSupport support);

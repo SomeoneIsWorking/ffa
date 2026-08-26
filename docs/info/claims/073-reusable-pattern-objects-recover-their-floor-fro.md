@@ -1,12 +1,13 @@
 ---
 id: C073
 kind: claim
-status: holds
+status: falsified
 created: 2026-08-22
 tags: patterns,terrain,warnings
 depends: src/world/room_patterns.cpp#synthesize_room_scene
 reconfirmed: 2026-08-22
 verified_at: 2026-08-22 13:05:32
+falsified_on: 2026-08-27
 ---
 
 ## Claim
@@ -28,3 +29,9 @@ The courtyard regression proves nearest classified ground is selected without me
 ## Re-confirmed 2026-08-22
 
 The landed courtyard regression proves nearest real walkable ground is selected without metatile 00, the full headless replay emits no missing-floor warning, and all 20 tests pass.
+
+## FALSIFIED 2026-08-27
+
+The product no longer has inferred terrace levels, so 'preferring the same terrace' is not a valid behavior. Reusable models still select the nearest real walkable-ground metatile on the shared source plane; C099 owns the replacement product contract.
+
+> Anything that cited this claim as proof must be re-checked. Grep the repo for it.

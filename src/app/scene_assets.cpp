@@ -28,13 +28,6 @@ fs::path find_asset_root(const fs::path& exe) {
     return {};
 }
 
-fs::path find_terrain_topology(const fs::path& asset_root) {
-    fs::path generated = asset_root.parent_path() / "generated" / "ffa-terrain";
-    std::error_code ec;
-    if (fs::is_regular_file(generated / "00-map.terrain", ec)) return generated;
-    return asset_root / "terrain";
-}
-
 } // namespace
 
 bool SceneAssets::load(std::span<const std::uint8_t> rom_image, const fs::path& exe, std::string& error) {
@@ -45,9 +38,7 @@ bool SceneAssets::load(std::span<const std::uint8_t> rom_image, const fs::path& 
 
     const fs::path room_dir = asset_root / "rooms";
     std::string room_error;
-    if (!rooms.load(room_dir, find_terrain_topology(asset_root), room_error)) {
-        lucent::error("render", "{}", room_error);
-    }
+    if (!rooms.load(room_dir, room_error)) { lucent::error("render", "{}", room_error); }
 
     std::string asset_err;
     if (!models.load(model_dir, required_model_names(), asset_err)) lucent::error("render", "{}", asset_err);

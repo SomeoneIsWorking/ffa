@@ -1,12 +1,13 @@
 ---
 id: C063
 kind: claim
-status: holds
+status: falsified
 created: 2026-08-21
 tags: hd2d,authoring,reference,tree
 depends: src/world/room_patterns.cpp#synthesize_room_scene, src/world/room_prop_geometry.cpp#append_room_props
 reconfirmed: 2026-08-22
 verified_at: 2026-08-22 13:05:31
+falsified_on: 2026-08-27
 ---
 
 ## Claim
@@ -45,3 +46,9 @@ The post-fix pattern test requires the raised tree-art cap, fixed-front wall pla
 ## Re-confirmed 2026-08-22
 
 The final pattern test requires Tree / Cliff / Land to retain the tree-art cap and separate level-one conifer prop while the cliff remains a wall plane; all 20 tests pass.
+
+## FALSIFIED 2026-08-27
+
+The AoM object observation may remain a reference fact, but the product conclusion is rejected: the corrected FFA presentation has no geographic level-one cliff cap. The same-cell tree prop stays on the shared source plane, and Vita cannot supply its height.
+
+> Anything that cited this claim as proof must be re-checked. Grep the repo for it.
