@@ -49,23 +49,27 @@ world coverage is not verified.
 ### S004 — Run enhanced gameplay in a connected HD-2D world
 
 Evidence: `app/connected_world`, `app/live_scene`, and the SDL_GPU renderer stream 25 room chunks;
-the map-$00 `(7,4)` diagnostic loaded the FFA-only terrain cache and rendered the connected view.
+the map-$00 `(7,4)` diagnostic loaded the 272-cell Vita-backed private terrain cache as 229 validated
+room views and rendered the connected view without opening the archive at runtime.
 
 Gap: Native dialog/window presentation, audio, terrain beyond map `$00`, and complete progression
 remain outside the demonstrated enhanced path.
 
 ### S005 — Derive and render faithful world terrain geometry
 
-Evidence: claim C094 and instrument I023 record 5,358 facade cells, 15 horizontal components, 22
-descent candidates, 15 selected shortest-path edges, and 15/15 components reaching the map-$00 base.
-Room `(7,4)` independently derives the existing 10/6, 6/4, and 4/5 area/level pairs.
-`tools/generate_ffa_world_terrain.py` packs 1,990 non-overridden quarter-cell voxels losslessly into
-14 support polygons, and the running renderer loaded the private cache. Instrument I024 separately
-builds a connected 9-room AoM/Vita visual mesh for comparison.
+Evidence: claims C095/C096 establish the full-world registration and FFA source-picture projection.
+The Vita M0000 census decodes 272/272 cells, normalizes them by 30 at identity X/Z, and crops the
+appended south row. `generate_world_terrain.py --scope full` rasterizes 18,408 floor/ramp triangles
+to 144,298 occupied quarter-cell voxels while preserving three exact FFA room topologies. Instrument
+I025 compares the resulting private runtime terrain against 72,096 clipped collision triangles with
+one shared View; the major massif layout aligns. The real renderer loaded 15,972 generated supports
+as 229 room views and rendered a 25-room neighborhood. I023/C094 remain the independent FFA-only
+check: 5,358 facades and 15/15 contour components, including room `(7,4)`'s 10/6, 6/4, 4/5 islands.
 
-Gap: Only map `$00` has passed the overlay and independent-room validation. Longer non-selected
-descent candidates are not equalities, and facade art alone does not prove vine mount/dismount paths;
-those traversal links remain committed overlays.
+Gap: The private terrain is a quarter-cell collision approximation with visible residuals against
+continuous AoM slopes and three intentionally preserved exact FFA rooms. FFA-only flood-fill recovers
+only 155 elevated cap cells because passable ramps/gates connect terraces; a complete FFA-only height
+solver is not established. Maps beyond `$00` and vine mount/dismount paths remain unverified.
 
 ### S006 — Present native actors and live UI state in the diorama
 
@@ -90,6 +94,7 @@ synthesis as an unimplemented step.
 
 ### S009 — Verify first-party structure, formatting, lint, build, tests, and instruments
 
-Evidence: `scripts/verify.py` runs clang-format, the structure ratchet, six Python instrument
+Evidence: `scripts/verify.py` runs clang-format, the structure ratchet, eight Python instrument
 selftests, a Clang/Ninja build, 25 CTest cases, the application selftest, and clang-tidy. The combined
-gate passed on 2026-08-26 after the contour and Vita connected-map tools were added.
+gate passed on 2026-08-26 after the full-world registration, private-cache comparison, and
+complete-map Vita clipping tools were added.

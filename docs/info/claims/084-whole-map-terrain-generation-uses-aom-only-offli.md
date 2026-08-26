@@ -1,10 +1,11 @@
 ---
 id: C084
 kind: claim
-status: holds
+status: falsified
 created: 2026-08-24
 tags: terrain,authoring,aom
 depends: tools/generate_world_terrain.py#generate, src/app/scene_assets.cpp#SceneAssets::load
+falsified_on: 2026-08-26
 ---
 
 ## Claim
@@ -18,3 +19,9 @@ tools/generate_world_terrain.py decoded 256/256 M0000 SCol rooms, examined 71,58
 ## What would falsify it
 
 A normal launch opens an AoM file/parser, generated support enters a room without FFA cliff/vine evidence, AoM collision survives inside a complete eight-row FFA topology override, the full topology fails C++ seam validation, or an emitted closure cannot resolve real FFA cliff/vine art.
+
+## FALSIFIED 2026-08-26
+
+The user selected full-world AoM matching. generate_world_terrain.py now has a full scope that retains registered M0000 collision outside FFA facade-evidence rooms; normal runtime still opens only the private generated terrain text and exact FFA rooms remain overrides.
+
+> Anything that cited this claim as proof must be re-checked. Grep the repo for it.

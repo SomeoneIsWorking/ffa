@@ -95,7 +95,9 @@ def main() -> int:
     run([sys.executable, "tools/extract/world_census.py", "--selftest"])
     run([sys.executable, "tools/derive_ffa_terrain.py", "--selftest"])
     run([sys.executable, "tools/generate_ffa_world_terrain.py", "--selftest"])
+    run([sys.executable, "tools/geometry_preview.py", "--selftest"])
     run([sys.executable, "tools/render_aom_connected_map.py", "--selftest"])
+    run([sys.executable, "tools/compare_world_geometry.py", "--selftest"])
 
     configure_env = os.environ.copy()
     configure_env["CXX"] = clangxx

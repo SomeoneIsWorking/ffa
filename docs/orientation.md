@@ -265,15 +265,22 @@ The other three loops are room `(7,4)`'s FFA-shaped disconnected platforms (20 c
 connected contour solver independently reproduces its 10/6, 6/4, and 4/5 area/level pairs. `$34`
 and `$64` are cliff-family facade cells in
 the shared classifier, so the offline wall-footprint filter and runtime wall-art resolver agree.
-`tools/generate_ffa_world_terrain.py` expands this to the complete map `$00` derivation pass. It
-labels all 15 connected horizontal components around 5,358 FFA cliff/vine cells, measures 22
-directed facade-depth candidates (15 shortest-path edges), and expands elevated metatiles onto the same 1/4-cell voxel grid.
-Its output lives at
+`tools/generate_ffa_world_terrain.py` measures the complete source picture but not the complete
+height field. It labels 15 horizontal components around 5,358 FFA cliff/vine cells and measures 22
+directed facade-depth candidates; ramps, gates, and passages reconnect most terraces to the base, so
+only 155 elevated cap cells remain. Their principled unprojection is
+`world_z = source_z + level`, but the sparse full-world render falsified this flood-fill as the
+primary world generator.
+
+The selected full-world match is the private output of `tools/generate_world_terrain.py --scope
+full`: all 272 AoM/Vita M0000 collision cells are decoded, normalized at 30 units per FFA cell with
+identity X/Z origin, and clipped from 16×17 to FFA's 16×16 footprint. Its text output lives at
 `data/generated/terrain/00-map.terrain`, is gitignored, and is the map-topology source when present;
-complete eight-row room files replace inferred cells there, while other committed room files overlay
-exact facade and climb semantics. The runtime never opens an AoM asset or parser. The retained
-`generate_world_terrain.py` importer and `render_aom_connected_map.py` viewer make AoM/Vita an
-offline differential comparison only. See `docs/terrain-generation.md` for commands and denominators.
+complete eight-row room files replace collision there, while other committed room files overlay
+exact facade and climb semantics. The runtime never opens an AoM asset or parser. The neutral
+`tools/compare_world_geometry.py` comparison renders both full worlds with one orthographic View;
+the local SMDL viewer decodes every map mesh before spatial clipping because filenames do not own
+world bounds. See `docs/terrain-generation.md` for commands and denominators.
 
 `offset-x`/`offset-z` moves an explicitly named model rather than inferring support from neighbours.
 `prop x,y $NN model ...` is the deliberate same-cell overlay: the ordinary cell placement owns the
