@@ -338,6 +338,9 @@ python3 tools/vox/weave.py --check data/diorama/voxels/src/*.vxt
 # the whole world as one picture, from the ROM, on the CPU — no GPU, no save state
 python3 tools/extract/contact_sheet.py --out scratch/screenshots/sheet.png --cols 6
 python3 tools/extract/contact_sheet.py --pick uniform --out scratch/screenshots/sheet-u.png
+# one connected 3x3 neighborhood centered on map $00 room (7,4)
+python3 tools/extract/contact_sheet.py --map 00 --center 7,4 --radius 1 \
+    --out scratch/screenshots/map-00-07-04.png
 
 # one room, decoded and drawn from the ROM in DX colour (both encodings).
 #   --map is HEX in EVERY tool now (ffa_rom.map_arg). It used to be int(s,0) in three of them and

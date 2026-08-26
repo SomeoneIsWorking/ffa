@@ -90,6 +90,7 @@ def main() -> int:
     run([clang_format, "--dry-run", "--Werror", *sources])
     run([sys.executable, "tools/check_structure.py"])
     run([sys.executable, "tools/extract/tile_look.py", "--selftest"])
+    run([sys.executable, "tools/extract/contact_sheet.py", "--selftest"])
     run([sys.executable, "tools/extract/world_census.py", "--selftest"])
 
     configure_env = os.environ.copy()
