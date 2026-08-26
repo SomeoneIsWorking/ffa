@@ -39,8 +39,6 @@ FORMAT_PATHS = (
     "src/render/diorama.h",
     "src/world/diorama_mesh.cpp",
     "src/world/diorama_mesh.h",
-    "src/world/aom_world_mesh.cpp",
-    "src/world/aom_world_mesh.h",
     "src/world/metatile_shapes.cpp",
     "src/world/metatile_shapes.h",
     "src/world/room_scene_geometry.cpp",
@@ -49,6 +47,7 @@ FORMAT_PATHS = (
     "src/world/room_scenes.h",
     "src/world/terrain_layout.cpp",
     "src/world/terrain_layout.h",
+    "src/world/terrain_layout_runtime.cpp",
     "src/world/terrain_wall_geometry.cpp",
     "src/world/terrain_wall_geometry.h",
     "src/world/vox_model.h",
@@ -104,7 +103,6 @@ def main() -> int:
     run([sys.executable, "tools/geometry_preview.py", "--selftest"])
     run([sys.executable, "tools/render_aom_connected_map.py", "--selftest"])
     run([sys.executable, "tools/compare_world_geometry.py", "--selftest"])
-    run([sys.executable, "tools/generate_aom_world_mesh.py", "--selftest"])
 
     configure_env = os.environ.copy()
     configure_env["CXX"] = clangxx

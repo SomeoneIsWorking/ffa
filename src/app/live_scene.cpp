@@ -82,7 +82,7 @@ LiveScene build_live_scene(const gb::Machine& machine, const game::Snapshot& sna
                            std::span<const std::uint8_t> dx_image, NativeActorState& actor_state,
                            const NativeObjAtlas& obj_atlas, NativeObjPaletteState& obj_palette,
                            const render::Look& look, bool hide_player, bool dx_colours,
-                           LiveGeometryCache* geometry_cache, const world::AomWorldMeshLibrary* aom_world) {
+                           LiveGeometryCache* geometry_cache) {
     LiveScene scene;
     scene.room = snap.room;
 
@@ -187,17 +187,6 @@ LiveScene build_live_scene(const gb::Machine& machine, const game::Snapshot& sna
     scene.rig = make_live_rig_input(scene.sprites, snap.player_entity().facing(), origin_x + world::kRoomW * 0.5f,
                                     origin_z + world::kRoomH * 0.5f, in_world ? snap.room.map : -1);
     if (scene.mesh) frame_room_geometry(scene.rig, *scene.mesh, origin_x, origin_z);
-    const auto private_visual =
-        aom_world != nullptr ? aom_world->find(snap.room.map, snap.room.x, snap.room.y) : nullptr;
-    scene.uses_private_aom_world = private_visual != nullptr;
-    if (scene.uses_private_aom_world) {
-        const float sample_x = scene.rig.have_player ? scene.rig.player_x : scene.rig.room_center_x;
-        const float sample_z = scene.rig.have_player ? scene.rig.player_z : scene.rig.room_center_z;
-        if (const auto height = aom_world->height_at(snap.room.map, snap.room.x, snap.room.y, sample_x, sample_z)) {
-            if (scene.rig.have_player) scene.rig.player_y = *height;
-            else scene.rig.room_center_y = *height;
-        }
-    }
 
     if (!scene.geometry_changed) return scene;
     if (!in_world) {
@@ -212,15 +201,13 @@ LiveScene build_live_scene(const gb::Machine& machine, const game::Snapshot& sna
     if (scene.world.empty()) {
         lucent::error("render", "connected world build failed: {}", world_error);
         scene.mesh.reset();
-    } else if (private_visual) {
-        scene.world = {{.mesh = private_visual}};
     }
     return scene;
 }
 
 LiveScene build_rom_scene(const world::RomData& world_rom, std::span<const std::uint8_t> dx_image, int map, int room_x,
                           int room_y, const world::RoomSceneLibrary& rooms, const world::VoxLibrary& models,
-                          const render::Look& look, std::string& error, const world::AomWorldMeshLibrary* aom_world) {
+                          const render::Look& look, std::string& error) {
     LiveScene scene;
     RomRoomScene decoded = build_rom_room_scene(world_rom, dx_image, map, room_x, room_y, rooms, models, look, error);
     scene.mesh           = std::move(decoded.mesh);
@@ -239,16 +226,6 @@ LiveScene build_rom_scene(const world::RomData& world_rom, std::span<const std::
         scene.world = build_connected_world(world_rom, dx_image, rooms, models, look, map, room_x, room_y, scene.mesh,
                                             scene.tile_atlas, scene.palette_rgb, error);
         if (scene.world.empty()) scene.mesh.reset();
-        if (scene.mesh && aom_world != nullptr) {
-            if (const auto private_visual = aom_world->find(map, room_x, room_y)) {
-                scene.world                  = {{.mesh = private_visual}};
-                scene.uses_private_aom_world = true;
-                if (const auto height =
-                        aom_world->height_at(map, room_x, room_y, scene.rig.room_center_x, scene.rig.room_center_z)) {
-                    scene.rig.room_center_y = *height;
-                }
-            }
-        }
     }
     lucent::info("render", "room built from the ROM: map ${:02x} ({},{}), {}", map, room_x, room_y,
                  decoded.dx_colour ? "DX colour from bank $10/$12" : "DMG shades (no DX image)");
@@ -257,11 +234,9 @@ LiveScene build_rom_scene(const world::RomData& world_rom, std::span<const std::
 
 void apply_live_scene(render::Diorama& renderer, const LiveScene& scene) {
     if (scene.geometry_changed) renderer.set_world(scene.world);
-    if (!scene.uses_private_aom_world) {
-        renderer.update_world_chunk_visuals(static_cast<float>(scene.room.x * world::kRoomW),
-                                            static_cast<float>(scene.room.y * world::kRoomH), scene.tile_atlas,
-                                            scene.palette_rgb);
-    }
+    renderer.update_world_chunk_visuals(static_cast<float>(scene.room.x * world::kRoomW),
+                                        static_cast<float>(scene.room.y * world::kRoomH), scene.tile_atlas,
+                                        scene.palette_rgb);
     renderer.set_sprites(scene.sprites, scene.atlas, scene.atlas_revision, scene.obj_palette_rgb);
 }
 

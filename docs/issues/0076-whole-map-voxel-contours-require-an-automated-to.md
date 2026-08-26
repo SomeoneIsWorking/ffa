@@ -23,4 +23,10 @@ FFA also admits a separate derivation: relative elevation can be accumulated by 
 Report archive entries scanned/matched, rooms decoded, triangles examined/accepted, levels emitted, occupied voxel cells, supports emitted, and all 16x16 FFA rooms covered. A selftest must show both accepted and rejected collision triangles.
 
 ### Resolution (2026-08-24)
-Implemented an offline whole-map generator and split runtime topology from committed room overlays. The generator decodes 256/256 AoM M0000 collision rooms, samples floors/ramps to 1/4-cell voxels, gates them against decoded FFA cliff/vine evidence, rejects AoM-only geometry, preserves five exact named supports, and writes only gitignored data/generated/terrain/00-map.terrain. The C++ loader validates 218 generated room views and falls back to committed topology when absent; closure art resolves the named or nearest local FFA cliff/vine tile. Nine no-evidence rooms were rendered headlessly with zero closure/texture errors. C022 and C078 were falsified and replaced by C084/C085.
+Implemented the whole-map instrument from FFA itself. The default launcher decodes 256/256 connected
+map-$00 rooms, solves 15/15 relative contour components, and writes only the provenance-specific
+gitignored `data/generated/ffa-terrain/00-map.terrain`. It retains eight stable committed supports,
+adds 14 losslessly packed caps, and carries 230 original FFA facade cells in 90 room-local strips.
+Generated caps use `closure=facades`; the C++ loader rejects overlapping strip ownership and loads 19
+derived terrain chunks plus committed exact overlays. AoM/Vita output is diagnostic-only under
+`scratch/` and cannot target the FFA runtime root. C097 records the current contract and denominator.

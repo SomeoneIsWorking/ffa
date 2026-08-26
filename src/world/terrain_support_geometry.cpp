@@ -305,6 +305,7 @@ TerrainSupportSkirtStats append_terrain_support_skirts(std::vector<Vertex>& vert
     }
     const std::size_t first_vertex = vertices.size();
     for (const TerrainSupport& support : layout.supports()) {
+        if (!support.close_unfacaded_edges) continue;
         const auto exact_art = std::ranges::find(room_tiles, static_cast<std::uint8_t>(support.wall_metatile));
         const std::optional<std::size_t> art_cell = local_cliff_art_cell(layout, support, room_tiles);
         if (!art_cell) {

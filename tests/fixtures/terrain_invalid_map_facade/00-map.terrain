@@ -1,0 +1,3 @@
+support generated level=2 wall=$51 projection=source closure=facades  0 0  0 1  2 1  2 0
+room-facade 0 0  0 1 2 1  0 2 2 2  0 2 floor=$00
+room-facade 0 0  1 1 1 1  1 2 2 2  0 2 floor=$00

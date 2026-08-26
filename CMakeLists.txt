@@ -112,7 +112,6 @@ add_custom_target(shaders DEPENDS ${SHADER_HEADERS})
 # ── world + render: the diorama ────────────────────────────────────────────────────────────────
 add_library(ffa_world STATIC
     src/world/actor_terrain.cpp
-    src/world/aom_world_mesh.cpp
     src/world/vox_model.cpp
     src/world/rom_data.cpp
     src/world/collision.cpp
@@ -124,6 +123,7 @@ add_library(ffa_world STATIC
     src/world/room_patterns.cpp
     src/world/terrain_facade_geometry.cpp
     src/world/terrain_layout.cpp
+    src/world/terrain_layout_runtime.cpp
     src/world/terrain_map_topology.cpp
     src/world/terrain_polygon.cpp
     src/world/terrain_support_geometry.cpp
@@ -274,11 +274,11 @@ add_test(NAME tidy_room_patterns
 add_test(NAME tidy_terrain_layout
          COMMAND ${CLANG_TIDY_EXE} -p ${CMAKE_BINARY_DIR}
                  ${CMAKE_CURRENT_SOURCE_DIR}/src/world/actor_terrain.cpp
-                 ${CMAKE_CURRENT_SOURCE_DIR}/src/world/aom_world_mesh.cpp
                  ${CMAKE_CURRENT_SOURCE_DIR}/src/world/diorama_mesh.cpp
                  ${CMAKE_CURRENT_SOURCE_DIR}/src/world/room_scene_geometry.cpp
                  ${CMAKE_CURRENT_SOURCE_DIR}/src/world/terrain_facade_geometry.cpp
                  ${CMAKE_CURRENT_SOURCE_DIR}/src/world/terrain_layout.cpp
+                 ${CMAKE_CURRENT_SOURCE_DIR}/src/world/terrain_layout_runtime.cpp
                  ${CMAKE_CURRENT_SOURCE_DIR}/src/world/terrain_map_topology.cpp
                  ${CMAKE_CURRENT_SOURCE_DIR}/src/world/terrain_polygon.cpp
                  ${CMAKE_CURRENT_SOURCE_DIR}/src/world/terrain_support_geometry.cpp
@@ -350,7 +350,6 @@ set(FORMATTED_SOURCES
     src/render/shadow_map.cpp src/render/shadow_map.h
     src/render/sprite_gpu_cache.cpp src/render/sprite_gpu_cache.h
     src/render/terrain_texture_upload.cpp src/render/terrain_texture_upload.h
-    src/world/aom_world_mesh.cpp src/world/aom_world_mesh.h
     src/world/diorama_mesh.cpp src/world/diorama_mesh.h
     src/world/metatile_shapes.cpp src/world/metatile_shapes.h
     src/world/room_patterns.cpp src/world/room_patterns.h
@@ -359,6 +358,7 @@ set(FORMATTED_SOURCES
     src/world/room_scenes.cpp src/world/room_scenes.h
     src/world/terrain_facade_geometry.cpp src/world/terrain_facade_geometry.h
     src/world/terrain_layout.cpp src/world/terrain_layout.h
+    src/world/terrain_layout_runtime.cpp
     src/world/terrain_map_topology.cpp src/world/terrain_map_topology.h
     src/world/terrain_polygon.cpp src/world/terrain_polygon.h
     src/world/terrain_support_geometry.cpp src/world/terrain_support_geometry.h

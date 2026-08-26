@@ -3,18 +3,15 @@
 
 #include <algorithm>
 #include <array>
-#include <bit>
 #include <cmath>
 #include <cstdint>
 #include <format>
-#include <limits>
 #include <print>
 #include <set>
 #include <string>
 #include <utility>
 #include <vector>
 
-#include "world/aom_world_mesh.h"
 #include "world/collision.h"
 #include "world/diorama_mesh.h"
 #include "world/rom_data.h"
@@ -30,33 +27,6 @@ void check(bool cond, std::string_view what) {
     }
 }
 
-void append_u32(std::vector<std::uint8_t>& bytes, std::uint32_t value) {
-    for (int shift = 0; shift < 32; shift += 8) bytes.push_back(static_cast<std::uint8_t>(value >> shift));
-}
-
-void append_f32(std::vector<std::uint8_t>& bytes, float value) {
-    append_u32(bytes, std::bit_cast<std::uint32_t>(value));
-}
-
-std::vector<std::uint8_t> aom_mesh_fixture() {
-    std::vector<std::uint8_t> bytes(ffa::world::kAomWorldMeshMagic.begin(), ffa::world::kAomWorldMeshMagic.end());
-    append_u32(bytes, 3);
-    append_u32(bytes, 7);
-    append_u32(bytes, 4);
-    append_u32(bytes, 3);
-    const std::array<ffa::world::ModelVertex, 3> vertices{{
-        {0.0f, 1.0f, 2.0f, 0.0f, 1.0f, 0.0f, 0.2f, 0.3f, 0.4f, 1.0f},
-        {1.0f, 1.0f, 2.0f, 0.0f, 1.0f, 0.0f, 0.2f, 0.3f, 0.4f, 1.0f},
-        {0.0f, 1.0f, 3.0f, 0.0f, 1.0f, 0.0f, 0.2f, 0.3f, 0.4f, 1.0f},
-    }};
-    for (const auto& vertex : vertices) {
-        for (const float field : std::array{vertex.x, vertex.y, vertex.z, vertex.nx, vertex.ny, vertex.nz, vertex.r,
-                                            vertex.g, vertex.b, vertex.shade}) {
-            append_f32(bytes, field);
-        }
-    }
-    return bytes;
-}
 } // namespace
 
 int main() {
@@ -67,31 +37,6 @@ int main() {
     check(!rom.load({}, err), "an empty image is rejected");
     check(!rom.loaded(), "a failed load leaves the object unusable");
     check(rom.metatiles(0).empty(), "metatiles() is empty when nothing loaded");
-
-    // The private AoM cache is a bounded triangle stream, not an opaque blob passed to the GPU.
-    // Exercise the production decoder on both answers so malformed or poisoned cache files cannot
-    // silently replace the grounded fallback geometry.
-    {
-        auto bytes = aom_mesh_fixture();
-        ffa::world::RoomMesh mesh;
-        check(ffa::world::decode_aom_world_mesh(bytes, 3, 7, 4, mesh, err) && mesh.model_vertices.size() == 3,
-              "a finite private AoM triangle stream decodes through the runtime loader");
-        const auto height = ffa::world::sample_aom_world_height(mesh, 0.2f, 2.2f);
-        check(height && std::abs(*height - 1.0f) < 0.0001f && !ffa::world::sample_aom_world_height(mesh, 2.0f, 2.0f),
-              "the runtime camera samples the SMDL surface and refuses a point outside it");
-        check(!ffa::world::decode_aom_world_mesh(bytes, 3, 7, 5, mesh, err),
-              "a private AoM room stream cannot be installed under a different room identity");
-        bytes[20] = 4;
-        check(!ffa::world::decode_aom_world_mesh(bytes, 3, 7, 4, mesh, err),
-              "a private AoM vertex count that is not a triangle stream is rejected");
-        bytes                   = aom_mesh_fixture();
-        const std::uint32_t nan = std::bit_cast<std::uint32_t>(std::numeric_limits<float>::quiet_NaN());
-        for (std::size_t byte = 0; byte < sizeof(nan); ++byte) {
-            bytes[24 + byte] = static_cast<std::uint8_t>(nan >> (byte * 8));
-        }
-        check(!ffa::world::decode_aom_world_mesh(bytes, 3, 7, 4, mesh, err) && mesh.model_vertices.empty(),
-              "a non-finite private AoM vertex is rejected and leaves no partial geometry");
-    }
 
     // With NO authored placements every cell lies FLAT and is reported as unauthored. Flat is the
     // only fallback that invents nothing; a room that silently guessed things into standing would

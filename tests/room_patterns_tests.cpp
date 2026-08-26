@@ -9,6 +9,7 @@
 #include "world/actor_terrain.h"
 #include "world/diorama_mesh.h"
 #include "world/room_patterns.h"
+#include "world/terrain_facade_geometry.h"
 #include "world/terrain_layout.h"
 #include "world/terrain_support_geometry.h"
 #include "world/terrain_wall_geometry.h"
@@ -328,6 +329,28 @@ int main() {
         const TerrainLayout* split = split_sources.find(0, 0, 0);
         check(split != nullptr && split->support("generated") != nullptr && split->cell_level(0, 0) == 2.0f,
               "a generated map support and committed room elevation coexist in one terrain view");
+
+        TerrainLayoutLibrary generated_facades;
+        std::string generated_facade_error;
+        check(generated_facades.load("tests/fixtures/terrain_map_facades", generated_facade_error),
+              std::format("map-derived FFA facade strips load with their support caps: {}", generated_facade_error));
+        const TerrainLayout* generated = generated_facades.find(0, 0, 0);
+        if (generated != nullptr) {
+            std::vector<CellArt> generated_art(kRoomW * kRoomH);
+            std::vector<Vertex> generated_vertices;
+            const TerrainFacadeGeometryStats generated_stats =
+                append_terrain_facades(generated_vertices, *generated, generated_art, 0.94f);
+            const TerrainSupport* generated_support = generated->support("generated");
+            check(generated_support && !generated_support->close_unfacaded_edges && generated_stats.facades == 1 &&
+                      generated_stats.segments == 1 && generated_stats.source_cells == 2,
+                  "generated FFA strips own two source cells and suppress unpainted box closure");
+        }
+
+        TerrainLayoutLibrary invalid_map_facade;
+        std::string invalid_map_facade_error;
+        check(!invalid_map_facade.load("tests/fixtures/terrain_invalid_map_facade", invalid_map_facade_error) &&
+                  invalid_map_facade_error.contains("overlap"),
+              "map terrain rejects generated facade strips that assign one FFA source cell twice");
     }
 
     // ── 7. Long cliffs retain their authored multi-level topology and climb projection ──────────
@@ -349,6 +372,22 @@ int main() {
                       islands->support_height_at(2.5f, 5.5f) == 4.0f &&
                       islands->support_height_at(7.0f, 4.5f) == 5.0f && !islands->support_height_at(5.0f, 4.5f),
                   "room (7,4) keeps exactly 20 cells of disconnected authored platform area");
+            check(islands->backdrop() && islands->backdrop()->z == 7.0f && islands->backdrop()->bottom == -1.0f &&
+                      islands->backdrop()->top == 7.0f &&
+                      std::ranges::none_of(islands->supports(), &TerrainSupport::close_unfacaded_edges),
+                  "room (7,4) owns one source-projected cliff backdrop and refuses generic pillar closure");
+
+            const std::array<std::uint8_t, kRoomW * kRoomH> island_tiles = {} /* taken out of the history: it was the ROM's */;
+            std::vector<CellArt> island_art(kRoomW * kRoomH);
+            std::vector<Vertex> island_vertices;
+            const TerrainFacadeGeometryStats backdrop_stats =
+                append_terrain_facades(island_vertices, *islands, island_art, 0.94f);
+            const TerrainSupportSkirtStats island_skirts =
+                append_terrain_support_skirts(island_vertices, *islands, island_tiles, island_art, 0.94f);
+            check(backdrop_stats.backdrops == 1 && backdrop_stats.backdrop_cells == 50 && backdrop_stats.facades == 3 &&
+                      backdrop_stats.segments == 60 && backdrop_stats.source_cells == 10 && island_skirts.edges == 0 &&
+                      island_skirts.vertices == 0,
+                  "the FFA cliff picture becomes 50 backdrop cells plus three short ledge lips, never support towers");
         }
         if (terrain != nullptr) {
             check(terrain->cell_level(0, 0) == 4.0f && terrain->cell_level(7, 2) == 3.0f &&
@@ -363,8 +402,9 @@ int main() {
             const TerrainSupport* lower_east = terrain->support("lower-east");
             check(terrain->supports().size() == 4 && upper_west && upper_east && lower_east &&
                       std::abs(upper_west->area() - 8.0f) < 0.001f && std::abs(upper_east->area() - 6.0f) < 0.001f &&
-                      std::abs(lower_east->area() - 13.0f) < 0.001f,
-                  "the elevated AoM supports retain their exact closed plan-view areas");
+                      std::abs(lower_east->area() - 13.0f) < 0.001f &&
+                      std::ranges::none_of(terrain->supports(), &TerrainSupport::close_unfacaded_edges),
+                  "the authored FFA supports retain their exact plan-view areas without becoming visual towers");
             check(upper_west && terrain_support_owns_cell(*upper_west, 0, 0) &&
                       !terrain_support_owns_cell(*upper_west, 9, 7),
                   "support replacement applies only to cells with positive polygon overlap");
@@ -428,22 +468,17 @@ int main() {
                       authored.terrain_support_vertices == authored.terrain_support_triangles * 3 &&
                       std::abs(authored.terrain_support_projected_area - 29.0f) < 0.001f,
                   "rendered caps tessellate the same four supports without gaining bounding-box area");
-            check(authored.terrain_support_skirt_edges == 11 && authored.terrain_support_skirt_vertices == 1116,
-                  std::format("every true contour end closes with wall quads while room-seam continuations remain "
-                              "open ({} edges, {} vertices)",
+            check(authored.terrain_support_skirt_edges == 0 && authored.terrain_support_skirt_vertices == 0,
+                  std::format("authored FFA facade strips own the room walls without generic closure "
+                              "({} edges, {} vertices)",
                               authored.terrain_support_skirt_edges, authored.terrain_support_skirt_vertices));
             std::vector<Vertex> skirt_vertices;
             const TerrainSupportSkirtStats skirt_stats =
                 append_terrain_support_skirts(skirt_vertices, *terrain, tiles, art, 0.94f);
-            const auto level_three_world = std::ranges::any_of(
-                skirt_vertices, [](const Vertex& vertex) { return vertex.y == 3.0f && vertex.z >= 5.0f; });
-            const auto level_one_world = std::ranges::any_of(
-                skirt_vertices, [](const Vertex& vertex) { return vertex.y == 1.0f && vertex.z >= 7.0f; });
-            check(skirt_stats.edges == 11 && skirt_stats.vertices == 1116 && skirt_stats.missing_wall_art == 0 &&
-                      level_three_world && level_one_world,
-                  std::format("closure walls use projected world planes and suppress two source-overlap edges "
-                              "({} edges, {} vertices, level-3={}, level-1={})",
-                              skirt_stats.edges, skirt_stats.vertices, level_three_world, level_one_world));
+            check(skirt_stats.edges == 0 && skirt_stats.vertices == 0 && skirt_stats.missing_wall_art == 0,
+                  std::format("room-level facade ownership suppresses every unpainted collision edge "
+                              "({} edges, {} vertices)",
+                              skirt_stats.edges, skirt_stats.vertices));
 
             check(authored.terrain_facades == 5 && authored.terrain_facade_segments == 14 &&
                       authored.terrain_facade_source_cells == 39 && authored.terrain_facade_vertices == 936,
@@ -482,8 +517,9 @@ int main() {
                 const TerrainSupport* northwest = contour_room->support("northwest-contour");
                 const TerrainSupport* southeast = contour_room->support("southeast");
                 check(northwest && southeast && std::abs(northwest->area() - 5.5f) < 0.001f &&
-                          std::abs(southeast->area() - 2.0f) < 0.001f && contour_room->climbs().empty(),
-                      "room (7,6) retains both exact level-one collision loops without inventing a climb");
+                          std::abs(southeast->area() - 2.0f) < 0.001f && contour_room->climbs().empty() &&
+                          !northwest->close_unfacaded_edges && !southeast->close_unfacaded_edges,
+                      "room (7,6) retains both exact level-one collision loops without inventing walls or a climb");
                 check(contour_room->support_height_at(1.1f, 2.75f) == 1.0f &&
                           !contour_room->support_height_at(1.5f, 2.75f) &&
                           contour_room->support_height_at(9.5f, 1.0f) == 1.0f,
@@ -499,9 +535,8 @@ int main() {
                           contour_mesh.terrain_facades == 3 && contour_mesh.terrain_facade_segments == 4 &&
                           contour_mesh.terrain_diagonal_facade_segments == 1,
                       "room (7,6) cap and facade geometry consume the same two closed contours");
-                check(contour_mesh.terrain_support_skirt_edges == 3 &&
-                          contour_mesh.terrain_support_skirt_vertices == 72,
-                      "the contour's true north and south ends close with walls without closing either room seam");
+                check(contour_mesh.terrain_support_skirt_edges == 0 && contour_mesh.terrain_support_skirt_vertices == 0,
+                      "the room's three source strips own its walls without generic north/south closures");
             }
 
             if (east_room != nullptr && southeast_room != nullptr && west_room != nullptr && contour_room != nullptr) {
@@ -514,8 +549,9 @@ int main() {
                 const TerrainSupport* south_northwest  = contour_room->support("northwest-contour");
                 check(lower_east && east_lower && lower_east->edge_is_open(4) && east_lower->edge_is_open(12) &&
                           lower_east->outline[4].x == 10.0f && east_lower->outline[12].x == 0.0f &&
+                          !lower_east->close_unfacaded_edges && east_lower->close_unfacaded_edges &&
                           std::abs(lower_east->area() + east_lower->area() - 29.0f) < 0.001f,
-                      "the level-three cliff is one area-preserving contour across rooms (7,5) and (8,5)");
+                      "the level-three contour conserves area while only its FFA-authored room suppresses skirts");
                 check(room75_southeast && east_southeast && south_southeast && far_southeast &&
                           room75_southeast->edge_is_open(0) && room75_southeast->edge_is_open(4) &&
                           std::abs(room75_southeast->area() + east_southeast->area() + south_southeast->area() +

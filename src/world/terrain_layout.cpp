@@ -5,6 +5,7 @@
 #include <cmath>
 #include <fstream>
 #include <numeric>
+#include <set>
 #include <span>
 #include <sstream>
 #include <string_view>
@@ -26,6 +27,10 @@ class TerrainLayoutParserAccess {
     static void add_facade(TerrainLayout& layout, TerrainFacade facade) { layout.add_facade(std::move(facade)); }
     static void add_climb(TerrainLayout& layout, TerrainClimb climb) { layout.add_climb(climb); }
     static void add_support(TerrainLayout& layout, TerrainSupport support) { layout.add_support(std::move(support)); }
+    static void set_backdrop(TerrainLayout& layout, TerrainBackdrop backdrop) { layout.set_backdrop(backdrop); }
+    static bool set_support_closure(TerrainLayout& layout, std::string_view name, bool close_unfacaded_edges) {
+        return layout.set_support_closure(name, close_unfacaded_edges);
+    }
     static void set_complete_levels(TerrainLayout& layout) { layout.owns_all_cell_levels_ = true; }
 };
 
@@ -150,19 +155,29 @@ bool parse_support(std::istringstream& fields, TerrainLayout& out, const fs::pat
     }
     std::vector<std::string> coordinates;
     for (std::string coordinate; fields >> coordinate;) coordinates.push_back(std::move(coordinate));
-    if (!coordinates.empty() && coordinates.front().starts_with("projection=")) {
-        const std::string_view projection = std::string_view(coordinates.front()).substr(11);
-        if (projection == "source") {
-            support.source_projected = true;
-        } else if (projection != "world") {
-            error = path.string() + ':' + std::to_string(line) + ": support projection must be source or world";
+    while (!coordinates.empty() && coordinates.front().contains('=')) {
+        const std::string_view option = coordinates.front();
+        if (option.starts_with("projection=")) {
+            const std::string_view projection = option.substr(11);
+            if (projection == "source") {
+                support.source_projected = true;
+            } else if (projection != "world") {
+                error = path.string() + ':' + std::to_string(line) + ": support projection must be source or world";
+                return false;
+            }
+        } else if (option == "closure=facades") {
+            support.close_unfacaded_edges = false;
+        } else if (option != "closure=skirts") {
+            error =
+                path.string() + ':' + std::to_string(line) + ": unknown support option '" + std::string(option) + "'";
             return false;
         }
         coordinates.erase(coordinates.begin());
     }
     if (coordinates.size() < 6 || coordinates.size() % 2 != 0) {
         error = path.string() + ':' + std::to_string(line) +
-                ": support needs optional projection=source|world then at least three x/z pairs";
+                ": support needs optional projection=source|world and closure=skirts|facades then at least three "
+                "x/z pairs";
         return false;
     }
     support.outline.resize(coordinates.size() / 2);
@@ -179,6 +194,51 @@ bool parse_support(std::istringstream& fields, TerrainLayout& out, const fs::pat
     }
     if (!validate_support(support, path, line, room_bounded, error)) return false;
     TerrainLayoutParserAccess::add_support(out, std::move(support));
+    return true;
+}
+
+bool parse_backdrop(std::istringstream& fields, TerrainLayout& out, const fs::path& path, int line,
+                    std::string& error) {
+    TerrainBackdrop backdrop;
+    std::string z;
+    std::string bottom;
+    std::string top;
+    std::string extra;
+    if (!(fields >> z >> bottom >> top) || (fields >> extra) || !z.starts_with("z=") ||
+        !bottom.starts_with("bottom=") || !top.starts_with("top=") ||
+        !parse_float(std::string_view(z).substr(2), backdrop.z) ||
+        !parse_float(std::string_view(bottom).substr(7), backdrop.bottom) ||
+        !parse_float(std::string_view(top).substr(4), backdrop.top) || backdrop.top <= backdrop.bottom) {
+        error = path.string() + ':' + std::to_string(line) + ": backdrop needs z=N bottom=N top=N";
+        return false;
+    }
+    if (out.backdrop()) {
+        error = path.string() + ':' + std::to_string(line) + ": only one backdrop may own a room";
+        return false;
+    }
+    TerrainLayoutParserAccess::set_backdrop(out, backdrop);
+    return true;
+}
+
+bool parse_support_closure(std::istringstream& fields, TerrainLayout& out, std::set<std::string>& overridden,
+                           const fs::path& path, int line, std::string& error) {
+    std::string name;
+    std::string mode;
+    std::string extra;
+    if (!(fields >> name >> mode) || (fields >> extra) || (mode != "skirts" && mode != "facades")) {
+        error =
+            path.string() + ':' + std::to_string(line) + ": support-closure needs a support name and skirts or facades";
+        return false;
+    }
+    if (!overridden.insert(name).second) {
+        error = path.string() + ':' + std::to_string(line) + ": duplicate support-closure for '" + name + "'";
+        return false;
+    }
+    if (!TerrainLayoutParserAccess::set_support_closure(out, name, mode == "skirts")) {
+        error =
+            path.string() + ':' + std::to_string(line) + ": support-closure names undeclared support '" + name + "'";
+        return false;
+    }
     return true;
 }
 
@@ -432,6 +492,7 @@ bool load_layout(const fs::path& path, const std::array<int, 3>& key, TerrainLay
     out.room_y = key[2];
     out.path   = path;
     std::array<bool, kRoomH> rows{};
+    std::set<std::string> overridden_closures;
     std::string line_text;
     int line = 0;
     while (std::getline(input, line_text)) {
@@ -442,6 +503,10 @@ bool load_layout(const fs::path& path, const std::array<int, 3>& key, TerrainLay
         if (!(fields >> kind)) continue;
         if (kind == "level-row") {
             if (!parse_level_row(fields, out, rows, path, line, error)) return false;
+        } else if (kind == "backdrop") {
+            if (!parse_backdrop(fields, out, path, line, error)) return false;
+        } else if (kind == "support-closure") {
+            if (!parse_support_closure(fields, out, overridden_closures, path, line, error)) return false;
         } else if (kind == "support") {
             error = path.string() + ':' + std::to_string(line) +
                     ": room files cannot own support topology; put map-space supports in MM-map.terrain";
@@ -471,8 +536,22 @@ bool load_layout(const fs::path& path, const std::array<int, 3>& key, TerrainLay
     return true;
 }
 
-bool load_map_supports(const fs::path& path, std::vector<TerrainSupport>& supports, std::vector<TerrainClimb>& climbs,
+using RoomFacadeLayouts = std::map<std::array<int, 2>, TerrainLayout>;
+
+bool parse_room_facade(std::istringstream& fields, RoomFacadeLayouts& rooms, const fs::path& path, int line,
                        std::string& error) {
+    int room_x = -1;
+    int room_y = -1;
+    if (!(fields >> room_x >> room_y) || room_x < 0 || room_y < 0) {
+        error = path.string() + ':' + std::to_string(line) +
+                ": room-facade needs non-negative room X/Y before the facade fields";
+        return false;
+    }
+    return parse_facade(fields, rooms[{room_x, room_y}], path, line, error);
+}
+
+bool load_map_supports(const fs::path& path, std::vector<TerrainSupport>& supports, std::vector<TerrainClimb>& climbs,
+                       RoomFacadeLayouts& room_facades, std::string& error) {
     std::ifstream input(path);
     if (!input) {
         error = "cannot read map terrain " + path.string();
@@ -489,20 +568,22 @@ bool load_map_supports(const fs::path& path, std::vector<TerrainSupport>& suppor
         if (!(fields >> kind)) continue;
         if (kind == "support") {
             if (!parse_support(fields, parsed, path, line, false, error)) return false;
+        } else if (kind == "room-facade") {
+            if (!parse_room_facade(fields, room_facades, path, line, error)) return false;
         } else if (kind == "climb") {
             // Map-space climbs use map-global cell coordinates; add_views translates them into
             // every room view they touch.
             if (!parse_climb(fields, parsed, path, line, error)) return false;
         } else {
             error = path.string() + ':' + std::to_string(line) +
-                    ": map terrain accepts only map-space support and climb directives";
+                    ": map terrain accepts only map-space support, room-facade, and climb directives";
             return false;
         }
     }
     supports.assign(parsed.supports().begin(), parsed.supports().end());
     climbs.assign(parsed.climbs().begin(), parsed.climbs().end());
-    if (supports.empty() && climbs.empty()) {
-        error = path.string() + ": map terrain needs at least one support or climb";
+    if (supports.empty() && climbs.empty() && room_facades.empty()) {
+        error = path.string() + ": map terrain needs at least one support, room-facade, or climb";
         return false;
     }
     return true;
@@ -538,86 +619,6 @@ TerrainFacadePoint TerrainSupport::world_point(TerrainFacadePoint source) const 
 float TerrainSupport::area() const { return std::abs(terrain_polygon_signed_twice_area(outline)) * 0.5f; }
 
 bool TerrainSupport::edge_is_open(int edge) const { return std::ranges::binary_search(open_edges, edge); }
-
-std::optional<float> TerrainLayout::cell_level(int x, int y) const {
-    if (x < 0 || y < 0 || x >= kRoomW || y >= kRoomH) return std::nullopt;
-    return levels_[static_cast<std::size_t>(y * kRoomW + x)];
-}
-
-void TerrainLayout::set_cell_level(int x, int y, float level) {
-    levels_[static_cast<std::size_t>(y * kRoomW + x)] = level;
-}
-
-void TerrainLayout::add_facade(TerrainFacade facade) { facades_.push_back(std::move(facade)); }
-
-void TerrainLayout::add_climb(TerrainClimb climb) { climbs_.push_back(climb); }
-
-void TerrainLayout::add_support(TerrainSupport support) { supports_.push_back(std::move(support)); }
-
-const TerrainFacade* TerrainLayout::facade_at_source_cell(int x, int y) const {
-    const auto it =
-        std::ranges::find_if(facades_, [&](const TerrainFacade& facade) { return facade.owns_source_cell(x, y); });
-    return it == facades_.end() ? nullptr : &*it;
-}
-
-const TerrainSupport* TerrainLayout::support(std::string_view name) const {
-    const auto it =
-        std::ranges::find_if(supports_, [&](const TerrainSupport& candidate) { return candidate.name == name; });
-    return it == supports_.end() ? nullptr : &*it;
-}
-
-std::optional<float> TerrainLayout::support_height_at(float x, float z) const {
-    std::optional<float> height;
-    for (const TerrainSupport& candidate : supports_) {
-        if (!candidate.contains(x, z)) continue;
-        height = height ? std::max(*height, candidate.level) : candidate.level;
-    }
-    return height;
-}
-
-std::optional<TerrainPoint> TerrainLayout::project_support(float guest_x, float guest_z) const {
-    const TerrainSupport* highest = nullptr;
-    for (const TerrainSupport& candidate : supports_) {
-        if (!candidate.contains(guest_x, guest_z) || (highest != nullptr && candidate.level <= highest->level)) {
-            continue;
-        }
-        highest = &candidate;
-    }
-    if (highest == nullptr) return std::nullopt;
-    const TerrainFacadePoint world = highest->world_point({guest_x, guest_z});
-    return TerrainPoint{.x = world.x, .y = highest->level, .z = world.z, .climbing = false};
-}
-
-std::optional<TerrainPoint> TerrainLayout::project_climb(float guest_x, float guest_z) const {
-    const TerrainClimb* best = nullptr;
-    float best_distance2     = 0.0f;
-    float best_t             = 0.0f;
-    for (const TerrainClimb& climb : climbs_) {
-        const float dx      = climb.guest_x1 - climb.guest_x0;
-        const float dz      = climb.guest_z1 - climb.guest_z0;
-        const float length2 = dx * dx + dz * dz;
-        const float t       = ((guest_x - climb.guest_x0) * dx + (guest_z - climb.guest_z0) * dz) / length2;
-        if (t < 0.0f || t > 1.0f) continue;
-        const float nearest_x = climb.guest_x0 + dx * t;
-        const float nearest_z = climb.guest_z0 + dz * t;
-        const float offset_x  = guest_x - nearest_x;
-        const float offset_z  = guest_z - nearest_z;
-        const float distance2 = offset_x * offset_x + offset_z * offset_z;
-        if (distance2 > climb.half_width * climb.half_width || (best != nullptr && distance2 >= best_distance2)) {
-            continue;
-        }
-        best           = &climb;
-        best_distance2 = distance2;
-        best_t         = t;
-    }
-    if (best == nullptr) return std::nullopt;
-    return TerrainPoint{
-        .x        = best->world_x0 + (best->world_x1 - best->world_x0) * best_t,
-        .y        = best->bottom + (best->top - best->bottom) * best_t,
-        .z        = best->world_z0 + (best->world_z1 - best->world_z0) * best_t,
-        .climbing = true,
-    };
-}
 
 bool TerrainLayoutLibrary::load(const fs::path& directory, std::string& error) {
     return load(directory, directory, error);
@@ -658,9 +659,18 @@ bool TerrainLayoutLibrary::load(const fs::path& topology_directory, const fs::pa
         if (!parse_map_filename(path, map)) continue;
         std::vector<TerrainSupport> supports;
         std::vector<TerrainClimb> climbs;
-        if (!load_map_supports(path, supports, climbs, error) ||
+        RoomFacadeLayouts room_facades;
+        if (!load_map_supports(path, supports, climbs, room_facades, error) ||
             !TerrainMapTopology::add_views(loaded, map, supports, climbs, path, error)) {
             return false;
+        }
+        for (const auto& [room, facade_layout] : room_facades) {
+            TerrainLayout& view = loaded[{map, room[0], room[1]}];
+            view.map            = map;
+            view.room_x         = room[0];
+            view.room_y         = room[1];
+            view.path           = path;
+            for (const TerrainFacade& facade : facade_layout.facades()) view.add_facade(facade);
         }
     }
     for (const fs::path& path : overlay_paths) {
@@ -687,5 +697,4 @@ const TerrainLayout* TerrainLayoutLibrary::find(int map, int room_x, int room_y)
     const auto it = layouts_.find({map, room_x, room_y});
     return it == layouts_.end() ? nullptr : &it->second;
 }
-
 } // namespace ffa::world

@@ -29,8 +29,7 @@ fs::path find_asset_root(const fs::path& exe) {
 }
 
 fs::path find_terrain_topology(const fs::path& asset_root) {
-    if (const char* env = std::getenv("FFA_TERRAIN_DIR")) return env;
-    fs::path generated = asset_root.parent_path() / "generated" / "terrain";
+    fs::path generated = asset_root.parent_path() / "generated" / "ffa-terrain";
     std::error_code ec;
     if (fs::is_regular_file(generated / "00-map.terrain", ec)) return generated;
     return asset_root / "terrain";
@@ -52,8 +51,6 @@ bool SceneAssets::load(std::span<const std::uint8_t> rom_image, const fs::path& 
 
     std::string asset_err;
     if (!models.load(model_dir, required_model_names(), asset_err)) lucent::error("render", "{}", asset_err);
-    const fs::path aom_mesh_dir = asset_root.parent_path() / "generated" / "aom_mesh";
-    if (!aom_world.load(aom_mesh_dir, error)) return false;
     return true;
 }
 

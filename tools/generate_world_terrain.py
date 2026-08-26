@@ -316,7 +316,7 @@ def generate(aom_repo: pathlib.Path, archive: pathlib.Path, rom: pathlib.Path, s
 
     lines = [
         "# GENERATED PRIVATE CACHE — do not commit.",
-        f"# Source: user-supplied Adventures of Mana M0000 {geometry} geometry; runtime reads only this text.",
+        f"# Source: user-supplied Adventures of Mana M0000 {geometry} geometry; reference-only.",
         f"# Scope: {scope}; all AoM map cells are decoded before the canonical FFA crop is applied.",
         "# Coordinates: FFA source picture; runtime restores world_z=source_z+level.",
         "# Resolution: four terrain voxels per FFA metatile cell. Committed exact supports are seeded",
@@ -432,10 +432,12 @@ def main() -> int:
     if rom is None or not rom.is_file():
         parser.error("--rom or FFA_ROM must name the base FFA ROM; generated nothing")
     try:
-        runtime_output = PROJECT_ROOT / "data" / "generated" / "terrain" / "00-map.terrain"
-        if args.output.resolve() == runtime_output.resolve():
-            raise ValueError("sampled floors cannot be installed as visible runtime terrain; the runtime importer "
-                             "must preserve the SMDL triangle mesh instead of inventing support-box walls")
+        legacy_runtime_output = PROJECT_ROOT / "data" / "generated" / "terrain" / "00-map.terrain"
+        ffa_runtime_root = PROJECT_ROOT / "data" / "generated" / "ffa-terrain"
+        output = args.output.resolve()
+        if output == legacy_runtime_output.resolve() or output.is_relative_to(ffa_runtime_root.resolve()):
+            raise ValueError("Vita-derived floors are reference data and cannot be installed as product terrain; "
+                             "runtime geometry must derive only from FFA inputs")
         generate(aom_repo, archive, rom, args.seed, args.class_def, args.output, args.scope, args.geometry)
     except (OSError, ValueError, RuntimeError) as exc:
         print(f"error: {exc}; generated nothing", file=sys.stderr)

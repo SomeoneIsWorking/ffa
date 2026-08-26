@@ -123,6 +123,8 @@ struct RoomMesh {
     int model_requests                   = 0;
     int model_drawn                      = 0;
     int model_faces                      = 0;
+    int terrain_backdrops                = 0;
+    int terrain_backdrop_cells           = 0;
     int terrain_facades                  = 0;
     int terrain_facade_segments          = 0;
     int terrain_facade_source_cells      = 0;

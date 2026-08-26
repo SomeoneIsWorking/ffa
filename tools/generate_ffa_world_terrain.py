@@ -40,7 +40,75 @@ def contour_voxels(result) -> dict[int, set[tuple[int, int]]]:
     return occupied
 
 
-def write_generated(output: pathlib.Path, seed_lines: list[str], supports: list[str]) -> None:
+def facade_runs(result, grid: list[list[int]], wall_metatiles: set[int]) \
+        -> list[tuple[int, int, int, int]]:
+    """Return non-overlapping south-facing source strips as x/z0/z1/top-level records.
+
+    Diagonal neighbors are useful for connecting the height graph around corner tiles, but a
+    rendered source column belongs to the horizontal cell directly north of it. Restricting visual
+    ownership to that direct edge makes every emitted Game Boy cell unique.
+    """
+    runs = []
+    for high, component in enumerate(result.components):
+        if high == result.base_component:
+            continue
+        seeds = {
+            (x, z + 1)
+            for x, z in component
+            if z + 1 < len(grid) and grid[z + 1][x] in wall_metatiles
+        }
+        for x, start_z in sorted(seeds):
+            end_z = start_z
+            while end_z < len(grid) and grid[end_z][x] in wall_metatiles:
+                end_z += 1
+            if end_z >= len(grid):
+                continue
+            low = result.labels[end_z][x]
+            if low < 0 or low == high or result.levels[high] <= result.levels[low]:
+                continue
+            runs.append((x, start_z, end_z, result.levels[high]))
+
+    owned = set()
+    for x, start_z, end_z, _ in runs:
+        cells = {(x, z) for z in range(start_z, end_z)}
+        overlap = owned & cells
+        if overlap:
+            raise RuntimeError(f"FFA facade derivation assigned {len(overlap)} source cell(s) twice")
+        owned |= cells
+    return runs
+
+
+def format_room_facades(runs: list[tuple[int, int, int, int]], authored_rooms: set[tuple[int, int]]) \
+        -> tuple[list[str], int, int]:
+    lines = []
+    emitted_cells = skipped_cells = 0
+    for x, start_z, end_z, high_level in runs:
+        plane_z = start_z + high_level
+        row = start_z
+        while row < end_z:
+            room_x = x // 10
+            room_y = row // 8
+            segment_end = min(end_z, (room_y + 1) * 8)
+            rows = segment_end - row
+            if (room_x, room_y) in authored_rooms:
+                skipped_cells += rows
+            else:
+                local_x = x - room_x * 10
+                local_y = row - room_y * 8
+                local_plane_z = plane_z - room_y * 8
+                top = plane_z - row
+                bottom = plane_z - segment_end
+                lines.append(
+                    f"room-facade {room_x} {room_y}  {local_x} {local_y} 1 {rows}  "
+                    f"{local_x:g} {local_plane_z:g} {local_x + 1:g} {local_plane_z:g} "
+                    f"{bottom:g} {top:g} floor=$00"
+                )
+                emitted_cells += rows
+            row = segment_end
+    return lines, emitted_cells, skipped_cells
+
+
+def write_generated(output: pathlib.Path, seed_lines: list[str], supports: list[str], facades: list[str]) -> None:
     lines = [
         "# GENERATED PRIVATE CACHE — do not commit.",
         "# Source: FFA map-$00 connected cliff/vine contours; no AoM data is used.",
@@ -50,6 +118,8 @@ def write_generated(output: pathlib.Path, seed_lines: list[str], supports: list[
         *seed_lines,
         "",
         *supports,
+        "",
+        *facades,
         "",
     ]
     output.parent.mkdir(parents=True, exist_ok=True)
@@ -80,7 +150,11 @@ def generate(rom, source: pathlib.Path, map_index: int, class_def: pathlib.Path,
         raise RuntimeError("support packing changed the FFA-derived occupied voxel set")
     if not generated or not supports or result.wall_cells == 0:
         raise RuntimeError("FFA contour derivation exercised no facade-backed elevated terrain")
-    write_generated(output, seed_lines, format_supports(supports))
+    runs = facade_runs(result, grid, wall_metatiles | vine_metatiles)
+    facade_lines, facade_cells, skipped_facade_cells = format_room_facades(runs, authored_rooms)
+    if not facade_lines or facade_cells == 0:
+        raise RuntimeError("FFA contour derivation exercised no room-owned facade strips")
+    write_generated(output, seed_lines, format_supports(supports, closure="facades"), facade_lines)
 
     raw_voxels = sum(len(cells) for cells in contour_voxels(result).values())
     derived_voxels = sum(len(cells) for cells in derived.values())
@@ -98,6 +172,8 @@ def generate(rom, source: pathlib.Path, map_index: int, class_def: pathlib.Path,
           f"{derived_voxels} retained")
     print(f"topology: {generated_voxels} generated voxels after {len(seed_lines)} stable seed supports, "
           f"packed losslessly into {len(supports)} support polygons")
+    print(f"facades: {len(runs)} direct source run(s), {facade_cells} cell(s) emitted in "
+          f"{len(facade_lines)} room strip(s), {skipped_facade_cells} cell(s) owned by exact rooms")
     print(f"wrote {output}; AoM inputs read: 0")
 
 
@@ -112,6 +188,15 @@ def selftest() -> None:
     assert set(occupied) == {20} and len(occupied[20]) == 32
     assert min(occupied[20]) == (8, 12) and max(occupied[20]) == (15, 15)
 
+    picture = [list("....."), list("#####"), list("#####"), list(".....")]
+    grid = [[1 if cell == "#" else 0 for cell in row] for row in picture]
+    from ffa_contours import derive_contours
+    contours = derive_contours(grid, {1})
+    runs = facade_runs(contours, grid, {1})
+    lines, emitted, skipped = format_room_facades(runs, set())
+    assert runs == [(x, 1, 3, 2) for x in range(5)]
+    assert len(lines) == 5 and emitted == 10 and skipped == 0
+
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
@@ -122,7 +207,7 @@ def main() -> int:
     parser.add_argument("--seed", type=pathlib.Path,
                         default=PROJECT_ROOT / "data/diorama/terrain/00-map.terrain")
     parser.add_argument("--output", type=pathlib.Path,
-                        default=PROJECT_ROOT / "data/generated/terrain/00-map.terrain")
+                        default=PROJECT_ROOT / "data/generated/ffa-terrain/00-map.terrain")
     parser.add_argument("--selftest", action="store_true")
     args = parser.parse_args()
     if args.selftest:

@@ -9,6 +9,8 @@
 namespace ffa::world {
 
 struct TerrainFacadeGeometryStats {
+    int backdrops         = 0;
+    int backdrop_cells    = 0;
     int facades           = 0;
     int segments          = 0;
     int source_cells      = 0;

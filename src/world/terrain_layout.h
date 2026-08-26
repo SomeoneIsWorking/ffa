@@ -36,9 +36,13 @@ struct TerrainSupport {
     float level       = 0.0f;
     int wall_metatile = -1;
     // FFA draws elevated horizontal ground in an orthographic source picture. For those supports,
-    // source Z is the art/guest coordinate and world Z is source Z + level. Vita collision is
-    // inverse-projected into that same source space before it reaches this format.
+    // source Z is the FFA art/guest coordinate and world Z is source Z + level. Offline reference
+    // tools may compare in that frame, but only committed FFA topology reaches this runtime type.
     bool source_projected = false;
+    // Generic supports close every otherwise-unowned edge down to the adjacent level. A ledge
+    // embedded in an explicitly authored backdrop instead names closure=facades: only its authored
+    // TerrainFacade arcs form visible walls, so it cannot become a freestanding pillar.
+    bool close_unfacaded_edges = true;
     // Closed implicitly: the last point connects back to the first. The parser stores clockwise
     // winding in the world X/Z plane so the cap normal is +Y and facade arcs face outwards.
     std::vector<TerrainFacadePoint> outline;
@@ -52,6 +56,12 @@ struct TerrainSupport {
     TerrainFacadePoint world_point(TerrainFacadePoint source) const;
     float area() const;
     bool edge_is_open(int edge) const;
+};
+
+struct TerrainBackdrop {
+    float z      = 0.0f;
+    float bottom = 0.0f;
+    float top    = 0.0f;
 };
 
 struct TerrainFacade {
@@ -102,6 +112,7 @@ class TerrainLayout {
     const std::vector<TerrainFacade>& facades() const { return facades_; }
     const std::vector<TerrainClimb>& climbs() const { return climbs_; }
     const std::vector<TerrainSupport>& supports() const { return supports_; }
+    const std::optional<TerrainBackdrop>& backdrop() const { return backdrop_; }
     bool owns_all_cell_levels() const { return owns_all_cell_levels_; }
 
   private:
@@ -113,12 +124,15 @@ class TerrainLayout {
     void add_facade(TerrainFacade facade);
     void add_climb(TerrainClimb climb);
     void add_support(TerrainSupport support);
+    void set_backdrop(TerrainBackdrop backdrop);
+    bool set_support_closure(std::string_view name, bool close_unfacaded_edges);
 
     std::array<std::optional<float>, kRoomW * kRoomH> levels_{};
     bool owns_all_cell_levels_ = false;
     std::vector<TerrainFacade> facades_;
     std::vector<TerrainClimb> climbs_;
     std::vector<TerrainSupport> supports_;
+    std::optional<TerrainBackdrop> backdrop_;
 };
 
 class TerrainLayoutLibrary {

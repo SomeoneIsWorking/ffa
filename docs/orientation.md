@@ -222,9 +222,11 @@ A `support NAME level=N ...` outline remains the topology authority:
 `terrain_support_geometry` triangulates and clips its cap per source-art quadrant,
 `apply_manual_levels` queries that same polygon for walk height, and `facade-support` derives each
 wall top from named outline edges. `vertices=N,...` may condense collinear boundary edges so source
-art columns and geometric edges need not have the same count; skipping a turn is rejected. Every
-remaining contour edge receives a wall skirt down to its adjacent support or level zero, using the
-support's named live wall metatile. Generic skirts repeat that metatile once per world cell at a
+art columns and geometric edges need not have the same count; skipping a turn is rejected. An
+ordinary fallback support closes remaining contour edges to its adjacent support or level zero,
+using the support's named live wall metatile. `closure=facades`, or a room overlay's
+`support-closure NAME facades`, instead makes FFA facade strips the complete visual authority;
+collision continuity is unchanged. Generic skirts repeat their metatile once per world cell at a
 fixed scale and clip a fractional final cell; they never fit one picture across an arbitrary edge.
 Collinear outline vertices are retained because separate source columns may own them even though cap
 tessellation can omit them. Clockwise authoring is required so edge numbers cannot silently change.
@@ -249,8 +251,9 @@ five room views: the level-3 eastern contour conserves 29 cell² across two room
 contour conserves 9.5 cell² across four, and the northwest level-1 contour conserves 14.5 cell² across two. Room
 `(7,5)` sees four supports with areas 8/6/13/2 cell² at levels 4/5/3/1. Its lower-east outline
 contains the source's vertical → diagonal-in → diagonal-out → horizontal V; five facade arcs consume
-all 39 cliff-art cells across 14 support-derived segments, and 13 true contour edges close to their
-exact lower levels. Five vine links interpolate between elevations. `TerrainLayout` contains
+all 39 cliff-art cells across 14 support-derived segments. Room-level facade ownership prevents the
+other collision edges from becoming freestanding visual towers. Five vine links interpolate
+between elevations. `TerrainLayout` contains
 repo-authored or ROM-derived numeric topology; the FFA ROM remains the source of pixels, collision
 semantics, and connected relative contours, while AoM is an independent visual reference. Map `$00`
 room `(7,6)` sees the exact 5.5-cell² northwest contour—west
@@ -267,21 +270,24 @@ and `$64` are cliff-family facade cells in
 the shared classifier, so the offline wall-footprint filter and runtime wall-art resolver agree.
 `tools/generate_ffa_world_terrain.py` measures the complete source picture but not the complete
 height field. It labels 15 horizontal components around 5,358 FFA cliff/vine cells and measures 22
-directed facade-depth candidates; ramps, gates, and passages reconnect most terraces to the base, so
-only 155 elevated cap cells remain. Their principled unprojection is
-`world_z = source_z + level`, but the sparse full-world render falsified this flood-fill as the
-primary world generator.
+directed facade-depth candidates. The default launcher regenerates a private FFA-only cache with 14
+additional cap polygons and 230 directly owned facade cells in 90 room strips; exact authored rooms
+replace another 57 cells. Generated caps use `closure=facades`, and the C++ map parser rejects two
+strips claiming the same source cell. The derived set currently reaches 19 room chunks, not all 256;
+unproven terrain remains flat/pattern-authored instead of receiving Vita height.
 
-The optional Vita-backed map-$00 path preserves the actual SMDL triangles in 256 private room
-streams. `tools/generate_aom_world_mesh.py` decodes 272/272 source meshes, retains the canonical
-16×16 FFA map, normalizes by 30, and writes gitignored versioned caches. `world/aom_world_mesh`
-validates map/room identity, exact size, triangle counts, and finite fields; `app/live_scene`
-selects only the active room stream and samples its surface for the camera anchor. This room
-ownership is essential: AoM itself loaded only `M0000_07_04` for room `(7,4)`, while a merged
-complete-map draw also included the spatially overlapping `M0000_07_03` plateau at Y=1020 and
-reproduced the user's giant columns/plane. A connected SMDL mosaic remains a diagnostic, not an AoM
-runtime oracle. The sampled-floor support generator remains disabled because it invents closure
-walls. See `docs/terrain-generation.md` and instrument I026.
+Room `(7,4)` is a special source-picture composition: 50 otherwise unowned rock cells form its rear
+cliff backdrop, while three support-derived one-cell facade lips and zero generic skirts form the
+ledges. This prevents the three collision platforms from closing independently into pillars.
+
+AoM/Vita is an offline reference only. Its harness can identify which room the remake draws, and
+the shared-view tools can compare silhouettes and proportions, but no SMDL mesh, SCOL floor,
+material, texture, or sampled height enters `SceneAssets` or the product renderer. The attempted
+private SMDL runtime path visibly produced neutral dark cliffs and split actor/camera surfaces; it
+also violated the source boundary even where its silhouette was accurate. The shipping world is
+therefore reconstructed only from FFA ROM state, FFA tile art/palettes, verified collision
+behaviour, committed terrain topology, and independently authored voxel models. See
+`docs/terrain-generation.md`.
 
 `offset-x`/`offset-z` moves an explicitly named model rather than inferring support from neighbours.
 `prop x,y $NN model ...` is the deliberate same-cell overlay: the ordinary cell placement owns the

@@ -19,6 +19,23 @@ TerrainFacadeGeometryStats append_terrain_facades(std::vector<Vertex>& vertices,
                                                   std::span<const CellArt> art, float shade) {
     TerrainFacadeGeometryStats stats;
     const std::size_t first_vertex = vertices.size();
+    if (layout.backdrop() && art.size() >= static_cast<std::size_t>(kRoomW * kRoomH)) {
+        const TerrainBackdrop& backdrop = *layout.backdrop();
+        const float row_height          = (backdrop.top - backdrop.bottom) / static_cast<float>(kRoomH);
+        for (int row = 0; row < kRoomH; ++row) {
+            for (int column = 0; column < kRoomW; ++column) {
+                if (layout.cell_level(column, row) || layout.facade_at_source_cell(column, row) != nullptr) continue;
+                const float top = backdrop.top - static_cast<float>(row) * row_height;
+                const TerrainFacadePoint start{static_cast<float>(column), backdrop.z};
+                const TerrainFacadePoint end{static_cast<float>(column + 1), backdrop.z};
+                const CellArt& cell = art[static_cast<std::size_t>(row * kRoomW + column)];
+                append_terrain_wall(vertices, start, end, top - row_height, top, std::span(&cell, 1), 1, 1, shade);
+                ++stats.backdrop_cells;
+                ++stats.segments;
+            }
+        }
+        stats.backdrops = 1;
+    }
     for (const TerrainFacade& facade : layout.facades()) {
         std::vector<CellArt> block;
         block.reserve(static_cast<std::size_t>(facade.source_cols * facade.source_rows));

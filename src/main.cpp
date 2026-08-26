@@ -1633,7 +1633,7 @@ int main(int argc, char** argv) {
             std::span<const std::uint8_t> image;
             if (opts.use_dx && roms.dx) image = roms.dx->data;
             scene = ffa::app::build_rom_scene(world_rom, image, opts.rom_room_map, opts.rom_room_x, opts.rom_room_y,
-                                              rooms, models, opts.look, err, &scene_assets.aom_world);
+                                              rooms, models, opts.look, err);
             if (!scene.mesh || scene.mesh->vertices.empty()) {
                 lucent::error("render", "--rom-room: {}", err.empty() ? "no geometry built" : err);
                 return 1;
@@ -1643,12 +1643,12 @@ int main(int argc, char** argv) {
                                        "tables are in the DX image and the base ROM has none.");
             }
         } else {
-            scene = ffa::app::build_live_scene(
-                machine, snap, world_rom, rooms, models,
-                opts.use_dx && roms.dx ? std::span<const std::uint8_t>(roms.dx->data)
-                                       : std::span<const std::uint8_t>(roms.base.data),
-                native_renderer.actor_state(), native_renderer.atlas(), native_renderer.palette_state(), opts.look,
-                opts.camera_mode == ffa::render::CameraMode::kFirst, true, nullptr, &scene_assets.aom_world);
+            scene = ffa::app::build_live_scene(machine, snap, world_rom, rooms, models,
+                                               opts.use_dx && roms.dx ? std::span<const std::uint8_t>(roms.dx->data)
+                                                                      : std::span<const std::uint8_t>(roms.base.data),
+                                               native_renderer.actor_state(), native_renderer.atlas(),
+                                               native_renderer.palette_state(), opts.look,
+                                               opts.camera_mode == ffa::render::CameraMode::kFirst, true, nullptr);
         }
         // --rom-room draws a room the machine has never been in, so the machine's own room is not
         // the subject and nothing downstream may name or classify the scene from it. This cost a
@@ -1943,7 +1943,7 @@ int main(int argc, char** argv) {
                                                : std::span<const std::uint8_t>(roms.base.data),
                         native_renderer.actor_state(), native_renderer.atlas(), native_renderer.palette_state(),
                         controls.look, rig.mode() == ffa::render::CameraMode::kFirst, controls.dx_colours,
-                        &geometry_cache, &scene_assets.aom_world);
+                        &geometry_cache);
                     if (!scene.mesh || scene.mesh->vertices.empty()) return {};
                     ffa::app::apply_live_scene(live, scene);
                     std::string e;

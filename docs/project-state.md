@@ -17,8 +17,8 @@ codemap describes ownership, and the RE frontier describes evidence order; none 
 
 ## Current focus
 
-S005 — retain the verified map-$00 room geometry while grounding materials and actor/traversal
-projection without overstating maps that have not been independently validated.
+S005 — derive the map-$00 height field from FFA evidence while keeping Vita strictly outside the
+product as a visual comparison oracle.
 
 ## Capability details
 
@@ -48,31 +48,33 @@ world coverage is not verified.
 
 ### S004 — Run enhanced gameplay in a connected HD-2D world
 
-Evidence: `app/connected_world`, `app/live_scene`, and the SDL_GPU renderer stream 25 FFA room chunks
-or select one of 256 private AoM map-$00 room meshes by the active room identity.
-The room camera frames the actual mesh bounds when no player anchor exists, and source-projected
-supports use the same world anchor for actors and geometry.
+Evidence: `app/connected_world`, `app/live_scene`, and the SDL_GPU renderer stream 25 FFA-derived
+room chunks. The default launcher regenerates the private map-$00 FFA topology before play. The room
+camera frames the actual FFA mesh bounds when no player anchor exists, and
+source-projected supports use the same FFA-owned world anchor for actors and geometry.
 
-Gap: The AoM triangle path currently uses neutral generated vertex colours rather than the SMDL's
-materials/textures, and actor feet still use FFA traversal projection while the camera samples the
-selected visual surface. Native dialog/window presentation, audio, maps beyond `$00`, and complete
-progression remain outside the demonstrated enhanced path.
+Gap: The complete FFA world height field is not yet derived. Native dialog/window presentation,
+audio, terrain beyond the evidenced map-$00 subset, and complete progression remain outside the
+demonstrated enhanced path.
 
 ### S005 — Derive and render faithful world terrain geometry
 
-Evidence: claims C095/C096 establish the map registration and FFA source-picture projection. I026
-decodes 272/272 Vita M0000 meshes into 256/256 separate private room streams, validates them in C++,
-and selects the active room through `app/live_scene`. AoM's room harness independently loaded only
-`M0000_07_04` and placed its player at Y=330; the FFA runtime selected that same stream, sampled
-Y=11 after normalization, and reproduced its U-shaped silhouette. The deliberately merged and
-mosaicked variants showed the giant columns/plane and therefore demonstrated the opposite result.
-I023/C094 remain the independent FFA-only contour check.
+Evidence: C096 establishes FFA's source-picture projection
+`world_z = source_z + level`, while C097 records the generated product provenance/denominators. The
+committed map-$00 topology and I023/C094 independently recover
+room `(7,4)`'s three disconnected FFA-shaped platforms. The FFA-only generator scans 256/256 rooms,
+reaches 15/15 contour components, emits 14 additional cap polygons plus 230 source facade cells in
+90 room strips, and the running loader builds 19 terrain chunks from the provenance-specific cache.
+Room `(7,4)` emits 50 backdrop cells, three ledge lips, and zero generic support closures. The
+AoM/Vita harness remains an offline visual falsifier; none of its geometry, collision, materials, or
+heights is loaded by the product.
 
-Gap: SMDL materials/UVs are not yet carried into the FFA renderer, so the exact triangles use neutral
-vertex colours. Room streams are mutually exclusive AoM states; a simultaneously connected SMDL
-mosaic is diagnostic and not faithful runtime composition. Actor/traversal projection, maps beyond
-`$00`, and vine mount/dismount paths remain unverified. I024/I025 are distrusted for runtime
-acceptance; sampled-floor supports remain prohibited because they invent box walls.
+Gap: FFA does not expose an absolute height table, and passably connected terraces still collapse
+into the base. The derived set contains geometry in 19/256 map-$00 room chunks, not a proven height
+for every room. The complete map-$00 topology, maps beyond `$00`, and
+vine mount/dismount paths remain unverified. I024/I025 are distrusted for runtime acceptance;
+Vita-derived meshes and sampled-floor supports are reference-only because using either as product
+input violates source ownership and the latter also invents box walls.
 
 ### S006 — Present native actors and live UI state in the diorama
 
@@ -97,9 +99,9 @@ synthesis as an unimplemented step.
 
 ### S009 — Verify first-party structure, formatting, lint, build, tests, and instruments
 
-Evidence: `scripts/verify.py` runs clang-format, the structure ratchet, nine Python instrument
-selftests, a Clang/Ninja build, 25 CTest cases, the application selftest, and clang-tidy. The combined
-gate passed on 2026-08-27 after source/world terrain projection, sampled-support-cache refusal,
-static mesh framing, room-owned private SMDL loading, active-surface camera sampling, and the Vita
-diagnostic tools were verified together. The no-argument launcher then loaded 256 room streams,
-initialized the enhanced Vulkan path, and ran 429 frames in a bounded smoke test.
+Evidence: `scripts/verify.py` runs clang-format, the structure ratchet, Python instrument selftests,
+a Clang/Ninja build, CTest, the application selftest, and clang-tidy. The complete combined gate
+passed on 2026-08-27: all format and structure checks, all Python instrument selftests, 25/25 CTest
+cases, 16/16 application selftests, and all first-party translation units under clang-tidy. A
+deterministic default-launcher replay then loaded 19 FFA-derived terrain chunks and streamed 25/25
+visible connected-world chunks in room `(7,4)` without any Vita input.

@@ -635,7 +635,9 @@ RoomMesh build_room_mesh(std::span<const std::uint8_t> room_tiles, std::span<con
     if (terrain_layout != nullptr && have_art) {
         const TerrainFacadeGeometryStats terrain =
             append_terrain_facades(mesh.vertices, *terrain_layout, art, kStandingShade);
-        standing_objects += terrain.facades;
+        standing_objects += terrain.facades + terrain.backdrops;
+        mesh.terrain_backdrops                = terrain.backdrops;
+        mesh.terrain_backdrop_cells           = terrain.backdrop_cells;
         mesh.terrain_facades                  = terrain.facades;
         mesh.terrain_facade_segments          = terrain.segments;
         mesh.terrain_facade_source_cells      = terrain.source_cells;

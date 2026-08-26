@@ -189,11 +189,18 @@ def parse_seed_supports(path: pathlib.Path, *, world_space: bool = False) \
             raise ValueError(f"{path}:{number}: expected a support record")
         coordinate_start = 4
         source_projected = False
-        if body[coordinate_start].startswith("projection="):
-            projection = body[coordinate_start].removeprefix("projection=")
-            if projection not in ("source", "world"):
-                raise ValueError(f"{path}:{number}: projection must be source or world")
-            source_projected = projection == "source"
+        while coordinate_start < len(body) and "=" in body[coordinate_start]:
+            option = body[coordinate_start]
+            if option.startswith("projection="):
+                projection = option.removeprefix("projection=")
+                if projection not in ("source", "world"):
+                    raise ValueError(f"{path}:{number}: projection must be source or world")
+                source_projected = projection == "source"
+            elif option.startswith("closure="):
+                if option.removeprefix("closure=") not in ("skirts", "facades"):
+                    raise ValueError(f"{path}:{number}: closure must be skirts or facades")
+            else:
+                raise ValueError(f"{path}:{number}: unknown support option {option!r}")
             coordinate_start += 1
         if len(body[coordinate_start:]) < 6 or len(body[coordinate_start:]) % 2:
             raise ValueError(f"{path}:{number}: expected at least three support x/z pairs")
@@ -470,14 +477,19 @@ def _coordinate(value: int) -> str:
     return str(whole) if fraction == 0 else f"{value / VOXELS_PER_CELL:g}"
 
 
-def format_supports(rectangles: list[Support], wall_metatile: int = 0x51) -> list[str]:
+def format_supports(rectangles: list[Support], wall_metatile: int = 0x51, *, closure: str = "skirts") -> list[str]:
+    if closure not in ("skirts", "facades"):
+        raise ValueError("support closure must be skirts or facades")
     lines = []
     for index, rectangle in enumerate(rectangles):
         level = rectangle.level_quarters / VOXELS_PER_CELL
         name = f"auto-l{rectangle.level_quarters:03d}-{index:04d}"
         points = rectangle.outline
         outline = "  ".join(f"{_coordinate(x)} {_coordinate(z)}" for x, z in points)
-        lines.append(f"support {name} level={level:g} wall=${wall_metatile:02x} projection=source  {outline}")
+        lines.append(
+            f"support {name} level={level:g} wall=${wall_metatile:02x} "
+            f"projection=source closure={closure}  {outline}"
+        )
     return lines
 
 
