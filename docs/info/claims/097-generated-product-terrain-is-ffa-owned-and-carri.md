@@ -6,7 +6,7 @@ created: 2026-08-27
 tags: terrain,ffa,provenance
 depends: tools/generate_ffa_world_terrain.py#generate, src/world/terrain_layout.cpp#TerrainLayoutLibrary::load, src/app/scene_assets.cpp#SceneAssets::load
 reconfirmed: 2026-08-27
-verified_at: 2026-08-27 02:24:41
+verified_at: 2026-08-27 02:25:45
 ---
 
 ## Claim
@@ -24,3 +24,7 @@ A default launch reads Vita/AoM-derived terrain, a generated support emits an un
 ## Re-confirmed 2026-08-27
 
 Full 2026-08-27 verifier passed format, structure, Python instrument selftests, 25/25 CTest, 16/16 app selftests, and all first-party clang-tidy; deterministic launcher replay loaded 19 FFA-derived chunks and streamed 25/25 visible chunks without Vita input.
+
+## Re-confirmed 2026-08-27
+
+Post-landing baseline: commit 98e140d contains the verified FFA-only terrain implementation; the complete gate and deterministic launcher replay remain the cited evidence.
