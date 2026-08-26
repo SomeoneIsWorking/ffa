@@ -6,6 +6,7 @@
 #include <string>
 
 #include "lucent/log.h"
+#include "world/room_patterns.h"
 #include "world/room_prop_geometry.h"
 #include "world/room_scene_geometry.h"
 #include "world/terrain_facade_geometry.h"
@@ -29,6 +30,33 @@ constexpr float kFaceFront = 0.96f; // +z, toward the camera
 constexpr float kFaceBack  = 0.80f; // -z
 constexpr float kFaceLeft  = 1.04f; // -x, the lit side — brightened, not just less dark
 constexpr float kFaceRight = 0.86f; // +x
+
+CellArt resolve_floor_art(int i, int want, int map, std::span<const std::uint8_t> room_tiles,
+                          std::span<const Metatile> metatiles, std::span<const CellArt> art) {
+    if (art.empty()) return {};
+    if (want >= 0) {
+        for (std::size_t k = 0; k < room_tiles.size() && k < art.size(); ++k) {
+            if (room_tiles[k] == want) return art[k];
+        }
+        lucent::warn("world", "cell {} asks for floor=${:02x} and room lacks it", i, want);
+    }
+    const int cx = i % kRoomW, cy = i / kRoomW;
+    int best_k = -1, best_dist = 1000;
+    for (std::size_t k = 0; k < room_tiles.size() && k < art.size(); ++k) {
+        if (classify_metatile(map, room_tiles[k]) == TerrainClass::kWalkableGround) {
+            const int dist = std::abs(static_cast<int>(k % kRoomW) - cx) + std::abs(static_cast<int>(k / kRoomW) - cy);
+            if (dist < best_dist) {
+                best_dist = dist;
+                best_k    = static_cast<int>(k);
+            }
+        }
+    }
+    if (best_k >= 0) return art[static_cast<std::size_t>(best_k)];
+    for (std::size_t k = 0; k < room_tiles.size() && k < art.size(); ++k) {
+        if (room_tiles[k] < metatiles.size() && metatiles[room_tiles[k]].renders_as_floor()) return art[k];
+    }
+    return i < static_cast<int>(art.size()) ? art[static_cast<std::size_t>(i)] : CellArt{};
+}
 
 } // namespace
 
@@ -66,23 +94,10 @@ RoomMesh build_room_mesh(std::span<const std::uint8_t> room_tiles, std::span<con
                       "UNTEXTURED, not wrong-textured",
                       art.size(), kRoomW * kRoomH);
     }
-    const auto art_at = [&](int i) { return have_art ? art[i] : CellArt{}; };
-
-    // The artwork for the ground under cell `i`. Normally the cell's own — but a cell drawn as an
-    // object is a picture OF that object, so `floor=$xx` names the room's floor tile instead and
-    // this finds a cell that actually uses it and borrows its live artwork. Borrowed, never
-    // synthesised: it is the same metatile the game is drawing elsewhere in this same room.
+    const auto art_at    = [&](int i) { return have_art ? art[static_cast<std::size_t>(i)] : CellArt{}; };
     const auto floor_art = [&](int i) {
-        const int want = mesh.cells[i].spec.floor_metatile;
-        if (want < 0) return art_at(i);
-        for (int k = 0; k < kRoomW * kRoomH; ++k) {
-            if (room_tiles[k] == want) return art_at(k);
-        }
-        lucent::warn("world",
-                     "cell {} asks for floor=${:02x} and this room has no such metatile — its own "
-                     "picture is on the floor instead",
-                     i, want);
-        return art_at(i);
+        return resolve_floor_art(i, mesh.cells[static_cast<std::size_t>(i)].spec.floor_metatile, map, room_tiles,
+                                 metatiles, art);
     };
 
     // Pass one: what each cell's authored placement is. A metatile with no entry lies FLAT and is
@@ -182,12 +197,17 @@ RoomMesh build_room_mesh(std::span<const std::uint8_t> room_tiles, std::span<con
     };
 
     std::array<CellArt, kRoomW * kRoomH> ground_art{};
+    std::array<CellArt, kRoomW * kRoomH> terrain_cap_art{};
     std::array<TerrainShadeGrid, kRoomW * kRoomH> ground_shading{};
     for (int i = 0; i < kRoomW * kRoomH; ++i) {
         const Shape shape      = mesh.cells[i].spec.shape;
         const bool needs_floor = shape == Shape::kModel || shape == Shape::kUpright || shape == Shape::kCross ||
                                  (shape == Shape::kFlat && mesh.cells[i].spec.floor_metatile >= 0);
         ground_art[static_cast<std::size_t>(i)] = needs_floor ? floor_art(i) : art_at(i);
+        // A support cap is horizontal ground even when its clipped polygon crosses a source wall
+        // or vine cell. Keep that replacement local to the cap; the level-zero room picture must
+        // retain wall/vine art when no support owns it.
+        terrain_cap_art[static_cast<std::size_t>(i)] = floor_art(i);
     }
     TerrainShadeGrid unshaded;
     unshaded.fill(1.0f);
@@ -455,7 +475,7 @@ RoomMesh build_room_mesh(std::span<const std::uint8_t> room_tiles, std::span<con
     if (terrain_layout != nullptr && have_art) {
         for (const TerrainSupport& support : terrain_layout->supports()) {
             const TerrainSupportGeometryStats stats =
-                append_terrain_support_cap(mesh.vertices, support, ground_art, ground_shading);
+                append_terrain_support_cap(mesh.vertices, support, terrain_cap_art, ground_shading);
             ++mesh.terrain_supports;
             mesh.terrain_support_triangles += stats.triangles;
             mesh.terrain_support_vertices += stats.vertices;
@@ -701,9 +721,7 @@ SpriteBatch build_actor_sprite_batch(std::span<const ActorSprite> actors, bool c
         const float guest_z          = static_cast<float>(actor.foot_y) / 16.0f;
         const TerrainPoint projected = terrain ? terrain->project_guest(guest_x, guest_z, actor.on_vine)
                                                : TerrainPoint{.x = guest_x, .y = 0.0f, .z = guest_z};
-        const float wx               = projected.x;
-        const float wy               = projected.y;
-        const float wz               = projected.z;
+        const float wx = projected.x, wy = projected.y, wz = projected.z;
         ++batch.actors_resolved;
 
         if (actor.player) {
@@ -715,15 +733,12 @@ SpriteBatch build_actor_sprite_batch(std::span<const ActorSprite> actors, bool c
         }
 
         if (contact_shadows) {
-            constexpr float kShadowX = 0.32f;
-            constexpr float kShadowZ = kShadowX * 0.62f;
-            const float y            = wy + 0.02f;
-            const SpriteVertex q[4]  = {
-                {wx - kShadowX, y, wz - kShadowZ, 0.0f, 0.0f, 0.0f, 0.0f, -1.0f, 0.0f},
-                {wx + kShadowX, y, wz - kShadowZ, 1.0f, 0.0f, 0.0f, 0.0f, -1.0f, 0.0f},
-                {wx + kShadowX, y, wz + kShadowZ, 1.0f, 1.0f, 0.0f, 0.0f, -1.0f, 0.0f},
-                {wx - kShadowX, y, wz + kShadowZ, 0.0f, 1.0f, 0.0f, 0.0f, -1.0f, 0.0f},
-            };
+            constexpr float kShadowX = 0.32f, kShadowZ = kShadowX * 0.62f;
+            const float y           = wy + 0.02f;
+            const SpriteVertex q[4] = {{wx - kShadowX, y, wz - kShadowZ, 0.0f, 0.0f, 0.0f, 0.0f, -1.0f, 0.0f},
+                                       {wx + kShadowX, y, wz - kShadowZ, 1.0f, 0.0f, 0.0f, 0.0f, -1.0f, 0.0f},
+                                       {wx + kShadowX, y, wz + kShadowZ, 1.0f, 1.0f, 0.0f, 0.0f, -1.0f, 0.0f},
+                                       {wx - kShadowX, y, wz + kShadowZ, 0.0f, 1.0f, 0.0f, 0.0f, -1.0f, 0.0f}};
             for (const int corner : {0, 1, 2, 0, 2, 3}) shadows.push_back(q[corner]);
         }
 
@@ -734,28 +749,22 @@ SpriteBatch build_actor_sprite_batch(std::span<const ActorSprite> actors, bool c
             const bool flip_y   = (attrs[piece] & 0x40) != 0;
             const int bank      = (attrs[piece] & 0x08) ? 256 : 0;
             const float palette = static_cast<float>(attrs[piece] & 0x07);
-            const float x_lo    = static_cast<float>(piece - 1) * 0.5f;
-            const float x_hi    = x_lo + 0.5f;
+            const float x_lo = static_cast<float>(piece - 1) * 0.5f, x_hi = x_lo + 0.5f;
             for (int half = 0; half < 2; ++half) {
                 const int slot = bank + (tiles[piece] & 0xFE) + (flip_y ? 1 - half : half);
                 batch.referenced_tiles.set(static_cast<std::size_t>(slot));
-                float u0 = (slot % 16) / 16.0f + kBgHalfTexelU;
-                float u1 = u0 + 1.0f / 16.0f - 2.0f * kBgHalfTexelU;
-                float v0 = (slot / 16) / 32.0f + kBgHalfTexelV;
-                float v1 = v0 + 1.0f / 32.0f - 2.0f * kBgHalfTexelV;
+                float u0 = (slot % 16) / 16.0f + kBgHalfTexelU, u1 = u0 + 1.0f / 16.0f - 2.0f * kBgHalfTexelU;
+                float v0 = (slot / 16) / 32.0f + kBgHalfTexelV, v1 = v0 + 1.0f / 32.0f - 2.0f * kBgHalfTexelV;
                 if (flip_x) std::swap(u0, u1);
                 if (flip_y) std::swap(v0, v1);
 
-                const float y_lo           = static_cast<float>(1 - half) * 0.5f;
-                const float y_hi           = y_lo + 0.5f;
+                const float y_lo = static_cast<float>(1 - half) * 0.5f, y_hi = y_lo + 0.5f;
                 const float guest_y_lo     = static_cast<float>(actor.foot_y + (half - 1) * 8);
                 const float guest_y_hi     = static_cast<float>(actor.foot_y + (half - 2) * 8);
-                const SpriteVertex quad[4] = {
-                    {wx, wy, wz, u0, v1, x_lo, y_lo, palette, guest_y_lo},
-                    {wx, wy, wz, u1, v1, x_hi, y_lo, palette, guest_y_lo},
-                    {wx, wy, wz, u1, v0, x_hi, y_hi, palette, guest_y_hi},
-                    {wx, wy, wz, u0, v0, x_lo, y_hi, palette, guest_y_hi},
-                };
+                const SpriteVertex quad[4] = {{wx, wy, wz, u0, v1, x_lo, y_lo, palette, guest_y_lo},
+                                              {wx, wy, wz, u1, v1, x_hi, y_lo, palette, guest_y_lo},
+                                              {wx, wy, wz, u1, v0, x_hi, y_hi, palette, guest_y_hi},
+                                              {wx, wy, wz, u0, v0, x_lo, y_hi, palette, guest_y_hi}};
                 for (const int corner : {0, 1, 2, 0, 2, 3}) batch.vertices.push_back(quad[corner]);
                 ++batch.quads;
             }

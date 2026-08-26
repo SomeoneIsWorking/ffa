@@ -209,7 +209,7 @@ void Window::capture_window(int width, int height) {
 
 void Window::run(gb::Machine& machine, const InputLog* replay, const FrameHook& on_frame) {
     lucent::info("app", "controls: arrows/WASD move · Z or Enter = A · X or Backspace = B · "
-                        "Space or LShift = Start · Tab or RShift = Select");
+                        "Space or LShift = Start · RShift = Select");
     lucent::info("app", "hotkeys: TAB switch view (2D / diorama) · Esc or F1 controls · F5 save state · "
                         "F9 load state · F2 screenshot · P pause · close window to quit");
     if (key_hook_)

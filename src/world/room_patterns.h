@@ -18,6 +18,7 @@ enum class TerrainClass : std::uint8_t {
     kUnknown,
     kWalkableGround, // Grass, dirt, paths, sand
     kWater,          // Water ripples / lake / ocean
+    kVine,           // Climbable vine on cliff wall ($0b)
     kTree,           // Conifer ($37), broadleaf ($47), etc.
     kBush,           // Small bushes ($35, $36)
     kCliffWall,      // North-facing cliff drop ($51, etc.)

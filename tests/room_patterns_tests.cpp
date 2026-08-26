@@ -35,12 +35,15 @@ int main() {
     check(classify_metatile(0x00, 0x51) == TerrainClass::kCliffWall, "$51 is classified as CliffWall on map $00");
     check(classify_metatile(0x00, 0x41) == TerrainClass::kCliffCornerW, "$41 is classified as CliffCornerW on map $00");
     check(classify_metatile(0x00, 0x42) == TerrainClass::kCliffCornerE, "$42 is classified as CliffCornerE on map $00");
+    check(classify_metatile(0x00, 0x34) == TerrainClass::kCliffWall, "$34 is classified as cliff facade on map $00");
+    check(classify_metatile(0x00, 0x64) == TerrainClass::kCliffWall, "$64 is classified as cliff facade on map $00");
     check(classify_metatile(0x00, 0x69) == TerrainClass::kCliffShadow, "$69 is classified as CliffShadow on map $00");
     check(classify_metatile(0x00, 0x6e) == TerrainClass::kCliffShadow, "$6e is classified as CliffShadow on map $00");
     check(classify_metatile(0x00, 0x35) == TerrainClass::kBush, "$35 is classified as Bush on map $00");
     check(classify_metatile(0x00, 0x4f) == TerrainClass::kBarrels, "$4f is classified as Barrels on map $00");
     check(classify_metatile(0x00, 0x5d) == TerrainClass::kFence, "$5d is classified as Fence on map $00");
     check(classify_metatile(0x00, 0x00) == TerrainClass::kWalkableGround, "$00 is classified as WalkableGround");
+    check(classify_metatile(0x00, 0x0b) == TerrainClass::kVine, "$0b is classified as Vine on map $00");
     check(classify_metatile(0x00, 0x03) == TerrainClass::kWater, "$03 is classified as Water");
 
     // ── 2. The Canonical Pattern: Tree above Cliff collapses into Cliff Wall + Level 1 Tree Prop ──
@@ -325,6 +328,18 @@ int main() {
               std::format("authored terrain layouts load: {}", terrain_error));
         const TerrainLayout* terrain = terrain_library.find(0x00, 7, 5);
         check(terrain != nullptr, "map $00 room (7,5) has authored long-cliff topology");
+        const TerrainLayout* islands = terrain_library.find(0x00, 7, 4);
+        check(islands != nullptr && islands->supports().size() == 3 && islands->facades().size() == 3 &&
+                  islands->climbs().size() == 4,
+              "room (7,4) owns three FFA-shaped platforms, three facade strips, and four vine links");
+        if (islands != nullptr) {
+            float area = 0.0f;
+            for (const TerrainSupport& support : islands->supports()) area += support.area();
+            check(std::abs(area - 20.0f) < 0.001f && islands->support_height_at(3.5f, 1.5f) == 6.0f &&
+                      islands->support_height_at(2.5f, 5.5f) == 4.0f &&
+                      islands->support_height_at(7.0f, 4.5f) == 5.0f && !islands->support_height_at(5.0f, 4.5f),
+                  "room (7,4) keeps exactly 20 cells of disconnected authored platform area");
+        }
         if (terrain != nullptr) {
             check(terrain->cell_level(0, 0) == 4.0f && terrain->cell_level(7, 2) == 3.0f &&
                       terrain->cell_level(0, 7) == 0.0f && terrain->cell_level(9, 7) == 1.0f &&
@@ -447,8 +462,8 @@ int main() {
             const TerrainLayout* southeast_room = terrain_library.find(0x00, 8, 6);
             const TerrainLayout* west_room      = terrain_library.find(0x00, 6, 6);
             check(contour_room != nullptr && east_room != nullptr && southeast_room != nullptr &&
-                      west_room != nullptr && terrain_library.layout_count() == 5,
-                  "map-space contours generate all five room views touched by their connected geometry");
+                      west_room != nullptr && terrain_library.layout_count() == 6,
+                  "map-space contours generate all room views touched by their connected geometry");
             if (contour_room != nullptr) {
                 const TerrainSupport* northwest = contour_room->support("northwest-contour");
                 const TerrainSupport* southeast = contour_room->support("southeast");

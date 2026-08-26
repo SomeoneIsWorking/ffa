@@ -205,7 +205,24 @@ def parse_seed_supports(path: pathlib.Path) -> tuple[list[str], dict[int, set[tu
 
 def subtract_occupied(source: dict[int, set[tuple[int, int]]],
                       reserved: dict[int, set[tuple[int, int]]]) -> dict[int, set[tuple[int, int]]]:
-    return {level: cells - reserved.get(level, set()) for level, cells in source.items() if cells - reserved.get(level, set())}
+    return {level: cells - reserved.get(level, set()) for level, cells in source.items()
+            if cells - reserved.get(level, set())}
+
+
+def exclude_rooms(source: dict[int, set[tuple[int, int]]], rooms: set[tuple[int, int]]) \
+        -> tuple[dict[int, set[tuple[int, int]]], int]:
+    """Remove generated topology where a complete authored room topology owns the answer."""
+    room_w = 10 * VOXELS_PER_CELL
+    room_h = 8 * VOXELS_PER_CELL
+    retained: dict[int, set[tuple[int, int]]] = collections.defaultdict(set)
+    removed = 0
+    for level, cells in source.items():
+        for cell in cells:
+            if (cell[0] // room_w, cell[1] // room_h) in rooms:
+                removed += 1
+            else:
+                retained[level].add(cell)
+    return dict(retained), removed
 
 
 def retain_anchored_components(source: dict[int, set[tuple[int, int]]], anchors: set[tuple[int, int]]) \
@@ -440,4 +457,12 @@ def selftest() -> tuple[int, int]:
     assert anchored == cross_room and kept == 1 and rejected == 0
     evidenced, removed = retain_evidenced_rooms(anchored, {(0, 0)})
     assert evidenced == {4: {(39, 0)}} and removed == 2
+
+    # A second real level at the same X/Z is valid terrain (and occurs under FFA's vines), so an
+    # exact seed replaces only the same elevation rather than its whole vertical column.
+    stacked = {4: {(1, 1), (2, 2)}, 8: {(1, 1)}}
+    assert subtract_occupied(stacked, {4: {(1, 1)}}) == {4: {(2, 2)}, 8: {(1, 1)}}
+
+    authored, authored_removed = exclude_rooms({4: {(39, 0), (40, 0)}, 8: {(40, 1)}}, {(1, 0)})
+    assert authored == {4: {(39, 0)}} and authored_removed == 2
     return stats.accepted, stats.triangles - stats.accepted

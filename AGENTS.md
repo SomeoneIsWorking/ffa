@@ -59,7 +59,8 @@ fail (instrument I008).
 ```sh
 CXX=clang++ cmake -S . -B build-clang -G Ninja
 CCACHE_DIR=scratch/ccache cmake --build build-clang
-ctest --test-dir build-clang && ./build-clang/ffa --selftest
+ctest --test-dir build-clang -E tidy && ./build-clang/ffa --selftest   # fast inner loop (<1s)
+ctest --test-dir build-clang                                           # full gate (includes clang-tidy ~45s)
 ```
 
 Requires C++23 (Clang 20+), clang-format, clang-tidy, SDL3 3.4+, CMake 3.24+.

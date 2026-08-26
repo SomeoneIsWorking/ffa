@@ -149,7 +149,7 @@ void push_voxel_top(std::vector<Vertex>& vertices, int pixel_x, int pixel_z, flo
 
 bool is_cliff_art(TerrainClass terrain_class, bool include_shadow) {
     return terrain_class == TerrainClass::kCliffWall || terrain_class == TerrainClass::kCliffCornerW ||
-           terrain_class == TerrainClass::kCliffCornerE ||
+           terrain_class == TerrainClass::kCliffCornerE || terrain_class == TerrainClass::kVine ||
            (include_shadow && terrain_class == TerrainClass::kCliffShadow);
 }
 

@@ -244,8 +244,8 @@ splitting at atlas/palette boundaries. Diagonal contours therefore keep the orig
 on a coarse voxel silhouette. The authored X/Z polygons and Y elevations remain authoritative and
 unchanged, including across room seams.
 
-The committed fallback for map `$00` has five map-space support loops. Their clipped views occupy
-five rooms: the level-3 eastern contour conserves 29 cell² across two rooms, the southeast level-1
+The committed fallback for map `$00` has eight map-space support loops. Five connected loops occupy
+five room views: the level-3 eastern contour conserves 29 cell² across two rooms, the southeast level-1
 contour conserves 9.5 cell² across four, and the northwest level-1 contour conserves 14.5 cell² across two. Room
 `(7,5)` sees four supports with areas 8/6/13/2 cell² at levels 4/5/3/1. Its lower-east outline
 contains the source's vertical → diagonal-in → diagonal-out → horizontal V; five facade arcs consume
@@ -259,11 +259,16 @@ the contour into a six-cell rectangle. The same layouts build terrain and back
 `RoomMesh::project_guest`; `actor_terrain` decides from native semantics whether that projection may
 use a climb link. A dot in a level row means
 no horizontal support when that elevation has no authored outline.
+The other three loops are room `(7,4)`'s FFA-shaped disconnected platforms (20 cell² total, levels
+4/5/6). Its complete eight-row room topology replaces AoM collision in that room; blending the two
+different plans produced duplicate floating caps. `$34` and `$64` are cliff-family facade cells in
+the shared classifier, so the offline wall-footprint filter and runtime wall-art resolver agree.
 `tools/generate_world_terrain.py` expands this to the complete map `$00` authoring pass. It reads the
 256 user-supplied AoM M0000 collision rooms offline, quantizes floors/ramps onto the same 1/4-cell
 voxel grid, and gates every component against decoded FFA cliff/vine evidence. Its output lives at
 `data/generated/terrain/00-map.terrain`, is gitignored, and is the map-topology source when present;
-committed room files still overlay exact FFA facade and climb semantics. The runtime never opens an
+complete eight-row room files replace generated collision there, while other committed room files
+overlay exact FFA facade and climb semantics. The runtime never opens an
 AoM asset or parser. See `docs/terrain-generation.md` for the source boundary, denominators, and
 reproduction command. FFA-only cliff-run counting could also derive relative heights; AoM is the
 selected offline oracle, not the only possible mechanism.
@@ -301,7 +306,8 @@ why the harvest now records it.
 # build (C++23, SDL3 3.4+, CMake 3.24+)
 CXX=clang++ cmake -S . -B build-clang -G Ninja
 CCACHE_DIR=scratch/ccache cmake --build build-clang -j"$(nproc)"
-ctest --test-dir build-clang && ./build-clang/ffa --selftest
+ctest --test-dir build-clang -E tidy && ./build-clang/ffa --selftest   # fast inner loop (<1s)
+ctest --test-dir build-clang                                           # full gate (includes clang-tidy ~45s)
 
 # play, keeping the battery save and an input log (scratch/saves/)
 ./run.sh

@@ -17,4 +17,4 @@ The outdoor tileset has oriented wall/corner facade metatiles and climb-vine run
 
 ## What would falsify it
 
-A concrete map-/usr/bin/zsh cycle yields contradictory accumulated heights when every oriented cliff crossing is interpreted consistently, proving cliff-run counting cannot define a coherent relative field.
+A concrete map-$00 cycle yields contradictory accumulated heights when every oriented cliff crossing is interpreted consistently, proving cliff-run counting cannot define a coherent relative field.

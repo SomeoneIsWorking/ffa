@@ -1,12 +1,13 @@
 ---
 id: C086
 kind: claim
-status: holds
+status: falsified
 created: 2026-08-25
 tags: terrain,rendering,texture
 depends: src/world/terrain_voxel_wall.cpp#append_repeating_terrain_voxel_wall, src/world/terrain_support_geometry.cpp#append_terrain_support_skirts, tests/room_patterns_tests.cpp
 reconfirmed: 2026-08-25
 verified_at: 2026-08-25 00:58:09
+falsified_on: 2026-08-26
 ---
 
 ## Claim
@@ -28,3 +29,9 @@ The final regression covers both a 1.25-cell front edge and a 1.25-cell return e
 ## Re-confirmed 2026-08-25
 
 room_patterns retains all 70 texture-repeat and coarse-geometry checks, including the 2x2 repeated source grids and 25 coarse faces, after the unrelated player-anchor assertion; full 25/25 Clang verifier passed.
+
+## FALSIFIED 2026-08-26
+
+The mechanism no longer exists: commit bf40914 deliberately replaced axis-aligned 1/4-cell terrain_voxel_wall staircases with terrain_wall_geometry true contour quads (C088). Repeating one 16-pixel metatile per world cell remains true, but the claim's assertion that the voxel geometry is unchanged and its append_repeating_terrain_voxel_wall dependency are false. C088 and issue #77 carry the current wall contract.
+
+> Anything that cited this claim as proof must be re-checked. Grep the repo for it.

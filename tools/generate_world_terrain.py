@@ -16,7 +16,7 @@ import sys
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 
-from terrain_topology import (CollisionStats, format_supports, pack_supports, parse_scol,  # noqa: E402
+from terrain_topology import (CollisionStats, exclude_rooms, format_supports, pack_supports, parse_scol,  # noqa: E402
                               parse_seed_supports, rasterize_floor_triangles, rectangle_cells,
                               retain_anchored_components, retain_evidenced_rooms, selftest,
                               subtract_occupied, VOXELS_PER_CELL)
@@ -55,6 +55,7 @@ def load_ffa_anchors(rom_path: pathlib.Path, class_def: pathlib.Path) \
     evidence_rooms = set()
     evidence_cells = 0
     vine_cells = set()
+    wall_cells = set()
     for room_y in range(ROOMS_H):
         for room_x in range(ROOMS_W):
             tiles = decode_room_tiles(rom, header.room_bank, room_tile_stream(rom, header, rooms, room_x, room_y),
@@ -66,6 +67,7 @@ def load_ffa_anchors(rom_path: pathlib.Path, class_def: pathlib.Path) \
                 evidence_rooms.add((room_x, room_y))
                 cell_x = room_x * 10 + index % 10
                 cell_z = room_y * 8 + index // 10
+                wall_cells.add((cell_x, cell_z))
                 if metatile in vine_tiles:
                     vine_cells.add((cell_x, cell_z))
                 # AoM caps meet the FFA wall picture on either side of its one-cell footprint. A
@@ -74,7 +76,7 @@ def load_ffa_anchors(rom_path: pathlib.Path, class_def: pathlib.Path) \
                     for x in range((cell_x - 1) * VOXELS_PER_CELL, (cell_x + 2) * VOXELS_PER_CELL):
                         if x >= 0 and z >= 0:
                             anchors.add((x, z))
-    return anchors, evidence_rooms, evidence_cells, len(cliff_tiles), vine_cells
+    return anchors, evidence_rooms, evidence_cells, len(cliff_tiles), vine_cells, wall_cells
 
 
 def support_height_at(cells: dict[int, set[tuple[int, int]]], cell_x: int, cell_z: int) -> float:
@@ -131,6 +133,30 @@ def load_committed_climbs(directory: pathlib.Path) -> list[tuple[float, float, f
             committed.append((values[0] + origin_x, values[1] + origin_z, values[2] + origin_x,
                               values[3] + origin_z, values[8], values[9]))
     return committed
+
+
+def terrain_coordinates(path: pathlib.Path) -> tuple[int, int, int]:
+    parts = path.stem.split("-")
+    if len(parts) != 3:
+        raise ValueError(f"{path}: expected MM-XX-YY terrain filename")
+    return tuple(int(part, 16) for part in parts)
+
+
+def exact_topology_rooms(directory: pathlib.Path, map_index: int) -> set[tuple[int, int]]:
+    """Rooms whose eight level rows are the complete authored topology authority."""
+    result = set()
+    for path in directory.glob("*-*-*.terrain"):
+        file_map, room_x, room_y = terrain_coordinates(path)
+        if file_map != map_index:
+            continue
+        rows = sum(raw.split("#", 1)[0].strip().startswith("level-row ")
+                   for raw in path.read_text(encoding="utf-8").splitlines())
+        if rows == 0:
+            continue
+        if rows != 8:
+            raise ValueError(f"{path}: expected 8 level-row records, found {rows}")
+        result.add((room_x, room_y))
+    return result
 
 
 def derive_vine_climbs(vine_cells: set[tuple[int, int]], cells: dict[int, set[tuple[int, int]]],
@@ -218,9 +244,18 @@ def generate(aom_repo: pathlib.Path, archive: pathlib.Path, rom: pathlib.Path, s
 
     stats = CollisionStats()
     collision_cells = rasterize_floor_triangles(triangles, stats)
-    anchors, evidence_rooms, evidence_cells, cliff_metatiles, vine_cells = load_ffa_anchors(rom, class_def)
+    anchors, evidence_rooms, evidence_cells, cliff_metatiles, vine_cells, wall_cells = load_ffa_anchors(rom, class_def)
+    wall_voxels = {
+        (cx * VOXELS_PER_CELL + vx, cz * VOXELS_PER_CELL + vz)
+        for cx, cz in wall_cells
+        for vx in range(VOXELS_PER_CELL)
+        for vz in range(VOXELS_PER_CELL)
+    }
+    collision_cells = {level: cells - wall_voxels for level, cells in collision_cells.items() if cells - wall_voxels}
     collision_cells, kept_components, rejected_components = retain_anchored_components(collision_cells, anchors)
     collision_cells, rejected_room_voxels = retain_evidenced_rooms(collision_cells, evidence_rooms)
+    authored_rooms = exact_topology_rooms(seed.parent, 0x00)
+    collision_cells, authored_room_voxels = exclude_rooms(collision_cells, authored_rooms)
     seed_lines, seed_cells = parse_seed_supports(seed)
     generated_cells = subtract_occupied(collision_cells, seed_cells)
     rectangles = pack_supports(generated_cells)
@@ -230,8 +265,10 @@ def generate(aom_repo: pathlib.Path, archive: pathlib.Path, rom: pathlib.Path, s
     # (stacked supports put two real levels on one cell), so auto-emitted links contradict the
     # gameplay oracle. Climb links stay committed room overlays; map-space climbs remain available
     # to authors in MM-map.terrain.
-    calibrated_rooms = {tuple(int(part, 16) for part in name.stem.split("-"))[1:]  # (room_x, room_y)
-                        for name in seed.parent.glob("*-*-*.terrain")}
+    calibrated_rooms = {(room_x, room_y)
+                        for name in seed.parent.glob("*-*-*.terrain")
+                        for file_map, room_x, room_y in (terrain_coordinates(name),)
+                        if file_map == 0x00}
     committed = load_committed_climbs(seed.parent)
     climb_lines, climb_stats = derive_vine_climbs(vine_cells, collision_cells, calibrated_rooms, committed)
     if rectangle_cells(rectangles) != generated_cells:
@@ -266,7 +303,8 @@ def generate(aom_repo: pathlib.Path, archive: pathlib.Path, rom: pathlib.Path, s
           f"{stats.rejected_nonpositive} non-positive triangles omitted")
     print(f"FFA evidence: {cliff_metatiles} cliff metatiles + vine $0b, {evidence_cells} map cells; "
           f"{kept_components} collision components retained, {rejected_components} unrelated components rejected, "
-          f"{rejected_room_voxels} partial voxels removed from rooms with no facade evidence")
+          f"{rejected_room_voxels} partial voxels removed from rooms with no facade evidence, "
+          f"{authored_room_voxels} collision voxels replaced in {len(authored_rooms)} exact authored rooms")
     print(f"topology: levels [{levels}], {occupied} occupied voxels, {generated} generated after seeds, "
           f"{len(seed_lines)} exact + {len(rectangles)} packed supports")
     print(f"vine climbs: {climb_stats['runs']} straight run(s) from {len(vine_cells)} vine cell(s), "
@@ -298,7 +336,7 @@ def main() -> int:
     if args.selftest:
         accepted, rejected = selftest()
         cliff_tiles = load_cliff_metatiles(args.class_def)
-        if 0x51 not in cliff_tiles or 0x52 not in cliff_tiles or 0x37 in cliff_tiles:
+        if not {0x34, 0x51, 0x52, 0x64} <= cliff_tiles or 0x37 in cliff_tiles:
             raise AssertionError("shared outdoor class table did not distinguish cliffs from trees")
         # A vertical vine run whose north end stands on a level-2 support emits one climb with the
         # support's elevation span; the same run with no support underneath is counted flat.
