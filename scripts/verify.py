@@ -89,9 +89,13 @@ def main() -> int:
 
     run([clang_format, "--dry-run", "--Werror", *sources])
     run([sys.executable, "tools/check_structure.py"])
+    run([sys.executable, "tools/project_state.py", "--root", "."])
     run([sys.executable, "tools/extract/tile_look.py", "--selftest"])
     run([sys.executable, "tools/extract/contact_sheet.py", "--selftest"])
     run([sys.executable, "tools/extract/world_census.py", "--selftest"])
+    run([sys.executable, "tools/derive_ffa_terrain.py", "--selftest"])
+    run([sys.executable, "tools/generate_ffa_world_terrain.py", "--selftest"])
+    run([sys.executable, "tools/render_aom_connected_map.py", "--selftest"])
 
     configure_env = os.environ.copy()
     configure_env["CXX"] = clangxx

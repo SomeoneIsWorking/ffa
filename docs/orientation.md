@@ -250,9 +250,10 @@ contour conserves 9.5 cell² across four, and the northwest level-1 contour cons
 `(7,5)` sees four supports with areas 8/6/13/2 cell² at levels 4/5/3/1. Its lower-east outline
 contains the source's vertical → diagonal-in → diagonal-out → horizontal V; five facade arcs consume
 all 39 cliff-art cells across 14 support-derived segments, and 13 true contour edges close to their
-exact lower levels. Five vine links interpolate between elevations. `TerrainLayout` contains repo-authored numeric
-topology only; the FFA ROM remains the source of pixels and collision semantics, while AoM is an
-offline layout reference. Map `$00` room `(7,6)` sees the exact 5.5-cell² northwest contour—west
+exact lower levels. Five vine links interpolate between elevations. `TerrainLayout` contains
+repo-authored or ROM-derived numeric topology; the FFA ROM remains the source of pixels, collision
+semantics, and connected relative contours, while AoM is an independent visual reference. Map `$00`
+room `(7,6)` sees the exact 5.5-cell² northwest contour—west
 boundary, south run, diagonal shoulder, and east return—plus 2 cell² of the southeast contour.
 The `$51/$52` and `$6e/$69` strips paint those real facades instead of the generic pattern flattening
 the contour into a six-cell rectangle. The same layouts build terrain and back
@@ -260,18 +261,19 @@ the contour into a six-cell rectangle. The same layouts build terrain and back
 use a climb link. A dot in a level row means
 no horizontal support when that elevation has no authored outline.
 The other three loops are room `(7,4)`'s FFA-shaped disconnected platforms (20 cell² total, levels
-4/5/6). Its complete eight-row room topology replaces AoM collision in that room; blending the two
-different plans produced duplicate floating caps. `$34` and `$64` are cliff-family facade cells in
+4/5/6). Its complete eight-row room topology preserves stable facade/climb support names; the
+connected contour solver independently reproduces its 10/6, 6/4, and 4/5 area/level pairs. `$34`
+and `$64` are cliff-family facade cells in
 the shared classifier, so the offline wall-footprint filter and runtime wall-art resolver agree.
-`tools/generate_world_terrain.py` expands this to the complete map `$00` authoring pass. It reads the
-256 user-supplied AoM M0000 collision rooms offline, quantizes floors/ramps onto the same 1/4-cell
-voxel grid, and gates every component against decoded FFA cliff/vine evidence. Its output lives at
+`tools/generate_ffa_world_terrain.py` expands this to the complete map `$00` derivation pass. It
+labels all 15 connected horizontal components around 5,358 FFA cliff/vine cells, measures 22
+directed facade-depth candidates (15 shortest-path edges), and expands elevated metatiles onto the same 1/4-cell voxel grid.
+Its output lives at
 `data/generated/terrain/00-map.terrain`, is gitignored, and is the map-topology source when present;
-complete eight-row room files replace generated collision there, while other committed room files
-overlay exact FFA facade and climb semantics. The runtime never opens an
-AoM asset or parser. See `docs/terrain-generation.md` for the source boundary, denominators, and
-reproduction command. FFA-only cliff-run counting could also derive relative heights; AoM is the
-selected offline oracle, not the only possible mechanism.
+complete eight-row room files replace inferred cells there, while other committed room files overlay
+exact facade and climb semantics. The runtime never opens an AoM asset or parser. The retained
+`generate_world_terrain.py` importer and `render_aom_connected_map.py` viewer make AoM/Vita an
+offline differential comparison only. See `docs/terrain-generation.md` for commands and denominators.
 
 `offset-x`/`offset-z` moves an explicitly named model rather than inferring support from neighbours.
 `prop x,y $NN model ...` is the deliberate same-cell overlay: the ordinary cell placement owns the

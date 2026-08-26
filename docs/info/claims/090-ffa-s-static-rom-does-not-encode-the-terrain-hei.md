@@ -1,9 +1,10 @@
 ---
 id: C090
 kind: claim
-status: holds
+status: falsified
 created: 2026-08-25
 tags: terrain,world,hd2d
+falsified_on: 2026-08-26
 ---
 
 ## Claim
@@ -17,3 +18,12 @@ Measured 2026-08-25 against the AoM-derived map-$00 voxel truth (data/generated/
 ## What would falsify it
 
 a static ROM table or attribute bit whose value predicts measured terrain level on map $00 better than chance, or two outdoor maps where identical cliff-run patterns provably carry different encoded heights
+
+## FALSIFIED 2026-08-26
+
+The connected facade graph preserves the information the non-cliff flood fill discarded: 5,358
+facade cells form 22 directed descent candidates among 15 horizontal components, all reach one
+boundary base through 15 selected shortest-path edges, and room (7,4) independently derives the
+existing 10/6, 6/4, and 4/5 area/level pairs.
+
+> Anything that cited this claim as proof must be re-checked. Grep the repo for it.
