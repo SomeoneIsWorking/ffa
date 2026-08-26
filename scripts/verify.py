@@ -17,6 +17,8 @@ FORMAT_PATHS = (
     "src/app/control_panel.cpp",
     "src/app/control_panel.h",
     "src/app/control_state.h",
+    "src/app/live_scene.cpp",
+    "src/app/live_scene.h",
     "src/app/native_obj_atlas.cpp",
     "src/app/native_obj_atlas.h",
     "src/app/native_obj_atlas_checkpoint.cpp",
@@ -25,6 +27,8 @@ FORMAT_PATHS = (
     "src/app/native_obj_palette_checkpoint.cpp",
     "src/app/rml_renderer.cpp",
     "src/app/rml_renderer.h",
+    "src/app/scene_assets.cpp",
+    "src/app/scene_assets.h",
     "src/app/window.cpp",
     "src/app/window.h",
     "src/gb/machine.h",
@@ -35,6 +39,8 @@ FORMAT_PATHS = (
     "src/render/diorama.h",
     "src/world/diorama_mesh.cpp",
     "src/world/diorama_mesh.h",
+    "src/world/aom_world_mesh.cpp",
+    "src/world/aom_world_mesh.h",
     "src/world/metatile_shapes.cpp",
     "src/world/metatile_shapes.h",
     "src/world/room_scene_geometry.cpp",
@@ -98,6 +104,7 @@ def main() -> int:
     run([sys.executable, "tools/geometry_preview.py", "--selftest"])
     run([sys.executable, "tools/render_aom_connected_map.py", "--selftest"])
     run([sys.executable, "tools/compare_world_geometry.py", "--selftest"])
+    run([sys.executable, "tools/generate_aom_world_mesh.py", "--selftest"])
 
     configure_env = os.environ.copy()
     configure_env["CXX"] = clangxx

@@ -17,8 +17,8 @@ codemap describes ownership, and the RE frontier describes evidence order; none 
 
 ## Current focus
 
-S005 — extend the map-$00 contour result without overstating maps or traversal links that have not
-been independently validated.
+S005 — retain the verified map-$00 room geometry while grounding materials and actor/traversal
+projection without overstating maps that have not been independently validated.
 
 ## Capability details
 
@@ -48,28 +48,31 @@ world coverage is not verified.
 
 ### S004 — Run enhanced gameplay in a connected HD-2D world
 
-Evidence: `app/connected_world`, `app/live_scene`, and the SDL_GPU renderer stream 25 room chunks;
-the map-$00 `(7,4)` diagnostic loaded the 272-cell Vita-backed private terrain cache as 229 validated
-room views and rendered the connected view without opening the archive at runtime.
+Evidence: `app/connected_world`, `app/live_scene`, and the SDL_GPU renderer stream 25 FFA room chunks
+or select one of 256 private AoM map-$00 room meshes by the active room identity.
+The room camera frames the actual mesh bounds when no player anchor exists, and source-projected
+supports use the same world anchor for actors and geometry.
 
-Gap: Native dialog/window presentation, audio, terrain beyond map `$00`, and complete progression
-remain outside the demonstrated enhanced path.
+Gap: The AoM triangle path currently uses neutral generated vertex colours rather than the SMDL's
+materials/textures, and actor feet still use FFA traversal projection while the camera samples the
+selected visual surface. Native dialog/window presentation, audio, maps beyond `$00`, and complete
+progression remain outside the demonstrated enhanced path.
 
 ### S005 — Derive and render faithful world terrain geometry
 
-Evidence: claims C095/C096 establish the full-world registration and FFA source-picture projection.
-The Vita M0000 census decodes 272/272 cells, normalizes them by 30 at identity X/Z, and crops the
-appended south row. `generate_world_terrain.py --scope full` rasterizes 18,408 floor/ramp triangles
-to 144,298 occupied quarter-cell voxels while preserving three exact FFA room topologies. Instrument
-I025 compares the resulting private runtime terrain against 72,096 clipped collision triangles with
-one shared View; the major massif layout aligns. The real renderer loaded 15,972 generated supports
-as 229 room views and rendered a 25-room neighborhood. I023/C094 remain the independent FFA-only
-check: 5,358 facades and 15/15 contour components, including room `(7,4)`'s 10/6, 6/4, 4/5 islands.
+Evidence: claims C095/C096 establish the map registration and FFA source-picture projection. I026
+decodes 272/272 Vita M0000 meshes into 256/256 separate private room streams, validates them in C++,
+and selects the active room through `app/live_scene`. AoM's room harness independently loaded only
+`M0000_07_04` and placed its player at Y=330; the FFA runtime selected that same stream, sampled
+Y=11 after normalization, and reproduced its U-shaped silhouette. The deliberately merged and
+mosaicked variants showed the giant columns/plane and therefore demonstrated the opposite result.
+I023/C094 remain the independent FFA-only contour check.
 
-Gap: The private terrain is a quarter-cell collision approximation with visible residuals against
-continuous AoM slopes and three intentionally preserved exact FFA rooms. FFA-only flood-fill recovers
-only 155 elevated cap cells because passable ramps/gates connect terraces; a complete FFA-only height
-solver is not established. Maps beyond `$00` and vine mount/dismount paths remain unverified.
+Gap: SMDL materials/UVs are not yet carried into the FFA renderer, so the exact triangles use neutral
+vertex colours. Room streams are mutually exclusive AoM states; a simultaneously connected SMDL
+mosaic is diagnostic and not faithful runtime composition. Actor/traversal projection, maps beyond
+`$00`, and vine mount/dismount paths remain unverified. I024/I025 are distrusted for runtime
+acceptance; sampled-floor supports remain prohibited because they invent box walls.
 
 ### S006 — Present native actors and live UI state in the diorama
 
@@ -94,7 +97,9 @@ synthesis as an unimplemented step.
 
 ### S009 — Verify first-party structure, formatting, lint, build, tests, and instruments
 
-Evidence: `scripts/verify.py` runs clang-format, the structure ratchet, eight Python instrument
+Evidence: `scripts/verify.py` runs clang-format, the structure ratchet, nine Python instrument
 selftests, a Clang/Ninja build, 25 CTest cases, the application selftest, and clang-tidy. The combined
-gate passed on 2026-08-26 after the full-world registration, private-cache comparison, and
-complete-map Vita clipping tools were added.
+gate passed on 2026-08-27 after source/world terrain projection, sampled-support-cache refusal,
+static mesh framing, room-owned private SMDL loading, active-surface camera sampling, and the Vita
+diagnostic tools were verified together. The no-argument launcher then loaded 256 room streams,
+initialized the enhanced Vulkan path, and ran 429 frames in a bounded smoke test.

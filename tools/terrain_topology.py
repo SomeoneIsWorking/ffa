@@ -174,8 +174,9 @@ def _inside_polygon(x: float, z: float, points: list[tuple[float, float]]) -> bo
     return inside
 
 
-def parse_seed_supports(path: pathlib.Path) -> tuple[list[str], dict[int, set[tuple[int, int]]]]:
-    """Read committed supports verbatim and rasterize their occupied authoring cells."""
+def parse_seed_supports(path: pathlib.Path, *, world_space: bool = False) \
+        -> tuple[list[str], dict[int, set[tuple[int, int]]]]:
+    """Read supports verbatim and rasterize source-picture or emitted world cells."""
     lines = []
     occupied: dict[int, set[tuple[int, int]]] = collections.defaultdict(set)
     for number, raw in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
@@ -184,11 +185,21 @@ def parse_seed_supports(path: pathlib.Path) -> tuple[list[str], dict[int, set[tu
             continue
         if body[0] == "climb":
             continue  # derived climb links are not support topology; supports are the seed surface
-        if body[0] != "support" or len(body) < 9 or len(body[4:]) % 2:
+        if body[0] != "support" or len(body) < 9:
             raise ValueError(f"{path}:{number}: expected a support record")
+        coordinate_start = 4
+        source_projected = False
+        if body[coordinate_start].startswith("projection="):
+            projection = body[coordinate_start].removeprefix("projection=")
+            if projection not in ("source", "world"):
+                raise ValueError(f"{path}:{number}: projection must be source or world")
+            source_projected = projection == "source"
+            coordinate_start += 1
+        if len(body[coordinate_start:]) < 6 or len(body[coordinate_start:]) % 2:
+            raise ValueError(f"{path}:{number}: expected at least three support x/z pairs")
         try:
             level = round(float(body[2].removeprefix("level=")) * VOXELS_PER_CELL)
-            points = [(float(body[i]), float(body[i + 1])) for i in range(4, len(body), 2)]
+            points = [(float(body[i]), float(body[i + 1])) for i in range(coordinate_start, len(body), 2)]
         except ValueError as exc:
             raise ValueError(f"{path}:{number}: invalid support number") from exc
         lines.append(" ".join(body))
@@ -199,8 +210,42 @@ def parse_seed_supports(path: pathlib.Path) -> tuple[list[str], dict[int, set[tu
         for z in range(min_z, max_z):
             for x in range(min_x, max_x):
                 if _inside_polygon((x + 0.5) / VOXELS_PER_CELL, (z + 0.5) / VOXELS_PER_CELL, points):
-                    occupied[level].add((x, z))
+                    world_z = z + level if world_space and source_projected else z
+                    if 0 <= world_z < MAP_VOXELS_H:
+                        occupied[level].add((x, world_z))
     return lines, dict(occupied)
+
+
+def project_visible_world_to_source(source: dict[int, set[tuple[int, int]]]) \
+        -> tuple[dict[int, set[tuple[int, int]]], int, int]:
+    """Inverse-project AoM world floors into FFA's source picture and resolve occlusion.
+
+    At quarter-cell precision ``source_z = world_z - level``. Multiple collision floors can occupy
+    one projected pixel (interiors and hidden layers do this); the highest level is nearest the
+    orthographic camera and is the only floor whose art can be visible there.
+    """
+    visible: dict[tuple[int, int], int] = {}
+    clipped = 0
+    occluded = 0
+    for level, cells in source.items():
+        for x, world_z in cells:
+            source_z = world_z - level
+            if not (0 <= x < MAP_VOXELS_W and 0 <= source_z < MAP_VOXELS_H):
+                clipped += 1
+                continue
+            key = (x, source_z)
+            previous = visible.get(key)
+            if previous is None:
+                visible[key] = level
+            elif level > previous:
+                visible[key] = level
+                occluded += 1
+            else:
+                occluded += 1
+    projected: dict[int, set[tuple[int, int]]] = collections.defaultdict(set)
+    for cell, level in visible.items():
+        projected[level].add(cell)
+    return dict(projected), clipped, occluded
 
 
 def subtract_occupied(source: dict[int, set[tuple[int, int]]],
@@ -432,7 +477,7 @@ def format_supports(rectangles: list[Support], wall_metatile: int = 0x51) -> lis
         name = f"auto-l{rectangle.level_quarters:03d}-{index:04d}"
         points = rectangle.outline
         outline = "  ".join(f"{_coordinate(x)} {_coordinate(z)}" for x, z in points)
-        lines.append(f"support {name} level={level:g} wall=${wall_metatile:02x}  {outline}")
+        lines.append(f"support {name} level={level:g} wall=${wall_metatile:02x} projection=source  {outline}")
     return lines
 
 
@@ -446,6 +491,9 @@ def selftest() -> tuple[int, int]:
     assert occupied[4] == {(0, 0), (0, 1), (0, 2), (0, 3), (1, 1),
                             (1, 2), (1, 3), (2, 2), (2, 3), (3, 3)}
     assert occupied[5] and occupied[6] and occupied[7]
+
+    projected, clipped, occluded = project_visible_world_to_source({4: {(0, 4), (1, 0)}, 8: {(0, 8)}})
+    assert projected == {8: {(0, 0)}} and clipped == 1 and occluded == 1
 
     source = {1: {(0, 0), (1, 0), (0, 1), (1, 1), (3, 1)}}
     rectangles = pack_supports(source)

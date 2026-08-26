@@ -157,7 +157,8 @@ bool TerrainMapTopology::validate_seams(const std::map<std::array<int, 3>, Terra
                 const TerrainSupport* continuation =
                     neighbor == layouts.end() ? nullptr : neighbor->second.support(support.name);
                 if (continuation == nullptr || continuation->level != support.level ||
-                    continuation->wall_metatile != support.wall_metatile) {
+                    continuation->wall_metatile != support.wall_metatile ||
+                    continuation->source_projected != support.source_projected) {
                     error = layout.path.string() + ": clipped support '" + support.name +
                             "' has no matching continuation in room (" + std::to_string(key[1] + dx) + "," +
                             std::to_string(key[2] + dz) + ")";

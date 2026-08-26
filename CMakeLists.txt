@@ -112,6 +112,7 @@ add_custom_target(shaders DEPENDS ${SHADER_HEADERS})
 # ── world + render: the diorama ────────────────────────────────────────────────────────────────
 add_library(ffa_world STATIC
     src/world/actor_terrain.cpp
+    src/world/aom_world_mesh.cpp
     src/world/vox_model.cpp
     src/world/rom_data.cpp
     src/world/collision.cpp
@@ -262,7 +263,8 @@ add_test(NAME tidy_connected_world
 add_test(NAME tidy_gameplay_scene
          COMMAND ${CLANG_TIDY_EXE} -p ${CMAKE_BINARY_DIR}
                  ${CMAKE_CURRENT_SOURCE_DIR}/src/app/gameplay_runtime.cpp
-                 ${CMAKE_CURRENT_SOURCE_DIR}/src/app/live_scene.cpp)
+                 ${CMAKE_CURRENT_SOURCE_DIR}/src/app/live_scene.cpp
+                 ${CMAKE_CURRENT_SOURCE_DIR}/src/app/scene_assets.cpp)
 add_test(NAME tidy_room_props
          COMMAND ${CLANG_TIDY_EXE} -p ${CMAKE_BINARY_DIR}
                  ${CMAKE_CURRENT_SOURCE_DIR}/src/world/room_prop_geometry.cpp)
@@ -272,6 +274,7 @@ add_test(NAME tidy_room_patterns
 add_test(NAME tidy_terrain_layout
          COMMAND ${CLANG_TIDY_EXE} -p ${CMAKE_BINARY_DIR}
                  ${CMAKE_CURRENT_SOURCE_DIR}/src/world/actor_terrain.cpp
+                 ${CMAKE_CURRENT_SOURCE_DIR}/src/world/aom_world_mesh.cpp
                  ${CMAKE_CURRENT_SOURCE_DIR}/src/world/diorama_mesh.cpp
                  ${CMAKE_CURRENT_SOURCE_DIR}/src/world/room_scene_geometry.cpp
                  ${CMAKE_CURRENT_SOURCE_DIR}/src/world/terrain_facade_geometry.cpp
@@ -334,6 +337,7 @@ set(FORMATTED_SOURCES
     src/app/native_renderer_state.cpp src/app/native_renderer_state.h
     src/app/rml_renderer.cpp src/app/rml_renderer.h
     src/app/rom_room_scene.cpp src/app/rom_room_scene.h
+    src/app/scene_assets.cpp src/app/scene_assets.h
     src/app/window.cpp src/app/window.h
     src/gb/machine.cpp src/gb/machine.h src/hooks/overrides.h src/main.cpp
     src/render/camera_rig.cpp src/render/camera_rig.h
@@ -346,6 +350,7 @@ set(FORMATTED_SOURCES
     src/render/shadow_map.cpp src/render/shadow_map.h
     src/render/sprite_gpu_cache.cpp src/render/sprite_gpu_cache.h
     src/render/terrain_texture_upload.cpp src/render/terrain_texture_upload.h
+    src/world/aom_world_mesh.cpp src/world/aom_world_mesh.h
     src/world/diorama_mesh.cpp src/world/diorama_mesh.h
     src/world/metatile_shapes.cpp src/world/metatile_shapes.h
     src/world/room_patterns.cpp src/world/room_patterns.h

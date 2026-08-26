@@ -204,6 +204,16 @@ int main() {
                   cap.size() >= 6 && cap[0].u != cap[2].u && cap[0].v != cap[1].v,
               "voxel support caps preserve the full flipped texture, upward normals, palette, shade, and exact area");
 
+        support.source_projected = true;
+        std::vector<Vertex> projected_cap;
+        const TerrainSupportGeometryStats projected_stats =
+            append_terrain_support_cap(projected_cap, support, support_art, support_shading);
+        check(projected_stats.vertices == stats.vertices &&
+                  std::ranges::all_of(projected_cap, [](const Vertex& vertex) { return vertex.z >= 2.0f; }) &&
+                  std::ranges::any_of(projected_cap,
+                                      [](const Vertex& vertex) { return vertex.z == 2.0f && vertex.palette == 5.0f; }),
+              "a source-projected cap samples source cell zero but emits at world Z source+level");
+
         TerrainLayout local_art_layout;
         // Loaded through a fixture below; the direct cap test's support is reused after loading so
         // local cliff lookup exercises the shipping classifier instead of a duplicate test rule.
@@ -358,6 +368,8 @@ int main() {
             check(upper_west && terrain_support_owns_cell(*upper_west, 0, 0) &&
                       !terrain_support_owns_cell(*upper_west, 9, 7),
                   "support replacement applies only to cells with positive polygon overlap");
+            check(upper_west && upper_west->source_projected && upper_west->world_point({1.5f, 0.5f}).z == 4.5f,
+                  "source-picture support coordinates unproject to world Z without changing art ownership");
             check(lower_east && lower_east->outline.size() == 11 && lower_east->outline[10].x == 7.0f &&
                       lower_east->outline[10].z == 4.0f && lower_east->outline[0].x == 6.0f &&
                       lower_east->outline[0].z == 5.0f && lower_east->outline[1].x == 7.0f &&
@@ -370,9 +382,9 @@ int main() {
             check(lower_corner.support_name == "lower-east" && lower_corner.support_first_edge == 8 &&
                       lower_corner.support_vertices == std::vector<int>({8, 10, 0, 1, 3}) &&
                       lower_corner.path.size() == 5 && lower_corner.path[0].x == 7.0f &&
-                      lower_corner.path[0].z == 2.0f && lower_corner.path[1].x == 7.0f &&
-                      lower_corner.path[1].z == 4.0f && lower_corner.path[2].x == 6.0f &&
-                      lower_corner.path[2].z == 5.0f,
+                      lower_corner.path[0].z == 5.0f && lower_corner.path[1].x == 7.0f &&
+                      lower_corner.path[1].z == 7.0f && lower_corner.path[2].x == 6.0f &&
+                      lower_corner.path[2].z == 8.0f,
                   "facade art derives its turning wall top directly from the lower support V");
             check(terrain->climbs().size() == 5, "all five authored room (7,5) climb links are retained");
 
@@ -416,20 +428,22 @@ int main() {
                       authored.terrain_support_vertices == authored.terrain_support_triangles * 3 &&
                       std::abs(authored.terrain_support_projected_area - 29.0f) < 0.001f,
                   "rendered caps tessellate the same four supports without gaining bounding-box area");
-            check(authored.terrain_support_skirt_edges == 13 && authored.terrain_support_skirt_vertices == 1236,
-                  "every true contour end closes with wall quads while room-seam continuations remain open");
+            check(authored.terrain_support_skirt_edges == 11 && authored.terrain_support_skirt_vertices == 1116,
+                  std::format("every true contour end closes with wall quads while room-seam continuations remain "
+                              "open ({} edges, {} vertices)",
+                              authored.terrain_support_skirt_edges, authored.terrain_support_skirt_vertices));
             std::vector<Vertex> skirt_vertices;
             const TerrainSupportSkirtStats skirt_stats =
                 append_terrain_support_skirts(skirt_vertices, *terrain, tiles, art, 0.94f);
-            const auto level_three_to_one = std::ranges::any_of(skirt_vertices, [](const Vertex& vertex) {
-                return vertex.x == 9.0f && vertex.z == 6.0f && vertex.y == 1.0f && vertex.nz == 1.0f;
-            });
-            const auto level_one_to_zero  = std::ranges::any_of(skirt_vertices, [](const Vertex& vertex) {
-                return vertex.x == 9.0f && vertex.z == 6.0f && vertex.y == 0.0f && vertex.nx == -1.0f;
-            });
-            check(skirt_stats.edges == 13 && skirt_stats.vertices == 1236 && skirt_stats.missing_wall_art == 0 &&
-                      skirt_stats.overlapping_facade == 0 && level_three_to_one && level_one_to_zero,
-                  "closure walls span internal diagonals and the level-3/1 and level-1/0 boundaries");
+            const auto level_three_world = std::ranges::any_of(
+                skirt_vertices, [](const Vertex& vertex) { return vertex.y == 3.0f && vertex.z >= 5.0f; });
+            const auto level_one_world = std::ranges::any_of(
+                skirt_vertices, [](const Vertex& vertex) { return vertex.y == 1.0f && vertex.z >= 7.0f; });
+            check(skirt_stats.edges == 11 && skirt_stats.vertices == 1116 && skirt_stats.missing_wall_art == 0 &&
+                      level_three_world && level_one_world,
+                  std::format("closure walls use projected world planes and suppress two source-overlap edges "
+                              "({} edges, {} vertices, level-3={}, level-1={})",
+                              skirt_stats.edges, skirt_stats.vertices, level_three_world, level_one_world));
 
             check(authored.terrain_facades == 5 && authored.terrain_facade_segments == 14 &&
                       authored.terrain_facade_source_cells == 39 && authored.terrain_facade_vertices == 936,
@@ -454,7 +468,7 @@ int main() {
             check(!enemy_on_vine && !enemy_sprite.vertices.empty() &&
                       std::abs(enemy_sprite.vertices.front().x - 7.5f) < 0.001f &&
                       std::abs(enemy_sprite.vertices.front().y - 3.0f) < 0.001f &&
-                      std::abs(enemy_sprite.vertices.front().z - 3.0625f) < 0.001f,
+                      std::abs(enemy_sprite.vertices.front().z - 6.0625f) < 0.001f,
                   "the real slot-8 baseline stands on level three instead of snapping onto an overlapping vine");
 
             const TerrainLayout* contour_room   = terrain_library.find(0x00, 7, 6);

@@ -11,7 +11,7 @@ import argparse
 import os
 import pathlib
 
-from aom_vita_geometry import extract_visual_meshes, map_entries
+from aom_vita_geometry import clip_visual_room_ownership, extract_visual_meshes, map_entries
 from geometry_preview import Mesh, clip_meshes, rasterize, write_obj, write_png
 
 
@@ -64,6 +64,13 @@ def selftest() -> None:
         assert "sparse" in str(error)
     else:
         raise AssertionError("sparse complete-map geometry was accepted")
+    left = Mesh("M0000_00_00", ((0.0, 0.0, 0.0), (20.0, 0.0, 0.0),
+                                  (0.0, 0.0, 8.0)), ((0, 1, 2),))
+    right = Mesh("M0000_01_00", ((0.0, 1.0, 0.0), (20.0, 1.0, 0.0),
+                                   (20.0, 1.0, 8.0)), ((0, 1, 2),))
+    owned = clip_visual_room_ownership([left, right], 0, 10.0, 8.0, 2, 1)
+    assert all((point[0] <= 10.0 if mesh.name.endswith("00_00") else point[0] >= 10.0)
+               for mesh in owned for point in mesh.vertices)
 
 
 def main() -> int:
@@ -87,8 +94,8 @@ def main() -> int:
         selftest()
         print("selftest: overlapping near/far triangles both rasterized, preview was non-empty, "
               "a 3x3 name grid kept its center, crop clipping retained no outside vertex, and "
-              "complete-map discovery accepted 4/4 cells while rejecting a sparse 3/4 grid "
-              "(6/6 checks passed)")
+              "complete-map discovery accepted 4/4 cells while rejecting a sparse 3/4 grid, and "
+              "mosaic ownership removed cross-cell overlap (7/7 checks passed)")
         return 0
     try:
         archive = args.archive or (pathlib.Path(os.environ["AOM_VITA_ARCHIVE"])
@@ -106,7 +113,9 @@ def main() -> int:
                        (cy - args.radius) * AOM_ROOM_DEPTH,
                        (cx + args.radius + 1) * AOM_ROOM_WIDTH,
                        (cy + args.radius + 1) * AOM_ROOM_DEPTH)
-        meshes = clip_meshes(raw_meshes, crop_bounds)
+        owned_meshes = clip_visual_room_ownership(raw_meshes, args.map, AOM_ROOM_WIDTH, AOM_ROOM_DEPTH,
+                                                  map_grid[0], map_grid[1])
+        meshes = clip_meshes(owned_meshes, crop_bounds)
         rows, drawn, _ = rasterize(meshes, args.width, args.height)
         if drawn == 0:
             raise ValueError(f"0/{sum(len(mesh.faces) for mesh in meshes)} triangles reached the preview")
@@ -123,8 +132,8 @@ def main() -> int:
     ys = [point[1] for mesh in meshes for point in mesh.vertices]
     zs = [point[2] for mesh in meshes for point in mesh.vertices]
     print(f"Vita archive: {entry_count} entries scanned, {len(raw_meshes)}/{map_grid[0] * map_grid[1]} "
-          f"visual meshes decoded before spatial clipping; {len(meshes)} intersect "
-          f"the {len(requested_cells)}-cell filename window")
+          f"visual meshes decoded; active-room ownership retained {len(owned_meshes)}/"
+          f"{map_grid[0] * map_grid[1]} cells before the {len(requested_cells)}-cell crop")
     print(f"connected geometry: {raw_faces} source triangles clipped to {faces}, {vertices} clipped "
           f"vertices, {drawn}/{faces} non-degenerate triangles reached the preview")
     print(f"authored bounds: x {min(xs):g}..{max(xs):g}, y {min(ys):g}..{max(ys):g}, "

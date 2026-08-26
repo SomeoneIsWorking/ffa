@@ -134,11 +134,11 @@ Vertex make_vertex(const Point& point, float level, int cell_x, int cell_z, int 
             .shade   = sample_shade(shading, local_x, local_z)};
 }
 
-void push_voxel_top(std::vector<Vertex>& vertices, int pixel_x, int pixel_z, float level, const CellArt& art, int art_x,
-                    int art_z, int art_size, float shade) {
+void push_voxel_top(std::vector<Vertex>& vertices, int pixel_x, int pixel_z, float level, float world_z_offset,
+                    const CellArt& art, int art_x, int art_z, int art_size, float shade) {
     constexpr float kScale     = 1.0f / static_cast<float>(kTerrainVoxelsPerCell);
     const float x0             = static_cast<float>(pixel_x) * kScale;
-    const float z0             = static_cast<float>(pixel_z) * kScale;
+    const float z0             = static_cast<float>(pixel_z) * kScale + world_z_offset;
     const float x1             = x0 + kScale;
     const float z1             = z0 + kScale;
     const float points[4][3]   = {{x0, level, z0}, {x0, level, z1}, {x1, level, z1}, {x1, level, z0}};
@@ -280,7 +280,8 @@ TerrainSupportGeometryStats append_terrain_support_cap(std::vector<Vertex>& vert
         const float x                           = (static_cast<float>(pixel.x) + 0.5f) * kPixel;
         const float z                           = (static_cast<float>(pixel.z) + 0.5f) * kPixel;
         push_voxel_top(
-            vertices, pixel.x, pixel.z, support.level, room_art[cell], art_x, art_z, kArtPixelsPerTerrainVoxel,
+            vertices, pixel.x, pixel.z, support.level, support.source_projected ? support.level : 0.0f, room_art[cell],
+            art_x, art_z, kArtPixelsPerTerrainVoxel,
             sample_shade(room_shading[cell], x - static_cast<float>(cell_x), z - static_cast<float>(cell_z)));
         constexpr int kTerrainVoxelsPerQuadrant = kTerrainVoxelsPerCell / 2;
         quadrant_emitted[cell * 4 + static_cast<std::size_t>((local_z / kTerrainVoxelsPerQuadrant) * 2 +
@@ -315,14 +316,16 @@ TerrainSupportSkirtStats append_terrain_support_skirts(std::vector<Vertex>& vert
         const int edge_count   = static_cast<int>(support.outline.size());
         for (int edge = 0; edge < edge_count; ++edge) {
             if (support.edge_is_open(edge)) continue;
-            const Point& start = support.outline[static_cast<std::size_t>(edge)];
-            const Point& end   = support.outline[static_cast<std::size_t>((edge + 1) % edge_count)];
+            const Point& source_start = support.outline[static_cast<std::size_t>(edge)];
+            const Point& source_end   = support.outline[static_cast<std::size_t>((edge + 1) % edge_count)];
+            const Point start         = support.world_point(source_start);
+            const Point end           = support.world_point(source_end);
             const Point midpoint{.x = std::midpoint(start.x, end.x), .z = std::midpoint(start.z, end.z)};
 
             float adjacent_level  = 0.0f;
             bool hidden_by_higher = false;
             for (const TerrainSupport& other : layout.supports()) {
-                if (&other == &support || !other.contains(midpoint.x, midpoint.z)) continue;
+                if (&other == &support || !other.contains_world(midpoint.x, midpoint.z)) continue;
                 if (other.level >= support.level) {
                     hidden_by_higher = true;
                     break;
@@ -343,10 +346,7 @@ TerrainSupportSkirtStats append_terrain_support_skirts(std::vector<Vertex>& vert
                 }
             }
             float skirt_top = support.level;
-            if (facade_owner != nullptr) {
-                if (facade_owner->bottom < adjacent_level - kTerrainGeometryEpsilon) { ++stats.overlapping_facade; }
-                skirt_top = facade_owner->bottom;
-            }
+            if (facade_owner != nullptr) { skirt_top = facade_owner->bottom; }
             if (skirt_top <= adjacent_level + kTerrainGeometryEpsilon) continue;
 
             append_repeating_terrain_wall(vertices, start, end, adjacent_level, skirt_top, wall_art, shade);

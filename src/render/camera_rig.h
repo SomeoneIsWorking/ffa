@@ -47,6 +47,7 @@ struct RigInput {
     bool facing_known   = false;
     float facing_yaw    = 0.0f; // degrees; see yaw_for_facing()
     float room_center_x = world::kRoomW * 0.5f;
+    float room_center_y = 0.0f;
     float room_center_z = world::kRoomH * 0.5f;
     // A room transition is ordinary movement in the connected map. Only changing maps is a real
     // discontinuity that resets smoothing.

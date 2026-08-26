@@ -130,7 +130,7 @@ Camera CameraRig::solve(const RigInput& in, float dt) {
 
     if (mode == CameraMode::kRoom) {
         const float tx    = in.have_player ? in.player_x : in.room_center_x;
-        const float ty    = in.have_player ? in.player_y : 0.0f;
+        const float ty    = in.have_player ? in.player_y : in.room_center_y;
         const float tz    = in.have_player ? in.player_z : in.room_center_z;
         sx_               = approach(have_smoothed_ ? sx_ : tx, tx, dt, framing_.smoothing);
         sy_               = approach(have_smoothed_ ? sy_ : ty, ty, dt, framing_.smoothing);

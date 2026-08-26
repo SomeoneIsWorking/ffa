@@ -73,6 +73,13 @@ TerrainPoint RoomMesh::project_guest(float x, float z, bool on_vine) const {
     if (on_vine && terrain_layout) {
         if (const auto climb = terrain_layout->project_climb(x, z)) return *climb;
     }
+    if (terrain_layout) {
+        if (const auto support = terrain_layout->project_support(x, z)) {
+            TerrainPoint projected = *support;
+            projected.y            = std::max(projected.y, walk_height_at(x, z));
+            return projected;
+        }
+    }
     return {.x = x, .y = walk_height_at(x, z), .z = z, .climbing = false};
 }
 
@@ -492,9 +499,8 @@ RoomMesh build_room_mesh(std::span<const std::uint8_t> room_tiles, std::span<con
             lucent::debug("render", "terrain support closure: {} support(s) use nearest local cliff art",
                           skirts.local_wall_art);
         }
-        if (skirts.missing_wall_art > 0 || skirts.overlapping_facade > 0) {
-            lucent::error("world", "terrain support closure: {} missing wall-art support(s), {} overlapping facade(s)",
-                          skirts.missing_wall_art, skirts.overlapping_facade);
+        if (skirts.missing_wall_art > 0) {
+            lucent::error("world", "terrain support closure: {} missing wall-art support(s)", skirts.missing_wall_art);
         }
     }
 

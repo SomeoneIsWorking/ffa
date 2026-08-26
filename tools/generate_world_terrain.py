@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""Generate map-$00 voxel supports from registered AoM collision as an offline operation.
+"""Generate diagnostic map-$00 voxel supports from registered AoM geometry.
 
-AoM is not a runtime dependency.  This tool reads a user-supplied AoM checkout/archive and writes
-only ``data/generated/terrain/00-map.terrain``, which is private and gitignored.  The executable
-loads that cache when present and otherwise uses the smaller committed topology.
+AoM is not a runtime dependency. This tool reads a user-supplied AoM checkout/archive and writes a
+private comparison cache under ``scratch/``. It deliberately cannot install that cache as runtime
+terrain: closing sampled floors into support boxes invents visible walls that do not exist in the
+SMDL render mesh.
 """
 from __future__ import annotations
 
@@ -18,9 +19,10 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 
 from terrain_topology import (CollisionStats, exclude_rooms, format_supports, pack_supports, parse_scol,  # noqa: E402
                               parse_seed_supports, rasterize_floor_triangles, rectangle_cells,
+                              project_visible_world_to_source,
                               retain_anchored_components, retain_evidenced_rooms, selftest,
-                              subtract_occupied, VOXELS_PER_CELL)
-from aom_vita_geometry import map_entries  # noqa: E402
+                              subtract_occupied, Triangle, VOXELS_PER_CELL)
+from aom_vita_geometry import extract_visual_meshes, map_entries  # noqa: E402
 
 
 ROOMS_W = 16
@@ -225,23 +227,50 @@ def load_mpk_module(aom_repo: pathlib.Path):
     return module
 
 
-def generate(aom_repo: pathlib.Path, archive: pathlib.Path, rom: pathlib.Path, seed: pathlib.Path,
-             class_def: pathlib.Path, output: pathlib.Path, scope: str) -> None:
+def load_collision_triangles(aom_repo: pathlib.Path, archive: pathlib.Path) \
+        -> tuple[list[Triangle], int, int, int]:
     mpk = load_mpk_module(aom_repo)
     triangles = []
     with archive.open("rb") as source:
         entry_count, directory_size, data_offset = mpk.read_header(source)
         entries = mpk.read_directory(source, entry_count, directory_size)
-        matches, aom_width, aom_height = map_entries(entries, 0, "scol")
-        if aom_width != ROOMS_W or aom_height < ROOMS_H:
-            raise ValueError(f"AoM M0000 collision grid is {aom_width}x{aom_height}, expected at least "
-                             f"{ROOMS_W}x{ROOMS_H}")
+        matches, width, height = map_entries(entries, 0, "scol")
         for _, _, offset, compressed, unpacked in matches:
             data = mpk.extract_one(source, data_offset, offset, compressed, unpacked)
             triangles.extend(parse_scol(data))
+    return triangles, entry_count, width, height
+
+
+def generate(aom_repo: pathlib.Path, archive: pathlib.Path, rom: pathlib.Path, seed: pathlib.Path,
+             class_def: pathlib.Path, output: pathlib.Path, scope: str, geometry: str) -> None:
+    if geometry == "visual":
+        meshes, entry_count, (aom_width, aom_height) = extract_visual_meshes(archive, aom_repo, 0)
+        triangles = [Triangle(mesh.vertices[a], mesh.vertices[b], mesh.vertices[c], 1)
+                     for mesh in meshes for a, b, c in mesh.faces]
+        matches = meshes
+    else:
+        triangles, entry_count, aom_width, aom_height = load_collision_triangles(aom_repo, archive)
+        matches = [None] * (aom_width * aom_height)
+    if aom_width != ROOMS_W or aom_height < ROOMS_H:
+        raise ValueError(f"AoM M0000 {geometry} grid is {aom_width}x{aom_height}, expected at least "
+                         f"{ROOMS_W}x{ROOMS_H}")
 
     stats = CollisionStats()
     collision_cells = rasterize_floor_triangles(triangles, stats)
+    visual_unmatched = 0
+    if geometry == "visual":
+        collision_triangles, _, collision_width, collision_height = load_collision_triangles(aom_repo, archive)
+        if (collision_width, collision_height) != (aom_width, aom_height):
+            raise ValueError("AoM visual and collision grids have different dimensions")
+        collision_reference = rasterize_floor_triangles(collision_triangles)
+        visual_before = sum(len(cells) for cells in collision_cells.values())
+        collision_cells = {
+            level: cells & collision_reference.get(level, set())
+            for level, cells in collision_cells.items()
+            if cells & collision_reference.get(level, set())
+        }
+        visual_unmatched = visual_before - sum(len(cells) for cells in collision_cells.values())
+    collision_cells, projection_clipped, projection_occluded = project_visible_world_to_source(collision_cells)
     anchors, evidence_rooms, evidence_cells, cliff_metatiles, vine_cells, wall_cells = load_ffa_anchors(rom, class_def)
     if scope == "evidenced":
         wall_voxels = {
@@ -259,7 +288,11 @@ def generate(aom_repo: pathlib.Path, archive: pathlib.Path, rom: pathlib.Path, s
         kept_components = rejected_components = rejected_room_voxels = 0
     else:
         raise ValueError(f"unknown terrain scope: {scope}")
-    authored_rooms = exact_topology_rooms(seed.parent, 0x00)
+    # Collision floors cannot replace a complete FFA-authored room: they include hidden traversal
+    # layers. Visual floors have already been intersected with collision at the same level and are
+    # allowed to supersede the old room-sized approximation while its named supports remain seeded
+    # for facade/climb ownership.
+    authored_rooms = exact_topology_rooms(seed.parent, 0x00) if geometry == "collision" else set()
     collision_cells, authored_room_voxels = exclude_rooms(collision_cells, authored_rooms)
     seed_lines, seed_cells = parse_seed_supports(seed)
     generated_cells = subtract_occupied(collision_cells, seed_cells)
@@ -283,8 +316,9 @@ def generate(aom_repo: pathlib.Path, archive: pathlib.Path, rom: pathlib.Path, s
 
     lines = [
         "# GENERATED PRIVATE CACHE — do not commit.",
-        "# Source: user-supplied Adventures of Mana M0000 collision; runtime reads only this text.",
+        f"# Source: user-supplied Adventures of Mana M0000 {geometry} geometry; runtime reads only this text.",
         f"# Scope: {scope}; all AoM map cells are decoded before the canonical FFA crop is applied.",
+        "# Coordinates: FFA source picture; runtime restores world_z=source_z+level.",
         "# Resolution: four terrain voxels per FFA metatile cell. Committed exact supports are seeded",
         "# first so their names remain stable for the FFA-authored facade and climb overlays.",
         "",
@@ -303,11 +337,16 @@ def generate(aom_repo: pathlib.Path, archive: pathlib.Path, rom: pathlib.Path, s
     levels = ",".join(f"{level / 4:g}" for level in sorted(collision_cells))
     print(f"archive entries: {entry_count} scanned, {len(matches)}/{aom_width * aom_height} M0000 rooms "
           f"matched and decoded ({aom_width}x{aom_height}); raster crop is FFA's 16x16 world")
-    print(f"collision triangles: {stats.triangles} examined, {stats.floor_mask} floor-mask, "
+    print(f"{geometry} triangles: {stats.triangles} examined, {stats.floor_mask} floor candidates, "
           f"{stats.horizontal} horizontal, {stats.slopes} slopes, {stats.accepted} rasterized")
     print(f"quantization: {stats.quantized_samples} samples moved to the 1/4-cell voxel grid, "
           f"maximum error {stats.max_quantization_error:.6f} cell; "
           f"{stats.rejected_nonpositive} non-positive triangles omitted")
+    print(f"source projection: {projection_clipped} world voxel(s) outside the FFA source picture, "
+          f"{projection_occluded} hidden/lower projected voxel(s) removed")
+    if geometry == "visual":
+        print(f"terrain intersection: {visual_unmatched} visual floor voxel(s) without collision at the same "
+              "quarter-cell level rejected")
     if scope == "evidenced":
         print(f"FFA evidence: {cliff_metatiles} cliff metatiles + vine $0b, {evidence_cells} map cells; "
               f"{kept_components} collision components retained, {rejected_components} unrelated components "
@@ -325,7 +364,8 @@ def generate(aom_repo: pathlib.Path, archive: pathlib.Path, rom: pathlib.Path, s
           f"{climb_stats.get('calibration_unmatched', 0)} differ), "
           f"{climb_stats['skipped_nonlinear']} cell(s) in non-linear runs skipped; "
           f"links stay authored overlays (stacked supports underdetermine mount/dismount levels)")
-    print(f"wrote {output}; scope={scope}, registered AoM/30 at identity X/Z and clipped its appended south row")
+    print(f"wrote {output}; geometry={geometry}, scope={scope}, registered AoM/30 at identity X/Z and clipped its "
+          "appended south row")
 
 
 def main() -> int:
@@ -339,11 +379,13 @@ def main() -> int:
     parser.add_argument("--seed", type=pathlib.Path,
                         default=PROJECT_ROOT / "data" / "diorama" / "terrain" / "00-map.terrain")
     parser.add_argument("--output", type=pathlib.Path,
-                        default=PROJECT_ROOT / "data" / "generated" / "terrain" / "00-map.terrain")
+                        default=PROJECT_ROOT / "scratch" / "raw" / "aom-map-00-support-diagnostic.terrain")
     parser.add_argument("--class-def", type=pathlib.Path,
                         default=PROJECT_ROOT / "src" / "world" / "outdoor_metatile_classes.def")
     parser.add_argument("--scope", choices=("full", "evidenced"), default="full",
                         help="retain the full registered AoM terrain or only FFA-facade-evidenced components")
+    parser.add_argument("--geometry", choices=("visual", "collision"), default="visual",
+                        help="derive visible terrain from SMDL (default); collision is diagnostic-only")
     parser.add_argument("--selftest", action="store_true")
     args = parser.parse_args()
     if args.selftest:
@@ -390,7 +432,11 @@ def main() -> int:
     if rom is None or not rom.is_file():
         parser.error("--rom or FFA_ROM must name the base FFA ROM; generated nothing")
     try:
-        generate(aom_repo, archive, rom, args.seed, args.class_def, args.output, args.scope)
+        runtime_output = PROJECT_ROOT / "data" / "generated" / "terrain" / "00-map.terrain"
+        if args.output.resolve() == runtime_output.resolve():
+            raise ValueError("sampled floors cannot be installed as visible runtime terrain; the runtime importer "
+                             "must preserve the SMDL triangle mesh instead of inventing support-box walls")
+        generate(aom_repo, archive, rom, args.seed, args.class_def, args.output, args.scope, args.geometry)
     except (OSError, ValueError, RuntimeError) as exc:
         print(f"error: {exc}; generated nothing", file=sys.stderr)
         return 2

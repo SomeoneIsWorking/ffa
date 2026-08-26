@@ -1,8 +1,9 @@
 ---
 id: I025
 kind: instrument
-status: trusted
+status: DISTRUSTED
 created: 2026-08-26
+distrusted_on: 2026-08-27
 ---
 
 ## Instrument
@@ -20,3 +21,9 @@ runtime preview losslessly repacks occupied quarter-cell voxels into boxes, so c
 slopes appear as stair steps. Three complete FFA room topologies deliberately override collision and
 therefore remain expected residuals. A run without `--ffa-terrain` compares the sparse FFA-only
 contour result instead of the private runtime cache and must identify that source in its report.
+
+## DISTRUSTED 2026-08-27
+
+Its shared View and registration checks are valid, but its private-runtime support preview treated sampled floors as boxes and was used as acceptance evidence for a runtime whose FFA-textured closure walls look radically unlike AoM. It cannot validate visible runtime geometry.
+
+> Every result this instrument produced is suspect until it is re-validated.

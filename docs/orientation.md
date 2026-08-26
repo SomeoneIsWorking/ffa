@@ -272,15 +272,16 @@ only 155 elevated cap cells remain. Their principled unprojection is
 `world_z = source_z + level`, but the sparse full-world render falsified this flood-fill as the
 primary world generator.
 
-The selected full-world match is the private output of `tools/generate_world_terrain.py --scope
-full`: all 272 AoM/Vita M0000 collision cells are decoded, normalized at 30 units per FFA cell with
-identity X/Z origin, and clipped from 16×17 to FFA's 16×16 footprint. Its text output lives at
-`data/generated/terrain/00-map.terrain`, is gitignored, and is the map-topology source when present;
-complete eight-row room files replace collision there, while other committed room files overlay
-exact facade and climb semantics. The runtime never opens an AoM asset or parser. The neutral
-`tools/compare_world_geometry.py` comparison renders both full worlds with one orthographic View;
-the local SMDL viewer decodes every map mesh before spatial clipping because filenames do not own
-world bounds. See `docs/terrain-generation.md` for commands and denominators.
+The optional Vita-backed map-$00 path preserves the actual SMDL triangles in 256 private room
+streams. `tools/generate_aom_world_mesh.py` decodes 272/272 source meshes, retains the canonical
+16×16 FFA map, normalizes by 30, and writes gitignored versioned caches. `world/aom_world_mesh`
+validates map/room identity, exact size, triangle counts, and finite fields; `app/live_scene`
+selects only the active room stream and samples its surface for the camera anchor. This room
+ownership is essential: AoM itself loaded only `M0000_07_04` for room `(7,4)`, while a merged
+complete-map draw also included the spatially overlapping `M0000_07_03` plateau at Y=1020 and
+reproduced the user's giant columns/plane. A connected SMDL mosaic remains a diagnostic, not an AoM
+runtime oracle. The sampled-floor support generator remains disabled because it invents closure
+walls. See `docs/terrain-generation.md` and instrument I026.
 
 `offset-x`/`offset-z` moves an explicitly named model rather than inferring support from neighbours.
 `prop x,y $NN model ...` is the deliberate same-cell overlay: the ordinary cell placement owns the

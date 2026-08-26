@@ -17,8 +17,10 @@ The FFA-only solver finds 5,358 facade cells but only 155 elevated horizontal ce
 gates, and passages reconnect most terraces to the 14,967-cell base component. Against AoM floors in
 the identity crop, room (7,4) at unchanged z matched 0/20 cells within one height unit while z+level
 matched 12/20; full component-median correlation improved from 0.618 to 0.686. The shared full-world
-render visibly reduced the FFA-only result to sparse spikes, while the 144,298-voxel private Vita
-field reconstructs the large-scale terrain.
+render visibly reduced the FFA-only result to sparse spikes. The user's real runtime render then
+falsified the separate claim that a private Vita floor field could stand in for visible terrain:
+support-box closure invented giant walls. The +level transform itself now runs through the C++ cap,
+facade, skirt, actor, and camera paths and is covered by `room_patterns_tests`.
 
 ## What would falsify it
 

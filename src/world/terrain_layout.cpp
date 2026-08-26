@@ -150,8 +150,19 @@ bool parse_support(std::istringstream& fields, TerrainLayout& out, const fs::pat
     }
     std::vector<std::string> coordinates;
     for (std::string coordinate; fields >> coordinate;) coordinates.push_back(std::move(coordinate));
+    if (!coordinates.empty() && coordinates.front().starts_with("projection=")) {
+        const std::string_view projection = std::string_view(coordinates.front()).substr(11);
+        if (projection == "source") {
+            support.source_projected = true;
+        } else if (projection != "world") {
+            error = path.string() + ':' + std::to_string(line) + ": support projection must be source or world";
+            return false;
+        }
+        coordinates.erase(coordinates.begin());
+    }
     if (coordinates.size() < 6 || coordinates.size() % 2 != 0) {
-        error = path.string() + ':' + std::to_string(line) + ": support outline needs at least three x/z pairs";
+        error = path.string() + ':' + std::to_string(line) +
+                ": support needs optional projection=source|world then at least three x/z pairs";
         return false;
     }
     support.outline.resize(coordinates.size() / 2);
@@ -387,7 +398,7 @@ bool parse_facade_support(std::istringstream& fields, TerrainLayout& out, const 
     facade.top = support->level;
     facade.path.reserve(static_cast<std::size_t>(facade.source_cols + 1));
     for (const int vertex : facade.support_vertices) {
-        facade.path.push_back(support->outline[static_cast<std::size_t>(vertex)]);
+        facade.path.push_back(support->world_point(support->outline[static_cast<std::size_t>(vertex)]));
     }
     return finish_facade(std::move(facade), out, path, line, error);
 }
@@ -517,6 +528,13 @@ bool TerrainSupport::contains(float x, float z) const {
     return inside;
 }
 
+bool TerrainSupport::contains_world(float x, float z) const { return contains(x, source_projected ? z - level : z); }
+
+TerrainFacadePoint TerrainSupport::world_point(TerrainFacadePoint source) const {
+    if (source_projected) source.z += level;
+    return source;
+}
+
 float TerrainSupport::area() const { return std::abs(terrain_polygon_signed_twice_area(outline)) * 0.5f; }
 
 bool TerrainSupport::edge_is_open(int edge) const { return std::ranges::binary_search(open_edges, edge); }
@@ -555,6 +573,19 @@ std::optional<float> TerrainLayout::support_height_at(float x, float z) const {
         height = height ? std::max(*height, candidate.level) : candidate.level;
     }
     return height;
+}
+
+std::optional<TerrainPoint> TerrainLayout::project_support(float guest_x, float guest_z) const {
+    const TerrainSupport* highest = nullptr;
+    for (const TerrainSupport& candidate : supports_) {
+        if (!candidate.contains(guest_x, guest_z) || (highest != nullptr && candidate.level <= highest->level)) {
+            continue;
+        }
+        highest = &candidate;
+    }
+    if (highest == nullptr) return std::nullopt;
+    const TerrainFacadePoint world = highest->world_point({guest_x, guest_z});
+    return TerrainPoint{.x = world.x, .y = highest->level, .z = world.z, .climbing = false};
 }
 
 std::optional<TerrainPoint> TerrainLayout::project_climb(float guest_x, float guest_z) const {

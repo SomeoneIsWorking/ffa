@@ -89,7 +89,7 @@ def build_ffa_envelope(result, width: int, height: int) -> tuple[Mesh, dict[str,
 def build_generated_envelope(path: pathlib.Path, width: int, height: int) \
         -> tuple[Mesh, dict[str, int]]:
     """Preview the private runtime support cache without copying game bytes into the output."""
-    _, occupied = parse_seed_supports(path)
+    _, occupied = parse_seed_supports(path, world_space=True)
     rectangles = pack_rectangles(occupied)
     vertices: list[tuple[float, float, float]] = []
     faces: list[tuple[int, int, int]] = []

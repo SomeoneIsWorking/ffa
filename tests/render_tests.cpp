@@ -153,6 +153,14 @@ int main() {
         check(!rig.fell_back(), "framing the room is not a fallback");
     }
 
+    {
+        CameraRig rig;
+        RigInput in;
+        in.room_center_y = 2.5f;
+        const Camera c   = rig.solve(in, 0.0f);
+        check(near(c.target_y, 2.5f), "room mode frames an elevated static geometry centre without a player");
+    }
+
     // Room mode follows the semantic player anchor in all three axes. Keeping Y at level zero
     // buries the view in a cliff whenever the player stands on a raised terrace.
     {
@@ -176,9 +184,11 @@ int main() {
         CameraRig rig;
         rig.set_mode(CameraMode::kFollow);
         RigInput in; // have_player = false
-        const Camera c = rig.solve(in, 0.0f);
+        in.room_center_y = 2.5f;
+        const Camera c   = rig.solve(in, 0.0f);
         check(rig.fell_back(), "follow with no player reports that it fell back");
-        check(near(c.target_x, 5.0f) && near(c.target_z, 4.0f), "and frames the room rather than (0,0)");
+        check(near(c.target_x, 5.0f) && near(c.target_y, 2.5f) && near(c.target_z, 4.0f),
+              "and frames the room geometry rather than (0,0,0)");
     }
 
     // With a player it follows them, from a closer pose than the room camera.

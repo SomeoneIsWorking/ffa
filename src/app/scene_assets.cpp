@@ -52,6 +52,8 @@ bool SceneAssets::load(std::span<const std::uint8_t> rom_image, const fs::path& 
 
     std::string asset_err;
     if (!models.load(model_dir, required_model_names(), asset_err)) lucent::error("render", "{}", asset_err);
+    const fs::path aom_mesh_dir = asset_root.parent_path() / "generated" / "aom_mesh";
+    if (!aom_world.load(aom_mesh_dir, error)) return false;
     return true;
 }
 

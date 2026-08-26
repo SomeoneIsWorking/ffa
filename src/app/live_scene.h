@@ -10,6 +10,7 @@
 #include "game/state.h"
 #include "render/camera_rig.h"
 #include "render/diorama.h"
+#include "world/aom_world_mesh.h"
 #include "world/diorama_mesh.h"
 #include "world/rom_data.h"
 #include "world/room_scenes.h"
@@ -39,6 +40,7 @@ struct LiveScene {
     game::Room room;
     std::vector<render::WorldChunk> world;
     render::RigInput rig{};
+    bool uses_private_aom_world = false;
 };
 
 // Converts the already-projected, map-space player anchor into the camera rig's complete input.
@@ -52,10 +54,15 @@ LiveScene build_live_scene(const gb::Machine& machine, const game::Snapshot& sna
                            std::span<const std::uint8_t> dx_image, NativeActorState& actor_state,
                            const NativeObjAtlas& obj_atlas, NativeObjPaletteState& obj_palette,
                            const render::Look& look, bool hide_player = false, bool dx_colours = true,
-                           LiveGeometryCache* geometry_cache = nullptr);
+                           LiveGeometryCache* geometry_cache           = nullptr,
+                           const world::AomWorldMeshLibrary* aom_world = nullptr);
 
 LiveScene build_rom_scene(const world::RomData& world_rom, std::span<const std::uint8_t> dx_image, int map, int room_x,
                           int room_y, const world::RoomSceneLibrary& rooms, const world::VoxLibrary& models,
-                          const render::Look& look, std::string& error);
+                          const render::Look& look, std::string& error,
+                          const world::AomWorldMeshLibrary* aom_world = nullptr);
+
+// Apply renderer-facing state with the same full-rebuild/atlas-only policy used by live gameplay.
+void apply_live_scene(render::Diorama& renderer, const LiveScene& scene);
 
 } // namespace ffa::app

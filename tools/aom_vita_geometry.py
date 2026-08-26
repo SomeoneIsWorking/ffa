@@ -1,7 +1,8 @@
-"""Decode complete AoM/Vita map geometry from a user-supplied MPK archive.
+"""Decode AoM/Vita map geometry and resolve active-room ownership for connected views.
 
-AoM filenames are storage ownership only: meshes routinely cross those nominal cell bounds.  Every
-full-world consumer therefore decodes the complete map before spatial clipping.
+SMDL vertices are already in world coordinates, but adjacent room files are mutually exclusive room
+states and can overlap far outside their nominal cells. A connected mosaic therefore decodes the
+complete map, clips each mesh to the world cell that activates it, and never adds a room translation.
 """
 from __future__ import annotations
 
@@ -10,7 +11,7 @@ import pathlib
 import re
 import sys
 
-from geometry_preview import Mesh
+from geometry_preview import Mesh, clip_meshes
 from terrain_topology import parse_scol
 
 
@@ -49,6 +50,33 @@ def map_entries(entries, map_index: int, suffix: str):
         raise ValueError(f"M{map_index:04d} .{suffix} geometry is sparse: matched {len(coordinates)}/"
                          f"{width * height} cells; first missing: {missing}")
     return [entry for _, entry in sorted(matches)], width, height
+
+
+def clip_visual_room_ownership(meshes: list[Mesh], map_index: int, room_width: float, room_depth: float,
+                               map_width: int, map_height: int) -> list[Mesh]:
+    """Retain each room-state mesh only inside the cell that activates that room."""
+    pattern = re.compile(rf"M{map_index:04d}_(\d\d)_(\d\d)")
+    result = []
+    seen = set()
+    for mesh in meshes:
+        match = pattern.fullmatch(mesh.name)
+        if match is None:
+            raise ValueError(f"unexpected M{map_index:04d} visual mesh name: {mesh.name}")
+        x, y = int(match.group(1)), int(match.group(2))
+        if not (0 <= x < map_width and 0 <= y < map_height):
+            continue
+        if (x, y) in seen:
+            raise ValueError(f"duplicate active-room visual mesh at {(x, y)}")
+        seen.add((x, y))
+        bounds = (x * room_width, y * room_depth, (x + 1) * room_width, (y + 1) * room_depth)
+        try:
+            result.extend(clip_meshes([mesh], bounds))
+        except ValueError as error:
+            raise ValueError(f"{mesh.name} has no geometry inside its active room cell") from error
+    expected = map_width * map_height
+    if len(seen) != expected:
+        raise ValueError(f"active-room visual ownership covered {len(seen)}/{expected} cells")
+    return result
 
 
 def extract_visual_meshes(archive: pathlib.Path, aom_repo: pathlib.Path, map_index: int = 0) \

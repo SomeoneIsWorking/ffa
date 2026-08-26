@@ -25,11 +25,10 @@ struct TerrainSupportGeometryStats {
 };
 
 struct TerrainSupportSkirtStats {
-    int edges              = 0;
-    int vertices           = 0;
-    int local_wall_art     = 0;
-    int missing_wall_art   = 0;
-    int overlapping_facade = 0;
+    int edges            = 0;
+    int vertices         = 0;
+    int local_wall_art   = 0;
+    int missing_wall_art = 0;
 };
 
 // Emits one complete metatile-sized ground picture. This is the rectangular fallback used when no

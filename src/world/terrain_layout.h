@@ -35,6 +35,10 @@ struct TerrainSupport {
     std::string name;
     float level       = 0.0f;
     int wall_metatile = -1;
+    // FFA draws elevated horizontal ground in an orthographic source picture. For those supports,
+    // source Z is the art/guest coordinate and world Z is source Z + level. Vita collision is
+    // inverse-projected into that same source space before it reaches this format.
+    bool source_projected = false;
     // Closed implicitly: the last point connects back to the first. The parser stores clockwise
     // winding in the world X/Z plane so the cap normal is +Y and facade arcs face outwards.
     std::vector<TerrainFacadePoint> outline;
@@ -44,6 +48,8 @@ struct TerrainSupport {
     std::vector<int> open_edges;
 
     bool contains(float x, float z) const;
+    bool contains_world(float x, float z) const;
+    TerrainFacadePoint world_point(TerrainFacadePoint source) const;
     float area() const;
     bool edge_is_open(int edge) const;
 };
@@ -91,6 +97,7 @@ class TerrainLayout {
     const TerrainFacade* facade_at_source_cell(int x, int y) const;
     const TerrainSupport* support(std::string_view name) const;
     std::optional<float> support_height_at(float x, float z) const;
+    std::optional<TerrainPoint> project_support(float guest_x, float guest_z) const;
 
     const std::vector<TerrainFacade>& facades() const { return facades_; }
     const std::vector<TerrainClimb>& climbs() const { return climbs_; }

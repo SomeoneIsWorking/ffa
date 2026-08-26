@@ -448,7 +448,13 @@ void Diorama::set_world(std::span<const WorldChunk> chunks) {
 
     std::vector<world::ModelVertex> models;
     for (const WorldChunk& source : chunks) {
-        if (!source.mesh || source.mesh->vertices.empty()) continue;
+        if (!source.mesh) continue;
+        for (world::ModelVertex vertex : source.mesh->model_vertices) {
+            vertex.x += source.origin_x;
+            vertex.z += source.origin_z;
+            models.push_back(vertex);
+        }
+        if (source.mesh->vertices.empty()) continue;
         if (source.tile_atlas.size() < static_cast<std::size_t>(kBgAtlasW) * kBgAtlasH) {
             lucent::error("render", "world chunk atlas is {} pixels, expected {} — chunk skipped",
                           source.tile_atlas.size(), kBgAtlasW * kBgAtlasH);
@@ -460,12 +466,6 @@ void Diorama::set_world(std::span<const WorldChunk> chunks) {
             vertex.x += source.origin_x;
             vertex.z += source.origin_z;
         }
-        for (world::ModelVertex vertex : source.mesh->model_vertices) {
-            vertex.x += source.origin_x;
-            vertex.z += source.origin_z;
-            models.push_back(vertex);
-        }
-
         TerrainGpu gpu;
         resolve_terrain_palette(gpu.palette, source.palette_rgb);
         gpu.origin_x = source.origin_x;
@@ -579,7 +579,7 @@ bool Diorama::render(const Camera& camera, const Look& look, const Grade& grade,
         error = "GPU device lost earlier this run (" + lost_reason_ + ") — not submitting again";
         return false;
     }
-    if (terrain_.empty()) {
+    if (terrain_.empty() && model_vertex_count_ == 0) {
         error = "no geometry uploaded — refusing to present an empty frame as a render";
         return false;
     }
