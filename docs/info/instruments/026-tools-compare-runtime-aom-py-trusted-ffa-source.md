@@ -1,8 +1,9 @@
 ---
 id: I026
 kind: instrument
-status: trusted
+status: DISTRUSTED
 created: 2026-08-27
+distrusted_on: 2026-08-27
 ---
 
 ## Instrument
@@ -19,3 +20,9 @@ Room naming establishes which AoM mesh was active, not pointwise semantic corres
 Different layouts cannot be converted into an automatic geometry score without independent landmark
 registration. The compositor also does not assess collision, traversal, materials, or texture
 faithfulness.
+
+## DISTRUSTED 2026-08-27
+
+The user falsified its denominator: selecting only M0000_07_04 showed the northern island while the corresponding southern islands live in M0000_07_05 and M0000_07_06. All 578 selected triangles survived clipping, so the omission was the exactly-one-room ownership rule, not raster occlusion.
+
+> Every result this instrument produced is suspect until it is re-validated.

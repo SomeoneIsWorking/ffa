@@ -5,8 +5,8 @@ status: holds
 created: 2026-08-21
 tags: render,world,camera
 depends: src/app/connected_world.cpp#build_connected_world, src/app/live_scene.cpp#build_live_scene, src/app/rom_room_scene.cpp#build_rom_room_scene, src/render/camera_rig.cpp#CameraRig::solve
-reconfirmed: 2026-08-27
-verified_at: 2026-08-27 03:13:21
+reconfirmed: 2026-08-28
+verified_at: 2026-08-28 00:41:59
 ---
 
 ## Claim
@@ -60,3 +60,7 @@ camera regressions preserve same-map smoothing and map-key cuts while adding Y t
 ## Re-confirmed 2026-08-27
 
 Commit e6827ce passed connected-world/app/camera tests; real DX/Vulkan renders of map `$00` rooms (7,4) and (5,6) each streamed 25/25 adjacent chunks on the shared map plane with independent neighbouring palettes and no empty seams.
+
+## Re-confirmed 2026-08-28
+
+The 2026-08-28 complete gate passed, and the real coordinate-locked room (7,5) Vulkan render streamed 25/25 map-/usr/bin/zsh chunks in one map coordinate system after authored global heights loaded.

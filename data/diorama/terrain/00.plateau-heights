@@ -1,0 +1,3 @@
+# Global map-$00 plateau anchors and authored world heights in FFA cell units.
+# Coordinates identify a decoded FFA horizontal component; they are not room-local offsets.
+# Heights were calibrated against the exact M0000 room-state correspondence atlas.

@@ -64,32 +64,6 @@ int main() {
               !is_explicit_slope_metatile(0x00, 0x00) && !is_explicit_slope_metatile(0x0e, 0x69),
           "only the two outdoor source slope metatiles opt into slope geometry");
 
-    // ── 2. Global plateau order is independent of pictured cliff depth ─────────────────────────
-    {
-        const std::array relations = {
-            CliffRelation{.upper = 1, .lower = 0, .pictured_depth = 3},
-            CliffRelation{.upper = 1, .lower = 2, .pictured_depth = 2},
-            CliffRelation{.upper = 2, .lower = 0, .pictured_depth = 3},
-        };
-        std::vector<int> levels;
-        std::string error;
-        check(solve_plateau_levels(3, 0, relations, levels, error) && levels == std::vector<int>({0, 2, 1}),
-              "the 3-direct versus 2+3 route becomes one consistent two-level partial order");
-
-        const std::array cyclic = {
-            CliffRelation{.upper = 1, .lower = 2, .pictured_depth = 1},
-            CliffRelation{.upper = 2, .lower = 1, .pictured_depth = 1},
-        };
-        check(!solve_plateau_levels(3, 0, cyclic, levels, error) && error.contains("directed cycle"),
-              "a genuinely non-embeddable ordering cycle is rejected instead of shortened away");
-
-        const std::array orphaned = {
-            CliffRelation{.upper = 1, .lower = 0, .pictured_depth = 1},
-        };
-        check(!solve_plateau_levels(3, 0, orphaned, levels, error) && error.contains("no descending ordering path"),
-              "an unconstrained plateau is rejected instead of being assigned an invented level");
-    }
-
     {
         std::vector<std::uint8_t> tiles(kRoomW * kRoomH, 0x00);
         // Column 0: (0,0) = Tree ($37), (0,1) = Cliff ($51), (0,2) = Land ($00)

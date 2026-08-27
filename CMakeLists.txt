@@ -112,6 +112,7 @@ add_custom_target(shaders DEPENDS ${SHADER_HEADERS})
 # ── world + render: the diorama ────────────────────────────────────────────────────────────────
 add_library(ffa_world STATIC
     src/world/actor_terrain.cpp
+    src/world/cliff_height_calibration.cpp
     src/world/cliff_embedding.cpp
     src/world/outdoor_terrain.cpp
     src/world/vox_model.cpp
@@ -225,6 +226,10 @@ target_link_libraries(ffa_world_tests PRIVATE ffa_world)
 add_test(NAME world COMMAND ffa_world_tests)
 set_tests_properties(world PROPERTIES WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
 
+add_executable(ffa_cliff_embedding_tests tests/cliff_embedding_tests.cpp)
+target_link_libraries(ffa_cliff_embedding_tests PRIVATE ffa_world)
+add_test(NAME cliff_embedding COMMAND ffa_cliff_embedding_tests)
+
 add_executable(ffa_room_patterns_tests tests/room_patterns_tests.cpp)
 target_link_libraries(ffa_room_patterns_tests PRIVATE ffa_world)
 add_test(NAME room_patterns COMMAND ffa_room_patterns_tests)
@@ -273,6 +278,7 @@ add_test(NAME tidy_room_props
                  ${CMAKE_CURRENT_SOURCE_DIR}/src/world/room_prop_geometry.cpp)
 add_test(NAME tidy_room_patterns
          COMMAND ${CLANG_TIDY_EXE} -p ${CMAKE_BINARY_DIR}
+                 ${CMAKE_CURRENT_SOURCE_DIR}/src/world/cliff_height_calibration.cpp
                  ${CMAKE_CURRENT_SOURCE_DIR}/src/world/cliff_embedding.cpp
                  ${CMAKE_CURRENT_SOURCE_DIR}/src/world/outdoor_terrain.cpp
                  ${CMAKE_CURRENT_SOURCE_DIR}/src/world/room_patterns.cpp)
@@ -330,6 +336,10 @@ add_test(NAME terrain_topology_generator
          COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tools/generate_world_terrain.py --selftest)
 add_test(NAME runtime_aom_comparison
          COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tools/compare_runtime_aom.py --selftest)
+add_test(NAME world_correspondence
+         COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tools/map_world_correspondence.py --selftest)
+add_test(NAME aom_height_reference
+         COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tools/measure_aom_height_reference.py --selftest)
 
 set(FORMATTED_SOURCES
     src/app/connected_world.cpp src/app/connected_world.h

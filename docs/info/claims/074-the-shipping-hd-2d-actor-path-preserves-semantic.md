@@ -5,8 +5,8 @@ status: holds
 created: 2026-08-22
 tags: render,sprites,re
 depends: src/app/native_actors.cpp#NativeActorState::observe_call, src/app/live_scene.cpp#build_live_scene, src/world/diorama_mesh.cpp#build_actor_sprite_batch
-reconfirmed: 2026-08-27
-verified_at: 2026-08-27 03:13:22
+reconfirmed: 2026-08-28
+verified_at: 2026-08-28 00:42:00
 ---
 
 ## Claim
@@ -47,3 +47,7 @@ world/app regressions keep one semantic ActorSprite per object, carry its stable
 ## Re-confirmed 2026-08-27
 
 Commit e6827ce passed native actor, world, and app regressions in the full 25/25 verifier; the terrain ownership change did not add any OAM read or alter one-billboard-per-semantic-object ownership.
+
+## Re-confirmed 2026-08-28
+
+The 2026-08-28 complete gate passed native actor tests and the real Vulkan room render completed without OAM ownership entering the semantic actor path; the terrain-only calibration did not alter actor ownership.

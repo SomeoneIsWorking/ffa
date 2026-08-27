@@ -5,8 +5,8 @@ status: holds
 created: 2026-08-22
 tags: render,assets,patterns
 depends: src/app/scene_assets.cpp#SceneAssets
-reconfirmed: 2026-08-27
-verified_at: 2026-08-27 03:13:21
+reconfirmed: 2026-08-28
+verified_at: 2026-08-28 00:41:59
 ---
 
 ## Claim
@@ -28,3 +28,7 @@ The generated-terrain source selection added above SceneAssets::load does not al
 ## Re-confirmed 2026-08-27
 
 Commit e6827ce keeps SceneAssets::required_model_names as the single startup/reload union; app_tests passed in the complete 25/25 verifier and retains castle_keep plus conifer, bush, and fence.
+
+## Re-confirmed 2026-08-28
+
+The 2026-08-28 complete gate passed 29/29 CTest and 16/16 application checks; startup still loads the model union once through SceneAssets before the real room render.

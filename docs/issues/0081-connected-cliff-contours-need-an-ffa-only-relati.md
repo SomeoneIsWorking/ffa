@@ -12,9 +12,10 @@ updated: 2026-08-26
 Claim C090's region test treated the map as non-cliff cell connectivity and concluded region labelling was undefined. The connected map exposes a different graph: cliff facade runs are directed barriers, not ordinary cells to remove and then flood around. Test whether oriented facade/corner/end tiles yield a cycle-consistent signed contour graph. First render the detected edges over the trusted connected map; only then emit levels into the shipping terrain format.
 
 ### Resolution (2026-08-26)
-The root cause was discarding facade depth before graph construction. `ffa_contours.py` now labels
-horizontal components, measures 22 directed southward cliff/vine descent candidates, selects 15
-shortest-path edges, and reaches 15/15 map-$00 components; room `(7,4)` reproduces 10/6, 6/4, 4/5.
-`generate_ffa_world_terrain.py` packs the result into the private runtime cache without AoM, and the
-running 25-room view loaded it. Vita comparison independently composes 9/9 SMDL rooms around
-`M0000_07_05`.
+The root cause was discarding facade depth before graph construction. The shipping
+`CliffEmbeddingLibrary` now labels all 15 horizontal components, derives 22 directed cliff/vine
+relations, rejects cycles/orphans, and retains complete facade runs. Pictured depth remains a
+diagnostic because it is not metric. A validated authored table supplies one height for each of the
+14 elevated global components; the runtime loads no generated terrain cache. The exact AoM atlas
+maps 256/256 FFA rooms, and its height validator confirms all 14 authored values after clipping each
+reference room state to the cell that owns it.

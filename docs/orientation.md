@@ -194,13 +194,16 @@ question.
 selection. One `ActorSprite` enters and one billboard comes out. The retired touching/nearest-OAM
 grouping path remains callable only as a diagnostic oracle and unit-test regression fixture.
 
-**The shipping outdoor world has one global ordinal embedding, not room-local heights.**
+**The shipping outdoor world has one global topology and one validated metric calibration.**
 `CliffEmbeddingLibrary` decodes all 256 rooms of map `$00` before rendering any one of them. It labels
 horizontal components in map coordinates, derives directed upper-to-lower relations from complete
 cliff/vine runs, rejects cycles and components with no descending path to the boundary base, then
-assigns minimal integer ranks. The picture's number of cliff rows is not geographic height: it
+assigns minimal integer ranks to prove the order. `data/diorama/terrain/00.plateau-heights` then
+identifies every elevated component by one FFA map-space anchor and supplies its authored metric
+height. Missing, duplicate, misplaced, and order-reversing anchors refuse load. The picture's number
+of cliff rows is not geographic height: it
 controls how far the complete source-textured surface extends in X/Z while that surface interpolates
-once between the two plateau ranks. Thus five stacked cliff cells make one long incline, not five
+once between the two calibrated plateau heights. Thus five stacked cliff cells make one long incline, not five
 levels. Every streamed room samples this immutable result, so elevation cannot restart at a seam.
 
 `flat`, `upright`, `cross`, `hidden`, and `model` remain the scene primitives. Exact `.scene` files
@@ -208,8 +211,8 @@ own landmark composition; patterns own only reusable semantics such as trees, bu
 same-cell props. Source cliff art is deformed in place rather than replaced by a generic wall card or
 generic grass. Baked cliff shadows remain source art. The two source metatiles explicitly classified
 as slopes opt into the same profiled surface path; no ordinary walkable neighbour is inferred into a
-slope. AoM may challenge proportions offline, but no AoM mesh, texture, material, collision, or
-generated conversion is a runtime input.
+slope. AoM calibrates reviewed numeric proportions offline, but no AoM mesh, texture, material,
+collision, archive, or generated conversion is a runtime input.
 
 **Terrain layouts are explicit diagnostics, not shipping inputs.**
 `data/diorama/terrain/MM-map.terrain` can own
@@ -275,23 +278,27 @@ the shared classifier, so the offline wall-footprint filter and runtime wall-art
 `tools/generate_ffa_world_terrain.py` measured the complete source picture as a falsifiable metric
 hypothesis: 15 horizontal components, 5,358 FFA cliff/vine cells, and 22 directed facade candidates.
 Loading its pictured-depth levels produced giant walls, disconnected platforms, and holes. The
-shipping `cliff_embedding` reuses only the globally connected ordering evidence. On the real map,
-20 of 22 relations disagree with treating pictured depth as the assigned height difference; ordinal
-ranks remain acyclic and span levels 0..4. The product loads neither the generated cache nor committed
-room terrain overlays.
+shipping `cliff_embedding` reuses the globally connected ordering evidence. On the real map,
+pictured depth is not the assigned height difference; ordinal ranks remain acyclic and span levels
+0..4. The authored metric calibration spans 0..9 and is accepted only when all 14 elevated components
+are named exactly once and all 22 relations still descend. The product loads neither the generated
+cache nor committed room terrain overlays.
 
 Room `(7,4)` is the visual regression. Its actual oblique and top-down Vulkan captures preserve the
-FFA platform footprint while long cliff pictures span the full transition and rise only one ordinal
-step at a time. There are no repeated standing wall cards, background holes, or freestanding support
-towers.
+FFA platform footprint while long cliff pictures span the full transition between calibrated
+endpoints. There are no repeated standing wall cards, background holes, or freestanding support towers.
 
 AoM/Vita is an offline reference only. `tools/compare_runtime_aom.py` composes three provenance-
-distinct panels: the trusted FFA source map, an actual shipping-renderer PNG, and exactly one named
-AoM active-room SMDL. It rejects zero or duplicate active-room matches and never mosaics mutually
-exclusive room states. For `(7,4)`, the AoM room is one broad plateau with descending supports while
-FFA has three grass islands, so this comparison is a visual falsifier rather than an automatic
-geometry score. No SMDL mesh, SCOL floor, material, texture, or sampled height enters `SceneAssets`
-or the product renderer. See `docs/terrain-generation.md` and issue 86.
+distinct panels: the trusted FFA source map, an actual shipping-renderer PNG, and a bounded connected
+AoM room-state neighborhood. Each decoded SMDL is clipped to its named map cell before selecting the
+window, so a global-span room state cannot duplicate geometry. The island sequence was previously
+misread because the tool selected only `M0000_07_04`; the corresponding islands continue south in
+`M0000_07_05` and `M0000_07_06`. The corrected center-`(7,5)`, radius-one view selects exactly 9
+cells and 5,954 triangles. `map_world_correspondence.py` extends that exact mapping to 256/256 FFA
+rooms with identical panel bounds, while `measure_aom_height_reference.py` samples collision only
+inside each named room before validating all 14 authored plateau heights. This is not one simultaneous
+Vita frame. No SMDL mesh, SCOL floor, material, texture, archive, or generated conversion enters
+`SceneAssets` or the product renderer. See `docs/terrain-generation.md`.
 
 `offset-x`/`offset-z` moves an explicitly named model rather than inferring support from neighbours.
 `prop x,y $NN model ...` is the deliberate same-cell overlay: the ordinary cell placement owns the

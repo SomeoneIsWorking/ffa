@@ -12,7 +12,7 @@ import re
 import sys
 
 from geometry_preview import Mesh, clip_meshes
-from terrain_topology import parse_scol
+from terrain_topology import parse_scol, Triangle
 
 
 def load_module(name: str, path: pathlib.Path):
@@ -102,10 +102,10 @@ def extract_visual_meshes(archive: pathlib.Path, aom_repo: pathlib.Path, map_ind
     return meshes, entry_count, (map_width, map_height)
 
 
-def extract_collision_meshes(archive: pathlib.Path, aom_repo: pathlib.Path, map_index: int = 0) \
-        -> tuple[list[Mesh], int, tuple[int, int]]:
+def extract_collision_rooms(archive: pathlib.Path, aom_repo: pathlib.Path, map_index: int = 0) \
+        -> tuple[dict[str, list[Triangle]], int, tuple[int, int]]:
     mpk = load_module("aom_vita_collision_mpk", aom_repo / "tools" / "asset" / "mpk.py")
-    meshes = []
+    rooms = {}
     with archive.open("rb") as source:
         entry_count, directory_size, data_offset = mpk.read_header(source)
         entries = mpk.read_directory(source, entry_count, directory_size)
@@ -113,14 +113,28 @@ def extract_collision_meshes(archive: pathlib.Path, aom_repo: pathlib.Path, map_
         for path, _, offset, compressed, unpacked in matches:
             data = mpk.extract_one(source, data_offset, offset, compressed, unpacked)
             triangles = parse_scol(data)
-            vertices = []
-            faces = []
-            for triangle in triangles:
-                start = len(vertices)
-                vertices.extend((triangle.a, triangle.b, triangle.c))
-                faces.append((start, start + 1, start + 2))
-            if faces:
-                meshes.append(Mesh(pathlib.Path(path).stem, tuple(vertices), tuple(faces)))
+            name = pathlib.Path(path).stem
+            if name in rooms:
+                raise ValueError(f"duplicate AoM collision room {name}")
+            rooms[name] = triangles
+    if not rooms:
+        raise ValueError(f"M{map_index:04d} collision decode produced no rooms")
+    return rooms, entry_count, (map_width, map_height)
+
+
+def extract_collision_meshes(archive: pathlib.Path, aom_repo: pathlib.Path, map_index: int = 0) \
+        -> tuple[list[Mesh], int, tuple[int, int]]:
+    rooms, entry_count, grid = extract_collision_rooms(archive, aom_repo, map_index)
+    meshes = []
+    for name, triangles in rooms.items():
+        vertices = []
+        faces = []
+        for triangle in triangles:
+            start = len(vertices)
+            vertices.extend((triangle.a, triangle.b, triangle.c))
+            faces.append((start, start + 1, start + 2))
+        if faces:
+            meshes.append(Mesh(name, tuple(vertices), tuple(faces)))
     if not meshes:
         raise ValueError(f"M{map_index:04d} collision decode produced no triangles")
-    return meshes, entry_count, (map_width, map_height)
+    return meshes, entry_count, grid

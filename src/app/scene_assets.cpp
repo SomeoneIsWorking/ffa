@@ -32,10 +32,13 @@ fs::path find_asset_root(const fs::path& exe) {
 
 bool SceneAssets::load(std::span<const std::uint8_t> rom_image, const fs::path& exe, std::string& error) {
     if (!rom.load(rom_image, error)) return false;
-    if (!cliffs.build(rom, error)) return false;
-
     const fs::path asset_root = find_asset_root(exe);
-    model_dir                 = asset_root / "voxels";
+    if (asset_root.empty()) {
+        error = "cannot find data/diorama from the working directory or executable path";
+        return false;
+    }
+    if (!cliffs.build(rom, asset_root / "terrain/00.plateau-heights", error)) return false;
+    model_dir = asset_root / "voxels";
 
     const fs::path room_dir = asset_root / "rooms";
     std::string room_error;

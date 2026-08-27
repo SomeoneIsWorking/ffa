@@ -6,9 +6,9 @@
 // path someone happens to run tells you when one was missed.
 //
 // WHY THE SEARCH WALKS UP FROM TWO ROOTS. Room scenes and models are repo data. Authored repo assets
-// contain no game content. Terrain hypotheses and reference-remake geometry may be compared offline
-// but are never loaded into the connected product world. The only shipping elevation input is the
-// whole-map ordinal embedding derived directly from the decoded Game Boy tilemap.
+// contain no game content. Reference-remake geometry stays offline; the only authored metric input
+// is one validated height per global FFA plateau component. The decoded Game Boy tilemap still owns
+// every component boundary, upper/lower relation, and source-art surface.
 // The
 // binary can be run from anywhere, so the search walks up from the working directory AND from the
 // executable. Every candidate is reported with its outcome, because a diorama that silently found

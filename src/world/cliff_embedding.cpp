@@ -185,9 +185,10 @@ std::vector<DirectRun> find_direct_runs(std::span<const std::uint8_t> transition
     return runs;
 }
 
-std::vector<int> transition_component_floors(std::span<const std::uint8_t> transitions, const std::vector<int>& labels,
-                                             std::span<const int> levels, int width, int height) {
-    std::vector<int> result(static_cast<std::size_t>(width * height), 0);
+std::vector<float> transition_component_floors(std::span<const std::uint8_t> transitions,
+                                               const std::vector<int>& labels, std::span<const float> heights,
+                                               int width, int height) {
+    std::vector<float> result(static_cast<std::size_t>(width * height), 0.0f);
     std::vector<std::uint8_t> visited(result.size());
     for (int start_z = 0; start_z < height; ++start_z) {
         for (int start_x = 0; start_x < width; ++start_x) {
@@ -195,7 +196,7 @@ std::vector<int> transition_component_floors(std::span<const std::uint8_t> trans
             if (transitions[start] == 0 || visited[start] != 0) continue;
             std::deque<Cell> pending{{start_x, start_z}};
             std::vector<Cell> cells;
-            int floor      = std::numeric_limits<int>::max();
+            float floor    = std::numeric_limits<float>::max();
             visited[start] = 1;
             while (!pending.empty()) {
                 const Cell cell = pending.front();
@@ -207,18 +208,75 @@ std::vector<int> transition_component_floors(std::span<const std::uint8_t> trans
                     const std::size_t at = index_of(neighbor.x, neighbor.z, width);
                     if (transitions[at] == 0) {
                         const int component = labels[at];
-                        if (component >= 0) floor = std::min(floor, levels[static_cast<std::size_t>(component)]);
+                        if (component >= 0) floor = std::min(floor, heights[static_cast<std::size_t>(component)]);
                     } else if (visited[at] == 0) {
                         visited[at] = 1;
                         pending.push_back(neighbor);
                     }
                 }
             }
-            if (floor == std::numeric_limits<int>::max()) floor = 0;
+            if (floor == std::numeric_limits<float>::max()) floor = 0.0f;
             for (const Cell cell : cells) result[index_of(cell.x, cell.z, width)] = floor;
         }
     }
     return result;
+}
+
+bool resolve_component_heights(std::span<const PlateauHeightAnchor> calibrations,
+                               std::span<const std::uint8_t> transitions, const std::vector<int>& labels, int width,
+                               int height, int base, std::span<const int> ordinal_levels,
+                               std::span<const CliffRelation> relations, std::vector<float>& heights,
+                               std::string& error) {
+    heights.assign(ordinal_levels.begin(), ordinal_levels.end());
+    if (calibrations.empty()) return true;
+    std::vector<std::uint8_t> assigned(heights.size());
+    assigned[static_cast<std::size_t>(base)] = 1;
+    heights[static_cast<std::size_t>(base)]  = 0.0f;
+    for (const PlateauHeightAnchor& anchor : calibrations) {
+        if (!std::isfinite(anchor.height) || anchor.height <= 0.0f) {
+            error = "plateau height calibration needs a positive finite height";
+            return false;
+        }
+        if (!in_bounds(anchor.x, anchor.z, width, height)) {
+            error = "plateau height anchor (" + std::to_string(anchor.x) + "," + std::to_string(anchor.z) +
+                    ") lies outside the connected map";
+            return false;
+        }
+        const std::size_t at = index_of(anchor.x, anchor.z, width);
+        if (transitions[at] != 0 || labels[at] < 0) {
+            error = "plateau height anchor (" + std::to_string(anchor.x) + "," + std::to_string(anchor.z) +
+                    ") does not identify a horizontal component";
+            return false;
+        }
+        const int component = labels[at];
+        if (component == base) {
+            error = "plateau height calibration must not override the world base";
+            return false;
+        }
+        if (assigned[static_cast<std::size_t>(component)] != 0) {
+            error = "plateau height calibration identifies component " + std::to_string(component) + " twice";
+            return false;
+        }
+        heights[static_cast<std::size_t>(component)]  = anchor.height;
+        assigned[static_cast<std::size_t>(component)] = 1;
+    }
+    const auto missing = std::ranges::find(assigned, std::uint8_t{0});
+    if (missing != assigned.end()) {
+        error = "plateau height calibration covers " + std::to_string(calibrations.size()) + "/" +
+                std::to_string(heights.size() - 1) + " elevated components; first missing component " +
+                std::to_string(std::distance(assigned.begin(), missing));
+        return false;
+    }
+    for (const CliffRelation& relation : relations) {
+        const float upper = heights[static_cast<std::size_t>(relation.upper)];
+        const float lower = heights[static_cast<std::size_t>(relation.lower)];
+        if (upper <= lower) {
+            error = "plateau height calibration reverses upper/lower relation " + std::to_string(relation.upper) +
+                    " -> " + std::to_string(relation.lower);
+            return false;
+        }
+    }
+    return true;
 }
 
 } // namespace
@@ -233,6 +291,11 @@ bool solve_plateau_levels(int component_count, int base, std::span<const CliffRe
 }
 
 bool CliffEmbedding::build(std::span<const std::uint8_t> transitions, int width, int height, std::string& error) {
+    return build(transitions, width, height, {}, error);
+}
+
+bool CliffEmbedding::build(std::span<const std::uint8_t> transitions, int width, int height,
+                           std::span<const PlateauHeightAnchor> calibrations, std::string& error) {
     *this = {};
     if (width <= 0 || height <= 0 || transitions.size() != static_cast<std::size_t>(width * height)) {
         error = "connected cliff embedding needs a non-empty rectangular transition grid";
@@ -255,26 +318,33 @@ bool CliffEmbedding::build(std::span<const std::uint8_t> transitions, int width,
     }
     std::vector<int> levels;
     if (!solve_plateau_levels(static_cast<int>(components.size()), base, relation_list, levels, error)) return false;
+    std::vector<float> component_heights;
+    if (!resolve_component_heights(calibrations, transitions, labels, width, height, base, levels, relation_list,
+                                   component_heights, error)) {
+        return false;
+    }
 
     width_          = width;
     height_         = height;
     base_component_ = base;
     levels_         = levels;
+    heights_        = component_heights;
     surfaces_.resize(static_cast<std::size_t>(width * height));
-    const std::vector<int> transition_floors = transition_component_floors(transitions, labels, levels, width, height);
+    const std::vector<float> transition_floors =
+        transition_component_floors(transitions, labels, component_heights, width, height);
     for (int z = 0; z < height; ++z) {
         for (int x = 0; x < width; ++x) {
             const std::size_t at = index_of(x, z, width);
-            const int level =
-                transitions[at] == 0 ? levels[static_cast<std::size_t>(labels[at])] : transition_floors[at];
-            surfaces_[at].heights.fill(static_cast<float>(level));
+            const float level =
+                transitions[at] == 0 ? component_heights[static_cast<std::size_t>(labels[at])] : transition_floors[at];
+            surfaces_[at].heights.fill(level);
         }
     }
 
     const std::vector<DirectRun> runs = find_direct_runs(transitions, labels, components, base, width, height);
     for (const DirectRun& run : runs) {
-        const float upper = static_cast<float>(levels[static_cast<std::size_t>(run.upper)]);
-        const float lower = static_cast<float>(levels[static_cast<std::size_t>(run.lower)]);
+        const float upper = component_heights[static_cast<std::size_t>(run.upper)];
+        const float lower = component_heights[static_cast<std::size_t>(run.lower)];
         const float depth = static_cast<float>(run.end_z - run.start_z);
         for (int z = run.start_z; z < run.end_z; ++z) {
             const float north         = std::lerp(upper, lower, static_cast<float>(z - run.start_z) / depth);
@@ -288,9 +358,9 @@ bool CliffEmbedding::build(std::span<const std::uint8_t> transitions, int width,
     relations_    = std::move(relation_list);
     int conflicts = 0;
     for (const CliffRelation& relation : relations_) {
-        const int assigned =
-            levels[static_cast<std::size_t>(relation.upper)] - levels[static_cast<std::size_t>(relation.lower)];
-        conflicts += assigned != relation.pictured_depth;
+        const float assigned = component_heights[static_cast<std::size_t>(relation.upper)] -
+                               component_heights[static_cast<std::size_t>(relation.lower)];
+        conflicts += std::abs(assigned - static_cast<float>(relation.pictured_depth)) > 0.0001f;
     }
     stats_.horizontal_components = static_cast<int>(components.size());
     stats_.ordering_relations    = static_cast<int>(relations_.size());
@@ -298,7 +368,9 @@ bool CliffEmbedding::build(std::span<const std::uint8_t> transitions, int width,
     stats_.profiled_cliff_cells  = static_cast<int>(std::ranges::count_if(surfaces_, &CliffSurfaceCell::cliff));
     stats_.source_cliff_cells =
         static_cast<int>(std::ranges::count_if(transitions, [](std::uint8_t value) { return value != 0; }));
-    stats_.max_level = *std::ranges::max_element(levels_);
+    stats_.max_level             = *std::ranges::max_element(levels_);
+    stats_.calibrated_components = static_cast<int>(calibrations.size());
+    stats_.max_height            = *std::ranges::max_element(heights_);
     return true;
 }
 
@@ -307,7 +379,10 @@ const CliffSurfaceCell* CliffEmbedding::surface_at(int x, int z) const {
     return &surfaces_[index_of(x, z, width_)];
 }
 
-bool CliffEmbeddingLibrary::build(const RomData& rom, std::string& error) {
+bool CliffEmbeddingLibrary::build(const RomData& rom, std::string& error) { return build(rom, {}, error); }
+
+bool CliffEmbeddingLibrary::build(const RomData& rom, const std::filesystem::path& calibration_path,
+                                  std::string& error) {
     maps_                             = {};
     constexpr int kConnectedOverworld = 0;
     const MapRooms& rooms             = rom.rooms(kConnectedOverworld);
@@ -344,13 +419,18 @@ bool CliffEmbeddingLibrary::build(const RomData& rom, std::string& error) {
             }
         }
     }
-    if (!maps_[kConnectedOverworld].build(transitions, width, height, error)) return false;
+    std::vector<PlateauHeightAnchor> calibrations;
+    if (!calibration_path.empty() && !load_plateau_height_calibrations(calibration_path, calibrations, error)) {
+        return false;
+    }
+    if (!maps_[kConnectedOverworld].build(transitions, width, height, calibrations, error)) return false;
     const CliffEmbeddingStats& stats = maps_[kConnectedOverworld].stats();
     lucent::info("render",
                  "connected cliff embedding map $00: {} horizontal component(s), {} ordering relation(s), "
-                 "{} pictured-depth conflict(s), levels 0..{}, {} of {} cliff/slope cell(s) profiled",
+                 "{} pictured-depth conflict(s), ordinal levels 0..{}, authored heights 0..{}, "
+                 "{} calibrated plateau(s), {} of {} cliff/slope cell(s) profiled",
                  stats.horizontal_components, stats.ordering_relations, stats.metric_conflicts, stats.max_level,
-                 stats.profiled_cliff_cells, stats.source_cliff_cells);
+                 stats.max_height, stats.calibrated_components, stats.profiled_cliff_cells, stats.source_cliff_cells);
     return true;
 }
 

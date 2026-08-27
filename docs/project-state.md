@@ -17,8 +17,8 @@ codemap describes ownership, and the RE frontier describes evidence order; none 
 
 ## Current focus
 
-S005 — preserve the complete FFA map picture while solving one world-wide ordinal plateau graph;
-use AoM as a provenance-preserving visual falsifier, not as unregistered runtime terrain.
+S005 — preserve the complete FFA map picture while solving one world-wide plateau graph and
+calibrating its metric heights against coordinate-locked AoM references without loading AoM at runtime.
 
 ## Capability details
 
@@ -63,21 +63,23 @@ complete progression remain outside the demonstrated enhanced path.
 
 Evidence: `world/cliff_embedding` labels all horizontal regions across map `$00`, turns the 22
 observed upper/lower relations into an acyclic partial order, and assigns minimal ordinal levels
-0..4. Pictured facade depth is retained as a diagnostic, not treated as height: 20 of 22 relations
-contradict that metric interpretation. Every transition keeps its complete source footprint and
-interpolates once between its two plateau levels, so five pictured cliff rows make one long incline,
-not five elevations. Tests reject cycles, orphan plateaus, and the exact direct-3 versus indirect-5
-contradiction. Actual top-down/oblique Vulkan captures preserve the FFA picture and show no clear
-holes or freestanding support towers. `compare_runtime_aom.py` composes trusted FFA source art, an
-actual runtime capture, and exactly one AoM active-room mesh without feeding Vita data into runtime.
+0..4. Pictured facade depth is retained as a diagnostic, not treated as height. The shipping
+`00.plateau-heights` table instead identifies every elevated global component by one FFA map-space
+anchor and supplies metric heights 2..9. Load rejects incomplete, duplicate, misplaced, or
+order-reversing anchors. Every transition keeps its complete source footprint and interpolates once
+between its two plateau heights, so five pictured rows remain one long incline. The 256/256-room
+coordinate atlas locks FFA `(x,y)` to `M0000_xx_yy`; collision covers 13/15 components and exact
+visual fallback resolves 15/15. All 14 elevated authored heights match the mapped medians. A real
+Vulkan `(7,5)` render reports 14 calibrated plateaus and authored heights 0..9. The corrected
+center-`(7,5)`, radius-one view retains exactly 9 room cells and 5,954 triangles, including the
+northern island in `M0000_07_04` and the islands south of it in `_07_05`/`_07_06`.
 
-Gap: the ordinal ordering is demonstrated only for connected outdoor map `$00`; other maps remain
+Gap: the ordered/calibrated topology is demonstrated only for connected outdoor map `$00`; other maps remain
 flat until their ordering graphs are evidenced. Actor traversal across the new visual inclines and
-vine mount/dismount are not yet connected to enhanced movement. AoM room `M0000_07_04` is one broad
-plateau while FFA `(7,4)` has three grass islands, so the current comparison can falsify a proposed
-silhouette but cannot automatically score correspondence (issue 86). I024/I025 and the tall FFA
-contour cache remain rejected because they mosaic incompatible AoM states or treat pictured depth as
-metric height.
+vine mount/dismount are not yet connected to enhanced movement. The AoM panel is a spatial composite
+of successive streamed room states, not one simultaneous Vita framebuffer. I024/I025/I026
+and the tall FFA contour cache remain rejected because they use the wrong comparison denominator,
+independent unregistered views, or metric pictured depth.
 
 ### S006 — Present native actors and live UI state in the diorama
 
@@ -104,8 +106,8 @@ synthesis as an unimplemented step.
 
 Evidence: `scripts/verify.py` runs clang-format, the structure ratchet, Python instrument selftests,
 a Clang/Ninja build, CTest, the application selftest, and clang-tidy. The most recent complete gate
-passed on 2026-08-27 for the ordinal-embedding product path: format and structure checks, every
-Python instrument selftest, 26/26 CTest cases including the AoM runtime compositor, 16/16 application
-selftests, and all first-party translation units under clang-tidy. A subsequent real Vulkan room
-`(7,4)` render streamed 25/25 chunks, reported 22 profiled cells, and produced both oblique/top-down
-captures plus the three-source AoM comparison.
+passed on 2026-08-28 for the coordinate-locked metric-calibration path: format and structure checks,
+every Python instrument selftest, 29/29 CTest cases including the new correspondence/height tools,
+16/16 application selftests, and all configured first-party translation units under clang-tidy. A
+subsequent real Vulkan room `(7,5)` render streamed 25/25 chunks and reported 14 calibrated plateaus
+with authored heights 0..9.

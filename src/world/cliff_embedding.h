@@ -7,6 +7,7 @@
 #include <string>
 #include <vector>
 
+#include "world/cliff_height_calibration.h"
 #include "world/rom_data.h"
 
 namespace ffa::world {
@@ -30,6 +31,8 @@ struct CliffEmbeddingStats {
     int profiled_cliff_cells  = 0;
     int source_cliff_cells    = 0;
     int max_level             = 0;
+    int calibrated_components = 0;
+    float max_height          = 0.0f;
 };
 
 // Minimal integer embedding of a directed upper->lower partial order. Pictured depths are retained
@@ -44,12 +47,15 @@ class CliffEmbedding {
     // an explicit source slope. Pictured transition depth establishes ordering only; it is never
     // accumulated as geographic height.
     bool build(std::span<const std::uint8_t> transitions, int width, int height, std::string& error);
+    bool build(std::span<const std::uint8_t> transitions, int width, int height,
+               std::span<const PlateauHeightAnchor> calibrations, std::string& error);
 
     const CliffSurfaceCell* surface_at(int x, int z) const;
     int width() const { return width_; }
     int height() const { return height_; }
     int base_component() const { return base_component_; }
     std::span<const int> levels() const { return levels_; }
+    std::span<const float> heights() const { return heights_; }
     std::span<const CliffRelation> relations() const { return relations_; }
     const CliffEmbeddingStats& stats() const { return stats_; }
     bool valid() const { return !surfaces_.empty(); }
@@ -60,6 +66,7 @@ class CliffEmbedding {
     int base_component_ = -1;
     std::vector<CliffSurfaceCell> surfaces_;
     std::vector<int> levels_;
+    std::vector<float> heights_;
     std::vector<CliffRelation> relations_;
     CliffEmbeddingStats stats_{};
 };
@@ -69,6 +76,7 @@ class CliffEmbedding {
 class CliffEmbeddingLibrary {
   public:
     bool build(const RomData& rom, std::string& error);
+    bool build(const RomData& rom, const std::filesystem::path& calibration_path, std::string& error);
     const CliffEmbedding* find(int map) const;
 
   private:

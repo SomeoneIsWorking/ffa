@@ -103,7 +103,8 @@ def _height_at_xz(px: float, pz: float, triangle: Triangle) -> float:
     return wa * triangle.a[1] + wb * triangle.b[1] + wc * triangle.c[1]
 
 
-def rasterize_floor_triangles(triangles: list[Triangle], stats: CollisionStats | None = None) \
+def rasterize_floor_triangles(triangles: list[Triangle], stats: CollisionStats | None = None,
+                              *, include_nonpositive: bool = False) \
         -> dict[int, set[tuple[int, int]]]:
     """Return terrain voxels keyed by quarter-cell elevation.
 
@@ -148,7 +149,7 @@ def rasterize_floor_triangles(triangles: list[Triangle], stats: CollisionStats |
                     stats.max_quantization_error = max(stats.max_quantization_error, error)
                     if error > 1e-5:
                         stats.quantized_samples += 1
-                    if level_quarters <= 0:
+                    if level_quarters <= 0 and not include_nonpositive:
                         continue
                     occupied[level_quarters].add((x, z))
                     accepted = True
@@ -503,6 +504,11 @@ def selftest() -> tuple[int, int]:
     assert occupied[4] == {(0, 0), (0, 1), (0, 2), (0, 3), (1, 1),
                             (1, 2), (1, 3), (2, 2), (2, 3), (3, 3)}
     assert occupied[5] and occupied[6] and occupied[7]
+
+    base = dataclasses.replace(flat, a=(0.0, 0.0, 0.0), b=(0.0, 0.0, 30.0),
+                               c=(30.0, 0.0, 30.0))
+    assert 0 not in rasterize_floor_triangles([base])
+    assert rasterize_floor_triangles([base], include_nonpositive=True)[0]
 
     projected, clipped, occluded = project_visible_world_to_source({4: {(0, 4), (1, 0)}, 8: {(0, 8)}})
     assert projected == {8: {(0, 0)}} and clipped == 1 and occluded == 1
