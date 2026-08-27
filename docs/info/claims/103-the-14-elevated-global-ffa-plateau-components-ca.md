@@ -5,6 +5,8 @@ status: holds
 created: 2026-08-28
 tags: terrain,aom,height
 depends: src/world/cliff_embedding.cpp#resolve_component_heights, tools/measure_aom_height_reference.py#verify_authored_calibration
+reconfirmed: 2026-08-28
+verified_at: 2026-08-28 00:46:09
 ---
 
 ## Claim
@@ -18,3 +20,7 @@ I029 retained 344528 quarter-cell collision samples inside their named rooms and
 ## What would falsify it
 
 A coordinate-locked rerun changes a component median, any authored height fails its mapped median, or the runtime accepts a calibration that omits or reverses an FFA plateau relation
+
+## Re-confirmed 2026-08-28
+
+Commit 9f0f17c includes the runtime calibration and I029. The real exact-room run retained 344528 owned collision samples, resolved 15/15 components, matched 14/14 elevated authored heights, and the real Vulkan renderer reported heights 0..9.

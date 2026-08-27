@@ -5,6 +5,8 @@ status: holds
 created: 2026-08-28
 tags: terrain,aom,registration
 depends: tools/map_world_correspondence.py#correspondence_window
+reconfirmed: 2026-08-28
+verified_at: 2026-08-28 00:46:08
 ---
 
 ## Claim
@@ -22,3 +24,7 @@ identical bounds and grid lines for FFA source, AoM elevation projection, and Ao
 
 A complete registered decode finds a different FFA-to-AoM room coordinate, or a deliberately
 misplaced lookalike mesh survives named-cell ownership clipping.
+
+## Re-confirmed 2026-08-28
+
+Commit 9f0f17c includes I028. Its real full-world run mapped 256/256 FFA rooms to canonical M0000 room names after named-cell clipping and retained 141400/146239 visual triangles inside the FFA crop.

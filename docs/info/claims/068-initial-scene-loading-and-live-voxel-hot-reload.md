@@ -6,7 +6,7 @@ created: 2026-08-22
 tags: render,assets,patterns
 depends: src/app/scene_assets.cpp#SceneAssets
 reconfirmed: 2026-08-28
-verified_at: 2026-08-28 00:41:59
+verified_at: 2026-08-28 00:46:08
 ---
 
 ## Claim
@@ -32,3 +32,7 @@ Commit e6827ce keeps SceneAssets::required_model_names as the single startup/rel
 ## Re-confirmed 2026-08-28
 
 The 2026-08-28 complete gate passed 29/29 CTest and 16/16 application checks; startup still loads the model union once through SceneAssets before the real room render.
+
+## Re-confirmed 2026-08-28
+
+Commit 9f0f17c passed the complete 29/29 CTest, 16/16 app, structure, format, instrument, and clang-tidy gate; SceneAssets still loads the required model union once and the real room (7,5) render loaded 8/8 models.
