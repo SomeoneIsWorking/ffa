@@ -206,11 +206,10 @@ int main() {
         check(mesh.model_requests == 2 && mesh.model_drawn == 2,
               "synthesized room mesh draws the upper tree and tree-on-cliff prop as models");
         check(mesh.model_faces > 0 && mesh.vertices.size() == kRoomW * kRoomH * 4 * 6,
-              "the cliff ribbon replaces one ground quad without adding or removing a source cell");
-        constexpr float kDiagonal = 0.70710678f;
-        const auto cliff_vertex   = [&](const Vertex& vertex) {
-            return std::abs(vertex.ny - kDiagonal) < 0.001f && std::abs(vertex.nz - kDiagonal) < 0.001f &&
-                   vertex.x <= 1.0f && vertex.z >= 1.0f && vertex.z <= 2.0f;
+              "a continuous cliff ribbon replaces one ground quad without redundant seam geometry");
+        const auto cliff_vertex = [&](const Vertex& vertex) {
+            return std::abs(vertex.ny) < 0.001f && std::abs(std::abs(vertex.nz) - 1.0f) < 0.001f && vertex.x <= 1.0f &&
+                   std::abs(vertex.z - 2.0f) < 0.001f;
         };
         check(std::ranges::count_if(mesh.vertices, cliff_vertex) >= 4 * 6 &&
                   std::ranges::any_of(
@@ -219,15 +218,34 @@ int main() {
                   std::ranges::any_of(
                       mesh.vertices,
                       [&](const Vertex& vertex) { return cliff_vertex(vertex) && std::abs(vertex.y - 1.0f) < 0.001f; }),
-              "the cliff's complete source picture lies on a one-cell incline submitted to the shadow pass");
+              "the cliff's complete source picture unprojects to one vertical face submitted to the shadow pass");
         check(!mesh.model_vertices.empty(), "model vertices are generated from synthesized pattern scene");
-        check(std::ranges::any_of(mesh.model_vertices, [](const ModelVertex& vertex) { return vertex.z < 1.0f; }) &&
-                  std::ranges::any_of(mesh.model_vertices, [](const ModelVertex& vertex) { return vertex.z > 1.0f; }),
-              "tree model geometry occupies both the original tree cell and collapsed cliff cell");
+        check(std::ranges::all_of(mesh.model_vertices, [](const ModelVertex& vertex) { return vertex.z >= 1.0f; }) &&
+                  std::ranges::any_of(mesh.model_vertices, [](const ModelVertex& vertex) { return vertex.z > 2.0f; }),
+              "tree and same-cell prop geometry follow their projected plateau and cliff surfaces");
+        const TerrainPoint upper_actor = mesh.project_guest(0.5f, 0.5f, false);
+        const TerrainPoint cliff_actor = mesh.project_guest(0.5f, 1.5f, false);
+        check(upper_actor.y == 1.0f && upper_actor.z == 1.5f && cliff_actor.y == 0.5f && cliff_actor.z == 2.0f,
+              std::format("game actors use the same source-to-world projection as plateau and cliff geometry "
+                          "(upper y={} z={}, cliff y={} z={})",
+                          upper_actor.y, upper_actor.z, cliff_actor.y, cliff_actor.z));
     }
 
     // ── 6. Support tessellation preserves the live art contract ────────────────────────────────
     {
+        CliffSurfaceCell torn_surface{
+            .heights               = {1.0f, 1.0f, 1.0f, 1.0f},
+            .source_projected      = true,
+            .east_neighbor_heights = {0.0f, 0.0f},
+            .close_east            = true,
+        };
+        std::vector<Vertex> closed_surface;
+        TerrainShadeGrid seam_shading;
+        seam_shading.fill(1.0f);
+        append_cell_surface(closed_surface, 0, 0, torn_surface, CellArt{}, seam_shading);
+        check(closed_surface.size() > 4 * 6,
+              "a projected profile discontinuity emits one owned textured seam instead of a clear hole");
+
         TerrainSupport support{
             .name          = "unit-square",
             .level         = 2.0f,

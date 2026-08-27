@@ -338,6 +338,7 @@ bool CliffEmbedding::build(std::span<const std::uint8_t> transitions, int width,
             const float level =
                 transitions[at] == 0 ? component_heights[static_cast<std::size_t>(labels[at])] : transition_floors[at];
             surfaces_[at].heights.fill(level);
+            surfaces_[at].source_projected = true;
         }
     }
 
@@ -355,6 +356,25 @@ bool CliffEmbedding::build(std::span<const std::uint8_t> transitions, int width,
         }
     }
 
+    constexpr float kSeamEpsilon = 0.0001f;
+    for (int z = 0; z < height; ++z) {
+        for (int x = 0; x < width; ++x) {
+            CliffSurfaceCell& surface = surfaces_[index_of(x, z, width)];
+            if (x + 1 < width) {
+                const CliffSurfaceCell& east  = surfaces_[index_of(x + 1, z, width)];
+                surface.east_neighbor_heights = {east.heights[0], east.heights[2]};
+                surface.close_east            = std::abs(surface.heights[1] - east.heights[0]) > kSeamEpsilon ||
+                                                std::abs(surface.heights[3] - east.heights[2]) > kSeamEpsilon;
+            }
+            if (z + 1 < height) {
+                const CliffSurfaceCell& south  = surfaces_[index_of(x, z + 1, width)];
+                surface.south_neighbor_heights = {south.heights[0], south.heights[1]};
+                surface.close_south            = std::abs(surface.heights[2] - south.heights[0]) > kSeamEpsilon ||
+                                                 std::abs(surface.heights[3] - south.heights[1]) > kSeamEpsilon;
+            }
+        }
+    }
+
     relations_    = std::move(relation_list);
     int conflicts = 0;
     for (const CliffRelation& relation : relations_) {
@@ -368,6 +388,11 @@ bool CliffEmbedding::build(std::span<const std::uint8_t> transitions, int width,
     stats_.profiled_cliff_cells  = static_cast<int>(std::ranges::count_if(surfaces_, &CliffSurfaceCell::cliff));
     stats_.source_cliff_cells =
         static_cast<int>(std::ranges::count_if(transitions, [](std::uint8_t value) { return value != 0; }));
+    stats_.projected_seams =
+        static_cast<int>(
+            std::ranges::count_if(surfaces_, [](const CliffSurfaceCell& surface) { return surface.close_east; })) +
+        static_cast<int>(
+            std::ranges::count_if(surfaces_, [](const CliffSurfaceCell& surface) { return surface.close_south; }));
     stats_.max_level             = *std::ranges::max_element(levels_);
     stats_.calibrated_components = static_cast<int>(calibrations.size());
     stats_.max_height            = *std::ranges::max_element(heights_);
@@ -428,9 +453,10 @@ bool CliffEmbeddingLibrary::build(const RomData& rom, const std::filesystem::pat
     lucent::info("render",
                  "connected cliff embedding map $00: {} horizontal component(s), {} ordering relation(s), "
                  "{} pictured-depth conflict(s), ordinal levels 0..{}, authored heights 0..{}, "
-                 "{} calibrated plateau(s), {} of {} cliff/slope cell(s) profiled",
+                 "{} calibrated plateau(s), {} of {} cliff/slope cell(s) profiled, {} projected seam closure(s)",
                  stats.horizontal_components, stats.ordering_relations, stats.metric_conflicts, stats.max_level,
-                 stats.max_height, stats.calibrated_components, stats.profiled_cliff_cells, stats.source_cliff_cells);
+                 stats.max_height, stats.calibrated_components, stats.profiled_cliff_cells, stats.source_cliff_cells,
+                 stats.projected_seams);
     return true;
 }
 
@@ -443,6 +469,10 @@ float cliff_surface_height_at(const CliffSurfaceCell& surface, float local_x, fl
     const float north = std::lerp(surface.heights[0], surface.heights[1], std::clamp(local_x, 0.0f, 1.0f));
     const float south = std::lerp(surface.heights[2], surface.heights[3], std::clamp(local_x, 0.0f, 1.0f));
     return std::lerp(north, south, std::clamp(local_z, 0.0f, 1.0f));
+}
+
+float cliff_surface_world_z_at(const CliffSurfaceCell& surface, float source_z, float local_x, float local_z) {
+    return source_z + (surface.source_projected ? cliff_surface_height_at(surface, local_x, local_z) : 0.0f);
 }
 
 bool cliff_surface_is_sloped(const CliffSurfaceCell& surface) {

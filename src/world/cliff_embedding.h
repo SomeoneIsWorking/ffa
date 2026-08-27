@@ -16,6 +16,18 @@ struct CliffSurfaceCell {
     // North-west, north-east, south-west, south-east.
     std::array<float, 4> heights{};
     bool cliff = false;
+    // FFA's outdoor picture is an orthographic elevation projection. Horizontal source ground at
+    // height Y therefore lives at world Z = source Z + Y; applying the same transform to a cliff
+    // profile turns its long source-picture ribbon back into a steep face instead of a walkable
+    // ramp. Kept on the surface so rendering and actor projection consume one transform.
+    bool source_projected = false;
+    // East and south own each shared source-grid seam exactly once. When neighboring profiles
+    // disagree at that edge, these heights close the projected mesh with a textured rock return;
+    // room-edge cells retain the global neighbor values, so streaming cannot reopen the seam.
+    std::array<float, 2> east_neighbor_heights{};
+    std::array<float, 2> south_neighbor_heights{};
+    bool close_east  = false;
+    bool close_south = false;
 };
 
 struct CliffRelation {
@@ -30,6 +42,7 @@ struct CliffEmbeddingStats {
     int metric_conflicts      = 0;
     int profiled_cliff_cells  = 0;
     int source_cliff_cells    = 0;
+    int projected_seams       = 0;
     int max_level             = 0;
     int calibrated_components = 0;
     float max_height          = 0.0f;
@@ -84,6 +97,7 @@ class CliffEmbeddingLibrary {
 };
 
 float cliff_surface_height_at(const CliffSurfaceCell& surface, float local_x, float local_z);
+float cliff_surface_world_z_at(const CliffSurfaceCell& surface, float source_z, float local_x, float local_z);
 bool cliff_surface_is_sloped(const CliffSurfaceCell& surface);
 
 } // namespace ffa::world

@@ -201,10 +201,14 @@ cliff/vine runs, rejects cycles and components with no descending path to the bo
 assigns minimal integer ranks to prove the order. `data/diorama/terrain/00.plateau-heights` then
 identifies every elevated component by one FFA map-space anchor and supplies its authored metric
 height. Missing, duplicate, misplaced, and order-reversing anchors refuse load. The picture's number
-of cliff rows is not geographic height: it
-controls how far the complete source-textured surface extends in X/Z while that surface interpolates
-once between the two calibrated plateau heights. Thus five stacked cliff cells make one long incline, not five
-levels. Every streamed room samples this immutable result, so elevation cannot restart at a seam.
+of cliff rows is not geographic height. A directly owned run retains one source-textured profile
+between calibrated endpoints, then the outdoor projection is inverted as
+`world_z = source_z + height`: constant-height ground becomes a shifted horizontal cap and a source
+ribbon whose height falls with Z becomes a steep face. East/south edge ownership closes each
+neighboring profile disagreement exactly once, including when its neighbor belongs to another room.
+`RoomMesh::project_guest` and static model placement use the same transform, so game actors and art
+cannot remain on the retired ramp. Every streamed room samples this immutable result, so elevation
+and seam ownership cannot restart at a room boundary.
 
 `flat`, `upright`, `cross`, `hidden`, and `model` remain the scene primitives. Exact `.scene` files
 own landmark composition; patterns own only reusable semantics such as trees, bushes, fences, and

@@ -66,6 +66,12 @@ PropGeometryStats append_room_props(RoomMesh& mesh, std::span<const std::uint8_t
 
         ShapeSpec placed = prop.spec;
         placed.lift += placed.level;
+        if (anchor < static_cast<int>(mesh.cells.size())) {
+            const auto& surface = mesh.cells[static_cast<std::size_t>(anchor)].surface;
+            if (surface && surface->source_projected) {
+                placed.offset_z += cliff_surface_height_at(*surface, 0.5f, 0.5f);
+            }
+        }
         int out_of_range = 0;
         const int emitted =
             emit_coloured_vox_model(mesh.model_vertices, *model, static_cast<float>(prop.cell_x),

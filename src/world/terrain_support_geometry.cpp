@@ -110,7 +110,8 @@ float sample_shade(const TerrainShadeGrid& grid, float local_x, float local_z) {
 }
 
 Vertex make_vertex(const Point& point, float level, const std::array<float, 3>& normal, int cell_x, int cell_z,
-                   int quadrant_x, int quadrant_z, const CellArt::Sub& art, const TerrainShadeGrid& shading) {
+                   int quadrant_x, int quadrant_z, const CellArt::Sub& art, const TerrainShadeGrid& shading,
+                   const Point* source_point = nullptr) {
     float u0 = static_cast<float>(art.tile % kBgAtlasCols) / static_cast<float>(kBgAtlasCols) + kBgHalfTexelU;
     float u1 = u0 + 1.0f / static_cast<float>(kBgAtlasCols) - 2.0f * kBgHalfTexelU;
     float v0 = static_cast<float>(art.tile / kBgAtlasCols) / static_cast<float>(kBgAtlasRows) + kBgHalfTexelV;
@@ -118,10 +119,11 @@ Vertex make_vertex(const Point& point, float level, const std::array<float, 3>& 
     if (art.flip_x) std::swap(u0, u1);
     if (art.flip_y) std::swap(v0, v1);
 
-    const float local_x    = point.x - static_cast<float>(cell_x);
-    const float local_z    = point.z - static_cast<float>(cell_z);
-    const float quadrant_u = std::clamp(local_x * 2.0f - static_cast<float>(quadrant_x), 0.0f, 1.0f);
-    const float quadrant_v = std::clamp(local_z * 2.0f - static_cast<float>(quadrant_z), 0.0f, 1.0f);
+    const Point& texture_point = source_point != nullptr ? *source_point : point;
+    const float local_x        = texture_point.x - static_cast<float>(cell_x);
+    const float local_z        = texture_point.z - static_cast<float>(cell_z);
+    const float quadrant_u     = std::clamp(local_x * 2.0f - static_cast<float>(quadrant_x), 0.0f, 1.0f);
+    const float quadrant_v     = std::clamp(local_z * 2.0f - static_cast<float>(quadrant_z), 0.0f, 1.0f);
     return {.x       = point.x,
             .y       = level,
             .z       = point.z,
@@ -151,6 +153,54 @@ bool is_cliff_art(TerrainClass terrain_class, bool include_shadow) {
     return terrain_class == TerrainClass::kCliffWall || terrain_class == TerrainClass::kCliffCornerW ||
            terrain_class == TerrainClass::kCliffCornerE || terrain_class == TerrainClass::kVine ||
            (include_shadow && terrain_class == TerrainClass::kCliffShadow);
+}
+
+std::array<float, 3> quad_normal(const float points[4][3]) {
+    const std::array<float, 3> ab = {points[1][0] - points[0][0], points[1][1] - points[0][1],
+                                     points[1][2] - points[0][2]};
+    const std::array<float, 3> ac = {points[2][0] - points[0][0], points[2][1] - points[0][1],
+                                     points[2][2] - points[0][2]};
+    std::array<float, 3> normal   = {
+        ab[1] * ac[2] - ab[2] * ac[1],
+        ab[2] * ac[0] - ab[0] * ac[2],
+        ab[0] * ac[1] - ab[1] * ac[0],
+    };
+    const float length = std::sqrt(normal[0] * normal[0] + normal[1] * normal[1] + normal[2] * normal[2]);
+    if (length > 0.0f) {
+        for (float& value : normal) value /= length;
+    }
+    return normal;
+}
+
+void append_projected_seams(std::vector<Vertex>& vertices, int cell_x, int cell_z, const CliffSurfaceCell& surface,
+                            const CellArt& art) {
+    constexpr float kShade = 0.90f;
+    if (surface.close_east) {
+        const float x            = static_cast<float>(cell_x + 1);
+        const float north        = static_cast<float>(cell_z);
+        const float south        = north + 1.0f;
+        const float points[4][3] = {
+            {x, surface.heights[1], north + surface.heights[1]},
+            {x, surface.heights[3], south + surface.heights[3]},
+            {x, surface.east_neighbor_heights[1], south + surface.east_neighbor_heights[1]},
+            {x, surface.east_neighbor_heights[0], north + surface.east_neighbor_heights[0]},
+        };
+        const std::array<float, 3> normal = quad_normal(points);
+        append_textured_art_patch(vertices, points, normal.data(), std::span(&art, 1), 1, 1, 0, 0, 16, 16, kShade);
+    }
+    if (surface.close_south) {
+        const float west         = static_cast<float>(cell_x);
+        const float east         = west + 1.0f;
+        const float source       = static_cast<float>(cell_z + 1);
+        const float points[4][3] = {
+            {west, surface.heights[2], source + surface.heights[2]},
+            {west, surface.south_neighbor_heights[0], source + surface.south_neighbor_heights[0]},
+            {east, surface.south_neighbor_heights[1], source + surface.south_neighbor_heights[1]},
+            {east, surface.heights[3], source + surface.heights[3]},
+        };
+        const std::array<float, 3> normal = quad_normal(points);
+        append_textured_art_patch(vertices, points, normal.data(), std::span(&art, 1), 1, 1, 0, 0, 16, 16, kShade);
+    }
 }
 
 std::optional<std::size_t> local_cliff_art_cell(const TerrainLayout& layout, const TerrainSupport& support,
@@ -226,11 +276,11 @@ void append_cell_surface(std::vector<Vertex>& vertices, int cell_x, int cell_z, 
                          const CellArt& art, const TerrainShadeGrid& shading) {
     for (int quadrant_z = 0; quadrant_z < 2; ++quadrant_z) {
         for (int quadrant_x = 0; quadrant_x < 2; ++quadrant_x) {
-            const float local_x0              = static_cast<float>(quadrant_x) * 0.5f;
-            const float local_z0              = static_cast<float>(quadrant_z) * 0.5f;
-            const float local_x1              = local_x0 + 0.5f;
-            const float local_z1              = local_z0 + 0.5f;
-            const std::array<Point, 4> points = {
+            const float local_x0                     = static_cast<float>(quadrant_x) * 0.5f;
+            const float local_z0                     = static_cast<float>(quadrant_z) * 0.5f;
+            const float local_x1                     = local_x0 + 0.5f;
+            const float local_z1                     = local_z0 + 0.5f;
+            const std::array<Point, 4> source_points = {
                 {{static_cast<float>(cell_x) + local_x0, static_cast<float>(cell_z) + local_z0},
                  {static_cast<float>(cell_x) + local_x0, static_cast<float>(cell_z) + local_z1},
                  {static_cast<float>(cell_x) + local_x1, static_cast<float>(cell_z) + local_z1},
@@ -241,6 +291,12 @@ void append_cell_surface(std::vector<Vertex>& vertices, int cell_x, int cell_z, 
                 cliff_surface_height_at(surface, local_x1, local_z1),
                 cliff_surface_height_at(surface, local_x1, local_z0),
             };
+            std::array<Point, 4> points = source_points;
+            for (std::size_t point = 0; point < points.size(); ++point) {
+                points[point].z = cliff_surface_world_z_at(surface, source_points[point].z,
+                                                           source_points[point].x - static_cast<float>(cell_x),
+                                                           source_points[point].z - static_cast<float>(cell_z));
+            }
             const CellArt::Sub& sub = art.sub[static_cast<std::size_t>(quadrant_z * 2 + quadrant_x)];
             for (const std::array<int, 3> triangle : {std::array{0, 1, 2}, std::array{0, 2, 3}}) {
                 const int a                 = triangle[0];
@@ -264,11 +320,13 @@ void append_cell_surface(std::vector<Vertex>& vertices, int cell_x, int cell_z, 
                 for (const int index : triangle) {
                     vertices.push_back(make_vertex(points[static_cast<std::size_t>(index)],
                                                    levels[static_cast<std::size_t>(index)], normal, cell_x, cell_z,
-                                                   quadrant_x, quadrant_z, sub, shading));
+                                                   quadrant_x, quadrant_z, sub, shading,
+                                                   &source_points[static_cast<std::size_t>(index)]));
                 }
             }
         }
     }
+    if (surface.source_projected) append_projected_seams(vertices, cell_x, cell_z, surface, art);
 }
 
 void append_profiled_cell_ground(std::vector<Vertex>& vertices, int cell_x, int cell_z, float fallback_level,

@@ -103,6 +103,9 @@ struct RoomMesh {
     static constexpr int kSurfaceW = kRoomW * kVoxelsPerCell;
     static constexpr int kSurfaceH = kRoomH * kVoxelsPerCell;
     std::array<float, kSurfaceW * kSurfaceH> walk_surface{};
+    // Kept separate from the sampled terrain raster so source-projected terrain can evaluate its
+    // exact continuous profile at actor feet without losing an explicitly walkable model above it.
+    std::array<float, kSurfaceW * kSurfaceH> model_walk_surface{};
     // Copied into the built chunk so terrain geometry and every later actor/camera projection use
     // the same authored coordinate transform even after the source asset loader goes out of scope.
     std::optional<TerrainLayout> terrain_layout;

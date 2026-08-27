@@ -54,29 +54,6 @@ CellArt resolve_floor_art(int i, int want, int map, std::span<const std::uint8_t
 
 } // namespace
 
-float RoomMesh::walk_height_at(float x, float z) const {
-    const std::optional<float> support = terrain_layout ? terrain_layout->support_height_at(x, z) : std::nullopt;
-    const int px                       = static_cast<int>(std::floor(x * kVoxelsPerCell));
-    const int pz                       = static_cast<int>(std::floor(z * kVoxelsPerCell));
-    if (px < 0 || pz < 0 || px >= kSurfaceW || pz >= kSurfaceH) return support.value_or(0.0f);
-    const float cached = walk_surface[static_cast<std::size_t>(pz) * kSurfaceW + px];
-    return support ? std::max(cached, *support) : cached;
-}
-
-TerrainPoint RoomMesh::project_guest(float x, float z, bool on_vine) const {
-    if (on_vine && terrain_layout) {
-        if (const auto climb = terrain_layout->project_climb(x, z)) return *climb;
-    }
-    if (terrain_layout) {
-        if (const auto support = terrain_layout->project_support(x, z)) {
-            TerrainPoint projected = *support;
-            projected.y            = std::max(projected.y, walk_height_at(x, z));
-            return projected;
-        }
-    }
-    return {.x = x, .y = walk_height_at(x, z), .z = z, .climbing = false};
-}
-
 RoomMesh build_room_mesh(std::span<const std::uint8_t> room_tiles, std::span<const Metatile> metatiles,
                          std::span<const CellArt> art, const ShapeTable* shapes, int map,
                          std::span<const std::uint8_t> tile_pixels, float ambient_occlusion, const VoxLibrary* models,
@@ -99,6 +76,10 @@ RoomMesh build_room_mesh(std::span<const std::uint8_t> room_tiles, std::span<con
     const auto floor_art = [&](int i) {
         return resolve_floor_art(i, mesh.cells[static_cast<std::size_t>(i)].spec.floor_metatile, map, room_tiles,
                                  metatiles, art);
+    };
+    const auto source_projection = [&](int i) {
+        const auto& surface = mesh.cells[static_cast<std::size_t>(i)].surface;
+        return surface && surface->source_projected ? cliff_surface_height_at(*surface, 0.5f, 0.5f) : 0.0f;
     };
 
     // Pass one: what each cell's authored placement is. A metatile with no entry lies FLAT and is
@@ -239,7 +220,7 @@ RoomMesh build_room_mesh(std::span<const std::uint8_t> room_tiles, std::span<con
             const int pz = static_cast<int>(std::floor((oz + (m.size_y - 1 - v.y) * voxel_z) * kVoxelsPerCell));
             if (px < 0 || pz < 0 || px >= RoomMesh::kSurfaceW || pz >= RoomMesh::kSurfaceH) continue;
             const float top = spec.lift + (v.z + 1) * kV * scale_y;
-            float& at       = mesh.walk_surface[static_cast<std::size_t>(pz) * RoomMesh::kSurfaceW + px];
+            float& at       = mesh.model_walk_surface[static_cast<std::size_t>(pz) * RoomMesh::kSurfaceW + px];
             at              = std::max(at, top);
         }
     };
@@ -296,6 +277,7 @@ RoomMesh build_room_mesh(std::span<const std::uint8_t> room_tiles, std::span<con
             if (cell.spec.shape == Shape::kModel) {
                 ShapeSpec placed_spec = cell.spec;
                 placed_spec.lift += cell.spec.level;
+                placed_spec.offset_z += source_projection(i);
                 const VoxModel* m = models ? models->find(cell.spec.model) : nullptr;
                 if (!m) {
                     ++model_requests;
@@ -539,6 +521,7 @@ RoomMesh build_room_mesh(std::span<const std::uint8_t> room_tiles, std::span<con
         // an L-shaped rock formation's corner cell is floor, and reading the spec from there gave
         // every ragged object the floor's placement instead of its own.
         const ShapeSpec& s     = mesh.cells[first].spec;
+        const float projection = source_projection(first);
         const bool rectangular = cells == cols * rows;
         if (!rectangular) ++ragged;
 
@@ -577,8 +560,9 @@ RoomMesh build_room_mesh(std::span<const std::uint8_t> room_tiles, std::span<con
 
             if (sideways) {
                 // The plane lies along z at a chosen depth across the object's width.
-                const float px   = bx + s.depth * bw;
-                const float z_lo = static_cast<float>(by), z_hi = static_cast<float>(by + bh);
+                const float px       = bx + s.depth * bw;
+                const float z_lo     = static_cast<float>(by) + projection;
+                const float z_hi     = static_cast<float>(by + bh) + projection;
                 const bool plus      = facing == Facing::kXPlus;
                 const float base[3]  = {px, s.lift, plus ? z_lo : z_hi};
                 const float right[3] = {0.0f, 0.0f, plus ? (z_hi - z_lo) : (z_lo - z_hi)};
@@ -587,7 +571,7 @@ RoomMesh build_room_mesh(std::span<const std::uint8_t> room_tiles, std::span<con
                 return;
             }
 
-            const float pz = by + s.depth * bh;
+            const float pz = by + s.depth * bh + projection;
             if (s.shape == Shape::kUpright) {
                 const bool reverse   = facing == Facing::kZMinus;
                 const float base[3]  = {reverse ? static_cast<float>(bx + bw) : static_cast<float>(bx), s.lift, pz};

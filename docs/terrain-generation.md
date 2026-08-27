@@ -21,7 +21,10 @@ Shipping ownership is split by responsibility:
 - `cliff_embedding` labels horizontal regions across the whole map and derives an acyclic
   upper/lower partial order;
 - minimal integer rank proves the order; the validated authored table supplies metric plateau height;
-- every complete cliff/vine run becomes one long source-textured interpolation between ranks;
+- every complete cliff/vine run keeps one source-textured height profile between its calibrated endpoints;
+- `world_z = source_z + height` unprojects that picture into flat shifted caps and steep cliff faces;
+- east/south edge ownership closes every neighboring projected-profile disagreement once, including
+  across streamed room boundaries;
 - `room_patterns` samples those shared surfaces and places reusable tree/bush/barrel/fence models;
 - cliff shadows remain source art rather than being replaced by generic grass.
 
@@ -30,11 +33,13 @@ world base instead of inventing an elevation. The coordinate-locked AoM measurem
 15 components: collision covers 13 and visual geometry supplies the two collisionless caps. The 14
 elevated authored heights span 2..9 FFA cells and match those medians 14/14. Room `(7,4)` remains a
 visual regression: its corrected 25-chunk render preserves the three grass shapes, vine routes, and
-enclosing rock field, with long inclines rather than repeated walls or flat caps.
+enclosing rock field as horizontal caps over steep faces rather than long walkable ramps.
 
 On the supported ROM, 293 of 5,384 classified cliff/vine/slope picture cells have direct facade
 ownership and receive a profile. The remaining cells stay at their transition component's lowest
-adjacent plateau. Extending ownership through diagonal adjacency was tested and rejected: it raised
+adjacent plateau. Unprojection exposes 319 shared edges where neighboring source profiles disagree;
+each edge is closed exactly once with its local FFA art, so those discontinuities cannot become
+clear holes. Extending facade ownership through nearest/diagonal adjacency was tested and rejected: it raised
 the count to 382 but visibly created tall side slabs and a rectangular hole in `(7,4)` (issue 84).
 Diagonal contact can constrain ordering without proving that the whole column is one facade.
 
@@ -136,9 +141,10 @@ For a static connected-world comparison:
 ```
 
 The render must report 25/25 streamed chunks, 15 horizontal components, 22 ordering relations,
-ordinal levels 0..4, authored heights 0..9, 14 calibrated plateaus, no `TerrainLayout` load, and no
+ordinal levels 0..4, authored heights 0..9, 14 calibrated plateaus, 319 projected seam closures,
+no `TerrainLayout` load, and no
 Vita input. The oblique view must have no
-background holes, repeated wall cards, or support towers. The top-down view must still read as the
+background holes, long walkable cliff ramps, repeated wall cards, or support towers. The top-down view must still read as the
 FFA room. A green verifier cannot overrule a rejected runtime screenshot.
 
 ## Invariants
@@ -146,7 +152,10 @@ FFA room. A green verifier cannot overrule a rejected runtime screenshot.
 - The FFA ROM is the shipping source of map cells, art, palettes, and collision semantics.
 - Pictured cliff depth never becomes a metric height increment.
 - Plateau ordering and authored metric heights are resolved once in map coordinates, never per room.
-- A facade uses every pictured cliff cell while interpolating once between its endpoint ranks.
+- A directly owned facade uses every pictured cliff cell while interpolating once between its endpoints,
+  then unprojects the complete source strip into world Z.
+- Neighboring projected profiles close their mismatched shared edge once; room streaming cannot reopen it.
+- Actors, static props, and terrain consume the same source-to-world transform.
 - Cycles and orphan plateaus fail load instead of receiving a guessed level.
 - Missing, duplicate, base-cell, facade-cell, or order-reversing height anchors fail load.
 - Exact `.scene` files may own landmarks; reusable terrain classes remain in

@@ -51,10 +51,11 @@ world coverage is not verified.
 Evidence: `app/connected_world`, `app/live_scene`, and the SDL_GPU renderer stream 25 FFA-derived
 room chunks from the decoded 256-room map. `SceneAssets` derives one immutable map-$00
 `CliffEmbedding` before room streaming, and every room view samples that shared world-space result.
-The actual `(7,4)` Vulkan capture renders long source-textured inclines between globally ordered
-plateaus instead of repeated wall cards or independent support towers. The supported ROM reports
+The actual `(7,4)` Vulkan capture renders shifted horizontal caps over steep source-textured faces
+instead of long walkable ramps, repeated wall cards, or independent support towers. The supported ROM reports
 293 directly owned facade cells out of 5,384 classified cliff/vine/slope picture cells; the rest
 remain source artwork at the lowest adjacent plateau rather than receiving guessed facade ownership.
+The world owns and closes all 319 shared projected-profile disagreements once across room seams.
 
 Gap: Native dialog/window presentation, audio, complete semantic coverage for every tileset, and
 complete progression remain outside the demonstrated enhanced path.
@@ -66,8 +67,10 @@ observed upper/lower relations into an acyclic partial order, and assigns minima
 0..4. Pictured facade depth is retained as a diagnostic, not treated as height. The shipping
 `00.plateau-heights` table instead identifies every elevated global component by one FFA map-space
 anchor and supplies metric heights 2..9. Load rejects incomplete, duplicate, misplaced, or
-order-reversing anchors. Every transition keeps its complete source footprint and interpolates once
-between its two plateau heights, so five pictured rows remain one long incline. The 256/256-room
+order-reversing anchors. Each directly owned transition keeps its complete source footprint and
+interpolates once between its two plateau heights, then `world_z = source_z + height` turns that
+source ribbon into a steep face and shifts constant-height cells into flat caps. Terrain, static
+props, and `RoomMesh::project_guest` use that same transform. The 256/256-room
 coordinate atlas locks FFA `(x,y)` to `M0000_xx_yy`; collision covers 13/15 components and exact
 visual fallback resolves 15/15. All 14 elevated authored heights match the mapped medians. A real
 Vulkan `(7,5)` render reports 14 calibrated plateaus and authored heights 0..9. The corrected
@@ -75,8 +78,8 @@ center-`(7,5)`, radius-one view retains exactly 9 room cells and 5,954 triangles
 northern island in `M0000_07_04` and the islands south of it in `_07_05`/`_07_06`.
 
 Gap: the ordered/calibrated topology is demonstrated only for connected outdoor map `$00`; other maps remain
-flat until their ordering graphs are evidenced. Actor traversal across the new visual inclines and
-vine mount/dismount are not yet connected to enhanced movement. The AoM panel is a spatial composite
+flat until their ordering graphs are evidenced. Vine mount/dismount still needs explicit 3D climb
+paths beyond the native on-vine predicate. The AoM panel is a spatial composite
 of successive streamed room states, not one simultaneous Vita framebuffer. I024/I025/I026
 and the tall FFA contour cache remain rejected because they use the wrong comparison denominator,
 independent unregistered views, or metric pictured depth.
@@ -106,8 +109,8 @@ synthesis as an unimplemented step.
 
 Evidence: `scripts/verify.py` runs clang-format, the structure ratchet, Python instrument selftests,
 a Clang/Ninja build, CTest, the application selftest, and clang-tidy. The most recent complete gate
-passed on 2026-08-28 for the coordinate-locked metric-calibration path: format and structure checks,
-every Python instrument selftest, 29/29 CTest cases including the new correspondence/height tools,
-16/16 application selftests, and all configured first-party translation units under clang-tidy. A
-subsequent real Vulkan room `(7,5)` render streamed 25/25 chunks and reported 14 calibrated plateaus
-with authored heights 0..9.
+passed on 2026-08-28 for the source-unprojected world geometry: format and structure checks, every
+Python instrument selftest, 29/29 CTest cases including correspondence/height and continuous actor
+projection coverage, 16/16 application selftests, and all configured first-party translation units
+under clang-tidy. Real Vulkan rooms `(7,4)`, `(7,5)`, and `(3,3)` each streamed 25/25 chunks; the
+supported map reports 14 calibrated plateaus, authored heights 0..9, and 319 projected seam closures.
