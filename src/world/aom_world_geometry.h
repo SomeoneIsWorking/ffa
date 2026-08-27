@@ -1,0 +1,71 @@
+// Exact, private AoM world geometry imported from the user's game archive.
+#pragma once
+
+#include <array>
+#include <cstdint>
+#include <filesystem>
+#include <span>
+#include <vector>
+
+namespace ffa::world {
+
+struct AomWorldPoint {
+    float x = 0.0f;
+    float y = 0.0f;
+    float z = 0.0f;
+
+    bool operator==(const AomWorldPoint&) const = default;
+};
+
+struct AomVisualTriangle {
+    std::array<AomWorldPoint, 3> points;
+};
+
+struct AomCollisionTriangle {
+    std::array<AomWorldPoint, 3> points;
+    std::uint32_t mask = 0;
+};
+
+struct AomWorldRoom {
+    std::uint16_t x               = 0;
+    std::uint16_t y               = 0;
+    std::uint32_t visual_first    = 0;
+    std::uint32_t visual_count    = 0;
+    std::uint32_t collision_first = 0;
+    std::uint32_t collision_count = 0;
+};
+
+class AomWorldGeometry {
+  public:
+    static constexpr float kRoomWidth = 10.0f;
+    static constexpr float kRoomDepth = 8.0f;
+
+    static AomWorldGeometry load(const std::filesystem::path& path);
+
+    std::uint32_t map_index() const { return map_index_; }
+    std::uint32_t width() const { return width_; }
+    std::uint32_t height() const { return height_; }
+    std::span<const std::uint8_t, 32> source_sha256() const { return source_sha256_; }
+    std::span<const AomWorldRoom> rooms() const { return rooms_; }
+    std::span<const AomVisualTriangle> visual_triangles() const { return visual_triangles_; }
+    std::span<const AomCollisionTriangle> collision_triangles() const { return collision_triangles_; }
+
+    const AomWorldRoom* room_at(float world_x, float world_z) const;
+    std::span<const AomVisualTriangle> visual_triangles(const AomWorldRoom& room) const;
+    std::span<const AomCollisionTriangle> collision_triangles(const AomWorldRoom& room) const;
+
+    // Returns every floor-mask surface under one X/Z point. Selection and traversal policy belong
+    // to the native FFA simulation, not to imported geometry.
+    std::vector<float> floor_candidates(float world_x, float world_z) const;
+
+  private:
+    std::uint32_t map_index_ = 0;
+    std::uint32_t width_     = 0;
+    std::uint32_t height_    = 0;
+    std::array<std::uint8_t, 32> source_sha256_{};
+    std::vector<AomWorldRoom> rooms_;
+    std::vector<AomVisualTriangle> visual_triangles_;
+    std::vector<AomCollisionTriangle> collision_triangles_;
+};
+
+} // namespace ffa::world

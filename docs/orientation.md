@@ -14,6 +14,19 @@ python3 tools/info.py brief <words>
 
 ## The one-minute model
 
+The diagram below describes the currently verified embedded-FFA oracle path. Goal G001 adds a
+standalone product path beside it: `native_simulation` reproduces FFA game semantics,
+`aom_world_geometry` owns imported continuous geometry/collision, and `ffa_art_assets` owns FFA
+presentation. Neither source runtime may sit in that path. Until those owners exist and the default
+launcher reaches them, the diagram remains the literal implementation rather than a promise.
+
+The first native world seam is now real: `tools/import_aom_world.py` clips every AoM room-state to
+its active 10×8 cell and writes the user's private `data/generated/aom/*.aomworld` cache;
+`world::AomWorldGeometry` validates and loads that exact room/triangle table. It returns every
+floor-mask height under X/Z instead of choosing where the player may walk. That choice is FFA game
+policy and must stay in `game/native_simulation`; visual streaming belongs to the future native
+session/renderer composition. `tools/compare_aom_world_cache.py` is the source-to-cache oracle.
+
 ```
   real ROM ──► SameBoy Core ──────────────────────────► reference picture (160x144 RGBA)
   (+DX IPS)    src/gb/machine.cpp                       the ORACLE, and the "classic" view
@@ -72,6 +85,7 @@ Two things follow from this shape and are worth holding onto:
 | Place geometry in one exact room | `data/diorama/rooms/MM-XX-YY.scene` — every line names cell x,y and its expected metatile; `prop x,y` adds a separately named model on a cell whose ground/support placement is already authored |
 | Change reusable outdoor terrain classification | `src/world/outdoor_terrain.{h,cpp}` — the shared metatile classes and the two explicitly identified source slope tiles |
 | Change connected overworld elevation | `src/world/cliff_embedding.{h,cpp}` — one map-wide horizontal-component graph and its source-footprint surface profiles; never infer it per room |
+| Import/query the remake's AoM world | `tools/import_aom_world.py` writes the private versioned cache; `src/world/aom_world_geometry.{h,cpp}` validates room spans and owns exact visual/collision queries; `tools/compare_aom_world_cache.py` proves the cache against the source archive |
 | Change reusable room-pattern detection | `src/world/room_patterns.{h,cpp}` — composes named models from local tile neighborhoods and samples the immutable world embedding; exact room scenes override placements but not shared surfaces |
 | Sculpt an object by hand | a `.vox` in `data/diorama/voxels/` (MagicaVoxel, or `tools/vox/weave.py` from a text plan) — also hot-reloads |
 | How a placement keyword behaves | `src/world/metatile_shapes.cpp` (parser), `src/world/room_scene_geometry.cpp` (manual levels/planes), `src/world/diorama_mesh.cpp` (room assembly), `src/world/voxel_surface_mesh.cpp` (only exposed faces of authored voxels) |

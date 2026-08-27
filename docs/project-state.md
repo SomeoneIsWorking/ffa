@@ -14,11 +14,14 @@ codemap describes ownership, and the RE frontier describes evidence order; none 
 | S007 | Preserve gameplay flow and interaction beyond room rendering | partial | S001, S002 | — |
 | S008 | Synthesize native audio from the guest APU programs | missing | S001 | — |
 | S009 | Verify first-party structure, formatting, lint, build, tests, and instruments | verified | — | — |
+| S010 | Run a native simulation faithful to FFA's game feel and rules | partial | S001, S002 | G001 |
+| S011 | Import and query the complete corresponding AoM world geometry and collision | partial | — | G001 |
+| S012 | Present the native remake with FFA-derived art and UI | missing | S010, S011, S003 | G001 |
 
 ## Current focus
 
-S005 — preserve the complete FFA map picture while solving one world-wide plateau graph and
-calibrating its metric heights against coordinate-locked AoM references without loading AoM at runtime.
+S010 — extend the native FFA-faithful simulation onto the now-queryable AoM collision world. The
+former guest-state-to-inferred-terrain path remains evidence, not the target runtime boundary.
 
 ## Capability details
 
@@ -109,8 +112,43 @@ synthesis as an unimplemented step.
 
 Evidence: `scripts/verify.py` runs clang-format, the structure ratchet, Python instrument selftests,
 a Clang/Ninja build, CTest, the application selftest, and clang-tidy. The most recent complete gate
-passed on 2026-08-28 for the source-unprojected world geometry: format and structure checks, every
-Python instrument selftest, 29/29 CTest cases including correspondence/height and continuous actor
-projection coverage, 16/16 application selftests, and all configured first-party translation units
-under clang-tidy. Real Vulkan rooms `(7,4)`, `(7,5)`, and `(3,3)` each streamed 25/25 chunks; the
-supported map reports 14 calibrated plateaus, authored heights 0..9, and 319 projected seam closures.
+passed on 2026-08-28 after adding the standalone simulation and exact AoM world cache: format and
+structure checks, every Python instrument selftest, 33/33 CTest cases including native simulation,
+cache loading, correspondence/height, and continuous actor projection, 16/16 application selftests,
+and all configured first-party translation units under clang-tidy. The private real-data cache was
+also loaded independently as 16×17 rooms, 146,346 visual triangles, and 75,143 collision triangles.
+
+### S010 — Run a native simulation faithful to FFA's game feel and rules
+
+Evidence: `game/native_simulation` is independent of `ffa_gb` and owns native player position,
+facing, walking state, and tick count. Claim C105 records a live oracle trace and byte-identical
+branch evidence for the exact one-pixel-per-tick movement cadence and right/left/up/down priority.
+The focused production-interface test covers successful, blocked, idle, simultaneous-direction,
+and changing-floor steps.
+
+Gap: the current shipping loop still advances the embedded FFA guest. Native actors, attacks,
+damage, items, progression, room events, and saves do not exist, and the movement owner is not yet
+wired to real AoM geometry or input. Issue 89 records why live guest state is not used as a bridge.
+
+### S011 — Import and query the complete corresponding AoM world geometry and collision
+
+Evidence: `tools/import_aom_world.py` writes a versioned, source-hashed private cache without
+heightfields, terrain closure, support columns, or inferred walls. Every successive AoM room-state
+is clipped to the 10×8 cell that activates it, preserving exact visual triangles, collision
+triangles, and masks in normalized world units. Real M0000 import scanned 9,886 archive entries and
+matched 272/272 cells in its 16×17 grid, producing 146,346 visual and 75,143 collision triangles.
+Claim C106 and trusted instrument I030 record zero geometry values beyond 1e-5, maximum float32
+residual 7.48599e-06, and a shared-view source/cache render with 126 differing RGB bytes at 960×720.
+`world::AomWorldGeometry` independently rejects corrupt/incomplete caches and loaded the same real
+denominators; its query returns all floor-mask heights under an X/Z point without deciding gameplay.
+
+Gap: the native session does not yet stream the visual mesh or use collision candidates. Exact AoM
+wall-mask and traversal semantics still need evidence before the FFA simulation can choose legal
+steps without a guessed height threshold. Archive decompression currently uses the evidenced AoM
+tooling checkout; fresh-clone provisioning must absorb that decoder without making another checkout
+a player prerequisite. Only M0000 has a real-data cache validation so far.
+
+### S012 — Present the native remake with FFA-derived art and UI
+
+Missing capability: the current HD-2D renderer reconstructs art and actors from live guest state.
+The native simulation has no independent FFA art package, actor presentation state, or UI input.

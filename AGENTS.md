@@ -19,6 +19,12 @@ python3 tools/re_frontier.py next        # the RE step that is actually ready
 
 ## Hard rules
 
+**The native remake has one state authority.** `game/native_simulation` owns FFA-faithful gameplay
+state and fixed-step rules; `world/aom_world_geometry` owns imported layout/collision;
+`app/native_game_session` composes them with input, rendering, and saves. FFA and AoM executables
+are oracles only and never run in the shipping native session. Following Dusklight's composition
+pattern, the host entry point wires these peers and does not absorb their implementations.
+
 **Host rendering follows Dusklight's ownership boundaries, adapted to SDL_GPU.** `app/window` owns
 OS window/event presentation, `render/camera_rig` turns game state into a pose,
 `render/camera_view` resolves that pose into one shared basis, `app/rom_room_scene` reconstructs a

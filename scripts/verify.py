@@ -31,6 +31,8 @@ FORMAT_PATHS = (
     "src/app/scene_assets.h",
     "src/app/window.cpp",
     "src/app/window.h",
+    "src/game/native_simulation.cpp",
+    "src/game/native_simulation.h",
     "src/gb/machine.h",
     "src/hooks/overrides.h",
     "src/main.cpp",
@@ -39,6 +41,8 @@ FORMAT_PATHS = (
     "src/render/diorama.h",
     "src/world/diorama_mesh.cpp",
     "src/world/diorama_mesh.h",
+    "src/world/aom_world_geometry.cpp",
+    "src/world/aom_world_geometry.h",
     "src/world/metatile_shapes.cpp",
     "src/world/metatile_shapes.h",
     "src/world/room_scene_geometry.cpp",
@@ -56,6 +60,8 @@ FORMAT_PATHS = (
     "src/world/voxel_surface_mesh.cpp",
     "src/world/voxel_surface_mesh.h",
     "tests/app_tests.cpp",
+    "tests/aom_world_geometry_tests.cpp",
+    "tests/native_simulation_tests.cpp",
     "tests/room_patterns_tests.cpp",
     "tests/room_scene_geometry_tests.cpp",
     "tests/voxel_surface_tests.cpp",
@@ -105,6 +111,8 @@ def main() -> int:
     run([sys.executable, "tools/geometry_preview.py", "--selftest"])
     run([sys.executable, "tools/render_aom_connected_map.py", "--selftest"])
     run([sys.executable, "tools/compare_world_geometry.py", "--selftest"])
+    run([sys.executable, "tools/import_aom_world.py", "--selftest"])
+    run([sys.executable, "tools/compare_aom_world_cache.py", "--selftest"])
 
     configure_env = os.environ.copy()
     configure_env["CXX"] = clangxx

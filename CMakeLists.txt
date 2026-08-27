@@ -1,10 +1,6 @@
 cmake_minimum_required(VERSION 3.24)
 project(ffa VERSION 0.1.0 LANGUAGES C CXX)
 
-if(NOT CMAKE_CXX_COMPILER_ID STREQUAL "Clang")
-    message(FATAL_ERROR "ffa requires Clang for every C++ translation unit; configure with CXX=clang++")
-endif()
-
 set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
@@ -70,6 +66,10 @@ add_library(ffa_game STATIC src/game/state.cpp)
 target_include_directories(ffa_game PUBLIC src)
 target_link_libraries(ffa_game PUBLIC ffa_gb)
 
+# Standalone remake state. The embedded guest is its oracle, not a transitive runtime dependency.
+add_library(ffa_native_game STATIC src/game/native_simulation.cpp)
+target_include_directories(ffa_native_game PUBLIC src)
+
 # ── shaders: GLSL -> SPIR-V, embedded so the binary needs no data files ────────────────────────
 find_program(GLSLC_EXE glslc)
 if(NOT GLSLC_EXE)
@@ -111,6 +111,7 @@ add_custom_target(shaders DEPENDS ${SHADER_HEADERS})
 
 # ── world + render: the diorama ────────────────────────────────────────────────────────────────
 add_library(ffa_world STATIC
+    src/world/aom_world_geometry.cpp
     src/world/actor_terrain.cpp
     src/world/cliff_height_calibration.cpp
     src/world/cliff_embedding.cpp
@@ -221,6 +222,15 @@ add_executable(ffa_game_tests tests/game_tests.cpp)
 target_link_libraries(ffa_game_tests PRIVATE ffa_game)
 add_test(NAME game COMMAND ffa_game_tests)
 
+add_executable(ffa_native_simulation_tests tests/native_simulation_tests.cpp)
+target_link_libraries(ffa_native_simulation_tests PRIVATE ffa_native_game)
+add_test(NAME native_simulation COMMAND ffa_native_simulation_tests)
+
+add_executable(ffa_aom_world_geometry_tests tests/aom_world_geometry_tests.cpp)
+target_link_libraries(ffa_aom_world_geometry_tests PRIVATE ffa_world)
+add_test(NAME aom_world_geometry COMMAND ffa_aom_world_geometry_tests)
+set_tests_properties(aom_world_geometry PROPERTIES WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
+
 add_executable(ffa_world_tests tests/world_tests.cpp)
 target_link_libraries(ffa_world_tests PRIVATE ffa_world)
 add_test(NAME world COMMAND ffa_world_tests)
@@ -324,6 +334,14 @@ add_test(NAME tidy_machine
          COMMAND ${CLANG_TIDY_EXE} -p ${CMAKE_BINARY_DIR}
                  ${CMAKE_CURRENT_SOURCE_DIR}/src/gb/machine.cpp
                  ${CMAKE_CURRENT_SOURCE_DIR}/tests/gb_tests.cpp)
+add_test(NAME tidy_native_simulation
+         COMMAND ${CLANG_TIDY_EXE} -p ${CMAKE_BINARY_DIR}
+                 ${CMAKE_CURRENT_SOURCE_DIR}/src/game/native_simulation.cpp
+                 ${CMAKE_CURRENT_SOURCE_DIR}/tests/native_simulation_tests.cpp)
+add_test(NAME tidy_aom_world_geometry
+         COMMAND ${CLANG_TIDY_EXE} -p ${CMAKE_BINARY_DIR}
+                 ${CMAKE_CURRENT_SOURCE_DIR}/src/world/aom_world_geometry.cpp
+                 ${CMAKE_CURRENT_SOURCE_DIR}/tests/aom_world_geometry_tests.cpp)
 
 # .vox is generated from a reviewable text plan. Keep the committed binary from drifting after a
 # sculpt is edited; the weaver's --check path refuses a missing or non-identical output.
@@ -357,6 +375,7 @@ set(FORMATTED_SOURCES
     src/app/rom_room_scene.cpp src/app/rom_room_scene.h
     src/app/scene_assets.cpp src/app/scene_assets.h
     src/app/window.cpp src/app/window.h
+    src/game/native_simulation.cpp src/game/native_simulation.h
     src/gb/machine.cpp src/gb/machine.h src/hooks/overrides.h src/main.cpp
     src/render/camera_rig.cpp src/render/camera_rig.h
     src/render/camera_view.cpp src/render/camera_view.h
@@ -368,6 +387,7 @@ set(FORMATTED_SOURCES
     src/render/shadow_map.cpp src/render/shadow_map.h
     src/render/sprite_gpu_cache.cpp src/render/sprite_gpu_cache.h
     src/render/terrain_texture_upload.cpp src/render/terrain_texture_upload.h
+    src/world/aom_world_geometry.cpp src/world/aom_world_geometry.h
     src/world/diorama_mesh.cpp src/world/diorama_mesh.h
     src/world/cliff_embedding.cpp src/world/cliff_embedding.h
     src/world/metatile_shapes.cpp src/world/metatile_shapes.h
@@ -385,7 +405,8 @@ set(FORMATTED_SOURCES
     src/world/terrain_support_geometry.cpp src/world/terrain_support_geometry.h
     src/world/terrain_wall_geometry.cpp src/world/terrain_wall_geometry.h
     src/world/vox_model.h src/world/voxel_surface_mesh.cpp src/world/voxel_surface_mesh.h
-    tests/app_tests.cpp tests/gb_tests.cpp tests/native_renderer_checkpoint_tests.cpp
+    tests/aom_world_geometry_tests.cpp tests/app_tests.cpp tests/gb_tests.cpp tests/native_renderer_checkpoint_tests.cpp
+    tests/native_simulation_tests.cpp
     tests/render_tests.cpp tests/room_patterns_tests.cpp tests/room_scene_geometry_tests.cpp
     tests/voxel_surface_tests.cpp tests/world_tests.cpp)
 add_test(NAME format COMMAND ${CLANG_FORMAT_EXE} --dry-run --Werror ${FORMATTED_SOURCES})

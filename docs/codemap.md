@@ -7,6 +7,12 @@ Legend: ✅ done (verified on real data) · 🟡 partial (documented gap) · �
 
 ## What this project is
 
+The product target is a native 3D remake of FFA: FFA owns feel, mechanics, progression, actors,
+art, dialogue, and UI; complete imported AoM geometry owns the corresponding world layout and
+heights. Neither source runtime is the shipping state owner. The embedded-FFA path below remains
+the verified oracle and migration source until the native path reaches equivalent coverage; it
+must not be presented as the new game. Goal G001 and state items S010-S012 own this split.
+
 SameBoy's core runs the player's real ROM, so game logic is byte-exact. The renderer reads semantic
 world/actor state (room, metatiles, the 20 entity slots, and metasprite-table selections), executed
 ROM data, and proved graphics/palette loader events. Tilemaps, VRAM, palette RAM, and OAM are oracle
@@ -30,6 +36,10 @@ bugs and dead ends in [`issues/`](issues/).
 
 | Subsystem | Status | Where | Gap / next |
 |---|---|---|---|
+| Native FFA simulation | 🟡 | `src/game/native_simulation.{h,cpp}`, `tests/native_simulation_tests.cpp` | Independent of `ffa_gb`; owns the FFA-evidenced one-pixel movement tick, direction priority, facing, and blocked-step behavior behind a geometry query. Actors, combat, progression, events, saves, and the shipping session are missing. |
+| Imported AoM world geometry | 🟡 | `tools/import_aom_world.py`, `tools/compare_aom_world_cache.py`, `src/world/aom_world_geometry.{h,cpp}`, private `data/generated/aom/*.aomworld` | The versioned cache preserves exact room-owned visual/collision triangles and masks: real M0000 validation loaded 272/272 rooms, 146,346 visual triangles, and 75,143 collision triangles with no value beyond 1e-5 from source. The native loader exposes rooms, render triangles, collision triangles, and all floor candidates at X/Z. Wall/traversal policy, renderer streaming, portable archive provisioning, and other AoM maps remain missing. Support boxes and plateau reconstruction are not accepted. |
+| Native game session | ⬜ | _intended: `src/app/native_game_session.{h,cpp}`_ | Compose native simulation, input actions, world streaming, renderer snapshots, and saves. `src/main.cpp` only selects and runs it. The default launcher changes after the first playable real-data slice passes. |
+| FFA presentation package | ⬜ | _intended: `tools/import_ffa_art.py`, `src/app/ffa_art_assets.{h,cpp}`_ | Convert user-supplied FFA art into a private package for terrain materials, billboards, dialogue, and UI without executing the guest. Must preserve provenance and reject incomplete caches. |
 | ROM provisioning | ✅ | `src/core/rom_source.cpp` | Finds base ROM + optional DX patch via `--rom`/env/dotenv/drop-in, verifies SHA-1, applies the IPS in memory. Every failure enumerates all locations searched. |
 | SHA-1 / IPS | ✅ | `src/core/sha1.cpp`, `src/core/ips.cpp` | Tested against published vectors and inputs that MUST be rejected. **Expansion pads `$00`** — `$ff` silently corrupts a growing patch. |
 | PNG writer | ✅ | `src/core/png.cpp` | Dependency-free (stored deflate). For screenshots and extraction dumps. |
