@@ -2,44 +2,11 @@
 
 #include <algorithm>
 #include <array>
+#include <optional>
+#include <utility>
 #include <vector>
 
 namespace ffa::world {
-namespace {
-
-bool is_cliff_face(TerrainClass terrain) {
-    return terrain == TerrainClass::kVine || terrain == TerrainClass::kCliffWall ||
-           terrain == TerrainClass::kCliffCornerW || terrain == TerrainClass::kCliffCornerE;
-}
-
-} // namespace
-
-TerrainClass classify_metatile(int map, std::uint8_t metatile) {
-    // Map $00 and $01: Overworld outdoor maps
-    if (map == 0x00 || map == 0x01) {
-        switch (metatile) {
-#define FFA_OUTDOOR_METATILE(value, terrain_class)                                                                     \
-    case value: return TerrainClass::terrain_class;
-#include "world/outdoor_metatile_classes.def"
-#undef FFA_OUTDOOR_METATILE
-        default: return TerrainClass::kUnknown;
-        }
-    }
-
-    // Town and interior tilesets (maps 0x0e, 0x0f, etc.)
-    if (map == 0x0e || map == 0x0f) {
-        switch (metatile) {
-        case 0x1c:
-        case 0x37:
-        case 0x47: return TerrainClass::kTree;
-        case 0x35:
-        case 0x36: return TerrainClass::kBush;
-        default: break;
-        }
-    }
-
-    return TerrainClass::kUnknown;
-}
 
 std::vector<std::string> pattern_model_names() {
     return {
@@ -48,7 +15,7 @@ std::vector<std::string> pattern_model_names() {
 }
 
 RoomScene synthesize_room_scene(int map, int room_x, int room_y, std::span<const std::uint8_t> room_tiles,
-                                const RomData* rom) {
+                                const CliffEmbedding* embedding, const RoomScene* exact) {
     RoomScene scene;
     scene.map    = map;
     scene.room_x = room_x;
@@ -61,18 +28,17 @@ RoomScene synthesize_room_scene(int map, int room_x, int room_y, std::span<const
     for (int i = 0; i < kRoomW * kRoomH; ++i) {
         classes[static_cast<std::size_t>(i)] = classify_metatile(map, room_tiles[static_cast<std::size_t>(i)]);
     }
-
-    std::vector<std::uint8_t> north_room;
-    if (rom != nullptr && room_y > 0) {
-        std::string error;
-        north_room = rom->room_grid(map, room_x, room_y - 1, error);
-    }
-    const auto terrain_north_of = [&](int x, int y) {
-        if (y > 0) return classes[static_cast<std::size_t>((y - 1) * kRoomW + x)];
-        if (north_room.size() == kRoomW * kRoomH) {
-            return classify_metatile(map, north_room[static_cast<std::size_t>((kRoomH - 1) * kRoomW + x)]);
+    if (embedding != nullptr) {
+        for (int y = 0; y < kRoomH; ++y) {
+            for (int x = 0; x < kRoomW; ++x) {
+                if (const CliffSurfaceCell* surface = embedding->surface_at(room_x * kRoomW + x, room_y * kRoomH + y)) {
+                    scene.surfaces[static_cast<std::size_t>(y * kRoomW + x)] = *surface;
+                }
+            }
         }
-        return TerrainClass::kUnknown;
+    }
+    const auto surface_level = [&](std::size_t index) {
+        return scene.surfaces[index] ? cliff_surface_height_at(*scene.surfaces[index], 0.5f, 0.5f) : 0.0f;
     };
 
     // Objects need the room's actual ground art beneath them. `$00` is grass in some outdoor
@@ -103,30 +69,15 @@ RoomScene synthesize_room_scene(int map, int room_x, int room_y, std::span<const
             const std::uint8_t mt = room_tiles[idx];
             const TerrainClass tc = classes[idx];
             // Pattern: Cliff Wall / Ledge / Corner
-            if (is_cliff_face(tc) && !is_cliff_face(terrain_north_of(x, y))) {
+            if (terrain_is_cliff_face(tc)) {
                 const bool has_tree_above =
                     y > 0 && classes[static_cast<std::size_t>((y - 1) * kRoomW + x)] == TerrainClass::kTree;
                 const int tree_metatile =
                     has_tree_above ? room_tiles[static_cast<std::size_t>((y - 1) * kRoomW + x)] : -1;
 
-                ShapeSpec spec;
-                // A detected cliff cell is a wall, not one half of the old two-cell landmark
-                // sculpture. Reusing those dense room-specific models here stamped 32-pixel-wide
-                // geometry into a 16-pixel cell, leaving half outside its paint footprint and
-                // emitting millions of vertices across the connected-world stream.
-                spec.shape  = Shape::kUpright;
-                spec.facing = Facing::kZPlus;
-                spec.depth  = 1.0f;
-                spec.height = 1.0f;
-                spec.level  = 0.0f;
-                spec.group  = "pattern_cliff_row_" + std::to_string(y);
-                // The original cliff cell remains on the map plane beneath the shallow upright.
-                // Replacing it with generic grass erased the very contour the voxel form is meant
-                // to preserve. A same-cell prop supplies tree volume without raising world space.
-
-                scene.cells[idx] = RoomPlacement{mt, std::move(spec)};
-
-                // ── The Canonical Pattern: Tree above Cliff collapses into Cliff Wall + Level 1 Tree Prop ──
+                // The cell's own Game Boy picture is deformed by `scene.surfaces`; no replacement
+                // floor or second standing card is emitted. A same-cell prop still supplies tree
+                // volume for the canonical tree-over-cliff composite.
                 if (has_tree_above) {
                     RoomProp prop;
                     prop.cell_x                = x;
@@ -136,7 +87,7 @@ RoomScene synthesize_room_scene(int map, int room_x, int room_y, std::span<const
                     prop.spec.model            = (tree_metatile == 0x47) ? "broadleaf" : "conifer";
                     prop.spec.paint            = ShapeSpec::Paint::kGame;
                     prop.spec.palette_metatile = tree_metatile;
-                    prop.spec.level            = 0.0f;
+                    prop.spec.level            = surface_level(idx);
                     prop.spec.height           = 1.5f;
                     prop.spec.model_width      = 1.0f;
                     prop.spec.model_depth      = 1.0f;
@@ -152,6 +103,7 @@ RoomScene synthesize_room_scene(int map, int room_x, int room_y, std::span<const
                 spec.model          = (mt == 0x47) ? "broadleaf" : "conifer";
                 spec.paint          = ShapeSpec::Paint::kGame;
                 spec.floor_metatile = nearest_ground(x, y);
+                spec.level          = surface_level(idx);
                 spec.height         = 1.5f;
                 spec.model_width    = 1.0f;
                 spec.model_depth    = 1.0f;
@@ -165,6 +117,7 @@ RoomScene synthesize_room_scene(int map, int room_x, int room_y, std::span<const
                 spec.shape          = Shape::kModel;
                 spec.model          = "bush";
                 spec.paint          = ShapeSpec::Paint::kTile;
+                spec.level          = surface_level(idx);
                 spec.floor_metatile = nearest_ground(x, y);
                 scene.cells[idx]    = RoomPlacement{mt, std::move(spec)};
                 continue;
@@ -175,6 +128,7 @@ RoomScene synthesize_room_scene(int map, int room_x, int room_y, std::span<const
                 ShapeSpec spec;
                 spec.shape          = Shape::kModel;
                 spec.model          = "barrels";
+                spec.level          = surface_level(idx);
                 spec.floor_metatile = nearest_ground(x, y);
                 scene.cells[idx]    = RoomPlacement{mt, std::move(spec)};
                 continue;
@@ -186,6 +140,7 @@ RoomScene synthesize_room_scene(int map, int room_x, int room_y, std::span<const
                 spec.shape          = Shape::kModel;
                 spec.model          = "fence";
                 spec.paint          = ShapeSpec::Paint::kGame;
+                spec.level          = surface_level(idx);
                 spec.floor_metatile = nearest_ground(x, y);
                 scene.cells[idx]    = RoomPlacement{mt, std::move(spec)};
                 continue;
@@ -196,7 +151,10 @@ RoomScene synthesize_room_scene(int map, int room_x, int room_y, std::span<const
         }
     }
 
-    return scene;
+    if (exact == nullptr) return scene;
+    RoomScene composed = *exact;
+    composed.surfaces  = scene.surfaces;
+    return composed;
 }
 
 } // namespace ffa::world

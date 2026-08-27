@@ -78,11 +78,11 @@ render::RigInput make_live_rig_input(const world::SpriteBatch& sprites, std::uin
 }
 
 LiveScene build_live_scene(const gb::Machine& machine, const game::Snapshot& snap, const world::RomData& world_rom,
-                           const world::RoomSceneLibrary& rooms, const world::VoxLibrary& models,
-                           std::span<const std::uint8_t> dx_image, NativeActorState& actor_state,
-                           const NativeObjAtlas& obj_atlas, NativeObjPaletteState& obj_palette,
-                           const render::Look& look, bool hide_player, bool dx_colours,
-                           LiveGeometryCache* geometry_cache) {
+                           const world::CliffEmbeddingLibrary& cliffs, const world::RoomSceneLibrary& rooms,
+                           const world::VoxLibrary& models, std::span<const std::uint8_t> dx_image,
+                           NativeActorState& actor_state, const NativeObjAtlas& obj_atlas,
+                           NativeObjPaletteState& obj_palette, const render::Look& look, bool hide_player,
+                           bool dx_colours, LiveGeometryCache* geometry_cache) {
     LiveScene scene;
     scene.room = snap.room;
 
@@ -131,16 +131,12 @@ LiveScene build_live_scene(const gb::Machine& machine, const game::Snapshot& sna
                                 : nullptr;
     scene.geometry_changed = !scene.mesh;
     if (!scene.mesh) {
-        const world::RoomScene* room_scene = rooms.find(snap.room.map, snap.room.x, snap.room.y);
-        world::RoomScene synthesized;
-        if (!room_scene) {
-            synthesized =
-                world::synthesize_room_scene(snap.room.map, snap.room.x, snap.room.y, snap.room.tiles, &world_rom);
-            room_scene = &synthesized;
-        }
-        scene.mesh = std::make_shared<world::RoomMesh>(world::build_room_mesh(
+        world::RoomScene room_scene = world::synthesize_room_scene(snap.room.map, snap.room.x, snap.room.y,
+                                                                   snap.room.tiles, cliffs.find(snap.room.map),
+                                                                   rooms.find(snap.room.map, snap.room.x, snap.room.y));
+        scene.mesh                  = std::make_shared<world::RoomMesh>(world::build_room_mesh(
             snap.room.tiles, world_rom.metatiles(snap.room.map), scene.art, nullptr, snap.room.map, scene.tile_atlas,
-            look.ambient_occlusion, models.empty() ? nullptr : &models, scene.palette_rgb, room_scene,
+            look.ambient_occlusion, models.empty() ? nullptr : &models, scene.palette_rgb, &room_scene,
             rooms.terrain(snap.room.map, snap.room.x, snap.room.y)));
         if (geometry_cache) {
             geometry_cache->store(scene.mesh, scene.room, scene.art, scene.palette_rgb, look.ambient_occlusion);
@@ -195,8 +191,8 @@ LiveScene build_live_scene(const gb::Machine& machine, const game::Snapshot& sna
     }
 
     std::string world_error;
-    scene.world = build_connected_world(world_rom, dx_colours ? dx_image : std::span<const std::uint8_t>{}, rooms,
-                                        models, look, snap.room.map, snap.room.x, snap.room.y, scene.mesh,
+    scene.world = build_connected_world(world_rom, dx_colours ? dx_image : std::span<const std::uint8_t>{}, cliffs,
+                                        rooms, models, look, snap.room.map, snap.room.x, snap.room.y, scene.mesh,
                                         scene.tile_atlas, scene.palette_rgb, world_error);
     if (scene.world.empty()) {
         lucent::error("render", "connected world build failed: {}", world_error);
@@ -206,15 +202,16 @@ LiveScene build_live_scene(const gb::Machine& machine, const game::Snapshot& sna
 }
 
 LiveScene build_rom_scene(const world::RomData& world_rom, std::span<const std::uint8_t> dx_image, int map, int room_x,
-                          int room_y, const world::RoomSceneLibrary& rooms, const world::VoxLibrary& models,
-                          const render::Look& look, std::string& error) {
+                          int room_y, const world::CliffEmbeddingLibrary& cliffs, const world::RoomSceneLibrary& rooms,
+                          const world::VoxLibrary& models, const render::Look& look, std::string& error) {
     LiveScene scene;
-    RomRoomScene decoded = build_rom_room_scene(world_rom, dx_image, map, room_x, room_y, rooms, models, look, error);
-    scene.mesh           = std::move(decoded.mesh);
-    scene.tile_atlas     = std::move(decoded.tile_atlas);
-    scene.palette_rgb    = std::move(decoded.palette_rgb);
-    scene.art            = std::move(decoded.art);
-    scene.room           = decoded.room;
+    RomRoomScene decoded =
+        build_rom_room_scene(world_rom, dx_image, map, room_x, room_y, cliffs, rooms, models, look, error);
+    scene.mesh              = std::move(decoded.mesh);
+    scene.tile_atlas        = std::move(decoded.tile_atlas);
+    scene.palette_rgb       = std::move(decoded.palette_rgb);
+    scene.art               = std::move(decoded.art);
+    scene.room              = decoded.room;
     scene.rig.room_center_x = static_cast<float>(room_x * world::kRoomW) + world::kRoomW * 0.5f;
     scene.rig.room_center_z = static_cast<float>(room_y * world::kRoomH) + world::kRoomH * 0.5f;
     scene.rig.map_key       = map;
@@ -223,8 +220,8 @@ LiveScene build_rom_scene(const world::RomData& world_rom, std::span<const std::
                             static_cast<float>(room_y * world::kRoomH));
     }
     if (scene.mesh) {
-        scene.world = build_connected_world(world_rom, dx_image, rooms, models, look, map, room_x, room_y, scene.mesh,
-                                            scene.tile_atlas, scene.palette_rgb, error);
+        scene.world = build_connected_world(world_rom, dx_image, cliffs, rooms, models, look, map, room_x, room_y,
+                                            scene.mesh, scene.tile_atlas, scene.palette_rgb, error);
         if (scene.world.empty()) scene.mesh.reset();
     }
     lucent::info("render", "room built from the ROM: map ${:02x} ({},{}), {}", map, room_x, room_y,

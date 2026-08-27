@@ -29,12 +29,10 @@ struct RoomBounds {
 RoomBounds connected_room_bounds(int map_width, int map_height, int active_rx, int active_ry);
 bool room_is_in_map(const world::RomData& rom, int map, int room_x, int room_y);
 
-std::vector<render::WorldChunk> build_connected_world(const world::RomData& rom, std::span<const std::uint8_t> dx_image,
-                                                      const world::RoomSceneLibrary& rooms,
-                                                      const world::VoxLibrary& models, const render::Look& look,
-                                                      int map, int active_rx, int active_ry,
-                                                      const std::shared_ptr<const world::RoomMesh>& active_mesh,
-                                                      std::span<const std::uint8_t> active_atlas,
-                                                      std::span<const float> active_palette, std::string& error);
+std::vector<render::WorldChunk> build_connected_world(
+    const world::RomData& rom, std::span<const std::uint8_t> dx_image, const world::CliffEmbeddingLibrary& cliffs,
+    const world::RoomSceneLibrary& rooms, const world::VoxLibrary& models, const render::Look& look, int map,
+    int active_rx, int active_ry, const std::shared_ptr<const world::RoomMesh>& active_mesh,
+    std::span<const std::uint8_t> active_atlas, std::span<const float> active_palette, std::string& error);
 
 } // namespace ffa::app

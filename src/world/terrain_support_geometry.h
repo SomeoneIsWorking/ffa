@@ -1,6 +1,7 @@
 #pragma once
 
 #include <array>
+#include <optional>
 #include <span>
 #include <vector>
 
@@ -35,6 +36,19 @@ struct TerrainSupportSkirtStats {
 // authored support owns the cell's elevation; it shares the cap path's UV and shade implementation.
 void append_cell_ground(std::vector<Vertex>& vertices, int cell_x, int cell_z, float level, const CellArt& art,
                         const TerrainShadeGrid& shading);
+
+// Emits the same complete metatile picture over a four-corner cliff-ribbon profile. The 2x2
+// subdivision preserves the original Game Boy quadrant artwork and provides stable normals across
+// a non-planar slope.
+void append_cell_surface(std::vector<Vertex>& vertices, int cell_x, int cell_z, const CliffSurfaceCell& surface,
+                         const CellArt& art, const TerrainShadeGrid& shading);
+
+// One authoritative dispatch for callers that may have a connected cliff profile. Keeping this
+// decision beside the two emitters prevents every floor fallback in the mesh composer from growing
+// its own profile-vs-flat branch.
+void append_profiled_cell_ground(std::vector<Vertex>& vertices, int cell_x, int cell_z, float fallback_level,
+                                 const std::optional<CliffSurfaceCell>& surface, const CellArt& art,
+                                 const TerrainShadeGrid& shading);
 
 // True only when the support has positive projected area inside this room cell. Merely sharing a
 // boundary does not transfer ownership. Ground rendering and walk-raster fallback use this same

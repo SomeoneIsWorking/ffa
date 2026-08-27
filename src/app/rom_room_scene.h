@@ -31,7 +31,8 @@ struct RomRoomScene {
 };
 
 RomRoomScene build_rom_room_scene(const world::RomData& rom, std::span<const std::uint8_t> dx_image, int map, int rx,
-                                  int ry, const world::RoomSceneLibrary& rooms, const world::VoxLibrary& models,
+                                  int ry, const world::CliffEmbeddingLibrary& cliffs,
+                                  const world::RoomSceneLibrary& rooms, const world::VoxLibrary& models,
                                   const render::Look& look, std::string& error);
 
 } // namespace ffa::app

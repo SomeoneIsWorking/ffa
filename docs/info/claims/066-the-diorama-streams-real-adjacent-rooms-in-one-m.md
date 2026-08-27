@@ -59,4 +59,4 @@ camera regressions preserve same-map smoothing and map-key cuts while adding Y t
 
 ## Re-confirmed 2026-08-27
 
-Commit e6827ce passed connected-world/app/camera tests; real DX/Vulkan renders of rooms /usr/bin/zsh:(7,4) and (5,6) each streamed 25/25 adjacent chunks on the shared map plane with independent neighbouring palettes and no empty seams.
+Commit e6827ce passed connected-world/app/camera tests; real DX/Vulkan renders of map `$00` rooms (7,4) and (5,6) each streamed 25/25 adjacent chunks on the shared map plane with independent neighbouring palettes and no empty seams.

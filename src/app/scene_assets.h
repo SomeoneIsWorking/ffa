@@ -7,18 +7,19 @@
 //
 // WHY THE SEARCH WALKS UP FROM TWO ROOTS. Room scenes and models are repo data. Authored repo assets
 // contain no game content. Terrain hypotheses and reference-remake geometry may be compared offline
-// but are never loaded into the connected product world: the Game Boy tilemap is its continuous
-// ground plane and semantic room patterns supply only shallow tile-scale forms.
+// but are never loaded into the connected product world. The only shipping elevation input is the
+// whole-map ordinal embedding derived directly from the decoded Game Boy tilemap.
 // The
 // binary can be run from anywhere, so the search walks up from the working directory AND from the
 // executable. Every candidate is reported with its outcome, because a diorama that silently found
-// no table renders a flat default and reads as a bug in the geometry rather than a missing file.
+// no table renders a default fallback and reads as a bug in the geometry rather than a missing file.
 #pragma once
 
 #include <filesystem>
 #include <string>
 #include <vector>
 
+#include "world/cliff_embedding.h"
 #include "world/rom_data.h"
 #include "world/room_scenes.h"
 #include "world/vox_model.h"
@@ -26,9 +27,10 @@
 namespace ffa::app {
 
 struct SceneAssets {
-    world::RomData rom;            // map headers + metatile attributes, from the BASE image
-    world::RoomSceneLibrary rooms; // per-room placement; product terrain stays on the tilemap plane
-    world::VoxLibrary models;      // hand-woven .vox models named by `model=`
+    world::RomData rom;                  // map headers + metatile attributes, from the BASE image
+    world::CliffEmbeddingLibrary cliffs; // map-global plateau order and continuous cliff surfaces
+    world::RoomSceneLibrary rooms;       // exact per-room object/landmark placements
+    world::VoxLibrary models;            // hand-woven .vox models named by `model=`
 
     std::filesystem::path model_dir;
 

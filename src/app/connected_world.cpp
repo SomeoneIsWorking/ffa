@@ -22,13 +22,11 @@ bool room_is_in_map(const world::RomData& rom, int map, int room_x, int room_y) 
     return rooms.valid && room_x >= 0 && room_x < rooms.width && room_y >= 0 && room_y < rooms.height;
 }
 
-std::vector<render::WorldChunk> build_connected_world(const world::RomData& rom, std::span<const std::uint8_t> dx_image,
-                                                      const world::RoomSceneLibrary& rooms,
-                                                      const world::VoxLibrary& models, const render::Look& look,
-                                                      int map, int active_rx, int active_ry,
-                                                      const std::shared_ptr<const world::RoomMesh>& active_mesh,
-                                                      std::span<const std::uint8_t> active_atlas,
-                                                      std::span<const float> active_palette, std::string& error) {
+std::vector<render::WorldChunk> build_connected_world(
+    const world::RomData& rom, std::span<const std::uint8_t> dx_image, const world::CliffEmbeddingLibrary& cliffs,
+    const world::RoomSceneLibrary& rooms, const world::VoxLibrary& models, const render::Look& look, int map,
+    int active_rx, int active_ry, const std::shared_ptr<const world::RoomMesh>& active_mesh,
+    std::span<const std::uint8_t> active_atlas, std::span<const float> active_palette, std::string& error) {
     std::vector<render::WorldChunk> chunks;
     if (!active_mesh) {
         error = "connected world has no active-room mesh";
@@ -57,7 +55,7 @@ std::vector<render::WorldChunk> build_connected_world(const world::RomData& rom,
             } else {
                 std::string room_error;
                 RomRoomScene neighbor =
-                    build_rom_room_scene(rom, dx_image, map, rx, ry, rooms, models, look, room_error);
+                    build_rom_room_scene(rom, dx_image, map, rx, ry, cliffs, rooms, models, look, room_error);
                 if (!neighbor.mesh) {
                     error = "neighbor room (" + std::to_string(rx) + "," + std::to_string(ry) +
                             ") failed to decode: " + room_error;

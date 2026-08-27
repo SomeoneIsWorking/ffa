@@ -32,6 +32,7 @@ fs::path find_asset_root(const fs::path& exe) {
 
 bool SceneAssets::load(std::span<const std::uint8_t> rom_image, const fs::path& exe, std::string& error) {
     if (!rom.load(rom_image, error)) return false;
+    if (!cliffs.build(rom, error)) return false;
 
     const fs::path asset_root = find_asset_root(exe);
     model_dir                 = asset_root / "voxels";

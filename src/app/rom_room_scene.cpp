@@ -66,7 +66,8 @@ bool decode_dx_palette(std::span<const std::uint8_t> image, int map, int rx, int
 } // namespace
 
 RomRoomScene build_rom_room_scene(const world::RomData& rom, std::span<const std::uint8_t> dx_image, int map, int rx,
-                                  int ry, const world::RoomSceneLibrary& rooms, const world::VoxLibrary& models,
+                                  int ry, const world::CliffEmbeddingLibrary& cliffs,
+                                  const world::RoomSceneLibrary& rooms, const world::VoxLibrary& models,
                                   const render::Look& look, std::string& error) {
     RomRoomScene scene;
     const auto grid = rom.room_grid(map, rx, ry, error);
@@ -108,15 +109,11 @@ RomRoomScene build_rom_room_scene(const world::RomData& rom, std::span<const std
         }
     }
 
-    const auto* authored = rooms.find(map, rx, ry);
-    world::RoomScene synthesized;
-    if (authored == nullptr) {
-        synthesized = world::synthesize_room_scene(map, rx, ry, scene.room.tiles, &rom);
-        authored    = &synthesized;
-    }
+    world::RoomScene composed =
+        world::synthesize_room_scene(map, rx, ry, scene.room.tiles, cliffs.find(map), rooms.find(map, rx, ry));
     scene.mesh = std::make_shared<world::RoomMesh>(world::build_room_mesh(
         scene.room.tiles, metatiles, scene.art, nullptr, map, scene.tile_atlas, look.ambient_occlusion,
-        models.empty() ? nullptr : &models, scene.palette_rgb, authored, rooms.terrain(map, rx, ry)));
+        models.empty() ? nullptr : &models, scene.palette_rgb, &composed, rooms.terrain(map, rx, ry)));
     return scene;
 }
 

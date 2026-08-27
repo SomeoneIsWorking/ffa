@@ -17,8 +17,8 @@ codemap describes ownership, and the RE frontier describes evidence order; none 
 
 ## Current focus
 
-S005 — preserve the complete FFA map picture as one connected world plane, then add shallow
-tile-semantic voxel forms without interpreting projected cliff depth as geographic height.
+S005 — preserve the complete FFA map picture while solving one world-wide ordinal plateau graph;
+use AoM as a provenance-preserving visual falsifier, not as unregistered runtime terrain.
 
 ## Capability details
 
@@ -49,31 +49,35 @@ world coverage is not verified.
 ### S004 — Run enhanced gameplay in a connected HD-2D world
 
 Evidence: `app/connected_world`, `app/live_scene`, and the SDL_GPU renderer stream 25 FFA-derived
-room chunks from the decoded 256-room map. A normal launch loads no generated or committed terrain
-height hypothesis; every chunk shares the source plane, and `room_patterns` adds shallow models and
-only the first row of a cliff/vine contour as standing geometry. The `(7,4)` visual regression now
-renders 25/25 chunks with 3 shallow contour objects instead of 20 repeated walls.
+room chunks from the decoded 256-room map. `SceneAssets` derives one immutable map-$00
+`CliffEmbedding` before room streaming, and every room view samples that shared world-space result.
+The actual `(7,4)` Vulkan capture renders long source-textured inclines between globally ordered
+plateaus instead of repeated wall cards or independent support towers. The supported ROM reports
+293 directly owned facade cells out of 5,384 classified cliff/vine/slope picture cells; the rest
+remain source artwork at the lowest adjacent plateau rather than receiving guessed facade ownership.
 
 Gap: Native dialog/window presentation, audio, complete semantic coverage for every tileset, and
 complete progression remain outside the demonstrated enhanced path.
 
 ### S005 — Derive and render faithful world terrain geometry
 
-Evidence: the renderer lays every decoded FFA metatile on the shared map plane, preserving the
-source picture and room seams. `room_patterns` identifies trees, bushes, fences, and contour starts;
-projected cliff rows after the start stay flat source art. It consults the decoded north-neighbour
-room at a seam instead of resetting the pattern per room. In the rejected `(7,4)` render, contour
-depth produced giant walls, separated platforms, and holes; the corrected oblique and top-down
-renders preserve the three grass contours, vine routes, and rock field with 3 shallow standing
-objects. Terrain-layout parsing and the 15-component contour solver remain mutation-tested offline
-diagnostics. AoM/Vita remains an offline visual falsifier and supplies no runtime geometry, height,
-collision, material, or texture.
+Evidence: `world/cliff_embedding` labels all horizontal regions across map `$00`, turns the 22
+observed upper/lower relations into an acyclic partial order, and assigns minimal ordinal levels
+0..4. Pictured facade depth is retained as a diagnostic, not treated as height: 20 of 22 relations
+contradict that metric interpretation. Every transition keeps its complete source footprint and
+interpolates once between its two plateau levels, so five pictured cliff rows make one long incline,
+not five elevations. Tests reject cycles, orphan plateaus, and the exact direct-3 versus indirect-5
+contradiction. Actual top-down/oblique Vulkan captures preserve the FFA picture and show no clear
+holes or freestanding support towers. `compare_runtime_aom.py` composes trusted FFA source art, an
+actual runtime capture, and exactly one AoM active-room mesh without feeding Vita data into runtime.
 
-Gap: shallow semantics are currently proved visually only on map `$00` rooms `(7,4)` and `(5,6)`;
-other tilesets and contour orientations need comparable evidence. The source picture does not
-encode an absolute world height field, and vine traversal has no enhanced 3D mount/dismount path.
-I024/I025 and the tall FFA contour cache are rejected for runtime acceptance because support closure
-and projected depth both invented dominant geometry.
+Gap: the ordinal ordering is demonstrated only for connected outdoor map `$00`; other maps remain
+flat until their ordering graphs are evidenced. Actor traversal across the new visual inclines and
+vine mount/dismount are not yet connected to enhanced movement. AoM room `M0000_07_04` is one broad
+plateau while FFA `(7,4)` has three grass islands, so the current comparison can falsify a proposed
+silhouette but cannot automatically score correspondence (issue 86). I024/I025 and the tall FFA
+contour cache remain rejected because they mosaic incompatible AoM states or treat pictured depth as
+metric height.
 
 ### S006 — Present native actors and live UI state in the diorama
 
@@ -100,7 +104,8 @@ synthesis as an unimplemented step.
 
 Evidence: `scripts/verify.py` runs clang-format, the structure ratchet, Python instrument selftests,
 a Clang/Ninja build, CTest, the application selftest, and clang-tidy. The most recent complete gate
-passed on 2026-08-27 for the source-plane product path: format and structure checks, every Python
-instrument selftest, 25/25 CTest cases, 16/16 application selftests, and all first-party translation
-units under clang-tidy. The default launcher then rendered room `(7,4)`, streamed 25/25 chunks, and
-reported 3 shallow contour objects without loading terrain topology or Vita input.
+passed on 2026-08-27 for the ordinal-embedding product path: format and structure checks, every
+Python instrument selftest, 26/26 CTest cases including the AoM runtime compositor, 16/16 application
+selftests, and all first-party translation units under clang-tidy. A subsequent real Vulkan room
+`(7,4)` render streamed 25/25 chunks, reported 22 profiled cells, and produced both oblique/top-down
+captures plus the three-source AoM comparison.

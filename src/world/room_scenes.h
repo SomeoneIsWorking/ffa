@@ -14,6 +14,7 @@
 #include <string>
 #include <vector>
 
+#include "world/cliff_embedding.h"
 #include "world/metatile_shapes.h"
 #include "world/rom_data.h"
 #include "world/terrain_layout.h"
@@ -44,6 +45,7 @@ struct RoomScene {
     Source source = Source::kExact;
     std::filesystem::path path;
     std::array<std::optional<RoomPlacement>, kRoomW * kRoomH> cells;
+    std::array<std::optional<CliffSurfaceCell>, kRoomW * kRoomH> surfaces;
     std::vector<RoomProp> props;
 
     const RoomPlacement* find(int cell_x, int cell_y, std::uint8_t actual_metatile) const;

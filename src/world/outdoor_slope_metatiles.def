@@ -1,0 +1,4 @@
+// Outdoor metatiles whose own source art depicts a slope. Unlike ordinary walkable neighbors,
+// these may rise over their cell footprint without an inferred adjacency rule.
+FFA_OUTDOOR_SLOPE_METATILE(0x34)
+FFA_OUTDOOR_SLOPE_METATILE(0x69)

@@ -109,8 +109,8 @@ float sample_shade(const TerrainShadeGrid& grid, float local_x, float local_z) {
     return std::lerp(std::lerp(a00, a10, tx), std::lerp(a01, a11, tx), tz);
 }
 
-Vertex make_vertex(const Point& point, float level, int cell_x, int cell_z, int quadrant_x, int quadrant_z,
-                   const CellArt::Sub& art, const TerrainShadeGrid& shading) {
+Vertex make_vertex(const Point& point, float level, const std::array<float, 3>& normal, int cell_x, int cell_z,
+                   int quadrant_x, int quadrant_z, const CellArt::Sub& art, const TerrainShadeGrid& shading) {
     float u0 = static_cast<float>(art.tile % kBgAtlasCols) / static_cast<float>(kBgAtlasCols) + kBgHalfTexelU;
     float u1 = u0 + 1.0f / static_cast<float>(kBgAtlasCols) - 2.0f * kBgHalfTexelU;
     float v0 = static_cast<float>(art.tile / kBgAtlasCols) / static_cast<float>(kBgAtlasRows) + kBgHalfTexelV;
@@ -125,9 +125,9 @@ Vertex make_vertex(const Point& point, float level, int cell_x, int cell_z, int 
     return {.x       = point.x,
             .y       = level,
             .z       = point.z,
-            .nx      = 0.0f,
-            .ny      = 1.0f,
-            .nz      = 0.0f,
+            .nx      = normal[0],
+            .ny      = normal[1],
+            .nz      = normal[2],
             .u       = std::lerp(u0, u1, quadrant_u),
             .v       = std::lerp(v0, v1, quadrant_v),
             .palette = static_cast<float>(art.palette),
@@ -205,6 +205,7 @@ bool terrain_support_owns_cell(const TerrainSupport& support, int cell_x, int ce
 
 void append_cell_ground(std::vector<Vertex>& vertices, int cell_x, int cell_z, float level, const CellArt& art,
                         const TerrainShadeGrid& shading) {
+    constexpr std::array<float, 3> kUp = {0.0f, 1.0f, 0.0f};
     for (int quadrant_z = 0; quadrant_z < 2; ++quadrant_z) {
         for (int quadrant_x = 0; quadrant_x < 2; ++quadrant_x) {
             const float x0                  = static_cast<float>(cell_x) + static_cast<float>(quadrant_x) * 0.5f;
@@ -214,10 +215,69 @@ void append_cell_ground(std::vector<Vertex>& vertices, int cell_x, int cell_z, f
             const std::array<Point, 4> quad = {{{x0, z0}, {x0, z1}, {x1, z1}, {x1, z0}}};
             const CellArt::Sub& sub         = art.sub[quadrant_z * 2 + quadrant_x];
             for (const int index : {0, 1, 2, 0, 2, 3}) {
-                vertices.push_back(make_vertex(quad[static_cast<std::size_t>(index)], level, cell_x, cell_z, quadrant_x,
-                                               quadrant_z, sub, shading));
+                vertices.push_back(make_vertex(quad[static_cast<std::size_t>(index)], level, kUp, cell_x, cell_z,
+                                               quadrant_x, quadrant_z, sub, shading));
             }
         }
+    }
+}
+
+void append_cell_surface(std::vector<Vertex>& vertices, int cell_x, int cell_z, const CliffSurfaceCell& surface,
+                         const CellArt& art, const TerrainShadeGrid& shading) {
+    for (int quadrant_z = 0; quadrant_z < 2; ++quadrant_z) {
+        for (int quadrant_x = 0; quadrant_x < 2; ++quadrant_x) {
+            const float local_x0              = static_cast<float>(quadrant_x) * 0.5f;
+            const float local_z0              = static_cast<float>(quadrant_z) * 0.5f;
+            const float local_x1              = local_x0 + 0.5f;
+            const float local_z1              = local_z0 + 0.5f;
+            const std::array<Point, 4> points = {
+                {{static_cast<float>(cell_x) + local_x0, static_cast<float>(cell_z) + local_z0},
+                 {static_cast<float>(cell_x) + local_x0, static_cast<float>(cell_z) + local_z1},
+                 {static_cast<float>(cell_x) + local_x1, static_cast<float>(cell_z) + local_z1},
+                 {static_cast<float>(cell_x) + local_x1, static_cast<float>(cell_z) + local_z0}}};
+            const std::array<float, 4> levels = {
+                cliff_surface_height_at(surface, local_x0, local_z0),
+                cliff_surface_height_at(surface, local_x0, local_z1),
+                cliff_surface_height_at(surface, local_x1, local_z1),
+                cliff_surface_height_at(surface, local_x1, local_z0),
+            };
+            const CellArt::Sub& sub = art.sub[static_cast<std::size_t>(quadrant_z * 2 + quadrant_x)];
+            for (const std::array<int, 3> triangle : {std::array{0, 1, 2}, std::array{0, 2, 3}}) {
+                const int a                 = triangle[0];
+                const int b                 = triangle[1];
+                const int c                 = triangle[2];
+                const float ab_x            = points[b].x - points[a].x;
+                const float ab_y            = levels[b] - levels[a];
+                const float ab_z            = points[b].z - points[a].z;
+                const float ac_x            = points[c].x - points[a].x;
+                const float ac_y            = levels[c] - levels[a];
+                const float ac_z            = points[c].z - points[a].z;
+                std::array<float, 3> normal = {
+                    ab_y * ac_z - ab_z * ac_y,
+                    ab_z * ac_x - ab_x * ac_z,
+                    ab_x * ac_y - ab_y * ac_x,
+                };
+                const float length = std::sqrt(normal[0] * normal[0] + normal[1] * normal[1] + normal[2] * normal[2]);
+                if (length > 0.0f) {
+                    for (float& value : normal) value /= length;
+                }
+                for (const int index : triangle) {
+                    vertices.push_back(make_vertex(points[static_cast<std::size_t>(index)],
+                                                   levels[static_cast<std::size_t>(index)], normal, cell_x, cell_z,
+                                                   quadrant_x, quadrant_z, sub, shading));
+                }
+            }
+        }
+    }
+}
+
+void append_profiled_cell_ground(std::vector<Vertex>& vertices, int cell_x, int cell_z, float fallback_level,
+                                 const std::optional<CliffSurfaceCell>& surface, const CellArt& art,
+                                 const TerrainShadeGrid& shading) {
+    if (surface) {
+        append_cell_surface(vertices, cell_x, cell_z, *surface, art, shading);
+    } else {
+        append_cell_ground(vertices, cell_x, cell_z, fallback_level, art, shading);
     }
 }
 

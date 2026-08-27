@@ -16,16 +16,10 @@
 namespace ffa::world {
 namespace {
 
-// How much darker a standing picture is than the ground. Not a lighting model — a single step that
-// keeps a standing object from washing into the floor behind it.
+// A single shade step keeps standing pictures from washing into the floor behind them.
 constexpr float kStandingShade = 0.94f;
 
-// How much darker each face of a hand-authored model is than its top. Not a lighting model — a flat step
-// per direction, which is what gives a mass of same-coloured cubes any form at all. The lit side is
-// the one the diorama's key light comes from.
-// Gentle, because the palette these sample from is already dark: the Game Boy's four shades run to
-// near-black, so a face step tuned as if the colours were mid-tones drove every side of every
-// column into the shadows and the rocks came out as silhouettes.
+// Gentle per-face model shade steps follow the key light; stronger steps crush Game Boy darks.
 constexpr float kFaceFront = 0.96f; // +z, toward the camera
 constexpr float kFaceBack  = 0.80f; // -z
 constexpr float kFaceLeft  = 1.04f; // -x, the lit side — brightened, not just less dark
@@ -123,6 +117,9 @@ RoomMesh build_room_mesh(std::span<const std::uint8_t> room_tiles, std::span<con
         } else {
             info.spec     = ShapeSpec{}; // flat
             info.authored = false;
+        }
+        if (room_scene && room_scene->surfaces[static_cast<std::size_t>(i)]) {
+            info.surface = room_scene->surfaces[static_cast<std::size_t>(i)];
         }
         if (terrain_layout != nullptr) {
             std::optional<float> level = terrain_layout->cell_level(i % kRoomW, i / kRoomW);
@@ -310,7 +307,8 @@ RoomMesh build_room_mesh(std::span<const std::uint8_t> room_tiles, std::span<con
                                  "load — the game's own tile is lying flat there instead",
                                  cx, cy, cell.metatile, cell.spec.model);
                     if (!support_owns_ground) {
-                        append_cell_ground(mesh.vertices, cx, cy, cell.spec.level, art_at(i), unshaded);
+                        append_profiled_cell_ground(mesh.vertices, cx, cy, cell.spec.level, cell.surface, art_at(i),
+                                                    unshaded);
                     }
                     continue;
                 }
@@ -319,8 +317,8 @@ RoomMesh build_room_mesh(std::span<const std::uint8_t> room_tiles, std::span<con
                 // the authored object; skipping it left a hole the clear colour showed
                 // through, which reads as a hole in the world rather than as an object.
                 if (!support_owns_ground) {
-                    append_cell_ground(mesh.vertices, cx, cy, cell.spec.level, ground_art[static_cast<std::size_t>(i)],
-                                       ao);
+                    append_profiled_cell_ground(mesh.vertices, cx, cy, cell.spec.level, cell.surface,
+                                                ground_art[static_cast<std::size_t>(i)], ao);
                 }
 
                 // One model per OBJECT. Grouped cells share a component, and only the first of them
@@ -474,7 +472,8 @@ RoomMesh build_room_mesh(std::span<const std::uint8_t> room_tiles, std::span<con
 
             const float ground_y = cell.spec.level + (cell.spec.shape == Shape::kFlat ? cell.spec.lift : 0.0f);
             if (!support_owns_ground) {
-                append_cell_ground(mesh.vertices, cx, cy, ground_y, ground_art[static_cast<std::size_t>(i)], ao);
+                append_profiled_cell_ground(mesh.vertices, cx, cy, ground_y, cell.surface,
+                                            ground_art[static_cast<std::size_t>(i)], ao);
             }
         }
     }
@@ -647,11 +646,14 @@ RoomMesh build_room_mesh(std::span<const std::uint8_t> room_tiles, std::span<con
 
     append_manual_scene_finishes(mesh, art, kStandingShade);
 
-    int authored = 0;
-    for (const auto& c : mesh.cells)
-        if (c.authored) ++authored;
+    int authored = 0, profiled = 0;
+    for (const auto& cell : mesh.cells) {
+        authored += cell.authored;
+        profiled += cell.surface && cell.surface->cliff;
+    }
     mesh.authored_cells   = authored;
     mesh.unauthored_cells = kRoomW * kRoomH - authored;
+    mesh.profiled_cells   = profiled;
     mesh.standing_objects = standing_objects;
     mesh.model_requests   = model_requests;
     mesh.model_drawn      = model_drawn;
@@ -689,13 +691,15 @@ RoomMesh build_room_mesh(std::span<const std::uint8_t> room_tiles, std::span<con
             if (pattern_fallback) {
                 lucent::debug("world",
                               "pattern room mesh: {} vertices, {} of {} cells matched, {} standing object(s); {} "
-                              "unmatched cell(s) deliberately retain their flat game artwork",
-                              mesh.vertices.size(), authored, kRoomW * kRoomH, standing_objects, mesh.unauthored_cells);
+                              "unmatched cell(s) retain source artwork, {} terrain-profiled",
+                              mesh.vertices.size(), authored, kRoomW * kRoomH, standing_objects, mesh.unauthored_cells,
+                              mesh.profiled_cells);
             } else {
                 lucent::warn("world",
                              "room mesh: {} vertices, {} of {} cells authored, {} standing object(s); {} "
-                             "cell(s) have no authored placement and are lying FLAT by default",
-                             mesh.vertices.size(), authored, kRoomW * kRoomH, standing_objects, mesh.unauthored_cells);
+                             "cell(s) have no authored placement, {} terrain-profiled",
+                             mesh.vertices.size(), authored, kRoomW * kRoomH, standing_objects, mesh.unauthored_cells,
+                             mesh.profiled_cells);
             }
         };
         report_summary();

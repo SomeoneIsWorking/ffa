@@ -112,6 +112,8 @@ add_custom_target(shaders DEPENDS ${SHADER_HEADERS})
 # ── world + render: the diorama ────────────────────────────────────────────────────────────────
 add_library(ffa_world STATIC
     src/world/actor_terrain.cpp
+    src/world/cliff_embedding.cpp
+    src/world/outdoor_terrain.cpp
     src/world/vox_model.cpp
     src/world/rom_data.cpp
     src/world/collision.cpp
@@ -271,6 +273,8 @@ add_test(NAME tidy_room_props
                  ${CMAKE_CURRENT_SOURCE_DIR}/src/world/room_prop_geometry.cpp)
 add_test(NAME tidy_room_patterns
          COMMAND ${CLANG_TIDY_EXE} -p ${CMAKE_BINARY_DIR}
+                 ${CMAKE_CURRENT_SOURCE_DIR}/src/world/cliff_embedding.cpp
+                 ${CMAKE_CURRENT_SOURCE_DIR}/src/world/outdoor_terrain.cpp
                  ${CMAKE_CURRENT_SOURCE_DIR}/src/world/room_patterns.cpp)
 add_test(NAME tidy_terrain_layout
          COMMAND ${CLANG_TIDY_EXE} -p ${CMAKE_BINARY_DIR}
@@ -324,6 +328,8 @@ add_test(NAME woven_models
 
 add_test(NAME terrain_topology_generator
          COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tools/generate_world_terrain.py --selftest)
+add_test(NAME runtime_aom_comparison
+         COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tools/compare_runtime_aom.py --selftest)
 
 set(FORMATTED_SOURCES
     src/app/connected_world.cpp src/app/connected_world.h
@@ -353,7 +359,9 @@ set(FORMATTED_SOURCES
     src/render/sprite_gpu_cache.cpp src/render/sprite_gpu_cache.h
     src/render/terrain_texture_upload.cpp src/render/terrain_texture_upload.h
     src/world/diorama_mesh.cpp src/world/diorama_mesh.h
+    src/world/cliff_embedding.cpp src/world/cliff_embedding.h
     src/world/metatile_shapes.cpp src/world/metatile_shapes.h
+    src/world/outdoor_terrain.cpp src/world/outdoor_terrain.h
     src/world/room_patterns.cpp src/world/room_patterns.h
     src/world/room_scene_geometry.cpp src/world/room_scene_geometry.h
     src/world/room_prop_geometry.cpp src/world/room_prop_geometry.h

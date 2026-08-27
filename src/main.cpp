@@ -1621,6 +1621,7 @@ int main(int argc, char** argv) {
             return 1;
         }
         auto& world_rom = scene_assets.rom;
+        auto& cliffs    = scene_assets.cliffs;
         auto& rooms     = scene_assets.rooms;
         auto& models    = scene_assets.models;
         ffa::render::CameraRig rig;
@@ -1633,7 +1634,7 @@ int main(int argc, char** argv) {
             std::span<const std::uint8_t> image;
             if (opts.use_dx && roms.dx) image = roms.dx->data;
             scene = ffa::app::build_rom_scene(world_rom, image, opts.rom_room_map, opts.rom_room_x, opts.rom_room_y,
-                                              rooms, models, opts.look, err);
+                                              cliffs, rooms, models, opts.look, err);
             if (!scene.mesh || scene.mesh->vertices.empty()) {
                 lucent::error("render", "--rom-room: {}", err.empty() ? "no geometry built" : err);
                 return 1;
@@ -1643,7 +1644,7 @@ int main(int argc, char** argv) {
                                        "tables are in the DX image and the base ROM has none.");
             }
         } else {
-            scene = ffa::app::build_live_scene(machine, snap, world_rom, rooms, models,
+            scene = ffa::app::build_live_scene(machine, snap, world_rom, cliffs, rooms, models,
                                                opts.use_dx && roms.dx ? std::span<const std::uint8_t>(roms.dx->data)
                                                                       : std::span<const std::uint8_t>(roms.base.data),
                                                native_renderer.actor_state(), native_renderer.atlas(),
@@ -1695,10 +1696,10 @@ int main(int argc, char** argv) {
                      cam.yaw_degrees, cam.pitch_degrees, cam.distance, cam.fov_degrees,
                      rig.fell_back() ? "  (fell back: no player)" : "");
         lucent::info("render",
-                     "diorama of map ${:02x} room ({},{}) -> {}  ({} of {} cells authored, {} "
-                     "lying flat unauthored, {} standing object(s); {} sprite quads)",
+                     "diorama of map ${:02x} room ({},{}) -> {}  ({} of {} cells placement-authored, {} "
+                     "without a placement, {} terrain-profiled, {} standing object(s); {} sprite quads)",
                      scene.room.map, scene.room.x, scene.room.y, opts.diorama.string(), scene.mesh->authored_cells,
-                     ffa::world::kRoomW * ffa::world::kRoomH, scene.mesh->unauthored_cells,
+                     ffa::world::kRoomW * ffa::world::kRoomH, scene.mesh->unauthored_cells, scene.mesh->profiled_cells,
                      scene.mesh->standing_objects, scene.sprites.quads);
     }
 
@@ -1823,6 +1824,7 @@ int main(int argc, char** argv) {
         std::string art_err;
         if (!scene_assets.load(roms.base.data, opts.argv0, art_err)) { lucent::error("render", "{}", art_err); }
         auto& world_rom = scene_assets.rom;
+        auto& cliffs    = scene_assets.cliffs;
         auto& rooms     = scene_assets.rooms;
         auto& models    = scene_assets.models;
         // The camera rig lives across frames: it smooths toward where it should be, and a pose
@@ -1938,7 +1940,7 @@ int main(int argc, char** argv) {
                         lucent::info("render", "voxel models reloaded — {} resolved", models.resolved());
                     }
                     const ffa::app::LiveScene scene = ffa::app::build_live_scene(
-                        machine, snap, world_rom, rooms, models,
+                        machine, snap, world_rom, cliffs, rooms, models,
                         opts.use_dx && roms.dx ? std::span<const std::uint8_t>(roms.dx->data)
                                                : std::span<const std::uint8_t>(roms.base.data),
                         native_renderer.actor_state(), native_renderer.atlas(), native_renderer.palette_state(),

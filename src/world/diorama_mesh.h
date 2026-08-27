@@ -4,13 +4,12 @@
 // scene (world/room_scenes.h) may leave the game's picture flat, stand it up unchanged, or place a
 // named hand-authored voxel model from its own file.
 //
-// Nothing derives volume from the room pixels, collision bits, or object classification. Volume
-// comes from a named .vox asset or an explicit authored terrain contour. Either may ask the game's
-// art to colour its already-authored voxel surfaces; the pixels never create, raise, or remove geometry.
+// Object volume comes from named .vox assets or explicit scene placements. Outdoor ground may also
+// receive the immutable map-wide CliffEmbedding profile derived before rooms are streamed; a room
+// never infers its own elevation from local pixels.
 //
-// A metatile with no authored entry lies FLAT, and those cells are COUNTED and named in the log:
-// flat is the only fallback that invents nothing, and a room that should have authored models then
-// looks visibly unfinished rather than quietly guessed.
+// Cells without a placement are counted separately from cells with a terrain profile. This keeps
+// the authoring report honest now that "no object placement" no longer necessarily means flat.
 #pragma once
 
 #include <array>
@@ -20,6 +19,7 @@
 #include <span>
 #include <vector>
 
+#include "world/cliff_embedding.h"
 #include "world/metatile_shapes.h"
 #include "world/rom_data.h"
 #include "world/room_scenes.h"
@@ -76,6 +76,7 @@ enum class RomClass : std::uint8_t {
 struct CellInfo {
     std::uint8_t metatile = 0;
     ShapeSpec spec{};
+    std::optional<CliffSurfaceCell> surface;
     int object         = -1; // which merged object this cell belongs to; ungrouped cells get their own
     bool authored      = false;
     RomClass rom_class = RomClass::kWalkable;
@@ -109,11 +110,10 @@ struct RoomMesh {
     float walk_height_at(float x, float z) const;
     TerrainPoint project_guest(float x, float z, bool on_vine) const;
 
-    // How finished this room is, reported with its denominator every time. An unauthored cell lies
-    // flat, so a room full of them looks like a floor plan rather than a diorama — which is the
-    // honest appearance for a room nobody has placed yet.
+    // Placement coverage and globally profiled terrain are independent and reported separately.
     int authored_cells   = 0;
     int unauthored_cells = 0;
+    int profiled_cells   = 0;
     int standing_objects = 0;
 
     // Hand-woven models: how many cells asked for one, how many got one, and how many faces they

@@ -64,7 +64,13 @@ void apply_manual_levels(RoomMesh& mesh) {
                 for (int pixel_x = 0; pixel_x < kVoxelsPerCell; ++pixel_x) {
                     const int x = cell_x * kVoxelsPerCell + pixel_x;
                     const int y = cell_y * kVoxelsPerCell + pixel_y;
-                    mesh.walk_surface[static_cast<std::size_t>(y) * RoomMesh::kSurfaceW + x] = level;
+                    const float height =
+                        mesh.cells[cell_y * kRoomW + cell_x].surface
+                            ? cliff_surface_height_at(*mesh.cells[cell_y * kRoomW + cell_x].surface,
+                                                      (static_cast<float>(pixel_x) + 0.5f) / kVoxelsPerCell,
+                                                      (static_cast<float>(pixel_y) + 0.5f) / kVoxelsPerCell)
+                            : level;
+                    mesh.walk_surface[static_cast<std::size_t>(y) * RoomMesh::kSurfaceW + x] = height;
                 }
             }
         }

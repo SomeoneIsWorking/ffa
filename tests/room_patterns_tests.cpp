@@ -25,6 +25,20 @@ void check(bool cond, std::string_view what) {
         std::println("FAIL  {}", what);
     }
 }
+
+ffa::world::CliffEmbedding band_embedding(int first_row, int last_row) {
+    std::array<std::uint8_t, ffa::world::kRoomW * ffa::world::kRoomH> transitions{};
+    for (int z = first_row; z <= last_row; ++z) {
+        for (int x = 0; x < ffa::world::kRoomW; ++x) {
+            transitions[static_cast<std::size_t>(z * ffa::world::kRoomW + x)] = 1;
+        }
+    }
+    ffa::world::CliffEmbedding embedding;
+    std::string error;
+    check(embedding.build(transitions, ffa::world::kRoomW, ffa::world::kRoomH, error),
+          "synthetic connected cliff band builds");
+    return embedding;
+}
 } // namespace
 
 int main() {
@@ -46,8 +60,36 @@ int main() {
     check(classify_metatile(0x00, 0x00) == TerrainClass::kWalkableGround, "$00 is classified as WalkableGround");
     check(classify_metatile(0x00, 0x0b) == TerrainClass::kVine, "$0b is classified as Vine on map $00");
     check(classify_metatile(0x00, 0x03) == TerrainClass::kWater, "$03 is classified as Water");
+    check(is_explicit_slope_metatile(0x00, 0x34) && is_explicit_slope_metatile(0x00, 0x69) &&
+              !is_explicit_slope_metatile(0x00, 0x00) && !is_explicit_slope_metatile(0x0e, 0x69),
+          "only the two outdoor source slope metatiles opt into slope geometry");
 
-    // ── 2. Tree above a contour start keeps the source plane and a same-cell tree prop ──────────
+    // ── 2. Global plateau order is independent of pictured cliff depth ─────────────────────────
+    {
+        const std::array relations = {
+            CliffRelation{.upper = 1, .lower = 0, .pictured_depth = 3},
+            CliffRelation{.upper = 1, .lower = 2, .pictured_depth = 2},
+            CliffRelation{.upper = 2, .lower = 0, .pictured_depth = 3},
+        };
+        std::vector<int> levels;
+        std::string error;
+        check(solve_plateau_levels(3, 0, relations, levels, error) && levels == std::vector<int>({0, 2, 1}),
+              "the 3-direct versus 2+3 route becomes one consistent two-level partial order");
+
+        const std::array cyclic = {
+            CliffRelation{.upper = 1, .lower = 2, .pictured_depth = 1},
+            CliffRelation{.upper = 2, .lower = 1, .pictured_depth = 1},
+        };
+        check(!solve_plateau_levels(3, 0, cyclic, levels, error) && error.contains("directed cycle"),
+              "a genuinely non-embeddable ordering cycle is rejected instead of shortened away");
+
+        const std::array orphaned = {
+            CliffRelation{.upper = 1, .lower = 0, .pictured_depth = 1},
+        };
+        check(!solve_plateau_levels(3, 0, orphaned, levels, error) && error.contains("no descending ordering path"),
+              "an unconstrained plateau is rejected instead of being assigned an invented level");
+    }
+
     {
         std::vector<std::uint8_t> tiles(kRoomW * kRoomH, 0x00);
         // Column 0: (0,0) = Tree ($37), (0,1) = Cliff ($51), (0,2) = Land ($00)
@@ -55,47 +97,58 @@ int main() {
         tiles[1 * kRoomW + 0] = 0x51;
         tiles[2 * kRoomW + 0] = 0x00;
 
-        const RoomScene scene = synthesize_room_scene(0x00, 5, 6, tiles);
+        const CliffEmbedding embedding = band_embedding(1, 1);
+        const RoomScene scene          = synthesize_room_scene(0x00, 0, 0, tiles, &embedding);
 
-        // Pattern recognition owns the tree model but not a room-local guess at world elevation.
         const auto* tree_cell = scene.find(0, 0, 0x37);
         check(tree_cell != nullptr, "tree cell north of a cliff is populated");
         check(tree_cell && tree_cell->spec.shape == Shape::kModel && tree_cell->spec.model == "conifer" &&
-                  tree_cell->spec.level == 0.0f && tree_cell->spec.paint == ShapeSpec::Paint::kGame,
-              "pattern synthesis keeps the tree on the connected source plane");
+                  tree_cell->spec.level == 1.0f && tree_cell->spec.paint == ShapeSpec::Paint::kGame,
+              "pattern synthesis places a tree at the globally embedded plateau level");
 
-        // (0,1) should be a shallow cliff wall while the original cliff footprint remains below.
         const auto* cliff_cell = scene.find(0, 1, 0x51);
-        check(cliff_cell != nullptr, "cliff cell is populated");
-        check(cliff_cell && cliff_cell->spec.shape == Shape::kUpright && cliff_cell->spec.facing == Facing::kZPlus &&
-                  cliff_cell->spec.depth == 1.0f && cliff_cell->spec.floor_metatile < 0 &&
-                  cliff_cell->spec.height == 1.0f && cliff_cell->spec.level == 0.0f,
-              "Tree / Cliff / Land retains the source cliff footprint under a shallow wall");
+        check(cliff_cell == nullptr, "cliff art is not duplicated as a standing placement");
+        const auto& cliff_surface = scene.surfaces[1 * kRoomW + 0];
+        check(cliff_surface && cliff_surface->cliff && cliff_surface->heights == std::array{1.0f, 1.0f, 0.0f, 0.0f},
+              "the cliff's source picture covers its complete connected one-level facade");
 
-        // scene.props should have automatically added the tree prop at (0,1) on the shared plane.
         check(scene.props.size() == 1, "exactly one prop was synthesized");
         if (!scene.props.empty()) {
             const auto& prop = scene.props.front();
             check(prop.cell_x == 0 && prop.cell_y == 1 && prop.expected_metatile == 0x51,
                   "prop is placed at cell (0,1) expecting metatile $51");
-            check(prop.spec.shape == Shape::kModel && prop.spec.model == "conifer" && prop.spec.level == 0.0f &&
+            check(prop.spec.shape == Shape::kModel && prop.spec.model == "conifer" && prop.spec.level == 0.5f &&
                       prop.spec.paint == ShapeSpec::Paint::kGame && prop.spec.palette_metatile == 0x37 &&
                       prop.spec.height == 1.5f,
-                  "prop is a source-plane conifer using the upper tree's $37 palette");
+                  "the tree-over-cliff prop follows the connected facade midpoint");
         }
     }
 
     {
         std::vector<std::uint8_t> tiles(kRoomW * kRoomH, 0x00);
-        tiles[1 * kRoomW + 3] = 0x51;
-        tiles[2 * kRoomW + 3] = 0x64;
-        tiles[1 * kRoomW + 4] = 0x0b;
-        tiles[2 * kRoomW + 4] = 0x0b;
-        const RoomScene scene = synthesize_room_scene(0x00, 7, 4, tiles);
-        check(scene.find(3, 1, 0x51) != nullptr && scene.find(4, 1, 0x0b) != nullptr,
-              "a cliff and vine stand only where the source contour begins");
-        check(scene.find(3, 2, 0x64) == nullptr && scene.find(4, 2, 0x0b) == nullptr,
-              "deeper projected cliff rows retain flat source art instead of becoming repeated walls");
+        tiles[1 * kRoomW + 3]          = 0x51;
+        tiles[2 * kRoomW + 3]          = 0x64;
+        tiles[1 * kRoomW + 4]          = 0x0b;
+        tiles[2 * kRoomW + 4]          = 0x0b;
+        const CliffEmbedding embedding = band_embedding(1, 2);
+        const RoomScene scene          = synthesize_room_scene(0x00, 0, 0, tiles, &embedding);
+        check(scene.find(3, 1, 0x51) == nullptr && scene.find(4, 1, 0x0b) == nullptr &&
+                  scene.find(3, 2, 0x64) == nullptr && scene.find(4, 2, 0x0b) == nullptr,
+              "every cliff and vine keeps its own source art instead of becoming a standing card");
+        check(scene.surfaces[1 * kRoomW + 3]->heights == std::array{1.0f, 1.0f, 0.5f, 0.5f} &&
+                  scene.surfaces[2 * kRoomW + 3]->heights == std::array{0.5f, 0.5f, 0.0f, 0.0f},
+              "two pictured rows share one globally ordered elevation transition");
+    }
+
+    {
+        const CliffEmbedding embedding = band_embedding(1, 5);
+        const CliffSurfaceCell* north  = embedding.surface_at(3, 1);
+        const CliffSurfaceCell* south  = embedding.surface_at(3, 5);
+        check(north && south && std::abs(north->heights[0] - 1.0f) < 0.001f &&
+                  std::abs(north->heights[2] - 0.8f) < 0.001f && std::abs(south->heights[0] - 0.2f) < 0.001f &&
+                  std::abs(south->heights[2]) < 0.001f && embedding.stats().metric_conflicts == 1 &&
+                  embedding.stats().profiled_cliff_cells == 50,
+              "five pictured rows become one long continuous one-level facade, not five elevations");
     }
 
     {
@@ -119,10 +172,12 @@ int main() {
         tiles[1 * kRoomW + 0] = 0x51;
         tiles[2 * kRoomW + 0] = 0x00;
 
-        const RoomScene scene = synthesize_room_scene(0x00, 5, 6, tiles);
+        const CliffEmbedding embedding = band_embedding(1, 1);
+        const RoomScene scene          = synthesize_room_scene(0x00, 0, 0, tiles, &embedding);
 
         const auto* cliff_cell = scene.find(0, 1, 0x51);
-        check(cliff_cell != nullptr, "cliff cell without tree above is populated");
+        check(cliff_cell == nullptr && scene.surfaces[1 * kRoomW + 0] && scene.surfaces[1 * kRoomW + 0]->cliff,
+              "cliff cell without a tree is represented once by its source-art surface profile");
         check(scene.props.empty(), "no tree prop is emitted when cliff does not have a tree above it");
     }
 
@@ -132,12 +187,17 @@ int main() {
         tiles[2 * kRoomW + 2] = 0x69;
         tiles[3 * kRoomW + 1] = 0x6e;
 
-        const RoomScene scene = synthesize_room_scene(0x00, 5, 6, tiles);
-        const auto* shadow1   = scene.find(2, 2, 0x69);
-        const auto* shadow2   = scene.find(1, 3, 0x6e);
+        const CliffEmbedding embedding = band_embedding(2, 2);
+        const RoomScene scene          = synthesize_room_scene(0x00, 0, 0, tiles, &embedding);
+        const auto* shadow1            = scene.find(2, 2, 0x69);
+        const auto* shadow2            = scene.find(1, 3, 0x6e);
 
         check(shadow1 == nullptr, "$69 cliff contour art remains on the source map plane");
         check(shadow2 == nullptr, "$6e cliff contour art remains on the source map plane");
+        check(scene.surfaces[2 * kRoomW + 2] && scene.surfaces[2 * kRoomW + 2]->cliff &&
+                  cliff_surface_is_sloped(*scene.surfaces[2 * kRoomW + 2]) && scene.surfaces[3 * kRoomW + 1] &&
+                  !scene.surfaces[3 * kRoomW + 1]->cliff,
+              "$69 uses its explicit source slope while ordinary $6e contour art stays flat");
     }
 
     // ── 5. End-to-end mesh synthesis with pattern-generated scene ──────────────────────────────
@@ -164,25 +224,28 @@ int main() {
         check(read_vox("data/diorama/voxels/conifer.vox", conifer, err), "conifer.vox loads");
         models.insert("conifer", std::move(conifer));
 
-        const RoomScene scene = synthesize_room_scene(0x00, 5, 6, tiles);
+        const CliffEmbedding embedding = band_embedding(1, 1);
+        const RoomScene scene          = synthesize_room_scene(0x00, 0, 0, tiles, &embedding);
         const RoomMesh mesh =
             build_room_mesh(tiles, metatiles, art, nullptr, 0x00, tile_pixels, 0.0f, &models, palettes, &scene);
 
         check(mesh.model_requests == 2 && mesh.model_drawn == 2,
               "synthesized room mesh draws the upper tree and tree-on-cliff prop as models");
-        check(mesh.model_faces > 0 && mesh.vertices.size() == kRoomW * kRoomH * 4 * 6 + 4 * 6,
-              "the collapsed cliff is one upright textured wall over the room's ground quads");
-        const auto wall_vertex = [](const Vertex& vertex) {
-            return vertex.nz > 0.9f && std::abs(vertex.z - 2.0f) < 0.001f;
+        check(mesh.model_faces > 0 && mesh.vertices.size() == kRoomW * kRoomH * 4 * 6,
+              "the cliff ribbon replaces one ground quad without adding or removing a source cell");
+        constexpr float kDiagonal = 0.70710678f;
+        const auto cliff_vertex   = [&](const Vertex& vertex) {
+            return std::abs(vertex.ny - kDiagonal) < 0.001f && std::abs(vertex.nz - kDiagonal) < 0.001f &&
+                   vertex.x <= 1.0f && vertex.z >= 1.0f && vertex.z <= 2.0f;
         };
-        check(std::ranges::count_if(mesh.vertices, wall_vertex) == 4 * 6 &&
+        check(std::ranges::count_if(mesh.vertices, cliff_vertex) >= 4 * 6 &&
                   std::ranges::any_of(
                       mesh.vertices,
-                      [&](const Vertex& vertex) { return wall_vertex(vertex) && std::abs(vertex.y) < 0.001f; }) &&
+                      [&](const Vertex& vertex) { return cliff_vertex(vertex) && std::abs(vertex.y) < 0.001f; }) &&
                   std::ranges::any_of(
                       mesh.vertices,
-                      [&](const Vertex& vertex) { return wall_vertex(vertex) && std::abs(vertex.y - 1.0f) < 0.001f; }),
-              "the cliff has a full-height fixed wall in the terrain stream submitted to the shadow pass");
+                      [&](const Vertex& vertex) { return cliff_vertex(vertex) && std::abs(vertex.y - 1.0f) < 0.001f; }),
+              "the cliff's complete source picture lies on a one-cell incline submitted to the shadow pass");
         check(!mesh.model_vertices.empty(), "model vertices are generated from synthesized pattern scene");
         check(std::ranges::any_of(mesh.model_vertices, [](const ModelVertex& vertex) { return vertex.z < 1.0f; }) &&
                   std::ranges::any_of(mesh.model_vertices, [](const ModelVertex& vertex) { return vertex.z > 1.0f; }),
@@ -477,7 +540,7 @@ int main() {
             check(std::abs(old_binary.walk_height_at(0.25f, 0.25f)) < 0.001f &&
                       std::abs(authored.walk_height_at(0.25f, 0.25f)) < 0.001f &&
                       std::abs(authored.walk_height_at(1.5f, 0.5f) - 4.0f) < 0.001f,
-                  "the product pattern stays on its shared plane while the explicit diagnostic retains level four");
+                  "an isolated room never infers elevation while the explicit diagnostic retains level four");
             check(std::abs(authored.walk_height_at(6.25f, 4.25f)) < 0.001f &&
                       std::abs(authored.walk_height_at(6.875f, 4.25f) - 3.0f) < 0.001f,
                   "walk height follows both sides of the V contour instead of its rectangular cell footprint");

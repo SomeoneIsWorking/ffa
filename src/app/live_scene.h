@@ -48,15 +48,15 @@ render::RigInput make_live_rig_input(const world::SpriteBatch& sprites, std::uin
                                      float room_center_z, int map_key);
 
 LiveScene build_live_scene(const gb::Machine& machine, const game::Snapshot& snap, const world::RomData& world_rom,
-                           const world::RoomSceneLibrary& rooms, const world::VoxLibrary& models,
-                           std::span<const std::uint8_t> dx_image, NativeActorState& actor_state,
-                           const NativeObjAtlas& obj_atlas, NativeObjPaletteState& obj_palette,
-                           const render::Look& look, bool hide_player = false, bool dx_colours = true,
-                           LiveGeometryCache* geometry_cache = nullptr);
+                           const world::CliffEmbeddingLibrary& cliffs, const world::RoomSceneLibrary& rooms,
+                           const world::VoxLibrary& models, std::span<const std::uint8_t> dx_image,
+                           NativeActorState& actor_state, const NativeObjAtlas& obj_atlas,
+                           NativeObjPaletteState& obj_palette, const render::Look& look, bool hide_player = false,
+                           bool dx_colours = true, LiveGeometryCache* geometry_cache = nullptr);
 
 LiveScene build_rom_scene(const world::RomData& world_rom, std::span<const std::uint8_t> dx_image, int map, int room_x,
-                          int room_y, const world::RoomSceneLibrary& rooms, const world::VoxLibrary& models,
-                          const render::Look& look, std::string& error);
+                          int room_y, const world::CliffEmbeddingLibrary& cliffs, const world::RoomSceneLibrary& rooms,
+                          const world::VoxLibrary& models, const render::Look& look, std::string& error);
 
 // Apply renderer-facing state with the same full-rebuild/atlas-only policy used by live gameplay.
 void apply_live_scene(render::Diorama& renderer, const LiveScene& scene);

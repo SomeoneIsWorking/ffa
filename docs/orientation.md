@@ -70,7 +70,9 @@ Two things follow from this shape and are worth holding onto:
 | You want to change… | Touch |
 |---|---|
 | Place geometry in one exact room | `data/diorama/rooms/MM-XX-YY.scene` — every line names cell x,y and its expected metatile; `prop x,y` adds a separately named model on a cell whose ground/support placement is already authored |
-| Change reusable room-pattern detection | `src/world/room_patterns.{h,cpp}` — classifies authored terrain semantics and composes named models from local tile neighborhoods, but never infers horizontal elevation; exact room scenes override it |
+| Change reusable outdoor terrain classification | `src/world/outdoor_terrain.{h,cpp}` — the shared metatile classes and the two explicitly identified source slope tiles |
+| Change connected overworld elevation | `src/world/cliff_embedding.{h,cpp}` — one map-wide horizontal-component graph and its source-footprint surface profiles; never infer it per room |
+| Change reusable room-pattern detection | `src/world/room_patterns.{h,cpp}` — composes named models from local tile neighborhoods and samples the immutable world embedding; exact room scenes override placements but not shared surfaces |
 | Sculpt an object by hand | a `.vox` in `data/diorama/voxels/` (MagicaVoxel, or `tools/vox/weave.py` from a text plan) — also hot-reloads |
 | How a placement keyword behaves | `src/world/metatile_shapes.cpp` (parser), `src/world/room_scene_geometry.cpp` (manual levels/planes), `src/world/diorama_mesh.cpp` (room assembly), `src/world/voxel_surface_mesh.cpp` (only exposed faces of authored voxels) |
 | Camera pose and its resolved basis | `src/render/camera_view.{h,cpp}` |
@@ -192,20 +194,22 @@ question.
 selection. One `ActorSprite` enters and one billboard comes out. The retired touching/nearest-OAM
 grouping path remains callable only as a diagnostic oracle and unit-test regression fixture.
 
-**The shipping world is the connected source picture, not a height field.** Every decoded FFA
-metatile remains on one level-zero map plane. `room_patterns` may place a named `.vox` model or a
-shallow upright at a semantic contour start, but it never raises a horizontal region. A cliff/vine
-cell stands only when the cell immediately north is not another cliff/vine face; subsequent rows of
-projected cliff depth stay flat and retain their original art. At a room seam, the pattern reads the
-north-neighbour room from `RomData`, so the rule does not reset every eight rows. This preserves the
-Game Boy silhouette while adding tile-scale depth.
+**The shipping outdoor world has one global ordinal embedding, not room-local heights.**
+`CliffEmbeddingLibrary` decodes all 256 rooms of map `$00` before rendering any one of them. It labels
+horizontal components in map coordinates, derives directed upper-to-lower relations from complete
+cliff/vine runs, rejects cycles and components with no descending path to the boundary base, then
+assigns minimal integer ranks. The picture's number of cliff rows is not geographic height: it
+controls how far the complete source-textured surface extends in X/Z while that surface interpolates
+once between the two plateau ranks. Thus five stacked cliff cells make one long incline, not five
+levels. Every streamed room samples this immutable result, so elevation cannot restart at a seam.
 
 `flat`, `upright`, `cross`, `hidden`, and `model` remain the scene primitives. Exact `.scene` files
 own landmark composition; patterns own only reusable semantics such as trees, bushes, fences, and
-contour starts. A shallow wall keeps its source cliff picture on the ground beneath it rather than
-replacing that footprint with generic grass. Baked cliff shadows likewise remain source art. AoM
-may challenge proportions offline, but no AoM mesh, texture, material, collision, or generated
-conversion is a runtime input.
+same-cell props. Source cliff art is deformed in place rather than replaced by a generic wall card or
+generic grass. Baked cliff shadows remain source art. The two source metatiles explicitly classified
+as slopes opt into the same profiled surface path; no ordinary walkable neighbour is inferred into a
+slope. AoM may challenge proportions offline, but no AoM mesh, texture, material, collision, or
+generated conversion is a runtime input.
 
 **Terrain layouts are explicit diagnostics, not shipping inputs.**
 `data/diorama/terrain/MM-map.terrain` can own
@@ -268,27 +272,26 @@ The other three loops are room `(7,4)`'s FFA-shaped disconnected platforms (20 c
 connected contour solver independently reproduces its 10/6, 6/4, and 4/5 area/level pairs. `$34`
 and `$64` are cliff-family facade cells in
 the shared classifier, so the offline wall-footprint filter and runtime wall-art resolver agree.
-`tools/generate_ffa_world_terrain.py` measures the complete source picture as a falsifiable offline
-hypothesis, not product terrain. It labels 15 horizontal components around 5,358 FFA cliff/vine
-cells, measures 22 directed facade-depth candidates, and can write 15,122 horizontal levels plus
-5,358 facade cells into 256 diagnostic room views. The user's runtime screenshot falsified loading
-that result: it produced giant walls, disconnected platforms, and holes. `SceneAssets` therefore
-loads neither this cache nor committed room terrain overlays. Their parsers and geometry tests remain
-available for analysis.
+`tools/generate_ffa_world_terrain.py` measured the complete source picture as a falsifiable metric
+hypothesis: 15 horizontal components, 5,358 FFA cliff/vine cells, and 22 directed facade candidates.
+Loading its pictured-depth levels produced giant walls, disconnected platforms, and holes. The
+shipping `cliff_embedding` reuses only the globally connected ordering evidence. On the real map,
+20 of 22 relations disagree with treating pictured depth as the assigned height difference; ordinal
+ranks remain acyclic and span levels 0..4. The product loads neither the generated cache nor committed
+room terrain overlays.
 
-Room `(7,4)` is the visual regression. The shipping pattern keeps its 80-cell source picture on the
-shared plane and promotes only three contour starts into shallow standing objects. The rejected
-terrain path instead turned 50 rock cells into a backdrop and three grass contours into separated
-high platforms.
+Room `(7,4)` is the visual regression. Its actual oblique and top-down Vulkan captures preserve the
+FFA platform footprint while long cliff pictures span the full transition and rise only one ordinal
+step at a time. There are no repeated standing wall cards, background holes, or freestanding support
+towers.
 
-AoM/Vita is an offline reference only. Its harness can identify which room the remake draws, and
-the shared-view tools can compare silhouettes and proportions, but no SMDL mesh, SCOL floor,
-material, texture, or sampled height enters `SceneAssets` or the product renderer. The attempted
-private SMDL runtime path visibly produced neutral dark cliffs and split actor/camera surfaces; it
-also violated the source boundary even where its silhouette was accurate. The shipping world is
-therefore reconstructed only from FFA ROM state, FFA tile art/palettes, verified collision
-behaviour, shallow semantic patterns, exact room scenes, and independently authored voxel models. See
-`docs/terrain-generation.md`.
+AoM/Vita is an offline reference only. `tools/compare_runtime_aom.py` composes three provenance-
+distinct panels: the trusted FFA source map, an actual shipping-renderer PNG, and exactly one named
+AoM active-room SMDL. It rejects zero or duplicate active-room matches and never mosaics mutually
+exclusive room states. For `(7,4)`, the AoM room is one broad plateau with descending supports while
+FFA has three grass islands, so this comparison is a visual falsifier rather than an automatic
+geometry score. No SMDL mesh, SCOL floor, material, texture, or sampled height enters `SceneAssets`
+or the product renderer. See `docs/terrain-generation.md` and issue 86.
 
 `offset-x`/`offset-z` moves an explicitly named model rather than inferring support from neighbours.
 `prop x,y $NN model ...` is the deliberate same-cell overlay: the ordinary cell placement owns the

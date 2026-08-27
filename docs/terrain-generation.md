@@ -2,28 +2,36 @@
 
 ## Shipping contract
 
-The product world is the complete decoded FFA tilemap on one connected level-zero plane. This is a
-presentation decision forced by the source and by visual evidence: FFA provides a projected picture
-of cliffs, not an absolute geographic height field. Treating projected cliff depth as height made
-giant occluding walls, disconnected grassy platforms, and clear holes.
+The product world preserves the complete decoded FFA tilemap and derives one connected ordinal
+plateau embedding for outdoor map `$00`. FFA provides a projected cliff picture, not metric height:
+treating every pictured cliff row as one elevation made giant occluding walls, disconnected grassy
+platforms, and clear holes. Flattening every cell then erased the cliffs entirely.
 
-`SceneAssets` loads FFA room scenes and independently authored voxel models. It deliberately does
-not load `TerrainLayout`, `data/generated/ffa-terrain/`, or committed `.terrain` overlays. `run.sh`
-does not generate terrain before play.
+`SceneAssets` loads FFA room scenes, independently authored voxel models, and a `CliffEmbedding`
+derived directly from all 256 decoded map-$00 rooms. It deliberately does not load `TerrainLayout`,
+`data/generated/ffa-terrain/`, committed `.terrain` overlays, or Vita data. `run.sh` does not
+generate terrain before play.
 
-`room_patterns` is the reusable shipping geometry owner:
+Shipping ownership is split by responsibility:
 
-- every decoded metatile remains visible on the map plane;
-- trees, bushes, barrels, and fences select authored voxel models;
-- a cliff or vine cell becomes a one-cell-high upright only at the first row of a contour;
-- later rows of projected cliff depth remain flat source art;
-- a contour crossing a room boundary reads the north-neighbour room through `RomData`;
+- `outdoor_terrain` owns the shared metatile classifier and explicit source slope IDs;
+- `cliff_embedding` labels horizontal regions across the whole map and derives an acyclic
+  upper/lower partial order;
+- minimal integer rank supplies plateau height; pictured facade depth is diagnostic only;
+- every complete cliff/vine run becomes one long source-textured interpolation between ranks;
+- `room_patterns` samples those shared surfaces and places reusable tree/bush/barrel/fence models;
 - cliff shadows remain source art rather than being replaced by generic grass.
 
-This keeps the Game Boy silhouette while adding shallow tile-scale form. Room `(7,4)` is the current
-visual regression: the corrected 25-chunk render has three shallow contour objects and preserves its
-three grass shapes, vine routes, and enclosing rock field. The rejected path authored 54/80 cells
-into 20 repeated/tall wall objects.
+The solver refuses directed cycles and any horizontal component without a descending path to the
+world base instead of inventing an elevation. Room `(7,4)` remains the visual regression: its
+corrected 25-chunk render preserves the three grass shapes, vine routes, and enclosing rock field,
+with long inclines rather than repeated walls or flat caps.
+
+On the supported ROM, 293 of 5,384 classified cliff/vine/slope picture cells have direct facade
+ownership and receive a profile. The remaining cells stay at their transition component's lowest
+adjacent plateau. Extending ownership through diagonal adjacency was tested and rejected: it raised
+the count to 382 but visibly created tall side slabs and a rectangular hole in `(7,4)` (issue 84).
+Diagonal contact can constrain ordering without proving that the whole column is one facade.
 
 ## FFA contour diagnostic
 
@@ -63,8 +71,21 @@ python3 tools/generate_world_terrain.py \
 ```
 
 It refuses former runtime roots. `compare_world_geometry.py` and
-`render_aom_connected_map.py` likewise produce comparison images only under `scratch/`. Their output
-may disprove a reconstruction but may not fill missing FFA geometry.
+`render_aom_connected_map.py` remain distrusted because they can mosaic mutually exclusive AoM room
+states or compare unregistered full worlds. The scoped runtime comparison is:
+
+```sh
+python3 tools/compare_runtime_aom.py \
+  --source scratch/screenshots/ffa-source-07-04.png \
+  --runtime scratch/screenshots/ffa-runtime-07-04.png \
+  --archive /path/to/sk1.mpk --aom-repo /path/to/adventuresofmana \
+  --map 0 --center 7,4 --radius 2
+```
+
+Its panels are trusted FFA source art, an actual product-renderer PNG, and exactly one named AoM
+active-room SMDL. The tool rejects zero or duplicate active-room matches and never exports reference
+geometry. Its output may disprove a reconstruction but cannot automatically score layouts that lack
+semantic correspondence.
 
 ## Visual acceptance
 
@@ -73,23 +94,26 @@ For a static connected-world comparison:
 
 ```sh
 ./build-clang/ffa --rom-room 00:7,4 \
-  --diorama scratch/screenshots/ffa-shallow-contours-07-04.png \
+  --diorama scratch/screenshots/ffa-plateau-order-07-04.png \
   --dx --camera 52,15.4,40 --fx none
 
 ./build-clang/ffa --rom-room 00:7,4 \
-  --diorama scratch/screenshots/ffa-shallow-contours-top-07-04.png \
+  --diorama scratch/screenshots/ffa-plateau-order-top-07-04.png \
   --dx --camera 90,60,10 --fx none
 ```
 
-The render must report 25/25 streamed chunks, no terrain topology load, and no Vita input. The
-oblique view must have no background holes or tall contour towers. The top-down view must still read
-as the FFA room. A green verifier cannot overrule a rejected runtime screenshot.
+The render must report 25/25 streamed chunks, 15 horizontal components, 22 ordering relations,
+ordinal levels 0..4, no `TerrainLayout` load, and no Vita input. The oblique view must have no
+background holes, repeated wall cards, or support towers. The top-down view must still read as the
+FFA room. A green verifier cannot overrule a rejected runtime screenshot.
 
 ## Invariants
 
 - The FFA ROM is the shipping source of map cells, art, palettes, and collision semantics.
-- Semantic voxel promotion never raises a horizontal map region.
-- Pattern decisions crossing a room seam consult the decoded neighbour rather than resetting.
+- Pictured cliff depth never becomes a metric height increment.
+- Plateau ordering is solved once in map coordinates, never per room.
+- A facade uses every pictured cliff cell while interpolating once between its endpoint ranks.
+- Cycles and orphan plateaus fail load instead of receiving a guessed level.
 - Exact `.scene` files may own landmarks; reusable terrain classes remain in
   `src/world/outdoor_metatile_classes.def`.
 - Terrain hypotheses and Vita conversions stay under explicit diagnostic commands and `scratch/`.
