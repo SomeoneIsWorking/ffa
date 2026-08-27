@@ -5,6 +5,8 @@ status: holds
 created: 2026-08-27
 tags: terrain,ffa,geometry
 depends: src/world/cliff_embedding.cpp#CliffEmbedding::build, tests/room_patterns_tests.cpp
+reconfirmed: 2026-08-27
+verified_at: 2026-08-27 23:51:01
 ---
 
 ## Claim
@@ -18,3 +20,7 @@ The supported ROM yields 15 horizontal components and 22 acyclic ordering relati
 ## What would falsify it
 
 A supported-ROM build produces a cycle or component without a descending path to the base, or an independent source proves pictured facade depth is the metric elevation difference.
+
+## Re-confirmed 2026-08-27
+
+Commit d2594cc passed the complete format, structure, instrument, 26/26 CTest, 16/16 application, and clang-tidy gate; real Vulkan room (7,4) then reported 15 components, 22 relations, 20 pictured-depth conflicts, ordinal levels 0..4, 293 globally profiled cells, and 22 profiles in the active room.
