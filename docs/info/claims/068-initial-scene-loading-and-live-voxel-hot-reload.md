@@ -5,8 +5,8 @@ status: holds
 created: 2026-08-22
 tags: render,assets,patterns
 depends: src/app/scene_assets.cpp#SceneAssets
-reconfirmed: 2026-08-25
-verified_at: 2026-08-25 00:28:16
+reconfirmed: 2026-08-27
+verified_at: 2026-08-27 03:13:21
 ---
 
 ## Claim
@@ -24,3 +24,7 @@ A live reload reports fewer resolved models than startup, or a pattern-only mode
 ## Re-confirmed 2026-08-25
 
 The generated-terrain source selection added above SceneAssets::load does not alter required_model_names: startup still calls models.load(model_dir, required_model_names()) and hot reload still calls models.reload_if_changed(required_model_names()). The complete verifier passes app_tests, whose scene-asset test retains castle_keep plus the pattern-only conifer, bush, and fence in that shared set.
+
+## Re-confirmed 2026-08-27
+
+Commit e6827ce keeps SceneAssets::required_model_names as the single startup/reload union; app_tests passed in the complete 25/25 verifier and retains castle_keep plus conifer, bush, and fence.

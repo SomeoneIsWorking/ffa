@@ -5,8 +5,8 @@ status: holds
 created: 2026-08-22
 tags: render,sprites,re
 depends: src/app/native_actors.cpp#NativeActorState::observe_call, src/app/live_scene.cpp#build_live_scene, src/world/diorama_mesh.cpp#build_actor_sprite_batch
-reconfirmed: 2026-08-25
-verified_at: 2026-08-25 00:58:08
+reconfirmed: 2026-08-27
+verified_at: 2026-08-27 03:13:22
 ---
 
 ## Claim
@@ -43,3 +43,7 @@ Post-commit native render resolves 5/5 semantic actors and emits 20 quads from N
 ## Re-confirmed 2026-08-25
 
 world/app regressions keep one semantic ActorSprite per object, carry its stable X/Z plus projected Y through the live scene, and do not introduce any OAM input. Full 25/25 Clang verifier passed.
+
+## Re-confirmed 2026-08-27
+
+Commit e6827ce passed native actor, world, and app regressions in the full 25/25 verifier; the terrain ownership change did not add any OAM read or alter one-billboard-per-semantic-object ownership.

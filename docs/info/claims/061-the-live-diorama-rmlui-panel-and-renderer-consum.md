@@ -5,8 +5,8 @@ status: holds
 created: 2026-08-20
 tags: ui,render
 depends: src/main.cpp#main, src/app/control_panel.cpp#ControlPanel::bind
-reconfirmed: 2026-08-22
-verified_at: 2026-08-22 16:12:07
+reconfirmed: 2026-08-27
+verified_at: 2026-08-27 03:13:58
 ---
 
 ## Claim
@@ -52,3 +52,7 @@ After live-scene extraction, main still passes the one ControlState instance to 
 ## Re-confirmed 2026-08-22
 
 Re-verified after final main/live-scene wiring: app tests pass, the default ./run.sh enhanced launch completed 181 frames, and one ControlState still feeds both RmlUi callbacks and the diorama build/render loop.
+
+## Re-confirmed 2026-08-27
+
+Commit e6827ce passed control/app/render tests in the full verifier. ControlPanel::bind and the live renderer still consume the same ControlState instance; the terrain ownership change did not introduce another control copy.

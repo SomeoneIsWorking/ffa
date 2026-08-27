@@ -5,6 +5,8 @@ status: holds
 created: 2026-08-27
 tags: terrain,ffa,product
 depends: src/app/scene_assets.cpp#SceneAssets::load, src/world/room_scenes.cpp#RoomSceneLibrary::load, src/world/room_patterns.cpp#synthesize_room_scene
+reconfirmed: 2026-08-27
+verified_at: 2026-08-27 03:13:20
 ---
 
 ## Claim
@@ -18,3 +20,7 @@ SceneAssets loads room scenes without TerrainLayout; run.sh does not generate te
 ## What would falsify it
 
 A normal launch loads any TerrainLayout, a contour raises horizontal product elevation, a repeated projected facade row becomes another standing wall, a contour resets at a room seam, or a real connected-world render shows a hole/tower absent from the FFA source picture
+
+## Re-confirmed 2026-08-27
+
+Commit e6827ce passed the complete verifier: format, structure, every Python instrument selftest, 25/25 CTest, 16/16 app selftests, and clang-tidy. The default launcher then rendered real DX/Vulkan room /usr/bin/zsh:(7,4), streamed 25/25 chunks, loaded no terrain topology or Vita input, and reported 3 shallow standing contour objects. Oblique and top-down captures preserve the three grass contours, vines, and rock field without holes or towers.

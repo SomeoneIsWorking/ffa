@@ -5,8 +5,8 @@ status: holds
 created: 2026-08-21
 tags: render,lighting,shadow
 depends: src/render/lighting.cpp#make_lighting_frame, src/render/shadow_map.cpp#ShadowMap::render, src/render/diorama.cpp#Diorama::render
-reconfirmed: 2026-08-22
-verified_at: 2026-08-22 16:12:08
+reconfirmed: 2026-08-27
+verified_at: 2026-08-27 03:13:58
 ---
 
 ## Claim
@@ -32,3 +32,7 @@ The landed north-west light and cliff-caster tests pass; exact headless shadow c
 ## Re-confirmed 2026-08-22
 
 Re-verified after the renderer changes: render tests pass the normalized NW light projection, the final Vulkan image shows cliff shadows cast to the southeast, and the same LightingFrame still feeds surface shading and ShadowMap.
+
+## Re-confirmed 2026-08-27
+
+Commit e6827ce passed render tests, real DX/Vulkan room renders, and the full 25/25 verifier; Diorama still consumes the one normalized lighting frame for face shading and the shadow pass.

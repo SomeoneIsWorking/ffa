@@ -5,8 +5,8 @@ status: holds
 created: 2026-08-12
 tags: render,interpolation,camera
 depends: src/render/camera_rig.cpp#CameraRig::solve
-reconfirmed: 2026-08-25
-verified_at: 2026-08-25 00:58:07
+reconfirmed: 2026-08-27
+verified_at: 2026-08-27 03:13:58
 ---
 
 ## Claim
@@ -32,3 +32,7 @@ Reconfirmed after continuous-world integration: full 17/17 verification passed, 
 ## Re-confirmed 2026-08-25
 
 CameraRig::solve still owns one damped current target rather than a prev/cur pair; the elevation repair extends the same exponential approach from X/Z to Y, and render tests prove partial one-frame Y progress plus all three-axis map cuts. Full 25/25 Clang verifier passed.
+
+## Re-confirmed 2026-08-27
+
+Commit e6827ce passed render/app tests and the full 25/25 Clang verifier; CameraRig::solve remains frame-to-frame exponential pose damping and does not interpolate guest simulation state.

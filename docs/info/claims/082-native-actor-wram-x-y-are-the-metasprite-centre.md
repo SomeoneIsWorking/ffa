@@ -5,8 +5,8 @@ status: holds
 created: 2026-08-22
 tags: sprites,terrain
 depends: src/world/actor_terrain.cpp#actor_is_on_vine, src/world/diorama_mesh.cpp#build_actor_sprite_batch
-reconfirmed: 2026-08-25
-verified_at: 2026-08-25 00:58:08
+reconfirmed: 2026-08-27
+verified_at: 2026-08-27 03:13:22
 ---
 
 ## Claim
@@ -32,3 +32,7 @@ The restored authored levels keep the real slot-8 actor baseline at y=3 and clim
 ## Re-confirmed 2026-08-25
 
 room_patterns still proves the real vine-negative slot-8 actor resolves to level 3 and the vine-positive actor to level 2; its SpriteBatch now also retains the projected player Y. Full 25/25 Clang verifier passed.
+
+## Re-confirmed 2026-08-27
+
+Commit e6827ce passed actor-terrain and room-pattern regressions in the complete verifier. WRAM centre/baseline mapping and the -only vine predicate remain unchanged; normal product terrain now stays on the source plane.

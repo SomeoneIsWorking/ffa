@@ -5,8 +5,8 @@ status: holds
 created: 2026-08-21
 tags: render,world,camera
 depends: src/app/connected_world.cpp#build_connected_world, src/app/live_scene.cpp#build_live_scene, src/app/rom_room_scene.cpp#build_rom_room_scene, src/render/camera_rig.cpp#CameraRig::solve
-reconfirmed: 2026-08-25
-verified_at: 2026-08-25 00:58:07
+reconfirmed: 2026-08-27
+verified_at: 2026-08-27 03:13:21
 ---
 
 ## Claim
@@ -56,3 +56,7 @@ Post-commit headless default-launcher render streamed 25/25 real room chunks aro
 ## Re-confirmed 2026-08-25
 
 camera regressions preserve same-map smoothing and map-key cuts while adding Y to the same coordinate-space anchor; connected-world/app tests and the full 25/25 Clang verifier passed.
+
+## Re-confirmed 2026-08-27
+
+Commit e6827ce passed connected-world/app/camera tests; real DX/Vulkan renders of rooms /usr/bin/zsh:(7,4) and (5,6) each streamed 25/25 adjacent chunks on the shared map plane with independent neighbouring palettes and no empty seams.

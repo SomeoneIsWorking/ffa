@@ -5,8 +5,8 @@ status: holds
 created: 2026-08-24
 tags: terrain,rendering
 depends: src/world/terrain_map_topology.cpp#TerrainMapTopology::validate_seams, src/world/terrain_polygon.cpp#clip_terrain_polygon_to_rectangle, data/diorama/terrain/00-map.terrain, tests/room_patterns_tests.cpp
-reconfirmed: 2026-08-25
-verified_at: 2026-08-25 00:27:53
+reconfirmed: 2026-08-27
+verified_at: 2026-08-27 03:13:21
 ---
 
 ## Claim
@@ -35,3 +35,7 @@ After the closure UV correction, room_patterns passes 70/70 including conserved 
 reversed room seams, the coarse diagonal wall fixture, and native-scale fractional front/return
 closures. The complete verifier passes all 25 CTests plus application selftests and clang-tidy; an
 offscreen Vulkan render of map $00 room (5,6) keeps the continuous map-owned boxes.
+
+## Re-confirmed 2026-08-27
+
+Commit e6827ce keeps TerrainLayout as an explicit diagnostic. room_patterns_tests passed in the full verifier and still proves map-space clipping, conserved areas, and reversed seam validation even though SceneAssets no longer loads the hypothesis.
