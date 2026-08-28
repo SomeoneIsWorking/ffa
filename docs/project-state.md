@@ -207,6 +207,9 @@ supplied deferred damage; `godot/game/player_vitals.gd` preserves the separate p
 HP fields and saturating subtraction. `godot/game/weapon_damage_resolver.gd` resolves the bounded
 physical weapon calculation into a queued damage scalar using explicit AP, defense, element,
 charge, and RNG inputs.
+`godot/game/will_charge.gd` reproduces the `$96` subpoint accumulator, `$40` cap, and attack-time
+consumption; `godot/game/ffa_random.gd` owns the ROM-table byte transition without embedding table
+bytes or guessing the startup seed.
 The asset, NPC, target, game, editor, editor-load, and explicit game-scene checks pass with the real
 validated ROM from the existing disassembly checkout and with the ROM-missing refusal path. The
 Godot project checker runs the topology and damage arithmetic self-tests in addition to the existing
@@ -217,7 +220,8 @@ the validated ROM, then releases the source bytes; a durable generated asset cac
 command is not yet present. The Rabite is one hand-authored target fixture, and the active attack only reports
 its first collision. `rabite_behavior.gd` isolates the evidenced timer/selector/action-table
 boundary, but is not yet composed with a moving actor or session state. Session HP/deferred damage,
-moving/special attack streams, props, room streaming, saves, menus, and `run.sh` integration remain
+moving/special attack streams, explicit player AP/equipment initialization, charge/RNG setup,
+props, room streaming, saves, menus, and `run.sh` integration remain
 missing, so this scene is a migration slice rather than the shipping product.
 
 ### S011 — Import and query the complete corresponding AoM world geometry and collision
