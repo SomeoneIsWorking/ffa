@@ -1,0 +1,133 @@
+class_name FfaNativeNpcActor
+extends RefCounted
+
+const RabiteBehavior = preload("res://godot/game/rabite_behavior.gd")
+const NpcActionDispatcher = preload("res://godot/game/npc_action_dispatcher.gd")
+
+const DIRECTION_EAST: int = NpcActionDispatcher.DIRECTION_EAST
+const DIRECTION_WEST: int = NpcActionDispatcher.DIRECTION_WEST
+const DIRECTION_NORTH: int = NpcActionDispatcher.DIRECTION_NORTH
+const DIRECTION_SOUTH: int = NpcActionDispatcher.DIRECTION_SOUTH
+
+## Native owner for one authored NPC instance.  The target state owns WRAM-shaped HP, damage,
+## and timing fields; this actor owns source position, direction, selected behavior, and the
+## action boundary.  Opaque object-jump actions remain stopped and reported rather than guessed.
+
+var target_state: RefCounted
+var position: Vector3
+var direction: int = NpcActionDispatcher.DIRECTION_SOUTH
+var current_behavior: int = 0
+var current_action: int = -1
+var action_phase: int = 0
+var active: bool = true
+var blocked_on_opaque_action: bool = false
+var last_result: Dictionary = {}
+
+var _floor_query: Callable
+var _random_state: RefCounted
+
+static func create(target: RefCounted, start_position: Vector3, start_direction: int,
+
+		floor_query: Callable, random_state: RefCounted) -> Dictionary:
+	if target == null or not target.has_method("tick_behavior_timer") or \
+		not target.has_method("queue_damage") or not target.has_method("apply_pending_damage"):
+		return _failure("native NPC actor requires a valid target state")
+	if start_direction not in [NpcActionDispatcher.DIRECTION_EAST, NpcActionDispatcher.DIRECTION_WEST,
+		NpcActionDispatcher.DIRECTION_NORTH, NpcActionDispatcher.DIRECTION_SOUTH]:
+		return _failure("native NPC actor direction is not an FFA direction mask")
+	if not floor_query.is_valid():
+		return _failure("native NPC actor requires the authored floor query")
+	if random_state == null or not random_state.has_method("next_byte"):
+		return _failure("native NPC actor requires the native FFA random owner")
+	if not start_position.is_finite():
+		return _failure("native NPC actor position must be finite")
+	var actor := new()
+	actor.target_state = target
+	actor.position = start_position
+	actor.direction = start_direction
+	actor._floor_query = floor_query
+	actor._random_state = random_state
+	return {"ok": true, "actor": actor}
+
+## Run one native NPC logic tick after the target's behavior delay expires. Source coordinates are
+## passed in explicitly because their conversion from the hand-authored world belongs to the world
+## owner, not this actor.
+func tick(npc_source: Vector2i, player_source: Vector2i, player_hp: int,
+		selector_path_ready: bool = true) -> Dictionary:
+	if not active:
+		return {"ok": true, "phase": "inactive"}
+	var delay_before: int = target_state.behavior_delay
+	var timer_result: Dictionary = target_state.tick_behavior_timer()
+	if not timer_result.ok:
+		return _failure("native NPC timer failed: %s" % timer_result.error)
+	last_result = {"ok": true, "timer": timer_result}
+	if timer_result.get("damage_applied", false):
+		last_result["damage_application"] = timer_result
+		if target_state.current_hp == 0:
+			active = false
+			return _finish("dead")
+	if delay_before != 1:
+		last_result["phase"] = "waiting"
+		return last_result
+	if blocked_on_opaque_action:
+		last_result["phase"] = "opaque_action_boundary"
+		return last_result
+
+	if current_behavior != 0:
+		return _dispatch_current_action()
+	var random_result: Dictionary = _random_state.next_byte()
+	if not random_result.ok:
+		return _failure("native NPC behavior random failed: %s" % random_result.error)
+	var behavior_result := RabiteBehavior.tick({
+		"delay_ticks": 1,
+		"movement_speed": target_state.movement_speed,
+		"current_behavior": 0,
+		"random_byte": int(random_result.value),
+		"selector_path_ready": selector_path_ready,
+		"npc_x": npc_source.x,
+		"npc_y": npc_source.y,
+		"player_x": player_source.x,
+		"player_y": player_source.y,
+		"player_hp": player_hp,
+		"npc_hp": target_state.current_hp,
+	})
+	if not behavior_result.ok:
+		return _failure("native NPC behavior selection failed: %s" % behavior_result.error)
+	last_result["behavior"] = behavior_result
+	if behavior_result.phase != "behavior_candidate":
+		last_result["phase"] = behavior_result.phase
+		return last_result
+	current_behavior = int(behavior_result.behavior_index)
+	current_action = int(behavior_result.candidate_action)
+	action_phase = 0
+	return _dispatch_current_action()
+
+func _dispatch_current_action() -> Dictionary:
+	var action_result: Dictionary = NpcActionDispatcher.dispatch(current_action, direction, action_phase,
+		position, _floor_query)
+	last_result["action"] = action_result
+	if not action_result.ok:
+		blocked_on_opaque_action = true
+		last_result["phase"] = "opaque_action_boundary"
+		last_result["opaque_action"] = current_action
+		return last_result
+	position = action_result.position
+	direction = int(action_result.direction)
+	if action_result.get("movement_speed", null) != null:
+		target_state.set_movement_speed(int(action_result.movement_speed))
+	if action_result.complete:
+		current_behavior = 0
+		current_action = -1
+		action_phase = 0
+	else:
+		action_phase = int(action_result.action_result)
+	last_result["phase"] = "action"
+	return last_result
+
+func _finish(phase: String) -> Dictionary:
+	last_result["ok"] = true
+	last_result["phase"] = phase
+	return last_result
+
+static func _failure(message: String) -> Dictionary:
+	return {"ok": false, "error": message}

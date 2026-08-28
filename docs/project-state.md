@@ -142,13 +142,10 @@ decoded room art; it does not open the AoM cache or archive. A base-ROM-only run
 DX patch absent started at a hand-authored lower-east support in map `$00` room `(7,5)`, rendered
 its elevated neighborhood, and projected the player's source coordinate onto the authored support.
 
-Gap: the default shipping loop still advances the embedded FFA guest because the interactive native
-slice only implements directional movement. The new `game/native_attack` and `game/native_combat`
-seams resolve evidenced attack input, eligibility, and first-hit ordering, but they are not yet
-wired into the session. Damage, items, actors, progression, room events, pause/menu state, and saves
-do not exist. FFA's evidenced occasional zero/catch-up logic
-ticks are not yet represented by the native scheduler. Issue 89 records why live guest state is not
-used as a bridge.
+Gap: the native Godot scene is now the default shipping loop, but the C++/SameBoy guest remains the
+development oracle. Native items, progression, room events, pause/menu state, and saves do not yet
+exist, and FFA's evidenced occasional zero/catch-up logic ticks are not represented by the native
+scheduler. Issue 89 records why live guest state is not used as a bridge.
 
 ### S013 — Use a hand-authored reference colour grade in the native renderer
 
@@ -238,10 +235,12 @@ collision after that native death transition and enters a native defeated presen
 player contact damage saturates player HP at zero. `rabite_behavior.gd` isolates the
 evidenced selector/action-table boundary, while `npc_action_dispatcher.gd` ports the directly
 evidenced turn, reverse, step, speed, face, and walk-in-place entries without guessing the opaque
-object-jump wrappers. Neither owner is yet composed with a moving actor or session state.
-Moving/special attack streams, full actor composition, props, room streaming, saves, menus,
-and complete actor composition remain missing, so this scene is the native product start but not yet
-the complete game.
+object-jump wrappers. `native_npc_actor.gd` now composes the corrected behavior delay, authored
+source-pixel selector inputs, shared native RNG, target runtime state, and direct actions; an opaque
+action remains an explicit paused boundary in the live HUD. Moving/special attack streams, the
+remaining object-jump subsystem, additional actors, props, room streaming, saves, menus, and
+complete actor behavior remain missing, so this scene is the native product start but not yet the
+complete game.
 
 ### S011 — Import and query the complete corresponding AoM world geometry and collision
 

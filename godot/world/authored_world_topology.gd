@@ -64,6 +64,23 @@ func authored_spawn() -> Variant:
 	return spawn_position
 
 
+## Convert an aligned authored map position into the unsigned source pixels consumed by the FFA
+## NPC selector. Room dimensions are part of the hand-authored map contract: ten source cells by
+## eight source cells, with sixteen shared voxels per cell.
+func source_pixel_position(source_position: Vector3) -> Variant:
+	if not source_position.is_finite() or source_position.x < 0.0 or source_position.z < 0.0:
+		return null
+	var room := Vector2i(floori(source_position.x / float(ROOM_WIDTH)),
+		floori(source_position.z / float(ROOM_HEIGHT)))
+	var local_x := (source_position.x - float(room.x * ROOM_WIDTH)) * float(VOXELS_PER_CELL)
+	var local_z := (source_position.z - float(room.y * ROOM_HEIGHT)) * float(VOXELS_PER_CELL)
+	var pixel_x := roundi(local_x)
+	var pixel_y := roundi(local_z)
+	if pixel_x < 0 or pixel_x > 0xFF or pixel_y < 0 or pixel_y > 0xFF:
+		return null
+	return Vector2i(pixel_x, pixel_y)
+
+
 func supports_touching_room(room: Vector2i) -> Array[Dictionary]:
 	var result: Array[Dictionary] = []
 	for candidate in _supports:

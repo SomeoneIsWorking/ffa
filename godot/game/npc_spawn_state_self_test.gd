@@ -23,10 +23,10 @@ func _init() -> void:
 	_check(result.ok, "spawn state accepts complete native NPC inputs")
 	if result.ok:
 		var state: RefCounted = result.state
-		_check(state.damage_timer == ((201 & 7) + 1), "spawn timer uses the first FFA random roll")
+		_check(state.behavior_delay == ((201 & 7) + 1), "spawn behavior delay uses the first FFA random roll")
 		_check(state.current_hp == ((1 * (256 - (202 >> 4)) * 4) >> 8),
 			"spawn HP uses the second roll's fixed-point FFA calculation")
-		_check(state.random_timer_byte == 201 and state.random_hp_byte == 202,
+		_check(state.random_delay_byte == 201 and state.random_hp_byte == 202,
 			"spawn consumes exactly two random bytes in order")
 	var zero_random := RandomState.new(table, 0, 0)
 	var zero_roll := Spawn.create(0x11, npc_data, stats, zero_random)

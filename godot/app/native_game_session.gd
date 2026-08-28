@@ -12,6 +12,7 @@ const NpcSpawnState = preload("res://godot/game/npc_spawn_state.gd")
 const TargetState = preload("res://godot/game/target_state.gd")
 const PlayerVitals = preload("res://godot/game/player_vitals.gd")
 const EnemyContactDamage = preload("res://godot/game/enemy_contact_damage.gd")
+const NativeNpcActor = preload("res://godot/game/native_npc_actor.gd")
 const WillCharge = preload("res://godot/game/will_charge.gd")
 const RandomState = preload("res://godot/game/ffa_random.gd")
 const PlayerCombatInputs = preload("res://godot/game/ffa_player_combat_inputs.gd")
@@ -41,6 +42,7 @@ var _will_charge: RefCounted
 var _random_state: RefCounted
 var _weapon_inputs: Dictionary = {}
 var _target_state: RefCounted
+var _npc_actor: RefCounted
 var _active_attack: RefCounted
 var _targets: Array[Dictionary] = []
 var _last_hit_target: int = -1
@@ -116,7 +118,7 @@ func _ready() -> void:
 		set_process(false)
 		return
 	var spawned: RefCounted = spawn.state
-	var target := TargetState.from_native_values(0, 7, spawned.current_hp, spawned.damage_timer,
+	var target := TargetState.from_native_values(0, 7, spawned.current_hp, spawned.behavior_delay,
 		spawned.movement_speed, 0,
 		int(_rabite_stats.source.cpu_address), int(_rabite_definition.source.cpu_address),
 		_rabite_stats.record_bytes)
@@ -157,10 +159,20 @@ func _ready() -> void:
 		set_process(false)
 		return
 	_player = PlayerState.new(authored_spawn)
+	_floor_query = Callable(world, "floor_for_step")
+	var npc_position: Vector3 = authored_spawn + Vector3(-0.875, 0.0, -0.5625)
+	var actor_result := NativeNpcActor.create(_target_state, npc_position, NativeNpcActor.DIRECTION_SOUTH,
+		_floor_query, _random_state)
+	if not actor_result.ok:
+		_rom_error = "native Rabite actor failed: %s" % actor_result.error
+		status_label.text = _rom_error
+		set_process(false)
+		return
+	_npc_actor = actor_result.actor
 	_targets = [{
 		"object_id": 7,
 		"collision_flags": spawned.collision_flags,
-		"position": authored_spawn + Vector3(-0.875, 0.0, -0.5625),
+		"position": _npc_actor.position,
 		"current_hp": _target_state.current_hp,
 		"pending_damage": _target_state.pending_damage,
 		"physical_defense": int(_rabite_stats.physical_defense),
@@ -171,7 +183,6 @@ func _ready() -> void:
 		"active": true,
 	}]
 	_driver = FixedStepDriver.new()
-	_floor_query = Callable(world, "floor_for_step")
 	_update_presentation()
 
 func _process(delta: float) -> void:
@@ -187,14 +198,9 @@ func _fixed_tick(injected_held_buttons: int = -1) -> void:
 	if _player_damage_timer > 0:
 		_player_damage_timer -= 1
 	_will_charge.tick(int(_player_stats.will))
-	_last_damage_application = _target_state.tick_behavior_timer()
-	if _last_damage_application.get("damage_applied", false):
-		_targets[0]["current_hp"] = _target_state.current_hp
-		_targets[0]["pending_damage"] = _target_state.pending_damage
-		if _last_damage_application.get("killed", false):
-			_targets[0]["active"] = false
-			rabite_marker.visible = bool(_targets[0]["active"])
 	var dispatch_requested: bool = _player.tick(held, _floor_query, _active_attack != null and _active_attack.active)
+	_tick_npc_actor()
+	_sync_target_state()
 	_try_enemy_contact_damage()
 	if dispatch_requested:
 		_start_sword_attack()
@@ -203,6 +209,34 @@ func _fixed_tick(injected_held_buttons: int = -1) -> void:
 		_resolve_active_attack_hit()
 		if not _active_attack.active:
 			_player.finish_attack_dispatch(false)
+	_sync_target_state()
+
+func _tick_npc_actor() -> void:
+	var npc_source: Variant = world.source_pixel_position(_npc_actor.position)
+	var player_source: Variant = world.source_pixel_position(_player.position)
+	if not npc_source is Vector2i or not player_source is Vector2i:
+		_rom_error = "native NPC source coordinate conversion failed"
+		status_label.text = _rom_error
+		set_process(false)
+		return
+	var result: Dictionary = _npc_actor.tick(npc_source, player_source, _player_vitals.current_hp,
+		world.floor_for_step(_npc_actor.position, _npc_actor.position) != null)
+	if not result.ok:
+		_rom_error = "native NPC actor failed: %s" % result.error
+		status_label.text = _rom_error
+		set_process(false)
+		return
+	_last_damage_application = result.get("damage_application", {})
+
+func _sync_target_state() -> void:
+	if _npc_actor == null or _targets.is_empty():
+		return
+	_targets[0]["position"] = _npc_actor.position
+	_targets[0]["current_hp"] = _target_state.current_hp
+	_targets[0]["pending_damage"] = _target_state.pending_damage
+	_targets[0]["active"] = _npc_actor.active
+	if not _npc_actor.active:
+		rabite_marker.visible = false
 
 func _start_sword_attack() -> void:
 	_last_hit_target = -1
@@ -308,11 +342,14 @@ func _update_presentation() -> void:
 	if not _last_player_damage.is_empty():
 		combat_status += "\nTouched for %d (timer %d)" % [
 			int(_last_player_damage.damage), _player_damage_timer]
+	if _npc_actor != null and _npc_actor.blocked_on_opaque_action:
+		combat_status += "\nNPC action $%02X needs object-jump port" % _npc_actor.current_action
 	status_label.text = "FFA native\nHP: %d/%d · DP: %d · AP: %d · Will: %d\nroom-space: %.3f, %.3f, %.3f\nticks: %d\nArrow keys move · Z/X attack%s" % [
 		_player_vitals.current_hp, _player_vitals.max_hp, _player_defense, _weapon_inputs.attack_power,
 		_will_charge.charge,
 		_player.position.x, _player.position.y, _player.position.z, _player.tick_count, combat_status]
-	rabite_marker.position = _project_for_presentation(_targets[0].position) + Vector3(0.0, 0.55, 0.0)
+	if _npc_actor != null:
+		rabite_marker.position = _project_for_presentation(_npc_actor.position) + Vector3(0.0, 0.55, 0.0)
 
 
 func _project_for_presentation(source_position: Vector3) -> Vector3:

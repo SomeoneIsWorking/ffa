@@ -30,8 +30,11 @@ func _run_real_session() -> void:
 	_check(session._rabite_stats.ok and session._rabite_stats.stat_index == 0x11 and
 		session._targets[0].physical_defense == 1, "session installs the FFA Rabite stat inputs")
 	_check(session._target_state != null and session._target_state.current_hp == 3 and
-		session._target_state.damage_timer >= 1 and session._target_state.damage_timer <= 8,
-		"session installs the randomized native Rabite spawn state")
+		session._target_state.behavior_delay >= 1 and session._target_state.behavior_delay <= 8 and
+		session._target_state.damage_timer == 0,
+		"session installs the randomized behavior delay with a separate zero damage timer")
+	_check(session._npc_actor != null and session._npc_actor.target_state == session._target_state,
+		"session composes the target state through the native Rabite actor owner")
 	_check(session._player != null and session._player.position == Vector3(77.0, 3.0, 44.5),
 		"session starts from the hand-authored native spawn")
 	_check(session._active_attack == null, "session begins without an active attack")

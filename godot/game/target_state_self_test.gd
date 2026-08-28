@@ -21,6 +21,8 @@ func _test_constants() -> void:
 	_check(TargetState.RUNTIME_CURRENT_HP_OFFSET == 0x0C and
 		TargetState.RUNTIME_PENDING_DAMAGE_OFFSET == 0x0E,
 		"HP and deferred damage retain their WRAM offsets")
+	_check(TargetState.RUNTIME_DELAY_OFFSET == 0x01 and TargetState.RUNTIME_DAMAGE_TIMER_OFFSET == 0x08,
+		"behavior delay and damage/knockback timer retain separate WRAM offsets")
 
 func _test_decode_and_mutation() -> void:
 	var slot := 3
@@ -29,6 +31,7 @@ func _test_decode_and_mutation() -> void:
 		TargetState.NPC_RUNTIME_RECORD_SIZE)
 	var address := TargetState.NPC_RUNTIME_BASE + slot * TargetState.NPC_RUNTIME_RECORD_SIZE
 	wram[address + TargetState.RUNTIME_OBJECT_ID_OFFSET] = 0x0B
+	wram[address + TargetState.RUNTIME_DELAY_OFFSET] = 0x02
 	wram[address + TargetState.RUNTIME_DAMAGE_TIMER_OFFSET] = 0x3C
 	wram[address + TargetState.RUNTIME_SPEED_OFFSET] = 0x07
 	wram[address + TargetState.RUNTIME_STATUS_FLAGS_OFFSET] = 0xC0
@@ -56,7 +59,8 @@ func _test_decode_and_mutation() -> void:
 	_check(target.runtime_slot == slot and target.runtime_address == address,
 		"runtime slot resolves with the exact WRAM stride")
 	_check(target.object_id == 0x0B and target.current_hp == 0x1234 and
-		target.pending_damage == 0x0056 and target.damage_timer == 0x3C and target.movement_speed == 0x07 and
+		target.pending_damage == 0x0056 and target.damage_timer == 0x3C and target.behavior_delay == 0x02 and
+		target.movement_speed == 0x07 and
 		target.status_flags == 0xC0 and target.is_muted and target.is_sleeping,
 		"runtime fields remain separate and little-endian")
 	_check(target.physical_defense == 0x2A and target.magical_defense == 0x39,
@@ -75,6 +79,11 @@ func _test_decode_and_mutation() -> void:
 		"pending damage accepts an unsigned 16-bit runtime update")
 	_check(target.set_damage_timer(0x20) and target.damage_timer == 0x20,
 		"damage timer accepts an unsigned 8-bit runtime update")
+	_check(target.set_behavior_delay(0x20) and target.behavior_delay == 0x20,
+		"behavior delay accepts an unsigned 8-bit runtime update")
+	_check(target.set_movement_speed(0x04) and target.movement_speed == 0x04,
+		"movement speed accepts an unsigned 8-bit runtime update")
+	_check(target.set_movement_speed(0x07), "movement speed fixture restores the decoded value")
 	_check(not target.set_current_hp(-1) and target.validation_error != "" and
 		target.current_hp == 0x4321, "invalid HP is rejected without corrupting state")
 	_check(not target.set_pending_damage(0x10000) and target.pending_damage == 0x0042,
@@ -89,12 +98,12 @@ func _test_decode_and_mutation() -> void:
 	var empty_application: Dictionary = target.apply_pending_damage()
 	_check(empty_application.ok and empty_application.applied == 0 and not empty_application.killed,
 		"an empty deferred-damage field is a no-op")
-	_check(target.set_current_hp(5) and target.set_damage_timer(1) and target.queue_damage(8) and
+	_check(target.set_current_hp(5) and target.set_behavior_delay(1) and target.queue_damage(8) and
 		target.pending_damage == 0x8008,
 		"queue_damage installs the FFA pending-damage marker")
 	var timer_application: Dictionary = target.tick_behavior_timer()
 	_check(timer_application.ok and timer_application.damage_applied and timer_application.applied == 8 and
-		target.current_hp == 0 and target.pending_damage == 0 and timer_application.damage_timer == 7,
+		target.current_hp == 0 and target.pending_damage == 0 and timer_application.behavior_delay == 7,
 		"behavior timer applies and clears marked damage")
 
 func _test_invalid_inputs() -> void:
@@ -125,7 +134,7 @@ func _test_invalid_inputs() -> void:
 	var uninitialized: RefCounted = TargetState.new()
 	_check(not uninitialized.is_valid and uninitialized.validation_error != "",
 		"an uninitialized target cannot masquerade as valid state")
-	_check(not uninitialized.set_damage_timer(1), "invalid state mutation fails explicitly")
+	_check(not uninitialized.set_behavior_delay(1), "invalid state mutation fails explicitly")
 	var invalid_application: Dictionary = uninitialized.apply_pending_damage()
 	_check(not invalid_application.ok and "invalid" in invalid_application.error,
 		"invalid target state cannot apply deferred damage")
