@@ -11,6 +11,11 @@ const ACTION_STEP_BACKWARD: int = 0x05
 const ACTION_TURN_RIGHT: int = 0x06
 const ACTION_TURN_LEFT: int = 0x07
 const ACTION_REVERSE: int = 0x08
+const ACTION_TURN_CLOCKWISE: int = 0x09
+const ACTION_FACE_PLAYER_X: int = 0x0A
+const ACTION_FACE_PLAYER_Y: int = 0x0B
+const ACTION_FACE_AWAY_X: int = 0x0C
+const ACTION_FACE_AWAY_Y: int = 0x0D
 const ACTION_WALK_SPEED_4: int = 0x0E
 const ACTION_WALK_SPEED_DEFAULT: int = 0x0F
 const ACTION_WALK_IN_PLACE_FIRST: int = 0x10
@@ -27,8 +32,8 @@ const DIRECTION_SOUTH: int = 0x08
 const ACTION_PHASE_BLOCKED: int = 0x02
 
 static func dispatch(action_code: Variant, direction: Variant, action_phase: Variant,
-		position: Variant, floor_query: Callable) -> Dictionary:
-	var invalid := _validate_inputs(action_code, direction, action_phase, position, floor_query)
+		position: Variant, floor_query: Callable, context: Dictionary = {}) -> Dictionary:
+	var invalid := _validate_inputs(action_code, direction, action_phase, position, floor_query, context)
 	if not invalid.is_empty():
 		return _failure(invalid)
 	var action := int(action_code)
@@ -44,6 +49,16 @@ static func dispatch(action_code: Variant, direction: Variant, action_phase: Var
 		return _complete(_rotate_left(facing), position)
 	if action == ACTION_REVERSE:
 		return _complete(_reverse(facing), position)
+	if action == ACTION_TURN_CLOCKWISE:
+		return _turn_clockwise(facing, phase, position)
+	if action == ACTION_FACE_PLAYER_X:
+		return _face_player_axis(position, facing, context, true, false)
+	if action == ACTION_FACE_PLAYER_Y:
+		return _face_player_axis(position, facing, context, false, false)
+	if action == ACTION_FACE_AWAY_X:
+		return _face_player_axis(position, facing, context, true, true)
+	if action == ACTION_FACE_AWAY_Y:
+		return _face_player_axis(position, facing, context, false, true)
 	if action == ACTION_WALK_SPEED_4:
 		return _speed(4, facing, position)
 	if action == ACTION_WALK_SPEED_DEFAULT:
@@ -84,6 +99,25 @@ static func _speed(speed: int, direction: int, position: Vector3) -> Dictionary:
 static func _walk_in_place(action: int, direction: int, position: Vector3) -> Dictionary:
 	return {"ok": true, "action_result": 1, "complete": false, "direction": direction,
 		"position": position, "movement": "walk_in_place", "duration_ticks": (action - 0x0F) * 0x1E}
+
+static func _turn_clockwise(direction: int, phase: int, position: Vector3) -> Dictionary:
+	var next_phase := 0x0B if phase == 0 else phase - 1
+	return {"ok": true, "action_result": next_phase, "complete": next_phase == 0,
+		"direction": _rotate_right(direction), "position": position, "movement": "turn_clockwise"}
+
+static func _face_player_axis(position: Vector3, direction: int, context: Dictionary,
+		horizontal: bool, away: bool) -> Dictionary:
+	var actor_source: Variant = context.get("actor_source", null)
+	var player_source: Variant = context.get("player_source", null)
+	if not actor_source is Vector2i or not player_source is Vector2i:
+		return _failure("player-facing action requires authored actor/player source coordinates")
+	var positive: bool = player_source.x > actor_source.x if horizontal else player_source.y > actor_source.y
+	if away:
+		positive = not positive
+	var chosen := DIRECTION_EAST if positive else DIRECTION_WEST
+	if not horizontal:
+		chosen = DIRECTION_SOUTH if positive else DIRECTION_NORTH
+	return _complete(chosen, position)
 
 static func _complete(direction: int, position: Vector3) -> Dictionary:
 	return {"ok": true, "action_result": 0, "complete": true, "direction": direction,
@@ -132,7 +166,7 @@ static func _reverse(direction: int) -> int:
 	return DIRECTION_NORTH
 
 static func _validate_inputs(action_code: Variant, direction: Variant, action_phase: Variant,
-		position: Variant, floor_query: Callable) -> String:
+		position: Variant, floor_query: Callable, context: Dictionary) -> String:
 	for value in [action_code, direction, action_phase]:
 		if not value is int:
 			return "NPC action code, direction, and phase must be integers"
@@ -140,8 +174,8 @@ static func _validate_inputs(action_code: Variant, direction: Variant, action_ph
 		return "NPC action code must be an unsigned byte"
 	if int(direction) not in [DIRECTION_EAST, DIRECTION_WEST, DIRECTION_NORTH, DIRECTION_SOUTH]:
 		return "NPC direction must be one of the FFA direction masks"
-	if int(action_phase) < 0 or int(action_phase) > ACTION_PHASE_BLOCKED:
-		return "NPC action phase must be 0, 1, or 2"
+	if int(action_phase) < 0 or int(action_phase) > 0xFF:
+		return "NPC action phase must be an unsigned byte"
 	if not position is Vector3:
 		return "NPC action position must be a Vector3"
 	if not floor_query.is_valid():

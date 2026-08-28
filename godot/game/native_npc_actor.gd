@@ -27,6 +27,8 @@ var last_result: Dictionary = {}
 
 var _floor_query: Callable
 var _random_state: RefCounted
+var _npc_source: Vector2i = Vector2i.ZERO
+var _player_source: Vector2i = Vector2i.ZERO
 
 static func create(target: RefCounted, start_position: Vector3, start_direction: int,
 
@@ -58,6 +60,8 @@ func tick(npc_source: Vector2i, player_source: Vector2i, player_hp: int,
 		selector_path_ready: bool = true) -> Dictionary:
 	if not active:
 		return {"ok": true, "phase": "inactive"}
+	_npc_source = npc_source
+	_player_source = player_source
 	var delay_before: int = target_state.behavior_delay
 	var timer_result: Dictionary = target_state.tick_behavior_timer()
 	if not timer_result.ok:
@@ -113,7 +117,7 @@ func _dispatch_current_action() -> Dictionary:
 		action_result = NpcObjectJump.dispatch(current_action, action_phase, direction, position, _floor_query)
 	else:
 		action_result = NpcActionDispatcher.dispatch(current_action, direction, action_phase,
-			position, _floor_query)
+			position, _floor_query, {"actor_source": _npc_source, "player_source": _player_source})
 	last_result["action"] = action_result
 	if not action_result.ok:
 		blocked_on_opaque_action = true

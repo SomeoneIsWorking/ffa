@@ -60,10 +60,9 @@ func _test_object_jump_actor() -> void:
 	_check(complete_result.ok and complete_result.complete and complete_result.action_result == 0,
 		"objectJumpHandler consumes its base profile terminal $80 marker")
 	for action in range(ObjectJump.OBJECT_JUMP_FIRST, ObjectJump.OBJECT_JUMP_LAST + 1):
-		var profile_result := ObjectJump.dispatch(action, 0, Dispatcher.DIRECTION_EAST, Vector3.ZERO,
-			Callable(self, "_floor_query"))
-		_check(profile_result.ok and profile_result.movement == "object_jump",
-			"object-jump profile $%02x is wired to the common FFA wrapper" % action)
+		_check_object_jump_action(action)
+	for action in range(ObjectJump.CALL_ACTION_FIRST, ObjectJump.CALL_ACTION_LAST + 1):
+		_check_object_jump_action(action)
 	for action in range(ObjectJumpHandler.HANDLER_FIRST, ObjectJumpHandler.HANDLER_LAST + 1):
 		var handler_profile_result := ObjectJumpHandler.dispatch(action, 0, Dispatcher.DIRECTION_EAST,
 			Vector3.ZERO, Callable(self, "_floor_query"))
@@ -75,7 +74,16 @@ func _test_object_jump_actor() -> void:
 		is_equal_approx(handler_result.position.z, -3.0 / 16.0),
 		"objectJumpHandler applies its secondary arc profile after orientation")
 
+func _check_object_jump_action(action: int) -> void:
+	var profile_result := ObjectJump.dispatch(action, 0, Dispatcher.DIRECTION_EAST, Vector3.ZERO,
+		Callable(self, "_floor_query"))
+	_check(profile_result.ok and profile_result.movement == "object_jump",
+		"object-jump profile $%02x is wired to the common FFA wrapper" % action)
+
 func _test_unported_action_boundary() -> void:
+	var wrapper_gap := ObjectJump.dispatch(0x40, 0, Dispatcher.DIRECTION_EAST, Vector3.ZERO,
+		Callable(self, "_floor_query"))
+	_check(not wrapper_gap.ok, "native object-jump owner keeps no-op action gap $40-$43 explicit")
 	var target := _target(1, 6, 50)
 	var random := RandomState.new(PackedByteArray([0]), 0, 0)
 	var actor_result := Actor.create(target, Vector3.ZERO, Dispatcher.DIRECTION_EAST,

@@ -28,6 +28,29 @@ func _test_turns_and_faces(floor_query: Callable) -> void:
 	var face := Dispatcher.dispatch(0x1F, Dispatcher.DIRECTION_EAST, 0, Vector3.ZERO, floor_query)
 	_check(face.ok and face.direction == Dispatcher.DIRECTION_SOUTH and face.complete,
 		"direct face actions preserve the native action boundary")
+	var clockwise := Dispatcher.dispatch(0x09, Dispatcher.DIRECTION_EAST, 0, Vector3.ZERO, floor_query)
+	_check(clockwise.ok and clockwise.direction == Dispatcher.DIRECTION_SOUTH and
+		clockwise.action_result == 0x0B and not clockwise.complete,
+		"action $09 begins the FFA twelve-phase clockwise turn")
+	var clockwise_last := Dispatcher.dispatch(0x09, Dispatcher.DIRECTION_SOUTH, 1, Vector3.ZERO,
+		floor_query)
+	_check(clockwise_last.ok and clockwise_last.direction == Dispatcher.DIRECTION_WEST and
+		clockwise_last.action_result == 0 and clockwise_last.complete,
+		"action $09 completes its clockwise turn at the FFA terminal phase")
+	var context := {"actor_source": Vector2i(100, 100), "player_source": Vector2i(110, 90)}
+	var face_x := Dispatcher.dispatch(0x0A, Dispatcher.DIRECTION_SOUTH, 0, Vector3.ZERO,
+		floor_query, context)
+	var face_y := Dispatcher.dispatch(0x0B, Dispatcher.DIRECTION_EAST, 0, Vector3.ZERO,
+		floor_query, context)
+	var away_x := Dispatcher.dispatch(0x0C, Dispatcher.DIRECTION_SOUTH, 0, Vector3.ZERO,
+		floor_query, context)
+	var away_y := Dispatcher.dispatch(0x0D, Dispatcher.DIRECTION_EAST, 0, Vector3.ZERO,
+		floor_query, context)
+	_check(face_x.ok and face_x.direction == Dispatcher.DIRECTION_EAST and face_y.ok and
+		face_y.direction == Dispatcher.DIRECTION_NORTH and away_x.ok and
+		away_x.direction == Dispatcher.DIRECTION_WEST and away_y.ok and
+		away_y.direction == Dispatcher.DIRECTION_SOUTH,
+		"actions $0a-$0d face toward or away from the player on the requested axis")
 
 func _test_steps_and_results(floor_query: Callable) -> void:
 	var forward := Dispatcher.dispatch(0x04, Dispatcher.DIRECTION_EAST, 0, Vector3.ZERO, floor_query)
