@@ -236,11 +236,11 @@ player contact damage saturates player HP at zero. `rabite_behavior.gd` isolates
 evidenced selector/action-table boundary, while `npc_action_dispatcher.gd` ports the directly
 evidenced turn, reverse, step, speed, face, and walk-in-place entries. `native_npc_actor.gd` now
 composes the corrected behavior delay, authored source-pixel selector inputs, shared native RNG,
-target runtime state, direct actions, and all sixteen `call_01_7647` object-jump profiles from
-`godot/game/npc_object_jump.gd`; the separate `objectJumpHandler` path remains an explicit paused
-boundary in the live HUD. Moving/special attack streams, additional actors, props, room streaming,
-saves, menus, and complete actor behavior remain missing, so this scene is the native product
-start but not yet the complete game.
+target runtime state, direct actions, the `$44-$5f` `call_03_5535 → call_01_7647` wrapper family from
+`godot/game/npc_object_jump.gd`, and the `$64-$7f` `objectJumpHandler` family from
+`godot/game/npc_object_jump_handler.gd` (including Rabite `$6c-$7b`). Moving/special attack streams, additional actors, props,
+room streaming, saves, menus, and complete actor behavior remain missing, so this scene is the
+native product start but not yet the complete game.
 
 ### S011 — Import and query the complete corresponding AoM world geometry and collision
 

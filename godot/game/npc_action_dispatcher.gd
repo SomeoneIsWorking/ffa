@@ -3,9 +3,9 @@ extends RefCounted
 
 const VoxelScale = preload("res://godot/game/voxel_scale.gd")
 
-## Directly ported entries from npcActionJumptable at bank03:$4c55.  The action wrappers in the
-## $6c-$7b range call the object-jump subsystem at bank01:$7647 and remain an explicit boundary;
-## silently treating them as ordinary movement would change Rabite behavior.
+## Directly ported entries from npcActionJumptable at bank03:$4c55. The $44-$5f wrappers call
+## the separately-owned call_01_7647 profile subsystem, and the $64-$7f wrappers call
+## objectJumpHandler; this dispatcher owns only the direct action functions and refuses them.
 const ACTION_STEP_FORWARD: int = 0x04
 const ACTION_STEP_BACKWARD: int = 0x05
 const ACTION_TURN_RIGHT: int = 0x06

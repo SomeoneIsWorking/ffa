@@ -5,6 +5,7 @@ const TargetState = preload("res://godot/game/target_state.gd")
 const RandomState = preload("res://godot/game/ffa_random.gd")
 const Dispatcher = preload("res://godot/game/npc_action_dispatcher.gd")
 const ObjectJump = preload("res://godot/game/npc_object_jump.gd")
+const ObjectJumpHandler = preload("res://godot/game/npc_object_jump_handler.gd")
 
 var _checks := 0
 var _failures := 0
@@ -49,19 +50,30 @@ func _test_object_jump_actor() -> void:
 	var actor: RefCounted = actor_result.actor
 	var tick_result: Dictionary = actor.tick(Vector2i(0, 0), Vector2i(40, 40), 50)
 	_check(tick_result.ok and tick_result.phase == "action" and actor.current_action == 0x6C,
-		"native actor selects and begins FFA action $6c through the object-jump owner")
-	_check(is_equal_approx(actor.position.z, 2.0 / 16.0) and actor.action_phase == 1 and
-		tick_result.action.movement == "object_jump",
-		"object-jump profile applies its first signed Y/X delta on the shared voxel lattice")
-	var complete_result := ObjectJump.dispatch(0x6C, 14, Dispatcher.DIRECTION_EAST, actor.position,
+		"native actor selects and begins FFA action $6c through objectJumpHandler")
+	_check(is_equal_approx(actor.position.x, 1.0 / 16.0) and
+		is_equal_approx(actor.position.z, -4.0 / 16.0) and actor.action_phase == 1 and
+		tick_result.action.movement == "object_jump_handler",
+		"objectJumpHandler applies the Rabite arc on the shared voxel lattice")
+	var complete_result := ObjectJumpHandler.dispatch(0x6C, 24, Dispatcher.DIRECTION_EAST, actor.position,
 		Callable(self, "_floor_query"))
 	_check(complete_result.ok and complete_result.complete and complete_result.action_result == 0,
-		"object-jump profile consumes its terminal $80 marker")
+		"objectJumpHandler consumes its base profile terminal $80 marker")
 	for action in range(ObjectJump.OBJECT_JUMP_FIRST, ObjectJump.OBJECT_JUMP_LAST + 1):
 		var profile_result := ObjectJump.dispatch(action, 0, Dispatcher.DIRECTION_EAST, Vector3.ZERO,
 			Callable(self, "_floor_query"))
 		_check(profile_result.ok and profile_result.movement == "object_jump",
 			"object-jump profile $%02x is wired to the common FFA wrapper" % action)
+	for action in range(ObjectJumpHandler.HANDLER_FIRST, ObjectJumpHandler.HANDLER_LAST + 1):
+		var handler_profile_result := ObjectJumpHandler.dispatch(action, 0, Dispatcher.DIRECTION_EAST,
+			Vector3.ZERO, Callable(self, "_floor_query"))
+		_check(handler_profile_result.ok and handler_profile_result.movement == "object_jump_handler",
+			"objectJumpHandler action $%02x selects its base and secondary profiles" % action)
+	var handler_result := ObjectJumpHandler.dispatch(0x64, 0, Dispatcher.DIRECTION_EAST, Vector3.ZERO,
+		Callable(self, "_floor_query"))
+	_check(handler_result.ok and handler_result.movement == "object_jump_handler" and
+		is_equal_approx(handler_result.position.z, -3.0 / 16.0),
+		"objectJumpHandler applies its secondary arc profile after orientation")
 
 func _test_unported_action_boundary() -> void:
 	var target := _target(1, 6, 50)
@@ -73,11 +85,11 @@ func _test_unported_action_boundary() -> void:
 		return
 	var actor: RefCounted = actor_result.actor
 	actor.current_behavior = 1
-	actor.current_action = 0x7C
+	actor.current_action = 0x80
 	var tick_result: Dictionary = actor.tick(Vector2i(0, 0), Vector2i(40, 40), 50)
 	_check(tick_result.ok and tick_result.phase == "opaque_action_boundary" and
-		actor.blocked_on_opaque_action and actor.current_action == 0x7C,
-		"native actor keeps the separate object-jump-handler boundary explicit")
+		actor.blocked_on_opaque_action and actor.current_action == 0x80,
+		"native actor keeps unsupported NPC action behavior explicit")
 	_check(actor.position == Vector3.ZERO, "unported NPC action leaves the actor position unchanged")
 
 func _target(delay: int, speed: int, hp: int) -> RefCounted:

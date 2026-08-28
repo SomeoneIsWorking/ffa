@@ -4,6 +4,7 @@ extends RefCounted
 const RabiteBehavior = preload("res://godot/game/rabite_behavior.gd")
 const NpcActionDispatcher = preload("res://godot/game/npc_action_dispatcher.gd")
 const NpcObjectJump = preload("res://godot/game/npc_object_jump.gd")
+const NpcObjectJumpHandler = preload("res://godot/game/npc_object_jump_handler.gd")
 
 const DIRECTION_EAST: int = NpcActionDispatcher.DIRECTION_EAST
 const DIRECTION_WEST: int = NpcActionDispatcher.DIRECTION_WEST
@@ -12,7 +13,7 @@ const DIRECTION_SOUTH: int = NpcActionDispatcher.DIRECTION_SOUTH
 
 ## Native owner for one authored NPC instance.  The target state owns WRAM-shaped HP, damage,
 ## and timing fields; this actor owns source position, direction, selected behavior, and the
-## action boundary.  Opaque object-jump actions remain stopped and reported rather than guessed.
+## action state.  Unsupported action paths remain stopped and reported rather than guessed.
 
 var target_state: RefCounted
 var position: Vector3
@@ -105,7 +106,10 @@ func tick(npc_source: Vector2i, player_source: Vector2i, player_hp: int,
 
 func _dispatch_current_action() -> Dictionary:
 	var action_result: Dictionary
-	if NpcObjectJump.is_object_jump_action(current_action):
+	if NpcObjectJumpHandler.is_handler_action(current_action):
+		action_result = NpcObjectJumpHandler.dispatch(current_action, action_phase, direction, position,
+			_floor_query)
+	elif NpcObjectJump.is_object_jump_action(current_action):
 		action_result = NpcObjectJump.dispatch(current_action, action_phase, direction, position, _floor_query)
 	else:
 		action_result = NpcActionDispatcher.dispatch(current_action, direction, action_phase,
