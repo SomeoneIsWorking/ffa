@@ -143,9 +143,9 @@ DX patch absent started at a hand-authored lower-east support in map `$00` room 
 its elevated neighborhood, and projected the player's source coordinate onto the authored support.
 
 Gap: the native Godot scene is now the default shipping loop, but the C++/SameBoy guest remains the
-development oracle. Native items, progression, room events, pause/menu state, and saves do not yet
-exist, and FFA's evidenced occasional zero/catch-up logic ticks are not represented by the native
-scheduler. Issue 89 records why live guest state is not used as a bridge.
+development oracle. Native item effects, progression, room events, pause/menu state, and saves do
+not yet exist, and FFA's evidenced occasional zero/catch-up logic ticks are not represented by the
+native scheduler. Issue 89 records why live guest state is not used as a bridge.
 
 ### S013 — Use a hand-authored reference colour grade in the native renderer
 
@@ -234,6 +234,11 @@ element masks during setup and applies the evidenced main-state 3/4 AP adjustmen
 invent a current player loadout. `godot/game/native_combat_setup.gd` reads the explicit native
 development fixture from `data/diorama/native-combat.txt`; it is not a replacement for an FFA save
 decoder or a canonical new-game seed.
+`godot/assets/ffa_item_decoder.gd` copies the bounded bank-02 item, spell, and equipment records
+during setup; `godot/game/inventory.gd` owns the native sixteen-item/eight-spell/twelve-equipment
+state, FFA one-based IDs, bit-7 multi-use markers, usage amounts, non-compacting removal, and the
+configured Broad Sword equipment seam. The real-ROM session self-test verifies all three table
+counts, the copied Cure record, and the equipped Broad Sword after the source bytes are released.
 The asset, NPC, target, game, editor, editor-load, and explicit game-scene checks pass with the real
 validated ROM from the existing disassembly checkout and with the ROM-missing refusal path. The
 Godot project checker runs the topology and damage arithmetic self-tests in addition to the existing
@@ -262,9 +267,9 @@ target runtime state, direct actions, the `$20-$3f` and `$44-$5f` `call_03_5535 
 `godot/game/npc_object_jump_handler.gd` (including Rabite `$6c-$7b`); the direct dispatcher also
 completes the disassembly's `$00`, `$16-$1a`, `$40-$43`, `$60-$63`, and `$80+` no-op entries.
 The native session now emits and resolves the Rabite's action `$02` projectile request, but other
-projectile classes and status-effect delivery remain missing. Prop interaction/vertical clearance,
-room streaming, saves, menus, and complete actor behavior remain missing, so this scene is the
-native product start but not yet the complete game.
+projectile classes and status-effect delivery remain missing. Item effects, pickup/use input,
+progression, prop interaction/vertical clearance, room streaming, saves, menus, and complete actor
+behavior remain missing, so this scene is the native product start but not yet the complete game.
 
 ### S011 — Import and query the complete corresponding AoM world geometry and collision
 

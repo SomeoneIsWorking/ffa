@@ -4,6 +4,7 @@ const RomSource = preload("res://godot/assets/ffa_rom_source.gd")
 const AttackFrameDecoder = preload("res://godot/assets/ffa_attack_frame_decoder.gd")
 const NpcDecoder = preload("res://godot/assets/ffa_npc_decoder.gd")
 const ProjectileDecoder = preload("res://godot/assets/ffa_projectile_decoder.gd")
+const ItemDecoder = preload("res://godot/assets/ffa_item_decoder.gd")
 const FixedStepDriver = preload("res://godot/game/fixed_step_driver.gd")
 const ActiveAttack = preload("res://godot/game/active_attack.gd")
 const CombatResolver = preload("res://godot/game/combat_resolver.gd")
@@ -17,6 +18,7 @@ const NativeProjectileRoster = preload("res://godot/app/native_npc_projectile_ro
 const WillCharge = preload("res://godot/game/will_charge.gd")
 const RandomState = preload("res://godot/game/ffa_random.gd")
 const PlayerCombatInputs = preload("res://godot/game/ffa_player_combat_inputs.gd")
+const Inventory = preload("res://godot/game/inventory.gd")
 const PhysicalInput = preload("res://godot/app/physical_input.gd")
 const PlayerState = preload("res://godot/game/player_state.gd")
 const InputFrame = preload("res://godot/game/input_frame.gd")
@@ -42,6 +44,10 @@ var _npc_definitions: Dictionary = {}
 var _npc_stats_by_index: Dictionary = {}
 var _npc_behavior_table: Dictionary = {}
 var _projectile_definition: Dictionary = {}
+var _item_definitions: Dictionary = {}
+var _spell_definitions: Dictionary = {}
+var _equipment_definitions: Dictionary = {}
+var _inventory: RefCounted
 var _player_vitals: RefCounted
 var _player_stats: Dictionary = {}
 var _player_defense: int = 0
@@ -148,7 +154,30 @@ func _ready() -> void:
 				set_process(false)
 				return
 			_npc_stats_by_index[stat_index] = stats
-	_weapon_inputs = PlayerCombatInputs.decode_weapon(_rom, int(combat_setup.equipment_id),
+	var item_tables := ItemDecoder.decode_tables(_rom)
+	if not item_tables.ok:
+		_rom_error = "FFA item tables failed: %s" % item_tables.error
+		status_label.text = _rom_error
+		set_process(false)
+		return
+	_item_definitions = item_tables.items
+	_spell_definitions = item_tables.spells
+	_equipment_definitions = item_tables.equipment
+	var inventory_result := Inventory.create(_item_definitions, _spell_definitions, _equipment_definitions)
+	if not inventory_result.ok:
+		_rom_error = "native inventory setup failed: %s" % inventory_result.error
+		status_label.text = _rom_error
+		set_process(false)
+		return
+	_inventory = inventory_result.inventory
+	var equipment_result: Dictionary = _inventory.give_equipment(int(combat_setup.equipment_id))
+	if not equipment_result.ok or not equipment_result.added or not _inventory.equip_weapon(
+		int(combat_setup.equipment_id)):
+		_rom_error = "native equipment setup failed"
+		status_label.text = _rom_error
+		set_process(false)
+		return
+	_weapon_inputs = PlayerCombatInputs.decode_weapon(_rom, int(_inventory.equipped_weapon_id),
 		int(combat_setup.stat_power), int(combat_setup.main_game_state))
 	if not _weapon_inputs.ok:
 		_rom_error = "weapon setup failed: %s" % _weapon_inputs.error

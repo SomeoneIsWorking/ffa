@@ -28,6 +28,11 @@ func _run_real_session() -> void:
 	_check(session._player_defense == 0, "session installs explicit native player total DP")
 	_check(session._weapon_inputs.ok and session._weapon_inputs.attack_power == 6,
 		"session resolves the configured Broad Sword AP during initialization")
+	_check(session._inventory != null and session._item_definitions.size() == 57 and
+		session._spell_definitions.size() == 8 and session._equipment_definitions.size() == 46 and
+		session._inventory.equipment_slots[0] == 1 and
+		session._inventory.equipped_weapon_id == 1,
+		"session installs decoded FFA inventory tables and equips the configured Broad Sword")
 	_check(session._random_state != null and session._random_state.is_valid() and
 		session._will_charge.charge == 1, "session installs native charge and RNG state")
 	_check(session._rabite_stats.ok and session._rabite_stats.stat_index == 0x11 and

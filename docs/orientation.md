@@ -71,10 +71,12 @@ Godot is now the intended native product/editor host. `godot/world/terrain_docum
 Godot-side source reader/writer for the same `.terrain` files, `godot/world/voxel_world_preview.gd`
 emits their 1/16-lattice surfaces, and `godot/editor/terrain_authoring_dock.gd` provides the first
 hand-tuning surface. `godot/game.tscn` is the first native initialization/movement/combat-timeline
-slice: it validates the FFA ROM, decodes the player and sword frame definition, and builds those
-presentation/runtime inputs at scene start. `godot/assets/ffa_attack_frame_decoder.gd` owns the
-ROM-derived immutable frame and signed source-offset stream data; `godot/game/active_attack.gd`
-owns the bounded normal-standing sword timeline. The C++/SDL path remains an explicit migration
+slice: it validates the FFA ROM, decodes the player, sword frame definition, and inventory tables,
+and builds those presentation/runtime inputs at scene start. `godot/assets/ffa_attack_frame_decoder.gd`
+owns the ROM-derived immutable frame and signed source-offset stream data; `godot/assets/ffa_item_decoder.gd`
+owns copied item/spell/equipment metadata; `godot/game/active_attack.gd` owns the bounded
+normal-standing sword timeline; and `godot/game/inventory.gd` owns native slot/equipment state.
+The C++/SDL path remains an explicit migration
 oracle executable; `run.sh` launches the Godot native scene.
 
 ```
@@ -166,6 +168,7 @@ Two things follow from this shape and are worth holding onto:
 | Resolve Godot FFA weapon damage | `godot/game/weapon_damage_resolver.gd` — physical defense, weakness/immunity, charge, and injected-RNG queue arithmetic; shield direction and session application remain separate owners |
 | Own Godot FFA will charge and RNG state | `godot/game/will_charge.gd`, `godot/game/ffa_random.gd` — exact gauge accumulation/consumption and ROM-table random transition; setup supplies player Will, the decoded table, and the verified seed |
 | Decode Godot FFA weapon inputs | `godot/game/ffa_player_combat_inputs.gd` — setup-time equipment-table AP and weapon element/bonus decoding plus the evidenced special-state AP adjustment; current player stat/equipment state remains a caller contract |
+| Decode and own Godot FFA inventory | `godot/assets/ffa_item_decoder.gd`, `godot/game/inventory.gd` — initialization-time bank-02 item/spell/equipment table copy and native sixteen-item/eight-spell/twelve-equipment state with FFA one-based IDs, bit-7 multi-use markers, first-empty insertion, usage counts, non-compacting removal, and equipped-weapon selection; item effects and menu presentation remain separate |
 | Author Godot native combat setup | `data/diorama/native-combat.txt`, `godot/game/native_combat_setup.gd` — explicit player HP/stats/equipment/total DP, Will gauge, and deterministic RNG seed for the native development fixture; this is not a canonical FFA save and contains no ROM bytes |
 | Poll physical player controls | `src/app/player_input.{h,cpp}` — one keyboard/gamepad mapping consumed by both the embedded oracle and standalone native state owner |
 | Schedule and present native play | `src/app/native_world_window.{h,cpp}`, `src/game/timing.h` — SDL events, the current one-tick-per-DMG-frame scheduler, camera, bounded room-change streaming, and window presentation; no source runtime dependency |
