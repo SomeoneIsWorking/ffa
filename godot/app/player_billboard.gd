@@ -1,6 +1,7 @@
 extends Sprite3D
 
 const PlayerDecoder = preload("res://godot/assets/ffa_player_decoder.gd")
+const VoxelScale = preload("res://godot/game/voxel_scale.gd")
 
 const PLAYER_PALETTE := [
 	Color(0.03, 0.05, 0.08, 0.0),
@@ -27,5 +28,5 @@ func load_from_rom(rom: PackedByteArray) -> Error:
 
 	texture = ImageTexture.create_from_image(image)
 	texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
-	pixel_size = 1.0 / 16.0
+	pixel_size = VoxelScale.VOXEL_SIZE
 	return OK

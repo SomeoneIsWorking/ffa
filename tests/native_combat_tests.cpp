@@ -26,7 +26,7 @@ bool hit_is(const std::optional<ffa::game::NativeCombatHit>& hit, std::uint8_t i
 }
 
 ffa::game::NativeAttackProbe sword_attack() {
-    // attackSwordFrame1 at bank01:$60ff stores collision $48 and range 10 pixels at offset 4.
+    // attackSwordFrame1 at bank01:$60ff stores collision $48 and wAttackRange=10 at header byte +4.
     return {.object_id = 0, .collision_flags = 0x48, .range_pixels = 10, .position = {.x = 8.0f, .y = 4.0f, .z = 6.0f}};
 }
 

@@ -8,9 +8,10 @@ extends Node3D
 ## never opens AoM, DX, or any other reference data.
 
 const TerrainDocumentClass = preload("res://godot/world/terrain_document.gd")
+const VoxelScale = preload("res://godot/game/voxel_scale.gd")
 
-const VOXELS_PER_CELL: int = 16
-const VOXEL_SIZE: float = 1.0 / float(VOXELS_PER_CELL)
+const VOXELS_PER_CELL: int = VoxelScale.VOXELS_PER_CELL
+const VOXEL_SIZE: float = VoxelScale.VOXEL_SIZE
 const LATTICE_EPSILON: float = 0.00001
 
 const MINOR_LATTICE_COLOR := Color(0.30, 0.56, 0.92, 0.32)

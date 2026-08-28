@@ -2,6 +2,7 @@
 extends VBoxContainer
 
 const TerrainDocumentClass = preload("res://godot/world/terrain_document.gd")
+const VoxelScale = preload("res://godot/game/voxel_scale.gd")
 
 signal preview_requested
 
@@ -78,7 +79,7 @@ func _load_room(index: int) -> void:
 			spin.custom_minimum_size = Vector2(54, 26)
 			spin.min_value = -1.0
 			spin.max_value = 64.0
-			spin.step = 0.0625
+			spin.step = VoxelScale.VOXEL_SIZE
 			spin.allow_greater = false
 			spin.allow_lesser = false
 			spin.value = _document.level_at(column, row)

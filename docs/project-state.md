@@ -193,15 +193,19 @@ the Godot authoring surface and must not become runtime inputs.
 Evidence: `godot/game.tscn` composes the authored voxel preview, player billboard, follow camera, HUD,
 and native session. `godot/assets/ffa_rom_source.gd` validates the supplied base image by size and
 SHA-1; `godot/assets/ffa_player_decoder.gd` and `godot/app/player_billboard.gd` decode and present
-the FFA player during scene initialization. `godot/game/player_state.gd` and
-`godot/game/fixed_step_driver.gd` provide the guest-independent movement state and measured cadence.
-The asset, game, editor, editor-load, and explicit game-scene checks pass with the real validated ROM
-from the existing disassembly checkout and with the ROM-missing refusal path.
+the FFA player during scene initialization. `godot/assets/ffa_attack_frame_decoder.gd` decodes the
+evidenced sword header, all 16 directional stream pointers, and signed source-offset records;
+`godot/game/active_attack.gd` runs the normal-standing sword stream at its four-logic-tick speed.
+`godot/game/player_state.gd` and `godot/game/fixed_step_driver.gd` provide the guest-independent
+movement state and measured cadence. The asset, game, editor, editor-load, and explicit game-scene
+checks pass with the real validated ROM from the existing disassembly checkout and with the
+ROM-missing refusal path.
 
 Gap: initialization currently keeps the validated ROM bytes in memory while creating the player
-texture; a durable generated asset cache/provisioning command is not yet present. Attack damage,
-actors, props, room streaming, saves, menus, and `run.sh` integration remain missing, so this scene
-is a migration slice rather than the shipping product.
+texture and decoding the sword definition; a durable generated asset cache/provisioning command is
+not yet present. The active attack timeline has no target query or deferred damage application yet.
+Moving/special attack streams, actors, props, room streaming, saves, menus, and `run.sh` integration
+remain missing, so this scene is a migration slice rather than the shipping product.
 
 ### S011 — Import and query the complete corresponding AoM world geometry and collision
 

@@ -65,10 +65,13 @@ geometry and native state, and neither the AoM runtime/archive/cache nor DX patc
 Godot is now the intended native product/editor host. `godot/world/terrain_document.gd` is the
 Godot-side source reader/writer for the same `.terrain` files, `godot/world/voxel_world_preview.gd`
 emits their 1/16-lattice surfaces, and `godot/editor/terrain_authoring_dock.gd` provides the first
-hand-tuning surface. `godot/game.tscn` is the first native initialization/movement slice: it validates
-the FFA ROM and builds the player presentation at scene start. It is not yet the default launcher;
-the C++/SDL path remains the migration oracle and `run.sh` target until the Godot session owns the
-remaining game systems.
+hand-tuning surface. `godot/game.tscn` is the first native initialization/movement/combat-timeline
+slice: it validates the FFA ROM, decodes the player and sword frame definition, and builds those
+presentation/runtime inputs at scene start. `godot/assets/ffa_attack_frame_decoder.gd` owns the
+ROM-derived immutable frame and signed source-offset stream data; `godot/game/active_attack.gd`
+owns the bounded normal-standing sword timeline. It is not yet the default launcher; the C++/SDL
+path remains the migration oracle and `run.sh` target until the Godot session owns the remaining
+game systems.
 
 ```
   checked-in terrain/rooms/voxels ─► NativeAuthoredWorld ◄── user FFA ROM
@@ -145,6 +148,8 @@ Two things follow from this shape and are worth holding onto:
 | Import/query the remake's AoM world | `tools/import_aom_world.py` writes the private versioned cache; `src/world/aom_world_geometry.{h,cpp}` validates room spans and owns exact visual/collision queries; `tools/compare_aom_world_cache.py` proves the cache against the source archive |
 | Choose legal native movement over authored collision | `src/app/native_world_navigation.{h,cpp}` — authored floor/climb queries and FFA fixed-tick movement policy; geometry itself never chooses input priority |
 | Own the native remake state | `src/app/native_game_session.{h,cpp}` — the current player/tick/map/room authority, independent of both source runtimes |
+| Own the Godot native session slice | `godot/app/native_game_session.gd` — initialization-time FFA asset validation/decoding, authored voxel movement, and the bounded attack timeline; no AoM or DX runtime input |
+| Decode and run a Godot attack frame | `godot/assets/ffa_attack_frame_decoder.gd`, `godot/game/active_attack.gd` — immutable FFA header/stream decoding and normal-standing sword timing; target damage is a later owner |
 | Poll physical player controls | `src/app/player_input.{h,cpp}` — one keyboard/gamepad mapping consumed by both the embedded oracle and standalone native state owner |
 | Schedule and present native play | `src/app/native_world_window.{h,cpp}`, `src/game/timing.h` — SDL events, the current one-tick-per-DMG-frame scheduler, camera, bounded room-change streaming, and window presentation; no source runtime dependency |
 | Own the native hand-authored world | `src/app/native_authored_world.{h,cpp}`, `src/world/authored_world_geometry.{h,cpp}` — checked-in terrain/scene loading, base floors, support/climb queries, FFA-ROM room-art assembly, and source-to-world player projection |

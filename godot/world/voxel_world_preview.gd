@@ -2,10 +2,11 @@
 extends Node3D
 
 const TerrainDocumentClass = preload("res://godot/world/terrain_document.gd")
+const VoxelScale = preload("res://godot/game/voxel_scale.gd")
 const ROOM_WIDTH = TerrainDocumentClass.ROOM_WIDTH
 const ROOM_HEIGHT = TerrainDocumentClass.ROOM_HEIGHT
-const VOXELS_PER_CELL := 16
-const VOXEL_SIZE := 1.0 / float(VOXELS_PER_CELL)
+const VOXELS_PER_CELL: int = VoxelScale.VOXELS_PER_CELL
+const VOXEL_SIZE: float = VoxelScale.VOXEL_SIZE
 
 @export_dir var terrain_directory := "res://data/diorama/terrain"
 @export var rebuild_token := 0:
@@ -80,13 +81,15 @@ func rebuild() -> void:
 	add_child(_mesh_instance)
 	_mesh_instance.owner = get_tree().edited_scene_root if Engine.is_editor_hint() else get_tree().current_scene
 
-## Native gameplay floor query. Authored elevations override the FFA world's base floor;
-## un-authored cells remain the level-zero ground until they receive hand-authored topology.
+## Native gameplay floor query. Only authored cells are traversable; void remains void until it
+## receives hand-authored topology in the terrain source.
 func floor_for_step(_from: Vector3, destination: Vector3):
 	if not is_finite(destination.x) or not is_finite(destination.z) or destination.x < 0.0 or destination.z < 0.0:
 		return null
 	var cell := Vector2i(floori(destination.x), floori(destination.z))
-	return float(_heights.get(cell, 0.0))
+	if not _heights.has(cell):
+		return null
+	return float(_heights[cell])
 
 func _append_cell_top(vertices: PackedVector3Array, normals: PackedVector3Array, colors: PackedColorArray,
 		cell: Vector2i, level: float) -> void:

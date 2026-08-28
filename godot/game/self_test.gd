@@ -4,6 +4,7 @@ const VoxelScale = preload("res://godot/game/voxel_scale.gd")
 const InputFrame = preload("res://godot/game/input_frame.gd")
 const InputTracker = preload("res://godot/game/input_tracker.gd")
 const AttackState = preload("res://godot/game/attack_state.gd")
+const ActiveAttack = preload("res://godot/game/active_attack.gd")
 const PlayerState = preload("res://godot/game/player_state.gd")
 const FixedStepDriver = preload("res://godot/game/fixed_step_driver.gd")
 
@@ -29,6 +30,7 @@ func _init() -> void:
 	_test_input_edges()
 	_test_player_tick_and_direction_priority()
 	_test_attack_gates_and_completion()
+	_test_active_attack_timeline()
 	_test_fixed_step_driver()
 	print("%d check(s) run, %d failed" % [_checks, _failures])
 	quit(1 if _failures != 0 else 0)
@@ -97,3 +99,21 @@ func _test_fixed_step_driver() -> void:
 	_check(ticker.calls == 2, "driver invokes the tick callback once per due fixed tick")
 	_check(driver.tick_count == 2 and driver.accumulator > FixedStepDriver.STEP_SECONDS * 0.2,
 			"driver preserves the fractional remainder")
+
+func _test_active_attack_timeline() -> void:
+	var attack: RefCounted = ActiveAttack.new()
+	var definition := {"ok": true, "speed_ticks": 4}
+	var records: Array[Dictionary] = [
+		{"source_x_offset": 16, "source_y_offset": 3, "control": 0x91},
+		{"source_x_offset": -10, "source_y_offset": -2, "control": 0x50},
+	]
+	_check(attack.begin(definition, records, 3, Vector3(2.0, 1.0, 4.0)),
+			"attack timeline installs the first stream record immediately")
+	_check(attack.current_step == 0 and is_equal_approx(attack.current_source_position.x, 3.0),
+			"attack timeline maps source X offsets onto the shared voxel scale")
+	for _tick in 3:
+		_check(not attack.tick(), "attack frame waits for its four-tick speed period")
+	_check(attack.tick() and attack.current_step == 1, "attack frame advances on the fourth logic tick")
+	for _tick in 4:
+		attack.tick()
+	_check(not attack.active and attack.current_record.is_empty(), "attack timeline ends at stream completion")
