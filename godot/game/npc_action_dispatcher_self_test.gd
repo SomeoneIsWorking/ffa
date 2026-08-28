@@ -75,9 +75,21 @@ func _test_speeds_and_walks(floor_query: Callable) -> void:
 	var default_speed := Dispatcher.dispatch(0x0F, Dispatcher.DIRECTION_WEST, 0, Vector3.ZERO, floor_query)
 	_check(default_speed.ok and default_speed.speed_source == "npc_stat_record",
 		"action $0f leaves default speed to the decoded NPC stat owner")
-	var walk := Dispatcher.dispatch(0x12, Dispatcher.DIRECTION_WEST, 0, Vector3.ZERO, floor_query)
-	_check(walk.ok and walk.movement == "walk_in_place" and walk.duration_ticks == 0x5A,
-		"walk-in-place action uses its evidenced duration family")
+	var walk_context := {"movement_speed": 6}
+	var walk := Dispatcher.dispatch(0x12, Dispatcher.DIRECTION_WEST, 0, Vector3.ZERO, floor_query,
+		walk_context)
+	var walk_next := Dispatcher.dispatch(0x12, Dispatcher.DIRECTION_WEST, walk.action_result,
+		Vector3.ZERO, floor_query, walk_context)
+	var walk_complete := Dispatcher.dispatch(0x12, Dispatcher.DIRECTION_WEST, 1, Vector3.ZERO,
+		floor_query, walk_context)
+	_check(walk.ok and walk.movement == "walk_in_place" and walk.duration_ticks == 0x5A and
+		walk.action_result == 14 and walk_next.action_result == 13 and not walk_next.complete and
+		walk_complete.complete,
+		"walk-in-place action initializes and decrements its speed-scaled FFA countdown")
+	var final_walk := Dispatcher.dispatch(0x12, Dispatcher.DIRECTION_WEST, 1, Vector3.ZERO,
+		floor_query, walk_context)
+	_check(final_walk.ok and final_walk.complete and final_walk.action_result == 0,
+		"walk-in-place action completes at the FFA terminal countdown phase")
 
 func _test_opaque_and_invalid(floor_query: Callable) -> void:
 	var opaque := Dispatcher.dispatch(0x6C, Dispatcher.DIRECTION_EAST, 0, Vector3.ZERO, floor_query)

@@ -75,7 +75,7 @@ static func dispatch(action_code: Variant, direction: Variant, action_phase: Var
 		return {"ok": true, "action": action, "action_result": 0, "complete": true,
 			"direction": facing, "position": position, "speed_source": "npc_stat_record"}
 	if action >= ACTION_WALK_IN_PLACE_FIRST and action <= ACTION_WALK_IN_PLACE_LAST:
-		return _walk_in_place(action, facing, position)
+		return _walk_in_place(action, facing, phase, position, context)
 	if action == ACTION_FACE_EAST:
 		return _complete(DIRECTION_EAST, position)
 	if action == ACTION_FACE_WEST:
@@ -106,9 +106,20 @@ static func _speed(speed: int, direction: int, position: Vector3) -> Dictionary:
 	return {"ok": true, "action_result": 0, "complete": true, "direction": direction,
 		"position": position, "movement_speed": speed, "speed_source": "action"}
 
-static func _walk_in_place(action: int, direction: int, position: Vector3) -> Dictionary:
-	return {"ok": true, "action_result": 1, "complete": false, "direction": direction,
-		"position": position, "movement": "walk_in_place", "duration_ticks": (action - 0x0F) * 0x1E}
+static func _walk_in_place(action: int, direction: int, phase: int, position: Vector3,
+		context: Dictionary) -> Dictionary:
+	var duration_ticks: int = (action - 0x0F) * 0x1E
+	var movement_speed: int = int(context.get("movement_speed", 1))
+	if movement_speed <= 0:
+		return _failure("walk-in-place action requires a positive NPC movement speed")
+	var countdown: int = phase
+	if countdown == 0:
+		countdown = (duration_ticks + movement_speed - 1) / movement_speed
+	var next_phase: int = countdown - 1
+	return {"ok": true, "action_result": next_phase, "complete": next_phase == 0,
+		"direction": direction, "position": position, "movement": "walk_in_place",
+		"duration_ticks": duration_ticks, "countdown": next_phase,
+		"melee_state": (next_phase & 1) != 0}
 
 static func _turn_clockwise(direction: int, phase: int, position: Vector3) -> Dictionary:
 	var next_phase := 0x0B if phase == 0 else phase - 1

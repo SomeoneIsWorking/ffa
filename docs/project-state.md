@@ -236,7 +236,7 @@ blocking repeated contacts for the evidenced `$3c` duration. The session removes
 collision after that native death transition and enters a native defeated presentation state when
 player contact damage saturates player HP at zero. `rabite_behavior.gd` isolates the
 evidenced selector/action-table boundary, while `npc_action_dispatcher.gd` ports the directly
-evidenced turn, reverse, step, player-relative axis-facing `$09-$0d`, speed, face, and walk-in-place entries. `native_npc_actor.gd` now
+evidenced turn, reverse, step, player-relative axis-facing `$09-$0d`, speed, face, and speed-scaled timed walk-in-place entries. `native_npc_actor.gd` now
 composes the corrected behavior delay, authored source-pixel selector inputs, shared native RNG,
 target runtime state, direct actions, the `$20-$3f` and `$44-$5f` `call_03_5535 → call_01_7647` wrapper families from
 `godot/game/npc_object_jump.gd`, and the `$64-$7f` `objectJumpHandler` family from

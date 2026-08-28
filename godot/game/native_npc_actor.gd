@@ -117,7 +117,8 @@ func _dispatch_current_action() -> Dictionary:
 		action_result = NpcObjectJump.dispatch(current_action, action_phase, direction, position, _floor_query)
 	else:
 		action_result = NpcActionDispatcher.dispatch(current_action, direction, action_phase,
-			position, _floor_query, {"actor_source": _npc_source, "player_source": _player_source})
+			position, _floor_query, {"actor_source": _npc_source, "player_source": _player_source,
+				"movement_speed": target_state.movement_speed})
 	last_result["action"] = action_result
 	if not action_result.ok:
 		blocked_on_opaque_action = true
