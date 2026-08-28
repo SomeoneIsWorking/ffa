@@ -22,6 +22,7 @@ var equipment_slots: Array[int] = []
 var equipment_powers: Array[int] = []
 
 var equipped_weapon_id: int = EMPTY_ID
+var equipped_magic_id: int = EMPTY_ID
 var equipped_helm_id: int = EMPTY_ID
 var equipped_armor_id: int = EMPTY_ID
 var equipped_shield_id: int = EMPTY_ID
@@ -102,6 +103,12 @@ func equip_weapon(equipment_id: int) -> bool:
 	if not contains_equipment(equipment_id):
 		return false
 	equipped_weapon_id = equipment_id
+	return true
+
+func equip_magic(spell_id: int) -> bool:
+	if not contains_magic(spell_id):
+		return false
+	equipped_magic_id = spell_id
 	return true
 
 func equip_item(item_id: int) -> bool:

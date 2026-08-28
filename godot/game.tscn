@@ -1,4 +1,4 @@
-[gd_scene load_steps=11 format=3]
+[gd_scene load_steps=12 format=3]
 
 [ext_resource type="Script" path="res://godot/app/native_game_session.gd" id="1_session"]
 [ext_resource type="Script" path="res://godot/world/voxel_world_preview.gd" id="2_world"]
@@ -7,6 +7,7 @@
 [ext_resource type="Script" path="res://godot/app/npc_billboard.gd" id="5_rabite"]
 [ext_resource type="Script" path="res://godot/world/authored_voxel_props.gd" id="6_props"]
 [ext_resource type="Script" path="res://godot/world/authored_voxel_prop_collision.gd" id="7_prop_collision"]
+[ext_resource type="Script" path="res://godot/app/native_menu_overlay.gd" id="8_menu_overlay"]
 
 [sub_resource type="Environment" id="Environment_game"]
 background_mode = 1
@@ -66,3 +67,13 @@ offset_bottom = 180.0
 theme_override_colors/font_color = Color(0.86, 0.92, 1, 1)
 theme_override_font_sizes/font_size = 18
 text = "Loading FFA ROM..."
+
+[node name="MenuOverlay" type="Control" parent="Hud"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("8_menu_overlay")

@@ -37,6 +37,18 @@ func _run_real_session() -> void:
 		session._inventory.item_slots[0] == 0x89 and
 		session._inventory.equipped_item_id == 0x89,
 		"session installs decoded FFA inventory tables and equips the configured weapon/item state")
+	var tick_before_menu: int = session._player.tick_count
+	var position_before_menu: Vector3 = session._player.position
+	session._fixed_tick(InputFrame.MENU)
+	_check(session._menu.open and session._player.tick_count == tick_before_menu and
+		session._player.position == position_before_menu,
+		"production menu opens without advancing native world state")
+	session._fixed_tick(0)
+	_check(session._menu.open and session._player.tick_count == tick_before_menu,
+		"production menu pauses native simulation while open")
+	session._fixed_tick(InputFrame.B)
+	_check(not session._menu.open and session._player.tick_count == tick_before_menu,
+		"production menu closes without advancing native world state")
 	_check(session._player_vitals.set_current_hp(1), "item integration fixture can set bounded HP")
 	if session._player != null:
 		session._fixed_tick(InputFrame.ITEM)

@@ -21,6 +21,7 @@ const RandomState = preload("res://godot/game/ffa_random.gd")
 const PlayerCombatInputs = preload("res://godot/game/ffa_player_combat_inputs.gd")
 const Inventory = preload("res://godot/game/inventory.gd")
 const ItemEffects = preload("res://godot/game/item_effects.gd")
+const NativeMenuState = preload("res://godot/game/native_menu.gd")
 const PhysicalInput = preload("res://godot/app/physical_input.gd")
 const PlayerState = preload("res://godot/game/player_state.gd")
 const InputFrame = preload("res://godot/game/input_frame.gd")
@@ -32,6 +33,7 @@ const InputFrame = preload("res://godot/game/input_frame.gd")
 @onready var npc_marker_parent: Node3D = $NpcActors
 @onready var projectile_marker_parent: Node3D = $Projectiles
 @onready var status_label: Label = $Hud/Status
+@onready var menu_overlay: Control = $Hud/MenuOverlay
 
 var _player: RefCounted
 var _driver: RefCounted
@@ -50,6 +52,7 @@ var _item_definitions: Dictionary = {}
 var _spell_definitions: Dictionary = {}
 var _equipment_definitions: Dictionary = {}
 var _inventory: RefCounted
+var _menu: RefCounted
 var _player_vitals: RefCounted
 var _player_mana: RefCounted
 var _player_stats: Dictionary = {}
@@ -174,6 +177,7 @@ func _ready() -> void:
 		set_process(false)
 		return
 	_inventory = inventory_result.inventory
+	_menu = NativeMenuState.new(_inventory)
 	var equipment_result: Dictionary = _inventory.give_equipment(int(combat_setup.equipment_id))
 	if not equipment_result.ok or not equipment_result.added or not _inventory.equip_weapon(
 		int(combat_setup.equipment_id)):
@@ -265,6 +269,7 @@ func _ready() -> void:
 	_targets = _npc_roster.targets
 	_driver = FixedStepDriver.new()
 	_sync_target_state()
+	menu_overlay.present(_menu, _inventory, _item_definitions, _spell_definitions, _equipment_definitions)
 	_update_presentation()
 
 func _process(delta: float) -> void:
@@ -277,6 +282,10 @@ func _fixed_tick(injected_held_buttons: int = -1) -> void:
 	if _player_defeated:
 		return
 	var held: int = _physical_input.sample_keyboard() if injected_held_buttons < 0 else injected_held_buttons
+	var menu_result: Dictionary = _menu.handle_input(held)
+	if bool(menu_result.blocks_gameplay):
+		menu_overlay.present(_menu, _inventory, _item_definitions, _spell_definitions, _equipment_definitions)
+		return
 	if _player_damage_timer > 0:
 		_player_damage_timer -= 1
 	_will_charge.tick(int(_player_stats.will))
@@ -286,6 +295,7 @@ func _fixed_tick(injected_held_buttons: int = -1) -> void:
 	_tick_npc_actor()
 	_tick_projectiles()
 	_sync_target_state()
+	menu_overlay.present(_menu, _inventory, _item_definitions, _spell_definitions, _equipment_definitions)
 	_try_enemy_contact_damage()
 	if dispatch_requested:
 		_start_sword_attack()
@@ -537,7 +547,7 @@ func _update_presentation() -> void:
 			combat_status += "\nItem unavailable: %s" % String(_last_item_use.get("error", "unknown"))
 	if _npc_actor != null and _npc_actor.blocked_on_opaque_action:
 		combat_status += "\nNPC action $%02X needs object-jump port" % _npc_actor.current_action
-	status_label.text = "FFA native\nHP: %d/%d · MP: %d/%d · DP: %d · AP: %d · Will: %d\nroom-space: %.3f, %.3f, %.3f\nticks: %d\nArrow keys move · Z/X attack · C use item%s" % [
+	status_label.text = "FFA native\nHP: %d/%d · MP: %d/%d · DP: %d · AP: %d · Will: %d\nroom-space: %.3f, %.3f, %.3f\nticks: %d\nArrows move · Z/X attack · C use item · M menu%s" % [
 		_player_vitals.current_hp, _player_vitals.max_hp, _player_mana.current_mana,
 		_player_mana.max_mana, _player_defense, _weapon_inputs.attack_power,
 		_will_charge.charge,
