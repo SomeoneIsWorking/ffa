@@ -212,19 +212,22 @@ consumption; `godot/game/ffa_random.gd` owns the ROM-table byte transition witho
 bytes or guessing the startup seed.
 `godot/game/ffa_player_combat_inputs.gd` decodes the supplied ROM's equipment-table AP and weapon
 element masks during setup and applies the evidenced main-state 3/4 AP adjustment, but does not
-invent a current player loadout.
+invent a current player loadout. `godot/game/native_combat_setup.gd` reads the explicit native
+development fixture from `data/diorama/native-combat.txt`; it is not a replacement for an FFA save
+decoder or a canonical new-game seed.
 The asset, NPC, target, game, editor, editor-load, and explicit game-scene checks pass with the real
 validated ROM from the existing disassembly checkout and with the ROM-missing refusal path. The
 Godot project checker runs the topology and damage arithmetic self-tests in addition to the existing
 asset/session checks.
 
-Gap: initialization currently decodes actor textures and the sword/Rabite definitions directly from
-the validated ROM, then releases the source bytes; a durable generated asset cache/provisioning
-command is not yet present. The Rabite is one hand-authored target fixture, and the active attack only reports
-its first collision. `rabite_behavior.gd` isolates the evidenced timer/selector/action-table
-boundary, but is not yet composed with a moving actor or session state. Session HP/deferred damage,
-moving/special attack streams, explicit current player AP/equipment initialization, charge/RNG setup,
-props, room streaming, saves, menus, and `run.sh` integration remain
+Gap: initialization currently decodes actor textures, the sword/Rabite definitions, and the Rabite
+stat row directly from the validated ROM, then releases the source bytes; a durable generated asset
+cache/provisioning command is not yet present. The Rabite is one hand-authored target fixture. The
+session now consumes the explicit native player setup, advances Will charge, consumes attack charge,
+advances the FFA random table, and queues the resolved first-hit damage, but it does not yet apply
+that queue through `target_state.gd`. `rabite_behavior.gd` isolates the evidenced timer/selector/
+action-table boundary, but is not yet composed with a moving actor or session state. Target spawn HP,
+moving/special attack streams, full actor composition, props, room streaming, saves, menus, and `run.sh` integration remain
 missing, so this scene is a migration slice rather than the shipping product.
 
 ### S011 — Import and query the complete corresponding AoM world geometry and collision

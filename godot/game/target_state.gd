@@ -169,6 +169,32 @@ static func from_wram(wram: PackedByteArray, slot: int, stats_record: PackedByte
 		_read_u16_le(wram, address + RUNTIME_DATA_POINTER_OFFSET))
 	return {"ok": true, "state": state}
 
+## Construct a native target after setup has decoded the same fields that spawnNPC writes. This is
+## the non-ROM counterpart to from_wram; it keeps the WRAM-shaped owner while avoiding a fake WRAM
+## image in the shipping session.
+static func from_native_values(slot: int, object_id_value: int, current_hp_value: int,
+		damage_timer_value: int, status_flags_value: int, stats_pointer_value: int,
+		data_pointer_value: int, stats_record: PackedByteArray) -> Dictionary:
+	var state := new()
+	if slot < 0 or slot >= NPC_RUNTIME_RECORD_COUNT:
+		return _failure("runtime slot %d is outside 0..%d" % [slot, NPC_RUNTIME_RECORD_COUNT - 1])
+	if not _is_u8(object_id_value) or object_id_value == 0xFF:
+		return _failure("native object ID must be an unsigned byte other than $ff")
+	if not _is_u16(current_hp_value) or not _is_u8(damage_timer_value) or not _is_u8(status_flags_value):
+		return _failure("native target runtime values are outside their byte widths")
+	if not _is_u16(stats_pointer_value) or not _is_u16(data_pointer_value):
+		return _failure("native target pointers must be unsigned 16-bit values")
+	if stats_record.size() != NPC_STATS_RECORD_SIZE:
+		return _failure("NPC stat record must be exactly its 14-byte stride")
+	var address := NPC_RUNTIME_BASE + slot * NPC_RUNTIME_RECORD_SIZE
+	state._install(slot, address, object_id_value, current_hp_value, 0,
+		int(stats_record[STATS_PHYSICAL_DEFENSE_OFFSET]), int(stats_record[STATS_MAGICAL_DEFENSE_OFFSET]),
+		int(stats_record[STATS_WEAKNESS_MASK_OFFSET]), int(stats_record[STATS_IMMUNITY_MASK_OFFSET]),
+		int(stats_record[STATS_TOUCH_DAMAGE_ELEMENTS_OFFSET]), int(stats_record[STATS_TOUCH_DAMAGE_OFFSET]),
+		int(stats_record[STATS_TOUCH_STATUS_OFFSET]), damage_timer_value, status_flags_value,
+		stats_pointer_value, data_pointer_value)
+	return {"ok": true, "state": state}
+
 ## HP, deferred damage, and the damage timer are mutable runtime values. No damage formula or
 ## application policy belongs here; callers provide already-decoded values from the FFA state.
 func set_current_hp(value: int) -> bool:

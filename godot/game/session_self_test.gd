@@ -20,6 +20,17 @@ func _run_real_session() -> void:
 	_check(session._sword_streams.size() == 16,
 		"session prepares every directional attack stream during initialization")
 	_check(session._rom.is_empty(), "session releases source ROM bytes after initialization")
+	_check(session._player_vitals != null and session._player_vitals.current_hp == 19 and
+		session._player_vitals.max_hp == 19, "session installs explicit native player vitals")
+	_check(session._weapon_inputs.ok and session._weapon_inputs.attack_power == 6,
+		"session resolves the configured Broad Sword AP during initialization")
+	_check(session._random_state != null and session._random_state.is_valid() and
+		session._will_charge.charge == 1, "session installs native charge and RNG state")
+	_check(session._rabite_stats.ok and session._rabite_stats.stat_index == 0x11 and
+		session._targets[0].physical_defense == 1, "session installs the FFA Rabite stat inputs")
+	_check(session._target_state != null and session._target_state.current_hp == 3 and
+		session._target_state.damage_timer >= 1 and session._target_state.damage_timer <= 8,
+		"session installs the randomized native Rabite spawn state")
 	_check(session._player != null and session._player.position == Vector3(77.0, 3.0, 44.5),
 		"session starts from the hand-authored native spawn")
 	_check(session._active_attack == null, "session begins without an active attack")
@@ -28,6 +39,11 @@ func _run_real_session() -> void:
 		_check(session._active_attack != null and session._active_attack.active,
 			"new A input starts the production sword timeline")
 		_check(session._last_hit_target == 7, "production session resolves the hand-authored Rabite first hit")
+		_check(session._last_hit_damage >= 0 and session._targets[0].pending_damage == session._last_hit_damage and
+			session._target_state.pending_damage == session._last_hit_damage,
+			"production session queues the resolved FFA physical damage scalar in target state")
+		_check(session._last_attack_charge == 1 and session._will_charge.charge == 0,
+			"production weapon dispatch consumes the configured Will charge")
 		for _tick in 64:
 			session._fixed_tick(0)
 		_check(session._active_attack == null or not session._active_attack.active,

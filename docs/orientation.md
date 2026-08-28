@@ -56,7 +56,7 @@ models. The next safe authoring batch is map `$00` rooms `(6,4)`, `(8,4)`, and `
 the existing six-view neighborhood. AoM `M0000` may guide offline review for this proven map only;
 the AoM cache and all terrain generators remain outside the native runtime.
 
-The development/runtime authority split is deliberate: FFA's ROM and decompilation guide native
+The development/setup authority split is deliberate: FFA's ROM and decompilation guide native
 mechanics, combat, behaviours, and rules, while AoM's ROM and offline import tools guide the scale
 and staging of hand-authored levels. The native Godot session may open the FFA ROM during
 initialization/provisioning to create presentation assets; the gameplay state then uses authored
@@ -148,7 +148,7 @@ Two things follow from this shape and are worth holding onto:
 | Import/query the remake's AoM world | `tools/import_aom_world.py` writes the private versioned cache; `src/world/aom_world_geometry.{h,cpp}` validates room spans and owns exact visual/collision queries; `tools/compare_aom_world_cache.py` proves the cache against the source archive |
 | Choose legal native movement over authored collision | `src/app/native_world_navigation.{h,cpp}` — authored floor/climb queries and FFA fixed-tick movement policy; geometry itself never chooses input priority |
 | Own the native remake state | `src/app/native_game_session.{h,cpp}` — the current player/tick/map/room authority, independent of both source runtimes |
-| Own the Godot native session slice | `godot/app/native_game_session.gd` — composition of initialization-time FFA assets, authored voxel movement, actor presentation, and the bounded attack/first-hit path; `godot/app/physical_input.gd` owns OS-key translation |
+| Own the Godot native session slice | `godot/app/native_game_session.gd` — composition of initialization-time FFA assets, authored voxel movement, actor presentation, and the bounded attack/first-hit/damage-queue path; `godot/app/physical_input.gd` owns OS-key translation; `godot/game/native_combat_setup.gd` owns explicit native starting values |
 | Own the Godot connected voxel topology | `godot/world/authored_world_topology.gd`, `godot/world/voxel_world_preview.gd` — one map-wide support-contour source plus room-owned 1/16 voxel surfaces, shared floor queries, source-to-presentation projection, and the authored native spawn |
 | Decode and run a Godot attack frame | `godot/assets/ffa_attack_frame_decoder.gd`, `godot/game/active_attack.gd`, `godot/game/combat_resolver.gd` — immutable FFA header/stream decoding, normal-sword timing, and first-hit ordering; target damage is a later owner |
 | Present a Godot FFA actor | `godot/assets/ffa_npc_decoder.gd`, `godot/app/npc_billboard.gd` — initialization-time Rabite asset decoding and billboard presentation; actor behavior remains a separate game owner |
@@ -158,6 +158,7 @@ Two things follow from this shape and are worth holding onto:
 | Resolve Godot FFA weapon damage | `godot/game/weapon_damage_resolver.gd` — physical defense, weakness/immunity, charge, and injected-RNG queue arithmetic; shield direction and session application remain separate owners |
 | Own Godot FFA will charge and RNG state | `godot/game/will_charge.gd`, `godot/game/ffa_random.gd` — exact gauge accumulation/consumption and ROM-table random transition; setup supplies player Will, the decoded table, and the verified seed |
 | Decode Godot FFA weapon inputs | `godot/game/ffa_player_combat_inputs.gd` — setup-time equipment-table AP and weapon element/bonus decoding plus the evidenced special-state AP adjustment; current player stat/equipment state remains a caller contract |
+| Author Godot native combat setup | `data/diorama/native-combat.txt`, `godot/game/native_combat_setup.gd` — explicit player HP/stats/equipment, Will gauge, and deterministic RNG seed for the native development fixture; this is not a canonical FFA save and contains no ROM bytes |
 | Poll physical player controls | `src/app/player_input.{h,cpp}` — one keyboard/gamepad mapping consumed by both the embedded oracle and standalone native state owner |
 | Schedule and present native play | `src/app/native_world_window.{h,cpp}`, `src/game/timing.h` — SDL events, the current one-tick-per-DMG-frame scheduler, camera, bounded room-change streaming, and window presentation; no source runtime dependency |
 | Own the native hand-authored world | `src/app/native_authored_world.{h,cpp}`, `src/world/authored_world_geometry.{h,cpp}` — checked-in terrain/scene loading, base floors, support/climb queries, FFA-ROM room-art assembly, and source-to-world player projection |

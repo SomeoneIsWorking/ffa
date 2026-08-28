@@ -13,9 +13,10 @@ Comments, facade lines, climb lines, and other authoring data remain in that sou
 
 The Godot editor scene previews topology without opening any ROM. The native game scene is
 `godot/game.tscn`: during initialization it validates and decodes the player-supplied FFA ROM for
-presentation assets, then advances guest-independent native state over the authored voxel floor
-query. This is an initialization/provisioning dependency, not a source of 3D topology. It never
-opens an AoM ROM/cache or DX patch. The slice is not yet the default launcher: `./run.sh` remains
+presentation/data assets, then advances ported and adapted native state over the authored voxel
+floor query. It does not execute FFA ROM code, invoke the FFA emulator, or use the ROM as a gameplay
+interpreter. This is an initialization/provisioning dependency, not a source of 3D topology. It
+never opens an AoM ROM/cache or DX patch. The slice is not yet the default launcher: `./run.sh` remains
 the verified C++/SDL product path until the Godot session owns the remaining game systems.
 
 Run the native scene explicitly while testing it:

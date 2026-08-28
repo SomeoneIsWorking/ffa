@@ -1,0 +1,10 @@
+# Explicit native-session fixture. It is not a canonical new-game save: the player values are
+# captured from the verified FFA state fixture, and the RNG pair is retained only to make this
+# native development session deterministic. The ROM remains a setup-time source for its tables.
+player_hp 19 19
+player_stats 2 2 2
+equipment_id 1
+main_game_state 0
+will_charge 1
+will_subpoint 0
+random_state 12 125

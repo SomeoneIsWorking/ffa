@@ -6,6 +6,14 @@ const NpcDecoder = preload("res://godot/assets/ffa_npc_decoder.gd")
 const FixedStepDriver = preload("res://godot/game/fixed_step_driver.gd")
 const ActiveAttack = preload("res://godot/game/active_attack.gd")
 const CombatResolver = preload("res://godot/game/combat_resolver.gd")
+const DamageResolver = preload("res://godot/game/weapon_damage_resolver.gd")
+const CombatSetup = preload("res://godot/game/native_combat_setup.gd")
+const NpcSpawnState = preload("res://godot/game/npc_spawn_state.gd")
+const TargetState = preload("res://godot/game/target_state.gd")
+const PlayerVitals = preload("res://godot/game/player_vitals.gd")
+const WillCharge = preload("res://godot/game/will_charge.gd")
+const RandomState = preload("res://godot/game/ffa_random.gd")
+const PlayerCombatInputs = preload("res://godot/game/ffa_player_combat_inputs.gd")
 const PhysicalInput = preload("res://godot/app/physical_input.gd")
 const PlayerState = preload("res://godot/game/player_state.gd")
 
@@ -22,9 +30,19 @@ var _rom_error := ""
 var _sword_attack_frame: Dictionary = {}
 var _sword_streams: Array = []
 var _rabite_definition: Dictionary = {}
+var _rabite_stats: Dictionary = {}
+var _player_vitals: RefCounted
+var _player_stats: Dictionary = {}
+var _will_charge: RefCounted
+var _random_state: RefCounted
+var _weapon_inputs: Dictionary = {}
+var _target_state: RefCounted
 var _active_attack: RefCounted
 var _targets: Array[Dictionary] = []
 var _last_hit_target: int = -1
+var _last_hit_damage: int = -1
+var _last_random_byte: int = -1
+var _last_attack_charge: int = 0
 var _physical_input: RefCounted = PhysicalInput.new()
 
 func _ready() -> void:
@@ -56,6 +74,58 @@ func _ready() -> void:
 		status_label.text = _rom_error
 		set_process(false)
 		return
+	var combat_setup := CombatSetup.load_file()
+	if not combat_setup.ok:
+		_rom_error = "native combat setup failed: %s" % combat_setup.error
+		status_label.text = _rom_error
+		set_process(false)
+		return
+	_rabite_stats = NpcDecoder.decode_stats(_rom, int(_rabite_definition.stat_table_index))
+	if not _rabite_stats.ok:
+		_rom_error = "Rabite stats failed: %s" % _rabite_stats.error
+		status_label.text = _rom_error
+		set_process(false)
+		return
+	_weapon_inputs = PlayerCombatInputs.decode_weapon(_rom, int(combat_setup.equipment_id),
+		int(combat_setup.stat_power), int(combat_setup.main_game_state))
+	if not _weapon_inputs.ok:
+		_rom_error = "weapon setup failed: %s" % _weapon_inputs.error
+		status_label.text = _rom_error
+		set_process(false)
+		return
+	var random_table := _rom.slice(RandomState.TABLE_OFFSET,
+		RandomState.TABLE_OFFSET + RandomState.TABLE_SIZE)
+	_random_state = RandomState.new(random_table, int(combat_setup.random_state0),
+		int(combat_setup.random_state1))
+	if not _random_state.is_valid():
+		_rom_error = "native random setup is invalid"
+		status_label.text = _rom_error
+		set_process(false)
+		return
+	var spawn := NpcSpawnState.create(0x11, _rabite_definition.record_bytes,
+		_rabite_stats.record_bytes, _random_state)
+	if not spawn.ok:
+		_rom_error = "Rabite spawn failed: %s" % spawn.error
+		status_label.text = _rom_error
+		set_process(false)
+		return
+	var spawned: RefCounted = spawn.state
+	var target := TargetState.from_native_values(0, 7, spawned.current_hp, spawned.damage_timer, 0,
+		int(_rabite_stats.source.cpu_address), int(_rabite_definition.source.cpu_address),
+		_rabite_stats.record_bytes)
+	if not target.ok:
+		_rom_error = "Rabite target state failed: %s" % target.error
+		status_label.text = _rom_error
+		set_process(false)
+		return
+	_target_state = target.state
+	_player_vitals = PlayerVitals.new(int(combat_setup.player_current_hp), int(combat_setup.player_max_hp))
+	_player_stats = {
+		"stamina": int(combat_setup.stat_stamina),
+		"power": int(combat_setup.stat_power),
+		"will": int(combat_setup.stat_will),
+	}
+	_will_charge = WillCharge.new(int(combat_setup.will_charge), int(combat_setup.will_subpoint))
 	var rabite_error: Error = rabite_marker.load_from_definition(_rabite_definition)
 	if rabite_error != OK:
 		_rom_error = "Rabite presentation failed: %s" % error_string(rabite_error)
@@ -81,8 +151,15 @@ func _ready() -> void:
 	_player = PlayerState.new(authored_spawn)
 	_targets = [{
 		"object_id": 7,
-		"collision_flags": 0x91,
+		"collision_flags": spawned.collision_flags,
 		"position": authored_spawn + Vector3(-0.875, 0.0, -0.5625),
+		"current_hp": _target_state.current_hp,
+		"pending_damage": _target_state.pending_damage,
+		"physical_defense": int(_rabite_stats.physical_defense),
+		"weakness_mask": int(_rabite_stats.weakness_mask),
+		"immunity_mask": int(_rabite_stats.immunity_mask),
+		"touch_damage_elements": int(_rabite_stats.touch_damage_elements),
+		"touch_damage": int(_rabite_stats.touch_damage),
 	}]
 	_driver = FixedStepDriver.new()
 	_floor_query = Callable(world, "floor_for_step")
@@ -96,6 +173,7 @@ func _process(delta: float) -> void:
 
 func _fixed_tick(injected_held_buttons: int = -1) -> void:
 	var held: int = _physical_input.sample_keyboard() if injected_held_buttons < 0 else injected_held_buttons
+	_will_charge.tick(int(_player_stats.will))
 	var dispatch_requested: bool = _player.tick(held, _floor_query, _active_attack != null and _active_attack.active)
 	if dispatch_requested:
 		_start_sword_attack()
@@ -107,6 +185,9 @@ func _fixed_tick(injected_held_buttons: int = -1) -> void:
 
 func _start_sword_attack() -> void:
 	_last_hit_target = -1
+	_last_hit_damage = -1
+	_last_random_byte = -1
+	_last_attack_charge = _will_charge.consume()
 	var stream_index: int = ActiveAttack.NORMAL_STANDING_STREAM_BASE + _player.facing
 	if stream_index < 0 or stream_index >= _sword_streams.size():
 		_rom_error = "sword attack stream index %d is not initialized" % stream_index
@@ -129,6 +210,35 @@ func _resolve_active_attack_hit() -> void:
 	var hit := CombatResolver.first_player_attack_hit(_active_attack.attack_probe(), _targets)
 	if hit.hit:
 		_last_hit_target = int(hit.target_id)
+		var random_result: Dictionary = _random_state.next_byte()
+		if not random_result.ok:
+			_rom_error = "native random state failed: %s" % random_result.error
+			status_label.text = _rom_error
+			set_process(false)
+			return
+		_last_random_byte = int(random_result.value)
+		var damage := DamageResolver.resolve({
+			"attack_power": int(_weapon_inputs.attack_power),
+			"physical_defense": int(_targets[0].physical_defense),
+			"attack_elements": int(_weapon_inputs.attack_elements),
+			"weapon_bonus_elements": int(_weapon_inputs.weapon_bonus_elements),
+			"weakness_mask": int(_targets[0].weakness_mask),
+			"immunity_mask": int(_targets[0].immunity_mask),
+			"charge": _last_attack_charge,
+			"random_byte": _last_random_byte,
+		})
+		if not damage.ok:
+			_rom_error = "native damage resolution failed: %s" % damage.error
+			status_label.text = _rom_error
+			set_process(false)
+			return
+		_last_hit_damage = int(damage.queued_damage)
+		if not _target_state.set_pending_damage(_last_hit_damage):
+			_rom_error = "native target pending-damage update failed: %s" % _target_state.validation_error
+			status_label.text = _rom_error
+			set_process(false)
+			return
+		_targets[0]["pending_damage"] = _target_state.pending_damage
 
 func _update_presentation() -> void:
 	if _player == null:
@@ -138,8 +248,10 @@ func _update_presentation() -> void:
 	if _active_attack != null and _active_attack.active:
 		combat_status = "\nSword frame %d" % _active_attack.current_step
 	if _last_hit_target >= 0:
-		combat_status += "\nHit NPC $%02X (damage deferred)" % _last_hit_target
-	status_label.text = "FFA native\nroom-space: %.3f, %.3f, %.3f\nticks: %d\nArrow keys move · Z/X attack%s" % [
+		combat_status += "\nHit NPC $%02X (queued %d)" % [_last_hit_target, _last_hit_damage]
+	status_label.text = "FFA native\nHP: %d/%d · AP: %d · Will: %d\nroom-space: %.3f, %.3f, %.3f\nticks: %d\nArrow keys move · Z/X attack%s" % [
+		_player_vitals.current_hp, _player_vitals.max_hp, _weapon_inputs.attack_power,
+		_will_charge.charge,
 		_player.position.x, _player.position.y, _player.position.z, _player.tick_count, combat_status]
 	rabite_marker.position = _project_for_presentation(_targets[0].position) + Vector3(0.0, 0.55, 0.0)
 

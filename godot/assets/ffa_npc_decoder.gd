@@ -19,6 +19,9 @@ const NPC_TABLE_FILE_OFFSET: int = 0xDF5A
 const NPC_DATA_RECORD_BYTES: int = 0x18
 const NPC_DATA_RECORD_COUNT: int = 191
 const TARGET_RECORD_FILE_OFFSET: int = NPC_TABLE_FILE_OFFSET + TARGET_ACTOR_ID * NPC_DATA_RECORD_BYTES
+const NPC_STATS_TABLE_FILE_OFFSET: int = 0xD9FE
+const NPC_STATS_RECORD_BYTES: int = 0x0E
+const NPC_STATS_RECORD_COUNT: int = 98
 
 const GRAPHICS_POINTER_OFFSET: int = 0x04
 const TILE_ORDER_POINTER_OFFSET: int = 0x06
@@ -44,6 +47,36 @@ const METASPRITE_ENTRY_COUNT: int = 12
 
 static func decode_rabite_definition(rom: PackedByteArray) -> Dictionary:
 	return decode_actor_definition(rom, TARGET_ACTOR_ID)
+
+## Decode the stat row selected by an NPC_DATA record during setup. The returned values are
+## native inputs; no gameplay call reads the ROM after the session initialization boundary.
+static func decode_stats(rom: PackedByteArray, stat_index: int) -> Dictionary:
+	if stat_index < 0 or stat_index >= NPC_STATS_RECORD_COUNT:
+		return _failure("NPC stat index %d is outside 0..%d" % [stat_index, NPC_STATS_RECORD_COUNT - 1])
+	var record_offset := NPC_STATS_TABLE_FILE_OFFSET + stat_index * NPC_STATS_RECORD_BYTES
+	var record_end := record_offset + NPC_STATS_RECORD_BYTES
+	if record_end > rom.size():
+		return _failure("ROM has %d bytes; NPC stat row needs bytes $%x..$%x" %
+			[rom.size(), record_offset, record_end - 1])
+	var record := rom.slice(record_offset, record_end)
+	return {
+		"ok": true,
+		"stat_index": stat_index,
+		"source": {"bank": NPC_TABLE_BANK, "cpu_address": 0x59FE + stat_index * NPC_STATS_RECORD_BYTES,
+			"rom_offset": record_offset},
+		"record_bytes": record,
+		"speed": int(record[0x00]),
+		"base_hp": int(record[0x01]),
+		"weakness_mask": int(record[0x03]),
+		"immunity_mask": int(record[0x04]),
+		"touch_damage_elements": int(record[0x05]),
+		"touch_damage": int(record[0x06]),
+		"physical_defense": int(record[0x07]),
+		"magical_defense": int(record[0x08]),
+		"touch_status_effect": int(record[0x0B]),
+		"experience": int(record[0x0C]),
+		"gold": int(record[0x0D]),
+	}
 
 static func decode_actor_definition(rom: PackedByteArray, actor_id: int) -> Dictionary:
 	if actor_id != TARGET_ACTOR_ID:
