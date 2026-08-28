@@ -80,6 +80,14 @@ func _test_decode_and_mutation() -> void:
 		"invalid deferred damage is rejected without corrupting state")
 	_check(not target.set_damage_timer(0x100) and target.damage_timer == 0x20,
 		"invalid damage timer is rejected without corrupting state")
+	_check(target.set_current_hp(5) and target.set_pending_damage(8),
+		"damage application fixture accepts a pending value")
+	var applied: Dictionary = target.apply_pending_damage()
+	_check(applied.ok and applied.applied == 8 and applied.killed and target.current_hp == 0 and
+		target.pending_damage == 0, "deferred damage clears and saturates HP at zero")
+	var empty_application: Dictionary = target.apply_pending_damage()
+	_check(empty_application.ok and empty_application.applied == 0 and not empty_application.killed,
+		"an empty deferred-damage field is a no-op")
 
 func _test_invalid_inputs() -> void:
 	var stats := PackedByteArray()
@@ -110,6 +118,9 @@ func _test_invalid_inputs() -> void:
 	_check(not uninitialized.is_valid and uninitialized.validation_error != "",
 		"an uninitialized target cannot masquerade as valid state")
 	_check(not uninitialized.set_damage_timer(1), "invalid state mutation fails explicitly")
+	var invalid_application: Dictionary = uninitialized.apply_pending_damage()
+	_check(not invalid_application.ok and "invalid" in invalid_application.error,
+		"invalid target state cannot apply deferred damage")
 
 func _write_u16_le(bytes: PackedByteArray, offset: int, value: int) -> void:
 	bytes[offset] = value & 0xFF

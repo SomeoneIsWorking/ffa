@@ -206,9 +206,10 @@ validated ROM from the existing disassembly checkout and with the ROM-missing re
 Gap: initialization currently keeps the validated ROM bytes in memory while creating actor textures
 and decoding the sword/Rabite definitions; a durable generated asset cache/provisioning command is
 not yet present. The Rabite is one hand-authored target fixture, and the active attack only reports
-its first collision: HP/deferred damage application, actor behavior, moving/special attack streams,
-props, room streaming, saves, menus, and `run.sh` integration remain missing, so this scene is a
-migration slice rather than the shipping product.
+its first collision. `rabite_behavior.gd` isolates the evidenced timer/selector/action-table
+boundary, but is not yet composed with a moving actor or session state. Session HP/deferred damage,
+moving/special attack streams, props, room streaming, saves, menus, and `run.sh` integration remain
+missing, so this scene is a migration slice rather than the shipping product.
 
 ### S011 — Import and query the complete corresponding AoM world geometry and collision
 

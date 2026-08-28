@@ -195,6 +195,19 @@ func set_damage_timer(value: int) -> bool:
 	_damage_timer = value
 	return true
 
+## Apply the already-decoded deferred damage exactly as damageNpc does at bank03:$48d7.
+## Damage calculation, shields, and elemental policy belong to the caller; this only clears the
+## pending field and performs the saturating HP subtraction in subHPNpc at bank03:$4a0b.
+func apply_pending_damage() -> Dictionary:
+	if not _can_mutate():
+		return {"ok": false, "error": _validation_error}
+	var damage := _pending_damage
+	_pending_damage = 0
+	if damage == 0:
+		return {"ok": true, "applied": 0, "killed": false}
+	_current_hp = maxi(_current_hp - damage, 0)
+	return {"ok": true, "applied": damage, "killed": _current_hp == 0}
+
 func _install(slot: int, address: int, object_id_value: int, hp: int, deferred_damage: int,
 		physical: int, magical: int, weaknesses: int, immunities: int, touch_elements: int,
 		touch_value: int, touch_status: int, timer: int, status: int, stats_pointer: int,
