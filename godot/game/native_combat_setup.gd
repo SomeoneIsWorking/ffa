@@ -9,7 +9,7 @@ const REQUIRED_KEYS := [
 	"player_hp", "player_stats", "equipment_id", "main_game_state", "will_charge",
 	"will_subpoint", "player_defense", "random_state",
 ]
-const OPTIONAL_KEYS := ["player_mana", "starting_item"]
+const OPTIONAL_KEYS := ["player_mana", "starting_item", "starting_magic"]
 
 static func load_file(path: String = "res://data/diorama/native-combat.txt") -> Dictionary:
 	if not FileAccess.file_exists(path):
@@ -84,6 +84,9 @@ static func _validate(values: Dictionary) -> Dictionary:
 	var starting_item := int(values.get("starting_item", 0))
 	if starting_item != 0 and (starting_item < 9 or starting_item > 65):
 		return _failure("starting_item must be 0 or in the FFA unified item range 9..65")
+	var starting_magic := int(values.get("starting_magic", 0))
+	if starting_magic != 0 and (starting_magic < 1 or starting_magic > 8):
+		return _failure("starting_magic must be 0 or in the FFA spell range 1..8")
 	if int(values["will_charge"]) > 0x40:
 		return _failure("will_charge must be in the FFA range 0..$40")
 	for value in random_state:
@@ -104,6 +107,7 @@ static func _validate(values: Dictionary) -> Dictionary:
 		"will_subpoint": int(values["will_subpoint"]),
 		"player_defense": int(values["player_defense"]),
 		"starting_item": starting_item,
+		"starting_magic": starting_magic,
 		"random_state0": int(random_state[0]),
 		"random_state1": int(random_state[1]),
 	}

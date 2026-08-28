@@ -57,7 +57,7 @@ directional movement, a hand-authored thirty-six-room voxel region with connecte
 extensions, volumetric authored landmarks with solid authored occupancy, FFA player/Rabite/Goblin art, source-selected NPC
 behavior rows, sword combat timing, deferred damage, the Rabite's decoded cardinal projectile, and
 initial FFA-shaped item/spell/equipment state plus the adapted C-key Cure-family item path and
-M-key item/magic/equipment selection menu; other item effects, progression, saves, full
+M-key item/magic/equipment selection menu and the adapted V-key Cure spell path; other item effects, progression, saves, full
 actor/projectile behavior, and the rest of the world are still being migrated.
 
 ## How it works

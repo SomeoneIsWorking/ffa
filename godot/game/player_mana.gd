@@ -31,8 +31,11 @@ func restore(amount: int) -> Dictionary:
 	return {"ok": true, "amount": amount, "restored": _current_mana - previous_mana,
 		"remaining_mana": _current_mana}
 
+func can_spend(amount: int) -> bool:
+	return _is_u16(amount) and amount <= _current_mana
+
 func spend(amount: int) -> bool:
-	if not _is_u16(amount) or amount > _current_mana:
+	if not can_spend(amount):
 		return false
 	_current_mana -= amount
 	return true

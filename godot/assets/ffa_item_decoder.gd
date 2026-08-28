@@ -93,6 +93,7 @@ static func _decode_table(rom: PackedByteArray, file_offset: int, cpu_address: i
 				"rom_offset": offset,
 			},
 			"record_bytes": record,
+			"mana_cost": record[9] & 0x1F,
 			"multi_use": (record[9] & MULTI_USE_FLAG) != 0,
 			"usable": (record[10] & USABLE_FLAG) != 0,
 			"category_flags": record[10] & EQUIPMENT_CATEGORY_MASK,

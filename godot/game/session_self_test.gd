@@ -32,8 +32,10 @@ func _run_real_session() -> void:
 		"session resolves the configured Broad Sword AP during initialization")
 	_check(session._inventory != null and session._item_definitions.size() == 57 and
 		session._spell_definitions.size() == 8 and session._equipment_definitions.size() == 46 and
-		session._inventory.equipment_slots[0] == 1 and
+		 session._inventory.equipment_slots[0] == 1 and
 		session._inventory.equipped_weapon_id == 1 and
+		session._inventory.magic_slots[0] == 1 and
+		session._inventory.equipped_magic_id == 1 and
 		session._inventory.item_slots[0] == 0x89 and
 		session._inventory.equipped_item_id == 0x89,
 		"session installs decoded FFA inventory tables and equips the configured weapon/item state")
@@ -114,6 +116,20 @@ func _run_real_session() -> void:
 			session._fixed_tick(0)
 	_check(session._active_attack == null or not session._active_attack.active,
 		"production sword timeline eventually completes")
+	var spell_session: Node = load("res://godot/game.tscn").instantiate()
+	root.add_child(spell_session)
+	await process_frame
+	_check(spell_session._inventory.equipped_magic_id == 1 and spell_session._player_mana.current_mana == 6,
+		"production session equips the configured Cure spell and mana")
+	spell_session._player_vitals.set_current_hp(1)
+	spell_session._fixed_tick(InputFrame.SPELL)
+	_check(spell_session._last_spell_cast.ok and spell_session._last_spell_cast.spell_id == 1 and
+		spell_session._last_spell_cast.mana_cost == 2 and
+		spell_session._last_spell_cast.mana_remaining == 4 and
+		spell_session._last_spell_cast.will_used == 1 and
+		spell_session._player_vitals.current_hp > 1,
+		"production spell input spends decoded mana/Will and restores native HP")
+	spell_session.queue_free()
 	var projectile_session: Node = load("res://godot/game.tscn").instantiate()
 	root.add_child(projectile_session)
 	await process_frame

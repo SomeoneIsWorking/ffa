@@ -6,6 +6,7 @@ player_mana 6 6
 player_stats 2 2 2
 equipment_id 1
 starting_item 9
+starting_magic 1
 main_game_state 0
 will_charge 1
 will_subpoint 0

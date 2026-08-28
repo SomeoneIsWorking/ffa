@@ -21,6 +21,7 @@ const RandomState = preload("res://godot/game/ffa_random.gd")
 const PlayerCombatInputs = preload("res://godot/game/ffa_player_combat_inputs.gd")
 const Inventory = preload("res://godot/game/inventory.gd")
 const ItemEffects = preload("res://godot/game/item_effects.gd")
+const SpellEffects = preload("res://godot/game/spell_effects.gd")
 const NativeMenuState = preload("res://godot/game/native_menu.gd")
 const PhysicalInput = preload("res://godot/app/physical_input.gd")
 const PlayerState = preload("res://godot/game/player_state.gd")
@@ -77,6 +78,7 @@ var _last_damage_application: Dictionary = {}
 var _last_player_damage: Dictionary = {}
 var _last_projectile_damage: Dictionary = {}
 var _last_item_use: Dictionary = {}
+var _last_spell_cast: Dictionary = {}
 ## Equipment elemental-resistance decoding is not yet ported; zero is the explicit native setup.
 var _player_elemental_resistances: int = 0
 var _physical_input: RefCounted = PhysicalInput.new()
@@ -193,6 +195,14 @@ func _ready() -> void:
 			status_label.text = _rom_error
 			set_process(false)
 			return
+	if int(combat_setup.starting_magic) > 0:
+		var magic_result: Dictionary = _inventory.give_magic(int(combat_setup.starting_magic))
+		if not magic_result.ok or not magic_result.added or not _inventory.equip_magic(
+			int(combat_setup.starting_magic)):
+			_rom_error = "native starting magic setup failed"
+			status_label.text = _rom_error
+			set_process(false)
+			return
 	_weapon_inputs = PlayerCombatInputs.decode_weapon(_rom, int(_inventory.equipped_weapon_id),
 		int(combat_setup.stat_power), int(combat_setup.main_game_state))
 	if not _weapon_inputs.ok:
@@ -292,6 +302,8 @@ func _fixed_tick(injected_held_buttons: int = -1) -> void:
 	var dispatch_requested: bool = _player.tick(held, _floor_query, _active_attack != null and _active_attack.active)
 	if (_player.last_input.newly_pressed_buttons & InputFrame.ITEM) != 0:
 		_use_equipped_item()
+	if (_player.last_input.newly_pressed_buttons & InputFrame.SPELL) != 0:
+		_cast_equipped_spell()
 	_tick_npc_actor()
 	_tick_projectiles()
 	_sync_target_state()
@@ -408,6 +420,50 @@ func _use_equipped_item() -> void:
 		"mana_restored": mana_restored.restored,
 		"remaining": consumed.remaining,
 		"removed": consumed.removed,
+	}
+
+func _cast_equipped_spell() -> void:
+	_last_spell_cast = {}
+	if _inventory == null or _inventory.equipped_magic_id == Inventory.EMPTY_ID:
+		_last_spell_cast = {"ok": false, "error": "no spell equipped"}
+		return
+	var spell_id: int = _inventory.equipped_magic_id & 0x7F
+	var definition: Dictionary = _spell_definitions.get(spell_id, {})
+	if definition.is_empty():
+		_last_spell_cast = {"ok": false, "error": "spell ID %d is not decoded" % spell_id}
+		return
+	if spell_id != SpellEffects.CURE_SPELL_ID:
+		_last_spell_cast = {"ok": false, "error": "spell ID %d has no ported native effect" % spell_id}
+		return
+	var cost: int = int(definition.get("mana_cost", 0))
+	if not _player_mana.can_spend(cost):
+		_last_spell_cast = {"ok": false, "error": "not enough mana"}
+		return
+	var random_result: Dictionary = _random_state.next_byte()
+	if not random_result.ok:
+		_last_spell_cast = random_result
+		return
+	var effect: Dictionary = SpellEffects.resolve(spell_id, _spell_definitions,
+		int(_player_stats.will), _will_charge.charge, int(random_result.value))
+	if not effect.ok:
+		_last_spell_cast = effect
+		return
+	if not _player_mana.spend(cost):
+		_last_spell_cast = {"ok": false, "error": "mana changed before spell cast"}
+		return
+	var charge_used: int = _will_charge.consume()
+	var restored: Dictionary = _player_vitals.restore_health(int(effect.restore_hp))
+	if not restored.ok:
+		_last_spell_cast = restored
+		return
+	_last_spell_cast = {
+		"ok": true,
+		"spell_id": spell_id,
+		"mana_cost": cost,
+		"mana_remaining": _player_mana.current_mana,
+		"will_used": charge_used,
+		"restored": restored.restored,
+		"random_byte": random_result.value,
 	}
 
 func _sync_target_state() -> void:
@@ -545,9 +601,16 @@ func _update_presentation() -> void:
 				int(_last_item_use.mana_restored), int(_last_item_use.remaining)]
 		else:
 			combat_status += "\nItem unavailable: %s" % String(_last_item_use.get("error", "unknown"))
+	if not _last_spell_cast.is_empty():
+		if bool(_last_spell_cast.get("ok", false)):
+			combat_status += "\nSpell $%02X restored %d HP (%d MP left)" % [
+				int(_last_spell_cast.spell_id), int(_last_spell_cast.restored),
+				int(_last_spell_cast.mana_remaining)]
+		else:
+			combat_status += "\nSpell unavailable: %s" % String(_last_spell_cast.get("error", "unknown"))
 	if _npc_actor != null and _npc_actor.blocked_on_opaque_action:
 		combat_status += "\nNPC action $%02X needs object-jump port" % _npc_actor.current_action
-	status_label.text = "FFA native\nHP: %d/%d · MP: %d/%d · DP: %d · AP: %d · Will: %d\nroom-space: %.3f, %.3f, %.3f\nticks: %d\nArrows move · Z/X attack · C use item · M menu%s" % [
+	status_label.text = "FFA native\nHP: %d/%d · MP: %d/%d · DP: %d · AP: %d · Will: %d\nroom-space: %.3f, %.3f, %.3f\nticks: %d\nArrows move · Z/X attack · C item · V spell · M menu%s" % [
 		_player_vitals.current_hp, _player_vitals.max_hp, _player_mana.current_mana,
 		_player_mana.max_mana, _player_defense, _weapon_inputs.attack_power,
 		_will_charge.charge,

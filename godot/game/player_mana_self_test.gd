@@ -10,7 +10,8 @@ func _init() -> void:
 	var restored: Dictionary = mana.restore(8)
 	_check(restored.ok and restored.restored == 4 and mana.current_mana == 6,
 		"mana restoration clamps to the native max field")
-	_check(mana.spend(3) and mana.current_mana == 3 and not mana.spend(4),
+	_check(mana.can_spend(3) and mana.spend(3) and mana.current_mana == 3 and
+		not mana.can_spend(4) and not mana.spend(4),
 		"mana spending refuses an unaffordable amount")
 	var invalid: RefCounted = Mana.new(7, 6)
 	_check(invalid.validation_error != "", "invalid mana ordering is rejected")

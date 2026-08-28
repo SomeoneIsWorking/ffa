@@ -15,7 +15,8 @@ const A: int = 1 << 4
 const B: int = 1 << 5
 const ITEM: int = 1 << 6
 const MENU: int = 1 << 7
-const BUTTON_MASK: int = (1 << 8) - 1
+const SPELL: int = 1 << 8
+const BUTTON_MASK: int = (1 << 9) - 1
 
 enum Direction {
 	NONE,

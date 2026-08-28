@@ -143,7 +143,7 @@ DX patch absent started at a hand-authored lower-east support in map `$00` room 
 its elevated neighborhood, and projected the player's source coordinate onto the authored support.
 
 Gap: the native Godot scene is now the default shipping loop, but the C++/SameBoy guest remains the
-development oracle. Native item effects outside the Cure-family path, progression, room events, and saves do
+development oracle. Native item and spell effects outside the ported Cure-family paths, progression, room events, and saves do
 not yet exist, and FFA's evidenced occasional zero/catch-up logic ticks are not represented by the
 native scheduler. Issue 89 records why live guest state is not used as a bridge.
 
@@ -241,11 +241,13 @@ non-compacting removal, selected weapon/spell/item state, and the configured Bro
 `godot/game/item_effects.gd`
 ports the decoded Cure-family HP/MP field mapping, and the adapted C-key session path consumes a
 multi-use Cure item and applies its HP result through `player_vitals.gd`; `player_mana.gd` owns
-the corresponding bounded MP state. `godot/game/native_menu.gd` owns the adapted M/Z/X item,
+the corresponding bounded MP state. `godot/game/spell_effects.gd` ports Cure spell `$01`'s
+decoded mana cost, random/Wisdom/Will HP formula, and Will consumption through the same native
+owners. `godot/game/native_menu.gd` owns the adapted M/Z/X item,
 magic, and equipment selection pages; opening it pauses native simulation and the overlay only
 presents that state. The real-ROM session self-test verifies all three table
-counts, the copied Cure record, the equipped Broad Sword, and one production item use after the
-source bytes are released.
+counts, the copied Cure record, the equipped Broad Sword, one production item use, and one
+production Cure spell cast after the source bytes are released.
 The asset, NPC, target, game, editor, editor-load, and explicit game-scene checks pass with the real
 validated ROM from the existing disassembly checkout and with the ROM-missing refusal path. The
 Godot project checker runs the topology and damage arithmetic self-tests in addition to the existing
@@ -275,7 +277,7 @@ target runtime state, direct actions, the `$20-$3f` and `$44-$5f` `call_03_5535 
 completes the disassembly's `$00`, `$16-$1a`, `$40-$43`, `$60-$63`, and `$80+` no-op entries.
 The native session now emits and resolves the Rabite's action `$02` projectile request, but other
 projectile classes and status-effect delivery remain missing. Item effects outside the Cure-family
-HP/MP path, pickup, spell casting,
+HP/MP path, pickup, other spell/item effects,
 progression, prop interaction/vertical clearance, room streaming, saves, full menu flow, and complete actor
 behavior remain missing, so this scene is the native product start but not yet the complete game.
 
