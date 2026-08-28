@@ -39,8 +39,9 @@ Constraints and non-goals:
   not a gameplay authority.
 - Exact Game Boy hardware timing is not required in the native product, but observable game feel
   must be measured rather than guessed.
-- Authored geometry retains explicit ownership, bounds, and validation denominators; visual similarity
-  is not permission to infer or collapse topology.
+- Authored geometry retains explicit ownership, bounds, and validation denominators. AoM is explicitly
+  permitted to guide entirely new topology and level staging, but its runtime triangles and collision
+  data are never copied into the product or loaded during gameplay.
 - The existing embedded FFA path remains a development oracle during migration, not the final
   product architecture.
 

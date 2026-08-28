@@ -1,10 +1,11 @@
 ---
 id: C088
 kind: claim
-status: holds
+status: falsified
 created: 2026-08-25
 tags: hd2d
 depends: src/world/terrain_wall_geometry.cpp
+falsified_on: 2026-08-28
 ---
 
 ## Claim
@@ -18,3 +19,9 @@ tests/room_patterns_tests.cpp: diagonal contour vertices all satisfy x==z with n
 ## What would falsify it
 
 a headless render of a diagonal contour whose silhouette shows axis-aligned voxel steps, or a wall whose rock texture stretches when the edge length changes
+
+## FALSIFIED 2026-08-28
+
+terrain_wall_geometry now emits axis-aligned vertical faces per 1/16 path and height voxel; the former diagonal-plane test no longer describes the implementation
+
+> Anything that cited this claim as proof must be re-checked. Grep the repo for it.

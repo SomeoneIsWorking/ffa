@@ -140,9 +140,10 @@ DX patch absent started at a hand-authored lower-east support in map `$00` room 
 its elevated neighborhood, and projected the player's source coordinate onto the authored support.
 
 Gap: the default shipping loop still advances the embedded FFA guest because the interactive native
-slice only implements directional movement. The new `game/native_combat` seam resolves attack
-eligibility and first-hit ordering, but it is not yet wired into the session. Damage, items, actors, progression, room
-events, pause/menu state, and saves do not exist. FFA's evidenced occasional zero/catch-up logic
+slice only implements directional movement. The new `game/native_attack` and `game/native_combat`
+seams resolve evidenced attack input, eligibility, and first-hit ordering, but they are not yet
+wired into the session. Damage, items, actors, progression, room events, pause/menu state, and saves
+do not exist. FFA's evidenced occasional zero/catch-up logic
 ticks are not yet represented by the native scheduler. Issue 89 records why live guest state is not
 used as a bridge.
 
@@ -161,11 +162,14 @@ reconstruction. The embedded oracle's independently verified DX path remains sep
 
 Evidence: `game/native_combat` reproduces the evidenced player/friendly attack classes, six
 attackable target classes, strict 16-source-pixel broad phase, inclusive attack range, self-skip,
-object-ID scan order 7–19, and first-hit behavior. The production seam has 18 passing checks and
-uses the shared 1/16-cell world scale.
+object-ID scan order 7–19, and first-hit behavior. `game/native_attack` additionally reproduces
+the newly-pressed A/B input gate, active-attack/Moog suppression, attack state `$02`, and the
+dispatcher return transition. The two production seams have 30 passing checks and use the shared
+1/16-cell world scale.
 
-Gap: damage, shields, NPC AI, elemental modifiers, randomness, and session integration are not
-implemented because their complete runtime inputs have not been isolated.
+Gap: damage, shields, NPC AI, elemental modifiers, randomness, and `NativeGameSession` integration
+are not implemented because their complete runtime inputs have not been isolated. The attack
+seam is therefore evidence-backed library behavior, not playable combat yet.
 
 ### S011 — Import and query the complete corresponding AoM world geometry and collision
 

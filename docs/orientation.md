@@ -315,17 +315,22 @@ The level-zero ground picture
 continues underneath an elevated layer, so the outside of a concave cap reveals lower terrain rather
 than the renderer's clear colour.
 
-Connected contour surfaces keep the shared 1/16-cell voxel grid for cap selection — support caps
-select whole voxel-top faces by exact polygon coverage while preserving the
-authored projected area. `terrain_wall_geometry` uses that same lattice for terrain surface
-quad per facade/closure edge directly on the authored polygon line, and the atlas patch splitter
-subdivides it at 8x8-tile boundaries. Diagonal contours therefore render as straight walls instead
-of axis-aligned staircases. Voxel size does not reduce texture resolution: authored facades map
-their complete source strip across the corresponding path, while generic closures repeat live FFA
-cliff art at one metatile per cell. Each coarse face samples only its matching source subrectangle,
-splitting at atlas/palette boundaries. Diagonal contours therefore keep the original cliff picture
-on a coarse voxel silhouette. The authored X/Z polygons and Y elevations remain authoritative and
-unchanged, including across room seams.
+Connected contour surfaces keep the shared 1/16-cell voxel grid for cap selection and wall emission.
+Support caps select whole voxel-top faces by exact polygon coverage while preserving the authored
+projected area. `terrain_wall_geometry` turns every facade/closure edge into axis-aligned vertical
+faces on that same lattice; diagonal contours become deliberate voxel staircases rather than hidden
+planar geometry. Voxel size does not reduce texture resolution: authored facades map their complete
+source strip across the corresponding path, while generic closures repeat live FFA cliff art at one
+metatile per cell. Each voxel face samples only its matching source pixel. Fractional authored
+spans are quantized to the lattice, so no terrain wall can introduce a second sub-voxel scale. The
+authored X/Z polygons and Y elevations remain authoritative, including across room seams.
+
+`tools/validate_native_world_manifest.py --rom <base-ffa-rom>` is the coverage audit for this
+boundary. It derives the playable room/cell denominator from the base ROM, counts native terrain
+views, semantic level cells, support-cap voxel equivalents, placed model instances, and reusable
+model voxels separately, and deliberately excludes `shapes.txt`, AoM caches, and DX input. The
+current audit is 10/1068 playable room views; this is a coverage measure, not a claim that the
+remaining world is already authored.
 
 The rejected map `$00` hypothesis has eight map-space support loops. Five connected loops occupy
 five room views: the level-3 eastern contour conserves 29 cell² across two rooms, the southeast level-1

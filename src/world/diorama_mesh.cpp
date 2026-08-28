@@ -11,6 +11,7 @@
 #include "world/room_scene_geometry.h"
 #include "world/terrain_facade_geometry.h"
 #include "world/terrain_support_geometry.h"
+#include "world/voxel_scale.h"
 #include "world/voxel_surface_mesh.h"
 
 namespace ffa::world {
@@ -207,7 +208,7 @@ RoomMesh build_room_mesh(std::span<const std::uint8_t> room_tiles, std::span<con
     const auto record_walk_surface = [&](const VoxModel& m, float x0, float z0, int cells_w, int cells_h,
                                          const ShapeSpec& spec) {
         if (!spec.walk_surface) return;
-        constexpr float kV  = 1.0f / kVoxelsPerCell;
+        constexpr float kV  = kWorldVoxelSize;
         const float scale_y = spec.height > 0.0f ? spec.height / m.cells_y() : 1.0f;
         const float width   = spec.model_width > 0.0f ? spec.model_width : m.cells_x();
         const float depth   = spec.model_depth > 0.0f ? spec.model_depth : m.cells_z();

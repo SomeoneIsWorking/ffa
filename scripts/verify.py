@@ -56,6 +56,8 @@ FORMAT_PATHS = (
     "src/game/native_simulation.h",
     "src/game/native_combat.cpp",
     "src/game/native_combat.h",
+    "src/game/native_attack.cpp",
+    "src/game/native_attack.h",
     "src/game/facing.h",
     "src/game/state.h",
     "src/game/timing.h",
@@ -98,6 +100,7 @@ FORMAT_PATHS = (
     "tests/native_player_presentation_tests.cpp",
     "tests/native_reference_palette_tests.cpp",
     "tests/native_combat_tests.cpp",
+    "tests/native_attack_tests.cpp",
     "tests/native_simulation_tests.cpp",
     "tests/room_patterns_tests.cpp",
     "tests/room_scene_geometry_tests.cpp",
@@ -150,6 +153,7 @@ def main() -> int:
     run([sys.executable, "tools/compare_world_geometry.py", "--selftest"])
     run([sys.executable, "tools/import_aom_world.py", "--selftest"])
     run([sys.executable, "tools/compare_aom_world_cache.py", "--selftest"])
+    run([sys.executable, "tools/validate_native_world_manifest.py", "--selftest"])
 
     configure_env = os.environ.copy()
     configure_env["CXX"] = clangxx

@@ -1295,7 +1295,10 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 - evidence: The SDL3 GPU renderer reconstructs shipping FFA BG art and native actor/OBJ presentation through verified boundaries. `CliffEmbeddingLibrary` decodes all 256 map-$00 rooms before streaming, labels 15 horizontal components, derives 22 acyclic upper/lower relations, rejects orphan plateaus, and assigns ordinal levels 0..4. Pictured facade depth is not height. The authored plateau table covers all 14 elevated components by FFA map-space anchor, spans heights 2..9, and is rejected if it changes the FFA order. Complete source cliff runs interpolate once between those metric endpoints; `world_z = source_z + height` turns them into steep faces and flat shifted caps, while 319 globally owned edge closures make the projected mesh continuous across rooms. `RoomMesh::project_guest` and static props use the same transform. The exact correspondence atlas maps 256/256 FFA rooms to `M0000_xx_yy`; room-owned collision samples cover 13/15 components, visual fallback resolves 15/15, and all 14 authored heights match the mapped medians. Real DX/Vulkan rooms (7,4), (7,5), and (3,3) streamed 25/25 chunks with no clear profile gaps; the corrected 3x3 comparison includes `M0000_07_04` through `_07_06`, 9/9 named cells, and 5,954 triangles.
 - where: src/app/scene_assets.cpp, src/world/outdoor_terrain.cpp, src/world/cliff_height_calibration.cpp, src/world/cliff_embedding.cpp, src/world/room_scenes.cpp, src/world/room_patterns.cpp, src/world/terrain_support_geometry.cpp, src/world/diorama_mesh.cpp, src/app/connected_world.cpp, data/diorama/terrain/00.plateau-heights, tools/map_world_correspondence.py, tools/measure_aom_height_reference.py, tools/compare_runtime_aom.py, docs/terrain-generation.md, tests/room_patterns_tests.cpp, tests/world_tests.cpp
 - gap: The calibrated embedding is evidenced only for connected outdoor map $00; other maps remain flat. Vine mount/dismount still needs authored 3D climb paths beyond the native on-vine predicate. The AoM visual panel is not one simultaneous Vita framebuffer. Native audio remains outside this renderer step. UI/text presentation is partial: the diorama has semantic RmlUi status, but the original dialog/window tile layer remains unpresented.
-- notes: Terrain walls are edge quads, not voxel steps, since 2026-08-25 (C088). The old per-voxel staircase lived in terrain_voxel_wall.{h,cpp}, deleted in the same change that added terrain_wall_geometry.{h,cpp}.
+- notes: Terrain walls now emit axis-aligned vertical faces on the shared 1/16-cell lattice. The
+  authored contour remains the topology authority, while fractional spans quantize to voxel
+  boundaries and each emitted face samples one source pixel. This supersedes C088's true-quad
+  contract; complete room coverage remains a separate gap.
 
 
 
@@ -1552,7 +1555,7 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 ### native-attack-collision — Native first-hit attack collision seam
 - status: re-partial
 - deps: metatile-collision
-- evidence: src/game/native_combat.cpp and native_combat_tests.cpp reproduce the evidenced attack/target classes, strict 16-source-pixel broad phase, inclusive range, self-skip, object-ID order 7-19, and first-hit behavior; 18 checks pass.
-- where: src/game/native_combat.{h,cpp}
-- gap: Attack input, damage, shields, NPC AI, modifiers, randomness, and NativeGameSession integration remain unimplemented.
+- evidence: src/game/native_combat.cpp and native_combat_tests.cpp reproduce the evidenced attack/target classes, strict 16-source-pixel broad phase, inclusive range, self-skip, object-ID order 7-19, and first-hit behavior; native_attack_tests.cpp additionally covers the newly-pressed A/B gate, active-attack/Moog suppression, attack state $02, and dispatcher completion; 30 focused checks pass.
+- where: src/game/native_combat.{h,cpp}, src/game/native_attack.{h,cpp}
+- gap: Damage, shields, NPC AI, modifiers, randomness, and NativeGameSession integration remain unimplemented.
 - notes: The seam stops at collision because the complete damage-state inputs are not isolated.
