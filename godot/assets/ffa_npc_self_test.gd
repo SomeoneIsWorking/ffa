@@ -151,6 +151,20 @@ func _test_real_rom_if_supplied() -> void:
 		_check(stats.base_hp == 1 and stats.physical_defense == 1 and stats.weakness_mask == 4 and
 			stats.immunity_mask == 0 and stats.projectile_type == 0,
 			"real Rabite combat and projectile stat inputs preserve the source fields")
+	var goblin := Decoder.decode_actor_definition(loaded.bytes, 0x12)
+	_check(goblin.ok and goblin.actor_name == "NPC_GOBLIN" and goblin.source.rom_offset == 0xE10A,
+		"real Goblin NPC_DATA row is decoded from its source-table address")
+	if goblin.ok:
+		_check(goblin.behavior_bytes == PackedByteArray([0x02, 0x02, 0x03, 0x03]) and
+			goblin.metasprite_pointer == 0x7CB6 and goblin.graphics.tile_count == 16,
+			"real Goblin keeps its selector bytes, metasprite pointer, and tile count")
+	var behavior_table := Decoder.decode_behavior_table(loaded.bytes)
+	_check(behavior_table.ok and behavior_table.rows.size() == 30 and
+		behavior_table.rows[0x02] == PackedByteArray([
+			0x07, 0x06, 0x07, 0x06, 0x07, 0x08, 0x04, 0x04, 0x04, 0x04, 0x04, 0x04,
+			0x04, 0x04, 0x0F, 0x0F, 0x09, 0x09, 0x09, 0x09, 0x10, 0x10, 0x10, 0x10,
+			0x10, 0x10, 0x10, 0x10, 0x10, 0x10, 0x10, 0x10,
+		]), "real shared NPC behavior table preserves its bounded source rows")
 
 func _check(condition: bool, description: String) -> void:
 	if not condition:

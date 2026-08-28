@@ -37,6 +37,9 @@ var _sword_attack_frame: Dictionary = {}
 var _sword_streams: Array = []
 var _rabite_definition: Dictionary = {}
 var _rabite_stats: Dictionary = {}
+var _npc_definitions: Dictionary = {}
+var _npc_stats_by_index: Dictionary = {}
+var _npc_behavior_table: Dictionary = {}
 var _projectile_definition: Dictionary = {}
 var _player_vitals: RefCounted
 var _player_stats: Dictionary = {}
@@ -111,6 +114,39 @@ func _ready() -> void:
 		status_label.text = _rom_error
 		set_process(false)
 		return
+	var actor_source := NativeNpcRoster.load_from_file()
+	if not actor_source.ok:
+		_rom_error = "native actor source failed: %s" % actor_source.error
+		status_label.text = _rom_error
+		set_process(false)
+		return
+	var behavior_table := NpcDecoder.decode_behavior_table(_rom)
+	if not behavior_table.ok:
+		_rom_error = "NPC behavior table failed: %s" % behavior_table.error
+		status_label.text = _rom_error
+		set_process(false)
+		return
+	_npc_behavior_table = behavior_table.rows
+	for entry in actor_source.entries:
+		var actor_id: int = int(NativeNpcRoster.ACTOR_IDS[entry.kind])
+		if not _npc_definitions.has(actor_id):
+			var definition := NpcDecoder.decode_actor_definition(_rom, actor_id)
+			if not definition.ok:
+				_rom_error = "NPC %s definition failed: %s" % [entry.kind, definition.error]
+				status_label.text = _rom_error
+				set_process(false)
+				return
+			_npc_definitions[actor_id] = definition
+		var selected_definition: Dictionary = _npc_definitions[actor_id]
+		var stat_index: int = int(selected_definition.stat_table_index)
+		if not _npc_stats_by_index.has(stat_index):
+			var stats := NpcDecoder.decode_stats(_rom, stat_index)
+			if not stats.ok:
+				_rom_error = "NPC %s stats failed: %s" % [entry.kind, stats.error]
+				status_label.text = _rom_error
+				set_process(false)
+				return
+			_npc_stats_by_index[stat_index] = stats
 	_weapon_inputs = PlayerCombatInputs.decode_weapon(_rom, int(combat_setup.equipment_id),
 		int(combat_setup.stat_power), int(combat_setup.main_game_state))
 	if not _weapon_inputs.ok:
@@ -159,15 +195,8 @@ func _ready() -> void:
 		return
 	_player = PlayerState.new(authored_spawn)
 	_floor_query = Callable(world, "floor_for_step")
-	var actor_source := NativeNpcRoster.load_from_file()
-	if not actor_source.ok:
-		_rom_error = "native actor source failed: %s" % actor_source.error
-		status_label.text = _rom_error
-		set_process(false)
-		return
-	var roster_result := NativeNpcRoster.create(actor_source.entries, _rabite_definition, _rabite_stats,
-		_random_state, _floor_query, npc_marker_parent, rabite_marker,
-		int(_projectile_definition.projectile_type))
+	var roster_result := NativeNpcRoster.create(actor_source.entries, _npc_definitions, _npc_stats_by_index,
+		_npc_behavior_table, _random_state, _floor_query, npc_marker_parent, rabite_marker)
 	if not roster_result.ok:
 		_rom_error = "native actor roster failed: %s" % roster_result.error
 		status_label.text = _rom_error

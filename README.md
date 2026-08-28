@@ -54,8 +54,9 @@ The native game uses only the base FFA ROM and checked-in authoring:
 
 It does not read an AoM archive or generated AoM cache. The current migration slice covers FFA
 directional movement, a hand-authored twenty-two-room voxel region with connected west/north/east
-extensions, volumetric authored landmarks, FFA player/Rabite art, sword combat timing, deferred
-damage, and the Rabite's decoded cardinal projectile; progression, menus, saves, full
+extensions, volumetric authored landmarks, FFA player/Rabite/Goblin art, source-selected NPC
+behavior rows, sword combat timing, deferred damage, and the Rabite's decoded cardinal projectile;
+progression, menus, saves, full
 actor/projectile behavior, and the rest of the world are still being migrated.
 
 ## How it works

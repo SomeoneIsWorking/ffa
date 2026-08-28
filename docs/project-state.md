@@ -217,7 +217,9 @@ bytes or guessing the startup seed.
 the `$3c` damaged timer, and `playerHit`'s defense-plus-random arithmetic; the player total DP is
 an explicit native setup input rather than a hidden default. The real-ROM session self-test walks
 the player to the authored Rabite and verifies that production contact damage reduces native HP.
-`godot/assets/ffa_projectile_decoder.gd` decodes the Rabite's real stats-selected type `$00` from
+`ffa_npc_decoder.gd` also decodes the shared 30-row NPC behavior table and each authored actor's
+source NPC_DATA row. The real-ROM session self-test instantiates three Rabites and one Goblin and
+verifies their native actor records and billboard markers. `godot/assets/ffa_projectile_decoder.gd` decodes the Rabite's real stats-selected type `$00` from
 the supplied ROM during setup; `godot/game/npc_projectile.gd` ports its `$62` cardinal movement,
 decoded eight-pixel vector, speed cadence, size-range collision, and authored-floor blocking;
 `godot/app/native_npc_projectile_roster.gd` preserves FFA's three projectile slots and
@@ -233,10 +235,11 @@ validated ROM from the existing disassembly checkout and with the ROM-missing re
 Godot project checker runs the topology and damage arithmetic self-tests in addition to the existing
 asset/session checks.
 
-Gap: initialization currently decodes actor textures, the sword/Rabite definitions, and the Rabite
-stat row directly from the validated ROM, then releases the source bytes; a durable generated asset
-cache/provisioning command is not yet present. Three hand-authored Rabites now come from
-`data/diorama/native-actors.txt`, with stable object IDs, runtime slots, spawn RNG order, and
+Gap: initialization currently decodes actor textures, the sword/NPC definitions, the shared behavior
+table, and the required stat rows directly from the validated ROM, then releases the source bytes;
+a durable generated asset cache/provisioning command is not yet present. Three hand-authored Rabites
+and one Goblin now come from `data/diorama/native-actors.txt`, with stable object IDs, runtime slots,
+spawn RNG order, and
 dynamic billboard markers owned by `native_npc_roster.gd`. The
 session now consumes the explicit native player setup, advances Will charge, selects normal versus
 full-Will special sword streams, consumes attack charge,
@@ -245,8 +248,9 @@ that queue through `target_state.gd` when the ported NPC behavior timer expires.
 native port of FFA's Rabite touch power and player-DP contact formula, with the player damaged timer
 blocking repeated contacts for the evidenced `$3c` duration. The session removes the Rabite from
 collision after that native death transition and enters a native defeated presentation state when
-player contact damage saturates player HP at zero. `rabite_behavior.gd` isolates the
-evidenced selector/action-table boundary, while `npc_action_dispatcher.gd` ports the directly
+player contact damage saturates player HP at zero. `npc_behavior.gd` owns the shared evidenced
+selector/action-table boundary, with `rabite_behavior.gd` retaining the focused compatibility
+facade, while `npc_action_dispatcher.gd` ports the directly
 evidenced turn, reverse, step, player-relative axis-facing `$09-$0d`, speed, face, speed-scaled timed walk-in-place, and action `$1b` zero-movement behavior-delay refresh entries. `native_npc_actor.gd` now
 composes the corrected behavior delay, authored source-pixel selector inputs, shared native RNG,
 target runtime state, direct actions, the `$20-$3f` and `$44-$5f` `call_03_5535 → call_01_7647` wrapper families from

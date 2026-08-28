@@ -1,7 +1,7 @@
 class_name FfaNpcDecoder
 extends RefCounted
 
-## Decoder for one immutable FFA actor definition: NPC_RABBITE (type $11).
+## Decoder for immutable FFA NPC_DATA actor definitions.
 ##
 ## The source record is NPC_DATA at bank03:$60f2.  The record layout comes from
 ## data/npc/main.asm and the packed graphics-pointer layout comes from NPC_DATA in
@@ -22,6 +22,9 @@ const TARGET_RECORD_FILE_OFFSET: int = NPC_TABLE_FILE_OFFSET + TARGET_ACTOR_ID *
 const NPC_STATS_TABLE_FILE_OFFSET: int = 0xD9FE
 const NPC_STATS_RECORD_BYTES: int = 0x0E
 const NPC_STATS_RECORD_COUNT: int = 98
+const BEHAVIOR_TABLE_FILE_OFFSET: int = 0xD63E
+const BEHAVIOR_TABLE_ROW_COUNT: int = 30
+const BEHAVIOR_TABLE_ROW_SIZE: int = 0x20
 
 const GRAPHICS_POINTER_OFFSET: int = 0x04
 const TILE_ORDER_POINTER_OFFSET: int = 0x06
@@ -79,17 +82,30 @@ static func decode_stats(rom: PackedByteArray, stat_index: int) -> Dictionary:
 		"gold": int(record[0x0D]),
 	}
 
+static func decode_behavior_table(rom: PackedByteArray) -> Dictionary:
+	var byte_count := BEHAVIOR_TABLE_ROW_COUNT * BEHAVIOR_TABLE_ROW_SIZE
+	if BEHAVIOR_TABLE_FILE_OFFSET + byte_count > rom.size():
+		return _failure("ROM has %d bytes; NPC behavior table needs bytes $%x..$%x" %
+			[rom.size(), BEHAVIOR_TABLE_FILE_OFFSET, BEHAVIOR_TABLE_FILE_OFFSET + byte_count - 1])
+	var rows: Dictionary = {}
+	for index in BEHAVIOR_TABLE_ROW_COUNT:
+		var offset := BEHAVIOR_TABLE_FILE_OFFSET + index * BEHAVIOR_TABLE_ROW_SIZE
+		rows[index] = rom.slice(offset, offset + BEHAVIOR_TABLE_ROW_SIZE)
+	return {"ok": true, "source": {"bank": NPC_TABLE_BANK, "cpu_address": 0x563E,
+		"rom_offset": BEHAVIOR_TABLE_FILE_OFFSET}, "rows": rows}
+
 static func decode_actor_definition(rom: PackedByteArray, actor_id: int) -> Dictionary:
-	if actor_id != TARGET_ACTOR_ID:
-		return _failure("only %s ($%02x) is supported" % [TARGET_ACTOR_NAME, TARGET_ACTOR_ID])
+	if actor_id < 0 or actor_id >= NPC_DATA_RECORD_COUNT:
+		return _failure("NPC actor ID $%02x is outside the evidenced table" % actor_id)
 	var table_end := NPC_TABLE_FILE_OFFSET + NPC_DATA_RECORD_COUNT * NPC_DATA_RECORD_BYTES
 	if table_end > rom.size():
 		return _failure("ROM has %d bytes; NPC table needs bytes $%x..$%x" %
 			[rom.size(), NPC_TABLE_FILE_OFFSET, table_end - 1])
-	var record_end := TARGET_RECORD_FILE_OFFSET + NPC_DATA_RECORD_BYTES
+	var record_offset := NPC_TABLE_FILE_OFFSET + actor_id * NPC_DATA_RECORD_BYTES
+	var record_end := record_offset + NPC_DATA_RECORD_BYTES
 	if record_end > table_end:
 		return _failure("target NPC record exceeds the evidenced table boundary")
-	var record := rom.slice(TARGET_RECORD_FILE_OFFSET, record_end)
+	var record := rom.slice(record_offset, record_end)
 
 	var graphics_pointer := _read_u16(record, GRAPHICS_POINTER_OFFSET)
 	var tile_order_pointer := _read_u16(record, TILE_ORDER_POINTER_OFFSET)
@@ -103,15 +119,15 @@ static func decode_actor_definition(rom: PackedByteArray, actor_id: int) -> Dict
 	var graphics_byte_count := source_tile_count * GRAPHICS_TILE_BYTES
 	var graphics_end: int = graphics_location.rom_offset + graphics_byte_count
 	if graphics_location.rom_offset < 0 or graphics_end > rom.size():
-		return _failure("ROM has %d bytes; Rabite graphics need bytes $%x..$%x" %
-			[rom.size(), graphics_location.rom_offset, graphics_end - 1])
+		return _failure("ROM has %d bytes; NPC $%02x graphics need bytes $%x..$%x" %
+			[rom.size(), actor_id, graphics_location.rom_offset, graphics_end - 1])
 
 	var tile_order_location := _banked_location(TILE_ORDER_BANK, tile_order_pointer, rom.size(),
-			tile_units * GRAPHICS_TILE_WIDTH, "Rabite tile order")
+			tile_units * GRAPHICS_TILE_WIDTH, "NPC tile order")
 	if not tile_order_location.ok:
 		return tile_order_location
 	var metasprite_location := _banked_location(METASPRITE_BANK, metasprite_pointer, rom.size(),
-			METASPRITE_ENTRY_BYTES * METASPRITE_ENTRY_COUNT, "Rabite metasprites")
+			METASPRITE_ENTRY_BYTES * METASPRITE_ENTRY_COUNT, "NPC metasprites")
 	if not metasprite_location.ok:
 		return metasprite_location
 	var packed_destination: int = _swap_nibbles(record[TILE_DESTINATION_OFFSET])
@@ -120,12 +136,12 @@ static func decode_actor_definition(rom: PackedByteArray, actor_id: int) -> Dict
 
 	return {
 		"ok": true,
-		"actor_id": TARGET_ACTOR_ID,
-		"actor_name": TARGET_ACTOR_NAME,
+		"actor_id": actor_id,
+		"actor_name": _actor_name(actor_id),
 		"source": {
 			"bank": NPC_TABLE_BANK,
-			"cpu_address": NPC_TABLE_CPU_ADDRESS + TARGET_ACTOR_ID * NPC_DATA_RECORD_BYTES,
-			"rom_offset": TARGET_RECORD_FILE_OFFSET,
+			"cpu_address": NPC_TABLE_CPU_ADDRESS + actor_id * NPC_DATA_RECORD_BYTES,
+			"rom_offset": record_offset,
 		},
 		"record_bytes": record,
 		"collision_byte": record[0x00],
@@ -251,6 +267,20 @@ static func _banked_location(bank: int, cpu_address: int, rom_size: int, byte_co
 
 static func _read_u16(bytes: PackedByteArray, offset: int) -> int:
 	return bytes[offset] | (bytes[offset + 1] << 8)
+
+static func _actor_name(actor_id: int) -> String:
+	match actor_id:
+		0x10:
+			return "NPC_CHIBIDEVIL"
+		0x11:
+			return TARGET_ACTOR_NAME
+		0x12:
+			return "NPC_GOBLIN"
+		0x13:
+			return "NPC_MUSHROOM"
+		0x14:
+			return "NPC_JELLYFISH"
+	return "NPC_%02X" % actor_id
 
 static func _swap_nibbles(value: int) -> int:
 	return ((value & 0x0F) << 4) | ((value & 0xF0) >> 4)

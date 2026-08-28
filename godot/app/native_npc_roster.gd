@@ -8,6 +8,14 @@ const NativeNpcActor = preload("res://godot/game/native_npc_actor.gd")
 const NpcActionDispatcher = preload("res://godot/game/npc_action_dispatcher.gd")
 const VoxelScale = preload("res://godot/game/voxel_scale.gd")
 
+const ACTOR_IDS: Dictionary = {
+	"chibidevil": 0x10,
+	"rabite": 0x11,
+	"goblin": 0x12,
+	"mushroom": 0x13,
+	"jellyfish": 0x14,
+}
+
 ## Owns the authored set of native NPC instances. Simulation remains in NativeNpcActor and
 ## TargetState; this owner only binds decoded FFA definitions to authored placements and their
 ## presentation markers, then exposes the bounded collection to the session orchestrator.
@@ -37,7 +45,7 @@ static func parse_text(text: String, path: String = "native-actors.txt") -> Dict
 		if fields.size() != 7 or fields[0] != "actor":
 			return _failure("%s:%d: actor needs kind, object-id, x, y, z, and direction" %
 				[path, line_index + 1])
-		if fields[1] != "rabite":
+		if not ACTOR_IDS.has(fields[1]):
 			return _failure("%s:%d: unsupported native actor kind %s" %
 				[path, line_index + 1, fields[1]])
 		if not fields[2].is_valid_int():
@@ -71,13 +79,13 @@ static func parse_text(text: String, path: String = "native-actors.txt") -> Dict
 		return _failure("%s: actor source exceeds the eight FFA NPC runtime slots" % path)
 	return {"ok": true, "entries": entries}
 
-static func create(entries: Array[Dictionary], definition: Dictionary, stats: Dictionary,
-		random_state: RefCounted, floor_query: Callable, marker_parent: Node3D,
-		primary_marker: Sprite3D, projectile_type: int = -1) -> Dictionary:
+static func create(entries: Array[Dictionary], definitions: Dictionary, stats_by_index: Dictionary,
+		behavior_table: Dictionary, random_state: RefCounted, floor_query: Callable,
+		marker_parent: Node3D, primary_marker: Sprite3D) -> Dictionary:
 	if entries.is_empty():
 		return _failure("native NPC roster needs at least one authored actor")
-	if not definition.get("ok", false) or not stats.get("ok", false):
-		return _failure("native NPC roster needs valid decoded NPC definition and stats")
+	if definitions.is_empty() or stats_by_index.is_empty() or behavior_table.is_empty():
+		return _failure("native NPC roster needs decoded NPC definitions, stats, and behavior rows")
 	if random_state == null or not random_state.has_method("next_byte"):
 		return _failure("native NPC roster requires the shared FFA random owner")
 	if not floor_query.is_valid():
@@ -89,11 +97,23 @@ static func create(entries: Array[Dictionary], definition: Dictionary, stats: Di
 	roster._floor_query = floor_query
 	for slot in range(entries.size()):
 		var entry: Dictionary = entries[slot]
+		var actor_id: int = int(ACTOR_IDS[entry.kind])
+		if not definitions.has(actor_id):
+			return _failure("native actor kind %s has no decoded NPC definition" % entry.kind)
+		var definition: Dictionary = definitions[actor_id]
+		if not definition.get("ok", false):
+			return _failure("native actor kind %s has an invalid NPC definition" % entry.kind)
+		var stat_index: int = int(definition.stat_table_index)
+		if not stats_by_index.has(stat_index):
+			return _failure("native actor kind %s has no decoded stat row $%02x" % [entry.kind, stat_index])
+		var stats: Dictionary = stats_by_index[stat_index]
+		if not stats.get("ok", false):
+			return _failure("native actor kind %s has an invalid stat row" % entry.kind)
 		var position: Vector3 = entry.position
 		var floor_level: Variant = floor_query.call(position, position)
 		if floor_level == null:
 			return _failure("native actor $%02x is outside authored walk space" % int(entry.object_id))
-		var spawn := NpcSpawnState.create(0x11, definition.record_bytes, stats.record_bytes,
+		var spawn := NpcSpawnState.create(actor_id, definition.record_bytes, stats.record_bytes,
 			random_state)
 		if not spawn.ok:
 			return _failure("native actor $%02x spawn failed: %s" % [int(entry.object_id), spawn.error])
@@ -105,7 +125,7 @@ static func create(entries: Array[Dictionary], definition: Dictionary, stats: Di
 			return _failure("native actor $%02x target state failed: %s" %
 				[int(entry.object_id), target.error])
 		var actor_result := NativeNpcActor.create(target.state, position, int(entry.direction),
-			floor_query, random_state, projectile_type)
+			floor_query, random_state, int(stats.projectile_type), definition.behavior_bytes, behavior_table)
 		if not actor_result.ok:
 			return _failure("native actor $%02x failed: %s" % [int(entry.object_id), actor_result.error])
 		var marker: Sprite3D = primary_marker if slot == 0 else NpcBillboard.new()
@@ -129,7 +149,7 @@ static func create(entries: Array[Dictionary], definition: Dictionary, stats: Di
 			"immunity_mask": int(stats.immunity_mask),
 			"touch_damage_elements": int(stats.touch_damage_elements),
 			"touch_damage": int(stats.touch_damage),
-			"projectile_type": projectile_type,
+			"projectile_type": int(stats.projectile_type),
 			"active": true,
 		}
 		roster.actors.append(actor_result.actor)

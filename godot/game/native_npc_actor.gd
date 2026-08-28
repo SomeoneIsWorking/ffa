@@ -2,6 +2,7 @@ class_name FfaNativeNpcActor
 extends RefCounted
 
 const RabiteBehavior = preload("res://godot/game/rabite_behavior.gd")
+const NpcBehavior = preload("res://godot/game/npc_behavior.gd")
 const NpcActionDispatcher = preload("res://godot/game/npc_action_dispatcher.gd")
 const NpcObjectJump = preload("res://godot/game/npc_object_jump.gd")
 const NpcObjectJumpHandler = preload("res://godot/game/npc_object_jump_handler.gd")
@@ -30,9 +31,12 @@ var _floor_query: Callable
 var _random_state: RefCounted
 var _npc_source: Vector2i = Vector2i.ZERO
 var _player_source: Vector2i = Vector2i.ZERO
+var _behavior_bytes := PackedByteArray()
+var _behavior_table: Dictionary = {}
 
 static func create(target: RefCounted, start_position: Vector3, start_direction: int,
-		floor_query: Callable, random_state: RefCounted, start_projectile_type: int = -1) -> Dictionary:
+		floor_query: Callable, random_state: RefCounted, start_projectile_type: int = -1,
+		start_behavior_bytes: PackedByteArray = PackedByteArray(), start_behavior_table: Dictionary = {}) -> Dictionary:
 	if target == null or not target.has_method("tick_behavior_timer") or \
 		not target.has_method("queue_damage") or not target.has_method("apply_pending_damage"):
 		return _failure("native NPC actor requires a valid target state")
@@ -52,6 +56,11 @@ static func create(target: RefCounted, start_position: Vector3, start_direction:
 	actor._floor_query = floor_query
 	actor._random_state = random_state
 	actor.projectile_type = start_projectile_type
+	if not start_behavior_bytes.is_empty():
+		if start_behavior_bytes.size() != 4 or start_behavior_table.is_empty():
+			return _failure("native NPC actor requires four selector bytes and a decoded behavior table")
+		actor._behavior_bytes = start_behavior_bytes
+		actor._behavior_table = start_behavior_table
 	return {"ok": true, "actor": actor}
 
 ## Run one native NPC logic tick after the target's behavior delay expires. Source coordinates are
@@ -85,7 +94,7 @@ func tick(npc_source: Vector2i, player_source: Vector2i, player_hp: int,
 	var random_result: Dictionary = _random_state.next_byte()
 	if not random_result.ok:
 		return _failure("native NPC behavior random failed: %s" % random_result.error)
-	var behavior_result := RabiteBehavior.tick({
+	var behavior_input := {
 		"delay_ticks": 1,
 		"movement_speed": target_state.movement_speed,
 		"current_behavior": 0,
@@ -97,7 +106,12 @@ func tick(npc_source: Vector2i, player_source: Vector2i, player_hp: int,
 		"player_y": player_source.y,
 		"player_hp": player_hp,
 		"npc_hp": target_state.current_hp,
-	})
+	}
+	var behavior_result: Dictionary
+	if _behavior_bytes.is_empty():
+		behavior_result = RabiteBehavior.tick(behavior_input)
+	else:
+		behavior_result = NpcBehavior.tick(behavior_input, _behavior_bytes, _behavior_table)
 	if not behavior_result.ok:
 		return _failure("native NPC behavior selection failed: %s" % behavior_result.error)
 	last_result["behavior"] = behavior_result
