@@ -24,6 +24,14 @@ const ACTION_FACE_EAST: int = 0x1C
 const ACTION_FACE_WEST: int = 0x1D
 const ACTION_FACE_NORTH: int = 0x1E
 const ACTION_FACE_SOUTH: int = 0x1F
+const ACTION_NOOP_FIRST: int = 0x00
+const ACTION_NOOP_MIDDLE_FIRST: int = 0x16
+const ACTION_NOOP_MIDDLE_LAST: int = 0x1A
+const ACTION_NOOP_WRAPPER_GAP_FIRST: int = 0x40
+const ACTION_NOOP_WRAPPER_GAP_LAST: int = 0x43
+const ACTION_NOOP_HIGH_FIRST: int = 0x60
+const ACTION_NOOP_HIGH_LAST: int = 0x63
+const ACTION_NOOP_TAIL_FIRST: int = 0x80
 
 const DIRECTION_EAST: int = 0x01
 const DIRECTION_WEST: int = 0x02
@@ -39,6 +47,8 @@ static func dispatch(action_code: Variant, direction: Variant, action_phase: Var
 	var action := int(action_code)
 	var facing := int(direction)
 	var phase := int(action_phase)
+	if _is_noop_action(action):
+		return _complete(facing, position)
 	if action == ACTION_STEP_FORWARD:
 		return _step(facing, phase, position, floor_query, false)
 	if action == ACTION_STEP_BACKWARD:
@@ -122,6 +132,13 @@ static func _face_player_axis(position: Vector3, direction: int, context: Dictio
 static func _complete(direction: int, position: Vector3) -> Dictionary:
 	return {"ok": true, "action_result": 0, "complete": true, "direction": direction,
 		"position": position}
+
+static func _is_noop_action(action: int) -> bool:
+	return action == ACTION_NOOP_FIRST or \
+		(action >= ACTION_NOOP_MIDDLE_FIRST and action <= ACTION_NOOP_MIDDLE_LAST) or \
+		(action >= ACTION_NOOP_WRAPPER_GAP_FIRST and action <= ACTION_NOOP_WRAPPER_GAP_LAST) or \
+		(action >= ACTION_NOOP_HIGH_FIRST and action <= ACTION_NOOP_HIGH_LAST) or \
+		action >= ACTION_NOOP_TAIL_FIRST
 
 static func _direction_vector(direction: int) -> Vector3:
 	match direction:

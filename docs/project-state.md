@@ -240,7 +240,9 @@ evidenced turn, reverse, step, player-relative axis-facing `$09-$0d`, speed, fac
 composes the corrected behavior delay, authored source-pixel selector inputs, shared native RNG,
 target runtime state, direct actions, the `$20-$3f` and `$44-$5f` `call_03_5535 → call_01_7647` wrapper families from
 `godot/game/npc_object_jump.gd`, and the `$64-$7f` `objectJumpHandler` family from
-`godot/game/npc_object_jump_handler.gd` (including Rabite `$6c-$7b`). Moving/special attack streams, props,
+`godot/game/npc_object_jump_handler.gd` (including Rabite `$6c-$7b`); the direct dispatcher also
+completes the disassembly's `$00`, `$16-$1a`, `$40-$43`, `$60-$63`, and `$80+` no-op entries.
+Moving/special attack streams, props,
 room streaming, saves, menus, and complete actor behavior remain missing, so this scene is the
 native product start but not yet the complete game.
 

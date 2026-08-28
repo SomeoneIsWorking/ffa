@@ -81,9 +81,10 @@ func _check_object_jump_action(action: int) -> void:
 		"object-jump profile $%02x is wired to the common FFA wrapper" % action)
 
 func _test_unported_action_boundary() -> void:
-	var wrapper_gap := ObjectJump.dispatch(0x40, 0, Dispatcher.DIRECTION_EAST, Vector3.ZERO,
+	var wrapper_gap := Dispatcher.dispatch(0x40, Dispatcher.DIRECTION_EAST, 0, Vector3.ZERO,
 		Callable(self, "_floor_query"))
-	_check(not wrapper_gap.ok, "native object-jump owner keeps no-op action gap $40-$43 explicit")
+	_check(wrapper_gap.ok and wrapper_gap.complete and wrapper_gap.action_result == 0,
+		"native dispatcher completes the disassembly's no-op action gap $40-$43")
 	var target := _target(1, 6, 50)
 	var random := RandomState.new(PackedByteArray([0]), 0, 0)
 	var actor_result := Actor.create(target, Vector3.ZERO, Dispatcher.DIRECTION_EAST,
@@ -93,12 +94,15 @@ func _test_unported_action_boundary() -> void:
 		return
 	var actor: RefCounted = actor_result.actor
 	actor.current_behavior = 1
-	actor.current_action = 0x80
+	actor.current_action = 0x02
 	var tick_result: Dictionary = actor.tick(Vector2i(0, 0), Vector2i(40, 40), 50)
 	_check(tick_result.ok and tick_result.phase == "opaque_action_boundary" and
-		actor.blocked_on_opaque_action and actor.current_action == 0x80,
-		"native actor keeps unsupported NPC action behavior explicit")
+		actor.blocked_on_opaque_action and actor.current_action == 0x02,
+		"native actor keeps unsupported projectile action behavior explicit")
 	_check(actor.position == Vector3.ZERO, "unported NPC action leaves the actor position unchanged")
+	var tail_noop := Dispatcher.dispatch(0x80, Dispatcher.DIRECTION_EAST, 0, Vector3.ZERO,
+		Callable(self, "_floor_query"))
+	_check(tail_noop.ok and tail_noop.complete, "native dispatcher completes FFA tail no-op actions")
 
 func _target(delay: int, speed: int, hp: int) -> RefCounted:
 	var stats := PackedByteArray()
