@@ -74,6 +74,13 @@ func _run_real_session() -> void:
 	_check(contact_session._player_vitals.current_hp == hp_after_contact and
 		contact_session._player_damage_timer == 0x3B,
 		"production session blocks repeated contact during the FFA damaged timer")
+	_check(contact_session._player_vitals.set_current_hp(1), "contact fixture can set a bounded test HP")
+	for _tick in 59:
+		contact_session._fixed_tick(0)
+	contact_session._fixed_tick(0)
+	_check(contact_session._player_defeated and contact_session._player_vitals.is_defeated() and
+		not contact_session.player_marker.visible,
+		"production session enters native player defeat after contact damage reaches zero")
 	contact_session.queue_free()
 	for failure in _failures:
 		push_error("FFA Godot session self-test: " + failure)

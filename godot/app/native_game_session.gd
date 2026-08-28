@@ -36,6 +36,7 @@ var _player_vitals: RefCounted
 var _player_stats: Dictionary = {}
 var _player_defense: int = 0
 var _player_damage_timer: int = 0
+var _player_defeated: bool = false
 var _will_charge: RefCounted
 var _random_state: RefCounted
 var _weapon_inputs: Dictionary = {}
@@ -180,6 +181,8 @@ func _process(delta: float) -> void:
 	_update_presentation()
 
 func _fixed_tick(injected_held_buttons: int = -1) -> void:
+	if _player_defeated:
+		return
 	var held: int = _physical_input.sample_keyboard() if injected_held_buttons < 0 else injected_held_buttons
 	if _player_damage_timer > 0:
 		_player_damage_timer -= 1
@@ -289,6 +292,9 @@ func _try_enemy_contact_damage() -> void:
 	_last_player_damage = damage.duplicate()
 	_last_player_damage["random_byte"] = int(random_result.value)
 	_last_player_damage["remaining_hp"] = int(applied.remaining_hp)
+	if applied.defeated:
+		_player_defeated = true
+		player_marker.visible = false
 
 func _update_presentation() -> void:
 	if _player == null:

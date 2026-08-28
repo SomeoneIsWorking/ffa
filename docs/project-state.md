@@ -234,7 +234,8 @@ advances the FFA random table, queues the resolved first-hit damage with its FFA
 that queue through `target_state.gd` when the ported NPC behavior timer expires. It also applies the
 native port of FFA's Rabite touch power and player-DP contact formula, with the player damaged timer
 blocking repeated contacts for the evidenced `$3c` duration. The session removes the Rabite from
-collision after that native death transition. `rabite_behavior.gd` isolates the
+collision after that native death transition and enters a native defeated presentation state when
+player contact damage saturates player HP at zero. `rabite_behavior.gd` isolates the
 evidenced selector/action-table boundary, but is not yet composed with a moving actor or session
 state. Moving/special attack streams, full actor composition, props, room streaming, saves, menus,
 and complete actor composition remain missing, so this scene is the native product start but not yet
