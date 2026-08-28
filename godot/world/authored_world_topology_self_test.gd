@@ -38,18 +38,22 @@ func _check(condition: bool, description: String) -> void:
 
 func _test_room_cluster(topology) -> void:
 	var expected := [
-		Vector2i(5, 4), Vector2i(6, 4), Vector2i(7, 4), Vector2i(8, 4),
-		Vector2i(5, 5), Vector2i(6, 5), Vector2i(7, 5), Vector2i(8, 5),
-		Vector2i(5, 6), Vector2i(6, 6), Vector2i(7, 6), Vector2i(8, 6),
+		Vector2i(5, 3), Vector2i(6, 3), Vector2i(7, 3), Vector2i(8, 3),
+		Vector2i(4, 4), Vector2i(5, 4), Vector2i(6, 4), Vector2i(7, 4), Vector2i(8, 4), Vector2i(9, 4),
+		Vector2i(4, 5), Vector2i(5, 5), Vector2i(6, 5), Vector2i(7, 5), Vector2i(8, 5), Vector2i(9, 5),
+		Vector2i(4, 6), Vector2i(5, 6), Vector2i(6, 6), Vector2i(7, 6), Vector2i(8, 6), Vector2i(9, 6),
 	]
-	_check(topology.room_keys() == expected, "room files and map supports form the twelve-room authored cluster")
+	_check(topology.room_keys() == expected, "room files and map supports form the twenty-two-room authored cluster")
 	_check(topology.room_document(Vector2i(7, 5)) != null, "an editable room document remains available")
 	_check(topology.room_document(Vector2i(8, 5)) != null and
 		topology.room_document(Vector2i(6, 6)) != null and
 		topology.room_document(Vector2i(8, 6)) != null,
 		"every support-crossing room has an editable authored floor document")
-	_check(topology.room_floor_levels().size() == 898,
-		"room floor levels retain all twelve authored room views and intentional voids")
+	_check(topology.room_floor_levels().size() == 1684,
+		"room floor levels retain all twenty-two authored room views and intentional voids")
+	var components: Array[int] = topology.walkable_component_sizes()
+	_check(not components.is_empty() and components[0] * 100 >= topology.walkable_cells().size() * 98,
+		"the authored room extension joins at least 98 percent of walkable source cells")
 
 
 func _test_map_support_source(topology) -> void:

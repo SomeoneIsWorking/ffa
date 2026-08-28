@@ -163,6 +163,36 @@ func walkable_cells() -> Dictionary:
 	return result
 
 
+## Return connected source-cell component sizes in descending order.  This is an authoring
+## diagnostic, not a replacement for the exact floor query: it proves that a room extension joins
+## the existing walk space while retaining the intentional elevated support islands as separate
+## components until an authored climb or landing connects them.
+func walkable_component_sizes() -> Array[int]:
+	var remaining: Dictionary = walkable_cells()
+	var sizes: Array[int] = []
+	var offsets := [Vector2i(-1, 0), Vector2i(1, 0), Vector2i(0, -1), Vector2i(0, 1)]
+	while not remaining.is_empty():
+		var start: Vector2i = remaining.keys()[0]
+		remaining.erase(start)
+		var frontier: Array[Vector2i] = [start]
+		var frontier_index := 0
+		var component_size := 0
+		while frontier_index < frontier.size():
+			var cell: Vector2i = frontier[frontier_index]
+			frontier_index += 1
+			component_size += 1
+			for offset in offsets:
+				var neighbour: Vector2i = cell + offset
+				if not remaining.has(neighbour):
+					continue
+				remaining.erase(neighbour)
+				frontier.append(neighbour)
+		sizes.append(component_size)
+	sizes.sort()
+	sizes.reverse()
+	return sizes
+
+
 func _load(directory_path: String, requested_map: int) -> bool:
 	map_index = requested_map
 	var directory := DirAccess.open(directory_path)

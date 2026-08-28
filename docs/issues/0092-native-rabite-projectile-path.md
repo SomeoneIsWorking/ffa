@@ -1,5 +1,5 @@
 ---
-id: 91
+id: 92
 title: Native Rabite projectile path is bounded to FFA type zero
 status: partial
 symptom: The native Godot session previously stopped at NPC action $02 instead of adapting the FFA projectile spawn and movement path

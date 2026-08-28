@@ -180,8 +180,8 @@ map-wide support contours, room terrain sources, and authored native spawn, whil
 `godot/world/terrain_document.gd` back to the existing `.terrain` files. The inspection overlay
 provides a bounded 10×8 cell/lattice view for the same source documents. Godot 4.6.2 headless
 project and editor loads complete without script parse errors. The topology self-test covers the
-complete twelve-room map-$00 cluster, support seams, source projection, spawn parsing, and positive
-voxel output.
+twenty-two-room map-$00 region, support seams, source projection, spawn parsing, positive voxel
+output, and the connected walkable-cell census.
 
 Gap: the editor preview itself intentionally does not load FFA ROM art, props, actors, or simulation;
 the separate native scene owns that initialization. A repository-root Godot scan can still encounter
