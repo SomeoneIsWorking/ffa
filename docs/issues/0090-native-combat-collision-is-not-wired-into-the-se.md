@@ -8,7 +8,7 @@ created: 2026-08-28
 updated: 2026-08-29
 ---
 
-Current state: `godot/game/npc_action_dispatcher.gd` completes the disassembly's no-op action entries
+Current state: `godot/game/npc_action_dispatcher.gd` now ports action `$02` as a source-backed projectile request and completes the disassembly's no-op action entries
 (`$00`, `$16-$1a`, `$40-$43`, `$60-$63`, and `$80+`), while `godot/game/npc_object_jump.gd` ports the `$20-$3f` and `$44-$5f` action-table wrappers reached
 through `call_03_5535`, which load underlying `$00-$1f` and `$24-$3f` profiles for `call_01_7647`, while
 `godot/game/npc_object_jump_handler.gd` ports the `$64-$7f` `objectJumpHandler` wrappers, which
@@ -17,6 +17,10 @@ therefore uses the handler path. Both preserve signed Y/X movement, all four FFA
 transforms, blocked authored-floor queries, and terminal `$80` profile completion.
 Other NPC action families and full actor parity remain open. The native action owner also ports
 action `$1b`'s zero-movement `processPhysicsForObject` call and behavior-delay write to `1`. The
+Rabite projectile request now resolves through `ffa_projectile_decoder.gd`, `npc_projectile.gd`, and
+`native_npc_projectile_roster.gd`; the native type-$00 `$62` cardinal path preserves the three FFA
+projectile slots, decoded eight-pixel movement/size/power, authored-floor blocking, and playerHit
+damage. Non-cardinal projectile classes and status-effect delivery remain unported. The
 player attack owner now selects
 the four normal or four special directional streams from the exact Will-bar-full branch and the
 held-direction level; spell/item effects and the special-attack timer remain unported.

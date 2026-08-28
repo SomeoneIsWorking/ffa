@@ -214,6 +214,12 @@ bytes or guessing the startup seed.
 the `$3c` damaged timer, and `playerHit`'s defense-plus-random arithmetic; the player total DP is
 an explicit native setup input rather than a hidden default. The real-ROM session self-test walks
 the player to the authored Rabite and verifies that production contact damage reduces native HP.
+`godot/assets/ffa_projectile_decoder.gd` decodes the Rabite's real stats-selected type `$00` from
+the supplied ROM during setup; `godot/game/npc_projectile.gd` ports its `$62` cardinal movement,
+decoded eight-pixel vector, speed cadence, size-range collision, and authored-floor blocking;
+`godot/app/native_npc_projectile_roster.gd` preserves FFA's three projectile slots and
+`godot/game/enemy_projectile_damage.gd` applies elemental reduction before the shared `playerHit`
+owner. The real-ROM session self-test forces action `$02` and verifies projectile hit damage.
 `godot/game/ffa_player_combat_inputs.gd` decodes the supplied ROM's equipment-table AP and weapon
 element masks during setup and applies the evidenced main-state 3/4 AP adjustment, but does not
 invent a current player loadout. `godot/game/native_combat_setup.gd` reads the explicit native
@@ -244,8 +250,9 @@ target runtime state, direct actions, the `$20-$3f` and `$44-$5f` `call_03_5535 
 `godot/game/npc_object_jump.gd`, and the `$64-$7f` `objectJumpHandler` family from
 `godot/game/npc_object_jump_handler.gd` (including Rabite `$6c-$7b`); the direct dispatcher also
 completes the disassembly's `$00`, `$16-$1a`, `$40-$43`, `$60-$63`, and `$80+` no-op entries.
-Props,
-room streaming, saves, menus, and complete actor behavior remain missing, so this scene is the
+The native session now emits and resolves the Rabite's action `$02` projectile request, but other
+projectile classes and status-effect delivery remain missing. Props, room streaming, saves, menus,
+and complete actor behavior remain missing, so this scene is the
 native product start but not yet the complete game.
 
 ### S011 — Import and query the complete corresponding AoM world geometry and collision

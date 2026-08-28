@@ -7,6 +7,8 @@ const VoxelScale = preload("res://godot/game/voxel_scale.gd")
 ## the separately-owned call_01_7647 profile subsystem, and the $64-$7f wrappers call
 ## objectJumpHandler; this dispatcher owns only the direct action functions and refuses them.
 const ACTION_STEP_FORWARD: int = 0x04
+## bank03:$4c59 calls npcSpawnProjectile; the action itself completes after the spawn attempt.
+const ACTION_SPAWN_PROJECTILE: int = 0x02
 const ACTION_STEP_BACKWARD: int = 0x05
 const ACTION_TURN_RIGHT: int = 0x06
 const ACTION_TURN_LEFT: int = 0x07
@@ -51,6 +53,13 @@ static func dispatch(action_code: Variant, direction: Variant, action_phase: Var
 	var phase := int(action_phase)
 	if _is_noop_action(action):
 		return _complete(facing, position)
+	if action == ACTION_SPAWN_PROJECTILE:
+		var projectile_type: Variant = context.get("projectile_type", null)
+		if typeof(projectile_type) != TYPE_INT or int(projectile_type) < 0 or int(projectile_type) > 0xFF:
+			return _failure("projectile action requires the decoded NPC projectile type")
+		return {"ok": true, "action": action, "action_result": 0, "complete": true,
+			"direction": facing, "position": position, "projectile_spawn_request": true,
+			"projectile_type": int(projectile_type)}
 	if action == ACTION_STEP_FORWARD:
 		return _step(facing, phase, position, floor_query, false)
 	if action == ACTION_STEP_BACKWARD:

@@ -73,7 +73,7 @@ static func parse_text(text: String, path: String = "native-actors.txt") -> Dict
 
 static func create(entries: Array[Dictionary], definition: Dictionary, stats: Dictionary,
 		random_state: RefCounted, floor_query: Callable, marker_parent: Node3D,
-		primary_marker: Sprite3D) -> Dictionary:
+		primary_marker: Sprite3D, projectile_type: int = -1) -> Dictionary:
 	if entries.is_empty():
 		return _failure("native NPC roster needs at least one authored actor")
 	if not definition.get("ok", false) or not stats.get("ok", false):
@@ -105,7 +105,7 @@ static func create(entries: Array[Dictionary], definition: Dictionary, stats: Di
 			return _failure("native actor $%02x target state failed: %s" %
 				[int(entry.object_id), target.error])
 		var actor_result := NativeNpcActor.create(target.state, position, int(entry.direction),
-			floor_query, random_state)
+			floor_query, random_state, projectile_type)
 		if not actor_result.ok:
 			return _failure("native actor $%02x failed: %s" % [int(entry.object_id), actor_result.error])
 		var marker: Sprite3D = primary_marker if slot == 0 else NpcBillboard.new()
@@ -129,6 +129,7 @@ static func create(entries: Array[Dictionary], definition: Dictionary, stats: Di
 			"immunity_mask": int(stats.immunity_mask),
 			"touch_damage_elements": int(stats.touch_damage_elements),
 			"touch_damage": int(stats.touch_damage),
+			"projectile_type": projectile_type,
 			"active": true,
 		}
 		roster.actors.append(actor_result.actor)
@@ -142,6 +143,7 @@ func tick(source_position_query: Callable, player_source: Vector2i, player_hp: i
 	if not source_position_query.is_valid():
 		return _failure("native NPC roster requires the source-position query")
 	var results: Array[Dictionary] = []
+	var spawn_requests: Array[Dictionary] = []
 	for index in range(actors.size()):
 		var actor: RefCounted = actors[index]
 		var npc_source: Variant = source_position_query.call(actor.position)
@@ -153,7 +155,11 @@ func tick(source_position_query: Callable, player_source: Vector2i, player_hp: i
 		if not result.ok:
 			return _failure("native actor $%02x failed: %s" % [int(targets[index].object_id), result.error])
 		results.append(result)
-	return {"ok": true, "results": results}
+		if result.has("action") and result.action.get("projectile_spawn_request", false):
+			spawn_requests.append({"position": actor.position, "direction": actor.direction,
+				"owner_object_id": int(targets[index].object_id),
+				"projectile_type": int(result.action.projectile_type)})
+	return {"ok": true, "results": results, "spawn_requests": spawn_requests}
 
 func sync(project_query: Callable) -> void:
 	if not project_query.is_valid():

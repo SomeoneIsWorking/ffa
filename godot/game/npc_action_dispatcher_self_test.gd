@@ -8,12 +8,23 @@ var _failures: int = 0
 
 func _init() -> void:
 	var floor_query := Callable(self, "_floor_query")
+	_test_projectile_action(floor_query)
 	_test_turns_and_faces(floor_query)
 	_test_steps_and_results(floor_query)
 	_test_speeds_and_walks(floor_query)
 	_test_opaque_and_invalid(floor_query)
 	print("%d check(s) run, %d failed" % [_checks, _failures])
 	quit(1 if _failures != 0 else 0)
+
+func _test_projectile_action(floor_query: Callable) -> void:
+	var result := Dispatcher.dispatch(Dispatcher.ACTION_SPAWN_PROJECTILE,
+		Dispatcher.DIRECTION_EAST, 0, Vector3.ZERO, floor_query, {"projectile_type": 0})
+	_check(result.ok and result.complete and result.projectile_spawn_request and
+		result.projectile_type == 0, "action $02 emits the decoded FFA projectile spawn request")
+	var missing := Dispatcher.dispatch(Dispatcher.ACTION_SPAWN_PROJECTILE,
+		Dispatcher.DIRECTION_EAST, 0, Vector3.ZERO, floor_query)
+	_check(not missing.ok and "projectile type" in missing.error,
+		"action $02 refuses to guess when its NPC projectile type is absent")
 
 func _test_turns_and_faces(floor_query: Callable) -> void:
 	var right := Dispatcher.dispatch(0x06, Dispatcher.DIRECTION_EAST, 0, Vector3.ZERO, floor_query)

@@ -73,6 +73,7 @@ static func decode_stats(rom: PackedByteArray, stat_index: int) -> Dictionary:
 		"touch_damage": int(record[0x06]),
 		"physical_defense": int(record[0x07]),
 		"magical_defense": int(record[0x08]),
+		"projectile_type": int(record[0x09]),
 		"touch_status_effect": int(record[0x0B]),
 		"experience": int(record[0x0C]),
 		"gold": int(record[0x0D]),

@@ -24,6 +24,7 @@ var action_phase: int = 0
 var active: bool = true
 var blocked_on_opaque_action: bool = false
 var last_result: Dictionary = {}
+var projectile_type: int = -1
 
 var _floor_query: Callable
 var _random_state: RefCounted
@@ -31,8 +32,7 @@ var _npc_source: Vector2i = Vector2i.ZERO
 var _player_source: Vector2i = Vector2i.ZERO
 
 static func create(target: RefCounted, start_position: Vector3, start_direction: int,
-
-		floor_query: Callable, random_state: RefCounted) -> Dictionary:
+		floor_query: Callable, random_state: RefCounted, start_projectile_type: int = -1) -> Dictionary:
 	if target == null or not target.has_method("tick_behavior_timer") or \
 		not target.has_method("queue_damage") or not target.has_method("apply_pending_damage"):
 		return _failure("native NPC actor requires a valid target state")
@@ -51,6 +51,7 @@ static func create(target: RefCounted, start_position: Vector3, start_direction:
 	actor.direction = start_direction
 	actor._floor_query = floor_query
 	actor._random_state = random_state
+	actor.projectile_type = start_projectile_type
 	return {"ok": true, "actor": actor}
 
 ## Run one native NPC logic tick after the target's behavior delay expires. Source coordinates are
@@ -118,7 +119,7 @@ func _dispatch_current_action() -> Dictionary:
 	else:
 		action_result = NpcActionDispatcher.dispatch(current_action, direction, action_phase,
 			position, _floor_query, {"actor_source": _npc_source, "player_source": _player_source,
-				"movement_speed": target_state.movement_speed})
+				"movement_speed": target_state.movement_speed, "projectile_type": projectile_type})
 	last_result["action"] = action_result
 	if not action_result.ok:
 		blocked_on_opaque_action = true

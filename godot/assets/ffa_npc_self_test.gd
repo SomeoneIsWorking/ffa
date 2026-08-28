@@ -149,7 +149,8 @@ func _test_real_rom_if_supplied() -> void:
 		]), "real Rabite stat row is decoded from its bounded FFA table")
 	if stats.ok:
 		_check(stats.base_hp == 1 and stats.physical_defense == 1 and stats.weakness_mask == 4 and
-			stats.immunity_mask == 0, "real Rabite combat stat inputs preserve the source fields")
+			stats.immunity_mask == 0 and stats.projectile_type == 0,
+			"real Rabite combat and projectile stat inputs preserve the source fields")
 
 func _check(condition: bool, description: String) -> void:
 	if not condition:

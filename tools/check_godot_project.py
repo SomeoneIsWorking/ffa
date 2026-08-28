@@ -67,6 +67,7 @@ def main() -> int:
     scripts = (
         "res://godot/assets/ffa_asset_self_test.gd",
         "res://godot/assets/ffa_npc_self_test.gd",
+        "res://godot/assets/ffa_projectile_self_test.gd",
         "res://godot/game/self_test.gd",
         "res://godot/game/rabite_behavior_self_test.gd",
         "res://godot/game/will_charge_self_test.gd",

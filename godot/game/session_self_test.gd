@@ -2,6 +2,8 @@ extends SceneTree
 
 const InputFrame = preload("res://godot/game/input_frame.gd")
 const EnemyContactDamage = preload("res://godot/game/enemy_contact_damage.gd")
+const Dispatcher = preload("res://godot/game/npc_action_dispatcher.gd")
+const VoxelScale = preload("res://godot/game/voxel_scale.gd")
 
 var _failures: Array[String] = []
 var _checks: int = 0
@@ -43,6 +45,9 @@ func _run_real_session() -> void:
 	_check(session._player != null and session._player.position == Vector3(77.0, 3.0, 44.5),
 		"session starts from the hand-authored native spawn")
 	_check(session._active_attack == null, "session begins without an active attack")
+	_check(session._projectile_definition.ok and session._projectile_definition.projectile_type == 0 and
+		session._projectile_definition.collision_flags == 0x62,
+		"session decodes the Rabite's FFA enemy-cardinal projectile during initialization")
 	if session._player != null:
 		session._fixed_tick(InputFrame.A)
 		_check(session._active_attack != null and session._active_attack.active,
@@ -73,8 +78,25 @@ func _run_real_session() -> void:
 			"production session applies marked damage on the NPC behavior timer and hides the dead actor")
 		for _tick in 64:
 			session._fixed_tick(0)
-		_check(session._active_attack == null or not session._active_attack.active,
-			"production sword timeline eventually completes")
+	_check(session._active_attack == null or not session._active_attack.active,
+		"production sword timeline eventually completes")
+	var projectile_session: Node = load("res://godot/game.tscn").instantiate()
+	root.add_child(projectile_session)
+	await process_frame
+	projectile_session._npc_actor.position = projectile_session._player.position + \
+		Vector3(-8.0 * VoxelScale.VOXEL_SIZE, 0.0, 0.0)
+	projectile_session._npc_actor.direction = Dispatcher.DIRECTION_EAST
+	projectile_session._npc_actor.current_behavior = 1
+	projectile_session._npc_actor.current_action = 0x02
+	_check(projectile_session._npc_actor.target_state.set_behavior_delay(1),
+		"projectile integration fixture restores the NPC action timer")
+	projectile_session._fixed_tick(0)
+	_check(projectile_session._last_projectile_damage.damage > 0 and
+		projectile_session._last_projectile_damage.status_effect == 0 and
+		projectile_session._player_damage_timer == 0x3C and
+		projectile_session._projectile_roster.projectiles.is_empty(),
+		"native action $02 spawns, advances, and consumes the Rabite projectile on player hit")
+	projectile_session.queue_free()
 	var contact_session: Node = load("res://godot/game.tscn").instantiate()
 	root.add_child(contact_session)
 	await process_frame

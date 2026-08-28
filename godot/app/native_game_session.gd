@@ -3,6 +3,7 @@ extends Node3D
 const RomSource = preload("res://godot/assets/ffa_rom_source.gd")
 const AttackFrameDecoder = preload("res://godot/assets/ffa_attack_frame_decoder.gd")
 const NpcDecoder = preload("res://godot/assets/ffa_npc_decoder.gd")
+const ProjectileDecoder = preload("res://godot/assets/ffa_projectile_decoder.gd")
 const FixedStepDriver = preload("res://godot/game/fixed_step_driver.gd")
 const ActiveAttack = preload("res://godot/game/active_attack.gd")
 const CombatResolver = preload("res://godot/game/combat_resolver.gd")
@@ -10,7 +11,9 @@ const DamageResolver = preload("res://godot/game/weapon_damage_resolver.gd")
 const CombatSetup = preload("res://godot/game/native_combat_setup.gd")
 const PlayerVitals = preload("res://godot/game/player_vitals.gd")
 const EnemyContactDamage = preload("res://godot/game/enemy_contact_damage.gd")
+const EnemyProjectileDamage = preload("res://godot/game/enemy_projectile_damage.gd")
 const NativeNpcRoster = preload("res://godot/app/native_npc_roster.gd")
+const NativeProjectileRoster = preload("res://godot/app/native_npc_projectile_roster.gd")
 const WillCharge = preload("res://godot/game/will_charge.gd")
 const RandomState = preload("res://godot/game/ffa_random.gd")
 const PlayerCombatInputs = preload("res://godot/game/ffa_player_combat_inputs.gd")
@@ -22,6 +25,7 @@ const InputFrame = preload("res://godot/game/input_frame.gd")
 @onready var player_marker: Sprite3D = $Player
 @onready var rabite_marker: Sprite3D = $Rabite
 @onready var npc_marker_parent: Node3D = $NpcActors
+@onready var projectile_marker_parent: Node3D = $Projectiles
 @onready var status_label: Label = $Hud/Status
 
 var _player: RefCounted
@@ -33,6 +37,7 @@ var _sword_attack_frame: Dictionary = {}
 var _sword_streams: Array = []
 var _rabite_definition: Dictionary = {}
 var _rabite_stats: Dictionary = {}
+var _projectile_definition: Dictionary = {}
 var _player_vitals: RefCounted
 var _player_stats: Dictionary = {}
 var _player_defense: int = 0
@@ -41,6 +46,7 @@ var _player_defeated: bool = false
 var _will_charge: RefCounted
 var _random_state: RefCounted
 var _npc_roster: RefCounted
+var _projectile_roster: RefCounted
 var _weapon_inputs: Dictionary = {}
 var _target_state: RefCounted
 var _npc_actor: RefCounted
@@ -53,6 +59,9 @@ var _last_attack_charge: int = 0
 var _last_attack_was_special: bool = false
 var _last_damage_application: Dictionary = {}
 var _last_player_damage: Dictionary = {}
+var _last_projectile_damage: Dictionary = {}
+## Equipment elemental-resistance decoding is not yet ported; zero is the explicit native setup.
+var _player_elemental_resistances: int = 0
 var _physical_input: RefCounted = PhysicalInput.new()
 
 func _ready() -> void:
@@ -93,6 +102,12 @@ func _ready() -> void:
 	_rabite_stats = NpcDecoder.decode_stats(_rom, int(_rabite_definition.stat_table_index))
 	if not _rabite_stats.ok:
 		_rom_error = "Rabite stats failed: %s" % _rabite_stats.error
+		status_label.text = _rom_error
+		set_process(false)
+		return
+	_projectile_definition = ProjectileDecoder.decode_definition(_rom, int(_rabite_stats.projectile_type))
+	if not _projectile_definition.ok:
+		_rom_error = "Rabite projectile failed: %s" % _projectile_definition.error
 		status_label.text = _rom_error
 		set_process(false)
 		return
@@ -151,13 +166,22 @@ func _ready() -> void:
 		set_process(false)
 		return
 	var roster_result := NativeNpcRoster.create(actor_source.entries, _rabite_definition, _rabite_stats,
-		_random_state, _floor_query, npc_marker_parent, rabite_marker)
+		_random_state, _floor_query, npc_marker_parent, rabite_marker,
+		int(_projectile_definition.projectile_type))
 	if not roster_result.ok:
 		_rom_error = "native actor roster failed: %s" % roster_result.error
 		status_label.text = _rom_error
 		set_process(false)
 		return
 	_npc_roster = roster_result.roster
+	var projectile_roster_result := NativeProjectileRoster.create(_projectile_definition, _floor_query,
+		projectile_marker_parent)
+	if not projectile_roster_result.ok:
+		_rom_error = "native projectile roster failed: %s" % projectile_roster_result.error
+		status_label.text = _rom_error
+		set_process(false)
+		return
+	_projectile_roster = projectile_roster_result.roster
 	_npc_actor = _npc_roster.actors[0]
 	_target_state = _npc_roster.records[0].target
 	_targets = _npc_roster.targets
@@ -180,6 +204,7 @@ func _fixed_tick(injected_held_buttons: int = -1) -> void:
 	_will_charge.tick(int(_player_stats.will))
 	var dispatch_requested: bool = _player.tick(held, _floor_query, _active_attack != null and _active_attack.active)
 	_tick_npc_actor()
+	_tick_projectiles()
 	_sync_target_state()
 	_try_enemy_contact_damage()
 	if dispatch_requested:
@@ -206,10 +231,63 @@ func _tick_npc_actor() -> void:
 		set_process(false)
 		return
 	_last_damage_application = {}
+	for request in result.spawn_requests:
+		var spawned: Dictionary = _projectile_roster.spawn(request.position, int(request.direction),
+			int(request.owner_object_id), int(request.projectile_type))
+		if not spawned.ok:
+			_rom_error = "native projectile spawn failed: %s" % spawned.error
+			status_label.text = _rom_error
+			set_process(false)
+			return
 	for actor_result in result.results:
 		if actor_result.has("damage_application"):
 			_last_damage_application = actor_result.damage_application
 			break
+
+func _tick_projectiles() -> void:
+	if _projectile_roster == null:
+		return
+	var result: Dictionary = _projectile_roster.tick(_player.position)
+	if not result.ok:
+		_rom_error = "native projectile roster failed: %s" % result.error
+		status_label.text = _rom_error
+		set_process(false)
+		return
+	_last_projectile_damage = {}
+	if _player_damage_timer != 0:
+		return
+	for hit in result.hits:
+		_apply_enemy_projectile_damage(hit)
+		break
+
+func _apply_enemy_projectile_damage(hit: Dictionary) -> void:
+	var random_result: Dictionary = _random_state.next_byte()
+	if not random_result.ok:
+		_rom_error = "native random state failed during projectile damage: %s" % random_result.error
+		status_label.text = _rom_error
+		set_process(false)
+		return
+	var damage := EnemyProjectileDamage.resolve(int(hit.power), int(hit.element),
+		int(hit.status_effect), _player_defense, _player_elemental_resistances,
+		int(random_result.value))
+	if not damage.ok:
+		_rom_error = "native projectile damage resolution failed: %s" % damage.error
+		status_label.text = _rom_error
+		set_process(false)
+		return
+	var applied: Dictionary = _player_vitals.subtract_damage(int(damage.damage))
+	if not applied.ok:
+		_rom_error = "native player projectile damage application failed: %s" % applied.error
+		status_label.text = _rom_error
+		set_process(false)
+		return
+	_player_damage_timer = int(damage.damage_timer)
+	_last_projectile_damage = damage.duplicate()
+	_last_projectile_damage["random_byte"] = int(random_result.value)
+	_last_projectile_damage["remaining_hp"] = int(applied.remaining_hp)
+	if applied.defeated:
+		_player_defeated = true
+		player_marker.visible = false
 
 func _sync_target_state() -> void:
 	if _npc_roster == null:
@@ -336,6 +414,9 @@ func _update_presentation() -> void:
 	if not _last_player_damage.is_empty():
 		combat_status += "\nTouched for %d (timer %d)" % [
 			int(_last_player_damage.damage), _player_damage_timer]
+	if not _last_projectile_damage.is_empty():
+		combat_status += "\nProjectile for %d (timer %d)" % [
+			int(_last_projectile_damage.damage), _player_damage_timer]
 	if _npc_actor != null and _npc_actor.blocked_on_opaque_action:
 		combat_status += "\nNPC action $%02X needs object-jump port" % _npc_actor.current_action
 	status_label.text = "FFA native\nHP: %d/%d · DP: %d · AP: %d · Will: %d\nroom-space: %.3f, %.3f, %.3f\nticks: %d\nArrow keys move · Z/X attack%s" % [
