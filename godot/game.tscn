@@ -1,0 +1,53 @@
+[gd_scene load_steps=8 format=3]
+
+[ext_resource type="Script" path="res://godot/app/native_game_session.gd" id="1_session"]
+[ext_resource type="Script" path="res://godot/world/voxel_world_preview.gd" id="2_world"]
+[ext_resource type="Script" path="res://godot/app/player_billboard.gd" id="3_player"]
+[ext_resource type="Script" path="res://godot/app/follow_camera.gd" id="4_camera"]
+
+[sub_resource type="Environment" id="Environment_game"]
+background_mode = 1
+background_color = Color(0.035, 0.047, 0.075, 1)
+ambient_light_source = 3
+ambient_light_color = Color(0.48, 0.55, 0.72, 1)
+ambient_light_energy = 0.7
+
+[sub_resource type="StandardMaterial3D" id="Material_ground"]
+albedo_color = Color(0.035, 0.047, 0.075, 1)
+
+[node name="FFANativeGame" type="Node3D"]
+script = ExtResource("1_session")
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Environment_game")
+
+[node name="World" type="Node3D" parent="."]
+script = ExtResource("2_world")
+
+[node name="Player" type="Sprite3D" parent="."]
+script = ExtResource("3_player")
+pixel_size = 0.0625
+
+[node name="Camera3D" type="Camera3D" parent="."]
+position = Vector3(74, 21, 49)
+script = ExtResource("4_camera")
+target_path = NodePath("../Player")
+current = true
+fov = 48.0
+
+[node name="Sun" type="DirectionalLight3D" parent="."]
+rotation_degrees = Vector3(-52, -35, 0)
+light_color = Color(1, 0.91, 0.73, 1)
+light_energy = 1.2
+shadow_enabled = true
+
+[node name="Hud" type="CanvasLayer" parent="."]
+
+[node name="Status" type="Label" parent="Hud"]
+offset_left = 24.0
+offset_top = 24.0
+offset_right = 440.0
+offset_bottom = 180.0
+theme_override_colors/font_color = Color(0.86, 0.92, 1, 1)
+theme_override_font_sizes/font_size = 18
+text = "Loading FFA ROM..."

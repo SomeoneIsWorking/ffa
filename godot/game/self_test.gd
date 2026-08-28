@@ -1,0 +1,99 @@
+extends SceneTree
+
+const VoxelScale = preload("res://godot/game/voxel_scale.gd")
+const InputFrame = preload("res://godot/game/input_frame.gd")
+const InputTracker = preload("res://godot/game/input_tracker.gd")
+const AttackState = preload("res://godot/game/attack_state.gd")
+const PlayerState = preload("res://godot/game/player_state.gd")
+const FixedStepDriver = preload("res://godot/game/fixed_step_driver.gd")
+
+var _checks: int = 0
+var _failures: int = 0
+
+class TestNavigation extends RefCounted:
+	var floor_value: Variant = 0.0
+	var requests: int = 0
+
+	func floor_for_step(_from: Vector3, _destination: Vector3) -> Variant:
+		requests += 1
+		return floor_value
+
+class TestTicker extends RefCounted:
+	var calls: int = 0
+
+	func tick() -> void:
+		calls += 1
+
+func _init() -> void:
+	_test_shared_voxel_scale()
+	_test_input_edges()
+	_test_player_tick_and_direction_priority()
+	_test_attack_gates_and_completion()
+	_test_fixed_step_driver()
+	print("%d check(s) run, %d failed" % [_checks, _failures])
+	quit(1 if _failures != 0 else 0)
+
+func _check(condition: bool, description: String) -> void:
+	_checks += 1
+	if not condition:
+		_failures += 1
+		push_error("FAIL  " + description)
+
+func _test_shared_voxel_scale() -> void:
+	_check(VoxelScale.VOXELS_PER_CELL == 16, "world density remains sixteen voxels per cell")
+	_check(is_equal_approx(VoxelScale.VOXEL_SIZE, 1.0 / 16.0), "player scale is one sixteenth of a world cell")
+	_check(VoxelScale.is_aligned(2.0 + 3.0 / 16.0), "the shared alignment predicate accepts a voxel coordinate")
+	_check(is_equal_approx(VoxelScale.snap(0.3), 5.0 / 16.0), "shared snapping rounds to the same voxel lattice")
+
+func _test_input_edges() -> void:
+	var tracker: RefCounted = InputTracker.new()
+	var first: RefCounted = tracker.sample(InputFrame.A)
+	var held: RefCounted = tracker.sample(InputFrame.A)
+	var released: RefCounted = tracker.sample(0)
+	var pressed_again: RefCounted = tracker.sample(InputFrame.A)
+	_check(first.has_attack_edge(), "first A sample produces an attack edge")
+	_check(held.newly_pressed_buttons == 0 and not held.has_attack_edge(), "held A does not repeat its edge")
+	_check(released.newly_pressed_buttons == 0, "release carries no newly pressed button")
+	_check(pressed_again.has_attack_edge(), "A produces a new edge after release")
+
+func _test_player_tick_and_direction_priority() -> void:
+	var navigation := TestNavigation.new()
+	navigation.floor_value = 2.0
+	var player: RefCounted = PlayerState.new(Vector3(1.0, 0.0, 1.0))
+	var query := Callable(navigation, "floor_for_step")
+	player.tick(InputFrame.RIGHT | InputFrame.DOWN, query)
+	_check(is_equal_approx(player.position.x, 1.0 + VoxelScale.VOXEL_SIZE), "right wins over down on one fixed tick")
+	_check(is_equal_approx(player.position.z, 1.0), "the losing diagonal axis is unchanged")
+	_check(player.position.y == 2.0 and player.facing == PlayerState.Facing.EAST, "successful step applies floor and facing")
+	_check(player.walking and player.tick_count == 1 and navigation.requests == 1, "successful tick reports movement and one query")
+
+	navigation.floor_value = null
+	player.tick(InputFrame.UP, query)
+	_check(player.facing == PlayerState.Facing.NORTH, "blocked movement still changes facing")
+	_check(not player.walking and is_equal_approx(player.position.z, 1.0), "blocked movement changes neither position nor walking")
+	player.tick(0, query)
+	_check(not player.walking and navigation.requests == 2, "idle movement does not query geometry")
+
+func _test_attack_gates_and_completion() -> void:
+	var navigation := TestNavigation.new()
+	var player: RefCounted = PlayerState.new()
+	var query := Callable(navigation, "floor_for_step")
+	_check(player.tick(InputFrame.A, query), "new A edge requests the weapon/item dispatch")
+	_check(player.attack.main_state == AttackState.State.ATTACK, "new A edge enters attack state")
+	_check(not player.tick(InputFrame.A, query), "held A does not dispatch repeatedly")
+	player.finish_attack_dispatch(false)
+	_check(player.attack.main_state == AttackState.State.NORMAL, "zero dispatcher return restores normal state")
+	player.tick(0, query)
+	_check(not player.tick(InputFrame.A, query, true), "active attack objects suppress a new edge")
+	player.tick(0, query)
+	_check(not player.tick(InputFrame.A, query, false, AttackState.MOOG_FLAG), "Moog flag suppresses a new edge")
+
+func _test_fixed_step_driver() -> void:
+	var driver: RefCounted = FixedStepDriver.new()
+	var ticker := TestTicker.new()
+	var callback := Callable(ticker, "tick")
+	var ticks: int = driver.advance(FixedStepDriver.STEP_SECONDS * 2.25, callback)
+	_check(ticks == 2, "driver reports exactly two due fixed ticks")
+	_check(ticker.calls == 2, "driver invokes the tick callback once per due fixed tick")
+	_check(driver.tick_count == 2 and driver.accumulator > FixedStepDriver.STEP_SECONDS * 0.2,
+			"driver preserves the fractional remainder")

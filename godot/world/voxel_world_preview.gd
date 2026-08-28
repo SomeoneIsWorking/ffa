@@ -15,6 +15,7 @@ const VOXEL_SIZE := 1.0 / float(VOXELS_PER_CELL)
 			rebuild()
 
 var _mesh_instance: MeshInstance3D
+var _heights: Dictionary = {}
 var _last_terrain_directory := ""
 
 func _ready() -> void:
@@ -48,6 +49,7 @@ func rebuild() -> void:
 				var level: float = document.level_at(column, row)
 				if level >= 0.0:
 					heights[Vector2i(room.x * ROOM_WIDTH + column, room.y * ROOM_HEIGHT + row)] = level
+	_heights = heights.duplicate()
 
 	var vertices := PackedVector3Array()
 	var normals := PackedVector3Array()
@@ -77,6 +79,14 @@ func rebuild() -> void:
 	_mesh_instance.mesh = mesh
 	add_child(_mesh_instance)
 	_mesh_instance.owner = get_tree().edited_scene_root if Engine.is_editor_hint() else get_tree().current_scene
+
+## Native gameplay floor query. Authored elevations override the FFA world's base floor;
+## un-authored cells remain the level-zero ground until they receive hand-authored topology.
+func floor_for_step(_from: Vector3, destination: Vector3):
+	if not is_finite(destination.x) or not is_finite(destination.z) or destination.x < 0.0 or destination.z < 0.0:
+		return null
+	var cell := Vector2i(floori(destination.x), floori(destination.z))
+	return float(_heights.get(cell, 0.0))
 
 func _append_cell_top(vertices: PackedVector3Array, normals: PackedVector3Array, colors: PackedColorArray,
 		cell: Vector2i, level: float) -> void:

@@ -63,6 +63,24 @@ def main() -> int:
         print(output, file=sys.stderr)
         return result.returncode or 1
     print(f"Godot project check: editor load passed using {godot}")
+
+    scripts = (
+        "res://godot/assets/ffa_asset_self_test.gd",
+        "res://godot/game/self_test.gd",
+        "res://godot/editor/terrain_inspection_overlay_self_test.gd",
+    )
+    for script in scripts:
+        test = subprocess.run(
+            [str(godot), "--headless", "--path", str(project_root), "--script", script],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        if test.returncode != 0:
+            print(f"Godot self-test failed: {script}", file=sys.stderr)
+            print(test.stdout + test.stderr, file=sys.stderr)
+            return test.returncode or 1
+        print(f"Godot self-test passed: {script}")
     return 0
 
 

@@ -20,12 +20,13 @@ codemap describes ownership, and the RE frontier describes evidence order; none 
 | S013 | Use a hand-authored reference colour grade in the native renderer | verified | S012 | G001 |
 | S014 | Resolve the FFA-evidenced first native attack hit | partial | S010 | G001 |
 | S015 | Inspect and hand-tune the authored voxel world in Godot | partial | S010, S011 | G001 |
+| S016 | Initialize a Godot native FFA session from authored voxels and supplied FFA assets | partial | S010, S015 | G001 |
 
 ## Current focus
 
-S015 — make the Godot editor the practical hand-authoring surface while the verified C++ path remains
-the migration oracle. The former guest-state-to-inferred-terrain path remains evidence, not the
-target runtime boundary.
+S016 — make the Godot editor and native initialization path practical while the verified C++ path
+remains the migration oracle. The former guest-state-to-inferred-terrain path remains evidence, not
+the target runtime boundary.
 
 ## Capability details
 
@@ -178,13 +179,29 @@ seam is therefore evidence-backed library behavior, not playable combat yet.
 Evidence: `project.godot` opens `godot/main.tscn`; `godot/world/voxel_world_preview.gd` reads the
 checked-in room terrain sources and emits top/edge surfaces at `1.0 / 16.0` world-unit spacing;
 `godot/editor/terrain_authoring_dock.gd` exposes each 10x8 room height grid and saves edits through
-`godot/world/terrain_document.gd` back to the existing `.terrain` files. Godot 4.6.2 headless
+`godot/world/terrain_document.gd` back to the existing `.terrain` files. The inspection overlay
+provides a bounded 10×8 cell/lattice view for the same source documents. Godot 4.6.2 headless
 project and editor loads complete without script parse errors.
 
-Gap: the preview does not yet load FFA ROM art, props, actors, or the native simulation, and it has
-not replaced `run.sh`. A repository-root Godot scan can still encounter pre-existing malformed
-diagnostic assets under ignored legacy/reference directories; those are outside the Godot authoring
-surface and must not become runtime inputs.
+Gap: the editor preview itself intentionally does not load FFA ROM art, props, actors, or simulation;
+the separate native scene owns that initialization. A repository-root Godot scan can still encounter
+pre-existing malformed diagnostic assets under ignored legacy/reference directories; those are outside
+the Godot authoring surface and must not become runtime inputs.
+
+### S016 — Initialize a Godot native FFA session from authored voxels and supplied FFA assets
+
+Evidence: `godot/game.tscn` composes the authored voxel preview, player billboard, follow camera, HUD,
+and native session. `godot/assets/ffa_rom_source.gd` validates the supplied base image by size and
+SHA-1; `godot/assets/ffa_player_decoder.gd` and `godot/app/player_billboard.gd` decode and present
+the FFA player during scene initialization. `godot/game/player_state.gd` and
+`godot/game/fixed_step_driver.gd` provide the guest-independent movement state and measured cadence.
+The asset, game, editor, editor-load, and explicit game-scene checks pass with the real validated ROM
+from the existing disassembly checkout and with the ROM-missing refusal path.
+
+Gap: initialization currently keeps the validated ROM bytes in memory while creating the player
+texture; a durable generated asset cache/provisioning command is not yet present. Attack damage,
+actors, props, room streaming, saves, menus, and `run.sh` integration remain missing, so this scene
+is a migration slice rather than the shipping product.
 
 ### S011 — Import and query the complete corresponding AoM world geometry and collision
 

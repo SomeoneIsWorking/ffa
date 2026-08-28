@@ -58,14 +58,17 @@ the AoM cache and all terrain generators remain outside the native runtime.
 
 The development/runtime authority split is deliberate: FFA's ROM and decompilation guide native
 mechanics, combat, behaviours, and rules, while AoM's ROM and offline import tools guide the scale
-and staging of hand-authored levels. During gameplay, only the FFA ROM supplies presentation data;
-neither source runtime nor any AoM archive/cache is opened.
+and staging of hand-authored levels. The native Godot session may open the FFA ROM during
+initialization/provisioning to create presentation assets; the gameplay state then uses authored
+geometry and native state, and neither the AoM runtime/archive/cache nor DX patch is opened.
 
 Godot is now the intended native product/editor host. `godot/world/terrain_document.gd` is the
 Godot-side source reader/writer for the same `.terrain` files, `godot/world/voxel_world_preview.gd`
 emits their 1/16-lattice surfaces, and `godot/editor/terrain_authoring_dock.gd` provides the first
-hand-tuning surface. This preview is not yet the default launcher: until its FFA presentation and
-simulation owners are present, the C++/SDL path remains the migration oracle and `run.sh` target.
+hand-tuning surface. `godot/game.tscn` is the first native initialization/movement slice: it validates
+the FFA ROM and builds the player presentation at scene start. It is not yet the default launcher;
+the C++/SDL path remains the migration oracle and `run.sh` target until the Godot session owns the
+remaining game systems.
 
 ```
   checked-in terrain/rooms/voxels ─► NativeAuthoredWorld ◄── user FFA ROM

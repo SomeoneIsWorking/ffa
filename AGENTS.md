@@ -24,6 +24,8 @@ state and fixed-step rules; `world/authored_world_geometry` owns checked-in hand
 floors, and climbs; `app/native_game_session` composes them with input, rendering, and saves. FFA
 and AoM executables are oracles only and never run in the shipping native session. The native
 world's FFA ROM dependency is presentation data (room/player art), never a source of 3D geometry.
+It may be opened during native initialization/provisioning to decode those assets; the gameplay state
+and authored world do not use AoM or DX inputs.
 Following Dusklight's composition pattern, the host entry point wires these peers and does not absorb
 their implementations.
 
@@ -32,7 +34,8 @@ own the future shipping scene; `godot/world` owns the editor/runtime representat
 hand-authored 1/16-lattice terrain; `godot/editor` owns inspection and authoring controls; and
 FFA-derived simulation/assets are separate gameplay/presentation owners. The current C++/SDL path
 remains the verified migration oracle until the Godot scene has the FFA asset loader, simulation,
-and user-facing play path. The editor may read and write the existing `.terrain` source files, but
+and user-facing play path. The editor may read and write the existing `.terrain` source files. The
+Godot native scene may open the supplied FFA ROM during initialization to prepare presentation assets;
 AoM and DX inputs remain offline development references and are never opened by the Godot runtime.
 
 **Host rendering follows Dusklight's ownership boundaries, adapted to SDL_GPU.** `app/window` owns

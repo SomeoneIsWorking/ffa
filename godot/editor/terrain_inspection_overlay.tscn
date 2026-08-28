@@ -1,0 +1,12 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://godot/editor/terrain_inspection_overlay.gd" id="1_overlay"]
+
+[node name="TerrainInspectionOverlay" type="Node3D"]
+script = ExtResource("1_overlay")
+terrain_path = "res://data/diorama/terrain/00-06-04.terrain"
+room_coordinate = Vector3i(0, 6, 4)
+show_lattice = true
+show_room_boundary = true
+show_cell_labels = true
+show_void_cells = false

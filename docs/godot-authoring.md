@@ -10,11 +10,21 @@ grid; `-1` means void and positive values are world-unit elevations. Values can 
 sixteenth-unit increments and are written back to the same `.terrain` file with **Save terrain**.
 Comments, facade lines, climb lines, and other authoring data remain in that source file.
 
-The Godot scene currently previews topology only. It deliberately does not read an AoM ROM, an AoM
-cache, a DX patch, or a generated source-runtime asset. The eventual game will read only the
-player-supplied FFA ROM for presentation assets. Until the FFA asset loader and native simulation
-are ported, `./run.sh` remains the verified C++/SDL product path; launch the editor explicitly with:
+The Godot editor scene previews topology without opening any ROM. The native game scene is
+`godot/game.tscn`: during initialization it validates and decodes the player-supplied FFA ROM for
+presentation assets, then advances guest-independent native state over the authored voxel floor
+query. This is an initialization/provisioning dependency, not a source of 3D topology. It never
+opens an AoM ROM/cache or DX patch. The slice is not yet the default launcher: `./run.sh` remains
+the verified C++/SDL product path until the Godot session owns the remaining game systems.
+
+Run the native scene explicitly while testing it:
 
 ```sh
-Godot_v4.6.2-stable_mono_linux_x86_64/Godot_v4.6.2-stable_mono_linux.x86_64 --editor --path .
+GODOT_FFA_ROM=path/to/ffa.gb godot --path . --scene res://godot/game.tscn
+```
+
+Launch the editor explicitly with:
+
+```sh
+godot --editor --path .
 ```
