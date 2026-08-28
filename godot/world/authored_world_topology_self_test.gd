@@ -44,8 +44,12 @@ func _test_room_cluster(topology) -> void:
 	]
 	_check(topology.room_keys() == expected, "room files and map supports form the nine-room authored cluster")
 	_check(topology.room_document(Vector2i(7, 5)) != null, "an editable room document remains available")
-	_check(topology.room_document(Vector2i(8, 5)) == null, "support-only room remains map-owned instead of requiring a fake room file")
-	_check(topology.room_floor_levels().size() == 418, "room floor levels retain every non-void cell without filling intentional voids")
+	_check(topology.room_document(Vector2i(8, 5)) != null and
+		topology.room_document(Vector2i(6, 6)) != null and
+		topology.room_document(Vector2i(8, 6)) != null,
+		"every support-crossing room has an editable authored floor document")
+	_check(topology.room_floor_levels().size() == 658,
+		"room floor levels retain all nine authored room views and intentional voids")
 
 
 func _test_map_support_source(topology) -> void:
@@ -93,8 +97,10 @@ func _test_continuity(topology) -> void:
 	_check(_contains_source_cell(southeast_voxels, Vector2i(79, 46)) and
 		 _contains_source_cell(southeast_voxels, Vector2i(80, 46)),
 		"the southeast contour remains one voxelized support across its room seam")
-	_check(topology.walkable_cells().size() > topology.room_floor_levels().size(),
-		"map supports add authored walk cells without replacing room-owned levels")
+	var walkable: Dictionary = topology.walkable_cells()
+	_check(walkable.size() == topology.room_floor_levels().size() and
+		walkable[Vector2i(79, 44)] == 3.0,
+		"map supports raise overlapping cells without replacing room-owned levels")
 	_check(lower_east.points.size() >= 3 and topology.support_voxels().size() > 1000,
 		"support rasterization has a positive denominator at the selected 1/16 resolution")
 

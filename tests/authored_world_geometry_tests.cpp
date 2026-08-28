@@ -26,6 +26,10 @@ int main() {
     ffa::world::TerrainLayoutLibrary layouts;
     std::string error;
     check(layouts.load("data/diorama/terrain", error), "the checked-in authored terrain loads");
+    const ffa::world::TerrainLayout* clearing = layouts.find(0, 8, 5);
+    check(clearing != nullptr && clearing->owns_all_cell_levels() && clearing->facades().empty() &&
+              clearing->cell_level(0, 0) == 0.0f,
+          "a complete flat clearing is valid without inventing a facade");
     check(near(ffa::world::kWorldVoxelSize, 1.0f / 16.0f), "the authored world uses one 1/16-cell voxel size");
     check(near(ffa::game::NativeSimulation::kPlayerStep, ffa::world::kWorldVoxelSize),
           "native movement advances by exactly one world voxel");

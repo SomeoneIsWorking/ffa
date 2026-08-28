@@ -534,10 +534,8 @@ bool load_layout(const fs::path& path, const std::array<int, 3>& key, TerrainLay
         return false;
     }
     TerrainLayoutParserAccess::set_complete_levels(out);
-    if (out.facades().empty()) {
-        error = path.string() + ": terrain layout needs at least one facade";
-        return false;
-    }
+    // A complete room-level authority may be a flat clearing with no vertical face. Requiring a
+    // facade here would force those rooms to carry a fake wall solely to satisfy the parser.
     return true;
 }
 

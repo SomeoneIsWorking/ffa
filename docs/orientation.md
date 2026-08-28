@@ -44,16 +44,16 @@ The current authored-world denominator is deliberately small and explicit:
 | Layer | Coverage |
 | --- | ---: |
 | FFA room decode | 1,100 / 1,100 rooms |
-| Playable-room native authored views | 7 / 1,068 rooms |
-| Native terrain views | 6 map-space views |
+| Playable-room native authored views | 10 / 1,068 rooms |
+| Native terrain views | 9 map-space views |
 | Explicit terrain overlay cells | 178 cells |
 | Reusable voxel models | 19 models |
 | Proven FFA map `$00` ↔ AoM `M0000` correspondence | 256 / 256 rooms |
 
 The 97.9% legacy `shapes.txt` figure is not native voxel coverage: it counts placement decisions
 for decoded cells, while the native runtime uses exact room scenes, terrain authoring, and `.vox`
-models. The next safe authoring batch is map `$00` rooms `(6,4)`, `(8,4)`, and `(6,5)`, closing
-the existing six-view neighborhood. AoM `M0000` may guide offline review for this proven map only;
+models. The current batch closes the nine-room support neighborhood. The next safe authoring batch is
+map `$00` rooms `(5,4)`, `(5,5)`, and `(5,6)`, extending the authored clearing west. AoM `M0000` may guide offline review for this proven map only;
 the AoM cache and all terrain generators remain outside the native runtime.
 
 The development/setup authority split is deliberate: FFA's ROM and decompilation guide native
