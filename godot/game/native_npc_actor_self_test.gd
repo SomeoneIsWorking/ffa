@@ -4,13 +4,15 @@ const Actor = preload("res://godot/game/native_npc_actor.gd")
 const TargetState = preload("res://godot/game/target_state.gd")
 const RandomState = preload("res://godot/game/ffa_random.gd")
 const Dispatcher = preload("res://godot/game/npc_action_dispatcher.gd")
+const ObjectJump = preload("res://godot/game/npc_object_jump.gd")
 
 var _checks := 0
 var _failures := 0
 
 func _init() -> void:
 	_test_direct_action_actor()
-	_test_opaque_action_boundary()
+	_test_object_jump_actor()
+	_test_unported_action_boundary()
 	print("%d check(s) run, %d failed" % [_checks, _failures])
 	quit(1 if _failures != 0 else 0)
 
@@ -33,7 +35,7 @@ func _test_direct_action_actor() -> void:
 	_check(is_equal_approx(actor.position.x, 1.0 / 16.0) and actor.action_phase == 1,
 		"direct NPC step advances exactly one shared voxel and preserves its moving result")
 
-func _test_opaque_action_boundary() -> void:
+func _test_object_jump_actor() -> void:
 	var target := _target(1, 6, 50)
 	var table := PackedByteArray()
 	for _index in 256:
@@ -41,15 +43,42 @@ func _test_opaque_action_boundary() -> void:
 	var random := RandomState.new(table, 0, 0)
 	var actor_result := Actor.create(target, Vector3.ZERO, Dispatcher.DIRECTION_EAST,
 		Callable(self, "_floor_query"), random)
+	_check(actor_result.ok, "native object-jump actor fixture initializes")
 	if not actor_result.ok:
-		_check(false, "opaque actor fixture initializes")
 		return
 	var actor: RefCounted = actor_result.actor
 	var tick_result: Dictionary = actor.tick(Vector2i(0, 0), Vector2i(40, 40), 50)
+	_check(tick_result.ok and tick_result.phase == "action" and actor.current_action == 0x6C,
+		"native actor selects and begins FFA action $6c through the object-jump owner")
+	_check(is_equal_approx(actor.position.z, 2.0 / 16.0) and actor.action_phase == 1 and
+		tick_result.action.movement == "object_jump",
+		"object-jump profile applies its first signed Y/X delta on the shared voxel lattice")
+	var complete_result := ObjectJump.dispatch(0x6C, 14, Dispatcher.DIRECTION_EAST, actor.position,
+		Callable(self, "_floor_query"))
+	_check(complete_result.ok and complete_result.complete and complete_result.action_result == 0,
+		"object-jump profile consumes its terminal $80 marker")
+	for action in range(ObjectJump.OBJECT_JUMP_FIRST, ObjectJump.OBJECT_JUMP_LAST + 1):
+		var profile_result := ObjectJump.dispatch(action, 0, Dispatcher.DIRECTION_EAST, Vector3.ZERO,
+			Callable(self, "_floor_query"))
+		_check(profile_result.ok and profile_result.movement == "object_jump",
+			"object-jump profile $%02x is wired to the common FFA wrapper" % action)
+
+func _test_unported_action_boundary() -> void:
+	var target := _target(1, 6, 50)
+	var random := RandomState.new(PackedByteArray([0]), 0, 0)
+	var actor_result := Actor.create(target, Vector3.ZERO, Dispatcher.DIRECTION_EAST,
+		Callable(self, "_floor_query"), random)
+	_check(actor_result.ok, "unported action actor fixture initializes")
+	if not actor_result.ok:
+		return
+	var actor: RefCounted = actor_result.actor
+	actor.current_behavior = 1
+	actor.current_action = 0x7C
+	var tick_result: Dictionary = actor.tick(Vector2i(0, 0), Vector2i(40, 40), 50)
 	_check(tick_result.ok and tick_result.phase == "opaque_action_boundary" and
-		actor.blocked_on_opaque_action and actor.current_action == 0x6C,
-		"native actor reports the object-jump action boundary without inventing movement")
-	_check(actor.position == Vector3.ZERO, "opaque NPC action leaves the actor position unchanged")
+		actor.blocked_on_opaque_action and actor.current_action == 0x7C,
+		"native actor keeps the separate object-jump-handler boundary explicit")
+	_check(actor.position == Vector3.ZERO, "unported NPC action leaves the actor position unchanged")
 
 func _target(delay: int, speed: int, hp: int) -> RefCounted:
 	var stats := PackedByteArray()

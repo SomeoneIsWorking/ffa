@@ -234,13 +234,13 @@ blocking repeated contacts for the evidenced `$3c` duration. The session removes
 collision after that native death transition and enters a native defeated presentation state when
 player contact damage saturates player HP at zero. `rabite_behavior.gd` isolates the
 evidenced selector/action-table boundary, while `npc_action_dispatcher.gd` ports the directly
-evidenced turn, reverse, step, speed, face, and walk-in-place entries without guessing the opaque
-object-jump wrappers. `native_npc_actor.gd` now composes the corrected behavior delay, authored
-source-pixel selector inputs, shared native RNG, target runtime state, and direct actions; an opaque
-action remains an explicit paused boundary in the live HUD. Moving/special attack streams, the
-remaining object-jump subsystem, additional actors, props, room streaming, saves, menus, and
-complete actor behavior remain missing, so this scene is the native product start but not yet the
-complete game.
+evidenced turn, reverse, step, speed, face, and walk-in-place entries. `native_npc_actor.gd` now
+composes the corrected behavior delay, authored source-pixel selector inputs, shared native RNG,
+target runtime state, direct actions, and all sixteen `call_01_7647` object-jump profiles from
+`godot/game/npc_object_jump.gd`; the separate `objectJumpHandler` path remains an explicit paused
+boundary in the live HUD. Moving/special attack streams, additional actors, props, room streaming,
+saves, menus, and complete actor behavior remain missing, so this scene is the native product
+start but not yet the complete game.
 
 ### S011 — Import and query the complete corresponding AoM world geometry and collision
 

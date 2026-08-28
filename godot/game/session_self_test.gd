@@ -1,6 +1,7 @@
 extends SceneTree
 
 const InputFrame = preload("res://godot/game/input_frame.gd")
+const EnemyContactDamage = preload("res://godot/game/enemy_contact_damage.gd")
 
 var _failures: Array[String] = []
 var _checks: int = 0
@@ -64,10 +65,9 @@ func _run_real_session() -> void:
 	var contact_session: Node = load("res://godot/game.tscn").instantiate()
 	root.add_child(contact_session)
 	await process_frame
-	for _step in 7:
-		contact_session._fixed_tick(InputFrame.LEFT)
-	for _step in 1:
-		contact_session._fixed_tick(InputFrame.UP)
+	contact_session._player.position = contact_session._npc_actor.position + \
+		Vector3(EnemyContactDamage.CONTACT_REACH, 0.0, 0.0)
+	contact_session._fixed_tick(0)
 	_check(contact_session._last_player_damage.damage > 0 and
 		contact_session._player_vitals.current_hp < contact_session._player_vitals.max_hp and
 		contact_session._player_damage_timer == 0x3C,
@@ -79,8 +79,12 @@ func _run_real_session() -> void:
 		"production session blocks repeated contact during the FFA damaged timer")
 	_check(contact_session._player_vitals.set_current_hp(1), "contact fixture can set a bounded test HP")
 	for _tick in 59:
+		contact_session._player.position = contact_session._npc_actor.position + \
+			Vector3(EnemyContactDamage.CONTACT_REACH, 0.0, 0.0)
 		contact_session._fixed_tick(0)
-	contact_session._fixed_tick(0)
+		contact_session._player.position = contact_session._npc_actor.position + \
+			Vector3(EnemyContactDamage.CONTACT_REACH, 0.0, 0.0)
+		contact_session._fixed_tick(0)
 	_check(contact_session._player_defeated and contact_session._player_vitals.is_defeated() and
 		not contact_session.player_marker.visible,
 		"production session enters native player defeat after contact damage reaches zero")

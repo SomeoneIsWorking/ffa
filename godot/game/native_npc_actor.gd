@@ -3,6 +3,7 @@ extends RefCounted
 
 const RabiteBehavior = preload("res://godot/game/rabite_behavior.gd")
 const NpcActionDispatcher = preload("res://godot/game/npc_action_dispatcher.gd")
+const NpcObjectJump = preload("res://godot/game/npc_object_jump.gd")
 
 const DIRECTION_EAST: int = NpcActionDispatcher.DIRECTION_EAST
 const DIRECTION_WEST: int = NpcActionDispatcher.DIRECTION_WEST
@@ -103,8 +104,12 @@ func tick(npc_source: Vector2i, player_source: Vector2i, player_hp: int,
 	return _dispatch_current_action()
 
 func _dispatch_current_action() -> Dictionary:
-	var action_result: Dictionary = NpcActionDispatcher.dispatch(current_action, direction, action_phase,
-		position, _floor_query)
+	var action_result: Dictionary
+	if NpcObjectJump.is_object_jump_action(current_action):
+		action_result = NpcObjectJump.dispatch(current_action, action_phase, direction, position, _floor_query)
+	else:
+		action_result = NpcActionDispatcher.dispatch(current_action, direction, action_phase,
+			position, _floor_query)
 	last_result["action"] = action_result
 	if not action_result.ok:
 		blocked_on_opaque_action = true
