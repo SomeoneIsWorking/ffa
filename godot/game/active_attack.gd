@@ -3,10 +3,11 @@ extends RefCounted
 
 const VoxelScale = preload("res://godot/game/voxel_scale.gd")
 
-## The attack-frame table stores four normal (non-holding) streams at indices 4..7, in east, west,
-## north, south order. Moving/holding and special streams are retained by the asset decoder but are
-## not selected by this first session slice until the corresponding player animation state is ported.
+## The attack-frame table stores normal holding streams at indices 0..3 and normal standing streams
+## at 4..7, in east, west, north, south order. Special streams are retained by the asset decoder but
+## are not selected by this normal attack owner until the corresponding player state is ported.
 const NORMAL_STANDING_STREAM_BASE: int = 4
+const NORMAL_HOLDING_STREAM_BASE: int = 0
 const FACING_COUNT: int = 4
 
 var definition: Dictionary = {}
@@ -19,6 +20,14 @@ var speed_timer: int = 0
 var active: bool = false
 
 var _records: Array[Dictionary] = []
+
+## FFA's attackSwordFrame1 stores normal holding streams at 0..3 and normal standing streams at
+## 4..7, both in east, west, north, south order. Special streams are deliberately not selected by
+## this normal attack owner yet.
+static func normal_stream_index(attack_facing: int, holding_direction: bool) -> int:
+	if attack_facing < 0 or attack_facing >= FACING_COUNT:
+		return -1
+	return (NORMAL_HOLDING_STREAM_BASE if holding_direction else NORMAL_STANDING_STREAM_BASE) + attack_facing
 
 func begin(frame_definition: Dictionary, stream_records: Array[Dictionary], attack_facing: int,
 		attack_source_position: Vector3) -> bool:

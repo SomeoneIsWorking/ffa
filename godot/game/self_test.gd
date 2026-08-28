@@ -103,6 +103,11 @@ func _test_fixed_step_driver() -> void:
 			"driver preserves the fractional remainder")
 
 func _test_active_attack_timeline() -> void:
+	_check(ActiveAttack.normal_stream_index(0, true) == 0 and
+		ActiveAttack.normal_stream_index(3, true) == 3 and
+		ActiveAttack.normal_stream_index(0, false) == 4 and
+		ActiveAttack.normal_stream_index(3, false) == 7,
+		"normal FFA attack selection maps holding and standing streams by facing")
 	var attack: RefCounted = ActiveAttack.new()
 	var definition := {"ok": true, "speed_ticks": 4}
 	var records: Array[Dictionary] = [

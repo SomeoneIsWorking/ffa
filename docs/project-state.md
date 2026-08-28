@@ -197,7 +197,7 @@ by size and SHA-1; `godot/assets/ffa_player_decoder.gd`, `godot/assets/ffa_npc_d
 `godot/app/player_billboard.gd`, `godot/app/npc_billboard.gd`, and `godot/app/native_npc_roster.gd` decode, bind, and present FFA actors during
 scene initialization. `godot/assets/ffa_attack_frame_decoder.gd` decodes the evidenced sword header,
 all 16 directional stream pointers, and signed source-offset records; `godot/game/active_attack.gd`
-runs the normal sword stream at its four-logic-tick speed, while `godot/game/combat_resolver.gd`
+runs the normal holding or standing sword stream selected from the held direction at its four-logic-tick speed, while `godot/game/combat_resolver.gd`
 resolves the first target and `godot/game/target_state.gd` applies marked deferred damage on the
 ported NPC timer, removing a dead target from the native session. `godot/game/player_state.gd` and
 `godot/game/fixed_step_driver.gd` provide guest-independent movement and measured cadence;

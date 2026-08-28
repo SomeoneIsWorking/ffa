@@ -16,6 +16,7 @@ const RandomState = preload("res://godot/game/ffa_random.gd")
 const PlayerCombatInputs = preload("res://godot/game/ffa_player_combat_inputs.gd")
 const PhysicalInput = preload("res://godot/app/physical_input.gd")
 const PlayerState = preload("res://godot/game/player_state.gd")
+const InputFrame = preload("res://godot/game/input_frame.gd")
 
 @onready var world = $World
 @onready var player_marker: Sprite3D = $Player
@@ -219,7 +220,8 @@ func _start_sword_attack() -> void:
 	_last_hit_damage = -1
 	_last_random_byte = -1
 	_last_attack_charge = _will_charge.consume()
-	var stream_index: int = ActiveAttack.NORMAL_STANDING_STREAM_BASE + _player.facing
+	var holding_direction: bool = _player.last_input.direction_by_priority() != InputFrame.Direction.NONE
+	var stream_index: int = ActiveAttack.normal_stream_index(_player.facing, holding_direction)
 	if stream_index < 0 or stream_index >= _sword_streams.size():
 		_rom_error = "sword attack stream index %d is not initialized" % stream_index
 		status_label.text = _rom_error
