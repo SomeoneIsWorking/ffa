@@ -14,6 +14,7 @@
 
 #include "app/native_game_session.h"
 #include "app/native_player_presentation.h"
+#include "app/native_world_window.h"
 #include "core/png.h"
 #include "core/rom_source.h"
 #include "lucent/log.h"
@@ -35,6 +36,9 @@ struct Options {
     int width        = 1024;
     int height       = 576;
     int ticks        = 0;
+    int frames       = 0;
+    bool play        = false;
+    bool vsync       = true;
     bool have_world  = false;
     bool have_output = false;
     bool have_x      = false;
@@ -53,6 +57,14 @@ std::optional<Options> parse_options(int argc, char** argv, std::string& error) 
     Options options;
     for (int i = 1; i < argc; ++i) {
         const std::string_view argument = argv[i];
+        if (argument == "--play") {
+            options.play = true;
+            continue;
+        }
+        if (argument == "--no-vsync") {
+            options.vsync = false;
+            continue;
+        }
         if (i + 1 >= argc) {
             error = std::format("{} needs a value", argument);
             return std::nullopt;
@@ -74,6 +86,10 @@ std::optional<Options> parse_options(int argc, char** argv, std::string& error) 
         } else if (argument == "--ticks") {
             if (!parse_number(value, options.ticks) || options.ticks < 0) {
                 error = std::format("invalid --ticks value: {}", value);
+            }
+        } else if (argument == "--frames") {
+            if (!parse_number(value, options.frames) || options.frames < 0) {
+                error = std::format("invalid --frames value: {}", value);
             }
         } else if (argument == "--x") {
             options.have_x = parse_number(value, options.x);
@@ -101,9 +117,15 @@ std::optional<Options> parse_options(int argc, char** argv, std::string& error) 
         }
         if (!error.empty()) return std::nullopt;
     }
-    if (!options.have_world || !options.have_output || !options.have_x || !options.have_z || !options.have_max_y) {
-        error = "usage: ffa-native-world --world CACHE --out PNG --x X --z Z --max-y Y [--rom ROM] "
-                "[--move right|left|up|down --ticks N] [--radius N] [--width N] [--height N]";
+    if (!options.have_world || (!options.play && !options.have_output) || !options.have_x || !options.have_z ||
+        !options.have_max_y) {
+        error = "usage: ffa-native-world --world CACHE (--out PNG | --play) --x X --z Z --max-y Y [--rom ROM] "
+                "[--move right|left|up|down --ticks N] [--radius N] [--width N] [--height N] "
+                "[--frames N] [--no-vsync]";
+        return std::nullopt;
+    }
+    if (!options.play && options.frames != 0) {
+        error = "--frames requires --play";
         return std::nullopt;
     }
     if ((options.move.empty() && options.ticks != 0) || (!options.move.empty() && options.ticks == 0)) {
@@ -113,7 +135,7 @@ std::optional<Options> parse_options(int argc, char** argv, std::string& error) 
     return options;
 }
 
-int render_probe(const Options& options) {
+int run_native_world(const Options& options) {
     ffa::load_dotenv(std::filesystem::current_path() / ".env");
     const ffa::RomLoadResult loaded = ffa::load_roms(std::filesystem::current_path(), options.rom);
     for (const ffa::SearchStep& step : loaded.searched) {
@@ -137,11 +159,37 @@ int render_probe(const Options& options) {
     actions.left  = options.move == "left";
     actions.up    = options.move == "up";
     actions.down  = options.move == "down";
-    for (int tick = 0; tick < options.ticks; ++tick) session->tick(actions);
+    if (!options.play) {
+        for (int tick = 0; tick < options.ticks; ++tick) session->tick(actions);
+    }
     const std::optional<ffa::app::NativeSessionSnapshot> snapshot = session->snapshot();
     if (!snapshot) {
         lucent::error("render", "native spawn is outside the imported room grid");
         return 2;
+    }
+
+    std::string error;
+    ffa::app::NativePlayerPresentation player_presentation;
+    if (!ffa::app::NativePlayerPresentation::create(loaded.roms->base.data, player_presentation, error)) {
+        lucent::error("render", "could not load FFA player art: {}", error);
+        return 2;
+    }
+    if (options.play) {
+        ffa::app::NativeWorldWindow window;
+        const ffa::app::NativeWorldWindowOptions window_options{
+            .width            = options.width,
+            .height           = options.height,
+            .radius           = options.radius,
+            .max_frames       = options.frames,
+            .vsync            = options.vsync,
+            .scripted_actions = actions,
+            .scripted_ticks   = options.ticks,
+        };
+        if (!window.open(window_options, error) || !window.run(world, *session, player_presentation, error)) {
+            lucent::error("app", "native world window failed: {}", error);
+            return 2;
+        }
+        return 0;
     }
 
     const ffa::world::AomSurfacePalette palette{
@@ -150,13 +198,6 @@ int render_probe(const Options& options) {
     };
     const ffa::world::AomWorldRenderMesh render_mesh =
         ffa::world::build_aom_world_render_mesh(world, snapshot->room_x, snapshot->room_y, options.radius, palette);
-
-    std::string error;
-    ffa::app::NativePlayerPresentation player_presentation;
-    if (!ffa::app::NativePlayerPresentation::create(loaded.roms->base.data, player_presentation, error)) {
-        lucent::error("render", "could not load FFA player art: {}", error);
-        return 2;
-    }
     const std::optional<ffa::world::SpriteBatch> player = player_presentation.build(snapshot->player, error);
     if (!player) {
         lucent::error("render", "could not build FFA player pose: {}", error);
@@ -207,7 +248,7 @@ int main(int argc, char** argv) {
         return 2;
     }
     try {
-        return render_probe(*options);
+        return run_native_world(*options);
     } catch (const std::exception& exception) {
         lucent::error("boot", "native world probe failed: {}", exception.what());
         return 2;

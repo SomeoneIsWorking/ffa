@@ -6,41 +6,14 @@
 #include <format>
 
 #include "app/control_panel.h"
+#include "app/player_input.h"
 #include "core/png.h"
+#include "game/timing.h"
 #include "gb/machine.h"
 #include "lucent/log.h"
 
 namespace ffa::app {
 namespace {
-
-// The Game Boy's real frame rate. Rounding this to 60 drifts about four frames a minute, which is
-// audible once there is audio and visible against a recorded input log.
-constexpr double kFrameSeconds = 1.0 / 59.727500569606;
-
-struct KeyBinding {
-    SDL_Scancode key;
-    gb::Button button;
-};
-
-constexpr KeyBinding kBindings[] = {
-    {SDL_SCANCODE_UP, gb::Button::kUp},
-    {SDL_SCANCODE_W, gb::Button::kUp},
-    {SDL_SCANCODE_DOWN, gb::Button::kDown},
-    {SDL_SCANCODE_S, gb::Button::kDown},
-    {SDL_SCANCODE_LEFT, gb::Button::kLeft},
-    {SDL_SCANCODE_A, gb::Button::kLeft},
-    {SDL_SCANCODE_RIGHT, gb::Button::kRight},
-    {SDL_SCANCODE_D, gb::Button::kRight},
-    {SDL_SCANCODE_Z, gb::Button::kA},
-    {SDL_SCANCODE_RETURN, gb::Button::kA},
-    {SDL_SCANCODE_X, gb::Button::kB},
-    {SDL_SCANCODE_BACKSPACE, gb::Button::kB},
-    // TAB is NOT a Select binding: it switches the view, and having it do both meant every
-    // view change also pressed Select in the game. Right Shift is Select.
-    {SDL_SCANCODE_RSHIFT, gb::Button::kSelect},
-    {SDL_SCANCODE_LSHIFT, gb::Button::kStart},
-    {SDL_SCANCODE_SPACE, gb::Button::kStart},
-};
 
 constexpr gb::Button kAllButtons[] = {gb::Button::kRight, gb::Button::kLeft, gb::Button::kUp,     gb::Button::kDown,
                                       gb::Button::kA,     gb::Button::kB,    gb::Button::kSelect, gb::Button::kStart};
@@ -101,32 +74,19 @@ bool Window::output_size(int& width, int& height) const {
 }
 
 ButtonMask Window::poll_keyboard() const {
-    const bool* keys = SDL_GetKeyboardState(nullptr);
-    ButtonMask mask  = 0;
-    for (const auto& b : kBindings) {
-        if (keys[b.key]) mask |= static_cast<ButtonMask>(1u << static_cast<int>(b.button));
-    }
-
-    // Any connected gamepad, first one wins.
-    int count = 0;
-    if (SDL_JoystickID* pads = SDL_GetGamepads(&count)) {
-        if (count > 0) {
-            if (SDL_Gamepad* pad = SDL_GetGamepadFromID(pads[0])) {
-                auto held = [&](SDL_GamepadButton gb_btn, gb::Button out) {
-                    if (SDL_GetGamepadButton(pad, gb_btn)) mask |= static_cast<ButtonMask>(1u << static_cast<int>(out));
-                };
-                held(SDL_GAMEPAD_BUTTON_DPAD_UP, gb::Button::kUp);
-                held(SDL_GAMEPAD_BUTTON_DPAD_DOWN, gb::Button::kDown);
-                held(SDL_GAMEPAD_BUTTON_DPAD_LEFT, gb::Button::kLeft);
-                held(SDL_GAMEPAD_BUTTON_DPAD_RIGHT, gb::Button::kRight);
-                held(SDL_GAMEPAD_BUTTON_SOUTH, gb::Button::kA);
-                held(SDL_GAMEPAD_BUTTON_EAST, gb::Button::kB);
-                held(SDL_GAMEPAD_BUTTON_BACK, gb::Button::kSelect);
-                held(SDL_GAMEPAD_BUTTON_START, gb::Button::kStart);
-            }
-        }
-        SDL_free(pads);
-    }
+    const PlayerInput input = poll_player_input();
+    ButtonMask mask         = 0;
+    const auto add          = [&](bool held, gb::Button button) {
+        if (held) mask |= static_cast<ButtonMask>(1u << static_cast<int>(button));
+    };
+    add(input.right, gb::Button::kRight);
+    add(input.left, gb::Button::kLeft);
+    add(input.up, gb::Button::kUp);
+    add(input.down, gb::Button::kDown);
+    add(input.a, gb::Button::kA);
+    add(input.b, gb::Button::kB);
+    add(input.select, gb::Button::kSelect);
+    add(input.start, gb::Button::kStart);
     return mask;
 }
 
@@ -313,11 +273,11 @@ void Window::run(gb::Machine& machine, const InputLog* replay, const FrameHook& 
         total_work_ns += work_ns;
         max_work_ns = std::max(max_work_ns, work_ns);
         ++measured_frames;
-        if (static_cast<double>(work_ns) * 1e-9 > kFrameSeconds) ++missed_frames;
+        if (static_cast<double>(work_ns) * 1e-9 > game::kDmgFrameSeconds) ++missed_frames;
 
         // Pace to the real frame rate. With vsync on a 60 Hz display this mostly no-ops; it matters
         // on other refresh rates and when vsync is off.
-        next_frame_ns += static_cast<std::uint64_t>(kFrameSeconds * 1e9);
+        next_frame_ns += static_cast<std::uint64_t>(game::kDmgFrameSeconds * 1e9);
         const std::uint64_t now = SDL_GetTicksNS();
         if (next_frame_ns > now) {
             SDL_DelayNS(next_frame_ns - now);
@@ -331,7 +291,7 @@ void Window::run(gb::Machine& machine, const InputLog* replay, const FrameHook& 
         const double average_ms = static_cast<double>(total_work_ns) / measured_frames / 1e6;
         const double maximum_ms = static_cast<double>(max_work_ns) / 1e6;
         lucent::info("app", "frame work: average {:.2f} ms, maximum {:.2f} ms, {} of {} over {:.2f} ms", average_ms,
-                     maximum_ms, missed_frames, measured_frames, kFrameSeconds * 1000.0);
+                     maximum_ms, missed_frames, measured_frames, game::kDmgFrameSeconds * 1000.0);
     }
 
     std::string err;

@@ -37,6 +37,14 @@ M0000 plateau anchor, 64 requested right ticks grounded at Y=5 and stopped at X=
 crossing the authored X=79 wall; the before/blocked frames are retained under
 `scratch/screenshots/native-aom-world-movement-compare.png`.
 
-The first acceptance slice is still not resolved: it requires interactive input, a real room
-boundary crossing, bounded world streaming, and a user-facing native loop. Combat, progression,
-events, saves, complete FFA presentation, and the remaining AoM maps follow that slice.
+The first acceptance slice is achieved. `app/player_input` now supplies one keyboard/gamepad
+contract to both the oracle and native paths, while `app/native_world_window` owns the standalone
+fixed-tick event/render loop. On the real cache, the native session crossed the interior boundary
+from room `(1,1)` at `(19.875,2,8.125)` to room `(2,1)` at `(20.125,2,8.125)` in four FFA-sized
+ticks. The same six-frame window run emitted two bounded 3x3 stream events: 4,209 exact triangles
+around `(1,1)`, then 3,493 around `(2,1)`.
+
+The issue remains investigating because this is still only a traversal slice, not the standalone
+game described by the proper fix. Combat, actors, progression, events, saves, complete FFA
+presentation, portable AoM provisioning, and the remaining AoM maps are still absent. The default
+launcher therefore continues to run the embedded oracle honestly.

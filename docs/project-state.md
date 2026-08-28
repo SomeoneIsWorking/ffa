@@ -112,12 +112,12 @@ synthesis as an unimplemented step.
 
 Evidence: `scripts/verify.py` runs clang-format, the structure ratchet, Python instrument selftests,
 a Clang/Ninja build, CTest, the application selftest, and clang-tidy. The most recent complete gate
-passed on 2026-08-28 after adding the native AoM traversal/session and FFA player presentation:
-format and structure checks, every Python instrument selftest, 36/36 CTest cases including native
-simulation, player ROM decoding, cache collision/render conversion, and provisioning environment
-coverage, 16/16 application selftests, and all configured first-party translation units under
-clang-tidy. The private real-data cache was also loaded independently as 16×17 rooms, 146,346 visual
-triangles, and 75,143 collision triangles.
+passed on 2026-08-28 after adding the interactive native window and shared physical input owner:
+format and structure checks, every Python instrument selftest, 37/37 CTest cases including the new
+native-window tidy owner, 16/16 application selftests, and all configured first-party translation
+units under clang-tidy. The verifier's own explicit source list includes the new window, input, and
+timing owners. The private real-data cache was also loaded independently as 16×17 rooms, 146,346
+visual triangles, and 75,143 collision triangles.
 
 ### S010 — Run a native simulation faithful to FFA's game feel and rules
 
@@ -130,10 +130,17 @@ state owner. The focused production-interface tests cover successful, blocked, i
 simultaneous-direction, changing-floor, and imported-wall steps. A real-cache run requested 64
 right ticks from (77,5,41) and stopped at X=78.9375 against the authored X=79 wall.
 
-Gap: the current shipping loop still advances the embedded FFA guest. The native path has
-deterministic scripted input but no interactive input/window scheduler. Attacks, damage, items,
-progression, room events, and saves do not exist. Issue 89 records why live guest state is not used
-as a bridge.
+`app/player_input` now owns the physical keyboard/gamepad contract shared with the oracle, and
+`app/native_world_window` currently advances `NativeGameSession` once per shared 59.7275 Hz DMG
+frame. A real
+six-frame window run crossed from room `(1,1)` to `(2,1)` at Y=2 in four one-pixel ticks and
+streamed both neighborhoods without either source runtime.
+
+Gap: the default shipping loop still advances the embedded FFA guest because the interactive native
+slice only implements directional movement. Attacks, damage, items, actors, progression, room
+events, pause/menu state, and saves do not exist. FFA's evidenced occasional zero/catch-up logic
+ticks are not yet represented by the native scheduler. Issue 89 records why live guest state is not
+used as a bridge.
 
 ### S011 — Import and query the complete corresponding AoM world geometry and collision
 
@@ -148,10 +155,11 @@ residual 7.48599e-06, and a shared-view source/cache render with 126 differing R
 denominators. It now exposes the AoM-evidenced highest-floor-below query and steep wall-segment
 intersection over the bounded room grid. `world/aom_world_render_mesh` preserves imported triangle
 positions exactly while converting a selected room neighborhood to the existing GPU vertex
-contract; the native probe rendered nine real rooms and 5,597 exact triangles.
+contract. The interactive host rebuilds that neighborhood only on room ownership changes; a real
+boundary run selected 9 rooms/4,209 triangles around `(1,1)`, then 9 rooms/3,493 triangles around
+`(2,1)`.
 
-Gap: renderer selection is rebuilt around a scripted center rather than streamed by an interactive
-session. Archive decompression currently uses the evidenced AoM tooling checkout; fresh-clone
+Gap: archive decompression currently uses the evidenced AoM tooling checkout; fresh-clone
 provisioning must absorb that decoder without making another checkout a player prerequisite. Only
 M0000 has a real-data cache validation so far, and route-authored descending goals are not imported.
 
@@ -161,7 +169,8 @@ Evidence: `app/native_player_presentation` reads the standing/walking tile-order
 tables plus 2bpp player graphics directly from the hash-validated base ROM. It reproduces FFA's
 coordinate-derived walk phase, anchors one semantic billboard at the native 3D position, and reads
 no guest state, VRAM, OAM, or framebuffer. The native Vulkan probe renders that real FFA sprite over
-the exact AoM visual mesh.
+the exact AoM visual mesh, and the native SDL window updates its pose from interactive standalone
+session state.
 
 Gap: the current palette is the base game's four-shade LCD presentation rather than the complete DX
 semantic palette path. Terrain still uses a diagnostic normal-based clay palette. Other actors,

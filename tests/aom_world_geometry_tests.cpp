@@ -6,6 +6,8 @@
 #include <filesystem>
 #include <fstream>
 #include <iostream>
+#include <limits>
+#include <optional>
 #include <string_view>
 #include <vector>
 
@@ -91,6 +93,70 @@ void write_file(const std::filesystem::path& path, const std::vector<std::uint8_
     output.write(reinterpret_cast<const char*>(data.data()), static_cast<std::streamsize>(data.size()));
 }
 
+struct BoundaryCrossing {
+    float start_x             = 0.0f;
+    float start_z             = 0.0f;
+    float end_x               = 0.0f;
+    float end_y               = 0.0f;
+    float end_z               = 0.0f;
+    std::uint16_t from_room_x = 0;
+    std::uint16_t from_room_y = 0;
+    std::uint16_t to_room_x   = 0;
+    std::uint16_t to_room_y   = 0;
+};
+
+std::optional<BoundaryCrossing> find_boundary_crossing(const ffa::world::AomWorldGeometry& world) {
+    constexpr float kInset = ffa::game::NativeSimulation::kPlayerStep * 2.0f;
+    float max_y            = std::numeric_limits<float>::lowest();
+    for (const ffa::world::AomCollisionTriangle& triangle : world.collision_triangles()) {
+        for (const ffa::world::AomWorldPoint& point : triangle.points) max_y = std::max(max_y, point.y);
+    }
+    if (max_y == std::numeric_limits<float>::lowest()) return std::nullopt;
+
+    const auto try_path = [&](float start_x, float start_z, const ffa::game::NativeActions& actions,
+                              std::uint16_t expected_x, std::uint16_t expected_y) -> std::optional<BoundaryCrossing> {
+        std::optional<ffa::app::NativeGameSession> session =
+            ffa::app::NativeGameSession::spawn(world, start_x, start_z, max_y);
+        if (!session) return std::nullopt;
+        const ffa::app::NativeSessionSnapshot before = *session->snapshot();
+        for (int tick = 0; tick < 4; ++tick) session->tick(actions);
+        const std::optional<ffa::app::NativeSessionSnapshot> after = session->snapshot();
+        if (!after || after->room_x != expected_x || after->room_y != expected_y) return std::nullopt;
+        return BoundaryCrossing{start_x,
+                                start_z,
+                                after->player.position.x,
+                                after->player.position.y,
+                                after->player.position.z,
+                                before.room_x,
+                                before.room_y,
+                                after->room_x,
+                                after->room_y};
+    };
+
+    for (std::uint32_t room_x = 2; room_x + 1 < world.width(); ++room_x) {
+        const float boundary_x = room_x * ffa::world::AomWorldGeometry::kRoomWidth;
+        for (float z = ffa::world::AomWorldGeometry::kRoomDepth + kInset;
+             z < (world.height() - 1) * ffa::world::AomWorldGeometry::kRoomDepth; z += kInset) {
+            if (auto crossing = try_path(boundary_x - kInset, z, {.right = true}, static_cast<std::uint16_t>(room_x),
+                                         static_cast<std::uint16_t>(z / ffa::world::AomWorldGeometry::kRoomDepth))) {
+                return crossing;
+            }
+        }
+    }
+    for (std::uint32_t room_y = 2; room_y + 1 < world.height(); ++room_y) {
+        const float boundary_z = room_y * ffa::world::AomWorldGeometry::kRoomDepth;
+        for (float x = ffa::world::AomWorldGeometry::kRoomWidth + kInset;
+             x < (world.width() - 1) * ffa::world::AomWorldGeometry::kRoomWidth; x += kInset) {
+            if (auto crossing = try_path(x, boundary_z - kInset, {.down = true},
+                                         static_cast<std::uint16_t>(x / ffa::world::AomWorldGeometry::kRoomWidth),
+                                         static_cast<std::uint16_t>(room_y))) {
+                return crossing;
+            }
+        }
+    }
+    return std::nullopt;
+}
+
 } // namespace
 
 int main(int argc, char** argv) {
@@ -168,9 +234,17 @@ int main(int argc, char** argv) {
               "loads every room from the supplied real-data cache");
         check(!real_world.visual_triangles().empty() && !real_world.collision_triangles().empty(),
               "loads non-empty real visual and collision geometry");
+        const std::optional<BoundaryCrossing> crossing = find_boundary_crossing(real_world);
+        check(crossing.has_value(), "native session crosses at least one authored real-world room boundary");
         std::cout << "real cache: " << real_world.width() << 'x' << real_world.height() << " rooms, "
                   << real_world.visual_triangles().size() << " visual triangles, "
                   << real_world.collision_triangles().size() << " collision triangles\n";
+        if (crossing) {
+            std::cout << "real boundary crossing: (" << crossing->start_x << ", " << crossing->start_z << ") room ("
+                      << crossing->from_room_x << ", " << crossing->from_room_y << ") -> (" << crossing->end_x << ", "
+                      << crossing->end_y << ", " << crossing->end_z << ") room (" << crossing->to_room_x << ", "
+                      << crossing->to_room_y << ")\n";
+        }
     } else if (argc != 1) {
         std::cerr << "usage: ffa_aom_world_geometry_tests [private-cache]\n";
         return 2;

@@ -169,6 +169,16 @@ add_library(ffa_native_presentation STATIC src/app/native_player_presentation.cp
 target_include_directories(ffa_native_presentation PUBLIC src)
 target_link_libraries(ffa_native_presentation PUBLIC ffa_native_game ffa_render)
 
+# Physical player input is shared by the embedded oracle and the standalone native session. It
+# owns no game state, so either runtime can consume the same keyboard/gamepad contract.
+add_library(ffa_input STATIC src/app/player_input.cpp)
+target_include_directories(ffa_input PUBLIC src)
+target_link_libraries(ffa_input PUBLIC SDL3::SDL3)
+
+add_library(ffa_native_window STATIC src/app/native_world_window.cpp)
+target_include_directories(ffa_native_window PUBLIC src)
+target_link_libraries(ffa_native_window PUBLIC ffa_input ffa_native_session ffa_native_presentation)
+
 # ── probe: does the port's reimplementation agree with the running game? ───────────────────────
 add_library(ffa_probe STATIC
     src/probe/collision_check.cpp
@@ -209,7 +219,7 @@ add_library(ffa_app STATIC
 )
 target_include_directories(ffa_app PUBLIC src PRIVATE ${rmlui_SOURCE_DIR}/Backends)
 target_compile_definitions(ffa_app PRIVATE RMLUI_SDL_VERSION_MAJOR=3)
-target_link_libraries(ffa_app PUBLIC ffa_game ffa_render SDL3::SDL3 RmlUi::Core)
+target_link_libraries(ffa_app PUBLIC ffa_game ffa_input ffa_render SDL3::SDL3 RmlUi::Core)
 
 # Runtime UI data is copied next to the binary. The font comes from RmlUi's own MIT-licensed sample
 # assets; keeping one configured copy avoids committing a binary font to this source tree.
@@ -224,7 +234,7 @@ target_link_libraries(ffa PRIVATE ffa_app ffa_hooks ffa_probe)
 # Guest-independent visual proof of the native world path. This remains a diagnostic until the
 # native session owns enough FFA rules, actors, and UI to replace the default launcher honestly.
 add_executable(ffa-native-world src/app/native_world_probe_main.cpp)
-target_link_libraries(ffa-native-world PRIVATE ffa_native_session ffa_native_presentation)
+target_link_libraries(ffa-native-world PRIVATE ffa_native_session ffa_native_presentation ffa_native_window)
 
 # ── tests ───────────────────────────────────────────────────────────────────────────────────────
 enable_testing()
@@ -364,6 +374,10 @@ add_test(NAME tidy_native_player_presentation
          COMMAND ${CLANG_TIDY_EXE} -p ${CMAKE_BINARY_DIR}
                  ${CMAKE_CURRENT_SOURCE_DIR}/src/app/native_player_presentation.cpp
                  ${CMAKE_CURRENT_SOURCE_DIR}/tests/native_player_presentation_tests.cpp)
+add_test(NAME tidy_native_window
+         COMMAND ${CLANG_TIDY_EXE} -p ${CMAKE_BINARY_DIR}
+                 ${CMAKE_CURRENT_SOURCE_DIR}/src/app/native_world_window.cpp
+                 ${CMAKE_CURRENT_SOURCE_DIR}/src/app/player_input.cpp)
 add_test(NAME tidy_core_provisioning
          COMMAND ${CLANG_TIDY_EXE} -p ${CMAKE_BINARY_DIR}
                  ${CMAKE_CURRENT_SOURCE_DIR}/src/core/dmg_palette.cpp
@@ -409,13 +423,15 @@ set(FORMATTED_SOURCES
     src/app/native_renderer_state.cpp src/app/native_renderer_state.h
     src/app/native_game_session.cpp src/app/native_game_session.h
     src/app/native_player_presentation.cpp src/app/native_player_presentation.h
+    src/app/native_world_window.cpp src/app/native_world_window.h
     src/app/native_world_probe_main.cpp
     src/app/native_world_navigation.cpp src/app/native_world_navigation.h
+    src/app/player_input.cpp src/app/player_input.h
     src/app/rml_renderer.cpp src/app/rml_renderer.h
     src/app/rom_room_scene.cpp src/app/rom_room_scene.h
     src/app/scene_assets.cpp src/app/scene_assets.h
     src/app/window.cpp src/app/window.h
-    src/game/facing.h src/game/native_simulation.cpp src/game/native_simulation.h src/game/state.h
+    src/game/facing.h src/game/native_simulation.cpp src/game/native_simulation.h src/game/state.h src/game/timing.h
     src/gb/machine.cpp src/gb/machine.h src/hooks/overrides.h src/main.cpp
     src/render/camera_rig.cpp src/render/camera_rig.h
     src/render/camera_view.cpp src/render/camera_view.h
