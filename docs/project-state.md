@@ -190,22 +190,25 @@ the Godot authoring surface and must not become runtime inputs.
 
 ### S016 — Initialize a Godot native FFA session from authored voxels and supplied FFA assets
 
-Evidence: `godot/game.tscn` composes the authored voxel preview, player billboard, follow camera, HUD,
-and native session. `godot/assets/ffa_rom_source.gd` validates the supplied base image by size and
-SHA-1; `godot/assets/ffa_player_decoder.gd` and `godot/app/player_billboard.gd` decode and present
-the FFA player during scene initialization. `godot/assets/ffa_attack_frame_decoder.gd` decodes the
-evidenced sword header, all 16 directional stream pointers, and signed source-offset records;
-`godot/game/active_attack.gd` runs the normal-standing sword stream at its four-logic-tick speed.
-`godot/game/player_state.gd` and `godot/game/fixed_step_driver.gd` provide the guest-independent
-movement state and measured cadence. The asset, game, editor, editor-load, and explicit game-scene
-checks pass with the real validated ROM from the existing disassembly checkout and with the
-ROM-missing refusal path.
+Evidence: `godot/game.tscn` composes the authored voxel preview, player and Rabite billboards, follow
+camera, HUD, and native session. `godot/assets/ffa_rom_source.gd` validates the supplied base image
+by size and SHA-1; `godot/assets/ffa_player_decoder.gd`, `godot/assets/ffa_npc_decoder.gd`,
+`godot/app/player_billboard.gd`, and `godot/app/npc_billboard.gd` decode and present FFA actors during
+scene initialization. `godot/assets/ffa_attack_frame_decoder.gd` decodes the evidenced sword header,
+all 16 directional stream pointers, and signed source-offset records; `godot/game/active_attack.gd`
+runs the normal sword stream at its four-logic-tick speed, while `godot/game/combat_resolver.gd`
+resolves the first target without applying damage. `godot/game/player_state.gd` and
+`godot/game/fixed_step_driver.gd` provide guest-independent movement and measured cadence;
+`godot/game/target_state.gd` preserves the separate NPC runtime/stat fields for the next damage seam.
+The asset, NPC, target, game, editor, editor-load, and explicit game-scene checks pass with the real
+validated ROM from the existing disassembly checkout and with the ROM-missing refusal path.
 
-Gap: initialization currently keeps the validated ROM bytes in memory while creating the player
-texture and decoding the sword definition; a durable generated asset cache/provisioning command is
-not yet present. The active attack timeline has no target query or deferred damage application yet.
-Moving/special attack streams, actors, props, room streaming, saves, menus, and `run.sh` integration
-remain missing, so this scene is a migration slice rather than the shipping product.
+Gap: initialization currently keeps the validated ROM bytes in memory while creating actor textures
+and decoding the sword/Rabite definitions; a durable generated asset cache/provisioning command is
+not yet present. The Rabite is one hand-authored target fixture, and the active attack only reports
+its first collision: HP/deferred damage application, actor behavior, moving/special attack streams,
+props, room streaming, saves, menus, and `run.sh` integration remain missing, so this scene is a
+migration slice rather than the shipping product.
 
 ### S011 — Import and query the complete corresponding AoM world geometry and collision
 

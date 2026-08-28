@@ -2,13 +2,16 @@ extends Node3D
 
 const RomSource = preload("res://godot/assets/ffa_rom_source.gd")
 const AttackFrameDecoder = preload("res://godot/assets/ffa_attack_frame_decoder.gd")
+const NpcDecoder = preload("res://godot/assets/ffa_npc_decoder.gd")
 const FixedStepDriver = preload("res://godot/game/fixed_step_driver.gd")
-const InputFrame = preload("res://godot/game/input_frame.gd")
 const ActiveAttack = preload("res://godot/game/active_attack.gd")
+const CombatResolver = preload("res://godot/game/combat_resolver.gd")
+const PhysicalInput = preload("res://godot/app/physical_input.gd")
 const PlayerState = preload("res://godot/game/player_state.gd")
 
 @onready var world = $World
 @onready var player_marker: Sprite3D = $Player
+@onready var rabite_marker: Sprite3D = $Rabite
 @onready var status_label: Label = $Hud/Status
 
 var _player: RefCounted
@@ -17,7 +20,11 @@ var _floor_query: Callable
 var _rom: PackedByteArray
 var _rom_error := ""
 var _sword_attack_frame: Dictionary = {}
+var _rabite_definition: Dictionary = {}
 var _active_attack: RefCounted
+var _targets: Array[Dictionary] = []
+var _last_hit_target: int = -1
+var _physical_input: RefCounted = PhysicalInput.new()
 
 func _ready() -> void:
 	var loaded := RomSource.load_base_rom()
@@ -33,6 +40,18 @@ func _ready() -> void:
 		status_label.text = _rom_error
 		set_process(false)
 		return
+	_rabite_definition = NpcDecoder.decode_rabite_definition(_rom)
+	if not _rabite_definition.ok:
+		_rom_error = "Rabite presentation failed: %s" % _rabite_definition.error
+		status_label.text = _rom_error
+		set_process(false)
+		return
+	var rabite_error: Error = rabite_marker.load_from_definition(_rabite_definition)
+	if rabite_error != OK:
+		_rom_error = "Rabite presentation failed: %s" % error_string(rabite_error)
+		status_label.text = _rom_error
+		set_process(false)
+		return
 	var billboard_error: Error = player_marker.load_from_rom(_rom)
 	if billboard_error != OK:
 		_rom_error = "player presentation failed: %s" % error_string(billboard_error)
@@ -41,6 +60,11 @@ func _ready() -> void:
 		return
 
 	_player = PlayerState.new(Vector3(65.0, 11.0, 36.0))
+	_targets = [{
+		"object_id": 7,
+		"collision_flags": 0x91,
+		"position": Vector3(64.125, 11.0, 35.4375),
+	}]
 	_driver = FixedStepDriver.new()
 	_floor_query = Callable(world, "floor_for_step")
 	_update_presentation()
@@ -51,29 +75,19 @@ func _process(delta: float) -> void:
 	_driver.advance(delta, Callable(self, "_fixed_tick"))
 	_update_presentation()
 
-func _fixed_tick() -> void:
-	var held := 0
-	if Input.is_key_pressed(KEY_RIGHT):
-		held |= InputFrame.RIGHT
-	if Input.is_key_pressed(KEY_LEFT):
-		held |= InputFrame.LEFT
-	if Input.is_key_pressed(KEY_UP):
-		held |= InputFrame.UP
-	if Input.is_key_pressed(KEY_DOWN):
-		held |= InputFrame.DOWN
-	if Input.is_key_pressed(KEY_Z):
-		held |= InputFrame.A
-	if Input.is_key_pressed(KEY_X):
-		held |= InputFrame.B
+func _fixed_tick(injected_held_buttons: int = -1) -> void:
+	var held: int = _physical_input.sample_keyboard() if injected_held_buttons < 0 else injected_held_buttons
 	var dispatch_requested: bool = _player.tick(held, _floor_query, _active_attack != null and _active_attack.active)
 	if dispatch_requested:
 		_start_sword_attack()
 	if _active_attack != null and _active_attack.active:
 		_active_attack.tick()
+		_resolve_active_attack_hit()
 		if not _active_attack.active:
 			_player.finish_attack_dispatch(false)
 
 func _start_sword_attack() -> void:
+	_last_hit_target = -1
 	var stream_index: int = ActiveAttack.NORMAL_STANDING_STREAM_BASE + _player.facing
 	var stream_offset: int = _sword_attack_frame.stream_offsets[stream_index]
 	var stream := AttackFrameDecoder.decode_stream(_rom, stream_offset)
@@ -89,10 +103,24 @@ func _start_sword_attack() -> void:
 		set_process(false)
 		return
 	_active_attack = attack
+	_resolve_active_attack_hit()
+
+func _resolve_active_attack_hit() -> void:
+	if _active_attack == null or not _active_attack.active or _last_hit_target >= 0:
+		return
+	var hit := CombatResolver.first_player_attack_hit(_active_attack.attack_probe(), _targets)
+	if hit.hit:
+		_last_hit_target = int(hit.target_id)
 
 func _update_presentation() -> void:
 	if _player == null:
 		return
 	player_marker.position = _player.position + Vector3(0.0, 0.55, 0.0)
-	status_label.text = "FFA native\nroom-space: %.3f, %.3f, %.3f\nticks: %d\nArrow keys move · Z/X attack" % [
-		_player.position.x, _player.position.y, _player.position.z, _player.tick_count]
+	var combat_status := ""
+	if _active_attack != null and _active_attack.active:
+		combat_status = "\nSword frame %d" % _active_attack.current_step
+	if _last_hit_target >= 0:
+		combat_status += "\nHit NPC $%02X (damage deferred)" % _last_hit_target
+	status_label.text = "FFA native\nroom-space: %.3f, %.3f, %.3f\nticks: %d\nArrow keys move · Z/X attack%s" % [
+		_player.position.x, _player.position.y, _player.position.z, _player.tick_count, combat_status]
+	rabite_marker.position = _targets[0].position + Vector3(0.0, 0.55, 0.0)

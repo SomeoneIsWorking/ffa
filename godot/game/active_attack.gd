@@ -56,6 +56,14 @@ func tick() -> bool:
 	speed_timer = int(definition.speed_ticks)
 	return true
 
+func attack_probe() -> Dictionary:
+	return {
+		"object_id": int(definition.object_id),
+		"collision_flags": int(definition.collision_flags),
+		"range_pixels": int(definition.range_pixels),
+		"position": current_source_position,
+	}
+
 func _position_for_record(record: Dictionary) -> Vector3:
 	var source_x := int(record.source_x_offset) * VoxelScale.VOXEL_SIZE
 	var source_y := int(record.source_y_offset) * VoxelScale.VOXEL_SIZE

@@ -32,11 +32,13 @@ their implementations.
 **Godot is the intended native product and authoring host.** `project.godot` and `godot/main.tscn`
 own the future shipping scene; `godot/world` owns the editor/runtime representation of the
 hand-authored 1/16-lattice terrain; `godot/editor` owns inspection and authoring controls; and
-FFA-derived simulation/assets are separate gameplay/presentation owners. The current C++/SDL path
-remains the verified migration oracle until the Godot scene has the FFA asset loader, simulation,
-and user-facing play path. The editor may read and write the existing `.terrain` source files. The
-Godot native scene may open the supplied FFA ROM during initialization to prepare presentation assets;
-AoM and DX inputs remain offline development references and are never opened by the Godot runtime.
+FFA-derived simulation/assets are separate gameplay/presentation owners: `godot/app/physical_input.gd`
+translates OS keys, `godot/game` owns fixed-step/player/attack/first-hit state, and `godot/assets`
+owns initialization-time FFA decoding. The current C++/SDL path remains the verified migration oracle
+until the Godot scene has the complete simulation and user-facing play path. The editor may read and
+write the existing `.terrain` source files. The Godot native scene may open the supplied FFA ROM
+during initialization to prepare presentation assets; AoM and DX inputs remain offline development
+references and are never opened by the Godot runtime.
 
 **Host rendering follows Dusklight's ownership boundaries, adapted to SDL_GPU.** `app/window` owns
 OS window/event presentation, `render/camera_rig` turns game state into a pose,

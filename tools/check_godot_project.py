@@ -66,7 +66,10 @@ def main() -> int:
 
     scripts = (
         "res://godot/assets/ffa_asset_self_test.gd",
+        "res://godot/assets/ffa_npc_self_test.gd",
         "res://godot/game/self_test.gd",
+        "res://godot/game/session_self_test.gd",
+        "res://godot/game/target_state_self_test.gd",
         "res://godot/editor/terrain_inspection_overlay_self_test.gd",
     )
     for script in scripts:

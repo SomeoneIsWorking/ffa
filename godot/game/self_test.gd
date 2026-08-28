@@ -5,6 +5,7 @@ const InputFrame = preload("res://godot/game/input_frame.gd")
 const InputTracker = preload("res://godot/game/input_tracker.gd")
 const AttackState = preload("res://godot/game/attack_state.gd")
 const ActiveAttack = preload("res://godot/game/active_attack.gd")
+const CombatResolver = preload("res://godot/game/combat_resolver.gd")
 const PlayerState = preload("res://godot/game/player_state.gd")
 const FixedStepDriver = preload("res://godot/game/fixed_step_driver.gd")
 
@@ -31,6 +32,7 @@ func _init() -> void:
 	_test_player_tick_and_direction_priority()
 	_test_attack_gates_and_completion()
 	_test_active_attack_timeline()
+	_test_first_attack_hit()
 	_test_fixed_step_driver()
 	print("%d check(s) run, %d failed" % [_checks, _failures])
 	quit(1 if _failures != 0 else 0)
@@ -117,3 +119,23 @@ func _test_active_attack_timeline() -> void:
 	for _tick in 4:
 		attack.tick()
 	_check(not attack.active and attack.current_record.is_empty(), "attack timeline ends at stream completion")
+
+func _test_first_attack_hit() -> void:
+	var attack := {
+		"object_id": 0,
+		"collision_flags": 0x48,
+		"range_pixels": 10,
+		"position": Vector3(8.0, 4.0, 6.0),
+	}
+	var targets: Array[Dictionary] = [
+		{"object_id": 8, "collision_flags": 0x91, "position": Vector3(8.5, 4.0, 6.0)},
+		{"object_id": 7, "collision_flags": 0x91, "position": Vector3(8.5, 4.0, 6.0)},
+	]
+	var hit := CombatResolver.first_player_attack_hit(attack, targets)
+	_check(hit.hit and hit.target_id == 7, "Godot attack resolver preserves FFA object-ID scan order")
+	targets[1].position = Vector3(9.0, 4.0, 6.0)
+	hit = CombatResolver.first_player_attack_hit(attack, targets)
+	_check(hit.hit and hit.target_id == 8, "Godot attack resolver skips an out-of-range earlier target")
+	targets[0].collision_flags = 0x30
+	hit = CombatResolver.first_player_attack_hit(attack, targets)
+	_check(not hit.hit, "Godot attack resolver rejects non-attackable target classes")

@@ -30,6 +30,18 @@ and unknown SHA-1 values fail with an error. The accepted image is exactly 256 K
 The decoder bounds-checks reads, but its production caller should pass bytes returned by
 `FfaRomSource.load_base_rom()` rather than arbitrary bytes.
 
+`ffa_npc_decoder.gd` currently decodes the FFA Rabite definition (`NPC_DATA` type `$11`), including
+its packed graphics pointer, tile-order entries, metasprite table, immutable behavior bytes, and
+three-direction-frame presentation data. `ffa_npc_self_test.gd` validates that contract on synthetic
+bytes and, when `GODOT_FFA_ROM` is supplied, against the rebuilt base ROM. The Rabite's object
+collision byte and asset data are separate from the native target runtime state; the latter lives in
+`godot/game/target_state.gd`.
+
+`ffa_attack_frame_decoder.gd` decodes the sword header at bank-01 `$60ff`, its sixteen directional
+stream pointers, and the signed source-offset records consumed by the native attack timeline. The
+Godot scene opens this data during initialization only; it does not execute the FFA ROM and does not
+load AoM or DX data.
+
 ## Headless self-test
 
 From the repository root:
