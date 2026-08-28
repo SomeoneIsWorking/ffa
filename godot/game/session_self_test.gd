@@ -25,14 +25,26 @@ func _run_real_session() -> void:
 	_check(session._rom.is_empty(), "session releases source ROM bytes after initialization")
 	_check(session._player_vitals != null and session._player_vitals.current_hp == 19 and
 		session._player_vitals.max_hp == 19, "session installs explicit native player vitals")
+	_check(session._player_mana != null and session._player_mana.current_mana == 6 and
+		session._player_mana.max_mana == 6, "session installs explicit native player mana")
 	_check(session._player_defense == 0, "session installs explicit native player total DP")
 	_check(session._weapon_inputs.ok and session._weapon_inputs.attack_power == 6,
 		"session resolves the configured Broad Sword AP during initialization")
 	_check(session._inventory != null and session._item_definitions.size() == 57 and
 		session._spell_definitions.size() == 8 and session._equipment_definitions.size() == 46 and
 		session._inventory.equipment_slots[0] == 1 and
-		session._inventory.equipped_weapon_id == 1,
-		"session installs decoded FFA inventory tables and equips the configured Broad Sword")
+		session._inventory.equipped_weapon_id == 1 and
+		session._inventory.item_slots[0] == 0x89 and
+		session._inventory.equipped_item_id == 0x89,
+		"session installs decoded FFA inventory tables and equips the configured weapon/item state")
+	_check(session._player_vitals.set_current_hp(1), "item integration fixture can set bounded HP")
+	if session._player != null:
+		session._fixed_tick(InputFrame.ITEM)
+		_check(session._last_item_use.ok and session._last_item_use.item_id == 9 and
+			session._last_item_use.restored == 16 and session._last_item_use.remaining == 1 and
+			session._last_item_use.mana_restored == 0 and
+			session._player_vitals.current_hp == 17,
+			"production item input consumes a Cure-family charge and restores native HP")
 	_check(session._random_state != null and session._random_state.is_valid() and
 		session._will_charge.charge == 1, "session installs native charge and RNG state")
 	_check(session._rabite_stats.ok and session._rabite_stats.stat_index == 0x11 and

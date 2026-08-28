@@ -9,14 +9,15 @@ extends RefCounted
 ## $4000 and adding the 16 KiB bank prefix ($4000), so these addresses are
 ## also the fixed offsets in the 256 KiB base image.
 ##
-## IDs in inventory state are one-based.  FFA stores the multi-use marker in
-## bit 7 of an item slot, so the definition decoder returns that policy while
-## FfaInventory owns the encoded slot values.
+## Spell IDs are $01..$08 and unified item IDs are $09..$41.  FFA stores the
+## multi-use marker in bit 7 of an item slot, so the definition decoder returns
+## that policy while FfaInventory owns the encoded slot values.
 
 const TABLE_BANK: int = 0x02
 const ITEM_TABLE_CPU_ADDRESS: int = 0x5E5A
 const ITEM_TABLE_FILE_OFFSET: int = 0x9E5A
 const ITEM_RECORD_COUNT: int = 57
+const ITEM_FIRST_ID: int = 9
 const SPELL_TABLE_CPU_ADDRESS: int = 0x5DDA
 const SPELL_TABLE_FILE_OFFSET: int = 0x9DDA
 const SPELL_RECORD_COUNT: int = 8
@@ -33,15 +34,15 @@ const DEFAULT_AMOUNT_MASK: int = 0x70
 static func decode_tables(rom: PackedByteArray) -> Dictionary:
 
 	var items := _decode_table(rom, ITEM_TABLE_FILE_OFFSET, ITEM_TABLE_CPU_ADDRESS,
-		ITEM_RECORD_COUNT, "item")
+		ITEM_RECORD_COUNT, "item", ITEM_FIRST_ID)
 	if not items.ok:
 		return items
 	var spells := _decode_table(rom, SPELL_TABLE_FILE_OFFSET, SPELL_TABLE_CPU_ADDRESS,
-		SPELL_RECORD_COUNT, "spell")
+		SPELL_RECORD_COUNT, "spell", 1)
 	if not spells.ok:
 		return spells
 	var equipment := _decode_table(rom, EQUIPMENT_TABLE_FILE_OFFSET, EQUIPMENT_TABLE_CPU_ADDRESS,
-		EQUIPMENT_RECORD_COUNT, "equipment")
+		EQUIPMENT_RECORD_COUNT, "equipment", 1)
 	if not equipment.ok:
 		return equipment
 	return {
@@ -56,7 +57,7 @@ static func decode_item(rom: PackedByteArray, inventory_id: int) -> Dictionary:
 	if not tables.ok:
 		return tables
 	if not tables.items.has(inventory_id):
-		return _failure("item ID %d is outside the one-based table" % inventory_id)
+		return _failure("item ID %d is outside the unified item range" % inventory_id)
 	return {"ok": true, "record": tables.items[inventory_id]}
 
 static func decode_equipment(rom: PackedByteArray, inventory_id: int) -> Dictionary:
@@ -64,11 +65,11 @@ static func decode_equipment(rom: PackedByteArray, inventory_id: int) -> Diction
 	if not tables.ok:
 		return tables
 	if not tables.equipment.has(inventory_id):
-		return _failure("equipment ID %d is outside the one-based table" % inventory_id)
+		return _failure("equipment ID %d is outside the one-based equipment table" % inventory_id)
 	return {"ok": true, "record": tables.equipment[inventory_id]}
 
 static func _decode_table(rom: PackedByteArray, file_offset: int, cpu_address: int,
-		record_count: int, label: String) -> Dictionary:
+		record_count: int, label: String, first_inventory_id: int) -> Dictionary:
 	if record_count <= 0:
 		return _failure("%s table has no records" % label)
 	var table_end := file_offset + record_count * RECORD_BYTES
@@ -82,7 +83,7 @@ static func _decode_table(rom: PackedByteArray, file_offset: int, cpu_address: i
 		if record[0] != table_index:
 			return _failure("%s table record %d has source ID $%02x" %
 				[label, table_index, record[0]])
-		var inventory_id := table_index + 1
+		var inventory_id := first_inventory_id + table_index
 		records[inventory_id] = {
 			"inventory_id": inventory_id,
 			"table_index": table_index,

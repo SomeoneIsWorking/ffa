@@ -236,9 +236,13 @@ development fixture from `data/diorama/native-combat.txt`; it is not a replaceme
 decoder or a canonical new-game seed.
 `godot/assets/ffa_item_decoder.gd` copies the bounded bank-02 item, spell, and equipment records
 during setup; `godot/game/inventory.gd` owns the native sixteen-item/eight-spell/twelve-equipment
-state, FFA one-based IDs, bit-7 multi-use markers, usage amounts, non-compacting removal, and the
-configured Broad Sword equipment seam. The real-ROM session self-test verifies all three table
-counts, the copied Cure record, and the equipped Broad Sword after the source bytes are released.
+state, spell IDs `$01..$08`, unified item IDs `$09..$41`, bit-7 multi-use markers, usage amounts,
+non-compacting removal, and the configured Broad Sword equipment seam. `godot/game/item_effects.gd`
+ports the decoded Cure-family HP/MP field mapping, and the adapted C-key session path consumes a
+multi-use Cure item and applies its HP result through `player_vitals.gd`; `player_mana.gd` owns
+the corresponding bounded MP state. The real-ROM session self-test verifies all three table
+counts, the copied Cure record, the equipped Broad Sword, and one production item use after the
+source bytes are released.
 The asset, NPC, target, game, editor, editor-load, and explicit game-scene checks pass with the real
 validated ROM from the existing disassembly checkout and with the ROM-missing refusal path. The
 Godot project checker runs the topology and damage arithmetic self-tests in addition to the existing
@@ -267,7 +271,8 @@ target runtime state, direct actions, the `$20-$3f` and `$44-$5f` `call_03_5535 
 `godot/game/npc_object_jump_handler.gd` (including Rabite `$6c-$7b`); the direct dispatcher also
 completes the disassembly's `$00`, `$16-$1a`, `$40-$43`, `$60-$63`, and `$80+` no-op entries.
 The native session now emits and resolves the Rabite's action `$02` projectile request, but other
-projectile classes and status-effect delivery remain missing. Item effects, pickup/use input,
+projectile classes and status-effect delivery remain missing. Item effects outside the Cure-family
+HP/MP path, pickup/menu selection,
 progression, prop interaction/vertical clearance, room streaming, saves, menus, and complete actor
 behavior remain missing, so this scene is the native product start but not yet the complete game.
 

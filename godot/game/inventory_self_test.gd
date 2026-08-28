@@ -19,24 +19,24 @@ func _init() -> void:
 	quit(1 if _failures != 0 else 0)
 
 func _test_item_slots(inventory: RefCounted) -> void:
-	var cure: Dictionary = inventory.give_item(1)
-	_check(cure.ok and cure.added and cure.slot == 0 and cure.stored_id == 0x81 and
+	var cure: Dictionary = inventory.give_item(9)
+	_check(cure.ok and cure.added and cure.slot == 0 and cure.stored_id == 0x89 and
 		cure.amount == 2, "multi-use item insertion preserves FFA's high-bit marker and amount")
-	_check(inventory.contains_item(1) and inventory.item_slots[0] == 0x81,
+	_check(inventory.contains_item(9) and inventory.item_slots[0] == 0x89,
 		"item membership masks the multi-use marker")
-	_check(inventory.equip_item(1) and inventory.equipped_item_id == 0x81,
+	_check(inventory.equip_item(9) and inventory.equipped_item_id == 0x89,
 		"item selection preserves the stored multi-use slot value")
 	var consumed: Dictionary = inventory.consume_equipped_item()
 	_check(consumed.ok and consumed.remaining == 1 and not consumed.removed and
-		inventory.item_slots[0] == 0x81, "multi-use consumption decrements the paired amount")
+		inventory.item_slots[0] == 0x89, "multi-use consumption decrements the paired amount")
 	consumed = inventory.consume_equipped_item()
 	_check(consumed.ok and consumed.remaining == 0 and consumed.removed and
 		inventory.item_slots[0] == 0 and inventory.equipped_item_id == 0,
 		"multi-use exhaustion removes the matching slot and clears selection")
-	var key: Dictionary = inventory.give_item(2)
-	_check(key.ok and key.stored_id == 2 and key.amount == 0,
+	var key: Dictionary = inventory.give_item(10)
+	_check(key.ok and key.stored_id == 10 and key.amount == 0,
 		"single-use item insertion does not add the multi-use marker")
-	_check(inventory.equip_item(2), "single-use item can be selected")
+	_check(inventory.equip_item(10), "single-use item can be selected")
 	consumed = inventory.consume_equipped_item()
 	_check(consumed.ok and consumed.removed and inventory.item_slots[0] == 0,
 		"single-use consumption removes the selected slot")
@@ -59,13 +59,13 @@ func _test_magic_and_equipment(inventory: RefCounted) -> void:
 
 func _test_capacity_and_validation(inventory: RefCounted) -> void:
 	for _index in Inventory.ITEM_CAPACITY:
-		var result: Dictionary = inventory.give_item(2)
+		var result: Dictionary = inventory.give_item(10)
 		_check(result.ok and result.added, "single-use item fills each item slot")
-	var full: Dictionary = inventory.give_item(2)
+	var full: Dictionary = inventory.give_item(10)
 	_check(full.ok and not full.added and full.reason == "capacity",
 		"full item inventory reports capacity without overwriting a slot")
-	_check(inventory.remove_item(2) and inventory.item_slots[0] == 0 and
-		inventory.item_slots[1] == 2, "removal leaves later slots in place rather than compacting")
+	_check(inventory.remove_item(10) and inventory.item_slots[0] == 0 and
+		inventory.item_slots[1] == 10, "removal leaves later slots in place rather than compacting")
 	_check(not inventory.give_item(99).ok and "ID" in inventory.validation_error,
 		"unknown item IDs are rejected")
 	_check(not inventory.equip_weapon(2), "an equipment ID not owned cannot be equipped")
@@ -74,8 +74,8 @@ func _test_capacity_and_validation(inventory: RefCounted) -> void:
 
 func _items() -> Dictionary:
 	return {
-		1: {"inventory_id": 1, "multi_use": true, "default_amount": 2},
-		2: {"inventory_id": 2, "multi_use": false, "default_amount": 0},
+		9: {"inventory_id": 9, "multi_use": true, "default_amount": 2},
+		10: {"inventory_id": 10, "multi_use": false, "default_amount": 0},
 	}
 
 func _spells() -> Dictionary:

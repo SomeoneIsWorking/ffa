@@ -19,4 +19,6 @@ func sample_keyboard() -> int:
 		held |= InputFrame.A
 	if Input.is_key_pressed(KEY_X):
 		held |= InputFrame.B
+	if Input.is_key_pressed(KEY_C):
+		held |= InputFrame.ITEM
 	return held

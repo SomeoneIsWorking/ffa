@@ -13,7 +13,8 @@ const UP: int = 1 << 2
 const DOWN: int = 1 << 3
 const A: int = 1 << 4
 const B: int = 1 << 5
-const BUTTON_MASK: int = (1 << 6) - 1
+const ITEM: int = 1 << 6
+const BUTTON_MASK: int = (1 << 7) - 1
 
 enum Direction {
 	NONE,

@@ -19,7 +19,7 @@ func _init() -> void:
 			tables.spells.size() == Decoder.SPELL_RECORD_COUNT and
 			tables.equipment.size() == Decoder.EQUIPMENT_RECORD_COUNT,
 			"decoder reports all three complete FFA table counts")
-		var cure: Dictionary = tables.items[1]
+		var cure: Dictionary = tables.items[Decoder.ITEM_FIRST_ID]
 		_check(cure.source.bank == Decoder.TABLE_BANK and cure.source.cpu_address == 0x5E5A and
 			cure.source.rom_offset == Decoder.ITEM_TABLE_FILE_OFFSET and
 			cure.record_bytes.size() == Decoder.RECORD_BYTES,
@@ -32,8 +32,8 @@ func _init() -> void:
 			"Broad Sword decodes as the first weapon equipment record")
 		_check(tables.spells[1].source.cpu_address == Decoder.SPELL_TABLE_CPU_ADDRESS,
 			"Cure spell source address remains the first spell record")
-	var bad_item := Decoder.decode_item(rom, 0)
-	_check(not bad_item.ok, "zero item ID is rejected")
+	var bad_item := Decoder.decode_item(rom, Decoder.ITEM_FIRST_ID - 1)
+	_check(not bad_item.ok, "item ID before the unified item range is rejected")
 	var bad_equipment := Decoder.decode_equipment(rom, Decoder.EQUIPMENT_RECORD_COUNT + 1)
 	_check(not bad_equipment.ok, "equipment ID beyond the table is rejected")
 	var truncated := rom.slice(0, Decoder.EQUIPMENT_TABLE_FILE_OFFSET)

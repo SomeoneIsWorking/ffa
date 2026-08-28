@@ -40,6 +40,16 @@ func set_max_hp(value: int) -> bool:
 	_max_hp = value
 	return true
 
+## Adds a decoded item effect to HP and clamps to the FFA max-HP field.
+func restore_health(amount: int) -> Dictionary:
+	if not _is_u16(amount):
+		_validation_error = "restore amount must be an unsigned 16-bit value"
+		return {"ok": false, "error": _validation_error}
+	var previous_hp := _current_hp
+	_current_hp = mini(_current_hp + amount, _max_hp)
+	return {"ok": true, "amount": amount, "restored": _current_hp - previous_hp,
+		"remaining_hp": _current_hp}
+
 ## Mirrors subHP at bank00:$3e25. The caller supplies already-decoded damage.
 func subtract_damage(damage: int) -> Dictionary:
 	if not _is_u16(damage):

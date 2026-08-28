@@ -56,7 +56,8 @@ It does not read an AoM archive or generated AoM cache. The current migration sl
 directional movement, a hand-authored thirty-six-room voxel region with connected west/north/east/south
 extensions, volumetric authored landmarks with solid authored occupancy, FFA player/Rabite/Goblin art, source-selected NPC
 behavior rows, sword combat timing, deferred damage, the Rabite's decoded cardinal projectile, and
-initial FFA-shaped item/spell/equipment state; item effects, progression, menus, saves, full
+initial FFA-shaped item/spell/equipment state plus the adapted C-key Cure-family item path; other
+item effects, progression, menus, saves, full
 actor/projectile behavior, and the rest of the world are still being migrated.
 
 ## How it works

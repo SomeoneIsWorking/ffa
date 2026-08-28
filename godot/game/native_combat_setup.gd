@@ -9,6 +9,7 @@ const REQUIRED_KEYS := [
 	"player_hp", "player_stats", "equipment_id", "main_game_state", "will_charge",
 	"will_subpoint", "player_defense", "random_state",
 ]
+const OPTIONAL_KEYS := ["player_mana", "starting_item"]
 
 static func load_file(path: String = "res://data/diorama/native-combat.txt") -> Dictionary:
 	if not FileAccess.file_exists(path):
@@ -44,9 +45,9 @@ static func parse(text: String) -> Dictionary:
 
 static func _parse_line(key: String, fields: Array, line_number: int) -> Variant:
 	var expected_count := 1
-	if key in ["player_hp", "player_stats", "random_state"]:
+	if key in ["player_hp", "player_mana", "player_stats", "random_state"]:
 		expected_count = 2 if key != "player_stats" else 3
-	if not key in REQUIRED_KEYS:
+	if not key in REQUIRED_KEYS and not key in OPTIONAL_KEYS:
 		return "native combat setup line %d has unknown key '%s'" % [line_number, key]
 	if fields.size() != expected_count:
 		return "native combat setup line %d key '%s' needs %d values" % [line_number, key, expected_count]
@@ -59,12 +60,17 @@ static func _parse_line(key: String, fields: Array, line_number: int) -> Variant
 
 static func _validate(values: Dictionary) -> Dictionary:
 	var hp: Array = values.player_hp
+	var mana: Array = values.get("player_mana", [0, 0])
 	var stats: Array = values.player_stats
 	var random_state: Array = values.random_state
 	if not _u16(int(hp[0])) or not _u16(int(hp[1])):
 		return _failure("player_hp values must be unsigned 16-bit values")
 	if int(hp[0]) > int(hp[1]):
 		return _failure("player current HP cannot exceed max HP")
+	if not _u16(int(mana[0])) or not _u16(int(mana[1])):
+		return _failure("player_mana values must be unsigned 16-bit values")
+	if int(mana[0]) > int(mana[1]):
+		return _failure("player current mana cannot exceed max mana")
 	for value in stats:
 		if not _u8(int(value)):
 			return _failure("player_stats values must be unsigned 8-bit values")
@@ -75,6 +81,9 @@ static func _validate(values: Dictionary) -> Dictionary:
 			return _failure("%s must be an unsigned 8-bit value" % key)
 	if not _u8(int(values["player_defense"])):
 		return _failure("player_defense must be an unsigned 8-bit value")
+	var starting_item := int(values.get("starting_item", 0))
+	if starting_item != 0 and (starting_item < 9 or starting_item > 65):
+		return _failure("starting_item must be 0 or in the FFA unified item range 9..65")
 	if int(values["will_charge"]) > 0x40:
 		return _failure("will_charge must be in the FFA range 0..$40")
 	for value in random_state:
@@ -84,6 +93,8 @@ static func _validate(values: Dictionary) -> Dictionary:
 		"ok": true,
 		"player_current_hp": int(hp[0]),
 		"player_max_hp": int(hp[1]),
+		"player_current_mana": int(mana[0]),
+		"player_max_mana": int(mana[1]),
 		"stat_stamina": int(stats[0]),
 		"stat_power": int(stats[1]),
 		"stat_will": int(stats[2]),
@@ -92,6 +103,7 @@ static func _validate(values: Dictionary) -> Dictionary:
 		"will_charge": int(values["will_charge"]),
 		"will_subpoint": int(values["will_subpoint"]),
 		"player_defense": int(values["player_defense"]),
+		"starting_item": starting_item,
 		"random_state0": int(random_state[0]),
 		"random_state1": int(random_state[1]),
 	}

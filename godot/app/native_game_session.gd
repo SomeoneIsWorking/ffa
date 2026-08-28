@@ -11,6 +11,7 @@ const CombatResolver = preload("res://godot/game/combat_resolver.gd")
 const DamageResolver = preload("res://godot/game/weapon_damage_resolver.gd")
 const CombatSetup = preload("res://godot/game/native_combat_setup.gd")
 const PlayerVitals = preload("res://godot/game/player_vitals.gd")
+const PlayerMana = preload("res://godot/game/player_mana.gd")
 const EnemyContactDamage = preload("res://godot/game/enemy_contact_damage.gd")
 const EnemyProjectileDamage = preload("res://godot/game/enemy_projectile_damage.gd")
 const NativeNpcRoster = preload("res://godot/app/native_npc_roster.gd")
@@ -19,6 +20,7 @@ const WillCharge = preload("res://godot/game/will_charge.gd")
 const RandomState = preload("res://godot/game/ffa_random.gd")
 const PlayerCombatInputs = preload("res://godot/game/ffa_player_combat_inputs.gd")
 const Inventory = preload("res://godot/game/inventory.gd")
+const ItemEffects = preload("res://godot/game/item_effects.gd")
 const PhysicalInput = preload("res://godot/app/physical_input.gd")
 const PlayerState = preload("res://godot/game/player_state.gd")
 const InputFrame = preload("res://godot/game/input_frame.gd")
@@ -49,6 +51,7 @@ var _spell_definitions: Dictionary = {}
 var _equipment_definitions: Dictionary = {}
 var _inventory: RefCounted
 var _player_vitals: RefCounted
+var _player_mana: RefCounted
 var _player_stats: Dictionary = {}
 var _player_defense: int = 0
 var _player_damage_timer: int = 0
@@ -70,6 +73,7 @@ var _last_attack_was_special: bool = false
 var _last_damage_application: Dictionary = {}
 var _last_player_damage: Dictionary = {}
 var _last_projectile_damage: Dictionary = {}
+var _last_item_use: Dictionary = {}
 ## Equipment elemental-resistance decoding is not yet ported; zero is the explicit native setup.
 var _player_elemental_resistances: int = 0
 var _physical_input: RefCounted = PhysicalInput.new()
@@ -177,6 +181,14 @@ func _ready() -> void:
 		status_label.text = _rom_error
 		set_process(false)
 		return
+	if int(combat_setup.starting_item) > 0:
+		var item_result: Dictionary = _inventory.give_item(int(combat_setup.starting_item))
+		if not item_result.ok or not item_result.added or not _inventory.equip_item(
+			int(combat_setup.starting_item)):
+			_rom_error = "native starting item setup failed"
+			status_label.text = _rom_error
+			set_process(false)
+			return
 	_weapon_inputs = PlayerCombatInputs.decode_weapon(_rom, int(_inventory.equipped_weapon_id),
 		int(combat_setup.stat_power), int(combat_setup.main_game_state))
 	if not _weapon_inputs.ok:
@@ -194,6 +206,13 @@ func _ready() -> void:
 		set_process(false)
 		return
 	_player_vitals = PlayerVitals.new(int(combat_setup.player_current_hp), int(combat_setup.player_max_hp))
+	_player_mana = PlayerMana.new(int(combat_setup.player_current_mana),
+		int(combat_setup.player_max_mana))
+	if not _player_mana.validation_error.is_empty():
+		_rom_error = "native mana setup failed: %s" % _player_mana.validation_error
+		status_label.text = _rom_error
+		set_process(false)
+		return
 	_player_stats = {
 		"stamina": int(combat_setup.stat_stamina),
 		"power": int(combat_setup.stat_power),
@@ -262,6 +281,8 @@ func _fixed_tick(injected_held_buttons: int = -1) -> void:
 		_player_damage_timer -= 1
 	_will_charge.tick(int(_player_stats.will))
 	var dispatch_requested: bool = _player.tick(held, _floor_query, _active_attack != null and _active_attack.active)
+	if (_player.last_input.newly_pressed_buttons & InputFrame.ITEM) != 0:
+		_use_equipped_item()
 	_tick_npc_actor()
 	_tick_projectiles()
 	_sync_target_state()
@@ -347,6 +368,37 @@ func _apply_enemy_projectile_damage(hit: Dictionary) -> void:
 	if applied.defeated:
 		_player_defeated = true
 		player_marker.visible = false
+
+func _use_equipped_item() -> void:
+	_last_item_use = {}
+	if _inventory == null or _inventory.equipped_item_id == Inventory.EMPTY_ID:
+		_last_item_use = {"ok": false, "error": "no item equipped"}
+		return
+	var item_id: int = _inventory.equipped_item_id & 0x7F
+	var effect: Dictionary = ItemEffects.resolve_consumable(item_id, _item_definitions)
+	if not effect.ok:
+		_last_item_use = effect
+		return
+	var consumed: Dictionary = _inventory.consume_equipped_item()
+	if not consumed.ok:
+		_last_item_use = consumed
+		return
+	var restored: Dictionary = _player_vitals.restore_health(int(effect.restore_hp))
+	if not restored.ok:
+		_last_item_use = restored
+		return
+	var mana_restored: Dictionary = _player_mana.restore(int(effect.restore_mana))
+	if not mana_restored.ok:
+		_last_item_use = mana_restored
+		return
+	_last_item_use = {
+		"ok": true,
+		"item_id": item_id,
+		"restored": restored.restored,
+		"mana_restored": mana_restored.restored,
+		"remaining": consumed.remaining,
+		"removed": consumed.removed,
+	}
 
 func _sync_target_state() -> void:
 	if _npc_roster == null:
@@ -476,10 +528,18 @@ func _update_presentation() -> void:
 	if not _last_projectile_damage.is_empty():
 		combat_status += "\nProjectile for %d (timer %d)" % [
 			int(_last_projectile_damage.damage), _player_damage_timer]
+	if not _last_item_use.is_empty():
+		if bool(_last_item_use.get("ok", false)):
+			combat_status += "\nItem $%02X restored %d HP/%d MP (%d left)" % [
+				int(_last_item_use.item_id), int(_last_item_use.restored),
+				int(_last_item_use.mana_restored), int(_last_item_use.remaining)]
+		else:
+			combat_status += "\nItem unavailable: %s" % String(_last_item_use.get("error", "unknown"))
 	if _npc_actor != null and _npc_actor.blocked_on_opaque_action:
 		combat_status += "\nNPC action $%02X needs object-jump port" % _npc_actor.current_action
-	status_label.text = "FFA native\nHP: %d/%d · DP: %d · AP: %d · Will: %d\nroom-space: %.3f, %.3f, %.3f\nticks: %d\nArrow keys move · Z/X attack%s" % [
-		_player_vitals.current_hp, _player_vitals.max_hp, _player_defense, _weapon_inputs.attack_power,
+	status_label.text = "FFA native\nHP: %d/%d · MP: %d/%d · DP: %d · AP: %d · Will: %d\nroom-space: %.3f, %.3f, %.3f\nticks: %d\nArrow keys move · Z/X attack · C use item%s" % [
+		_player_vitals.current_hp, _player_vitals.max_hp, _player_mana.current_mana,
+		_player_mana.max_mana, _player_defense, _weapon_inputs.attack_power,
 		_will_charge.charge,
 		_player.position.x, _player.position.y, _player.position.z, _player.tick_count, combat_status]
 

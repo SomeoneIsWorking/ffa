@@ -55,10 +55,13 @@ func _test_input_edges() -> void:
 	var held: RefCounted = tracker.sample(InputFrame.A)
 	var released: RefCounted = tracker.sample(0)
 	var pressed_again: RefCounted = tracker.sample(InputFrame.A)
+	var item: RefCounted = tracker.sample(InputFrame.ITEM)
 	_check(first.has_attack_edge(), "first A sample produces an attack edge")
 	_check(held.newly_pressed_buttons == 0 and not held.has_attack_edge(), "held A does not repeat its edge")
 	_check(released.newly_pressed_buttons == 0, "release carries no newly pressed button")
 	_check(pressed_again.has_attack_edge(), "A produces a new edge after release")
+	_check(item.newly_pressed_buttons == InputFrame.ITEM and not item.has_attack_edge(),
+		"the native item action has its own edge without entering the attack path")
 
 func _test_player_tick_and_direction_priority() -> void:
 	var navigation := TestNavigation.new()

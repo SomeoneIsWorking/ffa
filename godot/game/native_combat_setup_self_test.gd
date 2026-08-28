@@ -20,8 +20,8 @@ func _test_valid_setup() -> void:
 		will_charge 1
 		will_subpoint 0
 		player_defense 0
-		random_state 12 125
-	""")
+		 random_state 12 125
+		""")
 	_check(parsed.ok, "complete native setup parses")
 	if parsed.ok:
 		_check(parsed.player_current_hp == 19 and parsed.player_max_hp == 19,
@@ -43,8 +43,8 @@ func _test_missing_and_invalid_values() -> void:
 		will_charge 1
 		will_subpoint 0
 		player_defense 0
-		random_state 12 125
-	""")
+		 random_state 12 125
+		""")
 	_check(not bad_range.ok and "equipment_id" in bad_range.error,
 		"unsupported equipment fails instead of being clamped")
 	var bad_defense := Setup.parse("""
@@ -55,8 +55,8 @@ func _test_missing_and_invalid_values() -> void:
 		will_charge 1
 		will_subpoint 0
 		player_defense 256
-		random_state 12 125
-	""")
+		 random_state 12 125
+		""")
 	_check(not bad_defense.ok and "player_defense" in bad_defense.error,
 		"player total DP outside one byte fails explicitly")
 

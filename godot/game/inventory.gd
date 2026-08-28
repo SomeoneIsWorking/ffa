@@ -4,10 +4,10 @@ extends RefCounted
 ## Native owner for FFA's inventory-shaped state.
 ##
 ## The original uses sixteen item slots, eight known-spell slots, and twelve
-## equipment slots.  Slot values are one-based table IDs; multi-use item slots
-## additionally carry bit 7.  This owner keeps those representations and the
-## first-empty/no-compaction behavior, while item effects remain a separate
-## gameplay concern.
+## equipment slots.  Spell and equipment values are one-based table IDs, while
+## unified item values begin at $09; multi-use item slots additionally carry bit
+## 7.  This owner keeps those representations and the first-empty/no-compaction
+## behavior, while item effects remain a separate gameplay concern.
 
 const ITEM_CAPACITY: int = 16
 const MAGIC_CAPACITY: int = 8
@@ -130,15 +130,16 @@ func consume_equipped_item() -> Dictionary:
 	if not bool(definition.multi_use):
 		item_slots[slot] = EMPTY_ID
 		equipped_item_id = EMPTY_ID
-		return {"ok": true, "consumed": true, "remaining": 0, "removed": true}
+		return {"ok": true, "item_id": item_id, "consumed": true, "remaining": 0, "removed": true}
 	if item_amounts[slot] > 0:
 		item_amounts[slot] -= 1
 	if item_amounts[slot] > 0:
-		return {"ok": true, "consumed": true, "remaining": item_amounts[slot], "removed": false}
+		return {"ok": true, "item_id": item_id, "consumed": true,
+			"remaining": item_amounts[slot], "removed": false}
 	item_slots[slot] = EMPTY_ID
 	item_amounts[slot] = 0
 	equipped_item_id = EMPTY_ID
-	return {"ok": true, "consumed": true, "remaining": 0, "removed": true}
+	return {"ok": true, "item_id": item_id, "consumed": true, "remaining": 0, "removed": true}
 
 func _initialize(item_definitions: Dictionary, spell_definitions: Dictionary,
 		equipment_definitions: Dictionary) -> bool:
