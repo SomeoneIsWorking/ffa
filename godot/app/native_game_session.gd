@@ -43,6 +43,7 @@ var _last_hit_target: int = -1
 var _last_hit_damage: int = -1
 var _last_random_byte: int = -1
 var _last_attack_charge: int = 0
+var _last_damage_application: Dictionary = {}
 var _physical_input: RefCounted = PhysicalInput.new()
 
 func _ready() -> void:
@@ -110,7 +111,8 @@ func _ready() -> void:
 		set_process(false)
 		return
 	var spawned: RefCounted = spawn.state
-	var target := TargetState.from_native_values(0, 7, spawned.current_hp, spawned.damage_timer, 0,
+	var target := TargetState.from_native_values(0, 7, spawned.current_hp, spawned.damage_timer,
+		spawned.movement_speed, 0,
 		int(_rabite_stats.source.cpu_address), int(_rabite_definition.source.cpu_address),
 		_rabite_stats.record_bytes)
 	if not target.ok:
@@ -174,6 +176,12 @@ func _process(delta: float) -> void:
 func _fixed_tick(injected_held_buttons: int = -1) -> void:
 	var held: int = _physical_input.sample_keyboard() if injected_held_buttons < 0 else injected_held_buttons
 	_will_charge.tick(int(_player_stats.will))
+	_last_damage_application = _target_state.tick_behavior_timer()
+	if _last_damage_application.get("damage_applied", false):
+		_targets[0]["current_hp"] = _target_state.current_hp
+		_targets[0]["pending_damage"] = _target_state.pending_damage
+		if _last_damage_application.get("killed", false):
+			_targets[0]["active"] = false
 	var dispatch_requested: bool = _player.tick(held, _floor_query, _active_attack != null and _active_attack.active)
 	if dispatch_requested:
 		_start_sword_attack()
@@ -233,7 +241,7 @@ func _resolve_active_attack_hit() -> void:
 			set_process(false)
 			return
 		_last_hit_damage = int(damage.queued_damage)
-		if not _target_state.set_pending_damage(_last_hit_damage):
+		if not _target_state.queue_damage(_last_hit_damage):
 			_rom_error = "native target pending-damage update failed: %s" % _target_state.validation_error
 			status_label.text = _rom_error
 			set_process(false)

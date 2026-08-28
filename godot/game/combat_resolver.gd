@@ -29,6 +29,8 @@ static func first_player_attack_hit(attack: Dictionary, targets: Array[Dictionar
 		for target in targets:
 			if int(target.get("object_id", -1)) != object_id:
 				continue
+			if not bool(target.get("active", true)) or int(target.get("current_hp", 1)) <= 0:
+				continue
 			if not _contains_class(ATTACKABLE_TARGET_CLASSES, int(target.get("collision_flags", 0))):
 				continue
 			var target_position: Variant = target.get("position", null)

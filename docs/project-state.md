@@ -224,10 +224,12 @@ Gap: initialization currently decodes actor textures, the sword/Rabite definitio
 stat row directly from the validated ROM, then releases the source bytes; a durable generated asset
 cache/provisioning command is not yet present. The Rabite is one hand-authored target fixture. The
 session now consumes the explicit native player setup, advances Will charge, consumes attack charge,
-advances the FFA random table, and queues the resolved first-hit damage, but it does not yet apply
-that queue through `target_state.gd`. `rabite_behavior.gd` isolates the evidenced timer/selector/
-action-table boundary, but is not yet composed with a moving actor or session state. Target spawn HP,
-moving/special attack streams, full actor composition, props, room streaming, saves, menus, and `run.sh` integration remain
+advances the FFA random table, queues the resolved first-hit damage with its FFA marker, and applies
+that queue through `target_state.gd` when the ported NPC behavior timer expires. The session removes
+the Rabite from collision after that native death transition. `rabite_behavior.gd` isolates the
+evidenced selector/action-table boundary, but is not yet composed with a moving actor or session
+state. Moving/special attack streams, full actor composition, props, room streaming, saves, menus,
+and `run.sh` integration remain
 missing, so this scene is a migration slice rather than the shipping product.
 
 ### S011 — Import and query the complete corresponding AoM world geometry and collision

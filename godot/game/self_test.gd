@@ -139,3 +139,7 @@ func _test_first_attack_hit() -> void:
 	targets[0].collision_flags = 0x30
 	hit = CombatResolver.first_player_attack_hit(attack, targets)
 	_check(not hit.hit, "Godot attack resolver rejects non-attackable target classes")
+	targets[0].collision_flags = 0x91
+	targets[0]["active"] = false
+	hit = CombatResolver.first_player_attack_hit(attack, targets)
+	_check(not hit.hit, "Godot attack resolver skips a target after native death")

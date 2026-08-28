@@ -39,11 +39,19 @@ func _run_real_session() -> void:
 		_check(session._active_attack != null and session._active_attack.active,
 			"new A input starts the production sword timeline")
 		_check(session._last_hit_target == 7, "production session resolves the hand-authored Rabite first hit")
-		_check(session._last_hit_damage >= 0 and session._targets[0].pending_damage == session._last_hit_damage and
-			session._target_state.pending_damage == session._last_hit_damage,
-			"production session queues the resolved FFA physical damage scalar in target state")
+		_check(session._last_hit_damage >= 0 and session._targets[0].pending_damage ==
+			(session._last_hit_damage | 0x8000) and
+			session._target_state.pending_damage == (session._last_hit_damage | 0x8000),
+			"production session queues the resolved FFA physical damage scalar with the FFA marker")
 		_check(session._last_attack_charge == 1 and session._will_charge.charge == 0,
 			"production weapon dispatch consumes the configured Will charge")
+		var ticks_until_damage := 0
+		while session._target_state.pending_damage != 0 and ticks_until_damage < 16:
+			session._fixed_tick(0)
+			ticks_until_damage += 1
+		_check(ticks_until_damage < 16 and session._target_state.current_hp == 0 and
+			session._target_state.pending_damage == 0 and not session._targets[0].active,
+			"production session applies marked damage on the NPC behavior timer and records death")
 		for _tick in 64:
 			session._fixed_tick(0)
 		_check(session._active_attack == null or not session._active_attack.active,

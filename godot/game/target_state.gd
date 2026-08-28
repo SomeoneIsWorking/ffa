@@ -8,6 +8,7 @@ const NPC_RUNTIME_RECORD_SIZE: int = 0x18
 const NPC_RUNTIME_RECORD_COUNT: int = 8
 
 const RUNTIME_OBJECT_ID_OFFSET: int = 0x00
+const RUNTIME_SPEED_OFFSET: int = 0x02
 const RUNTIME_DAMAGE_TIMER_OFFSET: int = 0x08
 const RUNTIME_STATUS_FLAGS_OFFSET: int = 0x0A
 const RUNTIME_CURRENT_HP_OFFSET: int = 0x0C
@@ -84,6 +85,10 @@ var damage_timer: int:
 	get:
 		return _damage_timer
 
+var movement_speed: int:
+	get:
+		return _movement_speed
+
 var status_flags: int:
 	get:
 		return _status_flags
@@ -126,6 +131,7 @@ var _touch_damage: int = 0
 var _touch_status_effect: int = 0
 var _has_shield: bool = false
 var _damage_timer: int = 0
+var _movement_speed: int = 0
 var _status_flags: int = 0
 var _stats_table_pointer: int = 0
 var _npc_data_pointer: int = 0
@@ -164,6 +170,7 @@ static func from_wram(wram: PackedByteArray, slot: int, stats_record: PackedByte
 		int(stats_record[STATS_TOUCH_DAMAGE_OFFSET]),
 		int(stats_record[STATS_TOUCH_STATUS_OFFSET]),
 		int(wram[address + RUNTIME_DAMAGE_TIMER_OFFSET]),
+		int(wram[address + RUNTIME_SPEED_OFFSET]),
 		int(wram[address + RUNTIME_STATUS_FLAGS_OFFSET]),
 		_read_u16_le(wram, address + RUNTIME_STATS_POINTER_OFFSET),
 		_read_u16_le(wram, address + RUNTIME_DATA_POINTER_OFFSET))
@@ -173,14 +180,15 @@ static func from_wram(wram: PackedByteArray, slot: int, stats_record: PackedByte
 ## the non-ROM counterpart to from_wram; it keeps the WRAM-shaped owner while avoiding a fake WRAM
 ## image in the shipping session.
 static func from_native_values(slot: int, object_id_value: int, current_hp_value: int,
-		damage_timer_value: int, status_flags_value: int, stats_pointer_value: int,
+		damage_timer_value: int, movement_speed_value: int, status_flags_value: int, stats_pointer_value: int,
 		data_pointer_value: int, stats_record: PackedByteArray) -> Dictionary:
 	var state := new()
 	if slot < 0 or slot >= NPC_RUNTIME_RECORD_COUNT:
 		return _failure("runtime slot %d is outside 0..%d" % [slot, NPC_RUNTIME_RECORD_COUNT - 1])
 	if not _is_u8(object_id_value) or object_id_value == 0xFF:
 		return _failure("native object ID must be an unsigned byte other than $ff")
-	if not _is_u16(current_hp_value) or not _is_u8(damage_timer_value) or not _is_u8(status_flags_value):
+	if (not _is_u16(current_hp_value) or not _is_u8(damage_timer_value) or
+		not _is_u8(movement_speed_value) or not _is_u8(status_flags_value)):
 		return _failure("native target runtime values are outside their byte widths")
 	if not _is_u16(stats_pointer_value) or not _is_u16(data_pointer_value):
 		return _failure("native target pointers must be unsigned 16-bit values")
@@ -191,7 +199,8 @@ static func from_native_values(slot: int, object_id_value: int, current_hp_value
 		int(stats_record[STATS_PHYSICAL_DEFENSE_OFFSET]), int(stats_record[STATS_MAGICAL_DEFENSE_OFFSET]),
 		int(stats_record[STATS_WEAKNESS_MASK_OFFSET]), int(stats_record[STATS_IMMUNITY_MASK_OFFSET]),
 		int(stats_record[STATS_TOUCH_DAMAGE_ELEMENTS_OFFSET]), int(stats_record[STATS_TOUCH_DAMAGE_OFFSET]),
-		int(stats_record[STATS_TOUCH_STATUS_OFFSET]), damage_timer_value, status_flags_value,
+		int(stats_record[STATS_TOUCH_STATUS_OFFSET]), damage_timer_value, movement_speed_value,
+		status_flags_value,
 		stats_pointer_value, data_pointer_value)
 	return {"ok": true, "state": state}
 
@@ -213,6 +222,17 @@ func set_pending_damage(value: int) -> bool:
 	_pending_damage = value
 	return true
 
+## Queue one hit exactly as processHitNpc does: bit 15 marks the runtime value for damageNpc.
+## The scalar itself remains limited to the lower 15 bits because damageNpc clears that marker
+## before calling subHPNpc.
+func queue_damage(value: int) -> bool:
+	if not _can_mutate():
+		return false
+	if value < 0 or value > 0x7FFF:
+		return _reject("queued damage must fit the lower 15 bits")
+	_pending_damage = value | 0x8000
+	return true
+
 func set_damage_timer(value: int) -> bool:
 	if not _can_mutate():
 		return false
@@ -221,13 +241,30 @@ func set_damage_timer(value: int) -> bool:
 	_damage_timer = value
 	return true
 
+## Advance the delay byte used by npcRunBehavior at bank03:$404a. At one, the ROM decrements to
+## zero, reloads the movement speed, and only then processes marked deferred damage.
+func tick_behavior_timer() -> Dictionary:
+	if not _can_mutate():
+		return {"ok": false, "error": _validation_error}
+	if _damage_timer != 1:
+		_damage_timer = (_damage_timer - 1) & 0xFF
+		return {"ok": true, "phase": "waiting", "damage_applied": false, "damage_timer": _damage_timer}
+	_damage_timer = _movement_speed
+	if (_pending_damage & 0x8000) == 0:
+		return {"ok": true, "phase": "ready", "damage_applied": false, "damage_timer": _damage_timer}
+	var applied := apply_pending_damage()
+	applied["phase"] = "damage_applied"
+	applied["damage_timer"] = _damage_timer
+	applied["damage_applied"] = true
+	return applied
+
 ## Apply the already-decoded deferred damage exactly as damageNpc does at bank03:$48d7.
 ## Damage calculation, shields, and elemental policy belong to the caller; this only clears the
 ## pending field and performs the saturating HP subtraction in subHPNpc at bank03:$4a0b.
 func apply_pending_damage() -> Dictionary:
 	if not _can_mutate():
 		return {"ok": false, "error": _validation_error}
-	var damage := _pending_damage
+	var damage := _pending_damage & 0x7FFF
 	_pending_damage = 0
 	if damage == 0:
 		return {"ok": true, "applied": 0, "killed": false}
@@ -236,7 +273,7 @@ func apply_pending_damage() -> Dictionary:
 
 func _install(slot: int, address: int, object_id_value: int, hp: int, deferred_damage: int,
 		physical: int, magical: int, weaknesses: int, immunities: int, touch_elements: int,
-		touch_value: int, touch_status: int, timer: int, status: int, stats_pointer: int,
+		touch_value: int, touch_status: int, timer: int, movement_speed: int, status: int, stats_pointer: int,
 		data_pointer: int) -> void:
 	_runtime_slot = slot
 	_runtime_address = address
@@ -252,6 +289,7 @@ func _install(slot: int, address: int, object_id_value: int, hp: int, deferred_d
 	_touch_status_effect = touch_status
 	_has_shield = (touch_elements & (1 << TOUCH_SHIELD_BIT)) != 0
 	_damage_timer = timer
+	_movement_speed = movement_speed
 	_status_flags = status
 	_stats_table_pointer = stats_pointer
 	_npc_data_pointer = data_pointer

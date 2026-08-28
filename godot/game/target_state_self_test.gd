@@ -30,6 +30,7 @@ func _test_decode_and_mutation() -> void:
 	var address := TargetState.NPC_RUNTIME_BASE + slot * TargetState.NPC_RUNTIME_RECORD_SIZE
 	wram[address + TargetState.RUNTIME_OBJECT_ID_OFFSET] = 0x0B
 	wram[address + TargetState.RUNTIME_DAMAGE_TIMER_OFFSET] = 0x3C
+	wram[address + TargetState.RUNTIME_SPEED_OFFSET] = 0x07
 	wram[address + TargetState.RUNTIME_STATUS_FLAGS_OFFSET] = 0xC0
 	_write_u16_le(wram, address + TargetState.RUNTIME_CURRENT_HP_OFFSET, 0x1234)
 	_write_u16_le(wram, address + TargetState.RUNTIME_PENDING_DAMAGE_OFFSET, 0x0056)
@@ -55,7 +56,7 @@ func _test_decode_and_mutation() -> void:
 	_check(target.runtime_slot == slot and target.runtime_address == address,
 		"runtime slot resolves with the exact WRAM stride")
 	_check(target.object_id == 0x0B and target.current_hp == 0x1234 and
-		target.pending_damage == 0x0056 and target.damage_timer == 0x3C and
+		target.pending_damage == 0x0056 and target.damage_timer == 0x3C and target.movement_speed == 0x07 and
 		target.status_flags == 0xC0 and target.is_muted and target.is_sleeping,
 		"runtime fields remain separate and little-endian")
 	_check(target.physical_defense == 0x2A and target.magical_defense == 0x39,
@@ -88,6 +89,13 @@ func _test_decode_and_mutation() -> void:
 	var empty_application: Dictionary = target.apply_pending_damage()
 	_check(empty_application.ok and empty_application.applied == 0 and not empty_application.killed,
 		"an empty deferred-damage field is a no-op")
+	_check(target.set_current_hp(5) and target.set_damage_timer(1) and target.queue_damage(8) and
+		target.pending_damage == 0x8008,
+		"queue_damage installs the FFA pending-damage marker")
+	var timer_application: Dictionary = target.tick_behavior_timer()
+	_check(timer_application.ok and timer_application.damage_applied and timer_application.applied == 8 and
+		target.current_hp == 0 and target.pending_damage == 0 and timer_application.damage_timer == 7,
+		"behavior timer applies and clears marked damage")
 
 func _test_invalid_inputs() -> void:
 	var stats := PackedByteArray()
