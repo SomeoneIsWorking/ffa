@@ -23,6 +23,7 @@ const TARGET_RECORD_FILE_OFFSET: int = NPC_TABLE_FILE_OFFSET + TARGET_ACTOR_ID *
 const GRAPHICS_POINTER_OFFSET: int = 0x04
 const TILE_ORDER_POINTER_OFFSET: int = 0x06
 const METASPRITE_POINTER_OFFSET: int = 0x08
+const TILE_DESTINATION_OFFSET: int = 0x02
 const UNKNOWN_BYTES_OFFSET: int = 0x0A
 const UNKNOWN_BYTES_COUNT: int = 6
 const BEHAVIOR_BYTES_OFFSET: int = 0x10
@@ -79,6 +80,9 @@ static func decode_actor_definition(rom: PackedByteArray, actor_id: int) -> Dict
 			METASPRITE_ENTRY_BYTES * METASPRITE_ENTRY_COUNT, "Rabite metasprites")
 	if not metasprite_location.ok:
 		return metasprite_location
+	var packed_destination: int = _swap_nibbles(record[TILE_DESTINATION_OFFSET])
+	var vram_address: int = (((packed_destination & 0x0F) | 0x80) << 8) | (packed_destination & 0xF0)
+	var vram_tile_base: int = (vram_address - 0x8000) / GRAPHICS_TILE_BYTES
 
 	return {
 		"ok": true,
@@ -93,6 +97,7 @@ static func decode_actor_definition(rom: PackedByteArray, actor_id: int) -> Dict
 		"collision_byte": record[0x00],
 		"stat_table_index": record[0x01],
 		"tile_load_units": tile_units,
+		"vram_tile_base": vram_tile_base,
 		"graphics_pointer_packed": graphics_pointer,
 		"tile_order_pointer": tile_order_pointer,
 		"metasprite_pointer": metasprite_pointer,
@@ -123,6 +128,62 @@ static func decode_actor_definition(rom: PackedByteArray, actor_id: int) -> Dict
 			"bytes": rom.slice(metasprite_location.rom_offset,
 				metasprite_location.rom_offset + METASPRITE_ENTRY_BYTES * METASPRITE_ENTRY_COUNT),
 		},
+	}
+
+static func decode_tile(definition: Dictionary, source_tile: int) -> Dictionary:
+	if not definition.get("ok", false) or not definition.has("graphics"):
+		return _failure("cannot decode a tile from an invalid NPC definition")
+	var graphics: Dictionary = definition.graphics
+	var tile_count: int = graphics.tile_count
+	if source_tile < 0 or source_tile >= tile_count:
+		return _failure("NPC source tile %d is outside 0..%d" % [source_tile, tile_count - 1])
+	var bytes: PackedByteArray = graphics.bytes
+	var offset := source_tile * GRAPHICS_TILE_BYTES
+	if offset + GRAPHICS_TILE_BYTES > bytes.size():
+		return _failure("NPC source tile %d extends past its bounded graphics block" % source_tile)
+	var pixels := PackedByteArray()
+	pixels.resize(8 * 8)
+	for row in 8:
+		var low := bytes[offset + row * 2]
+		var high := bytes[offset + row * 2 + 1]
+		for column in 8:
+			var bit := 7 - column
+			pixels[row * 8 + column] = ((high >> bit) & 1) * 2 + ((low >> bit) & 1)
+	return {"ok": true, "pixels": pixels, "source_tile": source_tile}
+
+static func decode_pose(definition: Dictionary, direction: int, animation: int = 0) -> Dictionary:
+	if not definition.get("ok", false) or not definition.has("metasprites"):
+		return _failure("cannot decode a pose from an invalid NPC definition")
+	if direction < 0 or direction >= 4 or animation < 0 or animation >= 3:
+		return _failure("NPC pose direction/animation is outside its evidenced table")
+	var metasprites: Dictionary = definition.metasprites
+	var entry := animation * 4 + direction
+	var offset := entry * int(metasprites.entry_bytes)
+	var bytes: PackedByteArray = metasprites.bytes
+	if offset + 3 > bytes.size():
+		return _failure("NPC pose entry %d is outside its bounded metasprite block" % entry)
+	var base: int = definition.vram_tile_base
+	var tile_order: PackedByteArray = definition.tile_order.entries
+	var destination_tiles := [int(bytes[offset + 1]), int(bytes[offset + 2])]
+	var tiles: Array[PackedByteArray] = []
+	for destination in destination_tiles:
+		var source_index: int = int(destination) - base
+		if source_index < 0 or source_index >= tile_order.size():
+			return _failure("NPC pose entry %d addresses destination tile $%02x outside its load" %
+				[entry, destination])
+		var decoded := decode_tile(definition, int(tile_order[source_index]))
+		if not decoded.ok:
+			return decoded
+		tiles.append(decoded.pixels)
+	return {
+		"ok": true,
+		"entry": entry,
+		"direction": direction,
+		"animation": animation,
+		"attr": bytes[offset],
+		"destination_tiles": destination_tiles,
+		"source_tiles": [int(tile_order[destination_tiles[0] - base]), int(tile_order[destination_tiles[1] - base])],
+		"tiles": tiles,
 	}
 
 static func _decode_graphics_pointer(packed_pointer: int) -> Dictionary:
@@ -156,6 +217,9 @@ static func _banked_location(bank: int, cpu_address: int, rom_size: int, byte_co
 
 static func _read_u16(bytes: PackedByteArray, offset: int) -> int:
 	return bytes[offset] | (bytes[offset + 1] << 8)
+
+static func _swap_nibbles(value: int) -> int:
+	return ((value & 0x0F) << 4) | ((value & 0xF0) >> 4)
 
 static func _failure(message: String) -> Dictionary:
 	return {"ok": false, "error": message}

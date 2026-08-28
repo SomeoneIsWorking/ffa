@@ -62,6 +62,9 @@ func _test_synthetic_rabite_definition() -> void:
 		bytes[tile_order_offset + index] = tile_order[index]
 	for index in Decoder.METASPRITE_ENTRY_BYTES * Decoder.METASPRITE_ENTRY_COUNT:
 		bytes[metasprite_offset + index] = (0x80 + index) & 0xFF
+	bytes[metasprite_offset] = 0x30
+	bytes[metasprite_offset + 1] = 0x52
+	bytes[metasprite_offset + 2] = 0x50
 
 	var decoded := Decoder.decode_rabite_definition(bytes)
 	_check(decoded.ok, "synthetic Rabite actor record is accepted")
@@ -86,8 +89,12 @@ func _test_synthetic_rabite_definition() -> void:
 	_check(decoded.tile_order.entries == tile_order and decoded.tile_order.rom_offset == tile_order_offset,
 		"decoder extracts the bounded tile-order entries with their source offset")
 	_check(decoded.metasprites.bytes.size() == Decoder.METASPRITE_ENTRY_BYTES * Decoder.METASPRITE_ENTRY_COUNT and
-		decoded.metasprites.bytes[0] == 0x80 and decoded.metasprites.bytes[35] == 0xA3,
+		decoded.metasprites.bytes[0] == 0x30 and decoded.metasprites.bytes[35] == 0xA3,
 		"decoder extracts the bounded raw metasprite block")
+	_check(decoded.vram_tile_base == 0x50, "decoder preserves the NPC_DATA VRAM tile destination")
+	var pose := Decoder.decode_pose(decoded, 0, 0)
+	_check(pose.ok and pose.source_tiles == [1, 0] and pose.tiles.size() == 2,
+		"decoder resolves one Rabite metasprite row through the bounded tile order")
 
 func _test_bounds_and_target_rejection() -> void:
 	var empty := PackedByteArray()
@@ -134,6 +141,8 @@ func _test_real_rom_if_supplied() -> void:
 		"real Rabite tile order matches the rebuilt tileorderNpc bytes")
 	_check(decoded.metasprites.rom_offset == 0xFB96 and decoded.metasprites.bytes.size() == 36,
 		"real Rabite metasprite block is bounded at its evidenced 12 three-byte entries")
+	var pose := Decoder.decode_pose(decoded, 0, 0)
+	_check(pose.ok and pose.tiles.size() == 2, "real Rabite presentation pose decodes from supplied assets")
 
 func _check(condition: bool, description: String) -> void:
 	if not condition:
