@@ -50,6 +50,7 @@ var _last_hit_target: int = -1
 var _last_hit_damage: int = -1
 var _last_random_byte: int = -1
 var _last_attack_charge: int = 0
+var _last_attack_was_special: bool = false
 var _last_damage_application: Dictionary = {}
 var _last_player_damage: Dictionary = {}
 var _physical_input: RefCounted = PhysicalInput.new()
@@ -219,9 +220,11 @@ func _start_sword_attack() -> void:
 	_last_hit_target = -1
 	_last_hit_damage = -1
 	_last_random_byte = -1
+	_last_attack_was_special = _will_charge.charge == WillCharge.MAX_CHARGE
 	_last_attack_charge = _will_charge.consume()
 	var holding_direction: bool = _player.last_input.direction_by_priority() != InputFrame.Direction.NONE
-	var stream_index: int = ActiveAttack.normal_stream_index(_player.facing, holding_direction)
+	var stream_index: int = ActiveAttack.stream_index(_player.facing, holding_direction,
+		_last_attack_was_special)
 	if stream_index < 0 or stream_index >= _sword_streams.size():
 		_rom_error = "sword attack stream index %d is not initialized" % stream_index
 		status_label.text = _rom_error
@@ -326,7 +329,8 @@ func _update_presentation() -> void:
 	player_marker.position = _project_for_presentation(_player.position) + Vector3(0.0, 0.55, 0.0)
 	var combat_status := ""
 	if _active_attack != null and _active_attack.active:
-		combat_status = "\nSword frame %d" % _active_attack.current_step
+		combat_status = "\n%s sword frame %d" % ["Special" if _last_attack_was_special else "Normal",
+			_active_attack.current_step]
 	if _last_hit_target >= 0:
 		combat_status += "\nHit NPC $%02X (queued %d)" % [_last_hit_target, _last_hit_damage]
 	if not _last_player_damage.is_empty():

@@ -197,7 +197,8 @@ by size and SHA-1; `godot/assets/ffa_player_decoder.gd`, `godot/assets/ffa_npc_d
 `godot/app/player_billboard.gd`, `godot/app/npc_billboard.gd`, and `godot/app/native_npc_roster.gd` decode, bind, and present FFA actors during
 scene initialization. `godot/assets/ffa_attack_frame_decoder.gd` decodes the evidenced sword header,
 all 16 directional stream pointers, and signed source-offset records; `godot/game/active_attack.gd`
-runs the normal holding or standing sword stream selected from the held direction at its four-logic-tick speed, while `godot/game/combat_resolver.gd`
+runs the FFA normal or full-Will special holding/standing sword stream selected from the Will-bar
+state and held direction at its four-logic-tick speed, while `godot/game/combat_resolver.gd`
 resolves the first target and `godot/game/target_state.gd` applies marked deferred damage on the
 ported NPC timer, removing a dead target from the native session. `godot/game/player_state.gd` and
 `godot/game/fixed_step_driver.gd` provide guest-independent movement and measured cadence;
@@ -228,7 +229,8 @@ stat row directly from the validated ROM, then releases the source bytes; a dura
 cache/provisioning command is not yet present. Three hand-authored Rabites now come from
 `data/diorama/native-actors.txt`, with stable object IDs, runtime slots, spawn RNG order, and
 dynamic billboard markers owned by `native_npc_roster.gd`. The
-session now consumes the explicit native player setup, advances Will charge, consumes attack charge,
+session now consumes the explicit native player setup, advances Will charge, selects normal versus
+full-Will special sword streams, consumes attack charge,
 advances the FFA random table, queues the resolved first-hit damage with its FFA marker, and applies
 that queue through `target_state.gd` when the ported NPC behavior timer expires. It also applies the
 native port of FFA's Rabite touch power and player-DP contact formula, with the player damaged timer
@@ -242,7 +244,7 @@ target runtime state, direct actions, the `$20-$3f` and `$44-$5f` `call_03_5535 
 `godot/game/npc_object_jump.gd`, and the `$64-$7f` `objectJumpHandler` family from
 `godot/game/npc_object_jump_handler.gd` (including Rabite `$6c-$7b`); the direct dispatcher also
 completes the disassembly's `$00`, `$16-$1a`, `$40-$43`, `$60-$63`, and `$80+` no-op entries.
-Moving/special attack streams, props,
+Props,
 room streaming, saves, menus, and complete actor behavior remain missing, so this scene is the
 native product start but not yet the complete game.
 

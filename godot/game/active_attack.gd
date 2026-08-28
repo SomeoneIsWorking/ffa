@@ -3,11 +3,13 @@ extends RefCounted
 
 const VoxelScale = preload("res://godot/game/voxel_scale.gd")
 
-## The attack-frame table stores normal holding streams at indices 0..3 and normal standing streams
-## at 4..7, in east, west, north, south order. Special streams are retained by the asset decoder but
-## are not selected by this normal attack owner until the corresponding player state is ported.
+## The attack-frame table stores normal holding streams at indices 0..3, normal standing streams at
+## 4..7, special holding streams at 8..11, and special standing streams at 12..15, in east, west,
+## north, south order.
 const NORMAL_STANDING_STREAM_BASE: int = 4
 const NORMAL_HOLDING_STREAM_BASE: int = 0
+const SPECIAL_HOLDING_STREAM_BASE: int = 8
+const SPECIAL_STANDING_STREAM_BASE: int = 12
 const FACING_COUNT: int = 4
 
 var definition: Dictionary = {}
@@ -21,13 +23,21 @@ var active: bool = false
 
 var _records: Array[Dictionary] = []
 
-## FFA's attackSwordFrame1 stores normal holding streams at 0..3 and normal standing streams at
-## 4..7, both in east, west, north, south order. Special streams are deliberately not selected by
-## this normal attack owner yet.
-static func normal_stream_index(attack_facing: int, holding_direction: bool) -> int:
+## FFA's useEquippedWeaponOrItem selects a stream family from the Will bar state, then selects
+## holding versus standing from the direction input level. The returned index matches the ROM's
+## 16-pointer attack-frame layout.
+static func stream_index(attack_facing: int, holding_direction: bool, special_attack: bool) -> int:
 	if attack_facing < 0 or attack_facing >= FACING_COUNT:
 		return -1
-	return (NORMAL_HOLDING_STREAM_BASE if holding_direction else NORMAL_STANDING_STREAM_BASE) + attack_facing
+	var holding_base := SPECIAL_HOLDING_STREAM_BASE if special_attack else NORMAL_HOLDING_STREAM_BASE
+	var standing_base := SPECIAL_STANDING_STREAM_BASE if special_attack else NORMAL_STANDING_STREAM_BASE
+	return (holding_base if holding_direction else standing_base) + attack_facing
+
+static func normal_stream_index(attack_facing: int, holding_direction: bool) -> int:
+	return stream_index(attack_facing, holding_direction, false)
+
+static func special_stream_index(attack_facing: int, holding_direction: bool) -> int:
+	return stream_index(attack_facing, holding_direction, true)
 
 func begin(frame_definition: Dictionary, stream_records: Array[Dictionary], attack_facing: int,
 		attack_source_position: Vector3) -> bool:

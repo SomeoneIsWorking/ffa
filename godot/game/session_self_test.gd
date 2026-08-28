@@ -54,6 +54,15 @@ func _run_real_session() -> void:
 			"production session queues the resolved FFA physical damage scalar with the FFA marker")
 		_check(session._last_attack_charge == 1 and session._will_charge.charge == 0,
 			"production weapon dispatch consumes the configured Will charge")
+		_check(not session._last_attack_was_special,
+			"non-full Will dispatch uses the normal sword stream family")
+		while session._active_attack != null and session._active_attack.active:
+			session._fixed_tick(0)
+		session._will_charge.charge = session._will_charge.MAX_CHARGE
+		session._fixed_tick(InputFrame.A)
+		_check(session._last_attack_was_special and session._last_attack_charge == session._will_charge.MAX_CHARGE and
+			session._will_charge.charge == 0,
+			"full Will dispatch consumes the gauge and selects the special sword stream family")
 		var ticks_until_damage := 0
 		while session._target_state.pending_damage != 0 and ticks_until_damage < 16:
 			session._fixed_tick(0)
