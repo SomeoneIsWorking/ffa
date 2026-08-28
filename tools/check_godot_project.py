@@ -73,6 +73,7 @@ def main() -> int:
         "res://godot/game/ffa_random_self_test.gd",
         "res://godot/game/native_combat_setup_self_test.gd",
         "res://godot/game/enemy_contact_damage_self_test.gd",
+        "res://godot/game/npc_action_dispatcher_self_test.gd",
         "res://godot/game/npc_spawn_state_self_test.gd",
         "res://godot/game/ffa_player_combat_inputs_self_test.gd",
         "res://godot/game/player_vitals_self_test.gd",

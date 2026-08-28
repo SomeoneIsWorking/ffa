@@ -236,8 +236,10 @@ native port of FFA's Rabite touch power and player-DP contact formula, with the 
 blocking repeated contacts for the evidenced `$3c` duration. The session removes the Rabite from
 collision after that native death transition and enters a native defeated presentation state when
 player contact damage saturates player HP at zero. `rabite_behavior.gd` isolates the
-evidenced selector/action-table boundary, but is not yet composed with a moving actor or session
-state. Moving/special attack streams, full actor composition, props, room streaming, saves, menus,
+evidenced selector/action-table boundary, while `npc_action_dispatcher.gd` ports the directly
+evidenced turn, reverse, step, speed, face, and walk-in-place entries without guessing the opaque
+object-jump wrappers. Neither owner is yet composed with a moving actor or session state.
+Moving/special attack streams, full actor composition, props, room streaming, saves, menus,
 and complete actor composition remain missing, so this scene is the native product start but not yet
 the complete game.
 
