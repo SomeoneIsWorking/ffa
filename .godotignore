@@ -1,0 +1,10 @@
+build*/
+reference/
+scratch/
+third_party/
+docs/
+tests/
+tools/
+src/
+scripts/
+data/generated/

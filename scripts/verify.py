@@ -154,6 +154,7 @@ def main() -> int:
     run([sys.executable, "tools/import_aom_world.py", "--selftest"])
     run([sys.executable, "tools/compare_aom_world_cache.py", "--selftest"])
     run([sys.executable, "tools/validate_native_world_manifest.py", "--selftest"])
+    run([sys.executable, "tools/check_godot_project.py"])
 
     configure_env = os.environ.copy()
     configure_env["CXX"] = clangxx

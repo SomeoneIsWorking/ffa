@@ -27,6 +27,14 @@ world's FFA ROM dependency is presentation data (room/player art), never a sourc
 Following Dusklight's composition pattern, the host entry point wires these peers and does not absorb
 their implementations.
 
+**Godot is the intended native product and authoring host.** `project.godot` and `godot/main.tscn`
+own the future shipping scene; `godot/world` owns the editor/runtime representation of the
+hand-authored 1/16-lattice terrain; `godot/editor` owns inspection and authoring controls; and
+FFA-derived simulation/assets are separate gameplay/presentation owners. The current C++/SDL path
+remains the verified migration oracle until the Godot scene has the FFA asset loader, simulation,
+and user-facing play path. The editor may read and write the existing `.terrain` source files, but
+AoM and DX inputs remain offline development references and are never opened by the Godot runtime.
+
 **Host rendering follows Dusklight's ownership boundaries, adapted to SDL_GPU.** `app/window` owns
 OS window/event presentation, `render/camera_rig` turns game state into a pose,
 `render/camera_view` resolves that pose into one shared basis, `app/rom_room_scene` reconstructs a

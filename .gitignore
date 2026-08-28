@@ -18,6 +18,8 @@
 /scratch/
 /build/
 /build-*/
+.godot/
+*.import
 compile_commands.json
 .cache/
 

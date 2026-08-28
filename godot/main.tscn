@@ -1,0 +1,29 @@
+[gd_scene load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://godot/world/voxel_world_preview.gd" id="1_preview"]
+
+[sub_resource type="Environment" id="Environment_preview"]
+background_mode = 1
+background_color = Color(0.035, 0.047, 0.075, 1)
+ambient_light_source = 3
+ambient_light_color = Color(0.48, 0.55, 0.72, 1)
+ambient_light_energy = 0.7
+
+[node name="FFAWorld" type="Node3D"]
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Environment_preview")
+
+[node name="VoxelWorldPreview" type="Node3D" parent="."]
+script = ExtResource("1_preview")
+
+[node name="Camera3D" type="Camera3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 0.939693, 0.34202, 0, -0.34202, 0.939693, 15, 18, 29)
+current = true
+fov = 48.0
+
+[node name="Sun" type="DirectionalLight3D" parent="."]
+rotation_degrees = Vector3(-52, -35, 0)
+light_color = Color(1, 0.91, 0.73, 1)
+light_energy = 1.2
+shadow_enabled = true

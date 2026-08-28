@@ -19,11 +19,13 @@ codemap describes ownership, and the RE frontier describes evidence order; none 
 | S012 | Present the native remake with FFA-derived art and UI | partial | S010, S011, S003 | G001 |
 | S013 | Use a hand-authored reference colour grade in the native renderer | verified | S012 | G001 |
 | S014 | Resolve the FFA-evidenced first native attack hit | partial | S010 | G001 |
+| S015 | Inspect and hand-tune the authored voxel world in Godot | partial | S010, S011 | G001 |
 
 ## Current focus
 
-S010 — turn the deterministic native world probe into the first interactive, streamed play slice.
-The former guest-state-to-inferred-terrain path remains evidence, not the target runtime boundary.
+S015 — make the Godot editor the practical hand-authoring surface while the verified C++ path remains
+the migration oracle. The former guest-state-to-inferred-terrain path remains evidence, not the
+target runtime boundary.
 
 ## Capability details
 
@@ -170,6 +172,19 @@ dispatcher return transition. The two production seams have 30 passing checks an
 Gap: damage, shields, NPC AI, elemental modifiers, randomness, and `NativeGameSession` integration
 are not implemented because their complete runtime inputs have not been isolated. The attack
 seam is therefore evidence-backed library behavior, not playable combat yet.
+
+### S015 — Inspect and hand-tune the authored voxel world in Godot
+
+Evidence: `project.godot` opens `godot/main.tscn`; `godot/world/voxel_world_preview.gd` reads the
+checked-in room terrain sources and emits top/edge surfaces at `1.0 / 16.0` world-unit spacing;
+`godot/editor/terrain_authoring_dock.gd` exposes each 10x8 room height grid and saves edits through
+`godot/world/terrain_document.gd` back to the existing `.terrain` files. Godot 4.6.2 headless
+project and editor loads complete without script parse errors.
+
+Gap: the preview does not yet load FFA ROM art, props, actors, or the native simulation, and it has
+not replaced `run.sh`. A repository-root Godot scan can still encounter pre-existing malformed
+diagnostic assets under ignored legacy/reference directories; those are outside the Godot authoring
+surface and must not become runtime inputs.
 
 ### S011 — Import and query the complete corresponding AoM world geometry and collision
 

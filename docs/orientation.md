@@ -61,6 +61,12 @@ mechanics, combat, behaviours, and rules, while AoM's ROM and offline import too
 and staging of hand-authored levels. During gameplay, only the FFA ROM supplies presentation data;
 neither source runtime nor any AoM archive/cache is opened.
 
+Godot is now the intended native product/editor host. `godot/world/terrain_document.gd` is the
+Godot-side source reader/writer for the same `.terrain` files, `godot/world/voxel_world_preview.gd`
+emits their 1/16-lattice surfaces, and `godot/editor/terrain_authoring_dock.gd` provides the first
+hand-tuning surface. This preview is not yet the default launcher: until its FFA presentation and
+simulation owners are present, the C++/SDL path remains the migration oracle and `run.sh` target.
+
 ```
   checked-in terrain/rooms/voxels ─► NativeAuthoredWorld ◄── user FFA ROM
                                       │          │                 │

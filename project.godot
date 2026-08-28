@@ -1,0 +1,26 @@
+; Godot project settings for the native FFA remake.
+; The editor preview is intentionally rooted at the repository so it can inspect the
+; hand-authored terrain and the player-supplied FFA asset path without copying either.
+config_version=5
+
+[application]
+
+config/name="FFA Native Remake"
+run/main_scene="res://godot/main.tscn"
+
+[display]
+
+window/size/viewport_width=1280
+window/size/viewport_height=720
+window/size/window_width_override=1280
+window/size/window_height_override=720
+
+[editor_plugins]
+
+enabled=PackedStringArray("res://godot/addons/ffa_terrain/plugin.cfg")
+
+[rendering]
+
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"
+environment/defaults/default_clear_color=Color(0.035, 0.047, 0.075, 1)
