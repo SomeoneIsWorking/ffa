@@ -39,8 +39,8 @@ collision byte and asset data are separate from the native target runtime state;
 
 `ffa_attack_frame_decoder.gd` decodes the sword header at bank-01 `$60ff`, its sixteen directional
 stream pointers, and the signed source-offset records consumed by the native attack timeline. The
-Godot scene opens this data during initialization only; it does not execute the FFA ROM and does not
-load AoM or DX data.
+Godot scene prepares all sixteen streams during initialization; gameplay does not execute the FFA
+ROM and does not load AoM or DX data.
 
 ## Headless self-test
 

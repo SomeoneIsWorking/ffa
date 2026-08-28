@@ -20,6 +20,7 @@ var _floor_query: Callable
 var _rom: PackedByteArray
 var _rom_error := ""
 var _sword_attack_frame: Dictionary = {}
+var _sword_streams: Array = []
 var _rabite_definition: Dictionary = {}
 var _active_attack: RefCounted
 var _targets: Array[Dictionary] = []
@@ -40,6 +41,15 @@ func _ready() -> void:
 		status_label.text = _rom_error
 		set_process(false)
 		return
+	_sword_streams.clear()
+	for stream_offset in _sword_attack_frame.stream_offsets:
+		var stream := AttackFrameDecoder.decode_stream(_rom, stream_offset)
+		if not stream.ok:
+			_rom_error = "sword attack stream failed: %s" % stream.error
+			status_label.text = _rom_error
+			set_process(false)
+			return
+		_sword_streams.append(stream.records)
 	_rabite_definition = NpcDecoder.decode_rabite_definition(_rom)
 	if not _rabite_definition.ok:
 		_rom_error = "Rabite presentation failed: %s" % _rabite_definition.error
@@ -89,15 +99,14 @@ func _fixed_tick(injected_held_buttons: int = -1) -> void:
 func _start_sword_attack() -> void:
 	_last_hit_target = -1
 	var stream_index: int = ActiveAttack.NORMAL_STANDING_STREAM_BASE + _player.facing
-	var stream_offset: int = _sword_attack_frame.stream_offsets[stream_index]
-	var stream := AttackFrameDecoder.decode_stream(_rom, stream_offset)
-	if not stream.ok:
-		_rom_error = "sword attack stream failed: %s" % stream.error
+	if stream_index < 0 or stream_index >= _sword_streams.size():
+		_rom_error = "sword attack stream index %d is not initialized" % stream_index
 		status_label.text = _rom_error
 		set_process(false)
 		return
 	var attack := ActiveAttack.new()
-	if not attack.begin(_sword_attack_frame, stream.records, _player.facing, _player.position):
+	var stream_records: Array[Dictionary] = _sword_streams[stream_index]
+	if not attack.begin(_sword_attack_frame, stream_records, _player.facing, _player.position):
 		_rom_error = "sword attack timeline could not start"
 		status_label.text = _rom_error
 		set_process(false)
