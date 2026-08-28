@@ -55,8 +55,8 @@ class RoomSceneLibrary {
   public:
     // Loads every NN-NN-NN.scene file in `directory`. One malformed file rejects the complete set:
     // a partially loaded room set looks like missing authoring and is not a trustworthy fallback.
-    // Terrain is deliberately absent: the shipping connected world is one continuous Game Boy
-    // map plane, and source-picture contour depth is not evidence for geographic elevation.
+    // Terrain is deliberately absent from this overload: it is retained for tests that exercise
+    // room placement without installing the product's authored world surfaces.
     bool load(const std::filesystem::path& directory, std::string& error);
     // Explicit diagnostic path for inspecting a terrain hypothesis with committed overlays. The
     // product asset loader does not call this overload.
@@ -70,6 +70,7 @@ class RoomSceneLibrary {
     int placement_count() const { return placement_count_; }
     int prop_count() const { return prop_count_; }
     int terrain_count() const { return terrain_.layout_count(); }
+    const TerrainLayoutLibrary& terrain_layouts() const { return terrain_; }
 
   private:
     std::map<std::array<int, 3>, RoomScene> scenes_;

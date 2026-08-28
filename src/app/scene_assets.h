@@ -31,6 +31,7 @@ struct SceneAssets {
     world::CliffEmbeddingLibrary cliffs; // map-global plateau order and continuous cliff surfaces
     world::RoomSceneLibrary rooms;       // exact per-room object/landmark placements
     world::VoxLibrary models;            // hand-woven .vox models named by `model=`
+    std::filesystem::path asset_root;    // repository-authored data/diorama root
 
     std::filesystem::path model_dir;
 
@@ -39,7 +40,10 @@ struct SceneAssets {
     //
     // A missing room scene or an unresolvable authored asset is reported loudly and left to
     // fallbacks that invent nothing.
-    bool load(std::span<const std::uint8_t> rom_image, const std::filesystem::path& exe, std::string& error);
+    // Native authored-world consumers pass false so FFA-derived plateau inference is not even
+    // loaded; the embedded enhanced renderer keeps the default true path.
+    bool load(std::span<const std::uint8_t> rom_image, const std::filesystem::path& exe, std::string& error,
+              bool load_inferred_geometry = true);
 
     // One authoritative set for initial loading and live reload. Keeping these paths on separate
     // name lists caused the first live frame to discard every pattern-only model.

@@ -39,7 +39,7 @@ void append_cell_ground(std::vector<Vertex>& vertices, int cell_x, int cell_z, f
 
 // Emits the same complete metatile picture over a four-corner cliff-ribbon profile. The 2x2
 // subdivision preserves the original Game Boy quadrant artwork and provides stable normals across
-// a non-planar slope.
+// a non-planar slope; authored support caps use the shared 1/16-cell voxel lattice.
 void append_cell_surface(std::vector<Vertex>& vertices, int cell_x, int cell_z, const CliffSurfaceCell& surface,
                          const CellArt& art, const TerrainShadeGrid& shading);
 
@@ -55,7 +55,7 @@ void append_profiled_cell_ground(std::vector<Vertex>& vertices, int cell_x, int 
 // predicate so a disconnected cell at the same elevation is not accidentally suppressed.
 bool terrain_support_owns_cell(const TerrainSupport& support, int cell_x, int cell_z);
 
-// Emits one authored horizontal support at `support.level` as 1/4-cell voxel-top faces. Exact
+// Emits one authored horizontal support at `support.level` as 1/16-cell voxel-top faces. Exact
 // polygon coverage selects the boundary voxels while preserving the support's projected area.
 // Every face samples the corresponding resolved room-art texel and AO position, so the shape is
 // voxelized without stretching one texture over the support's bounding box.
@@ -68,7 +68,7 @@ TerrainSupportGeometryStats append_terrain_support_cap(std::vector<Vertex>& vert
                                                        std::span<const TerrainShadeGrid> room_shading);
 
 // Closes every non-open support edge not already covered down to its adjacent lower support (or
-// level zero) with voxel faces. Explicit facade art remains authoritative; this emits only the
+// level zero) with faces on the shared voxel lattice. Explicit facade art remains authoritative; this emits only the
 // missing lower span or an entirely unpainted return, repeating the support's named live wall
 // metatile at its natural scale rather than fitting one picture across the whole edge.
 TerrainSupportSkirtStats append_terrain_support_skirts(std::vector<Vertex>& vertices, const TerrainLayout& layout,

@@ -8,6 +8,8 @@
 #include <span>
 #include <vector>
 
+#include "world/native_world_geometry.h"
+
 namespace ffa::world {
 
 struct AomWorldPoint {
@@ -36,7 +38,7 @@ struct AomWorldRoom {
     std::uint32_t collision_count = 0;
 };
 
-class AomWorldGeometry {
+class AomWorldGeometry final : public NativeWorldGeometry {
   public:
     static constexpr float kRoomWidth         = 10.0f;
     static constexpr float kRoomDepth         = 8.0f;
@@ -45,7 +47,7 @@ class AomWorldGeometry {
 
     static AomWorldGeometry load(const std::filesystem::path& path);
 
-    std::uint32_t map_index() const { return map_index_; }
+    std::uint32_t map_index() const override { return map_index_; }
     std::uint32_t width() const { return width_; }
     std::uint32_t height() const { return height_; }
     std::span<const std::uint8_t, 32> source_sha256() const { return source_sha256_; }
@@ -54,6 +56,7 @@ class AomWorldGeometry {
     std::span<const AomCollisionTriangle> collision_triangles() const { return collision_triangles_; }
 
     const AomWorldRoom* room_at(float world_x, float world_z) const;
+    std::optional<NativeWorldRoom> room_coordinates_at(float world_x, float world_z) const override;
     std::span<const AomVisualTriangle> visual_triangles(const AomWorldRoom& room) const;
     std::span<const AomCollisionTriangle> collision_triangles(const AomWorldRoom& room) const;
 
@@ -63,13 +66,14 @@ class AomWorldGeometry {
 
     // SiCollisionMesh::GetFloor's query-Y contract: select the highest matching surface at or
     // below max_y. Stacked ledges must not collapse to the globally highest surface.
-    std::optional<float> floor_below(float world_x, float world_z, float max_y, std::uint32_t mask = kFloorMask) const;
+    std::optional<float> floor_below(float world_x, float world_z, float max_y,
+                                     std::uint32_t mask = kFloorMask) const override;
 
     // Port of AoM's evidenced X/Z collision primitive. Attribute class 1 is mixed, so a candidate
     // blocks only when its geometric surface is steeper than 45 degrees and overlaps the mover's
     // vertical body interval.
     bool blocked_xz(float x0, float z0, float x1, float z1, float y, float height,
-                    std::uint32_t mask = kWallMask) const;
+                    std::uint32_t mask = kWallMask) const override;
 
   private:
     std::uint32_t map_index_ = 0;

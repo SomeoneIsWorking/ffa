@@ -1,9 +1,8 @@
 // Terrain wall surfaces along authored contour edges.
 //
-// Authored support/facade paths remain the shape authority. This module turns one path segment
-// into a single vertical quad whose top and bottom follow the segment exactly, and paints it from
-// the caller's source-art block at the fixed density of one metatile per world cell. Fractional
-// contour spans clip the repeated picture instead of stretching it.
+// Authored support/facade paths remain the shape authority. This module emits the visible surface
+// of the shared 1/16-cell terrain voxel lattice, painting it from the caller's source-art block at
+// the fixed density of one metatile per world cell.
 #pragma once
 
 #include <span>
@@ -13,9 +12,6 @@
 #include "world/terrain_layout.h"
 
 namespace ffa::world {
-
-// The cap voxel grid resolution; walls are not quantized to it, but caps and wall tops meet on it.
-inline constexpr int kTerrainVoxelsPerCell = 4;
 
 struct TerrainWallStats {
     int faces           = 0;

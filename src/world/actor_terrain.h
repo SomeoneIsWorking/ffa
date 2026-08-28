@@ -5,6 +5,7 @@
 #include <span>
 
 #include "world/rom_data.h"
+#include "world/voxel_scale.h"
 
 namespace ffa::world {
 

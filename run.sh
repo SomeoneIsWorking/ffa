@@ -59,9 +59,9 @@ readonly SAV="${SAVE_DIR}/ffa.sav"
 readonly STATE="${SAVE_DIR}/ffa.state"
 readonly LOG="${SAVE_DIR}/session-$(date +%Y%m%d-%H%M%S).log"
 
-# The current product is the coloured HD-2D view. These are required launch semantics, not
+# The current product is the enhanced HD-2D view. These are required launch semantics, not
 # defaults that arbitrary passthrough arguments can accidentally replace.
-args=(--scale 4 --dx --gameplay "${gameplay}" --save-sav "${SAV}" --save-state "${STATE}")
+args=(--scale 4 --gameplay "${gameplay}" --save-sav "${SAV}" --save-state "${STATE}")
 
 # Resume from the existing save unless asked not to. A save you did not mean to keep is far more
 # annoying than one you have to opt back into.

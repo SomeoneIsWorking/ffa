@@ -3,12 +3,12 @@
 
 #include <string>
 
+#include "app/native_authored_world.h"
 #include "app/native_game_session.h"
 #include "app/native_player_presentation.h"
 #include "game/native_simulation.h"
 #include "render/camera_rig.h"
 #include "render/diorama.h"
-#include "world/aom_world_geometry.h"
 
 struct SDL_Renderer;
 struct SDL_Texture;
@@ -32,11 +32,11 @@ class NativeWorldWindow {
     ~NativeWorldWindow();
 
     bool open(const NativeWorldWindowOptions& options, std::string& error);
-    bool run(const world::AomWorldGeometry& world, NativeGameSession& session,
+    bool run(const NativeAuthoredWorld& world, NativeGameSession& session,
              NativePlayerPresentation& player_presentation, std::string& error);
 
   private:
-    bool update_scene(const world::AomWorldGeometry& world, const NativeSessionSnapshot& snapshot,
+    bool update_scene(const NativeAuthoredWorld& world, const NativeSessionSnapshot& snapshot,
                       NativePlayerPresentation& player_presentation, std::string& error);
     bool present(std::string& error);
 

@@ -267,8 +267,13 @@ int main() {
                   stats.vertices == stats.triangles * 3 && origin != cap.end() && origin->ny == 1.0f &&
                   origin->palette == 5.0f && std::abs(origin->u - expected_origin_texel.u) < 0.001f &&
                   std::abs(origin->v - expected_origin_texel.v) < 0.001f && std::abs(origin->shade - 0.75f) < 0.001f &&
-                  cap.size() >= 6 && cap[0].u != cap[2].u && cap[0].v != cap[1].v,
-              "voxel support caps preserve the full flipped texture, upward normals, palette, shade, and exact area");
+                  cap.size() >= 6 &&
+                  std::ranges::all_of(cap,
+                                      [](const Vertex& vertex) {
+                                          return vertex.u >= 0.0f && vertex.u <= 1.0f && vertex.v >= 0.0f &&
+                                                 vertex.v <= 1.0f;
+                                      }),
+              "voxel support caps preserve the source texels, upward normals, palette, shade, and exact area");
 
         support.source_projected = true;
         std::vector<Vertex> projected_cap;
@@ -305,8 +310,8 @@ int main() {
         const TerrainWallStats wall_stats =
             append_terrain_wall(diagonal_wall, {0.0f, 0.0f}, {1.0f, 1.0f}, 0.0f, 1.0f, wall_art, 1, 1, 0.94f);
         const auto on_voxel_grid = [](float value) {
-            return std::abs(value * static_cast<float>(kTerrainVoxelsPerCell) -
-                            std::round(value * static_cast<float>(kTerrainVoxelsPerCell))) < 0.001f;
+            return std::abs(value * static_cast<float>(kVoxelsPerCell) -
+                            std::round(value * static_cast<float>(kVoxelsPerCell))) < 0.001f;
         };
         // A unit diagonal maps a 16x16-pixel metatile onto the true edge plane: the patch splitter
         // emits one quad per 8x8 tile region (2x2 here), every vertex lying on the authored edge

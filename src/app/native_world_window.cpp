@@ -7,6 +7,7 @@
 #include <format>
 #include <optional>
 #include <span>
+#include <vector>
 
 #include "app/player_input.h"
 #include "game/timing.h"
@@ -63,23 +64,21 @@ bool NativeWorldWindow::open(const NativeWorldWindowOptions& options, std::strin
     return true;
 }
 
-bool NativeWorldWindow::update_scene(const world::AomWorldGeometry& world, const NativeSessionSnapshot& snapshot,
+bool NativeWorldWindow::update_scene(const NativeAuthoredWorld& world, const NativeSessionSnapshot& snapshot,
                                      NativePlayerPresentation& player_presentation, std::string& error) {
     if (snapshot.room_x != streamed_room_x_ || snapshot.room_y != streamed_room_y_) {
-        const world::AomSurfacePalette palette{
-            .floor = {0.47f, 0.49f, 0.39f},
-            .wall  = {0.20f, 0.22f, 0.20f},
-        };
-        const world::AomWorldRenderMesh mesh =
-            world::build_aom_world_render_mesh(world, snapshot.room_x, snapshot.room_y, options_.radius, palette);
-        diorama_.set_models(mesh.mesh);
+        std::vector<render::WorldChunk> chunks;
+        if (!world.build_chunks(snapshot.room_x, snapshot.room_y, options_.radius, render::Look{}, chunks, error))
+            return false;
+        diorama_.set_world(chunks);
         streamed_room_x_ = snapshot.room_x;
         streamed_room_y_ = snapshot.room_y;
-        lucent::info("render", "native stream: room ({}, {}), {} room(s), {} exact triangles", snapshot.room_x,
-                     snapshot.room_y, mesh.rooms, mesh.source_triangles);
+        lucent::info("render", "native authored stream: room ({}, {}), {} room(s)", snapshot.room_x, snapshot.room_y,
+                     chunks.size());
     }
 
-    std::optional<world::SpriteBatch> player = player_presentation.build(snapshot.player, error);
+    const world::TerrainPoint anchor         = world.project(snapshot.player.position);
+    std::optional<world::SpriteBatch> player = player_presentation.build(snapshot.player, anchor, error);
     if (!player) return false;
     if (camera_rig_.mode() == render::CameraMode::kFirst) player->vertices.clear();
     diorama_.set_sprites(*player, player_presentation.atlas(), player_presentation.revision(),
@@ -87,14 +86,14 @@ bool NativeWorldWindow::update_scene(const world::AomWorldGeometry& world, const
 
     render::RigInput rig{
         .have_player   = true,
-        .player_x      = snapshot.player.position.x,
-        .player_y      = snapshot.player.position.y,
-        .player_z      = snapshot.player.position.z,
+        .player_x      = anchor.x,
+        .player_y      = anchor.y,
+        .player_z      = anchor.z,
         .facing_known  = true,
         .facing_yaw    = facing_yaw(snapshot.player.facing),
-        .room_center_x = (static_cast<float>(snapshot.room_x) + 0.5f) * world::AomWorldGeometry::kRoomWidth,
-        .room_center_y = snapshot.player.position.y,
-        .room_center_z = (static_cast<float>(snapshot.room_y) + 0.5f) * world::AomWorldGeometry::kRoomDepth,
+        .room_center_x = (static_cast<float>(snapshot.room_x) + 0.5f) * world::kRoomW,
+        .room_center_y = anchor.y,
+        .room_center_z = (static_cast<float>(snapshot.room_y) + 0.5f) * world::kRoomH,
         .map_key       = static_cast<int>(snapshot.map),
     };
     const render::Camera camera = camera_rig_.solve(rig, static_cast<float>(game::kDmgFrameSeconds));
@@ -120,7 +119,7 @@ bool NativeWorldWindow::present(std::string& error) {
     return true;
 }
 
-bool NativeWorldWindow::run(const world::AomWorldGeometry& world, NativeGameSession& session,
+bool NativeWorldWindow::run(const NativeAuthoredWorld& world, NativeGameSession& session,
                             NativePlayerPresentation& player_presentation, std::string& error) {
     lucent::info("app", "native controls: arrows/WASD move · C camera · Q/E turn · R/F tilt · -/= zoom · 0 reset");
     bool running                = true;

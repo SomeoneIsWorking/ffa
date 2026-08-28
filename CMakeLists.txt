@@ -114,6 +114,7 @@ add_custom_target(shaders DEPENDS ${SHADER_HEADERS})
 add_library(ffa_world STATIC
     src/world/aom_world_geometry.cpp
     src/world/aom_world_render_mesh.cpp
+    src/world/authored_world_geometry.cpp
     src/world/actor_terrain.cpp
     src/world/cliff_height_calibration.cpp
     src/world/cliff_embedding.cpp
@@ -169,15 +170,20 @@ add_library(ffa_native_presentation STATIC src/app/native_player_presentation.cp
 target_include_directories(ffa_native_presentation PUBLIC src)
 target_link_libraries(ffa_native_presentation PUBLIC ffa_native_game ffa_render)
 
+# ROM-decoded room art and repository-authored scene assets are shared by the embedded renderer
+# and the standalone native remake, but they do not need the guest machine or guest state view.
+add_library(ffa_native_assets STATIC
+    src/app/rom_room_scene.cpp
+    src/app/scene_assets.cpp
+)
+target_include_directories(ffa_native_assets PUBLIC src)
+target_link_libraries(ffa_native_assets PUBLIC ffa_render ffa_world)
+
 # Physical player input is shared by the embedded oracle and the standalone native session. It
 # owns no game state, so either runtime can consume the same keyboard/gamepad contract.
 add_library(ffa_input STATIC src/app/player_input.cpp)
 target_include_directories(ffa_input PUBLIC src)
 target_link_libraries(ffa_input PUBLIC SDL3::SDL3)
-
-add_library(ffa_native_window STATIC src/app/native_world_window.cpp)
-target_include_directories(ffa_native_window PUBLIC src)
-target_link_libraries(ffa_native_window PUBLIC ffa_input ffa_native_session ffa_native_presentation)
 
 # ── probe: does the port's reimplementation agree with the running game? ───────────────────────
 add_library(ffa_probe STATIC
@@ -212,14 +218,20 @@ add_library(ffa_app STATIC
     src/app/native_renderer_state.cpp
     src/app/live_scene.cpp
     src/app/rml_renderer.cpp
-    src/app/rom_room_scene.cpp
     src/app/window.cpp
-    src/app/scene_assets.cpp
     ${rmlui_SOURCE_DIR}/Backends/RmlUi_Platform_SDL.cpp
 )
 target_include_directories(ffa_app PUBLIC src PRIVATE ${rmlui_SOURCE_DIR}/Backends)
 target_compile_definitions(ffa_app PRIVATE RMLUI_SDL_VERSION_MAJOR=3)
-target_link_libraries(ffa_app PUBLIC ffa_game ffa_input ffa_render SDL3::SDL3 RmlUi::Core)
+target_link_libraries(ffa_app PUBLIC ffa_game ffa_input ffa_render ffa_native_assets SDL3::SDL3 RmlUi::Core)
+
+add_library(ffa_native_authored_world STATIC src/app/native_authored_world.cpp)
+target_include_directories(ffa_native_authored_world PUBLIC src)
+target_link_libraries(ffa_native_authored_world PUBLIC ffa_native_session ffa_native_presentation ffa_native_assets)
+
+add_library(ffa_native_window STATIC src/app/native_world_window.cpp)
+target_include_directories(ffa_native_window PUBLIC src)
+target_link_libraries(ffa_native_window PUBLIC ffa_input ffa_native_session ffa_native_presentation ffa_native_authored_world)
 
 # Runtime UI data is copied next to the binary. The font comes from RmlUi's own MIT-licensed sample
 # assets; keeping one configured copy avoids committing a binary font to this source tree.
@@ -234,7 +246,7 @@ target_link_libraries(ffa PRIVATE ffa_app ffa_hooks ffa_probe)
 # Guest-independent visual proof of the native world path. This remains a diagnostic until the
 # native session owns enough FFA rules, actors, and UI to replace the default launcher honestly.
 add_executable(ffa-native-world src/app/native_world_probe_main.cpp)
-target_link_libraries(ffa-native-world PRIVATE ffa_native_session ffa_native_presentation ffa_native_window)
+target_link_libraries(ffa-native-world PRIVATE ffa_native_authored_world ffa_native_window)
 
 # ── tests ───────────────────────────────────────────────────────────────────────────────────────
 enable_testing()
@@ -262,6 +274,11 @@ add_executable(ffa_aom_world_geometry_tests tests/aom_world_geometry_tests.cpp)
 target_link_libraries(ffa_aom_world_geometry_tests PRIVATE ffa_world ffa_native_session)
 add_test(NAME aom_world_geometry COMMAND ffa_aom_world_geometry_tests)
 set_tests_properties(aom_world_geometry PROPERTIES WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
+
+add_executable(ffa_authored_world_geometry_tests tests/authored_world_geometry_tests.cpp)
+target_link_libraries(ffa_authored_world_geometry_tests PRIVATE ffa_world ffa_native_session)
+add_test(NAME authored_world_geometry COMMAND ffa_authored_world_geometry_tests)
+set_tests_properties(authored_world_geometry PROPERTIES WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
 
 add_executable(ffa_world_tests tests/world_tests.cpp)
 target_link_libraries(ffa_world_tests PRIVATE ffa_world)

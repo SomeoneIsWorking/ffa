@@ -1,7 +1,7 @@
-// Native AoM-world visual probe.
+// Native authored-world visual probe.
 //
-// This executable composes the guest-independent game session, imported world, and GPU renderer.
-// It deliberately has no fallback geometry: a missing private cache or invalid authored spawn is a
+// This executable composes the guest-independent game session, authored world, and GPU renderer.
+// It deliberately has no fallback geometry: a missing authored world or invalid authored spawn is a
 // hard failure, because an empty or invented picture cannot validate the native world path.
 #include <SDL3/SDL.h>
 
@@ -11,7 +11,9 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <vector>
 
+#include "app/native_authored_world.h"
 #include "app/native_game_session.h"
 #include "app/native_player_presentation.h"
 #include "app/native_world_window.h"
@@ -19,13 +21,11 @@
 #include "core/rom_source.h"
 #include "lucent/log.h"
 #include "render/diorama.h"
-#include "world/aom_world_geometry.h"
-#include "world/aom_world_render_mesh.h"
 
 namespace {
 
 struct Options {
-    std::filesystem::path world;
+    std::filesystem::path executable;
     std::filesystem::path output;
     std::filesystem::path rom;
     std::string move;
@@ -39,7 +39,6 @@ struct Options {
     int frames       = 0;
     bool play        = false;
     bool vsync       = true;
-    bool have_world  = false;
     bool have_output = false;
     bool have_x      = false;
     bool have_z      = false;
@@ -70,10 +69,7 @@ std::optional<Options> parse_options(int argc, char** argv, std::string& error) 
             return std::nullopt;
         }
         const std::string_view value = argv[++i];
-        if (argument == "--world") {
-            options.world      = value;
-            options.have_world = true;
-        } else if (argument == "--out") {
+        if (argument == "--out") {
             options.output      = value;
             options.have_output = true;
         } else if (argument == "--rom") {
@@ -117,9 +113,8 @@ std::optional<Options> parse_options(int argc, char** argv, std::string& error) 
         }
         if (!error.empty()) return std::nullopt;
     }
-    if (!options.have_world || (!options.play && !options.have_output) || !options.have_x || !options.have_z ||
-        !options.have_max_y) {
-        error = "usage: ffa-native-world --world CACHE (--out PNG | --play) --x X --z Z --max-y Y [--rom ROM] "
+    if (!options.play && !options.have_output) {
+        error = "usage: ffa-native-world (--out PNG | --play) [--rom ROM] [--x X --z Z --max-y Y] "
                 "[--move right|left|up|down --ticks N] [--radius N] [--width N] [--height N] "
                 "[--frames N] [--no-vsync]";
         return std::nullopt;
@@ -135,7 +130,7 @@ std::optional<Options> parse_options(int argc, char** argv, std::string& error) 
     return options;
 }
 
-int run_native_world(const Options& options) {
+int run_native_world(Options options) {
     ffa::load_dotenv(std::filesystem::current_path() / ".env");
     const ffa::RomLoadResult loaded = ffa::load_roms(std::filesystem::current_path(), options.rom);
     for (const ffa::SearchStep& step : loaded.searched) {
@@ -146,9 +141,17 @@ int run_native_world(const Options& options) {
         return 2;
     }
 
-    const ffa::world::AomWorldGeometry world = ffa::world::AomWorldGeometry::load(options.world);
+    ffa::app::NativeAuthoredWorld world;
+    std::string error;
+    if (!ffa::app::NativeAuthoredWorld::create(loaded.roms->base.data, options.executable, world, error)) {
+        lucent::error("boot", "{}", error);
+        return 2;
+    }
+    if (!options.have_x) options.x = world.start().x;
+    if (!options.have_z) options.z = world.start().z;
+    if (!options.have_max_y) options.max_y = world.start().max_y;
     std::optional<ffa::app::NativeGameSession> session =
-        ffa::app::NativeGameSession::spawn(world, options.x, options.z, options.max_y);
+        ffa::app::NativeGameSession::spawn(world.geometry(), options.x, options.z, options.max_y);
     if (!session) {
         lucent::error("render", "native spawn ({:.3f}, {:.3f}) has no floor below {:.3f}", options.x, options.z,
                       options.max_y);
@@ -168,7 +171,6 @@ int run_native_world(const Options& options) {
         return 2;
     }
 
-    std::string error;
     ffa::app::NativePlayerPresentation player_presentation;
     if (!ffa::app::NativePlayerPresentation::create(loaded.roms->base.data, player_presentation, error)) {
         lucent::error("render", "could not load FFA player art: {}", error);
@@ -192,13 +194,13 @@ int run_native_world(const Options& options) {
         return 0;
     }
 
-    const ffa::world::AomSurfacePalette palette{
-        .floor = {0.47f, 0.49f, 0.39f},
-        .wall  = {0.20f, 0.22f, 0.20f},
-    };
-    const ffa::world::AomWorldRenderMesh render_mesh =
-        ffa::world::build_aom_world_render_mesh(world, snapshot->room_x, snapshot->room_y, options.radius, palette);
-    const std::optional<ffa::world::SpriteBatch> player = player_presentation.build(snapshot->player, error);
+    std::vector<ffa::render::WorldChunk> chunks;
+    if (!world.build_chunks(snapshot->room_x, snapshot->room_y, options.radius, ffa::render::Look{}, chunks, error)) {
+        lucent::error("render", "{}", error);
+        return 2;
+    }
+    const ffa::world::TerrainPoint anchor               = world.project(snapshot->player.position);
+    const std::optional<ffa::world::SpriteBatch> player = player_presentation.build(snapshot->player, anchor, error);
     if (!player) {
         lucent::error("render", "could not build FFA player pose: {}", error);
         return 2;
@@ -208,7 +210,7 @@ int run_native_world(const Options& options) {
         lucent::error("render", "native world renderer initialization failed: {}", error);
         return 2;
     }
-    diorama.set_models(render_mesh.mesh);
+    diorama.set_world(chunks);
     diorama.set_sprites(*player, player_presentation.atlas(), player_presentation.revision(),
                         player_presentation.palette());
 
@@ -216,9 +218,9 @@ int run_native_world(const Options& options) {
     camera.pitch_degrees = 52.0f;
     camera.distance      = 16.0f + static_cast<float>(options.radius) * 10.0f;
     camera.fov_degrees   = 42.0f;
-    camera.target_x      = snapshot->player.position.x;
-    camera.target_y      = snapshot->player.position.y;
-    camera.target_z      = snapshot->player.position.z;
+    camera.target_x      = anchor.x;
+    camera.target_y      = anchor.y;
+    camera.target_z      = anchor.z;
     if (!diorama.render(camera, error)) {
         lucent::error("render", "native world render failed: {}", error);
         return 2;
@@ -230,11 +232,10 @@ int run_native_world(const Options& options) {
         return 2;
     }
     lucent::info("render",
-                 "native AoM world: map {} room ({}, {}), tick {}, player ({:.4f}, {:.4f}, {:.4f}), "
-                 "{} rooms, {} exact triangles -> {}",
+                 "native authored world: map {} room ({}, {}), tick {}, player ({:.4f}, {:.4f}, {:.4f}), "
+                 "{} room chunks -> {}",
                  snapshot->map, snapshot->room_x, snapshot->room_y, snapshot->tick, snapshot->player.position.x,
-                 snapshot->player.position.y, snapshot->player.position.z, render_mesh.rooms,
-                 render_mesh.source_triangles, options.output.string());
+                 snapshot->player.position.y, snapshot->player.position.z, chunks.size(), options.output.string());
     return 0;
 }
 
@@ -242,11 +243,12 @@ int run_native_world(const Options& options) {
 
 int main(int argc, char** argv) {
     std::string error;
-    const std::optional<Options> options = parse_options(argc, argv, error);
+    std::optional<Options> options = parse_options(argc, argv, error);
     if (!options) {
         lucent::error("boot", "{}", error);
         return 2;
     }
+    options->executable = argv[0];
     try {
         return run_native_world(*options);
     } catch (const std::exception& exception) {

@@ -8,6 +8,8 @@
 #include <cstdint>
 #include <optional>
 
+#include "world/voxel_scale.h"
+
 namespace ffa::game {
 
 struct NativePosition {
@@ -44,7 +46,7 @@ class NativeSimulation {
   public:
     // A player speed byte of $01 advances one guest pixel per logic tick in the FFA oracle. One
     // metatile is 16 pixels and one world-plan unit, so the native step is exactly 1/16 unit.
-    static constexpr float kPlayerStep = 1.0f / 16.0f;
+    static constexpr float kPlayerStep = world::kWorldVoxelSize;
 
     explicit NativeSimulation(NativePosition start = {});
 

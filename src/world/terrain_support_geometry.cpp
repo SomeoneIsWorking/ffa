@@ -12,13 +12,11 @@
 #include "world/room_patterns.h"
 #include "world/terrain_polygon.h"
 #include "world/terrain_wall_geometry.h"
+#include "world/voxel_scale.h"
 #include "world/voxel_surface_mesh.h"
 
 namespace ffa::world {
 namespace {
-
-static_assert(kVoxelsPerCell % kTerrainVoxelsPerCell == 0);
-static_assert(kTerrainVoxelsPerCell % 2 == 0);
 
 using Point    = TerrainFacadePoint;
 using Triangle = std::array<Point, 3>;
@@ -138,7 +136,7 @@ Vertex make_vertex(const Point& point, float level, const std::array<float, 3>& 
 
 void push_voxel_top(std::vector<Vertex>& vertices, int pixel_x, int pixel_z, float level, float world_z_offset,
                     const CellArt& art, int art_x, int art_z, int art_size, float shade) {
-    constexpr float kScale     = 1.0f / static_cast<float>(kTerrainVoxelsPerCell);
+    constexpr float kScale     = kWorldVoxelSize;
     const float x0             = static_cast<float>(pixel_x) * kScale;
     const float z0             = static_cast<float>(pixel_z) * kScale + world_z_offset;
     const float x1             = x0 + kScale;
@@ -357,9 +355,9 @@ TerrainSupportGeometryStats append_terrain_support_cap(std::vector<Vertex>& vert
         float coverage;
     };
     std::vector<Pixel> pixels;
-    constexpr float kPixel = 1.0f / static_cast<float>(kTerrainVoxelsPerCell);
-    for (int pixel_z = 0; pixel_z < kRoomH * kTerrainVoxelsPerCell; ++pixel_z) {
-        for (int pixel_x = 0; pixel_x < kRoomW * kTerrainVoxelsPerCell; ++pixel_x) {
+    constexpr float kPixel = kWorldVoxelSize;
+    for (int pixel_z = 0; pixel_z < kRoomH * kVoxelsPerCell; ++pixel_z) {
+        for (int pixel_x = 0; pixel_x < kRoomW * kVoxelsPerCell; ++pixel_x) {
             const float x0 = static_cast<float>(pixel_x) * kPixel;
             const float z0 = static_cast<float>(pixel_z) * kPixel;
             float coverage = 0.0f;
@@ -380,18 +378,17 @@ TerrainSupportGeometryStats append_terrain_support_cap(std::vector<Vertex>& vert
         if (lhs.z != rhs.z) return lhs.z < rhs.z;
         return lhs.x < rhs.x;
     });
-    const int target_pixels =
-        static_cast<int>(std::lround(support.area() * kTerrainVoxelsPerCell * kTerrainVoxelsPerCell));
+    const int target_pixels = static_cast<int>(std::lround(support.area() * kVoxelsPerCell * kVoxelsPerCell));
     if (target_pixels < 0 || static_cast<std::size_t>(target_pixels) > pixels.size()) return stats;
 
     const std::size_t first_vertex = vertices.size();
     std::array<bool, kRoomW * kRoomH * 4> quadrant_emitted{};
     for (const Pixel& pixel : std::span(pixels).first(static_cast<std::size_t>(target_pixels))) {
-        const int cell_x                        = pixel.x / kTerrainVoxelsPerCell;
-        const int cell_z                        = pixel.z / kTerrainVoxelsPerCell;
-        const int local_x                       = pixel.x % kTerrainVoxelsPerCell;
-        const int local_z                       = pixel.z % kTerrainVoxelsPerCell;
-        constexpr int kArtPixelsPerTerrainVoxel = kVoxelsPerCell / kTerrainVoxelsPerCell;
+        const int cell_x                        = pixel.x / kVoxelsPerCell;
+        const int cell_z                        = pixel.z / kVoxelsPerCell;
+        const int local_x                       = pixel.x % kVoxelsPerCell;
+        const int local_z                       = pixel.z % kVoxelsPerCell;
+        constexpr int kArtPixelsPerTerrainVoxel = 1;
         const int art_x                         = local_x * kArtPixelsPerTerrainVoxel;
         const int art_z                         = local_z * kArtPixelsPerTerrainVoxel;
         const std::size_t cell                  = static_cast<std::size_t>(cell_z * kRoomW + cell_x);
@@ -401,9 +398,9 @@ TerrainSupportGeometryStats append_terrain_support_cap(std::vector<Vertex>& vert
             vertices, pixel.x, pixel.z, support.level, support.source_projected ? support.level : 0.0f, room_art[cell],
             art_x, art_z, kArtPixelsPerTerrainVoxel,
             sample_shade(room_shading[cell], x - static_cast<float>(cell_x), z - static_cast<float>(cell_z)));
-        constexpr int kTerrainVoxelsPerQuadrant = kTerrainVoxelsPerCell / 2;
-        quadrant_emitted[cell * 4 + static_cast<std::size_t>((local_z / kTerrainVoxelsPerQuadrant) * 2 +
-                                                             local_x / kTerrainVoxelsPerQuadrant)] = true;
+        constexpr int kVoxelsPerQuadrant                                                    = kVoxelsPerCell / 2;
+        quadrant_emitted[cell * 4 + static_cast<std::size_t>((local_z / kVoxelsPerQuadrant) * 2 +
+                                                             local_x / kVoxelsPerQuadrant)] = true;
     }
     stats.projected_area    = static_cast<float>(target_pixels) * kPixel * kPixel;
     stats.triangles         = target_pixels * 2;

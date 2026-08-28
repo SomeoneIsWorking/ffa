@@ -7,9 +7,10 @@ topology for outdoor map `$00`. FFA provides a projected cliff picture, not metr
 treating every pictured cliff row as one elevation made giant occluding walls, disconnected grassy
 platforms, and clear holes. Flattening every cell then erased the cliffs entirely.
 
-`SceneAssets` loads FFA room scenes, independently authored voxel models, and a `CliffEmbedding`
-derived directly from all 256 decoded map-$00 rooms. The graph supplies global components and
-upper/lower order; `data/diorama/terrain/00.plateau-heights` supplies one authored metric height for
+`SceneAssets` loads FFA room scenes, independently authored voxel models, and (for the embedded
+enhanced renderer) a `CliffEmbedding` derived directly from all 256 decoded map-$00 rooms. The
+native authored renderer disables that inferred geometry entirely. The graph supplies global
+components and upper/lower order; `data/diorama/terrain/00.plateau-heights` supplies one authored metric height for
 each of the 14 elevated components. Anchors are map-space FFA coordinates, not room overrides. Load
 fails if an anchor is missing, duplicated, placed on a facade/base cell, or reverses any of the 22
 FFA relations. `SceneAssets` deliberately does not load `TerrainLayout`, generated terrain, or Vita
@@ -57,7 +58,7 @@ write complete `room-level-row` and `room-facade` records for all 256 room views
 terrain hypothesis for offline inspection only; they are not runtime assets.
 
 `TerrainLayoutLibrary` continues to parse, clip, and validate explicit support polygons, room rows,
-facades, and climb links. Its positive and negative fixtures cover complete/partial room rows,
+facades, and climb links on the shared 1/16-cell voxel lattice. Its positive and negative fixtures cover complete/partial room rows,
 source-cell overlap, winding, support edges, room seams, and overlay replacement. This preserves a
 trustworthy analysis instrument without confusing the instrument's output with the game world.
 

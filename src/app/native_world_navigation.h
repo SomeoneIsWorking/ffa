@@ -4,7 +4,7 @@
 #include <optional>
 
 #include "game/native_simulation.h"
-#include "world/aom_world_geometry.h"
+#include "world/native_world_geometry.h"
 
 namespace ffa::app {
 
@@ -15,7 +15,7 @@ class NativeWorldNavigation final : public game::NativeNavigationSurface {
     static constexpr float kBodyHeight    = 1.0f;
     static constexpr float kHeightEpsilon = 0.01f / 30.0f;
 
-    explicit NativeWorldNavigation(const world::AomWorldGeometry& world) : world_(world) {}
+    explicit NativeWorldNavigation(const world::NativeWorldGeometry& world) : world_(world) {}
 
     std::optional<float> floor_for_step(const game::NativePosition& from, float destination_x,
                                         float destination_z) const override;
@@ -23,7 +23,7 @@ class NativeWorldNavigation final : public game::NativeNavigationSurface {
     static bool is_height_transition(float from, float to, bool descending_goal = false);
 
   private:
-    const world::AomWorldGeometry& world_;
+    const world::NativeWorldGeometry& world_;
 };
 
 } // namespace ffa::app

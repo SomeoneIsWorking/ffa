@@ -13,8 +13,8 @@ on your machine and kept in a private cache.
 - Clang 20 or newer with C++23 support, clang-format, clang-tidy, CMake 3.24+, Ninja
 - SDL3 (3.4+)
 - Your own copy of **Final Fantasy Adventure (USA)** — 256 KiB, sha1 `8b93c55e…`
-- The **FFA DX** IPS colour patch for the default coloured HD-2D target; the base-ROM presentation
-  remains available through explicit executable options
+- Optional **FFA DX** IPS colour patch for the coloured HD-2D target; the base-ROM presentation
+  works without it
 
 ## Getting started
 
@@ -50,6 +50,18 @@ becomes a regression fixture rather than an anecdote:
 Instead of `.env` you may simply drop `rom.gb` (and `ffa-dx.ips`) into the project directory — both
 mechanisms always work. Content is identified by SHA-1; anything else is rejected rather than
 decoded with addresses that would silently be wrong for it.
+
+The guest-independent native slice is also available with only the base FFA ROM and checked-in
+authoring:
+
+```sh
+./build-clang/ffa-native-world --play
+./build-clang/ffa-native-world --out scratch/screenshots/native.png
+```
+
+It does not read an AoM archive or generated AoM cache. The current slice covers FFA directional
+movement, authored terrain/climbs, FFA player art, and the HD-2D camera; combat, progression,
+events, saves, and the full actor set are still being migrated.
 
 ## How it works
 

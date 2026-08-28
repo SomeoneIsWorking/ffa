@@ -124,17 +124,18 @@ visual triangles, and 75,143 collision triangles.
 Evidence: `game/native_simulation` is independent of `ffa_gb` and owns native player position,
 facing, walking state, and tick count. Claim C105 records a live oracle trace and byte-identical
 branch evidence for the exact one-pixel-per-tick movement cadence and right/left/up/down priority.
-`app/native_world_navigation` applies those ticks to the imported AoM collision mesh using the
-source game's floor/wall masks and 30-unit step-height rule; `app/native_game_session` is the one
-state owner. The focused production-interface tests cover successful, blocked, idle,
-simultaneous-direction, changing-floor, and imported-wall steps. A real-cache run requested 64
-right ticks from (77,5,41) and stopped at X=78.9375 against the authored X=79 wall.
+`app/native_world_navigation` applies those ticks to the native geometry contract using the source
+game's floor/wall masks and 30-unit step-height rule; `app/native_game_session` is the one state
+owner. The focused production-interface tests cover successful, blocked, idle,
+simultaneous-direction, changing-floor, and wall steps. The authored-world tests additionally
+cover map bounds, elevated support selection, climb projection, and a real hand-authored spawn.
 
-`app/player_input` now owns the physical keyboard/gamepad contract shared with the oracle, and
-`app/native_world_window` currently advances `NativeGameSession` once per shared 59.7275 Hz DMG
-frame. A real
-six-frame window run crossed from room `(1,1)` to `(2,1)` at Y=2 in four one-pixel ticks and
-streamed both neighborhoods without either source runtime.
+`app/player_input` now owns the physical keyboard/gamepad contract shared by the oracle and native
+window, and `app/native_world_window` advances `NativeGameSession` once per shared 59.7275 Hz DMG
+frame. `app/native_authored_world` loads checked-in terrain, scenes, and models plus the FFA ROM's
+decoded room art; it does not open the AoM cache or archive. A base-ROM-only run with the optional
+DX patch absent started at a hand-authored lower-east support in map `$00` room `(7,5)`, rendered
+its elevated neighborhood, and projected the player's source coordinate onto the authored support.
 
 Gap: the default shipping loop still advances the embedded FFA guest because the interactive native
 slice only implements directional movement. Attacks, damage, items, actors, progression, room
@@ -169,8 +170,8 @@ Evidence: `app/native_player_presentation` reads the standing/walking tile-order
 tables plus 2bpp player graphics directly from the hash-validated base ROM. It reproduces FFA's
 coordinate-derived walk phase, anchors one semantic billboard at the native 3D position, and reads
 no guest state, VRAM, OAM, or framebuffer. The native Vulkan probe renders that real FFA sprite over
-the exact AoM visual mesh, and the native SDL window updates its pose from interactive standalone
-session state.
+the checked-in hand-authored terrain mesh, and the native SDL window updates its pose from
+interactive standalone session state. The base ROM is sufficient; DX is an optional palette input.
 
 Gap: the current palette is the base game's four-shade LCD presentation rather than the complete DX
 semantic palette path. Terrain still uses a diagnostic normal-based clay palette. Other actors,

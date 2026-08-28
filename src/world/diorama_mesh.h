@@ -1,8 +1,9 @@
 // Turns a room into diorama geometry.
 //
-// A room is 10x8 metatiles, each 16x16 px, and one metatile is one world unit. Its exact manual
-// scene (world/room_scenes.h) may leave the game's picture flat, stand it up unchanged, or place a
-// named hand-authored voxel model from its own file.
+// A room is 10x8 metatiles, each 16x16 px, and one metatile is one world unit. All authored spatial
+// surfaces use the shared 1/16-cell voxel lattice. Its exact manual scene (world/room_scenes.h) may
+// leave the game's picture flat, stand it up unchanged, or place a named hand-authored voxel model
+// from its own file.
 //
 // Object volume comes from named .vox assets or explicit scene placements. Outdoor ground may also
 // receive the immutable map-wide CliffEmbedding profile derived before rooms are streamed; a room

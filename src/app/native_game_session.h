@@ -6,7 +6,7 @@
 
 #include "app/native_world_navigation.h"
 #include "game/native_simulation.h"
-#include "world/aom_world_geometry.h"
+#include "world/native_world_geometry.h"
 
 namespace ffa::app {
 
@@ -20,17 +20,18 @@ struct NativeSessionSnapshot {
 
 class NativeGameSession {
   public:
-    NativeGameSession(const world::AomWorldGeometry& world, game::NativePosition start);
+    NativeGameSession(const world::NativeWorldGeometry& world, game::NativePosition start);
 
     // Resolves an authored spawn against the highest floor no higher than max_y. Absence is a
     // rejected spawn, never a silent placement at zero.
-    static std::optional<NativeGameSession> spawn(const world::AomWorldGeometry& world, float x, float z, float max_y);
+    static std::optional<NativeGameSession> spawn(const world::NativeWorldGeometry& world, float x, float z,
+                                                  float max_y);
 
     void tick(const game::NativeActions& actions);
     std::optional<NativeSessionSnapshot> snapshot() const;
 
   private:
-    const world::AomWorldGeometry& world_;
+    const world::NativeWorldGeometry& world_;
     NativeWorldNavigation navigation_;
     game::NativeSimulation simulation_;
 };

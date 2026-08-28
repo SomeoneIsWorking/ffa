@@ -23,6 +23,8 @@ class NativePlayerPresentation {
     static bool create(std::span<const std::uint8_t> base_rom, NativePlayerPresentation& out, std::string& error);
 
     std::optional<world::SpriteBatch> build(const game::NativePlayerState& player, std::string& error);
+    std::optional<world::SpriteBatch> build(const game::NativePlayerState& player, const world::TerrainPoint& anchor,
+                                            std::string& error);
 
     std::span<const std::uint8_t> atlas() const { return atlas_; }
     std::uint64_t revision() const { return revision_; }

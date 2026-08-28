@@ -30,19 +30,20 @@ fs::path find_asset_root(const fs::path& exe) {
 
 } // namespace
 
-bool SceneAssets::load(std::span<const std::uint8_t> rom_image, const fs::path& exe, std::string& error) {
+bool SceneAssets::load(std::span<const std::uint8_t> rom_image, const fs::path& exe, std::string& error,
+                       bool load_inferred_geometry) {
     if (!rom.load(rom_image, error)) return false;
-    const fs::path asset_root = find_asset_root(exe);
+    asset_root = find_asset_root(exe);
     if (asset_root.empty()) {
         error = "cannot find data/diorama from the working directory or executable path";
         return false;
     }
-    if (!cliffs.build(rom, asset_root / "terrain/00.plateau-heights", error)) return false;
+    if (load_inferred_geometry && !cliffs.build(rom, asset_root / "terrain/00.plateau-heights", error)) return false;
     model_dir = asset_root / "voxels";
 
     const fs::path room_dir = asset_root / "rooms";
     std::string room_error;
-    if (!rooms.load(room_dir, room_error)) { lucent::error("render", "{}", room_error); }
+    if (!rooms.load(room_dir, asset_root / "terrain", room_error)) return false;
 
     std::string asset_err;
     if (!models.load(model_dir, required_model_names(), asset_err)) lucent::error("render", "{}", asset_err);

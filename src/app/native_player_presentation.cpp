@@ -95,6 +95,13 @@ bool NativePlayerPresentation::load_pose(game::NativeFacing facing, bool walking
 
 std::optional<world::SpriteBatch> NativePlayerPresentation::build(const game::NativePlayerState& player,
                                                                   std::string& error) {
+    return build(player, world::TerrainPoint{.x = player.position.x, .y = player.position.y, .z = player.position.z},
+                 error);
+}
+
+std::optional<world::SpriteBatch> NativePlayerPresentation::build(const game::NativePlayerState& player,
+                                                                  const world::TerrainPoint& anchor,
+                                                                  std::string& error) {
     const int pixel_x = static_cast<int>(std::lround(player.position.x * 16.0f));
     const int pixel_z = static_cast<int>(std::lround(player.position.z * 16.0f));
     const int sum     = pixel_x + pixel_z;
@@ -104,7 +111,7 @@ std::optional<world::SpriteBatch> NativePlayerPresentation::build(const game::Na
     }
     actor_.foot_x         = pixel_x;
     actor_.foot_y         = pixel_z;
-    actor_.world_position = world::TerrainPoint{.x = player.position.x, .y = player.position.y, .z = player.position.z};
+    actor_.world_position = anchor;
     return world::build_actor_sprite_batch(std::span<const world::ActorSprite>(&actor_, 1), true, nullptr);
 }
 

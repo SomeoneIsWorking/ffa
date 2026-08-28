@@ -1,10 +1,11 @@
 ---
 id: C108
 kind: claim
-status: holds
+status: falsified
 created: 2026-08-28
 tags: native-game,aom,streaming,input
 depends: src/app/native_world_window.cpp, src/app/player_input.cpp, src/app/native_world_probe_main.cpp, src/game/timing.h, tests/aom_world_geometry_tests.cpp, CMakeLists.txt
+falsified_on: 2026-08-28
 ---
 
 ## Claim
@@ -18,3 +19,9 @@ A finite real M0000 --play run started at (19.875,2,8.125) in room (1,1), applie
 ## What would falsify it
 
 A real-cache native run changes room without replacing the bounded mesh, advances at a cadence other than the shared DMG frame constant, fails the production boundary-crossing acceptance, or acquires a guest-runtime dependency
+
+## FALSIFIED 2026-08-28
+
+The standalone native target now intentionally streams checked-in authored terrain and no longer uses AoM geometry; the old AoM-cache proposition is retired by the native-world ownership change.
+
+> Anything that cited this claim as proof must be re-checked. Grep the repo for it.

@@ -16,40 +16,38 @@ python3 tools/info.py brief <words>
 
 The diagram below describes the currently verified embedded-FFA oracle path. Goal G001 adds a
 standalone product path beside it: `native_simulation` reproduces FFA game semantics,
-`aom_world_geometry` owns imported continuous geometry/collision, and `ffa_art_assets` owns FFA
-presentation. Neither source runtime may sit in that path. Until those owners exist and the default
-launcher reaches them, the diagram remains the literal implementation rather than a promise.
+`authored_world_geometry` owns the checked-in 3D terrain and climbs, and the native presentation
+package decodes FFA art from the user's ROM. Neither source runtime may sit in that path. Until the
+native session owns the rest of FFA's game rules, the default launcher remains the oracle product.
 
-The first native world path is now real: `tools/import_aom_world.py` clips every AoM room-state to
-its active 10×8 cell and writes the user's private `data/generated/aom/*.aomworld` cache;
-`world::AomWorldGeometry` validates and loads that exact room/triangle table. It owns bounded
-geometric queries but not gameplay policy. `app/native_world_navigation` combines AoM's evidenced
-floor/wall masks and step-height rule with `game/native_simulation`'s FFA tick; the one state owner is
-`app/native_game_session`. `world/aom_world_render_mesh` preserves the selected source triangles,
-and `app/native_player_presentation` decodes the FFA player directly from the user ROM. The
-`ffa-native-world` executable composes these without linking `ffa_game`, `ffa_gb`, or SameBoy. It
-writes deterministic visual probes or runs `app/native_world_window`: a standalone fixed-tick SDL
-loop that consumes the same `app/player_input` contract as the oracle and rebuilds its bounded 3x3
-AoM mesh only when the native player changes room. It is interactive but is not the default launcher
-because the native game still lacks combat, progression, events, saves, actors, and UI.
-`tools/compare_aom_world_cache.py` remains the source-to-cache oracle.
+The native world path is runtime-independent from AoM: `app/native_authored_world` loads only
+`data/diorama/terrain`, `rooms`, `voxels`, and the FFA ROM's room graphics. Its
+`world::AuthoredWorldGeometry` provides base floors, authored elevated supports, source-projected
+anchors, and authored climb corridors. `app/native_world_navigation` combines those queries with
+`game/native_simulation`'s FFA tick; the one state owner is `app/native_game_session`.
+`app/native_player_presentation` decodes the FFA player directly from the user ROM. The
+`ffa-native-world` executable composes these through a guest-independent asset library, writes
+deterministic visual probes, or runs `app/native_world_window`. The old `world::AomWorldGeometry`
+and `tools/import_aom_world.py` remain offline/reference diagnostics and are not runtime inputs to
+this product path.
+
+The development/runtime authority split is deliberate: FFA's ROM and decompilation guide native
+mechanics, combat, behaviours, and rules, while AoM's ROM and offline import tools guide the scale
+and staging of hand-authored levels. During gameplay, only the FFA ROM supplies presentation data;
+neither source runtime nor any AoM archive/cache is opened.
 
 ```
-  user AoM archive ─► import_aom_world.py ─► private *.aomworld cache
-                                                │
-               ┌────────────────────────────────┴──────────────────────────────┐
-               ▼                                                               ▼
-       floor/wall queries                                              exact visual triangles
-               │                                                               │
-               ▼                                                               ▼
-  NativeWorldNavigation ◄── NativeSimulation ◄── PlayerInput       AomWorldRenderMesh
-               │                    ▲                                      │
-               └──► NativeGameSession│                                     │
-                        │             └── keyboard/gamepad                  │
-                        ▼                                                    │
-               NativeWorldWindow ◄── NativePlayerPresentation ◄── user FFA ROM
-                        │                                                    │
-                        └──────────────────► Diorama ◄───────────────────────┘
+  checked-in terrain/rooms/voxels ─► NativeAuthoredWorld ◄── user FFA ROM
+                                      │          │                 │
+                            authored floors      │       room/player art
+                                      ▼          ▼                 ▼
+               NativeWorldNavigation ◄── NativeSimulation ◄── PlayerInput
+                                      │          ▲
+                                      └──► NativeGameSession
+                                                   │
+                                      NativeWorldWindow ─► Diorama
+
+  AoM archive ─► offline import/compare tools only (never a native runtime input)
 ```
 
 ```
@@ -111,13 +109,14 @@ Two things follow from this shape and are worth holding onto:
 | Change reusable outdoor terrain classification | `src/world/outdoor_terrain.{h,cpp}` — the shared metatile classes and the two explicitly identified source slope tiles |
 | Change connected overworld elevation | `src/world/cliff_embedding.{h,cpp}` — one map-wide horizontal-component graph and its source-footprint surface profiles; never infer it per room |
 | Import/query the remake's AoM world | `tools/import_aom_world.py` writes the private versioned cache; `src/world/aom_world_geometry.{h,cpp}` validates room spans and owns exact visual/collision queries; `tools/compare_aom_world_cache.py` proves the cache against the source archive |
-| Choose legal native movement over AoM collision | `src/app/native_world_navigation.{h,cpp}` — AoM mask/height-transition semantics adapting the FFA fixed tick; geometry itself never chooses game policy |
+| Choose legal native movement over authored collision | `src/app/native_world_navigation.{h,cpp}` — authored floor/climb queries and FFA fixed-tick movement policy; geometry itself never chooses input priority |
 | Own the native remake state | `src/app/native_game_session.{h,cpp}` — the current player/tick/map/room authority, independent of both source runtimes |
 | Poll physical player controls | `src/app/player_input.{h,cpp}` — one keyboard/gamepad mapping consumed by both the embedded oracle and standalone native state owner |
 | Schedule and present native play | `src/app/native_world_window.{h,cpp}`, `src/game/timing.h` — SDL events, the current one-tick-per-DMG-frame scheduler, camera, bounded room-change streaming, and window presentation; no source runtime dependency |
-| Convert exact AoM triangles for the GPU | `src/world/aom_world_render_mesh.{h,cpp}` — bounded room selection and flat-shaded vertex conversion; no terrain reconstruction or support boxes |
+| Own the native hand-authored world | `src/app/native_authored_world.{h,cpp}`, `src/world/authored_world_geometry.{h,cpp}` — checked-in terrain/scene loading, base floors, support/climb queries, FFA-ROM room-art assembly, and source-to-world player projection |
+| Convert exact AoM triangles for offline comparison | `src/world/aom_world_render_mesh.{h,cpp}` — bounded cache selection; never a native runtime input |
 | Decode the native FFA player | `src/app/native_player_presentation.{h,cpp}` — ROM metasprite/tile-order/2bpp decoding plus FFA coordinate-derived walk phase; no guest video or state inputs |
-| Run or probe the native world | `src/app/native_world_probe_main.cpp`, executable `ffa-native-world` — explicit cache/spawn/actions to a PNG or `--play` standalone window; diagnostic until native gameplay coverage permits replacing the default launcher |
+| Run or probe the native world | `src/app/native_world_probe_main.cpp`, executable `ffa-native-world` — FFA-ROM plus checked-in authored data to a PNG or `--play` standalone window; diagnostic until native gameplay coverage permits replacing the default launcher |
 | Change reusable room-pattern detection | `src/world/room_patterns.{h,cpp}` — composes named models from local tile neighborhoods and samples the immutable world embedding; exact room scenes override placements but not shared surfaces |
 | Sculpt an object by hand | a `.vox` in `data/diorama/voxels/` (MagicaVoxel, or `tools/vox/weave.py` from a text plan) — also hot-reloads |
 | How a placement keyword behaves | `src/world/metatile_shapes.cpp` (parser), `src/world/room_scene_geometry.cpp` (manual levels/planes), `src/world/diorama_mesh.cpp` (room assembly), `src/world/voxel_surface_mesh.cpp` (only exposed faces of authored voxels) |
@@ -291,9 +290,9 @@ The level-zero ground picture
 continues underneath an elevated layer, so the outside of a concave cap reveals lower terrain rather
 than the renderer's clear colour.
 
-Connected contour surfaces keep the coarse 1/4-cell voxel grid for CAP selection — support caps
+Connected contour surfaces keep the shared 1/16-cell voxel grid for cap selection — support caps
 select whole voxel-top faces by exact polygon coverage while preserving the
-authored projected area — but walls are not voxel steps: `terrain_wall_geometry` lays one vertical
+authored projected area. `terrain_wall_geometry` uses that same lattice for terrain surface
 quad per facade/closure edge directly on the authored polygon line, and the atlas patch splitter
 subdivides it at 8x8-tile boundaries. Diagonal contours therefore render as straight walls instead
 of axis-aligned staircases. Voxel size does not reduce texture resolution: authored facades map

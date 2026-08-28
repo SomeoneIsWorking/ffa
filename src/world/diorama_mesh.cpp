@@ -713,8 +713,8 @@ SpriteBatch build_actor_sprite_batch(std::span<const ActorSprite> actors, bool c
     std::vector<SpriteVertex> shadows;
 
     for (const ActorSprite& actor : actors) {
-        const float guest_x          = static_cast<float>(actor.foot_x) / 16.0f;
-        const float guest_z          = static_cast<float>(actor.foot_y) / 16.0f;
+        const float guest_x          = static_cast<float>(actor.foot_x) * kWorldVoxelSize;
+        const float guest_z          = static_cast<float>(actor.foot_y) * kWorldVoxelSize;
         const TerrainPoint projected = actor.world_position
                                            ? *actor.world_position
                                            : (terrain ? terrain->project_guest(guest_x, guest_z, actor.on_vine)

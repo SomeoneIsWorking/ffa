@@ -20,15 +20,18 @@ python3 tools/re_frontier.py next        # the RE step that is actually ready
 ## Hard rules
 
 **The native remake has one state authority.** `game/native_simulation` owns FFA-faithful gameplay
-state and fixed-step rules; `world/aom_world_geometry` owns imported layout/collision;
-`app/native_game_session` composes them with input, rendering, and saves. FFA and AoM executables
-are oracles only and never run in the shipping native session. Following Dusklight's composition
-pattern, the host entry point wires these peers and does not absorb their implementations.
+state and fixed-step rules; `world/authored_world_geometry` owns checked-in hand-authored terrain,
+floors, and climbs; `app/native_game_session` composes them with input, rendering, and saves. FFA
+and AoM executables are oracles only and never run in the shipping native session. The native
+world's FFA ROM dependency is presentation data (room/player art), never a source of 3D geometry.
+Following Dusklight's composition pattern, the host entry point wires these peers and does not absorb
+their implementations.
 
 **Host rendering follows Dusklight's ownership boundaries, adapted to SDL_GPU.** `app/window` owns
 OS window/event presentation, `render/camera_rig` turns game state into a pose,
 `render/camera_view` resolves that pose into one shared basis, `app/rom_room_scene` reconstructs a
-static room's art, `app/connected_world` owns the bounded map-space streaming set, and
+static room's FFA art, `app/native_authored_world` owns native terrain/scene assembly,
+`app/connected_world` owns the bounded map-space streaming set, and
 `render/lighting` owns the one light direction/projection, `render/shadow_map` owns its depth pass,
 and `render/diorama` composes GPU resources and passes. Keep these as peers; do not move camera
 policy, world assembly, lighting policy, or UI state into the GPU renderer or the host entry point.

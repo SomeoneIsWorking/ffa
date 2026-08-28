@@ -221,6 +221,12 @@ const AomWorldRoom* AomWorldGeometry::room_at(float world_x, float world_z) cons
     return found == rooms_.end() ? nullptr : &*found;
 }
 
+std::optional<NativeWorldRoom> AomWorldGeometry::room_coordinates_at(float world_x, float world_z) const {
+    const AomWorldRoom* room = room_at(world_x, world_z);
+    if (room == nullptr) return std::nullopt;
+    return NativeWorldRoom{room->x, room->y};
+}
+
 std::span<const AomVisualTriangle> AomWorldGeometry::visual_triangles(const AomWorldRoom& room) const {
     if (room.visual_first > visual_triangles_.size() ||
         room.visual_count > visual_triangles_.size() - room.visual_first) {

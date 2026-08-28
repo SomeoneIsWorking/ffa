@@ -7,12 +7,14 @@ created: 2026-08-28
 
 ## Instrument
 
-build-clang/ffa-native-world — deterministic and interactive guest-independent native session/world renderer
+`build-clang/ffa-native-world` — deterministic and interactive guest-independent native session/world renderer
 
 ## Validated by
 
-Positive real-data runs loaded M0000, rendered 1 room/1,175 triangles and 9 rooms/5,597 triangles with the ROM-decoded FFA player. The other answer was demonstrated by a rejected low max-y spawn, changed and blocked scripted poses, and an interior crossing: the six-frame `--play` run moved `(19.875,2,8.125)` room `(1,1)` to `(20.125,2,8.125)` room `(2,1)`, emitting 9-room streams with 4,209 then 3,493 exact triangles. Unit tests mutate pose pixels and supply blocking/nonblocking synthetic collision; the real-cache acceptance scan finds a traversable interior boundary through production `NativeGameSession`. Structural blind spot: keyboard state itself is not injected in automation, and no synchronized AoM route trace yet establishes collision parity beyond the evidenced primitives.
+Positive real-data runs with the supported base FFA ROM and `FFA_DX_IPS=/definitely/missing` loaded map `$00`, read the checked-in terrain, room scenes, models, and `native-start.txt`, streamed 9 authored room chunks, and wrote a valid Vulkan PNG. The same run proves the optional DX patch is not required and disables inferred cliff geometry. `authored_world_geometry_tests` supplies the other answer through base/support floor selection, climb projection, map bounds, and native movement at the shared `NativeWorldGeometry` interface. The `ffa-native-world` link has no `ffa_gb`, SameBoy, or StateView symbols. Structural blind spot: the current authored slice has no solid-prop collision and automated verification does not inject live keyboard state.
 
 ## Known failure modes
 
-(none recorded yet)
+The native slice currently supports authored floors and climb corridors; solid prop collision,
+combat, actors, progression, and saves are not yet implemented. AoM archive/cache data is an
+offline diagnostic input only and must not be added to this runtime instrument.

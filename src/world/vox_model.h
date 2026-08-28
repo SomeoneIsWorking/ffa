@@ -30,11 +30,9 @@
 #include <string>
 #include <vector>
 
-namespace ffa::world {
+#include "world/voxel_scale.h"
 
-// How many voxels tall/wide one world cell is. The same 16 the game's own tiles use, on purpose:
-// authored geometry lines up exactly with the source artwork's pixel grid.
-inline constexpr int kVoxelsPerCell = 16;
+namespace ffa::world {
 
 struct VoxModel {
     struct Voxel {
