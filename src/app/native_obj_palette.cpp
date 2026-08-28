@@ -7,6 +7,7 @@
 #include <string_view>
 #include <utility>
 
+#include "core/dmg_palette.h"
 #include "core/gbc_colour.h"
 #include "gb/machine.h"
 
@@ -97,16 +98,6 @@ bool copy_palette(std::span<const std::uint8_t> image, std::uint16_t source, std
     }
     std::copy(bytes.begin(), bytes.end(), palette.begin() + static_cast<std::ptrdiff_t>(destination));
     return true;
-}
-
-void convert_dmg(std::uint8_t mapping, std::span<float, 12> output) {
-    for (int colour = 0; colour < 4; ++colour) {
-        const int shade                                  = (mapping >> (colour * 2)) & 3;
-        const float value                                = 1.0f - static_cast<float>(shade) * 0.30f;
-        output[static_cast<std::size_t>(colour) * 3 + 0] = value * 0.94f;
-        output[static_cast<std::size_t>(colour) * 3 + 1] = value;
-        output[static_cast<std::size_t>(colour) * 3 + 2] = value * 0.86f;
-    }
 }
 
 void convert_dx(const std::array<std::uint8_t, 64>& bytes, std::array<float, 96>& output) {
@@ -239,8 +230,9 @@ bool build_native_obj_palette(std::span<const std::uint8_t> executed_image, std:
     if (!dx_colours) {
         if (!require_wram(wram, kDmgObp1Offset, error)) return false;
         for (std::size_t slot = 0; slot < 8; ++slot) {
-            const std::uint8_t mapping = wram[(slot & 1) == 0 ? kDmgObp0Offset : kDmgObp1Offset];
-            convert_dmg(mapping, std::span<float, 12>(built.rgb.data() + slot * 12, 12));
+            const std::uint8_t mapping          = wram[(slot & 1) == 0 ? kDmgObp0Offset : kDmgObp1Offset];
+            const std::array<float, 12> colours = core::dmg_palette_rgb(mapping);
+            std::copy(colours.begin(), colours.end(), built.rgb.begin() + static_cast<std::ptrdiff_t>(slot * 12));
         }
         built.provenance             = NativeObjPaletteProvenance::kDmgWramMirrors;
         built.covered_palette_mask   = 0xFF;

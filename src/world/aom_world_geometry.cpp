@@ -99,6 +99,33 @@ float height_at_xz(const AomCollisionTriangle& triangle, float x, float z) {
     return wa * a.y + wb * b.y + (1.0f - wa - wb) * c.y;
 }
 
+bool segment_hit(float ax, float az, float bx, float bz, float cx, float cz, float dx, float dz) {
+    const auto cross         = [](float ux, float uz, float vx, float vz) { return ux * vz - uz * vx; };
+    const float r1           = cross(bx - ax, bz - az, cx - ax, cz - az);
+    const float r2           = cross(bx - ax, bz - az, dx - ax, dz - az);
+    const float r3           = cross(dx - cx, dz - cz, ax - cx, az - cz);
+    const float r4           = cross(dx - cx, dz - cz, bx - cx, bz - cz);
+    constexpr float kEpsilon = 1.0e-6f;
+    if (std::abs(r1) <= kEpsilon && std::abs(r2) <= kEpsilon && std::abs(r3) <= kEpsilon && std::abs(r4) <= kEpsilon) {
+        return false; // motion along a wall is not a crossing
+    }
+    const auto straddles = [](float left, float right) {
+        return std::abs(left) <= kEpsilon || std::abs(right) <= kEpsilon || ((left > 0.0f) != (right > 0.0f));
+    };
+    return straddles(r1, r2) && straddles(r3, r4);
+}
+
+bool steep_surface(const AomCollisionTriangle& triangle) {
+    const AomWorldPoint u{triangle.points[1].x - triangle.points[0].x, triangle.points[1].y - triangle.points[0].y,
+                          triangle.points[1].z - triangle.points[0].z};
+    const AomWorldPoint v{triangle.points[2].x - triangle.points[0].x, triangle.points[2].y - triangle.points[0].y,
+                          triangle.points[2].z - triangle.points[0].z};
+    const float nx = u.y * v.z - u.z * v.y;
+    const float ny = u.z * v.x - u.x * v.z;
+    const float nz = u.x * v.y - u.y * v.x;
+    return std::abs(ny) < std::hypot(nx, nz);
+}
+
 } // namespace
 
 AomWorldGeometry AomWorldGeometry::load(const std::filesystem::path& path) {
@@ -215,7 +242,7 @@ std::vector<float> AomWorldGeometry::floor_candidates(float world_x, float world
     if (room == nullptr) return {};
     std::vector<float> result;
     for (const AomCollisionTriangle& triangle : collision_triangles(*room)) {
-        if ((triangle.mask & 0x7U) == 0U) continue;
+        if ((triangle.mask & kFloorMask) == 0U) continue;
         const float denominator =
             cross_xz(triangle.points[0], triangle.points[1], triangle.points[2].x, triangle.points[2].z);
         if (std::abs(denominator) <= 1.0e-7f || !contains_xz(triangle, world_x, world_z)) continue;
@@ -227,6 +254,63 @@ std::vector<float> AomWorldGeometry::floor_candidates(float world_x, float world
                              [](float left, float right) { return std::abs(left - right) <= kDuplicateEpsilon; }),
                  result.end());
     return result;
+}
+
+std::optional<float> AomWorldGeometry::floor_below(float world_x, float world_z, float max_y,
+                                                   std::uint32_t mask) const {
+    if (!std::isfinite(max_y)) return std::nullopt;
+    const AomWorldRoom* room = room_at(world_x, world_z);
+    if (room == nullptr) return std::nullopt;
+    std::optional<float> best;
+    for (const AomCollisionTriangle& triangle : collision_triangles(*room)) {
+        if ((triangle.mask & mask) == 0U) continue;
+        const float denominator =
+            cross_xz(triangle.points[0], triangle.points[1], triangle.points[2].x, triangle.points[2].z);
+        if (std::abs(denominator) <= 1.0e-7f || !contains_xz(triangle, world_x, world_z)) continue;
+        const float candidate = height_at_xz(triangle, world_x, world_z);
+        if (candidate <= max_y && (!best || candidate > *best)) best = candidate;
+    }
+    return best;
+}
+
+bool AomWorldGeometry::blocked_xz(float x0, float z0, float x1, float z1, float y, float height,
+                                  std::uint32_t mask) const {
+    if (!std::isfinite(x0) || !std::isfinite(z0) || !std::isfinite(x1) || !std::isfinite(z1) || !std::isfinite(y) ||
+        !std::isfinite(height) || height < 0.0f) {
+        return true;
+    }
+    const float low_x  = std::min(x0, x1);
+    const float high_x = std::max(x0, x1);
+    const float low_z  = std::min(z0, z1);
+    const float high_z = std::max(z0, z1);
+    if (high_x < 0.0f || high_z < 0.0f || low_x >= width_ * kRoomWidth || low_z >= height_ * kRoomDepth) {
+        return false;
+    }
+    const std::uint32_t first_x = static_cast<std::uint32_t>(std::max(0.0f, low_x) / kRoomWidth);
+    const std::uint32_t last_x  = std::min(width_ - 1, static_cast<std::uint32_t>(high_x / kRoomWidth));
+    const std::uint32_t first_y = static_cast<std::uint32_t>(std::max(0.0f, low_z) / kRoomDepth);
+    const std::uint32_t last_y  = std::min(height_ - 1, static_cast<std::uint32_t>(high_z / kRoomDepth));
+    for (std::uint32_t room_y = first_y; room_y <= last_y; ++room_y) {
+        for (std::uint32_t room_x = first_x; room_x <= last_x; ++room_x) {
+            const auto found = std::ranges::find_if(
+                rooms_, [=, this](const AomWorldRoom& room) { return room.x == room_x && room.y == room_y; });
+            if (found == rooms_.end()) continue;
+            for (const AomCollisionTriangle& triangle : collision_triangles(*found)) {
+                if ((triangle.mask & mask) == 0U || !steep_surface(triangle)) continue;
+                const float triangle_low_y =
+                    std::min({triangle.points[0].y, triangle.points[1].y, triangle.points[2].y});
+                const float triangle_high_y =
+                    std::max({triangle.points[0].y, triangle.points[1].y, triangle.points[2].y});
+                if (triangle_high_y < y || triangle_low_y > y + height) continue;
+                for (std::size_t edge = 0; edge < triangle.points.size(); ++edge) {
+                    const AomWorldPoint& a = triangle.points[edge];
+                    const AomWorldPoint& b = triangle.points[(edge + 1) % triangle.points.size()];
+                    if (segment_hit(x0, z0, x1, z1, a.x, a.z, b.x, b.z)) return true;
+                }
+            }
+        }
+    }
+    return false;
 }
 
 } // namespace ffa::world

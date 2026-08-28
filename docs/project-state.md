@@ -16,12 +16,12 @@ codemap describes ownership, and the RE frontier describes evidence order; none 
 | S009 | Verify first-party structure, formatting, lint, build, tests, and instruments | verified | — | — |
 | S010 | Run a native simulation faithful to FFA's game feel and rules | partial | S001, S002 | G001 |
 | S011 | Import and query the complete corresponding AoM world geometry and collision | partial | — | G001 |
-| S012 | Present the native remake with FFA-derived art and UI | missing | S010, S011, S003 | G001 |
+| S012 | Present the native remake with FFA-derived art and UI | partial | S010, S011, S003 | G001 |
 
 ## Current focus
 
-S010 — extend the native FFA-faithful simulation onto the now-queryable AoM collision world. The
-former guest-state-to-inferred-terrain path remains evidence, not the target runtime boundary.
+S010 — turn the deterministic native world probe into the first interactive, streamed play slice.
+The former guest-state-to-inferred-terrain path remains evidence, not the target runtime boundary.
 
 ## Capability details
 
@@ -112,23 +112,28 @@ synthesis as an unimplemented step.
 
 Evidence: `scripts/verify.py` runs clang-format, the structure ratchet, Python instrument selftests,
 a Clang/Ninja build, CTest, the application selftest, and clang-tidy. The most recent complete gate
-passed on 2026-08-28 after adding the standalone simulation and exact AoM world cache: format and
-structure checks, every Python instrument selftest, 33/33 CTest cases including native simulation,
-cache loading, correspondence/height, and continuous actor projection, 16/16 application selftests,
-and all configured first-party translation units under clang-tidy. The private real-data cache was
-also loaded independently as 16×17 rooms, 146,346 visual triangles, and 75,143 collision triangles.
+passed on 2026-08-28 after adding the native AoM traversal/session and FFA player presentation:
+format and structure checks, every Python instrument selftest, 36/36 CTest cases including native
+simulation, player ROM decoding, cache collision/render conversion, and provisioning environment
+coverage, 16/16 application selftests, and all configured first-party translation units under
+clang-tidy. The private real-data cache was also loaded independently as 16×17 rooms, 146,346 visual
+triangles, and 75,143 collision triangles.
 
 ### S010 — Run a native simulation faithful to FFA's game feel and rules
 
 Evidence: `game/native_simulation` is independent of `ffa_gb` and owns native player position,
 facing, walking state, and tick count. Claim C105 records a live oracle trace and byte-identical
 branch evidence for the exact one-pixel-per-tick movement cadence and right/left/up/down priority.
-The focused production-interface test covers successful, blocked, idle, simultaneous-direction,
-and changing-floor steps.
+`app/native_world_navigation` applies those ticks to the imported AoM collision mesh using the
+source game's floor/wall masks and 30-unit step-height rule; `app/native_game_session` is the one
+state owner. The focused production-interface tests cover successful, blocked, idle,
+simultaneous-direction, changing-floor, and imported-wall steps. A real-cache run requested 64
+right ticks from (77,5,41) and stopped at X=78.9375 against the authored X=79 wall.
 
-Gap: the current shipping loop still advances the embedded FFA guest. Native actors, attacks,
-damage, items, progression, room events, and saves do not exist, and the movement owner is not yet
-wired to real AoM geometry or input. Issue 89 records why live guest state is not used as a bridge.
+Gap: the current shipping loop still advances the embedded FFA guest. The native path has
+deterministic scripted input but no interactive input/window scheduler. Attacks, damage, items,
+progression, room events, and saves do not exist. Issue 89 records why live guest state is not used
+as a bridge.
 
 ### S011 — Import and query the complete corresponding AoM world geometry and collision
 
@@ -140,15 +145,24 @@ matched 272/272 cells in its 16×17 grid, producing 146,346 visual and 75,143 co
 Claim C106 and trusted instrument I030 record zero geometry values beyond 1e-5, maximum float32
 residual 7.48599e-06, and a shared-view source/cache render with 126 differing RGB bytes at 960×720.
 `world::AomWorldGeometry` independently rejects corrupt/incomplete caches and loaded the same real
-denominators; its query returns all floor-mask heights under an X/Z point without deciding gameplay.
+denominators. It now exposes the AoM-evidenced highest-floor-below query and steep wall-segment
+intersection over the bounded room grid. `world/aom_world_render_mesh` preserves imported triangle
+positions exactly while converting a selected room neighborhood to the existing GPU vertex
+contract; the native probe rendered nine real rooms and 5,597 exact triangles.
 
-Gap: the native session does not yet stream the visual mesh or use collision candidates. Exact AoM
-wall-mask and traversal semantics still need evidence before the FFA simulation can choose legal
-steps without a guessed height threshold. Archive decompression currently uses the evidenced AoM
-tooling checkout; fresh-clone provisioning must absorb that decoder without making another checkout
-a player prerequisite. Only M0000 has a real-data cache validation so far.
+Gap: renderer selection is rebuilt around a scripted center rather than streamed by an interactive
+session. Archive decompression currently uses the evidenced AoM tooling checkout; fresh-clone
+provisioning must absorb that decoder without making another checkout a player prerequisite. Only
+M0000 has a real-data cache validation so far, and route-authored descending goals are not imported.
 
 ### S012 — Present the native remake with FFA-derived art and UI
 
-Missing capability: the current HD-2D renderer reconstructs art and actors from live guest state.
-The native simulation has no independent FFA art package, actor presentation state, or UI input.
+Evidence: `app/native_player_presentation` reads the standing/walking tile-order and metasprite
+tables plus 2bpp player graphics directly from the hash-validated base ROM. It reproduces FFA's
+coordinate-derived walk phase, anchors one semantic billboard at the native 3D position, and reads
+no guest state, VRAM, OAM, or framebuffer. The native Vulkan probe renders that real FFA sprite over
+the exact AoM visual mesh.
+
+Gap: the current palette is the base game's four-shade LCD presentation rather than the complete DX
+semantic palette path. Terrain still uses a diagnostic normal-based clay palette. Other actors,
+effects, terrain materials, dialogue, menus, HUD, and input presentation are missing.

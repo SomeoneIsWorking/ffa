@@ -17,44 +17,43 @@
 #include <string>
 #include <vector>
 
+#include "game/facing.h"
+
 namespace ffa::gb {
 class Machine;
 class SymbolTable;
-}  // namespace ffa::gb
+} // namespace ffa::gb
 
 namespace ffa::game {
 
 // wObjectRuntimeData holds 20 slots of 16 bytes ($c200..$c33f). Unused slots are parked at (248,0)
 // with their facing byte still set, so "in use" and "on screen" are different questions.
-inline constexpr int kEntitySlots = 20;
+inline constexpr int kEntitySlots  = 20;
 inline constexpr int kEntityStride = 16;
 // The player lives in slot 4, not slot 0. This is from the ROM, not induction: createPlayerObject
 // (bank01:5090) does `ld C, $04` before destroyObject and then creates the object with collision
 // byte $c9 and playerMetaspriteTable. Observation agrees — replaying a recorded session, slot 4 is
 // the only slot whose X/Y tracks the d-pad, and it carries collision $c9.
-inline constexpr int kPlayerSlot = 4;
+inline constexpr int kPlayerSlot                   = 4;
 inline constexpr std::uint8_t kPlayerCollisionByte = 0xC9;
 
 // wRoomTiles is 80 bytes: a room is 10x8 metatiles, and a metatile is 16x16 pixels, so a room is
 // exactly one 160x128 screen of world.
-inline constexpr int kRoomW = 10;
-inline constexpr int kRoomH = 8;
+inline constexpr int kRoomW      = 10;
+inline constexpr int kRoomH      = 8;
 inline constexpr int kMetatilePx = 16;
-
-// Facing bits from entity offset 0. Not an enum: the game can have more than one set.
-enum Facing : std::uint8_t { kEast = 1, kWest = 2, kNorth = 4, kSouth = 8 };
 
 // A room is one screen, so an entity outside these bounds is parked, not merely off-camera.
 inline constexpr int kScreenW = 160;
 inline constexpr int kScreenH = 144;
 
 struct Entity {
-    int slot = 0;
-    std::uint8_t raw_facing = 0xFF;  // $ff means the slot is unused
-    std::uint8_t speed = 0;
-    std::uint8_t collision = 0;      // bit0 blocked by walls, bit2 walks on water, bit7 blocks player
-    std::uint8_t y = 0;
-    std::uint8_t x = 0;
+    int slot                 = 0;
+    std::uint8_t raw_facing  = 0xFF; // $ff means the slot is unused
+    std::uint8_t speed       = 0;
+    std::uint8_t collision   = 0; // bit0 blocked by walls, bit2 walks on water, bit7 blocks player
+    std::uint8_t y           = 0;
+    std::uint8_t x           = 0;
     std::uint16_t metasprite = 0;
 
     bool active() const { return raw_facing != 0xFF; }
@@ -69,14 +68,14 @@ struct Entity {
 
 struct Room {
     std::uint8_t map = 0;
-    std::uint8_t x = 0, y = 0;              // room coordinates within the map
-    std::uint8_t door_states = 0;           // bit0 E, bit1 W, bit2 N, bit3 S; set = open
+    std::uint8_t x = 0, y = 0;         // room coordinates within the map
+    std::uint8_t door_states      = 0; // bit0 E, bit1 W, bit2 N, bit3 S; set = open
     std::uint8_t scroll_direction = 0;
     // wMapEncodingType: 0 = RLE, else template. Read LIVE rather than inferred from the
     // map table, because issue #36 is a case where the static byte did not predict the
     // branch the game took and cost a wrong implementation.
     std::uint8_t encoding_type = 0;
-    std::array<std::uint8_t, kRoomW * kRoomH> tiles{};  // metatile indices
+    std::array<std::uint8_t, kRoomW * kRoomH> tiles{}; // metatile indices
 
     std::uint8_t tile_at(int tx, int ty) const {
         if (tx < 0 || ty < 0 || tx >= kRoomW || ty >= kRoomH) return 0;
@@ -90,9 +89,9 @@ struct PlayerStats {
 };
 
 struct Snapshot {
-    std::uint8_t main_state = 0;
+    std::uint8_t main_state       = 0;
     std::uint8_t main_state_flags = 0;
-    std::uint8_t joypad = 0;  // wJoypadInput: the buttons the GAME believes are held
+    std::uint8_t joypad           = 0; // wJoypadInput: the buttons the GAME believes are held
     Room room;
     PlayerStats player;
     std::array<Entity, kEntitySlots> entities{};
@@ -107,13 +106,11 @@ struct Snapshot {
     // Cheap corroboration that slot 4 really is the player in this build: the ROM creates it with
     // collision byte $c9. False means the entity layout has moved and nothing downstream should be
     // trusted.
-    bool player_slot_looks_right() const {
-        return entities[kPlayerSlot].collision == kPlayerCollisionByte;
-    }
+    bool player_slot_looks_right() const { return entities[kPlayerSlot].collision == kPlayerCollisionByte; }
 };
 
 class StateView {
- public:
+  public:
     // Resolves every address up front. Returns false and names the missing symbols; the caller must
     // treat that as fatal rather than sampling a view that silently reads address 0.
     bool bind(const gb::SymbolTable& symbols, std::string& error);
@@ -132,9 +129,9 @@ class StateView {
     };
     const Bindings& bindings() const { return b_; }
 
- private:
+  private:
     Bindings b_;
     bool bound_ = false;
 };
 
-}  // namespace ffa::game
+} // namespace ffa::game

@@ -192,6 +192,9 @@ struct ActorSprite {
     bool player             = false;
     bool hide               = false;
     bool on_vine            = false;
+    // Native sessions already live in continuous world coordinates and do not need the guest
+    // room-pixel projection adapter. When present this is the authoritative feet position.
+    std::optional<TerrainPoint> world_position;
 };
 
 struct SpriteBatch {

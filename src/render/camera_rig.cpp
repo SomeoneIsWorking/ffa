@@ -3,7 +3,7 @@
 #include <algorithm>
 #include <cmath>
 
-#include "game/state.h"
+#include "game/facing.h"
 #include "lucent/log.h"
 #include "world/diorama_mesh.h"
 

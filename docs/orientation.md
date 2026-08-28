@@ -20,12 +20,29 @@ standalone product path beside it: `native_simulation` reproduces FFA game seman
 presentation. Neither source runtime may sit in that path. Until those owners exist and the default
 launcher reaches them, the diagram remains the literal implementation rather than a promise.
 
-The first native world seam is now real: `tools/import_aom_world.py` clips every AoM room-state to
+The first native world path is now real: `tools/import_aom_world.py` clips every AoM room-state to
 its active 10×8 cell and writes the user's private `data/generated/aom/*.aomworld` cache;
-`world::AomWorldGeometry` validates and loads that exact room/triangle table. It returns every
-floor-mask height under X/Z instead of choosing where the player may walk. That choice is FFA game
-policy and must stay in `game/native_simulation`; visual streaming belongs to the future native
-session/renderer composition. `tools/compare_aom_world_cache.py` is the source-to-cache oracle.
+`world::AomWorldGeometry` validates and loads that exact room/triangle table. It owns bounded
+geometric queries but not gameplay policy. `app/native_world_navigation` combines AoM's evidenced
+floor/wall masks and step-height rule with `game/native_simulation`'s FFA tick; the one state owner is
+`app/native_game_session`. `world/aom_world_render_mesh` preserves the selected source triangles,
+and `app/native_player_presentation` decodes the FFA player directly from the user ROM. The
+`ffa-native-world` executable composes these without linking `ffa_game`, `ffa_gb`, or SameBoy and
+writes deterministic visual probes. It is not interactive yet and is not the default launcher.
+`tools/compare_aom_world_cache.py` remains the source-to-cache oracle.
+
+```
+  user AoM archive ─► import_aom_world.py ─► private *.aomworld cache
+                                                │
+                                                ├──► exact visual triangles ─► AomWorldRenderMesh ─┐
+                                                └──► floor/wall queries ─► NativeWorldNavigation   │
+                                                                                 ▲                 │
+  user FFA ROM ─► NativePlayerPresentation ─► FFA sprite                 NativeSimulation          │
+                                                │                                │                 │
+                                                └────────► NativeGameSession ◄───┘                 │
+                                                                     │                             │
+                                                                     └────────► Diorama ◄──────────┘
+```
 
 ```
   real ROM ──► SameBoy Core ──────────────────────────► reference picture (160x144 RGBA)
@@ -86,6 +103,11 @@ Two things follow from this shape and are worth holding onto:
 | Change reusable outdoor terrain classification | `src/world/outdoor_terrain.{h,cpp}` — the shared metatile classes and the two explicitly identified source slope tiles |
 | Change connected overworld elevation | `src/world/cliff_embedding.{h,cpp}` — one map-wide horizontal-component graph and its source-footprint surface profiles; never infer it per room |
 | Import/query the remake's AoM world | `tools/import_aom_world.py` writes the private versioned cache; `src/world/aom_world_geometry.{h,cpp}` validates room spans and owns exact visual/collision queries; `tools/compare_aom_world_cache.py` proves the cache against the source archive |
+| Choose legal native movement over AoM collision | `src/app/native_world_navigation.{h,cpp}` — AoM mask/height-transition semantics adapting the FFA fixed tick; geometry itself never chooses game policy |
+| Own the native remake state | `src/app/native_game_session.{h,cpp}` — the current player/tick/map/room authority, independent of both source runtimes |
+| Convert exact AoM triangles for the GPU | `src/world/aom_world_render_mesh.{h,cpp}` — bounded room selection and flat-shaded vertex conversion; no terrain reconstruction or support boxes |
+| Decode the native FFA player | `src/app/native_player_presentation.{h,cpp}` — ROM metasprite/tile-order/2bpp decoding plus FFA coordinate-derived walk phase; no guest video or state inputs |
+| Render a deterministic native-world probe | `src/app/native_world_probe_main.cpp`, executable `ffa-native-world` — explicit cache/spawn/actions to a PNG; diagnostic until interactive scheduling and streaming land |
 | Change reusable room-pattern detection | `src/world/room_patterns.{h,cpp}` — composes named models from local tile neighborhoods and samples the immutable world embedding; exact room scenes override placements but not shared surfaces |
 | Sculpt an object by hand | a `.vox` in `data/diorama/voxels/` (MagicaVoxel, or `tools/vox/weave.py` from a text plan) — also hot-reloads |
 | How a placement keyword behaves | `src/world/metatile_shapes.cpp` (parser), `src/world/room_scene_geometry.cpp` (manual levels/planes), `src/world/diorama_mesh.cpp` (room assembly), `src/world/voxel_surface_mesh.cpp` (only exposed faces of authored voxels) |

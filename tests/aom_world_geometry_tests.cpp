@@ -9,6 +9,11 @@
 #include <string_view>
 #include <vector>
 
+#include "app/native_game_session.h"
+#include "app/native_world_navigation.h"
+#include "game/native_simulation.h"
+#include "world/aom_world_render_mesh.h"
+
 namespace {
 
 int checks   = 0;
@@ -45,7 +50,7 @@ std::vector<std::uint8_t> cache_bytes() {
     append_integer<std::uint32_t>(data, 1); // height
     append_integer<std::uint32_t>(data, 1); // rooms
     append_integer<std::uint32_t>(data, 1); // visual triangles
-    append_integer<std::uint32_t>(data, 2); // collision triangles
+    append_integer<std::uint32_t>(data, 5); // collision triangles
     for (std::uint8_t value = 0; value < 32; ++value) data.push_back(value);
     append_integer<std::uint16_t>(data, 0); // room x
     append_integer<std::uint16_t>(data, 0); // room y
@@ -54,18 +59,30 @@ std::vector<std::uint8_t> cache_bytes() {
     append_integer<std::uint32_t>(data, 0); // visual first
     append_integer<std::uint32_t>(data, 1); // visual count
     append_integer<std::uint32_t>(data, 0); // collision first
-    append_integer<std::uint32_t>(data, 2); // collision count
+    append_integer<std::uint32_t>(data, 5); // collision count
     append_point(data, 0.0f, 0.0f, 0.0f);
     append_point(data, 1.0f, 0.0f, 0.0f);
     append_point(data, 0.0f, 0.0f, 1.0f);
     append_point(data, 0.0f, 2.0f, 0.0f);
-    append_point(data, 1.0f, 3.0f, 0.0f);
+    append_point(data, 1.0f, 2.0f, 0.0f);
     append_point(data, 0.0f, 2.0f, 1.0f);
     append_integer<std::uint32_t>(data, 7);
+    append_point(data, 0.0f, 5.0f, 0.0f);
+    append_point(data, 1.0f, 5.0f, 0.0f);
+    append_point(data, 0.0f, 5.0f, 1.0f);
+    append_integer<std::uint32_t>(data, 1);
     append_point(data, 0.0f, 9.0f, 0.0f);
     append_point(data, 1.0f, 9.0f, 0.0f);
     append_point(data, 0.0f, 9.0f, 1.0f);
     append_integer<std::uint32_t>(data, 8); // not a floor mask
+    append_point(data, 0.5f, 1.0f, 0.0f);
+    append_point(data, 0.5f, 3.0f, 0.0f);
+    append_point(data, 0.5f, 3.0f, 1.0f);
+    append_integer<std::uint32_t>(data, 2); // mixed class, vertical wall
+    append_point(data, 0.5f, 1.0f, 0.0f);
+    append_point(data, 0.5f, 3.0f, 1.0f);
+    append_point(data, 0.5f, 1.0f, 1.0f);
+    append_integer<std::uint32_t>(data, 2);
     return data;
 }
 
@@ -91,13 +108,41 @@ int main(int argc, char** argv) {
 
     const ffa::world::AomWorldGeometry world = ffa::world::AomWorldGeometry::load(valid_path);
     check(world.width() == 1 && world.height() == 1, "loads the declared complete room grid");
-    check(world.rooms().size() == 1 && world.visual_triangles().size() == 1 && world.collision_triangles().size() == 2,
+    check(world.rooms().size() == 1 && world.visual_triangles().size() == 1 && world.collision_triangles().size() == 5,
           "preserves exact room and triangle denominators");
     check(world.source_sha256()[31] == 31, "preserves the source archive identity");
     check(world.room_at(0.5f, 0.5f) != nullptr && world.room_at(10.0f, 0.5f) == nullptr,
           "maps X/Z positions to bounded room ownership");
     const std::vector<float> floors = world.floor_candidates(0.25f, 0.25f);
-    check(floors.size() == 1 && floors[0] == 2.25f, "interpolates the floor triangle and ignores non-floor masks");
+    check(floors.size() == 2 && floors[0] == 2.0f && floors[1] == 5.0f,
+          "returns stacked floor triangles and ignores non-floor masks");
+    check(world.floor_below(0.25f, 0.25f, 3.0f) == 2.0f && world.floor_below(0.25f, 0.25f, 6.0f) == 5.0f,
+          "selects the highest stacked floor at or below the query height");
+    check(world.blocked_xz(0.25f, 0.25f, 0.75f, 0.25f, 2.0f, 1.0f) &&
+              !world.blocked_xz(0.25f, 0.25f, 0.25f, 0.75f, 2.0f, 1.0f),
+          "mixed-class vertical geometry blocks crossing while its floor does not");
+
+    ffa::app::NativeWorldNavigation navigation(world);
+    ffa::game::NativeSimulation simulation({.x = 0.25f, .y = 2.0f, .z = 0.25f});
+    for (int tick = 0; tick < 4; ++tick) simulation.tick({.right = true}, navigation);
+    check(simulation.player().position.x == 0.4375f && !simulation.player().walking,
+          "native fixed-step movement stops at the imported wall without entering it");
+
+    std::optional<ffa::app::NativeGameSession> session = ffa::app::NativeGameSession::spawn(world, 0.25f, 0.25f, 3.0f);
+    check(session.has_value() && session->snapshot()->player.position.y == 2.0f,
+          "native session rejects arbitrary zero height and grounds an authored spawn");
+    session->tick({.down = true});
+    const std::optional<ffa::app::NativeSessionSnapshot> snapshot = session->snapshot();
+    check(snapshot && snapshot->tick == 1 && snapshot->map == 0 && snapshot->room_x == 0 && snapshot->room_y == 0,
+          "native session advances one authoritative tick and reports map-space room ownership");
+
+    const ffa::world::AomSurfacePalette palette{.floor = {0.6f, 0.7f, 0.4f}, .wall = {0.2f, 0.3f, 0.1f}};
+    const ffa::world::AomWorldRenderMesh render_mesh = ffa::world::build_aom_world_render_mesh(world, 0, 0, 0, palette);
+    check(render_mesh.rooms == 1 && render_mesh.source_triangles == 1 && render_mesh.mesh.model_vertices.size() == 3,
+          "native render conversion retains the selected room and source triangle denominator");
+    check(render_mesh.mesh.model_vertices[0].x == world.visual_triangles()[0].points[0].x &&
+              render_mesh.mesh.model_vertices[0].z == world.visual_triangles()[0].points[0].z,
+          "native render conversion preserves exact imported plan geometry");
 
     bool rejected = false;
     try {

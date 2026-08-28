@@ -4,6 +4,7 @@
 #include <array>
 #include <cstdint>
 #include <filesystem>
+#include <optional>
 #include <span>
 #include <vector>
 
@@ -37,8 +38,10 @@ struct AomWorldRoom {
 
 class AomWorldGeometry {
   public:
-    static constexpr float kRoomWidth = 10.0f;
-    static constexpr float kRoomDepth = 8.0f;
+    static constexpr float kRoomWidth         = 10.0f;
+    static constexpr float kRoomDepth         = 8.0f;
+    static constexpr std::uint32_t kFloorMask = 0x7;
+    static constexpr std::uint32_t kWallMask  = 0x1a;
 
     static AomWorldGeometry load(const std::filesystem::path& path);
 
@@ -57,6 +60,16 @@ class AomWorldGeometry {
     // Returns every floor-mask surface under one X/Z point. Selection and traversal policy belong
     // to the native FFA simulation, not to imported geometry.
     std::vector<float> floor_candidates(float world_x, float world_z) const;
+
+    // SiCollisionMesh::GetFloor's query-Y contract: select the highest matching surface at or
+    // below max_y. Stacked ledges must not collapse to the globally highest surface.
+    std::optional<float> floor_below(float world_x, float world_z, float max_y, std::uint32_t mask = kFloorMask) const;
+
+    // Port of AoM's evidenced X/Z collision primitive. Attribute class 1 is mixed, so a candidate
+    // blocks only when its geometric surface is steeper than 45 degrees and overlaps the mover's
+    // vertical body interval.
+    bool blocked_xz(float x0, float z0, float x1, float z1, float y, float height,
+                    std::uint32_t mask = kWallMask) const;
 
   private:
     std::uint32_t map_index_ = 0;

@@ -28,6 +28,15 @@ User clarified the product identity: this is a native 3D remake of FFA, not a ne
 The incompatible-runtime bridge has been removed from the new path. `game/native_simulation` owns
 the first FFA-evidenced movement rule independently of `ffa_gb`; `world/aom_world_geometry` loads a
 versioned private cache independently of either runtime. Real M0000 validation preserved 272/272
-room states, 146,346 visual triangles, and 75,143 collision triangles. The acceptance slice is not
-resolved: native traversal policy, input/session wiring, FFA presentation, and rendering the real
-cache are still missing.
+room states, 146,346 visual triangles, and 75,143 collision triangles.
+
+`app/native_game_session` now joins those owners through AoM's evidenced floor/wall masks and
+30-unit step-height rule. `ffa-native-world` links no guest library, renders exact imported visual
+triangles, and decodes the FFA player pose directly from the hash-validated user ROM. At the real
+M0000 plateau anchor, 64 requested right ticks grounded at Y=5 and stopped at X=78.9375 rather than
+crossing the authored X=79 wall; the before/blocked frames are retained under
+`scratch/screenshots/native-aom-world-movement-compare.png`.
+
+The first acceptance slice is still not resolved: it requires interactive input, a real room
+boundary crossing, bounded world streaming, and a user-facing native loop. Combat, progression,
+events, saves, complete FFA presentation, and the remaining AoM maps follow that slice.

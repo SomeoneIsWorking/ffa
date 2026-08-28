@@ -44,6 +44,7 @@ find_program(CLANG_TIDY_EXE clang-tidy REQUIRED)
 
 # ── core: ROM provisioning, hashing, patching ───────────────────────────────────────────────────
 add_library(ffa_core STATIC
+    src/core/dmg_palette.cpp
     src/core/sha1.cpp
     src/core/ips.cpp
     src/core/rom_source.cpp
@@ -112,6 +113,7 @@ add_custom_target(shaders DEPENDS ${SHADER_HEADERS})
 # ── world + render: the diorama ────────────────────────────────────────────────────────────────
 add_library(ffa_world STATIC
     src/world/aom_world_geometry.cpp
+    src/world/aom_world_render_mesh.cpp
     src/world/actor_terrain.cpp
     src/world/cliff_height_calibration.cpp
     src/world/cliff_embedding.cpp
@@ -138,6 +140,15 @@ add_library(ffa_world STATIC
 target_include_directories(ffa_world PUBLIC src)
 target_link_libraries(ffa_world PUBLIC ffa_core)
 
+# Native remake composition that joins FFA rules to imported AoM world queries. It stays separate
+# from both the embedded guest app and the GPU renderer.
+add_library(ffa_native_session STATIC
+    src/app/native_game_session.cpp
+    src/app/native_world_navigation.cpp
+)
+target_include_directories(ffa_native_session PUBLIC src)
+target_link_libraries(ffa_native_session PUBLIC ffa_native_game ffa_world)
+
 add_library(ffa_render STATIC
     src/render/camera_view.cpp
     src/render/diorama.cpp
@@ -151,10 +162,12 @@ add_library(ffa_render STATIC
     src/render/terrain_texture_upload.cpp
 )
 target_include_directories(ffa_render PUBLIC src ${SHADER_DIR})
-# ffa_game for the camera rig: it turns the game's own facing byte into a camera yaw, and reading
-# that meaning from the state view is better than a second copy of the bit values living in here.
-target_link_libraries(ffa_render PUBLIC ffa_world ffa_game SDL3::SDL3)
+target_link_libraries(ffa_render PUBLIC ffa_world SDL3::SDL3)
 add_dependencies(ffa_render shaders)
+
+add_library(ffa_native_presentation STATIC src/app/native_player_presentation.cpp)
+target_include_directories(ffa_native_presentation PUBLIC src)
+target_link_libraries(ffa_native_presentation PUBLIC ffa_native_game ffa_render)
 
 # ── probe: does the port's reimplementation agree with the running game? ───────────────────────
 add_library(ffa_probe STATIC
@@ -208,6 +221,11 @@ configure_file(${rmlui_SOURCE_DIR}/Samples/assets/LatoLatin-Regular.ttf
 add_executable(ffa src/main.cpp)
 target_link_libraries(ffa PRIVATE ffa_app ffa_hooks ffa_probe)
 
+# Guest-independent visual proof of the native world path. This remains a diagnostic until the
+# native session owns enough FFA rules, actors, and UI to replace the default launcher honestly.
+add_executable(ffa-native-world src/app/native_world_probe_main.cpp)
+target_link_libraries(ffa-native-world PRIVATE ffa_native_session ffa_native_presentation)
+
 # ── tests ───────────────────────────────────────────────────────────────────────────────────────
 enable_testing()
 add_executable(ffa_core_tests tests/core_tests.cpp)
@@ -226,8 +244,12 @@ add_executable(ffa_native_simulation_tests tests/native_simulation_tests.cpp)
 target_link_libraries(ffa_native_simulation_tests PRIVATE ffa_native_game)
 add_test(NAME native_simulation COMMAND ffa_native_simulation_tests)
 
+add_executable(ffa_native_player_presentation_tests tests/native_player_presentation_tests.cpp)
+target_link_libraries(ffa_native_player_presentation_tests PRIVATE ffa_native_presentation)
+add_test(NAME native_player_presentation COMMAND ffa_native_player_presentation_tests)
+
 add_executable(ffa_aom_world_geometry_tests tests/aom_world_geometry_tests.cpp)
-target_link_libraries(ffa_aom_world_geometry_tests PRIVATE ffa_world)
+target_link_libraries(ffa_aom_world_geometry_tests PRIVATE ffa_world ffa_native_session)
 add_test(NAME aom_world_geometry COMMAND ffa_aom_world_geometry_tests)
 set_tests_properties(aom_world_geometry PROPERTIES WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
 
@@ -338,9 +360,21 @@ add_test(NAME tidy_native_simulation
          COMMAND ${CLANG_TIDY_EXE} -p ${CMAKE_BINARY_DIR}
                  ${CMAKE_CURRENT_SOURCE_DIR}/src/game/native_simulation.cpp
                  ${CMAKE_CURRENT_SOURCE_DIR}/tests/native_simulation_tests.cpp)
+add_test(NAME tidy_native_player_presentation
+         COMMAND ${CLANG_TIDY_EXE} -p ${CMAKE_BINARY_DIR}
+                 ${CMAKE_CURRENT_SOURCE_DIR}/src/app/native_player_presentation.cpp
+                 ${CMAKE_CURRENT_SOURCE_DIR}/tests/native_player_presentation_tests.cpp)
+add_test(NAME tidy_core_provisioning
+         COMMAND ${CLANG_TIDY_EXE} -p ${CMAKE_BINARY_DIR}
+                 ${CMAKE_CURRENT_SOURCE_DIR}/src/core/dmg_palette.cpp
+                 ${CMAKE_CURRENT_SOURCE_DIR}/src/core/rom_source.cpp
+                 ${CMAKE_CURRENT_SOURCE_DIR}/tests/core_tests.cpp)
 add_test(NAME tidy_aom_world_geometry
          COMMAND ${CLANG_TIDY_EXE} -p ${CMAKE_BINARY_DIR}
+                 ${CMAKE_CURRENT_SOURCE_DIR}/src/app/native_game_session.cpp
+                 ${CMAKE_CURRENT_SOURCE_DIR}/src/app/native_world_navigation.cpp
                  ${CMAKE_CURRENT_SOURCE_DIR}/src/world/aom_world_geometry.cpp
+                 ${CMAKE_CURRENT_SOURCE_DIR}/src/world/aom_world_render_mesh.cpp
                  ${CMAKE_CURRENT_SOURCE_DIR}/tests/aom_world_geometry_tests.cpp)
 
 # .vox is generated from a reviewable text plan. Keep the committed binary from drifting after a
@@ -360,6 +394,8 @@ add_test(NAME aom_height_reference
          COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tools/measure_aom_height_reference.py --selftest)
 
 set(FORMATTED_SOURCES
+    src/core/dmg_palette.cpp src/core/dmg_palette.h
+    src/core/rom_source.cpp src/core/rom_source.h
     src/app/connected_world.cpp src/app/connected_world.h
     src/app/control_panel.cpp src/app/control_panel.h src/app/control_state.h
     src/app/gameplay_runtime.cpp src/app/gameplay_runtime.h
@@ -371,11 +407,15 @@ set(FORMATTED_SOURCES
     src/app/native_obj_palette.cpp src/app/native_obj_palette.h src/app/native_obj_palette_checkpoint.cpp
     src/app/native_renderer_checkpoint.cpp src/app/native_renderer_checkpoint.h
     src/app/native_renderer_state.cpp src/app/native_renderer_state.h
+    src/app/native_game_session.cpp src/app/native_game_session.h
+    src/app/native_player_presentation.cpp src/app/native_player_presentation.h
+    src/app/native_world_probe_main.cpp
+    src/app/native_world_navigation.cpp src/app/native_world_navigation.h
     src/app/rml_renderer.cpp src/app/rml_renderer.h
     src/app/rom_room_scene.cpp src/app/rom_room_scene.h
     src/app/scene_assets.cpp src/app/scene_assets.h
     src/app/window.cpp src/app/window.h
-    src/game/native_simulation.cpp src/game/native_simulation.h
+    src/game/facing.h src/game/native_simulation.cpp src/game/native_simulation.h src/game/state.h
     src/gb/machine.cpp src/gb/machine.h src/hooks/overrides.h src/main.cpp
     src/render/camera_rig.cpp src/render/camera_rig.h
     src/render/camera_view.cpp src/render/camera_view.h
@@ -388,6 +428,7 @@ set(FORMATTED_SOURCES
     src/render/sprite_gpu_cache.cpp src/render/sprite_gpu_cache.h
     src/render/terrain_texture_upload.cpp src/render/terrain_texture_upload.h
     src/world/aom_world_geometry.cpp src/world/aom_world_geometry.h
+    src/world/aom_world_render_mesh.cpp src/world/aom_world_render_mesh.h
     src/world/diorama_mesh.cpp src/world/diorama_mesh.h
     src/world/cliff_embedding.cpp src/world/cliff_embedding.h
     src/world/metatile_shapes.cpp src/world/metatile_shapes.h
@@ -405,8 +446,9 @@ set(FORMATTED_SOURCES
     src/world/terrain_support_geometry.cpp src/world/terrain_support_geometry.h
     src/world/terrain_wall_geometry.cpp src/world/terrain_wall_geometry.h
     src/world/vox_model.h src/world/voxel_surface_mesh.cpp src/world/voxel_surface_mesh.h
-    tests/aom_world_geometry_tests.cpp tests/app_tests.cpp tests/gb_tests.cpp tests/native_renderer_checkpoint_tests.cpp
-    tests/native_simulation_tests.cpp
+    tests/aom_world_geometry_tests.cpp tests/app_tests.cpp tests/core_tests.cpp tests/gb_tests.cpp
+    tests/native_renderer_checkpoint_tests.cpp
+    tests/native_player_presentation_tests.cpp tests/native_simulation_tests.cpp
     tests/render_tests.cpp tests/room_patterns_tests.cpp tests/room_scene_geometry_tests.cpp
     tests/voxel_surface_tests.cpp tests/world_tests.cpp)
 add_test(NAME format COMMAND ${CLANG_FORMAT_EXE} --dry-run --Werror ${FORMATTED_SOURCES})
