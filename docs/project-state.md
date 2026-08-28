@@ -212,6 +212,10 @@ charge, and RNG inputs.
 `godot/game/will_charge.gd` reproduces the `$96` subpoint accumulator, `$40` cap, and attack-time
 consumption; `godot/game/ffa_random.gd` owns the ROM-table byte transition without embedding table
 bytes or guessing the startup seed.
+`godot/game/enemy_contact_damage.gd` ports the player-side eight-pixel planar contact predicate,
+the `$3c` damaged timer, and `playerHit`'s defense-plus-random arithmetic; the player total DP is
+an explicit native setup input rather than a hidden default. The real-ROM session self-test walks
+the player to the authored Rabite and verifies that production contact damage reduces native HP.
 `godot/game/ffa_player_combat_inputs.gd` decodes the supplied ROM's equipment-table AP and weapon
 element masks during setup and applies the evidenced main-state 3/4 AP adjustment, but does not
 invent a current player loadout. `godot/game/native_combat_setup.gd` reads the explicit native
@@ -227,8 +231,10 @@ stat row directly from the validated ROM, then releases the source bytes; a dura
 cache/provisioning command is not yet present. The Rabite is one hand-authored target fixture. The
 session now consumes the explicit native player setup, advances Will charge, consumes attack charge,
 advances the FFA random table, queues the resolved first-hit damage with its FFA marker, and applies
-that queue through `target_state.gd` when the ported NPC behavior timer expires. The session removes
-the Rabite from collision after that native death transition. `rabite_behavior.gd` isolates the
+that queue through `target_state.gd` when the ported NPC behavior timer expires. It also applies the
+native port of FFA's Rabite touch power and player-DP contact formula, with the player damaged timer
+blocking repeated contacts for the evidenced `$3c` duration. The session removes the Rabite from
+collision after that native death transition. `rabite_behavior.gd` isolates the
 evidenced selector/action-table boundary, but is not yet composed with a moving actor or session
 state. Moving/special attack streams, full actor composition, props, room streaming, saves, menus,
 and complete actor composition remain missing, so this scene is the native product start but not yet

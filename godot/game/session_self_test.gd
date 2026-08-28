@@ -22,6 +22,7 @@ func _run_real_session() -> void:
 	_check(session._rom.is_empty(), "session releases source ROM bytes after initialization")
 	_check(session._player_vitals != null and session._player_vitals.current_hp == 19 and
 		session._player_vitals.max_hp == 19, "session installs explicit native player vitals")
+	_check(session._player_defense == 0, "session installs explicit native player total DP")
 	_check(session._weapon_inputs.ok and session._weapon_inputs.attack_power == 6,
 		"session resolves the configured Broad Sword AP during initialization")
 	_check(session._random_state != null and session._random_state.is_valid() and
@@ -57,6 +58,23 @@ func _run_real_session() -> void:
 			session._fixed_tick(0)
 		_check(session._active_attack == null or not session._active_attack.active,
 			"production sword timeline eventually completes")
+	var contact_session: Node = load("res://godot/game.tscn").instantiate()
+	root.add_child(contact_session)
+	await process_frame
+	for _step in 7:
+		contact_session._fixed_tick(InputFrame.LEFT)
+	for _step in 1:
+		contact_session._fixed_tick(InputFrame.UP)
+	_check(contact_session._last_player_damage.damage > 0 and
+		contact_session._player_vitals.current_hp < contact_session._player_vitals.max_hp and
+		contact_session._player_damage_timer == 0x3C,
+		"production session applies native FFA contact damage at the eight-pixel edge")
+	var hp_after_contact: int = contact_session._player_vitals.current_hp
+	contact_session._fixed_tick(0)
+	_check(contact_session._player_vitals.current_hp == hp_after_contact and
+		contact_session._player_damage_timer == 0x3B,
+		"production session blocks repeated contact during the FFA damaged timer")
+	contact_session.queue_free()
 	for failure in _failures:
 		push_error("FFA Godot session self-test: " + failure)
 	if _failures.is_empty():

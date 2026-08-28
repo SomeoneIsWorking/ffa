@@ -7,4 +7,5 @@ equipment_id 1
 main_game_state 0
 will_charge 1
 will_subpoint 0
+player_defense 0
 random_state 12 125

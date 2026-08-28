@@ -19,6 +19,7 @@ func _test_valid_setup() -> void:
 		main_game_state 0
 		will_charge 1
 		will_subpoint 0
+		player_defense 0
 		random_state 12 125
 	""")
 	_check(parsed.ok, "complete native setup parses")
@@ -27,6 +28,7 @@ func _test_valid_setup() -> void:
 			"setup preserves player HP values")
 		_check(parsed.stat_power == 2 and parsed.stat_will == 2 and parsed.equipment_id == 1,
 			"setup preserves explicit FFA player combat inputs")
+		_check(parsed.player_defense == 0, "setup preserves explicit player total DP")
 		_check(parsed.random_state0 == 12 and parsed.random_state1 == 125,
 			"setup preserves both deterministic RNG state bytes")
 
@@ -40,10 +42,23 @@ func _test_missing_and_invalid_values() -> void:
 		main_game_state 0
 		will_charge 1
 		will_subpoint 0
+		player_defense 0
 		random_state 12 125
 	""")
 	_check(not bad_range.ok and "equipment_id" in bad_range.error,
 		"unsupported equipment fails instead of being clamped")
+	var bad_defense := Setup.parse("""
+		player_hp 19 19
+		player_stats 2 2 2
+		equipment_id 1
+		main_game_state 0
+		will_charge 1
+		will_subpoint 0
+		player_defense 256
+		random_state 12 125
+	""")
+	_check(not bad_defense.ok and "player_defense" in bad_defense.error,
+		"player total DP outside one byte fails explicitly")
 
 func _check(condition: bool, description: String) -> void:
 	_checks += 1

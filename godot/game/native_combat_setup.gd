@@ -7,7 +7,7 @@ extends RefCounted
 
 const REQUIRED_KEYS := [
 	"player_hp", "player_stats", "equipment_id", "main_game_state", "will_charge",
-	"will_subpoint", "random_state",
+	"will_subpoint", "player_defense", "random_state",
 ]
 
 static func load_file(path: String = "res://data/diorama/native-combat.txt") -> Dictionary:
@@ -73,6 +73,8 @@ static func _validate(values: Dictionary) -> Dictionary:
 	for key in ["main_game_state", "will_charge", "will_subpoint"]:
 		if not _u8(int(values[key])):
 			return _failure("%s must be an unsigned 8-bit value" % key)
+	if not _u8(int(values["player_defense"])):
+		return _failure("player_defense must be an unsigned 8-bit value")
 	if int(values["will_charge"]) > 0x40:
 		return _failure("will_charge must be in the FFA range 0..$40")
 	for value in random_state:
@@ -89,6 +91,7 @@ static func _validate(values: Dictionary) -> Dictionary:
 		"main_game_state": int(values["main_game_state"]),
 		"will_charge": int(values["will_charge"]),
 		"will_subpoint": int(values["will_subpoint"]),
+		"player_defense": int(values["player_defense"]),
 		"random_state0": int(random_state[0]),
 		"random_state1": int(random_state[1]),
 	}

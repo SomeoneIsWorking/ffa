@@ -11,6 +11,7 @@ const CombatSetup = preload("res://godot/game/native_combat_setup.gd")
 const NpcSpawnState = preload("res://godot/game/npc_spawn_state.gd")
 const TargetState = preload("res://godot/game/target_state.gd")
 const PlayerVitals = preload("res://godot/game/player_vitals.gd")
+const EnemyContactDamage = preload("res://godot/game/enemy_contact_damage.gd")
 const WillCharge = preload("res://godot/game/will_charge.gd")
 const RandomState = preload("res://godot/game/ffa_random.gd")
 const PlayerCombatInputs = preload("res://godot/game/ffa_player_combat_inputs.gd")
@@ -33,6 +34,8 @@ var _rabite_definition: Dictionary = {}
 var _rabite_stats: Dictionary = {}
 var _player_vitals: RefCounted
 var _player_stats: Dictionary = {}
+var _player_defense: int = 0
+var _player_damage_timer: int = 0
 var _will_charge: RefCounted
 var _random_state: RefCounted
 var _weapon_inputs: Dictionary = {}
@@ -44,6 +47,7 @@ var _last_hit_damage: int = -1
 var _last_random_byte: int = -1
 var _last_attack_charge: int = 0
 var _last_damage_application: Dictionary = {}
+var _last_player_damage: Dictionary = {}
 var _physical_input: RefCounted = PhysicalInput.new()
 
 func _ready() -> void:
@@ -127,6 +131,7 @@ func _ready() -> void:
 		"power": int(combat_setup.stat_power),
 		"will": int(combat_setup.stat_will),
 	}
+	_player_defense = int(combat_setup.player_defense)
 	_will_charge = WillCharge.new(int(combat_setup.will_charge), int(combat_setup.will_subpoint))
 	var rabite_error: Error = rabite_marker.load_from_definition(_rabite_definition)
 	if rabite_error != OK:
@@ -162,6 +167,7 @@ func _ready() -> void:
 		"immunity_mask": int(_rabite_stats.immunity_mask),
 		"touch_damage_elements": int(_rabite_stats.touch_damage_elements),
 		"touch_damage": int(_rabite_stats.touch_damage),
+		"active": true,
 	}]
 	_driver = FixedStepDriver.new()
 	_floor_query = Callable(world, "floor_for_step")
@@ -175,6 +181,8 @@ func _process(delta: float) -> void:
 
 func _fixed_tick(injected_held_buttons: int = -1) -> void:
 	var held: int = _physical_input.sample_keyboard() if injected_held_buttons < 0 else injected_held_buttons
+	if _player_damage_timer > 0:
+		_player_damage_timer -= 1
 	_will_charge.tick(int(_player_stats.will))
 	_last_damage_application = _target_state.tick_behavior_timer()
 	if _last_damage_application.get("damage_applied", false):
@@ -184,6 +192,7 @@ func _fixed_tick(injected_held_buttons: int = -1) -> void:
 			_targets[0]["active"] = false
 			rabite_marker.visible = bool(_targets[0]["active"])
 	var dispatch_requested: bool = _player.tick(held, _floor_query, _active_attack != null and _active_attack.active)
+	_try_enemy_contact_damage()
 	if dispatch_requested:
 		_start_sword_attack()
 	if _active_attack != null and _active_attack.active:
@@ -249,6 +258,38 @@ func _resolve_active_attack_hit() -> void:
 			return
 		_targets[0]["pending_damage"] = _target_state.pending_damage
 
+func _try_enemy_contact_damage() -> void:
+	if _player_damage_timer != 0 or _targets.is_empty():
+		return
+	var target: Dictionary = _targets[0]
+	if not bool(target.get("active", true)) or int(target.get("current_hp", 0)) <= 0:
+		return
+	if not EnemyContactDamage.overlaps(_player.position, target.get("position", null)):
+		return
+	var random_result: Dictionary = _random_state.next_byte()
+	if not random_result.ok:
+		_rom_error = "native random state failed during contact damage: %s" % random_result.error
+		status_label.text = _rom_error
+		set_process(false)
+		return
+	var damage := EnemyContactDamage.resolve(int(target.get("touch_damage", 0)), _player_defense,
+		int(random_result.value))
+	if not damage.ok:
+		_rom_error = "native contact damage resolution failed: %s" % damage.error
+		status_label.text = _rom_error
+		set_process(false)
+		return
+	var applied: Dictionary = _player_vitals.subtract_damage(int(damage.damage))
+	if not applied.ok:
+		_rom_error = "native player damage application failed: %s" % applied.error
+		status_label.text = _rom_error
+		set_process(false)
+		return
+	_player_damage_timer = int(damage.damage_timer)
+	_last_player_damage = damage.duplicate()
+	_last_player_damage["random_byte"] = int(random_result.value)
+	_last_player_damage["remaining_hp"] = int(applied.remaining_hp)
+
 func _update_presentation() -> void:
 	if _player == null:
 		return
@@ -258,8 +299,11 @@ func _update_presentation() -> void:
 		combat_status = "\nSword frame %d" % _active_attack.current_step
 	if _last_hit_target >= 0:
 		combat_status += "\nHit NPC $%02X (queued %d)" % [_last_hit_target, _last_hit_damage]
-	status_label.text = "FFA native\nHP: %d/%d · AP: %d · Will: %d\nroom-space: %.3f, %.3f, %.3f\nticks: %d\nArrow keys move · Z/X attack%s" % [
-		_player_vitals.current_hp, _player_vitals.max_hp, _weapon_inputs.attack_power,
+	if not _last_player_damage.is_empty():
+		combat_status += "\nTouched for %d (timer %d)" % [
+			int(_last_player_damage.damage), _player_damage_timer]
+	status_label.text = "FFA native\nHP: %d/%d · DP: %d · AP: %d · Will: %d\nroom-space: %.3f, %.3f, %.3f\nticks: %d\nArrow keys move · Z/X attack%s" % [
+		_player_vitals.current_hp, _player_vitals.max_hp, _player_defense, _weapon_inputs.attack_power,
 		_will_charge.charge,
 		_player.position.x, _player.position.y, _player.position.z, _player.tick_count, combat_status]
 	rabite_marker.position = _project_for_presentation(_targets[0].position) + Vector3(0.0, 0.55, 0.0)
