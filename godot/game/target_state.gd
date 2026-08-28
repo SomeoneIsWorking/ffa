@@ -1,0 +1,242 @@
+class_name FfaTargetState
+extends RefCounted
+
+## FFA's NPC runtime records live in WRAM.  The stat record is supplied separately because its
+## banked pointer needs an asset/memory owner; this class only models the decoded target state.
+const NPC_RUNTIME_BASE: int = 0xC4E0
+const NPC_RUNTIME_RECORD_SIZE: int = 0x18
+const NPC_RUNTIME_RECORD_COUNT: int = 8
+
+const RUNTIME_OBJECT_ID_OFFSET: int = 0x00
+const RUNTIME_DAMAGE_TIMER_OFFSET: int = 0x08
+const RUNTIME_STATUS_FLAGS_OFFSET: int = 0x0A
+const RUNTIME_CURRENT_HP_OFFSET: int = 0x0C
+const RUNTIME_PENDING_DAMAGE_OFFSET: int = 0x0E
+const RUNTIME_STATS_POINTER_OFFSET: int = 0x10
+const RUNTIME_DATA_POINTER_OFFSET: int = 0x12
+
+const NPC_STATS_TABLE_BASE: int = 0x59FE
+const NPC_STATS_RECORD_SIZE: int = 0x0E
+const STATS_WEAKNESS_MASK_OFFSET: int = 0x03
+const STATS_IMMUNITY_MASK_OFFSET: int = 0x04
+const STATS_TOUCH_DAMAGE_ELEMENTS_OFFSET: int = 0x05
+const STATS_TOUCH_DAMAGE_OFFSET: int = 0x06
+const STATS_PHYSICAL_DEFENSE_OFFSET: int = 0x07
+const STATS_MAGICAL_DEFENSE_OFFSET: int = 0x08
+const STATS_TOUCH_STATUS_OFFSET: int = 0x0B
+const TOUCH_SHIELD_BIT: int = 6
+const STATUS_MUTE_BIT: int = 6
+const STATUS_SLEEP_BIT: int = 7
+
+var runtime_slot: int:
+	get:
+		return _runtime_slot
+
+var runtime_address: int:
+	get:
+		return _runtime_address
+
+var object_id: int:
+	get:
+		return _object_id
+
+var current_hp: int:
+	get:
+		return _current_hp
+
+var pending_damage: int:
+	get:
+		return _pending_damage
+
+var physical_defense: int:
+	get:
+		return _physical_defense
+
+var magical_defense: int:
+	get:
+		return _magical_defense
+
+var weakness_mask: int:
+	get:
+		return _weakness_mask
+
+var immunity_mask: int:
+	get:
+		return _immunity_mask
+
+var touch_damage_elements: int:
+	get:
+		return _touch_damage_elements
+
+var touch_damage: int:
+	get:
+		return _touch_damage
+
+var touch_status_effect: int:
+	get:
+		return _touch_status_effect
+
+var has_shield: bool:
+	get:
+		return _has_shield
+
+var damage_timer: int:
+	get:
+		return _damage_timer
+
+var status_flags: int:
+	get:
+		return _status_flags
+
+var is_muted: bool:
+	get:
+		return (_status_flags & (1 << STATUS_MUTE_BIT)) != 0
+
+var is_sleeping: bool:
+	get:
+		return (_status_flags & (1 << STATUS_SLEEP_BIT)) != 0
+
+var stats_table_pointer: int:
+	get:
+		return _stats_table_pointer
+
+var npc_data_pointer: int:
+	get:
+		return _npc_data_pointer
+
+var is_valid: bool:
+	get:
+		return _is_valid
+
+var validation_error: String:
+	get:
+		return _validation_error
+
+var _runtime_slot: int = -1
+var _runtime_address: int = 0
+var _object_id: int = 0
+var _current_hp: int = 0
+var _pending_damage: int = 0
+var _physical_defense: int = 0
+var _magical_defense: int = 0
+var _weakness_mask: int = 0
+var _immunity_mask: int = 0
+var _touch_damage_elements: int = 0
+var _touch_damage: int = 0
+var _touch_status_effect: int = 0
+var _has_shield: bool = false
+var _damage_timer: int = 0
+var _status_flags: int = 0
+var _stats_table_pointer: int = 0
+var _npc_data_pointer: int = 0
+var _is_valid: bool = false
+var _validation_error: String = "not decoded from an FFA NPC runtime record"
+
+## Decode one NPC runtime slot plus the stat record selected by its banked pointer.
+##
+## `wram` is indexed by Game Boy CPU address. `stats_record` is exactly one 14-byte entry from
+## npcStatsTable; resolving the banked pointer is intentionally outside this state owner.
+static func from_wram(wram: PackedByteArray, slot: int, stats_record: PackedByteArray) -> Dictionary:
+	var state := new()
+	if slot < 0 or slot >= NPC_RUNTIME_RECORD_COUNT:
+		return _failure("runtime slot %d is outside 0..%d" % [slot, NPC_RUNTIME_RECORD_COUNT - 1])
+	if wram.size() < NPC_RUNTIME_BASE + NPC_RUNTIME_RECORD_COUNT * NPC_RUNTIME_RECORD_SIZE:
+		return _failure("WRAM image is shorter than the complete NPC runtime table")
+	if stats_record.size() != NPC_STATS_RECORD_SIZE:
+		return _failure("NPC stat record must be exactly its 14-byte stride")
+
+	var address := NPC_RUNTIME_BASE + slot * NPC_RUNTIME_RECORD_SIZE
+	var object_id_value := int(wram[address + RUNTIME_OBJECT_ID_OFFSET])
+	if object_id_value == 0xFF:
+		return _failure("runtime slot %d is empty (object ID $ff)" % slot)
+
+	state._install(
+		slot,
+		address,
+		object_id_value,
+		_read_u16_le(wram, address + RUNTIME_CURRENT_HP_OFFSET),
+		_read_u16_le(wram, address + RUNTIME_PENDING_DAMAGE_OFFSET),
+		int(stats_record[STATS_PHYSICAL_DEFENSE_OFFSET]),
+		int(stats_record[STATS_MAGICAL_DEFENSE_OFFSET]),
+		int(stats_record[STATS_WEAKNESS_MASK_OFFSET]),
+		int(stats_record[STATS_IMMUNITY_MASK_OFFSET]),
+		int(stats_record[STATS_TOUCH_DAMAGE_ELEMENTS_OFFSET]),
+		int(stats_record[STATS_TOUCH_DAMAGE_OFFSET]),
+		int(stats_record[STATS_TOUCH_STATUS_OFFSET]),
+		int(wram[address + RUNTIME_DAMAGE_TIMER_OFFSET]),
+		int(wram[address + RUNTIME_STATUS_FLAGS_OFFSET]),
+		_read_u16_le(wram, address + RUNTIME_STATS_POINTER_OFFSET),
+		_read_u16_le(wram, address + RUNTIME_DATA_POINTER_OFFSET))
+	return {"ok": true, "state": state}
+
+## HP, deferred damage, and the damage timer are mutable runtime values. No damage formula or
+## application policy belongs here; callers provide already-decoded values from the FFA state.
+func set_current_hp(value: int) -> bool:
+	if not _can_mutate():
+		return false
+	if not _is_u16(value):
+		return _reject("current_hp must be an unsigned 16-bit value")
+	_current_hp = value
+	return true
+
+func set_pending_damage(value: int) -> bool:
+	if not _can_mutate():
+		return false
+	if not _is_u16(value):
+		return _reject("pending_damage must be an unsigned 16-bit value")
+	_pending_damage = value
+	return true
+
+func set_damage_timer(value: int) -> bool:
+	if not _can_mutate():
+		return false
+	if not _is_u8(value):
+		return _reject("damage_timer must be an unsigned 8-bit value")
+	_damage_timer = value
+	return true
+
+func _install(slot: int, address: int, object_id_value: int, hp: int, deferred_damage: int,
+		physical: int, magical: int, weaknesses: int, immunities: int, touch_elements: int,
+		touch_value: int, touch_status: int, timer: int, status: int, stats_pointer: int,
+		data_pointer: int) -> void:
+	_runtime_slot = slot
+	_runtime_address = address
+	_object_id = object_id_value
+	_current_hp = hp
+	_pending_damage = deferred_damage
+	_physical_defense = physical
+	_magical_defense = magical
+	_weakness_mask = weaknesses
+	_immunity_mask = immunities
+	_touch_damage_elements = touch_elements
+	_touch_damage = touch_value
+	_touch_status_effect = touch_status
+	_has_shield = (touch_elements & (1 << TOUCH_SHIELD_BIT)) != 0
+	_damage_timer = timer
+	_status_flags = status
+	_stats_table_pointer = stats_pointer
+	_npc_data_pointer = data_pointer
+	_is_valid = true
+	_validation_error = ""
+
+func _can_mutate() -> bool:
+	if _is_valid:
+		return true
+	_validation_error = "cannot mutate an invalid target state"
+	return false
+
+func _reject(message: String) -> bool:
+	_validation_error = message
+	return false
+
+static func _failure(message: String) -> Dictionary:
+	return {"ok": false, "error": message}
+
+static func _read_u16_le(bytes: PackedByteArray, offset: int) -> int:
+	return int(bytes[offset]) | (int(bytes[offset + 1]) << 8)
+
+static func _is_u8(value: int) -> bool:
+	return value >= 0 and value <= 0xFF
+
+static func _is_u16(value: int) -> bool:
+	return value >= 0 and value <= 0xFFFF
