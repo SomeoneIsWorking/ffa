@@ -23,8 +23,14 @@ A reviewed semantic ownership manifest for each room: 1/16-lattice occupancy or 
 ## Affected state
 
 The three room files were subsequently added after the user explicitly authorized AoM-guided new
-topology. The native authoring audit now reports 10/1068 playable room views; AoM cache/triangles
+topology. The native authoring audit then reported 10/1068 playable room views; AoM cache/triangles
 remain excluded from runtime.
 
 ### Resolution (2026-08-28)
 User clarified that AoM is explicitly authorized to guide new topology. Added hand-authored 1/16-lattice terrain views in data/diorama/terrain/00-06-04.terrain, 00-08-04.terrain, and 00-06-05.terrain with room-local levels, facade ownership, and one climb; room_patterns now loads 9 native terrain views and passes 103 checks. The AoM cache/triangles remain offline-only.
+
+### Follow-up (2026-08-28)
+Added the next hand-authored westward batch in `data/diorama/terrain/00-05-04.terrain`,
+`00-05-05.terrain`, and `00-05-06.terrain`. The Godot topology now loads twelve authored map-$00
+terrain views and its audit reports 13/1068 playable room views; no AoM geometry or ROM game code
+is used by the native runtime.

@@ -38,18 +38,18 @@ func _check(condition: bool, description: String) -> void:
 
 func _test_room_cluster(topology) -> void:
 	var expected := [
-		Vector2i(6, 4), Vector2i(7, 4), Vector2i(8, 4),
-		Vector2i(6, 5), Vector2i(7, 5), Vector2i(8, 5),
-		Vector2i(6, 6), Vector2i(7, 6), Vector2i(8, 6),
+		Vector2i(5, 4), Vector2i(6, 4), Vector2i(7, 4), Vector2i(8, 4),
+		Vector2i(5, 5), Vector2i(6, 5), Vector2i(7, 5), Vector2i(8, 5),
+		Vector2i(5, 6), Vector2i(6, 6), Vector2i(7, 6), Vector2i(8, 6),
 	]
-	_check(topology.room_keys() == expected, "room files and map supports form the nine-room authored cluster")
+	_check(topology.room_keys() == expected, "room files and map supports form the twelve-room authored cluster")
 	_check(topology.room_document(Vector2i(7, 5)) != null, "an editable room document remains available")
 	_check(topology.room_document(Vector2i(8, 5)) != null and
 		topology.room_document(Vector2i(6, 6)) != null and
 		topology.room_document(Vector2i(8, 6)) != null,
 		"every support-crossing room has an editable authored floor document")
-	_check(topology.room_floor_levels().size() == 658,
-		"room floor levels retain all nine authored room views and intentional voids")
+	_check(topology.room_floor_levels().size() == 898,
+		"room floor levels retain all twelve authored room views and intentional voids")
 
 
 func _test_map_support_source(topology) -> void:
