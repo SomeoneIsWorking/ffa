@@ -90,6 +90,11 @@ func _test_speeds_and_walks(floor_query: Callable) -> void:
 		floor_query, walk_context)
 	_check(final_walk.ok and final_walk.complete and final_walk.action_result == 0,
 		"walk-in-place action completes at the FFA terminal countdown phase")
+	var physics_idle := Dispatcher.dispatch(0x1B, Dispatcher.DIRECTION_EAST, 0, Vector3.ZERO,
+		floor_query)
+	_check(physics_idle.ok and physics_idle.complete and physics_idle.action_result == 0 and
+		physics_idle.movement == "physics_idle" and physics_idle.behavior_delay == 1,
+		"action $1b refreshes the FFA behavior delay without moving the NPC")
 
 func _test_opaque_and_invalid(floor_query: Callable) -> void:
 	var opaque := Dispatcher.dispatch(0x6C, Dispatcher.DIRECTION_EAST, 0, Vector3.ZERO, floor_query)

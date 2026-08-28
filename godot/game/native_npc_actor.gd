@@ -129,6 +129,8 @@ func _dispatch_current_action() -> Dictionary:
 	direction = int(action_result.direction)
 	if action_result.get("movement_speed", null) != null:
 		target_state.set_movement_speed(int(action_result.movement_speed))
+	if action_result.get("behavior_delay", null) != null:
+		target_state.set_behavior_delay(int(action_result.behavior_delay))
 	if action_result.complete:
 		current_behavior = 0
 		current_action = -1

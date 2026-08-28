@@ -15,7 +15,9 @@ through `call_03_5535`, which load underlying `$00-$1f` and `$24-$3f` profiles f
 load underlying `$44-$5f` profiles and select the matching secondary arc table. Rabite `$6c-$7b`
 therefore uses the handler path. Both preserve signed Y/X movement, all four FFA direction
 transforms, blocked authored-floor queries, and terminal `$80` profile completion.
-Other NPC action families and full actor parity remain open. The player attack owner now selects
+Other NPC action families and full actor parity remain open. The native action owner also ports
+action `$1b`'s zero-movement `processPhysicsForObject` call and behavior-delay write to `1`. The
+player attack owner now selects
 the four normal or four special directional streams from the exact Will-bar-full branch and the
 held-direction level; spell/item effects and the special-attack timer remain unported.
 

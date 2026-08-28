@@ -100,6 +100,15 @@ func _test_unported_action_boundary() -> void:
 		actor.blocked_on_opaque_action and actor.current_action == 0x02,
 		"native actor keeps unsupported projectile action behavior explicit")
 	_check(actor.position == Vector3.ZERO, "unported NPC action leaves the actor position unchanged")
+	actor.blocked_on_opaque_action = false
+	actor.current_behavior = 1
+	actor.current_action = 0x1B
+	_check(actor.target_state.set_behavior_delay(1), "action $1b fixture restores the ready behavior delay")
+	var physics_idle_result: Dictionary = actor.tick(Vector2i.ZERO, Vector2i(40, 40), 50)
+	_check(physics_idle_result.ok and physics_idle_result.phase == "action" and
+		physics_idle_result.action.movement == "physics_idle" and actor.current_action == -1 and
+		actor.target_state.behavior_delay == 1,
+		"native actor ports action $1b delay refresh and zero-movement physics completion")
 	var tail_noop := Dispatcher.dispatch(0x80, Dispatcher.DIRECTION_EAST, 0, Vector3.ZERO,
 		Callable(self, "_floor_query"))
 	_check(tail_noop.ok and tail_noop.complete, "native dispatcher completes FFA tail no-op actions")

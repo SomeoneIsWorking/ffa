@@ -24,6 +24,8 @@ const ACTION_FACE_EAST: int = 0x1C
 const ACTION_FACE_WEST: int = 0x1D
 const ACTION_FACE_NORTH: int = 0x1E
 const ACTION_FACE_SOUTH: int = 0x1F
+## bank03:$4eb5 writes NPC runtime +1 to $01, calls processPhysicsForObject with A=$00, and returns.
+const ACTION_PHYSICS_IDLE: int = 0x1B
 const ACTION_NOOP_FIRST: int = 0x00
 const ACTION_NOOP_MIDDLE_FIRST: int = 0x16
 const ACTION_NOOP_MIDDLE_LAST: int = 0x1A
@@ -74,6 +76,10 @@ static func dispatch(action_code: Variant, direction: Variant, action_phase: Var
 	if action == ACTION_WALK_SPEED_DEFAULT:
 		return {"ok": true, "action": action, "action_result": 0, "complete": true,
 			"direction": facing, "position": position, "speed_source": "npc_stat_record"}
+	if action == ACTION_PHYSICS_IDLE:
+		return {"ok": true, "action": action, "action_result": 0, "complete": true,
+			"direction": facing, "position": position, "movement": "physics_idle",
+			"behavior_delay": 1}
 	if action >= ACTION_WALK_IN_PLACE_FIRST and action <= ACTION_WALK_IN_PLACE_LAST:
 		return _walk_in_place(action, facing, phase, position, context)
 	if action == ACTION_FACE_EAST:
