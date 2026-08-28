@@ -4,7 +4,7 @@
 #include <cmath>
 #include <format>
 
-#include "core/dmg_palette.h"
+#include "app/native_reference_palette.h"
 
 namespace ffa::app {
 namespace {
@@ -26,30 +26,21 @@ int direction_index(game::NativeFacing facing) {
     return 3;
 }
 
-void set_dmg_palette(render::SpritePalettePresentation& palette) {
-    // FFA's LCD initialization writes $d0 to both OBP registers (bank00:$2061-$206a). Until native
-    // equipment/status state owns DX palette selection, use that exact base-game presentation.
-    constexpr std::uint8_t kInitialObjMapping = 0xd0;
-    const std::array<float, 12> colours       = core::dmg_palette_rgb(kInitialObjMapping);
-    for (int bank = 0; bank < 8; ++bank) {
-        std::copy(colours.begin(), colours.end(), palette.static_rgb.begin() + bank * 12);
-    }
-}
-
 } // namespace
 
 bool NativePlayerPresentation::create(std::span<const std::uint8_t> base_rom, NativePlayerPresentation& out,
-                                      std::string& error) {
+                                      std::string& error, NativeReferencePaletteMode palette_mode) {
     constexpr std::size_t kRequiredEnd = kPlayerGraphics + 0xcc * kTileBytes;
     if (base_rom.size() < kRequiredEnd) {
         error = std::format("FFA image is {} bytes; player tables need at least {}", base_rom.size(), kRequiredEnd);
         return false;
     }
-    out               = NativePlayerPresentation{};
-    out.rom_          = base_rom;
-    out.actor_.slot   = 4;
-    out.actor_.player = true;
-    set_dmg_palette(out.palette_);
+    out                                      = NativePlayerPresentation{};
+    out.rom_                                 = base_rom;
+    out.actor_.slot                          = 4;
+    out.actor_.player                        = true;
+    const NativeReferencePaletteStyle& style = native_reference_palette_style(palette_mode);
+    std::copy(style.palette_rgb.begin(), style.palette_rgb.end(), out.palette_.static_rgb.begin());
     return true;
 }
 

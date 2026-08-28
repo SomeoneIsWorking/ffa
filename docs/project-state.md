@@ -17,6 +17,8 @@ codemap describes ownership, and the RE frontier describes evidence order; none 
 | S010 | Run a native simulation faithful to FFA's game feel and rules | partial | S001, S002 | G001 |
 | S011 | Import and query the complete corresponding AoM world geometry and collision | partial | — | G001 |
 | S012 | Present the native remake with FFA-derived art and UI | partial | S010, S011, S003 | G001 |
+| S013 | Use a hand-authored reference colour grade in the native renderer | verified | S012 | G001 |
+| S014 | Resolve the FFA-evidenced first native attack hit | partial | S010 | G001 |
 
 ## Current focus
 
@@ -138,10 +140,32 @@ DX patch absent started at a hand-authored lower-east support in map `$00` room 
 its elevated neighborhood, and projected the player's source coordinate onto the authored support.
 
 Gap: the default shipping loop still advances the embedded FFA guest because the interactive native
-slice only implements directional movement. Attacks, damage, items, actors, progression, room
+slice only implements directional movement. The new `game/native_combat` seam resolves attack
+eligibility and first-hit ordering, but it is not yet wired into the session. Damage, items, actors, progression, room
 events, pause/menu state, and saves do not exist. FFA's evidenced occasional zero/catch-up logic
 ticks are not yet represented by the native scheduler. Issue 89 records why live guest state is not
 used as a bridge.
+
+### S013 — Use a hand-authored reference colour grade in the native renderer
+
+Evidence: `app/native_reference_palette` supplies eight four-colour banks for the native world and
+player presentation. The default `ffa-native-world` path uses the authorial grade; `--colors dmg`
+selects the established grayscale presentation. Both modes run with only the base FFA ROM, and the
+native path bypasses the DX decoder entirely. The six-check palette seam test and two base-ROM-only
+Vulkan renders show distinct authorial and DMG outputs.
+
+Gap: the authorial grade is a visual reference judgement, not a claim of byte-faithful DX palette
+reconstruction. The embedded oracle's independently verified DX path remains separate.
+
+### S014 — Resolve the FFA-evidenced first native attack hit
+
+Evidence: `game/native_combat` reproduces the evidenced player/friendly attack classes, six
+attackable target classes, strict 16-source-pixel broad phase, inclusive attack range, self-skip,
+object-ID scan order 7–19, and first-hit behavior. The production seam has 18 passing checks and
+uses the shared 1/16-cell world scale.
+
+Gap: damage, shields, NPC AI, elemental modifiers, randomness, and session integration are not
+implemented because their complete runtime inputs have not been isolated.
 
 ### S011 — Import and query the complete corresponding AoM world geometry and collision
 

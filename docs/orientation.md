@@ -25,11 +25,36 @@ The native world path is runtime-independent from AoM: `app/native_authored_worl
 `world::AuthoredWorldGeometry` provides base floors, authored elevated supports, source-projected
 anchors, and authored climb corridors. `app/native_world_navigation` combines those queries with
 `game/native_simulation`'s FFA tick; the one state owner is `app/native_game_session`.
+`game/native_combat` is the separate FFA-evidenced first-hit collision seam; it is not yet wired
+into the session because the damage-state contract is still incomplete.
 `app/native_player_presentation` decodes the FFA player directly from the user ROM. The
 `ffa-native-world` executable composes these through a guest-independent asset library, writes
 deterministic visual probes, or runs `app/native_world_window`. The old `world::AomWorldGeometry`
 and `tools/import_aom_world.py` remain offline/reference diagnostics and are not runtime inputs to
 this product path.
+
+Native colour presentation is intentionally authorial: `app/native_reference_palette` contains a
+checked-in eight-bank grade informed by the requested DX look, but it does not read the DX image or
+DX palette tables. `ffa-native-world` uses it by default; `--colors dmg` selects the established
+grayscale presentation for comparison. The embedded oracle's DX reconstruction remains a separate
+path and is not a native runtime dependency.
+
+The current authored-world denominator is deliberately small and explicit:
+
+| Layer | Coverage |
+| --- | ---: |
+| FFA room decode | 1,100 / 1,100 rooms |
+| Playable-room native authored views | 7 / 1,068 rooms |
+| Native terrain views | 6 map-space views |
+| Explicit terrain overlay cells | 178 cells |
+| Reusable voxel models | 19 models |
+| Proven FFA map `$00` ↔ AoM `M0000` correspondence | 256 / 256 rooms |
+
+The 97.9% legacy `shapes.txt` figure is not native voxel coverage: it counts placement decisions
+for decoded cells, while the native runtime uses exact room scenes, terrain authoring, and `.vox`
+models. The next safe authoring batch is map `$00` rooms `(6,4)`, `(8,4)`, and `(6,5)`, closing
+the existing six-view neighborhood. AoM `M0000` may guide offline review for this proven map only;
+the AoM cache and all terrain generators remain outside the native runtime.
 
 The development/runtime authority split is deliberate: FFA's ROM and decompilation guide native
 mechanics, combat, behaviours, and rules, while AoM's ROM and offline import tools guide the scale
@@ -116,7 +141,7 @@ Two things follow from this shape and are worth holding onto:
 | Own the native hand-authored world | `src/app/native_authored_world.{h,cpp}`, `src/world/authored_world_geometry.{h,cpp}` — checked-in terrain/scene loading, base floors, support/climb queries, FFA-ROM room-art assembly, and source-to-world player projection |
 | Convert exact AoM triangles for offline comparison | `src/world/aom_world_render_mesh.{h,cpp}` — bounded cache selection; never a native runtime input |
 | Decode the native FFA player | `src/app/native_player_presentation.{h,cpp}` — ROM metasprite/tile-order/2bpp decoding plus FFA coordinate-derived walk phase; no guest video or state inputs |
-| Run or probe the native world | `src/app/native_world_probe_main.cpp`, executable `ffa-native-world` — FFA-ROM plus checked-in authored data to a PNG or `--play` standalone window; diagnostic until native gameplay coverage permits replacing the default launcher |
+| Run or probe the native world | `src/app/native_world_probe_main.cpp`, executable `ffa-native-world` — FFA-ROM plus checked-in authored data to a PNG or `--play` standalone window; `--colors reference|dmg` selects the authorial or grayscale native grade; diagnostic until native gameplay coverage permits replacing the default launcher |
 | Change reusable room-pattern detection | `src/world/room_patterns.{h,cpp}` — composes named models from local tile neighborhoods and samples the immutable world embedding; exact room scenes override placements but not shared surfaces |
 | Sculpt an object by hand | a `.vox` in `data/diorama/voxels/` (MagicaVoxel, or `tools/vox/weave.py` from a text plan) — also hot-reloads |
 | How a placement keyword behaves | `src/world/metatile_shapes.cpp` (parser), `src/world/room_scene_geometry.cpp` (manual levels/planes), `src/world/diorama_mesh.cpp` (room assembly), `src/world/voxel_surface_mesh.cpp` (only exposed faces of authored voxels) |

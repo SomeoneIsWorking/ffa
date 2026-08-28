@@ -7,6 +7,7 @@
 #include <span>
 #include <string>
 
+#include "app/native_reference_palette.h"
 #include "game/native_simulation.h"
 #include "render/sprite_gpu_cache.h"
 #include "world/diorama_mesh.h"
@@ -20,7 +21,8 @@ class NativePlayerPresentation {
 
     // The caller supplies the hash-validated FFA base image. This decoder never reads guest VRAM,
     // OAM, WRAM, or an emulator state.
-    static bool create(std::span<const std::uint8_t> base_rom, NativePlayerPresentation& out, std::string& error);
+    static bool create(std::span<const std::uint8_t> base_rom, NativePlayerPresentation& out, std::string& error,
+                       NativeReferencePaletteMode palette_mode = NativeReferencePaletteMode::kAuthorial);
 
     std::optional<world::SpriteBatch> build(const game::NativePlayerState& player, std::string& error);
     std::optional<world::SpriteBatch> build(const game::NativePlayerState& player, const world::TerrainPoint& anchor,

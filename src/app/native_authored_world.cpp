@@ -44,7 +44,8 @@ bool read_start(const std::filesystem::path& path, NativeWorldStart& start, std:
 } // namespace
 
 bool NativeAuthoredWorld::create(std::span<const std::uint8_t> base_rom, const std::filesystem::path& executable,
-                                 NativeAuthoredWorld& out, std::string& error) {
+                                 NativeAuthoredWorld& out, std::string& error,
+                                 NativeReferencePaletteMode palette_mode) {
     NativeAuthoredWorld built;
     if (!built.assets_.load(base_rom, executable, error, false)) return false;
     const world::MapRooms& map = built.assets_.rom.rooms(0);
@@ -59,6 +60,7 @@ bool NativeAuthoredWorld::create(std::span<const std::uint8_t> base_rom, const s
             std::format("authored native spawn ({:.3f}, {:.3f}) is outside map $00", built.start_.x, built.start_.z);
         return false;
     }
+    built.palette_mode_ = palette_mode;
     lucent::info("world",
                  "authored native world: map $00, {}x{} rooms, {} terrain layout view(s), spawn ({:.3f}, {:.3f})",
                  map.width, map.height, built.geometry_->authored_layout_count(), built.start_.x, built.start_.z);
@@ -85,13 +87,15 @@ bool NativeAuthoredWorld::build_chunks(std::uint16_t center_x, std::uint16_t cen
     // This path intentionally passes an empty embedding library. The authored terrain files own
     // the 3D elevation; FFA's ROM is used only for its room art and presentation tables.
     const world::CliffEmbeddingLibrary no_inferred_geometry;
+    const NativeReferencePaletteStyle& palette = native_reference_palette_style(palette_mode_);
     chunks.clear();
     chunks.reserve(static_cast<std::size_t>((max_x - min_x + 1) * (max_y - min_y + 1)));
     for (int room_y = min_y; room_y <= max_y; ++room_y) {
         for (int room_x = min_x; room_x <= max_x; ++room_x) {
             std::string room_error;
-            RomRoomScene room = build_rom_room_scene(assets_.rom, {}, 0, room_x, room_y, no_inferred_geometry,
-                                                     assets_.rooms, assets_.models, look, room_error);
+            RomRoomScene room =
+                build_rom_room_scene(assets_.rom, {}, 0, room_x, room_y, no_inferred_geometry, assets_.rooms,
+                                     assets_.models, look, room_error, palette.palette_rgb);
             if (!room.mesh) {
                 error = std::format("authored room ({},{}) failed: {}", room_x, room_y, room_error);
                 chunks.clear();

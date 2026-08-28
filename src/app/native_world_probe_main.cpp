@@ -16,6 +16,7 @@
 #include "app/native_authored_world.h"
 #include "app/native_game_session.h"
 #include "app/native_player_presentation.h"
+#include "app/native_reference_palette.h"
 #include "app/native_world_window.h"
 #include "core/png.h"
 #include "core/rom_source.h"
@@ -29,20 +30,21 @@ struct Options {
     std::filesystem::path output;
     std::filesystem::path rom;
     std::string move;
-    float x          = 0.0f;
-    float z          = 0.0f;
-    float max_y      = 0.0f;
-    int radius       = 1;
-    int width        = 1024;
-    int height       = 576;
-    int ticks        = 0;
-    int frames       = 0;
-    bool play        = false;
-    bool vsync       = true;
-    bool have_output = false;
-    bool have_x      = false;
-    bool have_z      = false;
-    bool have_max_y  = false;
+    float x                                           = 0.0f;
+    float z                                           = 0.0f;
+    float max_y                                       = 0.0f;
+    int radius                                        = 1;
+    int width                                         = 1024;
+    int height                                        = 576;
+    int ticks                                         = 0;
+    int frames                                        = 0;
+    bool play                                         = false;
+    bool vsync                                        = true;
+    ffa::app::NativeReferencePaletteMode palette_mode = ffa::app::NativeReferencePaletteMode::kAuthorial;
+    bool have_output                                  = false;
+    bool have_x                                       = false;
+    bool have_z                                       = false;
+    bool have_max_y                                   = false;
 };
 
 template <typename T> bool parse_number(std::string_view text, T& value) {
@@ -64,6 +66,10 @@ std::optional<Options> parse_options(int argc, char** argv, std::string& error) 
             options.vsync = false;
             continue;
         }
+        if (argument == "--dmg") {
+            options.palette_mode = ffa::app::NativeReferencePaletteMode::kDmg;
+            continue;
+        }
         if (i + 1 >= argc) {
             error = std::format("{} needs a value", argument);
             return std::nullopt;
@@ -74,6 +80,14 @@ std::optional<Options> parse_options(int argc, char** argv, std::string& error) 
             options.have_output = true;
         } else if (argument == "--rom") {
             options.rom = value;
+        } else if (argument == "--colors") {
+            if (value == "reference" || value == "authorial") {
+                options.palette_mode = ffa::app::NativeReferencePaletteMode::kAuthorial;
+            } else if (value == "dmg") {
+                options.palette_mode = ffa::app::NativeReferencePaletteMode::kDmg;
+            } else {
+                error = std::format("invalid --colors value: {} (want reference or dmg)", value);
+            }
         } else if (argument == "--move") {
             options.move = value;
             if (options.move != "right" && options.move != "left" && options.move != "up" && options.move != "down") {
@@ -116,7 +130,7 @@ std::optional<Options> parse_options(int argc, char** argv, std::string& error) 
     if (!options.play && !options.have_output) {
         error = "usage: ffa-native-world (--out PNG | --play) [--rom ROM] [--x X --z Z --max-y Y] "
                 "[--move right|left|up|down --ticks N] [--radius N] [--width N] [--height N] "
-                "[--frames N] [--no-vsync]";
+                "[--frames N] [--colors reference|dmg] [--no-vsync]";
         return std::nullopt;
     }
     if (!options.play && options.frames != 0) {
@@ -143,7 +157,8 @@ int run_native_world(Options options) {
 
     ffa::app::NativeAuthoredWorld world;
     std::string error;
-    if (!ffa::app::NativeAuthoredWorld::create(loaded.roms->base.data, options.executable, world, error)) {
+    if (!ffa::app::NativeAuthoredWorld::create(loaded.roms->base.data, options.executable, world, error,
+                                               options.palette_mode)) {
         lucent::error("boot", "{}", error);
         return 2;
     }
@@ -172,7 +187,8 @@ int run_native_world(Options options) {
     }
 
     ffa::app::NativePlayerPresentation player_presentation;
-    if (!ffa::app::NativePlayerPresentation::create(loaded.roms->base.data, player_presentation, error)) {
+    if (!ffa::app::NativePlayerPresentation::create(loaded.roms->base.data, player_presentation, error,
+                                                    options.palette_mode)) {
         lucent::error("render", "could not load FFA player art: {}", error);
         return 2;
     }

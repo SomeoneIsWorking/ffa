@@ -80,6 +80,8 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 
 
 
+
+
 ## foundation
 
 ### rom-provision — Identify and provision the base ROM + DX patch
@@ -118,6 +120,8 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 
 
 
+
+
 ### disasm-gate — Prove the disassembly describes exactly this ROM
 - status: re-verified
 - deps: rom-provision
@@ -125,6 +129,12 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 - where: scripts/build-rom.sh
 - gap: 
 - notes: 
+
+
+
+
+
+
 
 
 
@@ -249,6 +259,8 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 
 
 
+
+
 ### ppu-timing — Timing-only PPU (LY/STAT/VBlank) + reference rasteriser
 - status: re-partial
 - deps: sm83-core
@@ -332,6 +344,8 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 
 
 
+
+
 ### timing-surface — Enumerate every way cycle count can leak into game state
 - status: re-verified
 - deps: disasm-gate
@@ -339,6 +353,12 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 - where: third_party/FFA-Disassembly/src/bank00.asm
 - gap: 
 - notes: This bounds the override problem instead of leaving it as folklore. The rLY sites are one-shot deadlines that TRUNCATE work, so a routine that finishes early changes how much the frame gets done — that is the leak. The rSTAT sites are busy-waits that absorb timing differences rather than transmitting them. Claim C023 and issue #35 attribute the observed divergence to processBackgroundRenderRequests, but the two symbols issue #35 cites as first divergences belong to the MainLoop catch-up loop and to vblankGraphicsVRAMCopy; PBRR touches neither and is gated on wVBlankDone==1 exactly, so during catch-up it does nothing at all. The class is right, the named cause is under-determined, and neither larger coupling is recorded there.
+
+
+
+
+
+
 
 
 
@@ -463,6 +483,8 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 
 
 
+
+
 ### write-watchpoint — Watch a guest address and report who wrote it
 - status: re-verified
 - deps: symbol-table
@@ -470,6 +492,12 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 - where: src/probe/ (alongside trace_points.cpp); SameBoy exposes GB_set_write_memory_callback in third_party/SameBoy/Core/memory.h
 - gap: 
 - notes: Read-only in the same sense as trace_points: a write callback observes, it does not alter the guest. Keep it in src/probe/, which is the directory's rule.
+
+
+
+
+
+
 
 
 
@@ -607,6 +635,8 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 
 
 
+
+
 ### gfx-extract — Decode tilesets, sprite sheets, metasprite tables
 - status: re-verified
 - deps: disasm-gate
@@ -643,6 +673,8 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 
 
 
+
+
 ### dx-palettes — Locate and decode the GBC palette tables in the DX image
 - status: re-verified
 - deps: rom-provision
@@ -650,6 +682,8 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 - where: src/core/ips.cpp, src/gb/machine.cpp (Model::kCgb), src/main.cpp --dx --dump-palettes
 - gap: Palettes are captured per SCENE. Turning them into per-METATILE colour is the dx-attributes step, which has transcribed the whole chain from room coordinates to a cell's palette and reproduces 320/320 room cells from the ROM; only the $DA00 tile-class table is still read live.
 - notes: Real RE work on the patched image, not a lookup. Do not fabricate colours pending it.
+
+
 
 
 
@@ -742,6 +776,8 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 
 
 
+
+
 ### template-maps — Decode template-encoded room data (9 of 16 maps)
 - status: re-verified
 - deps: map-extract
@@ -751,6 +787,8 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 - where: tools/extract/ffa_rom.py decode_template_room
 - gap: 
 - notes: The door-value base was pinned only by disassembling bank00:255d: PUSH DE/PUSH HL then POP DE/POP HL SWAPS them, so DE becomes the map table pointer and +2 lands on room_addr+6. The decompiled C left this ambiguous; the raw instructions settled it.
+
+
 
 
 
@@ -879,6 +917,8 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
   captures (168 on an 8000-frame explore run) as pairing failures rather than as evidence. Do not
   trust a per-mode figure from a build without that guard.
 - notes: Type histograms: outdoor {0:1, 2:1, 4:60, 5:35, 6:2, 7:29}; indoor {0:34, 1:8, 3:1, 4:24, 5:39, 7:2}; caves {0:47, 1:1, 4:11, 5:59, 7:5}. Note the DX patch EDITS metatile tables (bank 08), so collision analysis must use the BASE ROM, not DX rooms.
+
+
 
 
 
@@ -1064,6 +1104,12 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 
 
 
+
+
+
+
+
+
 ## game
 
 ### state-view — Read player/entities/room from WRAM by symbol
@@ -1102,6 +1148,8 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 
 
 
+
+
 ### native-overrides — Symbol-keyed native override seam (the mechanism, not the routines)
 - status: re-partial
 - deps: state-view, symbol-table
@@ -1109,6 +1157,12 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 - where: src/hooks/overrides.cpp, src/gb/machine.cpp, scripts/check-overrides.sh, tests/hooks_tests.cpp
 - gap: ONE routine is done, and it is a pure arithmetic helper — no routine that matters to the port's goals (smooth movement, a continuous camera) has been touched. And `verify` proves only that a body COMPUTES the same thing: with =on the game still diverges, because the override costs 16 cycles where the routine cost hundreds and FFA's per-frame tile copying is gated on rLY (claim C023, issue #35). Nothing here is cycle-faithful, so `on` is currently only honest for overrides that are MEANT to change behaviour.
 - notes: The seam is the deliverable of this step; the ROUTINES are the reimpl-* steps.
+
+
+
+
+
+
 
 
 
@@ -1233,6 +1287,8 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 
 
 
+
+
 ### hd2d-render — SDL3 GPU diorama renderer
 - status: re-partial
 - deps: state-view, metatile-placement, gfx-extract
@@ -1240,6 +1296,8 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 - where: src/app/scene_assets.cpp, src/world/outdoor_terrain.cpp, src/world/cliff_height_calibration.cpp, src/world/cliff_embedding.cpp, src/world/room_scenes.cpp, src/world/room_patterns.cpp, src/world/terrain_support_geometry.cpp, src/world/diorama_mesh.cpp, src/app/connected_world.cpp, data/diorama/terrain/00.plateau-heights, tools/map_world_correspondence.py, tools/measure_aom_height_reference.py, tools/compare_runtime_aom.py, docs/terrain-generation.md, tests/room_patterns_tests.cpp, tests/world_tests.cpp
 - gap: The calibrated embedding is evidenced only for connected outdoor map $00; other maps remain flat. Vine mount/dismount still needs authored 3D climb paths beyond the native on-vine predicate. The AoM visual panel is not one simultaneous Vita framebuffer. Native audio remains outside this renderer step. UI/text presentation is partial: the diorama has semantic RmlUi status, but the original dialog/window tile layer remains unpresented.
 - notes: Terrain walls are edge quads, not voxel steps, since 2026-08-25 (C088). The old per-voxel staircase lived in terrain_voxel_wall.{h,cpp}, deleted in the same change that added terrain_wall_geometry.{h,cpp}.
+
+
 
 
 
@@ -1282,6 +1340,12 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 
 
 
+
+
+
+
+
+
 ## audio
 
 ### audio — GB APU synthesis from ROM channel programs
@@ -1291,6 +1355,12 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 - where: 
 - gap: 
 - notes: 
+
+
+
+
+
+
 
 
 
@@ -1439,6 +1509,8 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 
 
 
+
+
 ### reimpl-tick — Whole-tick migration boundary: decide and record where the port takes over
 - status: authored
 - deps: timing-surface, reimpl-tile-collision
@@ -1458,3 +1530,29 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
   WHEN TO ACTUALLY DO IT: not yet, and not for the number. Translating 59,531 lines as an end in itself finishes in a state that behaves exactly like what already ships. The one thing it buys is THE ABILITY TO CHANGE THE SIMULATION AT ALL — today the port is read-only behind the glass, because the only mutation seam that exists is the one C023 killed. Start translating when a specific gameplay-touching feature demands it, not before. The preconditions stay good in the meantime: 256 KiB of SM83, four banks pure data, 1,692 unidentified lines, byte-identical rebuild.
 
   INFERENCE BOUNDARY: that recorded-rLY injection is a COMPLETE interface rests entirely on C026's enumeration. If C026 falls, Gate A's interface is incomplete and this decision inherits the wound.
+
+
+
+
+
+## presentation
+
+### native-reference-colour — Hand-authored native colour grade
+- status: authored
+- deps: rom-provision
+- evidence: src/app/native_reference_palette.cpp and native_reference_palette_tests.cpp define eight hand-authored four-colour banks; base-ROM-only native Vulkan renders differ from --colors dmg; no DX image or palette-table input
+- where: src/app/native_reference_palette.{h,cpp}, src/app/native_player_presentation.cpp, src/app/native_authored_world.cpp
+- gap: This is a visual reference judgement, not byte-faithful DX reconstruction.
+- notes: DX palette implementation remains isolated to the embedded oracle path; native runtime uses the authorial mode by default and DMG mode as an explicit comparison.
+
+
+
+## combat
+
+### native-attack-collision — Native first-hit attack collision seam
+- status: re-partial
+- deps: metatile-collision
+- evidence: src/game/native_combat.cpp and native_combat_tests.cpp reproduce the evidenced attack/target classes, strict 16-source-pixel broad phase, inclusive range, self-skip, object-ID order 7-19, and first-hit behavior; 18 checks pass.
+- where: src/game/native_combat.{h,cpp}
+- gap: Attack input, damage, shields, NPC AI, modifiers, randomness, and NativeGameSession integration remain unimplemented.
+- notes: The seam stops at collision because the complete damage-state inputs are not isolated.

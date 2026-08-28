@@ -68,7 +68,10 @@ target_include_directories(ffa_game PUBLIC src)
 target_link_libraries(ffa_game PUBLIC ffa_gb)
 
 # Standalone remake state. The embedded guest is its oracle, not a transitive runtime dependency.
-add_library(ffa_native_game STATIC src/game/native_simulation.cpp)
+add_library(ffa_native_game STATIC
+    src/game/native_simulation.cpp
+    src/game/native_combat.cpp
+)
 target_include_directories(ffa_native_game PUBLIC src)
 
 # ── shaders: GLSL -> SPIR-V, embedded so the binary needs no data files ────────────────────────
@@ -166,7 +169,10 @@ target_include_directories(ffa_render PUBLIC src ${SHADER_DIR})
 target_link_libraries(ffa_render PUBLIC ffa_world SDL3::SDL3)
 add_dependencies(ffa_render shaders)
 
-add_library(ffa_native_presentation STATIC src/app/native_player_presentation.cpp)
+add_library(ffa_native_presentation STATIC
+    src/app/native_player_presentation.cpp
+    src/app/native_reference_palette.cpp
+)
 target_include_directories(ffa_native_presentation PUBLIC src)
 target_link_libraries(ffa_native_presentation PUBLIC ffa_native_game ffa_render)
 
@@ -266,9 +272,17 @@ add_executable(ffa_native_simulation_tests tests/native_simulation_tests.cpp)
 target_link_libraries(ffa_native_simulation_tests PRIVATE ffa_native_game)
 add_test(NAME native_simulation COMMAND ffa_native_simulation_tests)
 
+add_executable(ffa_native_combat_tests tests/native_combat_tests.cpp)
+target_link_libraries(ffa_native_combat_tests PRIVATE ffa_native_game)
+add_test(NAME native_combat COMMAND ffa_native_combat_tests)
+
 add_executable(ffa_native_player_presentation_tests tests/native_player_presentation_tests.cpp)
 target_link_libraries(ffa_native_player_presentation_tests PRIVATE ffa_native_presentation)
 add_test(NAME native_player_presentation COMMAND ffa_native_player_presentation_tests)
+
+add_executable(ffa_native_reference_palette_tests tests/native_reference_palette_tests.cpp)
+target_link_libraries(ffa_native_reference_palette_tests PRIVATE ffa_native_presentation)
+add_test(NAME native_reference_palette COMMAND ffa_native_reference_palette_tests)
 
 add_executable(ffa_aom_world_geometry_tests tests/aom_world_geometry_tests.cpp)
 target_link_libraries(ffa_aom_world_geometry_tests PRIVATE ffa_world ffa_native_session)
@@ -323,6 +337,14 @@ set_tests_properties(native_renderer_checkpoint PROPERTIES WORKING_DIRECTORY ${C
 add_test(NAME tidy_live_geometry
          COMMAND ${CLANG_TIDY_EXE} -p ${CMAKE_BINARY_DIR}
                  ${CMAKE_CURRENT_SOURCE_DIR}/src/app/live_geometry_cache.cpp)
+add_test(NAME tidy_native_reference_palette
+         COMMAND ${CLANG_TIDY_EXE} -p ${CMAKE_BINARY_DIR}
+                 ${CMAKE_CURRENT_SOURCE_DIR}/src/app/native_reference_palette.cpp
+                 ${CMAKE_CURRENT_SOURCE_DIR}/tests/native_reference_palette_tests.cpp)
+add_test(NAME tidy_native_combat
+         COMMAND ${CLANG_TIDY_EXE} -p ${CMAKE_BINARY_DIR}
+                 ${CMAKE_CURRENT_SOURCE_DIR}/src/game/native_combat.cpp
+                 ${CMAKE_CURRENT_SOURCE_DIR}/tests/native_combat_tests.cpp)
 add_test(NAME tidy_connected_world
          COMMAND ${CLANG_TIDY_EXE} -p ${CMAKE_BINARY_DIR}
                  ${CMAKE_CURRENT_SOURCE_DIR}/src/app/connected_world.cpp
@@ -440,6 +462,7 @@ set(FORMATTED_SOURCES
     src/app/native_renderer_state.cpp src/app/native_renderer_state.h
     src/app/native_game_session.cpp src/app/native_game_session.h
     src/app/native_player_presentation.cpp src/app/native_player_presentation.h
+    src/app/native_reference_palette.cpp src/app/native_reference_palette.h
     src/app/native_world_window.cpp src/app/native_world_window.h
     src/app/native_world_probe_main.cpp
     src/app/native_world_navigation.cpp src/app/native_world_navigation.h
@@ -449,6 +472,7 @@ set(FORMATTED_SOURCES
     src/app/scene_assets.cpp src/app/scene_assets.h
     src/app/window.cpp src/app/window.h
     src/game/facing.h src/game/native_simulation.cpp src/game/native_simulation.h src/game/state.h src/game/timing.h
+    src/game/native_combat.cpp src/game/native_combat.h
     src/gb/machine.cpp src/gb/machine.h src/hooks/overrides.h src/main.cpp
     src/render/camera_rig.cpp src/render/camera_rig.h
     src/render/camera_view.cpp src/render/camera_view.h
@@ -481,7 +505,7 @@ set(FORMATTED_SOURCES
     src/world/vox_model.h src/world/voxel_surface_mesh.cpp src/world/voxel_surface_mesh.h
     tests/aom_world_geometry_tests.cpp tests/app_tests.cpp tests/core_tests.cpp tests/gb_tests.cpp
     tests/native_renderer_checkpoint_tests.cpp
-    tests/native_player_presentation_tests.cpp tests/native_simulation_tests.cpp
+    tests/native_combat_tests.cpp tests/native_player_presentation_tests.cpp tests/native_reference_palette_tests.cpp tests/native_simulation_tests.cpp
     tests/render_tests.cpp tests/room_patterns_tests.cpp tests/room_scene_geometry_tests.cpp
     tests/voxel_surface_tests.cpp tests/world_tests.cpp)
 add_test(NAME format COMMAND ${CLANG_FORMAT_EXE} --dry-run --Werror ${FORMATTED_SOURCES})

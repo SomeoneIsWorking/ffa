@@ -68,7 +68,8 @@ bool decode_dx_palette(std::span<const std::uint8_t> image, int map, int rx, int
 RomRoomScene build_rom_room_scene(const world::RomData& rom, std::span<const std::uint8_t> dx_image, int map, int rx,
                                   int ry, const world::CliffEmbeddingLibrary& cliffs,
                                   const world::RoomSceneLibrary& rooms, const world::VoxLibrary& models,
-                                  const render::Look& look, std::string& error) {
+                                  const render::Look& look, std::string& error,
+                                  std::span<const float> palette_override) {
     RomRoomScene scene;
     const auto grid = rom.room_grid(map, rx, ry, error);
     if (grid.size() != static_cast<std::size_t>(world::kRoomW * world::kRoomH)) return scene;
@@ -80,7 +81,16 @@ RomRoomScene build_rom_room_scene(const world::RomData& rom, std::span<const std
     std::copy(grid.begin(), grid.end(), scene.room.tiles.begin());
 
     std::array<std::uint8_t, 256> tile_palette{};
-    scene.dx_colour = decode_dx_palette(dx_image, map, rx, ry, tile_palette, scene.palette_rgb);
+    if (palette_override.empty()) {
+        scene.dx_colour = decode_dx_palette(dx_image, map, rx, ry, tile_palette, scene.palette_rgb);
+    } else {
+        if (palette_override.size() != 32 * 3) {
+            error = "native palette override must contain exactly 32 RGB colours";
+            return {};
+        }
+        scene.palette_rgb.assign(palette_override.begin(), palette_override.end());
+        scene.dx_colour = false;
+    }
 
     scene.tile_atlas.assign(static_cast<std::size_t>(render::kBgAtlasW) * render::kBgAtlasH, 0u);
     for (int tile = 0; tile < 256; ++tile) {
