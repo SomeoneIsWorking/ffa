@@ -54,9 +54,9 @@ The native game uses only the base FFA ROM and checked-in authoring:
 
 It does not read an AoM archive or generated AoM cache. The current migration slice covers FFA
 directional movement, a hand-authored twenty-two-room voxel region with connected west/north/east
-extensions, FFA player/Rabite art, sword combat timing, deferred damage, and the Rabite's decoded
-cardinal projectile; progression, menus, saves, full actor/projectile behavior, and the rest of the
-world are still being migrated.
+extensions, volumetric authored landmarks, FFA player/Rabite art, sword combat timing, deferred
+damage, and the Rabite's decoded cardinal projectile; progression, menus, saves, full
+actor/projectile behavior, and the rest of the world are still being migrated.
 
 ## How it works
 
@@ -83,12 +83,13 @@ trusted.
 | Path | Role |
 | --- | --- |
 | `run.sh`, `bootstrap.py`, `pyproject.toml`, `uv.lock` | locked native Godot launcher and setup policy |
-| `godot/` | native game, editor authoring, ported gameplay state, and FFA asset decoders |
+| `godot/` | native game, editor authoring, ported gameplay state, voxel presentation, and FFA asset decoders |
 | `src/core/` | ROM provisioning, config, logging |
 | `src/gb/` | the guest machine (SameBoy Core) and the ROM symbol table |
 | `src/hooks/` | symbol-keyed native override registry |
 | `src/game/` | native view of live game state, read from WRAM by symbol |
 | `src/world/` | extracted maps, metatiles, heights, materials |
+| `data/diorama/` | hand-authored terrain, voxel models, prop placements, and native setup |
 | `src/render/` | SDL3 GPU diorama renderer |
 | `src/app/` | SDL window, RmlUi control panel, input and asset orchestration |
 | `tools/` | ROM extraction, symbol generation, metatile authoring |

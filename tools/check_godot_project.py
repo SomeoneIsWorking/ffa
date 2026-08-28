@@ -84,6 +84,7 @@ def main() -> int:
         "res://godot/game/target_state_self_test.gd",
         "res://godot/game/weapon_damage_resolver_self_test.gd",
         "res://godot/world/authored_world_topology_self_test.gd",
+        "res://godot/world/authored_voxel_props_self_test.gd",
         "res://godot/editor/terrain_inspection_overlay_self_test.gd",
     )
     for script in scripts:

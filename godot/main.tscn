@@ -1,7 +1,8 @@
-[gd_scene load_steps=5 format=3]
+[gd_scene load_steps=6 format=3]
 
 [ext_resource type="Script" path="res://godot/world/voxel_world_preview.gd" id="1_preview"]
 [ext_resource type="Script" path="res://godot/app/preview_camera.gd" id="2_camera"]
+[ext_resource type="Script" path="res://godot/world/authored_voxel_props.gd" id="3_props"]
 
 [sub_resource type="Environment" id="Environment_preview"]
 background_mode = 1
@@ -17,6 +18,9 @@ environment = SubResource("Environment_preview")
 
 [node name="VoxelWorldPreview" type="Node3D" parent="."]
 script = ExtResource("1_preview")
+
+[node name="AuthoredVoxelProps" type="Node3D" parent="."]
+script = ExtResource("3_props")
 
 [node name="Camera3D" type="Camera3D" parent="."]
 position = Vector3(78, 25, 75)

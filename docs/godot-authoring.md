@@ -13,6 +13,11 @@ grid; `-1` means void and positive values are world-unit elevations. Values can 
 sixteenth-unit increments and are written back to the same `.terrain` file with **Save terrain**.
 Comments, facade lines, climb lines, and other authoring data remain in that source file.
 
+The native scene and editor preview also read `data/diorama/native-props.txt`. Each `prop` record
+places a checked-in MagicaVoxel model from `data/diorama/voxels/` at a centered, 1/16-aligned base
+anchor. The model's occupancy and palette are authored in the `.vox` file; the Godot owner emits
+only exposed voxel faces and does not create collision or infer shape from ROM art.
+
 The topology self-test checks room-key coverage, room-floor count, support seams, and a connected
 component census. The current extension is deliberately authored across the west, north, and east
 edges of the original region, so movement can leave the initial 4x3 cluster without a generated

@@ -176,6 +176,8 @@ seam is therefore evidence-backed library behavior, not playable combat yet.
 Evidence: `project.godot` opens `godot/main.tscn`; `godot/world/authored_world_topology.gd` loads the
 map-wide support contours, room terrain sources, and authored native spawn, while
 `godot/world/voxel_world_preview.gd` emits top/edge/support surfaces at `1.0 / 16.0` world-unit spacing;
+`godot/world/authored_voxel_props.gd` emits exposed faces from the eight placements in
+`data/diorama/native-props.txt` using the same voxel size;
 `godot/editor/terrain_authoring_dock.gd` exposes each 10x8 room height grid and saves edits through
 `godot/world/terrain_document.gd` back to the existing `.terrain` files. The inspection overlay
 provides a bounded 10×8 cell/lattice view for the same source documents. Godot 4.6.2 headless
@@ -183,15 +185,16 @@ project and editor loads complete without script parse errors. The topology self
 twenty-two-room map-$00 region, support seams, source projection, spawn parsing, positive voxel
 output, and the connected walkable-cell census.
 
-Gap: the editor preview itself intentionally does not load FFA ROM art, props, actors, or simulation;
+Gap: the editor preview itself intentionally does not load FFA ROM art, actors, or simulation; the
+authored props are visual only and do not yet participate in collision or interaction;
 the separate native scene owns that initialization. A repository-root Godot scan can still encounter
 pre-existing malformed diagnostic assets under ignored legacy/reference directories; those are outside
 the Godot authoring surface and must not become runtime inputs.
 
 ### S016 — Initialize a Godot native FFA session from authored voxels and supplied FFA assets
 
-Evidence: `godot/game.tscn` composes the authored voxel preview, player and data-driven NPC billboards, follow
-camera, HUD, and native session. `godot/world/authored_world_topology.gd` supplies the authored
+Evidence: `godot/game.tscn` composes the authored voxel preview, eight placed volumetric landmarks,
+player and data-driven NPC billboards, follow camera, HUD, and native session. `godot/world/authored_world_topology.gd` supplies the authored
 spawn and support projection used by the session. `godot/assets/ffa_rom_source.gd` validates the supplied base image
 by size and SHA-1; `godot/assets/ffa_player_decoder.gd`, `godot/assets/ffa_npc_decoder.gd`,
 `godot/app/player_billboard.gd`, `godot/app/npc_billboard.gd`, and `godot/app/native_npc_roster.gd` decode, bind, and present FFA actors during
