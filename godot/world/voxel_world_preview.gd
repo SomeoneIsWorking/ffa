@@ -2,6 +2,7 @@
 extends Node3D
 
 const TerrainDocumentClass = preload("res://godot/world/terrain_document.gd")
+const AuthoredWorldTopology = preload("res://godot/world/authored_world_topology.gd")
 const VoxelScale = preload("res://godot/game/voxel_scale.gd")
 const ROOM_WIDTH = TerrainDocumentClass.ROOM_WIDTH
 const ROOM_HEIGHT = TerrainDocumentClass.ROOM_HEIGHT
@@ -17,6 +18,7 @@ const VOXEL_SIZE: float = VoxelScale.VOXEL_SIZE
 
 var _mesh_instance: MeshInstance3D
 var _heights: Dictionary = {}
+var _topology
 var _last_terrain_directory := ""
 
 func _ready() -> void:
@@ -34,22 +36,26 @@ func rebuild() -> void:
 		_mesh_instance.queue_free()
 		_mesh_instance = null
 
+	_topology = AuthoredWorldTopology.load_from_directory(terrain_directory, 0)
 	var heights: Dictionary = {}
-	var directory := DirAccess.open(terrain_directory)
-	if directory == null:
-		return
-	for filename in directory.get_files():
-		var room: Variant = _room_key(filename)
-		if room == null:
-			continue
-		var document = TerrainDocumentClass.load_from_file(terrain_directory.path_join(filename))
-		if document == null:
-			continue
-		for row in range(ROOM_HEIGHT):
-			for column in range(ROOM_WIDTH):
-				var level: float = document.level_at(column, row)
-				if level >= 0.0:
-					heights[Vector2i(room.x * ROOM_WIDTH + column, room.y * ROOM_HEIGHT + row)] = level
+	if _topology != null:
+		heights = _topology.room_floor_levels()
+	else:
+		var directory := DirAccess.open(terrain_directory)
+		if directory == null:
+			return
+		for filename in directory.get_files():
+			var room: Variant = _room_key(filename)
+			if room == null:
+				continue
+			var document = TerrainDocumentClass.load_from_file(terrain_directory.path_join(filename))
+			if document == null:
+				continue
+			for row in range(ROOM_HEIGHT):
+				for column in range(ROOM_WIDTH):
+					var level: float = document.level_at(column, row)
+					if level >= 0.0:
+						heights[Vector2i(room.x * ROOM_WIDTH + column, room.y * ROOM_HEIGHT + row)] = level
 	_heights = heights.duplicate()
 
 	var vertices := PackedVector3Array()
@@ -60,6 +66,8 @@ func rebuild() -> void:
 		var level: float = heights[cell]
 		_append_cell_top(vertices, normals, colors, cell, level)
 		_append_cell_edges(vertices, normals, colors, heights, cell, level)
+	if _topology != null:
+		_append_support_voxels(vertices, normals, colors, _topology.support_voxels())
 
 	if vertices.is_empty():
 		return
@@ -86,10 +94,71 @@ func rebuild() -> void:
 func floor_for_step(_from: Vector3, destination: Vector3):
 	if not is_finite(destination.x) or not is_finite(destination.z) or destination.x < 0.0 or destination.z < 0.0:
 		return null
+	if _topology != null:
+		return _topology.floor_level_at(destination)
 	var cell := Vector2i(floori(destination.x), floori(destination.z))
 	if not _heights.has(cell):
 		return null
 	return float(_heights[cell])
+
+
+func project_authored_position(source_position: Vector3):
+	if _topology == null:
+		return null
+	return _topology.project_position(source_position)
+
+
+func authored_spawn():
+	if _topology == null:
+		return null
+	return _topology.authored_spawn()
+
+
+func authored_room_keys() -> Array[Vector2i]:
+	if _topology == null:
+		return []
+	return _topology.room_keys()
+
+
+func _append_support_voxels(vertices: PackedVector3Array, normals: PackedVector3Array,
+		colors: PackedColorArray, voxels: Array[Dictionary]) -> void:
+	var occupied: Dictionary = {}
+	for voxel in voxels:
+		occupied[voxel.world_voxel] = voxel
+	for voxel in voxels:
+		var grid: Vector3i = voxel.world_voxel
+		var level: float = voxel.level
+		var x0 := float(grid.x) * VOXEL_SIZE
+		var x1 := x0 + VOXEL_SIZE
+		var z0 := float(grid.z) * VOXEL_SIZE
+		var z1 := z0 + VOXEL_SIZE
+		var y := float(grid.y) * VOXEL_SIZE
+		_append_quad(vertices, normals, colors,
+			Vector3(x0, y, z0), Vector3(x1, y, z0), Vector3(x1, y, z1), Vector3(x0, y, z1),
+			Vector3.UP, _top_color(level))
+		var level_voxels := grid.y
+		for side in [[Vector3i(-1, 0, 0), Vector3.LEFT], [Vector3i(1, 0, 0), Vector3.RIGHT],
+				[Vector3i(0, 0, -1), Vector3.FORWARD], [Vector3i(0, 0, 1), Vector3.BACK]]:
+			var neighbour: Vector3i = grid + side[0]
+			if occupied.has(neighbour):
+				continue
+			var normal: Vector3 = side[1]
+			var side_color := _side_color(level)
+			for vertical in range(level_voxels):
+				var y0 := float(vertical) * VOXEL_SIZE
+				var y1 := y0 + VOXEL_SIZE
+				if normal == Vector3.LEFT:
+					_append_quad(vertices, normals, colors, Vector3(x0, y0, z1), Vector3(x0, y0, z0),
+						Vector3(x0, y1, z0), Vector3(x0, y1, z1), normal, side_color)
+				elif normal == Vector3.RIGHT:
+					_append_quad(vertices, normals, colors, Vector3(x1, y0, z0), Vector3(x1, y0, z1),
+						Vector3(x1, y1, z1), Vector3(x1, y1, z0), normal, side_color)
+				elif normal == Vector3.FORWARD:
+					_append_quad(vertices, normals, colors, Vector3(x1, y0, z0), Vector3(x0, y0, z0),
+						Vector3(x0, y1, z0), Vector3(x1, y1, z0), normal, side_color)
+				else:
+					_append_quad(vertices, normals, colors, Vector3(x0, y0, z1), Vector3(x1, y0, z1),
+						Vector3(x1, y1, z1), Vector3(x0, y1, z1), normal, side_color)
 
 func _append_cell_top(vertices: PackedVector3Array, normals: PackedVector3Array, colors: PackedColorArray,
 		cell: Vector2i, level: float) -> void:

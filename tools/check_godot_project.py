@@ -69,8 +69,11 @@ def main() -> int:
         "res://godot/assets/ffa_npc_self_test.gd",
         "res://godot/game/self_test.gd",
         "res://godot/game/rabite_behavior_self_test.gd",
+        "res://godot/game/player_vitals_self_test.gd",
         "res://godot/game/session_self_test.gd",
         "res://godot/game/target_state_self_test.gd",
+        "res://godot/game/weapon_damage_resolver_self_test.gd",
+        "res://godot/world/authored_world_topology_self_test.gd",
         "res://godot/editor/terrain_inspection_overlay_self_test.gd",
     )
     for script in scripts:

@@ -19,6 +19,9 @@ func _run_real_session() -> void:
 	_check(session._player != null, "real-ROM session initializes its native player")
 	_check(session._sword_streams.size() == 16,
 		"session prepares every directional attack stream during initialization")
+	_check(session._rom.is_empty(), "session releases source ROM bytes after initialization")
+	_check(session._player != null and session._player.position == Vector3(77.0, 3.0, 44.5),
+		"session starts from the hand-authored native spawn")
 	_check(session._active_attack == null, "session begins without an active attack")
 	if session._player != null:
 		session._fixed_tick(InputFrame.A)

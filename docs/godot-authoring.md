@@ -2,8 +2,9 @@
 
 Godot is the editor and eventual shipping host for the native remake. Open the repository root as
 a Godot project, then open `godot/main.tscn`. The `VoxelWorldPreview` node is a `@tool` scene: it
-reads `data/diorama/terrain/*.terrain` and builds the connected authored surfaces using one shared
-voxel size of `1/16` world unit.
+reads `data/diorama/terrain/*.terrain`, the map-wide contours in `00-map.terrain`, and the authored
+spawn in `native-start.txt`; it builds the connected authored surfaces using one shared voxel size
+of `1/16` world unit.
 
 The **FFA voxel terrain** dock lists the hand-authored room files. Each room has a 10x8 elevation
 grid; `-1` means void and positive values are world-unit elevations. Values can be entered in

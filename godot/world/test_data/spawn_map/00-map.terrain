@@ -1,0 +1,3 @@
+# Parser regression fixture: map-wide topology may carry one authored spawn after its supports.
+support fixture level=1 wall=$51 projection=world  0 2  2 2  2 0  0 0
+spawn 77 44.5 3

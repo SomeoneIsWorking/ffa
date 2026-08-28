@@ -69,11 +69,20 @@ func _ready() -> void:
 		set_process(false)
 		return
 
-	_player = PlayerState.new(Vector3(65.0, 11.0, 36.0))
+	# Every presentation and attack definition is now owned by native Godot state.  Do not retain
+	# the source image beyond initialization: gameplay must not become a hidden ROM reader.
+	_rom = PackedByteArray()
+	var authored_spawn: Variant = world.authored_spawn()
+	if not authored_spawn is Vector3:
+		_rom_error = "authored native spawn is missing from the world source"
+		status_label.text = _rom_error
+		set_process(false)
+		return
+	_player = PlayerState.new(authored_spawn)
 	_targets = [{
 		"object_id": 7,
 		"collision_flags": 0x91,
-		"position": Vector3(64.125, 11.0, 35.4375),
+		"position": authored_spawn + Vector3(-0.875, 0.0, -0.5625),
 	}]
 	_driver = FixedStepDriver.new()
 	_floor_query = Callable(world, "floor_for_step")
@@ -124,7 +133,7 @@ func _resolve_active_attack_hit() -> void:
 func _update_presentation() -> void:
 	if _player == null:
 		return
-	player_marker.position = _player.position + Vector3(0.0, 0.55, 0.0)
+	player_marker.position = _project_for_presentation(_player.position) + Vector3(0.0, 0.55, 0.0)
 	var combat_status := ""
 	if _active_attack != null and _active_attack.active:
 		combat_status = "\nSword frame %d" % _active_attack.current_step
@@ -132,4 +141,9 @@ func _update_presentation() -> void:
 		combat_status += "\nHit NPC $%02X (damage deferred)" % _last_hit_target
 	status_label.text = "FFA native\nroom-space: %.3f, %.3f, %.3f\nticks: %d\nArrow keys move · Z/X attack%s" % [
 		_player.position.x, _player.position.y, _player.position.z, _player.tick_count, combat_status]
-	rabite_marker.position = _targets[0].position + Vector3(0.0, 0.55, 0.0)
+	rabite_marker.position = _project_for_presentation(_targets[0].position) + Vector3(0.0, 0.55, 0.0)
+
+
+func _project_for_presentation(source_position: Vector3) -> Vector3:
+	var projected: Variant = world.project_authored_position(source_position)
+	return projected if projected is Vector3 else source_position

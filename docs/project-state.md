@@ -176,12 +176,14 @@ seam is therefore evidence-backed library behavior, not playable combat yet.
 
 ### S015 — Inspect and hand-tune the authored voxel world in Godot
 
-Evidence: `project.godot` opens `godot/main.tscn`; `godot/world/voxel_world_preview.gd` reads the
-checked-in room terrain sources and emits top/edge surfaces at `1.0 / 16.0` world-unit spacing;
+Evidence: `project.godot` opens `godot/main.tscn`; `godot/world/authored_world_topology.gd` loads the
+map-wide support contours, room terrain sources, and authored native spawn, while
+`godot/world/voxel_world_preview.gd` emits top/edge/support surfaces at `1.0 / 16.0` world-unit spacing;
 `godot/editor/terrain_authoring_dock.gd` exposes each 10x8 room height grid and saves edits through
 `godot/world/terrain_document.gd` back to the existing `.terrain` files. The inspection overlay
 provides a bounded 10×8 cell/lattice view for the same source documents. Godot 4.6.2 headless
-project and editor loads complete without script parse errors.
+project and editor loads complete without script parse errors. The topology self-test covers the
+nine-room map-$00 cluster, support seams, source projection, spawn parsing, and positive voxel output.
 
 Gap: the editor preview itself intentionally does not load FFA ROM art, props, actors, or simulation;
 the separate native scene owns that initialization. A repository-root Godot scan can still encounter
@@ -191,7 +193,8 @@ the Godot authoring surface and must not become runtime inputs.
 ### S016 — Initialize a Godot native FFA session from authored voxels and supplied FFA assets
 
 Evidence: `godot/game.tscn` composes the authored voxel preview, player and Rabite billboards, follow
-camera, HUD, and native session. `godot/assets/ffa_rom_source.gd` validates the supplied base image
+camera, HUD, and native session. `godot/world/authored_world_topology.gd` supplies the authored
+spawn and support projection used by the session. `godot/assets/ffa_rom_source.gd` validates the supplied base image
 by size and SHA-1; `godot/assets/ffa_player_decoder.gd`, `godot/assets/ffa_npc_decoder.gd`,
 `godot/app/player_billboard.gd`, and `godot/app/npc_billboard.gd` decode and present FFA actors during
 scene initialization. `godot/assets/ffa_attack_frame_decoder.gd` decodes the evidenced sword header,
@@ -199,13 +202,19 @@ all 16 directional stream pointers, and signed source-offset records; `godot/gam
 runs the normal sword stream at its four-logic-tick speed, while `godot/game/combat_resolver.gd`
 resolves the first target without applying damage. `godot/game/player_state.gd` and
 `godot/game/fixed_step_driver.gd` provide guest-independent movement and measured cadence;
-`godot/game/target_state.gd` preserves the separate NPC runtime/stat fields for the next damage seam.
+`godot/game/target_state.gd` preserves the separate NPC runtime/stat fields and applies caller-
+supplied deferred damage; `godot/game/player_vitals.gd` preserves the separate player current/max
+HP fields and saturating subtraction. `godot/game/weapon_damage_resolver.gd` resolves the bounded
+physical weapon calculation into a queued damage scalar using explicit AP, defense, element,
+charge, and RNG inputs.
 The asset, NPC, target, game, editor, editor-load, and explicit game-scene checks pass with the real
-validated ROM from the existing disassembly checkout and with the ROM-missing refusal path.
+validated ROM from the existing disassembly checkout and with the ROM-missing refusal path. The
+Godot project checker runs the topology and damage arithmetic self-tests in addition to the existing
+asset/session checks.
 
-Gap: initialization currently keeps the validated ROM bytes in memory while creating actor textures
-and decoding the sword/Rabite definitions; a durable generated asset cache/provisioning command is
-not yet present. The Rabite is one hand-authored target fixture, and the active attack only reports
+Gap: initialization currently decodes actor textures and the sword/Rabite definitions directly from
+the validated ROM, then releases the source bytes; a durable generated asset cache/provisioning
+command is not yet present. The Rabite is one hand-authored target fixture, and the active attack only reports
 its first collision. `rabite_behavior.gd` isolates the evidenced timer/selector/action-table
 boundary, but is not yet composed with a moving actor or session state. Session HP/deferred damage,
 moving/special attack streams, props, room streaming, saves, menus, and `run.sh` integration remain
