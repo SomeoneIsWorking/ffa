@@ -22,6 +22,7 @@ const PlayerState = preload("res://godot/game/player_state.gd")
 const InputFrame = preload("res://godot/game/input_frame.gd")
 
 @onready var world = $World
+@onready var prop_collision = $PropCollision
 @onready var player_marker: Sprite3D = $Player
 @onready var rabite_marker: Sprite3D = $Rabite
 @onready var npc_marker_parent: Node3D = $NpcActors
@@ -194,7 +195,7 @@ func _ready() -> void:
 		set_process(false)
 		return
 	_player = PlayerState.new(authored_spawn)
-	_floor_query = Callable(world, "floor_for_step")
+	_floor_query = Callable(self, "_floor_for_step")
 	var roster_result := NativeNpcRoster.create(actor_source.entries, _npc_definitions, _npc_stats_by_index,
 		_npc_behavior_table, _random_state, _floor_query, npc_marker_parent, rabite_marker)
 	if not roster_result.ok:
@@ -463,3 +464,12 @@ func _target_index(object_id: int) -> int:
 func _project_for_presentation(source_position: Vector3) -> Vector3:
 	var projected: Variant = world.project_authored_position(source_position)
 	return projected if projected is Vector3 else source_position
+
+
+func _floor_for_step(from: Vector3, destination: Vector3):
+	var floor_level: Variant = world.floor_for_step(from, destination)
+	if floor_level == null:
+		return null
+	if prop_collision != null and prop_collision.blocks_step(destination, floor_level):
+		return null
+	return floor_level

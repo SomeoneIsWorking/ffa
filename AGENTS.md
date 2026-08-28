@@ -31,12 +31,14 @@ their implementations.
 
 **Godot is the intended native product and authoring host.** `project.godot` and `godot/main.tscn`
 own the future shipping scene; `godot/world` owns the editor/runtime representation of the
-hand-authored 1/16-lattice terrain; `godot/editor` owns inspection and authoring controls; and
+hand-authored 1/16-lattice terrain and prop occupancy; `godot/editor` owns inspection and authoring controls; and
 FFA-derived simulation/assets are separate gameplay/presentation owners: `godot/app/physical_input.gd`
 translates OS keys, `godot/game` owns fixed-step/player/attack/first-hit state, and `godot/assets`
 owns initialization-time FFA decoding. The current C++/SDL path remains the verified migration oracle
 until the Godot scene has the complete simulation and user-facing play path. The editor may read and
-write the existing `.terrain` source files. The Godot native scene may open the supplied FFA ROM
+write the existing `.terrain` source files. `godot/world/authored_voxel_prop_collision.gd` owns
+the separate occupancy-based obstruction query shared by native player/NPC stepping; it does not
+alter authored floor heights. The Godot native scene may open the supplied FFA ROM
 during initialization to prepare presentation assets; AoM and DX inputs remain offline development
 references and are never opened by the Godot runtime.
 

@@ -178,6 +178,8 @@ map-wide support contours, room terrain sources, and authored native spawn, whil
 `godot/world/voxel_world_preview.gd` emits top/edge/support surfaces at `1.0 / 16.0` world-unit spacing;
 `godot/world/authored_voxel_props.gd` emits exposed faces from the eight placements in
 `data/diorama/native-props.txt` using the same voxel size;
+`godot/world/authored_voxel_prop_collision.gd` indexes those same occupied voxels for solid
+horizontal step rejection;
 `godot/editor/terrain_authoring_dock.gd` exposes each 10x8 room height grid and saves edits through
 `godot/world/terrain_document.gd` back to the existing `.terrain` files. The inspection overlay
 provides a bounded 10×8 cell/lattice view for the same source documents. Godot 4.6.2 headless
@@ -186,7 +188,8 @@ twenty-two-room map-$00 region, support seams, source projection, spawn parsing,
 output, and the connected walkable-cell census.
 
 Gap: the editor preview itself intentionally does not load FFA ROM art, actors, or simulation; the
-authored props are visual only and do not yet participate in collision or interaction;
+authored prop collision owner currently covers only horizontal feet-column obstruction, while
+prop interaction, vertical clearance, and topology editing remain unimplemented;
 the separate native scene owns that initialization. A repository-root Godot scan can still encounter
 pre-existing malformed diagnostic assets under ignored legacy/reference directories; those are outside
 the Godot authoring surface and must not become runtime inputs.
@@ -194,7 +197,8 @@ the Godot authoring surface and must not become runtime inputs.
 ### S016 — Initialize a Godot native FFA session from authored voxels and supplied FFA assets
 
 Evidence: `godot/game.tscn` composes the authored voxel preview, eight placed volumetric landmarks,
-player and data-driven NPC billboards, follow camera, HUD, and native session. `godot/world/authored_world_topology.gd` supplies the authored
+the authored prop collision query, player and data-driven NPC billboards, follow camera, HUD, and
+native session. `godot/world/authored_world_topology.gd` supplies the authored
 spawn and support projection used by the session. `godot/assets/ffa_rom_source.gd` validates the supplied base image
 by size and SHA-1; `godot/assets/ffa_player_decoder.gd`, `godot/assets/ffa_npc_decoder.gd`,
 `godot/app/player_billboard.gd`, `godot/app/npc_billboard.gd`, and `godot/app/native_npc_roster.gd` decode, bind, and present FFA actors during
@@ -258,8 +262,8 @@ target runtime state, direct actions, the `$20-$3f` and `$44-$5f` `call_03_5535 
 `godot/game/npc_object_jump_handler.gd` (including Rabite `$6c-$7b`); the direct dispatcher also
 completes the disassembly's `$00`, `$16-$1a`, `$40-$43`, `$60-$63`, and `$80+` no-op entries.
 The native session now emits and resolves the Rabite's action `$02` projectile request, but other
-projectile classes and status-effect delivery remain missing. Props, room streaming, saves, menus,
-and complete actor behavior remain missing, so this scene is the
+projectile classes and status-effect delivery remain missing. Prop interaction/vertical clearance,
+room streaming, saves, menus, and complete actor behavior remain missing, so this scene is the
 native product start but not yet the complete game.
 
 ### S011 — Import and query the complete corresponding AoM world geometry and collision

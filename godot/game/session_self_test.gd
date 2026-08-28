@@ -37,6 +37,10 @@ func _run_real_session() -> void:
 		session._npc_roster.records[3].entry.kind == "goblin" and
 		session._npc_roster.markers.size() == 4,
 		"session instantiates the checked-in Rabite/Goblin roster and its billboard markers")
+	var blocked_floor: Variant = session._floor_query.call(Vector3(79.0, 3.0, 43.5), Vector3(79.0, 3.0, 43.5))
+	var open_floor: Variant = session._floor_query.call(Vector3(77.0, 3.0, 44.5), Vector3(77.0, 3.0, 44.5))
+	_check(blocked_floor == null and open_floor == 3.0,
+		"production session feeds authored voxel prop occupancy into the native floor query")
 	_check(session._target_state != null and session._target_state.current_hp == 3 and
 		session._target_state.behavior_delay >= 1 and session._target_state.behavior_delay <= 8 and
 		session._target_state.damage_timer == 0,

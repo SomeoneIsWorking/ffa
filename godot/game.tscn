@@ -1,4 +1,4 @@
-[gd_scene load_steps=10 format=3]
+[gd_scene load_steps=11 format=3]
 
 [ext_resource type="Script" path="res://godot/app/native_game_session.gd" id="1_session"]
 [ext_resource type="Script" path="res://godot/world/voxel_world_preview.gd" id="2_world"]
@@ -6,6 +6,7 @@
 [ext_resource type="Script" path="res://godot/app/follow_camera.gd" id="4_camera"]
 [ext_resource type="Script" path="res://godot/app/npc_billboard.gd" id="5_rabite"]
 [ext_resource type="Script" path="res://godot/world/authored_voxel_props.gd" id="6_props"]
+[ext_resource type="Script" path="res://godot/world/authored_voxel_prop_collision.gd" id="7_prop_collision"]
 
 [sub_resource type="Environment" id="Environment_game"]
 background_mode = 1
@@ -28,6 +29,9 @@ script = ExtResource("2_world")
 
 [node name="Props" type="Node3D" parent="."]
 script = ExtResource("6_props")
+
+[node name="PropCollision" type="Node3D" parent="."]
+script = ExtResource("7_prop_collision")
 
 [node name="Player" type="Sprite3D" parent="."]
 script = ExtResource("3_player")
