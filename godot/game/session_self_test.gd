@@ -50,8 +50,9 @@ func _run_real_session() -> void:
 			session._fixed_tick(0)
 			ticks_until_damage += 1
 		_check(ticks_until_damage < 16 and session._target_state.current_hp == 0 and
-			session._target_state.pending_damage == 0 and not session._targets[0].active,
-			"production session applies marked damage on the NPC behavior timer and records death")
+			session._target_state.pending_damage == 0 and not session._targets[0].active and
+			not session.rabite_marker.visible,
+			"production session applies marked damage on the NPC behavior timer and hides the dead actor")
 		for _tick in 64:
 			session._fixed_tick(0)
 		_check(session._active_attack == null or not session._active_attack.active,

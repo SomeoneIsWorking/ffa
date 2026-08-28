@@ -182,6 +182,7 @@ func _fixed_tick(injected_held_buttons: int = -1) -> void:
 		_targets[0]["pending_damage"] = _target_state.pending_damage
 		if _last_damage_application.get("killed", false):
 			_targets[0]["active"] = false
+			rabite_marker.visible = bool(_targets[0]["active"])
 	var dispatch_requested: bool = _player.tick(held, _floor_query, _active_attack != null and _active_attack.active)
 	if dispatch_requested:
 		_start_sword_attack()
