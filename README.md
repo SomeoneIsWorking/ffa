@@ -1,8 +1,9 @@
-# ffa — Final Fantasy Adventure, HD-2D
+# ffa — Final Fantasy Adventure native remake
 
-A native PC game of *Final Fantasy Adventure* (Game Boy, 1991) rendered as a full HD-2D diorama:
-perspective camera, hand-authored voxel models, billboard sprites, dynamic lighting, depth of field
-and tilt-shift. Source pixels are never procedurally extruded into geometry.
+A native Godot game inspired by *Final Fantasy Adventure* (Game Boy, 1991): FFA mechanics are
+ported and adapted from the disassembly, while the new world is hand-authored from uniform
+1/16-cell voxels and staged with Adventures of Mana's 3D proportions. Source pixels are never
+procedurally extruded into geometry.
 
 **This project ships no game content.** No ROM, no patch, no extracted graphics, audio or text is
 stored in this repository. You supply your own legally obtained files; everything else is generated
@@ -10,75 +11,66 @@ on your machine and kept in a private cache.
 
 ## Requirements
 
-- Clang 20 or newer with C++23 support, clang-format, clang-tidy, CMake 3.24+, Ninja
-- SDL3 (3.4+)
+- Godot 4.6 or newer
+- `uv`
 - Your own copy of **Final Fantasy Adventure (USA)** — 256 KiB, sha1 `8b93c55e…`
-- Optional **FFA DX** IPS colour patch for the coloured HD-2D target; the base-ROM presentation
-  works without it
+- Optional C++/SDL development dependencies for the legacy oracle (`clang++`, CMake, Ninja, SDL3)
 
 ## Getting started
 
 ```sh
 git clone --recurse-submodules <this repo>
 cp .env.example .env      # then point FFA_ROM at your ROM
-./run.sh                  # builds if needed, then plays
-./run.sh --vanilla        # original per-frame room-scroll cadence and 2D start view
+./run.sh                  # launches the native Godot game
+./run.sh --editor         # opens the hand-authored voxel world in Godot
 ```
 
-`run.sh` keeps everything in `scratch/` (gitignored): your battery save (`ffa.sav`, an ordinary
-`.sav` that works in any emulator), an F5/F9 snapshot slot, and a replayable input log of every
-session. Enhanced gameplay and the diorama are the default; `--vanilla` preserves the original
-Game Boy room transitions and starts in the reference view. In the window: **Esc** (or F1) toggles its RmlUi controls ·
-**TAB** switches to the 2D reference picture · **F5** saves state · **F9** loads state · **F2**
-takes a screenshot · **P** pauses. Close the window to quit.
+`run.sh` is a slim shim into the locked `uv` environment. `bootstrap.py` discovers Godot from
+`GODOT_BIN`, `PATH`, or the conventional `~/dev/Godot*` install and refuses with platform-specific
+install commands when it is missing. The native session validates the FFA ROM during setup, decodes
+the required presentation/data tables, releases the source bytes, and then runs only native Godot
+state. It never executes the FFA ROM, opens AoM data, or applies a DX patch.
 
-It is built live from the running game — the room from WRAM, colour from the DX palettes,
-characters from OAM — so it follows the game wherever you walk. The RmlUi panel changes DX colour,
-camera mode and angle, lighting, fog, contact shadows, depth of field, bloom and vignette live.
-Enhanced mode treats the ROM's four room-scroll states as an internal load operation and returns
-only the settled destination as the next presented step. Vanilla presents those frames unchanged.
-
-Because the guest machine is deterministic, a recorded log replays exactly — which is how gameplay
-becomes a regression fixture rather than an anecdote:
+The legacy C++/SameBoy executable remains a development oracle, but is not the native product:
 
 ```sh
-./run.sh --replay scratch/saves/session-*.log        # watch it back
-./build-clang/ffa --headless --replay <log> --dump-state # faithful vanilla diagnostic cadence
+./build-clang/ffa --headless --replay <log> --dump-state
 ./build-clang/ffa --headless --gameplay enhanced --replay <log> --dump-state
 ```
+
+Those explicit oracle commands are the only place this repository runs the original ROM. They are
+for porting checks and reference captures, not the game launched by `./run.sh`.
 
 Instead of `.env` you may simply drop `rom.gb` (and `ffa-dx.ips`) into the project directory — both
 mechanisms always work. Content is identified by SHA-1; anything else is rejected rather than
 decoded with addresses that would silently be wrong for it.
 
-The guest-independent native slice is also available with only the base FFA ROM and checked-in
-authoring:
+The native game uses only the base FFA ROM and checked-in authoring:
 
 ```sh
 ./build-clang/ffa-native-world --play
 ./build-clang/ffa-native-world --out scratch/screenshots/native.png
 ```
 
-It does not read an AoM archive or generated AoM cache. The current slice covers FFA directional
-movement, authored terrain/climbs, FFA player art, and the HD-2D camera; combat, progression,
-events, saves, and the full actor set are still being migrated.
+It does not read an AoM archive or generated AoM cache. The current migration slice covers FFA
+directional movement, authored terrain/climbs, FFA player/Rabite art, sword combat timing and
+deferred damage; progression, menus, saves, full actor behavior, and the rest of the world are still
+being migrated.
 
 ## How it works
 
-The original game logic is not reimplemented and not guessed at. [SameBoy](https://github.com/LIJI32/SameBoy)'s
-core (vendored unmodified) runs your real ROM, so combat, AI, scripting and physics are byte-exact
-from the first frame. Its boot ROM is SameBoy's own MIT one, assembled from source during the build
-— no Nintendo boot ROM is used or needed. The renderer
-does not read the Game Boy's video memory — it reads *semantic* world state (which room, which
-metatile, where each of the 20 entity slots is) directly from known WRAM addresses, and draws a 3D
-diorama from data extracted out of your ROM.
+The native game does not run the original game logic. FFA's disassembly is the development
+reference for porting mechanics and behaviors into native Godot owners; the supplied ROM is read
+only during initialization for presentation and bounded data tables. The new world is authored in
+Godot rather than inferred from AoM geometry at runtime.
 
-Presentation on top of that is native C++ — smooth sub-pixel movement, a continuous camera, no
-sprite-per-line limit — reached through a symbol-keyed hook table that keeps the original code
-runnable alongside as an A/B reference. The hook's `verify` mode is what proves a C++ body computes
-what the routine it mirrors does; swapping one in for real is reserved for changes that are *meant*
-to change the game, because a native body that returns in fewer cycles than the ROM's does not
-leave the game unchanged even when its answer is identical.
+The legacy [SameBoy](https://github.com/LIJI32/SameBoy) core (vendored unmodified) runs the real ROM
+only in the explicit C++ oracle executable. That path exists for byte-exact behavioral comparison,
+reference captures, and decompilation evidence; it is not part of the native session.
+
+The C++ oracle's native presentation and hook tables are development instruments. The shipping
+direction is the Godot native session: ported state transitions, adapted input, hand-authored voxel
+topology, and FFA-derived assets.
 
 Addresses and symbols come from the [FFA-Disassembly](https://github.com/daid/FFA-Disassembly)
 project, vendored as a submodule. `scripts/build-rom.sh` reassembles it and proves the result is
@@ -89,6 +81,8 @@ trusted.
 
 | Path | Role |
 | --- | --- |
+| `run.sh`, `bootstrap.py`, `pyproject.toml`, `uv.lock` | locked native Godot launcher and setup policy |
+| `godot/` | native game, editor authoring, ported gameplay state, and FFA asset decoders |
 | `src/core/` | ROM provisioning, config, logging |
 | `src/gb/` | the guest machine (SameBoy Core) and the ROM symbol table |
 | `src/hooks/` | symbol-keyed native override registry |

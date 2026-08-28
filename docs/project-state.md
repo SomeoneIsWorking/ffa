@@ -24,9 +24,9 @@ codemap describes ownership, and the RE frontier describes evidence order; none 
 
 ## Current focus
 
-S016 — make the Godot editor and native initialization path practical while the verified C++ path
-remains the migration oracle. The former guest-state-to-inferred-terrain path remains evidence, not
-the target runtime boundary.
+S016 — make the Godot native session the usable product path while porting the remaining FFA rules,
+actors, progression, and world coverage. The C++/SameBoy path remains an explicit development oracle;
+the former guest-state-to-inferred-terrain path is evidence, not the target runtime boundary.
 
 ## Capability details
 
@@ -200,7 +200,8 @@ by size and SHA-1; `godot/assets/ffa_player_decoder.gd`, `godot/assets/ffa_npc_d
 scene initialization. `godot/assets/ffa_attack_frame_decoder.gd` decodes the evidenced sword header,
 all 16 directional stream pointers, and signed source-offset records; `godot/game/active_attack.gd`
 runs the normal sword stream at its four-logic-tick speed, while `godot/game/combat_resolver.gd`
-resolves the first target without applying damage. `godot/game/player_state.gd` and
+resolves the first target and `godot/game/target_state.gd` applies marked deferred damage on the
+ported NPC timer, removing a dead target from the native session. `godot/game/player_state.gd` and
 `godot/game/fixed_step_driver.gd` provide guest-independent movement and measured cadence;
 `godot/game/target_state.gd` preserves the separate NPC runtime/stat fields and applies caller-
 supplied deferred damage; `godot/game/player_vitals.gd` preserves the separate player current/max
@@ -229,8 +230,8 @@ that queue through `target_state.gd` when the ported NPC behavior timer expires.
 the Rabite from collision after that native death transition. `rabite_behavior.gd` isolates the
 evidenced selector/action-table boundary, but is not yet composed with a moving actor or session
 state. Moving/special attack streams, full actor composition, props, room streaming, saves, menus,
-and `run.sh` integration remain
-missing, so this scene is a migration slice rather than the shipping product.
+and complete actor composition remain missing, so this scene is the native product start but not yet
+the complete game.
 
 ### S011 — Import and query the complete corresponding AoM world geometry and collision
 

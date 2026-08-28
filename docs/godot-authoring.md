@@ -1,6 +1,6 @@
 # Godot authoring
 
-Godot is the editor and eventual shipping host for the native remake. Open the repository root as
+Godot is the editor and shipping host for the native remake. Open the repository root as
 a Godot project, then open `godot/main.tscn`. The `VoxelWorldPreview` node is a `@tool` scene: it
 reads `data/diorama/terrain/*.terrain`, the map-wide contours in `00-map.terrain`, and the authored
 spawn in `native-start.txt`; it builds the connected authored surfaces using one shared voxel size
@@ -16,17 +16,17 @@ The Godot editor scene previews topology without opening any ROM. The native gam
 presentation/data assets, then advances ported and adapted native state over the authored voxel
 floor query. It does not execute FFA ROM code, invoke the FFA emulator, or use the ROM as a gameplay
 interpreter. This is an initialization/provisioning dependency, not a source of 3D topology. It
-never opens an AoM ROM/cache or DX patch. The slice is not yet the default launcher: `./run.sh` remains
-the verified C++/SDL product path until the Godot session owns the remaining game systems.
+never opens an AoM ROM/cache or DX patch. `./run.sh` launches this native scene by default; the
+legacy C++/SDL oracle remains available directly from its built executable for development checks.
 
 Run the native scene explicitly while testing it:
 
 ```sh
-GODOT_FFA_ROM=path/to/ffa.gb godot --path . --scene res://godot/game.tscn
+GODOT_FFA_ROM=path/to/ffa.gb ./run.sh
 ```
 
 Launch the editor explicitly with:
 
 ```sh
-godot --editor --path .
+./run.sh --editor
 ```

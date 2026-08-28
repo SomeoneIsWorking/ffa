@@ -6,7 +6,7 @@ config_version=5
 [application]
 
 config/name="FFA Native Remake"
-run/main_scene="res://godot/main.tscn"
+run/main_scene="res://godot/game.tscn"
 
 [display]
 

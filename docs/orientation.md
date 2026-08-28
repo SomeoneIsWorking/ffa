@@ -14,19 +14,19 @@ python3 tools/info.py brief <words>
 
 ## The one-minute model
 
-The diagram below describes the currently verified embedded-FFA oracle path. Goal G001 adds a
-standalone product path beside it: `native_simulation` reproduces FFA game semantics,
+The diagram below describes the verified embedded-FFA oracle path beside the native product. Goal
+G001 adds a standalone product path: `native_simulation` reproduces FFA game semantics,
 `authored_world_geometry` owns the checked-in 3D terrain and climbs, and the native presentation
-package decodes FFA art from the user's ROM. Neither source runtime may sit in that path. Until the
-native session owns the rest of FFA's game rules, the default launcher remains the oracle product.
+package decodes FFA art from the user's ROM. Neither source runtime may sit in that path. The native
+Godot session is the default launcher; the embedded C++ path remains an explicit oracle.
 
 The native world path is runtime-independent from AoM: `app/native_authored_world` loads only
 `data/diorama/terrain`, `rooms`, `voxels`, and the FFA ROM's room graphics. Its
 `world::AuthoredWorldGeometry` provides base floors, authored elevated supports, source-projected
 anchors, and authored climb corridors. `app/native_world_navigation` combines those queries with
 `game/native_simulation`'s FFA tick; the one state owner is `app/native_game_session`.
-`game/native_combat` is the separate FFA-evidenced first-hit collision seam; it is not yet wired
-into the session because the damage-state contract is still incomplete.
+`game/native_combat` is the separate FFA-evidenced first-hit collision seam; the Godot session has
+its own ported first-hit and deferred-damage path, while this C++ seam remains an oracle library.
 `app/native_player_presentation` decodes the FFA player directly from the user ROM. The
 `ffa-native-world` executable composes these through a guest-independent asset library, writes
 deterministic visual probes, or runs `app/native_world_window`. The old `world::AomWorldGeometry`
@@ -69,9 +69,8 @@ hand-tuning surface. `godot/game.tscn` is the first native initialization/moveme
 slice: it validates the FFA ROM, decodes the player and sword frame definition, and builds those
 presentation/runtime inputs at scene start. `godot/assets/ffa_attack_frame_decoder.gd` owns the
 ROM-derived immutable frame and signed source-offset stream data; `godot/game/active_attack.gd`
-owns the bounded normal-standing sword timeline. It is not yet the default launcher; the C++/SDL
-path remains the migration oracle and `run.sh` target until the Godot session owns the remaining
-game systems.
+owns the bounded normal-standing sword timeline. The C++/SDL path remains an explicit migration
+oracle executable; `run.sh` launches the Godot native scene.
 
 ```
   checked-in terrain/rooms/voxels ─► NativeAuthoredWorld ◄── user FFA ROM
@@ -164,7 +163,7 @@ Two things follow from this shape and are worth holding onto:
 | Own the native hand-authored world | `src/app/native_authored_world.{h,cpp}`, `src/world/authored_world_geometry.{h,cpp}` — checked-in terrain/scene loading, base floors, support/climb queries, FFA-ROM room-art assembly, and source-to-world player projection |
 | Convert exact AoM triangles for offline comparison | `src/world/aom_world_render_mesh.{h,cpp}` — bounded cache selection; never a native runtime input |
 | Decode the native FFA player | `src/app/native_player_presentation.{h,cpp}` — ROM metasprite/tile-order/2bpp decoding plus FFA coordinate-derived walk phase; no guest video or state inputs |
-| Run or probe the native world | `src/app/native_world_probe_main.cpp`, executable `ffa-native-world` — FFA-ROM plus checked-in authored data to a PNG or `--play` standalone window; `--colors reference|dmg` selects the authorial or grayscale native grade; diagnostic until native gameplay coverage permits replacing the default launcher |
+| Run or probe the native world | `src/app/native_world_probe_main.cpp`, executable `ffa-native-world` — FFA-ROM plus checked-in authored data to a PNG or `--play` standalone window; `--colors reference|dmg` selects the authorial or grayscale native grade; C++ development oracle beside the Godot product |
 | Change reusable room-pattern detection | `src/world/room_patterns.{h,cpp}` — composes named models from local tile neighborhoods and samples the immutable world embedding; exact room scenes override placements but not shared surfaces |
 | Sculpt an object by hand | a `.vox` in `data/diorama/voxels/` (MagicaVoxel, or `tools/vox/weave.py` from a text plan) — also hot-reloads |
 | How a placement keyword behaves | `src/world/metatile_shapes.cpp` (parser), `src/world/room_scene_geometry.cpp` (manual levels/planes), `src/world/diorama_mesh.cpp` (room assembly), `src/world/voxel_surface_mesh.cpp` (only exposed faces of authored voxels) |
