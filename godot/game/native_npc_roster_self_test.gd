@@ -1,0 +1,26 @@
+extends SceneTree
+
+const Roster = preload("res://godot/app/native_npc_roster.gd")
+const Dispatcher = preload("res://godot/game/npc_action_dispatcher.gd")
+
+var _checks := 0
+var _failures := 0
+
+func _init() -> void:
+	var parsed := Roster.parse_text("# comment\nactor rabite 7 76.125 3.0 43.9375 south\n" +
+		"actor rabite 8 80.0 3.0 44.5 east\n")
+	_check(parsed.ok and parsed.entries.size() == 2 and parsed.entries[1].direction ==
+		Dispatcher.DIRECTION_EAST, "native actor roster parses authored aligned instances")
+	var duplicate := Roster.parse_text("actor rabite 7 0 0 0 south\nactor rabite 7 1 0 0 east\n")
+	_check(not duplicate.ok, "native actor roster rejects duplicate runtime object IDs")
+	var file_result := Roster.load_from_file()
+	_check(file_result.ok and file_result.entries.size() == 3 and file_result.entries[0].object_id == 7,
+		"native actor roster loads the checked-in multi-actor source")
+	print("%d check(s) run, %d failed" % [_checks, _failures])
+	quit(1 if _failures != 0 else 0)
+
+func _check(condition: bool, description: String) -> void:
+	_checks += 1
+	if not condition:
+		_failures += 1
+		push_error("FAIL  " + description)

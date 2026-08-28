@@ -31,6 +31,8 @@ script = ExtResource("3_player")
 [node name="Rabite" type="Sprite3D" parent="."]
 script = ExtResource("5_rabite")
 
+[node name="NpcActors" type="Node3D" parent="."]
+
 [node name="Camera3D" type="Camera3D" parent="."]
 position = Vector3(74, 21, 49)
 script = ExtResource("4_camera")

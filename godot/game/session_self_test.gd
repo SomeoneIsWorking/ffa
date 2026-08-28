@@ -30,6 +30,10 @@ func _run_real_session() -> void:
 		session._will_charge.charge == 1, "session installs native charge and RNG state")
 	_check(session._rabite_stats.ok and session._rabite_stats.stat_index == 0x11 and
 		session._targets[0].physical_defense == 1, "session installs the FFA Rabite stat inputs")
+	_check(session._npc_roster.actors.size() == 3 and session._targets.size() == 3 and
+		session._targets[0].object_id == 7 and session._targets[2].object_id == 9 and
+		session._npc_roster.markers.size() == 3,
+		"session instantiates the checked-in authored NPC roster and its billboard markers")
 	_check(session._target_state != null and session._target_state.current_hp == 3 and
 		session._target_state.behavior_delay >= 1 and session._target_state.behavior_delay <= 8 and
 		session._target_state.damage_timer == 0,

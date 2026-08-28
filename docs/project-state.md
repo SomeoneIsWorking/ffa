@@ -190,11 +190,11 @@ the Godot authoring surface and must not become runtime inputs.
 
 ### S016 — Initialize a Godot native FFA session from authored voxels and supplied FFA assets
 
-Evidence: `godot/game.tscn` composes the authored voxel preview, player and Rabite billboards, follow
+Evidence: `godot/game.tscn` composes the authored voxel preview, player and data-driven NPC billboards, follow
 camera, HUD, and native session. `godot/world/authored_world_topology.gd` supplies the authored
 spawn and support projection used by the session. `godot/assets/ffa_rom_source.gd` validates the supplied base image
 by size and SHA-1; `godot/assets/ffa_player_decoder.gd`, `godot/assets/ffa_npc_decoder.gd`,
-`godot/app/player_billboard.gd`, and `godot/app/npc_billboard.gd` decode and present FFA actors during
+`godot/app/player_billboard.gd`, `godot/app/npc_billboard.gd`, and `godot/app/native_npc_roster.gd` decode, bind, and present FFA actors during
 scene initialization. `godot/assets/ffa_attack_frame_decoder.gd` decodes the evidenced sword header,
 all 16 directional stream pointers, and signed source-offset records; `godot/game/active_attack.gd`
 runs the normal sword stream at its four-logic-tick speed, while `godot/game/combat_resolver.gd`
@@ -225,7 +225,9 @@ asset/session checks.
 
 Gap: initialization currently decodes actor textures, the sword/Rabite definitions, and the Rabite
 stat row directly from the validated ROM, then releases the source bytes; a durable generated asset
-cache/provisioning command is not yet present. The Rabite is one hand-authored target fixture. The
+cache/provisioning command is not yet present. Three hand-authored Rabites now come from
+`data/diorama/native-actors.txt`, with stable object IDs, runtime slots, spawn RNG order, and
+dynamic billboard markers owned by `native_npc_roster.gd`. The
 session now consumes the explicit native player setup, advances Will charge, consumes attack charge,
 advances the FFA random table, queues the resolved first-hit damage with its FFA marker, and applies
 that queue through `target_state.gd` when the ported NPC behavior timer expires. It also applies the
@@ -238,7 +240,7 @@ evidenced turn, reverse, step, player-relative axis-facing `$09-$0d`, speed, fac
 composes the corrected behavior delay, authored source-pixel selector inputs, shared native RNG,
 target runtime state, direct actions, the `$20-$3f` and `$44-$5f` `call_03_5535 → call_01_7647` wrapper families from
 `godot/game/npc_object_jump.gd`, and the `$64-$7f` `objectJumpHandler` family from
-`godot/game/npc_object_jump_handler.gd` (including Rabite `$6c-$7b`). Moving/special attack streams, additional actors, props,
+`godot/game/npc_object_jump_handler.gd` (including Rabite `$6c-$7b`). Moving/special attack streams, props,
 room streaming, saves, menus, and complete actor behavior remain missing, so this scene is the
 native product start but not yet the complete game.
 

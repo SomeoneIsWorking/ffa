@@ -8,11 +8,9 @@ const ActiveAttack = preload("res://godot/game/active_attack.gd")
 const CombatResolver = preload("res://godot/game/combat_resolver.gd")
 const DamageResolver = preload("res://godot/game/weapon_damage_resolver.gd")
 const CombatSetup = preload("res://godot/game/native_combat_setup.gd")
-const NpcSpawnState = preload("res://godot/game/npc_spawn_state.gd")
-const TargetState = preload("res://godot/game/target_state.gd")
 const PlayerVitals = preload("res://godot/game/player_vitals.gd")
 const EnemyContactDamage = preload("res://godot/game/enemy_contact_damage.gd")
-const NativeNpcActor = preload("res://godot/game/native_npc_actor.gd")
+const NativeNpcRoster = preload("res://godot/app/native_npc_roster.gd")
 const WillCharge = preload("res://godot/game/will_charge.gd")
 const RandomState = preload("res://godot/game/ffa_random.gd")
 const PlayerCombatInputs = preload("res://godot/game/ffa_player_combat_inputs.gd")
@@ -22,6 +20,7 @@ const PlayerState = preload("res://godot/game/player_state.gd")
 @onready var world = $World
 @onready var player_marker: Sprite3D = $Player
 @onready var rabite_marker: Sprite3D = $Rabite
+@onready var npc_marker_parent: Node3D = $NpcActors
 @onready var status_label: Label = $Hud/Status
 
 var _player: RefCounted
@@ -40,6 +39,7 @@ var _player_damage_timer: int = 0
 var _player_defeated: bool = false
 var _will_charge: RefCounted
 var _random_state: RefCounted
+var _npc_roster: RefCounted
 var _weapon_inputs: Dictionary = {}
 var _target_state: RefCounted
 var _npc_actor: RefCounted
@@ -110,24 +110,6 @@ func _ready() -> void:
 		status_label.text = _rom_error
 		set_process(false)
 		return
-	var spawn := NpcSpawnState.create(0x11, _rabite_definition.record_bytes,
-		_rabite_stats.record_bytes, _random_state)
-	if not spawn.ok:
-		_rom_error = "Rabite spawn failed: %s" % spawn.error
-		status_label.text = _rom_error
-		set_process(false)
-		return
-	var spawned: RefCounted = spawn.state
-	var target := TargetState.from_native_values(0, 7, spawned.current_hp, spawned.behavior_delay,
-		spawned.movement_speed, 0,
-		int(_rabite_stats.source.cpu_address), int(_rabite_definition.source.cpu_address),
-		_rabite_stats.record_bytes)
-	if not target.ok:
-		_rom_error = "Rabite target state failed: %s" % target.error
-		status_label.text = _rom_error
-		set_process(false)
-		return
-	_target_state = target.state
 	_player_vitals = PlayerVitals.new(int(combat_setup.player_current_hp), int(combat_setup.player_max_hp))
 	_player_stats = {
 		"stamina": int(combat_setup.stat_stamina),
@@ -160,29 +142,25 @@ func _ready() -> void:
 		return
 	_player = PlayerState.new(authored_spawn)
 	_floor_query = Callable(world, "floor_for_step")
-	var npc_position: Vector3 = authored_spawn + Vector3(-0.875, 0.0, -0.5625)
-	var actor_result := NativeNpcActor.create(_target_state, npc_position, NativeNpcActor.DIRECTION_SOUTH,
-		_floor_query, _random_state)
-	if not actor_result.ok:
-		_rom_error = "native Rabite actor failed: %s" % actor_result.error
+	var actor_source := NativeNpcRoster.load_from_file()
+	if not actor_source.ok:
+		_rom_error = "native actor source failed: %s" % actor_source.error
 		status_label.text = _rom_error
 		set_process(false)
 		return
-	_npc_actor = actor_result.actor
-	_targets = [{
-		"object_id": 7,
-		"collision_flags": spawned.collision_flags,
-		"position": _npc_actor.position,
-		"current_hp": _target_state.current_hp,
-		"pending_damage": _target_state.pending_damage,
-		"physical_defense": int(_rabite_stats.physical_defense),
-		"weakness_mask": int(_rabite_stats.weakness_mask),
-		"immunity_mask": int(_rabite_stats.immunity_mask),
-		"touch_damage_elements": int(_rabite_stats.touch_damage_elements),
-		"touch_damage": int(_rabite_stats.touch_damage),
-		"active": true,
-	}]
+	var roster_result := NativeNpcRoster.create(actor_source.entries, _rabite_definition, _rabite_stats,
+		_random_state, _floor_query, npc_marker_parent, rabite_marker)
+	if not roster_result.ok:
+		_rom_error = "native actor roster failed: %s" % roster_result.error
+		status_label.text = _rom_error
+		set_process(false)
+		return
+	_npc_roster = roster_result.roster
+	_npc_actor = _npc_roster.actors[0]
+	_target_state = _npc_roster.records[0].target
+	_targets = _npc_roster.targets
 	_driver = FixedStepDriver.new()
+	_sync_target_state()
 	_update_presentation()
 
 func _process(delta: float) -> void:
@@ -212,31 +190,29 @@ func _fixed_tick(injected_held_buttons: int = -1) -> void:
 	_sync_target_state()
 
 func _tick_npc_actor() -> void:
-	var npc_source: Variant = world.source_pixel_position(_npc_actor.position)
 	var player_source: Variant = world.source_pixel_position(_player.position)
-	if not npc_source is Vector2i or not player_source is Vector2i:
-		_rom_error = "native NPC source coordinate conversion failed"
+	if not player_source is Vector2i:
+		_rom_error = "native player source coordinate conversion failed"
 		status_label.text = _rom_error
 		set_process(false)
 		return
-	var result: Dictionary = _npc_actor.tick(npc_source, player_source, _player_vitals.current_hp,
-		world.floor_for_step(_npc_actor.position, _npc_actor.position) != null)
+	var result: Dictionary = _npc_roster.tick(Callable(world, "source_pixel_position"), player_source,
+		_player_vitals.current_hp)
 	if not result.ok:
-		_rom_error = "native NPC actor failed: %s" % result.error
+		_rom_error = "native NPC roster failed: %s" % result.error
 		status_label.text = _rom_error
 		set_process(false)
 		return
-	_last_damage_application = result.get("damage_application", {})
+	_last_damage_application = {}
+	for actor_result in result.results:
+		if actor_result.has("damage_application"):
+			_last_damage_application = actor_result.damage_application
+			break
 
 func _sync_target_state() -> void:
-	if _npc_actor == null or _targets.is_empty():
+	if _npc_roster == null:
 		return
-	_targets[0]["position"] = _npc_actor.position
-	_targets[0]["current_hp"] = _target_state.current_hp
-	_targets[0]["pending_damage"] = _target_state.pending_damage
-	_targets[0]["active"] = _npc_actor.active
-	if not _npc_actor.active:
-		rabite_marker.visible = false
+	_npc_roster.sync(Callable(self, "_project_for_presentation"))
 
 func _start_sword_attack() -> void:
 	_last_hit_target = -1
@@ -272,13 +248,20 @@ func _resolve_active_attack_hit() -> void:
 			set_process(false)
 			return
 		_last_random_byte = int(random_result.value)
+		var target_index := _target_index(_last_hit_target)
+		if target_index < 0:
+			_rom_error = "native attack resolved an unknown NPC object"
+			status_label.text = _rom_error
+			set_process(false)
+			return
+		var target: Dictionary = _targets[target_index]
 		var damage := DamageResolver.resolve({
 			"attack_power": int(_weapon_inputs.attack_power),
-			"physical_defense": int(_targets[0].physical_defense),
+			"physical_defense": int(target.physical_defense),
 			"attack_elements": int(_weapon_inputs.attack_elements),
 			"weapon_bonus_elements": int(_weapon_inputs.weapon_bonus_elements),
-			"weakness_mask": int(_targets[0].weakness_mask),
-			"immunity_mask": int(_targets[0].immunity_mask),
+			"weakness_mask": int(target.weakness_mask),
+			"immunity_mask": int(target.immunity_mask),
 			"charge": _last_attack_charge,
 			"random_byte": _last_random_byte,
 		})
@@ -288,21 +271,26 @@ func _resolve_active_attack_hit() -> void:
 			set_process(false)
 			return
 		_last_hit_damage = int(damage.queued_damage)
-		if not _target_state.queue_damage(_last_hit_damage):
-			_rom_error = "native target pending-damage update failed: %s" % _target_state.validation_error
+		var target_state: RefCounted = _npc_roster.records[target_index].target
+		if not target_state.queue_damage(_last_hit_damage):
+			_rom_error = "native target pending-damage update failed: %s" % target_state.validation_error
 			status_label.text = _rom_error
 			set_process(false)
 			return
-		_targets[0]["pending_damage"] = _target_state.pending_damage
+		target["pending_damage"] = target_state.pending_damage
 
 func _try_enemy_contact_damage() -> void:
 	if _player_damage_timer != 0 or _targets.is_empty():
 		return
-	var target: Dictionary = _targets[0]
-	if not bool(target.get("active", true)) or int(target.get("current_hp", 0)) <= 0:
+	for target in _targets:
+		if not bool(target.get("active", true)) or int(target.get("current_hp", 0)) <= 0:
+			continue
+		if not EnemyContactDamage.overlaps(_player.position, target.get("position", null)):
+			continue
+		_apply_enemy_contact_damage(target)
 		return
-	if not EnemyContactDamage.overlaps(_player.position, target.get("position", null)):
-		return
+
+func _apply_enemy_contact_damage(target: Dictionary) -> void:
 	var random_result: Dictionary = _random_state.next_byte()
 	if not random_result.ok:
 		_rom_error = "native random state failed during contact damage: %s" % random_result.error
@@ -348,8 +336,12 @@ func _update_presentation() -> void:
 		_player_vitals.current_hp, _player_vitals.max_hp, _player_defense, _weapon_inputs.attack_power,
 		_will_charge.charge,
 		_player.position.x, _player.position.y, _player.position.z, _player.tick_count, combat_status]
-	if _npc_actor != null:
-		rabite_marker.position = _project_for_presentation(_npc_actor.position) + Vector3(0.0, 0.55, 0.0)
+
+func _target_index(object_id: int) -> int:
+	for index in range(_targets.size()):
+		if int(_targets[index].get("object_id", -1)) == object_id:
+			return index
+	return -1
 
 
 func _project_for_presentation(source_position: Vector3) -> Vector3:
