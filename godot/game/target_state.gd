@@ -10,6 +10,8 @@ const NPC_RUNTIME_RECORD_COUNT: int = 8
 const RUNTIME_OBJECT_ID_OFFSET: int = 0x00
 const RUNTIME_DELAY_OFFSET: int = 0x01
 const RUNTIME_SPEED_OFFSET: int = 0x02
+const RUNTIME_PENDING_POSE_OFFSET: int = 0x03
+const RUNTIME_ACTION_COUNTER_OFFSET: int = 0x07
 const RUNTIME_DAMAGE_TIMER_OFFSET: int = 0x08
 const RUNTIME_STATUS_FLAGS_OFFSET: int = 0x0A
 const RUNTIME_CURRENT_HP_OFFSET: int = 0x0C
@@ -94,6 +96,14 @@ var movement_speed: int:
 	get:
 		return _movement_speed
 
+var pending_pose_selector: int:
+	get:
+		return _pending_pose_selector
+
+var action_counter: int:
+	get:
+		return _action_counter
+
 var status_flags: int:
 	get:
 		return _status_flags
@@ -138,6 +148,8 @@ var _has_shield: bool = false
 var _damage_timer: int = 0
 var _behavior_delay: int = 0
 var _movement_speed: int = 0
+var _pending_pose_selector: int = 0xFF
+var _action_counter: int = 0
 var _status_flags: int = 0
 var _stats_table_pointer: int = 0
 var _npc_data_pointer: int = 0
@@ -178,6 +190,8 @@ static func from_wram(wram: PackedByteArray, slot: int, stats_record: PackedByte
 		int(wram[address + RUNTIME_DAMAGE_TIMER_OFFSET]),
 		int(wram[address + RUNTIME_DELAY_OFFSET]),
 		int(wram[address + RUNTIME_SPEED_OFFSET]),
+		int(wram[address + RUNTIME_PENDING_POSE_OFFSET]),
+		int(wram[address + RUNTIME_ACTION_COUNTER_OFFSET]),
 		int(wram[address + RUNTIME_STATUS_FLAGS_OFFSET]),
 		_read_u16_le(wram, address + RUNTIME_STATS_POINTER_OFFSET),
 		_read_u16_le(wram, address + RUNTIME_DATA_POINTER_OFFSET))
@@ -188,7 +202,8 @@ static func from_wram(wram: PackedByteArray, slot: int, stats_record: PackedByte
 ## image in the shipping session.
 static func from_native_values(slot: int, object_id_value: int, current_hp_value: int,
 		behavior_delay_value: int, movement_speed_value: int, status_flags_value: int, stats_pointer_value: int,
-		data_pointer_value: int, stats_record: PackedByteArray, damage_timer_value: int = 0) -> Dictionary:
+		data_pointer_value: int, stats_record: PackedByteArray, damage_timer_value: int = 0,
+		pending_pose_value: int = 0xFF, action_counter_value: int = 0) -> Dictionary:
 	var state := new()
 	if slot < 0 or slot >= NPC_RUNTIME_RECORD_COUNT:
 		return _failure("runtime slot %d is outside 0..%d" % [slot, NPC_RUNTIME_RECORD_COUNT - 1])
@@ -197,8 +212,9 @@ static func from_native_values(slot: int, object_id_value: int, current_hp_value
 	if (not _is_u16(current_hp_value) or not _is_u8(behavior_delay_value) or
 		not _is_u8(movement_speed_value) or not _is_u8(status_flags_value)):
 		return _failure("native target runtime values are outside their byte widths")
-	if not _is_u8(damage_timer_value):
-		return _failure("native damage timer must be an unsigned 8-bit value")
+	if not _is_u8(damage_timer_value) or not _is_u8(pending_pose_value) or \
+		not _is_u8(action_counter_value):
+		return _failure("native damage timer, pending pose selector, and action counter must be unsigned bytes")
 	if not _is_u16(stats_pointer_value) or not _is_u16(data_pointer_value):
 		return _failure("native target pointers must be unsigned 16-bit values")
 	if stats_record.size() != NPC_STATS_RECORD_SIZE:
@@ -209,7 +225,7 @@ static func from_native_values(slot: int, object_id_value: int, current_hp_value
 		int(stats_record[STATS_WEAKNESS_MASK_OFFSET]), int(stats_record[STATS_IMMUNITY_MASK_OFFSET]),
 		int(stats_record[STATS_TOUCH_DAMAGE_ELEMENTS_OFFSET]), int(stats_record[STATS_TOUCH_DAMAGE_OFFSET]),
 		int(stats_record[STATS_TOUCH_STATUS_OFFSET]), damage_timer_value, behavior_delay_value,
-		movement_speed_value,
+		movement_speed_value, pending_pose_value, action_counter_value,
 		status_flags_value,
 		stats_pointer_value, data_pointer_value)
 	return {"ok": true, "state": state}
@@ -267,6 +283,32 @@ func set_movement_speed(value: int) -> bool:
 	_movement_speed = value
 	return true
 
+func set_pending_pose_selector(value: int) -> bool:
+	if not _can_mutate():
+		return false
+	if not _is_u8(value):
+		return _reject("pending_pose_selector must be an unsigned 8-bit value")
+	_pending_pose_selector = value
+	return true
+
+## call_03_425b consumes the transient runtime +3 override once, before dispatching the next
+## ready behavior tick. The returned byte indexes NPC_DATA's six pose-selector bytes.
+func consume_pending_pose_selector() -> int:
+	if not _can_mutate():
+		return 0xFF
+	var value := _pending_pose_selector
+	if value != 0xFF:
+		_pending_pose_selector = 0xFF
+	return value
+
+func set_action_counter(value: int) -> bool:
+	if not _can_mutate():
+		return false
+	if not _is_u8(value):
+		return _reject("action_counter must be an unsigned 8-bit value")
+	_action_counter = value
+	return true
+
 ## Advance the delay byte used by npcRunBehavior at bank03:$404a. At one, the ROM decrements to
 ## zero, reloads the movement speed, and only then processes marked deferred damage. The separate
 ## +8 damage timer is knockback state and is not consumed by this behavior cadence.
@@ -300,7 +342,8 @@ func apply_pending_damage() -> Dictionary:
 
 func _install(slot: int, address: int, object_id_value: int, hp: int, deferred_damage: int,
 		physical: int, magical: int, weaknesses: int, immunities: int, touch_elements: int,
-		touch_value: int, touch_status: int, damage_timer: int, behavior_delay: int, movement_speed: int, status: int, stats_pointer: int,
+		touch_value: int, touch_status: int, damage_timer: int, behavior_delay: int, movement_speed: int,
+		pending_pose: int, action_counter_value: int, status: int, stats_pointer: int,
 		data_pointer: int) -> void:
 	_runtime_slot = slot
 	_runtime_address = address
@@ -318,6 +361,8 @@ func _install(slot: int, address: int, object_id_value: int, hp: int, deferred_d
 	_damage_timer = damage_timer
 	_behavior_delay = behavior_delay
 	_movement_speed = movement_speed
+	_pending_pose_selector = pending_pose
+	_action_counter = action_counter_value
 	_status_flags = status
 	_stats_table_pointer = stats_pointer
 	_npc_data_pointer = data_pointer

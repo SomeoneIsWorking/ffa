@@ -2,6 +2,8 @@ extends SceneTree
 
 const Decoder = preload("res://godot/assets/ffa_npc_decoder.gd")
 const RomSource = preload("res://godot/assets/ffa_rom_source.gd")
+const CadencedMotion = preload("res://godot/game/npc_cadenced_motion.gd")
+const MeleeMotion = preload("res://godot/game/npc_melee_motion.gd")
 
 var _failures: Array[String] = []
 
@@ -165,6 +167,40 @@ func _test_real_rom_if_supplied() -> void:
 			0x04, 0x04, 0x0F, 0x0F, 0x09, 0x09, 0x09, 0x09, 0x10, 0x10, 0x10, 0x10,
 			0x10, 0x10, 0x10, 0x10, 0x10, 0x10, 0x10, 0x10,
 		]), "real shared NPC behavior table preserves its bounded source rows")
+	if behavior_table.ok:
+		var total := 0
+		var unique: Dictionary = {}
+		var cadenced_count := 0
+		var melee_count := 0
+		var unsupported_high: Array[int] = []
+		for row in behavior_table.rows.values():
+			for value in row:
+				total += 1
+				var action := int(value)
+				unique[action] = true
+				if action >= 0x90 and action <= 0x9F:
+					cadenced_count += 1
+					if not CadencedMotion.is_action(action):
+						unsupported_high.append(action)
+				elif action >= 0xB0 and action <= 0xBF:
+					melee_count += 1
+					if not MeleeMotion.is_action(action):
+						unsupported_high.append(action)
+		_check(total == 960 and unique.size() == 85 and cadenced_count == 32 and
+			melee_count == 36 and unsupported_high.is_empty(),
+			"all 960 real behavior entries retain their 85-action denominator and both live high families route")
+		var cadenced_selectors := 0
+		var melee_selectors := 0
+		for actor_id in Decoder.NPC_DATA_RECORD_COUNT:
+			var offset := Decoder.NPC_TABLE_FILE_OFFSET + actor_id * Decoder.NPC_DATA_RECORD_BYTES + \
+				Decoder.BEHAVIOR_BYTES_OFFSET
+			for selector in loaded.bytes.slice(offset, offset + Decoder.BEHAVIOR_BYTES_COUNT):
+				if int(selector) in [0x12, 0x13]:
+					cadenced_selectors += 1
+				elif int(selector) in [0x16, 0x17]:
+					melee_selectors += 1
+		_check(cadenced_selectors == 24 and melee_selectors == 17,
+			"all 191 NPC_DATA rows retain the exact 24 cadenced and 17 melee selector references")
 
 func _check(condition: bool, description: String) -> void:
 	if not condition:

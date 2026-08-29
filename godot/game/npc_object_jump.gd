@@ -89,7 +89,15 @@ static func is_object_jump_action(action_code: int) -> bool:
 		(action_code >= CALL_ACTION_FIRST and action_code <= CALL_ACTION_LAST)
 
 static func profile_for_action(action_code: int) -> Array:
-	return _PROFILES.get(action_code, [])
+	if _PROFILES.has(action_code):
+		return _PROFILES[action_code]
+	# The pointer table aliases arguments $70-$7f and $90-$9f to the same
+	# records selected by $50-$5f. Keep one copy of each ROM profile.
+	if action_code >= 0x70 and action_code <= 0x7F:
+		return _PROFILES.get(action_code - 0x20, [])
+	if action_code >= 0x90 and action_code <= 0x9F:
+		return _PROFILES.get(action_code - 0x40, [])
+	return []
 
 static func oriented_delta(profile_x: int, profile_y: int, direction: int) -> Vector2:
 	match direction:
@@ -109,23 +117,86 @@ static func dispatch(action_code: Variant, action_phase: Variant, direction: Var
 	if not invalid.is_empty():
 		return {"ok": false, "error": invalid}
 	var action := int(action_code)
+	return dispatch_profile(action - 0x20, action, action_phase, direction, position, floor_query)
+
+## Advance the shared call_01_7647 implementation by its actual profile argument. High action
+## families call the same routine with arguments outside the direct wrapper ranges, so their
+## owners use this seam rather than copying the ROM profile tables or movement rules.
+static func dispatch_profile(profile_argument: Variant, reported_action: Variant,
+		action_phase: Variant, direction: Variant, position: Variant,
+		floor_query: Callable) -> Dictionary:
+	var invalid := _validate_profile_inputs(profile_argument, reported_action, action_phase,
+		direction, position, floor_query)
+	if not invalid.is_empty():
+		return {"ok": false, "error": invalid}
+	var argument := int(profile_argument)
+	var action := int(reported_action)
 	var phase := int(action_phase)
-	var profile: Array = profile_for_action(action - 0x20)
-	if phase >= profile.size():
-		return {"ok": false, "error": "object-jump phase %d exceeds profile $%02x" % [phase, action]}
-	var step: Array = profile[phase]
-	if step.size() == 1:
+	var profile_step := step_profile(argument, phase, direction)
+	if not profile_step.ok:
+		return profile_step
+	if profile_step.complete:
 		return {"ok": true, "action": action, "action_result": 0, "complete": true,
-			"direction": int(direction), "position": position, "movement": "profile_complete"}
-	var delta := oriented_delta(int(step[0]), int(step[1]), int(direction))
+			"direction": int(direction), "position": position, "movement": "profile_complete",
+			"profile_argument": argument}
+	var delta: Vector2 = profile_step.delta
 	var destination: Vector3 = position + Vector3(delta.x, 0.0, delta.y) * VoxelScale.VOXEL_SIZE
 	var floor_value: Variant = floor_query.call(position, destination)
 	if floor_value == null:
 		return {"ok": true, "action": action, "action_result": phase + 1, "complete": false,
-			"direction": int(direction), "position": position, "movement": "blocked"}
+			"direction": int(direction), "position": position, "movement": "blocked",
+			"profile_argument": argument}
 	return {"ok": true, "action": action, "action_result": phase + 1, "complete": false,
 		"direction": int(direction), "position": Vector3(destination.x, float(floor_value), destination.z),
-		"movement": "object_jump", "source_delta": Vector2i(int(step[0]), int(step[1]))}
+		"movement": "object_jump", "source_delta": profile_step.source_delta,
+		"profile_argument": argument}
+
+## The high action families clear the source collision low nibble before calling $7647 and
+## ignore moveGridlessObject's collision return. They still share the exact profile lookup,
+## terminal, orientation, and phase rules, but apply the delta without object-jump floor policy.
+static func dispatch_unobstructed_profile(profile_argument: Variant, reported_action: Variant,
+		action_phase: Variant, direction: Variant, position: Variant) -> Dictionary:
+	if typeof(reported_action) != TYPE_INT or int(reported_action) < 0 or int(reported_action) > 0xFF:
+		return {"ok": false, "error": "reported NPC action must be an unsigned byte"}
+	if not position is Vector3 or not position.is_finite():
+		return {"ok": false, "error": "call_01_7647 position must be a finite Vector3"}
+	var profile_step := step_profile(profile_argument, action_phase, direction)
+	if not profile_step.ok:
+		return profile_step
+	if profile_step.complete:
+		return {"ok": true, "action": int(reported_action), "action_result": 0,
+			"complete": true, "direction": int(direction), "position": position,
+			"movement": "profile_complete", "profile_argument": int(profile_argument)}
+	var delta: Vector2 = profile_step.delta
+	return {"ok": true, "action": int(reported_action),
+		"action_result": int(action_phase) + 1, "complete": false,
+		"direction": int(direction),
+		"position": position + Vector3(delta.x, 0.0, delta.y) * VoxelScale.VOXEL_SIZE,
+		"movement": "gridless_profile", "source_delta": profile_step.source_delta,
+		"profile_argument": int(profile_argument)}
+
+static func step_profile(profile_argument: Variant, action_phase: Variant,
+		direction: Variant) -> Dictionary:
+	if typeof(profile_argument) != TYPE_INT or profile_for_action(int(profile_argument)).is_empty():
+		return {"ok": false, "error": "call_01_7647 profile argument is not backed by a ported ROM profile"}
+	if typeof(action_phase) != TYPE_INT or int(action_phase) < 0:
+		return {"ok": false, "error": "call_01_7647 phase must be a non-negative integer"}
+	if typeof(direction) != TYPE_INT or int(direction) not in [DIRECTION_EAST, DIRECTION_WEST,
+		DIRECTION_NORTH, DIRECTION_SOUTH]:
+		return {"ok": false, "error": "NPC direction must be one of the FFA direction masks"}
+	var argument := int(profile_argument)
+	var phase := int(action_phase)
+	var profile: Array = profile_for_action(argument)
+	if phase >= profile.size():
+		return {"ok": false, "error": "call_01_7647 phase %d exceeds profile argument $%02x" %
+			[phase, argument]}
+	var raw_step: Array = profile[phase]
+	if raw_step.size() == 1:
+		return {"ok": true, "complete": true, "profile_argument": argument}
+	var source_delta := Vector2i(int(raw_step[0]), int(raw_step[1]))
+	return {"ok": true, "complete": false, "profile_argument": argument,
+		"source_delta": source_delta,
+		"delta": oriented_delta(source_delta.x, source_delta.y, int(direction))}
 
 static func _validate_inputs(action_code: Variant, action_phase: Variant, direction: Variant,
 		position: Variant, floor_query: Callable) -> String:
@@ -140,4 +211,22 @@ static func _validate_inputs(action_code: Variant, action_phase: Variant, direct
 		return "NPC object-jump position must be a finite Vector3"
 	if not floor_query.is_valid():
 		return "NPC object-jump requires the authored floor query"
+	return ""
+
+static func _validate_profile_inputs(profile_argument: Variant, reported_action: Variant,
+		action_phase: Variant, direction: Variant, position: Variant,
+		floor_query: Callable) -> String:
+	if typeof(profile_argument) != TYPE_INT or profile_for_action(int(profile_argument)).is_empty():
+		return "call_01_7647 profile argument is not backed by a ported ROM profile"
+	if typeof(reported_action) != TYPE_INT or int(reported_action) < 0 or int(reported_action) > 0xFF:
+		return "reported NPC action must be an unsigned byte"
+	if typeof(action_phase) != TYPE_INT or int(action_phase) < 0:
+		return "call_01_7647 phase must be a non-negative integer"
+	if typeof(direction) != TYPE_INT or int(direction) not in [DIRECTION_EAST, DIRECTION_WEST,
+		DIRECTION_NORTH, DIRECTION_SOUTH]:
+		return "NPC direction must be one of the FFA direction masks"
+	if not position is Vector3 or not position.is_finite():
+		return "call_01_7647 position must be a finite Vector3"
+	if not floor_query.is_valid():
+		return "call_01_7647 requires the authored floor query"
 	return ""

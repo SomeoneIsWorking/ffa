@@ -34,6 +34,8 @@ func _test_decode_and_mutation() -> void:
 	wram[address + TargetState.RUNTIME_DELAY_OFFSET] = 0x02
 	wram[address + TargetState.RUNTIME_DAMAGE_TIMER_OFFSET] = 0x3C
 	wram[address + TargetState.RUNTIME_SPEED_OFFSET] = 0x07
+	wram[address + TargetState.RUNTIME_PENDING_POSE_OFFSET] = 0x03
+	wram[address + TargetState.RUNTIME_ACTION_COUNTER_OFFSET] = 0x06
 	wram[address + TargetState.RUNTIME_STATUS_FLAGS_OFFSET] = 0xC0
 	_write_u16_le(wram, address + TargetState.RUNTIME_CURRENT_HP_OFFSET, 0x1234)
 	_write_u16_le(wram, address + TargetState.RUNTIME_PENDING_DAMAGE_OFFSET, 0x0056)
@@ -60,7 +62,8 @@ func _test_decode_and_mutation() -> void:
 		"runtime slot resolves with the exact WRAM stride")
 	_check(target.object_id == 0x0B and target.current_hp == 0x1234 and
 		target.pending_damage == 0x0056 and target.damage_timer == 0x3C and target.behavior_delay == 0x02 and
-		target.movement_speed == 0x07 and
+		target.movement_speed == 0x07 and target.pending_pose_selector == 0x03 and
+		target.action_counter == 0x06 and
 		target.status_flags == 0xC0 and target.is_muted and target.is_sleeping,
 		"runtime fields remain separate and little-endian")
 	_check(target.physical_defense == 0x2A and target.magical_defense == 0x39,
@@ -83,6 +86,11 @@ func _test_decode_and_mutation() -> void:
 		"behavior delay accepts an unsigned 8-bit runtime update")
 	_check(target.set_movement_speed(0x04) and target.movement_speed == 0x04,
 		"movement speed accepts an unsigned 8-bit runtime update")
+	_check(target.set_pending_pose_selector(0x01) and target.pending_pose_selector == 0x01 and
+		target.consume_pending_pose_selector() == 0x01 and target.pending_pose_selector == 0xFF,
+		"pending pose selector is consumed once like call_03_425b")
+	_check(target.set_action_counter(0x22) and target.action_counter == 0x22,
+		"cadenced actions retain their independent unsigned runtime counter")
 	_check(target.set_movement_speed(0x07), "movement speed fixture restores the decoded value")
 	_check(not target.set_current_hp(-1) and target.validation_error != "" and
 		target.current_hp == 0x4321, "invalid HP is rejected without corrupting state")

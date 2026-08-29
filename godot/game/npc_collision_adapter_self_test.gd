@@ -43,9 +43,12 @@ func _init() -> void:
 	var boundary := Adapter.preflight(0xD1, 0x01, Vector3(0.0, 3.0, 0.0), 2, floor_query)
 	_check(boundary.ok and not boundary.allowed and boundary.reason == "playfield_boundary",
 		"the 20x16 collision field rejects probes outside its bounded edge")
-	var malformed := Adapter.preflight(0x90, 0x01, Vector3.ZERO, 1, floor_query)
-	_check(not malformed.ok and "c4-$df" in malformed.error,
-		"the adapter refuses action families outside its evidence-backed range")
+	var high_family := Adapter.preflight(0x90, 0x00, Vector3(4.0, 3.0, 4.0), 1, floor_query)
+	_check(high_family.ok and high_family.allowed,
+		"the shared $5499 owner accepts the live $90-$9f family")
+	var malformed := Adapter.preflight(0x20, 0x01, Vector3.ZERO, 1, floor_query)
+	_check(not malformed.ok and "requires" in malformed.error,
+		"the adapter refuses action families that do not call $5499")
 	var movement := Adapter.dispatch_alternate(0xC4, 0, 0x01, Vector3(4.0, 3.0, 4.0), 1,
 		floor_query)
 	_check(movement.ok and not movement.complete and movement.action_result == 1 and

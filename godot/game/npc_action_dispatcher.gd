@@ -139,7 +139,7 @@ static func _walk_in_place(action: int, direction: int, phase: int, position: Ve
 	return {"ok": true, "action_result": next_phase, "complete": next_phase == 0,
 		"direction": direction, "position": position, "movement": "walk_in_place",
 		"duration_ticks": duration_ticks, "countdown": next_phase,
-		"melee_state": (next_phase & 1) != 0}
+		"pending_pose_selector": next_phase & 1}
 
 static func _turn_clockwise(direction: int, phase: int, position: Vector3) -> Dictionary:
 	var next_phase := 0x0B if phase == 0 else phase - 1

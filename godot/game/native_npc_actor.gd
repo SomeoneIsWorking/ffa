@@ -7,6 +7,8 @@ const NpcActionDispatcher = preload("res://godot/game/npc_action_dispatcher.gd")
 const NpcObjectJump = preload("res://godot/game/npc_object_jump.gd")
 const NpcObjectJumpHandler = preload("res://godot/game/npc_object_jump_handler.gd")
 const NpcCollisionAdapter = preload("res://godot/game/npc_collision_adapter.gd")
+const NpcCadencedMotion = preload("res://godot/game/npc_cadenced_motion.gd")
+const NpcMeleeMotion = preload("res://godot/game/npc_melee_motion.gd")
 
 const DIRECTION_EAST: int = NpcActionDispatcher.DIRECTION_EAST
 const DIRECTION_WEST: int = NpcActionDispatcher.DIRECTION_WEST
@@ -27,6 +29,13 @@ var active: bool = true
 var blocked_on_opaque_action: bool = false
 var last_result: Dictionary = {}
 var projectile_type: int = -1
+var presentation_position: Vector3
+var presentation_pose_row: int = 0
+var coordinate_high_bits_toggled: bool = false
+
+var runtime_collision_flags: int:
+	get:
+		return _runtime_collision_flags
 
 var _floor_query: Callable
 var _random_state: RefCounted
@@ -35,11 +44,14 @@ var _player_source: Vector2i = Vector2i.ZERO
 var _behavior_bytes := PackedByteArray()
 var _behavior_table: Dictionary = {}
 var _collision_flags: int = 0
+var _runtime_collision_flags: int = 0
+var _pose_selector_bytes := PackedByteArray()
 
 static func create(target: RefCounted, start_position: Vector3, start_direction: int,
 		floor_query: Callable, random_state: RefCounted, start_projectile_type: int = -1,
 		start_behavior_bytes: PackedByteArray = PackedByteArray(), start_behavior_table: Dictionary = {},
-		start_collision_flags: int = 0) -> Dictionary:
+		start_collision_flags: int = 0,
+		start_pose_selector_bytes: PackedByteArray = PackedByteArray()) -> Dictionary:
 	if target == null or not target.has_method("tick_behavior_timer") or \
 		not target.has_method("queue_damage") or not target.has_method("apply_pending_damage"):
 		return _failure("native NPC actor requires a valid target state")
@@ -54,14 +66,19 @@ static func create(target: RefCounted, start_position: Vector3, start_direction:
 		return _failure("native NPC actor position must be finite")
 	if start_collision_flags < 0 or start_collision_flags > 0xFF:
 		return _failure("native NPC actor collision flags must be an unsigned byte")
+	if not start_pose_selector_bytes.is_empty() and start_pose_selector_bytes.size() != 6:
+		return _failure("native NPC actor pose-selector table must contain six NPC_DATA bytes")
 	var actor := new()
 	actor.target_state = target
 	actor.position = start_position
+	actor.presentation_position = start_position
 	actor.direction = start_direction
 	actor._floor_query = floor_query
 	actor._random_state = random_state
 	actor.projectile_type = start_projectile_type
 	actor._collision_flags = start_collision_flags
+	actor._runtime_collision_flags = start_collision_flags
+	actor._pose_selector_bytes = start_pose_selector_bytes
 	if not start_behavior_bytes.is_empty():
 		if start_behavior_bytes.size() != 4 or start_behavior_table.is_empty():
 			return _failure("native NPC actor requires four selector bytes and a decoded behavior table")
@@ -91,6 +108,9 @@ func tick(npc_source: Vector2i, player_source: Vector2i, player_hp: int,
 	if delay_before != 1:
 		last_result["phase"] = "waiting"
 		return last_result
+	var pose_result := _consume_pose_override()
+	if not pose_result.ok:
+		return pose_result
 	if blocked_on_opaque_action:
 		last_result["phase"] = "opaque_action_boundary"
 		return last_result
@@ -131,9 +151,16 @@ func tick(npc_source: Vector2i, player_source: Vector2i, player_hp: int,
 
 func _dispatch_current_action() -> Dictionary:
 	var action_result: Dictionary
-	if NpcCollisionAdapter.is_alternate_action(current_action):
+	if NpcCadencedMotion.is_action(current_action):
+		action_result = NpcCadencedMotion.dispatch(current_action, action_phase,
+			target_state.action_counter, target_state.movement_speed, _runtime_collision_flags,
+			direction, position, _floor_query, presentation_position)
+	elif NpcMeleeMotion.is_action(current_action):
+		action_result = NpcMeleeMotion.dispatch(current_action, action_phase,
+			_runtime_collision_flags, direction, position, _floor_query, presentation_position)
+	elif NpcCollisionAdapter.is_alternate_action(current_action):
 		action_result = NpcCollisionAdapter.dispatch_alternate(current_action, action_phase,
-			_collision_flags, position, direction, _floor_query)
+			_runtime_collision_flags, position, direction, _floor_query, presentation_position)
 	elif NpcObjectJumpHandler.is_handler_action(current_action):
 		action_result = NpcObjectJumpHandler.dispatch(current_action, action_phase, direction, position,
 			_floor_query)
@@ -153,11 +180,23 @@ func _dispatch_current_action() -> Dictionary:
 		return last_result
 	position = action_result.position
 	direction = int(action_result.direction)
+	if action_result.has("collision_preflight") and bool(action_result.collision_preflight.allowed):
+		_runtime_collision_flags = _collision_flags & 0xF0
 	if action_result.get("movement_speed", null) != null:
 		target_state.set_movement_speed(int(action_result.movement_speed))
 	if action_result.get("behavior_delay", null) != null:
 		target_state.set_behavior_delay(int(action_result.behavior_delay))
+	if action_result.get("pending_pose_selector", null) != null:
+		if not target_state.set_pending_pose_selector(int(action_result.pending_pose_selector)):
+			return _failure("native NPC action produced an invalid pending pose selector")
+	if action_result.get("action_counter", null) != null:
+		if not target_state.set_action_counter(int(action_result.action_counter)):
+			return _failure("native NPC action produced an invalid cadence counter")
+	var toggle_count := int(action_result.get("coordinate_toggle_count", 0))
+	if (toggle_count & 1) != 0:
+		coordinate_high_bits_toggled = not coordinate_high_bits_toggled
 	if action_result.complete:
+		_runtime_collision_flags = _collision_flags
 		current_behavior = 0
 		current_action = -1
 		action_phase = 0
@@ -165,6 +204,34 @@ func _dispatch_current_action() -> Dictionary:
 		action_phase = int(action_result.action_result)
 	last_result["phase"] = "action"
 	return last_result
+
+## Convert the source's separate modulo-256 object-coordinate effect into a presentation
+## position within the actor's current authored room. Gameplay position remains authoritative;
+## adding $80 to each local byte flips its high bit without crossing room ownership.
+func sync_presentation_source(source_pixels: Vector2i) -> Dictionary:
+	if source_pixels.x < 0 or source_pixels.x > 0xFF or source_pixels.y < 0 or source_pixels.y > 0xFF:
+		return _failure("native NPC presentation source coordinates must be unsigned bytes")
+	if not coordinate_high_bits_toggled:
+		presentation_position = position
+		return {"ok": true, "position": presentation_position}
+	var toggled := Vector2i((source_pixels.x + 0x80) & 0xFF,
+		(source_pixels.y + 0x80) & 0xFF)
+	var delta := toggled - source_pixels
+	presentation_position = position + Vector3(float(delta.x) / 16.0, 0.0,
+		float(delta.y) / 16.0)
+	return {"ok": true, "position": presentation_position, "source_pixels": toggled}
+
+func _consume_pose_override() -> Dictionary:
+	var selector: int = target_state.consume_pending_pose_selector()
+	if selector == 0xFF:
+		return {"ok": true}
+	if selector < 0 or selector >= _pose_selector_bytes.size():
+		return _failure("NPC melee pose selector %d has no decoded NPC_DATA byte" % selector)
+	var row := int(_pose_selector_bytes[selector])
+	if row < 0 or row >= 3:
+		return _failure("NPC_DATA melee pose row %d is outside the decoded metasprite table" % row)
+	presentation_pose_row = row
+	return {"ok": true, "selector": selector, "pose_row": row}
 
 func _finish(phase: String) -> Dictionary:
 	last_result["ok"] = true

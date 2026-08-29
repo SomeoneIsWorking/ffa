@@ -39,6 +39,11 @@ const _PREFLIGHT_DELTAS: Array[Vector2i] = [
 static func is_alternate_action(action_code: int) -> bool:
 	return action_code >= ALTERNATE_ACTION_FIRST and action_code <= ALTERNATE_ACTION_LAST
 
+static func uses_preflight(action_code: int) -> bool:
+	return is_alternate_action(action_code) or \
+		(action_code >= 0x90 and action_code <= 0x9F) or \
+		(action_code >= 0xB0 and action_code <= 0xBF)
+
 static func preflight(action_code: Variant, collision_flags: Variant, position: Variant,
 		direction: Variant, floor_query: Callable) -> Dictionary:
 	var invalid := _validate_inputs(action_code, collision_flags, position, direction, floor_query)
@@ -92,7 +97,8 @@ static func preflight(action_code: Variant, collision_flags: Variant, position: 
 ## three-byte records at $7fac-$7ffd: one signed (X, Y) pair followed by $80. Their movement pair
 ## is exactly the matching $772f preflight pair scaled from one 8-pixel tile to source pixels.
 static func dispatch_alternate(action_code: Variant, action_phase: Variant, collision_flags: Variant,
-		position: Variant, direction: Variant, floor_query: Callable) -> Dictionary:
+		position: Variant, direction: Variant, floor_query: Callable,
+		preflight_position: Variant = null) -> Dictionary:
 	var invalid := _validate_dispatch_inputs(action_code, action_phase, collision_flags, position,
 		direction, floor_query)
 	if not invalid.is_empty():
@@ -108,7 +114,8 @@ static func dispatch_alternate(action_code: Variant, action_phase: Variant, coll
 		result["complete"] = true
 		result["movement"] = "profile_complete"
 		return result
-	var collision := preflight(action, collision_flags, position, direction, floor_query)
+	var collision_position: Vector3 = preflight_position if preflight_position is Vector3 else position
+	var collision := preflight(action, collision_flags, collision_position, direction, floor_query)
 	if not bool(collision.get("ok", false)):
 		return collision
 	result["collision_preflight"] = collision
@@ -149,8 +156,8 @@ static func _metatile_positions(probe_8px: Vector2i) -> Array[Vector2i]:
 
 static func _validate_inputs(action_code: Variant, collision_flags: Variant, position: Variant,
 		direction: Variant, floor_query: Callable) -> String:
-	if typeof(action_code) != TYPE_INT or not is_alternate_action(int(action_code)):
-		return "NPC collision preflight requires a $c4-$df action"
+	if typeof(action_code) != TYPE_INT or not uses_preflight(int(action_code)):
+		return "NPC collision preflight requires a live $90-$9f, $b0-$bf, or $c4-$df action"
 	if typeof(collision_flags) != TYPE_INT or int(collision_flags) < 0 or int(collision_flags) > 0xFF:
 		return "NPC collision flags must be an unsigned byte"
 	if not position is Vector3 or not position.is_finite():

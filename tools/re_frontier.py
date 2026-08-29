@@ -112,7 +112,8 @@ class Entry:
     def serialize(self):
         out = [f"### {self.id} — {self.title}"]
         out.append(f"- status: {self.status}")
-        out.append(f"- deps: {', '.join(self.deps)}")
+        deps = ", ".join(self.deps)
+        out.append("- deps:" + (f" {deps}" if deps else ""))
         for f in ("evidence", "where", "gap", "notes"):
             value = str(getattr(self, f))
             # MULTI-LINE VALUES ARE INDENTED, so load() can tell a continuation from a new field.
@@ -121,7 +122,7 @@ class Entry:
             # the truncated version. Two gap entries were destroyed that way before it was noticed —
             # the tool reported success both times.
             first, *rest = value.split("\n")
-            out.append(f"- {f}: {first}")
+            out.append(f"- {f}:" + (f" {first}" if first else ""))
             out.extend(f"  {line}" if line.strip() else "" for line in rest)
         return "\n".join(out)
 
@@ -178,6 +179,12 @@ def load():
                             if line else getattr(cur, key) + "\n")
                     continue
                 cur._last_key = None
+    # Section separators are blank lines immediately after the final field. They are not part of
+    # that field. Without this normalization each load treated the separators as trailing newlines,
+    # and every save expanded every inter-entry gap again.
+    for entry in entries.values():
+        for field in ("evidence", "where", "gap", "notes"):
+            setattr(entry, field, getattr(entry, field).rstrip())
     return entries, order
 
 
@@ -195,7 +202,7 @@ def existing_header():
     marker = text.find("\n## ")
     if marker == -1:
         return HEADER
-    return text[:marker + 1]
+    return text[:marker].rstrip() + "\n"
 
 
 def save(entries, order):
@@ -204,14 +211,12 @@ def save(entries, order):
         a = entries[eid].area
         if a not in areas:
             areas.append(a)
-    header = existing_header()
+    blocks = [existing_header().rstrip()]
+    for area in areas:
+        blocks.append(f"## {area}")
+        blocks.extend(entries[eid].serialize() for eid in order if entries[eid].area == area)
     with open(ROADMAP, "w", encoding="utf-8") as fh:
-        fh.write(header)
-        for a in areas:
-            fh.write(f"\n## {a}\n\n")
-            for eid in order:
-                if entries[eid].area == a:
-                    fh.write(entries[eid].serialize() + "\n\n")
+        fh.write("\n\n".join(blocks).rstrip() + "\n")
 
 
 def effective_status(e, entries):
@@ -395,8 +400,13 @@ def roundtrip_selftest():
             entries, order = load()
             entries["probe"].gap = value
             save(entries, order)
-            entries2, _ = load()
+            with open(path, encoding="utf-8") as fh:
+                first_save = fh.read()
+            entries2, order2 = load()
             got, notes = entries2["probe"].gap, entries2["probe"].notes
+            save(entries2, order2)
+            with open(path, encoding="utf-8") as fh:
+                second_save = fh.read()
         finally:
             ROADMAP = saved
     bad = []
@@ -404,10 +414,12 @@ def roundtrip_selftest():
         bad.append(f"multi-line gap did not survive: wrote {value!r}, read {got!r}")
     if notes.strip() != "tail field must survive too":
         bad.append(f"the field AFTER a multi-line one was corrupted: {notes!r}")
+    if second_save != first_save:
+        bad.append("a second load/save changed the roadmap; serialization is not idempotent")
     for b in bad:
         print(f"SELFTEST FAIL  {b}", file=sys.stderr)
-    print(f"selftest: a 5-line value with a blank and an indent round-trips through save/load, "
-          f"and the field after it is intact ({2 - len(bad)}/2 assertions passed)")
+    print(f"selftest: multi-line values round-trip, the following field stays intact, and repeated "
+          f"save is idempotent ({3 - len(bad)}/3 assertions passed)")
     return 1 if bad else 0
 
 

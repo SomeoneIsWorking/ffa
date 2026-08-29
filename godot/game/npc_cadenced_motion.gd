@@ -1,0 +1,118 @@
+class_name FfaNpcCadencedMotion
+extends RefCounted
+
+const GridlessProfile = preload("res://godot/game/npc_object_jump.gd")
+const CollisionPreflight = preload("res://godot/game/npc_collision_adapter.gd")
+
+## Port of bank03:$52a4-$535d for public actions $90-$9f. Profile phase (runtime +5)
+## and cadence counter (runtime +7) are independent. The latter schedules $7647 movement,
+## behavior-delay writes, and modulo-256 $80/$80 coordinate toggles.
+const ACTION_FIRST: int = 0x90
+const ACTION_LAST: int = 0x9F
+const CALL_03_52F8_ADDRESS: int = 0x52F8
+const DELAY_TABLE_ADDRESS: int = 0x52B4
+
+const _DELAYS: Array = []  # taken out of the history: it was the ROM's
+
+static func is_action(action_code: int) -> bool:
+	return action_code >= ACTION_FIRST and action_code <= ACTION_LAST
+
+static func dispatch(action_code: Variant, action_phase: Variant, action_counter: Variant,
+		movement_speed: Variant, collision_flags: Variant, direction: Variant,
+		position: Variant, floor_query: Callable, preflight_position: Variant = null) -> Dictionary:
+	var invalid := _validate(action_code, action_phase, action_counter, movement_speed,
+		collision_flags, direction, position, floor_query)
+	if not invalid.is_empty():
+		return {"ok": false, "error": invalid}
+	var action := int(action_code)
+	var phase := int(action_phase)
+	var counter := int(action_counter)
+	var result := {"ok": true, "action": action, "direction": int(direction),
+		"position": position, "profile_argument": action - 0x20,
+		"rom_call": CALL_03_52F8_ADDRESS, "delay_table": DELAY_TABLE_ADDRESS}
+	if phase == 0:
+		var collision_position: Vector3 = preflight_position if preflight_position is Vector3 else position
+		var collision := CollisionPreflight.preflight(action, collision_flags, collision_position,
+			direction, floor_query)
+		if not collision.ok:
+			return collision
+		result["collision_preflight"] = collision
+		if not collision.allowed:
+			result.merge({"action_result": 0, "complete": true,
+				"action_counter": counter, "coordinate_toggle_count": 0,
+				"movement": "preflight_blocked"})
+			return result
+		counter = 0
+
+	if counter == 0:
+		var profile := GridlessProfile.dispatch_unobstructed_profile(action - 0x20,
+			action, phase, direction, position)
+		if not profile.ok:
+			return profile
+		phase = int(profile.action_result)
+		result["position"] = profile.position
+		result["profile_step"] = profile
+
+	var cadence := _advance_cadence(counter, int(movement_speed), phase)
+	if not cadence.ok:
+		return cadence
+	result.merge({"action_result": phase, "complete": phase == 0,
+		"action_counter": cadence.action_counter,
+		"coordinate_toggle_count": cadence.coordinate_toggle_count,
+		"behavior_delay": cadence.behavior_delay,
+		"movement": "cadenced_gridless"})
+	return result
+
+static func _advance_cadence(counter: int, movement_speed: int, phase: int) -> Dictionary:
+	var toggle_count := 1
+	var next_counter := (counter + 1) & 0xFF
+	var delay := _delay(next_counter, movement_speed, phase)
+	if not delay.ok:
+		return delay
+	next_counter = int(delay.action_counter)
+	if int(delay.value) == 0:
+		# Every zero entry in data_03_52b4 is paired with a nonzero entry. The source
+		# recurses once, producing a second coordinate toggle before it returns.
+		toggle_count += 1
+		next_counter = (next_counter + 1) & 0xFF
+		delay = _delay(next_counter, movement_speed, phase)
+		if not delay.ok:
+			return delay
+		next_counter = int(delay.action_counter)
+		if int(delay.value) == 0:
+			return {"ok": false, "error": "cadence delay-pair invariant produced two zero entries"}
+	return {"ok": true, "action_counter": next_counter,
+		"coordinate_toggle_count": toggle_count, "behavior_delay": int(delay.value)}
+
+static func _delay(counter: int, movement_speed: int, phase: int) -> Dictionary:
+	var adjusted_counter := counter
+	var parity: int
+	if (counter & 1) != 0:
+		parity = (counter - 1) & 1
+	else:
+		var doubled := (counter * 2) & 0xFF
+		if doubled >= movement_speed:
+			adjusted_counter = 0
+		parity = ((doubled >> 1) - 1) & 1
+	var base := 0x42 if phase == 0 else ((phase - 1) * 2)
+	var index := base + parity
+	if index < 0 or index >= _DELAYS.size():
+		return {"ok": false, "error": "cadence phase %d indexes past data_03_52b4" % phase}
+	return {"ok": true, "value": int(_DELAYS[index]), "action_counter": adjusted_counter,
+		"table_index": index}
+
+static func _validate(action_code: Variant, action_phase: Variant, action_counter: Variant,
+		movement_speed: Variant, collision_flags: Variant, direction: Variant,
+		position: Variant, floor_query: Callable) -> String:
+	if typeof(action_code) != TYPE_INT or not is_action(int(action_code)):
+		return "cadenced motion requires an action in $90-$9f"
+	for value in [action_phase, action_counter, movement_speed, collision_flags]:
+		if typeof(value) != TYPE_INT or int(value) < 0 or int(value) > 0xFF:
+			return "cadenced phase, counter, speed, and collision flags must be unsigned bytes"
+	if typeof(direction) != TYPE_INT or int(direction) not in [1, 2, 4, 8]:
+		return "cadenced motion direction must be one FFA direction mask"
+	if not position is Vector3 or not position.is_finite():
+		return "cadenced motion position must be a finite Vector3"
+	if not floor_query.is_valid():
+		return "cadenced motion requires the authored floor query"
+	return ""

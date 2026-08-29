@@ -286,16 +286,30 @@ evidenced turn, reverse, step, player-relative axis-facing `$09-$0d`, speed, fac
 composes the corrected behavior delay, authored source-pixel selector inputs, shared native RNG,
 target runtime state, direct actions, the `$20-$3f` and `$44-$5f` `call_03_5535 → call_01_7647` wrapper families from
 `godot/game/npc_object_jump.gd`, the `$64-$7f` `objectJumpHandler` family from
-`godot/game/npc_object_jump_handler.gd` (including Rabite `$6c-$7b`), and the `$c4-$df` collision
-gate and one-step action from `godot/game/npc_collision_adapter.gd`. That adapter records bank03
-`$5499`'s exact signed offset lookup, nearest 8-pixel coordinates, direction transform, bounds,
-collision-mode gates, and two adjacent authored-floor occupancy queries, then maps all 28 public
-actions through wrapper arguments `$a4-$bf` to their independent `$7fac-$7ffd` signed X/Y profile
-records and `$80` completion. It does not claim ROM metatile-attribute equivalence or model the
-guest's temporary collision-low-nibble clear during the one-tick action. The direct dispatcher also
-completes the disassembly's sparse no-op ranges `$00`, `$16-$1a`, `$40-$43`, `$60-$63`,
-`$80-$8f`, `$a0-$af`, and `$c0-$c3`, while live `$90-$9f` and `$b0-$bf` action families remain
-explicit port boundaries.
+`godot/game/npc_object_jump_handler.gd` (including Rabite `$6c-$7b`), the `$90-$9f` cadenced-motion
+family from `godot/game/npc_cadenced_motion.gd`, the `$b0-$bf` melee-presentation family from
+`godot/game/npc_melee_motion.gd`, and the `$c4-$df` collision gate and one-step action from
+`godot/game/npc_collision_adapter.gd`. The cadenced owner preserves bank03's 68-byte delay stream,
+runtime `+7` repeat counter, behavior delays 1/4, public-minus-`$20` profile arguments, and
+modulo-256 `$80` toggles of both local coordinate bytes. The melee owner preserves its 35-byte
+phase stream, one-tick runtime `+3` pose selector, six-byte NPC_DATA pose lookup, returned-phase
+coordinate toggles at 9 and 27, and the same aliased `$50-$5f` profile authority. The shared
+collision adapter records bank03 `$5499`'s exact signed offset lookup, nearest 8-pixel coordinates,
+direction transform, bounds, collision-mode gates, and two adjacent authored-floor occupancy
+queries, then maps all 28 public `$c4-$df` actions through wrapper arguments `$a4-$bf` to their
+independent `$7fac-$7ffd` signed X/Y profile records and `$80` completion. Phase-zero success now
+clears the actor's collision low nibble and terminal completion restores the source collision byte
+for all three `$5499` families. The direct dispatcher also completes the disassembly's sparse no-op
+ranges `$00`, `$16-$1a`, `$40-$43`, `$60-$63`, `$80-$8f`, `$a0-$af`, and `$c0-$c3`.
+
+The real-ROM asset self-test audits all 960 behavior-table action bytes (85 unique actions), including
+32 `$90-$9f` and 36 `$b0-$bf` references, and all 191 NPC_DATA rows, including 24 selectors for the
+cadenced family and 17 for the melee family. The complete Godot test exhausts every legal phase of
+the aliased profiles and both timing tables. The current authored roster still contains only three
+Rabites and one Goblin, so neither high family is exercised in the default scene, and neither has a
+live action-by-action oracle comparison. The authored world also has no ROM metatile-attribute table,
+so `$5499` remains an explicit occupancy projection; source runtime `+6` high direction bits and
+object-to-object collision effects remain unverified rather than claimed equivalent.
 `godot/world/authored_event_triggers.gd` resolves authored room/cell positions on the shared
 1/16 lattice, and `godot/game/native_authored_event_runner.gd` sequences bounded authored waits
 and supported effects through the session without executing ROM script code. No authored event

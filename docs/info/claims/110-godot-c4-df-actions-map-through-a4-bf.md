@@ -4,9 +4,9 @@ kind: claim
 status: holds
 created: 2026-08-30
 tags: godot,npc,actions,re
-depends: third_party/FFA-Disassembly/src/bank03_npc.asm#call_03_5535, third_party/FFA-Disassembly/src/bank01_player.asm#call_01_7647, godot/game/npc_collision_adapter.gd#dispatch_alternate, godot/game/npc_object_jump.gd#oriented_delta, godot/game/native_npc_actor.gd#_dispatch_current_action
+depends: godot/game/npc_collision_adapter.gd#dispatch_alternate, godot/game/npc_object_jump.gd#step_profile, godot/game/native_npc_actor.gd#_dispatch_current_action
 reconfirmed: 2026-08-30
-verified_at: 2026-08-30
+verified_at: 2026-08-30 02:04:27
 ---
 
 ## Claim
@@ -31,3 +31,7 @@ Godot project check passed after the shared `$7647` axis-order correction.
 the supported ROM or a live `$c4-$df` oracle action selects a pointer, signed displacement,
 direction transform, phase result, or termination different from the recorded mapping, or the
 native actor diverges from that action lifecycle
+
+## Re-confirmed 2026-08-30
+
+The byte-identical ROM gate, exhaustive 28-profile adapter test, actor lifecycle test, and complete Godot verifier pass after sharing the phase-zero preflight and modeling collision-low-nibble clear/restore.

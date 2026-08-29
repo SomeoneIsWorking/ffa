@@ -126,7 +126,7 @@ static func create(entries: Array[Dictionary], definitions: Dictionary, stats_by
 				[int(entry.object_id), target.error])
 		var actor_result := NativeNpcActor.create(target.state, position, int(entry.direction),
 			floor_query, random_state, int(stats.projectile_type), definition.behavior_bytes, behavior_table,
-			int(spawned.collision_flags))
+			int(spawned.collision_flags), definition.unknown_bytes)
 		if not actor_result.ok:
 			return _failure("native actor $%02x failed: %s" % [int(entry.object_id), actor_result.error])
 		var marker: Sprite3D = primary_marker if slot == 0 else NpcBillboard.new()
@@ -158,6 +158,8 @@ static func create(entries: Array[Dictionary], definitions: Dictionary, stats_by
 		roster.targets.append(target_record)
 		roster.markers.append(marker)
 		roster.records.append({"entry": entry, "spawn": spawned, "target": target.state,
+			"definition": definition,
+			"pose_direction": _pose_direction(int(entry.direction)), "pose_row": 0,
 			"actor": actor_result.actor, "marker": marker})
 	return {"ok": true, "roster": roster}
 
@@ -168,7 +170,7 @@ func tick(source_position_query: Callable, player_source: Vector2i, player_hp: i
 	var spawn_requests: Array[Dictionary] = []
 	for index in range(actors.size()):
 		var actor: RefCounted = actors[index]
-		var npc_source: Variant = source_position_query.call(actor.position)
+		var npc_source: Variant = source_position_query.call(actor.presentation_position)
 		if not npc_source is Vector2i:
 			return _failure("native actor $%02x source coordinate conversion failed" %
 				int(targets[index].object_id))
@@ -176,9 +178,17 @@ func tick(source_position_query: Callable, player_source: Vector2i, player_hp: i
 		var result: Dictionary = actor.tick(npc_source, player_source, player_hp, selector_path_ready)
 		if not result.ok:
 			return _failure("native actor $%02x failed: %s" % [int(targets[index].object_id), result.error])
+		var presentation_source: Variant = source_position_query.call(actor.position)
+		if not presentation_source is Vector2i:
+			return _failure("native actor $%02x presentation coordinate conversion failed" %
+				int(targets[index].object_id))
+		var presentation: Dictionary = actor.sync_presentation_source(presentation_source)
+		if not presentation.ok:
+			return _failure("native actor $%02x presentation state failed: %s" %
+				[int(targets[index].object_id), presentation.error])
 		results.append(result)
 		if result.has("action") and result.action.get("projectile_spawn_request", false):
-			spawn_requests.append({"position": actor.position, "direction": actor.direction,
+			spawn_requests.append({"position": actor.presentation_position, "direction": actor.direction,
 				"owner_object_id": int(targets[index].object_id),
 				"projectile_type": int(result.action.projectile_type)})
 	return {"ok": true, "results": results, "spawn_requests": spawn_requests}
@@ -188,13 +198,26 @@ func sync(project_query: Callable) -> void:
 		return
 	for index in range(actors.size()):
 		var actor: RefCounted = actors[index]
-		targets[index]["position"] = actor.position
+		targets[index]["position"] = actor.presentation_position
 		targets[index]["current_hp"] = actor.target_state.current_hp
 		targets[index]["pending_damage"] = actor.target_state.pending_damage
 		targets[index]["active"] = actor.active
 		var marker: Sprite3D = markers[index]
-		var projected: Variant = project_query.call(actor.position)
-		marker.position = (projected if projected is Vector3 else actor.position) + Vector3(0.0, 0.55, 0.0)
+		var projected: Variant = project_query.call(actor.presentation_position)
+		marker.position = (projected if projected is Vector3 else actor.presentation_position) + \
+			Vector3(0.0, 0.55, 0.0)
+		var definition: Dictionary = records[index].definition
+		var pose_direction: int = _pose_direction(actor.direction)
+		if int(records[index].pose_direction) != pose_direction or \
+			int(records[index].pose_row) != actor.presentation_pose_row:
+			var pose_error: Error = marker.load_from_definition(definition,
+				pose_direction, actor.presentation_pose_row)
+			if pose_error != OK:
+				push_error("native actor $%02x pose refresh failed: %s" %
+					[int(targets[index].object_id), error_string(pose_error)])
+			else:
+				records[index]["pose_direction"] = pose_direction
+				records[index]["pose_row"] = actor.presentation_pose_row
 		marker.visible = actor.active
 
 static func _parse_direction(value: String) -> Dictionary:
