@@ -81,6 +81,7 @@ var _last_player_damage: Dictionary = {}
 var _last_projectile_damage: Dictionary = {}
 var _last_item_use: Dictionary = {}
 var _last_spell_cast: Dictionary = {}
+var _last_status_tick: Dictionary = {}
 ## Equipment elemental-resistance decoding is not yet ported; zero is the explicit native setup.
 var _player_elemental_resistances: int = 0
 var _physical_input: RefCounted = PhysicalInput.new()
@@ -317,6 +318,7 @@ func _fixed_tick(injected_held_buttons: int = -1) -> void:
 	_sync_target_state()
 	menu_overlay.present(_menu, _inventory, _item_definitions, _spell_definitions, _equipment_definitions)
 	_try_enemy_contact_damage()
+	_tick_player_status()
 	if dispatch_requested:
 		_start_sword_attack()
 	if _active_attack != null and _active_attack.active:
@@ -395,6 +397,15 @@ func _apply_enemy_projectile_damage(hit: Dictionary) -> void:
 	_last_projectile_damage = damage.duplicate()
 	_last_projectile_damage["random_byte"] = int(random_result.value)
 	_last_projectile_damage["remaining_hp"] = int(applied.remaining_hp)
+	var status_result := _resolve_status_after_hit(int(hit.status_effect), int(damage.damage))
+	if not status_result.ok:
+		_rom_error = "native projectile status resolution failed: %s" % status_result.error
+		status_label.text = _rom_error
+		set_process(false)
+		return
+	_last_projectile_damage["status_inflicted"] = int(status_result.inflicted)
+	if status_result.has("random_byte"):
+		_last_projectile_damage["status_random_byte"] = int(status_result.random_byte)
 	if applied.defeated:
 		_player_defeated = true
 		player_marker.visible = false
@@ -595,7 +606,63 @@ func _apply_enemy_contact_damage(target: Dictionary) -> void:
 	_last_player_damage = damage.duplicate()
 	_last_player_damage["random_byte"] = int(random_result.value)
 	_last_player_damage["remaining_hp"] = int(applied.remaining_hp)
+	var status_result := _resolve_status_after_hit(int(target.get("touch_status_effect", 0)),
+		int(damage.damage))
+	if not status_result.ok:
+		_rom_error = "native contact status resolution failed: %s" % status_result.error
+		status_label.text = _rom_error
+		set_process(false)
+		return
+	_last_player_damage["status_inflicted"] = int(status_result.inflicted)
+	if status_result.has("random_byte"):
+		_last_player_damage["status_random_byte"] = int(status_result.random_byte)
 	if applied.defeated:
+		_player_defeated = true
+		player_marker.visible = false
+
+func _resolve_status_after_hit(status_mask: int, damage: int) -> Dictionary:
+	if damage <= 0 or status_mask & PlayerStatus.CLEARABLE_MASK == 0:
+		return {"ok": true, "inflicted": 0}
+	var random_result: Dictionary = _random_state.next_byte()
+	if not random_result.ok:
+		return random_result
+	var roll: Dictionary = PlayerStatus.resolve_infliction(status_mask, int(random_result.value))
+	if not roll.ok:
+		return roll
+	var inflicted := int(roll.inflicted)
+	if inflicted != 0:
+		var status_result: Dictionary = _player_status.inflict(inflicted)
+		if not status_result.ok:
+			return status_result
+	return {"ok": true, "inflicted": inflicted, "random_byte": int(random_result.value)}
+
+func _tick_player_status() -> void:
+	_last_status_tick = {}
+	if _player_status == null or _player_vitals == null:
+		return
+	var tick_result: Dictionary = _player_status.tick(_player_vitals.max_hp,
+		_player_vitals.current_hp)
+	if not tick_result.ok:
+		_rom_error = "native status tick failed: %s" % tick_result.error
+		status_label.text = _rom_error
+		set_process(false)
+		return
+	if int(tick_result.damage) > 0:
+		var damaged: Dictionary = _player_vitals.subtract_damage(int(tick_result.damage))
+		if not damaged.ok:
+			_rom_error = "native status damage application failed: %s" % damaged.error
+			status_label.text = _rom_error
+			set_process(false)
+			return
+	if int(tick_result.healing) > 0:
+		var healed: Dictionary = _player_vitals.restore_health(int(tick_result.healing))
+		if not healed.ok:
+			_rom_error = "native status healing application failed: %s" % healed.error
+			status_label.text = _rom_error
+			set_process(false)
+			return
+	_last_status_tick = tick_result
+	if _player_vitals.is_defeated():
 		_player_defeated = true
 		player_marker.visible = false
 
@@ -633,12 +700,17 @@ func _update_presentation() -> void:
 				combat_status += "\nCleared status $%02X" % int(_last_spell_cast.status_cleared)
 		else:
 			combat_status += "\nSpell unavailable: %s" % String(_last_spell_cast.get("error", "unknown"))
+	if not _last_status_tick.is_empty():
+		if int(_last_status_tick.get("damage", 0)) != 0:
+			combat_status += "\nPoison damage %d" % int(_last_status_tick.damage)
+		if int(_last_status_tick.get("healing", 0)) != 0:
+			combat_status += "\nFuji healing %d" % int(_last_status_tick.healing)
 	if _npc_actor != null and _npc_actor.blocked_on_opaque_action:
 		combat_status += "\nNPC action $%02X needs object-jump port" % _npc_actor.current_action
 	status_label.text = "FFA native\nHP: %d/%d · MP: %d/%d · DP: %d · AP: %d · Will: %d\nroom-space: %.3f, %.3f, %.3f\nticks: %d\nArrows move · Z/X attack · C item · V spell · M menu%s" % [
 		_player_vitals.current_hp, _player_vitals.max_hp, _player_mana.current_mana,
 		_player_mana.max_mana, _player_defense, _weapon_inputs.attack_power,
-		_will_charge.charge,
+	_will_charge.charge,
 		_player.position.x, _player.position.y, _player.position.z, _player.tick_count, combat_status]
 
 func _target_index(object_id: int) -> int:

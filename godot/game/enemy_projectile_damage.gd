@@ -4,8 +4,8 @@ extends RefCounted
 const PlayerHitDamage = preload("res://godot/game/player_hit_damage.gd")
 
 ## Port of bank09:$43c3..$4439. Elemental resistance is applied to projectile power before the
-## shared bank01:$50ac playerHit arithmetic; status delivery remains an explicit result for the
-## future player-status owner.
+## shared bank01:$50ac playerHit arithmetic; the session passes the returned status mask through
+## player_status.gd using the second random roll documented by playerHit.
 static func resolve(power: Variant, element: Variant, status_effect: Variant,
 		player_defense: Variant, elemental_resistances: Variant, random_byte: Variant) -> Dictionary:
 	for value in [power, element, status_effect, player_defense, elemental_resistances, random_byte]:

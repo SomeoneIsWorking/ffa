@@ -60,6 +60,10 @@ initial FFA-shaped item/spell/equipment state plus the adapted C-key Cure-family
 M-key item/magic/equipment selection menu, and adapted V-key Cure/Heal spell paths; other item effects, progression, saves, full
 actor/projectile behavior, and the rest of the world are still being migrated.
 
+Successful contact/projectile hits also use FFA's evidenced status roll; the native session tracks
+the five known status lifetimes and Poison/Fuji periodic effects. Status presentation and broader
+story/progression behavior remain under migration.
+
 ## How it works
 
 The native game does not run the original game logic. FFA's disassembly is the development

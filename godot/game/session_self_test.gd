@@ -135,6 +135,17 @@ func _run_real_session() -> void:
 	root.add_child(status_session)
 	await process_frame
 	status_session._npc_actor.blocked_on_opaque_action = true
+	var status_roll_state0: int = status_session._random_state.state0
+	var status_roll_state1: int = status_session._random_state.state1
+	var status_roll_sample: Dictionary = status_session._random_state.next_byte()
+	var expected_status_roll: Dictionary = PlayerStatus.resolve_infliction(
+		PlayerStatus.CLEARABLE_MASK, int(status_roll_sample.value))
+	status_session._random_state.state0 = status_roll_state0
+	status_session._random_state.state1 = status_roll_state1
+	var resolved_status_roll: Dictionary = status_session._resolve_status_after_hit(
+		PlayerStatus.CLEARABLE_MASK, 1)
+	_check(resolved_status_roll.ok and resolved_status_roll.inflicted == expected_status_roll.inflicted,
+		"production damage boundary applies the FFA second-roll status chance")
 	_check(status_session._inventory.give_item(14).added and status_session._inventory.equip_item(14),
 		"production session equips the decoded Pure status item")
 	_check(status_session._player_status.apply(PlayerStatus.CLEARABLE_MASK | PlayerStatus.FUJI_ASK),
@@ -169,6 +180,14 @@ func _run_real_session() -> void:
 	_check(status_session._random_state.state0 == heal_random_state0 and
 		status_session._random_state.state1 == heal_random_state1,
 		"production Heal input does not advance native RNG")
+	_check(status_session._player_status.clear(PlayerStatus.FUJI_ASK).ok and
+		status_session._player_status.inflict(PlayerStatus.POISON).ok,
+		"production status fixture can start the native poison timer")
+	var poison_hp_before: int = status_session._player_vitals.current_hp
+	status_session._fixed_tick(0)
+	_check(status_session._last_status_tick.damage == 1 and
+		status_session._player_vitals.current_hp == poison_hp_before - 1,
+		"production fixed tick applies the native poison delta through player vitals")
 	status_session.queue_free()
 	var projectile_session: Node = load("res://godot/game.tscn").instantiate()
 	root.add_child(projectile_session)

@@ -244,8 +244,9 @@ multi-use Cure item and applies its HP result through `player_vitals.gd`; `playe
 the corresponding bounded MP state. `godot/game/spell_effects.gd` ports Cure spell `$01`'s
 decoded mana cost, random/Wisdom/Will HP formula, and Will consumption, plus Heal spell `$02`'s
 decoded mana cost and clearable-status operation, through the same native owners. `godot/game/player_status.gd`
-owns the persistent poison/dark/stone/moogle/Fuji bit field; status-item masks are decoded from the
-FFA records and applied through that owner. `godot/game/native_menu.gd` owns the adapted M/Z/X item,
+owns the persistent poison/dark/stone/moogle/Fuji bit field, FFA's successful-hit second-roll
+infliction mask, five 480-tick lifetimes, and the periodic Poison/Fuji deltas; status-item masks are
+decoded from the FFA records and applied through that owner. `godot/game/native_menu.gd` owns the adapted M/Z/X item,
 magic, and equipment selection pages; opening it pauses native simulation and the overlay only
 presents that state. The real-ROM session self-test verifies all three table
 counts, the copied Cure record, the equipped Broad Sword, production Cure/status-item/Heal input,
@@ -277,10 +278,11 @@ target runtime state, direct actions, the `$20-$3f` and `$44-$5f` `call_03_5535 
 `godot/game/npc_object_jump.gd`, and the `$64-$7f` `objectJumpHandler` family from
 `godot/game/npc_object_jump_handler.gd` (including Rabite `$6c-$7b`); the direct dispatcher also
 completes the disassembly's `$00`, `$16-$1a`, `$40-$43`, `$60-$63`, and `$80+` no-op entries.
-The native session now emits and resolves the Rabite's action `$02` projectile request, but other
-projectile classes and status-effect delivery/expiration remain missing. `player_status.gd` only
-owns the documented persistent clearable flags; it does not yet implement status infliction, timers,
-or graphics/music reactions. Item effects outside the Cure-family and status-clearing paths, pickup,
+The native session now emits and resolves the Rabite's action `$02` projectile request and applies
+the evidenced status mask after successful contact/projectile damage. `player_status.gd` advances
+the five known status lifetimes and returns the evidenced Poison/Fuji deltas; graphics/music
+reactions and script-driven status calls remain missing. Item effects outside the Cure-family and
+status-clearing paths, pickup,
 other spell/item effects,
 progression, prop interaction/vertical clearance, room streaming, saves, full menu flow, and complete actor
 behavior remain missing, so this scene is the native product start but not yet the complete game.

@@ -149,6 +149,7 @@ static func create(entries: Array[Dictionary], definitions: Dictionary, stats_by
 			"immunity_mask": int(stats.immunity_mask),
 			"touch_damage_elements": int(stats.touch_damage_elements),
 			"touch_damage": int(stats.touch_damage),
+			"touch_status_effect": int(stats.touch_status_effect),
 			"projectile_type": int(stats.projectile_type),
 			"active": true,
 		}

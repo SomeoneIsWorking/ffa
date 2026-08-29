@@ -17,5 +17,5 @@ a Will-derived factor before clearing Will.
 Resolution: `godot/game/spell_effects.gd` ports the evidenced Cure spell `$01` calculation and
 Heal spell `$02` status-clearing result, while the session's adapted V key owns the conditional
 random-state advancement, mana spending, Will consumption, HP application, and status mutation
-through the existing native owners. Other spells, status infliction/timing, and damage effects
-remain explicit gaps.
+through the existing native owners. Other spells, status presentation, and damage effects remain
+explicit gaps; hit-driven status infliction and periodic timing are tracked by issue 102.

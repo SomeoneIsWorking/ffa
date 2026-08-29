@@ -76,7 +76,9 @@ and builds those presentation/runtime inputs at scene start. `godot/assets/ffa_a
 owns the ROM-derived immutable frame and signed source-offset stream data; `godot/assets/ffa_item_decoder.gd`
 owns copied item/spell/equipment metadata; `godot/game/active_attack.gd` owns the bounded
 normal-standing sword timeline; `godot/game/inventory.gd` owns native slot/equipment state;
-`godot/game/player_status.gd` owns the bounded persistent status-bit field and clear operation.
+`godot/game/player_status.gd` owns the persistent status-bit field, successful-hit second-roll
+infliction, five 480-tick lifetimes, periodic Poison/Fuji deltas, and clear operation. The session
+applies those results after contact/projectile damage through the native vitals owner.
 The C++/SDL path remains an explicit migration
 oracle executable; `run.sh` launches the Godot native scene.
 
