@@ -287,14 +287,15 @@ composes the corrected behavior delay, authored source-pixel selector inputs, sh
 target runtime state, direct actions, the `$20-$3f` and `$44-$5f` `call_03_5535 → call_01_7647` wrapper families from
 `godot/game/npc_object_jump.gd`, the `$64-$7f` `objectJumpHandler` family from
 `godot/game/npc_object_jump_handler.gd` (including Rabite `$6c-$7b`), and the `$c4-$df` collision
-preflight from `godot/game/npc_collision_adapter.gd`. That adapter records the evidence-backed
-first half of bank03 `$5499`: exact signed offset lookup, nearest 8-pixel coordinates, direction
-transform, bounds, collision-mode gates, and two adjacent authored-floor occupancy queries. It
-does not claim ROM metatile-attribute equivalence, and the `call_01_7647` movement continuation
-remains missing. The direct dispatcher also
+gate and one-step action from `godot/game/npc_collision_adapter.gd`. That adapter records bank03
+`$5499`'s exact signed offset lookup, nearest 8-pixel coordinates, direction transform, bounds,
+collision-mode gates, and two adjacent authored-floor occupancy queries, then maps all 28 public
+actions through wrapper arguments `$a4-$bf` to their independent `$7fac-$7ffd` signed X/Y profile
+records and `$80` completion. It does not claim ROM metatile-attribute equivalence or model the
+guest's temporary collision-low-nibble clear during the one-tick action. The direct dispatcher also
 completes the disassembly's sparse no-op ranges `$00`, `$16-$1a`, `$40-$43`, `$60-$63`,
 `$80-$8f`, `$a0-$af`, and `$c0-$c3`, while live `$90-$9f` and `$b0-$bf` action families remain
-explicit port boundaries and `$c4-$df` remains bounded at its unresolved continuation.
+explicit port boundaries.
 `godot/world/authored_event_triggers.gd` resolves authored room/cell positions on the shared
 1/16 lattice, and `godot/game/native_authored_event_runner.gd` sequences bounded authored waits
 and supported effects through the session without executing ROM script code. No authored event

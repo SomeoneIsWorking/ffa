@@ -13,7 +13,7 @@ var _failures := 0
 func _init() -> void:
 	_test_direct_action_actor()
 	_test_object_jump_actor()
-	_test_alternate_action_preflight_boundary()
+	_test_alternate_action()
 	_test_unported_action_boundary()
 	print("%d check(s) run, %d failed" % [_checks, _failures])
 	quit(1 if _failures != 0 else 0)
@@ -72,8 +72,14 @@ func _test_object_jump_actor() -> void:
 	var handler_result := ObjectJumpHandler.dispatch(0x64, 0, Dispatcher.DIRECTION_EAST, Vector3.ZERO,
 		Callable(self, "_floor_query"))
 	_check(handler_result.ok and handler_result.movement == "object_jump_handler" and
-		is_equal_approx(handler_result.position.z, -3.0 / 16.0),
+		is_equal_approx(handler_result.position.x, 1.0 / 16.0) and
+		is_equal_approx(handler_result.position.z, -4.0 / 16.0),
 		"objectJumpHandler applies its secondary arc profile after orientation")
+	var axis_result := ObjectJump.dispatch(0x20, 0, Dispatcher.DIRECTION_EAST, Vector3.ZERO,
+		Callable(self, "_floor_query"))
+	_check(axis_result.ok and axis_result.source_delta == Vector2i(2, 0) and
+		axis_result.position == Vector3(2.0 / 16.0, 0.0, 0.0),
+		"call_01_7647 treats the first raw profile byte as source X without swapping axes")
 
 func _check_object_jump_action(action: int) -> void:
 	var profile_result := ObjectJump.dispatch(action, 0, Dispatcher.DIRECTION_EAST, Vector3.ZERO,
@@ -118,7 +124,7 @@ func _test_unported_action_boundary() -> void:
 	_check(not live_high.ok and "unported" in live_high.error,
 		"native dispatcher does not collapse live FFA high actions into no-ops")
 
-func _test_alternate_action_preflight_boundary() -> void:
+func _test_alternate_action() -> void:
 	var target := _target(1, 6, 50)
 	var random := RandomState.new(PackedByteArray([0]), 0, 0)
 	var actor_result := Actor.create(target, Vector3(4.0, 3.0, 4.0), Dispatcher.DIRECTION_EAST,
@@ -130,9 +136,33 @@ func _test_alternate_action_preflight_boundary() -> void:
 	actor.current_behavior = 1
 	actor.current_action = 0xC4
 	var tick_result: Dictionary = actor.tick(Vector2i(40, 40), Vector2i(45, 40), 50)
-	_check(tick_result.ok and tick_result.phase == "opaque_action_boundary" and
+	_check(tick_result.ok and tick_result.phase == "action" and not actor.blocked_on_opaque_action and
 		tick_result.collision_preflight.allowed and tick_result.collision_preflight.probe_8px == Vector2i(9, 6),
-		"native actor executes and records $5499 preflight before stopping at unresolved movement")
+		"native actor executes and records $5499 preflight before alternate movement")
+	_check(actor.position == Vector3(5.0, 3.0, 4.0) and actor.action_phase == 1 and
+		tick_result.action.profile_address == 0x7FAC,
+		"native actor applies the exact $c4 one-step profile on the shared voxel lattice")
+	_check(actor.target_state.set_behavior_delay(1), "alternate-action fixture restores the ready delay")
+	var terminal_result: Dictionary = actor.tick(Vector2i(40, 40), Vector2i(45, 40), 50)
+	_check(terminal_result.ok and terminal_result.phase == "action" and actor.current_action == -1 and
+		actor.current_behavior == 0 and actor.action_phase == 0 and
+		terminal_result.action.movement == "profile_complete" and
+		not terminal_result.has("collision_preflight"),
+		"native actor consumes the profile terminal on the next action tick")
+	var blocked_result := Actor.create(_target(1, 6, 50), Vector3(4.0, 3.0, 4.0),
+		Dispatcher.DIRECTION_EAST, Callable(self, "_rejecting_floor_query"), random, -1,
+		PackedByteArray(), {}, 0x01)
+	_check(blocked_result.ok, "blocked alternate-action fixture initializes")
+	if blocked_result.ok:
+		var blocked_actor: RefCounted = blocked_result.actor
+		blocked_actor.current_behavior = 1
+		blocked_actor.current_action = 0xC4
+		var blocked_tick: Dictionary = blocked_actor.tick(Vector2i(40, 40), Vector2i(45, 40), 50)
+		_check(blocked_tick.ok and blocked_tick.phase == "action" and
+			blocked_tick.action.movement == "preflight_blocked" and
+			blocked_actor.current_action == -1 and not blocked_actor.blocked_on_opaque_action and
+			blocked_actor.position == Vector3(4.0, 3.0, 4.0),
+			"native actor completes a blocked alternate action without moving")
 
 func _target(delay: int, speed: int, hp: int) -> RefCounted:
 	var stats := PackedByteArray()
@@ -142,6 +172,9 @@ func _target(delay: int, speed: int, hp: int) -> RefCounted:
 
 func _floor_query(_from: Vector3, destination: Vector3) -> Variant:
 	return destination.y
+
+func _rejecting_floor_query(_from: Vector3, _destination: Vector3) -> Variant:
+	return null
 
 func _check(condition: bool, description: String) -> void:
 	_checks += 1

@@ -1559,3 +1559,11 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 - where: src/game/native_combat.{h,cpp}, src/game/native_attack.{h,cpp}
 - gap: Damage, shields, NPC AI, modifiers, randomness, and NativeGameSession integration remain unimplemented.
 - notes: The seam stops at collision because the complete damage-state inputs are not isolated.
+
+### godot-npc-alternate-action — Godot collision-gated `$c4-$df` NPC action family
+- status: re-partial
+- deps: disasm-gate
+- evidence: The byte-identical disassembly maps public actions `$c4-$df` through bank03 wrappers `$a4-$bf`, `$5499`, and `$5535` into bank01 `$7647`. All 28 pointer slots `$78b7-$78ed`, signed X/Y records `$7fac-$7ffd`, four direction transforms, phase-zero gate/move, and phase-one `$80` completion are independently asserted by `npc_collision_adapter_self_test.gd`; the complete Godot project check passes.
+- where: godot/game/npc_collision_adapter.gd, godot/game/native_npc_actor.gd
+- gap: `$5499` projects ROM metatile-attribute collision onto authored-floor occupancy, has no live action-by-action oracle comparison, and does not expose the guest's temporary collision-low-nibble clear before terminal restoration.
+- notes: The continuation gap came from using public `$c4-$df` directly as `$7647` pointer indexes; the wrappers actually pass `$a4-$bf`. The same audit corrected the shared profile-pair axis order from mislabeled Y/X to ROM-evidenced X/Y.

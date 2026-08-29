@@ -2,13 +2,14 @@ class_name FfaNpcCollisionAdapter
 extends RefCounted
 
 const VoxelScale = preload("res://godot/game/voxel_scale.gd")
+const NpcObjectJump = preload("res://godot/game/npc_object_jump.gd")
 
 ## Native boundary for the first half of bank03:$5499, used by the live $c4-$df action family.
 ## FFA derives an 8-pixel nearest tile, adds an action-specific offset, bounds-checks the 20x16
 ## collision field, then calls checkObjectTileCollisions. The authored world has no ROM metatile
 ## attribute bytes, so the final occupancy decision is delegated to its production floor query.
-## This owner preserves the call's coordinate arithmetic and collision-mode gates without claiming
-## to implement the unresolved call_01_7647 movement continuation.
+## This owner preserves the call's coordinate arithmetic and collision-mode gates, then dispatches
+## the one-step call_01_7647 profile selected by the bank03 wrapper.
 const ALTERNATE_ACTION_FIRST: int = 0xC4
 const ALTERNATE_ACTION_LAST: int = 0xDF
 const CHECK_OBJECT_TILE_COLLISIONS_ADDRESS: int = 0x18C0
@@ -17,8 +18,13 @@ const NEAREST_TILE_Y_OFFSET: int = -2
 const NEAREST_TILE_X_OFFSET: int = -1
 const COLLISION_FIELD_HEIGHT: int = 15
 const COLLISION_FIELD_WIDTH: int = 19
+const ALTERNATE_PROFILE_ARGUMENT_FIRST: int = 0xA4
+const ALTERNATE_PROFILE_FIRST_ADDRESS: int = 0x7FAC
+const ALTERNATE_PROFILE_LAST_ADDRESS: int = 0x7FFD
+const ALTERNATE_PROFILE_STRIDE: int = 3
+const PROFILE_PIXEL_SCALE: int = 8
 
-# data_01_772f, read as signed (Y, X) pairs by call_01_7639(action & $1f).
+# data_01_772f, read as signed (X, Y) pairs by call_01_7639(action & $1f).
 const _PREFLIGHT_DELTAS: Array[Vector2i] = [
 	Vector2i(4, 4), Vector2i(6, 6), Vector2i(4, -4), Vector2i(6, -6),
 	Vector2i(2, 0), Vector2i(-2, 0), Vector2i(0, 2), Vector2i(0, -2),
@@ -81,23 +87,58 @@ static func preflight(action_code: Variant, collision_flags: Variant, position: 
 	result["floor_levels"] = floor_levels
 	return result
 
+## Complete the evidence-backed $c4-$df action. The public action table rewrites $c4-$df to
+## profile arguments $a4-$bf before calling $7647. Those 28 pointer entries select 28 consecutive
+## three-byte records at $7fac-$7ffd: one signed (X, Y) pair followed by $80. Their movement pair
+## is exactly the matching $772f preflight pair scaled from one 8-pixel tile to source pixels.
+static func dispatch_alternate(action_code: Variant, action_phase: Variant, collision_flags: Variant,
+		position: Variant, direction: Variant, floor_query: Callable) -> Dictionary:
+	var invalid := _validate_dispatch_inputs(action_code, action_phase, collision_flags, position,
+		direction, floor_query)
+	if not invalid.is_empty():
+		return {"ok": false, "error": invalid}
+	var action := int(action_code)
+	var phase := int(action_phase)
+	var result := {"ok": true, "action": action, "action_phase": phase,
+		"direction": int(direction), "position": position,
+		"profile_argument": ALTERNATE_PROFILE_ARGUMENT_FIRST + action - ALTERNATE_ACTION_FIRST,
+		"profile_address": _profile_address(action)}
+	if phase == 1:
+		result["action_result"] = 0
+		result["complete"] = true
+		result["movement"] = "profile_complete"
+		return result
+	var collision := preflight(action, collision_flags, position, direction, floor_query)
+	if not bool(collision.get("ok", false)):
+		return collision
+	result["collision_preflight"] = collision
+	if not bool(collision.allowed):
+		result["action_result"] = 0
+		result["complete"] = true
+		result["movement"] = "preflight_blocked"
+		return result
+	var profile_xy: Vector2i = _PREFLIGHT_DELTAS[action & 0x1F] * PROFILE_PIXEL_SCALE
+	var delta := NpcObjectJump.oriented_delta(profile_xy.x, profile_xy.y, int(direction))
+	result["action_result"] = 1
+	result["complete"] = false
+	result["position"] = position + Vector3(delta.x, 0.0, delta.y) * VoxelScale.VOXEL_SIZE
+	result["movement"] = "alternate_gridless"
+	result["source_delta"] = profile_xy
+	return result
+
 ## Equivalent to getObjectNearestTilePosition's D/E conversion, expressed as (E, D) in source
 ## 8-pixel coordinates. The source position is the authored X/Z plane; Y is presentation height.
 static func nearest_tile_8px(position: Vector3) -> Vector2i:
 	return Vector2i(floori(position.x / (VoxelScale.VOXEL_SIZE * 8.0)) + NEAREST_TILE_X_OFFSET,
 		floori(position.z / (VoxelScale.VOXEL_SIZE * 8.0)) + NEAREST_TILE_Y_OFFSET)
 
-static func _oriented_delta(delta_yx: Vector2i, direction: int) -> Vector2i:
-	match direction:
-		1: # east: D += L, E += H
-			return Vector2i(delta_yx.x, delta_yx.y)
-		2: # west: D -= L, E -= H
-			return Vector2i(-delta_yx.x, -delta_yx.y)
-		4: # north: D -= H, E += L
-			return Vector2i(delta_yx.y, -delta_yx.x)
-		8: # south: D += H, E -= L
-			return Vector2i(-delta_yx.y, delta_yx.x)
-	return Vector2i.ZERO
+static func _oriented_delta(delta_xy: Vector2i, direction: int) -> Vector2i:
+	var delta := NpcObjectJump.oriented_delta(delta_xy.x, delta_xy.y, direction)
+	return Vector2i(int(delta.x), int(delta.y))
+
+static func _profile_address(action_code: int) -> int:
+	return ALTERNATE_PROFILE_FIRST_ADDRESS + \
+		(action_code - ALTERNATE_ACTION_FIRST) * ALTERNATE_PROFILE_STRIDE
 
 static func _metatile_positions(probe_8px: Vector2i) -> Array[Vector2i]:
 	var collision_d := probe_8px.y + 1
@@ -118,4 +159,13 @@ static func _validate_inputs(action_code: Variant, collision_flags: Variant, pos
 		return "NPC collision preflight direction must be one FFA direction mask"
 	if not floor_query.is_valid():
 		return "NPC collision preflight requires the authored floor query"
+	return ""
+
+static func _validate_dispatch_inputs(action_code: Variant, action_phase: Variant,
+		collision_flags: Variant, position: Variant, direction: Variant, floor_query: Callable) -> String:
+	var invalid := _validate_inputs(action_code, collision_flags, position, direction, floor_query)
+	if not invalid.is_empty():
+		return invalid
+	if typeof(action_phase) != TYPE_INT or int(action_phase) < 0 or int(action_phase) > 1:
+		return "alternate NPC action phase must select its movement pair or terminal byte"
 	return ""

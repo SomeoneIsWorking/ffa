@@ -5,7 +5,7 @@ const VoxelScale = preload("res://godot/game/voxel_scale.gd")
 
 ## Native port of the action-table wrappers reached by call_03_5535 at bank03:$5535.
 ## Those wrappers load an underlying profile index ($00-$1f or $24-$3f) and call bank01:$7647,
-## which consumes one signed Y/X delta pair per action phase. The final $80 profile
+## which consumes one signed X/Y delta pair per action phase. The final $80 profile
 ## byte completes the action.
 ## These are behavior constants, not extracted game content; the source anchors are kept here
 ## so changes can be checked against bank01_player.asm.
@@ -91,7 +91,7 @@ static func is_object_jump_action(action_code: int) -> bool:
 static func profile_for_action(action_code: int) -> Array:
 	return _PROFILES.get(action_code, [])
 
-static func oriented_delta(profile_y: int, profile_x: int, direction: int) -> Vector2:
+static func oriented_delta(profile_x: int, profile_y: int, direction: int) -> Vector2:
 	match direction:
 		DIRECTION_EAST:
 			return Vector2(profile_x, profile_y)
@@ -125,7 +125,7 @@ static func dispatch(action_code: Variant, action_phase: Variant, direction: Var
 			"direction": int(direction), "position": position, "movement": "blocked"}
 	return {"ok": true, "action": action, "action_result": phase + 1, "complete": false,
 		"direction": int(direction), "position": Vector3(destination.x, float(floor_value), destination.z),
-		"movement": "object_jump", "source_delta": Vector2i(int(step[1]), int(step[0]))}
+		"movement": "object_jump", "source_delta": Vector2i(int(step[0]), int(step[1]))}
 
 static func _validate_inputs(action_code: Variant, action_phase: Variant, direction: Variant,
 		position: Variant, floor_query: Callable) -> String:

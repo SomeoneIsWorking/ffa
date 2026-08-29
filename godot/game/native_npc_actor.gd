@@ -132,15 +132,8 @@ func tick(npc_source: Vector2i, player_source: Vector2i, player_hp: int,
 func _dispatch_current_action() -> Dictionary:
 	var action_result: Dictionary
 	if NpcCollisionAdapter.is_alternate_action(current_action):
-		var preflight := NpcCollisionAdapter.preflight(current_action, _collision_flags, position, direction,
-			_floor_query)
-		last_result["collision_preflight"] = preflight
-		var boundary_error := "alternate NPC movement remains outside the ported action boundary after $5499 preflight"
-		last_result["action"] = {"ok": false, "error": boundary_error}
-		blocked_on_opaque_action = true
-		last_result["phase"] = "opaque_action_boundary"
-		last_result["opaque_action"] = current_action
-		return last_result
+		action_result = NpcCollisionAdapter.dispatch_alternate(current_action, action_phase,
+			_collision_flags, position, direction, _floor_query)
 	elif NpcObjectJumpHandler.is_handler_action(current_action):
 		action_result = NpcObjectJumpHandler.dispatch(current_action, action_phase, direction, position,
 			_floor_query)
@@ -151,6 +144,8 @@ func _dispatch_current_action() -> Dictionary:
 			position, _floor_query, {"actor_source": _npc_source, "player_source": _player_source,
 				"movement_speed": target_state.movement_speed, "projectile_type": projectile_type})
 	last_result["action"] = action_result
+	if action_result.get("collision_preflight", null) != null:
+		last_result["collision_preflight"] = action_result.collision_preflight
 	if not action_result.ok:
 		blocked_on_opaque_action = true
 		last_result["phase"] = "opaque_action_boundary"
