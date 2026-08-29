@@ -3,6 +3,7 @@ extends SceneTree
 const TopologyClass = preload("res://godot/world/authored_world_topology.gd")
 const TerrainDocumentClass = preload("res://godot/world/terrain_document.gd")
 const VoxelScale = preload("res://godot/game/voxel_scale.gd")
+const NavigationClass = preload("res://godot/world/authored_world_navigation.gd")
 
 const TERRAIN_DIRECTORY := "res://data/diorama/terrain"
 
@@ -21,6 +22,7 @@ func _init() -> void:
 
 	_test_room_cluster(topology)
 	_test_map_support_source(topology)
+	_test_navigation_boundary(topology)
 	_test_continuity(topology)
 	_test_spawn_record()
 	_test_editor_document_boundary()
@@ -109,6 +111,23 @@ func _test_continuity(topology) -> void:
 		"map supports raise overlapping cells without replacing room-owned levels")
 	_check(lower_east.points.size() >= 3 and topology.support_voxels().size() > 1000,
 		"support rasterization has a positive denominator at the selected 1/16 resolution")
+
+
+func _test_navigation_boundary(topology) -> void:
+	_check(topology.climbs().size() == 12, "all authored climb records are parsed into the topology")
+	for climb in topology.climbs():
+		_check(VoxelScale.is_aligned(climb.guest_start.x) and VoxelScale.is_aligned(climb.guest_start.y) and
+			VoxelScale.is_aligned(climb.guest_end.x) and VoxelScale.is_aligned(climb.guest_end.y) and
+			VoxelScale.is_aligned(climb.world_start.x) and VoxelScale.is_aligned(climb.world_start.y) and
+			VoxelScale.is_aligned(climb.world_end.x) and VoxelScale.is_aligned(climb.world_end.y),
+			"climb endpoints remain on the shared 1/16 lattice")
+	var navigation = NavigationClass.new(topology)
+	var flat_step: Variant = navigation.floor_for_step(Vector3(77.0, 3.0, 44.5),
+		Vector3(77.0 + VoxelScale.VOXEL_SIZE, 3.0, 44.5))
+	_check(flat_step == 3.0, "navigation accepts an aligned same-floor voxel step")
+	var cliff_step: Variant = navigation.floor_for_step(Vector3(77.0, 3.0, 42.01),
+		Vector3(77.0, 3.0, 42.01 - VoxelScale.VOXEL_SIZE))
+	_check(cliff_step == null, "navigation rejects a one-voxel step into an unlinked height change")
 
 
 func _test_spawn_record() -> void:

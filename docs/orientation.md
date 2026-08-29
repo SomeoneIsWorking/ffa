@@ -49,6 +49,7 @@ The current authored-world denominator is deliberately small and explicit:
 | Godot authored floor cells | 2,804 cells |
 | Godot authored voxel prop placements | 8 placements |
 | Explicit terrain overlay cells | 178 cells |
+| Authored climb records | 12 records |
 | Reusable voxel models | 19 models |
 | Proven FFA map `$00` ↔ AoM `M0000` correspondence | 256 / 256 rooms |
 

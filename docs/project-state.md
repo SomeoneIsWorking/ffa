@@ -175,7 +175,10 @@ seam is therefore evidence-backed library behavior, not playable combat yet.
 ### S015 — Inspect and hand-tune the authored voxel world in Godot
 
 Evidence: `project.godot` opens `godot/main.tscn`; `godot/world/authored_world_topology.gd` loads the
-map-wide support contours, room terrain sources, and authored native spawn, while
+map-wide support contours, room terrain sources, authored native spawn, and twelve room-local climb
+records promoted into global map coordinates, while `godot/world/authored_world_navigation.gd`
+requires same-floor one-voxel transitions or an authored climb corridor and rejects arbitrary height
+snaps. `godot/world/voxel_world_preview.gd` feeds that owner to the live player floor query.
 `godot/world/voxel_world_preview.gd` emits top/edge/support surfaces at `1.0 / 16.0` world-unit spacing;
 `godot/world/authored_voxel_props.gd` emits exposed faces from the eight placements in
 `data/diorama/native-props.txt` using the same voxel size;
@@ -190,7 +193,8 @@ output, and the connected walkable-cell census.
 
 Gap: the editor preview itself intentionally does not load FFA ROM art, actors, or simulation; the
 authored prop collision owner currently covers only horizontal feet-column obstruction, while
-prop interaction, vertical clearance, and topology editing remain unimplemented;
+prop interaction, vertical clearance, climb/topology editing, and elevation-aware reachability
+remain unimplemented;
 the separate native scene owns that initialization. A repository-root Godot scan can still encounter
 pre-existing malformed diagnostic assets under ignored legacy/reference directories; those are outside
 the Godot authoring surface and must not become runtime inputs.

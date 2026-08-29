@@ -27,6 +27,7 @@ var _supports: Array[Dictionary] = []
 var _support_by_name: Dictionary = {}
 var _room_keys: Dictionary = {}
 var _support_voxels: Array[Dictionary] = []
+var _climbs: Array[Dictionary] = []
 
 
 static func load_from_directory(directory_path: String, requested_map: int = 0):
@@ -54,6 +55,9 @@ func room_document(room: Vector2i):
 
 func supports() -> Array[Dictionary]:
 	return _supports.duplicate(true)
+
+func climbs() -> Array[Dictionary]:
+	return _climbs.duplicate(true)
 
 
 func support(name: String):
@@ -217,6 +221,12 @@ func _load(directory_path: String, requested_map: int) -> bool:
 			return false
 		_room_documents[room] = document
 		_room_keys[room] = true
+		for climb in document.climbs:
+			var global_climb: Dictionary = climb.duplicate(true)
+			var room_offset := Vector2(room.x * ROOM_WIDTH, room.y * ROOM_HEIGHT)
+			global_climb.world_start = climb.world_start + room_offset
+			global_climb.world_end = climb.world_end + room_offset
+			_climbs.append(global_climb)
 
 	if not _parse_map_file(map_file):
 		return false

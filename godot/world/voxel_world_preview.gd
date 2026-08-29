@@ -3,6 +3,7 @@ extends Node3D
 
 const TerrainDocumentClass = preload("res://godot/world/terrain_document.gd")
 const AuthoredWorldTopology = preload("res://godot/world/authored_world_topology.gd")
+const AuthoredWorldNavigation = preload("res://godot/world/authored_world_navigation.gd")
 const VoxelScale = preload("res://godot/game/voxel_scale.gd")
 const ROOM_WIDTH = TerrainDocumentClass.ROOM_WIDTH
 const ROOM_HEIGHT = TerrainDocumentClass.ROOM_HEIGHT
@@ -19,6 +20,7 @@ const VOXEL_SIZE: float = VoxelScale.VOXEL_SIZE
 var _mesh_instance: MeshInstance3D
 var _heights: Dictionary = {}
 var _topology
+var _navigation
 var _last_terrain_directory := ""
 
 func _ready() -> void:
@@ -37,6 +39,7 @@ func rebuild() -> void:
 		_mesh_instance = null
 
 	_topology = AuthoredWorldTopology.load_from_directory(terrain_directory, 0)
+	_navigation = AuthoredWorldNavigation.new(_topology) if _topology != null else null
 	var heights: Dictionary = {}
 	if _topology != null:
 		heights = _topology.room_floor_levels()
@@ -91,11 +94,11 @@ func rebuild() -> void:
 
 ## Native gameplay floor query. Only authored cells are traversable; void remains void until it
 ## receives hand-authored topology in the terrain source.
-func floor_for_step(_from: Vector3, destination: Vector3):
+func floor_for_step(from: Vector3, destination: Vector3):
 	if not is_finite(destination.x) or not is_finite(destination.z) or destination.x < 0.0 or destination.z < 0.0:
 		return null
-	if _topology != null:
-		return _topology.floor_level_at(destination)
+	if _navigation != null:
+		return _navigation.floor_for_step(from, destination)
 	var cell := Vector2i(floori(destination.x), floori(destination.z))
 	if not _heights.has(cell):
 		return null
