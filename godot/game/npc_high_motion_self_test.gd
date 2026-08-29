@@ -71,7 +71,8 @@ func _test_profile_aliases_and_phases() -> void:
 func _test_cadenced_lifecycle() -> void:
 	for input_phase in 35:
 		var result := Cadenced.dispatch(0x90, input_phase, 0, 6, 0,
-			Profiles.DIRECTION_EAST, Vector3(4.0, 0.0, 4.0), Callable(self, "_floor_query"))
+			Profiles.DIRECTION_EAST, Vector3(4.0, 0.0, 4.0), Vector2i(64, 64),
+			Callable(self, "_floor_query"))
 		var returned_phase := 0 if input_phase == 34 else input_phase + 1
 		var pair: Vector2i = _CADENCE_PAIRS[33 if returned_phase == 0 else returned_phase - 1]
 		var expected_delay := pair.y if pair.x == 0 else pair.x
@@ -82,11 +83,11 @@ func _test_cadenced_lifecycle() -> void:
 			result.complete == (returned_phase == 0),
 			"cadenced phase %d applies its exact delay pair and internal repeat" % returned_phase)
 	var held := Cadenced.dispatch(0x90, 1, 2, 6, 0, Profiles.DIRECTION_EAST,
-		Vector3.ZERO, Callable(self, "_floor_query"))
+		Vector3.ZERO, Vector2i.ZERO, Callable(self, "_floor_query"))
 	_check(held.ok and held.action_result == 1 and held.action_counter == 0 and
 		held.position == Vector3.ZERO, "cadence counter delays profile advancement and resets at speed")
 	var blocked := Cadenced.dispatch(0x90, 0, 9, 6, 1, Profiles.DIRECTION_EAST,
-		Vector3(4.0, 0.0, 4.0), Callable(self, "_rejecting_floor_query"))
+		Vector3(4.0, 0.0, 4.0), Vector2i(64, 64), Callable(self, "_rejecting_floor_query"))
 	_check(blocked.ok and blocked.complete and blocked.action_counter == 9 and
 		blocked.coordinate_toggle_count == 0, "blocked cadence preflight mutates no private state")
 
@@ -94,7 +95,7 @@ func _test_melee_lifecycle() -> void:
 	_floor_calls = 0
 	for input_phase in 35:
 		var result := Melee.dispatch(0xB0, input_phase, 1, Profiles.DIRECTION_EAST,
-			Vector3(4.0, 0.0, 4.0), Callable(self, "_counting_floor_query"))
+			Vector3(4.0, 0.0, 4.0), Vector2i(64, 64), Callable(self, "_counting_floor_query"))
 		var returned_phase := 0 if input_phase == 34 else input_phase + 1
 		var effect := int(_POSE_TABLE[returned_phase])
 		_check(result.ok and result.action_result == returned_phase and
@@ -104,15 +105,16 @@ func _test_melee_lifecycle() -> void:
 			"melee returned phase %d applies the exact $53b7 byte" % returned_phase)
 	_check(_floor_calls == 2, "melee profile uses two phase-zero preflight probes and no destination-floor queries")
 	var blocked := Melee.dispatch(0xB0, 0, 1, Profiles.DIRECTION_EAST,
-		Vector3(4.0, 0.0, 4.0), Callable(self, "_rejecting_floor_query"))
+		Vector3(4.0, 0.0, 4.0), Vector2i(64, 64), Callable(self, "_rejecting_floor_query"))
 	_check(blocked.ok and blocked.complete and not blocked.has("pending_pose_selector") and
 		blocked.position == Vector3(4.0, 0.0, 4.0),
 		"blocked melee preflight leaves pose and position untouched")
 	for index in 16:
 		var cadenced := Cadenced.dispatch(0x90 + index, 0, 0, 6, 0,
-			Profiles.DIRECTION_EAST, Vector3.ZERO, Callable(self, "_floor_query"))
+			Profiles.DIRECTION_EAST, Vector3(4.0, 0.0, 4.0), Vector2i(64, 64),
+			Callable(self, "_floor_query"))
 		var melee := Melee.dispatch(0xB0 + index, 0, 0, Profiles.DIRECTION_EAST,
-			Vector3.ZERO, Callable(self, "_floor_query"))
+			Vector3(4.0, 0.0, 4.0), Vector2i(64, 64), Callable(self, "_floor_query"))
 		_check(cadenced.ok and cadenced.profile_argument == 0x70 + index and
 			melee.ok and melee.profile_argument == 0x90 + index,
 			"public high wrappers %02x/%02x preserve their exact profile arguments" %
@@ -141,10 +143,10 @@ func _test_actor_state_and_coordinate_domain() -> void:
 		"$8080 stays in modulo-256 room-local coordinates instead of moving authored gameplay state")
 	_check(actor.target_state.set_pending_pose_selector(3) and actor.target_state.set_behavior_delay(1),
 		"pose timing fixture installs the pending selector")
-	var consumed: Dictionary = actor.tick(Vector2i(194, 192), Vector2i.ZERO, 1)
+	var consumed: Dictionary = actor.tick(Vector2i(66, 64), Vector2i.ZERO, 1)
 	_check(consumed.ok and actor.presentation_pose_row == 2 and
-		actor.target_state.pending_pose_selector == 0,
-		"pending selector 3 consumes on the next ready tick and resolves NPC_DATA pose row 2")
+		actor.target_state.pending_pose_selector == 0 and actor._npc_source == Vector2i(194, 192),
+		"the next tick rebuilds toggled runtime bytes from authoritative room-local source coordinates")
 
 	var collision_actor_result := Actor.create(_target(1, 1), Vector3(4.0, 0.0, 4.0),
 		Profiles.DIRECTION_EAST, Callable(self, "_floor_query"), random, -1,

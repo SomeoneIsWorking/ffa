@@ -5,6 +5,8 @@ const NpcDecoder = preload("res://godot/assets/ffa_npc_decoder.gd")
 const PlayerBillboard = preload("res://godot/app/player_billboard.gd")
 const VoxelScale = preload("res://godot/game/voxel_scale.gd")
 
+const OAM_X_FLIP: int = 0x20
+
 func load_from_definition(definition: Dictionary, direction: int = 3, animation: int = 0) -> Error:
 	var pose := NpcDecoder.decode_pose(definition, direction, animation)
 	if not pose.ok:
@@ -13,12 +15,14 @@ func load_from_definition(definition: Dictionary, direction: int = 3, animation:
 	var image := Image.create(16, 16, false, Image.FORMAT_RGBA8)
 	var palette = PlayerBillboard.PLAYER_PALETTE
 	var tiles: Array[PackedByteArray] = pose.tiles
+	var flip_x: bool = (int(pose.attr) & OAM_X_FLIP) != 0
 	for tile_index in range(tiles.size()):
 		var pixels: PackedByteArray = tiles[tile_index]
 		var tile_x := tile_index * 8
 		for row in 8:
 			for column in 8:
-				image.set_pixel(tile_x + column, row, palette[pixels[row * 8 + column]])
+				var source_column := 7 - column if flip_x else column
+				image.set_pixel(tile_x + column, row, palette[pixels[row * 8 + source_column]])
 	texture = ImageTexture.create_from_image(image)
 	texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 	pixel_size = VoxelScale.VOXEL_SIZE

@@ -69,6 +69,7 @@ def main() -> int:
         "res://godot/assets/ffa_npc_self_test.gd",
         "res://godot/assets/ffa_projectile_self_test.gd",
         "res://godot/assets/ffa_item_decoder_self_test.gd",
+        "res://godot/app/npc_billboard_self_test.gd",
         "res://godot/game/self_test.gd",
         "res://godot/game/rabite_behavior_self_test.gd",
         "res://godot/game/will_charge_self_test.gd",

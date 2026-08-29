@@ -227,8 +227,10 @@ the `$3c` damaged timer, and `playerHit`'s defense-plus-random arithmetic; the p
 an explicit native setup input rather than a hidden default. The real-ROM session self-test walks
 the player to the authored Rabite and verifies that production contact damage reduces native HP.
 `ffa_npc_decoder.gd` also decodes the shared 30-row NPC behavior table and each authored actor's
-source NPC_DATA row. The real-ROM session self-test instantiates three Rabites and one Goblin and
-verifies their native actor records and billboard markers. `godot/assets/ffa_projectile_decoder.gd` decodes the Rabite's real stats-selected type `$00` from
+source NPC_DATA row. The real-ROM session self-test instantiates three Rabites, one Goblin, one
+Jellyfish, and one Swampman and verifies their native actor records, stat-row movement speeds,
+behavior selectors, and billboard markers. `npc_billboard.gd` applies source OAM X-flip per decoded
+8×8 tile while retaining the metasprite table's tile order. `godot/assets/ffa_projectile_decoder.gd` decodes the Rabite's real stats-selected type `$00` from
 the supplied ROM during setup; `godot/game/npc_projectile.gd` ports its `$62` cardinal movement,
 decoded eight-pixel vector, speed cadence, size-range collision, and authored-floor blocking;
 `godot/app/native_npc_projectile_roster.gd` preserves FFA's three projectile slots and
@@ -268,9 +270,9 @@ asset/session checks.
 
 Gap: initialization currently decodes actor textures, the sword/NPC definitions, the shared behavior
 table, and the required stat rows directly from the validated ROM, then releases the source bytes;
-a durable generated asset cache/provisioning command is not yet present. Three hand-authored Rabites
-and one Goblin now come from `data/diorama/native-actors.txt`, with stable object IDs, runtime slots,
-spawn RNG order, and
+a durable generated asset cache/provisioning command is not yet present. Three hand-authored Rabites,
+one Goblin, one Jellyfish, and one Swampman now come from `data/diorama/native-actors.txt`, with
+stable object IDs, six of eight runtime slots, spawn RNG order, and
 dynamic billboard markers owned by `native_npc_roster.gd`. The
 session now consumes the explicit native player setup, advances Will charge, selects normal versus
 full-Will special sword streams, consumes attack charge,
@@ -293,10 +295,14 @@ family from `godot/game/npc_cadenced_motion.gd`, the `$b0-$bf` melee-presentatio
 runtime `+7` repeat counter, behavior delays 1/4, public-minus-`$20` profile arguments, and
 modulo-256 `$80` toggles of both local coordinate bytes. The melee owner preserves its 35-byte
 phase stream, one-tick runtime `+3` pose selector, six-byte NPC_DATA pose lookup, returned-phase
-coordinate toggles at 9 and 27, and the same aliased `$50-$5f` profile authority. The shared
-collision adapter records bank03 `$5499`'s exact signed offset lookup, nearest 8-pixel coordinates,
-direction transform, bounds, collision-mode gates, and two adjacent authored-floor occupancy
-queries, then maps all 28 public `$c4-$df` actions through wrapper arguments `$a4-$bf` to their
+coordinate toggles at 9 and 27, and the same aliased `$50-$5f` profile authority. The roster always
+derives room-local bytes from authoritative gameplay position; the actor applies its private `$80`
+toggle afterward, so a visual offset crossing an authored room boundary cannot wrap the source byte.
+The shared
+collision adapter records bank03 `$5499`'s exact signed offset lookup over explicit room-local object
+bytes, nearest 8-pixel coordinates, direction transform, bounds, collision-mode gates, and two
+adjacent occupancy queries translated back into the actor's authored map room, then maps all 28
+public `$c4-$df` actions through wrapper arguments `$a4-$bf` to their
 independent `$7fac-$7ffd` signed X/Y profile records and `$80` completion. Phase-zero success now
 clears the actor's collision low nibble and terminal completion restores the source collision byte
 for all three `$5499` families. The direct dispatcher also completes the disassembly's sparse no-op
@@ -305,9 +311,11 @@ ranges `$00`, `$16-$1a`, `$40-$43`, `$60-$63`, `$80-$8f`, `$a0-$af`, and `$c0-$c
 The real-ROM asset self-test audits all 960 behavior-table action bytes (85 unique actions), including
 32 `$90-$9f` and 36 `$b0-$bf` references, and all 191 NPC_DATA rows, including 24 selectors for the
 cadenced family and 17 for the melee family. The complete Godot test exhausts every legal phase of
-the aliased profiles and both timing tables. The current authored roster still contains only three
-Rabites and one Goblin, so neither high family is exercised in the default scene, and neither has a
-live action-by-action oracle comparison. The authored world also has no ROM metatile-attribute table,
+the aliased profiles and both timing tables. The default Jellyfish placement reaches behavior row
+`$12` and action `$90`, while Swampman reaches row `$16` and action `$b0`; the real-ROM session test
+advances both allowed phase-zero paths and verifies authored-room collision projection plus temporary
+collision-low-nibble clearing. Neither family has a live action-by-action oracle comparison. The
+authored world also has no ROM metatile-attribute table,
 so `$5499` remains an explicit occupancy projection; source runtime `+6` high direction bits and
 object-to-object collision effects remain unverified rather than claimed equivalent.
 `godot/world/authored_event_triggers.gd` resolves authored room/cell positions on the shared

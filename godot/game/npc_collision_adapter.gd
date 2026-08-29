@@ -18,6 +18,8 @@ const NEAREST_TILE_Y_OFFSET: int = -2
 const NEAREST_TILE_X_OFFSET: int = -1
 const COLLISION_FIELD_HEIGHT: int = 15
 const COLLISION_FIELD_WIDTH: int = 19
+const ROOM_METATILE_HEIGHT: int = (COLLISION_FIELD_HEIGHT + 1) >> 1
+const ROOM_METATILE_WIDTH: int = (COLLISION_FIELD_WIDTH + 1) >> 1
 const ALTERNATE_PROFILE_ARGUMENT_FIRST: int = 0xA4
 const ALTERNATE_PROFILE_FIRST_ADDRESS: int = 0x7FAC
 const ALTERNATE_PROFILE_LAST_ADDRESS: int = 0x7FFD
@@ -44,21 +46,29 @@ static func uses_preflight(action_code: int) -> bool:
 		(action_code >= 0x90 and action_code <= 0x9F) or \
 		(action_code >= 0xB0 and action_code <= 0xBF)
 
-static func preflight(action_code: Variant, collision_flags: Variant, position: Variant,
-		direction: Variant, floor_query: Callable) -> Dictionary:
-	var invalid := _validate_inputs(action_code, collision_flags, position, direction, floor_query)
+static func preflight(action_code: Variant, collision_flags: Variant, source_pixels: Variant,
+		authored_position: Variant, direction: Variant, floor_query: Callable) -> Dictionary:
+	var invalid := _validate_inputs(action_code, collision_flags, source_pixels, authored_position,
+		direction, floor_query)
 	if not invalid.is_empty():
 		return {"ok": false, "error": invalid}
 	var action := int(action_code)
-	var nearest := nearest_tile_8px(position)
+	var source: Vector2i = source_pixels
+	var position: Vector3 = authored_position
+	var nearest := nearest_tile_8px(source)
 	var delta_yx: Vector2i = _PREFLIGHT_DELTAS[action & 0x1F]
 	var probe := nearest + _oriented_delta(delta_yx, int(direction))
+	var room_origin := Vector2i(
+		floori(position.x / float(ROOM_METATILE_WIDTH)) * ROOM_METATILE_WIDTH,
+		floori(position.z / float(ROOM_METATILE_HEIGHT)) * ROOM_METATILE_HEIGHT)
 	var result := {
 		"ok": true,
 		"allowed": false,
 		"action": action,
 		"collision_flags": int(collision_flags),
 		"collision_mode": int(collision_flags) & 0x07,
+		"source_pixels": source,
+		"room_origin": room_origin,
 		"nearest_8px": nearest,
 		"probe_8px": probe,
 		"rom_call": CALL_03_5499_ADDRESS,
@@ -77,16 +87,20 @@ static func preflight(action_code: Variant, collision_flags: Variant, position: 
 		return result
 	var metatile_positions := _metatile_positions(probe)
 	result["metatile_positions"] = metatile_positions
+	var authored_metatile_positions: Array[Vector2i] = []
 	var floor_levels: Array[float] = []
 	for metatile in metatile_positions:
-		var tile_position := Vector3(float(metatile.x) + 0.5, position.y,
-			float(metatile.y) + 0.5)
+		var authored_metatile := room_origin + metatile
+		authored_metatile_positions.append(authored_metatile)
+		var tile_position := Vector3(float(authored_metatile.x) + 0.5, position.y,
+			float(authored_metatile.y) + 0.5)
 		var floor_value: Variant = floor_query.call(tile_position, tile_position)
 		if floor_value == null:
 			result["reason"] = "authored_floor_occupancy"
 			result["blocked_position"] = tile_position
 			return result
 		floor_levels.append(float(floor_value))
+	result["authored_metatile_positions"] = authored_metatile_positions
 	result["allowed"] = true
 	result["reason"] = "authored_floor_occupancy"
 	result["floor_levels"] = floor_levels
@@ -97,10 +111,9 @@ static func preflight(action_code: Variant, collision_flags: Variant, position: 
 ## three-byte records at $7fac-$7ffd: one signed (X, Y) pair followed by $80. Their movement pair
 ## is exactly the matching $772f preflight pair scaled from one 8-pixel tile to source pixels.
 static func dispatch_alternate(action_code: Variant, action_phase: Variant, collision_flags: Variant,
-		position: Variant, direction: Variant, floor_query: Callable,
-		preflight_position: Variant = null) -> Dictionary:
+		position: Variant, source_pixels: Variant, direction: Variant, floor_query: Callable) -> Dictionary:
 	var invalid := _validate_dispatch_inputs(action_code, action_phase, collision_flags, position,
-		direction, floor_query)
+		source_pixels, direction, floor_query)
 	if not invalid.is_empty():
 		return {"ok": false, "error": invalid}
 	var action := int(action_code)
@@ -114,8 +127,7 @@ static func dispatch_alternate(action_code: Variant, action_phase: Variant, coll
 		result["complete"] = true
 		result["movement"] = "profile_complete"
 		return result
-	var collision_position: Vector3 = preflight_position if preflight_position is Vector3 else position
-	var collision := preflight(action, collision_flags, collision_position, direction, floor_query)
+	var collision := preflight(action, collision_flags, source_pixels, position, direction, floor_query)
 	if not bool(collision.get("ok", false)):
 		return collision
 	result["collision_preflight"] = collision
@@ -134,10 +146,10 @@ static func dispatch_alternate(action_code: Variant, action_phase: Variant, coll
 	return result
 
 ## Equivalent to getObjectNearestTilePosition's D/E conversion, expressed as (E, D) in source
-## 8-pixel coordinates. The source position is the authored X/Z plane; Y is presentation height.
-static func nearest_tile_8px(position: Vector3) -> Vector2i:
-	return Vector2i(floori(position.x / (VoxelScale.VOXEL_SIZE * 8.0)) + NEAREST_TILE_X_OFFSET,
-		floori(position.z / (VoxelScale.VOXEL_SIZE * 8.0)) + NEAREST_TILE_Y_OFFSET)
+## 8-pixel coordinates. These are the object's room-local bytes, never authored map coordinates.
+static func nearest_tile_8px(source_pixels: Vector2i) -> Vector2i:
+	return Vector2i(floori(float(source_pixels.x) / 8.0) + NEAREST_TILE_X_OFFSET,
+		floori(float(source_pixels.y) / 8.0) + NEAREST_TILE_Y_OFFSET)
 
 static func _oriented_delta(delta_xy: Vector2i, direction: int) -> Vector2i:
 	var delta := NpcObjectJump.oriented_delta(delta_xy.x, delta_xy.y, direction)
@@ -154,14 +166,18 @@ static func _metatile_positions(probe_8px: Vector2i) -> Array[Vector2i]:
 		Vector2i(floori(float(probe_8px.x + 1) / 2.0), floori(float(collision_d) / 2.0)),
 	]
 
-static func _validate_inputs(action_code: Variant, collision_flags: Variant, position: Variant,
-		direction: Variant, floor_query: Callable) -> String:
+static func _validate_inputs(action_code: Variant, collision_flags: Variant, source_pixels: Variant,
+		authored_position: Variant, direction: Variant, floor_query: Callable) -> String:
 	if typeof(action_code) != TYPE_INT or not uses_preflight(int(action_code)):
 		return "NPC collision preflight requires a live $90-$9f, $b0-$bf, or $c4-$df action"
 	if typeof(collision_flags) != TYPE_INT or int(collision_flags) < 0 or int(collision_flags) > 0xFF:
 		return "NPC collision flags must be an unsigned byte"
-	if not position is Vector3 or not position.is_finite():
-		return "NPC collision preflight position must be a finite Vector3"
+	if not source_pixels is Vector2i or source_pixels.x < 0 or source_pixels.x > 0xFF or \
+			source_pixels.y < 0 or source_pixels.y > 0xFF:
+		return "NPC collision preflight source pixels must be unsigned bytes"
+	if not authored_position is Vector3 or not authored_position.is_finite() or \
+			authored_position.x < 0.0 or authored_position.z < 0.0:
+		return "NPC collision preflight authored position must be finite and non-negative"
 	if typeof(direction) != TYPE_INT or int(direction) not in [1, 2, 4, 8]:
 		return "NPC collision preflight direction must be one FFA direction mask"
 	if not floor_query.is_valid():
@@ -169,8 +185,10 @@ static func _validate_inputs(action_code: Variant, collision_flags: Variant, pos
 	return ""
 
 static func _validate_dispatch_inputs(action_code: Variant, action_phase: Variant,
-		collision_flags: Variant, position: Variant, direction: Variant, floor_query: Callable) -> String:
-	var invalid := _validate_inputs(action_code, collision_flags, position, direction, floor_query)
+		collision_flags: Variant, position: Variant, source_pixels: Variant, direction: Variant,
+		floor_query: Callable) -> String:
+	var invalid := _validate_inputs(action_code, collision_flags, source_pixels, position, direction,
+		floor_query)
 	if not invalid.is_empty():
 		return invalid
 	if typeof(action_phase) != TYPE_INT or int(action_phase) < 0 or int(action_phase) > 1:

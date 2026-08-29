@@ -543,7 +543,7 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 ### godot-npc-alternate-action — Godot collision-gated `$c4-$df` NPC action family
 - status: re-partial
 - deps: disasm-gate
-- evidence: The byte-identical disassembly maps public actions $c4-$df through bank03 wrappers $a4-$bf, $5499, and $5535 into bank01 $7647. All 28 pointer slots $78b7-$78ed, signed X/Y records $7fac-$7ffd, four direction transforms, phase-zero gate/move, phase-one $80 completion, collision-low-nibble clear, and source-byte restoration are independently asserted by the Godot self-tests; the complete project check passes.
+- evidence: The byte-identical disassembly maps public actions $c4-$df through bank03 wrappers $a4-$bf, $5499, and $5535 into bank01 $7647. All 28 pointer slots $78b7-$78ed, signed X/Y records $7fac-$7ffd, four direction transforms, phase-zero gate/move, phase-one $80 completion, collision-low-nibble clear, source-byte restoration, and room-local-to-authored occupancy translation are independently asserted by Godot self-tests.
 - where: godot/game/npc_collision_adapter.gd, godot/game/native_npc_actor.gd
 - gap: $5499 projects ROM metatile-attribute collision onto authored-floor occupancy and has no live action-by-action oracle comparison; source runtime +6 high direction bits and object-to-object collision effects remain unverified.
 - notes: The continuation gap came from using public $c4-$df directly as $7647 pointer indexes; wrappers pass $a4-$bf. The same audit corrected profile-pair axis order and the actor now models temporary collision-low-nibble clear plus terminal restoration.
@@ -551,15 +551,15 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 ### godot-npc-cadenced-motion — Godot $90-$9f cadenced NPC motion
 - status: re-partial
 - deps: disasm-gate
-- evidence: The byte-identical bank03 $52a4/$52f8 family uses the exact 68-byte delay stream, runtime +7 counter, behavior delays 1/4, phase-zero $5499 preflight, public-minus-$20 profile arguments, and modulo-256 $80 toggles of both object coordinate bytes. Exhaustive focused tests and the complete Godot check pass.
+- evidence: The byte-identical bank03 $52a4/$52f8 family uses the exact 68-byte delay stream, runtime +7 counter, behavior delays 1/4, phase-zero $5499 preflight over explicit room-local source bytes, public-minus-$20 profile arguments, and modulo-256 $80 toggles of both object coordinate bytes. Exhaustive focused tests pass; the real-ROM default Jellyfish placement selects row $12/action $90 and advances through an allowed authored-room phase-zero tick.
 - where: godot/game/npc_cadenced_motion.gd, godot/game/native_npc_actor.gd, godot/game/npc_high_motion_self_test.gd
-- gap: The authored roster has no actor whose selector exercises this family, there is no live action-by-action oracle comparison, and source runtime +6 high direction bits plus object-to-object collision effects remain unverified.
+- gap: There is no live action-by-action oracle comparison, and source runtime +6 high direction bits plus object-to-object collision effects remain unverified.
 - notes: The underlying $70-$7f wrapper arguments alias the existing $50-$5f profile streams; npc_object_jump.gd remains the single profile authority.
 
 ### godot-npc-melee-motion — Godot $b0-$bf melee NPC motion
 - status: re-partial
 - deps: disasm-gate
-- evidence: The byte-identical bank03 $53b7 family uses the exact 35-byte phase table, runtime +3 one-tick pending pose selector, six NPC_DATA pose bytes, phase-zero $5499 preflight, public-minus-$20 profile arguments, and modulo-256 coordinate toggles at returned phases 9 and 27. Exhaustive focused tests and the complete Godot check pass.
+- evidence: The byte-identical bank03 $53b7 family uses the exact 35-byte phase table, runtime +3 one-tick pending pose selector, six NPC_DATA pose bytes, phase-zero $5499 preflight over explicit room-local source bytes, public-minus-$20 profile arguments, and modulo-256 coordinate toggles at returned phases 9 and 27. Exhaustive focused tests pass; the real-ROM default Swampman selects row $16/action $b0 and advances through an allowed authored-room phase-zero tick.
 - where: godot/game/npc_melee_motion.gd, godot/game/native_npc_actor.gd, godot/app/native_npc_roster.gd, godot/game/npc_high_motion_self_test.gd
-- gap: The authored roster has no actor whose selector exercises this family, there is no live action-by-action oracle comparison, and source runtime +6 high direction bits plus object-to-object collision effects remain unverified.
+- gap: There is no live action-by-action oracle comparison, and source runtime +6 high direction bits plus object-to-object collision effects remain unverified.
 - notes: The underlying $90-$9f wrapper arguments alias the existing $50-$5f profile streams; pose selection is consumed on the next ready tick before the action advances.

@@ -14,6 +14,7 @@ const ACTOR_IDS: Dictionary = {
 	"goblin": 0x12,
 	"mushroom": 0x13,
 	"jellyfish": 0x14,
+	"swampman": 0x15,
 }
 
 ## Owns the authored set of native NPC instances. Simulation remains in NativeNpcActor and
@@ -170,7 +171,7 @@ func tick(source_position_query: Callable, player_source: Vector2i, player_hp: i
 	var spawn_requests: Array[Dictionary] = []
 	for index in range(actors.size()):
 		var actor: RefCounted = actors[index]
-		var npc_source: Variant = source_position_query.call(actor.presentation_position)
+		var npc_source: Variant = source_position_query.call(actor.position)
 		if not npc_source is Vector2i:
 			return _failure("native actor $%02x source coordinate conversion failed" %
 				int(targets[index].object_id))

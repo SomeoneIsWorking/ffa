@@ -32,7 +32,8 @@ families. `npc_high_motion_self_test.gd` exhausts every legal aliased profile ph
 tables, blocked phase-zero behavior, counters, collision restoration, pending-pose consumption, and
 coordinate projection; 562 checks pass, and the complete Godot project verifier passes.
 
-The unsupported-action symptom is resolved. Full actor parity is not: the authored roster still has
-only three Rabites and one Goblin, neither high family has a live action-by-action oracle comparison,
-and source runtime `+6` high direction bits plus object-to-object collision effects remain
-unverified. Those are recorded as S016 and RE-frontier gaps rather than leaving this issue open.
+The unsupported-action symptom is resolved. The authored roster now includes source-backed
+Jellyfish and Swampman representatives whose real selectors enter both high families. Full actor
+parity is not: neither family has a live action-by-action oracle comparison, and source runtime `+6`
+high direction bits plus object-to-object collision effects remain unverified. Those are recorded as
+S016 and RE-frontier gaps rather than leaving this issue open.

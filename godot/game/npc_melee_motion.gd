@@ -18,9 +18,9 @@ static func is_action(action_code: int) -> bool:
 	return action_code >= ACTION_FIRST and action_code <= ACTION_LAST
 
 static func dispatch(action_code: Variant, action_phase: Variant, collision_flags: Variant,
-		direction: Variant, position: Variant, floor_query: Callable,
-		preflight_position: Variant = null) -> Dictionary:
-	var invalid := _validate(action_code, action_phase, collision_flags, direction, position, floor_query)
+		direction: Variant, position: Variant, source_pixels: Variant, floor_query: Callable) -> Dictionary:
+	var invalid := _validate(action_code, action_phase, collision_flags, direction, position,
+		source_pixels, floor_query)
 	if not invalid.is_empty():
 		return {"ok": false, "error": invalid}
 	var action := int(action_code)
@@ -29,8 +29,7 @@ static func dispatch(action_code: Variant, action_phase: Variant, collision_flag
 		"position": position, "profile_argument": action - 0x20,
 		"rom_call": CALL_03_53DA_ADDRESS, "pose_table": POSE_TABLE_ADDRESS}
 	if phase == 0:
-		var collision_position: Vector3 = preflight_position if preflight_position is Vector3 else position
-		var collision := CollisionPreflight.preflight(action, collision_flags, collision_position,
+		var collision := CollisionPreflight.preflight(action, collision_flags, source_pixels, position,
 			direction, floor_query)
 		if not collision.ok:
 			return collision
@@ -56,7 +55,7 @@ static func dispatch(action_code: Variant, action_phase: Variant, collision_flag
 	return result
 
 static func _validate(action_code: Variant, action_phase: Variant, collision_flags: Variant,
-		direction: Variant, position: Variant, floor_query: Callable) -> String:
+		direction: Variant, position: Variant, source_pixels: Variant, floor_query: Callable) -> String:
 	if typeof(action_code) != TYPE_INT or not is_action(int(action_code)):
 		return "melee motion requires an action in $b0-$bf"
 	if typeof(action_phase) != TYPE_INT or int(action_phase) < 0 or int(action_phase) > 0xFF:
@@ -67,6 +66,9 @@ static func _validate(action_code: Variant, action_phase: Variant, collision_fla
 		return "melee motion direction must be one FFA direction mask"
 	if not position is Vector3 or not position.is_finite():
 		return "melee motion position must be a finite Vector3"
+	if not source_pixels is Vector2i or source_pixels.x < 0 or source_pixels.x > 0xFF or \
+			source_pixels.y < 0 or source_pixels.y > 0xFF:
+		return "melee motion source pixels must be unsigned bytes"
 	if not floor_query.is_valid():
 		return "melee motion requires the authored floor query"
 	return ""

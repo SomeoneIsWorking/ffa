@@ -19,9 +19,9 @@ static func is_action(action_code: int) -> bool:
 
 static func dispatch(action_code: Variant, action_phase: Variant, action_counter: Variant,
 		movement_speed: Variant, collision_flags: Variant, direction: Variant,
-		position: Variant, floor_query: Callable, preflight_position: Variant = null) -> Dictionary:
+		position: Variant, source_pixels: Variant, floor_query: Callable) -> Dictionary:
 	var invalid := _validate(action_code, action_phase, action_counter, movement_speed,
-		collision_flags, direction, position, floor_query)
+		collision_flags, direction, position, source_pixels, floor_query)
 	if not invalid.is_empty():
 		return {"ok": false, "error": invalid}
 	var action := int(action_code)
@@ -31,8 +31,7 @@ static func dispatch(action_code: Variant, action_phase: Variant, action_counter
 		"position": position, "profile_argument": action - 0x20,
 		"rom_call": CALL_03_52F8_ADDRESS, "delay_table": DELAY_TABLE_ADDRESS}
 	if phase == 0:
-		var collision_position: Vector3 = preflight_position if preflight_position is Vector3 else position
-		var collision := CollisionPreflight.preflight(action, collision_flags, collision_position,
+		var collision := CollisionPreflight.preflight(action, collision_flags, source_pixels, position,
 			direction, floor_query)
 		if not collision.ok:
 			return collision
@@ -103,7 +102,7 @@ static func _delay(counter: int, movement_speed: int, phase: int) -> Dictionary:
 
 static func _validate(action_code: Variant, action_phase: Variant, action_counter: Variant,
 		movement_speed: Variant, collision_flags: Variant, direction: Variant,
-		position: Variant, floor_query: Callable) -> String:
+		position: Variant, source_pixels: Variant, floor_query: Callable) -> String:
 	if typeof(action_code) != TYPE_INT or not is_action(int(action_code)):
 		return "cadenced motion requires an action in $90-$9f"
 	for value in [action_phase, action_counter, movement_speed, collision_flags]:
@@ -113,6 +112,9 @@ static func _validate(action_code: Variant, action_phase: Variant, action_counte
 		return "cadenced motion direction must be one FFA direction mask"
 	if not position is Vector3 or not position.is_finite():
 		return "cadenced motion position must be a finite Vector3"
+	if not source_pixels is Vector2i or source_pixels.x < 0 or source_pixels.x > 0xFF or \
+			source_pixels.y < 0 or source_pixels.y > 0xFF:
+		return "cadenced motion source pixels must be unsigned bytes"
 	if not floor_query.is_valid():
 		return "cadenced motion requires the authored floor query"
 	return ""

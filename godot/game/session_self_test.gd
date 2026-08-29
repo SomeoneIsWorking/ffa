@@ -3,6 +3,7 @@ extends SceneTree
 const InputFrame = preload("res://godot/game/input_frame.gd")
 const EnemyContactDamage = preload("res://godot/game/enemy_contact_damage.gd")
 const Dispatcher = preload("res://godot/game/npc_action_dispatcher.gd")
+const NpcBehavior = preload("res://godot/game/npc_behavior.gd")
 const VoxelScale = preload("res://godot/game/voxel_scale.gd")
 const PlayerStatus = preload("res://godot/game/player_status.gd")
 const Inventory = preload("res://godot/game/inventory.gd")
@@ -89,11 +90,85 @@ func _run_real_session() -> void:
 		session._will_charge.charge == 1, "session installs native charge and RNG state")
 	_check(session._rabite_stats.ok and session._rabite_stats.stat_index == 0x11 and
 		session._targets[0].physical_defense == 1, "session installs the FFA Rabite stat inputs")
-	_check(session._npc_roster.actors.size() == 4 and session._targets.size() == 4 and
+	_check(session._npc_roster.actors.size() == 6 and session._targets.size() == 6 and
 		session._targets[0].object_id == 7 and session._targets[2].object_id == 9 and
 		session._npc_roster.records[3].entry.kind == "goblin" and
-		session._npc_roster.markers.size() == 4,
-		"session instantiates the checked-in Rabite/Goblin roster and its billboard markers")
+		session._npc_roster.records[4].entry.kind == "jellyfish" and
+		session._npc_roster.records[5].entry.kind == "swampman" and
+		session._npc_roster.markers.size() == 6,
+		"session instantiates the checked-in roster through both high-action families")
+	var jellyfish_actor: RefCounted = session._npc_roster.actors[4]
+	var swampman_actor: RefCounted = session._npc_roster.actors[5]
+	var jellyfish_record: Dictionary = session._npc_roster.records[4]
+	var swampman_record: Dictionary = session._npc_roster.records[5]
+	_check(jellyfish_record.definition.behavior_bytes ==
+		PackedByteArray([0x12, 0x12, 0x0B, 0x0B]) and
+		swampman_record.definition.behavior_bytes == PackedByteArray([0x16, 0x16, 0x16, 0x16]) and
+		jellyfish_actor.target_state.movement_speed == 9 and
+		swampman_actor.target_state.movement_speed == 10,
+		"default representative actors retain their source selectors and stat-row speeds")
+	var player_source: Vector2i = session.world.source_pixel_position(session._player.position)
+	var jellyfish_source: Vector2i = session.world.source_pixel_position(jellyfish_actor.position)
+	var swampman_source: Vector2i = session.world.source_pixel_position(swampman_actor.position)
+	var jellyfish_behavior := NpcBehavior.tick({
+		"delay_ticks": 1, "movement_speed": jellyfish_actor.target_state.movement_speed,
+		"current_behavior": 0, "random_byte": 0, "selector_path_ready": true,
+		"npc_x": jellyfish_source.x, "npc_y": jellyfish_source.y,
+		"player_x": player_source.x, "player_y": player_source.y,
+		"player_hp": session._player_vitals.current_hp,
+		"npc_hp": jellyfish_actor.target_state.current_hp,
+	}, jellyfish_record.definition.behavior_bytes, session._npc_behavior_table)
+	var swampman_behavior := NpcBehavior.tick({
+		"delay_ticks": 1, "movement_speed": swampman_actor.target_state.movement_speed,
+		"current_behavior": 0, "random_byte": 0, "selector_path_ready": true,
+		"npc_x": swampman_source.x, "npc_y": swampman_source.y,
+		"player_x": player_source.x, "player_y": player_source.y,
+		"player_hp": session._player_vitals.current_hp,
+		"npc_hp": swampman_actor.target_state.current_hp,
+	}, swampman_record.definition.behavior_bytes, session._npc_behavior_table)
+	_check(jellyfish_source == Vector2i(80, 88) and jellyfish_behavior.ok and
+		jellyfish_behavior.behavior_index == 0x12 and jellyfish_behavior.candidate_action == 0x90 and
+		swampman_source == Vector2i(80, 80) and swampman_behavior.ok and
+		swampman_behavior.behavior_index == 0x16 and swampman_behavior.candidate_action == 0xB0,
+		"actual authored placements reach both high-family rows through the production selector")
+	jellyfish_actor.current_behavior = 1
+	jellyfish_actor.current_action = 0x90
+	jellyfish_actor.action_phase = 0
+	swampman_actor.current_behavior = 1
+	swampman_actor.current_action = 0xB0
+	swampman_actor.action_phase = 0
+	_check(jellyfish_actor.target_state.set_behavior_delay(1) and
+		swampman_actor.target_state.set_behavior_delay(1),
+		"representative high-action integration fixture starts both ready ticks")
+	session._fixed_tick(0)
+	_check(jellyfish_actor.last_result.action.action == 0x90 and
+		jellyfish_actor.last_result.collision_preflight.allowed and
+		jellyfish_actor.last_result.collision_preflight.room_origin == Vector2i(90, 48) and
+		jellyfish_actor.action_phase == 1 and jellyfish_actor.runtime_collision_flags == 0x90,
+		"default Jellyfish enters the cadenced lifecycle through its authored room")
+	_check(swampman_actor.last_result.action.action == 0xB0 and
+		swampman_actor.last_result.collision_preflight.allowed and
+		swampman_actor.last_result.collision_preflight.room_origin == Vector2i(110, 48) and
+		swampman_actor.action_phase == 1 and swampman_actor.runtime_collision_flags == 0x90,
+		"default Swampman enters the melee lifecycle through its authored room")
+	var authored_jellyfish_source: Vector2i = session.world.source_pixel_position(jellyfish_actor.position)
+	jellyfish_actor.coordinate_high_bits_toggled = true
+	var toggled_presentation: Dictionary = jellyfish_actor.sync_presentation_source(
+		authored_jellyfish_source)
+	var topology_wrapped_source: Vector2i = session.world.source_pixel_position(
+		jellyfish_actor.presentation_position)
+	jellyfish_actor.current_behavior = 1
+	jellyfish_actor.current_action = 0x90
+	jellyfish_actor.action_phase = 1
+	_check(jellyfish_actor.target_state.set_behavior_delay(1),
+		"local-coordinate regression fixture starts one ready continuation tick")
+	session._fixed_tick(0)
+	var expected_runtime_source := Vector2i((authored_jellyfish_source.x + 0x80) & 0xFF,
+		(authored_jellyfish_source.y + 0x80) & 0xFF)
+	_check(toggled_presentation.ok and toggled_presentation.source_pixels == expected_runtime_source and
+		topology_wrapped_source != expected_runtime_source and
+		jellyfish_actor._npc_source == expected_runtime_source,
+		"roster rebuilds toggled runtime bytes from gameplay position after a visual room crossing")
 	var blocked_floor: Variant = session._floor_query.call(Vector3(79.0, 3.0, 43.5), Vector3(79.0, 3.0, 43.5))
 	var open_floor: Variant = session._floor_query.call(Vector3(77.0, 3.0, 44.5), Vector3(77.0, 3.0, 44.5))
 	_check(blocked_floor == null and open_floor == 3.0,

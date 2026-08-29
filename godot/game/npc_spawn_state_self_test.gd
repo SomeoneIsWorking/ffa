@@ -15,14 +15,18 @@ func _init() -> void:
 	npc_data.resize(24)
 	npc_data[0] = 0x91
 	npc_data[1] = 0x11
-	npc_data[8] = 6
+	# NPC_DATA +8 is the metasprite pointer low byte consumed by createObject, not movement speed.
+	npc_data[8] = 0xA5
 	var stats := PackedByteArray()
 	stats.resize(14)
+	stats[0] = 6
 	stats[1] = 1
 	var result := Spawn.create(0x11, npc_data, stats, random)
 	_check(result.ok, "spawn state accepts complete native NPC inputs")
 	if result.ok:
 		var state: RefCounted = result.state
+		_check(state.movement_speed == 6,
+			"spawn movement speed comes from NPC stats +0, not poisoned NPC_DATA +8")
 		_check(state.behavior_delay == ((201 & 7) + 1), "spawn behavior delay uses the first FFA random roll")
 		_check(state.current_hp == ((1 * (256 - (202 >> 4)) * 4) >> 8),
 			"spawn HP uses the second roll's fixed-point FFA calculation")

@@ -86,14 +86,16 @@ static func create(target: RefCounted, start_position: Vector3, start_direction:
 		actor._behavior_table = start_behavior_table
 	return {"ok": true, "actor": actor}
 
-## Run one native NPC logic tick after the target's behavior delay expires. Source coordinates are
-## passed in explicitly because their conversion from the hand-authored world belongs to the world
-## owner, not this actor.
+## Run one native NPC logic tick after the target's behavior delay expires. The world owner passes
+## authoritative room-local source coordinates; this actor applies its private modulo-256 toggle so
+## presentation crossing an authored room boundary cannot corrupt the runtime bytes.
 func tick(npc_source: Vector2i, player_source: Vector2i, player_hp: int,
 		selector_path_ready: bool = true) -> Dictionary:
 	if not active:
 		return {"ok": true, "phase": "inactive"}
-	_npc_source = npc_source
+	if npc_source.x < 0 or npc_source.x > 0xFF or npc_source.y < 0 or npc_source.y > 0xFF:
+		return _failure("native NPC authored source coordinates must be unsigned bytes")
+	_npc_source = _runtime_source_pixels(npc_source)
 	_player_source = player_source
 	var delay_before: int = target_state.behavior_delay
 	var timer_result: Dictionary = target_state.tick_behavior_timer()
@@ -154,13 +156,13 @@ func _dispatch_current_action() -> Dictionary:
 	if NpcCadencedMotion.is_action(current_action):
 		action_result = NpcCadencedMotion.dispatch(current_action, action_phase,
 			target_state.action_counter, target_state.movement_speed, _runtime_collision_flags,
-			direction, position, _floor_query, presentation_position)
+			direction, position, _npc_source, _floor_query)
 	elif NpcMeleeMotion.is_action(current_action):
 		action_result = NpcMeleeMotion.dispatch(current_action, action_phase,
-			_runtime_collision_flags, direction, position, _floor_query, presentation_position)
+			_runtime_collision_flags, direction, position, _npc_source, _floor_query)
 	elif NpcCollisionAdapter.is_alternate_action(current_action):
 		action_result = NpcCollisionAdapter.dispatch_alternate(current_action, action_phase,
-			_runtime_collision_flags, position, direction, _floor_query, presentation_position)
+			_runtime_collision_flags, position, _npc_source, direction, _floor_query)
 	elif NpcObjectJumpHandler.is_handler_action(current_action):
 		action_result = NpcObjectJumpHandler.dispatch(current_action, action_phase, direction, position,
 			_floor_query)
@@ -214,12 +216,17 @@ func sync_presentation_source(source_pixels: Vector2i) -> Dictionary:
 	if not coordinate_high_bits_toggled:
 		presentation_position = position
 		return {"ok": true, "position": presentation_position}
-	var toggled := Vector2i((source_pixels.x + 0x80) & 0xFF,
-		(source_pixels.y + 0x80) & 0xFF)
+	var toggled := _runtime_source_pixels(source_pixels)
 	var delta := toggled - source_pixels
 	presentation_position = position + Vector3(float(delta.x) / 16.0, 0.0,
 		float(delta.y) / 16.0)
 	return {"ok": true, "position": presentation_position, "source_pixels": toggled}
+
+func _runtime_source_pixels(authored_source: Vector2i) -> Vector2i:
+	if not coordinate_high_bits_toggled:
+		return authored_source
+	return Vector2i((authored_source.x + 0x80) & 0xFF,
+		(authored_source.y + 0x80) & 0xFF)
 
 func _consume_pose_override() -> Dictionary:
 	var selector: int = target_state.consume_pending_pose_selector()

@@ -135,7 +135,7 @@ func _test_alternate_action() -> void:
 	var actor: RefCounted = actor_result.actor
 	actor.current_behavior = 1
 	actor.current_action = 0xC4
-	var tick_result: Dictionary = actor.tick(Vector2i(40, 40), Vector2i(45, 40), 50)
+	var tick_result: Dictionary = actor.tick(Vector2i(64, 64), Vector2i(45, 40), 50)
 	_check(tick_result.ok and tick_result.phase == "action" and not actor.blocked_on_opaque_action and
 		tick_result.collision_preflight.allowed and tick_result.collision_preflight.probe_8px == Vector2i(9, 6),
 		"native actor executes and records $5499 preflight before alternate movement")
@@ -143,7 +143,7 @@ func _test_alternate_action() -> void:
 		tick_result.action.profile_address == 0x7FAC,
 		"native actor applies the exact $c4 one-step profile on the shared voxel lattice")
 	_check(actor.target_state.set_behavior_delay(1), "alternate-action fixture restores the ready delay")
-	var terminal_result: Dictionary = actor.tick(Vector2i(40, 40), Vector2i(45, 40), 50)
+	var terminal_result: Dictionary = actor.tick(Vector2i(64, 64), Vector2i(45, 40), 50)
 	_check(terminal_result.ok and terminal_result.phase == "action" and actor.current_action == -1 and
 		actor.current_behavior == 0 and actor.action_phase == 0 and
 		terminal_result.action.movement == "profile_complete" and
@@ -157,7 +157,7 @@ func _test_alternate_action() -> void:
 		var blocked_actor: RefCounted = blocked_result.actor
 		blocked_actor.current_behavior = 1
 		blocked_actor.current_action = 0xC4
-		var blocked_tick: Dictionary = blocked_actor.tick(Vector2i(40, 40), Vector2i(45, 40), 50)
+		var blocked_tick: Dictionary = blocked_actor.tick(Vector2i(64, 64), Vector2i(45, 40), 50)
 		_check(blocked_tick.ok and blocked_tick.phase == "action" and
 			blocked_tick.action.movement == "preflight_blocked" and
 			blocked_actor.current_action == -1 and not blocked_actor.blocked_on_opaque_action and

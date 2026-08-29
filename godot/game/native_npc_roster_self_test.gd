@@ -14,9 +14,10 @@ func _init() -> void:
 	var duplicate := Roster.parse_text("actor rabite 7 0 0 0 south\nactor rabite 7 1 0 0 east\n")
 	_check(not duplicate.ok, "native actor roster rejects duplicate runtime object IDs")
 	var file_result := Roster.load_from_file()
-	_check(file_result.ok and file_result.entries.size() == 4 and file_result.entries[0].object_id == 7 and
-		file_result.entries[3].kind == "goblin",
-		"native actor roster loads the checked-in Rabite/Goblin source")
+	_check(file_result.ok and file_result.entries.size() == 6 and file_result.entries[0].object_id == 7 and
+		file_result.entries[3].kind == "goblin" and file_result.entries[4].kind == "jellyfish" and
+		file_result.entries[5].kind == "swampman",
+		"native actor roster loads the checked-in roster through both high-action families")
 	print("%d check(s) run, %d failed" % [_checks, _failures])
 	quit(1 if _failures != 0 else 0)
 

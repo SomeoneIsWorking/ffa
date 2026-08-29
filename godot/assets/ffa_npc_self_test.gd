@@ -160,6 +160,24 @@ func _test_real_rom_if_supplied() -> void:
 		_check(goblin.behavior_bytes == PackedByteArray([0x02, 0x02, 0x03, 0x03]) and
 			goblin.metasprite_pointer == 0x7CB6 and goblin.graphics.tile_count == 16,
 			"real Goblin keeps its selector bytes, metasprite pointer, and tile count")
+	var jellyfish := Decoder.decode_actor_definition(loaded.bytes, 0x14)
+	var swampman := Decoder.decode_actor_definition(loaded.bytes, 0x15)
+	_check(jellyfish.ok and jellyfish.actor_name == "NPC_JELLYFISH" and
+		jellyfish.collision_byte == 0x93 and jellyfish.stat_table_index == 0x14 and
+		jellyfish.unknown_bytes == PackedByteArray([0, 1, 1, 0, 0, 0]) and
+		jellyfish.behavior_bytes == PackedByteArray([0x12, 0x12, 0x0B, 0x0B]),
+		"real Jellyfish preserves its name, collision, pose, and high-family selectors")
+	_check(swampman.ok and swampman.actor_name == "NPC_SWAMPMAN" and
+		swampman.collision_byte == 0x91 and swampman.stat_table_index == 0x15 and
+		swampman.unknown_bytes == PackedByteArray([1, 1, 0, 0, 0, 0]) and
+		swampman.behavior_bytes == PackedByteArray([0x16, 0x16, 0x16, 0x16]),
+		"real Swampman preserves its name, collision, pose, and high-family selectors")
+	if jellyfish.ok and swampman.ok:
+		var jellyfish_stats := Decoder.decode_stats(loaded.bytes, int(jellyfish.stat_table_index))
+		var swampman_stats := Decoder.decode_stats(loaded.bytes, int(swampman.stat_table_index))
+		_check(jellyfish_stats.ok and jellyfish_stats.speed == 9 and
+			swampman_stats.ok and swampman_stats.speed == 10,
+			"representative high-family movement speeds come from their real stat rows")
 	var behavior_table := Decoder.decode_behavior_table(loaded.bytes)
 	_check(behavior_table.ok and behavior_table.rows.size() == 30 and
 		behavior_table.rows[0x02] == PackedByteArray([
