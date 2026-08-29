@@ -6,7 +6,7 @@ created: 2026-08-30
 tags: godot,npc,actions,re
 depends: godot/game/npc_collision_adapter.gd#dispatch_alternate, godot/game/npc_object_jump.gd#step_profile, godot/game/native_npc_actor.gd#_dispatch_current_action
 reconfirmed: 2026-08-30
-verified_at: 2026-08-30 02:04:27
+verified_at: 2026-08-30 02:19:12
 ---
 
 ## Claim
@@ -35,3 +35,7 @@ native actor diverges from that action lifecycle
 ## Re-confirmed 2026-08-30
 
 The byte-identical ROM gate, exhaustive 28-profile adapter test, actor lifecycle test, and complete Godot verifier pass after sharing the phase-zero preflight and modeling collision-low-nibble clear/restore.
+
+## Re-confirmed 2026-08-30
+
+Commit 8be1ee8 contains the byte-identical-ROM-backed 28-profile adapter, collision lifecycle, actor composition, and passing complete Godot verifier.

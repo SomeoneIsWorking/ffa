@@ -6,7 +6,7 @@ created: 2026-08-30
 tags: godot,npc,actions,re
 depends: godot/game/npc_cadenced_motion.gd#dispatch, godot/game/npc_object_jump.gd#step_profile, godot/game/native_npc_actor.gd#_dispatch_current_action
 reconfirmed: 2026-08-30
-verified_at: 2026-08-30 02:05:04
+verified_at: 2026-08-30 02:19:12
 ---
 
 ## Claim
@@ -24,3 +24,7 @@ the supported ROM or a live $90-$9f action produces a different delay, counter t
 ## Re-confirmed 2026-08-30
 
 The byte-identical ROM gate, 562-check high-motion suite, real-ROM behavior census, and complete Godot verifier pass on the current cadenced-motion implementation and composed actor path.
+
+## Re-confirmed 2026-08-30
+
+Commit 8be1ee8 contains the byte-identical-ROM-backed cadenced-motion owner, exhaustive 562-check high-motion suite, real-ROM census, and passing complete Godot verifier.
