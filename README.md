@@ -63,6 +63,8 @@ actor/projectile behavior, and the rest of the world are still being migrated.
 Successful contact/projectile hits also use FFA's evidenced status roll; the native session tracks
 the five known status lifetimes and Poison/Fuji periodic effects. Status presentation and broader
 story/progression behavior remain under migration.
+The native session also exposes two versioned `user://` save slots for its adapted
+progression/inventory/player snapshot; save menu controls and story events are not ported yet.
 
 ## How it works
 

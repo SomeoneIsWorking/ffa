@@ -12,3 +12,4 @@ will_charge 1
 will_subpoint 0
 player_defense 0
 random_state 12 125
+progression 1 0 0

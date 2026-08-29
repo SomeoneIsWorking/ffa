@@ -5,6 +5,7 @@ const EnemyContactDamage = preload("res://godot/game/enemy_contact_damage.gd")
 const Dispatcher = preload("res://godot/game/npc_action_dispatcher.gd")
 const VoxelScale = preload("res://godot/game/voxel_scale.gd")
 const PlayerStatus = preload("res://godot/game/player_status.gd")
+const SaveStore = preload("res://godot/game/native_save_store.gd")
 
 var _failures: Array[String] = []
 var _checks: int = 0
@@ -85,6 +86,20 @@ func _run_real_session() -> void:
 	_check(session._projectile_definition.ok and session._projectile_definition.projectile_type == 0 and
 		session._projectile_definition.collision_flags == 0x62,
 		"session decodes the Rabite's FFA enemy-cardinal projectile during initialization")
+	var native_snapshot: Dictionary = session.native_snapshot()
+	var encoded_snapshot: Dictionary = SaveStore.encode(native_snapshot)
+	var decoded_snapshot: Dictionary = SaveStore.decode(encoded_snapshot.bytes)
+	session._player_vitals.set_current_hp(1)
+	session._progression.set_money(7)
+	var restored_snapshot: Dictionary = session._restore_native_snapshot(decoded_snapshot.payload)
+	_check(restored_snapshot.ok and session._player_vitals.current_hp == int(native_snapshot.vitals.current_hp) and
+		session._progression.money == int(native_snapshot.progression.money) and
+		session._player.position == Vector3(77.0, 3.0, 44.5),
+		"production session restores native player/progression state from a versioned save payload")
+	var unsupported_location: Dictionary = native_snapshot.duplicate(true)
+	unsupported_location.player.position = [999.0, 3.0, 999.0]
+	_check(not session._restore_native_snapshot(unsupported_location).ok,
+		"production session rejects a location outside the hand-authored world")
 	if session._player != null:
 		session._fixed_tick(InputFrame.A)
 		_check(session._active_attack != null and session._active_attack.active,

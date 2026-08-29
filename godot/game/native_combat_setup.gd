@@ -9,7 +9,7 @@ const REQUIRED_KEYS := [
 	"player_hp", "player_stats", "equipment_id", "main_game_state", "will_charge",
 	"will_subpoint", "player_defense", "random_state",
 ]
-const OPTIONAL_KEYS := ["player_mana", "starting_item", "starting_magic"]
+const OPTIONAL_KEYS := ["player_mana", "starting_item", "starting_magic", "progression"]
 
 static func load_file(path: String = "res://data/diorama/native-combat.txt") -> Dictionary:
 	if not FileAccess.file_exists(path):
@@ -45,8 +45,8 @@ static func parse(text: String) -> Dictionary:
 
 static func _parse_line(key: String, fields: Array, line_number: int) -> Variant:
 	var expected_count := 1
-	if key in ["player_hp", "player_mana", "player_stats", "random_state"]:
-		expected_count = 2 if key != "player_stats" else 3
+	if key in ["player_hp", "player_mana", "player_stats", "random_state", "progression"]:
+		expected_count = 2 if key in ["player_hp", "player_mana", "random_state"] else 3
 	if not key in REQUIRED_KEYS and not key in OPTIONAL_KEYS:
 		return "native combat setup line %d has unknown key '%s'" % [line_number, key]
 	if fields.size() != expected_count:
@@ -63,6 +63,7 @@ static func _validate(values: Dictionary) -> Dictionary:
 	var mana: Array = values.get("player_mana", [0, 0])
 	var stats: Array = values.player_stats
 	var random_state: Array = values.random_state
+	var progression: Array = values.get("progression", [1, 0, 0])
 	if not _u16(int(hp[0])) or not _u16(int(hp[1])):
 		return _failure("player_hp values must be unsigned 16-bit values")
 	if int(hp[0]) > int(hp[1]):
@@ -71,6 +72,9 @@ static func _validate(values: Dictionary) -> Dictionary:
 		return _failure("player_mana values must be unsigned 16-bit values")
 	if int(mana[0]) > int(mana[1]):
 		return _failure("player current mana cannot exceed max mana")
+	if not _u8(int(progression[0])) or int(progression[1]) < 0 or \
+			int(progression[1]) > 999999 or not _u16(int(progression[2])):
+		return _failure("progression values are outside their bounded native ranges")
 	for value in stats:
 		if not _u8(int(value)):
 			return _failure("player_stats values must be unsigned 8-bit values")
@@ -110,6 +114,9 @@ static func _validate(values: Dictionary) -> Dictionary:
 		"starting_magic": starting_magic,
 		"random_state0": int(random_state[0]),
 		"random_state1": int(random_state[1]),
+		"progression_level": int(progression[0]),
+		"progression_experience": int(progression[1]),
+		"progression_money": int(progression[2]),
 	}
 
 static func _u8(value: int) -> bool:

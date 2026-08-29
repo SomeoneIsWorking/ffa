@@ -61,6 +61,16 @@ func clear(mask: int) -> Dictionary:
 func has(mask: int) -> bool:
 	return _is_u8(mask) and (flags & mask) == mask
 
+func snapshot() -> Dictionary:
+	return {"flags": flags}
+
+## Native loads intentionally restart status timers; FFA SRAM does not store those timers.
+func restore(snapshot_data: Dictionary) -> Dictionary:
+	if not snapshot_data.has("flags") or not _is_u8(int(snapshot_data.flags)):
+		return _failure("status snapshot flags must be an unsigned byte")
+	clear(0xFF)
+	return inflict(int(snapshot_data.flags))
+
 ## Resolve playerHit's second random roll without advancing a random owner.
 static func resolve_infliction(status_mask: int, random_byte: int) -> Dictionary:
 	if not _is_u8(status_mask) or not _is_u8(random_byte):

@@ -23,6 +23,8 @@ const PlayerCombatInputs = preload("res://godot/game/ffa_player_combat_inputs.gd
 const Inventory = preload("res://godot/game/inventory.gd")
 const ItemEffects = preload("res://godot/game/item_effects.gd")
 const SpellEffects = preload("res://godot/game/spell_effects.gd")
+const Progression = preload("res://godot/game/progression_state.gd")
+const SaveStore = preload("res://godot/game/native_save_store.gd")
 const NativeMenuState = preload("res://godot/game/native_menu.gd")
 const PhysicalInput = preload("res://godot/app/physical_input.gd")
 const PlayerState = preload("res://godot/game/player_state.gd")
@@ -58,8 +60,10 @@ var _menu: RefCounted
 var _player_vitals: RefCounted
 var _player_mana: RefCounted
 var _player_status: RefCounted
+var _progression: RefCounted
 var _player_stats: Dictionary = {}
 var _player_defense: int = 0
+var _main_game_state: int = 0
 var _player_damage_timer: int = 0
 var _player_defeated: bool = false
 var _will_charge: RefCounted
@@ -236,12 +240,20 @@ func _ready() -> void:
 		status_label.text = _rom_error
 		set_process(false)
 		return
+	_progression = Progression.new(int(combat_setup.progression_level),
+		int(combat_setup.progression_experience), int(combat_setup.progression_money))
+	if not _progression.validation_error.is_empty():
+		_rom_error = "native progression setup failed: %s" % _progression.validation_error
+		status_label.text = _rom_error
+		set_process(false)
+		return
 	_player_stats = {
 		"stamina": int(combat_setup.stat_stamina),
 		"power": int(combat_setup.stat_power),
 		"will": int(combat_setup.stat_will),
 	}
 	_player_defense = int(combat_setup.player_defense)
+	_main_game_state = int(combat_setup.main_game_state)
 	_will_charge = WillCharge.new(int(combat_setup.will_charge), int(combat_setup.will_subpoint))
 	var rabite_error: Error = rabite_marker.load_from_definition(_rabite_definition)
 	if rabite_error != OK:
@@ -732,3 +744,83 @@ func _floor_for_step(from: Vector3, destination: Vector3):
 	if prop_collision != null and prop_collision.blocks_step(destination, floor_level):
 		return null
 	return floor_level
+
+func native_snapshot() -> Dictionary:
+	if _player == null or _inventory == null or _progression == null:
+		return {"ok": false, "error": "native session is not initialized"}
+	return {"ok": true, "version": SaveStore.VERSION, "progression": _progression.snapshot(),
+		"player": {"position": [_player.position.x, _player.position.y, _player.position.z],
+			"facing": _player.facing},
+		"vitals": {"current_hp": _player_vitals.current_hp, "max_hp": _player_vitals.max_hp},
+		"mana": {"current_mana": _player_mana.current_mana, "max_mana": _player_mana.max_mana},
+		"status": _player_status.snapshot(), "inventory": _inventory.snapshot(),
+		"random": {"state0": _random_state.state0, "state1": _random_state.state1},
+		"player_defense": _player_defense}
+
+func save_native_slot(slot: int = 1) -> Dictionary:
+	var snapshot := native_snapshot()
+	if not snapshot.ok:
+		return snapshot
+	return SaveStore.save_slot(slot, snapshot)
+
+func load_native_slot(slot: int = 1) -> Dictionary:
+	var loaded := SaveStore.load_slot(slot)
+	if not loaded.ok:
+		return loaded
+	return _restore_native_snapshot(loaded.payload)
+
+func _restore_native_snapshot(snapshot_data: Dictionary) -> Dictionary:
+	if int(snapshot_data.get("version", -1)) != SaveStore.VERSION:
+		return {"ok": false, "error": "native snapshot version is unsupported"}
+	for key in ["progression", "player", "vitals", "mana", "status", "inventory", "random"]:
+		if not snapshot_data.has(key):
+			return {"ok": false, "error": "native snapshot is missing '%s'" % key}
+	var player_data: Dictionary = snapshot_data.player
+	var position_data: Array = player_data.get("position", [])
+	if position_data.size() != 3:
+		return {"ok": false, "error": "native snapshot position must have three values"}
+	var position := Vector3(float(position_data[0]), float(position_data[1]), float(position_data[2]))
+	if not position.is_finite() or _floor_query.call(position, position) == null:
+		return {"ok": false, "error": "native snapshot location is outside authored world"}
+	var facing := int(player_data.get("facing", -1))
+	if facing < PlayerState.Facing.EAST or facing > PlayerState.Facing.SOUTH:
+		return {"ok": false, "error": "native snapshot facing is invalid"}
+	var progression_result: Dictionary = _progression.restore(snapshot_data.progression)
+	if not progression_result.ok:
+		return progression_result
+	var inventory_result: Dictionary = _inventory.restore(snapshot_data.inventory)
+	if not inventory_result.ok:
+		return inventory_result
+	var vitals_data: Dictionary = snapshot_data.vitals
+	if not _player_vitals.set_max_hp(int(vitals_data.max_hp)) or \
+			not _player_vitals.set_current_hp(int(vitals_data.current_hp)):
+		return {"ok": false, "error": "native snapshot vitals are invalid"}
+	var mana_data: Dictionary = snapshot_data.mana
+	if not _player_mana.set_max_mana(int(mana_data.max_mana)) or \
+			not _player_mana.set_current_mana(int(mana_data.current_mana)):
+		return {"ok": false, "error": "native snapshot mana is invalid"}
+	var status_result: Dictionary = _player_status.restore(snapshot_data.status)
+	if not status_result.ok:
+		return status_result
+	var random_data: Dictionary = snapshot_data.random
+	if not _is_u8(int(random_data.get("state0", -1))) or not _is_u8(int(random_data.get("state1", -1))):
+		return {"ok": false, "error": "native snapshot random state is invalid"}
+	_player.position = position
+	_player.facing = facing
+	_random_state.state0 = int(random_data.state0)
+	_random_state.state1 = int(random_data.state1)
+	_player_damage_timer = 0
+	_will_charge.charge = 1
+	_will_charge.subpoint = 0
+	_active_attack = null
+	_player_defeated = _player_vitals.is_defeated()
+	_last_player_damage = {}
+	_last_projectile_damage = {}
+	_last_item_use = {}
+	_last_spell_cast = {}
+	_last_status_tick = {}
+	_sync_target_state()
+	return {"ok": true, "snapshot": native_snapshot()}
+
+static func _is_u8(value: int) -> bool:
+	return value >= 0 and value <= 0xFF

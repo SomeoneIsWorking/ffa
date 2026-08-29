@@ -31,6 +31,20 @@ func restore(amount: int) -> Dictionary:
 	return {"ok": true, "amount": amount, "restored": _current_mana - previous_mana,
 		"remaining_mana": _current_mana}
 
+func set_current_mana(value: int) -> bool:
+	if not _is_u16(value) or value > _max_mana:
+		validation_error = "current mana must be an unsigned value no greater than max mana"
+		return false
+	_current_mana = value
+	return true
+
+func set_max_mana(value: int) -> bool:
+	if not _is_u16(value) or value < _current_mana:
+		validation_error = "max mana must be an unsigned value no less than current mana"
+		return false
+	_max_mana = value
+	return true
+
 func can_spend(amount: int) -> bool:
 	return _is_u16(amount) and amount <= _current_mana
 

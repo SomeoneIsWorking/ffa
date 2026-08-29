@@ -79,6 +79,9 @@ normal-standing sword timeline; `godot/game/inventory.gd` owns native slot/equip
 `godot/game/player_status.gd` owns the persistent status-bit field, successful-hit second-roll
 infliction, five 480-tick lifetimes, periodic Poison/Fuji deltas, and clear operation. The session
 applies those results after contact/projectile damage through the native vitals owner.
+`godot/game/progression_state.gd` owns generic level/experience/money/script-flag state and
+`godot/game/native_save_store.gd` owns the versioned native save envelope; the session composes
+their snapshot without treating FFA SRAM as a runtime dependency.
 The C++/SDL path remains an explicit migration
 oracle executable; `run.sh` launches the Godot native scene.
 

@@ -124,6 +124,74 @@ func selected_item_definition() -> Dictionary:
 	var item_id := equipped_item_id & 0x7F
 	return _item_definitions.get(item_id, {})
 
+func snapshot() -> Dictionary:
+	return {
+		"item_slots": item_slots.duplicate(),
+		"item_amounts": item_amounts.duplicate(),
+		"magic_slots": magic_slots.duplicate(),
+		"equipment_slots": equipment_slots.duplicate(),
+		"equipment_powers": equipment_powers.duplicate(),
+		"equipped_weapon_id": equipped_weapon_id,
+		"equipped_magic_id": equipped_magic_id,
+		"equipped_helm_id": equipped_helm_id,
+		"equipped_armor_id": equipped_armor_id,
+		"equipped_shield_id": equipped_shield_id,
+		"equipped_item_id": equipped_item_id,
+	}
+
+func restore(snapshot_data: Dictionary) -> Dictionary:
+	var required := ["item_slots", "item_amounts", "magic_slots", "equipment_slots",
+		"equipment_powers", "equipped_weapon_id", "equipped_magic_id", "equipped_helm_id",
+		"equipped_armor_id", "equipped_shield_id", "equipped_item_id"]
+	if not snapshot_data.has_all(required):
+		return _failure("inventory snapshot is missing a required field")
+	var incoming_items: Array = snapshot_data.item_slots
+	var incoming_amounts: Array = snapshot_data.item_amounts
+	var incoming_magic: Array = snapshot_data.magic_slots
+	var incoming_equipment: Array = snapshot_data.equipment_slots
+	var incoming_powers: Array = snapshot_data.equipment_powers
+	if incoming_items.size() != ITEM_CAPACITY or incoming_amounts.size() != ITEM_CAPACITY or \
+			incoming_magic.size() != MAGIC_CAPACITY or incoming_equipment.size() != EQUIPMENT_CAPACITY or \
+			incoming_powers.size() != EQUIPMENT_CAPACITY:
+		return _failure("inventory snapshot has an invalid slot capacity")
+	for index in ITEM_CAPACITY:
+		var stored_id := int(incoming_items[index])
+		if stored_id != EMPTY_ID and ((stored_id & 0x7F) <= 0 or not _item_definitions.has(stored_id & 0x7F)):
+			return _failure("inventory snapshot contains an unknown item ID")
+		if stored_id != EMPTY_ID and (stored_id & MULTI_USE_MASK) != 0 and \
+				not bool(_item_definitions[stored_id & 0x7F].multi_use):
+			return _failure("inventory snapshot has a multi-use marker on a single-use item")
+		if int(incoming_amounts[index]) < 0 or int(incoming_amounts[index]) > 0xFF:
+			return _failure("inventory item amounts must be unsigned bytes")
+	for value in incoming_magic:
+		if int(value) != EMPTY_ID and not _spell_definitions.has(int(value)):
+			return _failure("inventory snapshot contains an unknown spell ID")
+	for index in EQUIPMENT_CAPACITY:
+		if int(incoming_equipment[index]) != EMPTY_ID and not _equipment_definitions.has(int(incoming_equipment[index])):
+			return _failure("inventory snapshot contains an unknown equipment ID")
+		if int(incoming_powers[index]) < 0 or int(incoming_powers[index]) > 0xFFFF:
+			return _failure("equipment powers must be unsigned 16-bit values")
+	for key in ["equipped_weapon_id", "equipped_magic_id", "equipped_helm_id", "equipped_armor_id",
+			"equipped_shield_id", "equipped_item_id"]:
+		var value := int(snapshot_data[key])
+		if value != EMPTY_ID:
+			var valid := _item_definitions.has(value & 0x7F) if key == "equipped_item_id" else \
+				(_spell_definitions.has(value) if key == "equipped_magic_id" else _equipment_definitions.has(value))
+			if not valid:
+				return _failure("inventory snapshot contains an unknown equipped ID")
+	item_slots.assign(incoming_items.map(func(value): return int(value)))
+	item_amounts.assign(incoming_amounts.map(func(value): return int(value)))
+	magic_slots.assign(incoming_magic.map(func(value): return int(value)))
+	equipment_slots.assign(incoming_equipment.map(func(value): return int(value)))
+	equipment_powers.assign(incoming_powers.map(func(value): return int(value)))
+	equipped_weapon_id = int(snapshot_data.equipped_weapon_id)
+	equipped_magic_id = int(snapshot_data.equipped_magic_id)
+	equipped_helm_id = int(snapshot_data.equipped_helm_id)
+	equipped_armor_id = int(snapshot_data.equipped_armor_id)
+	equipped_shield_id = int(snapshot_data.equipped_shield_id)
+	equipped_item_id = int(snapshot_data.equipped_item_id)
+	return {"ok": true, "inventory": snapshot()}
+
 func consume_equipped_item() -> Dictionary:
 	if equipped_item_id == EMPTY_ID:
 		return _failure("no item is equipped")
