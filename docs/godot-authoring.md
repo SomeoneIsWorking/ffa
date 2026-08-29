@@ -4,7 +4,7 @@ Godot is the editor and shipping host for the native remake. Open the repository
 a Godot project, then open `godot/main.tscn`. The `VoxelWorldPreview` node is a `@tool` scene: it
 reads `data/diorama/terrain/*.terrain`, the map-wide contours in `00-map.terrain`, and the authored
 spawn in `native-start.txt`; it builds the connected authored surfaces using one shared voxel size
-of `1/16` world unit. The checked-in map currently contains a thirty-six-room authored region
+of `1/16` world unit. The checked-in map currently contains a forty-room authored region
 around map-$00's original twelve-room core; the room sources remain ordinary editable inputs, not
 generated terrain.
 
@@ -18,7 +18,8 @@ places a checked-in MagicaVoxel model from `data/diorama/voxels/` at a centered,
 anchor. The model's occupancy and palette are authored in the `.vox` file; the Godot owner emits
 only exposed voxel faces and does not create collision or infer shape from ROM art.
 
-The topology self-test checks room-key coverage, room-floor count, support seams, and a connected
+The topology self-test checks room-key coverage, room-floor count, support seams, parsed climb
+records, elevation-aware movement, and a connected
 component census. The current extension is deliberately authored across the west, north, east, and
 south edges of the original region, so movement can leave the initial 4x3 cluster without a
 generated fallback or an AoM runtime dependency.

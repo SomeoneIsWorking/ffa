@@ -45,8 +45,8 @@ The current authored-world denominator is deliberately small and explicit:
 | --- | ---: |
 | FFA room decode | 1,100 / 1,100 rooms |
 | Playable-room native authored views | 23 / 1,068 rooms |
-| Native terrain views | 36 map-space views |
-| Godot authored floor cells | 2,804 cells |
+| Native terrain views | 40 map-space views |
+| Godot authored floor cells | 3,044 cells |
 | Godot authored voxel prop placements | 8 placements |
 | Explicit terrain overlay cells | 178 cells |
 | Authored climb records | 12 records |
@@ -56,8 +56,8 @@ The current authored-world denominator is deliberately small and explicit:
 The 97.9% legacy `shapes.txt` figure is not native voxel coverage: it counts placement decisions
 for decoded cells, while the native runtime uses exact room scenes, terrain authoring, and `.vox`
 models. The current batch extends the original twelve-room support neighborhood to a contiguous
-thirty-six-room authored region: western ridges, northern cloud shelves, eastern groves, and southern meadows.
-The room-owned floor census is 2,804 cells; the topology self-test checks that at least 98 percent
+forty-room authored region: western ridges, northern cloud shelves, eastern groves, southern meadows,
+and the four-room east castle approach. The room-owned floor census is 3,124 cells; the topology self-test checks that at least 98 percent
 of the walkable source-cell census is in the main connected component. AoM `M0000` may guide offline
 review for this proven map only;
 the AoM cache and all terrain generators remain outside the native runtime.
