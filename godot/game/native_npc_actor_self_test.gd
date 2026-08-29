@@ -112,6 +112,10 @@ func _test_unported_action_boundary() -> void:
 	var tail_noop := Dispatcher.dispatch(0x80, Dispatcher.DIRECTION_EAST, 0, Vector3.ZERO,
 		Callable(self, "_floor_query"))
 	_check(tail_noop.ok and tail_noop.complete, "native dispatcher completes FFA tail no-op actions")
+	var live_high := Dispatcher.dispatch(0x90, Dispatcher.DIRECTION_EAST, 0, Vector3.ZERO,
+		Callable(self, "_floor_query"))
+	_check(not live_high.ok and "unported" in live_high.error,
+		"native dispatcher does not collapse live FFA high actions into no-ops")
 
 func _target(delay: int, speed: int, hp: int) -> RefCounted:
 	var stats := PackedByteArray()

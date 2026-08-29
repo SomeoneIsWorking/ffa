@@ -111,6 +111,14 @@ func _test_opaque_and_invalid(floor_query: Callable) -> void:
 	var opaque := Dispatcher.dispatch(0x6C, Dispatcher.DIRECTION_EAST, 0, Vector3.ZERO, floor_query)
 	_check(not opaque.ok and "unported" in opaque.error,
 		"object-jump actions remain refused instead of being guessed")
+	for action in [0x90, 0xB0, 0xC4]:
+		var high_action := Dispatcher.dispatch(action, Dispatcher.DIRECTION_EAST, 0, Vector3.ZERO, floor_query)
+		_check(not high_action.ok and "unported" in high_action.error,
+			"live FFA high action $%02x remains an explicit port boundary" % action)
+	for action in [0x80, 0x8F, 0xA0, 0xAF, 0xC0, 0xC3]:
+		var tail_noop := Dispatcher.dispatch(action, Dispatcher.DIRECTION_EAST, 0, Vector3.ZERO, floor_query)
+		_check(tail_noop.ok and tail_noop.complete,
+			"FFA sparse tail no-op action $%02x completes" % action)
 	var bad_direction := Dispatcher.dispatch(0x06, 0x03, 0, Vector3.ZERO, floor_query)
 	_check(not bad_direction.ok and "direction" in bad_direction.error,
 		"invalid FFA direction masks are rejected")

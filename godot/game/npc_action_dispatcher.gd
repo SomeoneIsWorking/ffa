@@ -36,6 +36,11 @@ const ACTION_NOOP_WRAPPER_GAP_LAST: int = 0x43
 const ACTION_NOOP_HIGH_FIRST: int = 0x60
 const ACTION_NOOP_HIGH_LAST: int = 0x63
 const ACTION_NOOP_TAIL_FIRST: int = 0x80
+const ACTION_NOOP_TAIL_FIRST_LAST: int = 0x8F
+const ACTION_NOOP_TAIL_MIDDLE_FIRST: int = 0xA0
+const ACTION_NOOP_TAIL_MIDDLE_LAST: int = 0xAF
+const ACTION_NOOP_TAIL_FINAL_FIRST: int = 0xC0
+const ACTION_NOOP_TAIL_FINAL_LAST: int = 0xC3
 
 const DIRECTION_EAST: int = 0x01
 const DIRECTION_WEST: int = 0x02
@@ -164,7 +169,9 @@ static func _is_noop_action(action: int) -> bool:
 		(action >= ACTION_NOOP_MIDDLE_FIRST and action <= ACTION_NOOP_MIDDLE_LAST) or \
 		(action >= ACTION_NOOP_WRAPPER_GAP_FIRST and action <= ACTION_NOOP_WRAPPER_GAP_LAST) or \
 		(action >= ACTION_NOOP_HIGH_FIRST and action <= ACTION_NOOP_HIGH_LAST) or \
-		action >= ACTION_NOOP_TAIL_FIRST
+		(action >= ACTION_NOOP_TAIL_FIRST and action <= ACTION_NOOP_TAIL_FIRST_LAST) or \
+		(action >= ACTION_NOOP_TAIL_MIDDLE_FIRST and action <= ACTION_NOOP_TAIL_MIDDLE_LAST) or \
+		(action >= ACTION_NOOP_TAIL_FINAL_FIRST and action <= ACTION_NOOP_TAIL_FINAL_LAST)
 
 static func _direction_vector(direction: int) -> Vector3:
 	match direction:

@@ -56,7 +56,7 @@ The current authored-world denominator is deliberately small and explicit:
 The 97.9% legacy `shapes.txt` figure is not native voxel coverage: it counts placement decisions
 for decoded cells, while the native runtime uses exact room scenes, terrain authoring, and `.vox`
 models. The current batch extends the original twelve-room support neighborhood to a contiguous
-forty-room authored region: western ridges, northern cloud shelves, eastern groves, southern meadows,
+forty-four-room authored region: western ridges, northern cloud shelves, eastern groves, southern meadows,
 and the four-room east castle approach. The room-owned floor census is 3,124 cells; the topology self-test checks that at least 98 percent
 of the walkable source-cell census is in the main connected component. AoM `M0000` may guide offline
 review for this proven map only;

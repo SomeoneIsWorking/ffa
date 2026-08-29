@@ -586,8 +586,8 @@ int main() {
             const TerrainLayout* tower_room     = terrain_library.find(0x00, 6, 5);
             check(contour_room != nullptr && east_room != nullptr && southeast_room != nullptr &&
                       west_room != nullptr && slab_room != nullptr && shelf_room != nullptr && tower_room != nullptr &&
-                      terrain_library.layout_count() == 40,
-                  "authored terrain library loads the forty connected hand-authored views");
+                      terrain_library.layout_count() == 44,
+                  "authored terrain library loads the forty-four connected hand-authored views");
             if (slab_room != nullptr && shelf_room != nullptr && tower_room != nullptr) {
                 check(slab_room->facades().size() == 4, "AoM-guided slab retains its four boundary facade strips");
                 check(shelf_room->facades().size() == 16, "AoM-guided shelf retains its boundary and step facades");
