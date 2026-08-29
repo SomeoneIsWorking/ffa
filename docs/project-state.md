@@ -175,7 +175,7 @@ seam is therefore evidence-backed library behavior, not playable combat yet.
 ### S015 — Inspect and hand-tune the authored voxel world in Godot
 
 Evidence: `project.godot` opens `godot/main.tscn`; `godot/world/authored_world_topology.gd` loads the
-map-wide support contours, room terrain sources, authored native spawn, and twelve room-local climb
+map-wide support contours, room terrain sources, authored native spawn, and twenty-one room-local climb
 records promoted into global map coordinates, while `godot/world/authored_world_navigation.gd`
 requires same-floor one-voxel transitions or an authored climb corridor and rejects arbitrary height
 snaps. `godot/world/voxel_world_preview.gd` feeds that owner to the live player floor query.
@@ -188,7 +188,7 @@ horizontal step rejection;
 `godot/world/terrain_document.gd` back to the existing `.terrain` files. The inspection overlay
 provides a bounded 10×8 cell/lattice view for the same source documents. Godot 4.6.2 headless
 project and editor loads complete without script parse errors. The topology self-test covers the
-forty-four-room map-$00 region, support seams, source projection, spawn parsing, positive voxel output,
+forty-eight-room map-$00 region, support seams, source projection, spawn parsing, positive voxel output,
 parsed climb records, elevation-aware movement, and the connected walkable-cell census.
 
 Gap: the editor preview itself intentionally does not load FFA ROM art, actors, or simulation; the
@@ -287,14 +287,20 @@ composes the corrected behavior delay, authored source-pixel selector inputs, sh
 target runtime state, direct actions, the `$20-$3f` and `$44-$5f` `call_03_5535 → call_01_7647` wrapper families from
 `godot/game/npc_object_jump.gd`, and the `$64-$7f` `objectJumpHandler` family from
 `godot/game/npc_object_jump_handler.gd` (including Rabite `$6c-$7b`); the direct dispatcher also
-completes the disassembly's `$00`, `$16-$1a`, `$40-$43`, `$60-$63`, and `$80+` no-op entries.
+completes the disassembly's sparse no-op ranges `$00`, `$16-$1a`, `$40-$43`, `$60-$63`,
+`$80-$8f`, `$a0-$af`, and `$c0-$c3`, while live `$90-$9f`, `$b0-$bf`, and `$c4-$df` action
+families remain explicit port boundaries.
+`godot/world/authored_event_triggers.gd` resolves authored room/cell positions on the shared
+1/16 lattice, and `godot/game/native_authored_event_runner.gd` sequences bounded authored waits
+and supported effects through the session without executing ROM script code. No authored event
+content is installed yet.
 The native session now emits and resolves the Rabite's action `$02` projectile request and applies
 the evidenced status mask after successful contact/projectile damage. `player_status.gd` advances
 the five known status lifetimes and returns the evidenced Poison/Fuji deltas; graphics/music
 reactions and room-script status calls remain missing. Item effects outside the Cure-family and
 status-clearing paths, pickup,
 other spell/item effects,
-progression thresholds, room triggers/script interpretation, prop interaction/vertical clearance, room streaming, save menu flow, and complete actor
+progression thresholds, authored trigger content and full room-script interpretation, prop interaction/vertical clearance, room streaming, save menu flow, and complete actor
 behavior remain missing, so this scene is the native product start but not yet the complete game.
 
 ### S011 — Import and query the complete corresponding AoM world geometry and collision

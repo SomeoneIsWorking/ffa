@@ -19,7 +19,14 @@ give/remove operations, money saturation/spending, and automatic flags 5/6. The 
 composes this owner through `apply_native_script_event`, and focused plus real-ROM session tests
 exercise the same production path.
 
-Remaining gaps: this owner deliberately does not emulate script cursors, room triggers, message
-windows, fades, room loads, NPC movement, or the meanings of individual story flags. A future
-authored event runner must own those concerns rather than expanding this effect object or the
-session entry point.
+The follow-on boundary is now split cleanly: `godot/game/native_authored_event_runner.gd` sequences
+authored effect/wait steps with a bounded fixed-step cursor, and
+`godot/world/authored_event_triggers.gd` resolves authored room/cell positions on the shared
+1/16 lattice with one-shot consumption. The session exposes the runner through
+`start_native_authored_event` and advances it before gameplay ticks; runner effects still delegate
+to this same production effect owner.
+
+Remaining gaps: this effect owner and the semantic runner deliberately do not emulate raw script
+cursors, message windows, fades, room loads, NPC movement, or the meanings of individual story
+flags. Positional trigger data and UI/transition event operations still need authored content and
+separate owners rather than expansion of this effect object or the session entry point.

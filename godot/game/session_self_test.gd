@@ -52,6 +52,19 @@ func _run_real_session() -> void:
 		(event_item.stored_id & Inventory.MULTI_USE_MASK) != 0 and
 		session._inventory.item_slots[1] == event_item.stored_id,
 		"production session applies native FFA flag conditions and table-indexed item effects")
+	var authored_event: Dictionary = session.start_native_authored_event("session_fixture", [
+		{"kind": "effect", "command": {"op": "set_flag", "index": 7}},
+		{"kind": "wait", "ticks": 1},
+	])
+	_check(authored_event.ok and session._event_runner.is_running(),
+		"production session starts an authored semantic event through its runner owner")
+	session._fixed_tick(0)
+	_check(session._event_runner.is_running() and session._progression.get_script_flag(7).set,
+		"production session advances an authored event without running ROM code")
+	session._fixed_tick(0)
+	session._fixed_tick(0)
+	_check(session.native_authored_event_state().state == "completed",
+		"production session completes an authored event after its bounded wait")
 	var tick_before_menu: int = session._player.tick_count
 	var position_before_menu: Vector3 = session._player.position
 	session._fixed_tick(InputFrame.MENU)

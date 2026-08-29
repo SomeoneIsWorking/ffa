@@ -4,7 +4,7 @@ Godot is the editor and shipping host for the native remake. Open the repository
 a Godot project, then open `godot/main.tscn`. The `VoxelWorldPreview` node is a `@tool` scene: it
 reads `data/diorama/terrain/*.terrain`, the map-wide contours in `00-map.terrain`, and the authored
 spawn in `native-start.txt`; it builds the connected authored surfaces using one shared voxel size
-of `1/16` world unit. The checked-in map currently contains a forty-four-room authored region
+of `1/16` world unit. The checked-in map currently contains a forty-eight-room authored region
 around map-$00's original twelve-room core; the room sources remain ordinary editable inputs, not
 generated terrain.
 

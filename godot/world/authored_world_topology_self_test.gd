@@ -44,18 +44,18 @@ func _test_room_cluster(topology) -> void:
 		Vector2i(5, 3), Vector2i(6, 3), Vector2i(7, 3), Vector2i(8, 3),
 		Vector2i(3, 4), Vector2i(4, 4), Vector2i(5, 4), Vector2i(6, 4), Vector2i(7, 4), Vector2i(8, 4), Vector2i(9, 4), Vector2i(10, 4),
 		Vector2i(3, 5), Vector2i(4, 5), Vector2i(5, 5), Vector2i(6, 5), Vector2i(7, 5), Vector2i(8, 5), Vector2i(9, 5), Vector2i(10, 5),
-		Vector2i(3, 6), Vector2i(4, 6), Vector2i(5, 6), Vector2i(6, 6), Vector2i(7, 6), Vector2i(8, 6), Vector2i(9, 6), Vector2i(10, 6), Vector2i(11, 6), Vector2i(12, 6),
+		Vector2i(3, 6), Vector2i(4, 6), Vector2i(5, 6), Vector2i(6, 6), Vector2i(7, 6), Vector2i(8, 6), Vector2i(9, 6), Vector2i(10, 6), Vector2i(11, 6), Vector2i(12, 6), Vector2i(13, 6),
 		Vector2i(5, 7), Vector2i(6, 7), Vector2i(7, 7), Vector2i(8, 7),
-		Vector2i(11, 7), Vector2i(12, 7), Vector2i(11, 8), Vector2i(12, 8), Vector2i(11, 9), Vector2i(12, 9),
+		Vector2i(11, 7), Vector2i(12, 7), Vector2i(13, 7), Vector2i(11, 8), Vector2i(12, 8), Vector2i(13, 8), Vector2i(11, 9), Vector2i(12, 9), Vector2i(13, 9),
 	]
-	_check(topology.room_keys() == expected, "room files and map supports form the forty-four-room authored cluster")
+	_check(topology.room_keys() == expected, "room files and map supports form the forty-eight-room authored cluster")
 	_check(topology.room_document(Vector2i(7, 5)) != null, "an editable room document remains available")
 	_check(topology.room_document(Vector2i(8, 5)) != null and
 		topology.room_document(Vector2i(6, 6)) != null and
 		topology.room_document(Vector2i(8, 6)) != null,
 		"every support-crossing room has an editable authored floor document")
-	_check(topology.room_floor_levels().size() == 3444,
-		"room floor levels retain the forty-four authored room views and intentional voids")
+	_check(topology.room_floor_levels().size() == 3764,
+		"room floor levels retain the forty-eight authored room views and intentional voids")
 	var components: Array[int] = topology.walkable_component_sizes()
 	_check(not components.is_empty() and components[0] * 100 >= topology.walkable_cells().size() * 98,
 		"the authored room extension joins at least 98 percent of walkable source cells")
@@ -115,7 +115,7 @@ func _test_continuity(topology) -> void:
 
 
 func _test_navigation_boundary(topology) -> void:
-	_check(topology.climbs().size() == 12, "all authored climb records are parsed into the topology")
+	_check(topology.climbs().size() == 21, "all authored climb records are parsed into the topology")
 	for climb in topology.climbs():
 		_check(VoxelScale.is_aligned(climb.guest_start.x) and VoxelScale.is_aligned(climb.guest_start.y) and
 			VoxelScale.is_aligned(climb.guest_end.x) and VoxelScale.is_aligned(climb.guest_end.y) and

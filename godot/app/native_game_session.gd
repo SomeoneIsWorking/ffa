@@ -25,6 +25,7 @@ const ItemEffects = preload("res://godot/game/item_effects.gd")
 const SpellEffects = preload("res://godot/game/spell_effects.gd")
 const Progression = preload("res://godot/game/progression_state.gd")
 const ScriptEvents = preload("res://godot/game/native_script_events.gd")
+const AuthoredEventRunner = preload("res://godot/game/native_authored_event_runner.gd")
 const SaveStore = preload("res://godot/game/native_save_store.gd")
 const NativeMenuState = preload("res://godot/game/native_menu.gd")
 const PhysicalInput = preload("res://godot/app/physical_input.gd")
@@ -63,6 +64,7 @@ var _player_mana: RefCounted
 var _player_status: RefCounted
 var _progression: RefCounted
 var _script_events: RefCounted
+var _event_runner: RefCounted
 var _player_stats: Dictionary = {}
 var _player_defense: int = 0
 var _main_game_state: int = 0
@@ -250,6 +252,7 @@ func _ready() -> void:
 		set_process(false)
 		return
 	_script_events = ScriptEvents.new(_progression, _inventory)
+	_event_runner = AuthoredEventRunner.new(_script_events)
 	_player_stats = {
 		"stamina": int(combat_setup.stat_stamina),
 		"power": int(combat_setup.stat_power),
@@ -318,6 +321,15 @@ func _fixed_tick(injected_held_buttons: int = -1) -> void:
 	var held: int = _physical_input.sample_keyboard() if injected_held_buttons < 0 else injected_held_buttons
 	var menu_result: Dictionary = _menu.handle_input(held)
 	if bool(menu_result.blocks_gameplay):
+		menu_overlay.present(_menu, _inventory, _item_definitions, _spell_definitions, _equipment_definitions)
+		return
+	if _event_runner != null and _event_runner.is_running():
+		var event_result: Dictionary = _event_runner.tick()
+		if not event_result.ok:
+			_rom_error = "native authored event failed: %s" % String(event_result.get("error", "unknown"))
+			status_label.text = _rom_error
+			set_process(false)
+			return
 		menu_overlay.present(_menu, _inventory, _item_definitions, _spell_definitions, _equipment_definitions)
 		return
 	if _player_damage_timer > 0:
@@ -777,6 +789,16 @@ func apply_native_script_event(command: Dictionary) -> Dictionary:
 	if _script_events == null:
 		return {"ok": false, "error": "native script effects are not initialized"}
 	return _script_events.execute(command)
+
+func start_native_authored_event(event_id: Variant, steps: Variant) -> Dictionary:
+	if _event_runner == null:
+		return {"ok": false, "error": "native authored events are not initialized"}
+	return _event_runner.start(event_id, steps)
+
+func native_authored_event_state() -> Dictionary:
+	if _event_runner == null:
+		return {"ok": false, "error": "native authored events are not initialized"}
+	return _event_runner.completion()
 
 func _restore_native_snapshot(snapshot_data: Dictionary) -> Dictionary:
 	if int(snapshot_data.get("version", -1)) != SaveStore.VERSION:

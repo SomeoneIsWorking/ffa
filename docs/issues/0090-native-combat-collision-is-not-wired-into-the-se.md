@@ -16,7 +16,12 @@ through `call_03_5535`, which load underlying `$00-$1f` and `$24-$3f` profiles f
 load underlying `$44-$5f` profiles and select the matching secondary arc table. Rabite `$6c-$7b`
 therefore uses the handler path. Both preserve signed Y/X movement, all four FFA direction
 transforms, blocked authored-floor queries, and terminal `$80` profile completion.
-Other NPC action families and full actor parity remain open. The native action owner also ports
+Other NPC action families and full actor parity remain open. The `$c4-$df` family has not been
+guessed into a profile-only movement port: its `$5499` preflight depends on collision flags,
+nearest 8x8 metatile coordinates, and `checkObjectTileCollisions` before `$a4-$bf` movement.
+The native actor currently exposes only an authored floor query, so the correct next seam is an
+evidence-backed object-collision adapter rather than silently skipping that preflight. The native
+action owner also ports
 action `$1b`'s zero-movement `processPhysicsForObject` call and behavior-delay write to `1`. The
 Rabite projectile request now resolves through `ffa_projectile_decoder.gd`, `npc_projectile.gd`, and
 `native_npc_projectile_roster.gd`; the native type-$00 `$62` cardinal path preserves the three FFA
