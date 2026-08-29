@@ -12,6 +12,7 @@ const DamageResolver = preload("res://godot/game/weapon_damage_resolver.gd")
 const CombatSetup = preload("res://godot/game/native_combat_setup.gd")
 const PlayerVitals = preload("res://godot/game/player_vitals.gd")
 const PlayerMana = preload("res://godot/game/player_mana.gd")
+const PlayerStatus = preload("res://godot/game/player_status.gd")
 const EnemyContactDamage = preload("res://godot/game/enemy_contact_damage.gd")
 const EnemyProjectileDamage = preload("res://godot/game/enemy_projectile_damage.gd")
 const NativeNpcRoster = preload("res://godot/app/native_npc_roster.gd")
@@ -56,6 +57,7 @@ var _inventory: RefCounted
 var _menu: RefCounted
 var _player_vitals: RefCounted
 var _player_mana: RefCounted
+var _player_status: RefCounted
 var _player_stats: Dictionary = {}
 var _player_defense: int = 0
 var _player_damage_timer: int = 0
@@ -224,6 +226,12 @@ func _ready() -> void:
 		int(combat_setup.player_max_mana))
 	if not _player_mana.validation_error.is_empty():
 		_rom_error = "native mana setup failed: %s" % _player_mana.validation_error
+		status_label.text = _rom_error
+		set_process(false)
+		return
+	_player_status = PlayerStatus.new()
+	if not _player_status.validation_error.is_empty():
+		_rom_error = "native status setup failed: %s" % _player_status.validation_error
 		status_label.text = _rom_error
 		set_process(false)
 		return
@@ -413,6 +421,10 @@ func _use_equipped_item() -> void:
 	if not mana_restored.ok:
 		_last_item_use = mana_restored
 		return
+	var status_cleared: Dictionary = _player_status.clear(int(effect.clear_status_mask))
+	if not status_cleared.ok:
+		_last_item_use = status_cleared
+		return
 	_last_item_use = {
 		"ok": true,
 		"item_id": item_id,
@@ -420,6 +432,7 @@ func _use_equipped_item() -> void:
 		"mana_restored": mana_restored.restored,
 		"remaining": consumed.remaining,
 		"removed": consumed.removed,
+		"status_cleared": status_cleared.removed,
 	}
 
 func _cast_equipped_spell() -> void:
@@ -432,29 +445,36 @@ func _cast_equipped_spell() -> void:
 	if definition.is_empty():
 		_last_spell_cast = {"ok": false, "error": "spell ID %d is not decoded" % spell_id}
 		return
-	if spell_id != SpellEffects.CURE_SPELL_ID:
+	if spell_id != SpellEffects.CURE_SPELL_ID and spell_id != SpellEffects.HEAL_SPELL_ID:
 		_last_spell_cast = {"ok": false, "error": "spell ID %d has no ported native effect" % spell_id}
 		return
 	var cost: int = int(definition.get("mana_cost", 0))
 	if not _player_mana.can_spend(cost):
 		_last_spell_cast = {"ok": false, "error": "not enough mana"}
 		return
-	var random_result: Dictionary = _random_state.next_byte()
-	if not random_result.ok:
-		_last_spell_cast = random_result
-		return
+	var random_byte := 0
+	if spell_id == SpellEffects.CURE_SPELL_ID:
+		var random_result: Dictionary = _random_state.next_byte()
+		if not random_result.ok:
+			_last_spell_cast = random_result
+			return
+		random_byte = int(random_result.value)
 	var effect: Dictionary = SpellEffects.resolve(spell_id, _spell_definitions,
-		int(_player_stats.will), _will_charge.charge, int(random_result.value))
+		int(_player_stats.will), _will_charge.charge, random_byte)
 	if not effect.ok:
 		_last_spell_cast = effect
 		return
 	if not _player_mana.spend(cost):
 		_last_spell_cast = {"ok": false, "error": "mana changed before spell cast"}
 		return
-	var charge_used: int = _will_charge.consume()
+	var charge_used: int = _will_charge.consume() if bool(effect.consume_will) else 0
 	var restored: Dictionary = _player_vitals.restore_health(int(effect.restore_hp))
 	if not restored.ok:
 		_last_spell_cast = restored
+		return
+	var status_cleared: Dictionary = _player_status.clear(int(effect.clear_status_mask))
+	if not status_cleared.ok:
+		_last_spell_cast = status_cleared
 		return
 	_last_spell_cast = {
 		"ok": true,
@@ -463,7 +483,8 @@ func _cast_equipped_spell() -> void:
 		"mana_remaining": _player_mana.current_mana,
 		"will_used": charge_used,
 		"restored": restored.restored,
-		"random_byte": random_result.value,
+		"random_byte": random_byte if spell_id == SpellEffects.CURE_SPELL_ID else -1,
+		"status_cleared": status_cleared.removed,
 	}
 
 func _sync_target_state() -> void:
@@ -599,6 +620,8 @@ func _update_presentation() -> void:
 			combat_status += "\nItem $%02X restored %d HP/%d MP (%d left)" % [
 				int(_last_item_use.item_id), int(_last_item_use.restored),
 				int(_last_item_use.mana_restored), int(_last_item_use.remaining)]
+			if int(_last_item_use.get("status_cleared", 0)) != 0:
+				combat_status += "\nCleared status $%02X" % int(_last_item_use.status_cleared)
 		else:
 			combat_status += "\nItem unavailable: %s" % String(_last_item_use.get("error", "unknown"))
 	if not _last_spell_cast.is_empty():
@@ -606,6 +629,8 @@ func _update_presentation() -> void:
 			combat_status += "\nSpell $%02X restored %d HP (%d MP left)" % [
 				int(_last_spell_cast.spell_id), int(_last_spell_cast.restored),
 				int(_last_spell_cast.mana_remaining)]
+			if int(_last_spell_cast.get("status_cleared", 0)) != 0:
+				combat_status += "\nCleared status $%02X" % int(_last_spell_cast.status_cleared)
 		else:
 			combat_status += "\nSpell unavailable: %s" % String(_last_spell_cast.get("error", "unknown"))
 	if _npc_actor != null and _npc_actor.blocked_on_opaque_action:

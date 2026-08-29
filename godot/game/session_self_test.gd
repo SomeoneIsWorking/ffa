@@ -4,6 +4,7 @@ const InputFrame = preload("res://godot/game/input_frame.gd")
 const EnemyContactDamage = preload("res://godot/game/enemy_contact_damage.gd")
 const Dispatcher = preload("res://godot/game/npc_action_dispatcher.gd")
 const VoxelScale = preload("res://godot/game/voxel_scale.gd")
+const PlayerStatus = preload("res://godot/game/player_status.gd")
 
 var _failures: Array[String] = []
 var _checks: int = 0
@@ -130,6 +131,45 @@ func _run_real_session() -> void:
 		spell_session._player_vitals.current_hp > 1,
 		"production spell input spends decoded mana/Will and restores native HP")
 	spell_session.queue_free()
+	var status_session: Node = load("res://godot/game.tscn").instantiate()
+	root.add_child(status_session)
+	await process_frame
+	status_session._npc_actor.blocked_on_opaque_action = true
+	_check(status_session._inventory.give_item(14).added and status_session._inventory.equip_item(14),
+		"production session equips the decoded Pure status item")
+	_check(status_session._player_status.apply(PlayerStatus.CLEARABLE_MASK | PlayerStatus.FUJI_ASK),
+		"production status fixture installs all clearable flags and Fuji's ask")
+	status_session._fixed_tick(InputFrame.ITEM)
+	_check(status_session._last_item_use.ok and
+		status_session._last_item_use.item_id == 14 and
+		status_session._last_item_use.status_cleared == PlayerStatus.POISON and
+		status_session._player_status.flags == (PlayerStatus.DARK | PlayerStatus.STONE |
+			PlayerStatus.MOOGLE | PlayerStatus.FUJI_ASK),
+		"production status-item input clears only the decoded Pure poison bit")
+	_check(status_session._inventory.give_magic(2).added and status_session._inventory.equip_magic(2),
+		"production session equips the decoded Heal spell")
+	_check(status_session._player_status.apply(PlayerStatus.CLEARABLE_MASK),
+		"production Heal fixture reinstalls the clearable status flags")
+	var heal_mana_before: int = status_session._player_mana.current_mana
+	var heal_random_state0: int = status_session._random_state.state0
+	var heal_random_state1: int = status_session._random_state.state1
+	status_session._fixed_tick(InputFrame.SPELL)
+	_check(status_session._last_spell_cast.ok and status_session._last_spell_cast.spell_id == 2,
+		"production Heal input dispatches the decoded spell")
+	_check(status_session._last_spell_cast.mana_cost > 0 and
+		status_session._player_mana.current_mana == heal_mana_before -
+			int(status_session._last_spell_cast.mana_cost),
+		"production Heal input spends its decoded mana cost")
+	_check(status_session._last_spell_cast.will_used == 0,
+		"production Heal input preserves the Will charge")
+	_check(status_session._last_spell_cast.status_cleared == PlayerStatus.CLEARABLE_MASK,
+		"production Heal input reports the decoded clear mask")
+	_check(status_session._player_status.flags == PlayerStatus.FUJI_ASK,
+		"production Heal input clears native flags while preserving Fuji's ask")
+	_check(status_session._random_state.state0 == heal_random_state0 and
+		status_session._random_state.state1 == heal_random_state1,
+		"production Heal input does not advance native RNG")
+	status_session.queue_free()
 	var projectile_session: Node = load("res://godot/game.tscn").instantiate()
 	root.add_child(projectile_session)
 	await process_frame

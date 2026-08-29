@@ -242,12 +242,14 @@ non-compacting removal, selected weapon/spell/item state, and the configured Bro
 ports the decoded Cure-family HP/MP field mapping, and the adapted C-key session path consumes a
 multi-use Cure item and applies its HP result through `player_vitals.gd`; `player_mana.gd` owns
 the corresponding bounded MP state. `godot/game/spell_effects.gd` ports Cure spell `$01`'s
-decoded mana cost, random/Wisdom/Will HP formula, and Will consumption through the same native
-owners. `godot/game/native_menu.gd` owns the adapted M/Z/X item,
+decoded mana cost, random/Wisdom/Will HP formula, and Will consumption, plus Heal spell `$02`'s
+decoded mana cost and clearable-status operation, through the same native owners. `godot/game/player_status.gd`
+owns the persistent poison/dark/stone/moogle/Fuji bit field; status-item masks are decoded from the
+FFA records and applied through that owner. `godot/game/native_menu.gd` owns the adapted M/Z/X item,
 magic, and equipment selection pages; opening it pauses native simulation and the overlay only
 presents that state. The real-ROM session self-test verifies all three table
-counts, the copied Cure record, the equipped Broad Sword, one production item use, and one
-production Cure spell cast after the source bytes are released.
+counts, the copied Cure record, the equipped Broad Sword, production Cure/status-item/Heal input,
+and the status/RNG boundaries after the source bytes are released.
 The asset, NPC, target, game, editor, editor-load, and explicit game-scene checks pass with the real
 validated ROM from the existing disassembly checkout and with the ROM-missing refusal path. The
 Godot project checker runs the topology and damage arithmetic self-tests in addition to the existing
@@ -276,8 +278,10 @@ target runtime state, direct actions, the `$20-$3f` and `$44-$5f` `call_03_5535 
 `godot/game/npc_object_jump_handler.gd` (including Rabite `$6c-$7b`); the direct dispatcher also
 completes the disassembly's `$00`, `$16-$1a`, `$40-$43`, `$60-$63`, and `$80+` no-op entries.
 The native session now emits and resolves the Rabite's action `$02` projectile request, but other
-projectile classes and status-effect delivery remain missing. Item effects outside the Cure-family
-HP/MP path, pickup, other spell/item effects,
+projectile classes and status-effect delivery/expiration remain missing. `player_status.gd` only
+owns the documented persistent clearable flags; it does not yet implement status infliction, timers,
+or graphics/music reactions. Item effects outside the Cure-family and status-clearing paths, pickup,
+other spell/item effects,
 progression, prop interaction/vertical clearance, room streaming, saves, full menu flow, and complete actor
 behavior remain missing, so this scene is the native product start but not yet the complete game.
 

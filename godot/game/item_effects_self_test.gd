@@ -9,7 +9,8 @@ func _init() -> void:
 	var definitions := {
 		9: {"element_mask": 0x10, "bonus_mask": 0},
 		11: {"element_mask": 0, "bonus_mask": 8},
-		14: {"element_mask": 0, "bonus_mask": 0},
+		14: {"element_mask": 0x0F, "bonus_mask": 0},
+		20: {"element_mask": 0, "bonus_mask": 0},
 	}
 	var cure: Dictionary = Effects.resolve_consumable(9, definitions)
 	_check(cure.ok and cure.restore_hp == 16 and cure.restore_mana == 0,
@@ -17,7 +18,10 @@ func _init() -> void:
 	var ether: Dictionary = Effects.resolve_consumable(11, definitions)
 	_check(ether.ok and ether.restore_hp == 0 and ether.restore_mana == 8,
 		"Cure-family Ether variant uses the decoded mana field")
-	var unsupported: Dictionary = Effects.resolve_consumable(14, definitions)
+	var heal_status: Dictionary = Effects.resolve_consumable(14, definitions)
+	_check(heal_status.ok and heal_status.clear_status_mask == 0x0F,
+		"status-healing item uses the decoded clear mask")
+	var unsupported: Dictionary = Effects.resolve_consumable(20, definitions)
 	_check(not unsupported.ok and "no ported" in unsupported.error,
 		"unported item effects fail explicitly rather than consuming silently")
 	var missing: Dictionary = Effects.resolve_consumable(9, {})

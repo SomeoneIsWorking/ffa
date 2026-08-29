@@ -17,4 +17,5 @@ Resolution: item definitions now retain FFA's unified IDs; `item_effects.gd` por
 Cure-family HP/MP field mapping, `player_mana.gd` owns bounded MP recovery, and the native session
 uses the C key as an adapted quick-item action. The explicit fixture seeds unified item `$09`, so a
 real session input consumes one multi-use charge and restores HP through the production vitals
-owner. Unsupported status, damage, spell, and menu effects remain explicit gaps.
+owner. Status-clearing items are now a separate resolved boundary; status infliction/timers, damage,
+other spell/menu effects, and persistence remain explicit gaps.

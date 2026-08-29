@@ -1,6 +1,7 @@
 extends SceneTree
 
 const Effects = preload("res://godot/game/spell_effects.gd")
+const PlayerStatus = preload("res://godot/game/player_status.gd")
 
 var _checks := 0
 var _failures := 0
@@ -9,6 +10,7 @@ func _init() -> void:
 	var definitions := {
 		1: {"element_mask": 0x10, "mana_cost": 2},
 		2: {"element_mask": 0x80, "mana_cost": 1},
+		3: {"element_mask": 0x01, "mana_cost": 1},
 	}
 	var cure: Dictionary = Effects.resolve(1, definitions, 2, 0, 0x2F)
 	_check(cure.ok and cure.restore_hp == 19 and cure.mana_cost == 2 and cure.will_factor == 1,
@@ -16,7 +18,10 @@ func _init() -> void:
 	var charged: Dictionary = Effects.resolve(1, definitions, 2, 0x40, 0x2F)
 	_check(charged.ok and charged.will_factor == 2 and charged.restore_hp == 23,
 		"Cure uses the full-charge native factor")
-	var unsupported: Dictionary = Effects.resolve(2, definitions, 2, 0, 0)
+	var heal: Dictionary = Effects.resolve(2, definitions, 2, 0, 0)
+	_check(heal.ok and heal.mana_cost == 1 and heal.clear_status_mask == PlayerStatus.CLEARABLE_MASK and
+		not heal.consume_will, "Heal ports the FFA all-status clear without consuming Will")
+	var unsupported: Dictionary = Effects.resolve(3, definitions, 2, 0, 0)
 	_check(not unsupported.ok and "no ported" in unsupported.error,
 		"unported spells fail explicitly")
 	var missing: Dictionary = Effects.resolve(1, {}, 2, 0, 0)

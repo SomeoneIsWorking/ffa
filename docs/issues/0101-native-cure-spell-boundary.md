@@ -14,7 +14,8 @@ different effect path from Cure-family items: it spends its decoded mana cost, u
 byte with the spell field as divisor, adds the remainder to a Wisdom-scaled quotient, and applies
 a Will-derived factor before clearing Will.
 
-Resolution: `godot/game/spell_effects.gd` ports the evidenced Cure spell `$01` calculation, while
-the session's adapted V key owns random-state advancement, mana spending, Will consumption, and
-HP application through the existing native owners. Other spells and status/damage effects remain
-explicit gaps.
+Resolution: `godot/game/spell_effects.gd` ports the evidenced Cure spell `$01` calculation and
+Heal spell `$02` status-clearing result, while the session's adapted V key owns the conditional
+random-state advancement, mana spending, Will consumption, HP application, and status mutation
+through the existing native owners. Other spells, status infliction/timing, and damage effects
+remain explicit gaps.

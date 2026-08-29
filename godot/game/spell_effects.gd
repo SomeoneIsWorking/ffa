@@ -8,16 +8,27 @@ extends RefCounted
 ## Will mutation; this owner resolves the bounded result without ROM access.
 
 const CURE_SPELL_ID: int = 1
+const HEAL_SPELL_ID: int = 2
+const PlayerStatus = preload("res://godot/game/player_status.gd")
 
 static func resolve(spell_id: int, spell_definitions: Dictionary, wisdom: int,
 		will_charge: int, random_byte: int) -> Dictionary:
 	if not spell_definitions.has(spell_id):
 		return _failure("spell ID %d is not decoded" % spell_id)
+	var definition: Dictionary = spell_definitions[spell_id]
+	if spell_id == HEAL_SPELL_ID:
+		return {
+			"ok": true,
+			"spell_id": spell_id,
+			"mana_cost": int(definition.get("mana_cost", 0)),
+			"restore_hp": 0,
+			"clear_status_mask": PlayerStatus.CLEARABLE_MASK,
+			"consume_will": false,
+		}
 	if spell_id != CURE_SPELL_ID:
 		return _failure("spell ID %d has no ported native effect" % spell_id)
 	if not _is_u8(wisdom) or not _is_u8(will_charge) or will_charge > 0x40 or not _is_u8(random_byte):
 		return _failure("Cure spell inputs are outside their native byte ranges")
-	var definition: Dictionary = spell_definitions[spell_id]
 	var divisor := int(definition.get("element_mask", 0))
 	if divisor <= 0:
 		return _failure("Cure spell has no positive decoded divisor")
@@ -34,6 +45,8 @@ static func resolve(spell_id: int, spell_definitions: Dictionary, wisdom: int,
 		"mana_cost": int(definition.get("mana_cost", 0)),
 		"restore_hp": quotient * wisdom * will_factor + remainder,
 		"will_factor": will_factor,
+		"clear_status_mask": 0,
+		"consume_will": true,
 	}
 
 static func _is_u8(value: int) -> bool:
