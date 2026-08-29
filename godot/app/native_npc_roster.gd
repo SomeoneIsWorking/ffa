@@ -125,7 +125,8 @@ static func create(entries: Array[Dictionary], definitions: Dictionary, stats_by
 			return _failure("native actor $%02x target state failed: %s" %
 				[int(entry.object_id), target.error])
 		var actor_result := NativeNpcActor.create(target.state, position, int(entry.direction),
-			floor_query, random_state, int(stats.projectile_type), definition.behavior_bytes, behavior_table)
+			floor_query, random_state, int(stats.projectile_type), definition.behavior_bytes, behavior_table,
+			int(spawned.collision_flags))
 		if not actor_result.ok:
 			return _failure("native actor $%02x failed: %s" % [int(entry.object_id), actor_result.error])
 		var marker: Sprite3D = primary_marker if slot == 0 else NpcBillboard.new()

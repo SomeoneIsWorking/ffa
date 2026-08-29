@@ -6,6 +6,7 @@ const NpcBehavior = preload("res://godot/game/npc_behavior.gd")
 const NpcActionDispatcher = preload("res://godot/game/npc_action_dispatcher.gd")
 const NpcObjectJump = preload("res://godot/game/npc_object_jump.gd")
 const NpcObjectJumpHandler = preload("res://godot/game/npc_object_jump_handler.gd")
+const NpcCollisionAdapter = preload("res://godot/game/npc_collision_adapter.gd")
 
 const DIRECTION_EAST: int = NpcActionDispatcher.DIRECTION_EAST
 const DIRECTION_WEST: int = NpcActionDispatcher.DIRECTION_WEST
@@ -33,10 +34,12 @@ var _npc_source: Vector2i = Vector2i.ZERO
 var _player_source: Vector2i = Vector2i.ZERO
 var _behavior_bytes := PackedByteArray()
 var _behavior_table: Dictionary = {}
+var _collision_flags: int = 0
 
 static func create(target: RefCounted, start_position: Vector3, start_direction: int,
 		floor_query: Callable, random_state: RefCounted, start_projectile_type: int = -1,
-		start_behavior_bytes: PackedByteArray = PackedByteArray(), start_behavior_table: Dictionary = {}) -> Dictionary:
+		start_behavior_bytes: PackedByteArray = PackedByteArray(), start_behavior_table: Dictionary = {},
+		start_collision_flags: int = 0) -> Dictionary:
 	if target == null or not target.has_method("tick_behavior_timer") or \
 		not target.has_method("queue_damage") or not target.has_method("apply_pending_damage"):
 		return _failure("native NPC actor requires a valid target state")
@@ -49,6 +52,8 @@ static func create(target: RefCounted, start_position: Vector3, start_direction:
 		return _failure("native NPC actor requires the native FFA random owner")
 	if not start_position.is_finite():
 		return _failure("native NPC actor position must be finite")
+	if start_collision_flags < 0 or start_collision_flags > 0xFF:
+		return _failure("native NPC actor collision flags must be an unsigned byte")
 	var actor := new()
 	actor.target_state = target
 	actor.position = start_position
@@ -56,6 +61,7 @@ static func create(target: RefCounted, start_position: Vector3, start_direction:
 	actor._floor_query = floor_query
 	actor._random_state = random_state
 	actor.projectile_type = start_projectile_type
+	actor._collision_flags = start_collision_flags
 	if not start_behavior_bytes.is_empty():
 		if start_behavior_bytes.size() != 4 or start_behavior_table.is_empty():
 			return _failure("native NPC actor requires four selector bytes and a decoded behavior table")
@@ -125,7 +131,17 @@ func tick(npc_source: Vector2i, player_source: Vector2i, player_hp: int,
 
 func _dispatch_current_action() -> Dictionary:
 	var action_result: Dictionary
-	if NpcObjectJumpHandler.is_handler_action(current_action):
+	if NpcCollisionAdapter.is_alternate_action(current_action):
+		var preflight := NpcCollisionAdapter.preflight(current_action, _collision_flags, position, direction,
+			_floor_query)
+		last_result["collision_preflight"] = preflight
+		var boundary_error := "alternate NPC movement remains outside the ported action boundary after $5499 preflight"
+		last_result["action"] = {"ok": false, "error": boundary_error}
+		blocked_on_opaque_action = true
+		last_result["phase"] = "opaque_action_boundary"
+		last_result["opaque_action"] = current_action
+		return last_result
+	elif NpcObjectJumpHandler.is_handler_action(current_action):
 		action_result = NpcObjectJumpHandler.dispatch(current_action, action_phase, direction, position,
 			_floor_query)
 	elif NpcObjectJump.is_object_jump_action(current_action):

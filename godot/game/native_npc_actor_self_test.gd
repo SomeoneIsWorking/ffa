@@ -13,6 +13,7 @@ var _failures := 0
 func _init() -> void:
 	_test_direct_action_actor()
 	_test_object_jump_actor()
+	_test_alternate_action_preflight_boundary()
 	_test_unported_action_boundary()
 	print("%d check(s) run, %d failed" % [_checks, _failures])
 	quit(1 if _failures != 0 else 0)
@@ -116,6 +117,22 @@ func _test_unported_action_boundary() -> void:
 		Callable(self, "_floor_query"))
 	_check(not live_high.ok and "unported" in live_high.error,
 		"native dispatcher does not collapse live FFA high actions into no-ops")
+
+func _test_alternate_action_preflight_boundary() -> void:
+	var target := _target(1, 6, 50)
+	var random := RandomState.new(PackedByteArray([0]), 0, 0)
+	var actor_result := Actor.create(target, Vector3(4.0, 3.0, 4.0), Dispatcher.DIRECTION_EAST,
+		Callable(self, "_floor_query"), random, -1, PackedByteArray(), {}, 0x01)
+	_check(actor_result.ok, "alternate-action fixture accepts the decoded collision byte")
+	if not actor_result.ok:
+		return
+	var actor: RefCounted = actor_result.actor
+	actor.current_behavior = 1
+	actor.current_action = 0xC4
+	var tick_result: Dictionary = actor.tick(Vector2i(40, 40), Vector2i(45, 40), 50)
+	_check(tick_result.ok and tick_result.phase == "opaque_action_boundary" and
+		tick_result.collision_preflight.allowed and tick_result.collision_preflight.probe_8px == Vector2i(9, 6),
+		"native actor executes and records $5499 preflight before stopping at unresolved movement")
 
 func _target(delay: int, speed: int, hp: int) -> RefCounted:
 	var stats := PackedByteArray()

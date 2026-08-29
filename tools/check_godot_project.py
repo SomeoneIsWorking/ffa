@@ -90,6 +90,7 @@ def main() -> int:
         "res://godot/game/progression_state_self_test.gd",
         "res://godot/game/native_script_events_self_test.gd",
         "res://godot/game/native_authored_event_runner_self_test.gd",
+        "res://godot/game/npc_collision_adapter_self_test.gd",
         "res://godot/game/session_self_test.gd",
         "res://godot/game/target_state_self_test.gd",
         "res://godot/game/weapon_damage_resolver_self_test.gd",
