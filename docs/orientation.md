@@ -46,7 +46,7 @@ The current authored-world denominator is deliberately small and explicit:
 | FFA room decode | 1,100 / 1,100 rooms |
 | Playable-room native authored views | 23 / 1,068 rooms |
 | Native terrain views | 40 map-space views |
-| Godot authored floor cells | 3,044 cells |
+| Godot authored floor cells | 3,124 cells |
 | Godot authored voxel prop placements | 8 placements |
 | Explicit terrain overlay cells | 178 cells |
 | Authored climb records | 12 records |
@@ -80,7 +80,8 @@ normal-standing sword timeline; `godot/game/inventory.gd` owns native slot/equip
 `godot/game/player_status.gd` owns the persistent status-bit field, successful-hit second-roll
 infliction, five 480-tick lifetimes, periodic Poison/Fuji deltas, and clear operation. The session
 applies those results after contact/projectile damage through the native vitals owner.
-`godot/game/progression_state.gd` owns generic level/experience/money/script-flag state and
+`godot/game/progression_state.gd` owns generic level/experience/money/script-flag state,
+`godot/game/native_script_events.gd` owns the bounded FFA flag/reward effect boundary, and
 `godot/game/native_save_store.gd` owns the versioned native save envelope; the session composes
 their snapshot without treating FFA SRAM as a runtime dependency.
 The C++/SDL path remains an explicit migration

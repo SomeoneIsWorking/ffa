@@ -15,6 +15,11 @@ func _init() -> void:
 	var gained: Dictionary = progression.add_experience(50)
 	_check(gained.ok and gained.gained == 9 and progression.experience == Progression.MAX_EXPERIENCE,
 		"experience saturates at FFA's evidenced 999999 maximum")
+	var money_gain: Dictionary = progression.add_money(0xFFFF)
+	_check(money_gain.ok and money_gain.gained == 0xFFFF - 120 and progression.money == 0xFFFF,
+		"money gain saturates at the FFA 16-bit maximum")
+	_check(progression.take_money(120).ok and progression.money == 0xFF87 and
+		not progression.take_money(0xFFFF).ok, "money spending refuses an unaffordable amount")
 	var snapshot: Dictionary = progression.snapshot()
 	var encoded: Dictionary = SaveStore.encode({"progression": snapshot, "location": {"map": 0}})
 	_check(encoded.ok and encoded.bytes.size() > 0, "native save encodes a non-empty versioned envelope")

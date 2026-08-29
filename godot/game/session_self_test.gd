@@ -5,6 +5,7 @@ const EnemyContactDamage = preload("res://godot/game/enemy_contact_damage.gd")
 const Dispatcher = preload("res://godot/game/npc_action_dispatcher.gd")
 const VoxelScale = preload("res://godot/game/voxel_scale.gd")
 const PlayerStatus = preload("res://godot/game/player_status.gd")
+const Inventory = preload("res://godot/game/inventory.gd")
 const SaveStore = preload("res://godot/game/native_save_store.gd")
 
 var _failures: Array[String] = []
@@ -38,9 +39,19 @@ func _run_real_session() -> void:
 		session._inventory.equipped_weapon_id == 1 and
 		session._inventory.magic_slots[0] == 1 and
 		session._inventory.equipped_magic_id == 1 and
-		session._inventory.item_slots[0] == 0x89 and
-		session._inventory.equipped_item_id == 0x89,
+		 session._inventory.item_slots[0] == 0x89 and
+		 session._inventory.equipped_item_id == 0x89,
 		"session installs decoded FFA inventory tables and equips the configured weapon/item state")
+	var event_flag: Dictionary = session.apply_native_script_event({"op": "set_flag", "index": 5})
+	var event_condition: Dictionary = session.apply_native_script_event(
+		{"op": "if_flags", "conditions": [0x85]})
+	var event_item: Dictionary = session.apply_native_script_event(
+		{"op": "give_item", "table_index": 0})
+	_check(event_flag.ok and event_condition.ok and event_condition.matched and event_item.ok and
+		event_item.added and (event_item.stored_id & 0x7F) == 9 and
+		(event_item.stored_id & Inventory.MULTI_USE_MASK) != 0 and
+		session._inventory.item_slots[1] == event_item.stored_id,
+		"production session applies native FFA flag conditions and table-indexed item effects")
 	var tick_before_menu: int = session._player.tick_count
 	var position_before_menu: Vector3 = session._player.position
 	session._fixed_tick(InputFrame.MENU)

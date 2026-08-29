@@ -24,6 +24,7 @@ const Inventory = preload("res://godot/game/inventory.gd")
 const ItemEffects = preload("res://godot/game/item_effects.gd")
 const SpellEffects = preload("res://godot/game/spell_effects.gd")
 const Progression = preload("res://godot/game/progression_state.gd")
+const ScriptEvents = preload("res://godot/game/native_script_events.gd")
 const SaveStore = preload("res://godot/game/native_save_store.gd")
 const NativeMenuState = preload("res://godot/game/native_menu.gd")
 const PhysicalInput = preload("res://godot/app/physical_input.gd")
@@ -61,6 +62,7 @@ var _player_vitals: RefCounted
 var _player_mana: RefCounted
 var _player_status: RefCounted
 var _progression: RefCounted
+var _script_events: RefCounted
 var _player_stats: Dictionary = {}
 var _player_defense: int = 0
 var _main_game_state: int = 0
@@ -247,6 +249,7 @@ func _ready() -> void:
 		status_label.text = _rom_error
 		set_process(false)
 		return
+	_script_events = ScriptEvents.new(_progression, _inventory)
 	_player_stats = {
 		"stamina": int(combat_setup.stat_stamina),
 		"power": int(combat_setup.stat_power),
@@ -755,7 +758,8 @@ func native_snapshot() -> Dictionary:
 		"mana": {"current_mana": _player_mana.current_mana, "max_mana": _player_mana.max_mana},
 		"status": _player_status.snapshot(), "inventory": _inventory.snapshot(),
 		"random": {"state0": _random_state.state0, "state1": _random_state.state1},
-		"player_defense": _player_defense}
+		"player_stats": _player_stats.duplicate(), "player_defense": _player_defense,
+		"main_game_state": _main_game_state}
 
 func save_native_slot(slot: int = 1) -> Dictionary:
 	var snapshot := native_snapshot()
@@ -769,10 +773,16 @@ func load_native_slot(slot: int = 1) -> Dictionary:
 		return loaded
 	return _restore_native_snapshot(loaded.payload)
 
+func apply_native_script_event(command: Dictionary) -> Dictionary:
+	if _script_events == null:
+		return {"ok": false, "error": "native script effects are not initialized"}
+	return _script_events.execute(command)
+
 func _restore_native_snapshot(snapshot_data: Dictionary) -> Dictionary:
 	if int(snapshot_data.get("version", -1)) != SaveStore.VERSION:
 		return {"ok": false, "error": "native snapshot version is unsupported"}
-	for key in ["progression", "player", "vitals", "mana", "status", "inventory", "random"]:
+	for key in ["progression", "player", "vitals", "mana", "status", "inventory", "random",
+			"player_stats", "player_defense", "main_game_state"]:
 		if not snapshot_data.has(key):
 			return {"ok": false, "error": "native snapshot is missing '%s'" % key}
 	var player_data: Dictionary = snapshot_data.player
@@ -805,10 +815,19 @@ func _restore_native_snapshot(snapshot_data: Dictionary) -> Dictionary:
 	var random_data: Dictionary = snapshot_data.random
 	if not _is_u8(int(random_data.get("state0", -1))) or not _is_u8(int(random_data.get("state1", -1))):
 		return {"ok": false, "error": "native snapshot random state is invalid"}
+	var stats_data: Dictionary = snapshot_data.player_stats
+	for key in ["stamina", "power", "will"]:
+		if not stats_data.has(key) or not _is_u8(int(stats_data[key])):
+			return {"ok": false, "error": "native snapshot player stats are invalid"}
+	if not _is_u8(int(snapshot_data.player_defense)) or not _is_u8(int(snapshot_data.main_game_state)):
+		return {"ok": false, "error": "native snapshot combat state is invalid"}
 	_player.position = position
 	_player.facing = facing
 	_random_state.state0 = int(random_data.state0)
 	_random_state.state1 = int(random_data.state1)
+	_player_stats = stats_data.duplicate()
+	_player_defense = int(snapshot_data.player_defense)
+	_main_game_state = int(snapshot_data.main_game_state)
 	_player_damage_timer = 0
 	_will_charge.charge = 1
 	_will_charge.subpoint = 0

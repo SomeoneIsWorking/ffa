@@ -52,6 +52,22 @@ func set_money(value: int) -> bool:
 	money = value
 	return true
 
+func add_money(amount: int) -> Dictionary:
+	if not _is_u16(amount):
+		return _failure("money gain must be an unsigned 16-bit value")
+	var previous := money
+	money = mini(money + amount, 0xFFFF)
+	return {"ok": true, "gained": money - previous, "money": money,
+		"saturated": money == 0xFFFF}
+
+func take_money(amount: int) -> Dictionary:
+	if not _is_u16(amount):
+		return _failure("money cost must be an unsigned 16-bit value")
+	if amount > money:
+		return {"ok": false, "error": "not enough money", "money": money}
+	money -= amount
+	return {"ok": true, "spent": amount, "money": money}
+
 func get_script_flag(index: int) -> Dictionary:
 	if not _is_flag_index(index):
 		return _failure("script flag index must be in the range 0..127")

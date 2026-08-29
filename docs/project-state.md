@@ -257,6 +257,8 @@ presents that state. The real-ROM session self-test verifies all three table
 counts, the copied Cure record, the equipped Broad Sword, production Cure/status-item/Heal input,
 and the status/RNG boundaries after the source bytes are released.
 `godot/game/progression_state.gd` owns level, capped experience, money, and 128 script flags;
+`godot/game/native_script_events.gd` ports the bounded FFA IfFlags/set/clear and indexed
+money/item/magic/equipment effects, including automatic cannot-carry and insufficient-money flags;
 `godot/game/native_save_store.gd` provides a versioned checked native envelope, and the session
 round-trip test covers the composed inventory/player/progression snapshot plus out-of-world refusal.
 The asset, NPC, target, game, editor, editor-load, and explicit game-scene checks pass with the real
@@ -289,10 +291,10 @@ completes the disassembly's `$00`, `$16-$1a`, `$40-$43`, `$60-$63`, and `$80+` n
 The native session now emits and resolves the Rabite's action `$02` projectile request and applies
 the evidenced status mask after successful contact/projectile damage. `player_status.gd` advances
 the five known status lifetimes and returns the evidenced Poison/Fuji deltas; graphics/music
-reactions and script-driven status calls remain missing. Item effects outside the Cure-family and
+reactions and room-script status calls remain missing. Item effects outside the Cure-family and
 status-clearing paths, pickup,
 other spell/item effects,
-progression thresholds, prop interaction/vertical clearance, room streaming, save menu flow, and complete actor
+progression thresholds, room triggers/script interpretation, prop interaction/vertical clearance, room streaming, save menu flow, and complete actor
 behavior remain missing, so this scene is the native product start but not yet the complete game.
 
 ### S011 — Import and query the complete corresponding AoM world geometry and collision
