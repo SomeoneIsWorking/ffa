@@ -268,6 +268,18 @@ validated ROM from the existing disassembly checkout and with the ROM-missing re
 Godot project checker runs the topology and damage arithmetic self-tests in addition to the existing
 asset/session checks.
 
+`tools/check_npc_action_oracle.py` builds a current standalone guest fixture, first proves the
+disassembly byte-identical, and invokes the real `npcRunBehavior` through transactional SameBoy
+checkpoints. It compares that trace with the shipping Godot actor for every public `$90-$9f`,
+`$b0-$bf`, and `$c4-$df` action, all four FFA directions, and forced allowed/blocked collision
+verdicts: 480/480 cases and 36,992/36,992 behavior ticks are exact (240/240 per verdict and 120/120
+per direction). Compared state includes action/phase, behavior delay, movement speed, pending pose,
+runtime `+6`, cadence counter, direction, collision byte, source coordinates, coordinate-toggle
+state, and collision-call multiplicity. A one-field phase mutation is rejected at the first changed
+tick. The run found and fixed discarded cadenced/melee positions, zero-delay recursion that repeated
+only the counter half instead of the whole `$52f8` routine, and the missing outer terminal delay-1
+write.
+
 Gap: initialization currently decodes actor textures, the sword/NPC definitions, the shared behavior
 table, and the required stat rows directly from the validated ROM, then releases the source bytes;
 a durable generated asset cache/provisioning command is not yet present. Three hand-authored Rabites,
@@ -314,10 +326,13 @@ cadenced family and 17 for the melee family. The complete Godot test exhausts ev
 the aliased profiles and both timing tables. The default Jellyfish placement reaches behavior row
 `$12` and action `$90`, while Swampman reaches row `$16` and action `$b0`; the real-ROM session test
 advances both allowed phase-zero paths and verifies authored-room collision projection plus temporary
-collision-low-nibble clearing. Neither family has a live action-by-action oracle comparison. The
-authored world also has no ROM metatile-attribute table,
-so `$5499` remains an explicit occupancy projection; source runtime `+6` high direction bits and
-object-to-object collision effects remain unverified rather than claimed equivalent.
+collision-low-nibble clearing. The deterministic live oracle proves exact forced-action routine state
+for all three high families, including runtime `+6`, but deliberately forces the NPC/object records
+and collision verdict. It does not prove organic behavior selection or spawn reachability, natural
+ROM-metatile-to-authored-floor projection, object-to-object collision, applied billboard pose,
+RNG/session scheduling, or whole-frame/cycle timing. The authored world also has no ROM
+metatile-attribute table, so `$5499` remains an explicit occupancy projection rather than a claimed
+byte-identical collision source.
 `godot/world/authored_event_triggers.gd` resolves authored room/cell positions on the shared
 1/16 lattice, and `godot/game/native_authored_event_runner.gd` sequences bounded authored waits
 and supported effects through the session without executing ROM script code. No authored event

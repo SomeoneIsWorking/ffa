@@ -101,6 +101,26 @@ class Machine {
     bool save_state(const std::filesystem::path& path, std::string& error) const;
     bool load_state(const std::filesystem::path& path, std::string& error);
 
+    // An in-memory logical guest checkpoint for differential tests. The SameBoy payload is kept
+    // opaque so callers cannot manufacture a plausible but incompatible state; the host-side frame
+    // and button mirrors travel with it because restoring only the core would leave Machine lying
+    // about the state it owns. The framebuffer is stale until the next rendered frame, and callback-
+    // owned observer histories are deliberately not rewound; their installed hooks remain active.
+    class GuestCheckpoint {
+      public:
+        bool empty() const { return core_.empty(); }
+        std::size_t size() const { return core_.size(); }
+
+      private:
+        friend class Machine;
+        std::vector<std::uint8_t> core_;
+        std::uint64_t frames_ = 0;
+        std::uint8_t buttons_ = 0;
+        std::shared_ptr<const int> rom_identity_;
+    };
+    bool capture_checkpoint(GuestCheckpoint& checkpoint, std::string& error) const;
+    bool restore_checkpoint(const GuestCheckpoint& checkpoint, std::string& error);
+
     // ── native overrides ──
     //
     // The SM83 register file, as the guest sees it. A copy, not a window: a native routine is
@@ -141,6 +161,16 @@ class Machine {
     // Returns false and fills `error` if the sentinel is not reached inside `max_frames`, rather
     // than leaving a half-run routine and reporting success.
     bool call_guest(std::uint16_t addr, const Registers& in, int max_frames, std::string& error);
+
+    // Invoke a guest routine one SameBoy CPU step at a time, capture its return registers, and stop
+    // BEFORE the synthetic return sentinel executes. A running CPU step executes one instruction;
+    // interrupt and HALT handling can consume a step without fetching one. This is the deterministic
+    // fixture primitive: unlike call_guest(), it cannot run unrelated work to the end of a frame.
+    // Routine memory effects are retained, while the synthetic return-address bytes and original
+    // CPU registers are restored after a successful return. A timeout leaves the machine undefined
+    // and must be followed by checkpoint restore.
+    bool invoke_guest(std::uint16_t addr, const Registers& in, std::uint64_t max_steps, Registers& out,
+                      std::string& error);
 
     // Called before every instruction, with the guest PC and the opcode ALREADY FETCHED. The
     // interpreter runs that opcode as soon as the hook returns — the hook cannot cancel it — so a
@@ -196,6 +226,10 @@ class Machine {
     // Wraps GB_get_direct_access; the int is a GB_direct_access_t, kept untyped so this header does
     // not have to drag SameBoy's headers into everything that renders.
     std::span<const std::uint8_t> direct(int access) const;
+    bool load_core_state(std::span<const std::uint8_t> state, std::string& error);
+    bool load_core_state_transactionally(std::span<const std::uint8_t> state, std::uint8_t target_buttons,
+                                         std::string& error);
+    void apply_buttons_to_core(std::uint8_t buttons);
 
     struct Deleter {
         void operator()(GB_gameboy_s* gb) const;
@@ -218,8 +252,10 @@ class Machine {
     std::uint64_t stub_data_reads_ = 0;    // reads of the same address that were NOT fetches
     std::uint64_t frames_          = 0;
     bool loaded_                   = false;
+    bool running_                  = false;
     std::uint8_t buttons_          = 0;
     Model model_                   = Model::kDmg;
+    std::shared_ptr<const int> rom_identity_;
 };
 
 } // namespace ffa::gb

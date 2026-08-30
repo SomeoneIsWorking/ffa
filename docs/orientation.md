@@ -207,6 +207,7 @@ Two things follow from this shape and are worth holding onto:
 | What state the port can see | `src/game/state.{h,cpp}` — add the symbol to `bind()`, it is fatal if missing |
 | ROM-side tables (maps, metatiles, collision) | `src/world/rom_data.cpp` (C++) and `tools/extract/ffa_rom.py` (Python, the verified pipeline) |
 | Guest machine, save states, the hook plumbing | `src/gb/machine.cpp` (SameBoy is a submodule and is **unmodified**; address-filtered semantic watches compose with the general diagnostic hook) |
+| Differentially execute high NPC actions | `src/gb/machine.{h,cpp}` owns opaque same-ROM logical checkpoints and CPU-step-bounded invocation; `src/hooks/npc_action_fixture.{h,cpp}` owns isolated guest mutation; `src/probe/npc_action_trace.{h,cpp}` owns read-only JSONL; `src/app/npc_action_oracle_main.cpp` composes those peers; `godot/game/npc_action_oracle_runner.gd` drives the production actor; `tools/check_npc_action_oracle.py` builds and compares both traces. `main.cpp` is not involved. |
 | A ROM routine reimplemented in C++ | `src/hooks/overrides.cpp` — add it to `routines()`, then `--override <sym>=verify` |
 | CLI flags, headless paths, the live loop wiring | `src/main.cpp` |
 | Keys and the window | `src/app/window.cpp` — owns the shipping 16:9 extent; the 160×144 reference view remains integer-scaled and letterboxed rather than stretched |
@@ -228,6 +229,14 @@ the very end the live loop, where `win.set_alt_view(...)` refreshes a `LiveScene
 needs to CHANGE guest state belongs in `src/hooks/`, not here. Note that `--trace`, `--override`
 and the collision oracle all want the one execution callback, so they refuse to run together
 rather than letting one silently win.
+
+`Machine::GuestCheckpoint` is a quiescent logical guest checkpoint, not a presentation snapshot.
+It transactionally restores SameBoy state plus the host frame/button mirrors only for the same ROM
+load. Installed callbacks survive, but their captured observer histories do not rewind; the
+framebuffer is stale until another rendered frame. The NPC fixture therefore resets its own counters
+after every restore. `invoke_guest()` retains the routine's memory writes while restoring its
+synthetic return-address bytes and caller registers on success; a timeout is undefined guest state
+and must be followed by checkpoint restore.
 
 ## Conventions you will otherwise re-derive
 
@@ -458,6 +467,9 @@ CXX=clang++ cmake -S . -B build-clang -G Ninja
 CCACHE_DIR=scratch/ccache cmake --build build-clang -j"$(nproc)"
 ctest --test-dir build-clang -E tidy && ./build-clang/ffa --selftest   # fast inner loop (<1s)
 ctest --test-dir build-clang                                           # full gate (includes clang-tidy ~45s)
+
+# byte-identical live guest vs shipping Godot actor: 60 high actions × 4 directions × 2 verdicts
+python3 tools/check_npc_action_oracle.py
 
 # play, keeping the battery save and an input log (scratch/saves/)
 ./run.sh

@@ -37,6 +37,10 @@ var runtime_collision_flags: int:
 	get:
 		return _runtime_collision_flags
 
+var runtime_direction_byte: int:
+	get:
+		return _runtime_direction_byte
+
 var _floor_query: Callable
 var _random_state: RefCounted
 var _npc_source: Vector2i = Vector2i.ZERO
@@ -45,6 +49,7 @@ var _behavior_bytes := PackedByteArray()
 var _behavior_table: Dictionary = {}
 var _collision_flags: int = 0
 var _runtime_collision_flags: int = 0
+var _runtime_direction_byte: int = 0
 var _pose_selector_bytes := PackedByteArray()
 
 static func create(target: RefCounted, start_position: Vector3, start_direction: int,
@@ -95,7 +100,7 @@ func tick(npc_source: Vector2i, player_source: Vector2i, player_hp: int,
 		return {"ok": true, "phase": "inactive"}
 	if npc_source.x < 0 or npc_source.x > 0xFF or npc_source.y < 0 or npc_source.y > 0xFF:
 		return _failure("native NPC authored source coordinates must be unsigned bytes")
-	_npc_source = _runtime_source_pixels(npc_source)
+	_npc_source = runtime_source_pixels(npc_source)
 	_player_source = player_source
 	var delay_before: int = target_state.behavior_delay
 	var timer_result: Dictionary = target_state.tick_behavior_timer()
@@ -184,6 +189,7 @@ func _dispatch_current_action() -> Dictionary:
 	direction = int(action_result.direction)
 	if action_result.has("collision_preflight") and bool(action_result.collision_preflight.allowed):
 		_runtime_collision_flags = _collision_flags & 0xF0
+		_runtime_direction_byte = int(action_result.collision_preflight.runtime_direction_byte)
 	if action_result.get("movement_speed", null) != null:
 		target_state.set_movement_speed(int(action_result.movement_speed))
 	if action_result.get("behavior_delay", null) != null:
@@ -199,6 +205,7 @@ func _dispatch_current_action() -> Dictionary:
 		coordinate_high_bits_toggled = not coordinate_high_bits_toggled
 	if action_result.complete:
 		_runtime_collision_flags = _collision_flags
+		target_state.set_behavior_delay(1)
 		current_behavior = 0
 		current_action = -1
 		action_phase = 0
@@ -216,13 +223,13 @@ func sync_presentation_source(source_pixels: Vector2i) -> Dictionary:
 	if not coordinate_high_bits_toggled:
 		presentation_position = position
 		return {"ok": true, "position": presentation_position}
-	var toggled := _runtime_source_pixels(source_pixels)
+	var toggled := runtime_source_pixels(source_pixels)
 	var delta := toggled - source_pixels
 	presentation_position = position + Vector3(float(delta.x) / 16.0, 0.0,
 		float(delta.y) / 16.0)
 	return {"ok": true, "position": presentation_position, "source_pixels": toggled}
 
-func _runtime_source_pixels(authored_source: Vector2i) -> Vector2i:
+func runtime_source_pixels(authored_source: Vector2i) -> Vector2i:
 	if not coordinate_high_bits_toggled:
 		return authored_source
 	return Vector2i((authored_source.x + 0x80) & 0xFF,

@@ -208,6 +208,16 @@ add_library(ffa_hooks STATIC src/hooks/overrides.cpp)
 target_include_directories(ffa_hooks PUBLIC src)
 target_link_libraries(ffa_hooks PUBLIC ffa_gb)
 
+# Forced guest fixture plus read-only trace sink for the action-by-action SameBoy/Godot oracle.
+# It is a separate process and target: the shipping entry point remains composition-only and the
+# fixture's deliberate guest mutation cannot leak into an ordinary run.
+add_library(ffa_npc_action_oracle STATIC
+    src/hooks/npc_action_fixture.cpp
+    src/probe/npc_action_trace.cpp
+)
+target_include_directories(ffa_npc_action_oracle PUBLIC src)
+target_link_libraries(ffa_npc_action_oracle PUBLIC ffa_gb)
+
 # ── app: the interactive shell ─────────────────────────────────────────────────────────────────
 add_library(ffa_app STATIC
     src/app/connected_world.cpp
@@ -255,6 +265,9 @@ target_link_libraries(ffa PRIVATE ffa_app ffa_hooks ffa_probe)
 add_executable(ffa-native-world src/app/native_world_probe_main.cpp)
 target_link_libraries(ffa-native-world PRIVATE ffa_native_authored_world ffa_native_window)
 
+add_executable(ffa-npc-action-oracle src/app/npc_action_oracle_main.cpp)
+target_link_libraries(ffa-npc-action-oracle PRIVATE ffa_npc_action_oracle)
+
 # ── tests ───────────────────────────────────────────────────────────────────────────────────────
 enable_testing()
 add_executable(ffa_core_tests tests/core_tests.cpp)
@@ -264,6 +277,7 @@ add_test(NAME core COMMAND ffa_core_tests)
 add_executable(ffa_gb_tests tests/gb_tests.cpp)
 target_link_libraries(ffa_gb_tests PRIVATE ffa_gb)
 add_test(NAME gb COMMAND ffa_gb_tests)
+set_tests_properties(gb PROPERTIES WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
 
 add_executable(ffa_game_tests tests/game_tests.cpp)
 target_link_libraries(ffa_game_tests PRIVATE ffa_game)
@@ -324,6 +338,10 @@ add_test(NAME room_scene_geometry COMMAND ffa_room_scene_geometry_tests)
 add_executable(ffa_hooks_tests tests/hooks_tests.cpp)
 target_link_libraries(ffa_hooks_tests PRIVATE ffa_hooks)
 add_test(NAME hooks COMMAND ffa_hooks_tests)
+
+add_test(NAME npc_action_oracle_selftest COMMAND ffa-npc-action-oracle --selftest)
+add_test(NAME npc_action_oracle_comparator_selftest
+         COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tools/check_npc_action_oracle.py --selftest)
 
 add_executable(ffa_render_tests tests/render_tests.cpp)
 target_link_libraries(ffa_render_tests PRIVATE ffa_render)
@@ -414,6 +432,11 @@ add_test(NAME tidy_machine
          COMMAND ${CLANG_TIDY_EXE} -p ${CMAKE_BINARY_DIR}
                  ${CMAKE_CURRENT_SOURCE_DIR}/src/gb/machine.cpp
                  ${CMAKE_CURRENT_SOURCE_DIR}/tests/gb_tests.cpp)
+add_test(NAME tidy_npc_action_oracle
+         COMMAND ${CLANG_TIDY_EXE} -p ${CMAKE_BINARY_DIR}
+                 ${CMAKE_CURRENT_SOURCE_DIR}/src/app/npc_action_oracle_main.cpp
+                 ${CMAKE_CURRENT_SOURCE_DIR}/src/hooks/npc_action_fixture.cpp
+                 ${CMAKE_CURRENT_SOURCE_DIR}/src/probe/npc_action_trace.cpp)
 add_test(NAME tidy_native_simulation
          COMMAND ${CLANG_TIDY_EXE} -p ${CMAKE_BINARY_DIR}
                  ${CMAKE_CURRENT_SOURCE_DIR}/src/game/native_simulation.cpp
@@ -474,6 +497,7 @@ set(FORMATTED_SOURCES
     src/app/native_reference_palette.cpp src/app/native_reference_palette.h
     src/app/native_world_window.cpp src/app/native_world_window.h
     src/app/native_world_probe_main.cpp
+    src/app/npc_action_oracle_main.cpp
     src/app/native_world_navigation.cpp src/app/native_world_navigation.h
     src/app/player_input.cpp src/app/player_input.h
     src/app/rml_renderer.cpp src/app/rml_renderer.h
@@ -482,7 +506,9 @@ set(FORMATTED_SOURCES
     src/app/window.cpp src/app/window.h
     src/game/facing.h src/game/native_simulation.cpp src/game/native_simulation.h src/game/state.h src/game/timing.h
     src/game/native_combat.cpp src/game/native_combat.h src/game/native_attack.cpp src/game/native_attack.h
-    src/gb/machine.cpp src/gb/machine.h src/hooks/overrides.h src/main.cpp
+    src/gb/machine.cpp src/gb/machine.h
+    src/hooks/npc_action_fixture.cpp src/hooks/npc_action_fixture.h src/hooks/overrides.h
+    src/probe/npc_action_trace.cpp src/probe/npc_action_trace.h src/main.cpp
     src/render/camera_rig.cpp src/render/camera_rig.h
     src/render/camera_view.cpp src/render/camera_view.h
     src/render/diorama.cpp src/render/diorama.h

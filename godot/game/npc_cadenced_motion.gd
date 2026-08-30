@@ -43,45 +43,62 @@ static func dispatch(action_code: Variant, action_phase: Variant, action_counter
 			return result
 		counter = 0
 
-	if counter == 0:
-		var profile := GridlessProfile.dispatch_unobstructed_profile(action - 0x20,
-			action, phase, direction, position)
-		if not profile.ok:
-			return profile
-		phase = int(profile.action_result)
-		result["position"] = profile.position
-		result["profile_step"] = profile
-
-	var cadence := _advance_cadence(counter, int(movement_speed), phase)
+	var cadence := _advance_cadence(action, phase, counter, int(movement_speed),
+		int(direction), position)
 	if not cadence.ok:
 		return cadence
-	result.merge({"action_result": phase, "complete": phase == 0,
+	result.merge({"action_result": cadence.action_result,
+		"complete": cadence.action_result == 0,
+		"position": cadence.position,
 		"action_counter": cadence.action_counter,
 		"coordinate_toggle_count": cadence.coordinate_toggle_count,
 		"behavior_delay": cadence.behavior_delay,
-		"movement": "cadenced_gridless"})
+		"movement": "cadenced_gridless"}, true)
+	if cadence.has("profile_step"):
+		result["profile_step"] = cadence.profile_step
 	return result
 
-static func _advance_cadence(counter: int, movement_speed: int, phase: int) -> Dictionary:
-	var toggle_count := 1
-	var next_counter := (counter + 1) & 0xFF
-	var delay := _delay(next_counter, movement_speed, phase)
-	if not delay.ok:
-		return delay
-	next_counter = int(delay.action_counter)
-	if int(delay.value) == 0:
-		# Every zero entry in data_03_52b4 is paired with a nonzero entry. The source
-		# recurses once, producing a second coordinate toggle before it returns.
+static func _advance_cadence(action: int, phase: int, counter: int, movement_speed: int,
+		direction: int, position: Vector3) -> Dictionary:
+	var toggle_count := 0
+	var current_phase := phase
+	var current_counter := counter
+	var current_position := position
+	var last_profile: Variant = null
+	var visited_states: Dictionary = {}
+	# A zero delay recurses into call_03_52f8 itself. That distinction matters when the
+	# counter reset to zero: the recursive entry advances $7647 before scheduling again.
+	# The profile phase and byte-sized counter are the complete scheduling state, so exhausting
+	# their finite product proves that recursion cannot reach a nonzero delay.
+	var scheduling_state_count := GridlessProfile.profile_for_action(action - 0x20).size() * 256
+	for _entry in scheduling_state_count:
+		var state_key := Vector2i(current_phase, current_counter)
+		if visited_states.has(state_key):
+			return {"ok": false,
+				"error": "cadence recursion repeated phase/counter state %s" % state_key}
+		visited_states[state_key] = true
+		if current_counter == 0:
+			var profile := GridlessProfile.dispatch_unobstructed_profile(action - 0x20,
+				action, current_phase, direction, current_position)
+			if not profile.ok:
+				return profile
+			current_phase = int(profile.action_result)
+			current_position = profile.position
+			last_profile = profile
+		current_counter = (current_counter + 1) & 0xFF
 		toggle_count += 1
-		next_counter = (next_counter + 1) & 0xFF
-		delay = _delay(next_counter, movement_speed, phase)
+		var delay := _delay(current_counter, movement_speed, current_phase)
 		if not delay.ok:
 			return delay
-		next_counter = int(delay.action_counter)
-		if int(delay.value) == 0:
-			return {"ok": false, "error": "cadence delay-pair invariant produced two zero entries"}
-	return {"ok": true, "action_counter": next_counter,
-		"coordinate_toggle_count": toggle_count, "behavior_delay": int(delay.value)}
+		current_counter = int(delay.action_counter)
+		if int(delay.value) != 0:
+			var result := {"ok": true, "action_result": current_phase,
+				"position": current_position, "action_counter": current_counter,
+				"coordinate_toggle_count": toggle_count, "behavior_delay": int(delay.value)}
+			if last_profile != null:
+				result["profile_step"] = last_profile
+			return result
+	return {"ok": false, "error": "cadence recursion exhausted its scheduling state space"}
 
 static func _delay(counter: int, movement_speed: int, phase: int) -> Dictionary:
 	var adjusted_counter := counter

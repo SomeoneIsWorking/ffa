@@ -30,10 +30,11 @@ audits all 960 behavior-table action bytes and all 191 NPC_DATA rows: the table 
 `$90-$9f` and 36 `$b0-$bf` references, while 24 and 17 NPC selectors respectively can reach those
 families. `npc_high_motion_self_test.gd` exhausts every legal aliased profile phase, both timing
 tables, blocked phase-zero behavior, counters, collision restoration, pending-pose consumption, and
-coordinate projection; 562 checks pass, and the complete Godot project verifier passes.
+coordinate projection; 565 checks pass, and the complete Godot project verifier passes.
 
 The unsupported-action symptom is resolved. The authored roster now includes source-backed
-Jellyfish and Swampman representatives whose real selectors enter both high families. Full actor
-parity is not: neither family has a live action-by-action oracle comparison, and source runtime `+6`
-high direction bits plus object-to-object collision effects remain unverified. Those are recorded as
-S016 and RE-frontier gaps rather than leaving this issue open.
+Jellyfish and Swampman representatives whose real selectors enter both high families. A later
+mutation-tested live oracle compared all 60 public high actions in four directions under both forced
+collision verdicts: 480/480 cases and 36,992/36,992 ticks are exact, including runtime `+6`.
+Organic selection/spawn, natural collision projection, object-to-object effects, applied billboard
+pose, and whole-session timing remain S016/RE-frontier gaps rather than reasons to reopen this issue.

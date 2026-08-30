@@ -86,6 +86,16 @@ func _test_cadenced_lifecycle() -> void:
 		Vector3.ZERO, Vector2i.ZERO, Callable(self, "_floor_query"))
 	_check(held.ok and held.action_result == 1 and held.action_counter == 0 and
 		held.position == Vector3.ZERO, "cadence counter delays profile advancement and resets at speed")
+	var moved := Cadenced.dispatch(0x91, 0, 0, 9, 0, Profiles.DIRECTION_EAST,
+		Vector3(5.0, 0.0, 5.0), Vector2i(80, 80), Callable(self, "_floor_query"))
+	_check(moved.ok and moved.action_result == 1 and moved.position == Vector3(5.125, 0.0, 5.0),
+		"cadence dispatch publishes the shared profile's updated position")
+	var recurred := Cadenced.dispatch(0x90, 9, 1, 4, 0, Profiles.DIRECTION_EAST,
+		Vector3(5.0, 0.0, 5.0), Vector2i(80, 80), Callable(self, "_floor_query"))
+	_check(recurred.ok and recurred.action_result == 10 and recurred.action_counter == 1 and
+		recurred.behavior_delay == 4 and recurred.coordinate_toggle_count == 2 and
+		recurred.position == Vector3(5.125, 0.0, 5.0),
+		"zero delay after counter reset recursively advances the complete cadence routine")
 	var blocked := Cadenced.dispatch(0x90, 0, 9, 6, 1, Profiles.DIRECTION_EAST,
 		Vector3(4.0, 0.0, 4.0), Vector2i(64, 64), Callable(self, "_rejecting_floor_query"))
 	_check(blocked.ok and blocked.complete and blocked.action_counter == 9 and
@@ -109,6 +119,10 @@ func _test_melee_lifecycle() -> void:
 	_check(blocked.ok and blocked.complete and not blocked.has("pending_pose_selector") and
 		blocked.position == Vector3(4.0, 0.0, 4.0),
 		"blocked melee preflight leaves pose and position untouched")
+	var moved := Melee.dispatch(0xB1, 0, 1, Profiles.DIRECTION_EAST,
+		Vector3(5.0, 0.0, 5.0), Vector2i(80, 80), Callable(self, "_floor_query"))
+	_check(moved.ok and moved.action_result == 1 and moved.position == Vector3(5.125, 0.0, 5.0),
+		"melee dispatch publishes the shared profile's updated position")
 	for index in 16:
 		var cadenced := Cadenced.dispatch(0x90 + index, 0, 0, 6, 0,
 			Profiles.DIRECTION_EAST, Vector3(4.0, 0.0, 4.0), Vector2i(64, 64),
@@ -162,8 +176,9 @@ func _test_actor_state_and_coordinate_domain() -> void:
 		collision_actor.target_state.set_behavior_delay(1)
 		collision_actor.tick(Vector2i(64, 64), Vector2i.ZERO, 1)
 		guard += 1
-	_check(guard == 34 and collision_actor.runtime_collision_flags == 0x91,
-		"terminal profile restores the immutable source collision byte after 34 pairs")
+	_check(guard == 34 and collision_actor.runtime_collision_flags == 0x91 and
+		collision_actor.target_state.behavior_delay == 1,
+		"terminal profile restores collision and the outer behavior-loop delay after 34 pairs")
 
 func _target(delay: int, speed: int) -> RefCounted:
 	var stats := PackedByteArray()

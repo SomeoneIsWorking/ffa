@@ -73,6 +73,7 @@ static func preflight(action_code: Variant, collision_flags: Variant, source_pix
 		"probe_8px": probe,
 		"rom_call": CALL_03_5499_ADDRESS,
 		"collision_call": CHECK_OBJECT_TILE_COLLISIONS_ADDRESS,
+		"runtime_direction_byte": _runtime_direction_byte(delta_yx.y, int(direction)),
 	}
 	if probe.y < 0 or probe.y >= COLLISION_FIELD_HEIGHT or probe.x < 0 or probe.x >= COLLISION_FIELD_WIDTH:
 		result["reason"] = "playfield_boundary"
@@ -154,6 +155,20 @@ static func nearest_tile_8px(source_pixels: Vector2i) -> Vector2i:
 static func _oriented_delta(delta_xy: Vector2i, direction: int) -> Vector2i:
 	var delta := NpcObjectJump.oriented_delta(delta_xy.x, delta_xy.y, direction)
 	return Vector2i(int(delta.x), int(delta.y))
+
+## Runtime +6 encodes the selected facing/path variant. The low direction nibble remains the
+## actor's real facing; bits 4-7 select the source animation variant from the lateral sign.
+static func _runtime_direction_byte(lateral_delta: int, direction: int) -> int:
+	var negative := lateral_delta < 0
+	match direction:
+		1:
+			return 0x41 if negative else 0x81
+		2:
+			return 0x82 if negative else 0x42
+		4:
+			return 0x24 if negative else 0x14
+		_:
+			return 0x18 if negative else 0x28
 
 static func _profile_address(action_code: int) -> int:
 	return ALTERNATE_PROFILE_FIRST_ADDRESS + \

@@ -51,7 +51,7 @@ static func dispatch(action_code: Variant, action_phase: Variant, collision_flag
 		"position": profile.position, "profile_step": profile,
 		"pending_pose_selector": pose_state & 0x7F,
 		"coordinate_toggle_count": 1 if (pose_state & 0x80) != 0 else 0,
-		"movement": "melee_gridless"})
+		"movement": "melee_gridless"}, true)
 	return result
 
 static func _validate(action_code: Variant, action_phase: Variant, collision_flags: Variant,

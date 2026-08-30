@@ -4,9 +4,9 @@ kind: claim
 status: holds
 created: 2026-08-30
 tags: godot,npc,actions,re
-depends: godot/game/npc_melee_motion.gd#dispatch, godot/game/npc_object_jump.gd#step_profile, godot/game/native_npc_actor.gd#_consume_pose_override
+depends: godot/game/npc_melee_motion.gd#dispatch, godot/game/native_npc_actor.gd#_dispatch_current_action
 reconfirmed: 2026-08-30
-verified_at: 2026-08-30 02:19:12
+verified_at: 2026-08-30 03:37:55
 ---
 
 ## Claim
@@ -28,3 +28,7 @@ The byte-identical ROM gate, 562-check high-motion suite, real-ROM behavior cens
 ## Re-confirmed 2026-08-30
 
 Commit 8be1ee8 contains the byte-identical-ROM-backed melee-motion owner, exhaustive 562-check high-motion suite, real-ROM census, pose composition, and passing complete Godot verifier.
+
+## Re-confirmed 2026-08-30
+
+2026-08-30 byte-identical live NPC oracle: all 16 $b0-$bf actions × four directions × two verdicts, 128/128 cases and 17,408/17,408 behavior ticks exact; pending pose, position, runtime +6, and toggle state compared.

@@ -25,7 +25,9 @@ void check(bool cond, std::string_view what) {
 }
 
 std::filesystem::path write_temp(std::string_view name, std::string_view content) {
-    const auto p = std::filesystem::temp_directory_path() / name;
+    const auto directory = std::filesystem::current_path() / "scratch/tests/gb-tests";
+    std::filesystem::create_directories(directory);
+    const auto p = directory / name;
     std::ofstream(p) << content;
     return p;
 }
@@ -76,6 +78,111 @@ void test_symbols() {
     std::filesystem::remove(good);
 }
 
+void test_machine_checkpoint_and_guest_invocation() {
+    std::vector<std::uint8_t> rom(32 * 1024, 0);
+    rom[0x0200] = 0x3E; // ld A,$42
+    rom[0x0201] = 0x42;
+    rom[0x0202] = 0xC9; // ret
+
+    ffa::gb::Machine machine;
+    std::string error;
+    check(machine.load(rom, error), "synthetic ROM loads for machine fixture");
+
+    machine.set_button(ffa::gb::Button::kA, true);
+    const std::uint8_t captured_byte = machine.peek(0xC123);
+    ffa::gb::Machine::GuestCheckpoint checkpoint;
+    check(machine.capture_checkpoint(checkpoint, error) && !checkpoint.empty(),
+          "loaded machine captures a non-empty in-memory checkpoint");
+    machine.poke(0xC123, 0xA5);
+    machine.run_frame();
+    machine.set_button(ffa::gb::Button::kA, false);
+    check(machine.peek(0xC123) == 0xA5, "fixture mutation reaches guest WRAM");
+    check(machine.restore_checkpoint(checkpoint, error) && machine.peek(0xC123) == captured_byte &&
+              machine.frames() == 0 && machine.buttons() == (1u << static_cast<int>(ffa::gb::Button::kA)),
+          "checkpoint restore exactly rewinds guest memory, frame count, and frontend keys");
+
+    machine.poke(0xC123, 0x11);
+    ffa::gb::Machine::GuestCheckpoint checkpoint_a;
+    check(machine.capture_checkpoint(checkpoint_a, error), "fixture captures checkpoint A");
+    machine.poke(0xC123, 0x22);
+    machine.set_button(ffa::gb::Button::kA, false);
+    ffa::gb::Machine::GuestCheckpoint checkpoint_b;
+    check(machine.capture_checkpoint(checkpoint_b, error), "fixture captures checkpoint B");
+    check(machine.restore_checkpoint(checkpoint_a, error) && machine.peek(0xC123) == 0x11 &&
+              machine.buttons() == (1u << static_cast<int>(ffa::gb::Button::kA)),
+          "checkpoint A restores exactly after checkpoint B was captured");
+    check(machine.restore_checkpoint(checkpoint_b, error) && machine.peek(0xC123) == 0x22 && machine.buttons() == 0,
+          "checkpoint B restores exactly after checkpoint A");
+    check(machine.restore_checkpoint(checkpoint_a, error) && machine.peek(0xC123) == 0x11,
+          "repeated A/B restore remains deterministic");
+
+    auto in = machine.registers();
+    in.sp   = 0xDFF0;
+    machine.poke(0xDFEE, 0x12);
+    machine.poke(0xDFEF, 0x34);
+    ffa::gb::Machine::Registers out;
+    const auto before = machine.registers();
+    check(machine.invoke_guest(0x0200, in, 8, out, error) && out.a() == 0x42,
+          "bounded guest invocation captures return registers");
+    check(machine.registers() == before && machine.peek(0xDFEE) == 0x12 && machine.peek(0xDFEF) == 0x34,
+          "bounded guest invocation restores caller registers and synthetic stack bytes");
+
+    bool nested_attempted           = false;
+    bool nested_refused             = false;
+    bool nested_preserved_registers = false;
+    machine.on_execute([&](std::uint16_t, std::uint8_t) {
+        if (nested_attempted) return false;
+        nested_attempted              = true;
+        const auto callback_registers = machine.registers();
+        ffa::gb::Machine::Registers nested_out;
+        std::string nested_error;
+        nested_refused             = !machine.invoke_guest(0x0200, in, 8, nested_out, nested_error);
+        nested_preserved_registers = machine.registers() == callback_registers;
+        return false;
+    });
+    machine.run_frame();
+    machine.on_execute({});
+    check(nested_attempted && nested_refused && nested_preserved_registers,
+          "guest invocation refuses callback re-entry before mutating the live machine");
+
+    ffa::gb::Machine other_machine;
+    check(other_machine.load(rom, error), "second synthetic machine loads");
+    other_machine.poke(0xC124, 0x5A);
+    const auto other_registers = other_machine.registers();
+    check(!other_machine.restore_checkpoint(checkpoint_a, error) && other_machine.peek(0xC124) == 0x5A &&
+              other_machine.registers() == other_registers,
+          "cross-machine checkpoint refusal leaves the target machine unchanged");
+
+    check(machine.load(rom, error), "same machine accepts a second ROM load");
+    machine.poke(0xC124, 0x6B);
+    const auto reloaded_registers = machine.registers();
+    check(!machine.restore_checkpoint(checkpoint_a, error) && machine.peek(0xC124) == 0x6B &&
+              machine.registers() == reloaded_registers,
+          "checkpoint from an earlier ROM load is stale and refusal is non-mutating");
+
+    const auto state_path = write_temp("ffa_machine_truncated.state", "placeholder");
+    check(machine.save_state(state_path, error), "fixture writes a valid disk save state");
+    const auto state_size = std::filesystem::file_size(state_path);
+    check(state_size > 1, "disk save state contains a truncatable payload");
+    std::filesystem::resize_file(state_path, state_size / 2);
+    machine.poke(0xC125, 0x7C);
+    machine.set_button(ffa::gb::Button::kLeft, true);
+    const auto pre_refusal_registers = machine.registers();
+    const auto pre_refusal_buttons   = machine.buttons();
+    check(!machine.load_state(state_path, error), "truncated disk state is refused");
+    check(machine.peek(0xC125) == 0x7C, "refused disk state rolls back guest memory");
+    check(machine.registers() == pre_refusal_registers, "refused disk state rolls back registers");
+    check(machine.buttons() == pre_refusal_buttons, "refused disk state preserves the frontend key mirror");
+    std::filesystem::remove(state_path);
+
+    ffa::gb::Machine empty_machine;
+    ffa::gb::Machine::GuestCheckpoint empty_checkpoint;
+    check(!empty_machine.capture_checkpoint(empty_checkpoint, error),
+          "checkpoint capture refuses a machine with no ROM");
+    check(!machine.restore_checkpoint(empty_checkpoint, error), "checkpoint restore refuses an empty checkpoint");
+    check(!machine.invoke_guest(0x0200, in, 0, out, error), "guest invocation refuses a zero CPU-step budget");
+}
+
 void test_semantic_watch_dispatch() {
     ffa::gb::Machine machine;
     int first = 0, second = 0, other = 0;
@@ -95,6 +202,7 @@ void test_semantic_watch_dispatch() {
 
 int main() {
     test_symbols();
+    test_machine_checkpoint_and_guest_invocation();
     test_semantic_watch_dispatch();
     std::println("{} check(s) run, {} failed", g_checks, g_failures);
     return g_failures == 0 ? 0 : 1;

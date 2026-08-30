@@ -2,12 +2,14 @@
 
 #include <algorithm>
 #include <format>
+#include <fstream>
 #include <string>
 #include <string_view>
 
 extern "C" {
 #include "Core/gb.h"
 #include "Core/memory.h"
+#include "Core/save_state.h"
 }
 
 #include "cgb_boot.h"
@@ -108,6 +110,10 @@ Machine::Machine(Model model)
 Machine::~Machine() = default;
 
 bool Machine::load(std::span<const std::uint8_t> rom, std::string& error) {
+    if (running_) {
+        error = "cannot load a ROM while the guest machine is running";
+        return false;
+    }
     if (rom.empty()) {
         error = "no ROM data";
         return false;
@@ -115,15 +121,23 @@ bool Machine::load(std::span<const std::uint8_t> rom, std::string& error) {
     auto* gb = gb_.get();
     GB_load_rom_from_buffer(gb, rom.data(), rom.size());
     GB_reset(gb);
-    loaded_ = true;
-    frames_ = 0;
+    loaded_       = true;
+    rom_identity_ = std::make_shared<const int>(0);
+    frames_       = 0;
+    buttons_      = 0;
+    apply_buttons_to_core(buttons_);
     lucent::info("gb", "machine ready: {}, {} KiB ROM, SameBoy core", model_ == Model::kCgb ? "CGB-E" : "DMG-B",
                  rom.size() / 1024);
     return true;
 }
 
 void Machine::reset() {
+    if (running_) {
+        lucent::error("gb", "reset() cannot re-enter a running guest machine");
+        return;
+    }
     GB_reset(gb_.get());
+    apply_buttons_to_core(buttons_);
     frames_ = 0;
 }
 
@@ -132,7 +146,13 @@ void Machine::run_frame() {
         lucent::error("gb", "run_frame() with no ROM loaded");
         return;
     }
+    if (running_) {
+        lucent::error("gb", "run_frame() cannot re-enter a running guest machine");
+        return;
+    }
+    running_ = true;
     GB_run_frame(gb_.get());
+    running_ = false;
     ++frames_;
 }
 
@@ -246,6 +266,60 @@ bool Machine::call_guest(std::uint16_t addr, const Registers& in, int max_frames
     return true;
 }
 
+bool Machine::invoke_guest(std::uint16_t addr, const Registers& in, std::uint64_t max_steps, Registers& out,
+                           std::string& error) {
+    constexpr std::uint16_t kSentinel = 0x0038;
+    if (!loaded_) {
+        error = "cannot invoke guest code before a ROM is loaded";
+        return false;
+    }
+    if (running_) {
+        error = "cannot invoke guest code while the machine is already running";
+        return false;
+    }
+    if (max_steps == 0) {
+        error = "guest invocation CPU-step budget must be positive";
+        return false;
+    }
+    if (in.sp < 2) {
+        error = std::format("guest invocation stack ${:04x} cannot hold the return sentinel", in.sp);
+        return false;
+    }
+
+    const Registers before        = registers();
+    Registers call                = in;
+    call.pc                       = addr;
+    call.sp                       = static_cast<std::uint16_t>(in.sp - 2);
+    const std::uint8_t stack_low  = peek(call.sp);
+    const std::uint8_t stack_high = peek(static_cast<std::uint16_t>(call.sp + 1));
+    set_registers(call);
+    poke(call.sp, static_cast<std::uint8_t>(kSentinel & 0xFF));
+    poke(static_cast<std::uint16_t>(call.sp + 1), static_cast<std::uint8_t>(kSentinel >> 8));
+
+    std::uint64_t steps = 0;
+    for (; steps < max_steps; ++steps) {
+        if (registers().pc == kSentinel) {
+            out = registers();
+            poke(call.sp, stack_low);
+            poke(static_cast<std::uint16_t>(call.sp + 1), stack_high);
+            set_registers(before);
+            error.clear();
+            lucent::debug("gb", "guest call ${:04x} returned after {} CPU step(s)", addr, steps);
+            return true;
+        }
+        running_ = true;
+        GB_run(gb_.get());
+        running_ = false;
+    }
+
+    const Registers stopped = registers();
+    error = std::format("guest call to ${:04x} did not return within {} CPU step(s); stopped at bank "
+                        "${:02x}:${:04x} sp=${:04x}. The machine is now in an UNDEFINED state and must be "
+                        "restored from a checkpoint",
+                        addr, max_steps, rom_bank(), stopped.pc, stopped.sp);
+    return false;
+}
+
 void Machine::set_ret_stubs(std::span<const std::uint16_t> addresses) {
     ret_stubs_.assign(addresses.begin(), addresses.end());
     std::sort(ret_stubs_.begin(), ret_stubs_.end());
@@ -323,6 +397,10 @@ bool Machine::save_battery(const std::filesystem::path& path, std::string& error
 bool Machine::has_battery() const { return GB_save_battery_size(const_cast<GB_gameboy_s*>(gb_.get())) > 0; }
 
 bool Machine::save_state(const std::filesystem::path& path, std::string& error) const {
+    if (running_) {
+        error = "cannot save state while the guest machine is running";
+        return false;
+    }
     if (path.has_parent_path()) {
         std::error_code ec;
         std::filesystem::create_directories(path.parent_path(), ec);
@@ -339,28 +417,139 @@ bool Machine::load_state(const std::filesystem::path& path, std::string& error) 
         error = std::format("no save state at {}", path.string());
         return false;
     }
-    // GB_LOAD_STATE RETURNS 0 ON A REFUSED LOAD. save_state.c:1317 rejects a state whose Game Boy
-    // model, version, VRAM size or MBC RAM size does not match, logs why, and then does
-    // `return errno` — errno being 0, because nothing made a syscall fail. The machine is left
-    // half-written and the frontend is told everything is fine.
-    //
-    // This was not theory: a DMG state loaded into the CGB build reported "loaded save state", ran
-    // 13000 frames on a machine whose wMapNumber was $da, and the only clue was one unprefixed
-    // line on stdout. So the core's own log for the duration of the load IS the return value here.
-    g_core_log.clear();
-    g_core_log_capture = true;
-    const int rc       = GB_load_state(gb_.get(), path.string().c_str());
-    g_core_log_capture = false;
-    if (rc != 0) {
-        error = std::format("{} is not a save state for this ROM", path.string());
+    if (running_) {
+        error = "cannot load state while the guest machine is running";
         return false;
     }
-    if (!g_core_log.empty()) {
-        error = std::format("{} was REFUSED by the core, which returned success anyway: {}", path.string(), g_core_log);
+    std::ifstream in(path, std::ios::binary);
+    const std::vector<std::uint8_t> state((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+    if (state.empty()) {
+        error = std::format("{} is empty or unreadable", path.string());
+        return false;
+    }
+    if (!load_core_state_transactionally(state, buttons_, error)) {
+        error = std::format("{} was REFUSED: {}", path.string(), error);
         return false;
     }
     lucent::info("gb", "loaded save state {}", path.filename().string());
     return true;
+}
+
+bool Machine::capture_checkpoint(GuestCheckpoint& checkpoint, std::string& error) const {
+    checkpoint = {};
+    if (!loaded_ || !rom_identity_) {
+        error = "cannot capture a machine checkpoint before a ROM is loaded";
+        return false;
+    }
+    if (running_) {
+        error = "cannot capture a guest checkpoint while the machine is running";
+        return false;
+    }
+    auto* gb               = const_cast<GB_gameboy_s*>(gb_.get());
+    const std::size_t size = GB_get_save_state_size(gb);
+    if (size == 0) {
+        error = "SameBoy reported a zero-byte checkpoint";
+        return false;
+    }
+    checkpoint.core_.resize(size);
+    GB_save_state_to_buffer(gb, checkpoint.core_.data());
+    checkpoint.frames_       = frames_;
+    checkpoint.buttons_      = buttons_;
+    checkpoint.rom_identity_ = rom_identity_;
+    error.clear();
+    return true;
+}
+
+bool Machine::restore_checkpoint(const GuestCheckpoint& checkpoint, std::string& error) {
+    if (!loaded_ || !rom_identity_) {
+        error = "cannot restore a machine checkpoint before a ROM is loaded";
+        return false;
+    }
+    if (running_) {
+        error = "cannot restore a guest checkpoint while the machine is running";
+        return false;
+    }
+    if (checkpoint.core_.empty()) {
+        error = "cannot restore an empty machine checkpoint";
+        return false;
+    }
+    if (checkpoint.rom_identity_ != rom_identity_) {
+        error = "guest checkpoint belongs to another machine or an earlier ROM load";
+        return false;
+    }
+    const std::size_t expected_size = GB_get_save_state_size(gb_.get());
+    if (checkpoint.core_.size() != expected_size) {
+        error = std::format("guest checkpoint has {} bytes; this machine requires {}", checkpoint.core_.size(),
+                            expected_size);
+        return false;
+    }
+
+    // SameBoy deliberately excludes frontend key state from save states. Apply the saved mask
+    // before loading the core payload, so the payload then restores JOYP/IF and cannot observe a
+    // synthetic key edge produced after the restore point.
+    if (!load_core_state_transactionally(checkpoint.core_, checkpoint.buttons_, error)) return false;
+
+    frames_  = checkpoint.frames_;
+    buttons_ = checkpoint.buttons_;
+    error.clear();
+    return true;
+}
+
+bool Machine::load_core_state(std::span<const std::uint8_t> state, std::string& error) {
+    // SameBoy can log a compatibility refusal and still return zero because its internal errno is
+    // zero. The captured diagnostic is therefore part of the result, not optional logging.
+    g_core_log.clear();
+    g_core_log_capture = true;
+    const int rc       = GB_load_state_from_buffer(gb_.get(), state.data(), state.size());
+    g_core_log_capture = false;
+    if (rc != 0) {
+        error = "state is not compatible with this ROM";
+        return false;
+    }
+    if (!g_core_log.empty()) {
+        error = std::format("core returned success after refusing the state: {}", g_core_log);
+        return false;
+    }
+    error.clear();
+    return true;
+}
+
+bool Machine::load_core_state_transactionally(std::span<const std::uint8_t> state, std::uint8_t target_buttons,
+                                              std::string& error) {
+    const std::size_t rollback_size = GB_get_save_state_size(gb_.get());
+    if (rollback_size == 0) {
+        error = "SameBoy reported a zero-byte rollback state";
+        return false;
+    }
+    std::vector<std::uint8_t> rollback(rollback_size);
+    GB_save_state_to_buffer(gb_.get(), rollback.data());
+    const std::uint8_t rollback_buttons = buttons_;
+
+    apply_buttons_to_core(target_buttons);
+    std::string target_error;
+    if (load_core_state(state, target_error)) {
+        error.clear();
+        return true;
+    }
+
+    apply_buttons_to_core(rollback_buttons);
+    std::string rollback_error;
+    if (!load_core_state(rollback, rollback_error)) {
+        loaded_ = false;
+        rom_identity_.reset();
+        error = std::format("state restore failed ({}) and rollback also failed ({}); machine is unusable",
+                            target_error, rollback_error);
+        return false;
+    }
+    error = target_error;
+    return false;
+}
+
+void Machine::apply_buttons_to_core(std::uint8_t buttons) {
+    for (int index = 0; index < 8; ++index) {
+        const auto button = static_cast<Button>(index);
+        GB_set_key_state(gb_.get(), to_gb_key(button), (buttons & static_cast<std::uint8_t>(1u << index)) != 0);
+    }
 }
 
 // ── memory views ────────────────────────────────────────────────────────────────────────────────

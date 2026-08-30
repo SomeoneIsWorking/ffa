@@ -37,6 +37,7 @@ FORMAT_PATHS = (
     "src/app/native_authored_world.cpp",
     "src/app/native_authored_world.h",
     "src/app/native_world_probe_main.cpp",
+    "src/app/npc_action_oracle_main.cpp",
     "src/app/native_obj_palette.cpp",
     "src/app/native_obj_palette.h",
     "src/app/native_obj_palette_checkpoint.cpp",
@@ -62,7 +63,12 @@ FORMAT_PATHS = (
     "src/game/state.h",
     "src/game/timing.h",
     "src/gb/machine.h",
+    "src/gb/machine.cpp",
+    "src/hooks/npc_action_fixture.cpp",
+    "src/hooks/npc_action_fixture.h",
     "src/hooks/overrides.h",
+    "src/probe/npc_action_trace.cpp",
+    "src/probe/npc_action_trace.h",
     "src/main.cpp",
     "src/render/camera_rig.cpp",
     "src/render/camera_rig.h",
@@ -97,6 +103,7 @@ FORMAT_PATHS = (
     "tests/aom_world_geometry_tests.cpp",
     "tests/authored_world_geometry_tests.cpp",
     "tests/core_tests.cpp",
+    "tests/gb_tests.cpp",
     "tests/native_player_presentation_tests.cpp",
     "tests/native_reference_palette_tests.cpp",
     "tests/native_combat_tests.cpp",
@@ -165,6 +172,7 @@ def main() -> int:
     build_env = os.environ.copy()
     build_env["CCACHE_DIR"] = str(CACHE)
     run(["cmake", "--build", BUILD, f"-j{os.cpu_count() or 1}"], env=build_env)
+    run([sys.executable, "tools/check_npc_action_oracle.py"])
     run(["ctest", "--test-dir", BUILD, "--output-on-failure"])
     run([BUILD / "ffa", "--selftest"])
 
