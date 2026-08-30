@@ -1,0 +1,64 @@
+extends SceneTree
+
+const Effects = preload("res://godot/game/native_player_effects.gd")
+const Inventory = preload("res://godot/game/inventory.gd")
+const Mana = preload("res://godot/game/player_mana.gd")
+const RandomState = preload("res://godot/game/ffa_random.gd")
+const Status = preload("res://godot/game/player_status.gd")
+const Vitals = preload("res://godot/game/player_vitals.gd")
+const Will = preload("res://godot/game/will_charge.gd")
+
+var _checks := 0
+var _failures := 0
+
+func _init() -> void:
+	var items := {9: {"multi_use": false, "default_amount": 0,
+		"element_mask": 16, "bonus_mask": 0}}
+	var spells := {2: {"mana_cost": 1}}
+	var equipment := {1: {"power": 4}}
+	var inventory_result := Inventory.create(items, spells, equipment)
+	_check(inventory_result.ok, "player-effect fixture creates native inventory")
+	if not inventory_result.ok:
+		_finish()
+		return
+	var inventory: RefCounted = inventory_result.inventory
+	var vitals: RefCounted = Vitals.new(1, 19)
+	var mana: RefCounted = Mana.new(6, 6)
+	var status: RefCounted = Status.new(Status.POISON)
+	var random_table := PackedByteArray()
+	random_table.resize(RandomState.TABLE_SIZE)
+	var random: RefCounted = RandomState.new(random_table, 0, 0)
+	var will: RefCounted = Will.new(7, 0)
+	var effects: RefCounted = Effects.new(inventory, items, spells, vitals, mana, status,
+		random, will)
+	_check(inventory.give_item(9).added and inventory.equip_item(9),
+		"fixture equips a decoded Cure-family item")
+	var item: Dictionary = effects.use_equipped_item()
+	_check(item.ok and item.restored == 16 and item.removed and vitals.current_hp == 17 and
+		inventory.equipped_item_id == Inventory.EMPTY_ID,
+		"controller consumes the selected item and applies its shipping HP effect")
+	_check(inventory.give_magic(2).added and inventory.equip_magic(2),
+		"fixture equips the decoded Heal spell")
+	var spell: Dictionary = effects.cast_equipped_spell(
+		{"stamina": 2, "power": 2, "wisdom": 2, "will": 2})
+	_check(spell.ok and spell.mana_remaining == 5 and spell.status_cleared == Status.POISON and
+		mana.current_mana == 5 and status.flags == 0 and will.charge == 7 and
+		random.state0 == 0 and random.state1 == 0,
+		"controller spends Heal mana, clears status, and preserves Will/RNG")
+	var empty_inventory: RefCounted = Inventory.create(items, spells, equipment).inventory
+	var empty_effects: RefCounted = Effects.new(empty_inventory, items, spells, vitals, mana,
+		status, random, will)
+	_check(not empty_effects.use_equipped_item().ok and
+		not empty_effects.cast_equipped_spell({"wisdom": 2}).ok,
+		"controller refuses missing selections without mutating state")
+	_finish()
+
+func _finish() -> void:
+	print("%d check(s) run, %d failed" % [_checks, _failures])
+	quit(1 if _failures != 0 else 0)
+
+func _check(condition: bool, description: String) -> void:
+	_checks += 1
+	if not condition:
+		_failures += 1
+		push_error("FAIL  " + description)

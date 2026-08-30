@@ -1,6 +1,8 @@
 class_name FfaNewGameState
 extends RefCounted
 
+const PlayerCombatInputs = preload("res://godot/game/ffa_player_combat_inputs.gd")
+
 ## Canonical deterministic fields established by FFA's initStartingStatsAndTimers at bank02:$6e25.
 ## Spatial placement belongs to the authored world, and RNG seeding remains an explicit host policy:
 ## the original title path derives its two bytes from save-integrity register results and advances
@@ -35,8 +37,12 @@ static func create(equipment_definitions: Dictionary) -> Dictionary:
 	var helm_defense := _power(equipment_definitions, HELM_ID)
 	var armor_defense := _power(equipment_definitions, ARMOR_ID)
 	var shield_power := _power(equipment_definitions, SHIELD_ID)
-	var total_ap := 2 + weapon_power
-	var total_dp := 2 + helm_defense + armor_defense
+	var attack := PlayerCombatInputs.resolve_attack(weapon_power, 2)
+	var defense := PlayerCombatInputs.resolve_defense(2, helm_defense, armor_defense)
+	if not attack.ok or not defense.ok:
+		return _failure("new-game combat totals rejected decoded equipment powers")
+	var total_ap: int = int(attack.total_ap)
+	var total_dp: int = int(defense.total_dp)
 	return {
 		"ok": true,
 		"vitals": {"current_hp": 19, "max_hp": 19, "current_mana": 6, "max_mana": 6},

@@ -8,6 +8,8 @@ extends RefCounted
 ## events; this owner only preserves the evidenced storage and operations.
 
 const MAX_EXPERIENCE: int = 999999
+const MIN_LEVEL: int = 1
+const MAX_LEVEL: int = 99
 const SCRIPT_FLAG_COUNT: int = 128
 const SCRIPT_FLAG_BYTES: int = SCRIPT_FLAG_COUNT / 8
 
@@ -20,12 +22,22 @@ var validation_error: String = ""
 func _init(initial_level: int = 1, initial_experience: int = 0, initial_money: int = 0) -> void:
 	script_flags.resize(SCRIPT_FLAG_BYTES)
 	script_flags.fill(0)
-	if not set_level(initial_level) or not set_experience(initial_experience) or not set_money(initial_money):
+	if initial_level < MIN_LEVEL or initial_level > MAX_LEVEL:
+		validation_error = "level must be in FFA's range 1..99"
 		return
+	if initial_experience < 0 or initial_experience > MAX_EXPERIENCE:
+		validation_error = "experience must be in the FFA range 0..999999"
+		return
+	if not _is_u16(initial_money):
+		validation_error = "money must be an unsigned 16-bit value"
+		return
+	level = initial_level
+	experience = initial_experience
+	money = initial_money
 
 func set_level(value: int) -> bool:
-	if not _is_u8(value):
-		validation_error = "level must be an unsigned 8-bit value"
+	if value < MIN_LEVEL or value > MAX_LEVEL:
+		validation_error = "level must be in FFA's range 1..99"
 		return false
 	level = value
 	return true
@@ -96,12 +108,21 @@ func restore(snapshot_data: Dictionary) -> Dictionary:
 	var incoming_flags: Array = snapshot_data.script_flags
 	if incoming_flags.size() != SCRIPT_FLAG_BYTES:
 		return _failure("progression snapshot must contain sixteen script-flag bytes")
-	if not set_level(int(snapshot_data.level)) or not set_experience(int(snapshot_data.experience)) or \
-			not set_money(int(snapshot_data.money)):
-		return {"ok": false, "error": validation_error}
+	var incoming_level := int(snapshot_data.level)
+	var incoming_experience := int(snapshot_data.experience)
+	var incoming_money := int(snapshot_data.money)
+	if incoming_level < MIN_LEVEL or incoming_level > MAX_LEVEL:
+		return _failure("level must be in FFA's range 1..99")
+	if incoming_experience < 0 or incoming_experience > MAX_EXPERIENCE:
+		return _failure("experience must be in the FFA range 0..999999")
+	if not _is_u16(incoming_money):
+		return _failure("money must be an unsigned 16-bit value")
 	for value in incoming_flags:
 		if not _is_u8(int(value)):
 			return _failure("script-flag bytes must be unsigned 8-bit values")
+	level = incoming_level
+	experience = incoming_experience
+	money = incoming_money
 	script_flags.clear()
 	for value in incoming_flags:
 		script_flags.append(int(value))

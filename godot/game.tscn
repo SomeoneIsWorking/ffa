@@ -1,4 +1,4 @@
-[gd_scene load_steps=14 format=3]
+[gd_scene load_steps=15 format=3]
 
 [ext_resource type="Script" path="res://godot/app/native_game_session.gd" id="1_session"]
 [ext_resource type="Script" path="res://godot/app/native_game_shell.gd" id="1_shell"]
@@ -10,6 +10,7 @@
 [ext_resource type="Script" path="res://godot/world/authored_voxel_prop_collision.gd" id="7_prop_collision"]
 [ext_resource type="Script" path="res://godot/app/native_menu_overlay.gd" id="8_menu_overlay"]
 [ext_resource type="Script" path="res://godot/app/native_startup_overlay.gd" id="9_startup_overlay"]
+[ext_resource type="Script" path="res://godot/app/native_level_up_overlay.gd" id="10_level_up_overlay"]
 
 [sub_resource type="Environment" id="Environment_game"]
 background_mode = 1
@@ -83,6 +84,16 @@ grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
 script = ExtResource("8_menu_overlay")
+
+[node name="LevelUpOverlay" type="Control" parent="Session/Hud"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("10_level_up_overlay")
 
 [node name="StartupHud" type="CanvasLayer" parent="."]
 layer = 10

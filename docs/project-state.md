@@ -117,10 +117,10 @@ synthesis as an unimplemented step.
 
 Evidence: `scripts/verify.py` runs clang-format, the structure ratchet, Python instrument selftests,
 a Clang/Ninja build, CTest, the application selftest, and clang-tidy. The most recent complete gate
-passed on 2026-08-30 after grounding native load reconstruction in FFA's save contract: format; the
-296-file structure check with the 861-line Godot session frozen as a fifth legacy ratchet; every
-Python instrument selftest; the
-Godot editor load and every configured Godot self-test, including 72 real-ROM session checks and
+passed on 2026-08-30 after adding the FFA-grounded native level-up flow: format; the
+303-file structure check with the reduced 823-line Godot session frozen as a fifth legacy ratchet;
+every Python instrument selftest; the
+Godot editor load and all 42 configured Godot self-tests, including 74 real-ROM session checks and
 eight production-scene startup checks; the exact 84-byte/scalar new-game and 480-case/36,992-tick
 NPC live oracles with mutations rejected; 49/49 CTest cases; 16/16 application selftests; and all 56
 configured first-party translation units under aggregate clang-tidy.
@@ -144,8 +144,8 @@ DX patch absent started at a hand-authored lower-east support in map `$00` room 
 its elevated neighborhood, and projected the player's source coordinate onto the authored support.
 
 Gap: the native Godot scene is now the default shipping loop, but the C++/SameBoy guest remains the
-development oracle. Native item and spell effects outside the ported Cure-family paths, progression
-thresholds, room events, and FFA's evidenced occasional zero/catch-up logic
+development oracle. Native item and spell effects outside the ported Cure-family paths, enemy XP
+dispatch, level-up window/music fidelity, room events, and FFA's evidenced occasional zero/catch-up logic
 ticks remain missing. Issue 89 records why live guest state is not used as a bridge.
 
 ### S013 — Use a hand-authored reference colour grade in the native renderer
@@ -272,6 +272,11 @@ three table counts, the copied Cure record,
 canonical empty inventories and equipped loadout, event-granted Cure/status-item/Heal input, and the
 status/RNG boundaries after the source bytes are released.
 `godot/game/progression_state.gd` owns level, capped experience, money, and 128 script flags;
+`godot/assets/ffa_progression_decoder.gd` copies 101/101 indexed thresholds and all four growth rows
+from the validated ROM, and `godot/game/level_up_state.gd` owns main-state gating, the pre-choice
+level increment, confirmation, 99 stat/level caps, HP/MP formulas, and full recovery (claim C117).
+The drawing-only level-up overlay pauses the production session; its XP-16 Power-path regression
+reaches level 2, next XP 44, stats 3/4/2/3, AP 8, DP 7, HP 19, and MP 6 without a player tick.
 `godot/game/native_script_events.gd` ports the bounded FFA IfFlags/set/clear and indexed
 money/item/magic/equipment effects, including automatic cannot-carry and insufficient-money flags;
 `godot/game/native_save_store.gd` provides a versioned checked native envelope, and the session
@@ -367,7 +372,8 @@ the five known status lifetimes and returns the evidenced Poison/Fuji deltas; gr
 reactions and room-script status calls remain missing. Item effects outside the Cure-family and
 status-clearing paths, pickup,
 other spell/item effects,
-progression thresholds, authored trigger content and full room-script interpretation, prop interaction/vertical clearance, room streaming, and complete actor
+enemy-death XP dispatch, live-oracle level-up differential coverage, original level-up window/music timing,
+authored trigger content and full room-script interpretation, prop interaction/vertical clearance, room streaming, and complete actor
 behavior remain missing, so this scene is the native product start but not yet the complete game.
 
 ### S011 — Import and query the complete corresponding AoM world geometry and collision

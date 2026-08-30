@@ -5,6 +5,7 @@ const AttackFrameDecoder = preload("res://godot/assets/ffa_attack_frame_decoder.
 const NpcDecoder = preload("res://godot/assets/ffa_npc_decoder.gd")
 const ProjectileDecoder = preload("res://godot/assets/ffa_projectile_decoder.gd")
 const ItemDecoder = preload("res://godot/assets/ffa_item_decoder.gd")
+const ProgressionDecoder = preload("res://godot/assets/ffa_progression_decoder.gd")
 const FixedStepDriver = preload("res://godot/game/fixed_step_driver.gd")
 const ActiveAttack = preload("res://godot/game/active_attack.gd")
 const CombatResolver = preload("res://godot/game/combat_resolver.gd")
@@ -21,9 +22,9 @@ const WillCharge = preload("res://godot/game/will_charge.gd")
 const RandomState = preload("res://godot/game/ffa_random.gd")
 const PlayerCombatInputs = preload("res://godot/game/ffa_player_combat_inputs.gd")
 const Inventory = preload("res://godot/game/inventory.gd")
-const ItemEffects = preload("res://godot/game/item_effects.gd")
-const SpellEffects = preload("res://godot/game/spell_effects.gd")
+const PlayerEffects = preload("res://godot/game/native_player_effects.gd")
 const Progression = preload("res://godot/game/progression_state.gd")
+const LevelUpState = preload("res://godot/game/level_up_state.gd")
 const ScriptEvents = preload("res://godot/game/native_script_events.gd")
 const AuthoredEventRunner = preload("res://godot/game/native_authored_event_runner.gd")
 const SaveStore = preload("res://godot/game/native_save_store.gd")
@@ -41,6 +42,7 @@ const InputFrame = preload("res://godot/game/input_frame.gd")
 @onready var projectile_marker_parent: Node3D = $Projectiles
 @onready var status_label: Label = $Hud/Status
 @onready var menu_overlay: Control = $Hud/MenuOverlay
+@onready var level_up_overlay: Control = $Hud/LevelUpOverlay
 
 var _player: RefCounted
 var _driver: RefCounted
@@ -68,6 +70,8 @@ var _player_vitals: RefCounted
 var _player_mana: RefCounted
 var _player_status: RefCounted
 var _progression: RefCounted
+var _level_up: RefCounted
+var _player_effects: RefCounted
 var _script_events: RefCounted
 var _event_runner: RefCounted
 var _player_stats: Dictionary = {}
@@ -182,6 +186,12 @@ func _ready() -> void:
 	_item_definitions = item_tables.items
 	_spell_definitions = item_tables.spells
 	_equipment_definitions = item_tables.equipment
+	var progression_tables := ProgressionDecoder.decode(_rom)
+	if not progression_tables.ok:
+		_rom_error = "FFA progression tables failed: %s" % progression_tables.error
+		status_label.text = _rom_error
+		set_process(false)
+		return
 	var new_game_state := NewGameState.create(_equipment_definitions)
 	if not new_game_state.ok:
 		_rom_error = "FFA new-game state failed: %s" % new_game_state.error
@@ -243,12 +253,21 @@ func _ready() -> void:
 		status_label.text = _rom_error
 		set_process(false)
 		return
+	var level_up_result := LevelUpState.create(_progression, progression_tables)
+	if not level_up_result.ok:
+		_rom_error = "native level-up setup failed: %s" % level_up_result.error
+		status_label.text = _rom_error
+		set_process(false)
+		return
+	_level_up = level_up_result.state
 	_script_events = ScriptEvents.new(_progression, _inventory)
 	_event_runner = AuthoredEventRunner.new(_script_events)
 	_player_stats = new_game_state.stats.duplicate(true)
 	_player_defense = int(new_game_state.total_dp)
 	_main_game_state = int(new_game_state.main_game_state)
 	_will_charge = WillCharge.new(int(new_game_state.will_charge), int(new_game_state.will_subpoint))
+	_player_effects = PlayerEffects.new(_inventory, _item_definitions, _spell_definitions,
+		_player_vitals, _player_mana, _player_status, _random_state, _will_charge)
 	var rabite_error: Error = rabite_marker.load_from_definition(_rabite_definition)
 	if rabite_error != OK:
 		_rom_error = "Rabite presentation failed: %s" % error_string(rabite_error)
@@ -295,6 +314,7 @@ func _ready() -> void:
 	_driver = FixedStepDriver.new()
 	_sync_target_state()
 	menu_overlay.present(_menu, _inventory, _item_definitions, _spell_definitions, _equipment_definitions)
+	level_up_overlay.present(_level_up, _player_stats)
 	_update_presentation()
 
 func _process(delta: float) -> void:
@@ -307,6 +327,21 @@ func _fixed_tick(injected_held_buttons: int = -1) -> void:
 	if _player_defeated:
 		return
 	var held: int = _physical_input.sample_keyboard() if injected_held_buttons < 0 else injected_held_buttons
+	var level_result: Dictionary = _level_up.handle_input(held, _main_game_state, _player_stats,
+		_player_vitals, _player_mana)
+	if not level_result.ok:
+		_fail_session("native level-up failed: %s" % level_result.error)
+		return
+	if bool(level_result.blocks_gameplay):
+		_player.synchronize_input(held)
+		if bool(level_result.get("completed", false)):
+			_player_stats = level_result.stats
+			var combat_totals := _refresh_player_combat_totals()
+			if not combat_totals.ok:
+				_fail_session("native combat-total refresh failed: %s" % combat_totals.error)
+				return
+		level_up_overlay.present(_level_up, _player_stats)
+		return
 	var menu_result: Dictionary = _menu.handle_input(held)
 	if bool(menu_result.blocks_gameplay):
 		_player.synchronize_input(held)
@@ -318,9 +353,8 @@ func _fixed_tick(injected_held_buttons: int = -1) -> void:
 	if _event_runner != null and _event_runner.is_running():
 		var event_result: Dictionary = _event_runner.tick()
 		if not event_result.ok:
-			_rom_error = "native authored event failed: %s" % String(event_result.get("error", "unknown"))
-			status_label.text = _rom_error
-			set_process(false)
+			_fail_session("native authored event failed: %s" %
+				String(event_result.get("error", "unknown")))
 			return
 		menu_overlay.present(_menu, _inventory, _item_definitions, _spell_definitions, _equipment_definitions)
 		return
@@ -350,25 +384,19 @@ func _fixed_tick(injected_held_buttons: int = -1) -> void:
 func _tick_npc_actor() -> void:
 	var player_source: Variant = world.source_pixel_position(_player.position)
 	if not player_source is Vector2i:
-		_rom_error = "native player source coordinate conversion failed"
-		status_label.text = _rom_error
-		set_process(false)
+		_fail_session("native player source coordinate conversion failed")
 		return
 	var result: Dictionary = _npc_roster.tick(Callable(world, "source_pixel_position"), player_source,
 		_player_vitals.current_hp)
 	if not result.ok:
-		_rom_error = "native NPC roster failed: %s" % result.error
-		status_label.text = _rom_error
-		set_process(false)
+		_fail_session("native NPC roster failed: %s" % result.error)
 		return
 	_last_damage_application = {}
 	for request in result.spawn_requests:
 		var spawned: Dictionary = _projectile_roster.spawn(request.position, int(request.direction),
 			int(request.owner_object_id), int(request.projectile_type))
 		if not spawned.ok:
-			_rom_error = "native projectile spawn failed: %s" % spawned.error
-			status_label.text = _rom_error
-			set_process(false)
+			_fail_session("native projectile spawn failed: %s" % spawned.error)
 			return
 	for actor_result in result.results:
 		if actor_result.has("damage_application"):
@@ -380,9 +408,7 @@ func _tick_projectiles() -> void:
 		return
 	var result: Dictionary = _projectile_roster.tick(_player.position)
 	if not result.ok:
-		_rom_error = "native projectile roster failed: %s" % result.error
-		status_label.text = _rom_error
-		set_process(false)
+		_fail_session("native projectile roster failed: %s" % result.error)
 		return
 	_last_projectile_damage = {}
 	if _player_damage_timer != 0:
@@ -430,92 +456,22 @@ func _apply_enemy_projectile_damage(hit: Dictionary) -> void:
 		player_marker.visible = false
 
 func _use_equipped_item() -> void:
-	_last_item_use = {}
-	if _inventory == null or _inventory.equipped_item_id == Inventory.EMPTY_ID:
-		_last_item_use = {"ok": false, "error": "no item equipped"}
-		return
-	var item_id: int = _inventory.equipped_item_id & 0x7F
-	var effect: Dictionary = ItemEffects.resolve_consumable(item_id, _item_definitions)
-	if not effect.ok:
-		_last_item_use = effect
-		return
-	var consumed: Dictionary = _inventory.consume_equipped_item()
-	if not consumed.ok:
-		_last_item_use = consumed
-		return
-	var restored: Dictionary = _player_vitals.restore_health(int(effect.restore_hp))
-	if not restored.ok:
-		_last_item_use = restored
-		return
-	var mana_restored: Dictionary = _player_mana.restore(int(effect.restore_mana))
-	if not mana_restored.ok:
-		_last_item_use = mana_restored
-		return
-	var status_cleared: Dictionary = _player_status.clear(int(effect.clear_status_mask))
-	if not status_cleared.ok:
-		_last_item_use = status_cleared
-		return
-	_last_item_use = {
-		"ok": true,
-		"item_id": item_id,
-		"restored": restored.restored,
-		"mana_restored": mana_restored.restored,
-		"remaining": consumed.remaining,
-		"removed": consumed.removed,
-		"status_cleared": status_cleared.removed,
-	}
+	_last_item_use = _player_effects.use_equipped_item()
 
 func _cast_equipped_spell() -> void:
-	_last_spell_cast = {}
-	if _inventory == null or _inventory.equipped_magic_id == Inventory.EMPTY_ID:
-		_last_spell_cast = {"ok": false, "error": "no spell equipped"}
-		return
-	var spell_id: int = _inventory.equipped_magic_id & 0x7F
-	var definition: Dictionary = _spell_definitions.get(spell_id, {})
-	if definition.is_empty():
-		_last_spell_cast = {"ok": false, "error": "spell ID %d is not decoded" % spell_id}
-		return
-	if spell_id != SpellEffects.CURE_SPELL_ID and spell_id != SpellEffects.HEAL_SPELL_ID:
-		_last_spell_cast = {"ok": false, "error": "spell ID %d has no ported native effect" % spell_id}
-		return
-	var cost: int = int(definition.get("mana_cost", 0))
-	if not _player_mana.can_spend(cost):
-		_last_spell_cast = {"ok": false, "error": "not enough mana"}
-		return
-	var random_byte := 0
-	if spell_id == SpellEffects.CURE_SPELL_ID:
-		var random_result: Dictionary = _random_state.next_byte()
-		if not random_result.ok:
-			_last_spell_cast = random_result
-			return
-		random_byte = int(random_result.value)
-	var effect: Dictionary = SpellEffects.resolve(spell_id, _spell_definitions,
-		int(_player_stats.wisdom), _will_charge.charge, random_byte)
-	if not effect.ok:
-		_last_spell_cast = effect
-		return
-	if not _player_mana.spend(cost):
-		_last_spell_cast = {"ok": false, "error": "mana changed before spell cast"}
-		return
-	var charge_used: int = _will_charge.consume() if bool(effect.consume_will) else 0
-	var restored: Dictionary = _player_vitals.restore_health(int(effect.restore_hp))
-	if not restored.ok:
-		_last_spell_cast = restored
-		return
-	var status_cleared: Dictionary = _player_status.clear(int(effect.clear_status_mask))
-	if not status_cleared.ok:
-		_last_spell_cast = status_cleared
-		return
-	_last_spell_cast = {
-		"ok": true,
-		"spell_id": spell_id,
-		"mana_cost": cost,
-		"mana_remaining": _player_mana.current_mana,
-		"will_used": charge_used,
-		"restored": restored.restored,
-		"random_byte": random_byte if spell_id == SpellEffects.CURE_SPELL_ID else -1,
-		"status_cleared": status_cleared.removed,
-	}
+	_last_spell_cast = _player_effects.cast_equipped_spell(_player_stats)
+
+func _refresh_player_combat_totals() -> Dictionary:
+	var helm: Dictionary = _equipment_definitions.get(_inventory.equipped_helm_id, {})
+	var armor: Dictionary = _equipment_definitions.get(_inventory.equipped_armor_id, {})
+	var totals := PlayerCombatInputs.resolve_totals(int(_weapon_inputs.weapon_ap),
+		int(_player_stats.power), int(_player_stats.stamina), int(helm.get("power", 0)),
+		int(armor.get("power", 0)), _main_game_state)
+	if not totals.ok:
+		return totals
+	_weapon_inputs.merge({"total_ap": totals.total_ap, "attack_power": totals.attack_power}, true)
+	_player_defense = int(totals.total_dp)
+	return {"ok": true}
 
 func _sync_target_state() -> void:
 	if _npc_roster == null:
@@ -830,6 +786,7 @@ func _apply_native_snapshot(snapshot_data: Dictionary, rebuild_transients: bool)
 	_player.facing = facing
 	_player_stats = stats_data.duplicate()
 	_player_defense = int(snapshot_data.player_defense)
+	_level_up.reset()
 	_player_defeated = _player_vitals.is_defeated()
 	if rebuild_transients:
 		var roster_reset: Dictionary = _npc_roster.reset_transient_state(_random_state)
@@ -856,6 +813,11 @@ func _apply_native_snapshot(snapshot_data: Dictionary, rebuild_transients: bool)
 		_last_damage_application = {}
 	_sync_target_state()
 	return {"ok": true, "snapshot": native_snapshot()}
+
+func _fail_session(message: String) -> void:
+	_rom_error = message
+	status_label.text = _rom_error
+	set_process(false)
 
 static func _is_u8(value: int) -> bool:
 	return value >= 0 and value <= 0xFF

@@ -581,3 +581,13 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 - where: third_party/FFA-Disassembly/src/bank02_player_menus.asm, godot/game/native_save_store.gd, godot/game/native_save_controller.gd, godot/app/native_game_session.gd, godot/app/native_npc_roster.gd
 - gap: The native envelope adapts FFA's map/room/tile resume record to one authored continuous-world position and facing; room streaming and authored story scripts are not yet present, so their future reconstruction inputs remain outside this verified slice.
 - notes: NPC runtime persistence was the wrong target. FFA persists durable progression/player fields and recreates room-local actors. Schema v3 also removes the previously persisted RNG, Will gauge, and transient main-state byte; rollback has its own non-reconstructing restore seam so a refused load cannot respawn the room.
+
+## gameplay
+
+### godot-level-up — Godot FFA progression threshold and level-up flow
+- status: re-partial
+- deps: disasm-gate, godot-new-game-state
+- evidence: Claim C117: byte-identical control flow and supplied-ROM tables ground 101 thresholds, four growth rows, level/stat caps, confirmation, HP/MP formulas, and full recovery; decoder mutations and a production session XP-16/Power path are rejected/verified.
+- where: godot/assets/ffa_progression_decoder.gd, godot/game/level_up_state.gd, godot/app/native_level_up_overlay.gd, godot/app/native_game_session.gd
+- gap: No live guest-vs-native level-up differential yet. Enemy death still does not dispatch its decoded XP award, and the adapted Godot overlay does not reproduce FFA's text/window/music timing.
+- notes: The modal increments level before choice exactly as bank02 increaseLevel does; excess XP can start the next modal only after the current choice completes.

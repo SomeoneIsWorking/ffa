@@ -64,12 +64,14 @@ behavior rows, sword combat timing, deferred damage, the Rabite's decoded cardin
 initial FFA-shaped item/spell/equipment state plus the adapted C-key Cure-family/status-clearing item paths,
 M-key item/magic/equipment selection menu, adapted V-key Cure/Heal spell paths, and bounded FFA
 flag/reward script effects, pre-game New Game/load selection, and a confirmed two-slot system-menu
-save/load flow; other item effects, progression thresholds, full
+save/load flow. XP rewards now use the supplied ROM's 101-entry threshold table and open a paused,
+confirmed Power/Wisdom/Stamina/Will growth choice that recomputes and fills HP/MP; enemy deaths do
+not yet dispatch their decoded XP rewards. Other item effects, full
 actor/projectile behavior, and the rest of the world are still being migrated.
 
 Successful contact/projectile hits also use FFA's evidenced status roll; the native session tracks
 the five known status lifetimes and Poison/Fuji periodic effects. Status presentation and broader
-story/progression behavior remain under migration.
+story progression and level-up music/window fidelity remain under migration.
 The native session stores two versioned `user://` slots for its adapted
 progression/inventory/player snapshot. They can be loaded from the startup screen and saved or
 loaded from the in-game system page. Matching FFA's save contract, a load rebuilds authored NPCs

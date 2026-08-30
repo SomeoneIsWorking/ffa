@@ -47,6 +47,22 @@ func _run_real_session() -> void:
 		session._progression.level == 1 and session._progression.experience == 0 and
 		session._progression.money == 50,
 		"session installs all four canonical stats and new-game progression")
+	var level_tick_before: int = session._player.tick_count
+	var xp_reward: Dictionary = session.apply_native_script_event({"op": "give_xp", "amount": 16})
+	session._fixed_tick(0)
+	_check(xp_reward.ok and session._level_up.active and session._progression.level == 2 and
+		session.level_up_overlay.visible,
+		"production fixed tick presents the ROM-thresholded level-up modal")
+	session._fixed_tick(InputFrame.A)
+	session._fixed_tick(0)
+	session._fixed_tick(InputFrame.A)
+	_check(not session._level_up.active and session._player.tick_count == level_tick_before and
+		session._player_stats == {"stamina": 3, "power": 4, "wisdom": 2, "will": 3} and
+		session._progression.level == 2 and session._level_up.next_experience() == 44 and
+		session._player_vitals.current_hp == 19 and session._player_vitals.max_hp == 19 and
+		session._player_mana.current_mana == 6 and session._player_mana.max_mana == 6 and
+		session._player_defense == 7 and session._weapon_inputs.attack_power == 8,
+		"production Power growth commits stats, indexed next XP, gauges, AP, and DP while paused")
 	_check(session._random_state != null and session._random_state.is_valid() and
 		session._random_state.state0 == 12 and session._random_state.state1 == 0,
 		"session advances the explicit zero-pair new-game seed through twelve NPC spawn rolls")

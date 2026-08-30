@@ -35,8 +35,8 @@ own the shipping scene, while `godot/main.tscn` owns the editor preview;
 process-held session without absorbing gameplay or persistence mechanics; `godot/world` owns the editor/runtime representation of the
 hand-authored 1/16-lattice terrain and prop occupancy; `godot/editor` owns inspection and authoring controls; and
 FFA-derived simulation/assets are separate gameplay/presentation owners: `godot/app/physical_input.gd`
-translates OS keys, `godot/game` owns fixed-step/player/attack/first-hit/inventory/item-effect/spell/mana/status/menu state, and `godot/assets`
-owns initialization-time FFA decoding, including item/spell/equipment tables. The current C++/SDL path remains the verified migration oracle
+translates OS keys, `godot/game` owns fixed-step/player/attack/first-hit/inventory/item-effect/spell/mana/status/progression/menu state, and `godot/assets`
+owns initialization-time FFA decoding, including item/spell/equipment and XP/growth tables. The current C++/SDL path remains the verified migration oracle
 until the Godot scene has the complete simulation and user-facing play path. The editor may read and
 write the existing `.terrain` source files. `godot/world/authored_voxel_prop_collision.gd` owns
 the separate occupancy-based obstruction query shared by native player/NPC stepping; it does not

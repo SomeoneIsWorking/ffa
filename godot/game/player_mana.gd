@@ -45,6 +45,14 @@ func set_max_mana(value: int) -> bool:
 	_max_mana = value
 	return true
 
+func fill_to_max(value: int) -> bool:
+	if not _is_u16(value):
+		validation_error = "full mana value must be an unsigned 16-bit value"
+		return false
+	_max_mana = value
+	_current_mana = value
+	return true
+
 func can_spend(amount: int) -> bool:
 	return _is_u16(amount) and amount <= _current_mana
 

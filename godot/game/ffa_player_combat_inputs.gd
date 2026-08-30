@@ -17,33 +17,55 @@ const WEAPON_AP_OFFSET: int = 0x0D
 ## `main_game_state` selects the evidenced 3/4 special-state adjustment.
 static func decode_weapon(rom: PackedByteArray, equipment_id: int, stat_power: int,
 		main_game_state: int = 0) -> Dictionary:
-	var validation_error := _validate(rom, equipment_id, stat_power, main_game_state)
+	var validation_error := _validate_record(rom, equipment_id)
 	if not validation_error.is_empty():
 		return {"ok": false, "error": validation_error}
 	var record_offset := EQUIPMENT_TABLE_OFFSET + (equipment_id - 1) * EQUIPMENT_RECORD_SIZE
 	var weapon_ap: int = int(rom[record_offset + WEAPON_AP_OFFSET])
-	var total_ap := (stat_power + weapon_ap) & 0xFF
-	var effective_ap := (total_ap * 3) >> 2 if main_game_state == 5 else total_ap
+	var attack := resolve_attack(weapon_ap, stat_power, main_game_state)
+	if not attack.ok:
+		return attack
 	return {
 		"ok": true,
 		"equipment_id": equipment_id,
 		"weapon_ap": weapon_ap,
-		"total_ap": total_ap,
-		"attack_power": effective_ap,
+		"total_ap": attack.total_ap,
+		"attack_power": attack.attack_power,
 		"attack_elements": int(rom[record_offset + WEAPON_ELEMENTS_OFFSET]),
 		"weapon_bonus_elements": int(rom[record_offset + WEAPON_BONUS_ELEMENTS_OFFSET]),
 		"main_game_state": main_game_state,
 	}
 
-static func _validate(rom: PackedByteArray, equipment_id: int, stat_power: int,
-		main_game_state: int) -> String:
+static func resolve_attack(weapon_ap: int, stat_power: int, main_game_state: int = 0) -> Dictionary:
+	if not _is_u8(weapon_ap) or not _is_u8(stat_power) or not _is_u8(main_game_state):
+		return {"ok": false, "error": "weapon AP, Power, and main game state must be unsigned bytes"}
+	var total_ap := (stat_power + weapon_ap) & 0xFF
+	return {"ok": true, "total_ap": total_ap,
+		"attack_power": (total_ap * 3) >> 2 if main_game_state == 5 else total_ap}
+
+static func resolve_defense(stat_stamina: int, helm_defense: int, armor_defense: int) -> Dictionary:
+	if not _is_u8(stat_stamina) or not _is_u8(helm_defense) or not _is_u8(armor_defense):
+		return {"ok": false, "error": "Stamina, helm defense, and armor defense must be unsigned bytes"}
+	return {"ok": true, "total_dp": (stat_stamina + helm_defense + armor_defense) & 0xFF}
+
+static func resolve_totals(weapon_ap: int, stat_power: int, stat_stamina: int,
+		helm_defense: int, armor_defense: int, main_game_state: int = 0) -> Dictionary:
+	var attack := resolve_attack(weapon_ap, stat_power, main_game_state)
+	var defense := resolve_defense(stat_stamina, helm_defense, armor_defense)
+	if not attack.ok:
+		return attack
+	if not defense.ok:
+		return defense
+	return {"ok": true, "total_ap": attack.total_ap,
+		"attack_power": attack.attack_power, "total_dp": defense.total_dp}
+
+static func _validate_record(rom: PackedByteArray, equipment_id: int) -> String:
 	if equipment_id < 1 or equipment_id > EQUIPMENT_RECORD_COUNT:
 		return "equipment_id must be in the FFA one-based range 1..46"
-	if stat_power < 0 or stat_power > 0xFF:
-		return "stat_power must be an unsigned 8-bit value"
-	if main_game_state < 0 or main_game_state > 0xFF:
-		return "main_game_state must be an unsigned 8-bit value"
 	var record_end := EQUIPMENT_TABLE_OFFSET + equipment_id * EQUIPMENT_RECORD_SIZE
 	if rom.size() < record_end:
 		return "ROM is shorter than the selected equipment record"
 	return ""
+
+static func _is_u8(value: int) -> bool:
+	return value >= 0 and value <= 0xFF

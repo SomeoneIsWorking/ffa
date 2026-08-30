@@ -41,6 +41,14 @@ func set_max_hp(value: int) -> bool:
 	_max_hp = value
 	return true
 
+func fill_to_max(value: int) -> bool:
+	if not _is_u16(value):
+		_validation_error = "full HP value must be an unsigned 16-bit value"
+		return false
+	_max_hp = value
+	_current_hp = value
+	return true
+
 ## Adds a decoded item effect to HP and clamps to the FFA max-HP field.
 func restore_health(amount: int) -> Dictionary:
 	if not _is_u16(amount):

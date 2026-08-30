@@ -37,6 +37,10 @@ func _init() -> void:
 	_check(not CombatInputs.decode_weapon(rom, 1, -1).ok and
 		not CombatInputs.decode_weapon(rom, 1, 10, 0x100).ok,
 		"invalid stat and game-state bytes are rejected")
+	var defense: Dictionary = CombatInputs.resolve_defense(2, 2, 2)
+	_check(defense.ok and defense.total_dp == 6 and
+		not CombatInputs.resolve_defense(-1, 2, 2).ok,
+		"runtime defense totals share one validated FFA byte-arithmetic owner")
 	var real_rom_path := OS.get_environment("GODOT_FFA_ROM").strip_edges()
 	if not real_rom_path.is_empty():
 		var real_rom := FileAccess.get_file_as_bytes(real_rom_path)
