@@ -4,7 +4,8 @@ extends RefCounted
 ## Native owner for FFA's player status byte and the bounded status timing path.
 ##
 ## The persistent flags and timing constants mirror bank02:$78c6's updateStatusEffects path.
-## Graphics, music, and menu presentation remain session/presentation concerns.
+## Cross-owner HP, RNG, and defense consequences live in player_status_runtime.gd; graphics, music,
+## and menu presentation remain session/presentation concerns.
 
 const POISON: int = 1 << 0
 const DARK: int = 1 << 1

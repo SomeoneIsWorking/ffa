@@ -623,3 +623,11 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 - where: third_party/FFA-Disassembly/src/bank02_player_menus.asm, third_party/FFA-Disassembly/src/bank00.asm, third_party/FFA-Disassembly/src/bank03_npc.asm, godot/game/npc_status_effects.gd, godot/game/native_player_effects.gd, godot/game/native_npc_actor.gd
 - gap: No live guest-vs-native Mute/Sleep differential yet. Native presentation does not show an enemy status indicator, and stored bits are rebuilt with room-local NPC state on load rather than observed in a live save-during-status trace.
 - notes: Timer expiry disables the global behavior gate without clearing each runtime status byte; recasting replaces only the selected family's timer and marks the currently vulnerable slots.
+
+### godot-player-moogle-defense — Godot FFA Moogle defense projection
+- status: re-partial
+- deps: disasm-gate, godot-new-game-state, godot-save-load-contract
+- evidence: Claim C127: byte-identical bank02 `$78b5-$78c5`, `$79ba-$79d1`, and `$4f79-$4f8f` ground the save/zero/restore and active equipment-recompute behavior. Focused status-runtime tests and the real-ROM production session cover actual infliction, active equipment replacement, snapshot reconstruction, Moogle-item clearing, and natural 480-tick expiry through one cross-owner consequence boundary.
+- where: third_party/FFA-Disassembly/src/bank02_player_menus.asm, godot/game/player_status.gd, godot/game/player_status_runtime.gd, godot/app/native_game_session.gd
+- gap: No live guest-vs-native Moogle differential yet. The native player still lacks FFA's Moogle graphics, movement restriction, and music/presentation reactions.
+- notes: The base DP is always re-derived from current stats/equipment; it is not a second persisted authority. The runtime merely exposes zero while the Moogle bit is active, matching the source's recompute-then-zero order.

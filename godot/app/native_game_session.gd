@@ -10,6 +10,7 @@ const NewGameState = preload("res://godot/game/new_game_state.gd")
 const PlayerVitals = preload("res://godot/game/player_vitals.gd")
 const PlayerMana = preload("res://godot/game/player_mana.gd")
 const PlayerStatus = preload("res://godot/game/player_status.gd")
+const PlayerStatusRuntime = preload("res://godot/game/player_status_runtime.gd")
 const EnemyContactDamage = preload("res://godot/game/enemy_contact_damage.gd")
 const EnemyProjectileDamage = preload("res://godot/game/enemy_projectile_damage.gd")
 const PlayerShieldBlock = preload("res://godot/game/player_shield_block.gd")
@@ -306,8 +307,12 @@ func _fixed_tick(injected_held_buttons: int = -1) -> void:
 	if (_player.last_input.newly_pressed_buttons & InputFrame.ITEM) != 0:
 		_last_item_use = _player_effects.use_equipped_item(
 			_player_stats, Callable(self, "_refresh_player_combat_totals"), _npc_roster.target_states())
+		if not _refresh_cleared_status(_last_item_use, "item"):
+			return
 	if (_player.last_input.newly_pressed_buttons & InputFrame.SPELL) != 0:
 		_last_spell_cast = _player_effects.cast_equipped_spell(_player_stats, _npc_roster.target_states())
+		if not _refresh_cleared_status(_last_spell_cast, "spell"):
+			return
 	_tick_npc_actor()
 	_tick_projectiles()
 	_sync_target_state()
@@ -400,10 +405,24 @@ func _refresh_player_combat_totals() -> Dictionary:
 	var totals := PlayerCombatInputs.refresh_state(_player_stats,
 		_equipment_definitions, _inventory, _main_game_state)
 	if totals.ok:
+		var status_flags := 0 if _player_status == null else int(_player_status.flags)
+		var defense := PlayerStatusRuntime.resolve_effective_defense(int(totals.total_dp), status_flags)
+		if not defense.ok:
+			return defense
+		totals["base_dp"] = int(defense.base_defense)
+		totals["total_dp"] = int(defense.effective_defense)
 		_weapon_inputs = totals
-		_player_defense = int(totals.total_dp)
+		_player_defense = int(defense.effective_defense)
 		_player_elemental_resistances = int(totals.elemental_resistances)
 	return totals
+
+func _refresh_cleared_status(result: Dictionary, source: String) -> bool:
+	if not result.get("ok", false) or int(result.get("status_cleared", 0)) == 0:
+		return true
+	var refreshed := _refresh_player_combat_totals()
+	if not refreshed.ok:
+		_fail_session("native %s status refresh failed: %s" % [source, refreshed.error])
+	return bool(refreshed.ok)
 
 func _sync_target_state() -> void:
 	if _npc_roster == null:
@@ -529,48 +548,29 @@ func _apply_enemy_contact_damage(target: Dictionary) -> void:
 		player_marker.visible = false
 
 func _resolve_status_after_hit(status_mask: int, damage: int) -> Dictionary:
-	if damage <= 0 or status_mask & PlayerStatus.CLEARABLE_MASK == 0:
-		return {"ok": true, "inflicted": 0}
-	var random_result: Dictionary = _random_state.next_byte()
-	if not random_result.ok:
-		return random_result
-	var roll: Dictionary = PlayerStatus.resolve_infliction(status_mask, int(random_result.value))
-	if not roll.ok:
-		return roll
-	var inflicted := int(roll.inflicted)
-	if inflicted != 0:
-		var status_result: Dictionary = _player_status.inflict(inflicted)
-		if not status_result.ok:
-			return status_result
-	return {"ok": true, "inflicted": inflicted, "random_byte": int(random_result.value)}
+	var result := PlayerStatusRuntime.resolve_after_hit(
+		_player_status, _random_state, status_mask, damage)
+	if result.ok and int(result.inflicted) != 0:
+		var combat_refresh := _refresh_player_combat_totals()
+		if not combat_refresh.ok:
+			return combat_refresh
+	return result
 
 func _tick_player_status() -> void:
 	_last_status_tick = {}
 	if _player_status == null or _player_vitals == null:
 		return
-	var tick_result: Dictionary = _player_status.tick(_player_vitals.max_hp,
-		_player_vitals.current_hp)
+	var tick_result := PlayerStatusRuntime.tick(_player_status, _player_vitals, _main_game_state)
 	if not tick_result.ok:
-		_rom_error = "native status tick failed: %s" % tick_result.error
-		status_label.text = _rom_error
-		set_process(false)
+		_fail_session("native status tick failed: %s" % tick_result.error)
 		return
-	if int(tick_result.damage) > 0:
-		var damaged: Dictionary = _player_vitals.subtract_damage(int(tick_result.damage))
-		if not damaged.ok:
-			_rom_error = "native status damage application failed: %s" % damaged.error
-			status_label.text = _rom_error
-			set_process(false)
-			return
-	if int(tick_result.healing) > 0:
-		var healed: Dictionary = _player_vitals.restore_health(int(tick_result.healing))
-		if not healed.ok:
-			_rom_error = "native status healing application failed: %s" % healed.error
-			status_label.text = _rom_error
-			set_process(false)
+	if int(tick_result.expired) != 0:
+		var combat_refresh := _refresh_player_combat_totals()
+		if not combat_refresh.ok:
+			_fail_session("native status combat refresh failed: %s" % combat_refresh.error)
 			return
 	_last_status_tick = tick_result
-	if _player_vitals.is_defeated():
+	if bool(tick_result.defeated):
 		_player_defeated = true
 		player_marker.visible = false
 

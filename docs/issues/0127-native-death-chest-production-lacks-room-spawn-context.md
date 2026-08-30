@@ -1,0 +1,36 @@
+---
+id: 127
+title: Native death chest production lacks faithful room spawn context
+status: open
+symptom: The pure death-chest conversion is ready, but the authored Godot roster cannot supply the three current FFA room spawn types without inventing them.
+tags: godot,npc,spawn,death,chest,room,S010,S016
+created: 2026-08-30
+updated: 2026-08-30
+---
+
+## Root cause
+
+FFA does not derive the three death-chest slots from the actors that happen to be alive. A room
+script executes `sSET_NPC_TYPES`, selecting one of 109 `NPCSpawnPointers` rows; bank03
+`setNpcSpawnTable` then consumes three random bytes and chooses one of four actor IDs for each of
+that row's three columns. `processNpcDeath` later scans those retained room-local values.
+
+The current Godot roster is a checked-in set of representative authored actors spread across
+multiple rooms. Its source records kind, object ID, position, and direction, but neither the source
+room-script spawn-table index nor the three RNG-selected types. Deriving slots from roster order,
+first occurrence, or actor kind would therefore manufacture a source input and can select the wrong
+chest actor/open-script buffer.
+
+## Required resolution
+
+Add a room-activation/spawn owner that grounds the current room's `sSET_NPC_TYPES` operand, consumes
+the shared RNG in source order when that room is activated, retains exactly three selected actor
+types, and binds spawned actors to that room context. Only then may production call
+`FfaDeathChestConversion.resolve`; interactive chest actors and open-script effects remain a
+separate owned boundary.
+
+## Dead end avoided
+
+Do not annotate `native-actors.txt` with guessed spawn slots and do not pass three nonmatching
+sentinel values merely to force the source's slot-zero fallback. Both make the visible chest appear
+while certifying fabricated provenance.

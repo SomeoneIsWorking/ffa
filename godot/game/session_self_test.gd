@@ -401,6 +401,53 @@ func _run_real_session() -> void:
 	await process_frame
 	var status_session: Node = status_game.get_node("Session")
 	status_session._npc_actor.blocked_on_opaque_action = true
+	var moogle_seed := _find_status_seed(status_session._random_state, PlayerStatus.MOOGLE)
+	_check(moogle_seed.x >= 0 and moogle_seed.y >= 0,
+		"real FFA random table exposes a positive Moogle infliction case")
+	status_session._random_state.state0 = moogle_seed.x
+	status_session._random_state.state1 = moogle_seed.y
+	var moogle_hit: Dictionary = status_session._resolve_status_after_hit(PlayerStatus.MOOGLE, 1)
+	_check(moogle_hit.ok and moogle_hit.inflicted == PlayerStatus.MOOGLE and
+		status_session._player_status.has(PlayerStatus.MOOGLE) and
+		status_session._weapon_inputs.base_dp == 6 and
+		status_session._weapon_inputs.total_dp == 0 and status_session._player_defense == 0,
+		"production Moogle infliction exposes zero DP while retaining canonical base defense")
+	_check(status_session._inventory.give_equipment(19).added and
+		status_session._inventory.install_equipped_loadout({"weapon_id": 1, "helm_id": 39,
+			"armor_id": 19, "shield_id": 28}).ok and
+		status_session._refresh_player_combat_totals().ok and
+		status_session._weapon_inputs.base_dp == 14 and status_session._player_defense == 0,
+		"equipment refresh updates Moogle's retained DP without exposing it")
+	var moogle_snapshot: Dictionary = status_session.native_snapshot()
+	_check(status_session._player_status.clear(PlayerStatus.MOOGLE).ok and
+		status_session._refresh_player_combat_totals().ok and status_session._player_defense == 14,
+		"Moogle restore fixture first exposes the updated equipment defense")
+	var moogle_restore: Dictionary = status_session._restore_native_snapshot(moogle_snapshot)
+	_check(moogle_restore.ok and status_session._player_status.has(PlayerStatus.MOOGLE) and
+		status_session._weapon_inputs.base_dp == 14 and status_session._player_defense == 0,
+		"production snapshot restore reconstructs Moogle's zero-defense projection")
+	_check(status_session._inventory.give_item(17).added and status_session._inventory.equip_item(17),
+		"production status fixture equips the decoded Moogle-curing potion")
+	status_session._fixed_tick(InputFrame.ITEM)
+	_check(status_session._last_item_use.ok and
+		status_session._last_item_use.status_cleared == PlayerStatus.MOOGLE and
+		not status_session._player_status.has(PlayerStatus.MOOGLE) and
+		status_session._weapon_inputs.base_dp == 14 and status_session._player_defense == 14,
+		"production Moogle cure restores the latest equipment-derived DP")
+	status_session._fixed_tick(0)
+	_check(status_session._inventory.install_equipped_loadout({"weapon_id": 1, "helm_id": 39,
+		"armor_id": 17, "shield_id": 28}).ok and
+		status_session._refresh_player_combat_totals().ok and status_session._player_defense == 6,
+		"status fixture restores the canonical loadout after the Moogle transaction")
+	_check(status_session._player_status.inflict(PlayerStatus.MOOGLE).ok and
+		status_session._refresh_player_combat_totals().ok and status_session._player_defense == 0,
+		"production expiry fixture reinstalls Moogle through its authoritative owner")
+	for _tick in PlayerStatus.STATUS_DURATION_FRAMES:
+		status_session._tick_player_status()
+	_check(not status_session._player_status.has(PlayerStatus.MOOGLE) and
+		status_session._last_status_tick.expired == PlayerStatus.MOOGLE and
+		status_session._weapon_inputs.base_dp == 6 and status_session._player_defense == 6,
+		"natural Moogle expiry restores the current equipment-derived defense")
 	var status_roll_state0: int = status_session._random_state.state0
 	var status_roll_state1: int = status_session._random_state.state1
 	var status_roll_sample: Dictionary = status_session._random_state.next_byte()
@@ -538,6 +585,7 @@ func _run_real_session() -> void:
 		projectile_session._projectile_roster.projectiles.is_empty(),
 		"native action $02 spawns, advances, and consumes the Rabite projectile on player hit")
 	projectile_game.queue_free()
+
 	var projectile_shield_game: Node = load("res://godot/game.tscn").instantiate()
 	root.add_child(projectile_shield_game)
 	await process_frame
@@ -617,6 +665,22 @@ func _run_real_session() -> void:
 	if _failures.is_empty():
 		print("FFA Godot session self-test: %d real-ROM checks passed" % _checks)
 	quit(1 if not _failures.is_empty() else 0)
+
+func _find_status_seed(random_state: RefCounted, status_mask: int) -> Vector2i:
+	var original := Vector2i(int(random_state.state0), int(random_state.state1))
+	for state0 in 0x100:
+		for state1 in 0x100:
+			random_state.state0 = state0
+			random_state.state1 = state1
+			var sample: Dictionary = random_state.next_byte()
+			var resolved: Dictionary = PlayerStatus.resolve_infliction(status_mask, int(sample.value))
+			if resolved.ok and int(resolved.inflicted) == status_mask:
+				random_state.state0 = original.x
+				random_state.state1 = original.y
+				return Vector2i(state0, state1)
+	random_state.state0 = original.x
+	random_state.state1 = original.y
+	return Vector2i(-1, -1)
 
 func _cleanup_menu_saves() -> void:
 	for slot in [1, 2]:

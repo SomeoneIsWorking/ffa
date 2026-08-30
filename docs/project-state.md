@@ -298,7 +298,11 @@ immunity-filtered NPC bits, exact selected-action gates, pause/expiry, and trans
 `godot/game/player_status.gd`
 owns the persistent poison/dark/stone/moogle/Fuji bit field, FFA's successful-hit second-roll
 infliction mask, five 480-tick lifetimes, and the periodic Poison/Fuji deltas; status-item masks are
-decoded from the FFA records and applied through that owner. `godot/game/native_menu.gd` owns the adapted M/Z/X item,
+decoded from the FFA records and applied through that owner. `godot/game/player_status_runtime.gd`
+composes those flags with the authoritative RNG, vitals, and derived-combat owners. In particular,
+Moogle exposes zero total DP while retaining the latest equipment-derived base DP; equipment changes
+while transformed update that base, and item clearing, natural expiry, and snapshot reconstruction
+all restore or reapply the projection through the same boundary (claim C127). `godot/game/native_menu.gd` owns the adapted M/Z/X item,
 magic, and category-routed equipment selection pages; opening it pauses native simulation and the overlay only
 presents that state. Native save schema v4 persists all four player stats but excludes derived combat
 projections plus the transient RNG, Will gauge, main-state byte, NPC records, and projectile records identified by claim C116; the
@@ -410,7 +414,9 @@ and supported effects through the session without executing ROM script code. No 
 content is installed yet.
 The native session now emits and resolves the Rabite's action `$02` projectile request and applies
 the evidenced status mask after successful contact/projectile damage. `player_status.gd` advances
-the five known status lifetimes and returns the evidenced Poison/Fuji deltas; graphics/music
+the five known status lifetimes and returns the evidenced Poison/Fuji deltas;
+`player_status_runtime.gd` applies those deltas and Moogle's active zero-DP projection without
+duplicating status, RNG, vitals, or equipment state. Dark/Stone/Moogle graphics, movement, and music
 reactions and room-script status calls remain missing. Item effects outside the Cure-family,
 status-clearing, Crystal, timed-stat-buff, and Mute/Sleep paths, pickup, other spell/item effects,
 production death-chest spawning/opening, live-oracle death-reward and level-up differential coverage, original level-up window/music timing,

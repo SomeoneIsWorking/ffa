@@ -4,7 +4,7 @@ extends RefCounted
 ## Player HP is stored independently from movement in FFA's WRAM status block.  This owner keeps
 ## those two little-endian values and the proven saturating subtraction; callers own initialization,
 ## damage calculation and death-state policy. Player status deltas are resolved by player_status.gd
-## and applied through this owner at the session boundary.
+## and applied through this owner by player_status_runtime.gd.
 const CURRENT_HP_ADDRESS: int = 0xD7B2
 const MAX_HP_ADDRESS: int = 0xD7B4
 
