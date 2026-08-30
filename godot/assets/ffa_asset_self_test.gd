@@ -57,7 +57,7 @@ func _test_decoder_with_synthetic_bytes() -> void:
 			"pose exposes the evidenced metasprite tile pair")
 
 	var billboard := PlayerBillboard.new()
-	var billboard_error: Error = billboard.load_from_rom(bytes)
+	var billboard_error: Error = billboard.load_from_pose(pose)
 	_check(billboard_error == OK, "player billboard consumes the decoded production pose")
 	_check(billboard.texture != null, "player billboard creates a nearest-filtered texture")
 	billboard.free()

@@ -28,7 +28,9 @@ func _run_real_session() -> void:
 	_check(session._player != null, "real-ROM session initializes its native player")
 	_check(session._sword_streams.size() == 16,
 		"session prepares every directional attack stream during initialization")
-	_check(session._rom.is_empty(), "session releases source ROM bytes after initialization")
+	_check(not session.get_property_list().any(func(property: Dictionary) -> bool:
+		return String(property.name) == "_rom"),
+		"session has no source-ROM storage after cached initialization")
 	_check(session._player_vitals != null and session._player_vitals.current_hp == 19 and
 		session._player_vitals.max_hp == 19, "session installs explicit native player vitals")
 	_check(session._player_mana != null and session._player_mana.current_mana == 6 and
@@ -142,7 +144,9 @@ func _run_real_session() -> void:
 			"production item input consumes a Cure-family charge and restores native HP")
 	_check(session._random_state != null and session._random_state.is_valid() and
 		session._will_charge.charge == 1, "session retains valid native charge and RNG state")
-	_check(session._rabite_stats.ok and session._rabite_stats.stat_index == 0x11 and
+	var rabite_stats: Dictionary = session._npc_stats_by_index[
+		int(session._rabite_definition.stat_table_index)]
+	_check(rabite_stats.ok and rabite_stats.stat_index == 0x11 and
 		session._targets[0].physical_defense == 1, "session installs the FFA Rabite stat inputs")
 	_check(session._npc_roster.actors.size() == 6 and session._targets.size() == 6 and
 		session._targets[0].object_id == 7 and session._targets[2].object_id == 9 and

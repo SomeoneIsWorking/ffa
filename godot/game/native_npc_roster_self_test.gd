@@ -19,6 +19,11 @@ func _init() -> void:
 		file_result.entries[3].kind == "goblin" and file_result.entries[4].kind == "jellyfish" and
 		file_result.entries[5].kind == "swampman",
 		"native actor roster loads the checked-in roster through both high-action families")
+	var actor_ids := Roster.required_actor_ids(file_result.entries)
+	_check(actor_ids.ok and actor_ids.actor_ids == [0x11, 0x12, 0x14, 0x15],
+		"native actor roster exposes one sorted decoder dependency set")
+	var unknown_ids := Roster.required_actor_ids([{"kind": "unknown"}])
+	_check(not unknown_ids.ok, "native actor roster rejects an unmapped cache dependency")
 	_check(Roster.validate_authored_floor(Vector3(4.0, 0.0, 4.0), Callable(self, "_zero_floor")).is_empty(),
 		"native actor roster accepts an authored height equal to the gameplay floor")
 	_check("disagrees" in Roster.validate_authored_floor(Vector3(4.0, 3.0, 4.0),

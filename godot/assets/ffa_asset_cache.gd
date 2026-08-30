@@ -1,0 +1,285 @@
+class_name FfaAssetCache
+extends RefCounted
+
+const RomSource = preload("res://godot/assets/ffa_rom_source.gd")
+const PrivateFileStore = preload("res://godot/assets/ffa_private_file_store.gd")
+const PlayerDecoder = preload("res://godot/assets/ffa_player_decoder.gd")
+const AttackFrameDecoder = preload("res://godot/assets/ffa_attack_frame_decoder.gd")
+const NpcDecoder = preload("res://godot/assets/ffa_npc_decoder.gd")
+const ProjectileDecoder = preload("res://godot/assets/ffa_projectile_decoder.gd")
+const ItemDecoder = preload("res://godot/assets/ffa_item_decoder.gd")
+const ProgressionDecoder = preload("res://godot/assets/ffa_progression_decoder.gd")
+const RandomState = preload("res://godot/game/ffa_random.gd")
+
+const DEFAULT_CACHE_PATH := "user://ffa-install/assets-v1.bin"
+const CACHE_FORMAT := "ffa-native-assets"
+const CACHE_VERSION := 1
+const CACHE_MAX_BYTES := 8 * 1024 * 1024
+const CACHE_MAGIC_HEX := "4646414341434845"
+const DIGEST_HEX_BYTES := 64
+const CACHE_HEADER_BYTES := 8 + DIGEST_HEX_BYTES
+
+## Load a validated private bundle or rebuild it through the production decoders.
+static func load_or_build(rom: PackedByteArray, actor_ids: Array,
+		cache_path: String = DEFAULT_CACHE_PATH) -> Dictionary:
+	var validation := RomSource.validate_base_rom(rom)
+	if not validation.ok:
+		return _failure("asset cache requires the exact FFA base ROM: %s" % validation.error)
+	var normalized := _normalize_actor_ids(actor_ids)
+	if not normalized.ok:
+		return normalized
+	var cached := _load_cache(cache_path, normalized.ids)
+	if cached.ok:
+		cached.cache_hit = true
+		return cached
+	var provisioned := _provision_validated(rom, normalized.ids, cache_path)
+	if provisioned.ok:
+		provisioned.cache_hit = false
+		provisioned.rebuilt_because = cached.error
+	return provisioned
+
+## Read the durable cache without retaining or reopening source ROM bytes.
+static func load_cache(actor_ids: Array, cache_path: String = DEFAULT_CACHE_PATH) -> Dictionary:
+	var normalized := _normalize_actor_ids(actor_ids)
+	if not normalized.ok:
+		return normalized
+	return _load_cache(cache_path, normalized.ids)
+
+## Force a deterministic rebuild for the non-launching provisioning command.
+static func provision(rom: PackedByteArray, actor_ids: Array,
+		cache_path: String = DEFAULT_CACHE_PATH) -> Dictionary:
+	var validation := RomSource.validate_base_rom(rom)
+	if not validation.ok:
+		return _failure("asset cache requires the exact FFA base ROM: %s" % validation.error)
+	var normalized := _normalize_actor_ids(actor_ids)
+	if not normalized.ok:
+		return normalized
+	var result := _provision_validated(rom, normalized.ids, cache_path)
+	if result.ok:
+		result.cache_hit = false
+	return result
+
+static func _provision_validated(rom: PackedByteArray, actor_ids: Array[int],
+		cache_path: String) -> Dictionary:
+	var built := _build_bundle(rom, actor_ids)
+	if not built.ok:
+		return built
+	var payload_bytes := var_to_bytes(built.bundle)
+	var payload_digest := _sha256(payload_bytes)
+	if payload_digest.length() != DIGEST_HEX_BYTES:
+		return _failure("could not checksum the encoded asset payload")
+	var envelope := {
+		"format": CACHE_FORMAT,
+		"version": CACHE_VERSION,
+		"source_sha1": RomSource.BASE_ROM_SHA1,
+		"actor_ids": actor_ids,
+		"payload_sha256": payload_digest,
+		"payload_bytes": payload_bytes,
+	}
+	var cache_bytes := _frame_envelope(envelope)
+	if cache_bytes.is_empty() or cache_bytes.size() > CACHE_MAX_BYTES:
+		return _failure("encoded asset cache has %d bytes; expected 1..%d" %
+			[cache_bytes.size(), CACHE_MAX_BYTES])
+	var stored := PrivateFileStore.replace_bytes(cache_path, cache_bytes)
+	if not stored.ok:
+		return _failure("could not store the private asset cache: %s" % stored.error)
+	var verified := _load_cache(cache_path, actor_ids)
+	if not verified.ok:
+		return _failure("stored asset cache did not verify: %s" % verified.error)
+	return verified
+
+static func _load_cache(cache_path: String, actor_ids: Array[int]) -> Dictionary:
+	if not FileAccess.file_exists(cache_path):
+		return _failure("private asset cache is missing: %s" % cache_path)
+	var size := FileAccess.get_size(cache_path)
+	if size < CACHE_HEADER_BYTES + 4 or size > CACHE_MAX_BYTES:
+		return _failure("private asset cache is malformed: %d bytes is outside %d..%d" %
+			[size, CACHE_HEADER_BYTES + 4, CACHE_MAX_BYTES])
+	var file := FileAccess.open(cache_path, FileAccess.READ)
+	if file == null:
+		return _failure("could not open the private asset cache: %s" %
+			error_string(FileAccess.get_open_error()))
+	var bytes := file.get_buffer(size)
+	if bytes.size() != size:
+		return _failure("private asset cache read %d of %d bytes" % [bytes.size(), size])
+	var magic := _magic_bytes()
+	if bytes.slice(0, magic.size()) != magic:
+		return _failure("private asset cache magic does not match")
+	var stored_digest := bytes.slice(magic.size(), CACHE_HEADER_BYTES).get_string_from_utf8()
+	var envelope_bytes := bytes.slice(CACHE_HEADER_BYTES)
+	if stored_digest.length() != DIGEST_HEX_BYTES or stored_digest != _sha256(envelope_bytes):
+		return _failure("private asset cache file checksum does not match")
+	var decoded: Variant = bytes_to_var(envelope_bytes)
+	if not decoded is Dictionary:
+		return _failure("private asset cache envelope is malformed")
+	var envelope: Dictionary = decoded
+	if String(envelope.get("format", "")) != CACHE_FORMAT or \
+			int(envelope.get("version", -1)) != CACHE_VERSION:
+		return _failure("private asset cache format or version is unsupported")
+	if String(envelope.get("source_sha1", "")) != RomSource.BASE_ROM_SHA1:
+		return _failure("private asset cache was built from a different ROM identity")
+	var cached_ids: Variant = envelope.get("actor_ids", [])
+	if not cached_ids is Array or Array(cached_ids) != actor_ids:
+		return _failure("private asset cache actor set does not match the authored roster")
+	var payload_bytes: Variant = envelope.get("payload_bytes", PackedByteArray())
+	if not payload_bytes is PackedByteArray or payload_bytes.is_empty():
+		return _failure("private asset cache payload is missing")
+	var payload_digest := String(envelope.get("payload_sha256", ""))
+	if payload_digest.length() != DIGEST_HEX_BYTES or payload_digest != _sha256(payload_bytes):
+		return _failure("private asset cache payload checksum does not match")
+	var payload_variant: Variant = bytes_to_var(payload_bytes)
+	if not payload_variant is Dictionary:
+		return _failure("private asset cache payload is malformed")
+	var payload: Dictionary = payload_variant
+	var payload_error := _validate_bundle(payload, actor_ids)
+	if not payload_error.is_empty():
+		return _failure("private asset cache payload is invalid: %s" % payload_error)
+	return {"ok": true, "bundle": payload, "path": cache_path,
+		"source_sha1": RomSource.BASE_ROM_SHA1, "actor_ids": actor_ids}
+
+static func _build_bundle(rom: PackedByteArray, actor_ids: Array[int]) -> Dictionary:
+	var player_pose := PlayerDecoder.decode_pose(rom, 3, false)
+	if not player_pose.ok:
+		return _decode_failure("player pose", player_pose)
+	var sword_frame := AttackFrameDecoder.decode_sword_frame(rom)
+	if not sword_frame.ok:
+		return _decode_failure("sword attack frame", sword_frame)
+	var sword_streams: Array = []
+	for stream_offset in sword_frame.stream_offsets:
+		var stream := AttackFrameDecoder.decode_stream(rom, stream_offset)
+		if not stream.ok:
+			return _decode_failure("sword attack stream", stream)
+		sword_streams.append(stream.records)
+	var definitions: Dictionary = {}
+	var stats_by_index: Dictionary = {}
+	for actor_id in actor_ids:
+		var definition := NpcDecoder.decode_actor_definition(rom, actor_id)
+		if not definition.ok:
+			return _decode_failure("NPC $%02x definition" % actor_id, definition)
+		definitions[actor_id] = definition
+		var stat_index := int(definition.stat_table_index)
+		if stats_by_index.has(stat_index):
+			continue
+		var stats := NpcDecoder.decode_stats(rom, stat_index)
+		if not stats.ok:
+			return _decode_failure("NPC stat row $%02x" % stat_index, stats)
+		stats_by_index[stat_index] = stats
+	var behavior_table := NpcDecoder.decode_behavior_table(rom)
+	if not behavior_table.ok:
+		return _decode_failure("NPC behavior table", behavior_table)
+	var rabite: Dictionary = definitions[NpcDecoder.TARGET_ACTOR_ID]
+	var rabite_stats: Dictionary = stats_by_index[int(rabite.stat_table_index)]
+	var projectile := ProjectileDecoder.decode_definition(rom, int(rabite_stats.projectile_type))
+	if not projectile.ok:
+		return _decode_failure("Rabite projectile", projectile)
+	var item_tables := ItemDecoder.decode_tables(rom)
+	if not item_tables.ok:
+		return _decode_failure("item tables", item_tables)
+	var progression := ProgressionDecoder.decode(rom)
+	if not progression.ok:
+		return _decode_failure("progression tables", progression)
+	var random_table := rom.slice(RandomState.TABLE_OFFSET,
+		RandomState.TABLE_OFFSET + RandomState.TABLE_SIZE)
+	var bundle := {
+		"player_pose": player_pose,
+		"sword_attack_frame": sword_frame,
+		"sword_streams": sword_streams,
+		"npc_definitions": definitions,
+		"npc_stats_by_index": stats_by_index,
+		"npc_behavior_table": behavior_table.rows,
+		"projectile_definition": projectile,
+		"item_definitions": item_tables.items,
+		"spell_definitions": item_tables.spells,
+		"equipment_definitions": item_tables.equipment,
+		"progression_tables": progression,
+		"random_table": random_table,
+	}
+	var bundle_error := _validate_bundle(bundle, actor_ids)
+	if not bundle_error.is_empty():
+		return _failure("decoded asset bundle is invalid: %s" % bundle_error)
+	return {"ok": true, "bundle": bundle}
+
+static func _validate_bundle(bundle: Dictionary, actor_ids: Array[int]) -> String:
+	var player_pose: Variant = bundle.get("player_pose", {})
+	if not player_pose is Dictionary or not player_pose.get("ok", false):
+		return "player pose is missing"
+	var sword_frame: Variant = bundle.get("sword_attack_frame", {})
+	if not sword_frame is Dictionary or not sword_frame.get("ok", false):
+		return "sword attack frame is missing"
+	var streams: Variant = bundle.get("sword_streams", [])
+	if not streams is Array or streams.size() != AttackFrameDecoder.DIRECTIONAL_STREAM_COUNT:
+		return "sword stream count is not %d" % AttackFrameDecoder.DIRECTIONAL_STREAM_COUNT
+	var definitions: Variant = bundle.get("npc_definitions", {})
+	if not definitions is Dictionary or definitions.size() != actor_ids.size():
+		return "NPC definition set does not match the authored actor set"
+	var stats: Variant = bundle.get("npc_stats_by_index", {})
+	if not stats is Dictionary or stats.is_empty():
+		return "NPC stat rows are missing"
+	for actor_id in actor_ids:
+		if not definitions.has(actor_id) or not definitions[actor_id].get("ok", false):
+			return "NPC definition $%02x is missing" % actor_id
+		var stat_index := int(definitions[actor_id].get("stat_table_index", -1))
+		if not stats.has(stat_index) or not stats[stat_index].get("ok", false):
+			return "NPC stat row $%02x is missing" % stat_index
+	var behavior: Variant = bundle.get("npc_behavior_table", {})
+	if not behavior is Dictionary or behavior.size() != NpcDecoder.BEHAVIOR_TABLE_ROW_COUNT:
+		return "NPC behavior table row count is not %d" % NpcDecoder.BEHAVIOR_TABLE_ROW_COUNT
+	var projectile: Variant = bundle.get("projectile_definition", {})
+	if not projectile is Dictionary or not projectile.get("ok", false):
+		return "projectile definition is missing"
+	for entry in [["item_definitions", ItemDecoder.ITEM_RECORD_COUNT],
+			["spell_definitions", ItemDecoder.SPELL_RECORD_COUNT],
+			["equipment_definitions", ItemDecoder.EQUIPMENT_RECORD_COUNT]]:
+		var records: Variant = bundle.get(entry[0], {})
+		if not records is Dictionary or records.size() != entry[1]:
+			return "%s count is not %d" % [entry[0], entry[1]]
+	var progression: Variant = bundle.get("progression_tables", {})
+	if not progression is Dictionary or not progression.get("ok", false) or \
+			progression.get("thresholds", []).size() != ProgressionDecoder.XP_THRESHOLD_COUNT or \
+			progression.get("choices", []).size() != ProgressionDecoder.CHOICE_COUNT:
+		return "progression tables are incomplete"
+	var random_table: Variant = bundle.get("random_table", PackedByteArray())
+	if not random_table is PackedByteArray or random_table.size() != RandomState.TABLE_SIZE:
+		return "random table is not %d bytes" % RandomState.TABLE_SIZE
+	return ""
+
+static func _normalize_actor_ids(actor_ids: Array) -> Dictionary:
+	var unique: Dictionary = {NpcDecoder.TARGET_ACTOR_ID: true}
+	for value in actor_ids:
+		if typeof(value) != TYPE_INT:
+			return _failure("asset cache actor IDs must be integers")
+		var actor_id := int(value)
+		if actor_id < 0 or actor_id >= NpcDecoder.NPC_DATA_RECORD_COUNT:
+			return _failure("asset cache actor ID $%02x is outside the NPC table" % actor_id)
+		unique[actor_id] = true
+	var ids: Array[int] = []
+	for actor_id in unique:
+		ids.append(int(actor_id))
+	ids.sort()
+	return {"ok": true, "ids": ids}
+
+static func _sha256(bytes: PackedByteArray) -> String:
+	var context := HashingContext.new()
+	if context.start(HashingContext.HASH_SHA256) != OK:
+		return ""
+	context.update(bytes)
+	return context.finish().hex_encode()
+
+static func _frame_envelope(envelope: Dictionary) -> PackedByteArray:
+	var envelope_bytes := var_to_bytes(envelope)
+	var digest := _sha256(envelope_bytes)
+	if digest.length() != DIGEST_HEX_BYTES:
+		return PackedByteArray()
+	var framed := _magic_bytes()
+	framed.append_array(digest.to_utf8_buffer())
+	framed.append_array(envelope_bytes)
+	return framed
+
+static func _magic_bytes() -> PackedByteArray:
+	return CACHE_MAGIC_HEX.hex_decode()
+
+static func _decode_failure(label: String, result: Dictionary) -> Dictionary:
+	return _failure("%s failed: %s" % [label, result.get("error", "unknown decoder error")])
+
+static func _failure(message: String) -> Dictionary:
+	return {"ok": false, "error": message}

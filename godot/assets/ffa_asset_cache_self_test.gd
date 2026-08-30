@@ -1,0 +1,100 @@
+extends SceneTree
+
+const RomSource = preload("res://godot/assets/ffa_rom_source.gd")
+const AssetCache = preload("res://godot/assets/ffa_asset_cache.gd")
+const PrivateFileStore = preload("res://godot/assets/ffa_private_file_store.gd")
+
+const CACHE_PATH := "user://ffa-asset-cache-selftest/assets.bin"
+const ACTOR_IDS := [0x11, 0x12, 0x14, 0x15]
+
+var _checks := 0
+var _failures: Array[String] = []
+
+func _init() -> void:
+	call_deferred("_run")
+
+func _run() -> void:
+	_cleanup()
+	var source := RomSource.load_base_rom()
+	if not source.ok:
+		_failures.append("the configured real FFA ROM is required for cache integration: %s" %
+			source.error)
+		_finish()
+		return
+	var provisioned := AssetCache.provision(source.bytes, ACTOR_IDS, CACHE_PATH)
+	_check(provisioned.ok and not provisioned.cache_hit and FileAccess.file_exists(CACHE_PATH) and
+			not FileAccess.file_exists(CACHE_PATH + ".preparing") and
+			not FileAccess.file_exists(CACHE_PATH + ".previous"),
+		"provisioning transactionally writes one private cache without residue")
+	if not provisioned.ok:
+		_finish()
+		return
+	var bundle: Dictionary = provisioned.bundle
+	_check(bundle.sword_streams.size() == 16 and bundle.npc_definitions.size() == ACTOR_IDS.size() and
+			bundle.npc_behavior_table.size() == 30 and bundle.item_definitions.size() == 57 and
+			bundle.spell_definitions.size() == 8 and bundle.equipment_definitions.size() == 46 and
+			bundle.progression_tables.thresholds.size() == 101 and bundle.random_table.size() == 256,
+		"the durable bundle preserves every production decoder denominator")
+	var without_rom := AssetCache.load_cache(ACTOR_IDS, CACHE_PATH)
+	_check(without_rom.ok and without_rom.bundle == bundle,
+		"the exact provisioned bundle reloads without source ROM bytes")
+	var cache_hit := AssetCache.load_or_build(source.bytes, ACTOR_IDS, CACHE_PATH)
+	_check(cache_hit.ok and cache_hit.cache_hit and cache_hit.bundle == bundle,
+		"normal initialization reuses a valid source-identified cache")
+	var wrong_actor_set := AssetCache.load_cache([0x11, 0x12], CACHE_PATH)
+	_check(not wrong_actor_set.ok and "actor set" in String(wrong_actor_set.error),
+		"a cache built for a different authored actor set is rejected")
+	var invalid_ids := AssetCache.load_cache(["rabite"], CACHE_PATH)
+	_check(not invalid_ids.ok and "integers" in String(invalid_ids.error),
+		"non-numeric actor identities are rejected before cache access")
+
+	var framed := FileAccess.get_file_as_bytes(CACHE_PATH)
+	framed[framed.size() - 1] = framed[framed.size() - 1] ^ 0xFF
+	PrivateFileStore.replace_bytes(CACHE_PATH, framed)
+	var corrupt_file := AssetCache.load_cache(ACTOR_IDS, CACHE_PATH)
+	_check(not corrupt_file.ok and "file checksum" in String(corrupt_file.error),
+		"a one-byte envelope corruption is rejected before variant decoding")
+	var restored := AssetCache.provision(source.bytes, ACTOR_IDS, CACHE_PATH)
+	var envelope: Dictionary = bytes_to_var(FileAccess.get_file_as_bytes(CACHE_PATH).slice(
+		AssetCache.CACHE_HEADER_BYTES))
+	var supported_version: int = int(envelope.version)
+	envelope.version = supported_version + 1
+	PrivateFileStore.replace_bytes(CACHE_PATH, AssetCache._frame_envelope(envelope))
+	var stale_schema := AssetCache.load_cache(ACTOR_IDS, CACHE_PATH)
+	_check(restored.ok and not stale_schema.ok and "version" in String(stale_schema.error),
+		"an unsupported cache schema is rejected")
+	envelope.version = supported_version
+	var payload: PackedByteArray = envelope.payload_bytes
+	payload[0] = payload[0] ^ 0xFF
+	envelope.payload_bytes = payload
+	PrivateFileStore.replace_bytes(CACHE_PATH, AssetCache._frame_envelope(envelope))
+	var corrupt_payload := AssetCache.load_cache(ACTOR_IDS, CACHE_PATH)
+	_check(not corrupt_payload.ok and "checksum" in String(corrupt_payload.error),
+		"a one-byte payload corruption is rejected by the stored checksum")
+	var rebuilt := AssetCache.load_or_build(source.bytes, ACTOR_IDS, CACHE_PATH)
+	_check(rebuilt.ok and not rebuilt.cache_hit and "checksum" in String(rebuilt.rebuilt_because) and
+			rebuilt.bundle == bundle,
+		"normal initialization rebuilds a rejected cache through the production decoders")
+	PrivateFileStore.replace_bytes(CACHE_PATH, PackedByteArray([0x01, 0x02, 0x03]))
+	var malformed := AssetCache.load_cache(ACTOR_IDS, CACHE_PATH)
+	_check(not malformed.ok and "malformed" in String(malformed.error),
+		"a malformed cache envelope is rejected instead of producing empty assets")
+	_cleanup()
+	_finish()
+
+func _cleanup() -> void:
+	for path in [CACHE_PATH, CACHE_PATH + ".preparing", CACHE_PATH + ".previous"]:
+		if FileAccess.file_exists(path):
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+
+func _check(condition: bool, description: String) -> void:
+	_checks += 1
+	if not condition:
+		_failures.append(description)
+
+func _finish() -> void:
+	for failure in _failures:
+		push_error("FFA asset-cache self-test: " + failure)
+	if _failures.is_empty():
+		print("FFA asset-cache self-test: %d checks passed" % _checks)
+	quit(1 if not _failures.is_empty() else 0)

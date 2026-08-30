@@ -117,11 +117,11 @@ synthesis as an unimplemented step.
 
 Evidence: `scripts/verify.py` runs clang-format, the structure ratchet, Python instrument selftests,
 a Clang/Ninja build, CTest, the application selftest, and clang-tidy. The most recent complete gate
-passed on 2026-08-30 after adding the exact equipped player-shield contact reaction: format; the
-320-file structure check with the Godot session held at 819 lines beneath its 821-line ratchet; every
-Python instrument selftest; the Godot editor load and all 49 configured Godot self-tests, including
-ten shield-contact-reaction checks, 46 native-game checks, 120 native-NPC-actor checks, five roster
-checks, 98 real-ROM session checks, and twelve production-scene startup checks; the exact
+passed on 2026-08-30 after adding the versioned private FFA asset cache: format; the 324-file
+structure check with the Godot session lowered to its 757-line ratchet; every Python instrument
+selftest; the Godot editor load and all 50 configured Godot self-tests, including eleven asset-cache
+checks, ten shield-contact-reaction checks, 46 native-game checks, 120 native-NPC-actor checks,
+seven roster checks, 98 real-ROM session checks, and twelve production-scene startup checks; the exact
 84-byte/scalar new-game, 480-case/36,992-tick NPC-action, and eight-case player-shield-contact live
 oracles with mutations rejected; 52/52 CTest cases; 16/16 application selftests; and all 57
 configured first-party translation units under aggregate clang-tidy. The zero-argument launcher
@@ -216,7 +216,13 @@ ROM or ZIP; `ffa_rom_source.gd` bounds the archive, requires exactly one SHA-1-m
 transactionally stores ZIP content in private user storage, persists the selection, and the shell
 reloads the scene without moving that policy into the session (issue #122). `godot/world/authored_world_topology.gd` supplies the authored
 spawn and support projection used by the session. `godot/assets/ffa_rom_source.gd` validates the supplied base image
-by size and SHA-1; `godot/assets/ffa_player_decoder.gd`, `godot/assets/ffa_npc_decoder.gd`,
+by size and SHA-1; `godot/assets/ffa_private_file_store.gd` owns transactional replacement for
+the import, selection, and asset-cache bytes; and `godot/assets/ffa_asset_cache.gd` provisions or
+loads a versioned, checksummed bundle keyed by that SHA-1 and the sorted authored actor set. Its
+eleven-case real-ROM self-test reloads the bundle without source bytes, rejects wrong actor sets,
+non-numeric IDs, stale schema, outer/payload checksum corruption, and a malformed envelope, and proves automatic
+rebuild; `./run.sh --provision` exposes the same production path without launching (instrument I036,
+issue #126). The session has no raw-ROM member. `godot/assets/ffa_player_decoder.gd`, `godot/assets/ffa_npc_decoder.gd`,
 `godot/app/player_billboard.gd`, `godot/app/npc_billboard.gd`, and `godot/app/native_npc_roster.gd` decode, bind, and present FFA actors during
 scene initialization. `godot/assets/ffa_attack_frame_decoder.gd` decodes the evidenced sword header,
 all 16 directional stream pointers, and signed source-offset records; `godot/game/active_attack.gd`
@@ -347,9 +353,7 @@ tick. The run found and fixed discarded cadenced/melee positions, zero-delay rec
 only the counter half instead of the whole `$52f8` routine, and the missing outer terminal delay-1
 write.
 
-Gap: initialization currently decodes actor textures, the sword/NPC definitions, the shared behavior
-table, and the required stat rows directly from the validated ROM, then releases the source bytes;
-a durable generated asset cache/provisioning command is not yet present. Three hand-authored Rabites,
+Gap: three hand-authored Rabites,
 one Goblin, one Jellyfish, and one Swampman now come from `data/diorama/native-actors.txt`, with
 stable object IDs, six of eight runtime slots, spawn RNG order, and
 dynamic billboard markers owned by `native_npc_roster.gd`. The

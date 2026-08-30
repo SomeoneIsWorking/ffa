@@ -22,20 +22,23 @@ on your machine and kept in a private cache.
 git clone --recurse-submodules <this repo>
 ./run.sh                  # launches the native Godot game
 ./run.sh --editor         # opens the hand-authored voxel world in Godot
+./run.sh --provision      # rebuilds the private FFA asset cache without launching
 ```
 
 `run.sh` is a slim shim into the locked `uv` environment. `bootstrap.py` discovers Godot from
 `GODOT_BIN`, `PATH`, or the conventional `~/dev/Godot*` install and refuses with platform-specific
-install commands when it is missing. The native session validates the FFA ROM during setup, decodes
-the required presentation/data tables, releases the source bytes, and then runs only native Godot
-state. It never executes the FFA ROM, opens AoM data, or applies a DX patch.
+install commands when it is missing. Setup validates the FFA ROM and transactionally provisions a
+versioned, checksummed bundle of the required presentation/data tables in Godot user storage. The
+native session reuses that bundle, retains no source bytes, and then runs only native Godot state.
+It never executes the FFA ROM, opens AoM data, or applies a DX patch.
 
 On first launch, choose the base ROM directly or choose a ZIP containing exactly one matching ROM.
 The game validates the exact 256 KiB image before saving the selection; ZIP input is copied into
 private Godot user storage, while a directly selected ROM remains in its original location. An
 `.env` entry or repo-local drop-in remains available for automated and developer setups.
 The startup screen also exposes **Change ROM**; a replacement does not become active until it passes
-the same validation, and **Back** leaves the current choice untouched.
+the same validation, and **Back** leaves the current choice untouched. A missing, corrupt,
+wrong-version, or wrong-actor-set asset cache is rebuilt through the same production decoders.
 
 The game opens on a native startup screen with **New Game**, **Slot 1**, and **Slot 2**. Use the
 arrow keys and Z to confirm. Empty or invalid slots are identified and refused without entering

@@ -37,6 +37,19 @@ static func load_from_file(path: String = "res://data/diorama/native-actors.txt"
 		return _failure("native actor source is missing: %s" % path)
 	return parse_text(FileAccess.get_file_as_string(path), path)
 
+static func required_actor_ids(entries: Array[Dictionary]) -> Dictionary:
+	var unique: Dictionary = {}
+	for entry in entries:
+		var kind := String(entry.get("kind", ""))
+		if not ACTOR_IDS.has(kind):
+			return _failure("native actor kind %s has no FFA actor ID" % kind)
+		unique[int(ACTOR_IDS[kind])] = true
+	var actor_ids: Array[int] = []
+	for actor_id in unique:
+		actor_ids.append(int(actor_id))
+	actor_ids.sort()
+	return {"ok": true, "actor_ids": actor_ids}
+
 static func parse_text(text: String, path: String = "native-actors.txt") -> Dictionary:
 	var entries: Array[Dictionary] = []
 	var object_ids: Dictionary = {}

@@ -1,11 +1,7 @@
 extends Node3D
 
 const RomSource = preload("res://godot/assets/ffa_rom_source.gd")
-const AttackFrameDecoder = preload("res://godot/assets/ffa_attack_frame_decoder.gd")
-const NpcDecoder = preload("res://godot/assets/ffa_npc_decoder.gd")
-const ProjectileDecoder = preload("res://godot/assets/ffa_projectile_decoder.gd")
-const ItemDecoder = preload("res://godot/assets/ffa_item_decoder.gd")
-const ProgressionDecoder = preload("res://godot/assets/ffa_progression_decoder.gd")
+const AssetCache = preload("res://godot/assets/ffa_asset_cache.gd")
 const FixedStepDriver = preload("res://godot/game/fixed_step_driver.gd")
 const ActiveAttack = preload("res://godot/game/active_attack.gd")
 const CombatResolver = preload("res://godot/game/combat_resolver.gd")
@@ -47,14 +43,12 @@ const InputFrame = preload("res://godot/game/input_frame.gd")
 var _player: RefCounted
 var _driver: RefCounted
 var _floor_query: Callable
-var _rom: PackedByteArray
 var _rom_error := ""
 # FFA seeds RNG from save integrity/VBlank; native loads keep the current pair for room reconstruction.
 const NATIVE_NEW_GAME_RANDOM_STATE := Vector2i(0, 0)
 var _sword_attack_frame: Dictionary = {}
 var _sword_streams: Array = []
 var _rabite_definition: Dictionary = {}
-var _rabite_stats: Dictionary = {}
 var _npc_definitions: Dictionary = {}
 var _npc_stats_by_index: Dictionary = {}
 var _npc_behavior_table: Dictionary = {}
@@ -108,88 +102,38 @@ func _ready() -> void:
 		status_label.text = "FFA ROM required\n%s" % _rom_error
 		set_process(false)
 		return
-	_rom = loaded.bytes
-	_sword_attack_frame = AttackFrameDecoder.decode_sword_frame(_rom)
-	if not _sword_attack_frame.ok:
-		_rom_error = "sword attack frame failed: %s" % _sword_attack_frame.error
-		status_label.text = _rom_error
-		set_process(false)
-		return
-	_sword_streams.clear()
-	for stream_offset in _sword_attack_frame.stream_offsets:
-		var stream := AttackFrameDecoder.decode_stream(_rom, stream_offset)
-		if not stream.ok:
-			_rom_error = "sword attack stream failed: %s" % stream.error
-			status_label.text = _rom_error
-			set_process(false)
-			return
-		_sword_streams.append(stream.records)
-	_rabite_definition = NpcDecoder.decode_rabite_definition(_rom)
-	if not _rabite_definition.ok:
-		_rom_error = "Rabite presentation failed: %s" % _rabite_definition.error
-		status_label.text = _rom_error
-		set_process(false)
-		return
-	_rabite_stats = NpcDecoder.decode_stats(_rom, int(_rabite_definition.stat_table_index))
-	if not _rabite_stats.ok:
-		_rom_error = "Rabite stats failed: %s" % _rabite_stats.error
-		status_label.text = _rom_error
-		set_process(false)
-		return
-	_projectile_definition = ProjectileDecoder.decode_definition(_rom, int(_rabite_stats.projectile_type))
-	if not _projectile_definition.ok:
-		_rom_error = "Rabite projectile failed: %s" % _projectile_definition.error
-		status_label.text = _rom_error
-		set_process(false)
-		return
 	var actor_source := NativeNpcRoster.load_from_file()
 	if not actor_source.ok:
 		_rom_error = "native actor source failed: %s" % actor_source.error
 		status_label.text = _rom_error
 		set_process(false)
 		return
-	var behavior_table := NpcDecoder.decode_behavior_table(_rom)
-	if not behavior_table.ok:
-		_rom_error = "NPC behavior table failed: %s" % behavior_table.error
+	var actor_ids := NativeNpcRoster.required_actor_ids(actor_source.entries)
+	if not actor_ids.ok:
+		_rom_error = "native actor source failed: %s" % actor_ids.error
 		status_label.text = _rom_error
 		set_process(false)
 		return
-	_npc_behavior_table = behavior_table.rows
-	for entry in actor_source.entries:
-		var actor_id: int = int(NativeNpcRoster.ACTOR_IDS[entry.kind])
-		if not _npc_definitions.has(actor_id):
-			var definition := NpcDecoder.decode_actor_definition(_rom, actor_id)
-			if not definition.ok:
-				_rom_error = "NPC %s definition failed: %s" % [entry.kind, definition.error]
-				status_label.text = _rom_error
-				set_process(false)
-				return
-			_npc_definitions[actor_id] = definition
-		var selected_definition: Dictionary = _npc_definitions[actor_id]
-		var stat_index: int = int(selected_definition.stat_table_index)
-		if not _npc_stats_by_index.has(stat_index):
-			var stats := NpcDecoder.decode_stats(_rom, stat_index)
-			if not stats.ok:
-				_rom_error = "NPC %s stats failed: %s" % [entry.kind, stats.error]
-				status_label.text = _rom_error
-				set_process(false)
-				return
-			_npc_stats_by_index[stat_index] = stats
-	var item_tables := ItemDecoder.decode_tables(_rom)
-	if not item_tables.ok:
-		_rom_error = "FFA item tables failed: %s" % item_tables.error
+	var cached := AssetCache.load_or_build(loaded.bytes, actor_ids.actor_ids)
+	loaded.erase("bytes")
+	if not cached.ok:
+		_rom_error = "FFA asset provisioning failed: %s" % cached.error
 		status_label.text = _rom_error
 		set_process(false)
 		return
-	_item_definitions = item_tables.items
-	_spell_definitions = item_tables.spells
-	_equipment_definitions = item_tables.equipment
-	var progression_tables := ProgressionDecoder.decode(_rom)
-	if not progression_tables.ok:
-		_rom_error = "FFA progression tables failed: %s" % progression_tables.error
-		status_label.text = _rom_error
-		set_process(false)
-		return
+	var bundle: Dictionary = cached.bundle
+	_sword_attack_frame = bundle.sword_attack_frame
+	_sword_streams = bundle.sword_streams
+	_npc_definitions = bundle.npc_definitions
+	_npc_stats_by_index = bundle.npc_stats_by_index
+	_npc_behavior_table = bundle.npc_behavior_table
+	_projectile_definition = bundle.projectile_definition
+	_item_definitions = bundle.item_definitions
+	_spell_definitions = bundle.spell_definitions
+	_equipment_definitions = bundle.equipment_definitions
+	var rabite_id: int = int(NativeNpcRoster.ACTOR_IDS.rabite)
+	_rabite_definition = _npc_definitions[rabite_id]
+	var progression_tables: Dictionary = bundle.progression_tables
 	var new_game_state := NewGameState.create(_equipment_definitions)
 	if not new_game_state.ok:
 		_rom_error = "FFA new-game state failed: %s" % new_game_state.error
@@ -221,9 +165,7 @@ func _ready() -> void:
 		status_label.text = _rom_error
 		set_process(false)
 		return
-	var random_table := _rom.slice(RandomState.TABLE_OFFSET,
-		RandomState.TABLE_OFFSET + RandomState.TABLE_SIZE)
-	_random_state = RandomState.new(random_table, NATIVE_NEW_GAME_RANDOM_STATE.x,
+	_random_state = RandomState.new(bundle.random_table, NATIVE_NEW_GAME_RANDOM_STATE.x,
 		NATIVE_NEW_GAME_RANDOM_STATE.y)
 	if not _random_state.is_valid():
 		_rom_error = "native random setup is invalid"
@@ -270,16 +212,12 @@ func _ready() -> void:
 		status_label.text = _rom_error
 		set_process(false)
 		return
-	var billboard_error: Error = player_marker.load_from_rom(_rom)
+	var billboard_error: Error = player_marker.load_from_pose(bundle.player_pose)
 	if billboard_error != OK:
 		_rom_error = "player presentation failed: %s" % error_string(billboard_error)
 		status_label.text = _rom_error
 		set_process(false)
 		return
-
-	# Every presentation and attack definition is now owned by native Godot state.  Do not retain
-	# the source image beyond initialization: gameplay must not become a hidden ROM reader.
-	_rom = PackedByteArray()
 	var authored_spawn: Variant = world.authored_spawn()
 	if not authored_spawn is Vector3:
 		_rom_error = "authored native spawn is missing from the world source"

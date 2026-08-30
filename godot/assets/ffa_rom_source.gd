@@ -1,6 +1,8 @@
 class_name FfaRomSource
 extends RefCounted
 
+const PrivateFileStore = preload("res://godot/assets/ffa_private_file_store.gd")
+
 ## Runtime provisioning for the user-supplied Final Fantasy Adventure base image.
 ##
 ## This file owns path discovery and image identity. It never accepts a file merely because it
@@ -171,7 +173,7 @@ static func _accept_zip(path: String, import_path: String) -> Dictionary:
 		return _failure("selected ZIP scanned %d entries and %d ROM candidate(s), but found %d exact %s image(s).%s" %
 			[entries.size(), candidates, matches.size(), BASE_ROM_NAME, detail])
 	var match: Dictionary = matches[0]
-	var stored := _atomic_replace_bytes(import_path, match.bytes)
+	var stored := PrivateFileStore.replace_bytes(import_path, match.bytes)
 	if not stored.ok:
 		return stored
 	return {"ok": true, "bytes": match.bytes, "path": import_path, "source": "ZIP:%s" % match.member,
@@ -205,55 +207,10 @@ static func _read_selection(selection_path: String) -> Dictionary:
 
 static func _persist_selection(path: String, selection_path: String) -> Dictionary:
 	var payload := JSON.stringify({"version": SELECTION_VERSION, "path": path}).to_utf8_buffer()
-	var written := _atomic_replace_bytes(selection_path, payload)
+	var written := PrivateFileStore.replace_bytes(selection_path, payload)
 	if not written.ok:
 		return _failure("could not save the FFA ROM selection: %s" % written.error)
 	return {"ok": true}
-
-static func _atomic_replace_bytes(path: String, bytes: PackedByteArray) -> Dictionary:
-	var destination := ProjectSettings.globalize_path(path)
-	var parent := destination.get_base_dir()
-	var directory_error := DirAccess.make_dir_recursive_absolute(parent)
-	if directory_error != OK:
-		return _failure("could not create %s: %s" % [parent, error_string(directory_error)])
-	var preparing := destination + ".preparing"
-	var previous := destination + ".previous"
-	if FileAccess.file_exists(preparing):
-		var stale_error := DirAccess.remove_absolute(preparing)
-		if stale_error != OK:
-			return _failure("could not clean stale preparation: %s" % error_string(stale_error))
-	var file := FileAccess.open(preparing, FileAccess.WRITE)
-	if file == null:
-		return _failure("could not prepare %s: %s" % [destination, error_string(FileAccess.get_open_error())])
-	file.store_buffer(bytes)
-	file.flush()
-	file.close()
-	if FileAccess.get_size(preparing) != bytes.size():
-		DirAccess.remove_absolute(preparing)
-		return _failure("prepared file size does not match the accepted bytes")
-	if FileAccess.file_exists(previous):
-		var old_backup_error := DirAccess.remove_absolute(previous)
-		if old_backup_error != OK:
-			DirAccess.remove_absolute(preparing)
-			return _failure("could not clean the previous backup: %s" % error_string(old_backup_error))
-	var moved_previous := false
-	if FileAccess.file_exists(destination):
-		var preserve_error := DirAccess.rename_absolute(destination, previous)
-		if preserve_error != OK:
-			DirAccess.remove_absolute(preparing)
-			return _failure("could not preserve the previous accepted file: %s" % error_string(preserve_error))
-		moved_previous = true
-	var accept_error := DirAccess.rename_absolute(preparing, destination)
-	if accept_error != OK:
-		if moved_previous:
-			DirAccess.rename_absolute(previous, destination)
-		return _failure("could not accept the prepared file: %s" % error_string(accept_error))
-	if moved_previous:
-		var cleanup_error := DirAccess.remove_absolute(previous)
-		if cleanup_error != OK:
-			return _failure("accepted the new file but could not remove its backup: %s" %
-				error_string(cleanup_error))
-	return {"ok": true, "path": path}
 
 static func _read_dotenv(root: String) -> Dictionary:
 	var path := root.path_join(DOTENV_NAME)

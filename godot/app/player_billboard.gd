@@ -1,6 +1,5 @@
 extends Sprite3D
 
-const PlayerDecoder = preload("res://godot/assets/ffa_player_decoder.gd")
 const VoxelScale = preload("res://godot/game/voxel_scale.gd")
 
 const PLAYER_PALETTE := [
@@ -10,10 +9,9 @@ const PLAYER_PALETTE := [
 	Color(0.90, 0.75, 0.49, 1.0),
 ]
 
-func load_from_rom(rom: PackedByteArray) -> Error:
-	var pose: Dictionary = PlayerDecoder.decode_pose(rom, 3, false)
-	if not pose.ok:
-		push_error("FFA player billboard could not decode pose: %s" % pose.error)
+func load_from_pose(pose: Dictionary) -> Error:
+	if not pose.get("ok", false) or not pose.get("tiles", []) is Array or pose.tiles.size() != 4:
+		push_error("FFA player billboard needs one decoded four-tile pose")
 		return ERR_INVALID_DATA
 
 	var image := Image.create(16, 16, false, Image.FORMAT_RGBA8)

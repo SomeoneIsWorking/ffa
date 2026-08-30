@@ -73,12 +73,20 @@ Godot is now the intended native product/editor host. When no configured ROM exi
 exact matching ROM inside a bounded ZIP is validated by `godot/assets/ffa_rom_source.gd`, persisted
 in private Godot user storage, and followed by a clean scene reload. The startup Change ROM action
 uses the same transaction and can return without replacing the current selection. Picker/import policy never
-enters the gameplay session. `godot/world/terrain_document.gd` is the
+enters the gameplay session. `godot/assets/ffa_private_file_store.gd` is the one transactional-byte
+replacement owner for accepted ZIP content, selection metadata, and the generated asset cache.
+`godot/assets/ffa_asset_cache.gd` runs the production decoders into a versioned bundle keyed by the
+exact base-ROM SHA-1 and sorted authored actor IDs; it checks the serialized payload, rejects stale
+or corrupt envelopes, and rebuilds them from the validated ROM. `./run.sh --provision` composes the
+same ROM, roster-dependency, and cache owners without launching, while the session consumes only the
+decoded bundle and has no raw-ROM member (instrument I036, issue #126).
+`godot/world/terrain_document.gd` is the
 Godot-side source reader/writer for the same `.terrain` files, `godot/world/voxel_world_preview.gd`
 emits their 1/16-lattice surfaces, and `godot/editor/terrain_authoring_dock.gd` provides the first
 hand-tuning surface. `godot/game.tscn` is the first native initialization/movement/combat-timeline
-slice: it validates the FFA ROM, decodes the player, sword frame definition, and inventory tables,
-and builds those presentation/runtime inputs at scene start. `godot/assets/ffa_attack_frame_decoder.gd`
+slice: it validates the FFA ROM, loads or builds the player, sword-frame, NPC, inventory,
+progression, projectile, and random-table bundle, and releases the source before gameplay.
+`godot/assets/ffa_attack_frame_decoder.gd`
 owns the ROM-derived immutable frame and signed source-offset stream data; `godot/assets/ffa_item_decoder.gd`
 owns copied item/spell/equipment metadata; `godot/game/active_attack.gd` owns the bounded
 normal-standing sword timeline; `godot/game/inventory.gd` owns native slot/equipment state and

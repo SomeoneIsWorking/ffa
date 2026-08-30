@@ -13,12 +13,17 @@ from pathlib import Path
 
 
 PROJECT_SCENE = "res://godot/game.tscn"
+PROVISION_SCRIPT = "res://godot/app/native_asset_provision.gd"
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Launch the native FFA Godot game.")
-    parser.add_argument("--editor", action="store_true", help="open the project in Godot's editor")
-    parser.add_argument("--check", action="store_true", help="run the non-launching Godot project checks")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--editor", action="store_true", help="open the project in Godot's editor")
+    mode.add_argument("--check", action="store_true", help="run the non-launching Godot project checks")
+    mode.add_argument(
+        "--provision", action="store_true", help="build the private FFA asset cache without launching"
+    )
     parser.add_argument("--godot", type=Path, help="Godot executable to use")
     args, passthrough = parser.parse_known_args(argv)
     project_root = Path(__file__).resolve().parent
@@ -30,6 +35,11 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.check:
         command = [sys.executable, str(project_root / "tools" / "check_godot_project.py")]
+        return subprocess.run(command, cwd=project_root, check=False).returncode
+
+    if args.provision:
+        command = [str(godot), "--headless", "--path", str(project_root), "--script", PROVISION_SCRIPT]
+        command.extend(passthrough)
         return subprocess.run(command, cwd=project_root, check=False).returncode
 
     command = [str(godot), "--path", str(project_root)]

@@ -18,6 +18,15 @@ replaced by a fallback. Missing files, ambiguous drop-ins, malformed `.env` line
 and unknown SHA-1 values fail with an error. The accepted image is exactly 256 KiB with SHA-1
 `8b93c55ee2660c60cf86dd70058f96ace98782c8`.
 
+`ffa_private_file_store.gd` owns transactional replacement for accepted ZIP bytes, selection
+metadata, and derived cache bytes. `ffa_asset_cache.gd` provisions the production player pose,
+sword streams, authored NPC definitions/stat rows, behavior rows, projectile, inventory,
+progression, and RNG inputs into `user://ffa-install/assets-v1.bin`. Its envelope binds schema
+version, the exact ROM SHA-1, the sorted authored actor-ID set, and SHA-256 checksums for both the
+outer serialized envelope and its payload.
+The session loads or rebuilds this bundle and never stores source ROM bytes. Run
+`./run.sh --provision` to force the same provisioning path without launching the game.
+
 ## Presentation decoder
 
 `ffa_player_decoder.gd` decodes the real FFA player artwork format:
@@ -48,6 +57,7 @@ From the repository root:
 
 ```sh
 godot --headless --path . --script res://godot/assets/ffa_asset_self_test.gd
+godot --headless --path . --script res://godot/assets/ffa_asset_cache_self_test.gd
 ```
 
 The self-test constructs synthetic bytes for positive 2bpp/pose cases and negative range,
