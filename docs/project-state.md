@@ -286,7 +286,11 @@ reaches level 2, next XP 44, stats 3/4/2/3, AP 8, DP 7, HP 19, and MP 6 without 
 Reward-class NPC deaths now apply the stat row's XP and gold through `npc_death_rewards.gd`, with
 independent `base + ((base * random) >> 11)` bonuses, saturated writes, the following low-three-bit
 chest roll, and one dispatch per runtime object (claim C118). A production Rabite death awards 1 XP
-and 2 gold; later inactive ticks cannot repeat that object's transaction.
+and 2 gold; later inactive ticks cannot repeat that object's transaction. The pure conversion suffix
+now scans exactly three supplied current spawn types, selects the first matching slot or source's
+slot-zero fallback, rejects a zero chest-script index, and returns chest actor `$0c..$0e`, the
+matching open-script slot, and nearest-tile position (claim C122). Production still lacks a faithful
+room-local provider for those three spawn types and an interactive chest runtime.
 `godot/game/native_script_events.gd` ports the bounded FFA IfFlags/set/clear and indexed
 money/item/magic/equipment effects, including automatic cannot-carry and insufficient-money flags;
 `godot/game/native_save_store.gd` provides a versioned checked native envelope, and the session
@@ -381,7 +385,7 @@ the evidenced status mask after successful contact/projectile damage. `player_st
 the five known status lifetimes and returns the evidenced Poison/Fuji deltas; graphics/music
 reactions and room-script status calls remain missing. Item effects outside the Cure-family,
 status-clearing, Crystal, timed-stat-buff, and Mute/Sleep paths, pickup, other spell/item effects,
-death-chest conversion, live-oracle death-reward and level-up differential coverage, original level-up window/music timing,
+production death-chest spawning/opening, live-oracle death-reward and level-up differential coverage, original level-up window/music timing,
 authored trigger content and full room-script interpretation, prop interaction/vertical clearance, room streaming, and complete actor
 behavior remain missing, so this scene is the native product start but not yet the complete game.
 

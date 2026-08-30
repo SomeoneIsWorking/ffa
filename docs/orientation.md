@@ -95,7 +95,10 @@ confirmed growth preview/commit, stat caps, and full HP/MP recomputation. The se
 `godot/app/native_level_up_overlay.gd` only draws that modal state.
 `godot/game/npc_death_rewards.gd` owns `processNpcDeath`'s reward-class gate, independent XP/gold
 bonus rolls, saturated progression writes, and following chest roll. The roster dispatches that
-transaction once per dead runtime object; room spawn-slot matching and chest conversion remain separate.
+transaction once per dead runtime object. `godot/game/death_chest_conversion.gd` owns the exact
+three-current-spawn-type scan, first-match/default-zero slot rule, zero-script refusal, chest actor
+mapping, and nearest-tile position transfer (claim C122). The authored scene still lacks the
+room-local spawn-type provider and interactive chest execution needed to call that owner in production.
 `godot/game/native_script_events.gd` owns the bounded FFA flag/reward effect boundary, and
 `godot/game/native_save_store.gd` owns the versioned native save envelope.
 `godot/game/native_save_controller.gd` owns confirmed two-slot menu commands and transactional
