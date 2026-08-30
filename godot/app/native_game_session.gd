@@ -9,7 +9,7 @@ const FixedStepDriver = preload("res://godot/game/fixed_step_driver.gd")
 const ActiveAttack = preload("res://godot/game/active_attack.gd")
 const CombatResolver = preload("res://godot/game/combat_resolver.gd")
 const DamageResolver = preload("res://godot/game/weapon_damage_resolver.gd")
-const CombatSetup = preload("res://godot/game/native_combat_setup.gd")
+const NewGameState = preload("res://godot/game/new_game_state.gd")
 const PlayerVitals = preload("res://godot/game/player_vitals.gd")
 const PlayerMana = preload("res://godot/game/player_mana.gd")
 const PlayerStatus = preload("res://godot/game/player_status.gd")
@@ -47,6 +47,11 @@ var _driver: RefCounted
 var _floor_query: Callable
 var _rom: PackedByteArray
 var _rom_error := ""
+
+# FFA's title path does not have one canonical RNG seed: save-integrity register results seed it,
+# then every VBlank advances it before gameplay. The native product chooses one explicit stable
+# seed so identical new games remain deterministic; loaded games restore their saved pair.
+const NATIVE_NEW_GAME_RANDOM_STATE := Vector2i(0, 0)
 var _sword_attack_frame: Dictionary = {}
 var _sword_streams: Array = []
 var _rabite_definition: Dictionary = {}
@@ -125,12 +130,6 @@ func _ready() -> void:
 		status_label.text = _rom_error
 		set_process(false)
 		return
-	var combat_setup := CombatSetup.load_file()
-	if not combat_setup.ok:
-		_rom_error = "native combat setup failed: %s" % combat_setup.error
-		status_label.text = _rom_error
-		set_process(false)
-		return
 	_rabite_stats = NpcDecoder.decode_stats(_rom, int(_rabite_definition.stat_table_index))
 	if not _rabite_stats.ok:
 		_rom_error = "Rabite stats failed: %s" % _rabite_stats.error
@@ -185,6 +184,12 @@ func _ready() -> void:
 	_item_definitions = item_tables.items
 	_spell_definitions = item_tables.spells
 	_equipment_definitions = item_tables.equipment
+	var new_game_state := NewGameState.create(_equipment_definitions)
+	if not new_game_state.ok:
+		_rom_error = "FFA new-game state failed: %s" % new_game_state.error
+		status_label.text = _rom_error
+		set_process(false)
+		return
 	var inventory_result := Inventory.create(_item_definitions, _spell_definitions, _equipment_definitions)
 	if not inventory_result.ok:
 		_rom_error = "native inventory setup failed: %s" % inventory_result.error
@@ -195,31 +200,14 @@ func _ready() -> void:
 	_menu = NativeMenuState.new(_inventory)
 	_save_controller = SaveController.new(Callable(self, "native_snapshot"),
 		Callable(self, "_restore_native_snapshot"))
-	var equipment_result: Dictionary = _inventory.give_equipment(int(combat_setup.equipment_id))
-	if not equipment_result.ok or not equipment_result.added or not _inventory.equip_weapon(
-		int(combat_setup.equipment_id)):
-		_rom_error = "native equipment setup failed"
+	var loadout_result: Dictionary = _inventory.install_equipped_loadout(new_game_state.equipment)
+	if not loadout_result.ok:
+		_rom_error = "FFA new-game equipment failed: %s" % loadout_result.error
 		status_label.text = _rom_error
 		set_process(false)
 		return
-	if int(combat_setup.starting_item) > 0:
-		var item_result: Dictionary = _inventory.give_item(int(combat_setup.starting_item))
-		if not item_result.ok or not item_result.added or not _inventory.equip_item(
-			int(combat_setup.starting_item)):
-			_rom_error = "native starting item setup failed"
-			status_label.text = _rom_error
-			set_process(false)
-			return
-	if int(combat_setup.starting_magic) > 0:
-		var magic_result: Dictionary = _inventory.give_magic(int(combat_setup.starting_magic))
-		if not magic_result.ok or not magic_result.added or not _inventory.equip_magic(
-			int(combat_setup.starting_magic)):
-			_rom_error = "native starting magic setup failed"
-			status_label.text = _rom_error
-			set_process(false)
-			return
 	_weapon_inputs = PlayerCombatInputs.decode_weapon(_rom, int(_inventory.equipped_weapon_id),
-		int(combat_setup.stat_power), int(combat_setup.main_game_state))
+		int(new_game_state.stats.power), int(new_game_state.main_game_state))
 	if not _weapon_inputs.ok:
 		_rom_error = "weapon setup failed: %s" % _weapon_inputs.error
 		status_label.text = _rom_error
@@ -227,16 +215,17 @@ func _ready() -> void:
 		return
 	var random_table := _rom.slice(RandomState.TABLE_OFFSET,
 		RandomState.TABLE_OFFSET + RandomState.TABLE_SIZE)
-	_random_state = RandomState.new(random_table, int(combat_setup.random_state0),
-		int(combat_setup.random_state1))
+	_random_state = RandomState.new(random_table, NATIVE_NEW_GAME_RANDOM_STATE.x,
+		NATIVE_NEW_GAME_RANDOM_STATE.y)
 	if not _random_state.is_valid():
 		_rom_error = "native random setup is invalid"
 		status_label.text = _rom_error
 		set_process(false)
 		return
-	_player_vitals = PlayerVitals.new(int(combat_setup.player_current_hp), int(combat_setup.player_max_hp))
-	_player_mana = PlayerMana.new(int(combat_setup.player_current_mana),
-		int(combat_setup.player_max_mana))
+	_player_vitals = PlayerVitals.new(int(new_game_state.vitals.current_hp),
+		int(new_game_state.vitals.max_hp))
+	_player_mana = PlayerMana.new(int(new_game_state.vitals.current_mana),
+		int(new_game_state.vitals.max_mana))
 	if not _player_mana.validation_error.is_empty():
 		_rom_error = "native mana setup failed: %s" % _player_mana.validation_error
 		status_label.text = _rom_error
@@ -248,8 +237,8 @@ func _ready() -> void:
 		status_label.text = _rom_error
 		set_process(false)
 		return
-	_progression = Progression.new(int(combat_setup.progression_level),
-		int(combat_setup.progression_experience), int(combat_setup.progression_money))
+	_progression = Progression.new(int(new_game_state.progression.level),
+		int(new_game_state.progression.experience), int(new_game_state.progression.money))
 	if not _progression.validation_error.is_empty():
 		_rom_error = "native progression setup failed: %s" % _progression.validation_error
 		status_label.text = _rom_error
@@ -257,14 +246,10 @@ func _ready() -> void:
 		return
 	_script_events = ScriptEvents.new(_progression, _inventory)
 	_event_runner = AuthoredEventRunner.new(_script_events)
-	_player_stats = {
-		"stamina": int(combat_setup.stat_stamina),
-		"power": int(combat_setup.stat_power),
-		"will": int(combat_setup.stat_will),
-	}
-	_player_defense = int(combat_setup.player_defense)
-	_main_game_state = int(combat_setup.main_game_state)
-	_will_charge = WillCharge.new(int(combat_setup.will_charge), int(combat_setup.will_subpoint))
+	_player_stats = new_game_state.stats.duplicate(true)
+	_player_defense = int(new_game_state.total_dp)
+	_main_game_state = int(new_game_state.main_game_state)
+	_will_charge = WillCharge.new(int(new_game_state.will_charge), int(new_game_state.will_subpoint))
 	var rabite_error: Error = rabite_marker.load_from_definition(_rabite_definition)
 	if rabite_error != OK:
 		_rom_error = "Rabite presentation failed: %s" % error_string(rabite_error)
@@ -506,7 +491,7 @@ func _cast_equipped_spell() -> void:
 			return
 		random_byte = int(random_result.value)
 	var effect: Dictionary = SpellEffects.resolve(spell_id, _spell_definitions,
-		int(_player_stats.will), _will_charge.charge, random_byte)
+		int(_player_stats.wisdom), _will_charge.charge, random_byte)
 	if not effect.ok:
 		_last_spell_cast = effect
 		return
@@ -778,6 +763,7 @@ func native_snapshot() -> Dictionary:
 		"mana": {"current_mana": _player_mana.current_mana, "max_mana": _player_mana.max_mana},
 		"status": _player_status.snapshot(), "inventory": _inventory.snapshot(),
 		"random": {"state0": _random_state.state0, "state1": _random_state.state1},
+		"will": {"charge": _will_charge.charge, "subpoint": _will_charge.subpoint},
 		"player_stats": _player_stats.duplicate(), "player_defense": _player_defense,
 		"main_game_state": _main_game_state}
 
@@ -809,7 +795,7 @@ func native_authored_event_state() -> Dictionary:
 func _restore_native_snapshot(snapshot_data: Dictionary) -> Dictionary:
 	if int(snapshot_data.get("version", -1)) != SaveStore.VERSION:
 		return {"ok": false, "error": "native snapshot version is unsupported"}
-	for key in ["progression", "player", "vitals", "mana", "status", "inventory", "random",
+	for key in ["progression", "player", "vitals", "mana", "status", "inventory", "random", "will",
 			"player_stats", "player_defense", "main_game_state"]:
 		if not snapshot_data.has(key):
 			return {"ok": false, "error": "native snapshot is missing '%s'" % key}
@@ -843,8 +829,12 @@ func _restore_native_snapshot(snapshot_data: Dictionary) -> Dictionary:
 	var random_data: Dictionary = snapshot_data.random
 	if not _is_u8(int(random_data.get("state0", -1))) or not _is_u8(int(random_data.get("state1", -1))):
 		return {"ok": false, "error": "native snapshot random state is invalid"}
+	var will_data: Dictionary = snapshot_data.will
+	if not _is_u8(int(will_data.get("charge", -1))) or int(will_data.get("charge", -1)) > 0x40 or \
+			not _is_u8(int(will_data.get("subpoint", -1))):
+		return {"ok": false, "error": "native snapshot Will state is invalid"}
 	var stats_data: Dictionary = snapshot_data.player_stats
-	for key in ["stamina", "power", "will"]:
+	for key in ["stamina", "power", "wisdom", "will"]:
 		if not stats_data.has(key) or not _is_u8(int(stats_data[key])):
 			return {"ok": false, "error": "native snapshot player stats are invalid"}
 	if not _is_u8(int(snapshot_data.player_defense)) or not _is_u8(int(snapshot_data.main_game_state)):
@@ -853,12 +843,12 @@ func _restore_native_snapshot(snapshot_data: Dictionary) -> Dictionary:
 	_player.facing = facing
 	_random_state.state0 = int(random_data.state0)
 	_random_state.state1 = int(random_data.state1)
+	_will_charge.charge = int(will_data.charge)
+	_will_charge.subpoint = int(will_data.subpoint)
 	_player_stats = stats_data.duplicate()
 	_player_defense = int(snapshot_data.player_defense)
 	_main_game_state = int(snapshot_data.main_game_state)
 	_player_damage_timer = 0
-	_will_charge.charge = 1
-	_will_charge.subpoint = 0
 	_active_attack = null
 	_player_defeated = _player_vitals.is_defeated()
 	_last_player_damage = {}

@@ -563,3 +563,13 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 - where: godot/game/npc_melee_motion.gd, godot/game/native_npc_actor.gd, godot/app/native_npc_roster.gd, godot/game/npc_high_motion_self_test.gd
 - gap: The routine fixture does not observe applied billboard pose and forces the collision verdict/isolated records, so natural collision, object-to-object effects, organic selection/spawn, and whole-session timing remain unverified.
 - notes: The underlying $90-$9f wrapper arguments alias the existing $50-$5f profile streams; pose selection is consumed on the next ready tick before the action advances.
+
+## state
+
+### godot-new-game-state — Godot canonical FFA new-game player state
+- status: re-verified
+- deps: disasm-gate
+- evidence: Claim C115: after the byte-identical gate, the SameBoy routine oracle reproduces the zero-status boot precondition, poisons both cleared WRAM ranges, invokes bank02:$6e25, and compares 84/84 bounded inventory/equipped bytes plus every represented scalar exactly against godot/game/new_game_state.gd. A changed Wisdom byte is rejected.
+- where: godot/game/new_game_state.gd, src/app/new_game_state_oracle_main.cpp, tools/check_new_game_state_oracle.py
+- gap: This verified step ends at deterministic player-state initialization. FFA title RNG seeding is timing/save-register dependent and the native zero-pair is explicit authored policy; authored-world spatial spawn and startup New Game/load UI are separate state/UI work.
+- notes: The raw six-byte equipped region contains two padding bytes that calulateAPDP overwrites with duplicate total AP/DP. Starting gear is equipped directly while all carried inventory arrays remain empty.

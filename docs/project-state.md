@@ -221,10 +221,16 @@ physical weapon calculation into a queued damage scalar using explicit AP, defen
 charge, and RNG inputs.
 `godot/game/will_charge.gd` reproduces the `$96` subpoint accumulator, `$40` cap, and attack-time
 consumption; `godot/game/ffa_random.gd` owns the ROM-table byte transition without embedding table
-bytes or guessing the startup seed.
+bytes. `godot/game/new_game_state.gd` owns the deterministic fields written by
+`initStartingStatsAndTimers`: HP 19/19, MP 6/6, all four stats at 2, empty carried inventories,
+the directly equipped Broad Sword/Bronze Helm/Bronze Armor/Bronze Shield, AP/DP 6/6, level 1,
+XP 0, next-XP 16, money 50, status 0, and Will 1. The original title path has no single fixed RNG
+seed because it sources the pair from save-integrity register results and advances it every VBlank;
+the native session therefore names its deterministic zero-pair as adapted host policy rather than
+claiming byte parity.
 `godot/game/enemy_contact_damage.gd` ports the player-side eight-pixel planar contact predicate,
-the `$3c` damaged timer, and `playerHit`'s defense-plus-random arithmetic; the player total DP is
-an explicit native setup input rather than a hidden default. The real-ROM session self-test walks
+the `$3c` damaged timer, and `playerHit`'s defense-plus-random arithmetic; player total DP is
+derived by the canonical new-game owner from Stamina plus equipped helm/armor. The real-ROM session self-test walks
 the player to the authored Rabite and verifies that production contact damage reduces native HP.
 `ffa_npc_decoder.gd` also decodes the shared 30-row NPC behavior table and each authored actor's
 source NPC_DATA row. The real-ROM session self-test instantiates three Rabites, one Goblin, one
@@ -237,10 +243,11 @@ decoded eight-pixel vector, speed cadence, size-range collision, and authored-fl
 `godot/game/enemy_projectile_damage.gd` applies elemental reduction before the shared `playerHit`
 owner. The real-ROM session self-test forces action `$02` and verifies projectile hit damage.
 `godot/game/ffa_player_combat_inputs.gd` decodes the supplied ROM's equipment-table AP and weapon
-element masks during setup and applies the evidenced main-state 3/4 AP adjustment, but does not
-invent a current player loadout. `godot/game/native_combat_setup.gd` reads the explicit native
-development fixture from `data/diorama/native-combat.txt`; it is not a replacement for an FFA save
-decoder or a canonical new-game seed.
+element masks during setup and applies the evidenced main-state 3/4 AP adjustment. The current
+loadout now comes from the canonical new-game owner rather than a development fixture. Instrument
+I034 rebuilds the disassembly byte-identically, poisons both guest inventory ranges, invokes
+bank02:`$6e25` in SameBoy, and compares 84/84 inventory/equipped bytes plus every scalar against
+the production Godot projection; its live Wisdom mutation is rejected (claim C115).
 `godot/assets/ffa_item_decoder.gd` copies the bounded bank-02 item, spell, and equipment records
 during setup; `godot/game/inventory.gd` owns the native sixteen-item/eight-spell/twelve-equipment
 state, spell IDs `$01..$08`, unified item IDs `$09..$41`, bit-7 multi-use markers, usage amounts,
@@ -255,9 +262,11 @@ owns the persistent poison/dark/stone/moogle/Fuji bit field, FFA's successful-hi
 infliction mask, five 480-tick lifetimes, and the periodic Poison/Fuji deltas; status-item masks are
 decoded from the FFA records and applied through that owner. `godot/game/native_menu.gd` owns the adapted M/Z/X item,
 magic, and equipment selection pages; opening it pauses native simulation and the overlay only
-presents that state. The real-ROM session self-test verifies all three table
-counts, the copied Cure record, the equipped Broad Sword, production Cure/status-item/Heal input,
-and the status/RNG boundaries after the source bytes are released.
+presents that state. Native save schema v2 persists all four player stats and the Will
+charge/subpoint alongside the existing state; the transactional controller rejects the superseded
+v1 envelope. The real-ROM session self-test verifies all three table counts, the copied Cure record,
+canonical empty inventories and equipped loadout, event-granted Cure/status-item/Heal input, and the
+status/RNG boundaries after the source bytes are released.
 `godot/game/progression_state.gd` owns level, capped experience, money, and 128 script flags;
 `godot/game/native_script_events.gd` ports the bounded FFA IfFlags/set/clear and indexed
 money/item/magic/equipment effects, including automatic cannot-carry and insufficient-money flags;
@@ -291,7 +300,7 @@ a durable generated asset cache/provisioning command is not yet present. Three h
 one Goblin, one Jellyfish, and one Swampman now come from `data/diorama/native-actors.txt`, with
 stable object IDs, six of eight runtime slots, spawn RNG order, and
 dynamic billboard markers owned by `native_npc_roster.gd`. The
-session now consumes the explicit native player setup, advances Will charge, selects normal versus
+session now consumes the canonical native new-game player state, advances Will charge, selects normal versus
 full-Will special sword streams, consumes attack charge,
 advances the FFA random table, queues the resolved first-hit damage with its FFA marker, and applies
 that queue through `target_state.gd` when the ported NPC behavior timer expires. It also applies the

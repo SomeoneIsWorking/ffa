@@ -1,12 +1,13 @@
 extends SceneTree
 
 const Controller = preload("res://godot/game/native_save_controller.gd")
+const SaveStore = preload("res://godot/game/native_save_store.gd")
 
 const TEST_PATH_FORMAT := "user://ffa-native-save-controller-selftest-%d.save"
 
 var _checks := 0
 var _failures := 0
-var _state := {"ok": true, "version": 1, "value": 7}
+var _state := {"ok": true, "version": SaveStore.VERSION, "value": 7}
 var _refuse_value := -1
 
 func _init() -> void:

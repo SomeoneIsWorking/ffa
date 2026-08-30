@@ -40,6 +40,28 @@ static func create(item_definitions: Dictionary, spell_definitions: Dictionary,
 		return {"ok": false, "error": inventory.validation_error}
 	return {"ok": true, "inventory": inventory}
 
+func install_equipped_loadout(loadout: Dictionary) -> Dictionary:
+	var slots := {
+		"weapon_id": ["equipped_weapon_id", 0x01],
+		"helm_id": ["equipped_helm_id", 0x04],
+		"armor_id": ["equipped_armor_id", 0x02],
+		"shield_id": ["equipped_shield_id", 0x08],
+	}
+	if not loadout.has_all(slots.keys()):
+		return _failure("equipped loadout is missing a required slot")
+	for key in slots:
+		var equipment_id := int(loadout[key])
+		if not _equipment_definitions.has(equipment_id):
+			return _failure("equipped loadout has unknown equipment ID %d" % equipment_id)
+		var requirement: Array = slots[key]
+		var definition: Dictionary = _equipment_definitions[equipment_id]
+		if (int(definition.get("category_flags", 0)) & int(requirement[1])) == 0:
+			return _failure("equipment ID %d cannot occupy '%s'" % [equipment_id, key])
+	for key in slots:
+		var requirement: Array = slots[key]
+		set(String(requirement[0]), int(loadout[key]))
+	return {"ok": true, "equipment": snapshot()}
+
 func give_item(item_id: int) -> Dictionary:
 	if not _validate_id(_item_definitions, item_id, "item"):
 		return _failure(validation_error)

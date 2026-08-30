@@ -37,6 +37,8 @@ func _init() -> void:
 	corrupted[13] = 48 if corrupted[13] != 48 else 49
 	_check(not SaveStore.decode(corrupted).ok, "native save rejects a checksum mutation")
 	_check(not SaveStore.decode("{}".to_utf8_buffer()).ok, "native save rejects an unsupported schema")
+	var old_schema := JSON.stringify({"magic": SaveStore.MAGIC, "version": 1}).to_utf8_buffer()
+	_check(not SaveStore.decode(old_schema).ok, "native save rejects the superseded version-1 schema")
 	_check(not progression.set_script_flag(128).ok and not progression.set_money(0x10000),
 		"progression rejects out-of-range flag and money values")
 	print("%d check(s) run, %d failed" % [_checks, _failures])

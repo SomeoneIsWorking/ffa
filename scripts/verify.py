@@ -37,6 +37,7 @@ FORMAT_PATHS = (
     "src/app/native_authored_world.cpp",
     "src/app/native_authored_world.h",
     "src/app/native_world_probe_main.cpp",
+    "src/app/new_game_state_oracle_main.cpp",
     "src/app/npc_action_oracle_main.cpp",
     "src/app/native_obj_palette.cpp",
     "src/app/native_obj_palette.h",
@@ -172,6 +173,7 @@ def main() -> int:
     build_env = os.environ.copy()
     build_env["CCACHE_DIR"] = str(CACHE)
     run(["cmake", "--build", BUILD, f"-j{os.cpu_count() or 1}"], env=build_env)
+    run([sys.executable, "tools/check_new_game_state_oracle.py"])
     run([sys.executable, "tools/check_npc_action_oracle.py"])
     run(["ctest", "--test-dir", BUILD, "--output-on-failure"])
     run([BUILD / "ffa", "--selftest"])

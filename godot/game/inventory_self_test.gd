@@ -56,6 +56,18 @@ func _test_magic_and_equipment(inventory: RefCounted) -> void:
 	_check(inventory.remove_equipment(1) and not inventory.contains_equipment(1) and
 		inventory.equipment_powers[0] == 0,
 		"equipment removal masks no bits and clears the matching slot")
+	var loadout: Dictionary = inventory.install_equipped_loadout({
+		"weapon_id": 1, "helm_id": 39, "armor_id": 17, "shield_id": 28,
+	})
+	_check(loadout.ok and inventory.equipped_weapon_id == 1 and inventory.equipped_helm_id == 39 and
+		inventory.equipped_armor_id == 17 and inventory.equipped_shield_id == 28 and
+		inventory.equipment_slots.count(0) == Inventory.EQUIPMENT_CAPACITY,
+		"canonical equipped gear remains distinct from the empty carried-equipment inventory")
+	var wrong_slot: Dictionary = inventory.install_equipped_loadout({
+		"weapon_id": 39, "helm_id": 39, "armor_id": 17, "shield_id": 28,
+	})
+	_check(not wrong_slot.ok and inventory.equipped_weapon_id == 1,
+		"loadout validation rejects the wrong category without partially changing equipped slots")
 
 func _test_capacity_and_validation(inventory: RefCounted) -> void:
 	for _index in Inventory.ITEM_CAPACITY:
@@ -82,7 +94,12 @@ func _spells() -> Dictionary:
 	return {1: {"inventory_id": 1}}
 
 func _equipment() -> Dictionary:
-	return {1: {"inventory_id": 1, "power": 4}}
+	return {
+		1: {"inventory_id": 1, "power": 4, "category_flags": 1},
+		17: {"inventory_id": 17, "power": 2, "category_flags": 2},
+		28: {"inventory_id": 28, "power": 0, "category_flags": 8},
+		39: {"inventory_id": 39, "power": 2, "category_flags": 4},
+	}
 
 func _check(condition: bool, description: String) -> void:
 	_checks += 1

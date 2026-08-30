@@ -16,10 +16,6 @@ var _failures: Array[String] = []
 var _checks: int = 0
 
 func _init() -> void:
-	if OS.get_environment("GODOT_FFA_ROM").strip_edges().is_empty():
-		print("FFA Godot session self-test: real ROM not supplied; integration case not attempted")
-		quit(0)
-		return
 	call_deferred("_run_real_session")
 
 func _run_real_session() -> void:
@@ -34,18 +30,25 @@ func _run_real_session() -> void:
 		session._player_vitals.max_hp == 19, "session installs explicit native player vitals")
 	_check(session._player_mana != null and session._player_mana.current_mana == 6 and
 		session._player_mana.max_mana == 6, "session installs explicit native player mana")
-	_check(session._player_defense == 0, "session installs explicit native player total DP")
+	_check(session._player_defense == 6, "session derives canonical player DP from Stamina, helm, and armor")
 	_check(session._weapon_inputs.ok and session._weapon_inputs.attack_power == 6,
 		"session resolves the configured Broad Sword AP during initialization")
 	_check(session._inventory != null and session._item_definitions.size() == 57 and
 		session._spell_definitions.size() == 8 and session._equipment_definitions.size() == 46 and
-		 session._inventory.equipment_slots[0] == 1 and
-		session._inventory.equipped_weapon_id == 1 and
-		session._inventory.magic_slots[0] == 1 and
-		session._inventory.equipped_magic_id == 1 and
-		 session._inventory.item_slots[0] == 0x89 and
-		 session._inventory.equipped_item_id == 0x89,
-		"session installs decoded FFA inventory tables and equips the configured weapon/item state")
+		session._inventory.item_slots.count(0) == Inventory.ITEM_CAPACITY and
+		session._inventory.magic_slots.count(0) == Inventory.MAGIC_CAPACITY and
+		session._inventory.equipment_slots.count(0) == Inventory.EQUIPMENT_CAPACITY and
+		session._inventory.equipped_weapon_id == 1 and session._inventory.equipped_helm_id == 39 and
+		session._inventory.equipped_armor_id == 17 and session._inventory.equipped_shield_id == 28 and
+		session._inventory.equipped_magic_id == 0 and session._inventory.equipped_item_id == 0,
+		"session starts with FFA's empty carried inventories and canonical equipped loadout")
+	_check(session._player_stats == {"stamina": 2, "power": 2, "wisdom": 2, "will": 2} and
+		session._progression.level == 1 and session._progression.experience == 0 and
+		session._progression.money == 50,
+		"session installs all four canonical stats and new-game progression")
+	_check(session._random_state != null and session._random_state.is_valid() and
+		session._random_state.state0 == 12 and session._random_state.state1 == 0,
+		"session advances the explicit zero-pair new-game seed through twelve NPC spawn rolls")
 	var event_flag: Dictionary = session.apply_native_script_event({"op": "set_flag", "index": 5})
 	var event_condition: Dictionary = session.apply_native_script_event(
 		{"op": "if_flags", "conditions": [0x85]})
@@ -54,8 +57,10 @@ func _run_real_session() -> void:
 	_check(event_flag.ok and event_condition.ok and event_condition.matched and event_item.ok and
 		event_item.added and (event_item.stored_id & 0x7F) == 9 and
 		(event_item.stored_id & Inventory.MULTI_USE_MASK) != 0 and
-		session._inventory.item_slots[1] == event_item.stored_id,
+		session._inventory.item_slots[0] == event_item.stored_id,
 		"production session applies native FFA flag conditions and table-indexed item effects")
+	_check(session._inventory.equip_item(9),
+		"production item-effect fixture selects the Cure granted through the shipping event boundary")
 	var authored_event: Dictionary = session.start_native_authored_event("session_fixture", [
 		{"kind": "effect", "command": {"op": "set_flag", "index": 7}},
 		{"kind": "wait", "ticks": 1},
@@ -90,7 +95,7 @@ func _run_real_session() -> void:
 			session._player_vitals.current_hp == 17,
 			"production item input consumes a Cure-family charge and restores native HP")
 	_check(session._random_state != null and session._random_state.is_valid() and
-		session._will_charge.charge == 1, "session installs native charge and RNG state")
+		session._will_charge.charge == 1, "session retains valid native charge and RNG state")
 	_check(session._rabite_stats.ok and session._rabite_stats.stat_index == 0x11 and
 		session._targets[0].physical_defense == 1, "session installs the FFA Rabite stat inputs")
 	_check(session._npc_roster.actors.size() == 6 and session._targets.size() == 6 and
@@ -193,11 +198,17 @@ func _run_real_session() -> void:
 	var decoded_snapshot: Dictionary = SaveStore.decode(encoded_snapshot.bytes)
 	session._player_vitals.set_current_hp(1)
 	session._progression.set_money(7)
+	session._player_stats.wisdom = 9
+	session._will_charge.charge = 12
+	session._will_charge.subpoint = 34
 	var restored_snapshot: Dictionary = session._restore_native_snapshot(decoded_snapshot.payload)
 	_check(restored_snapshot.ok and session._player_vitals.current_hp == int(native_snapshot.vitals.current_hp) and
 		session._progression.money == int(native_snapshot.progression.money) and
+		session._player_stats.wisdom == int(native_snapshot.player_stats.wisdom) and
+		session._will_charge.charge == int(native_snapshot.will.charge) and
+		session._will_charge.subpoint == int(native_snapshot.will.subpoint) and
 		session._player.position == Vector3(77.0, 3.0, 44.5),
-		"production session restores native player/progression state from a versioned save payload")
+		"production session restores native player/progression/Wisdom/Will state from a versioned save payload")
 	var unsupported_location: Dictionary = native_snapshot.duplicate(true)
 	unsupported_location.player.position = [999.0, 3.0, 999.0]
 	_check(not session._restore_native_snapshot(unsupported_location).ok,
@@ -267,8 +278,9 @@ func _run_real_session() -> void:
 	var spell_session: Node = load("res://godot/game.tscn").instantiate()
 	root.add_child(spell_session)
 	await process_frame
-	_check(spell_session._inventory.equipped_magic_id == 1 and spell_session._player_mana.current_mana == 6,
-		"production session equips the configured Cure spell and mana")
+	_check(spell_session._inventory.give_magic(1).added and spell_session._inventory.equip_magic(1) and
+		spell_session._player_mana.current_mana == 6,
+		"production spell fixture grants and equips Cure through native inventory state")
 	spell_session._player_vitals.set_current_hp(1)
 	spell_session._fixed_tick(InputFrame.SPELL)
 	_check(spell_session._last_spell_cast.ok and spell_session._last_spell_cast.spell_id == 1 and

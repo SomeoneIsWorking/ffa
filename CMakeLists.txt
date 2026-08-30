@@ -268,6 +268,9 @@ target_link_libraries(ffa-native-world PRIVATE ffa_native_authored_world ffa_nat
 add_executable(ffa-npc-action-oracle src/app/npc_action_oracle_main.cpp)
 target_link_libraries(ffa-npc-action-oracle PRIVATE ffa_npc_action_oracle)
 
+add_executable(ffa-new-game-state-oracle src/app/new_game_state_oracle_main.cpp)
+target_link_libraries(ffa-new-game-state-oracle PRIVATE ffa_gb ffa_core)
+
 # ── tests ───────────────────────────────────────────────────────────────────────────────────────
 enable_testing()
 add_executable(ffa_core_tests tests/core_tests.cpp)
@@ -342,6 +345,8 @@ add_test(NAME hooks COMMAND ffa_hooks_tests)
 add_test(NAME npc_action_oracle_selftest COMMAND ffa-npc-action-oracle --selftest)
 add_test(NAME npc_action_oracle_comparator_selftest
          COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tools/check_npc_action_oracle.py --selftest)
+add_test(NAME new_game_state_oracle_comparator_selftest
+         COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tools/check_new_game_state_oracle.py --selftest)
 
 add_executable(ffa_render_tests tests/render_tests.cpp)
 target_link_libraries(ffa_render_tests PRIVATE ffa_render)
@@ -437,6 +442,9 @@ add_test(NAME tidy_npc_action_oracle
                  ${CMAKE_CURRENT_SOURCE_DIR}/src/app/npc_action_oracle_main.cpp
                  ${CMAKE_CURRENT_SOURCE_DIR}/src/hooks/npc_action_fixture.cpp
                  ${CMAKE_CURRENT_SOURCE_DIR}/src/probe/npc_action_trace.cpp)
+add_test(NAME tidy_new_game_state_oracle
+         COMMAND ${CLANG_TIDY_EXE} -p ${CMAKE_BINARY_DIR}
+                 ${CMAKE_CURRENT_SOURCE_DIR}/src/app/new_game_state_oracle_main.cpp)
 add_test(NAME tidy_native_simulation
          COMMAND ${CLANG_TIDY_EXE} -p ${CMAKE_BINARY_DIR}
                  ${CMAKE_CURRENT_SOURCE_DIR}/src/game/native_simulation.cpp
@@ -497,6 +505,7 @@ set(FORMATTED_SOURCES
     src/app/native_reference_palette.cpp src/app/native_reference_palette.h
     src/app/native_world_window.cpp src/app/native_world_window.h
     src/app/native_world_probe_main.cpp
+    src/app/new_game_state_oracle_main.cpp
     src/app/npc_action_oracle_main.cpp
     src/app/native_world_navigation.cpp src/app/native_world_navigation.h
     src/app/player_input.cpp src/app/player_input.h

@@ -74,7 +74,7 @@ def main() -> int:
         "res://godot/game/rabite_behavior_self_test.gd",
         "res://godot/game/will_charge_self_test.gd",
         "res://godot/game/ffa_random_self_test.gd",
-        "res://godot/game/native_combat_setup_self_test.gd",
+        "res://godot/game/new_game_state_self_test.gd",
         "res://godot/game/inventory_self_test.gd",
         "res://godot/game/item_effects_self_test.gd",
         "res://godot/game/native_menu_self_test.gd",
