@@ -293,7 +293,7 @@ func _ready() -> void:
 	_player = PlayerState.new(authored_spawn)
 	_floor_query = Callable(self, "_floor_for_step")
 	var roster_result := NativeNpcRoster.create(actor_source.entries, _npc_definitions, _npc_stats_by_index,
-		_npc_behavior_table, _random_state, _floor_query, npc_marker_parent, rabite_marker)
+		_npc_behavior_table, _random_state, _progression, _floor_query, npc_marker_parent, rabite_marker)
 	if not roster_result.ok:
 		_rom_error = "native actor roster failed: %s" % roster_result.error
 		status_label.text = _rom_error

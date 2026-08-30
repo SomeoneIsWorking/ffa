@@ -65,8 +65,9 @@ initial FFA-shaped item/spell/equipment state plus the adapted C-key Cure-family
 M-key item/magic/equipment selection menu, adapted V-key Cure/Heal spell paths, and bounded FFA
 flag/reward script effects, pre-game New Game/load selection, and a confirmed two-slot system-menu
 save/load flow. XP rewards now use the supplied ROM's 101-entry threshold table and open a paused,
-confirmed Power/Wisdom/Stamina/Will growth choice that recomputes and fills HP/MP; enemy deaths do
-not yet dispatch their decoded XP rewards. Other item effects, full
+confirmed Power/Wisdom/Stamina/Will growth choice that recomputes and fills HP/MP. Reward-class
+enemy deaths apply the decoded XP and gold with FFA's independent random bonuses and preserve the
+following chest roll; converting a successful roll into a room chest remains unported. Other item effects, full
 actor/projectile behavior, and the rest of the world are still being migrated.
 
 Successful contact/projectile hits also use FFA's evidenced status roll; the native session tracks

@@ -589,5 +589,13 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 - deps: disasm-gate, godot-new-game-state
 - evidence: Claim C117: byte-identical control flow and supplied-ROM tables ground 101 thresholds, four growth rows, level/stat caps, confirmation, HP/MP formulas, and full recovery; decoder mutations and a production session XP-16/Power path are rejected/verified.
 - where: godot/assets/ffa_progression_decoder.gd, godot/game/level_up_state.gd, godot/app/native_level_up_overlay.gd, godot/app/native_game_session.gd
-- gap: No live guest-vs-native level-up differential yet. Enemy death still does not dispatch its decoded XP award, and the adapted Godot overlay does not reproduce FFA's text/window/music timing.
+- gap: No live guest-vs-native level-up differential yet. The adapted Godot overlay does not reproduce FFA's text/window/music timing.
 - notes: The modal increments level before choice exactly as bank02 increaseLevel does; excess XP can start the next modal only after the current choice completes.
+
+### godot-npc-death-rewards — Godot FFA NPC death reward transaction
+- status: re-partial
+- deps: disasm-gate, godot-level-up
+- evidence: Claim C118: byte-identical `processNpcDeath` grounds collision-class eligibility, stat-row XP/gold fields, two independent 0–12.5% bonus rolls, saturated writes, and the following 1-in-8 chest roll. Focused arithmetic/mutation tests and the production Rabite path verify one-shot native dispatch.
+- where: third_party/FFA-Disassembly/src/bank03_npc.asm, godot/game/npc_death_rewards.gd, godot/app/native_npc_roster.gd
+- gap: No live guest-vs-native death-reward differential yet. A successful chest roll is preserved and reported, but the native authored scene does not yet own FFA's three current spawn-type slots/open-chest scripts, so it cannot faithfully choose and spawn the matching chest actor.
+- notes: Eligibility reads the actor's live collision flags, not its immutable definition byte. Ineligible deaths consume no reward RNG; eligible deaths consume XP, gold, and chest bytes in source order.

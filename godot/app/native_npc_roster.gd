@@ -5,6 +5,7 @@ const NpcBillboard = preload("res://godot/app/npc_billboard.gd")
 const NpcSpawnState = preload("res://godot/game/npc_spawn_state.gd")
 const TargetState = preload("res://godot/game/target_state.gd")
 const NativeNpcActor = preload("res://godot/game/native_npc_actor.gd")
+const NpcDeathRewards = preload("res://godot/game/npc_death_rewards.gd")
 const NpcActionDispatcher = preload("res://godot/game/npc_action_dispatcher.gd")
 const VoxelScale = preload("res://godot/game/voxel_scale.gd")
 
@@ -25,8 +26,11 @@ var actors: Array[RefCounted] = []
 var targets: Array[Dictionary] = []
 var markers: Array[Sprite3D] = []
 var records: Array[Dictionary] = []
+var last_death_reward: Dictionary = {}
+var death_dispatch_counts: Dictionary = {}
 var _floor_query: Callable
 var _behavior_table: Dictionary = {}
+var _death_rewards: RefCounted
 
 static func load_from_file(path: String = "res://data/diorama/native-actors.txt") -> Dictionary:
 	if not FileAccess.file_exists(path):
@@ -82,7 +86,7 @@ static func parse_text(text: String, path: String = "native-actors.txt") -> Dict
 	return {"ok": true, "entries": entries}
 
 static func create(entries: Array[Dictionary], definitions: Dictionary, stats_by_index: Dictionary,
-		behavior_table: Dictionary, random_state: RefCounted, floor_query: Callable,
+		behavior_table: Dictionary, random_state: RefCounted, progression: RefCounted, floor_query: Callable,
 		marker_parent: Node3D, primary_marker: Sprite3D) -> Dictionary:
 	if entries.is_empty():
 		return _failure("native NPC roster needs at least one authored actor")
@@ -90,6 +94,9 @@ static func create(entries: Array[Dictionary], definitions: Dictionary, stats_by
 		return _failure("native NPC roster needs decoded NPC definitions, stats, and behavior rows")
 	if random_state == null or not random_state.has_method("next_byte"):
 		return _failure("native NPC roster requires the shared FFA random owner")
+	if progression == null or not progression.has_method("add_experience") or \
+			not progression.has_method("add_money"):
+		return _failure("native NPC roster requires the shared progression owner")
 	if not floor_query.is_valid():
 		return _failure("native NPC roster requires the authored floor query")
 	if marker_parent == null or primary_marker == null:
@@ -98,6 +105,7 @@ static func create(entries: Array[Dictionary], definitions: Dictionary, stats_by
 	var roster := new()
 	roster._floor_query = floor_query
 	roster._behavior_table = behavior_table
+	roster._death_rewards = NpcDeathRewards.new(progression, random_state)
 	for slot in range(entries.size()):
 		var entry: Dictionary = entries[slot]
 		var actor_id: int = int(ACTOR_IDS[entry.kind])
@@ -183,6 +191,8 @@ func reset_transient_state(random_state: RefCounted) -> Dictionary:
 			"pose_direction": _pose_direction(int(entry.direction)), "pose_row": 0,
 			"actor": runtime.actor, "marker": marker}
 		marker.visible = true
+	last_death_reward = {}
+	death_dispatch_counts.clear()
 	return {"ok": true, "count": rebuilt.size()}
 
 static func _create_runtime_slot(slot: int, entry: Dictionary, actor_id: int,
@@ -239,6 +249,19 @@ func tick(source_position_query: Callable, player_source: Vector2i, player_hp: i
 		var result: Dictionary = actor.tick(npc_source, player_source, player_hp, selector_path_ready)
 		if not result.ok:
 			return _failure("native actor $%02x failed: %s" % [int(targets[index].object_id), result.error])
+		if result.get("phase", "") == "dead":
+			var death := _death_record(index)
+			var object_id: int = int(death.object_id)
+			if death_dispatch_counts.has(object_id):
+				return _failure("native actor $%02x dispatched death more than once" % object_id)
+			var reward: Dictionary = _death_rewards.apply(death)
+			if not reward.ok:
+				return _failure("native actor $%02x death reward failed: %s" %
+					[int(targets[index].object_id), reward.error])
+			result["death"] = death
+			result["death_reward"] = reward
+			last_death_reward = reward
+			death_dispatch_counts[object_id] = 1
 		var presentation_source: Variant = source_position_query.call(actor.position)
 		if not presentation_source is Vector2i:
 			return _failure("native actor $%02x presentation coordinate conversion failed" %
@@ -253,6 +276,13 @@ func tick(source_position_query: Callable, player_source: Vector2i, player_hp: i
 				"owner_object_id": int(targets[index].object_id),
 				"projectile_type": int(result.action.projectile_type)})
 	return {"ok": true, "results": results, "spawn_requests": spawn_requests}
+
+func _death_record(index: int) -> Dictionary:
+	var record: Dictionary = records[index]
+	return {"object_id": int(targets[index].object_id),
+		"actor_id": int(record.definition.actor_id),
+		"collision_flags": int(actors[index].runtime_collision_flags),
+		"experience": int(record.stats.experience), "gold": int(record.stats.gold)}
 
 func target_index(object_id: int) -> int:
 	for index in range(targets.size()):

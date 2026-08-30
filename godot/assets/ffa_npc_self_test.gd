@@ -151,8 +151,9 @@ func _test_real_rom_if_supplied() -> void:
 		]), "real Rabite stat row is decoded from its bounded FFA table")
 	if stats.ok:
 		_check(stats.base_hp == 1 and stats.physical_defense == 1 and stats.weakness_mask == 4 and
-			stats.immunity_mask == 0 and stats.projectile_type == 0,
-			"real Rabite combat and projectile stat inputs preserve the source fields")
+			stats.immunity_mask == 0 and stats.projectile_type == 0 and stats.experience == 1 and
+			stats.gold == 2,
+			"real Rabite combat, projectile, XP, and gold inputs preserve the source fields")
 	var goblin := Decoder.decode_actor_definition(loaded.bytes, 0x12)
 	_check(goblin.ok and goblin.actor_name == "NPC_GOBLIN" and goblin.source.rom_offset == 0xE10A,
 		"real Goblin NPC_DATA row is decoded from its source-table address")

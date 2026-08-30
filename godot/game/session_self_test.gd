@@ -302,10 +302,15 @@ func _run_real_session() -> void:
 			ticks_until_damage += 1
 		_check(ticks_until_damage < 16 and session._target_state.current_hp == 0 and
 			session._target_state.pending_damage == 0 and not session._targets[0].active and
-			not session.rabite_marker.visible,
-			"production session applies marked damage on the NPC behavior timer and hides the dead actor")
+			not session.rabite_marker.visible and session._progression.experience == 17 and
+			session._progression.money == 52 and session._npc_roster.last_death_reward.xp_gained == 1 and
+			session._npc_roster.last_death_reward.gold_gained == 2 and
+			session._npc_roster.death_dispatch_counts.get(7, 0) == 1,
+			"production death transition hides the actor and applies its decoded XP and gold once")
 		for _tick in 64:
 			session._fixed_tick(0)
+		_check(session._npc_roster.death_dispatch_counts.get(7, 0) == 1,
+			"inactive Rabite ticks cannot dispatch that runtime object's death reward a second time")
 	_check(session._active_attack == null or not session._active_attack.active,
 		"production sword timeline eventually completes")
 	var spell_game: Node = load("res://godot/game.tscn").instantiate()
