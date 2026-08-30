@@ -7,6 +7,7 @@ const Dispatcher = preload("res://godot/game/npc_action_dispatcher.gd")
 const NpcBehavior = preload("res://godot/game/npc_behavior.gd")
 const VoxelScale = preload("res://godot/game/voxel_scale.gd")
 const PlayerStatus = preload("res://godot/game/player_status.gd")
+const PlayerDecoder = preload("res://godot/assets/ffa_player_decoder.gd")
 const Inventory = preload("res://godot/game/inventory.gd")
 const SaveStore = preload("res://godot/game/native_save_store.gd")
 const SaveController = preload("res://godot/game/native_save_controller.gd")
@@ -407,11 +408,13 @@ func _run_real_session() -> void:
 	status_session._random_state.state0 = moogle_seed.x
 	status_session._random_state.state1 = moogle_seed.y
 	var moogle_hit: Dictionary = status_session._resolve_status_after_hit(PlayerStatus.MOOGLE, 1)
+	status_session._update_presentation()
 	_check(moogle_hit.ok and moogle_hit.inflicted == PlayerStatus.MOOGLE and
 		status_session._player_status.has(PlayerStatus.MOOGLE) and
 		status_session._weapon_inputs.base_dp == 6 and
-		status_session._weapon_inputs.total_dp == 0 and status_session._player_defense == 0,
-		"production Moogle infliction exposes zero DP while retaining canonical base defense")
+		status_session._weapon_inputs.total_dp == 0 and status_session._player_defense == 0 and
+		status_session.player_marker.current_animation == PlayerDecoder.animation_index(3, false, true),
+		"production Moogle infliction exposes zero DP and selects the decoded Moogle pose")
 	_check(status_session._inventory.give_equipment(19).added and
 		status_session._inventory.install_equipped_loadout({"weapon_id": 1, "helm_id": 39,
 			"armor_id": 19, "shield_id": 28}).ok and
@@ -434,11 +437,13 @@ func _run_real_session() -> void:
 	_check(status_session._inventory.give_item(17).added and status_session._inventory.equip_item(17),
 		"production status fixture equips the decoded Moogle-curing potion")
 	status_session._fixed_tick(InputFrame.ITEM)
+	status_session._update_presentation()
 	_check(status_session._last_item_use.ok and
 		status_session._last_item_use.status_cleared == PlayerStatus.MOOGLE and
 		not status_session._player_status.has(PlayerStatus.MOOGLE) and
-		status_session._weapon_inputs.base_dp == 14 and status_session._player_defense == 14,
-		"production Moogle cure restores the latest equipment-derived DP")
+		status_session._weapon_inputs.base_dp == 14 and status_session._player_defense == 14 and
+		status_session.player_marker.current_animation == PlayerDecoder.animation_index(3, false),
+		"production Moogle cure restores the latest equipment-derived DP and player pose")
 	status_session._fixed_tick(0)
 	_check(status_session._inventory.install_equipped_loadout({"weapon_id": 1, "helm_id": 39,
 		"armor_id": 17, "shield_id": 28}).ok and

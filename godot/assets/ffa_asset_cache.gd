@@ -13,7 +13,7 @@ const RandomState = preload("res://godot/game/ffa_random.gd")
 
 const DEFAULT_CACHE_PATH := "user://ffa-install/assets-v1.bin"
 const CACHE_FORMAT := "ffa-native-assets"
-const CACHE_VERSION := 1
+const CACHE_VERSION := 2
 const CACHE_MAX_BYTES := 8 * 1024 * 1024
 const CACHE_MAGIC_HEX := "4646414341434845"
 const DIGEST_HEX_BYTES := 64
@@ -138,9 +138,9 @@ static func _load_cache(cache_path: String, actor_ids: Array[int]) -> Dictionary
 		"source_sha1": RomSource.BASE_ROM_SHA1, "actor_ids": actor_ids}
 
 static func _build_bundle(rom: PackedByteArray, actor_ids: Array[int]) -> Dictionary:
-	var player_pose := PlayerDecoder.decode_pose(rom, 3, false)
-	if not player_pose.ok:
-		return _decode_failure("player pose", player_pose)
+	var player_poses := PlayerDecoder.decode_pose_set(rom)
+	if not player_poses.ok:
+		return _decode_failure("player pose set", player_poses)
 	var sword_frame := AttackFrameDecoder.decode_sword_frame(rom)
 	if not sword_frame.ok:
 		return _decode_failure("sword attack frame", sword_frame)
@@ -181,7 +181,7 @@ static func _build_bundle(rom: PackedByteArray, actor_ids: Array[int]) -> Dictio
 	var random_table := rom.slice(RandomState.TABLE_OFFSET,
 		RandomState.TABLE_OFFSET + RandomState.TABLE_SIZE)
 	var bundle := {
-		"player_pose": player_pose,
+		"player_poses": player_poses,
 		"sword_attack_frame": sword_frame,
 		"sword_streams": sword_streams,
 		"npc_definitions": definitions,
@@ -200,9 +200,12 @@ static func _build_bundle(rom: PackedByteArray, actor_ids: Array[int]) -> Dictio
 	return {"ok": true, "bundle": bundle}
 
 static func _validate_bundle(bundle: Dictionary, actor_ids: Array[int]) -> String:
-	var player_pose: Variant = bundle.get("player_pose", {})
-	if not player_pose is Dictionary or not player_pose.get("ok", false):
-		return "player pose is missing"
+	var player_poses: Variant = bundle.get("player_poses", {})
+	if not player_poses is Dictionary:
+		return "player pose set is missing"
+	var player_pose_error := PlayerDecoder.validate_pose_set(player_poses)
+	if not player_pose_error.is_empty():
+		return player_pose_error
 	var sword_frame: Variant = bundle.get("sword_attack_frame", {})
 	if not sword_frame is Dictionary or not sword_frame.get("ok", false):
 		return "sword attack frame is missing"

@@ -219,7 +219,9 @@ spawn and support projection used by the session. `godot/assets/ffa_rom_source.g
 by size and SHA-1; `godot/assets/ffa_private_file_store.gd` owns transactional replacement for
 the import, selection, and asset-cache bytes; and `godot/assets/ffa_asset_cache.gd` provisions or
 loads a versioned, checksummed bundle keyed by that SHA-1 and the sorted authored actor set. Its
-eleven-case real-ROM self-test reloads the bundle without source bytes, rejects wrong actor sets,
+thirteen-case real-ROM self-test proves all sixteen normal/Moogle player poses and Moogle's complete
+`$9c-$b3` source-tile range, rejects a checksum-valid out-of-range pose set, restores the canonical
+bundle, reloads it without source bytes, rejects wrong actor sets,
 non-numeric IDs, stale schema, outer/payload checksum corruption, and a malformed envelope, and proves automatic
 rebuild; `./run.sh --provision` exposes the same production path without launching (instrument I036,
 issue #126). The session has no raw-ROM member. `godot/assets/ffa_player_decoder.gd`, `godot/assets/ffa_npc_decoder.gd`,
@@ -305,7 +307,10 @@ while transformed update that base, and item clearing, natural expiry, and snaps
 all restore or reapply the projection through the same boundary (claim C127). The same runtime
 projects Moogle into the normal A/B equipped-action gate while leaving the following directional
 movement branch available, and the production session passes the live status into that existing
-player rule (claim C128). `godot/game/native_menu.gd` owns the adapted M/Z/X item,
+player rule (claim C128). `godot/assets/ffa_player_decoder.gd` provisions all normal/Moogle direction/step poses into the
+private schema-v2 cache, and `godot/app/player_billboard.gd` selects them from live player/status
+state. Infliction swaps to the decoded Moogle texture and cure restores the cached normal texture
+without retaining source bytes (claim C129). `godot/game/native_menu.gd` owns the adapted M/Z/X item,
 magic, and category-routed equipment selection pages; opening it pauses native simulation and the overlay only
 presents that state. Native save schema v4 persists all four player stats but excludes derived combat
 projections plus the transient RNG, Will gauge, main-state byte, NPC records, and projectile records identified by claim C116; the
@@ -421,7 +426,7 @@ the five known status lifetimes and returns the evidenced Poison/Fuji deltas;
 `player_status_runtime.gd` applies those deltas and Moogle's active zero-DP projection without
 duplicating status, RNG, vitals, or equipment state. It also blocks the normal sword-action edge
 without blocking directional movement. Dark palette presentation, Stone's movement effect, Moogle's
-sprite replacement, shared status music reactions, and room-script status calls remain missing. Item effects outside the Cure-family,
+status music/window reactions, and room-script status calls remain missing. Item effects outside the Cure-family,
 status-clearing, Crystal, timed-stat-buff, and Mute/Sleep paths, pickup, other spell/item effects,
 production death-chest spawning/opening, live-oracle death-reward and level-up differential coverage, original level-up window/music timing,
 authored trigger content and full room-script interpretation, prop interaction/vertical clearance, room streaming, and complete actor

@@ -213,7 +213,7 @@ func _ready() -> void:
 		status_label.text = _rom_error
 		set_process(false)
 		return
-	var billboard_error: Error = player_marker.load_from_pose(bundle.player_pose)
+	var billboard_error: Error = player_marker.load_from_pose_set(bundle.player_poses)
 	if billboard_error != OK:
 		_rom_error = "player presentation failed: %s" % error_string(billboard_error)
 		status_label.text = _rom_error
@@ -577,7 +577,7 @@ func _tick_player_status() -> void:
 func _update_presentation() -> void:
 	if _player == null:
 		return
-	player_marker.position = _project_for_presentation(_player.position) + Vector3(0.0, 0.55, 0.0)
+	player_marker.present(_project_for_presentation(_player.position), _player, _player_status.has(PlayerStatus.MOOGLE))
 	var combat_status := ""
 	if _active_attack != null and _active_attack.active:
 		combat_status = "\n%s sword frame %d" % ["Special" if _last_attack_was_special else "Normal",

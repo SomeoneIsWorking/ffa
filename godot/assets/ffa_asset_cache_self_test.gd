@@ -30,17 +30,39 @@ func _run() -> void:
 		_finish()
 		return
 	var bundle: Dictionary = provisioned.bundle
-	_check(bundle.sword_streams.size() == 16 and bundle.npc_definitions.size() == ACTOR_IDS.size() and
+	var moogle_sources_ok := true
+	for pose in bundle.player_poses.poses:
+		if not bool(pose.moogle):
+			continue
+		for source_tile in pose.source_tiles:
+			moogle_sources_ok = moogle_sources_ok and \
+				int(source_tile) >= 0x9C and int(source_tile) <= 0xB3
+	_check(bundle.player_poses.poses.size() == 16 and moogle_sources_ok and
+			bundle.sword_streams.size() == 16 and
+			bundle.npc_definitions.size() == ACTOR_IDS.size() and
 			bundle.npc_behavior_table.size() == 30 and bundle.item_definitions.size() == 57 and
 			bundle.spell_definitions.size() == 8 and bundle.equipment_definitions.size() == 46 and
 			bundle.progression_tables.thresholds.size() == 101 and bundle.random_table.size() == 256,
-		"the durable bundle preserves every production decoder denominator")
+		"the durable bundle preserves every decoder denominator and Moogle's 24-tile source range")
 	var without_rom := AssetCache.load_cache(ACTOR_IDS, CACHE_PATH)
 	_check(without_rom.ok and without_rom.bundle == bundle,
 		"the exact provisioned bundle reloads without source ROM bytes")
 	var cache_hit := AssetCache.load_or_build(source.bytes, ACTOR_IDS, CACHE_PATH)
 	_check(cache_hit.ok and cache_hit.cache_hit and cache_hit.bundle == bundle,
 		"normal initialization reuses a valid source-identified cache")
+	var semantic_envelope: Dictionary = bytes_to_var(FileAccess.get_file_as_bytes(CACHE_PATH).slice(
+		AssetCache.CACHE_HEADER_BYTES))
+	var altered_bundle: Dictionary = bundle.duplicate(true)
+	altered_bundle.player_poses.poses[8].source_tiles[0] = 0
+	semantic_envelope.payload_bytes = var_to_bytes(altered_bundle)
+	semantic_envelope.payload_sha256 = AssetCache._sha256(semantic_envelope.payload_bytes)
+	PrivateFileStore.replace_bytes(CACHE_PATH, AssetCache._frame_envelope(semantic_envelope))
+	var invalid_pose_set := AssetCache.load_cache(ACTOR_IDS, CACHE_PATH)
+	_check(not invalid_pose_set.ok and "Moogle pose" in String(invalid_pose_set.error),
+		"a checksum-valid cache with an out-of-range Moogle source tile is rejected")
+	var semantic_restore := AssetCache.provision(source.bytes, ACTOR_IDS, CACHE_PATH)
+	_check(semantic_restore.ok and semantic_restore.bundle == bundle,
+		"provisioning restores the canonical pose set after semantic rejection")
 	var wrong_actor_set := AssetCache.load_cache([0x11, 0x12], CACHE_PATH)
 	_check(not wrong_actor_set.ok and "actor set" in String(wrong_actor_set.error),
 		"a cache built for a different authored actor set is rejected")

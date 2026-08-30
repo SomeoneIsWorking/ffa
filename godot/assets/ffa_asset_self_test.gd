@@ -7,6 +7,10 @@ const PlayerBillboard = preload("res://godot/app/player_billboard.gd")
 
 var _failures: Array[String] = []
 
+class TestPlayer extends RefCounted:
+	var facing := 3
+	var walking := false
+
 func _init() -> void:
 	_test_decoder_with_synthetic_bytes()
 	_test_provisioning_rejects_synthetic_bytes()
@@ -55,11 +59,27 @@ func _test_decoder_with_synthetic_bytes() -> void:
 		_check(pose.source_tiles == [0, 1, 2, 3], "pose follows the evidenced tile-order table")
 		_check(pose.metasprite.tile_left == 0x34 and pose.metasprite.tile_right == 0x56,
 			"pose exposes the evidenced metasprite tile pair")
+	var moogle_animation := PlayerDecoder.animation_index(3, false, true)
+	for walking in [false, true]:
+		for direction in PlayerDecoder.DIRECTION_COUNT:
+			var animation := PlayerDecoder.animation_index(direction, walking, true)
+			var tile_order := PlayerDecoder.TILE_ORDER_TABLE_OFFSET + \
+				((animation & 3) << 8) + (animation & 0xFC)
+			for destination in 4:
+				bytes[tile_order + destination] = PlayerDecoder.MOOGLE_TILE_FIRST + destination
 
+	var pose_set := PlayerDecoder.decode_pose_set(bytes)
+	_check(pose_set.ok and pose_set.poses.size() == PlayerDecoder.POSE_COUNT,
+		"decoder emits every normal and Moogle direction/step pose")
 	var billboard := PlayerBillboard.new()
-	var billboard_error: Error = billboard.load_from_pose(pose)
-	_check(billboard_error == OK, "player billboard consumes the decoded production pose")
+	var billboard_error: Error = billboard.load_from_pose_set(pose_set)
+	_check(billboard_error == OK, "player billboard consumes the complete decoded pose set")
 	_check(billboard.texture != null, "player billboard creates a nearest-filtered texture")
+	var normal_texture: Texture2D = billboard.texture
+	var player := TestPlayer.new()
+	billboard.present(Vector3.ZERO, player, true)
+	_check(billboard.texture != normal_texture and billboard.current_animation == moogle_animation,
+		"player billboard selects Moogle's exact standing-south animation")
 	billboard.free()
 
 	bytes[AttackFrameDecoder.SWORD_FRAME_OFFSET] = 0x04
@@ -138,6 +158,17 @@ func _test_real_rom_if_supplied() -> void:
 		_check(south_stream.records[0].source_y_offset == -9 and
 			south_stream.records[0].source_x_offset == -14,
 			"supplied sword stream preserves its first source-space offset")
+	var poses := PlayerDecoder.decode_pose_set(loaded.bytes)
+	var moogle_tiles_in_range: bool = bool(poses.ok)
+	if poses.ok:
+		for pose in poses.poses:
+			if not bool(pose.moogle):
+				continue
+			for source_tile in pose.source_tiles:
+				moogle_tiles_in_range = moogle_tiles_in_range and \
+					int(source_tile) >= 0x9C and int(source_tile) <= 0xB3
+	_check(poses.ok and poses.poses.size() == PlayerDecoder.POSE_COUNT and moogle_tiles_in_range,
+		"supplied ROM exposes all eight Moogle poses inside gfxMoogle's 24-tile range")
 
 func _check(condition: bool, description: String) -> void:
 	if not condition:

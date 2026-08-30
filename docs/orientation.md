@@ -105,7 +105,10 @@ effective DP to zero while retaining the latest equipment-derived base. The sess
 projection after infliction, equipment changes, clearing, expiry, and snapshot reconstruction
 (claim C127). It also projects the live Moogle bit into FFA's normal equipped-action gate: sword
 edges are refused, while the source's following directional branch and the native movement owner
-remain active (claim C128).
+remain active (claim C128). `godot/assets/ffa_player_decoder.gd` applies the source's `$c0` Moogle
+animation offset while provisioning all sixteen form/direction/step poses; the schema-v2 private
+cache retains those palette indices, and `godot/app/player_billboard.gd` selects the live pose
+without reopening the ROM (claim C129).
 `godot/game/will_charge.gd` also owns Crystal item `$32`'s exact `$40` fill operation; the separate
 subpoint continues through ordinary fixed-tick housekeeping and is not reset by the item effect (claim C119).
 `godot/game/player_stat_buff.gd` owns the single active `$34-$37` item transaction: four-stat backup,

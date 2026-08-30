@@ -19,10 +19,10 @@ and unknown SHA-1 values fail with an error. The accepted image is exactly 256 K
 `8b93c55ee2660c60cf86dd70058f96ace98782c8`.
 
 `ffa_private_file_store.gd` owns transactional replacement for accepted ZIP bytes, selection
-metadata, and derived cache bytes. `ffa_asset_cache.gd` provisions the production player pose,
+metadata, and derived cache bytes. `ffa_asset_cache.gd` provisions the production player pose set,
 sword streams, authored NPC definitions/stat rows, behavior rows, projectile, inventory,
 progression, and RNG inputs into `user://ffa-install/assets-v1.bin`. Its envelope binds schema
-version, the exact ROM SHA-1, the sorted authored actor-ID set, and SHA-256 checksums for both the
+version 2, the exact ROM SHA-1, the sorted authored actor-ID set, and SHA-256 checksums for both the
 outer serialized envelope and its payload.
 The session loads or rebuilds this bundle and never stores source ROM bytes. Run
 `./run.sh --provision` to force the same provisioning path without launching the game.
@@ -33,8 +33,9 @@ The session loads or rebuilds this bundle and never stores source ROM bytes. Run
 
 - player graphics begin at file offset `$21A40`, the bank-08 `$5A40` `gfxPlayer` location;
 - each Game Boy 2bpp tile is 16 bytes and produces 64 palette indices;
-- the standing/walking pose walk uses the bank-01 player tile-order table at `$475E` and
-  metasprite table at `$4752`, matching `src/app/native_player_presentation.cpp`.
+- the 16 normal/Moogle direction/step poses use the bank-01 player tile-order table at `$475E`
+  and metasprite table at `$4752`; Moogle adds `$C0` to the base animation and selects only
+  `gfxMoogle` tiles `$9C-$B3` from the shared graphics range (claim C129).
 
 The decoder bounds-checks reads, but its production caller should pass bytes returned by
 `FfaRomSource.load_base_rom()` rather than arbitrary bytes.
