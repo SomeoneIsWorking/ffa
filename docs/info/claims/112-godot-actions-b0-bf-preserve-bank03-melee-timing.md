@@ -6,7 +6,7 @@ created: 2026-08-30
 tags: godot,npc,actions,re
 depends: godot/game/npc_melee_motion.gd#dispatch, godot/game/native_npc_actor.gd#_dispatch_current_action
 reconfirmed: 2026-08-30
-verified_at: 2026-08-30 03:37:55
+verified_at: 2026-08-30 03:57:41
 ---
 
 ## Claim
@@ -32,3 +32,7 @@ Commit 8be1ee8 contains the byte-identical-ROM-backed melee-motion owner, exhaus
 ## Re-confirmed 2026-08-30
 
 2026-08-30 byte-identical live NPC oracle: all 16 $b0-$bf actions × four directions × two verdicts, 128/128 cases and 17,408/17,408 behavior ticks exact; pending pose, position, runtime +6, and toggle state compared.
+
+## Re-confirmed 2026-08-30
+
+2026-08-30 post-change full verifier: byte-identical live oracle matched all 128/128 forced $b0-$bf action/direction/verdict cases and 17,408/17,408 behavior ticks exactly, including position, pending pose, runtime +6, and toggle state.

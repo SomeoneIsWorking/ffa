@@ -6,7 +6,7 @@ created: 2026-08-30
 tags: godot,npc,actions,re
 depends: godot/game/npc_cadenced_motion.gd#dispatch, godot/game/native_npc_actor.gd#_dispatch_current_action
 reconfirmed: 2026-08-30
-verified_at: 2026-08-30 03:37:55
+verified_at: 2026-08-30 03:57:41
 ---
 
 ## Claim
@@ -32,3 +32,7 @@ Commit 8be1ee8 contains the byte-identical-ROM-backed cadenced-motion owner, exh
 ## Re-confirmed 2026-08-30
 
 2026-08-30 byte-identical live NPC oracle: all 16 $90-$9f actions × four directions × two verdicts, 128/128 cases and 18,464/18,464 behavior ticks exact; focused recursive-cadence regression passes.
+
+## Re-confirmed 2026-08-30
+
+2026-08-30 post-change full verifier: byte-identical live oracle matched all 128/128 forced $90-$9f action/direction/verdict cases and 18,464/18,464 behavior ticks exactly, including recursive cadence, position, delay, counter, runtime +6, and toggle state.

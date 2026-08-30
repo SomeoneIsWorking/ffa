@@ -6,7 +6,7 @@ created: 2026-08-30
 tags: godot,npc,actions,re
 depends: godot/game/npc_collision_adapter.gd#dispatch_alternate, godot/game/native_npc_actor.gd#_dispatch_current_action
 reconfirmed: 2026-08-30
-verified_at: 2026-08-30 03:37:54
+verified_at: 2026-08-30 03:57:41
 ---
 
 ## Claim
@@ -43,3 +43,7 @@ Commit 8be1ee8 contains the byte-identical-ROM-backed 28-profile adapter, collis
 ## Re-confirmed 2026-08-30
 
 2026-08-30 byte-identical live NPC oracle: all 28 $c4-$df actions × four directions × two verdicts, 224/224 cases and 1,120/1,120 behavior ticks exact; runtime +6 and collision-call multiplicity compared; full Godot focused tests pass.
+
+## Re-confirmed 2026-08-30
+
+2026-08-30 post-change full verifier: byte-identical live oracle matched all 224/224 forced $c4-$df action/direction/verdict cases and 1,120/1,120 behavior ticks exactly, including runtime +6 and collision-call multiplicity.
