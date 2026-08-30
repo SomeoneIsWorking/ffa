@@ -72,7 +72,8 @@ the five known status lifetimes and Poison/Fuji periodic effects. Status present
 story/progression behavior remain under migration.
 The native session stores two versioned `user://` slots for its adapted
 progression/inventory/player snapshot. They can be loaded from the startup screen and saved or
-loaded from the in-game system page; NPC runtime persistence and room-triggered story content are
+loaded from the in-game system page. Matching FFA's save contract, a load rebuilds authored NPCs
+and clears projectiles instead of serializing room-local runtime; room-triggered story content is
 not ported yet.
 
 ## How it works

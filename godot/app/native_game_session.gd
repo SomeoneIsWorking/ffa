@@ -48,9 +48,7 @@ var _floor_query: Callable
 var _rom: PackedByteArray
 var _rom_error := ""
 
-# FFA's title path does not have one canonical RNG seed: save-integrity register results seed it,
-# then every VBlank advances it before gameplay. The native product chooses one explicit stable
-# seed so identical new games remain deterministic; loaded games restore their saved pair.
+# FFA seeds RNG from save integrity/VBlank; native loads keep the current pair for room reconstruction.
 const NATIVE_NEW_GAME_RANDOM_STATE := Vector2i(0, 0)
 var _sword_attack_frame: Dictionary = {}
 var _sword_streams: Array = []
@@ -199,7 +197,8 @@ func _ready() -> void:
 	_inventory = inventory_result.inventory
 	_menu = NativeMenuState.new(_inventory)
 	_save_controller = SaveController.new(Callable(self, "native_snapshot"),
-		Callable(self, "_restore_native_snapshot"))
+		Callable(self, "_restore_native_snapshot"), SaveStore.DEFAULT_PATH_FORMAT,
+		Callable(self, "_restore_native_rollback_snapshot"))
 	var loadout_result: Dictionary = _inventory.install_equipped_loadout(new_game_state.equipment)
 	if not loadout_result.ok:
 		_rom_error = "FFA new-game equipment failed: %s" % loadout_result.error
@@ -560,7 +559,7 @@ func _resolve_active_attack_hit() -> void:
 			set_process(false)
 			return
 		_last_random_byte = int(random_result.value)
-		var target_index := _target_index(_last_hit_target)
+		var target_index: int = _npc_roster.target_index(_last_hit_target)
 		if target_index < 0:
 			_rom_error = "native attack resolved an unknown NPC object"
 			status_label.text = _rom_error
@@ -733,18 +732,9 @@ func _update_presentation() -> void:
 	_will_charge.charge,
 		_player.position.x, _player.position.y, _player.position.z, _player.tick_count, combat_status]
 
-func _target_index(object_id: int) -> int:
-	for index in range(_targets.size()):
-		if int(_targets[index].get("object_id", -1)) == object_id:
-			return index
-	return -1
-
-
 func _project_for_presentation(source_position: Vector3) -> Vector3:
 	var projected: Variant = world.project_authored_position(source_position)
 	return projected if projected is Vector3 else source_position
-
-
 func _floor_for_step(from: Vector3, destination: Vector3):
 	var floor_level: Variant = world.floor_for_step(from, destination)
 	if floor_level == null:
@@ -762,17 +752,15 @@ func native_snapshot() -> Dictionary:
 		"vitals": {"current_hp": _player_vitals.current_hp, "max_hp": _player_vitals.max_hp},
 		"mana": {"current_mana": _player_mana.current_mana, "max_mana": _player_mana.max_mana},
 		"status": _player_status.snapshot(), "inventory": _inventory.snapshot(),
-		"random": {"state0": _random_state.state0, "state1": _random_state.state1},
-		"will": {"charge": _will_charge.charge, "subpoint": _will_charge.subpoint},
-		"player_stats": _player_stats.duplicate(), "player_defense": _player_defense,
-		"main_game_state": _main_game_state}
+		"player_stats": _player_stats.duplicate(), "player_defense": _player_defense}
 func startup_status() -> Dictionary:
 	return {"ok": _rom_error.is_empty() and _player != null,
 		"error": _rom_error if not _rom_error.is_empty() else "native session is not initialized"}
 
 func execute_native_save_command(command: Dictionary, path_format: String = "") -> Dictionary:
 	var controller: RefCounted = _save_controller if path_format.is_empty() else SaveController.new(
-		Callable(self, "native_snapshot"), Callable(self, "_restore_native_snapshot"), path_format)
+		Callable(self, "native_snapshot"), Callable(self, "_restore_native_snapshot"), path_format,
+		Callable(self, "_restore_native_rollback_snapshot"))
 	if controller == null:
 		return {"ok": false, "error": "native save controller is not initialized"}
 	return controller.execute(command)
@@ -793,10 +781,16 @@ func native_authored_event_state() -> Dictionary:
 	return _event_runner.completion()
 
 func _restore_native_snapshot(snapshot_data: Dictionary) -> Dictionary:
+	return _apply_native_snapshot(snapshot_data, true)
+
+func _restore_native_rollback_snapshot(snapshot_data: Dictionary) -> Dictionary:
+	return _apply_native_snapshot(snapshot_data, false)
+
+func _apply_native_snapshot(snapshot_data: Dictionary, rebuild_transients: bool) -> Dictionary:
 	if int(snapshot_data.get("version", -1)) != SaveStore.VERSION:
 		return {"ok": false, "error": "native snapshot version is unsupported"}
-	for key in ["progression", "player", "vitals", "mana", "status", "inventory", "random", "will",
-			"player_stats", "player_defense", "main_game_state"]:
+	for key in ["progression", "player", "vitals", "mana", "status", "inventory", "player_stats",
+			"player_defense"]:
 		if not snapshot_data.has(key):
 			return {"ok": false, "error": "native snapshot is missing '%s'" % key}
 	var player_data: Dictionary = snapshot_data.player
@@ -826,36 +820,40 @@ func _restore_native_snapshot(snapshot_data: Dictionary) -> Dictionary:
 	var status_result: Dictionary = _player_status.restore(snapshot_data.status)
 	if not status_result.ok:
 		return status_result
-	var random_data: Dictionary = snapshot_data.random
-	if not _is_u8(int(random_data.get("state0", -1))) or not _is_u8(int(random_data.get("state1", -1))):
-		return {"ok": false, "error": "native snapshot random state is invalid"}
-	var will_data: Dictionary = snapshot_data.will
-	if not _is_u8(int(will_data.get("charge", -1))) or int(will_data.get("charge", -1)) > 0x40 or \
-			not _is_u8(int(will_data.get("subpoint", -1))):
-		return {"ok": false, "error": "native snapshot Will state is invalid"}
 	var stats_data: Dictionary = snapshot_data.player_stats
 	for key in ["stamina", "power", "wisdom", "will"]:
 		if not stats_data.has(key) or not _is_u8(int(stats_data[key])):
 			return {"ok": false, "error": "native snapshot player stats are invalid"}
-	if not _is_u8(int(snapshot_data.player_defense)) or not _is_u8(int(snapshot_data.main_game_state)):
+	if not _is_u8(int(snapshot_data.player_defense)):
 		return {"ok": false, "error": "native snapshot combat state is invalid"}
 	_player.position = position
 	_player.facing = facing
-	_random_state.state0 = int(random_data.state0)
-	_random_state.state1 = int(random_data.state1)
-	_will_charge.charge = int(will_data.charge)
-	_will_charge.subpoint = int(will_data.subpoint)
 	_player_stats = stats_data.duplicate()
 	_player_defense = int(snapshot_data.player_defense)
-	_main_game_state = int(snapshot_data.main_game_state)
-	_player_damage_timer = 0
-	_active_attack = null
 	_player_defeated = _player_vitals.is_defeated()
-	_last_player_damage = {}
-	_last_projectile_damage = {}
-	_last_item_use = {}
-	_last_spell_cast = {}
-	_last_status_tick = {}
+	if rebuild_transients:
+		var roster_reset: Dictionary = _npc_roster.reset_transient_state(_random_state)
+		if not roster_reset.ok:
+			return roster_reset
+		_projectile_roster.clear()
+		_npc_actor = _npc_roster.actors[0]
+		_target_state = _npc_roster.records[0].target
+		_targets = _npc_roster.targets
+		_main_game_state = 0
+		_will_charge.charge = 1
+		_player_damage_timer = 0
+		_active_attack = null
+		_last_player_damage = {}
+		_last_projectile_damage = {}
+		_last_item_use = {}
+		_last_spell_cast = {}
+		_last_status_tick = {}
+		_last_hit_target = -1
+		_last_hit_damage = -1
+		_last_random_byte = -1
+		_last_attack_charge = 0
+		_last_attack_was_special = false
+		_last_damage_application = {}
 	_sync_target_state()
 	return {"ok": true, "snapshot": native_snapshot()}
 

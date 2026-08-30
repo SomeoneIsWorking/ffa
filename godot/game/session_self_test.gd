@@ -197,26 +197,42 @@ func _run_real_session() -> void:
 	var native_snapshot: Dictionary = session.native_snapshot()
 	var encoded_snapshot: Dictionary = SaveStore.encode(native_snapshot)
 	var decoded_snapshot: Dictionary = SaveStore.decode(encoded_snapshot.bytes)
+	_check(not native_snapshot.has("random") and not native_snapshot.has("will") and
+		not native_snapshot.has("main_game_state"),
+		"native save schema excludes FFA's transient RNG, Will gauge, and main-state fields")
 	session._player_vitals.set_current_hp(1)
 	session._progression.set_money(7)
 	session._player_stats.wisdom = 9
 	session._will_charge.charge = 12
 	session._will_charge.subpoint = 34
+	session._random_state.state0 = 0
+	session._random_state.state1 = 0
+	var previous_actor: RefCounted = session._npc_actor
+	var authored_actor_position: Vector3 = session._npc_roster.records[0].entry.position
+	session._npc_actor.position += Vector3(1.0, 0.0, 1.0)
+	session._npc_actor.active = false
+	var projectile_spawn: Dictionary = session._projectile_roster.spawn(
+		authored_actor_position, Dispatcher.DIRECTION_EAST, 7, 0)
 	var restored_snapshot: Dictionary = session._restore_native_snapshot(decoded_snapshot.payload)
 	_check(restored_snapshot.ok and session._player_vitals.current_hp == int(native_snapshot.vitals.current_hp) and
 		session._progression.money == int(native_snapshot.progression.money) and
 		session._player_stats.wisdom == int(native_snapshot.player_stats.wisdom) and
-		session._will_charge.charge == int(native_snapshot.will.charge) and
-		session._will_charge.subpoint == int(native_snapshot.will.subpoint) and
+		session._will_charge.charge == 1 and session._will_charge.subpoint == 34 and
 		session._player.position == Vector3(77.0, 3.0, 44.5),
-		"production session restores native player/progression/Wisdom/Will state from a versioned save payload")
+		"production session restores durable state, resets Will charge, and retains the live subpoint")
+	_check(projectile_spawn.ok and session._npc_actor != previous_actor and session._npc_actor.active and
+		session._npc_actor.position == authored_actor_position and
+		session._projectile_roster.projectiles.is_empty() and session._random_state.state0 == 12 and
+		session._random_state.state1 == 0,
+		"production load reconstructs room actors/projectiles through twelve current-RNG spawn rolls")
 	var unsupported_location: Dictionary = native_snapshot.duplicate(true)
 	unsupported_location.player.position = [999.0, 3.0, 999.0]
 	_check(not session._restore_native_snapshot(unsupported_location).ok,
 		"production session rejects a location outside the hand-authored world")
 	_cleanup_menu_saves()
 	session._save_controller = SaveController.new(Callable(session, "native_snapshot"),
-		Callable(session, "_restore_native_snapshot"), MENU_SAVE_TEST_PATH)
+		Callable(session, "_restore_native_snapshot"), MENU_SAVE_TEST_PATH,
+		Callable(session, "_restore_native_rollback_snapshot"))
 	var menu_save_tick: int = session._player.tick_count
 	session._fixed_tick(InputFrame.MENU)
 	for _page in 3:

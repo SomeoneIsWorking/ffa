@@ -5,7 +5,7 @@ extends RefCounted
 ## native saves contain adapted state and never emulate MBC2 writes or retain ROM bytes.
 
 const MAGIC: String = "FFA_NATIVE_SAVE"
-const VERSION: int = 2
+const VERSION: int = 3
 const SLOT_COUNT: int = 2
 const DEFAULT_PATH_FORMAT: String = "user://ffa-native-slot-%d.save"
 

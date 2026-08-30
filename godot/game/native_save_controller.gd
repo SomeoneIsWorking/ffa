@@ -8,12 +8,15 @@ const SaveStore = preload("res://godot/game/native_save_store.gd")
 
 var _snapshot_provider: Callable
 var _restore_consumer: Callable
+var _rollback_consumer: Callable
 var _path_format: String
 
 func _init(snapshot_provider: Callable, restore_consumer: Callable,
-		path_format: String = SaveStore.DEFAULT_PATH_FORMAT) -> void:
+		path_format: String = SaveStore.DEFAULT_PATH_FORMAT,
+		rollback_consumer: Callable = Callable()) -> void:
 	_snapshot_provider = snapshot_provider
 	_restore_consumer = restore_consumer
+	_rollback_consumer = rollback_consumer if rollback_consumer.is_valid() else restore_consumer
 	_path_format = path_format
 
 func execute(command: Dictionary) -> Dictionary:
@@ -48,7 +51,7 @@ func _load(slot: int) -> Dictionary:
 		return _failure(String(loaded.error), "load", slot)
 	var restored: Dictionary = _restore_consumer.call(loaded.payload)
 	if not bool(restored.get("ok", false)):
-		var rollback: Dictionary = _restore_consumer.call(rollback_snapshot)
+		var rollback: Dictionary = _rollback_consumer.call(rollback_snapshot)
 		if not bool(rollback.get("ok", false)):
 			return _failure("load failed (%s) and rollback failed (%s)" % [
 				String(restored.get("error", "unknown")),

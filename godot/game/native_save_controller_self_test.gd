@@ -9,11 +9,12 @@ var _checks := 0
 var _failures := 0
 var _state := {"ok": true, "version": SaveStore.VERSION, "value": 7}
 var _refuse_value := -1
+var _rollback_calls := 0
 
 func _init() -> void:
 	_cleanup()
 	var controller := Controller.new(Callable(self, "_snapshot"), Callable(self, "_restore"),
-		TEST_PATH_FORMAT)
+		TEST_PATH_FORMAT, Callable(self, "_rollback_restore"))
 	_check(not controller.execute({"operation": "erase", "slot": 1}).ok,
 		"save controller refuses an unknown operation")
 	_check(not controller.execute({"operation": "save", "slot": 0}).ok,
@@ -32,8 +33,8 @@ func _init() -> void:
 	_state.value = 41
 	_refuse_value = 23
 	var refused: Dictionary = controller.execute({"operation": "load", "slot": 1})
-	_check(not refused.ok and _state.value == 41,
-		"a restore that mutates before refusing is rolled back to the pre-load snapshot")
+	_check(not refused.ok and _state.value == 41 and _rollback_calls == 1,
+		"a refused restore uses the dedicated rollback seam and recovers the pre-load snapshot")
 	_cleanup()
 	print("%d check(s) run, %d failed" % [_checks, _failures])
 	quit(1 if _failures != 0 else 0)
@@ -45,6 +46,11 @@ func _restore(snapshot: Dictionary) -> Dictionary:
 	_state = snapshot.duplicate(true)
 	if int(snapshot.get("value", -1)) == _refuse_value:
 		return {"ok": false, "error": "fixture refusal after mutation"}
+	return {"ok": true, "snapshot": _snapshot()}
+
+func _rollback_restore(snapshot: Dictionary) -> Dictionary:
+	_rollback_calls += 1
+	_state = snapshot.duplicate(true)
 	return {"ok": true, "snapshot": _snapshot()}
 
 func _cleanup() -> void:

@@ -117,9 +117,10 @@ synthesis as an unimplemented step.
 
 Evidence: `scripts/verify.py` runs clang-format, the structure ratchet, Python instrument selftests,
 a Clang/Ninja build, CTest, the application selftest, and clang-tidy. The most recent complete gate
-passed on 2026-08-30 after adding the native startup shell: format; the 296-file structure check with
-the 863-line Godot session frozen as a fifth legacy ratchet; every Python instrument selftest; the
-Godot editor load and every configured Godot self-test, including 70 real-ROM session checks and
+passed on 2026-08-30 after grounding native load reconstruction in FFA's save contract: format; the
+296-file structure check with the 861-line Godot session frozen as a fifth legacy ratchet; every
+Python instrument selftest; the
+Godot editor load and every configured Godot self-test, including 72 real-ROM session checks and
 eight production-scene startup checks; the exact 84-byte/scalar new-game and 480-case/36,992-tick
 NPC live oracles with mutations rejected; 49/49 CTest cases; 16/16 application selftests; and all 56
 configured first-party translation units under aggregate clang-tidy.
@@ -144,7 +145,7 @@ its elevated neighborhood, and projected the player's source coordinate onto the
 
 Gap: the native Godot scene is now the default shipping loop, but the C++/SameBoy guest remains the
 development oracle. Native item and spell effects outside the ported Cure-family paths, progression
-thresholds, room events, NPC runtime persistence, and FFA's evidenced occasional zero/catch-up logic
+thresholds, room events, and FFA's evidenced occasional zero/catch-up logic
 ticks remain missing. Issue 89 records why live guest state is not used as a bridge.
 
 ### S013 — Use a hand-authored reference colour grade in the native renderer
@@ -264,9 +265,10 @@ owns the persistent poison/dark/stone/moogle/Fuji bit field, FFA's successful-hi
 infliction mask, five 480-tick lifetimes, and the periodic Poison/Fuji deltas; status-item masks are
 decoded from the FFA records and applied through that owner. `godot/game/native_menu.gd` owns the adapted M/Z/X item,
 magic, and equipment selection pages; opening it pauses native simulation and the overlay only
-presents that state. Native save schema v2 persists all four player stats and the Will
-charge/subpoint alongside the existing state; the transactional controller rejects the superseded
-v1 envelope. The real-ROM session self-test verifies all three table counts, the copied Cure record,
+presents that state. Native save schema v3 persists all four player stats but excludes the transient
+RNG, Will gauge, main-state byte, NPC records, and projectile records identified by claim C116; the
+transactional controller rejects superseded envelopes. The real-ROM session self-test verifies all
+three table counts, the copied Cure record,
 canonical empty inventories and equipped loadout, event-granted Cure/status-item/Heal input, and the
 status/RNG boundaries after the source bytes are released.
 `godot/game/progression_state.gd` owns level, capped experience, money, and 128 script flags;
@@ -277,8 +279,11 @@ round-trip test covers the composed inventory/player/progression snapshot plus o
 The M/Z/X menu now exposes a separate system page for both native slots. Save and load require a
 second deliberate selection, remain modal without advancing the player tick, report empty/refused
 slots in the overlay, and route through `native_save_controller.gd`; a failed restore rolls back to
-the exact pre-load session snapshot. The real-ROM session test saves, mutates, and reloads slot 1
-through the production menu and proves the held confirmation button does not leak into gameplay.
+the pre-load durable snapshot through a separate non-reconstructing seam. A successful load retains
+the current RNG and Will subpoint, sets Will charge to 1, recreates all six authored NPC records
+through `native_npc_roster.gd`'s shared spawn path, and clears all projectile slots. The real-ROM
+session test proves twelve current-RNG spawn rolls, fresh actor identities/positions, projectile
+clearing, durable restoration, and held-confirmation isolation through the production menu.
 The eight-check real-scene shell test separately proves empty/invalid slot refusal, bounded slot
 summaries, transactional startup restore, zero pre-selection ticks, New Game entry, and the confirm-
 release barrier without an attack leak (issue #112).
@@ -362,7 +367,7 @@ the five known status lifetimes and returns the evidenced Poison/Fuji deltas; gr
 reactions and room-script status calls remain missing. Item effects outside the Cure-family and
 status-clearing paths, pickup,
 other spell/item effects,
-progression thresholds, authored trigger content and full room-script interpretation, prop interaction/vertical clearance, room streaming, NPC runtime persistence, and complete actor
+progression thresholds, authored trigger content and full room-script interpretation, prop interaction/vertical clearance, room streaming, and complete actor
 behavior remain missing, so this scene is the native product start but not yet the complete game.
 
 ### S011 — Import and query the complete corresponding AoM world geometry and collision

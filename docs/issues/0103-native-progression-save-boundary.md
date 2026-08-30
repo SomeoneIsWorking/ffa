@@ -18,10 +18,11 @@ Resolution: `godot/game/progression_state.gd` owns the bounded progression field
 999999 experience saturation, and generic script-flag operations. `godot/game/native_save_store.gd`
 provides a versioned, SHA-256-checked native envelope with two `user://` slots; it does not emulate
 FFA SRAM or MBC2 writes. `native_game_session.gd` composes snapshots for progression, inventory,
-HP/MP, persistent status flags, authored location, and native RNG, rejects unsupported locations,
-and clears attack/damage state while resetting Will on load. Focused and real-ROM session tests
-cover round-trip restoration and corrupted/out-of-world refusal.
+HP/MP, persistent status flags, player stats, defense, and authored location, rejects unsupported
+locations, and clears attack/damage state while reconstructing room actors on load. Schema v3
+deliberately excludes FFA's transient RNG, Will gauge, main state, NPC records, and projectiles
+(claim C116). Focused and real-ROM session tests cover round-trip restoration, room-runtime
+reconstruction, and corrupted/out-of-world refusal.
 
-Remaining gaps: there is no save/load menu action yet, level thresholds and story flag meanings are
-not ported, and room events/NPC runtime state are not persisted; the native save remains a generic
-standalone boundary rather than an FFA SRAM decoder.
+Remaining gaps: level thresholds and story flag meanings are not ported; the native envelope is an
+authored-world adaptation rather than an FFA SRAM decoder.

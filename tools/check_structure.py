@@ -8,7 +8,7 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[1]
 LEGACY_LIMITS = {
-    "godot/app/native_game_session.gd": 863,
+    "godot/app/native_game_session.gd": 861,
     "src/main.cpp": 2000,
     "src/world/diorama_mesh.cpp": 800,
     "src/render/diorama.cpp": 720,
