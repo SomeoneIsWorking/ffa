@@ -1,9 +1,11 @@
 extends SceneTree
 
 const InputFrame = preload("res://godot/game/input_frame.gd")
+const RomSource = preload("res://godot/assets/ffa_rom_source.gd")
 const SaveStore = preload("res://godot/game/native_save_store.gd")
 
 const TEST_PATH_FORMAT := "user://ffa-native-startup-shell-selftest-%d.save"
+const MISSING_ROM_PATH := "user://ffa-native-startup-shell-missing-rom.gb"
 
 var _failures: Array[String] = []
 var _checks: int = 0
@@ -29,6 +31,16 @@ func _run() -> void:
 	_check(entries.size() == 3 and String(entries[0].kind) == "new_game" and
 		String(entries[1].state) == "empty" and String(entries[2].state) == "invalid",
 		"production shell reports New Game plus both empty/invalid native-slot states")
+	_check(game.change_rom_button.visible and not game.rom_setup_overlay.visible,
+		"a configured startup exposes ROM replacement without obscuring New Game and slots")
+	game._show_rom_reselection()
+	_check(game.rom_setup_overlay.visible and not game.startup_overlay.visible and
+		game.rom_setup_overlay.quit_button.text == "Back",
+		"Change ROM enters cancellable setup while preserving the active selection")
+	game._cancel_rom_setup()
+	_check(not game.rom_setup_overlay.visible and game.startup_overlay.visible and
+		game.change_rom_button.visible,
+		"cancelling ROM replacement returns to the unchanged startup menu")
 	game.handle_startup_input(InputFrame.DOWN)
 	game.handle_startup_input(0)
 	var empty_result: Dictionary = game.handle_startup_input(InputFrame.A)
@@ -74,6 +86,19 @@ func _run() -> void:
 		new_game_session._active_attack == null,
 		"production New Game path enters canonical state only after confirm release")
 	new_game_scene.queue_free()
+	await process_frame
+
+	var previous_rom_path := OS.get_environment(RomSource.ENV_KEY)
+	OS.set_environment(RomSource.ENV_KEY, MISSING_ROM_PATH)
+	var missing_rom_scene: Node = load("res://godot/game.tscn").instantiate()
+	root.add_child(missing_rom_scene)
+	await process_frame
+	var missing_session: Node = missing_rom_scene.get_node("Session")
+	_check(not missing_session.startup_status().ok and missing_rom_scene.rom_setup_overlay.visible and
+		not missing_rom_scene.startup_overlay.visible,
+		"missing configured ROM presents the in-product setup picker before New Game or load")
+	missing_rom_scene.queue_free()
+	OS.set_environment(RomSource.ENV_KEY, previous_rom_path)
 	_cleanup_saves()
 	for failure in _failures:
 		push_error("FFA native-game-shell self-test: " + failure)

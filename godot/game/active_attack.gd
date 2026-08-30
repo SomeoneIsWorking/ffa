@@ -11,6 +11,7 @@ const NORMAL_HOLDING_STREAM_BASE: int = 0
 const SPECIAL_HOLDING_STREAM_BASE: int = 8
 const SPECIAL_STANDING_STREAM_BASE: int = 12
 const FACING_COUNT: int = 4
+const FACING_DIRECTION_MASKS: Array[int] = [0x01, 0x02, 0x04, 0x08]
 
 var definition: Dictionary = {}
 var facing: int = 0
@@ -81,6 +82,7 @@ func attack_probe() -> Dictionary:
 		"collision_flags": int(definition.collision_flags),
 		"range_pixels": int(definition.range_pixels),
 		"position": current_source_position,
+		"direction": FACING_DIRECTION_MASKS[facing],
 	}
 
 func _position_for_record(record: Dictionary) -> Vector3:

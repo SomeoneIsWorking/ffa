@@ -41,8 +41,41 @@ static func first_player_attack_hit(attack: Dictionary, targets: Array[Dictionar
 			if x_distance >= broad_phase or z_distance >= broad_phase:
 				continue
 			if x_distance <= range and z_distance <= range:
-				return {"hit": true, "target_id": object_id}
+				var collision_direction := _collision_direction(attack, target)
+				return {"hit": true, "target_id": object_id,
+					"shielded": _shield_blocks(target, collision_direction),
+					"collision_direction": collision_direction}
 	return {"hit": false}
+
+## Ports checkObjectsCollisionDirection at bank00:$039a for the nearby attack/target pair consumed
+## by bank03:npcTestShield. Exact diagonal distances keep both direction bits; an exact positional
+## overlap uses the attack object's own facing, matching the source routine's special case.
+static func _collision_direction(attack: Dictionary, target: Dictionary) -> int:
+	var attack_position: Variant = attack.get("position", null)
+	var target_position: Variant = target.get("position", null)
+	if not attack_position is Vector3 or not target_position is Vector3:
+		return 0
+	var delta_x: float = target_position.x - attack_position.x
+	var delta_z: float = target_position.z - attack_position.z
+	if delta_x == 0.0 and delta_z == 0.0:
+		return int(attack.get("direction", 0)) & 0x0F
+	var horizontal := 0x01 if delta_x >= 0.0 else 0x02
+	var vertical := 0x08 if delta_z >= 0.0 else 0x04
+	var x_distance := absf(delta_x)
+	var z_distance := absf(delta_z)
+	if x_distance == z_distance:
+		return horizontal | vertical
+	return horizontal if x_distance > z_distance else vertical
+
+## NPC stat-record byte +$05 bit $40 enables the shield. npcTestShield blocks only when the
+## target's live FFA direction overlaps the direction from the attack object to that target.
+static func _shield_blocks(target: Dictionary, collision_direction: int) -> bool:
+	if not bool(target.get("has_shield", false)):
+		return false
+	var target_direction := int(target.get("direction", 0))
+	if target_direction not in [0x01, 0x02, 0x04, 0x08]:
+		return false
+	return (target_direction & collision_direction) != 0
 
 static func _contains_class(classes: Array[int], collision_flags: int) -> bool:
 	var collision_class := collision_flags & COLLISION_CLASS_MASK

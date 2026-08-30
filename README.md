@@ -20,7 +20,6 @@ on your machine and kept in a private cache.
 
 ```sh
 git clone --recurse-submodules <this repo>
-cp .env.example .env      # then point FFA_ROM at your ROM
 ./run.sh                  # launches the native Godot game
 ./run.sh --editor         # opens the hand-authored voxel world in Godot
 ```
@@ -30,6 +29,13 @@ cp .env.example .env      # then point FFA_ROM at your ROM
 install commands when it is missing. The native session validates the FFA ROM during setup, decodes
 the required presentation/data tables, releases the source bytes, and then runs only native Godot
 state. It never executes the FFA ROM, opens AoM data, or applies a DX patch.
+
+On first launch, choose the base ROM directly or choose a ZIP containing exactly one matching ROM.
+The game validates the exact 256 KiB image before saving the selection; ZIP input is copied into
+private Godot user storage, while a directly selected ROM remains in its original location. An
+`.env` entry or repo-local drop-in remains available for automated and developer setups.
+The startup screen also exposes **Change ROM**; a replacement does not become active until it passes
+the same validation, and **Back** leaves the current choice untouched.
 
 The game opens on a native startup screen with **New Game**, **Slot 1**, and **Slot 2**. Use the
 arrow keys and Z to confirm. Empty or invalid slots are identified and refused without entering
@@ -46,9 +52,9 @@ The legacy C++/SameBoy executable remains a development oracle, but is not the n
 Those explicit oracle commands are the only place this repository runs the original ROM. They are
 for porting checks and reference captures, not the game launched by `./run.sh`.
 
-Instead of `.env` you may simply drop `rom.gb` (and `ffa-dx.ips`) into the project directory — both
-mechanisms always work. Content is identified by SHA-1; anything else is rejected rather than
-decoded with addresses that would silently be wrong for it.
+Instead of the first-launch picker or `.env`, you may simply drop `rom.gb` (and `ffa-dx.ips`) into
+the project directory. Content is identified by SHA-1; anything else is rejected rather than decoded
+with addresses that would silently be wrong for it.
 
 The native game uses only the base FFA ROM and checked-in authoring:
 
@@ -60,7 +66,7 @@ The native game uses only the base FFA ROM and checked-in authoring:
 It does not read an AoM archive or generated AoM cache. The current migration slice covers FFA
 directional movement, a hand-authored forty-room voxel region with connected west/north/east/south
 extensions, volumetric authored landmarks with solid authored occupancy, FFA player/Rabite/Goblin art, source-selected NPC
-behavior rows, sword combat timing, deferred damage, the Rabite's decoded cardinal projectile, and
+behavior rows, sword combat timing, directional enemy shields, deferred damage, the Rabite's decoded cardinal projectile, and
 initial FFA-shaped item/spell/equipment state plus the adapted C-key Cure/status/Crystal/timed-stat-buff item paths,
 M-key item/magic/equipment selection menu, adapted V-key Cure/Heal spell paths, and bounded FFA
 flag/reward script effects, pre-game New Game/load selection, and a confirmed two-slot system-menu
@@ -114,6 +120,7 @@ trusted.
 | `src/game/` | native view of live game state, read from WRAM by symbol |
 | `src/world/` | extracted maps, metatiles, heights, materials |
 | `data/diorama/` | hand-authored terrain, voxel models, prop placements, and native setup |
+| `packaging/` | redistributable desktop identity assets; never game content |
 | `src/render/` | SDL3 GPU diorama renderer |
 | `src/app/` | SDL window, RmlUi control panel, input and asset orchestration |
 | `tools/` | ROM extraction, symbol generation, metatile authoring |

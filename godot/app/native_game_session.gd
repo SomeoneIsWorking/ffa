@@ -504,20 +504,24 @@ func _resolve_active_attack_hit() -> void:
 	var hit := CombatResolver.first_player_attack_hit(_active_attack.attack_probe(), _targets)
 	if hit.hit:
 		_last_hit_target = int(hit.target_id)
-		var random_result: Dictionary = _random_state.next_byte()
-		if not random_result.ok:
-			_rom_error = "native random state failed: %s" % random_result.error
-			status_label.text = _rom_error
-			set_process(false)
-			return
-		_last_random_byte = int(random_result.value)
 		var target_index: int = _npc_roster.target_index(_last_hit_target)
 		if target_index < 0:
-			_rom_error = "native attack resolved an unknown NPC object"
-			status_label.text = _rom_error
-			set_process(false)
+			_fail_session("native attack resolved an unknown NPC object")
 			return
 		var target: Dictionary = _targets[target_index]
+		var target_state: RefCounted = _npc_roster.records[target_index].target
+		if bool(hit.shielded):
+			_last_hit_damage = 0
+			if not target_state.set_pending_damage(0):
+				_fail_session("native shielded-hit clear failed: %s" % target_state.validation_error)
+				return
+			target["pending_damage"] = 0
+			return
+		var random_result: Dictionary = _random_state.next_byte()
+		if not random_result.ok:
+			_fail_session("native random state failed: %s" % random_result.error)
+			return
+		_last_random_byte = int(random_result.value)
 		var damage := DamageResolver.resolve({
 			"attack_power": int(_weapon_inputs.attack_power),
 			"physical_defense": int(target.physical_defense),
@@ -529,16 +533,11 @@ func _resolve_active_attack_hit() -> void:
 			"random_byte": _last_random_byte,
 		})
 		if not damage.ok:
-			_rom_error = "native damage resolution failed: %s" % damage.error
-			status_label.text = _rom_error
-			set_process(false)
+			_fail_session("native damage resolution failed: %s" % damage.error)
 			return
 		_last_hit_damage = int(damage.queued_damage)
-		var target_state: RefCounted = _npc_roster.records[target_index].target
 		if not target_state.queue_damage(_last_hit_damage):
-			_rom_error = "native target pending-damage update failed: %s" % target_state.validation_error
-			status_label.text = _rom_error
-			set_process(false)
+			_fail_session("native target pending-damage update failed: %s" % target_state.validation_error)
 			return
 		target["pending_damage"] = target_state.pending_damage
 

@@ -117,13 +117,14 @@ synthesis as an unimplemented step.
 
 Evidence: `scripts/verify.py` runs clang-format, the structure ratchet, Python instrument selftests,
 a Clang/Ninja build, CTest, the application selftest, and clang-tidy. The most recent complete gate
-passed on 2026-08-30 after adding the FFA-grounded native Mute/Sleep item and spell family: format; the
-309-file structure check with the Godot session held at its 821-line ratchet;
-every Python instrument selftest; the
-Godot editor load and all 45 configured Godot self-tests, including 88 real-ROM session checks and
-eight production-scene startup checks; the exact 84-byte/scalar new-game and 480-case/36,992-tick
-NPC live oracles with mutations rejected; 49/49 CTest cases; 16/16 application selftests; and all 56
-configured first-party translation units under aggregate clang-tidy.
+passed on 2026-08-30 after adding native ROM/ZIP setup and directional NPC shields: format; the
+313-file structure check with the Godot session reduced to 819 lines beneath its 821-line ratchet;
+every Python instrument selftest; the Godot editor load and all 47 configured Godot self-tests,
+including five ROM-setup checks, 44 native-game checks, 95 real-ROM session checks, and twelve
+production-scene startup checks; the exact 84-byte/scalar new-game and 480-case/36,992-tick NPC live
+oracles with mutations rejected; 49/49 CTest cases; 16/16 application selftests; and all 56 configured
+first-party translation units under aggregate clang-tidy. The zero-argument launcher then reached
+the native Godot window and its exact PTY shutdown left no project process behind.
 
 ### S010 — Run a native simulation faithful to FFA's game feel and rules
 
@@ -166,11 +167,14 @@ attackable target classes, strict 16-source-pixel broad phase, inclusive attack 
 object-ID scan order 7–19, and first-hit behavior. `game/native_attack` additionally reproduces
 the newly-pressed A/B input gate, active-attack/Moog suppression, attack state `$02`, and the
 dispatcher return transition. The two production seams have 30 passing checks and use the shared
-1/16-cell world scale.
+1/16-cell world scale. The shipping Godot resolver additionally ports `npcTestShield`'s stat-row
+bit `$40`, dominant-axis/exact-diagonal/same-position direction result, live target facing overlap,
+and pre-RNG block order (claim C124); the real-ROM session proves a forced semantic shield-facing hit
+clears pending damage without advancing native RNG (issue #121).
 
-Gap: damage, shields, NPC AI, elemental modifiers, randomness, and `NativeGameSession` integration
-are not implemented because their complete runtime inputs have not been isolated. The attack
-seam is therefore evidence-backed library behavior, not playable combat yet.
+Gap: the C++ seam remains a collision-only oracle library. The Godot product has physical damage,
+elemental modifiers, randomness, deferred application, and directional shields, but the authored
+roster has no naturally shielded enemy yet and no live guest-vs-native shield differential exists.
 
 ### S015 — Inspect and hand-tune the authored voxel world in Godot
 
@@ -206,7 +210,10 @@ the authored prop collision query, player and data-driven NPC billboards, follow
 the process-held native session beneath `godot/app/native_game_shell.gd`. The shell composes
 `native_startup_menu.gd` and `native_startup_overlay.gd`, inspects exactly two envelopes through
 `native_save_store.gd`, and keeps the session at tick zero until New Game or a valid load is selected
-and all held input is released. `godot/world/authored_world_topology.gd` supplies the authored
+and all held input is released. When discovery fails, `native_rom_setup_overlay.gd` accepts a direct
+ROM or ZIP; `ffa_rom_source.gd` bounds the archive, requires exactly one SHA-1-matching image,
+transactionally stores ZIP content in private user storage, persists the selection, and the shell
+reloads the scene without moving that policy into the session (issue #122). `godot/world/authored_world_topology.gd` supplies the authored
 spawn and support projection used by the session. `godot/assets/ffa_rom_source.gd` validates the supplied base image
 by size and SHA-1; `godot/assets/ffa_player_decoder.gd`, `godot/assets/ffa_npc_decoder.gd`,
 `godot/app/player_billboard.gd`, `godot/app/npc_billboard.gd`, and `godot/app/native_npc_roster.gd` decode, bind, and present FFA actors during
@@ -222,6 +229,9 @@ supplied deferred damage; `godot/game/player_vitals.gd` preserves the separate p
 HP fields and saturating subtraction. `godot/game/weapon_damage_resolver.gd` resolves the bounded
 physical weapon calculation into a queued damage scalar using explicit AP, defense, element,
 charge, and RNG inputs.
+The combat resolver also consumes each target's decoded shield bit and live direction, reproducing
+FFA's dominant-axis, exact-diagonal, and same-position collision direction before branching ahead
+of elemental/damage RNG; a blocked production hit leaves pending damage and RNG unchanged (claim C124).
 `godot/game/will_charge.gd` reproduces the `$96` subpoint accumulator, `$40` cap, and attack-time
 consumption; `godot/game/ffa_random.gd` owns the ROM-table byte transition without embedding table
 bytes. `godot/game/new_game_state.gd` owns the deterministic fields written by
@@ -305,7 +315,8 @@ the current RNG and Will subpoint, sets Will charge to 1, recreates all six auth
 through `native_npc_roster.gd`'s shared spawn path, and clears all projectile slots. The real-ROM
 session test proves twelve current-RNG spawn rolls, fresh actor identities/positions, projectile
 clearing, durable restoration, and held-confirmation isolation through the production menu.
-The eight-check real-scene shell test separately proves empty/invalid slot refusal, bounded slot
+The twelve-check real-scene shell test separately proves missing-ROM setup presentation, cancellable
+ROM replacement, empty/invalid slot refusal, bounded slot
 summaries, transactional startup restore, zero pre-selection ticks, New Game entry, and the confirm-
 release barrier without an attack leak (issue #112).
 The asset, NPC, target, game, editor, editor-load, and explicit game-scene checks pass with the real

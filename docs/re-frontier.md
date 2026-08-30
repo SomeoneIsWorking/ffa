@@ -33,8 +33,8 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 ### rom-provision — Identify and provision the base ROM + DX patch
 - status: re-verified
 - deps:
-- evidence: SHA-1 verified against known images; DX patch applied in C++ reproduces sha1 1ef57a4e566ad2339ed0a66389f838752df9c071 (1451 records/42594 bytes), confirmed live by --dx on the player's own files. NOTE: this field cited f47e6ca7 and an 'independent' Python cross-check until 2026-08-11; issue #22 had already retracted both — the $ff-padding bug made 768 KiB of the expanded image wrong, and the cross-check was CIRCULAR because the expected value came from the same faulty applier. src/core/rom_source.h has been right the whole time
-- where: src/core/rom_source.cpp
+- evidence: SHA-1 verified against known images; DX patch applied in C++ reproduces sha1 1ef57a4e566ad2339ed0a66389f838752df9c071 (1451 records/42594 bytes), confirmed live by --dx on the player's own files. The Godot product uses the same exact base-image identity, accepts a direct path or scans a bounded ZIP for exactly one matching image, transactionally imports ZIP bytes into private user storage, and persists the selection; its four-check setup test rejects invalid replacement and ambiguous exact matches. NOTE: this field cited f47e6ca7 and an 'independent' Python cross-check until 2026-08-11; issue #22 had already retracted both — the $ff-padding bug made 768 KiB of the expanded image wrong, and the cross-check was CIRCULAR because the expected value came from the same faulty applier. src/core/rom_source.h has been right the whole time
+- where: src/core/rom_source.cpp, godot/assets/ffa_rom_source.gd, godot/assets/ffa_rom_setup_self_test.gd, godot/app/native_game_shell.gd
 - gap:
 - notes:
 
@@ -535,10 +535,10 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 ### native-attack-collision — Native first-hit attack collision seam
 - status: re-partial
 - deps: metatile-collision
-- evidence: src/game/native_combat.cpp and native_combat_tests.cpp reproduce the evidenced attack/target classes, strict 16-source-pixel broad phase, inclusive range, self-skip, object-ID order 7-19, and first-hit behavior; native_attack_tests.cpp additionally covers the newly-pressed A/B gate, active-attack/Moog suppression, attack state $02, and dispatcher completion; 30 focused checks pass.
-- where: src/game/native_combat.{h,cpp}, src/game/native_attack.{h,cpp}
-- gap: Damage, shields, NPC AI, modifiers, randomness, and NativeGameSession integration remain unimplemented.
-- notes: The seam stops at collision because the complete damage-state inputs are not isolated.
+- evidence: src/game/native_combat.cpp and native_combat_tests.cpp reproduce the evidenced attack/target classes, strict 16-source-pixel broad phase, inclusive range, self-skip, object-ID order 7-19, and first-hit behavior; native_attack_tests.cpp additionally covers the newly-pressed A/B gate, active-attack/Moog suppression, attack state $02, and dispatcher completion; 30 focused checks pass. The shipping Godot path composes that ordering with physical/elemental/random damage, deferred target application, and `npcTestShield`'s decoded bit-$40 plus live-direction pre-RNG block (claim C124).
+- where: src/game/native_combat.{h,cpp}, src/game/native_attack.{h,cpp}, godot/game/combat_resolver.gd, godot/game/weapon_damage_resolver.gd, godot/app/native_game_session.gd
+- gap: The C++ seam remains collision-only. Godot lacks a naturally authored shield-bearing enemy and a live guest-vs-native shield differential; damage spell/item attack-object coverage and complete NPC behavior also remain open.
+- notes: Keep the C++ collision seam pure; the shipping Godot session composes target state and damage owners.
 
 ### godot-npc-alternate-action — Godot collision-gated `$c4-$df` NPC action family
 - status: re-partial

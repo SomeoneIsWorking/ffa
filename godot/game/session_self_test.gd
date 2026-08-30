@@ -1,6 +1,7 @@
 extends SceneTree
 
 const InputFrame = preload("res://godot/game/input_frame.gd")
+const ActiveAttack = preload("res://godot/game/active_attack.gd")
 const EnemyContactDamage = preload("res://godot/game/enemy_contact_damage.gd")
 const Dispatcher = preload("res://godot/game/npc_action_dispatcher.gd")
 const NpcBehavior = preload("res://godot/game/npc_behavior.gd")
@@ -345,6 +346,31 @@ func _run_real_session() -> void:
 			"inactive Rabite ticks cannot dispatch that runtime object's death reward a second time")
 	_check(session._active_attack == null or not session._active_attack.active,
 		"production sword timeline eventually completes")
+	var shield_game: Node = load("res://godot/game.tscn").instantiate()
+	root.add_child(shield_game)
+	await process_frame
+	var shield_session: Node = shield_game.get_node("Session")
+	var shield_attack := ActiveAttack.new()
+	var shield_stream_index := ActiveAttack.normal_stream_index(0, false)
+	_check(shield_attack.begin(shield_session._sword_attack_frame,
+		shield_session._sword_streams[shield_stream_index], 0, shield_session._player.position),
+		"shield integration fixture starts the decoded production sword stream")
+	shield_session._active_attack = shield_attack
+	shield_session._last_hit_target = -1
+	shield_session._last_hit_damage = -1
+	shield_session._last_random_byte = -1
+	shield_session._targets[0]["position"] = shield_attack.current_source_position + \
+		Vector3(8.0 * VoxelScale.VOXEL_SIZE, 0.0, 0.0)
+	shield_session._targets[0]["direction"] = Dispatcher.DIRECTION_EAST
+	shield_session._targets[0]["has_shield"] = true
+	var shield_rng0: int = shield_session._random_state.state0
+	var shield_rng1: int = shield_session._random_state.state1
+	shield_session._resolve_active_attack_hit()
+	_check(shield_session._last_hit_target == 7 and shield_session._last_hit_damage == 0 and
+		shield_session._last_random_byte == -1 and shield_session._target_state.pending_damage == 0 and
+		shield_session._random_state.state0 == shield_rng0 and shield_session._random_state.state1 == shield_rng1,
+		"production directional shield clears pending damage and branches before native damage RNG")
+	shield_game.queue_free()
 	var spell_game: Node = load("res://godot/game.tscn").instantiate()
 	root.add_child(spell_game)
 	await process_frame

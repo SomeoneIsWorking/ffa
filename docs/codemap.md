@@ -11,8 +11,8 @@ The shipping product is the Godot scene. `godot/app/native_game_shell.gd` compos
 and the process-held native session; `godot/app/native_game_session.gd` composes gameplay owners
 but does not own startup presentation or save-slot discovery. `godot/game` owns deterministic
 gameplay rules and state, `godot/world` owns authored topology and occupancy, `godot/assets` owns
-bounded FFA ROM decoding during initialization, and `godot/app` owns scene lifecycle and
-presentation adapters.
+bounded FFA ROM selection, validation, private import, and decoding during initialization, and
+`godot/app` owns scene lifecycle and presentation adapters.
 
 The C++ path is a development oracle and renderer/probe host. `src/gb` owns the SameBoy guest,
 `src/hooks` owns guest-call interception, `src/probe` owns observation, `src/game` owns
@@ -25,7 +25,7 @@ session.
 ```text
 godot/
 ├── app/       scene shell, session composition, input translation, overlays, actor presentation
-├── assets/    initialization-time FFA ROM validation and bounded table/art decoders
+├── assets/    FFA ROM selection/validation/private import and bounded table/art decoders
 ├── editor/    terrain authoring dock and inspection overlay
 ├── game/      deterministic gameplay, startup/menu state, inventory, progression, saves, actors
 ├── world/     authored terrain/topology, navigation, event triggers, voxel props and occupancy
@@ -45,14 +45,15 @@ tools/
 ├── vox/       authored voxel conversion and validation
 └── *.py       project registries, verifiers, RE/oracle composition and maintenance
 data/diorama/  checked-in authored terrain, scenes, actor/prop placement and voxel models
+packaging/      redistributable desktop identity assets; never supplied or derived game content
 ```
 
 ## Ownership table
 
 | Subsystem | Responsibility | Current / target location | Entry point or interface | Deep doc |
 |---|---|---|---|---|
-| Native game shell | Compose startup state, startup overlay, save-slot summaries, and the process-held session; release the session only after input release | `godot/app/native_game_shell.gd`, `godot/game.tscn` | `handle_startup_input`, `refresh_slot_summaries` | [`orientation.md`](orientation.md) |
-| Native startup UI | Own pure New Game/two-slot navigation separately from drawing | `godot/game/native_startup_menu.gd`, `godot/app/native_startup_overlay.gd` | `FfaNativeStartupMenu.handle_input`, `FfaNativeStartupOverlay.present` | [`orientation.md`](orientation.md) |
+| Native game shell | Compose missing-ROM setup, startup state, save-slot summaries, and the process-held session; reload after accepting a ROM and release gameplay only after input release | `godot/app/native_game_shell.gd`, `godot/game.tscn` | `handle_startup_input`, `_accept_rom_selection`, `refresh_slot_summaries` | [`orientation.md`](orientation.md) |
+| Native startup UI | Own pure New Game/two-slot navigation and missing-ROM file selection separately from drawing and gameplay state | `godot/game/native_startup_menu.gd`, `godot/app/native_startup_overlay.gd`, `godot/app/native_rom_setup_overlay.gd` | `FfaNativeStartupMenu.handle_input`, overlay `present`/`dismiss` | [`orientation.md`](orientation.md) |
 | Native session composition | Initialize decoded/native owners; advance one deterministic gameplay session; provide snapshot/restore and save-command seams | `godot/app/native_game_session.gd` | `startup_status`, `execute_native_save_command`, `native_snapshot`, `_fixed_tick` | [`orientation.md`](orientation.md) |
 | Physical input | Translate host keyboard state into the shared native button mask only | `godot/app/physical_input.gd` | `FfaPhysicalInput.sample_keyboard` | [`orientation.md`](orientation.md) |
 | Native menu presentation | Own in-session item/magic/equipment/system navigation separately from overlay drawing | `godot/game/native_menu.gd`, `godot/app/native_menu_overlay.gd` | `FfaNativeMenu.handle_input`, `FfaNativeMenuOverlay.present` | [`orientation.md`](orientation.md) |
@@ -62,9 +63,10 @@ data/diorama/  checked-in authored terrain, scenes, actor/prop placement and vox
 | Canonical new-game state | Own deterministic fields written by FFA startup and validate the decoded starting equipment | `godot/game/new_game_state.gd` | `FfaNewGameState.create`, `oracle_projection` | [claim C115](info/claims/115-ffa-initstartingstatsandtimers-produces-the-cano.md) |
 | Native inventory and effects | Own carried/equipped state, category-routed equipment selection, item/spell selection, effect rules, and their ordered application through vitals, mana, status, Will, timed-stat, and NPC-status owners | `godot/game/inventory.gd`, `godot/game/item_effects.gd`, `godot/game/spell_effects.gd`, `godot/game/native_player_effects.gd`, `godot/game/player_{vitals,mana,status}.gd`, `godot/game/will_charge.gd`, `godot/game/player_stat_buff.gd`, `godot/game/npc_status_effects.gd` | `FfaInventory`, `equip_equipment`, effect `resolve`, `use_equipped_item`, `cast_equipped_spell`, `FfaWillCharge.fill`, `FfaPlayerStatBuff.apply`, `FfaNpcStatusEffects.apply`/`resolve_action` | [`orientation.md`](orientation.md), [claims C119](info/claims/119-ffa-crystal-item-32-fills-will-charge-to-40-with.md), [C120](info/claims/120-ffa-items-34-37-share-one-timed-four-stat-backup.md), [C121](info/claims/121-ffa-mute-sleep-spells-03-04-and-items-13-14-repl.md), and [C123](info/claims/123-ffa-equipment-combat-projections-use-current-wea.md) |
 | Native progression and events | Decode indexed XP/growth data; own durable progression, modal level-up transitions, and semantic authored effects | `godot/assets/ffa_progression_decoder.gd`, `godot/game/progression_state.gd`, `godot/game/level_up_state.gd`, `godot/game/native_script_events.gd`, `godot/game/native_authored_event_runner.gd` | `decode`, `handle_input`, `snapshot`/`restore`, `execute`, `start`/`tick` | [claim C117](info/claims/117-ffa-levels-use-a-101-entry-indexed-xp-table-and.md) |
-| Native player/combat | Own fixed-step player movement, equipped AP/DP/element/resistance projection, attack timelines, damage, Will, RNG and status transitions | `godot/game/player_state.gd`, `godot/game/ffa_player_combat_inputs.gd`, `godot/game/active_attack.gd`, `godot/game/combat_resolver.gd`, `godot/game/*damage*.gd`, `godot/game/will_charge.gd`, `godot/game/ffa_random.gd` | `FfaPlayerCombatInputs.refresh_state`; `_fixed_tick` composes narrow rule interfaces | [claim C123](info/claims/123-ffa-equipment-combat-projections-use-current-wea.md), [`orientation.md`](orientation.md) |
+| Native player/combat | Own fixed-step player movement, equipped AP/DP/element/resistance projection, attack timelines, directional NPC shield decisions, damage, Will, RNG and status transitions | `godot/game/player_state.gd`, `godot/game/ffa_player_combat_inputs.gd`, `godot/game/active_attack.gd`, `godot/game/combat_resolver.gd`, `godot/game/*damage*.gd`, `godot/game/will_charge.gd`, `godot/game/ffa_random.gd` | `FfaPlayerCombatInputs.refresh_state`, `FfaCombatResolver.first_player_attack_hit`; `_fixed_tick` composes narrow rule interfaces | [claims C123](info/claims/123-ffa-equipment-combat-projections-use-current-wea.md) and [C124](info/claims/124-ffa-npc-directional-shields-block-a-colliding-pl.md), [`orientation.md`](orientation.md) |
 | Native NPC runtime | Own authored actor instances, FFA-derived definitions, behavior/action/death-reward dispatch, pure death-chest conversion, status gating, load-time reconstruction, collision adaptation and projectile slots | `godot/app/native_npc_roster.gd`, `godot/app/native_npc_projectile_roster.gd`, `godot/game/native_npc_actor.gd`, `godot/game/npc_*.gd`, `godot/game/death_chest_conversion.gd`, `data/diorama/native-actors.txt` | `NativeNpcRoster.create`, `reset_transient_state`, `target_states`, `roster.tick`, actor `tick`, `FfaNpcDeathRewards.apply`, `FfaDeathChestConversion.resolve` | [claims C118](info/claims/118-ffa-reward-class-npc-death-adds-independently-ra.md), [C121](info/claims/121-ffa-mute-sleep-spells-03-04-and-items-13-14-repl.md), and [C122](info/claims/122-ffa-death-chest-conversion-scans-exactly-three-c.md) |
-| FFA asset initialization | Validate the user ROM and decode bounded player/NPC/projectile/item/equipment presentation data | `godot/assets/ffa_rom_source.gd`, `godot/assets/ffa_*_decoder.gd` | `load_base_rom`, decoder `decode_*` functions | [`orientation.md`](orientation.md) |
+| FFA asset initialization | Discover or accept the user ROM, validate its exact content, transactionally import one matching ZIP member into private storage, persist the selection, and decode bounded presentation/gameplay tables | `godot/assets/ffa_rom_source.gd`, `godot/assets/ffa_rom_setup_self_test.gd`, `godot/assets/ffa_*_decoder.gd` | `load_base_rom`, `accept_selection`, decoder `decode_*` functions | [`orientation.md`](orientation.md) |
+| Desktop packaging identity | Own the redistributable application icon and its Godot registration without containing supplied or derived game content | `packaging/io.github.SomeoneIsWorking.ffa.svg`, `project.godot` | `application/config/icon` | [`README.md`](../README.md) |
 | Actor presentation | Convert decoded FFA frames and native actor state into Godot billboards | `godot/app/player_billboard.gd`, `godot/app/npc_billboard.gd`, `godot/app/projectile_billboard.gd` | `load_from_rom` / `load_from_definition`, presentation sync | [`orientation.md`](orientation.md) |
 | Authored world documents | Parse, validate and edit room terrain, map supports, spawn, climbs and scene/prop placement | `godot/world/terrain_document.gd`, `godot/world/authored_world_topology.gd`, `godot/editor/`, `data/diorama/` | topology `_load`, editor dock save boundary | [`orientation.md`](orientation.md) |
 | Authored navigation | Resolve same-floor steps and explicit climb-corridor height changes | `godot/world/authored_world_navigation.gd`, `godot/world/voxel_world_preview.gd` | `floor_for_step`, projection/query seams | [`orientation.md`](orientation.md) |
@@ -91,11 +93,11 @@ data/diorama/  checked-in authored terrain, scenes, actor/prop placement and vox
 
 | Responsibility | Owner |
 |---|---|
-| Pre-game lifecycle, New Game/load choice, setup presentation | native game shell + native startup UI |
+| Pre-game lifecycle, ROM picker, New Game/load choice, setup presentation | native game shell + native startup UI |
 | FFA gameplay rule or deterministic state transition | `godot/game/` |
 | OS key/controller translation | `godot/app/physical_input.gd` or a new cohesive input owner beside it |
 | Runtime scene composition or actor/UI adapter | `godot/app/` |
-| FFA ROM validation or bounded initialization-time decoding | `godot/assets/` |
+| FFA ROM selection, validation, private import, or bounded initialization-time decoding | `godot/assets/` |
 | Authored topology, navigation, trigger or voxel occupancy | `godot/world/` |
 | Terrain inspection/editing | `godot/editor/` |
 | Save bytes/checksum/slot inspection | `native_save_store.gd` |

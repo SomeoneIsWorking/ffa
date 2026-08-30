@@ -2,6 +2,7 @@ class_name FfaNativeGameShell
 extends Node3D
 
 const PhysicalInput = preload("res://godot/app/physical_input.gd")
+const RomSource = preload("res://godot/assets/ffa_rom_source.gd")
 const SaveStore = preload("res://godot/game/native_save_store.gd")
 const StartupMenu = preload("res://godot/game/native_startup_menu.gd")
 
@@ -9,6 +10,8 @@ const StartupMenu = preload("res://godot/game/native_startup_menu.gd")
 
 @onready var session: Node3D = $Session
 @onready var startup_overlay: Control = $StartupHud/StartupOverlay
+@onready var rom_setup_overlay: Control = $StartupHud/RomSetupOverlay
+@onready var change_rom_button: Button = $StartupHud/ChangeRom
 
 var _menu: RefCounted
 var _physical_input: RefCounted = PhysicalInput.new()
@@ -16,11 +19,20 @@ var _selection_pending: bool = false
 var _started: bool = false
 
 func _ready() -> void:
+	rom_setup_overlay.rom_selected.connect(_accept_rom_selection)
+	rom_setup_overlay.cancel_requested.connect(_cancel_rom_setup)
+	change_rom_button.pressed.connect(_show_rom_reselection)
 	_refresh_slot_summaries()
 	var session_status: Dictionary = session.startup_status()
 	if not session_status.ok:
 		_menu.block(String(session_status.error))
-	startup_overlay.present(_menu)
+		startup_overlay.visible = false
+		change_rom_button.visible = false
+		rom_setup_overlay.present(String(session_status.error))
+	else:
+		rom_setup_overlay.dismiss()
+		change_rom_button.visible = true
+		startup_overlay.present(_menu)
 
 func _process(_delta: float) -> void:
 	handle_startup_input(_physical_input.sample_keyboard())
@@ -60,6 +72,27 @@ func refresh_slot_summaries() -> void:
 		_menu.block(String(session_status.error))
 	startup_overlay.present(_menu)
 
+func _accept_rom_selection(path: String) -> void:
+	var accepted: Dictionary = RomSource.accept_selection(path)
+	if not accepted.ok:
+		rom_setup_overlay.present(String(accepted.error))
+		return
+	get_tree().reload_current_scene()
+
+func _show_rom_reselection() -> void:
+	startup_overlay.visible = false
+	change_rom_button.visible = false
+	rom_setup_overlay.present("Choose a replacement ROM or ZIP. The current selection remains active " +
+		"until the replacement passes validation.", true)
+
+func _cancel_rom_setup() -> void:
+	if session.startup_status().ok:
+		rom_setup_overlay.dismiss()
+		change_rom_button.visible = true
+		startup_overlay.present(_menu)
+	else:
+		get_tree().quit()
+
 func _refresh_slot_summaries() -> void:
 	var summaries: Array[Dictionary] = []
 	for slot in range(1, SaveStore.SLOT_COUNT + 1):
@@ -72,5 +105,6 @@ func _start_session() -> void:
 	_selection_pending = false
 	_started = true
 	startup_overlay.visible = false
+	change_rom_button.visible = false
 	session.process_mode = Node.PROCESS_MODE_INHERIT
 	set_process(false)

@@ -222,6 +222,7 @@ static func _create_runtime_slot(slot: int, entry: Dictionary, actor_id: int,
 			"object_id": int(entry.object_id),
 			"collision_flags": spawned.collision_flags,
 			"position": position,
+			"direction": actor_result.actor.direction,
 			"current_hp": target.state.current_hp,
 			"pending_damage": target.state.pending_damage,
 			"physical_defense": int(stats.physical_defense),
@@ -230,6 +231,7 @@ static func _create_runtime_slot(slot: int, entry: Dictionary, actor_id: int,
 			"touch_damage_elements": int(stats.touch_damage_elements),
 			"touch_damage": int(stats.touch_damage),
 			"touch_status_effect": int(stats.touch_status_effect),
+			"has_shield": target.state.has_shield,
 			"projectile_type": int(stats.projectile_type),
 			"active": true,
 		}}
@@ -304,6 +306,7 @@ func sync(project_query: Callable) -> void:
 	for index in range(actors.size()):
 		var actor: RefCounted = actors[index]
 		targets[index]["position"] = actor.presentation_position
+		targets[index]["direction"] = actor.direction
 		targets[index]["current_hp"] = actor.target_state.current_hp
 		targets[index]["pending_damage"] = actor.target_state.pending_damage
 		targets[index]["active"] = actor.active
