@@ -37,6 +37,12 @@ func tick(held_buttons: int, floor_query: Callable, attack_objects_active: bool 
 	var input_frame: RefCounted = _input_tracker.sample(held_buttons)
 	return tick_frame(input_frame, floor_query, attack_objects_active, player_special_flags)
 
+## Keep gameplay edge state synchronized while a modal owner consumes input without advancing a
+## gameplay tick. Otherwise the menu-close button becomes a fresh attack on the following frame.
+func synchronize_input(held_buttons: int) -> void:
+	_input_tracker.reset(held_buttons)
+	last_input = InputFrame.new(held_buttons & InputFrame.BUTTON_MASK, 0)
+
 ## Direct frame seam for deterministic tests and future input adapters.  The
 ## movement and attack rules are shared with tick; this is not a test duplicate.
 func tick_frame(input_frame: RefCounted, floor_query: Callable, attack_objects_active: bool = false,

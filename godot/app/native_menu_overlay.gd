@@ -56,4 +56,6 @@ func _entry_label(entry: Dictionary) -> String:
 		2:
 			var equipment: Dictionary = _equipment_definitions.get(id, {})
 			return "Equip $%02X   power %d" % [id, int(equipment.get("power", 0))]
+		3:
+			return "%s slot %d" % [String(entry.operation).capitalize(), int(entry.slot)]
 	return "Entry $%02X" % id

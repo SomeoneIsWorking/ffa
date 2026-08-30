@@ -8,6 +8,9 @@ const VoxelScale = preload("res://godot/game/voxel_scale.gd")
 const PlayerStatus = preload("res://godot/game/player_status.gd")
 const Inventory = preload("res://godot/game/inventory.gd")
 const SaveStore = preload("res://godot/game/native_save_store.gd")
+const SaveController = preload("res://godot/game/native_save_controller.gd")
+
+const MENU_SAVE_TEST_PATH := "user://ffa-native-session-menu-selftest-%d.save"
 
 var _failures: Array[String] = []
 var _checks: int = 0
@@ -199,6 +202,36 @@ func _run_real_session() -> void:
 	unsupported_location.player.position = [999.0, 3.0, 999.0]
 	_check(not session._restore_native_snapshot(unsupported_location).ok,
 		"production session rejects a location outside the hand-authored world")
+	_cleanup_menu_saves()
+	session._save_controller = SaveController.new(Callable(session, "native_snapshot"),
+		Callable(session, "_restore_native_snapshot"), MENU_SAVE_TEST_PATH)
+	var menu_save_tick: int = session._player.tick_count
+	session._fixed_tick(InputFrame.MENU)
+	for _page in 3:
+		session._fixed_tick(0)
+		session._fixed_tick(InputFrame.RIGHT)
+	session._fixed_tick(0)
+	session._fixed_tick(InputFrame.A)
+	session._fixed_tick(0)
+	session._fixed_tick(InputFrame.A)
+	var saved_hp: int = session._player_vitals.current_hp
+	session._player_vitals.set_current_hp(1)
+	for _row in 2:
+		session._fixed_tick(0)
+		session._fixed_tick(InputFrame.DOWN)
+	session._fixed_tick(0)
+	session._fixed_tick(InputFrame.A)
+	session._fixed_tick(0)
+	session._fixed_tick(InputFrame.A)
+	_check(session._menu.open and session._menu.message == "Loaded slot 1" and
+		session._player_vitals.current_hp == saved_hp and session._player.tick_count == menu_save_tick,
+		"production system menu confirms, saves, mutates, and loads slot 1 while simulation stays paused")
+	session._fixed_tick(InputFrame.B)
+	session._fixed_tick(InputFrame.B)
+	_check(session._active_attack == null,
+		"the held menu-close button is synchronized instead of leaking into gameplay as an attack")
+	session._fixed_tick(0)
+	_cleanup_menu_saves()
 	if session._player != null:
 		session._fixed_tick(InputFrame.A)
 		_check(session._active_attack != null and session._active_attack.active,
@@ -352,6 +385,12 @@ func _run_real_session() -> void:
 	if _failures.is_empty():
 		print("FFA Godot session self-test: %d real-ROM checks passed" % _checks)
 	quit(1 if not _failures.is_empty() else 0)
+
+func _cleanup_menu_saves() -> void:
+	for slot in [1, 2]:
+		var resource_path := MENU_SAVE_TEST_PATH % slot
+		if FileAccess.file_exists(resource_path):
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(resource_path))
 
 func _check(condition: bool, description: String) -> void:
 	_checks += 1

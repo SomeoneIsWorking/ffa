@@ -39,6 +39,34 @@ func _init() -> void:
 		_check(menu.page == Menu.Page.EQUIPMENT and menu.handle_input(0).blocks_gameplay and
 			menu.handle_input(InputFrame.A).selected and
 			inventory.equipped_weapon_id == 1, "equipment page selects owned equipment")
+		menu.handle_input(0)
+		menu.handle_input(InputFrame.RIGHT)
+		_check(menu.page == Menu.Page.SYSTEM and menu.current_entries().size() == 4,
+			"system page exposes two save and two load commands")
+		menu.handle_input(0)
+		var armed: Dictionary = menu.handle_input(InputFrame.A)
+		menu.handle_input(0)
+		var confirmed: Dictionary = menu.handle_input(InputFrame.A)
+		_check(not armed.selected and not armed.has("command") and confirmed.selected and
+			confirmed.command == {"operation": "save", "slot": 1},
+			"system command requires a second deliberate selection")
+		menu.apply_command_result({"ok": true, "operation": "save", "slot": 1,
+			"message": "Saved slot 1"})
+		_check(menu.open and menu.message == "Saved slot 1",
+			"successful save remains visible without closing the menu")
+		menu.handle_input(0)
+		menu.handle_input(InputFrame.DOWN)
+		menu.handle_input(0)
+		menu.handle_input(InputFrame.DOWN)
+		menu.handle_input(0)
+		menu.handle_input(InputFrame.A)
+		menu.handle_input(0)
+		var load_command: Dictionary = menu.handle_input(InputFrame.A)
+		menu.apply_command_result({"ok": true, "operation": "load", "slot": 1,
+			"message": "Loaded slot 1"})
+		_check(load_command.command == {"operation": "load", "slot": 1} and menu.open and
+			menu.message == "Loaded slot 1",
+			"successful load stays visible in the paused modal menu")
 		_check(menu.handle_input(InputFrame.B).changed and not menu.open,
 			"B closes the native menu without advancing the world")
 	print("%d check(s) run, %d failed" % [_checks, _failures])

@@ -27,6 +27,7 @@ const Progression = preload("res://godot/game/progression_state.gd")
 const ScriptEvents = preload("res://godot/game/native_script_events.gd")
 const AuthoredEventRunner = preload("res://godot/game/native_authored_event_runner.gd")
 const SaveStore = preload("res://godot/game/native_save_store.gd")
+const SaveController = preload("res://godot/game/native_save_controller.gd")
 const NativeMenuState = preload("res://godot/game/native_menu.gd")
 const PhysicalInput = preload("res://godot/app/physical_input.gd")
 const PlayerState = preload("res://godot/game/player_state.gd")
@@ -59,6 +60,7 @@ var _spell_definitions: Dictionary = {}
 var _equipment_definitions: Dictionary = {}
 var _inventory: RefCounted
 var _menu: RefCounted
+var _save_controller: RefCounted
 var _player_vitals: RefCounted
 var _player_mana: RefCounted
 var _player_status: RefCounted
@@ -191,6 +193,8 @@ func _ready() -> void:
 		return
 	_inventory = inventory_result.inventory
 	_menu = NativeMenuState.new(_inventory)
+	_save_controller = SaveController.new(Callable(self, "native_snapshot"),
+		Callable(self, "_restore_native_snapshot"))
 	var equipment_result: Dictionary = _inventory.give_equipment(int(combat_setup.equipment_id))
 	if not equipment_result.ok or not equipment_result.added or not _inventory.equip_weapon(
 		int(combat_setup.equipment_id)):
@@ -321,6 +325,10 @@ func _fixed_tick(injected_held_buttons: int = -1) -> void:
 	var held: int = _physical_input.sample_keyboard() if injected_held_buttons < 0 else injected_held_buttons
 	var menu_result: Dictionary = _menu.handle_input(held)
 	if bool(menu_result.blocks_gameplay):
+		_player.synchronize_input(held)
+		if menu_result.has("command"):
+			var command_result: Dictionary = _save_controller.execute(menu_result.command)
+			_menu.apply_command_result(command_result)
 		menu_overlay.present(_menu, _inventory, _item_definitions, _spell_definitions, _equipment_definitions)
 		return
 	if _event_runner != null and _event_runner.is_running():
@@ -774,16 +782,14 @@ func native_snapshot() -> Dictionary:
 		"main_game_state": _main_game_state}
 
 func save_native_slot(slot: int = 1) -> Dictionary:
-	var snapshot := native_snapshot()
-	if not snapshot.ok:
-		return snapshot
-	return SaveStore.save_slot(slot, snapshot)
+	if _save_controller == null:
+		return {"ok": false, "error": "native save controller is not initialized"}
+	return _save_controller.execute({"operation": "save", "slot": slot})
 
 func load_native_slot(slot: int = 1) -> Dictionary:
-	var loaded := SaveStore.load_slot(slot)
-	if not loaded.ok:
-		return loaded
-	return _restore_native_snapshot(loaded.payload)
+	if _save_controller == null:
+		return {"ok": false, "error": "native save controller is not initialized"}
+	return _save_controller.execute({"operation": "load", "slot": slot})
 
 func apply_native_script_event(command: Dictionary) -> Dictionary:
 	if _script_events == null:

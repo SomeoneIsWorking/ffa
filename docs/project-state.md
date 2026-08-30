@@ -263,6 +263,11 @@ and the status/RNG boundaries after the source bytes are released.
 money/item/magic/equipment effects, including automatic cannot-carry and insufficient-money flags;
 `godot/game/native_save_store.gd` provides a versioned checked native envelope, and the session
 round-trip test covers the composed inventory/player/progression snapshot plus out-of-world refusal.
+The M/Z/X menu now exposes a separate system page for both native slots. Save and load require a
+second deliberate selection, remain modal without advancing the player tick, report empty/refused
+slots in the overlay, and route through `native_save_controller.gd`; a failed restore rolls back to
+the exact pre-load session snapshot. The real-ROM session test saves, mutates, and reloads slot 1
+through the production menu and proves the held confirmation button does not leak into gameplay.
 The asset, NPC, target, game, editor, editor-load, and explicit game-scene checks pass with the real
 validated ROM from the existing disassembly checkout and with the ROM-missing refusal path. The
 Godot project checker runs the topology and damage arithmetic self-tests in addition to the existing
@@ -343,7 +348,7 @@ the five known status lifetimes and returns the evidenced Poison/Fuji deltas; gr
 reactions and room-script status calls remain missing. Item effects outside the Cure-family and
 status-clearing paths, pickup,
 other spell/item effects,
-progression thresholds, authored trigger content and full room-script interpretation, prop interaction/vertical clearance, room streaming, save menu flow, and complete actor
+progression thresholds, authored trigger content and full room-script interpretation, prop interaction/vertical clearance, room streaming, save-file selection at startup, and complete actor
 behavior remain missing, so this scene is the native product start but not yet the complete game.
 
 ### S011 — Import and query the complete corresponding AoM world geometry and collision
