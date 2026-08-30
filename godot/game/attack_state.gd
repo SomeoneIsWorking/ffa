@@ -2,6 +2,7 @@ class_name FfaAttackState
 extends RefCounted
 
 const InputFrame = preload("res://godot/game/input_frame.gd")
+const PlayerStatusRuntime = preload("res://godot/game/player_status_runtime.gd")
 
 ## These values mirror the FFA main-game-state values used by the native attack
 ## seam.  The dispatcher itself is intentionally a later composition point.
@@ -13,8 +14,6 @@ enum State {
 
 const A_BUTTON: int = InputFrame.A
 const B_BUTTON: int = InputFrame.B
-const MOOG_FLAG: int = 1 << 3
-
 var main_state: int = State.NORMAL
 var last_dispatch_requested: bool = false
 
@@ -23,7 +22,7 @@ func route_input(input_frame: RefCounted, attack_objects_active: bool = false,
 	last_dispatch_requested = false
 	if main_state != State.NORMAL and main_state != State.NORMAL_ALTERNATE:
 		return false
-	if attack_objects_active or (player_special_flags & MOOG_FLAG) != 0:
+	if attack_objects_active or PlayerStatusRuntime.blocks_player_actions(player_special_flags):
 		return false
 	if not input_frame.has_attack_edge():
 		return false

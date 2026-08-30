@@ -16,6 +16,26 @@ static func resolve_effective_defense(base_defense: int, status_flags: int) -> D
 		"effective_defense": 0 if moogle_active else base_defense,
 		"moogle_active": moogle_active}
 
+## gameStateNormal skips its A/B equipped-action branch while the projected Moogle flag is active.
+## Directional movement remains available through the following d-pad branch.
+static func blocks_player_actions(player_special_flags: int) -> bool:
+	return _is_u8(player_special_flags) and (player_special_flags & PlayerStatus.MOOGLE) != 0
+
+## A successful status cure changes Moogle's derived defense projection. Keep that consequence here
+## so every item/spell caller uses the same refresh condition and authoritative combat callback.
+static func refresh_after_clear(effect_result: Dictionary, refresh_totals: Callable) -> Dictionary:
+	if not effect_result.get("ok", false) or int(effect_result.get("status_cleared", 0)) == 0:
+		return {"ok": true, "refreshed": false}
+	if not refresh_totals.is_valid():
+		return _failure("status clearing requires a valid combat refresh callback")
+	var refreshed: Variant = refresh_totals.call()
+	if not refreshed is Dictionary:
+		return _failure("status combat refresh must return a result dictionary")
+	if not refreshed.get("ok", false):
+		return refreshed
+	refreshed["refreshed"] = true
+	return refreshed
+
 ## Resolve playerHit's post-damage status roll and apply the resulting flags.
 static func resolve_after_hit(status: RefCounted, random_state: RefCounted,
 		status_mask: int, damage: int) -> Dictionary:

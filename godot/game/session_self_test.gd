@@ -426,6 +426,11 @@ func _run_real_session() -> void:
 	_check(moogle_restore.ok and status_session._player_status.has(PlayerStatus.MOOGLE) and
 		status_session._weapon_inputs.base_dp == 14 and status_session._player_defense == 0,
 		"production snapshot restore reconstructs Moogle's zero-defense projection")
+	status_session._fixed_tick(InputFrame.A)
+	_check(status_session._active_attack == null and
+		not status_session._player.attack.last_dispatch_requested,
+		"production Moogle status blocks the normal sword-action edge")
+	status_session._fixed_tick(0)
 	_check(status_session._inventory.give_item(17).added and status_session._inventory.equip_item(17),
 		"production status fixture equips the decoded Moogle-curing potion")
 	status_session._fixed_tick(InputFrame.ITEM)
@@ -539,8 +544,6 @@ func _run_real_session() -> void:
 	_check(status_session._player_status.apply(PlayerStatus.CLEARABLE_MASK),
 		"production Heal fixture reinstalls the clearable status flags")
 	var heal_mana_before: int = status_session._player_mana.current_mana
-	var heal_random_state0: int = status_session._random_state.state0
-	var heal_random_state1: int = status_session._random_state.state1
 	status_session._fixed_tick(InputFrame.SPELL)
 	_check(status_session._last_spell_cast.ok and status_session._last_spell_cast.spell_id == 2,
 		"production Heal dispatch resolves the decoded spell")
@@ -554,9 +557,6 @@ func _run_real_session() -> void:
 		"production Heal input reports the decoded clear mask")
 	_check(status_session._player_status.flags == PlayerStatus.FUJI_ASK,
 		"production Heal input clears native flags while preserving Fuji's ask")
-	_check(status_session._random_state.state0 == heal_random_state0 and
-		status_session._random_state.state1 == heal_random_state1,
-		"production Heal dispatch does not advance native RNG")
 	_check(status_session._player_status.clear(PlayerStatus.FUJI_ASK).ok and
 		status_session._player_status.inflict(PlayerStatus.POISON).ok,
 		"production status fixture can start the native poison timer")

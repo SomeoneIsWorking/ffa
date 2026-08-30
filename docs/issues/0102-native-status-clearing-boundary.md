@@ -22,6 +22,6 @@ clear operation.
 `godot/game/item_effects.gd` ports the decoded Pure/Eyedrp/Soft/Moogle/Unicorn masks, and
 `godot/game/spell_effects.gd` ports Heal `$02`'s clearable mask without consuming Will or RNG.
 The production session self-test verifies Pure's poison-only clear, Heal's all-clearable behavior,
-Fuji's-ask preservation, unchanged RNG state, the production infliction roll, and the first Poison
-tick. Dark/Stone/Moogle presentation/stat/music reactions, script-driven status calls, and other
-status sources remain explicit gaps.
+Fuji's-ask preservation, unchanged effect-controller RNG state, the production infliction roll, and
+the first Poison tick. Dark palette presentation, Stone's movement effect, Moogle's sprite replacement,
+shared status music reactions, script-driven status calls, and other status sources remain explicit gaps.

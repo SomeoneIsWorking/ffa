@@ -303,7 +303,8 @@ func _fixed_tick(injected_held_buttons: int = -1) -> void:
 	if not buff_tick.ok:
 		_fail_session("native stat-buff tick failed: %s" % buff_tick.error)
 		return
-	var dispatch_requested: bool = _player.tick(held, _floor_query, _active_attack != null and _active_attack.active)
+	var dispatch_requested: bool = _player.tick(held, _floor_query,
+		_active_attack != null and _active_attack.active, int(_player_status.flags))
 	if (_player.last_input.newly_pressed_buttons & InputFrame.ITEM) != 0:
 		_last_item_use = _player_effects.use_equipped_item(
 			_player_stats, Callable(self, "_refresh_player_combat_totals"), _npc_roster.target_states())
@@ -417,9 +418,8 @@ func _refresh_player_combat_totals() -> Dictionary:
 	return totals
 
 func _refresh_cleared_status(result: Dictionary, source: String) -> bool:
-	if not result.get("ok", false) or int(result.get("status_cleared", 0)) == 0:
-		return true
-	var refreshed := _refresh_player_combat_totals()
+	var refreshed := PlayerStatusRuntime.refresh_after_clear(
+		result, Callable(self, "_refresh_player_combat_totals"))
 	if not refreshed.ok:
 		_fail_session("native %s status refresh failed: %s" % [source, refreshed.error])
 	return bool(refreshed.ok)

@@ -7,6 +7,7 @@ const AttackState = preload("res://godot/game/attack_state.gd")
 const ActiveAttack = preload("res://godot/game/active_attack.gd")
 const CombatResolver = preload("res://godot/game/combat_resolver.gd")
 const PlayerState = preload("res://godot/game/player_state.gd")
+const PlayerStatus = preload("res://godot/game/player_status.gd")
 const FixedStepDriver = preload("res://godot/game/fixed_step_driver.gd")
 
 var _checks: int = 0
@@ -104,7 +105,8 @@ func _test_attack_gates_and_completion() -> void:
 	player.tick(0, query)
 	_check(not player.tick(InputFrame.A, query, true), "active attack objects suppress a new edge")
 	player.tick(0, query)
-	_check(not player.tick(InputFrame.A, query, false, AttackState.MOOG_FLAG), "Moog flag suppresses a new edge")
+	_check(not player.tick(InputFrame.A, query, false, PlayerStatus.MOOGLE),
+		"Moogle's projected special flag suppresses a new action edge")
 
 func _test_fixed_step_driver() -> void:
 	var driver: RefCounted = FixedStepDriver.new()

@@ -7,6 +7,7 @@ const StatusRuntime = preload("res://godot/game/player_status_runtime.gd")
 
 var _checks := 0
 var _failures := 0
+var _refresh_calls := 0
 
 func _init() -> void:
 	var ordinary_defense: Dictionary = StatusRuntime.resolve_effective_defense(14, PlayerStatus.DARK)
@@ -20,6 +21,15 @@ func _init() -> void:
 	_check(not StatusRuntime.resolve_effective_defense(0x100, 0).ok and
 		not StatusRuntime.resolve_effective_defense(0, 0x100).ok,
 		"Moogle defense rejects values outside the source byte fields")
+	_check(not StatusRuntime.blocks_player_actions(PlayerStatus.DARK) and
+		StatusRuntime.blocks_player_actions(PlayerStatus.MOOGLE),
+		"only Moogle's projected special flag blocks normal equipped actions")
+	var no_refresh: Dictionary = StatusRuntime.refresh_after_clear(
+		{"ok": true, "status_cleared": 0}, Callable(self, "_refresh_totals"))
+	var refreshed: Dictionary = StatusRuntime.refresh_after_clear(
+		{"ok": true, "status_cleared": PlayerStatus.MOOGLE}, Callable(self, "_refresh_totals"))
+	_check(no_refresh.ok and not no_refresh.refreshed and refreshed.ok and refreshed.refreshed and
+		_refresh_calls == 1, "status cures share one derived-combat refresh condition")
 
 	var table := PackedByteArray()
 	table.resize(RandomState.TABLE_SIZE)
@@ -41,6 +51,10 @@ func _init() -> void:
 		"status runtime refuses missing composition owners")
 	print("%d check(s) run, %d failed" % [_checks, _failures])
 	quit(1 if _failures != 0 else 0)
+
+func _refresh_totals() -> Dictionary:
+	_refresh_calls += 1
+	return {"ok": true}
 
 func _check(condition: bool, description: String) -> void:
 	_checks += 1
