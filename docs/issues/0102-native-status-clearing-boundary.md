@@ -23,5 +23,6 @@ clear operation.
 `godot/game/spell_effects.gd` ports Heal `$02`'s clearable mask without consuming Will or RNG.
 The production session self-test verifies Pure's poison-only clear, Heal's all-clearable behavior,
 Fuji's-ask preservation, unchanged effect-controller RNG state, the production infliction roll, and
-the first Poison tick. Dark palette presentation, Stone's movement effect, Moogle's status music/window
-timing, script-driven status calls, and other status sources remain explicit gaps.
+the first Poison tick. Dark palette presentation, Moogle's status music/window timing,
+script-driven status calls, and other status sources remain explicit gaps. Stone does not constrain
+movement; its source-proven standing-pose projection is implemented separately under claim C130.

@@ -577,7 +577,7 @@ func _tick_player_status() -> void:
 func _update_presentation() -> void:
 	if _player == null:
 		return
-	player_marker.present(_project_for_presentation(_player.position), _player, _player_status.has(PlayerStatus.MOOGLE))
+	player_marker.present(_project_for_presentation(_player.position), _player, int(_player_status.flags))
 	var combat_status := ""
 	if _active_attack != null and _active_attack.active:
 		combat_status = "\n%s sword frame %d" % ["Special" if _last_attack_was_special else "Normal",

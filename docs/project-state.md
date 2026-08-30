@@ -310,7 +310,9 @@ movement branch available, and the production session passes the live status int
 player rule (claim C128). `godot/assets/ffa_player_decoder.gd` provisions all normal/Moogle direction/step poses into the
 private schema-v2 cache, and `godot/app/player_billboard.gd` selects them from live player/status
 state. Infliction swaps to the decoded Moogle texture and cure restores the cached normal texture
-without retaining source bytes (claim C129). `godot/game/native_menu.gd` owns the adapted M/Z/X item,
+without retaining source bytes (claim C129). The same live-status presentation boundary preserves
+Stone movement but masks its walking phase to the directional standing pose; clearing Stone restores
+the walking pose without another decode (claim C130). `godot/game/native_menu.gd` owns the adapted M/Z/X item,
 magic, and category-routed equipment selection pages; opening it pauses native simulation and the overlay only
 presents that state. Native save schema v4 persists all four player stats but excludes derived combat
 projections plus the transient RNG, Will gauge, main-state byte, NPC records, and projectile records identified by claim C116; the
@@ -425,8 +427,9 @@ the evidenced status mask after successful contact/projectile damage. `player_st
 the five known status lifetimes and returns the evidenced Poison/Fuji deltas;
 `player_status_runtime.gd` applies those deltas and Moogle's active zero-DP projection without
 duplicating status, RNG, vitals, or equipment state. It also blocks the normal sword-action edge
-without blocking directional movement. Dark palette presentation, Stone's movement effect, Moogle's
-status music/window reactions, and room-script status calls remain missing. Item effects outside the Cure-family,
+without blocking directional movement. The presentation boundary masks Stone's walking phase to the
+standing directional pose without constraining movement. Dark palette presentation, Moogle status
+music/window reactions, and room-script status calls remain absent. Item effects outside the Cure-family,
 status-clearing, Crystal, timed-stat-buff, and Mute/Sleep paths, pickup, other spell/item effects,
 production death-chest spawning/opening, live-oracle death-reward and level-up differential coverage, original level-up window/music timing,
 authored trigger content and full room-script interpretation, prop interaction/vertical clearance, room streaming, and complete actor

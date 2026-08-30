@@ -1,6 +1,7 @@
 extends Sprite3D
 
 const PlayerDecoder = preload("res://godot/assets/ffa_player_decoder.gd")
+const PlayerStatus = preload("res://godot/game/player_status.gd")
 const VoxelScale = preload("res://godot/game/voxel_scale.gd")
 
 const PLAYER_PALETTE := [
@@ -29,9 +30,11 @@ func load_from_pose_set(pose_set: Dictionary) -> Error:
 	texture = _pose_textures[current_animation]
 	return OK
 
-func present(projected_position: Vector3, player: RefCounted, moogle: bool) -> void:
+func present(projected_position: Vector3, player: RefCounted, status_flags: int) -> void:
 	position = projected_position + Vector3(0.0, 0.55, 0.0)
-	var animation := PlayerDecoder.animation_index(int(player.facing), bool(player.walking), moogle)
+	var walking := bool(player.walking) and (status_flags & PlayerStatus.STONE) == 0
+	var moogle := (status_flags & PlayerStatus.MOOGLE) != 0
+	var animation := PlayerDecoder.animation_index(int(player.facing), walking, moogle)
 	if _pose_textures.has(animation):
 		current_animation = animation
 		texture = _pose_textures[animation]

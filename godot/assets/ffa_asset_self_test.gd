@@ -4,6 +4,7 @@ const RomSource = preload("res://godot/assets/ffa_rom_source.gd")
 const PlayerDecoder = preload("res://godot/assets/ffa_player_decoder.gd")
 const AttackFrameDecoder = preload("res://godot/assets/ffa_attack_frame_decoder.gd")
 const PlayerBillboard = preload("res://godot/app/player_billboard.gd")
+const PlayerStatus = preload("res://godot/game/player_status.gd")
 
 var _failures: Array[String] = []
 
@@ -77,7 +78,7 @@ func _test_decoder_with_synthetic_bytes() -> void:
 	_check(billboard.texture != null, "player billboard creates a nearest-filtered texture")
 	var normal_texture: Texture2D = billboard.texture
 	var player := TestPlayer.new()
-	billboard.present(Vector3.ZERO, player, true)
+	billboard.present(Vector3.ZERO, player, PlayerStatus.MOOGLE)
 	_check(billboard.texture != normal_texture and billboard.current_animation == moogle_animation,
 		"player billboard selects Moogle's exact standing-south animation")
 	billboard.free()

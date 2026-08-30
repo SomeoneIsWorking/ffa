@@ -101,6 +101,7 @@ def main() -> int:
         "res://godot/game/player_mana_self_test.gd",
         "res://godot/game/player_status_self_test.gd",
         "res://godot/game/player_status_runtime_self_test.gd",
+        "res://godot/game/player_status_presentation_self_test.gd",
         "res://godot/game/progression_state_self_test.gd",
         "res://godot/game/level_up_state_self_test.gd",
         "res://godot/game/native_script_events_self_test.gd",
