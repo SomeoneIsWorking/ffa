@@ -161,24 +161,24 @@ func _test_first_attack_hit() -> void:
 	hit = CombatResolver.first_player_attack_hit(attack, targets)
 	_check(not hit.hit, "Godot attack resolver skips a target after native death")
 	targets = [{"object_id": 7, "collision_flags": 0x91,
-		"position": Vector3(8.5, 4.0, 6.0), "has_shield": true, "direction": 0x01}]
+		"position": Vector3(8.5, 4.0, 6.0), "has_shield": true, "direction": 0x02}]
 	hit = CombatResolver.first_player_attack_hit(attack, targets)
-	_check(hit.hit and hit.shielded and hit.collision_direction == 0x01,
-		"FFA shield blocks when target facing overlaps the dominant attack-to-target direction")
-	targets[0]["direction"] = 0x02
+	_check(hit.hit and hit.shielded and hit.collision_direction == 0x02,
+		"FFA shield blocks when target facing overlaps the dominant target-to-attack direction")
+	targets[0]["direction"] = 0x01
 	hit = CombatResolver.first_player_attack_hit(attack, targets)
 	_check(hit.hit and not hit.shielded,
 		"FFA shield does not block when the shielded target faces away from that direction")
 	targets[0]["position"] = Vector3(8.5, 4.0, 6.5)
-	targets[0]["direction"] = 0x08
-	hit = CombatResolver.first_player_attack_hit(attack, targets)
-	_check(hit.shielded and hit.collision_direction == 0x09,
-		"equal attack-to-target axes retain both FFA diagonal direction bits")
-	targets[0]["position"] = attack.position
 	targets[0]["direction"] = 0x04
 	hit = CombatResolver.first_player_attack_hit(attack, targets)
-	_check(hit.shielded and hit.collision_direction == 0x04,
-		"same-position shield checks use the attack object's facing direction")
+	_check(hit.shielded and hit.collision_direction == 0x06,
+		"a cardinal target facing can overlap one axis of the target-to-attack diagonal")
+	targets[0]["position"] = attack.position
+	targets[0]["direction"] = 0x08
+	hit = CombatResolver.first_player_attack_hit(attack, targets)
+	_check(hit.shielded and hit.collision_direction == 0x08,
+		"same-position shield checks use the target object's facing direction")
 	targets[0]["has_shield"] = false
 	hit = CombatResolver.first_player_attack_hit(attack, targets)
 	_check(hit.hit and not hit.shielded, "a target without stat-row shield bit $40 never blocks")

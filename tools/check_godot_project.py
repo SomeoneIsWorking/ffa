@@ -87,6 +87,7 @@ def main() -> int:
         "res://godot/game/native_save_controller_self_test.gd",
         "res://godot/game/spell_effects_self_test.gd",
         "res://godot/game/enemy_contact_damage_self_test.gd",
+        "res://godot/game/player_shield_block_self_test.gd",
         "res://godot/game/npc_action_dispatcher_self_test.gd",
         "res://godot/game/native_npc_actor_self_test.gd",
         "res://godot/game/native_npc_roster_self_test.gd",

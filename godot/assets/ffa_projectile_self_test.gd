@@ -88,8 +88,9 @@ func _test_projectile_timing_and_directions() -> void:
 	var hit_result := Projectile.create(definition, Vector3.ZERO, Dispatcher.DIRECTION_EAST)
 	var hit: RefCounted = hit_result.projectile
 	var hit_tick: Dictionary = hit.tick(Callable(self, "_floor_query"), Vector3(8.0 * VoxelScale.VOXEL_SIZE, 0.0, 0.0))
-	_check(hit_tick.ok and hit_tick.phase == "hit_player" and not hit.active,
-		"projectile consumes itself on inclusive size-range player collision")
+	_check(hit_tick.ok and hit_tick.phase == "hit_player" and not hit.active and
+		hit_tick.direction == Dispatcher.DIRECTION_EAST,
+		"projectile consumes itself and reports its live direction on inclusive player collision")
 
 func _test_damage() -> void:
 	var normal := Damage.resolve(10, 1, 0, 1, 0, 0xFF)

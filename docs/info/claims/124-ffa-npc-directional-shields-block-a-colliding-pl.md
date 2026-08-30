@@ -1,10 +1,11 @@
 ---
 id: C124
 kind: claim
-status: holds
+status: falsified
 created: 2026-08-30
 tags: ffa,godot,combat,shield,S010,S014,S016
 depends: third_party/FFA-Disassembly/src/bank03_npc.asm#npcTestShield, third_party/FFA-Disassembly/src/bank00.asm#checkObjectsCollisionDirection, godot/game/combat_resolver.gd#first_player_attack_hit, godot/app/native_game_session.gd#_resolve_active_attack_hit
+falsified_on: 2026-08-30
 ---
 
 ## Claim
@@ -18,3 +19,9 @@ The byte-identical bank03 npcTestShield routine at $4931-$4954 reads stat byte +
 ## What would falsify it
 
 A byte-identical source correction or live collision trace shows a different shield-enable bit, direction ordering, or RNG order; or a production shield-facing hit queues damage or advances native RNG.
+
+## FALSIFIED 2026-08-30
+
+Bank00:$039a swaps B/C before subtracting coordinates and returns the original target-to-interactor direction; C124 and the first native port described/tested the opposite interactor-to-target vector by following the misleading routine comment.
+
+> Anything that cited this claim as proof must be re-checked. Grep the repo for it.

@@ -10,6 +10,7 @@ const PlayerStatus = preload("res://godot/game/player_status.gd")
 const Inventory = preload("res://godot/game/inventory.gd")
 const SaveStore = preload("res://godot/game/native_save_store.gd")
 const SaveController = preload("res://godot/game/native_save_controller.gd")
+const PlayerState = preload("res://godot/game/player_state.gd")
 
 const MENU_SAVE_TEST_PATH := "user://ffa-native-session-menu-selftest-%d.save"
 
@@ -37,6 +38,8 @@ func _run_real_session() -> void:
 		"session derives the Bronze armor's empty elemental-resistance mask")
 	_check(session._weapon_inputs.ok and session._weapon_inputs.attack_power == 6,
 		"session resolves the configured Broad Sword AP during initialization")
+	_check(session._weapon_inputs.shield_elements == 0x81,
+		"session projects the equipped Bronze Shield's decoded block mask")
 	_check(session._inventory != null and session._item_definitions.size() == 57 and
 		session._spell_definitions.size() == 8 and session._equipment_definitions.size() == 46 and
 		session._inventory.item_slots.count(0) == Inventory.ITEM_CAPACITY and
@@ -54,7 +57,9 @@ func _run_real_session() -> void:
 		session._player_defense == 14 and session._player_elemental_resistances == 0x70,
 		"production equipment selection refreshes DP and FFA's armor-only resistance mask")
 	var resistance_rng := Vector2i(session._random_state.state0, session._random_state.state1)
-	session._apply_enemy_projectile_damage({"power": 12, "element": 0x10, "status_effect": 0})
+	session._apply_enemy_projectile_damage({"power": 12, "element": 0x10, "status_effect": 0,
+		"position": session._player.position + Vector3.FORWARD,
+		"direction": Dispatcher.DIRECTION_SOUTH})
 	_check(session._last_projectile_damage.element_resisted and
 		session._last_projectile_damage.effective_power == 9,
 		"production projectile damage consumes the refreshed Silver armor resistance")
@@ -361,7 +366,7 @@ func _run_real_session() -> void:
 	shield_session._last_random_byte = -1
 	shield_session._targets[0]["position"] = shield_attack.current_source_position + \
 		Vector3(8.0 * VoxelScale.VOXEL_SIZE, 0.0, 0.0)
-	shield_session._targets[0]["direction"] = Dispatcher.DIRECTION_EAST
+	shield_session._targets[0]["direction"] = Dispatcher.DIRECTION_WEST
 	shield_session._targets[0]["has_shield"] = true
 	var shield_rng0: int = shield_session._random_state.state0
 	var shield_rng1: int = shield_session._random_state.state1
@@ -514,6 +519,7 @@ func _run_real_session() -> void:
 	root.add_child(projectile_game)
 	await process_frame
 	var projectile_session: Node = projectile_game.get_node("Session")
+	projectile_session._player.facing = PlayerState.Facing.SOUTH
 	projectile_session._npc_actor.position = projectile_session._player.position + \
 		Vector3(-8.0 * VoxelScale.VOXEL_SIZE, 0.0, 0.0)
 	projectile_session._npc_actor.direction = Dispatcher.DIRECTION_EAST
@@ -528,10 +534,28 @@ func _run_real_session() -> void:
 		projectile_session._projectile_roster.projectiles.is_empty(),
 		"native action $02 spawns, advances, and consumes the Rabite projectile on player hit")
 	projectile_game.queue_free()
+	var projectile_shield_game: Node = load("res://godot/game.tscn").instantiate()
+	root.add_child(projectile_shield_game)
+	await process_frame
+	var projectile_shield_session: Node = projectile_shield_game.get_node("Session")
+	projectile_shield_session._player.facing = PlayerState.Facing.WEST
+	var projectile_hp_before: int = projectile_shield_session._player_vitals.current_hp
+	var projectile_rng_before := Vector2i(projectile_shield_session._random_state.state0,
+		projectile_shield_session._random_state.state1)
+	projectile_shield_session._apply_enemy_projectile_damage({"power": 10, "element": 0x01,
+		"status_effect": 0, "position": projectile_shield_session._player.position + Vector3.LEFT,
+		"direction": Dispatcher.DIRECTION_EAST})
+	_check(projectile_shield_session._last_projectile_damage.shielded and
+		projectile_shield_session._player_vitals.current_hp == projectile_hp_before and
+		projectile_shield_session._random_state.state0 == projectile_rng_before.x and
+		projectile_shield_session._random_state.state1 == projectile_rng_before.y,
+		"production Bronze Shield consumes a frontal matching projectile before damage RNG")
+	projectile_shield_game.queue_free()
 	var contact_game: Node = load("res://godot/game.tscn").instantiate()
 	root.add_child(contact_game)
 	await process_frame
 	var contact_session: Node = contact_game.get_node("Session")
+	contact_session._player.facing = PlayerState.Facing.EAST
 	contact_session._player.position = contact_session._npc_actor.position + \
 		Vector3(EnemyContactDamage.CONTACT_REACH, 0.0, 0.0)
 	contact_session._fixed_tick(0)
@@ -556,6 +580,23 @@ func _run_real_session() -> void:
 		not contact_session.player_marker.visible,
 		"production session enters native player defeat after contact damage reaches zero")
 	contact_game.queue_free()
+	var contact_shield_game: Node = load("res://godot/game.tscn").instantiate()
+	root.add_child(contact_shield_game)
+	await process_frame
+	var contact_shield_session: Node = contact_shield_game.get_node("Session")
+	contact_shield_session._player.position = contact_shield_session._npc_actor.position + \
+		Vector3(EnemyContactDamage.CONTACT_REACH, 0.0, 0.0)
+	contact_shield_session._player.facing = PlayerState.Facing.WEST
+	var contact_hp_before: int = contact_shield_session._player_vitals.current_hp
+	var contact_rng_before := Vector2i(contact_shield_session._random_state.state0,
+		contact_shield_session._random_state.state1)
+	contact_shield_session._apply_enemy_contact_damage(contact_shield_session._targets[0])
+	_check(contact_shield_session._last_player_damage.shielded and
+		contact_shield_session._player_vitals.current_hp == contact_hp_before and
+		contact_shield_session._random_state.state0 == contact_rng_before.x and
+		contact_shield_session._random_state.state1 == contact_rng_before.y,
+		"production Bronze Shield blocks frontal Rabite contact before damage RNG")
+	contact_shield_game.queue_free()
 	for failure in _failures:
 		push_error("FFA Godot session self-test: " + failure)
 	if _failures.is_empty():

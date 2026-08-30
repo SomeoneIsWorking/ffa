@@ -16,6 +16,7 @@ const PlayerMana = preload("res://godot/game/player_mana.gd")
 const PlayerStatus = preload("res://godot/game/player_status.gd")
 const EnemyContactDamage = preload("res://godot/game/enemy_contact_damage.gd")
 const EnemyProjectileDamage = preload("res://godot/game/enemy_projectile_damage.gd")
+const PlayerShieldBlock = preload("res://godot/game/player_shield_block.gd")
 const NativeNpcRoster = preload("res://godot/app/native_npc_roster.gd")
 const NativeProjectileRoster = preload("res://godot/app/native_npc_projectile_roster.gd")
 const WillCharge = preload("res://godot/game/will_charge.gd")
@@ -33,7 +34,6 @@ const NativeMenuState = preload("res://godot/game/native_menu.gd")
 const PhysicalInput = preload("res://godot/app/physical_input.gd")
 const PlayerState = preload("res://godot/game/player_state.gd")
 const InputFrame = preload("res://godot/game/input_frame.gd")
-
 @onready var world = $World
 @onready var prop_collision = $PropCollision
 @onready var player_marker: Sprite3D = $Player
@@ -49,7 +49,6 @@ var _driver: RefCounted
 var _floor_query: Callable
 var _rom: PackedByteArray
 var _rom_error := ""
-
 # FFA seeds RNG from save integrity/VBlank; native loads keep the current pair for room reconstruction.
 const NATIVE_NEW_GAME_RANDOM_STATE := Vector2i(0, 0)
 var _sword_attack_frame: Dictionary = {}
@@ -421,27 +420,29 @@ func _tick_projectiles() -> void:
 	for hit in result.hits:
 		_apply_enemy_projectile_damage(hit)
 		break
-
 func _apply_enemy_projectile_damage(hit: Dictionary) -> void:
+	var shield := PlayerShieldBlock.projectile(_player.position, _player.facing,
+		hit.get("position", null), hit.get("direction", null), int(_weapon_inputs.get("shield_elements", 0)),
+		hit.get("element", null), _main_game_state)
+	if not shield.ok:
+		_fail_session("native projectile shield resolution failed: %s" % shield.error)
+		return
+	if bool(shield.shielded):
+		_last_projectile_damage = shield
+		return
 	var random_result: Dictionary = _random_state.next_byte()
 	if not random_result.ok:
-		_rom_error = "native random state failed during projectile damage: %s" % random_result.error
-		status_label.text = _rom_error
-		set_process(false)
+		_fail_session("native random state failed during projectile damage: %s" % random_result.error)
 		return
 	var damage := EnemyProjectileDamage.resolve(int(hit.power), int(hit.element),
 		int(hit.status_effect), _player_defense, _player_elemental_resistances,
 		int(random_result.value))
 	if not damage.ok:
-		_rom_error = "native projectile damage resolution failed: %s" % damage.error
-		status_label.text = _rom_error
-		set_process(false)
+		_fail_session("native projectile damage resolution failed: %s" % damage.error)
 		return
 	var applied: Dictionary = _player_vitals.subtract_damage(int(damage.damage))
 	if not applied.ok:
-		_rom_error = "native player projectile damage application failed: %s" % applied.error
-		status_label.text = _rom_error
-		set_process(false)
+		_fail_session("native player projectile damage application failed: %s" % applied.error)
 		return
 	_player_damage_timer = int(damage.damage_timer)
 	_last_projectile_damage = damage.duplicate()
@@ -449,9 +450,7 @@ func _apply_enemy_projectile_damage(hit: Dictionary) -> void:
 	_last_projectile_damage["remaining_hp"] = int(applied.remaining_hp)
 	var status_result := _resolve_status_after_hit(int(hit.status_effect), int(damage.damage))
 	if not status_result.ok:
-		_rom_error = "native projectile status resolution failed: %s" % status_result.error
-		status_label.text = _rom_error
-		set_process(false)
+		_fail_session("native projectile status resolution failed: %s" % status_result.error)
 		return
 	_last_projectile_damage["status_inflicted"] = int(status_result.inflicted)
 	if status_result.has("random_byte"):
@@ -459,7 +458,6 @@ func _apply_enemy_projectile_damage(hit: Dictionary) -> void:
 	if applied.defeated:
 		_player_defeated = true
 		player_marker.visible = false
-
 func _refresh_player_combat_totals() -> Dictionary:
 	var totals := PlayerCombatInputs.refresh_state(_player_stats,
 		_equipment_definitions, _inventory, _main_game_state)
@@ -551,26 +549,28 @@ func _try_enemy_contact_damage() -> void:
 			continue
 		_apply_enemy_contact_damage(target)
 		return
-
 func _apply_enemy_contact_damage(target: Dictionary) -> void:
+	var shield := PlayerShieldBlock.contact(_player.position, _player.facing,
+		target.get("position", null), target.get("direction", null), int(_weapon_inputs.get("shield_elements", 0)),
+		target.get("touch_damage_elements", null), _main_game_state)
+	if not shield.ok:
+		_fail_session("native contact shield resolution failed: %s" % shield.error)
+		return
+	if bool(shield.shielded):
+		_last_player_damage = shield
+		return
 	var random_result: Dictionary = _random_state.next_byte()
 	if not random_result.ok:
-		_rom_error = "native random state failed during contact damage: %s" % random_result.error
-		status_label.text = _rom_error
-		set_process(false)
+		_fail_session("native random state failed during contact damage: %s" % random_result.error)
 		return
 	var damage := EnemyContactDamage.resolve(int(target.get("touch_damage", 0)), _player_defense,
 		int(random_result.value))
 	if not damage.ok:
-		_rom_error = "native contact damage resolution failed: %s" % damage.error
-		status_label.text = _rom_error
-		set_process(false)
+		_fail_session("native contact damage resolution failed: %s" % damage.error)
 		return
 	var applied: Dictionary = _player_vitals.subtract_damage(int(damage.damage))
 	if not applied.ok:
-		_rom_error = "native player damage application failed: %s" % applied.error
-		status_label.text = _rom_error
-		set_process(false)
+		_fail_session("native player damage application failed: %s" % applied.error)
 		return
 	_player_damage_timer = int(damage.damage_timer)
 	_last_player_damage = damage.duplicate()

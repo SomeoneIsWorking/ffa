@@ -6,6 +6,7 @@ class FixtureInventory extends RefCounted:
 	var equipped_weapon_id: int = 1
 	var equipped_helm_id: int = 39
 	var equipped_armor_id: int = 17
+	var equipped_shield_id: int = 28
 
 var _checks: int = 0
 var _failures: int = 0
@@ -26,12 +27,14 @@ func _init() -> void:
 		"runtime defense totals share one validated FFA byte-arithmetic owner")
 	var refreshed: Dictionary = CombatInputs.refresh_state(
 		{"stamina": 17, "power": 12}, {1: {"power": 4, "element_mask": 1, "bonus_mask": 4},
-			39: {"power": 2, "bonus_mask": 0x80}, 17: {"power": 2, "bonus_mask": 0x70}},
+			39: {"power": 2, "bonus_mask": 0x80}, 17: {"power": 2, "bonus_mask": 0x70},
+			28: {"power": 0, "element_mask": 0x81}},
 		FixtureInventory.new(), 0)
 	_check(refreshed.ok and refreshed.attack_power == 16 and refreshed.total_dp == 21 and
 		refreshed.weapon_ap == 4 and refreshed.attack_elements == 1 and
-		refreshed.weapon_bonus_elements == 4 and refreshed.elemental_resistances == 0x70,
-		"combat refresh derives AP, DP, attack masks, and armor resistance from equipped definitions")
+		refreshed.weapon_bonus_elements == 4 and refreshed.elemental_resistances == 0x70 and
+		refreshed.shield_elements == 0x81,
+		"combat refresh derives AP, DP, attack, resistance, and shield masks from equipped definitions")
 	print("%d check(s) run, %d failed" % [_checks, _failures])
 	quit(1 if _failures != 0 else 0)
 

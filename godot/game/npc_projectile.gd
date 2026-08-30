@@ -67,7 +67,7 @@ func tick(floor_query: Callable, player_position: Variant) -> Dictionary:
 		return {"ok": true, "phase": "hit_player", "position": position,
 			"projectile_type": int(definition.projectile_type), "power": int(definition.power),
 			"element": int(definition.element), "status_effect": int(definition.status_effect),
-			"owner_object_id": owner_object_id}
+			"direction": direction, "owner_object_id": owner_object_id}
 	return {"ok": true, "phase": "moved", "position": position,
 		"movement_delay": movement_delay}
 

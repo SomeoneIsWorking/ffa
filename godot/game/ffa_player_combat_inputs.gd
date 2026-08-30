@@ -38,8 +38,10 @@ static func refresh_state(stats: Dictionary,
 	var weapon: Dictionary = equipment_definitions.get(inventory.equipped_weapon_id, {})
 	var helm: Dictionary = equipment_definitions.get(inventory.equipped_helm_id, {})
 	var armor: Dictionary = equipment_definitions.get(inventory.equipped_armor_id, {})
-	if weapon.is_empty() or helm.is_empty() or armor.is_empty():
-		return {"ok": false, "error": "combat refresh requires equipped weapon, helm, and armor definitions"}
+	var shield: Dictionary = equipment_definitions.get(inventory.equipped_shield_id, {})
+	if weapon.is_empty() or helm.is_empty() or armor.is_empty() or shield.is_empty():
+		return {"ok": false,
+			"error": "combat refresh requires equipped weapon, helm, armor, and shield definitions"}
 	var totals := resolve_totals(int(weapon.get("power", 0)), int(stats.power), int(stats.stamina),
 		int(helm.get("power", 0)), int(armor.get("power", 0)), main_game_state)
 	if not totals.ok:
@@ -48,7 +50,8 @@ static func refresh_state(stats: Dictionary,
 		"weapon_ap": int(weapon.get("power", 0)), "total_ap": totals.total_ap,
 		"attack_power": totals.attack_power, "attack_elements": int(weapon.get("element_mask", 0)),
 		"weapon_bonus_elements": int(weapon.get("bonus_mask", 0)), "total_dp": totals.total_dp,
-		"elemental_resistances": int(armor.get("bonus_mask", 0)), "main_game_state": main_game_state}
+		"elemental_resistances": int(armor.get("bonus_mask", 0)),
+		"shield_elements": int(shield.get("element_mask", 0)), "main_game_state": main_game_state}
 
 static func _is_u8(value: int) -> bool:
 	return value >= 0 and value <= 0xFF

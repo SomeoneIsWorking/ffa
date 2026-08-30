@@ -117,11 +117,11 @@ synthesis as an unimplemented step.
 
 Evidence: `scripts/verify.py` runs clang-format, the structure ratchet, Python instrument selftests,
 a Clang/Ninja build, CTest, the application selftest, and clang-tidy. The most recent complete gate
-passed on 2026-08-30 after adding native ROM/ZIP setup and directional NPC shields: format; the
-313-file structure check with the Godot session reduced to 819 lines beneath its 821-line ratchet;
-every Python instrument selftest; the Godot editor load and all 47 configured Godot self-tests,
-including five ROM-setup checks, 44 native-game checks, 95 real-ROM session checks, and twelve
-production-scene startup checks; the exact 84-byte/scalar new-game and 480-case/36,992-tick NPC live
+passed on 2026-08-30 after correcting directional NPC shielding and adding equipped player-shield
+contact/projectile blocks: format; the 316-file structure check with the Godot session held at 819
+lines beneath its 821-line ratchet; every Python instrument selftest; the Godot editor load and all
+48 configured Godot self-tests, including fifteen shield-rule checks, 44 native-game checks, 98
+real-ROM session checks, and twelve production-scene startup checks; the exact 84-byte/scalar new-game and 480-case/36,992-tick NPC live
 oracles with mutations rejected; 49/49 CTest cases; 16/16 application selftests; and all 56 configured
 first-party translation units under aggregate clang-tidy. The zero-argument launcher then reached
 the native Godot window and its exact PTY shutdown left no project process behind.
@@ -168,8 +168,8 @@ object-ID scan order 7–19, and first-hit behavior. `game/native_attack` additi
 the newly-pressed A/B input gate, active-attack/Moog suppression, attack state `$02`, and the
 dispatcher return transition. The two production seams have 30 passing checks and use the shared
 1/16-cell world scale. The shipping Godot resolver additionally ports `npcTestShield`'s stat-row
-bit `$40`, dominant-axis/exact-diagonal/same-position direction result, live target facing overlap,
-and pre-RNG block order (claim C124); the real-ROM session proves a forced semantic shield-facing hit
+bit `$40`, target-to-interactor dominant-axis/exact-diagonal/same-position direction result, live target facing overlap,
+and pre-RNG block order (claim C125); the real-ROM session proves a forced semantic shield-facing hit
 clears pending damage without advancing native RNG (issue #121).
 
 Gap: the C++ seam remains a collision-only oracle library. The Godot product has physical damage,
@@ -230,8 +230,8 @@ HP fields and saturating subtraction. `godot/game/weapon_damage_resolver.gd` res
 physical weapon calculation into a queued damage scalar using explicit AP, defense, element,
 charge, and RNG inputs.
 The combat resolver also consumes each target's decoded shield bit and live direction, reproducing
-FFA's dominant-axis, exact-diagonal, and same-position collision direction before branching ahead
-of elemental/damage RNG; a blocked production hit leaves pending damage and RNG unchanged (claim C124).
+FFA's target-to-interactor dominant-axis, exact-diagonal, and same-position collision direction before branching ahead
+of elemental/damage RNG; a blocked production hit leaves pending damage and RNG unchanged (claim C125).
 `godot/game/will_charge.gd` reproduces the `$96` subpoint accumulator, `$40` cap, and attack-time
 consumption; `godot/game/ffa_random.gd` owns the ROM-table byte transition without embedding table
 bytes. `godot/game/new_game_state.gd` owns the deterministic fields written by
@@ -245,6 +245,11 @@ claiming byte parity.
 the `$3c` damaged timer, and `playerHit`'s defense-plus-random arithmetic; player total DP is
 derived by the canonical new-game owner from Stamina plus equipped helm/armor. The real-ROM session self-test walks
 the player to the authored Rabite and verifies that production contact damage reduces native HP.
+`godot/game/player_shield_block.gd` composes the shared collision-direction owner with the live player
+facing and equipped shield mask: contact requires shared bit `$80`, while projectiles require any
+element overlap. Real-ROM production checks prove the Bronze Shield blocks frontal Rabite contact and
+a matching projectile without changing HP or advancing RNG; the projectile is consumed by its hit event
+(claim C125). The bank03 post-contact delay/collision/push reaction remains issue #124.
 `ffa_npc_decoder.gd` also decodes the shared 30-row NPC behavior table and each authored actor's
 source NPC_DATA row. The real-ROM session self-test instantiates three Rabites, one Goblin, one
 Jellyfish, and one Swampman and verifies their native actor records, stat-row movement speeds,
@@ -255,8 +260,8 @@ decoded eight-pixel vector, speed cadence, size-range collision, and authored-fl
 `godot/app/native_npc_projectile_roster.gd` preserves FFA's three projectile slots and
 `godot/game/enemy_projectile_damage.gd` applies elemental reduction before the shared `playerHit`
 owner. The real-ROM session self-test forces action `$02` and verifies projectile hit damage.
-`godot/game/ffa_player_combat_inputs.gd` derives current weapon AP/element/bonus masks, helm/armor
-DP, the evidenced main-state 3/4 AP adjustment, and FFA's armor-only elemental resistance from the
+`godot/game/ffa_player_combat_inputs.gd` derives current weapon AP/element/bonus masks, shield block
+elements, helm/armor DP, the evidenced main-state 3/4 AP adjustment, and FFA's armor-only elemental resistance from the
 decoded equipment definitions. Category-routed menu selection, stat changes, initialization, and
 load all refresh this one projection; Silver armor reduces production projectile power 12 to 9
 (claim C123). The initial loadout comes from the canonical new-game owner. Instrument
