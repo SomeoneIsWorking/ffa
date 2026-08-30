@@ -199,8 +199,9 @@ static func _create_runtime_slot(slot: int, entry: Dictionary, actor_id: int,
 		definition: Dictionary, stats: Dictionary, random_state: RefCounted, floor_query: Callable,
 		behavior_table: Dictionary) -> Dictionary:
 	var position: Vector3 = entry.position
-	if floor_query.call(position, position) == null:
-		return _failure("native actor $%02x is outside authored walk space" % int(entry.object_id))
+	var floor_error := validate_authored_floor(position, floor_query)
+	if not floor_error.is_empty():
+		return _failure("native actor $%02x %s" % [int(entry.object_id), floor_error])
 	var spawn := NpcSpawnState.create(actor_id, definition.record_bytes, stats.record_bytes,
 		random_state)
 	if not spawn.ok:
@@ -235,6 +236,16 @@ static func _create_runtime_slot(slot: int, entry: Dictionary, actor_id: int,
 			"projectile_type": int(stats.projectile_type),
 			"active": true,
 		}}
+
+static func validate_authored_floor(position: Vector3, floor_query: Callable) -> String:
+	if not floor_query.is_valid():
+		return "has no authored floor query"
+	var floor_value: Variant = floor_query.call(position, position)
+	if floor_value == null:
+		return "is outside authored walk space"
+	if not is_equal_approx(position.y, float(floor_value)):
+		return "height %.4f disagrees with authored floor %.4f" % [position.y, float(floor_value)]
+	return ""
 
 func tick(source_position_query: Callable, player_source: Vector2i, player_hp: int,
 		status_effects: RefCounted = null) -> Dictionary:
@@ -299,6 +310,27 @@ func target_index(object_id: int) -> int:
 		if int(targets[index].get("object_id", -1)) == object_id:
 			return index
 	return -1
+
+func apply_player_shield_contact(object_id: int, player: RefCounted) -> Dictionary:
+	var index := target_index(object_id)
+	if index < 0:
+		return _failure("native shield contact names unknown actor $%02x" % object_id)
+	if player == null or not player.has_method("apply_shield_contact_direction"):
+		return _failure("native shield contact requires the player state owner")
+	var player_direction := 1 << int(player.facing)
+	var player_object_direction := (int(player.runtime_direction_byte) & 0xF0) | player_direction
+	var actor: RefCounted = actors[index]
+	var reaction: Dictionary = actor.apply_shield_contact_reaction(player_direction,
+		player_object_direction)
+	if not reaction.ok:
+		return reaction
+	if not player.apply_shield_contact_direction(int(reaction.player_direction)):
+		return _failure("native shield contact produced an invalid player direction byte")
+	targets[index]["position"] = actor.position
+	targets[index]["direction"] = actor.direction
+	targets[index]["collision_flags"] = actor.runtime_collision_flags
+	reaction["object_id"] = object_id
+	return reaction
 
 func sync(project_query: Callable) -> void:
 	if not project_query.is_valid():

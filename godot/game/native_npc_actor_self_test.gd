@@ -16,6 +16,7 @@ func _init() -> void:
 	_test_status_suppression()
 	_test_object_jump_actor()
 	_test_alternate_action()
+	_test_shield_contact_reaction()
 	_test_unported_action_boundary()
 	print("%d check(s) run, %d failed" % [_checks, _failures])
 	quit(1 if _failures != 0 else 0)
@@ -185,6 +186,37 @@ func _test_alternate_action() -> void:
 			blocked_actor.current_action == -1 and not blocked_actor.blocked_on_opaque_action and
 			blocked_actor.position == Vector3(4.0, 3.0, 4.0),
 			"native actor completes a blocked alternate action without moving")
+
+func _test_shield_contact_reaction() -> void:
+	var random := RandomState.new(PackedByteArray([0]), 0, 0)
+	var pushed_result := Actor.create(_target(1, 6, 50), Vector3(4.0, 2.0, 4.0),
+		Dispatcher.DIRECTION_WEST, Callable(self, "_floor_query"), random, -1,
+		PackedByteArray(), {}, 0x91)
+	_check(pushed_result.ok, "shield-contact actor fixture initializes")
+	if pushed_result.ok:
+		var pushed: RefCounted = pushed_result.actor
+		var reaction: Dictionary = pushed.apply_shield_contact_reaction(Dispatcher.DIRECTION_EAST,
+			Dispatcher.DIRECTION_EAST)
+		_check(reaction.ok and reaction.push_succeeds and pushed.position == Vector3(4.375, 2.0, 4.0) and
+			pushed.direction == Dispatcher.DIRECTION_EAST and pushed.runtime_object_direction == 0x91,
+			"successful contact shield reaction pushes the actor by its six-pixel speed and records $91")
+		_check(pushed.runtime_collision_flags == 0xB1 and pushed.target_state.behavior_delay == 1 and
+			pushed.target_state.damage_timer == 1 and reaction.player_direction == 0x41,
+			"successful contact shield reaction applies both timers, collision class, and player bit $40")
+	var blocked_result := Actor.create(_target(9, 6, 50), Vector3(4.0, 2.0, 4.0),
+		Dispatcher.DIRECTION_WEST, Callable(self, "_rejecting_floor_query"), random, -1,
+		PackedByteArray(), {}, 0x91)
+	_check(blocked_result.ok, "blocked shield-contact actor fixture initializes")
+	if blocked_result.ok:
+		var blocked: RefCounted = blocked_result.actor
+		var reaction: Dictionary = blocked.apply_shield_contact_reaction(Dispatcher.DIRECTION_EAST,
+			Dispatcher.DIRECTION_EAST)
+		_check(reaction.ok and not reaction.push_succeeds and blocked.position == Vector3(4.0, 2.0, 4.0) and
+			blocked.direction == Dispatcher.DIRECTION_WEST and blocked.runtime_object_direction == 0x02,
+			"blocked contact shield push preserves target position and direction")
+		_check(blocked.runtime_collision_flags == 0xB1 and blocked.target_state.behavior_delay == 1 and
+			blocked.target_state.damage_timer == 1 and reaction.player_direction == 0x01,
+			"blocked contact shield push still applies the source timers and collision class")
 
 func _target(delay: int, speed: int, hp: int) -> RefCounted:
 	var stats := PackedByteArray()

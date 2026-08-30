@@ -1,7 +1,7 @@
 ---
 id: 124
 title: Native player shield contact block omits the FFA post-block reaction
-status: open
+status: resolved
 symptom: A frontal element-matching contact is blocked before damage, but the native session does not yet apply bank03:$469b..$46d0 runtime delay, damage-timer, collision-class, push, and direction side effects.
 tags: godot,native-game,combat,shield,contact,reaction,ffa,s016
 created: 2026-08-30
@@ -15,3 +15,6 @@ updated: 2026-08-30
 ## Required proof
 
 Establish the exact affected object IDs and resulting runtime/object bytes with a live guest trace, then map the evidenced delay, +8 timer, collision-class, push, and direction changes into the existing target/actor/player owners without guessing or duplicating physics.
+
+### Resolution (2026-08-30)
+The byte-identical guest oracle now covers all four cardinal directions and boundary-blocked/successful pushes. The native reaction applies both target timers, collision class, speed-scaled push, target direction, and player direction bit through the production roster/actor/player owners; 8/8 live differential cases are exact and a mutation is rejected.

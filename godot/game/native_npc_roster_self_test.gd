@@ -15,9 +15,14 @@ func _init() -> void:
 	_check(not duplicate.ok, "native actor roster rejects duplicate runtime object IDs")
 	var file_result := Roster.load_from_file()
 	_check(file_result.ok and file_result.entries.size() == 6 and file_result.entries[0].object_id == 7 and
+		file_result.entries[0].position.y == 0.0 and
 		file_result.entries[3].kind == "goblin" and file_result.entries[4].kind == "jellyfish" and
 		file_result.entries[5].kind == "swampman",
 		"native actor roster loads the checked-in roster through both high-action families")
+	_check(Roster.validate_authored_floor(Vector3(4.0, 0.0, 4.0), Callable(self, "_zero_floor")).is_empty(),
+		"native actor roster accepts an authored height equal to the gameplay floor")
+	_check("disagrees" in Roster.validate_authored_floor(Vector3(4.0, 3.0, 4.0),
+		Callable(self, "_zero_floor")), "native actor roster rejects a stale authored actor height")
 	print("%d check(s) run, %d failed" % [_checks, _failures])
 	quit(1 if _failures != 0 else 0)
 
@@ -26,3 +31,6 @@ func _check(condition: bool, description: String) -> void:
 	if not condition:
 		_failures += 1
 		push_error("FAIL  " + description)
+
+func _zero_floor(_from: Vector3, _destination: Vector3) -> float:
+	return 0.0

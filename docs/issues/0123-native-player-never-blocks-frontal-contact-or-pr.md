@@ -16,8 +16,5 @@ updated: 2026-08-30
 
 Port the shared `checkObjectsCollisionDirection` semantics once; prove front/back/diagonal/same-position gates, contact bit-$80 policy, projectile element-overlap policy, main-state bypass, and production Bronze Shield integration before damage RNG.
 
-### Note (2026-08-30)
-The source-grounded directional and element decision is implemented for native contact and projectiles, including main-state bypass, equipped-shield projection, projectile consumption, and pre-RNG production coverage. The bank03:$469b..$46d0 post-contact reaction remains unresolved because register ownership after the routine swaps B/C must be established before mapping its delay/collision/push mutations.
-
 ### Resolution (2026-08-30)
-Projected equipped shield elements, added one shared collision-direction authority, and composed source-facing/main-state/element gates before contact/projectile damage RNG. Fifteen pure shield checks and 98 real-ROM session checks prove Bronze Shield contact/projectile blocks preserve HP/RNG; the complete landing gate passed. The independently completable bank03 post-contact reaction moved to issue #124.
+Projected equipped shield elements, added one shared collision-direction authority, and composed source-facing/main-state/element gates before contact/projectile damage RNG. Fifteen pure shield checks and 98 real-ROM session checks prove Bronze Shield contact/projectile blocks preserve HP/RNG; the complete landing gate passed. The independently completable bank03 post-contact reaction was resolved in issue #124 and claim C126.

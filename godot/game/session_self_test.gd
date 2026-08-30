@@ -590,12 +590,23 @@ func _run_real_session() -> void:
 	var contact_hp_before: int = contact_shield_session._player_vitals.current_hp
 	var contact_rng_before := Vector2i(contact_shield_session._random_state.state0,
 		contact_shield_session._random_state.state1)
+	var shielded_actor: RefCounted = contact_shield_session._npc_actor
+	var shielded_actor_before: Vector3 = shielded_actor.position
 	contact_shield_session._apply_enemy_contact_damage(contact_shield_session._targets[0])
 	_check(contact_shield_session._last_player_damage.shielded and
 		contact_shield_session._player_vitals.current_hp == contact_hp_before and
 		contact_shield_session._random_state.state0 == contact_rng_before.x and
-		contact_shield_session._random_state.state1 == contact_rng_before.y,
-		"production Bronze Shield blocks frontal Rabite contact before damage RNG")
+		contact_shield_session._random_state.state1 == contact_rng_before.y and
+		shielded_actor.position == shielded_actor_before + Vector3.LEFT * 6.0 * VoxelScale.VOXEL_SIZE and
+		shielded_actor.target_state.behavior_delay == 1 and shielded_actor.target_state.damage_timer == 1 and
+		shielded_actor.runtime_collision_flags == 0xB1 and shielded_actor.runtime_object_direction == 0x92 and
+		(contact_shield_session._player.runtime_direction_byte & 0x40) != 0,
+		("production Bronze Shield reaction: position=%s expected=%s delay=%d timer=%d collision=$%02x " +
+		"target_direction=$%02x player_direction=$%02x") % [shielded_actor.position,
+		shielded_actor_before + Vector3.LEFT * 6.0 * VoxelScale.VOXEL_SIZE,
+		shielded_actor.target_state.behavior_delay, shielded_actor.target_state.damage_timer,
+		shielded_actor.runtime_collision_flags, shielded_actor.runtime_object_direction,
+		contact_shield_session._player.runtime_direction_byte])
 	contact_shield_game.queue_free()
 	for failure in _failures:
 		push_error("FFA Godot session self-test: " + failure)

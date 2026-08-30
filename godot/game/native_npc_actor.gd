@@ -9,6 +9,8 @@ const NpcObjectJumpHandler = preload("res://godot/game/npc_object_jump_handler.g
 const NpcCollisionAdapter = preload("res://godot/game/npc_collision_adapter.gd")
 const NpcCadencedMotion = preload("res://godot/game/npc_cadenced_motion.gd")
 const NpcMeleeMotion = preload("res://godot/game/npc_melee_motion.gd")
+const ShieldContactReaction = preload("res://godot/game/player_shield_contact_reaction.gd")
+const VoxelScale = preload("res://godot/game/voxel_scale.gd")
 
 const DIRECTION_EAST: int = NpcActionDispatcher.DIRECTION_EAST
 const DIRECTION_WEST: int = NpcActionDispatcher.DIRECTION_WEST
@@ -41,6 +43,10 @@ var runtime_direction_byte: int:
 	get:
 		return _runtime_direction_byte
 
+var runtime_object_direction: int:
+	get:
+		return _object_direction_byte
+
 var _floor_query: Callable
 var _random_state: RefCounted
 var _npc_source: Vector2i = Vector2i.ZERO
@@ -50,6 +56,7 @@ var _behavior_table: Dictionary = {}
 var _collision_flags: int = 0
 var _runtime_collision_flags: int = 0
 var _runtime_direction_byte: int = 0
+var _object_direction_byte: int = DIRECTION_SOUTH
 var _pose_selector_bytes := PackedByteArray()
 
 static func create(target: RefCounted, start_position: Vector3, start_direction: int,
@@ -78,6 +85,7 @@ static func create(target: RefCounted, start_position: Vector3, start_direction:
 	actor.position = start_position
 	actor.presentation_position = start_position
 	actor.direction = start_direction
+	actor._object_direction_byte = start_direction
 	actor._floor_query = floor_query
 	actor._random_state = random_state
 	actor.projectile_type = start_projectile_type
@@ -90,6 +98,33 @@ static func create(target: RefCounted, start_position: Vector3, start_direction:
 		actor._behavior_bytes = start_behavior_bytes
 		actor._behavior_table = start_behavior_table
 	return {"ok": true, "actor": actor}
+
+## Apply the complete post-decision contact-shield reaction. The source mutates the target timers
+## and collision class before trying pushObject; the authored floor owner supplies that push's
+## shipping collision verdict, while the pure reaction owner supplies every resulting byte.
+func apply_shield_contact_reaction(player_direction: int, player_object_direction: int) -> Dictionary:
+	if player_direction not in ShieldContactReaction.CARDINAL_DIRECTIONS:
+		return _failure("native shield contact reaction requires one cardinal player direction")
+	var direction_vector := _direction_vector(player_direction)
+	var destination := position + Vector3(float(direction_vector.x), 0.0,
+		float(direction_vector.y)) * float(target_state.movement_speed) * VoxelScale.VOXEL_SIZE
+	var destination_floor: Variant = _floor_query.call(position, destination)
+	var push_succeeds := destination_floor != null
+	var reaction := ShieldContactReaction.resolve(player_direction, player_object_direction,
+		_object_direction_byte, _runtime_collision_flags, target_state.movement_speed, push_succeeds)
+	if not reaction.ok:
+		return reaction
+	if not target_state.set_behavior_delay(int(reaction.behavior_delay)):
+		return _failure("native shield contact behavior delay failed: %s" % target_state.validation_error)
+	if not target_state.set_damage_timer(int(reaction.damage_timer)):
+		return _failure("native shield contact damage timer failed: %s" % target_state.validation_error)
+	_runtime_collision_flags = int(reaction.target_collision_flags)
+	if push_succeeds:
+		position = Vector3(destination.x, float(destination_floor), destination.z)
+		direction = player_direction
+		_object_direction_byte = int(reaction.target_direction)
+	last_result = {"ok": true, "phase": "shield_contact_reaction", "shield_contact": reaction}
+	return reaction
 
 ## Run one native NPC logic tick after the target's behavior delay expires. The world owner passes
 ## authoritative room-local source coordinates; this actor applies its private modulo-256 toggle so
@@ -197,6 +232,7 @@ func _dispatch_current_action() -> Dictionary:
 		return last_result
 	position = action_result.position
 	direction = int(action_result.direction)
+	_object_direction_byte = direction
 	if action_result.has("collision_preflight") and bool(action_result.collision_preflight.allowed):
 		_runtime_collision_flags = _collision_flags & 0xF0
 		_runtime_direction_byte = int(action_result.collision_preflight.runtime_direction_byte)
@@ -244,6 +280,17 @@ func runtime_source_pixels(authored_source: Vector2i) -> Vector2i:
 		return authored_source
 	return Vector2i((authored_source.x + 0x80) & 0xFF,
 		(authored_source.y + 0x80) & 0xFF)
+
+static func _direction_vector(direction_value: int) -> Vector2i:
+	match direction_value:
+		DIRECTION_EAST:
+			return Vector2i.RIGHT
+		DIRECTION_WEST:
+			return Vector2i.LEFT
+		DIRECTION_NORTH:
+			return Vector2i.UP
+		_:
+			return Vector2i.DOWN
 
 func _consume_pose_override() -> Dictionary:
 	var selector: int = target_state.consume_pending_pose_selector()

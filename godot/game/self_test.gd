@@ -75,12 +75,20 @@ func _test_player_tick_and_direction_priority() -> void:
 	_check(is_equal_approx(player.position.x, 1.0 + VoxelScale.VOXEL_SIZE), "right wins over down on one fixed tick")
 	_check(is_equal_approx(player.position.z, 1.0), "the losing diagonal axis is unchanged")
 	_check(player.position.y == 2.0 and player.facing == PlayerState.Facing.EAST, "successful step applies floor and facing")
-	_check(player.walking and player.tick_count == 1 and navigation.requests == 1, "successful tick reports movement and one query")
+	_check(player.walking and player.tick_count == 1 and navigation.requests == 1 and
+		player.runtime_direction_byte == 0x91, "successful tick reports movement, direction byte, and one query")
 
 	navigation.floor_value = null
 	player.tick(InputFrame.UP, query)
-	_check(player.facing == PlayerState.Facing.NORTH, "blocked movement still changes facing")
+	_check(player.facing == PlayerState.Facing.NORTH and player.runtime_direction_byte == 0x14,
+		"blocked movement still changes facing and clears the direction request bit")
 	_check(not player.walking and is_equal_approx(player.position.z, 1.0), "blocked movement changes neither position nor walking")
+	_check(player.apply_shield_contact_direction(0x54) and player.runtime_direction_byte == 0x54 and
+		not player.apply_shield_contact_direction(0x51),
+		"shield contact can set bit $40 only on the player's live facing direction")
+	_check(player.set_facing(PlayerState.Facing.WEST) and player.facing == PlayerState.Facing.WEST and
+		player.runtime_direction_byte == 0x02 and not player.set_facing(4),
+		"restoring a facing resets the transient runtime direction byte")
 	player.tick(0, query)
 	_check(not player.walking and navigation.requests == 2, "idle movement does not query geometry")
 

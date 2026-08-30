@@ -550,14 +550,17 @@ func _try_enemy_contact_damage() -> void:
 		_apply_enemy_contact_damage(target)
 		return
 func _apply_enemy_contact_damage(target: Dictionary) -> void:
-	var shield := PlayerShieldBlock.contact(_player.position, _player.facing,
-		target.get("position", null), target.get("direction", null), int(_weapon_inputs.get("shield_elements", 0)),
-		target.get("touch_damage_elements", null), _main_game_state)
+	var shield := PlayerShieldBlock.contact(_player.position, _player.facing, target.get("position", null), target.get("direction", null),
+		int(_weapon_inputs.get("shield_elements", 0)), target.get("touch_damage_elements", null), _main_game_state)
 	if not shield.ok:
 		_fail_session("native contact shield resolution failed: %s" % shield.error)
 		return
 	if bool(shield.shielded):
-		_last_player_damage = shield
+		var reaction: Dictionary = _npc_roster.apply_player_shield_contact(int(target.object_id), _player)
+		if not reaction.ok:
+			_fail_session("native contact shield reaction failed: %s" % reaction.error)
+			return
+		_last_player_damage = shield.merged(reaction, true)
 		return
 	var random_result: Dictionary = _random_state.next_byte()
 	if not random_result.ok:
@@ -576,12 +579,9 @@ func _apply_enemy_contact_damage(target: Dictionary) -> void:
 	_last_player_damage = damage.duplicate()
 	_last_player_damage["random_byte"] = int(random_result.value)
 	_last_player_damage["remaining_hp"] = int(applied.remaining_hp)
-	var status_result := _resolve_status_after_hit(int(target.get("touch_status_effect", 0)),
-		int(damage.damage))
+	var status_result := _resolve_status_after_hit(int(target.get("touch_status_effect", 0)), int(damage.damage))
 	if not status_result.ok:
-		_rom_error = "native contact status resolution failed: %s" % status_result.error
-		status_label.text = _rom_error
-		set_process(false)
+		_fail_session("native contact status resolution failed: %s" % status_result.error)
 		return
 	_last_player_damage["status_inflicted"] = int(status_result.inflicted)
 	if status_result.has("random_byte"):
@@ -776,7 +776,7 @@ func _apply_native_snapshot(snapshot_data: Dictionary, rebuild_transients: bool)
 		if not stats_data.has(key) or not _is_u8(int(stats_data[key])):
 			return {"ok": false, "error": "native snapshot player stats are invalid"}
 	_player.position = position
-	_player.facing = facing
+	_player.set_facing(facing)
 	_player_stats = stats_data.duplicate()
 	var combat_restore := _refresh_player_combat_totals()
 	if not combat_restore.ok:
