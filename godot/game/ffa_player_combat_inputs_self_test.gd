@@ -2,6 +2,10 @@ extends SceneTree
 
 const CombatInputs = preload("res://godot/game/ffa_player_combat_inputs.gd")
 
+class FixtureInventory extends RefCounted:
+	var equipped_helm_id: int = 39
+	var equipped_armor_id: int = 17
+
 var _checks: int = 0
 var _failures: int = 0
 
@@ -41,6 +45,13 @@ func _init() -> void:
 	_check(defense.ok and defense.total_dp == 6 and
 		not CombatInputs.resolve_defense(-1, 2, 2).ok,
 		"runtime defense totals share one validated FFA byte-arithmetic owner")
+	var weapon_inputs := {"weapon_ap": 4, "total_ap": 6, "attack_power": 6}
+	var refreshed: Dictionary = CombatInputs.refresh_state(weapon_inputs,
+		{"stamina": 17, "power": 12}, {39: {"power": 2}, 17: {"power": 2}},
+		FixtureInventory.new(), 0)
+	_check(refreshed.ok and refreshed.attack_power == 16 and refreshed.total_dp == 21 and
+		weapon_inputs.attack_power == 16,
+		"session combat refresh reuses the authoritative AP/DP formulas after stat mutation")
 	var real_rom_path := OS.get_environment("GODOT_FFA_ROM").strip_edges()
 	if not real_rom_path.is_empty():
 		var real_rom := FileAccess.get_file_as_bytes(real_rom_path)

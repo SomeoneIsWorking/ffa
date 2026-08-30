@@ -12,6 +12,7 @@ func _init() -> void:
 		14: {"element_mask": 0x0F, "bonus_mask": 0},
 		20: {"element_mask": 0, "bonus_mask": 0},
 		0x32: {"element_mask": 0, "bonus_mask": 0},
+		0x34: {"element_mask": 0x0F, "bonus_mask": 0},
 	}
 	var cure: Dictionary = Effects.resolve_consumable(9, definitions)
 	_check(cure.ok and cure.restore_hp == 16 and cure.restore_mana == 0,
@@ -26,6 +27,9 @@ func _init() -> void:
 	_check(crystal.ok and crystal.fill_will and crystal.restore_hp == 0 and
 		crystal.restore_mana == 0 and crystal.clear_status_mask == 0,
 		"Crystal selects only the evidenced Will-fill operation")
+	var buff: Dictionary = Effects.resolve_consumable(0x34, definitions)
+	_check(buff.ok and buff.stat_buff and buff.buff_element_mask == 0x0F and
+		buff.buff_bonus_mask == 0, "Nectar preserves both decoded buff bytes")
 	var unsupported: Dictionary = Effects.resolve_consumable(20, definitions)
 	_check(not unsupported.ok and "no ported" in unsupported.error,
 		"unported item effects fail explicitly rather than consuming silently")

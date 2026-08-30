@@ -3,6 +3,7 @@ extends RefCounted
 
 const Inventory = preload("res://godot/game/inventory.gd")
 const ItemEffects = preload("res://godot/game/item_effects.gd")
+const StatBuff = preload("res://godot/game/player_stat_buff.gd")
 const SpellEffects = preload("res://godot/game/spell_effects.gd")
 
 ## Applies the native player's equipped item and spell effects through their state owners.
@@ -17,6 +18,7 @@ var _mana: RefCounted
 var _status: RefCounted
 var _random: RefCounted
 var _will: RefCounted
+var stat_buff: RefCounted = StatBuff.new()
 
 func _init(inventory: RefCounted, item_definitions: Dictionary, spell_definitions: Dictionary,
 		vitals: RefCounted, mana: RefCounted, status: RefCounted, random: RefCounted,
@@ -30,7 +32,7 @@ func _init(inventory: RefCounted, item_definitions: Dictionary, spell_definition
 	_random = random
 	_will = will
 
-func use_equipped_item() -> Dictionary:
+func use_equipped_item(stats: Dictionary = {}, refresh_totals: Callable = Callable()) -> Dictionary:
 	if _inventory == null or _inventory.equipped_item_id == Inventory.EMPTY_ID:
 		return _failure("no item equipped")
 	var item_id: int = _inventory.equipped_item_id & 0x7F
@@ -55,6 +57,16 @@ func use_equipped_item() -> Dictionary:
 		if not fill_result.ok:
 			return fill_result
 		will_filled = true
+	var buff_result := {"ok": true, "applied": false, "remaining_ticks": 0}
+	if bool(effect.stat_buff):
+		buff_result = stat_buff.apply(stats, int(effect.buff_element_mask),
+			int(effect.buff_bonus_mask), int(_will.charge))
+		if not buff_result.ok:
+			return buff_result
+		if bool(buff_result.applied):
+			var refreshed := _refresh_totals(refresh_totals)
+			if not refreshed.ok:
+				return refreshed
 	return {
 		"ok": true,
 		"item_id": item_id,
@@ -64,7 +76,24 @@ func use_equipped_item() -> Dictionary:
 		"removed": consumed.removed,
 		"status_cleared": status_cleared.removed,
 		"will_filled": will_filled,
+		"stats_changed": bool(buff_result.applied),
+		"buff_applied": bool(buff_result.applied),
+		"buff_remaining_ticks": int(buff_result.remaining_ticks),
 	}
+
+func advance_stat_buff() -> Dictionary:
+	return stat_buff.advance()
+
+func expire_stat_buff(stats: Dictionary, refresh_totals: Callable) -> Dictionary:
+	var result: Dictionary = stat_buff.expire(stats)
+	if result.ok and bool(result.get("expired", false)):
+		var refreshed := _refresh_totals(refresh_totals)
+		if not refreshed.ok:
+			return refreshed
+	return result
+
+func reset_stat_buff() -> void:
+	stat_buff.reset()
 
 func cast_equipped_spell(stats: Dictionary) -> Dictionary:
 	if _inventory == null or _inventory.equipped_magic_id == Inventory.EMPTY_ID:
@@ -110,3 +139,11 @@ func cast_equipped_spell(stats: Dictionary) -> Dictionary:
 
 static func _failure(message: String) -> Dictionary:
 	return {"ok": false, "error": message}
+
+static func _refresh_totals(refresh_totals: Callable) -> Dictionary:
+	if not refresh_totals.is_valid():
+		return _failure("stat mutation requires a combat-total refresh callback")
+	var result: Variant = refresh_totals.call()
+	if not result is Dictionary or not bool(result.get("ok", false)):
+		return _failure("combat-total refresh rejected a stat mutation")
+	return result

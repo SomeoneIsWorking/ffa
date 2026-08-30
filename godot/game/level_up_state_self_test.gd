@@ -4,10 +4,12 @@ const InputFrame = preload("res://godot/game/input_frame.gd")
 const LevelUp = preload("res://godot/game/level_up_state.gd")
 const Mana = preload("res://godot/game/player_mana.gd")
 const Progression = preload("res://godot/game/progression_state.gd")
+const StatBuff = preload("res://godot/game/player_stat_buff.gd")
 const Vitals = preload("res://godot/game/player_vitals.gd")
 
 var _checks := 0
 var _failures := 0
+var _refresh_calls := 0
 
 func _init() -> void:
 	var progression: RefCounted = Progression.new(1, 9, 0)
@@ -23,10 +25,15 @@ func _init() -> void:
 	_check(not state.handle_input(0, 0, stats, vitals, mana).blocks_gameplay,
 		"XP below the indexed threshold leaves gameplay active")
 	progression.add_experience(1)
-	var started: Dictionary = state.handle_input(InputFrame.A, 0, stats, vitals, mana)
-	_check(started.started and started.level == 2 and state.active and
+	var stat_buff: RefCounted = StatBuff.new()
+	_check(stat_buff.apply(stats, 0x0F, 0, 0).applied and stats.power == 17,
+		"level-up fixture starts an active native stat buff")
+	var started: Dictionary = state.handle_input(InputFrame.A, 0, stats, vitals, mana,
+		stat_buff, Callable(self, "_refresh_fixture"))
+	_check(started.started and started.level == 2 and started.stats_changed and state.active and
+		stats.power == 2 and not stat_buff.active and _refresh_calls == 1 and
 		state.phase == LevelUp.Phase.SELECT_GROWTH,
-		"crossing the threshold increments level before opening the modal")
+		"crossing the threshold clears the source buff before incrementing and opening the modal")
 	_check(state.handle_input(InputFrame.A, 0, stats, vitals, mana).changed == false,
 		"the input held when the modal opens is consumed")
 	state.handle_input(0, 0, stats, vitals, mana)
@@ -89,6 +96,10 @@ func _tables() -> Dictionary:
 func _finish() -> void:
 	print("%d check(s) run, %d failed" % [_checks, _failures])
 	quit(1 if _failures != 0 else 0)
+
+func _refresh_fixture() -> Dictionary:
+	_refresh_calls += 1
+	return {"ok": true}
 
 func _check(condition: bool, description: String) -> void:
 	_checks += 1

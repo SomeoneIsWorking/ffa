@@ -221,6 +221,9 @@ func _run_real_session() -> void:
 	session._player_stats.wisdom = 9
 	session._will_charge.charge = 12
 	session._will_charge.subpoint = 34
+	_check(session._player_effects.stat_buff.apply(
+		session._player_stats, 0x0F, 0, session._will_charge.charge).applied,
+		"load reconstruction fixture starts a transient stat buff")
 	session._random_state.state0 = 0
 	session._random_state.state1 = 0
 	var previous_actor: RefCounted = session._npc_actor
@@ -234,6 +237,7 @@ func _run_real_session() -> void:
 		session._progression.money == int(native_snapshot.progression.money) and
 		session._player_stats.wisdom == int(native_snapshot.player_stats.wisdom) and
 		session._will_charge.charge == 1 and session._will_charge.subpoint == 34 and
+		not session._player_effects.stat_buff.active and
 		session._player.position == Vector3(77.0, 3.0, 44.5),
 		"production session restores durable state, resets Will charge, and retains the live subpoint")
 	_check(projectile_spawn.ok and session._npc_actor != previous_actor and session._npc_actor.active and
@@ -367,6 +371,20 @@ func _run_real_session() -> void:
 		status_session._will_charge.charge == status_session._will_charge.MAX_CHARGE and
 		status_session._will_charge.subpoint == 25,
 		"production Crystal input fills Will to $40 after fixed-tick Will housekeeping")
+	status_session._fixed_tick(0)
+	_check(status_session._inventory.give_item(0x34).added and
+		status_session._inventory.equip_item(0x34), "production session equips decoded Nectar")
+	status_session._fixed_tick(InputFrame.ITEM)
+	_check(status_session._last_item_use.ok and status_session._last_item_use.buff_applied and
+		status_session._last_item_use.buff_remaining_ticks == 0x4D8 and
+		status_session._player_stats.power == 17 and status_session._weapon_inputs.attack_power == 21,
+		"production Nectar input applies the decoded Power nibble and full-Will timer")
+	status_session._player_effects.stat_buff.remaining_ticks = 1
+	status_session._fixed_tick(0)
+	_check(status_session._player_stats.power == 2 and
+		status_session._weapon_inputs.attack_power == 6 and
+		not status_session._player_effects.stat_buff.active,
+		"production fixed-tick expiry restores stats and their derived attack power")
 	_check(status_session._inventory.give_magic(2).added and status_session._inventory.equip_magic(2),
 		"production session equips the decoded Heal spell")
 	_check(status_session._player_status.apply(PlayerStatus.CLEARABLE_MASK),
@@ -374,7 +392,7 @@ func _run_real_session() -> void:
 	var heal_mana_before: int = status_session._player_mana.current_mana
 	var heal_random_state0: int = status_session._random_state.state0
 	var heal_random_state1: int = status_session._random_state.state1
-	status_session._cast_equipped_spell()
+	status_session._fixed_tick(InputFrame.SPELL)
 	_check(status_session._last_spell_cast.ok and status_session._last_spell_cast.spell_id == 2,
 		"production Heal dispatch resolves the decoded spell")
 	_check(status_session._last_spell_cast.mana_cost > 0 and

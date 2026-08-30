@@ -42,7 +42,8 @@ static func create(progression: RefCounted, decoded_tables: Dictionary) -> Dicti
 	return {"ok": true, "state": state}
 
 func handle_input(held_buttons: int, main_game_state: int, stats: Dictionary,
-		vitals: RefCounted, mana: RefCounted) -> Dictionary:
+		vitals: RefCounted, mana: RefCounted, stat_buff: RefCounted = null,
+		refresh_totals: Callable = Callable()) -> Dictionary:
 	if main_game_state < 0 or main_game_state > 0xFF:
 		return _failure("level-up main game state must be an unsigned byte")
 	if not _valid_stats(stats) or vitals == null or mana == null:
@@ -51,6 +52,17 @@ func handle_input(held_buttons: int, main_game_state: int, stats: Dictionary,
 		if main_game_state != 0 or _progression.level >= MAX_LEVEL or \
 				_progression.experience < _thresholds[_progression.level]:
 			return {"ok": true, "blocks_gameplay": false, "changed": false}
+		var buff_clear := {"ok": true, "cleared": false}
+		if stat_buff != null:
+			buff_clear = stat_buff.clear(stats)
+			if not buff_clear.ok:
+				return _failure(String(buff_clear.error))
+			if bool(buff_clear.cleared):
+				if not refresh_totals.is_valid():
+					return _failure("clearing a level-up stat buff requires combat-total refresh")
+				var refreshed: Variant = refresh_totals.call()
+				if not refreshed is Dictionary or not bool(refreshed.get("ok", false)):
+					return _failure("level-up stat-buff combat-total refresh failed")
 		if not _progression.set_level(_progression.level + 1):
 			return _failure(_progression.validation_error)
 		active = true
@@ -59,7 +71,7 @@ func handle_input(held_buttons: int, main_game_state: int, stats: Dictionary,
 		confirm_yes = true
 		_input_tracker.reset(held_buttons)
 		return {"ok": true, "blocks_gameplay": true, "changed": true, "started": true,
-			"level": _progression.level}
+			"level": _progression.level, "stats_changed": bool(buff_clear.cleared)}
 
 	var frame: RefCounted = _input_tracker.sample(held_buttons)
 	if phase == Phase.SELECT_GROWTH:

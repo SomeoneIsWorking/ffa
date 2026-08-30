@@ -607,3 +607,11 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 - where: third_party/FFA-Disassembly/src/bank02_player_menus.asm, third_party/FFA-Disassembly/src/bank00.asm, godot/game/item_effects.gd, godot/game/native_player_effects.gd, godot/game/will_charge.gd
 - gap: No live guest-vs-native Crystal-use differential yet. The native HUD presents a numeric Will value instead of the original FFA bar-redraw timing.
 - notes: The production fixed tick accumulates the ordinary Will subpoint before dispatching the edge-triggered item use; setWillBarMax itself changes only the charge byte.
+
+### godot-stat-buff-items — Godot FFA timed stat-buff item family
+- status: re-partial
+- deps: disasm-gate, godot-crystal-item
+- evidence: Claim C120: byte-identical item tables and timer control flow ground IDs $34-$37, four nibble-mapped bonuses, the $63 cap, one-active backup, $258 + 10*Will-charge duration, expiry restoration, and pre-level-up clearing. Configured mutation-sensitive owner/controller/level tests and the 81-check production real-ROM session cover native dispatch, AP refresh, expiry, and transient load reset.
+- where: third_party/FFA-Disassembly/src/bank02_player_menus.asm, third_party/FFA-Disassembly/src/bank00.asm, godot/game/player_stat_buff.gd, godot/game/item_effects.gd, godot/game/native_player_effects.gd, godot/game/level_up_state.gd
+- gap: No live guest-vs-native timed-buff differential yet. Native saves preserve the current stat bytes while rebuilding the unsaved timer as inactive, matching the mapped SRAM denominator but not yet a live save-during-buff observation.
+- notes: A second buff item is consumed by the source useItemOrSpell path before the active-timer effect gate rejects replacement; the native controller preserves that ordering.

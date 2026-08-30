@@ -59,6 +59,21 @@ static func resolve_totals(weapon_ap: int, stat_power: int, stat_stamina: int,
 	return {"ok": true, "total_ap": attack.total_ap,
 		"attack_power": attack.attack_power, "total_dp": defense.total_dp}
 
+## Refresh the session's cached AP/DP projection after its authoritative stats change.
+static func refresh_state(weapon_inputs: Dictionary, stats: Dictionary,
+		equipment_definitions: Dictionary, inventory: RefCounted, main_game_state: int) -> Dictionary:
+	if not weapon_inputs.has("weapon_ap") or not stats.has_all(["power", "stamina"]) or inventory == null:
+		return {"ok": false, "error": "combat-total refresh requires weapon, stat, and inventory state"}
+	var helm: Dictionary = equipment_definitions.get(inventory.equipped_helm_id, {})
+	var armor: Dictionary = equipment_definitions.get(inventory.equipped_armor_id, {})
+	var totals := resolve_totals(int(weapon_inputs.weapon_ap), int(stats.power), int(stats.stamina),
+		int(helm.get("power", 0)), int(armor.get("power", 0)), main_game_state)
+	if not totals.ok:
+		return totals
+	weapon_inputs.merge({"total_ap": totals.total_ap, "attack_power": totals.attack_power}, true)
+	return {"ok": true, "total_ap": totals.total_ap, "attack_power": totals.attack_power,
+		"total_dp": totals.total_dp}
+
 static func _validate_record(rom: PackedByteArray, equipment_id: int) -> String:
 	if equipment_id < 1 or equipment_id > EQUIPMENT_RECORD_COUNT:
 		return "equipment_id must be in the FFA one-based range 1..46"

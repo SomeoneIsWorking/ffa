@@ -327,8 +327,10 @@ func _fixed_tick(injected_held_buttons: int = -1) -> void:
 	if _player_defeated:
 		return
 	var held: int = _physical_input.sample_keyboard() if injected_held_buttons < 0 else injected_held_buttons
+	_player_effects.advance_stat_buff()
 	var level_result: Dictionary = _level_up.handle_input(held, _main_game_state, _player_stats,
-		_player_vitals, _player_mana)
+		_player_vitals, _player_mana, _player_effects.stat_buff,
+		Callable(self, "_refresh_player_combat_totals"))
 	if not level_result.ok:
 		_fail_session("native level-up failed: %s" % level_result.error)
 		return
@@ -361,11 +363,17 @@ func _fixed_tick(injected_held_buttons: int = -1) -> void:
 	if _player_damage_timer > 0:
 		_player_damage_timer -= 1
 	_will_charge.tick(int(_player_stats.will))
+	var buff_tick: Dictionary = _player_effects.expire_stat_buff(
+		_player_stats, Callable(self, "_refresh_player_combat_totals"))
+	if not buff_tick.ok:
+		_fail_session("native stat-buff tick failed: %s" % buff_tick.error)
+		return
 	var dispatch_requested: bool = _player.tick(held, _floor_query, _active_attack != null and _active_attack.active)
 	if (_player.last_input.newly_pressed_buttons & InputFrame.ITEM) != 0:
-		_use_equipped_item()
+		_last_item_use = _player_effects.use_equipped_item(
+			_player_stats, Callable(self, "_refresh_player_combat_totals"))
 	if (_player.last_input.newly_pressed_buttons & InputFrame.SPELL) != 0:
-		_cast_equipped_spell()
+		_last_spell_cast = _player_effects.cast_equipped_spell(_player_stats)
 	_tick_npc_actor()
 	_tick_projectiles()
 	_sync_target_state()
@@ -455,23 +463,12 @@ func _apply_enemy_projectile_damage(hit: Dictionary) -> void:
 		_player_defeated = true
 		player_marker.visible = false
 
-func _use_equipped_item() -> void:
-	_last_item_use = _player_effects.use_equipped_item()
-
-func _cast_equipped_spell() -> void:
-	_last_spell_cast = _player_effects.cast_equipped_spell(_player_stats)
-
 func _refresh_player_combat_totals() -> Dictionary:
-	var helm: Dictionary = _equipment_definitions.get(_inventory.equipped_helm_id, {})
-	var armor: Dictionary = _equipment_definitions.get(_inventory.equipped_armor_id, {})
-	var totals := PlayerCombatInputs.resolve_totals(int(_weapon_inputs.weapon_ap),
-		int(_player_stats.power), int(_player_stats.stamina), int(helm.get("power", 0)),
-		int(armor.get("power", 0)), _main_game_state)
-	if not totals.ok:
-		return totals
-	_weapon_inputs.merge({"total_ap": totals.total_ap, "attack_power": totals.attack_power}, true)
-	_player_defense = int(totals.total_dp)
-	return {"ok": true}
+	var totals := PlayerCombatInputs.refresh_state(_weapon_inputs, _player_stats,
+		_equipment_definitions, _inventory, _main_game_state)
+	if totals.ok:
+		_player_defense = int(totals.total_dp)
+	return totals
 
 func _sync_target_state() -> void:
 	if _npc_roster == null:
@@ -792,6 +789,7 @@ func _apply_native_snapshot(snapshot_data: Dictionary, rebuild_transients: bool)
 		var roster_reset: Dictionary = _npc_roster.reset_transient_state(_random_state)
 		if not roster_reset.ok:
 			return roster_reset
+		_player_effects.reset_stat_buff()
 		_projectile_roster.clear()
 		_npc_actor = _npc_roster.actors[0]
 		_target_state = _npc_roster.records[0].target

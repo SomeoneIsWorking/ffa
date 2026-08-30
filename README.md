@@ -61,15 +61,17 @@ It does not read an AoM archive or generated AoM cache. The current migration sl
 directional movement, a hand-authored forty-room voxel region with connected west/north/east/south
 extensions, volumetric authored landmarks with solid authored occupancy, FFA player/Rabite/Goblin art, source-selected NPC
 behavior rows, sword combat timing, deferred damage, the Rabite's decoded cardinal projectile, and
-initial FFA-shaped item/spell/equipment state plus the adapted C-key Cure-family/status-clearing/Crystal item paths,
+initial FFA-shaped item/spell/equipment state plus the adapted C-key Cure/status/Crystal/timed-stat-buff item paths,
 M-key item/magic/equipment selection menu, adapted V-key Cure/Heal spell paths, and bounded FFA
 flag/reward script effects, pre-game New Game/load selection, and a confirmed two-slot system-menu
 save/load flow. XP rewards now use the supplied ROM's 101-entry threshold table and open a paused,
 confirmed Power/Wisdom/Stamina/Will growth choice that recomputes and fills HP/MP. Reward-class
 enemy deaths apply the decoded XP and gold with FFA's independent random bonuses and preserve the
 following chest roll; converting a successful roll into a room chest remains unported. Crystal item `$32`
-fills the native Will gauge to FFA's `$40` maximum without resetting its accumulation subpoint. Other item effects, full
-actor/projectile behavior, and the rest of the world are still being migrated.
+fills the native Will gauge to FFA's `$40` maximum without resetting its accumulation subpoint. Nectar,
+Stamina, Wisdom, and Will items apply their decoded `+15` stat for FFA's Will-scaled duration, refuse
+overlap through one shared backup, and restore the original four stats on expiry or level-up. Other item
+effects, full actor/projectile behavior, and the rest of the world are still being migrated.
 
 Successful contact/projectile hits also use FFA's evidenced status roll; the native session tracks
 the five known status lifetimes and Poison/Fuji periodic effects. Status presentation and broader

@@ -10,11 +10,14 @@ const Will = preload("res://godot/game/will_charge.gd")
 
 var _checks := 0
 var _failures := 0
+var _refresh_calls := 0
 
 func _init() -> void:
 	var items := {
 		9: {"multi_use": false, "default_amount": 0, "element_mask": 16, "bonus_mask": 0},
 		0x32: {"multi_use": false, "default_amount": 0, "element_mask": 0, "bonus_mask": 0},
+		0x34: {"multi_use": false, "default_amount": 0, "element_mask": 0x0F, "bonus_mask": 0},
+		0x35: {"multi_use": false, "default_amount": 0, "element_mask": 0xF0, "bonus_mask": 0},
 	}
 	var spells := {2: {"mana_cost": 1}}
 	var equipment := {1: {"power": 4}}
@@ -47,6 +50,19 @@ func _init() -> void:
 	_check(item.ok and item.will_filled and will.charge == Will.MAX_CHARGE and will.subpoint == 23 and
 		inventory.equipped_item_id == Inventory.EMPTY_ID,
 		"controller consumes Crystal, fills Will, and preserves its accumulation subpoint")
+	var stats := {"stamina": 2, "power": 2, "wisdom": 2, "will": 2}
+	_check(inventory.give_item(0x34).added and inventory.equip_item(0x34),
+		"fixture equips the decoded Nectar stat item")
+	item = effects.use_equipped_item(stats, Callable(self, "_refresh_fixture"))
+	_check(item.ok and item.buff_applied and item.stats_changed and stats.power == 17 and
+		item.buff_remaining_ticks == 0x4D8 and _refresh_calls == 1,
+		"controller consumes Nectar, applies its Power nibble, and refreshes derived combat state")
+	_check(inventory.give_item(0x35).added and inventory.equip_item(0x35),
+		"fixture equips a second stat item during the active timer")
+	item = effects.use_equipped_item(stats, Callable(self, "_refresh_fixture"))
+	_check(item.ok and not item.buff_applied and item.removed and stats.stamina == 2 and
+		stats.power == 17 and _refresh_calls == 1,
+		"source-ordered second buff use consumes the item without replacing the active transaction")
 	_check(inventory.give_magic(2).added and inventory.equip_magic(2),
 		"fixture equips the decoded Heal spell")
 	var spell: Dictionary = effects.cast_equipped_spell(
@@ -66,6 +82,10 @@ func _init() -> void:
 func _finish() -> void:
 	print("%d check(s) run, %d failed" % [_checks, _failures])
 	quit(1 if _failures != 0 else 0)
+
+func _refresh_fixture() -> Dictionary:
+	_refresh_calls += 1
+	return {"ok": true}
 
 func _check(condition: bool, description: String) -> void:
 	_checks += 1
