@@ -356,6 +356,17 @@ func _run_real_session() -> void:
 		status_session._player_status.flags == (PlayerStatus.DARK | PlayerStatus.STONE |
 			PlayerStatus.MOOGLE | PlayerStatus.FUJI_ASK),
 		"production status-item input clears only the decoded Pure poison bit")
+	status_session._fixed_tick(0)
+	status_session._will_charge.charge = 7
+	status_session._will_charge.subpoint = 23
+	_check(status_session._inventory.give_item(0x32).added and
+		status_session._inventory.equip_item(0x32), "production session equips the decoded Crystal item")
+	status_session._fixed_tick(InputFrame.ITEM)
+	_check(status_session._last_item_use.ok and status_session._last_item_use.item_id == 0x32 and
+		status_session._last_item_use.will_filled and
+		status_session._will_charge.charge == status_session._will_charge.MAX_CHARGE and
+		status_session._will_charge.subpoint == 25,
+		"production Crystal input fills Will to $40 after fixed-tick Will housekeeping")
 	_check(status_session._inventory.give_magic(2).added and status_session._inventory.equip_magic(2),
 		"production session equips the decoded Heal spell")
 	_check(status_session._player_status.apply(PlayerStatus.CLEARABLE_MASK),

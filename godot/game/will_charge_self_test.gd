@@ -28,6 +28,9 @@ func _init() -> void:
 	var invalid := gauge.tick(-1)
 	_check(not invalid.ok and gauge.charge == 4,
 		"invalid Will input is rejected without mutating charge")
+	var filled: Dictionary = gauge.fill()
+	_check(filled.ok and filled.previous == 4 and gauge.charge == WillCharge.MAX_CHARGE and
+		gauge.subpoint == 0x69, "Crystal-style fill sets charge to $40 without changing the subpoint")
 	print("%d check(s) run, %d failed" % [_checks, _failures])
 	quit(1 if _failures != 0 else 0)
 

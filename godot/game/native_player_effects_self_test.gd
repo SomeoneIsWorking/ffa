@@ -12,8 +12,10 @@ var _checks := 0
 var _failures := 0
 
 func _init() -> void:
-	var items := {9: {"multi_use": false, "default_amount": 0,
-		"element_mask": 16, "bonus_mask": 0}}
+	var items := {
+		9: {"multi_use": false, "default_amount": 0, "element_mask": 16, "bonus_mask": 0},
+		0x32: {"multi_use": false, "default_amount": 0, "element_mask": 0, "bonus_mask": 0},
+	}
 	var spells := {2: {"mana_cost": 1}}
 	var equipment := {1: {"power": 4}}
 	var inventory_result := Inventory.create(items, spells, equipment)
@@ -37,12 +39,20 @@ func _init() -> void:
 	_check(item.ok and item.restored == 16 and item.removed and vitals.current_hp == 17 and
 		inventory.equipped_item_id == Inventory.EMPTY_ID,
 		"controller consumes the selected item and applies its shipping HP effect")
+	will.charge = 7
+	will.subpoint = 23
+	_check(inventory.give_item(0x32).added and inventory.equip_item(0x32),
+		"fixture equips the decoded Crystal item")
+	item = effects.use_equipped_item()
+	_check(item.ok and item.will_filled and will.charge == Will.MAX_CHARGE and will.subpoint == 23 and
+		inventory.equipped_item_id == Inventory.EMPTY_ID,
+		"controller consumes Crystal, fills Will, and preserves its accumulation subpoint")
 	_check(inventory.give_magic(2).added and inventory.equip_magic(2),
 		"fixture equips the decoded Heal spell")
 	var spell: Dictionary = effects.cast_equipped_spell(
 		{"stamina": 2, "power": 2, "wisdom": 2, "will": 2})
 	_check(spell.ok and spell.mana_remaining == 5 and spell.status_cleared == Status.POISON and
-		mana.current_mana == 5 and status.flags == 0 and will.charge == 7 and
+		mana.current_mana == 5 and status.flags == 0 and will.charge == Will.MAX_CHARGE and
 		random.state0 == 0 and random.state1 == 0,
 		"controller spends Heal mana, clears status, and preserves Will/RNG")
 	var empty_inventory: RefCounted = Inventory.create(items, spells, equipment).inventory

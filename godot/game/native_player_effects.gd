@@ -49,6 +49,12 @@ func use_equipped_item() -> Dictionary:
 	var status_cleared: Dictionary = _status.clear(int(effect.clear_status_mask))
 	if not status_cleared.ok:
 		return status_cleared
+	var will_filled := false
+	if bool(effect.fill_will):
+		var fill_result: Dictionary = _will.fill()
+		if not fill_result.ok:
+			return fill_result
+		will_filled = true
 	return {
 		"ok": true,
 		"item_id": item_id,
@@ -57,6 +63,7 @@ func use_equipped_item() -> Dictionary:
 		"remaining": consumed.remaining,
 		"removed": consumed.removed,
 		"status_cleared": status_cleared.removed,
+		"will_filled": will_filled,
 	}
 
 func cast_equipped_spell(stats: Dictionary) -> Dictionary:

@@ -37,5 +37,11 @@ func consume() -> int:
 	charge = 0
 	return consumed
 
+## Mirrors setWillBarMax at bank00:$3e97 without changing the separate accumulation subpoint.
+func fill() -> Dictionary:
+	var previous := charge
+	charge = MAX_CHARGE
+	return {"ok": true, "previous": previous, "charge": charge}
+
 static func _is_u8(value: int) -> bool:
 	return value >= 0 and value <= 0xFF
