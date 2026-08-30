@@ -117,10 +117,10 @@ synthesis as an unimplemented step.
 
 Evidence: `scripts/verify.py` runs clang-format, the structure ratchet, Python instrument selftests,
 a Clang/Ninja build, CTest, the application selftest, and clang-tidy. The most recent complete gate
-passed on 2026-08-30 after adding the FFA-grounded native timed stat-buff items: format; the
-307-file structure check with the Godot session ratcheted down from 823 to 821 lines;
+passed on 2026-08-30 after adding the FFA-grounded native Mute/Sleep item and spell family: format; the
+309-file structure check with the Godot session held at its 821-line ratchet;
 every Python instrument selftest; the
-Godot editor load and all 44 configured Godot self-tests, including 81 real-ROM session checks and
+Godot editor load and all 45 configured Godot self-tests, including 88 real-ROM session checks and
 eight production-scene startup checks; the exact 84-byte/scalar new-game and 480-case/36,992-tick
 NPC live oracles with mutations rejected; 49/49 CTest cases; 16/16 application selftests; and all 56
 configured first-party translation units under aggregate clang-tidy.
@@ -144,7 +144,7 @@ DX patch absent started at a hand-authored lower-east support in map `$00` room 
 its elevated neighborhood, and projected the player's source coordinate onto the authored support.
 
 Gap: the native Godot scene is now the default shipping loop, but the C++/SameBoy guest remains the
-development oracle. Native item and spell effects outside the ported Cure/Heal/status/Crystal/stat-buff paths, death-chest
+development oracle. Native item and spell effects outside the ported Cure/Heal/status/Crystal/stat-buff/Mute/Sleep paths, death-chest
 conversion, level-up window/music fidelity, room events, and FFA's evidenced occasional zero/catch-up logic
 ticks remain missing. Issue 89 records why live guest state is not used as a bridge.
 
@@ -263,7 +263,10 @@ consumes Crystal and fills `will_charge.gd` to `$40` without resetting its separ
 nibbles, `$63` cap, `$258 + 10 * Will charge` timer, expiry/level-up restore, and transient load reset
 (claim C120); `player_mana.gd` owns the corresponding bounded MP state. `godot/game/spell_effects.gd` ports Cure spell `$01`'s
 decoded mana cost, random/Wisdom/Will HP formula, and Will consumption, plus Heal spell `$02`'s
-decoded mana cost and clearable-status operation, through the same native owners. `godot/game/player_status.gd`
+decoded mana cost and clearable-status operation, through the same native owners. `npc_status_effects.gd`
+ports Mute/Sleep spells `$03/$04` and items `$13/$14`: independent `offset-$b + 16 * Will` timers,
+immunity-filtered NPC bits, exact selected-action gates, pause/expiry, and transient load reset (claim C121).
+`godot/game/player_status.gd`
 owns the persistent poison/dark/stone/moogle/Fuji bit field, FFA's successful-hit second-roll
 infliction mask, five 480-tick lifetimes, and the periodic Poison/Fuji deltas; status-item masks are
 decoded from the FFA records and applied through that owner. `godot/game/native_menu.gd` owns the adapted M/Z/X item,
@@ -272,7 +275,7 @@ presents that state. Native save schema v3 persists all four player stats but ex
 RNG, Will gauge, main-state byte, NPC records, and projectile records identified by claim C116; the
 transactional controller rejects superseded envelopes. The real-ROM session self-test verifies all
 three table counts, the copied Cure record,
-canonical empty inventories and equipped loadout, event-granted Cure/status-item/Crystal/Nectar/Heal input, and the
+canonical empty inventories and equipped loadout, event-granted Cure/status-item/Crystal/Nectar/Silence/Heal/Sleep input, and the
 status/RNG boundaries after the source bytes are released.
 `godot/game/progression_state.gd` owns level, capped experience, money, and 128 script flags;
 `godot/assets/ffa_progression_decoder.gd` copies 101/101 indexed thresholds and all four growth rows
@@ -377,7 +380,7 @@ The native session now emits and resolves the Rabite's action `$02` projectile r
 the evidenced status mask after successful contact/projectile damage. `player_status.gd` advances
 the five known status lifetimes and returns the evidenced Poison/Fuji deltas; graphics/music
 reactions and room-script status calls remain missing. Item effects outside the Cure-family,
-status-clearing, Crystal, and timed-stat-buff paths, pickup, other spell/item effects,
+status-clearing, Crystal, timed-stat-buff, and Mute/Sleep paths, pickup, other spell/item effects,
 death-chest conversion, live-oracle death-reward and level-up differential coverage, original level-up window/music timing,
 authored trigger content and full room-script interpretation, prop interaction/vertical clearance, room streaming, and complete actor
 behavior remain missing, so this scene is the native product start but not yet the complete game.

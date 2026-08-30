@@ -224,6 +224,10 @@ func _run_real_session() -> void:
 	_check(session._player_effects.stat_buff.apply(
 		session._player_stats, 0x0F, 0, session._will_charge.charge).applied,
 		"load reconstruction fixture starts a transient stat buff")
+	var load_mute: Dictionary = session._player_effects.npc_status_effects.apply(
+		0x40, 0x80, 0x80, session._will_charge.charge, session._npc_roster.target_states())
+	_check(load_mute.ok and load_mute.affected == 6,
+		"load reconstruction fixture starts the global Mute transaction")
 	session._random_state.state0 = 0
 	session._random_state.state1 = 0
 	var previous_actor: RefCounted = session._npc_actor
@@ -238,6 +242,7 @@ func _run_real_session() -> void:
 		session._player_stats.wisdom == int(native_snapshot.player_stats.wisdom) and
 		session._will_charge.charge == 1 and session._will_charge.subpoint == 34 and
 		not session._player_effects.stat_buff.active and
+		session._player_effects.npc_status_effects.mute_remaining_ticks == 0 and
 		session._player.position == Vector3(77.0, 3.0, 44.5),
 		"production session restores durable state, resets Will charge, and retains the live subpoint")
 	_check(projectile_spawn.ok and session._npc_actor != previous_actor and session._npc_actor.active and
@@ -385,6 +390,45 @@ func _run_real_session() -> void:
 		status_session._weapon_inputs.attack_power == 6 and
 		not status_session._player_effects.stat_buff.active,
 		"production fixed-tick expiry restores stats and their derived attack power")
+	status_session._will_charge.charge = 7
+	status_session._will_charge.subpoint = 0
+	_check(status_session._inventory.give_item(0x13).added and
+		status_session._inventory.equip_item(0x13), "production session equips decoded Silence")
+	status_session._fixed_tick(InputFrame.ITEM)
+	_check(status_session._last_item_use.ok and status_session._last_item_use.item_id == 0x13 and
+		status_session._last_item_use.npc_status_affected == 6 and
+		status_session._last_item_use.npc_status_remaining_ticks == 0xF0 and
+		status_session._last_item_use.will_used == 7 and status_session._will_charge.charge == 0 and
+		status_session._npc_roster.target_states().all(func(target: RefCounted) -> bool:
+			return target.is_muted),
+		"production Silence input applies Mute to all vulnerable authored NPCs and drains Will")
+	status_session._fixed_tick(0)
+	status_session._will_charge.charge = 5
+	_check(status_session._inventory.give_magic(4).added and status_session._inventory.equip_magic(4),
+		"production session equips the decoded Sleep spell")
+	status_session._fixed_tick(InputFrame.SPELL)
+	_check(status_session._last_spell_cast.ok and status_session._last_spell_cast.spell_id == 4 and
+		status_session._last_spell_cast.npc_status_affected == 6 and
+		status_session._last_spell_cast.npc_status_remaining_ticks == 0xD0 and
+		status_session._last_spell_cast.will_used == 5 and status_session._will_charge.charge == 0 and
+		status_session._npc_roster.target_states().all(func(target: RefCounted) -> bool:
+			return target.is_sleeping),
+		"production Sleep input spends mana, applies its independent timer, and drains Will")
+	var sleep_ticks: int = status_session._player_effects.npc_status_effects.sleep_remaining_ticks
+	status_session._fixed_tick(InputFrame.MENU)
+	status_session._fixed_tick(0)
+	_check(status_session._menu.open and
+		status_session._player_effects.npc_status_effects.sleep_remaining_ticks == sleep_ticks,
+		"production menu pauses global NPC status timers")
+	status_session._fixed_tick(InputFrame.B)
+	status_session._player_effects.npc_status_effects.mute_remaining_ticks = 1
+	status_session._player_effects.npc_status_effects.sleep_remaining_ticks = 1
+	status_session._fixed_tick(0)
+	_check(status_session._player_effects.npc_status_effects.mute_remaining_ticks == 0 and
+		status_session._player_effects.npc_status_effects.sleep_remaining_ticks == 0 and
+		status_session._npc_roster.target_states().all(func(target: RefCounted) -> bool:
+			return target.is_muted and target.is_sleeping),
+		"normal gameplay expires both global gates while retaining the NPC runtime status bits")
 	_check(status_session._inventory.give_magic(2).added and status_session._inventory.equip_magic(2),
 		"production session equips the decoded Heal spell")
 	_check(status_session._player_status.apply(PlayerStatus.CLEARABLE_MASK),

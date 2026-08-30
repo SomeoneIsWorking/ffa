@@ -7,6 +7,7 @@ const RandomState = preload("res://godot/game/ffa_random.gd")
 const Status = preload("res://godot/game/player_status.gd")
 const Vitals = preload("res://godot/game/player_vitals.gd")
 const Will = preload("res://godot/game/will_charge.gd")
+const TargetState = preload("res://godot/game/target_state.gd")
 
 var _checks := 0
 var _failures := 0
@@ -18,8 +19,9 @@ func _init() -> void:
 		0x32: {"multi_use": false, "default_amount": 0, "element_mask": 0, "bonus_mask": 0},
 		0x34: {"multi_use": false, "default_amount": 0, "element_mask": 0x0F, "bonus_mask": 0},
 		0x35: {"multi_use": false, "default_amount": 0, "element_mask": 0xF0, "bonus_mask": 0},
+		0x13: {"multi_use": false, "default_amount": 0, "element_mask": 0x80, "bonus_mask": 0},
 	}
-	var spells := {2: {"mana_cost": 1}}
+	var spells := {2: {"mana_cost": 1}, 4: {"mana_cost": 1, "element_mask": 0x80}}
 	var equipment := {1: {"power": 4}}
 	var inventory_result := Inventory.create(items, spells, equipment)
 	_check(inventory_result.ok, "player-effect fixture creates native inventory")
@@ -63,14 +65,29 @@ func _init() -> void:
 	_check(item.ok and not item.buff_applied and item.removed and stats.stamina == 2 and
 		stats.power == 17 and _refresh_calls == 1,
 		"source-ordered second buff use consumes the item without replacing the active transaction")
+	var target: RefCounted = _target()
+	_check(inventory.give_item(0x13).added and inventory.equip_item(0x13),
+		"fixture equips the decoded Silence item")
+	item = effects.use_equipped_item(stats, Callable(self, "_refresh_fixture"), [target])
+	_check(item.ok and item.npc_status_affected == 1 and item.npc_status_remaining_ticks == 0x480 and
+		item.will_used == Will.MAX_CHARGE and target.is_muted and will.charge == 0,
+		"controller consumes Silence, applies Mute, and drains the pre-effect Will charge")
 	_check(inventory.give_magic(2).added and inventory.equip_magic(2),
 		"fixture equips the decoded Heal spell")
 	var spell: Dictionary = effects.cast_equipped_spell(
 		{"stamina": 2, "power": 2, "wisdom": 2, "will": 2})
 	_check(spell.ok and spell.mana_remaining == 5 and spell.status_cleared == Status.POISON and
-		mana.current_mana == 5 and status.flags == 0 and will.charge == Will.MAX_CHARGE and
+		mana.current_mana == 5 and status.flags == 0 and will.charge == 0 and
 		random.state0 == 0 and random.state1 == 0,
 		"controller spends Heal mana, clears status, and preserves Will/RNG")
+	will.charge = 5
+	_check(inventory.give_magic(4).added and inventory.equip_magic(4),
+		"fixture equips the decoded Sleep spell")
+	spell = effects.cast_equipped_spell(stats, [target])
+	_check(spell.ok and spell.mana_remaining == 4 and spell.will_used == 5 and
+		spell.npc_status_affected == 1 and spell.npc_status_remaining_ticks == 0xD0 and
+		target.is_sleeping and will.charge == 0,
+		"controller spends Sleep mana, applies the Will-scaled NPC status, and drains Will")
 	var empty_inventory: RefCounted = Inventory.create(items, spells, equipment).inventory
 	var empty_effects: RefCounted = Effects.new(empty_inventory, items, spells, vitals, mana,
 		status, random, will)
@@ -86,6 +103,11 @@ func _finish() -> void:
 func _refresh_fixture() -> Dictionary:
 	_refresh_calls += 1
 	return {"ok": true}
+
+func _target() -> RefCounted:
+	var stats := PackedByteArray()
+	stats.resize(TargetState.NPC_STATS_RECORD_SIZE)
+	return TargetState.from_native_values(0, 7, 10, 1, 1, 0, 0x59FE, 0x6000, stats).state
 
 func _check(condition: bool, description: String) -> void:
 	_checks += 1

@@ -91,6 +91,10 @@ func _test_decode_and_mutation() -> void:
 		"pending pose selector is consumed once like call_03_425b")
 	_check(target.set_action_counter(0x22) and target.action_counter == 0x22,
 		"cadenced actions retain their independent unsigned runtime counter")
+	var status_added: Dictionary = target.add_status_flags(0xC0)
+	_check(status_added.ok and status_added.added == 0 and target.status_flags == 0xC0 and
+		not target.add_status_flags(0x100).ok,
+		"NPC status mutation is bounded and preserves already-set runtime bits")
 	_check(target.set_movement_speed(0x07), "movement speed fixture restores the decoded value")
 	_check(not target.set_current_hp(-1) and target.validation_error != "" and
 		target.current_hp == 0x4321, "invalid HP is rejected without corrupting state")

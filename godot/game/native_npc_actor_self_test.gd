@@ -6,12 +6,14 @@ const RandomState = preload("res://godot/game/ffa_random.gd")
 const Dispatcher = preload("res://godot/game/npc_action_dispatcher.gd")
 const ObjectJump = preload("res://godot/game/npc_object_jump.gd")
 const ObjectJumpHandler = preload("res://godot/game/npc_object_jump_handler.gd")
+const NpcStatus = preload("res://godot/game/npc_status_effects.gd")
 
 var _checks := 0
 var _failures := 0
 
 func _init() -> void:
 	_test_direct_action_actor()
+	_test_status_suppression()
 	_test_object_jump_actor()
 	_test_alternate_action()
 	_test_unported_action_boundary()
@@ -36,6 +38,26 @@ func _test_direct_action_actor() -> void:
 		"native actor selects and begins the direct Rabite step action")
 	_check(is_equal_approx(actor.position.x, 1.0 / 16.0) and actor.action_phase == 1,
 		"direct NPC step advances exactly one shared voxel and preserves its moving result")
+
+func _test_status_suppression() -> void:
+	var target := _target(1, 6, 50)
+	var table := PackedByteArray()
+	for _index in 256:
+		table.append(12)
+	var random := RandomState.new(table, 0, 0)
+	var actor_result := Actor.create(target, Vector3.ZERO, Dispatcher.DIRECTION_EAST,
+		Callable(self, "_floor_query"), random)
+	var status: RefCounted = NpcStatus.new()
+	var applied: Dictionary = status.apply(NpcStatus.STATUS_SLEEP, 0x80, 0x80, 0, [target])
+	_check(actor_result.ok and applied.ok, "sleep-suppression actor fixture initializes")
+	if not actor_result.ok or not applied.ok:
+		return
+	var actor: RefCounted = actor_result.actor
+	var tick_result: Dictionary = actor.tick(Vector2i.ZERO, Vector2i(40, 40), 1, true, status)
+	_check(tick_result.ok and tick_result.phase == "action" and
+		tick_result.status_suppression.sleep and int(tick_result.status_suppression.action) == 0x04 and
+		actor.position == Vector3.ZERO and actor.current_action == -1 and actor.current_behavior == 0,
+		"active Sleep replaces selected action $04 with FFA's completing action-zero path")
 
 func _test_object_jump_actor() -> void:
 	var target := _target(1, 6, 50)

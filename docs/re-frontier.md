@@ -615,3 +615,11 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 - where: third_party/FFA-Disassembly/src/bank02_player_menus.asm, third_party/FFA-Disassembly/src/bank00.asm, godot/game/player_stat_buff.gd, godot/game/item_effects.gd, godot/game/native_player_effects.gd, godot/game/level_up_state.gd
 - gap: No live guest-vs-native timed-buff differential yet. Native saves preserve the current stat bytes while rebuilding the unsaved timer as inactive, matching the mapped SRAM denominator but not yet a live save-during-buff observation.
 - notes: A second buff item is consumed by the source useItemOrSpell path before the active-timer effect gate rejects replacement; the native controller preserves that ordering.
+
+### godot-npc-status-effects — Godot FFA Mute/Sleep item and spell family
+- status: re-partial
+- deps: disasm-gate, godot-stat-buff-items
+- evidence: Claim C121: byte-identical item lists, timer setup, immunity scan, and behavior gate ground spell IDs $03/$04, item IDs $13/$14, independent offset-$b + 16*Will timers, per-target bits, and exact action suppression. Focused owner/controller/actor checks and the 88-check production real-ROM session cover six authored targets, pause/expiry, and successful-load reset.
+- where: third_party/FFA-Disassembly/src/bank02_player_menus.asm, third_party/FFA-Disassembly/src/bank00.asm, third_party/FFA-Disassembly/src/bank03_npc.asm, godot/game/npc_status_effects.gd, godot/game/native_player_effects.gd, godot/game/native_npc_actor.gd
+- gap: No live guest-vs-native Mute/Sleep differential yet. Native presentation does not show an enemy status indicator, and stored bits are rebuilt with room-local NPC state on load rather than observed in a live save-during-status trace.
+- notes: Timer expiry disables the global behavior gate without clearing each runtime status byte; recasting replaces only the selected family's timer and marks the currently vulnerable slots.

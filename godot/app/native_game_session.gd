@@ -362,7 +362,7 @@ func _fixed_tick(injected_held_buttons: int = -1) -> void:
 		return
 	if _player_damage_timer > 0:
 		_player_damage_timer -= 1
-	_will_charge.tick(int(_player_stats.will))
+	_player_effects.advance_normal_timers(int(_player_stats.will))
 	var buff_tick: Dictionary = _player_effects.expire_stat_buff(
 		_player_stats, Callable(self, "_refresh_player_combat_totals"))
 	if not buff_tick.ok:
@@ -371,9 +371,9 @@ func _fixed_tick(injected_held_buttons: int = -1) -> void:
 	var dispatch_requested: bool = _player.tick(held, _floor_query, _active_attack != null and _active_attack.active)
 	if (_player.last_input.newly_pressed_buttons & InputFrame.ITEM) != 0:
 		_last_item_use = _player_effects.use_equipped_item(
-			_player_stats, Callable(self, "_refresh_player_combat_totals"))
+			_player_stats, Callable(self, "_refresh_player_combat_totals"), _npc_roster.target_states())
 	if (_player.last_input.newly_pressed_buttons & InputFrame.SPELL) != 0:
-		_last_spell_cast = _player_effects.cast_equipped_spell(_player_stats)
+		_last_spell_cast = _player_effects.cast_equipped_spell(_player_stats, _npc_roster.target_states())
 	_tick_npc_actor()
 	_tick_projectiles()
 	_sync_target_state()
@@ -395,7 +395,7 @@ func _tick_npc_actor() -> void:
 		_fail_session("native player source coordinate conversion failed")
 		return
 	var result: Dictionary = _npc_roster.tick(Callable(world, "source_pixel_position"), player_source,
-		_player_vitals.current_hp)
+		_player_vitals.current_hp, _player_effects.npc_status_effects)
 	if not result.ok:
 		_fail_session("native NPC roster failed: %s" % result.error)
 		return
@@ -789,7 +789,7 @@ func _apply_native_snapshot(snapshot_data: Dictionary, rebuild_transients: bool)
 		var roster_reset: Dictionary = _npc_roster.reset_transient_state(_random_state)
 		if not roster_reset.ok:
 			return roster_reset
-		_player_effects.reset_stat_buff()
+		_player_effects.reset_transient_effects()
 		_projectile_roster.clear()
 		_npc_actor = _npc_roster.actors[0]
 		_target_state = _npc_roster.records[0].target

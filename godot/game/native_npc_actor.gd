@@ -95,7 +95,7 @@ static func create(target: RefCounted, start_position: Vector3, start_direction:
 ## authoritative room-local source coordinates; this actor applies its private modulo-256 toggle so
 ## presentation crossing an authored room boundary cannot corrupt the runtime bytes.
 func tick(npc_source: Vector2i, player_source: Vector2i, player_hp: int,
-		selector_path_ready: bool = true) -> Dictionary:
+		selector_path_ready: bool = true, status_effects: RefCounted = null) -> Dictionary:
 	if not active:
 		return {"ok": true, "phase": "inactive"}
 	if npc_source.x < 0 or npc_source.x > 0xFF or npc_source.y < 0 or npc_source.y > 0xFF:
@@ -151,8 +151,18 @@ func tick(npc_source: Vector2i, player_source: Vector2i, player_hp: int,
 	if behavior_result.phase != "behavior_candidate":
 		last_result["phase"] = behavior_result.phase
 		return last_result
+	var selected_action := int(behavior_result.candidate_action)
+	if status_effects != null:
+		if not status_effects.has_method("resolve_action"):
+			return _failure("native NPC actor received an invalid status-effect owner")
+		var status_gate: Dictionary = status_effects.resolve_action(target_state, selected_action)
+		if not status_gate.ok:
+			return _failure("native NPC status gate failed: %s" % status_gate.error)
+		if bool(status_gate.suppressed):
+			last_result["status_suppression"] = status_gate
+			selected_action = 0
 	current_behavior = int(behavior_result.behavior_index)
-	current_action = int(behavior_result.candidate_action)
+	current_action = selected_action
 	action_phase = 0
 	return _dispatch_current_action()
 

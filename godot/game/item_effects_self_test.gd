@@ -10,7 +10,8 @@ func _init() -> void:
 		9: {"element_mask": 0x10, "bonus_mask": 0},
 		11: {"element_mask": 0, "bonus_mask": 8},
 		14: {"element_mask": 0x0F, "bonus_mask": 0},
-		20: {"element_mask": 0, "bonus_mask": 0},
+		0x15: {"element_mask": 0, "bonus_mask": 0},
+		0x13: {"element_mask": 0x80, "bonus_mask": 0},
 		0x32: {"element_mask": 0, "bonus_mask": 0},
 		0x34: {"element_mask": 0x0F, "bonus_mask": 0},
 	}
@@ -30,7 +31,11 @@ func _init() -> void:
 	var buff: Dictionary = Effects.resolve_consumable(0x34, definitions)
 	_check(buff.ok and buff.stat_buff and buff.buff_element_mask == 0x0F and
 		buff.buff_bonus_mask == 0, "Nectar preserves both decoded buff bytes")
-	var unsupported: Dictionary = Effects.resolve_consumable(20, definitions)
+	var silence: Dictionary = Effects.resolve_consumable(0x13, definitions)
+	_check(silence.ok and silence.npc_status_mask == 0x40 and
+		silence.npc_status_element == 0x80 and silence.npc_status_duration_base == 0x80 and
+		silence.consume_will, "Silence preserves the decoded Mute element and duration base")
+	var unsupported: Dictionary = Effects.resolve_consumable(0x15, definitions)
 	_check(not unsupported.ok and "no ported" in unsupported.error,
 		"unported item effects fail explicitly rather than consuming silently")
 	var missing: Dictionary = Effects.resolve_consumable(9, {})

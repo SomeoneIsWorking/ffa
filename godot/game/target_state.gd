@@ -309,6 +309,16 @@ func set_action_counter(value: int) -> bool:
 	_action_counter = value
 	return true
 
+func add_status_flags(mask: int) -> Dictionary:
+	if not _can_mutate():
+		return _failure(_validation_error)
+	if not _is_u8(mask):
+		return _failure("NPC status mask must be an unsigned byte")
+	var previous := _status_flags
+	_status_flags |= mask
+	return {"ok": true, "previous": previous, "added": _status_flags & ~previous,
+		"status_flags": _status_flags}
+
 ## Advance the delay byte used by npcRunBehavior at bank03:$404a. At one, the ROM decrements to
 ## zero, reloads the movement speed, and only then processes marked deferred damage. The separate
 ## +8 damage timer is knockback state and is not consumed by this behavior cadence.

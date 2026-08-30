@@ -5,6 +5,7 @@ const Inventory = preload("res://godot/game/inventory.gd")
 const ItemEffects = preload("res://godot/game/item_effects.gd")
 const StatBuff = preload("res://godot/game/player_stat_buff.gd")
 const SpellEffects = preload("res://godot/game/spell_effects.gd")
+const NpcStatusEffects = preload("res://godot/game/npc_status_effects.gd")
 
 ## Applies the native player's equipped item and spell effects through their state owners.
 ## Resolution formulas remain in ItemEffects/SpellEffects; this controller owns the ordered
@@ -19,6 +20,7 @@ var _status: RefCounted
 var _random: RefCounted
 var _will: RefCounted
 var stat_buff: RefCounted = StatBuff.new()
+var npc_status_effects: RefCounted = NpcStatusEffects.new()
 
 func _init(inventory: RefCounted, item_definitions: Dictionary, spell_definitions: Dictionary,
 		vitals: RefCounted, mana: RefCounted, status: RefCounted, random: RefCounted,
@@ -32,7 +34,8 @@ func _init(inventory: RefCounted, item_definitions: Dictionary, spell_definition
 	_random = random
 	_will = will
 
-func use_equipped_item(stats: Dictionary = {}, refresh_totals: Callable = Callable()) -> Dictionary:
+func use_equipped_item(stats: Dictionary = {}, refresh_totals: Callable = Callable(),
+		npc_targets: Array = []) -> Dictionary:
 	if _inventory == null or _inventory.equipped_item_id == Inventory.EMPTY_ID:
 		return _failure("no item equipped")
 	var item_id: int = _inventory.equipped_item_id & 0x7F
@@ -67,6 +70,15 @@ func use_equipped_item(stats: Dictionary = {}, refresh_totals: Callable = Callab
 			var refreshed := _refresh_totals(refresh_totals)
 			if not refreshed.ok:
 				return refreshed
+	var npc_status_result := {"ok": true, "affected": 0, "remaining_ticks": 0}
+	var status_will_used := 0
+	if int(effect.npc_status_mask) != 0:
+		npc_status_result = npc_status_effects.apply(int(effect.npc_status_mask),
+			int(effect.npc_status_element), int(effect.npc_status_duration_base),
+			int(_will.charge), npc_targets)
+		if not npc_status_result.ok:
+			return npc_status_result
+		status_will_used = _will.consume() if bool(effect.consume_will) else 0
 	return {
 		"ok": true,
 		"item_id": item_id,
@@ -79,6 +91,9 @@ func use_equipped_item(stats: Dictionary = {}, refresh_totals: Callable = Callab
 		"stats_changed": bool(buff_result.applied),
 		"buff_applied": bool(buff_result.applied),
 		"buff_remaining_ticks": int(buff_result.remaining_ticks),
+		"npc_status_affected": int(npc_status_result.affected),
+		"npc_status_remaining_ticks": int(npc_status_result.remaining_ticks),
+		"will_used": status_will_used,
 	}
 
 func advance_stat_buff() -> Dictionary:
@@ -92,17 +107,26 @@ func expire_stat_buff(stats: Dictionary, refresh_totals: Callable) -> Dictionary
 			return refreshed
 	return result
 
-func reset_stat_buff() -> void:
-	stat_buff.reset()
+func advance_normal_timers(stat_will: int) -> Dictionary:
+	var will_tick: Dictionary = _will.tick(stat_will)
+	if not will_tick.ok:
+		return will_tick
+	var npc_tick: Dictionary = npc_status_effects.advance()
+	return {"ok": true, "will": will_tick, "npc_status": npc_tick}
 
-func cast_equipped_spell(stats: Dictionary) -> Dictionary:
+func reset_transient_effects() -> void:
+	stat_buff.reset()
+	npc_status_effects.reset()
+
+func cast_equipped_spell(stats: Dictionary, npc_targets: Array = []) -> Dictionary:
 	if _inventory == null or _inventory.equipped_magic_id == Inventory.EMPTY_ID:
 		return _failure("no spell equipped")
 	var spell_id: int = _inventory.equipped_magic_id & 0x7F
 	var definition: Dictionary = _spell_definitions.get(spell_id, {})
 	if definition.is_empty():
 		return _failure("spell ID %d is not decoded" % spell_id)
-	if spell_id != SpellEffects.CURE_SPELL_ID and spell_id != SpellEffects.HEAL_SPELL_ID:
+	if spell_id not in [SpellEffects.CURE_SPELL_ID, SpellEffects.HEAL_SPELL_ID,
+			SpellEffects.MUTE_SPELL_ID, SpellEffects.SLEEP_SPELL_ID]:
 		return _failure("spell ID %d has no ported native effect" % spell_id)
 	var cost: int = int(definition.get("mana_cost", 0))
 	if not _mana.can_spend(cost):
@@ -119,6 +143,13 @@ func cast_equipped_spell(stats: Dictionary) -> Dictionary:
 		return effect
 	if not _mana.spend(cost):
 		return _failure("mana changed before spell cast")
+	var npc_status_result := {"ok": true, "affected": 0, "remaining_ticks": 0}
+	if int(effect.npc_status_mask) != 0:
+		npc_status_result = npc_status_effects.apply(int(effect.npc_status_mask),
+			int(effect.npc_status_element), int(effect.npc_status_duration_base),
+			int(_will.charge), npc_targets)
+		if not npc_status_result.ok:
+			return npc_status_result
 	var charge_used: int = _will.consume() if bool(effect.consume_will) else 0
 	var restored: Dictionary = _vitals.restore_health(int(effect.restore_hp))
 	if not restored.ok:
@@ -135,6 +166,8 @@ func cast_equipped_spell(stats: Dictionary) -> Dictionary:
 		"restored": restored.restored,
 		"random_byte": random_byte if spell_id == SpellEffects.CURE_SPELL_ID else -1,
 		"status_cleared": status_cleared.removed,
+		"npc_status_affected": int(npc_status_result.affected),
+		"npc_status_remaining_ticks": int(npc_status_result.remaining_ticks),
 	}
 
 static func _failure(message: String) -> Dictionary:

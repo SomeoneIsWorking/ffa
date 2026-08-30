@@ -85,6 +85,9 @@ subpoint continues through ordinary fixed-tick housekeeping and is not reset by 
 `godot/game/player_stat_buff.gd` owns the single active `$34-$37` item transaction: four-stat backup,
 decoded nibble application, Will-scaled timer, expiry/level-up restoration, and load-time transient reset
 (claim C120). Derived AP/DP refresh stays in `ffa_player_combat_inputs.gd`.
+`godot/game/npc_status_effects.gd` owns Mute/Sleep's independent global timers, immunity-filtered
+runtime-bit writes, and exact selected-action gates; the roster supplies the bounded target collection
+and each actor applies the gate after behavior selection (claim C121).
 `godot/assets/ffa_progression_decoder.gd` copies the 101 indexed XP thresholds and four growth rows;
 `godot/game/progression_state.gd` owns level/experience/money/script-flag state, while
 `godot/game/level_up_state.gd` owns the normal-state threshold gate, pre-choice level increment,

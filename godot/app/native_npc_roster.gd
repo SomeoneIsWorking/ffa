@@ -234,7 +234,8 @@ static func _create_runtime_slot(slot: int, entry: Dictionary, actor_id: int,
 			"active": true,
 		}}
 
-func tick(source_position_query: Callable, player_source: Vector2i, player_hp: int) -> Dictionary:
+func tick(source_position_query: Callable, player_source: Vector2i, player_hp: int,
+		status_effects: RefCounted = null) -> Dictionary:
 	if not source_position_query.is_valid():
 		return _failure("native NPC roster requires the source-position query")
 	var results: Array[Dictionary] = []
@@ -246,7 +247,8 @@ func tick(source_position_query: Callable, player_source: Vector2i, player_hp: i
 			return _failure("native actor $%02x source coordinate conversion failed" %
 				int(targets[index].object_id))
 		var selector_path_ready: bool = _floor_query.call(actor.position, actor.position) != null
-		var result: Dictionary = actor.tick(npc_source, player_source, player_hp, selector_path_ready)
+		var result: Dictionary = actor.tick(npc_source, player_source, player_hp, selector_path_ready,
+			status_effects)
 		if not result.ok:
 			return _failure("native actor $%02x failed: %s" % [int(targets[index].object_id), result.error])
 		if result.get("phase", "") == "dead":
@@ -276,6 +278,12 @@ func tick(source_position_query: Callable, player_source: Vector2i, player_hp: i
 				"owner_object_id": int(targets[index].object_id),
 				"projectile_type": int(result.action.projectile_type)})
 	return {"ok": true, "results": results, "spawn_requests": spawn_requests}
+
+func target_states() -> Array[RefCounted]:
+	var states: Array[RefCounted] = []
+	for record in records:
+		states.append(record.target)
+	return states
 
 func _death_record(index: int) -> Dictionary:
 	var record: Dictionary = records[index]
