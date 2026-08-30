@@ -14,13 +14,15 @@ func _init() -> void:
 		1: {"inventory_id": 1},
 		2: {"inventory_id": 2},
 	}, {
-		1: {"inventory_id": 1, "power": 6},
+		1: {"inventory_id": 1, "power": 6, "category_flags": Inventory.CATEGORY_WEAPON},
+		17: {"inventory_id": 17, "power": 2, "category_flags": Inventory.CATEGORY_ARMOR},
 	})
 	_check(inventory_result.ok, "menu fixture creates native inventory")
 	if inventory_result.ok:
 		var inventory: RefCounted = inventory_result.inventory
 		_check(inventory.give_item(9).added and inventory.give_magic(1).added and
-			inventory.give_magic(2).added and inventory.give_equipment(1).added,
+			inventory.give_magic(2).added and inventory.give_equipment(1).added and
+			inventory.give_equipment(17).added,
 			"menu fixture populates all three pages")
 		var menu: RefCounted = Menu.new(inventory)
 		_check(menu.handle_input(InputFrame.MENU).blocks_gameplay and menu.open,
@@ -39,6 +41,11 @@ func _init() -> void:
 		_check(menu.page == Menu.Page.EQUIPMENT and menu.handle_input(0).blocks_gameplay and
 			menu.handle_input(InputFrame.A).selected and
 			inventory.equipped_weapon_id == 1, "equipment page selects owned equipment")
+		menu.handle_input(0)
+		menu.handle_input(InputFrame.DOWN)
+		menu.handle_input(0)
+		_check(menu.handle_input(InputFrame.A).selected and inventory.equipped_armor_id == 17,
+			"equipment page routes armor through its decoded category")
 		menu.handle_input(0)
 		menu.handle_input(InputFrame.RIGHT)
 		_check(menu.page == Menu.Page.SYSTEM and menu.current_entries().size() == 4,

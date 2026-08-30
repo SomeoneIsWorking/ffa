@@ -32,6 +32,8 @@ func _run_real_session() -> void:
 	_check(session._player_mana != null and session._player_mana.current_mana == 6 and
 		session._player_mana.max_mana == 6, "session installs explicit native player mana")
 	_check(session._player_defense == 6, "session derives canonical player DP from Stamina, helm, and armor")
+	_check(session._player_elemental_resistances == 0,
+		"session derives the Bronze armor's empty elemental-resistance mask")
 	_check(session._weapon_inputs.ok and session._weapon_inputs.attack_power == 6,
 		"session resolves the configured Broad Sword AP during initialization")
 	_check(session._inventory != null and session._item_definitions.size() == 57 and
@@ -43,6 +45,27 @@ func _run_real_session() -> void:
 		session._inventory.equipped_armor_id == 17 and session._inventory.equipped_shield_id == 28 and
 		session._inventory.equipped_magic_id == 0 and session._inventory.equipped_item_id == 0,
 		"session starts with FFA's empty carried inventories and canonical equipped loadout")
+	_check(session._inventory.give_equipment(19).added,
+		"production equipment fixture adds the decoded Silver armor")
+	session._menu.page = session._menu.Page.EQUIPMENT
+	var armor_selection: Dictionary = session._menu._select_current(session._menu.current_entries())
+	_check(armor_selection.selected and session._inventory.equipped_armor_id == 19 and
+		session._player_defense == 14 and session._player_elemental_resistances == 0x70,
+		"production equipment selection refreshes DP and FFA's armor-only resistance mask")
+	var resistance_rng := Vector2i(session._random_state.state0, session._random_state.state1)
+	session._apply_enemy_projectile_damage({"power": 12, "element": 0x10, "status_effect": 0})
+	_check(session._last_projectile_damage.element_resisted and
+		session._last_projectile_damage.effective_power == 9,
+		"production projectile damage consumes the refreshed Silver armor resistance")
+	session._player_vitals.set_current_hp(session._player_vitals.max_hp)
+	session._player_damage_timer = 0
+	session._random_state.state0 = resistance_rng.x
+	session._random_state.state1 = resistance_rng.y
+	_check(session._inventory.install_equipped_loadout({"weapon_id": 1, "helm_id": 39,
+		"armor_id": 17, "shield_id": 28}).ok and session._refresh_player_combat_totals().ok and
+		session._player_defense == 6 and session._player_elemental_resistances == 0,
+		"production combat projection returns to the canonical loadout without stale cache state")
+	session._menu.page = session._menu.Page.ITEMS
 	_check(session._player_stats == {"stamina": 2, "power": 2, "wisdom": 2, "will": 2} and
 		session._progression.level == 1 and session._progression.experience == 0 and
 		session._progression.money == 50,
@@ -214,8 +237,8 @@ func _run_real_session() -> void:
 	var encoded_snapshot: Dictionary = SaveStore.encode(native_snapshot)
 	var decoded_snapshot: Dictionary = SaveStore.decode(encoded_snapshot.bytes)
 	_check(not native_snapshot.has("random") and not native_snapshot.has("will") and
-		not native_snapshot.has("main_game_state"),
-		"native save schema excludes FFA's transient RNG, Will gauge, and main-state fields")
+		not native_snapshot.has("main_game_state") and not native_snapshot.has("player_defense"),
+		"native save schema excludes transient fields and derived combat projections")
 	session._player_vitals.set_current_hp(1)
 	session._progression.set_money(7)
 	session._player_stats.wisdom = 9

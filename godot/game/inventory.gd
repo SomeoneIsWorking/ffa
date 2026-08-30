@@ -14,6 +14,11 @@ const MAGIC_CAPACITY: int = 8
 const EQUIPMENT_CAPACITY: int = 12
 const EMPTY_ID: int = 0
 const MULTI_USE_MASK: int = 0x80
+const CATEGORY_WEAPON: int = 0x01
+const CATEGORY_ARMOR: int = 0x02
+const CATEGORY_HELM: int = 0x04
+const CATEGORY_SHIELD: int = 0x08
+const EQUIPMENT_CATEGORY_MASK: int = 0x0F
 
 var item_slots: Array[int] = []
 var item_amounts: Array[int] = []
@@ -42,10 +47,10 @@ static func create(item_definitions: Dictionary, spell_definitions: Dictionary,
 
 func install_equipped_loadout(loadout: Dictionary) -> Dictionary:
 	var slots := {
-		"weapon_id": ["equipped_weapon_id", 0x01],
-		"helm_id": ["equipped_helm_id", 0x04],
-		"armor_id": ["equipped_armor_id", 0x02],
-		"shield_id": ["equipped_shield_id", 0x08],
+		"weapon_id": ["equipped_weapon_id", CATEGORY_WEAPON],
+		"helm_id": ["equipped_helm_id", CATEGORY_HELM],
+		"armor_id": ["equipped_armor_id", CATEGORY_ARMOR],
+		"shield_id": ["equipped_shield_id", CATEGORY_SHIELD],
 	}
 	if not loadout.has_all(slots.keys()):
 		return _failure("equipped loadout is missing a required slot")
@@ -122,10 +127,21 @@ func contains_equipment(equipment_id: int) -> bool:
 	return _contains_id(equipment_slots, equipment_id)
 
 func equip_weapon(equipment_id: int) -> bool:
-	if not contains_equipment(equipment_id):
+	return _equip_category(equipment_id, CATEGORY_WEAPON, "equipped_weapon_id")
+
+func equip_equipment(equipment_id: int) -> bool:
+	if not contains_equipment(equipment_id) or not _equipment_definitions.has(equipment_id):
 		return false
-	equipped_weapon_id = equipment_id
-	return true
+	match int(_equipment_definitions[equipment_id].get("category_flags", 0)) & EQUIPMENT_CATEGORY_MASK:
+		CATEGORY_WEAPON:
+			return _equip_category(equipment_id, CATEGORY_WEAPON, "equipped_weapon_id")
+		CATEGORY_ARMOR:
+			return _equip_category(equipment_id, CATEGORY_ARMOR, "equipped_armor_id")
+		CATEGORY_HELM:
+			return _equip_category(equipment_id, CATEGORY_HELM, "equipped_helm_id")
+		CATEGORY_SHIELD:
+			return _equip_category(equipment_id, CATEGORY_SHIELD, "equipped_shield_id")
+	return false
 
 func equip_magic(spell_id: int) -> bool:
 	if not contains_magic(spell_id):
@@ -201,6 +217,14 @@ func restore(snapshot_data: Dictionary) -> Dictionary:
 				(_spell_definitions.has(value) if key == "equipped_magic_id" else _equipment_definitions.has(value))
 			if not valid:
 				return _failure("inventory snapshot contains an unknown equipped ID")
+	var equipped_categories := {"equipped_weapon_id": CATEGORY_WEAPON,
+		"equipped_armor_id": CATEGORY_ARMOR, "equipped_helm_id": CATEGORY_HELM,
+		"equipped_shield_id": CATEGORY_SHIELD}
+	for key in equipped_categories:
+		var equipment_id := int(snapshot_data[key])
+		if equipment_id != EMPTY_ID and (int(_equipment_definitions[equipment_id].get(
+				"category_flags", 0)) & EQUIPMENT_CATEGORY_MASK) != int(equipped_categories[key]):
+			return _failure("inventory snapshot has the wrong equipment category for '%s'" % key)
 	item_slots.assign(incoming_items.map(func(value): return int(value)))
 	item_amounts.assign(incoming_amounts.map(func(value): return int(value)))
 	magic_slots.assign(incoming_magic.map(func(value): return int(value)))
@@ -237,6 +261,14 @@ func consume_equipped_item() -> Dictionary:
 	item_amounts[slot] = 0
 	equipped_item_id = EMPTY_ID
 	return {"ok": true, "item_id": item_id, "consumed": true, "remaining": 0, "removed": true}
+
+func _equip_category(equipment_id: int, category: int, property_name: String) -> bool:
+	if not contains_equipment(equipment_id) or not _equipment_definitions.has(equipment_id) or \
+			(int(_equipment_definitions[equipment_id].get("category_flags", 0)) &
+			EQUIPMENT_CATEGORY_MASK) != category:
+		return false
+	set(property_name, equipment_id)
+	return true
 
 func _initialize(item_definitions: Dictionary, spell_definitions: Dictionary,
 		equipment_definitions: Dictionary) -> bool:

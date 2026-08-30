@@ -1,0 +1,25 @@
+---
+id: 120
+title: Native equipment selection left combat projections stale
+status: resolved
+symptom: Selecting owned equipment in the native menu always treats it as a weapon, while AP, DP, attack elements, and player elemental resistance remain cached from startup.
+tags: godot,equipment,menu,combat,resistance,S010,S016
+created: 2026-08-30
+updated: 2026-08-30
+---
+
+## Root cause
+
+FfaNativeMenu delegates every equipment entry to equip_weapon, FfaInventory does not validate the selected equipment category, and FfaPlayerCombatInputs.refresh_state reuses the startup weapon record instead of deriving all combat projections from the authoritative equipped IDs and decoded definitions. The session also hardcodes elemental resistance to zero.
+
+## Evidence target
+
+Route equipment selection by its decoded category, derive weapon AP/elements/bonuses, helm/armor DP, and FFA armor-only elemental resistance from one combat projection owner, refresh that projection after selection and load/stat changes, and verify projectile resistance changes through the production session.
+
+### Resolution (2026-08-30)
+FfaInventory now routes equipped records by decoded category and rejects category-corrupt snapshots.
+FfaPlayerCombatInputs derives AP, DP, attack masks, and the source armor-only resistance mask from
+authoritative equipped IDs; the menu invokes that projection after selection,
+initialization/load/stat paths share it, and schema v4 no longer persists derived player defense.
+Focused tests and 93 production-session checks pass, including Silver armor reducing projectile
+power 12 to 9 through the shipping damage path.

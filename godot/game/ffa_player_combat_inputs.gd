@@ -1,40 +1,9 @@
 class_name FfaPlayerCombatInputs
 extends RefCounted
 
-## Decode the weapon-side inputs consumed by FFA's NPC damage path.
-##
-## The equipment table is read from the supplied ROM during setup and the returned dictionary is
-## ordinary native state. The caller still owns the current player stat/equipment values; this
-## owner does not guess a starting loadout or retain the ROM.
-const EQUIPMENT_TABLE_OFFSET: int = 0xA1EA
-const EQUIPMENT_RECORD_SIZE: int = 0x10
-const EQUIPMENT_RECORD_COUNT: int = 46
-const WEAPON_ELEMENTS_OFFSET: int = 0x0B
-const WEAPON_BONUS_ELEMENTS_OFFSET: int = 0x0C
-const WEAPON_AP_OFFSET: int = 0x0D
-
-## `equipment_id` is FFA's one-based equipped-item value. `stat_power` is the current WRAM stat;
-## `main_game_state` selects the evidenced 3/4 special-state adjustment.
-static func decode_weapon(rom: PackedByteArray, equipment_id: int, stat_power: int,
-		main_game_state: int = 0) -> Dictionary:
-	var validation_error := _validate_record(rom, equipment_id)
-	if not validation_error.is_empty():
-		return {"ok": false, "error": validation_error}
-	var record_offset := EQUIPMENT_TABLE_OFFSET + (equipment_id - 1) * EQUIPMENT_RECORD_SIZE
-	var weapon_ap: int = int(rom[record_offset + WEAPON_AP_OFFSET])
-	var attack := resolve_attack(weapon_ap, stat_power, main_game_state)
-	if not attack.ok:
-		return attack
-	return {
-		"ok": true,
-		"equipment_id": equipment_id,
-		"weapon_ap": weapon_ap,
-		"total_ap": attack.total_ap,
-		"attack_power": attack.attack_power,
-		"attack_elements": int(rom[record_offset + WEAPON_ELEMENTS_OFFSET]),
-		"weapon_bonus_elements": int(rom[record_offset + WEAPON_BONUS_ELEMENTS_OFFSET]),
-		"main_game_state": main_game_state,
-	}
+## Derive the combat inputs consumed by the native player/NPC damage paths from the copied
+## equipment definitions and authoritative equipped IDs. ROM table decoding belongs only to
+## FfaItemDecoder; this owner contains no second parser.
 
 static func resolve_attack(weapon_ap: int, stat_power: int, main_game_state: int = 0) -> Dictionary:
 	if not _is_u8(weapon_ap) or not _is_u8(stat_power) or not _is_u8(main_game_state):
@@ -59,28 +28,27 @@ static func resolve_totals(weapon_ap: int, stat_power: int, stat_stamina: int,
 	return {"ok": true, "total_ap": attack.total_ap,
 		"attack_power": attack.attack_power, "total_dp": defense.total_dp}
 
-## Refresh the session's cached AP/DP projection after its authoritative stats change.
-static func refresh_state(weapon_inputs: Dictionary, stats: Dictionary,
+## Derive every cached combat projection from authoritative equipped IDs and current stats.
+## FFA's getEquippedElementalResistances mistakenly reads armor twice, so helmets do not
+## contribute even when their offset-$c field is nonzero.
+static func refresh_state(stats: Dictionary,
 		equipment_definitions: Dictionary, inventory: RefCounted, main_game_state: int) -> Dictionary:
-	if not weapon_inputs.has("weapon_ap") or not stats.has_all(["power", "stamina"]) or inventory == null:
-		return {"ok": false, "error": "combat-total refresh requires weapon, stat, and inventory state"}
+	if not stats.has_all(["power", "stamina"]) or inventory == null:
+		return {"ok": false, "error": "combat refresh requires stat and inventory state"}
+	var weapon: Dictionary = equipment_definitions.get(inventory.equipped_weapon_id, {})
 	var helm: Dictionary = equipment_definitions.get(inventory.equipped_helm_id, {})
 	var armor: Dictionary = equipment_definitions.get(inventory.equipped_armor_id, {})
-	var totals := resolve_totals(int(weapon_inputs.weapon_ap), int(stats.power), int(stats.stamina),
+	if weapon.is_empty() or helm.is_empty() or armor.is_empty():
+		return {"ok": false, "error": "combat refresh requires equipped weapon, helm, and armor definitions"}
+	var totals := resolve_totals(int(weapon.get("power", 0)), int(stats.power), int(stats.stamina),
 		int(helm.get("power", 0)), int(armor.get("power", 0)), main_game_state)
 	if not totals.ok:
 		return totals
-	weapon_inputs.merge({"total_ap": totals.total_ap, "attack_power": totals.attack_power}, true)
-	return {"ok": true, "total_ap": totals.total_ap, "attack_power": totals.attack_power,
-		"total_dp": totals.total_dp}
-
-static func _validate_record(rom: PackedByteArray, equipment_id: int) -> String:
-	if equipment_id < 1 or equipment_id > EQUIPMENT_RECORD_COUNT:
-		return "equipment_id must be in the FFA one-based range 1..46"
-	var record_end := EQUIPMENT_TABLE_OFFSET + equipment_id * EQUIPMENT_RECORD_SIZE
-	if rom.size() < record_end:
-		return "ROM is shorter than the selected equipment record"
-	return ""
+	return {"ok": true, "equipment_id": int(inventory.equipped_weapon_id),
+		"weapon_ap": int(weapon.get("power", 0)), "total_ap": totals.total_ap,
+		"attack_power": totals.attack_power, "attack_elements": int(weapon.get("element_mask", 0)),
+		"weapon_bonus_elements": int(weapon.get("bonus_mask", 0)), "total_dp": totals.total_dp,
+		"elemental_resistances": int(armor.get("bonus_mask", 0)), "main_game_state": main_game_state}
 
 static func _is_u8(value: int) -> bool:
 	return value >= 0 and value <= 0xFF

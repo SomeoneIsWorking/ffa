@@ -33,10 +33,12 @@ var message: String = ""
 var _pending_command: Dictionary = {}
 
 var _inventory: RefCounted
+var _equipment_changed: Callable
 var _input_tracker: RefCounted = InputTracker.new()
 
-func _init(inventory: RefCounted) -> void:
+func _init(inventory: RefCounted, equipment_changed: Callable = Callable()) -> void:
 	_inventory = inventory
+	_equipment_changed = equipment_changed
 
 func handle_input(held_buttons: int) -> Dictionary:
 	var frame: RefCounted = _input_tracker.sample(held_buttons)
@@ -119,7 +121,14 @@ func _select_current(entries: Array[Dictionary]) -> Dictionary:
 		Page.MAGIC:
 			selected = _inventory.equip_magic(int(entry.id))
 		Page.EQUIPMENT:
-			selected = _inventory.equip_weapon(int(entry.id))
+			selected = _inventory.equip_equipment(int(entry.id))
+			if selected and _equipment_changed.is_valid():
+				var refreshed: Dictionary = _equipment_changed.call()
+				selected = bool(refreshed.get("ok", false))
+				if not selected:
+					message = String(refreshed.get("error", "combat projection refresh failed"))
+					return {"blocks_gameplay": true, "changed": true, "selected": false,
+						"page": page, "id": int(entry.id), "error": message}
 	message = "Selected $%02X" % int(entry.id) if selected else "Selection failed"
 	return {"blocks_gameplay": true, "changed": true, "selected": selected,
 		"page": page, "id": int(entry.id)}

@@ -99,7 +99,6 @@ var _last_projectile_damage: Dictionary = {}
 var _last_item_use: Dictionary = {}
 var _last_spell_cast: Dictionary = {}
 var _last_status_tick: Dictionary = {}
-## Equipment elemental-resistance decoding is not yet ported; zero is the explicit native setup.
 var _player_elemental_resistances: int = 0
 var _physical_input: RefCounted = PhysicalInput.new()
 
@@ -205,7 +204,7 @@ func _ready() -> void:
 		set_process(false)
 		return
 	_inventory = inventory_result.inventory
-	_menu = NativeMenuState.new(_inventory)
+	_menu = NativeMenuState.new(_inventory, Callable(self, "_refresh_player_combat_totals"))
 	_save_controller = SaveController.new(Callable(self, "native_snapshot"),
 		Callable(self, "_restore_native_snapshot"), SaveStore.DEFAULT_PATH_FORMAT,
 		Callable(self, "_restore_native_rollback_snapshot"))
@@ -215,10 +214,11 @@ func _ready() -> void:
 		status_label.text = _rom_error
 		set_process(false)
 		return
-	_weapon_inputs = PlayerCombatInputs.decode_weapon(_rom, int(_inventory.equipped_weapon_id),
-		int(new_game_state.stats.power), int(new_game_state.main_game_state))
-	if not _weapon_inputs.ok:
-		_rom_error = "weapon setup failed: %s" % _weapon_inputs.error
+	_player_stats = new_game_state.stats.duplicate(true)
+	_main_game_state = int(new_game_state.main_game_state)
+	var combat_setup := _refresh_player_combat_totals()
+	if not combat_setup.ok:
+		_rom_error = "combat setup failed: %s" % combat_setup.error
 		status_label.text = _rom_error
 		set_process(false)
 		return
@@ -262,9 +262,6 @@ func _ready() -> void:
 	_level_up = level_up_result.state
 	_script_events = ScriptEvents.new(_progression, _inventory)
 	_event_runner = AuthoredEventRunner.new(_script_events)
-	_player_stats = new_game_state.stats.duplicate(true)
-	_player_defense = int(new_game_state.total_dp)
-	_main_game_state = int(new_game_state.main_game_state)
 	_will_charge = WillCharge.new(int(new_game_state.will_charge), int(new_game_state.will_subpoint))
 	_player_effects = PlayerEffects.new(_inventory, _item_definitions, _spell_definitions,
 		_player_vitals, _player_mana, _player_status, _random_state, _will_charge)
@@ -464,10 +461,12 @@ func _apply_enemy_projectile_damage(hit: Dictionary) -> void:
 		player_marker.visible = false
 
 func _refresh_player_combat_totals() -> Dictionary:
-	var totals := PlayerCombatInputs.refresh_state(_weapon_inputs, _player_stats,
+	var totals := PlayerCombatInputs.refresh_state(_player_stats,
 		_equipment_definitions, _inventory, _main_game_state)
 	if totals.ok:
+		_weapon_inputs = totals
 		_player_defense = int(totals.total_dp)
+		_player_elemental_resistances = int(totals.elemental_resistances)
 	return totals
 
 func _sync_target_state() -> void:
@@ -705,7 +704,7 @@ func native_snapshot() -> Dictionary:
 		"vitals": {"current_hp": _player_vitals.current_hp, "max_hp": _player_vitals.max_hp},
 		"mana": {"current_mana": _player_mana.current_mana, "max_mana": _player_mana.max_mana},
 		"status": _player_status.snapshot(), "inventory": _inventory.snapshot(),
-		"player_stats": _player_stats.duplicate(), "player_defense": _player_defense}
+		"player_stats": _player_stats.duplicate()}
 func startup_status() -> Dictionary:
 	return {"ok": _rom_error.is_empty() and _player != null,
 		"error": _rom_error if not _rom_error.is_empty() else "native session is not initialized"}
@@ -742,8 +741,8 @@ func _restore_native_rollback_snapshot(snapshot_data: Dictionary) -> Dictionary:
 func _apply_native_snapshot(snapshot_data: Dictionary, rebuild_transients: bool) -> Dictionary:
 	if int(snapshot_data.get("version", -1)) != SaveStore.VERSION:
 		return {"ok": false, "error": "native snapshot version is unsupported"}
-	for key in ["progression", "player", "vitals", "mana", "status", "inventory", "player_stats",
-			"player_defense"]:
+	for key in ["progression", "player", "vitals", "mana", "status", "inventory",
+			"player_stats"]:
 		if not snapshot_data.has(key):
 			return {"ok": false, "error": "native snapshot is missing '%s'" % key}
 	var player_data: Dictionary = snapshot_data.player
@@ -777,12 +776,12 @@ func _apply_native_snapshot(snapshot_data: Dictionary, rebuild_transients: bool)
 	for key in ["stamina", "power", "wisdom", "will"]:
 		if not stats_data.has(key) or not _is_u8(int(stats_data[key])):
 			return {"ok": false, "error": "native snapshot player stats are invalid"}
-	if not _is_u8(int(snapshot_data.player_defense)):
-		return {"ok": false, "error": "native snapshot combat state is invalid"}
 	_player.position = position
 	_player.facing = facing
 	_player_stats = stats_data.duplicate()
-	_player_defense = int(snapshot_data.player_defense)
+	var combat_restore := _refresh_player_combat_totals()
+	if not combat_restore.ok:
+		return combat_restore
 	_level_up.reset()
 	_player_defeated = _player_vitals.is_defeated()
 	if rebuild_transients:

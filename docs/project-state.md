@@ -245,16 +245,18 @@ decoded eight-pixel vector, speed cadence, size-range collision, and authored-fl
 `godot/app/native_npc_projectile_roster.gd` preserves FFA's three projectile slots and
 `godot/game/enemy_projectile_damage.gd` applies elemental reduction before the shared `playerHit`
 owner. The real-ROM session self-test forces action `$02` and verifies projectile hit damage.
-`godot/game/ffa_player_combat_inputs.gd` decodes the supplied ROM's equipment-table AP and weapon
-element masks during setup and applies the evidenced main-state 3/4 AP adjustment. The current
-loadout now comes from the canonical new-game owner rather than a development fixture. Instrument
+`godot/game/ffa_player_combat_inputs.gd` derives current weapon AP/element/bonus masks, helm/armor
+DP, the evidenced main-state 3/4 AP adjustment, and FFA's armor-only elemental resistance from the
+decoded equipment definitions. Category-routed menu selection, stat changes, initialization, and
+load all refresh this one projection; Silver armor reduces production projectile power 12 to 9
+(claim C123). The initial loadout comes from the canonical new-game owner. Instrument
 I034 rebuilds the disassembly byte-identically, poisons both guest inventory ranges, invokes
 bank02:`$6e25` in SameBoy, and compares 84/84 inventory/equipped bytes plus every scalar against
 the production Godot projection; its live Wisdom mutation is rejected (claim C115).
 `godot/assets/ffa_item_decoder.gd` copies the bounded bank-02 item, spell, and equipment records
 during setup; `godot/game/inventory.gd` owns the native sixteen-item/eight-spell/twelve-equipment
 state, spell IDs `$01..$08`, unified item IDs `$09..$41`, bit-7 multi-use markers, usage amounts,
-non-compacting removal, selected weapon/spell/item state, and the configured Broad Sword equipment seam.
+non-compacting removal, category-validated equipped gear, and selected item/magic state.
 `godot/game/item_effects.gd`
 ports the decoded Cure-family HP/MP field mapping and Crystal item `$32` dispatch. The adapted C-key
 session path consumes a multi-use Cure item and applies its HP result through `player_vitals.gd`, or
@@ -270,9 +272,9 @@ immunity-filtered NPC bits, exact selected-action gates, pause/expiry, and trans
 owns the persistent poison/dark/stone/moogle/Fuji bit field, FFA's successful-hit second-roll
 infliction mask, five 480-tick lifetimes, and the periodic Poison/Fuji deltas; status-item masks are
 decoded from the FFA records and applied through that owner. `godot/game/native_menu.gd` owns the adapted M/Z/X item,
-magic, and equipment selection pages; opening it pauses native simulation and the overlay only
-presents that state. Native save schema v3 persists all four player stats but excludes the transient
-RNG, Will gauge, main-state byte, NPC records, and projectile records identified by claim C116; the
+magic, and category-routed equipment selection pages; opening it pauses native simulation and the overlay only
+presents that state. Native save schema v4 persists all four player stats but excludes derived combat
+projections plus the transient RNG, Will gauge, main-state byte, NPC records, and projectile records identified by claim C116; the
 transactional controller rejects superseded envelopes. The real-ROM session self-test verifies all
 three table counts, the copied Cure record,
 canonical empty inventories and equipped loadout, event-granted Cure/status-item/Crystal/Nectar/Silence/Heal/Sleep input, and the

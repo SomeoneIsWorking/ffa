@@ -53,9 +53,14 @@ func _test_magic_and_equipment(inventory: RefCounted) -> void:
 		"equipment insertion stores its decoded power beside the ID")
 	_check(inventory.equip_weapon(1) and inventory.equipped_weapon_id == 1,
 		"equipped weapon must be present in the equipment inventory")
-	_check(inventory.remove_equipment(1) and not inventory.contains_equipment(1) and
-		inventory.equipment_powers[0] == 0,
-		"equipment removal masks no bits and clears the matching slot")
+	_check(not inventory.equip_weapon(17), "typed weapon selection rejects carried armor")
+	_check(inventory.give_equipment(17).added and inventory.equip_equipment(17) and
+		inventory.equipped_armor_id == 17 and inventory.equipped_weapon_id == 1,
+		"generic equipment selection routes a carried record to its decoded category")
+	_check(inventory.remove_equipment(1) and inventory.remove_equipment(17) and
+		not inventory.contains_equipment(1) and not inventory.contains_equipment(17) and
+		inventory.equipment_powers.count(0) == Inventory.EQUIPMENT_CAPACITY,
+		"equipment removal masks no bits and clears the matching carried slots")
 	var loadout: Dictionary = inventory.install_equipped_loadout({
 		"weapon_id": 1, "helm_id": 39, "armor_id": 17, "shield_id": 28,
 	})
@@ -68,6 +73,10 @@ func _test_magic_and_equipment(inventory: RefCounted) -> void:
 	})
 	_check(not wrong_slot.ok and inventory.equipped_weapon_id == 1,
 		"loadout validation rejects the wrong category without partially changing equipped slots")
+	var wrong_snapshot: Dictionary = inventory.snapshot()
+	wrong_snapshot.equipped_armor_id = 1
+	_check(not inventory.restore(wrong_snapshot).ok and inventory.equipped_armor_id == 17,
+		"snapshot validation rejects an equipment ID stored in the wrong equipped category")
 
 func _test_capacity_and_validation(inventory: RefCounted) -> void:
 	for _index in Inventory.ITEM_CAPACITY:
