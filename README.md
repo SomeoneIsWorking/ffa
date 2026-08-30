@@ -31,6 +31,11 @@ install commands when it is missing. The native session validates the FFA ROM du
 the required presentation/data tables, releases the source bytes, and then runs only native Godot
 state. It never executes the FFA ROM, opens AoM data, or applies a DX patch.
 
+The game opens on a native startup screen with **New Game**, **Slot 1**, and **Slot 2**. Use the
+arrow keys and Z to confirm. Empty or invalid slots are identified and refused without entering
+gameplay; the simulation remains at tick zero until a valid choice is confirmed and the controls
+are released.
+
 The legacy C++/SameBoy executable remains a development oracle, but is not the native product:
 
 ```sh
@@ -58,15 +63,17 @@ extensions, volumetric authored landmarks with solid authored occupancy, FFA pla
 behavior rows, sword combat timing, deferred damage, the Rabite's decoded cardinal projectile, and
 initial FFA-shaped item/spell/equipment state plus the adapted C-key Cure-family/status-clearing item paths,
 M-key item/magic/equipment selection menu, adapted V-key Cure/Heal spell paths, and bounded FFA
-flag/reward script effects; other item effects, progression thresholds, save menu flow, full
+flag/reward script effects, pre-game New Game/load selection, and a confirmed two-slot system-menu
+save/load flow; other item effects, progression thresholds, full
 actor/projectile behavior, and the rest of the world are still being migrated.
 
 Successful contact/projectile hits also use FFA's evidenced status roll; the native session tracks
 the five known status lifetimes and Poison/Fuji periodic effects. Status presentation and broader
 story/progression behavior remain under migration.
-The native session also exposes two versioned `user://` save slots for its adapted
-progression/inventory/player snapshot; save menu controls and room-triggered story events are not
-ported yet.
+The native session stores two versioned `user://` slots for its adapted
+progression/inventory/player snapshot. They can be loaded from the startup screen and saved or
+loaded from the in-game system page; NPC runtime persistence and room-triggered story content are
+not ported yet.
 
 ## How it works
 

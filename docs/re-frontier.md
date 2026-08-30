@@ -571,5 +571,5 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 - deps: disasm-gate
 - evidence: Claim C115: after the byte-identical gate, the SameBoy routine oracle reproduces the zero-status boot precondition, poisons both cleared WRAM ranges, invokes bank02:$6e25, and compares 84/84 bounded inventory/equipped bytes plus every represented scalar exactly against godot/game/new_game_state.gd. A changed Wisdom byte is rejected.
 - where: godot/game/new_game_state.gd, src/app/new_game_state_oracle_main.cpp, tools/check_new_game_state_oracle.py
-- gap: This verified step ends at deterministic player-state initialization. FFA title RNG seeding is timing/save-register dependent and the native zero-pair is explicit authored policy; authored-world spatial spawn and startup New Game/load UI are separate state/UI work.
+- gap: This verified step ends at deterministic player-state initialization. FFA title RNG seeding is timing/save-register dependent and the native zero-pair is explicit authored policy; authored-world spatial spawn and startup New Game/load UI are separate owners outside this routine-level RE step.
 - notes: The raw six-byte equipped region contains two padding bytes that calulateAPDP overwrites with duplicate total AP/DP. Starting gear is equipped directly while all carried inventory arrays remain empty.

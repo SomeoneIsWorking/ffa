@@ -8,6 +8,7 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[1]
 LEGACY_LIMITS = {
+    "godot/app/native_game_session.gd": 863,
     "src/main.cpp": 2000,
     "src/world/diorama_mesh.cpp": 800,
     "src/render/diorama.cpp": 720,
@@ -23,9 +24,9 @@ def line_count(path: Path) -> int:
 def main() -> int:
     failures: list[str] = []
     checked = 0
-    for folder in (ROOT / "src", ROOT / "tests"):
+    for folder in (ROOT / "godot", ROOT / "src", ROOT / "tests"):
         for path in sorted(folder.rglob("*")):
-            if path.suffix not in {".cpp", ".h"}:
+            if path.suffix not in {".cpp", ".gd", ".h"}:
                 continue
             checked += 1
             relative = path.relative_to(ROOT).as_posix()
@@ -39,7 +40,10 @@ def main() -> int:
         for failure in failures:
             print(f"  {failure}", file=sys.stderr)
         return 1
-    print(f"structure check: {checked} files; new-file cap {DEFAULT_LIMIT}; 4 legacy ratchets")
+    print(
+        f"structure check: {checked} files; new-file cap {DEFAULT_LIMIT}; "
+        f"{len(LEGACY_LIMITS)} legacy ratchets"
+    )
     return 0
 
 

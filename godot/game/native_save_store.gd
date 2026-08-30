@@ -33,6 +33,28 @@ static func load_slot(slot: int, path_format: String = DEFAULT_PATH_FORMAT) -> D
 		return {"ok": false, "error": "native save could not be opened: %s" % path}
 	return decode(file.get_buffer(file.get_length()))
 
+static func inspect_slot(slot: int, path_format: String = DEFAULT_PATH_FORMAT) -> Dictionary:
+	if not _valid_slot(slot):
+		return {"ok": false, "available": false, "state": "invalid", "slot": slot,
+			"message": "native save slot must be in the range 1..2"}
+	var path := path_format % slot
+	if not FileAccess.file_exists(path):
+		return {"ok": true, "available": false, "state": "empty", "slot": slot,
+			"message": "Native save slot %d is empty" % slot}
+	var loaded := load_slot(slot, path_format)
+	if not loaded.ok:
+		return {"ok": false, "available": false, "state": "invalid", "slot": slot,
+			"message": String(loaded.error)}
+	var progression: Variant = loaded.payload.get("progression", null)
+	var vitals: Variant = loaded.payload.get("vitals", null)
+	if not progression is Dictionary or not vitals is Dictionary or \
+			not progression.has("level") or not vitals.has("current_hp") or not vitals.has("max_hp"):
+		return {"ok": false, "available": false, "state": "invalid", "slot": slot,
+			"message": "native save slot %d has no startup summary" % slot}
+	return {"ok": true, "available": true, "state": "available", "slot": slot,
+		"level": int(progression.level), "current_hp": int(vitals.current_hp),
+		"max_hp": int(vitals.max_hp), "message": "Load native save slot %d" % slot}
+
 static func encode(payload: Dictionary) -> Dictionary:
 	if payload.is_empty():
 		return {"ok": false, "error": "native save payload must not be empty"}

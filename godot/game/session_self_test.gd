@@ -19,9 +19,10 @@ func _init() -> void:
 	call_deferred("_run_real_session")
 
 func _run_real_session() -> void:
-	var session: Node = load("res://godot/game.tscn").instantiate()
-	root.add_child(session)
+	var game: Node = load("res://godot/game.tscn").instantiate()
+	root.add_child(game)
 	await process_frame
+	var session: Node = game.get_node("Session")
 	_check(session._player != null, "real-ROM session initializes its native player")
 	_check(session._sword_streams.size() == 16,
 		"session prepares every directional attack stream during initialization")
@@ -275,9 +276,10 @@ func _run_real_session() -> void:
 			session._fixed_tick(0)
 	_check(session._active_attack == null or not session._active_attack.active,
 		"production sword timeline eventually completes")
-	var spell_session: Node = load("res://godot/game.tscn").instantiate()
-	root.add_child(spell_session)
+	var spell_game: Node = load("res://godot/game.tscn").instantiate()
+	root.add_child(spell_game)
 	await process_frame
+	var spell_session: Node = spell_game.get_node("Session")
 	_check(spell_session._inventory.give_magic(1).added and spell_session._inventory.equip_magic(1) and
 		spell_session._player_mana.current_mana == 6,
 		"production spell fixture grants and equips Cure through native inventory state")
@@ -289,10 +291,11 @@ func _run_real_session() -> void:
 		spell_session._last_spell_cast.will_used == 1 and
 		spell_session._player_vitals.current_hp > 1,
 		"production spell input spends decoded mana/Will and restores native HP")
-	spell_session.queue_free()
-	var status_session: Node = load("res://godot/game.tscn").instantiate()
-	root.add_child(status_session)
+	spell_game.queue_free()
+	var status_game: Node = load("res://godot/game.tscn").instantiate()
+	root.add_child(status_game)
 	await process_frame
+	var status_session: Node = status_game.get_node("Session")
 	status_session._npc_actor.blocked_on_opaque_action = true
 	var status_roll_state0: int = status_session._random_state.state0
 	var status_roll_state1: int = status_session._random_state.state1
@@ -323,9 +326,9 @@ func _run_real_session() -> void:
 	var heal_mana_before: int = status_session._player_mana.current_mana
 	var heal_random_state0: int = status_session._random_state.state0
 	var heal_random_state1: int = status_session._random_state.state1
-	status_session._fixed_tick(InputFrame.SPELL)
+	status_session._cast_equipped_spell()
 	_check(status_session._last_spell_cast.ok and status_session._last_spell_cast.spell_id == 2,
-		"production Heal input dispatches the decoded spell")
+		"production Heal dispatch resolves the decoded spell")
 	_check(status_session._last_spell_cast.mana_cost > 0 and
 		status_session._player_mana.current_mana == heal_mana_before -
 			int(status_session._last_spell_cast.mana_cost),
@@ -338,7 +341,7 @@ func _run_real_session() -> void:
 		"production Heal input clears native flags while preserving Fuji's ask")
 	_check(status_session._random_state.state0 == heal_random_state0 and
 		status_session._random_state.state1 == heal_random_state1,
-		"production Heal input does not advance native RNG")
+		"production Heal dispatch does not advance native RNG")
 	_check(status_session._player_status.clear(PlayerStatus.FUJI_ASK).ok and
 		status_session._player_status.inflict(PlayerStatus.POISON).ok,
 		"production status fixture can start the native poison timer")
@@ -347,10 +350,11 @@ func _run_real_session() -> void:
 	_check(status_session._last_status_tick.damage == 1 and
 		status_session._player_vitals.current_hp == poison_hp_before - 1,
 		"production fixed tick applies the native poison delta through player vitals")
-	status_session.queue_free()
-	var projectile_session: Node = load("res://godot/game.tscn").instantiate()
-	root.add_child(projectile_session)
+	status_game.queue_free()
+	var projectile_game: Node = load("res://godot/game.tscn").instantiate()
+	root.add_child(projectile_game)
 	await process_frame
+	var projectile_session: Node = projectile_game.get_node("Session")
 	projectile_session._npc_actor.position = projectile_session._player.position + \
 		Vector3(-8.0 * VoxelScale.VOXEL_SIZE, 0.0, 0.0)
 	projectile_session._npc_actor.direction = Dispatcher.DIRECTION_EAST
@@ -364,10 +368,11 @@ func _run_real_session() -> void:
 		projectile_session._player_damage_timer == 0x3C and
 		projectile_session._projectile_roster.projectiles.is_empty(),
 		"native action $02 spawns, advances, and consumes the Rabite projectile on player hit")
-	projectile_session.queue_free()
-	var contact_session: Node = load("res://godot/game.tscn").instantiate()
-	root.add_child(contact_session)
+	projectile_game.queue_free()
+	var contact_game: Node = load("res://godot/game.tscn").instantiate()
+	root.add_child(contact_game)
 	await process_frame
+	var contact_session: Node = contact_game.get_node("Session")
 	contact_session._player.position = contact_session._npc_actor.position + \
 		Vector3(EnemyContactDamage.CONTACT_REACH, 0.0, 0.0)
 	contact_session._fixed_tick(0)
@@ -391,7 +396,7 @@ func _run_real_session() -> void:
 	_check(contact_session._player_defeated and contact_session._player_vitals.is_defeated() and
 		not contact_session.player_marker.visible,
 		"production session enters native player defeat after contact damage reaches zero")
-	contact_session.queue_free()
+	contact_game.queue_free()
 	for failure in _failures:
 		push_error("FFA Godot session self-test: " + failure)
 	if _failures.is_empty():

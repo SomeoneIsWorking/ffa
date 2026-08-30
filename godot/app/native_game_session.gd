@@ -312,7 +312,7 @@ func _fixed_tick(injected_held_buttons: int = -1) -> void:
 	if bool(menu_result.blocks_gameplay):
 		_player.synchronize_input(held)
 		if menu_result.has("command"):
-			var command_result: Dictionary = _save_controller.execute(menu_result.command)
+			var command_result: Dictionary = execute_native_save_command(menu_result.command)
 			_menu.apply_command_result(command_result)
 		menu_overlay.present(_menu, _inventory, _item_definitions, _spell_definitions, _equipment_definitions)
 		return
@@ -766,16 +766,16 @@ func native_snapshot() -> Dictionary:
 		"will": {"charge": _will_charge.charge, "subpoint": _will_charge.subpoint},
 		"player_stats": _player_stats.duplicate(), "player_defense": _player_defense,
 		"main_game_state": _main_game_state}
+func startup_status() -> Dictionary:
+	return {"ok": _rom_error.is_empty() and _player != null,
+		"error": _rom_error if not _rom_error.is_empty() else "native session is not initialized"}
 
-func save_native_slot(slot: int = 1) -> Dictionary:
-	if _save_controller == null:
+func execute_native_save_command(command: Dictionary, path_format: String = "") -> Dictionary:
+	var controller: RefCounted = _save_controller if path_format.is_empty() else SaveController.new(
+		Callable(self, "native_snapshot"), Callable(self, "_restore_native_snapshot"), path_format)
+	if controller == null:
 		return {"ok": false, "error": "native save controller is not initialized"}
-	return _save_controller.execute({"operation": "save", "slot": slot})
-
-func load_native_slot(slot: int = 1) -> Dictionary:
-	if _save_controller == null:
-		return {"ok": false, "error": "native save controller is not initialized"}
-	return _save_controller.execute({"operation": "load", "slot": slot})
+	return controller.execute(command)
 
 func apply_native_script_event(command: Dictionary) -> Dictionary:
 	if _script_events == null:

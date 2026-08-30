@@ -117,12 +117,12 @@ synthesis as an unimplemented step.
 
 Evidence: `scripts/verify.py` runs clang-format, the structure ratchet, Python instrument selftests,
 a Clang/Ninja build, CTest, the application selftest, and clang-tidy. The most recent complete gate
-passed on 2026-08-28 after adding the interactive native window and shared physical input owner:
-format and structure checks, every Python instrument selftest, 37/37 CTest cases including the new
-native-window tidy owner, 16/16 application selftests, and all configured first-party translation
-units under clang-tidy. The verifier's own explicit source list includes the new window, input, and
-timing owners. The private real-data cache was also loaded independently as 16×17 rooms, 146,346
-visual triangles, and 75,143 collision triangles.
+passed on 2026-08-30 after adding the native startup shell: format; the 296-file structure check with
+the 863-line Godot session frozen as a fifth legacy ratchet; every Python instrument selftest; the
+Godot editor load and every configured Godot self-test, including 70 real-ROM session checks and
+eight production-scene startup checks; the exact 84-byte/scalar new-game and 480-case/36,992-tick
+NPC live oracles with mutations rejected; 49/49 CTest cases; 16/16 application selftests; and all 56
+configured first-party translation units under aggregate clang-tidy.
 
 ### S010 — Run a native simulation faithful to FFA's game feel and rules
 
@@ -144,9 +144,8 @@ its elevated neighborhood, and projected the player's source coordinate onto the
 
 Gap: the native Godot scene is now the default shipping loop, but the C++/SameBoy guest remains the
 development oracle. Native item and spell effects outside the ported Cure-family paths, progression
-thresholds, room events, and save menu controls remain missing, and FFA's evidenced occasional
-zero/catch-up logic ticks are not represented by the native scheduler. Issue 89 records why live
-guest state is not used as a bridge.
+thresholds, room events, NPC runtime persistence, and FFA's evidenced occasional zero/catch-up logic
+ticks remain missing. Issue 89 records why live guest state is not used as a bridge.
 
 ### S013 — Use a hand-authored reference colour grade in the native renderer
 
@@ -203,7 +202,10 @@ the Godot authoring surface and must not become runtime inputs.
 
 Evidence: `godot/game.tscn` composes the authored voxel preview, eight placed volumetric landmarks,
 the authored prop collision query, player and data-driven NPC billboards, follow camera, HUD, and
-native session. `godot/world/authored_world_topology.gd` supplies the authored
+the process-held native session beneath `godot/app/native_game_shell.gd`. The shell composes
+`native_startup_menu.gd` and `native_startup_overlay.gd`, inspects exactly two envelopes through
+`native_save_store.gd`, and keeps the session at tick zero until New Game or a valid load is selected
+and all held input is released. `godot/world/authored_world_topology.gd` supplies the authored
 spawn and support projection used by the session. `godot/assets/ffa_rom_source.gd` validates the supplied base image
 by size and SHA-1; `godot/assets/ffa_player_decoder.gd`, `godot/assets/ffa_npc_decoder.gd`,
 `godot/app/player_billboard.gd`, `godot/app/npc_billboard.gd`, and `godot/app/native_npc_roster.gd` decode, bind, and present FFA actors during
@@ -277,6 +279,9 @@ second deliberate selection, remain modal without advancing the player tick, rep
 slots in the overlay, and route through `native_save_controller.gd`; a failed restore rolls back to
 the exact pre-load session snapshot. The real-ROM session test saves, mutates, and reloads slot 1
 through the production menu and proves the held confirmation button does not leak into gameplay.
+The eight-check real-scene shell test separately proves empty/invalid slot refusal, bounded slot
+summaries, transactional startup restore, zero pre-selection ticks, New Game entry, and the confirm-
+release barrier without an attack leak (issue #112).
 The asset, NPC, target, game, editor, editor-load, and explicit game-scene checks pass with the real
 validated ROM from the existing disassembly checkout and with the ROM-missing refusal path. The
 Godot project checker runs the topology and damage arithmetic self-tests in addition to the existing
@@ -357,7 +362,7 @@ the five known status lifetimes and returns the evidenced Poison/Fuji deltas; gr
 reactions and room-script status calls remain missing. Item effects outside the Cure-family and
 status-clearing paths, pickup,
 other spell/item effects,
-progression thresholds, authored trigger content and full room-script interpretation, prop interaction/vertical clearance, room streaming, save-file selection at startup, and complete actor
+progression thresholds, authored trigger content and full room-script interpretation, prop interaction/vertical clearance, room streaming, NPC runtime persistence, and complete actor
 behavior remain missing, so this scene is the native product start but not yet the complete game.
 
 ### S011 — Import and query the complete corresponding AoM world geometry and collision
@@ -390,6 +395,13 @@ no guest state, VRAM, OAM, or framebuffer. The native Vulkan probe renders that 
 the checked-in hand-authored terrain mesh, and the native SDL window updates its pose from
 interactive standalone session state. The base ROM is sufficient; DX is an optional palette input.
 
+The Godot product additionally presents decoded player/NPC/projectile billboards, a live native HUD,
+the item/magic/equipment/system overlay, and a full-screen New Game/two-slot startup document. The
+startup document reports empty and invalid native envelopes, holds simulation at tick zero, and
+waits for confirm release before entering the session; the real-scene test covers both New Game and
+transactional load paths.
+
 Gap: the current palette is the base game's four-shade LCD presentation rather than the complete DX
-semantic palette path. Terrain still uses a diagnostic normal-based clay palette. Other actors,
-effects, terrain materials, dialogue, menus, HUD, and input presentation are missing.
+semantic palette path. Terrain still uses a diagnostic normal-based clay palette. Complete actor
+and effect presentation, terrain materials, dialogue windows, FFA-shaped menu/HUD art, controller
+glyphs, and broader input presentation are missing.

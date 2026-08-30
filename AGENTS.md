@@ -29,8 +29,10 @@ and authored world do not use AoM or DX inputs.
 Following Dusklight's composition pattern, the host entry point wires these peers and does not absorb
 their implementations.
 
-**Godot is the intended native product and authoring host.** `project.godot` and `godot/main.tscn`
-own the future shipping scene; `godot/world` owns the editor/runtime representation of the
+**Godot is the intended native product and authoring host.** `project.godot` and `godot/game.tscn`
+own the shipping scene, while `godot/main.tscn` owns the editor preview;
+`godot/app/native_game_shell.gd` composes the pre-game lifecycle, startup state/overlay, and the
+process-held session without absorbing gameplay or persistence mechanics; `godot/world` owns the editor/runtime representation of the
 hand-authored 1/16-lattice terrain and prop occupancy; `godot/editor` owns inspection and authoring controls; and
 FFA-derived simulation/assets are separate gameplay/presentation owners: `godot/app/physical_input.gd`
 translates OS keys, `godot/game` owns fixed-step/player/attack/first-hit/inventory/item-effect/spell/mana/status/menu state, and `godot/assets`
