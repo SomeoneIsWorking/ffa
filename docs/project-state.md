@@ -43,8 +43,8 @@ observable limits of what has been exercised.
 Evidence: claims C006 and C053 record all 1,100 decoded rooms and the verified extraction boundary;
 `tools/extract/world_census.py --selftest` and the extraction fixtures cover both room encodings.
 
-Gap: Three visited-room cells still differ from static decoding, and most decoded rooms have not been
-compared with a room loaded by the running guest.
+Gap: One visited-room cell still differs from static decoding because the running script rewrites it;
+most decoded rooms have not been compared with a room loaded by the running guest.
 
 ### S003 — Reconstruct the DX colour presentation
 

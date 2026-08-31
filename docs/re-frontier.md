@@ -164,11 +164,11 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 - deps: disasm-gate
 - evidence: All 1100 rooms in all 16 maps decode. Verified against 34 rooms captured from human play across seven maps and BOTH encodings (29 RLE, 5 template, including a cave): 2717/2720 cells, 32/34 rooms exact. The DX patch touches no records in banks 05-07, so DX-harvested rooms are valid ground truth for the base-ROM decoder.
 - where: tools/extract/ffa_rom.py, tools/extract/dump_room.py, scripts/check-extract.sh
-- gap: Three room-visits do not match the running game, so by this document's own rule this stays
-  re-partial: map $01 (4,7) cell (9,5) rom $49 vs game $6c — an unexplained runtime overlay — and
-  maps $04 (4,0) and $06 (3,1) on cells (4,7)/(5,7), which claim C047 explains as the entry-direction
-  door pass and which the ported decoder now reproduces. Claims C007 and C009 asserted the opposite
-  until 2026-08-11 and are falsified.
+- gap: One visited cell still differs from static decoding, so by this document's own rule this
+stays re-partial: map $01 (4,7) cell (9,5) is ROM $49 vs game $6c. Claim C040 and the paired trace
+identify it as a script `setRoomTile` rewrite, not decoder debt. The map $04/$06 door-pass cells are
+reproduced by the entry-direction decoder (claim C047). Claims C007 and C009 asserted the opposite
+until 2026-08-11 and are falsified.
 
   THE LARGER GAP, RESTATED 2026-08-12 because its arithmetic was stale again. 'All 1100 rooms decode'
   is a MECHANISM check — nothing crashed — not faithfulness. The line used to say '51 of 1100 rooms
