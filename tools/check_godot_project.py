@@ -75,6 +75,7 @@ def main() -> int:
         "res://godot/assets/ffa_map00_room_script_decoder_self_test.gd",
         "res://godot/assets/ffa_npc_chest_script_decoder_self_test.gd",
         "res://godot/app/npc_billboard_self_test.gd",
+        "res://godot/app/native_will_bar_self_test.gd",
         "res://godot/game/self_test.gd",
         "res://godot/game/rabite_behavior_self_test.gd",
         "res://godot/game/will_charge_self_test.gd",

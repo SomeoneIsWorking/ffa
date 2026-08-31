@@ -605,7 +605,7 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 - deps: disasm-gate, godot-new-game-state
 - evidence: Claim C119: byte-identical bank02 item-list dispatch and bank00 setWillBarMax ground Crystal ID $32, the exact $40 charge write, and the untouched Will subpoint. Focused owner/controller checks and the 77-check production real-ROM session exercise native consumption and fixed-tick input dispatch.
 - where: third_party/FFA-Disassembly/src/bank02_player_menus.asm, third_party/FFA-Disassembly/src/bank00.asm, godot/game/item_effects.gd, godot/game/native_player_effects.gd, godot/game/will_charge.gd
-- gap: No live guest-vs-native Crystal-use differential yet. The native HUD presents a numeric Will value instead of the original FFA bar-redraw timing.
+- gap: No live guest-vs-native Crystal-use differential yet. The native HUD maps bank02:`$65fa-$6655`'s 20-tile Will bar and four-charge fill cells, but does not yet reproduce the original tile-art redraw timing.
 - notes: The production fixed tick accumulates the ordinary Will subpoint before dispatching the edge-triggered item use; setWillBarMax itself changes only the charge byte.
 
 ### godot-stat-buff-items — Godot FFA timed stat-buff item family

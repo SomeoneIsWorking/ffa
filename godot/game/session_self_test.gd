@@ -150,6 +150,8 @@ func _run_real_session() -> void:
 			"production item input consumes a Cure-family charge and restores native HP")
 	_check(session._random_state != null and session._random_state.is_valid() and
 		session._will_charge.charge == 1, "session retains valid native charge and RNG state")
+	_check(session.will_bar.displayed_charge == session._will_charge.charge,
+		"production session presents the authoritative Will charge through the source-tile HUD owner")
 	_check(session._npc_roster != null and not session._npc_roster.actors.is_empty() and
 		session._npc_roster.room == Vector2i(7, 5) and session._targets.size() == session._npc_roster.actors.size(),
 		"new-game room 07,05 activates through its source-cleared high-bit condition")
@@ -448,10 +450,12 @@ func _run_real_session() -> void:
 	_check(status_session._inventory.give_item(0x32).added and
 		status_session._inventory.equip_item(0x32), "production session equips the decoded Crystal item")
 	status_session._fixed_tick(InputFrame.ITEM)
+	status_session._update_presentation()
 	_check(status_session._last_item_use.ok and status_session._last_item_use.item_id == 0x32 and
 		status_session._last_item_use.will_filled and
 		status_session._will_charge.charge == status_session._will_charge.MAX_CHARGE and
-		status_session._will_charge.subpoint == 25,
+		status_session._will_charge.subpoint == 25 and
+		status_session.will_bar.displayed_charge == status_session._will_charge.MAX_CHARGE,
 		"production Crystal input fills Will to $40 after fixed-tick Will housekeeping")
 	status_session._fixed_tick(0)
 	_check(status_session._inventory.give_item(0x34).added and

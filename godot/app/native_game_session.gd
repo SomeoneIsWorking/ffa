@@ -47,6 +47,7 @@ const InputFrame = preload("res://godot/game/input_frame.gd")
 @onready var npc_marker_parent: Node3D = $NpcActors
 @onready var projectile_marker_parent: Node3D = $Projectiles
 @onready var status_label: Label = $Hud/Status
+@onready var will_bar: FfaNativeWillBar = $Hud/WillBar
 @onready var menu_overlay: Control = $Hud/MenuOverlay
 @onready var level_up_overlay: Control = $Hud/LevelUpOverlay
 @onready var status_infliction_overlay: Control = $Hud/StatusInflictionOverlay
@@ -722,10 +723,10 @@ func _update_presentation() -> void:
 			combat_status += "\nFuji healing %d" % int(_last_status_tick.healing)
 	if _npc_actor != null and _npc_actor.blocked_on_opaque_action:
 		combat_status += "\nNPC action $%02X needs object-jump port" % _npc_actor.current_action
-	status_label.text = "FFA native\nHP: %d/%d · MP: %d/%d · DP: %d · AP: %d · Will: %d\nroom-space: %.3f, %.3f, %.3f\nticks: %d\nArrows move · Z/X attack · C item · V spell · M menu%s" % [
+	will_bar.present(_will_charge.charge)
+	status_label.text = "FFA native\nHP: %d/%d · MP: %d/%d · DP: %d · AP: %d\nroom-space: %.3f, %.3f, %.3f\nticks: %d\nArrows move · Z/X attack · C item · V spell · M menu%s" % [
 		_player_vitals.current_hp, _player_vitals.max_hp, _player_mana.current_mana,
 		_player_mana.max_mana, _player_defense, _weapon_inputs.attack_power,
-	_will_charge.charge,
 		_player.position.x, _player.position.y, _player.position.z, _player.tick_count, combat_status]
 
 func _project_for_presentation(source_position: Vector3) -> Vector3:

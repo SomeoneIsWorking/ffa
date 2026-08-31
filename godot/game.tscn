@@ -1,4 +1,4 @@
-[gd_scene load_steps=19 format=3]
+[gd_scene load_steps=20 format=3]
 
 [ext_resource type="Script" path="res://godot/app/native_game_session.gd" id="1_session"]
 [ext_resource type="Script" path="res://godot/app/native_game_shell.gd" id="1_shell"]
@@ -15,6 +15,7 @@
 [ext_resource type="Script" path="res://godot/app/dark_world_presentation.gd" id="12_dark_world"]
 [ext_resource type="Script" path="res://godot/app/native_status_infliction_overlay.gd" id="13_status_infliction"]
 [ext_resource type="Script" path="res://godot/app/native_message_overlay.gd" id="14_message_overlay"]
+[ext_resource type="Script" path="res://godot/app/native_will_bar.gd" id="15_will_bar"]
 
 [sub_resource type="Environment" id="Environment_game"]
 background_mode = 1
@@ -79,6 +80,14 @@ offset_bottom = 180.0
 theme_override_colors/font_color = Color(0.86, 0.92, 1, 1)
 theme_override_font_sizes/font_size = 18
 text = "Loading FFA ROM..."
+
+[node name="WillBar" type="Control" parent="Session/Hud"]
+offset_left = 24.0
+offset_top = 122.0
+offset_right = 344.0
+offset_bottom = 138.0
+mouse_filter = 2
+script = ExtResource("15_will_bar")
 
 [node name="MenuOverlay" type="Control" parent="Session/Hud"]
 layout_mode = 3
