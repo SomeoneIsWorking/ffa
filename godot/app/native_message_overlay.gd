@@ -22,5 +22,6 @@ func _draw() -> void:
 	var text := String(_message.get("text", ""))
 	draw_multiline_string(font, panel.position + Vector2(22.0, 32.0), text,
 		HORIZONTAL_ALIGNMENT_LEFT, panel.size.x - 44.0, 19, 24.0, Color(0.92, 0.95, 0.88))
-	draw_string(font, panel.end - Vector2(152.0, 14.0), "Press any key", HORIZONTAL_ALIGNMENT_LEFT,
-		-1.0, 13, Color(0.7, 0.78, 0.88))
+	if bool(_message.get("awaiting_input", false)):
+		draw_string(font, panel.end - Vector2(152.0, 14.0), "Press any key", HORIZONTAL_ALIGNMENT_LEFT,
+			-1.0, 13, Color(0.7, 0.78, 0.88))

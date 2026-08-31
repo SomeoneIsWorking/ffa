@@ -2,6 +2,7 @@ class_name FfaNativeMessageController
 extends RefCounted
 
 const MessageDecoder = preload("res://godot/game/ffa_message_decoder.gd")
+const TEXT_DELAY_TICKS := 5
 
 ## Owns the presentation boundary for a decoded sMSG. The chest-script runner advances only when
 ## this controller reports source-equivalent held-button acknowledgement at sWAIT_INPUT.
@@ -11,6 +12,8 @@ var _overlay: Object
 var _message: Dictionary = {}
 var _page_texts: Array[String] = []
 var _page_index := 0
+var _revealed_character_count := 0
+var _text_speed_timer := TEXT_DELAY_TICKS
 var _waiting := false
 
 func _init(overlay: Object) -> void:
@@ -32,6 +35,8 @@ func begin(bytes: Variant) -> Dictionary:
 	_message = decoded
 	_page_texts.assign(pages.page_texts)
 	_page_index = 0
+	_revealed_character_count = 0
+	_text_speed_timer = TEXT_DELAY_TICKS
 	_waiting = true
 	_overlay.present(_visible_message(), true)
 	return view()
@@ -42,10 +47,18 @@ func tick(held_buttons: int) -> Dictionary:
 		return view()
 	if held_buttons < 0:
 		return _failure("native message held-button mask is invalid")
+	if _revealed_character_count < _page_texts[_page_index].length():
+		_text_speed_timer -= 1
+		if _text_speed_timer == 0:
+			_revealed_character_count += 1
+			_text_speed_timer = TEXT_DELAY_TICKS
+			_overlay.present(_visible_message(), true)
+		return view()
 	if held_buttons == 0:
 		return view()
 	_page_index += 1
 	if _page_index < _page_texts.size():
+		_revealed_character_count = 0
 		_overlay.present(_visible_message(), true)
 		return view()
 	_waiting = false
@@ -57,6 +70,8 @@ func reset() -> void:
 	_message = {}
 	_page_texts.clear()
 	_page_index = 0
+	_revealed_character_count = 0
+	_text_speed_timer = TEXT_DELAY_TICKS
 	if _overlay != null:
 		_overlay.present({}, false)
 
@@ -66,16 +81,21 @@ func is_active() -> bool:
 func view() -> Dictionary:
 	return {"ok": validation_error.is_empty(), "blocks_gameplay": _waiting,
 		"waiting": _waiting, "message": _visible_message(), "page_index": _page_index,
-		"page_count": _page_texts.size()}
+		"page_count": _page_texts.size(), "awaiting_input": _is_page_complete()}
 
 func _visible_message() -> Dictionary:
 	if _message.is_empty() or _page_index >= _page_texts.size():
 		return {}
 	var visible_message := _message.duplicate(true)
-	visible_message.text = _page_texts[_page_index]
+	visible_message.text = _page_texts[_page_index].substr(0, _revealed_character_count)
 	visible_message.page_index = _page_index
 	visible_message.page_count = _page_texts.size()
+	visible_message.awaiting_input = _is_page_complete()
 	return visible_message
+
+func _is_page_complete() -> bool:
+	return not _page_texts.is_empty() and _page_index < _page_texts.size() and \
+		_revealed_character_count >= _page_texts[_page_index].length()
 
 static func _validated_pages(decoded: Dictionary) -> Dictionary:
 	if not bool(decoded.opens_dialog) or not bool(decoded.closes_dialog):

@@ -313,11 +313,11 @@ func _run_real_session() -> void:
 			chest_session._active_chest_object_id == int(chest_spawn.chest.object_id),
 			"generic source collision starts the selected chest runner after applying script-on-touch")
 		var ticks := 0
-		while chest_session._chest_script_runner.is_active() and ticks < 96:
+		while chest_session._chest_script_runner.is_active() and ticks < 256:
 			var held := InputFrame.A if chest_session._message_controller.is_active() else 0
 			chest_session._fixed_tick(held)
 			ticks += 1
-		_check(ticks < 96 and chest_session._npc_roster.death_chests.size() == 1 and
+		_check(ticks < 256 and chest_session._npc_roster.death_chests.size() == 1 and
 			not chest_session._npc_roster.death_chests[0].is_dynamic() and
 			not chest_session.message_overlay.visible and chest_session._active_chest_object_id == -1,
 			"production chest path acknowledges message and replaces the dynamic actor with empty chest")

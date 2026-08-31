@@ -176,5 +176,6 @@ message acknowledgement, and completion. This trace exposed two shared source fi
 high-bit bytes require a clear flag (bank00:`testScriptFlag`), and `NPC_CHEST_4` loads its four VRAM
 slots from noncontiguous graphics tiles 4/2/5/3. The NPC decoder now bounds the graphics span by the
 tile-order maximum and invalidates older private asset bundles. The complete actor/script integration
-named by this issue is therefore resolved. Clear-control presentation is now part of that delivered
-boundary; source dialog timing remains separate fidelity work.
+named by this issue is therefore resolved. The delivered boundary now includes clear-control pages and
+bank00:`$36c2-$36cf`'s five-fixed-tick text cadence; the separate remaining fidelity work is the
+live guest-vs-native death-reward differential.

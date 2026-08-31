@@ -151,8 +151,9 @@ its elevated neighborhood, and projected the player's source coordinate onto the
 Gap: the native Godot scene is now the default shipping loop, but the C++/SameBoy guest remains the
 development oracle. Native item and spell effects outside the ported Cure/Heal/status/Crystal/stat-buff/Mute/Sleep paths, level-up window/music fidelity, room events, and FFA's evidenced occasional zero/catch-up logic
 ticks remain missing. The decoded death-chest family now reaches production dynamic chest conversion and
-clear-delimited dialog-page acknowledgement through the generic source collision path. Issue 89 records why
-live guest state is not used as a bridge.
+clear-delimited dialog-page acknowledgement through the generic source collision path. The native controller
+also applies bank00:`$36c2-$36cf`'s five-fixed-tick source text delay before each glyph and exposes the
+acknowledgement prompt only after the page completes. Issue 89 records why live guest state is not used as a bridge.
 
 ### S013 — Use a hand-authored reference colour grade in the native renderer
 
