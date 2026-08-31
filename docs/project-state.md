@@ -353,6 +353,9 @@ prefixes, including rooms 07,05 (`script_0040`, table 0) and 09,06 (`script_0043
 are candidates rather than asserted active selections until a room activation owns FFA script flags.
 Each cached NPC spawn column also preserves its source min/max count, fixed location prefix, and
 `$80,$80` random-placement sentinel, without substituting the representative actor roster.
+`FfaNativeRoomNpcContext` evaluates those cached candidates through the shared durable flag owner,
+so a nonmatching room consumes no random values and exposes no room types; actor construction and
+per-room lifetime remain absent.
 `godot/game/native_script_events.gd` ports the bounded FFA IfFlags/set/clear and indexed
 money/item/magic/equipment effects, including automatic cannot-carry and insufficient-money flags;
 `godot/game/native_save_store.gd` provides a versioned checked native envelope, and the session

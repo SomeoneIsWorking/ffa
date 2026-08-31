@@ -1,6 +1,8 @@
 class_name FfaNativeScriptEvents
 extends RefCounted
 
+const FlagConditions = preload("res://godot/game/script_flag_conditions.gd")
+
 ## Native owner for the generic reward/flag operations used by FFA script opcodes.
 ##
 ## This is an effect boundary, not a room-script interpreter. It preserves the observed
@@ -67,22 +69,7 @@ func _take_money(raw_amount: Variant) -> Dictionary:
 		"insufficient_money": true, "flag_index": 6}
 
 func _if_flags(raw_conditions: Variant) -> Dictionary:
-	if not raw_conditions is Array:
-		return _failure("IfFlags conditions must be an array")
-	var conditions: Array = raw_conditions
-	if conditions.is_empty():
-		return _failure("IfFlags requires at least one condition")
-	for raw_condition in conditions:
-		if typeof(raw_condition) != TYPE_INT or int(raw_condition) < 0 or int(raw_condition) > 0xFF:
-			return _failure("IfFlags conditions must be unsigned bytes")
-		var encoded := int(raw_condition)
-		var flag_result: Dictionary = _progression.get_script_flag(encoded & 0x7F)
-		if not flag_result.ok:
-			return flag_result
-		var requires_set := (encoded & 0x80) != 0
-		if bool(flag_result.set) != requires_set:
-			return {"ok": true, "matched": false, "condition": encoded}
-	return {"ok": true, "matched": true}
+	return FlagConditions.matches(_progression, raw_conditions, true)
 
 func _set_flag(raw_index: Variant, enabled: bool) -> Dictionary:
 	if typeof(raw_index) != TYPE_INT or int(raw_index) < 0 or int(raw_index) > 0x7F:

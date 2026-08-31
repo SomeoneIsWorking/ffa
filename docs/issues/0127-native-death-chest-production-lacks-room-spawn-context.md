@@ -54,3 +54,8 @@ random-placement sentinel that `spawnNpcsFromTable` branches on; a sentinel can 
 and supplies the remaining spawns randomly. The native runtime still must own that count/location
 random sequence and bind its resulting actors to the activated room; decoding source records alone
 does not make the representative roster faithful.
+
+`FfaNativeRoomNpcContext` now evaluates each cached map-$00 setup candidate against the same
+durable progression flags used by native script effects and activates only one matching source row;
+an unmatched room consumes no RNG and exposes no types. It still does not construct actors: count/
+location rolls and room-bound actor lifetime are the remaining production boundary.
