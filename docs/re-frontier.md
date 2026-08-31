@@ -589,7 +589,7 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 - deps: disasm-gate, godot-new-game-state
 - evidence: Claim C117: byte-identical control flow and supplied-ROM tables ground 101 thresholds, four growth rows, level/stat caps, confirmation, HP/MP formulas, and full recovery; decoder mutations and a production session XP-16/Power path are rejected/verified.
 - where: godot/assets/ffa_progression_decoder.gd, godot/game/level_up_state.gd, godot/app/native_level_up_overlay.gd, godot/app/native_game_session.gd
-- gap: No live guest-vs-native level-up differential yet. The native state now preserves bank02:`$49f7-$4a76`'s `$96`-frame fanfare delay before growth selection, but the adapted overlay does not yet reproduce FFA's window composition or music playback.
+- gap: No live guest-vs-native level-up differential yet. The native state preserves bank02:`$49f7-$4a76`'s `$96`-frame fanfare delay before growth selection, and the overlay now maps bank02 windowData `$12`, `$14`, `$18`, `$19`, and `$21` into FFA's 20×18 tile layout; its tile art details and music playback remain incomplete.
 - notes: The modal increments level before choice exactly as bank02 increaseLevel does; excess XP can start the next modal only after the current choice completes.
 
 ### godot-npc-death-rewards — Godot FFA NPC death reward transaction
@@ -621,7 +621,7 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 - deps: disasm-gate, godot-stat-buff-items
 - evidence: Claim C121: byte-identical item lists, timer setup, immunity scan, and behavior gate ground spell IDs $03/$04, item IDs $13/$14, independent offset-$b + 16*Will timers, per-target bits, and exact action suppression. Focused owner/controller/actor checks and the 88-check production real-ROM session cover six authored targets, pause/expiry, and successful-load reset.
 - where: third_party/FFA-Disassembly/src/bank02_player_menus.asm, third_party/FFA-Disassembly/src/bank00.asm, third_party/FFA-Disassembly/src/bank03_npc.asm, godot/game/npc_status_effects.gd, godot/game/native_player_effects.gd, godot/game/native_npc_actor.gd
-- gap: No live guest-vs-native Mute/Sleep differential yet. Native presentation does not show an enemy status indicator, and stored bits are rebuilt with room-local NPC state on load rather than observed in a live save-during-status trace.
+- gap: No live guest-vs-native Mute/Sleep differential yet. Native presentation now labels active enemy Mute/Sleep state and clears that label on timer expiry without discarding the retained source bit; stored bits are rebuilt with room-local NPC state on load rather than observed in a live save-during-status trace.
 - notes: Timer expiry disables the global behavior gate without clearing each runtime status byte; recasting replaces only the selected family's timer and marks the currently vulnerable slots.
 
 ### godot-player-moogle-defense — Godot FFA player-status consequences

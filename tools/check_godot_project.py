@@ -122,6 +122,7 @@ def main() -> int:
         "res://godot/game/player_status_presentation_self_test.gd",
         "res://godot/game/progression_state_self_test.gd",
         "res://godot/game/level_up_state_self_test.gd",
+        "res://godot/app/native_level_up_overlay_self_test.gd",
         "res://godot/game/native_script_events_self_test.gd",
         "res://godot/game/native_authored_event_runner_self_test.gd",
         "res://godot/game/npc_collision_adapter_self_test.gd",
