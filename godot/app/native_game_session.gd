@@ -232,6 +232,7 @@ func _ready() -> void:
 	if not _attack_object_tile_collision.validation_error.is_empty():
 		_fail_session("native attack-object tile collision setup failed: %s" % _attack_object_tile_collision.validation_error)
 		return
+	_attack_runtime.configure_attack_object_seams(Callable(world, "source_pixel_position"), Callable(_attack_object_tile_collision, "preflight"), _fire_homing_patterns, Callable(self, "_fire_homing_target_snapshots"))
 	_room_npc_lifecycle = NativeRoomNpcLifecycle.new(bundle.map00_room_scripts, bundle.npc_spawn_table,
 		bundle.map00_collision, _npc_definitions, _npc_stats_by_index, _npc_behavior_table, _progression,
 		_random_state, _floor_query, npc_marker_parent, rabite_marker)
@@ -548,7 +549,6 @@ func _activate_room_npcs(force: bool) -> Dictionary:
 	_npc_actor = null if _npc_roster == null or _npc_roster.actors.is_empty() else _npc_roster.actors[0]
 	_targets = _room_npc_lifecycle.current_targets()
 	return result
-
 func _start_sword_attack() -> void:
 	var started: Dictionary = _attack_runtime.start(_sword_attack_frame, _sword_attack_programs,
 		_attack_frames, _player, _will_charge, Callable(world, "source_pixel_position"),

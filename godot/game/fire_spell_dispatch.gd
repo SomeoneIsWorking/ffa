@@ -17,7 +17,8 @@ static func dispatch(effects: Variant, runtime: Variant, animation_types: Dictio
 	if not bool(prepared.get("attack_spell", false)):
 		return prepared
 	var frame_type := int(animation_types.get(PlayerEffects.FIRE_SPELL_ID, 0))
-	var started: Dictionary = runtime.start_spell(PlayerEffects.FIRE_SPELL_ID, frame_type, attack_frames, player)
+	var started: Dictionary = runtime.start_spell(PlayerEffects.FIRE_SPELL_ID, frame_type, attack_frames, player,
+		prepared)
 	if not started.ok:
 		return started
 	prepared["attack_started"] = true

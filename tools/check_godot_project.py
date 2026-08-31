@@ -133,6 +133,7 @@ def main() -> int:
         "res://godot/game/target_state_self_test.gd",
         "res://godot/game/weapon_damage_resolver_self_test.gd",
         "res://godot/game/magic_damage_resolver_self_test.gd",
+        "res://godot/game/fire_spell_hit_self_test.gd",
         "res://godot/game/player_attack_objects_self_test.gd",
         "res://godot/game/attack_object_screen_bounds_self_test.gd",
         "res://godot/world/authored_world_topology_self_test.gd",

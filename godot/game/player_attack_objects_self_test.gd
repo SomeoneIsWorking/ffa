@@ -129,14 +129,32 @@ func _init() -> void:
 		"programs": [_program([{"control": 0x52, "sprite_selector": 0x11}])]}
 	var fire_objects: RefCounted = AttackObjects.new()
 	_check(fire_objects.begin(0x1c, {0x1c: fire_frame}, 0, Vector3.ZERO, 0x01,
-			Callable(projector, "project"), 0x80, Callable(self, "_allow_tile_collision"),
-			_fire_patterns(), Callable(self, "_query_fire_targets")) and
+				Callable(projector, "project"), 0x80, Callable(self, "_allow_tile_collision"),
+				_fire_patterns(), Callable(self, "_query_fire_targets")) and
 		fire_objects.slots[5].function_state == 4 and
 		fire_objects.tick({0x1c: fire_frame}) and fire_objects.slots[5].function_state == 5 and
 		fire_objects.tick({0x1c: fire_frame}) and fire_objects.slots[5].function_state == 6 and
 		fire_objects.tick({0x1c: fire_frame}) and fire_objects.slots[5].runtime_position == Vector2i(2, 0) and
-		is_equal_approx(fire_objects.slots[5].position.x, 0.125),
-		"control $02 selects a source target, steers, and commits the first decoded state-6 pattern step")
+			is_equal_approx(fire_objects.slots[5].position.x, 0.125),
+			"control $02 selects a source target, steers, and commits the first decoded state-6 pattern step")
+	_fire_targets = [{"object_id": 7, "runtime_position": Vector2i(48, 32), "position": Vector3(3.0, 0.0, 2.0),
+		"collision_flags": 0x20, "direction": 0x01}]
+	var fire_contact_frame := {"ok": true, "object_id": 5, "speed_ticks": 1, "collision_flags": 0x58,
+		"programs": [_program([{"control": 0x50, "sprite_selector": 0x11}])]}
+	var fire_terminal_frame := {"ok": true, "object_id": 6, "speed_ticks": 2, "collision_flags": 0x50,
+		"programs": [_program([{"control": 0x50, "sprite_selector": 0x21,
+			"source_y_offset": 3, "source_x_offset": -2}])]}
+	var terminal_objects: RefCounted = AttackObjects.new()
+	_check(terminal_objects.begin(0x1c, {0x1c: fire_contact_frame, 0x2c: fire_terminal_frame}, 0,
+				Vector3.ZERO, 0x01, Callable(projector, "project"), 0x80,
+				Callable(self, "_allow_tile_collision"), _fire_patterns(), Callable(self, "_query_fire_targets")) and
+			terminal_objects.begin_fire_hit(5, _fire_targets[0], {0x1c: fire_contact_frame, 0x2c: fire_terminal_frame},
+				Vector3.ZERO) and terminal_objects.active_slots().size() == 1 and
+			terminal_objects.active_slots()[0].slot_id == 6 and terminal_objects.active_slots()[0].function_state == 7 and
+			terminal_objects.tick({0x1c: fire_contact_frame, 0x2c: fire_terminal_frame}) and
+			is_equal_approx(terminal_objects.attack_probes()[0].position.x, 2.875) and
+			is_equal_approx(terminal_objects.attack_probes()[0].position.z, 2.1875),
+			"Fire contact replaces the travelling slot with source state 7 and positions its first record from the target")
 	if _failures.is_empty():
 		print("FFA player attack object self-test: %d checks passed" % _checks)
 		quit(0)

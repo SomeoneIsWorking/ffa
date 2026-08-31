@@ -6,6 +6,7 @@ const ItemEffects = preload("res://godot/game/item_effects.gd")
 const StatBuff = preload("res://godot/game/player_stat_buff.gd")
 const SpellEffects = preload("res://godot/game/spell_effects.gd")
 const NpcStatusEffects = preload("res://godot/game/npc_status_effects.gd")
+const PlayerCombatInputs = preload("res://godot/game/ffa_player_combat_inputs.gd")
 const FIRE_SPELL_ID := 5
 
 ## Applies the native player's equipped item and spell effects through their state owners.
@@ -127,7 +128,7 @@ func cast_equipped_spell(stats: Dictionary, npc_targets: Array = []) -> Dictiona
 	if definition.is_empty():
 		return _failure("spell ID %d is not decoded" % spell_id)
 	if spell_id == FIRE_SPELL_ID:
-		return begin_equipped_fire_spell()
+		return begin_equipped_fire_spell(stats)
 	if spell_id not in [SpellEffects.CURE_SPELL_ID, SpellEffects.HEAL_SPELL_ID,
 			SpellEffects.MUTE_SPELL_ID, SpellEffects.SLEEP_SPELL_ID]:
 		return _failure("spell ID %d has no ported native effect" % spell_id)
@@ -173,7 +174,7 @@ func cast_equipped_spell(stats: Dictionary, npc_targets: Array = []) -> Dictiona
 		"npc_status_remaining_ticks": int(npc_status_result.remaining_ticks),
 	}
 
-func begin_equipped_fire_spell() -> Dictionary:
+func begin_equipped_fire_spell(stats: Dictionary = {}) -> Dictionary:
 	if _inventory == null or _inventory.equipped_magic_id == Inventory.EMPTY_ID:
 		return _failure("no spell equipped")
 	var spell_id: int = _inventory.equipped_magic_id & 0x7F
@@ -185,11 +186,18 @@ func begin_equipped_fire_spell() -> Dictionary:
 	var cost: int = int(definition.get("mana_cost", 0))
 	if not _mana.can_spend(cost):
 		return _failure("not enough mana")
+	if not stats.has("wisdom") or typeof(stats.wisdom) != TYPE_INT:
+		return _failure("Fire spell needs the current Wisdom byte")
+	var magic_power := PlayerCombatInputs.resolve_magic_power(spell_id, _spell_definitions,
+		int(stats.wisdom), int(stats.wisdom))
+	if not magic_power.ok:
+		return _failure("Fire magic-power setup failed: %s" % magic_power.error)
 	if not _mana.spend(cost):
 		return _failure("mana changed before Fire cast")
 	var will_used: int = _will.consume()
 	return {"ok": true, "spell_id": spell_id, "mana_cost": cost,
-		"mana_remaining": _mana.current_mana, "will_used": will_used, "attack_spell": true}
+		"mana_remaining": _mana.current_mana, "will_used": will_used, "attack_spell": true,
+		"attack_elements": int(definition.element_mask), "magic_power": int(magic_power.total_magic_power)}
 
 static func _failure(message: String) -> Dictionary:
 	return {"ok": false, "error": message}

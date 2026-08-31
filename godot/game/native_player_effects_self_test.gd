@@ -22,7 +22,7 @@ func _init() -> void:
 		0x13: {"multi_use": false, "default_amount": 0, "element_mask": 0x80, "bonus_mask": 0},
 	}
 	var spells := {2: {"mana_cost": 1}, 4: {"mana_cost": 1, "element_mask": 0x80},
-		5: {"mana_cost": 3}}
+		5: {"mana_cost": 3, "element_mask": 0x02, "power": 8}}
 	var equipment := {1: {"power": 4}}
 	var inventory_result := Inventory.create(items, spells, equipment)
 	_check(inventory_result.ok, "player-effect fixture creates native inventory")
@@ -92,10 +92,11 @@ func _init() -> void:
 	_check(inventory.give_magic(5).added and inventory.equip_magic(5),
 		"fixture equips the decoded Fire spell")
 	will.fill()
-	spell = effects.begin_equipped_fire_spell()
+	spell = effects.begin_equipped_fire_spell(stats)
 	_check(spell.ok and spell.attack_spell and spell.mana_cost == 3 and spell.mana_remaining == 1 and
-		spell.will_used == Will.MAX_CHARGE and mana.current_mana == 1 and will.charge == 0,
-		"Fire dispatch spends decoded mana and atomically retains then clears its Will charge")
+		spell.will_used == Will.MAX_CHARGE and spell.attack_elements == 0x02 and spell.magic_power == 12 and
+		mana.current_mana == 1 and will.charge == 0,
+		"Fire dispatch retains source magic inputs while spending mana and atomically clearing Will")
 	var empty_inventory: RefCounted = Inventory.create(items, spells, equipment).inventory
 	var empty_effects: RefCounted = Effects.new(empty_inventory, items, spells, vitals, mana,
 		status, random, will)

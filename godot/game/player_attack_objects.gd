@@ -4,7 +4,9 @@ extends RefCounted
 ## Bounded native model of bank01's seven reserved player attack objects (IDs $00..$06).
 ## This owner executes the normal program subset: a record with low control bits clear updates its
 ## slot, and control bit 3 starts the source's `animation_type + $10` follow-up frame in that frame's
-## declared object slot. Other source function-state controls remain explicit refusals until ported.
+## declared object slot. Fire's source-hit handoff enters state 7, whose records are positioned from
+## its selected target rather than the player. Other source function-state controls remain explicit
+## refusals until ported.
 
 const AttackFrameDecoder = preload("res://godot/assets/ffa_attack_frame_decoder.gd")
 const FireSelector = preload("res://godot/game/fire_homing_target_selector.gd")
@@ -70,6 +72,10 @@ func tick(frames: Dictionary, player_source_position: Vector3 = Vector3.ZERO,
 			if not _tick_fire_pattern_motion(slot_id):
 				return false
 			continue
+		if int(slot.function_state) == 7:
+			if not _tick_fire_terminal(slot_id, frames):
+				return false
+			continue
 		if int(slot.speed_timer) > 0:
 			slot.speed_timer = int(slot.speed_timer) - 1
 			slots[slot_id] = slot
@@ -94,6 +100,30 @@ func attack_probes() -> Array[Dictionary]:
 			"range_pixels": int(frame.get("range_pixels", 0)), "direction": int(slot.direction),
 				"position": slot.position})
 	return probes
+
+## `playerOrFriendlyAttackCollisionHandling` destroys the travelling Fire object and starts
+## `call_01_5c9f`: its current animation frame plus `$10` runs as state 7 around the selected NPC.
+func begin_fire_hit(slot_id: int, target: Dictionary, frames: Dictionary, player_source_position: Vector3) -> bool:
+	if slot_id < 0 or slot_id >= SLOT_COUNT or not bool(slots[slot_id].active):
+		return _fail("Fire hit names an inactive attack slot %d" % slot_id)
+	if not target.has("object_id") or typeof(target.object_id) != TYPE_INT or \
+			not (target.get("position", null) is Vector3):
+		return _fail("Fire hit needs the selected NPC ID and authored position")
+	var source_slot: Dictionary = slots[slot_id]
+	var follow_up_type := int(source_slot.frame_type) + FOLLOW_UP_FRAME_DELTA
+	var stream_index := int(source_slot.stream_index)
+	var motion_direction := int(source_slot.motion_direction)
+	for index in SLOT_COUNT:
+		slots[index] = _inactive_slot(index)
+	if not _activate_frame(follow_up_type, frames, stream_index, player_source_position, motion_direction):
+		return false
+	var terminal_slot_id := int((frames[follow_up_type] as Dictionary).object_id)
+	var terminal: Dictionary = slots[terminal_slot_id]
+	terminal.function_state = 7
+	terminal.fire_target_id = int(target.object_id)
+	terminal.fire_terminal_position = target.position
+	slots[terminal_slot_id] = terminal
+	return _tick_fire_terminal(terminal_slot_id, frames)
 
 func _activate_frame(frame_type: int, frames: Dictionary, stream_index: int, source_position: Vector3,
 		motion_direction: int = 0) -> bool:
@@ -279,6 +309,59 @@ func _tick_fire_pattern_motion(slot_id: int) -> bool:
 	slot.speed_timer = 2
 	slots[slot_id] = slot
 	return true
+
+## `attackObjectFunction07` advances at the selected frame's speed and moves every decoded record
+## onto the live Fire target plus its signed source offset. The source calls it once when the hit
+## promotes `$1c` to `$2c`, so this entry consumes that initial timer tick immediately.
+func _tick_fire_terminal(slot_id: int, frames: Dictionary) -> bool:
+	var slot := slots[slot_id]
+	if int(slot.speed_timer) > 0:
+		slot.speed_timer = int(slot.speed_timer) - 1
+		slots[slot_id] = slot
+		if int(slot.speed_timer) > 0:
+			return true
+	return _advance_fire_terminal(slot_id, frames)
+
+func _advance_fire_terminal(slot_id: int, frames: Dictionary) -> bool:
+	var slot := slots[slot_id]
+	var records: Array = slot.records
+	var current_step := int(slot.step)
+	if current_step >= records.size():
+		for index in SLOT_COUNT:
+			slots[index] = _inactive_slot(index)
+		return true
+	slot.record = records[current_step]
+	var anchor: Variant = _fire_terminal_anchor(slot)
+	if not anchor is Vector3:
+		return _fail("Fire terminal state has no selected target position")
+	slot.position = _record_position(anchor, slot.record)
+	slot.direction = _record_direction(slot.record)
+	slot.step = current_step + 1
+	slot.speed_timer = int(slot.speed_ticks)
+	slots[slot_id] = slot
+	if (int((slot.record as Dictionary).control) & CONTROL_SPAWNS_FOLLOW_UP_FRAME) != 0:
+		return _start_fire_terminal_follow_up(slot_id, frames, anchor)
+	return true
+
+func _start_fire_terminal_follow_up(slot_id: int, frames: Dictionary, anchor: Vector3) -> bool:
+	var slot := slots[slot_id]
+	var follow_up_type := int(slot.frame_type) + FOLLOW_UP_FRAME_DELTA
+	if not _activate_frame(follow_up_type, frames, int(slot.stream_index), anchor, int(slot.motion_direction)):
+		return false
+	var child_slot_id := int((frames[follow_up_type] as Dictionary).object_id)
+	var child: Dictionary = slots[child_slot_id]
+	child.function_state = 7
+	child.fire_target_id = int(slot.fire_target_id)
+	child.fire_terminal_position = anchor
+	slots[child_slot_id] = child
+	return true
+
+func _fire_terminal_anchor(slot: Dictionary):
+	var target := _fire_target(slot)
+	if target.get("position", null) is Vector3:
+		return target.position
+	var retained: Variant = slot.get("fire_terminal_position", null)
+	return retained if retained is Vector3 else null
 
 func _fire_target(slot: Dictionary) -> Dictionary:
 	if not _fire_homing_targets.is_valid() or not slot.has("fire_target_id"):

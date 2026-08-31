@@ -23,6 +23,7 @@ static func collect(world: Variant, roster: Variant, targets: Array[Dictionary])
 		if not runtime_position is Vector2i:
 			return _failure("Fire homing target source coordinate conversion failed")
 		target["runtime_position"] = runtime_position
+		target["position"] = roster.actors[index].position
 		snapshots.append(target)
 	return {"ok": true, "targets": snapshots}
 
