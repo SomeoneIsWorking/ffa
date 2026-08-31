@@ -120,7 +120,7 @@ a Clang/Ninja build, CTest, the application selftest, and clang-tidy. The most r
 passed on 2026-08-31 after the status-infliction and build-root milestone: format; the 334-file structure
 check with the Godot session held at its 757-line ratchet; every Python instrument selftest; the
 Godot editor load and all 54 configured Godot self-tests, including thirteen asset-cache checks,
-ten real-scene player-status-presentation checks, 108 real-ROM session checks, and twelve
+ten real-scene player-status-presentation checks, 110 real-ROM session checks, and twelve
 production-scene startup checks plus seven real-ROM status-infliction checks; the exact 84-byte/scalar new-game, 480-case/36,992-tick NPC-action,
 and eight-case player-shield-contact live oracles with mutations rejected; 52/52 CTest cases;
 16/16 application selftests; and all 57 configured first-party translation units under aggregate
@@ -221,14 +221,14 @@ reloads the scene without moving that policy into the session (issue #122). `god
 spawn and support projection used by the session. `godot/assets/ffa_rom_source.gd` validates the supplied base image
 by size and SHA-1; `godot/assets/ffa_private_file_store.gd` owns transactional replacement for
 the import, selection, and asset-cache bytes; and `godot/assets/ffa_asset_cache.gd` provisions or
-loads a versioned, checksummed bundle keyed by that SHA-1 and the sorted authored actor set. Its
+loads a versioned, checksummed bundle keyed by that SHA-1 and the source-reachable NPC definition set. Its
 thirteen-case real-ROM self-test proves all sixteen normal/Moogle player poses and Moogle's complete
 `$9c-$b3` source-tile range, rejects a checksum-valid out-of-range pose set, restores the canonical
 bundle, reloads it without source bytes, rejects wrong actor sets,
 non-numeric IDs, stale schema, outer/payload checksum corruption, and a malformed envelope, and proves automatic
 rebuild; `./run.sh --provision` exposes the same production path without launching (instrument I036,
 issue #126). The session has no raw-ROM member. `godot/assets/ffa_player_decoder.gd`, `godot/assets/ffa_npc_decoder.gd`,
-`godot/app/player_billboard.gd`, `godot/app/npc_billboard.gd`, and `godot/app/native_npc_roster.gd` decode, bind, and present FFA actors during
+`godot/app/player_billboard.gd`, `godot/app/npc_billboard.gd`, `godot/app/native_room_npc_lifecycle.gd`, and `godot/app/native_npc_roster.gd` decode, activate, bind, and present FFA actors during
 scene initialization. `godot/assets/ffa_attack_frame_decoder.gd` decodes the evidenced sword header,
 all 16 directional stream pointers, and signed source-offset records; `godot/game/active_attack.gd`
 runs the FFA normal or full-Will special holding/standing sword stream selected from the Will-bar
@@ -254,6 +254,11 @@ XP 0, next-XP 16, money 50, status 0, and Will 1. The original title path has no
 seed because it sources the pair from save-integrity register results and advances it every VBlank;
 the native session therefore names its deterministic zero-pair as adapted host policy rather than
 claiming byte parity.
+The room lifecycle maps the player's authored position back to map-$00 room coordinates, evaluates
+source script flags, clears/rebuilds the one shared runtime roster on a room transition or durable-
+state restore, and leaves an inactive source room empty without consuming RNG. The real-scene session
+test covers both the inactive `(7,5)` new-game state and a flag-enabled source roster through combat,
+status, save reconstruction, projectiles, and contact.
 `godot/game/enemy_contact_damage.gd` ports the player-side eight-pixel planar contact predicate,
 the `$3c` damaged timer, and `playerHit`'s defense-plus-random arithmetic; player total DP is
 derived by the canonical new-game owner from Stamina plus equipped helm/armor. The real-ROM session self-test walks

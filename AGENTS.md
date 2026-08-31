@@ -45,6 +45,8 @@ the separate occupancy-based obstruction query shared by native player/NPC stepp
 alter authored floor heights. The Godot native scene may open the supplied FFA ROM
 during initialization to prepare presentation assets; AoM and DX inputs remain offline development
 references and are never opened by the Godot runtime.
+`godot/app/native_room_npc_lifecycle.gd` owns source-room NPC activation/lifetime from the world
+position seam; the session composes it and never substitutes `native-actors.txt` for production.
 
 **Host rendering follows Dusklight's ownership boundaries, adapted to SDL_GPU.** `app/window` owns
 OS window/event presentation, `render/camera_rig` turns game state into a pose,

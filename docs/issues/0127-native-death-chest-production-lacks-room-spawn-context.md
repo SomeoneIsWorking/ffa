@@ -89,3 +89,12 @@ and adapts optional billboards. It invokes source construction immediately per a
 following count/location roll sees the two `spawnNPC` RNG reads; the old room-only parallel actor
 collection was removed. The issue remains open because the production session still needs one owner
 to activate/clear this roster on source-room changes and reconstruct it after save restore.
+
+`FfaNativeRoomNpcLifecycle` now owns that production transition: it converts the player's authored
+position to its map-$00 room through the world owner, evaluates the room context, clears the old
+shared roster, and creates the new source roster only when the source condition is live. The session
+calls it before NPC ticks and on durable-state restore, so an inactive new-game room stays empty and
+does not consume spawn RNG; a source-active room rebuilds without retaining obsolete actors or
+projectiles. The remaining issue scope is the interactive death-chest actor/open-script boundary:
+the faithful selected types now reach production, but `FfaDeathChestConversion.resolve` is not yet
+wired to a player-visible chest interaction.

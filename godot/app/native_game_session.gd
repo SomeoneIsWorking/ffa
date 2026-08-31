@@ -15,6 +15,7 @@ const EnemyContactDamage = preload("res://godot/game/enemy_contact_damage.gd")
 const EnemyProjectileDamage = preload("res://godot/game/enemy_projectile_damage.gd")
 const PlayerShieldBlock = preload("res://godot/game/player_shield_block.gd")
 const NativeNpcRoster = preload("res://godot/app/native_npc_roster.gd")
+const NativeRoomNpcLifecycle = preload("res://godot/app/native_room_npc_lifecycle.gd")
 const NativeProjectileRoster = preload("res://godot/app/native_npc_projectile_roster.gd")
 const WillCharge = preload("res://godot/game/will_charge.gd")
 const RandomState = preload("res://godot/game/ffa_random.gd")
@@ -81,9 +82,9 @@ var _player_defeated: bool = false
 var _will_charge: RefCounted
 var _random_state: RefCounted
 var _npc_roster: RefCounted
+var _room_npc_lifecycle: RefCounted
 var _projectile_roster: RefCounted
 var _weapon_inputs: Dictionary = {}
-var _target_state: RefCounted
 var _npc_actor: RefCounted
 var _active_attack: RefCounted
 var _targets: Array[Dictionary] = []
@@ -108,15 +109,7 @@ func _ready() -> void:
 		status_label.text = "FFA ROM required\n%s" % _rom_error
 		set_process(false)
 		return
-	var actor_source := NativeNpcRoster.load_from_file()
-	if not actor_source.ok:
-		_fail_session("native actor source failed: %s" % actor_source.error)
-		return
-	var actor_ids := NativeNpcRoster.required_actor_ids(actor_source.entries)
-	if not actor_ids.ok:
-		_fail_session("native actor source failed: %s" % actor_ids.error)
-		return
-	var cached := AssetCache.load_or_build(loaded.bytes, actor_ids.actor_ids)
+	var cached := AssetCache.load_or_build(loaded.bytes, [])
 	loaded.erase("bytes")
 	if not cached.ok:
 		_fail_session("FFA asset provisioning failed: %s" % cached.error)
@@ -207,21 +200,19 @@ func _ready() -> void:
 		return
 	_player = PlayerState.new(authored_spawn)
 	_floor_query = Callable(self, "_floor_for_step")
-	var roster_result := NativeNpcRoster.create(actor_source.entries, _npc_definitions, _npc_stats_by_index,
-		_npc_behavior_table, _random_state, _progression, _floor_query, npc_marker_parent, rabite_marker)
-	if not roster_result.ok:
-		_fail_session("native actor roster failed: %s" % roster_result.error)
+	_room_npc_lifecycle = NativeRoomNpcLifecycle.new(bundle.map00_room_scripts, bundle.npc_spawn_table,
+		bundle.map00_collision, _npc_definitions, _npc_stats_by_index, _npc_behavior_table, _progression,
+		_random_state, _floor_query, npc_marker_parent, rabite_marker)
+	var room_result := _activate_room_npcs(true)
+	if not room_result.ok:
+		_fail_session("native room NPC activation failed: %s" % room_result.error)
 		return
-	_npc_roster = roster_result.roster
 	var projectile_roster_result := NativeProjectileRoster.create(_projectile_definition, _floor_query,
 		projectile_marker_parent)
 	if not projectile_roster_result.ok:
 		_fail_session("native projectile roster failed: %s" % projectile_roster_result.error)
 		return
 	_projectile_roster = projectile_roster_result.roster
-	_npc_actor = _npc_roster.actors[0]
-	_target_state = _npc_roster.records[0].target
-	_targets = _npc_roster.targets
 	_driver = FixedStepDriver.new()
 	_sync_target_state()
 	menu_overlay.present(_menu, _inventory, _item_definitions, _spell_definitions, _equipment_definitions)
@@ -290,11 +281,13 @@ func _fixed_tick(injected_held_buttons: int = -1) -> void:
 		_active_attack != null and _active_attack.active, int(_player_status.flags))
 	if (_player.last_input.newly_pressed_buttons & InputFrame.ITEM) != 0:
 		_last_item_use = _player_effects.use_equipped_item(
-			_player_stats, Callable(self, "_refresh_player_combat_totals"), _npc_roster.target_states())
+		_player_stats, Callable(self, "_refresh_player_combat_totals"),
+		[] if _npc_roster == null else _npc_roster.target_states())
 		if not _refresh_cleared_status(_last_item_use, "item"):
 			return
 	if (_player.last_input.newly_pressed_buttons & InputFrame.SPELL) != 0:
-		_last_spell_cast = _player_effects.cast_equipped_spell(_player_stats, _npc_roster.target_states())
+		_last_spell_cast = _player_effects.cast_equipped_spell(_player_stats,
+			[] if _npc_roster == null else _npc_roster.target_states())
 		if not _refresh_cleared_status(_last_spell_cast, "spell"):
 			return
 	_tick_npc_actor()
@@ -319,6 +312,13 @@ func _fixed_tick(injected_held_buttons: int = -1) -> void:
 	_sync_target_state()
 
 func _tick_npc_actor() -> void:
+	var activated := _activate_room_npcs(false)
+	if not activated.ok:
+		_fail_session("native room NPC activation failed: %s" % activated.error)
+		return
+	if _npc_roster == null:
+		_last_damage_application = {}
+		return
 	var player_source: Variant = world.source_pixel_position(_player.position)
 	if not player_source is Vector2i:
 		_fail_session("native player source coordinate conversion failed")
@@ -336,10 +336,9 @@ func _tick_npc_actor() -> void:
 			_fail_session("native projectile spawn failed: %s" % spawned.error)
 			return
 	for actor_result in result.results:
-		if actor_result.has("damage_application"):
-			_last_damage_application = actor_result.damage_application
-			break
-
+			if actor_result.has("damage_application"):
+				_last_damage_application = actor_result.damage_application
+				break
 func _tick_projectiles() -> void:
 	if _projectile_roster == null:
 		return
@@ -353,6 +352,7 @@ func _tick_projectiles() -> void:
 	for hit in result.hits:
 		_apply_enemy_projectile_damage(hit)
 		break
+
 func _apply_enemy_projectile_damage(hit: Dictionary) -> void:
 	var shield := PlayerShieldBlock.projectile(_player.position, _player.facing,
 		hit.get("position", null), hit.get("direction", null), int(_weapon_inputs.get("shield_elements", 0)),
@@ -405,18 +405,24 @@ func _refresh_player_combat_totals() -> Dictionary:
 		_player_defense = int(defense.effective_defense)
 		_player_elemental_resistances = int(totals.elemental_resistances)
 	return totals
-
 func _refresh_cleared_status(result: Dictionary, source: String) -> bool:
 	var refreshed := PlayerStatusRuntime.refresh_after_clear(
 		result, Callable(self, "_refresh_player_combat_totals"))
 	if not refreshed.ok:
 		_fail_session("native %s status refresh failed: %s" % [source, refreshed.error])
 	return bool(refreshed.ok)
-
 func _sync_target_state() -> void:
-	if _npc_roster == null:
-		return
-	_npc_roster.sync(Callable(self, "_project_for_presentation"))
+	if _npc_roster != null: _npc_roster.sync(Callable(self, "_project_for_presentation"))
+
+func _activate_room_npcs(force: bool) -> Dictionary:
+	if _room_npc_lifecycle == null or _player == null: return {"ok": false, "error": "native room NPC lifecycle is not initialized"}
+	var result: Dictionary = _room_npc_lifecycle.activate_at(_player.position,
+		Callable(world, "authored_room_for_position"), Callable(world, "source_pixel_position"), force)
+	if not result.ok: return result
+	_npc_roster = _room_npc_lifecycle.roster
+	_npc_actor = null if _npc_roster == null or _npc_roster.actors.is_empty() else _npc_roster.actors[0]
+	_targets = _room_npc_lifecycle.current_targets()
+	return result
 
 func _start_sword_attack() -> void:
 	_last_hit_target = -1
@@ -719,14 +725,11 @@ func _apply_native_snapshot(snapshot_data: Dictionary, rebuild_transients: bool)
 	_level_up.reset()
 	_player_defeated = _player_vitals.is_defeated()
 	if rebuild_transients:
-		var roster_reset: Dictionary = _npc_roster.reset_transient_state(_random_state)
+		var roster_reset := _activate_room_npcs(true)
 		if not roster_reset.ok:
 			return roster_reset
 		_player_effects.reset_transient_effects()
 		_projectile_roster.clear()
-		_npc_actor = _npc_roster.actors[0]
-		_target_state = _npc_roster.records[0].target
-		_targets = _npc_roster.targets
 		_main_game_state = 0
 		_will_charge.charge = 1
 		_player_damage_timer = 0

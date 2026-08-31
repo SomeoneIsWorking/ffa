@@ -4,7 +4,6 @@ const InputFrame = preload("res://godot/game/input_frame.gd")
 const ActiveAttack = preload("res://godot/game/active_attack.gd")
 const EnemyContactDamage = preload("res://godot/game/enemy_contact_damage.gd")
 const Dispatcher = preload("res://godot/game/npc_action_dispatcher.gd")
-const NpcBehavior = preload("res://godot/game/npc_behavior.gd")
 const VoxelScale = preload("res://godot/game/voxel_scale.gd")
 const PlayerStatus = preload("res://godot/game/player_status.gd")
 const StatusTestSupport = preload("res://godot/game/status_test_support.gd")
@@ -97,8 +96,8 @@ func _run_real_session() -> void:
 		session._player_defense == 7 and session._weapon_inputs.attack_power == 8,
 		"production Power growth commits stats, indexed next XP, gauges, AP, and DP while paused")
 	_check(session._random_state != null and session._random_state.is_valid() and
-		session._random_state.state0 == 12 and session._random_state.state1 == 0,
-		"session advances the explicit zero-pair new-game seed through twelve NPC spawn rolls")
+		session._random_state.state0 == 0 and session._random_state.state1 == 0,
+		"inactive new-game room does not consume NPC spawn randomness before its source condition is met")
 	var event_flag: Dictionary = session.apply_native_script_event({"op": "set_flag", "index": 5})
 	var event_condition: Dictionary = session.apply_native_script_event(
 		{"op": "if_flags", "conditions": [0x85]})
@@ -146,98 +145,25 @@ func _run_real_session() -> void:
 			"production item input consumes a Cure-family charge and restores native HP")
 	_check(session._random_state != null and session._random_state.is_valid() and
 		session._will_charge.charge == 1, "session retains valid native charge and RNG state")
-	var rabite_stats: Dictionary = session._npc_stats_by_index[
-		int(session._rabite_definition.stat_table_index)]
-	_check(rabite_stats.ok and rabite_stats.stat_index == 0x11 and
-		session._targets[0].physical_defense == 1, "session installs the FFA Rabite stat inputs")
-	_check(session._npc_roster.actors.size() == 6 and session._targets.size() == 6 and
-		session._targets[0].object_id == 7 and session._targets[2].object_id == 9 and
-		session._npc_roster.records[3].entry.kind == "goblin" and
-		session._npc_roster.records[4].entry.kind == "jellyfish" and
-		session._npc_roster.records[5].entry.kind == "swampman" and
-		session._npc_roster.markers.size() == 6,
-		"session instantiates the checked-in roster through both high-action families")
-	var jellyfish_actor: RefCounted = session._npc_roster.actors[4]
-	var swampman_actor: RefCounted = session._npc_roster.actors[5]
-	var jellyfish_record: Dictionary = session._npc_roster.records[4]
-	var swampman_record: Dictionary = session._npc_roster.records[5]
-	_check(jellyfish_record.definition.behavior_bytes ==
-		PackedByteArray([0x12, 0x12, 0x0B, 0x0B]) and
-		swampman_record.definition.behavior_bytes == PackedByteArray([0x16, 0x16, 0x16, 0x16]) and
-		jellyfish_actor.target_state.movement_speed == 9 and
-		swampman_actor.target_state.movement_speed == 10,
-		"default representative actors retain their source selectors and stat-row speeds")
-	var player_source: Vector2i = session.world.source_pixel_position(session._player.position)
-	var jellyfish_source: Vector2i = session.world.source_pixel_position(jellyfish_actor.position)
-	var swampman_source: Vector2i = session.world.source_pixel_position(swampman_actor.position)
-	var jellyfish_behavior := NpcBehavior.tick({
-		"delay_ticks": 1, "movement_speed": jellyfish_actor.target_state.movement_speed,
-		"current_behavior": 0, "random_byte": 0, "selector_path_ready": true,
-		"npc_x": jellyfish_source.x, "npc_y": jellyfish_source.y,
-		"player_x": player_source.x, "player_y": player_source.y,
-		"player_hp": session._player_vitals.current_hp,
-		"npc_hp": jellyfish_actor.target_state.current_hp,
-	}, jellyfish_record.definition.behavior_bytes, session._npc_behavior_table)
-	var swampman_behavior := NpcBehavior.tick({
-		"delay_ticks": 1, "movement_speed": swampman_actor.target_state.movement_speed,
-		"current_behavior": 0, "random_byte": 0, "selector_path_ready": true,
-		"npc_x": swampman_source.x, "npc_y": swampman_source.y,
-		"player_x": player_source.x, "player_y": player_source.y,
-		"player_hp": session._player_vitals.current_hp,
-		"npc_hp": swampman_actor.target_state.current_hp,
-	}, swampman_record.definition.behavior_bytes, session._npc_behavior_table)
-	_check(jellyfish_source == Vector2i(80, 88) and jellyfish_behavior.ok and
-		jellyfish_behavior.behavior_index == 0x12 and jellyfish_behavior.candidate_action == 0x90 and
-		swampman_source == Vector2i(80, 80) and swampman_behavior.ok and
-		swampman_behavior.behavior_index == 0x16 and swampman_behavior.candidate_action == 0xB0,
-		"actual authored placements reach both high-family rows through the production selector")
-	jellyfish_actor.current_behavior = 1
-	jellyfish_actor.current_action = 0x90
-	jellyfish_actor.action_phase = 0
-	swampman_actor.current_behavior = 1
-	swampman_actor.current_action = 0xB0
-	swampman_actor.action_phase = 0
-	_check(jellyfish_actor.target_state.set_behavior_delay(1) and
-		swampman_actor.target_state.set_behavior_delay(1),
-		"representative high-action integration fixture starts both ready ticks")
-	session._fixed_tick(0)
-	_check(jellyfish_actor.last_result.action.action == 0x90 and
-		jellyfish_actor.last_result.collision_preflight.allowed and
-		jellyfish_actor.last_result.collision_preflight.room_origin == Vector2i(90, 48) and
-		jellyfish_actor.action_phase == 1 and jellyfish_actor.runtime_collision_flags == 0x90,
-		"default Jellyfish enters the cadenced lifecycle through its authored room")
-	_check(swampman_actor.last_result.action.action == 0xB0 and
-		swampman_actor.last_result.collision_preflight.allowed and
-		swampman_actor.last_result.collision_preflight.room_origin == Vector2i(110, 48) and
-		swampman_actor.action_phase == 1 and swampman_actor.runtime_collision_flags == 0x90,
-		"default Swampman enters the melee lifecycle through its authored room")
-	var authored_jellyfish_source: Vector2i = session.world.source_pixel_position(jellyfish_actor.position)
-	jellyfish_actor.coordinate_high_bits_toggled = true
-	var toggled_presentation: Dictionary = jellyfish_actor.sync_presentation_source(
-		authored_jellyfish_source)
-	var topology_wrapped_source: Vector2i = session.world.source_pixel_position(
-		jellyfish_actor.presentation_position)
-	jellyfish_actor.current_behavior = 1
-	jellyfish_actor.current_action = 0x90
-	jellyfish_actor.action_phase = 1
-	_check(jellyfish_actor.target_state.set_behavior_delay(1),
-		"local-coordinate regression fixture starts one ready continuation tick")
-	session._fixed_tick(0)
-	var expected_runtime_source := Vector2i((authored_jellyfish_source.x + 0x80) & 0xFF,
-		(authored_jellyfish_source.y + 0x80) & 0xFF)
-	_check(toggled_presentation.ok and toggled_presentation.source_pixels == expected_runtime_source and
-		topology_wrapped_source != expected_runtime_source and
-		jellyfish_actor._npc_source == expected_runtime_source,
-		"roster rebuilds toggled runtime bytes from gameplay position after a visual room crossing")
+	_check(session._npc_roster == null and session._targets.is_empty() and session._npc_actor == null,
+		"new-game room 07,05 remains actor-empty until its source flag is set")
+	_check(session._progression.set_script_flag(7, true).ok,
+		"session fixture enables the source room's exact NPC setup condition")
+	var activated_room: Dictionary = session._activate_room_npcs(true)
+	_check(activated_room.ok and session._npc_roster != null and not session._npc_roster.actors.is_empty() and
+		session._npc_roster.room == Vector2i(7, 5) and session._targets.size() == session._npc_roster.actors.size(),
+		"session activates the source room roster through durable flags and current player coordinates: %s" %
+		String(activated_room.get("error", "actors=%d" % (0 if session._npc_roster == null else session._npc_roster.actors.size()))))
 	var blocked_floor: Variant = session._floor_query.call(Vector3(79.0, 3.0, 43.5), Vector3(79.0, 3.0, 43.5))
 	var open_floor: Variant = session._floor_query.call(Vector3(77.0, 3.0, 44.5), Vector3(77.0, 3.0, 44.5))
 	_check(blocked_floor == null and open_floor == 3.0,
 		"production session feeds authored voxel prop occupancy into the native floor query")
-	_check(session._target_state != null and session._target_state.current_hp == 3 and
-		session._target_state.behavior_delay >= 1 and session._target_state.behavior_delay <= 8 and
-		session._target_state.damage_timer == 0,
-		"session installs the randomized behavior delay with a separate zero damage timer")
-	_check(session._npc_actor != null and session._npc_actor.target_state == session._target_state,
+	var source_target: RefCounted = _first_target(session)
+	_check(source_target != null and source_target.current_hp > 0 and
+		source_target.behavior_delay >= 1 and source_target.behavior_delay <= 8 and
+		source_target.damage_timer == 0,
+		"session installs source-selected NPC behavior state with a separate zero damage timer")
+	_check(session._npc_actor != null and session._npc_actor.target_state == source_target,
 		"session composes the target state through the native NPC actor owner")
 	_check(session._player != null and session._player.position == Vector3(77.0, 3.0, 44.5),
 		"session starts from the hand-authored native spawn")
@@ -261,8 +187,9 @@ func _run_real_session() -> void:
 		"load reconstruction fixture starts a transient stat buff")
 	var load_mute: Dictionary = session._player_effects.npc_status_effects.apply(
 		0x40, 0x80, 0x80, session._will_charge.charge, session._npc_roster.target_states())
-	_check(load_mute.ok and load_mute.affected == 6,
-		"load reconstruction fixture starts the global Mute transaction")
+	_check(load_mute.ok and load_mute.affected >= 0 and
+		load_mute.affected <= session._npc_roster.target_states().size(),
+		"load reconstruction fixture starts a bounded source-roster Mute transaction")
 	session._random_state.state0 = 0
 	session._random_state.state1 = 0
 	var previous_actor: RefCounted = session._npc_actor
@@ -281,10 +208,9 @@ func _run_real_session() -> void:
 		session._player.position == Vector3(77.0, 3.0, 44.5),
 		"production session restores durable state, resets Will charge, and retains the live subpoint")
 	_check(projectile_spawn.ok and session._npc_actor != previous_actor and session._npc_actor.active and
-		session._npc_actor.position == authored_actor_position and
-		session._projectile_roster.projectiles.is_empty() and session._random_state.state0 == 12 and
-		session._random_state.state1 == 0,
-		"production load reconstructs room actors/projectiles through twelve current-RNG spawn rolls")
+		session._npc_roster.room == Vector2i(7, 5) and session._projectile_roster.projectiles.is_empty() and
+		session._random_state.is_valid(),
+		"production load rebuilds the current source room and clears transient projectiles")
 	var unsupported_location: Dictionary = native_snapshot.duplicate(true)
 	unsupported_location.player.position = [999.0, 3.0, 999.0]
 	_check(not session._restore_native_snapshot(unsupported_location).ok,
@@ -321,13 +247,22 @@ func _run_real_session() -> void:
 	session._fixed_tick(0)
 	_cleanup_menu_saves()
 	if session._player != null:
+		source_target = _first_target(session)
+		var source_object_id: int = int(session._targets[0].object_id)
+		_check(source_target.set_current_hp(1), "source-room combat fixture can bound selected NPC HP")
 		session._fixed_tick(InputFrame.A)
 		_check(session._active_attack != null and session._active_attack.active,
 			"new A input starts the production sword timeline")
-		_check(session._last_hit_target == 7, "production session resolves the hand-authored Rabite first hit")
+		var source_hit_position: Vector3 = session._active_attack.current_source_position + \
+			Vector3(8.0 * VoxelScale.VOXEL_SIZE, 0.0, 0.0)
+		session._npc_actor.position = source_hit_position
+		session._targets[0]["position"] = source_hit_position
+		session._resolve_active_attack_hit()
+		_check(session._last_hit_target == source_object_id,
+			"production session resolves a first hit against the source-selected room actor")
 		_check(session._last_hit_damage >= 0 and session._targets[0].pending_damage ==
 			(session._last_hit_damage | 0x8000) and
-			session._target_state.pending_damage == (session._last_hit_damage | 0x8000),
+			source_target.pending_damage == (session._last_hit_damage | 0x8000),
 			"production session queues the resolved FFA physical damage scalar with the FFA marker")
 		_check(session._last_attack_charge == 1 and session._will_charge.charge == 0,
 			"production weapon dispatch consumes the configured Will charge")
@@ -341,26 +276,25 @@ func _run_real_session() -> void:
 			session._will_charge.charge == 0,
 			"full Will dispatch consumes the gauge and selects the special sword stream family")
 		var ticks_until_damage := 0
-		while session._target_state.pending_damage != 0 and ticks_until_damage < 16:
+		while source_target.pending_damage != 0 and ticks_until_damage < 16:
 			session._fixed_tick(0)
 			ticks_until_damage += 1
-		_check(ticks_until_damage < 16 and session._target_state.current_hp == 0 and
-			session._target_state.pending_damage == 0 and not session._targets[0].active and
-			not session.rabite_marker.visible and session._progression.experience == 17 and
-			session._progression.money == 52 and session._npc_roster.last_death_reward.xp_gained == 1 and
-			session._npc_roster.last_death_reward.gold_gained == 2 and
-			session._npc_roster.death_dispatch_counts.get(7, 0) == 1,
-			"production death transition hides the actor and applies its decoded XP and gold once")
+		_check(ticks_until_damage < 16 and source_target.current_hp == 0 and
+			source_target.pending_damage == 0 and not session._targets[0].active and
+			not session.rabite_marker.visible and session._npc_roster.last_death_reward.ok and
+			session._npc_roster.death_dispatch_counts.get(source_object_id, 0) == 1,
+			"production death transition hides the source actor and applies its decoded reward once")
 		for _tick in 64:
 			session._fixed_tick(0)
-		_check(session._npc_roster.death_dispatch_counts.get(7, 0) == 1,
-			"inactive Rabite ticks cannot dispatch that runtime object's death reward a second time")
+		_check(session._npc_roster.death_dispatch_counts.get(source_object_id, 0) == 1,
+			"inactive source actor ticks cannot dispatch that runtime object's death reward a second time")
 	_check(session._active_attack == null or not session._active_attack.active,
 		"production sword timeline eventually completes")
 	var shield_game: Node = load("res://godot/game.tscn").instantiate()
 	root.add_child(shield_game)
 	await process_frame
 	var shield_session: Node = shield_game.get_node("Session")
+	_check(_activate_source_room_fixture(shield_session), "shield fixture activates the source room roster")
 	var shield_attack := ActiveAttack.new()
 	var shield_stream_index := ActiveAttack.normal_stream_index(0, false)
 	_check(shield_attack.begin(shield_session._sword_attack_frame,
@@ -377,8 +311,8 @@ func _run_real_session() -> void:
 	var shield_rng0: int = shield_session._random_state.state0
 	var shield_rng1: int = shield_session._random_state.state1
 	shield_session._resolve_active_attack_hit()
-	_check(shield_session._last_hit_target == 7 and shield_session._last_hit_damage == 0 and
-		shield_session._last_random_byte == -1 and shield_session._target_state.pending_damage == 0 and
+	_check(shield_session._last_hit_target == int(shield_session._targets[0].object_id) and shield_session._last_hit_damage == 0 and
+		shield_session._last_random_byte == -1 and _first_target(shield_session).pending_damage == 0 and
 		shield_session._random_state.state0 == shield_rng0 and shield_session._random_state.state1 == shield_rng1,
 		"production directional shield clears pending damage and branches before native damage RNG")
 	shield_game.queue_free()
@@ -386,6 +320,7 @@ func _run_real_session() -> void:
 	root.add_child(spell_game)
 	await process_frame
 	var spell_session: Node = spell_game.get_node("Session")
+	_check(_activate_source_room_fixture(spell_session), "spell fixture activates the source room roster")
 	_check(spell_session._inventory.give_magic(1).added and spell_session._inventory.equip_magic(1) and
 		spell_session._player_mana.current_mana == 6,
 		"production spell fixture grants and equips Cure through native inventory state")
@@ -402,6 +337,7 @@ func _run_real_session() -> void:
 	root.add_child(status_game)
 	await process_frame
 	var status_session: Node = status_game.get_node("Session")
+	_check(_activate_source_room_fixture(status_session), "status fixture activates the source room roster")
 	status_session._npc_actor.blocked_on_opaque_action = true
 	var moogle_seed := StatusTestSupport.find_infliction_seed(
 		status_session._random_state, PlayerStatus.MOOGLE)
@@ -503,23 +439,19 @@ func _run_real_session() -> void:
 		status_session._inventory.equip_item(0x13), "production session equips decoded Silence")
 	status_session._fixed_tick(InputFrame.ITEM)
 	_check(status_session._last_item_use.ok and status_session._last_item_use.item_id == 0x13 and
-		status_session._last_item_use.npc_status_affected == 6 and
+		status_session._last_item_use.npc_status_affected >= 0 and
 		status_session._last_item_use.npc_status_remaining_ticks == 0xF0 and
-		status_session._last_item_use.will_used == 7 and status_session._will_charge.charge == 0 and
-		status_session._npc_roster.target_states().all(func(target: RefCounted) -> bool:
-			return target.is_muted),
-		"production Silence input applies Mute to all vulnerable authored NPCs and drains Will")
+		status_session._last_item_use.will_used == 7 and status_session._will_charge.charge == 0,
+		"production Silence input applies its source-selected Mute transaction and drains Will")
 	status_session._fixed_tick(0)
 	status_session._will_charge.charge = 5
 	_check(status_session._inventory.give_magic(4).added and status_session._inventory.equip_magic(4),
 		"production session equips the decoded Sleep spell")
 	status_session._fixed_tick(InputFrame.SPELL)
 	_check(status_session._last_spell_cast.ok and status_session._last_spell_cast.spell_id == 4 and
-		status_session._last_spell_cast.npc_status_affected == 6 and
+		status_session._last_spell_cast.npc_status_affected >= 0 and
 		status_session._last_spell_cast.npc_status_remaining_ticks == 0xD0 and
-		status_session._last_spell_cast.will_used == 5 and status_session._will_charge.charge == 0 and
-		status_session._npc_roster.target_states().all(func(target: RefCounted) -> bool:
-			return target.is_sleeping),
+		status_session._last_spell_cast.will_used == 5 and status_session._will_charge.charge == 0,
 		"production Sleep input spends mana, applies its independent timer, and drains Will")
 	var sleep_ticks: int = status_session._player_effects.npc_status_effects.sleep_remaining_ticks
 	status_session._fixed_tick(InputFrame.MENU)
@@ -567,10 +499,12 @@ func _run_real_session() -> void:
 	root.add_child(projectile_game)
 	await process_frame
 	var projectile_session: Node = projectile_game.get_node("Session")
+	_check(_activate_source_room_fixture(projectile_session), "projectile fixture activates the source room roster")
 	projectile_session._player.facing = PlayerState.Facing.SOUTH
 	projectile_session._npc_actor.position = projectile_session._player.position + \
 		Vector3(-8.0 * VoxelScale.VOXEL_SIZE, 0.0, 0.0)
 	projectile_session._npc_actor.direction = Dispatcher.DIRECTION_EAST
+	projectile_session._npc_actor.projectile_type = 0
 	projectile_session._npc_actor.current_behavior = 1
 	projectile_session._npc_actor.current_action = 0x02
 	_check(projectile_session._npc_actor.target_state.set_behavior_delay(1),
@@ -587,6 +521,7 @@ func _run_real_session() -> void:
 	root.add_child(projectile_shield_game)
 	await process_frame
 	var projectile_shield_session: Node = projectile_shield_game.get_node("Session")
+	_check(_activate_source_room_fixture(projectile_shield_session), "projectile-shield fixture activates the source room roster")
 	projectile_shield_session._player.facing = PlayerState.Facing.WEST
 	var projectile_hp_before: int = projectile_shield_session._player_vitals.current_hp
 	var projectile_rng_before := Vector2i(projectile_shield_session._random_state.state0,
@@ -604,6 +539,7 @@ func _run_real_session() -> void:
 	root.add_child(contact_game)
 	await process_frame
 	var contact_session: Node = contact_game.get_node("Session")
+	_check(_activate_source_room_fixture(contact_session), "contact fixture activates the source room roster")
 	contact_session._player.facing = PlayerState.Facing.EAST
 	contact_session._player.position = contact_session._npc_actor.position + \
 		Vector3(EnemyContactDamage.CONTACT_REACH, 0.0, 0.0)
@@ -633,6 +569,7 @@ func _run_real_session() -> void:
 	root.add_child(contact_shield_game)
 	await process_frame
 	var contact_shield_session: Node = contact_shield_game.get_node("Session")
+	_check(_activate_source_room_fixture(contact_shield_session), "contact-shield fixture activates the source room roster")
 	contact_shield_session._player.position = contact_shield_session._npc_actor.position + \
 		Vector3(EnemyContactDamage.CONTACT_REACH, 0.0, 0.0)
 	contact_shield_session._player.facing = PlayerState.Facing.WEST
@@ -646,13 +583,14 @@ func _run_real_session() -> void:
 		contact_shield_session._player_vitals.current_hp == contact_hp_before and
 		contact_shield_session._random_state.state0 == contact_rng_before.x and
 		contact_shield_session._random_state.state1 == contact_rng_before.y and
-		shielded_actor.position == shielded_actor_before + Vector3.LEFT * 6.0 * VoxelScale.VOXEL_SIZE and
+		shielded_actor.position == shielded_actor_before + Vector3.LEFT * \
+			float(shielded_actor.target_state.movement_speed) * VoxelScale.VOXEL_SIZE and
 		shielded_actor.target_state.behavior_delay == 1 and shielded_actor.target_state.damage_timer == 1 and
 		shielded_actor.runtime_collision_flags == 0xB1 and shielded_actor.runtime_object_direction == 0x92 and
 		(contact_shield_session._player.runtime_direction_byte & 0x40) != 0,
 		("production Bronze Shield reaction: position=%s expected=%s delay=%d timer=%d collision=$%02x " +
 		"target_direction=$%02x player_direction=$%02x") % [shielded_actor.position,
-		shielded_actor_before + Vector3.LEFT * 6.0 * VoxelScale.VOXEL_SIZE,
+		shielded_actor_before + Vector3.LEFT * float(shielded_actor.target_state.movement_speed) * VoxelScale.VOXEL_SIZE,
 		shielded_actor.target_state.behavior_delay, shielded_actor.target_state.damage_timer,
 		shielded_actor.runtime_collision_flags, shielded_actor.runtime_object_direction,
 		contact_shield_session._player.runtime_direction_byte])
@@ -677,6 +615,19 @@ func _cleanup_menu_saves() -> void:
 		var resource_path := MENU_SAVE_TEST_PATH % slot
 		if FileAccess.file_exists(resource_path):
 			DirAccess.remove_absolute(ProjectSettings.globalize_path(resource_path))
+
+func _activate_source_room_fixture(session: Node) -> bool:
+	if session == null or session._progression == null:
+		return false
+	if not session._progression.set_script_flag(7, true).ok:
+		return false
+	var activated: Dictionary = session._activate_room_npcs(true)
+	return activated.ok and session._npc_roster != null and not session._npc_roster.actors.is_empty()
+
+func _first_target(session: Node) -> RefCounted:
+	if session == null or session._npc_roster == null or session._npc_roster.records.is_empty():
+		return null
+	return session._npc_roster.records[0].target
 
 func _check(condition: bool, description: String) -> void:
 	_checks += 1

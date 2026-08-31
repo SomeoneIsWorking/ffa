@@ -67,6 +67,11 @@ func support(name: String):
 func authored_spawn() -> Variant:
 	return spawn_position
 
+func room_for_position(source_position: Vector3) -> Variant:
+	if not source_position.is_finite() or source_position.x < 0.0 or source_position.z < 0.0:
+		return null
+	return Vector2i(floori(source_position.x / float(ROOM_WIDTH)),
+		floori(source_position.z / float(ROOM_HEIGHT)))
 
 ## Convert an aligned authored map position into the unsigned source pixels consumed by the FFA
 ## NPC selector. Room dimensions are part of the hand-authored map contract: ten source cells by
@@ -74,8 +79,9 @@ func authored_spawn() -> Variant:
 func source_pixel_position(source_position: Vector3) -> Variant:
 	if not source_position.is_finite() or source_position.x < 0.0 or source_position.z < 0.0:
 		return null
-	var room := Vector2i(floori(source_position.x / float(ROOM_WIDTH)),
-		floori(source_position.z / float(ROOM_HEIGHT)))
+	var room: Variant = room_for_position(source_position)
+	if not room is Vector2i:
+		return null
 	var local_x := (source_position.x - float(room.x * ROOM_WIDTH)) * float(VOXELS_PER_CELL)
 	var local_z := (source_position.z - float(room.y * ROOM_HEIGHT)) * float(VOXELS_PER_CELL)
 	var pixel_x := roundi(local_x)

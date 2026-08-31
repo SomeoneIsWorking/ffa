@@ -122,6 +122,11 @@ func source_pixel_position(source_position: Vector3):
 		return null
 	return _topology.source_pixel_position(source_position)
 
+func authored_room_for_position(source_position: Vector3):
+	if _topology == null:
+		return null
+	return _topology.room_for_position(source_position)
+
 
 func authored_room_keys() -> Array[Vector2i]:
 	if _topology == null:
