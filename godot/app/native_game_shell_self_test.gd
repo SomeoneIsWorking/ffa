@@ -62,12 +62,12 @@ func _run() -> void:
 		session.process_mode == Node.PROCESS_MODE_DISABLED,
 		"startup load restores through the transactional controller while simulation remains held")
 	var held_result: Dictionary = game.handle_startup_input(InputFrame.A)
-	_check(held_result.waiting_for_release and not game._started and session._active_attack == null,
+	_check(held_result.waiting_for_release and not game._started and session._attack_runtime.active_attack == null,
 		"held confirm input cannot enter gameplay or start an attack")
 	var started: Dictionary = game.handle_startup_input(0)
 	_check(started.started and game._started and not game.startup_overlay.visible and
 		session.process_mode == Node.PROCESS_MODE_INHERIT and session._player.tick_count == 0 and
-		session._active_attack == null,
+		session._attack_runtime.active_attack == null,
 		"releasing controls enters the loaded session at tick zero without leaked input")
 	game.queue_free()
 	await process_frame
@@ -83,7 +83,7 @@ func _run() -> void:
 	_check(new_game_result.selected and new_game_result.command == {"operation": "new_game"} and
 		new_game_scene._started and new_game_session.process_mode == Node.PROCESS_MODE_INHERIT and
 		new_game_session._player_vitals.current_hp == 19 and new_game_session._player.tick_count == 0 and
-		new_game_session._active_attack == null,
+		new_game_session._attack_runtime.active_attack == null,
 		"production New Game path enters canonical state only after confirm release")
 	new_game_scene.queue_free()
 	await process_frame

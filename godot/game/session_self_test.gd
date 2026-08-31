@@ -168,7 +168,7 @@ func _run_real_session() -> void:
 		"session composes the target state through the native NPC actor owner")
 	_check(session._player != null and session._player.position == Vector3(77.0, 3.0, 44.5),
 		"session starts from the hand-authored native spawn")
-	_check(session._active_attack == null, "session begins without an active attack")
+	_check(session._attack_runtime.active_attack == null, "session begins without an active attack")
 	_check(session._projectile_definition.ok and session._projectile_definition.projectile_type == 0 and
 		session._projectile_definition.collision_flags == 0x62,
 		"session decodes the Rabite's FFA enemy-cardinal projectile during initialization")
@@ -243,7 +243,7 @@ func _run_real_session() -> void:
 		"production system menu confirms, saves, mutates, and loads slot 1 while simulation stays paused")
 	session._fixed_tick(InputFrame.B)
 	session._fixed_tick(InputFrame.B)
-	_check(session._active_attack == null,
+	_check(session._attack_runtime.active_attack == null,
 		"the held menu-close button is synchronized instead of leaking into gameplay as an attack")
 	session._fixed_tick(0)
 	_cleanup_menu_saves()
@@ -254,28 +254,29 @@ func _run_real_session() -> void:
 		session._fixed_tick(InputFrame.A)
 		_check(session._has_active_player_attack(),
 			"new A input starts the source-selected production sword behavior")
-		var attack_probe: Dictionary = session._active_attack.attack_probe() if session._active_attack != null and \
-			session._active_attack.active else session._player_attack_objects.attack_probes()[0]
+		var attack_probe: Dictionary = session._attack_runtime.active_attack.attack_probe() if \
+			session._attack_runtime.active_attack != null and session._attack_runtime.active_attack.active else \
+			session._attack_runtime.attack_objects.attack_probes()[0]
 		var source_hit_position: Vector3 = attack_probe.position + \
 			Vector3(8.0 * VoxelScale.VOXEL_SIZE, 0.0, 0.0)
 		session._npc_actor.position = source_hit_position
 		session._targets[0]["position"] = source_hit_position
 		session._resolve_active_attack_hit(attack_probe)
-		_check(session._last_hit_target == source_object_id,
+		_check(session._attack_runtime.last_hit_target == source_object_id,
 			"production session resolves a first hit against the source-selected room actor")
-		_check(session._last_hit_damage >= 0 and session._targets[0].pending_damage ==
-			(session._last_hit_damage | 0x8000) and
-			source_target.pending_damage == (session._last_hit_damage | 0x8000),
+		_check(session._attack_runtime.last_hit_damage >= 0 and session._targets[0].pending_damage ==
+			(session._attack_runtime.last_hit_damage | 0x8000) and
+			source_target.pending_damage == (session._attack_runtime.last_hit_damage | 0x8000),
 			"production session queues the resolved FFA physical damage scalar with the FFA marker")
-		_check(session._last_attack_charge == 1 and session._will_charge.charge == 0,
+		_check(session._attack_runtime.last_attack_charge == 1 and session._will_charge.charge == 0,
 			"production weapon dispatch consumes the configured Will charge")
-		_check(not session._last_attack_was_special,
+		_check(not session._attack_runtime.last_attack_was_special,
 			"non-full Will dispatch uses the normal sword stream family")
 		while session._has_active_player_attack():
 			session._fixed_tick(0)
 		session._will_charge.charge = session._will_charge.MAX_CHARGE
 		session._fixed_tick(InputFrame.A)
-		_check(session._last_attack_was_special and session._last_attack_charge == session._will_charge.MAX_CHARGE and
+		_check(session._attack_runtime.last_attack_was_special and session._attack_runtime.last_attack_charge == session._will_charge.MAX_CHARGE and
 			session._will_charge.charge == 0,
 			"full Will dispatch consumes the gauge and selects the special sword stream family")
 		var ticks_until_damage := 0
@@ -293,7 +294,7 @@ func _run_real_session() -> void:
 			session._fixed_tick(0)
 		_check(session._npc_roster.death_dispatch_counts.get(source_object_id, 0) == 1,
 			"inactive source actor ticks cannot dispatch that runtime object's death reward a second time")
-	_check(session._active_attack == null or not session._active_attack.active,
+	_check(session._attack_runtime.active_attack == null or not session._attack_runtime.active_attack.active,
 		"production sword timeline eventually completes")
 	var chest_game: Node = load("res://godot/game.tscn").instantiate()
 	root.add_child(chest_game)
@@ -338,10 +339,10 @@ func _run_real_session() -> void:
 	_check(shield_attack.begin(shield_session._sword_attack_frame,
 		shield_session._sword_attack_programs[shield_stream_index], 0, shield_session._player.position),
 		"shield integration fixture starts the decoded production sword program")
-	shield_session._active_attack = shield_attack
-	shield_session._last_hit_target = -1
-	shield_session._last_hit_damage = -1
-	shield_session._last_random_byte = -1
+	shield_session._attack_runtime.active_attack = shield_attack
+	shield_session._attack_runtime.last_hit_target = -1
+	shield_session._attack_runtime.last_hit_damage = -1
+	shield_session._attack_runtime.last_random_byte = -1
 	shield_session._targets[0]["position"] = shield_attack.current_source_position + \
 		Vector3(8.0 * VoxelScale.VOXEL_SIZE, 0.0, 0.0)
 	shield_session._targets[0]["direction"] = Dispatcher.DIRECTION_WEST
@@ -349,8 +350,9 @@ func _run_real_session() -> void:
 	var shield_rng0: int = shield_session._random_state.state0
 	var shield_rng1: int = shield_session._random_state.state1
 	shield_session._resolve_active_attack_hit()
-	_check(shield_session._last_hit_target == int(shield_session._targets[0].object_id) and shield_session._last_hit_damage == 0 and
-		shield_session._last_random_byte == -1 and _first_target(shield_session).pending_damage == 0 and
+	_check(shield_session._attack_runtime.last_hit_target == int(shield_session._targets[0].object_id) and
+		shield_session._attack_runtime.last_hit_damage == 0 and shield_session._attack_runtime.last_random_byte == -1 and
+		_first_target(shield_session).pending_damage == 0 and
 		shield_session._random_state.state0 == shield_rng0 and shield_session._random_state.state1 == shield_rng1,
 		"production directional shield clears pending damage and branches before native damage RNG")
 	shield_game.queue_free()
@@ -407,7 +409,7 @@ func _run_real_session() -> void:
 		status_session._weapon_inputs.base_dp == 14 and status_session._player_defense == 0,
 		"production snapshot restore reconstructs Moogle's zero-defense projection")
 	status_session._fixed_tick(InputFrame.A)
-	_check(status_session._active_attack == null and
+	_check(status_session._attack_runtime.active_attack == null and
 		not status_session._player.attack.last_dispatch_requested,
 		"production Moogle status blocks the normal sword-action edge")
 	status_session._fixed_tick(0)

@@ -3,10 +3,7 @@ extends Node3D
 const RomSource = preload("res://godot/assets/ffa_rom_source.gd")
 const AssetCache = preload("res://godot/assets/ffa_asset_cache.gd")
 const FixedStepDriver = preload("res://godot/game/fixed_step_driver.gd")
-const ActiveAttack = preload("res://godot/game/active_attack.gd")
-const PlayerAttackObjects = preload("res://godot/game/player_attack_objects.gd")
-const CombatResolver = preload("res://godot/game/combat_resolver.gd")
-const DamageResolver = preload("res://godot/game/weapon_damage_resolver.gd")
+const PlayerAttackRuntime = preload("res://godot/game/native_player_attack_runtime.gd")
 const NewGameState = preload("res://godot/game/new_game_state.gd")
 const PlayerVitals = preload("res://godot/game/player_vitals.gd")
 const PlayerMana = preload("res://godot/game/player_mana.gd")
@@ -29,11 +26,13 @@ const ScriptEvents = preload("res://godot/game/native_script_events.gd")
 const AuthoredEventRunner = preload("res://godot/game/native_authored_event_runner.gd")
 const SaveStore = preload("res://godot/game/native_save_store.gd")
 const SaveController = preload("res://godot/game/native_save_controller.gd")
+const SessionSnapshot = preload("res://godot/game/native_session_snapshot.gd")
 const NativeMenuState = preload("res://godot/game/native_menu.gd")
 const PhysicalInput = preload("res://godot/app/physical_input.gd")
 const DarkWorldPresentation = preload("res://godot/app/dark_world_presentation.gd")
 const NativeStatusInflictionController = preload("res://godot/app/native_status_infliction_controller.gd")
 const NativeMessageController = preload("res://godot/app/native_message_controller.gd")
+const NativeGameStatusText = preload("res://godot/app/native_game_status_text.gd")
 const ChestScriptRunner = preload("res://godot/game/native_npc_chest_script_runner.gd")
 const RoomObjectCollision = preload("res://godot/game/room_object_collision.gd")
 const PlayerScriptTouch = preload("res://godot/game/player_script_touch.gd")
@@ -97,15 +96,9 @@ var _room_npc_lifecycle: RefCounted
 var _projectile_roster: RefCounted
 var _weapon_inputs: Dictionary = {}
 var _npc_actor: RefCounted
-var _active_attack: RefCounted
-var _player_attack_objects: RefCounted
+var _attack_runtime: RefCounted
 var _attack_frames: Dictionary = {}
 var _targets: Array[Dictionary] = []
-var _last_hit_target: int = -1
-var _last_hit_damage: int = -1
-var _last_random_byte: int = -1
-var _last_attack_charge: int = 0
-var _last_attack_was_special: bool = false
 var _last_damage_application: Dictionary = {}
 var _last_player_damage: Dictionary = {}
 var _last_projectile_damage: Dictionary = {}
@@ -134,7 +127,7 @@ func _ready() -> void:
 	var sword_frame_with_programs := _sword_attack_frame.duplicate()
 	sword_frame_with_programs["programs"] = _sword_attack_programs
 	_attack_frames[1] = sword_frame_with_programs
-	_player_attack_objects = PlayerAttackObjects.new()
+	_attack_runtime = PlayerAttackRuntime.new()
 	_npc_definitions = bundle.npc_definitions
 	_npc_stats_by_index = bundle.npc_stats_by_index
 	_npc_behavior_table = bundle.npc_behavior_table
@@ -340,19 +333,14 @@ func _fixed_tick(injected_held_buttons: int = -1) -> void:
 	_tick_player_status()
 	if dispatch_requested:
 		_start_sword_attack()
-	if _active_attack != null and _active_attack.active:
-		_active_attack.tick()
-		_resolve_active_attack_hit()
-		if not _active_attack.active:
-			_player.finish_attack_dispatch(false)
-	elif _player_attack_objects != null and not _player_attack_objects.active_slots().is_empty():
-		if not _player_attack_objects.tick(_attack_frames, _player.position,
-				ActiveAttack.FACING_DIRECTION_MASKS[_player.facing]):
-			_fail_session("native attack object update failed: %s" % _player_attack_objects.last_error)
+	if _attack_runtime != null and _attack_runtime.is_active():
+		var attack_tick: Dictionary = _attack_runtime.tick(_attack_frames, _player)
+		if not attack_tick.ok:
+			_fail_session(String(attack_tick.error))
 			return
-		for probe in _player_attack_objects.attack_probes():
+		for probe in attack_tick.probes:
 			_resolve_active_attack_hit(probe)
-		if _player_attack_objects.active_slots().is_empty():
+		if bool(attack_tick.completed):
 			_player.finish_attack_dispatch(false)
 	_sync_target_state()
 
@@ -548,86 +536,24 @@ func _activate_room_npcs(force: bool) -> Dictionary:
 	return result
 
 func _start_sword_attack() -> void:
-	_last_hit_target = -1
-	_last_hit_damage = -1
-	_last_random_byte = -1
-	_last_attack_was_special = _will_charge.charge == WillCharge.MAX_CHARGE
-	_last_attack_charge = _will_charge.consume()
-	var holding_direction: bool = _player.last_input.direction_by_priority() != InputFrame.Direction.NONE
-	var stream_index: int = ActiveAttack.stream_index(_player.facing, holding_direction,
-		_last_attack_was_special)
-	if stream_index < 0 or stream_index >= _sword_attack_programs.size():
-		_rom_error = "sword attack program index %d is not initialized" % stream_index
-		status_label.text = _rom_error
-		set_process(false)
+	var started: Dictionary = _attack_runtime.start(_sword_attack_frame, _sword_attack_programs,
+		_attack_frames, _player, _will_charge, Callable(world, "source_pixel_position"))
+	if not started.ok:
+		_fail_session(String(started.error))
 		return
-	var attack_program: Dictionary = _sword_attack_programs[stream_index]
-	if not _last_attack_was_special:
-		if not _player_attack_objects.begin(1, _attack_frames, stream_index, _player.position):
-			_fail_session("native normal sword attack could not start: %s" % _player_attack_objects.last_error)
-			return
-		for probe in _player_attack_objects.attack_probes():
-			_resolve_active_attack_hit(probe)
-		return
-	var attack := ActiveAttack.new()
-	if not attack.begin(_sword_attack_frame, attack_program, _player.facing, _player.position):
-		_rom_error = "sword attack timeline could not start"
-		status_label.text = _rom_error
-		set_process(false)
-		return
-	_active_attack = attack
-	_resolve_active_attack_hit()
+	for probe in started.probes:
+		_resolve_active_attack_hit(probe)
 
 func _has_active_player_attack() -> bool:
-	return (_active_attack != null and _active_attack.active) or \
-		(_player_attack_objects != null and not _player_attack_objects.active_slots().is_empty())
+	return _attack_runtime != null and _attack_runtime.is_active()
 
 func _resolve_active_attack_hit(attack_probe: Dictionary = {}) -> void:
-	if _last_hit_target >= 0:
+	if _attack_runtime == null or _npc_roster == null:
 		return
-	if attack_probe.is_empty():
-		if _active_attack == null or not _active_attack.active:
-			return
-		attack_probe = _active_attack.attack_probe()
-	var hit := CombatResolver.first_player_attack_hit(attack_probe, _targets)
-	if hit.hit:
-		_last_hit_target = int(hit.target_id)
-		var target_index: int = _npc_roster.target_index(_last_hit_target)
-		if target_index < 0:
-			_fail_session("native attack resolved an unknown NPC object")
-			return
-		var target: Dictionary = _targets[target_index]
-		var target_state: RefCounted = _npc_roster.records[target_index].target
-		if bool(hit.shielded):
-			_last_hit_damage = 0
-			if not target_state.set_pending_damage(0):
-				_fail_session("native shielded-hit clear failed: %s" % target_state.validation_error)
-				return
-			target["pending_damage"] = 0
-			return
-		var random_result: Dictionary = _random_state.next_byte()
-		if not random_result.ok:
-			_fail_session("native random state failed: %s" % random_result.error)
-			return
-		_last_random_byte = int(random_result.value)
-		var damage := DamageResolver.resolve({
-			"attack_power": int(_weapon_inputs.attack_power),
-			"physical_defense": int(target.physical_defense),
-			"attack_elements": int(_weapon_inputs.attack_elements),
-			"weapon_bonus_elements": int(_weapon_inputs.weapon_bonus_elements),
-			"weakness_mask": int(target.weakness_mask),
-			"immunity_mask": int(target.immunity_mask),
-			"charge": _last_attack_charge,
-			"random_byte": _last_random_byte,
-		})
-		if not damage.ok:
-			_fail_session("native damage resolution failed: %s" % damage.error)
-			return
-		_last_hit_damage = int(damage.queued_damage)
-		if not target_state.queue_damage(_last_hit_damage):
-			_fail_session("native target pending-damage update failed: %s" % target_state.validation_error)
-			return
-		target["pending_damage"] = target_state.pending_damage
+	var resolved: Dictionary = _attack_runtime.resolve_hit(attack_probe, _targets, _npc_roster,
+		_weapon_inputs, _random_state)
+	if not resolved.ok:
+		_fail_session(String(resolved.error))
 
 func _try_enemy_contact_damage() -> void:
 	if _player_damage_timer != 0 or _targets.is_empty():
@@ -718,49 +644,13 @@ func _update_presentation() -> void:
 	if world_error != OK:
 		_fail_session("Dark world presentation failed: %s" % error_string(world_error))
 		return
-	var combat_status := ""
-	if _has_active_player_attack():
-		combat_status = "\n%s sword frame %d" % ["Special" if _last_attack_was_special else "Normal",
-			_active_attack.current_step if _active_attack != null and _active_attack.active else
-			int(_player_attack_objects.active_slots()[0].step)]
-	if _last_hit_target >= 0:
-		combat_status += "\nHit NPC $%02X (queued %d)" % [_last_hit_target, _last_hit_damage]
-	if not _last_player_damage.is_empty():
-		combat_status += "\nTouched for %d (timer %d)" % [
-			int(_last_player_damage.damage), _player_damage_timer]
-	if not _last_projectile_damage.is_empty():
-		combat_status += "\nProjectile for %d (timer %d)" % [
-			int(_last_projectile_damage.damage), _player_damage_timer]
-	if not _last_item_use.is_empty():
-		if bool(_last_item_use.get("ok", false)):
-			combat_status += "\nItem $%02X restored %d HP/%d MP (%d left)" % [
-				int(_last_item_use.item_id), int(_last_item_use.restored),
-				int(_last_item_use.mana_restored), int(_last_item_use.remaining)]
-			if int(_last_item_use.get("status_cleared", 0)) != 0:
-				combat_status += "\nCleared status $%02X" % int(_last_item_use.status_cleared)
-		else:
-			combat_status += "\nItem unavailable: %s" % String(_last_item_use.get("error", "unknown"))
-	if not _last_spell_cast.is_empty():
-		if bool(_last_spell_cast.get("ok", false)):
-			combat_status += "\nSpell $%02X restored %d HP (%d MP left)" % [
-				int(_last_spell_cast.spell_id), int(_last_spell_cast.restored),
-				int(_last_spell_cast.mana_remaining)]
-			if int(_last_spell_cast.get("status_cleared", 0)) != 0:
-				combat_status += "\nCleared status $%02X" % int(_last_spell_cast.status_cleared)
-		else:
-			combat_status += "\nSpell unavailable: %s" % String(_last_spell_cast.get("error", "unknown"))
-	if not _last_status_tick.is_empty():
-		if int(_last_status_tick.get("damage", 0)) != 0:
-			combat_status += "\nPoison damage %d" % int(_last_status_tick.damage)
-		if int(_last_status_tick.get("healing", 0)) != 0:
-			combat_status += "\nFuji healing %d" % int(_last_status_tick.healing)
-	if _npc_actor != null and _npc_actor.blocked_on_opaque_action:
-		combat_status += "\nNPC action $%02X needs object-jump port" % _npc_actor.current_action
 	will_bar.present(_will_charge.charge)
-	status_label.text = "FFA native\nHP: %d/%d · MP: %d/%d · DP: %d · AP: %d\nroom-space: %.3f, %.3f, %.3f\nticks: %d\nArrows move · Z/X attack · C item · V spell · M menu%s" % [
-		_player_vitals.current_hp, _player_vitals.max_hp, _player_mana.current_mana,
-		_player_mana.max_mana, _player_defense, _weapon_inputs.attack_power,
-		_player.position.x, _player.position.y, _player.position.z, _player.tick_count, combat_status]
+	status_label.text = NativeGameStatusText.compose({"attack_runtime": _attack_runtime,
+		"player_damage": _last_player_damage, "projectile_damage": _last_projectile_damage,
+		"damage_timer": _player_damage_timer, "item_use": _last_item_use, "spell_cast": _last_spell_cast,
+		"status_tick": _last_status_tick, "npc_actor": _npc_actor, "player": _player,
+		"vitals": _player_vitals, "mana": _player_mana, "weapon_inputs": _weapon_inputs,
+		"player_defense": _player_defense})
 
 func _project_for_presentation(source_position: Vector3) -> Vector3:
 	var projected: Variant = world.project_authored_position(source_position)
@@ -774,15 +664,8 @@ func _floor_for_step(from: Vector3, destination: Vector3):
 	return floor_level
 
 func native_snapshot() -> Dictionary:
-	if _player == null or _inventory == null or _progression == null:
-		return {"ok": false, "error": "native session is not initialized"}
-	return {"ok": true, "version": SaveStore.VERSION, "progression": _progression.snapshot(),
-		"player": {"position": [_player.position.x, _player.position.y, _player.position.z],
-			"facing": _player.facing},
-		"vitals": {"current_hp": _player_vitals.current_hp, "max_hp": _player_vitals.max_hp},
-		"mana": {"current_mana": _player_mana.current_mana, "max_mana": _player_mana.max_mana},
-		"status": _player_status.snapshot(), "inventory": _inventory.snapshot(),
-		"player_stats": _player_stats.duplicate()}
+	return SessionSnapshot.capture(SaveStore.VERSION, _player, _progression, _inventory, _player_vitals,
+		_player_mana, _player_status, _player_stats)
 func startup_status() -> Dictionary:
 	return {"ok": _rom_error.is_empty() and _player != null,
 		"error": _rom_error if not _rom_error.is_empty() else "native session is not initialized"}
@@ -817,47 +700,12 @@ func _restore_native_rollback_snapshot(snapshot_data: Dictionary) -> Dictionary:
 	return _apply_native_snapshot(snapshot_data, false)
 
 func _apply_native_snapshot(snapshot_data: Dictionary, rebuild_transients: bool) -> Dictionary:
-	if int(snapshot_data.get("version", -1)) != SaveStore.VERSION:
-		return {"ok": false, "error": "native snapshot version is unsupported"}
-	for key in ["progression", "player", "vitals", "mana", "status", "inventory",
-			"player_stats"]:
-		if not snapshot_data.has(key):
-			return {"ok": false, "error": "native snapshot is missing '%s'" % key}
-	var player_data: Dictionary = snapshot_data.player
-	var position_data: Array = player_data.get("position", [])
-	if position_data.size() != 3:
-		return {"ok": false, "error": "native snapshot position must have three values"}
-	var position := Vector3(float(position_data[0]), float(position_data[1]), float(position_data[2]))
-	if not position.is_finite() or _floor_query.call(position, position) == null:
-		return {"ok": false, "error": "native snapshot location is outside authored world"}
-	var facing := int(player_data.get("facing", -1))
-	if facing < PlayerState.Facing.EAST or facing > PlayerState.Facing.SOUTH:
-		return {"ok": false, "error": "native snapshot facing is invalid"}
-	var progression_result: Dictionary = _progression.restore(snapshot_data.progression)
-	if not progression_result.ok:
-		return progression_result
-	var inventory_result: Dictionary = _inventory.restore(snapshot_data.inventory)
-	if not inventory_result.ok:
-		return inventory_result
-	var vitals_data: Dictionary = snapshot_data.vitals
-	if not _player_vitals.set_max_hp(int(vitals_data.max_hp)) or \
-			not _player_vitals.set_current_hp(int(vitals_data.current_hp)):
-		return {"ok": false, "error": "native snapshot vitals are invalid"}
-	var mana_data: Dictionary = snapshot_data.mana
-	if not _player_mana.set_max_mana(int(mana_data.max_mana)) or \
-			not _player_mana.set_current_mana(int(mana_data.current_mana)):
-		return {"ok": false, "error": "native snapshot mana is invalid"}
-	var status_result: Dictionary = _player_status.restore(snapshot_data.status)
-	if not status_result.ok:
-		return status_result
+	var restored: Dictionary = SessionSnapshot.restore(snapshot_data, SaveStore.VERSION, _floor_query,
+		_player, _progression, _inventory, _player_vitals, _player_mana, _player_status)
+	if not restored.ok:
+		return restored
 	_status_infliction.reset()
-	var stats_data: Dictionary = snapshot_data.player_stats
-	for key in ["stamina", "power", "wisdom", "will"]:
-		if not stats_data.has(key) or not _is_u8(int(stats_data[key])):
-			return {"ok": false, "error": "native snapshot player stats are invalid"}
-	_player.position = position
-	_player.set_facing(facing)
-	_player_stats = stats_data.duplicate()
+	_player_stats = restored.player_stats
 	var combat_restore := _refresh_player_combat_totals()
 	if not combat_restore.ok:
 		return combat_restore
@@ -872,18 +720,12 @@ func _apply_native_snapshot(snapshot_data: Dictionary, rebuild_transients: bool)
 		_main_game_state = 0
 		_will_charge.charge = 1
 		_player_damage_timer = 0
-		_active_attack = null
-		_player_attack_objects = PlayerAttackObjects.new()
+		_attack_runtime.reset()
 		_last_player_damage = {}
 		_last_projectile_damage = {}
 		_last_item_use = {}
 		_last_spell_cast = {}
 		_last_status_tick = {}
-		_last_hit_target = -1
-		_last_hit_damage = -1
-		_last_random_byte = -1
-		_last_attack_charge = 0
-		_last_attack_was_special = false
 		_last_damage_application = {}
 	_sync_target_state()
 	return {"ok": true, "snapshot": native_snapshot()}
@@ -892,6 +734,3 @@ func _fail_session(message: String) -> void:
 	_rom_error = message
 	status_label.text = _rom_error
 	set_process(false)
-
-static func _is_u8(value: int) -> bool:
-	return value >= 0 and value <= 0xFF

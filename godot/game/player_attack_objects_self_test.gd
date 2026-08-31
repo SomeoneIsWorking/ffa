@@ -2,6 +2,10 @@ extends SceneTree
 
 const AttackObjects = preload("res://godot/game/player_attack_objects.gd")
 
+class RuntimeProjector extends RefCounted:
+	func project(position: Vector3) -> Vector2i:
+		return Vector2i(roundi(position.x * 16.0), roundi(position.z * 16.0))
+
 var _failures: Array[String] = []
 var _checks := 0
 
@@ -40,12 +44,14 @@ func _init() -> void:
 	var motion_frame := {"ok": true, "object_id": 5, "speed_ticks": 4, "collision_flags": 0x31,
 		"programs": [_program([{"control": 0x65, "sprite_selector": 0x11,
 			"source_y_offset": 3, "source_x_offset": 0}])]}
+	var projector := RuntimeProjector.new()
 	var motion_objects: RefCounted = AttackObjects.new()
-	_check(motion_objects.begin(1, {1: motion_frame}, 0, Vector3(2.0, 1.0, 4.0), 0x01),
+	_check(motion_objects.begin(1, {1: motion_frame}, 0, Vector3(2.0, 1.0, 4.0), 0x01,
+			Callable(projector, "project")),
 		"control bit 2 starts the source state-2 gridless motion branch")
 	var launch_probe: Dictionary = motion_objects.attack_probes()[0]
 	_check(motion_objects.slots[5].function_state == 2 and is_equal_approx(launch_probe.position.x, 3.0625) and
-		is_equal_approx(launch_probe.position.z, 4.1875),
+		is_equal_approx(launch_probe.position.z, 4.1875) and motion_objects.slots[5].runtime_position == Vector2i(49, 67),
 		"state 2 immediately moves by its sprite-byte speed before applying the record offset")
 	_check(int(launch_probe.collision_flags) == 0x4a,
 		"state 2 promotes ordinary collision flags to bank01's moving-object class $4A")
@@ -58,18 +64,20 @@ func _init() -> void:
 	var odd_speed_frame := motion_frame.duplicate(true)
 	odd_speed_frame.speed_ticks = 3
 	var odd_speed_objects: RefCounted = AttackObjects.new()
-	_check(odd_speed_objects.begin(1, {1: odd_speed_frame}, 0, Vector3.ZERO, 0x08) and
+	_check(odd_speed_objects.begin(1, {1: odd_speed_frame}, 0, Vector3.ZERO, 0x08, Callable(projector, "project")) and
 		odd_speed_objects.tick({1: odd_speed_frame}),
 		"state 2 preserves bank01's shift-right timing for an odd header speed")
 	var preserved_collision_frame := motion_frame.duplicate(true)
 	preserved_collision_frame.collision_flags = 0x40
 	var preserved_collision_objects: RefCounted = AttackObjects.new()
-	_check(preserved_collision_objects.begin(1, {1: preserved_collision_frame}, 0, Vector3.ZERO, 0x01) and
+	_check(preserved_collision_objects.begin(1, {1: preserved_collision_frame}, 0, Vector3.ZERO, 0x01,
+			Callable(projector, "project")) and
 		int(preserved_collision_objects.attack_probes()[0].collision_flags) == 0x40,
 		"state 2 preserves source collision class $40")
 	preserved_collision_frame.collision_flags = 0x53
 	preserved_collision_objects = AttackObjects.new()
-	_check(preserved_collision_objects.begin(1, {1: preserved_collision_frame}, 0, Vector3.ZERO, 0x01) and
+	_check(preserved_collision_objects.begin(1, {1: preserved_collision_frame}, 0, Vector3.ZERO, 0x01,
+			Callable(projector, "project")) and
 		int(preserved_collision_objects.attack_probes()[0].collision_flags) == 0x53,
 		"state 2 preserves source collision class $5x")
 	var late_motion_frame := motion_frame.duplicate(true)
@@ -77,7 +85,8 @@ func _init() -> void:
 		{"control": 0x65, "sprite_selector": 0x11, "source_y_offset": 0, "source_x_offset": 0}])]
 	late_motion_frame.speed_ticks = 2
 	var late_motion_objects: RefCounted = AttackObjects.new()
-	_check(late_motion_objects.begin(1, {1: late_motion_frame}, 0, Vector3.ZERO, 0x01) and
+	_check(late_motion_objects.begin(1, {1: late_motion_frame}, 0, Vector3.ZERO, 0x01,
+			Callable(projector, "project")) and
 		late_motion_objects.tick({1: late_motion_frame}, Vector3.ZERO, 0x08) and
 		late_motion_objects.tick({1: late_motion_frame}, Vector3.ZERO, 0x08) and
 		is_equal_approx(late_motion_objects.attack_probes()[0].position.z, 1.0625),
@@ -95,6 +104,14 @@ func _init() -> void:
 	_check(not unsupported_objects.begin(0x0c, {0x0c: unsupported}, 0) and
 		unsupported_objects.last_error.contains("unported control state"),
 		"unported source control states refuse instead of being approximated")
+	var removed_objects: RefCounted = AttackObjects.new()
+	_check(removed_objects.begin(1, {1: motion_frame}, 0, Vector3(9.5, 0.0, 4.0), 0x01,
+			Callable(projector, "project")) and removed_objects.active_slots().is_empty(),
+		"state 2 removes a right-moving object from its raw runtime coordinate before it crosses an authored room")
+	var missing_projection: RefCounted = AttackObjects.new()
+	_check(not missing_projection.begin(1, {1: motion_frame}, 0, Vector3.ZERO, 0x01) and
+		missing_projection.last_error.contains("runtime source-position projector"),
+		"state 2 refuses to approximate raw screen bounds without the owning projection seam")
 	if _failures.is_empty():
 		print("FFA player attack object self-test: %d checks passed" % _checks)
 		quit(0)

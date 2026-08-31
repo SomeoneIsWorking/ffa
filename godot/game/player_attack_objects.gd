@@ -8,6 +8,7 @@ extends RefCounted
 
 const AttackFrameDecoder = preload("res://godot/assets/ffa_attack_frame_decoder.gd")
 const VoxelScale = preload("res://godot/game/voxel_scale.gd")
+const ScreenBounds = preload("res://godot/game/attack_object_screen_bounds.gd")
 
 const SLOT_COUNT := 7
 const CONTROL_FUNCTION_MASK := 0x07
@@ -18,14 +19,21 @@ const FOLLOW_UP_FRAME_DELTA := AttackFrameDecoder.FOLLOW_UP_FRAME_DELTA
 
 var slots: Array[Dictionary] = []
 var last_error := ""
+var _source_position_projector: Callable
+var _window_y := ScreenBounds.GAMEPLAY_WINDOW_Y
 
 func _init() -> void:
 	for slot_id in SLOT_COUNT:
 		slots.append(_inactive_slot(slot_id))
 
 func begin(frame_type: int, frames: Dictionary, stream_index: int, source_position: Vector3 = Vector3.ZERO,
-		player_direction: int = 0) -> bool:
+		player_direction: int = 0, source_position_projector: Callable = Callable(),
+		window_y: int = ScreenBounds.GAMEPLAY_WINDOW_Y) -> bool:
 	last_error = ""
+	if window_y < 0 or window_y > 0xff:
+		return _fail("attack-object Window Y must be an unsigned byte")
+	_source_position_projector = source_position_projector
+	_window_y = window_y
 	return _activate_frame(frame_type, frames, stream_index, source_position, player_direction)
 
 func tick(frames: Dictionary, player_source_position: Vector3 = Vector3.ZERO,
@@ -165,6 +173,13 @@ func _start_motion(slot_id: int) -> bool:
 	slot.motion_anchor = slot.position - Vector3(
 		int((slot.record as Dictionary).source_x_offset) * VoxelScale.VOXEL_SIZE, 0.0,
 		int((slot.record as Dictionary).source_y_offset) * VoxelScale.VOXEL_SIZE)
+	if not _source_position_projector.is_valid():
+		return _fail("attack slot %d motion state needs a runtime source-position projector" % slot_id)
+	var runtime_anchor: Variant = _source_position_projector.call(slot.motion_anchor)
+	if not runtime_anchor is Vector2i or runtime_anchor.x < 0 or runtime_anchor.x > 0xff or \
+			runtime_anchor.y < 0 or runtime_anchor.y > 0xff:
+		return _fail("attack slot %d motion state has no unsigned runtime source position" % slot_id)
+	slot.motion_runtime_anchor = runtime_anchor
 	slot.speed_timer = 1
 	slots[slot_id] = slot
 	return _tick_motion_slot(slot_id)
@@ -180,19 +195,36 @@ func _tick_motion_slot(slot_id: int) -> bool:
 	if half_frame_speed <= 0:
 		return _fail("attack slot %d motion state needs a header speed of at least two" % slot_id)
 	var anchor: Vector3 = slot.motion_anchor
-	var speed_scale := float(int(slot.motion_speed)) * VoxelScale.VOXEL_SIZE
+	var runtime_anchor: Vector2i = slot.motion_runtime_anchor
+	var speed: int = int(slot.motion_speed)
+	var speed_scale := float(speed) * VoxelScale.VOXEL_SIZE
 	match int(slot.motion_direction):
 		0x01:
 			anchor.x += speed_scale
+			runtime_anchor.x = (runtime_anchor.x + speed) & 0xff
 		0x02:
 			anchor.x -= speed_scale
+			runtime_anchor.x = (runtime_anchor.x - speed) & 0xff
 		0x04:
 			anchor.z -= speed_scale
+			runtime_anchor.y = (runtime_anchor.y - speed) & 0xff
 		0x08:
 			anchor.z += speed_scale
+			runtime_anchor.y = (runtime_anchor.y + speed) & 0xff
 		_:
 			return _fail("attack slot %d motion state has invalid direction" % slot_id)
+	var record: Dictionary = slot.record
+	var runtime_position := Vector2i((runtime_anchor.x + int(record.source_x_offset)) & 0xff,
+		(runtime_anchor.y + int(record.source_y_offset)) & 0xff)
+	var bounds: Dictionary = ScreenBounds.evaluate(runtime_position, _window_y)
+	if not bounds.ok:
+		return _fail("attack slot %d screen bounds failed: %s" % [slot_id, bounds.error])
+	if bool(bounds.remove):
+		slots[slot_id] = _inactive_slot(slot_id)
+		return true
 	slot.motion_anchor = anchor
+	slot.motion_runtime_anchor = runtime_anchor
+	slot.runtime_position = runtime_position
 	slot.position = _record_position(anchor, slot.record)
 	slot.speed_timer = half_frame_speed
 	slots[slot_id] = slot
