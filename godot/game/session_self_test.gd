@@ -14,7 +14,6 @@ const SaveController = preload("res://godot/game/native_save_controller.gd")
 const PlayerState = preload("res://godot/game/player_state.gd")
 
 const MENU_SAVE_TEST_PATH := "user://ffa-native-session-menu-selftest-%d.save"
-
 var _failures: Array[String] = []
 var _checks: int = 0
 
@@ -27,6 +26,7 @@ func _run_real_session() -> void:
 	await process_frame
 	var session: Node = game.get_node("Session")
 	_check(session._player != null, "real-ROM session initializes its native player")
+	_check(session.status_overlay.is_font_ready(), "session configures the live status HUD with the decoded FFA font")
 	_check(session._sword_attack_programs.size() == 16,
 		"session prepares every directional attack program during initialization")
 	_check(not session.get_property_list().any(func(property: Dictionary) -> bool:

@@ -16,6 +16,7 @@
 [ext_resource type="Script" path="res://godot/app/native_status_infliction_overlay.gd" id="13_status_infliction"]
 [ext_resource type="Script" path="res://godot/app/native_message_overlay.gd" id="14_message_overlay"]
 [ext_resource type="Script" path="res://godot/app/native_will_bar.gd" id="15_will_bar"]
+[ext_resource type="Script" path="res://godot/app/native_status_overlay.gd" id="16_status_overlay"]
 
 [sub_resource type="Environment" id="Environment_game"]
 background_mode = 1
@@ -72,14 +73,13 @@ shadow_enabled = true
 
 [node name="Hud" type="CanvasLayer" parent="Session"]
 
-[node name="Status" type="Label" parent="Session/Hud"]
+[node name="Status" type="Control" parent="Session/Hud"]
 offset_left = 24.0
 offset_top = 24.0
 offset_right = 440.0
 offset_bottom = 180.0
-theme_override_colors/font_color = Color(0.86, 0.92, 1, 1)
-theme_override_font_sizes/font_size = 18
-text = "Loading FFA ROM..."
+mouse_filter = 2
+script = ExtResource("16_status_overlay")
 
 [node name="WillBar" type="Control" parent="Session/Hud"]
 offset_left = 24.0

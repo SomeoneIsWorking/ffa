@@ -31,7 +31,7 @@ static func compose(context: Dictionary) -> String:
 	var vitals: RefCounted = context.vitals
 	var mana: RefCounted = context.mana
 	var weapon_inputs: Dictionary = context.weapon_inputs
-	return "FFA native\nHP: %d/%d · MP: %d/%d · DP: %d · AP: %d\nroom-space: %.3f, %.3f, %.3f\nticks: %d\nArrows move · Z/X attack · C item · V spell · M menu%s" % [
+	return "FFA native\nHP: %d/%d - MP: %d/%d - DP: %d - AP: %d\nroom-space: %.3f, %.3f, %.3f\nticks: %d\nArrows move - Z/X attack - C item - V spell - M menu%s" % [
 		vitals.current_hp, vitals.max_hp, mana.current_mana, mana.max_mana, int(context.player_defense),
 		int(weapon_inputs.attack_power), player.position.x, player.position.y, player.position.z,
 		player.tick_count, combat_status]

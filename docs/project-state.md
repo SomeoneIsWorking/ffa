@@ -98,8 +98,8 @@ Evidence: the native actor, atlas, palette, checkpoint, and RmlUi tests pass in 
 suite; the renderer reconstructs actors from semantic guest state rather than OAM ownership guesses.
 
 Gap: The complete original dialog/window tile layer is not presented in the diorama, and complete actor/effect
-coverage across progression is not established. Message, status-infliction, level-up, and in-session menu overlays now use
-the decoded bank-$08 font, but their remaining border/tile timing is still authored.
+coverage across progression is not established. Message, status-infliction, level-up, in-session menu, and live status HUD
+overlays now use the decoded bank-$08 font, but their remaining border/tile timing is still authored.
 
 ### S007 — Preserve gameplay flow and interaction beyond room rendering
 
@@ -118,10 +118,10 @@ synthesis as an unimplemented step.
 
 Evidence: `scripts/verify.py` runs clang-format, the structure ratchet, Python instrument selftests,
 a Clang/Ninja build, CTest, the application selftest, and clang-tidy. The most recent complete gate
-passed on 2026-08-31 after the status-infliction and build-root milestone: format; the 334-file structure
+passed on 2026-08-31 after the live status HUD milestone: format; the 402-file structure
 check with the Godot session held at its 757-line ratchet; every Python instrument selftest; the
 Godot editor load and all 54 configured Godot self-tests, including thirteen asset-cache checks,
-ten real-scene player-status-presentation checks, 110 real-ROM session checks, and twelve
+ten real-scene player-status-presentation checks, 119 real-ROM session checks, and twelve
 production-scene startup checks plus seven real-ROM status-infliction checks; the exact 84-byte/scalar new-game, 480-case/36,992-tick NPC-action,
 and eight-case player-shield-contact live oracles with mutations rejected; 52/52 CTest cases;
 16/16 application selftests; and all 57 configured first-party translation units under aggregate

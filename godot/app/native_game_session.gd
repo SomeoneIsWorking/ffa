@@ -49,7 +49,7 @@ const InputFrame = preload("res://godot/game/input_frame.gd")
 @onready var rabite_marker: Sprite3D = $Rabite
 @onready var npc_marker_parent: Node3D = $NpcActors
 @onready var projectile_marker_parent: Node3D = $Projectiles
-@onready var status_label: Label = $Hud/Status
+@onready var status_overlay: FfaNativeStatusOverlay = $Hud/Status
 @onready var will_bar: FfaNativeWillBar = $Hud/WillBar
 @onready var menu_overlay: Control = $Hud/MenuOverlay
 @onready var level_up_overlay: Control = $Hud/LevelUpOverlay
@@ -113,12 +113,11 @@ var _last_spell_cast: Dictionary = {}
 var _last_status_tick: Dictionary = {}
 var _player_elemental_resistances: int = 0
 var _physical_input: RefCounted = PhysicalInput.new()
-
 func _ready() -> void:
 	var loaded := RomSource.load_base_rom()
 	if not loaded.ok:
 		_rom_error = loaded.error
-		status_label.text = "FFA ROM required\n%s" % _rom_error
+		status_overlay.set_status_text("FFA ROM required\n%s" % _rom_error)
 		set_process(false)
 		return
 	var cached := AssetCache.load_or_build(loaded.bytes, [])
@@ -127,7 +126,8 @@ func _ready() -> void:
 		_fail_session("FFA asset provisioning failed: %s" % cached.error)
 		return
 	var bundle: Dictionary = cached.bundle
-	var font_error := FfaNativeFont.configure_overlays([menu_overlay, level_up_overlay, message_overlay, status_infliction_overlay], bundle.font)
+	var font_error := FfaNativeFont.configure_overlays([menu_overlay, level_up_overlay, message_overlay,
+		status_infliction_overlay, status_overlay], bundle.font)
 	if not font_error.is_empty():
 		_fail_session("FFA HUD font setup failed: %s" % font_error)
 		return
@@ -666,12 +666,12 @@ func _update_presentation() -> void:
 		_fail_session("Dark world presentation failed: %s" % error_string(world_error))
 		return
 	will_bar.present(_will_charge.charge)
-	status_label.text = NativeGameStatusText.compose({"attack_runtime": _attack_runtime,
+	status_overlay.set_status_text(NativeGameStatusText.compose({"attack_runtime": _attack_runtime,
 		"player_damage": _last_player_damage, "projectile_damage": _last_projectile_damage,
 		"damage_timer": _player_damage_timer, "item_use": _last_item_use, "spell_cast": _last_spell_cast,
 		"status_tick": _last_status_tick, "npc_actor": _npc_actor, "player": _player,
 		"vitals": _player_vitals, "mana": _player_mana, "weapon_inputs": _weapon_inputs,
-		"player_defense": _player_defense})
+		"player_defense": _player_defense}))
 
 func _project_for_presentation(source_position: Vector3) -> Vector3:
 	var projected: Variant = world.project_authored_position(source_position)
@@ -753,5 +753,5 @@ func _apply_native_snapshot(snapshot_data: Dictionary, rebuild_transients: bool)
 
 func _fail_session(message: String) -> void:
 	_rom_error = message
-	status_label.text = _rom_error
+	status_overlay.set_status_text(_rom_error)
 	set_process(false)
