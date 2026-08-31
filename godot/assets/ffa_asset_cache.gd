@@ -18,7 +18,7 @@ const DeathChestConversion = preload("res://godot/game/death_chest_conversion.gd
 
 const DEFAULT_CACHE_PATH := "user://ffa-install/assets-v1.bin"
 const CACHE_FORMAT := "ffa-native-assets"
-const CACHE_VERSION := 14
+const CACHE_VERSION := 15
 const CACHE_MAX_BYTES := 8 * 1024 * 1024
 const CACHE_MAGIC_HEX := "4646414341434845"
 const DIGEST_HEX_BYTES := 64
@@ -326,6 +326,15 @@ static func _validate_bundle(bundle: Dictionary, definition_ids: Array[int]) -> 
 		var definition: Variant = projectiles.get(projectile_type, {})
 		if not definition is Dictionary or not definition.get("ok", false):
 			return "projectile definition $%02x is missing" % projectile_type
+		var pattern: Variant = definition.get("pattern", {})
+		var pattern_records: Variant = []
+		if pattern is Dictionary:
+			pattern_records = pattern.get("records", [])
+		if not pattern_records is Array or pattern_records.is_empty():
+			return "projectile definition $%02x has no decoded pattern records" % projectile_type
+		for record in pattern_records:
+			if not record is Dictionary or not record.get("vector", null) is Vector2i:
+				return "projectile definition $%02x has an invalid pattern record" % projectile_type
 	for entry in [["item_definitions", ItemDecoder.ITEM_RECORD_COUNT],
 			["spell_definitions", ItemDecoder.SPELL_RECORD_COUNT],
 			["equipment_definitions", ItemDecoder.EQUIPMENT_RECORD_COUNT]]:
