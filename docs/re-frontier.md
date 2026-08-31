@@ -597,7 +597,7 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 - deps: disasm-gate, godot-level-up
 - evidence: Claims C118/C122: byte-identical `processNpcDeath` grounds collision-class eligibility, stat-row XP/gold fields, two independent 0–12.5% bonus rolls, saturated writes, the 1-in-8 chest roll, and the suffix's three-type first-match/default-zero conversion rule. Focused arithmetic/mutation tests, nine conversion checks, and the production Rabite path verify the isolated mechanisms and one-shot reward dispatch.
 - where: third_party/FFA-Disassembly/src/bank03_npc.asm, godot/game/npc_death_rewards.gd, godot/game/death_chest_conversion.gd, godot/app/native_npc_roster.gd
-- gap: No live guest-vs-native death-reward differential yet. The pure conversion owner is ready, but the native authored scene does not yet provide FFA's three current room spawn types or interactive open-chest scripts, so production cannot call it and spawn/open the matching chest actor without inventing inputs.
+- gap: No live guest-vs-native death-reward differential yet. The native Godot session now supplies FFA's three current source-selected room spawn types and rebuilds them on room transition/save restore, but the converted chest actor, interaction, and open-chest script execution are still unported. Production must not show a chest until that script boundary is evidenced and executable.
 - notes: Eligibility reads the actor's live collision flags, not its immutable definition byte. Ineligible deaths consume no reward RNG; eligible deaths consume XP, gold, and chest bytes in source order.
 
 ### godot-crystal-item — Godot FFA Crystal item Will-fill effect
