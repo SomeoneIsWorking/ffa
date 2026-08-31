@@ -1,8 +1,8 @@
 ---
 id: 127
-title: Native death chest production lacks faithful room spawn context
+title: Native death chest lacks actor/script integration
 status: open
-symptom: The pure death-chest conversion is ready, but the authored Godot roster cannot supply the three current FFA room spawn types without inventing them.
+symptom: The source-selected death-chest script family is ready, but the Godot roster does not yet create, interact with, or replace dynamic chest actors.
 tags: godot,npc,spawn,death,chest,room,S010,S016
 created: 2026-08-30
 updated: 2026-08-31
@@ -98,3 +98,20 @@ does not consume spawn RNG; a source-active room rebuilds without retaining obso
 projectiles. The remaining issue scope is the interactive death-chest actor/open-script boundary:
 the faithful selected types now reach production, but `FfaDeathChestConversion.resolve` is not yet
 wired to a player-visible chest interaction.
+
+The remaining script boundary is now located precisely. `processNpcDeath` at bank03:`$4892-$489e`
+resolves the selected NPC_DATA `chest_script_index` through the script-pointer table and writes a
+three-byte `call` script into `wOpenChestScript1/2/3`; the chest collision path reaches
+`runScriptByIndex`, whose dynamic IDs resolve those buffers before entering the normal interpreter.
+The native event runner intentionally executes only authored semantic effects, so treating that
+pointer as an immediately completed chest reward would skip the source interpreter and fabricate
+state changes.
+
+The source boundary is now decoded into the private asset bundle for all 26 NPC_DATA-reachable
+chest programs. `FfaNativeNpcChestScriptRunner` preserves their bounded `sCALL`, `sIF_FLAG`,
+`sELSE`, `sRNG`, item/equipment rewards, capacity flags, messages, progression flags, and
+`sCHANGE_INTO_EMPTY_CHEST` pause; it fails closed outside that family. The issue remains open:
+`FfaNativeNpcRoster` must create/replace the selected dynamic chest actor at its source tile, route
+player collision to the runner, and connect the runner's explicit message and conversion
+acknowledgements to native presentation. Until that is wired, production still must not show a
+chest.

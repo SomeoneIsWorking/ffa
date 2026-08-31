@@ -51,6 +51,32 @@ const METASPRITE_ENTRY_COUNT: int = 12
 static func decode_rabite_definition(rom: PackedByteArray) -> Dictionary:
 	return decode_actor_definition(rom, TARGET_ACTOR_ID)
 
+## Return every distinct non-zero NPC_DATA death-chest script index without decoding graphics.
+## This is the complete source family that processNpcDeath can install in its three dynamic
+## chest-script buffers, rather than only the actor types selected by the current room.
+static func decode_chest_script_indices(rom: PackedByteArray) -> Dictionary:
+	var table_end := NPC_TABLE_FILE_OFFSET + NPC_DATA_RECORD_COUNT * NPC_DATA_RECORD_BYTES
+	if table_end > rom.size():
+		return _failure("ROM has %d bytes; NPC table needs bytes $%x..$%x" %
+			[rom.size(), NPC_TABLE_FILE_OFFSET, table_end - 1])
+	var actor_ids_by_script: Dictionary = {}
+	for actor_id in NPC_DATA_RECORD_COUNT:
+		var record_offset := NPC_TABLE_FILE_OFFSET + actor_id * NPC_DATA_RECORD_BYTES
+		var script_index := int(rom[record_offset + CHEST_SCRIPT_INDEX_OFFSET]) | \
+			(int(rom[record_offset + CHEST_SCRIPT_INDEX_OFFSET + 1]) << 8)
+		if script_index == 0:
+			continue
+		if not actor_ids_by_script.has(script_index):
+			actor_ids_by_script[script_index] = []
+		actor_ids_by_script[script_index].append(actor_id)
+	var indices: Array[int] = []
+	for script_index in actor_ids_by_script:
+		indices.append(int(script_index))
+	indices.sort()
+	return {"ok": true, "source": {"bank": NPC_TABLE_BANK, "cpu_address": NPC_TABLE_CPU_ADDRESS,
+		"rom_offset": NPC_TABLE_FILE_OFFSET}, "script_indices": indices,
+		"actor_ids_by_script": actor_ids_by_script}
+
 ## Decode the stat row selected by an NPC_DATA record during setup. The returned values are
 ## native inputs; no gameplay call reads the ROM after the session initialization boundary.
 static func decode_stats(rom: PackedByteArray, stat_index: int) -> Dictionary:

@@ -6,6 +6,7 @@ const PrivateFileStore = preload("res://godot/assets/ffa_private_file_store.gd")
 const PlayerDecoder = preload("res://godot/assets/ffa_player_decoder.gd")
 const AttackFrameDecoder = preload("res://godot/assets/ffa_attack_frame_decoder.gd")
 const NpcDecoder = preload("res://godot/assets/ffa_npc_decoder.gd")
+const NpcChestScriptDecoder = preload("res://godot/assets/ffa_npc_chest_script_decoder.gd")
 const NpcSpawnDecoder = preload("res://godot/assets/ffa_npc_spawn_decoder.gd")
 const Map00RoomScriptDecoder = preload("res://godot/assets/ffa_map00_room_script_decoder.gd")
 const Map00CollisionDecoder = preload("res://godot/assets/ffa_map00_collision_decoder.gd")
@@ -16,7 +17,7 @@ const RandomState = preload("res://godot/game/ffa_random.gd")
 
 const DEFAULT_CACHE_PATH := "user://ffa-install/assets-v1.bin"
 const CACHE_FORMAT := "ffa-native-assets"
-const CACHE_VERSION := 6
+const CACHE_VERSION := 7
 const CACHE_MAX_BYTES := 8 * 1024 * 1024
 const CACHE_MAGIC_HEX := "4646414341434845"
 const DIGEST_HEX_BYTES := 64
@@ -187,6 +188,12 @@ static func _build_bundle(rom: PackedByteArray, authored_actor_ids: Array[int]) 
 		if not stats.ok:
 			return _decode_failure("NPC stat row $%02x" % stat_index, stats)
 		stats_by_index[stat_index] = stats
+	var chest_indices := NpcDecoder.decode_chest_script_indices(rom)
+	if not chest_indices.ok:
+		return _decode_failure("NPC death-chest script indexes", chest_indices)
+	var chest_programs := NpcChestScriptDecoder.decode(rom, chest_indices.script_indices)
+	if not chest_programs.ok:
+		return _decode_failure("NPC death-chest scripts", chest_programs)
 	var behavior_table := NpcDecoder.decode_behavior_table(rom)
 	if not behavior_table.ok:
 		return _decode_failure("NPC behavior table", behavior_table)
@@ -209,6 +216,7 @@ static func _build_bundle(rom: PackedByteArray, authored_actor_ids: Array[int]) 
 		"sword_streams": sword_streams,
 		"npc_definitions": definitions,
 		"npc_definition_ids": definition_ids.ids,
+		"npc_chest_programs": chest_programs,
 		"npc_stats_by_index": stats_by_index,
 		"npc_behavior_table": behavior_table.rows,
 		"npc_spawn_table": npc_spawn_table,
@@ -254,6 +262,10 @@ static func _validate_bundle(bundle: Dictionary, definition_ids: Array[int]) -> 
 		var stat_index := int(definitions[actor_id].get("stat_table_index", -1))
 		if not stats.has(stat_index) or not stats[stat_index].get("ok", false):
 			return "NPC stat row $%02x is missing" % stat_index
+	var chest_programs: Variant = bundle.get("npc_chest_programs", {})
+	var chest_program_error := NpcChestScriptDecoder.validate(chest_programs)
+	if not chest_program_error.is_empty():
+		return chest_program_error
 	var behavior: Variant = bundle.get("npc_behavior_table", {})
 	if not behavior is Dictionary or behavior.size() != NpcDecoder.BEHAVIOR_TABLE_ROW_COUNT:
 		return "NPC behavior table row count is not %d" % NpcDecoder.BEHAVIOR_TABLE_ROW_COUNT

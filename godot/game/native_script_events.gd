@@ -28,6 +28,8 @@ func execute(command: Dictionary) -> Dictionary:
 			return _set_flag(command.get("index", -1), true)
 		"clear_flag":
 			return _set_flag(command.get("index", -1), false)
+		"set_rng_bits":
+			return _set_rng_bits(command.get("value", -1))
 		"give_xp":
 			return _progression.add_experience(int(command.get("amount", -1)))
 		"give_money":
@@ -75,6 +77,19 @@ func _set_flag(raw_index: Variant, enabled: bool) -> Dictionary:
 	if typeof(raw_index) != TYPE_INT or int(raw_index) < 0 or int(raw_index) > 0x7F:
 		return _failure("script flag index must be an unsigned 7-bit value")
 	return _progression.set_script_flag(int(raw_index), enabled)
+
+## sRNG overwrites bits 6 and 7 of wScriptFlags0F with a two-bit random value.
+func _set_rng_bits(raw_value: Variant) -> Dictionary:
+	if typeof(raw_value) != TYPE_INT or int(raw_value) < 0 or int(raw_value) > 3:
+		return _failure("script RNG value must be in the range 0..3")
+	var value := int(raw_value)
+	var low: Dictionary = _progression.set_script_flag(126, (value & 0x01) != 0)
+	if not low.ok:
+		return low
+	var high: Dictionary = _progression.set_script_flag(127, (value & 0x02) != 0)
+	if not high.ok:
+		return high
+	return {"ok": true, "value": value, "flag_indices": [126, 127]}
 
 func _give_table_entry(raw_index: Variant, kind: String) -> Dictionary:
 	if typeof(raw_index) != TYPE_INT or int(raw_index) < 0 or int(raw_index) > 0xFF:

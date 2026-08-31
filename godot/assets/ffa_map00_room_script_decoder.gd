@@ -1,6 +1,8 @@
 class_name FfaMap00RoomScriptDecoder
 extends RefCounted
 
+const ScriptPointers = preload("res://godot/assets/ffa_script_pointers.gd")
+
 ## Bounded decoder for map $00 room-entry script references and their NPC-type setup prefix.
 ##
 ## Map $00's bank05:$4000 header has a four-byte preamble; its 16x16 room-pointer table starts at
@@ -20,13 +22,6 @@ const MAP_ROOM_HEIGHT := 16
 const ROOM_COUNT := MAP_ROOM_WIDTH * MAP_ROOM_HEIGHT
 const ROOM_POINTER_BYTES := 4
 
-const SCRIPT_POINTER_BANK := 0x08
-const SCRIPT_POINTER_CPU_ADDRESS := 0x4F05
-const SCRIPT_POINTER_FILE_OFFSET := SCRIPT_POINTER_BANK * 0x4000 + \
-	(SCRIPT_POINTER_CPU_ADDRESS - 0x4000)
-const SCRIPT_POINTER_COUNT := 1354
-const SCRIPT_FIRST_BANK := 0x0D
-
 const OPCODE_END := 0x00
 const OPCODE_IF_FLAG := 0x08
 const OPCODE_SET_NPC_TYPES := 0xFC
@@ -34,7 +29,7 @@ const OPCODE_SPAWN_NPC := 0xFD
 
 static func decode(rom: PackedByteArray) -> Dictionary:
 	var room_table_end := MAP_ROOM_TABLE_FILE_OFFSET + ROOM_COUNT * ROOM_POINTER_BYTES
-	var script_table_end := SCRIPT_POINTER_FILE_OFFSET + SCRIPT_POINTER_COUNT * 2
+	var script_table_end := ScriptPointers.POINTER_FILE_OFFSET + ScriptPointers.POINTER_COUNT * 2
 	if room_table_end > rom.size() or script_table_end > rom.size():
 		return _failure("ROM has %d bytes; map $00 room or script-pointer tables are incomplete" % rom.size())
 	var rooms: Array = []
@@ -50,27 +45,24 @@ static func decode(rom: PackedByteArray) -> Dictionary:
 			if script_record_offset + 2 > rom.size():
 				return _failure("map $00 room %d,%d script record exceeds the ROM" % [room_x, room_y])
 			var script_index := _u16(rom, script_record_offset)
-			if script_index >= SCRIPT_POINTER_COUNT:
+			if script_index >= ScriptPointers.POINTER_COUNT:
 				return _failure("map $00 room %d,%d script index %d is outside 0..%d" %
-					[room_x, room_y, script_index, SCRIPT_POINTER_COUNT - 1])
-			var pointer_offset := SCRIPT_POINTER_FILE_OFFSET + script_index * 2
-			var packed_pointer := _u16(rom, pointer_offset)
-			var script_offset := SCRIPT_FIRST_BANK * 0x4000 + packed_pointer
-			if script_offset >= rom.size():
-				return _failure("map $00 room %d,%d script %d points outside the ROM" %
-					[room_x, room_y, script_index])
-			var setup := _decode_npc_type_setup(rom, script_offset)
+					[room_x, room_y, script_index, ScriptPointers.POINTER_COUNT - 1])
+			var script_source := ScriptPointers.source_for_index(rom, script_index)
+			if not script_source.ok:
+				return _failure("map $00 room %d,%d: %s" % [room_x, room_y, script_source.error])
+			var setup := _decode_npc_type_setup(rom, int(script_source.rom_offset))
 			if not setup.ok:
 				return _failure("map $00 room %d,%d script %d: %s" %
 					[room_x, room_y, script_index, setup.error])
 			rooms.append({"room": Vector2i(room_x, room_y), "script_index": script_index,
 				"record_source": _source(MAP_BANK, MAP_ROOM_TABLE_CPU_ADDRESS + room_index * ROOM_POINTER_BYTES,
 					record_offset), "script_index_source": _source(MAP_BANK, script_record_cpu_address,
-					script_record_offset), "script_source": _packed_script_source(packed_pointer, script_offset),
+					script_record_offset), "script_source": script_source,
 				"npc_type_candidates": setup.candidates})
 	return {"ok": true, "source": _source(MAP_BANK, MAP_CPU_ADDRESS, MAP_FILE_OFFSET),
-		"script_pointer_source": _source(SCRIPT_POINTER_BANK, SCRIPT_POINTER_CPU_ADDRESS,
-			SCRIPT_POINTER_FILE_OFFSET), "rooms": rooms}
+		"script_pointer_source": _source(ScriptPointers.POINTER_BANK, ScriptPointers.POINTER_CPU_ADDRESS,
+			ScriptPointers.POINTER_FILE_OFFSET), "rooms": rooms}
 
 static func validate(decoded: Variant) -> String:
 	if not decoded is Dictionary:
@@ -121,7 +113,7 @@ static func _decode_npc_type_setup(rom: PackedByteArray, script_offset: int) -> 
 		return {"ok": true, "candidates": []}
 	if cursor + 1 >= rom.size():
 		return _failure("sSET_NPC_TYPES operand exceeds the ROM")
-	var setup_source := _source_for_file_offset(cursor)
+	var setup_source := ScriptPointers.source_for_file_offset(cursor)
 	var table_index := int(rom[cursor + 1])
 	cursor += 2
 	var spawn_columns := PackedByteArray()
@@ -136,14 +128,6 @@ static func _decode_npc_type_setup(rom: PackedByteArray, script_offset: int) -> 
 	return {"ok": true, "candidates": [{"conditions": conditions,
 		"table_index": table_index, "spawn_columns": spawn_columns,
 		"source": setup_source}]}
-
-static func _packed_script_source(packed_pointer: int, file_offset: int) -> Dictionary:
-	var bank := SCRIPT_FIRST_BANK + packed_pointer / 0x4000
-	return _source(bank, 0x4000 + packed_pointer % 0x4000, file_offset)
-
-static func _source_for_file_offset(file_offset: int) -> Dictionary:
-	var bank := file_offset / 0x4000
-	return _source(bank, 0x4000 + file_offset % 0x4000, file_offset)
 
 static func _source(bank: int, cpu_address: int, file_offset: int) -> Dictionary:
 	return {"bank": bank, "cpu_address": cpu_address, "rom_offset": file_offset}

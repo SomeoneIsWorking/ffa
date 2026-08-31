@@ -149,8 +149,8 @@ DX patch absent started at a hand-authored lower-east support in map `$00` room 
 its elevated neighborhood, and projected the player's source coordinate onto the authored support.
 
 Gap: the native Godot scene is now the default shipping loop, but the C++/SameBoy guest remains the
-development oracle. Native item and spell effects outside the ported Cure/Heal/status/Crystal/stat-buff/Mute/Sleep paths, death-chest
-conversion, level-up window/music fidelity, room events, and FFA's evidenced occasional zero/catch-up logic
+development oracle. Native item and spell effects outside the ported Cure/Heal/status/Crystal/stat-buff/Mute/Sleep paths, production death-chest
+actor/interactions (the complete decoded source program family has a bounded runner but is not yet wired to actors/UI), level-up window/music fidelity, room events, and FFA's evidenced occasional zero/catch-up logic
 ticks remain missing. Issue 89 records why live guest state is not used as a bridge.
 
 ### S013 — Use a hand-authored reference colour grade in the native renderer

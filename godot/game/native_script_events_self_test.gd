@@ -55,6 +55,10 @@ func _init() -> void:
 	_check(events.execute({"op": "clear_flag", "index": 5}).ok and
 		not events.execute({"op": "if_flags", "conditions": [0x85]}).matched,
 		"script event clears a generic story flag")
+	var random_bits: Dictionary = events.execute({"op": "set_rng_bits", "value": 2})
+	_check(random_bits.ok and not progression.get_script_flag(126).set and progression.get_script_flag(127).set and
+		not events.execute({"op": "set_rng_bits", "value": 4}).ok,
+		"sRNG overwrites only the source random flag bits and rejects values outside two bits")
 	_check(not events.execute({"op": "give_item", "table_index": 99}).ok,
 		"unknown script reward IDs fail through decoded inventory validation")
 	print("%d check(s) run, %d failed" % [_checks, _failures])
