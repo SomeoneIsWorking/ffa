@@ -23,11 +23,18 @@ func _init() -> void:
 	_check(objects.tick(frames), "parent waits through its source speed timer")
 	_check(objects.active_slots().size() == 1 and objects.active_slots()[0].step == 0,
 		"speed timer delays the next source record")
-	_check(objects.tick(frames), "parent advances to a source follow-up control")
+	_check(objects.tick(frames, Vector3(3.0, 1.0, 4.0)), "parent advances to a source follow-up control")
 	var active: Array[Dictionary] = objects.active_slots()
 	_check(active.size() == 2 and active.any(func(slot: Dictionary) -> bool: return slot.slot_id == 5) and
 		active.any(func(slot: Dictionary) -> bool: return slot.slot_id == 6),
 		"control bit 3 starts the +$10 frame in its own source-selected slot")
+	var parent_probe: Dictionary = {}
+	for probe in objects.attack_probes():
+		if int(probe.object_id) == 6:
+			parent_probe = probe
+			break
+	_check(is_equal_approx(parent_probe.position.x, 3.0) and is_equal_approx(parent_probe.position.z, 4.0),
+		"each attack record snapshots the player origin when source code moves that object")
 	var special := {"ok": true, "object_id": 6, "speed_ticks": 1,
 		"programs": [_program([{"control": 0x51, "sprite_selector": 0x11},
 			{"control": 0x52, "sprite_selector": 0x12}])]}

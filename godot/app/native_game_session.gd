@@ -346,7 +346,7 @@ func _fixed_tick(injected_held_buttons: int = -1) -> void:
 		if not _active_attack.active:
 			_player.finish_attack_dispatch(false)
 	elif _player_attack_objects != null and not _player_attack_objects.active_slots().is_empty():
-		if not _player_attack_objects.tick(_attack_frames):
+		if not _player_attack_objects.tick(_attack_frames, _player.position):
 			_fail_session("native attack object update failed: %s" % _player_attack_objects.last_error)
 			return
 		for probe in _player_attack_objects.attack_probes():

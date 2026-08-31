@@ -27,7 +27,7 @@ func begin(frame_type: int, frames: Dictionary, stream_index: int, source_positi
 	last_error = ""
 	return _activate_frame(frame_type, frames, stream_index, source_position, facing_direction)
 
-func tick(frames: Dictionary) -> bool:
+func tick(frames: Dictionary, player_source_position: Vector3 = Vector3.ZERO) -> bool:
 	last_error = ""
 	for slot_id in SLOT_COUNT:
 		var slot := slots[slot_id]
@@ -38,7 +38,7 @@ func tick(frames: Dictionary) -> bool:
 			slots[slot_id] = slot
 			if int(slot.speed_timer) > 0:
 				continue
-		if not _advance_slot(slot_id, frames):
+		if not _advance_slot(slot_id, frames, player_source_position):
 			return false
 	return true
 
@@ -53,11 +53,9 @@ func attack_probes() -> Array[Dictionary]:
 	var probes: Array[Dictionary] = []
 	for slot in active_slots():
 		var frame: Dictionary = slot.frame
-		var record: Dictionary = slot.record
 		probes.append({"object_id": int(slot.slot_id), "collision_flags": int(frame.get("collision_flags", 0)),
 			"range_pixels": int(frame.get("range_pixels", 0)), "direction": int(slot.facing_direction),
-			"position": slot.source_position + Vector3(int(record.source_x_offset) * VoxelScale.VOXEL_SIZE,
-				0.0, int(record.source_y_offset) * VoxelScale.VOXEL_SIZE)})
+				"position": slot.position})
 	return probes
 
 func _activate_frame(frame_type: int, frames: Dictionary, stream_index: int, source_position: Vector3,
@@ -90,7 +88,7 @@ func _activate_frame(frame_type: int, frames: Dictionary, stream_index: int, sou
 		"frame_type": frame_type,
 		"frame": frame,
 		"stream_index": stream_index,
-		"source_position": source_position,
+		"position": _record_position(source_position, records[0]),
 		"facing_direction": facing_direction,
 		"records": records,
 		"step": 0,
@@ -100,9 +98,9 @@ func _activate_frame(frame_type: int, frames: Dictionary, stream_index: int, sou
 		"record": records[0],
 	}
 	slots[object_id] = slot
-	return _apply_record(object_id, frames)
+	return _apply_record(object_id, frames, source_position)
 
-func _advance_slot(slot_id: int, frames: Dictionary) -> bool:
+func _advance_slot(slot_id: int, frames: Dictionary, player_source_position: Vector3) -> bool:
 	var slot := slots[slot_id]
 	var next_step := int(slot.step) + 1
 	var records: Array = slot.records
@@ -111,11 +109,12 @@ func _advance_slot(slot_id: int, frames: Dictionary) -> bool:
 		return true
 	slot.step = next_step
 	slot.record = records[next_step]
+	slot.position = _record_position(player_source_position, slot.record)
 	slot.speed_timer = int(slot.speed_ticks)
 	slots[slot_id] = slot
-	return _apply_record(slot_id, frames)
+	return _apply_record(slot_id, frames, player_source_position)
 
-func _apply_record(slot_id: int, frames: Dictionary) -> bool:
+func _apply_record(slot_id: int, frames: Dictionary, player_source_position: Vector3) -> bool:
 	var record: Dictionary = slots[slot_id].record
 	var control := int(record.control)
 	var function_control := control & CONTROL_FUNCTION_MASK
@@ -128,12 +127,16 @@ func _apply_record(slot_id: int, frames: Dictionary) -> bool:
 	if (control & CONTROL_SPAWNS_FOLLOW_UP_FRAME) != 0:
 		var follow_up_type := int(slots[slot_id].frame_type) + FOLLOW_UP_FRAME_DELTA
 		if not _activate_frame(follow_up_type, frames, int(slots[slot_id].stream_index),
-				Vector3(slots[slot_id].source_position), int(slots[slot_id].facing_direction)):
+					player_source_position, int(slots[slot_id].facing_direction)):
 			return false
 	return true
 
 func _inactive_slot(slot_id: int) -> Dictionary:
 	return {"slot_id": slot_id, "active": false}
+
+func _record_position(player_source_position: Vector3, record: Dictionary) -> Vector3:
+	return player_source_position + Vector3(int(record.source_x_offset) * VoxelScale.VOXEL_SIZE,
+		0.0, int(record.source_y_offset) * VoxelScale.VOXEL_SIZE)
 
 func _fail(message: String) -> bool:
 	last_error = message
