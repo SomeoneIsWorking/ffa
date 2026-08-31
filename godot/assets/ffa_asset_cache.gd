@@ -7,6 +7,7 @@ const PlayerDecoder = preload("res://godot/assets/ffa_player_decoder.gd")
 const AttackFrameDecoder = preload("res://godot/assets/ffa_attack_frame_decoder.gd")
 const NpcDecoder = preload("res://godot/assets/ffa_npc_decoder.gd")
 const NpcSpawnDecoder = preload("res://godot/assets/ffa_npc_spawn_decoder.gd")
+const Map00RoomScriptDecoder = preload("res://godot/assets/ffa_map00_room_script_decoder.gd")
 const ProjectileDecoder = preload("res://godot/assets/ffa_projectile_decoder.gd")
 const ItemDecoder = preload("res://godot/assets/ffa_item_decoder.gd")
 const ProgressionDecoder = preload("res://godot/assets/ffa_progression_decoder.gd")
@@ -14,7 +15,7 @@ const RandomState = preload("res://godot/game/ffa_random.gd")
 
 const DEFAULT_CACHE_PATH := "user://ffa-install/assets-v1.bin"
 const CACHE_FORMAT := "ffa-native-assets"
-const CACHE_VERSION := 3
+const CACHE_VERSION := 4
 const CACHE_MAX_BYTES := 8 * 1024 * 1024
 const CACHE_MAGIC_HEX := "4646414341434845"
 const DIGEST_HEX_BYTES := 64
@@ -171,6 +172,9 @@ static func _build_bundle(rom: PackedByteArray, actor_ids: Array[int]) -> Dictio
 	var npc_spawn_table := NpcSpawnDecoder.decode(rom)
 	if not npc_spawn_table.ok:
 		return _decode_failure("NPC spawn table", npc_spawn_table)
+	var map00_room_scripts := Map00RoomScriptDecoder.decode(rom)
+	if not map00_room_scripts.ok:
+		return _decode_failure("map $00 room scripts", map00_room_scripts)
 	var rabite: Dictionary = definitions[NpcDecoder.TARGET_ACTOR_ID]
 	var rabite_stats: Dictionary = stats_by_index[int(rabite.stat_table_index)]
 	var projectile := ProjectileDecoder.decode_definition(rom, int(rabite_stats.projectile_type))
@@ -192,6 +196,7 @@ static func _build_bundle(rom: PackedByteArray, actor_ids: Array[int]) -> Dictio
 		"npc_stats_by_index": stats_by_index,
 		"npc_behavior_table": behavior_table.rows,
 		"npc_spawn_table": npc_spawn_table,
+		"map00_room_scripts": map00_room_scripts,
 		"projectile_definition": projectile,
 		"item_definitions": item_tables.items,
 		"spell_definitions": item_tables.spells,
@@ -236,6 +241,10 @@ static func _validate_bundle(bundle: Dictionary, actor_ids: Array[int]) -> Strin
 	var spawn_table_error := NpcSpawnDecoder.validate(npc_spawn_table)
 	if not spawn_table_error.is_empty():
 		return spawn_table_error
+	var map00_room_scripts: Variant = bundle.get("map00_room_scripts", {})
+	var room_script_error := Map00RoomScriptDecoder.validate(map00_room_scripts)
+	if not room_script_error.is_empty():
+		return room_script_error
 	var projectile: Variant = bundle.get("projectile_definition", {})
 	if not projectile is Dictionary or not projectile.get("ok", false):
 		return "projectile definition is missing"

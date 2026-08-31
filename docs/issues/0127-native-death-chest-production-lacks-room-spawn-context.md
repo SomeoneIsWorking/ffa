@@ -41,3 +41,10 @@ The versioned private asset bundle now preserves all 109 rows; activation consum
 RNG bytes in source column order and retains their selected types. This removes the missing immutable-data/
 transaction seam, but the issue stays open: authored room activation still has no source `sSET_NPC_TYPES`
 operand and the representative multi-room roster must not be used as a substitute.
+
+The bundle now also decodes every map-$00 room entry through bank$05:$4000 and bank$08:$4f05 to the
+guarded `sSET_NPC_TYPES` prefix. For example, rooms 07,05 and 09,06 respectively identify script
+`0040` table 0 and script `0043` table 1 under source condition `$87`. This grounds the operand's
+location, but does not decide whether the condition is live: room activation still needs the source
+script-flag state, source actor placements, and room-bound spawned actors before it may call chest
+conversion in production.

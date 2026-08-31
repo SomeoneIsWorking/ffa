@@ -347,7 +347,10 @@ and 2 gold; later inactive ticks cannot repeat that object's transaction. The pu
 now scans exactly three supplied current spawn types, selects the first matching slot or source's
 slot-zero fallback, rejects a zero chest-script index, and returns chest actor `$0c..$0e`, the
 matching open-script slot, and nearest-tile position (claim C122). Production still lacks a faithful
-room-local provider for those three spawn types and an interactive chest runtime.
+room-local provider for those three spawn types and an interactive chest runtime. The private asset
+bundle now preserves all 256 map-$00 room-entry script references plus guarded `sSET_NPC_TYPES`
+prefixes, including rooms 07,05 (`script_0040`, table 0) and 09,06 (`script_0043`, table 1); these
+are candidates rather than asserted active selections until a room activation owns FFA script flags.
 `godot/game/native_script_events.gd` ports the bounded FFA IfFlags/set/clear and indexed
 money/item/magic/equipment effects, including automatic cannot-carry and insufficient-money flags;
 `godot/game/native_save_store.gd` provides a versioned checked native envelope, and the session

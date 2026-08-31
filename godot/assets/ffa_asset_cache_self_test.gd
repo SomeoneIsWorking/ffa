@@ -42,10 +42,12 @@ func _run() -> void:
 		bundle.npc_definitions.size() == ACTOR_IDS.size() and
 		bundle.npc_behavior_table.size() == 30 and bundle.npc_spawn_table.rows.size() == 109 and
 		bundle.npc_spawn_table.rows[0][2].choices == PackedByteArray([0x5e, 0x5e, 0x5e, 0x5e]) and
+		bundle.map00_room_scripts.rooms.size() == 256 and
+		bundle.map00_room_scripts.rooms[5 * 16 + 7].npc_type_candidates[0].table_index == 0 and
 		bundle.item_definitions.size() == 57 and
 			bundle.spell_definitions.size() == 8 and bundle.equipment_definitions.size() == 46 and
 			bundle.progression_tables.thresholds.size() == 101 and bundle.random_table.size() == 256,
-		"the durable bundle preserves every decoder denominator and Moogle's 24-tile source range")
+		"the durable bundle preserves decoder denominators, guarded room setup, and Moogle's source range")
 	var without_rom := AssetCache.load_cache(ACTOR_IDS, CACHE_PATH)
 	_check(without_rom.ok and without_rom.bundle == bundle,
 		"the exact provisioned bundle reloads without source ROM bytes")
