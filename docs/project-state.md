@@ -361,9 +361,10 @@ Each cached NPC spawn column also preserves its source min/max count, fixed loca
 `FfaNativeRoomNpcContext` evaluates those cached candidates through the shared durable flag owner,
 so a nonmatching room consumes no random values and exposes no room types. The selected columns now
 execute in `FfaNativeRoomSpawnTransaction` with source count/location/RNG ordering, and
-`FfaNativeRoomNpcRoster` binds resulting actors to exactly one room through the shared
-`FfaNativeNpcRuntimeFactory`: empty-room runtime slots `0..7` map to object IDs `$07..$0e`, initial
-direction is south, and each actor consumes the two source `spawnNPC` rolls. The private bundle now
+`FfaNativeNpcRoster.create_room` binds resulting actors to exactly one room through the shared
+`FfaNativeNpcRuntimeFactory` and the same target/reward/tick/presentation collection as the native
+session: empty-room runtime slots `0..7` map to object IDs `$07..$0e`, initial direction is south,
+and each actor consumes the two source `spawnNPC` rolls. The private bundle now
 also retains map-$00's static RLE room grids and metatile attribute words, and
 `FfaNativeRoomSpawnPlacement` reproduces the source random-placement collision/proximity verdict
 without asking authored terrain to guess. The production session still does not activate or present

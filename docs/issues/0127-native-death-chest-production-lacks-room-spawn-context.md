@@ -65,7 +65,8 @@ prefix. `FfaNativeRoomSpawnTransaction` executes those columns in source order a
 the room actor factory after each accepted tile, so count/location and the two `spawnNPC` rolls stay
 one shared-RNG sequence. `FfaNativeNpcRuntimeFactory` supplies the original empty-room allocation:
 slots `0..7` pair with object IDs `$07..$0e` after `initObjects` reserves `$00..$06`, and start south.
-`FfaNativeRoomNpcRoster` owns the resulting room-local collection and clears it as one lifetime.
+`FfaNativeNpcRoster.create_room` owns the resulting room-local collection and clears it as one
+lifetime without duplicating actor simulation or presentation state.
 The immutable asset bundle now also carries map-$00's static RLE room grids and metatile attributes.
 `FfaNativeRoomSpawnPlacement` uses them to reproduce `checkNpcPotentialPlacement`: the two-metatile
 collision read, all source collision modes, map-$00's encoding-zero door branch with C still holding
@@ -80,5 +81,11 @@ arbitrary map-$00 room or create its actors.
 
 The cache now includes every NPC definition/stat row reachable through a cached map-$00 setup
 candidate's `sSPAWN_NPC` columns, independently of `native-actors.txt`; a selected source type no
-longer fails solely because it is absent from the representative roster. Position resolution,
-object IDs, and room-bound lifetime remain unimplemented.
+longer fails solely because it is absent from the representative roster.
+
+`FfaNativeNpcRoster.create_room` now owns the completed source transaction through the same runtime
+collection that already ticks actors, dispatches death rewards, resolves targets and shield contact,
+and adapts optional billboards. It invokes source construction immediately per accepted tile, so the
+following count/location roll sees the two `spawnNPC` RNG reads; the old room-only parallel actor
+collection was removed. The issue remains open because the production session still needs one owner
+to activate/clear this roster on source-room changes and reconstruct it after save restore.

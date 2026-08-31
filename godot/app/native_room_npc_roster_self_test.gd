@@ -1,6 +1,7 @@
 extends SceneTree
 
-const Roster = preload("res://godot/app/native_room_npc_roster.gd")
+const Roster = preload("res://godot/app/native_npc_roster.gd")
+const Progression = preload("res://godot/game/progression_state.gd")
 const RandomState = preload("res://godot/game/ffa_random.gd")
 
 var _checks := 0
@@ -11,20 +12,22 @@ func _init() -> void:
 	for value in 256:
 		random_table.append(value)
 	var random := RandomState.new(random_table, 0, 200)
-	var roster := Roster.create(_activation(), _spawn_table(), Vector2i(10, 8),
+	var progression := Progression.new()
+	var roster := Roster.create_room(_activation(), _spawn_table(), Vector2i(10, 8),
 		Callable(self, "_allowed_placement"), _definitions(), _stats(), {0: {"ok": true}}, random,
-		Callable(self, "_zero_floor"))
+		progression, Callable(self, "_zero_floor"), null, null)
 	_check(roster.ok and roster.roster.room == Vector2i(7, 5) and roster.roster.actors.size() == 1,
-		"room roster binds one source spawn transaction to its activated room")
+		"room roster binds one source spawn transaction to its activated room: %s" %
+		String(roster.get("error", "unknown failure")))
 	if roster.ok:
 		var target: Dictionary = roster.roster.targets[0]
 		var record: Dictionary = roster.roster.records[0]
 		_check(target.object_id == 0x07 and target.position == Vector3(73.0, 0.0, 42.0) and
-			record.request.source_tile == Vector2i(6, 4),
+			record.entry.request.source_tile == Vector2i(6, 4),
 			"room roster creates the first source runtime object at its authored source-tile position")
 		_check(roster.roster.target_states().size() == 1 and roster.roster.clear().removed == 1 and
 			roster.roster.actors.is_empty(),
-			"room roster exposes and clears its room-bound runtime lifetime as one owner")
+			"room roster clears the shared runtime collection")
 	_check(random.state0 == 2 and random.state1 == 200,
 		"room actor construction consumes spawnNPC's two shared random bytes after source placement")
 	print("%d check(s) run, %d failed" % [_checks, _failures])

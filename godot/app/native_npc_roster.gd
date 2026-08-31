@@ -7,6 +7,7 @@ const RuntimeFactory = preload("res://godot/game/native_npc_runtime_factory.gd")
 const NpcDeathRewards = preload("res://godot/game/npc_death_rewards.gd")
 const NpcActionDispatcher = preload("res://godot/game/npc_action_dispatcher.gd")
 const VoxelScale = preload("res://godot/game/voxel_scale.gd")
+const SpawnTransaction = preload("res://godot/game/native_room_spawn_transaction.gd")
 
 const ACTOR_IDS: Dictionary = {
 	"chibidevil": 0x10,
@@ -30,6 +31,12 @@ var death_dispatch_counts: Dictionary = {}
 var _floor_query: Callable
 var _behavior_table: Dictionary = {}
 var _death_rewards: RefCounted
+var _definitions: Dictionary = {}
+var _stats_by_index: Dictionary = {}
+var _random_state: RefCounted
+var _marker_parent: Node3D
+var _primary_marker: Sprite3D
+var room := Vector2i(-1, -1)
 
 static func load_from_file(path: String = "res://data/diorama/native-actors.txt") -> Dictionary:
 	if not FileAccess.file_exists(path):
@@ -111,49 +118,171 @@ static func create(entries: Array[Dictionary], definitions: Dictionary, stats_by
 		return _failure("native NPC roster requires the shared progression owner")
 	if not floor_query.is_valid():
 		return _failure("native NPC roster requires the authored floor query")
-	if marker_parent == null or primary_marker == null:
-		return _failure("native NPC roster requires its marker parent and primary marker")
+	if (marker_parent == null) != (primary_marker == null):
+		return _failure("native NPC roster requires both presentation marker inputs or neither")
 
+	var created: Dictionary = _create_empty(definitions, stats_by_index, behavior_table, random_state, progression,
+		floor_query, marker_parent, primary_marker)
+	if not created.ok:
+		return created
+	var roster: RefCounted = created.roster
+	for slot in range(entries.size()):
+		var entry: Dictionary = entries[slot]
+		var actor_id: int = int(ACTOR_IDS[entry.kind])
+		var appended: Dictionary = roster._append_authored_actor(slot, entry, actor_id, random_state)
+		if not appended.ok:
+			roster.clear()
+			return appended
+	return {"ok": true, "roster": roster}
+
+## Starts the source room transaction on the same collection used by the representative migration
+## roster.  The transaction calls _spawn_source_actor immediately for each accepted source tile, so
+## its next count/location roll observes spawnNPC's two RNG rolls rather than a batched substitute.
+static func create_room(activation: Dictionary, npc_spawn_table: Dictionary, player_tile: Vector2i,
+		placement_query: Callable, definitions: Dictionary, stats_by_index: Dictionary,
+		behavior_table: Dictionary, random_state: RefCounted, progression: RefCounted, floor_query: Callable,
+		marker_parent: Node3D, primary_marker: Sprite3D) -> Dictionary:
+	var active_room: Variant = activation.get("room", null)
+	if not active_room is Vector2i:
+		return _failure("room NPC roster activation has no room")
+	if not placement_query.is_valid():
+		return _failure("room NPC roster requires the source placement query")
+	var created: Dictionary = _create_empty(definitions, stats_by_index, behavior_table, random_state, progression,
+		floor_query, marker_parent, primary_marker)
+	if not created.ok:
+		return created
+	var roster: RefCounted = created.roster
+	roster.room = active_room
+	var transaction := SpawnTransaction.new(npc_spawn_table, random_state)
+	var spawned: Dictionary = transaction.execute(activation, player_tile, placement_query,
+		Callable(roster, "_spawn_source_actor"))
+	if not spawned.ok:
+		roster.clear()
+		return _failure("room NPC spawn transaction failed: %s" % spawned.error)
+	return {"ok": true, "roster": roster, "requests": spawned.requests}
+
+static func _create_empty(definitions: Dictionary, stats_by_index: Dictionary, behavior_table: Dictionary,
+		random_state: RefCounted, progression: RefCounted, floor_query: Callable, marker_parent: Node3D,
+		primary_marker: Sprite3D) -> Dictionary:
+	if definitions.is_empty() or stats_by_index.is_empty() or behavior_table.is_empty():
+		return _failure("native NPC roster needs decoded NPC definitions, stats, and behavior rows")
+	if random_state == null or not random_state.has_method("next_byte"):
+		return _failure("native NPC roster requires the shared FFA random owner")
+	if progression == null or not progression.has_method("add_experience") or \
+			not progression.has_method("add_money"):
+		return _failure("native NPC roster requires the shared progression owner")
+	if not floor_query.is_valid():
+		return _failure("native NPC roster requires the authored floor query")
+	if (marker_parent == null) != (primary_marker == null):
+		return _failure("native NPC roster requires both presentation marker inputs or neither")
 	var roster := new()
 	roster._floor_query = floor_query
 	roster._behavior_table = behavior_table
 	roster._death_rewards = NpcDeathRewards.new(progression, random_state)
-	for slot in range(entries.size()):
-		var entry: Dictionary = entries[slot]
-		var actor_id: int = int(ACTOR_IDS[entry.kind])
-		if not definitions.has(actor_id):
-			return _failure("native actor kind %s has no decoded NPC definition" % entry.kind)
-		var definition: Dictionary = definitions[actor_id]
-		if not definition.get("ok", false):
-			return _failure("native actor kind %s has an invalid NPC definition" % entry.kind)
-		var stat_index: int = int(definition.stat_table_index)
-		if not stats_by_index.has(stat_index):
-			return _failure("native actor kind %s has no decoded stat row $%02x" % [entry.kind, stat_index])
-		var stats: Dictionary = stats_by_index[stat_index]
-		if not stats.get("ok", false):
-			return _failure("native actor kind %s has an invalid stat row" % entry.kind)
-		var runtime := _create_runtime_slot(slot, entry, actor_id, definition, stats, random_state,
-			floor_query, behavior_table)
-		if not runtime.ok:
-			return runtime
-		var marker: Sprite3D = primary_marker if slot == 0 else NpcBillboard.new()
+	roster._definitions = definitions
+	roster._stats_by_index = stats_by_index
+	roster._random_state = random_state
+	roster._marker_parent = marker_parent
+	roster._primary_marker = primary_marker
+	return {"ok": true, "roster": roster}
+
+func _append_authored_actor(slot: int, entry: Dictionary, actor_id: int, random_state: RefCounted) -> Dictionary:
+	var resolved: Dictionary = _resolve_definition_and_stats(actor_id, "native actor kind %s" % entry.kind)
+	if not resolved.ok:
+		return resolved
+	var runtime: Dictionary = _create_runtime_slot(slot, entry, actor_id, resolved.definition, resolved.stats,
+		random_state, _floor_query, _behavior_table)
+	if not runtime.ok:
+		return runtime
+	return _append_runtime(entry, actor_id, resolved.definition, resolved.stats, runtime)
+
+func _spawn_source_actor(request: Dictionary) -> Dictionary:
+	var slot := actors.size()
+	if slot >= TargetState.NPC_RUNTIME_RECORD_COUNT:
+		return _failure("room NPC spawn exceeds the eight source runtime slots")
+	var npc_type := int(request.get("npc_type", -1))
+	var resolved: Dictionary = _resolve_definition_and_stats(npc_type, "room NPC type $%02x" % npc_type)
+	if not resolved.ok:
+		return resolved
+	var position_xz: Variant = request.get("position_xz", null)
+	if not position_xz is Vector2:
+		return _failure("room NPC type $%02x has no authored X/Z position" % npc_type)
+	var flat_position := Vector3(position_xz.x, 0.0, position_xz.y)
+	var floor_value: Variant = _floor_query.call(flat_position, flat_position)
+	if floor_value == null or not is_finite(float(floor_value)):
+		return _failure("room NPC type $%02x is outside authored walk space" % npc_type)
+	var runtime: Dictionary = RuntimeFactory.create_source_runtime(slot, npc_type,
+		Vector3(position_xz.x, float(floor_value), position_xz.y), resolved.definition, resolved.stats,
+		_random_state, _floor_query, _behavior_table)
+	if not runtime.ok:
+		return runtime
+	var allocation: Dictionary = RuntimeFactory.source_object_id(slot)
+	if not allocation.ok:
+		return allocation
+	var entry := {"object_id": int(allocation.object_id), "position": runtime.target_record.position,
+		"direction": RuntimeFactory.INITIAL_DIRECTION, "source_spawn": true,
+		"request": request.duplicate(true)}
+	var appended: Dictionary = _append_runtime(entry, npc_type, resolved.definition, resolved.stats, runtime)
+	if not appended.ok:
+		return appended
+	return {"ok": true, "object_id": int(allocation.object_id)}
+
+func _resolve_definition_and_stats(actor_id: int, label: String) -> Dictionary:
+	if _definitions.is_empty() or _stats_by_index.is_empty() or _behavior_table.is_empty() or \
+			not _floor_query.is_valid():
+		return _failure("native NPC roster is not initialized")
+	if not _definitions.has(actor_id):
+		return _failure("%s has no decoded NPC definition" % label)
+	var definition: Dictionary = _definitions[actor_id]
+	if not definition.get("ok", false):
+		return _failure("%s has an invalid NPC definition" % label)
+	var stat_index := int(definition.stat_table_index)
+	if not _stats_by_index.has(stat_index):
+		return _failure("%s has no decoded stat row $%02x" % [label, stat_index])
+	var stats: Dictionary = _stats_by_index[stat_index]
+	if not stats.get("ok", false):
+		return _failure("%s has an invalid stat row" % label)
+	return {"ok": true, "definition": definition, "stats": stats}
+
+func _append_runtime(entry: Dictionary, actor_id: int, definition: Dictionary, stats: Dictionary,
+		runtime: Dictionary) -> Dictionary:
+	if _marker_parent != null:
+		var slot := actors.size()
+		var marker: Sprite3D = _primary_marker if slot == 0 else NpcBillboard.new()
 		if slot > 0:
 			marker.name = "Npc_%02X" % int(entry.object_id)
-			marker_parent.add_child(marker)
-		var billboard_error: Error = marker.load_from_definition(definition,
-			_pose_direction(int(entry.direction)))
+			_marker_parent.add_child(marker)
+		var billboard_error: Error = marker.load_from_definition(definition, _pose_direction(int(entry.direction)))
 		if billboard_error != OK:
+			if slot > 0:
+				marker.queue_free()
 			return _failure("native actor $%02x presentation failed: %s" % [int(entry.object_id),
 				error_string(billboard_error)])
 		marker.visible = true
-		roster.actors.append(runtime.actor)
-		roster.targets.append(runtime.target_record)
-		roster.markers.append(marker)
-		roster.records.append({"entry": entry, "spawn": runtime.spawn, "target": runtime.target,
-			"definition": definition, "stats": stats,
-			"pose_direction": _pose_direction(int(entry.direction)), "pose_row": 0,
-			"actor": runtime.actor, "marker": marker})
-	return {"ok": true, "roster": roster}
+		markers.append(marker)
+	actors.append(runtime.actor)
+	targets.append(runtime.target_record)
+	records.append({"entry": entry, "actor_id": actor_id, "spawn": runtime.spawn,
+		"target": runtime.target, "definition": definition, "stats": stats,
+		"pose_direction": _pose_direction(int(entry.direction)), "pose_row": 0,
+		"actor": runtime.actor})
+	return {"ok": true}
+
+func clear() -> Dictionary:
+	var removed := actors.size()
+	for index in range(markers.size()):
+		var marker: Sprite3D = markers[index]
+		if index == 0:
+			marker.visible = false
+		else:
+			marker.queue_free()
+	actors.clear()
+	targets.clear()
+	markers.clear()
+	records.clear()
+	last_death_reward = {}
+	death_dispatch_counts.clear()
+	return {"ok": true, "room": room, "removed": removed}
 
 ## FFA loads only durable SRAM fields, then runs a room-load script which recreates the room's
 ## actor records. Rebuild all room-local actor state from authored placements and the current RNG;
@@ -162,7 +291,7 @@ func reset_transient_state(random_state: RefCounted) -> Dictionary:
 	if random_state == null or not random_state.has_method("next_byte"):
 		return _failure("native NPC roster reset requires the shared FFA random owner")
 	if records.size() != actors.size() or records.size() != targets.size() or \
-			records.size() != markers.size():
+			(not markers.is_empty() and records.size() != markers.size()):
 		return _failure("native NPC roster collections disagree before room reset")
 	var random_state0: int = int(random_state.state0)
 	var random_state1: int = int(random_state.state1)
@@ -170,9 +299,11 @@ func reset_transient_state(random_state: RefCounted) -> Dictionary:
 	for slot in range(records.size()):
 		var record: Dictionary = records[slot]
 		var entry: Dictionary = record.entry
+		if bool(entry.get("source_spawn", false)):
+			return _failure("source room NPC records must be rebuilt through their room transaction")
 		var definition: Dictionary = record.definition
 		var stats: Dictionary = record.stats
-		var actor_id: int = int(ACTOR_IDS[entry.kind])
+		var actor_id: int = int(record.actor_id)
 		var runtime := _create_runtime_slot(slot, entry, actor_id, definition, stats, random_state,
 			_floor_query, _behavior_table)
 		if not runtime.ok:
@@ -180,29 +311,31 @@ func reset_transient_state(random_state: RefCounted) -> Dictionary:
 			random_state.state1 = random_state1
 			return runtime
 		rebuilt.append(runtime)
-	for slot in range(rebuilt.size()):
-		var old_record: Dictionary = records[slot]
-		var entry: Dictionary = old_record.entry
-		var marker: Sprite3D = markers[slot]
-		var marker_error: Error = marker.load_from_definition(old_record.definition,
-			_pose_direction(int(entry.direction)))
-		if marker_error != OK:
-			random_state.state0 = random_state0
-			random_state.state1 = random_state1
-			return _failure("native actor $%02x reset presentation failed: %s" %
-				[int(entry.object_id), error_string(marker_error)])
+	if not markers.is_empty():
+		for slot in range(rebuilt.size()):
+			var old_record: Dictionary = records[slot]
+			var entry: Dictionary = old_record.entry
+			var marker: Sprite3D = markers[slot]
+			var marker_error: Error = marker.load_from_definition(old_record.definition,
+				_pose_direction(int(entry.direction)))
+			if marker_error != OK:
+				random_state.state0 = random_state0
+				random_state.state1 = random_state1
+				return _failure("native actor $%02x reset presentation failed: %s" %
+					[int(entry.object_id), error_string(marker_error)])
 	for slot in range(rebuilt.size()):
 		var runtime: Dictionary = rebuilt[slot]
 		var old_record: Dictionary = records[slot]
 		var entry: Dictionary = old_record.entry
-		var marker: Sprite3D = markers[slot]
 		actors[slot] = runtime.actor
 		targets[slot] = runtime.target_record
-		records[slot] = {"entry": entry, "spawn": runtime.spawn, "target": runtime.target,
+		records[slot] = {"entry": entry, "actor_id": int(old_record.actor_id),
+			"spawn": runtime.spawn, "target": runtime.target,
 			"definition": old_record.definition, "stats": old_record.stats,
 			"pose_direction": _pose_direction(int(entry.direction)), "pose_row": 0,
-			"actor": runtime.actor, "marker": marker}
-		marker.visible = true
+			"actor": runtime.actor}
+		if not markers.is_empty():
+			markers[slot].visible = true
 	last_death_reward = {}
 	death_dispatch_counts.clear()
 	return {"ok": true, "count": rebuilt.size()}
@@ -311,6 +444,8 @@ func sync(project_query: Callable) -> void:
 		targets[index]["current_hp"] = actor.target_state.current_hp
 		targets[index]["pending_damage"] = actor.target_state.pending_damage
 		targets[index]["active"] = actor.active
+		if index >= markers.size():
+			continue
 		var marker: Sprite3D = markers[index]
 		var projected: Variant = project_query.call(actor.presentation_position)
 		marker.position = (projected if projected is Vector3 else actor.presentation_position) + \
