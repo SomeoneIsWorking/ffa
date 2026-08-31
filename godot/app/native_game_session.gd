@@ -4,6 +4,7 @@ const RomSource = preload("res://godot/assets/ffa_rom_source.gd")
 const AssetCache = preload("res://godot/assets/ffa_asset_cache.gd")
 const FixedStepDriver = preload("res://godot/game/fixed_step_driver.gd")
 const PlayerAttackRuntime = preload("res://godot/game/native_player_attack_runtime.gd")
+const FireHomingTargets = preload("res://godot/app/native_fire_homing_targets.gd")
 const AttackObjectTileCollision = preload("res://godot/game/attack_object_tile_collision.gd")
 const NewGameState = preload("res://godot/game/new_game_state.gd")
 const PlayerVitals = preload("res://godot/game/player_vitals.gd")
@@ -99,6 +100,7 @@ var _weapon_inputs: Dictionary = {}
 var _npc_actor: RefCounted
 var _attack_runtime: RefCounted
 var _attack_frames: Dictionary = {}
+var _fire_homing_patterns: Dictionary = {}
 var _attack_object_tile_collision: RefCounted
 var _targets: Array[Dictionary] = []
 var _last_damage_application: Dictionary = {}
@@ -126,6 +128,7 @@ func _ready() -> void:
 	_sword_attack_frame = bundle.sword_attack_frame
 	_sword_attack_programs = bundle.sword_attack_programs
 	_attack_frames = bundle.item_attack_frames.frames.duplicate()
+	_fire_homing_patterns = bundle.fire_homing_patterns
 	var sword_frame_with_programs := _sword_attack_frame.duplicate()
 	sword_frame_with_programs["programs"] = _sword_attack_programs
 	_attack_frames[1] = sword_frame_with_programs
@@ -545,12 +548,20 @@ func _activate_room_npcs(force: bool) -> Dictionary:
 func _start_sword_attack() -> void:
 	var started: Dictionary = _attack_runtime.start(_sword_attack_frame, _sword_attack_programs,
 		_attack_frames, _player, _will_charge, Callable(world, "source_pixel_position"),
-		Callable(_attack_object_tile_collision, "preflight"))
+		Callable(_attack_object_tile_collision, "preflight"), _fire_homing_patterns,
+		Callable(self, "_fire_homing_target_snapshots"))
 	if not started.ok:
 		_fail_session(String(started.error))
 		return
 	for probe in started.probes:
 		_resolve_active_attack_hit(probe)
+
+func _fire_homing_target_snapshots() -> Array[Dictionary]:
+	var snapshots := FireHomingTargets.collect(world, _npc_roster, _targets)
+	if not snapshots.ok:
+		_fail_session(String(snapshots.error))
+		return []
+	return snapshots.targets
 
 func _has_active_player_attack() -> bool:
 	return _attack_runtime != null and _attack_runtime.is_active()

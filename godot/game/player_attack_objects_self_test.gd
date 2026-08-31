@@ -8,6 +8,7 @@ class RuntimeProjector extends RefCounted:
 
 var _failures: Array[String] = []
 var _checks := 0
+var _fire_targets: Array[Dictionary] = []
 
 func _init() -> void:
 	var frame := {"ok": true, "object_id": 6, "speed_ticks": 2,
@@ -122,6 +123,20 @@ func _init() -> void:
 	_check(not missing_projection.begin(1, {1: motion_frame}, 0, Vector3.ZERO, 0x01) and
 		missing_projection.last_error.contains("runtime source-position projector"),
 		"state 2 refuses to approximate raw screen bounds without the owning projection seam")
+	_fire_targets = [{"object_id": 7, "runtime_position": Vector2i(32, 0),
+		"collision_flags": 0x20, "direction": 0x01}]
+	var fire_frame := {"ok": true, "object_id": 5, "speed_ticks": 1, "collision_flags": 0x58,
+		"programs": [_program([{"control": 0x52, "sprite_selector": 0x11}])]}
+	var fire_objects: RefCounted = AttackObjects.new()
+	_check(fire_objects.begin(0x1c, {0x1c: fire_frame}, 0, Vector3.ZERO, 0x01,
+			Callable(projector, "project"), 0x80, Callable(self, "_allow_tile_collision"),
+			_fire_patterns(), Callable(self, "_query_fire_targets")) and
+		fire_objects.slots[5].function_state == 4 and
+		fire_objects.tick({0x1c: fire_frame}) and fire_objects.slots[5].function_state == 5 and
+		fire_objects.tick({0x1c: fire_frame}) and fire_objects.slots[5].function_state == 6 and
+		fire_objects.tick({0x1c: fire_frame}) and fire_objects.slots[5].runtime_position == Vector2i(2, 0) and
+		is_equal_approx(fire_objects.slots[5].position.x, 0.125),
+		"control $02 selects a source target, steers, and commits the first decoded state-6 pattern step")
 	if _failures.is_empty():
 		print("FFA player attack object self-test: %d checks passed" % _checks)
 		quit(0)
@@ -140,6 +155,15 @@ func _allow_tile_collision(_flags: int, _runtime_position: Vector2i, _motion_anc
 
 func _reject_tile_collision(_flags: int, _runtime_position: Vector2i, _motion_anchor: Vector3) -> Dictionary:
 	return {"ok": true, "allowed": false}
+
+func _query_fire_targets() -> Array[Dictionary]:
+	return _fire_targets
+
+func _fire_patterns() -> Dictionary:
+	var patterns: Array[Dictionary] = []
+	for _pattern_index in 16:
+		patterns.append({"ok": true, "steps": [Vector2i(2, 0)]})
+	return {"ok": true, "patterns": patterns}
 
 func _check(condition: bool, description: String) -> void:
 	_checks += 1

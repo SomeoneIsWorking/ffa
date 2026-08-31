@@ -7,12 +7,16 @@ extends RefCounted
 ## declared object slot. Other source function-state controls remain explicit refusals until ported.
 
 const AttackFrameDecoder = preload("res://godot/assets/ffa_attack_frame_decoder.gd")
+const FireSelector = preload("res://godot/game/fire_homing_target_selector.gd")
+const FireSteering = preload("res://godot/game/fire_homing_steering.gd")
+const FireMotion = preload("res://godot/game/fire_homing_pattern_motion.gd")
 const VoxelScale = preload("res://godot/game/voxel_scale.gd")
 const ScreenBounds = preload("res://godot/game/attack_object_screen_bounds.gd")
 
 const SLOT_COUNT := 7
 const CONTROL_FUNCTION_MASK := 0x07
 const CONTROL_ENTER_SPECIAL_STATE := 0x01
+const CONTROL_ENTER_FIRE_AUTO_TARGET := 0x02
 const CONTROL_ENTER_MOTION_STATE := 0x04
 const CONTROL_SPAWNS_FOLLOW_UP_FRAME := AttackFrameDecoder.CONTROL_SPAWNS_FOLLOW_UP_FRAME
 const FOLLOW_UP_FRAME_DELTA := AttackFrameDecoder.FOLLOW_UP_FRAME_DELTA
@@ -21,6 +25,8 @@ var slots: Array[Dictionary] = []
 var last_error := ""
 var _source_position_projector: Callable
 var _tile_collision_preflight: Callable
+var _fire_homing_targets: Callable
+var _fire_homing_patterns: Dictionary = {}
 var _window_y := ScreenBounds.GAMEPLAY_WINDOW_Y
 
 func _init() -> void:
@@ -29,12 +35,15 @@ func _init() -> void:
 
 func begin(frame_type: int, frames: Dictionary, stream_index: int, source_position: Vector3 = Vector3.ZERO,
 		player_direction: int = 0, source_position_projector: Callable = Callable(),
-		window_y: int = ScreenBounds.GAMEPLAY_WINDOW_Y, tile_collision_preflight: Callable = Callable()) -> bool:
+		window_y: int = ScreenBounds.GAMEPLAY_WINDOW_Y, tile_collision_preflight: Callable = Callable(),
+		fire_homing_patterns: Dictionary = {}, fire_homing_targets: Callable = Callable()) -> bool:
 	last_error = ""
 	if window_y < 0 or window_y > 0xff:
 		return _fail("attack-object Window Y must be an unsigned byte")
 	_source_position_projector = source_position_projector
 	_tile_collision_preflight = tile_collision_preflight
+	_fire_homing_patterns = fire_homing_patterns
+	_fire_homing_targets = fire_homing_targets
 	_window_y = window_y
 	return _activate_frame(frame_type, frames, stream_index, source_position, player_direction)
 
@@ -47,6 +56,18 @@ func tick(frames: Dictionary, player_source_position: Vector3 = Vector3.ZERO,
 			continue
 		if int(slot.function_state) == 2:
 			if not _tick_motion_slot(slot_id):
+				return false
+			continue
+		if int(slot.function_state) == 4:
+			if not _tick_fire_target_selection(slot_id):
+				return false
+			continue
+		if int(slot.function_state) == 5:
+			if not _tick_fire_steering(slot_id):
+				return false
+			continue
+		if int(slot.function_state) == 6:
+			if not _tick_fire_pattern_motion(slot_id):
 				return false
 			continue
 		if int(slot.speed_timer) > 0:
@@ -149,6 +170,10 @@ func _apply_record(slot_id: int, frames: Dictionary, player_source_position: Vec
 		var slot := slots[slot_id]
 		slot.function_state = 3
 		slots[slot_id] = slot
+	elif function_control == CONTROL_ENTER_FIRE_AUTO_TARGET:
+		var slot := slots[slot_id]
+		slot.function_state = 4
+		slots[slot_id] = slot
 	elif function_control != 0 and int(slots[slot_id].function_state) != 3:
 		return _fail("attack slot %d reached unported control state $%02x" % [slot_id, control])
 	if (control & CONTROL_SPAWNS_FOLLOW_UP_FRAME) != 0:
@@ -157,6 +182,114 @@ func _apply_record(slot_id: int, frames: Dictionary, player_source_position: Vec
 					player_source_position, player_direction):
 			return false
 	return true
+
+func _tick_fire_target_selection(slot_id: int) -> bool:
+	var slot := slots[slot_id]
+	if int(slot.speed_timer) > 0:
+		slot.speed_timer = int(slot.speed_timer) - 1
+		slots[slot_id] = slot
+		if int(slot.speed_timer) > 0:
+			return true
+	if not _source_position_projector.is_valid():
+		return _fail("Fire attack slot %d needs a runtime source-position projector" % slot_id)
+	if not _fire_homing_targets.is_valid():
+		return _fail("Fire attack slot %d needs a live source-target query" % slot_id)
+	var attack_position: Variant = _source_position_projector.call(slot.position)
+	if not attack_position is Vector2i:
+		return _fail("Fire attack slot %d has no source position" % slot_id)
+	var targets: Variant = _fire_homing_targets.call()
+	var selection := FireSelector.select(attack_position, int(slot.direction), targets)
+	if not selection.ok:
+		return _fail("Fire attack slot %d target selection failed: %s" % [slot_id, String(selection.error)])
+	if not selection.found:
+		slots[slot_id] = _inactive_slot(slot_id)
+		return true
+	var target_direction := int(selection.target_direction) & 0x0f
+	slot.fire_target_id = int(selection.target_id)
+	slot.fire_control = target_direction | (target_direction << 4)
+	slot.function_state = 5
+	slots[slot_id] = slot
+	return true
+
+func _tick_fire_steering(slot_id: int) -> bool:
+	var slot := slots[slot_id]
+	var target := _fire_target(slot)
+	if target.is_empty():
+		slots[slot_id] = _inactive_slot(slot_id)
+		return true
+	if not _source_position_projector.is_valid():
+		return _fail("Fire attack slot %d needs a runtime source-position projector" % slot_id)
+	var attack_position: Variant = _source_position_projector.call(slot.position)
+	var steering := FireSteering.begin(attack_position, target.runtime_position, int(target.direction))
+	if not steering.ok:
+		return _fail("Fire attack slot %d steering failed: %s" % [slot_id, String(steering.error)])
+	if steering.target_lost:
+		slots[slot_id] = _inactive_slot(slot_id)
+		return true
+	slot.fire_control = int(steering.control)
+	slot.fire_pattern_index = int(steering.pattern_index)
+	slot.fire_pattern_step = 0
+	slot.function_state = 6
+	slot.speed_timer = 1
+	slots[slot_id] = slot
+	return true
+
+func _tick_fire_pattern_motion(slot_id: int) -> bool:
+	var slot := slots[slot_id]
+	if int(slot.speed_timer) > 0:
+		slot.speed_timer = int(slot.speed_timer) - 1
+		slots[slot_id] = slot
+		if int(slot.speed_timer) > 0:
+			return true
+	var motion := FireMotion.advance(_fire_homing_patterns, int(slot.fire_pattern_index),
+		int(slot.fire_pattern_step), int(slot.fire_control))
+	if not motion.ok:
+		return _fail("Fire attack slot %d pattern motion failed: %s" % [slot_id, String(motion.error)])
+	if motion.reselect_target:
+		slot.function_state = 5
+		slot.speed_timer = 0
+		slots[slot_id] = slot
+		return true
+	var displacement: Vector2i = motion.displacement
+	var runtime_position: Variant = _source_position_projector.call(slot.position)
+	if not runtime_position is Vector2i:
+		return _fail("Fire attack slot %d has no source position" % slot_id)
+	var next_runtime := Vector2i((runtime_position.x + displacement.x) & 0xff,
+		(runtime_position.y + displacement.y) & 0xff)
+	var bounds := ScreenBounds.evaluate(next_runtime, _window_y)
+	if not bounds.ok:
+		return _fail("Fire attack slot %d screen bounds failed: %s" % [slot_id, String(bounds.error)])
+	if bounds.remove:
+		slots[slot_id] = _inactive_slot(slot_id)
+		return true
+	var next_position: Vector3 = slot.position + Vector3(float(displacement.x) * VoxelScale.VOXEL_SIZE,
+		0.0, float(displacement.y) * VoxelScale.VOXEL_SIZE)
+	if not _tile_collision_preflight.is_valid():
+		return _fail("Fire attack slot %d needs a projectile tile-collision preflight" % slot_id)
+	var collision: Variant = _tile_collision_preflight.call(int(slot.collision_flags), next_runtime, next_position)
+	if not collision is Dictionary or not collision.get("ok", false):
+		return _fail("Fire attack slot %d projectile tile-collision preflight failed" % slot_id)
+	if not collision.allowed:
+		slots[slot_id] = _inactive_slot(slot_id)
+		return true
+	slot.position = next_position
+	slot.runtime_position = next_runtime
+	slot.direction = int(motion.movement_direction)
+	slot.fire_pattern_step = int(motion.next_step)
+	slot.speed_timer = 2
+	slots[slot_id] = slot
+	return true
+
+func _fire_target(slot: Dictionary) -> Dictionary:
+	if not _fire_homing_targets.is_valid() or not slot.has("fire_target_id"):
+		return {}
+	var targets: Variant = _fire_homing_targets.call()
+	if not targets is Array:
+		return {}
+	for target in targets:
+		if target is Dictionary and int(target.get("object_id", -1)) == int(slot.fire_target_id):
+			return target
+	return {}
 
 func _start_motion(slot_id: int) -> bool:
 	var slot := slots[slot_id]
