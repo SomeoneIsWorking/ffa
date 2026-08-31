@@ -20,6 +20,7 @@ const FOLLOW_UP_FRAME_DELTA := AttackFrameDecoder.FOLLOW_UP_FRAME_DELTA
 var slots: Array[Dictionary] = []
 var last_error := ""
 var _source_position_projector: Callable
+var _tile_collision_preflight: Callable
 var _window_y := ScreenBounds.GAMEPLAY_WINDOW_Y
 
 func _init() -> void:
@@ -28,11 +29,12 @@ func _init() -> void:
 
 func begin(frame_type: int, frames: Dictionary, stream_index: int, source_position: Vector3 = Vector3.ZERO,
 		player_direction: int = 0, source_position_projector: Callable = Callable(),
-		window_y: int = ScreenBounds.GAMEPLAY_WINDOW_Y) -> bool:
+		window_y: int = ScreenBounds.GAMEPLAY_WINDOW_Y, tile_collision_preflight: Callable = Callable()) -> bool:
 	last_error = ""
 	if window_y < 0 or window_y > 0xff:
 		return _fail("attack-object Window Y must be an unsigned byte")
 	_source_position_projector = source_position_projector
+	_tile_collision_preflight = tile_collision_preflight
 	_window_y = window_y
 	return _activate_frame(frame_type, frames, stream_index, source_position, player_direction)
 
@@ -175,6 +177,8 @@ func _start_motion(slot_id: int) -> bool:
 		int((slot.record as Dictionary).source_y_offset) * VoxelScale.VOXEL_SIZE)
 	if not _source_position_projector.is_valid():
 		return _fail("attack slot %d motion state needs a runtime source-position projector" % slot_id)
+	if not _tile_collision_preflight.is_valid():
+		return _fail("attack slot %d motion state needs a projectile tile-collision preflight" % slot_id)
 	var runtime_anchor: Variant = _source_position_projector.call(slot.motion_anchor)
 	if not runtime_anchor is Vector2i or runtime_anchor.x < 0 or runtime_anchor.x > 0xff or \
 			runtime_anchor.y < 0 or runtime_anchor.y > 0xff:
@@ -220,6 +224,13 @@ func _tick_motion_slot(slot_id: int) -> bool:
 	if not bounds.ok:
 		return _fail("attack slot %d screen bounds failed: %s" % [slot_id, bounds.error])
 	if bool(bounds.remove):
+		slots[slot_id] = _inactive_slot(slot_id)
+		return true
+	var collision: Variant = _tile_collision_preflight.call(int(slot.collision_flags), runtime_position, anchor)
+	if not collision is Dictionary or not collision.get("ok", false):
+		return _fail("attack slot %d projectile tile-collision preflight failed: %s" % [slot_id,
+			String(collision.get("error", "invalid result")) if collision is Dictionary else "invalid result"])
+	if not bool(collision.allowed):
 		slots[slot_id] = _inactive_slot(slot_id)
 		return true
 	slot.motion_anchor = anchor

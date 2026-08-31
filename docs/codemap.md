@@ -93,6 +93,9 @@ packaging/      redistributable desktop identity assets; never supplied or deriv
 | Project information | Validate/query goals, state, issues, ownership, claims, instruments and RE frontier | `tools/info.py`, `tools/project_state.py`, `tools/catalog.py`, `tools/codemap.py`, `tools/re_frontier.py`, `docs/` | documented CLI subcommands | `AGENTS.md` |
 | Native audio | Own future native synthesis/device/mixing without entering session or renderer owners | target Godot audio peer; C++ development-oracle peer only if required | target audio service boundary | [`project-goals.md`](project-goals.md) |
 
+| Map-$00 source collision | Retain decoded map-$00 metatile words once, perform source-clamped object/projectile collision-mode decisions, and let callers map a permitted source probe into authored occupancy | `godot/game/map00_tile_collision.gd`, `godot/assets/ffa_map00_collision_decoder.gd` | `FfaMap00TileCollision.object_allows`/`projectile_allows` | [issue #127](issues/0127-native-death-chest-production-lacks-room-spawn-context.md) |
+| Attack-object tile adaptation | Convert a state-2 attack’s raw candidate pixels to its source tile verdict before committing, then query the corresponding authored room metatile for final occupancy | `godot/game/attack_object_tile_collision.gd`, `godot/game/player_attack_objects.gd`, `godot/game/native_player_attack_runtime.gd` | `FfaAttackObjectTileCollision.preflight`, `FfaPlayerAttackObjects.tick` | [`re-frontier.md`](re-frontier.md) |
+
 ## Where does new work go?
 
 | Responsibility | Owner |

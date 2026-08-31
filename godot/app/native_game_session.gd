@@ -4,6 +4,7 @@ const RomSource = preload("res://godot/assets/ffa_rom_source.gd")
 const AssetCache = preload("res://godot/assets/ffa_asset_cache.gd")
 const FixedStepDriver = preload("res://godot/game/fixed_step_driver.gd")
 const PlayerAttackRuntime = preload("res://godot/game/native_player_attack_runtime.gd")
+const AttackObjectTileCollision = preload("res://godot/game/attack_object_tile_collision.gd")
 const NewGameState = preload("res://godot/game/new_game_state.gd")
 const PlayerVitals = preload("res://godot/game/player_vitals.gd")
 const PlayerMana = preload("res://godot/game/player_mana.gd")
@@ -98,6 +99,7 @@ var _weapon_inputs: Dictionary = {}
 var _npc_actor: RefCounted
 var _attack_runtime: RefCounted
 var _attack_frames: Dictionary = {}
+var _attack_object_tile_collision: RefCounted
 var _targets: Array[Dictionary] = []
 var _last_damage_application: Dictionary = {}
 var _last_player_damage: Dictionary = {}
@@ -219,6 +221,11 @@ func _ready() -> void:
 		return
 	_player = PlayerState.new(authored_spawn)
 	_floor_query = Callable(self, "_floor_for_step")
+	_attack_object_tile_collision = AttackObjectTileCollision.new(bundle.map00_collision,
+		Callable(world, "authored_room_for_position"), _floor_query)
+	if not _attack_object_tile_collision.validation_error.is_empty():
+		_fail_session("native attack-object tile collision setup failed: %s" % _attack_object_tile_collision.validation_error)
+		return
 	_room_npc_lifecycle = NativeRoomNpcLifecycle.new(bundle.map00_room_scripts, bundle.npc_spawn_table,
 		bundle.map00_collision, _npc_definitions, _npc_stats_by_index, _npc_behavior_table, _progression,
 		_random_state, _floor_query, npc_marker_parent, rabite_marker)
@@ -537,7 +544,8 @@ func _activate_room_npcs(force: bool) -> Dictionary:
 
 func _start_sword_attack() -> void:
 	var started: Dictionary = _attack_runtime.start(_sword_attack_frame, _sword_attack_programs,
-		_attack_frames, _player, _will_charge, Callable(world, "source_pixel_position"))
+		_attack_frames, _player, _will_charge, Callable(world, "source_pixel_position"),
+		Callable(_attack_object_tile_collision, "preflight"))
 	if not started.ok:
 		_fail_session(String(started.error))
 		return

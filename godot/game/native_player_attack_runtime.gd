@@ -24,11 +24,13 @@ var last_attack_charge := 0
 var last_attack_was_special := false
 var last_error := ""
 var _source_position_projector: Callable
+var _tile_collision_preflight: Callable
 
 func start(sword_frame: Dictionary, sword_programs: Array, attack_frames: Dictionary, player: RefCounted,
-		will_charge: RefCounted, source_position_projector: Callable) -> Dictionary:
+		will_charge: RefCounted, source_position_projector: Callable, tile_collision_preflight: Callable) -> Dictionary:
 	last_error = ""
 	_source_position_projector = source_position_projector
+	_tile_collision_preflight = tile_collision_preflight
 	last_hit_target = -1
 	last_hit_damage = -1
 	last_random_byte = -1
@@ -41,14 +43,14 @@ func start(sword_frame: Dictionary, sword_programs: Array, attack_frames: Dictio
 	var player_direction: int = ActiveAttack.FACING_DIRECTION_MASKS[player.facing]
 	if not last_attack_was_special:
 		if not attack_objects.begin(1, attack_frames, stream_index, player.position, player_direction,
-				source_position_projector):
+				source_position_projector, 0x80, tile_collision_preflight):
 			return _failure("native normal sword attack could not start: %s" % attack_objects.last_error)
 		return {"ok": true, "probes": attack_objects.attack_probes()}
 	flying_sword = FlyingSword.new()
 	if not flying_sword.begin(player.position, player_direction):
 		return _failure("flying sword setup failed: %s" % flying_sword.last_error)
 	if not attack_objects.begin(1, attack_frames, stream_index, player.position, player_direction,
-			source_position_projector):
+			source_position_projector, 0x80, tile_collision_preflight):
 		return _failure("flying sword outbound attack could not start: %s" % attack_objects.last_error)
 	return {"ok": true, "probes": attack_objects.attack_probes()}
 
@@ -80,7 +82,7 @@ func _tick_flying_sword(attack_frames: Dictionary, player: RefCounted, floor_que
 			return _failure("flying sword return has an invalid source direction")
 		var stream_index := ActiveAttack.special_stream_index(return_facing, true)
 		if not attack_objects.begin(1, attack_frames, stream_index, player.position, return_direction,
-				_source_position_projector):
+				_source_position_projector, 0x80, _tile_collision_preflight):
 			return _failure("flying sword return attack could not start: %s" % attack_objects.last_error)
 		return {"ok": true, "probes": attack_objects.attack_probes(), "completed": false}
 	if flying_sword.phase == FlyingSword.Phase.RETURNING and not attack_objects.active_slots().is_empty():
