@@ -13,18 +13,17 @@ func present(level_up: RefCounted, stats: Dictionary) -> void:
 func _draw() -> void:
 	if _level_up == null or not _level_up.active:
 		return
-	var panel := Rect2(42.0, 40.0, 310.0, 280.0)
+	var viewport_size := get_viewport_rect().size
+	var panel := Rect2(viewport_size * 0.06, viewport_size * 0.88)
 	draw_rect(panel, Color(0.025, 0.04, 0.08, 0.97), true)
 	draw_rect(panel, Color(0.76, 0.72, 0.36, 0.98), false, 2.0)
 	var font := ThemeDB.fallback_font
 	var fanfare: bool = _level_up.phase == _level_up.Phase.FANFARE
-	draw_string(font, Vector2(62.0, 72.0), "LEVEL %d  ·  %s" % [_level_up.current_level(),
-		"LEVEL UP!" if fanfare else "SELECT GROWTH"],
-		HORIZONTAL_ALIGNMENT_LEFT, -1.0, 19, Color(1.0, 0.95, 0.72))
+	var heading := "LEVEL UP!\nHP/MP RECOVERED!" if fanfare else "LEVEL UP!\nSELECT YOUR GROWTH TYPE."
+	draw_multiline_string(font, panel.position + Vector2(20.0, 38.0), heading,
+		HORIZONTAL_ALIGNMENT_LEFT, -1.0, 19, 19.0, Color(1.0, 0.95, 0.72))
 	if fanfare:
-		draw_string(font, Vector2(62.0, 124.0), "HP/MP recovered!", HORIZONTAL_ALIGNMENT_LEFT,
-			-1.0, 18, Color(0.94, 0.96, 0.82))
-		draw_string(font, Vector2(62.0, 292.0), "Level-up fanfare", HORIZONTAL_ALIGNMENT_LEFT,
+		draw_string(font, panel.position + Vector2(20.0, panel.size.y - 20.0), "Level-up fanfare", HORIZONTAL_ALIGNMENT_LEFT,
 			-1.0, 12, Color(0.7, 0.78, 0.88))
 		return
 	for index in _level_up.CHOICE_NAMES.size():
