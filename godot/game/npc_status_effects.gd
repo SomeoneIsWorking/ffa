@@ -62,6 +62,14 @@ func resolve_action(target: RefCounted, action: int) -> Dictionary:
 	return {"ok": true, "suppressed": sleep_suppressed or mute_suppressed,
 		"sleep": sleep_suppressed, "mute": mute_suppressed, "action": action}
 
+## Stored status bits survive expiry; presentation must expose only effects still active in FFA's
+## corresponding global timer.
+func presentation_flags(target: RefCounted) -> Dictionary:
+	if target == null or not bool(target.is_valid):
+		return _failure("NPC status presentation requires a valid target")
+	return {"ok": true, "mute": mute_remaining_ticks > 0 and bool(target.is_muted),
+		"sleep": sleep_remaining_ticks > 0 and bool(target.is_sleeping)}
+
 func reset() -> void:
 	mute_remaining_ticks = 0
 	sleep_remaining_ticks = 0

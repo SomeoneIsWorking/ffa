@@ -516,7 +516,8 @@ func _refresh_cleared_status(result: Dictionary, source: String) -> bool:
 		_fail_session("native %s status refresh failed: %s" % [source, refreshed.error])
 	return bool(refreshed.ok)
 func _sync_target_state() -> void:
-	if _npc_roster != null: _npc_roster.sync(Callable(self, "_project_for_presentation"))
+	if _npc_roster != null: _npc_roster.sync(Callable(self, "_project_for_presentation"),
+		_player_effects.npc_status_effects if _player_effects != null else null)
 
 func _activate_room_npcs(force: bool) -> Dictionary:
 	if _room_npc_lifecycle == null or _player == null: return {"ok": false, "error": "native room NPC lifecycle is not initialized"}

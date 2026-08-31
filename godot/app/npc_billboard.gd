@@ -7,6 +7,8 @@ const VoxelScale = preload("res://godot/game/voxel_scale.gd")
 
 const OAM_X_FLIP: int = 0x20
 
+var _status_indicator: Label3D
+
 func load_from_definition(definition: Dictionary, direction: int = 3, animation: int = 0) -> Error:
 	var pose := NpcDecoder.decode_pose(definition, direction, animation)
 	if not pose.ok:
@@ -27,3 +29,20 @@ func load_from_definition(definition: Dictionary, direction: int = 3, animation:
 	texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 	pixel_size = VoxelScale.VOXEL_SIZE
 	return OK
+
+func present_status(status: Dictionary) -> void:
+	var labels: Array[String] = []
+	if bool(status.get("sleep", false)):
+		labels.append("SLEEP")
+	if bool(status.get("mute", false)):
+		labels.append("MUTE")
+	if _status_indicator == null:
+		_status_indicator = Label3D.new()
+		_status_indicator.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		_status_indicator.outline_size = 4
+		_status_indicator.outline_modulate = Color(0.02, 0.03, 0.06)
+		_status_indicator.pixel_size = VoxelScale.VOXEL_SIZE * 0.4
+		_status_indicator.position = Vector3(0.0, 0.85, 0.0)
+		add_child(_status_indicator)
+	_status_indicator.text = "\n".join(labels)
+	_status_indicator.visible = not labels.is_empty()

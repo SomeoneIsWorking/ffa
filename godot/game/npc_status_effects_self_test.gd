@@ -26,6 +26,9 @@ func _init() -> void:
 	_check(not effects.resolve_action(vulnerable, 0x03).suppressed and
 		effects.resolve_action(vulnerable, 0x04).suppressed,
 		"Sleep preserves actions below four and suppresses actions four or above")
+	var active_presentation: Dictionary = effects.presentation_flags(vulnerable)
+	_check(active_presentation.ok and active_presentation.mute and active_presentation.sleep,
+		"presentation exposes only the currently active source status timers")
 	for _tick in 0x8F:
 		effects.advance()
 	_check(effects.sleep_remaining_ticks == 1 and effects.resolve_action(vulnerable, 0x04).suppressed,
@@ -34,6 +37,9 @@ func _init() -> void:
 	_check(expired.sleep_expired and effects.sleep_remaining_ticks == 0 and
 		not effects.resolve_action(vulnerable, 0x04).suppressed and vulnerable.is_sleeping,
 		"timer expiry disables the behavior gate without rewriting stored NPC status bits")
+	var expired_presentation: Dictionary = effects.presentation_flags(vulnerable)
+	_check(expired_presentation.ok and expired_presentation.mute and not expired_presentation.sleep,
+		"presentation clears expired Sleep while preserving still-active Mute")
 	effects.advance()
 	var recast: Dictionary = effects.apply(NpcStatus.STATUS_MUTE, 0x80, 0x80, 2, [vulnerable])
 	_check(recast.ok and recast.remaining_ticks == 0xA0 and effects.mute_remaining_ticks == 0xA0,

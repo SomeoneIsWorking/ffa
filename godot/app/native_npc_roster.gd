@@ -614,7 +614,7 @@ func apply_player_shield_contact(object_id: int, player: RefCounted) -> Dictiona
 	reaction["object_id"] = object_id
 	return reaction
 
-func sync(project_query: Callable) -> void:
+func sync(project_query: Callable, status_effects: RefCounted = null) -> void:
 	if not project_query.is_valid():
 		return
 	for index in range(actors.size()):
@@ -642,6 +642,13 @@ func sync(project_query: Callable) -> void:
 			else:
 				records[index]["pose_direction"] = pose_direction
 				records[index]["pose_row"] = actor.presentation_pose_row
+		if marker.has_method("present_status"):
+			var status: Dictionary = {"mute": false, "sleep": false}
+			if status_effects != null and status_effects.has_method("presentation_flags"):
+				var status_result: Dictionary = status_effects.presentation_flags(actor.target_state)
+				if status_result.ok:
+					status = status_result
+			marker.present_status(status)
 		marker.visible = actor.active
 	for chest_index in range(death_chests.size()):
 		if chest_index >= chest_markers.size():
