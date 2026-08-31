@@ -126,8 +126,10 @@ and eight-case player-shield-contact live oracles with mutations rejected; 52/52
 16/16 application selftests; and all 57 configured first-party translation units under aggregate
 clang-tidy. The SameBoy LCD-line hook can serialize a bounded contiguous scanout with registers,
 VRAM, OAM, and palette RAM; `tools/extract/check_ppu_capture.py` rejects malformed or undersized
-captures and its selftest mutates both the header and line denominator. `tools/check_bootstrap.py`
-separately exercises normal and interrupted child returns
+captures, replays captured BG/window rows against the framebuffer, and its selftest mutates both
+the header and line denominator. The real ingame frame-330 transition (hardware SCY `$07`) compares
+23,040 non-sprite pixels with zero differences. `tools/check_bootstrap.py` separately exercises
+normal and interrupted child returns
 through the shipping launcher helper. The zero-argument launcher reaches the native Godot window,
 an exact PTY Ctrl-C exits 130 without a Python traceback or residual project process, and implicit
 unknown-option passthrough cannot turn a removed or mistyped launcher mode into an accidental game
