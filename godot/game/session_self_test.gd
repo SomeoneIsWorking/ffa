@@ -277,7 +277,8 @@ func _run_real_session() -> void:
 		session._will_charge.charge = session._will_charge.MAX_CHARGE
 		session._fixed_tick(InputFrame.A)
 		_check(session._attack_runtime.last_attack_was_special and session._attack_runtime.last_attack_charge == session._will_charge.MAX_CHARGE and
-			session._will_charge.charge == 0,
+			session._will_charge.charge == 0 and session._attack_runtime.flying_sword != null and
+			session._attack_runtime.flying_sword.phase == session._attack_runtime.flying_sword.Phase.OUTBOUND,
 			"full Will dispatch consumes the gauge and selects the special sword stream family")
 		var ticks_until_damage := 0
 		while source_target.pending_damage != 0 and ticks_until_damage < 16:
@@ -294,6 +295,8 @@ func _run_real_session() -> void:
 			session._fixed_tick(0)
 		_check(session._npc_roster.death_dispatch_counts.get(source_object_id, 0) == 1,
 			"inactive source actor ticks cannot dispatch that runtime object's death reward a second time")
+		_check(session._attack_runtime.flying_sword.phase == session._attack_runtime.flying_sword.Phase.COMPLETE,
+			"full-Will sword dispatch completes the outbound, return, and saved-origin lifecycle")
 	_check(session._attack_runtime.active_attack == null or not session._attack_runtime.active_attack.active,
 		"production sword timeline eventually completes")
 	var chest_game: Node = load("res://godot/game.tscn").instantiate()

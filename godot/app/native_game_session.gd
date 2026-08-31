@@ -334,7 +334,7 @@ func _fixed_tick(injected_held_buttons: int = -1) -> void:
 	if dispatch_requested:
 		_start_sword_attack()
 	if _attack_runtime != null and _attack_runtime.is_active():
-		var attack_tick: Dictionary = _attack_runtime.tick(_attack_frames, _player)
+		var attack_tick: Dictionary = _attack_runtime.tick(_attack_frames, _player, _floor_query)
 		if not attack_tick.ok:
 			_fail_session(String(attack_tick.error))
 			return

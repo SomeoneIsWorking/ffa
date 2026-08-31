@@ -12,19 +12,23 @@ const CombatResolver = preload("res://godot/game/combat_resolver.gd")
 const DamageResolver = preload("res://godot/game/weapon_damage_resolver.gd")
 const WillCharge = preload("res://godot/game/will_charge.gd")
 const InputFrame = preload("res://godot/game/input_frame.gd")
+const FlyingSword = preload("res://godot/game/flying_sword_special.gd")
 
 var active_attack: RefCounted
 var attack_objects: RefCounted = PlayerAttackObjects.new()
+var flying_sword: RefCounted
 var last_hit_target := -1
 var last_hit_damage := -1
 var last_random_byte := -1
 var last_attack_charge := 0
 var last_attack_was_special := false
 var last_error := ""
+var _source_position_projector: Callable
 
 func start(sword_frame: Dictionary, sword_programs: Array, attack_frames: Dictionary, player: RefCounted,
 		will_charge: RefCounted, source_position_projector: Callable) -> Dictionary:
 	last_error = ""
+	_source_position_projector = source_position_projector
 	last_hit_target = -1
 	last_hit_damage = -1
 	last_random_byte = -1
@@ -40,14 +44,18 @@ func start(sword_frame: Dictionary, sword_programs: Array, attack_frames: Dictio
 				source_position_projector):
 			return _failure("native normal sword attack could not start: %s" % attack_objects.last_error)
 		return {"ok": true, "probes": attack_objects.attack_probes()}
-	var attack := ActiveAttack.new()
-	if not attack.begin(sword_frame, sword_programs[stream_index], player.facing, player.position):
-		return _failure("sword attack timeline could not start")
-	active_attack = attack
-	return {"ok": true, "probes": [active_attack.attack_probe()]}
+	flying_sword = FlyingSword.new()
+	if not flying_sword.begin(player.position, player_direction):
+		return _failure("flying sword setup failed: %s" % flying_sword.last_error)
+	if not attack_objects.begin(1, attack_frames, stream_index, player.position, player_direction,
+			source_position_projector):
+		return _failure("flying sword outbound attack could not start: %s" % attack_objects.last_error)
+	return {"ok": true, "probes": attack_objects.attack_probes()}
 
-func tick(attack_frames: Dictionary, player: RefCounted) -> Dictionary:
+func tick(attack_frames: Dictionary, player: RefCounted, floor_query: Callable) -> Dictionary:
 	last_error = ""
+	if flying_sword != null and flying_sword.phase != FlyingSword.Phase.COMPLETE:
+		return _tick_flying_sword(attack_frames, player, floor_query)
 	if active_attack != null and active_attack.active:
 		active_attack.tick()
 		return {"ok": true, "probes": [active_attack.attack_probe()] if active_attack.active else [],
@@ -58,6 +66,35 @@ func tick(attack_frames: Dictionary, player: RefCounted) -> Dictionary:
 		return _failure("native attack object update failed: %s" % attack_objects.last_error)
 	return {"ok": true, "probes": attack_objects.attack_probes(),
 		"completed": attack_objects.active_slots().is_empty()}
+
+func _tick_flying_sword(attack_frames: Dictionary, player: RefCounted, floor_query: Callable) -> Dictionary:
+	if not attack_objects.tick(attack_frames, player.position, ActiveAttack.FACING_DIRECTION_MASKS[player.facing]):
+		return _failure("flying sword object update failed: %s" % attack_objects.last_error)
+	if flying_sword.phase == FlyingSword.Phase.OUTBOUND and attack_objects.active_slots().is_empty():
+		var returning: Dictionary = flying_sword.begin_return()
+		if not returning.ok:
+			return _failure(String(returning.error))
+		var return_direction: int = int(returning.direction)
+		var return_facing := ActiveAttack.FACING_DIRECTION_MASKS.find(return_direction)
+		if return_facing < 0 or not player.set_facing(return_facing):
+			return _failure("flying sword return has an invalid source direction")
+		var stream_index := ActiveAttack.special_stream_index(return_facing, true)
+		if not attack_objects.begin(1, attack_frames, stream_index, player.position, return_direction,
+				_source_position_projector):
+			return _failure("flying sword return attack could not start: %s" % attack_objects.last_error)
+		return {"ok": true, "probes": attack_objects.attack_probes(), "completed": false}
+	if flying_sword.phase == FlyingSword.Phase.RETURNING and not attack_objects.active_slots().is_empty():
+		var follow: Dictionary = flying_sword.follow_target(attack_objects.attack_probes()[0])
+		if not follow.ok or not player.apply_gridless_position(follow.position, int(follow.direction), floor_query):
+			return _failure("flying sword follow could not move the player")
+		return {"ok": true, "probes": attack_objects.attack_probes(), "completed": false}
+	if flying_sword.phase == FlyingSword.Phase.RETURNING:
+		var finish: Dictionary = flying_sword.finish_return()
+		if not finish.ok:
+			return _failure(String(finish.error))
+		player.apply_gridless_position(finish.position, flying_sword.return_direction, floor_query)
+		return {"ok": true, "probes": [], "completed": true}
+	return _failure("flying sword reached an invalid phase")
 
 func is_active() -> bool:
 	return (active_attack != null and active_attack.active) or \
@@ -119,12 +156,14 @@ func resolve_hit(attack_probe: Dictionary, targets: Array[Dictionary], npc_roste
 func reset() -> void:
 	active_attack = null
 	attack_objects = PlayerAttackObjects.new()
+	flying_sword = null
 	last_hit_target = -1
 	last_hit_damage = -1
 	last_random_byte = -1
 	last_attack_charge = 0
 	last_attack_was_special = false
 	last_error = ""
+	_source_position_projector = Callable()
 
 func _failure(message: String) -> Dictionary:
 	last_error = message
