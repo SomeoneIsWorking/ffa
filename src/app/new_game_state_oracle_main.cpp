@@ -118,18 +118,28 @@ bool fill_range(ffa::gb::Machine& machine, const ffa::gb::SymbolTable& symbols, 
     return true;
 }
 
-bool observe(ffa::gb::Machine& machine, const ffa::gb::SymbolTable& symbols, std::ostream& output,
-             std::string_view rom_sha1, std::string& error) {
-    const auto* routine = symbols.find("initStartingStatsAndTimers");
-    if (!routine || !routine->is_rom() || routine->bank != 2) {
-        error = "initStartingStatsAndTimers is not the expected bank-02 ROM symbol";
+bool invoke_routine(ffa::gb::Machine& machine, const ffa::gb::SymbolTable& symbols, std::string_view name,
+                    std::uint8_t expected_bank, std::string& error) {
+    const auto* routine = symbols.find(name);
+    if (!routine || !routine->is_rom() || routine->bank != expected_bank) {
+        error = std::format("{} is not the expected bank-{:02x} ROM symbol", name, expected_bank);
         return false;
     }
+    machine.poke(0xC000, expected_bank);
+    machine.poke(0x2100, expected_bank);
+    auto input = machine.registers();
+    input.sp   = 0xDFF0;
+    ffa::gb::Machine::Registers returned;
+    return machine.invoke_guest(routine->addr, input, 200'000, returned, error);
+}
 
+bool observe(ffa::gb::Machine& machine, const ffa::gb::SymbolTable& symbols, std::ostream& output,
+             std::string_view rom_sha1, std::string& error) {
     // Both loops deliberately start nonzero. A broken clear loop must produce a visible mismatch,
     // rather than passing because SameBoy happened to initialize its RAM to zero.
     if (!fill_range(machine, symbols, "wItemInventoryAmount", 0x2E, 0xA5, error) ||
-        !fill_range(machine, symbols, "wItemInventory", 0x2E, 0x5A, error))
+        !fill_range(machine, symbols, "wItemInventory", 0x2E, 0x5A, error) ||
+        !fill_range(machine, symbols, "wScriptFlags", 16, 0x3C, error))
         return false;
 
     const auto* status_symbol = symbols.find("wStatusEffect");
@@ -147,16 +157,13 @@ bool observe(ffa::gb::Machine& machine, const ffa::gb::SymbolTable& symbols, std
         error = "required HRAM symbol hBankStackPointer is missing";
         return false;
     }
-    // The routine calls bank-00 helpers which temporarily page bank 08. Reproduce the game's bank
-    // stack contract as well as the MBC register; setting only $2100 would make popBankNrAndSwitch
-    // restore an unrelated reset byte and execute the middle of another bank.
+    // The startup routine calls bank-00 helpers which temporarily page bank 08. Reproduce the
+    // game's bank stack contract as well as the MBC register; setting only $2100 would make
+    // popBankNrAndSwitch restore an unrelated reset byte and execute the middle of another bank.
     machine.poke(bank_stack_pointer->addr, 0);
-    machine.poke(0xC000, static_cast<std::uint8_t>(routine->bank));
-    machine.poke(0x2100, static_cast<std::uint8_t>(routine->bank));
-    auto input = machine.registers();
-    input.sp   = 0xDFF0;
-    ffa::gb::Machine::Registers returned;
-    if (!machine.invoke_guest(routine->addr, input, 200'000, returned, error)) return false;
+    if (!invoke_routine(machine, symbols, "initTimerIDsNamesAndScriptFlags", 0, error) ||
+        !invoke_routine(machine, symbols, "initStartingStatsAndTimers", 2, error))
+        return false;
 
     GuestStateReader reader(machine, symbols);
     std::vector<std::uint8_t> item_amounts;
@@ -167,6 +174,7 @@ bool observe(ffa::gb::Machine& machine, const ffa::gb::SymbolTable& symbols, std
     std::vector<std::uint8_t> magic_inventory;
     std::vector<std::uint8_t> equipment_inventory;
     std::vector<std::uint8_t> equipped_raw;
+    std::vector<std::uint8_t> script_flags;
     std::vector<std::uint8_t> hp;
     std::vector<std::uint8_t> mana;
     std::vector<std::uint8_t> xp;
@@ -188,12 +196,13 @@ bool observe(ffa::gb::Machine& machine, const ffa::gb::SymbolTable& symbols, std
         !reader.bytes("wEquippedWeapon", 6, equipped_raw, error) || !reader.bytes("wHPLow", 4, hp, error) ||
         !reader.bytes("wManaLow", 4, mana, error) || !reader.bytes("wXPLow", 3, xp, error) ||
         !reader.bytes("wMoneyLow", 2, money, error) || !reader.bytes("wNextXPLevelLow", 3, next_xp, error) ||
-        !reader.bytes("wStatStamina", 4, stats, error) || !reader.byte("wLevel", level, error) ||
-        !reader.byte("wStatusEffect", status, error) || !reader.byte("wTotalAP", total_ap, error) ||
-        !reader.byte("wTotalDP", total_dp, error) || !reader.byte("wWillCharge", will_charge, error))
+        !reader.bytes("wStatStamina", 4, stats, error) || !reader.bytes("wScriptFlags", 16, script_flags, error) ||
+        !reader.byte("wLevel", level, error) || !reader.byte("wStatusEffect", status, error) ||
+        !reader.byte("wTotalAP", total_ap, error) || !reader.byte("wTotalDP", total_dp, error) ||
+        !reader.byte("wWillCharge", will_charge, error))
         return false;
 
-    output << "{\"schema\":\"ffa.new-game-state/v1\",\"producer\":\"sameboy-byte-identical-guest\","
+    output << "{\"schema\":\"ffa.new-game-state/v2\",\"producer\":\"sameboy-byte-identical-guest\","
               "\"rom_sha1\":\""
            << rom_sha1 << "\",\"inventory\":{\"item_amounts\":";
     write_array(output, item_amounts);
@@ -207,7 +216,9 @@ bool observe(ffa::gb::Machine& machine, const ffa::gb::SymbolTable& symbols, std
     write_array(output, magic_inventory);
     output << ",\"equipment\":";
     write_array(output, equipment_inventory);
-    output << "},\"equipped_raw\":";
+    output << "},\"script_flags\":";
+    write_array(output, script_flags);
+    output << ",\"equipped_raw\":";
     write_array(output, equipped_raw);
     output << ",\"equipped_powers_raw\":";
     write_array(output, equipped_powers);

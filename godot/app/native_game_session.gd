@@ -179,7 +179,7 @@ func _ready() -> void:
 		_fail_session("native status-infliction setup failed: %s" % _status_infliction.validation_error)
 		return
 	_progression = Progression.new(int(new_game_state.progression.level),
-		int(new_game_state.progression.experience), int(new_game_state.progression.money))
+		int(new_game_state.progression.experience), int(new_game_state.progression.money), new_game_state.script_flags)
 	if not _progression.validation_error.is_empty():
 		_fail_session("native progression setup failed: %s" % _progression.validation_error)
 		return

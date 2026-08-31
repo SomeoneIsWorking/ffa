@@ -12,6 +12,11 @@ func _init() -> void:
 		"progression owns the complete 128-bit script flag range")
 	_check(progression.get_script_flag(0).set and progression.get_script_flag(127).set,
 		"progression reads script flags through the same owner")
+	var initial_flags := [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+	initial_flags[15] = 0x80
+	var initialized: RefCounted = Progression.new(1, 0, 0, initial_flags)
+	_check(initialized.validation_error.is_empty() and initialized.get_script_flag(127).set,
+		"progression installs a complete source-owned script-flag bank at construction")
 	var gained: Dictionary = progression.add_experience(50)
 	_check(gained.ok and gained.gained == 9 and progression.experience == Progression.MAX_EXPERIENCE,
 		"experience saturates at FFA's evidenced 999999 maximum")
@@ -41,6 +46,8 @@ func _init() -> void:
 	_check(not SaveStore.decode(old_schema).ok, "native save rejects the superseded version-1 schema")
 	_check(not progression.set_script_flag(128).ok and not progression.set_money(0x10000),
 		"progression rejects out-of-range flag and money values")
+	_check(not progression.set_script_flags([0]).ok,
+		"progression refuses an incomplete script-flag bank")
 	print("%d check(s) run, %d failed" % [_checks, _failures])
 	quit(1 if _failures != 0 else 0)
 

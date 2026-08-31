@@ -15,6 +15,8 @@ func _init() -> void:
 	_check(state.ok and state.progression == {"level": 1, "experience": 0, "money": 50} and
 		state.total_ap == 6 and state.total_dp == 6,
 		"new-game state derives progression, AP, and DP from canonical values")
+	_check(state.ok and state.script_flags.size() == 16 and state.script_flags.count(0) == 16,
+		"new-game state preserves the cleared 128-bit script-flag bank")
 	_check(state.ok and state.equipment == {
 		"weapon_id": 1, "helm_id": 39, "armor_id": 17, "shield_id": 28,
 	} and state.equipped_raw == [1, 0x27, 0xAF, 0x11, 0xB0, 0x1C],

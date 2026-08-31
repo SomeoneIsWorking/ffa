@@ -63,3 +63,8 @@ location rolls and room-bound actor lifetime are the remaining production bounda
 The map-$00 decoder now also retains the ordered `sSPAWN_NPC` columns following each matched setup
 prefix. The room context still does not execute them, because exact count rolls and random-tile
 placement must remain one actor-construction transaction rather than a partially consumed RNG path.
+
+The native new-game projection now receives all sixteen cleared script-flag bytes from the same
+title reset sequence that precedes the opening script; the live oracle poisons and verifies that
+bank00:`$2f88` clears them. This grounds initial condition evaluation but does not activate an
+arbitrary map-$00 room or create its actors.

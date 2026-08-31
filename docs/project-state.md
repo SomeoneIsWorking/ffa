@@ -247,7 +247,8 @@ of elemental/damage RNG; a blocked production hit leaves pending damage and RNG 
 `godot/game/will_charge.gd` reproduces the `$96` subpoint accumulator, `$40` cap, and attack-time
 consumption; `godot/game/ffa_random.gd` owns the ROM-table byte transition without embedding table
 bytes. `godot/game/new_game_state.gd` owns the deterministic fields written by
-`initStartingStatsAndTimers`: HP 19/19, MP 6/6, all four stats at 2, empty carried inventories,
+`initTimerIDsNamesAndScriptFlags` and `initStartingStatsAndTimers`: sixteen clear script-flag bytes,
+HP 19/19, MP 6/6, all four stats at 2, empty carried inventories,
 the directly equipped Broad Sword/Bronze Helm/Bronze Armor/Bronze Shield, AP/DP 6/6, level 1,
 XP 0, next-XP 16, money 50, status 0, and Will 1. The original title path has no single fixed RNG
 seed because it sources the pair from save-integrity register results and advances it every VBlank;
@@ -282,9 +283,10 @@ elements, helm/armor DP, the evidenced main-state 3/4 AP adjustment, and FFA's a
 decoded equipment definitions. Category-routed menu selection, stat changes, initialization, and
 load all refresh this one projection; Silver armor reduces production projectile power 12 to 9
 (claim C123). The initial loadout comes from the canonical new-game owner. Instrument
-I034 rebuilds the disassembly byte-identically, poisons both guest inventory ranges, invokes
-bank02:`$6e25` in SameBoy, and compares 84/84 inventory/equipped bytes plus every scalar against
-the production Godot projection; its live Wisdom mutation is rejected (claim C115).
+I034 rebuilds the disassembly byte-identically, poisons both guest inventory ranges and all sixteen
+script-flag bytes, invokes bank00:`$2f88` then bank02:`$6e25` in SameBoy, and compares 84/84
+inventory/equipped bytes, all flags, and every scalar against the production Godot projection; its
+live set-flag mutation is rejected (claim C115).
 `godot/assets/ffa_item_decoder.gd` copies the bounded bank-02 item, spell, and equipment records
 during setup; `godot/game/inventory.gd` owns the native sixteen-item/eight-spell/twelve-equipment
 state, spell IDs `$01..$08`, unified item IDs `$09..$41`, bit-7 multi-use markers, usage amounts,

@@ -19,7 +19,8 @@ var money: int = 0
 var script_flags: Array[int] = []
 var validation_error: String = ""
 
-func _init(initial_level: int = 1, initial_experience: int = 0, initial_money: int = 0) -> void:
+func _init(initial_level: int = 1, initial_experience: int = 0, initial_money: int = 0,
+		initial_script_flags: Array = []) -> void:
 	script_flags.resize(SCRIPT_FLAG_BYTES)
 	script_flags.fill(0)
 	if initial_level < MIN_LEVEL or initial_level > MAX_LEVEL:
@@ -34,6 +35,10 @@ func _init(initial_level: int = 1, initial_experience: int = 0, initial_money: i
 	level = initial_level
 	experience = initial_experience
 	money = initial_money
+	if not initial_script_flags.is_empty():
+		var flags_result := set_script_flags(initial_script_flags)
+		if not flags_result.ok:
+			return
 
 func set_level(value: int) -> bool:
 	if value < MIN_LEVEL or value > MAX_LEVEL:
@@ -98,6 +103,17 @@ func set_script_flag(index: int, enabled: bool = true) -> Dictionary:
 		script_flags[byte_index] &= (~mask) & 0xFF
 	return {"ok": true, "index": index, "set": enabled}
 
+func set_script_flags(values: Array) -> Dictionary:
+	if values.size() != SCRIPT_FLAG_BYTES:
+		return _failure("script flags must contain sixteen bytes")
+	var next_flags: Array[int] = []
+	for value in values:
+		if not _is_u8(int(value)):
+			return _failure("script-flag bytes must be unsigned 8-bit values")
+		next_flags.append(int(value))
+	script_flags = next_flags
+	return {"ok": true, "script_flags": script_flags.duplicate()}
+
 func snapshot() -> Dictionary:
 	return {"level": level, "experience": experience, "money": money,
 		"script_flags": script_flags.duplicate()}
@@ -106,8 +122,6 @@ func restore(snapshot_data: Dictionary) -> Dictionary:
 	if not snapshot_data.has_all(["level", "experience", "money", "script_flags"]):
 		return _failure("progression snapshot is missing a required field")
 	var incoming_flags: Array = snapshot_data.script_flags
-	if incoming_flags.size() != SCRIPT_FLAG_BYTES:
-		return _failure("progression snapshot must contain sixteen script-flag bytes")
 	var incoming_level := int(snapshot_data.level)
 	var incoming_experience := int(snapshot_data.experience)
 	var incoming_money := int(snapshot_data.money)
@@ -117,15 +131,12 @@ func restore(snapshot_data: Dictionary) -> Dictionary:
 		return _failure("experience must be in the FFA range 0..999999")
 	if not _is_u16(incoming_money):
 		return _failure("money must be an unsigned 16-bit value")
-	for value in incoming_flags:
-		if not _is_u8(int(value)):
-			return _failure("script-flag bytes must be unsigned 8-bit values")
+	var flags_result := set_script_flags(incoming_flags)
+	if not flags_result.ok:
+		return flags_result
 	level = incoming_level
 	experience = incoming_experience
 	money = incoming_money
-	script_flags.clear()
-	for value in incoming_flags:
-		script_flags.append(int(value))
 	return {"ok": true, "progression": snapshot()}
 
 func _failure(message: String) -> Dictionary:

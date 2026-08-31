@@ -18,7 +18,7 @@ BUILD = REPO / "build"
 SCRATCH = REPO / "scratch" / "tests" / "new-game-state-oracle"
 GUEST = SCRATCH / "guest.json"
 NATIVE = SCRATCH / "native.json"
-SCHEMA = "ffa.new-game-state/v1"
+SCHEMA = "ffa.new-game-state/v2"
 INVENTORY_LENGTHS = {
     "item_amounts": 16,
     "known_magic": 8,
@@ -72,6 +72,11 @@ def validate_denominators(value: dict[str, Any], producer: str) -> None:
         values = value.get(name)
         if not isinstance(values, list) or len(values) != 6:
             raise OracleError(f"{producer} {name} covers {len(values) if isinstance(values, list) else 0}/6 bytes")
+    script_flags = value.get("script_flags")
+    if not isinstance(script_flags, list) or len(script_flags) != 16:
+        raise OracleError(f"{producer} script flags cover {len(script_flags) if isinstance(script_flags, list) else 0}/16 bytes")
+    if any(type(flag) is not int or flag != 0 for flag in script_flags):
+        raise OracleError(f"{producer} script flags are not completely clear")
 
 
 def comparable(value: dict[str, Any]) -> dict[str, Any]:
@@ -145,13 +150,13 @@ def run_live() -> int:
     if not exact:
         raise OracleError("new-game state divergence: " + message)
     mutation = copy.deepcopy(native)
-    mutation["stats"]["wisdom"] += 1
+    mutation["script_flags"][0] = 1
     detected, mutation_message = compare(guest, mutation)
     if detected:
-        raise OracleError("mutation selftest failed: changed native Wisdom was accepted")
+        raise OracleError("mutation selftest failed: set native script flag was accepted")
     denominator = sum(INVENTORY_LENGTHS.values()) + 12
-    print(f"New-game state oracle: {denominator}/{denominator} inventory/equipped bytes and all scalar fields exact")
-    print(f"mutation selftest: rejected changed Wisdom ({mutation_message})")
+    print(f"New-game state oracle: {denominator}/{denominator} inventory/equipped bytes, 16 script flags, and all scalar fields exact")
+    print(f"mutation selftest: rejected set script flag ({mutation_message})")
     return 0
 
 
@@ -167,6 +172,7 @@ def fixture() -> dict[str, Any]:
         "vitals": {"current_hp": 19, "max_hp": 19, "current_mana": 6, "max_mana": 6},
         "stats": {"stamina": 2, "power": 2, "wisdom": 2, "will": 2},
         "progression": {"level": 1, "experience": 0, "next_experience": 16, "money": 50},
+        "script_flags": [0] * 16,
         "status": 0,
         "will_charge": 1,
         "total_ap": 6,
@@ -184,10 +190,10 @@ def selftest() -> int:
     exact, message = compare(guest, native)
     if not exact:
         raise OracleError("equal fixture was rejected: " + message)
-    native["stats"]["wisdom"] = 3
+    native["script_flags"][0] = 1
     detected, message = compare(guest, native)
-    if detected or "wisdom" not in message:
-        raise OracleError("changed Wisdom was not identified")
+    if detected or "script_flags[0]" not in message:
+        raise OracleError("set script flag was not identified")
     truncated = fixture()
     truncated["inventory"]["items"].pop()
     try:
@@ -196,7 +202,7 @@ def selftest() -> int:
         pass
     else:
         raise OracleError("truncated inventory denominator was accepted")
-    print("New-game state oracle selftest: exact state accepted; changed Wisdom and 15/16 items rejected")
+    print("New-game state oracle selftest: exact state accepted; set script flag and 15/16 items rejected")
     return 0
 
 

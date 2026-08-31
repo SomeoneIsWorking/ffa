@@ -18,6 +18,7 @@ const CATEGORY_WEAPON: int = 0x01
 const CATEGORY_ARMOR: int = 0x02
 const CATEGORY_HELM: int = 0x04
 const CATEGORY_SHIELD: int = 0x08
+const SCRIPT_FLAG_BYTES: int = 16
 
 static func create(equipment_definitions: Dictionary) -> Dictionary:
 	var category_expectations := {
@@ -48,6 +49,7 @@ static func create(equipment_definitions: Dictionary) -> Dictionary:
 		"vitals": {"current_hp": 19, "max_hp": 19, "current_mana": 6, "max_mana": 6},
 		"stats": {"stamina": 2, "power": 2, "wisdom": 2, "will": 2},
 		"progression": {"level": 1, "experience": 0, "money": 50},
+		"script_flags": _zero_script_flags(),
 		"status": 0,
 		"will_charge": 1,
 		"will_subpoint": 0,
@@ -78,7 +80,7 @@ static func oracle_projection(state: Dictionary) -> Dictionary:
 	zeros_8.resize(8)
 	zeros_8.fill(0)
 	return {
-		"schema": "ffa.new-game-state/v1",
+		"schema": "ffa.new-game-state/v2",
 		"producer": "godot-native-new-game-state",
 		"inventory": {
 			"item_amounts": zeros_16.duplicate(),
@@ -98,6 +100,7 @@ static func oracle_projection(state: Dictionary) -> Dictionary:
 			"next_experience": 16,
 			"money": int(state.progression.money),
 		},
+		"script_flags": state.script_flags.duplicate(),
 		"status": int(state.status),
 		"will_charge": int(state.will_charge),
 		"total_ap": int(state.total_ap),
@@ -106,6 +109,12 @@ static func oracle_projection(state: Dictionary) -> Dictionary:
 
 static func _power(equipment_definitions: Dictionary, equipment_id: int) -> int:
 	return int(equipment_definitions[equipment_id].get("power", 0))
+
+static func _zero_script_flags() -> Array[int]:
+	var result: Array[int] = []
+	result.resize(SCRIPT_FLAG_BYTES)
+	result.fill(0)
+	return result
 
 static func _failure(message: String) -> Dictionary:
 	return {"ok": false, "error": message}

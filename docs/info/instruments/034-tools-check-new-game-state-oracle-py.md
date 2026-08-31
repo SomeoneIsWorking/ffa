@@ -11,10 +11,11 @@ tools/check_new_game_state_oracle.py
 
 ## Validated by
 
-Live positive: after the byte-identical ROM gate, bank02:`$6e25` returned through SameBoy in its
-zero-status boot context and the comparator accepted 84/84 bounded bytes plus all scalars against
-Godot. Other answer: `--selftest` rejects a 15/16 item range and changed Wisdom; every live run
-mutates Wisdom and rejects it.
+Live positive: after the byte-identical ROM gate, bank00:`$2f88` clears all sixteen script-flag
+bytes and bank02:`$6e25` returns through SameBoy in its zero-status boot context. The comparator
+accepts 84/84 bounded inventory/equipped bytes, all sixteen flags, and every scalar against Godot.
+Other answer: `--selftest` rejects a 15/16 item range and a set script flag; every live run mutates
+the first flag and rejects it.
 
 ## Known failure modes
 
