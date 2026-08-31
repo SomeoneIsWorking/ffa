@@ -12,6 +12,7 @@ const VoxelScale = preload("res://godot/game/voxel_scale.gd")
 const SLOT_COUNT := 7
 const CONTROL_FUNCTION_MASK := 0x07
 const CONTROL_ENTER_SPECIAL_STATE := 0x01
+const CONTROL_ENTER_MOTION_STATE := 0x04
 const CONTROL_SPAWNS_FOLLOW_UP_FRAME := AttackFrameDecoder.CONTROL_SPAWNS_FOLLOW_UP_FRAME
 const FOLLOW_UP_FRAME_DELTA := AttackFrameDecoder.FOLLOW_UP_FRAME_DELTA
 
@@ -22,22 +23,28 @@ func _init() -> void:
 	for slot_id in SLOT_COUNT:
 		slots.append(_inactive_slot(slot_id))
 
-func begin(frame_type: int, frames: Dictionary, stream_index: int, source_position: Vector3 = Vector3.ZERO) -> bool:
+func begin(frame_type: int, frames: Dictionary, stream_index: int, source_position: Vector3 = Vector3.ZERO,
+		player_direction: int = 0) -> bool:
 	last_error = ""
-	return _activate_frame(frame_type, frames, stream_index, source_position)
+	return _activate_frame(frame_type, frames, stream_index, source_position, player_direction)
 
-func tick(frames: Dictionary, player_source_position: Vector3 = Vector3.ZERO) -> bool:
+func tick(frames: Dictionary, player_source_position: Vector3 = Vector3.ZERO,
+		player_direction: int = 0) -> bool:
 	last_error = ""
 	for slot_id in SLOT_COUNT:
 		var slot := slots[slot_id]
 		if not bool(slot.active):
+			continue
+		if int(slot.function_state) == 2:
+			if not _tick_motion_slot(slot_id):
+				return false
 			continue
 		if int(slot.speed_timer) > 0:
 			slot.speed_timer = int(slot.speed_timer) - 1
 			slots[slot_id] = slot
 			if int(slot.speed_timer) > 0:
 				continue
-		if not _advance_slot(slot_id, frames, player_source_position):
+		if not _advance_slot(slot_id, frames, player_source_position, player_direction):
 			return false
 	return true
 
@@ -57,7 +64,8 @@ func attack_probes() -> Array[Dictionary]:
 				"position": slot.position})
 	return probes
 
-func _activate_frame(frame_type: int, frames: Dictionary, stream_index: int, source_position: Vector3) -> bool:
+func _activate_frame(frame_type: int, frames: Dictionary, stream_index: int, source_position: Vector3,
+		motion_direction: int = 0) -> bool:
 	if not frames.has(frame_type):
 		return _fail("attack frame type $%02x is not retained in the asset bundle" % frame_type)
 	var frame: Variant = frames[frame_type]
@@ -93,12 +101,14 @@ func _activate_frame(frame_type: int, frames: Dictionary, stream_index: int, sou
 		"speed_ticks": speed_ticks,
 		"speed_timer": speed_ticks,
 		"function_state": 1,
+		"motion_direction": motion_direction,
 		"record": records[0],
 	}
 	slots[object_id] = slot
-	return _apply_record(object_id, frames, source_position)
+	return _apply_record(object_id, frames, source_position, motion_direction)
 
-func _advance_slot(slot_id: int, frames: Dictionary, player_source_position: Vector3) -> bool:
+func _advance_slot(slot_id: int, frames: Dictionary, player_source_position: Vector3,
+		player_direction: int) -> bool:
 	var slot := slots[slot_id]
 	var next_step := int(slot.step) + 1
 	var records: Array = slot.records
@@ -111,13 +121,20 @@ func _advance_slot(slot_id: int, frames: Dictionary, player_source_position: Vec
 	slot.direction = _record_direction(slot.record)
 	slot.speed_timer = int(slot.speed_ticks)
 	slots[slot_id] = slot
-	return _apply_record(slot_id, frames, player_source_position)
+	return _apply_record(slot_id, frames, player_source_position, player_direction)
 
-func _apply_record(slot_id: int, frames: Dictionary, player_source_position: Vector3) -> bool:
+func _apply_record(slot_id: int, frames: Dictionary, player_source_position: Vector3,
+		player_direction: int) -> bool:
 	var record: Dictionary = slots[slot_id].record
 	var control := int(record.control)
 	var function_control := control & CONTROL_FUNCTION_MASK
-	if function_control == CONTROL_ENTER_SPECIAL_STATE:
+	if (control & CONTROL_ENTER_MOTION_STATE) != 0:
+		var slot := slots[slot_id]
+		slot.motion_direction = player_direction
+		slots[slot_id] = slot
+		if not _start_motion(slot_id):
+			return false
+	elif function_control == CONTROL_ENTER_SPECIAL_STATE:
 		var slot := slots[slot_id]
 		slot.function_state = 3
 		slots[slot_id] = slot
@@ -126,8 +143,54 @@ func _apply_record(slot_id: int, frames: Dictionary, player_source_position: Vec
 	if (control & CONTROL_SPAWNS_FOLLOW_UP_FRAME) != 0:
 		var follow_up_type := int(slots[slot_id].frame_type) + FOLLOW_UP_FRAME_DELTA
 		if not _activate_frame(follow_up_type, frames, int(slots[slot_id].stream_index),
-					player_source_position):
+					player_source_position, player_direction):
 			return false
+	return true
+
+func _start_motion(slot_id: int) -> bool:
+	var slot := slots[slot_id]
+	var direction := int(slot.motion_direction)
+	if direction not in [0x01, 0x02, 0x04, 0x08]:
+		return _fail("attack slot %d motion state needs one player direction" % slot_id)
+	var speed := int((slot.record as Dictionary).sprite_selector)
+	if speed <= 0:
+		return _fail("attack slot %d motion state has invalid speed %d" % [slot_id, speed])
+	slot.function_state = 2
+	slot.motion_speed = speed
+	slot.motion_anchor = slot.position - Vector3(
+		int((slot.record as Dictionary).source_x_offset) * VoxelScale.VOXEL_SIZE, 0.0,
+		int((slot.record as Dictionary).source_y_offset) * VoxelScale.VOXEL_SIZE)
+	slot.speed_timer = 1
+	slots[slot_id] = slot
+	return _tick_motion_slot(slot_id)
+
+func _tick_motion_slot(slot_id: int) -> bool:
+	var slot := slots[slot_id]
+	if int(slot.speed_timer) > 0:
+		slot.speed_timer = int(slot.speed_timer) - 1
+		if int(slot.speed_timer) > 0:
+			slots[slot_id] = slot
+			return true
+	var half_frame_speed := int((slot.frame as Dictionary).speed_ticks) >> 1
+	if half_frame_speed <= 0:
+		return _fail("attack slot %d motion state needs a header speed of at least two" % slot_id)
+	var anchor: Vector3 = slot.motion_anchor
+	var speed_scale := float(int(slot.motion_speed)) * VoxelScale.VOXEL_SIZE
+	match int(slot.motion_direction):
+		0x01:
+			anchor.x += speed_scale
+		0x02:
+			anchor.x -= speed_scale
+		0x04:
+			anchor.z -= speed_scale
+		0x08:
+			anchor.z += speed_scale
+		_:
+			return _fail("attack slot %d motion state has invalid direction" % slot_id)
+	slot.motion_anchor = anchor
+	slot.position = _record_position(anchor, slot.record)
+	slot.speed_timer = half_frame_speed
+	slots[slot_id] = slot
 	return true
 
 func _inactive_slot(slot_id: int) -> Dictionary:
