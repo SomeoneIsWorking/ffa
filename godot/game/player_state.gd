@@ -90,6 +90,28 @@ func apply_shield_contact_direction(value: int) -> bool:
 	runtime_direction_byte = value
 	return true
 
+## Applies playerCollisionHandling's already-resolved script-on-touch position at the session
+## boundary. The pure source helper owns collision arithmetic; PlayerState keeps its spatial and
+## facing invariants together.
+func apply_script_touch(position_value: Variant, direction_value: int) -> bool:
+	if not position_value is Vector3 or not position_value.is_finite() or direction_value < 1 or \
+			direction_value > 8 or (direction_value & (direction_value - 1)) != 0:
+		return false
+	var facing_value: int
+	match direction_value:
+		0x01:
+			facing_value = Facing.EAST
+		0x02:
+			facing_value = Facing.WEST
+		0x04:
+			facing_value = Facing.NORTH
+		0x08:
+			facing_value = Facing.SOUTH
+		_:
+			return false
+	position = position_value
+	return set_facing(facing_value)
+
 func set_facing(value: int) -> bool:
 	if value < Facing.EAST or value > Facing.SOUTH:
 		return false

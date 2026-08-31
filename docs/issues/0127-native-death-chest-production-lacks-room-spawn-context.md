@@ -158,3 +158,13 @@ owner that the pending native dialog controller must consume.
 runtime X/Y pair after `playerCollisionHandling`; it intentionally does not apply `createObject`'s
 spawn-only `(+1,+2)` tile transform a second time and refuses coordinates outside the active source
 room. This is the inverse needed before production may apply script-on-touch displacement.
+
+`FfaNativeMessageController` now owns the decoded chest `sMSG` acknowledgement boundary and a
+visible native dialog overlay. It follows bank00:`$3502-$3519`: a nonzero held button, rather than
+only a new edge, releases the wait. `FfaNativeGameSession` reaches it only from the generic
+source-ordered room-object collision scan when the target's high collision class is `$80`; it applies
+the exact `FfaPlayerScriptTouch` snap/displacement before starting the target's open script. The
+runner performs item/equipment/flag effects one instruction at a time and calls the roster's
+replace transaction only at `sCHANGE_INTO_EMPTY_CHEST`. The issue remains open pending a real
+production death-chest interaction trace through the complete session, plus the remaining source
+dialog timing/clear controls.

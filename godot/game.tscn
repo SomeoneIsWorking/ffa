@@ -1,4 +1,4 @@
-[gd_scene load_steps=18 format=3]
+[gd_scene load_steps=19 format=3]
 
 [ext_resource type="Script" path="res://godot/app/native_game_session.gd" id="1_session"]
 [ext_resource type="Script" path="res://godot/app/native_game_shell.gd" id="1_shell"]
@@ -14,6 +14,7 @@
 [ext_resource type="Script" path="res://godot/app/native_rom_setup_overlay.gd" id="11_rom_setup_overlay"]
 [ext_resource type="Script" path="res://godot/app/dark_world_presentation.gd" id="12_dark_world"]
 [ext_resource type="Script" path="res://godot/app/native_status_infliction_overlay.gd" id="13_status_infliction"]
+[ext_resource type="Script" path="res://godot/app/native_message_overlay.gd" id="14_message_overlay"]
 
 [sub_resource type="Environment" id="Environment_game"]
 background_mode = 1
@@ -109,6 +110,17 @@ grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
 script = ExtResource("13_status_infliction")
+
+[node name="MessageOverlay" type="Control" parent="Session/Hud"]
+visible = false
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("14_message_overlay")
 
 [node name="StartupHud" type="CanvasLayer" parent="."]
 layer = 10

@@ -32,6 +32,11 @@ const NativeMenuState = preload("res://godot/game/native_menu.gd")
 const PhysicalInput = preload("res://godot/app/physical_input.gd")
 const DarkWorldPresentation = preload("res://godot/app/dark_world_presentation.gd")
 const NativeStatusInflictionController = preload("res://godot/app/native_status_infliction_controller.gd")
+const NativeMessageController = preload("res://godot/app/native_message_controller.gd")
+const ChestScriptRunner = preload("res://godot/game/native_npc_chest_script_runner.gd")
+const RoomObjectCollision = preload("res://godot/game/room_object_collision.gd")
+const PlayerScriptTouch = preload("res://godot/game/player_script_touch.gd")
+const SpawnCoordinates = preload("res://godot/game/native_room_spawn_coordinates.gd")
 const PlayerState = preload("res://godot/game/player_state.gd")
 const InputFrame = preload("res://godot/game/input_frame.gd")
 @onready var world = $World
@@ -45,6 +50,7 @@ const InputFrame = preload("res://godot/game/input_frame.gd")
 @onready var menu_overlay: Control = $Hud/MenuOverlay
 @onready var level_up_overlay: Control = $Hud/LevelUpOverlay
 @onready var status_infliction_overlay: Control = $Hud/StatusInflictionOverlay
+@onready var message_overlay: Control = $Hud/MessageOverlay
 
 var _player: RefCounted
 var _driver: RefCounted
@@ -69,6 +75,9 @@ var _player_vitals: RefCounted
 var _player_mana: RefCounted
 var _player_status: RefCounted
 var _status_infliction: RefCounted
+var _message_controller: RefCounted
+var _chest_script_runner: RefCounted
+var _active_chest_object_id := -1
 var _progression: RefCounted
 var _level_up: RefCounted
 var _player_effects: RefCounted
@@ -171,6 +180,10 @@ func _ready() -> void:
 	if not _status_infliction.validation_error.is_empty():
 		_fail_session("native status-infliction setup failed: %s" % _status_infliction.validation_error)
 		return
+	_message_controller = NativeMessageController.new(message_overlay)
+	if not _message_controller.validation_error.is_empty():
+		_fail_session("native message setup failed: %s" % _message_controller.validation_error)
+		return
 	_progression = Progression.new(int(new_game_state.progression.level),
 		int(new_game_state.progression.experience), int(new_game_state.progression.money), new_game_state.script_flags)
 	if not _progression.validation_error.is_empty():
@@ -182,6 +195,10 @@ func _ready() -> void:
 		return
 	_level_up = level_up_result.state
 	_script_events = ScriptEvents.new(_progression, _inventory)
+	_chest_script_runner = ChestScriptRunner.new(bundle.npc_chest_programs, _script_events, _random_state)
+	if not _chest_script_runner.validation_error.is_empty():
+		_fail_session("native chest-script setup failed: %s" % _chest_script_runner.validation_error)
+		return
 	_event_runner = AuthoredEventRunner.new(_script_events)
 	_will_charge = WillCharge.new(int(new_game_state.will_charge), int(new_game_state.will_subpoint))
 	_player_effects = PlayerEffects.new(_inventory, _item_definitions, _spell_definitions,
@@ -232,6 +249,13 @@ func _fixed_tick(injected_held_buttons: int = -1) -> void:
 		_fail_session("native status-infliction window failed: %s" % status_window.error)
 		return
 	if bool(status_window.blocks_gameplay):
+		_player.synchronize_input(held)
+		return
+	var chest_tick := _tick_chest_script(held)
+	if not chest_tick.ok:
+		_fail_session("native chest script failed: %s" % chest_tick.error)
+		return
+	if bool(chest_tick.blocks_gameplay):
 		_player.synchronize_input(held)
 		return
 	if _player_defeated:
@@ -291,6 +315,9 @@ func _fixed_tick(injected_held_buttons: int = -1) -> void:
 		if not _refresh_cleared_status(_last_spell_cast, "spell"):
 			return
 	_tick_npc_actor()
+	if _try_script_on_touch():
+		_player.synchronize_input(held)
+		return
 	_tick_projectiles()
 	if _status_infliction.is_active():
 		_player.synchronize_input(held)
@@ -339,6 +366,83 @@ func _tick_npc_actor() -> void:
 			if actor_result.has("damage_application"):
 				_last_damage_application = actor_result.damage_application
 				break
+
+func _try_script_on_touch() -> bool:
+	if _npc_roster == null or _chest_script_runner == null or _chest_script_runner.is_active():
+		return false
+	var collision := RoomObjectCollision.first_overlap(0x04, _player.position,
+		_npc_roster.room_object_collision_targets())
+	if not collision.ok:
+		_fail_session("native source object collision failed: %s" % collision.error)
+		return true
+	if not bool(collision.overlaps):
+		return false
+	var target: Dictionary = collision.target
+	if (int(target.collision_flags) & 0xF0) != 0x80:
+		return false
+	var script_index := int(target.get("open_script_index", -1))
+	if script_index < 0:
+		return false
+	var player_source: Variant = world.source_pixel_position(_player.position)
+	var target_source: Variant = world.source_pixel_position(target.position)
+	if not player_source is Vector2i or not target_source is Vector2i:
+		_fail_session("native script-on-touch source projection failed")
+		return true
+	var touch := PlayerScriptTouch.resolve(player_source, target_source, int(target.direction))
+	if not touch.ok:
+		_fail_session("native script-on-touch resolution failed: %s" % touch.error)
+		return true
+	var room: Variant = world.authored_room_for_position(_player.position)
+	var position := SpawnCoordinates.runtime_pixels_to_authored_xz(room, touch.player_source)
+	if not position.ok:
+		_fail_session("native script-on-touch projection failed: %s" % position.error)
+		return true
+	var flat_position := Vector3(position.position_xz.x, 0.0, position.position_xz.y)
+	var floor_value: Variant = _floor_query.call(flat_position, flat_position)
+	if floor_value == null or not _player.apply_script_touch(
+		Vector3(flat_position.x, float(floor_value), flat_position.z), int(touch.player_direction)):
+		_fail_session("native script-on-touch player update failed")
+		return true
+	var started: Dictionary = _chest_script_runner.start(script_index)
+	if not started.ok:
+		_fail_session("native chest script start failed: %s" % started.error)
+		return true
+	_active_chest_object_id = int(target.object_id)
+	return true
+
+func _tick_chest_script(held_buttons: int) -> Dictionary:
+	if _chest_script_runner == null or not _chest_script_runner.is_active():
+		return {"ok": true, "blocks_gameplay": false}
+	if _message_controller != null and _message_controller.is_active():
+		var message_tick: Dictionary = _message_controller.tick(held_buttons)
+		if not message_tick.ok:
+			return message_tick
+		if bool(message_tick.get("acknowledged", false)):
+			var acknowledged: Dictionary = _chest_script_runner.acknowledge_message()
+			if not acknowledged.ok:
+				return acknowledged
+		return {"ok": true, "blocks_gameplay": true}
+	var step: Dictionary = _chest_script_runner.tick()
+	if not step.ok:
+		return step
+	if step.state == ChestScriptRunner.STATE_WAITING_MESSAGE:
+		var pending: Dictionary = step.pending
+		var began: Dictionary = _message_controller.begin(pending.get("bytes", null))
+		if not began.ok:
+			return began
+	elif step.state == ChestScriptRunner.STATE_WAITING_CONVERSION:
+		if _npc_roster == null or _active_chest_object_id < 0:
+			return {"ok": false, "error": "native chest conversion has no active source chest"}
+		var replaced: Dictionary = _npc_roster.replace_dynamic_death_chest(_active_chest_object_id,
+			Callable(world, "source_pixel_position"))
+		if not replaced.ok:
+			return replaced
+		var confirmed: Dictionary = _chest_script_runner.confirm_chest_conversion()
+		if not confirmed.ok:
+			return confirmed
+	if not _chest_script_runner.is_active():
+		_active_chest_object_id = -1
+	return {"ok": true, "blocks_gameplay": true}
 func _tick_projectiles() -> void:
 	if _projectile_roster == null:
 		return

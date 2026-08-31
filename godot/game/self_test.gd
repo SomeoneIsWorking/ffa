@@ -90,6 +90,10 @@ func _test_player_tick_and_direction_priority() -> void:
 	_check(player.set_facing(PlayerState.Facing.WEST) and player.facing == PlayerState.Facing.WEST and
 		player.runtime_direction_byte == 0x02 and not player.set_facing(4),
 		"restoring a facing resets the transient runtime direction byte")
+	_check(player.apply_script_touch(Vector3(2.0, 3.0, 4.0), 0x08) and
+		player.position == Vector3(2.0, 3.0, 4.0) and player.facing == PlayerState.Facing.SOUTH and
+		player.runtime_direction_byte == 0x08 and not player.apply_script_touch(Vector3.ZERO, 0x03),
+		"source script-touch projection updates position and accepts only cardinal FFA direction bytes")
 	player.tick(0, query)
 	_check(not player.walking and navigation.requests == 2, "idle movement does not query geometry")
 
