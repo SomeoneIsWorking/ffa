@@ -3,6 +3,7 @@ extends SceneTree
 const MapScripts = preload("res://godot/assets/ffa_map00_room_script_decoder.gd")
 const SpawnDecoder = preload("res://godot/assets/ffa_npc_spawn_decoder.gd")
 const Context = preload("res://godot/game/native_room_npc_context.gd")
+const Transaction = preload("res://godot/game/native_room_spawn_transaction.gd")
 const Progression = preload("res://godot/game/progression_state.gd")
 const RandomState = preload("res://godot/game/ffa_random.gd")
 const RomSource = preload("res://godot/assets/ffa_rom_source.gd")
@@ -29,7 +30,8 @@ func _test_real_rom_if_supplied() -> void:
 	for value in 256:
 		random_table.append(value)
 	var progression: RefCounted = Progression.new()
-	var context: RefCounted = Context.new(scripts, spawn_table, progression, RandomState.new(random_table, 0, 0))
+	var random_state: RefCounted = RandomState.new(random_table, 0, 0)
+	var context: RefCounted = Context.new(scripts, spawn_table, progression, random_state)
 	var inactive: Dictionary = context.activate(Vector2i(7, 5))
 	_check(inactive.ok and not inactive.active and not context.current_types().ok,
 		"room 07,05 does not consume RNG or invent types while source condition $87 is false")
@@ -42,6 +44,13 @@ func _test_real_rom_if_supplied() -> void:
 	var selected: Dictionary = context.current_types()
 	_check(selected.ok and selected.room == Vector2i(7, 5) and selected.spawn_types == active.spawn_types,
 		"the selected room and source types remain bound after activation")
+	var transaction: RefCounted = Transaction.new(spawn_table, random_state)
+	var spawned: Dictionary = transaction.execute(active, Vector2i(10, 8),
+		func(_type: int, _tile: Vector2i, _player: Vector2i) -> Dictionary: return {"ok": true, "allowed": true},
+		func(_request: Dictionary) -> Dictionary: return {"ok": true})
+	_check(spawned.ok,
+		"room spawn transaction consumes the active source columns and emits actor-factory requests: %s" %
+		String(spawned.get("error", "unknown failure")))
 	_check(not context.activate(Vector2i(16, 5)).ok, "context rejects a room outside map $00")
 
 func _check(condition: bool, description: String) -> void:

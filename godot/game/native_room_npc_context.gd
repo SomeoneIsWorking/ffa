@@ -58,6 +58,7 @@ func activate(room: Vector2i) -> Dictionary:
 	activation["active"] = true
 	activation["script_index"] = record.script_index
 	activation["conditions"] = candidate.conditions.duplicate()
+	activation["spawn_columns"] = candidate.spawn_columns.duplicate()
 	activation["candidate_source"] = candidate.source.duplicate(true)
 	return activation
 
