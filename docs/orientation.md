@@ -609,6 +609,10 @@ is where the pair was LAST left, not a promise. Check before trusting one:
 ./build/ffa --dx --load-state scratch/saves/native-dx.state --frames 1 --tune | head -12
 ```
 
+`--dump-state` reports both the WRAM scroll shadows and the live hardware SCX/SCY registers. Use
+the hardware values when deciding whether a captured frame is genuinely mid-scroll; the shadows
+can remain zero while startup or a transition is still programming the LCD registers.
+
 If the scroll is not TILE-ALIGNED (`SCX`/`SCY` not a multiple of 8, i.e. genuinely mid-transition)
 the renderer refuses to texture anything and says so — that is the state sitting between rooms, not
 a broken renderer. A nonzero but tile-aligned scroll is FINE and is textured normally: SCX records

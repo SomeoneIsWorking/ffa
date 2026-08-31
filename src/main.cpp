@@ -726,6 +726,7 @@ void report_state(const ffa::gb::Machine& m, const ffa::gb::SymbolTable& syms) {
         }
         lucent::info("gb", "  {:<22} ${:04x} = ${:02x}", name, sym->addr, m.peek(sym->addr));
     }
+    lucent::info("gb", "  hardware SCX = ${:02x}, hardware SCY = ${:02x}", m.peek(0xFF43), m.peek(0xFF42));
 }
 
 // ── the state view, and an independent check on it ──────────────────────────────────────────────
@@ -1322,6 +1323,7 @@ int main(int argc, char** argv) {
                 lucent::Line line;
                 line.add("f{:<6} joy ${:02x} map ${:02x}({},{}) ", i, snap.joypad, snap.room.map, snap.room.x,
                          snap.room.y);
+                line.add("scx ${:02x} scy ${:02x} ", machine.peek(0xFF43), machine.peek(0xFF42));
                 for (const auto& e : snap.entities) {
                     if (!e.active()) continue;
                     line.add("[{}:{},{}] ", e.slot, e.x, e.y);
