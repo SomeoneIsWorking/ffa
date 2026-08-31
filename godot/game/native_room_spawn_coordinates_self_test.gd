@@ -25,6 +25,11 @@ func _init() -> void:
 	_check(not Coordinates.to_authored_xz(Vector2i(-1, 0), Vector2i(2, 2)).ok and
 		not Coordinates.to_authored_xz(Vector2i(0, 0), Vector2i(19, 13)).ok,
 		"spawn conversion rejects rooms and raw tiles that cannot survive createObject")
+	var runtime_position := Coordinates.runtime_pixels_to_authored_xz(Vector2i(7, 5), Vector2i(56, 48))
+	_check(runtime_position.ok and runtime_position.position_xz == Vector2(73.5, 43.0),
+		"runtime source pixels project directly without applying the spawn-only offset twice")
+	_check(not Coordinates.runtime_pixels_to_authored_xz(Vector2i(7, 5), Vector2i(160, 48)).ok,
+		"runtime projection refuses wrapped pixels outside the active source room")
 	print("%d check(s) run, %d failed" % [_checks, _failures])
 	quit(1 if _failures != 0 else 0)
 

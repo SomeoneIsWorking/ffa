@@ -28,5 +28,20 @@ static func to_authored_xz(room: Variant, source_tile: Variant) -> Dictionary:
 		"position_xz": Vector2(float(room.x * AUTHORED_CELLS_PER_ROOM.x) + float(runtime_tile.x) * scale,
 			float(room.y * AUTHORED_CELLS_PER_ROOM.y) + float(runtime_tile.y) * scale)}
 
+## Projects an already-runtime source X/Y pixel pair back into the authored coordinate system.
+## Unlike to_authored_xz, this path must not apply createObject's spawn-only offset: it is used by
+## playerCollisionHandling after it has snapped/displaced a live object position.
+static func runtime_pixels_to_authored_xz(room: Variant, source_pixels: Variant) -> Dictionary:
+	if not room is Vector2i or room.x < 0 or room.y < 0:
+		return _failure("runtime source coordinates require a non-negative room")
+	if not source_pixels is Vector2i or source_pixels.x < 0 or source_pixels.x >= \
+			SOURCE_TILES_PER_ROOM.x * SOURCE_PIXELS_PER_TILE or source_pixels.y < 0 or \
+			source_pixels.y >= SOURCE_TILES_PER_ROOM.y * SOURCE_PIXELS_PER_TILE:
+		return _failure("runtime source pixels are outside the active 20x16-tile room")
+	var scale := 1.0 / float(SOURCE_PIXELS_PER_AUTHORED_CELL)
+	return {"ok": true, "room": room, "source_pixels": source_pixels,
+		"position_xz": Vector2(float(room.x * AUTHORED_CELLS_PER_ROOM.x) + float(source_pixels.x) * scale,
+			float(room.y * AUTHORED_CELLS_PER_ROOM.y) + float(source_pixels.y) * scale)}
+
 static func _failure(message: String) -> Dictionary:
 	return {"ok": false, "error": message}

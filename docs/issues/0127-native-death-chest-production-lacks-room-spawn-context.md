@@ -153,3 +153,8 @@ bank00:`$3f1d` dual-character ranges, direct glyphs, icon tokens, dynamic names,
 open/close/wait/newline/clear controls. Unsupported source bytes fail rather than appearing as
 invented text. Presentation and input acknowledgement remain separate: this decoder is the data
 owner that the pending native dialog controller must consume.
+
+`FfaNativeRoomSpawnCoordinates.runtime_pixels_to_authored_xz` now separately projects an existing
+runtime X/Y pair after `playerCollisionHandling`; it intentionally does not apply `createObject`'s
+spawn-only `(+1,+2)` tile transform a second time and refuses coordinates outside the active source
+room. This is the inverse needed before production may apply script-on-touch displacement.
