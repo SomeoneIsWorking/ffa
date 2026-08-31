@@ -145,6 +145,29 @@ func _test_decoder_with_synthetic_bytes() -> void:
 	_check(item_animations.ok and item_animations.animation_types[1] == 0x08 and
 		item_animations.frames.has(0x08),
 		"item/spell animation table keeps public IDs while resolving their source frame pointers")
+	bytes[stream_offset - 1] = 0x98
+	var child_frame_offset := 0x6200
+	var child_stream_offset := 0x6300
+	for stream_index in AttackFrameDecoder.DIRECTIONAL_STREAM_COUNT:
+		var child_pointer := child_frame_offset + AttackFrameDecoder.FRAME_FIXED_BYTES + stream_index * 2
+		bytes[child_pointer] = child_stream_offset & 0xFF
+		bytes[child_pointer + 1] = child_stream_offset >> 8
+	bytes[child_frame_offset] = 4
+	bytes[child_frame_offset + 1] = 0x48
+	bytes[child_frame_offset + 3] = 5
+	bytes[child_stream_offset - 1] = 0x90
+	bytes[child_stream_offset] = 0x11
+	bytes[child_stream_offset + 1] = 0
+	bytes[child_stream_offset + 2] = 0
+	bytes[child_stream_offset + 3] = 0x50
+	bytes[child_stream_offset + 4] = 0
+	var follow_up_pointer := AttackFrameDecoder.ATTACK_FRAME_TABLE_OFFSET + 0x18 * 2
+	bytes[follow_up_pointer] = child_frame_offset & 0xFF
+	bytes[follow_up_pointer + 1] = child_frame_offset >> 8
+	var follow_up_animations := AttackFrameDecoder.decode_item_animation_set(bytes)
+	_check(follow_up_animations.ok and follow_up_animations.frames.has(0x08) and
+		follow_up_animations.frames.has(0x18),
+		"a source control-bit follow-up frame is retained beside its selected parent")
 
 	var missing_tile := PlayerDecoder.decode_tile(bytes, PlayerDecoder.PLAYER_TILE_COUNT)
 	_check(not missing_tile.ok, "decoder rejects a tile outside the evidenced player range")

@@ -22,6 +22,8 @@ const ITEM_ANIMATION_TABLE_BYTES: int = 64
 const PUBLIC_ITEM_OR_SPELL_COUNT: int = 65
 const ATTACK_FRAME_TABLE_OFFSET: int = 0x5E1D
 const ATTACK_FRAME_TYPE_COUNT: int = 96
+const CONTROL_SPAWNS_FOLLOW_UP_FRAME: int = 0x08
+const FOLLOW_UP_FRAME_DELTA: int = 0x10
 
 static func decode_sword_frame(rom: PackedByteArray) -> Dictionary:
 	return decode_frame(rom, SWORD_FRAME_OFFSET)
@@ -37,17 +39,31 @@ static func decode_item_animation_set(rom: PackedByteArray) -> Dictionary:
 			[rom.size(), ITEM_ANIMATIONS_OFFSET, selection_end - 1])
 	var animation_types: Dictionary = {}
 	var frames: Dictionary = {}
+	var pending_types: Array[int] = []
 	for table_index in PUBLIC_ITEM_OR_SPELL_COUNT:
 		var public_id := table_index + 1
 		var animation_type: int = rom[ITEM_ANIMATIONS_OFFSET + table_index]
 		animation_types[public_id] = animation_type
-		if animation_type == 0 or frames.has(animation_type):
+		if animation_type == 0:
+			continue
+		pending_types.append(animation_type)
+	while not pending_types.is_empty():
+		var animation_type: int = pending_types.pop_back()
+		if frames.has(animation_type):
 			continue
 		var decoded := decode_animation_frame(rom, animation_type)
 		if not decoded.ok:
-			return _failure("item/spell ID $%02x animation type $%02x: %s" %
-				[public_id, animation_type, decoded.error])
+			return _failure("attack frame type $%02x: %s" % [animation_type, decoded.error])
 		frames[animation_type] = decoded
+		for program in decoded.programs:
+			for record in program.records:
+				if (int(record.control) & CONTROL_SPAWNS_FOLLOW_UP_FRAME) == 0:
+					continue
+				var follow_up_type := animation_type + FOLLOW_UP_FRAME_DELTA
+				if follow_up_type >= ATTACK_FRAME_TYPE_COUNT:
+					return _failure("attack frame type $%02x requests out-of-range follow-up type $%02x" %
+						[animation_type, follow_up_type])
+				pending_types.append(follow_up_type)
 	return {"ok": true, "source": {"bank": 0x01, "cpu_address": ITEM_ANIMATIONS_OFFSET,
 		"rom_offset": ITEM_ANIMATIONS_OFFSET}, "animation_types": animation_types, "frames": frames}
 
