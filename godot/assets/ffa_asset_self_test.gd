@@ -145,6 +145,20 @@ func _test_decoder_with_synthetic_bytes() -> void:
 	_check(item_animations.ok and item_animations.animation_types[1] == 0x08 and
 		item_animations.frames.has(0x08),
 		"item/spell animation table keeps public IDs while resolving their source frame pointers")
+	for pattern_index in AttackFrameDecoder.FIRE_HOMING_PATTERN_COUNT:
+		var pattern_offset := 0x6800 + pattern_index * 6
+		var pattern_pointer := AttackFrameDecoder.FIRE_HOMING_PATTERN_TABLE_OFFSET + pattern_index * 2
+		bytes[pattern_pointer] = pattern_offset & 0xff
+		bytes[pattern_pointer + 1] = pattern_offset >> 8
+		bytes[pattern_offset] = 6
+		bytes[pattern_offset + 1] = pattern_index
+		bytes[pattern_offset + 2] = 0
+		bytes[pattern_offset + 3] = 0
+	var fire_patterns := AttackFrameDecoder.decode_fire_homing_patterns(bytes)
+	_check(fire_patterns.ok and fire_patterns.patterns.size() == 16 and
+		fire_patterns.patterns[5].steps == [Vector2i(6, 5)] and
+		AttackFrameDecoder.validate_fire_homing_patterns(fire_patterns).is_empty(),
+		"Fire state-6 decoder retains all source E/D patterns and their $0000 terminators")
 	bytes[stream_offset - 1] = 0x98
 	var child_frame_offset := 0x6200
 	var child_stream_offset := 0x6300

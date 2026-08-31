@@ -18,7 +18,7 @@ const DeathChestConversion = preload("res://godot/game/death_chest_conversion.gd
 
 const DEFAULT_CACHE_PATH := "user://ffa-install/assets-v1.bin"
 const CACHE_FORMAT := "ffa-native-assets"
-const CACHE_VERSION := 12
+const CACHE_VERSION := 13
 const CACHE_MAX_BYTES := 8 * 1024 * 1024
 const CACHE_MAGIC_HEX := "4646414341434845"
 const DIGEST_HEX_BYTES := 64
@@ -166,6 +166,9 @@ static func _build_bundle(rom: PackedByteArray, authored_actor_ids: Array[int]) 
 	var item_attack_frames := AttackFrameDecoder.decode_item_animation_set(rom)
 	if not item_attack_frames.ok:
 		return _decode_failure("item/spell attack frames", item_attack_frames)
+	var fire_homing_patterns := AttackFrameDecoder.decode_fire_homing_patterns(rom)
+	if not fire_homing_patterns.ok:
+		return _decode_failure("Fire homing patterns", fire_homing_patterns)
 	var npc_spawn_table := NpcSpawnDecoder.decode(rom)
 	if not npc_spawn_table.ok:
 		return _decode_failure("NPC spawn table", npc_spawn_table)
@@ -219,6 +222,7 @@ static func _build_bundle(rom: PackedByteArray, authored_actor_ids: Array[int]) 
 		"sword_attack_frame": sword_frame,
 		"sword_attack_programs": sword_attack_programs,
 		"item_attack_frames": item_attack_frames,
+		"fire_homing_patterns": fire_homing_patterns,
 		"npc_definitions": definitions,
 		"npc_definition_ids": definition_ids.ids,
 		"npc_chest_programs": chest_programs,
@@ -279,6 +283,10 @@ static func _validate_bundle(bundle: Dictionary, definition_ids: Array[int]) -> 
 			var program_error := AttackFrameDecoder.validate_program(program)
 			if not program_error.is_empty():
 				return "item/spell attack frame $%02x %s" % [int(animation_type), program_error]
+	var fire_homing_patterns: Variant = bundle.get("fire_homing_patterns", {})
+	var fire_homing_error := AttackFrameDecoder.validate_fire_homing_patterns(fire_homing_patterns)
+	if not fire_homing_error.is_empty():
+		return fire_homing_error
 	var definitions: Variant = bundle.get("npc_definitions", {})
 	if not definitions is Dictionary or definitions.size() != definition_ids.size():
 		return "NPC definition set does not match source-required actor set"

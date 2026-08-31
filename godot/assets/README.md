@@ -21,8 +21,8 @@ and unknown SHA-1 values fail with an error. The accepted image is exactly 256 K
 `ffa_private_file_store.gd` owns transactional replacement for accepted ZIP bytes, selection
 metadata, and derived cache bytes. `ffa_asset_cache.gd` provisions the production player pose set,
 sword streams, authored NPC definitions/stat rows, every map-$00 script-reachable NPC definition,
-behavior rows, projectile, inventory, progression, and RNG inputs into `user://ffa-install/assets-v1.bin`.
-Its envelope binds schema version 5, the exact ROM SHA-1, the sorted authored and source-required
+behavior rows, projectile, inventory, progression, RNG, and Fire's sixteen state-6 E/D patterns into `user://ffa-install/assets-v1.bin`.
+Its envelope binds schema version 13, the exact ROM SHA-1, the sorted authored and source-required
 actor-ID sets, and SHA-256 checksums for both the outer serialized envelope and its payload.
 The session loads or rebuilds this bundle and never stores source ROM bytes. Run
 `./run.sh --provision` to force the same provisioning path without launching the game.
@@ -49,8 +49,8 @@ is supplied, against the rebuilt base ROM. An NPC's collision byte and asset dat
 the native target runtime state; the latter lives in `godot/game/target_state.gd`.
 
 `ffa_attack_frame_decoder.gd` decodes the sword header at bank-01 `$60ff`, its sixteen directional
-stream pointers, and the signed source-offset records consumed by the native attack timeline. The
-Godot scene prepares all sixteen streams during initialization; gameplay does not execute the FFA
+stream pointers, signed source-offset records, and Fire state-6's sixteen `$5edd` E/D patterns. The
+Godot scene prepares these decoded inputs during initialization; gameplay does not execute the FFA
 ROM and does not load AoM or DX data.
 
 ## Headless self-test

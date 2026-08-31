@@ -22,11 +22,35 @@ const ITEM_ANIMATION_TABLE_BYTES: int = 64
 const PUBLIC_ITEM_OR_SPELL_COUNT: int = 65
 const ATTACK_FRAME_TABLE_OFFSET: int = 0x5E1D
 const ATTACK_FRAME_TYPE_COUNT: int = 96
+const FIRE_HOMING_PATTERN_TABLE_OFFSET: int = 0x5EDD
+const FIRE_HOMING_PATTERN_COUNT: int = 16
+const FIRE_HOMING_MAX_PATTERN_STEPS: int = 64
 const CONTROL_SPAWNS_FOLLOW_UP_FRAME: int = 0x08
 const FOLLOW_UP_FRAME_DELTA: int = 0x10
 
 static func decode_sword_frame(rom: PackedByteArray) -> Dictionary:
 	return decode_frame(rom, SWORD_FRAME_OFFSET)
+
+## Decode bank01:$5edd's sixteen null-terminated E/D motion patterns used by Fire state 6. The
+## private asset bundle keeps the derived steps, never the ROM bytes or a guessed procedural curve.
+static func decode_fire_homing_patterns(rom: PackedByteArray) -> Dictionary:
+	var table_end := FIRE_HOMING_PATTERN_TABLE_OFFSET + FIRE_HOMING_PATTERN_COUNT * 2
+	if table_end > rom.size():
+		return _failure("ROM has %d bytes; Fire homing pointer table needs bytes $%x..$%x" %
+			[rom.size(), FIRE_HOMING_PATTERN_TABLE_OFFSET, table_end - 1])
+	var patterns: Array[Dictionary] = []
+	for pattern_index in FIRE_HOMING_PATTERN_COUNT:
+		var pointer_offset := FIRE_HOMING_PATTERN_TABLE_OFFSET + pattern_index * 2
+		var cpu_address := int(rom[pointer_offset]) | (int(rom[pointer_offset + 1]) << 8)
+		if cpu_address < 0x4000 or cpu_address >= 0x8000:
+			return _failure("Fire homing pattern %d points outside bank 01: $%04x" %
+				[pattern_index, cpu_address])
+		var decoded := _decode_fire_homing_pattern(rom, cpu_address, pattern_index)
+		if not decoded.ok:
+			return decoded
+		patterns.append(decoded)
+	return {"ok": true, "source": {"bank": 0x01, "cpu_address": FIRE_HOMING_PATTERN_TABLE_OFFSET,
+		"rom_offset": FIRE_HOMING_PATTERN_TABLE_OFFSET}, "patterns": patterns}
 
 ## Decode the menu-selected source attack families for public spell/item IDs 1..$41. The source
 ## subtracts one before indexing itemAnimations, so this result is keyed by the public ID rather
@@ -163,6 +187,43 @@ static func validate_program(program: Variant) -> String:
 			if typeof(record.get(field)) != TYPE_INT:
 				return "attack program record %s is not an integer" % field
 	return ""
+
+static func validate_fire_homing_patterns(value: Variant) -> String:
+	if not value is Dictionary or not value.get("ok", false):
+		return "Fire homing pattern set is missing"
+	var patterns: Variant = value.get("patterns", [])
+	if not patterns is Array or patterns.size() != FIRE_HOMING_PATTERN_COUNT:
+		return "Fire homing pattern count is not %d" % FIRE_HOMING_PATTERN_COUNT
+	for pattern_index in patterns.size():
+		var pattern: Variant = patterns[pattern_index]
+		if not pattern is Dictionary or not pattern.get("ok", false):
+			return "Fire homing pattern %d is invalid" % pattern_index
+		var steps: Variant = pattern.get("steps", [])
+		if not steps is Array or steps.is_empty() or steps.size() > FIRE_HOMING_MAX_PATTERN_STEPS:
+			return "Fire homing pattern %d has an invalid step count" % pattern_index
+		for step in steps:
+			if not step is Vector2i or step.x < 0 or step.x > 0xff or step.y < 0 or step.y > 0xff:
+				return "Fire homing pattern %d has invalid E/D bytes" % pattern_index
+	return ""
+
+static func _decode_fire_homing_pattern(rom: PackedByteArray, cpu_address: int,
+		pattern_index: int) -> Dictionary:
+	var steps: Array[Vector2i] = []
+	var cursor := cpu_address
+	for _step_index in FIRE_HOMING_MAX_PATTERN_STEPS:
+		if cursor + 2 > rom.size():
+			return _failure("Fire homing pattern %d at $%04x is truncated before its $0000 terminator" %
+				[pattern_index, cpu_address])
+		var step := Vector2i(int(rom[cursor]), int(rom[cursor + 1]))
+		cursor += 2
+		if step == Vector2i.ZERO:
+			if steps.is_empty():
+				return _failure("Fire homing pattern %d has no motion step before its terminator" % pattern_index)
+			return {"ok": true, "source_cpu_address": cpu_address, "rom_offset": cpu_address,
+				"steps": steps}
+		steps.append(step)
+	return _failure("Fire homing pattern %d exceeds %d steps without a $0000 terminator" %
+		[pattern_index, FIRE_HOMING_MAX_PATTERN_STEPS])
 
 static func _signed_byte(value: int) -> int:
 	return value - 0x100 if value >= 0x80 else value
