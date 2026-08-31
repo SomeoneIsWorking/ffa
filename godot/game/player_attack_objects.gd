@@ -7,6 +7,7 @@ extends RefCounted
 ## declared object slot. Other source function-state controls remain explicit refusals until ported.
 
 const AttackFrameDecoder = preload("res://godot/assets/ffa_attack_frame_decoder.gd")
+const VoxelScale = preload("res://godot/game/voxel_scale.gd")
 
 const SLOT_COUNT := 7
 const CONTROL_FUNCTION_MASK := 0x07
@@ -21,9 +22,10 @@ func _init() -> void:
 	for slot_id in SLOT_COUNT:
 		slots.append(_inactive_slot(slot_id))
 
-func begin(frame_type: int, frames: Dictionary, stream_index: int) -> bool:
+func begin(frame_type: int, frames: Dictionary, stream_index: int, source_position: Vector3 = Vector3.ZERO,
+		facing_direction: int = 0) -> bool:
 	last_error = ""
-	return _activate_frame(frame_type, frames, stream_index)
+	return _activate_frame(frame_type, frames, stream_index, source_position, facing_direction)
 
 func tick(frames: Dictionary) -> bool:
 	last_error = ""
@@ -47,7 +49,19 @@ func active_slots() -> Array[Dictionary]:
 			active.append(slot)
 	return active
 
-func _activate_frame(frame_type: int, frames: Dictionary, stream_index: int) -> bool:
+func attack_probes() -> Array[Dictionary]:
+	var probes: Array[Dictionary] = []
+	for slot in active_slots():
+		var frame: Dictionary = slot.frame
+		var record: Dictionary = slot.record
+		probes.append({"object_id": int(slot.slot_id), "collision_flags": int(frame.get("collision_flags", 0)),
+			"range_pixels": int(frame.get("range_pixels", 0)), "direction": int(slot.facing_direction),
+			"position": slot.source_position + Vector3(int(record.source_x_offset) * VoxelScale.VOXEL_SIZE,
+				0.0, int(record.source_y_offset) * VoxelScale.VOXEL_SIZE)})
+	return probes
+
+func _activate_frame(frame_type: int, frames: Dictionary, stream_index: int, source_position: Vector3,
+		facing_direction: int) -> bool:
 	if not frames.has(frame_type):
 		return _fail("attack frame type $%02x is not retained in the asset bundle" % frame_type)
 	var frame: Variant = frames[frame_type]
@@ -74,7 +88,10 @@ func _activate_frame(frame_type: int, frames: Dictionary, stream_index: int) -> 
 		"slot_id": object_id,
 		"active": true,
 		"frame_type": frame_type,
+		"frame": frame,
 		"stream_index": stream_index,
+		"source_position": source_position,
+		"facing_direction": facing_direction,
 		"records": records,
 		"step": 0,
 		"speed_ticks": speed_ticks,
@@ -110,7 +127,8 @@ func _apply_record(slot_id: int, frames: Dictionary) -> bool:
 		return _fail("attack slot %d reached unported control state $%02x" % [slot_id, control])
 	if (control & CONTROL_SPAWNS_FOLLOW_UP_FRAME) != 0:
 		var follow_up_type := int(slots[slot_id].frame_type) + FOLLOW_UP_FRAME_DELTA
-		if not _activate_frame(follow_up_type, frames, int(slots[slot_id].stream_index)):
+		if not _activate_frame(follow_up_type, frames, int(slots[slot_id].stream_index),
+				Vector3(slots[slot_id].source_position), int(slots[slot_id].facing_direction)):
 			return false
 	return true
 

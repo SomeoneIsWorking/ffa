@@ -13,9 +13,13 @@ func _init() -> void:
 		"programs": [_program([{"control": 0x50, "sprite_selector": 0x21}])]}
 	var frames := {0x0c: frame, 0x1c: child}
 	var objects: RefCounted = AttackObjects.new()
-	_check(objects.begin(0x0c, frames, 0), "normal source attack program starts in its header-selected slot")
+	_check(objects.begin(0x0c, frames, 0, Vector3(2.0, 1.0, 4.0), 0x08),
+		"normal source attack program starts in its header-selected slot")
 	_check(objects.active_slots().size() == 1 and objects.active_slots()[0].slot_id == 6,
 		"initial program leaves only the parent slot active")
+	var first_probe: Dictionary = objects.attack_probes()[0]
+	_check(is_equal_approx(first_probe.position.x, 2.0) and is_equal_approx(first_probe.position.z, 4.0) and
+		first_probe.direction == 0x08, "slot probe projects the source record through the shared voxel scale")
 	_check(objects.tick(frames), "parent waits through its source speed timer")
 	_check(objects.active_slots().size() == 1 and objects.active_slots()[0].step == 0,
 		"speed timer delays the next source record")
