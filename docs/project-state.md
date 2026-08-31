@@ -149,9 +149,8 @@ DX patch absent started at a hand-authored lower-east support in map `$00` room 
 its elevated neighborhood, and projected the player's source coordinate onto the authored support.
 
 Gap: the native Godot scene is now the default shipping loop, but the C++/SameBoy guest remains the
-development oracle. Native item and spell effects outside the ported Cure/Heal/status/Crystal/stat-buff/Mute/Sleep paths, production death-chest
-actor/interactions (the complete decoded source program family has a bounded runner but is not yet wired to actors/UI), level-up window/music fidelity, room events, and FFA's evidenced occasional zero/catch-up logic
-ticks remain missing. Issue 89 records why live guest state is not used as a bridge.
+development oracle. Native item and spell effects outside the ported Cure/Heal/status/Crystal/stat-buff/Mute/Sleep paths, level-up window/music fidelity, room events, and FFA's evidenced occasional zero/catch-up logic
+ticks remain missing. The decoded death-chest family now reaches production dynamic chest conversion and dialog acknowledgement through the generic source collision path. Issue 89 records why live guest state is not used as a bridge.
 
 ### S013 — Use a hand-authored reference colour grade in the native renderer
 
@@ -473,7 +472,7 @@ without blocking directional movement. The presentation boundary masks Stone's w
 standing directional pose without constraining movement. Native playback of the recorded status
 music/SFX requests and room-script status calls remain absent. Item effects outside the Cure-family,
 status-clearing, Crystal, timed-stat-buff, and Mute/Sleep paths, pickup, other spell/item effects,
-production death-chest spawning/opening, live-oracle death-reward and level-up differential coverage, original level-up window/music timing,
+live-oracle death-reward and level-up differential coverage, original level-up window/music timing,
 authored trigger content and full room-script interpretation, prop interaction/vertical clearance, room streaming, and complete actor
 behavior remain missing, so this scene is the native product start but not yet the complete game.
 
