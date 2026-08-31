@@ -97,8 +97,9 @@ independent unregistered views, or metric pictured depth.
 Evidence: the native actor, atlas, palette, checkpoint, and RmlUi tests pass in the 25-test CTest
 suite; the renderer reconstructs actors from semantic guest state rather than OAM ownership guesses.
 
-Gap: The original dialog/window tile layer is not presented in the diorama, and complete actor/effect
-coverage across progression is not established.
+Gap: The complete original dialog/window tile layer is not presented in the diorama, and complete actor/effect
+coverage across progression is not established. Message, status-infliction, and level-up overlays now use
+the decoded bank-$08 font, but their remaining border/tile timing is still authored.
 
 ### S007 — Preserve gameplay flow and interaction beyond room rendering
 
@@ -156,7 +157,7 @@ DX patch absent started at a hand-authored lower-east support in map `$00` room 
 its elevated neighborhood, and projected the player's source coordinate onto the authored support.
 
 Gap: the native Godot scene is now the default shipping loop, but the C++/SameBoy guest remains the
-development oracle. Native item and spell effects outside the ported Cure/Heal/status/Crystal/stat-buff/Mute/Sleep and offensive Fire/Ice/Lit/Nuke/spell-book attack paths, projectile families outside the source-backed enemy `$60` melee, `$62` cardinal, and `$72` free-direction types, level-up tile-art/music fidelity, room events, and FFA's evidenced occasional zero/catch-up logic
+development oracle. Native item and spell effects outside the ported Cure/Heal/status/Crystal/stat-buff/Mute/Sleep and offensive Fire/Ice/Lit/Nuke/spell-book attack paths, projectile families outside the source-backed enemy `$60` melee, `$62` cardinal, and `$72` free-direction types, level-up border/timing art and music fidelity, room events, and FFA's evidenced occasional zero/catch-up logic
 ticks remain missing. The decoded death-chest family now reaches production dynamic chest conversion and
 clear-delimited dialog-page acknowledgement through the generic source collision path. Active NPC Mute/Sleep
 timers now project to an NPC-billboard indicator and clear visually on expiry without mutating retained source

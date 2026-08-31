@@ -11,6 +11,7 @@ const NpcSpawnDecoder = preload("res://godot/assets/ffa_npc_spawn_decoder.gd")
 const Map00RoomScriptDecoder = preload("res://godot/assets/ffa_map00_room_script_decoder.gd")
 const Map00CollisionDecoder = preload("res://godot/assets/ffa_map00_collision_decoder.gd")
 const ProjectileDecoder = preload("res://godot/assets/ffa_projectile_decoder.gd")
+const FontDecoder = preload("res://godot/assets/ffa_font_decoder.gd")
 const ItemDecoder = preload("res://godot/assets/ffa_item_decoder.gd")
 const ProgressionDecoder = preload("res://godot/assets/ffa_progression_decoder.gd")
 const RandomState = preload("res://godot/game/ffa_random.gd")
@@ -18,7 +19,7 @@ const DeathChestConversion = preload("res://godot/game/death_chest_conversion.gd
 
 const DEFAULT_CACHE_PATH := "user://ffa-install/assets-v1.bin"
 const CACHE_FORMAT := "ffa-native-assets"
-const CACHE_VERSION := 15
+const CACHE_VERSION := 16
 const CACHE_MAX_BYTES := 8 * 1024 * 1024
 const CACHE_MAGIC_HEX := "4646414341434845"
 const DIGEST_HEX_BYTES := 64
@@ -207,6 +208,9 @@ static func _build_bundle(rom: PackedByteArray, authored_actor_ids: Array[int]) 
 	var projectiles := ProjectileDecoder.decode_definitions(rom)
 	if not projectiles.ok:
 		return _decode_failure("projectile definitions", projectiles)
+	var font := FontDecoder.decode(rom)
+	if not font.ok:
+		return _decode_failure("HUD font", font)
 	var item_tables := ItemDecoder.decode_tables(rom)
 	if not item_tables.ok:
 		return _decode_failure("item tables", item_tables)
@@ -230,6 +234,7 @@ static func _build_bundle(rom: PackedByteArray, authored_actor_ids: Array[int]) 
 		"map00_room_scripts": map00_room_scripts,
 		"map00_collision": map00_collision,
 		"projectile_definitions": projectiles.definitions,
+		"font": font,
 		"item_definitions": item_tables.items,
 		"spell_definitions": item_tables.spells,
 		"equipment_definitions": item_tables.equipment,
@@ -335,6 +340,10 @@ static func _validate_bundle(bundle: Dictionary, definition_ids: Array[int]) -> 
 		for record in pattern_records:
 			if not record is Dictionary or not record.get("vector", null) is Vector2i:
 				return "projectile definition $%02x has an invalid pattern record" % projectile_type
+	var font: Variant = bundle.get("font", {})
+	var font_error := FontDecoder.validate(font)
+	if not font_error.is_empty():
+		return font_error
 	for entry in [["item_definitions", ItemDecoder.ITEM_RECORD_COUNT],
 			["spell_definitions", ItemDecoder.SPELL_RECORD_COUNT],
 			["equipment_definitions", ItemDecoder.EQUIPMENT_RECORD_COUNT]]:

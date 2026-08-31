@@ -1,7 +1,12 @@
 class_name FfaNativeStatusInflictionOverlay
 extends Control
 
+const NativeFont = preload("res://godot/app/native_ffa_font.gd")
 var _infliction: RefCounted
+var _font: RefCounted = NativeFont.new()
+
+func set_font_data(font_data: Dictionary) -> String:
+	return _font.configure(font_data)
 
 func present(infliction: RefCounted) -> void:
 	_infliction = infliction
@@ -23,7 +28,6 @@ func _draw() -> void:
 	draw_rect(panel, Color(0.82, 0.86, 0.76, 0.98), false, 2.0)
 	var label := String(view.label)
 	if not label.is_empty():
-		var font := ThemeDB.fallback_font
-		draw_string(font, panel.position + Vector2(viewport_size.x * 2.0 / 20.0,
-			viewport_size.y * 2.8 / 18.0), label,
-			HORIZONTAL_ALIGNMENT_LEFT, -1.0, 20, Color(0.92, 0.95, 0.88))
+		var pixel_scale := viewport_size / Vector2(160.0, 144.0)
+		_font.draw_text(self, panel.position + pixel_scale * Vector2(1.0, 1.0), label,
+			pixel_scale, Color(0.92, 0.95, 0.88))

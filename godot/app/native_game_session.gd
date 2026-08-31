@@ -127,6 +127,10 @@ func _ready() -> void:
 		_fail_session("FFA asset provisioning failed: %s" % cached.error)
 		return
 	var bundle: Dictionary = cached.bundle
+	var font_error := FfaNativeFont.configure_overlays([level_up_overlay, message_overlay, status_infliction_overlay], bundle.font)
+	if not font_error.is_empty():
+		_fail_session("FFA HUD font setup failed: %s" % font_error)
+		return
 	_sword_attack_frame = bundle.sword_attack_frame
 	_sword_attack_programs = bundle.sword_attack_programs
 	_attack_frames = bundle.item_attack_frames.frames.duplicate()
@@ -251,13 +255,11 @@ func _ready() -> void:
 	menu_overlay.present(_menu, _inventory, _item_definitions, _spell_definitions, _equipment_definitions)
 	level_up_overlay.present(_level_up, _player_stats)
 	_update_presentation()
-
 func _process(delta: float) -> void:
 	if _player == null:
 		return
 	_driver.advance(delta, Callable(self, "_fixed_tick"))
 	_update_presentation()
-
 func _fixed_tick(injected_held_buttons: int = -1) -> void:
 	var held: int = _physical_input.sample_keyboard() if injected_held_buttons < 0 else injected_held_buttons
 	var status_window: Dictionary = _status_infliction.tick(held)
@@ -358,7 +360,6 @@ func _fixed_tick(injected_held_buttons: int = -1) -> void:
 		if bool(attack_tick.completed):
 			_player.finish_attack_dispatch(false)
 	_sync_target_state()
-
 func _tick_npc_actor() -> void:
 	var activated := _activate_room_npcs(false)
 	if not activated.ok:
@@ -430,7 +431,6 @@ func _try_script_on_touch() -> bool:
 		return true
 	_active_chest_object_id = int(target.object_id)
 	return true
-
 func _tick_chest_script(held_buttons: int) -> Dictionary:
 	if _chest_script_runner == null or not _chest_script_runner.is_active():
 		return {"ok": true, "blocks_gameplay": false}
