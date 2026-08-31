@@ -155,6 +155,7 @@ def main() -> int:
     run([sys.executable, "tools/project_state.py", "--root", "."])
     run([sys.executable, "tools/check_bootstrap.py"])
     run([sys.executable, "tools/extract/tile_look.py", "--selftest"])
+    run([sys.executable, "tools/extract/check_vram_screen.py", "--selftest"])
     run([sys.executable, "tools/extract/contact_sheet.py", "--selftest"])
     run([sys.executable, "tools/extract/world_census.py", "--selftest"])
     run([sys.executable, "tools/derive_ffa_terrain.py", "--selftest"])

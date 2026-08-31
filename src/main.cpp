@@ -726,9 +726,9 @@ void report_state(const ffa::gb::Machine& m, const ffa::gb::SymbolTable& syms) {
         }
         lucent::info("gb", "  {:<22} ${:04x} = ${:02x}", name, sym->addr, m.peek(sym->addr));
     }
-    lucent::info("gb", "  hardware SCX = ${:02x}, hardware SCY = ${:02x}", m.peek(0xFF43), m.peek(0xFF42));
+    lucent::info("gb", "  hardware SCX = ${:02x}, hardware SCY = ${:02x}, BGP = ${:02x}, WX = ${:02x}, WY = ${:02x}",
+                 m.peek(0xFF43), m.peek(0xFF42), m.peek(0xFF47), m.peek(0xFF4B), m.peek(0xFF4A));
 }
-
 // ── the state view, and an independent check on it ──────────────────────────────────────────────
 
 void dump_room(const ffa::game::Room& room) {

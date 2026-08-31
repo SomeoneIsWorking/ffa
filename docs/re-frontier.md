@@ -107,8 +107,17 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
   put a sprite behind the background -- over-excluding loses coverage, under-excluding would fail a
   correct rasteriser.
 
-  STILL OPEN: the gate compares a room at the ORIGIN only, so scrolled rendering -- a genuinely
-  mid-transition frame, SCX not a multiple of 8 -- is untested by construction.
+  PARTIALLY CLOSED 2026-08-31: tools/extract/check_vram_screen.py now renders the guest's dumped
+  BG tilemap with live SCX/SCY, LCDC tile addressing, window selection, and BGP mapping, then
+  compares it against SameBoy's framebuffer while excluding OAM-touched cells. Its selftest covers
+  a non-tile-aligned scroll and window composition, and a settled ingame frame (280) compares
+  22,784 pixels with zero differences. A real transition capture (frame 330, SCY=$07) exposed
+  the remaining timing boundary instead of passing by assumption: BGP and VRAM are rewritten
+  during the frame, while the post-frame dump contains only their final values, so a single
+  register/VRAM snapshot cannot reconstruct that scanout exactly.
+
+  STILL OPEN: capture per-scanline PPU register/VRAM state (or a transition frame whose backing
+  state is stable) before claiming the room raster gate covers genuinely mid-transition output.
 - notes: render_room (tools/extract/dump_room.py) is an INSTRUMENT for verifying extraction, not the game view. It is validated by comparing it against SameBoy's own picture pixel for pixel in check-extract.sh, and that gate is itself validated against corrupted renders (instrument I008). The former requirement to validate against mGBA is retired: there is no hand-written rasteriser to validate, and SameBoy's picture is already the independent oracle.
 
 ### timing-surface — Enumerate every way cycle count can leak into game state

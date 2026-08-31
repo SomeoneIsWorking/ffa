@@ -613,6 +613,12 @@ is where the pair was LAST left, not a promise. Check before trusting one:
 the hardware values when deciding whether a captured frame is genuinely mid-scroll; the shadows
 can remain zero while startup or a transition is still programming the LCD registers.
 
+For a stable captured frame, `tools/extract/check_vram_screen.py` compares the dumped 8 KiB VRAM
+and OAM against the SameBoy screenshot, including fine SCX/SCY wrapping, LCDC tile addressing,
+window selection, and the live DMG BGP mapping. It excludes only 8x8 cells touched by sprites and
+reports the denominator. A post-frame VRAM/register dump cannot by itself prove a transition frame
+whose tilemap or palette changed during scanout; that timing case remains an explicit frontier gap.
+
 If the scroll is not TILE-ALIGNED (`SCX`/`SCY` not a multiple of 8, i.e. genuinely mid-transition)
 the renderer refuses to texture anything and says so — that is the state sitting between rooms, not
 a broken renderer. A nonzero but tile-aligned scroll is FINE and is textured normally: SCX records
