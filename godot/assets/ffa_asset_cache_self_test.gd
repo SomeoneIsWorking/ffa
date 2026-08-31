@@ -47,6 +47,7 @@ func _run() -> void:
 		bundle.fire_homing_patterns.patterns[0].steps == [Vector2i(6, 0)] and
 		bundle.fire_homing_patterns.patterns[1].steps == [Vector2i(6, 2), Vector2i(2, 6)] and
 		bundle.font.glyphs.size() == 96 and bundle.font.glyphs[0].size() == 64 and
+		bundle.font.status_bar.tiles.size() == 48 and bundle.font.status_bar.tiles[0].size() == 64 and
 		bundle.npc_definition_ids.size() > ACTOR_IDS.size() and bundle.npc_definitions.has(0x10) and
 		bundle.npc_definitions.has(0x0C) and bundle.npc_definitions.has(0x0D) and
 		bundle.npc_definitions.has(0x0E) and bundle.npc_definitions.has(0x0F) and

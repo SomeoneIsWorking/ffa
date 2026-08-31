@@ -45,7 +45,7 @@ func _draw() -> void:
 			pixel_scale, Color(0.9, 0.94, 1.0))
 	var footer := "ARROWS MOVE/PAGE - Z SELECT - X CLOSE"
 	if not _menu.message.is_empty():
-		footer = _menu.message + "  ·  " + footer
+		footer = _menu.message + "  -  " + footer
 	_font.draw_text(self, Vector2(48.0, 310.0), footer, pixel_scale * 0.75,
 			Color(0.68, 0.78, 0.9))
 

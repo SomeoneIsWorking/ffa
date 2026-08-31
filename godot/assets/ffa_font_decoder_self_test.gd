@@ -22,14 +22,24 @@ func _init() -> void:
 			Decoder.glyph_index("0") == 0 and
 			Decoder.glyph_index(" ") == -1,
 		"font mapping preserves the source character-code XOR-$80 tile contract")
+	var status_bar_synthetic := PackedByteArray()
+	status_bar_synthetic.resize(maxi(Decoder.FONT_OFFSET + Decoder.FONT_BYTES,
+		Decoder.STATUS_BAR_OFFSET + Decoder.STATUS_BAR_BYTES))
+	status_bar_synthetic[Decoder.STATUS_BAR_OFFSET] = 0x81
+	status_bar_synthetic[Decoder.STATUS_BAR_OFFSET + 1] = 0xC0
+	var decoded_status_bar := Decoder.decode(status_bar_synthetic)
+	_check(decoded_status_bar.ok and decoded_status_bar.status_bar.tiles.size() == Decoder.STATUS_BAR_TILE_COUNT and
+			decoded_status_bar.status_bar.tiles[0][0] == 3,
+		"font decoder retains the 16x3 source status-bar tile block")
 	var font := NativeFont.new()
 	_check(font.configure(decoded) == "" and font.is_ready(),
 		"native font accepts only a complete decoded glyph set")
 	var source := RomSource.load_base_rom()
 	if source.ok:
 		var real := Decoder.decode(source.bytes)
-		_check(real.ok and real.glyphs.size() == 96,
-			"the supplied FFA ROM decodes all bank-$08 HUD glyphs")
+		_check(real.ok and real.glyphs.size() == 96 and
+			real.status_bar.tiles.size() == Decoder.STATUS_BAR_TILE_COUNT,
+			"the supplied FFA ROM decodes all bank-$08 HUD glyphs and status-bar tiles")
 	else:
 		print("native font self-test: real ROM not configured; synthetic contract only")
 	_finish()
