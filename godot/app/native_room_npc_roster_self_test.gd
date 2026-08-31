@@ -2,16 +2,22 @@ extends SceneTree
 
 const Roster = preload("res://godot/app/native_npc_roster.gd")
 const Progression = preload("res://godot/game/progression_state.gd")
-const RandomState = preload("res://godot/game/ffa_random.gd")
+
+class RandomProbe extends RefCounted:
+	var values := PackedByteArray([0x10, 0x20, 0x00, 0x00, 0x00, 0x30, 0x40])
+	var cursor := 0
+	func next_byte() -> Dictionary:
+		if cursor >= values.size():
+			return {"ok": false, "error": "exhausted"}
+		var value := int(values[cursor])
+		cursor += 1
+		return {"ok": true, "value": value}
 
 var _checks := 0
 var _failures := 0
 
 func _init() -> void:
-	var random_table := PackedByteArray()
-	for value in 256:
-		random_table.append(value)
-	var random := RandomState.new(random_table, 0, 200)
+	var random := RandomProbe.new()
 	var progression := Progression.new()
 	var roster := Roster.create_room(_activation(), _spawn_table(), Vector2i(10, 8),
 		Callable(self, "_allowed_placement"), _definitions(), _stats(), {0: {"ok": true}}, random,
@@ -28,8 +34,23 @@ func _init() -> void:
 		_check(roster.roster.target_states().size() == 1 and roster.roster.clear().removed == 1 and
 			roster.roster.actors.is_empty(),
 			"room roster clears the shared runtime collection")
-	_check(random.state0 == 2 and random.state1 == 200,
-		"room actor construction consumes spawnNPC's two shared random bytes after source placement")
+	var death_roster := Roster.create_room(_activation(), _spawn_table(), Vector2i(10, 8),
+		Callable(self, "_allowed_placement"), _definitions(), _stats(), {0: {"ok": true}},
+		RandomProbe.new(), Progression.new(), Callable(self, "_zero_floor"), null, null)
+	_check(death_roster.ok and death_roster.roster.records[0].target.set_current_hp(1) and
+		death_roster.roster.records[0].target.queue_damage(1),
+		"room roster fixture can queue one source NPC death")
+	if death_roster.ok:
+		var death_tick: Dictionary = death_roster.roster.tick(Callable(self, "_source_pixels"), Vector2i.ZERO, 1)
+		var chest: RefCounted = death_roster.roster.death_chests[0] if death_roster.roster.death_chests.size() == 1 else null
+		_check(death_tick.ok and death_roster.roster.actors.is_empty() and chest != null and
+			chest.actor_id == 0x0c and chest.object_id == 7 and chest.runtime_slot == 0 and
+			chest.position == Vector3(72.5, 0.0, 41.0) and chest.open_script_index == 0x0438 and
+			death_roster.roster.room_object_collision_targets().size() == 1,
+			"source death replaces its released object/runtime pair with the selected static chest")
+		_check(death_roster.roster.death_chests[0].spawn_state.random_delay_byte == 0x30 and
+			death_roster.roster.death_chests[0].spawn_state.random_hp_byte == 0x40,
+			"death chest replacement consumes spawnNPC's two RNG bytes after the source reward roll")
 	print("%d check(s) run, %d failed" % [_checks, _failures])
 	quit(1 if _failures != 0 else 0)
 
@@ -47,16 +68,20 @@ func _spawn_table() -> Dictionary:
 	return {"rows": rows}
 
 func _definitions() -> Dictionary:
-	return {0x10: {"ok": true, "stat_table_index": 0,
-		"record_bytes": _record(24, {0: 0x91, 1: 0}),
-		"behavior_bytes": PackedByteArray([0, 0, 0, 0]),
-		"unknown_bytes": PackedByteArray([0, 0, 0, 0, 0, 0]),
-		"source": {"cpu_address": 0x5F5A}}}
+	return {0x10: _definition(0x10, 0x91, 0x0438), 0x0c: _definition(0x0c, 0x87, 0)}
+
+func _definition(actor_id: int, collision: int, chest_script_index: int) -> Dictionary:
+	return {"ok": true, "actor_id": actor_id, "stat_table_index": 0,
+		"record_bytes": _record(24, {0: collision, 1: 0, 22: chest_script_index & 0xff,
+			23: chest_script_index >> 8}), "behavior_bytes": PackedByteArray([0, 0, 0, 0]),
+		"unknown_bytes": PackedByteArray([0, 0, 0, 0, 0, 0]), "chest_script_index": chest_script_index,
+		"source": {"cpu_address": 0x5F5A + actor_id * 24}}
 
 func _stats() -> Dictionary:
 	return {0: {"ok": true, "record_bytes": _record(14, {0: 6, 1: 1}), "projectile_type": 0,
 		"physical_defense": 0, "weakness_mask": 0, "immunity_mask": 0,
 		"touch_damage_elements": 0, "touch_damage": 0, "touch_status_effect": 0,
+		"experience": 0, "gold": 0,
 		"source": {"cpu_address": 0x59FE}}}
 
 func _record(size: int, values: Dictionary) -> PackedByteArray:
@@ -71,6 +96,9 @@ func _allowed_placement(_npc_type: int, _tile: Vector2i, _player_tile: Vector2i)
 
 func _zero_floor(_from: Vector3, _destination: Vector3) -> float:
 	return 0.0
+
+func _source_pixels(_position: Vector3) -> Vector2i:
+	return Vector2i(48, 32)
 
 func _check(condition: bool, description: String) -> void:
 	_checks += 1

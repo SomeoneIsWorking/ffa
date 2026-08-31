@@ -9,6 +9,10 @@ const NpcActionDispatcher = preload("res://godot/game/npc_action_dispatcher.gd")
 const VoxelScale = preload("res://godot/game/voxel_scale.gd")
 const SpawnTransaction = preload("res://godot/game/native_room_spawn_transaction.gd")
 const RoomObjectSlots = preload("res://godot/game/room_object_slots.gd")
+const DeathChest = preload("res://godot/game/native_death_chest.gd")
+const DeathChestConversion = preload("res://godot/game/death_chest_conversion.gd")
+const CollisionAdapter = preload("res://godot/game/npc_collision_adapter.gd")
+const SpawnCoordinates = preload("res://godot/game/native_room_spawn_coordinates.gd")
 
 const ACTOR_IDS: Dictionary = {
 	"chibidevil": 0x10,
@@ -27,6 +31,8 @@ var actors: Array[RefCounted] = []
 var targets: Array[Dictionary] = []
 var markers: Array[Sprite3D] = []
 var records: Array[Dictionary] = []
+var death_chests: Array[RefCounted] = []
+var chest_markers: Array[Sprite3D] = []
 var last_death_reward: Dictionary = {}
 var death_dispatch_counts: Dictionary = {}
 var _floor_query: Callable
@@ -38,6 +44,7 @@ var _random_state: RefCounted
 var _marker_parent: Node3D
 var _primary_marker: Sprite3D
 var _room_object_slots: RefCounted
+var _room_spawn_types := PackedByteArray()
 var room := Vector2i(-1, -1)
 
 static func load_from_file(path: String = "res://data/diorama/native-actors.txt") -> Dictionary:
@@ -156,6 +163,10 @@ static func create_room(activation: Dictionary, npc_spawn_table: Dictionary, pla
 	var roster: RefCounted = created.roster
 	roster.room = active_room
 	roster._room_object_slots = RoomObjectSlots.new()
+	var spawn_types: Variant = activation.get("spawn_types", null)
+	if not spawn_types is PackedByteArray or spawn_types.size() != DeathChestConversion.SPAWN_TYPE_COUNT:
+		return _failure("room NPC roster activation requires exactly three retained spawn types")
+	roster._room_spawn_types = spawn_types.duplicate()
 	var transaction := SpawnTransaction.new(npc_spawn_table, random_state)
 	var spawned: Dictionary = transaction.execute(activation, player_tile, placement_query,
 		Callable(roster, "_spawn_source_actor"))
@@ -275,7 +286,7 @@ func _append_runtime(entry: Dictionary, actor_id: int, definition: Dictionary, s
 	return {"ok": true}
 
 func clear() -> Dictionary:
-	var removed := actors.size()
+	var removed := actors.size() + death_chests.size()
 	for index in range(markers.size()):
 		var marker: Sprite3D = markers[index]
 		if marker == _primary_marker:
@@ -286,6 +297,11 @@ func clear() -> Dictionary:
 	targets.clear()
 	markers.clear()
 	records.clear()
+	for marker in chest_markers:
+		marker.queue_free()
+	death_chests.clear()
+	chest_markers.clear()
+	_room_spawn_types.clear()
 	last_death_reward = {}
 	death_dispatch_counts.clear()
 	return {"ok": true, "room": room, "removed": removed}
@@ -361,8 +377,10 @@ func tick(source_position_query: Callable, player_source: Vector2i, player_hp: i
 		return _failure("native NPC roster requires the source-position query")
 	var results: Array[Dictionary] = []
 	var spawn_requests: Array[Dictionary] = []
-	var source_death_indices: Array[int] = []
-	for index in range(actors.size()):
+	var index := 0
+	while index < actors.size():
+		var source_death_conversion: Dictionary = {}
+		var removes_source_actor := false
 		var actor: RefCounted = actors[index]
 		var npc_source: Variant = source_position_query.call(actor.position)
 		if not npc_source is Vector2i:
@@ -387,7 +405,13 @@ func tick(source_position_query: Callable, player_source: Vector2i, player_hp: i
 			last_death_reward = reward
 			death_dispatch_counts[object_id] = 1
 			if bool(records[index].entry.get("source_spawn", false)):
-				source_death_indices.append(index)
+				result["death"]["source_spawn"] = true
+				var conversion := _resolve_source_death_conversion(index, source_position_query, reward)
+				if not conversion.ok:
+					return conversion
+				result["death_chest_conversion"] = conversion
+				source_death_conversion = conversion
+				removes_source_actor = true
 		var presentation_source: Variant = source_position_query.call(actor.position)
 		if not presentation_source is Vector2i:
 			return _failure("native actor $%02x presentation coordinate conversion failed" %
@@ -397,17 +421,41 @@ func tick(source_position_query: Callable, player_source: Vector2i, player_hp: i
 			return _failure("native actor $%02x presentation state failed: %s" %
 				[int(targets[index].object_id), presentation.error])
 		results.append(result)
+		if removes_source_actor:
+			var removed := _remove_source_runtime(index, source_death_conversion)
+			if not removed.ok:
+				return removed
+			continue
 		if result.has("action") and result.action.get("projectile_spawn_request", false):
 			spawn_requests.append({"position": actor.presentation_position, "direction": actor.direction,
 				"owner_object_id": int(targets[index].object_id),
 				"projectile_type": int(result.action.projectile_type)})
-	for death_index in range(source_death_indices.size() - 1, -1, -1):
-		var removed := _remove_source_runtime(source_death_indices[death_index])
-		if not removed.ok:
-			return removed
+		index += 1
 	return {"ok": true, "results": results, "spawn_requests": spawn_requests}
 
-func _remove_source_runtime(index: int) -> Dictionary:
+func _resolve_source_death_conversion(index: int, source_position_query: Callable,
+		reward: Dictionary) -> Dictionary:
+	if not bool(reward.get("drop_roll_hit", false)):
+		return {"ok": true, "converted": false, "reason": "drop_roll_missed"}
+	if _room_spawn_types.size() != DeathChestConversion.SPAWN_TYPE_COUNT:
+		return _failure("source death chest has no retained three-type room spawn context")
+	var source_position: Variant = source_position_query.call(actors[index].position)
+	if not source_position is Vector2i:
+		return _failure("source death chest coordinate conversion failed")
+	var source_tile := CollisionAdapter.nearest_tile_8px(source_position)
+	var placement := SpawnCoordinates.to_authored_xz(room, source_tile)
+	if not placement.ok:
+		return _failure("source death chest nearest-tile projection failed: %s" % placement.error)
+	var flat_position := Vector3(placement.position_xz.x, 0.0, placement.position_xz.y)
+	var floor_value: Variant = _floor_query.call(flat_position, flat_position)
+	if floor_value == null or not is_finite(float(floor_value)):
+		return _failure("source death chest is outside authored walk space")
+	var record: Dictionary = records[index]
+	return DeathChestConversion.resolve(true, int(record.actor_id), _room_spawn_types,
+		int(record.definition.chest_script_index),
+		Vector3(placement.position_xz.x, float(floor_value), placement.position_xz.y))
+
+func _remove_source_runtime(index: int, conversion: Dictionary = {}) -> Dictionary:
 	if _room_object_slots == null or index < 0 or index >= records.size():
 		return _failure("source NPC removal has no matching room object record")
 	var object_id: int = int(targets[index].object_id)
@@ -424,13 +472,62 @@ func _remove_source_runtime(index: int) -> Dictionary:
 	actors.remove_at(index)
 	targets.remove_at(index)
 	records.remove_at(index)
+	if bool(conversion.get("converted", false)):
+		var spawned := _spawn_death_chest(conversion)
+		if not spawned.ok:
+			return spawned
+		return {"ok": true, "object_id": object_id, "runtime_slot": int(released.runtime_slot),
+			"death_chest": spawned.chest}
 	return {"ok": true, "object_id": object_id, "runtime_slot": int(released.runtime_slot)}
+
+func _spawn_death_chest(conversion: Dictionary) -> Dictionary:
+	if _room_object_slots == null:
+		return _failure("source death chest spawn has no object-slot owner")
+	var chest_actor_id := int(conversion.get("chest_actor_id", -1))
+	var resolved := _resolve_definition_and_stats(chest_actor_id,
+		"source death chest actor $%02x" % chest_actor_id)
+	if not resolved.ok:
+		return resolved
+	var allocation: Dictionary = _room_object_slots.allocate_npc()
+	if not allocation.ok:
+		return allocation
+	var chest := DeathChest.create(int(allocation.object_id), int(allocation.runtime_slot), chest_actor_id,
+		conversion.get("position", null), resolved.definition, resolved.stats, _random_state,
+		int(conversion.get("open_script_index", -1)))
+	if not chest.ok:
+		_room_object_slots.release_npc(int(allocation.object_id))
+		return chest
+	death_chests.append(chest.chest)
+	if _marker_parent != null:
+		var marker := NpcBillboard.new()
+		marker.name = "DeathChest_%02X" % int(chest.chest.object_id)
+		_marker_parent.add_child(marker)
+		var billboard_error: Error = marker.load_from_definition(chest.chest.definition,
+			_pose_direction(chest.chest.direction))
+		if billboard_error != OK:
+			marker.queue_free()
+			death_chests.pop_back()
+			_room_object_slots.release_npc(int(allocation.object_id))
+			return _failure("death chest $%02x presentation failed: %s" %
+				[int(allocation.object_id), error_string(billboard_error)])
+		chest_markers.append(marker)
+	return {"ok": true, "chest": chest.chest}
 
 func target_states() -> Array[RefCounted]:
 	var states: Array[RefCounted] = []
 	for record in records:
 		states.append(record.target)
 	return states
+
+## All source object records that can participate in checkNpcsForCollisions. Combat targets stay
+## separate so a static chest cannot be damaged through the enemy-target interface.
+func room_object_collision_targets() -> Array[Dictionary]:
+	var collision_targets: Array[Dictionary] = []
+	for target in targets:
+		collision_targets.append(target.duplicate(true))
+	for chest in death_chests:
+		collision_targets.append(chest.collision_target())
+	return collision_targets
 
 func _death_record(index: int) -> Dictionary:
 	var record: Dictionary = records[index]
@@ -495,6 +592,15 @@ func sync(project_query: Callable) -> void:
 				records[index]["pose_direction"] = pose_direction
 				records[index]["pose_row"] = actor.presentation_pose_row
 		marker.visible = actor.active
+	for chest_index in range(death_chests.size()):
+		if chest_index >= chest_markers.size():
+			continue
+		var chest: RefCounted = death_chests[chest_index]
+		var chest_marker: Sprite3D = chest_markers[chest_index]
+		var chest_projected: Variant = project_query.call(chest.position)
+		chest_marker.position = (chest_projected if chest_projected is Vector3 else chest.position) + \
+			Vector3(0.0, 0.55, 0.0)
+		chest_marker.visible = true
 
 static func _parse_direction(value: String) -> Dictionary:
 	match value:

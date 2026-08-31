@@ -128,6 +128,14 @@ both records before the replacement is created. `FfaRoomObjectSlots` now preserv
 allocation relation, and `FfaNativeNpcRoster` releases a dead source actor from both tables rather
 than retaining an inert target entry. `checkNpcsForCollisions` still scans object IDs `$07..$13` in
 order, accepts only strict X/Y separations below `$10`, and dispatches a `$80` object through
-`playerCollisionHandling`'s script-on-touch branch. The remaining resolution is that generic
-room-object collision boundary; reusing the dying actor's array index or adding a chest-only
-distance test would fabricate source behavior.
+`playerCollisionHandling`'s script-on-touch branch. `FfaRoomObjectCollision` now carries that
+source-ordered strict overlap discriminator, and `FfaPlayerScriptTouch` ports the target snap and
+player displacement before the script begins. They are intentionally not chest-only rules.
+
+The source death path now constructs a static `FfaNativeDeathChest` only after it releases the
+dying actor's independent object/runtime pair. Both the dynamic chest and the empty replacement use
+the same `spawnNPC`-shaped two-RNG initialization; the roster exposes chest records only through
+the generic room-object collision collection, never through combat targets. The issue remains open:
+the session still must apply the generic collision result to the player, start the selected chest
+runner, acknowledge its messages, and confirm its empty-chest replacement. Reusing the dying
+actor's array index or adding a chest-only distance test would still fabricate source behavior.
