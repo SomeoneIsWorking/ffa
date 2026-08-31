@@ -8,7 +8,6 @@ import os
 import platform
 import shutil
 import subprocess
-import sys
 from pathlib import Path
 
 
@@ -20,12 +19,19 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Launch the native FFA Godot game.")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--editor", action="store_true", help="open the project in Godot's editor")
-    mode.add_argument("--check", action="store_true", help="run the non-launching Godot project checks")
     mode.add_argument(
         "--provision", action="store_true", help="build the private FFA asset cache without launching"
     )
     parser.add_argument("--godot", type=Path, help="Godot executable to use")
-    args, passthrough = parser.parse_known_args(argv)
+    parser.add_argument(
+        "godot_args",
+        nargs=argparse.REMAINDER,
+        help="optional Godot arguments after an explicit -- separator",
+    )
+    args = parser.parse_args(argv)
+    passthrough = args.godot_args
+    if passthrough[:1] == ["--"]:
+        passthrough = passthrough[1:]
     project_root = Path(__file__).resolve().parent
 
     godot = find_godot(args.godot)
@@ -33,22 +39,25 @@ def main(argv: list[str] | None = None) -> int:
         print_missing_godot()
         return 2
 
-    if args.check:
-        command = [sys.executable, str(project_root / "tools" / "check_godot_project.py")]
-        return subprocess.run(command, cwd=project_root, check=False).returncode
-
     if args.provision:
         command = [str(godot), "--headless", "--path", str(project_root), "--script", PROVISION_SCRIPT]
         command.extend(passthrough)
-        return subprocess.run(command, cwd=project_root, check=False).returncode
-
-    command = [str(godot), "--path", str(project_root)]
-    if args.editor:
-        command.append("--editor")
     else:
-        command.extend(["--scene", PROJECT_SCENE])
-    command.extend(passthrough)
-    return subprocess.run(command, cwd=project_root, check=False).returncode
+        command = [str(godot), "--path", str(project_root)]
+        if args.editor:
+            command.append("--editor")
+        else:
+            command.extend(["--scene", PROJECT_SCENE])
+        command.extend(passthrough)
+    return run_child(command, project_root)
+
+
+def run_child(command: list[str], project_root: Path) -> int:
+    """Return the child status, translating a user interrupt without exposing Python internals."""
+    try:
+        return subprocess.run(command, cwd=project_root, check=False).returncode
+    except KeyboardInterrupt:
+        return 130
 
 
 def find_godot(explicit: Path | None) -> Path | None:

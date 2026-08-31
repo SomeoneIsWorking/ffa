@@ -530,6 +530,10 @@ python3 tools/check_npc_action_oracle.py
 # play, keeping the battery save and an input log (scratch/saves/)
 ./run.sh
 ./scripts/explore.sh --dx          # play and harvest every room you walk into
+# prove normal child statuses and the clean Ctrl-C/130 launcher boundary
+python3 tools/check_bootstrap.py
+# deliberate Godot passthrough uses an explicit separator; unknown launcher options fail
+./run.sh -- --fullscreen
 
 # one headless diorama frame from a save state — the fastest look at a render change
 ./build-clang/ffa --load-state scratch/saves/ffa.state --frames 1 --diorama scratch/screenshots/x.png

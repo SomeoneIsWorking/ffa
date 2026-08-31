@@ -117,15 +117,18 @@ synthesis as an unimplemented step.
 
 Evidence: `scripts/verify.py` runs clang-format, the structure ratchet, Python instrument selftests,
 a Clang/Ninja build, CTest, the application selftest, and clang-tidy. The most recent complete gate
-passed on 2026-08-30 after adding the versioned private FFA asset cache: format; the 324-file
-structure check with the Godot session lowered to its 757-line ratchet; every Python instrument
-selftest; the Godot editor load and all 50 configured Godot self-tests, including eleven asset-cache
-checks, ten shield-contact-reaction checks, 46 native-game checks, 120 native-NPC-actor checks,
-seven roster checks, 98 real-ROM session checks, and twelve production-scene startup checks; the exact
-84-byte/scalar new-game, 480-case/36,992-tick NPC-action, and eight-case player-shield-contact live
-oracles with mutations rejected; 52/52 CTest cases; 16/16 application selftests; and all 57
-configured first-party translation units under aggregate clang-tidy. The zero-argument launcher
-then reached the native Godot window, and its exact PTY shutdown left no project process behind.
+passed on 2026-08-31 after the launcher process-boundary milestone: format; the 327-file structure
+check with the Godot session held at its 757-line ratchet; every Python instrument selftest; the
+Godot editor load and all 52 configured Godot self-tests, including thirteen asset-cache checks,
+five real-scene player-status-presentation checks, 108 real-ROM session checks, and twelve
+production-scene startup checks; the exact 84-byte/scalar new-game, 480-case/36,992-tick NPC-action,
+and eight-case player-shield-contact live oracles with mutations rejected; 52/52 CTest cases;
+16/16 application selftests; and all 57 configured first-party translation units under aggregate
+clang-tidy. `tools/check_bootstrap.py` separately exercises normal and interrupted child returns
+through the shipping launcher helper. The zero-argument launcher reaches the native Godot window,
+an exact PTY Ctrl-C exits 130 without a Python traceback or residual project process, and implicit
+unknown-option passthrough cannot turn a removed or mistyped launcher mode into an accidental game
+launch; deliberate Godot arguments require the explicit `--` separator.
 
 ### S010 — Run a native simulation faithful to FFA's game feel and rules
 
