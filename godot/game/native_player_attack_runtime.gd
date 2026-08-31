@@ -59,6 +59,20 @@ func start(sword_frame: Dictionary, sword_programs: Array, attack_frames: Dictio
 		return _failure("flying sword outbound attack could not start: %s" % attack_objects.last_error)
 	return {"ok": true, "probes": attack_objects.attack_probes()}
 
+func start_spell(spell_id: int, frame_type: int, attack_frames: Dictionary, player: RefCounted) -> Dictionary:
+	last_error = ""
+	if spell_id != 5:
+		return _failure("spell ID %d has no native attack-object dispatch" % spell_id)
+	if not attack_frames.has(frame_type):
+		return _failure("Fire attack frame is not retained in the asset bundle")
+	var holding_direction: bool = player.last_input.direction_by_priority() != InputFrame.Direction.NONE
+	var stream_index := ActiveAttack.normal_stream_index(player.facing, holding_direction)
+	var player_direction: int = ActiveAttack.FACING_DIRECTION_MASKS[player.facing]
+	if not attack_objects.begin(frame_type, attack_frames, stream_index, player.position, player_direction,
+			_source_position_projector, 0x80, _tile_collision_preflight, _fire_homing_patterns, _fire_homing_targets):
+		return _failure("native Fire attack could not start: %s" % attack_objects.last_error)
+	return {"ok": true, "probes": attack_objects.attack_probes()}
+
 func tick(attack_frames: Dictionary, player: RefCounted, floor_query: Callable) -> Dictionary:
 	last_error = ""
 	if flying_sword != null and flying_sword.phase != FlyingSword.Phase.COMPLETE:

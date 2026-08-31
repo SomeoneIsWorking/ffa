@@ -375,6 +375,17 @@ func _run_real_session() -> void:
 		spell_session._last_spell_cast.will_used == 1 and
 		spell_session._player_vitals.current_hp > 1,
 		"production spell input spends decoded mana/Will and restores native HP")
+	_check(spell_session._inventory.give_magic(5).added and spell_session._inventory.equip_magic(5),
+		"production spell fixture grants and equips Fire through native inventory state")
+	var fire_cost := int(spell_session._spell_definitions[5].mana_cost)
+	var mana_before_fire: int = spell_session._player_mana.current_mana
+	spell_session._fixed_tick(0)
+	spell_session._fixed_tick(InputFrame.SPELL)
+	_check(spell_session._last_spell_cast.ok and spell_session._last_spell_cast.spell_id == 5 and
+		bool(spell_session._last_spell_cast.attack_started) and
+		spell_session._player_mana.current_mana == mana_before_fire - fire_cost and
+		spell_session._attack_runtime.is_active(),
+		"production Fire input spends its decoded mana cost and starts the native attack-object runtime")
 	spell_game.queue_free()
 	var status_game: Node = load("res://godot/game.tscn").instantiate()
 	root.add_child(status_game)
