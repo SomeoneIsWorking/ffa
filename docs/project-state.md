@@ -117,10 +117,10 @@ synthesis as an unimplemented step.
 
 Evidence: `scripts/verify.py` runs clang-format, the structure ratchet, Python instrument selftests,
 a Clang/Ninja build, CTest, the application selftest, and clang-tidy. The most recent complete gate
-passed on 2026-08-31 after the launcher process-boundary milestone: format; the 327-file structure
+passed on 2026-08-31 after the Dark player-palette milestone: format; the 327-file structure
 check with the Godot session held at its 757-line ratchet; every Python instrument selftest; the
 Godot editor load and all 52 configured Godot self-tests, including thirteen asset-cache checks,
-five real-scene player-status-presentation checks, 108 real-ROM session checks, and twelve
+seven real-scene player-status-presentation checks, 108 real-ROM session checks, and twelve
 production-scene startup checks; the exact 84-byte/scalar new-game, 480-case/36,992-tick NPC-action,
 and eight-case player-shield-contact live oracles with mutations rejected; 52/52 CTest cases;
 16/16 application selftests; and all 57 configured first-party translation units under aggregate
@@ -315,7 +315,10 @@ private schema-v2 cache, and `godot/app/player_billboard.gd` selects them from l
 state. Infliction swaps to the decoded Moogle texture and cure restores the cached normal texture
 without retaining source bytes (claim C129). The same live-status presentation boundary preserves
 Stone movement but masks its walking phase to the directional standing pose; clearing Stone restores
-the walking pose without another decode (claim C130). `godot/game/native_menu.gd` owns the adapted M/Z/X item,
+the walking pose without another decode (claim C130). It also consumes the live Dark bit, selecting
+prebuilt normal/Moogle textures whose visible source indices follow OBP1 `$bf`, then restores the
+cached normal palette when Dark clears without ROM access or another decode (issue #133).
+`godot/game/native_menu.gd` owns the adapted M/Z/X item,
 magic, and category-routed equipment selection pages; opening it pauses native simulation and the overlay only
 presents that state. Native save schema v4 persists all four player stats but excludes derived combat
 projections plus the transient RNG, Will gauge, main-state byte, NPC records, and projectile records identified by claim C116; the
@@ -431,8 +434,9 @@ the five known status lifetimes and returns the evidenced Poison/Fuji deltas;
 `player_status_runtime.gd` applies those deltas and Moogle's active zero-DP projection without
 duplicating status, RNG, vitals, or equipment state. It also blocks the normal sword-action edge
 without blocking directional movement. The presentation boundary masks Stone's walking phase to the
-standing directional pose without constraining movement. Dark palette presentation, Moogle status
-music/window reactions, and room-script status calls remain absent. Item effects outside the Cure-family,
+standing directional pose without constraining movement. Dark's separate source BGP `$3f`
+background response in the authored 3D world, Moogle status music/window reactions, and room-script
+status calls remain absent. Item effects outside the Cure-family,
 status-clearing, Crystal, timed-stat-buff, and Mute/Sleep paths, pickup, other spell/item effects,
 production death-chest spawning/opening, live-oracle death-reward and level-up differential coverage, original level-up window/music timing,
 authored trigger content and full room-script interpretation, prop interaction/vertical clearance, room streaming, and complete actor

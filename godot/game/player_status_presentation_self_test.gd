@@ -34,6 +34,19 @@ func _run() -> void:
 	_check(transformed.ok and transformed.new == PlayerStatus.MOOGLE and
 			session.player_marker.current_animation == PlayerDecoder.animation_index(0, false, true),
 		"Stone masks the walking phase after Moogle selects its transformed pose family")
+	var normal_moogle_texture: Texture2D = session.player_marker.texture
+	var darkened: Dictionary = session._player_status.inflict(PlayerStatus.DARK)
+	session._update_presentation()
+	_check(darkened.ok and darkened.new == PlayerStatus.DARK and
+			session.player_marker.current_dark and
+			session.player_marker.texture != normal_moogle_texture,
+		"production Dark status selects the source-remapped player palette")
+	var lightened: Dictionary = session._player_status.clear(PlayerStatus.DARK)
+	session._update_presentation()
+	_check(lightened.ok and lightened.removed == PlayerStatus.DARK and
+			not session.player_marker.current_dark and
+			session.player_marker.texture == normal_moogle_texture,
+		"clearing Dark restores the cached Moogle palette without decoding again")
 	var cleared: Dictionary = session._player_status.clear(PlayerStatus.STONE)
 	session._update_presentation()
 	_check(cleared.ok and cleared.removed == PlayerStatus.STONE and

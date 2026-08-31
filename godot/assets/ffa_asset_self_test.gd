@@ -78,6 +78,20 @@ func _test_decoder_with_synthetic_bytes() -> void:
 	_check(billboard.texture != null, "player billboard creates a nearest-filtered texture")
 	var normal_texture: Texture2D = billboard.texture
 	var player := TestPlayer.new()
+	billboard.present(Vector3.ZERO, player, PlayerStatus.DARK)
+	var dark_image: Image = billboard.texture.get_image()
+	var dark_index_three := dark_image.get_pixel(0, 0)
+	var dark_index_two := dark_image.get_pixel(1, 0)
+	var dark_index_one := dark_image.get_pixel(2, 0)
+	var dark_index_zero := dark_image.get_pixel(3, 0)
+	_check(billboard.current_dark and billboard.texture != normal_texture and
+			dark_index_one == dark_index_two and
+			dark_index_three.get_luminance() > dark_index_two.get_luminance() and
+			is_zero_approx(dark_index_zero.a),
+		"player billboard applies Dark's source OBP1 remap to all visible colour indices")
+	billboard.present(Vector3.ZERO, player, 0)
+	_check(not billboard.current_dark and billboard.texture == normal_texture,
+		"clearing Dark restores the cached normal player texture")
 	billboard.present(Vector3.ZERO, player, PlayerStatus.MOOGLE)
 	_check(billboard.texture != normal_texture and billboard.current_animation == moogle_animation,
 		"player billboard selects Moogle's exact standing-south animation")
