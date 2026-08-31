@@ -333,6 +333,8 @@ static func _actor_name(actor_id: int) -> String:
 			return "NPC_JELLYFISH"
 		0x15:
 			return "NPC_SWAMPMAN"
+		0x39:
+			return "NPC_GARGOYLE"
 	return "NPC_%02X" % actor_id
 
 static func _swap_nibbles(value: int) -> int:

@@ -8,6 +8,8 @@ const MeleeMotion = preload("res://godot/game/npc_melee_motion.gd")
 var _failures: Array[String] = []
 
 func _init() -> void:
+	_check(Decoder._actor_name(0x39) == "NPC_GARGOYLE",
+		"decoder names the source Gargoyle actor used by shield-bearing rooms")
 	_test_synthetic_rabite_definition()
 	_test_noncontiguous_tile_order_span()
 	_test_bounds_and_target_rejection()
@@ -203,6 +205,7 @@ func _test_real_rom_if_supplied() -> void:
 			"real empty chest retains its noncontiguous source-tile presentation span")
 	var jellyfish := Decoder.decode_actor_definition(loaded.bytes, 0x14)
 	var swampman := Decoder.decode_actor_definition(loaded.bytes, 0x15)
+	var gargoyle := Decoder.decode_actor_definition(loaded.bytes, 0x39)
 	_check(jellyfish.ok and jellyfish.actor_name == "NPC_JELLYFISH" and
 		jellyfish.collision_byte == 0x93 and jellyfish.stat_table_index == 0x14 and
 		jellyfish.unknown_bytes == PackedByteArray([0, 1, 1, 0, 0, 0]) and
@@ -213,12 +216,22 @@ func _test_real_rom_if_supplied() -> void:
 		swampman.unknown_bytes == PackedByteArray([1, 1, 0, 0, 0, 0]) and
 		swampman.behavior_bytes == PackedByteArray([0x16, 0x16, 0x16, 0x16]),
 		"real Swampman preserves its name, collision, pose, and high-family selectors")
+	_check(gargoyle.ok and gargoyle.actor_name == "NPC_GARGOYLE" and
+		gargoyle.source.rom_offset == 0xE4B2 and gargoyle.stat_table_index == 0x36 and
+		gargoyle.collision_byte == 0x91 and gargoyle.behavior_bytes == PackedByteArray([0x00, 0x00, 0x07, 0x08]),
+		"real Gargoyle preserves its source identity and shield-bearing enemy definition")
 	if jellyfish.ok and swampman.ok:
 		var jellyfish_stats := Decoder.decode_stats(loaded.bytes, int(jellyfish.stat_table_index))
 		var swampman_stats := Decoder.decode_stats(loaded.bytes, int(swampman.stat_table_index))
 		_check(jellyfish_stats.ok and jellyfish_stats.speed == 9 and
 			swampman_stats.ok and swampman_stats.speed == 10,
 			"representative high-family movement speeds come from their real stat rows")
+	if gargoyle.ok:
+		var gargoyle_stats := Decoder.decode_stats(loaded.bytes, int(gargoyle.stat_table_index))
+		_check(gargoyle_stats.ok and gargoyle_stats.source.rom_offset == 0xDCF2 and
+			gargoyle_stats.touch_damage_elements == 0xD0 and
+			(gargoyle_stats.touch_damage_elements & 0x40) != 0,
+			"Gargoyle's real stat row retains the FFA directional-shield bit")
 	var behavior_table := Decoder.decode_behavior_table(loaded.bytes)
 	_check(behavior_table.ok and behavior_table.rows.size() == 30 and
 		behavior_table.rows[0x02] == PackedByteArray([
