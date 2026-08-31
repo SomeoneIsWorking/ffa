@@ -147,3 +147,9 @@ coordinate conversion: raw DE spawn tiles become `(E + 1, D + 2) * 8` source pix
 direct tile projection misplaced every source-spawned actor and made a death chest drift northwest;
 the shared coordinate owner now rejects raw tiles that source `createObject` cannot keep inside the
 20×16 runtime room.
+
+`FfaMessageDecoder` now decodes the source `sMSG` byte stream used by the chest runner: both
+bank00:`$3f1d` dual-character ranges, direct glyphs, icon tokens, dynamic names, and the exact
+open/close/wait/newline/clear controls. Unsupported source bytes fail rather than appearing as
+invented text. Presentation and input acknowledgement remain separate: this decoder is the data
+owner that the pending native dialog controller must consume.

@@ -110,6 +110,7 @@ def main() -> int:
         "res://godot/game/npc_death_rewards_self_test.gd",
         "res://godot/game/death_chest_conversion_self_test.gd",
         "res://godot/game/native_npc_chest_script_runner_self_test.gd",
+        "res://godot/game/ffa_message_decoder_self_test.gd",
         "res://godot/game/ffa_player_combat_inputs_self_test.gd",
         "res://godot/game/player_vitals_self_test.gd",
         "res://godot/game/player_mana_self_test.gd",
