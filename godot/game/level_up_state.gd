@@ -16,9 +16,11 @@ const MAX_LEVEL: int = 99
 const MAX_STAT: int = 99
 const MAX_HP: int = 999
 const MAX_MANA: int = 99
+const FANFARE_DELAY_TICKS: int = 0x96
 
 enum Phase {
 	IDLE,
+	FANFARE,
 	SELECT_GROWTH,
 	CONFIRM,
 }
@@ -27,6 +29,7 @@ var active: bool = false
 var phase: int = Phase.IDLE
 var cursor: int = 0
 var confirm_yes: bool = true
+var fanfare_remaining_ticks: int = 0
 var validation_error: String = ""
 
 var _progression: RefCounted
@@ -66,12 +69,21 @@ func handle_input(held_buttons: int, main_game_state: int, stats: Dictionary,
 		if not _progression.set_level(_progression.level + 1):
 			return _failure(_progression.validation_error)
 		active = true
-		phase = Phase.SELECT_GROWTH
+		phase = Phase.FANFARE
+		fanfare_remaining_ticks = FANFARE_DELAY_TICKS
 		cursor = 0
 		confirm_yes = true
 		_input_tracker.reset(held_buttons)
 		return {"ok": true, "blocks_gameplay": true, "changed": true, "started": true,
 			"level": _progression.level, "stats_changed": bool(buff_clear.cleared)}
+
+	if phase == Phase.FANFARE:
+		fanfare_remaining_ticks -= 1
+		if fanfare_remaining_ticks > 0:
+			return _blocked(false)
+		phase = Phase.SELECT_GROWTH
+		_input_tracker.reset(held_buttons)
+		return _blocked(true)
 
 	var frame: RefCounted = _input_tracker.sample(held_buttons)
 	if phase == Phase.SELECT_GROWTH:
@@ -124,6 +136,7 @@ func reset() -> void:
 	phase = Phase.IDLE
 	cursor = 0
 	confirm_yes = true
+	fanfare_remaining_ticks = 0
 	_input_tracker.reset()
 
 func _initialize(progression: RefCounted, decoded_tables: Dictionary) -> String:

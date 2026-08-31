@@ -32,10 +32,17 @@ func _init() -> void:
 		stat_buff, Callable(self, "_refresh_fixture"))
 	_check(started.started and started.level == 2 and started.stats_changed and state.active and
 		stats.power == 2 and not stat_buff.active and _refresh_calls == 1 and
-		state.phase == LevelUp.Phase.SELECT_GROWTH,
-		"crossing the threshold clears the source buff before incrementing and opening the modal")
+		state.phase == LevelUp.Phase.FANFARE and state.fanfare_remaining_ticks == 0x96,
+		"crossing the threshold clears the source buff before incrementing and starting its fanfare")
+	for _tick in LevelUp.FANFARE_DELAY_TICKS - 1:
+		state.handle_input(InputFrame.A, 0, stats, vitals, mana)
+	_check(state.phase == LevelUp.Phase.FANFARE and state.fanfare_remaining_ticks == 1,
+		"level-up input remains blocked through the source fanfare's penultimate frame")
+	state.handle_input(InputFrame.A, 0, stats, vitals, mana)
+	_check(state.phase == LevelUp.Phase.SELECT_GROWTH and state.fanfare_remaining_ticks == 0,
+		"the 150th source fanfare frame opens the growth selection")
 	_check(state.handle_input(InputFrame.A, 0, stats, vitals, mana).changed == false,
-		"the input held when the modal opens is consumed")
+		"the input held when the growth selection opens is consumed")
 	state.handle_input(0, 0, stats, vitals, mana)
 	var previewed: Dictionary = state.handle_input(InputFrame.A, 0, stats, vitals, mana)
 	var preview: Dictionary = state.preview(stats)
@@ -57,6 +64,8 @@ func _init() -> void:
 		progression.level == 2, "nonzero main game state defers an otherwise-ready level-up")
 	_check(state.handle_input(0, 0, completed.stats, vitals, mana).started and
 		progression.level == 3, "returning to normal state starts the next earned level")
+	for _tick in LevelUp.FANFARE_DELAY_TICKS:
+		state.handle_input(0, 0, completed.stats, vitals, mana)
 	state.handle_input(0, 0, completed.stats, vitals, mana)
 	state.handle_input(InputFrame.A, 0, completed.stats, vitals, mana)
 	state.handle_input(0, 0, completed.stats, vitals, mana)
@@ -75,6 +84,8 @@ func _init() -> void:
 	var capped_vitals: RefCounted = Vitals.new(1, 999)
 	var capped_mana: RefCounted = Mana.new(1, 99)
 	capped_state.handle_input(0, 0, capped_stats, capped_vitals, capped_mana)
+	for _tick in LevelUp.FANFARE_DELAY_TICKS:
+		capped_state.handle_input(0, 0, capped_stats, capped_vitals, capped_mana)
 	capped_state.handle_input(InputFrame.A, 0, capped_stats, capped_vitals, capped_mana)
 	capped_state.handle_input(0, 0, capped_stats, capped_vitals, capped_mana)
 	var capped: Dictionary = capped_state.handle_input(InputFrame.A, 0, capped_stats,

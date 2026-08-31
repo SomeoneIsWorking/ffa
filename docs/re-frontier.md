@@ -589,7 +589,7 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 - deps: disasm-gate, godot-new-game-state
 - evidence: Claim C117: byte-identical control flow and supplied-ROM tables ground 101 thresholds, four growth rows, level/stat caps, confirmation, HP/MP formulas, and full recovery; decoder mutations and a production session XP-16/Power path are rejected/verified.
 - where: godot/assets/ffa_progression_decoder.gd, godot/game/level_up_state.gd, godot/app/native_level_up_overlay.gd, godot/app/native_game_session.gd
-- gap: No live guest-vs-native level-up differential yet. The adapted Godot overlay does not reproduce FFA's text/window/music timing.
+- gap: No live guest-vs-native level-up differential yet. The native state now preserves bank02:`$49f7-$4a76`'s `$96`-frame fanfare delay before growth selection, but the adapted overlay does not yet reproduce FFA's window composition or music playback.
 - notes: The modal increments level before choice exactly as bank02 increaseLevel does; excess XP can start the next modal only after the current choice completes.
 
 ### godot-npc-death-rewards — Godot FFA NPC death reward transaction

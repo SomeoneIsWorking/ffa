@@ -17,8 +17,16 @@ func _draw() -> void:
 	draw_rect(panel, Color(0.025, 0.04, 0.08, 0.97), true)
 	draw_rect(panel, Color(0.76, 0.72, 0.36, 0.98), false, 2.0)
 	var font := ThemeDB.fallback_font
-	draw_string(font, Vector2(62.0, 72.0), "LEVEL %d  ·  SELECT GROWTH" % _level_up.current_level(),
+	var fanfare: bool = _level_up.phase == _level_up.Phase.FANFARE
+	draw_string(font, Vector2(62.0, 72.0), "LEVEL %d  ·  %s" % [_level_up.current_level(),
+		"LEVEL UP!" if fanfare else "SELECT GROWTH"],
 		HORIZONTAL_ALIGNMENT_LEFT, -1.0, 19, Color(1.0, 0.95, 0.72))
+	if fanfare:
+		draw_string(font, Vector2(62.0, 124.0), "HP/MP recovered!", HORIZONTAL_ALIGNMENT_LEFT,
+			-1.0, 18, Color(0.94, 0.96, 0.82))
+		draw_string(font, Vector2(62.0, 292.0), "Level-up fanfare", HORIZONTAL_ALIGNMENT_LEFT,
+			-1.0, 12, Color(0.7, 0.78, 0.88))
+		return
 	for index in _level_up.CHOICE_NAMES.size():
 		var y := 110.0 + float(index) * 32.0
 		var selected: bool = index == _level_up.cursor
