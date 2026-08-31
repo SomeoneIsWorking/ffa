@@ -187,8 +187,9 @@ func begin_equipped_fire_spell() -> Dictionary:
 		return _failure("not enough mana")
 	if not _mana.spend(cost):
 		return _failure("mana changed before Fire cast")
+	var will_used: int = _will.consume()
 	return {"ok": true, "spell_id": spell_id, "mana_cost": cost,
-		"mana_remaining": _mana.current_mana, "attack_spell": true}
+		"mana_remaining": _mana.current_mana, "will_used": will_used, "attack_spell": true}
 
 static func _failure(message: String) -> Dictionary:
 	return {"ok": false, "error": message}

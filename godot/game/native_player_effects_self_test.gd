@@ -91,10 +91,11 @@ func _init() -> void:
 		"controller spends Sleep mana, applies the Will-scaled NPC status, and drains Will")
 	_check(inventory.give_magic(5).added and inventory.equip_magic(5),
 		"fixture equips the decoded Fire spell")
+	will.fill()
 	spell = effects.begin_equipped_fire_spell()
 	_check(spell.ok and spell.attack_spell and spell.mana_cost == 3 and spell.mana_remaining == 1 and
-		mana.current_mana == 1 and will.charge == 0,
-		"Fire dispatch spends only its decoded mana cost and leaves attack execution to its owner")
+		spell.will_used == Will.MAX_CHARGE and mana.current_mana == 1 and will.charge == 0,
+		"Fire dispatch spends decoded mana and atomically retains then clears its Will charge")
 	var empty_inventory: RefCounted = Inventory.create(items, spells, equipment).inventory
 	var empty_effects: RefCounted = Effects.new(empty_inventory, items, spells, vitals, mana,
 		status, random, will)
