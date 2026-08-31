@@ -359,8 +359,13 @@ immutable definition or stat row.
 Each cached NPC spawn column also preserves its source min/max count, fixed location prefix, and
 `$80,$80` random-placement sentinel, without substituting the representative actor roster.
 `FfaNativeRoomNpcContext` evaluates those cached candidates through the shared durable flag owner,
-so a nonmatching room consumes no random values and exposes no room types; actor construction and
-per-room lifetime remain absent.
+so a nonmatching room consumes no random values and exposes no room types. The selected columns now
+execute in `FfaNativeRoomSpawnTransaction` with source count/location/RNG ordering, and
+`FfaNativeRoomNpcRoster` binds resulting actors to exactly one room through the shared
+`FfaNativeNpcRuntimeFactory`: empty-room runtime slots `0..7` map to object IDs `$07..$0e`, initial
+direction is south, and each actor consumes the two source `spawnNPC` rolls. The production session
+does not yet create this roster because random locations still require the source collision verdict;
+authored-floor occupancy is deliberately not being passed off as that verdict.
 `godot/game/native_script_events.gd` ports the bounded FFA IfFlags/set/clear and indexed
 money/item/magic/equipment effects, including automatic cannot-carry and insufficient-money flags;
 `godot/game/native_save_store.gd` provides a versioned checked native envelope, and the session

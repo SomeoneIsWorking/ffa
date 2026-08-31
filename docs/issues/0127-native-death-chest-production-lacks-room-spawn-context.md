@@ -61,8 +61,13 @@ an unmatched room consumes no RNG and exposes no types. It still does not constr
 location rolls and room-bound actor lifetime are the remaining production boundary.
 
 The map-$00 decoder now also retains the ordered `sSPAWN_NPC` columns following each matched setup
-prefix. The room context still does not execute them, because exact count rolls and random-tile
-placement must remain one actor-construction transaction rather than a partially consumed RNG path.
+prefix. `FfaNativeRoomSpawnTransaction` executes those columns in source order and immediately calls
+the room actor factory after each accepted tile, so count/location and the two `spawnNPC` rolls stay
+one shared-RNG sequence. `FfaNativeNpcRuntimeFactory` supplies the original empty-room allocation:
+slots `0..7` pair with object IDs `$07..$0e` after `initObjects` reserves `$00..$06`, and start south.
+`FfaNativeRoomNpcRoster` owns the resulting room-local collection and clears it as one lifetime.
+The issue remains open because the production session has no source collision verdict for random
+placements; it must not substitute the authored floor query or the representative roster.
 
 The native new-game projection now receives all sixteen cleared script-flag bytes from the same
 title reset sequence that precedes the opening script; the live oracle poisons and verifies that

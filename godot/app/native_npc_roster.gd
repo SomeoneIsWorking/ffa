@@ -2,9 +2,8 @@ class_name FfaNativeNpcRoster
 extends RefCounted
 
 const NpcBillboard = preload("res://godot/app/npc_billboard.gd")
-const NpcSpawnState = preload("res://godot/game/npc_spawn_state.gd")
 const TargetState = preload("res://godot/game/target_state.gd")
-const NativeNpcActor = preload("res://godot/game/native_npc_actor.gd")
+const RuntimeFactory = preload("res://godot/game/native_npc_runtime_factory.gd")
 const NpcDeathRewards = preload("res://godot/game/npc_death_rewards.gd")
 const NpcActionDispatcher = preload("res://godot/game/npc_action_dispatcher.gd")
 const VoxelScale = preload("res://godot/game/voxel_scale.gd")
@@ -211,54 +210,11 @@ func reset_transient_state(random_state: RefCounted) -> Dictionary:
 static func _create_runtime_slot(slot: int, entry: Dictionary, actor_id: int,
 		definition: Dictionary, stats: Dictionary, random_state: RefCounted, floor_query: Callable,
 		behavior_table: Dictionary) -> Dictionary:
-	var position: Vector3 = entry.position
-	var floor_error := validate_authored_floor(position, floor_query)
-	if not floor_error.is_empty():
-		return _failure("native actor $%02x %s" % [int(entry.object_id), floor_error])
-	var spawn := NpcSpawnState.create(actor_id, definition.record_bytes, stats.record_bytes,
-		random_state)
-	if not spawn.ok:
-		return _failure("native actor $%02x spawn failed: %s" % [int(entry.object_id), spawn.error])
-	var spawned: RefCounted = spawn.state
-	var target := TargetState.from_native_values(slot, int(entry.object_id), spawned.current_hp,
-		spawned.behavior_delay, spawned.movement_speed, 0,
-		int(stats.source.cpu_address), int(definition.source.cpu_address), stats.record_bytes)
-	if not target.ok:
-		return _failure("native actor $%02x target state failed: %s" %
-			[int(entry.object_id), target.error])
-	var actor_result := NativeNpcActor.create(target.state, position, int(entry.direction),
-		floor_query, random_state, int(stats.projectile_type), definition.behavior_bytes, behavior_table,
-		int(spawned.collision_flags), definition.unknown_bytes)
-	if not actor_result.ok:
-		return _failure("native actor $%02x failed: %s" % [int(entry.object_id), actor_result.error])
-	return {"ok": true, "spawn": spawned, "target": target.state, "actor": actor_result.actor,
-		"target_record": {
-			"object_id": int(entry.object_id),
-			"collision_flags": spawned.collision_flags,
-			"position": position,
-			"direction": actor_result.actor.direction,
-			"current_hp": target.state.current_hp,
-			"pending_damage": target.state.pending_damage,
-			"physical_defense": int(stats.physical_defense),
-			"weakness_mask": int(stats.weakness_mask),
-			"immunity_mask": int(stats.immunity_mask),
-			"touch_damage_elements": int(stats.touch_damage_elements),
-			"touch_damage": int(stats.touch_damage),
-			"touch_status_effect": int(stats.touch_status_effect),
-			"has_shield": target.state.has_shield,
-			"projectile_type": int(stats.projectile_type),
-			"active": true,
-		}}
+	return RuntimeFactory.create_runtime(slot, int(entry.object_id), actor_id, entry.position,
+		int(entry.direction), definition, stats, random_state, floor_query, behavior_table)
 
 static func validate_authored_floor(position: Vector3, floor_query: Callable) -> String:
-	if not floor_query.is_valid():
-		return "has no authored floor query"
-	var floor_value: Variant = floor_query.call(position, position)
-	if floor_value == null:
-		return "is outside authored walk space"
-	if not is_equal_approx(position.y, float(floor_value)):
-		return "height %.4f disagrees with authored floor %.4f" % [position.y, float(floor_value)]
-	return ""
+	return RuntimeFactory.validate_authored_floor(position, floor_query)
 
 func tick(source_position_query: Callable, player_source: Vector2i, player_hp: int,
 		status_effects: RefCounted = null) -> Dictionary:
