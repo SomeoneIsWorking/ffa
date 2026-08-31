@@ -10,6 +10,7 @@ const AttackFrameDecoder = preload("res://godot/assets/ffa_attack_frame_decoder.
 
 const SLOT_COUNT := 7
 const CONTROL_FUNCTION_MASK := 0x07
+const CONTROL_ENTER_SPECIAL_STATE := 0x01
 const CONTROL_SPAWNS_FOLLOW_UP_FRAME := AttackFrameDecoder.CONTROL_SPAWNS_FOLLOW_UP_FRAME
 const FOLLOW_UP_FRAME_DELTA := AttackFrameDecoder.FOLLOW_UP_FRAME_DELTA
 
@@ -78,6 +79,7 @@ func _activate_frame(frame_type: int, frames: Dictionary, stream_index: int) -> 
 		"step": 0,
 		"speed_ticks": speed_ticks,
 		"speed_timer": speed_ticks,
+		"function_state": 1,
 		"record": records[0],
 	}
 	slots[object_id] = slot
@@ -99,7 +101,12 @@ func _advance_slot(slot_id: int, frames: Dictionary) -> bool:
 func _apply_record(slot_id: int, frames: Dictionary) -> bool:
 	var record: Dictionary = slots[slot_id].record
 	var control := int(record.control)
-	if (control & CONTROL_FUNCTION_MASK) != 0:
+	var function_control := control & CONTROL_FUNCTION_MASK
+	if function_control == CONTROL_ENTER_SPECIAL_STATE:
+		var slot := slots[slot_id]
+		slot.function_state = 3
+		slots[slot_id] = slot
+	elif function_control != 0 and int(slots[slot_id].function_state) != 3:
 		return _fail("attack slot %d reached unported control state $%02x" % [slot_id, control])
 	if (control & CONTROL_SPAWNS_FOLLOW_UP_FRAME) != 0:
 		var follow_up_type := int(slots[slot_id].frame_type) + FOLLOW_UP_FRAME_DELTA

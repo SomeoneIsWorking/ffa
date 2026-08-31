@@ -24,8 +24,15 @@ func _init() -> void:
 	_check(active.size() == 2 and active.any(func(slot: Dictionary) -> bool: return slot.slot_id == 5) and
 		active.any(func(slot: Dictionary) -> bool: return slot.slot_id == 6),
 		"control bit 3 starts the +$10 frame in its own source-selected slot")
+	var special := {"ok": true, "object_id": 6, "speed_ticks": 1,
+		"programs": [_program([{"control": 0x51, "sprite_selector": 0x11},
+			{"control": 0x52, "sprite_selector": 0x12}])]}
+	var special_objects: RefCounted = AttackObjects.new()
+	_check(special_objects.begin(0x0c, {0x0c: special}, 0) and special_objects.slots[6].function_state == 3 and
+		special_objects.tick({0x0c: special}),
+		"control $01 enters source state 3, which continues four-byte program stepping")
 	var unsupported := {"ok": true, "object_id": 6, "speed_ticks": 1,
-		"programs": [_program([{"control": 0x51, "sprite_selector": 0x11}])]}
+		"programs": [_program([{"control": 0x53, "sprite_selector": 0x11}])]}
 	var unsupported_objects: RefCounted = AttackObjects.new()
 	_check(not unsupported_objects.begin(0x0c, {0x0c: unsupported}, 0) and
 		unsupported_objects.last_error.contains("unported control state"),
