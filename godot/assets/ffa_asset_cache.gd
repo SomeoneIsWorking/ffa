@@ -15,7 +15,7 @@ const RandomState = preload("res://godot/game/ffa_random.gd")
 
 const DEFAULT_CACHE_PATH := "user://ffa-install/assets-v1.bin"
 const CACHE_FORMAT := "ffa-native-assets"
-const CACHE_VERSION := 4
+const CACHE_VERSION := 5
 const CACHE_MAX_BYTES := 8 * 1024 * 1024
 const CACHE_MAGIC_HEX := "4646414341434845"
 const DIGEST_HEX_BYTES := 64
@@ -74,7 +74,8 @@ static func _provision_validated(rom: PackedByteArray, actor_ids: Array[int],
 		"format": CACHE_FORMAT,
 		"version": CACHE_VERSION,
 		"source_sha1": RomSource.BASE_ROM_SHA1,
-		"actor_ids": actor_ids,
+		"authored_actor_ids": actor_ids,
+		"npc_definition_ids": built.npc_definition_ids,
 		"payload_sha256": payload_digest,
 		"payload_bytes": payload_bytes,
 	}
@@ -120,9 +121,15 @@ static func _load_cache(cache_path: String, actor_ids: Array[int]) -> Dictionary
 		return _failure("private asset cache format or version is unsupported")
 	if String(envelope.get("source_sha1", "")) != RomSource.BASE_ROM_SHA1:
 		return _failure("private asset cache was built from a different ROM identity")
-	var cached_ids: Variant = envelope.get("actor_ids", [])
-	if not cached_ids is Array or Array(cached_ids) != actor_ids:
+	var cached_authored_ids: Variant = envelope.get("authored_actor_ids", [])
+	if not cached_authored_ids is Array or Array(cached_authored_ids) != actor_ids:
 		return _failure("private asset cache actor set does not match the authored roster")
+	var definition_ids: Variant = envelope.get("npc_definition_ids", [])
+	if not definition_ids is Array:
+		return _failure("private asset cache source NPC definition set is missing")
+	var normalized_definitions := _normalize_actor_ids(definition_ids)
+	if not normalized_definitions.ok or normalized_definitions.ids != definition_ids:
+		return _failure("private asset cache source NPC definition set is invalid")
 	var payload_bytes: Variant = envelope.get("payload_bytes", PackedByteArray())
 	if not payload_bytes is PackedByteArray or payload_bytes.is_empty():
 		return _failure("private asset cache payload is missing")
@@ -133,13 +140,14 @@ static func _load_cache(cache_path: String, actor_ids: Array[int]) -> Dictionary
 	if not payload_variant is Dictionary:
 		return _failure("private asset cache payload is malformed")
 	var payload: Dictionary = payload_variant
-	var payload_error := _validate_bundle(payload, actor_ids)
+	var payload_error := _validate_bundle(payload, normalized_definitions.ids)
 	if not payload_error.is_empty():
 		return _failure("private asset cache payload is invalid: %s" % payload_error)
 	return {"ok": true, "bundle": payload, "path": cache_path,
-		"source_sha1": RomSource.BASE_ROM_SHA1, "actor_ids": actor_ids}
+		"source_sha1": RomSource.BASE_ROM_SHA1, "actor_ids": normalized_definitions.ids,
+		"authored_actor_ids": actor_ids}
 
-static func _build_bundle(rom: PackedByteArray, actor_ids: Array[int]) -> Dictionary:
+static func _build_bundle(rom: PackedByteArray, authored_actor_ids: Array[int]) -> Dictionary:
 	var player_poses := PlayerDecoder.decode_pose_set(rom)
 	if not player_poses.ok:
 		return _decode_failure("player pose set", player_poses)
@@ -152,9 +160,18 @@ static func _build_bundle(rom: PackedByteArray, actor_ids: Array[int]) -> Dictio
 		if not stream.ok:
 			return _decode_failure("sword attack stream", stream)
 		sword_streams.append(stream.records)
+	var npc_spawn_table := NpcSpawnDecoder.decode(rom)
+	if not npc_spawn_table.ok:
+		return _decode_failure("NPC spawn table", npc_spawn_table)
+	var map00_room_scripts := Map00RoomScriptDecoder.decode(rom)
+	if not map00_room_scripts.ok:
+		return _decode_failure("map $00 room scripts", map00_room_scripts)
+	var definition_ids := _definition_ids(authored_actor_ids, npc_spawn_table, map00_room_scripts)
+	if not definition_ids.ok:
+		return definition_ids
 	var definitions: Dictionary = {}
 	var stats_by_index: Dictionary = {}
-	for actor_id in actor_ids:
+	for actor_id in definition_ids.ids:
 		var definition := NpcDecoder.decode_actor_definition(rom, actor_id)
 		if not definition.ok:
 			return _decode_failure("NPC $%02x definition" % actor_id, definition)
@@ -169,12 +186,6 @@ static func _build_bundle(rom: PackedByteArray, actor_ids: Array[int]) -> Dictio
 	var behavior_table := NpcDecoder.decode_behavior_table(rom)
 	if not behavior_table.ok:
 		return _decode_failure("NPC behavior table", behavior_table)
-	var npc_spawn_table := NpcSpawnDecoder.decode(rom)
-	if not npc_spawn_table.ok:
-		return _decode_failure("NPC spawn table", npc_spawn_table)
-	var map00_room_scripts := Map00RoomScriptDecoder.decode(rom)
-	if not map00_room_scripts.ok:
-		return _decode_failure("map $00 room scripts", map00_room_scripts)
 	var rabite: Dictionary = definitions[NpcDecoder.TARGET_ACTOR_ID]
 	var rabite_stats: Dictionary = stats_by_index[int(rabite.stat_table_index)]
 	var projectile := ProjectileDecoder.decode_definition(rom, int(rabite_stats.projectile_type))
@@ -193,6 +204,7 @@ static func _build_bundle(rom: PackedByteArray, actor_ids: Array[int]) -> Dictio
 		"sword_attack_frame": sword_frame,
 		"sword_streams": sword_streams,
 		"npc_definitions": definitions,
+		"npc_definition_ids": definition_ids.ids,
 		"npc_stats_by_index": stats_by_index,
 		"npc_behavior_table": behavior_table.rows,
 		"npc_spawn_table": npc_spawn_table,
@@ -204,12 +216,12 @@ static func _build_bundle(rom: PackedByteArray, actor_ids: Array[int]) -> Dictio
 		"progression_tables": progression,
 		"random_table": random_table,
 	}
-	var bundle_error := _validate_bundle(bundle, actor_ids)
+	var bundle_error := _validate_bundle(bundle, definition_ids.ids)
 	if not bundle_error.is_empty():
 		return _failure("decoded asset bundle is invalid: %s" % bundle_error)
-	return {"ok": true, "bundle": bundle}
+	return {"ok": true, "bundle": bundle, "npc_definition_ids": definition_ids.ids}
 
-static func _validate_bundle(bundle: Dictionary, actor_ids: Array[int]) -> String:
+static func _validate_bundle(bundle: Dictionary, definition_ids: Array[int]) -> String:
 	var player_poses: Variant = bundle.get("player_poses", {})
 	if not player_poses is Dictionary:
 		return "player pose set is missing"
@@ -223,12 +235,15 @@ static func _validate_bundle(bundle: Dictionary, actor_ids: Array[int]) -> Strin
 	if not streams is Array or streams.size() != AttackFrameDecoder.DIRECTIONAL_STREAM_COUNT:
 		return "sword stream count is not %d" % AttackFrameDecoder.DIRECTIONAL_STREAM_COUNT
 	var definitions: Variant = bundle.get("npc_definitions", {})
-	if not definitions is Dictionary or definitions.size() != actor_ids.size():
-		return "NPC definition set does not match the authored actor set"
+	if not definitions is Dictionary or definitions.size() != definition_ids.size():
+		return "NPC definition set does not match source-required actor set"
+	var bundle_definition_ids: Variant = bundle.get("npc_definition_ids", [])
+	if not bundle_definition_ids is Array or Array(bundle_definition_ids) != definition_ids:
+		return "NPC definition identity list does not match the source-required set"
 	var stats: Variant = bundle.get("npc_stats_by_index", {})
 	if not stats is Dictionary or stats.is_empty():
 		return "NPC stat rows are missing"
-	for actor_id in actor_ids:
+	for actor_id in definition_ids:
 		if not definitions.has(actor_id) or not definitions[actor_id].get("ok", false):
 			return "NPC definition $%02x is missing" % actor_id
 		var stat_index := int(definitions[actor_id].get("stat_table_index", -1))
@@ -278,6 +293,30 @@ static func _normalize_actor_ids(actor_ids: Array) -> Dictionary:
 		ids.append(int(actor_id))
 	ids.sort()
 	return {"ok": true, "ids": ids}
+
+static func _definition_ids(authored_actor_ids: Array[int], npc_spawn_table: Dictionary,
+		map00_room_scripts: Dictionary) -> Dictionary:
+	var spawn_error := NpcSpawnDecoder.validate(npc_spawn_table)
+	if not spawn_error.is_empty():
+		return _failure("source NPC spawn table is invalid: %s" % spawn_error)
+	var script_error := Map00RoomScriptDecoder.validate(map00_room_scripts)
+	if not script_error.is_empty():
+		return _failure("map $00 room scripts are invalid: %s" % script_error)
+	var required: Dictionary = {}
+	for actor_id in authored_actor_ids:
+		required[actor_id] = true
+	for room in map00_room_scripts.rooms:
+		for candidate in room.npc_type_candidates:
+			var table_index := int(candidate.table_index)
+			for column_index in candidate.spawn_columns:
+				var choices: PackedByteArray = npc_spawn_table.rows[table_index][int(column_index)].choices
+				for actor_id in choices:
+					required[int(actor_id)] = true
+	var ids: Array[int] = []
+	for actor_id in required:
+		ids.append(int(actor_id))
+	ids.sort()
+	return _normalize_actor_ids(ids)
 
 static func _sha256(bytes: PackedByteArray) -> String:
 	var context := HashingContext.new()

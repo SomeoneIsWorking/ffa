@@ -353,6 +353,9 @@ room-local provider for those three spawn types and an interactive chest runtime
 bundle now preserves all 256 map-$00 room-entry script references plus guarded `sSET_NPC_TYPES`
 prefixes, including rooms 07,05 (`script_0040`, table 0) and 09,06 (`script_0043`, table 1); these
 are candidates rather than asserted active selections until a room activation owns FFA script flags.
+It also caches every source NPC definition reachable through those candidates' `sSPAWN_NPC` columns,
+separately from the representative authored roster, so a future room actor owner has no missing
+immutable definition or stat row.
 Each cached NPC spawn column also preserves its source min/max count, fixed location prefix, and
 `$80,$80` random-placement sentinel, without substituting the representative actor roster.
 `FfaNativeRoomNpcContext` evaluates those cached candidates through the shared durable flag owner,

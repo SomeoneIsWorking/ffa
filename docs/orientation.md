@@ -76,8 +76,9 @@ uses the same transaction and can return without replacing the current selection
 enters the gameplay session. `godot/assets/ffa_private_file_store.gd` is the one transactional-byte
 replacement owner for accepted ZIP content, selection metadata, and the generated asset cache.
 `godot/assets/ffa_asset_cache.gd` runs the production decoders into a versioned bundle keyed by the
-exact base-ROM SHA-1 and sorted authored actor IDs; it checks the serialized payload, rejects stale
-or corrupt envelopes, and rebuilds them from the validated ROM. `./run.sh --provision` composes the
+exact base-ROM SHA-1, sorted authored actor IDs, and the bounded map-$00 source-spawn actor set; it
+checks the serialized payload, rejects stale or corrupt envelopes, and rebuilds them from the
+validated ROM. `./run.sh --provision` composes the
 same ROM, roster-dependency, and cache owners without launching, while the session consumes only the
 decoded bundle and has no raw-ROM member (instrument I036, issue #126).
 `godot/world/terrain_document.gd` is the

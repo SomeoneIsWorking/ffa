@@ -20,10 +20,10 @@ and unknown SHA-1 values fail with an error. The accepted image is exactly 256 K
 
 `ffa_private_file_store.gd` owns transactional replacement for accepted ZIP bytes, selection
 metadata, and derived cache bytes. `ffa_asset_cache.gd` provisions the production player pose set,
-sword streams, authored NPC definitions/stat rows, behavior rows, projectile, inventory,
-progression, and RNG inputs into `user://ffa-install/assets-v1.bin`. Its envelope binds schema
-version 2, the exact ROM SHA-1, the sorted authored actor-ID set, and SHA-256 checksums for both the
-outer serialized envelope and its payload.
+sword streams, authored NPC definitions/stat rows, every map-$00 script-reachable NPC definition,
+behavior rows, projectile, inventory, progression, and RNG inputs into `user://ffa-install/assets-v1.bin`.
+Its envelope binds schema version 5, the exact ROM SHA-1, the sorted authored and source-required
+actor-ID sets, and SHA-256 checksums for both the outer serialized envelope and its payload.
 The session loads or rebuilds this bundle and never stores source ROM bytes. Run
 `./run.sh --provision` to force the same provisioning path without launching the game.
 
@@ -40,12 +40,13 @@ The session loads or rebuilds this bundle and never stores source ROM bytes. Run
 The decoder bounds-checks reads, but its production caller should pass bytes returned by
 `FfaRomSource.load_base_rom()` rather than arbitrary bytes.
 
-`ffa_npc_decoder.gd` currently decodes the FFA Rabite definition (`NPC_DATA` type `$11`), including
-its packed graphics pointer, tile-order entries, metasprite table, immutable behavior bytes, and
-three-direction-frame presentation data. `ffa_npc_self_test.gd` validates that contract on synthetic
-bytes and, when `GODOT_FFA_ROM` is supplied, against the rebuilt base ROM. The Rabite's object
-collision byte and asset data are separate from the native target runtime state; the latter lives in
-`godot/game/target_state.gd`.
+`ffa_npc_decoder.gd` decodes bounded FFA NPC definitions, including packed graphics pointers,
+tile-order entries, metasprite tables, immutable behavior bytes, and three-direction-frame
+presentation data. The asset cache includes the Rabite (`NPC_DATA` type `$11`) plus every type a
+cached map-$00 room script can spawn, independently of the representative authored roster.
+`ffa_npc_self_test.gd` validates the decoder contract on synthetic bytes and, when `GODOT_FFA_ROM`
+is supplied, against the rebuilt base ROM. An NPC's collision byte and asset data are separate from
+the native target runtime state; the latter lives in `godot/game/target_state.gd`.
 
 `ffa_attack_frame_decoder.gd` decodes the sword header at bank-01 `$60ff`, its sixteen directional
 stream pointers, and the signed source-offset records consumed by the native attack timeline. The

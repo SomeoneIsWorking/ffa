@@ -68,3 +68,8 @@ The native new-game projection now receives all sixteen cleared script-flag byte
 title reset sequence that precedes the opening script; the live oracle poisons and verifies that
 bank00:`$2f88` clears them. This grounds initial condition evaluation but does not activate an
 arbitrary map-$00 room or create its actors.
+
+The cache now includes every NPC definition/stat row reachable through a cached map-$00 setup
+candidate's `sSPAWN_NPC` columns, independently of `native-actors.txt`; a selected source type no
+longer fails solely because it is absent from the representative roster. Position resolution,
+object IDs, and room-bound lifetime remain unimplemented.
