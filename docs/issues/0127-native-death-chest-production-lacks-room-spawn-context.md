@@ -66,8 +66,12 @@ the room actor factory after each accepted tile, so count/location and the two `
 one shared-RNG sequence. `FfaNativeNpcRuntimeFactory` supplies the original empty-room allocation:
 slots `0..7` pair with object IDs `$07..$0e` after `initObjects` reserves `$00..$06`, and start south.
 `FfaNativeRoomNpcRoster` owns the resulting room-local collection and clears it as one lifetime.
-The issue remains open because the production session has no source collision verdict for random
-placements; it must not substitute the authored floor query or the representative roster.
+The immutable asset bundle now also carries map-$00's static RLE room grids and metatile attributes.
+`FfaNativeRoomSpawnPlacement` uses them to reproduce `checkNpcPotentialPlacement`: the two-metatile
+collision read, all source collision modes, map-$00's encoding-zero door branch with C still holding
+the NPC type, and the four-tile player exclusion. The issue remains open because the production
+session still does not activate/present the room roster or manage it across room transitions and
+saves; it must not substitute the representative roster.
 
 The native new-game projection now receives all sixteen cleared script-flag bytes from the same
 title reset sequence that precedes the opening script; the live oracle poisons and verifies that

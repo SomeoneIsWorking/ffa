@@ -363,9 +363,11 @@ so a nonmatching room consumes no random values and exposes no room types. The s
 execute in `FfaNativeRoomSpawnTransaction` with source count/location/RNG ordering, and
 `FfaNativeRoomNpcRoster` binds resulting actors to exactly one room through the shared
 `FfaNativeNpcRuntimeFactory`: empty-room runtime slots `0..7` map to object IDs `$07..$0e`, initial
-direction is south, and each actor consumes the two source `spawnNPC` rolls. The production session
-does not yet create this roster because random locations still require the source collision verdict;
-authored-floor occupancy is deliberately not being passed off as that verdict.
+direction is south, and each actor consumes the two source `spawnNPC` rolls. The private bundle now
+also retains map-$00's static RLE room grids and metatile attribute words, and
+`FfaNativeRoomSpawnPlacement` reproduces the source random-placement collision/proximity verdict
+without asking authored terrain to guess. The production session still does not activate or present
+this room roster; that remaining lifecycle integration must preserve room transition and save rules.
 `godot/game/native_script_events.gd` ports the bounded FFA IfFlags/set/clear and indexed
 money/item/magic/equipment effects, including automatic cannot-carry and insufficient-money flags;
 `godot/game/native_save_store.gd` provides a versioned checked native envelope, and the session
