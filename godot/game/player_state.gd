@@ -112,12 +112,43 @@ func apply_script_touch(position_value: Variant, direction_value: int) -> bool:
 	position = position_value
 	return set_facing(facing_value)
 
+## Applies moveGridlessObject's accepted target position. Unlike normal directional input, a
+## gridless source object may carry multiple low direction bits (for example the flying sword's
+## `$65` control); presentation keeps the first source-priority axis while runtime state retains
+## the complete source direction byte with bit 7 cleared.
+func apply_gridless_position(position_value: Variant, direction_value: int, floor_query: Callable) -> bool:
+	if not position_value is Vector3 or not position_value.is_finite() or not floor_query.is_valid():
+		return false
+	var direction_mask := direction_value & 0x0f
+	var facing_value := _facing_from_direction_mask(direction_mask)
+	if facing_value < 0:
+		return false
+	var floor_value: Variant = floor_query.call(position, position_value)
+	if floor_value == null:
+		return false
+	position = Vector3(position_value.x, float(floor_value), position_value.z)
+	facing = facing_value
+	runtime_direction_byte = direction_value & 0x7f
+	walking = false
+	return true
+
 func set_facing(value: int) -> bool:
 	if value < Facing.EAST or value > Facing.SOUTH:
 		return false
 	facing = value
 	runtime_direction_byte = 1 << facing
 	return true
+
+func _facing_from_direction_mask(direction_mask: int) -> int:
+	if (direction_mask & 0x01) != 0:
+		return Facing.EAST
+	if (direction_mask & 0x02) != 0:
+		return Facing.WEST
+	if (direction_mask & 0x04) != 0:
+		return Facing.NORTH
+	if (direction_mask & 0x08) != 0:
+		return Facing.SOUTH
+	return -1
 
 func finish_attack_dispatch(dispatcher_returned_nonzero: bool) -> int:
 	return attack.finish_dispatch(dispatcher_returned_nonzero)

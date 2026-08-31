@@ -94,8 +94,13 @@ func _test_player_tick_and_direction_priority() -> void:
 		player.position == Vector3(2.0, 3.0, 4.0) and player.facing == PlayerState.Facing.SOUTH and
 		player.runtime_direction_byte == 0x08 and not player.apply_script_touch(Vector3.ZERO, 0x03),
 		"source script-touch projection updates position and accepts only cardinal FFA direction bytes")
+	navigation.floor_value = 5.0
+	_check(player.apply_gridless_position(Vector3(3.0, 0.0, 4.0), 0x65, query) and
+		player.position == Vector3(3.0, 5.0, 4.0) and player.facing == PlayerState.Facing.EAST and
+		player.runtime_direction_byte == 0x65,
+		"gridless source motion preserves diagonal direction bits while presenting the source-priority facing")
 	player.tick(0, query)
-	_check(not player.walking and navigation.requests == 2, "idle movement does not query geometry")
+	_check(not player.walking and navigation.requests == 3, "idle movement does not query geometry")
 
 func _test_attack_gates_and_completion() -> void:
 	var navigation := TestNavigation.new()
