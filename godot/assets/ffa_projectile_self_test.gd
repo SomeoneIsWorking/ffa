@@ -15,6 +15,7 @@ func _init() -> void:
 	_test_decoder()
 	_test_projectile_timing_and_directions()
 	_test_free_direction()
+	_test_melee_projectile()
 	_test_damage()
 	_test_real_rom_if_supplied()
 	print("%d check(s) run, %d failed" % [_checks, _failures])
@@ -59,6 +60,8 @@ func _test_decoder() -> void:
 		"projectile decoder resolves packed graphics and doubled tile-load count")
 	_check(decoded.pattern.bytes == PackedByteArray([0x11, 0x08, 0x00, 0x00]),
 		"projectile decoder preserves the bounded simple pattern")
+	_check(decoded.pattern.records.size() == 1 and decoded.pattern.records[0].vector == Vector2i(8, 0),
+		"projectile decoder exposes the simple pattern's source movement record")
 	var tile := Decoder.decode_tile(decoded, 0)
 	_check(tile.ok and tile.pixels.size() == 64, "projectile decoder exposes bounded 2bpp tiles")
 	_check(not Decoder.decode_definition(bytes, Decoder.RECORD_COUNT).ok,
@@ -129,6 +132,43 @@ func _test_free_direction() -> void:
 		"projectile billboard accepts the source's four-tile free-direction art")
 	marker.free()
 
+func _test_melee_projectile() -> void:
+	var definition := _synthetic_definition().duplicate(true)
+	definition.collision_flags = 0x60
+	definition.pattern.records = [
+		{"direction": 0x11, "vector": Vector2i(8, 0), "unknown": 4},
+		{"direction": 0x11, "vector": Vector2i(16, 0), "unknown": 4},
+		{"direction": 0x11, "vector": Vector2i(8, 0), "unknown": 4},
+	]
+	definition.pattern.bytes = PackedByteArray([0x11, 0x08, 0x00, 0x04, 0x11, 0x10, 0x00,
+		0x04, 0x11, 0x08, 0x00, 0x04, 0x00])
+	var created := Projectile.create(definition, Vector3.ZERO, Dispatcher.DIRECTION_EAST, 7)
+	_check(created.ok, "native projectile accepts a decoded enemy melee definition")
+	if not created.ok:
+		return
+	var projectile: RefCounted = created.projectile
+	var owner := {"ok": true, "active": true, "position": Vector3.ZERO,
+		"direction": Dispatcher.DIRECTION_EAST}
+	var first: Dictionary = projectile.tick(Callable(self, "_floor_query"), Vector3(99.0, 0.0, 0.0), owner)
+	_check(first.ok and first.phase == "melee_moved" and
+		is_equal_approx(projectile.position.x, 8.0 * VoxelScale.VOXEL_SIZE),
+		"enemy melee projectile follows its live NPC owner and first source attack offset")
+	owner.position = Vector3(8.0 * VoxelScale.VOXEL_SIZE, 0.0, 0.0)
+	var second: Dictionary = projectile.tick(Callable(self, "_floor_query"), Vector3(99.0, 0.0, 0.0), owner)
+	_check(second.ok and second.phase == "waiting", "enemy melee projectile preserves source speed cadence")
+	for _tick in 6:
+		projectile.tick(Callable(self, "_floor_query"), Vector3(99.0, 0.0, 0.0), owner)
+	var moved: Dictionary = projectile.tick(Callable(self, "_floor_query"), Vector3(99.0, 0.0, 0.0), owner)
+	_check(moved.ok and moved.phase == "melee_moved" and
+		is_equal_approx(projectile.position.x, 24.0 * VoxelScale.VOXEL_SIZE),
+		"enemy melee projectile applies the next owner-relative source attack offset")
+	var hit_created := Projectile.create(definition, Vector3.ZERO, Dispatcher.DIRECTION_EAST, 7)
+	owner.position = Vector3.ZERO
+	var hit: Dictionary = hit_created.projectile.tick(Callable(self, "_floor_query"),
+		Vector3(8.0 * VoxelScale.VOXEL_SIZE, 0.0, 0.0), owner)
+	_check(hit.ok and hit.phase == "hit_player" and not hit_created.projectile.active,
+		"enemy melee projectile reports player contact through the shared projectile hit path")
+
 func _test_real_rom_if_supplied() -> void:
 	if OS.get_environment(RomSource.ENV_KEY).strip_edges().is_empty():
 		return
@@ -158,6 +198,10 @@ func _test_real_rom_if_supplied() -> void:
 		decoded.tile_order.entries == PackedByteArray([0, 2, 1, 3, 4, 6, 5, 7]) and
 		decoded.pattern.bytes == PackedByteArray([0x11, 0x08, 0x00, 0x00]),
 		"real Rabite projectile presentation and simple movement data are bounded")
+	_check(all.definitions[0x10].collision_flags == 0x60 and
+		all.definitions[0x10].pattern.records.size() == 3 and
+		all.definitions[0x10].pattern.records[1].vector == Vector2i(16, 0),
+		"real ROM exposes all three enemy melee attack offsets")
 
 func _synthetic_definition() -> Dictionary:
 	var bytes := PackedByteArray()

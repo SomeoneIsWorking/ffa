@@ -156,7 +156,7 @@ DX patch absent started at a hand-authored lower-east support in map `$00` room 
 its elevated neighborhood, and projected the player's source coordinate onto the authored support.
 
 Gap: the native Godot scene is now the default shipping loop, but the C++/SameBoy guest remains the
-development oracle. Native item and spell effects outside the ported Cure/Heal/status/Crystal/stat-buff/Mute/Sleep and offensive Fire/Ice/Lit/Nuke/spell-book attack paths, projectile families outside the source-backed enemy `$62` cardinal and `$72` free-direction types, level-up tile-art/music fidelity, room events, and FFA's evidenced occasional zero/catch-up logic
+development oracle. Native item and spell effects outside the ported Cure/Heal/status/Crystal/stat-buff/Mute/Sleep and offensive Fire/Ice/Lit/Nuke/spell-book attack paths, projectile families outside the source-backed enemy `$60` melee, `$62` cardinal, and `$72` free-direction types, level-up tile-art/music fidelity, room events, and FFA's evidenced occasional zero/catch-up logic
 ticks remain missing. The decoded death-chest family now reaches production dynamic chest conversion and
 clear-delimited dialog-page acknowledgement through the generic source collision path. Active NPC Mute/Sleep
 timers now project to an NPC-billboard indicator and clear visually on expiry without mutating retained source
@@ -292,9 +292,9 @@ source NPC_DATA row. The real-ROM session self-test instantiates three Rabites, 
 Jellyfish, and one Swampman and verifies their native actor records, stat-row movement speeds,
 behavior selectors, and billboard markers. `npc_billboard.gd` applies source OAM X-flip per decoded
 8×8 tile while retaining the metasprite table's tile order. `godot/assets/ffa_projectile_decoder.gd` decodes the Rabite's real stats-selected type `$00` from
-the supplied ROM during setup; `godot/game/npc_projectile.gd` ports the enemy `$62` cardinal and
-`$72` aimed free-direction movement, including the decoded vector/speed cadence, size-range
-collision, and authored-floor blocking;
+the supplied ROM during setup and retains each null-terminated source pattern; `godot/game/npc_projectile.gd`
+ports the enemy `$62` cardinal, `$72` aimed free-direction, and `$60` owner-relative melee movement,
+including decoded vector/speed cadence, size-range collision, and authored-floor blocking;
 `godot/app/native_npc_projectile_roster.gd` preserves FFA's three projectile slots and
 `godot/game/enemy_projectile_damage.gd` applies elemental reduction before the shared `playerHit`
 owner. The real-ROM session self-test forces action `$02` and verifies projectile hit damage.

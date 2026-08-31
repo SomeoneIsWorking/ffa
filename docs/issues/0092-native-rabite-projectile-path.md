@@ -1,6 +1,6 @@
 ---
 id: 92
-title: Native projectile path is bounded to one FFA type family
+title: Native projectile paths are source-family bounded
 status: partial
 symptom: The native Godot session previously stopped at NPC action $02 instead of adapting the FFA projectile spawn and movement path
 tags: native-game,combat,projectile,assets
@@ -21,14 +21,16 @@ collision flags `$72` use the separate source aim-and-steer path.
 `native_npc_projectile_roster.gd` preserves FFA's three runtime slots and selects the decoded
 definition by each spawn request, while `npc_projectile.gd` ports the initial delay, decoded speed
 cadence, cardinal direction rotation, aimed `$72` vector initialization, eight-step free-direction
-steering, and inclusive size-range player collision on the common 1/16 voxel lattice.
+steering, and the `$60` owner-relative melee pattern on the common 1/16 voxel lattice. The roster
+resolves the melee projectile's live NPC owner each tick, so an attack follows the actor rather than
+copying a stale spawn position.
 `enemy_projectile_damage.gd`
 applies the source elemental-resistance reduction and delegates the shared `playerHit` arithmetic
 to `player_hit_damage.gd`.
 
 The self-test uses a synthetic bounded table plus the supplied validated ROM. The real session test
 forces action `$02` at an authored position, proves the projectile marker is created and consumed on
-the player, and verifies native HP/timer state; it also spawns a four-tile `$72` definition and
-advances its aimed vector through the production roster. Remaining gap: `$3a`, melee, pattern,
+the player, and verifies native HP/timer state; it also exercises a four-tile `$72` definition and
+the decoded three-record `$60` melee pattern. Remaining gap: `$3a`, friendly melee `$38`,
 status-effect, and shield-collision families require their own source-backed owners; no unsupported
-class is silently treated as a `$62` cardinal or `$72` free-direction projectile.
+class is silently treated as a `$62` cardinal, `$72` free-direction, or `$60` melee projectile.

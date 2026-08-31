@@ -18,13 +18,15 @@ var pattern_step: int = 0
 var active: bool = true
 var owner_object_id: int = -1
 var _free_vector: Vector2i = Vector2i.ZERO
+var _melee_records: Array[Dictionary] = []
+var _melee_step: int = 0
 
 static func create(projectile_definition: Dictionary, start_position: Vector3, start_direction: int,
 		owner_id: int = -1, target_position: Variant = null) -> Dictionary:
 	if not projectile_definition.get("ok", false):
 		return _failure("projectile requires a valid decoded definition")
 	var collision_flags := int(projectile_definition.get("collision_flags", -1))
-	if collision_flags not in [0x62, 0x72]:
+	if collision_flags not in [0x60, 0x62, 0x72]:
 		return _failure("projectile collision flags $%02x are outside the native enemy paths" % collision_flags)
 	if int(projectile_definition.get("speed", 0)) <= 0 or int(projectile_definition.speed) > 0xFF:
 		return _failure("projectile speed is outside the FFA byte range")
@@ -38,6 +40,15 @@ static func create(projectile_definition: Dictionary, start_position: Vector3, s
 	var pattern_bytes: PackedByteArray = pattern.get("bytes", PackedByteArray())
 	if pattern_bytes.size() < 3 or int(pattern_bytes[1]) == 0:
 		return _failure("projectile pattern has no evidenced movement vector")
+	var melee_records: Variant = pattern.get("records", [])
+	if collision_flags == 0x60 and (not melee_records is Array or melee_records.is_empty()):
+		return _failure("melee projectile pattern has no decoded attack records")
+	var decoded_melee_records: Array[Dictionary] = []
+	if collision_flags == 0x60:
+		for record in melee_records:
+			if not record is Dictionary or not record.get("vector", null) is Vector2i:
+				return _failure("melee projectile pattern contains an invalid attack record")
+			decoded_melee_records.append(record)
 	var free_vector := Vector2i.ZERO
 	if collision_flags == 0x72:
 		if not target_position is Vector3 or not target_position.is_finite() or \
@@ -51,6 +62,7 @@ static func create(projectile_definition: Dictionary, start_position: Vector3, s
 	projectile.direction = start_direction
 	projectile.owner_object_id = owner_id
 	projectile._movement_speed = int(projectile_definition.speed)
+	projectile._melee_records = decoded_melee_records
 	if collision_flags == 0x72:
 		projectile._movement_speed = _free_movement_speed(free_vector)
 	projectile._free_vector = free_vector
@@ -58,7 +70,7 @@ static func create(projectile_definition: Dictionary, start_position: Vector3, s
 
 ## Advance one fixed FFA tick. The projectile moves immediately when its initial delay of one
 ## expires, then waits the decoded speed byte between subsequent moves.
-func tick(floor_query: Callable, player_position: Variant) -> Dictionary:
+func tick(floor_query: Callable, player_position: Variant, owner_state: Variant = null) -> Dictionary:
 	if not active:
 		return {"ok": true, "phase": "inactive"}
 	if not floor_query.is_valid():
@@ -67,6 +79,8 @@ func tick(floor_query: Callable, player_position: Variant) -> Dictionary:
 		movement_delay = (movement_delay - 1) & 0xFF
 		return {"ok": true, "phase": "waiting", "movement_delay": movement_delay}
 	movement_delay = _movement_speed
+	if int(definition.collision_flags) == 0x60:
+		return _tick_melee(floor_query, player_position, owner_state)
 	var vector: Vector2i
 	if int(definition.collision_flags) == 0x72:
 		vector = _free_direction_step()
@@ -88,6 +102,46 @@ func tick(floor_query: Callable, player_position: Variant) -> Dictionary:
 			"direction": direction, "owner_object_id": owner_object_id}
 	return {"ok": true, "phase": "moved", "position": position,
 		"movement_delay": movement_delay}
+
+func _tick_melee(floor_query: Callable, player_position: Variant, owner_state: Variant) -> Dictionary:
+	if not owner_state is Dictionary or not bool(owner_state.get("ok", false)):
+		return _failure("melee projectile requires its live NPC owner")
+	if not bool(owner_state.get("active", false)):
+		active = false
+		return {"ok": true, "phase": "owner_inactive"}
+	if _melee_step >= _melee_records.size():
+		active = false
+		return {"ok": true, "phase": "expired"}
+	var owner_position_value: Variant = owner_state.get("position", null)
+	var owner_direction := int(owner_state.get("direction", 0))
+	if not owner_position_value is Vector3 or not owner_position_value.is_finite() or \
+		owner_direction not in [Dispatcher.DIRECTION_EAST, Dispatcher.DIRECTION_WEST,
+			Dispatcher.DIRECTION_NORTH, Dispatcher.DIRECTION_SOUTH]:
+		return _failure("melee projectile owner state is malformed")
+	var owner_position: Vector3 = owner_position_value
+	var record: Dictionary = _melee_records[_melee_step]
+	var source_vector: Vector2i = record.vector
+	var vector := _rotated_vector(source_vector, owner_direction)
+	var destination := owner_position + Vector3(float(vector.x) * VoxelScale.VOXEL_SIZE, 0.0,
+		float(vector.y) * VoxelScale.VOXEL_SIZE)
+	var floor_value: Variant = floor_query.call(owner_position, destination)
+	if floor_value == null:
+		active = false
+		return {"ok": true, "phase": "blocked", "position": position}
+	position = Vector3(destination.x, float(floor_value), destination.z)
+	_melee_step += 1
+	pattern_step = _melee_step
+	if _overlaps_player(player_position):
+		active = false
+		return {"ok": true, "phase": "hit_player", "position": position,
+			"projectile_type": int(definition.projectile_type), "power": int(definition.power),
+			"element": int(definition.element), "status_effect": int(definition.status_effect),
+			"direction": owner_direction, "owner_object_id": owner_object_id}
+	if _melee_step >= _melee_records.size():
+		active = false
+	return {"ok": true, "phase": "melee_moved", "position": position,
+		"movement_delay": movement_delay, "direction": owner_direction,
+		"owner_object_id": owner_object_id}
 
 func _pattern_vector() -> Vector2i:
 	var pattern: Dictionary = definition.pattern

@@ -593,6 +593,14 @@ func target_index(object_id: int) -> int:
 			return index
 	return -1
 
+func projectile_owner_state(object_id: int) -> Dictionary:
+	var index := target_index(object_id)
+	if index < 0 or index >= actors.size():
+		return _failure("projectile owner names unknown NPC object $%02x" % object_id)
+	var actor: RefCounted = actors[index]
+	return {"ok": true, "active": actor.active, "position": actor.position,
+		"direction": actor.direction}
+
 func apply_player_shield_contact(object_id: int, player: RefCounted) -> Dictionary:
 	var index := target_index(object_id)
 	if index < 0:

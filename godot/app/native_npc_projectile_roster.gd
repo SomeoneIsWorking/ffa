@@ -51,13 +51,18 @@ func spawn(position: Vector3, direction: int, owner_object_id: int, projectile_t
 	markers.append(marker)
 	return {"ok": true, "spawned": true, "projectile": projectile_result.projectile}
 
-func tick(player_position: Vector3) -> Dictionary:
+func tick(player_position: Vector3, owner_state_query: Callable = Callable()) -> Dictionary:
 	var results: Array[Dictionary] = []
 	var hits: Array[Dictionary] = []
 	var index := 0
 	while index < projectiles.size():
 		var projectile: RefCounted = projectiles[index]
-		var result: Dictionary = projectile.tick(_floor_query, player_position)
+		var owner_state: Variant = null
+		if int(projectile.definition.collision_flags) == 0x60:
+			if not owner_state_query.is_valid():
+				return _failure("melee projectile tick requires its NPC owner query")
+			owner_state = owner_state_query.call(projectile.owner_object_id)
+		var result: Dictionary = projectile.tick(_floor_query, player_position, owner_state)
 		if not result.ok:
 			return _failure("projectile slot %d failed: %s" % [index, result.error])
 		results.append(result)

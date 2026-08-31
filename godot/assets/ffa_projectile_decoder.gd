@@ -29,7 +29,8 @@ const GRAPHICS_POINTER_BASE_BANK: int = 0x08
 const GRAPHICS_TILE_BYTES: int = 16
 const GRAPHICS_TILE_WIDTH: int = 2
 const TILE_ORDER_BANK: int = TABLE_BANK
-const PATTERN_BYTES: int = 4
+const PATTERN_RECORD_BYTES: int = 4
+const PATTERN_MAX_RECORDS: int = 16
 
 static func decode_definition(rom: PackedByteArray, projectile_type: int) -> Dictionary:
 	if projectile_type < 0 or projectile_type >= RECORD_COUNT:
@@ -53,8 +54,7 @@ static func decode_definition(rom: PackedByteArray, projectile_type: int) -> Dic
 		rom.size(), tile_count, "projectile tile order")
 	if not tile_order.ok:
 		return tile_order
-	var pattern := _banked_location(TABLE_BANK, _read_u16(record, PATTERN_POINTER_OFFSET),
-		rom.size(), PATTERN_BYTES, "projectile pattern")
+	var pattern := _decode_pattern(rom, _read_u16(record, PATTERN_POINTER_OFFSET))
 	if not pattern.ok:
 		return pattern
 	return {
@@ -88,7 +88,8 @@ static func decode_definition(rom: PackedByteArray, projectile_type: int) -> Dic
 			"bank": TABLE_BANK,
 			"cpu_address": _read_u16(record, PATTERN_POINTER_OFFSET),
 			"rom_offset": pattern.rom_offset,
-			"bytes": rom.slice(pattern.rom_offset, pattern.rom_offset + PATTERN_BYTES),
+			"bytes": pattern.bytes,
+			"records": pattern.records,
 		},
 	}
 
@@ -141,8 +142,44 @@ static func _banked_location(bank: int, cpu_address: int, rom_size: int, byte_co
 			[rom_size, label, rom_offset, end - 1])
 	return {"ok": true, "bank": bank, "cpu_address": cpu_address, "rom_offset": rom_offset}
 
+static func _decode_pattern(rom: PackedByteArray, cpu_address: int) -> Dictionary:
+	var location := _banked_location(TABLE_BANK, cpu_address, rom.size(), PATTERN_RECORD_BYTES,
+		"projectile pattern")
+	if not location.ok:
+		return location
+	var bytes := PackedByteArray()
+	var records: Array[Dictionary] = []
+	for record_index in PATTERN_MAX_RECORDS:
+		var offset := int(location.rom_offset) + record_index * PATTERN_RECORD_BYTES
+		if offset >= rom.size():
+			return _failure("projectile pattern at $%04x is truncated before its terminator" % cpu_address)
+		if int(rom[offset]) == 0:
+			bytes.append(0)
+			return {"ok": true, "bank": TABLE_BANK, "cpu_address": cpu_address,
+				"rom_offset": location.rom_offset, "bytes": bytes, "records": records}
+		if offset + 3 > rom.size():
+			return _failure("projectile pattern at $%04x has a truncated record" % cpu_address)
+		var vector_bytes := rom.slice(offset, offset + 3)
+		var unknown := 0
+		if offset + PATTERN_RECORD_BYTES <= rom.size():
+			unknown = int(rom[offset + 3])
+		bytes.append_array(vector_bytes)
+		records.append({"direction": int(vector_bytes[0]), "vector": Vector2i(
+			_signed_byte(int(vector_bytes[1])), _signed_byte(int(vector_bytes[2]))),
+			"unknown": unknown})
+		if unknown == 0:
+			bytes.append(0)
+			return {"ok": true, "bank": TABLE_BANK, "cpu_address": cpu_address,
+				"rom_offset": location.rom_offset, "bytes": bytes, "records": records}
+		bytes.append(unknown)
+	return _failure("projectile pattern at $%04x exceeds %d records without a terminator" %
+		[cpu_address, PATTERN_MAX_RECORDS])
+
 static func _read_u16(bytes: PackedByteArray, offset: int) -> int:
 	return int(bytes[offset]) | (int(bytes[offset + 1]) << 8)
+
+static func _signed_byte(value: int) -> int:
+	return value - 0x100 if value >= 0x80 else value
 
 static func _failure(message: String) -> Dictionary:
 	return {"ok": false, "error": message}

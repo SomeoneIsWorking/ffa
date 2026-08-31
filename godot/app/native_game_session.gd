@@ -467,7 +467,7 @@ func _tick_chest_script(held_buttons: int) -> Dictionary:
 func _tick_projectiles() -> void:
 	if _projectile_roster == null:
 		return
-	var result: Dictionary = _projectile_roster.tick(_player.position)
+	var result: Dictionary = _projectile_roster.tick(_player.position, Callable(_npc_roster, "projectile_owner_state"))
 	if not result.ok:
 		_fail_session("native projectile roster failed: %s" % result.error)
 		return
