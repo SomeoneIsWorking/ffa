@@ -134,11 +134,13 @@ player displacement before the script begins. They are intentionally not chest-o
 
 The source death path now constructs a static `FfaNativeDeathChest` only after it releases the
 dying actor's independent object/runtime pair. Both the dynamic chest and the empty replacement use
-the same `spawnNPC`-shaped two-RNG initialization; the roster exposes chest records only through
-the generic room-object collision collection, never through combat targets. The issue remains open:
-the session still must apply the generic collision result to the player, start the selected chest
-runner, acknowledge its messages, and confirm its empty-chest replacement. Reusing the dying
-actor's array index or adding a chest-only distance test would still fabricate source behavior.
+the same `spawnNPC`-shaped two-RNG initialization; `FfaNativeNpcRoster.replace_dynamic_death_chest`
+now ports `scriptOpCodeChangeIntoEmptyChest`'s remove/reallocate operation at the chest's nearest
+source tile. The roster exposes chest records only through the generic room-object collision
+collection, never through combat targets. The issue remains open: the session still must apply the
+generic collision result to the player, start the selected chest runner, present and acknowledge its
+messages, then request this already-grounded replacement. Reusing the dying actor's array index or
+adding a chest-only distance test would still fabricate source behavior.
 
 `FfaNativeRoomSpawnCoordinates` now also preserves `createObject`'s bank00:`$0aae-$0abb` runtime
 coordinate conversion: raw DE spawn tiles become `(E + 1, D + 2) * 8` source pixels. The previous

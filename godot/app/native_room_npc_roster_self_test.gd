@@ -4,7 +4,7 @@ const Roster = preload("res://godot/app/native_npc_roster.gd")
 const Progression = preload("res://godot/game/progression_state.gd")
 
 class RandomProbe extends RefCounted:
-	var values := PackedByteArray([0x10, 0x20, 0x00, 0x00, 0x00, 0x30, 0x40])
+	var values := PackedByteArray([0x10, 0x20, 0x00, 0x00, 0x00, 0x30, 0x40, 0x50, 0x60])
 	var cursor := 0
 	func next_byte() -> Dictionary:
 		if cursor >= values.size():
@@ -51,6 +51,14 @@ func _init() -> void:
 		_check(death_roster.roster.death_chests[0].spawn_state.random_delay_byte == 0x30 and
 			death_roster.roster.death_chests[0].spawn_state.random_hp_byte == 0x40,
 			"death chest replacement consumes spawnNPC's two RNG bytes after the source reward roll")
+		var replaced: Dictionary = death_roster.roster.replace_dynamic_death_chest(7, Callable(self, "_source_pixels"))
+		var empty_chest: RefCounted = death_roster.roster.death_chests[0] if death_roster.roster.death_chests.size() == 1 else null
+		_check(replaced.ok and empty_chest != null and empty_chest.actor_id == 0x0f and
+			empty_chest.object_id == 7 and empty_chest.runtime_slot == 0 and
+			empty_chest.position == Vector3(73.5, 0.0, 43.0) and empty_chest.open_script_index == -1 and
+			empty_chest.collision_flags == 0xa9 and empty_chest.spawn_state.random_delay_byte == 0x50 and
+			empty_chest.spawn_state.random_hp_byte == 0x60,
+			"empty-chest conversion frees and recreates the source object/runtime pair at the same tile")
 	print("%d check(s) run, %d failed" % [_checks, _failures])
 	quit(1 if _failures != 0 else 0)
 
@@ -68,7 +76,8 @@ func _spawn_table() -> Dictionary:
 	return {"rows": rows}
 
 func _definitions() -> Dictionary:
-	return {0x10: _definition(0x10, 0x91, 0x0438), 0x0c: _definition(0x0c, 0x87, 0)}
+	return {0x10: _definition(0x10, 0x91, 0x0438), 0x0c: _definition(0x0c, 0x87, 0),
+		0x0f: _definition(0x0f, 0xa9, 0)}
 
 func _definition(actor_id: int, collision: int, chest_script_index: int) -> Dictionary:
 	return {"ok": true, "actor_id": actor_id, "stat_table_index": 0,

@@ -481,9 +481,42 @@ func _remove_source_runtime(index: int, conversion: Dictionary = {}) -> Dictiona
 	return {"ok": true, "object_id": object_id, "runtime_slot": int(released.runtime_slot)}
 
 func _spawn_death_chest(conversion: Dictionary) -> Dictionary:
+	return _spawn_static_death_chest(int(conversion.get("chest_actor_id", -1)),
+		conversion.get("position", null), int(conversion.get("open_script_index", -1)))
+
+## Port of scriptOpCodeChangeIntoEmptyChest's object side: nearest-tile the dynamic chest, free
+## its source records, and spawn NPC $0f through the same first-free allocation path. The caller
+## owns runner confirmation only after this transaction succeeds.
+func replace_dynamic_death_chest(object_id: int, source_position_query: Callable) -> Dictionary:
+	if not source_position_query.is_valid():
+		return _failure("empty-chest replacement requires the source-position query")
+	var chest_index := _death_chest_index(object_id)
+	if chest_index < 0:
+		return _failure("empty-chest replacement names no live death chest $%02x" % object_id)
+	var chest: RefCounted = death_chests[chest_index]
+	if not chest.is_dynamic():
+		return _failure("empty-chest replacement requires a live dynamic death chest")
+	var source_position: Variant = source_position_query.call(chest.position)
+	if not source_position is Vector2i:
+		return _failure("empty-chest source coordinate conversion failed")
+	var source_tile := CollisionAdapter.nearest_tile_8px(source_position)
+	var placement := SpawnCoordinates.to_authored_xz(room, source_tile)
+	if not placement.ok:
+		return _failure("empty-chest nearest-tile projection failed: %s" % placement.error)
+	var flat_position := Vector3(placement.position_xz.x, 0.0, placement.position_xz.y)
+	var floor_value: Variant = _floor_query.call(flat_position, flat_position)
+	if floor_value == null or not is_finite(float(floor_value)):
+		return _failure("empty chest is outside authored walk space")
+	var removed := _remove_death_chest(chest_index)
+	if not removed.ok:
+		return removed
+	return _spawn_static_death_chest(DeathChestConversion.EMPTY_CHEST_ACTOR_ID,
+		Vector3(placement.position_xz.x, float(floor_value), placement.position_xz.y), -1)
+
+func _spawn_static_death_chest(chest_actor_id: int, position: Variant,
+		open_script_index: int) -> Dictionary:
 	if _room_object_slots == null:
 		return _failure("source death chest spawn has no object-slot owner")
-	var chest_actor_id := int(conversion.get("chest_actor_id", -1))
 	var resolved := _resolve_definition_and_stats(chest_actor_id,
 		"source death chest actor $%02x" % chest_actor_id)
 	if not resolved.ok:
@@ -492,8 +525,7 @@ func _spawn_death_chest(conversion: Dictionary) -> Dictionary:
 	if not allocation.ok:
 		return allocation
 	var chest := DeathChest.create(int(allocation.object_id), int(allocation.runtime_slot), chest_actor_id,
-		conversion.get("position", null), resolved.definition, resolved.stats, _random_state,
-		int(conversion.get("open_script_index", -1)))
+		position, resolved.definition, resolved.stats, _random_state, open_script_index)
 	if not chest.ok:
 		_room_object_slots.release_npc(int(allocation.object_id))
 		return chest
@@ -512,6 +544,25 @@ func _spawn_death_chest(conversion: Dictionary) -> Dictionary:
 				[int(allocation.object_id), error_string(billboard_error)])
 		chest_markers.append(marker)
 	return {"ok": true, "chest": chest.chest}
+
+func _death_chest_index(object_id: int) -> int:
+	for index in range(death_chests.size()):
+		if int(death_chests[index].object_id) == object_id:
+			return index
+	return -1
+
+func _remove_death_chest(index: int) -> Dictionary:
+	if _room_object_slots == null or index < 0 or index >= death_chests.size():
+		return _failure("death chest removal has no matching source object record")
+	var chest: RefCounted = death_chests[index]
+	var released: Dictionary = _room_object_slots.release_npc(int(chest.object_id))
+	if not released.ok:
+		return released
+	if index < chest_markers.size():
+		chest_markers[index].queue_free()
+		chest_markers.remove_at(index)
+	death_chests.remove_at(index)
+	return {"ok": true, "object_id": int(chest.object_id), "runtime_slot": int(released.runtime_slot)}
 
 func target_states() -> Array[RefCounted]:
 	var states: Array[RefCounted] = []
