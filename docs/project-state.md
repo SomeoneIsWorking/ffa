@@ -127,8 +127,10 @@ and eight-case player-shield-contact live oracles with mutations rejected; 52/52
 clang-tidy. The SameBoy LCD-line hook can serialize a bounded contiguous scanout with registers,
 VRAM, OAM, and palette RAM; `tools/extract/check_ppu_capture.py` rejects malformed or undersized
 captures, replays captured BG/window rows against the framebuffer, and its selftest mutates both
-the header and line denominator. The real ingame frame-330 transition (hardware SCY `$07`) compares
-23,040 non-sprite pixels with zero differences. `tools/check_bootstrap.py` separately exercises
+the header, line denominator, and sprite compositor. Its DMG replay now covers colour-zero
+transparency, OBP mapping, OAM ordering, flips, 8x16 tiles, and behind-background priority. The real
+ingame frame-330 transition (hardware SCY `$07`) compares all 23,040 pixels with zero differences,
+and the enemies fixture does the same at frame 14,495. `tools/check_bootstrap.py` separately exercises
 normal and interrupted child returns
 through the shipping launcher helper. The zero-argument launcher reaches the native Godot window,
 an exact PTY Ctrl-C exits 130 without a Python traceback or residual project process, and implicit

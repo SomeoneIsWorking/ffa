@@ -101,6 +101,8 @@ class Machine {
         std::uint8_t wx   = 0;
         std::uint8_t wy   = 0;
         std::uint8_t bgp  = 0;
+        std::uint8_t obp0 = 0;
+        std::uint8_t obp1 = 0;
         std::array<std::uint8_t, 8192> vram{};
         std::array<std::uint8_t, 160> oam{};
         std::array<std::uint8_t, 64> bg_palettes{};

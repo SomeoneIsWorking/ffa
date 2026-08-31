@@ -234,6 +234,8 @@ void Machine::dispatch_lcd_line(std::uint8_t line) {
     state.wx           = read_io(GB_IO_WX);
     state.wy           = read_io(GB_IO_WY);
     state.bgp          = read_io(GB_IO_BGP);
+    state.obp0         = read_io(GB_IO_OBP0);
+    state.obp1         = read_io(GB_IO_OBP1);
     const auto copy    = [this](int access, auto& destination) {
         const auto source = direct(access);
         const auto count  = std::min(source.size(), destination.size());
@@ -282,12 +284,13 @@ bool Machine::write_ppu_capture(const std::filesystem::path& path, std::string& 
         }
     };
     out.write(magic.data(), magic.size());
-    write_u32(1);
+    write_u32(2);
     write_u32(static_cast<std::uint32_t>(ppu_lines_.size()));
     write_u64(frames_);
     for (const PpuLineState& state : ppu_lines_) {
-        const std::array<std::uint8_t, 9> registers{state.line, state.lcdc, state.stat, state.scx, state.scy,
-                                                    state.ly,   state.wx,   state.wy,   state.bgp};
+        const std::array<std::uint8_t, 11> registers{state.line, state.lcdc, state.stat, state.scx,
+                                                     state.scy,  state.ly,   state.wx,   state.wy,
+                                                     state.bgp,  state.obp0, state.obp1};
         out.write(reinterpret_cast<const char*>(registers.data()), registers.size());
         out.write(reinterpret_cast<const char*>(state.vram.data()), state.vram.size());
         out.write(reinterpret_cast<const char*>(state.oam.data()), state.oam.size());

@@ -49,14 +49,18 @@ def tile_address(tile_index: int, lcdc: int) -> int:
     return 0x1000 + signed_index * 16
 
 
-def sample_pixel(vram: bytes, lcdc: int, map_base: int, map_x: int, map_y: int, bgp: int) -> int:
+def sample_colour_index(vram: bytes, lcdc: int, map_base: int, map_x: int, map_y: int) -> int:
     tile_x, column = divmod(map_x & 0xFF, 8)
     tile_y, row = divmod(map_y & 0xFF, 8)
     tile_index = vram[map_base + tile_y * 32 + tile_x]
     address = tile_address(tile_index, lcdc) + row * 2
     low, high = vram[address], vram[address + 1]
     bit = 7 - column
-    colour = ((low >> bit) & 1) | (((high >> bit) & 1) << 1)
+    return ((low >> bit) & 1) | (((high >> bit) & 1) << 1)
+
+
+def sample_pixel(vram: bytes, lcdc: int, map_base: int, map_x: int, map_y: int, bgp: int) -> int:
+    colour = sample_colour_index(vram, lcdc, map_base, map_x, map_y)
     return (3 - ((bgp >> (colour * 2)) & 0x03)) * 85
 
 

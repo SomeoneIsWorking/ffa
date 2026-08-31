@@ -16,12 +16,13 @@ import sys
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 
-from check_extraction import read_png, sprite_covered_cells  # noqa: E402
-from check_vram_screen import sample_pixel  # noqa: E402
+from check_extraction import read_png  # noqa: E402
+from check_vram_screen import sample_colour_index  # noqa: E402
 
 MAGIC = b"FFAPPU1\0"
 HEADER = struct.Struct("<8sIIQ")
-REGISTER_BYTES = 9
+VERSION = 2
+REGISTER_BYTES = 11
 RECORD_BYTES = REGISTER_BYTES + 8192 + 160 + 64 + 64
 VISIBLE_LINES = set(range(144))
 
@@ -37,6 +38,8 @@ class PpuLine:
     wx: int
     wy: int
     bgp: int
+    obp0: int
+    obp1: int
     vram: bytes
     oam: bytes
     bg_palettes: bytes
@@ -49,7 +52,7 @@ def parse_capture(data: bytes) -> tuple[int, list[PpuLine]]:
     magic, version, count, frame = HEADER.unpack_from(data)
     if magic != MAGIC:
         raise ValueError(f"unexpected capture magic {magic!r}")
-    if version != 1:
+    if version != VERSION:
         raise ValueError(f"unsupported capture version {version}")
     expected = HEADER.size + count * RECORD_BYTES
     if len(data) != expected:
@@ -77,7 +80,7 @@ def validate_records(records: list[PpuLine]) -> str | None:
     if len(records) < 144:
         return f"only {len(records)} scanline record(s); a run must expose at least 144 lines"
     discontinuities = [
-        (index - 1, records[index - 1][0], records[index][0])
+        (index - 1, records[index - 1].line, records[index].line)
         for index in range(1, len(records))
         if records[index].line != (records[index - 1].line + 1) % 153
     ]
@@ -108,8 +111,9 @@ def check(path: pathlib.Path) -> int:
     return 0
 
 
-def render_row(record: PpuLine, y: int) -> bytes:
+def background_row(record: PpuLine, y: int) -> tuple[bytearray, list[int]]:
     pixels = bytearray(160 * 3)
+    colours = []
     background_map = 0x1C00 if record.lcdc & 0x08 else 0x1800
     window_map = 0x1C00 if record.lcdc & 0x40 else 0x1800
     for x in range(160):
@@ -118,8 +122,69 @@ def render_row(record: PpuLine, y: int) -> bytes:
             map_x, map_y, map_base = x - record.wx + 7, y - record.wy, window_map
         else:
             map_x, map_y, map_base = record.scx + x, record.scy + y, background_map
-        intensity = sample_pixel(record.vram, record.lcdc, map_base, map_x, map_y, record.bgp)
+        colour = sample_colour_index(record.vram, record.lcdc, map_base, map_x, map_y)
+        colours.append(colour)
+        intensity = (3 - ((record.bgp >> (colour * 2)) & 0x03)) * 85
         pixels[x * 3 : x * 3 + 3] = bytes((intensity,) * 3)
+    return pixels, colours
+
+
+def sprite_colour(record: PpuLine, sprite: tuple[int, int, int, int], x: int, y: int) -> int | None:
+    sy, sx, tile, attr = sprite
+    height = 16 if record.lcdc & 0x04 else 8
+    row = y - sy
+    column = x - sx
+    if attr & 0x40:
+        row = height - 1 - row
+    if attr & 0x20:
+        column = 7 - column
+    if height == 16:
+        tile &= 0xFE
+        if row >= 8:
+            tile += 1
+            row -= 8
+    address = tile * 16 + row * 2
+    bit = 7 - column
+    low, high = record.vram[address], record.vram[address + 1]
+    colour = ((low >> bit) & 1) | (((high >> bit) & 1) << 1)
+    if colour == 0:
+        return None
+    palette = record.obp1 if attr & 0x10 else record.obp0
+    return (3 - ((palette >> (colour * 2)) & 0x03)) * 85
+
+
+def sprites_on_line(record: PpuLine, y: int) -> list[tuple[int, int, int, int]]:
+    height = 16 if record.lcdc & 0x04 else 8
+    selected = []
+    for index in range(40):
+        sy_raw, sx_raw, tile, attr = record.oam[index * 4 : index * 4 + 4]
+        if sy_raw == 0 or sy_raw >= 160 or sx_raw == 0 or sx_raw >= 168:
+            continue
+        sy, sx = sy_raw - 16, sx_raw - 8
+        if sy <= y < sy + height:
+            selected.append((sy, sx, tile, attr, index))
+            if len(selected) == 10:
+                break
+    return [sprite[:4] for sprite in sorted(selected, key=lambda item: (item[1], item[4]))]
+
+
+def render_row(record: PpuLine, y: int) -> bytes:
+    pixels, background_colours = background_row(record, y)
+    if not record.lcdc & 0x02:
+        return bytes(pixels)
+    sprites = sprites_on_line(record, y)
+    for x in range(160):
+        for sprite in sprites:
+            sy, sx, _, attr = sprite
+            if not sx <= x < sx + 8:
+                continue
+            colour = sprite_colour(record, sprite, x, y)
+            if colour is None:
+                continue
+            if attr & 0x80 and background_colours[x] != 0:
+                break
+            pixels[x * 3 : x * 3 + 3] = bytes((colour,) * 3)
+            break
     return bytes(pixels)
 
 
@@ -142,28 +207,25 @@ def compare_screenshot(records: list[PpuLine], screenshot: pathlib.Path) -> int:
     mismatches = []
     for y in range(144):
         record = by_line[y]
-        covered, _ = sprite_covered_cells(record.oam, record.lcdc)
         expected = render_row(record, y)
         for x in range(160):
-            if (x // 8, y // 8) in covered:
-                continue
             compared += 1
             actual = rows[y][x * bpp : x * bpp + 3]
             wanted = expected[x * 3 : x * 3 + 3]
             if actual != wanted:
                 mismatches.append((x, y, tuple(wanted), tuple(actual)))
-    print(f"PPU scanline BG/window vs SameBoy framebuffer: {compared} pixels compared, "
+    print(f"PPU scanline BG/window/sprite vs SameBoy framebuffer: {compared} pixels compared, "
           f"{len(mismatches)} differ")
     if mismatches:
         print(f"FAIL — first mismatch: {mismatches[0]}", file=sys.stderr)
         return 1
-    print("OK — every non-sprite pixel matches its captured scanline state")
+    print("OK — every captured pixel matches its scanline state and DMG sprite compositor")
     return 0
 
 
 def selftest() -> int:
     def record(line: int, scx: int, vram_byte: int) -> bytes:
-        registers = bytes((line, 0x91, 0x00, scx, 0x00, line, 0x07, 0x00, 0xE4))
+        registers = bytes((line, 0x91, 0x00, scx, 0x00, line, 0x07, 0x00, 0xE4, 0xE4, 0xE4))
         vram = bytearray(8192)
         vram[32] = vram_byte
         vram[0x1801] = 1
@@ -174,20 +236,22 @@ def selftest() -> int:
         return registers + bytes(vram) + bytes(160 + 64 + 64)
 
     records = b"".join(record(line, line & 0xFF, line) for line in range(144))
-    valid = HEADER.pack(MAGIC, 1, 144, 7) + records
+    valid = HEADER.pack(MAGIC, VERSION, 144, 7) + records
     failures = []
+    valid_parsed: list[PpuLine] = []
     try:
-        frame, parsed = parse_capture(valid)
-        if frame != 7 or len(parsed) != 144 or parsed[1].vram == parsed[0].vram:
+        frame, valid_parsed = parse_capture(valid)
+        if frame != 7 or len(valid_parsed) != 144 or valid_parsed[1].vram == valid_parsed[0].vram:
             failures.append("valid capture did not preserve frame, denominator, and VRAM transition")
-        if render_row(parsed[0], 0) == render_row(dataclasses.replace(parsed[0], scx=8), 0):
+        if render_row(valid_parsed[0], 0) == render_row(dataclasses.replace(valid_parsed[0], scx=8), 0):
             failures.append("scanline renderer did not respond to captured fine scroll")
     except ValueError as error:
         failures.append(f"valid capture rejected: {error}")
     for name, corrupted in (
         ("truncated", valid[:-1]),
         ("wrong magic", b"BADMAGIC" + valid[8:]),
-        ("missing line", HEADER.pack(MAGIC, 1, 1, 7) + record(0, 0, 0)),
+        ("wrong version", HEADER.pack(MAGIC, VERSION + 1, 144, 7) + records),
+        ("missing line", HEADER.pack(MAGIC, VERSION, 1, 7) + record(0, 0, 0)),
     ):
         try:
             frame, parsed = parse_capture(corrupted)
@@ -198,10 +262,37 @@ def selftest() -> int:
                 failures.append(f"{name} corruption was accepted")
         except ValueError:
             pass
+    if valid_parsed:
+        broken_sequence = list(valid_parsed)
+        broken_sequence[20] = dataclasses.replace(broken_sequence[20], line=99)
+        if validate_records(broken_sequence) is None:
+            failures.append("a non-contiguous scanline sequence was accepted")
+        sprite_vram = bytearray(len(valid_parsed[0].vram))
+        for row in range(8):
+            sprite_vram[16 + row * 2] = 0xFF
+        sprite_oam = bytes((16, 16, 1, 0)) + bytes(156)
+        sprite_record = dataclasses.replace(
+            valid_parsed[0], lcdc=0x93, vram=bytes(sprite_vram), oam=sprite_oam, obp0=0xE4
+        )
+        sprite_row = render_row(sprite_record, 0)
+        if sprite_row[8 * 3 : 9 * 3] != bytes((170, 170, 170)):
+            failures.append("sprite tile colour was not composited through OBP0")
+        priority_vram = bytearray(sprite_vram)
+        priority_vram[0] = 0xFF
+        priority_record = dataclasses.replace(
+            sprite_record, vram=bytes(priority_vram), oam=bytes((16, 16, 1, 0x80)) + bytes(156)
+        )
+        if render_row(priority_record, 0)[8 * 3 : 9 * 3] != bytes((170, 170, 170)):
+            failures.append("a behind-background sprite did not yield to a nonzero BG pixel")
+        transparent_vram = bytearray(sprite_vram)
+        transparent_vram[16] = 0
+        transparent_record = dataclasses.replace(sprite_record, vram=bytes(transparent_vram))
+        if render_row(transparent_record, 0)[8 * 3 : 9 * 3] != bytes((255, 255, 255)):
+            failures.append("a colour-zero sprite pixel was not transparent")
     for failure in failures:
         print(f"SELFTEST FAIL — {failure}", file=sys.stderr)
     print(f"selftest: header/record bounds, line denominator, transition discriminator, and scanline "
-          f"rendering ({4 - len(failures)}/4 assertions passed)")
+          f"rendering and sprite composition ({10 - len(failures)}/10 assertions passed)")
     return 1 if failures else 0
 
 

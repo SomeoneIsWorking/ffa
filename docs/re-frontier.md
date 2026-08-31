@@ -57,7 +57,7 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 - notes: Decision: at Game Boy scale a hand-written core buys nothing but weeks of divergence-chasing. SameBoy also supplies the three hooks this architecture needs: GB_get_direct_access (state view), GB_set_execution_callback (native overrides), and rgbds .sym loading.
 
 ### ppu-timing — Timing-only PPU (LY/STAT/VBlank) + reference rasteriser
-- status: re-partial
+- status: re-verified
 - deps: sm83-core
 - evidence: Provided by SameBoy Core; its output is the reference picture. Verified by rendering the FFA title screen correctly.
 - where: src/gb/machine.cpp (framebuffer)
@@ -122,14 +122,13 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
   and at-least-144-line denominator; its selftest rejects truncated, wrong-magic, and undersized
   captures. A real 330-frame run produced 153 contiguous records covering all 144 visible lines.
 
-  PARTIALLY CLOSED 2026-08-31: `check_ppu_capture.py --screenshot` replays each captured line's
-  BG/window state and compares it against SameBoy's framebuffer, excluding only OAM-touched cells.
-  The real ingame fixture at frame 330 (hardware SCY=$07, 23,040 non-sprite pixels) compares with
-  zero differences, proving the transition-frame path rather than only a settled tail snapshot.
-
-  REMAINING BLINDNESS: pixels inside OAM-touched cells are excluded as in the settled-room gate;
-  sprite transparency and priority still need a per-pixel compositor before this step can be
-  promoted from re-partial to re-verified.
+  RE-VERIFIED 2026-08-31: `check_ppu_capture.py --screenshot` now replays each captured line's
+  BG/window state and DMG sprite pixels, including colour-zero transparency, OBP mapping, OAM
+  ordering, flips, 8x16 tiles, and behind-background priority. The real ingame transition fixture
+  at frame 330 (hardware SCY=$07) compares all 23,040 pixels with zero differences; the enemies
+  fixture compares another 23,040/23,040 at frame 14,495. The checker selftest rejects malformed
+  captures and exercises positive/negative sprite composition. DX/CGB palette rendering remains a
+  separate, explicitly unclaimed instrument path.
 - notes: render_room (tools/extract/dump_room.py) is an INSTRUMENT for verifying extraction, not the game view. It is validated by comparing it against SameBoy's own picture pixel for pixel in check-extract.sh, and that gate is itself validated against corrupted renders (instrument I008). The former requirement to validate against mGBA is retired: there is no hand-written rasteriser to validate, and SameBoy's picture is already the independent oracle.
 
 ### timing-surface — Enumerate every way cycle count can leak into game state
