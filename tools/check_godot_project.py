@@ -96,6 +96,7 @@ def main() -> int:
         "res://godot/game/native_npc_actor_self_test.gd",
         "res://godot/game/native_npc_roster_self_test.gd",
         "res://godot/game/native_npc_runtime_factory_self_test.gd",
+        "res://godot/game/room_object_slots_self_test.gd",
         "res://godot/app/native_room_npc_roster_self_test.gd",
         "res://godot/game/npc_spawn_state_self_test.gd",
         "res://godot/game/native_room_npc_spawns_self_test.gd",

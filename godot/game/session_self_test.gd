@@ -280,10 +280,12 @@ func _run_real_session() -> void:
 			session._fixed_tick(0)
 			ticks_until_damage += 1
 		_check(ticks_until_damage < 16 and source_target.current_hp == 0 and
-			source_target.pending_damage == 0 and not session._targets[0].active and
+			source_target.pending_damage == 0 and
+			session._npc_roster.target_index(source_object_id) < 0 and
+			session._npc_roster._room_object_slots.runtime_slot_for_object(source_object_id) < 0 and
 			not session.rabite_marker.visible and session._npc_roster.last_death_reward.ok and
 			session._npc_roster.death_dispatch_counts.get(source_object_id, 0) == 1,
-			"production death transition hides the source actor and applies its decoded reward once")
+			"production death transition frees the source actor and applies its decoded reward once")
 		for _tick in 64:
 			session._fixed_tick(0)
 		_check(session._npc_roster.death_dispatch_counts.get(source_object_id, 0) == 1,

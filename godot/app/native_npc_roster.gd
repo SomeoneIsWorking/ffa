@@ -8,6 +8,7 @@ const NpcDeathRewards = preload("res://godot/game/npc_death_rewards.gd")
 const NpcActionDispatcher = preload("res://godot/game/npc_action_dispatcher.gd")
 const VoxelScale = preload("res://godot/game/voxel_scale.gd")
 const SpawnTransaction = preload("res://godot/game/native_room_spawn_transaction.gd")
+const RoomObjectSlots = preload("res://godot/game/room_object_slots.gd")
 
 const ACTOR_IDS: Dictionary = {
 	"chibidevil": 0x10,
@@ -36,6 +37,7 @@ var _stats_by_index: Dictionary = {}
 var _random_state: RefCounted
 var _marker_parent: Node3D
 var _primary_marker: Sprite3D
+var _room_object_slots: RefCounted
 var room := Vector2i(-1, -1)
 
 static func load_from_file(path: String = "res://data/diorama/native-actors.txt") -> Dictionary:
@@ -153,6 +155,7 @@ static func create_room(activation: Dictionary, npc_spawn_table: Dictionary, pla
 		return created
 	var roster: RefCounted = created.roster
 	roster.room = active_room
+	roster._room_object_slots = RoomObjectSlots.new()
 	var transaction := SpawnTransaction.new(npc_spawn_table, random_state)
 	var spawned: Dictionary = transaction.execute(activation, player_tile, placement_query,
 		Callable(roster, "_spawn_source_actor"))
@@ -197,9 +200,8 @@ func _append_authored_actor(slot: int, entry: Dictionary, actor_id: int, random_
 	return _append_runtime(entry, actor_id, resolved.definition, resolved.stats, runtime)
 
 func _spawn_source_actor(request: Dictionary) -> Dictionary:
-	var slot := actors.size()
-	if slot >= TargetState.NPC_RUNTIME_RECORD_COUNT:
-		return _failure("room NPC spawn exceeds the eight source runtime slots")
+	if _room_object_slots == null:
+		return _failure("source room NPC spawn has no object-slot owner")
 	var npc_type := int(request.get("npc_type", -1))
 	var resolved: Dictionary = _resolve_definition_and_stats(npc_type, "room NPC type $%02x" % npc_type)
 	if not resolved.ok:
@@ -211,21 +213,25 @@ func _spawn_source_actor(request: Dictionary) -> Dictionary:
 	var floor_value: Variant = _floor_query.call(flat_position, flat_position)
 	if floor_value == null or not is_finite(float(floor_value)):
 		return _failure("room NPC type $%02x is outside authored walk space" % npc_type)
-	var runtime: Dictionary = RuntimeFactory.create_source_runtime(slot, npc_type,
+	var allocation: Dictionary = _room_object_slots.allocate_npc()
+	if not allocation.ok:
+		return allocation
+	var runtime_slot: int = int(allocation.runtime_slot)
+	var object_id: int = int(allocation.object_id)
+	var runtime: Dictionary = RuntimeFactory.create_source_runtime(runtime_slot, object_id, npc_type,
 		Vector3(position_xz.x, float(floor_value), position_xz.y), resolved.definition, resolved.stats,
 		_random_state, _floor_query, _behavior_table)
 	if not runtime.ok:
+		_room_object_slots.release_npc(object_id)
 		return runtime
-	var allocation: Dictionary = RuntimeFactory.source_object_id(slot)
-	if not allocation.ok:
-		return allocation
-	var entry := {"object_id": int(allocation.object_id), "position": runtime.target_record.position,
+	var entry := {"object_id": object_id, "position": runtime.target_record.position,
 		"direction": RuntimeFactory.INITIAL_DIRECTION, "source_spawn": true,
 		"request": request.duplicate(true)}
 	var appended: Dictionary = _append_runtime(entry, npc_type, resolved.definition, resolved.stats, runtime)
 	if not appended.ok:
+		_room_object_slots.release_npc(object_id)
 		return appended
-	return {"ok": true, "object_id": int(allocation.object_id)}
+	return {"ok": true, "object_id": object_id, "runtime_slot": runtime_slot}
 
 func _resolve_definition_and_stats(actor_id: int, label: String) -> Dictionary:
 	if _definitions.is_empty() or _stats_by_index.is_empty() or _behavior_table.is_empty() or \
@@ -247,14 +253,14 @@ func _resolve_definition_and_stats(actor_id: int, label: String) -> Dictionary:
 func _append_runtime(entry: Dictionary, actor_id: int, definition: Dictionary, stats: Dictionary,
 		runtime: Dictionary) -> Dictionary:
 	if _marker_parent != null:
-		var slot := actors.size()
-		var marker: Sprite3D = _primary_marker if slot == 0 else NpcBillboard.new()
-		if slot > 0:
+		var uses_primary := not markers.has(_primary_marker)
+		var marker: Sprite3D = _primary_marker if uses_primary else NpcBillboard.new()
+		if not uses_primary:
 			marker.name = "Npc_%02X" % int(entry.object_id)
 			_marker_parent.add_child(marker)
 		var billboard_error: Error = marker.load_from_definition(definition, _pose_direction(int(entry.direction)))
 		if billboard_error != OK:
-			if slot > 0:
+			if not uses_primary:
 				marker.queue_free()
 			return _failure("native actor $%02x presentation failed: %s" % [int(entry.object_id),
 				error_string(billboard_error)])
@@ -265,14 +271,14 @@ func _append_runtime(entry: Dictionary, actor_id: int, definition: Dictionary, s
 	records.append({"entry": entry, "actor_id": actor_id, "spawn": runtime.spawn,
 		"target": runtime.target, "definition": definition, "stats": stats,
 		"pose_direction": _pose_direction(int(entry.direction)), "pose_row": 0,
-		"actor": runtime.actor})
+		"actor": runtime.actor, "runtime_slot": runtime.target.runtime_slot})
 	return {"ok": true}
 
 func clear() -> Dictionary:
 	var removed := actors.size()
 	for index in range(markers.size()):
 		var marker: Sprite3D = markers[index]
-		if index == 0:
+		if marker == _primary_marker:
 			marker.visible = false
 		else:
 			marker.queue_free()
@@ -355,6 +361,7 @@ func tick(source_position_query: Callable, player_source: Vector2i, player_hp: i
 		return _failure("native NPC roster requires the source-position query")
 	var results: Array[Dictionary] = []
 	var spawn_requests: Array[Dictionary] = []
+	var source_death_indices: Array[int] = []
 	for index in range(actors.size()):
 		var actor: RefCounted = actors[index]
 		var npc_source: Variant = source_position_query.call(actor.position)
@@ -379,6 +386,8 @@ func tick(source_position_query: Callable, player_source: Vector2i, player_hp: i
 			result["death_reward"] = reward
 			last_death_reward = reward
 			death_dispatch_counts[object_id] = 1
+			if bool(records[index].entry.get("source_spawn", false)):
+				source_death_indices.append(index)
 		var presentation_source: Variant = source_position_query.call(actor.position)
 		if not presentation_source is Vector2i:
 			return _failure("native actor $%02x presentation coordinate conversion failed" %
@@ -392,7 +401,30 @@ func tick(source_position_query: Callable, player_source: Vector2i, player_hp: i
 			spawn_requests.append({"position": actor.presentation_position, "direction": actor.direction,
 				"owner_object_id": int(targets[index].object_id),
 				"projectile_type": int(result.action.projectile_type)})
+	for death_index in range(source_death_indices.size() - 1, -1, -1):
+		var removed := _remove_source_runtime(source_death_indices[death_index])
+		if not removed.ok:
+			return removed
 	return {"ok": true, "results": results, "spawn_requests": spawn_requests}
+
+func _remove_source_runtime(index: int) -> Dictionary:
+	if _room_object_slots == null or index < 0 or index >= records.size():
+		return _failure("source NPC removal has no matching room object record")
+	var object_id: int = int(targets[index].object_id)
+	var released: Dictionary = _room_object_slots.release_npc(object_id)
+	if not released.ok:
+		return released
+	if index < markers.size():
+		var marker: Sprite3D = markers[index]
+		if marker == _primary_marker:
+			marker.visible = false
+		else:
+			marker.queue_free()
+		markers.remove_at(index)
+	actors.remove_at(index)
+	targets.remove_at(index)
+	records.remove_at(index)
+	return {"ok": true, "object_id": object_id, "runtime_slot": int(released.runtime_slot)}
 
 func target_states() -> Array[RefCounted]:
 	var states: Array[RefCounted] = []

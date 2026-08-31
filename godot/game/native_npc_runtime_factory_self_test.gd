@@ -7,11 +7,6 @@ var _checks := 0
 var _failures := 0
 
 func _init() -> void:
-	var first := Factory.source_object_id(0)
-	var last := Factory.source_object_id(7)
-	_check(first.ok and first.object_id == 0x07 and last.ok and last.object_id == 0x0E,
-		"source NPC runtime slots pair with object IDs $07 through $0e after initObjects")
-	_check(not Factory.source_object_id(8).ok, "source NPC allocation rejects a ninth runtime slot")
 	var random_table := PackedByteArray()
 	for value in 256:
 		random_table.append(value)
@@ -35,7 +30,7 @@ func _init() -> void:
 		"touch_status_effect": 0,
 		"source": {"cpu_address": 0x59FE},
 	}
-	var created := Factory.create_source_runtime(0, 0x10, Vector3(3.0, 0.0, 4.0), definition,
+	var created := Factory.create_source_runtime(0, 7, 0x10, Vector3(3.0, 0.0, 4.0), definition,
 		stats, random, Callable(self, "_zero_floor"), {0: {"ok": true}})
 	_check(created.ok and created.target.object_id == 0x07 and created.actor.direction == 0x08 and
 		created.target.runtime_slot == 0,

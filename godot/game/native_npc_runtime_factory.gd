@@ -6,26 +6,14 @@ const NpcSpawnState = preload("res://godot/game/npc_spawn_state.gd")
 const TargetState = preload("res://godot/game/target_state.gd")
 const NativeNpcActor = preload("res://godot/game/native_npc_actor.gd")
 
-## `initObjects` reserves object slots $00..$06 before room NPC setup.  `spawnNPC` then takes the
-## first free object record and first free NPC runtime record, so an empty room pairs slot N with
-## object ID $07+N.  This owner keeps that source allocation rule beside the shared native actor
-## construction path instead of letting room activation manufacture IDs or directions.
-const FIRST_NPC_OBJECT_ID: int = 0x07
+## `FfaRoomObjectSlots` owns `spawnNPC`'s first-free object and NPC-runtime allocation. This
+## factory receives that resolved pair and owns only the decoded runtime construction.
 const INITIAL_DIRECTION: int = NpcActionDispatcher.DIRECTION_SOUTH
 
-static func source_object_id(runtime_slot: int) -> Dictionary:
-	if runtime_slot < 0 or runtime_slot >= TargetState.NPC_RUNTIME_RECORD_COUNT:
-		return _failure("source NPC runtime slot %d is outside 0..%d" %
-			[runtime_slot, TargetState.NPC_RUNTIME_RECORD_COUNT - 1])
-	return {"ok": true, "object_id": FIRST_NPC_OBJECT_ID + runtime_slot}
-
-static func create_source_runtime(runtime_slot: int, npc_type: int, position: Vector3,
+static func create_source_runtime(runtime_slot: int, object_id: int, npc_type: int, position: Vector3,
 		definition: Dictionary, stats: Dictionary, random_state: RefCounted, floor_query: Callable,
 		behavior_table: Dictionary) -> Dictionary:
-	var object_id := source_object_id(runtime_slot)
-	if not object_id.ok:
-		return object_id
-	return create_runtime(runtime_slot, int(object_id.object_id), npc_type, position, INITIAL_DIRECTION,
+	return create_runtime(runtime_slot, object_id, npc_type, position, INITIAL_DIRECTION,
 		definition, stats, random_state, floor_query, behavior_table)
 
 static func create_runtime(runtime_slot: int, object_id: int, npc_type: int, position: Vector3,

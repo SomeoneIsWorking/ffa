@@ -121,3 +121,13 @@ selectors and the empty replacement. The definition decoder resolves normal meta
 through bank 03 and fixed-ROM pointers below `$4000` through bank 00, which is required by
 `NPC_CHEST_4`'s `chestEmptyMetaspriteTable` at `$2cab`. This completes the actor presentation
 inputs, not their room-lifetime or collision/UI integration.
+
+Source tracing also rules out a chest-only proximity trigger. `createObject` and `spawnNPC` scan
+their respective object and NPC-runtime tables from the lowest free slot, while `destroyNPC` frees
+both records before the replacement is created. `FfaRoomObjectSlots` now preserves that independent
+allocation relation, and `FfaNativeNpcRoster` releases a dead source actor from both tables rather
+than retaining an inert target entry. `checkNpcsForCollisions` still scans object IDs `$07..$13` in
+order, accepts only strict X/Y separations below `$10`, and dispatches a `$80` object through
+`playerCollisionHandling`'s script-on-touch branch. The remaining resolution is that generic
+room-object collision boundary; reusing the dying actor's array index or adding a chest-only
+distance test would fabricate source behavior.
