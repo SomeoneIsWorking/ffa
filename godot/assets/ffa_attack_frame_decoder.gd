@@ -1,21 +1,82 @@
 class_name FfaAttackFrameDecoder
 extends RefCounted
 
-## Production decoder for FFA's immutable weapon-frame definitions.
+## Production decoder for FFA's immutable player attack-frame definitions.
 ##
 ## bank01:$5b6d (playerUseWeaponOrItem) reads the attack-frame header at the selected pointer.
 ## The base sword frame is bank01:$60ff, selected by the first entry in weaponAnimations at
-## bank01:$5dcd. Header bytes and directional stream pointers are retained as one definition; the
-## active attack timeline belongs to the game layer.
+## bank01:$5dcd. The item/spell menu subtracts one from the public equipped ID before indexing
+## itemAnimations at bank01:$5ddd. The labelled table has 64 bytes, while the valid final item ID
+## `$41` linearly reads the following zero byte; every selected nonzero frame is retained with its
+## directional streams. The active attack timeline belongs to the game layer.
 
 const FRAME_FIXED_BYTES: int = 10
 const DIRECTIONAL_STREAM_COUNT: int = 16
 const FRAME_BYTES: int = FRAME_FIXED_BYTES + DIRECTIONAL_STREAM_COUNT * 2
 const STREAM_RECORD_BYTES: int = 4
 const SWORD_FRAME_OFFSET: int = 0x60FF
+const ITEM_ANIMATIONS_OFFSET: int = 0x5DDD
+const ITEM_ANIMATION_TABLE_BYTES: int = 64
+const PUBLIC_ITEM_OR_SPELL_COUNT: int = 65
+const ATTACK_FRAME_TABLE_OFFSET: int = 0x5E1D
+const ATTACK_FRAME_TYPE_COUNT: int = 96
 
 static func decode_sword_frame(rom: PackedByteArray) -> Dictionary:
 	return decode_frame(rom, SWORD_FRAME_OFFSET)
+
+## Decode the menu-selected source attack families for public spell/item IDs 1..$41. The source
+## subtracts one before indexing itemAnimations, so this result is keyed by the public ID rather
+## than exposing a caller-specific table index. The last public ID preserves the source's adjacent
+## zero byte read after the 64-byte labelled table.
+static func decode_item_animation_set(rom: PackedByteArray) -> Dictionary:
+	var selection_end := ITEM_ANIMATIONS_OFFSET + PUBLIC_ITEM_OR_SPELL_COUNT
+	if selection_end > rom.size():
+		return _failure("ROM has %d bytes; item/spell animation selection needs bytes $%x..$%x" %
+			[rom.size(), ITEM_ANIMATIONS_OFFSET, selection_end - 1])
+	var animation_types: Dictionary = {}
+	var frames: Dictionary = {}
+	for table_index in PUBLIC_ITEM_OR_SPELL_COUNT:
+		var public_id := table_index + 1
+		var animation_type: int = rom[ITEM_ANIMATIONS_OFFSET + table_index]
+		animation_types[public_id] = animation_type
+		if animation_type == 0 or frames.has(animation_type):
+			continue
+		var decoded := decode_animation_frame(rom, animation_type)
+		if not decoded.ok:
+			return _failure("item/spell ID $%02x animation type $%02x: %s" %
+				[public_id, animation_type, decoded.error])
+		frames[animation_type] = decoded
+	return {"ok": true, "source": {"bank": 0x01, "cpu_address": ITEM_ANIMATIONS_OFFSET,
+		"rom_offset": ITEM_ANIMATIONS_OFFSET}, "animation_types": animation_types, "frames": frames}
+
+## Decode one entry from the 96-pointer attackFrames table at bank01:$5e1d. All nonzero table
+## pointers are bank-01 CPU addresses, which equal their offsets in the 256 KiB base ROM image.
+static func decode_animation_frame(rom: PackedByteArray, animation_type: int) -> Dictionary:
+	if animation_type < 0 or animation_type >= ATTACK_FRAME_TYPE_COUNT:
+		return _failure("attack frame type $%02x is outside the %d-entry source table" %
+			[animation_type, ATTACK_FRAME_TYPE_COUNT])
+	var pointer_offset := ATTACK_FRAME_TABLE_OFFSET + animation_type * 2
+	if pointer_offset + 2 > rom.size():
+		return _failure("ROM has %d bytes; attack frame pointer $%02x needs bytes $%x..$%x" %
+			[rom.size(), animation_type, pointer_offset, pointer_offset + 1])
+	var cpu_address := int(rom[pointer_offset]) | (int(rom[pointer_offset + 1]) << 8)
+	if cpu_address < 0x4000 or cpu_address >= 0x8000:
+		return _failure("attack frame type $%02x points outside bank 01: $%04x" %
+			[animation_type, cpu_address])
+	var frame := decode_frame(rom, cpu_address)
+	if not frame.ok:
+		return frame
+	var streams: Array = []
+	for stream_offset in frame.stream_offsets:
+		var stream := decode_stream(rom, stream_offset)
+		if not stream.ok:
+			return _failure("attack frame type $%02x stream $%04x: %s" %
+				[animation_type, stream_offset, stream.error])
+		streams.append(stream.records)
+	frame["animation_type"] = animation_type
+	frame["source_cpu_address"] = cpu_address
+	frame["streams"] = streams
+	return frame
 
 static func decode_frame(rom: PackedByteArray, offset: int) -> Dictionary:
 	if offset < 0 or offset + FRAME_BYTES > rom.size():

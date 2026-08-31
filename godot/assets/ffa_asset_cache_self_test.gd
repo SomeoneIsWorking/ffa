@@ -40,6 +40,9 @@ func _run() -> void:
 				int(source_tile) >= 0x9C and int(source_tile) <= 0xB3
 	_check(bundle.player_poses.poses.size() == 16 and moogle_sources_ok and
 			bundle.sword_streams.size() == 16 and
+		bundle.item_attack_frames.animation_types.size() == 65 and
+		bundle.item_attack_frames.animation_types[1] == 0x08 and
+		bundle.item_attack_frames.frames.has(0x0f) and
 		bundle.npc_definition_ids.size() > ACTOR_IDS.size() and bundle.npc_definitions.has(0x10) and
 		bundle.npc_definitions.has(0x0C) and bundle.npc_definitions.has(0x0D) and
 		bundle.npc_definitions.has(0x0E) and bundle.npc_definitions.has(0x0F) and

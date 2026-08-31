@@ -31,7 +31,8 @@ func _init() -> void:
 func _test_decoder_with_synthetic_bytes() -> void:
 	var required_size := maxi(
 		PlayerDecoder.PLAYER_GRAPHICS_OFFSET + PlayerDecoder.PLAYER_TILE_COUNT * PlayerDecoder.TILE_BYTES,
-		AttackFrameDecoder.SWORD_FRAME_OFFSET + AttackFrameDecoder.FRAME_BYTES)
+		maxi(AttackFrameDecoder.SWORD_FRAME_OFFSET + AttackFrameDecoder.FRAME_BYTES,
+			AttackFrameDecoder.ITEM_ANIMATIONS_OFFSET + AttackFrameDecoder.PUBLIC_ITEM_OR_SPELL_COUNT))
 	var bytes := PackedByteArray()
 	bytes.resize(required_size)
 	for index in bytes.size():
@@ -117,6 +118,10 @@ func _test_decoder_with_synthetic_bytes() -> void:
 	bytes[stream_offset + 6] = 0x0A
 	bytes[stream_offset + 7] = 0x90
 	bytes[stream_offset + 8] = 0x00
+	bytes[AttackFrameDecoder.ITEM_ANIMATIONS_OFFSET] = 0x08
+	var animation_pointer := AttackFrameDecoder.ATTACK_FRAME_TABLE_OFFSET + 0x08 * 2
+	bytes[animation_pointer] = AttackFrameDecoder.SWORD_FRAME_OFFSET & 0xFF
+	bytes[animation_pointer + 1] = AttackFrameDecoder.SWORD_FRAME_OFFSET >> 8
 	var sword_frame := AttackFrameDecoder.decode_sword_frame(bytes)
 	_check(sword_frame.ok, "synthetic sword attack frame is accepted")
 	if sword_frame.ok:
@@ -135,6 +140,10 @@ func _test_decoder_with_synthetic_bytes() -> void:
 				stream.records[0].source_y_offset == 3 and stream.records[0].source_x_offset == 16 and
 				stream.records[1].source_y_offset == -10,
 				"attack stream preserves controls and signed source offsets")
+	var item_animations := AttackFrameDecoder.decode_item_animation_set(bytes)
+	_check(item_animations.ok and item_animations.animation_types[1] == 0x08 and
+		item_animations.frames.has(0x08),
+		"item/spell animation table keeps public IDs while resolving their source frame pointers")
 
 	var missing_tile := PlayerDecoder.decode_tile(bytes, PlayerDecoder.PLAYER_TILE_COUNT)
 	_check(not missing_tile.ok, "decoder rejects a tile outside the evidenced player range")
@@ -173,6 +182,11 @@ func _test_real_rom_if_supplied() -> void:
 		_check(south_stream.records[0].source_y_offset == -9 and
 			south_stream.records[0].source_x_offset == -14,
 			"supplied sword stream preserves its first source-space offset")
+	var item_animations := AttackFrameDecoder.decode_item_animation_set(loaded.bytes)
+	_check(item_animations.ok and item_animations.animation_types[1] == 0x08 and
+		item_animations.animation_types[5] == 0x0c and item_animations.animation_types[0x17] == 0x0f and
+		item_animations.frames.has(0x08) and item_animations.frames.has(0x0f),
+		"supplied item/spell selections preserve Cure, Fire, and spell-book attack frame families")
 	var poses := PlayerDecoder.decode_pose_set(loaded.bytes)
 	var moogle_tiles_in_range: bool = bool(poses.ok)
 	if poses.ok:

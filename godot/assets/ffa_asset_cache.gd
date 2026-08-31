@@ -18,7 +18,7 @@ const DeathChestConversion = preload("res://godot/game/death_chest_conversion.gd
 
 const DEFAULT_CACHE_PATH := "user://ffa-install/assets-v1.bin"
 const CACHE_FORMAT := "ffa-native-assets"
-const CACHE_VERSION := 9
+const CACHE_VERSION := 10
 const CACHE_MAX_BYTES := 8 * 1024 * 1024
 const CACHE_MAGIC_HEX := "4646414341434845"
 const DIGEST_HEX_BYTES := 64
@@ -163,6 +163,9 @@ static func _build_bundle(rom: PackedByteArray, authored_actor_ids: Array[int]) 
 		if not stream.ok:
 			return _decode_failure("sword attack stream", stream)
 		sword_streams.append(stream.records)
+	var item_attack_frames := AttackFrameDecoder.decode_item_animation_set(rom)
+	if not item_attack_frames.ok:
+		return _decode_failure("item/spell attack frames", item_attack_frames)
 	var npc_spawn_table := NpcSpawnDecoder.decode(rom)
 	if not npc_spawn_table.ok:
 		return _decode_failure("NPC spawn table", npc_spawn_table)
@@ -215,6 +218,7 @@ static func _build_bundle(rom: PackedByteArray, authored_actor_ids: Array[int]) 
 		"player_poses": player_poses,
 		"sword_attack_frame": sword_frame,
 		"sword_streams": sword_streams,
+		"item_attack_frames": item_attack_frames,
 		"npc_definitions": definitions,
 		"npc_definition_ids": definition_ids.ids,
 		"npc_chest_programs": chest_programs,
@@ -248,6 +252,21 @@ static func _validate_bundle(bundle: Dictionary, definition_ids: Array[int]) -> 
 	var streams: Variant = bundle.get("sword_streams", [])
 	if not streams is Array or streams.size() != AttackFrameDecoder.DIRECTIONAL_STREAM_COUNT:
 		return "sword stream count is not %d" % AttackFrameDecoder.DIRECTIONAL_STREAM_COUNT
+	var item_attack_frames: Variant = bundle.get("item_attack_frames", {})
+	if not item_attack_frames is Dictionary or not item_attack_frames.get("ok", false):
+		return "item/spell attack frame set is missing"
+	var animation_types: Variant = item_attack_frames.get("animation_types", {})
+	if not animation_types is Dictionary or animation_types.size() != AttackFrameDecoder.PUBLIC_ITEM_OR_SPELL_COUNT:
+		return "item/spell animation selection count is not %d" % AttackFrameDecoder.PUBLIC_ITEM_OR_SPELL_COUNT
+	var item_frames: Variant = item_attack_frames.get("frames", {})
+	if not item_frames is Dictionary or item_frames.is_empty():
+		return "item/spell attack frame definitions are missing"
+	for public_id in animation_types:
+		var animation_type := int(animation_types[public_id])
+		if animation_type == 0:
+			continue
+		if not item_frames.has(animation_type) or not item_frames[animation_type].get("ok", false):
+			return "item/spell ID $%02x has no decoded attack frame" % int(public_id)
 	var definitions: Variant = bundle.get("npc_definitions", {})
 	if not definitions is Dictionary or definitions.size() != definition_ids.size():
 		return "NPC definition set does not match source-required actor set"
