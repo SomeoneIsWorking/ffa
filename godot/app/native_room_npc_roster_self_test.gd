@@ -28,7 +28,7 @@ func _init() -> void:
 	if roster.ok:
 		var target: Dictionary = roster.roster.targets[0]
 		var record: Dictionary = roster.roster.records[0]
-		_check(target.object_id == 0x07 and target.position == Vector3(73.0, 0.0, 42.0) and
+		_check(target.object_id == 0x07 and target.position == Vector3(73.5, 0.0, 43.0) and
 			record.entry.request.source_tile == Vector2i(6, 4),
 			"room roster creates the first source runtime object at its authored source-tile position")
 		_check(roster.roster.target_states().size() == 1 and roster.roster.clear().removed == 1 and
@@ -45,7 +45,7 @@ func _init() -> void:
 		var chest: RefCounted = death_roster.roster.death_chests[0] if death_roster.roster.death_chests.size() == 1 else null
 		_check(death_tick.ok and death_roster.roster.actors.is_empty() and chest != null and
 			chest.actor_id == 0x0c and chest.object_id == 7 and chest.runtime_slot == 0 and
-			chest.position == Vector3(72.5, 0.0, 41.0) and chest.open_script_index == 0x0438 and
+			chest.position == Vector3(73.5, 0.0, 43.0) and chest.open_script_index == 0x0438 and
 			death_roster.roster.room_object_collision_targets().size() == 1,
 			"source death replaces its released object/runtime pair with the selected static chest")
 		_check(death_roster.roster.death_chests[0].spawn_state.random_delay_byte == 0x30 and
@@ -98,7 +98,7 @@ func _zero_floor(_from: Vector3, _destination: Vector3) -> float:
 	return 0.0
 
 func _source_pixels(_position: Vector3) -> Vector2i:
-	return Vector2i(48, 32)
+	return Vector2i(56, 48)
 
 func _check(condition: bool, description: String) -> void:
 	_checks += 1

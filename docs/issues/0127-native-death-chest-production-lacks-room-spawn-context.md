@@ -139,3 +139,9 @@ the generic room-object collision collection, never through combat targets. The 
 the session still must apply the generic collision result to the player, start the selected chest
 runner, acknowledge its messages, and confirm its empty-chest replacement. Reusing the dying
 actor's array index or adding a chest-only distance test would still fabricate source behavior.
+
+`FfaNativeRoomSpawnCoordinates` now also preserves `createObject`'s bank00:`$0aae-$0abb` runtime
+coordinate conversion: raw DE spawn tiles become `(E + 1, D + 2) * 8` source pixels. The previous
+direct tile projection misplaced every source-spawned actor and made a death chest drift northwest;
+the shared coordinate owner now rejects raw tiles that source `createObject` cannot keep inside the
+20×16 runtime room.
