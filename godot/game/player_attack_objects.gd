@@ -59,7 +59,7 @@ func attack_probes() -> Array[Dictionary]:
 	var probes: Array[Dictionary] = []
 	for slot in active_slots():
 		var frame: Dictionary = slot.frame
-		probes.append({"object_id": int(slot.slot_id), "collision_flags": int(frame.get("collision_flags", 0)),
+		probes.append({"object_id": int(slot.slot_id), "collision_flags": int(slot.collision_flags),
 			"range_pixels": int(frame.get("range_pixels", 0)), "direction": int(slot.direction),
 				"position": slot.position})
 	return probes
@@ -101,6 +101,7 @@ func _activate_frame(frame_type: int, frames: Dictionary, stream_index: int, sou
 		"speed_ticks": speed_ticks,
 		"speed_timer": speed_ticks,
 		"function_state": 1,
+		"collision_flags": int(frame.get("collision_flags", 0)),
 		"motion_direction": motion_direction,
 		"record": records[0],
 	}
@@ -155,7 +156,11 @@ func _start_motion(slot_id: int) -> bool:
 	var speed := int((slot.record as Dictionary).sprite_selector)
 	if speed <= 0:
 		return _fail("attack slot %d motion state has invalid speed %d" % [slot_id, speed])
+	var collision_flags := int(slot.collision_flags)
+	if collision_flags != 0x40 and (collision_flags & 0xf0) != 0x50:
+		collision_flags = 0x4a
 	slot.function_state = 2
+	slot.collision_flags = collision_flags
 	slot.motion_speed = speed
 	slot.motion_anchor = slot.position - Vector3(
 		int((slot.record as Dictionary).source_x_offset) * VoxelScale.VOXEL_SIZE, 0.0,

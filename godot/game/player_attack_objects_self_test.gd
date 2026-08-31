@@ -37,7 +37,7 @@ func _init() -> void:
 		"each attack record snapshots the player origin when source code moves that object")
 	_check(parent_probe.direction == 0x58,
 		"each attack record replaces the selected object's source direction")
-	var motion_frame := {"ok": true, "object_id": 5, "speed_ticks": 4,
+	var motion_frame := {"ok": true, "object_id": 5, "speed_ticks": 4, "collision_flags": 0x31,
 		"programs": [_program([{"control": 0x65, "sprite_selector": 0x11,
 			"source_y_offset": 3, "source_x_offset": 0}])]}
 	var motion_objects: RefCounted = AttackObjects.new()
@@ -47,6 +47,8 @@ func _init() -> void:
 	_check(motion_objects.slots[5].function_state == 2 and is_equal_approx(launch_probe.position.x, 3.0625) and
 		is_equal_approx(launch_probe.position.z, 4.1875),
 		"state 2 immediately moves by its sprite-byte speed before applying the record offset")
+	_check(int(launch_probe.collision_flags) == 0x4a,
+		"state 2 promotes ordinary collision flags to bank01's moving-object class $4A")
 	_check(motion_objects.tick({1: motion_frame}), "state 2 waits for the source half-speed timer")
 	_check(is_equal_approx(motion_objects.attack_probes()[0].position.x, 3.0625),
 		"state 2 preserves the object position until its source timer expires")
@@ -59,6 +61,17 @@ func _init() -> void:
 	_check(odd_speed_objects.begin(1, {1: odd_speed_frame}, 0, Vector3.ZERO, 0x08) and
 		odd_speed_objects.tick({1: odd_speed_frame}),
 		"state 2 preserves bank01's shift-right timing for an odd header speed")
+	var preserved_collision_frame := motion_frame.duplicate(true)
+	preserved_collision_frame.collision_flags = 0x40
+	var preserved_collision_objects: RefCounted = AttackObjects.new()
+	_check(preserved_collision_objects.begin(1, {1: preserved_collision_frame}, 0, Vector3.ZERO, 0x01) and
+		int(preserved_collision_objects.attack_probes()[0].collision_flags) == 0x40,
+		"state 2 preserves source collision class $40")
+	preserved_collision_frame.collision_flags = 0x53
+	preserved_collision_objects = AttackObjects.new()
+	_check(preserved_collision_objects.begin(1, {1: preserved_collision_frame}, 0, Vector3.ZERO, 0x01) and
+		int(preserved_collision_objects.attack_probes()[0].collision_flags) == 0x53,
+		"state 2 preserves source collision class $5x")
 	var late_motion_frame := motion_frame.duplicate(true)
 	late_motion_frame.programs = [_program([{"control": 0x50, "sprite_selector": 0x11},
 		{"control": 0x65, "sprite_selector": 0x11, "source_y_offset": 0, "source_x_offset": 0}])]
