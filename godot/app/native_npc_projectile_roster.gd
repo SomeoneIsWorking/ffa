@@ -26,7 +26,8 @@ static func create(definitions: Dictionary, floor_query: Callable, marker_parent
 	roster._marker_parent = marker_parent
 	return {"ok": true, "roster": roster}
 
-func spawn(position: Vector3, direction: int, owner_object_id: int, projectile_type: int) -> Dictionary:
+func spawn(position: Vector3, direction: int, owner_object_id: int, projectile_type: int,
+		target_position: Variant = null) -> Dictionary:
 	if projectiles.size() >= RUNTIME_SLOT_COUNT:
 		return {"ok": true, "spawned": false, "phase": "full"}
 	if not _definitions.has(projectile_type):
@@ -34,7 +35,8 @@ func spawn(position: Vector3, direction: int, owner_object_id: int, projectile_t
 	var definition: Dictionary = _definitions[projectile_type]
 	if not definition.get("ok", false):
 		return _failure("projectile type $%02x has an invalid decoded definition" % projectile_type)
-	var projectile_result := Projectile.create(definition, position, direction, owner_object_id)
+	var projectile_result := Projectile.create(definition, position, direction, owner_object_id,
+		target_position)
 	if not projectile_result.ok:
 		return _failure(projectile_result.error)
 	var marker := Billboard.new()

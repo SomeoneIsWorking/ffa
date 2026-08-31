@@ -9,12 +9,12 @@ func load_from_definition(definition: Dictionary) -> Error:
 	var graphics: Dictionary = definition.get("graphics", {})
 	var tile_order: Dictionary = definition.get("tile_order", {})
 	var tile_count := int(graphics.get("tile_count", 0))
-	if not definition.get("ok", false) or tile_count != 8:
+	if not definition.get("ok", false) or tile_count <= 0 or tile_count > 8 or tile_count % 2 != 0:
 		return ERR_INVALID_DATA
 	var order: PackedByteArray = tile_order.get("entries", PackedByteArray())
 	if order.size() != tile_count:
 		return ERR_INVALID_DATA
-	var image := Image.create(16, 32, false, Image.FORMAT_RGBA8)
+	var image := Image.create(16, (tile_count / 2) * 8, false, Image.FORMAT_RGBA8)
 	for destination in tile_count:
 		var decoded := Decoder.decode_tile(definition, int(order[destination]))
 		if not decoded.ok:

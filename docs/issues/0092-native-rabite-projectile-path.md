@@ -14,18 +14,21 @@ stats byte `+9`. `bank09:$4479` type `$00` is a
 `$00`, and simple pattern bytes `$11,$08,$00,$00`. `ffa_projectile_decoder.gd` now decodes all 40
 bounded rows and their 2bpp presentation during native initialization; the ROM is then released and
 no native tick reads it. Eleven rows (`$00`, `$02`, `$03`, `$05`, `$09`, `$0d`, `$0e`, `$0f`, `$1f`,
-`$23`, `$24`) share the source `$62` cardinal movement family.
+`$23`, `$24`) share the source `$62` cardinal movement family; the remaining enemy-ranged rows with
+collision flags `$72` use the separate source aim-and-steer path.
 
 `npc_action_dispatcher.gd` emits a typed spawn request for action `$02`. The app-owned
 `native_npc_projectile_roster.gd` preserves FFA's three runtime slots and selects the decoded
 definition by each spawn request, while `npc_projectile.gd` ports the initial delay, decoded speed
-cadence, cardinal direction rotation, 8-pixel movement, and inclusive size-range player collision
-on the common 1/16 voxel lattice. `enemy_projectile_damage.gd`
+cadence, cardinal direction rotation, aimed `$72` vector initialization, eight-step free-direction
+steering, and inclusive size-range player collision on the common 1/16 voxel lattice.
+`enemy_projectile_damage.gd`
 applies the source elemental-resistance reduction and delegates the shared `playerHit` arithmetic
 to `player_hit_damage.gd`.
 
 The self-test uses a synthetic bounded table plus the supplied validated ROM. The real session test
 forces action `$02` at an authored position, proves the projectile marker is created and consumed on
-the player, and verifies native HP/timer state. Remaining gap: `$72`, `$3a`, melee, pattern,
+the player, and verifies native HP/timer state; it also spawns a four-tile `$72` definition and
+advances its aimed vector through the production roster. Remaining gap: `$3a`, melee, pattern,
 status-effect, and shield-collision families require their own source-backed owners; no unsupported
-class is silently treated as a `$62` cardinal projectile.
+class is silently treated as a `$62` cardinal or `$72` free-direction projectile.

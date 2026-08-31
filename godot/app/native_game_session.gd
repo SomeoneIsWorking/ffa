@@ -379,7 +379,7 @@ func _tick_npc_actor() -> void:
 	_last_damage_application = {}
 	for request in result.spawn_requests:
 		var spawned: Dictionary = _projectile_roster.spawn(request.position, int(request.direction),
-			int(request.owner_object_id), int(request.projectile_type))
+			int(request.owner_object_id), int(request.projectile_type), _player.position)
 		if not spawned.ok:
 			_fail_session("native projectile spawn failed: %s" % spawned.error)
 			return

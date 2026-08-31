@@ -4,6 +4,7 @@ const Decoder = preload("res://godot/assets/ffa_projectile_decoder.gd")
 const Projectile = preload("res://godot/game/npc_projectile.gd")
 const Dispatcher = preload("res://godot/game/npc_action_dispatcher.gd")
 const Damage = preload("res://godot/game/enemy_projectile_damage.gd")
+const Billboard = preload("res://godot/app/projectile_billboard.gd")
 const VoxelScale = preload("res://godot/game/voxel_scale.gd")
 const RomSource = preload("res://godot/assets/ffa_rom_source.gd")
 
@@ -13,6 +14,7 @@ var _failures := 0
 func _init() -> void:
 	_test_decoder()
 	_test_projectile_timing_and_directions()
+	_test_free_direction()
 	_test_damage()
 	_test_real_rom_if_supplied()
 	print("%d check(s) run, %d failed" % [_checks, _failures])
@@ -101,6 +103,31 @@ func _test_damage() -> void:
 		"projectile elemental resistance reduces power by one quarter before playerHit")
 	var invalid := Damage.resolve(10, 1, 0, 0, 0, 0x100)
 	_check(not invalid.ok, "projectile damage rejects values outside source byte widths")
+
+func _test_free_direction() -> void:
+	var definition := _synthetic_definition().duplicate(true)
+	definition.collision_flags = 0x72
+	var missing_target := Projectile.create(definition, Vector3.ZERO, Dispatcher.DIRECTION_EAST)
+	_check(not missing_target.ok and "player position" in missing_target.error,
+		"free-direction projectiles refuse an unbound aim target")
+	var target := Vector3(8.0 * VoxelScale.VOXEL_SIZE, 0.0, 0.0)
+	var result := Projectile.create(definition, Vector3.ZERO, Dispatcher.DIRECTION_EAST, 7, target)
+	_check(result.ok, "native projectile accepts the decoded free-direction definition")
+	if not result.ok:
+		return
+	var projectile: RefCounted = result.projectile
+	var first: Dictionary = projectile.tick(Callable(self, "_floor_query"), Vector3(99.0, 0.0, 0.0))
+	_check(first.ok and first.phase == "moved" and projectile._free_vector != Vector2i.ZERO and
+		projectile._movement_speed == 4 and
+		is_equal_approx(projectile.position.x, 4.0 * VoxelScale.VOXEL_SIZE),
+		"free-direction projectiles aim at the player and apply the source vector scale")
+	var compact := definition.duplicate(true)
+	compact.graphics.tile_count = 4
+	compact.tile_order.entries = PackedByteArray([0, 1, 2, 3])
+	var marker := Billboard.new()
+	_check(marker.load_from_definition(compact) == OK,
+		"projectile billboard accepts the source's four-tile free-direction art")
+	marker.free()
 
 func _test_real_rom_if_supplied() -> void:
 	if OS.get_environment(RomSource.ENV_KEY).strip_edges().is_empty():
