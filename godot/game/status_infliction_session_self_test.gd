@@ -1,0 +1,80 @@
+extends SceneTree
+
+const InputFrame = preload("res://godot/game/input_frame.gd")
+const PlayerStatus = preload("res://godot/game/player_status.gd")
+const StatusTestSupport = preload("res://godot/game/status_test_support.gd")
+
+var _checks := 0
+var _failures: Array[String] = []
+
+func _init() -> void:
+	call_deferred("_run")
+
+func _run() -> void:
+	var game: Node = load("res://godot/game.tscn").instantiate()
+	root.add_child(game)
+	await process_frame
+	var session: Node = game.get_node("Session")
+	var seed: Vector2i = StatusTestSupport.find_infliction_seed(
+		session._random_state, PlayerStatus.MOOGLE)
+	_check(seed.x >= 0 and seed.y >= 0,
+		"the production random table contains a positive Moogle infliction case")
+	session._random_state.state0 = seed.x
+	session._random_state.state1 = seed.y
+	session._player.synchronize_input(InputFrame.A)
+	var tick_before: int = session._player.tick_count
+	var result: Dictionary = session._resolve_status_after_hit(PlayerStatus.MOOGLE, 1)
+	_check(result.ok and result.inflicted == PlayerStatus.MOOGLE and result.deferred and
+		session._status_infliction.is_active() and
+		session._status_infliction.last_sfx_request == 0x06 and
+		session.status_infliction_overlay.visible and
+		not session._player_status.has(PlayerStatus.MOOGLE) and session._player_defense == 6,
+		"the shipping hit boundary defers status/DP and requests source SFX $06")
+	for _tick in 5:
+		session._fixed_tick(InputFrame.A)
+	session._fixed_tick(InputFrame.A)
+	session._fixed_tick(InputFrame.A)
+	_check(session._player.tick_count == tick_before and
+		session._status_infliction.view().waiting and
+		session._status_infliction.view().label == "Moog" and
+		not session._player_status.has(PlayerStatus.MOOGLE),
+		"the exact five-call open pauses gameplay and cannot consume the held damage-frame button")
+	session._fixed_tick(0)
+	session._fixed_tick(InputFrame.B)
+	for _tick in 8:
+		session._fixed_tick(0)
+	session._update_presentation()
+	_check(session._player_status.has(PlayerStatus.MOOGLE) and
+		session._weapon_inputs.base_dp == 6 and session._player_defense == 0 and
+		session._status_infliction.last_music_request == 0x12 and
+		not session._status_infliction.is_active() and
+		not session.status_infliction_overlay.visible,
+		"the exact residual scan/close applies Moogle and requests source music $12")
+	_check(session._player_status.clear(PlayerStatus.MOOGLE).ok and
+		session._refresh_player_combat_totals().ok, "the lethal-hit fixture clears Moogle")
+	session._random_state.state0 = seed.x
+	session._random_state.state1 = seed.y
+	var lethal_result: Dictionary = session._resolve_status_after_hit(PlayerStatus.MOOGLE, 1)
+	session._player_defeated = true
+	_dismiss_status_infliction(session)
+	_check(lethal_result.ok and session._player_status.has(PlayerStatus.MOOGLE),
+		"a status window already started by a lethal hit still completes before the defeat freeze")
+	game.queue_free()
+	for failure in _failures:
+		push_error("FFA status-infliction session self-test: " + failure)
+	if _failures.is_empty():
+		print("FFA status-infliction session self-test: %d production checks passed" % _checks)
+	quit(1 if not _failures.is_empty() else 0)
+func _dismiss_status_infliction(session: Node) -> void:
+	var ticks: int = 0
+	while session._status_infliction.is_active() and ticks < 64:
+		var held: int = InputFrame.B if session._status_infliction.view().waiting else 0
+		session._fixed_tick(held)
+		ticks += 1
+	_check(not session._status_infliction.is_active(),
+		"the lethal-hit status window completes within its bounded source timing")
+
+func _check(condition: bool, description: String) -> void:
+	_checks += 1
+	if not condition:
+		_failures.append(description)

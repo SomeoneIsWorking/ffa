@@ -15,7 +15,7 @@ from check_godot_project import find_godot
 
 
 REPO = pathlib.Path(__file__).resolve().parents[1]
-BUILD = REPO / "build-clang"
+BUILD = REPO / "build"
 SCRATCH = REPO / "scratch" / "tests" / "npc-action-oracle"
 GUEST = SCRATCH / "guest.jsonl"
 NATIVE = SCRATCH / "native.jsonl"
@@ -202,7 +202,7 @@ def run(command: list[str | pathlib.Path]) -> None:
 def run_live() -> int:
     executable = BUILD / "ffa-npc-action-oracle"
     if not (BUILD / "CMakeCache.txt").is_file():
-        raise OracleError(f"missing configured build tree {BUILD}; configure build-clang first")
+        raise OracleError(f"missing configured build tree {BUILD}; configure build first")
     godot = find_godot()
     if godot is None:
         raise OracleError("Godot 4 executable not found; set GODOT_BIN or install the platform package")

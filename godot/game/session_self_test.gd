@@ -7,6 +7,7 @@ const Dispatcher = preload("res://godot/game/npc_action_dispatcher.gd")
 const NpcBehavior = preload("res://godot/game/npc_behavior.gd")
 const VoxelScale = preload("res://godot/game/voxel_scale.gd")
 const PlayerStatus = preload("res://godot/game/player_status.gd")
+const StatusTestSupport = preload("res://godot/game/status_test_support.gd")
 const PlayerDecoder = preload("res://godot/assets/ffa_player_decoder.gd")
 const Inventory = preload("res://godot/game/inventory.gd")
 const SaveStore = preload("res://godot/game/native_save_store.gd")
@@ -402,12 +403,14 @@ func _run_real_session() -> void:
 	await process_frame
 	var status_session: Node = status_game.get_node("Session")
 	status_session._npc_actor.blocked_on_opaque_action = true
-	var moogle_seed := _find_status_seed(status_session._random_state, PlayerStatus.MOOGLE)
+	var moogle_seed := StatusTestSupport.find_infliction_seed(
+		status_session._random_state, PlayerStatus.MOOGLE)
 	_check(moogle_seed.x >= 0 and moogle_seed.y >= 0,
 		"real FFA random table exposes a positive Moogle infliction case")
 	status_session._random_state.state0 = moogle_seed.x
 	status_session._random_state.state1 = moogle_seed.y
 	var moogle_hit: Dictionary = status_session._resolve_status_after_hit(PlayerStatus.MOOGLE, 1)
+	_dismiss_status_infliction(status_session)
 	status_session._update_presentation()
 	_check(moogle_hit.ok and moogle_hit.inflicted == PlayerStatus.MOOGLE and
 		status_session._player_status.has(PlayerStatus.MOOGLE) and
@@ -458,17 +461,6 @@ func _run_real_session() -> void:
 		status_session._last_status_tick.expired == PlayerStatus.MOOGLE and
 		status_session._weapon_inputs.base_dp == 6 and status_session._player_defense == 6,
 		"natural Moogle expiry restores the current equipment-derived defense")
-	var status_roll_state0: int = status_session._random_state.state0
-	var status_roll_state1: int = status_session._random_state.state1
-	var status_roll_sample: Dictionary = status_session._random_state.next_byte()
-	var expected_status_roll: Dictionary = PlayerStatus.resolve_infliction(
-		PlayerStatus.CLEARABLE_MASK, int(status_roll_sample.value))
-	status_session._random_state.state0 = status_roll_state0
-	status_session._random_state.state1 = status_roll_state1
-	var resolved_status_roll: Dictionary = status_session._resolve_status_after_hit(
-		PlayerStatus.CLEARABLE_MASK, 1)
-	_check(resolved_status_roll.ok and resolved_status_roll.inflicted == expected_status_roll.inflicted,
-		"production damage boundary applies the FFA second-roll status chance")
 	_check(status_session._inventory.give_item(14).added and status_session._inventory.equip_item(14),
 		"production session equips the decoded Pure status item")
 	_check(status_session._player_status.apply(PlayerStatus.CLEARABLE_MASK | PlayerStatus.FUJI_ASK),
@@ -671,21 +663,14 @@ func _run_real_session() -> void:
 		print("FFA Godot session self-test: %d real-ROM checks passed" % _checks)
 	quit(1 if not _failures.is_empty() else 0)
 
-func _find_status_seed(random_state: RefCounted, status_mask: int) -> Vector2i:
-	var original := Vector2i(int(random_state.state0), int(random_state.state1))
-	for state0 in 0x100:
-		for state1 in 0x100:
-			random_state.state0 = state0
-			random_state.state1 = state1
-			var sample: Dictionary = random_state.next_byte()
-			var resolved: Dictionary = PlayerStatus.resolve_infliction(status_mask, int(sample.value))
-			if resolved.ok and int(resolved.inflicted) == status_mask:
-				random_state.state0 = original.x
-				random_state.state1 = original.y
-				return Vector2i(state0, state1)
-	random_state.state0 = original.x
-	random_state.state1 = original.y
-	return Vector2i(-1, -1)
+func _dismiss_status_infliction(session: Node) -> void:
+	var ticks: int = 0
+	while session._status_infliction.is_active() and ticks < 64:
+		var held: int = InputFrame.A if session._status_infliction.view().waiting else 0
+		session._fixed_tick(held)
+		ticks += 1
+	_check(not session._status_infliction.is_active(),
+		"production status-infliction modal completes within its bounded source timing")
 
 func _cleanup_menu_saves() -> void:
 	for slot in [1, 2]:

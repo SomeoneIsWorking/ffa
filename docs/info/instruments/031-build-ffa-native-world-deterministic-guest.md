@@ -7,7 +7,7 @@ created: 2026-08-28
 
 ## Instrument
 
-`build-clang/ffa-native-world` — deterministic and interactive guest-independent native session/world renderer
+`build/ffa-native-world` — deterministic and interactive guest-independent native session/world renderer
 
 ## Validated by
 

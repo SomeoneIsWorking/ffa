@@ -36,11 +36,11 @@ static func refresh_after_clear(effect_result: Dictionary, refresh_totals: Calla
 	refreshed["refreshed"] = true
 	return refreshed
 
-## Resolve playerHit's post-damage status roll and apply the resulting flags.
-static func resolve_after_hit(status: RefCounted, random_state: RefCounted,
-		status_mask: int, damage: int) -> Dictionary:
-	if status == null or random_state == null:
-		return _failure("status hit resolution requires status and random owners")
+## Resolve playerHit's post-damage status roll without applying it. The production status-window
+## transaction uses this seam because FFA waits until its modal closes before starting timers.
+static func roll_after_hit(random_state: RefCounted, status_mask: int, damage: int) -> Dictionary:
+	if random_state == null:
+		return _failure("status hit roll requires a random owner")
 	if damage <= 0 or status_mask & PlayerStatus.CLEARABLE_MASK == 0:
 		return {"ok": true, "inflicted": 0}
 	var random_result: Dictionary = random_state.next_byte()
@@ -49,12 +49,23 @@ static func resolve_after_hit(status: RefCounted, random_state: RefCounted,
 	var roll: Dictionary = PlayerStatus.resolve_infliction(status_mask, int(random_result.value))
 	if not roll.ok:
 		return roll
-	var inflicted := int(roll.inflicted)
+	return {"ok": true, "inflicted": int(roll.inflicted),
+		"random_byte": int(random_result.value)}
+
+## Compatibility composition for non-window callers that deliberately need immediate application.
+static func resolve_after_hit(status: RefCounted, random_state: RefCounted,
+		status_mask: int, damage: int) -> Dictionary:
+	if status == null:
+		return _failure("status hit resolution requires a status owner")
+	var result: Dictionary = roll_after_hit(random_state, status_mask, damage)
+	if not result.ok:
+		return result
+	var inflicted := int(result.inflicted)
 	if inflicted != 0:
 		var status_result: Dictionary = status.inflict(inflicted)
 		if not status_result.ok:
 			return status_result
-	return {"ok": true, "inflicted": inflicted, "random_byte": int(random_result.value)}
+	return result
 
 ## Advance timers and apply their bounded HP deltas through the authoritative vitals owner.
 static func tick(status: RefCounted, vitals: RefCounted, main_game_state: int = 0) -> Dictionary:

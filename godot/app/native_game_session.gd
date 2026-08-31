@@ -30,6 +30,7 @@ const SaveController = preload("res://godot/game/native_save_controller.gd")
 const NativeMenuState = preload("res://godot/game/native_menu.gd")
 const PhysicalInput = preload("res://godot/app/physical_input.gd")
 const DarkWorldPresentation = preload("res://godot/app/dark_world_presentation.gd")
+const NativeStatusInflictionController = preload("res://godot/app/native_status_infliction_controller.gd")
 const PlayerState = preload("res://godot/game/player_state.gd")
 const InputFrame = preload("res://godot/game/input_frame.gd")
 @onready var world = $World
@@ -42,6 +43,7 @@ const InputFrame = preload("res://godot/game/input_frame.gd")
 @onready var status_label: Label = $Hud/Status
 @onready var menu_overlay: Control = $Hud/MenuOverlay
 @onready var level_up_overlay: Control = $Hud/LevelUpOverlay
+@onready var status_infliction_overlay: Control = $Hud/StatusInflictionOverlay
 
 var _player: RefCounted
 var _driver: RefCounted
@@ -65,6 +67,7 @@ var _save_controller: RefCounted
 var _player_vitals: RefCounted
 var _player_mana: RefCounted
 var _player_status: RefCounted
+var _status_infliction: RefCounted
 var _progression: RefCounted
 var _level_up: RefCounted
 var _player_effects: RefCounted
@@ -107,22 +110,16 @@ func _ready() -> void:
 		return
 	var actor_source := NativeNpcRoster.load_from_file()
 	if not actor_source.ok:
-		_rom_error = "native actor source failed: %s" % actor_source.error
-		status_label.text = _rom_error
-		set_process(false)
+		_fail_session("native actor source failed: %s" % actor_source.error)
 		return
 	var actor_ids := NativeNpcRoster.required_actor_ids(actor_source.entries)
 	if not actor_ids.ok:
-		_rom_error = "native actor source failed: %s" % actor_ids.error
-		status_label.text = _rom_error
-		set_process(false)
+		_fail_session("native actor source failed: %s" % actor_ids.error)
 		return
 	var cached := AssetCache.load_or_build(loaded.bytes, actor_ids.actor_ids)
 	loaded.erase("bytes")
 	if not cached.ok:
-		_rom_error = "FFA asset provisioning failed: %s" % cached.error
-		status_label.text = _rom_error
-		set_process(false)
+		_fail_session("FFA asset provisioning failed: %s" % cached.error)
 		return
 	var bundle: Dictionary = cached.bundle
 	_sword_attack_frame = bundle.sword_attack_frame
@@ -139,15 +136,11 @@ func _ready() -> void:
 	var progression_tables: Dictionary = bundle.progression_tables
 	var new_game_state := NewGameState.create(_equipment_definitions)
 	if not new_game_state.ok:
-		_rom_error = "FFA new-game state failed: %s" % new_game_state.error
-		status_label.text = _rom_error
-		set_process(false)
+		_fail_session("FFA new-game state failed: %s" % new_game_state.error)
 		return
 	var inventory_result := Inventory.create(_item_definitions, _spell_definitions, _equipment_definitions)
 	if not inventory_result.ok:
-		_rom_error = "native inventory setup failed: %s" % inventory_result.error
-		status_label.text = _rom_error
-		set_process(false)
+		_fail_session("native inventory setup failed: %s" % inventory_result.error)
 		return
 	_inventory = inventory_result.inventory
 	_menu = NativeMenuState.new(_inventory, Callable(self, "_refresh_player_combat_totals"))
@@ -156,24 +149,18 @@ func _ready() -> void:
 		Callable(self, "_restore_native_rollback_snapshot"))
 	var loadout_result: Dictionary = _inventory.install_equipped_loadout(new_game_state.equipment)
 	if not loadout_result.ok:
-		_rom_error = "FFA new-game equipment failed: %s" % loadout_result.error
-		status_label.text = _rom_error
-		set_process(false)
+		_fail_session("FFA new-game equipment failed: %s" % loadout_result.error)
 		return
 	_player_stats = new_game_state.stats.duplicate(true)
 	_main_game_state = int(new_game_state.main_game_state)
 	var combat_setup := _refresh_player_combat_totals()
 	if not combat_setup.ok:
-		_rom_error = "combat setup failed: %s" % combat_setup.error
-		status_label.text = _rom_error
-		set_process(false)
+		_fail_session("combat setup failed: %s" % combat_setup.error)
 		return
 	_random_state = RandomState.new(bundle.random_table, NATIVE_NEW_GAME_RANDOM_STATE.x,
 		NATIVE_NEW_GAME_RANDOM_STATE.y)
 	if not _random_state.is_valid():
-		_rom_error = "native random setup is invalid"
-		status_label.text = _rom_error
-		set_process(false)
+		_fail_session("native random setup is invalid")
 		return
 	_player_vitals = PlayerVitals.new(int(new_game_state.vitals.current_hp),
 		int(new_game_state.vitals.max_hp))
@@ -186,6 +173,11 @@ func _ready() -> void:
 	if not _player_status.validation_error.is_empty():
 		_fail_session("native status setup failed: %s" % _player_status.validation_error)
 		return
+	_status_infliction = NativeStatusInflictionController.new(_player_status,
+		Callable(self, "_refresh_player_combat_totals"), status_infliction_overlay)
+	if not _status_infliction.validation_error.is_empty():
+		_fail_session("native status-infliction setup failed: %s" % _status_infliction.validation_error)
+		return
 	_progression = Progression.new(int(new_game_state.progression.level),
 		int(new_game_state.progression.experience), int(new_game_state.progression.money))
 	if not _progression.validation_error.is_empty():
@@ -193,9 +185,7 @@ func _ready() -> void:
 		return
 	var level_up_result := LevelUpState.create(_progression, progression_tables)
 	if not level_up_result.ok:
-		_rom_error = "native level-up setup failed: %s" % level_up_result.error
-		status_label.text = _rom_error
-		set_process(false)
+		_fail_session("native level-up setup failed: %s" % level_up_result.error)
 		return
 	_level_up = level_up_result.state
 	_script_events = ScriptEvents.new(_progression, _inventory)
@@ -205,9 +195,7 @@ func _ready() -> void:
 		_player_vitals, _player_mana, _player_status, _random_state, _will_charge)
 	var rabite_error: Error = rabite_marker.load_from_definition(_rabite_definition)
 	if rabite_error != OK:
-		_rom_error = "Rabite presentation failed: %s" % error_string(rabite_error)
-		status_label.text = _rom_error
-		set_process(false)
+		_fail_session("Rabite presentation failed: %s" % error_string(rabite_error))
 		return
 	var billboard_error: Error = player_marker.load_from_pose_set(bundle.player_poses)
 	if billboard_error != OK:
@@ -215,26 +203,20 @@ func _ready() -> void:
 		return
 	var authored_spawn: Variant = world.authored_spawn()
 	if not authored_spawn is Vector3:
-		_rom_error = "authored native spawn is missing from the world source"
-		status_label.text = _rom_error
-		set_process(false)
+		_fail_session("authored native spawn is missing from the world source")
 		return
 	_player = PlayerState.new(authored_spawn)
 	_floor_query = Callable(self, "_floor_for_step")
 	var roster_result := NativeNpcRoster.create(actor_source.entries, _npc_definitions, _npc_stats_by_index,
 		_npc_behavior_table, _random_state, _progression, _floor_query, npc_marker_parent, rabite_marker)
 	if not roster_result.ok:
-		_rom_error = "native actor roster failed: %s" % roster_result.error
-		status_label.text = _rom_error
-		set_process(false)
+		_fail_session("native actor roster failed: %s" % roster_result.error)
 		return
 	_npc_roster = roster_result.roster
 	var projectile_roster_result := NativeProjectileRoster.create(_projectile_definition, _floor_query,
 		projectile_marker_parent)
 	if not projectile_roster_result.ok:
-		_rom_error = "native projectile roster failed: %s" % projectile_roster_result.error
-		status_label.text = _rom_error
-		set_process(false)
+		_fail_session("native projectile roster failed: %s" % projectile_roster_result.error)
 		return
 	_projectile_roster = projectile_roster_result.roster
 	_npc_actor = _npc_roster.actors[0]
@@ -253,9 +235,16 @@ func _process(delta: float) -> void:
 	_update_presentation()
 
 func _fixed_tick(injected_held_buttons: int = -1) -> void:
+	var held: int = _physical_input.sample_keyboard() if injected_held_buttons < 0 else injected_held_buttons
+	var status_window: Dictionary = _status_infliction.tick(held)
+	if not status_window.ok:
+		_fail_session("native status-infliction window failed: %s" % status_window.error)
+		return
+	if bool(status_window.blocks_gameplay):
+		_player.synchronize_input(held)
+		return
 	if _player_defeated:
 		return
-	var held: int = _physical_input.sample_keyboard() if injected_held_buttons < 0 else injected_held_buttons
 	_player_effects.advance_stat_buff()
 	var level_result: Dictionary = _level_up.handle_input(held, _main_game_state, _player_stats,
 		_player_vitals, _player_mana, _player_effects.stat_buff,
@@ -310,9 +299,15 @@ func _fixed_tick(injected_held_buttons: int = -1) -> void:
 			return
 	_tick_npc_actor()
 	_tick_projectiles()
+	if _status_infliction.is_active():
+		_player.synchronize_input(held)
+		return
 	_sync_target_state()
 	menu_overlay.present(_menu, _inventory, _item_definitions, _spell_definitions, _equipment_definitions)
 	_try_enemy_contact_damage()
+	if _status_infliction.is_active():
+		_player.synchronize_input(held)
+		return
 	_tick_player_status()
 	if dispatch_requested:
 		_start_sword_attack()
@@ -542,12 +537,14 @@ func _apply_enemy_contact_damage(target: Dictionary) -> void:
 		player_marker.visible = false
 
 func _resolve_status_after_hit(status_mask: int, damage: int) -> Dictionary:
-	var result := PlayerStatusRuntime.resolve_after_hit(
-		_player_status, _random_state, status_mask, damage)
+	var result := PlayerStatusRuntime.roll_after_hit(_random_state, status_mask, damage)
 	if result.ok and int(result.inflicted) != 0:
-		var combat_refresh := _refresh_player_combat_totals()
-		if not combat_refresh.ok:
-			return combat_refresh
+		var held_buttons := 0 if _player == null else int(_player.last_input.held_buttons)
+		var queued: Dictionary = _status_infliction.queue(int(result.inflicted), held_buttons)
+		if not queued.ok:
+			return queued
+		result["deferred"] = bool(queued.started)
+		result["sfx_id"] = int(queued.sfx_id)
 	return result
 
 func _tick_player_status() -> void:
@@ -708,6 +705,7 @@ func _apply_native_snapshot(snapshot_data: Dictionary, rebuild_transients: bool)
 	var status_result: Dictionary = _player_status.restore(snapshot_data.status)
 	if not status_result.ok:
 		return status_result
+	_status_infliction.reset()
 	var stats_data: Dictionary = snapshot_data.player_stats
 	for key in ["stamina", "power", "wisdom", "will"]:
 		if not stats_data.has(key) or not _is_u8(int(stats_data[key])):

@@ -117,11 +117,11 @@ synthesis as an unimplemented step.
 
 Evidence: `scripts/verify.py` runs clang-format, the structure ratchet, Python instrument selftests,
 a Clang/Ninja build, CTest, the application selftest, and clang-tidy. The most recent complete gate
-passed on 2026-08-31 after the Dark status-visual milestone: format; the 328-file structure
+passed on 2026-08-31 after the status-infliction and build-root milestone: format; the 334-file structure
 check with the Godot session held at its 757-line ratchet; every Python instrument selftest; the
-Godot editor load and all 52 configured Godot self-tests, including thirteen asset-cache checks,
+Godot editor load and all 54 configured Godot self-tests, including thirteen asset-cache checks,
 ten real-scene player-status-presentation checks, 108 real-ROM session checks, and twelve
-production-scene startup checks; the exact 84-byte/scalar new-game, 480-case/36,992-tick NPC-action,
+production-scene startup checks plus seven real-ROM status-infliction checks; the exact 84-byte/scalar new-game, 480-case/36,992-tick NPC-action,
 and eight-case player-shield-contact live oracles with mutations rejected; 52/52 CTest cases;
 16/16 application selftests; and all 57 configured first-party translation units under aggregate
 clang-tidy. `tools/check_bootstrap.py` separately exercises normal and interrupted child returns
@@ -304,7 +304,12 @@ immunity-filtered NPC bits, exact selected-action gates, pause/expiry, and trans
 owns the persistent poison/dark/stone/moogle/Fuji bit field, FFA's successful-hit second-roll
 infliction mask, five 480-tick lifetimes, and the periodic Poison/Fuji deltas; status-item masks are
 decoded from the FFA records and applied through that owner. `godot/game/player_status_runtime.gd`
-composes those flags with the authoritative RNG, vitals, and derived-combat owners. In particular,
+composes those flags with the authoritative RNG, vitals, and derived-combat owners.
+`godot/game/player_status_infliction.gd` separately owns `giveStatusEffect`'s exact five-call window
+open, one-bit-per-frame Moogle-to-Poison label scan, fresh-button dismissal, and five-call close;
+the app controller pauses the production session, applies the pending status only after close, and
+records source SFX `$06` plus Moogle/ordinary music requests `$12/$1e` without claiming audio
+playback (issue #135). In particular,
 Moogle exposes zero total DP while retaining the latest equipment-derived base DP; equipment changes
 while transformed update that base, and item clearing, natural expiry, and snapshot reconstruction
 all restore or reapply the projection through the same boundary (claim C127). The same runtime
@@ -437,8 +442,8 @@ the five known status lifetimes and returns the evidenced Poison/Fuji deltas;
 `player_status_runtime.gd` applies those deltas and Moogle's active zero-DP projection without
 duplicating status, RNG, vitals, or equipment state. It also blocks the normal sword-action edge
 without blocking directional movement. The presentation boundary masks Stone's walking phase to the
-standing directional pose without constraining movement. Moogle status music/window reactions and
-room-script status calls remain absent. Item effects outside the Cure-family,
+standing directional pose without constraining movement. Native playback of the recorded status
+music/SFX requests and room-script status calls remain absent. Item effects outside the Cure-family,
 status-clearing, Crystal, timed-stat-buff, and Mute/Sleep paths, pickup, other spell/item effects,
 production death-chest spawning/opening, live-oracle death-reward and level-up differential coverage, original level-up window/music timing,
 authored trigger content and full room-script interpretation, prop interaction/vertical clearance, room streaming, and complete actor

@@ -7,7 +7,7 @@ created: 2026-08-22
 
 ## Instrument
 
-./build-clang/ffa --headless --check-native-actors
+./build/ffa --headless --check-native-actors
 
 ## Validated by
 

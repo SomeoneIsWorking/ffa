@@ -11,8 +11,8 @@ import sys
 
 
 REPO = pathlib.Path(__file__).resolve().parent.parent
-BUILD = REPO / "build-clang"
-CACHE = REPO / "scratch" / "ccache"
+BUILD = REPO / "build"
+CACHE = BUILD / "ccache"
 FORMAT_PATHS = (
     "src/core/dmg_palette.cpp",
     "src/core/dmg_palette.h",
@@ -150,6 +150,7 @@ def main() -> int:
     sources = checked_paths(FORMAT_PATHS)
 
     run([clang_format, "--dry-run", "--Werror", *sources])
+    run([sys.executable, "tools/clean_build.py", "--selftest"])
     run([sys.executable, "tools/check_structure.py"])
     run([sys.executable, "tools/project_state.py", "--root", "."])
     run([sys.executable, "tools/check_bootstrap.py"])

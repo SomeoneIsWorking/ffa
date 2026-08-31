@@ -217,7 +217,7 @@ Two things follow from this shape and are worth holding onto:
 | Choose legal native movement over authored collision | `src/app/native_world_navigation.{h,cpp}` — authored floor/climb queries and FFA fixed-tick movement policy; geometry itself never chooses input priority |
 | Own the native remake state | `src/app/native_game_session.{h,cpp}` — the current player/tick/map/room authority, independent of both source runtimes |
 | Compose the Godot product and startup flow | `godot/app/native_game_shell.gd`, `godot/game/native_startup_menu.gd`, `godot/app/native_startup_overlay.gd`, `godot/app/native_rom_setup_overlay.gd`, `godot/game/native_save_store.gd`, `godot/game.tscn` — the shell presents bounded ROM/ZIP selection when discovery fails, reloads after exact validation and persisted selection, then composes the pure three-row New Game/two-slot owner, keeps the session process-disabled, and releases gameplay only after all confirm input is released |
-| Own the Godot native session slice | `godot/app/native_game_session.gd`, `godot/app/native_menu_overlay.gd`, `godot/app/native_level_up_overlay.gd`, `godot/app/native_npc_roster.gd`, `godot/app/native_npc_projectile_roster.gd` — composition of initialization-time FFA assets, canonical new-game player state, authored voxel movement, data-driven actor/projectile presentation and ticks, decoded NPC behavior rows, bounded normal/full-Will special attack/first-hit/damage-queue path, Rabite action `$02` projectile spawn, player contact/projectile damage application, one-shot NPC death rewards, zero-HP defeat transition, FFA-shaped level-up and load-time room reconstruction, and modal presentation; it exposes only startup status and transactional save-command seams to the shell; `godot/game/native_player_effects.gd` owns item/spell application order, `godot/game/player_status_runtime.gd` owns cross-owner status consequences, `godot/game/native_save_controller.gd` owns user-facing save/load execution and a separate non-reconstructing rollback seam, and `godot/app/physical_input.gd` owns OS-key translation; `godot/game/new_game_state.gd` owns deterministic FFA startup fields while the session owns the explicit adapted RNG seed and authored spawn; `godot/game/player_hit_damage.gd` owns shared `playerHit` arithmetic |
+| Own the Godot native session slice | `godot/app/native_game_session.gd`, `godot/app/native_menu_overlay.gd`, `godot/app/native_level_up_overlay.gd`, `godot/app/native_status_infliction_{controller,overlay}.gd`, `godot/app/native_npc_roster.gd`, `godot/app/native_npc_projectile_roster.gd` — composition of initialization-time FFA assets, canonical new-game player state, authored voxel movement, data-driven actor/projectile presentation and ticks, decoded NPC behavior rows, bounded normal/full-Will special attack/first-hit/damage-queue path, Rabite action `$02` projectile spawn, player contact/projectile damage application, one-shot NPC death rewards, zero-HP defeat transition, FFA-shaped level-up and status-infliction transactions, load-time room reconstruction, and modal presentation; it exposes only startup status and transactional save-command seams to the shell; `godot/game/native_player_effects.gd` owns item/spell application order, `godot/game/player_status_runtime.gd` owns cross-owner status consequences, `godot/game/player_status_infliction.gd` owns the source-timed deferred status window state, `godot/game/native_save_controller.gd` owns user-facing save/load execution and a separate non-reconstructing rollback seam, and `godot/app/physical_input.gd` owns OS-key translation; `godot/game/new_game_state.gd` owns deterministic FFA startup fields while the session owns the explicit adapted RNG seed and authored spawn; `godot/game/player_hit_damage.gd` owns shared `playerHit` arithmetic |
 | Own the Godot connected voxel topology | `godot/world/authored_world_topology.gd`, `godot/world/voxel_world_preview.gd` — one map-wide support-contour source plus room-owned 1/16 voxel surfaces, shared floor queries, source-to-presentation projection, and the authored native spawn |
 | Own Godot authored voxel props | `godot/world/voxel_model.gd`, `godot/world/authored_prop_document.gd`, `godot/world/authored_voxel_props.gd`, `godot/world/authored_voxel_prop_collision.gd`, `data/diorama/native-props.txt`, `data/diorama/voxels/` — bounded MagicaVoxel occupancy/palette decoding, centered 1/16-aligned placement, exposed-face mesh presentation, and a separate solid-footprint obstruction query shared by the native session and editor; interaction and vertical clearance remain missing |
 | Decode and run a Godot attack frame | `godot/assets/ffa_attack_frame_decoder.gd`, `godot/game/active_attack.gd`, `godot/game/combat_resolver.gd`, `godot/game/object_collision_direction.gd` — immutable FFA header/stream decoding, normal/full-Will special holding/standing sword selection and timing, first-hit ordering, and target-to-interactor directional NPC shield blocking before damage RNG (claim C125); `target_state.gd` owns the marked deferred-damage timer/death transition |
@@ -520,10 +520,10 @@ why the harvest now records it.
 
 ```sh
 # build (C++23, SDL3 3.4+, CMake 3.24+)
-CXX=clang++ cmake -S . -B build-clang -G Ninja
-CCACHE_DIR=scratch/ccache cmake --build build-clang -j"$(nproc)"
-ctest --test-dir build-clang -E tidy && ./build-clang/ffa --selftest   # fast inner loop (<1s)
-ctest --test-dir build-clang                                           # full gate (includes clang-tidy ~45s)
+CXX=clang++ cmake -S . -B build -G Ninja
+CCACHE_DIR=build/ccache cmake --build build -j"$(nproc)"
+ctest --test-dir build -E tidy && ./build/ffa --selftest   # fast inner loop (<1s)
+ctest --test-dir build                                      # full gate (includes clang-tidy ~45s)
 
 # byte-identical live guest vs shipping Godot actor: 60 high actions × 4 directions × 2 verdicts
 python3 tools/check_npc_action_oracle.py
@@ -537,13 +537,13 @@ python3 tools/check_bootstrap.py
 ./run.sh -- --fullscreen
 
 # one headless diorama frame from a save state — the fastest look at a render change
-./build-clang/ffa --load-state scratch/saves/ffa.state --frames 1 --diorama scratch/screenshots/x.png
-./build-clang/ffa --dx --load-state scratch/saves/dx.state --frames 1 --diorama scratch/screenshots/x.png
+./build/ffa --load-state scratch/saves/ffa.state --frames 1 --diorama scratch/screenshots/x.png
+./build/ffa --dx --load-state scratch/saves/dx.state --frames 1 --diorama scratch/screenshots/x.png
 
 # the same frame from each camera: the whole room, behind the player, through their eyes
-./build-clang/ffa --load-state scratch/saves/ffa.state --frames 1 --camera-mode follow --diorama a.png
-./build-clang/ffa --load-state scratch/saves/ffa.state --frames 1 --camera-yaw 90 --diorama b.png
-./build-clang/ffa --load-state scratch/saves/ffa.state --frames 1 --camera 89,60,10 --diorama c.png
+./build/ffa --load-state scratch/saves/ffa.state --frames 1 --camera-mode follow --diorama a.png
+./build/ffa --load-state scratch/saves/ffa.state --frames 1 --camera-yaw 90 --diorama b.png
+./build/ffa --load-state scratch/saves/ffa.state --frames 1 --camera 89,60,10 --diorama c.png
 
 # weave a voxel model from its text plan (or just edit the .vox in MagicaVoxel)
 python3 tools/vox/weave.py data/diorama/voxels/src/stool.vxt
@@ -551,10 +551,10 @@ python3 tools/vox/weave.py data/diorama/voxels/src/stool.vxt
 python3 tools/vox/weave.py --check data/diorama/voxels/src/*.vxt
 
 # what the current room contains and what is still unauthored
-./build-clang/ffa --load-state scratch/saves/ffa.state --frames 1 --tune
+./build/ffa --load-state scratch/saves/ffa.state --frames 1 --tune
 
 # put the machine in ANY of the 1100 rooms by handing the ROM a script it runs itself
-./build-clang/ffa --headless --dx --goto 8:1,4 --goto-script --screenshot scratch/screenshots/x.png
+./build/ffa --headless --dx --goto 8:1,4 --goto-script --screenshot scratch/screenshots/x.png
 #   --goto alone does NOT reprogram palettes; --goto-script runs the real six-step load.
 #   --frames COMBINED with --goto-script breaks the warp — the game ends up somewhere else.
 
@@ -576,13 +576,13 @@ python3 tools/coverage.py --rom "$FFA_ROM"            # add --check to gate it, 
 
 # the override gate: every native body run BESIDE the routine it replaces, over real play
 ./scripts/check-overrides.sh        # fails on any disagreement AND on zero calls compared
-./build-clang/ffa --override list
+./build/ffa --override list
 
 # the address gate: reassemble the disassembly and prove it is this exact ROM
 ./scripts/build-rom.sh             # must print byte-identical; "gate 2 SKIPPED" is NOT a pass
 
 # diagnostics (channels: boot, gb, cpu, ppu, symbols, extract, render, world, state, app)
-FFA_LUCENT_DEBUG=render,world ./build-clang/ffa ...
+FFA_LUCENT_DEBUG=render,world ./build/ffa ...
 ```
 
 **Fixtures that already exist**, and what they are — use these rather than replaying to a room:
@@ -601,7 +601,7 @@ palette histories cannot be recovered exactly from guest hardware state. So the 
 is where the pair was LAST left, not a promise. Check before trusting one:
 
 ```sh
-./build-clang/ffa --dx --load-state scratch/saves/native-dx.state --frames 1 --tune | head -12
+./build/ffa --dx --load-state scratch/saves/native-dx.state --frames 1 --tune | head -12
 ```
 
 If the scroll is not TILE-ALIGNED (`SCX`/`SCY` not a multiple of 8, i.e. genuinely mid-transition)

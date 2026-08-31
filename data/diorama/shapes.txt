@@ -12,7 +12,7 @@
 # Pixel colours may paint an authored model, but never create, raise, or remove its geometry.
 #
 # Authoring changes presentation only. Collision always remains the ROM's own rule.
-# Run `build-clang/ffa --tune` to inspect exact current-room placement coverage.
+# Run `build/ffa --tune` to inspect exact current-room placement coverage.
 
 # ── interior/cave room borders ──────────────────────────────────────────────────────────────────
 # These indices are room-shell pieces only in the indoor and cave tilesets. A wildcard previously

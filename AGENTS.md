@@ -85,10 +85,10 @@ fail (instrument I008).
 ## Build
 
 ```sh
-CXX=clang++ cmake -S . -B build-clang -G Ninja
-CCACHE_DIR=scratch/ccache cmake --build build-clang
-ctest --test-dir build-clang -E tidy && ./build-clang/ffa --selftest   # fast inner loop (<1s)
-ctest --test-dir build-clang                                           # full gate (includes clang-tidy ~45s)
+CXX=clang++ cmake -S . -B build -G Ninja
+CCACHE_DIR=build/ccache cmake --build build
+ctest --test-dir build -E tidy && ./build/ffa --selftest   # fast inner loop (<1s)
+ctest --test-dir build                                      # full gate (includes clang-tidy ~45s)
 ```
 
 Requires C++23 (Clang 20+), clang-format, clang-tidy, SDL3 3.4+, CMake 3.24+.

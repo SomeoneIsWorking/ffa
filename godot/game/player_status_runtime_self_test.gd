@@ -37,6 +37,12 @@ func _init() -> void:
 	table[1] = 0x08
 	var random_state: RefCounted = RandomState.new(table, 0, 1)
 	var status: RefCounted = PlayerStatus.new()
+	var deferred_random: RefCounted = RandomState.new(table, 0, 1)
+	var rolled: Dictionary = StatusRuntime.roll_after_hit(
+		deferred_random, PlayerStatus.POISON, 1)
+	_check(rolled.ok and rolled.inflicted == PlayerStatus.POISON and
+			not status.has(PlayerStatus.POISON),
+		"status runtime can consume the production RNG roll without applying before the window")
 	var hit: Dictionary = StatusRuntime.resolve_after_hit(
 		status, random_state, PlayerStatus.POISON, 1)
 	_check(hit.ok and hit.inflicted == PlayerStatus.POISON and status.has(PlayerStatus.POISON),

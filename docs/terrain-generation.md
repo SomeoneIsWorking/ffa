@@ -132,11 +132,11 @@ Tests verify ownership and invariants; screenshots decide whether the presentati
 For a static connected-world comparison:
 
 ```sh
-./build-clang/ffa --rom-room 00:7,4 \
+./build/ffa --rom-room 00:7,4 \
   --diorama scratch/screenshots/ffa-plateau-order-07-04.png \
   --dx --camera 52,15.4,40 --fx none
 
-./build-clang/ffa --rom-room 00:7,4 \
+./build/ffa --rom-room 00:7,4 \
   --diorama scratch/screenshots/ffa-plateau-order-top-07-04.png \
   --dx --camera 90,60,10 --fx none
 ```

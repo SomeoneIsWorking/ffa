@@ -48,8 +48,8 @@ are released.
 The legacy C++/SameBoy executable remains a development oracle, but is not the native product:
 
 ```sh
-./build-clang/ffa --headless --replay <log> --dump-state
-./build-clang/ffa --headless --gameplay enhanced --replay <log> --dump-state
+./build/ffa --headless --replay <log> --dump-state
+./build/ffa --headless --gameplay enhanced --replay <log> --dump-state
 ```
 
 Those explicit oracle commands are the only place this repository runs the original ROM. They are
@@ -62,8 +62,8 @@ with addresses that would silently be wrong for it.
 The native game uses only the base FFA ROM and checked-in authoring:
 
 ```sh
-./build-clang/ffa-native-world --play
-./build-clang/ffa-native-world --out scratch/screenshots/native.png
+./build/ffa-native-world --play
+./build/ffa-native-world --out scratch/screenshots/native.png
 ```
 
 It does not read an AoM archive or generated AoM cache. The current migration slice covers FFA
@@ -147,8 +147,8 @@ disassembly's symbol names already applied:
 Everything goes through one channel-gated logger. No ad-hoc prints.
 
 ```sh
-FFA_LUCENT_DEBUG=boot,cpu,render ./build-clang/ffa      # or 'all'
-FFA_LUCENT_LOG_FILE=scratch/logs/ffa.log ./build-clang/ffa
+FFA_LUCENT_DEBUG=boot,cpu,render ./build/ffa      # or 'all'
+FFA_LUCENT_LOG_FILE=scratch/logs/ffa.log ./build/ffa
 ```
 
 ## Verification
@@ -160,13 +160,13 @@ FFA_LUCENT_LOG_FILE=scratch/logs/ffa.log ./build-clang/ffa
 ./scripts/verify.py        # format, structure, Clang build, tests, selftest and clang-tidy
 
 # boot the real game headless and dump what it drew
-./build-clang/ffa --headless --frames 600 --screenshot scratch/screenshots/title.png
+./build/ffa --headless --frames 600 --screenshot scratch/screenshots/title.png
 
 # read live world state out of the running game
-./build-clang/ffa --headless --frames 600 --dump-state
+./build/ffa --headless --frames 600 --dump-state
 
 # bring your own save; .sav files are interchangeable with other emulators
-./build-clang/ffa --load-sav mysave.sav
+./build/ffa --load-sav mysave.sav
 ```
 
 ## Licence
