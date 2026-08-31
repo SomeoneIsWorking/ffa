@@ -3,6 +3,7 @@ extends Control
 
 const NativeFont = preload("res://godot/app/native_ffa_font.gd")
 const FontDecoder = preload("res://godot/assets/ffa_font_decoder.gd")
+const HudTiles = preload("res://godot/app/native_ffa_hud_tiles.gd")
 
 const STATUS_BAR_COLUMNS := 20
 const STATUS_BAR_SOURCE_COLUMNS := 16
@@ -12,14 +13,17 @@ const MANA_END_COLUMN := 12
 const MONEY_END_COLUMN := 19
 
 var _font: RefCounted = NativeFont.new()
-var _status_bar_texture: Texture2D
+var _hud_tiles: RefCounted = HudTiles.new()
 var _status_values := {"hp": 0, "mana": 0, "money": 0}
 var _text := ""
+
+func _init() -> void:
+	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 
 func set_font_data(font_data: Dictionary) -> String:
 	var error: String = _font.configure(font_data)
 	if error.is_empty():
-		error = _configure_status_bar(font_data.get("status_bar", {}))
+		error = _hud_tiles.configure(font_data.get("status_bar", {}))
 	if error.is_empty():
 		queue_redraw()
 	return error
@@ -39,7 +43,7 @@ func is_font_ready() -> bool:
 	return _font.is_ready()
 
 func is_status_bar_ready() -> bool:
-	return _status_bar_texture != null
+	return _hud_tiles.is_ready()
 
 func status_text() -> String:
 	return _text
@@ -48,11 +52,11 @@ func status_values() -> Dictionary:
 	return _status_values.duplicate()
 
 func _draw() -> void:
-	if _status_bar_texture != null:
+	if _hud_tiles.is_ready():
 		var bar_scale := size.x / float(STATUS_BAR_COLUMNS * FontDecoder.TILE_WIDTH)
 		var source_size := Vector2(STATUS_BAR_SOURCE_COLUMNS * FontDecoder.TILE_WIDTH,
 			STATUS_BAR_SOURCE_ROWS * FontDecoder.TILE_HEIGHT) * bar_scale
-		draw_texture_rect(_status_bar_texture, Rect2(Vector2.ZERO, source_size), false)
+		_hud_tiles.draw_block(self, Rect2(Vector2.ZERO, source_size))
 		if _font.is_ready():
 			_draw_status_number(int(_status_values.hp), HP_END_COLUMN, bar_scale)
 			_draw_status_number(int(_status_values.mana), MANA_END_COLUMN, bar_scale)
@@ -64,24 +68,6 @@ func _draw() -> void:
 		return
 	draw_string(ThemeDB.fallback_font, Vector2(4.0, 68.0), _text, HORIZONTAL_ALIGNMENT_LEFT,
 		size.x, 18, Color(0.86, 0.92, 1.0))
-
-func _configure_status_bar(status_bar: Variant) -> String:
-	var validation_error := FontDecoder.validate_status_bar(status_bar)
-	if not validation_error.is_empty():
-		return validation_error
-	var tiles: Array = status_bar.tiles
-	var image := Image.create(16 * FontDecoder.TILE_WIDTH, 3 * FontDecoder.TILE_HEIGHT,
-		false, Image.FORMAT_RGBA8)
-	for tile_index in FontDecoder.STATUS_BAR_TILE_COUNT:
-		var pixels: PackedByteArray = tiles[tile_index]
-		for row in FontDecoder.TILE_HEIGHT:
-			for column in FontDecoder.TILE_WIDTH:
-				var value := int(pixels[row * FontDecoder.TILE_WIDTH + column])
-				image.set_pixel(tile_index % 16 * FontDecoder.TILE_WIDTH + column,
-					tile_index / 16 * FontDecoder.TILE_HEIGHT + row,
-					Color(1.0, 1.0, 1.0, NativeFont.PIXEL_COLORS[value]))
-	_status_bar_texture = ImageTexture.create_from_image(image)
-	return ""
 
 func _draw_status_number(value: int, end_column: int, pixel_scale: float) -> void:
 	var text := str(value)

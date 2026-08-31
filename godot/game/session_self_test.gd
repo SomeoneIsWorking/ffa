@@ -14,7 +14,6 @@ const PlayerState = preload("res://godot/game/player_state.gd")
 const MENU_SAVE_TEST_PATH := "user://ffa-native-session-menu-selftest-%d.save"
 var _failures: Array[String] = []
 var _checks: int = 0
-
 func _init() -> void:
 	call_deferred("_run_real_session")
 func _run_real_session() -> void:
@@ -23,8 +22,9 @@ func _run_real_session() -> void:
 	await process_frame
 	var session: Node = game.get_node("Session")
 	_check(session._player != null, "real-ROM session initializes its native player")
-	_check(session.status_overlay.is_font_ready() and session.status_overlay.is_status_bar_ready(),
-		"session configures the live status HUD with decoded FFA font and status-bar art")
+	_check(session.status_overlay.is_font_ready() and session.status_overlay.is_status_bar_ready() and
+		session.will_bar.is_tile_art_ready(),
+		"session configures the live status HUD and Will meter with decoded FFA art")
 	_check(session.status_overlay.status_values() == {"hp": session._player_vitals.current_hp,
 		"mana": session._player_mana.current_mana, "money": session._progression.money},
 		"session projects canonical HP, mana, and money into the source status-bar fields")
