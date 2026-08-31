@@ -29,10 +29,12 @@ const SaveStore = preload("res://godot/game/native_save_store.gd")
 const SaveController = preload("res://godot/game/native_save_controller.gd")
 const NativeMenuState = preload("res://godot/game/native_menu.gd")
 const PhysicalInput = preload("res://godot/app/physical_input.gd")
+const DarkWorldPresentation = preload("res://godot/app/dark_world_presentation.gd")
 const PlayerState = preload("res://godot/game/player_state.gd")
 const InputFrame = preload("res://godot/game/input_frame.gd")
 @onready var world = $World
 @onready var prop_collision = $PropCollision
+@onready var dark_world_presentation: DarkWorldPresentation = $WorldEnvironment
 @onready var player_marker: Sprite3D = $Player
 @onready var rabite_marker: Sprite3D = $Rabite
 @onready var npc_marker_parent: Node3D = $NpcActors
@@ -178,22 +180,16 @@ func _ready() -> void:
 	_player_mana = PlayerMana.new(int(new_game_state.vitals.current_mana),
 		int(new_game_state.vitals.max_mana))
 	if not _player_mana.validation_error.is_empty():
-		_rom_error = "native mana setup failed: %s" % _player_mana.validation_error
-		status_label.text = _rom_error
-		set_process(false)
+		_fail_session("native mana setup failed: %s" % _player_mana.validation_error)
 		return
 	_player_status = PlayerStatus.new()
 	if not _player_status.validation_error.is_empty():
-		_rom_error = "native status setup failed: %s" % _player_status.validation_error
-		status_label.text = _rom_error
-		set_process(false)
+		_fail_session("native status setup failed: %s" % _player_status.validation_error)
 		return
 	_progression = Progression.new(int(new_game_state.progression.level),
 		int(new_game_state.progression.experience), int(new_game_state.progression.money))
 	if not _progression.validation_error.is_empty():
-		_rom_error = "native progression setup failed: %s" % _progression.validation_error
-		status_label.text = _rom_error
-		set_process(false)
+		_fail_session("native progression setup failed: %s" % _progression.validation_error)
 		return
 	var level_up_result := LevelUpState.create(_progression, progression_tables)
 	if not level_up_result.ok:
@@ -215,9 +211,7 @@ func _ready() -> void:
 		return
 	var billboard_error: Error = player_marker.load_from_pose_set(bundle.player_poses)
 	if billboard_error != OK:
-		_rom_error = "player presentation failed: %s" % error_string(billboard_error)
-		status_label.text = _rom_error
-		set_process(false)
+		_fail_session("player presentation failed: %s" % error_string(billboard_error))
 		return
 	var authored_spawn: Variant = world.authored_spawn()
 	if not authored_spawn is Vector3:
@@ -577,7 +571,12 @@ func _tick_player_status() -> void:
 func _update_presentation() -> void:
 	if _player == null:
 		return
-	player_marker.present(_project_for_presentation(_player.position), _player, int(_player_status.flags))
+	var status_flags := int(_player_status.flags)
+	player_marker.present(_project_for_presentation(_player.position), _player, status_flags)
+	var world_error: Error = dark_world_presentation.present(status_flags)
+	if world_error != OK:
+		_fail_session("Dark world presentation failed: %s" % error_string(world_error))
+		return
 	var combat_status := ""
 	if _active_attack != null and _active_attack.active:
 		combat_status = "\n%s sword frame %d" % ["Special" if _last_attack_was_special else "Normal",

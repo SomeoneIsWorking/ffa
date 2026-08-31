@@ -17,6 +17,16 @@ func _run() -> void:
 	var session: Node = game.get_node("Session")
 	_check(session.startup_status().ok and session._player != null,
 		"production scene initializes the native player and decoded pose cache")
+	var dark_world: WorldEnvironment = session.get_node("WorldEnvironment")
+	var sun: DirectionalLight3D = session.get_node("Sun")
+	var normal_background: Color = dark_world.environment.background_color
+	var normal_ambient: float = dark_world.environment.ambient_light_energy
+	var normal_sun: float = sun.light_energy
+	_check(dark_world.present(0x100) == ERR_INVALID_PARAMETER and not dark_world.current_dark and
+			dark_world.environment.background_color.is_equal_approx(normal_background) and
+			is_equal_approx(dark_world.environment.ambient_light_energy, normal_ambient) and
+			is_equal_approx(sun.light_energy, normal_sun),
+		"world status presentation rejects an invalid flag byte without mutating the scene")
 	var start_position: Vector3 = session._player.position
 	var inflicted: Dictionary = session._player_status.inflict(PlayerStatus.STONE)
 	var input_frame := InputFrame.new(InputFrame.RIGHT, InputFrame.RIGHT)
@@ -37,16 +47,32 @@ func _run() -> void:
 	var normal_moogle_texture: Texture2D = session.player_marker.texture
 	var darkened: Dictionary = session._player_status.inflict(PlayerStatus.DARK)
 	session._update_presentation()
+	session._update_presentation()
 	_check(darkened.ok and darkened.new == PlayerStatus.DARK and
 			session.player_marker.current_dark and
 			session.player_marker.texture != normal_moogle_texture,
 		"production Dark status selects the source-remapped player palette")
+	_check(dark_world.current_dark and
+			is_equal_approx(dark_world.environment.ambient_light_energy,
+				normal_ambient * dark_world.DARK_LIGHT_FRACTION) and
+			is_equal_approx(sun.light_energy, normal_sun * dark_world.DARK_LIGHT_FRACTION) and
+			dark_world.environment.background_color.is_equal_approx(Color(
+				normal_background.r * dark_world.DARK_LIGHT_FRACTION,
+				normal_background.g * dark_world.DARK_LIGHT_FRACTION,
+				normal_background.b * dark_world.DARK_LIGHT_FRACTION,
+				normal_background.a)),
+		"production Dark status applies the source-derived one-in-four world light fraction once")
 	var lightened: Dictionary = session._player_status.clear(PlayerStatus.DARK)
 	session._update_presentation()
 	_check(lightened.ok and lightened.removed == PlayerStatus.DARK and
 			not session.player_marker.current_dark and
 			session.player_marker.texture == normal_moogle_texture,
 		"clearing Dark restores the cached Moogle palette without decoding again")
+	_check(not dark_world.current_dark and
+			dark_world.environment.background_color.is_equal_approx(normal_background) and
+			is_equal_approx(dark_world.environment.ambient_light_energy, normal_ambient) and
+			is_equal_approx(sun.light_energy, normal_sun),
+		"clearing Dark restores the authored world environment and direct light")
 	var cleared: Dictionary = session._player_status.clear(PlayerStatus.STONE)
 	session._update_presentation()
 	_check(cleared.ok and cleared.removed == PlayerStatus.STONE and

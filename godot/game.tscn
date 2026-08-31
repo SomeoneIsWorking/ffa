@@ -1,4 +1,4 @@
-[gd_scene load_steps=16 format=3]
+[gd_scene load_steps=17 format=3]
 
 [ext_resource type="Script" path="res://godot/app/native_game_session.gd" id="1_session"]
 [ext_resource type="Script" path="res://godot/app/native_game_shell.gd" id="1_shell"]
@@ -12,6 +12,7 @@
 [ext_resource type="Script" path="res://godot/app/native_startup_overlay.gd" id="9_startup_overlay"]
 [ext_resource type="Script" path="res://godot/app/native_level_up_overlay.gd" id="10_level_up_overlay"]
 [ext_resource type="Script" path="res://godot/app/native_rom_setup_overlay.gd" id="11_rom_setup_overlay"]
+[ext_resource type="Script" path="res://godot/app/dark_world_presentation.gd" id="12_dark_world"]
 
 [sub_resource type="Environment" id="Environment_game"]
 background_mode = 1
@@ -32,6 +33,7 @@ script = ExtResource("1_session")
 
 [node name="WorldEnvironment" type="WorldEnvironment" parent="Session"]
 environment = SubResource("Environment_game")
+script = ExtResource("12_dark_world")
 
 [node name="World" type="Node3D" parent="Session"]
 script = ExtResource("2_world")
