@@ -5,7 +5,7 @@ status: open
 symptom: The pure death-chest conversion is ready, but the authored Godot roster cannot supply the three current FFA room spawn types without inventing them.
 tags: godot,npc,spawn,death,chest,room,S010,S016
 created: 2026-08-30
-updated: 2026-08-30
+updated: 2026-08-31
 ---
 
 ## Root cause
@@ -34,3 +34,10 @@ separate owned boundary.
 Do not annotate `native-actors.txt` with guessed spawn slots and do not pass three nonmatching
 sentinel values merely to force the source's slot-zero fallback. Both make the visible chest appear
 while certifying fabricated provenance.
+
+### Note (2026-08-31)
+Added the bounded bank03:$7142 `NPCSpawnPointers` decoder and `FfaNativeRoomNpcSpawns` activation owner.
+The versioned private asset bundle now preserves all 109 rows; activation consumes exactly three shared
+RNG bytes in source column order and retains their selected types. This removes the missing immutable-data/
+transaction seam, but the issue stays open: authored room activation still has no source `sSET_NPC_TYPES`
+operand and the representative multi-room roster must not be used as a substitute.
