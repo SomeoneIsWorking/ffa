@@ -30,6 +30,7 @@ const SCRIPT_FIRST_BANK := 0x0D
 const OPCODE_END := 0x00
 const OPCODE_IF_FLAG := 0x08
 const OPCODE_SET_NPC_TYPES := 0xFC
+const OPCODE_SPAWN_NPC := 0xFD
 
 static func decode(rom: PackedByteArray) -> Dictionary:
 	var room_table_end := MAP_ROOM_TABLE_FILE_OFFSET + ROOM_COUNT * ROOM_POINTER_BYTES
@@ -86,9 +87,13 @@ static func validate(decoded: Variant) -> String:
 			return "map $00 room-script entry %d candidates are malformed" % room_index
 		for candidate_index in candidates.size():
 			var candidate: Variant = candidates[candidate_index]
-			if not candidate is Dictionary or not candidate.get("conditions", null) is PackedByteArray or \
+			if not (candidate is Dictionary) or not (candidate.get("conditions", null) is PackedByteArray) or \
+					not (candidate.get("spawn_columns", null) is PackedByteArray) or \
 					int(candidate.get("table_index", -1)) < 0:
 				return "map $00 room-script entry %d candidate %d is malformed" % [room_index, candidate_index]
+			for column in candidate.spawn_columns:
+				if int(column) < 0 or int(column) >= 3:
+					return "map $00 room-script entry %d candidate %d has an invalid spawn column" % [room_index, candidate_index]
 	return ""
 
 static func _decode_npc_type_setup(rom: PackedByteArray, script_offset: int) -> Dictionary:
@@ -116,8 +121,21 @@ static func _decode_npc_type_setup(rom: PackedByteArray, script_offset: int) -> 
 		return {"ok": true, "candidates": []}
 	if cursor + 1 >= rom.size():
 		return _failure("sSET_NPC_TYPES operand exceeds the ROM")
+	var setup_source := _source_for_file_offset(cursor)
+	var table_index := int(rom[cursor + 1])
+	cursor += 2
+	var spawn_columns := PackedByteArray()
+	while cursor < rom.size() and int(rom[cursor]) == OPCODE_SPAWN_NPC:
+		if cursor + 1 >= rom.size():
+			return _failure("sSPAWN_NPC operand exceeds the ROM")
+		var column := int(rom[cursor + 1])
+		if column >= 3:
+			return _failure("sSPAWN_NPC column %d is outside the three source columns" % column)
+		spawn_columns.append(column)
+		cursor += 2
 	return {"ok": true, "candidates": [{"conditions": conditions,
-		"table_index": int(rom[cursor + 1]), "source": _source_for_file_offset(cursor)}]}
+		"table_index": table_index, "spawn_columns": spawn_columns,
+		"source": setup_source}]}
 
 static func _packed_script_source(packed_pointer: int, file_offset: int) -> Dictionary:
 	var bank := SCRIPT_FIRST_BANK + packed_pointer / 0x4000

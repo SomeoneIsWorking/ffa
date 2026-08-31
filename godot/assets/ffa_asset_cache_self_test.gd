@@ -44,6 +44,7 @@ func _run() -> void:
 		bundle.npc_spawn_table.rows[0][2].choices == PackedByteArray([0x5e, 0x5e, 0x5e, 0x5e]) and
 		bundle.map00_room_scripts.rooms.size() == 256 and
 		bundle.map00_room_scripts.rooms[5 * 16 + 7].npc_type_candidates[0].table_index == 0 and
+		bundle.map00_room_scripts.rooms[5 * 16 + 7].npc_type_candidates[0].spawn_columns == PackedByteArray([0, 1]) and
 		bundle.item_definitions.size() == 57 and
 			bundle.spell_definitions.size() == 8 and bundle.equipment_definitions.size() == 46 and
 			bundle.progression_tables.thresholds.size() == 101 and bundle.random_table.size() == 256,

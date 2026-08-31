@@ -34,12 +34,14 @@ func _test_real_rom_if_supplied() -> void:
 			room_07_05.script_source.bank == 0x0D and room_07_05.script_source.cpu_address == 0x43DF and
 			room_07_05.npc_type_candidates.size() == 1 and
 			room_07_05.npc_type_candidates[0].conditions == PackedByteArray([0x87]) and
-			int(room_07_05.npc_type_candidates[0].table_index) == 0,
-		"room 07,05 preserves its guarded script-0040 NPC table-zero setup without declaring it active")
+			int(room_07_05.npc_type_candidates[0].table_index) == 0 and
+			room_07_05.npc_type_candidates[0].spawn_columns == PackedByteArray([0, 1]),
+		"room 07,05 preserves guarded table-zero setup and both source spawn-column calls")
 	_check(room_09_06.script_index == 0x43 and room_09_06.npc_type_candidates.size() == 1 and
 			room_09_06.npc_type_candidates[0].conditions == PackedByteArray([0x87]) and
-			int(room_09_06.npc_type_candidates[0].table_index) == 1,
-		"room 09,06 independently resolves script-0043's guarded table-one setup")
+			int(room_09_06.npc_type_candidates[0].table_index) == 1 and
+			room_09_06.npc_type_candidates[0].spawn_columns == PackedByteArray([0, 1]),
+		"room 09,06 independently resolves script-0043's guarded setup and spawn calls")
 
 func _check(condition: bool, description: String) -> void:
 	_checks += 1

@@ -59,3 +59,7 @@ does not make the representative roster faithful.
 durable progression flags used by native script effects and activates only one matching source row;
 an unmatched room consumes no RNG and exposes no types. It still does not construct actors: count/
 location rolls and room-bound actor lifetime are the remaining production boundary.
+
+The map-$00 decoder now also retains the ordered `sSPAWN_NPC` columns following each matched setup
+prefix. The room context still does not execute them, because exact count rolls and random-tile
+placement must remain one actor-construction transaction rather than a partially consumed RNG path.
