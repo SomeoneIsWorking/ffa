@@ -32,10 +32,11 @@ func _test_real_rom_if_supplied() -> void:
 	var progression: RefCounted = Progression.new()
 	var random_state: RefCounted = RandomState.new(random_table, 0, 0)
 	var context: RefCounted = Context.new(scripts, spawn_table, progression, random_state)
+	_check(progression.set_script_flag(7, true).ok, "fixture sets the inverse source condition")
 	var inactive: Dictionary = context.activate(Vector2i(7, 5))
 	_check(inactive.ok and not inactive.active and not context.current_types().ok,
-		"room 07,05 does not consume RNG or invent types while source condition $87 is false")
-	_check(progression.set_script_flag(7, true).ok, "fixture enables the exact source condition")
+		"room 07,05 does not consume RNG or invent types while high-bit source condition $87 is false")
+	_check(progression.set_script_flag(7, false).ok, "fixture clears the exact source condition")
 	var active: Dictionary = context.activate(Vector2i(7, 5))
 	_check(active.ok and active.active and active.table_index == 0 and active.conditions == PackedByteArray([0x87]) and
 			active.spawn_types == PackedByteArray([0x10, 0x11, 0x5e]) and

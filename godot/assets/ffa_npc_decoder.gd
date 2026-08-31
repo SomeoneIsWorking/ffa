@@ -6,8 +6,9 @@ extends RefCounted
 ## The source record is NPC_DATA at bank03:$60f2.  The record layout comes from
 ## data/npc/main.asm and the packed graphics-pointer layout comes from NPC_DATA in
 ## include/macros.inc.  npcLoadTiles (bank03:$43dc) doubles the record's tile-load
-## count when walking the tile-order bytes, so the six-unit Rabite definition uses
-## twelve source tiles.  Raw bytes and source locations are retained for fields that
+## count when walking the tile-order bytes. Those bytes can select source graphics tiles
+## non-contiguously (the empty chest loads 4, 2, 5, and 3), so their maximum index bounds
+## the copied graphics span. Raw bytes and source locations are retained for fields that
 ## are not needed by presentation; this decoder does not assign combat or topology meaning.
 
 const TARGET_ACTOR_ID: int = 0x11
@@ -142,17 +143,21 @@ static func decode_actor_definition(rom: PackedByteArray, actor_id: int) -> Dict
 		return graphics_location
 
 	var tile_units: int = record[0x03]
-	var source_tile_count := tile_units * GRAPHICS_TILE_WIDTH
+	var tile_load_count := tile_units * GRAPHICS_TILE_WIDTH
+	var tile_order_location := _banked_location(TILE_ORDER_BANK, tile_order_pointer, rom.size(),
+		tile_load_count, "NPC tile order")
+	if not tile_order_location.ok:
+		return tile_order_location
+	var tile_order_entries: PackedByteArray = rom.slice(tile_order_location.rom_offset,
+		tile_order_location.rom_offset + tile_load_count)
+	var source_tile_count := 0
+	for source_tile in tile_order_entries:
+		source_tile_count = maxi(source_tile_count, int(source_tile) + 1)
 	var graphics_byte_count := source_tile_count * GRAPHICS_TILE_BYTES
 	var graphics_end: int = graphics_location.rom_offset + graphics_byte_count
 	if graphics_location.rom_offset < 0 or graphics_end > rom.size():
 		return _failure("ROM has %d bytes; NPC $%02x graphics need bytes $%x..$%x" %
 			[rom.size(), actor_id, graphics_location.rom_offset, graphics_end - 1])
-
-	var tile_order_location := _banked_location(TILE_ORDER_BANK, tile_order_pointer, rom.size(),
-			tile_units * GRAPHICS_TILE_WIDTH, "NPC tile order")
-	if not tile_order_location.ok:
-		return tile_order_location
 	var metasprite_location := _metasprite_location(metasprite_pointer, rom.size(),
 			METASPRITE_ENTRY_BYTES * METASPRITE_ENTRY_COUNT, "NPC metasprites")
 	if not metasprite_location.ok:
@@ -174,6 +179,7 @@ static func decode_actor_definition(rom: PackedByteArray, actor_id: int) -> Dict
 		"collision_byte": record[0x00],
 		"stat_table_index": record[0x01],
 		"tile_load_units": tile_units,
+		"tile_load_count": tile_load_count,
 		"vram_tile_base": vram_tile_base,
 		"graphics_pointer_packed": graphics_pointer,
 		"tile_order_pointer": tile_order_pointer,
@@ -193,8 +199,7 @@ static func decode_actor_definition(rom: PackedByteArray, actor_id: int) -> Dict
 			"bank": tile_order_location.bank,
 			"cpu_address": tile_order_location.cpu_address,
 			"rom_offset": tile_order_location.rom_offset,
-			"entries": rom.slice(tile_order_location.rom_offset,
-				tile_order_location.rom_offset + source_tile_count),
+			"entries": tile_order_entries,
 		},
 		"metasprites": {
 			"bank": metasprite_location.bank,

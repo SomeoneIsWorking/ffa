@@ -24,7 +24,7 @@ func _init() -> void:
 		{"kind": "effect", "command": {"op": "set_flag", "index": 2}},
 		{"kind": "wait", "ticks": 2},
 		{"kind": "effect", "command": {"op": "give_xp", "amount": 40}},
-		{"kind": "effect", "command": {"op": "if_flags", "conditions": [0x82]}},
+		{"kind": "effect", "command": {"op": "if_flags", "conditions": [0x02]}},
 	]
 	var started: Dictionary = runner.start("opening_cache", steps)
 	_check(started.ok and runner.is_running() and started.step_count == 4,

@@ -9,6 +9,7 @@ var _failures: Array[String] = []
 
 func _init() -> void:
 	_test_synthetic_rabite_definition()
+	_test_noncontiguous_tile_order_span()
 	_test_bounds_and_target_rejection()
 	_test_real_rom_if_supplied()
 	if _failures.is_empty():
@@ -98,6 +99,35 @@ func _test_synthetic_rabite_definition() -> void:
 	_check(pose.ok and pose.source_tiles == [1, 0] and pose.tiles.size() == 2,
 		"decoder resolves one Rabite metasprite row through the bounded tile order")
 
+func _test_noncontiguous_tile_order_span() -> void:
+	var graphics_offset := 0x08 * 0x4000
+	var tile_order_offset := Decoder.TILE_ORDER_BANK * 0x4000 + \
+		(Decoder.TILE_ORDER_CPU_ADDRESS - 0x4000)
+	var metasprite_offset := Decoder.METASPRITE_BANK * 0x4000 + \
+		(Decoder.METASPRITE_CPU_ADDRESS - 0x4000)
+	var bytes := PackedByteArray()
+	bytes.resize(maxi(graphics_offset + 6 * Decoder.GRAPHICS_TILE_BYTES,
+		maxi(tile_order_offset + 4, metasprite_offset + Decoder.METASPRITE_ENTRY_BYTES)))
+	var record := Decoder.TARGET_RECORD_FILE_OFFSET
+	bytes[record + 0x02] = 0x7C
+	bytes[record + 0x03] = 0x02
+	bytes[record + 0x06] = Decoder.TILE_ORDER_CPU_ADDRESS & 0xFF
+	bytes[record + 0x07] = Decoder.TILE_ORDER_CPU_ADDRESS >> 8
+	bytes[record + 0x08] = Decoder.METASPRITE_CPU_ADDRESS & 0xFF
+	bytes[record + 0x09] = Decoder.METASPRITE_CPU_ADDRESS >> 8
+	bytes[tile_order_offset] = 4
+	bytes[tile_order_offset + 1] = 2
+	bytes[tile_order_offset + 2] = 5
+	bytes[tile_order_offset + 3] = 3
+	bytes[metasprite_offset + 1] = 0x7C
+	bytes[metasprite_offset + 2] = 0x7E
+	var decoded := Decoder.decode_rabite_definition(bytes)
+	var pose := Decoder.decode_pose(decoded, 0) if decoded.ok else {"ok": false}
+	_check(decoded.ok and decoded.tile_load_count == 4 and decoded.graphics.tile_count == 6,
+		"NPC decoder bounds graphics by the maximum source tile selected by its tile-order load")
+	_check(pose.ok and pose.source_tiles == [4, 5],
+		"NPC decoder resolves a noncontiguous loaded pair through the shipping pose path")
+
 func _test_bounds_and_target_rejection() -> void:
 	var empty := PackedByteArray()
 	var empty_result := Decoder.decode_rabite_definition(empty)
@@ -166,6 +196,11 @@ func _test_real_rom_if_supplied() -> void:
 		empty_chest.metasprite_pointer == 0x2CAB and empty_chest.metasprites.bank == 0 and
 		empty_chest.metasprites.cpu_address == 0x2CAB and empty_chest.metasprites.rom_offset == 0x2CAB,
 		"real empty-chest NPC_DATA resolves its fixed-bank metasprite table")
+	if empty_chest.ok:
+		var empty_chest_pose := Decoder.decode_pose(empty_chest, 0)
+		_check(empty_chest.tile_load_count == 4 and empty_chest.graphics.tile_count == 6 and
+			empty_chest_pose.ok and empty_chest_pose.source_tiles == [4, 5],
+			"real empty chest retains its noncontiguous source-tile presentation span")
 	var jellyfish := Decoder.decode_actor_definition(loaded.bytes, 0x14)
 	var swampman := Decoder.decode_actor_definition(loaded.bytes, 0x15)
 	_check(jellyfish.ok and jellyfish.actor_name == "NPC_JELLYFISH" and

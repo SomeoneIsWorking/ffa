@@ -1,7 +1,7 @@
 ---
 id: 127
 title: Native death chest lacks actor/script integration
-status: open
+status: resolved
 symptom: The source-selected death-chest script family is ready, but the Godot roster does not yet create, interact with, or replace dynamic chest actors.
 tags: godot,npc,spawn,death,chest,room,S010,S016
 created: 2026-08-30
@@ -93,8 +93,9 @@ to activate/clear this roster on source-room changes and reconstruct it after sa
 `FfaNativeRoomNpcLifecycle` now owns that production transition: it converts the player's authored
 position to its map-$00 room through the world owner, evaluates the room context, clears the old
 shared roster, and creates the new source roster only when the source condition is live. The session
-calls it before NPC ticks and on durable-state restore, so an inactive new-game room stays empty and
-does not consume spawn RNG; a source-active room rebuilds without retaining obsolete actors or
+calls it before NPC ticks and on durable-state restore. `sIF_FLAG` high-bit conditions require a
+clear flag, so the cleared new-game `$87` condition is source-active; a nonmatching room stays empty
+without consuming spawn RNG, while a source-active room rebuilds without retaining obsolete actors or
 projectiles. The remaining issue scope is the interactive death-chest actor/open-script boundary:
 the faithful selected types now reach production, but `FfaDeathChestConversion.resolve` is not yet
 wired to a player-visible chest interaction.
@@ -159,12 +160,19 @@ runtime X/Y pair after `playerCollisionHandling`; it intentionally does not appl
 spawn-only `(+1,+2)` tile transform a second time and refuses coordinates outside the active source
 room. This is the inverse needed before production may apply script-on-touch displacement.
 
-`FfaNativeMessageController` now owns the decoded chest `sMSG` acknowledgement boundary and a
-visible native dialog overlay. It follows bank00:`$3502-$3519`: a nonzero held button, rather than
-only a new edge, releases the wait. `FfaNativeGameSession` reaches it only from the generic
-source-ordered room-object collision scan when the target's high collision class is `$80`; it applies
-the exact `FfaPlayerScriptTouch` snap/displacement before starting the target's open script. The
-runner performs item/equipment/flag effects one instruction at a time and calls the roster's
-replace transaction only at `sCHANGE_INTO_EMPTY_CHEST`. The issue remains open pending a real
-production death-chest interaction trace through the complete session, plus the remaining source
-dialog timing/clear controls.
+`FfaNativeMessageController` owns the decoded chest `sMSG` acknowledgement boundary and a visible
+native dialog overlay. It follows bank00:`$3502-$3519`: a nonzero held button, rather than only a
+new edge, releases the wait. `FfaNativeGameSession` reaches it only from the generic source-ordered
+room-object collision scan when the target's high collision class is `$80`; it applies the exact
+`FfaPlayerScriptTouch` snap/displacement before starting the target's open script. The runner
+performs item/equipment/flag effects one instruction at a time and calls the roster's replace
+transaction only at `sCHANGE_INTO_EMPTY_CHEST`.
+
+The real-session regression now drives a dynamic chest through that production path: source
+collision, player touch projection, capacity-gated reward, dynamic-to-empty replacement, visible
+message acknowledgement, and completion. This trace exposed two shared source fixes: `sIF_FLAG`
+high-bit bytes require a clear flag (bank00:`testScriptFlag`), and `NPC_CHEST_4` loads its four VRAM
+slots from noncontiguous graphics tiles 4/2/5/3. The NPC decoder now bounds the graphics span by the
+tile-order maximum and invalidates older private asset bundles. The complete actor/script integration
+named by this issue is therefore resolved; source dialog timing and clear-control presentation remain
+separate fidelity work.

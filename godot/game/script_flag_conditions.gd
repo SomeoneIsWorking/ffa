@@ -3,8 +3,9 @@ extends RefCounted
 
 ## Shared FFA sIF_FLAG condition evaluator.
 ##
-## Each byte names flag 0..127 in its low seven bits. Bit 7 requires that flag to be set;
-## without it the flag must be clear. Consumers decide whether an empty condition list is valid:
+## Each byte names flag 0..127 in its low seven bits. Bit 7 requires that flag to be clear;
+## without it the flag must be set. This is the polarity implemented by bank00:testScriptFlag:
+## its zero result means the encoded condition passed. Consumers decide whether an empty condition list is valid:
 ## unconditional room setup accepts one, while the explicit IfFlags command does not.
 
 static func matches(progression: RefCounted, raw_conditions: Variant,
@@ -22,7 +23,7 @@ static func matches(progression: RefCounted, raw_conditions: Variant,
 		var flag_result: Dictionary = progression.get_script_flag(encoded & 0x7F)
 		if not flag_result.ok:
 			return flag_result
-		var requires_set := (encoded & 0x80) != 0
+		var requires_set := (encoded & 0x80) == 0
 		if bool(flag_result.set) != requires_set:
 			return {"ok": true, "matched": false, "condition": encoded}
 	return {"ok": true, "matched": true}

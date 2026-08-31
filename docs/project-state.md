@@ -256,9 +256,10 @@ the native session therefore names its deterministic zero-pair as adapted host p
 claiming byte parity.
 The room lifecycle maps the player's authored position back to map-$00 room coordinates, evaluates
 source script flags, clears/rebuilds the one shared runtime roster on a room transition or durable-
-state restore, and leaves an inactive source room empty without consuming RNG. The real-scene session
-test covers both the inactive `(7,5)` new-game state and a flag-enabled source roster through combat,
-status, save reconstruction, projectiles, and contact.
+state restore, and leaves a nonmatching source room empty without consuming RNG. `sIF_FLAG` high-bit
+conditions require the named flag to be clear, so the cleared new-game `(7,5)` `$87` condition is
+active. The real-scene session test covers that source-active roster through combat, status, save
+reconstruction, projectiles, and contact.
 `godot/game/enemy_contact_damage.gd` ports the player-side eight-pixel planar contact predicate,
 the `$3c` damaged timer, and `playerHit`'s defense-plus-random arithmetic; player total DP is
 derived by the canonical new-game owner from Stamina plus equipped helm/armor. The real-ROM session self-test walks
@@ -353,9 +354,10 @@ chest roll, and one dispatch per runtime object (claim C118). A production Rabit
 and 2 gold; later inactive ticks cannot repeat that object's transaction. The pure conversion suffix
 now scans exactly three supplied current spawn types, selects the first matching slot or source's
 slot-zero fallback, rejects a zero chest-script index, and returns chest actor `$0c..$0e`, the
-matching open-script slot, and nearest-tile position (claim C122). Production still lacks a faithful
-room-local provider for those three spawn types and an interactive chest runtime. The private asset
-bundle now preserves all 256 map-$00 room-entry script references plus guarded `sSET_NPC_TYPES`
+matching open-script slot, and nearest-tile position (claim C122). The production room lifecycle
+supplies those retained source spawn types, and the native session reaches its interactive chest
+runtime through the generic `$80` source collision path. The private asset bundle preserves all 256
+map-$00 room-entry script references plus guarded `sSET_NPC_TYPES`
 prefixes, including rooms 07,05 (`script_0040`, table 0) and 09,06 (`script_0043`, table 1); these
 are candidates rather than asserted active selections until a room activation owns FFA script flags.
 It also caches every source NPC definition reachable through those candidates' `sSPAWN_NPC` columns,
@@ -372,8 +374,8 @@ session: empty-room runtime slots `0..7` map to object IDs `$07..$0e`, initial d
 and each actor consumes the two source `spawnNPC` rolls. The private bundle now
 also retains map-$00's static RLE room grids and metatile attribute words, and
 `FfaNativeRoomSpawnPlacement` reproduces the source random-placement collision/proximity verdict
-without asking authored terrain to guess. The production session still does not activate or present
-this room roster; that remaining lifecycle integration must preserve room transition and save rules.
+without asking authored terrain to guess. The production session activates and presents this source
+roster across room transitions and durable-state restore.
 `godot/game/native_script_events.gd` ports the bounded FFA IfFlags/set/clear and indexed
 money/item/magic/equipment effects, including automatic cannot-carry and insufficient-money flags;
 `godot/game/native_save_store.gd` provides a versioned checked native envelope, and the session

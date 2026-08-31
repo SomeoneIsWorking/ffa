@@ -96,28 +96,31 @@ func _run_real_session() -> void:
 		session._player_defense == 7 and session._weapon_inputs.attack_power == 8,
 		"production Power growth commits stats, indexed next XP, gauges, AP, and DP while paused")
 	_check(session._random_state != null and session._random_state.is_valid() and
-		session._random_state.state0 == 0 and session._random_state.state1 == 0,
-		"inactive new-game room does not consume NPC spawn randomness before its source condition is met")
+		session._progression.get_script_flag(7).ok and not session._progression.get_script_flag(7).set,
+		"new-game state retains the source-cleared room condition after source roster activation")
+	var event_clear_condition: Dictionary = session.apply_native_script_event(
+		{"op": "if_flags", "conditions": [0x85]})
 	var event_flag: Dictionary = session.apply_native_script_event({"op": "set_flag", "index": 5})
-	var event_condition: Dictionary = session.apply_native_script_event(
+	var event_set_condition: Dictionary = session.apply_native_script_event(
 		{"op": "if_flags", "conditions": [0x85]})
 	var event_item: Dictionary = session.apply_native_script_event(
 		{"op": "give_item", "table_index": 0})
-	_check(event_flag.ok and event_condition.ok and event_condition.matched and event_item.ok and
+	_check(event_clear_condition.ok and event_clear_condition.matched and event_flag.ok and
+		event_set_condition.ok and not event_set_condition.matched and event_item.ok and
 		event_item.added and (event_item.stored_id & 0x7F) == 9 and
 		(event_item.stored_id & Inventory.MULTI_USE_MASK) != 0 and
 		session._inventory.item_slots[0] == event_item.stored_id,
-		"production session applies native FFA flag conditions and table-indexed item effects")
+		"production session applies native FFA high-bit-clear conditions and table-indexed item effects")
 	_check(session._inventory.equip_item(9),
 		"production item-effect fixture selects the Cure granted through the shipping event boundary")
 	var authored_event: Dictionary = session.start_native_authored_event("session_fixture", [
-		{"kind": "effect", "command": {"op": "set_flag", "index": 7}},
+		{"kind": "effect", "command": {"op": "set_flag", "index": 8}},
 		{"kind": "wait", "ticks": 1},
 	])
 	_check(authored_event.ok and session._event_runner.is_running(),
 		"production session starts an authored semantic event through its runner owner")
 	session._fixed_tick(0)
-	_check(session._event_runner.is_running() and session._progression.get_script_flag(7).set,
+	_check(session._event_runner.is_running() and session._progression.get_script_flag(8).set,
 		"production session advances an authored event without running ROM code")
 	session._fixed_tick(0)
 	session._fixed_tick(0)
@@ -145,15 +148,9 @@ func _run_real_session() -> void:
 			"production item input consumes a Cure-family charge and restores native HP")
 	_check(session._random_state != null and session._random_state.is_valid() and
 		session._will_charge.charge == 1, "session retains valid native charge and RNG state")
-	_check(session._npc_roster == null and session._targets.is_empty() and session._npc_actor == null,
-		"new-game room 07,05 remains actor-empty until its source flag is set")
-	_check(session._progression.set_script_flag(7, true).ok,
-		"session fixture enables the source room's exact NPC setup condition")
-	var activated_room: Dictionary = session._activate_room_npcs(true)
-	_check(activated_room.ok and session._npc_roster != null and not session._npc_roster.actors.is_empty() and
+	_check(session._npc_roster != null and not session._npc_roster.actors.is_empty() and
 		session._npc_roster.room == Vector2i(7, 5) and session._targets.size() == session._npc_roster.actors.size(),
-		"session activates the source room roster through durable flags and current player coordinates: %s" %
-		String(activated_room.get("error", "actors=%d" % (0 if session._npc_roster == null else session._npc_roster.actors.size()))))
+		"new-game room 07,05 activates through its source-cleared high-bit condition")
 	var blocked_floor: Variant = session._floor_query.call(Vector3(79.0, 3.0, 43.5), Vector3(79.0, 3.0, 43.5))
 	var open_floor: Variant = session._floor_query.call(Vector3(77.0, 3.0, 44.5), Vector3(77.0, 3.0, 44.5))
 	_check(blocked_floor == null and open_floor == 3.0,
@@ -292,6 +289,39 @@ func _run_real_session() -> void:
 			"inactive source actor ticks cannot dispatch that runtime object's death reward a second time")
 	_check(session._active_attack == null or not session._active_attack.active,
 		"production sword timeline eventually completes")
+	var chest_game: Node = load("res://godot/game.tscn").instantiate()
+	root.add_child(chest_game)
+	await process_frame
+	var chest_session: Node = chest_game.get_node("Session")
+	_check(_activate_source_room_fixture(chest_session), "chest fixture activates the source room roster")
+	var chest_program_indices: Array = chest_session._chest_script_runner._programs.keys()
+	chest_program_indices.sort()
+	var chest_program_index := -1
+	for candidate in chest_program_indices:
+		var program: Dictionary = chest_session._chest_script_runner._programs[candidate]
+		if (program.instructions as Array).any(func(instruction: Dictionary) -> bool:
+			return String(instruction.op) == "change_into_empty_chest"):
+			chest_program_index = int(candidate)
+			break
+	_check(chest_program_index >= 0, "decoded chest program family contains a source empty-chest conversion")
+	var chest_position: Vector3 = chest_session._player.position
+	var chest_spawn: Dictionary = chest_session._npc_roster._spawn_static_death_chest(0x0c,
+		chest_position, chest_program_index)
+	_check(chest_spawn.ok, "production fixture creates a decoded dynamic chest through the roster owner")
+	if chest_spawn.ok:
+		_check(chest_session._try_script_on_touch() and chest_session._chest_script_runner.is_active() and
+			chest_session._active_chest_object_id == int(chest_spawn.chest.object_id),
+			"generic source collision starts the selected chest runner after applying script-on-touch")
+		var ticks := 0
+		while chest_session._chest_script_runner.is_active() and ticks < 96:
+			var held := InputFrame.A if chest_session._message_controller.is_active() else 0
+			chest_session._fixed_tick(held)
+			ticks += 1
+		_check(ticks < 96 and chest_session._npc_roster.death_chests.size() == 1 and
+			not chest_session._npc_roster.death_chests[0].is_dynamic() and
+			not chest_session.message_overlay.visible and chest_session._active_chest_object_id == -1,
+			"production chest path acknowledges message and replaces the dynamic actor with empty chest")
+	chest_game.queue_free()
 	var shield_game: Node = load("res://godot/game.tscn").instantiate()
 	root.add_child(shield_game)
 	await process_frame
@@ -621,7 +651,7 @@ func _cleanup_menu_saves() -> void:
 func _activate_source_room_fixture(session: Node) -> bool:
 	if session == null or session._progression == null:
 		return false
-	if not session._progression.set_script_flag(7, true).ok:
+	if not session._progression.set_script_flag(7, false).ok:
 		return false
 	var activated: Dictionary = session._activate_room_npcs(true)
 	return activated.ok and session._npc_roster != null and not session._npc_roster.actors.is_empty()

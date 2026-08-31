@@ -20,9 +20,9 @@ func _init() -> void:
 	var events: RefCounted = Events.new(progression, inventory_result.inventory)
 	_check(events.execute({"op": "set_flag", "index": 5}).ok,
 		"script event sets a generic story flag")
-	_check(events.execute({"op": "if_flags", "conditions": [0x85]}).matched and
-		events.execute({"op": "if_flags", "conditions": [0x05]}).matched == false,
-		"IfFlags preserves FFA's high-bit set/clear condition convention")
+	_check(not events.execute({"op": "if_flags", "conditions": [0x85]}).matched and
+		events.execute({"op": "if_flags", "conditions": [0x05]}).matched,
+		"IfFlags preserves FFA's high-bit clear and low-bit set condition convention")
 	_check(events.execute({"op": "give_xp", "amount": 40}).gained == 40 and
 		events.execute({"op": "give_money", "amount": 12}).money == 12,
 		"script rewards update progression through its owner")
@@ -53,7 +53,7 @@ func _init() -> void:
 	_check(capacity_result.ok and not capacity_result.added and
 		progression.get_script_flag(5).set, "full inventory sets FFA's cannot-carry flag")
 	_check(events.execute({"op": "clear_flag", "index": 5}).ok and
-		not events.execute({"op": "if_flags", "conditions": [0x85]}).matched,
+		events.execute({"op": "if_flags", "conditions": [0x85]}).matched,
 		"script event clears a generic story flag")
 	var random_bits: Dictionary = events.execute({"op": "set_rng_bits", "value": 2})
 	_check(random_bits.ok and not progression.get_script_flag(126).set and progression.get_script_flag(127).set and
