@@ -25,6 +25,19 @@ func _init() -> void:
 	_check(defense.ok and defense.total_dp == 6 and
 		not CombatInputs.resolve_defense(-1, 2, 2).ok,
 		"runtime defense totals share one validated FFA byte-arithmetic owner")
+	var magic := CombatInputs.resolve_magic_power(1, {1: {"power": 7}}, 4, 4)
+	_check(magic.ok and magic.base_power == 7 and magic.current_magic_power == 11 and
+		magic.total_magic_power == 15,
+		"spell magic power uses source record power, wrapping temporary Wisdom, then saturated current Wisdom")
+	magic = CombatInputs.resolve_magic_power(0x17, {1: {"power": 7}}, 4, 4)
+	_check(magic.ok and magic.base_power == 0x17 and magic.total_magic_power == 0x1F,
+		"damage spell books use their public source IDs rather than a second item-power rule")
+	magic = CombatInputs.resolve_magic_power(1, {1: {"power": 0xFE}}, 8, 8)
+	_check(magic.ok and magic.current_magic_power == 6 and magic.total_magic_power == 14,
+		"temporary Wisdom addition preserves the source byte wrap before total-power saturation")
+	_check(not CombatInputs.resolve_magic_power(9, {}, 4, 4).ok and
+		not CombatInputs.resolve_magic_power(1, {1: {"power": 7}}, 0x100, 4).ok,
+		"magic power rejects non-magical selections and invalid source-width inputs")
 	var refreshed: Dictionary = CombatInputs.refresh_state(
 		{"stamina": 17, "power": 12}, {1: {"power": 4, "element_mask": 1, "bonus_mask": 4},
 			39: {"power": 2, "bonus_mask": 0x80}, 17: {"power": 2, "bonus_mask": 0x70},

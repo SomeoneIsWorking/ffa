@@ -5,6 +5,8 @@ extends RefCounted
 ## equipment definitions and authoritative equipped IDs. ROM table decoding belongs only to
 ## FfaItemDecoder; this owner contains no second parser.
 
+const SPELL_BOOK_DAMAGE_IDS: Array[int] = [0x17, 0x18, 0x19, 0x1A, 0x1B, 0x1C]
+
 static func resolve_attack(weapon_ap: int, stat_power: int, main_game_state: int = 0) -> Dictionary:
 	if not _is_u8(weapon_ap) or not _is_u8(stat_power) or not _is_u8(main_game_state):
 		return {"ok": false, "error": "weapon AP, Power, and main game state must be unsigned bytes"}
@@ -16,6 +18,29 @@ static func resolve_defense(stat_stamina: int, helm_defense: int, armor_defense:
 	if not _is_u8(stat_stamina) or not _is_u8(helm_defense) or not _is_u8(armor_defense):
 		return {"ok": false, "error": "Stamina, helm defense, and armor defense must be unsigned bytes"}
 	return {"ok": true, "total_dp": (stat_stamina + helm_defense + armor_defense) & 0xFF}
+
+## Mirror getSpellOrBookPower, getCurrentMagicPower, and getTotalMagicPower. Damage spell books
+## `$17..$1c` use their public ID as base power; ordinary spells use record byte +$0c. The source
+## first adds the level-up temporary Wisdom byte with wrap, then adds current Wisdom with saturation.
+static func resolve_magic_power(equipped_id: int, spell_definitions: Dictionary, wisdom: int,
+		level_up_wisdom: int) -> Dictionary:
+	if equipped_id < 1 or equipped_id > 0x41 or not _is_u8(wisdom) or not _is_u8(level_up_wisdom):
+		return {"ok": false, "error": "magic selection and Wisdom inputs are outside source byte ranges"}
+	var base_power: int
+	if equipped_id in SPELL_BOOK_DAMAGE_IDS:
+		base_power = equipped_id
+	elif equipped_id <= 8:
+		var spell: Dictionary = spell_definitions.get(equipped_id, {})
+		if spell.is_empty() or not _is_u8(int(spell.get("power", -1))):
+			return {"ok": false, "error": "spell ID %d has no decoded magic power" % equipped_id}
+		base_power = int(spell.power)
+	else:
+		return {"ok": false, "error": "item ID %d has no source magic-power path" % equipped_id}
+	if base_power == 0:
+		return {"ok": true, "base_power": 0, "current_magic_power": 0, "total_magic_power": 0}
+	var current_magic_power := (base_power + level_up_wisdom) & 0xFF
+	return {"ok": true, "base_power": base_power, "current_magic_power": current_magic_power,
+		"total_magic_power": mini(current_magic_power + wisdom, 0xFF)}
 
 static func resolve_totals(weapon_ap: int, stat_power: int, stat_stamina: int,
 		helm_defense: int, armor_defense: int, main_game_state: int = 0) -> Dictionary:
