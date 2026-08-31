@@ -127,7 +127,7 @@ func _ready() -> void:
 		_fail_session("FFA asset provisioning failed: %s" % cached.error)
 		return
 	var bundle: Dictionary = cached.bundle
-	var font_error := FfaNativeFont.configure_overlays([level_up_overlay, message_overlay, status_infliction_overlay], bundle.font)
+	var font_error := FfaNativeFont.configure_overlays([menu_overlay, level_up_overlay, message_overlay, status_infliction_overlay], bundle.font)
 	if not font_error.is_empty():
 		_fail_session("FFA HUD font setup failed: %s" % font_error)
 		return

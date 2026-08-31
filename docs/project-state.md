@@ -98,7 +98,7 @@ Evidence: the native actor, atlas, palette, checkpoint, and RmlUi tests pass in 
 suite; the renderer reconstructs actors from semantic guest state rather than OAM ownership guesses.
 
 Gap: The complete original dialog/window tile layer is not presented in the diorama, and complete actor/effect
-coverage across progression is not established. Message, status-infliction, and level-up overlays now use
+coverage across progression is not established. Message, status-infliction, level-up, and in-session menu overlays now use
 the decoded bank-$08 font, but their remaining border/tile timing is still authored.
 
 ### S007 — Preserve gameplay flow and interaction beyond room rendering

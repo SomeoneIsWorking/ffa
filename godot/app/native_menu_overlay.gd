@@ -2,12 +2,17 @@ class_name FfaNativeMenuOverlay
 extends Control
 
 const Inventory = preload("res://godot/game/inventory.gd")
+const NativeFont = preload("res://godot/app/native_ffa_font.gd")
 
 var _menu: RefCounted
 var _inventory: RefCounted
 var _item_definitions: Dictionary = {}
 var _spell_definitions: Dictionary = {}
 var _equipment_definitions: Dictionary = {}
+var _font: RefCounted = NativeFont.new()
+
+func set_font_data(font_data: Dictionary) -> String:
+	return _font.configure(font_data)
 
 func present(menu: RefCounted, inventory: RefCounted, item_definitions: Dictionary,
 		spell_definitions: Dictionary, equipment_definitions: Dictionary) -> void:
@@ -25,9 +30,9 @@ func _draw() -> void:
 	var panel := Rect2(28.0, 24.0, 340.0, 310.0)
 	draw_rect(panel, Color(0.025, 0.04, 0.08, 0.96), true)
 	draw_rect(panel, Color(0.48, 0.68, 0.92, 0.95), false, 2.0)
-	var font := ThemeDB.fallback_font
-	draw_string(font, Vector2(48.0, 58.0), "FFA NATIVE  ·  " + _menu.page_title(),
-			HORIZONTAL_ALIGNMENT_LEFT, -1.0, 20, Color(0.88, 0.94, 1.0))
+	var pixel_scale := Vector2.ONE * minf(panel.size.x / 160.0, panel.size.y / 144.0)
+	_font.draw_text(self, Vector2(48.0, 58.0), "FFA NATIVE  " + _menu.page_title(),
+		pixel_scale, Color(0.88, 0.94, 1.0))
 	var entries: Array[Dictionary] = _menu.current_entries()
 	for index in range(entries.size()):
 		var entry: Dictionary = entries[index]
@@ -36,12 +41,12 @@ func _draw() -> void:
 		if selected:
 			draw_rect(Rect2(42.0, y - 20.0, 310.0, 25.0), Color(0.18, 0.30, 0.48, 0.9), true)
 		var label := _entry_label(entry)
-		draw_string(font, Vector2(56.0, y), ("> " if selected else "  ") + label,
-				HORIZONTAL_ALIGNMENT_LEFT, -1.0, 17, Color(0.9, 0.94, 1.0))
-	var footer := "Arrows move/page · Z select · X close"
+		_font.draw_text(self, Vector2(56.0, y), ("> " if selected else "  ") + label,
+			pixel_scale, Color(0.9, 0.94, 1.0))
+	var footer := "ARROWS MOVE/PAGE - Z SELECT - X CLOSE"
 	if not _menu.message.is_empty():
 		footer = _menu.message + "  ·  " + footer
-	draw_string(font, Vector2(48.0, 310.0), footer, HORIZONTAL_ALIGNMENT_LEFT, -1.0, 13,
+	_font.draw_text(self, Vector2(48.0, 310.0), footer, pixel_scale * 0.75,
 			Color(0.68, 0.78, 0.9))
 
 func _entry_label(entry: Dictionary) -> String:
