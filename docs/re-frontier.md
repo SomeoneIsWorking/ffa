@@ -122,9 +122,14 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
   and at-least-144-line denominator; its selftest rejects truncated, wrong-magic, and undersized
   captures. A real 330-frame run produced 153 contiguous records covering all 144 visible lines.
 
-  STILL OPEN: replay those line records through a scanline rasteriser and compare the reconstructed
-  transition frame against SameBoy's framebuffer; the capture now preserves the backing state but
-  does not yet make that comparison.
+  PARTIALLY CLOSED 2026-08-31: `check_ppu_capture.py --screenshot` replays each captured line's
+  BG/window state and compares it against SameBoy's framebuffer, excluding only OAM-touched cells.
+  The real ingame fixture at frame 330 (hardware SCY=$07, 23,040 non-sprite pixels) compares with
+  zero differences, proving the transition-frame path rather than only a settled tail snapshot.
+
+  REMAINING BLINDNESS: pixels inside OAM-touched cells are excluded as in the settled-room gate;
+  sprite transparency and priority still need a per-pixel compositor before this step can be
+  promoted from re-partial to re-verified.
 - notes: render_room (tools/extract/dump_room.py) is an INSTRUMENT for verifying extraction, not the game view. It is validated by comparing it against SameBoy's own picture pixel for pixel in check-extract.sh, and that gate is itself validated against corrupted renders (instrument I008). The former requirement to validate against mGBA is retired: there is no hand-written rasteriser to validate, and SameBoy's picture is already the independent oracle.
 
 ### timing-surface — Enumerate every way cycle count can leak into game state
