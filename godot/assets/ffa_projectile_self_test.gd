@@ -110,7 +110,18 @@ func _test_real_rom_if_supplied() -> void:
 	if not loaded.ok:
 		return
 	var decoded := Decoder.decode_definition(loaded.bytes, 0)
+	var all := Decoder.decode_definitions(loaded.bytes)
+	_check(all.ok and all.definitions.size() == Decoder.RECORD_COUNT,
+		"real ROM decodes every bounded projectile table row")
 	_check(decoded.ok and decoded.source.rom_offset == 0x24479, "real Rabite projectile row is decoded")
+	if not all.ok:
+		return
+	var cardinal_types := []
+	for projectile_type in Decoder.RECORD_COUNT:
+		if all.definitions[projectile_type].collision_flags == 0x62:
+			cardinal_types.append(projectile_type)
+	_check(cardinal_types == [0, 2, 3, 5, 9, 0x0D, 0x0E, 0x0F, 0x1F, 0x23, 0x24],
+		"real ROM identifies every source-backed cardinal projectile type")
 	if not decoded.ok:
 		return
 	_check(decoded.record_bytes == PackedByteArray([0x62, 0x08, 0x08, 0x01, 0x0A, 0x00,

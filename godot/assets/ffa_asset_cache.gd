@@ -18,7 +18,7 @@ const DeathChestConversion = preload("res://godot/game/death_chest_conversion.gd
 
 const DEFAULT_CACHE_PATH := "user://ffa-install/assets-v1.bin"
 const CACHE_FORMAT := "ffa-native-assets"
-const CACHE_VERSION := 13
+const CACHE_VERSION := 14
 const CACHE_MAX_BYTES := 8 * 1024 * 1024
 const CACHE_MAGIC_HEX := "4646414341434845"
 const DIGEST_HEX_BYTES := 64
@@ -204,11 +204,9 @@ static func _build_bundle(rom: PackedByteArray, authored_actor_ids: Array[int]) 
 	var behavior_table := NpcDecoder.decode_behavior_table(rom)
 	if not behavior_table.ok:
 		return _decode_failure("NPC behavior table", behavior_table)
-	var rabite: Dictionary = definitions[NpcDecoder.TARGET_ACTOR_ID]
-	var rabite_stats: Dictionary = stats_by_index[int(rabite.stat_table_index)]
-	var projectile := ProjectileDecoder.decode_definition(rom, int(rabite_stats.projectile_type))
-	if not projectile.ok:
-		return _decode_failure("Rabite projectile", projectile)
+	var projectiles := ProjectileDecoder.decode_definitions(rom)
+	if not projectiles.ok:
+		return _decode_failure("projectile definitions", projectiles)
 	var item_tables := ItemDecoder.decode_tables(rom)
 	if not item_tables.ok:
 		return _decode_failure("item tables", item_tables)
@@ -231,7 +229,7 @@ static func _build_bundle(rom: PackedByteArray, authored_actor_ids: Array[int]) 
 		"npc_spawn_table": npc_spawn_table,
 		"map00_room_scripts": map00_room_scripts,
 		"map00_collision": map00_collision,
-		"projectile_definition": projectile,
+		"projectile_definitions": projectiles.definitions,
 		"item_definitions": item_tables.items,
 		"spell_definitions": item_tables.spells,
 		"equipment_definitions": item_tables.equipment,
@@ -321,9 +319,13 @@ static func _validate_bundle(bundle: Dictionary, definition_ids: Array[int]) -> 
 	var collision_error := Map00CollisionDecoder.validate(map00_collision)
 	if not collision_error.is_empty():
 		return collision_error
-	var projectile: Variant = bundle.get("projectile_definition", {})
-	if not projectile is Dictionary or not projectile.get("ok", false):
-		return "projectile definition is missing"
+	var projectiles: Variant = bundle.get("projectile_definitions", {})
+	if not projectiles is Dictionary or projectiles.size() != ProjectileDecoder.RECORD_COUNT:
+		return "projectile definition count is not %d" % ProjectileDecoder.RECORD_COUNT
+	for projectile_type in ProjectileDecoder.RECORD_COUNT:
+		var definition: Variant = projectiles.get(projectile_type, {})
+		if not definition is Dictionary or not definition.get("ok", false):
+			return "projectile definition $%02x is missing" % projectile_type
 	for entry in [["item_definitions", ItemDecoder.ITEM_RECORD_COUNT],
 			["spell_definitions", ItemDecoder.SPELL_RECORD_COUNT],
 			["equipment_definitions", ItemDecoder.EQUIPMENT_RECORD_COUNT]]:

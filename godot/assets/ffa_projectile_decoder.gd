@@ -92,6 +92,15 @@ static func decode_definition(rom: PackedByteArray, projectile_type: int) -> Dic
 		},
 	}
 
+static func decode_definitions(rom: PackedByteArray) -> Dictionary:
+	var definitions: Dictionary = {}
+	for projectile_type in RECORD_COUNT:
+		var definition := decode_definition(rom, projectile_type)
+		if not definition.ok:
+			return _failure("projectile type $%02x: %s" % [projectile_type, definition.error])
+		definitions[projectile_type] = definition
+	return {"ok": true, "definitions": definitions}
+
 static func decode_tile(definition: Dictionary, source_tile: int) -> Dictionary:
 	if not definition.get("ok", false) or not definition.has("graphics"):
 		return _failure("cannot decode a tile from an invalid projectile definition")

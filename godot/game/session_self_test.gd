@@ -169,9 +169,15 @@ func _run_real_session() -> void:
 	_check(session._player != null and session._player.position == Vector3(77.0, 3.0, 44.5),
 		"session starts from the hand-authored native spawn")
 	_check(session._attack_runtime.active_attack == null, "session begins without an active attack")
-	_check(session._projectile_definition.ok and session._projectile_definition.projectile_type == 0 and
-		session._projectile_definition.collision_flags == 0x62,
-		"session decodes the Rabite's FFA enemy-cardinal projectile during initialization")
+	_check(session._projectile_definitions.size() == 40 and
+		session._projectile_definitions[0].ok and session._projectile_definitions[0].collision_flags == 0x62,
+		"session decodes the complete FFA projectile table during initialization")
+	var alternate_projectile: Dictionary = session._projectile_roster.spawn(session._player.position,
+		Dispatcher.DIRECTION_SOUTH, 7, 2)
+	_check(alternate_projectile.ok and alternate_projectile.spawned and
+		session._projectile_roster.projectiles.size() == 1,
+		"projectile roster selects and presents a second source-backed cardinal type")
+	session._projectile_roster.clear()
 	var native_snapshot: Dictionary = session.native_snapshot()
 	var encoded_snapshot: Dictionary = SaveStore.encode(native_snapshot)
 	var decoded_snapshot: Dictionary = SaveStore.decode(encoded_snapshot.bytes)

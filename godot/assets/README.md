@@ -21,8 +21,8 @@ and unknown SHA-1 values fail with an error. The accepted image is exactly 256 K
 `ffa_private_file_store.gd` owns transactional replacement for accepted ZIP bytes, selection
 metadata, and derived cache bytes. `ffa_asset_cache.gd` provisions the production player pose set,
 sword streams, authored NPC definitions/stat rows, every map-$00 script-reachable NPC definition,
-behavior rows, projectile, inventory, progression, RNG, and Fire's sixteen state-6 E/D patterns into `user://ffa-install/assets-v1.bin`.
-Its envelope binds schema version 13, the exact ROM SHA-1, the sorted authored and source-required
+behavior rows, all 40 projectile definitions, inventory, progression, RNG, and Fire's sixteen state-6 E/D patterns into `user://ffa-install/assets-v1.bin`.
+Its envelope binds schema version 14, the exact ROM SHA-1, the sorted authored and source-required
 actor-ID sets, and SHA-256 checksums for both the outer serialized envelope and its payload.
 The session loads or rebuilds this bundle and never stores source ROM bytes. Run
 `./run.sh --provision` to force the same provisioning path without launching the game.

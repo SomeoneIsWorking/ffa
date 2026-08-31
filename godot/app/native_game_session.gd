@@ -68,7 +68,7 @@ var _rabite_definition: Dictionary = {}
 var _npc_definitions: Dictionary = {}
 var _npc_stats_by_index: Dictionary = {}
 var _npc_behavior_table: Dictionary = {}
-var _projectile_definition: Dictionary = {}
+var _projectile_definitions: Dictionary = {}
 var _item_definitions: Dictionary = {}
 var _spell_definitions: Dictionary = {}
 var _equipment_definitions: Dictionary = {}
@@ -139,7 +139,7 @@ func _ready() -> void:
 	_npc_definitions = bundle.npc_definitions
 	_npc_stats_by_index = bundle.npc_stats_by_index
 	_npc_behavior_table = bundle.npc_behavior_table
-	_projectile_definition = bundle.projectile_definition
+	_projectile_definitions = bundle.projectile_definitions
 	_item_definitions = bundle.item_definitions
 	_spell_definitions = bundle.spell_definitions
 	_equipment_definitions = bundle.equipment_definitions
@@ -240,7 +240,7 @@ func _ready() -> void:
 	if not room_result.ok:
 		_fail_session("native room NPC activation failed: %s" % room_result.error)
 		return
-	var projectile_roster_result := NativeProjectileRoster.create(_projectile_definition, _floor_query,
+	var projectile_roster_result := NativeProjectileRoster.create(_projectile_definitions, _floor_query,
 		projectile_marker_parent)
 	if not projectile_roster_result.ok:
 		_fail_session("native projectile roster failed: %s" % projectile_roster_result.error)
