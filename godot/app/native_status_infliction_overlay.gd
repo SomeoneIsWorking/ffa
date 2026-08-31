@@ -2,8 +2,13 @@ class_name FfaNativeStatusInflictionOverlay
 extends Control
 
 const NativeFont = preload("res://godot/app/native_ffa_font.gd")
+const NativeWindow = preload("res://godot/app/native_ffa_window.gd")
+const STATUS_WINDOW := Rect2i(11, 1, 7, 3)
 var _infliction: RefCounted
 var _font: RefCounted = NativeFont.new()
+
+func _init() -> void:
+	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 
 func set_font_data(font_data: Dictionary) -> String:
 	return _font.configure(font_data)
@@ -21,13 +26,10 @@ func _draw() -> void:
 	var visible_rows := int(view.visible_rows)
 	if visible_rows == 0:
 		return
-	var panel := Rect2(viewport_size.x * 11.0 / 20.0, viewport_size.y / 18.0,
-		viewport_size.x * 8.0 / 20.0,
-		viewport_size.y * float(visible_rows) / 18.0)
-	draw_rect(panel, Color(0.025, 0.04, 0.08, 0.97), true)
-	draw_rect(panel, Color(0.82, 0.86, 0.76, 0.98), false, 2.0)
+	if not NativeWindow.draw(self, _font, viewport_size, STATUS_WINDOW, visible_rows):
+		return
 	var label := String(view.label)
 	if not label.is_empty():
 		var pixel_scale := viewport_size / Vector2(160.0, 144.0)
-		_font.draw_text(self, panel.position + pixel_scale * Vector2(1.0, 1.0), label,
-			pixel_scale, Color(0.92, 0.95, 0.88))
+		_font.draw_text(self, NativeWindow.content_origin(viewport_size, STATUS_WINDOW), label,
+			pixel_scale, Color.WHITE)

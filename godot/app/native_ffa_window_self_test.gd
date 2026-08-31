@@ -1,0 +1,32 @@
+extends SceneTree
+
+const SourceWindow = preload("res://godot/app/native_ffa_window.gd")
+
+var _checks := 0
+var _failures := 0
+
+func _init() -> void:
+	var dialog := Rect2i(0, 10, 19, 7)
+	_check(SourceWindow.outer_tile_rect(dialog) == Rect2i(0, 10, 20, 8) and
+			SourceWindow.source_rect(Vector2(400.0, 360.0), dialog) == Rect2(0.0, 200.0, 400.0, 160.0),
+		"dialog windowData inclusive deltas cover the lower 20x8 source tiles")
+	var frame := SourceWindow.source_tile_rows(Rect2i(11, 1, 7, 3))
+	_check(frame.ok and frame.outer == Rect2i(11, 1, 8, 4) and
+			frame.rows[0] == PackedInt32Array([0x77, 0x78, 0x78, 0x78, 0x78, 0x78, 0x78, 0x79]) and
+			frame.rows[1] == PackedInt32Array([0x7A, 0x7F, 0x7F, 0x7F, 0x7F, 0x7F, 0x7F, 0x7B]) and
+			frame.rows[3] == PackedInt32Array([0x7C, 0x7D, 0x7D, 0x7D, 0x7D, 0x7D, 0x7D, 0x7E]),
+		"window frame uses drawWindow's exact top, middle, blank, side, and bottom tiles")
+	var partial := SourceWindow.source_tile_rows(Rect2i(11, 1, 7, 3), 3)
+	_check(partial.ok and partial.rows.size() == 3 and partial.rows[2][0] == 0x7A and
+			partial.rows[2][7] == 0x7B,
+		"partial opening keeps the final visible row as a middle row until the bottom step")
+	var invalid := SourceWindow.source_tile_rows(Rect2i(19, 17, 2, 2))
+	_check(not invalid.ok, "window records outside the 20x18 source tilemap are refused")
+	print("native FFA window self-test: %d checks, %d failures" % [_checks, _failures])
+	quit(1 if _failures != 0 else 0)
+
+func _check(condition: bool, description: String) -> void:
+	_checks += 1
+	if not condition:
+		_failures += 1
+		push_error("FAIL  " + description)

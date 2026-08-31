@@ -97,11 +97,13 @@ independent unregistered views, or metric pictured depth.
 Evidence: the native actor, atlas, palette, checkpoint, and RmlUi tests pass in the 25-test CTest
 suite; the renderer reconstructs actors from semantic guest state rather than OAM ownership guesses.
 
-Gap: The complete original dialog/window tile layer is not presented in the diorama, and complete actor/effect
-coverage across progression is not established. Message, status-infliction, level-up, in-session menu, and live status HUD
-overlays now use the decoded bank-$08 font; the live HUD also renders the source 16x3 status-bar tile block and
-source-positioned HP, mana, and money fields. Its 20-cell Will meter now uses the exact source `$f8-$fe`
-empty, partial, full, and cap tiles; remaining window borders and redraw timing are still authored.
+Gap: Complete actor/effect coverage across progression is not established, and the in-session menu plus
+unported source screens still use authored geometry. The Godot message, status-infliction, and level-up
+overlays now draw bank02 `drawWindow`'s exact `$77-$7f` frame tiles at the inclusive `windowData`
+dimensions. They share the corrected bank-$08 font mapping in which the first 16 tiles are icons and
+character tile `$30` begins at decoded index 16. The live HUD renders the source 16x3 status-bar tile
+block, source-positioned HP/mana/money, and the exact `$f8-$fe` empty/partial/full/cap Will tiles.
+Incremental frame redraw timing and player-overlap dialog relocation remain presentation gaps.
 
 ### S007 — Preserve gameplay flow and interaction beyond room rendering
 
@@ -490,7 +492,7 @@ without blocking directional movement. The presentation boundary masks Stone's w
 standing directional pose without constraining movement. Native playback of the recorded status
 music/SFX requests and room-script status calls remain absent. Item effects outside the Cure-family,
 status-clearing, Crystal, timed-stat-buff, and Mute/Sleep paths, pickup, other spell/item effects,
-live-oracle death-reward and level-up differential coverage, original level-up window/music timing,
+live-oracle death-reward and level-up differential coverage, original level-up redraw/music timing,
 authored trigger content and full room-script interpretation, prop interaction/vertical clearance, room streaming, and complete actor
 behavior remain missing, so this scene is the native product start but not yet the complete game.
 
@@ -526,6 +528,7 @@ interactive standalone session state. The base ROM is sufficient; DX is an optio
 
 The Godot product additionally presents decoded player/NPC/projectile billboards, a live native HUD with
 the supplied FFA status-bar tile block, dynamic HP/mana/money fields, and the source-tiled Will meter;
+source-framed message, status-infliction, and level-up windows using the corrected FFA glyph atlas;
 the item/magic/equipment/system overlay; and a full-screen New Game/two-slot startup document. The
 startup document reports empty and invalid native envelopes, holds simulation at tick zero, and
 waits for confirm release before entering the session; the real-scene test covers both New Game and
@@ -533,5 +536,5 @@ transactional load paths.
 
 Gap: the current palette is the base game's four-shade LCD presentation rather than the complete DX
 semantic palette path. Terrain still uses a diagnostic normal-based clay palette. Complete actor
-and effect presentation, terrain materials, dialogue windows, the remaining FFA-shaped menu/HUD art, controller
+and effect presentation, terrain materials, the remaining FFA-shaped menu/HUD windows, controller
 glyphs, and broader input presentation are missing.

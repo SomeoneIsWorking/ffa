@@ -11,7 +11,10 @@ const TILE_HEIGHT := 8
 const FONT_OFFSET := 0x22A00
 const GLYPH_COUNT := 96
 const FONT_BYTES := GLYPH_COUNT * TILE_BYTES
-const FONT_TILE_BASE := 0x30
+# InitPreIntEnable copies statusbar.bin followed by font.bin to VRAM `$8f00..$97ff`.
+# The 96 font.bin tiles therefore occupy source tile IDs `$20..$7f`; `$30` is the
+# first digit only because the first 16 tiles are item/equipment icons.
+const FONT_TILE_BASE := 0x20
 const STATUS_BAR_OFFSET := 0x22700
 const STATUS_BAR_TILE_COUNT := 48
 const STATUS_BAR_BYTES := STATUS_BAR_TILE_COUNT * TILE_BYTES
@@ -93,10 +96,11 @@ static func glyph_index(character: String) -> int:
 	var code := source_code(character)
 	if code < 0 or code == 0xFF:
 		return -1
-	var tile := (code ^ 0x80) - FONT_TILE_BASE
-	if tile < 0 or tile >= GLYPH_COUNT:
-		return -1
-	return tile
+	return font_tile_index(code ^ 0x80)
+
+static func font_tile_index(tile_id: int) -> int:
+	var index := tile_id - FONT_TILE_BASE
+	return index if index >= 0 and index < GLYPH_COUNT else -1
 
 static func _failure(message: String) -> Dictionary:
 	return {"ok": false, "error": message}

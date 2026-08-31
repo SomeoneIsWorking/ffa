@@ -52,3 +52,13 @@ func draw_text(canvas: CanvasItem, origin: Vector2, text: String, pixel_scale: V
 				Rect2(glyph_index * FontDecoder.TILE_WIDTH, 0,
 					FontDecoder.TILE_WIDTH, FontDecoder.TILE_HEIGHT), color)
 		cursor += advance
+
+func draw_tile(canvas: CanvasItem, tile_id: int, destination: Rect2,
+		color: Color = Color.WHITE) -> bool:
+	var tile_index := FontDecoder.font_tile_index(tile_id)
+	if not is_ready() or tile_index < 0:
+		return false
+	canvas.draw_texture_rect_region(_texture, destination,
+		Rect2(tile_index * FontDecoder.TILE_WIDTH, 0,
+			FontDecoder.TILE_WIDTH, FontDecoder.TILE_HEIGHT), color)
+	return true

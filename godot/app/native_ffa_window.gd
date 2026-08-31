@@ -1,0 +1,77 @@
+class_name FfaNativeWindow
+extends RefCounted
+
+## Draws FFA's bank02 drawWindow frame from the exact `$77..$7f` source tiles.
+## windowData stores inclusive width/height deltas, so a `$13,$07` record covers
+## a 20x8-tile outer window.
+
+const SCREEN_TILES := Vector2i(20, 18)
+const TOP_LEFT := 0x77
+const TOP := 0x78
+const TOP_RIGHT := 0x79
+const MIDDLE_LEFT := 0x7A
+const BLANK := 0x7F
+const MIDDLE_RIGHT := 0x7B
+const BOTTOM_LEFT := 0x7C
+const BOTTOM := 0x7D
+const BOTTOM_RIGHT := 0x7E
+
+static func outer_tile_rect(record: Rect2i) -> Rect2i:
+	return Rect2i(record.position, record.size + Vector2i.ONE)
+
+static func source_rect(viewport_size: Vector2, record: Rect2i) -> Rect2:
+	var tile_size := viewport_size / Vector2(SCREEN_TILES)
+	var outer := outer_tile_rect(record)
+	return Rect2(Vector2(outer.position) * tile_size, Vector2(outer.size) * tile_size)
+
+static func content_origin(viewport_size: Vector2, record: Rect2i) -> Vector2:
+	var tile_size := viewport_size / Vector2(SCREEN_TILES)
+	return Vector2(outer_tile_rect(record).position + Vector2i.ONE) * tile_size
+
+static func source_tile_rows(record: Rect2i, visible_rows: int = -1) -> Dictionary:
+	var outer := outer_tile_rect(record)
+	if record.position.x < 0 or record.position.y < 0 or record.size.x < 2 or record.size.y < 2 or \
+			outer.end.x > SCREEN_TILES.x or outer.end.y > SCREEN_TILES.y:
+		return {"ok": false, "error": "FFA window record is outside the 20x18 tile screen"}
+	var row_count := outer.size.y if visible_rows < 0 else visible_rows
+	if row_count < 0 or row_count > outer.size.y:
+		return {"ok": false, "error": "FFA window visible row count is outside its outer height"}
+	var rows: Array[PackedInt32Array] = []
+	for row_index in row_count:
+		var left := MIDDLE_LEFT
+		var center := BLANK
+		var right := MIDDLE_RIGHT
+		if row_index == 0:
+			left = TOP_LEFT
+			center = TOP
+			right = TOP_RIGHT
+		elif row_index == outer.size.y - 1:
+			left = BOTTOM_LEFT
+			center = BOTTOM
+			right = BOTTOM_RIGHT
+		var row := PackedInt32Array([left])
+		for column in range(1, outer.size.x - 1):
+			row.append(center)
+		row.append(right)
+		rows.append(row)
+	return {"ok": true, "outer": outer, "rows": rows}
+
+static func draw(canvas: CanvasItem, font: RefCounted, viewport_size: Vector2,
+		record: Rect2i, visible_rows: int = -1,
+		fill: Color = Color(0.025, 0.04, 0.08, 0.97), tint: Color = Color.WHITE) -> bool:
+	var source := source_tile_rows(record, visible_rows)
+	if not source.ok or font == null or not font.has_method("draw_tile"):
+		return false
+	var tile_size := viewport_size / Vector2(SCREEN_TILES)
+	var outer: Rect2i = source.outer
+	if not source.rows.is_empty():
+		canvas.draw_rect(Rect2(Vector2(outer.position) * tile_size,
+			Vector2(outer.size.x, source.rows.size()) * tile_size), fill, true)
+	for row_index in source.rows.size():
+		var row: PackedInt32Array = source.rows[row_index]
+		for column_index in row.size():
+			if not font.draw_tile(canvas, row[column_index], Rect2(
+				(Vector2(outer.position) + Vector2(column_index, row_index)) * tile_size,
+				tile_size), tint):
+				return false
+	return true

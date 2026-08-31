@@ -19,9 +19,12 @@ func _init() -> void:
 			decoded.glyphs[0][2] == 0 and decoded.glyphs[0][7] == 1,
 		"font decoder expands Game Boy 2bpp rows into bounded palette indices")
 	_check(Decoder.glyph_index("A") == ((0xBA ^ 0x80) - Decoder.FONT_TILE_BASE) and
-			Decoder.glyph_index("0") == 0 and
+			Decoder.glyph_index("0") == 16 and
 			Decoder.glyph_index(" ") == -1,
-		"font mapping preserves the source character-code XOR-$80 tile contract")
+		"font mapping preserves the source character-code XOR-$80 contract after 16 icon tiles")
+	_check(Decoder.font_tile_index(0x20) == 0 and Decoder.font_tile_index(0x77) == 87 and
+			Decoder.font_tile_index(0x7F) == 95 and Decoder.font_tile_index(0x1F) == -1,
+		"font tile mapping retains source icons and the complete $77-$7f window frame")
 	var status_bar_synthetic := PackedByteArray()
 	status_bar_synthetic.resize(maxi(Decoder.FONT_OFFSET + Decoder.FONT_BYTES,
 		Decoder.STATUS_BAR_OFFSET + Decoder.STATUS_BAR_BYTES))
