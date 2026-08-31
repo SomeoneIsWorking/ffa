@@ -17,6 +17,10 @@ func _init() -> void:
 func _test_synthetic_activation() -> void:
 	var rom := PackedByteArray()
 	rom.resize(Decoder.TABLE_FILE_OFFSET + Decoder.ROW_COUNT * Decoder.ROW_BYTES)
+	rom[Decoder.TABLE_BANK * 0x4000] = 1
+	rom[Decoder.TABLE_BANK * 0x4000 + 1] = 1
+	rom[Decoder.TABLE_BANK * 0x4000 + Decoder.LOCATION_OFFSET] = Decoder.RANDOM_LOCATION
+	rom[Decoder.TABLE_BANK * 0x4000 + Decoder.LOCATION_OFFSET + 1] = Decoder.RANDOM_LOCATION
 	for row in Decoder.ROW_COUNT:
 		for column in Decoder.COLUMNS_PER_ROW:
 			var pointer_offset := Decoder.TABLE_FILE_OFFSET + row * Decoder.ROW_BYTES + column * 2
@@ -25,6 +29,9 @@ func _test_synthetic_activation() -> void:
 	var decoded := Decoder.decode(rom)
 	_check(decoded.ok and Decoder.validate(decoded).is_empty(),
 		"bounded table decoder accepts all 109 three-column source rows")
+	_check(decoded.ok and decoded.rows[0][0].min_count == 1 and decoded.rows[0][0].max_count == 1 and
+			decoded.rows[0][0].random_location and decoded.rows[0][0].locations.is_empty(),
+		"bounded table decoder retains each column's count range and random-location sentinel")
 	var malformed := Decoder.decode(PackedByteArray())
 	_check(not malformed.ok, "bounded table decoder rejects a truncated ROM")
 	if not decoded.ok:
@@ -58,7 +65,8 @@ func _test_real_rom_if_supplied() -> void:
 		return
 	var decoded := Decoder.decode(loaded.bytes)
 	_check(decoded.ok and Decoder.validate(decoded).is_empty(),
-		"real ROM provides all 109 bounded NPC spawn rows")
+		"real ROM provides all 109 bounded NPC spawn rows: %s" %
+		String(decoded.get("error", "validation failed")))
 	if not decoded.ok:
 		return
 	_check(decoded.source.bank == 3 and decoded.source.cpu_address == 0x7142 and
@@ -66,9 +74,14 @@ func _test_real_rom_if_supplied() -> void:
 		decoded.rows[0][1].source.cpu_address == 0x7448 and
 		decoded.rows[0][2].source.cpu_address == 0x7518 and
 		decoded.rows[0][0].choices == PackedByteArray([0x10, 0x10, 0x10, 0x10]) and
+		decoded.rows[0][0].min_count == 1 and decoded.rows[0][0].max_count == 2 and
+		decoded.rows[0][0].random_location and decoded.rows[0][0].locations.is_empty() and
 		decoded.rows[0][1].choices == PackedByteArray([0x11, 0x11, 0x11, 0x11]) and
 		decoded.rows[0][2].choices == PackedByteArray([0x5e, 0x5e, 0x5e, 0x5e]),
 		"real row zero preserves Chibidevil, Rabite, and Water Demon choices from bank03")
+	_check(decoded.rows[108][0].min_count == 3 and decoded.rows[108][0].max_count == 3 and
+		decoded.rows[108][0].random_location and decoded.rows[108][0].locations == [Vector2i(4, 9)],
+		"source placement may switch from fixed pairs to the random sentinel for remaining spawned NPCs")
 
 func _check(condition: bool, description: String) -> void:
 	_checks += 1

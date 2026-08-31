@@ -48,3 +48,9 @@ guarded `sSET_NPC_TYPES` prefix. For example, rooms 07,05 and 09,06 respectively
 location, but does not decide whether the condition is live: room activation still needs the source
 script-flag state, source actor placements, and room-bound spawned actors before it may call chest
 conversion in production.
+
+The same bounded column decoder now retains the source min/max count, fixed Y/X prefix, and `$80,$80`
+random-placement sentinel that `spawnNpcsFromTable` branches on; a sentinel can follow fixed pairs
+and supplies the remaining spawns randomly. The native runtime still must own that count/location
+random sequence and bind its resulting actors to the activated room; decoding source records alone
+does not make the representative roster faithful.
