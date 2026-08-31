@@ -38,23 +38,36 @@ static func decode(bytes: Variant, hero_name: String = "BOY", heroine_name: Stri
 	var text := ""
 	var tokens: Array[Dictionary] = []
 	var controls: Array[String] = []
+	var page_texts: Array[String] = [""]
+	var page_wait_counts: Array[int] = [0]
 	for index in bytes.size():
 		var value := int(bytes[index])
 		var control := _decode_control(value, hero_name, heroine_name)
 		if not control.is_empty():
 			controls.append(String(control.op))
+			if control.op == "clear_dialog":
+				page_texts.append("")
+				page_wait_counts.append(0)
+				continue
+			if control.op == "wait_input":
+				page_wait_counts[page_wait_counts.size() - 1] += 1
 			if control.has("text"):
-				text += String(control.text)
-				tokens.append({"kind": "text", "text": String(control.text), "source_byte": value})
+				var control_text := String(control.text)
+				text += control_text
+				page_texts[page_texts.size() - 1] += control_text
+				tokens.append({"kind": "text", "text": control_text, "source_byte": value})
 			continue
 		var glyph := _decode_glyph(value)
 		if not glyph.ok:
 			return _failure("FFA message byte $%02x at offset %d: %s" % [value, index, glyph.error])
-		text += String(glyph.text)
+		var glyph_text := String(glyph.text)
+		text += glyph_text
+		page_texts[page_texts.size() - 1] += glyph_text
 		tokens.append(glyph.token)
 	return {"ok": true, "text": text, "tokens": tokens, "controls": controls,
 		"wait_count": controls.count("wait_input"), "opens_dialog": controls.has("open_dialog"),
-		"closes_dialog": controls.has("close_dialog")}
+		"closes_dialog": controls.has("close_dialog"), "page_texts": page_texts,
+		"page_wait_counts": page_wait_counts}
 
 static func _decode_control(value: int, hero_name: String, heroine_name: String) -> Dictionary:
 	match value:

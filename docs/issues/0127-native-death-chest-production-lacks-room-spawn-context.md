@@ -162,7 +162,9 @@ room. This is the inverse needed before production may apply script-on-touch dis
 
 `FfaNativeMessageController` owns the decoded chest `sMSG` acknowledgement boundary and a visible
 native dialog overlay. It follows bank00:`$3502-$3519`: a nonzero held button, rather than only a
-new edge, releases the wait. `FfaNativeGameSession` reaches it only from the generic source-ordered
+new edge, releases each wait; `FfaMessageDecoder` preserves each `$1b` clear-delimited page so the
+controller replaces the visible text only after the preceding held-button acknowledgement.
+`FfaNativeGameSession` reaches it only from the generic source-ordered
 room-object collision scan when the target's high collision class is `$80`; it applies the exact
 `FfaPlayerScriptTouch` snap/displacement before starting the target's open script. The runner
 performs item/equipment/flag effects one instruction at a time and calls the roster's replace
@@ -174,5 +176,5 @@ message acknowledgement, and completion. This trace exposed two shared source fi
 high-bit bytes require a clear flag (bank00:`testScriptFlag`), and `NPC_CHEST_4` loads its four VRAM
 slots from noncontiguous graphics tiles 4/2/5/3. The NPC decoder now bounds the graphics span by the
 tile-order maximum and invalidates older private asset bundles. The complete actor/script integration
-named by this issue is therefore resolved; source dialog timing and clear-control presentation remain
-separate fidelity work.
+named by this issue is therefore resolved. Clear-control presentation is now part of that delivered
+boundary; source dialog timing remains separate fidelity work.

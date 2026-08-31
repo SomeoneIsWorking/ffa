@@ -23,9 +23,17 @@ func _init() -> void:
 	var acknowledged := controller.tick(0x01)
 	_check(acknowledged.ok and acknowledged.acknowledged and not controller.is_active() and not overlay.visible,
 		"source wait-input advances from a held button and dismisses the dialog")
-	var unsupported := controller.begin(PackedByteArray([0x10, 0x1B, 0x12, 0x11]))
-	_check(not unsupported.ok and "clear-dialog" in String(unsupported.error),
-		"message controller refuses controls whose presentation sequence is not implemented")
+	var cleared := controller.begin(PackedByteArray([
+		0x10, 0xBF, 0xE2, 0xE8, 0xE1, 0xD7, 0x12, 0x1B, 0xBB, 0xC8, 0xD2, 0x12, 0x11]))
+	_check(cleared.ok and cleared.page_count == 2 and overlay.message.text == "Found",
+		"message controller opens the source page before a clear-dialog control")
+	var advanced := controller.tick(0x01)
+	_check(advanced.ok and not advanced.get("acknowledged", false) and controller.is_active() and overlay.visible and
+		overlay.message.text == "BOY" and advanced.page_index == 1,
+		"clear-dialog replaces the visible page only after its preceding source wait-input")
+	var completed := controller.tick(0x01)
+	_check(completed.ok and completed.acknowledged and not controller.is_active() and not overlay.visible,
+		"the final source page closes only after its own held-button acknowledgement")
 	print("native message controller self-test: %d checks, %d failures" % [_checks, _failures])
 	quit(1 if _failures != 0 else 0)
 

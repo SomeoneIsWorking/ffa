@@ -9,6 +9,8 @@ const MessageDecoder = preload("res://godot/game/ffa_message_decoder.gd")
 var validation_error := ""
 var _overlay: Object
 var _message: Dictionary = {}
+var _page_texts: Array[String] = []
+var _page_index := 0
 var _waiting := false
 
 func _init(overlay: Object) -> void:
@@ -24,13 +26,14 @@ func begin(bytes: Variant) -> Dictionary:
 	var decoded := MessageDecoder.decode(bytes)
 	if not decoded.ok:
 		return decoded
-	if not bool(decoded.opens_dialog) or not bool(decoded.closes_dialog) or int(decoded.wait_count) != 1:
-		return _failure("native chest message requires one source open, wait-input, and close sequence")
-	if (decoded.controls as Array).has("clear_dialog"):
-		return _failure("native chest message clear-dialog control needs its own presentation sequence")
+	var pages := _validated_pages(decoded)
+	if not pages.ok:
+		return pages
 	_message = decoded
+	_page_texts.assign(pages.page_texts)
+	_page_index = 0
 	_waiting = true
-	_overlay.present(_message, true)
+	_overlay.present(_visible_message(), true)
 	return view()
 
 ## textCtrlCodeWaitInput reads the current held joypad byte, not only a newly-pressed bit.
@@ -41,6 +44,10 @@ func tick(held_buttons: int) -> Dictionary:
 		return _failure("native message held-button mask is invalid")
 	if held_buttons == 0:
 		return view()
+	_page_index += 1
+	if _page_index < _page_texts.size():
+		_overlay.present(_visible_message(), true)
+		return view()
 	_waiting = false
 	_overlay.present({}, false)
 	return {"ok": true, "acknowledged": true, "blocks_gameplay": false}
@@ -48,6 +55,8 @@ func tick(held_buttons: int) -> Dictionary:
 func reset() -> void:
 	_waiting = false
 	_message = {}
+	_page_texts.clear()
+	_page_index = 0
 	if _overlay != null:
 		_overlay.present({}, false)
 
@@ -56,7 +65,34 @@ func is_active() -> bool:
 
 func view() -> Dictionary:
 	return {"ok": validation_error.is_empty(), "blocks_gameplay": _waiting,
-		"waiting": _waiting, "message": _message.duplicate(true)}
+		"waiting": _waiting, "message": _visible_message(), "page_index": _page_index,
+		"page_count": _page_texts.size()}
+
+func _visible_message() -> Dictionary:
+	if _message.is_empty() or _page_index >= _page_texts.size():
+		return {}
+	var visible_message := _message.duplicate(true)
+	visible_message.text = _page_texts[_page_index]
+	visible_message.page_index = _page_index
+	visible_message.page_count = _page_texts.size()
+	return visible_message
+
+static func _validated_pages(decoded: Dictionary) -> Dictionary:
+	if not bool(decoded.opens_dialog) or not bool(decoded.closes_dialog):
+		return _failure("native chest message requires source open and close controls")
+	var page_texts: Array = decoded.get("page_texts", [])
+	var page_wait_counts: Array = decoded.get("page_wait_counts", [])
+	if not page_texts is Array or not page_wait_counts is Array or page_texts.is_empty() or \
+		page_texts.size() != page_wait_counts.size():
+		return _failure("native chest message has no valid source dialog page sequence")
+	var validated_page_texts: Array[String] = []
+	for page_index in page_texts.size():
+		var page_text: Variant = page_texts[page_index]
+		var page_wait_count: Variant = page_wait_counts[page_index]
+		if not page_text is String or not page_wait_count is int or int(page_wait_count) != 1:
+			return _failure("native chest message page %d requires exactly one source wait-input" % page_index)
+		validated_page_texts.append(String(page_text))
+	return {"ok": true, "page_texts": validated_page_texts}
 
 static func _failure(message: String) -> Dictionary:
 	return {"ok": false, "error": message}
