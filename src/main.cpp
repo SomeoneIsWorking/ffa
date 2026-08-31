@@ -1,7 +1,4 @@
-// ffa — Final Fantasy Adventure, HD-2D.
-//
-// Milestone 1: the player's real ROM boots and runs on the embedded core, its symbol table is
-// resolved, and live world state can be read out of guest RAM by name.
+// ffa — Final Fantasy Adventure, HD-2D; the embedded guest is the migration oracle.
 
 #include <SDL3/SDL.h>
 
@@ -76,6 +73,7 @@ struct Options {
     bool dump_state = false;
     int dump_every  = 0;
     fs::path dump_vram;
+    fs::path dump_ppu;
     fs::path dump_rom;
     fs::path dump_wram;
     fs::path dump_oam;
@@ -111,13 +109,12 @@ struct Options {
     ffa::render::Look look{}; // shipping light rig; --fx none is the raw verification view
     ffa::render::Grade grade{};
     ffa::render::Diorama::ReadbackMode live_readback = ffa::render::Diorama::ReadbackMode::kPipelined;
-    // The camera is a RIG, not a fixed pose: --camera sets the room framing it starts from, and the
-    // mode decides whether it frames the room, follows the player or looks through their eyes.
+    // The camera is a rig: --camera sets its room framing, and mode selects room, follow, or first-person.
     ffa::render::CameraRig::Framing framing{};
     ffa::render::CameraMode camera_mode = ffa::render::CameraMode::kRoom;
     float camera_yaw                    = 0.0f;
     std::vector<ScriptedPress> presses; // --press BUTTON@FRAME[:HOLD]
-    // Native overrides: name -> mode, in the order they were given. "*" means every routine.
+    // Native overrides: name -> mode; "*" means every routine.
     std::vector<std::pair<std::string, ffa::hooks::Mode>> override_modes;
     bool done     = false; // a flag that printed what it was asked for and wants no run
     bool selftest = false;
@@ -145,6 +142,7 @@ usage: ffa [options]
                         the real thing from the applier that is already hash-verified,
                         instead of a second IPS applier written to feed them.
   --dump-vram <path>    write the 8 KiB of guest VRAM after the run
+  --dump-ppu <path>     write per-scanline PPU registers and backing memories after the run
   --dump-wram <path>    write guest WRAM after the run (rooms, entity slots)
   --dump-oam <path>     write the 160 bytes of guest OAM after the run
   --dx                  run the DX colour image (CGB) instead of the base ROM
@@ -323,8 +321,7 @@ bool parse_args(int argc, char** argv, Options& o) {
         } else if (a == "--wander") {
             o.wander = true;
         }
-        // Order must not matter: `--wander-seed 2 --explore` set wander on before --explore was
-        // seen, and the two sweeps would then both drive the buttons.
+        // Order must not matter: --explore always wins over --wander.
         else if (a == "--explore") {
             o.explore  = true;
             o.wander   = false;
@@ -334,9 +331,7 @@ bool parse_args(int argc, char** argv, Options& o) {
             if (!v) return false;
             o.stop_on_map = static_cast<int>(std::strtoul(*v == '$' ? v + 1 : v, nullptr, 16));
         }
-        // Sets the seed for BOTH sweeps. It only switches --wander on when --explore has not been
-        // asked for, so `--explore --wander-seed 2` means "explore, differently" rather than
-        // "explore and random-walk at the same time".
+        // A seed enables --wander only when --explore was not requested.
         else if (a == "--exercise-parity") {
             o.exercise_parity = true;
         } else if (a == "--wander-seed") {
@@ -394,6 +389,10 @@ bool parse_args(int argc, char** argv, Options& o) {
             const char* v = next("--dump-vram");
             if (!v) return false;
             o.dump_vram = v;
+        } else if (a == "--dump-ppu") {
+            const char* v = next("--dump-ppu");
+            if (!v) return false;
+            o.dump_ppu = v;
         } else if (a == "--camera") {
             const char* v = next("--camera");
             if (!v) return false;
@@ -928,11 +927,7 @@ int main(int argc, char** argv) {
                  roms.base.data.size() / 1024, roms.base.sha1);
     if (roms.dx) lucent::info("boot", "DX image  {} KiB, sha1 {}", roms.dx->data.size() / 1024, roms.dx->sha1);
 
-    // WRITE OUT THE DX IMAGE AND STOP. The Python extractors all take a `--dx-image`, and DX is
-    // the target, so they need the patched bytes; the alternative was a second IPS applier in
-    // Python, which is precisely what issue #22 was — a $ff-padding bug that made 768 KiB wrong,
-    // with a cross-check that was circular because it compared against the same faulty applier.
-    // This hands out the bytes load_roms already produced and verified against kDxRom's sha1.
+    // Write the already hash-verified DX image for extractors that need patched bytes.
     if (!opts.dump_rom.empty()) {
         if (!roms.dx) {
             lucent::error("boot", "--dump-rom writes the DX image and no DX patch was supplied; "
@@ -1073,6 +1068,7 @@ int main(int argc, char** argv) {
         lucent::error("gb", "{}", err);
         return 1;
     }
+    machine.enable_ppu_capture(!opts.dump_ppu.empty());
 
     if (!opts.load_sav.empty() && !machine.load_battery(opts.load_sav, err)) {
         lucent::error("gb", "{}", err);
@@ -1758,6 +1754,13 @@ int main(int argc, char** argv) {
         lucent::info("gb", "wrote {} bytes of {} to {}", view.size(), what, path.string());
     }
 
+    if (!opts.dump_ppu.empty() && !machine.write_ppu_capture(opts.dump_ppu, err)) {
+        lucent::error("gb", "PPU capture: {}", err);
+        return 1;
+    }
+    if (!opts.dump_ppu.empty())
+        lucent::info("gb", "wrote {} PPU scanline record(s) to {}", machine.ppu_lines().size(), opts.dump_ppu.string());
+
     if (!opts.screenshot.empty()) {
         if (!ffa::write_png(opts.screenshot, machine.framebuffer(), ffa::gb::kScreenW, ffa::gb::kScreenH, err)) {
             lucent::error("gb", "screenshot: {}", err);
@@ -1766,9 +1769,6 @@ int main(int argc, char** argv) {
         lucent::info("gb", "screenshot written to {}", opts.screenshot.string());
     }
 
-    // The overrides verdict, and it decides the exit code: a verify run that found a disagreement
-    // must FAIL, or the gate that wraps it is decoration. Both the headless and the windowed path
-    // end through this, so neither can quietly skip it.
     const auto finish = [&](int code) {
         // The collision verdict runs on BOTH exits. It used to be possible for a gate's report to
         // be skipped entirely in headless mode by an early return, which made a silent run look

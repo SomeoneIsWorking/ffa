@@ -55,6 +55,10 @@ std::uint8_t read_callback(GB_gameboy_t* gb, std::uint16_t addr, std::uint8_t da
     return data;
 }
 
+void lcd_line_callback(GB_gameboy_t* gb, std::uint8_t line) {
+    if (Machine* m = owner_of(gb)) m->dispatch_lcd_line(line);
+}
+
 // SameBoy's own diagnostics. Without a callback the core writes them to stdout with no prefix,
 // which is both outside lucent and easy to lose in a run's output — and one of those lines is the
 // only place a failed save-state load is reported at all (see load_state).
@@ -93,6 +97,7 @@ Machine::Machine(Model model)
     GB_set_rgb_encode_callback(gb, rgb_encode);
     GB_set_log_callback(gb, log_callback);
     GB_set_pixels_output(gb, pixels_.get());
+    GB_set_lcd_line_callback(gb, lcd_line_callback);
 
     // SameBoy's core polls an async input callback once per frame, and its DEFAULT implementation
     // reads a line from stdin and runs it as a debugger command. That is right for its own CLI
@@ -124,7 +129,8 @@ bool Machine::load(std::span<const std::uint8_t> rom, std::string& error) {
     loaded_       = true;
     rom_identity_ = std::make_shared<const int>(0);
     frames_       = 0;
-    buttons_      = 0;
+    ppu_lines_.clear();
+    buttons_ = 0;
     apply_buttons_to_core(buttons_);
     lucent::info("gb", "machine ready: {}, {} KiB ROM, SameBoy core", model_ == Model::kCgb ? "CGB-E" : "DMG-B",
                  rom.size() / 1024);
@@ -139,6 +145,7 @@ void Machine::reset() {
     GB_reset(gb_.get());
     apply_buttons_to_core(buttons_);
     frames_ = 0;
+    ppu_lines_.clear();
 }
 
 void Machine::run_frame() {
@@ -151,6 +158,7 @@ void Machine::run_frame() {
         return;
     }
     running_ = true;
+    if (ppu_capture_enabled_) ppu_lines_.clear();
     GB_run_frame(gb_.get());
     running_ = false;
     ++frames_;
@@ -205,6 +213,93 @@ void Machine::on_write(WriteHook hook) {
 
 void Machine::dispatch_write(std::uint16_t addr, std::uint8_t value) {
     if (write_hook_) write_hook_(addr, value);
+}
+
+void Machine::enable_ppu_capture(bool enabled) {
+    ppu_capture_enabled_ = enabled;
+    ppu_lines_.clear();
+}
+
+void Machine::dispatch_lcd_line(std::uint8_t line) {
+    if (!ppu_capture_enabled_) return;
+    PpuLineState state;
+    state.line         = line;
+    const auto io      = direct(GB_DIRECT_ACCESS_IO);
+    const auto read_io = [&io](std::uint8_t reg) { return reg < io.size() ? io[reg] : static_cast<std::uint8_t>(0); };
+    state.lcdc         = read_io(GB_IO_LCDC);
+    state.stat         = read_io(GB_IO_STAT);
+    state.scx          = read_io(GB_IO_SCX);
+    state.scy          = read_io(GB_IO_SCY);
+    state.ly           = line;
+    state.wx           = read_io(GB_IO_WX);
+    state.wy           = read_io(GB_IO_WY);
+    state.bgp          = read_io(GB_IO_BGP);
+    const auto copy    = [this](int access, auto& destination) {
+        const auto source = direct(access);
+        const auto count  = std::min(source.size(), destination.size());
+        std::copy_n(source.begin(), count, destination.begin());
+    };
+    copy(GB_DIRECT_ACCESS_VRAM, state.vram);
+    copy(GB_DIRECT_ACCESS_OAM, state.oam);
+    copy(GB_DIRECT_ACCESS_BGP, state.bg_palettes);
+    copy(GB_DIRECT_ACCESS_OBP, state.obj_palettes);
+    ppu_lines_.push_back(state);
+}
+
+bool Machine::write_ppu_capture(const std::filesystem::path& path, std::string& error) const {
+    if (!ppu_capture_enabled_) {
+        error = "PPU capture is disabled";
+        return false;
+    }
+    if (ppu_lines_.empty()) {
+        error = "PPU capture contains no scanlines";
+        return false;
+    }
+    if (path.has_parent_path()) {
+        std::error_code ec;
+        std::filesystem::create_directories(path.parent_path(), ec);
+        if (ec) {
+            error = std::format("could not create {}: {}", path.parent_path().string(), ec.message());
+            return false;
+        }
+    }
+    std::ofstream out(path, std::ios::binary);
+    if (!out) {
+        error = std::format("could not open {}", path.string());
+        return false;
+    }
+    constexpr std::array<char, 8> magic{'F', 'F', 'A', 'P', 'P', 'U', '1', '\0'};
+    const auto write_u32 = [&out](std::uint32_t value) {
+        const std::array<std::uint8_t, 4> bytes{static_cast<std::uint8_t>(value), static_cast<std::uint8_t>(value >> 8),
+                                                static_cast<std::uint8_t>(value >> 16),
+                                                static_cast<std::uint8_t>(value >> 24)};
+        out.write(reinterpret_cast<const char*>(bytes.data()), bytes.size());
+    };
+    const auto write_u64 = [&out](std::uint64_t value) {
+        for (int shift = 0; shift < 64; shift += 8) {
+            const auto byte = static_cast<char>(value >> shift);
+            out.write(&byte, 1);
+        }
+    };
+    out.write(magic.data(), magic.size());
+    write_u32(1);
+    write_u32(static_cast<std::uint32_t>(ppu_lines_.size()));
+    write_u64(frames_);
+    for (const PpuLineState& state : ppu_lines_) {
+        const std::array<std::uint8_t, 9> registers{state.line, state.lcdc, state.stat, state.scx, state.scy,
+                                                    state.ly,   state.wx,   state.wy,   state.bgp};
+        out.write(reinterpret_cast<const char*>(registers.data()), registers.size());
+        out.write(reinterpret_cast<const char*>(state.vram.data()), state.vram.size());
+        out.write(reinterpret_cast<const char*>(state.oam.data()), state.oam.size());
+        out.write(reinterpret_cast<const char*>(state.bg_palettes.data()), state.bg_palettes.size());
+        out.write(reinterpret_cast<const char*>(state.obj_palettes.data()), state.obj_palettes.size());
+    }
+    if (!out) {
+        error = std::format("could not write {}", path.string());
+        return false;
+    }
+    error.clear();
+    return true;
 }
 
 Machine::Registers Machine::registers() const {

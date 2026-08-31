@@ -124,7 +124,10 @@ ten real-scene player-status-presentation checks, 110 real-ROM session checks, a
 production-scene startup checks plus seven real-ROM status-infliction checks; the exact 84-byte/scalar new-game, 480-case/36,992-tick NPC-action,
 and eight-case player-shield-contact live oracles with mutations rejected; 52/52 CTest cases;
 16/16 application selftests; and all 57 configured first-party translation units under aggregate
-clang-tidy. `tools/check_bootstrap.py` separately exercises normal and interrupted child returns
+clang-tidy. The SameBoy LCD-line hook can serialize a bounded contiguous scanout with registers,
+VRAM, OAM, and palette RAM; `tools/extract/check_ppu_capture.py` rejects malformed or undersized
+captures and its selftest mutates both the header and line denominator. `tools/check_bootstrap.py`
+separately exercises normal and interrupted child returns
 through the shipping launcher helper. The zero-argument launcher reaches the native Godot window,
 an exact PTY Ctrl-C exits 130 without a Python traceback or residual project process, and implicit
 unknown-option passthrough cannot turn a removed or mistyped launcher mode into an accidental game

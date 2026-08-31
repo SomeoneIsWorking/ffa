@@ -116,8 +116,15 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
   during the frame, while the post-frame dump contains only their final values, so a single
   register/VRAM snapshot cannot reconstruct that scanout exactly.
 
-  STILL OPEN: capture per-scanline PPU register/VRAM state (or a transition frame whose backing
-  state is stable) before claiming the room raster gate covers genuinely mid-transition output.
+  FORMER GAP ADDRESSED 2026-08-31: `Machine` now attaches SameBoy's LCD-line callback and `--dump-ppu`
+  serializes each observed contiguous scanout line's LCDC/STAT/scroll/window/palette registers,
+  VRAM, OAM, and CGB palette RAM. `check_ppu_capture.py` validates the binary bounds, line sequence,
+  and at-least-144-line denominator; its selftest rejects truncated, wrong-magic, and undersized
+  captures. A real 330-frame run produced 153 contiguous records covering all 144 visible lines.
+
+  STILL OPEN: replay those line records through a scanline rasteriser and compare the reconstructed
+  transition frame against SameBoy's framebuffer; the capture now preserves the backing state but
+  does not yet make that comparison.
 - notes: render_room (tools/extract/dump_room.py) is an INSTRUMENT for verifying extraction, not the game view. It is validated by comparing it against SameBoy's own picture pixel for pixel in check-extract.sh, and that gate is itself validated against corrupted renders (instrument I008). The former requirement to validate against mGBA is retired: there is no hand-written rasteriser to validate, and SameBoy's picture is already the independent oracle.
 
 ### timing-surface — Enumerate every way cycle count can leak into game state

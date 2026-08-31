@@ -88,6 +88,29 @@ class Machine {
     std::span<const std::uint32_t> framebuffer() const;
     std::uint64_t frames() const { return frames_; }
 
+    // Optional PPU timing instrument. SameBoy calls the line hook at the start of each visible
+    // and VBlank scanline; a record snapshots the registers and backing memories before that line
+    // is rendered, so a transition frame is reconstructible rather than inferred from its tail.
+    struct PpuLineState {
+        std::uint8_t line = 0;
+        std::uint8_t lcdc = 0;
+        std::uint8_t stat = 0;
+        std::uint8_t scx  = 0;
+        std::uint8_t scy  = 0;
+        std::uint8_t ly   = 0;
+        std::uint8_t wx   = 0;
+        std::uint8_t wy   = 0;
+        std::uint8_t bgp  = 0;
+        std::array<std::uint8_t, 8192> vram{};
+        std::array<std::uint8_t, 160> oam{};
+        std::array<std::uint8_t, 64> bg_palettes{};
+        std::array<std::uint8_t, 64> obj_palettes{};
+    };
+    void enable_ppu_capture(bool enabled);
+    bool ppu_capture_enabled() const { return ppu_capture_enabled_; }
+    std::span<const PpuLineState> ppu_lines() const { return ppu_lines_; }
+    bool write_ppu_capture(const std::filesystem::path& path, std::string& error) const;
+
     // ── persistence ──
     // The battery save is the cartridge's own SRAM (MBC2: 512 four-bit cells), i.e. an ordinary
     // .sav interchangeable with any emulator. Players expect their saves to travel, and it is also
@@ -221,6 +244,7 @@ class Machine {
     void dispatch_execute(std::uint16_t pc, std::uint8_t opcode);
     void dispatch_write(std::uint16_t addr, std::uint8_t value);
     std::uint8_t dispatch_read(std::uint16_t addr, std::uint8_t data);
+    void dispatch_lcd_line(std::uint8_t line);
 
   private:
     // Wraps GB_get_direct_access; the int is a GB_direct_access_t, kept untyped so this header does
@@ -251,10 +275,12 @@ class Machine {
     std::uint64_t stub_fetches_    = 0;    // fetches answered with $c9
     std::uint64_t stub_data_reads_ = 0;    // reads of the same address that were NOT fetches
     std::uint64_t frames_          = 0;
-    bool loaded_                   = false;
-    bool running_                  = false;
-    std::uint8_t buttons_          = 0;
-    Model model_                   = Model::kDmg;
+    std::vector<PpuLineState> ppu_lines_;
+    bool ppu_capture_enabled_ = false;
+    bool loaded_              = false;
+    bool running_             = false;
+    std::uint8_t buttons_     = 0;
+    Model model_              = Model::kDmg;
     std::shared_ptr<const int> rom_identity_;
 };
 
