@@ -1,0 +1,115 @@
+class_name FfaPlayerAttackObjects
+extends RefCounted
+
+## Bounded native model of bank01's seven reserved player attack objects (IDs $00..$06).
+## This owner executes the normal program subset: a record with low control bits clear updates its
+## slot, and control bit 3 starts the source's `animation_type + $10` follow-up frame in that frame's
+## declared object slot. Other source function-state controls remain explicit refusals until ported.
+
+const AttackFrameDecoder = preload("res://godot/assets/ffa_attack_frame_decoder.gd")
+
+const SLOT_COUNT := 7
+const CONTROL_FUNCTION_MASK := 0x07
+const CONTROL_SPAWNS_FOLLOW_UP_FRAME := AttackFrameDecoder.CONTROL_SPAWNS_FOLLOW_UP_FRAME
+const FOLLOW_UP_FRAME_DELTA := AttackFrameDecoder.FOLLOW_UP_FRAME_DELTA
+
+var slots: Array[Dictionary] = []
+var last_error := ""
+
+func _init() -> void:
+	for slot_id in SLOT_COUNT:
+		slots.append(_inactive_slot(slot_id))
+
+func begin(frame_type: int, frames: Dictionary, stream_index: int) -> bool:
+	last_error = ""
+	return _activate_frame(frame_type, frames, stream_index)
+
+func tick(frames: Dictionary) -> bool:
+	last_error = ""
+	for slot_id in SLOT_COUNT:
+		var slot := slots[slot_id]
+		if not bool(slot.active):
+			continue
+		if int(slot.speed_timer) > 0:
+			slot.speed_timer = int(slot.speed_timer) - 1
+			slots[slot_id] = slot
+			if int(slot.speed_timer) > 0:
+				continue
+		if not _advance_slot(slot_id, frames):
+			return false
+	return true
+
+func active_slots() -> Array[Dictionary]:
+	var active: Array[Dictionary] = []
+	for slot in slots:
+		if bool(slot.active):
+			active.append(slot)
+	return active
+
+func _activate_frame(frame_type: int, frames: Dictionary, stream_index: int) -> bool:
+	if not frames.has(frame_type):
+		return _fail("attack frame type $%02x is not retained in the asset bundle" % frame_type)
+	var frame: Variant = frames[frame_type]
+	if not frame is Dictionary or not frame.get("ok", false):
+		return _fail("attack frame type $%02x is invalid" % frame_type)
+	var object_id := int(frame.get("object_id", -1))
+	if object_id < 0 or object_id >= SLOT_COUNT:
+		return _fail("attack frame type $%02x selects invalid object slot $%02x" % [frame_type, object_id])
+	var programs: Variant = frame.get("programs", [])
+	if not programs is Array or stream_index < 0 or stream_index >= programs.size():
+		return _fail("attack frame type $%02x has no program index %d" % [frame_type, stream_index])
+	var program: Variant = programs[stream_index]
+	var program_error := AttackFrameDecoder.validate_program(program)
+	if not program_error.is_empty():
+		return _fail("attack frame type $%02x %s" % [frame_type, program_error])
+	var records: Array = program.records
+	if records.is_empty():
+		slots[object_id] = _inactive_slot(object_id)
+		return true
+	var speed_ticks := int(frame.get("speed_ticks", 0))
+	if speed_ticks <= 0:
+		return _fail("attack frame type $%02x has invalid speed %d" % [frame_type, speed_ticks])
+	var slot := {
+		"slot_id": object_id,
+		"active": true,
+		"frame_type": frame_type,
+		"stream_index": stream_index,
+		"records": records,
+		"step": 0,
+		"speed_ticks": speed_ticks,
+		"speed_timer": speed_ticks,
+		"record": records[0],
+	}
+	slots[object_id] = slot
+	return _apply_record(object_id, frames)
+
+func _advance_slot(slot_id: int, frames: Dictionary) -> bool:
+	var slot := slots[slot_id]
+	var next_step := int(slot.step) + 1
+	var records: Array = slot.records
+	if next_step >= records.size():
+		slots[slot_id] = _inactive_slot(slot_id)
+		return true
+	slot.step = next_step
+	slot.record = records[next_step]
+	slot.speed_timer = int(slot.speed_ticks)
+	slots[slot_id] = slot
+	return _apply_record(slot_id, frames)
+
+func _apply_record(slot_id: int, frames: Dictionary) -> bool:
+	var record: Dictionary = slots[slot_id].record
+	var control := int(record.control)
+	if (control & CONTROL_FUNCTION_MASK) != 0:
+		return _fail("attack slot %d reached unported control state $%02x" % [slot_id, control])
+	if (control & CONTROL_SPAWNS_FOLLOW_UP_FRAME) != 0:
+		var follow_up_type := int(slots[slot_id].frame_type) + FOLLOW_UP_FRAME_DELTA
+		if not _activate_frame(follow_up_type, frames, int(slots[slot_id].stream_index)):
+			return false
+	return true
+
+func _inactive_slot(slot_id: int) -> Dictionary:
+	return {"slot_id": slot_id, "active": false}
+
+func _fail(message: String) -> bool:
+	last_error = message
+	return false
