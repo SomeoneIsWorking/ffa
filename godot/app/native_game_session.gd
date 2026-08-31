@@ -562,8 +562,7 @@ func _start_sword_attack() -> void:
 		return
 	var attack_program: Dictionary = _sword_attack_programs[stream_index]
 	if not _last_attack_was_special:
-		if not _player_attack_objects.begin(1, _attack_frames, stream_index, _player.position,
-				ActiveAttack.FACING_DIRECTION_MASKS[_player.facing]):
+		if not _player_attack_objects.begin(1, _attack_frames, stream_index, _player.position):
 			_fail_session("native normal sword attack could not start: %s" % _player_attack_objects.last_error)
 			return
 		for probe in _player_attack_objects.attack_probes():

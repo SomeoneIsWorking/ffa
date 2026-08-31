@@ -22,10 +22,9 @@ func _init() -> void:
 	for slot_id in SLOT_COUNT:
 		slots.append(_inactive_slot(slot_id))
 
-func begin(frame_type: int, frames: Dictionary, stream_index: int, source_position: Vector3 = Vector3.ZERO,
-		facing_direction: int = 0) -> bool:
+func begin(frame_type: int, frames: Dictionary, stream_index: int, source_position: Vector3 = Vector3.ZERO) -> bool:
 	last_error = ""
-	return _activate_frame(frame_type, frames, stream_index, source_position, facing_direction)
+	return _activate_frame(frame_type, frames, stream_index, source_position)
 
 func tick(frames: Dictionary, player_source_position: Vector3 = Vector3.ZERO) -> bool:
 	last_error = ""
@@ -54,12 +53,11 @@ func attack_probes() -> Array[Dictionary]:
 	for slot in active_slots():
 		var frame: Dictionary = slot.frame
 		probes.append({"object_id": int(slot.slot_id), "collision_flags": int(frame.get("collision_flags", 0)),
-			"range_pixels": int(frame.get("range_pixels", 0)), "direction": int(slot.facing_direction),
+			"range_pixels": int(frame.get("range_pixels", 0)), "direction": int(slot.direction),
 				"position": slot.position})
 	return probes
 
-func _activate_frame(frame_type: int, frames: Dictionary, stream_index: int, source_position: Vector3,
-		facing_direction: int) -> bool:
+func _activate_frame(frame_type: int, frames: Dictionary, stream_index: int, source_position: Vector3) -> bool:
 	if not frames.has(frame_type):
 		return _fail("attack frame type $%02x is not retained in the asset bundle" % frame_type)
 	var frame: Variant = frames[frame_type]
@@ -89,7 +87,7 @@ func _activate_frame(frame_type: int, frames: Dictionary, stream_index: int, sou
 		"frame": frame,
 		"stream_index": stream_index,
 		"position": _record_position(source_position, records[0]),
-		"facing_direction": facing_direction,
+		"direction": _record_direction(records[0]),
 		"records": records,
 		"step": 0,
 		"speed_ticks": speed_ticks,
@@ -110,6 +108,7 @@ func _advance_slot(slot_id: int, frames: Dictionary, player_source_position: Vec
 	slot.step = next_step
 	slot.record = records[next_step]
 	slot.position = _record_position(player_source_position, slot.record)
+	slot.direction = _record_direction(slot.record)
 	slot.speed_timer = int(slot.speed_ticks)
 	slots[slot_id] = slot
 	return _apply_record(slot_id, frames, player_source_position)
@@ -127,7 +126,7 @@ func _apply_record(slot_id: int, frames: Dictionary, player_source_position: Vec
 	if (control & CONTROL_SPAWNS_FOLLOW_UP_FRAME) != 0:
 		var follow_up_type := int(slots[slot_id].frame_type) + FOLLOW_UP_FRAME_DELTA
 		if not _activate_frame(follow_up_type, frames, int(slots[slot_id].stream_index),
-					player_source_position, int(slots[slot_id].facing_direction)):
+					player_source_position):
 			return false
 	return true
 
@@ -137,6 +136,9 @@ func _inactive_slot(slot_id: int) -> Dictionary:
 func _record_position(player_source_position: Vector3, record: Dictionary) -> Vector3:
 	return player_source_position + Vector3(int(record.source_x_offset) * VoxelScale.VOXEL_SIZE,
 		0.0, int(record.source_y_offset) * VoxelScale.VOXEL_SIZE)
+
+func _record_direction(record: Dictionary) -> int:
+	return int(record.control) & 0x7F
 
 func _fail(message: String) -> bool:
 	last_error = message
