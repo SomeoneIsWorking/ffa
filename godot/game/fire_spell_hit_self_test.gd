@@ -26,6 +26,7 @@ var _fire_targets: Array[Dictionary] = []
 func _init() -> void:
 	_test_damage_is_queued_before_terminal_animation()
 	_test_elemental_immunity_skips_random_damage_roll()
+	_test_non_fire_offensive_spell_uses_shared_magic_hit()
 	print("%d check(s) run, %d failed" % [_checks, _failures])
 	quit(1 if _failures != 0 else 0)
 
@@ -68,6 +69,25 @@ func _test_elemental_immunity_skips_random_damage_roll() -> void:
 		runtime.attack_objects.active_slots().size() == 1 and runtime.attack_objects.active_slots()[0].function_state == 7,
 		"elementally immune Fire still enters state 7 but clears deferred damage without consuming RNG")
 
+func _test_non_fire_offensive_spell_uses_shared_magic_hit() -> void:
+	var target: RefCounted = _target(3, 0)
+	var runtime := _runtime(target)
+	var started: Dictionary = runtime.start_spell(7, 0x1e, _frames(), TestPlayer.new(),
+		{"will_used": 0, "attack_elements": 0x20, "magic_power": 12})
+	_check(started.ok, "non-Fire offensive spell starts its decoded attack frame: %s" %
+		String(started.get("error", "")))
+	if not started.ok:
+		return
+	var random := _random()
+	var target_snapshot := _fire_targets[0]
+	var targets: Array[Dictionary] = [target_snapshot]
+	var hit: Dictionary = runtime.resolve_hit(started.probes[0], targets,
+		TestRoster.new(target), {"weapon_bonus_elements": 0, "main_game_state": 0}, random)
+	_check(hit.ok and hit.hit and not hit.has("fire") and runtime.last_hit_damage == 9 and
+			target.pending_damage == 0x8009 and runtime.attack_objects.active_slots().size() == 1 and
+			runtime.attack_objects.active_slots()[0].function_state == 1,
+		"non-Fire offensive spell queues shared magic damage without Fire terminal state")
+
 func _runtime(target: RefCounted) -> RefCounted:
 	_fire_targets = [{"object_id": 7, "position": Vector3.ZERO, "runtime_position": Vector2i.ZERO,
 		"collision_flags": 0x20, "direction": 0x01, "active": true, "current_hp": target.current_hp}]
@@ -89,6 +109,8 @@ func _frames() -> Dictionary:
 		programs.append(_program(0x50))
 	return {
 		0x1c: {"ok": true, "object_id": 5, "speed_ticks": 1, "collision_flags": 0x58,
+			"range_pixels": 16, "programs": programs},
+		0x1e: {"ok": true, "object_id": 5, "speed_ticks": 1, "collision_flags": 0x58,
 			"range_pixels": 16, "programs": programs},
 		0x2c: {"ok": true, "object_id": 6, "speed_ticks": 1, "collision_flags": 0x50,
 			"range_pixels": 16, "programs": programs},

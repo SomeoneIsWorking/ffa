@@ -16,13 +16,17 @@ var _refresh_calls := 0
 func _init() -> void:
 	var items := {
 		9: {"multi_use": false, "default_amount": 0, "element_mask": 16, "bonus_mask": 0},
+		0x17: {"multi_use": false, "default_amount": 0, "element_mask": 0x08, "bonus_mask": 0},
 		0x32: {"multi_use": false, "default_amount": 0, "element_mask": 0, "bonus_mask": 0},
 		0x34: {"multi_use": false, "default_amount": 0, "element_mask": 0x0F, "bonus_mask": 0},
 		0x35: {"multi_use": false, "default_amount": 0, "element_mask": 0xF0, "bonus_mask": 0},
 		0x13: {"multi_use": false, "default_amount": 0, "element_mask": 0x80, "bonus_mask": 0},
 	}
 	var spells := {2: {"mana_cost": 1}, 4: {"mana_cost": 1, "element_mask": 0x80},
-		5: {"mana_cost": 3, "element_mask": 0x02, "power": 8}}
+		5: {"mana_cost": 3, "element_mask": 0x02, "power": 8},
+		6: {"mana_cost": 2, "element_mask": 0x12, "power": 2},
+		7: {"mana_cost": 2, "element_mask": 0x20, "power": 44},
+		8: {"mana_cost": 3, "element_mask": 0x40, "power": 57}}
 	var equipment := {1: {"power": 4}}
 	var inventory_result := Inventory.create(items, spells, equipment)
 	_check(inventory_result.ok, "player-effect fixture creates native inventory")
@@ -92,11 +96,27 @@ func _init() -> void:
 	_check(inventory.give_magic(5).added and inventory.equip_magic(5),
 		"fixture equips the decoded Fire spell")
 	will.fill()
-	spell = effects.begin_equipped_fire_spell(stats)
+	spell = effects.begin_equipped_damage_spell(stats)
 	_check(spell.ok and spell.attack_spell and spell.mana_cost == 3 and spell.mana_remaining == 1 and
 		spell.will_used == Will.MAX_CHARGE and spell.attack_elements == 0x02 and spell.magic_power == 12 and
 		mana.current_mana == 1 and will.charge == 0,
 		"Fire dispatch retains source magic inputs while spending mana and atomically clearing Will")
+	_check(mana.set_current_mana(6), "fixture restores mana before testing Lit")
+	_check(inventory.give_magic(7).added and inventory.equip_magic(7),
+		"fixture equips the decoded Lit spell")
+	spell = effects.cast_equipped_spell(stats)
+	_check(spell.ok and spell.attack_spell and spell.spell_id == 7 and spell.mana_cost == 2 and
+		spell.mana_remaining == 4 and spell.will_used == 0 and spell.attack_elements == 0x20 and
+		spell.magic_power == 48 and will.charge == 0,
+		"offensive Lit dispatch spends mana and retains its decoded magic inputs without Fire homing")
+	_check(inventory.give_item(0x17).added and inventory.equip_item(0x17),
+		"fixture equips the decoded Flame offensive item")
+	will.fill()
+	item = effects.use_equipped_item(stats)
+	_check(item.ok and item.attack_spell and item.item_id == 0x17 and item.spell_id == 0x17 and
+		item.will_used == Will.MAX_CHARGE and item.removed and item.magic_power == 0x1b and
+		will.charge == 0,
+		"offensive Flame item consumes its slot, drains Will, and derives spell-book power")
 	var empty_inventory: RefCounted = Inventory.create(items, spells, equipment).inventory
 	var empty_effects: RefCounted = Effects.new(empty_inventory, items, spells, vitals, mana,
 		status, random, will)

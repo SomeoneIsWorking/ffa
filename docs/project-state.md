@@ -149,7 +149,7 @@ DX patch absent started at a hand-authored lower-east support in map `$00` room 
 its elevated neighborhood, and projected the player's source coordinate onto the authored support.
 
 Gap: the native Godot scene is now the default shipping loop, but the C++/SameBoy guest remains the
-development oracle. Native item and spell effects outside the ported Cure/Heal/status/Crystal/stat-buff/Mute/Sleep paths, level-up tile-art/music fidelity, room events, and FFA's evidenced occasional zero/catch-up logic
+development oracle. Native item and spell effects outside the ported Cure/Heal/status/Crystal/stat-buff/Mute/Sleep and offensive Fire/Ice/Lit/Nuke/spell-book attack paths, level-up tile-art/music fidelity, room events, and FFA's evidenced occasional zero/catch-up logic
 ticks remain missing. The decoded death-chest family now reaches production dynamic chest conversion and
 clear-delimited dialog-page acknowledgement through the generic source collision path. Active NPC Mute/Sleep
 timers now project to an NPC-billboard indicator and clear visually on expiry without mutating retained source

@@ -7,7 +7,7 @@ extends RefCounted
 ## effect lists.  The Cure-family path adds the record's offset-$b value to
 ## HP and, for non-Cure-spell entries, its offset-$c value to mana.  This
 ## owner ports that data-driven result plus status-item masks, Crystal's Will-fill,
-## the timed stat-buff fields, and enemy Mute/Sleep dispatch; damage items remain separate work.
+## the timed stat-buff fields, and enemy Mute/Sleep dispatch; offensive item attacks are owned by native_player_effects.
 
 const CURE_FAMILY_IDS: Array[int] = [9, 10, 11, 12, 13, 29]
 const HEAL_STATUS_ITEM_IDS: Array[int] = [14, 15, 16, 17, 18]

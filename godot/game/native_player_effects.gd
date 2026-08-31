@@ -7,7 +7,9 @@ const StatBuff = preload("res://godot/game/player_stat_buff.gd")
 const SpellEffects = preload("res://godot/game/spell_effects.gd")
 const NpcStatusEffects = preload("res://godot/game/npc_status_effects.gd")
 const PlayerCombatInputs = preload("res://godot/game/ffa_player_combat_inputs.gd")
-const FIRE_SPELL_ID := 5
+const OFFENSIVE_SPELL_IDS: Array[int] = [5, 6, 7, 8]
+const OFFENSIVE_ITEM_IDS: Array[int] = [0x17, 0x18, 0x19, 0x1A, 0x1B, 0x1C]
+const WILL_DAMAGE_IDS: Array[int] = [5, 7, 8, 0x17, 0x18]
 
 ## Applies the native player's equipped item and spell effects through their state owners.
 ## Resolution formulas remain in ItemEffects/SpellEffects; this controller owns the ordered
@@ -41,6 +43,8 @@ func use_equipped_item(stats: Dictionary = {}, refresh_totals: Callable = Callab
 	if _inventory == null or _inventory.equipped_item_id == Inventory.EMPTY_ID:
 		return _failure("no item equipped")
 	var item_id: int = _inventory.equipped_item_id & 0x7F
+	if item_id in OFFENSIVE_ITEM_IDS:
+		return begin_equipped_damage_item(stats)
 	var effect: Dictionary = ItemEffects.resolve_consumable(item_id, _item_definitions)
 	if not effect.ok:
 		return effect
@@ -127,8 +131,8 @@ func cast_equipped_spell(stats: Dictionary, npc_targets: Array = []) -> Dictiona
 	var definition: Dictionary = _spell_definitions.get(spell_id, {})
 	if definition.is_empty():
 		return _failure("spell ID %d is not decoded" % spell_id)
-	if spell_id == FIRE_SPELL_ID:
-		return begin_equipped_fire_spell(stats)
+	if spell_id in OFFENSIVE_SPELL_IDS:
+		return begin_equipped_damage_spell(stats)
 	if spell_id not in [SpellEffects.CURE_SPELL_ID, SpellEffects.HEAL_SPELL_ID,
 			SpellEffects.MUTE_SPELL_ID, SpellEffects.SLEEP_SPELL_ID]:
 		return _failure("spell ID %d has no ported native effect" % spell_id)
@@ -174,12 +178,12 @@ func cast_equipped_spell(stats: Dictionary, npc_targets: Array = []) -> Dictiona
 		"npc_status_remaining_ticks": int(npc_status_result.remaining_ticks),
 	}
 
-func begin_equipped_fire_spell(stats: Dictionary = {}) -> Dictionary:
+func begin_equipped_damage_spell(stats: Dictionary = {}) -> Dictionary:
 	if _inventory == null or _inventory.equipped_magic_id == Inventory.EMPTY_ID:
 		return _failure("no spell equipped")
 	var spell_id: int = _inventory.equipped_magic_id & 0x7F
-	if spell_id != FIRE_SPELL_ID:
-		return _failure("equipped spell is not Fire")
+	if spell_id not in OFFENSIVE_SPELL_IDS:
+		return _failure("equipped spell ID %d is not offensive" % spell_id)
 	var definition: Dictionary = _spell_definitions.get(spell_id, {})
 	if definition.is_empty():
 		return _failure("spell ID %d is not decoded" % spell_id)
@@ -187,17 +191,41 @@ func begin_equipped_fire_spell(stats: Dictionary = {}) -> Dictionary:
 	if not _mana.can_spend(cost):
 		return _failure("not enough mana")
 	if not stats.has("wisdom") or typeof(stats.wisdom) != TYPE_INT:
-		return _failure("Fire spell needs the current Wisdom byte")
+		return _failure("offensive spell needs the current Wisdom byte")
 	var magic_power := PlayerCombatInputs.resolve_magic_power(spell_id, _spell_definitions,
 		int(stats.wisdom), int(stats.wisdom))
 	if not magic_power.ok:
-		return _failure("Fire magic-power setup failed: %s" % magic_power.error)
+		return _failure("offensive magic-power setup failed: %s" % magic_power.error)
 	if not _mana.spend(cost):
-		return _failure("mana changed before Fire cast")
-	var will_used: int = _will.consume()
+		return _failure("mana changed before offensive cast")
+	var will_used: int = _will.consume() if spell_id in WILL_DAMAGE_IDS else 0
 	return {"ok": true, "spell_id": spell_id, "mana_cost": cost,
 		"mana_remaining": _mana.current_mana, "will_used": will_used, "attack_spell": true,
 		"attack_elements": int(definition.element_mask), "magic_power": int(magic_power.total_magic_power)}
+
+func begin_equipped_damage_item(stats: Dictionary = {}) -> Dictionary:
+	if _inventory == null or _inventory.equipped_item_id == Inventory.EMPTY_ID:
+		return _failure("no item equipped")
+	var item_id: int = _inventory.equipped_item_id & 0x7F
+	if item_id not in OFFENSIVE_ITEM_IDS:
+		return _failure("equipped item ID %d is not an offensive spell book" % item_id)
+	var definition: Dictionary = _item_definitions.get(item_id, {})
+	if definition.is_empty():
+		return _failure("item ID %d is not decoded" % item_id)
+	if not stats.has("wisdom") or typeof(stats.wisdom) != TYPE_INT:
+		return _failure("offensive item needs the current Wisdom byte")
+	var magic_power := PlayerCombatInputs.resolve_magic_power(item_id, _spell_definitions,
+		int(stats.wisdom), int(stats.wisdom))
+	if not magic_power.ok:
+		return _failure("offensive magic-power setup failed: %s" % magic_power.error)
+	var consumed: Dictionary = _inventory.consume_equipped_item()
+	if not consumed.ok:
+		return consumed
+	var will_used: int = _will.consume() if item_id in WILL_DAMAGE_IDS else 0
+	return {"ok": true, "item_id": item_id, "spell_id": item_id,
+		"remaining": consumed.remaining, "removed": consumed.removed, "will_used": will_used,
+		"attack_spell": true, "attack_elements": int(definition.element_mask),
+		"magic_power": int(magic_power.total_magic_power)}
 
 static func _failure(message: String) -> Dictionary:
 	return {"ok": false, "error": message}

@@ -4,7 +4,7 @@ const RomSource = preload("res://godot/assets/ffa_rom_source.gd")
 const AssetCache = preload("res://godot/assets/ffa_asset_cache.gd")
 const FixedStepDriver = preload("res://godot/game/fixed_step_driver.gd")
 const PlayerAttackRuntime = preload("res://godot/game/native_player_attack_runtime.gd")
-const FireSpellDispatch = preload("res://godot/game/fire_spell_dispatch.gd")
+const SpellAttackDispatch = preload("res://godot/game/spell_attack_dispatch.gd")
 const FireHomingTargets = preload("res://godot/app/native_fire_homing_targets.gd")
 const AttackObjectTileCollision = preload("res://godot/game/attack_object_tile_collision.gd")
 const NewGameState = preload("res://godot/game/new_game_state.gd")
@@ -320,13 +320,13 @@ func _fixed_tick(injected_held_buttons: int = -1) -> void:
 	var dispatch_requested: bool = _player.tick(held, _floor_query,
 		_has_active_player_attack(), int(_player_status.flags))
 	if (_player.last_input.newly_pressed_buttons & InputFrame.ITEM) != 0:
-		_last_item_use = _player_effects.use_equipped_item(
-		_player_stats, Callable(self, "_refresh_player_combat_totals"),
-		[] if _npc_roster == null else _npc_roster.target_states())
+		_last_item_use = SpellAttackDispatch.dispatch_item(_player_effects, _attack_runtime,
+			_attack_animation_types, _attack_frames, _player, _player_stats,
+			[] if _npc_roster == null else _npc_roster.target_states(), Callable(self, "_refresh_player_combat_totals"))
 		if not _refresh_cleared_status(_last_item_use, "item"):
 			return
 	if (_player.last_input.newly_pressed_buttons & InputFrame.SPELL) != 0:
-		_last_spell_cast = FireSpellDispatch.dispatch(_player_effects, _attack_runtime,
+		_last_spell_cast = SpellAttackDispatch.dispatch_spell(_player_effects, _attack_runtime,
 			_attack_animation_types, _attack_frames, _player, _player_stats,
 			[] if _npc_roster == null else _npc_roster.target_states())
 		if not _refresh_cleared_status(_last_spell_cast, "spell"):

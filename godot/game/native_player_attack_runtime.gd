@@ -32,7 +32,7 @@ var _attack_frames: Dictionary = {}
 var _spell_attack: Dictionary = {}
 var _last_player_source_position := Vector3.ZERO
 
-## Fire can begin before a sword attack has initialized these shared source-coordinate seams.
+## Offensive spells/items can begin before a sword attack has initialized these shared seams.
 ## The session configures them once after it owns the authored-world and live-NPC boundaries.
 func configure_attack_object_seams(source_position_projector: Callable, tile_collision_preflight: Callable,
 		fire_homing_patterns: Dictionary, fire_homing_targets: Callable) -> void:
@@ -78,21 +78,23 @@ func start(sword_frame: Dictionary, sword_programs: Array, attack_frames: Dictio
 func start_spell(spell_id: int, frame_type: int, attack_frames: Dictionary, player: RefCounted,
 		spell_cast: Dictionary = {}) -> Dictionary:
 	last_error = ""
-	if spell_id != 5:
-		return _failure("spell ID %d has no native attack-object dispatch" % spell_id)
+	if spell_id < 1 or spell_id > 0x41:
+		return _failure("offensive selection ID %d is outside the unified range" % spell_id)
 	if not attack_frames.has(frame_type):
-		return _failure("Fire attack frame is not retained in the asset bundle")
-	var cast_error := _validate_fire_spell_cast(spell_cast)
+		return _failure("offensive attack frame is not retained in the asset bundle")
+	var cast_error := _validate_spell_attack(spell_cast)
 	if not cast_error.is_empty():
 		return _failure(cast_error)
-	if not _source_position_projector.is_valid() or not _tile_collision_preflight.is_valid() or \
-			not _fire_homing_targets.is_valid():
-		return _failure("Fire attack-object seams are not configured")
+	if not _source_position_projector.is_valid() or not _tile_collision_preflight.is_valid():
+		return _failure("offensive attack-object seams are not configured")
+	if spell_id == 5 and not _fire_homing_targets.is_valid():
+		return _failure("Fire attack-object target seam is not configured")
 	var holding_direction: bool = player.last_input.direction_by_priority() != InputFrame.Direction.NONE
 	var stream_index := ActiveAttack.normal_stream_index(player.facing, holding_direction)
 	var player_direction: int = ActiveAttack.FACING_DIRECTION_MASKS[player.facing]
 	_attack_frames = attack_frames
 	_spell_attack = spell_cast.duplicate(true)
+	_spell_attack["spell_id"] = spell_id
 	_last_player_source_position = player.position
 	last_hit_target = -1
 	last_hit_damage = -1
@@ -101,7 +103,7 @@ func start_spell(spell_id: int, frame_type: int, attack_frames: Dictionary, play
 	last_attack_was_special = false
 	if not attack_objects.begin(frame_type, attack_frames, stream_index, player.position, player_direction,
 			_source_position_projector, 0x80, _tile_collision_preflight, _fire_homing_patterns, _fire_homing_targets):
-		return _failure("native Fire attack could not start: %s" % attack_objects.last_error)
+		return _failure("native offensive attack could not start: %s" % attack_objects.last_error)
 	return {"ok": true, "probes": attack_objects.attack_probes()}
 
 func tick(attack_frames: Dictionary, player: RefCounted, floor_query: Callable) -> Dictionary:
@@ -180,8 +182,8 @@ func resolve_hit(attack_probe: Dictionary, targets: Array[Dictionary], npc_roste
 	var target: Dictionary = targets[target_index]
 	var target_state: RefCounted = npc_roster.records[target_index].target
 	if not _spell_attack.is_empty():
-		return _resolve_fire_hit(probe, hit, target, target_state, weapon_inputs, random_state,
-			int(weapon_inputs.get("main_game_state", main_game_state)))
+		return _resolve_magic_hit(probe, hit, target, target_state, weapon_inputs, random_state,
+				int(weapon_inputs.get("main_game_state", main_game_state)))
 	if bool(hit.shielded):
 		last_hit_damage = 0
 		if not target_state.set_pending_damage(0):
@@ -210,12 +212,13 @@ func resolve_hit(attack_probe: Dictionary, targets: Array[Dictionary], npc_roste
 	target["pending_damage"] = target_state.pending_damage
 	return {"ok": true, "hit": true}
 
-func _resolve_fire_hit(probe: Dictionary, hit: Dictionary, target: Dictionary, target_state: RefCounted,
+func _resolve_magic_hit(probe: Dictionary, hit: Dictionary, target: Dictionary, target_state: RefCounted,
 		weapon_inputs: Dictionary, random_state: RefCounted, main_game_state: int) -> Dictionary:
-	if not _begin_fire_terminal(probe, target):
+	var is_fire := int(_spell_attack.get("spell_id", -1)) == 5
+	if is_fire and not _begin_fire_terminal(probe, target):
 		return _failure("Fire hit could not start state 7: %s" % attack_objects.last_error)
 	if bool(hit.shielded):
-		return _clear_fire_target_damage(target, target_state)
+		return _clear_magic_target_damage(target, target_state, is_fire)
 	var common := {
 		"attack_power": int(_spell_attack.magic_power),
 		"magic_defense": int(target_state.magical_defense),
@@ -229,34 +232,40 @@ func _resolve_fire_hit(probe: Dictionary, hit: Dictionary, target: Dictionary, t
 	}
 	var without_random := MagicDamageResolver.resolve(common)
 	if not without_random.ok:
-		return _failure("native Fire damage setup failed: %s" % without_random.error)
+		return _failure("native offensive damage setup failed: %s" % without_random.error)
 	if bool(without_random.elementally_immune) or int(without_random.base_damage) == 0:
-		return _clear_fire_target_damage(target, target_state)
+		return _clear_magic_target_damage(target, target_state, is_fire)
 	var random_result: Dictionary = random_state.next_byte()
 	if not random_result.ok:
-		return _failure("native Fire random state failed: %s" % random_result.error)
+		return _failure("native offensive random state failed: %s" % random_result.error)
 	last_random_byte = int(random_result.value)
 	common["random_byte"] = last_random_byte
 	var damage := MagicDamageResolver.resolve(common)
 	if not damage.ok:
-		return _failure("native Fire damage resolution failed: %s" % damage.error)
+		return _failure("native offensive damage resolution failed: %s" % damage.error)
 	last_hit_damage = int(damage.queued_damage)
 	if not target_state.queue_damage(last_hit_damage):
-		return _failure("native Fire pending-damage update failed: %s" % target_state.validation_error)
+		return _failure("native offensive pending-damage update failed: %s" % target_state.validation_error)
 	target["pending_damage"] = target_state.pending_damage
-	return {"ok": true, "hit": true, "fire": true}
+	var result := {"ok": true, "hit": true, "spell_id": int(_spell_attack.get("spell_id", -1))}
+	if is_fire:
+		result["fire"] = true
+	return result
 
 func _begin_fire_terminal(probe: Dictionary, target: Dictionary) -> bool:
 	var slot_id := int(probe.get("object_id", -1))
 	return attack_objects.begin_fire_hit(slot_id, target, _attack_frames, _last_player_source_position)
 
-func _clear_fire_target_damage(target: Dictionary, target_state: RefCounted) -> Dictionary:
+func _clear_magic_target_damage(target: Dictionary, target_state: RefCounted, is_fire: bool) -> Dictionary:
 	last_hit_damage = 0
 	last_random_byte = -1
 	if not target_state.set_pending_damage(0):
-		return _failure("native Fire damage clear failed: %s" % target_state.validation_error)
+		return _failure("native offensive damage clear failed: %s" % target_state.validation_error)
 	target["pending_damage"] = 0
-	return {"ok": true, "hit": true, "fire": true}
+	var result := {"ok": true, "hit": true, "spell_id": int(_spell_attack.get("spell_id", -1))}
+	if is_fire:
+		result["fire"] = true
+	return result
 
 func reset() -> void:
 	active_attack = null
@@ -275,15 +284,15 @@ func reset() -> void:
 	_spell_attack = {}
 	_last_player_source_position = Vector3.ZERO
 
-func _validate_fire_spell_cast(spell_cast: Dictionary) -> String:
+func _validate_spell_attack(spell_cast: Dictionary) -> String:
 	for key in ["will_used", "attack_elements", "magic_power"]:
 		if not spell_cast.has(key) or typeof(spell_cast[key]) != TYPE_INT:
-			return "Fire spell cast is missing integer %s" % key
+			return "offensive spell cast is missing integer %s" % key
 	if int(spell_cast.will_used) < 0 or int(spell_cast.will_used) > WillCharge.MAX_CHARGE:
-		return "Fire spell Will charge is outside 0..$40"
+		return "offensive spell Will charge is outside 0..$40"
 	for key in ["attack_elements", "magic_power"]:
 		if int(spell_cast[key]) < 0 or int(spell_cast[key]) > 0xff:
-			return "Fire spell %s is not an unsigned byte" % key
+			return "offensive spell %s is not an unsigned byte" % key
 	return ""
 
 func _failure(message: String) -> Dictionary:
