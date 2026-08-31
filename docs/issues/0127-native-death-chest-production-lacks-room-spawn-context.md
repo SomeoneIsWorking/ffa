@@ -115,3 +115,9 @@ chest programs. `FfaNativeNpcChestScriptRunner` preserves their bounded `sCALL`,
 player collision to the runner, and connect the runner's explicit message and conversion
 acknowledgements to native presentation. Until that is wired, production still must not show a
 chest.
+
+The same asset bundle now retains NPC_DATA definitions `$0c..$0f`: the three dynamic death-chest
+selectors and the empty replacement. The definition decoder resolves normal metasprite pointers
+through bank 03 and fixed-ROM pointers below `$4000` through bank 00, which is required by
+`NPC_CHEST_4`'s `chestEmptyMetaspriteTable` at `$2cab`. This completes the actor presentation
+inputs, not their room-lifetime or collision/UI integration.

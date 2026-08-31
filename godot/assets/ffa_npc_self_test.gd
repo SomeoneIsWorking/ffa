@@ -161,6 +161,11 @@ func _test_real_rom_if_supplied() -> void:
 		_check(goblin.behavior_bytes == PackedByteArray([0x02, 0x02, 0x03, 0x03]) and
 			goblin.metasprite_pointer == 0x7CB6 and goblin.graphics.tile_count == 16,
 			"real Goblin keeps its selector bytes, metasprite pointer, and tile count")
+	var empty_chest := Decoder.decode_actor_definition(loaded.bytes, 0x0F)
+	_check(empty_chest.ok and empty_chest.actor_name == "NPC_0F" and
+		empty_chest.metasprite_pointer == 0x2CAB and empty_chest.metasprites.bank == 0 and
+		empty_chest.metasprites.cpu_address == 0x2CAB and empty_chest.metasprites.rom_offset == 0x2CAB,
+		"real empty-chest NPC_DATA resolves its fixed-bank metasprite table")
 	var jellyfish := Decoder.decode_actor_definition(loaded.bytes, 0x14)
 	var swampman := Decoder.decode_actor_definition(loaded.bytes, 0x15)
 	_check(jellyfish.ok and jellyfish.actor_name == "NPC_JELLYFISH" and

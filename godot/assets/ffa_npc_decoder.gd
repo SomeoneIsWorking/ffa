@@ -45,6 +45,7 @@ const TILE_ORDER_BANK: int = NPC_TABLE_BANK
 const TILE_ORDER_CPU_ADDRESS: int = 0x7B5A
 const METASPRITE_BANK: int = NPC_TABLE_BANK
 const METASPRITE_CPU_ADDRESS: int = 0x7B96
+const FIXED_ROM_BANK: int = 0x00
 const METASPRITE_ENTRY_BYTES: int = 3
 const METASPRITE_ENTRY_COUNT: int = 12
 
@@ -152,7 +153,7 @@ static func decode_actor_definition(rom: PackedByteArray, actor_id: int) -> Dict
 			tile_units * GRAPHICS_TILE_WIDTH, "NPC tile order")
 	if not tile_order_location.ok:
 		return tile_order_location
-	var metasprite_location := _banked_location(METASPRITE_BANK, metasprite_pointer, rom.size(),
+	var metasprite_location := _metasprite_location(metasprite_pointer, rom.size(),
 			METASPRITE_ENTRY_BYTES * METASPRITE_ENTRY_COUNT, "NPC metasprites")
 	if not metasprite_location.ok:
 		return metasprite_location
@@ -274,6 +275,25 @@ static func _decode_graphics_pointer(packed_pointer: int) -> Dictionary:
 		"cpu_address": cpu_address,
 		"rom_offset": bank * 0x4000 + (cpu_address - 0x4000),
 	}
+
+## NPC_DATA metasprite tables normally live in switchable bank 03, but source data also
+## names fixed-ROM tables directly (notably chestEmptyMetaspriteTable at $2cab).  A CPU
+## address below $4000 therefore resolves to bank 00 rather than being rejected as an
+## invalid switchable-window pointer.
+static func _metasprite_location(cpu_address: int, rom_size: int, byte_count: int,
+		label: String) -> Dictionary:
+	if cpu_address >= 0 and cpu_address < 0x4000:
+		var end := cpu_address + byte_count
+		if end > rom_size:
+			return _failure("ROM has %d bytes; %s needs bytes $%x..$%x" %
+				[rom_size, label, cpu_address, end - 1])
+		return {
+			"ok": true,
+			"bank": FIXED_ROM_BANK,
+			"cpu_address": cpu_address,
+			"rom_offset": cpu_address,
+		}
+	return _banked_location(METASPRITE_BANK, cpu_address, rom_size, byte_count, label)
 
 static func _banked_location(bank: int, cpu_address: int, rom_size: int, byte_count: int,
 		label: String) -> Dictionary:

@@ -14,10 +14,11 @@ const ProjectileDecoder = preload("res://godot/assets/ffa_projectile_decoder.gd"
 const ItemDecoder = preload("res://godot/assets/ffa_item_decoder.gd")
 const ProgressionDecoder = preload("res://godot/assets/ffa_progression_decoder.gd")
 const RandomState = preload("res://godot/game/ffa_random.gd")
+const DeathChestConversion = preload("res://godot/game/death_chest_conversion.gd")
 
 const DEFAULT_CACHE_PATH := "user://ffa-install/assets-v1.bin"
 const CACHE_FORMAT := "ffa-native-assets"
-const CACHE_VERSION := 7
+const CACHE_VERSION := 8
 const CACHE_MAX_BYTES := 8 * 1024 * 1024
 const CACHE_MAGIC_HEX := "4646414341434845"
 const DIGEST_HEX_BYTES := 64
@@ -324,6 +325,8 @@ static func _definition_ids(authored_actor_ids: Array[int], npc_spawn_table: Dic
 	if not script_error.is_empty():
 		return _failure("map $00 room scripts are invalid: %s" % script_error)
 	var required: Dictionary = {}
+	for actor_id in DeathChestConversion.required_actor_ids():
+		required[actor_id] = true
 	for actor_id in authored_actor_ids:
 		required[actor_id] = true
 	for room in map00_room_scripts.rooms:

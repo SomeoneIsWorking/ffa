@@ -11,6 +11,14 @@ extends RefCounted
 
 const SPAWN_TYPE_COUNT: int = 3
 const FIRST_CHEST_ACTOR_ID: int = 0x0C
+const DYNAMIC_CHEST_COUNT: int = 3
+const EMPTY_CHEST_ACTOR_ID: int = FIRST_CHEST_ACTOR_ID + DYNAMIC_CHEST_COUNT
+
+## NPC_DATA entries needed for the complete death-chest lifetime: the three dynamic script
+## selectors and the empty chest that `sCHANGE_INTO_EMPTY_CHEST` replaces them with.
+static func required_actor_ids() -> Array[int]:
+	return [FIRST_CHEST_ACTOR_ID, FIRST_CHEST_ACTOR_ID + 1, FIRST_CHEST_ACTOR_ID + 2,
+		EMPTY_CHEST_ACTOR_ID]
 
 static func resolve(drop_roll_hit: bool, actor_id: int, spawn_types: PackedByteArray,
 		chest_script_index: int, nearest_tile_position: Vector3) -> Dictionary:

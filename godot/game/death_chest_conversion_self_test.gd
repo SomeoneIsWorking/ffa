@@ -5,6 +5,8 @@ const Conversion = preload("res://godot/game/death_chest_conversion.gd")
 var _checks := 0
 
 func _init() -> void:
+	_check(Conversion.required_actor_ids() == [0x0C, 0x0D, 0x0E, 0x0F],
+		"death-chest lifetime retains all three dynamic selectors and the source empty chest")
 	var missed := Conversion.resolve(false, 0x12, PackedByteArray([0x11, 0x12, 0x14]),
 		0x0438, Vector3(4.0, 1.0, 3.0))
 	_check(missed.ok and not missed.converted and missed.reason == "drop_roll_missed",

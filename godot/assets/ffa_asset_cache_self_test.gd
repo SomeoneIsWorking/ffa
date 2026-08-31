@@ -25,7 +25,8 @@ func _run() -> void:
 	_check(provisioned.ok and not provisioned.cache_hit and FileAccess.file_exists(CACHE_PATH) and
 			not FileAccess.file_exists(CACHE_PATH + ".preparing") and
 			not FileAccess.file_exists(CACHE_PATH + ".previous"),
-		"provisioning transactionally writes one private cache without residue")
+		"provisioning transactionally writes one private cache without residue: %s" %
+		String(provisioned.get("error", "unknown failure")))
 	if not provisioned.ok:
 		_finish()
 		return
@@ -40,6 +41,9 @@ func _run() -> void:
 	_check(bundle.player_poses.poses.size() == 16 and moogle_sources_ok and
 			bundle.sword_streams.size() == 16 and
 		bundle.npc_definition_ids.size() > ACTOR_IDS.size() and bundle.npc_definitions.has(0x10) and
+		bundle.npc_definitions.has(0x0C) and bundle.npc_definitions.has(0x0D) and
+		bundle.npc_definitions.has(0x0E) and bundle.npc_definitions.has(0x0F) and
+		bundle.npc_definitions[0x0F].metasprites.bank == 0 and
 		bundle.npc_definitions.size() == bundle.npc_definition_ids.size() and
 		bundle.npc_behavior_table.size() == 30 and bundle.npc_spawn_table.rows.size() == 109 and
 		bundle.npc_spawn_table.rows[0][2].choices == PackedByteArray([0x5e, 0x5e, 0x5e, 0x5e]) and
