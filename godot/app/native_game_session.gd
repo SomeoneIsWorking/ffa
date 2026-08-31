@@ -60,7 +60,7 @@ var _rom_error := ""
 # FFA seeds RNG from save integrity/VBlank; native loads keep the current pair for room reconstruction.
 const NATIVE_NEW_GAME_RANDOM_STATE := Vector2i(0, 0)
 var _sword_attack_frame: Dictionary = {}
-var _sword_streams: Array = []
+var _sword_attack_programs: Array = []
 var _rabite_definition: Dictionary = {}
 var _npc_definitions: Dictionary = {}
 var _npc_stats_by_index: Dictionary = {}
@@ -126,7 +126,7 @@ func _ready() -> void:
 		return
 	var bundle: Dictionary = cached.bundle
 	_sword_attack_frame = bundle.sword_attack_frame
-	_sword_streams = bundle.sword_streams
+	_sword_attack_programs = bundle.sword_attack_programs
 	_npc_definitions = bundle.npc_definitions
 	_npc_stats_by_index = bundle.npc_stats_by_index
 	_npc_behavior_table = bundle.npc_behavior_table
@@ -539,14 +539,14 @@ func _start_sword_attack() -> void:
 	var holding_direction: bool = _player.last_input.direction_by_priority() != InputFrame.Direction.NONE
 	var stream_index: int = ActiveAttack.stream_index(_player.facing, holding_direction,
 		_last_attack_was_special)
-	if stream_index < 0 or stream_index >= _sword_streams.size():
-		_rom_error = "sword attack stream index %d is not initialized" % stream_index
+	if stream_index < 0 or stream_index >= _sword_attack_programs.size():
+		_rom_error = "sword attack program index %d is not initialized" % stream_index
 		status_label.text = _rom_error
 		set_process(false)
 		return
 	var attack := ActiveAttack.new()
-	var stream_records: Array[Dictionary] = _sword_streams[stream_index]
-	if not attack.begin(_sword_attack_frame, stream_records, _player.facing, _player.position):
+	var attack_program: Dictionary = _sword_attack_programs[stream_index]
+	if not attack.begin(_sword_attack_frame, attack_program, _player.facing, _player.position):
 		_rom_error = "sword attack timeline could not start"
 		status_label.text = _rom_error
 		set_process(false)

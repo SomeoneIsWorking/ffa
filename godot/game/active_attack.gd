@@ -40,16 +40,24 @@ static func normal_stream_index(attack_facing: int, holding_direction: bool) -> 
 static func special_stream_index(attack_facing: int, holding_direction: bool) -> int:
 	return stream_index(attack_facing, holding_direction, true)
 
-func begin(frame_definition: Dictionary, stream_records: Array[Dictionary], attack_facing: int,
+func begin(frame_definition: Dictionary, attack_program: Dictionary, attack_facing: int,
 		attack_source_position: Vector3) -> bool:
 	if not frame_definition.get("ok", false) or attack_facing < 0 or attack_facing >= FACING_COUNT:
 		return false
+	var stream_records: Variant = attack_program.get("records", [])
+	if not stream_records is Array:
+		return false
 	if stream_records.is_empty() or int(frame_definition.get("speed_ticks", 0)) <= 0:
 		return false
+	var normalized_records: Array[Dictionary] = []
+	for record in stream_records:
+		if not record is Dictionary:
+			return false
+		normalized_records.append(record)
 	definition = frame_definition
 	facing = attack_facing
 	source_position = attack_source_position
-	_records = stream_records
+	_records = normalized_records
 	current_step = 0
 	current_record = _records[0]
 	current_source_position = _position_for_record(current_record)

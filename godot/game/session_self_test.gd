@@ -27,8 +27,8 @@ func _run_real_session() -> void:
 	await process_frame
 	var session: Node = game.get_node("Session")
 	_check(session._player != null, "real-ROM session initializes its native player")
-	_check(session._sword_streams.size() == 16,
-		"session prepares every directional attack stream during initialization")
+	_check(session._sword_attack_programs.size() == 16,
+		"session prepares every directional attack program during initialization")
 	_check(not session.get_property_list().any(func(property: Dictionary) -> bool:
 		return String(property.name) == "_rom"),
 		"session has no source-ROM storage after cached initialization")
@@ -334,8 +334,8 @@ func _run_real_session() -> void:
 	var shield_attack := ActiveAttack.new()
 	var shield_stream_index := ActiveAttack.normal_stream_index(0, false)
 	_check(shield_attack.begin(shield_session._sword_attack_frame,
-		shield_session._sword_streams[shield_stream_index], 0, shield_session._player.position),
-		"shield integration fixture starts the decoded production sword stream")
+		shield_session._sword_attack_programs[shield_stream_index], 0, shield_session._player.position),
+		"shield integration fixture starts the decoded production sword program")
 	shield_session._active_attack = shield_attack
 	shield_session._last_hit_target = -1
 	shield_session._last_hit_damage = -1

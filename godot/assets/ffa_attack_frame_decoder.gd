@@ -8,12 +8,14 @@ extends RefCounted
 ## bank01:$5dcd. The item/spell menu subtracts one from the public equipped ID before indexing
 ## itemAnimations at bank01:$5ddd. The labelled table has 64 bytes, while the valid final item ID
 ## `$41` linearly reads the following zero byte; every selected nonzero frame is retained with its
-## directional streams. The active attack timeline belongs to the game layer.
+## directional attack programs. Each program is a source sequence of `[control, sprite, y, x]`
+## records addressed at the sprite byte; sprite zero ends the sequence. The active attack timeline
+## belongs to the game layer.
 
 const FRAME_FIXED_BYTES: int = 10
 const DIRECTIONAL_STREAM_COUNT: int = 16
 const FRAME_BYTES: int = FRAME_FIXED_BYTES + DIRECTIONAL_STREAM_COUNT * 2
-const STREAM_RECORD_BYTES: int = 4
+const PROGRAM_RECORD_BYTES: int = 4
 const SWORD_FRAME_OFFSET: int = 0x60FF
 const ITEM_ANIMATIONS_OFFSET: int = 0x5DDD
 const ITEM_ANIMATION_TABLE_BYTES: int = 64
@@ -66,16 +68,16 @@ static func decode_animation_frame(rom: PackedByteArray, animation_type: int) ->
 	var frame := decode_frame(rom, cpu_address)
 	if not frame.ok:
 		return frame
-	var streams: Array = []
+	var programs: Array = []
 	for stream_offset in frame.stream_offsets:
-		var stream := decode_stream(rom, stream_offset)
-		if not stream.ok:
-			return _failure("attack frame type $%02x stream $%04x: %s" %
-				[animation_type, stream_offset, stream.error])
-		streams.append(stream.records)
+		var program := decode_program(rom, stream_offset)
+		if not program.ok:
+			return _failure("attack frame type $%02x program $%04x: %s" %
+				[animation_type, stream_offset, program.error])
+		programs.append(program)
 	frame["animation_type"] = animation_type
 	frame["source_cpu_address"] = cpu_address
-	frame["streams"] = streams
+	frame["programs"] = programs
 	return frame
 
 static func decode_frame(rom: PackedByteArray, offset: int) -> Dictionary:
@@ -100,29 +102,51 @@ static func decode_frame(rom: PackedByteArray, offset: int) -> Dictionary:
 		"stream_offsets": stream_offsets,
 	}
 
-static func decode_stream(rom: PackedByteArray, present_offset: int, max_records: int = 128) -> Dictionary:
+## The source pointer addresses the sprite byte, so its preceding byte is the first control byte.
+## `attackObjectFunctionNormal` tests that sprite byte for zero before reading the following signed
+## Y/X offsets; it never consumes the two bytes after the zero terminator.
+static func decode_program(rom: PackedByteArray, sprite_offset: int, max_records: int = 128) -> Dictionary:
 	if max_records <= 0:
-		return _failure("attack stream record limit must be positive")
-	if present_offset < 1 or present_offset >= rom.size():
-		return _failure("ROM has %d bytes; attack stream present byte $%x is outside the image" %
-			[rom.size(), present_offset])
+		return _failure("attack program record limit must be positive")
+	if sprite_offset < 1 or sprite_offset >= rom.size():
+		return _failure("ROM has %d bytes; attack program sprite byte $%x is outside the image" %
+			[rom.size(), sprite_offset])
 	var records: Array[Dictionary] = []
-	var cursor := present_offset
+	var cursor := sprite_offset
 	for _record_index in max_records:
 		if cursor + 2 >= rom.size():
-			return _failure("ROM has %d bytes; attack stream record at $%x is truncated" %
+			return _failure("ROM has %d bytes; attack program record at $%x is truncated" %
 				[rom.size(), cursor - 1])
-		var present := rom[cursor]
-		if present == 0:
-			return {"ok": true, "present_offset": present_offset, "records": records}
+		var sprite_selector: int = rom[cursor]
+		if sprite_selector == 0:
+			return {"ok": true, "sprite_offset": sprite_offset, "records": records,
+				"terminator_offset": cursor, "terminator_control": rom[cursor - 1]}
 		records.append({
 			"control": rom[cursor - 1],
-			"present": present,
+			"sprite_selector": sprite_selector,
 			"source_y_offset": _signed_byte(rom[cursor + 1]),
 			"source_x_offset": _signed_byte(rom[cursor + 2]),
 		})
-		cursor += STREAM_RECORD_BYTES
-	return _failure("attack stream at $%x exceeded the %d-record limit" % [present_offset, max_records])
+		cursor += PROGRAM_RECORD_BYTES
+	return _failure("attack program at $%x exceeded the %d-record limit" % [sprite_offset, max_records])
+
+## The private bundle retains decoded programs, not raw ROM bytes. Validate the exact boundary a
+## runtime executor relies on before accepting a cached asset envelope.
+static func validate_program(program: Variant) -> String:
+	if not program is Dictionary or not program.get("ok", false):
+		return "attack program is missing"
+	if int(program.get("sprite_offset", -1)) < 1 or int(program.get("terminator_offset", -1)) < 1:
+		return "attack program source bounds are invalid"
+	var records: Variant = program.get("records", [])
+	if not records is Array:
+		return "attack program records are missing"
+	for record in records:
+		if not record is Dictionary or int(record.get("sprite_selector", 0)) == 0:
+			return "attack program has an invalid sprite record"
+		for field in ["control", "source_y_offset", "source_x_offset"]:
+			if typeof(record.get(field)) != TYPE_INT:
+				return "attack program record %s is not an integer" % field
+	return ""
 
 static func _signed_byte(value: int) -> int:
 	return value - 0x100 if value >= 0x80 else value

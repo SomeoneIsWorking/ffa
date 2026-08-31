@@ -18,7 +18,7 @@ const DeathChestConversion = preload("res://godot/game/death_chest_conversion.gd
 
 const DEFAULT_CACHE_PATH := "user://ffa-install/assets-v1.bin"
 const CACHE_FORMAT := "ffa-native-assets"
-const CACHE_VERSION := 10
+const CACHE_VERSION := 11
 const CACHE_MAX_BYTES := 8 * 1024 * 1024
 const CACHE_MAGIC_HEX := "4646414341434845"
 const DIGEST_HEX_BYTES := 64
@@ -157,12 +157,12 @@ static func _build_bundle(rom: PackedByteArray, authored_actor_ids: Array[int]) 
 	var sword_frame := AttackFrameDecoder.decode_sword_frame(rom)
 	if not sword_frame.ok:
 		return _decode_failure("sword attack frame", sword_frame)
-	var sword_streams: Array = []
+	var sword_attack_programs: Array = []
 	for stream_offset in sword_frame.stream_offsets:
-		var stream := AttackFrameDecoder.decode_stream(rom, stream_offset)
-		if not stream.ok:
-			return _decode_failure("sword attack stream", stream)
-		sword_streams.append(stream.records)
+		var program := AttackFrameDecoder.decode_program(rom, stream_offset)
+		if not program.ok:
+			return _decode_failure("sword attack program", program)
+		sword_attack_programs.append(program)
 	var item_attack_frames := AttackFrameDecoder.decode_item_animation_set(rom)
 	if not item_attack_frames.ok:
 		return _decode_failure("item/spell attack frames", item_attack_frames)
@@ -217,7 +217,7 @@ static func _build_bundle(rom: PackedByteArray, authored_actor_ids: Array[int]) 
 	var bundle := {
 		"player_poses": player_poses,
 		"sword_attack_frame": sword_frame,
-		"sword_streams": sword_streams,
+		"sword_attack_programs": sword_attack_programs,
 		"item_attack_frames": item_attack_frames,
 		"npc_definitions": definitions,
 		"npc_definition_ids": definition_ids.ids,
@@ -249,9 +249,13 @@ static func _validate_bundle(bundle: Dictionary, definition_ids: Array[int]) -> 
 	var sword_frame: Variant = bundle.get("sword_attack_frame", {})
 	if not sword_frame is Dictionary or not sword_frame.get("ok", false):
 		return "sword attack frame is missing"
-	var streams: Variant = bundle.get("sword_streams", [])
-	if not streams is Array or streams.size() != AttackFrameDecoder.DIRECTIONAL_STREAM_COUNT:
-		return "sword stream count is not %d" % AttackFrameDecoder.DIRECTIONAL_STREAM_COUNT
+	var sword_attack_programs: Variant = bundle.get("sword_attack_programs", [])
+	if not sword_attack_programs is Array or sword_attack_programs.size() != AttackFrameDecoder.DIRECTIONAL_STREAM_COUNT:
+		return "sword attack program count is not %d" % AttackFrameDecoder.DIRECTIONAL_STREAM_COUNT
+	for program in sword_attack_programs:
+		var program_error := AttackFrameDecoder.validate_program(program)
+		if not program_error.is_empty():
+			return "sword attack %s" % program_error
 	var item_attack_frames: Variant = bundle.get("item_attack_frames", {})
 	if not item_attack_frames is Dictionary or not item_attack_frames.get("ok", false):
 		return "item/spell attack frame set is missing"
@@ -267,6 +271,14 @@ static func _validate_bundle(bundle: Dictionary, definition_ids: Array[int]) -> 
 			continue
 		if not item_frames.has(animation_type) or not item_frames[animation_type].get("ok", false):
 			return "item/spell ID $%02x has no decoded attack frame" % int(public_id)
+	for animation_type in item_frames:
+		var programs: Variant = item_frames[animation_type].get("programs", [])
+		if not programs is Array or programs.size() != AttackFrameDecoder.DIRECTIONAL_STREAM_COUNT:
+			return "item/spell attack frame $%02x has an incomplete program set" % int(animation_type)
+		for program in programs:
+			var program_error := AttackFrameDecoder.validate_program(program)
+			if not program_error.is_empty():
+				return "item/spell attack frame $%02x %s" % [int(animation_type), program_error]
 	var definitions: Variant = bundle.get("npc_definitions", {})
 	if not definitions is Dictionary or definitions.size() != definition_ids.size():
 		return "NPC definition set does not match source-required actor set"

@@ -39,7 +39,7 @@ func _run() -> void:
 			moogle_sources_ok = moogle_sources_ok and \
 				int(source_tile) >= 0x9C and int(source_tile) <= 0xB3
 	_check(bundle.player_poses.poses.size() == 16 and moogle_sources_ok and
-			bundle.sword_streams.size() == 16 and
+			bundle.sword_attack_programs.size() == 16 and
 		bundle.item_attack_frames.animation_types.size() == 65 and
 		bundle.item_attack_frames.animation_types[1] == 0x08 and
 		bundle.item_attack_frames.frames.has(0x0f) and

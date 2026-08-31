@@ -135,11 +135,11 @@ func _test_active_attack_timeline() -> void:
 		"full-Will FFA attack selection maps special holding and standing streams by facing")
 	var attack: RefCounted = ActiveAttack.new()
 	var definition := {"ok": true, "speed_ticks": 4}
-	var records: Array[Dictionary] = [
+	var program := {"records": [
 		{"source_x_offset": 16, "source_y_offset": 3, "control": 0x91},
 		{"source_x_offset": -10, "source_y_offset": -2, "control": 0x50},
-	]
-	_check(attack.begin(definition, records, 3, Vector3(2.0, 1.0, 4.0)),
+	]}
+	_check(attack.begin(definition, program, 3, Vector3(2.0, 1.0, 4.0)),
 			"attack timeline installs the first stream record immediately")
 	_check(attack.current_step == 0 and is_equal_approx(attack.current_source_position.x, 3.0),
 			"attack timeline maps source X offsets onto the shared voxel scale")

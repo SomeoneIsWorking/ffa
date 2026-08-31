@@ -133,13 +133,14 @@ func _test_decoder_with_synthetic_bytes() -> void:
 		_check(sword_frame.stream_offsets.size() == AttackFrameDecoder.DIRECTIONAL_STREAM_COUNT and
 			sword_frame.stream_offsets[0] == stream_offset,
 			"sword frame decodes all directional stream pointers")
-		var stream := AttackFrameDecoder.decode_stream(bytes, stream_offset)
-		_check(stream.ok, "synthetic sword directional stream is accepted")
-		if stream.ok:
-			_check(stream.records.size() == 2 and stream.records[0].control == 0x91 and
-				stream.records[0].source_y_offset == 3 and stream.records[0].source_x_offset == 16 and
-				stream.records[1].source_y_offset == -10,
-				"attack stream preserves controls and signed source offsets")
+		var program := AttackFrameDecoder.decode_program(bytes, stream_offset)
+		_check(program.ok, "synthetic sword directional attack program is accepted")
+		if program.ok:
+			_check(program.records.size() == 2 and program.records[0].control == 0x91 and
+				program.records[0].sprite_selector == 0x11 and program.records[0].source_y_offset == 3 and
+				program.records[0].source_x_offset == 16 and program.records[1].source_y_offset == -10 and
+				program.terminator_offset == stream_offset + 8 and program.terminator_control == 0x90,
+				"attack program preserves source records and its zero-sprite terminator")
 	var item_animations := AttackFrameDecoder.decode_item_animation_set(bytes)
 	_check(item_animations.ok and item_animations.animation_types[1] == 0x08 and
 		item_animations.frames.has(0x08),
@@ -175,13 +176,13 @@ func _test_real_rom_if_supplied() -> void:
 	_check(frame.speed_ticks == 4 and frame.collision_flags == 0x48 and frame.metasprite_row == 2 and
 			frame.object_id == 5 and frame.range_pixels == 10,
 			"supplied sword header matches the rebuilt FFA attack contract")
-	var south_stream := AttackFrameDecoder.decode_stream(loaded.bytes, frame.stream_offsets[7])
-	_check(south_stream.ok and south_stream.records.size() > 0,
-		"supplied real ROM contains the normal-standing-south sword stream")
-	if south_stream.ok and south_stream.records.size() > 0:
-		_check(south_stream.records[0].source_y_offset == -9 and
-			south_stream.records[0].source_x_offset == -14,
-			"supplied sword stream preserves its first source-space offset")
+	var south_program := AttackFrameDecoder.decode_program(loaded.bytes, frame.stream_offsets[7])
+	_check(south_program.ok and south_program.records.size() > 0,
+		"supplied real ROM contains the normal-standing-south sword attack program")
+	if south_program.ok and south_program.records.size() > 0:
+		_check(south_program.records[0].source_y_offset == -9 and
+			south_program.records[0].source_x_offset == -14 and south_program.terminator_offset > 0,
+			"supplied sword program preserves its first source-space offset and terminator")
 	var item_animations := AttackFrameDecoder.decode_item_animation_set(loaded.bytes)
 	_check(item_animations.ok and item_animations.animation_types[1] == 0x08 and
 		item_animations.animation_types[5] == 0x0c and item_animations.animation_types[0x17] == 0x0f and
