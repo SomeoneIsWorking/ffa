@@ -252,13 +252,15 @@ func _run_real_session() -> void:
 		var source_object_id: int = int(session._targets[0].object_id)
 		_check(source_target.set_current_hp(1), "source-room combat fixture can bound selected NPC HP")
 		session._fixed_tick(InputFrame.A)
-		_check(session._active_attack != null and session._active_attack.active,
-			"new A input starts the production sword timeline")
-		var source_hit_position: Vector3 = session._active_attack.current_source_position + \
+		_check(session._has_active_player_attack(),
+			"new A input starts the source-selected production sword behavior")
+		var attack_probe: Dictionary = session._active_attack.attack_probe() if session._active_attack != null and \
+			session._active_attack.active else session._player_attack_objects.attack_probes()[0]
+		var source_hit_position: Vector3 = attack_probe.position + \
 			Vector3(8.0 * VoxelScale.VOXEL_SIZE, 0.0, 0.0)
 		session._npc_actor.position = source_hit_position
 		session._targets[0]["position"] = source_hit_position
-		session._resolve_active_attack_hit()
+		session._resolve_active_attack_hit(attack_probe)
 		_check(session._last_hit_target == source_object_id,
 			"production session resolves a first hit against the source-selected room actor")
 		_check(session._last_hit_damage >= 0 and session._targets[0].pending_damage ==
@@ -269,7 +271,7 @@ func _run_real_session() -> void:
 			"production weapon dispatch consumes the configured Will charge")
 		_check(not session._last_attack_was_special,
 			"non-full Will dispatch uses the normal sword stream family")
-		while session._active_attack != null and session._active_attack.active:
+		while session._has_active_player_attack():
 			session._fixed_tick(0)
 		session._will_charge.charge = session._will_charge.MAX_CHARGE
 		session._fixed_tick(InputFrame.A)

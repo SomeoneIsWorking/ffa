@@ -4,6 +4,7 @@ const RomSource = preload("res://godot/assets/ffa_rom_source.gd")
 const AssetCache = preload("res://godot/assets/ffa_asset_cache.gd")
 const FixedStepDriver = preload("res://godot/game/fixed_step_driver.gd")
 const ActiveAttack = preload("res://godot/game/active_attack.gd")
+const PlayerAttackObjects = preload("res://godot/game/player_attack_objects.gd")
 const CombatResolver = preload("res://godot/game/combat_resolver.gd")
 const DamageResolver = preload("res://godot/game/weapon_damage_resolver.gd")
 const NewGameState = preload("res://godot/game/new_game_state.gd")
@@ -97,6 +98,8 @@ var _projectile_roster: RefCounted
 var _weapon_inputs: Dictionary = {}
 var _npc_actor: RefCounted
 var _active_attack: RefCounted
+var _player_attack_objects: RefCounted
+var _attack_frames: Dictionary = {}
 var _targets: Array[Dictionary] = []
 var _last_hit_target: int = -1
 var _last_hit_damage: int = -1
@@ -127,6 +130,11 @@ func _ready() -> void:
 	var bundle: Dictionary = cached.bundle
 	_sword_attack_frame = bundle.sword_attack_frame
 	_sword_attack_programs = bundle.sword_attack_programs
+	_attack_frames = bundle.item_attack_frames.frames.duplicate()
+	var sword_frame_with_programs := _sword_attack_frame.duplicate()
+	sword_frame_with_programs["programs"] = _sword_attack_programs
+	_attack_frames[1] = sword_frame_with_programs
+	_player_attack_objects = PlayerAttackObjects.new()
 	_npc_definitions = bundle.npc_definitions
 	_npc_stats_by_index = bundle.npc_stats_by_index
 	_npc_behavior_table = bundle.npc_behavior_table
@@ -303,7 +311,7 @@ func _fixed_tick(injected_held_buttons: int = -1) -> void:
 		_fail_session("native stat-buff tick failed: %s" % buff_tick.error)
 		return
 	var dispatch_requested: bool = _player.tick(held, _floor_query,
-		_active_attack != null and _active_attack.active, int(_player_status.flags))
+		_has_active_player_attack(), int(_player_status.flags))
 	if (_player.last_input.newly_pressed_buttons & InputFrame.ITEM) != 0:
 		_last_item_use = _player_effects.use_equipped_item(
 		_player_stats, Callable(self, "_refresh_player_combat_totals"),
@@ -336,6 +344,14 @@ func _fixed_tick(injected_held_buttons: int = -1) -> void:
 		_active_attack.tick()
 		_resolve_active_attack_hit()
 		if not _active_attack.active:
+			_player.finish_attack_dispatch(false)
+	elif _player_attack_objects != null and not _player_attack_objects.active_slots().is_empty():
+		if not _player_attack_objects.tick(_attack_frames):
+			_fail_session("native attack object update failed: %s" % _player_attack_objects.last_error)
+			return
+		for probe in _player_attack_objects.attack_probes():
+			_resolve_active_attack_hit(probe)
+		if _player_attack_objects.active_slots().is_empty():
 			_player.finish_attack_dispatch(false)
 	_sync_target_state()
 
@@ -544,8 +560,16 @@ func _start_sword_attack() -> void:
 		status_label.text = _rom_error
 		set_process(false)
 		return
-	var attack := ActiveAttack.new()
 	var attack_program: Dictionary = _sword_attack_programs[stream_index]
+	if not _last_attack_was_special:
+		if not _player_attack_objects.begin(1, _attack_frames, stream_index, _player.position,
+				ActiveAttack.FACING_DIRECTION_MASKS[_player.facing]):
+			_fail_session("native normal sword attack could not start: %s" % _player_attack_objects.last_error)
+			return
+		for probe in _player_attack_objects.attack_probes():
+			_resolve_active_attack_hit(probe)
+		return
+	var attack := ActiveAttack.new()
 	if not attack.begin(_sword_attack_frame, attack_program, _player.facing, _player.position):
 		_rom_error = "sword attack timeline could not start"
 		status_label.text = _rom_error
@@ -554,10 +578,18 @@ func _start_sword_attack() -> void:
 	_active_attack = attack
 	_resolve_active_attack_hit()
 
-func _resolve_active_attack_hit() -> void:
-	if _active_attack == null or not _active_attack.active or _last_hit_target >= 0:
+func _has_active_player_attack() -> bool:
+	return (_active_attack != null and _active_attack.active) or \
+		(_player_attack_objects != null and not _player_attack_objects.active_slots().is_empty())
+
+func _resolve_active_attack_hit(attack_probe: Dictionary = {}) -> void:
+	if _last_hit_target >= 0:
 		return
-	var hit := CombatResolver.first_player_attack_hit(_active_attack.attack_probe(), _targets)
+	if attack_probe.is_empty():
+		if _active_attack == null or not _active_attack.active:
+			return
+		attack_probe = _active_attack.attack_probe()
+	var hit := CombatResolver.first_player_attack_hit(attack_probe, _targets)
 	if hit.hit:
 		_last_hit_target = int(hit.target_id)
 		var target_index: int = _npc_roster.target_index(_last_hit_target)
@@ -687,9 +719,10 @@ func _update_presentation() -> void:
 		_fail_session("Dark world presentation failed: %s" % error_string(world_error))
 		return
 	var combat_status := ""
-	if _active_attack != null and _active_attack.active:
+	if _has_active_player_attack():
 		combat_status = "\n%s sword frame %d" % ["Special" if _last_attack_was_special else "Normal",
-			_active_attack.current_step]
+			_active_attack.current_step if _active_attack != null and _active_attack.active else
+			int(_player_attack_objects.active_slots()[0].step)]
 	if _last_hit_target >= 0:
 		combat_status += "\nHit NPC $%02X (queued %d)" % [_last_hit_target, _last_hit_damage]
 	if not _last_player_damage.is_empty():
@@ -840,6 +873,7 @@ func _apply_native_snapshot(snapshot_data: Dictionary, rebuild_transients: bool)
 		_will_charge.charge = 1
 		_player_damage_timer = 0
 		_active_attack = null
+		_player_attack_objects = PlayerAttackObjects.new()
 		_last_player_damage = {}
 		_last_projectile_damage = {}
 		_last_item_use = {}
