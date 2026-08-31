@@ -666,6 +666,7 @@ func _update_presentation() -> void:
 		_fail_session("Dark world presentation failed: %s" % error_string(world_error))
 		return
 	will_bar.present(_will_charge.charge)
+	status_overlay.set_status_values(_player_vitals.current_hp, _player_mana.current_mana, _progression.money)
 	status_overlay.set_status_text(NativeGameStatusText.compose({"attack_runtime": _attack_runtime,
 		"player_damage": _last_player_damage, "projectile_damage": _last_projectile_damage,
 		"damage_timer": _player_damage_timer, "item_use": _last_item_use, "spell_cast": _last_spell_cast,
@@ -750,7 +751,6 @@ func _apply_native_snapshot(snapshot_data: Dictionary, rebuild_transients: bool)
 		_last_damage_application = {}
 	_sync_target_state()
 	return {"ok": true, "snapshot": native_snapshot()}
-
 func _fail_session(message: String) -> void:
 	_rom_error = message
 	status_overlay.set_status_text(_rom_error)

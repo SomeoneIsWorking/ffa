@@ -1,5 +1,4 @@
 extends SceneTree
-
 const InputFrame = preload("res://godot/game/input_frame.gd")
 const ActiveAttack = preload("res://godot/game/active_attack.gd")
 const EnemyContactDamage = preload("res://godot/game/enemy_contact_damage.gd")
@@ -18,7 +17,6 @@ var _checks: int = 0
 
 func _init() -> void:
 	call_deferred("_run_real_session")
-
 func _run_real_session() -> void:
 	var game: Node = load("res://godot/game.tscn").instantiate()
 	root.add_child(game)
@@ -27,6 +25,13 @@ func _run_real_session() -> void:
 	_check(session._player != null, "real-ROM session initializes its native player")
 	_check(session.status_overlay.is_font_ready() and session.status_overlay.is_status_bar_ready(),
 		"session configures the live status HUD with decoded FFA font and status-bar art")
+	_check(session.status_overlay.status_values() == {"hp": session._player_vitals.current_hp,
+		"mana": session._player_mana.current_mana, "money": session._progression.money},
+		"session projects canonical HP, mana, and money into the source status-bar fields")
+	_check(not session.status_overlay.set_status_values(-1, 0, 0) and
+		session.status_overlay.status_values() == {"hp": session._player_vitals.current_hp,
+		"mana": session._player_mana.current_mana, "money": session._progression.money},
+		"status-bar value projection rejects out-of-range source fields without mutation")
 	_check(session._sword_attack_programs.size() == 16,
 		"session prepares every directional attack program during initialization")
 	_check(not session.get_property_list().any(func(property: Dictionary) -> bool:
@@ -581,7 +586,6 @@ func _run_real_session() -> void:
 		projectile_session._projectile_roster.projectiles.is_empty(),
 		"native action $02 spawns, advances, and consumes the Rabite projectile on player hit")
 	projectile_game.queue_free()
-
 	var projectile_shield_game: Node = load("res://godot/game.tscn").instantiate()
 	root.add_child(projectile_shield_game)
 	await process_frame
@@ -665,7 +669,6 @@ func _run_real_session() -> void:
 	if _failures.is_empty():
 		print("FFA Godot session self-test: %d real-ROM checks passed" % _checks)
 	quit(1 if not _failures.is_empty() else 0)
-
 func _dismiss_status_infliction(session: Node) -> void:
 	var ticks: int = 0
 	while session._status_infliction.is_active() and ticks < 64:
@@ -674,13 +677,11 @@ func _dismiss_status_infliction(session: Node) -> void:
 		ticks += 1
 	_check(not session._status_infliction.is_active(),
 		"production status-infliction modal completes within its bounded source timing")
-
 func _cleanup_menu_saves() -> void:
 	for slot in [1, 2]:
 		var resource_path := MENU_SAVE_TEST_PATH % slot
 		if FileAccess.file_exists(resource_path):
 			DirAccess.remove_absolute(ProjectSettings.globalize_path(resource_path))
-
 func _activate_source_room_fixture(session: Node) -> bool:
 	if session == null or session._progression == null:
 		return false
@@ -693,7 +694,6 @@ func _first_target(session: Node) -> RefCounted:
 	if session == null or session._npc_roster == null or session._npc_roster.records.is_empty():
 		return null
 	return session._npc_roster.records[0].target
-
 func _check(condition: bool, description: String) -> void:
 	_checks += 1
 	if not condition:

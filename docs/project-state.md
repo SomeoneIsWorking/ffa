@@ -99,8 +99,8 @@ suite; the renderer reconstructs actors from semantic guest state rather than OA
 
 Gap: The complete original dialog/window tile layer is not presented in the diorama, and complete actor/effect
 coverage across progression is not established. Message, status-infliction, level-up, in-session menu, and live status HUD
-overlays now use the decoded bank-$08 font; the live HUD also renders the source 16x3 status-bar tile block, but
-remaining border/tile timing is still authored.
+overlays now use the decoded bank-$08 font; the live HUD also renders the source 16x3 status-bar tile block and
+source-positioned HP, mana, and money fields, but remaining border/tile timing is still authored.
 
 ### S007 — Preserve gameplay flow and interaction beyond room rendering
 
@@ -524,7 +524,7 @@ the checked-in hand-authored terrain mesh, and the native SDL window updates its
 interactive standalone session state. The base ROM is sufficient; DX is an optional palette input.
 
 The Godot product additionally presents decoded player/NPC/projectile billboards, a live native HUD with
-the supplied FFA status-bar tile block, the item/magic/equipment/system overlay, and a full-screen
+the supplied FFA status-bar tile block and dynamic HP/mana/money fields, the item/magic/equipment/system overlay, and a full-screen
 New Game/two-slot startup document. The
 startup document reports empty and invalid native envelopes, holds simulation at tick zero, and
 waits for confirm release before entering the session; the real-scene test covers both New Game and
