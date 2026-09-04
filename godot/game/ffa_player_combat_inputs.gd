@@ -53,6 +53,21 @@ static func resolve_totals(weapon_ap: int, stat_power: int, stat_stamina: int,
 	return {"ok": true, "total_ap": attack.total_ap,
 		"attack_power": attack.attack_power, "total_dp": defense.total_dp}
 
+## Project the temporary Power/Stamina values used by level-up status dialog `$1a` without
+## mutating the session's authoritative combat inputs. A status override such as Moogle remains
+## effective when current total DP differs from the unmodified base DP.
+static func project_level_up_preview(current: Dictionary, stats: Dictionary,
+		preview_stats: Dictionary) -> Dictionary:
+	if not current.has_all(["attack_power", "base_dp", "total_dp"]) or \
+			not stats.has_all(["power", "stamina"]) or \
+			not preview_stats.has_all(["power", "stamina"]):
+		return {"ok": false, "error": "level-up combat preview requires current totals and stats"}
+	var attack_power := (int(current.attack_power) + int(preview_stats.power) - int(stats.power)) & 0xFF
+	var preview_base_dp := (int(current.base_dp) + int(preview_stats.stamina) - int(stats.stamina)) & 0xFF
+	var total_dp := preview_base_dp if int(current.total_dp) == int(current.base_dp) else int(current.total_dp)
+	return {"ok": true, "attack_power": attack_power, "base_dp": preview_base_dp,
+		"total_dp": total_dp}
+
 ## Derive every cached combat projection from authoritative equipped IDs and current stats.
 ## FFA's getEquippedElementalResistances mistakenly reads armor twice, so helmets do not
 ## contribute even when their offset-$c field is nonzero.

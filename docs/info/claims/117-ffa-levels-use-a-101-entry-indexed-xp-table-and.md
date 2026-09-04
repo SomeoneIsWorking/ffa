@@ -4,9 +4,9 @@ kind: claim
 status: holds
 created: 2026-08-30
 tags: godot,progression,level-up,S010,S016
-depends: godot/assets/ffa_progression_decoder.gd#decode, godot/game/level_up_state.gd#handle_input, godot/app/native_game_session.gd#_fixed_tick
+depends: godot/assets/ffa_progression_decoder.gd#decode, godot/game/level_up_state.gd#handle_input, godot/app/native_game_session.gd#_fixed_tick, godot/game/ffa_player_combat_inputs.gd#project_level_up_preview
 reconfirmed: 2026-09-04
-verified_at: 2026-09-04 12:44:41
+verified_at: 2026-09-04 14:30:06
 ---
 
 ## Claim
@@ -27,8 +27,4 @@ Reconfirmed after implementation completion: supplied-ROM decoder 7/7, level-up 
 
 ## Re-confirmed 2026-09-04
 
-2026-09-04: `scripts/build-rom.sh` rebuilt a byte-identical ROM; `scripts/verify.py` passed the FFA
-progression decoder self-test, the 42-check level-up state test, all 187 fullscreen level-up
-sequence checks, three dedicated real-ROM production level-up checks, 118 general real-ROM session
-checks, and the complete 82-script Godot, 52-CTest, 57-translation-unit landing gate after
-`windowInitContents`/`windowPrintMenuText` content cadence was composed.
+2026-09-04: the complete Clang/Ninja landing gate passed after the live level-up lifecycle milestone: byte-identical ROM; 415-file structure check; all 82 configured Godot self-tests including 191 window-sequence, 44 level-up-state, 11 combat-input, and three production-session checks; the bounded SameBoy/shipping-Godot comparator matched all 160 ordered events and source-sensitive tick relationships and rejected a removed preview-refresh event; 54/54 CTest cases; 16/16 application selftests; and all 58 first-party C++ translation units under aggregate clang-tidy.

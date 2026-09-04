@@ -26,6 +26,21 @@ func _init() -> void:
 	_open_dialog(sequence, 0x17, 6, 2)
 	_check(sequence.begin_growth_selection().ok, "growth selection starts after message input")
 	_open_dialog(sequence, 0x18, 6, 4)
+	_check(sequence.begin_growth_preview_refresh().ok and
+		sequence.view().preview_content_item_count == 0,
+		"confirmed choice begins the source status preview refresh")
+	for expected_items in range(1, 5):
+		var refreshed: Dictionary = sequence.tick()
+		_check(refreshed.ok and sequence.view().preview_content_item_count == expected_items,
+			"growth preview refreshes status item %d of 4" % expected_items)
+	_check(_active_dialog(sequence) == 0x12 and not sequence.view().preview_totals_ready,
+		"the fourth refreshed status item completes before the AP/DP setup tick")
+	var totals_setup: Dictionary = sequence.tick()
+	_check(totals_setup.ok and _active_dialog(sequence) == 0x1A and
+		sequence.view().preview_totals_ready,
+		"growth preview runs the borderless AP/DP setup after its four status items")
+	_check(sequence.tick().completed and sequence.view().preview_content_item_count == 4,
+		"growth preview retains all refreshed content when confirmation begins")
 	_check(sequence.begin_confirmation().ok, "confirmation starts over growth selection")
 	_open_dialog(sequence, 0x19, 6, 2)
 	_check(sequence.begin_confirmation_close().ok, "No begins confirmation restoration")
@@ -67,7 +82,9 @@ func _test_content_transition_contract() -> void:
 func _open_dialog(sequence: RefCounted, dialog: int, outer_rows: int,
 		content_items: int) -> void:
 	_open_rows(sequence, dialog, outer_rows)
-	_print_content(sequence, dialog, content_items)
+	var starts_on_final_row := Sequence.DIALOG_CONFIG.has(dialog) and \
+		bool(Sequence.DIALOG_CONFIG[dialog].content_on_final_row)
+	_print_content(sequence, dialog, content_items, 1 if starts_on_final_row else 0)
 
 func _open_rows(sequence: RefCounted, dialog: int, outer_rows: int) -> void:
 	_check(_active_dialog(sequence) == dialog and _visible_rows(sequence, dialog) == 0,
@@ -81,10 +98,12 @@ func _open_rows(sequence: RefCounted, dialog: int, outer_rows: int) -> void:
 		_check(row.ok and row.changed and visible == expected_rows,
 			"dialog $%02x opens source row %d of %d" % [dialog, expected_rows, outer_rows])
 
-func _print_content(sequence: RefCounted, dialog: int, content_items: int) -> void:
-	_check(sequence.phase == Sequence.Phase.PRINTING and _visible_content(sequence, dialog) == 0,
-		"dialog $%02x starts with no content items visible" % dialog)
-	for expected_items in range(1, content_items + 1):
+func _print_content(sequence: RefCounted, dialog: int, content_items: int,
+		initial_items: int = 0) -> void:
+	_check(sequence.phase == Sequence.Phase.PRINTING and
+		_visible_content(sequence, dialog) == initial_items,
+		"dialog $%02x starts printing with %d content item(s) visible" % [dialog, initial_items])
+	for expected_items in range(initial_items + 1, content_items + 1):
 		var item: Dictionary = sequence.tick()
 		_check(item.ok and item.changed and _visible_content(sequence, dialog) == expected_items,
 			"dialog $%02x prints source content item %d of %d" % [

@@ -16,9 +16,9 @@ const STATUS_DIALOGS := [
 	{"dialog": 0x15, "outer_rows": 6, "content_items": 1},
 ]
 const DIALOG_CONFIG := {
-	0x17: {"outer_rows": 6, "content_items": 2},
-	0x18: {"outer_rows": 6, "content_items": 4},
-	0x19: {"outer_rows": 6, "content_items": 2},
+	0x17: {"outer_rows": 6, "content_items": 2, "content_on_final_row": true},
+	0x18: {"outer_rows": 6, "content_items": 4, "content_on_final_row": true},
+	0x19: {"outer_rows": 6, "content_items": 2, "content_on_final_row": true},
 }
 
 enum Phase { IDLE, OPENING, PRINTING, OPEN, CLOSING }
@@ -33,6 +33,10 @@ var _active_dialog := -1
 var _transition: RefCounted
 var _content_transition: RefCounted
 var _preserve_layers := false
+var _preview_refresh := false
+var _preview_setup_pending := false
+var _preview_visible_content_items := 0
+var _preview_totals_ready := false
 
 func begin_status_chain(preserve_layers: bool = false) -> Dictionary:
 	if phase != Phase.IDLE and phase != Phase.OPEN:
@@ -53,6 +57,24 @@ func begin_growth_selection() -> Dictionary:
 func begin_confirmation() -> Dictionary:
 	return _begin_single(0x19)
 
+func begin_growth_preview_refresh() -> Dictionary:
+	if phase != Phase.OPEN or not _contains_dialog(0x18):
+		return _failure("growth preview can refresh only while dialog $18 is open")
+	_chain.clear()
+	_chain_index = 0
+	_preserve_layers = true
+	_preview_refresh = true
+	_preview_setup_pending = false
+	_preview_visible_content_items = 0
+	_preview_totals_ready = false
+	_active_dialog = 0x12
+	_content_transition = ContentTransition.new(4)
+	var begun: Dictionary = _content_transition.begin()
+	if not begun.ok:
+		return _failure(String(begun.error))
+	phase = Phase.PRINTING
+	return _result(false, false)
+
 func begin_confirmation_close() -> Dictionary:
 	if phase != Phase.OPEN or not _contains_dialog(0x19):
 		return _failure("level-up confirmation can close only while dialog $19 is open")
@@ -70,6 +92,16 @@ func tick() -> Dictionary:
 		return _failure("level-up window sequence has no active transition")
 	if phase == Phase.PRINTING:
 		return _tick_content()
+	if _preview_setup_pending:
+		_preview_setup_pending = false
+		_preview_totals_ready = true
+		_active_dialog = 0x1A
+		return _result(false, false)
+	if _active_dialog == 0x1A and _preview_refresh:
+		phase = Phase.OPEN
+		_active_dialog = -1
+		_preview_refresh = false
+		return _result(false, true)
 	if _active_dialog == 0x1A:
 		return _finish_open_dialog(false)
 	var advanced: Dictionary = _transition.tick()
@@ -87,7 +119,7 @@ func tick() -> Dictionary:
 
 func view() -> Dictionary:
 	var visible_layers := _layers.duplicate(true)
-	if phase == Phase.OPENING and _active_dialog != 0x1A:
+	if phase == Phase.OPENING and _active_dialog != 0x1A and not _preview_refresh:
 		var active_view: Dictionary = _transition.view()
 		visible_layers.append({"dialog": _active_dialog,
 			"first_visible_row": int(active_view.first_visible_row),
@@ -103,7 +135,10 @@ func view() -> Dictionary:
 			"outer_rows": int(closing_view.outer_rows),
 			"visible_content_item_count": _content_item_count(_active_dialog),
 			"content_item_count": _content_item_count(_active_dialog)})
-	return {"phase": phase, "active_dialog": _active_dialog, "layers": visible_layers}
+	return {"phase": phase, "active_dialog": _active_dialog, "layers": visible_layers,
+		"preview_refresh": _preview_refresh,
+		"preview_content_item_count": _preview_visible_content_items,
+		"preview_totals_ready": _preview_totals_ready}
 
 func reset() -> void:
 	phase = Phase.IDLE
@@ -114,6 +149,10 @@ func reset() -> void:
 	_transition = null
 	_content_transition = null
 	_preserve_layers = false
+	_preview_refresh = false
+	_preview_setup_pending = false
+	_preview_visible_content_items = 0
+	_preview_totals_ready = false
 
 func _begin_single(dialog: int) -> Dictionary:
 	if phase != Phase.OPEN:
@@ -163,12 +202,23 @@ func _finish_open_dialog(frame_changed: bool) -> Dictionary:
 	if not begun.ok:
 		return _failure(String(begun.error))
 	phase = Phase.PRINTING
+	if _content_starts_on_final_row(_active_dialog):
+		var first_item: Dictionary = _content_transition.tick()
+		if not first_item.ok:
+			return _failure(String(first_item.error))
+		_set_visible_content_items(_active_dialog, int(first_item.visible_item_count))
 	return _result(frame_changed, false)
 
 func _tick_content() -> Dictionary:
 	var advanced: Dictionary = _content_transition.tick()
 	if not advanced.ok:
 		return _failure(String(advanced.error))
+	if _preview_refresh:
+		_preview_visible_content_items = int(advanced.visible_item_count)
+		if bool(advanced.completed):
+			phase = Phase.OPENING
+			_preview_setup_pending = true
+		return _result(true, false)
 	_set_visible_content_items(_active_dialog, int(advanced.visible_item_count))
 	if not bool(advanced.completed):
 		return _result(true, false)
@@ -199,6 +249,9 @@ func _content_item_count(dialog: int) -> int:
 		if int(record.dialog) == dialog:
 			return int(record.content_items)
 	return -1
+
+func _content_starts_on_final_row(dialog: int) -> bool:
+	return DIALOG_CONFIG.has(dialog) and bool(DIALOG_CONFIG[dialog].content_on_final_row)
 
 func _contains_dialog(dialog: int) -> bool:
 	for layer in _layers:

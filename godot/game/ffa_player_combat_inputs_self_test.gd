@@ -48,6 +48,17 @@ func _init() -> void:
 		refreshed.weapon_bonus_elements == 4 and refreshed.elemental_resistances == 0x70 and
 		refreshed.shield_elements == 0x81,
 		"combat refresh derives AP, DP, attack, resistance, and shield masks from equipped definitions")
+	var preview := CombatInputs.project_level_up_preview(
+		{"attack_power": 6, "base_dp": 6, "total_dp": 6},
+		{"power": 2, "stamina": 2}, {"power": 4, "stamina": 3})
+	_check(preview.ok and preview.attack_power == 8 and preview.base_dp == 7 and preview.total_dp == 7,
+		"level-up preview projects temporary Power and Stamina without mutating combat state")
+	preview = CombatInputs.project_level_up_preview(
+		{"attack_power": 6, "base_dp": 6, "total_dp": 0},
+		{"power": 2, "stamina": 2}, {"power": 4, "stamina": 3})
+	_check(preview.ok and preview.total_dp == 0 and
+		not CombatInputs.project_level_up_preview({}, {}, {}).ok,
+		"level-up preview preserves active defense overrides and rejects incomplete inputs")
 	print("%d check(s) run, %d failed" % [_checks, _failures])
 	quit(1 if _failures != 0 else 0)
 

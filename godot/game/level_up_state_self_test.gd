@@ -44,9 +44,9 @@ func _init() -> void:
 		_check(row_tick.changed and state.fanfare_window_view().visible_row_count == expected_rows,
 			"source dialog $21 opens row %d of %d" % [expected_rows, LevelUp.FANFARE_OUTER_ROWS])
 	_check(state.phase == LevelUp.Phase.FANFARE_CONTENT and
-		state.fanfare_window_view().visible_content_item_count == 0,
-		"dialog $21 initializes content only after all eight frame rows are visible")
-	for expected_items in range(1, LevelUp.FANFARE_CONTENT_ITEMS + 1):
+		state.fanfare_window_view().visible_content_item_count == 1,
+		"dialog $21 prints its first content item with the eighth frame row")
+	for expected_items in range(2, LevelUp.FANFARE_CONTENT_ITEMS + 1):
 		var content_tick: Dictionary = state.handle_input(InputFrame.A, 0, stats, vitals, mana)
 		_check(content_tick.changed and
 			state.fanfare_window_view().visible_content_item_count == expected_items,
@@ -83,12 +83,17 @@ func _init() -> void:
 		"the source any-button gate replaces dialog $17 with growth dialog $18")
 	_advance_to_phase(state, LevelUp.Phase.SELECT_GROWTH, stats, vitals, mana)
 	state.handle_input(0, 0, stats, vitals, mana)
+	_check(state.display_preview_stats(stats) == stats,
+		"growth choices retain the committed status values until a choice is accepted")
 	var previewed: Dictionary = state.handle_input(InputFrame.A, 0, stats, vitals, mana)
+	_check(previewed.changed and state.phase == LevelUp.Phase.GROWTH_PREVIEW_REFRESH,
+		"Power refreshes the source status preview before confirmation")
 	_advance_to_phase(state, LevelUp.Phase.CONFIRM, stats, vitals, mana)
 	var preview: Dictionary = state.preview(stats)
-	_check(previewed.changed and state.phase == LevelUp.Phase.CONFIRM and
+	_check(state.phase == LevelUp.Phase.CONFIRM and
 		preview.stats == {"stamina": 3, "power": 4, "wisdom": 2, "will": 3} and
-		preview.max_hp == 19 and preview.max_mana == 6,
+		preview.max_hp == 19 and preview.max_mana == 6 and
+		state.display_preview_stats(stats) == preview.stats,
 		"Power opens confirmation and previews the evidenced growth row and HP/MP formulas")
 	state.handle_input(0, 0, stats, vitals, mana)
 	var committed: Dictionary = state.handle_input(InputFrame.A, 0, stats, vitals, mana)
@@ -131,6 +136,11 @@ func _init() -> void:
 	_advance_to_phase(state, LevelUp.Phase.SELECT_GROWTH, completed.stats, vitals, mana)
 	_check(progression.level == 3 and state.display_stats(completed.stats) == completed.stats,
 		"restoring confirmation returns to the already-incremented growth selection")
+	state.handle_input(0, 0, completed.stats, vitals, mana)
+	state.handle_input(InputFrame.DOWN, 0, completed.stats, vitals, mana)
+	_check(state.cursor == 1 and state.display_preview_stats(completed.stats) ==
+		{"stamina": 4, "power": 6, "wisdom": 2, "will": 4},
+		"moving after No retains the last rendered preview until the next choice is accepted")
 	var before: Dictionary = progression.snapshot()
 	var invalid: Dictionary = before.duplicate(true)
 	invalid.script_flags[15] = 300

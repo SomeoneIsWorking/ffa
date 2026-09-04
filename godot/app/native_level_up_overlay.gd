@@ -3,6 +3,7 @@ extends Control
 
 const NativeFont = preload("res://godot/app/native_ffa_font.gd")
 const NativeWindow = preload("res://godot/app/native_ffa_window.gd")
+const PlayerCombatInputs = preload("res://godot/game/ffa_player_combat_inputs.gd")
 # bank02 windowData records used by the level-up path.
 const GROWTH_CHOICES_WINDOW := Rect2i(0, 0, 19, 5)
 const GROWTH_CONFIRM_WINDOW := Rect2i(0, 6, 9, 5)
@@ -66,16 +67,17 @@ func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO, viewport_size), Color(0.025, 0.04, 0.08, 0.97), true)
 	var sequence: Dictionary = _level_up.fullscreen_window_view()
 	for layer in sequence.layers:
-		_draw_sequence_layer(viewport_size, pixel_scale, layer)
+		_draw_sequence_layer(viewport_size, pixel_scale, layer, sequence)
 
 func _draw_sequence_layer(viewport_size: Vector2, pixel_scale: Vector2,
-		layer: Dictionary) -> void:
+		layer: Dictionary, sequence: Dictionary) -> void:
 	var dialog := int(layer.dialog)
 	var visible_content_items := int(layer.get("visible_content_item_count", 0))
 	if dialog == 0x1A:
+		var totals := _display_combat_totals(sequence)
 		_draw_content_lines(viewport_size, STATUS_AP_DP_WINDOW, PackedStringArray([
-			"AP %d" % int(_combat_totals.get("attack_power", 0)),
-			"DP %d" % int(_combat_totals.get("total_dp", 0))]), visible_content_items,
+			"AP %d" % int(totals.attack_power),
+			"DP %d" % int(totals.total_dp)]), visible_content_items,
 			pixel_scale, 0, 0)
 		return
 	if not WINDOW_RECORDS.has(dialog):
@@ -88,7 +90,7 @@ func _draw_sequence_layer(viewport_size: Vector2, pixel_scale: Vector2,
 	match dialog:
 		0x12:
 			_draw_status_stats(viewport_size, pixel_scale, visible_content_items,
-				first_visible_row, visible_rows)
+				first_visible_row, visible_rows, sequence)
 		0x13:
 			var progression: Dictionary = _level_up.progression_view()
 			_draw_content_lines(viewport_size, record,
@@ -132,16 +134,26 @@ func _draw_growth_choices(viewport_size: Vector2, pixel_scale: Vector2,
 			pixel_scale, Color(0.94, 0.96, 0.82))
 
 func _draw_status_stats(viewport_size: Vector2, pixel_scale: Vector2,
-		visible_content_items: int, first_visible_row: int, visible_rows: int) -> void:
-	var values: Dictionary = _status_values()
+		visible_content_items: int, first_visible_row: int, visible_rows: int,
+		sequence: Dictionary) -> void:
+	var values: Dictionary = _level_up.display_preview_stats(_stats)
+	var pending: Dictionary = _level_up.preview(_stats)
+	var refreshed_items := int(sequence.preview_content_item_count) \
+		if bool(sequence.preview_refresh) and not pending.is_empty() else 0
+	var pending_values: Dictionary = pending.get("stats", values)
+	var stat_values := [values.stamina, values.power, values.wisdom, values.will]
+	var refreshed_values := [pending_values.stamina, pending_values.power,
+		pending_values.wisdom, pending_values.will]
+	for index in mini(refreshed_items, stat_values.size()):
+		stat_values[index] = refreshed_values[index]
 	_draw_content_lines(viewport_size, STATUS_STATS_WINDOW, PackedStringArray([
-		"STMN %d" % int(values.stamina), "POWR %d" % int(values.power),
-		"WISD %d" % int(values.wisdom), "WILL %d" % int(values.will)]),
+		"STMN %d" % int(stat_values[0]), "POWR %d" % int(stat_values[1]),
+		"WISD %d" % int(stat_values[2]), "WILL %d" % int(stat_values[3])]),
 		visible_content_items, pixel_scale, first_visible_row, visible_rows)
 
 func _draw_status_vitals(viewport_size: Vector2, pixel_scale: Vector2,
 		visible_content_items: int, first_visible_row: int, visible_rows: int) -> void:
-	var values: Dictionary = _status_values()
+	var values: Dictionary = _level_up.display_stats(_stats)
 	var max_hp: int = mini(floori(float(int(values.stamina) * int(values.stamina)) / 10.0) + 19, 999)
 	var max_mana: int = mini(floori(float(int(values.wisdom) * 94) / 100.0) + 5, 99)
 	_draw_content_lines(viewport_size, STATUS_HP_MP_WINDOW, PackedStringArray([
@@ -149,13 +161,17 @@ func _draw_status_vitals(viewport_size: Vector2, pixel_scale: Vector2,
 		"  /%d" % max_mana]), visible_content_items, pixel_scale,
 		first_visible_row, visible_rows)
 
-func _status_values() -> Dictionary:
-	if _level_up.phase >= _level_up.Phase.SELECT_GROWTH and \
-			_level_up.phase <= _level_up.Phase.CONFIRM_CLOSING:
-		var preview: Dictionary = _level_up.preview(_stats)
-		if not preview.is_empty():
-			return preview.stats
-	return _level_up.display_stats(_stats)
+func _display_combat_totals(sequence: Dictionary) -> Dictionary:
+	var values: Dictionary = _level_up.display_preview_stats(_stats)
+	if bool(sequence.preview_refresh) and bool(sequence.preview_totals_ready):
+		var pending: Dictionary = _level_up.preview(_stats)
+		if not pending.is_empty():
+			values = pending.stats
+	var projected := PlayerCombatInputs.project_level_up_preview(_combat_totals, _stats, values)
+	if not projected.ok:
+		push_error("level-up AP/DP preview failed: %s" % projected.error)
+		return _combat_totals
+	return projected
 
 func _draw_window(viewport_size: Vector2, record: Rect2i) -> void:
 	NativeWindow.draw(self, _font, viewport_size, record)

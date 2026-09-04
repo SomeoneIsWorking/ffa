@@ -274,6 +274,9 @@ target_link_libraries(ffa-new-game-state-oracle PRIVATE ffa_gb ffa_core)
 add_executable(ffa-player-shield-contact-oracle src/app/player_shield_contact_oracle_main.cpp)
 target_link_libraries(ffa-player-shield-contact-oracle PRIVATE ffa_gb ffa_core)
 
+add_executable(ffa-level-up-lifecycle-oracle src/app/level_up_lifecycle_oracle_main.cpp)
+target_link_libraries(ffa-level-up-lifecycle-oracle PRIVATE ffa_gb ffa_core)
+
 # ── tests ───────────────────────────────────────────────────────────────────────────────────────
 enable_testing()
 add_executable(ffa_core_tests tests/core_tests.cpp)
@@ -353,6 +356,9 @@ add_test(NAME new_game_state_oracle_comparator_selftest
 add_test(NAME player_shield_contact_oracle_selftest COMMAND ffa-player-shield-contact-oracle --selftest)
 add_test(NAME player_shield_contact_oracle_comparator_selftest
          COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tools/check_player_shield_contact_oracle.py --selftest)
+add_test(NAME level_up_lifecycle_oracle_selftest COMMAND ffa-level-up-lifecycle-oracle --selftest)
+add_test(NAME level_up_lifecycle_oracle_comparator_selftest
+         COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tools/check_level_up_lifecycle_oracle.py --selftest)
 
 add_executable(ffa_render_tests tests/render_tests.cpp)
 target_link_libraries(ffa_render_tests PRIVATE ffa_render)

@@ -40,9 +40,18 @@ its own later menu tick. `FfaWindowContentTransition` now owns that shared rule.
 three items before starting its `$96` hold; the fullscreen records print 4/1/5/2/1 items for
 `$12/$13/$14/$1a/$15`, 2/4 for `$17/$18`, and two actual Yes/No entries for `$19`. The overlay
 reveals only the items written so far and no longer fabricates an `APPLY <choice>?` prompt absent
-from `$19`'s pointer table. The 187-check sequence discriminator now covers every content boundary
-too, and the 42-check level-up state test covers `$21`'s three-item pre-hold cadence.
+from `$19`'s pointer table. The 191-check sequence discriminator now covers every content boundary
+too, and the 44-check level-up state test covers `$21`'s three-item pre-hold cadence plus staged
+preview ownership across confirmation rejection.
 
-Remaining before resolution: reproduce the level-up music switch/restore and add a live
-guest-vs-native lifecycle differential. Static source control flow grounds the order and cadence,
-but it is not being mislabeled as live differential evidence.
+Instrument I037 now invokes the real byte-identical guest route through SameBoy and the shipping
+Godot scene through its production session. The bounded five-input Power route matches all 160
+ordered frame-setup, row, content, close, level, growth, and completion events. That observation
+also corrected two source-reading errors: `$21/$17/$18/$19` start content on the final frame-row
+tick, and accepting a growth choice refreshes four `$12` status items plus borderless `$1a` before
+opening `$19`; Yes commits at `$531c` and immediately starts the final status redraw without closing
+`$19`. Removing one preview-refresh event is rejected.
+
+Remaining before resolution: reproduce the observed level-up music request and restore through a
+native audio owner. The guest changes `hCurrentMusic` from the preserved track 7 to fanfare `$1c`
+and restores 7 when the status screen opens; the native product still has no audio subsystem.
