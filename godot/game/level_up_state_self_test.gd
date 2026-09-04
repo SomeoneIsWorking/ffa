@@ -30,11 +30,11 @@ func _init() -> void:
 		"level-up fixture starts an active native stat buff")
 	var started: Dictionary = state.handle_input(InputFrame.A, 0, stats, vitals, mana,
 		stat_buff, Callable(self, "_refresh_fixture"))
-	_check(started.started and started.level == 2 and started.stats_changed and state.active and
+	_check(started.started and started.level == 1 and started.stats_changed and state.active and
 		stats.power == 2 and not stat_buff.active and _refresh_calls == 1 and
 		state.phase == LevelUp.Phase.FANFARE_OPENING and state.fanfare_remaining_ticks == 0 and
 		state.fanfare_window_view().visible_row_count == 0,
-		"crossing the threshold clears the source buff before incrementing and starting window setup")
+		"crossing the threshold clears the source buff and starts dialog $21 before level increment")
 	var setup: Dictionary = state.handle_input(InputFrame.A, 0, stats, vitals, mana)
 	_check(not setup.changed and state.phase == LevelUp.Phase.FANFARE_OPENING and
 		state.fanfare_window_view().visible_row_count == 0,
@@ -59,23 +59,41 @@ func _init() -> void:
 			state.fanfare_window_view().first_visible_row == LevelUp.FANFARE_OUTER_ROWS - expected_rows,
 			"source dialog $21 restores top row %d before the lower suffix" %
 				[LevelUp.FANFARE_OUTER_ROWS - expected_rows])
-	_check(state.phase == LevelUp.Phase.SELECT_GROWTH,
-		"growth selection starts only after all eight source dialog rows are restored")
-	_check(state.handle_input(InputFrame.A, 0, stats, vitals, mana).changed == false,
-		"the input held when the growth selection opens is consumed")
+	_check(state.phase == LevelUp.Phase.PRE_LEVEL_STATUS_OPENING and progression.level == 1,
+		"fullscreen status opens after recovery restoration and before level increment")
+	_advance_to_phase(state, LevelUp.Phase.PRE_LEVEL_STATUS, stats, vitals, mana)
+	state.handle_input(0, 0, stats, vitals, mana)
+	var advanced: Dictionary = state.handle_input(InputFrame.A, 0, stats, vitals, mana)
+	_check(advanced.changed and progression.level == 2 and
+		state.phase == LevelUp.Phase.GROWTH_MESSAGE_OPENING,
+		"the first fullscreen status input increments the level before the growth message")
+	_advance_to_phase(state, LevelUp.Phase.GROWTH_MESSAGE, stats, vitals, mana)
+	state.handle_input(0, 0, stats, vitals, mana)
+	_check(state.handle_input(InputFrame.B, 0, stats, vitals, mana).changed and
+		state.phase == LevelUp.Phase.GROWTH_SELECTION_OPENING,
+		"the source any-button gate replaces dialog $17 with growth dialog $18")
+	_advance_to_phase(state, LevelUp.Phase.SELECT_GROWTH, stats, vitals, mana)
 	state.handle_input(0, 0, stats, vitals, mana)
 	var previewed: Dictionary = state.handle_input(InputFrame.A, 0, stats, vitals, mana)
+	_advance_to_phase(state, LevelUp.Phase.CONFIRM, stats, vitals, mana)
 	var preview: Dictionary = state.preview(stats)
 	_check(previewed.changed and state.phase == LevelUp.Phase.CONFIRM and
 		preview.stats == {"stamina": 3, "power": 4, "wisdom": 2, "will": 3} and
 		preview.max_hp == 19 and preview.max_mana == 6,
-		"Power previews the evidenced first growth row and integer HP/MP formulas")
+		"Power opens confirmation and previews the evidenced growth row and HP/MP formulas")
+	state.handle_input(0, 0, stats, vitals, mana)
+	var committed: Dictionary = state.handle_input(InputFrame.A, 0, stats, vitals, mana)
+	_check(committed.changed and state.phase == LevelUp.Phase.POST_LEVEL_STATUS_OPENING and
+		state.display_stats(stats) == preview.stats and vitals.current_hp == 19 and
+		mana.current_mana == 6,
+		"Yes commits the growth and begins the source post-growth status redraw")
+	_advance_to_phase(state, LevelUp.Phase.POST_LEVEL_STATUS, stats, vitals, mana)
 	state.handle_input(0, 0, stats, vitals, mana)
 	var completed: Dictionary = state.handle_input(InputFrame.A, 0, stats, vitals, mana)
 	_check(completed.completed and completed.choice_name == "Power" and
 		completed.stats == preview.stats and vitals.current_hp == 19 and vitals.max_hp == 19 and
 		mana.current_mana == 6 and mana.max_mana == 6 and completed.next_experience == 20,
-		"confirmed growth commits stats and fully restores recomputed HP/MP")
+		"the post-growth status input dismisses the modal with recomputed full HP/MP")
 	var chained: Dictionary = state.handle_input(0, 0, completed.stats, vitals, mana)
 	_check(not chained.blocks_gameplay,
 		"an award below the following threshold does not fabricate a chained level")
@@ -83,16 +101,27 @@ func _init() -> void:
 	_check(state.handle_input(0, 5, completed.stats, vitals, mana).blocks_gameplay == false and
 		progression.level == 2, "nonzero main game state defers an otherwise-ready level-up")
 	_check(state.handle_input(0, 0, completed.stats, vitals, mana).started and
-		progression.level == 3, "returning to normal state starts the next earned level")
+		progression.level == 2, "returning to normal state starts the next earned level before increment")
 	for _tick in LevelUp.FANFARE_SEQUENCE_TICKS:
 		state.handle_input(0, 0, completed.stats, vitals, mana)
+	_advance_to_phase(state, LevelUp.Phase.PRE_LEVEL_STATUS, completed.stats, vitals, mana)
+	state.handle_input(InputFrame.A, 0, completed.stats, vitals, mana)
+	_advance_to_phase(state, LevelUp.Phase.GROWTH_MESSAGE, completed.stats, vitals, mana)
 	state.handle_input(0, 0, completed.stats, vitals, mana)
 	state.handle_input(InputFrame.A, 0, completed.stats, vitals, mana)
+	_advance_to_phase(state, LevelUp.Phase.SELECT_GROWTH, completed.stats, vitals, mana)
+	state.handle_input(0, 0, completed.stats, vitals, mana)
+	state.handle_input(InputFrame.A, 0, completed.stats, vitals, mana)
+	_advance_to_phase(state, LevelUp.Phase.CONFIRM, completed.stats, vitals, mana)
 	state.handle_input(0, 0, completed.stats, vitals, mana)
 	state.handle_input(InputFrame.DOWN, 0, completed.stats, vitals, mana)
 	state.handle_input(0, 0, completed.stats, vitals, mana)
-	_check(state.handle_input(InputFrame.A, 0, completed.stats, vitals, mana).changed and state.active,
-		"No returns to growth selection without committing the already-incremented level")
+	_check(state.handle_input(InputFrame.A, 0, completed.stats, vitals, mana).changed and
+		state.phase == LevelUp.Phase.CONFIRM_CLOSING and state.active,
+		"No starts dialog $19 restoration without committing growth")
+	_advance_to_phase(state, LevelUp.Phase.SELECT_GROWTH, completed.stats, vitals, mana)
+	_check(progression.level == 3 and state.display_stats(completed.stats) == completed.stats,
+		"restoring confirmation returns to the already-incremented growth selection")
 	var before: Dictionary = progression.snapshot()
 	var invalid: Dictionary = before.duplicate(true)
 	invalid.script_flags[15] = 300
@@ -106,7 +135,22 @@ func _init() -> void:
 	capped_state.handle_input(0, 0, capped_stats, capped_vitals, capped_mana)
 	for _tick in LevelUp.FANFARE_SEQUENCE_TICKS:
 		capped_state.handle_input(0, 0, capped_stats, capped_vitals, capped_mana)
+	_advance_to_phase(capped_state, LevelUp.Phase.PRE_LEVEL_STATUS, capped_stats,
+		capped_vitals, capped_mana)
 	capped_state.handle_input(InputFrame.A, 0, capped_stats, capped_vitals, capped_mana)
+	_advance_to_phase(capped_state, LevelUp.Phase.GROWTH_MESSAGE, capped_stats,
+		capped_vitals, capped_mana)
+	capped_state.handle_input(0, 0, capped_stats, capped_vitals, capped_mana)
+	capped_state.handle_input(InputFrame.A, 0, capped_stats, capped_vitals, capped_mana)
+	_advance_to_phase(capped_state, LevelUp.Phase.SELECT_GROWTH, capped_stats,
+		capped_vitals, capped_mana)
+	capped_state.handle_input(0, 0, capped_stats, capped_vitals, capped_mana)
+	capped_state.handle_input(InputFrame.A, 0, capped_stats, capped_vitals, capped_mana)
+	_advance_to_phase(capped_state, LevelUp.Phase.CONFIRM, capped_stats, capped_vitals, capped_mana)
+	capped_state.handle_input(0, 0, capped_stats, capped_vitals, capped_mana)
+	capped_state.handle_input(InputFrame.A, 0, capped_stats, capped_vitals, capped_mana)
+	_advance_to_phase(capped_state, LevelUp.Phase.POST_LEVEL_STATUS, capped_stats,
+		capped_vitals, capped_mana)
 	capped_state.handle_input(0, 0, capped_stats, capped_vitals, capped_mana)
 	var capped: Dictionary = capped_state.handle_input(InputFrame.A, 0, capped_stats,
 		capped_vitals, capped_mana)
@@ -116,6 +160,17 @@ func _init() -> void:
 	_check(not capped_state.handle_input(0, 0, capped.stats, capped_vitals, capped_mana).blocks_gameplay,
 		"maximum level cannot reopen the modal even at saturated XP")
 	_finish()
+
+func _advance_to_phase(state: RefCounted, target_phase: int, stats: Dictionary,
+		vitals: RefCounted, mana: RefCounted) -> void:
+	for _tick in 256:
+		if state.phase == target_phase:
+			return
+		var result: Dictionary = state.handle_input(0, 0, stats, vitals, mana)
+		if not result.ok:
+			_check(false, "level-up transition failed before phase %d: %s" % [target_phase, result.error])
+			return
+	_check(false, "level-up transition did not reach phase %d in 256 ticks" % target_phase)
 
 func _tables() -> Dictionary:
 	var thresholds: Array[int] = []

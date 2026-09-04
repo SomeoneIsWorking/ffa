@@ -253,7 +253,7 @@ func _ready() -> void:
 	_driver = FixedStepDriver.new()
 	_sync_target_state()
 	menu_overlay.present(_menu, _inventory, _item_definitions, _spell_definitions, _equipment_definitions)
-	if not _modal_presentation.present_level_up(_level_up, _player_stats): return
+	if not _modal_presentation.present_level_up(_level_up, _player_stats, _weapon_inputs): return
 	_update_presentation()
 func _process(delta: float) -> void:
 	if _player == null:
@@ -287,13 +287,13 @@ func _fixed_tick(injected_held_buttons: int = -1) -> void:
 		return
 	if bool(level_result.blocks_gameplay):
 		_player.synchronize_input(held)
-		if bool(level_result.get("completed", false)):
+		if bool(level_result.get("stats_applied", false)):
 			_player_stats = level_result.stats
 			var combat_totals := _refresh_player_combat_totals()
 			if not combat_totals.ok:
 				_fail_session("native combat-total refresh failed: %s" % combat_totals.error)
 				return
-		if not _modal_presentation.present_level_up(_level_up, _player_stats): return
+		if not _modal_presentation.present_level_up(_level_up, _player_stats, _weapon_inputs): return
 		return
 	var menu_result: Dictionary = _menu.handle_input(held)
 	if bool(menu_result.blocks_gameplay):

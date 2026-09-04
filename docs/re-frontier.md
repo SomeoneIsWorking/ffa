@@ -608,10 +608,10 @@ until 2026-08-11 and are falsified.
 ### godot-level-up — Godot FFA progression threshold and level-up flow
 - status: re-partial
 - deps: disasm-gate, godot-new-game-state
-- evidence: Claim C117 plus byte-identical bank02:`$49f7-$4a76,$6720-$6737`: supplied-ROM tables and control flow ground 101 thresholds, four growth rows, level/stat caps, confirmation, HP/MP formulas, full recovery, and dialog `$21`'s setup, eight-row open, `$96`-tick hold, same-tick close setup, eight-row restore, and exact row-10/row-0 placement from live player Y; decoder mutations, every fanfare row boundary, placement boundaries, and a production session XP-16/Power path are rejected/verified.
-- where: godot/assets/ffa_progression_decoder.gd, godot/game/level_up_state.gd, godot/app/native_level_up_overlay.gd, godot/app/native_game_session.gd
-- gap: No live guest-vs-native level-up differential yet. The overlay expands bank02 windowData `$12`, `$14`, `$18`, `$19`, and `$21`'s inclusive width/height deltas and draws bank02:`$676d-$6892`'s exact `$77-$7f` frame tiles from the supplied ROM. The later fullscreen status/growth/confirmation window ordering, its input gates and redraw/restore timing, and music playback remain incomplete.
-- notes: The modal increments level before choice exactly as bank02 increaseLevel does; excess XP can start the next modal only after the current choice completes.
+- evidence: Claim C117 plus byte-identical bank02:`$48a9-$504e,$531c-$5398,$6720-$6737`: supplied-ROM tables and control flow ground 101 thresholds, four growth rows, level/stat caps, confirmation, HP/MP formulas, full recovery, dialog `$21`'s setup/hold/restore, the ordered `$12/$13/$14/$1a/$15` status chain, `$17/$18` replacement, `$19` confirmation restoration, and the post-commit status redraw. Decoder mutations, every fanfare/sequence row boundary, placement boundaries, and the production XP-16/Power path are rejected/verified.
+- where: godot/assets/ffa_progression_decoder.gd, godot/game/{level_up_state,level_up_window_sequence}.gd, godot/app/{native_level_up_overlay,native_game_session}.gd
+- gap: No live guest-vs-native level-up lifecycle differential yet. The overlay expands all eight level-up `windowData` records and draws bank02:`$676d-$6892`'s exact `$77-$7f` frame tiles, but source content-print cadence between frame transitions and music playback/restore remain incomplete.
+- notes: The modal now preserves source ordering: recovery and the first status display precede `increaseLevel`; growth choices follow it; excess XP can start the next modal only after post-growth status dismissal.
 
 ### godot-npc-death-rewards — Godot FFA NPC death reward transaction
 - status: re-partial

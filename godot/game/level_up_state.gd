@@ -3,13 +3,15 @@ extends RefCounted
 
 const InputFrame = preload("res://godot/game/input_frame.gd")
 const InputTracker = preload("res://godot/game/input_tracker.gd")
+const LevelUpWindowSequence = preload("res://godot/game/level_up_window_sequence.gd")
 const WindowTransition = preload("res://godot/game/ffa_window_transition.gd")
 
 ## FFA's modal level-up transition from threshold detection through confirmed growth.
 ##
-## The source game increments the level before showing the four growth rows. A confirmed row
-## caps each stat at 99, recomputes HP/MP from Stamina/Wisdom, and fills both gauges. If one XP
-## award crosses multiple thresholds, the next modal starts only after this one completes.
+## The source game increments the level only after the first fullscreen status input, then shows
+## the growth explanation and four choices. A confirmed row caps each stat at 99, recomputes HP/MP
+## from Stamina/Wisdom, fills both gauges, redraws the status panes, and waits for dismissal. If one
+## XP award crosses multiple thresholds, the next modal starts only after this one completes.
 
 const CHOICE_NAMES := ["Power", "Wisdom", "Stamina", "Will"]
 const STAT_NAMES := ["stamina", "power", "wisdom", "will"]
@@ -28,8 +30,17 @@ enum Phase {
 	FANFARE_OPENING,
 	FANFARE,
 	FANFARE_CLOSING,
+	PRE_LEVEL_STATUS_OPENING,
+	PRE_LEVEL_STATUS,
+	GROWTH_MESSAGE_OPENING,
+	GROWTH_MESSAGE,
+	GROWTH_SELECTION_OPENING,
 	SELECT_GROWTH,
+	CONFIRM_OPENING,
 	CONFIRM,
+	CONFIRM_CLOSING,
+	POST_LEVEL_STATUS_OPENING,
+	POST_LEVEL_STATUS,
 }
 
 var active: bool = false
@@ -44,6 +55,8 @@ var _thresholds: Array[int] = []
 var _choices: Array[Array] = []
 var _input_tracker: RefCounted = InputTracker.new()
 var _fanfare_window: RefCounted = WindowTransition.new(FANFARE_OUTER_ROWS)
+var _window_sequence: RefCounted = LevelUpWindowSequence.new()
+var _committed_stats: Dictionary = {}
 
 static func create(progression: RefCounted, decoded_tables: Dictionary) -> Dictionary:
 	var state := FfaLevelUpState.new()
@@ -74,8 +87,6 @@ func handle_input(held_buttons: int, main_game_state: int, stats: Dictionary,
 				var refreshed: Variant = refresh_totals.call()
 				if not refreshed is Dictionary or not bool(refreshed.get("ok", false)):
 					return _failure("level-up stat-buff combat-total refresh failed")
-		if not _progression.set_level(_progression.level + 1):
-			return _failure(_progression.validation_error)
 		active = true
 		phase = Phase.FANFARE_OPENING
 		fanfare_remaining_ticks = 0
@@ -86,6 +97,8 @@ func handle_input(held_buttons: int, main_game_state: int, stats: Dictionary,
 		if not opening.ok:
 			return _failure(String(opening.error))
 		_input_tracker.reset(held_buttons)
+		_window_sequence.reset()
+		_committed_stats = {}
 		return {"ok": true, "blocks_gameplay": true, "changed": true, "started": true,
 			"level": _progression.level, "stats_changed": bool(buff_clear.cleared)}
 
@@ -117,11 +130,39 @@ func handle_input(held_buttons: int, main_game_state: int, stats: Dictionary,
 		if not closing_tick.ok:
 			return _failure(String(closing_tick.error))
 		if bool(closing_tick.closed):
-			phase = Phase.SELECT_GROWTH
+			var status_opening: Dictionary = _window_sequence.begin_status_chain()
+			if not status_opening.ok:
+				return _failure(String(status_opening.error))
+			phase = Phase.PRE_LEVEL_STATUS_OPENING
 			_input_tracker.reset(held_buttons)
 		return _blocked(bool(closing_tick.changed))
 
+	if phase == Phase.PRE_LEVEL_STATUS_OPENING or phase == Phase.GROWTH_MESSAGE_OPENING or \
+			phase == Phase.GROWTH_SELECTION_OPENING or phase == Phase.CONFIRM_OPENING or \
+			phase == Phase.CONFIRM_CLOSING or phase == Phase.POST_LEVEL_STATUS_OPENING:
+		return _tick_fullscreen_transition(held_buttons)
+
 	var frame: RefCounted = _input_tracker.sample(held_buttons)
+	if phase == Phase.PRE_LEVEL_STATUS:
+		if (frame.newly_pressed_buttons & InputFrame.A) == 0:
+			return _blocked(false)
+		if not _progression.set_level(_progression.level + 1):
+			return _failure(_progression.validation_error)
+		var message_opening: Dictionary = _window_sequence.begin_growth_message()
+		if not message_opening.ok:
+			return _failure(String(message_opening.error))
+		phase = Phase.GROWTH_MESSAGE_OPENING
+		return _blocked(true)
+
+	if phase == Phase.GROWTH_MESSAGE:
+		if frame.newly_pressed_buttons == 0:
+			return _blocked(false)
+		var selection_opening: Dictionary = _window_sequence.begin_growth_selection()
+		if not selection_opening.ok:
+			return _failure(String(selection_opening.error))
+		phase = Phase.GROWTH_SELECTION_OPENING
+		return _blocked(true)
+
 	if phase == Phase.SELECT_GROWTH:
 		if (frame.newly_pressed_buttons & InputFrame.UP) != 0:
 			cursor = posmod(cursor - 1, CHOICE_NAMES.size())
@@ -130,7 +171,10 @@ func handle_input(held_buttons: int, main_game_state: int, stats: Dictionary,
 			cursor = posmod(cursor + 1, CHOICE_NAMES.size())
 			return _blocked(true)
 		if (frame.newly_pressed_buttons & InputFrame.A) != 0:
-			phase = Phase.CONFIRM
+			var confirmation: Dictionary = _window_sequence.begin_confirmation()
+			if not confirmation.ok:
+				return _failure(String(confirmation.error))
+			phase = Phase.CONFIRM_OPENING
 			confirm_yes = true
 			return _blocked(true)
 		return _blocked(false)
@@ -140,13 +184,23 @@ func handle_input(held_buttons: int, main_game_state: int, stats: Dictionary,
 			confirm_yes = not confirm_yes
 			return _blocked(true)
 		if (frame.newly_pressed_buttons & InputFrame.B) != 0:
-			phase = Phase.SELECT_GROWTH
-			return _blocked(true)
+			return _begin_confirmation_close()
 		if (frame.newly_pressed_buttons & InputFrame.A) != 0:
 			if not confirm_yes:
-				phase = Phase.SELECT_GROWTH
-				return _blocked(true)
-			return _commit(stats, vitals, mana)
+				return _begin_confirmation_close()
+			var applied: Dictionary = _apply_growth(stats, vitals, mana)
+			if not applied.ok:
+				return applied
+			var status_redraw: Dictionary = _window_sequence.begin_status_chain(true)
+			if not status_redraw.ok:
+				return _failure(String(status_redraw.error))
+			phase = Phase.POST_LEVEL_STATUS_OPENING
+			return applied
+		return _blocked(false)
+
+	if phase == Phase.POST_LEVEL_STATUS:
+		if (frame.newly_pressed_buttons & InputFrame.A) != 0:
+			return _complete()
 		return _blocked(false)
 	return _failure("level-up state entered an unknown phase")
 
@@ -161,6 +215,13 @@ func preview(stats: Dictionary) -> Dictionary:
 		"max_mana": _max_mana(int(preview_stats.wisdom)),
 	}
 
+func display_stats(stats: Dictionary) -> Dictionary:
+	return _committed_stats.duplicate(true) if not _committed_stats.is_empty() else stats.duplicate(true)
+
+func progression_view() -> Dictionary:
+	return {"level": int(_progression.level), "experience": int(_progression.experience),
+		"next_experience": next_experience(), "money": int(_progression.money)}
+
 func next_experience() -> int:
 	return _thresholds[_progression.level]
 
@@ -174,6 +235,9 @@ func is_fanfare_presenting() -> bool:
 func fanfare_window_view() -> Dictionary:
 	return _fanfare_window.view()
 
+func fullscreen_window_view() -> Dictionary:
+	return _window_sequence.view()
+
 func reset() -> void:
 	active = false
 	phase = Phase.IDLE
@@ -181,6 +245,8 @@ func reset() -> void:
 	confirm_yes = true
 	fanfare_remaining_ticks = 0
 	_fanfare_window.reset()
+	_window_sequence.reset()
+	_committed_stats = {}
 	_input_tracker.reset()
 
 func _initialize(progression: RefCounted, decoded_tables: Dictionary) -> String:
@@ -214,7 +280,7 @@ func _initialize(progression: RefCounted, decoded_tables: Dictionary) -> String:
 	_progression = progression
 	return ""
 
-func _commit(stats: Dictionary, vitals: RefCounted, mana: RefCounted) -> Dictionary:
+func _apply_growth(stats: Dictionary, vitals: RefCounted, mana: RefCounted) -> Dictionary:
 	if not _valid_stats(stats) or vitals == null or mana == null:
 		return _failure("level-up commit requires valid stats, vitals, and mana owners")
 	var grown := _grown_stats(stats, cursor)
@@ -224,13 +290,52 @@ func _commit(stats: Dictionary, vitals: RefCounted, mana: RefCounted) -> Diction
 		return _failure("level-up HP recomputation was rejected")
 	if not mana.fill_to_max(new_max_mana):
 		return _failure("level-up MP recomputation was rejected")
+	_committed_stats = grown
+	return {"ok": true, "blocks_gameplay": true, "changed": true, "stats_applied": true,
+		"stats": grown, "max_hp": new_max_hp, "max_mana": new_max_mana}
+
+func _complete() -> Dictionary:
+	var completed_stats := _committed_stats.duplicate(true)
 	var selected_name: String = String(CHOICE_NAMES[cursor])
+	var new_max_hp := _max_hp(int(completed_stats.stamina))
+	var new_max_mana := _max_mana(int(completed_stats.wisdom))
 	active = false
 	phase = Phase.IDLE
+	_window_sequence.reset()
+	_committed_stats = {}
 	return {"ok": true, "blocks_gameplay": true, "changed": true, "completed": true,
 		"choice": cursor, "choice_name": selected_name, "level": _progression.level,
-		"stats": grown, "max_hp": new_max_hp, "max_mana": new_max_mana,
+		"stats": completed_stats, "max_hp": new_max_hp, "max_mana": new_max_mana,
 		"next_experience": next_experience()}
+
+func _begin_confirmation_close() -> Dictionary:
+	var closing: Dictionary = _window_sequence.begin_confirmation_close()
+	if not closing.ok:
+		return _failure(String(closing.error))
+	phase = Phase.CONFIRM_CLOSING
+	return _blocked(true)
+
+func _tick_fullscreen_transition(held_buttons: int) -> Dictionary:
+	var transition: Dictionary = _window_sequence.tick()
+	if not transition.ok:
+		return _failure(String(transition.error))
+	if not bool(transition.completed):
+		return _blocked(bool(transition.changed))
+	match phase:
+		Phase.PRE_LEVEL_STATUS_OPENING:
+			phase = Phase.PRE_LEVEL_STATUS
+		Phase.GROWTH_MESSAGE_OPENING:
+			phase = Phase.GROWTH_MESSAGE
+		Phase.GROWTH_SELECTION_OPENING, Phase.CONFIRM_CLOSING:
+			phase = Phase.SELECT_GROWTH
+		Phase.CONFIRM_OPENING:
+			phase = Phase.CONFIRM
+		Phase.POST_LEVEL_STATUS_OPENING:
+			phase = Phase.POST_LEVEL_STATUS
+		_:
+			return _failure("level-up transition completed from an invalid phase")
+	_input_tracker.reset(held_buttons)
+	return _blocked(bool(transition.changed))
 
 func _grown_stats(stats: Dictionary, choice_index: int) -> Dictionary:
 	var grown := stats.duplicate(true)

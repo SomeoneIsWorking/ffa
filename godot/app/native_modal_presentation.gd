@@ -27,12 +27,13 @@ func _init(world: Object, player: RefCounted, message_overlay: Object,
 	message_controller = MessageController.new(message_overlay)
 	validation_error = message_controller.validation_error
 
-func present_level_up(level_up: RefCounted, stats: Dictionary) -> bool:
+func present_level_up(level_up: RefCounted, stats: Dictionary,
+		combat_totals: Dictionary = {}) -> bool:
 	var source_y := _player_source_y()
 	if source_y < 0:
 		_failure.call("native level-up player source projection failed")
 		return false
-	_level_up_overlay.present(level_up, stats, source_y)
+	_level_up_overlay.present(level_up, stats, source_y, combat_totals)
 	return true
 
 func begin_message(bytes: Variant) -> Dictionary:

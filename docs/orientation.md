@@ -124,8 +124,10 @@ runtime-bit writes, and exact selected-action gates; the roster supplies the bou
 and each actor applies the gate after behavior selection (claim C121).
 `godot/assets/ffa_progression_decoder.gd` copies the 101 indexed XP thresholds and four growth rows;
 `godot/game/progression_state.gd` owns level/experience/money/script-flag state, while
-`godot/game/level_up_state.gd` owns the normal-state threshold gate, pre-choice level increment,
-confirmed growth preview/commit, stat caps, and full HP/MP recomputation. The separate
+`godot/game/level_up_state.gd` owns the normal-state threshold gate, post-status/pre-choice level
+increment, confirmed growth preview/commit, stat caps, and full HP/MP recomputation;
+`godot/game/level_up_window_sequence.gd` owns bank02's ordered fullscreen status, explanation,
+selection, confirmation restore, and post-commit redraw frames. The separate
 `godot/app/native_level_up_overlay.gd` only draws that modal state.
 `godot/game/npc_death_rewards.gd` owns `processNpcDeath`'s reward-class gate, independent XP/gold
 bonus rolls, saturated progression writes, and following chest roll. The roster dispatches that

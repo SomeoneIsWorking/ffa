@@ -109,9 +109,12 @@ dialog types `$06` and `$21` to row zero.
 Dialog `$06`, status `$20`, and level-up recovery dialog `$21` now share the source call sequence:
 one setup tick, one top-to-bottom draw per outer row, close setup, then top-to-bottom restoration that
 leaves the lower suffix visible. Dialog `$21` completes all eight row draws before its `$96`-tick
-fanfare hold, restores all eight rows before exposing growth input, and remains over the live world
-instead of fabricating a fullscreen backdrop. Level-up's subsequent fullscreen status, growth, and
-confirmation window sequence remains a presentation gap.
+fanfare hold, restores all eight rows, and remains over the live world instead of fabricating a
+fullscreen backdrop. The subsequent fullscreen route opens `$12/$13/$14/$1a/$15` in source-table
+order, increments level only after the `$15` input, gates `$17` separately before `$18`,
+opens/restores `$19` for confirmation, and redraws the five status panes before final dismissal.
+The source content-print cadence between those frame transitions and the level-up music
+switch/restore remain gaps; there is no live lifecycle differential yet.
 
 ### S007 — Preserve gameplay flow and interaction beyond room rendering
 
@@ -130,11 +133,12 @@ synthesis as an unimplemented step.
 
 Evidence: `scripts/verify.py` runs clang-format, the structure ratchet, Python instrument selftests,
 a Clang/Ninja build, CTest, the application selftest, and clang-tidy. The most recent complete gate
-passed on 2026-09-04 after the level-up recovery-window lifecycle milestone: format; the 409-file
+passed on 2026-09-04 after the fullscreen level-up window-sequence milestone: format; the 412-file
 structure check with the Godot session held at its 757-line ratchet; every Python instrument
-selftest; the Godot editor load and all 80 configured Godot self-tests, including the shared exact
-setup/open/close row discriminator, every one of dialog `$21`'s 16 row boundaries, thirteen asset-cache checks,
-ten real-scene player-status-presentation checks, 121 real-ROM session checks, and twelve
+selftest; the Godot editor load and all 82 configured Godot self-tests, including the shared exact
+setup/open/close row discriminator, every one of dialog `$21`'s 16 row boundaries, all 136
+fullscreen level-up sequence checks, three dedicated real-ROM production level-up checks, thirteen asset-cache checks,
+ten real-scene player-status-presentation checks, 118 general real-ROM session checks, and twelve
 production-scene startup checks plus seven real-ROM status-infliction checks; the exact 84-byte/scalar new-game, 480-case/36,992-tick NPC-action,
 and eight-case player-shield-contact live oracles with mutations rejected; 52/52 CTest cases;
 16/16 application selftests; and all 57 configured first-party translation units under aggregate
@@ -375,9 +379,10 @@ canonical empty inventories and equipped loadout, event-granted Cure/status-item
 status/RNG boundaries after the source bytes are released.
 `godot/game/progression_state.gd` owns level, capped experience, money, and 128 script flags;
 `godot/assets/ffa_progression_decoder.gd` copies 101/101 indexed thresholds and all four growth rows
-from the validated ROM, and `godot/game/level_up_state.gd` owns main-state gating, the pre-choice
-level increment, confirmation, 99 stat/level caps, HP/MP formulas, and full recovery (claim C117).
-The drawing-only level-up overlay pauses the production session; its XP-16 Power-path regression
+from the validated ROM, and `godot/game/level_up_state.gd` owns main-state gating, the
+post-status/pre-choice level increment, confirmation, 99 stat/level caps, HP/MP formulas, and full
+recovery; `level_up_window_sequence.gd` owns the ordered source frame lifecycle (claim C117). The
+drawing-only level-up overlay pauses the production session; its dedicated XP-16 Power-path regression
 reaches level 2, next XP 44, stats 3/4/2/3, AP 8, DP 7, HP 19, and MP 6 without a player tick.
 Reward-class NPC deaths now apply the stat row's XP and gold through `npc_death_rewards.gd`, with
 independent `base + ((base * random) >> 11)` bonuses, saturated writes, the following low-three-bit

@@ -14,13 +14,16 @@ class OverlayProbe extends RefCounted:
 	var player_source_y := -1
 	var visible := false
 	var message: Dictionary = {}
-	func present(first: Variant, second: Variant, third: Variant = null) -> void:
+	var combat_totals: Dictionary = {}
+	func present(first: Variant, second: Variant, third: Variant = null,
+			fourth: Dictionary = {}) -> void:
 		if third == null:
 			message = first.duplicate(true)
 			visible = bool(second)
 			player_source_y = int(message.get("player_source_y", -1))
 		else:
 			player_source_y = int(third)
+			combat_totals = fourth.duplicate(true)
 
 var _checks := 0
 var _failures := 0
@@ -33,9 +36,10 @@ func _init() -> void:
 	var level_overlay := OverlayProbe.new()
 	var presentation := ModalPresentation.new(world, player, message_overlay, level_overlay,
 		Callable(self, "_record_failure"))
-	_check(presentation.validation_error.is_empty() and presentation.present_level_up(null, {}) and
-		level_overlay.player_source_y == 80,
-		"modal presentation projects the live authored player through the world for level-up placement")
+	_check(presentation.validation_error.is_empty() and presentation.present_level_up(null, {},
+		{"attack_power": 8, "total_dp": 7}) and level_overlay.player_source_y == 80 and
+		level_overlay.combat_totals == {"attack_power": 8, "total_dp": 7},
+		"modal presentation projects player position and combat totals into the level-up overlay")
 	var message := presentation.begin_message(
 		PackedByteArray([0x10, 0xBF, 0xE2, 0xE8, 0xE1, 0xD7, 0x12, 0x11]))
 	_check(message.ok and presentation.message_is_active() and message_overlay.player_source_y == 80,

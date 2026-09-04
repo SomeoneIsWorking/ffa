@@ -3,17 +3,30 @@ extends Control
 
 const NativeFont = preload("res://godot/app/native_ffa_font.gd")
 const NativeWindow = preload("res://godot/app/native_ffa_window.gd")
-# bank02 windowData: `$18`, `$19`, `$12`, `$14`, and `$21` respectively.
+# bank02 windowData records used by the level-up path.
 const GROWTH_CHOICES_WINDOW := Rect2i(0, 0, 19, 5)
 const GROWTH_CONFIRM_WINDOW := Rect2i(0, 6, 9, 5)
 const STATUS_STATS_WINDOW := Rect2i(9, 4, 10, 11)
+const STATUS_GOLD_WINDOW := Rect2i(10, 15, 9, 2)
 const STATUS_HP_MP_WINDOW := Rect2i(0, 4, 9, 13)
+const STATUS_TOP_WINDOW := Rect2i(0, 0, 19, 5)
+const STATUS_AP_DP_WINDOW := Rect2i(0, 11, 6, 9)
 const FANFARE_MESSAGE_WINDOW := Rect2i(0, 10, 19, 7)
+const WINDOW_RECORDS := {
+	0x12: STATUS_STATS_WINDOW,
+	0x13: STATUS_GOLD_WINDOW,
+	0x14: STATUS_HP_MP_WINDOW,
+	0x15: STATUS_TOP_WINDOW,
+	0x17: GROWTH_CHOICES_WINDOW,
+	0x18: GROWTH_CHOICES_WINDOW,
+	0x19: GROWTH_CONFIRM_WINDOW,
+}
 
 var _level_up: RefCounted
 var _stats: Dictionary = {}
 var _font: RefCounted = NativeFont.new()
 var _player_source_y := 0
+var _combat_totals: Dictionary = {}
 
 func _init() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -24,10 +37,12 @@ func set_font_data(font_data: Dictionary) -> String:
 static func source_window_rect(viewport_size: Vector2, tile_window: Rect2i) -> Rect2:
 	return NativeWindow.source_rect(viewport_size, tile_window)
 
-func present(level_up: RefCounted, stats: Dictionary, player_source_y: int) -> void:
+func present(level_up: RefCounted, stats: Dictionary, player_source_y: int,
+		combat_totals: Dictionary = {}) -> void:
 	_level_up = level_up
 	_stats = stats.duplicate(true)
 	_player_source_y = player_source_y
+	_combat_totals = combat_totals.duplicate(true)
 	visible = _level_up != null and _level_up.active
 	queue_redraw()
 
@@ -48,12 +63,52 @@ func _draw() -> void:
 				int(window_view.first_visible_row), visible_rows)
 		return
 	draw_rect(Rect2(Vector2.ZERO, viewport_size), Color(0.025, 0.04, 0.08, 0.97), true)
+	var sequence: Dictionary = _level_up.fullscreen_window_view()
+	for layer in sequence.layers:
+		_draw_sequence_layer(viewport_size, pixel_scale, layer)
+
+func _draw_sequence_layer(viewport_size: Vector2, pixel_scale: Vector2,
+		layer: Dictionary) -> void:
+	var dialog := int(layer.dialog)
+	if dialog == 0x1A:
+		_draw_window_text(viewport_size, STATUS_AP_DP_WINDOW, "AP %d\nDP %d" % [
+			int(_combat_totals.get("attack_power", 0)),
+			int(_combat_totals.get("total_dp", 0))], pixel_scale)
+		return
+	if not WINDOW_RECORDS.has(dialog):
+		return
+	var record: Rect2i = WINDOW_RECORDS[dialog]
+	var visible_rows := int(layer.visible_row_count)
+	var first_visible_row := int(layer.first_visible_row)
+	_draw_window_rows(viewport_size, record, visible_rows, first_visible_row)
+	if visible_rows != int(layer.outer_rows) or first_visible_row != 0:
+		return
+	match dialog:
+		0x12:
+			_draw_status_stats(viewport_size, pixel_scale)
+		0x13:
+			var progression: Dictionary = _level_up.progression_view()
+			_draw_window_text(viewport_size, record, "GP %d" % int(progression.money), pixel_scale)
+		0x14:
+			_draw_status_vitals(viewport_size, pixel_scale)
+		0x15:
+			var progression: Dictionary = _level_up.progression_view()
+			_draw_window_text(viewport_size, record, "LEVEL %d\nEXP %d/%d" % [
+				int(progression.level), int(progression.experience),
+				int(progression.next_experience)], pixel_scale)
+		0x17:
+			_draw_window_text(viewport_size, record,
+				" LEVEL UP! SELECT\n YOUR GROWTH TYPE.", pixel_scale)
+		0x18:
+			_draw_growth_choices(viewport_size, pixel_scale)
+		0x19:
+			_draw_window_text(viewport_size, record, "APPLY %s?\n%s   %s" % [
+				_level_up.CHOICE_NAMES[_level_up.cursor],
+				"> YES" if _level_up.confirm_yes else "  YES",
+				"  NO" if _level_up.confirm_yes else "> NO"], pixel_scale)
+
+func _draw_growth_choices(viewport_size: Vector2, pixel_scale: Vector2) -> void:
 	var choice_window := source_window_rect(viewport_size, GROWTH_CHOICES_WINDOW)
-	_draw_window(viewport_size, GROWTH_CHOICES_WINDOW)
-	_draw_window(viewport_size, STATUS_STATS_WINDOW)
-	_draw_window(viewport_size, STATUS_HP_MP_WINDOW)
-	_draw_window_text(viewport_size, GROWTH_CHOICES_WINDOW,
-		" LEVEL UP! SELECT\n YOUR GROWTH TYPE.", pixel_scale)
 	for index in _level_up.CHOICE_NAMES.size():
 		var column: int = index % 2
 		var row: int = index / 2
@@ -66,19 +121,27 @@ func _draw() -> void:
 				Color(0.28, 0.31, 0.18, 0.95), true)
 		_font.draw_text(self, option_origin, ("> " if selected else "  ") + _level_up.CHOICE_NAMES[index],
 			pixel_scale, Color(0.94, 0.96, 0.82))
-	var preview: Dictionary = _level_up.preview(_stats)
-	if not preview.is_empty():
-		var values: Dictionary = preview.stats
-		_draw_window_text(viewport_size, STATUS_STATS_WINDOW,
-			"STMN %d\nPOWR %d\nWISD %d\nWILL %d" % [
+
+func _draw_status_stats(viewport_size: Vector2, pixel_scale: Vector2) -> void:
+	var values: Dictionary = _status_values()
+	_draw_window_text(viewport_size, STATUS_STATS_WINDOW,
+		"STMN %d\nPOWR %d\nWISD %d\nWILL %d" % [
 			int(values.stamina), int(values.power), int(values.wisdom), int(values.will)], pixel_scale)
-		_draw_window_text(viewport_size, STATUS_HP_MP_WINDOW, "HP %d/%d\nMP %d/%d" % [
-			preview.max_hp, preview.max_hp, preview.max_mana, preview.max_mana], pixel_scale)
-	if _level_up.phase == _level_up.Phase.CONFIRM:
-		_draw_window(viewport_size, GROWTH_CONFIRM_WINDOW)
-		_draw_window_text(viewport_size, GROWTH_CONFIRM_WINDOW, "APPLY %s?\n%s   %s" % [
-			_level_up.CHOICE_NAMES[_level_up.cursor], "> YES" if _level_up.confirm_yes else "  YES",
-			"  NO" if _level_up.confirm_yes else "> NO"], pixel_scale)
+
+func _draw_status_vitals(viewport_size: Vector2, pixel_scale: Vector2) -> void:
+	var values: Dictionary = _status_values()
+	var max_hp: int = mini(floori(float(int(values.stamina) * int(values.stamina)) / 10.0) + 19, 999)
+	var max_mana: int = mini(floori(float(int(values.wisdom) * 94) / 100.0) + 5, 99)
+	_draw_window_text(viewport_size, STATUS_HP_MP_WINDOW, "HP %d/%d\nMP %d/%d" % [
+		max_hp, max_hp, max_mana, max_mana], pixel_scale)
+
+func _status_values() -> Dictionary:
+	if _level_up.phase >= _level_up.Phase.SELECT_GROWTH and \
+			_level_up.phase <= _level_up.Phase.CONFIRM_CLOSING:
+		var preview: Dictionary = _level_up.preview(_stats)
+		if not preview.is_empty():
+			return preview.stats
+	return _level_up.display_stats(_stats)
 
 func _draw_window(viewport_size: Vector2, record: Rect2i) -> void:
 	NativeWindow.draw(self, _font, viewport_size, record)

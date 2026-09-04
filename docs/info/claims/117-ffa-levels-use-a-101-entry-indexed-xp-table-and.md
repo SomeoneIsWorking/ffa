@@ -28,6 +28,7 @@ Reconfirmed after implementation completion: supplied-ROM decoder 7/7, level-up 
 ## Re-confirmed 2026-09-04
 
 2026-09-04: `scripts/build-rom.sh` rebuilt a byte-identical ROM; `scripts/verify.py` passed the FFA
-progression decoder self-test, the 35-check level-up state test including all 16 dialog `$21` row
-boundaries, the 121-check real-ROM production session test, and the complete 80-script Godot,
-52-CTest, 57-translation-unit landing gate after fanfare lifecycle composition.
+progression decoder self-test, the 38-check level-up state test, all 136 fullscreen level-up
+sequence checks, three dedicated real-ROM production level-up checks, 118 general real-ROM session
+checks, and the complete 82-script Godot, 52-CTest, 57-translation-unit landing gate after the
+fullscreen level-up window sequence was composed.
