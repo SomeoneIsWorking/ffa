@@ -62,7 +62,9 @@ func _run() -> void:
 			bundle.spell_definitions.size() == 8 and bundle.equipment_definitions.size() == 46 and
 			bundle.progression_tables.thresholds.size() == 101 and bundle.random_table.size() == 256 and
 			bundle.sound_effect_programs.request_count == 37 and
-			bundle.sound_effect_programs.programs.size() == 37,
+			bundle.sound_effect_programs.programs.size() == 37 and
+			bundle.music_programs.request_count == 30 and
+			bundle.music_programs.tracks.size() == 3,
 		"the durable bundle preserves decoder denominators, source-spawn definitions, guarded room setup, and Moogle's source range")
 	var without_rom := AssetCache.load_cache(ACTOR_IDS, CACHE_PATH)
 	_check(without_rom.ok and without_rom.bundle == bundle,

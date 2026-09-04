@@ -26,8 +26,12 @@ ROM's 37 one-based bank-$0f SFX programs into address-free channel-1/channel-4 r
 formulas, and `FfaNativeAudio` owns the `AudioStreamPlayer`. The session only issues semantic
 requests; no SameBoy instance or guest sound engine enters the product path. Instrument I043 runs
 the original sound engine only out of process and matches all 178 register events and their loop
-boundaries against the shipping decoder. Music sequencing and continuous streaming for the source's
-endless effects remain separate incomplete work.
+boundaries against the shipping decoder. The same boundary now decodes all 30 music requests into
+compact address-free three-track graphs; its native sequencer reproduces the source tempo,
+loop-counter, envelope, vibrato, pan, and wave-load cadence. I044 compares the first 240 frames of
+every request exactly (7,200 frames and 11,293 writes). Audible music synthesis/streaming, request
+and resume orchestration, longer-horizon differential coverage, and continuous SFX streaming remain
+incomplete.
 
 The native world path is runtime-independent from AoM: `app/native_authored_world` loads only
 `data/diorama/terrain`, `rooms`, `voxels`, and the FFA ROM's room graphics. Its

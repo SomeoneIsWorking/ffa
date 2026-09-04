@@ -67,6 +67,8 @@ def main() -> int:
     scripts = (
         "res://godot/audio/ffa_apu_sfx_decoder_self_test.gd",
         "res://godot/audio/ffa_apu_sfx_synthesizer_self_test.gd",
+        "res://godot/audio/ffa_apu_music_decoder_self_test.gd",
+        "res://godot/audio/ffa_apu_music_sequencer_self_test.gd",
         "res://godot/assets/ffa_asset_self_test.gd",
         "res://godot/assets/ffa_asset_cache_self_test.gd",
         "res://godot/assets/ffa_rom_setup_self_test.gd",

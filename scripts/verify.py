@@ -43,6 +43,7 @@ FORMAT_PATHS = (
     "src/app/npc_status_effect_oracle_main.cpp",
     "src/app/player_status_consequence_oracle_main.cpp",
     "src/app/sfx_register_oracle_main.cpp",
+    "src/app/music_register_oracle_main.cpp",
     "src/app/npc_death_reward_oracle_main.cpp",
     "src/app/player_shield_contact_oracle_main.cpp",
     "src/app/level_up_lifecycle_oracle_main.cpp",
@@ -180,6 +181,7 @@ def main() -> int:
     run([sys.executable, "tools/check_npc_status_effect_oracle.py", "--selftest"])
     run([sys.executable, "tools/check_player_status_consequence_oracle.py", "--selftest"])
     run([sys.executable, "tools/check_sfx_register_oracle.py", "--selftest"])
+    run([sys.executable, "tools/check_music_register_oracle.py", "--selftest"])
     run([sys.executable, "tools/check_godot_project.py"])
 
     configure_env = os.environ.copy()
@@ -200,6 +202,7 @@ def main() -> int:
     run([sys.executable, "tools/check_npc_status_effect_oracle.py"])
     run([sys.executable, "tools/check_player_status_consequence_oracle.py"])
     run([sys.executable, "tools/check_sfx_register_oracle.py"])
+    run([sys.executable, "tools/check_music_register_oracle.py"])
     run(["ctest", "--test-dir", BUILD, "--output-on-failure"])
     run([BUILD / "ffa", "--selftest"])
 

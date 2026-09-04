@@ -292,6 +292,9 @@ target_link_libraries(ffa-player-status-consequence-oracle PRIVATE ffa_gb ffa_co
 add_executable(ffa-sfx-register-oracle src/app/sfx_register_oracle_main.cpp)
 target_link_libraries(ffa-sfx-register-oracle PRIVATE ffa_gb ffa_core)
 
+add_executable(ffa-music-register-oracle src/app/music_register_oracle_main.cpp)
+target_link_libraries(ffa-music-register-oracle PRIVATE ffa_gb ffa_core)
+
 # ── tests ───────────────────────────────────────────────────────────────────────────────────────
 enable_testing()
 add_executable(ffa_core_tests tests/core_tests.cpp)
@@ -385,6 +388,9 @@ add_test(NAME player_status_consequence_oracle_selftest COMMAND ffa-player-statu
 add_test(NAME sfx_register_oracle_selftest COMMAND ffa-sfx-register-oracle --selftest)
 add_test(NAME sfx_register_oracle_comparator_selftest
          COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tools/check_sfx_register_oracle.py --selftest)
+add_test(NAME music_register_oracle_selftest COMMAND ffa-music-register-oracle --selftest)
+add_test(NAME music_register_oracle_comparator_selftest
+         COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tools/check_music_register_oracle.py --selftest)
 add_test(NAME npc_status_effect_oracle_comparator_selftest
          COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tools/check_npc_status_effect_oracle.py --selftest)
 add_test(NAME player_status_consequence_oracle_comparator_selftest

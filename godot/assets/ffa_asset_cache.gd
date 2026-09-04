@@ -15,12 +15,13 @@ const FontDecoder = preload("res://godot/assets/ffa_font_decoder.gd")
 const ItemDecoder = preload("res://godot/assets/ffa_item_decoder.gd")
 const ProgressionDecoder = preload("res://godot/assets/ffa_progression_decoder.gd")
 const ApuSfxDecoder = preload("res://godot/audio/ffa_apu_sfx_decoder.gd")
+const ApuMusicDecoder = preload("res://godot/audio/ffa_apu_music_decoder.gd")
 const RandomState = preload("res://godot/game/ffa_random.gd")
 const DeathChestConversion = preload("res://godot/game/death_chest_conversion.gd")
 
 const DEFAULT_CACHE_PATH := "user://ffa-install/assets-v1.bin"
 const CACHE_FORMAT := "ffa-native-assets"
-const CACHE_VERSION := 18
+const CACHE_VERSION := 19
 const CACHE_MAX_BYTES := 8 * 1024 * 1024
 const CACHE_MAGIC_HEX := "4646414341434845"
 const DIGEST_HEX_BYTES := 64
@@ -221,6 +222,9 @@ static func _build_bundle(rom: PackedByteArray, authored_actor_ids: Array[int]) 
 	var sound_effects := ApuSfxDecoder.decode(rom)
 	if not sound_effects.ok:
 		return _decode_failure("APU sound-effect programs", sound_effects)
+	var music := ApuMusicDecoder.decode(rom)
+	if not music.ok:
+		return _decode_failure("APU music programs", music)
 	var random_table := rom.slice(RandomState.TABLE_OFFSET,
 		RandomState.TABLE_OFFSET + RandomState.TABLE_SIZE)
 	var bundle := {
@@ -244,6 +248,7 @@ static func _build_bundle(rom: PackedByteArray, authored_actor_ids: Array[int]) 
 		"equipment_definitions": item_tables.equipment,
 		"progression_tables": progression,
 		"sound_effect_programs": sound_effects,
+		"music_programs": music,
 		"random_table": random_table,
 	}
 	var bundle_error := _validate_bundle(bundle, definition_ids.ids)
@@ -369,6 +374,12 @@ static func _validate_bundle(bundle: Dictionary, definition_ids: Array[int]) -> 
 	var sound_effect_error := ApuSfxDecoder.validate(sound_effects)
 	if not sound_effect_error.is_empty():
 		return sound_effect_error
+	var music: Variant = bundle.get("music_programs", {})
+	if not music is Dictionary:
+		return "music programs are missing"
+	var music_error := ApuMusicDecoder.validate(music)
+	if not music_error.is_empty():
+		return music_error
 	return ""
 
 static func _normalize_actor_ids(actor_ids: Array) -> Dictionary:

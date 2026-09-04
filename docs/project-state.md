@@ -135,27 +135,36 @@ through native DMG pulse/sweep/envelope/noise formulas, and status infliction pl
 through a Godot `AudioStreamPlayer` as 16,000 samples at 48 kHz. Instrument I043 runs the supplied
 byte-identical guest sound engine only out of process and matches all 178 event ticks, duration bytes,
 register bytes, terminations, and loop spans exactly against the shipping decoder (claim C131).
+Provisioning also converts all 30 one-based three-track music programs into bounded address-free
+control-flow graphs with decoded volume/vibrato envelopes and 16-byte wave patterns. The native
+sequencer executes source tempo, unconditional double-step, note, loop-counter, conditional,
+envelope, vibrato, pan, and wave-load semantics; I044 matches all 11,293 ordered writes across the
+first 240 frames of all 30 requests (claim C132).
 
-Gap: native music-program sequencing/playback is absent; level-up `$1c`, Moogle `$12`, and ordinary
-status `$1e` requests therefore remain silent. The source's endless SFX programs are decoded with
-explicit loop spans but one-shot playback refuses them until a continuous streaming owner exists.
-PCM output follows native DMG formulas but has not yet been compared acoustically with the guest.
+Gap: native music waveform synthesis, streaming playback, and request/resume orchestration are
+absent; level-up `$1c`, Moogle `$12`, and ordinary status `$1e` requests therefore remain silent.
+The music differential ends at frame 239 and does not yet cover later finite-loop exits or halt
+paths. The source's endless SFX programs are decoded with explicit loop spans but one-shot playback
+refuses them until a continuous streaming owner exists. PCM output follows native DMG formulas but
+has not yet been compared acoustically with the guest.
 
 ### S009 — Verify first-party structure, formatting, lint, build, tests, and instruments
 
 Evidence: `scripts/verify.py` runs clang-format, the structure ratchet, Python instrument selftests,
 a Clang/Ninja build, CTest, the application selftest, and clang-tidy. The most recent complete gate
-passed on 2026-09-04 after the native sound-effect playback milestone: format; the 431-file
+passed on 2026-09-04 after the native music-program sequencing milestone: format; the 437-file
 structure check with the Godot session reduced below its 757-line ratchet to 755 lines; every Python
-instrument selftest; the Godot editor load and all 84 configured Godot self-tests, including the
-five-check SFX decoder and five-check native DMG synthesizer discriminators, the shared exact
+instrument selftest; the Godot editor load and all 86 configured Godot self-tests, including the
+five-check SFX decoder, five-check native DMG synthesizer, six-check music decoder, and five-check
+music sequencer discriminators, the shared exact
 setup/open/close row discriminator, dialog `$21`'s frame and three content boundaries, all 191
 fullscreen level-up sequence checks, all 44 level-up state checks, eleven combat-input checks,
 three dedicated real-ROM production level-up checks, thirteen asset-cache checks,
 ten real-scene player-status-presentation checks, 118 general real-ROM session checks, and twelve
 production-scene startup checks plus seven real-ROM status-infliction checks; the exact 84-byte/scalar new-game, 480-case/36,992-tick NPC-action,
-eight-case player-shield-contact, 160-event level-up lifecycle, and 37-request/178-event SFX-register
-live oracles with mutations rejected; 66/66 CTest cases; 16/16 application selftests; and all 63
+eight-case player-shield-contact, 160-event level-up lifecycle, 37-request/178-event SFX-register,
+and 30-request/7,200-frame/11,293-write music-register live oracles with mutations rejected; 68/68
+CTest cases; 16/16 application selftests; and all 64
 configured first-party translation units under aggregate clang-tidy. The SameBoy LCD-line hook can
 serialize a bounded contiguous scanout with registers,
 VRAM, OAM, and palette RAM; `tools/extract/check_ppu_capture.py` rejects malformed or undersized
