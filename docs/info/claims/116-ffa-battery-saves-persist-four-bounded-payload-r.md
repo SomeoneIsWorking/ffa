@@ -4,6 +4,9 @@ kind: claim
 status: holds
 created: 2026-08-30
 tags:
+reconfirmed: 2026-09-04
+verified_at: 2026-09-04 16:02:47
+depends: third_party/FFA-Disassembly/src/bank02_player_menus.asm#jp_02_71fb, godot/game/native_session_snapshot.gd#capture, godot/game/native_save_controller.gd#_load, godot/app/native_game_session.gd#native_snapshot, src/app/consumable_item_oracle_main.cpp#observe_buff_case, tools/check_consumable_item_oracle.py#compare
 ---
 
 ## Claim
@@ -17,3 +20,11 @@ Byte-identical 2026-08-30 rebuild (rom.gb OK, 10,795 symbols). bank02:7266-7288 
 ## What would falsify it
 
 A byte-identical FFA save path writes any excluded transient address into SRAM, or a live save/load observation restores a poisoned RNG, NPC/projectile runtime, Will charge, or Will subpoint from the save rather than reconstructing or retaining current runtime state.
+
+## Re-confirmed 2026-09-04
+
+The complete 2026-09-04 repository gate and I040 live supplied-ROM save observation passed after native durable/live snapshot separation.
+
+## Re-confirmed 2026-09-04
+
+The complete 2026-09-04 repository gate and I040 live supplied-ROM save observation passed after native durable/live snapshot separation.

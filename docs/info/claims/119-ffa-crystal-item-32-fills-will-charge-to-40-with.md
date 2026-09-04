@@ -6,7 +6,7 @@ created: 2026-08-30
 tags: ffa,godot,item,will
 depends: third_party/FFA-Disassembly/src/bank02_player_menus.asm#doSpellOrItemEffect_notBuff, third_party/FFA-Disassembly/src/bank00.asm#setWillBarMax, godot/game/will_charge.gd#fill, godot/game/item_effects.gd#resolve_consumable, godot/game/native_player_effects.gd#use_equipped_item, src/app/consumable_item_oracle_main.cpp#observe_case, godot/game/consumable_item_oracle_runner.gd#_run_case, tools/check_consumable_item_oracle.py#compare
 reconfirmed: 2026-09-04
-verified_at: 2026-09-04 15:24:45
+verified_at: 2026-09-04 16:02:16
 ---
 
 ## Claim
@@ -28,3 +28,7 @@ Post-landing audit of commit af2fdb1: instrument I039 rebuilt the ROM byte-ident
 to `$40` without changing subpoints 0, 23, or 255; adjacent item `$33` produced no effect on either
 side. The live mutation reset the partial subpoint and was rejected, and the complete repository
 gate passed with the committed oracle implementation.
+
+## Re-confirmed 2026-09-04
+
+The generalized I039/I040 live supplied-ROM oracle remained exact for all three Crystal cases and its negative control after the oracle refactor.
