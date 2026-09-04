@@ -1,7 +1,7 @@
 ---
 id: 137
 title: Native level-up skips FFA window lifecycle
-status: investigating
+status: resolved
 symptom: The native level-up fanfare, growth selection, and confirmation windows appear and disappear atomically instead of following FFA's ordered setup, row-draw, row-restore, and fullscreen transitions
 tags: godot,level-up,window,timing,presentation,S006,S016
 created: 2026-09-04
@@ -52,6 +52,9 @@ tick, and accepting a growth choice refreshes four `$12` status items plus borde
 opening `$19`; Yes commits at `$531c` and immediately starts the final status redraw without closing
 `$19`. Removing one preview-refresh event is rejected.
 
-Remaining before resolution: reproduce the observed level-up music request and restore through a
-native audio owner. The guest changes `hCurrentMusic` from the preserved track 7 to fanfare `$1c`
-and restores 7 when the status screen opens; the native product still has no audio subsystem.
+### Resolution (2026-09-04)
+
+`FfaLevelUpState` emits the source `$1c` temporary request at fanfare start and a restore transition
+when dialog `$21` finishes closing. `FfaNativeAudio` streams decoded music through shared DMG
+pulse/wave oscillators. The production real-ROM level-up test and I037 runner seed track `$07`,
+observe queued nonzero `$1c` PCM, and restore `$07` at the guest-matched boundary.

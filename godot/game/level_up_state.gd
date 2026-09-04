@@ -21,6 +21,7 @@ const MAX_STAT: int = 99
 const MAX_HP: int = 999
 const MAX_MANA: int = 99
 const FANFARE_DELAY_TICKS: int = 0x96
+const FANFARE_MUSIC_REQUEST: int = 0x1c
 # Dialog `$21` has inclusive height delta seven: setup plus eight row draws/restores.
 const FANFARE_OUTER_ROWS: int = 8
 const FANFARE_CONTENT_ITEMS: int = 3
@@ -112,7 +113,8 @@ func handle_input(held_buttons: int, main_game_state: int, stats: Dictionary,
 		_displayed_preview_choice = -1
 		_pending_preview_choice = -1
 		return {"ok": true, "blocks_gameplay": true, "changed": true, "started": true,
-			"level": _progression.level, "stats_changed": bool(buff_clear.cleared)}
+			"level": _progression.level, "stats_changed": bool(buff_clear.cleared),
+			"temporary_music_request": FANFARE_MUSIC_REQUEST}
 
 	if phase == Phase.FANFARE_OPENING:
 		var opening_tick: Dictionary = _fanfare_window.tick()
@@ -161,6 +163,9 @@ func handle_input(held_buttons: int, main_game_state: int, stats: Dictionary,
 				return _failure(String(status_opening.error))
 			phase = Phase.PRE_LEVEL_STATUS_OPENING
 			_input_tracker.reset(held_buttons)
+			var result := _blocked(bool(closing_tick.changed))
+			result["restore_music"] = true
+			return result
 		return _blocked(bool(closing_tick.changed))
 
 	if phase == Phase.PRE_LEVEL_STATUS_OPENING or phase == Phase.GROWTH_MESSAGE_OPENING or \

@@ -18,4 +18,5 @@ Live positive: after the byte-identical ROM gate, the SameBoy producer completes
 The comparison is one bounded level-1-to-2 Power/Yes route and compares ordered semantic events,
 not guest instruction counts or idle-tick spacing. Focused native tests retain the No path and all
 four growth rows. The guest trace validates the `$1c` fanfare request and restoration of track 7,
-but the comparator cannot prove native sound because the native audio subsystem does not exist yet.
+while the native runner requires queued nonzero `$1c` PCM and restoration of request `$07` before
+accepting the route.

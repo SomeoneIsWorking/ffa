@@ -27,6 +27,10 @@ func _init() -> void:
 	if not startup.ok:
 		_fail("production session startup failed: %s" % startup.get("error", "unknown"))
 		return
+	var initial_music: Dictionary = session.native_audio.request_music(7)
+	if not initial_music.ok:
+		_fail("production music 7 setup failed: %s" % initial_music.get("error", "unknown"))
+		return
 	_write({"record": "metadata", "schema": SCHEMA,
 		"producer": "godot-native-level-up", "tick_budget": TICK_BUDGET})
 	var reward: Dictionary = session.apply_native_script_event({"op": "give_xp", "amount": 16})
@@ -35,6 +39,8 @@ func _init() -> void:
 		return
 	var before := _snapshot(session)
 	session._fixed_tick(0)
+	var saw_fanfare: bool = session.native_audio.current_music_request == 0x1c and \
+		session.native_audio.last_music_buffer_peak > 0.0
 	var after := _snapshot(session)
 	_emit_changes(before, after)
 	var tick := 1
@@ -53,6 +59,8 @@ func _init() -> void:
 		before = after
 		_tick = tick
 		session._fixed_tick(InputFrame.A if pressed else 0)
+		saw_fanfare = saw_fanfare or (session.native_audio.current_music_request == 0x1c and
+			session.native_audio.last_music_buffer_peak > 0.0)
 		after = _snapshot(session)
 		_emit_changes(before, after)
 		pressed_last_tick = pressed
@@ -60,6 +68,9 @@ func _init() -> void:
 	if session._level_up.active:
 		_fail("native level-up lifecycle scanned %d/%d ticks but completed 0 routes" %
 			[tick, TICK_BUDGET])
+		return
+	if not saw_fanfare or session.native_audio.current_music_request != 7:
+		_fail("native level-up music did not stream $1c and restore $07")
 		return
 	_write({"record": "complete", "ticks": tick, "events": _sequence,
 		"level": session._progression.level, "stats": session._player_stats,

@@ -3,21 +3,60 @@ extends AudioStreamPlayer
 
 const Decoder = preload("res://godot/audio/ffa_apu_sfx_decoder.gd")
 const Synthesizer = preload("res://godot/audio/ffa_apu_sfx_synthesizer.gd")
+const MusicDecoder = preload("res://godot/audio/ffa_apu_music_decoder.gd")
+const MusicSynthesizer = preload("res://godot/audio/ffa_apu_music_synthesizer.gd")
 
 @export_range(8000, 192000, 1) var mix_rate := 48000
 
 var validation_error := "native audio has not been configured"
 var last_sfx_request := -1
 var last_rendered_sample_count := 0
+var current_music_request := -1
+var last_music_buffer_sample_count := 0
+var last_music_buffer_peak := 0.0
+var playback_error := ""
 var _programs: Dictionary = {}
+var _music_synthesizer: RefCounted = MusicSynthesizer.new()
+var _music_playback: AudioStreamGeneratorPlayback
+var _sfx_player: AudioStreamPlayer
+var _sfx_remaining_seconds := 0.0
+var _restore_music_request := -1
+var _has_restore_music := false
 
-func configure(decoded: Dictionary) -> String:
+func _ready() -> void:
+	_ensure_sfx_player()
+
+func _process(_delta: float) -> void:
+	if _sfx_remaining_seconds > 0.0:
+		_sfx_remaining_seconds = maxf(0.0, _sfx_remaining_seconds - _delta)
+		if _sfx_remaining_seconds == 0.0:
+			_sfx_player.stop()
+			_music_synthesizer.set_channel_1_suppressed(false)
+	if _music_playback != null and _music_synthesizer.active:
+		var pumped := _pump_music()
+		if not pumped.ok:
+			playback_error = String(pumped.error)
+			stop()
+			_music_playback = null
+			push_error(playback_error)
+
+func configure(decoded: Dictionary, decoded_music: Dictionary) -> String:
 	var error := Decoder.validate(decoded)
 	if not error.is_empty():
 		validation_error = error
 		return error
+	error = MusicDecoder.validate(decoded_music)
+	if not error.is_empty():
+		validation_error = error
+		return error
+	error = _music_synthesizer.configure(decoded_music)
+	if not error.is_empty():
+		validation_error = error
+		return error
 	_programs = decoded.programs.duplicate(true)
+	_ensure_sfx_player()
 	validation_error = ""
+	playback_error = ""
 	return ""
 
 func request_sfx(request_id: int) -> Dictionary:
@@ -33,24 +72,123 @@ func request_sfx(request_id: int) -> Dictionary:
 	var rendered := Synthesizer.render(program, mix_rate)
 	if not rendered.ok:
 		return rendered
+	_ensure_sfx_player()
 	var generator := AudioStreamGenerator.new()
 	generator.mix_rate = float(mix_rate)
 	generator.buffer_length = maxf(0.1, float(rendered.sample_count) / float(mix_rate) + 0.05)
-	stream = generator
-	play()
-	var playback := get_stream_playback() as AudioStreamGeneratorPlayback
+	_sfx_player.stream = generator
+	_sfx_player.play()
+	var playback := _sfx_player.get_stream_playback() as AudioStreamGeneratorPlayback
 	if playback == null or not playback.push_buffer(rendered.samples):
-		stop()
+		_sfx_player.stop()
 		return _failure("native audio could not queue %d synthesized samples" % rendered.sample_count)
+	_music_synthesizer.set_channel_1_suppressed(true)
+	_sfx_remaining_seconds = float(rendered.sample_count) / float(mix_rate)
 	last_sfx_request = request_id
 	last_rendered_sample_count = int(rendered.sample_count)
 	return {"ok": true, "request_id": request_id,
 		"sample_count": last_rendered_sample_count, "loop_limited": bool(rendered.loop_limited)}
 
-func reset() -> void:
+func request_music(request_id: int) -> Dictionary:
+	_restore_music_request = -1
+	_has_restore_music = false
+	return _start_music(request_id)
+
+func request_temporary_music(request_id: int) -> Dictionary:
+	if not _has_restore_music:
+		_restore_music_request = current_music_request
+		_has_restore_music = true
+	return _start_music(request_id)
+
+func restore_music() -> Dictionary:
+	var request_id := _restore_music_request
+	_has_restore_music = false
+	if request_id <= 0:
+		stop_music()
+		return {"ok": true, "request_id": 0, "stopped": true}
+	return _start_music(request_id)
+
+func apply_transition(transition: Dictionary) -> Dictionary:
+	if transition.has("temporary_music_request"):
+		var requested := request_temporary_music(int(transition.temporary_music_request))
+		if not requested.ok:
+			return requested
+	if bool(transition.get("restore_music", false)):
+		return restore_music()
+	return {"ok": true}
+
+func stop_music() -> void:
 	stop()
+	_music_playback = null
+	_music_synthesizer.stop()
+	current_music_request = -1
+	last_music_buffer_sample_count = 0
+	last_music_buffer_peak = 0.0
+	playback_error = ""
+	_restore_music_request = -1
+	_has_restore_music = false
+
+func reset() -> void:
+	stop_music()
+	if _sfx_player != null:
+		_sfx_player.stop()
+	_sfx_remaining_seconds = 0.0
+	_music_synthesizer.set_channel_1_suppressed(false)
 	last_sfx_request = -1
 	last_rendered_sample_count = 0
+	_restore_music_request = -1
+	_has_restore_music = false
+
+func _start_music(request_id: int) -> Dictionary:
+	if not validation_error.is_empty():
+		return _failure(validation_error)
+	var error: String = _music_synthesizer.start(request_id)
+	if not error.is_empty():
+		return _failure(error)
+	_music_synthesizer.set_channel_1_suppressed(_sfx_remaining_seconds > 0.0)
+	var generator := AudioStreamGenerator.new()
+	generator.mix_rate = float(mix_rate)
+	generator.buffer_length = 0.25
+	stream = generator
+	play()
+	_music_playback = get_stream_playback() as AudioStreamGeneratorPlayback
+	if _music_playback == null:
+		stop_music()
+		return _failure("native audio could not start the music stream")
+	current_music_request = request_id
+	last_music_buffer_sample_count = 0
+	last_music_buffer_peak = 0.0
+	playback_error = ""
+	var pumped := _pump_music()
+	if not pumped.ok:
+		stop_music()
+		return pumped
+	return {"ok": true, "request_id": request_id,
+		"sample_count": int(pumped.sample_count)}
+
+func _pump_music() -> Dictionary:
+	if _music_playback == null:
+		return _failure("native music has no generator playback")
+	var available := _music_playback.get_frames_available()
+	if available <= 0:
+		return {"ok": true, "sample_count": 0}
+	var rendered: Dictionary = _music_synthesizer.render(available, mix_rate)
+	if not rendered.ok:
+		return rendered
+	if not _music_playback.push_buffer(rendered.samples):
+		return _failure("native audio could not queue %d music samples" % available)
+	last_music_buffer_sample_count = available
+	last_music_buffer_peak = 0.0
+	for sample in rendered.samples:
+		last_music_buffer_peak = maxf(last_music_buffer_peak, maxf(absf(sample.x), absf(sample.y)))
+	return {"ok": true, "sample_count": available}
+
+func _ensure_sfx_player() -> void:
+	if _sfx_player != null:
+		return
+	_sfx_player = AudioStreamPlayer.new()
+	_sfx_player.name = "SoundEffects"
+	add_child(_sfx_player)
 
 static func _failure(message: String) -> Dictionary:
 	return {"ok": false, "error": message}

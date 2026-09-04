@@ -33,7 +33,8 @@ func _init() -> void:
 	_check(started.started and started.level == 1 and started.stats_changed and state.active and
 		stats.power == 2 and not stat_buff.active and _refresh_calls == 1 and
 		state.phase == LevelUp.Phase.FANFARE_OPENING and state.fanfare_remaining_ticks == 0 and
-		state.fanfare_window_view().visible_row_count == 0,
+		state.fanfare_window_view().visible_row_count == 0 and
+		started.temporary_music_request == LevelUp.FANFARE_MUSIC_REQUEST,
 		"crossing the threshold clears the source buff and starts dialog $21 before level increment")
 	var setup: Dictionary = state.handle_input(InputFrame.A, 0, stats, vitals, mana)
 	_check(not setup.changed and state.phase == LevelUp.Phase.FANFARE_OPENING and
@@ -62,13 +63,16 @@ func _init() -> void:
 	_check(state.phase == LevelUp.Phase.FANFARE_CLOSING and state.fanfare_remaining_ticks == 0 and
 		state.fanfare_window_view().visible_row_count == LevelUp.FANFARE_OUTER_ROWS,
 		"the 150th source fanfare frame performs close setup without hiding a row")
+	var restore_requested := false
 	for expected_rows in range(LevelUp.FANFARE_OUTER_ROWS - 1, -1, -1):
 		var restore_tick: Dictionary = state.handle_input(InputFrame.A, 0, stats, vitals, mana)
+		restore_requested = restore_requested or bool(restore_tick.get("restore_music", false))
 		_check(restore_tick.changed and state.fanfare_window_view().visible_row_count == expected_rows and
 			state.fanfare_window_view().first_visible_row == LevelUp.FANFARE_OUTER_ROWS - expected_rows,
 			"source dialog $21 restores top row %d before the lower suffix" %
 				[LevelUp.FANFARE_OUTER_ROWS - expected_rows])
-	_check(state.phase == LevelUp.Phase.PRE_LEVEL_STATUS_OPENING and progression.level == 1,
+	_check(state.phase == LevelUp.Phase.PRE_LEVEL_STATUS_OPENING and progression.level == 1 and
+		restore_requested,
 		"fullscreen status opens after recovery restoration and before level increment")
 	_advance_to_phase(state, LevelUp.Phase.PRE_LEVEL_STATUS, stats, vitals, mana)
 	state.handle_input(0, 0, stats, vitals, mana)

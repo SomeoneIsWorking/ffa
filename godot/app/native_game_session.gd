@@ -127,7 +127,7 @@ func _ready() -> void:
 		_fail_session("FFA asset provisioning failed: %s" % cached.error)
 		return
 	var bundle: Dictionary = cached.bundle
-	var audio_error: String = native_audio.configure(bundle.sound_effect_programs)
+	var audio_error: String = native_audio.configure(bundle.sound_effect_programs, bundle.music_programs)
 	if not audio_error.is_empty():
 		_fail_session("native audio setup failed: %s" % audio_error)
 		return
@@ -288,6 +288,8 @@ func _fixed_tick(injected_held_buttons: int = -1) -> void:
 	if not level_result.ok:
 		_fail_session("native level-up failed: %s" % level_result.error)
 		return
+	var level_audio := native_audio.apply_transition(level_result)
+	if not level_audio.ok: _fail_session("native level-up audio failed: %s" % level_audio.error); return
 	if bool(level_result.blocks_gameplay):
 		_player.synchronize_input(held)
 		if bool(level_result.get("stats_applied", false)):
@@ -534,8 +536,7 @@ func _refresh_player_combat_totals() -> Dictionary:
 		_player_elemental_resistances = int(totals.elemental_resistances)
 	return totals
 func _refresh_cleared_status(result: Dictionary, source: String) -> bool:
-	var refreshed := PlayerStatusRuntime.refresh_after_clear(
-		result, Callable(self, "_refresh_player_combat_totals"))
+	var refreshed: Dictionary = _status_infliction.refresh_after_clear(result)
 	if not refreshed.ok:
 		_fail_session("native %s status refresh failed: %s" % [source, refreshed.error])
 	return bool(refreshed.ok)
@@ -643,7 +644,8 @@ func _tick_player_status() -> void:
 		_fail_session("native status tick failed: %s" % tick_result.error)
 		return
 	if int(tick_result.expired) != 0:
-		var combat_refresh := _refresh_player_combat_totals()
+		var combat_refresh: Dictionary = _status_infliction.refresh_after_clear(
+			{"ok": true, "status_cleared": int(tick_result.expired)})
 		if not combat_refresh.ok:
 			_fail_session("native status combat refresh failed: %s" % combat_refresh.error)
 			return

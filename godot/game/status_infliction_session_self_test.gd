@@ -53,11 +53,29 @@ func _run() -> void:
 	_check(session._player_status.has(PlayerStatus.MOOGLE) and
 		session._weapon_inputs.base_dp == 6 and session._player_defense == 0 and
 		session._status_infliction.last_music_request == 0x12 and
+		session.native_audio.current_music_request == 0x12 and
+		session.native_audio.last_music_buffer_sample_count > 0 and
+		session.native_audio.last_music_buffer_peak > 0.0 and
 		not session._status_infliction.is_active() and
 		not session.status_infliction_overlay.visible,
 		"the exact residual scan/close applies Moogle and requests source music $12")
-	_check(session._player_status.clear(PlayerStatus.MOOGLE).ok and
-		session._refresh_player_combat_totals().ok, "the lethal-hit fixture clears Moogle")
+	_check(session.native_audio._music_synthesizer._channel_1_suppressed,
+		"music requested during an active SFX preserves source channel-1 suppression")
+	session.native_audio._process(1.0)
+	_check(session.native_audio._sfx_remaining_seconds == 0.0 and
+		not session.native_audio._sfx_player.playing and
+		not session.native_audio._music_synthesizer._channel_1_suppressed,
+		"the finite SFX duration releases its music-channel suppression")
+	var cleared: Dictionary = session._player_status.clear(PlayerStatus.MOOGLE)
+	var clear_effect := {"ok": bool(cleared.ok), "status_cleared": int(cleared.removed)}
+	_check(cleared.ok and session._refresh_cleared_status(clear_effect, "fixture") and
+		session.native_audio.current_music_request == -1,
+		"clearing Moogle restores the music selection that preceded its temporary track")
+	var ordinary: Dictionary = session._status_infliction.queue(PlayerStatus.DARK)
+	_dismiss_status_infliction(session)
+	_check(ordinary.ok and session.native_audio.current_music_request == 0x1e and
+		session.native_audio.last_music_buffer_peak > 0.0,
+		"an ordinary completed status window streams source music $1e")
 	session._random_state.state0 = seed.x
 	session._random_state.state1 = seed.y
 	var lethal_result: Dictionary = session._resolve_status_after_hit(PlayerStatus.MOOGLE, 1)

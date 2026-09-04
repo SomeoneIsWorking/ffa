@@ -21,17 +21,21 @@ package decodes FFA art from the user's ROM. Neither source runtime may sit in t
 Godot session is the default launcher; the embedded C++ path remains an explicit oracle.
 
 Shipping audio has its own peer boundary under `godot/audio`: provisioning decodes the supplied
-ROM's 37 one-based bank-$0f SFX programs into address-free channel-1/channel-4 register events,
-`FfaApuSfxSynthesizer` renders finite programs through native DMG pulse/sweep/envelope/noise
-formulas, and `FfaNativeAudio` owns the `AudioStreamPlayer`. The session only issues semantic
+ROM's 37 one-based bank-$0f SFX programs into address-free channel-1/channel-4 register events.
+`FfaDmgOscillators` owns the shared pulse/sweep/envelope/noise/wave formulas,
+`FfaApuSfxSynthesizer` renders finite programs, and `FfaNativeAudio` owns their separate Godot
+stream players. The session only issues semantic
 requests; no SameBoy instance or guest sound engine enters the product path. Instrument I043 runs
 the original sound engine only out of process and matches all 178 register events and their loop
 boundaries against the shipping decoder. The same boundary now decodes all 30 music requests into
 compact address-free three-track graphs; its native sequencer reproduces the source tempo,
 loop-counter, envelope, vibrato, pan, and wave-load cadence. I044 compares the first 240 frames of
-every request exactly (7,200 frames and 11,293 writes). Audible music synthesis/streaming, request
-and resume orchestration, longer-horizon differential coverage, and continuous SFX streaming remain
-incomplete.
+every request exactly (7,200 frames and 11,293 writes). `FfaApuMusicSynthesizer` applies those
+writes to continuously buffered stereo oscillators without making chunk boundaries part of the
+cadence. Level-up routes `$07 -> $1c -> $07`; Moogle and ordinary status routes request `$12` and
+`$1e`, with Moogle restoration owned at the status boundary. Current room-music selection/save
+state, longer-horizon differential coverage, continuous SFX streaming, and acoustic guest
+comparison remain incomplete.
 
 The native world path is runtime-independent from AoM: `app/native_authored_world` loads only
 `data/diorama/terrain`, `rooms`, `voxels`, and the FFA ROM's room graphics. Its
@@ -267,7 +271,7 @@ Two things follow from this shape and are worth holding onto:
 | Own Godot FFA will charge and RNG state | `godot/game/will_charge.gd`, `godot/game/ffa_random.gd` — exact gauge accumulation/consumption and ROM-table random transition; new-game state supplies player Will and the session supplies the decoded table plus an explicit deterministic zero-pair native policy because FFA's title seed varies with save-integrity register results and VBlank timing |
 | Derive Godot FFA combat equipment inputs | `godot/game/ffa_player_combat_inputs.gd` — current equipped weapon AP/element/bonus masks, shield block elements, helm/armor DP, special-state AP adjustment, the non-mutating temporary AP/DP projection used by level-up dialog `$1a`, and the source's armor-twice elemental-resistance behavior, refreshed from decoded definitions after every selection/stat/load transition (claims C117/C123/C125) |
 | Decode and own Godot FFA inventory | `godot/assets/ffa_item_decoder.gd`, `godot/game/inventory.gd`, `godot/game/item_effects.gd`, `godot/game/spell_effects.gd`, `godot/game/native_player_effects.gd`, `godot/game/player_vitals.gd`, `godot/game/player_mana.gd`, `godot/game/player_status.gd`, `godot/game/player_status_runtime.gd`, `godot/game/will_charge.gd`, `godot/game/player_stat_buff.gd`, `godot/game/native_menu.gd` — initialization-time bank-02 item/spell/equipment table copy and native sixteen-item/eight-spell/twelve-equipment state with spell IDs `$01..$08`, unified item IDs `$09..$41`, bit-7 multi-use markers, first-empty insertion, usage counts, non-compacting removal, category-validated equipped gear, cohesive Cure/status/Crystal/timed-buff effect application, Moogle's active zero-DP projection, adapted C/V-key paths, and the adapted M/Z/X item/magic/equipment/system menu; persistence execution remains separate in `native_save_controller.gd` |
-| Decode and run Godot FFA progression | `godot/assets/ffa_progression_decoder.gd`, `godot/game/progression_state.gd`, `godot/game/{level_up_state,level_up_window_sequence,ffa_window_transition}.gd`, `godot/game/npc_death_rewards.gd`, `godot/assets/ffa_npc_chest_script_decoder.gd`, `godot/game/native_npc_chest_script_runner.gd`, `godot/app/native_level_up_overlay.gd` — supplied-ROM threshold/growth copy, durable XP/level state, independently randomized enemy XP/gold awards, all 26 source death-chest program control flows, normal-state threshold gate, confirmed modal growth, capped stats, filled recomputed HP/MP, source-positioned drawing-only presentation, and the live-oracle-matched 160-event level-up window route through status-preview refresh and final redraw; native level-up music playback/restore remains separate (claims C117/C118, instrument I037) |
+| Decode and run Godot FFA progression | `godot/assets/ffa_progression_decoder.gd`, `godot/game/progression_state.gd`, `godot/game/{level_up_state,level_up_window_sequence,ffa_window_transition}.gd`, `godot/game/npc_death_rewards.gd`, `godot/assets/ffa_npc_chest_script_decoder.gd`, `godot/game/native_npc_chest_script_runner.gd`, `godot/app/native_level_up_overlay.gd` — supplied-ROM threshold/growth copy, durable XP/level state, independently randomized enemy XP/gold awards, all 26 source death-chest program control flows, normal-state threshold gate, confirmed modal growth, capped stats, filled recomputed HP/MP, source-positioned drawing-only presentation, the live-oracle-matched 160-event level-up window route through status-preview refresh and final redraw, and `$1c` fanfare playback with preceding-track restoration (claims C117/C118/C133, instrument I037) |
 | Initialize a Godot FFA new game | `godot/game/new_game_state.gd`, `godot/game/inventory.gd` — canonical HP/MP, four distinct stats, empty carried inventories, directly equipped Broad Sword/Bronze Armor/Bronze Shield/Bronze Helm, derived AP/DP, level/XP/money/status/Will, and all sixteen cleared script-flag bytes; `src/app/new_game_state_oracle_main.cpp` invokes the byte-identical guest routines and `tools/check_new_game_state_oracle.py` compares the complete native projection with mutation coverage |
 | Poll physical player controls | `src/app/player_input.{h,cpp}` — one keyboard/gamepad mapping consumed by both the embedded oracle and standalone native state owner |
 | Schedule and present native play | `src/app/native_world_window.{h,cpp}`, `src/game/timing.h` — SDL events, the current one-tick-per-DMG-frame scheduler, camera, bounded room-change streaming, and window presentation; no source runtime dependency |

@@ -3,6 +3,7 @@ extends RefCounted
 
 const StatusInfliction = preload("res://godot/game/player_status_infliction.gd")
 const StatusInflictionOverlay = preload("res://godot/app/native_status_infliction_overlay.gd")
+const PlayerStatus = preload("res://godot/game/player_status.gd")
 const PlayerStatusRuntime = preload("res://godot/game/player_status_runtime.gd")
 
 var validation_error := ""
@@ -66,9 +67,24 @@ func tick(held_buttons: int) -> Dictionary:
 				_failure("status-infliction combat refresh returned no result")
 		last_application = application
 		last_music_request = int(result.music_id)
+		var playback: Dictionary = _audio.request_temporary_music(last_music_request) if \
+				(int(result.status_mask) & PlayerStatus.MOOGLE) != 0 else \
+				_audio.request_music(last_music_request)
+		if not playback.ok:
+			return playback
 	if was_active:
 		_overlay.present(_infliction)
 	return result
+
+func refresh_after_clear(effect_result: Dictionary) -> Dictionary:
+	var refreshed: Dictionary = PlayerStatusRuntime.refresh_after_clear(effect_result, _refresh_totals)
+	if not refreshed.ok:
+		return refreshed
+	if (int(effect_result.get("status_cleared", 0)) & PlayerStatus.MOOGLE) != 0:
+		var restored: Dictionary = _audio.restore_music()
+		if not restored.ok:
+			return restored
+	return refreshed
 
 func reset() -> void:
 	_infliction.reset()

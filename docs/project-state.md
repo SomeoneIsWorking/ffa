@@ -139,29 +139,32 @@ Provisioning also converts all 30 one-based three-track music programs into boun
 control-flow graphs with decoded volume/vibrato envelopes and 16-byte wave patterns. The native
 sequencer executes source tempo, unconditional double-step, note, loop-counter, conditional,
 envelope, vibrato, pan, and wave-load semantics; I044 matches all 11,293 ordered writes across the
-first 240 frames of all 30 requests (claim C132).
+first 240 frames of all 30 requests (claim C132). Those writes now stream through shared native DMG
+pulse/wave oscillators with source stereo pan and chunk-independent cadence. The production level-up
+route switches an evidenced `$07` request to `$1c` and restores `$07`; Moogle/ordinary status routes
+stream `$12`/`$1e`, Moogle clearing restores its preceding selection, and finite SFX release their
+temporary channel-1 suppression (claim C133).
 
-Gap: native music waveform synthesis, streaming playback, and request/resume orchestration are
-absent; level-up `$1c`, Moogle `$12`, and ordinary status `$1e` requests therefore remain silent.
-The music differential ends at frame 239 and does not yet cover later finite-loop exits or halt
-paths. The source's endless SFX programs are decoded with explicit loop spans but one-shot playback
-refuses them until a continuous streaming owner exists. PCM output follows native DMG formulas but
-has not yet been compared acoustically with the guest.
+Gap: current room-music selection and save/load persistence are not yet owned by the native world
+session. The music differential ends at frame 239 and does not cover later finite-loop exits or halt
+paths. Endless SFX programs are decoded with explicit loop spans but one-shot playback refuses them
+until a continuous streaming owner exists. PCM output follows native DMG formulas but has not yet
+been compared acoustically with the guest.
 
 ### S009 — Verify first-party structure, formatting, lint, build, tests, and instruments
 
 Evidence: `scripts/verify.py` runs clang-format, the structure ratchet, Python instrument selftests,
 a Clang/Ninja build, CTest, the application selftest, and clang-tidy. The most recent complete gate
-passed on 2026-09-04 after the native music-program sequencing milestone: format; the 437-file
-structure check with the Godot session reduced below its 757-line ratchet to 755 lines; every Python
-instrument selftest; the Godot editor load and all 86 configured Godot self-tests, including the
+passed on 2026-09-04 after the native music-streaming and lifecycle milestone: format; the 440-file
+structure check with the Godot session at its 757-line ratchet; every Python instrument selftest; the
+Godot editor load and all 87 configured Godot self-tests, including the
 five-check SFX decoder, five-check native DMG synthesizer, six-check music decoder, and five-check
-music sequencer discriminators, the shared exact
+music sequencer and five-check streaming music synthesizer discriminators, the shared exact
 setup/open/close row discriminator, dialog `$21`'s frame and three content boundaries, all 191
 fullscreen level-up sequence checks, all 44 level-up state checks, eleven combat-input checks,
-three dedicated real-ROM production level-up checks, thirteen asset-cache checks,
+five dedicated real-ROM production level-up checks, thirteen asset-cache checks,
 ten real-scene player-status-presentation checks, 118 general real-ROM session checks, and twelve
-production-scene startup checks plus seven real-ROM status-infliction checks; the exact 84-byte/scalar new-game, 480-case/36,992-tick NPC-action,
+production-scene startup checks plus twelve real-ROM status-infliction checks; the exact 84-byte/scalar new-game, 480-case/36,992-tick NPC-action,
 eight-case player-shield-contact, 160-event level-up lifecycle, 37-request/178-event SFX-register,
 and 30-request/7,200-frame/11,293-write music-register live oracles with mutations rejected; 68/68
 CTest cases; 16/16 application selftests; and all 64

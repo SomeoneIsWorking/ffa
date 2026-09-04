@@ -14,14 +14,21 @@ func _init() -> void:
 		session._player_stats == {"stamina": 2, "power": 2, "wisdom": 2, "will": 2} and
 		session._progression.level == 1 and session._progression.experience == 0,
 		"production level-up fixture starts from the canonical native state")
+	var initial_music: Dictionary = session.native_audio.request_music(7)
+	_check(initial_music.ok and session.native_audio.current_music_request == 7,
+		"production level-up fixture starts its evidenced current music")
 	var level_tick_before: int = session._player.tick_count
 	var xp_reward: Dictionary = session.apply_native_script_event({"op": "give_xp", "amount": 16})
 	session._fixed_tick(0)
+	_check(session.native_audio.current_music_request == 0x1c and
+		session.native_audio.last_music_buffer_sample_count > 0 and
+		session.native_audio.last_music_buffer_peak > 0.0,
+		"production level-up start streams source fanfare $1c")
 	for _tick in session._level_up.FANFARE_SEQUENCE_TICKS:
 		session._fixed_tick(0)
 	_check(xp_reward.ok and session._level_up.active and session._progression.level == 1 and
-		session.level_up_overlay.visible,
-		"production fixed tick presents recovery before incrementing the level")
+		session.level_up_overlay.visible and session.native_audio.current_music_request == 7,
+		"production fixed tick restores music 7 after presenting recovery")
 	_advance_phase(session, session._level_up.Phase.PRE_LEVEL_STATUS)
 	session._fixed_tick(InputFrame.A)
 	_advance_phase(session, session._level_up.Phase.GROWTH_MESSAGE)
