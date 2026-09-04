@@ -37,13 +37,13 @@ func _run() -> void:
 	_check(inflicted.ok and inflicted.new == PlayerStatus.STONE and not dispatch_requested and
 			session._player.position.x > start_position.x and session._player.walking,
 		"Stone preserves the native movement tick instead of freezing the player")
-	_check(session.player_marker.current_animation == PlayerDecoder.animation_index(0, false),
-		"a moving Stone player presents the source-selected standing-east pose")
+	_check(session.player_marker.current_animation == PlayerDecoder.animation_index(0, true),
+		"a moving Stone player retains the walking-east pose")
 	var transformed: Dictionary = session._player_status.inflict(PlayerStatus.MOOGLE)
 	session._update_presentation()
 	_check(transformed.ok and transformed.new == PlayerStatus.MOOGLE and
-			session.player_marker.current_animation == PlayerDecoder.animation_index(0, false, true),
-		"Stone masks the walking phase after Moogle selects its transformed pose family")
+			session.player_marker.current_animation == PlayerDecoder.animation_index(0, true, true),
+		"Stone leaves the walking phase intact after Moogle selects its transformed pose family")
 	var normal_moogle_texture: Texture2D = session.player_marker.texture
 	var darkened: Dictionary = session._player_status.inflict(PlayerStatus.DARK)
 	session._update_presentation()
@@ -77,7 +77,7 @@ func _run() -> void:
 	session._update_presentation()
 	_check(cleared.ok and cleared.removed == PlayerStatus.STONE and
 			session.player_marker.current_animation == PlayerDecoder.animation_index(0, true, true),
-		"clearing Stone restores the live Moogle walking-east pose without decoding again")
+		"clearing Stone leaves the live Moogle walking-east pose unchanged")
 	game.queue_free()
 	await process_frame
 	for failure in _failures:

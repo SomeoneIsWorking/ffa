@@ -115,9 +115,9 @@ edges are refused, while the source's following directional branch and the nativ
 remain active (claim C128). `godot/assets/ffa_player_decoder.gd` applies the source's `$c0` Moogle
 animation offset while provisioning all sixteen form/direction/step poses; the schema-v2 private
 cache retains those palette indices, and `godot/app/player_billboard.gd` selects the live pose
-without reopening the ROM (claim C129). The same presentation boundary applies Stone exactly where
-the source does: native movement continues, but the live walking phase is masked to the directional
-standing pose until the status clears (claim C130).
+without reopening the ROM (claim C129). Stone does not change that selection: a live supplied-ROM
+run proves the source's C-bit clear is dead before the final animation index, so native movement and
+its ordinary walking phase both remain active (claim C130, instrument I042).
 `godot/game/will_charge.gd` also owns Crystal item `$32`'s exact `$40` fill operation; the separate
 subpoint continues through ordinary fixed-tick housekeeping and is not reset by the item effect.
 The generalized consumable oracle retains I039's live supplied-ROM Crystal matrix at empty,

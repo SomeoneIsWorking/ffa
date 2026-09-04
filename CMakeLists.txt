@@ -286,6 +286,9 @@ target_link_libraries(ffa-consumable-item-oracle PRIVATE ffa_gb ffa_core)
 add_executable(ffa-npc-status-effect-oracle src/app/npc_status_effect_oracle_main.cpp)
 target_link_libraries(ffa-npc-status-effect-oracle PRIVATE ffa_gb ffa_core)
 
+add_executable(ffa-player-status-consequence-oracle src/app/player_status_consequence_oracle_main.cpp)
+target_link_libraries(ffa-player-status-consequence-oracle PRIVATE ffa_gb ffa_core)
+
 # ── tests ───────────────────────────────────────────────────────────────────────────────────────
 enable_testing()
 add_executable(ffa_core_tests tests/core_tests.cpp)
@@ -375,8 +378,11 @@ add_test(NAME consumable_item_oracle_selftest COMMAND ffa-consumable-item-oracle
 add_test(NAME consumable_item_oracle_comparator_selftest
          COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tools/check_consumable_item_oracle.py --selftest)
 add_test(NAME npc_status_effect_oracle_selftest COMMAND ffa-npc-status-effect-oracle --selftest)
+add_test(NAME player_status_consequence_oracle_selftest COMMAND ffa-player-status-consequence-oracle --selftest)
 add_test(NAME npc_status_effect_oracle_comparator_selftest
          COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tools/check_npc_status_effect_oracle.py --selftest)
+add_test(NAME player_status_consequence_oracle_comparator_selftest
+         COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tools/check_player_status_consequence_oracle.py --selftest)
 
 add_executable(ffa_render_tests tests/render_tests.cpp)
 target_link_libraries(ffa_render_tests PRIVATE ffa_render)

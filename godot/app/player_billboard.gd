@@ -46,7 +46,7 @@ func load_from_pose_set(pose_set: Dictionary) -> Error:
 
 func present(projected_position: Vector3, player: RefCounted, status_flags: int) -> void:
 	position = projected_position + Vector3(0.0, 0.55, 0.0)
-	var walking := bool(player.walking) and (status_flags & PlayerStatus.STONE) == 0
+	var walking := bool(player.walking)
 	var moogle := (status_flags & PlayerStatus.MOOGLE) != 0
 	var animation := PlayerDecoder.animation_index(int(player.facing), walking, moogle)
 	var dark := (status_flags & PlayerStatus.DARK) != 0

@@ -366,15 +366,16 @@ records source SFX `$06` plus Moogle/ordinary music requests `$12/$1e` without c
 playback (issue #135). In particular,
 Moogle exposes zero total DP while retaining the latest equipment-derived base DP; equipment changes
 while transformed update that base, and item clearing, natural expiry, and snapshot reconstruction
-all restore or reapply the projection through the same boundary (claim C127). The same runtime
+all restore or reapply the projection through the same boundary (claim C127). I042 matches that live
+guest DP transaction and the adjacent controlled input routes. The same runtime
 projects Moogle into the normal A/B equipped-action gate while leaving the following directional
 movement branch available, and the production session passes the live status into that existing
 player rule (claim C128). `godot/assets/ffa_player_decoder.gd` provisions all normal/Moogle direction/step poses into the
 private schema-v2 cache, and `godot/app/player_billboard.gd` selects them from live player/status
 state. Infliction swaps to the decoded Moogle texture and cure restores the cached normal texture
 without retaining source bytes (claim C129). The same live-status presentation boundary preserves
-Stone movement but masks its walking phase to the directional standing pose; clearing Stone restores
-the walking pose without another decode (claim C130). It also consumes the live Dark bit, selecting
+Stone movement and its ordinary walking/standing phase: I042 proves the apparent source C-bit clear
+does not survive into any of the eight final Stone animation indices (claim C130). It also consumes the live Dark bit, selecting
 prebuilt normal/Moogle textures whose visible source indices follow OBP1 `$bf`, then restores the
 cached normal palette when Dark clears without ROM access or another decode (issue #133).
 `godot/app/dark_world_presentation.gd` separately adapts source BGP `$3f` to the authored world by
@@ -520,8 +521,8 @@ the evidenced status mask after successful contact/projectile damage. `player_st
 the five known status lifetimes and returns the evidenced Poison/Fuji deltas;
 `player_status_runtime.gd` applies those deltas and Moogle's active zero-DP projection without
 duplicating status, RNG, vitals, or equipment state. It also blocks the normal sword-action edge
-without blocking directional movement. The presentation boundary masks Stone's walking phase to the
-standing directional pose without constraining movement. Native playback of the recorded status
+without blocking directional movement. Stone leaves the ordinary walking/standing pose phase intact,
+matching the complete supplied-ROM selection routine. Native playback of the recorded status
 music/SFX requests and room-script status calls remain absent. Item effects outside the Cure-family,
 status-clearing, Crystal, timed-stat-buff, and Mute/Sleep paths, pickup, other spell/item effects,
 original level-up music timing,
