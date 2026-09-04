@@ -36,16 +36,17 @@ static func dialog_record_away_from_player(record: Rect2i, player_source_y: int)
 		placed.position = Vector2i(record.position.x, 0)
 	return placed
 
-static func source_tile_rows(record: Rect2i, visible_rows: int = -1) -> Dictionary:
+static func source_tile_rows(record: Rect2i, visible_rows: int = -1,
+		first_visible_row: int = 0) -> Dictionary:
 	var outer := outer_tile_rect(record)
 	if record.position.x < 0 or record.position.y < 0 or record.size.x < 2 or record.size.y < 2 or \
 			outer.end.x > SCREEN_TILES.x or outer.end.y > SCREEN_TILES.y:
 		return {"ok": false, "error": "FFA window record is outside the 20x18 tile screen"}
 	var row_count := outer.size.y if visible_rows < 0 else visible_rows
-	if row_count < 0 or row_count > outer.size.y:
-		return {"ok": false, "error": "FFA window visible row count is outside its outer height"}
+	if first_visible_row < 0 or row_count < 0 or first_visible_row + row_count > outer.size.y:
+		return {"ok": false, "error": "FFA window visible row range is outside its outer height"}
 	var rows: Array[PackedInt32Array] = []
-	for row_index in row_count:
+	for row_index in range(first_visible_row, first_visible_row + row_count):
 		var left := MIDDLE_LEFT
 		var center := BLANK
 		var right := MIDDLE_RIGHT
@@ -62,24 +63,25 @@ static func source_tile_rows(record: Rect2i, visible_rows: int = -1) -> Dictiona
 			row.append(center)
 		row.append(right)
 		rows.append(row)
-	return {"ok": true, "outer": outer, "rows": rows}
+	return {"ok": true, "outer": outer, "first_visible_row": first_visible_row, "rows": rows}
 
 static func draw(canvas: CanvasItem, font: RefCounted, viewport_size: Vector2,
-		record: Rect2i, visible_rows: int = -1,
+		record: Rect2i, visible_rows: int = -1, first_visible_row: int = 0,
 		fill: Color = Color(0.025, 0.04, 0.08, 0.97), tint: Color = Color.WHITE) -> bool:
-	var source := source_tile_rows(record, visible_rows)
+	var source := source_tile_rows(record, visible_rows, first_visible_row)
 	if not source.ok or font == null or not font.has_method("draw_tile"):
 		return false
 	var tile_size := viewport_size / Vector2(SCREEN_TILES)
 	var outer: Rect2i = source.outer
 	if not source.rows.is_empty():
-		canvas.draw_rect(Rect2(Vector2(outer.position) * tile_size,
+		canvas.draw_rect(Rect2(Vector2(outer.position + Vector2i(0, source.first_visible_row)) * tile_size,
 			Vector2(outer.size.x, source.rows.size()) * tile_size), fill, true)
 	for row_index in source.rows.size():
 		var row: PackedInt32Array = source.rows[row_index]
 		for column_index in row.size():
 			if not font.draw_tile(canvas, row[column_index], Rect2(
-				(Vector2(outer.position) + Vector2(column_index, row_index)) * tile_size,
+				(Vector2(outer.position) + Vector2(column_index,
+					row_index + int(source.first_visible_row))) * tile_size,
 				tile_size), tint):
 				return false
 	return true

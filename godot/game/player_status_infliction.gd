@@ -3,12 +3,12 @@ extends RefCounted
 
 const InputTracker = preload("res://godot/game/input_tracker.gd")
 const PlayerStatus = preload("res://godot/game/player_status.gd")
+const WindowTransition = preload("res://godot/game/ffa_window_transition.gd")
 
 # Window $20 stores inclusive width/height deltas 7x3, producing an 8x4-tile outer window.
 # drawWindow takes setup + top + two middle + bottom calls; closing takes init + four restores.
-const WINDOW_OPEN_TICKS := 5
-const WINDOW_CLOSE_MAIN_TICKS := 4
 const WINDOW_OUTER_ROWS := 4
+const WINDOW_OPEN_TICKS := WINDOW_OUTER_ROWS + 1
 const STATUS_SFX_ID := 0x06
 const ORDINARY_STATUS_MUSIC_ID := 0x1E
 const MOOGLE_STATUS_MUSIC_ID := 0x12
@@ -21,8 +21,8 @@ var current_label := ""
 var _pending_mask := 0
 var _original_mask := 0
 var _scan_bit := -1
-var _ticks_remaining := 0
 var _input_tracker: RefCounted = InputTracker.new()
+var _window: RefCounted = WindowTransition.new(WINDOW_OUTER_ROWS)
 
 func begin(status_mask: int, held_buttons: int = 0) -> Dictionary:
 	if phase != Phase.IDLE:
@@ -35,9 +35,13 @@ func begin(status_mask: int, held_buttons: int = 0) -> Dictionary:
 	_pending_mask = status_mask
 	_original_mask = status_mask
 	_scan_bit = 3
-	_ticks_remaining = WINDOW_OPEN_TICKS
 	current_label = ""
 	phase = Phase.OPENING
+	_window.reset()
+	var opened: Dictionary = _window.begin_open()
+	if not opened.ok:
+		reset()
+		return opened
 	_input_tracker.reset(held_buttons)
 	return {"ok": true, "started": true, "sfx_id": STATUS_SFX_ID}
 
@@ -47,18 +51,24 @@ func tick(held_buttons: int) -> Dictionary:
 	var input: RefCounted = _input_tracker.sample(held_buttons)
 	match phase:
 		Phase.OPENING:
-			_ticks_remaining -= 1
-			if _ticks_remaining == 0:
+			var opening_tick: Dictionary = _window.tick()
+			if not opening_tick.ok:
+				return opening_tick
+			if bool(opening_tick.opened):
 				phase = Phase.SCANNING
 		Phase.SCANNING:
-			_scan_next_status()
+			var scan: Dictionary = _scan_next_status()
+			if not scan.ok:
+				return scan
 		Phase.WAITING:
 			if int(input.newly_pressed_buttons) != 0:
 				current_label = ""
 				phase = Phase.SCANNING
 		Phase.CLOSING:
-			_ticks_remaining -= 1
-			if _ticks_remaining == 0:
+			var closing_tick: Dictionary = _window.tick()
+			if not closing_tick.ok:
+				return closing_tick
+			if bool(closing_tick.closed):
 				return _complete()
 	return {"ok": true, "blocks_gameplay": true, "completed": false,
 		"phase": phase, "label": current_label}
@@ -69,38 +79,33 @@ func reset() -> void:
 	_pending_mask = 0
 	_original_mask = 0
 	_scan_bit = -1
-	_ticks_remaining = 0
+	_window.reset()
 	_input_tracker.reset()
 
 func is_active() -> bool:
 	return phase != Phase.IDLE
 
 func view() -> Dictionary:
+	var window_view: Dictionary = _window.view()
 	return {"active": is_active(), "phase": phase, "label": current_label,
-		"waiting": phase == Phase.WAITING, "visible_rows": _visible_rows()}
+		"waiting": phase == Phase.WAITING,
+		"first_visible_row": int(window_view.first_visible_row),
+		"visible_rows": int(window_view.visible_row_count)}
 
-func _scan_next_status() -> void:
+func _scan_next_status() -> Dictionary:
 	if _scan_bit < 0:
 		phase = Phase.CLOSING
-		_ticks_remaining = WINDOW_CLOSE_MAIN_TICKS
-		return
+		var begun: Dictionary = _window.begin_close()
+		if not begun.ok:
+			return begun
+		return _window.tick()
 	var status_bit := 1 << _scan_bit
 	var label_index := _scan_bit
 	_scan_bit -= 1
 	if (_pending_mask & status_bit) != 0:
 		current_label = STATUS_LABELS[label_index]
 		phase = Phase.WAITING
-
-func _visible_rows() -> int:
-	match phase:
-		Phase.IDLE:
-			return 0
-		Phase.OPENING:
-			return maxi(0, WINDOW_OPEN_TICKS - _ticks_remaining - 1)
-		Phase.CLOSING:
-			return _ticks_remaining
-		_:
-			return WINDOW_OUTER_ROWS
+	return {"ok": true}
 
 func _complete() -> Dictionary:
 	var completed_mask := _original_mask

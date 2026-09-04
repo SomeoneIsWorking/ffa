@@ -29,7 +29,7 @@ func _test_moogle_timing_and_held_input() -> void:
 	_check(begun.ok and begun.started and begun.sfx_id == 0x06 and
 			setup.ok and initial_rows == 0 and setup_rows == 0 and opening.ok and
 			sequence.phase == sequence.Phase.SCANNING and
-			sequence.view().visible_rows == 4,
+			sequence.view().visible_rows == 4 and sequence.view().first_visible_row == 0,
 		"Moogle starts SFX $06 and completes the 8x4 outer window's exact five-call open")
 	var scanned: Dictionary = sequence.tick(InputFrame.A)
 	var held: Dictionary = sequence.tick(InputFrame.A)
@@ -38,11 +38,17 @@ func _test_moogle_timing_and_held_input() -> void:
 		"Moogle is the first scanned label and the held attack edge cannot dismiss it")
 	sequence.tick(0)
 	var dismissed: Dictionary = sequence.tick(InputFrame.B)
-	var completed: Dictionary = _tick_count(sequence, 0, 8)
+	_tick_count(sequence, 0, 4)
+	var close_setup: Dictionary = sequence.view()
+	sequence.tick(0)
+	var first_restore: Dictionary = sequence.view()
+	var completed: Dictionary = _tick_count(sequence, 0, 3)
 	_check(dismissed.ok and completed.ok and completed.completed and
 			completed.status_mask == PlayerStatus.MOOGLE and completed.music_id == 0x12 and
+			close_setup.visible_rows == 4 and close_setup.first_visible_row == 0 and
+			first_restore.visible_rows == 3 and first_restore.first_visible_row == 1 and
 			not sequence.is_active(),
-		"a fresh button closes Moogle through three residual scans plus the exact five-call close")
+		"a fresh button closes Moogle through three scans, setup, then top-down row restores")
 
 func _test_poison_scan_latency() -> void:
 	var sequence: RefCounted = StatusInfliction.new()

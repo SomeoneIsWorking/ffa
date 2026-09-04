@@ -76,15 +76,17 @@ flag/reward script effects, pre-game New Game/load selection, and a confirmed tw
 save/load flow. XP rewards now use the supplied ROM's 101-entry threshold table and open a paused,
 confirmed Power/Wisdom/Stamina/Will growth choice that recomputes and fills HP/MP. Reward-class
 enemy deaths apply the decoded XP and gold with FFA's independent random bonuses and preserve the
-following chest roll; converting a successful roll into a room chest remains unported. Crystal item `$32`
+following chest roll; successful rolls use FFA's three-type chest conversion, decoded source scripts,
+clear-delimited message pages, and room-actor replacement. Crystal item `$32`
 fills the native Will gauge to FFA's `$40` maximum without resetting its accumulation subpoint. Nectar,
 Stamina, Wisdom, and Will items apply their decoded `+15` stat for FFA's Will-scaled duration, refuse
 overlap through one shared backup, and restore the original four stats on expiry or level-up. Other item
 effects, full actor/projectile behavior, and the rest of the world are still being migrated.
 
 Successful contact/projectile hits also use FFA's evidenced status roll; the native session tracks
-the five known status lifetimes and Poison/Fuji periodic effects. Status presentation and broader
-story progression and level-up music/window fidelity remain under migration.
+the five known status lifetimes and Poison/Fuji periodic effects. Status and chest-message windows
+use FFA's setup-plus-row open/close timing and restore covered rows from the top. Broader story
+progression and level-up multi-window/music fidelity remain under migration.
 The native session stores two versioned `user://` slots for its adapted
 progression/inventory/player snapshot. They can be loaded from the startup screen and saved or
 loaded from the in-game system page. Matching FFA's save contract, a load rebuilds authored NPCs

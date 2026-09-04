@@ -105,7 +105,10 @@ character tile `$30` begins at decoded index 16. The live HUD renders the source
 block, source-positioned HP/mana/money, and the exact `$f8-$fe` empty/partial/full/cap Will tiles.
 The message and level-up fanfare boundaries also reproduce bank02:`$6720-$6737`: source player Y
 below the lower dialog's tile row keeps it at row 10, while player pixel Y `$50` or later relocates
-dialog types `$06` and `$21` to row zero. Incremental frame redraw timing remains a presentation gap.
+dialog types `$06` and `$21` to row zero.
+Dialog `$06` and status `$20` now share the source call sequence: one setup tick, one top-to-bottom
+draw per outer row, close setup, then top-to-bottom restoration that leaves the lower suffix visible.
+Level-up's additional multi-window redraw sequence remains a presentation gap.
 
 ### S007 — Preserve gameplay flow and interaction beyond room rendering
 
@@ -124,9 +127,10 @@ synthesis as an unimplemented step.
 
 Evidence: `scripts/verify.py` runs clang-format, the structure ratchet, Python instrument selftests,
 a Clang/Ninja build, CTest, the application selftest, and clang-tidy. The most recent complete gate
-passed on 2026-09-04 after the player-relative native-dialog milestone: format; the 407-file structure
+passed on 2026-09-04 after the shared native-window-transition milestone: format; the 409-file structure
 check with the Godot session held at its 757-line ratchet; every Python instrument selftest; the
-Godot editor load and all 79 configured Godot self-tests, including thirteen asset-cache checks,
+Godot editor load and all 80 configured Godot self-tests, including the exact setup/open/close row
+transition discriminator, thirteen asset-cache checks,
 ten real-scene player-status-presentation checks, 121 real-ROM session checks, and twelve
 production-scene startup checks plus seven real-ROM status-infliction checks; the exact 84-byte/scalar new-game, 480-case/36,992-tick NPC-action,
 and eight-case player-shield-contact live oracles with mutations rejected; 52/52 CTest cases;
@@ -169,7 +173,9 @@ clear-delimited dialog-page acknowledgement through the generic source collision
 timers now project to an NPC-billboard indicator and clear visually on expiry without mutating retained source
 status bits. The native controller
 also applies bank00:`$36c2-$36cf`'s five-fixed-tick source text delay before each glyph and exposes the
-acknowledgement prompt only after the page completes. Issue 89 records why live guest state is not used as a bridge.
+acknowledgement prompt only after the page completes. Dialog `$06` now blocks the script through
+bank02's setup-plus-eight-row open and close sequences, with close restoring rows from the top rather
+than dropping the lower edge (issue #136). Issue 89 records why live guest state is not used as a bridge.
 The native HUD projects Will through bank02:`$65fa-$6655`'s 20-tile, four-charge-per-fill-cell bar rather
 than a standalone numeric value.
 
@@ -334,8 +340,9 @@ owns the persistent poison/dark/stone/moogle/Fuji bit field, FFA's successful-hi
 infliction mask, five 480-tick lifetimes, and the periodic Poison/Fuji deltas; status-item masks are
 decoded from the FFA records and applied through that owner. `godot/game/player_status_runtime.gd`
 composes those flags with the authoritative RNG, vitals, and derived-combat owners.
-`godot/game/player_status_infliction.gd` separately owns `giveStatusEffect`'s exact five-call window
-open, one-bit-per-frame Moogle-to-Poison label scan, fresh-button dismissal, and five-call close;
+`godot/game/player_status_infliction.gd` separately owns `giveStatusEffect`'s one-bit-per-frame
+Moogle-to-Poison label scan, fresh-button dismissal, and deferred application while
+`godot/game/ffa_window_transition.gd` owns the shared exact setup-plus-row open/close sequence;
 the app controller pauses the production session, applies the pending status only after close, and
 records source SFX `$06` plus Moogle/ordinary music requests `$12/$1e` without claiming audio
 playback (issue #135). In particular,

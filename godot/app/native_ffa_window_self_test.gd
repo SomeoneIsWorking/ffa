@@ -24,8 +24,14 @@ func _init() -> void:
 	_check(partial.ok and partial.rows.size() == 3 and partial.rows[2][0] == 0x7A and
 			partial.rows[2][7] == 0x7B,
 		"partial opening keeps the final visible row as a middle row until the bottom step")
+	var closing := SourceWindow.source_tile_rows(Rect2i(11, 1, 7, 3), 3, 1)
+	_check(closing.ok and closing.first_visible_row == 1 and closing.rows.size() == 3 and
+			closing.rows[0][0] == 0x7A and closing.rows[2][0] == 0x7C,
+		"partial closing keeps the remaining middle and bottom suffix at its source rows")
 	var invalid := SourceWindow.source_tile_rows(Rect2i(19, 17, 2, 2))
-	_check(not invalid.ok, "window records outside the 20x18 source tilemap are refused")
+	var invalid_range := SourceWindow.source_tile_rows(Rect2i(11, 1, 7, 3), 4, 1)
+	_check(not invalid.ok and not invalid_range.ok,
+		"window records and visible ranges outside the source tilemap are refused")
 	print("native FFA window self-test: %d checks, %d failures" % [_checks, _failures])
 	quit(1 if _failures != 0 else 0)
 

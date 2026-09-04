@@ -26,9 +26,19 @@ func _draw() -> void:
 	var viewport_size := get_viewport_rect().size
 	var window_record := NativeWindow.dialog_record_away_from_player(
 		DIALOG_WINDOW, int(_message.player_source_y))
-	if not NativeWindow.draw(self, _font, viewport_size, window_record):
+	var first_visible_row := int(_message.get("first_visible_row", 0))
+	var visible_rows := int(_message.get("visible_rows", 0))
+	if visible_rows == 0 or not NativeWindow.draw(self, _font, viewport_size, window_record,
+			visible_rows, first_visible_row):
 		return
 	var text := String(_message.get("text", ""))
 	var pixel_scale := viewport_size / Vector2(160.0, 144.0)
-	_font.draw_text(self, NativeWindow.content_origin(viewport_size, window_record), text,
-		pixel_scale, Color.WHITE, 8)
+	var origin := NativeWindow.content_origin(viewport_size, window_record)
+	var visible_end_row := first_visible_row + visible_rows
+	var line_index := 0
+	for line in text.split("\n"):
+		var source_row := 1 + line_index * 2
+		if source_row >= first_visible_row and source_row < visible_end_row:
+			_font.draw_text(self, origin + Vector2(0.0, pixel_scale.y * 16.0 * line_index),
+				line, pixel_scale, Color.WHITE)
+		line_index += 1

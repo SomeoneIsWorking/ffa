@@ -26,10 +26,12 @@ func _draw() -> void:
 	var visible_rows := int(view.visible_rows)
 	if visible_rows == 0:
 		return
-	if not NativeWindow.draw(self, _font, viewport_size, STATUS_WINDOW, visible_rows):
+	var first_visible_row := int(view.first_visible_row)
+	if not NativeWindow.draw(self, _font, viewport_size, STATUS_WINDOW, visible_rows,
+			first_visible_row):
 		return
 	var label := String(view.label)
-	if not label.is_empty():
+	if not label.is_empty() and first_visible_row <= 1:
 		var pixel_scale := viewport_size / Vector2(160.0, 144.0)
 		_font.draw_text(self, NativeWindow.content_origin(viewport_size, STATUS_WINDOW), label,
 			pixel_scale, Color.WHITE)
