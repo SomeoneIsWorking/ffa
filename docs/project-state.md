@@ -339,7 +339,9 @@ non-compacting removal, category-validated equipped gear, and selected item/magi
 ports the decoded Cure-family HP/MP field mapping and Crystal item `$32` dispatch. The adapted C-key
 session path consumes a multi-use Cure item and applies its HP result through `player_vitals.gd`, or
 consumes Crystal and fills `will_charge.gd` to `$40` without resetting its separate subpoint
-(claim C119). `player_stat_buff.gd` owns items `$34-$37`'s one-active four-stat backup, decoded
+(claim C119). Instrument I039 matches that effect 4/4 against the live supplied ROM across three
+charge/subpoint states and an adjacent no-effect control; its scope excludes guest inventory timing
+and native HUD scheduling. `player_stat_buff.gd` owns items `$34-$37`'s one-active four-stat backup, decoded
 nibbles, `$63` cap, `$258 + 10 * Will charge` timer, expiry/level-up restore, and transient load reset
 (claim C120); `player_mana.gd` owns the corresponding bounded MP state. `godot/game/spell_effects.gd` ports Cure spell `$01`'s
 decoded mana cost, random/Wisdom/Will HP formula, and Will consumption, plus Heal spell `$02`'s
@@ -517,7 +519,7 @@ without blocking directional movement. The presentation boundary masks Stone's w
 standing directional pose without constraining movement. Native playback of the recorded status
 music/SFX requests and room-script status calls remain absent. Item effects outside the Cure-family,
 status-clearing, Crystal, timed-stat-buff, and Mute/Sleep paths, pickup, other spell/item effects,
-live-oracle death-reward coverage, original level-up music timing,
+live guest comparisons for the timed-stat-buff and Mute/Sleep families, original level-up music timing,
 authored trigger content and full room-script interpretation, prop interaction/vertical clearance, room streaming, and complete actor
 behavior remain missing, so this scene is the native product start but not yet the complete game.
 

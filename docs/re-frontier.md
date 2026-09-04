@@ -622,12 +622,12 @@ until 2026-08-11 and are falsified.
 - notes: Eligibility reads the actor's live collision flags, not its immutable definition byte. Ineligible deaths consume no reward RNG; eligible deaths consume XP, gold, and chest bytes in source order.
 
 ### godot-crystal-item — Godot FFA Crystal item Will-fill effect
-- status: re-partial
+- status: re-verified
 - deps: disasm-gate, godot-new-game-state
-- evidence: Claim C119: byte-identical bank02 item-list dispatch and bank00 setWillBarMax ground Crystal ID $32, the exact $40 charge write, and the untouched Will subpoint. Focused owner/controller checks and the 77-check production real-ROM session exercise native consumption and fixed-tick input dispatch.
-- where: third_party/FFA-Disassembly/src/bank02_player_menus.asm, third_party/FFA-Disassembly/src/bank00.asm, godot/game/item_effects.gd, godot/game/native_player_effects.gd, godot/game/will_charge.gd
-- gap: No live guest-vs-native Crystal-use differential yet. The native HUD now renders bank02:`$65fa-$6655`'s exact 20-tile empty template and `$f9` full/`$fb-$fd` partial substitutions from the supplied ROM at point-filtered target size. It updates from canonical charge every presentation tick rather than reproducing the guest's individual tile-write schedule.
-- notes: The production fixed tick accumulates the ordinary Will subpoint before dispatching the edge-triggered item use; setWillBarMax itself changes only the charge byte.
+- evidence: Claim C119 and instrument I039: byte-identical bank02 item-list dispatch and bank00 setWillBarMax ground Crystal ID $32, the exact $40 charge write, and the untouched Will subpoint. The live supplied-ROM SameBoy/shipping-Godot comparison is exact for empty, partial, and already-full charge with subpoints 0, 23, and 255, plus an adjacent non-Crystal control that takes no effect. Focused owner/controller checks and the production real-ROM session exercise native consumption and fixed-tick input dispatch. The native HUD renders bank02:`$65fa-$6655`'s exact 20-tile empty template and `$f9` full/`$fb-$fd` partial substitutions from the supplied ROM at point-filtered target size.
+- where: third_party/FFA-Disassembly/src/bank02_player_menus.asm, third_party/FFA-Disassembly/src/bank00.asm, godot/game/{item_effects,native_player_effects,will_charge,crystal_item_oracle_runner}.gd, src/app/crystal_item_oracle_main.cpp, tools/check_crystal_item_oracle.py
+- gap:
+- notes: The production fixed tick accumulates the ordinary Will subpoint before dispatching the edge-triggered item use; setWillBarMax itself changes only the charge byte. I039 intentionally compares the effect boundary rather than claiming parity for caller-owned guest inventory consumption or individual HUD tile-write scheduling.
 
 ### godot-stat-buff-items — Godot FFA timed stat-buff item family
 - status: re-partial

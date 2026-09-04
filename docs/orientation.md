@@ -119,7 +119,9 @@ without reopening the ROM (claim C129). The same presentation boundary applies S
 the source does: native movement continues, but the live walking phase is masked to the directional
 standing pose until the status clears (claim C130).
 `godot/game/will_charge.gd` also owns Crystal item `$32`'s exact `$40` fill operation; the separate
-subpoint continues through ordinary fixed-tick housekeeping and is not reset by the item effect (claim C119).
+subpoint continues through ordinary fixed-tick housekeeping and is not reset by the item effect.
+Instrument I039 compares the live supplied-ROM effect with the production controller at empty,
+partial, and full charge and includes an adjacent no-effect control (claim C119).
 `godot/game/player_stat_buff.gd` owns the single active `$34-$37` item transaction: four-stat backup,
 decoded nibble application, Will-scaled timer, expiry/level-up restoration, and load-time transient reset
 (claim C120). Derived AP/DP refresh stays in `ffa_player_combat_inputs.gd`.
