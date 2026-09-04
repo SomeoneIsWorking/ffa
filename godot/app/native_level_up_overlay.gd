@@ -13,6 +13,7 @@ const FANFARE_MESSAGE_WINDOW := Rect2i(0, 10, 19, 7)
 var _level_up: RefCounted
 var _stats: Dictionary = {}
 var _font: RefCounted = NativeFont.new()
+var _player_source_y := 0
 
 func _init() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -23,9 +24,10 @@ func set_font_data(font_data: Dictionary) -> String:
 static func source_window_rect(viewport_size: Vector2, tile_window: Rect2i) -> Rect2:
 	return NativeWindow.source_rect(viewport_size, tile_window)
 
-func present(level_up: RefCounted, stats: Dictionary) -> void:
+func present(level_up: RefCounted, stats: Dictionary, player_source_y: int) -> void:
 	_level_up = level_up
 	_stats = stats.duplicate(true)
+	_player_source_y = player_source_y
 	visible = _level_up != null and _level_up.active
 	queue_redraw()
 
@@ -37,8 +39,10 @@ func _draw() -> void:
 	var pixel_scale := viewport_size / Vector2(160.0, 144.0)
 	var fanfare: bool = _level_up.phase == _level_up.Phase.FANFARE
 	if fanfare:
-		_draw_window(viewport_size, FANFARE_MESSAGE_WINDOW)
-		_draw_window_text(viewport_size, FANFARE_MESSAGE_WINDOW,
+		var fanfare_window := NativeWindow.dialog_record_away_from_player(
+			FANFARE_MESSAGE_WINDOW, _player_source_y)
+		_draw_window(viewport_size, fanfare_window)
+		_draw_window_text(viewport_size, fanfare_window,
 			"   LEVEL UP!\nHP/MP RECOVERED!", pixel_scale)
 		return
 	var choice_window := source_window_rect(viewport_size, GROWTH_CHOICES_WINDOW)

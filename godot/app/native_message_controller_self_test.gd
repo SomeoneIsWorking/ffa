@@ -15,9 +15,10 @@ var _failures := 0
 func _init() -> void:
 	var overlay := OverlayProbe.new()
 	var controller := Controller.new(overlay)
-	var begin := controller.begin(PackedByteArray([0x10, 0xBF, 0xE2, 0xE8, 0xE1, 0xD7, 0x12, 0x11]))
+	var begin := controller.begin(PackedByteArray([0x10, 0xBF, 0xE2, 0xE8, 0xE1, 0xD7, 0x12, 0x11]), 80)
 	_check(begin.ok and controller.is_active() and overlay.visible and overlay.message.text.is_empty() and
-		not begin.awaiting_input, "message controller opens a source dialog before its first timed glyph")
+		not begin.awaiting_input and overlay.message.player_source_y == 80,
+		"message controller opens a source dialog with its player-relative placement input")
 	for tick in Controller.TEXT_DELAY_TICKS - 1:
 		controller.tick(0)
 	_check(overlay.message.text.is_empty(), "source text delay waits five fixed ticks before the first glyph")
@@ -30,8 +31,12 @@ func _init() -> void:
 	var acknowledged := controller.tick(0x01)
 	_check(acknowledged.ok and acknowledged.acknowledged and not controller.is_active() and not overlay.visible,
 		"source wait-input advances from a held button and dismisses the dialog")
+	var invalid_position := controller.begin(
+		PackedByteArray([0x10, 0xBF, 0xE2, 0xE8, 0xE1, 0xD7, 0x12, 0x11]), 256)
+	_check(not invalid_position.ok and not controller.is_active(),
+		"message controller rejects a player position outside getPlayerY's unsigned range")
 	var cleared := controller.begin(PackedByteArray([
-		0x10, 0xBF, 0xE2, 0xE8, 0xE1, 0xD7, 0x12, 0x1B, 0xBB, 0xC8, 0xD2, 0x12, 0x11]))
+		0x10, 0xBF, 0xE2, 0xE8, 0xE1, 0xD7, 0x12, 0x1B, 0xBB, 0xC8, 0xD2, 0x12, 0x11]), 79)
 	for tick in 5 * Controller.TEXT_DELAY_TICKS:
 		controller.tick(0)
 	_check(cleared.ok and cleared.page_count == 2 and overlay.message.text == "Found",

@@ -10,6 +10,10 @@ func _init() -> void:
 	_check(SourceWindow.outer_tile_rect(dialog) == Rect2i(0, 10, 20, 8) and
 			SourceWindow.source_rect(Vector2(400.0, 360.0), dialog) == Rect2(0.0, 200.0, 400.0, 160.0),
 		"dialog windowData inclusive deltas cover the lower 20x8 source tiles")
+	_check(SourceWindow.dialog_record_away_from_player(dialog, 79) == dialog and
+			SourceWindow.dialog_record_away_from_player(dialog, 80) == Rect2i(0, 0, 19, 7) and
+			SourceWindow.dialog_record_away_from_player(dialog, 0xFF) == Rect2i(0, 0, 19, 7),
+		"drawWindow keeps the lower dialog above player tile 10 and moves it to row zero at the boundary")
 	var frame := SourceWindow.source_tile_rows(Rect2i(11, 1, 7, 3))
 	_check(frame.ok and frame.outer == Rect2i(11, 1, 8, 4) and
 			frame.rows[0] == PackedInt32Array([0x77, 0x78, 0x78, 0x78, 0x78, 0x78, 0x78, 0x79]) and

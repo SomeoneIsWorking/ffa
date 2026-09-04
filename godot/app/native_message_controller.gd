@@ -15,17 +15,20 @@ var _page_index := 0
 var _revealed_character_count := 0
 var _text_speed_timer := TEXT_DELAY_TICKS
 var _waiting := false
+var _player_source_y := -1
 
 func _init(overlay: Object) -> void:
 	_overlay = overlay
 	if _overlay == null or not _overlay.has_method("present"):
 		validation_error = "native message controller requires a dialog overlay"
 
-func begin(bytes: Variant) -> Dictionary:
+func begin(bytes: Variant, player_source_y: int) -> Dictionary:
 	if not validation_error.is_empty():
 		return _failure(validation_error)
 	if _waiting:
 		return _failure("native message controller already has an active dialog")
+	if player_source_y < 0 or player_source_y > 0xFF:
+		return _failure("native message player Y is outside the unsigned source-pixel range")
 	var decoded := MessageDecoder.decode(bytes)
 	if not decoded.ok:
 		return decoded
@@ -37,6 +40,7 @@ func begin(bytes: Variant) -> Dictionary:
 	_page_index = 0
 	_revealed_character_count = 0
 	_text_speed_timer = TEXT_DELAY_TICKS
+	_player_source_y = player_source_y
 	_waiting = true
 	_overlay.present(_visible_message(), true)
 	return view()
@@ -72,6 +76,7 @@ func reset() -> void:
 	_page_index = 0
 	_revealed_character_count = 0
 	_text_speed_timer = TEXT_DELAY_TICKS
+	_player_source_y = -1
 	if _overlay != null:
 		_overlay.present({}, false)
 
@@ -91,6 +96,7 @@ func _visible_message() -> Dictionary:
 	visible_message.page_index = _page_index
 	visible_message.page_count = _page_texts.size()
 	visible_message.awaiting_input = _is_page_complete()
+	visible_message.player_source_y = _player_source_y
 	return visible_message
 
 func _is_page_complete() -> bool:

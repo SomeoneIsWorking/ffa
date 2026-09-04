@@ -335,7 +335,7 @@ func _run_real_session() -> void:
 			"generic source collision starts the selected chest runner after applying script-on-touch")
 		var ticks := 0
 		while chest_session._chest_script_runner.is_active() and ticks < 256:
-			var held := InputFrame.A if chest_session._message_controller.is_active() else 0
+			var held := InputFrame.A if chest_session._modal_presentation.message_is_active() else 0
 			chest_session._fixed_tick(held)
 			ticks += 1
 		_check(ticks < 256 and chest_session._npc_roster.death_chests.size() == 1 and

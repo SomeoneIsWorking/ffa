@@ -34,7 +34,7 @@ const NativeMenuState = preload("res://godot/game/native_menu.gd")
 const PhysicalInput = preload("res://godot/app/physical_input.gd")
 const DarkWorldPresentation = preload("res://godot/app/dark_world_presentation.gd")
 const NativeStatusInflictionController = preload("res://godot/app/native_status_infliction_controller.gd")
-const NativeMessageController = preload("res://godot/app/native_message_controller.gd")
+const NativeModalPresentation = preload("res://godot/app/native_modal_presentation.gd")
 const NativeGameStatusText = preload("res://godot/app/native_game_status_text.gd")
 const ChestScriptRunner = preload("res://godot/game/native_npc_chest_script_runner.gd")
 const RoomObjectCollision = preload("res://godot/game/room_object_collision.gd")
@@ -79,7 +79,7 @@ var _player_vitals: RefCounted
 var _player_mana: RefCounted
 var _player_status: RefCounted
 var _status_infliction: RefCounted
-var _message_controller: RefCounted
+var _modal_presentation: RefCounted
 var _chest_script_runner: RefCounted
 var _active_chest_object_id := -1
 var _progression: RefCounted
@@ -194,10 +194,6 @@ func _ready() -> void:
 	if not _status_infliction.validation_error.is_empty():
 		_fail_session("native status-infliction setup failed: %s" % _status_infliction.validation_error)
 		return
-	_message_controller = NativeMessageController.new(message_overlay)
-	if not _message_controller.validation_error.is_empty():
-		_fail_session("native message setup failed: %s" % _message_controller.validation_error)
-		return
 	_progression = Progression.new(int(new_game_state.progression.level),
 		int(new_game_state.progression.experience), int(new_game_state.progression.money), new_game_state.script_flags)
 	if not _progression.validation_error.is_empty():
@@ -230,6 +226,10 @@ func _ready() -> void:
 		_fail_session("authored native spawn is missing from the world source")
 		return
 	_player = PlayerState.new(authored_spawn)
+	_modal_presentation = NativeModalPresentation.new(world, _player, message_overlay, level_up_overlay, Callable(self, "_fail_session"))
+	if not _modal_presentation.validation_error.is_empty():
+		_fail_session("native modal setup failed: %s" % _modal_presentation.validation_error)
+		return
 	_floor_query = Callable(self, "_floor_for_step")
 	_attack_object_tile_collision = AttackObjectTileCollision.new(bundle.map00_collision,
 		Callable(world, "authored_room_for_position"), _floor_query)
@@ -253,7 +253,7 @@ func _ready() -> void:
 	_driver = FixedStepDriver.new()
 	_sync_target_state()
 	menu_overlay.present(_menu, _inventory, _item_definitions, _spell_definitions, _equipment_definitions)
-	level_up_overlay.present(_level_up, _player_stats)
+	if not _modal_presentation.present_level_up(_level_up, _player_stats): return
 	_update_presentation()
 func _process(delta: float) -> void:
 	if _player == null:
@@ -293,7 +293,7 @@ func _fixed_tick(injected_held_buttons: int = -1) -> void:
 			if not combat_totals.ok:
 				_fail_session("native combat-total refresh failed: %s" % combat_totals.error)
 				return
-		level_up_overlay.present(_level_up, _player_stats)
+		if not _modal_presentation.present_level_up(_level_up, _player_stats): return
 		return
 	var menu_result: Dictionary = _menu.handle_input(held)
 	if bool(menu_result.blocks_gameplay):
@@ -434,8 +434,8 @@ func _try_script_on_touch() -> bool:
 func _tick_chest_script(held_buttons: int) -> Dictionary:
 	if _chest_script_runner == null or not _chest_script_runner.is_active():
 		return {"ok": true, "blocks_gameplay": false}
-	if _message_controller != null and _message_controller.is_active():
-		var message_tick: Dictionary = _message_controller.tick(held_buttons)
+	if _modal_presentation.message_is_active():
+		var message_tick: Dictionary = _modal_presentation.tick_message(held_buttons)
 		if not message_tick.ok:
 			return message_tick
 		if bool(message_tick.get("acknowledged", false)):
@@ -448,7 +448,7 @@ func _tick_chest_script(held_buttons: int) -> Dictionary:
 		return step
 	if step.state == ChestScriptRunner.STATE_WAITING_MESSAGE:
 		var pending: Dictionary = step.pending
-		var began: Dictionary = _message_controller.begin(pending.get("bytes", null))
+		var began: Dictionary = _modal_presentation.begin_message(pending.get("bytes", null))
 		if not began.ok:
 			return began
 	elif step.state == ChestScriptRunner.STATE_WAITING_CONVERSION:

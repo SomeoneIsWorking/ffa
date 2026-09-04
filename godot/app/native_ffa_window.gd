@@ -28,6 +28,14 @@ static func content_origin(viewport_size: Vector2, record: Rect2i) -> Vector2:
 	var tile_size := viewport_size / Vector2(SCREEN_TILES)
 	return Vector2(outer_tile_rect(record).position + Vector2i.ONE) * tile_size
 
+## drawWindowStart moves dialog types `$06` and `$21` from their authored lower-screen Y to
+## source tile row zero when getPlayerY's unsigned pixel coordinate is on or below that Y.
+static func dialog_record_away_from_player(record: Rect2i, player_source_y: int) -> Rect2i:
+	var placed := record
+	if (player_source_y >> 3) >= record.position.y:
+		placed.position = Vector2i(record.position.x, 0)
+	return placed
+
 static func source_tile_rows(record: Rect2i, visible_rows: int = -1) -> Dictionary:
 	var outer := outer_tile_rect(record)
 	if record.position.x < 0 or record.position.y < 0 or record.size.x < 2 or record.size.y < 2 or \

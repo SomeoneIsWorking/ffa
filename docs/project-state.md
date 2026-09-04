@@ -103,7 +103,9 @@ overlays now draw bank02 `drawWindow`'s exact `$77-$7f` frame tiles at the inclu
 dimensions. They share the corrected bank-$08 font mapping in which the first 16 tiles are icons and
 character tile `$30` begins at decoded index 16. The live HUD renders the source 16x3 status-bar tile
 block, source-positioned HP/mana/money, and the exact `$f8-$fe` empty/partial/full/cap Will tiles.
-Incremental frame redraw timing and player-overlap dialog relocation remain presentation gaps.
+The message and level-up fanfare boundaries also reproduce bank02:`$6720-$6737`: source player Y
+below the lower dialog's tile row keeps it at row 10, while player pixel Y `$50` or later relocates
+dialog types `$06` and `$21` to row zero. Incremental frame redraw timing remains a presentation gap.
 
 ### S007 — Preserve gameplay flow and interaction beyond room rendering
 
@@ -122,10 +124,10 @@ synthesis as an unimplemented step.
 
 Evidence: `scripts/verify.py` runs clang-format, the structure ratchet, Python instrument selftests,
 a Clang/Ninja build, CTest, the application selftest, and clang-tidy. The most recent complete gate
-passed on 2026-08-31 after the live status HUD milestone: format; the 402-file structure
+passed on 2026-09-04 after the player-relative native-dialog milestone: format; the 407-file structure
 check with the Godot session held at its 757-line ratchet; every Python instrument selftest; the
-Godot editor load and all 54 configured Godot self-tests, including thirteen asset-cache checks,
-ten real-scene player-status-presentation checks, 119 real-ROM session checks, and twelve
+Godot editor load and all 79 configured Godot self-tests, including thirteen asset-cache checks,
+ten real-scene player-status-presentation checks, 121 real-ROM session checks, and twelve
 production-scene startup checks plus seven real-ROM status-infliction checks; the exact 84-byte/scalar new-game, 480-case/36,992-tick NPC-action,
 and eight-case player-shield-contact live oracles with mutations rejected; 52/52 CTest cases;
 16/16 application selftests; and all 57 configured first-party translation units under aggregate

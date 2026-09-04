@@ -24,9 +24,11 @@ func _draw() -> void:
 	if not _waiting:
 		return
 	var viewport_size := get_viewport_rect().size
-	if not NativeWindow.draw(self, _font, viewport_size, DIALOG_WINDOW):
+	var window_record := NativeWindow.dialog_record_away_from_player(
+		DIALOG_WINDOW, int(_message.player_source_y))
+	if not NativeWindow.draw(self, _font, viewport_size, window_record):
 		return
 	var text := String(_message.get("text", ""))
 	var pixel_scale := viewport_size / Vector2(160.0, 144.0)
-	_font.draw_text(self, NativeWindow.content_origin(viewport_size, DIALOG_WINDOW), text,
+	_font.draw_text(self, NativeWindow.content_origin(viewport_size, window_record), text,
 		pixel_scale, Color.WHITE, 8)
