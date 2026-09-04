@@ -60,7 +60,8 @@ func _draw() -> void:
 			int(window_view.first_visible_row))
 		if _level_up.phase != _level_up.Phase.FANFARE_OPENING:
 			_draw_fanfare_text(viewport_size, fanfare_window, pixel_scale,
-				int(window_view.first_visible_row), visible_rows)
+				int(window_view.first_visible_row), visible_rows,
+				int(window_view.visible_content_item_count))
 		return
 	draw_rect(Rect2(Vector2.ZERO, viewport_size), Color(0.025, 0.04, 0.08, 0.97), true)
 	var sequence: Dictionary = _level_up.fullscreen_window_view()
@@ -70,10 +71,12 @@ func _draw() -> void:
 func _draw_sequence_layer(viewport_size: Vector2, pixel_scale: Vector2,
 		layer: Dictionary) -> void:
 	var dialog := int(layer.dialog)
+	var visible_content_items := int(layer.get("visible_content_item_count", 0))
 	if dialog == 0x1A:
-		_draw_window_text(viewport_size, STATUS_AP_DP_WINDOW, "AP %d\nDP %d" % [
-			int(_combat_totals.get("attack_power", 0)),
-			int(_combat_totals.get("total_dp", 0))], pixel_scale)
+		_draw_content_lines(viewport_size, STATUS_AP_DP_WINDOW, PackedStringArray([
+			"AP %d" % int(_combat_totals.get("attack_power", 0)),
+			"DP %d" % int(_combat_totals.get("total_dp", 0))]), visible_content_items,
+			pixel_scale, 0, 0)
 		return
 	if not WINDOW_RECORDS.has(dialog):
 		return
@@ -81,35 +84,41 @@ func _draw_sequence_layer(viewport_size: Vector2, pixel_scale: Vector2,
 	var visible_rows := int(layer.visible_row_count)
 	var first_visible_row := int(layer.first_visible_row)
 	_draw_window_rows(viewport_size, record, visible_rows, first_visible_row)
-	if visible_rows != int(layer.outer_rows) or first_visible_row != 0:
-		return
+	var outer_rows := int(layer.outer_rows)
 	match dialog:
 		0x12:
-			_draw_status_stats(viewport_size, pixel_scale)
+			_draw_status_stats(viewport_size, pixel_scale, visible_content_items,
+				first_visible_row, visible_rows)
 		0x13:
 			var progression: Dictionary = _level_up.progression_view()
-			_draw_window_text(viewport_size, record, "GP %d" % int(progression.money), pixel_scale)
+			_draw_content_lines(viewport_size, record,
+				PackedStringArray(["GP %d" % int(progression.money)]), visible_content_items,
+				pixel_scale, first_visible_row, visible_rows)
 		0x14:
-			_draw_status_vitals(viewport_size, pixel_scale)
+			_draw_status_vitals(viewport_size, pixel_scale, visible_content_items,
+				first_visible_row, visible_rows)
 		0x15:
-			var progression: Dictionary = _level_up.progression_view()
-			_draw_window_text(viewport_size, record, "LEVEL %d\nEXP %d/%d" % [
-				int(progression.level), int(progression.experience),
-				int(progression.next_experience)], pixel_scale)
+			if visible_content_items > 0 and first_visible_row == 0 and visible_rows == outer_rows:
+				var progression: Dictionary = _level_up.progression_view()
+				_draw_window_text(viewport_size, record, "LEVEL %d\nEXP %d/%d" % [
+					int(progression.level), int(progression.experience),
+					int(progression.next_experience)], pixel_scale)
 		0x17:
-			_draw_window_text(viewport_size, record,
-				" LEVEL UP! SELECT\n YOUR GROWTH TYPE.", pixel_scale)
+			_draw_content_lines(viewport_size, record,
+				PackedStringArray([" LEVEL UP! SELECT", " YOUR GROWTH TYPE."]),
+				visible_content_items, pixel_scale, first_visible_row, visible_rows)
 		0x18:
-			_draw_growth_choices(viewport_size, pixel_scale)
+			_draw_growth_choices(viewport_size, pixel_scale, visible_content_items)
 		0x19:
-			_draw_window_text(viewport_size, record, "APPLY %s?\n%s   %s" % [
-				_level_up.CHOICE_NAMES[_level_up.cursor],
+			_draw_content_lines(viewport_size, record, PackedStringArray([
 				"> YES" if _level_up.confirm_yes else "  YES",
-				"  NO" if _level_up.confirm_yes else "> NO"], pixel_scale)
+				"  NO" if _level_up.confirm_yes else "> NO"]), visible_content_items,
+				pixel_scale, first_visible_row, visible_rows)
 
-func _draw_growth_choices(viewport_size: Vector2, pixel_scale: Vector2) -> void:
+func _draw_growth_choices(viewport_size: Vector2, pixel_scale: Vector2,
+		visible_content_items: int) -> void:
 	var choice_window := source_window_rect(viewport_size, GROWTH_CHOICES_WINDOW)
-	for index in _level_up.CHOICE_NAMES.size():
+	for index in mini(visible_content_items, _level_up.CHOICE_NAMES.size()):
 		var column: int = index % 2
 		var row: int = index / 2
 		var option_origin := choice_window.position + Vector2(
@@ -122,18 +131,23 @@ func _draw_growth_choices(viewport_size: Vector2, pixel_scale: Vector2) -> void:
 		_font.draw_text(self, option_origin, ("> " if selected else "  ") + _level_up.CHOICE_NAMES[index],
 			pixel_scale, Color(0.94, 0.96, 0.82))
 
-func _draw_status_stats(viewport_size: Vector2, pixel_scale: Vector2) -> void:
+func _draw_status_stats(viewport_size: Vector2, pixel_scale: Vector2,
+		visible_content_items: int, first_visible_row: int, visible_rows: int) -> void:
 	var values: Dictionary = _status_values()
-	_draw_window_text(viewport_size, STATUS_STATS_WINDOW,
-		"STMN %d\nPOWR %d\nWISD %d\nWILL %d" % [
-			int(values.stamina), int(values.power), int(values.wisdom), int(values.will)], pixel_scale)
+	_draw_content_lines(viewport_size, STATUS_STATS_WINDOW, PackedStringArray([
+		"STMN %d" % int(values.stamina), "POWR %d" % int(values.power),
+		"WISD %d" % int(values.wisdom), "WILL %d" % int(values.will)]),
+		visible_content_items, pixel_scale, first_visible_row, visible_rows)
 
-func _draw_status_vitals(viewport_size: Vector2, pixel_scale: Vector2) -> void:
+func _draw_status_vitals(viewport_size: Vector2, pixel_scale: Vector2,
+		visible_content_items: int, first_visible_row: int, visible_rows: int) -> void:
 	var values: Dictionary = _status_values()
 	var max_hp: int = mini(floori(float(int(values.stamina) * int(values.stamina)) / 10.0) + 19, 999)
 	var max_mana: int = mini(floori(float(int(values.wisdom) * 94) / 100.0) + 5, 99)
-	_draw_window_text(viewport_size, STATUS_HP_MP_WINDOW, "HP %d/%d\nMP %d/%d" % [
-		max_hp, max_hp, max_mana, max_mana], pixel_scale)
+	_draw_content_lines(viewport_size, STATUS_HP_MP_WINDOW, PackedStringArray([
+		"HP %d" % max_hp, "  /%d" % max_hp, "", "MP %d" % max_mana,
+		"  /%d" % max_mana]), visible_content_items, pixel_scale,
+		first_visible_row, visible_rows)
 
 func _status_values() -> Dictionary:
 	if _level_up.phase >= _level_up.Phase.SELECT_GROWTH and \
@@ -151,10 +165,21 @@ func _draw_window_rows(viewport_size: Vector2, record: Rect2i, visible_rows: int
 	NativeWindow.draw(self, _font, viewport_size, record, visible_rows, first_visible_row)
 
 func _draw_fanfare_text(viewport_size: Vector2, record: Rect2i, pixel_scale: Vector2,
-		first_visible_row: int, visible_rows: int) -> void:
+		first_visible_row: int, visible_rows: int, visible_content_items: int) -> void:
 	var lines := PackedStringArray(["   LEVEL UP!", "HP/MP RECOVERED!"])
+	_draw_content_lines(viewport_size, record, lines, mini(visible_content_items, lines.size()),
+		pixel_scale, first_visible_row, visible_rows)
+
+func _draw_content_lines(viewport_size: Vector2, record: Rect2i, lines: PackedStringArray,
+		visible_content_items: int, pixel_scale: Vector2, first_visible_row: int,
+		visible_rows: int) -> void:
+	var available_lines := mini(visible_content_items, lines.size())
+	if available_lines <= 0:
+		return
+	var outer_rows := NativeWindow.outer_tile_rect(record).size.y
 	var visible_lines: Dictionary = NativeWindow.visible_text_line_indices(
-		lines.size(), NativeWindow.outer_tile_rect(record).size.y, first_visible_row, visible_rows)
+		available_lines, outer_rows, first_visible_row,
+		outer_rows if visible_rows == 0 else visible_rows)
 	if not visible_lines.ok:
 		return
 	var origin := NativeWindow.content_origin(viewport_size, record)

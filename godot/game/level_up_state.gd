@@ -4,6 +4,7 @@ extends RefCounted
 const InputFrame = preload("res://godot/game/input_frame.gd")
 const InputTracker = preload("res://godot/game/input_tracker.gd")
 const LevelUpWindowSequence = preload("res://godot/game/level_up_window_sequence.gd")
+const WindowContentTransition = preload("res://godot/game/ffa_window_content_transition.gd")
 const WindowTransition = preload("res://godot/game/ffa_window_transition.gd")
 
 ## FFA's modal level-up transition from threshold detection through confirmed growth.
@@ -22,12 +23,15 @@ const MAX_MANA: int = 99
 const FANFARE_DELAY_TICKS: int = 0x96
 # Dialog `$21` has inclusive height delta seven: setup plus eight row draws/restores.
 const FANFARE_OUTER_ROWS: int = 8
+const FANFARE_CONTENT_ITEMS: int = 3
 const FANFARE_OPEN_TICKS: int = FANFARE_OUTER_ROWS + 1
-const FANFARE_SEQUENCE_TICKS: int = FANFARE_OPEN_TICKS + FANFARE_DELAY_TICKS + FANFARE_OUTER_ROWS
+const FANFARE_SEQUENCE_TICKS: int = FANFARE_OPEN_TICKS + FANFARE_CONTENT_ITEMS + \
+	FANFARE_DELAY_TICKS + FANFARE_OUTER_ROWS
 
 enum Phase {
 	IDLE,
 	FANFARE_OPENING,
+	FANFARE_CONTENT,
 	FANFARE,
 	FANFARE_CLOSING,
 	PRE_LEVEL_STATUS_OPENING,
@@ -55,6 +59,7 @@ var _thresholds: Array[int] = []
 var _choices: Array[Array] = []
 var _input_tracker: RefCounted = InputTracker.new()
 var _fanfare_window: RefCounted = WindowTransition.new(FANFARE_OUTER_ROWS)
+var _fanfare_content: RefCounted = WindowContentTransition.new(FANFARE_CONTENT_ITEMS)
 var _window_sequence: RefCounted = LevelUpWindowSequence.new()
 var _committed_stats: Dictionary = {}
 
@@ -93,6 +98,7 @@ func handle_input(held_buttons: int, main_game_state: int, stats: Dictionary,
 		cursor = 0
 		confirm_yes = true
 		_fanfare_window.reset()
+		_fanfare_content.reset()
 		var opening: Dictionary = _fanfare_window.begin_open()
 		if not opening.ok:
 			return _failure(String(opening.error))
@@ -107,9 +113,20 @@ func handle_input(held_buttons: int, main_game_state: int, stats: Dictionary,
 		if not opening_tick.ok:
 			return _failure(String(opening_tick.error))
 		if bool(opening_tick.opened):
+			var content_begin: Dictionary = _fanfare_content.begin()
+			if not content_begin.ok:
+				return _failure(String(content_begin.error))
+			phase = Phase.FANFARE_CONTENT
+		return _blocked(bool(opening_tick.changed))
+
+	if phase == Phase.FANFARE_CONTENT:
+		var content_tick: Dictionary = _fanfare_content.tick()
+		if not content_tick.ok:
+			return _failure(String(content_tick.error))
+		if bool(content_tick.completed):
 			phase = Phase.FANFARE
 			fanfare_remaining_ticks = FANFARE_DELAY_TICKS
-		return _blocked(bool(opening_tick.changed))
+		return _blocked(bool(content_tick.changed))
 
 	if phase == Phase.FANFARE:
 		fanfare_remaining_ticks -= 1
@@ -229,11 +246,14 @@ func current_level() -> int:
 	return int(_progression.level)
 
 func is_fanfare_presenting() -> bool:
-	return phase == Phase.FANFARE_OPENING or phase == Phase.FANFARE or \
+	return phase == Phase.FANFARE_OPENING or phase == Phase.FANFARE_CONTENT or phase == Phase.FANFARE or \
 		phase == Phase.FANFARE_CLOSING
 
 func fanfare_window_view() -> Dictionary:
-	return _fanfare_window.view()
+	var window_view: Dictionary = _fanfare_window.view()
+	window_view.visible_content_item_count = int(_fanfare_content.visible_item_count)
+	window_view.content_item_count = FANFARE_CONTENT_ITEMS
+	return window_view
 
 func fullscreen_window_view() -> Dictionary:
 	return _window_sequence.view()
@@ -245,6 +265,7 @@ func reset() -> void:
 	confirm_yes = true
 	fanfare_remaining_ticks = 0
 	_fanfare_window.reset()
+	_fanfare_content.reset()
 	_window_sequence.reset()
 	_committed_stats = {}
 	_input_tracker.reset()

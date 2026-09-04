@@ -88,8 +88,8 @@ the five known status lifetimes and Poison/Fuji periodic effects. Status, chest-
 windows use FFA's setup-plus-row open/close timing and restore covered rows from the top. Level-up
 opens the live-world recovery message for the source `$96` ticks, then presents the ordered
 fullscreen status, explanation, growth-choice, confirmation, and post-growth status-dismissal
-route. Its source content-print cadence and music transition remain under migration alongside
-broader story progression.
+route, printing each configured menu content item on its own fixed tick. Its music transition and
+live guest lifecycle differential remain under migration alongside broader story progression.
 The native session stores two versioned `user://` slots for its adapted
 progression/inventory/player snapshot. They can be loaded from the startup screen and saved or
 loaded from the in-game system page. Matching FFA's save contract, a load rebuilds authored NPCs

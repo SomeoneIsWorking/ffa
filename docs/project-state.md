@@ -109,12 +109,13 @@ dialog types `$06` and `$21` to row zero.
 Dialog `$06`, status `$20`, and level-up recovery dialog `$21` now share the source call sequence:
 one setup tick, one top-to-bottom draw per outer row, close setup, then top-to-bottom restoration that
 leaves the lower suffix visible. Dialog `$21` completes all eight row draws before its `$96`-tick
-fanfare hold, restores all eight rows, and remains over the live world instead of fabricating a
-fullscreen backdrop. The subsequent fullscreen route opens `$12/$13/$14/$1a/$15` in source-table
-order, increments level only after the `$15` input, gates `$17` separately before `$18`,
-opens/restores `$19` for confirmation, and redraws the five status panes before final dismissal.
-The source content-print cadence between those frame transitions and the level-up music
-switch/restore remain gaps; there is no live lifecycle differential yet.
+fanfare hold only after three content ticks, restores all eight rows, and remains over the live
+world instead of fabricating a fullscreen backdrop. The subsequent fullscreen route opens
+`$12/$13/$14/$1a/$15` in source-table order and prints their configured 4/1/5/2/1 content items one
+per fixed tick. It increments level only after the `$15` input, gates `$17`'s two content ticks
+separately before `$18`'s four, opens/restores `$19` after its two Yes/No entries, and redraws the
+five status panes before final dismissal. The level-up music switch/restore remains a gap; there is
+no live lifecycle differential yet.
 
 ### S007 — Preserve gameplay flow and interaction beyond room rendering
 
@@ -133,11 +134,11 @@ synthesis as an unimplemented step.
 
 Evidence: `scripts/verify.py` runs clang-format, the structure ratchet, Python instrument selftests,
 a Clang/Ninja build, CTest, the application selftest, and clang-tidy. The most recent complete gate
-passed on 2026-09-04 after the fullscreen level-up window-sequence milestone: format; the 412-file
+passed on 2026-09-04 after the level-up content-cadence milestone: format; the 413-file
 structure check with the Godot session held at its 757-line ratchet; every Python instrument
 selftest; the Godot editor load and all 82 configured Godot self-tests, including the shared exact
-setup/open/close row discriminator, every one of dialog `$21`'s 16 row boundaries, all 136
-fullscreen level-up sequence checks, three dedicated real-ROM production level-up checks, thirteen asset-cache checks,
+setup/open/close row discriminator, dialog `$21`'s frame and three content boundaries, all 187
+fullscreen level-up sequence checks, all 42 level-up state checks, three dedicated real-ROM production level-up checks, thirteen asset-cache checks,
 ten real-scene player-status-presentation checks, 118 general real-ROM session checks, and twelve
 production-scene startup checks plus seven real-ROM status-infliction checks; the exact 84-byte/scalar new-game, 480-case/36,992-tick NPC-action,
 and eight-case player-shield-contact live oracles with mutations rejected; 52/52 CTest cases;
@@ -174,7 +175,7 @@ DX patch absent started at a hand-authored lower-east support in map `$00` room 
 its elevated neighborhood, and projected the player's source coordinate onto the authored support.
 
 Gap: the native Godot scene is now the default shipping loop, but the C++/SameBoy guest remains the
-development oracle. Native item and spell effects outside the ported Cure/Heal/status/Crystal/stat-buff/Mute/Sleep and offensive Fire/Ice/Lit/Nuke/spell-book attack paths, projectile families outside the source-backed enemy `$60` melee, `$62` cardinal, and `$72` free-direction types, level-up border/timing art and music fidelity, room events, and FFA's evidenced occasional zero/catch-up logic
+development oracle. Native item and spell effects outside the ported Cure/Heal/status/Crystal/stat-buff/Mute/Sleep and offensive Fire/Ice/Lit/Nuke/spell-book attack paths, projectile families outside the source-backed enemy `$60` melee, `$62` cardinal, and `$72` free-direction types, level-up music and live-differential fidelity, room events, and FFA's evidenced occasional zero/catch-up logic
 ticks remain missing. The decoded death-chest family now reaches production dynamic chest conversion and
 clear-delimited dialog-page acknowledgement through the generic source collision path. Active NPC Mute/Sleep
 timers now project to an NPC-billboard indicator and clear visually on expiry without mutating retained source
@@ -509,7 +510,7 @@ without blocking directional movement. The presentation boundary masks Stone's w
 standing directional pose without constraining movement. Native playback of the recorded status
 music/SFX requests and room-script status calls remain absent. Item effects outside the Cure-family,
 status-clearing, Crystal, timed-stat-buff, and Mute/Sleep paths, pickup, other spell/item effects,
-live-oracle death-reward and level-up differential coverage, original level-up redraw/music timing,
+live-oracle death-reward and level-up differential coverage, original level-up music timing,
 authored trigger content and full room-script interpretation, prop interaction/vertical clearance, room streaming, and complete actor
 behavior remain missing, so this scene is the native product start but not yet the complete game.
 

@@ -126,8 +126,9 @@ and each actor applies the gate after behavior selection (claim C121).
 `godot/game/progression_state.gd` owns level/experience/money/script-flag state, while
 `godot/game/level_up_state.gd` owns the normal-state threshold gate, post-status/pre-choice level
 increment, confirmed growth preview/commit, stat caps, and full HP/MP recomputation;
-`godot/game/level_up_window_sequence.gd` owns bank02's ordered fullscreen status, explanation,
-selection, confirmation restore, and post-commit redraw frames. The separate
+`godot/game/ffa_window_content_transition.gd` owns the one-content-item-per-tick dispatcher, and
+`godot/game/level_up_window_sequence.gd` composes it with bank02's ordered fullscreen status,
+explanation, selection, confirmation restore, and post-commit redraw frames. The separate
 `godot/app/native_level_up_overlay.gd` only draws that modal state.
 `godot/game/npc_death_rewards.gd` owns `processNpcDeath`'s reward-class gate, independent XP/gold
 bonus rolls, saturated progression writes, and following chest roll. The roster dispatches that

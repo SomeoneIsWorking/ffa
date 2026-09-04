@@ -29,12 +29,20 @@ The recovered bank02:`$48a9-$504e,$531c-$5398` continuation is now owned by
 borderless), waits at `$15`, and increments the level only after that input. Dialog `$17` then has
 its own any-button gate before `$18`; `$19` opens for confirmation, restores six rows on No, and a
 Yes commit redraws the five status panes before final dismissal. The overlay consumes the ordered
-layer view, including AP/DP from the session's current combat projection. A 136-check sequence
+layer view, including AP/DP from the session's current combat projection. A sequence
 discriminator covers every setup/draw/restore boundary, the level-up owner covers both No and Yes
 paths, and a separate real-ROM production-scene regression proves the whole XP-16 Power transaction
 without growing the general session test.
 
-Remaining before resolution: recover/verify any source content-print cadence hidden between frame
-transitions, reproduce the level-up music switch/restore, and add a live guest-vs-native lifecycle
-differential. Static source control flow grounds the order above, but it is not being mislabeled as
-live differential evidence.
+The byte-identical `windowInitContents`/`windowPrintMenuText` dispatcher at
+bank02:`$5880-$5b8b,$7693-$7734` establishes that each configured logical content item is drawn on
+its own later menu tick. `FfaWindowContentTransition` now owns that shared rule. Dialog `$21` prints
+three items before starting its `$96` hold; the fullscreen records print 4/1/5/2/1 items for
+`$12/$13/$14/$1a/$15`, 2/4 for `$17/$18`, and two actual Yes/No entries for `$19`. The overlay
+reveals only the items written so far and no longer fabricates an `APPLY <choice>?` prompt absent
+from `$19`'s pointer table. The 187-check sequence discriminator now covers every content boundary
+too, and the 42-check level-up state test covers `$21`'s three-item pre-hold cadence.
+
+Remaining before resolution: reproduce the level-up music switch/restore and add a live
+guest-vs-native lifecycle differential. Static source control flow grounds the order and cadence,
+but it is not being mislabeled as live differential evidence.

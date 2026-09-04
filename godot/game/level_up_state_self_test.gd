@@ -43,8 +43,17 @@ func _init() -> void:
 		var row_tick: Dictionary = state.handle_input(InputFrame.A, 0, stats, vitals, mana)
 		_check(row_tick.changed and state.fanfare_window_view().visible_row_count == expected_rows,
 			"source dialog $21 opens row %d of %d" % [expected_rows, LevelUp.FANFARE_OUTER_ROWS])
+	_check(state.phase == LevelUp.Phase.FANFARE_CONTENT and
+		state.fanfare_window_view().visible_content_item_count == 0,
+		"dialog $21 initializes content only after all eight frame rows are visible")
+	for expected_items in range(1, LevelUp.FANFARE_CONTENT_ITEMS + 1):
+		var content_tick: Dictionary = state.handle_input(InputFrame.A, 0, stats, vitals, mana)
+		_check(content_tick.changed and
+			state.fanfare_window_view().visible_content_item_count == expected_items,
+			"source dialog $21 prints content item %d of %d" % [
+				expected_items, LevelUp.FANFARE_CONTENT_ITEMS])
 	_check(state.phase == LevelUp.Phase.FANFARE and state.fanfare_remaining_ticks == 0x96,
-		"the source fanfare hold starts only after all eight rows are visible")
+		"the source fanfare hold starts only after all three content items are printed")
 	for _tick in LevelUp.FANFARE_DELAY_TICKS - 1:
 		state.handle_input(InputFrame.A, 0, stats, vitals, mana)
 	_check(state.phase == LevelUp.Phase.FANFARE and state.fanfare_remaining_ticks == 1,
