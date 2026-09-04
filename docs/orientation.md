@@ -120,11 +120,13 @@ the source does: native movement continues, but the live walking phase is masked
 standing pose until the status clears (claim C130).
 `godot/game/will_charge.gd` also owns Crystal item `$32`'s exact `$40` fill operation; the separate
 subpoint continues through ordinary fixed-tick housekeeping and is not reset by the item effect.
-Instrument I039 compares the live supplied-ROM effect with the production controller at empty,
-partial, and full charge and includes an adjacent no-effect control (claim C119).
+The generalized consumable oracle retains I039's live supplied-ROM Crystal matrix at empty,
+partial, and full charge plus an adjacent no-effect control (claim C119).
 `godot/game/player_stat_buff.gd` owns the single active `$34-$37` item transaction: four-stat backup,
-decoded nibble application, Will-scaled timer, expiry/level-up restoration, and load-time transient reset
-(claim C120). Derived AP/DP refresh stays in `ffa_player_combat_inputs.gd`.
+decoded nibble application, Will-scaled timer, save-time base-stat projection, expiry/level-up restoration,
+and load-time transient reset (claim C120). Instrument I040 compares all four live guest/native effects,
+including one-active refusal, the 123-byte save boundary, and restore. Derived AP/DP refresh stays in
+`ffa_player_combat_inputs.gd`.
 `godot/game/npc_status_effects.gd` owns Mute/Sleep's independent global timers, immunity-filtered
 runtime-bit writes, and exact selected-action gates; the roster supplies the bounded target collection
 and each actor applies the gate after behavior selection (claim C121).

@@ -7,14 +7,18 @@ const SaveStore = preload("res://godot/game/native_save_store.gd")
 ## controller owns slot I/O, transactional rollback, and stable result messages.
 
 var _snapshot_provider: Callable
+var _rollback_snapshot_provider: Callable
 var _restore_consumer: Callable
 var _rollback_consumer: Callable
 var _path_format: String
 
 func _init(snapshot_provider: Callable, restore_consumer: Callable,
 		path_format: String = SaveStore.DEFAULT_PATH_FORMAT,
-		rollback_consumer: Callable = Callable()) -> void:
+		rollback_consumer: Callable = Callable(),
+		rollback_snapshot_provider: Callable = Callable()) -> void:
 	_snapshot_provider = snapshot_provider
+	_rollback_snapshot_provider = rollback_snapshot_provider if rollback_snapshot_provider.is_valid() \
+		else snapshot_provider
 	_restore_consumer = restore_consumer
 	_rollback_consumer = rollback_consumer if rollback_consumer.is_valid() else restore_consumer
 	_path_format = path_format
@@ -43,7 +47,7 @@ func _save(slot: int) -> Dictionary:
 		"path": saved.path, "bytes": saved.bytes, "message": "Saved slot %d" % slot}
 
 func _load(slot: int) -> Dictionary:
-	var rollback_snapshot: Dictionary = _snapshot_provider.call()
+	var rollback_snapshot: Dictionary = _rollback_snapshot_provider.call()
 	if not bool(rollback_snapshot.get("ok", false)):
 		return _failure(String(rollback_snapshot.get("error", "rollback snapshot failed")), "load", slot)
 	var loaded: Dictionary = SaveStore.load_slot(slot, _path_format)

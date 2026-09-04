@@ -28,7 +28,7 @@ const LevelUpState = preload("res://godot/game/level_up_state.gd")
 const ScriptEvents = preload("res://godot/game/native_script_events.gd")
 const AuthoredEventRunner = preload("res://godot/game/native_authored_event_runner.gd")
 const SaveStore = preload("res://godot/game/native_save_store.gd")
-const SaveController = preload("res://godot/game/native_save_controller.gd")
+const SessionSaveAdapter = preload("res://godot/game/native_session_save_adapter.gd")
 const SessionSnapshot = preload("res://godot/game/native_session_snapshot.gd")
 const NativeMenuState = preload("res://godot/game/native_menu.gd")
 const PhysicalInput = preload("res://godot/app/physical_input.gd")
@@ -160,9 +160,7 @@ func _ready() -> void:
 		return
 	_inventory = inventory_result.inventory
 	_menu = NativeMenuState.new(_inventory, Callable(self, "_refresh_player_combat_totals"))
-	_save_controller = SaveController.new(Callable(self, "native_snapshot"),
-		Callable(self, "_restore_native_snapshot"), SaveStore.DEFAULT_PATH_FORMAT,
-		Callable(self, "_restore_native_rollback_snapshot"))
+	_save_controller = SessionSaveAdapter.create(self, SaveStore.DEFAULT_PATH_FORMAT)
 	var loadout_result: Dictionary = _inventory.install_equipped_loadout(new_game_state.equipment)
 	if not loadout_result.ok:
 		_fail_session("FFA new-game equipment failed: %s" % loadout_result.error)
@@ -687,15 +685,17 @@ func _floor_for_step(from: Vector3, destination: Vector3):
 
 func native_snapshot() -> Dictionary:
 	return SessionSnapshot.capture(SaveStore.VERSION, _player, _progression, _inventory, _player_vitals,
+		_player_mana, _player_status, _player_stats, _player_effects.stat_buff)
+
+func _native_rollback_snapshot() -> Dictionary:
+	return SessionSnapshot.capture(SaveStore.VERSION, _player, _progression, _inventory, _player_vitals,
 		_player_mana, _player_status, _player_stats)
 func startup_status() -> Dictionary:
 	return {"ok": _rom_error.is_empty() and _player != null,
 		"error": _rom_error if not _rom_error.is_empty() else "native session is not initialized"}
 
 func execute_native_save_command(command: Dictionary, path_format: String = "") -> Dictionary:
-	var controller: RefCounted = _save_controller if path_format.is_empty() else SaveController.new(
-		Callable(self, "native_snapshot"), Callable(self, "_restore_native_snapshot"), path_format,
-		Callable(self, "_restore_native_rollback_snapshot"))
+	var controller: RefCounted = _save_controller if path_format.is_empty() else SessionSaveAdapter.create(self, path_format)
 	if controller == null:
 		return {"ok": false, "error": "native save controller is not initialized"}
 	return controller.execute(command)

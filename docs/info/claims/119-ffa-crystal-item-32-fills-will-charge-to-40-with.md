@@ -4,7 +4,7 @@ kind: claim
 status: holds
 created: 2026-08-30
 tags: ffa,godot,item,will
-depends: third_party/FFA-Disassembly/src/bank02_player_menus.asm#doSpellOrItemEffect_notBuff, third_party/FFA-Disassembly/src/bank00.asm#setWillBarMax, godot/game/will_charge.gd#fill, godot/game/item_effects.gd#resolve_consumable, godot/game/native_player_effects.gd#use_equipped_item, src/app/crystal_item_oracle_main.cpp#observe_case, godot/game/crystal_item_oracle_runner.gd#_run_case, tools/check_crystal_item_oracle.py#compare
+depends: third_party/FFA-Disassembly/src/bank02_player_menus.asm#doSpellOrItemEffect_notBuff, third_party/FFA-Disassembly/src/bank00.asm#setWillBarMax, godot/game/will_charge.gd#fill, godot/game/item_effects.gd#resolve_consumable, godot/game/native_player_effects.gd#use_equipped_item, src/app/consumable_item_oracle_main.cpp#observe_case, godot/game/consumable_item_oracle_runner.gd#_run_case, tools/check_consumable_item_oracle.py#compare
 reconfirmed: 2026-09-04
 verified_at: 2026-09-04 15:24:45
 ---

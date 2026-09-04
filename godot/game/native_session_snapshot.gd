@@ -9,14 +9,21 @@ extends RefCounted
 const PlayerState = preload("res://godot/game/player_state.gd")
 
 static func capture(version: int, player: RefCounted, progression: RefCounted, inventory: RefCounted,
-		vitals: RefCounted, mana: RefCounted, status: RefCounted, player_stats: Dictionary) -> Dictionary:
+		vitals: RefCounted, mana: RefCounted, status: RefCounted, player_stats: Dictionary,
+		stat_buff: RefCounted = null) -> Dictionary:
 	if player == null or inventory == null or progression == null:
 		return {"ok": false, "error": "native session is not initialized"}
+	var durable_stats := player_stats
+	if stat_buff != null:
+		var projection: Dictionary = stat_buff.stats_for_save(player_stats)
+		if not projection.ok:
+			return projection
+		durable_stats = projection.stats
 	return {"ok": true, "version": version, "progression": progression.snapshot(),
 		"player": {"position": [player.position.x, player.position.y, player.position.z], "facing": player.facing},
 		"vitals": {"current_hp": vitals.current_hp, "max_hp": vitals.max_hp},
 		"mana": {"current_mana": mana.current_mana, "max_mana": mana.max_mana},
-		"status": status.snapshot(), "inventory": inventory.snapshot(), "player_stats": player_stats.duplicate()}
+		"status": status.snapshot(), "inventory": inventory.snapshot(), "player_stats": durable_stats.duplicate()}
 
 static func restore(snapshot_data: Dictionary, version: int, floor_query: Callable, player: RefCounted,
 		progression: RefCounted, inventory: RefCounted, vitals: RefCounted, mana: RefCounted,

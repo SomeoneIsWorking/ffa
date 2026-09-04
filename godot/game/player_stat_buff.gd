@@ -86,6 +86,17 @@ func clear(stats: Dictionary) -> Dictionary:
 	return {"ok": true, "cleared": true, "active": false,
 		"remaining_ticks": 0, "stats": stats.duplicate(true)}
 
+## FFA swaps the unsaved backup into the four durable stat bytes while serializing a save.
+## Return that durable projection without disturbing the live boosted transaction.
+func stats_for_save(stats: Dictionary) -> Dictionary:
+	if not _valid_stats(stats):
+		return _failure("stat-buff save projection requires four bounded player stats")
+	if active:
+		if not _valid_stats(_backup):
+			return _failure("active stat buff has no valid save backup")
+		return {"ok": true, "stats": _backup.duplicate(true)}
+	return {"ok": true, "stats": stats.duplicate(true)}
+
 ## Successful native loads rebuild transient timer state without rewriting the loaded stats.
 func reset() -> void:
 	active = false

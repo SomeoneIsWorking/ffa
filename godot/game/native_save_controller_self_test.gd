@@ -8,13 +8,14 @@ const TEST_PATH_FORMAT := "user://ffa-native-save-controller-selftest-%d.save"
 var _checks := 0
 var _failures := 0
 var _state := {"ok": true, "version": SaveStore.VERSION, "value": 7}
+var _durable_value := 7
 var _refuse_value := -1
 var _rollback_calls := 0
 
 func _init() -> void:
 	_cleanup()
 	var controller := Controller.new(Callable(self, "_snapshot"), Callable(self, "_restore"),
-		TEST_PATH_FORMAT, Callable(self, "_rollback_restore"))
+		TEST_PATH_FORMAT, Callable(self, "_rollback_restore"), Callable(self, "_rollback_snapshot"))
 	_check(not controller.execute({"operation": "erase", "slot": 1}).ok,
 		"save controller refuses an unknown operation")
 	_check(not controller.execute({"operation": "save", "slot": 0}).ok,
@@ -29,6 +30,7 @@ func _init() -> void:
 		"save controller reports an empty slot")
 
 	_state.value = 23
+	_durable_value = 23
 	controller.execute({"operation": "save", "slot": 1})
 	_state.value = 41
 	_refuse_value = 23
@@ -40,6 +42,9 @@ func _init() -> void:
 	quit(1 if _failures != 0 else 0)
 
 func _snapshot() -> Dictionary:
+	return {"ok": true, "version": SaveStore.VERSION, "value": _durable_value}
+
+func _rollback_snapshot() -> Dictionary:
 	return _state.duplicate(true)
 
 func _restore(snapshot: Dictionary) -> Dictionary:

@@ -9,7 +9,7 @@ const StatusTestSupport = preload("res://godot/game/status_test_support.gd")
 const PlayerDecoder = preload("res://godot/assets/ffa_player_decoder.gd")
 const Inventory = preload("res://godot/game/inventory.gd")
 const SaveStore = preload("res://godot/game/native_save_store.gd")
-const SaveController = preload("res://godot/game/native_save_controller.gd")
+const SessionSaveAdapter = preload("res://godot/game/native_session_save_adapter.gd")
 const PlayerState = preload("res://godot/game/player_state.gd")
 const MENU_SAVE_TEST_PATH := "user://ffa-native-session-menu-selftest-%d.save"
 var _failures: Array[String] = []
@@ -175,6 +175,13 @@ func _run_real_session() -> void:
 	_check(session._player_effects.stat_buff.apply(
 		session._player_stats, 0x0F, 0, session._will_charge.charge).applied,
 		"load reconstruction fixture starts a transient stat buff")
+	var buff_save_snapshot: Dictionary = session.native_snapshot()
+	var buff_rollback_snapshot: Dictionary = session._native_rollback_snapshot()
+	_check(buff_save_snapshot.ok and buff_save_snapshot.player_stats.power == 2 and
+		buff_save_snapshot.player_stats.wisdom == 9 and session._player_stats.power == 17 and
+		buff_rollback_snapshot.player_stats.power == 17 and
+		session._player_effects.stat_buff.active,
+		"save snapshots project base stats while rollback snapshots preserve the live buffed state")
 	var load_mute: Dictionary = session._player_effects.npc_status_effects.apply(
 		0x40, 0x80, 0x80, session._will_charge.charge, session._npc_roster.target_states())
 	_check(load_mute.ok and load_mute.affected >= 0 and
@@ -206,9 +213,7 @@ func _run_real_session() -> void:
 	_check(not session._restore_native_snapshot(unsupported_location).ok,
 		"production session rejects a location outside the hand-authored world")
 	_cleanup_menu_saves()
-	session._save_controller = SaveController.new(Callable(session, "native_snapshot"),
-		Callable(session, "_restore_native_snapshot"), MENU_SAVE_TEST_PATH,
-		Callable(session, "_restore_native_rollback_snapshot"))
+	session._save_controller = SessionSaveAdapter.create(session, MENU_SAVE_TEST_PATH)
 	var menu_save_tick: int = session._player.tick_count
 	session._fixed_tick(InputFrame.MENU)
 	for _page in 3:

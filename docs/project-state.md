@@ -342,8 +342,10 @@ consumes Crystal and fills `will_charge.gd` to `$40` without resetting its separ
 (claim C119). Instrument I039 matches that effect 4/4 against the live supplied ROM across three
 charge/subpoint states and an adjacent no-effect control; its scope excludes guest inventory timing
 and native HUD scheduling. `player_stat_buff.gd` owns items `$34-$37`'s one-active four-stat backup, decoded
-nibbles, `$63` cap, `$258 + 10 * Will charge` timer, expiry/level-up restore, and transient load reset
-(claim C120); `player_mana.gd` owns the corresponding bounded MP state. `godot/game/spell_effects.gd` ports Cure spell `$01`'s
+nibbles, `$63` cap, `$258 + 10 * Will charge` timer, save-time base-stat projection, expiry/level-up restore,
+and transient load reset. Instrument I040 matches all four decoded records, boosted/capped results,
+durations, active-replacement refusal, 123-byte guest save boundary, and clear/restore against the native
+owners (claim C120); `player_mana.gd` owns the corresponding bounded MP state. `godot/game/spell_effects.gd` ports Cure spell `$01`'s
 decoded mana cost, random/Wisdom/Will HP formula, and Will consumption, plus Heal spell `$02`'s
 decoded mana cost and clearable-status operation, through the same native owners. `npc_status_effects.gd`
 ports Mute/Sleep spells `$03/$04` and items `$13/$14`: independent `offset-$b + 16 * Will` timers,
@@ -519,7 +521,7 @@ without blocking directional movement. The presentation boundary masks Stone's w
 standing directional pose without constraining movement. Native playback of the recorded status
 music/SFX requests and room-script status calls remain absent. Item effects outside the Cure-family,
 status-clearing, Crystal, timed-stat-buff, and Mute/Sleep paths, pickup, other spell/item effects,
-live guest comparisons for the timed-stat-buff and Mute/Sleep families, original level-up music timing,
+live guest comparisons for the Mute/Sleep family, original level-up music timing,
 authored trigger content and full room-script interpretation, prop interaction/vertical clearance, room streaming, and complete actor
 behavior remain missing, so this scene is the native product start but not yet the complete game.
 

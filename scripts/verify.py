@@ -39,7 +39,7 @@ FORMAT_PATHS = (
     "src/app/native_world_probe_main.cpp",
     "src/app/new_game_state_oracle_main.cpp",
     "src/app/npc_action_oracle_main.cpp",
-    "src/app/crystal_item_oracle_main.cpp",
+    "src/app/consumable_item_oracle_main.cpp",
     "src/app/npc_death_reward_oracle_main.cpp",
     "src/app/player_shield_contact_oracle_main.cpp",
     "src/app/level_up_lifecycle_oracle_main.cpp",
@@ -173,7 +173,7 @@ def main() -> int:
     run([sys.executable, "tools/check_player_shield_contact_oracle.py", "--selftest"])
     run([sys.executable, "tools/check_level_up_lifecycle_oracle.py", "--selftest"])
     run([sys.executable, "tools/check_npc_death_reward_oracle.py", "--selftest"])
-    run([sys.executable, "tools/check_crystal_item_oracle.py", "--selftest"])
+    run([sys.executable, "tools/check_consumable_item_oracle.py", "--selftest"])
     run([sys.executable, "tools/check_godot_project.py"])
 
     configure_env = os.environ.copy()
@@ -190,7 +190,7 @@ def main() -> int:
     run([sys.executable, "tools/check_player_shield_contact_oracle.py"])
     run([sys.executable, "tools/check_level_up_lifecycle_oracle.py"])
     run([sys.executable, "tools/check_npc_death_reward_oracle.py"])
-    run([sys.executable, "tools/check_crystal_item_oracle.py"])
+    run([sys.executable, "tools/check_consumable_item_oracle.py"])
     run(["ctest", "--test-dir", BUILD, "--output-on-failure"])
     run([BUILD / "ffa", "--selftest"])
 
