@@ -391,7 +391,11 @@ reaches level 2, next XP 44, stats 3/4/2/3, AP 8, DP 7, HP 19, and MP 6 without 
 Reward-class NPC deaths now apply the stat row's XP and gold through `npc_death_rewards.gd`, with
 independent `base + ((base * random) >> 11)` bonuses, saturated writes, the following low-three-bit
 chest roll, and one dispatch per runtime object (claim C118). A production Rabite death awards 1 XP
-and 2 gold; later inactive ticks cannot repeat that object's transaction. The pure conversion suffix
+and 2 gold; later inactive ticks cannot repeat that object's transaction. Instrument I038 compares
+4/4 live Chibidevil guest/production transactions exactly, including normal and saturated rewards,
+drop miss, matching-slot and unmatched slot-zero chest selection, all five reward/spawn RNG results,
+source object/runtime-slot reuse, chest initialization, script slot, nearest tile, and final RNG state.
+The pure conversion suffix
 now scans exactly three supplied current spawn types, selects the first matching slot or source's
 slot-zero fallback, rejects a zero chest-script index, and returns chest actor `$0c..$0e`, the
 matching open-script slot, and nearest-tile position (claim C122). The production room lifecycle

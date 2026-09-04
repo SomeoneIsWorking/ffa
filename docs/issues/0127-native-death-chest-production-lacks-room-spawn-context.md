@@ -170,12 +170,13 @@ room-object collision scan when the target's high collision class is `$80`; it a
 performs item/equipment/flag effects one instruction at a time and calls the roster's replace
 transaction only at `sCHANGE_INTO_EMPTY_CHEST`.
 
-The real-session regression now drives a dynamic chest through that production path: source
+The real-session regression drives a dynamic chest through that production path: source
 collision, player touch projection, capacity-gated reward, dynamic-to-empty replacement, visible
 message acknowledgement, and completion. This trace exposed two shared source fixes: `sIF_FLAG`
 high-bit bytes require a clear flag (bank00:`testScriptFlag`), and `NPC_CHEST_4` loads its four VRAM
 slots from noncontiguous graphics tiles 4/2/5/3. The NPC decoder now bounds the graphics span by the
 tile-order maximum and invalidates older private asset bundles. The complete actor/script integration
 named by this issue is therefore resolved. The delivered boundary now includes clear-control pages and
-bank00:`$36c2-$36cf`'s five-fixed-tick text cadence; the separate remaining fidelity work is the
-live guest-vs-native death-reward differential.
+bank00:`$36c2-$36cf`'s five-fixed-tick text cadence. Instrument I038 now also compares the preceding
+`processNpcDeath` transaction live across guest and production, including both chest selection paths,
+source slot reuse, chest initialization, and final RNG state.

@@ -277,6 +277,9 @@ target_link_libraries(ffa-player-shield-contact-oracle PRIVATE ffa_gb ffa_core)
 add_executable(ffa-level-up-lifecycle-oracle src/app/level_up_lifecycle_oracle_main.cpp)
 target_link_libraries(ffa-level-up-lifecycle-oracle PRIVATE ffa_gb ffa_core)
 
+add_executable(ffa-npc-death-reward-oracle src/app/npc_death_reward_oracle_main.cpp)
+target_link_libraries(ffa-npc-death-reward-oracle PRIVATE ffa_gb ffa_core)
+
 # ── tests ───────────────────────────────────────────────────────────────────────────────────────
 enable_testing()
 add_executable(ffa_core_tests tests/core_tests.cpp)
@@ -359,6 +362,9 @@ add_test(NAME player_shield_contact_oracle_comparator_selftest
 add_test(NAME level_up_lifecycle_oracle_selftest COMMAND ffa-level-up-lifecycle-oracle --selftest)
 add_test(NAME level_up_lifecycle_oracle_comparator_selftest
          COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tools/check_level_up_lifecycle_oracle.py --selftest)
+add_test(NAME npc_death_reward_oracle_selftest COMMAND ffa-npc-death-reward-oracle --selftest)
+add_test(NAME npc_death_reward_oracle_comparator_selftest
+         COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tools/check_npc_death_reward_oracle.py --selftest)
 
 add_executable(ffa_render_tests tests/render_tests.cpp)
 target_link_libraries(ffa_render_tests PRIVATE ffa_render)
@@ -460,6 +466,9 @@ add_test(NAME tidy_new_game_state_oracle
 add_test(NAME tidy_player_shield_contact_oracle
          COMMAND ${CLANG_TIDY_EXE} -p ${CMAKE_BINARY_DIR}
                  ${CMAKE_CURRENT_SOURCE_DIR}/src/app/player_shield_contact_oracle_main.cpp)
+add_test(NAME tidy_npc_death_reward_oracle
+         COMMAND ${CLANG_TIDY_EXE} -p ${CMAKE_BINARY_DIR}
+                 ${CMAKE_CURRENT_SOURCE_DIR}/src/app/npc_death_reward_oracle_main.cpp)
 add_test(NAME tidy_native_simulation
          COMMAND ${CLANG_TIDY_EXE} -p ${CMAKE_BINARY_DIR}
                  ${CMAKE_CURRENT_SOURCE_DIR}/src/game/native_simulation.cpp
@@ -522,6 +531,7 @@ set(FORMATTED_SOURCES
     src/app/native_world_probe_main.cpp
     src/app/new_game_state_oracle_main.cpp
     src/app/npc_action_oracle_main.cpp
+    src/app/npc_death_reward_oracle_main.cpp
     src/app/player_shield_contact_oracle_main.cpp
     src/app/native_world_navigation.cpp src/app/native_world_navigation.h
     src/app/player_input.cpp src/app/player_input.h

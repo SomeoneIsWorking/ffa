@@ -22,4 +22,9 @@ Ground eligibility, arithmetic, RNG order, XP/money saturation, and one-shot dis
 - S016
 
 ### Resolution (2026-08-30)
-Claim C118 grounds processNpcDeath eligibility, live collision flags, stat-row XP/gold fields, independent random bonuses, saturation, and the following chest roll. FfaNpcDeathRewards and NativeNpcRoster now dispatch that transaction once per runtime object; five focused checks, 75 production-session checks, and the complete repository gate pass. Live death-reward differential and successful-roll chest conversion remain explicit re-partial frontier gaps.
+Claim C118 grounds processNpcDeath eligibility, live collision flags, stat-row XP/gold fields,
+independent random bonuses, saturation, and the following chest roll. FfaNpcDeathRewards and
+NativeNpcRoster dispatch that transaction once per runtime object. Instrument I038 closes the live
+differential with 4/4 exact guest/production cases across rewards, saturation, miss, both chest-slot
+selection paths, source slot reuse, chest initialization, and final RNG state; successful chest
+interaction and empty replacement are covered by the resolved production integration in issue #127.

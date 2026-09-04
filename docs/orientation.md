@@ -100,6 +100,10 @@ speed-scaled push, target-direction, and player-direction byte transition. The a
 through the authored-floor collision boundary, and the eight-case live oracle covers every direction
 and both push outcomes (claim C126). Roster initialization requires every authored actor Y to equal
 that same floor query, preventing stale placements from falling on their first movement (issue #125).
+`godot/game/npc_death_reward_oracle_runner.gd` drives four controlled deaths through that production
+roster while `src/app/npc_death_reward_oracle_main.cpp` invokes the byte-identical guest transaction;
+`tools/check_npc_death_reward_oracle.py` compares reward, drop, slot-reuse, chest initialization, and
+RNG state exactly (claims C118/C122, instrument I038).
 `godot/game/player_status.gd` owns the persistent status-bit field, successful-hit second-roll
 infliction, five 480-tick lifetimes, periodic Poison/Fuji deltas, and clear operation.
 `godot/game/player_status_runtime.gd` is the narrow cross-owner boundary that advances the shared
