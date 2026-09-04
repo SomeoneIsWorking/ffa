@@ -17,4 +17,6 @@ drawing/controller peers, and made the session pause all gameplay while the tran
 scans Moogle-to-Poison labels, requires fresh dismissal input, closes, then applies the status,
 refreshes derived combat state, and records exact SFX/music request IDs. Focused pure and real-ROM
 production tests cover exact timing, held-input isolation, multiple labels, deferred Moogle DP, and
-lethal-hit completion.
+lethal-hit completion. The controller now also follows `setTemporaryMusic` for every lower status:
+Moogle selects `$12`, the others select `$1e`, and the persistent selection returns only after the
+final lower status clears.

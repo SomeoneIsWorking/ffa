@@ -207,7 +207,7 @@ func _ready() -> void:
 		_fail_session("native level-up setup failed: %s" % level_up_result.error)
 		return
 	_level_up = level_up_result.state
-	_script_events = ScriptEvents.new(_progression, _inventory)
+	_script_events = ScriptEvents.new(_progression, _inventory, Callable(native_audio, "request_music"))
 	_chest_script_runner = ChestScriptRunner.new(bundle.npc_chest_programs, _script_events, _random_state)
 	if not _chest_script_runner.validation_error.is_empty():
 		_fail_session("native chest-script setup failed: %s" % _chest_script_runner.validation_error)
@@ -685,11 +685,11 @@ func _floor_for_step(from: Vector3, destination: Vector3):
 
 func native_snapshot() -> Dictionary:
 	return SessionSnapshot.capture(SaveStore.VERSION, _player, _progression, _inventory, _player_vitals,
-		_player_mana, _player_status, _player_stats, _player_effects.stat_buff)
+		_player_mana, _player_status, native_audio, _player_stats, _player_effects.stat_buff)
 
 func _native_rollback_snapshot() -> Dictionary:
 	return SessionSnapshot.capture(SaveStore.VERSION, _player, _progression, _inventory, _player_vitals,
-		_player_mana, _player_status, _player_stats)
+		_player_mana, _player_status, native_audio, _player_stats)
 func startup_status() -> Dictionary:
 	return {"ok": _rom_error.is_empty() and _player != null,
 		"error": _rom_error if not _rom_error.is_empty() else "native session is not initialized"}
@@ -723,7 +723,7 @@ func _restore_native_rollback_snapshot(snapshot_data: Dictionary) -> Dictionary:
 
 func _apply_native_snapshot(snapshot_data: Dictionary, rebuild_transients: bool) -> Dictionary:
 	var restored: Dictionary = SessionSnapshot.restore(snapshot_data, SaveStore.VERSION, _floor_query,
-		_player, _progression, _inventory, _player_vitals, _player_mana, _player_status)
+		_player, _progression, _inventory, _player_vitals, _player_mana, _player_status, native_audio)
 	if not restored.ok:
 		return restored
 	_status_infliction.reset()

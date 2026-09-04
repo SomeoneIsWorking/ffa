@@ -67,9 +67,7 @@ func tick(held_buttons: int) -> Dictionary:
 				_failure("status-infliction combat refresh returned no result")
 		last_application = application
 		last_music_request = int(result.music_id)
-		var playback: Dictionary = _audio.request_temporary_music(last_music_request) if \
-				(int(result.status_mask) & PlayerStatus.MOOGLE) != 0 else \
-				_audio.request_music(last_music_request)
+		var playback: Dictionary = _audio.request_temporary_music(last_music_request)
 		if not playback.ok:
 			return playback
 	if was_active:
@@ -80,7 +78,8 @@ func refresh_after_clear(effect_result: Dictionary) -> Dictionary:
 	var refreshed: Dictionary = PlayerStatusRuntime.refresh_after_clear(effect_result, _refresh_totals)
 	if not refreshed.ok:
 		return refreshed
-	if (int(effect_result.get("status_cleared", 0)) & PlayerStatus.MOOGLE) != 0:
+	var cleared_lower_status := (int(effect_result.get("status_cleared", 0)) & PlayerStatus.CLEARABLE_MASK) != 0
+	if cleared_lower_status and (int(_status.flags) & PlayerStatus.CLEARABLE_MASK) == 0:
 		var restored: Dictionary = _audio.restore_music()
 		if not restored.ok:
 			return restored

@@ -9,9 +9,10 @@ extends RefCounted
 const PlayerState = preload("res://godot/game/player_state.gd")
 
 static func capture(version: int, player: RefCounted, progression: RefCounted, inventory: RefCounted,
-		vitals: RefCounted, mana: RefCounted, status: RefCounted, player_stats: Dictionary,
+		vitals: RefCounted, mana: RefCounted, status: RefCounted, audio: Object,
+		player_stats: Dictionary,
 		stat_buff: RefCounted = null) -> Dictionary:
-	if player == null or inventory == null or progression == null:
+	if player == null or inventory == null or progression == null or audio == null:
 		return {"ok": false, "error": "native session is not initialized"}
 	var durable_stats := player_stats
 	if stat_buff != null:
@@ -23,16 +24,23 @@ static func capture(version: int, player: RefCounted, progression: RefCounted, i
 		"player": {"position": [player.position.x, player.position.y, player.position.z], "facing": player.facing},
 		"vitals": {"current_hp": vitals.current_hp, "max_hp": vitals.max_hp},
 		"mana": {"current_mana": mana.current_mana, "max_mana": mana.max_mana},
-		"status": status.snapshot(), "inventory": inventory.snapshot(), "player_stats": durable_stats.duplicate()}
+		"status": status.snapshot(), "music": audio.snapshot(), "inventory": inventory.snapshot(),
+		"player_stats": durable_stats.duplicate()}
 
 static func restore(snapshot_data: Dictionary, version: int, floor_query: Callable, player: RefCounted,
 		progression: RefCounted, inventory: RefCounted, vitals: RefCounted, mana: RefCounted,
-		status: RefCounted) -> Dictionary:
+		status: RefCounted, audio: Object) -> Dictionary:
 	if int(snapshot_data.get("version", -1)) != version:
 		return _failure("native snapshot version is unsupported")
-	for key in ["progression", "player", "vitals", "mana", "status", "inventory", "player_stats"]:
+	for key in ["progression", "player", "vitals", "mana", "status", "music", "inventory", "player_stats"]:
 		if not snapshot_data.has(key):
 			return _failure("native snapshot is missing '%s'" % key)
+	var music_data: Variant = snapshot_data.music
+	if not music_data is Dictionary:
+		return _failure("native snapshot music state must be a dictionary")
+	var music_error: String = audio.validate_snapshot(music_data)
+	if not music_error.is_empty():
+		return _failure(music_error)
 	var player_data: Dictionary = snapshot_data.player
 	var position_data: Array = player_data.get("position", [])
 	if position_data.size() != 3:
@@ -58,6 +66,9 @@ static func restore(snapshot_data: Dictionary, version: int, floor_query: Callab
 	var status_result: Dictionary = status.restore(snapshot_data.status)
 	if not status_result.ok:
 		return status_result
+	var music_result: Dictionary = audio.restore(snapshot_data.music)
+	if not music_result.ok:
+		return music_result
 	var stats_data: Dictionary = snapshot_data.player_stats
 	for key in ["stamina", "power", "wisdom", "will"]:
 		if not stats_data.has(key) or not _is_u8(int(stats_data[key])):

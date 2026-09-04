@@ -85,6 +85,7 @@ def main() -> int:
         "res://godot/app/native_ffa_window_self_test.gd",
         "res://godot/app/native_modal_presentation_self_test.gd",
         "res://godot/app/native_level_up_session_self_test.gd",
+        "res://godot/app/native_music_session_self_test.gd",
         "res://godot/game/ffa_window_transition_self_test.gd",
         "res://godot/game/level_up_window_sequence_self_test.gd",
         "res://godot/game/self_test.gd",

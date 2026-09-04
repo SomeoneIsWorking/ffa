@@ -12,6 +12,7 @@ var validation_error := "native audio has not been configured"
 var last_sfx_request := -1
 var last_rendered_sample_count := 0
 var current_music_request := -1
+var persistent_music_request := 0
 var last_music_buffer_sample_count := 0
 var last_music_buffer_peak := 0.0
 var playback_error := ""
@@ -36,8 +37,7 @@ func _process(_delta: float) -> void:
 		var pumped := _pump_music()
 		if not pumped.ok:
 			playback_error = String(pumped.error)
-			stop()
-			_music_playback = null
+			_stop_music_playback()
 			push_error(playback_error)
 
 func configure(decoded: Dictionary, decoded_music: Dictionary) -> String:
@@ -90,17 +90,28 @@ func request_sfx(request_id: int) -> Dictionary:
 		"sample_count": last_rendered_sample_count, "loop_limited": bool(rendered.loop_limited)}
 
 func request_music(request_id: int) -> Dictionary:
-	_restore_music_request = -1
-	_has_restore_music = false
-	return _start_music(request_id)
+	if not validation_error.is_empty():
+		return _failure(validation_error)
+	if request_id == 0:
+		stop_music()
+		return {"ok": true, "request_id": 0, "stopped": true}
+	var started := _start_music(request_id)
+	if started.ok:
+		persistent_music_request = request_id
+		_restore_music_request = -1
+		_has_restore_music = false
+	return started
 
 func request_temporary_music(request_id: int) -> Dictionary:
-	if not _has_restore_music:
-		_restore_music_request = current_music_request
+	var started := _start_music(request_id)
+	if started.ok:
+		_restore_music_request = persistent_music_request
 		_has_restore_music = true
-	return _start_music(request_id)
+	return started
 
 func restore_music() -> Dictionary:
+	if not _has_restore_music:
+		return {"ok": true, "request_id": persistent_music_request, "restored": false}
 	var request_id := _restore_music_request
 	_has_restore_music = false
 	if request_id <= 0:
@@ -118,15 +129,42 @@ func apply_transition(transition: Dictionary) -> Dictionary:
 	return {"ok": true}
 
 func stop_music() -> void:
-	stop()
-	_music_playback = null
-	_music_synthesizer.stop()
-	current_music_request = -1
-	last_music_buffer_sample_count = 0
-	last_music_buffer_peak = 0.0
+	_stop_music_playback()
+	persistent_music_request = 0
 	playback_error = ""
 	_restore_music_request = -1
 	_has_restore_music = false
+
+func snapshot() -> Dictionary:
+	return {"request": persistent_music_request,
+		"temporary_request": current_music_request if _has_restore_music else 0}
+
+func validate_snapshot(snapshot_data: Dictionary) -> String:
+	if not snapshot_data.has("request") or not snapshot_data.has("temporary_request"):
+		return "native music snapshot is missing a request field"
+	for key in ["request", "temporary_request"]:
+		var raw: Variant = snapshot_data[key]
+		if (typeof(raw) != TYPE_INT and typeof(raw) != TYPE_FLOAT) or \
+				(typeof(raw) == TYPE_FLOAT and not is_equal_approx(float(raw), roundf(float(raw)))):
+			return "native music snapshot %s must be an integer" % key
+	var request_id := int(snapshot_data.request)
+	var temporary_request := int(snapshot_data.temporary_request)
+	if request_id < 0 or request_id > MusicDecoder.REQUEST_COUNT or \
+			temporary_request < 0 or temporary_request > MusicDecoder.REQUEST_COUNT:
+		return "native music snapshot requests must be in the range 0..%d" % \
+			MusicDecoder.REQUEST_COUNT
+	return ""
+
+func restore(snapshot_data: Dictionary) -> Dictionary:
+	var validation := validate_snapshot(snapshot_data)
+	if not validation.is_empty():
+		return _failure(validation)
+	var request_id := int(snapshot_data.request)
+	var temporary_request := int(snapshot_data.temporary_request)
+	var restored := request_music(request_id)
+	if not restored.ok or temporary_request == 0:
+		return restored
+	return request_temporary_music(temporary_request)
 
 func reset() -> void:
 	stop_music()
@@ -153,7 +191,7 @@ func _start_music(request_id: int) -> Dictionary:
 	play()
 	_music_playback = get_stream_playback() as AudioStreamGeneratorPlayback
 	if _music_playback == null:
-		stop_music()
+		_stop_music_playback()
 		return _failure("native audio could not start the music stream")
 	current_music_request = request_id
 	last_music_buffer_sample_count = 0
@@ -161,7 +199,7 @@ func _start_music(request_id: int) -> Dictionary:
 	playback_error = ""
 	var pumped := _pump_music()
 	if not pumped.ok:
-		stop_music()
+		_stop_music_playback()
 		return pumped
 	return {"ok": true, "request_id": request_id,
 		"sample_count": int(pumped.sample_count)}
@@ -182,6 +220,14 @@ func _pump_music() -> Dictionary:
 	for sample in rendered.samples:
 		last_music_buffer_peak = maxf(last_music_buffer_peak, maxf(absf(sample.x), absf(sample.y)))
 	return {"ok": true, "sample_count": available}
+
+func _stop_music_playback() -> void:
+	stop()
+	_music_playback = null
+	_music_synthesizer.stop()
+	current_music_request = -1
+	last_music_buffer_sample_count = 0
+	last_music_buffer_peak = 0.0
 
 func _ensure_sfx_player() -> void:
 	if _sfx_player != null:

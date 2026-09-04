@@ -15,6 +15,9 @@ func _run() -> void:
 	root.add_child(game)
 	await process_frame
 	var session: Node = game.get_node("Session")
+	var initial_music: Dictionary = session.native_audio.request_music(7)
+	_check(initial_music.ok and session.native_audio.persistent_music_request == 7,
+		"the status fixture starts an evidenced persistent music request")
 	var seed: Vector2i = StatusTestSupport.find_infliction_seed(
 		session._random_state, PlayerStatus.MOOGLE)
 	_check(seed.x >= 0 and seed.y >= 0,
@@ -66,16 +69,28 @@ func _run() -> void:
 		not session.native_audio._sfx_player.playing and
 		not session.native_audio._music_synthesizer._channel_1_suppressed,
 		"the finite SFX duration releases its music-channel suppression")
+	var layered: Dictionary = session._player_status.inflict(PlayerStatus.DARK)
 	var cleared: Dictionary = session._player_status.clear(PlayerStatus.MOOGLE)
 	var clear_effect := {"ok": bool(cleared.ok), "status_cleared": int(cleared.removed)}
+	_check(layered.ok and cleared.ok and session._refresh_cleared_status(clear_effect, "fixture") and
+		session.native_audio.current_music_request == 0x12,
+		"clearing Moogle does not restore music while another lower status remains")
+	cleared = session._player_status.clear(PlayerStatus.DARK)
+	clear_effect = {"ok": bool(cleared.ok), "status_cleared": int(cleared.removed)}
 	_check(cleared.ok and session._refresh_cleared_status(clear_effect, "fixture") and
-		session.native_audio.current_music_request == -1,
-		"clearing Moogle restores the music selection that preceded its temporary track")
+		session.native_audio.current_music_request == 7,
+		"clearing the final lower status restores the persistent music selection")
 	var ordinary: Dictionary = session._status_infliction.queue(PlayerStatus.DARK)
 	_dismiss_status_infliction(session)
 	_check(ordinary.ok and session.native_audio.current_music_request == 0x1e and
+		session.native_audio.persistent_music_request == 7 and
 		session.native_audio.last_music_buffer_peak > 0.0,
-		"an ordinary completed status window streams source music $1e")
+		"an ordinary completed status window streams temporary source music $1e")
+	cleared = session._player_status.clear(PlayerStatus.DARK)
+	clear_effect = {"ok": bool(cleared.ok), "status_cleared": int(cleared.removed)}
+	_check(cleared.ok and session._refresh_cleared_status(clear_effect, "fixture") and
+		session.native_audio.current_music_request == 7,
+		"ordinary lower-status music restores after its final clear")
 	session._random_state.state0 = seed.x
 	session._random_state.state1 = seed.y
 	var lethal_result: Dictionary = session._resolve_status_after_hit(PlayerStatus.MOOGLE, 1)

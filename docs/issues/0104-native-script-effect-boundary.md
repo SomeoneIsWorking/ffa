@@ -24,7 +24,8 @@ authored effect/wait steps with a bounded fixed-step cursor, and
 `godot/world/authored_event_triggers.gd` resolves authored room/cell positions on the shared
 1/16 lattice with one-shot consumption. The session exposes the runner through
 `start_native_authored_event` and advances it before gameplay ticks; runner effects still delegate
-to this same production effect owner.
+to this same production effect owner. `set_music` now delegates request 0..30 to the audio owner,
+matching the source `sSET_MUSIC` effect and its durable `wMusic` selection.
 
 Remaining gaps: this effect owner and the semantic runner deliberately do not emulate raw script
 cursors, message windows, fades, room loads, NPC movement, or the meanings of individual story

@@ -142,29 +142,32 @@ envelope, vibrato, pan, and wave-load semantics; I044 matches all 11,293 ordered
 first 240 frames of all 30 requests (claim C132). Those writes now stream through shared native DMG
 pulse/wave oscillators with source stereo pan and chunk-independent cadence. The production level-up
 route switches an evidenced `$07` request to `$1c` and restores `$07`; Moogle/ordinary status routes
-stream `$12`/`$1e`, Moogle clearing restores its preceding selection, and finite SFX release their
-temporary channel-1 suppression (claim C133).
+stream temporary `$12`/`$1e`, the final lower-status clear restores the persistent selection, and
+finite SFX release their temporary channel-1 suppression. Native `sSET_MUSIC` request 0..30 owns
+persistent selection; schema v5 round-trips that request and any active temporary status track
+(claims C116/C133).
 
-Gap: current room-music selection and save/load persistence are not yet owned by the native world
-session. The music differential ends at frame 239 and does not cover later finite-loop exits or halt
-paths. Endless SFX programs are decoded with explicit loop spans but one-shot playback refuses them
-until a continuous streaming owner exists. PCM output follows native DMG formulas but has not yet
-been compared acoustically with the guest.
+Gap: authored story/room scripts do not yet supply their `sSET_MUSIC` commands to the semantic event
+boundary. The music differential ends at frame 239 and does not cover later finite-loop exits or
+halt paths. Endless SFX programs are decoded with explicit loop spans but one-shot playback refuses
+them until a continuous streaming owner exists. PCM output follows native DMG formulas but has not
+yet been compared acoustically with the guest.
 
 ### S009 — Verify first-party structure, formatting, lint, build, tests, and instruments
 
 Evidence: `scripts/verify.py` runs clang-format, the structure ratchet, Python instrument selftests,
 a Clang/Ninja build, CTest, the application selftest, and clang-tidy. The most recent complete gate
-passed on 2026-09-04 after the native music-streaming and lifecycle milestone: format; the 440-file
+passed on 2026-09-04 after the persistent music/save milestone: format; the 441-file
 structure check with the Godot session at its 757-line ratchet; every Python instrument selftest; the
-Godot editor load and all 87 configured Godot self-tests, including the
+Godot editor load and all 88 configured Godot self-tests, including the
 five-check SFX decoder, five-check native DMG synthesizer, six-check music decoder, and five-check
 music sequencer and five-check streaming music synthesizer discriminators, the shared exact
 setup/open/close row discriminator, dialog `$21`'s frame and three content boundaries, all 191
 fullscreen level-up sequence checks, all 44 level-up state checks, eleven combat-input checks,
-five dedicated real-ROM production level-up checks, thirteen asset-cache checks,
-ten real-scene player-status-presentation checks, 118 general real-ROM session checks, and twelve
-production-scene startup checks plus twelve real-ROM status-infliction checks; the exact 84-byte/scalar new-game, 480-case/36,992-tick NPC-action,
+five dedicated real-ROM production level-up checks, five persistent-music/save checks, thirteen
+asset-cache checks, ten real-scene player-status-presentation checks, 119 general real-ROM session
+checks, and twelve production-scene startup checks plus fifteen real-ROM status-infliction checks;
+the exact 84-byte/scalar new-game, 480-case/36,992-tick NPC-action,
 eight-case player-shield-contact, 160-event level-up lifecycle, 37-request/178-event SFX-register,
 and 30-request/7,200-frame/11,293-write music-register live oracles with mutations rejected; 68/68
 CTest cases; 16/16 application selftests; and all 64
@@ -406,7 +409,8 @@ retaining its evidenced one-in-four light fraction across the scene background, 
 sun, restoring all authored values when Dark clears (issue #134).
 `godot/game/native_menu.gd` owns the adapted M/Z/X item,
 magic, and category-routed equipment selection pages; opening it pauses native simulation and the overlay only
-presents that state. Native save schema v4 persists all four player stats but excludes derived combat
+presents that state. Native save schema v5 persists all four player stats and persistent/temporary
+music requests but excludes derived combat
 projections plus the transient RNG, Will gauge, main-state byte, NPC records, and projectile records identified by claim C116; the
 transactional controller rejects superseded envelopes. The real-ROM session self-test verifies all
 three table counts, the copied Cure record,

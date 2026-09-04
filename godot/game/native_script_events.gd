@@ -11,11 +11,14 @@ const FlagConditions = preload("res://godot/game/script_flag_conditions.gd")
 
 var _progression: RefCounted
 var _inventory: RefCounted
+var _music_request: Callable
 var validation_error: String = ""
 
-func _init(progression: RefCounted, inventory: RefCounted) -> void:
+func _init(progression: RefCounted, inventory: RefCounted,
+		music_request: Callable = Callable()) -> void:
 	_progression = progression
 	_inventory = inventory
+	_music_request = music_request
 
 func execute(command: Dictionary) -> Dictionary:
 	if _progression == null or _inventory == null:
@@ -30,6 +33,8 @@ func execute(command: Dictionary) -> Dictionary:
 			return _set_flag(command.get("index", -1), false)
 		"set_rng_bits":
 			return _set_rng_bits(command.get("value", -1))
+		"set_music":
+			return _set_music(command.get("request", -1))
 		"give_xp":
 			return _progression.add_experience(int(command.get("amount", -1)))
 		"give_money":
@@ -90,6 +95,19 @@ func _set_rng_bits(raw_value: Variant) -> Dictionary:
 	if not high.ok:
 		return high
 	return {"ok": true, "value": value, "flag_indices": [126, 127]}
+
+func _set_music(raw_request: Variant) -> Dictionary:
+	if typeof(raw_request) != TYPE_INT or int(raw_request) < 0 or int(raw_request) > 0xff:
+		return _failure("music request must be an unsigned byte")
+	if not _music_request.is_valid():
+		return _failure("script music effect requires the native audio request boundary")
+	var result: Variant = _music_request.call(int(raw_request))
+	if not result is Dictionary:
+		return _failure("native audio request boundary returned no result")
+	if not bool(result.get("ok", false)):
+		return _failure(String(result.get("error", "native audio request failed")))
+	result["music_request"] = int(raw_request)
+	return result
 
 func _give_table_entry(raw_index: Variant, kind: String) -> Dictionary:
 	if typeof(raw_index) != TYPE_INT or int(raw_index) < 0 or int(raw_index) > 0xFF:

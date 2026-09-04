@@ -19,7 +19,7 @@ The byte-identical bank02 getters at `$6dcc-$6df3` and bank00
 `getEquippedElementalResistances` at `$3dd3-$3ddd` ground the fields and armor-twice bug.
 Focused combat/inventory/menu checks plus 93 production-session checks verify category routing,
 Silver armor DP 14/resistance `$70`, resisted projectile power 12→9, canonical restoration, and
-derived-only schema v4.
+the current derived-only save schema.
 
 ## What would falsify it
 

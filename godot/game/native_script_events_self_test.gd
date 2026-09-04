@@ -6,6 +6,7 @@ const Inventory = preload("res://godot/game/inventory.gd")
 
 var _checks := 0
 var _failures := 0
+var _music_request := -1
 
 func _init() -> void:
 	var inventory_result := Inventory.create({
@@ -17,7 +18,8 @@ func _init() -> void:
 		quit(1)
 		return
 	var progression: RefCounted = Progression.new()
-	var events: RefCounted = Events.new(progression, inventory_result.inventory)
+	var events: RefCounted = Events.new(progression, inventory_result.inventory,
+		Callable(self, "_request_music"))
 	_check(events.execute({"op": "set_flag", "index": 5}).ok,
 		"script event sets a generic story flag")
 	_check(not events.execute({"op": "if_flags", "conditions": [0x85]}).matched and
@@ -61,6 +63,10 @@ func _init() -> void:
 		"sRNG overwrites only the source random flag bits and rejects values outside two bits")
 	_check(not events.execute({"op": "give_item", "table_index": 99}).ok,
 		"unknown script reward IDs fail through decoded inventory validation")
+	var music: Dictionary = events.execute({"op": "set_music", "request": 7})
+	_check(music.ok and music.music_request == 7 and _music_request == 7 and
+		not events.execute({"op": "set_music", "request": 31}).ok,
+		"sSET_MUSIC delegates its bounded request, including rejection, to the audio owner")
 	print("%d check(s) run, %d failed" % [_checks, _failures])
 	quit(1 if _failures != 0 else 0)
 
@@ -69,3 +75,9 @@ func _check(condition: bool, description: String) -> void:
 	if not condition:
 		_failures += 1
 		push_error("FAIL  " + description)
+
+func _request_music(request: int) -> Dictionary:
+	if request < 0 or request > 30:
+		return {"ok": false, "error": "fixture music request is outside 0..30"}
+	_music_request = request
+	return {"ok": true, "request_id": request}

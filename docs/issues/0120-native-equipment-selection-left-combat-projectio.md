@@ -20,6 +20,6 @@ Route equipment selection by its decoded category, derive weapon AP/elements/bon
 FfaInventory now routes equipped records by decoded category and rejects category-corrupt snapshots.
 FfaPlayerCombatInputs derives AP, DP, attack masks, and the source armor-only resistance mask from
 authoritative equipped IDs; the menu invokes that projection after selection,
-initialization/load/stat paths share it, and schema v4 no longer persists derived player defense.
+initialization/load/stat paths share it, and the native schema no longer persists derived player defense.
 Focused tests and 93 production-session checks pass, including Silver armor reducing projectile
 power 12 to 9 through the shipping damage path.

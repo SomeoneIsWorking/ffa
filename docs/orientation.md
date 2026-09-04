@@ -33,9 +33,10 @@ loop-counter, envelope, vibrato, pan, and wave-load cadence. I044 compares the f
 every request exactly (7,200 frames and 11,293 writes). `FfaApuMusicSynthesizer` applies those
 writes to continuously buffered stereo oscillators without making chunk boundaries part of the
 cadence. Level-up routes `$07 -> $1c -> $07`; Moogle and ordinary status routes request `$12` and
-`$1e`, with Moogle restoration owned at the status boundary. Current room-music selection/save
-state, longer-horizon differential coverage, continuous SFX streaming, and acoustic guest
-comparison remain incomplete.
+`$1e` temporarily, restoring the persistent request only after the last lower status clears.
+`sSET_MUSIC` is the persistent selection boundary—there is no separate room-music table—and schema
+v5 saves both that request and an active temporary status request. Longer-horizon differential
+coverage, continuous SFX streaming, and acoustic guest comparison remain incomplete.
 
 The native world path is runtime-independent from AoM: `app/native_authored_world` loads only
 `data/diorama/terrain`, `rooms`, `voxels`, and the FFA ROM's room graphics. Its

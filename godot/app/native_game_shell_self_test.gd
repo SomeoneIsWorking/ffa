@@ -30,7 +30,8 @@ func _run() -> void:
 		"production scene initializes canonical state but holds simulation before startup choice")
 	_check(entries.size() == 3 and String(entries[0].kind) == "new_game" and
 		String(entries[1].state) == "empty" and String(entries[2].state) == "invalid",
-		"production shell reports New Game plus both empty/invalid native-slot states")
+		"production shell reports New Game plus both empty/invalid native-slot states: %s" %
+		JSON.stringify(entries))
 	_check(game.change_rom_button.visible and not game.rom_setup_overlay.visible,
 		"a configured startup exposes ROM replacement without obscuring New Game and slots")
 	game._show_rom_reselection()
