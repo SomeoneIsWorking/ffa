@@ -11,7 +11,7 @@ namespace ffa::render {
 namespace {
 
 // Shortest way round, so turning from 350 to 10 degrees goes forward through zero rather than the
-// long way about. remainderf is the same trick dusklight uses for its camera bank.
+// long way about. remainderf keeps the authored camera bank in the canonical range.
 float wrap180(float degrees) { return std::remainderf(degrees, 360.0f); }
 
 // Exponential smoothing with a time constant, framerate-independent. dt <= 0 snaps: a headless

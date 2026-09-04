@@ -4,7 +4,7 @@
 // that turns live state into that pose: which mode is active, where the player is, and how the
 // pose moves between one frame and the next.
 //
-// Three modes, after gen1recomp's voxel mod, which offers the same three:
+// Three modes defined by FFA's authored camera contract:
 //
 //   room    the whole room framed from a high corner. With a live player, its target follows the
 //           terrain-projected player anchor; without one, it retains the historical room centre.

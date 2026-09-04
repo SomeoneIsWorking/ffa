@@ -103,9 +103,11 @@ reference for porting mechanics and behaviors into native Godot owners; the supp
 only during initialization for presentation and bounded data tables. The new world is authored in
 Godot rather than inferred from AoM geometry at runtime.
 
-The legacy [SameBoy](https://github.com/LIJI32/SameBoy) core (vendored unmodified) runs the real ROM
-only in the explicit C++ oracle executable. That path exists for byte-exact behavioral comparison,
-reference captures, and decompilation evidence; it is not part of the native session.
+The legacy [SameBoy](https://github.com/LIJI32/SameBoy) core (vendored unmodified) is an interpreter
+that runs the real ROM only in the explicit C++ oracle executable. That path exists for byte-exact
+behavioral comparison, reference captures, and decompilation evidence; it is not part of the native
+session. FFA has no offline guest-code translator, generated guest corpus, or static guest execution
+product.
 
 The C++ oracle's native presentation and hook tables are development instruments. The shipping
 direction is the Godot native session: ported state transitions, adapted input, hand-authored voxel

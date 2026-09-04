@@ -19,6 +19,12 @@ python3 tools/re_frontier.py next        # the RE step that is actually ready
 
 ## Hard rules
 
+**Guest execution policy.** FFA is a low-power-console exception to the portfolio's dynarec
+default: the embedded SameBoy core is the maintained interpreter used by the C++ development oracle
+and diagnostic tools. This project has no offline guest-code translator, generated guest corpus, or
+static guest execution product. The interpreter is not the Godot shipping session and must not be
+mistaken for native gameplay implementation.
+
 **The native remake has one state authority.** `game/native_simulation` owns FFA-faithful gameplay
 state and fixed-step rules; `world/authored_world_geometry` owns checked-in hand-authored terrain,
 floors, and climbs; `app/native_game_session` composes them with input, rendering, and saves. FFA
@@ -26,7 +32,7 @@ and AoM executables are oracles only and never run in the shipping native sessio
 world's FFA ROM dependency is presentation data (room/player art), never a source of 3D geometry.
 It may be opened during native initialization/provisioning to decode those assets; the gameplay state
 and authored world do not use AoM or DX inputs.
-Following Dusklight's composition pattern, the host entry point wires these peers and does not absorb
+Following FFA's composition contract, the host entry point wires these peers and does not absorb
 their implementations.
 
 **Godot is the intended native product and authoring host.** `project.godot` and `godot/game.tscn`
@@ -48,9 +54,9 @@ references and are never opened by the Godot runtime.
 `godot/app/native_room_npc_lifecycle.gd` owns source-room NPC activation/lifetime from the world
 position seam; the session composes it and never substitutes `native-actors.txt` for production.
 `godot/game/ffa_window_transition.gd` owns source-timed window row state; app overlays only draw its
-visible source-row range, following Dusklight's separation of document state from window rendering.
+visible source-row range, following FFA's separation of document state from window rendering.
 
-**Host rendering follows Dusklight's ownership boundaries, adapted to SDL_GPU.** `app/window` owns
+**Host rendering follows FFA's ownership boundaries.** `app/window` owns
 OS window/event presentation, `render/camera_rig` turns game state into a pose,
 `render/camera_view` resolves that pose into one shared basis, `app/rom_room_scene` reconstructs a
 static room's FFA art, `app/native_authored_world` owns native terrain/scene assembly,
