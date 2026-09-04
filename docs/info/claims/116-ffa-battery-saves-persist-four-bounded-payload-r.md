@@ -24,7 +24,3 @@ A byte-identical FFA save path writes any excluded transient address into SRAM, 
 ## Re-confirmed 2026-09-04
 
 The complete 2026-09-04 repository gate and I040 live supplied-ROM save observation passed after native durable/live snapshot separation.
-
-## Re-confirmed 2026-09-04
-
-The complete 2026-09-04 repository gate and I040 live supplied-ROM save observation passed after native durable/live snapshot separation.
