@@ -608,9 +608,9 @@ until 2026-08-11 and are falsified.
 ### godot-level-up — Godot FFA progression threshold and level-up flow
 - status: re-partial
 - deps: disasm-gate, godot-new-game-state
-- evidence: Claim C117 plus byte-identical bank02:`$6720-$6737`: supplied-ROM tables and control flow ground 101 thresholds, four growth rows, level/stat caps, confirmation, HP/MP formulas, full recovery, and the fanfare window's exact row-10/row-0 placement from live player Y; decoder mutations, placement boundaries, and a production session XP-16/Power path are rejected/verified.
+- evidence: Claim C117 plus byte-identical bank02:`$49f7-$4a76,$6720-$6737`: supplied-ROM tables and control flow ground 101 thresholds, four growth rows, level/stat caps, confirmation, HP/MP formulas, full recovery, and dialog `$21`'s setup, eight-row open, `$96`-tick hold, same-tick close setup, eight-row restore, and exact row-10/row-0 placement from live player Y; decoder mutations, every fanfare row boundary, placement boundaries, and a production session XP-16/Power path are rejected/verified.
 - where: godot/assets/ffa_progression_decoder.gd, godot/game/level_up_state.gd, godot/app/native_level_up_overlay.gd, godot/app/native_game_session.gd
-- gap: No live guest-vs-native level-up differential yet. The native state preserves bank02:`$49f7-$4a76`'s `$96`-frame fanfare delay before growth selection. The overlay expands bank02 windowData `$12`, `$14`, `$18`, `$19`, and `$21`'s inclusive width/height deltas, draws bank02:`$676d-$6892`'s exact `$77-$7f` frame tiles from the supplied ROM, and relocates `$21` from tile row 10 to row zero at the source player-Y boundary. Incremental redraw timing and music playback remain incomplete.
+- gap: No live guest-vs-native level-up differential yet. The overlay expands bank02 windowData `$12`, `$14`, `$18`, `$19`, and `$21`'s inclusive width/height deltas and draws bank02:`$676d-$6892`'s exact `$77-$7f` frame tiles from the supplied ROM. The later fullscreen status/growth/confirmation window ordering, its input gates and redraw/restore timing, and music playback remain incomplete.
 - notes: The modal increments level before choice exactly as bank02 increaseLevel does; excess XP can start the next modal only after the current choice completes.
 
 ### godot-npc-death-rewards — Godot FFA NPC death reward transaction

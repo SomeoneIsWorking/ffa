@@ -5,8 +5,8 @@ status: holds
 created: 2026-08-30
 tags: godot,progression,level-up,S010,S016
 depends: godot/assets/ffa_progression_decoder.gd#decode, godot/game/level_up_state.gd#handle_input, godot/app/native_game_session.gd#_fixed_tick
-reconfirmed: 2026-08-30
-verified_at: 2026-08-30 06:15:22
+reconfirmed: 2026-09-04
+verified_at: 2026-09-04 12:44:41
 ---
 
 ## Claim
@@ -24,3 +24,10 @@ A byte-identical build or live guest level-up produces a different threshold ind
 ## Re-confirmed 2026-08-30
 
 Reconfirmed after implementation completion: supplied-ROM decoder 7/7, level-up owner 13/13, player-effect boundary 6/6, production session 74 checks, default launcher render, and complete scripts/verify.py gate all pass; byte-identical disassembly gate reports 10,795 symbols.
+
+## Re-confirmed 2026-09-04
+
+2026-09-04: `scripts/build-rom.sh` rebuilt a byte-identical ROM; `scripts/verify.py` passed the FFA
+progression decoder self-test, the 35-check level-up state test including all 16 dialog `$21` row
+boundaries, the 121-check real-ROM production session test, and the complete 80-script Godot,
+52-CTest, 57-translation-unit landing gate after fanfare lifecycle composition.

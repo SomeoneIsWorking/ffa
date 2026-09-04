@@ -3,6 +3,7 @@ extends RefCounted
 
 const InputFrame = preload("res://godot/game/input_frame.gd")
 const InputTracker = preload("res://godot/game/input_tracker.gd")
+const WindowTransition = preload("res://godot/game/ffa_window_transition.gd")
 
 ## FFA's modal level-up transition from threshold detection through confirmed growth.
 ##
@@ -17,10 +18,16 @@ const MAX_STAT: int = 99
 const MAX_HP: int = 999
 const MAX_MANA: int = 99
 const FANFARE_DELAY_TICKS: int = 0x96
+# Dialog `$21` has inclusive height delta seven: setup plus eight row draws/restores.
+const FANFARE_OUTER_ROWS: int = 8
+const FANFARE_OPEN_TICKS: int = FANFARE_OUTER_ROWS + 1
+const FANFARE_SEQUENCE_TICKS: int = FANFARE_OPEN_TICKS + FANFARE_DELAY_TICKS + FANFARE_OUTER_ROWS
 
 enum Phase {
 	IDLE,
+	FANFARE_OPENING,
 	FANFARE,
+	FANFARE_CLOSING,
 	SELECT_GROWTH,
 	CONFIRM,
 }
@@ -36,6 +43,7 @@ var _progression: RefCounted
 var _thresholds: Array[int] = []
 var _choices: Array[Array] = []
 var _input_tracker: RefCounted = InputTracker.new()
+var _fanfare_window: RefCounted = WindowTransition.new(FANFARE_OUTER_ROWS)
 
 static func create(progression: RefCounted, decoded_tables: Dictionary) -> Dictionary:
 	var state := FfaLevelUpState.new()
@@ -69,21 +77,49 @@ func handle_input(held_buttons: int, main_game_state: int, stats: Dictionary,
 		if not _progression.set_level(_progression.level + 1):
 			return _failure(_progression.validation_error)
 		active = true
-		phase = Phase.FANFARE
-		fanfare_remaining_ticks = FANFARE_DELAY_TICKS
+		phase = Phase.FANFARE_OPENING
+		fanfare_remaining_ticks = 0
 		cursor = 0
 		confirm_yes = true
+		_fanfare_window.reset()
+		var opening: Dictionary = _fanfare_window.begin_open()
+		if not opening.ok:
+			return _failure(String(opening.error))
 		_input_tracker.reset(held_buttons)
 		return {"ok": true, "blocks_gameplay": true, "changed": true, "started": true,
 			"level": _progression.level, "stats_changed": bool(buff_clear.cleared)}
+
+	if phase == Phase.FANFARE_OPENING:
+		var opening_tick: Dictionary = _fanfare_window.tick()
+		if not opening_tick.ok:
+			return _failure(String(opening_tick.error))
+		if bool(opening_tick.opened):
+			phase = Phase.FANFARE
+			fanfare_remaining_ticks = FANFARE_DELAY_TICKS
+		return _blocked(bool(opening_tick.changed))
 
 	if phase == Phase.FANFARE:
 		fanfare_remaining_ticks -= 1
 		if fanfare_remaining_ticks > 0:
 			return _blocked(false)
-		phase = Phase.SELECT_GROWTH
-		_input_tracker.reset(held_buttons)
+		phase = Phase.FANFARE_CLOSING
+		var begun: Dictionary = _fanfare_window.begin_close()
+		if not begun.ok:
+			return _failure(String(begun.error))
+		# openLevelUpStatusScreen calls windowCloseAndRestoreHidden on the same source tick.
+		var setup_tick: Dictionary = _fanfare_window.tick()
+		if not setup_tick.ok:
+			return _failure(String(setup_tick.error))
 		return _blocked(true)
+
+	if phase == Phase.FANFARE_CLOSING:
+		var closing_tick: Dictionary = _fanfare_window.tick()
+		if not closing_tick.ok:
+			return _failure(String(closing_tick.error))
+		if bool(closing_tick.closed):
+			phase = Phase.SELECT_GROWTH
+			_input_tracker.reset(held_buttons)
+		return _blocked(bool(closing_tick.changed))
 
 	var frame: RefCounted = _input_tracker.sample(held_buttons)
 	if phase == Phase.SELECT_GROWTH:
@@ -131,12 +167,20 @@ func next_experience() -> int:
 func current_level() -> int:
 	return int(_progression.level)
 
+func is_fanfare_presenting() -> bool:
+	return phase == Phase.FANFARE_OPENING or phase == Phase.FANFARE or \
+		phase == Phase.FANFARE_CLOSING
+
+func fanfare_window_view() -> Dictionary:
+	return _fanfare_window.view()
+
 func reset() -> void:
 	active = false
 	phase = Phase.IDLE
 	cursor = 0
 	confirm_yes = true
 	fanfare_remaining_ticks = 0
+	_fanfare_window.reset()
 	_input_tracker.reset()
 
 func _initialize(progression: RefCounted, decoded_tables: Dictionary) -> String:

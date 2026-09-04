@@ -28,10 +28,17 @@ func _init() -> void:
 	_check(closing.ok and closing.first_visible_row == 1 and closing.rows.size() == 3 and
 			closing.rows[0][0] == 0x7A and closing.rows[2][0] == 0x7C,
 		"partial closing keeps the remaining middle and bottom suffix at its source rows")
+	var both_text_lines := SourceWindow.visible_text_line_indices(2, 8, 1, 7)
+	var lower_text_line := SourceWindow.visible_text_line_indices(2, 8, 2, 6)
+	var no_text_lines := SourceWindow.visible_text_line_indices(2, 8, 4, 4)
+	_check(both_text_lines.ok and both_text_lines.indices == PackedInt32Array([0, 1]) and
+			lower_text_line.indices == PackedInt32Array([1]) and no_text_lines.indices.is_empty(),
+		"closing restores each source text line only when its containing row is removed")
 	var invalid := SourceWindow.source_tile_rows(Rect2i(19, 17, 2, 2))
 	var invalid_range := SourceWindow.source_tile_rows(Rect2i(11, 1, 7, 3), 4, 1)
-	_check(not invalid.ok and not invalid_range.ok,
-		"window records and visible ranges outside the source tilemap are refused")
+	var invalid_text := SourceWindow.visible_text_line_indices(2, 4, 1, 4)
+	_check(not invalid.ok and not invalid_range.ok and not invalid_text.ok,
+		"window records, visible ranges, and text rows outside the source tilemap are refused")
 	print("native FFA window self-test: %d checks, %d failures" % [_checks, _failures])
 	quit(1 if _failures != 0 else 0)
 

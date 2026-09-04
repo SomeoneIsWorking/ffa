@@ -35,16 +35,19 @@ func _draw() -> void:
 	if _level_up == null or not _level_up.active:
 		return
 	var viewport_size := get_viewport_rect().size
-	draw_rect(Rect2(Vector2.ZERO, viewport_size), Color(0.025, 0.04, 0.08, 0.97), true)
 	var pixel_scale := viewport_size / Vector2(160.0, 144.0)
-	var fanfare: bool = _level_up.phase == _level_up.Phase.FANFARE
-	if fanfare:
+	if _level_up.is_fanfare_presenting():
 		var fanfare_window := NativeWindow.dialog_record_away_from_player(
 			FANFARE_MESSAGE_WINDOW, _player_source_y)
-		_draw_window(viewport_size, fanfare_window)
-		_draw_window_text(viewport_size, fanfare_window,
-			"   LEVEL UP!\nHP/MP RECOVERED!", pixel_scale)
+		var window_view: Dictionary = _level_up.fanfare_window_view()
+		var visible_rows := int(window_view.visible_row_count)
+		_draw_window_rows(viewport_size, fanfare_window, visible_rows,
+			int(window_view.first_visible_row))
+		if _level_up.phase != _level_up.Phase.FANFARE_OPENING:
+			_draw_fanfare_text(viewport_size, fanfare_window, pixel_scale,
+				int(window_view.first_visible_row), visible_rows)
 		return
+	draw_rect(Rect2(Vector2.ZERO, viewport_size), Color(0.025, 0.04, 0.08, 0.97), true)
 	var choice_window := source_window_rect(viewport_size, GROWTH_CHOICES_WINDOW)
 	_draw_window(viewport_size, GROWTH_CHOICES_WINDOW)
 	_draw_window(viewport_size, STATUS_STATS_WINDOW)
@@ -79,6 +82,22 @@ func _draw() -> void:
 
 func _draw_window(viewport_size: Vector2, record: Rect2i) -> void:
 	NativeWindow.draw(self, _font, viewport_size, record)
+
+func _draw_window_rows(viewport_size: Vector2, record: Rect2i, visible_rows: int,
+		first_visible_row: int) -> void:
+	NativeWindow.draw(self, _font, viewport_size, record, visible_rows, first_visible_row)
+
+func _draw_fanfare_text(viewport_size: Vector2, record: Rect2i, pixel_scale: Vector2,
+		first_visible_row: int, visible_rows: int) -> void:
+	var lines := PackedStringArray(["   LEVEL UP!", "HP/MP RECOVERED!"])
+	var visible_lines: Dictionary = NativeWindow.visible_text_line_indices(
+		lines.size(), NativeWindow.outer_tile_rect(record).size.y, first_visible_row, visible_rows)
+	if not visible_lines.ok:
+		return
+	var origin := NativeWindow.content_origin(viewport_size, record)
+	for line_index in visible_lines.indices:
+		_font.draw_text(self, origin + Vector2(0.0, pixel_scale.y * 16.0 * line_index),
+			lines[line_index], pixel_scale, Color.WHITE)
 
 func _draw_window_text(viewport_size: Vector2, record: Rect2i, text: String,
 		pixel_scale: Vector2) -> void:

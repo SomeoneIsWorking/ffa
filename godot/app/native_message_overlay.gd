@@ -34,11 +34,12 @@ func _draw() -> void:
 	var text := String(_message.get("text", ""))
 	var pixel_scale := viewport_size / Vector2(160.0, 144.0)
 	var origin := NativeWindow.content_origin(viewport_size, window_record)
-	var visible_end_row := first_visible_row + visible_rows
-	var line_index := 0
-	for line in text.split("\n"):
-		var source_row := 1 + line_index * 2
-		if source_row >= first_visible_row and source_row < visible_end_row:
-			_font.draw_text(self, origin + Vector2(0.0, pixel_scale.y * 16.0 * line_index),
-				line, pixel_scale, Color.WHITE)
-		line_index += 1
+	var lines := text.split("\n")
+	var visible_lines: Dictionary = NativeWindow.visible_text_line_indices(
+		lines.size(), NativeWindow.outer_tile_rect(window_record).size.y,
+		first_visible_row, visible_rows)
+	if not visible_lines.ok:
+		return
+	for line_index in visible_lines.indices:
+		_font.draw_text(self, origin + Vector2(0.0, pixel_scale.y * 16.0 * line_index),
+			lines[line_index], pixel_scale, Color.WHITE)

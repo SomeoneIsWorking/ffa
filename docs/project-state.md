@@ -106,9 +106,12 @@ block, source-positioned HP/mana/money, and the exact `$f8-$fe` empty/partial/fu
 The message and level-up fanfare boundaries also reproduce bank02:`$6720-$6737`: source player Y
 below the lower dialog's tile row keeps it at row 10, while player pixel Y `$50` or later relocates
 dialog types `$06` and `$21` to row zero.
-Dialog `$06` and status `$20` now share the source call sequence: one setup tick, one top-to-bottom
-draw per outer row, close setup, then top-to-bottom restoration that leaves the lower suffix visible.
-Level-up's additional multi-window redraw sequence remains a presentation gap.
+Dialog `$06`, status `$20`, and level-up recovery dialog `$21` now share the source call sequence:
+one setup tick, one top-to-bottom draw per outer row, close setup, then top-to-bottom restoration that
+leaves the lower suffix visible. Dialog `$21` completes all eight row draws before its `$96`-tick
+fanfare hold, restores all eight rows before exposing growth input, and remains over the live world
+instead of fabricating a fullscreen backdrop. Level-up's subsequent fullscreen status, growth, and
+confirmation window sequence remains a presentation gap.
 
 ### S007 — Preserve gameplay flow and interaction beyond room rendering
 
@@ -127,10 +130,10 @@ synthesis as an unimplemented step.
 
 Evidence: `scripts/verify.py` runs clang-format, the structure ratchet, Python instrument selftests,
 a Clang/Ninja build, CTest, the application selftest, and clang-tidy. The most recent complete gate
-passed on 2026-09-04 after the shared native-window-transition milestone: format; the 409-file structure
-check with the Godot session held at its 757-line ratchet; every Python instrument selftest; the
-Godot editor load and all 80 configured Godot self-tests, including the exact setup/open/close row
-transition discriminator, thirteen asset-cache checks,
+passed on 2026-09-04 after the level-up recovery-window lifecycle milestone: format; the 409-file
+structure check with the Godot session held at its 757-line ratchet; every Python instrument
+selftest; the Godot editor load and all 80 configured Godot self-tests, including the shared exact
+setup/open/close row discriminator, every one of dialog `$21`'s 16 row boundaries, thirteen asset-cache checks,
 ten real-scene player-status-presentation checks, 121 real-ROM session checks, and twelve
 production-scene startup checks plus seven real-ROM status-infliction checks; the exact 84-byte/scalar new-game, 480-case/36,992-tick NPC-action,
 and eight-case player-shield-contact live oracles with mutations rejected; 52/52 CTest cases;

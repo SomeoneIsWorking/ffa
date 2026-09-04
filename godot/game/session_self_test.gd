@@ -87,7 +87,7 @@ func _run_real_session() -> void:
 	var level_tick_before: int = session._player.tick_count
 	var xp_reward: Dictionary = session.apply_native_script_event({"op": "give_xp", "amount": 16})
 	session._fixed_tick(0)
-	for _tick in session._level_up.FANFARE_DELAY_TICKS:
+	for _tick in session._level_up.FANFARE_SEQUENCE_TICKS:
 		session._fixed_tick(0)
 	_check(xp_reward.ok and session._level_up.active and session._progression.level == 2 and
 		session.level_up_overlay.visible,

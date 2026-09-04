@@ -65,6 +65,22 @@ static func source_tile_rows(record: Rect2i, visible_rows: int = -1,
 		rows.append(row)
 	return {"ok": true, "outer": outer, "first_visible_row": first_visible_row, "rows": rows}
 
+## FFA text rows occupy every second source tile row inside a window. Return only the lines whose
+## source rows have not yet been restored during a top-to-bottom close.
+static func visible_text_line_indices(line_count: int, outer_rows: int, first_visible_row: int,
+		visible_rows: int, first_text_row: int = 1, row_stride: int = 2) -> Dictionary:
+	if line_count < 0 or outer_rows <= 0 or first_visible_row < 0 or visible_rows < 0 or \
+			first_visible_row + visible_rows > outer_rows or first_text_row < 0 or row_stride <= 0 or \
+			(line_count > 0 and first_text_row + (line_count - 1) * row_stride >= outer_rows):
+		return {"ok": false, "error": "FFA window text row range is invalid"}
+	var visible_end_row := first_visible_row + visible_rows
+	var indices := PackedInt32Array()
+	for line_index in line_count:
+		var source_row := first_text_row + line_index * row_stride
+		if source_row >= first_visible_row and source_row < visible_end_row:
+			indices.append(line_index)
+	return {"ok": true, "indices": indices}
+
 static func draw(canvas: CanvasItem, font: RefCounted, viewport_size: Vector2,
 		record: Rect2i, visible_rows: int = -1, first_visible_row: int = 0,
 		fill: Color = Color(0.025, 0.04, 0.08, 0.97), tint: Color = Color.WHITE) -> bool:
