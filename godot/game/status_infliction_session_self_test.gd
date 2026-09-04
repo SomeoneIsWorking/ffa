@@ -3,6 +3,7 @@ extends SceneTree
 const InputFrame = preload("res://godot/game/input_frame.gd")
 const PlayerStatus = preload("res://godot/game/player_status.gd")
 const StatusTestSupport = preload("res://godot/game/status_test_support.gd")
+const SfxDecoder = preload("res://godot/audio/ffa_apu_sfx_decoder.gd")
 
 var _checks := 0
 var _failures: Array[String] = []
@@ -36,9 +37,23 @@ func _run() -> void:
 		not session._player_status.has(PlayerStatus.MOOGLE) and session._player_defense == 6,
 		"the shipping hit boundary defers status/DP and requests source SFX $06")
 	var endless: Dictionary = session.native_audio.request_sfx(0x17)
-	_check(not endless.ok and String(endless.error).contains("streaming playback") and
-		session.native_audio.last_sfx_request == 0x06,
-		"one-shot playback refuses a decoded endless effect without truncating the prior request")
+	_check(endless.ok and endless.streaming and endless.sample_count > 0 and
+		session.native_audio.last_sfx_request == 0x17 and
+		session.native_audio._sfx_stream_synthesizer.active,
+		"the production audio owner continuously streams decoded endless effect $17")
+	var first_streamed_count: int = session.native_audio.last_rendered_sample_count
+	session.native_audio._process(0.1)
+	_check(session.native_audio.last_rendered_sample_count >= first_streamed_count and
+		session.native_audio._music_synthesizer._channel_1_suppressed,
+		"endless SFX streaming retains its source loop and music suppression across buffers")
+	var rejected_sfx: Dictionary = session.native_audio.request_sfx(SfxDecoder.REQUEST_COUNT + 1)
+	_check(not rejected_sfx.ok and session.native_audio.last_sfx_request == 0x17 and
+		session.native_audio._sfx_stream_synthesizer.active,
+		"an invalid request is rejected without truncating the active source loop")
+	var finite_replacement: Dictionary = session.native_audio.request_sfx(0x06)
+	_check(finite_replacement.ok and session.native_audio.last_sfx_request == 0x06 and
+		session.native_audio._sfx_stream_synthesizer == null,
+		"a later finite source request replaces and terminates the endless stream")
 	for _tick in 5:
 		session._fixed_tick(InputFrame.A)
 	session._fixed_tick(InputFrame.A)

@@ -35,8 +35,10 @@ writes to continuously buffered stereo oscillators without making chunk boundari
 cadence. Level-up routes `$07 -> $1c -> $07`; Moogle and ordinary status routes request `$12` and
 `$1e` temporarily, restoring the persistent request only after the last lower status clears.
 `sSET_MUSIC` is the persistent selection boundary—there is no separate room-music table—and schema
-v5 saves both that request and an active temporary status request. Longer-horizon differential
-coverage, continuous SFX streaming, and acoustic guest comparison remain incomplete.
+v5 saves both that request and an active temporary status request. Finite SFX use one bounded
+buffer; endless SFX retain event cursors and oscillator phases across generator buffers until
+another source request replaces them. Longer-horizon differential coverage and acoustic guest
+comparison remain incomplete.
 
 The native world path is runtime-independent from AoM: `app/native_authored_world` loads only
 `data/diorama/terrain`, `rooms`, `voxels`, and the FFA ROM's room graphics. Its

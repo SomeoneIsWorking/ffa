@@ -3,6 +3,7 @@ extends AudioStreamPlayer
 
 const Decoder = preload("res://godot/audio/ffa_apu_sfx_decoder.gd")
 const Synthesizer = preload("res://godot/audio/ffa_apu_sfx_synthesizer.gd")
+const SfxStream = preload("res://godot/audio/ffa_apu_sfx_stream.gd")
 const MusicDecoder = preload("res://godot/audio/ffa_apu_music_decoder.gd")
 const MusicSynthesizer = preload("res://godot/audio/ffa_apu_music_synthesizer.gd")
 
@@ -16,10 +17,13 @@ var persistent_music_request := 0
 var last_music_buffer_sample_count := 0
 var last_music_buffer_peak := 0.0
 var playback_error := ""
+var sfx_playback_error := ""
 var _programs: Dictionary = {}
 var _music_synthesizer: RefCounted = MusicSynthesizer.new()
 var _music_playback: AudioStreamGeneratorPlayback
 var _sfx_player: AudioStreamPlayer
+var _sfx_stream_synthesizer: RefCounted
+var _sfx_stream_playback: AudioStreamGeneratorPlayback
 var _sfx_remaining_seconds := 0.0
 var _restore_music_request := -1
 var _has_restore_music := false
@@ -28,11 +32,16 @@ func _ready() -> void:
 	_ensure_sfx_player()
 
 func _process(_delta: float) -> void:
+	if _sfx_stream_playback != null:
+		var sfx_pumped := _pump_sfx()
+		if not sfx_pumped.ok:
+			sfx_playback_error = String(sfx_pumped.error)
+			_stop_sfx_playback()
+			push_error(sfx_playback_error)
 	if _sfx_remaining_seconds > 0.0:
 		_sfx_remaining_seconds = maxf(0.0, _sfx_remaining_seconds - _delta)
 		if _sfx_remaining_seconds == 0.0:
-			_sfx_player.stop()
-			_music_synthesizer.set_channel_1_suppressed(false)
+			_stop_sfx_playback()
 	if _music_playback != null and _music_synthesizer.active:
 		var pumped := _pump_music()
 		if not pumped.ok:
@@ -57,6 +66,7 @@ func configure(decoded: Dictionary, decoded_music: Dictionary) -> String:
 	_ensure_sfx_player()
 	validation_error = ""
 	playback_error = ""
+	sfx_playback_error = ""
 	return ""
 
 func request_sfx(request_id: int) -> Dictionary:
@@ -66,12 +76,12 @@ func request_sfx(request_id: int) -> Dictionary:
 		return _failure("sound-effect request $%02x is outside the decoded 1..$%02x set" %
 			[request_id, Decoder.REQUEST_COUNT])
 	var program: Dictionary = _programs[request_id]
-	if int(program.get("total_ticks", -2)) < 0:
-		return _failure("sound-effect request $%02x loops indefinitely and requires streaming playback" %
-			request_id)
+	if int(program.get("total_ticks", -2)) == -1:
+		return _start_streaming_sfx(request_id, program)
 	var rendered := Synthesizer.render(program, mix_rate)
 	if not rendered.ok:
 		return rendered
+	_stop_sfx_playback()
 	_ensure_sfx_player()
 	var generator := AudioStreamGenerator.new()
 	generator.mix_rate = float(mix_rate)
@@ -86,6 +96,7 @@ func request_sfx(request_id: int) -> Dictionary:
 	_sfx_remaining_seconds = float(rendered.sample_count) / float(mix_rate)
 	last_sfx_request = request_id
 	last_rendered_sample_count = int(rendered.sample_count)
+	sfx_playback_error = ""
 	return {"ok": true, "request_id": request_id,
 		"sample_count": last_rendered_sample_count, "loop_limited": bool(rendered.loop_limited)}
 
@@ -168,12 +179,10 @@ func restore(snapshot_data: Dictionary) -> Dictionary:
 
 func reset() -> void:
 	stop_music()
-	if _sfx_player != null:
-		_sfx_player.stop()
-	_sfx_remaining_seconds = 0.0
-	_music_synthesizer.set_channel_1_suppressed(false)
+	_stop_sfx_playback()
 	last_sfx_request = -1
 	last_rendered_sample_count = 0
+	sfx_playback_error = ""
 	_restore_music_request = -1
 	_has_restore_music = false
 
@@ -183,7 +192,7 @@ func _start_music(request_id: int) -> Dictionary:
 	var error: String = _music_synthesizer.start(request_id)
 	if not error.is_empty():
 		return _failure(error)
-	_music_synthesizer.set_channel_1_suppressed(_sfx_remaining_seconds > 0.0)
+	_music_synthesizer.set_channel_1_suppressed(_sfx_is_active())
 	var generator := AudioStreamGenerator.new()
 	generator.mix_rate = float(mix_rate)
 	generator.buffer_length = 0.25
@@ -220,6 +229,63 @@ func _pump_music() -> Dictionary:
 	for sample in rendered.samples:
 		last_music_buffer_peak = maxf(last_music_buffer_peak, maxf(absf(sample.x), absf(sample.y)))
 	return {"ok": true, "sample_count": available}
+
+func _start_streaming_sfx(request_id: int, program: Dictionary) -> Dictionary:
+	var synthesizer: RefCounted = SfxStream.new()
+	var error: String = synthesizer.start(program, mix_rate)
+	if not error.is_empty():
+		return _failure(error)
+	_stop_sfx_playback()
+	_ensure_sfx_player()
+	var generator := AudioStreamGenerator.new()
+	generator.mix_rate = float(mix_rate)
+	generator.buffer_length = 0.25
+	_sfx_player.stream = generator
+	_sfx_player.play()
+	_sfx_stream_playback = _sfx_player.get_stream_playback() as AudioStreamGeneratorPlayback
+	if _sfx_stream_playback == null:
+		_sfx_player.stop()
+		return _failure("native audio could not start the sound-effect stream")
+	_sfx_stream_synthesizer = synthesizer
+	var pumped := _pump_sfx()
+	if not pumped.ok:
+		_stop_sfx_playback()
+		return pumped
+	_sfx_remaining_seconds = 0.0
+	_music_synthesizer.set_channel_1_suppressed(true)
+	last_sfx_request = request_id
+	last_rendered_sample_count = int(synthesizer.rendered_sample_count)
+	sfx_playback_error = ""
+	return {"ok": true, "request_id": request_id,
+		"sample_count": int(pumped.sample_count), "streaming": true}
+
+func _pump_sfx() -> Dictionary:
+	if _sfx_stream_playback == null or _sfx_stream_synthesizer == null:
+		return _failure("native sound effect has no generator playback")
+	var available := _sfx_stream_playback.get_frames_available()
+	if available <= 0:
+		return {"ok": true, "sample_count": 0}
+	var rendered: Dictionary = _sfx_stream_synthesizer.render(available)
+	if not rendered.ok:
+		return rendered
+	if not _sfx_stream_playback.push_buffer(rendered.samples):
+		return _failure("native audio could not queue %d sound-effect samples" % available)
+	last_rendered_sample_count = int(_sfx_stream_synthesizer.rendered_sample_count)
+	return {"ok": true, "sample_count": int(rendered.sample_count)}
+
+func _sfx_is_active() -> bool:
+	return _sfx_remaining_seconds > 0.0 or \
+		(_sfx_stream_synthesizer != null and _sfx_stream_synthesizer.active)
+
+func _stop_sfx_playback() -> void:
+	if _sfx_player != null:
+		_sfx_player.stop()
+	if _sfx_stream_synthesizer != null:
+		_sfx_stream_synthesizer.stop()
+	_sfx_stream_synthesizer = null
+	_sfx_stream_playback = null
+	_sfx_remaining_seconds = 0.0
+	_music_synthesizer.set_channel_1_suppressed(false)
 
 func _stop_music_playback() -> void:
 	stop()
