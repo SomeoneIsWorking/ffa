@@ -1,4 +1,4 @@
-[gd_scene load_steps=20 format=3]
+[gd_scene load_steps=21 format=3]
 
 [ext_resource type="Script" path="res://godot/app/native_game_session.gd" id="1_session"]
 [ext_resource type="Script" path="res://godot/app/native_game_shell.gd" id="1_shell"]
@@ -17,6 +17,7 @@
 [ext_resource type="Script" path="res://godot/app/native_message_overlay.gd" id="14_message_overlay"]
 [ext_resource type="Script" path="res://godot/app/native_will_bar.gd" id="15_will_bar"]
 [ext_resource type="Script" path="res://godot/app/native_status_overlay.gd" id="16_status_overlay"]
+[ext_resource type="Script" path="res://godot/audio/native_audio.gd" id="17_native_audio"]
 
 [sub_resource type="Environment" id="Environment_game"]
 background_mode = 1
@@ -30,6 +31,9 @@ albedo_color = Color(0.035, 0.047, 0.075, 1)
 
 [node name="FFANativeGame" type="Node3D"]
 script = ExtResource("1_shell")
+
+[node name="NativeAudio" type="AudioStreamPlayer" parent="."]
+script = ExtResource("17_native_audio")
 
 [node name="Session" type="Node3D" parent="."]
 process_mode = 4

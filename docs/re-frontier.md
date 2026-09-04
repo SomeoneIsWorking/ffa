@@ -479,12 +479,12 @@ until 2026-08-11 and are falsified.
 ## audio
 
 ### audio — GB APU synthesis from ROM channel programs
-- status: todo
+- status: re-partial
 - deps: sm83-core
-- evidence:
-- where:
-- gap:
-- notes:
+- evidence: Claim C131 and instrument I043. The byte-identical bank-$0f soundEffectPlay/soundEffectPlayStep path selects 37 one-based paired programs. Its complete bounded execution matches the shipping decoder for 37/37 requests and 178/178 channel-1/channel-4 register events, including duration cadence, finite termination, and repeated-state loop spans. Status infliction now audibly routes request `$06` through the native pulse/noise synthesizer and Godot playback owner.
+- where: third_party/FFA-Disassembly/src/bank0F_soundengine.asm, godot/audio/{ffa_apu_sfx_decoder,ffa_apu_sfx_synthesizer,native_audio,sfx_register_oracle_runner}.gd, godot/assets/ffa_asset_cache.gd, godot/app/native_game_session.gd, src/app/sfx_register_oracle_main.cpp, tools/check_sfx_register_oracle.py
+- gap: The 30 music programs, three music channels, wave tables, vibrato/volume envelopes, and music request/resume lifecycle are not decoded or synthesized. Endless SFX programs are represented exactly but need streaming playback. Native PCM follows documented DMG formulas and deterministic tests but lacks an acoustic guest comparison.
+- notes: Shipping sound never executes SameBoy or the guest sound engine. I043 invokes the guest only as an out-of-process oracle and its comparator rejects a changed register byte or incomplete 36/37 matrix.
 
 ## reimpl
 
@@ -610,7 +610,7 @@ until 2026-08-11 and are falsified.
 - deps: disasm-gate, godot-new-game-state
 - evidence: Claim C117 and instrument I037 plus byte-identical bank02:$48a9-$504e,$531c-$5398,$5880-$5b8b,$6720-$6737,$7693-$7734: supplied-ROM tables and control flow ground 101 thresholds, four growth rows, level/stat caps, confirmation, HP/MP formulas, full recovery, dialog $21 setup/content/hold/restore, the ordered $12/$13/$14/$1a/$15 status chain, $17/$18 replacement, $19 confirmation, the pre-confirmation four-item $12 preview refresh, and post-commit status redraw. The bounded live SameBoy and shipping-Godot Power route matches all 160 ordered presentation/state events, verifies fanfare request $1c and restoration of track 7 in the guest, and rejects a removed preview-refresh event.
 - where: godot/assets/ffa_progression_decoder.gd, godot/game/{ffa_window_content_transition,level_up_state,level_up_window_sequence}.gd, godot/app/{native_level_up_overlay,native_game_session}.gd, src/app/level_up_lifecycle_oracle_main.cpp, godot/game/level_up_lifecycle_oracle_runner.gd, tools/check_level_up_lifecycle_oracle.py
-- gap: The overlay expands all eight level-up windowData records, draws bank02:$676d-$6892 exact $77-$7f frame tiles, and preserves the live-oracle-matched content/lifecycle order. Native playback of the observed fanfare $1c and restoration of the prior music remains incomplete because no native audio subsystem exists.
+- gap: The overlay expands all eight level-up windowData records, draws bank02:$676d-$6892 exact $77-$7f frame tiles, and preserves the live-oracle-matched content/lifecycle order. The native audio owner currently handles SFX only; playback of the observed fanfare $1c and restoration of the prior music remain incomplete until music sequencing exists.
 - notes: The modal now preserves source ordering: recovery and the first status display precede `increaseLevel`; growth choices follow it; excess XP can start the next modal only after post-growth status dismissal.
 
 ### godot-npc-death-rewards — Godot FFA NPC death reward transaction
@@ -650,5 +650,5 @@ until 2026-08-11 and are falsified.
 - deps: disasm-gate, godot-new-game-state, godot-save-load-contract
 - evidence: Claims C127/C128/C129/C130, I042, and issues #135/#136: byte-identical bank02 `$77af-$78ae`, `$78b5-$78c5`, `$79ba-$79d1`, and `$4f79-$4f8f` ground the status window's five-call open, one-bit-per-frame Moogle-to-Poison scan, fresh-input dismissal, five-call top-down close, deferred status/timer application, SFX `$06`, Moogle/ordinary music `$12/$1e`, Moogle save/zero/restore, and active equipment recompute; bank01 `$4a29-$4a38` skips normal A/B actions but continues into d-pad movement; `$48be-$4978` selects eight Moogle poses with `$c0`. The apparent Stone C-bit clear is dead before final animation selection. The 29-case supplied-ROM differential matches the complete DP transaction, four input routes, and all 24 normal/Moogle/Stone direction-phase poses against the shipping owners. Focused status/input/cache/presentation tests and the real-ROM production session cover modal timing, infliction, equipment replacement, snapshot reconstruction, texture swaps, item clearing, and natural 480-tick expiry.
 - where: third_party/FFA-Disassembly/src/bank01_player.asm, third_party/FFA-Disassembly/src/bank02_player_menus.asm, third_party/FFA-Disassembly/src/bank08.asm, godot/assets/ffa_player_decoder.gd, godot/app/player_billboard.gd, godot/app/native_status_infliction_controller.gd, godot/app/native_status_infliction_overlay.gd, godot/game/player_status.gd, godot/game/player_status_runtime.gd, godot/game/player_status_infliction.gd, godot/game/attack_state.gd, godot/app/native_game_session.gd, godot/game/player_status_infliction_self_test.gd, godot/game/status_infliction_session_self_test.gd, godot/game/player_status_presentation_self_test.gd
-- gap: The native controller records the exact source music request but audio playback remains unimplemented.
+- gap: Status SFX `$06` now plays through the native audio owner. The exact Moogle/ordinary music requests `$12/$1e` remain recorded but silent until native music-program sequencing exists.
 - notes: The base DP is always re-derived from current stats/equipment; it is not a second persisted authority. The runtime merely exposes zero while Moogle is active, matching the source's recompute-then-zero order. Neither Moogle nor Stone disables movement. Moogle skips A/B before the d-pad branch; Stone's C-bit clear has no surviving effect on movement or animation.

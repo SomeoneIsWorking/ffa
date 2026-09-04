@@ -53,6 +53,8 @@ during initialization to prepare presentation assets; AoM and DX inputs remain o
 references and are never opened by the Godot runtime.
 `godot/app/native_room_npc_lifecycle.gd` owns source-room NPC activation/lifetime from the world
 position seam; the session composes it and never substitutes `native-actors.txt` for production.
+`godot/audio` owns source-program decoding, native DMG synthesis, and Godot playback; the session
+may issue semantic SFX/music requests but never executes a guest machine to produce shipping audio.
 `godot/game/ffa_window_transition.gd` owns source-timed window row state; app overlays only draw its
 visible source-row range, following FFA's separation of document state from window rendering.
 

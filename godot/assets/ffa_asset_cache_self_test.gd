@@ -60,7 +60,9 @@ func _run() -> void:
 		bundle.map00_room_scripts.rooms[5 * 16 + 7].npc_type_candidates[0].spawn_columns == PackedByteArray([0, 1]) and
 		bundle.item_definitions.size() == 57 and
 			bundle.spell_definitions.size() == 8 and bundle.equipment_definitions.size() == 46 and
-			bundle.progression_tables.thresholds.size() == 101 and bundle.random_table.size() == 256,
+			bundle.progression_tables.thresholds.size() == 101 and bundle.random_table.size() == 256 and
+			bundle.sound_effect_programs.request_count == 37 and
+			bundle.sound_effect_programs.programs.size() == 37,
 		"the durable bundle preserves decoder denominators, source-spawn definitions, guarded room setup, and Moogle's source range")
 	var without_rom := AssetCache.load_cache(ACTOR_IDS, CACHE_PATH)
 	_check(without_rom.ok and without_rom.bundle == bundle,

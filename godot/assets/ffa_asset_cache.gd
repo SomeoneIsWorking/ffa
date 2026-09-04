@@ -14,12 +14,13 @@ const ProjectileDecoder = preload("res://godot/assets/ffa_projectile_decoder.gd"
 const FontDecoder = preload("res://godot/assets/ffa_font_decoder.gd")
 const ItemDecoder = preload("res://godot/assets/ffa_item_decoder.gd")
 const ProgressionDecoder = preload("res://godot/assets/ffa_progression_decoder.gd")
+const ApuSfxDecoder = preload("res://godot/audio/ffa_apu_sfx_decoder.gd")
 const RandomState = preload("res://godot/game/ffa_random.gd")
 const DeathChestConversion = preload("res://godot/game/death_chest_conversion.gd")
 
 const DEFAULT_CACHE_PATH := "user://ffa-install/assets-v1.bin"
 const CACHE_FORMAT := "ffa-native-assets"
-const CACHE_VERSION := 17
+const CACHE_VERSION := 18
 const CACHE_MAX_BYTES := 8 * 1024 * 1024
 const CACHE_MAGIC_HEX := "4646414341434845"
 const DIGEST_HEX_BYTES := 64
@@ -217,6 +218,9 @@ static func _build_bundle(rom: PackedByteArray, authored_actor_ids: Array[int]) 
 	var progression := ProgressionDecoder.decode(rom)
 	if not progression.ok:
 		return _decode_failure("progression tables", progression)
+	var sound_effects := ApuSfxDecoder.decode(rom)
+	if not sound_effects.ok:
+		return _decode_failure("APU sound-effect programs", sound_effects)
 	var random_table := rom.slice(RandomState.TABLE_OFFSET,
 		RandomState.TABLE_OFFSET + RandomState.TABLE_SIZE)
 	var bundle := {
@@ -239,6 +243,7 @@ static func _build_bundle(rom: PackedByteArray, authored_actor_ids: Array[int]) 
 		"spell_definitions": item_tables.spells,
 		"equipment_definitions": item_tables.equipment,
 		"progression_tables": progression,
+		"sound_effect_programs": sound_effects,
 		"random_table": random_table,
 	}
 	var bundle_error := _validate_bundle(bundle, definition_ids.ids)
@@ -358,6 +363,12 @@ static func _validate_bundle(bundle: Dictionary, definition_ids: Array[int]) -> 
 	var random_table: Variant = bundle.get("random_table", PackedByteArray())
 	if not random_table is PackedByteArray or random_table.size() != RandomState.TABLE_SIZE:
 		return "random table is not %d bytes" % RandomState.TABLE_SIZE
+	var sound_effects: Variant = bundle.get("sound_effect_programs", {})
+	if not sound_effects is Dictionary:
+		return "sound-effect programs are missing"
+	var sound_effect_error := ApuSfxDecoder.validate(sound_effects)
+	if not sound_effect_error.is_empty():
+		return sound_effect_error
 	return ""
 
 static func _normalize_actor_ids(actor_ids: Array) -> Dictionary:

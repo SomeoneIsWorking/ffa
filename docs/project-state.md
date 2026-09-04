@@ -12,7 +12,7 @@ codemap describes ownership, and the RE frontier describes evidence order; none 
 | S005 | Derive and render faithful world terrain geometry | partial | S002 | — |
 | S006 | Present native actors and live UI state in the diorama | partial | S001, S003, S004 | — |
 | S007 | Preserve gameplay flow and interaction beyond room rendering | partial | S001, S002 | — |
-| S008 | Synthesize native audio from the guest APU programs | missing | S001 | — |
+| S008 | Synthesize native audio from the guest APU programs | partial | S001 | — |
 | S009 | Verify first-party structure, formatting, lint, build, tests, and instruments | verified | — | — |
 | S010 | Run a native simulation faithful to FFA's game feel and rules | partial | S001, S002 | G001 |
 | S011 | Import and query the complete corresponding AoM world geometry and collision | partial | — | G001 |
@@ -129,24 +129,35 @@ story, combat, menu, and world traversal are not verified.
 
 ### S008 — Synthesize native audio from the guest APU programs
 
-Missing capability: no native audio subsystem exists; `docs/re-frontier.md` still lists APU
-synthesis as an unimplemented step.
+Evidence: `godot/audio` now owns the shipping audio boundary. Provisioning decodes all 37 one-based
+bank-$0f SFX programs into address-free channel-1/channel-4 register events, finite programs render
+through native DMG pulse/sweep/envelope/noise formulas, and status infliction plays request `$06`
+through a Godot `AudioStreamPlayer` as 16,000 samples at 48 kHz. Instrument I043 runs the supplied
+byte-identical guest sound engine only out of process and matches all 178 event ticks, duration bytes,
+register bytes, terminations, and loop spans exactly against the shipping decoder (claim C131).
+
+Gap: native music-program sequencing/playback is absent; level-up `$1c`, Moogle `$12`, and ordinary
+status `$1e` requests therefore remain silent. The source's endless SFX programs are decoded with
+explicit loop spans but one-shot playback refuses them until a continuous streaming owner exists.
+PCM output follows native DMG formulas but has not yet been compared acoustically with the guest.
 
 ### S009 — Verify first-party structure, formatting, lint, build, tests, and instruments
 
 Evidence: `scripts/verify.py` runs clang-format, the structure ratchet, Python instrument selftests,
 a Clang/Ninja build, CTest, the application selftest, and clang-tidy. The most recent complete gate
-passed on 2026-09-04 after the live level-up lifecycle milestone: format; the 415-file
-structure check with the Godot session held at its 757-line ratchet; every Python instrument
-selftest; the Godot editor load and all 82 configured Godot self-tests, including the shared exact
+passed on 2026-09-04 after the native sound-effect playback milestone: format; the 431-file
+structure check with the Godot session reduced below its 757-line ratchet to 755 lines; every Python
+instrument selftest; the Godot editor load and all 84 configured Godot self-tests, including the
+five-check SFX decoder and five-check native DMG synthesizer discriminators, the shared exact
 setup/open/close row discriminator, dialog `$21`'s frame and three content boundaries, all 191
 fullscreen level-up sequence checks, all 44 level-up state checks, eleven combat-input checks,
 three dedicated real-ROM production level-up checks, thirteen asset-cache checks,
 ten real-scene player-status-presentation checks, 118 general real-ROM session checks, and twelve
 production-scene startup checks plus seven real-ROM status-infliction checks; the exact 84-byte/scalar new-game, 480-case/36,992-tick NPC-action,
-eight-case player-shield-contact, and 160-event level-up lifecycle live oracles with mutations
-rejected; 54/54 CTest cases; 16/16 application selftests; and all 58 configured first-party translation units under aggregate
-clang-tidy. The SameBoy LCD-line hook can serialize a bounded contiguous scanout with registers,
+eight-case player-shield-contact, 160-event level-up lifecycle, and 37-request/178-event SFX-register
+live oracles with mutations rejected; 66/66 CTest cases; 16/16 application selftests; and all 63
+configured first-party translation units under aggregate clang-tidy. The SameBoy LCD-line hook can
+serialize a bounded contiguous scanout with registers,
 VRAM, OAM, and palette RAM; `tools/extract/check_ppu_capture.py` rejects malformed or undersized
 captures, replays captured BG/window rows against the framebuffer, and its selftest mutates both
 the header, line denominator, and sprite compositor. Its DMG replay now covers colour-zero
@@ -362,8 +373,8 @@ composes those flags with the authoritative RNG, vitals, and derived-combat owne
 Moogle-to-Poison label scan, fresh-button dismissal, and deferred application while
 `godot/game/ffa_window_transition.gd` owns the shared exact setup-plus-row open/close sequence;
 the app controller pauses the production session, applies the pending status only after close, and
-records source SFX `$06` plus Moogle/ordinary music requests `$12/$1e` without claiming audio
-playback (issue #135). In particular,
+plays source SFX `$06` through the native audio owner while retaining Moogle/ordinary music requests
+`$12/$1e` for the still-missing music sequencer (issues #135/#139). In particular,
 Moogle exposes zero total DP while retaining the latest equipment-derived base DP; equipment changes
 while transformed update that base, and item clearing, natural expiry, and snapshot reconstruction
 all restore or reapply the projection through the same boundary (claim C127). I042 matches that live

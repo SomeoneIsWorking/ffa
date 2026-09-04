@@ -12,8 +12,9 @@ and the process-held native session; `godot/app/native_game_session.gd` composes
 but does not own startup presentation or save-slot discovery. `godot/game` owns deterministic
 gameplay rules and state, `godot/world` owns authored topology and occupancy, `godot/assets` owns
 bounded FFA ROM selection, validation, transactional private import, decoder execution, and the
-versioned asset-cache bundle, while `godot/app` owns scene lifecycle, provisioning composition, and
-presentation adapters.
+versioned asset-cache bundle, `godot/audio` owns source-program decoding, native synthesis, and
+Godot playback, while `godot/app` owns scene lifecycle, provisioning composition, and presentation
+adapters.
 
 The C++ path is a development oracle and renderer/probe host. `src/gb` owns the SameBoy guest,
 `src/hooks` owns guest-call interception, `src/probe` owns observation, `src/game` owns
@@ -27,6 +28,7 @@ session.
 godot/
 ├── app/       scene shell, session composition, input translation, overlays, actor presentation
 ├── assets/    FFA ROM selection/validation/private import and bounded table/art decoders
+├── audio/     FFA sound-program decoding, native DMG synthesis, and Godot playback
 ├── editor/    terrain authoring dock and inspection overlay
 ├── game/      deterministic gameplay, startup/menu state, inventory, progression, saves, actors
 ├── world/     authored terrain/topology, navigation, event triggers, voxel props and occupancy
@@ -54,6 +56,7 @@ packaging/      redistributable desktop identity assets; never supplied or deriv
 | Subsystem | Responsibility | Current / target location | Entry point or interface | Deep doc |
 |---|---|---|---|---|
 | Native game shell | Compose missing-ROM setup, startup state, save-slot summaries, and the process-held session; reload after accepting a ROM and release gameplay only after input release | `godot/app/native_game_shell.gd`, `godot/game.tscn` | `handle_startup_input`, `_accept_rom_selection`, `refresh_slot_summaries` | [`orientation.md`](orientation.md) |
+| Native audio | Decode all 37 one-based FFA SFX programs into address-free register events, synthesize finite pulse/noise programs, and own Godot playback separately from game-state request sites | `godot/audio/{ffa_apu_sfx_decoder,ffa_apu_sfx_synthesizer,native_audio}.gd`; differential: `src/app/sfx_register_oracle_main.cpp`, `godot/audio/sfx_register_oracle_runner.gd`, `tools/check_sfx_register_oracle.py` | `FfaApuSfxDecoder.decode`, `FfaApuSfxSynthesizer.render`, `FfaNativeAudio.configure`/`request_sfx` | [claim C131](info/claims/131-ffa-sfx-requests-1-through-37-select-paired-chan.md), [instrument I043](info/instruments/043-ffa-sfx-register-oracle-godot-audio-sfx-register.md), [issue #139](issues/0139-native-product-had-no-sound-effect-playback-owne.md) |
 | Native startup UI | Own pure New Game/two-slot navigation and missing-ROM file selection separately from drawing and gameplay state | `godot/game/native_startup_menu.gd`, `godot/app/native_startup_overlay.gd`, `godot/app/native_rom_setup_overlay.gd` | `FfaNativeStartupMenu.handle_input`, overlay `present`/`dismiss` | [`orientation.md`](orientation.md) |
 | Native session composition | Initialize decoded/native owners; advance one deterministic gameplay session; route source script-on-touch chest interactions through player displacement, visible message acknowledgement, and roster-confirmed conversion; compose validated durable snapshots and presentation-only status text without absorbing either implementation; draw the live status HUD with the decoded FFA font | `godot/app/{native_game_session,native_game_status_text,native_message_controller,native_message_overlay,native_status_overlay}.gd`, `godot/game/native_session_snapshot.gd` | `startup_status`, `execute_native_save_command`, `native_snapshot`, `_fixed_tick`, `_try_script_on_touch`, `_tick_chest_script`, `FfaNativeSessionSnapshot.capture`/`restore`, `FfaNativeGameStatusText.compose`, `FfaNativeStatusOverlay.set_font_data`/`set_status_text` | [`orientation.md`](orientation.md), [issue #127](issues/0127-native-death-chest-production-lacks-room-spawn-context.md) |
 | Native FFA HUD tiles | Own the point-filtered status-bar atlas decoded from bank $08 and project its shared tiles into the live status block and bank02-exact 20-cell Will meter | `godot/app/{native_ffa_hud_tiles,native_status_overlay,native_will_bar}.gd` | `FfaNativeHudTiles.configure`/`draw_block`/`draw_tile`, `FfaNativeWillBar.source_tile_ids`/`present` | [`orientation.md`](orientation.md), [claim C119](info/claims/119-ffa-crystal-item-32-fills-will-charge-to-40-with.md) |

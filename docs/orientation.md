@@ -4,7 +4,7 @@
 spends its first minutes on the task rather than on grepping `main.cpp` for where things meet.
 
 The other four documents answer different questions and are not duplicated here:
-[`codemap.md`](codemap.md) = what exists and how finished it is · [`re-frontier.md`](re-frontier.md)
+[`codemap.md`](codemap.md) = what exists and where it lives · [`re-frontier.md`](re-frontier.md)
 = what is real RE vs a hack · [`info/`](info/) = claims and instruments ·
 [`issues/`](issues/) = past bugs and dead ends. One query across all four:
 
@@ -19,6 +19,15 @@ G001 adds a standalone product path: `native_simulation` reproduces FFA game sem
 `authored_world_geometry` owns the checked-in 3D terrain and climbs, and the native presentation
 package decodes FFA art from the user's ROM. Neither source runtime may sit in that path. The native
 Godot session is the default launcher; the embedded C++ path remains an explicit oracle.
+
+Shipping audio has its own peer boundary under `godot/audio`: provisioning decodes the supplied
+ROM's 37 one-based bank-$0f SFX programs into address-free channel-1/channel-4 register events,
+`FfaApuSfxSynthesizer` renders finite programs through native DMG pulse/sweep/envelope/noise
+formulas, and `FfaNativeAudio` owns the `AudioStreamPlayer`. The session only issues semantic
+requests; no SameBoy instance or guest sound engine enters the product path. Instrument I043 runs
+the original sound engine only out of process and matches all 178 register events and their loop
+boundaries against the shipping decoder. Music sequencing and continuous streaming for the source's
+endless effects remain separate incomplete work.
 
 The native world path is runtime-independent from AoM: `app/native_authored_world` loads only
 `data/diorama/terrain`, `rooms`, `voxels`, and the FFA ROM's room graphics. Its

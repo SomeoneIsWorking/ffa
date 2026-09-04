@@ -27,9 +27,15 @@ func _run() -> void:
 	_check(result.ok and result.inflicted == PlayerStatus.MOOGLE and result.deferred and
 		session._status_infliction.is_active() and
 		session._status_infliction.last_sfx_request == 0x06 and
+		session.native_audio.last_sfx_request == 0x06 and
+		session.native_audio.last_rendered_sample_count == 16000 and
 		session.status_infliction_overlay.visible and
 		not session._player_status.has(PlayerStatus.MOOGLE) and session._player_defense == 6,
 		"the shipping hit boundary defers status/DP and requests source SFX $06")
+	var endless: Dictionary = session.native_audio.request_sfx(0x17)
+	_check(not endless.ok and String(endless.error).contains("streaming playback") and
+		session.native_audio.last_sfx_request == 0x06,
+		"one-shot playback refuses a decoded endless effect without truncating the prior request")
 	for _tick in 5:
 		session._fixed_tick(InputFrame.A)
 	session._fixed_tick(InputFrame.A)
@@ -59,6 +65,7 @@ func _run() -> void:
 	_dismiss_status_infliction(session)
 	_check(lethal_result.ok and session._player_status.has(PlayerStatus.MOOGLE),
 		"a status window already started by a lethal hit still completes before the defeat freeze")
+	session.native_audio.reset()
 	game.queue_free()
 	for failure in _failures:
 		push_error("FFA status-infliction session self-test: " + failure)

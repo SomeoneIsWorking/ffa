@@ -55,6 +55,7 @@ const InputFrame = preload("res://godot/game/input_frame.gd")
 @onready var level_up_overlay: Control = $Hud/LevelUpOverlay
 @onready var status_infliction_overlay: Control = $Hud/StatusInflictionOverlay
 @onready var message_overlay: Control = $Hud/MessageOverlay
+@onready var native_audio: FfaNativeAudio = $"../NativeAudio"
 
 var _player: RefCounted
 var _driver: RefCounted
@@ -126,6 +127,10 @@ func _ready() -> void:
 		_fail_session("FFA asset provisioning failed: %s" % cached.error)
 		return
 	var bundle: Dictionary = cached.bundle
+	var audio_error: String = native_audio.configure(bundle.sound_effect_programs)
+	if not audio_error.is_empty():
+		_fail_session("native audio setup failed: %s" % audio_error)
+		return
 	var font_error := FfaNativeFont.configure_overlays([menu_overlay, level_up_overlay, message_overlay,
 		status_infliction_overlay, status_overlay, will_bar], bundle.font)
 	if not font_error.is_empty():
@@ -188,7 +193,7 @@ func _ready() -> void:
 		_fail_session("native status setup failed: %s" % _player_status.validation_error)
 		return
 	_status_infliction = NativeStatusInflictionController.new(_player_status,
-		Callable(self, "_refresh_player_combat_totals"), status_infliction_overlay)
+		Callable(self, "_refresh_player_combat_totals"), status_infliction_overlay, native_audio)
 	if not _status_infliction.validation_error.is_empty():
 		_fail_session("native status-infliction setup failed: %s" % _status_infliction.validation_error)
 		return
@@ -626,15 +631,8 @@ func _apply_enemy_contact_damage(target: Dictionary) -> void:
 		player_marker.visible = false
 
 func _resolve_status_after_hit(status_mask: int, damage: int) -> Dictionary:
-	var result := PlayerStatusRuntime.roll_after_hit(_random_state, status_mask, damage)
-	if result.ok and int(result.inflicted) != 0:
-		var held_buttons := 0 if _player == null else int(_player.last_input.held_buttons)
-		var queued: Dictionary = _status_infliction.queue(int(result.inflicted), held_buttons)
-		if not queued.ok:
-			return queued
-		result["deferred"] = bool(queued.started)
-		result["sfx_id"] = int(queued.sfx_id)
-	return result
+	var held_buttons := 0 if _player == null else int(_player.last_input.held_buttons)
+	return _status_infliction.queue_after_hit(_random_state, status_mask, damage, held_buttons)
 
 func _tick_player_status() -> void:
 	_last_status_tick = {}
