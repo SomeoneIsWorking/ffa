@@ -6,7 +6,7 @@ created: 2026-08-30
 tags: ffa,godot,item,will
 depends: third_party/FFA-Disassembly/src/bank02_player_menus.asm#doSpellOrItemEffect_notBuff, third_party/FFA-Disassembly/src/bank00.asm#setWillBarMax, godot/game/will_charge.gd#fill, godot/game/item_effects.gd#resolve_consumable, godot/game/native_player_effects.gd#use_equipped_item, src/app/crystal_item_oracle_main.cpp#observe_case, godot/game/crystal_item_oracle_runner.gd#_run_case, tools/check_crystal_item_oracle.py#compare
 reconfirmed: 2026-09-04
-verified_at: 2026-09-04 15:14:27
+verified_at: 2026-09-04 15:24:45
 ---
 
 ## Claim
@@ -23,4 +23,8 @@ A byte-identical disassembly change or a live guest trace shows Crystal uses ano
 
 ## Re-confirmed 2026-09-04
 
-Instrument I039 rebuilt the ROM byte-identically and matched 4/4 live SameBoy/shipping-Godot effect cases: Crystal filled empty, partial, and already-full charge to `$40` without changing subpoints 0, 23, or 255; adjacent item `$33` produced no effect on either side. The live mutation reset the partial subpoint and was rejected.
+Post-landing audit of commit af2fdb1: instrument I039 rebuilt the ROM byte-identically and matched
+4/4 live SameBoy/shipping-Godot effect cases. Crystal filled empty, partial, and already-full charge
+to `$40` without changing subpoints 0, 23, or 255; adjacent item `$33` produced no effect on either
+side. The live mutation reset the partial subpoint and was rejected, and the complete repository
+gate passed with the committed oracle implementation.
