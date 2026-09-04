@@ -129,7 +129,9 @@ including one-active refusal, the 123-byte save boundary, and restore. Derived A
 `ffa_player_combat_inputs.gd`.
 `godot/game/npc_status_effects.gd` owns Mute/Sleep's independent global timers, immunity-filtered
 runtime-bit writes, and exact selected-action gates; the roster supplies the bounded target collection
-and each actor applies the gate after behavior selection (claim C121).
+and each actor applies the gate after behavior selection. Instrument I041 executes all four guest
+spell/item routes and compares their eight-slot filtering, recast, action gates, and retained-bit
+expiry against these shipping owners (claim C121).
 `godot/assets/ffa_progression_decoder.gd` copies the 101 indexed XP thresholds and four growth rows;
 `godot/game/progression_state.gd` owns level/experience/money/script-flag state, while
 `godot/game/level_up_state.gd` owns the normal-state threshold gate, post-status/pre-choice level

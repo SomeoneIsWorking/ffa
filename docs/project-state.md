@@ -182,7 +182,8 @@ development oracle. Native item and spell effects outside the ported Cure/Heal/s
 ticks remain missing. The decoded death-chest family now reaches production dynamic chest conversion and
 clear-delimited dialog-page acknowledgement through the generic source collision path. Active NPC Mute/Sleep
 timers now project to an NPC-billboard indicator and clear visually on expiry without mutating retained source
-status bits. The native controller
+status bits; instrument I041 matches all four source spell/item routes and behavior gates against the live guest.
+The native controller
 also applies bank00:`$36c2-$36cf`'s five-fixed-tick source text delay before each glyph and exposes the
 acknowledgement prompt only after the page completes. Dialog `$06` now blocks the script through
 bank02's setup-plus-eight-row open and close sequences, with close restoring rows from the top rather
@@ -350,6 +351,8 @@ decoded mana cost, random/Wisdom/Will HP formula, and Will consumption, plus Hea
 decoded mana cost and clearable-status operation, through the same native owners. `npc_status_effects.gd`
 ports Mute/Sleep spells `$03/$04` and items `$13/$14`: independent `offset-$b + 16 * Will` timers,
 immunity-filtered NPC bits, exact selected-action gates, pause/expiry, and transient load reset (claim C121).
+Instrument I041 matches all four supplied-ROM routes, the complete eight-slot vulnerability scan,
+timer replacement, five-action suppression matrices, and retained-bit expiry against those native owners.
 `godot/game/player_status.gd`
 owns the persistent poison/dark/stone/moogle/Fuji bit field, FFA's successful-hit second-roll
 infliction mask, five 480-tick lifetimes, and the periodic Poison/Fuji deltas; status-item masks are
@@ -521,7 +524,7 @@ without blocking directional movement. The presentation boundary masks Stone's w
 standing directional pose without constraining movement. Native playback of the recorded status
 music/SFX requests and room-script status calls remain absent. Item effects outside the Cure-family,
 status-clearing, Crystal, timed-stat-buff, and Mute/Sleep paths, pickup, other spell/item effects,
-live guest comparisons for the Mute/Sleep family, original level-up music timing,
+original level-up music timing,
 authored trigger content and full room-script interpretation, prop interaction/vertical clearance, room streaming, and complete actor
 behavior remain missing, so this scene is the native product start but not yet the complete game.
 

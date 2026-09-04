@@ -638,12 +638,12 @@ until 2026-08-11 and are falsified.
 - notes: A second buff item is consumed by the source useItemOrSpell path before the active-timer effect gate rejects replacement; the native controller preserves that ordering.
 
 ### godot-npc-status-effects — Godot FFA Mute/Sleep item and spell family
-- status: re-partial
+- status: re-verified
 - deps: disasm-gate, godot-stat-buff-items
-- evidence: Claim C121: byte-identical item lists, timer setup, immunity scan, and behavior gate ground spell IDs $03/$04, item IDs $13/$14, independent offset-$b + 16*Will timers, per-target bits, and exact action suppression. Focused owner/controller/actor checks and the 88-check production real-ROM session cover six authored targets, pause/expiry, and successful-load reset.
-- where: third_party/FFA-Disassembly/src/bank02_player_menus.asm, third_party/FFA-Disassembly/src/bank00.asm, third_party/FFA-Disassembly/src/bank03_npc.asm, godot/game/npc_status_effects.gd, godot/game/native_player_effects.gd, godot/game/native_npc_actor.gd
-- gap: No live guest-vs-native Mute/Sleep differential yet. Native presentation now labels active enemy Mute/Sleep state and clears that label on timer expiry without discarding the retained source bit; stored bits are rebuilt with room-local NPC state on load rather than observed in a live save-during-status trace.
-- notes: Timer expiry disables the global behavior gate without clearing each runtime status byte; recasting replaces only the selected family's timer and marks the currently vulnerable slots.
+- evidence: Claim C121 and instrument I041: byte-identical item lists, timer setup, immunity scan, and behavior gate ground spell IDs $03/$04, item IDs $13/$14, independent offset-$b + 16*Will timers, per-target bits, and exact action suppression. The four-case supplied-ROM differential executes every spell/item route and matches decoded records, mana/Will changes, four-vulnerable/four-immune writes across all eight slots, timer replacement, five selected-action classes, and retained-bit expiry exactly against the shipping Godot owners. Focused owner/controller/actor checks and the production real-ROM session cover authored targets, pause/expiry, and successful-load reset.
+- where: third_party/FFA-Disassembly/src/bank02_player_menus.asm, third_party/FFA-Disassembly/src/bank00.asm, third_party/FFA-Disassembly/src/bank03_npc.asm, godot/game/{npc_status_effects,native_player_effects,native_npc_actor,npc_status_effect_oracle_runner}.gd, src/app/npc_status_effect_oracle_main.cpp, tools/check_npc_status_effect_oracle.py
+- gap:
+- notes: Timer expiry disables the global behavior gate without clearing each runtime status byte; recasting replaces only the selected family's timer and marks the currently vulnerable slots. I041 installs controlled runtime/object records backed by real vulnerable and immune ROM stat rows; it does not claim organic spawn selection or whole-frame scheduling.
 
 ### godot-player-moogle-defense — Godot FFA player-status consequences
 - status: re-partial
