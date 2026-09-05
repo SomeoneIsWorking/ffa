@@ -88,8 +88,10 @@ static func dispatch(action_code: Variant, direction: Variant, action_phase: Var
 	if action == ACTION_WALK_SPEED_4:
 		return _speed(4, facing, position)
 	if action == ACTION_WALK_SPEED_DEFAULT:
-		return {"ok": true, "action": action, "action_result": 0, "complete": true,
-			"direction": facing, "position": position, "speed_source": "npc_stat_record"}
+		var default_speed: Variant = context.get("default_movement_speed", null)
+		if typeof(default_speed) != TYPE_INT or int(default_speed) < 0 or int(default_speed) > 0xFF:
+			return _failure("default-speed action requires the decoded unsigned-byte NPC stat speed")
+		return _speed(int(default_speed), facing, position)
 	if action == ACTION_PHYSICS_IDLE:
 		return {"ok": true, "action": action, "action_result": 0, "complete": true,
 			"direction": facing, "position": position, "movement": "physics_idle",
@@ -124,7 +126,7 @@ static func _step(direction: int, phase: int, position: Vector3, floor_query: Ca
 
 static func _speed(speed: int, direction: int, position: Vector3) -> Dictionary:
 	return {"ok": true, "action_result": 0, "complete": true, "direction": direction,
-		"position": position, "movement_speed": speed, "speed_source": "action"}
+		"position": position, "movement_speed": speed}
 
 static func _walk_in_place(action: int, direction: int, phase: int, position: Vector3,
 		context: Dictionary) -> Dictionary:

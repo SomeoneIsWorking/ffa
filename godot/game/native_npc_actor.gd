@@ -221,7 +221,8 @@ func _dispatch_current_action() -> Dictionary:
 	else:
 		action_result = NpcActionDispatcher.dispatch(current_action, direction, action_phase,
 			position, _floor_query, {"actor_source": _npc_source, "player_source": _player_source,
-				"movement_speed": target_state.movement_speed, "projectile_type": projectile_type})
+				"movement_speed": target_state.movement_speed,
+				"default_movement_speed": target_state.default_movement_speed, "projectile_type": projectile_type})
 	last_result["action"] = action_result
 	if action_result.get("collision_preflight", null) != null:
 		last_result["collision_preflight"] = action_result.collision_preflight

@@ -44,6 +44,7 @@ func _test_decode_and_mutation() -> void:
 
 	var stats := PackedByteArray()
 	stats.resize(TargetState.NPC_STATS_RECORD_SIZE)
+	stats[TargetState.STATS_MOVEMENT_SPEED_OFFSET] = 9
 	stats[TargetState.STATS_WEAKNESS_MASK_OFFSET] = 0xA5
 	stats[TargetState.STATS_IMMUNITY_MASK_OFFSET] = 0x12
 	stats[TargetState.STATS_TOUCH_DAMAGE_ELEMENTS_OFFSET] = 0x43
@@ -86,6 +87,8 @@ func _test_decode_and_mutation() -> void:
 		"behavior delay accepts an unsigned 8-bit runtime update")
 	_check(target.set_movement_speed(0x04) and target.movement_speed == 0x04,
 		"movement speed accepts an unsigned 8-bit runtime update")
+	_check(target.default_movement_speed == 9,
+		"decoded stat speed survives runtime speed changes independently")
 	_check(target.set_pending_pose_selector(0x01) and target.pending_pose_selector == 0x01 and
 		target.consume_pending_pose_selector() == 0x01 and target.pending_pose_selector == 0xFF,
 		"pending pose selector is consumed once like call_03_425b")

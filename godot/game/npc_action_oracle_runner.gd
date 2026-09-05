@@ -39,6 +39,7 @@ func _run_case(test_case: Dictionary) -> Dictionary:
 	_allow_floor = test_case.collision == "allowed"
 	var stats := PackedByteArray()
 	stats.resize(TargetState.NPC_STATS_RECORD_SIZE)
+	stats[TargetState.STATS_MOVEMENT_SPEED_OFFSET] = int(test_case.default_movement_speed)
 	var initial: Dictionary = test_case.initial
 	var target_result := TargetState.from_native_values(0, 7, 20,
 		int(initial.behavior_delay), int(initial.movement_speed), 0, 0, 0, stats, 0,
@@ -123,8 +124,8 @@ func _load_cases(path: String) -> Dictionary:
 			return {"ok": false, "error": "guest trace has a missing or duplicate case ID"}
 		ids[case_id] = true
 		cases.append(record)
-	if cases.size() != 480:
-		return {"ok": false, "error": "guest trace declares %d/480 cases" % cases.size()}
+	if cases.size() != 496:
+		return {"ok": false, "error": "guest trace declares %d/496 cases" % cases.size()}
 	return {"ok": true, "cases": cases}
 
 func _parse_args(arguments: PackedStringArray) -> Dictionary:

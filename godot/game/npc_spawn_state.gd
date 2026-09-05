@@ -1,6 +1,8 @@
 class_name FfaNpcSpawnState
 extends RefCounted
 
+const TargetState = preload("res://godot/game/target_state.gd")
+
 ## Native adaptation of the bounded spawnNPC initialization at bank03:$42bd.
 ##
 ## The caller supplies the decoded NPC_DATA/stat row and the shared FFA random owner. This keeps
@@ -9,7 +11,6 @@ extends RefCounted
 const NPC_DATA_COLLISION_OFFSET: int = 0x00
 const NPC_DATA_STAT_INDEX_OFFSET: int = 0x01
 const NPC_DATA_RECORD_BYTES: int = 0x18
-const NPC_STATS_SPEED_OFFSET: int = 0x00
 
 var object_type: int = -1
 var collision_flags: int = 0
@@ -44,7 +45,7 @@ static func create(npc_type: int, npc_data_record: PackedByteArray, stats_record
 	state.object_type = npc_type
 	state.collision_flags = int(npc_data_record[NPC_DATA_COLLISION_OFFSET])
 	state.stat_index = int(npc_data_record[NPC_DATA_STAT_INDEX_OFFSET])
-	state.movement_speed = int(stats_record[NPC_STATS_SPEED_OFFSET])
+	state.movement_speed = int(stats_record[TargetState.STATS_MOVEMENT_SPEED_OFFSET])
 	state.random_delay_byte = int(timer_roll.value)
 	state.random_hp_byte = int(hp_roll.value)
 	state.behavior_delay = (state.random_delay_byte & 0x07) + 1

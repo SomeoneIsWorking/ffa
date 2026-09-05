@@ -20,6 +20,7 @@ bool NpcActionTraceWriter::write_case(const hooks::NpcActionCase& test_case, con
             << ",\"npc_type\":" << static_cast<int>(test_case.npc_type)
             << ",\"collision_flags\":" << static_cast<int>(test_case.collision_flags)
             << ",\"movement_speed\":" << static_cast<int>(test_case.movement_speed)
+            << ",\"default_movement_speed\":" << static_cast<int>(test_case.default_movement_speed)
             << ",\"source_x\":" << static_cast<int>(test_case.source_x)
             << ",\"source_y\":" << static_cast<int>(test_case.source_y) << ",\"pose_selector_bytes\":[";
     for (std::size_t index = 0; index < test_case.pose_selector_bytes.size(); ++index) {

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Compare forced high-NPC actions between the byte-identical guest and shipping Godot actor."""
+"""Compare forced NPC speed and high-motion actions with the shipping Godot actor."""
 
 from __future__ import annotations
 
@@ -19,7 +19,7 @@ BUILD = REPO / "build"
 SCRATCH = REPO / "scratch" / "tests" / "npc-action-oracle"
 GUEST = SCRATCH / "guest.jsonl"
 NATIVE = SCRATCH / "native.jsonl"
-EXPECTED_ACTIONS = (*range(0x90, 0xA0), *range(0xB0, 0xC0), *range(0xC4, 0xE0))
+EXPECTED_ACTIONS = (0x0E, 0x0F, *range(0x90, 0xA0), *range(0xB0, 0xC0), *range(0xC4, 0xE0))
 EXPECTED_DIRECTIONS = {1: "east", 2: "west", 4: "north", 8: "south"}
 EXPECTED_CASES = len(EXPECTED_ACTIONS) * len(EXPECTED_DIRECTIONS) * 2
 
@@ -234,11 +234,16 @@ def run_live() -> int:
         raise OracleError("first NPC action divergence: " + message)
 
     mutation = copy.deepcopy(native_ticks)
-    mutation_key = sorted(mutation)[0]
-    mutation[mutation_key]["after"]["phase"] ^= 1
-    detected, mutation_message = compare_ticks(guest_ticks, mutation)
-    if detected:
-        raise OracleError("mutation selftest failed: changed native phase was accepted")
+    for mutation_key, field in [
+        (("90.east.allowed", 0), "phase"),
+        (("0f.east.allowed", 0), "movement_speed"),
+    ]:
+        mutation[mutation_key]["after"][field] ^= 1
+        detected, mutation_message = compare_ticks(guest_ticks, mutation)
+        if detected:
+            raise OracleError(f"mutation selftest failed: changed native {field} was accepted")
+        print(f"mutation selftest: rejected {mutation_key[0]} tick {mutation_key[1]} ({mutation_message})")
+        mutation[mutation_key]["after"][field] ^= 1
     allowed = sum(record.get("collision") == "allowed" for record in cases.values())
     blocked = sum(record.get("collision") == "blocked" for record in cases.values())
     print(
@@ -255,7 +260,6 @@ def run_live() -> int:
         "directions: "
         + "; ".join(f"{name}: {count}/{per_direction}" for name, count in direction_counts.items())
     )
-    print(f"mutation selftest: rejected {mutation_key[0]} tick {mutation_key[1]} ({mutation_message})")
     return 0
 
 
@@ -326,7 +330,7 @@ def selftest() -> int:
         or "after.phase" not in message
     ):
         raise OracleError("comparator selftest did not distinguish exact and mutated traces")
-    print("NPC action oracle selftest: 480-case matrix accepted, missing north case and changed phase rejected")
+    print(f"NPC action oracle selftest: {EXPECTED_CASES}-case matrix accepted, missing north case and changed phase rejected")
     return 0
 
 

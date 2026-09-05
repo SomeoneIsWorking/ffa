@@ -57,7 +57,7 @@ bool parse_args(int argc, char** argv, Options& options) {
 }
 
 std::vector<std::uint8_t> actions() {
-    std::vector<std::uint8_t> result;
+    std::vector<std::uint8_t> result{0x0E, 0x0F};
     for (int action = 0x90; action <= 0x9F; ++action) result.push_back(static_cast<std::uint8_t>(action));
     for (int action = 0xB0; action <= 0xBF; ++action) result.push_back(static_cast<std::uint8_t>(action));
     for (int action = 0xC4; action <= 0xDF; ++action) result.push_back(static_cast<std::uint8_t>(action));
@@ -120,7 +120,7 @@ bool choose_source(ffa::gb::Machine& machine, const ffa::gb::Machine::GuestCheck
                    ffa::hooks::NpcActionFixture& fixture, std::uint8_t action, std::uint8_t direction,
                    std::uint8_t& source_x, std::uint8_t& source_y, std::string& error) {
     static const auto candidates = source_candidates();
-    int no_preflight             = 0;
+    int unexpected_preflight     = 0;
     int left_room                = 0;
     int timed_out                = 0;
     for (const auto& candidate : candidates) {
@@ -137,8 +137,9 @@ bool choose_source(ffa::gb::Machine& machine, const ffa::gb::Machine::GuestCheck
                                 direction, tick.collision_calls, candidate[0], candidate[1]);
             return false;
         }
-        if (!tick.preflight_present || tick.collision_calls != 1) {
-            ++no_preflight;
+        const int expected_preflights = action == 0x0E || action == 0x0F ? 0 : 1;
+        if (tick.preflight_present != (expected_preflights != 0) || tick.collision_calls != expected_preflights) {
+            ++unexpected_preflight;
             continue;
         }
         auto inside_authored_room = [](const ffa::hooks::NpcActionState& state) {
@@ -162,8 +163,8 @@ bool choose_source(ffa::gb::Machine& machine, const ffa::gb::Machine::GuestCheck
         else ++timed_out;
     }
     error = std::format("no source kept action ${:02x}, direction ${:02x}'s complete path inside one authored room: "
-                        "{} candidates examined, {} lacked one preflight, {} left the room, {} timed out",
-                        action, direction, candidates.size(), no_preflight, left_room, timed_out);
+                        "{} candidates examined, {} had unexpected preflights, {} left the room, {} timed out",
+                        action, direction, candidates.size(), unexpected_preflight, left_room, timed_out);
     return false;
 }
 

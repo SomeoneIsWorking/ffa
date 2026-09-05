@@ -21,6 +21,7 @@ const RUNTIME_DATA_POINTER_OFFSET: int = 0x12
 
 const NPC_STATS_TABLE_BASE: int = 0x59FE
 const NPC_STATS_RECORD_SIZE: int = 0x0E
+const STATS_MOVEMENT_SPEED_OFFSET: int = 0x00
 const STATS_WEAKNESS_MASK_OFFSET: int = 0x03
 const STATS_IMMUNITY_MASK_OFFSET: int = 0x04
 const STATS_TOUCH_DAMAGE_ELEMENTS_OFFSET: int = 0x05
@@ -96,6 +97,10 @@ var movement_speed: int:
 	get:
 		return _movement_speed
 
+var default_movement_speed: int:
+	get:
+		return _default_movement_speed
+
 var pending_pose_selector: int:
 	get:
 		return _pending_pose_selector
@@ -148,6 +153,7 @@ var _has_shield: bool = false
 var _damage_timer: int = 0
 var _behavior_delay: int = 0
 var _movement_speed: int = 0
+var _default_movement_speed: int = 0
 var _pending_pose_selector: int = 0xFF
 var _action_counter: int = 0
 var _status_flags: int = 0
@@ -190,6 +196,7 @@ static func from_wram(wram: PackedByteArray, slot: int, stats_record: PackedByte
 		int(wram[address + RUNTIME_DAMAGE_TIMER_OFFSET]),
 		int(wram[address + RUNTIME_DELAY_OFFSET]),
 		int(wram[address + RUNTIME_SPEED_OFFSET]),
+		int(stats_record[STATS_MOVEMENT_SPEED_OFFSET]),
 		int(wram[address + RUNTIME_PENDING_POSE_OFFSET]),
 		int(wram[address + RUNTIME_ACTION_COUNTER_OFFSET]),
 		int(wram[address + RUNTIME_STATUS_FLAGS_OFFSET]),
@@ -225,7 +232,7 @@ static func from_native_values(slot: int, object_id_value: int, current_hp_value
 		int(stats_record[STATS_WEAKNESS_MASK_OFFSET]), int(stats_record[STATS_IMMUNITY_MASK_OFFSET]),
 		int(stats_record[STATS_TOUCH_DAMAGE_ELEMENTS_OFFSET]), int(stats_record[STATS_TOUCH_DAMAGE_OFFSET]),
 		int(stats_record[STATS_TOUCH_STATUS_OFFSET]), damage_timer_value, behavior_delay_value,
-		movement_speed_value, pending_pose_value, action_counter_value,
+		movement_speed_value, int(stats_record[STATS_MOVEMENT_SPEED_OFFSET]), pending_pose_value, action_counter_value,
 		status_flags_value,
 		stats_pointer_value, data_pointer_value)
 	return {"ok": true, "state": state}
@@ -353,7 +360,7 @@ func apply_pending_damage() -> Dictionary:
 func _install(slot: int, address: int, object_id_value: int, hp: int, deferred_damage: int,
 		physical: int, magical: int, weaknesses: int, immunities: int, touch_elements: int,
 		touch_value: int, touch_status: int, damage_timer: int, behavior_delay: int, movement_speed: int,
-		pending_pose: int, action_counter_value: int, status: int, stats_pointer: int,
+		default_speed: int, pending_pose: int, action_counter_value: int, status: int, stats_pointer: int,
 		data_pointer: int) -> void:
 	_runtime_slot = slot
 	_runtime_address = address
@@ -371,6 +378,7 @@ func _install(slot: int, address: int, object_id_value: int, hp: int, deferred_d
 	_damage_timer = damage_timer
 	_behavior_delay = behavior_delay
 	_movement_speed = movement_speed
+	_default_movement_speed = default_speed
 	_pending_pose_selector = pending_pose
 	_action_counter = action_counter_value
 	_status_flags = status

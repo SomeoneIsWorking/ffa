@@ -13,6 +13,7 @@ var _failures := 0
 
 func _init() -> void:
 	_test_direct_action_actor()
+	_test_speed_action_sequence()
 	_test_status_suppression()
 	_test_object_jump_actor()
 	_test_alternate_action()
@@ -39,6 +40,33 @@ func _test_direct_action_actor() -> void:
 		"native actor selects and begins the direct Rabite step action")
 	_check(is_equal_approx(actor.position.x, 1.0 / 16.0) and actor.action_phase == 1,
 		"direct NPC step advances exactly one shared voxel and preserves its moving result")
+
+func _test_speed_action_sequence() -> void:
+	for default_speed in [0, 1, 6, 255]:
+		var stats := PackedByteArray()
+		stats.resize(TargetState.NPC_STATS_RECORD_SIZE)
+		stats[TargetState.STATS_MOVEMENT_SPEED_OFFSET] = default_speed
+		var target: RefCounted = TargetState.from_native_values(0, 7, 50, 1, 9, 0,
+			0x5B24, 0x60F2, stats).state
+		var table := PackedByteArray()
+		table.resize(RandomState.TABLE_SIZE)
+		var created := Actor.create(target, Vector3.ZERO, Dispatcher.DIRECTION_EAST,
+			Callable(self, "_floor_query"), RandomState.new(table, 0, 0))
+		_check(created.ok, "speed-action sequence fixture initializes")
+		if not created.ok:
+			continue
+		var actor: RefCounted = created.actor
+		for action in [0x0E, 0x0F]:
+			actor.current_behavior = 1
+			actor.current_action = action
+			var result: Dictionary = actor.tick(Vector2i.ZERO, Vector2i(40, 40), 1)
+			_check(result.ok and actor.current_action == -1 and actor.current_behavior == 0 and
+				target.behavior_delay == 1 and actor.position == Vector3.ZERO,
+				"speed action completes through the actor lifecycle without movement")
+			_check(target.movement_speed == (4 if action == 0x0E else default_speed),
+				"action $%02x applies speed from its own source (default %d)" % [action, default_speed])
+		_check(target.tick_behavior_timer().ok and target.behavior_delay == default_speed,
+			"next ready tick reloads the restored stat-record speed")
 
 func _test_status_suppression() -> void:
 	var target := _target(1, 6, 50)

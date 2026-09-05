@@ -91,10 +91,10 @@ bool NpcActionFixture::make_case(std::uint8_t action, NpcCollisionOutcome collis
         error = "NPC action fixture is not bound";
         return false;
     }
-    const bool supported =
-        (action >= 0x90 && action <= 0x9F) || (action >= 0xB0 && action <= 0xBF) || (action >= 0xC4 && action <= 0xDF);
+    const bool supported = action == 0x0E || action == 0x0F || (action >= 0x90 && action <= 0x9F) ||
+                           (action >= 0xB0 && action <= 0xBF) || (action >= 0xC4 && action <= 0xDF);
     if (!supported) {
-        error = std::format("${:02x} is not a high NPC action", action);
+        error = std::format("${:02x} is not a supported NPC oracle action", action);
         return false;
     }
     if (direction != 1 && direction != 2 && direction != 4 && direction != 8) {
@@ -121,19 +121,21 @@ bool NpcActionFixture::make_case(std::uint8_t action, NpcCollisionOutcome collis
         return false;
     }
 
-    test_case                  = {};
-    test_case.id               = std::format("{:02x}.{}.{}", action, direction_name(direction),
-                                             collision == NpcCollisionOutcome::kAllowed ? "allowed" : "blocked");
-    test_case.action           = action;
-    test_case.collision        = collision;
-    test_case.direction        = direction;
-    test_case.source_x         = source_x;
-    test_case.source_y         = source_y;
-    test_case.npc_type         = npc_type;
-    test_case.collision_flags  = collision_flags;
-    test_case.movement_speed   = speed;
-    test_case.stats_pointer    = stats;
-    test_case.npc_data_pointer = data;
+    test_case                 = {};
+    test_case.id              = std::format("{:02x}.{}.{}", action, direction_name(direction),
+                                            collision == NpcCollisionOutcome::kAllowed ? "allowed" : "blocked");
+    test_case.action          = action;
+    test_case.collision       = collision;
+    test_case.direction       = direction;
+    test_case.source_x        = source_x;
+    test_case.source_y        = source_y;
+    test_case.npc_type        = npc_type;
+    test_case.collision_flags = collision_flags;
+    // Poison the mutable speed so a no-op restore cannot agree with the guest by coincidence.
+    test_case.movement_speed         = action == 0x0F ? static_cast<std::uint8_t>(speed ^ 0xFF) : speed;
+    test_case.default_movement_speed = speed;
+    test_case.stats_pointer          = stats;
+    test_case.npc_data_pointer       = data;
     for (std::uint16_t offset = 0x0A; offset <= 0x0F; ++offset) {
         std::uint8_t value = 0;
         if (!rom_byte(0x03, static_cast<std::uint16_t>(data + offset), value)) {

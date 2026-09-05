@@ -17,16 +17,17 @@ enum class NpcCollisionOutcome : std::uint8_t { kAllowed, kBlocked };
 
 struct NpcActionCase {
     std::string id;
-    std::uint8_t action            = 0;
-    NpcCollisionOutcome collision  = NpcCollisionOutcome::kAllowed;
-    std::uint8_t direction         = 0;
-    std::uint8_t source_x          = 0;
-    std::uint8_t source_y          = 0;
-    std::uint8_t npc_type          = 0;
-    std::uint8_t collision_flags   = 0;
-    std::uint8_t movement_speed    = 0;
-    std::uint16_t stats_pointer    = 0;
-    std::uint16_t npc_data_pointer = 0;
+    std::uint8_t action                 = 0;
+    NpcCollisionOutcome collision       = NpcCollisionOutcome::kAllowed;
+    std::uint8_t direction              = 0;
+    std::uint8_t source_x               = 0;
+    std::uint8_t source_y               = 0;
+    std::uint8_t npc_type               = 0;
+    std::uint8_t collision_flags        = 0;
+    std::uint8_t movement_speed         = 0;
+    std::uint8_t default_movement_speed = 0;
+    std::uint16_t stats_pointer         = 0;
+    std::uint16_t npc_data_pointer      = 0;
     std::vector<std::uint8_t> pose_selector_bytes;
 };
 

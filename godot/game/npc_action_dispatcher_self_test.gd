@@ -83,9 +83,14 @@ func _test_speeds_and_walks(floor_query: Callable) -> void:
 	var speed := Dispatcher.dispatch(0x0E, Dispatcher.DIRECTION_WEST, 0, Vector3.ZERO, floor_query)
 	_check(speed.ok and speed.complete and speed.movement_speed == 4,
 		"action $0e installs walk speed four")
-	var default_speed := Dispatcher.dispatch(0x0F, Dispatcher.DIRECTION_WEST, 0, Vector3.ZERO, floor_query)
-	_check(default_speed.ok and default_speed.speed_source == "npc_stat_record",
-		"action $0f leaves default speed to the decoded NPC stat owner")
+	var default_speed := Dispatcher.dispatch(0x0F, Dispatcher.DIRECTION_WEST, 0, Vector3.ZERO,
+		floor_query, {"movement_speed": 4, "default_movement_speed": 9})
+	_check(default_speed.ok and default_speed.complete and default_speed.movement_speed == 9,
+		"action $0f returns the decoded stat speed rather than mutable runtime speed")
+	for invalid in [null, -1, 256, 9.0, "9"]:
+		_check(not Dispatcher.dispatch(0x0F, Dispatcher.DIRECTION_WEST, 0, Vector3.ZERO,
+			floor_query, {"default_movement_speed": invalid}).ok,
+			"default-speed action refuses missing or malformed stat speed")
 	var walk_context := {"movement_speed": 6}
 	var walk := Dispatcher.dispatch(0x12, Dispatcher.DIRECTION_WEST, 0, Vector3.ZERO, floor_query,
 		walk_context)
