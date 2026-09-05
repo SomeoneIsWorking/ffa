@@ -131,7 +131,8 @@ separately before `$18`'s four, opens/restores `$19` after its two Yes/No entrie
 five status panes before final dismissal. Instrument I037 drives the byte-identical guest and the
 shipping Godot scene through the same bounded Power route and matches all 160 ordered presentation
 and state events, including the four-item status-preview refresh before confirmation. The native
-level-up music switch/restore remains a gap.
+level-up music switch/restore is source-backed in the production session; exact guest PCM timing
+remains part of S008's acoustic-comparison gap.
 
 ### S007 — Preserve gameplay flow and interaction beyond room rendering
 
