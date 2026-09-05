@@ -203,6 +203,10 @@ an exact PTY Ctrl-C exits 130 without a Python traceback or residual project pro
 unknown-option passthrough cannot turn a removed or mistyped launcher mode into an accidental game
 launch; deliberate Godot arguments require the explicit `--` separator.
 
+Gap: the local verifier is comprehensive, but hosted CI workflows for the applicable Linux, macOS,
+and Windows desktop targets have not yet been implemented. Android remains explicitly inapplicable
+until this project declares an Android package and runtime path.
+
 ### S010 — Run a native simulation faithful to FFA's game feel and rules
 
 Evidence: `game/native_simulation` is independent of `ffa_gb` and owns native player position,
