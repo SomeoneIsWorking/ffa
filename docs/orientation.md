@@ -203,10 +203,11 @@ oracle executable; `run.sh` launches the Godot native scene.
                StateView::sample()          src/game/state.cpp
                      │  Snapshot: room (map, x, y, 80 metatiles), 20 entity slots, player stats
                      │
-                     ├──► src/probe/   observation only: room_harvest (coverage DB),
-                     │                 session_checks (OAM cross-check, autopilot),
+                     ├──► src/probe/   guest-observation and explicit diagnostic input:
+                     │                 room_harvest (coverage DB), session_checks (OAM cross-check),
+                     │                 autopilot (state-driven headless menu input),
                      │                 collision_check (is the reimplemented rule right?),
-                     │                 trace_points (--trace, guest registers, read-only)
+                     │                 trace_points (--trace, guest registers)
                      ▼
           app::build_live_scene()            src/app/live_scene.cpp
                      │  · executed ROM + room WRAM ─► native BG CellArt + index atlas
@@ -309,7 +310,8 @@ Two things follow from this shape and are worth holding onto:
 | Keys and the window | `src/app/window.cpp` — owns the shipping 16:9 extent; the 160×144 reference view remains integer-scaled and letterboxed rather than stretched |
 | Finding and loading the diorama's assets | `src/app/scene_assets.{h,cpp}` — ROM tables, manual room scenes and models, in one place |
 | Recording rooms for the coverage DB | `src/probe/room_harvest.{h,cpp}` — what `tools/coverage.py` reads back |
-| Checks that run beside a session | `src/probe/session_checks.{h,cpp}` — the OAM cross-check, the autopilot |
+| Checks that run beside a session | `src/probe/session_checks.{h,cpp}` — the OAM cross-check |
+| State-driven headless opening | `src/probe/autopilot.{h,cpp}` — title/new-game presentation presses and symbol-driven Boy/Girl name-entry confirmation |
 | Does a reimplemented rule match the game? | `src/probe/collision_check.{h,cpp}`, `scripts/check-collision.sh` |
 | Watching guest registers at an address | `src/probe/trace_points.{h,cpp}` — `--trace <sym\|$hex>`, read-only |
 
@@ -319,12 +321,13 @@ are EVIDENCE rather than plumbing have moved to `src/probe/`, asset loading to
 in `main.cpp`: `parse_args()`, `report_tuning()` (`--tune`), the headless `--diorama` block, and at
 the very end the live loop, where `win.set_alt_view(...)` refreshes a `LiveScene` and renders it.
 
-**`src/probe/` is read-only, and that is the rule of the directory.** Everything in it observes:
-`trace_points` reads registers in SameBoy's execution callback, which fires *after* the opcode's
-`cycle_read`, so it costs the guest nothing and claim C023 does not apply to it. Anything that
-needs to CHANGE guest state belongs in `src/hooks/`, not here. Note that `--trace`, `--override`
-and the collision oracle all want the one execution callback, so they refuse to run together
-rather than letting one silently win.
+**`src/probe/` does not write guest memory or install mutating guest hooks.** `trace_points` reads
+registers in SameBoy's execution callback, which fires *after* the opcode's `cycle_read`, so it
+costs the guest nothing and claim C023 does not apply to it. `autopilot` is the explicit diagnostic
+input driver: it may call the machine's public button-input seam, but it does not forge menu state
+or write WRAM. Anything that needs to change guest state directly belongs in `src/hooks/`, not here.
+Note that `--trace`, `--override` and the collision oracle all want the one execution callback,
+so they refuse to run together rather than letting one silently win.
 
 `Machine::GuestCheckpoint` is a quiescent logical guest checkpoint, not a presentation snapshot.
 It transactionally restores SameBoy state plus the host frame/button mirrors only for the same ROM

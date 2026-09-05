@@ -194,6 +194,7 @@ target_link_libraries(ffa_input PUBLIC SDL3::SDL3)
 
 # ── probe: does the port's reimplementation agree with the running game? ───────────────────────
 add_library(ffa_probe STATIC
+    src/probe/autopilot.cpp
     src/probe/collision_check.cpp
     src/probe/trace_points.cpp
     src/probe/room_harvest.cpp
@@ -305,6 +306,11 @@ add_executable(ffa_gb_tests tests/gb_tests.cpp)
 target_link_libraries(ffa_gb_tests PRIVATE ffa_gb)
 add_test(NAME gb COMMAND ffa_gb_tests)
 set_tests_properties(gb PROPERTIES WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
+
+add_executable(ffa_autopilot_tests tests/autopilot_tests.cpp)
+target_link_libraries(ffa_autopilot_tests PRIVATE ffa_probe)
+add_test(NAME autopilot COMMAND ffa_autopilot_tests)
+set_tests_properties(autopilot PROPERTIES WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
 
 add_executable(ffa_game_tests tests/game_tests.cpp)
 target_link_libraries(ffa_game_tests PRIVATE ffa_game)

@@ -40,6 +40,7 @@
 #include "hooks/overrides.h"
 #include "lucent/config.h"
 #include "lucent/log.h"
+#include "probe/autopilot.h"
 #include "probe/collision_check.h"
 #include "probe/explorer.h"
 #include "probe/room_harvest.h"
@@ -132,7 +133,7 @@ usage: ffa [options]
   --dx-ips <path>       DX colour patch (otherwise FFA_DX_IPS, or a drop-in)
   --project-dir <path>  where drop-in files and .env are looked for (default: cwd)
   --headless            run without a window
-  --autopilot           drive a scripted sequence to the name-entry screen (implies --headless)
+  --autopilot           drive the opening and confirm name entry from live menu state (implies --headless)
   --frames <n>          run this many frames, then exit
   --screenshot <path>   write the reference picture as a PNG after the run
   --dump-state          print the native state view and cross-check it against OAM
@@ -756,42 +757,12 @@ void dump_entities(const ffa::game::Snapshot& s) {
     }
 }
 
-// A scripted input sequence, so "does the game actually play?" is answerable without a human at the
-// controls.
-//
-// SCOPE, honestly: this drives title -> New Game -> the opening story sequence, and no further. It
-// does not reach the overworld. Getting there means clearing name entry, which requires knowing
-// which screen is up — a frame-timed script cannot, and mashing START there alternately ends and
-// re-enters it. The fix is to drive input from the game's own state (docs/re-frontier.md, step
-// `state-view`), not to hunt for frame numbers that happen to work; those rot the moment timing
-// changes, and rot silently.
-constexpr ScriptedPress kNewGameScript[] = {
-    {240, 250, ffa::gb::Button::kStart}, // skip the title
-    {320, 330, ffa::gb::Button::kA},     // confirm "New Game"
-};
-
-constexpr int kAutopilotReaches = 400; // frames after which the script has nothing left to do
-
 void apply_replay(ffa::gb::Machine& m, const ffa::app::InputLog& log, int frame) {
     static constexpr ffa::gb::Button kAll[] = {ffa::gb::Button::kRight,  ffa::gb::Button::kLeft, ffa::gb::Button::kUp,
                                                ffa::gb::Button::kDown,   ffa::gb::Button::kA,    ffa::gb::Button::kB,
                                                ffa::gb::Button::kSelect, ffa::gb::Button::kStart};
     const auto mask                         = log.at(frame);
     for (const auto b : kAll) m.set_button(b, (mask & (1u << static_cast<int>(b))) != 0);
-}
-
-void apply_autopilot(ffa::gb::Machine& m, bool enabled, int frame) {
-    if (!enabled) return;
-    for (const auto& p : kNewGameScript) {
-        if (frame == p.frame_down) m.set_button(p.button, true);
-        if (frame == p.frame_up) m.set_button(p.button, false);
-    }
-    if (frame == kAutopilotReaches) {
-        lucent::info("gb",
-                     "autopilot script exhausted at frame {} — the game is in the opening "
-                     "sequence; reaching the overworld needs the state view",
-                     frame);
-    }
 }
 
 // The hand-authoring instrument: what every cell of the current room IS, so a shape can be written
@@ -954,6 +925,14 @@ int main(int argc, char** argv) {
     const fs::path sym_path = opts.project_dir / "third_party/FFA-Disassembly/rom.sym";
     const bool have_syms    = syms.load(sym_path, err);
     if (!have_syms) lucent::warn("symbols", "{}", err);
+
+    ffa::probe::Autopilot autopilot;
+    if (opts.autopilot) {
+        if (!have_syms || !autopilot.bind(syms, err)) {
+            lucent::error("gb", "autopilot cannot bind its state-driven input: {}", err);
+            return 1;
+        }
+    }
 
     // The DX patch is a different machine, not a skin: CGB-only header, MBC5, 1 MiB.
     if (opts.use_dx && !roms.dx) {
@@ -1252,7 +1231,7 @@ int main(int argc, char** argv) {
             if (replay) apply_replay(machine, *replay, i);
             if (opts.wander) ffa::probe::apply_wander(machine, i, opts.wander_seed);
             if (opts.explore) explorer.step(machine, trace_view.sample(machine));
-            apply_autopilot(machine, opts.autopilot, i);
+            autopilot.apply(machine, i);
             for (const auto& p : opts.presses) {
                 if (i == p.frame_down) machine.set_button(p.button, true);
                 if (i == p.frame_up) machine.set_button(p.button, false);

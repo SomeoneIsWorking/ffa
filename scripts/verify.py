@@ -14,6 +14,8 @@ REPO = pathlib.Path(__file__).resolve().parent.parent
 BUILD = REPO / "build"
 CACHE = BUILD / "ccache"
 FORMAT_PATHS = (
+    "src/probe/autopilot.cpp",
+    "src/probe/autopilot.h",
     "src/core/dmg_palette.cpp",
     "src/core/dmg_palette.h",
     "src/core/rom_source.cpp",
@@ -109,6 +111,7 @@ FORMAT_PATHS = (
     "src/world/voxel_surface_mesh.cpp",
     "src/world/voxel_surface_mesh.h",
     "tests/app_tests.cpp",
+    "tests/autopilot_tests.cpp",
     "tests/aom_world_geometry_tests.cpp",
     "tests/authored_world_geometry_tests.cpp",
     "tests/core_tests.cpp",

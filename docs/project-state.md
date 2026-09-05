@@ -3,6 +3,20 @@
 This is the factual capability inventory. Goals describe intent, issues describe atomic work, the
 codemap describes ownership, and the RE frontier describes evidence order; none replaces this table.
 
+## Comparison baseline
+
+The baseline is the original Final Fantasy Adventure experience executed through SameBoy: a
+160×144 Game Boy/DX guest session with its source-timed menus, room-local 2D traversal, and
+guest-generated audio. The native Godot session is the product under comparison; each state item
+below names the independently observable capability it adds or preserves over that baseline.
+
+## Platform applicability
+
+Linux, macOS, and Windows are applicable desktop targets for the native Godot product and its C++
+oracle. Android is currently inapplicable: this repository has no Android package, Activity/SAF
+setup flow, touch-control layer, or Android performance target. Android becomes applicable only when
+the native product declares and implements that shipping path.
+
 | ID | Capability | State | Dependencies | Goals |
 | --- | --- | --- | --- | --- |
 | S001 | Execute the original game through the embedded guest machine | partial | — | — |
@@ -171,8 +185,9 @@ asset-cache checks, ten real-scene player-status-presentation checks, 119 genera
 checks, and twelve production-scene startup checks plus eighteen real-ROM status-infliction checks;
 the exact 84-byte/scalar new-game, 480-case/36,992-tick NPC-action,
 eight-case player-shield-contact, 160-event level-up lifecycle, 37-request/178-event SFX-register,
-and 30-request/649,606-frame/1,042,955-write music-register lifecycle oracles with mutations rejected; 68/68
-CTest cases; 16/16 application selftests; and all 64
+and 30-request/649,606-frame/1,042,955-write music-register lifecycle oracles with mutations rejected; 69/69
+CTest cases; 16/16 application selftests; the state-driven `--autopilot` probe reaches both
+source name-entry pages and a settled map $01 room in a 12,000-frame run; and all 64
 configured first-party translation units under aggregate clang-tidy. The SameBoy LCD-line hook can
 serialize a bounded contiguous scanout with registers,
 VRAM, OAM, and palette RAM; `tools/extract/check_ppu_capture.py` rejects malformed or undersized

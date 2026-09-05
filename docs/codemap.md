@@ -17,7 +17,8 @@ Godot playback, while `godot/app` owns scene lifecycle, provisioning composition
 adapters.
 
 The C++ path is a development oracle and renderer/probe host. `src/gb` owns the SameBoy guest,
-`src/hooks` owns guest-call interception, `src/probe` owns observation, `src/game` owns
+`src/hooks` owns guest-call interception, `src/probe` owns observation and explicit diagnostic input,
+`src/game` owns
 guest-independent native rules, `src/world` owns decoded/authored geometry, `src/render` owns GPU
 passes, and `src/app` composes executables. Neither FFA nor AoM runtime state enters the shipping
 session.
@@ -84,7 +85,7 @@ packaging/      redistributable desktop identity assets; never supplied or deriv
 | Godot terrain authoring UI | Present/edit the same checked-in terrain documents used by runtime | `godot/editor/terrain_authoring_dock.gd`, `godot/editor/terrain_inspection_overlay.gd`, `godot/main.tscn` | editor plugin/dock and overlay `reload` | [`orientation.md`](orientation.md) |
 | Guest machine | Execute the user FFA ROM only in explicit development-oracle binaries and expose symbols/checkpoints/calls plus optional per-scanline PPU capture | `src/gb/machine.{h,cpp}`, `src/gb/symbols.{h,cpp}` | `Machine`, `SymbolTable`, `Machine::write_ppu_capture` | [`orientation.md`](orientation.md) |
 | Native override seam | Route symbol-keyed off/verify/on calls while keeping guest bodies intact | `src/hooks/overrides.cpp` | override registry/dispatch | [`re-frontier.md`](re-frontier.md) |
-| Guest probes | Observe trace points, collision, exploration, checkpoints and semantic guest state | `src/probe/` | probe-specific attach/sample APIs | [`orientation.md`](orientation.md) |
+| Guest probes | Observe trace points, collision, exploration, checkpoints and semantic guest state; drive the source-timed opening and state-driven name-entry path for headless diagnostics | `src/probe/` | probe-specific attach/sample APIs and `Autopilot::apply` | [`orientation.md`](orientation.md) |
 | C++ application composition | Wire native/oracle executables from cohesive game, world, render and probe owners | `src/app/` | executable-specific `*_main.cpp` and narrow app owners | [`orientation.md`](orientation.md) |
 | C++ native rules | Own guest-independent movement, combat and timing contracts used by C++ oracle hosts | `src/game/` | subsystem classes and pure rule functions | [`orientation.md`](orientation.md) |
 | Differential oracles | Compose isolated guest execution, production-native runners, exact comparison and mutation coverage | `src/app/*oracle_main.cpp`, `src/hooks/*fixture*`, `src/probe/*trace*`, `godot/game/*oracle_runner.gd`, `tools/check_*oracle.py` | standalone oracle executables and Python comparators | `docs/info/instruments/`, [instrument I037](info/instruments/037-ffa-level-up-lifecycle-oracle-godot-game-level-u.md), [instrument I038](info/instruments/038-ffa-npc-death-reward-oracle-godot-game-npc-death.md), [instrument I040](info/instruments/040-ffa-consumable-item-oracle.md), [instrument I041](info/instruments/041-ffa-npc-status-effect-oracle.md) |

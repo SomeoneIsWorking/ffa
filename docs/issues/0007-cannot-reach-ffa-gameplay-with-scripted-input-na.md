@@ -1,11 +1,11 @@
 ---
 id: 7
 title: Cannot reach FFA gameplay with scripted input; name entry has no END cell
-status: open
+status: resolved
 symptom: The game parks at wMainGameState $0f / flags $0e (name entry) forever; START, B and SELECT all leave it unchanged
 tags: autopilot,testing,name-entry
 created: 2026-08-06
-updated: 2026-08-06
+updated: 2026-09-05
 ---
 
 **What was ruled out (do not re-test):**
@@ -15,6 +15,9 @@ updated: 2026-08-06
 - Long button holds move the cursor several cells because menus auto-repeat (`wMenuSelectionMoveRepeatDelay`). Use short taps (~3 frames); `--press B@FRAME:HOLD` exists for this.
 - Name length caps at 4 (`wNameEntryNameLength`, `inc A / cp A,$05`); filling it does not auto-confirm.
 
-**Known but unexplored:** the name is written to `wSRAMSaveHeader` ($d7a7). The confirm path likely lives near `windowNamingEntryAddLetter` (bank02:52c6) / `getSelectedMenuIndexes` (bank02:57b0) — RE that rather than guessing more buttons.
+**Resolution (verified 2026-09-05):** the source `processWindowInput` handler confirms a non-empty
+name on START, and the state-driven autopilot now enters a first-cell name, confirms both source
+name pages, and reaches gameplay. It does not treat the `<SPEL>` cell as an END marker.
 
-**Workaround now available:** `--load-sav` / `--load-state`. Reach gameplay once by hand and freeze it as a fixture.
+`--load-sav` / `--load-state` remain useful for other diagnostics, but are no longer required to
+reach gameplay from a fresh boot.
