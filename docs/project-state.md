@@ -174,7 +174,7 @@ native DMG formulas but has not yet been compared acoustically with the guest.
 
 Evidence: `scripts/verify.py` runs clang-format, the structure ratchet, Python instrument selftests,
 a Clang/Ninja build, CTest, the application selftest, and clang-tidy. The most recent complete gate
-passed on 2026-09-04 after the endless-SFX streaming milestone: format; the 442-file
+passed on 2026-09-05 after the native New Game opening-music milestone: format; the 445-file
 structure check with the Godot session at its 757-line ratchet; every Python instrument selftest; the
 Godot editor load and all 88 configured Godot self-tests, including the
 five-check SFX decoder, seven-check native DMG/streaming synthesizer, six-check music decoder, and five-check
@@ -222,7 +222,7 @@ DX patch absent started at a hand-authored lower-east support in map `$00` room 
 its elevated neighborhood, and projected the player's source coordinate onto the authored support.
 
 Gap: the native Godot scene is now the default shipping loop, but the C++/SameBoy guest remains the
-development oracle. Native item and spell effects outside the ported Cure/Heal/status/Crystal/stat-buff/Mute/Sleep and offensive Fire/Ice/Lit/Nuke/spell-book attack paths, projectile families outside the source-backed enemy `$60` melee, `$62` cardinal, and `$72` free-direction types, level-up music, room events, and FFA's evidenced occasional zero/catch-up logic
+development oracle. Native item and spell effects outside the ported Cure/Heal/status/Crystal/stat-buff/Mute/Sleep and offensive Fire/Ice/Lit/Nuke/spell-book attack paths, projectile families outside the source-backed enemy `$60` melee, `$62` cardinal, and `$72` free-direction types, room events, and FFA's evidenced occasional zero/catch-up logic
 ticks remain missing. The decoded death-chest family now reaches production dynamic chest conversion and
 clear-delimited dialog-page acknowledgement through the generic source collision path. Active NPC Mute/Sleep
 timers now project to an NPC-billboard indicator and clear visually on expiry without mutating retained source
