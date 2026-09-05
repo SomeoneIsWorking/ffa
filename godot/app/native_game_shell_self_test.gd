@@ -84,8 +84,9 @@ func _run() -> void:
 	_check(new_game_result.selected and new_game_result.command == {"operation": "new_game"} and
 		new_game_scene._started and new_game_session.process_mode == Node.PROCESS_MODE_INHERIT and
 		new_game_session._player_vitals.current_hp == 19 and new_game_session._player.tick_count == 0 and
+		new_game_session.native_audio.current_music_request == 1 and
 		new_game_session._attack_runtime.active_attack == null,
-		"production New Game path enters canonical state only after confirm release")
+		"production New Game path enters canonical state and source opening music only after confirm release")
 	new_game_scene.queue_free()
 	await process_frame
 

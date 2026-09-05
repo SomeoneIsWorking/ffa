@@ -16,6 +16,7 @@ const StartupMenu = preload("res://godot/game/native_startup_menu.gd")
 var _menu: RefCounted
 var _physical_input: RefCounted = PhysicalInput.new()
 var _selection_pending: bool = false
+var _pending_operation := ""
 var _started: bool = false
 
 func _ready() -> void:
@@ -59,6 +60,7 @@ func handle_startup_input(held_buttons: int) -> Dictionary:
 			return {"changed": true, "selected": false, "error": loaded.error}
 	_menu.message = "Release controls to begin"
 	_selection_pending = true
+	_pending_operation = String(command.get("operation", ""))
 	startup_overlay.present(_menu)
 	return {"changed": true, "selected": true, "waiting_for_release": true,
 		"command": command}
@@ -102,7 +104,18 @@ func _refresh_slot_summaries() -> void:
 	_menu.cursor = mini(previous_cursor, _menu.entries().size() - 1)
 
 func _start_session() -> void:
+	if _pending_operation == "new_game":
+		# Source script_0003 begins with sSET_MUSIC 1. Reuse the session's semantic effect boundary;
+		# loading a save bypasses this and retains its persisted audio projection.
+		var opening_music: Dictionary = session.apply_native_script_event({"op": "set_music", "request": 1})
+		if not opening_music.ok:
+			_menu.apply_result(opening_music)
+			_selection_pending = false
+			_pending_operation = ""
+			startup_overlay.present(_menu)
+			return
 	_selection_pending = false
+	_pending_operation = ""
 	_started = true
 	startup_overlay.visible = false
 	change_rom_button.visible = false

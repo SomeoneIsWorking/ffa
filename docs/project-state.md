@@ -162,7 +162,8 @@ finite SFX release their temporary channel-1 suppression. Native `sSET_MUSIC` re
 persistent selection; schema v5 round-trips that request and any active temporary status track
 (claims C116/C133). The stateful SFX owner streams decoded source loops without a truncation budget,
 retains exact event/oscillator state across buffer boundaries, and ends one when a later source SFX
-replaces it (claim C131).
+replaces it (claim C131). The native New Game boundary now applies source `script_0003`'s opening
+`sSET_MUSIC 1` after startup confirmation; loaded saves retain their persisted audio request.
 
 Gap: authored story/room scripts do not yet supply their `sSET_MUSIC` commands to the semantic event
 boundary. Seventeen requests remain active observations at the 30,000-frame bound rather than proofs
