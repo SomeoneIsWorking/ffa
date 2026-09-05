@@ -88,16 +88,18 @@ struct Case {
     int stream_index = 0;
     int direction    = -1;
     int x = -1, y = -1;
-    int timer               = -1;
-    int window_y            = 128;
-    bool collision_succeeds = true;
+    int timer                     = -1;
+    int window_y                  = 128;
+    bool collision_succeeds       = true;
+    bool entry_collision_succeeds = true;
+    int player_x = 64, player_y = 64;
     std::vector<int> inputs;
 };
 
 std::vector<Case> cases() {
     constexpr std::array directions{1, 2, 4, 8, 5, 6, 10, 9};
     std::vector<Case> result;
-    result.reserve(4 + 16 * directions.size() * 2 + directions.size() * 4 + 3);
+    result.reserve(4 + 16 * directions.size() * 2 + directions.size() * 4 + 3 + 40);
     for (int stream = 0; stream < 4; ++stream)
         result.push_back(
             {.id = std::format("source-entry-{}", stream), .stream_index = stream, .inputs = {0, 0, 0, 0, 0, 0, 0}});
@@ -128,6 +130,20 @@ std::vector<Case> cases() {
     result.push_back({.id = "timer-zero-wrap", .direction = 1, .timer = 0, .inputs = {2, 4, 8}});
     result.push_back(
         {.id = "lower-window-edge", .direction = 8, .x = 64, .y = 87, .timer = 1, .window_y = 80, .inputs = {8}});
+    for (int stream = 0; stream < 4; ++stream) {
+        for (bool accepted : {false, true}) {
+            for (const auto& point : std::array{std::array{64, 64}, std::array{0, 0}, std::array{255, 255},
+                                                std::array{160, 136}, std::array{159, 135}}) {
+                result.push_back(
+                    {.id = std::format("entry-{}-collision-{}-player-{}-{}", stream, accepted, point[0], point[1]),
+                     .stream_index             = stream,
+                     .entry_collision_succeeds = accepted,
+                     .player_x                 = point[0],
+                     .player_y                 = point[1],
+                     .inputs                   = std::vector<int>(7, 0)});
+            }
+        }
+    }
     return result;
 }
 
@@ -164,27 +180,34 @@ class Oracle {
 
     bool run(const Case& scenario, std::ostream& output, std::string& error) {
         prepare(scenario);
-        collision_succeeds_ = true;
+        collision_succeeds_ = scenario.entry_collision_succeeds;
         if (!invoke(addresses_.normal, 0, error)) return false;
-        const auto entry = sample();
-        if (entry.function_state != 8 || entry.sprite_calls != 1 || entry.gridless_calls != 1) {
-            error = std::format("{}: source normal entry did not enter state8: {}", scenario.id, entry.json());
+        const auto entry           = sample();
+        const int expected_state   = scenario.entry_collision_succeeds ? 8 : 0;
+        const int expected_sprites = scenario.entry_collision_succeeds ? 1 : 0;
+        if (entry.function_state != expected_state || entry.sprite_calls != expected_sprites ||
+            entry.gridless_calls != 1 || entry.tile_collision_calls != 1) {
+            error = std::format("{}: source normal entry did not complete collision verdict {}: {}", scenario.id,
+                                scenario.entry_collision_succeeds, entry.json());
             return false;
         }
         const auto object = object_address();
-        if (scenario.direction >= 0) write(object, scenario.direction);
-        if (scenario.x >= 0) write(object + 5, scenario.x);
-        if (scenario.y >= 0) write(object + 4, scenario.y);
-        if (scenario.timer >= 0) write(addresses_.timers + kSlot, scenario.timer);
+        if (entry.function_state != 0) {
+            if (scenario.direction >= 0) write(object, scenario.direction);
+            if (scenario.x >= 0) write(object + 5, scenario.x);
+            if (scenario.y >= 0) write(object + 4, scenario.y);
+            if (scenario.timer >= 0) write(addresses_.timers + kSlot, scenario.timer);
+        }
         collision_succeeds_ = scenario.collision_succeeds;
         reset_counts();
         output << std::format("{{\"record\":\"case\",\"case_id\":\"{}\",\"animation_type\":{},"
                               "\"stream_index\":{},\"stream_pointer\":{},\"frame_pointer\":{},"
-                              "\"window_y\":{},\"collision_succeeds\":{},\"entry_collision_succeeds\":true,"
-                              "\"player_x\":64,\"player_y\":64,\"normal_entry\":{},\"initial\":{},"
+                              "\"window_y\":{},\"collision_succeeds\":{},\"entry_collision_succeeds\":{},"
+                              "\"player_x\":{},\"player_y\":{},\"normal_entry\":{},\"initial\":{},"
                               "\"input_directions\":{}}}\n",
                               scenario.id, kAnimation, scenario.stream_index, stream_pointer_, frame_pointer_,
-                              scenario.window_y, scenario.collision_succeeds, entry.json(), sample().json(),
+                              scenario.window_y, scenario.collision_succeeds, scenario.entry_collision_succeeds,
+                              scenario.player_x, scenario.player_y, entry.json(), sample().json(),
                               json_inputs(scenario.inputs));
         for (std::size_t tick = 0; tick < scenario.inputs.size(); ++tick) {
             reset_counts();
@@ -241,8 +264,8 @@ class Oracle {
         write16(object + 8, addresses_.oam + kSlot * 8);
         const auto player = addresses_.objects + 4 * 16;
         write(player, 1);
-        write(player + 4, 64);
-        write(player + 5, 64);
+        write(player + 4, scenario.player_y);
+        write(player + 5, scenario.player_x);
         write(addresses_.functions + kSlot, 1);
         write(addresses_.timers + kSlot, 1);
         write16(addresses_.pointers + kSlot * 2, frame_pointer_);

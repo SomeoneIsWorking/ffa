@@ -9,8 +9,11 @@ class RuntimeProjector extends RefCounted:
 var _failures: Array[String] = []
 var _checks := 0
 var _fire_targets: Array[Dictionary] = []
+var _placement_order: Array[int] = []
+var _record_query_valid := true
 
 func _init() -> void:
+	var projector := RuntimeProjector.new()
 	var frame := {"ok": true, "object_id": 6, "speed_ticks": 2,
 		"programs": [_program([{"control": 0x50, "sprite_selector": 0x11},
 			{"control": 0x58, "sprite_selector": 0x12}])]}
@@ -18,7 +21,8 @@ func _init() -> void:
 		"programs": [_program([{"control": 0x50, "sprite_selector": 0x21}])]}
 	var frames := {0x0c: frame, 0x1c: child}
 	var objects: RefCounted = AttackObjects.new()
-	_check(objects.begin(0x0c, frames, 0, Vector3(2.0, 1.0, 4.0)),
+	_check(objects.begin(0x0c, frames, 0, Vector3(2.0, 1.0, 4.0), 0,
+		Callable(projector, "project"), 0x80, _allow_tile_collision),
 		"normal source attack program starts in its header-selected slot")
 	_check(objects.active_slots().size() == 1 and objects.active_slots()[0].slot_id == 6,
 		"initial program leaves only the parent slot active")
@@ -45,7 +49,6 @@ func _init() -> void:
 	var motion_frame := {"ok": true, "object_id": 5, "speed_ticks": 4, "collision_flags": 0x31,
 		"programs": [_program([{"control": 0x65, "sprite_selector": 0x11,
 			"source_y_offset": 3, "source_x_offset": 0}])]}
-	var projector := RuntimeProjector.new()
 	var motion_objects: RefCounted = AttackObjects.new()
 	_check(motion_objects.begin(1, {1: motion_frame}, 0, Vector3(2.0, 1.0, 4.0), 0x01,
 			Callable(projector, "project"), 0x80, Callable(self, "_allow_tile_collision")),
@@ -97,13 +100,15 @@ func _init() -> void:
 		"programs": [_program([{"control": 0x51, "sprite_selector": 0x11},
 			{"control": 0x52, "sprite_selector": 0x12}])]}
 	var special_objects: RefCounted = AttackObjects.new()
-	_check(special_objects.begin(0x0c, {0x0c: special}, 0) and special_objects.slots[6].function_state == 3 and
+	_check(special_objects.begin(0x0c, {0x0c: special}, 0, Vector3.ZERO, 0,
+		Callable(projector, "project"), 0x80, _allow_tile_collision) and special_objects.slots[6].function_state == 3 and
 		special_objects.tick({0x0c: special}),
 		"control $01 enters source state 3, which continues four-byte program stepping")
 	var special_steering_control := special.duplicate(true)
 	special_steering_control.programs[0].records[1].control = 0x53
 	var continuing_special: RefCounted = AttackObjects.new()
-	_check(continuing_special.begin(0x0c, {0x0c: special_steering_control}, 0) and
+	_check(continuing_special.begin(0x0c, {0x0c: special_steering_control}, 0, Vector3.ZERO, 0,
+		Callable(projector, "project"), 0x80, _allow_tile_collision) and
 		continuing_special.tick({0x0c: special_steering_control}) and
 		continuing_special.slots[6].function_state == 3,
 		"state 3 does not reinterpret a later control $03 as a new steerable attack")
@@ -162,12 +167,53 @@ func _init() -> void:
 			is_equal_approx(terminal_objects.attack_probes()[0].position.x, 2.875) and
 			is_equal_approx(terminal_objects.attack_probes()[0].position.z, 2.1875),
 			"Fire contact replaces the travelling slot with source state 7 and positions its first record from the target")
+	_test_follow_up_placement(projector)
 	if _failures.is_empty():
 		print("FFA player attack object self-test: %d checks passed" % _checks)
 		quit(0)
 	else:
 		push_error("FFA player attack object self-test failed: %s" % "; ".join(_failures))
 		quit(1)
+
+func _test_follow_up_placement(projector: RefCounted) -> void:
+	var parent := {"ok": true, "object_id": 6, "speed_ticks": 2, "collision_flags": 0x40,
+		"programs": [_program([{"control": 0x58, "sprite_selector": 0x11}])]}
+	var child := {"ok": true, "object_id": 5, "speed_ticks": 2, "collision_flags": 0x5a,
+		"programs": [_program([{"control": 0x50, "sprite_selector": 0x12}])]}
+	var objects := AttackObjects.new()
+	_check(objects.begin(0x0c, {0x0c: parent, 0x1c: child}, 0, Vector3(4, 0, 4), 1,
+		Callable(projector, "project"), 0x80, _record_collision) and
+		_placement_order == [0x5a, 0x40] and not objects.slots[6].active and objects.slots[5].active,
+		"source follow-up placement precedes parent collision and survives the parent's retirement")
+	objects = AttackObjects.new()
+	_check(not objects.begin(0x1c, {0x1c: child}, 0, Vector3(4, 0, 4), 1,
+		Callable(projector, "project"), 0x80, _invalid_tile_collision) and
+		objects.last_error.contains("tile-collision preflight failed") and objects.active_slots().is_empty(),
+		"normal placement refuses a malformed collision verdict without activating a partial record")
+	child.programs[0].records.append(child.programs[0].records[0].duplicate())
+	_check(objects.begin(0x1c, {0x1c: child}, 0, Vector3(4, 0, 4), 1,
+		Callable(projector, "project"), 0x80, _record_collision), "valid placement initializes rollback fixture")
+	var before: Array = objects.slots.duplicate(true)
+	_check(not objects.begin(0x1c, {0x1c: child}, 0, Vector3(4, 0, 4), 1,
+		Callable(projector, "project"), 0x80, _invalid_tile_collision) and objects.slots == before,
+		"failed replacement preserves the existing attack records")
+	objects.slots[5].speed_timer = 1
+	before = objects.slots.duplicate(true)
+	_record_query_valid = false
+	_check(not objects.tick({0x1c: child}, Vector3(5, 0, 4), 1) and objects.slots == before,
+		"failed later-record query preserves timer, position, and program step")
+	_record_query_valid = true
+	_check(objects.tick({0x1c: child}, Vector3(5, 0, 4), 1) and objects.slots[5].step == 1,
+		"the prior configured collision boundary remains usable after a failed replacement")
+
+func _record_collision(flags: int, _source: Vector2i, _anchor: Vector3) -> Dictionary:
+	_placement_order.append(flags)
+	if not _record_query_valid:
+		return {"ok": false, "error": "injected boundary failure"}
+	return {"ok": true, "allowed": flags != 0x40}
+
+func _invalid_tile_collision(_flags: int, _source: Vector2i, _anchor: Vector3) -> Dictionary:
+	return {"ok": true, "allowed": "not a boolean"}
 
 func _program(records: Array) -> Dictionary:
 	for record in records:

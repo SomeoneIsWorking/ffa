@@ -72,7 +72,7 @@ extensions, volumetric authored landmarks with solid authored occupancy, FFA pla
 behavior rows, sword combat timing, directional enemy shields, deferred damage, the Rabite's decoded cardinal projectile, and
 initial FFA-shaped item/spell/equipment state plus the adapted C-key Cure/status/Crystal/timed-stat-buff item paths,
 M-key item/magic/equipment selection menu, adapted V-key spell paths including Ice's eight-direction
-projectile steering, and bounded FFA
+projectile steering with collision-checked launch placement, and bounded FFA
 flag/reward script effects, pre-game New Game/load selection, and a confirmed two-slot system-menu
 save/load flow. XP rewards now use the supplied ROM's 101-entry threshold table and open a paused,
 confirmed Power/Wisdom/Stamina/Will growth choice that recomputes and fills HP/MP. Reward-class

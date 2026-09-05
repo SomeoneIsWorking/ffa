@@ -6,18 +6,6 @@ const ScreenBounds = preload("res://godot/game/attack_object_screen_bounds.gd")
 
 ## bank01:$52e0-$5390: Ice's state 8 steers from the full held direction nibble. It keeps
 ## its own source coordinates after entry; moving the player never reanchors this projectile.
-static func initialize(slot: Dictionary, projector: Callable) -> Dictionary:
-	if not projector.is_valid():
-		return _failure("steerable attack requires the source-position projector")
-	var source: Variant = projector.call(slot.position)
-	if not source is Vector2i or source.x < 0 or source.x > 0xff or source.y < 0 or source.y > 0xff:
-		return _failure("steerable attack has no unsigned-byte source position")
-	var next := slot.duplicate()
-	next.function_state = 8
-	next.runtime_position = source
-	next.sprite_direction = int(slot.record.sprite_selector)
-	return {"ok": true, "slot": next}
-
 static func tick(slot: Dictionary, held_directions: int, collision_query: Callable,
 		window_y: int) -> Dictionary:
 	if held_directions < 0 or held_directions > 0x0f:

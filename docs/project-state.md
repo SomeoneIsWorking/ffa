@@ -583,12 +583,17 @@ Ice's decoded attack prelude now reaches its native state-8 projectile. Held dir
 steers in eight directions at the source header cadence; releasing input retains the projectile's
 heading. The source-byte position remains independent of the moving player, and collision or screen
 exit retires the attack slot. `tools/check_steerable_attack_oracle.py` compares the shipping executor
-with real normal-entry and state-8 guest execution: 295 cases and 2,063 ticks, including conflicting
+with real normal-entry and state-8 guest execution: 335 cases and 2,343 ticks, including conflicting
 inputs, zero-timer wrap, accepted/refused collision, and wrapped screen boundaries. The comparison
 covers active gameplay fields, sprite-direction requests, and tile-query counts, not rendered Ice
-sprites, GPU uploads, or the original's inactive offscreen hardware records. Entry comparison uses
-forced allowed collision and does not prove the preceding normal-record collision preflight. General attack-record
-direction now comes from the sprite selector rather than the independent control byte.
+sprites, GPU uploads, or the original's inactive offscreen hardware records. Normal record placement
+now checks collision before committing its wrapped source coordinates; blocked entry retires its
+reserved slot. The expanded oracle includes 20 rejected launches, 315 accepted launches, and 335
+entry tile queries. Normal placement has no screen-edge retirement check, unlike subsequent Ice
+motion. Shared tests cover later-record collision, child-before-parent placement, source-room anchor
+retention, and state restoration on invalid queries. General attack-record direction comes from the
+sprite selector rather than the independent control byte. Attack-tile effects, state-7 collision,
+and whole-spell fidelity remain outside this proof.
 
 ### S011 — Import and query the complete corresponding AoM world geometry and collision
 

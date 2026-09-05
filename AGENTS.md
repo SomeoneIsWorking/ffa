@@ -57,6 +57,8 @@ position seam; the session composes it and never substitutes `native-actors.txt`
 may issue semantic SFX/music requests but never executes a guest machine to produce shipping audio.
 `godot/game/ffa_window_transition.gd` owns source-timed window row state; app overlays only draw its
 visible source-row range, following FFA's separation of document state from window rendering.
+`godot/game/attack_record_placement.gd` owns normal-record source placement and tile preflight;
+attack-object dispatch owns slot lifetime, while moving and target-relative states own their distinct placement routes.
 
 **Host rendering follows FFA's ownership boundaries.** `app/window` owns
 OS window/event presentation, `render/camera_rig` turns game state into a pose,

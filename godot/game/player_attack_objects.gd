@@ -13,6 +13,7 @@ const FireSelector = preload("res://godot/game/fire_homing_target_selector.gd")
 const FireSteering = preload("res://godot/game/fire_homing_steering.gd")
 const FireMotion = preload("res://godot/game/fire_homing_pattern_motion.gd")
 const SteerableMotion = preload("res://godot/game/steerable_attack_motion.gd")
+const RecordPlacement = preload("res://godot/game/attack_record_placement.gd")
 const VoxelScale = preload("res://godot/game/voxel_scale.gd")
 const ScreenBounds = preload("res://godot/game/attack_object_screen_bounds.gd")
 
@@ -44,16 +45,76 @@ func begin(frame_type: int, frames: Dictionary, stream_index: int, source_positi
 	last_error = ""
 	if window_y < 0 or window_y > 0xff:
 		return _fail("attack-object Window Y must be an unsigned byte")
+	var previous_configuration := {"projector": _source_position_projector,
+		"collision": _tile_collision_preflight, "patterns": _fire_homing_patterns,
+		"targets": _fire_homing_targets, "window_y": _window_y}
 	_source_position_projector = source_position_projector
 	_tile_collision_preflight = tile_collision_preflight
 	_fire_homing_patterns = fire_homing_patterns
 	_fire_homing_targets = fire_homing_targets
 	_window_y = window_y
-	return _activate_frame(frame_type, frames, stream_index, source_position, player_direction)
+	var previous := _snapshot_slots()
+	if _activate_frame(frame_type, frames, stream_index, source_position, player_direction):
+		return true
+	slots = previous
+	_source_position_projector = previous_configuration.projector
+	_tile_collision_preflight = previous_configuration.collision
+	_fire_homing_patterns = previous_configuration.patterns
+	_fire_homing_targets = previous_configuration.targets
+	_window_y = int(previous_configuration.window_y)
+	return false
 
 func tick(frames: Dictionary, player_source_position: Vector3 = Vector3.ZERO,
 		player_direction: int = 0, held_directions: int = 0) -> bool:
 	last_error = ""
+	var previous := _snapshot_slots()
+	if _tick_slots(frames, player_source_position, player_direction, held_directions):
+		return true
+	slots = previous
+	return false
+
+func active_slots() -> Array[Dictionary]:
+	var active: Array[Dictionary] = []
+	for slot in slots:
+		if bool(slot.active):
+			active.append(slot)
+	return active
+
+func attack_probes() -> Array[Dictionary]:
+	var probes: Array[Dictionary] = []
+	for slot in active_slots():
+		var frame: Dictionary = slot.frame
+		probes.append({"object_id": int(slot.slot_id), "collision_flags": int(slot.collision_flags),
+			"range_pixels": int(frame.get("range_pixels", 0)), "direction": int(slot.direction),
+				"position": slot.position})
+	return probes
+
+## `playerOrFriendlyAttackCollisionHandling` destroys the travelling Fire object and starts
+## `call_01_5c9f`: its current animation frame plus `$10` runs as state 7 around the selected NPC.
+func begin_fire_hit(slot_id: int, target: Dictionary, frames: Dictionary, player_source_position: Vector3) -> bool:
+	if slot_id < 0 or slot_id >= SLOT_COUNT or not bool(slots[slot_id].active):
+		return _fail("Fire hit names an inactive attack slot %d" % slot_id)
+	if not target.has("object_id") or typeof(target.object_id) != TYPE_INT or \
+			not (target.get("position", null) is Vector3):
+		return _fail("Fire hit needs the selected NPC ID and authored position")
+	var source_slot: Dictionary = slots[slot_id]
+	var follow_up_type := int(source_slot.frame_type) + FOLLOW_UP_FRAME_DELTA
+	var stream_index := int(source_slot.stream_index)
+	var motion_direction := int(source_slot.motion_direction)
+	for index in SLOT_COUNT:
+		slots[index] = _inactive_slot(index)
+	if not _activate_frame(follow_up_type, frames, stream_index, player_source_position, motion_direction, 7):
+		return false
+	var terminal_slot_id := int((frames[follow_up_type] as Dictionary).object_id)
+	var terminal: Dictionary = slots[terminal_slot_id]
+	terminal.function_state = 7
+	terminal.fire_target_id = int(target.object_id)
+	terminal.fire_terminal_position = target.position
+	slots[terminal_slot_id] = terminal
+	return _tick_fire_terminal(terminal_slot_id, frames)
+
+func _tick_slots(frames: Dictionary, player_source_position: Vector3, player_direction: int,
+		held_directions: int) -> bool:
 	for slot_id in SLOT_COUNT:
 		var slot := slots[slot_id]
 		if not bool(slot.active):
@@ -93,48 +154,8 @@ func tick(frames: Dictionary, player_source_position: Vector3 = Vector3.ZERO,
 			return false
 	return true
 
-func active_slots() -> Array[Dictionary]:
-	var active: Array[Dictionary] = []
-	for slot in slots:
-		if bool(slot.active):
-			active.append(slot)
-	return active
-
-func attack_probes() -> Array[Dictionary]:
-	var probes: Array[Dictionary] = []
-	for slot in active_slots():
-		var frame: Dictionary = slot.frame
-		probes.append({"object_id": int(slot.slot_id), "collision_flags": int(slot.collision_flags),
-			"range_pixels": int(frame.get("range_pixels", 0)), "direction": int(slot.direction),
-				"position": slot.position})
-	return probes
-
-## `playerOrFriendlyAttackCollisionHandling` destroys the travelling Fire object and starts
-## `call_01_5c9f`: its current animation frame plus `$10` runs as state 7 around the selected NPC.
-func begin_fire_hit(slot_id: int, target: Dictionary, frames: Dictionary, player_source_position: Vector3) -> bool:
-	if slot_id < 0 or slot_id >= SLOT_COUNT or not bool(slots[slot_id].active):
-		return _fail("Fire hit names an inactive attack slot %d" % slot_id)
-	if not target.has("object_id") or typeof(target.object_id) != TYPE_INT or \
-			not (target.get("position", null) is Vector3):
-		return _fail("Fire hit needs the selected NPC ID and authored position")
-	var source_slot: Dictionary = slots[slot_id]
-	var follow_up_type := int(source_slot.frame_type) + FOLLOW_UP_FRAME_DELTA
-	var stream_index := int(source_slot.stream_index)
-	var motion_direction := int(source_slot.motion_direction)
-	for index in SLOT_COUNT:
-		slots[index] = _inactive_slot(index)
-	if not _activate_frame(follow_up_type, frames, stream_index, player_source_position, motion_direction):
-		return false
-	var terminal_slot_id := int((frames[follow_up_type] as Dictionary).object_id)
-	var terminal: Dictionary = slots[terminal_slot_id]
-	terminal.function_state = 7
-	terminal.fire_target_id = int(target.object_id)
-	terminal.fire_terminal_position = target.position
-	slots[terminal_slot_id] = terminal
-	return _tick_fire_terminal(terminal_slot_id, frames)
-
 func _activate_frame(frame_type: int, frames: Dictionary, stream_index: int, source_position: Vector3,
-		motion_direction: int = 0) -> bool:
+		motion_direction: int = 0, function_state: int = 1) -> bool:
 	if not frames.has(frame_type):
 		return _fail("attack frame type $%02x is not retained in the asset bundle" % frame_type)
 	var frame: Variant = frames[frame_type]
@@ -163,18 +184,21 @@ func _activate_frame(frame_type: int, frames: Dictionary, stream_index: int, sou
 		"frame_type": frame_type,
 		"frame": frame,
 		"stream_index": stream_index,
-		"position": _record_position(source_position, records[0]),
-		"direction": _record_direction(records[0]),
+		"position": RecordPlacement.position(source_position, records[0]),
+		"direction": RecordPlacement.direction(records[0]),
 		"records": records,
 		"step": 0,
 		"speed_ticks": speed_ticks,
 		"speed_timer": speed_ticks,
-		"function_state": 1,
+		"function_state": function_state,
 		"collision_flags": int(frame.get("collision_flags", 0)),
 		"motion_direction": motion_direction,
 		"record": records[0],
 	}
 	slots[object_id] = slot
+	# State 7 is positioned by its target-relative owner, never by normal player placement.
+	if function_state == 7:
+		return true
 	return _apply_record(object_id, frames, source_position, motion_direction)
 
 func _advance_slot(slot_id: int, frames: Dictionary, player_source_position: Vector3,
@@ -187,8 +211,8 @@ func _advance_slot(slot_id: int, frames: Dictionary, player_source_position: Vec
 		return true
 	slot.step = next_step
 	slot.record = records[next_step]
-	slot.position = _record_position(player_source_position, slot.record)
-	slot.direction = _record_direction(slot.record)
+	slot.position = RecordPlacement.position(player_source_position, slot.record)
+	slot.direction = RecordPlacement.direction(slot.record)
 	slot.speed_timer = int(slot.speed_ticks)
 	slots[slot_id] = slot
 	return _apply_record(slot_id, frames, player_source_position, player_direction)
@@ -198,12 +222,17 @@ func _apply_record(slot_id: int, frames: Dictionary, player_source_position: Vec
 	var record: Dictionary = slots[slot_id].record
 	var control := int(record.control)
 	var function_control := control & CONTROL_FUNCTION_MASK
+	# FFA starts the child before moving (and possibly retiring) this parent record.
+	if (control & CONTROL_SPAWNS_FOLLOW_UP_FRAME) != 0:
+		var follow_up_type := int(slots[slot_id].frame_type) + FOLLOW_UP_FRAME_DELTA
+		if not _activate_frame(follow_up_type, frames, int(slots[slot_id].stream_index),
+					player_source_position, player_direction):
+			return false
 	if (control & CONTROL_ENTER_MOTION_STATE) != 0:
 		var slot := slots[slot_id]
 		slot.motion_direction = player_direction
 		slots[slot_id] = slot
-		if not _start_motion(slot_id):
-			return false
+		return _start_motion(slot_id)
 	elif function_control == CONTROL_ENTER_SPECIAL_STATE:
 		var slot := slots[slot_id]
 		slot.function_state = 3
@@ -213,15 +242,12 @@ func _apply_record(slot_id: int, frames: Dictionary, player_source_position: Vec
 		slot.function_state = 4
 		slots[slot_id] = slot
 	elif function_control == CONTROL_ENTER_STEERABLE_STATE and int(slots[slot_id].function_state) != 3:
-		var initialized := SteerableMotion.initialize(slots[slot_id], _source_position_projector)
-		if not initialized.ok:
-			return _fail(String(initialized.error))
-		slots[slot_id] = initialized.slot
-	if (control & CONTROL_SPAWNS_FOLLOW_UP_FRAME) != 0:
-		var follow_up_type := int(slots[slot_id].frame_type) + FOLLOW_UP_FRAME_DELTA
-		if not _activate_frame(follow_up_type, frames, int(slots[slot_id].stream_index),
-					player_source_position, player_direction):
-			return false
+		slots[slot_id].function_state = 8
+	var placement := RecordPlacement.place(slots[slot_id], player_source_position,
+		_source_position_projector, _tile_collision_preflight)
+	if not placement.ok:
+		return _fail(String(placement.error))
+	slots[slot_id] = _inactive_slot(slot_id) if placement.get("remove", false) else placement.slot
 	return true
 
 func _tick_fire_target_selection(slot_id: int) -> bool:
@@ -345,8 +371,8 @@ func _advance_fire_terminal(slot_id: int, frames: Dictionary) -> bool:
 	var anchor: Variant = _fire_terminal_anchor(slot)
 	if not anchor is Vector3:
 		return _fail("Fire terminal state has no selected target position")
-	slot.position = _record_position(anchor, slot.record)
-	slot.direction = _record_direction(slot.record)
+	slot.position = RecordPlacement.position(anchor, slot.record)
+	slot.direction = RecordPlacement.direction(slot.record)
 	slot.step = current_step + 1
 	slot.speed_timer = int(slot.speed_ticks)
 	slots[slot_id] = slot
@@ -357,7 +383,7 @@ func _advance_fire_terminal(slot_id: int, frames: Dictionary) -> bool:
 func _start_fire_terminal_follow_up(slot_id: int, frames: Dictionary, anchor: Vector3) -> bool:
 	var slot := slots[slot_id]
 	var follow_up_type := int(slot.frame_type) + FOLLOW_UP_FRAME_DELTA
-	if not _activate_frame(follow_up_type, frames, int(slot.stream_index), anchor, int(slot.motion_direction)):
+	if not _activate_frame(follow_up_type, frames, int(slot.stream_index), anchor, int(slot.motion_direction), 7):
 		return false
 	var child_slot_id := int((frames[follow_up_type] as Dictionary).object_id)
 	var child: Dictionary = slots[child_slot_id]
@@ -463,7 +489,7 @@ func _tick_motion_slot(slot_id: int) -> bool:
 	slot.motion_anchor = anchor
 	slot.motion_runtime_anchor = runtime_anchor
 	slot.runtime_position = runtime_position
-	slot.position = _record_position(anchor, slot.record)
+	slot.position = RecordPlacement.position(anchor, slot.record)
 	slot.speed_timer = half_frame_speed
 	slots[slot_id] = slot
 	return true
@@ -471,12 +497,13 @@ func _tick_motion_slot(slot_id: int) -> bool:
 func _inactive_slot(slot_id: int) -> Dictionary:
 	return {"slot_id": slot_id, "active": false}
 
-func _record_position(player_source_position: Vector3, record: Dictionary) -> Vector3:
-	return player_source_position + Vector3(int(record.source_x_offset) * VoxelScale.VOXEL_SIZE,
-		0.0, int(record.source_y_offset) * VoxelScale.VOXEL_SIZE)
-
-func _record_direction(record: Dictionary) -> int:
-	return int(record.sprite_selector) & 0x7F
+## Slot records mutate during dispatch, but decoded frames/programs are immutable shared assets.
+## Copy only the seven runtime dictionaries so a failed query cannot publish a partial step.
+func _snapshot_slots() -> Array[Dictionary]:
+	var previous: Array[Dictionary] = []
+	for slot in slots:
+		previous.append(slot.duplicate())
+	return previous
 
 func _fail(message: String) -> bool:
 	last_error = message

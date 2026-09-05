@@ -13,10 +13,13 @@ var _checks := 0
 var _failures := 0
 var _collision_allowed := true
 var _collision_calls := 0
+var _last_collision_source := Vector2i.ZERO
+var _last_collision_anchor := Vector3.ZERO
 
 func _init() -> void:
 	_test_steering_and_timing()
 	_test_collision_and_bounds()
+	_test_record_placement()
 	_test_runtime_input_handoff()
 	print("Steerable attack: %d checks, %d failed" % [_checks, _failures])
 	quit(1 if _failures != 0 else 0)
@@ -59,12 +62,13 @@ func _test_steering_and_timing() -> void:
 
 func _test_collision_and_bounds() -> void:
 	for collision_allowed in [true, false]:
-		_collision_allowed = collision_allowed
-		_collision_calls = 0
+		_collision_allowed = true
 		var frames := _frames(1)
 		var objects := AttackObjects.new()
 		_check(objects.begin(0x1d, frames, 0, Vector3(158.0 / 16.0, 0, 4), 1,
 			_project, 0x80, _collision), "edge fixture initializes")
+		_collision_allowed = collision_allowed
+		_collision_calls = 0
 		_check(objects.tick(frames, Vector3.ZERO, 1, 1) and objects.active_slots().is_empty(),
 			"blocked or offscreen projectile retires its reserved attack slot")
 		_check(_collision_calls == 1, "tile preflight executes before screen retirement")
@@ -85,6 +89,37 @@ func _test_runtime_input_handoff() -> void:
 		runtime.attack_objects.slots[5].runtime_position == Vector2i(66, 62),
 		"runtime supplies the complete held diagonal, independently of facing priority")
 
+func _test_record_placement() -> void:
+	var frames := _frames(1)
+	_collision_allowed = false
+	_collision_calls = 0
+	var objects := AttackObjects.new()
+	_check(objects.begin(0x1d, frames, 0, Vector3(4, 0, 4), 1, _project, 0x80, _collision) and
+		objects.active_slots().is_empty() and _collision_calls == 1,
+		"blocked normal entry retires Ice before its first steering tick")
+	_collision_allowed = true
+	frames[0x1d].programs[0].records[0].source_x_offset = -10
+	objects = AttackObjects.new()
+	_check(objects.begin(0x1d, frames, 0, Vector3.ZERO, 1, _project, 0x80, _collision) and
+		objects.slots[5].active and objects.slots[5].runtime_position == Vector2i(246, 0),
+		"normal entry wraps source bytes without applying state-8 screen retirement")
+	_check(_last_collision_source == Vector2i(246, 0) and _last_collision_anchor == Vector3.ZERO and
+		objects.slots[5].position == Vector3(-0.625, 0, 0),
+		"wrapped tile queries retain the anchor room while authored placement keeps its signed offset")
+	# The shared normal-record path must check later records, not just Ice's transition.
+	frames[0x1d].programs[0].records = [
+		{"control": 0x50, "sprite_selector": 0x11, "source_x_offset": 0, "source_y_offset": 0},
+		{"control": 0x50, "sprite_selector": 0x12, "source_x_offset": 2, "source_y_offset": 3}]
+	objects = AttackObjects.new()
+	_check(objects.begin(0x1d, frames, 0, Vector3(4, 0, 4), 1, _project, 0x80, _collision),
+		"ordinary state-1 record starts through the same placement owner")
+	_collision_allowed = false
+	_collision_calls = 0
+	_check(objects.tick(frames, Vector3(5, 0, 4), 1) and objects.active_slots().is_empty() and
+		_collision_calls == 1 and _last_collision_source == Vector2i(82, 67),
+		"later normal records query their current player anchor and retire on collision")
+	_collision_allowed = true
+
 func _frames(speed: int) -> Dictionary:
 	var programs: Array[Dictionary] = []
 	for _index in 16:
@@ -97,8 +132,10 @@ func _frames(speed: int) -> Dictionary:
 func _project(position: Vector3) -> Vector2i:
 	return Vector2i(roundi(position.x * 16), roundi(position.z * 16))
 
-func _collision(_flags: int, _source: Vector2i, _position: Vector3) -> Dictionary:
+func _collision(_flags: int, source: Vector2i, anchor: Vector3) -> Dictionary:
 	_collision_calls += 1
+	_last_collision_source = source
+	_last_collision_anchor = anchor
 	return {"ok": true, "allowed": _collision_allowed}
 
 func _check(condition: bool, description: String) -> void:
