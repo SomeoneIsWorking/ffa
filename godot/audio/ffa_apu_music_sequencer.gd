@@ -63,6 +63,7 @@ func start(request_id: int) -> String:
 			"counter_2": 0,
 			"ended": false,
 			"duty": 0,
+			"stereo_pan": 0,
 			"current_pitch": 0,
 			"volume_envelope_id": -1,
 			"volume_duration": 0xff,
@@ -93,6 +94,13 @@ func tick_frame(channel_1_suppressed: bool = false) -> Dictionary:
 			if not step_error.is_empty():
 				return _failure(step_error)
 			tempo_steps += 1
+			if halted:
+				break
+	if halted:
+		var halted_result := {"ok": true, "frame": frame, "tempo_steps": tempo_steps,
+			"writes": writes, "finished": false, "halted": true}
+		frame += 1
+		return halted_result
 	_envelope_channel_selection = (_envelope_channel_selection + 1) % 3
 	var envelope_channel: String = ["channel_2", "channel_1", "channel_3"][_envelope_channel_selection]
 	var envelope_error := _tick_envelopes(envelope_channel, writes,
@@ -110,6 +118,27 @@ func is_finished() -> bool:
 	return bool(_channels.channel_2.ended) and bool(_channels.channel_1.ended) and \
 		bool(_channels.channel_3.ended)
 
+## Exact key for detecting a repeated boundary state in differential lifecycle traces. Constant
+## decoded resources and the diagnostic frame counter are excluded; every value that can affect a
+## later register write is included in stable channel order.
+func cycle_key() -> String:
+	var values: Array[int] = [
+		_tempo_counter, _tempo, _double_time, _envelope_channel_selection, _pan,
+		1 if halted else 0,
+	]
+	for channel_name in ["channel_2", "channel_1", "channel_3"]:
+		var state: Dictionary = _channels[channel_name]
+		for field in [
+			"pc", "note_duration", "note_duration_copy", "note_pitch", "octave_base",
+			"counter_1", "counter_2", "ended", "duty", "stereo_pan", "current_pitch",
+			"volume_envelope_id", "volume_duration", "volume_event_index",
+			"vibrato_envelope_id", "vibrato_duration", "vibrato_event_index",
+			"wave_volume", "wave_pattern_id",
+		]:
+			var value: Variant = state[field]
+			values.append(1 if value is bool and value else (0 if value is bool else int(value)))
+	return JSON.stringify(values)
+
 func _tempo_step(writes: Array[Dictionary], channel_1_suppressed: bool) -> String:
 	for channel_name in ["channel_2", "channel_1", "channel_3"]:
 		var state: Dictionary = _channels[channel_name]
@@ -123,6 +152,8 @@ func _tempo_step(writes: Array[Dictionary], channel_1_suppressed: bool) -> Strin
 			channel_1_suppressed and channel_name == "channel_1")
 		if not error.is_empty():
 			return error
+		if halted:
+			return ""
 	return ""
 
 func _advance_to_note(channel_name: String, state: Dictionary, writes: Array[Dictionary],
@@ -172,6 +203,7 @@ func _advance_to_note(channel_name: String, state: Dictionary, writes: Array[Dic
 			if not suppressed:
 				_write(writes, "%s_duty" % channel_name, int(state.duty))
 		elif kind == "set_pan":
+			state.stereo_pan = int(instruction.value)
 			_set_pan(channel_name, int(instruction.value), writes, suppressed)
 		elif kind == "set_tempo":
 			_tempo = int(instruction.value)

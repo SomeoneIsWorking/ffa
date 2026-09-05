@@ -138,8 +138,9 @@ register bytes, terminations, and loop spans exactly against the shipping decode
 Provisioning also converts all 30 one-based three-track music programs into bounded address-free
 control-flow graphs with decoded volume/vibrato envelopes and 16-byte wave patterns. The native
 sequencer executes source tempo, unconditional double-step, note, loop-counter, conditional,
-envelope, vibrato, pan, and wave-load semantics; I044 matches all 11,293 ordered writes across the
-first 240 frames of all 30 requests (claim C132). Those writes now stream through shared native DMG
+envelope, vibrato, pan, and wave-load semantics; I044 matches 1,042,955 ordered writes across
+649,606 lifecycle-traced guest frames (up to 30,000 frames per request), including finite ends and
+repeated output cycles (claim C132). Those writes now stream through shared native DMG
 pulse/wave oscillators with source stereo pan and chunk-independent cadence. The production level-up
 route switches an evidenced `$07` request to `$1c` and restores `$07`; Moogle/ordinary status routes
 stream temporary `$12`/`$1e`, the final lower-status clear restores the persistent selection, and
@@ -150,9 +151,9 @@ retains exact event/oscillator state across buffer boundaries, and ends one when
 replaces it (claim C131).
 
 Gap: authored story/room scripts do not yet supply their `sSET_MUSIC` commands to the semantic event
-boundary. The music differential ends at frame 239 and does not cover later finite-loop exits or
-halt paths. PCM output follows native DMG formulas but has not yet been compared acoustically with
-the guest.
+boundary. Seventeen requests remain active observations at the 30,000-frame bound rather than proofs
+of a complete global cycle; no selected request reaches the source halt path. PCM output follows
+native DMG formulas but has not yet been compared acoustically with the guest.
 
 ### S009 — Verify first-party structure, formatting, lint, build, tests, and instruments
 
@@ -170,7 +171,7 @@ asset-cache checks, ten real-scene player-status-presentation checks, 119 genera
 checks, and twelve production-scene startup checks plus eighteen real-ROM status-infliction checks;
 the exact 84-byte/scalar new-game, 480-case/36,992-tick NPC-action,
 eight-case player-shield-contact, 160-event level-up lifecycle, 37-request/178-event SFX-register,
-and 30-request/7,200-frame/11,293-write music-register live oracles with mutations rejected; 68/68
+and 30-request/649,606-frame/1,042,955-write music-register lifecycle oracles with mutations rejected; 68/68
 CTest cases; 16/16 application selftests; and all 64
 configured first-party translation units under aggregate clang-tidy. The SameBoy LCD-line hook can
 serialize a bounded contiguous scanout with registers,

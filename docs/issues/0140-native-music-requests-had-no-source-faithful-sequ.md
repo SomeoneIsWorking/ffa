@@ -17,11 +17,12 @@ as guest pointers and bytecode, so native request sites had no legal runtime rep
 resolves every control edge and envelope/wave reference, and fits the result inside the existing
 bounded transactional cache. `FfaApuMusicSequencer` executes those graphs at the source tempo,
 double-step, loop-counter, note, envelope, vibrato, pan, and wave-load cadence. Instrument I044
-matches 11,293 ordered writes over 7,200 guest/native frames exactly.
+matches 1,042,955 ordered writes over 649,606 lifecycle-traced guest frames exactly, including
+finite ends and repeated output cycles; active requests are observed through 30,000 frames.
 
-Audible pulse/wave synthesis, streaming playback, request/resume orchestration, and differential
-coverage beyond frame 239 remain open S008 work; this issue resolves the missing program/sequencer
-owner rather than claiming complete music playback.
+Audible pulse/wave synthesis, streaming playback, request/resume orchestration, authored story
+music commands, and acoustic guest comparison remain open S008 work; this issue resolves the
+missing program/sequencer owner and extends its differential lifecycle coverage.
 
 ## Affected state
 

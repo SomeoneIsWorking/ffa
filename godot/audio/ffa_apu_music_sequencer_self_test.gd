@@ -26,6 +26,14 @@ func _init() -> void:
 	var repeat_first: Dictionary = repeated.tick_frame()
 	_check(repeat_first.writes == first.writes,
 		"fresh native sequencing is deterministic")
+	var halted_music := music.duplicate(true)
+	halted_music.tracks.channel_2.instructions = [{"kind": "halt"}]
+	var halt_sequencer := Sequencer.new()
+	halt_sequencer.configure(halted_music)
+	halt_sequencer.start(1)
+	var halted: Dictionary = halt_sequencer.tick_frame()
+	_check(halted.ok and halted.halted and halted.writes.is_empty(),
+		"a source halt stops the current tempo pass before later channels or envelopes write")
 	_check(not sequencer.start(31).is_empty(), "a request outside 1..30 is refused")
 	for failure in _failures:
 		push_error("FFA APU music sequencer self-test: " + failure)

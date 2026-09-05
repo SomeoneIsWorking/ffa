@@ -29,8 +29,9 @@ requests; no SameBoy instance or guest sound engine enters the product path. Ins
 the original sound engine only out of process and matches all 178 register events and their loop
 boundaries against the shipping decoder. The same boundary now decodes all 30 music requests into
 compact address-free three-track graphs; its native sequencer reproduces the source tempo,
-loop-counter, envelope, vibrato, pan, and wave-load cadence. I044 compares the first 240 frames of
-every request exactly (7,200 frames and 11,293 writes). `FfaApuMusicSynthesizer` applies those
+loop-counter, envelope, vibrato, pan, and wave-load cadence. I044 compares lifecycle-complete
+traces (up to 30,000 frames per request), including finite ends and repeated output cycles, across
+649,606 guest frames and 1,042,955 writes. `FfaApuMusicSynthesizer` applies those
 writes to continuously buffered stereo oscillators without making chunk boundaries part of the
 cadence. Level-up routes `$07 -> $1c -> $07`; Moogle and ordinary status routes request `$12` and
 `$1e` temporarily, restoring the persistent request only after the last lower status clears.
