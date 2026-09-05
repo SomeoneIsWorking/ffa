@@ -69,7 +69,8 @@ The native game uses only the base FFA ROM and checked-in authoring:
 It does not read an AoM archive or generated AoM cache. The current migration slice covers FFA
 directional movement, a hand-authored forty-room voxel region with connected west/north/east/south
 extensions, volumetric authored landmarks with solid authored occupancy, FFA player/Rabite/Goblin art, source-selected NPC
-behavior rows, sword combat timing, directional enemy shields, deferred damage, the Rabite's decoded cardinal projectile, and
+behavior rows, sword combat timing with same-frame blocked-launch completion, directional enemy shields,
+deferred damage, the Rabite's decoded cardinal projectile, and
 initial FFA-shaped item/spell/equipment state plus the adapted C-key Cure/status/Crystal/timed-stat-buff item paths,
 M-key item/magic/equipment selection menu, adapted V-key spell paths including Ice's eight-direction
 projectile steering with collision-checked launch placement, stationary full-Will sword loops

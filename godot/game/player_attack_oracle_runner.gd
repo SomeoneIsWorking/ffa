@@ -6,6 +6,9 @@ const Decoder = preload("res://godot/assets/ffa_attack_frame_decoder.gd")
 const RomSource = preload("res://godot/assets/ffa_rom_source.gd")
 const InputFrame = preload("res://godot/game/input_frame.gd")
 const StandingSword = preload("res://godot/game/standing_sword_special.gd")
+const AttackStep = preload("res://godot/app/native_attack_step.gd")
+const Player = preload("res://godot/game/player_state.gd")
+const Will = preload("res://godot/game/will_charge.gd")
 const CASE_COUNT := 355
 const SLOT := 5
 const ACTIVE_FIELDS := ["active", "function_state", "speed_timer", "direction", "x", "y",
@@ -50,6 +53,7 @@ func _init() -> void:
 		return
 	print("Player attack oracle: %d/%d cases, %d ticks exact; decoded equipped Ice reaches state 8" %
 		[result.cases, CASE_COUNT, result.ticks])
+	print("Ordinary attack lifecycle: 20/20 launch/empty/waiting/retirement cases exact through native dispatch publication")
 	print("Scope: normal entry, state-3/state-8 active fields, tile-query counts, and special timer expiry; tile effects, inactive hardware records and GPU uploads are excluded")
 	quit(0)
 
@@ -82,6 +86,9 @@ func _compare_trace(path: String, decoded: Dictionary) -> Dictionary:
 				var timer_error := _compare_special_timer(row)
 				if not timer_error.is_empty():
 					return _failure(timer_error)
+				var ordinary := _compare_ordinary_lifecycle(row.ordinary_lifecycle_cases, decoded.frames[1], decoded.frames)
+				if not ordinary.ok:
+					return ordinary
 				metadata_seen = true
 			"case":
 				if not current.is_empty() and case_tick != current.input_directions.size():
@@ -174,7 +181,16 @@ func _validate_row(row: Dictionary) -> String:
 	match str(row.get("record", "")):
 		"metadata":
 			fields = {"schema": TYPE_STRING, "rom_sha1": TYPE_STRING, "declared_cases": TYPE_FLOAT,
-				"special_duration_ticks": TYPE_FLOAT, "special_timer_samples": TYPE_ARRAY}
+				"special_duration_ticks": TYPE_FLOAT, "special_timer_samples": TYPE_ARRAY,
+				"ordinary_lifecycle_cases": TYPE_ARRAY}
+		"ordinary":
+			fields = {"case_id": TYPE_STRING, "phase": TYPE_STRING, "direction": TYPE_FLOAT,
+				"collision_succeeds": TYPE_BOOL, "animation_type": TYPE_FLOAT, "stream_index": TYPE_FLOAT,
+				"frame_pointer": TYPE_FLOAT, "stream_pointer": TYPE_FLOAT, "object_slot": TYPE_FLOAT,
+				"initial_main_state": TYPE_FLOAT, "initial_functions": TYPE_ARRAY, "initial_speed_timers": TYPE_ARRAY,
+				"initial_program_step": TYPE_FLOAT, "held_buttons": TYPE_FLOAT, "pressed_buttons": TYPE_FLOAT,
+				"main_state": TYPE_FLOAT, "functions": TYPE_ARRAY, "speed_timers": TYPE_ARRAY,
+				"program_step": TYPE_FLOAT, "dispatcher_calls": TYPE_FLOAT, "tile_collision_calls": TYPE_FLOAT}
 		"case":
 			fields = {"case_id": TYPE_STRING, "animation_type": TYPE_FLOAT, "stream_index": TYPE_FLOAT,
 				"object_slot": TYPE_FLOAT, "kind": TYPE_STRING,
@@ -244,7 +260,117 @@ func _selftest() -> void:
 			return
 	print("Player attack comparator: equal state accepted; 7 changed position/timer/direction/sprite/collision/step/lifetime cases rejected")
 	print("Special timer comparator: complete fixture accepted; duration, expiry, and coverage mutations rejected")
+	var ordinary := {"main_state": 2, "functions": [0, 0, 0, 0, 0, 1, 0], "speed_timer": 3,
+		"program_step": 1, "dispatcher_calls": 1, "tile_collision_calls": 0}
+	if not _ordinary_difference(ordinary, ordinary).is_empty():
+		_fail("ordinary comparator rejected its equal fixture")
+		return
+	for field in ordinary:
+		var mutation := ordinary.duplicate(true)
+		if field == "functions": mutation.functions[5] = 0
+		else: mutation[field] = int(mutation[field]) ^ 1
+		if _ordinary_difference(ordinary, mutation).is_empty():
+			_fail("ordinary comparator accepted changed %s" % field)
+			return
+	if _compare_ordinary_lifecycle([], {}, {}).ok or \
+		_validate_row({"record": "ordinary", "case_id": "missing-state"}).is_empty():
+		_fail("ordinary comparator accepted missing coverage or state")
+		return
+	print("Ordinary lifecycle comparator: equal fixture accepted; 6 state/slot/timer/step/call mutations and missing coverage/state rejected")
 	quit(0)
+
+func _compare_ordinary_lifecycle(rows: Array, frame: Dictionary, frames: Dictionary) -> Dictionary:
+	if rows.size() != 20:
+		return _failure("ordinary lifecycle compared %d/20 cases: incomplete source matrix" % rows.size())
+	var seen: Dictionary = {}
+	for raw in rows:
+		if not raw is Dictionary:
+			return _failure("ordinary lifecycle contains a non-object case")
+		var row: Dictionary = raw.duplicate(true)
+		var error := _validate_row(row.merged({"record": "ordinary"}))
+		if not error.is_empty(): return _failure(error)
+		var facing := [1, 2, 4, 8].find(int(row.direction))
+		var phase := String(row.phase)
+		var key := "%d:%s:%s" % [facing, phase, row.collision_succeeds]
+		if facing < 0 or phase not in ["launch", "empty", "waiting", "final-retirement"] or \
+			(not row.collision_succeeds and phase != "launch") or seen.has(key):
+			return _failure("ordinary lifecycle has invalid or duplicate direction/phase/verdict")
+		seen[key] = true
+		if int(row.animation_type) != 1 or int(row.object_slot) != SLOT or int(row.stream_index) != 4 + facing or \
+			int(row.frame_pointer) != int(frame.rom_offset) or \
+			int(row.stream_pointer) != int(frame.programs[4 + facing].sprite_offset):
+			return _failure("ordinary lifecycle source frame/stream provenance differs")
+		for field in ["initial_functions", "initial_speed_timers", "functions", "speed_timers"]:
+			if row[field].size() != 7: return _failure("ordinary lifecycle %s lacks seven slots" % field)
+			for value in row[field]:
+				if typeof(value) != TYPE_FLOAT or value < 0 or value > 255 or value != floorf(value):
+					return _failure("ordinary lifecycle %s has invalid bytes" % field)
+			row[field] = row[field].map(func(value: float) -> int: return int(value))
+		var player := Player.new(Vector3(4, 0, 4))
+		player.set_facing(facing)
+		player.attack.main_state = int(row.initial_main_state)
+		player.last_input = InputFrame.new(int(row.held_buttons), int(row.pressed_buttons))
+		var runtime := AttackRuntime.new()
+		_allow_collision = true
+		if phase != "launch" and phase != "empty":
+			var prepared := runtime.start(frame, frame.programs, frames, player, Will.new(), _project, _collision)
+			if not prepared.ok: return prepared
+			var steps := 0
+			while runtime.is_active() and int(runtime.attack_objects.slots[SLOT].step) + 1 < int(row.initial_program_step) and steps < 256:
+				if not runtime.attack_objects.tick(frames, player.position, int(row.direction)):
+					return _failure(runtime.attack_objects.last_error)
+				steps += 1
+			if not runtime.is_active() or int(runtime.attack_objects.slots[SLOT].step) + 1 != int(row.initial_program_step):
+				return _failure("ordinary lifecycle cannot reach its declared initial record")
+			runtime.attack_objects.slots[SLOT].speed_timer = int(row.initial_speed_timers[SLOT])
+		if _ordinary_functions(runtime) != row.initial_functions:
+			return _failure("%s initial functions: guest=%s native=%s" %
+				[row.case_id, row.initial_functions, _ordinary_functions(runtime)])
+		_collision_calls = 0
+		_allow_collision = bool(row.collision_succeeds)
+		var dispatcher_calls := 0
+		if phase == "launch":
+			if not player.tick_frame(player.last_input, _floor, runtime.is_active()):
+				return _failure("ordinary lifecycle launch input was refused")
+			var started := runtime.start(frame, frame.programs, frames, player, Will.new(), _project, _collision)
+			if not started.ok: return started
+			AttackStep.publish(started, player, _ignore_probe)
+		else:
+			if not AttackStep.needs_advance(runtime, player):
+				return _failure("ordinary lifecycle never scheduled its continuing dispatcher")
+			dispatcher_calls += 1
+			var advanced := AttackStep.advance(runtime, frames, player, _floor, null, _ignore_probe)
+			if not advanced.ok: return advanced
+		var slot: Dictionary = runtime.attack_objects.slots[SLOT]
+		var actual := {"main_state": player.attack.main_state, "functions": _ordinary_functions(runtime),
+			"speed_timer": int(slot.speed_timer) if slot.active else -1,
+			"program_step": int(slot.step) + 1 if slot.active else 0,
+			"dispatcher_calls": dispatcher_calls, "tile_collision_calls": _collision_calls}
+		var expected := {"main_state": int(row.main_state), "functions": row.functions,
+			"speed_timer": int(row.speed_timers[SLOT]) if row.functions[SLOT] != 0 else -1,
+			"program_step": int(row.program_step), "dispatcher_calls": int(row.dispatcher_calls),
+			"tile_collision_calls": int(row.tile_collision_calls)}
+		var mismatch := _ordinary_difference(expected, actual)
+		if not mismatch.is_empty(): return _failure("%s: %s" % [row.case_id, mismatch])
+	return {"ok": true}
+
+func _ordinary_functions(runtime: RefCounted) -> Array:
+	var result: Array = []
+	for slot in runtime.attack_objects.slots:
+		result.append(int(slot.function_state) if slot.active else 0)
+	return result
+
+func _ordinary_difference(expected: Dictionary, actual: Dictionary) -> String:
+	for field in ["main_state", "functions", "speed_timer", "program_step", "dispatcher_calls", "tile_collision_calls"]:
+		if not expected.has(field) or not actual.has(field) or expected[field] != actual[field]:
+			return "%s: guest=%s native=%s" % [field, expected.get(field), actual.get(field)]
+	return ""
+
+func _floor(_from: Vector3, to: Vector3) -> float:
+	return to.y
+
+func _ignore_probe(_probe: Dictionary) -> void:
+	pass
 
 func _project(position: Vector3) -> Vector2i:
 	return Vector2i(roundi(position.x * 16), roundi(position.z * 16))

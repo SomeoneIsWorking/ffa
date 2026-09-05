@@ -23,6 +23,14 @@ compared with the shipping Godot executor and source-identified decoded programs
   wrap. Comparison includes the next-record index, not just position and direction.
 - Real initSpecialAttackTimer/timerStart/timer tick and query execute the allocated 480 ticks.
   Native lifetime matches the initial, 479-tick, and 480-tick remaining/expiry observations.
+- Ordinary lifecycle: 20 additional metadata cases across four directions execute the real
+  `gameStateNormal.a_or_b_button` launch branch and `gameStateAttack` with its real seven-slot
+  dispatcher. Refused launch returns state0 immediately; accepted launch and timer-waiting retain
+  state2; empty dispatch and final-record retirement return state0 in that invocation. Native
+  `FfaNativeAttackStep` launch/continuation publication matches state, all seven function slots,
+  active timer/record index, dispatcher count, and tile-query count. Inactive timer storage is
+  deliberately excluded. Six state/slot/timer/step/call mutations and missing coverage/state are
+  rejected by the comparator selftest.
 
 The comparator accepts identical fixtures and rejects seven mutated gameplay samples, a malformed
 case, and three duration/expiry/coverage mutations. Real equipped Ice also reaches state 8 through
@@ -39,3 +47,6 @@ attack programs. The timer comparison proves allocation and decrement/expiry, no
 gameStateSpecialAttack scheduler, directional movement, NPC interruption, or status interaction.
 Rendered attack art, natural world collision, state-7 target-relative collision, tile effects,
 spell-hit transformations, and whole-session fidelity remain outside this instrument.
+Ordinary lifecycle launch starts after the original's input-eligibility gate; continuing NPC
+update, sprite/HUD upload, and sound sinks are stubbed. NPC-driven interruption and visible pose
+restoration are not proven by the lifecycle rows. No launch or dispatcher result is stubbed.

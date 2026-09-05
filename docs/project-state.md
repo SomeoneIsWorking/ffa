@@ -611,6 +611,16 @@ Landing verification (2026-09-05): `uv run --frozen python scripts/verify.py` pa
 suite, real guest comparisons, all 71 CTests, and aggregate clang-tidy. The focused special-lifetime
 fixture passed 505 checks, and the real-ROM session fixture passed 123 checks without shutdown warnings.
 
+Ordinary attack completion now shares publication between launch and continuation. A collision-refused
+launch restores normal input in that same frame; an entered attack state remains schedulable even
+when all seven slots are empty. Instrument I045 adds 20 real-guest lifecycle comparisons across all
+four directions, preserving accepted launch cadence, waiting, and final-record retirement. The
+production-session fixture exercises 25 real-ROM checks with injected tile verdicts, including a
+second physical attack edge after completion; its pre-fix run failed 13. Issue #142 records the
+state-versus-object-lifetime cause. Input eligibility before the guest launch branch, NPC-driven
+state interruption, and visible pose restoration remain outside that comparison.
+Per-NPC hit recovery and repeated-hit cadence remain missing (issue #143).
+
 ### S011 — Import and query the complete corresponding AoM world geometry and collision
 
 Evidence: `tools/import_aom_world.py` writes a versioned, source-hashed private cache without

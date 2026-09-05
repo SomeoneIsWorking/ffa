@@ -83,7 +83,8 @@ func start(sword_frame: Dictionary, sword_programs: Array, attack_frames: Dictio
 	if not attack_objects.begin(1, attack_frames, stream_index, player.position, player_direction,
 			source_position_projector, 0x80, tile_collision_preflight, _fire_homing_patterns, _fire_homing_targets):
 		return _failure("native sword attack could not start: %s" % attack_objects.last_error)
-	return {"ok": true, "probes": attack_objects.attack_probes(), "clear_player_damage": standing_sword != null}
+	return {"ok": true, "probes": attack_objects.attack_probes(), "completed": not is_active(),
+		"clear_player_damage": standing_sword != null}
 
 func start_spell(spell_id: int, frame_type: int, attack_frames: Dictionary, player: RefCounted,
 		spell_cast: Dictionary = {}) -> Dictionary:
@@ -129,7 +130,7 @@ func tick(attack_frames: Dictionary, player: RefCounted, floor_query: Callable) 
 		return {"ok": true, "probes": [active_attack.attack_probe()] if active_attack.active else [],
 			"completed": not active_attack.active}
 	if attack_objects == null or attack_objects.active_slots().is_empty():
-		return {"ok": true, "probes": [], "completed": false}
+		return {"ok": true, "probes": [], "completed": true}
 	if not attack_objects.tick(attack_frames, player.position, ActiveAttack.FACING_DIRECTION_MASKS[player.facing],
 			player.last_input.held_buttons & 0x0f):
 		return _failure("native attack object update failed: %s" % attack_objects.last_error)

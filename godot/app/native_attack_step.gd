@@ -1,8 +1,11 @@
 class_name FfaNativeAttackStep
 extends RefCounted
 
-## Publishes one already-started attack update. Launch frames publish their initial probes
-## separately: advancing the executor again would consume two source records in one frame.
+## Publishes launch and continuing attack results. Launch frames do not advance the executor
+## again: doing so would consume two source records in one frame.
+static func needs_advance(runtime: RefCounted, player: RefCounted) -> bool:
+	return runtime != null and (runtime.is_active() or player.attack.main_state == player.attack.State.ATTACK)
+
 static func advance(runtime: RefCounted, frames: Dictionary, player: RefCounted,
 		floor_query: Callable, audio: Node, resolve_hit: Callable) -> Dictionary:
 	var result: Dictionary = runtime.tick(frames, player, floor_query)
@@ -12,8 +15,13 @@ static func advance(runtime: RefCounted, frames: Dictionary, player: RefCounted,
 		var presented: Dictionary = audio.request_sfx(int(result.sfx_request))
 		if not presented.ok:
 			return presented
+	publish(result, player, resolve_hit)
+	return result
+
+## Launch and continuation share completion publication, not executor advancement. A blocked
+## ordinary launch returns the player to normal in the same frame (gameStateNormal $4a60-$4a68).
+static func publish(result: Dictionary, player: RefCounted, resolve_hit: Callable) -> void:
 	for probe in result.probes:
 		resolve_hit.call(probe)
 	if bool(result.completed):
 		player.finish_attack_dispatch(false)
-	return result

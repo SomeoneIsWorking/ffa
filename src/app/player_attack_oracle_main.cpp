@@ -53,6 +53,9 @@ struct Addresses {
     std::uint16_t frame_table = 0, flags = 0, window_y = 0, oam = 0;
     std::uint16_t bank_stack = 0, bank_pointer = 0, animation = 0;
     std::uint16_t special_timer_init = 0, special_timer_handle = 0, timer_records = 0, timer_start = 0, timer_tick = 0;
+    std::uint16_t launch = 0, attack_state = 0, dispatcher = 0, main_state = 0, selected = 0;
+    std::uint16_t update_npcs = 0, player_sprite = 0, sound = 0, empty_will_bar = 0, will_bar = 0;
+    std::uint16_t equipped_animation = 0, will_charge = 0;
 };
 
 bool bind_addresses(const ffa::gb::SymbolTable& symbols, Addresses& addresses, std::string& error) {
@@ -84,7 +87,18 @@ bool bind_addresses(const ffa::gb::SymbolTable& symbols, Addresses& addresses, s
            require("initSpecialAttackTimer", 0, addresses.special_timer_init) &&
            require("wSpecialAttackTimerNumber", 0, addresses.special_timer_handle) &&
            require("wTimers", 0, addresses.timer_records) && require("timerStart", 0, addresses.timer_start) &&
-           require("timerCheckExpiredOrTickAllTimers", 0, addresses.timer_tick);
+           require("timerCheckExpiredOrTickAllTimers", 0, addresses.timer_tick) &&
+           require("gameStateNormal.a_or_b_button", 1, addresses.launch) &&
+           require("gameStateAttack", 1, addresses.attack_state) &&
+           require("runPlayerAttackObjectFunctions", 1, addresses.dispatcher) &&
+           require("wMainGameState", 0, addresses.main_state) && require("wSelectedObjectID", 0, addresses.selected) &&
+           require("updateNPCsAndBoss", 0, addresses.update_npcs) &&
+           require("playerSpritesLoadPlayerSpriteTiles", 1, addresses.player_sprite) &&
+           require("playSFX", 0, addresses.sound) &&
+           require("drawEmptyWillBar_trampoline", 0, addresses.empty_will_bar) &&
+           require("drawWillBarCharge_trampoline", 0, addresses.will_bar) &&
+           require("wEquippedWeaponAnimationType", 0, addresses.equipped_animation) &&
+           require("wWillCharge", 0, addresses.will_charge);
 }
 
 struct Case {
@@ -195,12 +209,28 @@ struct Observation {
 class Oracle {
   public:
     Oracle(ffa::gb::Machine& machine, const Addresses& addresses) : machine_(machine), addresses_(addresses) {
-        machine_.set_ret_stubs(std::array{addresses_.sprite, addresses_.tile_collision, addresses_.npc_collision});
+        machine_.set_ret_stubs(std::array{addresses_.sprite, addresses_.tile_collision, addresses_.npc_collision,
+                                          addresses_.update_npcs, addresses_.player_sprite, addresses_.sound,
+                                          addresses_.empty_will_bar, addresses_.will_bar});
         machine_.on_execute([this](std::uint16_t pc, std::uint8_t) { return observe(pc); });
     }
     ~Oracle() { machine_.on_execute({}); }
     Oracle(const Oracle&)            = delete;
     Oracle& operator=(const Oracle&) = delete;
+
+    bool ordinary_lifecycle_metadata(std::string& result, std::string& error) {
+        result = "[";
+        for (int facing = 0; facing < 4; ++facing) {
+            for (bool accepted : {false, true}) {
+                if (!ordinary_lifecycle_case("launch", facing, accepted, result, error)) return false;
+            }
+            for (const auto phase : {"empty", "waiting", "final-retirement"}) {
+                if (!ordinary_lifecycle_case(phase, facing, true, result, error)) return false;
+            }
+        }
+        result += ']';
+        return true;
+    }
 
     bool special_timer_metadata(std::string& result, std::string& error) {
         reset_machine();
@@ -295,6 +325,71 @@ class Oracle {
     int slot_                = 0;
     bool collision_succeeds_ = true;
     Observation observed_;
+    int dispatcher_calls_ = 0;
+
+    std::string slot_bytes(int address) const {
+        std::vector<int> values;
+        values.reserve(7);
+        for (int slot = 0; slot < 7; ++slot) values.push_back(read(address + slot));
+        return json_inputs(values);
+    }
+
+    bool ordinary_lifecycle_case(std::string_view phase, int facing, bool accepted, std::string& result,
+                                 std::string& error) {
+        const int direction = 1 << facing;
+        const int stream    = 4 + facing;
+        prepare({.id = "ordinary-lifecycle", .animation_type = 1, .stream_index = stream});
+        write(addresses_.objects + 4 * 16, direction);
+        write(addresses_.selected, slot_);
+        write(addresses_.equipped_animation, 1);
+        write(addresses_.will_charge, 0);
+        const bool launch = phase == "launch";
+        write(addresses_.main_state, launch ? 0 : 2);
+        if (launch || phase == "empty") {
+            write(addresses_.functions + slot_, 0);
+            write(addresses_.timers + slot_, 0);
+        } else {
+            collision_succeeds_ = true;
+            if (!invoke(addresses_.normal, 0, error)) return false;
+            if (phase == "final-retirement") {
+                int terminator_step = 0;
+                while (terminator_step < 64 && read(stream_pointer_ + terminator_step * 4) != 0) ++terminator_step;
+                if (terminator_step == 64) {
+                    error = std::format("ordinary stream {} has no terminator in 64 records", stream);
+                    return false;
+                }
+                write(addresses_.steps + slot_, terminator_step);
+                write(addresses_.timers + slot_, 1);
+            }
+        }
+        const auto initial_functions = slot_bytes(addresses_.functions);
+        const auto initial_timers    = slot_bytes(addresses_.timers);
+        const int initial_step       = read(addresses_.steps + slot_);
+        reset_counts();
+        dispatcher_calls_   = 0;
+        collision_succeeds_ = accepted;
+        auto input          = machine_.registers();
+        input.bc            = 0x90;
+        input.de            = launch ? 0x10 : 0;
+        input.sp            = 0xDFF0;
+        ffa::gb::Machine::Registers returned;
+        if (!machine_.invoke_guest(launch ? addresses_.launch : addresses_.attack_state, input, kStepBudget, returned,
+                                   error))
+            return false;
+        if (result.size() > 1) result += ',';
+        result += std::format(
+            "{{\"case_id\":\"ordinary-{}-{}-{}\",\"phase\":\"{}\",\"direction\":{},\"collision_succeeds\":{},"
+            "\"animation_type\":1,\"stream_index\":{},\"frame_pointer\":{},\"stream_pointer\":{},\"object_slot\":{},"
+            "\"initial_main_state\":{},\"initial_functions\":{},\"initial_speed_timers\":{},\"initial_program_step\":{}"
+            ","
+            "\"held_buttons\":0,\"pressed_buttons\":{},\"main_state\":{},\"functions\":{},\"speed_timers\":{},"
+            "\"program_step\":{},\"dispatcher_calls\":{},\"tile_collision_calls\":{},\"sprite_calls\":{}}}",
+            phase, direction, accepted, phase, direction, accepted, stream, frame_pointer_, stream_pointer_, slot_,
+            launch ? 0 : 2, initial_functions, initial_timers, initial_step, launch ? 16 : 0,
+            read(addresses_.main_state), slot_bytes(addresses_.functions), slot_bytes(addresses_.timers),
+            read(addresses_.steps + slot_), dispatcher_calls_, observed_.tile_collision_calls, observed_.sprite_calls);
+        return true;
+    }
 
     void write(int address, int value) {
         machine_.poke(static_cast<std::uint16_t>(address), static_cast<std::uint8_t>(value));
@@ -358,6 +453,7 @@ class Oracle {
     }
 
     bool observe(std::uint16_t pc) {
+        if (pc == addresses_.dispatcher && machine_.rom_bank() == 1) ++dispatcher_calls_;
         if (pc == addresses_.gridless) ++observed_.gridless_calls;
         if (pc == addresses_.sprite && machine_.rom_bank() == 1) {
             ++observed_.sprite_calls;
@@ -373,7 +469,8 @@ class Oracle {
             machine_.set_registers(registers);
             return true;
         }
-        return pc == addresses_.sprite;
+        return pc == addresses_.sprite || pc == addresses_.update_npcs || pc == addresses_.player_sprite ||
+               pc == addresses_.sound || pc == addresses_.empty_will_bar || pc == addresses_.will_bar;
     }
 
     Observation sample() const {
@@ -449,9 +546,14 @@ int main(int argc, char** argv) {
         lucent::error("oracle", "special timer metadata failed: {}", error);
         return 1;
     }
+    std::string lifecycle_metadata;
+    if (!oracle.ordinary_lifecycle_metadata(lifecycle_metadata, error)) {
+        lucent::error("oracle", "ordinary lifecycle metadata failed: {}", error);
+        return 1;
+    }
     output << std::format("{{\"record\":\"metadata\",\"schema\":\"{}\",\"producer\":\"sameboy-byte-identical-guest\","
-                          "\"rom_sha1\":\"{}\",\"declared_cases\":{},{} }}\n",
-                          kSchema, loaded.roms->base.sha1, corpus.size(), timer_metadata);
+                          "\"rom_sha1\":\"{}\",\"declared_cases\":{},{},\"ordinary_lifecycle_cases\":{}}}\n",
+                          kSchema, loaded.roms->base.sha1, corpus.size(), timer_metadata, lifecycle_metadata);
     std::size_t completed = 0;
     for (const auto& scenario : corpus) {
         if (!output || !oracle.run(scenario, output, error)) {

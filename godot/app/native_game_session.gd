@@ -356,7 +356,7 @@ func _fixed_tick(injected_held_buttons: int = -1) -> void:
 	_tick_player_status()
 	if dispatch_requested:
 		_start_sword_attack()
-	elif _attack_runtime != null and _attack_runtime.is_active():
+	elif AttackStep.needs_advance(_attack_runtime, _player):
 		var attack_tick := AttackStep.advance(_attack_runtime, _attack_frames, _player, _floor_query,
 			native_audio, Callable(self, "_resolve_active_attack_hit"))
 		if not attack_tick.ok:
@@ -561,8 +561,7 @@ func _start_sword_attack() -> void:
 		return
 	if started.get("clear_player_damage", false):
 		_player_damage_timer = 0
-	for probe in started.probes:
-		_resolve_active_attack_hit(probe)
+	AttackStep.publish(started, _player, Callable(self, "_resolve_active_attack_hit"))
 
 func _fire_homing_target_snapshots() -> Array[Dictionary]:
 	var snapshots := FireHomingTargets.collect(world, _npc_roster, _targets)

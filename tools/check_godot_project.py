@@ -149,6 +149,8 @@ def main() -> int:
         "res://godot/game/player_attack_objects_self_test.gd",
         "res://godot/game/steerable_attack_self_test.gd",
         "res://godot/game/standing_sword_special_self_test.gd",
+        "res://godot/app/native_attack_step_self_test.gd",
+        "res://godot/app/native_attack_session_self_test.gd",
         "res://godot/game/attack_object_screen_bounds_self_test.gd",
         "res://godot/world/authored_world_topology_self_test.gd",
         "res://godot/world/authored_event_triggers_self_test.gd",
