@@ -189,10 +189,18 @@ def main() -> int:
 
     configure_env = os.environ.copy()
     configure_env["CXX"] = clangxx
-    run(
-        ["cmake", "-S", ".", "-B", BUILD, "-G", "Ninja", "-DCMAKE_BUILD_TYPE=RelWithDebInfo"],
-        env=configure_env,
-    )
+    configure_args: list[str | pathlib.Path] = [
+        "cmake",
+        "-S",
+        ".",
+        "-B",
+        BUILD,
+        "-G",
+        "Ninja",
+        "-DCMAKE_BUILD_TYPE=RelWithDebInfo",
+        f"-DPython3_EXECUTABLE={sys.executable}",
+    ]
+    run(configure_args, env=configure_env)
     build_env = os.environ.copy()
     build_env["CCACHE_DIR"] = str(CACHE)
     run(["cmake", "--build", BUILD, f"-j{os.cpu_count() or 1}"], env=build_env)

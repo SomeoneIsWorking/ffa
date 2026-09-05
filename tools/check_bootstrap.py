@@ -40,6 +40,14 @@ def main() -> int:
     if rejected_status != 2 or "unrecognized arguments: --check" not in rejected_stderr.getvalue():
         raise SystemExit("bootstrap check failed: unknown launcher option did not fail explicitly")
 
+    missing_stderr = io.StringIO()
+    with mock.patch.object(bootstrap, "find_godot", return_value=None), contextlib.redirect_stderr(
+        missing_stderr
+    ):
+        missing_status = bootstrap.main([])
+    if missing_status != 2 or "Godot 4 executable was not found" not in missing_stderr.getvalue():
+        raise SystemExit("bootstrap check failed: missing Godot prerequisite did not refuse explicitly")
+
     godot = Path("/test/godot")
     with mock.patch.object(bootstrap, "find_godot", return_value=godot), mock.patch.object(
         bootstrap, "run_child", return_value=0
@@ -60,7 +68,7 @@ def main() -> int:
         )
 
     print(
-        "bootstrap check: child return/interrupt and rejected/explicit argument paths passed (4/4)"
+        "bootstrap check: child return/interrupt and rejected/explicit/missing-prerequisite paths passed (5/5)"
     )
     return 0
 
