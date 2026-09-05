@@ -24,7 +24,7 @@ func _init() -> void:
 		"initial program leaves only the parent slot active")
 	var first_probe: Dictionary = objects.attack_probes()[0]
 	_check(is_equal_approx(first_probe.position.x, 2.0) and is_equal_approx(first_probe.position.z, 4.0) and
-		first_probe.direction == 0x50, "slot probe retains the source record direction through the shared voxel scale")
+		first_probe.direction == 0x11, "slot direction comes from the sprite selector, independently of control $50")
 	_check(objects.tick(frames), "parent waits through its source speed timer")
 	_check(objects.active_slots().size() == 1 and objects.active_slots()[0].step == 0,
 		"speed timer delays the next source record")
@@ -40,7 +40,7 @@ func _init() -> void:
 			break
 	_check(is_equal_approx(parent_probe.position.x, 3.0) and is_equal_approx(parent_probe.position.z, 4.0),
 		"each attack record snapshots the player origin when source code moves that object")
-	_check(parent_probe.direction == 0x58,
+	_check(parent_probe.direction == 0x12,
 		"each attack record replaces the selected object's source direction")
 	var motion_frame := {"ok": true, "object_id": 5, "speed_ticks": 4, "collision_flags": 0x31,
 		"programs": [_program([{"control": 0x65, "sprite_selector": 0x11,
@@ -100,12 +100,19 @@ func _init() -> void:
 	_check(special_objects.begin(0x0c, {0x0c: special}, 0) and special_objects.slots[6].function_state == 3 and
 		special_objects.tick({0x0c: special}),
 		"control $01 enters source state 3, which continues four-byte program stepping")
+	var special_steering_control := special.duplicate(true)
+	special_steering_control.programs[0].records[1].control = 0x53
+	var continuing_special: RefCounted = AttackObjects.new()
+	_check(continuing_special.begin(0x0c, {0x0c: special_steering_control}, 0) and
+		continuing_special.tick({0x0c: special_steering_control}) and
+		continuing_special.slots[6].function_state == 3,
+		"state 3 does not reinterpret a later control $03 as a new steerable attack")
 	var unsupported := {"ok": true, "object_id": 6, "speed_ticks": 1,
 		"programs": [_program([{"control": 0x53, "sprite_selector": 0x11}])]}
 	var unsupported_objects: RefCounted = AttackObjects.new()
 	_check(not unsupported_objects.begin(0x0c, {0x0c: unsupported}, 0) and
-		unsupported_objects.last_error.contains("unported control state"),
-		"unported source control states refuse instead of being approximated")
+		unsupported_objects.last_error.contains("source-position projector"),
+		"steerable state refuses its missing source-coordinate boundary")
 	var removed_objects: RefCounted = AttackObjects.new()
 	_check(removed_objects.begin(1, {1: motion_frame}, 0, Vector3(9.5, 0.0, 4.0), 0x01,
 			Callable(projector, "project"), 0x80, Callable(self, "_allow_tile_collision")) and removed_objects.active_slots().is_empty(),

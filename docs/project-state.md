@@ -579,6 +579,17 @@ original level-up music timing,
 authored trigger content and full room-script interpretation, prop interaction/vertical clearance, room streaming, and complete actor
 behavior remain missing, so this scene is the native product start but not yet the complete game.
 
+Ice's decoded attack prelude now reaches its native state-8 projectile. Held directional input
+steers in eight directions at the source header cadence; releasing input retains the projectile's
+heading. The source-byte position remains independent of the moving player, and collision or screen
+exit retires the attack slot. `tools/check_steerable_attack_oracle.py` compares the shipping executor
+with real normal-entry and state-8 guest execution: 295 cases and 2,063 ticks, including conflicting
+inputs, zero-timer wrap, accepted/refused collision, and wrapped screen boundaries. The comparison
+covers active gameplay fields, sprite-direction requests, and tile-query counts, not rendered Ice
+sprites, GPU uploads, or the original's inactive offscreen hardware records. Entry comparison uses
+forced allowed collision and does not prove the preceding normal-record collision preflight. General attack-record
+direction now comes from the sprite selector rather than the independent control byte.
+
 ### S011 — Import and query the complete corresponding AoM world geometry and collision
 
 Evidence: `tools/import_aom_world.py` writes a versioned, source-hashed private cache without

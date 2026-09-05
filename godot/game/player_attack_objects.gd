@@ -5,13 +5,14 @@ extends RefCounted
 ## This owner executes the normal program subset: a record with low control bits clear updates its
 ## slot, and control bit 3 starts the source's `animation_type + $10` follow-up frame in that frame's
 ## declared object slot. Fire's source-hit handoff enters state 7, whose records are positioned from
-## its selected target rather than the player. Other source function-state controls remain explicit
-## refusals until ported.
+## its selected target rather than the player. Ice state 8 delegates source-input steering and
+## timer/movement/retirement policy to SteerableMotion.
 
 const AttackFrameDecoder = preload("res://godot/assets/ffa_attack_frame_decoder.gd")
 const FireSelector = preload("res://godot/game/fire_homing_target_selector.gd")
 const FireSteering = preload("res://godot/game/fire_homing_steering.gd")
 const FireMotion = preload("res://godot/game/fire_homing_pattern_motion.gd")
+const SteerableMotion = preload("res://godot/game/steerable_attack_motion.gd")
 const VoxelScale = preload("res://godot/game/voxel_scale.gd")
 const ScreenBounds = preload("res://godot/game/attack_object_screen_bounds.gd")
 
@@ -19,6 +20,7 @@ const SLOT_COUNT := 7
 const CONTROL_FUNCTION_MASK := 0x07
 const CONTROL_ENTER_SPECIAL_STATE := 0x01
 const CONTROL_ENTER_FIRE_AUTO_TARGET := 0x02
+const CONTROL_ENTER_STEERABLE_STATE := 0x03
 const CONTROL_ENTER_MOTION_STATE := 0x04
 const CONTROL_SPAWNS_FOLLOW_UP_FRAME := AttackFrameDecoder.CONTROL_SPAWNS_FOLLOW_UP_FRAME
 const FOLLOW_UP_FRAME_DELTA := AttackFrameDecoder.FOLLOW_UP_FRAME_DELTA
@@ -50,11 +52,17 @@ func begin(frame_type: int, frames: Dictionary, stream_index: int, source_positi
 	return _activate_frame(frame_type, frames, stream_index, source_position, player_direction)
 
 func tick(frames: Dictionary, player_source_position: Vector3 = Vector3.ZERO,
-		player_direction: int = 0) -> bool:
+		player_direction: int = 0, held_directions: int = 0) -> bool:
 	last_error = ""
 	for slot_id in SLOT_COUNT:
 		var slot := slots[slot_id]
 		if not bool(slot.active):
+			continue
+		if int(slot.function_state) == 8:
+			var steered := SteerableMotion.tick(slot, held_directions, _tile_collision_preflight, _window_y)
+			if not steered.ok:
+				return _fail(String(steered.error))
+			slots[slot_id] = _inactive_slot(slot_id) if steered.get("remove", false) else steered.slot
 			continue
 		if int(slot.function_state) == 2:
 			if not _tick_motion_slot(slot_id):
@@ -204,8 +212,11 @@ func _apply_record(slot_id: int, frames: Dictionary, player_source_position: Vec
 		var slot := slots[slot_id]
 		slot.function_state = 4
 		slots[slot_id] = slot
-	elif function_control != 0 and int(slots[slot_id].function_state) != 3:
-		return _fail("attack slot %d reached unported control state $%02x" % [slot_id, control])
+	elif function_control == CONTROL_ENTER_STEERABLE_STATE and int(slots[slot_id].function_state) != 3:
+		var initialized := SteerableMotion.initialize(slots[slot_id], _source_position_projector)
+		if not initialized.ok:
+			return _fail(String(initialized.error))
+		slots[slot_id] = initialized.slot
 	if (control & CONTROL_SPAWNS_FOLLOW_UP_FRAME) != 0:
 		var follow_up_type := int(slots[slot_id].frame_type) + FOLLOW_UP_FRAME_DELTA
 		if not _activate_frame(follow_up_type, frames, int(slots[slot_id].stream_index),
@@ -465,7 +476,7 @@ func _record_position(player_source_position: Vector3, record: Dictionary) -> Ve
 		0.0, int(record.source_y_offset) * VoxelScale.VOXEL_SIZE)
 
 func _record_direction(record: Dictionary) -> int:
-	return int(record.control) & 0x7F
+	return int(record.sprite_selector) & 0x7F
 
 func _fail(message: String) -> bool:
 	last_error = message

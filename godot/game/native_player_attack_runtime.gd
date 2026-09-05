@@ -118,7 +118,8 @@ func tick(attack_frames: Dictionary, player: RefCounted, floor_query: Callable) 
 			"completed": not active_attack.active}
 	if attack_objects == null or attack_objects.active_slots().is_empty():
 		return {"ok": true, "probes": [], "completed": false}
-	if not attack_objects.tick(attack_frames, player.position, ActiveAttack.FACING_DIRECTION_MASKS[player.facing]):
+	if not attack_objects.tick(attack_frames, player.position, ActiveAttack.FACING_DIRECTION_MASKS[player.facing],
+			player.last_input.held_buttons & 0x0f):
 		return _failure("native attack object update failed: %s" % attack_objects.last_error)
 	return {"ok": true, "probes": attack_objects.attack_probes(),
 		"completed": attack_objects.active_slots().is_empty()}
