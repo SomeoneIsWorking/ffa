@@ -248,6 +248,8 @@ func _run_real_session() -> void:
 		session._fixed_tick(InputFrame.A)
 		_check(session._has_active_player_attack(),
 			"new A input starts the source-selected production sword behavior")
+		_check(session._attack_runtime.attack_objects.slots[5].speed_timer == 4,
+			"a sword launch publishes its first record without consuming a second update in the same frame")
 		var attack_probe: Dictionary = session._attack_runtime.active_attack.attack_probe() if \
 			session._attack_runtime.active_attack != null and session._attack_runtime.active_attack.active else \
 			session._attack_runtime.attack_objects.attack_probes()[0]
@@ -269,11 +271,11 @@ func _run_real_session() -> void:
 		while session._has_active_player_attack():
 			session._fixed_tick(0)
 		session._will_charge.charge = session._will_charge.MAX_CHARGE
-		session._fixed_tick(InputFrame.A)
+		session._fixed_tick(InputFrame.A | InputFrame.RIGHT)
 		_check(session._attack_runtime.last_attack_was_special and session._attack_runtime.last_attack_charge == session._will_charge.MAX_CHARGE and
 			session._will_charge.charge == 0 and session._attack_runtime.flying_sword != null and
 			session._attack_runtime.flying_sword.phase == session._attack_runtime.flying_sword.Phase.OUTBOUND,
-			"full Will dispatch consumes the gauge and selects the special sword stream family")
+			"full Will with held direction consumes the gauge and selects the flying sword stream family")
 		var ticks_until_damage := 0
 		while source_target.pending_damage != 0 and ticks_until_damage < 16:
 			session._fixed_tick(0)
@@ -291,8 +293,22 @@ func _run_real_session() -> void:
 			"inactive source actor ticks cannot dispatch that runtime object's death reward a second time")
 		_check(session._attack_runtime.flying_sword.phase == session._attack_runtime.flying_sword.Phase.COMPLETE,
 			"full-Will sword dispatch completes the outbound, return, and saved-origin lifecycle")
+		session._will_charge.charge = session._will_charge.MAX_CHARGE
+		session._player_damage_timer = 5
+		session._fixed_tick(InputFrame.A)
+		_check(session._attack_runtime.standing_sword != null and session._attack_runtime.flying_sword == null and
+			session._player_damage_timer == 0 and session._attack_runtime.standing_sword.remaining_ticks == 480,
+			"stationary full-Will enters its distinct lifetime and clears damage even when placement collides")
+		session._fixed_tick(InputFrame.A)
+		_check(session._attack_runtime.standing_sword.active and session._attack_runtime.standing_sword.remaining_ticks == 479,
+			"standing sword lifetime advances once on its next gameplay frame")
+		session._fixed_tick(0)
+		_check(not session._attack_runtime.is_active() and session.native_audio.last_sfx_request == 0x22 and
+			session._player.attack.main_state == 0,
+			"release retires the standing sword, restores normal dispatch, and requests source completion audio")
 	_check(session._attack_runtime.active_attack == null or not session._attack_runtime.active_attack.active,
 		"production sword timeline eventually completes")
+	game.queue_free()
 	var chest_game: Node = load("res://godot/game.tscn").instantiate()
 	root.add_child(chest_game)
 	await process_frame

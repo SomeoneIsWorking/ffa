@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Compare Ice steering through the real guest entry and shipping native attack executor."""
+"""Compare player attack states through real guest entry and the shipping native executor."""
 
 from __future__ import annotations
 
@@ -11,7 +11,7 @@ from check_godot_project import find_godot
 
 
 REPO = Path(__file__).resolve().parents[1]
-TRACE = REPO / "scratch" / "tests" / "steerable-attack-oracle" / "guest.jsonl"
+TRACE = REPO / "scratch" / "tests" / "player-attack-oracle" / "guest.jsonl"
 
 
 def main() -> int:
@@ -24,13 +24,13 @@ def main() -> int:
     if not args.selftest:
         TRACE.parent.mkdir(parents=True, exist_ok=True)
         for command in (
-            ["cmake", "--build", "build", "--target", "ffa-steerable-attack-oracle"],
+            ["cmake", "--build", "build", "--target", "ffa-player-attack-oracle"],
             [str(REPO / "scripts" / "build-rom.sh")],
-            [str(REPO / "build" / "ffa-steerable-attack-oracle"), "--project-dir", str(REPO), "--out", str(TRACE)],
+            [str(REPO / "build" / "ffa-player-attack-oracle"), "--project-dir", str(REPO), "--out", str(TRACE)],
         ):
             subprocess.run(command, cwd=REPO, check=True)
     command = [str(godot), "--headless", "--path", str(REPO), "--script",
-               "res://godot/game/steerable_attack_oracle_runner.gd", "--"]
+               "res://godot/game/player_attack_oracle_runner.gd", "--"]
     command += ["--selftest"] if args.selftest else ["--guest", str(TRACE)]
     result = subprocess.run(command, cwd=REPO, capture_output=True, text=True, check=False)
     output = result.stdout + result.stderr

@@ -5,10 +5,11 @@ const AttackRuntime = preload("res://godot/game/native_player_attack_runtime.gd"
 const Decoder = preload("res://godot/assets/ffa_attack_frame_decoder.gd")
 const RomSource = preload("res://godot/assets/ffa_rom_source.gd")
 const InputFrame = preload("res://godot/game/input_frame.gd")
-const CASE_COUNT := 335
+const StandingSword = preload("res://godot/game/standing_sword_special.gd")
+const CASE_COUNT := 355
 const SLOT := 5
 const ACTIVE_FIELDS := ["active", "function_state", "speed_timer", "direction", "x", "y",
-	"collision_flags", "sprite_direction", "tile_collision_calls"]
+	"collision_flags", "sprite_direction", "tile_collision_calls", "program_step"]
 
 class TestPlayer extends RefCounted:
 	var position := Vector3(4, 0, 4)
@@ -34,6 +35,11 @@ func _init() -> void:
 	if not decoded.ok:
 		_fail(String(decoded.error))
 		return
+	var sword := Decoder.decode_animation_frame(rom.bytes, 1)
+	if not sword.ok:
+		_fail(String(sword.error))
+		return
+	decoded.frames[1] = sword
 	var result := _compare_trace(arguments[1], decoded)
 	if not result.ok:
 		_fail(String(result.error))
@@ -42,9 +48,9 @@ func _init() -> void:
 	if not entry.ok:
 		_fail(String(entry.error))
 		return
-	print("Steerable attack oracle: %d/%d cases, %d ticks exact; decoded equipped Ice reaches state 8" %
+	print("Player attack oracle: %d/%d cases, %d ticks exact; decoded equipped Ice reaches state 8" %
 		[result.cases, CASE_COUNT, result.ticks])
-	print("Scope: normal-entry and state-8 active fields and tile-query counts; tile effects, inactive guest hardware records and GPU uploads are excluded")
+	print("Scope: normal entry, state-3/state-8 active fields, tile-query counts, and special timer expiry; tile effects, inactive hardware records and GPU uploads are excluded")
 	quit(0)
 
 func _compare_trace(path: String, decoded: Dictionary) -> Dictionary:
@@ -69,10 +75,13 @@ func _compare_trace(path: String, decoded: Dictionary) -> Dictionary:
 			return _failure(row_error)
 		match str(row.get("record", "")):
 			"metadata":
-				if metadata_seen or not ids.is_empty() or row.get("schema", "") != "ffa.steerable-attack/v1" or \
+				if metadata_seen or not ids.is_empty() or row.get("schema", "") != "ffa.player-attack/v1" or \
 					int(row.get("declared_cases", -1)) != CASE_COUNT or \
-					row.get("rom_sha1", "") != RomSource.BASE_ROM_SHA1 or int(row.get("object_slot", -1)) != SLOT:
+					row.get("rom_sha1", "") != RomSource.BASE_ROM_SHA1:
 					return _failure("guest metadata has the wrong schema, case count or order")
+				var timer_error := _compare_special_timer(row)
+				if not timer_error.is_empty():
+					return _failure(timer_error)
 				metadata_seen = true
 			"case":
 				if not current.is_empty() and case_tick != current.input_directions.size():
@@ -84,7 +93,7 @@ func _compare_trace(path: String, decoded: Dictionary) -> Dictionary:
 				current = row
 				case_tick = 0
 				var frame: Dictionary = decoded.frames.get(int(row.animation_type), {})
-				if frame.is_empty() or int(row.frame_pointer) != int(frame.rom_offset) or \
+				if int(row.object_slot) != SLOT or frame.is_empty() or int(row.frame_pointer) != int(frame.rom_offset) or \
 					int(row.stream_index) < 0 or int(row.stream_index) >= frame.programs.size() or \
 					int(row.stream_pointer) != int(frame.programs[int(row.stream_index)].sprite_offset):
 					return _failure("%s frame/stream provenance differs from the supplied image" % id)
@@ -111,7 +120,8 @@ func _compare_trace(path: String, decoded: Dictionary) -> Dictionary:
 					int(row.get("input_direction", -1)) != int(current.input_directions[case_tick]):
 					return _failure("guest tick has an unknown case or a missing/reordered input")
 				_collision_calls = 0
-				if not objects.tick(decoded.frames, Vector3.ZERO, 1, int(row.input_direction)):
+				var player := Vector3(float(current.player_x) / 16, 0, float(current.player_y) / 16)
+				if not objects.tick(decoded.frames, player, 1, int(row.input_direction)):
 					return _failure("%s tick %d: %s" % [current.case_id, case_tick, objects.last_error])
 				var mismatch := _difference(row.sample, _sample(objects))
 				if not mismatch.is_empty():
@@ -150,7 +160,7 @@ func _sample(objects: RefCounted) -> Dictionary:
 	return {"active": true, "function_state": int(slot.function_state), "speed_timer": int(slot.speed_timer),
 		"direction": int(slot.direction), "x": source.x, "y": source.y,
 		"collision_flags": int(slot.collision_flags), "sprite_direction": int(slot.sprite_direction),
-		"tile_collision_calls": _collision_calls}
+		"tile_collision_calls": _collision_calls, "program_step": int(slot.step) + 1}
 
 func _difference(expected: Dictionary, actual: Dictionary) -> String:
 	var fields := ACTIVE_FIELDS if bool(expected.get("active", true)) else ["active", "function_state", "tile_collision_calls"]
@@ -164,9 +174,10 @@ func _validate_row(row: Dictionary) -> String:
 	match str(row.get("record", "")):
 		"metadata":
 			fields = {"schema": TYPE_STRING, "rom_sha1": TYPE_STRING, "declared_cases": TYPE_FLOAT,
-				"object_slot": TYPE_FLOAT}
+				"special_duration_ticks": TYPE_FLOAT, "special_timer_samples": TYPE_ARRAY}
 		"case":
 			fields = {"case_id": TYPE_STRING, "animation_type": TYPE_FLOAT, "stream_index": TYPE_FLOAT,
+				"object_slot": TYPE_FLOAT, "kind": TYPE_STRING,
 				"stream_pointer": TYPE_FLOAT, "frame_pointer": TYPE_FLOAT, "player_x": TYPE_FLOAT,
 				"player_y": TYPE_FLOAT, "window_y": TYPE_FLOAT, "collision_succeeds": TYPE_BOOL,
 				"entry_collision_succeeds": TYPE_BOOL,
@@ -198,11 +209,12 @@ func _validate_row(row: Dictionary) -> String:
 
 func _selftest() -> void:
 	var state := {"active": true, "function_state": 8, "speed_timer": 3, "direction": 5,
-		"x": 64, "y": 64, "collision_flags": 0x5a, "sprite_direction": 0x81, "tile_collision_calls": 1}
+		"x": 64, "y": 64, "collision_flags": 0x5a, "sprite_direction": 0x81, "tile_collision_calls": 1,
+		"program_step": 1}
 	if not _difference(state, state).is_empty():
 		_fail("comparator rejected its identical positive fixture")
 		return
-	for field in ["x", "speed_timer", "direction", "sprite_direction", "tile_collision_calls"]:
+	for field in ["x", "speed_timer", "direction", "sprite_direction", "tile_collision_calls", "program_step"]:
 		var mutation := state.duplicate()
 		mutation[field] = int(mutation[field]) ^ 1
 		if _difference(state, mutation).is_empty():
@@ -214,11 +226,56 @@ func _selftest() -> void:
 	if _validate_row({"record": "case", "case_id": "missing-input"}).is_empty():
 		_fail("trace parser accepted a case missing source state and input")
 		return
-	print("Steerable comparator: equal state accepted; 6 changed position/timer/direction/sprite/collision/lifetime cases rejected")
+	var timer := {"special_duration_ticks": 480.0, "special_timer_samples": [
+		{"ticks": 0.0, "remaining": 480.0, "expired": false},
+		{"ticks": 479.0, "remaining": 1.0, "expired": false},
+		{"ticks": 480.0, "remaining": 0.0, "expired": true}]}
+	if not _compare_special_timer(timer).is_empty():
+		_fail("timer comparator rejected its complete positive fixture")
+		return
+	for mutation_index in 3:
+		var mutation := timer.duplicate(true)
+		match mutation_index:
+			0: mutation.special_duration_ticks = 479.0
+			1: mutation.special_timer_samples[2].expired = false
+			2: mutation.special_timer_samples[1].ticks = 0.0
+		if _compare_special_timer(mutation).is_empty():
+			_fail("timer comparator accepted duration/expiry/coverage mutation %d" % mutation_index)
+			return
+	print("Player attack comparator: equal state accepted; 7 changed position/timer/direction/sprite/collision/step/lifetime cases rejected")
+	print("Special timer comparator: complete fixture accepted; duration, expiry, and coverage mutations rejected")
 	quit(0)
 
 func _project(position: Vector3) -> Vector2i:
 	return Vector2i(roundi(position.x * 16), roundi(position.z * 16))
+
+func _compare_special_timer(metadata: Dictionary) -> String:
+	if int(metadata.special_duration_ticks) != StandingSword.DURATION_TICKS:
+		return "native special duration differs from the real guest timer allocation"
+	var special := StandingSword.new()
+	special.begin()
+	var tick := 0
+	var samples: Array = metadata.special_timer_samples
+	if samples.size() != 3:
+		return "guest special timer needs initial, pre-expiry, and expiry samples"
+	var checkpoints := [0, StandingSword.DURATION_TICKS - 1, StandingSword.DURATION_TICKS]
+	for index in samples.size():
+		var sample: Variant = samples[index]
+		if not sample is Dictionary or typeof(sample.get("ticks")) != TYPE_FLOAT or \
+			typeof(sample.get("remaining")) != TYPE_FLOAT or typeof(sample.get("expired")) != TYPE_BOOL or \
+			float(sample.ticks) != floorf(float(sample.ticks)) or \
+			float(sample.remaining) != floorf(float(sample.remaining)) or int(sample.ticks) != checkpoints[index]:
+			return "malformed guest special timer sample"
+		while tick < int(sample.ticks):
+			var result := special.tick(InputFrame.A)
+			if not result.ok:
+				return String(result.error)
+			tick += 1
+		if special.remaining_ticks != int(sample.remaining) or special.active == bool(sample.expired):
+			return "native special timer differs at guest tick %d" % tick
+	if tick != StandingSword.DURATION_TICKS:
+		return "guest special timer trace never reaches expiry"
+	return ""
 
 func _collision(_flags: int, _source: Vector2i, _position: Vector3) -> Dictionary:
 	_collision_calls += 1

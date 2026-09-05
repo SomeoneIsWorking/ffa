@@ -102,8 +102,11 @@ func _init() -> void:
 	var special_objects: RefCounted = AttackObjects.new()
 	_check(special_objects.begin(0x0c, {0x0c: special}, 0, Vector3.ZERO, 0,
 		Callable(projector, "project"), 0x80, _allow_tile_collision) and special_objects.slots[6].function_state == 3 and
-		special_objects.tick({0x0c: special}),
-		"control $01 enters source state 3, which continues four-byte program stepping")
+		special_objects.tick({0x0c: special}) and special_objects.slots[6].function_state == 3,
+		"state 3 continues records without redispatching a later control $02")
+	_check(special_objects.tick({0x0c: special}) and special_objects.slots[6].active and
+		special_objects.slots[6].step == 0 and special_objects.slots[6].function_state == 3,
+		"state 3 restarts the first record immediately at the zero terminator")
 	var special_steering_control := special.duplicate(true)
 	special_steering_control.programs[0].records[1].control = 0x53
 	var continuing_special: RefCounted = AttackObjects.new()

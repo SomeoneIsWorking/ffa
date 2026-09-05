@@ -59,6 +59,9 @@ may issue semantic SFX/music requests but never executes a guest machine to prod
 visible source-row range, following FFA's separation of document state from window rendering.
 `godot/game/attack_record_placement.gd` owns normal-record source placement and tile preflight;
 attack-object dispatch owns slot lifetime, while moving and target-relative states own their distinct placement routes.
+`godot/game/standing_sword_special.gd` owns the held-A special lifetime independently of attack slots;
+`godot/app/native_attack_step.gd` publishes continuing attack hits, audio, and completion. Launch
+publishes its first record separately and never consumes a second executor update in that frame.
 
 **Host rendering follows FFA's ownership boundaries.** `app/window` owns
 OS window/event presentation, `render/camera_rig` turns game state into a pose,

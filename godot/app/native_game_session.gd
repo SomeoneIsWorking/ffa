@@ -4,6 +4,7 @@ const RomSource = preload("res://godot/assets/ffa_rom_source.gd")
 const AssetCache = preload("res://godot/assets/ffa_asset_cache.gd")
 const FixedStepDriver = preload("res://godot/game/fixed_step_driver.gd")
 const PlayerAttackRuntime = preload("res://godot/game/native_player_attack_runtime.gd")
+const AttackStep = preload("res://godot/app/native_attack_step.gd")
 const SpellAttackDispatch = preload("res://godot/game/spell_attack_dispatch.gd")
 const FireHomingTargets = preload("res://godot/app/native_fire_homing_targets.gd")
 const AttackObjectTileCollision = preload("res://godot/game/attack_object_tile_collision.gd")
@@ -355,15 +356,12 @@ func _fixed_tick(injected_held_buttons: int = -1) -> void:
 	_tick_player_status()
 	if dispatch_requested:
 		_start_sword_attack()
-	if _attack_runtime != null and _attack_runtime.is_active():
-		var attack_tick: Dictionary = _attack_runtime.tick(_attack_frames, _player, _floor_query)
+	elif _attack_runtime != null and _attack_runtime.is_active():
+		var attack_tick := AttackStep.advance(_attack_runtime, _attack_frames, _player, _floor_query,
+			native_audio, Callable(self, "_resolve_active_attack_hit"))
 		if not attack_tick.ok:
 			_fail_session(String(attack_tick.error))
 			return
-		for probe in attack_tick.probes:
-			_resolve_active_attack_hit(probe)
-		if bool(attack_tick.completed):
-			_player.finish_attack_dispatch(false)
 	_sync_target_state()
 func _tick_npc_actor() -> void:
 	var activated := _activate_room_npcs(false)
@@ -561,6 +559,8 @@ func _start_sword_attack() -> void:
 	if not started.ok:
 		_fail_session(String(started.error))
 		return
+	if started.get("clear_player_damage", false):
+		_player_damage_timer = 0
 	for probe in started.probes:
 		_resolve_active_attack_hit(probe)
 

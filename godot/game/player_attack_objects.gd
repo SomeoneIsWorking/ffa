@@ -145,11 +145,10 @@ func _tick_slots(frames: Dictionary, player_source_position: Vector3, player_dir
 			if not _tick_fire_terminal(slot_id, frames):
 				return false
 			continue
-		if int(slot.speed_timer) > 0:
-			slot.speed_timer = int(slot.speed_timer) - 1
-			slots[slot_id] = slot
-			if int(slot.speed_timer) > 0:
-				continue
+		slot.speed_timer = (int(slot.speed_timer) - 1) & 0xff
+		slots[slot_id] = slot
+		if int(slot.speed_timer) != 0:
+			continue
 		if not _advance_slot(slot_id, frames, player_source_position, player_direction):
 			return false
 	return true
@@ -207,8 +206,11 @@ func _advance_slot(slot_id: int, frames: Dictionary, player_source_position: Vec
 	var next_step := int(slot.step) + 1
 	var records: Array = slot.records
 	if next_step >= records.size():
-		slots[slot_id] = _inactive_slot(slot_id)
-		return true
+		if int(slot.function_state) == 3:
+			next_step = 0
+		else:
+			slots[slot_id] = _inactive_slot(slot_id)
+			return true
 	slot.step = next_step
 	slot.record = records[next_step]
 	slot.position = RecordPlacement.position(player_source_position, slot.record)
@@ -228,6 +230,8 @@ func _apply_record(slot_id: int, frames: Dictionary, player_source_position: Vec
 		if not _activate_frame(follow_up_type, frames, int(slots[slot_id].stream_index),
 					player_source_position, player_direction):
 			return false
+	if int(slots[slot_id].function_state) == 3:
+		return _place_record(slot_id, player_source_position)
 	if (control & CONTROL_ENTER_MOTION_STATE) != 0:
 		var slot := slots[slot_id]
 		slot.motion_direction = player_direction
@@ -241,8 +245,11 @@ func _apply_record(slot_id: int, frames: Dictionary, player_source_position: Vec
 		var slot := slots[slot_id]
 		slot.function_state = 4
 		slots[slot_id] = slot
-	elif function_control == CONTROL_ENTER_STEERABLE_STATE and int(slots[slot_id].function_state) != 3:
+	elif function_control == CONTROL_ENTER_STEERABLE_STATE:
 		slots[slot_id].function_state = 8
+	return _place_record(slot_id, player_source_position)
+
+func _place_record(slot_id: int, player_source_position: Vector3) -> bool:
 	var placement := RecordPlacement.place(slots[slot_id], player_source_position,
 		_source_position_projector, _tile_collision_preflight)
 	if not placement.ok:
