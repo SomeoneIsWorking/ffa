@@ -363,6 +363,11 @@ assert(PlayerRender.pose_index({ facing = "east", walking = false }) == 1
 local app = App.new(fs)
 app:load()
 assert(app.simulation ~= nil and app.world ~= nil)
+local no_asset_app = App.new(fs)
+no_asset_app:load()
+no_asset_app.input:keypressed("z")
+no_asset_app:update(1 / 59.727500569606)
+assert(no_asset_app.attack.state == Attack.NORMAL and no_asset_app.attack_timeline == nil)
 app.attack_frame = sword_frame
 app.attack_programs = sword_frame.programs
 app.input:keypressed("z")
