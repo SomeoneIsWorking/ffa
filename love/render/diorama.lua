@@ -1,0 +1,47 @@
+local Diorama = {}
+
+local LEVEL_COLORS = {
+    { 0.16, 0.24, 0.29 },
+    { 0.18, 0.35, 0.34 },
+    { 0.22, 0.43, 0.36 },
+    { 0.38, 0.49, 0.32 },
+    { 0.60, 0.54, 0.30 },
+    { 0.71, 0.45, 0.28 },
+    { 0.62, 0.33, 0.32 },
+}
+
+local function screen_position(x, z, level, center_x, center_y, scale, camera)
+    local sx = center_x + (x - z - camera.x + camera.z) * scale
+    local sy = center_y + (x + z - camera.x - camera.z) * scale * 0.42 - level * scale * 0.85
+    return sx, sy
+end
+
+function Diorama.draw(world, player, width, height)
+    love.graphics.clear(0.035, 0.047, 0.075, 1)
+    local scale = math.min(width / 24, height / 16)
+    local center_x = width * 0.5
+    local center_y = height * 0.52
+    local camera = player.position
+
+    for _, cell in ipairs(world.cells) do
+        local x, z, level = cell.x, cell.z, cell.level
+        local top_x, top_y = screen_position(x, z, level, center_x, center_y, scale, camera)
+        local right_x, right_y = screen_position(x + 1, z, level, center_x, center_y, scale, camera)
+        local bottom_x, bottom_y = screen_position(x + 1, z + 1, level, center_x, center_y, scale, camera)
+        local left_x, left_y = screen_position(x, z + 1, level, center_x, center_y, scale, camera)
+        local color = LEVEL_COLORS[(level % #LEVEL_COLORS) + 1]
+        love.graphics.setColor(color[1], color[2], color[3], 1)
+        love.graphics.polygon("fill", top_x, top_y, right_x, right_y, bottom_x, bottom_y, left_x, left_y)
+        love.graphics.setColor(0.08, 0.12, 0.15, 0.75)
+        love.graphics.line(top_x, top_y, right_x, right_y, bottom_x, bottom_y, left_x, left_y, top_x, top_y)
+    end
+
+    local px, py = screen_position(player.position.x + 0.5, player.position.z + 0.5, player.position.y,
+        center_x, center_y, scale, camera)
+    love.graphics.setColor(0.95, 0.89, 0.52, 1)
+    love.graphics.circle("fill", px, py - scale * 0.2, math.max(5, scale * 0.22))
+    love.graphics.setColor(0.20, 0.10, 0.08, 1)
+    love.graphics.circle("line", px, py - scale * 0.2, math.max(5, scale * 0.22))
+end
+
+return Diorama

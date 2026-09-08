@@ -1,0 +1,57 @@
+local Input = {}
+Input.__index = Input
+
+Input.RIGHT = 1
+Input.LEFT = 2
+Input.UP = 4
+Input.DOWN = 8
+Input.A = 16
+Input.B = 32
+Input.ITEM = 64
+Input.MENU = 128
+Input.SPELL = 256
+
+local KEY_BITS = {
+    right = Input.RIGHT,
+    left = Input.LEFT,
+    up = Input.UP,
+    down = Input.DOWN,
+    z = Input.A,
+    x = Input.B,
+    c = Input.ITEM,
+    m = Input.MENU,
+    v = Input.SPELL,
+}
+
+function Input.new()
+    return setmetatable({ held_buttons = 0 }, Input)
+end
+
+function Input:keypressed(key)
+    local bit = KEY_BITS[key]
+    if bit then
+        self.held_buttons = self.held_buttons + bit
+    end
+end
+
+function Input:keyreleased(key)
+    local bit = KEY_BITS[key]
+    if bit and self:is_held(bit) then
+        self.held_buttons = self.held_buttons - bit
+    end
+end
+
+function Input:is_held(bit)
+    return math.floor(self.held_buttons / bit) % 2 == 1
+end
+
+function Input:actions()
+    return {
+        right = self:is_held(Input.RIGHT),
+        left = self:is_held(Input.LEFT),
+        up = self:is_held(Input.UP),
+        down = self:is_held(Input.DOWN),
+    }
+end
+
+return Input

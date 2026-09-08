@@ -1,0 +1,51 @@
+#!/usr/bin/env python3
+"""Check the engine-independent LÖVE2D migration seam and run its Lua selftest."""
+
+from __future__ import annotations
+
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+
+
+ROOT = Path(__file__).resolve().parents[1]
+LUA_FILES = (
+    "main.lua",
+    "conf.lua",
+    "love/app.lua",
+    "love/input.lua",
+    "love/game/simulation.lua",
+    "love/world/terrain.lua",
+    "love/render/diorama.lua",
+    "love/selftest.lua",
+)
+
+
+def main() -> int:
+    missing = [path for path in LUA_FILES if not (ROOT / path).is_file()]
+    if missing:
+        print("LÖVE project check failed; missing: " + ", ".join(missing), file=sys.stderr)
+        return 1
+    oversized = []
+    for path in LUA_FILES:
+        line_count = len((ROOT / path).read_text(encoding="utf-8").splitlines())
+        if line_count > 700:
+            oversized.append(f"{path}: {line_count} lines exceeds 700")
+    if oversized:
+        print("LÖVE project structure check failed:", file=sys.stderr)
+        print("\n".join(oversized), file=sys.stderr)
+        return 1
+    lua = shutil.which("luajit") or shutil.which("lua")
+    if lua is None:
+        print("LÖVE project check blocked: luajit or lua is required for the migration selftest", file=sys.stderr)
+        return 2
+    result = subprocess.run([lua, "love/selftest.lua"], cwd=ROOT, check=False, text=True)
+    if result.returncode != 0:
+        return result.returncode
+    print("LÖVE project check: Lua seam and deterministic selftest passed")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

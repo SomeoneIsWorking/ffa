@@ -18,7 +18,16 @@ The diagram below describes the verified embedded-FFA oracle path beside the nat
 G001 adds a standalone product path: `native_simulation` reproduces FFA game semantics,
 `authored_world_geometry` owns the checked-in 3D terrain and climbs, and the native presentation
 package decodes FFA art from the user's ROM. Neither source runtime may sit in that path. The native
-Godot session is the default launcher; the embedded C++ path remains an explicit oracle.
+LÖVE2D session is the intended launcher; the Godot session is the migration reference, and the
+embedded C++ path remains an explicit oracle.
+
+The first LÖVE2D boundary is intentionally small and source-preserving. Root `main.lua` only
+forwards LÖVE callbacks to `love/app.lua`. `love/app.lua` owns lifecycle and fixed-step scheduling;
+`love/input.lua` owns keyboard-to-FFA-button translation; `love/game/simulation.lua` owns the
+ported deterministic movement rule; `love/world/terrain.lua` reads the same checked-in `.terrain`
+files and answers floor/climb queries; and `love/render/diorama.lua` draws a current 2.5D adapter.
+This slice is executable under LÖVE 11.5 once installed and is self-tested with LuaJIT. It has not
+yet replaced the Godot ROM setup, actor, combat, audio, save, UI, or full 3D owners.
 
 Shipping audio has its own peer boundary under `godot/audio`: provisioning decodes the supplied
 ROM's 37 one-based bank-$0f SFX programs into address-free channel-1/channel-4 register events.
@@ -85,11 +94,11 @@ the AoM cache and all terrain generators remain outside the native runtime.
 
 The development/setup authority split is deliberate: FFA's ROM and decompilation guide native
 mechanics, combat, behaviours, and rules, while AoM's ROM and offline import tools guide the scale
-and staging of hand-authored levels. The native Godot session may open the FFA ROM during
+and staging of hand-authored levels. The Godot reference session may open the FFA ROM during
 initialization/provisioning to create presentation assets; the gameplay state then uses authored
 geometry and native state, and neither the AoM runtime/archive/cache nor DX patch is opened.
 
-Godot is now the intended native product/editor host. When no configured ROM exists,
+The Godot scene remains the verified migration reference/editor host. When no configured ROM exists,
 `godot/app/native_game_shell.gd` presents `native_rom_setup_overlay.gd`; direct selection or one
 exact matching ROM inside a bounded ZIP is validated by `godot/assets/ffa_rom_source.gd`, persisted
 in private Godot user storage, and followed by a clean scene reload. The startup Change ROM action
@@ -176,7 +185,7 @@ subpoint, sets Will charge to FFA's load-time value 1, rebuilds authored NPC rec
 roster's spawn path, and clears projectile slots; its separate rollback seam restores durable fields
 without reconstructing the room. Claim C116 grounds this split in FFA's four SRAM payload ranges.
 The C++/SDL path remains an explicit migration
-oracle executable; `run.sh` launches the Godot native scene.
+oracle executable; `run.sh` launches the LÖVE2D native scene.
 
 ```
   checked-in terrain/rooms/voxels ─► NativeAuthoredWorld ◄── user FFA ROM
@@ -570,7 +579,7 @@ CCACHE_DIR=build/ccache cmake --build build -j"$(nproc)"
 ctest --test-dir build -E tidy && ./build/ffa --selftest   # fast inner loop (<1s)
 ctest --test-dir build                                      # full gate (includes clang-tidy ~45s)
 
-# byte-identical live guest vs shipping Godot actor: 60 high actions × 4 directions × 2 verdicts
+# byte-identical live guest vs Godot reference actor: 60 high actions × 4 directions × 2 verdicts
 python3 tools/check_npc_action_oracle.py
 
 # play, keeping the battery save and an input log (scratch/saves/)

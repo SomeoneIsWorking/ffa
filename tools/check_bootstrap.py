@@ -41,29 +41,26 @@ def main() -> int:
         raise SystemExit("bootstrap check failed: unknown launcher option did not fail explicitly")
 
     missing_stderr = io.StringIO()
-    with mock.patch.object(bootstrap, "find_godot", return_value=None), contextlib.redirect_stderr(
+    with mock.patch.object(bootstrap, "find_love", return_value=None), contextlib.redirect_stderr(
         missing_stderr
     ):
         missing_status = bootstrap.main([])
-    if missing_status != 2 or "Godot 4 executable was not found" not in missing_stderr.getvalue():
-        raise SystemExit("bootstrap check failed: missing Godot prerequisite did not refuse explicitly")
+    if missing_status != 2 or "LÖVE 11.5 executable was not found" not in missing_stderr.getvalue():
+        raise SystemExit("bootstrap check failed: missing LÖVE prerequisite did not refuse explicitly")
 
-    godot = Path("/test/godot")
-    with mock.patch.object(bootstrap, "find_godot", return_value=godot), mock.patch.object(
+    love = Path("/test/love")
+    with mock.patch.object(bootstrap, "find_love", return_value=love), mock.patch.object(
         bootstrap, "run_child", return_value=0
     ) as run_child:
         passthrough_status = bootstrap.main(["--", "--fullscreen"])
     expected_command = [
-        str(godot),
-        "--path",
+        str(love),
         str(PROJECT_ROOT),
-        "--scene",
-        bootstrap.PROJECT_SCENE,
         "--fullscreen",
     ]
     if passthrough_status != 0 or run_child.call_args != mock.call(expected_command, PROJECT_ROOT):
         raise SystemExit(
-            "bootstrap check failed: explicit Godot passthrough changed; "
+            "bootstrap check failed: explicit LÖVE passthrough changed; "
             f"status={passthrough_status}, call={run_child.call_args!r}"
         )
 

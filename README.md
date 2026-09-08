@@ -1,9 +1,9 @@
-# ffa — Final Fantasy Adventure native remake
+# ffa — Final Fantasy Adventure LÖVE2D remake
 
-A native Godot game inspired by *Final Fantasy Adventure* (Game Boy, 1991): FFA mechanics are
-ported and adapted from the disassembly, while the new world is hand-authored from uniform
-1/16-cell voxels and staged with Adventures of Mana's 3D proportions. Source pixels are never
-procedurally extruded into geometry.
+A native LÖVE2D game inspired by *Final Fantasy Adventure* (Game Boy, 1991): FFA mechanics are
+being ported from the disassembly, while the new world remains hand-authored from uniform
+1/16-cell terrain and staged with Adventures of Mana's 3D proportions. The existing Godot scene
+is retained as a verified migration reference; it is not a second shipping target.
 
 **This project ships no game content.** No ROM, no patch, no extracted graphics, audio or text is
 stored in this repository. You supply your own legally obtained files; everything else is generated
@@ -11,7 +11,8 @@ on your machine and kept in a private cache.
 
 ## Requirements
 
-- Godot 4.6 or newer
+- LÖVE 11.5 or newer
+- LuaJIT or Lua 5.1-compatible tooling for the migration selftest
 - `uv`
 - Your own copy of **Final Fantasy Adventure (USA)** — 256 KiB, sha1 `8b93c55e…`
 - Optional C++/SDL development dependencies for the legacy oracle (`clang++`, CMake, Ninja, SDL3)
@@ -20,17 +21,15 @@ on your machine and kept in a private cache.
 
 ```sh
 git clone --recurse-submodules <this repo>
-./run.sh                  # launches the native Godot game
-./run.sh --editor         # opens the hand-authored voxel world in Godot
-./run.sh --provision      # rebuilds the private FFA asset cache without launching
+./run.sh                  # launches the native LÖVE2D migration target
+./run.sh -- --console     # forwards an explicit option to LÖVE
 ```
 
-`run.sh` is a slim shim into the locked `uv` environment. `bootstrap.py` discovers Godot from
-`GODOT_BIN`, `PATH`, or the conventional `~/dev/Godot*` install and refuses with platform-specific
-install commands when it is missing. Setup validates the FFA ROM and transactionally provisions a
-versioned, checksummed bundle of the required presentation/data tables in Godot user storage. The
-native session reuses that bundle, retains no source bytes, and then runs only native Godot state.
-It never executes the FFA ROM, opens AoM data, or applies a DX patch.
+`run.sh` is a slim shim into the locked `uv` environment. `bootstrap.py` discovers LÖVE from
+`LOVE_BIN` or `PATH` and refuses with platform-specific install commands when it is missing. The
+current migration slice loads checked-in authored terrain and runs native fixed-step movement. ROM
+selection, private asset provisioning, FFA-derived presentation, actors, combat, audio, saves, and
+the complete 3D presentation remain to be ported from the Godot reference.
 
 On first launch, choose the base ROM directly or choose a ZIP containing exactly one matching ROM.
 The game validates the exact 256 KiB image before saving the selection; ZIP input is copied into
@@ -40,10 +39,9 @@ The startup screen also exposes **Change ROM**; a replacement does not become ac
 the same validation, and **Back** leaves the current choice untouched. A missing, corrupt,
 wrong-version, or wrong-actor-set asset cache is rebuilt through the same production decoders.
 
-The game opens on a native startup screen with **New Game**, **Slot 1**, and **Slot 2**. Use the
-arrow keys and Z to confirm. Empty or invalid slots are identified and refused without entering
-gameplay; the simulation remains at tick zero until a valid choice is confirmed and the controls
-are released.
+The current LÖVE2D slice opens directly on the authored terrain view. Arrow keys move the ported
+player at one 1/16-cell per fixed FFA logic tick. The startup ROM/slot flow from the Godot reference
+is not yet part of this target.
 
 The legacy C++/SameBoy executable remains a development oracle, but is not the native product:
 
@@ -59,14 +57,14 @@ Instead of the first-launch picker or `.env`, you may simply drop `rom.gb` (and 
 the project directory. Content is identified by SHA-1; anything else is rejected rather than decoded
 with addresses that would silently be wrong for it.
 
-The native game uses only the base FFA ROM and checked-in authoring:
+The legacy native renderer and Godot reference use the base FFA ROM and checked-in authoring:
 
 ```sh
 ./build/ffa-native-world --play
 ./build/ffa-native-world --out scratch/screenshots/native.png
 ```
 
-It does not read an AoM archive or generated AoM cache. The current migration slice covers FFA
+It does not read an AoM archive or generated AoM cache. The reference migration currently covers FFA
 directional movement, a hand-authored forty-room voxel region with connected west/north/east/south
 extensions, volumetric authored landmarks with solid authored occupancy, FFA player/Rabite/Goblin art, source-selected NPC
 behavior rows, sword combat timing with same-frame blocked-launch completion, directional enemy shields,
@@ -103,9 +101,10 @@ not ported yet.
 ## How it works
 
 The native game does not run the original game logic. FFA's disassembly is the development
-reference for porting mechanics and behaviors into native Godot owners; the supplied ROM is read
-only during initialization for presentation and bounded data tables. The new world is authored in
-Godot rather than inferred from AoM geometry at runtime.
+reference for porting mechanics and behaviors into native owners; the supplied ROM is read only
+during initialization for presentation and bounded data tables. The new world is authored rather
+than inferred from AoM geometry at runtime. The LÖVE2D migration currently renders a 2.5D adapter;
+it is not a substitute for the final 3D presentation.
 
 The legacy [SameBoy](https://github.com/LIJI32/SameBoy) core (vendored unmodified) is an interpreter
 that runs the real ROM only in the explicit C++ oracle executable. That path exists for byte-exact
@@ -114,8 +113,8 @@ session. FFA has no offline guest-code translator, generated guest corpus, or st
 product.
 
 The C++ oracle's native presentation and hook tables are development instruments. The shipping
-direction is the Godot native session: ported state transitions, adapted input, hand-authored voxel
-topology, and FFA-derived assets.
+direction is the LÖVE2D native session: ported state transitions, adapted input, hand-authored
+terrain, and eventually FFA-derived assets.
 
 Addresses and symbols come from the [FFA-Disassembly](https://github.com/daid/FFA-Disassembly)
 project, vendored as a submodule. `scripts/build-rom.sh` reassembles it and proves the result is
@@ -126,7 +125,8 @@ trusted.
 
 | Path | Role |
 | --- | --- |
-| `run.sh`, `bootstrap.py`, `pyproject.toml`, `uv.lock` | locked native Godot launcher and setup policy |
+| `run.sh`, `bootstrap.py`, `pyproject.toml`, `uv.lock` | locked native LÖVE2D launcher and setup policy |
+| `main.lua`, `conf.lua`, `love/` | LÖVE2D lifecycle, movement, authored terrain, and current 2.5D adapter |
 | `godot/` | native game, editor authoring, ported gameplay state, voxel presentation, and FFA asset decoders |
 | `src/core/` | ROM provisioning, config, logging |
 | `src/gb/` | the guest machine (SameBoy Core) and the ROM symbol table |

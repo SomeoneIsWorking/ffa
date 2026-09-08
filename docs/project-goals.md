@@ -28,7 +28,7 @@ Success conditions:
   and is reviewed against AoM-like spatial staging without requiring AoM files at runtime.
 - FFA-derived art remains recognizably Game Boy/DX in the 3D world rather than being replaced by
   AoM's presentation.
-- The default launcher enters the native remake; automated tests advance the same simulation
+- The default launcher enters the native LÖVE2D remake; automated tests advance the same simulation
   headlessly and deterministically.
 - Copyrighted inputs are supplied by the player and converted into private, versioned, gitignored
   caches. No ROM, archive, or derived game content is committed.
@@ -43,6 +43,8 @@ Constraints and non-goals:
   permitted to guide entirely new topology and level staging, but its runtime triangles and collision
   data are never copied into the product or loaded during gameplay.
 - The existing embedded FFA path remains a development oracle during migration, not the final
-  product architecture.
+  product architecture. The existing Godot scene is a source-preserving migration reference until
+  its gameplay owners have equivalent LÖVE2D implementations and differential coverage; it is not
+  a second shipping product.
 
 Contributing state items: S010, S011, S012.

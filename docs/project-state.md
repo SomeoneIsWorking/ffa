@@ -7,12 +7,13 @@ codemap describes ownership, and the RE frontier describes evidence order; none 
 
 The baseline is the original Final Fantasy Adventure experience executed through SameBoy: a
 160×144 Game Boy/DX guest session with its source-timed menus, room-local 2D traversal, and
-guest-generated audio. The native Godot session is the product under comparison; each state item
+guest-generated audio. The native LÖVE2D session is the intended product under comparison; the
+existing Godot session is a migration reference. Each state item
 below names the independently observable capability it adds or preserves over that baseline.
 
 ## Platform applicability
 
-Linux, macOS, and Windows are applicable desktop targets for the native Godot product and its C++
+Linux, macOS, and Windows are applicable desktop targets for the native LÖVE2D product and its C++
 oracle. Android is currently inapplicable: this repository has no Android package, Activity/SAF
 setup flow, touch-control layer, or Android performance target. Android becomes applicable only when
 the native product declares and implements that shipping path.
@@ -33,13 +34,15 @@ the native product declares and implements that shipping path.
 | S012 | Present the native remake with FFA-derived art and UI | partial | S010, S011, S003 | G001 |
 | S013 | Use a hand-authored reference colour grade in the native renderer | verified | S012 | G001 |
 | S014 | Resolve the FFA-evidenced first native attack hit | partial | S010 | G001 |
-| S015 | Inspect and hand-tune the authored voxel world in Godot | partial | S010, S011 | G001 |
-| S016 | Initialize a Godot native FFA session from authored voxels and supplied FFA assets | partial | S010, S015 | G001 |
+| S015 | Inspect and hand-tune the authored voxel world | partial | S010, S011 | G001 |
+| S016 | Initialize the native FFA session from authored voxels and supplied FFA assets | partial | S010, S015 | G001 |
+| S017 | Run the source-preserving LÖVE2D native product slice | blocked | S010, S015 | G001 |
 
 ## Current focus
 
-S016 — make the Godot native session the usable product path while porting the remaining FFA rules,
-actors, progression, and world coverage. The C++/SameBoy path remains an explicit development oracle;
+S017 — make the LÖVE2D native session the usable product path while porting the remaining FFA rules,
+actors, progression, and world coverage. The Godot scene remains a migration reference and the
+C++/SameBoy path remains an explicit development oracle;
 the former guest-state-to-inferred-terrain path is evidence, not the target runtime boundary.
 
 ## Capability details
@@ -129,7 +132,7 @@ world instead of fabricating a fullscreen backdrop. The subsequent fullscreen ro
 per fixed tick. It increments level only after the `$15` input, gates `$17`'s two content ticks
 separately before `$18`'s four, opens/restores `$19` after its two Yes/No entries, and redraws the
 five status panes before final dismissal. Instrument I037 drives the byte-identical guest and the
-shipping Godot scene through the same bounded Power route and matches all 160 ordered presentation
+Godot reference scene through the same bounded Power route and matches all 160 ordered presentation
 and state events, including the four-item status-preview refresh before confirmation. The native
 level-up music switch/restore is source-backed in the production session; exact guest PCM timing
 remains part of S008's acoustic-comparison gap.
@@ -226,8 +229,8 @@ decoded room art; it does not open the AoM cache or archive. A base-ROM-only run
 DX patch absent started at a hand-authored lower-east support in map `$00` room `(7,5)`, rendered
 its elevated neighborhood, and projected the player's source coordinate onto the authored support.
 
-Gap: the native Godot scene is now the default shipping loop, but the C++/SameBoy guest remains the
-development oracle. Native item and spell effects outside the ported Cure/Heal/status/Crystal/stat-buff/Mute/Sleep and offensive Fire/Ice/Lit/Nuke/spell-book attack paths, projectile families outside the source-backed enemy `$60` melee, `$62` cardinal, and `$72` free-direction types, room events, and FFA's evidenced occasional zero/catch-up logic
+Gap: the Godot scene is the complete migration reference loop, but the C++/SameBoy guest remains the
+development oracle and LÖVE2D is not yet feature-complete. Native item and spell effects outside the ported Cure/Heal/status/Crystal/stat-buff/Mute/Sleep and offensive Fire/Ice/Lit/Nuke/spell-book attack paths, projectile families outside the source-backed enemy `$60` melee, `$62` cardinal, and `$72` free-direction types, room events, and FFA's evidenced occasional zero/catch-up logic
 ticks remain missing. The decoded death-chest family now reaches production dynamic chest conversion and
 clear-delimited dialog-page acknowledgement through the generic source collision path. Active NPC Mute/Sleep
 timers now project to an NPC-billboard indicator and clear visually on expiry without mutating retained source
@@ -258,7 +261,7 @@ attackable target classes, strict 16-source-pixel broad phase, inclusive attack 
 object-ID scan order 7–19, and first-hit behavior. `game/native_attack` additionally reproduces
 the newly-pressed A/B input gate, active-attack/Moog suppression, attack state `$02`, and the
 dispatcher return transition. The two production seams have 30 passing checks and use the shared
-1/16-cell world scale. The shipping Godot resolver additionally ports `npcTestShield`'s stat-row
+1/16-cell world scale. The Godot reference resolver additionally ports `npcTestShield`'s stat-row
 bit `$40`, target-to-interactor dominant-axis/exact-diagonal/same-position direction result, live target facing overlap,
 and pre-RNG block order (claim C125); the real-ROM session proves a forced semantic shield-facing hit
 clears pending damage without advancing native RNG (issue #121).
@@ -267,7 +270,7 @@ Gap: the C++ seam remains a collision-only oracle library. The Godot product has
 elemental modifiers, randomness, deferred application, and directional shields, but the authored
 roster has no naturally shielded enemy yet and no live guest-vs-native NPC-shield differential exists.
 
-### S015 — Inspect and hand-tune the authored voxel world in Godot
+### S015 — Inspect and hand-tune the authored voxel world
 
 Evidence: `project.godot` opens `godot/main.tscn`; `godot/world/authored_world_topology.gd` loads the
 map-wide support contours, room terrain sources, authored native spawn, and twenty-one room-local climb
@@ -294,7 +297,7 @@ the separate native scene owns that initialization. A repository-root Godot scan
 pre-existing malformed diagnostic assets under ignored legacy/reference directories; those are outside
 the Godot authoring surface and must not become runtime inputs.
 
-### S016 — Initialize a Godot native FFA session from authored voxels and supplied FFA assets
+### S016 — Initialize the native FFA session from authored voxels and supplied FFA assets
 
 Evidence: `godot/game.tscn` composes the authored voxel preview, eight placed volumetric landmarks,
 the authored prop collision query, player and data-driven NPC billboards, follow camera, HUD, and
@@ -501,7 +504,7 @@ asset/session checks.
 
 `tools/check_npc_action_oracle.py` builds a current standalone guest fixture, first proves the
 disassembly byte-identical, and invokes the real `npcRunBehavior` through transactional SameBoy
-checkpoints. It compares that trace with the shipping Godot actor for every public `$90-$9f`,
+checkpoints. It compares that trace with the Godot reference actor for every public `$90-$9f`,
 `$b0-$bf`, and `$c4-$df` action, all four FFA directions, and forced allowed/blocked collision
 verdicts: 480/480 cases and 36,992/36,992 behavior ticks are exact (240/240 per verdict and 120/120
 per direction). Compared state includes action/phase, behavior delay, movement speed, pending pose,
@@ -658,7 +661,7 @@ no guest state, VRAM, OAM, or framebuffer. The native Vulkan probe renders that 
 the checked-in hand-authored terrain mesh, and the native SDL window updates its pose from
 interactive standalone session state. The base ROM is sufficient; DX is an optional palette input.
 
-The Godot product additionally presents decoded player/NPC/projectile billboards, a live native HUD with
+The Godot reference additionally presents decoded player/NPC/projectile billboards, a live native HUD with
 the supplied FFA status-bar tile block, dynamic HP/mana/money fields, and the source-tiled Will meter;
 source-framed message, status-infliction, and level-up windows using the corrected FFA glyph atlas;
 the item/magic/equipment/system overlay; and a full-screen New Game/two-slot startup document. The
@@ -670,3 +673,18 @@ Gap: the current palette is the base game's four-shade LCD presentation rather t
 semantic palette path. Terrain still uses a diagnostic normal-based clay palette. Complete actor
 and effect presentation, terrain materials, the remaining FFA-shaped menu/HUD windows, controller
 glyphs, and broader input presentation are missing.
+
+### S017 — Run the source-preserving LÖVE2D native product slice
+
+Evidence: the repository-root `main.lua` and `conf.lua` form a thin LÖVE entry point. `love/app.lua`
+composes fixed-step scheduling, `love/input.lua` maps the existing FFA button contract, and
+`love/world/terrain.lua` parses the checked-in authored source rather than duplicating the Godot
+terrain data. `love/game/simulation.lua` preserves the measured 1/16-unit step and right/left/up/down
+priority. The Lua selftest passes against a synthetic discriminator, and a real-source parse loads
+3,764 authored cells, 21 climb records, and spawn `(77, 3, 44.5)`.
+
+Blocker: LÖVE 11.5 is not installed on the current host, so the actual engine window has not been run;
+on this Fedora host the user must install it with `sudo dnf install love`. ROM
+selection/private asset decoding, FFA-derived art, actors, combat, audio, saves, full UI, and true
+3D presentation have not been ported. The 2.5D renderer is an explicit migration adapter, not proof
+of the final three-dimensional presentation.

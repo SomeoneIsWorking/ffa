@@ -166,6 +166,7 @@ def main() -> int:
     run([sys.executable, "tools/check_structure.py"])
     run([sys.executable, "tools/project_state.py", "--root", "."])
     run([sys.executable, "tools/check_bootstrap.py"])
+    run([sys.executable, "tools/check_love_project.py"])
     run([sys.executable, "tools/extract/tile_look.py", "--selftest"])
     run([sys.executable, "tools/extract/check_vram_screen.py", "--selftest"])
     run([sys.executable, "tools/extract/check_ppu_capture.py", "--selftest"])

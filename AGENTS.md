@@ -35,8 +35,8 @@ and authored world do not use AoM or DX inputs.
 Following FFA's composition contract, the host entry point wires these peers and does not absorb
 their implementations.
 
-**Godot is the intended native product and authoring host.** `project.godot` and `godot/game.tscn`
-own the shipping scene, while `godot/main.tscn` owns the editor preview;
+**Godot is the retained migration reference and authoring host.** `project.godot` and
+`godot/game.tscn` own the verified reference scene, while `godot/main.tscn` owns the editor preview;
 `godot/app/native_game_shell.gd` composes the pre-game lifecycle, startup state/overlay, and the
 process-held session without absorbing gameplay or persistence mechanics; `godot/world` owns the editor/runtime representation of the
 hand-authored 1/16-lattice terrain and prop occupancy; `godot/editor` owns inspection and authoring controls; and
@@ -45,10 +45,10 @@ translates OS keys, `godot/game` owns fixed-step/player/attack/first-hit/invento
 owns FFA selection, transactional private storage, initialization-time decoding, and the versioned
 source-identified asset bundle, including item/spell/equipment and XP/growth tables. The session
 consumes that bundle and never retains raw ROM bytes. The current C++/SDL path remains the verified migration oracle
-until the Godot scene has the complete simulation and user-facing play path. The editor may read and
+until the LÖVE2D scene has the complete simulation and user-facing play path. The editor may read and
 write the existing `.terrain` source files. `godot/world/authored_voxel_prop_collision.gd` owns
 the separate occupancy-based obstruction query shared by native player/NPC stepping; it does not
-alter authored floor heights. The Godot native scene may open the supplied FFA ROM
+alter authored floor heights. The Godot reference scene may open the supplied FFA ROM
 during initialization to prepare presentation assets; AoM and DX inputs remain offline development
 references and are never opened by the Godot runtime.
 `godot/app/native_room_npc_lifecycle.gd` owns source-room NPC activation/lifetime from the world
@@ -68,6 +68,15 @@ attack-object dispatch owns slot lifetime, while moving and target-relative stat
 `godot/app/native_attack_step.gd` publishes launch/continuation hits and completion, and continuation audio. Launch
 publishes its first record separately and never consumes a second executor update in that frame.
 Player dispatch state, not only object presence, determines whether continuation work remains.
+
+**LÖVE2D is the intended native product host.** The repository-root `main.lua` is the thin LÖVE
+entry point; `love/app.lua` composes lifecycle and fixed-step scheduling, `love/input.lua` owns OS
+key translation, `love/game` owns ported deterministic rules, `love/world` owns the shared authored
+terrain source, and `love/render` owns the current 2.5D presentation adapter. These modules are the
+first source-preserving migration slice. They may not duplicate gameplay policy from `godot/game`;
+each ported rule must be compared against the Godot reference and the existing C++/SameBoy oracle
+before the reference owner is retired. ROM selection/private asset decoding, actors, combat, audio,
+saves, full UI, and complete 3D presentation remain explicit migration gaps.
 
 **Host rendering follows FFA's ownership boundaries.** `app/window` owns
 OS window/event presentation, `render/camera_rig` turns game state into a pose,

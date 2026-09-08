@@ -7,7 +7,12 @@ work to [`re-frontier.md`](re-frontier.md).
 
 ## Architecture
 
-The shipping product is the Godot scene. `godot/app/native_game_shell.gd` composes pre-game UI
+The intended shipping product is the LÖVE2D application. Root `main.lua` is the thin engine entry
+point; `love/app.lua` composes lifecycle and fixed-step scheduling, `love/input.lua` owns physical
+key translation, `love/game` owns ported deterministic rules, `love/world` owns the shared authored
+terrain source, and `love/render` owns the current 2.5D presentation adapter. The Godot scene is
+retained as the verified migration reference until each owner has an equivalent LÖVE2D implementation.
+`godot/app/native_game_shell.gd` composes pre-game UI
 and the process-held native session; `godot/app/native_game_session.gd` composes gameplay owners
 but does not own startup presentation or save-slot discovery. `godot/game` owns deterministic
 gameplay rules and state, `godot/world` owns authored topology and occupancy, `godot/assets` owns
@@ -48,6 +53,12 @@ tools/
 ├── extract/   ROM/world extraction and raster comparison instruments
 ├── vox/       authored voxel conversion and validation
 └── *.py       project registries, verifiers, RE/oracle composition and maintenance
+love/
+├── app.lua    LÖVE lifecycle and fixed-step composition
+├── input.lua  physical key-to-FFA-action translation
+├── game/      source-preserving deterministic gameplay owners
+├── world/     authored terrain parsing and navigation
+└── render/    current 2.5D migration presentation adapter
 data/diorama/  checked-in authored terrain, scenes, actor/prop placement and voxel models
 packaging/      redistributable desktop identity assets; never supplied or derived game content
 ```
@@ -96,7 +107,11 @@ packaging/      redistributable desktop identity assets; never supplied or deriv
 | C++ native simulation oracle | Compose guest-independent movement/navigation against authored geometry | `src/game/native_simulation.{h,cpp}`, `src/app/native_game_session.{h,cpp}`, `src/app/native_world_navigation.{h,cpp}` | `NativeGameSession` | [`orientation.md`](orientation.md) |
 | Native authored world (C++) | Load checked-in terrain/scenes/models and assemble bounded room streaming | `src/app/native_authored_world.{h,cpp}`, `src/world/authored_world_geometry.{h,cpp}` | `NativeAuthoredWorld` | [`orientation.md`](orientation.md) |
 | SDL_GPU presentation oracle | Own scene assembly, camera, lighting, shadows, GPU resources and passes | `src/app/{scene_assets,live_scene,native_renderer_state}*`, `src/render/`, `src/world/diorama_mesh.cpp` | `Diorama`, `CameraRig`, `Lighting`, `ShadowMap` | [`orientation.md`](orientation.md) |
-| Configuration and launch | Provision locked Python inputs, launch the native Godot target, preserve child statuses, and translate user interruption without exposing launcher internals; load ROM paths without embedding machine policy | `run.sh`, `bootstrap.py`, `tools/check_bootstrap.py`, `pyproject.toml`, `uv.lock`, `src/core/rom_source.cpp` | `./run.sh`, `bootstrap.py`, `run_child` | [`README.md`](../README.md), [issue #132](issues/0132-default-launcher-prints-a-python-traceback-on-ct.md) |
+| Configuration and launch | Provision locked Python inputs, launch the native LÖVE2D target, preserve child statuses, and translate user interruption without exposing launcher internals; load ROM paths without embedding machine policy | `run.sh`, `bootstrap.py`, `tools/check_bootstrap.py`, `pyproject.toml`, `uv.lock`, `src/core/rom_source.cpp` | `./run.sh`, `bootstrap.py`, `run_child` | [`README.md`](../README.md), [issue #132](issues/0132-default-launcher-prints-a-python-traceback-on-ct.md) |
+| LÖVE2D product entry | Compose the LÖVE lifecycle, fixed-step loop, physical input, authored world, and presentation without absorbing subsystem policy | `main.lua`, `conf.lua`, `love/app.lua` | `love.load`/`love.update`/`love.draw`, `App:load`/`update`/`draw` | [`orientation.md`](orientation.md) |
+| LÖVE2D authored navigation | Parse the checked-in 1/16-lattice terrain and climb records and answer the same floor-step contract used by native movement | `love/world/terrain.lua` | `Terrain.from_filesystem`, `floor_at`, `floor_for_step` | [`project-state.md`](project-state.md) |
+| LÖVE2D native movement | Preserve FFA directional priority, fixed-step cadence, facing, walking state, and authored-floor rejection in the ported host | `love/game/simulation.lua` | `Simulation:tick` | [`project-state.md`](project-state.md) |
+| LÖVE2D presentation adapter | Project authored floor cells and the semantic player position into the current diagnostic 2.5D view | `love/render/diorama.lua` | `Diorama.draw` | [`project-state.md`](project-state.md) |
 | Project information | Validate/query goals, state, issues, ownership, claims, instruments and RE frontier | `tools/info.py`, `tools/project_state.py`, `tools/catalog.py`, `tools/codemap.py`, `tools/re_frontier.py`, `docs/` | documented CLI subcommands | `AGENTS.md` |
 | Native audio | Own future native synthesis/device/mixing without entering session or renderer owners | target Godot audio peer; C++ development-oracle peer only if required | target audio service boundary | [`project-goals.md`](project-goals.md) |
 
@@ -113,6 +128,11 @@ packaging/      redistributable desktop identity assets; never supplied or deriv
 
 | Responsibility | Owner |
 |---|---|
+| LÖVE2D lifecycle and host composition | `love/app.lua` and root `main.lua` |
+| LÖVE2D physical input translation | `love/input.lua` |
+| LÖVE2D deterministic gameplay rule or state transition | `love/game/` |
+| LÖVE2D authored topology and navigation | `love/world/` |
+| LÖVE2D presentation adapter | `love/render/` |
 | Pre-game lifecycle, ROM picker, New Game/load choice, setup presentation | native game shell + native startup UI |
 | FFA gameplay rule or deterministic state transition | `godot/game/` |
 | OS key/controller translation | `godot/app/physical_input.gd` or a new cohesive input owner beside it |
