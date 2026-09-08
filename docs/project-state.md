@@ -729,7 +729,13 @@ executes the source `$60` melee, `$62` cardinal, and `$72` free-direction moveme
 `love/game/projectile_runtime.lua`'s three slots. `love/game/player_shield_block.lua` applies the
 source directional/elemental projectile shield gate before RNG or damage, while
 `love/game/projectile_damage.lua` applies the source elemental-resistance and `playerHit` scalar;
-the app applies the resulting player damage.
+the app applies the resulting player damage. `love/game/player_status.lua` owns the bounded
+persistent status field, successful-hit second-roll mask, five status lifetimes, and periodic
+Poison/Fuji deltas. `love/game/status_infliction.lua` owns the source-timed setup/open/scan/wait/close
+window, fresh-button dismissal, and deferred application boundary; `love/render/status.lua` presents
+the currently visible label and rows without owning that lifecycle. The app now queues a projectile's
+successful status roll and applies it only after the window closes, while periodic status ticks run
+through the same fixed-step session.
 `love/app/probe.lua` publishes the active step, latest collision result, and damage amount when the
 optional probe is enabled.
 The Lua selftest passes against synthetic discriminators, and a real-source parse loads 3,764 authored
@@ -739,7 +745,7 @@ successfully from `xvfb-run -a env LIBGL_ALWAYS_SOFTWARE=1 SDL_AUDIODRIVER=dummy
 with the validated ROM and authored data.
 
 Gap: ROM selection/private asset decoding, complete FFA-derived art coverage, organic high-action
-actor timing, projectile status effects, object-to-object and source-tile collision,
+actor timing, decoded status-window art/audio, non-projectile status sources, object-to-object and source-tile collision,
 non-sword execution, audio, saves, full UI, and true 3D presentation have not been ported. The optional
 interactive probe still requires a built `LOVE_PROBE=ON` forked engine; the installed stock binary
 cannot expose that control channel. The 2.5D renderer is an explicit migration adapter, not proof

@@ -51,8 +51,12 @@ profiles and timing families;
 owns collection/recovery scheduling and emits source `$02` projectile requests. `love/assets/projectile.lua`
 decodes the bounded projectile table, `love/game/npc_projectile.lua` owns the `$60/$62/$72` movement
 families, `love/game/projectile_runtime.lua` owns three runtime slots and player-hit events, and
-`love/render/projectile.lua` presents decoded projectile tiles. Organic high-action presentation/timing, projectile
-status/shield effects, and object collision remain explicit gaps.
+`love/render/projectile.lua` presents decoded projectile tiles. `love/game/player_status.lua` owns
+the bounded persistent status field, second-roll infliction mask, and periodic Poison/Fuji deltas;
+`love/game/status_infliction.lua` owns the source-timed deferred scan, fresh-button dismissal, and
+completion boundary, while `love/render/status.lua` only draws its visible window state. Organic
+high-action presentation/timing, decoded status-window art/audio, non-projectile status sources, and
+object collision remain explicit gaps.
 An explicit `--probe`
 option can attach `love/app/probe.lua` to the forked
 engine's optional `love.probe` module; the adapter maps bounded form commands to the normal input

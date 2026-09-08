@@ -41,6 +41,9 @@ LUA_FILES = (
     "love/game/projectile_damage.lua",
     "love/game/projectile_runtime.lua",
     "love/game/player_shield_block.lua",
+    "love/game/player_status.lua",
+    "love/game/player_status_selftest.lua",
+    "love/game/status_infliction.lua",
     "love/game/player_combat.lua",
     "love/game/random.lua",
     "love/game/collision_direction.lua",
@@ -59,6 +62,7 @@ LUA_FILES = (
     "love/render/tile_billboard.lua",
     "love/render/npc.lua",
     "love/render/projectile.lua",
+    "love/render/status.lua",
     "love/selftest.lua",
 )
 

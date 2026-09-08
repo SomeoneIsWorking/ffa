@@ -13,8 +13,11 @@ local ProjectileAssets = require("love.assets.projectile")
 local ProjectileRuntime = require("love.game.projectile_runtime")
 local PlayerCombat = require("love.game.player_combat")
 local Random = require("love.game.random")
+local PlayerStatus = require("love.game.player_status")
+local StatusInfliction = require("love.game.status_infliction")
 local NpcRoster = require("love.assets.npc_roster")
 local Diorama = require("love.render.diorama")
+local StatusRender = require("love.render.status")
 
 local App = {}
 App.__index = App
@@ -68,6 +71,9 @@ function App.new(filesystem, arguments)
         npc_runtime = NpcRuntime.new(),
         projectile_runtime = ProjectileRuntime.new(),
         player_combat = nil,
+        player_status = PlayerStatus.new(0),
+        status_infliction = StatusInfliction.new(),
+        last_status_tick = nil,
         random_state = nil,
         behavior_table = nil,
         projectile_definitions = nil,
@@ -83,6 +89,41 @@ function App.new(filesystem, arguments)
         control = nil,
         error_message = nil,
     }, App)
+end
+
+function App:advance_status_window(held_buttons)
+    local was_active = self.status_infliction:is_active()
+    local result = self.status_infliction:tick(held_buttons)
+    assert(result.ok, result.error)
+    if result.completed then
+        local applied = self.player_status:inflict(result.status_mask)
+        assert(applied.ok, applied.error)
+    end
+    return was_active or result.blocks_gameplay
+end
+
+function App:tick_player_status()
+    local result = self.player_status:tick(19, self.player_hp, 0)
+    assert(result.ok, result.error)
+    self.player_hp = math.max(self.player_hp - result.damage + result.healing, 0)
+    self.last_status_tick = result
+end
+
+function App:queue_status_after_hit(hit)
+    if self.status_infliction:is_active() or not self.random_state
+        or hit.damage == nil or hit.damage <= 0 then
+        return false
+    end
+    local roll = PlayerStatus.resolve_infliction(hit.status_effect or 0, self.random_state:next_byte())
+    assert(roll.ok, roll.error)
+    hit.status_inflicted = roll.inflicted
+    hit.status_random_byte = roll.random_byte
+    if roll.inflicted ~= 0 then
+        local queued = self.status_infliction:begin(roll.inflicted, self.input.held_buttons)
+        assert(queued.ok, queued.error)
+        return queued.started
+    end
+    return false
 end
 
 function App:load()
@@ -190,29 +231,34 @@ function App:update(delta_seconds)
     local ticks = 0
     while self.accumulator >= App.FIXED_STEP_SECONDS and ticks < tick_limit do
         local frame = self.input:consume_frame()
-        local started = self.attack:route_input(frame.newly_pressed_buttons, false, 0)
-        if started then
-            self:start_attack(frame)
-        elseif self.attack_runtime:is_active() then
-            if self.attack_runtime:tick(self.targets) and not self.attack_runtime:is_active() then
-                self.attack:finish_dispatch(false)
+        local status_active = self:advance_status_window(self.input.held_buttons)
+        if not status_active then
+            self:tick_player_status()
+            local started = self.attack:route_input(frame.newly_pressed_buttons, false, 0)
+            if started then
+                self:start_attack(frame)
+            elseif self.attack_runtime:is_active() then
+                if self.attack_runtime:tick(self.targets) and not self.attack_runtime:is_active() then
+                    self.attack:finish_dispatch(false)
+                end
             end
+            local movement = self.attack_runtime:is_active() and {} or frame.actions
+            local npc_update = self.npc_runtime:tick(self.simulation.position, self.player_hp)
+            assert(npc_update.ok, "NPC runtime failed")
+            for _, request in ipairs(npc_update.spawn_requests) do
+                local spawned = self.projectile_runtime:spawn(request, self.simulation.position)
+                assert(spawned.ok, spawned.error)
+            end
+            local player_facing = FACING_INDEX[self.simulation.facing]
+            local projectile_update = self.projectile_runtime:tick(self.simulation.position, player_facing,
+                self.targets)
+            assert(projectile_update.ok, projectile_update.error)
+            for _, hit in ipairs(projectile_update.hits) do
+                self.player_hp = math.max(self.player_hp - hit.damage, 0)
+                self:queue_status_after_hit(hit)
+            end
+            self.simulation:tick(movement)
         end
-        local movement = self.attack_runtime:is_active() and {} or frame.actions
-        local npc_update = self.npc_runtime:tick(self.simulation.position, self.player_hp)
-        assert(npc_update.ok, "NPC runtime failed")
-        for _, request in ipairs(npc_update.spawn_requests) do
-            local spawned = self.projectile_runtime:spawn(request, self.simulation.position)
-            assert(spawned.ok, spawned.error)
-        end
-        local player_facing = FACING_INDEX[self.simulation.facing]
-        local projectile_update = self.projectile_runtime:tick(self.simulation.position, player_facing,
-            self.targets)
-        assert(projectile_update.ok, projectile_update.error)
-        for _, hit in ipairs(projectile_update.hits) do
-            self.player_hp = math.max(self.player_hp - hit.damage, 0)
-        end
-        self.simulation:tick(movement)
         self.accumulator = self.accumulator - App.FIXED_STEP_SECONDS
         ticks = ticks + 1
     end
@@ -235,6 +281,7 @@ function App:draw()
     end
     Diorama.draw(self.world, self.simulation, width, height, self.props, self.actors,
         self.projectile_runtime.projectiles)
+    StatusRender.draw(self.status_infliction:view(), width, height)
     love.graphics.setColor(0.93, 0.95, 0.90, 1)
     love.graphics.print("FFA — LÖVE2D migration slice", 24, 20)
     love.graphics.print("Arrow keys move  |  authored 1/16 step  |  fixed tick " .. self.simulation.tick_count,
