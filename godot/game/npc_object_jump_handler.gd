@@ -39,7 +39,8 @@ static func dispatch(action_code: Variant, action_phase: Variant, direction: Var
 	var step: Array = base_profile[phase]
 	if step.size() == 1:
 		return {"ok": true, "action": action, "action_result": 0, "complete": true,
-			"direction": int(direction), "position": position, "movement": "profile_complete"}
+			"direction": int(direction), "position": position, "movement": "profile_complete",
+			"restore_collision_flags": true}
 	var delta := ObjectJump.oriented_delta(int(step[0]), int(step[1]), int(direction))
 	delta.y -= int(secondary_profile[phase])
 	var destination: Vector3 = position + Vector3(delta.x, 0.0, delta.y) * VoxelScale.VOXEL_SIZE

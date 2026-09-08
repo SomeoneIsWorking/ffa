@@ -330,13 +330,13 @@ func _fixed_tick(injected_held_buttons: int = -1) -> void:
 	if (_player.last_input.newly_pressed_buttons & InputFrame.ITEM) != 0:
 		_last_item_use = SpellAttackDispatch.dispatch_item(_player_effects, _attack_runtime,
 			_attack_animation_types, _attack_frames, _player, _player_stats,
-			[] if _npc_roster == null else _npc_roster.target_states(), Callable(self, "_refresh_player_combat_totals"))
+			[] if _npc_roster == null else _npc_roster.target_states(), Callable(self, "_resolve_active_attack_hit"), Callable(self, "_refresh_player_combat_totals"))
 		if not _refresh_cleared_status(_last_item_use, "item"):
 			return
 	if (_player.last_input.newly_pressed_buttons & InputFrame.SPELL) != 0:
 		_last_spell_cast = SpellAttackDispatch.dispatch_spell(_player_effects, _attack_runtime,
 			_attack_animation_types, _attack_frames, _player, _player_stats,
-			[] if _npc_roster == null else _npc_roster.target_states())
+			[] if _npc_roster == null else _npc_roster.target_states(), Callable(self, "_resolve_active_attack_hit"))
 		if not _refresh_cleared_status(_last_spell_cast, "spell"):
 			return
 	_tick_npc_actor()
@@ -574,8 +574,8 @@ func _has_active_player_attack() -> bool:
 func _resolve_active_attack_hit(attack_probe: Dictionary = {}) -> void:
 	if _attack_runtime == null or _npc_roster == null:
 		return
-	var resolved: Dictionary = _attack_runtime.resolve_hit(attack_probe, _targets, _npc_roster,
-		_weapon_inputs, _random_state)
+	var resolved := AttackStep.resolve_hit(_attack_runtime, attack_probe, _targets, _npc_roster,
+		_weapon_inputs, _random_state, native_audio)
 	if not resolved.ok:
 		_fail_session(String(resolved.error))
 

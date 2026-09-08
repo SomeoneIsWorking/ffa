@@ -25,6 +25,7 @@ struct NpcActionCase {
     std::uint8_t npc_type               = 0;
     std::uint8_t collision_flags        = 0;
     std::uint8_t movement_speed         = 0;
+    std::uint8_t object_speed           = 0;
     std::uint8_t default_movement_speed = 0;
     std::uint16_t stats_pointer         = 0;
     std::uint16_t npc_data_pointer      = 0;
@@ -40,6 +41,7 @@ struct NpcActionState {
     std::uint8_t runtime_06                      = 0;
     std::uint8_t action_counter                  = 0;
     std::uint8_t direction                       = 0;
+    std::uint8_t object_direction                = 0;
     std::uint8_t collision_flags                 = 0;
     std::uint8_t source_x                        = 0;
     std::uint8_t source_y                        = 0;
@@ -62,6 +64,7 @@ class NpcActionFixture {
   public:
     bool bind(const gb::SymbolTable& symbols, std::span<const std::uint8_t> rom, std::string& error);
     void install(gb::Machine& machine);
+    bool measure_spawn_object_speed(gb::Machine& machine, std::string& error);
 
     bool make_case(std::uint8_t action, NpcCollisionOutcome collision, std::uint8_t direction, std::uint8_t source_x,
                    std::uint8_t source_y, NpcActionCase& test_case, std::string& error) const;
@@ -83,6 +86,10 @@ class NpcActionFixture {
     std::uint16_t bank_stack_           = 0;
     std::uint16_t bank_stack_pointer_   = 0;
     std::uint16_t move_gridless_object_ = 0;
+    std::uint16_t main_game_flags_      = 0;
+    std::uint16_t spawn_npc_            = 0;
+    std::uint16_t create_object_        = 0;
+    std::uint8_t spawn_object_speed_    = 0;
     bool collision_allowed_             = true;
     bool coordinate_high_bits_toggled_  = false;
     int collision_calls_                = 0;

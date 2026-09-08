@@ -21,7 +21,12 @@ std::string_view direction_name(std::uint8_t direction) {
     case 1: return "east";
     case 2: return "west";
     case 4: return "north";
-    default: return "south";
+    case 8: return "south";
+    case 5: return "northeast";
+    case 6: return "northwest";
+    case 9: return "southeast";
+    case 10: return "southwest";
+    default: return "invalid";
     }
 }
 
@@ -57,6 +62,9 @@ bool NpcActionFixture::bind(const gb::SymbolTable& symbols, std::span<const std:
         !require_symbol(symbols, "checkObjectTileCollisions", 0x00, collision_routine_, error) ||
         !require_symbol(symbols, "wBankStack", 0x00, bank_stack_, error) ||
         !require_symbol(symbols, "hBankStackPointer", 0x00, bank_stack_pointer_, error) ||
+        !require_symbol(symbols, "wMainGameStateFlags", 0x00, main_game_flags_, error) ||
+        !require_symbol(symbols, "spawnNPC", 0x03, spawn_npc_, error) ||
+        !require_symbol(symbols, "createObject", 0x00, create_object_, error) ||
         !require_symbol(symbols, "moveGridlessObject", 0x00, move_gridless_object_, error))
         return false;
     std::uint8_t entry_opcode = 0;
@@ -84,21 +92,60 @@ void NpcActionFixture::install(gb::Machine& machine) {
     });
 }
 
+bool NpcActionFixture::measure_spawn_object_speed(gb::Machine& machine, std::string& error) {
+    gb::Machine::GuestCheckpoint checkpoint;
+    if (!machine.capture_checkpoint(checkpoint, error)) return false;
+    int calls = 0;
+    const std::array<std::uint16_t, 1> stubs{create_object_};
+    machine.set_ret_stubs(stubs);
+    machine.on_execute([this, &machine, &calls](std::uint16_t pc, std::uint8_t) {
+        if (pc != create_object_) return false;
+        ++calls;
+        auto registers      = machine.registers();
+        spawn_object_speed_ = registers.a();
+        // Observe the real spawn argument, then refuse allocation. No spawn result is manufactured.
+        registers.af = 0xFF00;
+        registers.bc = static_cast<std::uint16_t>((registers.bc & 0xFF00) | 0xFF);
+        machine.set_registers(registers);
+        return true;
+    });
+    machine.poke(0xFFFF, 0);
+    machine.poke(0xFF0F, 0);
+    machine.poke(kMbc2RomBankRegister, 3);
+    auto in = machine.registers();
+    in.bc   = npc_type_for(0x04);
+    in.de   = 0x4050;
+    in.sp   = 0xDFF0;
+    gb::Machine::Registers out;
+    const bool invoked = machine.invoke_guest(spawn_npc_, in, kCpuStepBudget, out, error);
+    install(machine);
+    if (!invoked || !machine.restore_checkpoint(checkpoint, error)) return false;
+    if (calls != 1 || spawn_object_speed_ == 0 || out.c() != 0xFF) {
+        error = std::format("spawn stride probe observed {} createObject calls, stride {}, result ${:02x}", calls,
+                            spawn_object_speed_, out.c());
+        return false;
+    }
+    return true;
+}
+
 bool NpcActionFixture::make_case(std::uint8_t action, NpcCollisionOutcome collision, std::uint8_t direction,
                                  std::uint8_t source_x, std::uint8_t source_y, NpcActionCase& test_case,
                                  std::string& error) const {
-    if (!bound_) {
-        error = "NPC action fixture is not bound";
+    if (!bound_ || spawn_object_speed_ == 0) {
+        error = "NPC action fixture requires binding and a measured spawn object speed";
         return false;
     }
-    const bool supported = action == 0x0E || action == 0x0F || (action >= 0x90 && action <= 0x9F) ||
-                           (action >= 0xB0 && action <= 0xBF) || (action >= 0xC4 && action <= 0xDF);
+    const bool supported = action == 0x04 || action == 0x05 || action == 0x0E || action == 0x0F ||
+                           (action >= 0x90 && action <= 0x9F) || (action >= 0xB0 && action <= 0xBF) ||
+                           (action >= 0xC4 && action <= 0xDF);
     if (!supported) {
         error = std::format("${:02x} is not a supported NPC oracle action", action);
         return false;
     }
-    if (direction != 1 && direction != 2 && direction != 4 && direction != 8) {
-        error = "NPC action fixture direction must be one FFA direction bit";
+    const bool diagonal = direction == 5 || direction == 6 || direction == 9 || direction == 10;
+    if (direction != 1 && direction != 2 && direction != 4 && direction != 8 &&
+        !((action == 0x04 || action == 0x05) && diagonal)) {
+        error = "NPC action fixture direction must be cardinal, or diagonal for step actions04/05";
         return false;
     }
     if (source_x >= 160 || source_y >= 128) {
@@ -133,6 +180,7 @@ bool NpcActionFixture::make_case(std::uint8_t action, NpcCollisionOutcome collis
     test_case.collision_flags = collision_flags;
     // Poison the mutable speed so a no-op restore cannot agree with the guest by coincidence.
     test_case.movement_speed         = action == 0x0F ? static_cast<std::uint8_t>(speed ^ 0xFF) : speed;
+    test_case.object_speed           = spawn_object_speed_;
     test_case.default_movement_speed = speed;
     test_case.stats_pointer          = stats;
     test_case.npc_data_pointer       = data;
@@ -164,7 +212,7 @@ bool NpcActionFixture::prepare(gb::Machine& machine, const NpcActionCase& test_c
     for (std::uint16_t offset = 0; offset < kObjectStride; ++offset)
         machine.poke(static_cast<std::uint16_t>(object + offset), 0);
     machine.poke(object, test_case.direction);
-    machine.poke(static_cast<std::uint16_t>(object + 1), test_case.movement_speed);
+    machine.poke(static_cast<std::uint16_t>(object + 1), test_case.object_speed);
     machine.poke(static_cast<std::uint16_t>(object + 2), test_case.collision_flags);
     machine.poke(static_cast<std::uint16_t>(object + 4), test_case.source_y);
     machine.poke(static_cast<std::uint16_t>(object + 5), test_case.source_x);
@@ -187,8 +235,9 @@ bool NpcActionFixture::prepare(gb::Machine& machine, const NpcActionCase& test_c
     machine.poke(static_cast<std::uint16_t>(npc_runtime_ + 0x13),
                  static_cast<std::uint8_t>(test_case.npc_data_pointer >> 8));
 
-    machine.poke(0xFFFF, 0); // interrupt enable
-    machine.poke(0xFF0F, 0); // pending interrupt flags
+    machine.poke(0xFFFF, 0);           // interrupt enable
+    machine.poke(main_game_flags_, 0); // Ordinary NPC physics: no scripted collision bypass or frozen direction.
+    machine.poke(0xFF0F, 0);           // pending interrupt flags
     machine.poke(bank_stack_pointer_, static_cast<std::uint8_t>(bank_stack_ & 0xFF));
     machine.poke(bank_stack_, 3);          // current bank restored after nested bank01 calls
     machine.poke(kMbc2RomBankRegister, 3); // MBC2 requires address bit 8; bank03 owns the action code
@@ -234,6 +283,7 @@ NpcActionState NpcActionFixture::sample(const gb::Machine& machine) const {
         .runtime_06                   = machine.peek(static_cast<std::uint16_t>(npc_runtime_ + 6)),
         .action_counter               = machine.peek(static_cast<std::uint16_t>(npc_runtime_ + 7)),
         .direction                    = static_cast<std::uint8_t>(machine.peek(object) & 0x0F),
+        .object_direction             = machine.peek(object),
         .collision_flags              = machine.peek(static_cast<std::uint16_t>(object + 2)),
         .source_x                     = machine.peek(static_cast<std::uint16_t>(object + 5)),
         .source_y                     = machine.peek(static_cast<std::uint16_t>(object + 4)),

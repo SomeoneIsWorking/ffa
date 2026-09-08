@@ -138,18 +138,18 @@ func _init() -> void:
 	_check(not missing_projection.begin(1, {1: motion_frame}, 0, Vector3.ZERO, 0x01) and
 		missing_projection.last_error.contains("runtime source-position projector"),
 		"state 2 refuses to approximate raw screen bounds without the owning projection seam")
-	_fire_targets = [{"object_id": 7, "runtime_position": Vector2i(32, 0),
+	_fire_targets = [{"object_id": 7, "runtime_position": Vector2i(32, 32),
 		"collision_flags": 0x20, "direction": 0x01}]
 	var fire_frame := {"ok": true, "object_id": 5, "speed_ticks": 1, "collision_flags": 0x58,
 		"programs": [_program([{"control": 0x52, "sprite_selector": 0x11}])]}
 	var fire_objects: RefCounted = AttackObjects.new()
-	_check(fire_objects.begin(0x1c, {0x1c: fire_frame}, 0, Vector3.ZERO, 0x01,
+	_check(fire_objects.begin(0x1c, {0x1c: fire_frame}, 0, Vector3(0, 0, 2), 0x01,
 				Callable(projector, "project"), 0x80, Callable(self, "_allow_tile_collision"),
 				_fire_patterns(), Callable(self, "_query_fire_targets")) and
 		fire_objects.slots[5].function_state == 4 and
 		fire_objects.tick({0x1c: fire_frame}) and fire_objects.slots[5].function_state == 5 and
 		fire_objects.tick({0x1c: fire_frame}) and fire_objects.slots[5].function_state == 6 and
-		fire_objects.tick({0x1c: fire_frame}) and fire_objects.slots[5].runtime_position == Vector2i(2, 0) and
+		fire_objects.tick({0x1c: fire_frame}) and fire_objects.slots[5].runtime_position == Vector2i(2, 32) and
 			is_equal_approx(fire_objects.slots[5].position.x, 0.125),
 			"control $02 selects a source target, steers, and commits the first decoded state-6 pattern step")
 	_fire_targets = [{"object_id": 7, "runtime_position": Vector2i(48, 32), "position": Vector3(3.0, 0.0, 2.0),
@@ -170,7 +170,10 @@ func _init() -> void:
 			is_equal_approx(terminal_objects.attack_probes()[0].position.x, 2.875) and
 			is_equal_approx(terminal_objects.attack_probes()[0].position.z, 2.1875),
 			"Fire contact replaces the travelling slot with source state 7 and positions its first record from the target")
+	_check(terminal_objects.collision_probes().is_empty(),
+		"Fire state7 collision class $50 updates presentation without scanning NPCs")
 	_test_follow_up_placement(projector)
+	_test_collision_events(projector)
 	if _failures.is_empty():
 		print("FFA player attack object self-test: %d checks passed" % _checks)
 		quit(0)
@@ -208,6 +211,115 @@ func _test_follow_up_placement(projector: RefCounted) -> void:
 	_record_query_valid = true
 	_check(objects.tick({0x1c: child}, Vector3(5, 0, 4), 1) and objects.slots[5].step == 1,
 		"the prior configured collision boundary remains usable after a failed replacement")
+
+func _test_collision_events(projector: RefCounted) -> void:
+	var parent := {"ok": true, "object_id": 6, "speed_ticks": 2, "collision_flags": 0x58,
+		"programs": [_program([{"control": 0x58, "sprite_selector": 0x11},
+			{"control": 0x50, "sprite_selector": 0x12}])]}
+	var child := {"ok": true, "object_id": 5, "speed_ticks": 2, "collision_flags": 0x58,
+		"programs": [_program([{"control": 0x50, "sprite_selector": 0x12}])]}
+	var frames := {0x0c: parent, 0x1c: child}
+	var objects := AttackObjects.new()
+	_check(objects.begin(0x0c, frames, 0, Vector3(4, 0, 4), 1,
+		Callable(projector, "project"), 0x80, _allow_tile_collision) and
+		objects.collision_probes().map(func(probe: Dictionary): return probe.object_id) == [5, 6],
+		"NPC collision events retain source child-before-parent invocation order")
+	var before := objects.collision_probes()
+	_check(not objects.begin(0x0c, frames, 0, Vector3(4, 0, 4), 1,
+		Callable(projector, "project"), 0x80, _invalid_tile_collision) and objects.collision_probes() == before,
+		"failed begin preserves the last committed collision events")
+	_check(objects.tick(frames) and objects.collision_probes().is_empty() and objects.attack_probes().size() == 2,
+		"timer-wait dispatch publishes no collision event while retaining both render probes")
+	_check(objects.tick(frames, Vector3(4, 0, 4), 1) and objects.collision_probes().size() == 1,
+		"an equal-position later record scans again without a changed-position heuristic")
+	var ice := child.duplicate(true)
+	ice.programs = [_program([{"control": 0x53, "sprite_selector": 0x11}])]
+	objects = AttackObjects.new()
+	_check(objects.begin(0x1d, {0x1d: ice}, 0, Vector3(4, 0, 4), 1,
+		Callable(projector, "project"), 0x80, _allow_tile_collision), "Ice event fixture begins")
+	before = objects.collision_probes()
+	_check(not objects.tick({0x1d: ice}, Vector3.ZERO, 1, 16) and objects.collision_probes() == before,
+		"failed tick rolls collision events back with the attack slots")
+	_check(objects.tick({0x1d: ice}, Vector3.ZERO, 1, 3) and objects.collision_probes().is_empty() and
+		objects.tick({0x1d: ice}, Vector3.ZERO, 1, 3) and objects.collision_probes().size() == 1 and
+		objects.collision_probes()[0].position == Vector3(4, 0, 4) and objects.collision_probes()[0].direction == 0,
+		"Ice zero-displacement conflicting input scans only on expiry with its actual gridless direction")
+	objects.slots[5].speed_timer = 1
+	objects.slots[5].runtime_position = Vector2i(160, 64)
+	objects.slots[5].position = Vector3(10, 0, 4)
+	_check(objects.tick({0x1d: ice}, Vector3.ZERO, 1, 1) and not objects.slots[5].active and
+		objects.collision_probes().size() == 1 and objects.collision_probes()[0].position == Vector3(10.1875, 0, 4),
+		"Ice accepted movement scans at its candidate before offscreen retirement")
+	objects = AttackObjects.new()
+	_check(objects.begin(0x1d, {0x1d: ice}, 0, Vector3(4, 0, 4), 1,
+		Callable(projector, "project"), 0x80, _reject_tile_collision) and objects.collision_probes().is_empty(),
+		"tile-rejected entry never scans NPCs")
+	var collisionless := child.duplicate(true)
+	collisionless.collision_flags = 0x50
+	_check(objects.begin(0x1c, {0x1c: collisionless}, 0, Vector3(4, 0, 4), 1,
+		Callable(projector, "project"), 0x80, _allow_tile_collision) and
+		objects.collision_probes().is_empty() and objects.attack_probes().size() == 1,
+		"collision bit3-clear presentation moves do not enter the NPC scan")
+	var motion := child.duplicate(true)
+	motion.speed_ticks = 4
+	motion.programs = [_program([{"control": 0x54, "sprite_selector": 3}])]
+	_check(objects.begin(0x1c, {0x1c: motion}, 0, Vector3(10, 0, 4), 1,
+		Callable(projector, "project"), 0x80, _allow_tile_collision) and objects.collision_probes().is_empty(),
+		"state2 offscreen retirement occurs before its gridless move and NPC scan")
+	_check(objects.begin(0x1c, {0x1c: child}, 0, Vector3(4, 0, 4), 1,
+		Callable(projector, "project"), 0x80, _allow_tile_collision), "unsupported Fire terminal fixture begins")
+	before = objects.collision_probes()
+	var previous_slots := objects.slots.duplicate(true)
+	_check(not objects.begin_fire_hit(5, {"object_id": 7, "position": Vector3(4, 0, 4)},
+		{0x1c: child, 0x2c: child}, Vector3(4, 0, 4)) and
+		objects.last_error.contains("unported tile-collision path") and objects.slots == previous_slots and
+		objects.collision_probes() == before,
+		"NPC-enabled unsupported state7 refuses without discarding the prior slots or collision events")
+	_test_fire_collision_events(projector, child)
+
+func _test_fire_collision_events(projector: RefCounted, frame: Dictionary) -> void:
+	var objects := AttackObjects.new()
+	_check(objects.begin(0x1c, {0x1c: frame}, 0, Vector3(4, 0, 4), 1,
+		Callable(projector, "project"), 0x80, _switchable_collision, _fire_patterns()),
+		"Fire state6 event fixture begins")
+	var slot: Dictionary = objects.slots[5]
+	slot.function_state = 6
+	slot.fire_pattern_index = 0
+	slot.fire_pattern_step = 0
+	slot.fire_control = 0x11
+	slot.speed_timer = 1
+	_check(objects.tick({0x1c: frame}) and objects.collision_probes().size() == 1 and
+		objects.collision_probes()[0].direction == 0x11,
+		"Fire state6 accepted gridless move scans with source movement-direction bit4")
+	_check(objects.tick({0x1c: frame}) and objects.collision_probes().is_empty(),
+		"Fire pattern timer wait does not rescan retained geometry")
+	slot.fire_pattern_step = 0
+	slot.speed_timer = 1
+	_record_query_valid = false
+	var before: Vector3 = slot.position
+	_check(objects.tick({0x1c: frame}) and objects.slots[5].active and slot.position == before and
+		objects.collision_probes().is_empty() and slot.fire_pattern_step == 1,
+		"blocked Fire movement keeps its previous position, consumes the pattern, and does not scan")
+	_record_query_valid = true
+	slot.fire_pattern_step = 0
+	slot.speed_timer = 1
+	slot.position = Vector3(10, 0, 4)
+	_check(objects.tick({0x1c: frame}) and not objects.slots[5].active and
+		objects.collision_probes().size() == 1,
+		"Fire scans after tile acceptance before retiring at the screen edge")
+	objects = AttackObjects.new()
+	_check(objects.begin(0x1c, {0x1c: frame}, 0, Vector3(4, 0, 0), 1,
+		Callable(projector, "project"), 0x80, _allow_tile_collision, _fire_patterns()),
+		"Fire top-edge event fixture begins")
+	slot = objects.slots[5]
+	slot.merge({"function_state": 6, "fire_pattern_index": 0, "fire_pattern_step": 0,
+		"fire_control": 0x11, "speed_timer": 1}, true)
+	_check(objects.tick({0x1c: frame}) and not objects.slots[5].active and
+		objects.collision_probes().size() == 1,
+		"Fire unsigned Y-minus-eight top-edge retirement follows the successful NPC scan")
+
+func _switchable_collision(_flags: int, _source: Vector2i, _anchor: Vector3) -> Dictionary:
+	return {"ok": true, "allowed": _record_query_valid}
 
 func _record_collision(flags: int, _source: Vector2i, _anchor: Vector3) -> Dictionary:
 	_placement_order.append(flags)

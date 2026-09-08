@@ -4,6 +4,8 @@ const AttackRuntime = preload("res://godot/game/native_player_attack_runtime.gd"
 const InputFrame = preload("res://godot/game/input_frame.gd")
 const RandomState = preload("res://godot/game/ffa_random.gd")
 const TargetState = preload("res://godot/game/target_state.gd")
+const NpcActor = preload("res://godot/game/native_npc_actor.gd")
+const SpellDispatch = preload("res://godot/game/spell_attack_dispatch.gd")
 
 class TestPlayer extends RefCounted:
 	var position := Vector3.ZERO
@@ -14,10 +16,20 @@ class TestRoster extends RefCounted:
 	var records: Array[Dictionary]
 
 	func _init(target: RefCounted) -> void:
-		records = [{"target": target}]
+		var table := PackedByteArray()
+		table.resize(RandomState.TABLE_SIZE)
+		var actor := NpcActor.create(target, Vector3.ZERO, 1,
+			func(_from: Vector3, to: Vector3): return to.y,
+			RandomState.new(table, 0, 0x80), -1, PackedByteArray(), {}, 0x20)
+		records = [{"target": target, "actor": actor.actor}]
 
 	func target_index(object_id: int) -> int:
 		return 0 if object_id == 7 else -1
+
+class PreparedSpell extends RefCounted:
+	func cast_equipped_spell(_stats: Dictionary, _targets: Array) -> Dictionary:
+		return {"ok": true, "attack_spell": true, "spell_id": 7,
+			"will_used": 0, "attack_elements": 0x20, "magic_power": 12}
 
 var _checks := 0
 var _failures := 0
@@ -27,6 +39,7 @@ func _init() -> void:
 	_test_damage_is_queued_before_terminal_animation()
 	_test_elemental_immunity_skips_random_damage_roll()
 	_test_non_fire_offensive_spell_uses_shared_magic_hit()
+	_test_spell_launch_publishes_placement()
 	print("%d check(s) run, %d failed" % [_checks, _failures])
 	quit(1 if _failures != 0 else 0)
 
@@ -95,6 +108,27 @@ func _runtime(target: RefCounted) -> RefCounted:
 	runtime.configure_attack_object_seams(Callable(self, "_project"), Callable(self, "_allow_tile_collision"),
 		{}, Callable(self, "_query_fire_targets"))
 	return runtime
+
+func _test_spell_launch_publishes_placement() -> void:
+	var target := _target(3, 0)
+	var runtime := _runtime(target)
+	var roster := TestRoster.new(target)
+	var random := _random()
+	var frames := _frames()
+	frames[0x1e].speed_ticks = 4
+	var calls: Array[Dictionary] = []
+	var resolve := func(probe: Dictionary):
+		calls.append(runtime.resolve_hit(probe, _fire_targets, roster,
+			{"weapon_bonus_elements": 0}, random))
+	var result := SpellDispatch.dispatch_spell(PreparedSpell.new(), runtime, {7: 0x1e},
+		frames, TestPlayer.new(), {}, [target], resolve)
+	_check(result.ok and result.attack_started and calls.size() == 1 and calls[0].ok and
+		target.pending_damage == 0x8009 and target.damage_timer == 60,
+		"equipped offensive launch publishes its collision before any continuation tick")
+	var waiting: Dictionary = runtime.tick(frames, TestPlayer.new(),
+		func(_from: Vector3, to: Vector3): return to.y)
+	_check(waiting.ok and waiting.collision_probes.is_empty() and waiting.probes.size() == 1,
+		"the retained spell graphic does not create another collision on its timer-wait frame")
 
 func _target(magic_defense: int, immunity_mask: int) -> RefCounted:
 	var stats := PackedByteArray()

@@ -1,7 +1,7 @@
 class_name FfaNpcActionDispatcher
 extends RefCounted
 
-const VoxelScale = preload("res://godot/game/voxel_scale.gd")
+const StepMotion = preload("res://godot/game/npc_step_motion.gd")
 
 ## Directly ported entries from npcActionJumptable at bank03:$4c55. The $44-$5f wrappers call
 ## the separately-owned call_01_7647 profile subsystem, and the $64-$7f wrappers call
@@ -46,7 +46,6 @@ const DIRECTION_EAST: int = 0x01
 const DIRECTION_WEST: int = 0x02
 const DIRECTION_NORTH: int = 0x04
 const DIRECTION_SOUTH: int = 0x08
-const ACTION_PHASE_BLOCKED: int = 0x02
 
 static func dispatch(action_code: Variant, direction: Variant, action_phase: Variant,
 		position: Variant, floor_query: Callable, context: Dictionary = {}) -> Dictionary:
@@ -65,10 +64,9 @@ static func dispatch(action_code: Variant, direction: Variant, action_phase: Var
 		return {"ok": true, "action": action, "action_result": 0, "complete": true,
 			"direction": facing, "position": position, "projectile_spawn_request": true,
 			"projectile_type": int(projectile_type)}
-	if action == ACTION_STEP_FORWARD:
-		return _step(facing, phase, position, floor_query, false)
-	if action == ACTION_STEP_BACKWARD:
-		return _step(facing, phase, position, floor_query, true)
+	if action in [ACTION_STEP_FORWARD, ACTION_STEP_BACKWARD]:
+		return StepMotion.dispatch(action == ACTION_STEP_BACKWARD, facing, phase, position,
+			context.get("actor_source"), context.get("object_speed"), context.get("collision_flags"), floor_query)
 	if action == ACTION_TURN_RIGHT:
 		return _complete(_rotate_right(facing), position)
 	if action == ACTION_TURN_LEFT:
@@ -107,22 +105,6 @@ static func dispatch(action_code: Variant, direction: Variant, action_phase: Var
 	if action == ACTION_FACE_SOUTH:
 		return _complete(DIRECTION_SOUTH, position)
 	return _failure("action $%02x requires an unported FFA action subsystem" % action)
-
-static func _step(direction: int, phase: int, position: Vector3, floor_query: Callable,
-		backward: bool) -> Dictionary:
-	if phase == ACTION_PHASE_BLOCKED:
-		return {"ok": true, "action_result": 0, "complete": true, "direction": direction,
-			"position": position, "movement": "blocked"}
-	var movement_direction := _reverse(direction) if backward and phase == 0 else direction
-	var delta := _direction_vector(movement_direction) * VoxelScale.VOXEL_SIZE
-	var destination := position + delta
-	var floor_value: Variant = floor_query.call(position, destination)
-	if floor_value == null:
-		return {"ok": true, "action_result": ACTION_PHASE_BLOCKED, "complete": false,
-			"direction": direction, "position": position, "movement": "blocked"}
-	return {"ok": true, "action_result": 1, "complete": false, "direction": direction,
-		"position": Vector3(destination.x, float(floor_value), destination.z),
-		"movement": "backward" if backward else "forward"}
 
 static func _speed(speed: int, direction: int, position: Vector3) -> Dictionary:
 	return {"ok": true, "action_result": 0, "complete": true, "direction": direction,
@@ -175,18 +157,6 @@ static func _is_noop_action(action: int) -> bool:
 		(action >= ACTION_NOOP_TAIL_MIDDLE_FIRST and action <= ACTION_NOOP_TAIL_MIDDLE_LAST) or \
 		(action >= ACTION_NOOP_TAIL_FINAL_FIRST and action <= ACTION_NOOP_TAIL_FINAL_LAST)
 
-static func _direction_vector(direction: int) -> Vector3:
-	match direction:
-		DIRECTION_EAST:
-			return Vector3.RIGHT
-		DIRECTION_WEST:
-			return Vector3.LEFT
-		DIRECTION_NORTH:
-			return Vector3.FORWARD
-		DIRECTION_SOUTH:
-			return Vector3.BACK
-	return Vector3.ZERO
-
 static func _rotate_right(direction: int) -> int:
 	match direction:
 		DIRECTION_EAST:
@@ -224,7 +194,9 @@ static func _validate_inputs(action_code: Variant, direction: Variant, action_ph
 			return "NPC action code, direction, and phase must be integers"
 	if int(action_code) < 0 or int(action_code) > 0xFF:
 		return "NPC action code must be an unsigned byte"
-	if int(direction) not in [DIRECTION_EAST, DIRECTION_WEST, DIRECTION_NORTH, DIRECTION_SOUTH]:
+	var step_action := int(action_code) in [ACTION_STEP_FORWARD, ACTION_STEP_BACKWARD]
+	if (step_action and (int(direction) < 1 or int(direction) > 0x0F)) or \
+			(not step_action and int(direction) not in [DIRECTION_EAST, DIRECTION_WEST, DIRECTION_NORTH, DIRECTION_SOUTH]):
 		return "NPC direction must be one of the FFA direction masks"
 	if int(action_phase) < 0 or int(action_phase) > 0xFF:
 		return "NPC action phase must be an unsigned byte"

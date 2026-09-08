@@ -78,6 +78,19 @@ static func preflight(action_code: Variant, collision_flags: Variant, source_pix
 	if probe.y < 0 or probe.y >= COLLISION_FIELD_HEIGHT or probe.x < 0 or probe.x >= COLLISION_FIELD_WIDTH:
 		result["reason"] = "playfield_boundary"
 		return result
+	result.merge(query_tiles(probe, int(collision_flags), position, floor_query), true)
+	return result
+
+## Shared checkObjectTileCollisions ($18c0) occupancy seam. Callers own their distinct probe
+## construction and bounds/cadence; this owner maps the two source feet tiles to authored floors.
+static func query_tiles(probe: Vector2i, collision_flags: int, position: Vector3,
+		floor_query: Callable) -> Dictionary:
+	if collision_flags < 0 or collision_flags > 0xFF or not position.is_finite() or not floor_query.is_valid():
+		return {"ok": false, "error": "NPC tile query requires valid flags, position and floor query"}
+	var room_origin := Vector2i(
+		floori(position.x / float(ROOM_METATILE_WIDTH)) * ROOM_METATILE_WIDTH,
+		floori(position.z / float(ROOM_METATILE_HEIGHT)) * ROOM_METATILE_HEIGHT)
+	var result := {"ok": true, "allowed": false, "probe_8px": probe, "room_origin": room_origin}
 	var mode := int(collision_flags) & 0x07
 	if mode == 0:
 		result["allowed"] = true
@@ -126,6 +139,7 @@ static func dispatch_alternate(action_code: Variant, action_phase: Variant, coll
 	if phase == 1:
 		result["action_result"] = 0
 		result["complete"] = true
+		result["restore_collision_flags"] = true
 		result["movement"] = "profile_complete"
 		return result
 	var collision := preflight(action, collision_flags, source_pixels, position, direction, floor_query)
@@ -175,11 +189,18 @@ static func _profile_address(action_code: int) -> int:
 		(action_code - ALTERNATE_ACTION_FIRST) * ALTERNATE_PROFILE_STRIDE
 
 static func _metatile_positions(probe_8px: Vector2i) -> Array[Vector2i]:
-	var collision_d := probe_8px.y + 1
+	# $18c0 increments D, then $16af independently clamps each byte-sized feet sample.
+	var collision_d := _clamped_tile_byte(probe_8px.y + 1, 16)
 	return [
-		Vector2i(floori(float(probe_8px.x) / 2.0), floori(float(collision_d) / 2.0)),
-		Vector2i(floori(float(probe_8px.x + 1) / 2.0), floori(float(collision_d) / 2.0)),
+		Vector2i(_clamped_tile_byte(probe_8px.x, 20) >> 1, collision_d >> 1),
+		Vector2i(_clamped_tile_byte(probe_8px.x + 1, 20) >> 1, collision_d >> 1),
 	]
+
+static func _clamped_tile_byte(value: int, extent: int) -> int:
+	var byte := value & 0xFF
+	if byte < extent:
+		return byte
+	return 0 if (byte & 0x80) != 0 else extent - 1
 
 static func _validate_inputs(action_code: Variant, collision_flags: Variant, source_pixels: Variant,
 		authored_position: Variant, direction: Variant, floor_query: Callable) -> String:

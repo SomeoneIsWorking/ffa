@@ -1,7 +1,7 @@
 ---
 id: 143
 title: Attack-wide hit latch substitutes for NPC damage recovery
-status: open
+status: investigating
 symptom: The native runtime permits only one target hit per attack; it lacks source NPC recovering collision class and knockback/damage timing, so removing the latch alone would cause repeated per-tick hits.
 tags: godot,combat,npc,damage,S016
 created: 2026-09-05
@@ -18,8 +18,8 @@ The scan stops at the first nonzero response, not the first hit across an entire
 `processHitNpc $4a26-$4a38` changes a hit enemy's collision high nibble to `$10` (exact `$a9` is
 exempt). Main collision dispatch rejects class `$10`, allowing later scans to reach another enemy.
 Shield/element immunity instead clears pending damage and returns `$40` at `$47eb-$47fc`, ending
-that scan without normal recovery. Native `last_hit_target >= 0` prevents every later scan, and
-`CombatResolver.ATTACKABLE_TARGET_CLASSES` incorrectly accepts `$10` for this source dispatch.
+that scan without normal recovery. The former native `last_hit_target >= 0` prevented every later
+scan, and `CombatResolver.ATTACKABLE_TARGET_CLASSES` incorrectly accepted `$10` for this dispatch.
 
 The missing reaction spans existing actor and target owners:
 
@@ -36,10 +36,23 @@ The missing reaction spans existing actor and target owners:
 - `damageNpc $48d7-$4905` clears pending damage before HP subtraction and clears behavior/action
   on death.
 
-`native_npc_actor.gd` already owns live collision flags, direction, position, and behavior/action;
-`target_state.gd` owns timer/delay/current speed/HP/pending damage, but lacks saved speed `+$09`.
-Its `tick_behavior_timer` currently applies pending damage on the next due update, not this source
-threshold/expiry lifecycle. Roster snapshots already propagate actor runtime collision flags.
+The former `target_state.gd` timer applied pending damage at the next due update and lacked saved
+speed `+$09`; the former roster did not refresh collision flags during ordinary snapshot sync.
+
+## Implemented boundary
+
+`npc_damage_reaction.gd` now owns source hit/recovery transitions; the actor applies snapping before
+collision-direction selection and publishes HP/class/direction changes through the live roster.
+`target_state.gd` stores saved speed and only advances cadence, without applying damage implicitly.
+Instrument I046 compares 1,241 isolated guest/native cases. The attack-wide latch is removed;
+source placement events are separate from retained graphics. Shield, elemental immunity, and AP<=DP
+consume a scan without starting recovery or advancing damage RNG. Hit SFX reach the audio owner.
+
+The production standing-sword test exercises launch hit7, placement hit8 on frame4, waiting without
+extra hit events, delayed HP, and re-hit after restoration. The source action differential also
+compares 528 cases / 37,760 ticks: step stride comes from the real spawn argument independently of
+behavior cadence, and profile terminals retain their explicit collision-restoration call. Ordinary
+completion must not restore flags. Authored floor continuity remains a separate physical invariant.
 
 ## Required discriminator
 
@@ -47,8 +60,10 @@ Use two ordinary `$90` enemies and one retained stationary sword. Compare succes
 placement collisions: first enemy enters `$10`, second becomes hittable without restarting the
 attack, first rejects hits during recovery, then becomes hittable after restoration. Include
 `$2d/$2c`, decrement crossing, zero/underflow, shielded first candidate, and delayed HP application.
-Keep collision scans at source placement updates: native retained probes currently run even between
+Keep collision scans at source placement updates: the former native retained probes ran even between
 those updates. Deleting only the attack-wide latch would therefore create per-tick repeated damage.
 
-Related but insufficient evidence: issue #121 and claim C125 cover directional shields; the
-`native-attack-collision` frontier and S016 remain partial. No live discriminator has run yet.
+Remaining: run the complete guest attack-placement/multi-NPC collision sequence against that native
+standing-sword discriminator. Current live recovery samples stop before action dispatch; the
+separate action differential supplies movement evidence, not that complete chain. Issue #121 and
+claim C125 cover directional shields; `native-attack-collision` and S016 remain partial.

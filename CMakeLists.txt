@@ -299,6 +299,9 @@ target_link_libraries(ffa-music-register-oracle PRIVATE ffa_gb ffa_core)
 add_executable(ffa-player-attack-oracle src/app/player_attack_oracle_main.cpp)
 target_link_libraries(ffa-player-attack-oracle PRIVATE ffa_gb ffa_core)
 
+add_executable(ffa-npc-damage-recovery-oracle src/app/npc_damage_recovery_oracle_main.cpp)
+target_link_libraries(ffa-npc-damage-recovery-oracle PRIVATE ffa_gb ffa_core)
+
 # ── tests ───────────────────────────────────────────────────────────────────────────────────────
 enable_testing()
 add_executable(ffa_core_tests tests/core_tests.cpp)
@@ -377,6 +380,7 @@ add_test(NAME hooks COMMAND ffa_hooks_tests)
 
 add_test(NAME npc_action_oracle_selftest COMMAND ffa-npc-action-oracle --selftest)
 add_test(NAME player_attack_oracle_selftest COMMAND ffa-player-attack-oracle --selftest)
+add_test(NAME npc_damage_recovery_oracle_selftest COMMAND ffa-npc-damage-recovery-oracle --selftest)
 add_test(NAME npc_action_oracle_comparator_selftest
          COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tools/check_npc_action_oracle.py --selftest)
 add_test(NAME new_game_state_oracle_comparator_selftest
@@ -506,6 +510,9 @@ add_test(NAME tidy_new_game_state_oracle
 add_test(NAME tidy_player_attack_oracle
          COMMAND ${CLANG_TIDY_EXE} -p ${CMAKE_BINARY_DIR}
                  ${CMAKE_CURRENT_SOURCE_DIR}/src/app/player_attack_oracle_main.cpp)
+add_test(NAME tidy_npc_damage_recovery_oracle
+         COMMAND ${CLANG_TIDY_EXE} -p ${CMAKE_BINARY_DIR}
+                 ${CMAKE_CURRENT_SOURCE_DIR}/src/app/npc_damage_recovery_oracle_main.cpp)
 add_test(NAME tidy_player_shield_contact_oracle
          COMMAND ${CLANG_TIDY_EXE} -p ${CMAKE_BINARY_DIR}
                  ${CMAKE_CURRENT_SOURCE_DIR}/src/app/player_shield_contact_oracle_main.cpp)
@@ -577,6 +584,7 @@ set(FORMATTED_SOURCES
     src/app/native_world_probe_main.cpp
     src/app/new_game_state_oracle_main.cpp
     src/app/player_attack_oracle_main.cpp
+    src/app/npc_damage_recovery_oracle_main.cpp
     src/app/npc_action_oracle_main.cpp
     src/app/consumable_item_oracle_main.cpp
     src/app/npc_death_reward_oracle_main.cpp

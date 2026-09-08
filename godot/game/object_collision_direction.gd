@@ -16,12 +16,12 @@ static func between(source_position: Variant, target_position: Variant,
 		same_position_direction: int) -> int:
 	if not source_position is Vector3 or not target_position is Vector3:
 		return 0
-	if same_position_direction not in CARDINAL_DIRECTIONS:
+	if same_position_direction < 0 or same_position_direction > 0xFF:
 		return 0
 	var delta_x: float = target_position.x - source_position.x
 	var delta_z: float = target_position.z - source_position.z
 	if delta_x == 0.0 and delta_z == 0.0:
-		return same_position_direction
+		return same_position_direction & 0x0F
 	var horizontal := EAST if delta_x >= 0.0 else WEST
 	var vertical := SOUTH if delta_z >= 0.0 else NORTH
 	var x_distance := absf(delta_x)

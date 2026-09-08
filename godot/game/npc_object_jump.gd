@@ -117,7 +117,10 @@ static func dispatch(action_code: Variant, action_phase: Variant, direction: Var
 	if not invalid.is_empty():
 		return {"ok": false, "error": invalid}
 	var action := int(action_code)
-	return dispatch_profile(action - 0x20, action, action_phase, direction, position, floor_query)
+	var result := dispatch_profile(action - 0x20, action, action_phase, direction, position, floor_query)
+	if result.ok and result.complete:
+		result["restore_collision_flags"] = true
+	return result
 
 ## Advance the shared call_01_7647 implementation by its actual profile argument. High action
 ## families call the same routine with arguments outside the direct wrapper ranges, so their

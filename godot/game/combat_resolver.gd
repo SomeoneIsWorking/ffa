@@ -9,7 +9,7 @@ const FIRST_NPC_OBJECT: int = 7
 const OBJECT_LIMIT: int = 20
 const NPC_OVERLAP_PIXELS: int = 16
 const PLAYER_ATTACK_CLASSES: Array[int] = [0x30, 0x40, 0x50]
-const ATTACKABLE_TARGET_CLASSES: Array[int] = [0x10, 0x20, 0x80, 0x90, 0xA0, 0xB0]
+const ATTACKABLE_TARGET_CLASSES: Array[int] = [0x20, 0x80, 0x90, 0xA0, 0xB0]
 
 ## Mirrors bank02:$4244 and bank01:$5cc6. The target dictionaries are semantic snapshots supplied
 ## by the caller; this resolver only identifies the first eligible object and never applies damage.
@@ -55,8 +55,6 @@ static func _shield_blocks(target: Dictionary, collision_direction: int) -> bool
 	if not bool(target.get("has_shield", false)):
 		return false
 	var target_direction := int(target.get("direction", 0))
-	if target_direction not in [0x01, 0x02, 0x04, 0x08]:
-		return false
 	return (target_direction & collision_direction) != 0
 
 static func _contains_class(classes: Array[int], collision_flags: int) -> bool:

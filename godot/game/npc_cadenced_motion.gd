@@ -56,6 +56,7 @@ static func dispatch(action_code: Variant, action_phase: Variant, action_counter
 		"movement": "cadenced_gridless"}, true)
 	if cadence.has("profile_step"):
 		result["profile_step"] = cadence.profile_step
+		result["restore_collision_flags"] = bool(cadence.profile_step.complete)
 	return result
 
 static func _advance_cadence(action: int, phase: int, counter: int, movement_speed: int,

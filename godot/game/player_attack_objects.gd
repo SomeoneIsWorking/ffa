@@ -27,6 +27,7 @@ const CONTROL_SPAWNS_FOLLOW_UP_FRAME := AttackFrameDecoder.CONTROL_SPAWNS_FOLLOW
 const FOLLOW_UP_FRAME_DELTA := AttackFrameDecoder.FOLLOW_UP_FRAME_DELTA
 
 var slots: Array[Dictionary] = []
+var _collision_probes: Array[Dictionary] = []
 var last_error := ""
 var _source_position_projector: Callable
 var _tile_collision_preflight: Callable
@@ -54,9 +55,12 @@ func begin(frame_type: int, frames: Dictionary, stream_index: int, source_positi
 	_fire_homing_targets = fire_homing_targets
 	_window_y = window_y
 	var previous := _snapshot_slots()
+	var previous_probes := _collision_probes
+	_collision_probes = []
 	if _activate_frame(frame_type, frames, stream_index, source_position, player_direction):
 		return true
 	slots = previous
+	_collision_probes = previous_probes
 	_source_position_projector = previous_configuration.projector
 	_tile_collision_preflight = previous_configuration.collision
 	_fire_homing_patterns = previous_configuration.patterns
@@ -68,9 +72,12 @@ func tick(frames: Dictionary, player_source_position: Vector3 = Vector3.ZERO,
 		player_direction: int = 0, held_directions: int = 0) -> bool:
 	last_error = ""
 	var previous := _snapshot_slots()
+	var previous_probes := _collision_probes
+	_collision_probes = []
 	if _tick_slots(frames, player_source_position, player_direction, held_directions):
 		return true
 	slots = previous
+	_collision_probes = previous_probes
 	return false
 
 func active_slots() -> Array[Dictionary]:
@@ -83,15 +90,27 @@ func active_slots() -> Array[Dictionary]:
 func attack_probes() -> Array[Dictionary]:
 	var probes: Array[Dictionary] = []
 	for slot in active_slots():
-		var frame: Dictionary = slot.frame
-		probes.append({"object_id": int(slot.slot_id), "collision_flags": int(slot.collision_flags),
-			"range_pixels": int(frame.get("range_pixels", 0)), "direction": int(slot.direction),
-				"position": slot.position})
+		probes.append(_probe(slot))
 	return probes
+
+## Latest successful dispatch's moveObject/checkNpcs events, not retained render geometry.
+## bank00:$041c skips the actual NPC scan unless the moving object's collision bit 3 is set.
+func collision_probes() -> Array[Dictionary]:
+	return _collision_probes.duplicate(true)
 
 ## `playerOrFriendlyAttackCollisionHandling` destroys the travelling Fire object and starts
 ## `call_01_5c9f`: its current animation frame plus `$10` runs as state 7 around the selected NPC.
 func begin_fire_hit(slot_id: int, target: Dictionary, frames: Dictionary, player_source_position: Vector3) -> bool:
+	var previous := _snapshot_slots()
+	var previous_probes := _collision_probes
+	_collision_probes = []
+	if _begin_fire_hit(slot_id, target, frames, player_source_position):
+		return true
+	slots = previous
+	_collision_probes = previous_probes
+	return false
+
+func _begin_fire_hit(slot_id: int, target: Dictionary, frames: Dictionary, player_source_position: Vector3) -> bool:
 	if slot_id < 0 or slot_id >= SLOT_COUNT or not bool(slots[slot_id].active):
 		return _fail("Fire hit names an inactive attack slot %d" % slot_id)
 	if not target.has("object_id") or typeof(target.object_id) != TYPE_INT or \
@@ -123,6 +142,8 @@ func _tick_slots(frames: Dictionary, player_source_position: Vector3, player_dir
 			var steered := SteerableMotion.tick(slot, held_directions, _tile_collision_preflight, _window_y)
 			if not steered.ok:
 				return _fail(String(steered.error))
+			if steered.has("collision_placement"):
+				_record_collision_probe(steered.collision_placement)
 			slots[slot_id] = _inactive_slot(slot_id) if steered.get("remove", false) else steered.slot
 			continue
 		if int(slot.function_state) == 2:
@@ -160,6 +181,8 @@ func _activate_frame(frame_type: int, frames: Dictionary, stream_index: int, sou
 	var frame: Variant = frames[frame_type]
 	if not frame is Dictionary or not frame.get("ok", false):
 		return _fail("attack frame type $%02x is invalid" % frame_type)
+	if function_state == 7 and (int(frame.get("collision_flags", 0)) & 0x08) != 0:
+		return _fail("Fire state 7 NPC-enabled placement requires its unported tile-collision path")
 	var object_id := int(frame.get("object_id", -1))
 	if object_id < 0 or object_id >= SLOT_COUNT:
 		return _fail("attack frame type $%02x selects invalid object slot $%02x" % [frame_type, object_id])
@@ -255,6 +278,8 @@ func _place_record(slot_id: int, player_source_position: Vector3) -> bool:
 	if not placement.ok:
 		return _fail(String(placement.error))
 	slots[slot_id] = _inactive_slot(slot_id) if placement.get("remove", false) else placement.slot
+	if not placement.get("remove", false):
+		_record_collision_probe(placement.slot)
 	return true
 
 func _tick_fire_target_selection(slot_id: int) -> bool:
@@ -330,25 +355,28 @@ func _tick_fire_pattern_motion(slot_id: int) -> bool:
 		return _fail("Fire attack slot %d has no source position" % slot_id)
 	var next_runtime := Vector2i((runtime_position.x + displacement.x) & 0xff,
 		(runtime_position.y + displacement.y) & 0xff)
-	var bounds := ScreenBounds.evaluate(next_runtime, _window_y)
-	if not bounds.ok:
-		return _fail("Fire attack slot %d screen bounds failed: %s" % [slot_id, String(bounds.error)])
-	if bounds.remove:
-		slots[slot_id] = _inactive_slot(slot_id)
-		return true
 	var next_position: Vector3 = slot.position + Vector3(float(displacement.x) * VoxelScale.VOXEL_SIZE,
 		0.0, float(displacement.y) * VoxelScale.VOXEL_SIZE)
 	if not _tile_collision_preflight.is_valid():
 		return _fail("Fire attack slot %d needs a projectile tile-collision preflight" % slot_id)
 	var collision: Variant = _tile_collision_preflight.call(int(slot.collision_flags), next_runtime, next_position)
-	if not collision is Dictionary or not collision.get("ok", false):
+	if not collision is Dictionary or not collision.get("ok", false) or \
+			typeof(collision.get("allowed")) != TYPE_BOOL:
 		return _fail("Fire attack slot %d projectile tile-collision preflight failed" % slot_id)
-	if not collision.allowed:
+	# $5998 moves/scans before screen retirement. A blocked tile preserves position;
+	# this state ignores the gridless return flag and still consumes the pattern step.
+	slot.direction = int(motion.movement_direction)
+	if collision.allowed:
+		slot.position = next_position
+		slot.runtime_position = next_runtime
+		_record_collision_probe(slot)
+	else:
+		slot.runtime_position = runtime_position
+	# Fire's $599c-$59b4 uses unsigned Y-8 against WY+1, not state2/8's Y upper bound.
+	if int(slot.runtime_position.x) >= 0xa1 or \
+			((int(slot.runtime_position.y) - 8) & 0xff) >= ((_window_y + 1) & 0xff):
 		slots[slot_id] = _inactive_slot(slot_id)
 		return true
-	slot.position = next_position
-	slot.runtime_position = next_runtime
-	slot.direction = int(motion.movement_direction)
 	slot.fire_pattern_step = int(motion.next_step)
 	slot.speed_timer = 2
 	slots[slot_id] = slot
@@ -499,10 +527,20 @@ func _tick_motion_slot(slot_id: int) -> bool:
 	slot.position = RecordPlacement.position(anchor, slot.record)
 	slot.speed_timer = half_frame_speed
 	slots[slot_id] = slot
+	_record_collision_probe(slot)
 	return true
 
 func _inactive_slot(slot_id: int) -> Dictionary:
 	return {"slot_id": slot_id, "active": false}
+
+func _record_collision_probe(slot: Dictionary) -> void:
+	if (int(slot.collision_flags) & 0x08) != 0:
+		_collision_probes.append(_probe(slot))
+
+func _probe(slot: Dictionary) -> Dictionary:
+	return {"object_id": int(slot.slot_id), "collision_flags": int(slot.collision_flags),
+		"range_pixels": int((slot.frame as Dictionary).get("range_pixels", 0)),
+		"direction": int(slot.direction), "position": slot.position}
 
 ## Slot records mutate during dispatch, but decoded frames/programs are immutable shared assets.
 ## Copy only the seven runtime dictionaries so a failed query cannot publish a partial step.

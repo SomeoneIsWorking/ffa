@@ -52,8 +52,8 @@ void test_attack_and_target_classes() {
     check(!ffa::game::NativeCombat::first_player_attack_hit(invalid_attack, targets),
           "an enemy-projectile class cannot enter the player/friendly attack collision path");
 
-    for (const std::uint8_t target_class : {std::uint8_t{0x10}, std::uint8_t{0x20}, std::uint8_t{0x80},
-                                            std::uint8_t{0x90}, std::uint8_t{0xA0}, std::uint8_t{0xB0}}) {
+    for (const std::uint8_t target_class :
+         {std::uint8_t{0x20}, std::uint8_t{0x80}, std::uint8_t{0x90}, std::uint8_t{0xA0}, std::uint8_t{0xB0}}) {
         const std::array eligible = {
             ffa::game::NativeCombatTarget{.object_id       = 7,
                                           .collision_flags = static_cast<std::uint8_t>(target_class | 0x01),
@@ -65,7 +65,12 @@ void test_attack_and_target_classes() {
     const std::array non_attackable = {
         ffa::game::NativeCombatTarget{.object_id = 7, .collision_flags = 0x61, .position = attack.position}};
     check(!ffa::game::NativeCombat::first_player_attack_hit(attack, non_attackable),
-          "a target outside the six ROM attackable classes is ignored");
+          "a target outside the handled collision classes is ignored");
+    const std::array recovering = {
+        ffa::game::NativeCombatTarget{.object_id = 7, .collision_flags = 0x11, .position = attack.position},
+        ffa::game::NativeCombatTarget{.object_id = 8, .collision_flags = 0x91, .position = attack.position}};
+    check(hit_is(ffa::game::NativeCombat::first_player_attack_hit(attack, recovering), 8),
+          "main collision dispatch skips a recovering NPC and reaches the next candidate");
 }
 
 void test_inclusive_source_pixel_range() {

@@ -48,6 +48,7 @@ static func dispatch(action_code: Variant, action_phase: Variant, collision_flag
 		return {"ok": false, "error": "melee profile phase %d indexes past data_03_53b7" % next_phase}
 	var pose_state := int(_POSE_STATES[next_phase])
 	result.merge({"action_result": next_phase, "complete": next_phase == 0,
+		"restore_collision_flags": next_phase == 0,
 		"position": profile.position, "profile_step": profile,
 		"pending_pose_selector": pose_state & 0x7F,
 		"coordinate_toggle_count": 1 if (pose_state & 0x80) != 0 else 0,

@@ -57,11 +57,16 @@ bool parse_args(int argc, char** argv, Options& options) {
 }
 
 std::vector<std::uint8_t> actions() {
-    std::vector<std::uint8_t> result{0x0E, 0x0F};
+    std::vector<std::uint8_t> result{0x04, 0x05, 0x0E, 0x0F};
     for (int action = 0x90; action <= 0x9F; ++action) result.push_back(static_cast<std::uint8_t>(action));
     for (int action = 0xB0; action <= 0xBF; ++action) result.push_back(static_cast<std::uint8_t>(action));
     for (int action = 0xC4; action <= 0xDF; ++action) result.push_back(static_cast<std::uint8_t>(action));
     return result;
+}
+
+std::vector<std::uint8_t> directions(std::uint8_t action) {
+    if (action == 0x04 || action == 0x05) return {1, 2, 4, 8, 5, 6, 9, 10};
+    return {1, 2, 4, 8};
 }
 
 bool selftest() {
@@ -205,6 +210,10 @@ int main(int argc, char** argv) {
         return 1;
     }
     fixture.install(machine);
+    if (!fixture.measure_spawn_object_speed(machine, error)) {
+        lucent::error("oracle", "{}", error);
+        return 1;
+    }
     ffa::gb::Machine::GuestCheckpoint baseline;
     if (!machine.capture_checkpoint(baseline, error)) {
         lucent::error("oracle", "{}", error);
@@ -218,14 +227,14 @@ int main(int argc, char** argv) {
         return 1;
     }
     const auto action_codes = actions();
-    constexpr std::array<std::uint8_t, 4> kDirections{1, 2, 4, 8};
     constexpr int kOutcomes = 2;
     ffa::probe::NpcActionTraceWriter writer(output);
-    const auto expected_cases = static_cast<int>(action_codes.size() * kDirections.size()) * kOutcomes;
+    int expected_cases = 0;
+    for (const auto action : action_codes) expected_cases += static_cast<int>(directions(action).size()) * kOutcomes;
     if (!writer.write_metadata(roms.base.sha1, expected_cases, error)) return 1;
 
     for (const std::uint8_t action : action_codes) {
-        for (const std::uint8_t direction : kDirections) {
+        for (const std::uint8_t direction : directions(action)) {
             std::uint8_t source_x = 0;
             std::uint8_t source_y = 0;
             if (!choose_source(machine, baseline, fixture, action, direction, source_x, source_y, error)) {

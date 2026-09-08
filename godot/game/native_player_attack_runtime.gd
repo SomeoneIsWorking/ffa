@@ -83,7 +83,8 @@ func start(sword_frame: Dictionary, sword_programs: Array, attack_frames: Dictio
 	if not attack_objects.begin(1, attack_frames, stream_index, player.position, player_direction,
 			source_position_projector, 0x80, tile_collision_preflight, _fire_homing_patterns, _fire_homing_targets):
 		return _failure("native sword attack could not start: %s" % attack_objects.last_error)
-	return {"ok": true, "probes": attack_objects.attack_probes(), "completed": not is_active(),
+	return {"ok": true, "probes": attack_objects.attack_probes(),
+		"collision_probes": attack_objects.collision_probes(), "completed": not is_active(),
 		"clear_player_damage": standing_sword != null}
 
 func start_spell(spell_id: int, frame_type: int, attack_frames: Dictionary, player: RefCounted,
@@ -115,7 +116,8 @@ func start_spell(spell_id: int, frame_type: int, attack_frames: Dictionary, play
 	if not attack_objects.begin(frame_type, attack_frames, stream_index, player.position, player_direction,
 			_source_position_projector, 0x80, _tile_collision_preflight, _fire_homing_patterns, _fire_homing_targets):
 		return _failure("native offensive attack could not start: %s" % attack_objects.last_error)
-	return {"ok": true, "probes": attack_objects.attack_probes()}
+	return {"ok": true, "probes": attack_objects.attack_probes(),
+		"collision_probes": attack_objects.collision_probes()}
 
 func tick(attack_frames: Dictionary, player: RefCounted, floor_query: Callable) -> Dictionary:
 	last_error = ""
@@ -128,13 +130,15 @@ func tick(attack_frames: Dictionary, player: RefCounted, floor_query: Callable) 
 	if active_attack != null and active_attack.active:
 		active_attack.tick()
 		return {"ok": true, "probes": [active_attack.attack_probe()] if active_attack.active else [],
+			"collision_probes": [active_attack.attack_probe()] if active_attack.active else [],
 			"completed": not active_attack.active}
 	if attack_objects == null or attack_objects.active_slots().is_empty():
-		return {"ok": true, "probes": [], "completed": true}
+		return {"ok": true, "probes": [], "collision_probes": [], "completed": true}
 	if not attack_objects.tick(attack_frames, player.position, ActiveAttack.FACING_DIRECTION_MASKS[player.facing],
 			player.last_input.held_buttons & 0x0f):
 		return _failure("native attack object update failed: %s" % attack_objects.last_error)
 	return {"ok": true, "probes": attack_objects.attack_probes(),
+		"collision_probes": attack_objects.collision_probes(),
 		"completed": attack_objects.active_slots().is_empty()}
 
 func _tick_standing_sword(attack_frames: Dictionary, player: RefCounted) -> Dictionary:
@@ -144,10 +148,12 @@ func _tick_standing_sword(attack_frames: Dictionary, player: RefCounted) -> Dict
 	if lifetime.completed:
 		attack_objects = PlayerAttackObjects.new()
 		lifetime["probes"] = []
+		lifetime["collision_probes"] = []
 		return lifetime
 	if not attack_objects.tick(attack_frames, player.position, ActiveAttack.FACING_DIRECTION_MASKS[player.facing]):
 		return _failure("standing sword object update failed: %s" % attack_objects.last_error)
-	return {"ok": true, "probes": attack_objects.attack_probes(), "completed": false}
+	return {"ok": true, "probes": attack_objects.attack_probes(),
+		"collision_probes": attack_objects.collision_probes(), "completed": false}
 
 func _tick_flying_sword(attack_frames: Dictionary, player: RefCounted, floor_query: Callable) -> Dictionary:
 	if not attack_objects.tick(attack_frames, player.position, ActiveAttack.FACING_DIRECTION_MASKS[player.facing]):
@@ -164,18 +170,23 @@ func _tick_flying_sword(attack_frames: Dictionary, player: RefCounted, floor_que
 		if not attack_objects.begin(1, attack_frames, stream_index, player.position, return_direction,
 				_source_position_projector, 0x80, _tile_collision_preflight, _fire_homing_patterns, _fire_homing_targets):
 			return _failure("flying sword return attack could not start: %s" % attack_objects.last_error)
-		return {"ok": true, "probes": attack_objects.attack_probes(), "completed": false}
+		return {"ok": true, "probes": attack_objects.attack_probes(),
+			"collision_probes": attack_objects.collision_probes(), "completed": false}
+	if flying_sword.phase == FlyingSword.Phase.OUTBOUND:
+		return {"ok": true, "probes": attack_objects.attack_probes(),
+			"collision_probes": attack_objects.collision_probes(), "completed": false}
 	if flying_sword.phase == FlyingSword.Phase.RETURNING and not attack_objects.active_slots().is_empty():
 		var follow: Dictionary = flying_sword.follow_target(attack_objects.attack_probes()[0])
 		if not follow.ok or not player.apply_gridless_position(follow.position, int(follow.direction), floor_query):
 			return _failure("flying sword follow could not move the player")
-		return {"ok": true, "probes": attack_objects.attack_probes(), "completed": false}
+		return {"ok": true, "probes": attack_objects.attack_probes(),
+			"collision_probes": attack_objects.collision_probes(), "completed": false}
 	if flying_sword.phase == FlyingSword.Phase.RETURNING:
 		var finish: Dictionary = flying_sword.finish_return()
 		if not finish.ok:
 			return _failure(String(finish.error))
 		player.apply_gridless_position(finish.position, flying_sword.return_direction, floor_query)
-		return {"ok": true, "probes": [], "completed": true}
+		return {"ok": true, "probes": [], "collision_probes": [], "completed": true}
 	return _failure("flying sword reached an invalid phase")
 
 func is_active() -> bool:
@@ -193,8 +204,6 @@ func display_step() -> int:
 
 func resolve_hit(attack_probe: Dictionary, targets: Array[Dictionary], npc_roster: RefCounted,
 		weapon_inputs: Dictionary, random_state: RefCounted, main_game_state: int = 0) -> Dictionary:
-	if last_hit_target >= 0:
-		return {"ok": true, "hit": false}
 	var probe := attack_probe
 	if probe.is_empty():
 		if active_attack == null or not active_attack.active:
@@ -209,20 +218,32 @@ func resolve_hit(attack_probe: Dictionary, targets: Array[Dictionary], npc_roste
 		return _failure("native attack resolved an unknown NPC object")
 	var target: Dictionary = targets[target_index]
 	var target_state: RefCounted = npc_roster.records[target_index].target
+	var result: Dictionary
 	if not _spell_attack.is_empty():
-		return _resolve_magic_hit(probe, hit, target, target_state, weapon_inputs, random_state,
+		result = _resolve_magic_hit(probe, hit, target, target_state, weapon_inputs, random_state,
 				int(weapon_inputs.get("main_game_state", main_game_state)))
+	else:
+		result = _resolve_weapon_hit(hit, target, target_state, weapon_inputs, random_state)
+	if not result.ok or not result.get("damage_reaction", false):
+		return result
+	var actor: RefCounted = npc_roster.records[target_index].actor
+	var source: Variant = _source_position_projector.call(actor.position)
+	if not source is Vector2i:
+		return _failure("native hit target has no source-pixel position")
+	var reaction: Dictionary = actor.begin_attack_damage_reaction(probe.position, source)
+	if not reaction.ok:
+		return _failure("native hit reaction failed: %s" % reaction.error)
+	target["position"] = actor.position
+	target["direction"] = actor.direction
+	target["collision_flags"] = actor.runtime_collision_flags
+	result["sfx_request"] = int(reaction.play_sfx)
+	return result
+
+func _resolve_weapon_hit(hit: Dictionary, target: Dictionary, target_state: RefCounted,
+		weapon_inputs: Dictionary, random_state: RefCounted) -> Dictionary:
 	if bool(hit.shielded):
-		last_hit_damage = 0
-		if not target_state.set_pending_damage(0):
-			return _failure("native shielded-hit clear failed: %s" % target_state.validation_error)
-		target["pending_damage"] = 0
-		return {"ok": true, "hit": true}
-	var random_result: Dictionary = random_state.next_byte()
-	if not random_result.ok:
-		return _failure("native random state failed: %s" % random_result.error)
-	last_random_byte = int(random_result.value)
-	var damage := DamageResolver.resolve({
+		return _clear_target_damage(target, target_state)
+	var common := {
 		"attack_power": int(weapon_inputs.attack_power),
 		"physical_defense": int(target.physical_defense),
 		"attack_elements": int(weapon_inputs.attack_elements),
@@ -230,15 +251,26 @@ func resolve_hit(attack_probe: Dictionary, targets: Array[Dictionary], npc_roste
 		"weakness_mask": int(target.weakness_mask),
 		"immunity_mask": int(target.immunity_mask),
 		"charge": last_attack_charge,
-		"random_byte": last_random_byte,
-	})
+		"random_byte": 0,
+	}
+	var damage := DamageResolver.resolve(common)
+	if not damage.ok:
+		return _failure("native damage resolution failed: %s" % damage.error)
+	if bool(damage.elementally_immune) or int(damage.base_damage) == 0:
+		return _clear_target_damage(target, target_state)
+	var random_result: Dictionary = random_state.next_byte()
+	if not random_result.ok:
+		return _failure("native random state failed: %s" % random_result.error)
+	last_random_byte = int(random_result.value)
+	common.random_byte = last_random_byte
+	damage = DamageResolver.resolve(common)
 	if not damage.ok:
 		return _failure("native damage resolution failed: %s" % damage.error)
 	last_hit_damage = int(damage.queued_damage)
 	if not target_state.queue_damage(last_hit_damage):
 		return _failure("native target pending-damage update failed: %s" % target_state.validation_error)
 	target["pending_damage"] = target_state.pending_damage
-	return {"ok": true, "hit": true}
+	return {"ok": true, "hit": true, "damage_reaction": true}
 
 func _resolve_magic_hit(probe: Dictionary, hit: Dictionary, target: Dictionary, target_state: RefCounted,
 		weapon_inputs: Dictionary, random_state: RefCounted, main_game_state: int) -> Dictionary:
@@ -275,7 +307,8 @@ func _resolve_magic_hit(probe: Dictionary, hit: Dictionary, target: Dictionary, 
 	if not target_state.queue_damage(last_hit_damage):
 		return _failure("native offensive pending-damage update failed: %s" % target_state.validation_error)
 	target["pending_damage"] = target_state.pending_damage
-	var result := {"ok": true, "hit": true, "spell_id": int(_spell_attack.get("spell_id", -1))}
+	var result := {"ok": true, "hit": true, "damage_reaction": true,
+		"spell_id": int(_spell_attack.get("spell_id", -1))}
 	if is_fire:
 		result["fire"] = true
 	return result
@@ -285,15 +318,21 @@ func _begin_fire_terminal(probe: Dictionary, target: Dictionary) -> bool:
 	return attack_objects.begin_fire_hit(slot_id, target, _attack_frames, _last_player_source_position)
 
 func _clear_magic_target_damage(target: Dictionary, target_state: RefCounted, is_fire: bool) -> Dictionary:
+	var result := _clear_target_damage(target, target_state)
+	if not result.ok:
+		return result
+	result["spell_id"] = int(_spell_attack.get("spell_id", -1))
+	if is_fire:
+		result["fire"] = true
+	return result
+
+func _clear_target_damage(target: Dictionary, target_state: RefCounted) -> Dictionary:
 	last_hit_damage = 0
 	last_random_byte = -1
 	if not target_state.set_pending_damage(0):
 		return _failure("native offensive damage clear failed: %s" % target_state.validation_error)
 	target["pending_damage"] = 0
-	var result := {"ok": true, "hit": true, "spell_id": int(_spell_attack.get("spell_id", -1))}
-	if is_fire:
-		result["fire"] = true
-	return result
+	return {"ok": true, "hit": true, "sfx_request": 0x15}
 
 func reset() -> void:
 	active_attack = null

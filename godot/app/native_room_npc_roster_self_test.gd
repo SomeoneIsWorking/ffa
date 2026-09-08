@@ -41,6 +41,11 @@ func _init() -> void:
 		death_roster.roster.records[0].target.queue_damage(1),
 		"room roster fixture can queue one source NPC death")
 	if death_roster.ok:
+		var dying: RefCounted = death_roster.roster.actors[0]
+		_check(dying.begin_damage_reaction(1, _source_pixels(dying.position)).ok,
+			"death fixture enters the production hit reaction")
+		_check(dying.target_state.set_damage_timer(0x2c) and dying.target_state.set_behavior_delay(1),
+			"reward discriminator starts at the due recovery threshold, not an arbitrary pending queue")
 		var death_tick: Dictionary = death_roster.roster.tick(Callable(self, "_source_pixels"), Vector2i.ZERO, 1)
 		var chest: RefCounted = death_roster.roster.death_chests[0] if death_roster.roster.death_chests.size() == 1 else null
 		_check(death_tick.ok and death_roster.roster.actors.is_empty() and chest != null and

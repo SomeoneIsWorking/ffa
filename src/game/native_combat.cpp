@@ -14,7 +14,7 @@ constexpr std::uint8_t kObjectLimit        = 20;
 constexpr std::uint8_t kNpcOverlapPixels   = 16;
 
 constexpr std::array<std::uint8_t, 3> kPlayerAttackClasses     = {0x30, 0x40, 0x50};
-constexpr std::array<std::uint8_t, 6> kAttackableTargetClasses = {0x10, 0x20, 0x80, 0x90, 0xA0, 0xB0};
+constexpr std::array<std::uint8_t, 5> kAttackableTargetClasses = {0x20, 0x80, 0x90, 0xA0, 0xB0};
 
 bool contains(const auto& values, std::uint8_t value) {
     for (const std::uint8_t candidate : values) {
@@ -47,7 +47,7 @@ bool NativeCombat::is_player_or_friendly_attack(std::uint8_t collision_flags) {
 }
 
 bool NativeCombat::is_attackable_target(std::uint8_t collision_flags) {
-    // bank01:$5cc6 accepts exactly these six target collision classes before checking range.
+    // bank02:$42db rejects recovering class $10 before the bank01:$5cc6 attack-range path.
     return contains(kAttackableTargetClasses, collision_flags & kCollisionClassMask);
 }
 

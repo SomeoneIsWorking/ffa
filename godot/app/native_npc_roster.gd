@@ -631,6 +631,7 @@ func sync(project_query: Callable, status_effects: RefCounted = null) -> void:
 		targets[index]["direction"] = actor.direction
 		targets[index]["current_hp"] = actor.target_state.current_hp
 		targets[index]["pending_damage"] = actor.target_state.pending_damage
+		targets[index]["collision_flags"] = actor.runtime_collision_flags
 		targets[index]["active"] = actor.active
 		if index >= markers.size():
 			continue

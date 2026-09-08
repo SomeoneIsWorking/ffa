@@ -58,12 +58,16 @@ func _run_case(test_case: Dictionary) -> Dictionary:
 	if not actor_result.ok:
 		return actor_result
 	var actor: RefCounted = actor_result.actor
-	actor.current_behavior = 1
+	if actor.object_speed != int(test_case.object_speed):
+		return {"ok": false, "error": "native object stride %d differs from guest spawn stride %d" %
+			[actor.object_speed, int(test_case.object_speed)]}
+	var include_object_direction := int(test_case.action) in [0x04, 0x05]
+	actor.selected_behavior_index = 1
 	actor.current_action = int(test_case.action)
 	actor.action_phase = int(initial.phase)
 
 	for tick_index in 1024:
-		var before := _sample(actor)
+		var before := _sample(actor, include_object_direction)
 		if not before.ok:
 			return before
 		var authored_source: Variant = _topology.source_pixel_position(actor.position)
@@ -72,24 +76,25 @@ func _run_case(test_case: Dictionary) -> Dictionary:
 		var tick_result: Dictionary = actor.tick(authored_source, Vector2i.ZERO, 19)
 		if not tick_result.ok:
 			return tick_result
-		var after := _sample(actor)
+		var after := _sample(actor, include_object_direction)
 		if not after.ok:
 			return after
-		var preflight_present := tick_result.has("collision_preflight")
+		var collision_present := tick_result.has("collision_preflight") or tick_result.has("tile_collision")
+		var preflight_present := collision_present and int(before.state.phase) == 0
 		_write({"record": "tick", "case_id": test_case.case_id, "tick": tick_index,
-			"collision_calls": 1 if preflight_present else 0,
+			"collision_calls": 1 if collision_present else 0,
 			"preflight_present": preflight_present,
 			"before": before.state, "after": after.state})
 		if actor.current_action == -1:
 			return {"ok": true, "ticks": tick_index + 1}
 	return {"ok": false, "error": "native action did not complete within 1024 behavior ticks"}
 
-func _sample(actor: RefCounted) -> Dictionary:
+func _sample(actor: RefCounted, include_object_direction: bool) -> Dictionary:
 	var authored_source: Variant = _topology.source_pixel_position(actor.position)
 	if authored_source == null:
 		return {"ok": false, "error": "cannot project native actor position to source pixels"}
 	var source: Vector2i = actor.runtime_source_pixels(authored_source)
-	return {"ok": true, "state": {
+	var state := {
 		"action": 0 if actor.current_action == -1 else int(actor.current_action),
 		"phase": int(actor.action_phase),
 		"behavior_delay": int(actor.target_state.behavior_delay),
@@ -102,7 +107,10 @@ func _sample(actor: RefCounted) -> Dictionary:
 		"source_x": source.x,
 		"source_y": source.y,
 		"coordinate_high_bits_toggled": bool(actor.coordinate_high_bits_toggled),
-	}}
+	}
+	if include_object_direction:
+		state.object_direction = int(actor.runtime_object_direction)
+	return {"ok": true, "state": state}
 
 func _load_cases(path: String) -> Dictionary:
 	var file := FileAccess.open(path, FileAccess.READ)
@@ -110,6 +118,7 @@ func _load_cases(path: String) -> Dictionary:
 		return {"ok": false, "error": "cannot read guest NPC action trace %s" % path}
 	var cases: Array[Dictionary] = []
 	var ids: Dictionary = {}
+	var declared_cases := -1
 	while not file.eof_reached():
 		var line := file.get_line()
 		if line.is_empty():
@@ -117,15 +126,25 @@ func _load_cases(path: String) -> Dictionary:
 		var record: Variant = JSON.parse_string(line)
 		if not record is Dictionary:
 			return {"ok": false, "error": "guest trace contains malformed JSON"}
-		if record.get("record", "") != "case":
+		if record.get("record", "") == "metadata":
+			if declared_cases != -1 or record.get("schema", "") != "ffa.npc-action-oracle/v1":
+				return {"ok": false, "error": "guest trace needs exactly one NPC action metadata record"}
+			var count: Variant = record.get("declared_cases", 0)
+			if not (count is int or count is float) or float(count) != float(int(count)):
+				return {"ok": false, "error": "guest trace case count must be an integer"}
+			declared_cases = int(count)
 			continue
+		if record.get("record", "") != "case":
+			if record.get("record", "") == "tick":
+				continue
+			return {"ok": false, "error": "guest trace has an unknown record type"}
 		var case_id := str(record.get("case_id", ""))
 		if case_id.is_empty() or ids.has(case_id):
 			return {"ok": false, "error": "guest trace has a missing or duplicate case ID"}
 		ids[case_id] = true
 		cases.append(record)
-	if cases.size() != 496:
-		return {"ok": false, "error": "guest trace declares %d/496 cases" % cases.size()}
+	if declared_cases <= 0 or cases.size() != declared_cases:
+		return {"ok": false, "error": "guest trace has %d/%d declared cases" % [cases.size(), declared_cases]}
 	return {"ok": true, "cases": cases}
 
 func _parse_args(arguments: PackedStringArray) -> Dictionary:

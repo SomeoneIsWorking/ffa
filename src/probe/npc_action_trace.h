@@ -24,7 +24,7 @@ class NpcActionTraceWriter {
 
   private:
     bool good(std::string& error) const;
-    void write_state(const hooks::NpcActionState& state);
+    void write_state(const hooks::NpcActionState& state, bool include_object_direction);
 
     std::ostream& output_;
     std::size_t cases_ = 0;

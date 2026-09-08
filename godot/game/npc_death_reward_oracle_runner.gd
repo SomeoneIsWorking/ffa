@@ -88,6 +88,12 @@ func _run_case(test_case: Dictionary) -> Dictionary:
 	if not target.set_current_hp(1) or not target.set_behavior_delay(1) or not target.queue_damage(1):
 		game.queue_free()
 		return _failure("could not arm the production death transition")
+	# The guest starts at processNpcDeath, not hit entry. Prepare the native damage-application
+	# boundary explicitly; pending damage alone no longer bypasses the source recovery timer.
+	var reaction: Dictionary = actor.begin_damage_reaction(actor.direction, source_position)
+	if not reaction.ok or not target.set_damage_timer(target.movement_speed):
+		game.queue_free()
+		return _failure("could not prepare recovery expiry before production death")
 	var tick: Dictionary = roster.tick(Callable(session.world, "source_pixel_position"),
 		session.world.source_pixel_position(session._player.position), session._player_vitals.current_hp,
 		session._player_effects.npc_status_effects)
@@ -99,6 +105,7 @@ func _run_case(test_case: Dictionary) -> Dictionary:
 		game.queue_free()
 		return _failure("scanned %d actor results but observed 0 deaths for actor $%02x" %
 			[tick.results.size(), int(test_case.actor_id)])
+	death = death_result.death
 	var reward: Dictionary = death_result.death_reward
 	var chest_present: bool = not roster.death_chests.is_empty()
 	if chest_present and roster.death_chests.size() != 1:

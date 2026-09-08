@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Compare forced NPC speed and high-motion actions with the shipping Godot actor."""
+"""Compare forced NPC step, speed, and high-motion actions with the shipping Godot actor."""
 
 from __future__ import annotations
 
@@ -19,9 +19,16 @@ BUILD = REPO / "build"
 SCRATCH = REPO / "scratch" / "tests" / "npc-action-oracle"
 GUEST = SCRATCH / "guest.jsonl"
 NATIVE = SCRATCH / "native.jsonl"
-EXPECTED_ACTIONS = (0x0E, 0x0F, *range(0x90, 0xA0), *range(0xB0, 0xC0), *range(0xC4, 0xE0))
-EXPECTED_DIRECTIONS = {1: "east", 2: "west", 4: "north", 8: "south"}
-EXPECTED_CASES = len(EXPECTED_ACTIONS) * len(EXPECTED_DIRECTIONS) * 2
+EXPECTED_ACTIONS = (0x04, 0x05, 0x0E, 0x0F, *range(0x90, 0xA0), *range(0xB0, 0xC0), *range(0xC4, 0xE0))
+EXPECTED_DIRECTIONS = {1: "east", 2: "west", 4: "north", 8: "south", 5: "northeast",
+                       6: "northwest", 9: "southeast", 10: "southwest"}
+
+
+def directions_for(action: int) -> tuple[int, ...]:
+    return tuple(EXPECTED_DIRECTIONS) if action in (0x04, 0x05) else (1, 2, 4, 8)
+
+
+EXPECTED_CASES = sum(len(directions_for(action)) * 2 for action in EXPECTED_ACTIONS)
 
 
 class OracleError(RuntimeError):
@@ -81,7 +88,7 @@ def index_guest(records: list[dict[str, Any]]) -> tuple[dict[str, dict[str, Any]
     expected = {
         (action, direction, collision)
         for action in EXPECTED_ACTIONS
-        for direction in EXPECTED_DIRECTIONS
+        for direction in directions_for(action)
         for collision in ("allowed", "blocked")
     }
     actual = {(record.get("action"), record.get("direction"), record.get("collision")) for record in cases.values()}
@@ -216,6 +223,8 @@ def run_live() -> int:
         [
             godot,
             "--headless",
+            "--audio-driver",
+            "Dummy",
             "--path",
             REPO,
             "--script",
@@ -237,6 +246,7 @@ def run_live() -> int:
     for mutation_key, field in [
         (("90.east.allowed", 0), "phase"),
         (("0f.east.allowed", 0), "movement_speed"),
+        (("05.northeast.allowed", 0), "object_direction"),
     ]:
         mutation[mutation_key]["after"][field] ^= 1
         detected, mutation_message = compare_ticks(guest_ticks, mutation)
@@ -255,10 +265,12 @@ def run_live() -> int:
         name: sum(record.get("direction") == direction for record in cases.values())
         for direction, name in EXPECTED_DIRECTIONS.items()
     }
-    per_direction = EXPECTED_CASES // len(EXPECTED_DIRECTIONS)
     print(
         "directions: "
-        + "; ".join(f"{name}: {count}/{per_direction}" for name, count in direction_counts.items())
+        + "; ".join(
+            f"{name}: {direction_counts[name]}/{sum(direction in directions_for(action) for action in EXPECTED_ACTIONS) * 2}"
+            for direction, name in EXPECTED_DIRECTIONS.items()
+        )
     )
     return 0
 
@@ -272,7 +284,8 @@ def selftest() -> int:
         }
     ]
     for action in EXPECTED_ACTIONS:
-        for direction, direction_name in EXPECTED_DIRECTIONS.items():
+        for direction in directions_for(action):
+            direction_name = EXPECTED_DIRECTIONS[direction]
             for collision in ("allowed", "blocked"):
                 case_id = f"{action:02x}.{direction_name}.{collision}"
                 records.append(

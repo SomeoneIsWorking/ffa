@@ -23,6 +23,9 @@ func _test_shared_direction() -> void:
 		(Direction.WEST | Direction.NORTH), "equal axes preserve both diagonal direction bits")
 	_check(Direction.between(origin, origin, Direction.SOUTH) == Direction.SOUTH,
 		"same-position collision uses the source object's live direction")
+	_check(Direction.between(origin, origin, 0x95) == 5 and
+		Direction.between(origin, origin + Vector3.RIGHT, 0x95) == Direction.EAST,
+		"source $03da masks the live direction byte and retains diagonal fallback")
 	_check(Direction.reverse(Direction.EAST | Direction.NORTH) ==
 		(Direction.WEST | Direction.SOUTH), "direction reversal preserves and reverses both axes")
 

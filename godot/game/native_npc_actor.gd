@@ -10,6 +10,9 @@ const NpcCollisionAdapter = preload("res://godot/game/npc_collision_adapter.gd")
 const NpcCadencedMotion = preload("res://godot/game/npc_cadenced_motion.gd")
 const NpcMeleeMotion = preload("res://godot/game/npc_melee_motion.gd")
 const ShieldContactReaction = preload("res://godot/game/player_shield_contact_reaction.gd")
+const DamageReaction = preload("res://godot/game/npc_damage_reaction.gd")
+const RoomCollision = preload("res://godot/game/room_object_collision.gd")
+const CollisionDirection = preload("res://godot/game/object_collision_direction.gd")
 const VoxelScale = preload("res://godot/game/voxel_scale.gd")
 
 const DIRECTION_EAST: int = NpcActionDispatcher.DIRECTION_EAST
@@ -24,13 +27,17 @@ const DIRECTION_SOUTH: int = NpcActionDispatcher.DIRECTION_SOUTH
 var target_state: RefCounted
 var position: Vector3
 var direction: int = NpcActionDispatcher.DIRECTION_SOUTH
-var current_behavior: int = 0
+var selected_behavior_index: int = 0
 var current_action: int = -1
 var action_phase: int = 0
 var active: bool = true
 var blocked_on_opaque_action: bool = false
 var last_result: Dictionary = {}
 var projectile_type: int = -1
+## spawnNPC $42d8 passes two to createObject; this is not the NPC stats cadence byte.
+var object_speed: int:
+	get:
+		return _object_speed
 var presentation_position: Vector3
 var presentation_pose_row: int = 0
 var coordinate_high_bits_toggled: bool = false
@@ -57,18 +64,20 @@ var _collision_flags: int = 0
 var _runtime_collision_flags: int = 0
 var _runtime_direction_byte: int = 0
 var _object_direction_byte: int = DIRECTION_SOUTH
+var _object_speed: int = 2
 var _pose_selector_bytes := PackedByteArray()
 
 static func create(target: RefCounted, start_position: Vector3, start_direction: int,
 		floor_query: Callable, random_state: RefCounted, start_projectile_type: int = -1,
 		start_behavior_bytes: PackedByteArray = PackedByteArray(), start_behavior_table: Dictionary = {},
 		start_collision_flags: int = 0,
-		start_pose_selector_bytes: PackedByteArray = PackedByteArray()) -> Dictionary:
+		start_pose_selector_bytes: PackedByteArray = PackedByteArray(), start_object_speed: int = 2) -> Dictionary:
 	if target == null or not target.has_method("tick_behavior_timer") or \
 		not target.has_method("queue_damage") or not target.has_method("apply_pending_damage"):
 		return _failure("native NPC actor requires a valid target state")
-	if start_direction not in [NpcActionDispatcher.DIRECTION_EAST, NpcActionDispatcher.DIRECTION_WEST,
-		NpcActionDispatcher.DIRECTION_NORTH, NpcActionDispatcher.DIRECTION_SOUTH]:
+	if not target.is_valid:
+		return _failure("native NPC actor cannot use an invalid target state")
+	if start_direction < 1 or start_direction > 0x0F:
 		return _failure("native NPC actor direction is not an FFA direction mask")
 	if not floor_query.is_valid():
 		return _failure("native NPC actor requires the authored floor query")
@@ -78,6 +87,8 @@ static func create(target: RefCounted, start_position: Vector3, start_direction:
 		return _failure("native NPC actor position must be finite")
 	if start_collision_flags < 0 or start_collision_flags > 0xFF:
 		return _failure("native NPC actor collision flags must be an unsigned byte")
+	if start_object_speed < 0 or start_object_speed > 255:
+		return _failure("native NPC actor object speed must be an unsigned byte")
 	if not start_pose_selector_bytes.is_empty() and start_pose_selector_bytes.size() != 6:
 		return _failure("native NPC actor pose-selector table must contain six NPC_DATA bytes")
 	var actor := new()
@@ -86,6 +97,7 @@ static func create(target: RefCounted, start_position: Vector3, start_direction:
 	actor.presentation_position = start_position
 	actor.direction = start_direction
 	actor._object_direction_byte = start_direction
+	actor._object_speed = start_object_speed
 	actor._floor_query = floor_query
 	actor._random_state = random_state
 	actor.projectile_type = start_projectile_type
@@ -126,6 +138,75 @@ func apply_shield_contact_reaction(player_direction: int, player_object_directio
 	last_result = {"ok": true, "phase": "shield_contact_reaction", "shield_contact": reaction}
 	return reaction
 
+## Runtime +4 is the active action code, not the random behavior-table index retained for
+## diagnostics. The pure reaction uses the source name current_behavior for that action byte.
+func reaction_state() -> Dictionary:
+	return {"collision_flags": _runtime_collision_flags, "default_collision_flags": _collision_flags,
+		"current_behavior": 0 if current_action == -1 else current_action, "action_phase": action_phase,
+		"movement_speed": target_state.movement_speed, "saved_speed": target_state.saved_speed,
+		"damage_timer": target_state.damage_timer, "direction": _object_direction_byte,
+		"pending_damage": target_state.pending_damage}
+
+func begin_damage_reaction(collision_direction: int, source_pixels: Vector2i) -> Dictionary:
+	var snapped := _snapped_damage_position(source_pixels)
+	if not snapped.ok:
+		return snapped
+	var reaction := DamageReaction.begin(reaction_state(), collision_direction)
+	if not reaction.ok:
+		return reaction
+	return _commit_damage_entry(reaction, snapped)
+
+## The source snaps first and only then resolves direction toward the attacking object. Supplying
+## the earlier broad-phase direction would misclassify near-diagonal contacts after snapping.
+func begin_attack_damage_reaction(attack_position: Vector3, source_pixels: Vector2i) -> Dictionary:
+	if not attack_position.is_finite():
+		return _failure("native NPC damage source position must be finite")
+	var snapped := _snapped_damage_position(source_pixels)
+	if not snapped.ok:
+		return snapped
+	var collision_direction := _object_direction_byte
+	if current_action < 0x20:
+		collision_direction = CollisionDirection.between(snapped.position, attack_position,
+			_object_direction_byte & 0x0F)
+		if collision_direction == 0:
+			return _failure("native NPC damage collision direction cannot be resolved")
+	var reaction := DamageReaction.begin(reaction_state(), collision_direction)
+	if not reaction.ok:
+		return reaction
+	return _commit_damage_entry(reaction, snapped)
+
+## This is the production pre-action phase of npcRunBehavior. It consumes exactly one behavior
+## delay tick; callers must not advance the target's timer separately before calling it.
+func advance_damage_recovery() -> Dictionary:
+	if not active:
+		return {"ok": true, "due": false, "phase": "inactive"}
+	var due: bool = target_state.behavior_delay == 1
+	var reaction := DamageReaction.tick(reaction_state()) if due else {}
+	if due and not reaction.ok:
+		return reaction
+	var timer: Dictionary = target_state.tick_behavior_timer()
+	if not timer.ok:
+		return _failure("native NPC timer failed: %s" % timer.error)
+	var result := {"ok": true, "due": due, "phase": "ready" if due else "waiting", "timer": timer}
+	if not due:
+		return result
+	var applied := _apply_damage_reaction_state(reaction.state)
+	if not applied.ok:
+		return applied
+	result["damage_reaction"] = reaction
+	if reaction.apply_pending_damage:
+		var damage: Dictionary = target_state.apply_pending_damage()
+		if not damage.ok:
+			return damage
+		result["damage_application"] = damage
+		if damage.killed:
+			active = false
+			current_action = -1
+			selected_behavior_index = 0
+			action_phase = 0
+			result.phase = "dead"
+	return result
+
 ## Run one native NPC logic tick after the target's behavior delay expires. The world owner passes
 ## authoritative room-local source coordinates; this actor applies its private modulo-256 toggle so
 ## presentation crossing an authored room boundary cannot corrupt the runtime bytes.
@@ -137,18 +218,8 @@ func tick(npc_source: Vector2i, player_source: Vector2i, player_hp: int,
 		return _failure("native NPC authored source coordinates must be unsigned bytes")
 	_npc_source = runtime_source_pixels(npc_source)
 	_player_source = player_source
-	var delay_before: int = target_state.behavior_delay
-	var timer_result: Dictionary = target_state.tick_behavior_timer()
-	if not timer_result.ok:
-		return _failure("native NPC timer failed: %s" % timer_result.error)
-	last_result = {"ok": true, "timer": timer_result}
-	if timer_result.get("damage_applied", false):
-		last_result["damage_application"] = timer_result
-		if target_state.current_hp == 0:
-			active = false
-			return _finish("dead")
-	if delay_before != 1:
-		last_result["phase"] = "waiting"
+	last_result = advance_damage_recovery()
+	if not last_result.ok or not active or not last_result.due:
 		return last_result
 	var pose_result := _consume_pose_override()
 	if not pose_result.ok:
@@ -157,7 +228,7 @@ func tick(npc_source: Vector2i, player_source: Vector2i, player_hp: int,
 		last_result["phase"] = "opaque_action_boundary"
 		return last_result
 
-	if current_behavior != 0:
+	if current_action >= 0:
 		return _dispatch_current_action()
 	var random_result: Dictionary = _random_state.next_byte()
 	if not random_result.ok:
@@ -196,7 +267,7 @@ func tick(npc_source: Vector2i, player_source: Vector2i, player_hp: int,
 		if bool(status_gate.suppressed):
 			last_result["status_suppression"] = status_gate
 			selected_action = 0
-	current_behavior = int(behavior_result.behavior_index)
+	selected_behavior_index = int(behavior_result.behavior_index)
 	current_action = selected_action
 	action_phase = 0
 	return _dispatch_current_action()
@@ -221,9 +292,12 @@ func _dispatch_current_action() -> Dictionary:
 	else:
 		action_result = NpcActionDispatcher.dispatch(current_action, direction, action_phase,
 			position, _floor_query, {"actor_source": _npc_source, "player_source": _player_source,
+				"object_speed": _object_speed, "collision_flags": _runtime_collision_flags,
 				"movement_speed": target_state.movement_speed,
 				"default_movement_speed": target_state.default_movement_speed, "projectile_type": projectile_type})
 	last_result["action"] = action_result
+	if action_result.has("tile_collision"):
+		last_result["tile_collision"] = action_result.tile_collision
 	if action_result.get("collision_preflight", null) != null:
 		last_result["collision_preflight"] = action_result.collision_preflight
 	if not action_result.ok:
@@ -233,10 +307,14 @@ func _dispatch_current_action() -> Dictionary:
 		return last_result
 	position = action_result.position
 	direction = int(action_result.direction)
-	_object_direction_byte = direction
+	if not action_result.get("preserve_object_direction", false):
+		_object_direction_byte = int(action_result.get("object_direction_byte", direction))
 	if action_result.has("collision_preflight") and bool(action_result.collision_preflight.allowed):
-		_runtime_collision_flags = _collision_flags & 0xF0
+		_runtime_collision_flags &= 0xF0
 		_runtime_direction_byte = int(action_result.collision_preflight.runtime_direction_byte)
+	# $554c is explicitly reached by profile terminals, not ordinary action completion.
+	if action_result.get("restore_collision_flags", false):
+		_runtime_collision_flags = _collision_flags
 	if action_result.get("movement_speed", null) != null:
 		target_state.set_movement_speed(int(action_result.movement_speed))
 	if action_result.get("behavior_delay", null) != null:
@@ -251,9 +329,8 @@ func _dispatch_current_action() -> Dictionary:
 	if (toggle_count & 1) != 0:
 		coordinate_high_bits_toggled = not coordinate_high_bits_toggled
 	if action_result.complete:
-		_runtime_collision_flags = _collision_flags
 		target_state.set_behavior_delay(1)
-		current_behavior = 0
+		selected_behavior_index = 0
 		current_action = -1
 		action_phase = 0
 	else:
@@ -282,6 +359,40 @@ func runtime_source_pixels(authored_source: Vector2i) -> Vector2i:
 	return Vector2i((authored_source.x + 0x80) & 0xFF,
 		(authored_source.y + 0x80) & 0xFF)
 
+func _apply_damage_reaction_state(state: Dictionary) -> Dictionary:
+	if not target_state.set_movement_speed(int(state.movement_speed)) or \
+			not target_state.set_saved_speed(int(state.saved_speed)) or \
+			not target_state.set_damage_timer(int(state.damage_timer)):
+		return _failure("native NPC recovery target mutation failed: %s" % target_state.validation_error)
+	_runtime_collision_flags = int(state.collision_flags)
+	_object_direction_byte = int(state.direction)
+	direction = _object_direction_byte & 0x0F
+	var action := int(state.current_behavior)
+	current_action = -1 if action == 0 else action
+	action_phase = int(state.action_phase)
+	if current_action == -1:
+		selected_behavior_index = 0
+		blocked_on_opaque_action = false
+	return {"ok": true}
+
+func _snapped_damage_position(source_pixels: Vector2i) -> Dictionary:
+	var snapped := RoomCollision.snap_position_to_nearest_tile_8px(source_pixels)
+	if not snapped.ok:
+		return snapped
+	var delta: Vector2i = snapped.position - source_pixels
+	return {"ok": true, "source_pixels": snapped.position,
+		"position": position + Vector3(float(delta.x), 0.0, float(delta.y)) * VoxelScale.VOXEL_SIZE}
+
+func _commit_damage_entry(reaction: Dictionary, snapped: Dictionary) -> Dictionary:
+	var applied := _apply_damage_reaction_state(reaction.state)
+	if not applied.ok:
+		return applied
+	if reaction.snap_to_grid:
+		position = snapped.position
+		presentation_position = position
+		_npc_source = snapped.source_pixels
+	return reaction
+
 static func _direction_vector(direction_value: int) -> Vector2i:
 	match direction_value:
 		DIRECTION_EAST:
@@ -304,11 +415,6 @@ func _consume_pose_override() -> Dictionary:
 		return _failure("NPC_DATA melee pose row %d is outside the decoded metasprite table" % row)
 	presentation_pose_row = row
 	return {"ok": true, "selector": selector, "pose_row": row}
-
-func _finish(phase: String) -> Dictionary:
-	last_result["ok"] = true
-	last_result["phase"] = phase
-	return last_result
 
 static func _failure(message: String) -> Dictionary:
 	return {"ok": false, "error": message}

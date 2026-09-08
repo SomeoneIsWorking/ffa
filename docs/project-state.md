@@ -517,8 +517,8 @@ stable object IDs, six of eight runtime slots, spawn RNG order, and
 dynamic billboard markers owned by `native_npc_roster.gd`. The
 session now consumes the canonical native new-game player state, advances Will charge, selects normal versus
 full-Will special sword streams, consumes attack charge,
-advances the FFA random table, queues the resolved first-hit damage with its FFA marker, and applies
-that queue through `target_state.gd` when the ported NPC behavior timer expires. It also applies the
+advances the FFA random table, queues resolved damage with its FFA marker, and applies
+that queue at the source NPC recovery threshold or expiry rather than the next behavior update. It also applies the
 native port of FFA's Rabite touch power and player-DP contact formula, with the player damaged timer
 blocking repeated contacts for the evidenced `$3c` duration. The session removes the Rabite from
 collision after that native death transition and enters a native defeated presentation state when
@@ -619,7 +619,14 @@ production-session fixture exercises 25 real-ROM checks with injected tile verdi
 second physical attack edge after completion; its pre-fix run failed 13. Issue #142 records the
 state-versus-object-lifetime cause. Input eligibility before the guest launch branch, NPC-driven
 state interruption, and visible pose restoration remain outside that comparison.
-Per-NPC hit recovery and repeated-hit cadence remain missing (issue #143).
+Per-NPC hit entry/recovery now matches 1,241 isolated guest cases (instrument I046). The native
+standing-sword discriminator hits object7 at launch, object8 at the next placement, and object7
+again after restoration; timer-wait frames do not scan retained graphics. Ordinary forward/backward
+steps use independently guest-measured physical stride2, grid completion, and source-aligned tile
+queries while preserving authored floor continuity. The expanded action differential matches
+528 cases / 37,760 ticks, including all previous high-motion cases and explicit profile-terminal
+collision restoration. Issue #143 retains the remaining end-to-end guest multi-NPC collision
+sequence comparison; isolated recovery/action parity is not whole-session combat fidelity.
 
 ### S011 — Import and query the complete corresponding AoM world geometry and collision
 

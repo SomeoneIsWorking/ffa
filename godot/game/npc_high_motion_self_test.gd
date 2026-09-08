@@ -144,7 +144,7 @@ func _test_actor_state_and_coordinate_domain() -> void:
 	if not created.ok:
 		return
 	var actor: RefCounted = created.actor
-	actor.current_behavior = 1
+	actor.selected_behavior_index = 1
 	actor.current_action = 0xB0
 	actor.action_phase = 8
 	var toggled: Dictionary = actor.tick(Vector2i(64, 64), Vector2i.ZERO, 1)
@@ -166,7 +166,7 @@ func _test_actor_state_and_coordinate_domain() -> void:
 		Profiles.DIRECTION_EAST, Callable(self, "_floor_query"), random, -1,
 		PackedByteArray(), {}, 0x91, PackedByteArray([0, 1, 1, 2, 2, 2]))
 	var collision_actor: RefCounted = collision_actor_result.actor
-	collision_actor.current_behavior = 1
+	collision_actor.selected_behavior_index = 1
 	collision_actor.current_action = 0xB0
 	var started: Dictionary = collision_actor.tick(Vector2i(64, 64), Vector2i.ZERO, 1)
 	_check(started.ok and collision_actor.runtime_collision_flags == 0x90,

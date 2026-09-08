@@ -30,16 +30,20 @@ static func tick(slot: Dictionary, held_directions: int, collision_query: Callab
 		return _failure("steerable attack projectile collision query failed")
 	if not bool(collision.allowed):
 		return {"ok": true, "remove": true}
+	next.position = position
+	next.runtime_position = candidate
+	# moveGridlessObject clears sprite bit 7 before moveObject scans NPCs. The full
+	# retained heading is restored only after the later screen check and sprite upload.
+	next.direction = int(movement.sprite_direction) & 0x7f
+	var collision_placement := next.duplicate()
 	var bounds := ScreenBounds.evaluate(candidate, window_y)
 	if not bounds.ok:
 		return _failure(String(bounds.error))
 	if bounds.remove:
-		return {"ok": true, "remove": true}
-	next.position = position
-	next.runtime_position = candidate
+		return {"ok": true, "remove": true, "collision_placement": collision_placement}
 	next.direction = direction
 	next.sprite_direction = int(movement.sprite_direction)
-	return {"ok": true, "slot": next}
+	return {"ok": true, "slot": next, "collision_placement": collision_placement}
 
 ## The source explicitly uses three pixels on cardinals and two on diagonals. Conflicting
 ## nonzero inputs take its zero-displacement/default-sprite branch rather than input priority.

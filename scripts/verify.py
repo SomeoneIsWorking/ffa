@@ -42,6 +42,7 @@ FORMAT_PATHS = (
     "src/app/new_game_state_oracle_main.cpp",
     "src/app/player_attack_oracle_main.cpp",
     "src/app/npc_action_oracle_main.cpp",
+    "src/app/npc_damage_recovery_oracle_main.cpp",
     "src/app/consumable_item_oracle_main.cpp",
     "src/app/npc_status_effect_oracle_main.cpp",
     "src/app/player_status_consequence_oracle_main.cpp",
@@ -180,6 +181,7 @@ def main() -> int:
     run([sys.executable, "tools/validate_native_world_manifest.py", "--selftest"])
     run([sys.executable, "tools/check_player_shield_contact_oracle.py", "--selftest"])
     run([sys.executable, "tools/check_player_attack_oracle.py", "--selftest"])
+    run([sys.executable, "tools/check_npc_damage_recovery_oracle.py", "--selftest"])
     run([sys.executable, "tools/check_level_up_lifecycle_oracle.py", "--selftest"])
     run([sys.executable, "tools/check_npc_death_reward_oracle.py", "--selftest"])
     run([sys.executable, "tools/check_consumable_item_oracle.py", "--selftest"])
@@ -208,6 +210,7 @@ def main() -> int:
     run(["cmake", "--build", BUILD, f"-j{os.cpu_count() or 1}"], env=build_env)
     run([sys.executable, "tools/check_new_game_state_oracle.py"])
     run([sys.executable, "tools/check_npc_action_oracle.py"])
+    run([sys.executable, "tools/check_npc_damage_recovery_oracle.py"])
     run([sys.executable, "tools/check_player_attack_oracle.py"])
     run([sys.executable, "tools/check_player_shield_contact_oracle.py"])
     run([sys.executable, "tools/check_level_up_lifecycle_oracle.py"])

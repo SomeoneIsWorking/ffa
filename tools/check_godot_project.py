@@ -15,15 +15,17 @@ def godot_candidates() -> list[Path]:
     configured = os.environ.get("GODOT_BIN")
     if configured:
         candidates.append(Path(configured).expanduser())
+    preferred_dev = Path.home() / "dev" / "Godot_v4.6.2-stable_mono_linux_x86_64"
+    if preferred_dev.is_dir():
+        candidates.extend(sorted(preferred_dev.glob("Godot*")))
+    dev_root = Path.home() / "dev"
+    if dev_root.is_dir():
+        for path in sorted(dev_root.glob("Godot*/Godot*")):
+            candidates.append(path)
     for name in ("godot", "godot4"):
         resolved = shutil.which(name)
         if resolved:
             candidates.append(Path(resolved))
-    dev_root = Path.home() / "dev"
-    if dev_root.is_dir():
-        for path in sorted(dev_root.glob("Godot*/Godot*")):
-            if path.is_file() and os.access(path, os.X_OK):
-                candidates.append(path)
     return candidates
 
 
@@ -39,7 +41,15 @@ def find_godot() -> Path | None:
     return None
 
 
+def has_script_error(output: str) -> bool:
+    return "SCRIPT ERROR" in output or "Parse Error" in output
+
+
 def main() -> int:
+    if has_script_error("3 checks, 0 failed") or not all(
+        has_script_error(message) for message in ("SCRIPT ERROR: invalid call", "Parse Error: bad type")
+    ):
+        raise RuntimeError("Godot diagnostic selftest failed: clean/error outputs were not distinguished")
     godot = find_godot()
     if godot is None:
         print("Godot 4 executable not found.", file=sys.stderr)
@@ -57,8 +67,7 @@ def main() -> int:
     command = [str(godot), "--headless", "--path", str(project_root), "--editor", "--quit"]
     result = subprocess.run(command, capture_output=True, text=True, check=False)
     output = result.stdout + result.stderr
-    failures = [line for line in output.splitlines() if "SCRIPT ERROR" in line or "Parse Error" in line]
-    if result.returncode != 0 or failures:
+    if result.returncode != 0 or has_script_error(output):
         print(f"Godot project check failed using {godot}", file=sys.stderr)
         print(output, file=sys.stderr)
         return result.returncode or 1
@@ -106,7 +115,9 @@ def main() -> int:
         "res://godot/game/player_shield_block_self_test.gd",
         "res://godot/game/player_shield_contact_reaction_self_test.gd",
         "res://godot/game/npc_action_dispatcher_self_test.gd",
+        "res://godot/game/npc_step_motion_self_test.gd",
         "res://godot/game/native_npc_actor_self_test.gd",
+        "res://godot/game/npc_damage_reaction_self_test.gd",
         "res://godot/game/native_npc_roster_self_test.gd",
         "res://godot/game/native_npc_runtime_factory_self_test.gd",
         "res://godot/game/room_object_slots_self_test.gd",
@@ -146,6 +157,7 @@ def main() -> int:
         "res://godot/game/weapon_damage_resolver_self_test.gd",
         "res://godot/game/magic_damage_resolver_self_test.gd",
         "res://godot/game/fire_spell_hit_self_test.gd",
+        "res://godot/game/native_repeated_attack_self_test.gd",
         "res://godot/game/player_attack_objects_self_test.gd",
         "res://godot/game/steerable_attack_self_test.gd",
         "res://godot/game/standing_sword_special_self_test.gd",
@@ -165,7 +177,7 @@ def main() -> int:
             text=True,
             check=False,
         )
-        if test.returncode != 0:
+        if test.returncode != 0 or has_script_error(test.stdout + test.stderr):
             print(f"Godot self-test failed: {script}", file=sys.stderr)
             print(test.stdout + test.stderr, file=sys.stderr)
             return test.returncode or 1

@@ -33,6 +33,7 @@ func _test_decode_and_mutation() -> void:
 	wram[address + TargetState.RUNTIME_OBJECT_ID_OFFSET] = 0x0B
 	wram[address + TargetState.RUNTIME_DELAY_OFFSET] = 0x02
 	wram[address + TargetState.RUNTIME_DAMAGE_TIMER_OFFSET] = 0x3C
+	wram[address + TargetState.RUNTIME_SAVED_SPEED_OFFSET] = 11
 	wram[address + TargetState.RUNTIME_SPEED_OFFSET] = 0x07
 	wram[address + TargetState.RUNTIME_PENDING_POSE_OFFSET] = 0x03
 	wram[address + TargetState.RUNTIME_ACTION_COUNTER_OFFSET] = 0x06
@@ -64,7 +65,7 @@ func _test_decode_and_mutation() -> void:
 	_check(target.object_id == 0x0B and target.current_hp == 0x1234 and
 		target.pending_damage == 0x0056 and target.damage_timer == 0x3C and target.behavior_delay == 0x02 and
 		target.movement_speed == 0x07 and target.pending_pose_selector == 0x03 and
-		target.action_counter == 0x06 and
+		target.action_counter == 0x06 and target.saved_speed == 11 and
 		target.status_flags == 0xC0 and target.is_muted and target.is_sleeping,
 		"runtime fields remain separate and little-endian")
 	_check(target.physical_defense == 0x2A and target.magical_defense == 0x39,
@@ -83,6 +84,8 @@ func _test_decode_and_mutation() -> void:
 		"pending damage accepts an unsigned 16-bit runtime update")
 	_check(target.set_damage_timer(0x20) and target.damage_timer == 0x20,
 		"damage timer accepts an unsigned 8-bit runtime update")
+	_check(target.set_saved_speed(3) and target.saved_speed == 3 and not target.set_saved_speed(256) and
+		target.saved_speed == 3, "saved recovery speed has independent bounded storage")
 	_check(target.set_behavior_delay(0x20) and target.behavior_delay == 0x20,
 		"behavior delay accepts an unsigned 8-bit runtime update")
 	_check(target.set_movement_speed(0x04) and target.movement_speed == 0x04,
@@ -117,9 +120,9 @@ func _test_decode_and_mutation() -> void:
 		target.pending_damage == 0x8008,
 		"queue_damage installs the FFA pending-damage marker")
 	var timer_application: Dictionary = target.tick_behavior_timer()
-	_check(timer_application.ok and timer_application.damage_applied and timer_application.applied == 8 and
-		target.current_hp == 0 and target.pending_damage == 0 and timer_application.behavior_delay == 7,
-		"behavior timer applies and clears marked damage")
+	_check(timer_application.ok and not timer_application.damage_applied and
+		target.current_hp == 5 and target.pending_damage == 0x8008 and timer_application.behavior_delay == 7,
+		"behavior timer only reloads cadence; damage recovery owns the HP-application event")
 
 func _test_invalid_inputs() -> void:
 	var stats := PackedByteArray()

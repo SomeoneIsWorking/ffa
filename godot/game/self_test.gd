@@ -193,6 +193,10 @@ func _test_first_attack_hit() -> void:
 	hit = CombatResolver.first_player_attack_hit(attack, targets)
 	_check(hit.shielded and hit.collision_direction == 0x06,
 		"a cardinal target facing can overlap one axis of the target-to-attack diagonal")
+	targets[0]["direction"] = 0x96
+	hit = CombatResolver.first_player_attack_hit(attack, targets)
+	_check(hit.hit and hit.shielded and hit.collision_direction == 0x06,
+		"npcTestShield intersects the complete object direction byte, including a recovered diagonal")
 	targets[0]["position"] = attack.position
 	targets[0]["direction"] = 0x08
 	hit = CombatResolver.first_player_attack_hit(attack, targets)

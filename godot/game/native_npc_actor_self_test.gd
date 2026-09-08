@@ -18,6 +18,7 @@ func _init() -> void:
 	_test_object_jump_actor()
 	_test_alternate_action()
 	_test_shield_contact_reaction()
+	_test_damage_recovery()
 	_test_unported_action_boundary()
 	print("%d check(s) run, %d failed" % [_checks, _failures])
 	quit(1 if _failures != 0 else 0)
@@ -36,10 +37,11 @@ func _test_direct_action_actor() -> void:
 	var actor: RefCounted = actor_result.actor
 	var tick_result: Dictionary = actor.tick(Vector2i(0, 0), Vector2i(40, 40), 1)
 	_check(tick_result.ok and tick_result.phase == "action" and actor.current_action == 0x04 and
-		actor.current_behavior == 0x10,
+		actor.selected_behavior_index == 0x10,
 		"native actor selects and begins the direct Rabite step action")
-	_check(is_equal_approx(actor.position.x, 1.0 / 16.0) and actor.action_phase == 1,
-		"direct NPC step advances exactly one shared voxel and preserves its moving result")
+	_check(is_equal_approx(actor.position.x, 2.0 / 16.0) and actor.action_phase == 1 and
+		actor.object_speed == 2 and target.movement_speed == 6,
+		"source-spawn object stride two remains independent of the NPC cadence six")
 
 func _test_speed_action_sequence() -> void:
 	for default_speed in [0, 1, 6, 255]:
@@ -57,10 +59,10 @@ func _test_speed_action_sequence() -> void:
 			continue
 		var actor: RefCounted = created.actor
 		for action in [0x0E, 0x0F]:
-			actor.current_behavior = 1
+			actor.selected_behavior_index = 1
 			actor.current_action = action
 			var result: Dictionary = actor.tick(Vector2i.ZERO, Vector2i(40, 40), 1)
-			_check(result.ok and actor.current_action == -1 and actor.current_behavior == 0 and
+			_check(result.ok and actor.current_action == -1 and actor.selected_behavior_index == 0 and
 				target.behavior_delay == 1 and actor.position == Vector3.ZERO,
 				"speed action completes through the actor lifecycle without movement")
 			_check(target.movement_speed == (4 if action == 0x0E else default_speed),
@@ -85,7 +87,7 @@ func _test_status_suppression() -> void:
 	var tick_result: Dictionary = actor.tick(Vector2i.ZERO, Vector2i(40, 40), 1, true, status)
 	_check(tick_result.ok and tick_result.phase == "action" and
 		tick_result.status_suppression.sleep and int(tick_result.status_suppression.action) == 0x04 and
-		actor.position == Vector3.ZERO and actor.current_action == -1 and actor.current_behavior == 0,
+		actor.position == Vector3.ZERO and actor.current_action == -1 and actor.selected_behavior_index == 0,
 		"active Sleep replaces selected action $04 with FFA's completing action-zero path")
 
 func _test_object_jump_actor() -> void:
@@ -151,7 +153,7 @@ func _test_unported_action_boundary() -> void:
 	if not actor_result.ok:
 		return
 	var actor: RefCounted = actor_result.actor
-	actor.current_behavior = 1
+	actor.selected_behavior_index = 1
 	actor.current_action = 0x02
 	var tick_result: Dictionary = actor.tick(Vector2i(0, 0), Vector2i(40, 40), 50)
 	_check(tick_result.ok and tick_result.phase == "opaque_action_boundary" and
@@ -159,7 +161,7 @@ func _test_unported_action_boundary() -> void:
 		"native actor keeps unsupported projectile action behavior explicit")
 	_check(actor.position == Vector3.ZERO, "unported NPC action leaves the actor position unchanged")
 	actor.blocked_on_opaque_action = false
-	actor.current_behavior = 1
+	actor.selected_behavior_index = 1
 	actor.current_action = 0x1B
 	_check(actor.target_state.set_behavior_delay(1), "action $1b fixture restores the ready behavior delay")
 	var physics_idle_result: Dictionary = actor.tick(Vector2i.ZERO, Vector2i(40, 40), 50)
@@ -184,7 +186,7 @@ func _test_alternate_action() -> void:
 	if not actor_result.ok:
 		return
 	var actor: RefCounted = actor_result.actor
-	actor.current_behavior = 1
+	actor.selected_behavior_index = 1
 	actor.current_action = 0xC4
 	var tick_result: Dictionary = actor.tick(Vector2i(64, 64), Vector2i(45, 40), 50)
 	_check(tick_result.ok and tick_result.phase == "action" and not actor.blocked_on_opaque_action and
@@ -196,7 +198,7 @@ func _test_alternate_action() -> void:
 	_check(actor.target_state.set_behavior_delay(1), "alternate-action fixture restores the ready delay")
 	var terminal_result: Dictionary = actor.tick(Vector2i(64, 64), Vector2i(45, 40), 50)
 	_check(terminal_result.ok and terminal_result.phase == "action" and actor.current_action == -1 and
-		actor.current_behavior == 0 and actor.action_phase == 0 and
+		actor.selected_behavior_index == 0 and actor.action_phase == 0 and
 		terminal_result.action.movement == "profile_complete" and
 		not terminal_result.has("collision_preflight"),
 		"native actor consumes the profile terminal on the next action tick")
@@ -206,7 +208,7 @@ func _test_alternate_action() -> void:
 	_check(blocked_result.ok, "blocked alternate-action fixture initializes")
 	if blocked_result.ok:
 		var blocked_actor: RefCounted = blocked_result.actor
-		blocked_actor.current_behavior = 1
+		blocked_actor.selected_behavior_index = 1
 		blocked_actor.current_action = 0xC4
 		var blocked_tick: Dictionary = blocked_actor.tick(Vector2i(64, 64), Vector2i(45, 40), 50)
 		_check(blocked_tick.ok and blocked_tick.phase == "action" and
@@ -245,6 +247,91 @@ func _test_shield_contact_reaction() -> void:
 		_check(blocked.runtime_collision_flags == 0xB1 and blocked.target_state.behavior_delay == 1 and
 			blocked.target_state.damage_timer == 1 and reaction.player_direction == 0x01,
 			"blocked contact shield push still applies the source timers and collision class")
+
+func _test_damage_recovery() -> void:
+	var target := _target(1, 6, 50)
+	var created := Actor.create(target, Vector3(4.0, 2.0, 4.0), Dispatcher.DIRECTION_EAST,
+		Callable(self, "_floor_query"), RandomState.new(PackedByteArray([0]), 0, 0), -1,
+		PackedByteArray(), {}, 0x97)
+	var actor: RefCounted = created.actor
+	actor.selected_behavior_index = 0x20
+	actor.current_action = 4
+	actor.action_phase = 1
+	_check(target.queue_damage(10), "damage-recovery fixture queues marked damage")
+	var result: Dictionary = actor.begin_damage_reaction(5, Vector2i(67, 68))
+	_check(result.ok and result.snap_to_grid and actor.position == Vector3(3.8125, 2.0, 4.25) and
+		actor.runtime_object_direction == 5 and actor.runtime_collision_flags == 0x17 and
+		actor.current_action == -1 and actor.selected_behavior_index == 0 and target.saved_speed == 6 and
+		target.movement_speed == 1 and target.damage_timer == 60 and target.current_hp == 50,
+		"hit entry uses actual action rather than table index, snaps source bytes, and defers HP")
+	for _tick_index in 16:
+		result = actor.advance_damage_recovery()
+	_check(result.ok and result.due and actor.current_action == 5 and target.damage_timer == 44 and
+		target.current_hp == 50 and target.pending_damage == 0x800A,
+		"due recovery ticks select backward action but retain HP through exact threshold arrival")
+	result = actor.advance_damage_recovery()
+	_check(result.ok and result.damage_application.applied == 10 and target.current_hp == 40 and
+		target.pending_damage == 0 and target.movement_speed == 6 and target.saved_speed == 0 and
+		target.damage_timer == 43 and target.behavior_delay == 1 and actor.runtime_object_direction == 10,
+		"threshold phase applies marked HP, restores speed, reverses mask, and retains captured delay")
+	var recovery_ticks := 0
+	while target.damage_timer != 0 and recovery_ticks < 100:
+		result = actor.advance_damage_recovery()
+		recovery_ticks += 1
+	_check(result.ok and target.damage_timer == 0 and actor.runtime_collision_flags == 0x97 and
+		target.current_hp == 40 and recovery_ticks > 1,
+		"expiry restores original collision class without reapplying consumed damage")
+	var before: Dictionary = actor.reaction_state()
+	_check(not actor.begin_damage_reaction(1, Vector2i(-1, 0)).ok and actor.reaction_state() == before,
+		"invalid snap source fails before reaction mutation")
+	_check(target.set_behavior_delay(1) and target.set_damage_timer(44) and target.queue_damage(45),
+		"lethal threshold fixture initializes")
+	result = actor.advance_damage_recovery()
+	_check(result.ok and result.phase == "dead" and not actor.active and actor.current_action == -1 and
+		actor.action_phase == 0 and target.current_hp == 0,
+		"lethal pending damage clears actual action and stops the native actor")
+	var moving: RefCounted = Actor.create(_target(1, 6, 50), Vector3(4, 2, 4), Dispatcher.DIRECTION_EAST,
+		Callable(self, "_floor_query"), RandomState.new(PackedByteArray([0]), 0, 0), -1,
+		PackedByteArray(), {}, 0x91).actor
+	moving.current_action = 0xC4
+	moving.selected_behavior_index = 1
+	result = moving.begin_damage_reaction(2, Vector2i(64, 64))
+	_check(result.ok and not result.snap_to_grid and moving.current_action == 0xC4 and
+		moving.target_state.movement_speed == 6,
+		"high actual action is retained even when its behavior-table index is small")
+	result = moving.tick(Vector2i(64, 64), Vector2i(100, 100), 50)
+	_check(result.ok and result.collision_preflight.allowed and moving.runtime_collision_flags == 0x10,
+		"accepted action preflight preserves recovering live high bits")
+	moving.target_state.set_behavior_delay(1)
+	result = moving.tick(Vector2i(64, 64), Vector2i(100, 100), 50)
+	_check(result.ok and moving.current_action == -1 and moving.runtime_collision_flags == 0x91 and
+		moving.target_state.damage_timer > 0,
+		"profile terminal explicitly restores complete NPC_DATA flags even during damage recovery")
+	var ordinary: RefCounted = Actor.create(_target(1, 6, 50), Vector3(4, 0, 4), 1,
+		Callable(self, "_floor_query"), RandomState.new(PackedByteArray([0]), 0, 0), -1,
+		PackedByteArray(), {}, 0x91).actor
+	ordinary.begin_damage_reaction(1, Vector2i(64, 64))
+	for _step in 5:
+		result = ordinary.tick(Vector2i(roundi(ordinary.position.x * 16), roundi(ordinary.position.z * 16)),
+			Vector2i(100, 100), 50)
+	_check(result.ok and ordinary.current_action == -1 and ordinary.runtime_collision_flags == 0x11 and
+		ordinary.target_state.damage_timer == 55,
+		"ordinary backward action completes naturally without restoring its recovering class")
+	var shielded: RefCounted = Actor.create(_target(1, 6, 50), Vector3.ZERO, Dispatcher.DIRECTION_WEST,
+		Callable(self, "_floor_query"), RandomState.new(PackedByteArray([0]), 0, 0), -1,
+		PackedByteArray(), {}, 0x91).actor
+	shielded.apply_shield_contact_reaction(1, 1)
+	result = shielded.advance_damage_recovery()
+	_check(result.ok and shielded.runtime_collision_flags == 0x91 and shielded.target_state.damage_timer == 0 and
+		shielded.target_state.current_hp == 50,
+		"existing one-tick shield reaction restores its original class without damage")
+	var near_diagonal: RefCounted = Actor.create(_target(1, 6, 50), Vector3(67, 0, 68) / 16.0,
+		Dispatcher.DIRECTION_EAST, Callable(self, "_floor_query"),
+		RandomState.new(PackedByteArray([0]), 0, 0), -1, PackedByteArray(), {}, 0x91).actor
+	result = near_diagonal.begin_attack_damage_reaction(Vector3(69, 0, 70) / 16.0, Vector2i(67, 68))
+	_check(result.ok and near_diagonal.position == Vector3(64, 0, 72) / 16.0 and
+		near_diagonal.runtime_object_direction == 1,
+		"production damage entry resolves east from snapped target instead of presnap southeast")
 
 func _target(delay: int, speed: int, hp: int) -> RefCounted:
 	var stats := PackedByteArray()

@@ -49,8 +49,8 @@ func _test_normal_completion(facing: int, allowed: bool) -> void:
 		_check(result.ok and result.completed == should_complete and runtime.is_active() != should_complete and
 			player.attack.main_state == (0 if should_complete else 2),
 			"completion restores normal input exactly when the executor has no remaining work")
-	_check(_published_probes == (4 if allowed else 0) and audio.requests.is_empty(),
-		"ordinary completion publishes only active probes and no special completion sound")
+	_check(_published_probes == (1 if allowed else 0) and audio.requests.is_empty(),
+		"ordinary completion scans only its entry placement, never the three timer-wait frames")
 	_check(not AttackStep.needs_advance(runtime, player), "normal idle state does not schedule a second completion")
 	player.tick(0, _floor, runtime.is_active())
 	_check(player.tick(InputFrame.A, _floor, runtime.is_active()), "completion admits the next fresh attack edge")

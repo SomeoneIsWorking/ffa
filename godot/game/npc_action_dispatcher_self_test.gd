@@ -64,18 +64,33 @@ func _test_turns_and_faces(floor_query: Callable) -> void:
 		"actions $0a-$0d face toward or away from the player on the requested axis")
 
 func _test_steps_and_results(floor_query: Callable) -> void:
-	var forward := Dispatcher.dispatch(0x04, Dispatcher.DIRECTION_EAST, 0, Vector3.ZERO, floor_query)
+	var context := {"actor_source": Vector2i(80, 80), "object_speed": 2, "collision_flags": 0x91}
+	var forward := Dispatcher.dispatch(0x04, Dispatcher.DIRECTION_EAST, 0, Vector3.ZERO, floor_query, context)
 	_check(forward.ok and forward.action_result == 1 and not forward.complete and
-		is_equal_approx(forward.position.x, VoxelScale.VOXEL_SIZE),
-		"action $04 advances one shared voxel and returns the FFA moving result")
-	var backward := Dispatcher.dispatch(0x05, Dispatcher.DIRECTION_NORTH, 0, Vector3.ZERO, floor_query)
+		is_equal_approx(forward.position.x, 2 * VoxelScale.VOXEL_SIZE),
+		"action $04 advances the explicit source object stride and returns the moving result")
+	var backward := Dispatcher.dispatch(0x05, Dispatcher.DIRECTION_NORTH, 0, Vector3.ZERO, floor_query, context)
 	_check(backward.ok and backward.action_result == 1 and backward.position.z > 0.0,
 		"action $05 uses the reversed direction on its initial phase")
-	var blocked := Dispatcher.dispatch(0x04, Dispatcher.DIRECTION_EAST, 2, Vector3.ZERO, floor_query)
+	_check(backward.direction == Dispatcher.DIRECTION_SOUTH and backward.object_direction_byte == 0xB8,
+		"backward phase zero retains the reversed runtime direction for subsequent steps")
+	var continuing_context := context.duplicate()
+	continuing_context.actor_source = backward.source_pixels
+	var continuing := Dispatcher.dispatch(0x05, backward.direction, 1, backward.position, floor_query, continuing_context)
+	_check(continuing.ok and continuing.position.z > backward.position.z and continuing.direction == 8,
+		"backward phase one continues away instead of undoing the initial movement")
+	var diagonal := Dispatcher.dispatch(0x05, 5, 0, Vector3.ZERO, floor_query, context)
+	_check(diagonal.ok and diagonal.direction == 2 and diagonal.position.x < 0 and diagonal.position.z == 0,
+		"backward diagonal initialization reverses the first source-priority axis")
+	var diagonal_forward := Dispatcher.dispatch(0x04, 5, 0, Vector3.ZERO, floor_query, context)
+	_check(diagonal_forward.ok and diagonal_forward.direction == 5 and diagonal_forward.position.x > 0 and
+		diagonal_forward.position.z == 0 and diagonal_forward.object_direction_byte == 0x95,
+		"forward diagonal retains the mask while moving on the source-priority axis")
+	var blocked := Dispatcher.dispatch(0x04, Dispatcher.DIRECTION_EAST, 2, Vector3.ZERO, floor_query, context)
 	_check(blocked.ok and blocked.action_result == 0 and blocked.complete,
 		"action $04 completes after the FFA blocked result is presented again")
 	var rejected := Dispatcher.dispatch(0x04, Dispatcher.DIRECTION_EAST, 0, Vector3(1.0, 0.0, 0.0),
-		Callable(self, "_blocked_floor_query"))
+		Callable(self, "_blocked_floor_query"), context)
 	_check(rejected.ok and rejected.action_result == 2 and not rejected.complete,
 		"movement collision returns the evidenced blocked action result")
 

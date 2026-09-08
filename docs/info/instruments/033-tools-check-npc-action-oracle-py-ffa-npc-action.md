@@ -11,7 +11,9 @@ tools/check_npc_action_oracle.py + ffa-npc-action-oracle + godot/game/npc_action
 
 ## Validated by
 
-TRUSTED: 2026-09-05 byte-identical live run produced 496/496 nonzero cases and 37,008/37,008 exact guest/native behavior ticks, split 248/248 allowed/blocked and 124/124 in each direction. The matrix includes speed actions `$0e/$0f` and the existing high-motion families. Before the speed fix, the comparator reported `0f.east.allowed tick 0 after.movement_speed: guest=9 native=246`; the fixture poisons mutable speed independently of the decoded stat speed. Phase and movement-speed mutations must both be rejected. It forces isolated NPC/object records and the collision verdict, so it cannot see organic selector/spawn reachability, natural ROM-metatile-to-authored-floor projection, object-to-object collision, applied billboard pose, RNG/session scheduling, or whole-frame/cycle timing. Speed actions require zero collision preflights; high-motion cases require one initial preflight.
+TRUSTED: 2026-09-05 byte-identical guest/native comparison matches 528/528 cases and 37,760/37,760 behavior ticks. It retains 496 cases / 37,008 ticks for speed and high-motion families and adds 32 forward/backward cases / 752 ticks across cardinal/diagonal directions and both tile verdicts. The real spawnNPC argument at createObject supplies physical stride2; the native default is compared against that measurement independently of behavior cadence9. Phase, movement-speed, and backward diagonal object-direction mutations are rejected.
+
+The fixture explicitly clears the source physics-bypass flags and injects only tile collision verdicts. Step cases compare full object direction, aligned-only source tile queries, grid completion, and backward facing restoration. Existing high-motion terminal cases also prove their own source collision-restoration call; ordinary action completion does not substitute for it. The fixture cannot see natural selector/spawn reachability, authored terrain projection, object-to-object collision, applied billboard pose, global scheduling, or whole-frame/cycle timing.
 
 ## Known failure modes
 

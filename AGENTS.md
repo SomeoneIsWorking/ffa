@@ -57,6 +57,11 @@ position seam; the session composes it and never substitutes `native-actors.txt`
 may issue semantic SFX/music requests but never executes a guest machine to produce shipping audio.
 `godot/game/ffa_window_transition.gd` owns source-timed window row state; app overlays only draw its
 visible source-row range, following FFA's separation of document state from window rendering.
+`godot/game/npc_damage_reaction.gd` owns pure hit/recovery transitions, while the NPC actor applies
+their position, direction, collision-class, and deferred-HP events. `npc_step_motion.gd` owns the
+grid-aligned forward/backward step; physical object stride is independent of NPC behavior cadence.
+Attack-object collision events are emitted at source placement updates, separately from retained
+render probes; an attack-wide hit latch must not substitute for per-NPC recovery.
 `godot/game/attack_record_placement.gd` owns normal-record source placement and tile preflight;
 attack-object dispatch owns slot lifetime, while moving and target-relative states own their distinct placement routes.
 `godot/game/standing_sword_special.gd` owns the held-A special lifetime independently of attack slots;

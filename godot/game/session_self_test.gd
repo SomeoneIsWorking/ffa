@@ -574,7 +574,7 @@ func _run_real_session() -> void:
 		Vector3(-8.0 * VoxelScale.VOXEL_SIZE, 0.0, 0.0)
 	projectile_session._npc_actor.direction = Dispatcher.DIRECTION_EAST
 	projectile_session._npc_actor.projectile_type = 0
-	projectile_session._npc_actor.current_behavior = 1
+	projectile_session._npc_actor.selected_behavior_index = 1
 	projectile_session._npc_actor.current_action = 0x02
 	_check(projectile_session._npc_actor.target_state.set_behavior_delay(1),
 		"projectile integration fixture restores the NPC action timer")

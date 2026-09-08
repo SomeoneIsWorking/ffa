@@ -13,6 +13,7 @@ const RUNTIME_SPEED_OFFSET: int = 0x02
 const RUNTIME_PENDING_POSE_OFFSET: int = 0x03
 const RUNTIME_ACTION_COUNTER_OFFSET: int = 0x07
 const RUNTIME_DAMAGE_TIMER_OFFSET: int = 0x08
+const RUNTIME_SAVED_SPEED_OFFSET: int = 0x09
 const RUNTIME_STATUS_FLAGS_OFFSET: int = 0x0A
 const RUNTIME_CURRENT_HP_OFFSET: int = 0x0C
 const RUNTIME_PENDING_DAMAGE_OFFSET: int = 0x0E
@@ -89,6 +90,10 @@ var damage_timer: int:
 	get:
 		return _damage_timer
 
+var saved_speed: int:
+	get:
+		return _saved_speed
+
 var behavior_delay: int:
 	get:
 		return _behavior_delay
@@ -151,6 +156,7 @@ var _touch_damage: int = 0
 var _touch_status_effect: int = 0
 var _has_shield: bool = false
 var _damage_timer: int = 0
+var _saved_speed: int = 0
 var _behavior_delay: int = 0
 var _movement_speed: int = 0
 var _default_movement_speed: int = 0
@@ -201,7 +207,8 @@ static func from_wram(wram: PackedByteArray, slot: int, stats_record: PackedByte
 		int(wram[address + RUNTIME_ACTION_COUNTER_OFFSET]),
 		int(wram[address + RUNTIME_STATUS_FLAGS_OFFSET]),
 		_read_u16_le(wram, address + RUNTIME_STATS_POINTER_OFFSET),
-		_read_u16_le(wram, address + RUNTIME_DATA_POINTER_OFFSET))
+		_read_u16_le(wram, address + RUNTIME_DATA_POINTER_OFFSET),
+		int(wram[address + RUNTIME_SAVED_SPEED_OFFSET]))
 	return {"ok": true, "state": state}
 
 ## Construct a native target after setup has decoded the same fields that spawnNPC writes. This is
@@ -210,7 +217,7 @@ static func from_wram(wram: PackedByteArray, slot: int, stats_record: PackedByte
 static func from_native_values(slot: int, object_id_value: int, current_hp_value: int,
 		behavior_delay_value: int, movement_speed_value: int, status_flags_value: int, stats_pointer_value: int,
 		data_pointer_value: int, stats_record: PackedByteArray, damage_timer_value: int = 0,
-		pending_pose_value: int = 0xFF, action_counter_value: int = 0) -> Dictionary:
+		pending_pose_value: int = 0xFF, action_counter_value: int = 0, saved_speed_value: int = 0) -> Dictionary:
 	var state := new()
 	if slot < 0 or slot >= NPC_RUNTIME_RECORD_COUNT:
 		return _failure("runtime slot %d is outside 0..%d" % [slot, NPC_RUNTIME_RECORD_COUNT - 1])
@@ -220,8 +227,8 @@ static func from_native_values(slot: int, object_id_value: int, current_hp_value
 		not _is_u8(movement_speed_value) or not _is_u8(status_flags_value)):
 		return _failure("native target runtime values are outside their byte widths")
 	if not _is_u8(damage_timer_value) or not _is_u8(pending_pose_value) or \
-		not _is_u8(action_counter_value):
-		return _failure("native damage timer, pending pose selector, and action counter must be unsigned bytes")
+		not _is_u8(action_counter_value) or not _is_u8(saved_speed_value):
+		return _failure("native damage timer, saved speed, pending pose selector, and action counter must be unsigned bytes")
 	if not _is_u16(stats_pointer_value) or not _is_u16(data_pointer_value):
 		return _failure("native target pointers must be unsigned 16-bit values")
 	if stats_record.size() != NPC_STATS_RECORD_SIZE:
@@ -234,7 +241,7 @@ static func from_native_values(slot: int, object_id_value: int, current_hp_value
 		int(stats_record[STATS_TOUCH_STATUS_OFFSET]), damage_timer_value, behavior_delay_value,
 		movement_speed_value, int(stats_record[STATS_MOVEMENT_SPEED_OFFSET]), pending_pose_value, action_counter_value,
 		status_flags_value,
-		stats_pointer_value, data_pointer_value)
+		stats_pointer_value, data_pointer_value, saved_speed_value)
 	return {"ok": true, "state": state}
 
 ## HP, deferred damage, and the damage timer are mutable runtime values. No damage formula or
@@ -272,6 +279,14 @@ func set_damage_timer(value: int) -> bool:
 	if not _is_u8(value):
 		return _reject("damage_timer must be an unsigned 8-bit value")
 	_damage_timer = value
+	return true
+
+func set_saved_speed(value: int) -> bool:
+	if not _can_mutate():
+		return false
+	if not _is_u8(value):
+		return _reject("saved_speed must be an unsigned 8-bit value")
+	_saved_speed = value
 	return true
 
 func set_behavior_delay(value: int) -> bool:
@@ -327,8 +342,8 @@ func add_status_flags(mask: int) -> Dictionary:
 		"status_flags": _status_flags}
 
 ## Advance the delay byte used by npcRunBehavior at bank03:$404a. At one, the ROM decrements to
-## zero, reloads the movement speed, and only then processes marked deferred damage. The separate
-## +8 damage timer is knockback state and is not consumed by this behavior cadence.
+## zero and reloads movement speed. The actor's damage-recovery phase separately consumes +8
+## and decides when marked damage applies; a due behavior tick alone does not apply damage.
 func tick_behavior_timer() -> Dictionary:
 	if not _can_mutate():
 		return {"ok": false, "error": _validation_error}
@@ -336,13 +351,7 @@ func tick_behavior_timer() -> Dictionary:
 		_behavior_delay = (_behavior_delay - 1) & 0xFF
 		return {"ok": true, "phase": "waiting", "damage_applied": false, "behavior_delay": _behavior_delay}
 	_behavior_delay = _movement_speed
-	if (_pending_damage & 0x8000) == 0:
-		return {"ok": true, "phase": "ready", "damage_applied": false, "behavior_delay": _behavior_delay}
-	var applied := apply_pending_damage()
-	applied["phase"] = "damage_applied"
-	applied["behavior_delay"] = _behavior_delay
-	applied["damage_applied"] = true
-	return applied
+	return {"ok": true, "phase": "ready", "damage_applied": false, "behavior_delay": _behavior_delay}
 
 ## Apply the already-decoded deferred damage exactly as damageNpc does at bank03:$48d7.
 ## Damage calculation, shields, and elemental policy belong to the caller; this only clears the
@@ -361,7 +370,7 @@ func _install(slot: int, address: int, object_id_value: int, hp: int, deferred_d
 		physical: int, magical: int, weaknesses: int, immunities: int, touch_elements: int,
 		touch_value: int, touch_status: int, damage_timer: int, behavior_delay: int, movement_speed: int,
 		default_speed: int, pending_pose: int, action_counter_value: int, status: int, stats_pointer: int,
-		data_pointer: int) -> void:
+		data_pointer: int, saved_speed_value: int) -> void:
 	_runtime_slot = slot
 	_runtime_address = address
 	_object_id = object_id_value
@@ -376,6 +385,7 @@ func _install(slot: int, address: int, object_id_value: int, hp: int, deferred_d
 	_touch_status_effect = touch_status
 	_has_shield = (touch_elements & (1 << TOUCH_SHIELD_BIT)) != 0
 	_damage_timer = damage_timer
+	_saved_speed = saved_speed_value
 	_behavior_delay = behavior_delay
 	_movement_speed = movement_speed
 	_default_movement_speed = default_speed
