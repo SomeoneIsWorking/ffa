@@ -222,7 +222,8 @@ func _test_real_rom_if_supplied() -> void:
 			"supplied sword program preserves its first source-space offset and terminator")
 	var item_animations := AttackFrameDecoder.decode_item_animation_set(loaded.bytes)
 	_check(item_animations.ok and item_animations.animation_types[1] == 0x08 and
-		item_animations.animation_types[5] == 0x0c and item_animations.animation_types[0x17] == 0x0f and
+		item_animations.animation_types[5] == 0x0c and item_animations.animation_types[0x15] == 0x0f and
+		item_animations.animation_types[0x17] == 0x0c and
 		item_animations.frames.has(0x08) and item_animations.frames.has(0x0f),
 		"supplied item/spell selections preserve Cure, Fire, and spell-book attack frame families")
 	var poses := PlayerDecoder.decode_pose_set(loaded.bytes)

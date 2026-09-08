@@ -700,8 +700,10 @@ flip bit.
 `love/app/probe.lua` maps bounded commands from the optional forked engine probe module through the
 normal input owner and publishes a bounded simulation snapshot; its Lua selftest covers both an
 accepted input command and a rejected non-command request.
-`love/assets/attack.lua` decodes the source sword header and all sixteen directional programs, while
-`love/game/active_attack.lua` advances the selected records at the source speed-tick cadence; the
+`love/assets/attack.lua` decodes the source sword header and all sixteen directional programs, the
+96-entry attack-frame pointer table, the 65 public item/spell frame selections with source control-bit
+follow-ups, and Fire's 16 bounded homing patterns; `love/game/active_attack.lua` advances the
+selected sword records at the source speed-tick cadence; the
 LÖVE app starts that timeline from the accepted A edge and blocks movement until completion.
 `love/game/attack_runtime.lua` resolves each placed record through the shared first-hit owner against
 the decoded authored NPC roster, records the source collision direction, derives the canonical
@@ -762,7 +764,8 @@ window/audio presentation, authored trigger integration, room-story state, and f
 remain unported.
 Reward-class NPC deaths now use the source XP/gold bonus and three-byte drop sequence at the LÖVE NPC
 recovery boundary, and the bounded script-event owner can apply flag, money, and inventory operations;
-offensive attack-object execution and room-script trigger integration are still absent.
+offensive attack-object execution and room-script trigger integration are still absent; the decoded
+item/spell frame families are an asset prerequisite, not execution evidence.
 The Lua selftest passes against synthetic discriminators, and a real-source parse loads 3,764 authored
 cells, 21 climb records, and spawn `(77, 3, 44.5)`. The actual LÖVE 11.5 engine path exits successfully
 through direct, deflated-ZIP, and one-level nested-ZIP `--ffa-rom` inputs under `xvfb-run -a env

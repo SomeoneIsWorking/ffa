@@ -536,6 +536,16 @@ assert(item_tables and not item_tables_error and table_count(item_tables.items) 
     and #item_tables.spells == 8
     and #item_tables.equipment == 46 and item_tables.items[9].multi_use
     and item_tables.items[9].default_amount == 2 and item_tables.spells[1].mana_cost == 2)
+local item_attack_set, item_attack_error = AttackAssets.decode_item_animation_set(real_rom)
+assert(item_attack_set and not item_attack_error and #item_attack_set.animation_types == 65
+    and item_attack_set.animation_types[1] == 0x08 and item_attack_set.animation_types[5] == 0x0C
+    and item_attack_set.animation_types[0x15] == 0x0F
+    and item_attack_set.animation_types[0x17] == 0x0C and item_attack_set.frames[0x0F]
+    and item_attack_set.frames[0x18])
+assert(not AttackAssets.decode_animation_frame("", 0))
+local fire_patterns, fire_pattern_error = AttackAssets.decode_fire_homing_patterns(real_rom)
+assert(fire_patterns and not fire_pattern_error and #fire_patterns.patterns == 16
+    and #fire_patterns.patterns[1].steps > 0)
 local progression_tables, progression_tables_error = ProgressionAssets.decode(real_rom)
 assert(progression_tables and not progression_tables_error and progression_tables.thresholds[1] == 0
     and progression_tables.thresholds[2] == 16 and progression_tables.thresholds[101] == 0x0FFFFF
