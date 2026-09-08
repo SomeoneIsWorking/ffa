@@ -205,7 +205,9 @@ function App:update(delta_seconds)
             local spawned = self.projectile_runtime:spawn(request, self.simulation.position)
             assert(spawned.ok, spawned.error)
         end
-        local projectile_update = self.projectile_runtime:tick(self.simulation.position, self.targets)
+        local player_facing = FACING_INDEX[self.simulation.facing]
+        local projectile_update = self.projectile_runtime:tick(self.simulation.position, player_facing,
+            self.targets)
         assert(projectile_update.ok, projectile_update.error)
         for _, hit in ipairs(projectile_update.hits) do
             self.player_hp = math.max(self.player_hp - hit.damage, 0)

@@ -29,6 +29,7 @@ local PlayerHitDamage = require("love.game.player_hit_damage")
 local ProjectileAssets = require("love.assets.projectile")
 local ProjectileDamage = require("love.game.projectile_damage")
 local ProjectileRuntime = require("love.game.projectile_runtime")
+local PlayerShieldBlock = require("love.game.player_shield_block")
 local Random = require("love.game.random")
 local Npc = require("love.assets.npc")
 local NpcRoster = require("love.assets.npc_roster")
@@ -574,12 +575,37 @@ assert(random_state:next_byte() == expected_random and random_state.state0 == 1)
 local projectile_runtime = ProjectileRuntime.new()
 projectile_runtime:configure(projectile_tables.definitions, world,
     { next_byte = function() return 0 end }, { total_dp = 0, elemental_resistances = 0 })
+local shielded_projectile = PlayerShieldBlock.projectile(
+    { x = 1, y = 0, z = 1 }, 1, { x = 0, y = 0, z = 1 }, 1, 0x80, 0x80, 0)
+assert(shielded_projectile.ok and shielded_projectile.shielded
+    and shielded_projectile.collision_direction == 2)
+local diagonal_shield = PlayerShieldBlock.projectile(
+    { x = 1, y = 0, z = 1 }, 1, { x = 0, y = 0, z = 0 }, 1, 0x80, 0x80, 0)
+assert(diagonal_shield.ok and diagonal_shield.shielded
+    and diagonal_shield.collision_direction == 6)
+local unshielded_projectile = PlayerShieldBlock.projectile(
+    { x = 1, y = 0, z = 1 }, 0, { x = 0, y = 0, z = 1 }, 1, 0x80, 0x80, 0)
+assert(unshielded_projectile.ok and not unshielded_projectile.shielded)
 local projectile_spawn = projectile_runtime:spawn({ position = { x = 1, y = 0, z = 1 },
     direction = 1, owner_object_id = 7, projectile_type = 0 }, { x = 1.5, y = 0, z = 1 })
 assert(projectile_spawn.ok and projectile_spawn.spawned and #projectile_spawn.projectile.pose.tiles == 8)
-local projectile_tick = projectile_runtime:tick({ x = 1.5, y = 0, z = 1 }, {})
+local projectile_tick = projectile_runtime:tick({ x = 1.5, y = 0, z = 1 }, 0, {})
 assert(projectile_tick.ok and #projectile_tick.hits == 1 and projectile_tick.hits[1].damage == 11
     and #projectile_runtime.projectiles == 0)
+local random_reads = 0
+local shielded_runtime = ProjectileRuntime.new()
+shielded_runtime:configure(projectile_tables.definitions, world,
+    { next_byte = function()
+        random_reads = random_reads + 1
+        return 0
+    end }, { total_dp = 0, elemental_resistances = 0,
+        shield_elements = 0x80, main_game_state = 0 })
+local shield_hit = { position = { x = 1, y = 0, z = 1 }, direction = 1,
+    power = 23, element = 0x80, status_effect = 0 }
+local shield_damage, shield_error = shielded_runtime:_damage_result(shield_hit,
+    { x = 1.5, y = 0, z = 1 }, 1)
+assert(shield_damage and not shield_error and shield_hit.shielded
+    and shield_hit.damage == 0 and random_reads == 0)
 local projectile_blocker = PropCollision.new({ entries = { {
     model = blocking_model, position = { x = 1.53125, y = 0, z = 1.03125 },
 } } })
@@ -589,7 +615,7 @@ blocked_projectile_runtime:configure(projectile_tables.definitions, world,
     projectile_blocker)
 assert(blocked_projectile_runtime:spawn({ position = { x = 1, y = 0, z = 1 },
     direction = 1, owner_object_id = 7, projectile_type = 0 }, { x = 99, y = 0, z = 99 }).spawned)
-local blocked_projectile_tick = blocked_projectile_runtime:tick({ x = 99, y = 0, z = 99 }, {})
+local blocked_projectile_tick = blocked_projectile_runtime:tick({ x = 99, y = 0, z = 99 }, 0, {})
 assert(blocked_projectile_tick.ok and blocked_projectile_tick.results[1].phase == "blocked"
     and #blocked_projectile_runtime.projectiles == 0)
 local free_projectile = NpcProjectile.create(projectile_tables.definitions[1],

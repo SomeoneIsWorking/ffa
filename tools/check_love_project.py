@@ -40,6 +40,7 @@ LUA_FILES = (
     "love/game/player_hit_damage.lua",
     "love/game/projectile_damage.lua",
     "love/game/projectile_runtime.lua",
+    "love/game/player_shield_block.lua",
     "love/game/player_combat.lua",
     "love/game/random.lua",
     "love/game/collision_direction.lua",

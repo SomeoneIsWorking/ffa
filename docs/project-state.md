@@ -726,8 +726,10 @@ representative object-jump, handler, cadenced, melee, actor lifecycle, selector-
 direction-to-pose transitions; organic selection/spawn and whole-session timing remain unverified.
 `love/assets/projectile.lua` decodes all 40 projectile rows and `love/game/npc_projectile.lua`
 executes the source `$60` melee, `$62` cardinal, and `$72` free-direction movement families through
-`love/game/projectile_runtime.lua`'s three slots. `love/game/projectile_damage.lua` applies the
-source elemental-resistance and `playerHit` scalar, and the app applies the resulting player damage.
+`love/game/projectile_runtime.lua`'s three slots. `love/game/player_shield_block.lua` applies the
+source directional/elemental projectile shield gate before RNG or damage, while
+`love/game/projectile_damage.lua` applies the source elemental-resistance and `playerHit` scalar;
+the app applies the resulting player damage.
 `love/app/probe.lua` publishes the active step, latest collision result, and damage amount when the
 optional probe is enabled.
 The Lua selftest passes against synthetic discriminators, and a real-source parse loads 3,764 authored
@@ -737,7 +739,7 @@ successfully from `xvfb-run -a env LIBGL_ALWAYS_SOFTWARE=1 SDL_AUDIODRIVER=dummy
 with the validated ROM and authored data.
 
 Gap: ROM selection/private asset decoding, complete FFA-derived art coverage, organic high-action
-actor timing, projectile status/shield effects, object-to-object and source-tile collision,
+actor timing, projectile status effects, object-to-object and source-tile collision,
 non-sword execution, audio, saves, full UI, and true 3D presentation have not been ported. The optional
 interactive probe still requires a built `LOVE_PROBE=ON` forked engine; the installed stock binary
 cannot expose that control channel. The 2.5D renderer is an explicit migration adapter, not proof

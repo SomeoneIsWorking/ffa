@@ -1,6 +1,7 @@
 local ProjectileAssets = require("love.assets.projectile")
 local NpcProjectile = require("love.game.npc_projectile")
 local ProjectileDamage = require("love.game.projectile_damage")
+local ShieldBlock = require("love.game.player_shield_block")
 
 local ProjectileRuntime = {}
 ProjectileRuntime.__index = ProjectileRuntime
@@ -85,9 +86,23 @@ function ProjectileRuntime:_owner_state(targets, owner_object_id)
     return { ok = true, active = false }
 end
 
-function ProjectileRuntime:_damage_result(hit)
+function ProjectileRuntime:_damage_result(hit, player_position, player_facing)
     if not self.player_combat or not self.random_state then
         return nil, "projectile hit requires player combat and random state"
+    end
+    local shield = ShieldBlock.projectile(player_position, player_facing, hit.position, hit.direction,
+        self.player_combat.shield_elements or 0, hit.element, self.player_combat.main_game_state or 0)
+    if not shield.ok then
+        return nil, shield.error
+    end
+    if shield.shielded then
+        for key, value in pairs(shield) do
+            hit[key] = value
+        end
+        hit.damage = 0
+        self.last_player_damage = 0
+        self.last_hit = hit
+        return shield
     end
     local damage = ProjectileDamage.resolve(hit.power, hit.element, hit.status_effect,
         self.player_combat.total_dp, self.player_combat.elemental_resistances,
@@ -103,7 +118,7 @@ function ProjectileRuntime:_damage_result(hit)
     return damage
 end
 
-function ProjectileRuntime:tick(player_position, targets)
+function ProjectileRuntime:tick(player_position, player_facing, targets)
     local results = {}
     local hits = {}
     self.last_player_damage = -1
@@ -127,7 +142,7 @@ function ProjectileRuntime:tick(player_position, targets)
         end
         results[#results + 1] = result
         if result.phase == "hit_player" then
-            local _, damage_error = self:_damage_result(result)
+            local _, damage_error = self:_damage_result(result, player_position, player_facing)
             if damage_error then
                 return failure(damage_error)
             end
