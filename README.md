@@ -35,10 +35,11 @@ LÖVE also accepts drag/drop or a typed path. ZIPs may contain one nested ZIP an
 one SHA-1-matching 256 KiB image; archive paths, entry counts, compressed bytes, expanded bytes,
 and duplicate matches are bounded before replacing the private install. An `.env` entry, `--rom`,
 or repo-local drop-in remains available for automated and developer setups. Once a ROM is loaded,
-press `M` to open the LÖVE system page and save/load the currently ported player checkpoint, including
-level/XP/money/script flags and inventory/loadout state, in one of two private slots. NPC death rewards
-and the supported self-target/item-status effects are ported; level-up effects, item-selection UI,
-offensive item/spell execution, audio, and room-story persistence remain open.
+press `M` to open the LÖVE item/magic/equipment menu; use arrows and `Z` to select the active loadout,
+then navigate to its system page for two-step save/load commands. The checkpoint includes level/XP/money,
+script flags, resources, and inventory/loadout state in one of two private slots. NPC death rewards
+and the supported self-target/item-status effects are ported; level-up effects, offensive item/spell
+execution, audio, and room-story persistence remain open.
 
 The current LÖVE2D slice shows setup until a validated ROM is installed, then opens on the authored
 terrain view. Arrow keys move the ported player at one 1/16-cell per fixed FFA logic tick. When

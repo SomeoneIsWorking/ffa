@@ -104,4 +104,22 @@ function PlayerCombat.refresh(combat, stats)
         total_dp = combat.total_dp }
 end
 
+function PlayerCombat.refresh_from_inventory(combat, inventory, stats)
+    if type(combat) ~= "table" or type(combat.definitions) ~= "table" or type(inventory) ~= "table" then
+        return { ok = false, error = "combat refresh requires the inventory owner" }
+    end
+    local loadout = { weapon_id = inventory.equipped_weapon_id, helm_id = inventory.equipped_helm_id,
+        armor_id = inventory.equipped_armor_id, shield_id = inventory.equipped_shield_id }
+    local categories = { weapon_id = PlayerCombat.CATEGORY_WEAPON, helm_id = PlayerCombat.CATEGORY_HELM,
+        armor_id = PlayerCombat.CATEGORY_ARMOR, shield_id = PlayerCombat.CATEGORY_SHIELD }
+    for field, category in pairs(categories) do
+        local definition = combat.definitions[loadout[field]]
+        if not definition or math.floor(definition.category_flags / category) % 2 ~= 1 then
+            return { ok = false, error = "inventory loadout has an invalid " .. field }
+        end
+        combat[field] = loadout[field]
+    end
+    return PlayerCombat.refresh(combat, stats)
+end
+
 return PlayerCombat

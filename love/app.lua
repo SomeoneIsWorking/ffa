@@ -27,13 +27,13 @@ local RomStore = require("love.assets.rom_store")
 local SaveStore = require("love.game.save_store")
 local SaveController = require("love.game.save_controller")
 local SessionSnapshot = require("love.game.session_snapshot")
-local SaveMenu = require("love.game.save_menu")
+local NativeMenu = require("love.game.native_menu")
 local RomSetup = require("love.app.rom_setup")
 local NpcRoster = require("love.assets.npc_roster")
 local Diorama = require("love.render.diorama")
 local RomSetupRender = require("love.render.rom_setup")
 local StatusRender = require("love.render.status")
-local SaveMenuRender = require("love.render.save_menu")
+local NativeMenuRender = require("love.render.native_menu")
 
 local App = {}
 App.__index = App
@@ -115,7 +115,9 @@ function App.new(filesystem, arguments)
         app:load(selection.bytes)
     end, rom_store)
     local save_store = love and love.filesystem and SaveStore.new() or SaveStore.unavailable()
-    app.save_menu = SaveMenu.new()
+    app.player_menu = NativeMenu.new(nil, function()
+        return PlayerCombat.refresh_from_inventory(app.player_combat, app.inventory, app.player_stats.values)
+    end)
     app.save_controller = SaveController.new(save_store,
         function() return app:capture_save() end,
         function(snapshot) return app:restore_save(snapshot) end)
@@ -131,22 +133,22 @@ function App:restore_save(snapshot)
 end
 
 function App:advance_save_menu(frame)
-    if not self.save_menu:is_open() then
+    if not self.player_menu:is_open() then
         local menu_pressed = math.floor(frame.newly_pressed_buttons / Input.MENU) % 2 == 1
         if menu_pressed and not self.status_infliction:is_active() and not self.attack_runtime:is_active() then
-            self.save_menu:open_menu()
+            self.player_menu:handle(frame.newly_pressed_buttons)
             return true
         end
         return false
     end
-    local action = self.save_menu:handle(frame.newly_pressed_buttons)
+    local action = self.player_menu:handle(frame.newly_pressed_buttons)
     if action and action.kind == "execute" then
         local result = self.save_controller:execute(action.operation, action.slot)
         if result.ok then
             local verb = action.operation == "save" and "Saved" or "Loaded"
-            self.save_menu:set_message(string.format("%s slot %d", verb, action.slot))
+            self.player_menu:set_message(string.format("%s slot %d", verb, action.slot))
         else
-            self.save_menu:set_message(result.error)
+            self.player_menu:set_message(result.error)
         end
     end
     return true
@@ -321,6 +323,7 @@ function App:load(rom_bytes)
     self.player_stats = world_or_error.player_stats
     self.will_charge = world_or_error.will_charge
     self.player_effects = world_or_error.player_effects
+    self.player_menu:set_inventory(self.inventory)
     self.npc_runtime:set_targets(self.targets, self.world, self.random_state, self.behavior_table,
         self.prop_collision, self.progression)
     if self.rom_ready then
@@ -471,7 +474,8 @@ function App:draw()
     love.graphics.print("player HP " .. self.player_vitals.current_hp .. "/" .. self.player_vitals.max_hp
         .. " MP " .. self.player_mana.current_mana .. "/" .. self.player_mana.max_mana .. "  projectiles "
         .. #self.projectile_runtime.projectiles, width - 190, height - 86)
-    SaveMenuRender.draw(self.save_menu:view(), width, height)
+    NativeMenuRender.draw(self.player_menu:view(self.inventory.item_definitions, self.inventory.spell_definitions,
+        self.inventory.equipment_definitions), width, height)
 end
 
 return App

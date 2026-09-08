@@ -86,9 +86,9 @@ the source RNG pair; it
 validates the authored floor and all state owners before mutating state and clears attack/projectile/status-window
 transients on restore.
 `love/game/save_controller.lua` provides the capture/store/restore transaction and rollback seam.
-`love/game/save_menu.lua` owns the four-option M-key system page, while `love/render/save_menu.lua`
-only draws it. Level-up transactions, room-story state, complete item-selection UI, audio, and complete
-room reconstruction are not yet part of the LÖVE product.
+`love/game/native_menu.lua` owns the M-key item/magic/equipment pages and two-step system save/load
+commands, while `love/render/native_menu.lua` only draws its view. Level-up transactions, room-story
+state, audio, and complete room reconstruction are not yet part of the LÖVE product.
 An explicit `--probe`
 option can attach `love/app/probe.lua` to the forked
 engine's optional `love.probe` module; the adapter maps bounded form commands to the normal input

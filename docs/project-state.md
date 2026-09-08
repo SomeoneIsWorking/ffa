@@ -747,17 +747,19 @@ when the optional probe is enabled.
 four stats, Will, status flags and remaining timers, ROM random pair, progression level/experience/money
 and script flags, and inventory/loadout slots in a bounded checksummed schema v3. `love/game/save_store.lua`
 keeps two verified revisions for each of two slots in LÖVE private user storage; `love/game/save_controller.lua`
-owns capture/store/restore with rollback on a refused restore; and `love/game/save_menu.lua` exposes
-the save/load actions from the in-session M-key system page. The shipping session clears attacks,
+owns capture/store/restore with rollback on a refused restore; and `love/game/native_menu.lua` exposes
+the item/magic/equipment pages plus two-step save/load actions from the in-session M-key menu. The shipping session clears attacks,
 projectiles, status-window, stat-buff, and NPC-status transients on restore. The LÖVE selftests decode the
 real ROM's 57 item, 8 spell, and 46 equipment records; the save selftest installs the canonical loadout
 fixture, exercises multi-use item state, script flags, vitals/mana/stats/Will, and round-trips them through
 the private save path. The player-effects selftest covers source Cure/Heal/Mute/Sleep, Crystal, timed stat
-buff, resource, and immunity decisions through the production controller. Level-up transactions from
+buff, resource, and immunity decisions through the production controller. The save selftest also
+selects an item, spell, and equipment page entry and refreshes combat totals through the production
+menu seam. Level-up transactions from
 authored scripts, audio, room-story state, and full room reconstruction remain unported.
 Reward-class NPC deaths now use the source XP/gold bonus and three-byte drop sequence at the LÖVE NPC
 recovery boundary, and the bounded script-event owner can apply flag, money, and inventory operations;
-item/spell selection UI, offensive attack-object execution, and room-script trigger integration are still absent.
+offensive attack-object execution and room-script trigger integration are still absent.
 The Lua selftest passes against synthetic discriminators, and a real-source parse loads 3,764 authored
 cells, 21 climb records, and spawn `(77, 3, 44.5)`. The actual LÖVE 11.5 engine path exits successfully
 through direct, deflated-ZIP, and one-level nested-ZIP `--ffa-rom` inputs under `xvfb-run -a env
