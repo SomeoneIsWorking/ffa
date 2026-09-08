@@ -55,9 +55,10 @@ tools/
 └── *.py       project registries, verifiers, RE/oracle composition and maintenance
 love/
 ├── app.lua    LÖVE lifecycle and fixed-step composition
+├── assets/    bounded ROM asset and actor-roster binding
 ├── input.lua  physical key-to-FFA-action translation
 ├── game/      source-preserving deterministic gameplay owners
-├── world/     authored terrain parsing and navigation
+├── world/     authored terrain, navigation, and actor placement parsing
 └── render/    current 2.5D migration presentation adapter
 data/diorama/  checked-in authored terrain, scenes, actor/prop placement and voxel models
 packaging/      redistributable desktop identity assets; never supplied or derived game content
@@ -113,6 +114,7 @@ packaging/      redistributable desktop identity assets; never supplied or deriv
 | LÖVE2D authored props | Parse checked-in prop placements and bounded MagicaVoxel occupancy/palettes and provide them to the presentation adapter without changing terrain ownership | `love/world/props.lua` | `Props.from_filesystem`, `Props.parse_vox`, `Props.parse_document` | [`project-state.md`](project-state.md) |
 | LÖVE2D ROM player assets | Decode the validated user-supplied base ROM's player 2bpp tiles, tile-order tables, and normal/Moogle pose set without retaining guest state | `love/assets/player.lua` | `Player.decode_pose_set`, `Player.decode_pose`, `Player.decode_tile` | [`project-state.md`](project-state.md) |
 | LÖVE2D ROM NPC assets | Decode bounded NPC_DATA records, stats, behavior rows, graphics, tile order, and metasprite poses without retaining guest state | `love/assets/npc.lua` | `Npc.decode_actor_definition`, `Npc.decode_stats`, `Npc.decode_behavior_table`, `Npc.decode_pose` | [`project-state.md`](project-state.md) |
+| LÖVE2D authored NPC roster | Parse bounded actor placements and bind each placement to one decoded ROM definition and idle pose without owning actor behavior | `love/world/actors.lua`, `love/assets/npc_roster.lua` | `Actors.parse`, `NpcRoster.from_filesystem` | [`project-state.md`](project-state.md) |
 | LÖVE2D native movement | Preserve FFA directional priority, fixed-step cadence, facing, walking state, and authored-floor rejection in the ported host | `love/game/simulation.lua` | `Simulation:tick` | [`project-state.md`](project-state.md) |
 | LÖVE2D attack dispatch gate | Preserve FFA A/B edge routing, active-object and Moogle suppression, attack-state entry, and dispatcher-return transition without owning weapon execution or damage | `love/game/attack.lua` | `Attack:route_input`, `Attack:finish_dispatch` | [`project-state.md`](project-state.md) |
 | LÖVE2D first-hit combat | Preserve FFA object-class filtering, strict broad phase, inclusive attack range, self-skip, object-ID scan order, directional shield decision, and injected physical damage arithmetic without applying damage | `love/game/collision_direction.lua`, `love/game/combat.lua`, `love/game/weapon_damage.lua` | `Combat.first_player_attack_hit`, `CollisionDirection.between`, `WeaponDamage.resolve` | [`project-state.md`](project-state.md) |
@@ -120,6 +122,7 @@ packaging/      redistributable desktop identity assets; never supplied or deriv
 | LÖVE2D NPC authored motion | Preserve source-coordinate stepping, authored-floor obstruction, direction markers, backward reversal, boundary checks, and grid completion without owning behavior selection | `love/game/npc_motion.lua` | `NpcMotion.dispatch` | [`project-state.md`](project-state.md) |
 | LÖVE2D presentation adapter | Project authored floor cells and the semantic player position into the current diagnostic 2.5D view | `love/render/diorama.lua` | `Diorama.draw` | [`project-state.md`](project-state.md) |
 | LÖVE2D player presentation | Render a decoded normal player pose as a billboard and retain an explicit diagnostic marker when no ROM pose set is configured | `love/render/player.lua` | `PlayerRender.pose_index`, `PlayerRender.draw` | [`project-state.md`](project-state.md) |
+| LÖVE2D NPC presentation | Render source-selected NPC poses with the FFA palette and horizontal OAM flip through the shared tile billboard owner | `love/render/npc.lua`, `love/render/tile_billboard.lua`, `love/render/palette.lua` | `NpcRender.draw`, `TileBillboard.draw` | [`project-state.md`](project-state.md) |
 | Project information | Validate/query goals, state, issues, ownership, claims, instruments and RE frontier | `tools/info.py`, `tools/project_state.py`, `tools/catalog.py`, `tools/codemap.py`, `tools/re_frontier.py`, `docs/` | documented CLI subcommands | `AGENTS.md` |
 | Native audio | Own future native synthesis/device/mixing without entering session or renderer owners | target Godot audio peer; C++ development-oracle peer only if required | target audio service boundary | [`project-goals.md`](project-goals.md) |
 

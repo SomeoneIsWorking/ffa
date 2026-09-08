@@ -4,6 +4,7 @@ local Attack = require("love.game.attack")
 local Terrain = require("love.world.terrain")
 local Props = require("love.world.props")
 local Player = require("love.assets.player")
+local NpcRoster = require("love.assets.npc_roster")
 local Diorama = require("love.render.diorama")
 
 local App = {}
@@ -56,6 +57,7 @@ function App.new(filesystem, arguments)
         accumulator = 0,
         world = nil,
         props = {},
+        actors = {},
         simulation = nil,
         error_message = nil,
     }, App)
@@ -73,12 +75,18 @@ function App:load()
             props = loaded_props
         end
         local player_poses
+        local actors = {}
         if self.rom_path then
-            local poses, player_error = Player.decode_pose_set(read_rom(self.rom_path))
+            local rom = read_rom(self.rom_path)
+            local poses, player_error = Player.decode_pose_set(rom)
             assert(poses, player_error)
             player_poses = poses
+            local loaded_actors, actor_error = NpcRoster.from_filesystem(self.filesystem,
+                "data/diorama/native-actors.txt", rom)
+            assert(loaded_actors, actor_error)
+            actors = loaded_actors.entries
         end
-        return { world = world, props = props, player_poses = player_poses }
+        return { world = world, props = props, actors = actors, player_poses = player_poses }
     end)
     if not ok then
         self.error_message = world_or_error
@@ -86,6 +94,7 @@ function App:load()
     end
     self.world = world_or_error.world
     self.props = world_or_error.props
+    self.actors = world_or_error.actors
     self.player_poses = world_or_error.player_poses
     self.simulation = Simulation.new(self.world.spawn, self.world)
     self.simulation.poses = self.player_poses
@@ -119,7 +128,7 @@ function App:draw()
             32, height * 0.4, width - 64, "center")
         return
     end
-    Diorama.draw(self.world, self.simulation, width, height, self.props)
+    Diorama.draw(self.world, self.simulation, width, height, self.props, self.actors)
     love.graphics.setColor(0.93, 0.95, 0.90, 1)
     love.graphics.print("FFA — LÖVE2D migration slice", 24, 20)
     love.graphics.print("Arrow keys move  |  authored 1/16 step  |  fixed tick " .. self.simulation.tick_count,

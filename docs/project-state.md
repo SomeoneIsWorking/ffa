@@ -691,13 +691,15 @@ their authored palette colours into the current adapter. `bootstrap.py` validate
 user-supplied base ROM before passing it to LÖVE; `love/assets/player.lua` decodes all 16 normal and
 Moogle poses, and `love/render/player.lua` selects the normal pose from semantic simulation state.
 `love/assets/npc.lua` also decodes the real Rabite definition, stat row, 30 behavior rows, and one
-bounded metasprite pose.
+bounded metasprite pose. `love/world/actors.lua` parses the six authored placements and
+`love/assets/npc_roster.lua` binds them to decoded idle poses; the shared tile billboard renders
+those poses with the source horizontal flip bit.
 The Lua selftest passes against synthetic discriminators, and a real-source parse loads 3,764 authored
 cells, 21 climb records, and spawn `(77, 3, 44.5)`. The actual LÖVE 11.5 engine path also exits
 successfully from `xvfb-run -a env LIBGL_ALWAYS_SOFTWARE=1 SDL_AUDIODRIVER=dummy love .
 --engine-smoke --ffa-rom third_party/FFA-Disassembly/rom.gb`, proving the application loads and draws
 with the validated ROM and authored data.
 
-Gap: ROM selection/private asset decoding, FFA-derived art coverage, actors, weapon execution, audio,
-saves, full UI, and true 3D presentation have not been ported. The 2.5D renderer is an explicit
-migration adapter, not proof of the final three-dimensional presentation.
+Gap: ROM selection/private asset decoding, complete FFA-derived art coverage, actor behavior/collision,
+weapon execution, audio, saves, full UI, and true 3D presentation have not been ported. The 2.5D
+renderer is an explicit migration adapter, not proof of the final three-dimensional presentation.

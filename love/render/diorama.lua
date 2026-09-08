@@ -1,5 +1,6 @@
 local Diorama = {}
 local PlayerRender = require("love.render.player")
+local NpcRender = require("love.render.npc")
 
 local LEVEL_COLORS = {
     { 0.16, 0.24, 0.29 },
@@ -39,7 +40,15 @@ local function draw_props(props, center_x, center_y, scale, camera)
     end
 end
 
-function Diorama.draw(world, player, width, height, props)
+local function draw_actors(actors, center_x, center_y, scale, camera)
+    for _, actor in ipairs(actors or {}) do
+        local sx, sy = screen_position(actor.position.x + 0.5, actor.position.z + 0.5,
+            actor.position.y, center_x, center_y, scale, camera)
+        NpcRender.draw(actor, sx, sy, scale)
+    end
+end
+
+function Diorama.draw(world, player, width, height, props, actors)
     love.graphics.clear(0.035, 0.047, 0.075, 1)
     local scale = math.min(width / 24, height / 16)
     local center_x = width * 0.5
@@ -60,6 +69,7 @@ function Diorama.draw(world, player, width, height, props)
     end
 
     draw_props(props, center_x, center_y, scale, camera)
+    draw_actors(actors, center_x, center_y, scale, camera)
 
     local px, py = screen_position(player.position.x + 0.5, player.position.z + 0.5, player.position.y,
         center_x, center_y, scale, camera)

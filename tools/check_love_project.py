@@ -16,6 +16,7 @@ LUA_FILES = (
     "love/app.lua",
     "love/assets/player.lua",
     "love/assets/npc.lua",
+    "love/assets/npc_roster.lua",
     "love/input.lua",
     "love/game/simulation.lua",
     "love/game/attack.lua",
@@ -26,9 +27,13 @@ LUA_FILES = (
     "love/game/damage_reaction.lua",
     "love/game/npc_motion.lua",
     "love/world/terrain.lua",
+    "love/world/actors.lua",
     "love/world/props.lua",
     "love/render/diorama.lua",
     "love/render/player.lua",
+    "love/render/palette.lua",
+    "love/render/tile_billboard.lua",
+    "love/render/npc.lua",
     "love/selftest.lua",
 )
 

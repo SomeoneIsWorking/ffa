@@ -11,9 +11,11 @@ local Target = require("love.game.target")
 local DamageReaction = require("love.game.damage_reaction")
 local NpcMotion = require("love.game.npc_motion")
 local Props = require("love.world.props")
+local Actors = require("love.world.actors")
 local PlayerRender = require("love.render.player")
 local Player = require("love.assets.player")
 local Npc = require("love.assets.npc")
+local NpcRoster = require("love.assets.npc_roster")
 
 local files = {
     ["data/diorama/terrain/00-00-00.terrain"] = "level-row 0 0 0 0 0 0 0 0 0 0 0\n"
@@ -206,6 +208,14 @@ local prop_fs = {
 local loaded_props = Props.from_filesystem(prop_fs, "fixture-props.txt", "models")
 assert(loaded_props and #loaded_props.entries == 1 and loaded_props.entries[1].model.size.x == 1
     and loaded_props.entries[1].position.z == 3)
+local actor_document, actor_error = Actors.parse(
+    "# fixture\nactor rabite 7 1.0 0.0 2.0 south\n", "fixture-actors.txt")
+assert(actor_document and not actor_error and #actor_document.entries == 1
+    and actor_document.entries[1].actor_id == Npc.TARGET_ACTOR_ID
+    and actor_document.entries[1].direction_index == 3)
+local duplicate_actor = Actors.parse(
+    "actor rabite 7 1 0 2 south\nactor goblin 7 2 0 2 east\n", "duplicate-actors.txt")
+assert(not duplicate_actor)
 local real_fs
 if love and love.filesystem then
     real_fs = {
@@ -245,6 +255,10 @@ assert(rabite_stats and rabite_stats.speed == 6 and rabite_stats.physical_defens
 local behavior_table = Npc.decode_behavior_table(real_rom)
 assert(behavior_table and #behavior_table.rows[0] == 32 and #behavior_table.rows[29] == 32)
 assert(not Npc.decode_actor_definition("", Npc.TARGET_ACTOR_ID))
+local real_roster, roster_error = NpcRoster.from_filesystem(real_fs,
+    "data/diorama/native-actors.txt", real_rom)
+assert(real_roster and not roster_error and #real_roster.entries == 6
+    and real_roster.entries[1].pose and #real_roster.entries[1].pose.tiles == 2)
 local function put_bytes(data, offset, bytes)
     return data:sub(1, offset) .. bytes .. data:sub(offset + #bytes + 1)
 end
