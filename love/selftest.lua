@@ -6,6 +6,7 @@ local Terrain = require("love.world.terrain")
 local App = require("love.app")
 local Attack = require("love.game.attack")
 local Combat = require("love.game.combat")
+local WeaponDamage = require("love.game.weapon_damage")
 
 local files = {
     ["data/diorama/terrain/00-00-00.terrain"] = "level-row 0 0 0 0 0 0 0 0 0 0 0\n"
@@ -71,10 +72,37 @@ hit = Combat.first_player_attack_hit(attack_record, targets)
 assert(hit.hit and hit.target_id == 7 and hit.shielded and hit.collision_direction == 0x04)
 attack_record.collision_flags = 0x20
 assert(not Combat.first_player_attack_hit(attack_record, targets).hit)
+local damage = WeaponDamage.resolve({
+    attack_power = 80, physical_defense = 20, attack_elements = 0x04,
+    weapon_bonus_elements = 0x08, weakness_mask = 0x08, immunity_mask = 0,
+    charge = 0x20, random_byte = 128,
+})
+assert(damage.ok and damage.weakness_applied and damage.adjusted_physical_defense == 5
+    and damage.base_damage == 75 and damage.charge_contribution == 37
+    and damage.random_contribution == 9 and damage.queued_damage == 121)
+damage = WeaponDamage.resolve({
+    attack_power = 200, physical_defense = 1, attack_elements = 0x10,
+    weapon_bonus_elements = 0x10, weakness_mask = 0x10, immunity_mask = 0x10,
+    charge = 0x40, random_byte = 0xFF,
+})
+assert(damage.ok and damage.elementally_immune and damage.queued_damage == 0
+    and not damage.weakness_applied)
+damage = WeaponDamage.resolve({
+    attack_power = 20, physical_defense = 20, attack_elements = 0,
+    weapon_bonus_elements = 0, weakness_mask = 0, immunity_mask = 0,
+    charge = 0, random_byte = 0xFF,
+})
+assert(damage.ok and damage.base_damage == 0 and damage.queued_damage == 0)
+local invalid_damage = WeaponDamage.resolve({
+    attack_power = 20, physical_defense = 4, attack_elements = 0,
+    weapon_bonus_elements = 0, weakness_mask = 0, immunity_mask = 0,
+    charge = 0x41, random_byte = 0,
+})
+assert(not invalid_damage.ok and invalid_damage.error:find("0..$40", 1, true))
 local app = App.new(fs)
 app:load()
 assert(app.simulation ~= nil and app.world ~= nil)
 app.input:keypressed("z")
 app:update(1 / 59.727500569606)
 assert(app.simulation.tick_count == 1 and app.attack.state == Attack.ATTACK)
-print("love selftest: terrain, movement, input, attack dispatch, and first-hit combat passed")
+print("love selftest: terrain, movement, input, first-hit combat, and weapon damage passed")
