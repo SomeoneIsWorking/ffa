@@ -58,9 +58,17 @@ function love.draw()
 end
 
 function love.keypressed(key)
-    app.input:keypressed(key)
+    app:keypressed(key)
 end
 
 function love.keyreleased(key)
     app.input:keyreleased(key)
+end
+
+function love.textinput(text)
+    app:textinput(text)
+end
+
+function love.filedropped(file)
+    app:filedropped(file)
 end
