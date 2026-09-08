@@ -541,7 +541,7 @@ assert(item_attack_set and not item_attack_error and #item_attack_set.animation_
     and item_attack_set.animation_types[1] == 0x08 and item_attack_set.animation_types[5] == 0x0C
     and item_attack_set.animation_types[0x15] == 0x0F
     and item_attack_set.animation_types[0x17] == 0x0C and item_attack_set.frames[0x0F]
-    and item_attack_set.frames[0x18])
+    and item_attack_set.frames[0x18] and item_attack_set.frames[0x2C])
 assert(not AttackAssets.decode_animation_frame("", 0))
 local fire_patterns, fire_pattern_error = AttackAssets.decode_fire_homing_patterns(real_rom)
 assert(fire_patterns and not fire_pattern_error and #fire_patterns.patterns == 16

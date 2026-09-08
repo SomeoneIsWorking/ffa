@@ -15,6 +15,7 @@ AttackAssets.FIRE_HOMING_PATTERN_COUNT = 16
 AttackAssets.FIRE_HOMING_MAX_PATTERN_STEPS = 64
 AttackAssets.CONTROL_SPAWNS_FOLLOW_UP_FRAME = 0x08
 AttackAssets.FOLLOW_UP_FRAME_DELTA = 0x10
+AttackAssets.FIRE_AUTO_TARGET_ANIMATION_TYPE = 0x1C
 AttackAssets.MAX_PROGRAM_RECORDS = 128
 
 local function failure(message)
@@ -162,6 +163,9 @@ function AttackAssets.decode_item_animation_set(rom)
             local frame, frame_error = AttackAssets.decode_animation_frame(rom, animation_type)
             if not frame then return failure(frame_error) end
             frames[animation_type] = frame
+            if animation_type == AttackAssets.FIRE_AUTO_TARGET_ANIMATION_TYPE then
+                pending[#pending + 1] = animation_type + AttackAssets.FOLLOW_UP_FRAME_DELTA
+            end
             for _, program in ipairs(frame.programs) do
                 for _, record in ipairs(program.records) do
                     if math.floor(record.control / AttackAssets.CONTROL_SPAWNS_FOLLOW_UP_FRAME) % 2 == 1 then

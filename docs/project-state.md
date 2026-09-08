@@ -702,7 +702,7 @@ normal input owner and publishes a bounded simulation snapshot; its Lua selftest
 accepted input command and a rejected non-command request.
 `love/assets/attack.lua` decodes the source sword header and all sixteen directional programs, the
 96-entry attack-frame pointer table, the 65 public item/spell frame selections with source control-bit
-follow-ups, and Fire's 16 bounded homing patterns; `love/game/active_attack.lua` advances the
+follow-ups, Fire's runtime-requested terminal family, and Fire's 16 bounded homing patterns; `love/game/active_attack.lua` advances the
 selected sword records at the source speed-tick cadence; the
 LÖVE app starts that timeline from the accepted A edge and blocks movement until completion.
 `love/game/attack_runtime.lua` resolves each placed record through the shared first-hit owner against

@@ -26,8 +26,8 @@ forwards LÖVE callbacks to `love/app.lua`. `love/app.lua` owns lifecycle and fi
 `love/input.lua` owns keyboard-to-FFA-button translation; `love/game/simulation.lua` owns the
 ported deterministic movement rule; `love/world/terrain.lua` reads the same checked-in `.terrain`
 files and answers floor/climb queries; `love/game/attack.lua` owns the ported A/B dispatch gate;
-`love/assets/attack.lua` decodes the source sword and item/spell attack-frame families plus Fire
-homing patterns, while
+`love/assets/attack.lua` decodes the source sword and item/spell attack-frame families, Fire's
+runtime-requested terminal family, and Fire homing patterns, while
 `love/game/active_attack.lua` owns their fixed-tick record timeline and source-space probe;
 `love/game/attack_runtime.lua` owns record-placement collision dispatch and the per-target hit
 latch; `love/app.lua` starts that runtime on the accepted A edge and blocks movement until its

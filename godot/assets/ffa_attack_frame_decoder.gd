@@ -27,6 +27,7 @@ const FIRE_HOMING_PATTERN_COUNT: int = 16
 const FIRE_HOMING_MAX_PATTERN_STEPS: int = 64
 const CONTROL_SPAWNS_FOLLOW_UP_FRAME: int = 0x08
 const FOLLOW_UP_FRAME_DELTA: int = 0x10
+const FIRE_AUTO_TARGET_ANIMATION_TYPE: int = 0x1C
 
 static func decode_sword_frame(rom: PackedByteArray) -> Dictionary:
 	return decode_frame(rom, SWORD_FRAME_OFFSET)
@@ -79,6 +80,11 @@ static func decode_item_animation_set(rom: PackedByteArray) -> Dictionary:
 		if not decoded.ok:
 			return _failure("attack frame type $%02x: %s" % [animation_type, decoded.error])
 		frames[animation_type] = decoded
+		# Fire's collision handler calls call_01_5c9f from the auto-target family, which
+		# requests its terminal family even though the auto-target records have no bit-3
+		# follow-up control. Retain that runtime-requested frame for the shipping bundle.
+		if animation_type == FIRE_AUTO_TARGET_ANIMATION_TYPE:
+			pending_types.append(animation_type + FOLLOW_UP_FRAME_DELTA)
 		for program in decoded.programs:
 			for record in program.records:
 				if (int(record.control) & CONTROL_SPAWNS_FOLLOW_UP_FRAME) == 0:
