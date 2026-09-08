@@ -71,8 +71,11 @@ category-checked equipment loadout; and `love/game/progression.lua` owns level, 
 and `love/game/will_charge.lua` own the remaining player resource fields. `love/game/item_effects.lua`,
 `love/game/spell_effects.lua`, and `love/game/stat_buff.lua` resolve source item/spell formulas, while
 `love/game/player_effects.lua` owns consume/spend/restore/clear ordering and the NPC Mute/Sleep timer
-boundary. `love/game/save_codec.lua` persists these owners in schema v3 alongside the player/status/RNG
-checkpoint; level-up policy and room-story triggers remain separate gameplay boundaries.
+boundary. `love/assets/progression.lua` decodes the source threshold and growth-choice tables, and
+`love/game/level_up.lua` owns the confirmed four-choice stat transition and HP/MP recomputation through
+those owners; `love/render/level_up.lua` presents its current modal state. Source-timed window/audio
+presentation and room-story triggers remain separate gameplay boundaries. `love/game/save_codec.lua`
+persists these owners in schema v3 alongside the player/status/RNG checkpoint.
 `love/game/npc_death_rewards.lua` applies the source reward-class XP/gold formulas and three-byte drop
 roll at the NPC recovery boundary; `love/game/script_events.lua` and `love/game/script_flag_conditions.lua`
 provide bounded authored reward/flag operations without becoming a room-script interpreter. The app
@@ -87,8 +90,8 @@ validates the authored floor and all state owners before mutating state and clea
 transients on restore.
 `love/game/save_controller.lua` provides the capture/store/restore transaction and rollback seam.
 `love/game/native_menu.lua` owns the M-key item/magic/equipment pages and two-step system save/load
-commands, while `love/render/native_menu.lua` only draws its view. Level-up transactions, room-story
-state, audio, and complete room reconstruction are not yet part of the LÖVE product.
+commands, while `love/render/native_menu.lua` only draws its view. Source-timed level-up window/audio,
+room-story state, and complete room reconstruction are not yet part of the LÖVE product.
 An explicit `--probe`
 option can attach `love/app/probe.lua` to the forked
 engine's optional `love.probe` module; the adapter maps bounded form commands to the normal input

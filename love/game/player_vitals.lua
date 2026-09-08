@@ -32,6 +32,12 @@ function PlayerVitals:subtract_damage(amount)
         defeated = self.current_hp == 0 }
 end
 
+function PlayerVitals:fill_to_max(max_hp)
+    if not is_u16(max_hp) or max_hp > 999 then return failure("new player HP maximum is invalid") end
+    self.max_hp, self.current_hp = max_hp, max_hp
+    return { ok = true, max_hp = max_hp, current_hp = self.current_hp }
+end
+
 function PlayerVitals:snapshot()
     return { current_hp = self.current_hp, max_hp = self.max_hp }
 end

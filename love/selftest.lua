@@ -37,7 +37,9 @@ local Random = require("love.game.random")
 local Npc = require("love.assets.npc")
 local NpcRoster = require("love.assets.npc_roster")
 local ItemTables = require("love.assets.item_tables")
+local ProgressionAssets = require("love.assets.progression")
 local ProgressionSelftest = require("love.game.progression_selftest")
+local LevelUpSelftest = require("love.game.level_up_selftest")
 local PlayerEffectsSelftest = require("love.game.player_effects_selftest")
 local AppSelftest = require("love.app_selftest")
 local function table_count(values)
@@ -182,6 +184,7 @@ assert(attack:route_input(Input.B, false, 0))
 assert(attack:finish_dispatch(true) == Attack.ATTACK)
 PlayerStatusSelftest.run()
 ProgressionSelftest.run()
+assert(LevelUpSelftest.run())
 assert(PlayerEffectsSelftest.run())
 RomSetupSelftest.run()
 RomArchiveSelftest.run()
@@ -533,6 +536,10 @@ assert(item_tables and not item_tables_error and table_count(item_tables.items) 
     and #item_tables.spells == 8
     and #item_tables.equipment == 46 and item_tables.items[9].multi_use
     and item_tables.items[9].default_amount == 2 and item_tables.spells[1].mana_cost == 2)
+local progression_tables, progression_tables_error = ProgressionAssets.decode(real_rom)
+assert(progression_tables and not progression_tables_error and progression_tables.thresholds[1] == 0
+    and progression_tables.thresholds[2] == 16 and progression_tables.thresholds[101] == 0x0FFFFF
+    and progression_tables.choices[1][1] == 1 and progression_tables.choices[1][4] == 1)
 local rabite = Npc.decode_actor_definition(real_rom, Npc.TARGET_ACTOR_ID)
 assert(rabite and rabite.actor_name == "NPC_RABBITE" and rabite.stat_table_index == 0x11
     and rabite.graphics.bank == 0x0A and rabite.graphics.rom_offset == 0x29000

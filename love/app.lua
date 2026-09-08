@@ -13,8 +13,10 @@ local ProjectileAssets = require("love.assets.projectile")
 local ProjectileRuntime = require("love.game.projectile_runtime")
 local PlayerCombat = require("love.game.player_combat")
 local ItemTables = require("love.assets.item_tables")
+local ProgressionAssets = require("love.assets.progression")
 local Inventory = require("love.game.inventory")
 local Progression = require("love.game.progression")
+local LevelUp = require("love.game.level_up")
 local Random = require("love.game.random")
 local PlayerStatus = require("love.game.player_status")
 local PlayerVitals = require("love.game.player_vitals")
@@ -34,6 +36,7 @@ local Diorama = require("love.render.diorama")
 local RomSetupRender = require("love.render.rom_setup")
 local StatusRender = require("love.render.status")
 local NativeMenuRender = require("love.render.native_menu")
+local LevelUpRender = require("love.render.level_up")
 
 local App = {}
 App.__index = App
@@ -81,6 +84,8 @@ function App.new(filesystem, arguments)
         player_combat = nil,
         inventory = nil,
         progression = nil,
+        level_up = nil,
+        last_level_up = nil,
         player_vitals = nil,
         player_mana = nil,
         player_stats = nil,
@@ -154,6 +159,18 @@ function App:advance_save_menu(frame)
     return true
 end
 
+function App:advance_level_up(frame)
+    if not self.level_up then return false end
+    local result = self.level_up:handle(frame.newly_pressed_buttons, self.player_stats.values,
+        self.player_vitals, self.player_mana, self.player_effects.stat_buff,
+        function() return PlayerCombat.refresh(self.player_combat, self.player_stats.values) end)
+    assert(result.ok, result.error)
+    if result.changed or result.started or result.completed or result.stats_applied then
+        self.last_level_up = result
+    end
+    return result.blocks_gameplay == true
+end
+
 function App:advance_status_window(held_buttons)
     local was_active = self.status_infliction:is_active()
     local result = self.status_infliction:tick(held_buttons)
@@ -197,6 +214,8 @@ end
 function App:load(rom_bytes)
     self.rom_ready = false
     self.error_message = nil
+    self.level_up = nil
+    self.last_level_up = nil
     local rom = rom_bytes
     if not rom and self.rom_path then
         local selected = self.rom_setup.store:accept_path(self.rom_path)
@@ -229,6 +248,7 @@ function App:load(rom_bytes)
         local item_tables
         local inventory
         local progression
+        local level_up
         local player_vitals
         local player_mana
         local player_stats
@@ -249,6 +269,8 @@ function App:load(rom_bytes)
             local loaded_items, item_error = ItemTables.decode_tables(rom)
             assert(loaded_items, item_error)
             item_tables = loaded_items
+            local progression_tables, progression_error = ProgressionAssets.decode(rom)
+            assert(progression_tables, progression_error)
             local attack_frame, attack_error = AttackAssets.decode_sword_frame(rom)
             assert(attack_frame, attack_error)
             self.attack_frame = attack_frame
@@ -263,6 +285,8 @@ function App:load(rom_bytes)
             assert(installed.ok, installed.error)
             progression, item_error = Progression.new()
             assert(progression, item_error)
+            level_up, item_error = LevelUp.new(progression, progression_tables)
+            assert(level_up, item_error)
             player_vitals, item_error = PlayerVitals.new(19, 19)
             assert(player_vitals, item_error)
             player_mana, item_error = PlayerMana.new(6, 6)
@@ -293,6 +317,7 @@ function App:load(rom_bytes)
             player_poses = player_poses,
             inventory = inventory,
             progression = progression,
+            level_up = level_up,
             player_vitals = player_vitals,
             player_mana = player_mana,
             player_stats = player_stats,
@@ -318,6 +343,7 @@ function App:load(rom_bytes)
     self.player_poses = world_or_error.player_poses
     self.inventory = world_or_error.inventory
     self.progression = world_or_error.progression
+    self.level_up = world_or_error.level_up
     self.player_vitals = world_or_error.player_vitals
     self.player_mana = world_or_error.player_mana
     self.player_stats = world_or_error.player_stats
@@ -392,8 +418,10 @@ function App:update(delta_seconds)
     while self.accumulator >= App.FIXED_STEP_SECONDS and ticks < tick_limit do
         local frame = self.input:consume_frame()
         local menu_active = self:advance_save_menu(frame)
-        local status_active = not menu_active and self:advance_status_window(self.input.held_buttons)
-        if not menu_active and not status_active then
+        local level_up_active = not menu_active and self:advance_level_up(frame)
+        local status_active = not menu_active and not level_up_active
+            and self:advance_status_window(self.input.held_buttons)
+        if not menu_active and not level_up_active and not status_active then
             self:tick_player_status()
             local timer_result = self.player_effects:advance_normal_timers()
             assert(timer_result.ok, timer_result.error)
@@ -460,6 +488,9 @@ function App:draw()
     Diorama.draw(self.world, self.simulation, width, height, self.props, self.actors,
         self.projectile_runtime.projectiles)
     StatusRender.draw(self.status_infliction:view(), width, height)
+    if self.level_up then
+        LevelUpRender.draw(self.level_up:view(self.player_stats.values), width, height)
+    end
     love.graphics.setColor(0.93, 0.95, 0.90, 1)
     love.graphics.print("FFA — LÖVE2D migration slice", 24, 20)
     love.graphics.print("Arrow keys move  |  M system menu  |  authored 1/16 step  |  fixed tick " .. self.simulation.tick_count,

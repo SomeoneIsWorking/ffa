@@ -755,8 +755,11 @@ fixture, exercises multi-use item state, script flags, vitals/mana/stats/Will, a
 the private save path. The player-effects selftest covers source Cure/Heal/Mute/Sleep, Crystal, timed stat
 buff, resource, and immunity decisions through the production controller. The save selftest also
 selects an item, spell, and equipment page entry and refreshes combat totals through the production
-menu seam. Level-up transactions from
-authored scripts, audio, room-story state, and full room reconstruction remain unported.
+menu seam. `love/assets/progression.lua` decodes the real 101-entry XP table and four growth rows;
+`love/game/level_up.lua` owns the confirmed level/stat/resource transition, and its selftest covers
+the threshold gate, source choice row, stat/resource caps, and combat-refresh seam. Source-timed level-up
+window/audio presentation, authored trigger integration, room-story state, and full room reconstruction
+remain unported.
 Reward-class NPC deaths now use the source XP/gold bonus and three-byte drop sequence at the LÖVE NPC
 recovery boundary, and the bounded script-event owner can apply flag, money, and inventory operations;
 offensive attack-object execution and room-script trigger integration are still absent.
@@ -768,7 +771,7 @@ exact-image selection, private replacement, and authored-data loading at the shi
 
 Gap: complete FFA-derived art coverage, organic high-action actor timing,
 decoded status-window art/audio, non-projectile status sources, object-to-object and source-tile collision,
-non-sword execution, item/spell selection/offensive attack-object execution, level-up transactions, room-script trigger integration, audio, room-story persistence/reconstruction,
+non-sword execution, item/spell selection/offensive attack-object execution, source-timed level-up window/audio, room-script trigger integration, audio, room-story persistence/reconstruction,
 full UI, and true 3D presentation have not been ported. The optional
 interactive probe still requires a built `LOVE_PROBE=ON` forked engine; the installed stock binary
 cannot expose that control channel. The 2.5D renderer is an explicit migration adapter, not proof

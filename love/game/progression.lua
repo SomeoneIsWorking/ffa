@@ -53,6 +53,14 @@ function Progression:add_experience(amount)
     return { ok = true, gained = self.experience - previous, experience = self.experience }
 end
 
+function Progression:set_level(level)
+    if not is_integer(level) or level < Progression.MIN_LEVEL or level > Progression.MAX_LEVEL then
+        return failure("level is outside 1..99")
+    end
+    self.level = level
+    return { ok = true, level = level }
+end
+
 function Progression:add_money(amount)
     if not is_u16(amount) then
         return failure("money gain must be an unsigned 16-bit value")

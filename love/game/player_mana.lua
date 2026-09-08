@@ -35,6 +35,12 @@ function PlayerMana:spend(amount)
     return true
 end
 
+function PlayerMana:fill_to_max(max_mana)
+    if not is_u16(max_mana) or max_mana > 99 then return failure("new player mana maximum is invalid") end
+    self.max_mana, self.current_mana = max_mana, max_mana
+    return { ok = true, max_mana = max_mana, current_mana = self.current_mana }
+end
+
 function PlayerMana:snapshot()
     return { current_mana = self.current_mana, max_mana = self.max_mana }
 end

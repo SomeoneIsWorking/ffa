@@ -13,6 +13,9 @@ function SessionSnapshot.capture(app)
         or not app.player_stats or not app.will_charge or not app.player_effects then
         return failure("LÖVE session is not initialized")
     end
+    if app.level_up and app.level_up:is_active() then
+        return failure("cannot save during a level-up transition")
+    end
     local save_stats = app.player_effects.stat_buff:stats_for_save(app.player_stats.values)
     if not save_stats.ok then return save_stats end
     local position = app.simulation.position
@@ -74,6 +77,7 @@ function SessionSnapshot.restore(app, snapshot)
     local restored_will = app.will_charge:restore(snapshot.will)
     if not restored_will.ok then return restored_will end
     app.player_effects:reset_transient()
+    if app.level_up then app.level_up:reset() end
     if app.player_combat then
         local refreshed = PlayerCombat.refresh(app.player_combat, app.player_stats.values)
         if not refreshed.ok then return refreshed end
