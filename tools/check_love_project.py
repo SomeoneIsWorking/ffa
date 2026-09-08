@@ -19,6 +19,8 @@ LUA_FILES = (
     "love/app/rom_setup_selftest.lua",
     "love/assets/player.lua",
     "love/assets/rom_source.lua",
+    "love/assets/rom_archive.lua",
+    "love/assets/rom_archive_selftest.lua",
     "love/assets/rom_store.lua",
     "love/assets/attack.lua",
     "love/assets/npc.lua",

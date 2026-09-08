@@ -34,7 +34,7 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 - status: re-verified
 - deps:
 - evidence: SHA-1 verified against known images; DX patch applied in C++ reproduces sha1 1ef57a4e566ad2339ed0a66389f838752df9c071 (1451 records/42594 bytes), confirmed live by --dx on the player's own files. The Godot product uses the same exact base-image identity, accepts a direct path or scans a bounded ZIP for exactly one matching image, transactionally imports ZIP bytes into private user storage, and persists the selection; its four-check setup test rejects invalid replacement and ambiguous exact matches. NOTE: this field cited f47e6ca7 and an 'independent' Python cross-check until 2026-08-11; issue #22 had already retracted both — the $ff-padding bug made 768 KiB of the expanded image wrong, and the cross-check was CIRCULAR because the expected value came from the same faulty applier. src/core/rom_source.h has been right the whole time
-- where: src/core/rom_source.cpp, godot/assets/ffa_rom_source.gd, godot/assets/ffa_rom_setup_self_test.gd, godot/app/native_game_shell.gd
+- where: src/core/rom_source.cpp, godot/assets/ffa_rom_source.gd, godot/assets/ffa_rom_setup_self_test.gd, godot/app/native_game_shell.gd, love/assets/rom_archive.lua, love/assets/rom_source.lua, love/app/rom_setup.lua
 - gap:
 - notes:
 

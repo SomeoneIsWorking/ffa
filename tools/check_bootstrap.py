@@ -42,7 +42,7 @@ def main() -> int:
 
     configured_rom = Path("/configured/ffa.gb")
     with mock.patch.dict(bootstrap.os.environ, {"FFA_ROM": str(configured_rom)}, clear=True), mock.patch.object(
-        bootstrap, "validate_rom_path", return_value=configured_rom
+        bootstrap, "validate_source_path", return_value=configured_rom
     ):
         discovered_rom = bootstrap.discover_rom(None, PROJECT_ROOT)
     if discovered_rom != configured_rom:

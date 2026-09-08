@@ -744,12 +744,12 @@ typed path on stock LÖVE; the setup renderer blocks gameplay until validation a
 complete. `love/app/probe.lua` publishes the active step, latest collision result, and damage amount
 when the optional probe is enabled.
 The Lua selftest passes against synthetic discriminators, and a real-source parse loads 3,764 authored
-cells, 21 climb records, and spawn `(77, 3, 44.5)`. The actual LÖVE 11.5 engine path also exits
-successfully from `xvfb-run -a env LIBGL_ALWAYS_SOFTWARE=1 SDL_AUDIODRIVER=dummy love .
---engine-smoke --ffa-rom third_party/FFA-Disassembly/rom.gb`, proving the application loads and draws
-with the validated ROM and authored data.
+cells, 21 climb records, and spawn `(77, 3, 44.5)`. The actual LÖVE 11.5 engine path exits successfully
+through direct, deflated-ZIP, and one-level nested-ZIP `--ffa-rom` inputs under `xvfb-run -a env
+LIBGL_ALWAYS_SOFTWARE=1 SDL_AUDIODRIVER=dummy love . --engine-smoke`, proving archive mounting,
+exact-image selection, private replacement, and authored-data loading at the shipping boundary.
 
-Gap: bounded nested-ZIP discovery, complete FFA-derived art coverage, organic high-action actor timing,
+Gap: complete FFA-derived art coverage, organic high-action actor timing,
 decoded status-window art/audio, non-projectile status sources, object-to-object and source-tile collision,
 non-sword execution, audio, saves, full UI, and true 3D presentation have not been ported. The optional
 interactive probe still requires a built `LOVE_PROBE=ON` forked engine; the installed stock binary

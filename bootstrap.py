@@ -14,6 +14,7 @@ from pathlib import Path
 
 BASE_ROM_SIZE = 0x40000
 BASE_ROM_SHA1 = "8b93c55ee2660c60cf86dd70058f96ace98782c8"
+MAX_ARCHIVE_BYTES = 64 * 1024 * 1024
 ROM_ENV_KEYS = ("FFA_ROM", "GODOT_FFA_ROM")
 ROM_DROP_INS = ("ffa.gb", "rom.gb", "Final Fantasy Adventure (USA).gb")
 
@@ -108,15 +109,32 @@ def discover_rom(explicit: Path | None, project_root: Path) -> Path | None:
                     break
     if configured:
         path, source = configured[0]
-        return validate_rom_path(resolve_user_path(path, project_root), source)
+        return validate_source_path(resolve_user_path(path, project_root), source)
 
     candidates = [project_root / name for name in ROM_DROP_INS if (project_root / name).is_file()]
     if len(candidates) > 1:
         names = ", ".join(str(path.name) for path in candidates)
         raise RomConfigurationError(f"multiple repo-local FFA ROM drop-ins found: {names}")
     if candidates:
-        return validate_rom_path(candidates[0], "repo-local drop-in")
+        return validate_source_path(candidates[0], "repo-local drop-in")
     return None
+
+
+def validate_source_path(path: Path, source: str) -> Path:
+    """Validate cheap launcher prerequisites; LÖVE owns content identity for ZIP sources."""
+    if path.suffix.lower() == ".zip":
+        if not path.is_file():
+            raise RomConfigurationError(f"FFA archive selected by {source} does not exist: {path}")
+        try:
+            size = path.stat().st_size
+        except OSError as error:
+            raise RomConfigurationError(f"could not inspect FFA archive selected by {source}: {error}") from error
+        if size > MAX_ARCHIVE_BYTES:
+            raise RomConfigurationError(
+                f"FFA archive at {path} has {size} bytes; the limit is {MAX_ARCHIVE_BYTES}"
+            )
+        return path.resolve()
+    return validate_rom_path(path, source)
 
 
 def read_dotenv(path: Path) -> dict[str, str]:

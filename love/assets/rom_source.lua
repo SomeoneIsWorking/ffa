@@ -1,4 +1,5 @@
 local RomSource = {}
+local RomArchive = require("love.assets.rom_archive")
 
 RomSource.BASE_ROM_SIZE = 0x40000
 RomSource.BASE_ROM_SHA1 = "8b93c55ee2660c60cf86dd70058f96ace98782c8"
@@ -15,6 +16,18 @@ local function default_hash(bytes)
     -- compatibility while exposing the newer container-first form.
     local digest = love.data.hash("sha1", bytes)
     return love.data.encode("string", "hex", digest)
+end
+
+local function read_path_bytes(path)
+    local file, open_error = io.open(path, "rb")
+    if not file then
+        return nil, string.format("could not open FFA source selected by the user: %s",
+            open_error or path)
+    end
+    local bytes = file:read("*a")
+    file:close()
+    if not bytes then return nil, "could not read the selected FFA source" end
+    return bytes
 end
 
 function RomSource.validate(bytes, hash_fn)
@@ -39,19 +52,24 @@ function RomSource.read_path(path, hash_fn)
     if type(path) ~= "string" or path == "" then
         return failure("no FFA ROM path was selected")
     end
-    local file, open_error = io.open(path, "rb")
-    if not file then
-        return failure(string.format("could not open FFA ROM selected by the user: %s",
-            open_error or path))
-    end
-    local bytes = file:read("*a")
-    file:close()
+    local bytes, read_error = read_path_bytes(path)
+    if not bytes then return failure(read_error) end
     local validation = RomSource.validate(bytes, hash_fn)
-    if not validation.ok then
+    if validation.ok then
+        validation.path = path
+        return validation
+    end
+    if not RomArchive.is_archive(bytes) then
         return failure(string.format("FFA ROM at %s is not recognized: %s", path, validation.error))
     end
-    validation.path = path
-    return validation
+    local archive = RomArchive.select(bytes, function(_, entry_bytes)
+        if #entry_bytes ~= RomSource.BASE_ROM_SIZE then return nil end
+        return RomSource.validate(entry_bytes, hash_fn)
+    end, nil, path)
+    if not archive.ok then
+        return failure(string.format("FFA archive at %s is not accepted: %s", path, archive.error))
+    end
+    return archive
 end
 
 function RomSource.read_file(file, hash_fn)
@@ -70,11 +88,22 @@ function RomSource.read_file(file, hash_fn)
         return failure("could not read the dropped FFA ROM: " .. tostring(read_error))
     end
     local validation = RomSource.validate(bytes, hash_fn)
-    if not validation.ok then
+    if validation.ok then
+        validation.path = file.getFilename and file:getFilename() or "dropped file"
+        return validation
+    end
+    if not RomArchive.is_archive(bytes) then
         return failure("dropped file is not recognized as the FFA base ROM: " .. validation.error)
     end
-    validation.path = file.getFilename and file:getFilename() or "dropped file"
-    return validation
+    local label = file.getFilename and file:getFilename() or "dropped archive"
+    local archive = RomArchive.select(bytes, function(_, entry_bytes)
+        if #entry_bytes ~= RomSource.BASE_ROM_SIZE then return nil end
+        return RomSource.validate(entry_bytes, hash_fn)
+    end, nil, label)
+    if not archive.ok then
+        return failure("dropped archive is not accepted: " .. archive.error)
+    end
+    return archive
 end
 
 return RomSource

@@ -30,10 +30,12 @@ git clone --recurse-submodules <this repo>
 commands when LÖVE is missing. The LÖVE app validates and transactionally stores an accepted ROM in
 private LÖVE user storage, then loads only its decoded presentation data into the session.
 
-On first launch, the maintained LÖVE fork's native Browse action accepts one base ROM; stock LÖVE
-also accepts drag/drop or a typed path. The game validates the exact 256 KiB image before replacing
-the private install. An `.env` entry, `--rom`, or repo-local drop-in remains available for automated
-and developer setups. Bounded nested-ZIP selection and a full save-slot setup flow remain open.
+On first launch, the maintained LÖVE fork's native Browse action accepts one base ROM or ZIP; stock
+LÖVE also accepts drag/drop or a typed path. ZIPs may contain one nested ZIP and must contain exactly
+one SHA-1-matching 256 KiB image; archive paths, entry counts, compressed bytes, expanded bytes,
+and duplicate matches are bounded before replacing the private install. An `.env` entry, `--rom`,
+or repo-local drop-in remains available for automated and developer setups. A full save-slot setup
+flow remains open.
 
 The current LÖVE2D slice shows setup until a validated ROM is installed, then opens on the authored
 terrain view. Arrow keys move the ported player at one 1/16-cell per fixed FFA logic tick. When

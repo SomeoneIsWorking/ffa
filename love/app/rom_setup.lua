@@ -5,7 +5,7 @@ RomSetup.__index = RomSetup
 
 function RomSetup.new(on_ready, store)
     return setmetatable({ on_ready = on_ready, store = store or RomStore.new(), path_text = "",
-        status = "Select the validated Final Fantasy Adventure base ROM.", dialog_open = false,
+        status = "Select a validated FFA ROM or a ZIP containing exactly one.", dialog_open = false,
         ready = false }, RomSetup)
 end
 
@@ -45,7 +45,7 @@ function RomSetup:open_picker()
         return { ok = true, opened = false }
     end
     if not love.window or not love.window.showFileDialog then
-        self.status = "Native Browse is unavailable in this LÖVE build; drop a ROM or type its path."
+        self.status = "Native Browse is unavailable; drop a ROM/ZIP or type its path."
         return { ok = false, unavailable = true, error = self.status }
     end
     self.dialog_open = true
@@ -60,8 +60,8 @@ function RomSetup:open_picker()
         else
             self.status = "No ROM was selected."
         end
-    end, { title = "Select Final Fantasy Adventure base ROM", acceptlabel = "Use ROM",
-        cancellabel = "Cancel", filters = { ["Game Boy ROM"] = "*.gb;*.gbc;*.sgb" },
+    end, { title = "Select Final Fantasy Adventure ROM or ZIP", acceptlabel = "Use file",
+        cancellabel = "Cancel", filters = { ["FFA ROM or ZIP"] = "*.gb;*.gbc;*.sgb;*.zip" },
         multiselect = false, attachtowindow = true })
     return { ok = true, opened = true }
 end
@@ -79,7 +79,7 @@ function RomSetup:keypressed(key)
     end
     if key == "escape" then
         self.path_text = ""
-        self.status = "Select the validated Final Fantasy Adventure base ROM."
+        self.status = "Select a validated FFA ROM or a ZIP containing exactly one."
         return { ok = true, edited = true }
     end
     return { ok = true, handled = false }

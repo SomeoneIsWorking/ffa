@@ -16,7 +16,7 @@ function RomSetupRender.draw(view, width, height)
     love.graphics.printf("Final Fantasy Adventure", left + 8 * scale, top + 8 * scale,
         panel_width - 16 * scale, "center")
     love.graphics.setColor(0.8, 0.84, 0.9, 1)
-    love.graphics.printf("Press Enter to Browse\nDrop a ROM here, or type its path then press Enter",
+    love.graphics.printf("Press Enter to Browse\nDrop a ROM/ZIP, or type its path then press Enter",
         left + 8 * scale, top + 22 * scale, panel_width - 16 * scale, "center")
     local path = view.path_text == "" and "(no path entered)" or view.path_text
     love.graphics.setColor(0.65, 0.72, 0.82, 1)

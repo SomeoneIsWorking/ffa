@@ -32,6 +32,7 @@ local ProjectileRuntime = require("love.game.projectile_runtime")
 local PlayerShieldBlock = require("love.game.player_shield_block")
 local PlayerStatusSelftest = require("love.game.player_status_selftest")
 local RomSetupSelftest = require("love.app.rom_setup_selftest")
+local RomArchiveSelftest = require("love.assets.rom_archive_selftest")
 local Random = require("love.game.random")
 local Npc = require("love.assets.npc")
 local NpcRoster = require("love.assets.npc_roster")
@@ -172,6 +173,7 @@ assert(attack:route_input(Input.B, false, 0))
 assert(attack:finish_dispatch(true) == Attack.ATTACK)
 PlayerStatusSelftest.run()
 RomSetupSelftest.run()
+RomArchiveSelftest.run()
 local attack_record = {
     collision_flags = 0x30,
     object_id = 2,
