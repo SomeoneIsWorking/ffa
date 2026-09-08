@@ -2,8 +2,8 @@ local App = require("love.app")
 
 local app
 
-function love.load()
-    app = App.new()
+function love.load(arguments)
+    app = App.new(nil, arguments)
     app:load()
 end
 

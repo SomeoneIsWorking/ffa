@@ -11,6 +11,8 @@ local Target = require("love.game.target")
 local DamageReaction = require("love.game.damage_reaction")
 local NpcMotion = require("love.game.npc_motion")
 local Props = require("love.world.props")
+local PlayerRender = require("love.render.player")
+local Player = require("love.assets.player")
 
 local files = {
     ["data/diorama/terrain/00-00-00.terrain"] = "level-row 0 0 0 0 0 0 0 0 0 0 0\n"
@@ -230,10 +232,32 @@ for _, entry in ipairs(real_props.entries) do
     real_voxel_count = real_voxel_count + #entry.model.voxels
 end
 assert(#real_props.entries == 8 and real_voxel_count == 9934)
+local function put_bytes(data, offset, bytes)
+    return data:sub(1, offset) .. bytes .. data:sub(offset + #bytes + 1)
+end
+local synthetic_rom = string.rep(string.char(0), 0x40000)
+local tile_pattern = string.char(0xFF, 0x00, 0x00, 0xFF, 0xFF, 0x00, 0x00, 0xFF,
+    0xFF, 0x00, 0x00, 0xFF, 0xFF, 0x00, 0x00, 0xFF)
+for _, tile in ipairs({ 1, 2, 3, 4, 0x9C, 0x9D, 0x9E, 0x9F }) do
+    synthetic_rom = put_bytes(synthetic_rom, Player.PLAYER_GRAPHICS_OFFSET + tile * 16, tile_pattern)
+end
+for _, animation in ipairs({ 0, 4, 8, 12, 16, 20, 24, 28,
+    0xC0, 0xC4, 0xC8, 0xCC, 0xD0, 0xD4, 0xD8, 0xDC }) do
+    local order = Player.TILE_ORDER_TABLE_OFFSET + (animation % 4) * 0x100
+        + animation - animation % 4
+    local tiles = animation >= 0xC0 and string.char(0x9C, 0x9D, 0x9E, 0x9F)
+        or string.char(1, 2, 3, 4)
+    synthetic_rom = put_bytes(synthetic_rom, order, tiles)
+end
+local pose_set = Player.decode_pose_set(synthetic_rom)
+assert(pose_set and #pose_set.poses == 16 and pose_set.poses[1].source_tiles[1] == 1
+    and pose_set.poses[9].source_tiles[1] == 0x9C and pose_set.poses[1].tiles[1][1] == 1)
+assert(PlayerRender.pose_index({ facing = "east", walking = false }) == 1
+    and PlayerRender.pose_index({ facing = "south", walking = true }) == 8)
 local app = App.new(fs)
 app:load()
 assert(app.simulation ~= nil and app.world ~= nil)
 app.input:keypressed("z")
 app:update(1 / 59.727500569606)
 assert(app.simulation.tick_count == 1 and app.attack.state == Attack.ATTACK)
-print("love selftest: terrain, movement, combat, NPC recovery, and authored NPC motion passed")
+print("love selftest: terrain, movement, combat, NPC motion, props, and ROM player decoder passed")

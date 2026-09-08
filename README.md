@@ -26,10 +26,11 @@ git clone --recurse-submodules <this repo>
 ```
 
 `run.sh` is a slim shim into the locked `uv` environment. `bootstrap.py` discovers LÖVE from
-`LOVE_BIN` or `PATH` and refuses with platform-specific install commands when it is missing. The
-current migration slice loads checked-in authored terrain and runs native fixed-step movement. ROM
-selection, private asset provisioning, FFA-derived presentation, actors, combat, audio, saves, and
-the complete 3D presentation remain to be ported from the Godot reference.
+`LOVE_BIN` or `PATH`, validates a configured base ROM, and refuses with platform-specific install
+commands when LÖVE is missing. The current migration slice loads checked-in authored terrain and
+props, runs native fixed-step movement/combat rules, and decodes the supplied ROM's player poses.
+ROM selection UI, private asset provisioning, actors, audio, saves, and the complete 3D presentation
+remain to be ported from the Godot reference.
 
 On first launch, choose the base ROM directly or choose a ZIP containing exactly one matching ROM.
 The game validates the exact 256 KiB image before saving the selection; ZIP input is copied into
@@ -40,8 +41,9 @@ the same validation, and **Back** leaves the current choice untouched. A missing
 wrong-version, or wrong-actor-set asset cache is rebuilt through the same production decoders.
 
 The current LÖVE2D slice opens directly on the authored terrain view. Arrow keys move the ported
-player at one 1/16-cell per fixed FFA logic tick. The startup ROM/slot flow from the Godot reference
-is not yet part of this target.
+player at one 1/16-cell per fixed FFA logic tick. When `FFA_ROM`, `.env`, `--rom`, or a supported
+repo-local drop-in supplies the validated base ROM, its normal player pose is rendered; the startup
+ROM/slot flow from the Godot reference is not yet part of this target.
 
 The legacy C++/SameBoy executable remains a development oracle, but is not the native product:
 
@@ -126,7 +128,7 @@ trusted.
 | Path | Role |
 | --- | --- |
 | `run.sh`, `bootstrap.py`, `pyproject.toml`, `uv.lock` | locked native LÖVE2D launcher and setup policy |
-| `main.lua`, `conf.lua`, `love/` | LÖVE2D lifecycle, movement, authored terrain, and current 2.5D adapter |
+| `main.lua`, `conf.lua`, `love/` | LÖVE2D lifecycle, movement, authored terrain/props, ROM player assets, and current 2.5D adapter |
 | `godot/` | native game, editor authoring, ported gameplay state, voxel presentation, and FFA asset decoders |
 | `src/core/` | ROM provisioning, config, logging |
 | `src/gb/` | the guest machine (SameBoy Core) and the ROM symbol table |

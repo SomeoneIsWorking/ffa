@@ -1,4 +1,5 @@
 local Diorama = {}
+local PlayerRender = require("love.render.player")
 
 local LEVEL_COLORS = {
     { 0.16, 0.24, 0.29 },
@@ -62,10 +63,7 @@ function Diorama.draw(world, player, width, height, props)
 
     local px, py = screen_position(player.position.x + 0.5, player.position.z + 0.5, player.position.y,
         center_x, center_y, scale, camera)
-    love.graphics.setColor(0.95, 0.89, 0.52, 1)
-    love.graphics.circle("fill", px, py - scale * 0.2, math.max(5, scale * 0.22))
-    love.graphics.setColor(0.20, 0.10, 0.08, 1)
-    love.graphics.circle("line", px, py - scale * 0.2, math.max(5, scale * 0.22))
+    PlayerRender.draw(player.poses, player, px, py, scale)
 end
 
 return Diorama

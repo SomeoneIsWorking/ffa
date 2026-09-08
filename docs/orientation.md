@@ -29,7 +29,8 @@ files and answers floor/climb queries; `love/game/attack.lua` owns the ported A/
 `love/game/combat.lua` owns the first-hit object resolver, `love/game/target.lua` and
 `love/game/damage_reaction.lua` own deferred NPC damage/recovery; `love/world/props.lua` loads the
 checked-in authored prop placements and voxel models; and `love/render/diorama.lua` draws a current
-2.5D adapter.
+2.5D adapter. `bootstrap.py` validates and passes the configured base ROM, `love/assets/player.lua`
+decodes its normal/Moogle pose set, and `love/render/player.lua` presents the selected normal pose.
 This slice is executable under LÖVE 11.5 once installed and is self-tested with LuaJIT. It has not
 yet replaced the Godot ROM setup, actor, weapon execution, audio, save, UI, or full 3D owners.
 

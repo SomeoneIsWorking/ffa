@@ -40,6 +40,14 @@ def main() -> int:
     if rejected_status != 2 or "unrecognized arguments: --check" not in rejected_stderr.getvalue():
         raise SystemExit("bootstrap check failed: unknown launcher option did not fail explicitly")
 
+    configured_rom = Path("/configured/ffa.gb")
+    with mock.patch.dict(bootstrap.os.environ, {"FFA_ROM": str(configured_rom)}, clear=True), mock.patch.object(
+        bootstrap, "validate_rom_path", return_value=configured_rom
+    ):
+        discovered_rom = bootstrap.discover_rom(None, PROJECT_ROOT)
+    if discovered_rom != configured_rom:
+        raise SystemExit("bootstrap check failed: configured ROM was not resolved and validated")
+
     missing_stderr = io.StringIO()
     with mock.patch.object(bootstrap, "find_love", return_value=None), contextlib.redirect_stderr(
         missing_stderr
@@ -50,7 +58,8 @@ def main() -> int:
 
     love = Path("/test/love")
     with mock.patch.object(bootstrap, "find_love", return_value=love), mock.patch.object(
-        bootstrap, "run_child", return_value=0
+        bootstrap, "discover_rom", return_value=None
+    ), mock.patch.object(bootstrap, "run_child", return_value=0
     ) as run_child:
         passthrough_status = bootstrap.main(["--", "--fullscreen"])
     expected_command = [
@@ -65,7 +74,7 @@ def main() -> int:
         )
 
     print(
-        "bootstrap check: child return/interrupt and rejected/explicit/missing-prerequisite paths passed (5/5)"
+        "bootstrap check: child return/interrupt, ROM resolution, and launcher refusal paths passed (6/6)"
     )
     return 0
 

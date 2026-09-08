@@ -3,6 +3,7 @@ local Simulation = require("love.game.simulation")
 local Attack = require("love.game.attack")
 local Terrain = require("love.world.terrain")
 local Props = require("love.world.props")
+local Player = require("love.assets.player")
 local Diorama = require("love.render.diorama")
 
 local App = {}
@@ -25,9 +26,31 @@ local function default_filesystem()
     }
 end
 
-function App.new(filesystem)
+local function rom_argument(arguments)
+    if type(arguments) ~= "table" then
+        return nil
+    end
+    for index = 1, #arguments - 1 do
+        if arguments[index] == "--ffa-rom" then
+            return arguments[index + 1]
+        end
+    end
+    return nil
+end
+
+local function read_rom(path)
+    local file, error_message = io.open(path, "rb")
+    assert(file, error_message or ("cannot read FFA ROM " .. path))
+    local bytes = file:read("*a")
+    file:close()
+    return bytes
+end
+
+function App.new(filesystem, arguments)
     return setmetatable({
         filesystem = filesystem or default_filesystem(),
+        rom_path = rom_argument(arguments),
+        player_poses = nil,
         input = Input.new(),
         attack = Attack.new(),
         accumulator = 0,
@@ -49,7 +72,13 @@ function App:load()
             assert(loaded_props, props_error)
             props = loaded_props
         end
-        return { world = world, props = props }
+        local player_poses
+        if self.rom_path then
+            local poses, player_error = Player.decode_pose_set(read_rom(self.rom_path))
+            assert(poses, player_error)
+            player_poses = poses
+        end
+        return { world = world, props = props, player_poses = player_poses }
     end)
     if not ok then
         self.error_message = world_or_error
@@ -57,7 +86,9 @@ function App:load()
     end
     self.world = world_or_error.world
     self.props = world_or_error.props
+    self.player_poses = world_or_error.player_poses
     self.simulation = Simulation.new(self.world.spawn, self.world)
+    self.simulation.poses = self.player_poses
 end
 
 function App:update(delta_seconds)
