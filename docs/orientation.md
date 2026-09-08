@@ -67,9 +67,12 @@ the app does not advance gameplay until a validated install has been loaded.
 `love/assets/item_tables.lua` decodes the 57 unified items, 8 spells, and 46 equipment records once at
 initialization; `love/game/inventory.lua` owns their bounded 16/8/12 slot state, multi-use markers, and
 category-checked equipment loadout; and `love/game/progression.lua` owns level, experience, money, and
-128 script flags. `love/game/save_codec.lua` persists these owners in schema v2 alongside the existing
-player/status/RNG checkpoint, while item effects, reward transactions, and level-up policy remain separate
-unported gameplay boundaries.
+128 script flags. `love/game/player_vitals.lua`, `love/game/player_mana.lua`, `love/game/player_stats.lua`,
+and `love/game/will_charge.lua` own the remaining player resource fields. `love/game/item_effects.lua`,
+`love/game/spell_effects.lua`, and `love/game/stat_buff.lua` resolve source item/spell formulas, while
+`love/game/player_effects.lua` owns consume/spend/restore/clear ordering and the NPC Mute/Sleep timer
+boundary. `love/game/save_codec.lua` persists these owners in schema v3 alongside the player/status/RNG
+checkpoint; level-up policy and room-story triggers remain separate gameplay boundaries.
 `love/game/npc_death_rewards.lua` applies the source reward-class XP/gold formulas and three-byte drop
 roll at the NPC recovery boundary; `love/game/script_events.lua` and `love/game/script_flag_conditions.lua`
 provide bounded authored reward/flag operations without becoming a room-script interpreter. The app
@@ -78,13 +81,14 @@ progression state through the same owner that saves it.
 `love/game/save_codec.lua` owns the fixed, checksummed schema for the state this migration currently
 implements; `love/game/save_store.lua` writes two redundant revisions per slot below LÖVE's private
 user-data directory and verifies every write by decoding it again. `love/game/session_snapshot.lua`
-captures player position/facing, HP, status timers, progression, inventory, and the source RNG pair; it
+captures player position/facing, vitals, mana, stats, Will, status timers, progression, inventory, and
+the source RNG pair; it
 validates the authored floor and all state owners before mutating state and clears attack/projectile/status-window
 transients on restore.
 `love/game/save_controller.lua` provides the capture/store/restore transaction and rollback seam.
 `love/game/save_menu.lua` owns the four-option M-key system page, while `love/render/save_menu.lua`
-only draws it. Item effects, reward/level-up transactions, audio, room-story state, and complete room
-reconstruction are not yet part of the LÖVE product.
+only draws it. Level-up transactions, room-story state, complete item-selection UI, audio, and complete
+room reconstruction are not yet part of the LÖVE product.
 An explicit `--probe`
 option can attach `love/app/probe.lua` to the forked
 engine's optional `love.probe` module; the adapter maps bounded form commands to the normal input

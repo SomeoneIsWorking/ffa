@@ -17,6 +17,11 @@ local Inventory = require("love.game.inventory")
 local Progression = require("love.game.progression")
 local Random = require("love.game.random")
 local PlayerStatus = require("love.game.player_status")
+local PlayerVitals = require("love.game.player_vitals")
+local PlayerMana = require("love.game.player_mana")
+local PlayerStats = require("love.game.player_stats")
+local WillCharge = require("love.game.will_charge")
+local PlayerEffects = require("love.game.player_effects")
 local StatusInfliction = require("love.game.status_infliction")
 local RomStore = require("love.assets.rom_store")
 local SaveStore = require("love.game.save_store")
@@ -76,13 +81,18 @@ function App.new(filesystem, arguments)
         player_combat = nil,
         inventory = nil,
         progression = nil,
+        player_vitals = nil,
+        player_mana = nil,
+        player_stats = nil,
+        will_charge = nil,
+        player_effects = nil,
+        last_player_effect = nil,
         player_status = PlayerStatus.new(0),
         status_infliction = StatusInfliction.new(),
         last_status_tick = nil,
         random_state = nil,
         behavior_table = nil,
         projectile_definitions = nil,
-        player_hp = 19,
         attack_frame = nil,
         attack_programs = nil,
         accumulator = 0,
@@ -154,9 +164,14 @@ function App:advance_status_window(held_buttons)
 end
 
 function App:tick_player_status()
-    local result = self.player_status:tick(19, self.player_hp, 0)
+    local result = self.player_status:tick(self.player_vitals.max_hp, self.player_vitals.current_hp, 0)
     assert(result.ok, result.error)
-    self.player_hp = math.max(self.player_hp - result.damage + result.healing, 0)
+    if result.damage > 0 then
+        assert(self.player_vitals:subtract_damage(result.damage).ok)
+    end
+    if result.healing > 0 then
+        assert(self.player_vitals:restore_health(result.healing).ok)
+    end
     self.last_status_tick = result
 end
 
@@ -212,6 +227,11 @@ function App:load(rom_bytes)
         local item_tables
         local inventory
         local progression
+        local player_vitals
+        local player_mana
+        local player_stats
+        local will_charge
+        local player_effects
         if rom then
             local poses, player_error = Player.decode_pose_set(rom)
             assert(poses, player_error)
@@ -241,11 +261,25 @@ function App:load(rom_bytes)
             assert(installed.ok, installed.error)
             progression, item_error = Progression.new()
             assert(progression, item_error)
+            player_vitals, item_error = PlayerVitals.new(19, 19)
+            assert(player_vitals, item_error)
+            player_mana, item_error = PlayerMana.new(6, 6)
+            assert(player_mana, item_error)
+            player_stats, item_error = PlayerStats.new()
+            assert(player_stats, item_error)
+            will_charge = WillCharge.new(1, 0)
             local random_state, random_error = Random.from_rom(rom, 0, 0)
             assert(random_state, random_error)
+            player_effects = PlayerEffects.new(inventory, item_tables.items, item_tables.spells,
+                player_vitals, player_mana, self.player_status, random_state, will_charge, player_stats,
+                function(stats) return PlayerCombat.refresh(player_combat, stats) end)
             self.player_combat = player_combat
-            self.player_hp = player_combat.player_hp
             self.random_state = random_state
+            self.player_vitals = player_vitals
+            self.player_mana = player_mana
+            self.player_stats = player_stats
+            self.will_charge = will_charge
+            self.player_effects = player_effects
             self.attack_runtime:configure(player_combat, random_state)
         end
         return {
@@ -257,6 +291,11 @@ function App:load(rom_bytes)
             player_poses = player_poses,
             inventory = inventory,
             progression = progression,
+            player_vitals = player_vitals,
+            player_mana = player_mana,
+            player_stats = player_stats,
+            will_charge = will_charge,
+            player_effects = player_effects,
         }
     end)
     if not ok then
@@ -277,6 +316,11 @@ function App:load(rom_bytes)
     self.player_poses = world_or_error.player_poses
     self.inventory = world_or_error.inventory
     self.progression = world_or_error.progression
+    self.player_vitals = world_or_error.player_vitals
+    self.player_mana = world_or_error.player_mana
+    self.player_stats = world_or_error.player_stats
+    self.will_charge = world_or_error.will_charge
+    self.player_effects = world_or_error.player_effects
     self.npc_runtime:set_targets(self.targets, self.world, self.random_state, self.behavior_table,
         self.prop_collision, self.progression)
     if self.rom_ready then
@@ -316,6 +360,7 @@ function App:start_attack(frame)
         return
     end
     local facing = FACING_INDEX[self.simulation.facing]
+    self.player_combat.will_charge = self.will_charge.charge
     local holding_direction = frame.actions.right or frame.actions.left
         or frame.actions.up or frame.actions.down
     local stream_index = ActiveAttack.normal_stream_index(facing, holding_direction)
@@ -347,7 +392,20 @@ function App:update(delta_seconds)
         local status_active = not menu_active and self:advance_status_window(self.input.held_buttons)
         if not menu_active and not status_active then
             self:tick_player_status()
-            local started = self.attack:route_input(frame.newly_pressed_buttons, false, 0)
+            local timer_result = self.player_effects:advance_normal_timers()
+            assert(timer_result.ok, timer_result.error)
+            assert(self.player_effects:advance_stat_buff().ok)
+            local expired = self.player_effects:expire_stat_buff()
+            assert(expired.ok, expired.error)
+            local item_pressed = math.floor(frame.newly_pressed_buttons / Input.ITEM) % 2 == 1
+            local spell_pressed = math.floor(frame.newly_pressed_buttons / Input.SPELL) % 2 == 1
+            local effect_requested = item_pressed or spell_pressed
+            if item_pressed then
+                self.last_player_effect = self.player_effects:use_equipped_item(self.targets)
+            elseif spell_pressed then
+                self.last_player_effect = self.player_effects:cast_equipped_spell(self.targets)
+            end
+            local started = not effect_requested and self.attack:route_input(frame.newly_pressed_buttons, false, 0)
             if started then
                 self:start_attack(frame)
             elseif self.attack_runtime:is_active() then
@@ -356,7 +414,7 @@ function App:update(delta_seconds)
                 end
             end
             local movement = self.attack_runtime:is_active() and {} or frame.actions
-            local npc_update = self.npc_runtime:tick(self.simulation.position, self.player_hp)
+            local npc_update = self.npc_runtime:tick(self.simulation.position, self.player_vitals.current_hp)
             assert(npc_update.ok, "NPC runtime failed")
             for _, request in ipairs(npc_update.spawn_requests) do
                 local spawned = self.projectile_runtime:spawn(request, self.simulation.position)
@@ -367,7 +425,7 @@ function App:update(delta_seconds)
                 self.targets)
             assert(projectile_update.ok, projectile_update.error)
             for _, hit in ipairs(projectile_update.hits) do
-                self.player_hp = math.max(self.player_hp - hit.damage, 0)
+                assert(self.player_vitals:subtract_damage(hit.damage).ok)
                 self:queue_status_after_hit(hit)
             end
             self.simulation:tick(movement)
@@ -410,7 +468,8 @@ function App:draw()
     local attack_step = self.attack_runtime.timeline and self.attack_runtime.timeline.current_step or -1
     love.graphics.print("attack step " .. attack_step, width - 150, height - 46)
     love.graphics.print("last hit " .. self.attack_runtime.last_hit_target, width - 150, height - 66)
-    love.graphics.print("player HP " .. self.player_hp .. "  projectiles "
+    love.graphics.print("player HP " .. self.player_vitals.current_hp .. "/" .. self.player_vitals.max_hp
+        .. " MP " .. self.player_mana.current_mana .. "/" .. self.player_mana.max_mana .. "  projectiles "
         .. #self.projectile_runtime.projectiles, width - 190, height - 86)
     SaveMenuRender.draw(self.save_menu:view(), width, height)
 end

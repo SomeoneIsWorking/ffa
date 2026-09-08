@@ -1,20 +1,19 @@
 local Simulation = require("love.game.simulation")
 local PlayerStatus = require("love.game.player_status")
-local PlayerCombat = require("love.game.player_combat")
 local Progression = require("love.game.progression")
 local Inventory = require("love.game.inventory")
 
 local SaveCodec = {}
-SaveCodec.VERSION = 2
-SaveCodec.MAGIC = "FFA_LOVE_SAVE_V2"
+SaveCodec.VERSION = 3
+SaveCodec.MAGIC = "FFA_LOVE_SAVE_V3"
 SaveCodec.MAX_BYTES = 64 * 1024
-SaveCodec.MAX_PLAYER_HP = PlayerCombat.STARTING_HP
 
 local FACING_NAMES = { Simulation.FACING.east, Simulation.FACING.west,
     Simulation.FACING.north, Simulation.FACING.south }
 local REQUIRED_FIELDS = {
     magic = true, version = true, generation = true, position = true, facing = true,
-    player_hp = true, status_flags = true, status_duration = true, status_tick = true,
+    player_vitals = true, player_mana = true, player_stats = true, will = true,
+    status_flags = true, status_duration = true, status_tick = true,
     random_state = true, progression = true, script_flags = true, inventory_items = true,
     inventory_amounts = true, inventory_magic = true, inventory_equipment = true,
     inventory_powers = true, equipped = true,
@@ -100,6 +99,33 @@ local function validate_progression(progression)
     return { ok = true }
 end
 
+local function validate_resource(resource, current_key, max_key, label)
+    if type(resource) ~= "table" or not is_integer(resource[current_key])
+        or not is_integer(resource[max_key]) or resource[current_key] < 0 or resource[max_key] < 0
+        or resource[current_key] > 0xFFFF or resource[max_key] > 0xFFFF
+        or resource[current_key] > resource[max_key] then
+        return failure("save " .. label .. " values are invalid")
+    end
+    return { ok = true }
+end
+
+local function validate_stats(stats)
+    if type(stats) ~= "table" then return failure("save player stats are invalid") end
+    for _, key in ipairs({ "stamina", "power", "wisdom", "will" }) do
+        if not is_integer(stats[key]) or stats[key] < 0 or stats[key] > 0x63 then
+            return failure("save player stats are invalid")
+        end
+    end
+    return { ok = true }
+end
+
+local function validate_will(will)
+    if type(will) ~= "table" or not is_u8(will.charge) or will.charge > 0x40 or not is_u8(will.subpoint) then
+        return failure("save Will state is invalid")
+    end
+    return { ok = true }
+end
+
 local function validate_inventory(inventory)
     if type(inventory) ~= "table" or not valid_array(inventory.item_slots, Inventory.ITEM_CAPACITY)
         or not valid_array(inventory.item_amounts, Inventory.ITEM_CAPACITY)
@@ -142,10 +168,14 @@ function SaveCodec.validate(snapshot)
     if not facing_valid then
         return failure("save snapshot facing is invalid")
     end
-    if not is_integer(snapshot.player_hp) or snapshot.player_hp < 0
-        or snapshot.player_hp > SaveCodec.MAX_PLAYER_HP then
-        return failure("save snapshot HP is outside the current FFA player range")
-    end
+    local vitals_result = validate_resource(snapshot.player_vitals, "current_hp", "max_hp", "player HP")
+    if not vitals_result.ok then return vitals_result end
+    local mana_result = validate_resource(snapshot.player_mana, "current_mana", "max_mana", "player mana")
+    if not mana_result.ok then return mana_result end
+    local stats_result = validate_stats(snapshot.player_stats)
+    if not stats_result.ok then return stats_result end
+    local will_result = validate_will(snapshot.will)
+    if not will_result.ok then return will_result end
     local status_result = validate_status(snapshot.status)
     if not status_result.ok then
         return status_result
@@ -208,7 +238,11 @@ function SaveCodec.encode(snapshot, generation)
         "generation=" .. generation,
         string.format("position=%d,%d,%d", snapshot.position.x, snapshot.position.y, snapshot.position.z),
         "facing=" .. snapshot.facing,
-        "player_hp=" .. snapshot.player_hp,
+        "player_vitals=" .. snapshot.player_vitals.current_hp .. "," .. snapshot.player_vitals.max_hp,
+        "player_mana=" .. snapshot.player_mana.current_mana .. "," .. snapshot.player_mana.max_mana,
+        "player_stats=" .. table.concat({ snapshot.player_stats.stamina, snapshot.player_stats.power,
+            snapshot.player_stats.wisdom, snapshot.player_stats.will }, ","),
+        "will=" .. snapshot.will.charge .. "," .. snapshot.will.subpoint,
         "status_flags=" .. snapshot.status.flags,
         "status_duration=" .. status_values(snapshot.status, "duration_remaining"),
         "status_tick=" .. status_values(snapshot.status, "tick_remaining"),
@@ -290,6 +324,14 @@ function SaveCodec.decode(encoded)
     if not random then
         return failure(random_error)
     end
+    local vitals, vitals_error = split_numbers(fields.player_vitals or "", 2, "save player vitals")
+    if not vitals then return failure(vitals_error) end
+    local mana, mana_error = split_numbers(fields.player_mana or "", 2, "save player mana")
+    if not mana then return failure(mana_error) end
+    local stats, stats_error = split_numbers(fields.player_stats or "", 4, "save player stats")
+    if not stats then return failure(stats_error) end
+    local will, will_error = split_numbers(fields.will or "", 2, "save Will state")
+    if not will then return failure(will_error) end
     local progression_values, progression_error = split_numbers(fields.progression or "", 3, "save progression")
     if not progression_values then return failure(progression_error) end
     local script_flags, flags_error = split_numbers(fields.script_flags or "", Progression.SCRIPT_FLAG_BYTES,
@@ -322,7 +364,11 @@ function SaveCodec.decode(encoded)
     end
     local snapshot = { version = SaveCodec.VERSION,
         position = { x = position[1], y = position[2], z = position[3] },
-        facing = fields.facing, player_hp = tonumber(fields.player_hp), status = status,
+        facing = fields.facing,
+        player_vitals = { current_hp = vitals[1], max_hp = vitals[2] },
+        player_mana = { current_mana = mana[1], max_mana = mana[2] },
+        player_stats = { stamina = stats[1], power = stats[2], wisdom = stats[3], will = stats[4] },
+        will = { charge = will[1], subpoint = will[2] }, status = status,
         random = { state0 = random[1], state1 = random[2] },
         progression = { level = progression_values[1], experience = progression_values[2],
             money = progression_values[3], script_flags = script_flags },

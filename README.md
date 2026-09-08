@@ -37,7 +37,8 @@ and duplicate matches are bounded before replacing the private install. An `.env
 or repo-local drop-in remains available for automated and developer setups. Once a ROM is loaded,
 press `M` to open the LÖVE system page and save/load the currently ported player checkpoint, including
 level/XP/money/script flags and inventory/loadout state, in one of two private slots. NPC death rewards
-are ported; level-up effects, item/spell effects/navigation, audio, and room-story persistence remain open.
+and the supported self-target/item-status effects are ported; level-up effects, item-selection UI,
+offensive item/spell execution, audio, and room-story persistence remain open.
 
 The current LÖVE2D slice shows setup until a validated ROM is installed, then opens on the authored
 terrain view. Arrow keys move the ported player at one 1/16-cell per fixed FFA logic tick. When

@@ -81,4 +81,27 @@ function PlayerCombat.from_rom(rom)
     return PlayerCombat.from_equipment(tables.equipment)
 end
 
+function PlayerCombat.refresh(combat, stats)
+    if type(combat) ~= "table" or type(stats) ~= "table"
+        or type(stats.power) ~= "number" or stats.power ~= math.floor(stats.power)
+        or stats.power < 0 or stats.power > 0xFF or type(stats.stamina) ~= "number"
+        or stats.stamina ~= math.floor(stats.stamina) or stats.stamina < 0 or stats.stamina > 0xFF then
+        return { ok = false, error = "combat refresh requires bounded Power and Stamina" }
+    end
+    local definitions = combat.definitions
+    local weapon, helm, armor, shield = definitions[combat.weapon_id], definitions[combat.helm_id],
+        definitions[combat.armor_id], definitions[combat.shield_id]
+    if not weapon or not helm or not armor or not shield then
+        return { ok = false, error = "combat refresh requires the equipped definitions" }
+    end
+    combat.total_ap = (stats.power + weapon.power) % 256
+    combat.attack_power = combat.main_game_state == 5 and math.floor(combat.total_ap * 3 / 4)
+        or combat.total_ap
+    combat.total_dp = (stats.stamina + helm.power + armor.power) % 256
+    combat.attack_elements, combat.weapon_bonus_elements = weapon.element_mask, weapon.bonus_mask
+    combat.elemental_resistances, combat.shield_elements = armor.bonus_mask, shield.element_mask
+    return { ok = true, total_ap = combat.total_ap, attack_power = combat.attack_power,
+        total_dp = combat.total_dp }
+end
+
 return PlayerCombat

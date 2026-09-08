@@ -11,6 +11,7 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[1]
 LUA_FILES = (
+    "love/app_selftest.lua",
     "main.lua",
     "conf.lua",
     "love/app.lua",
@@ -56,6 +57,15 @@ LUA_FILES = (
     "love/game/script_flag_conditions.lua",
     "love/game/script_events.lua",
     "love/game/progression_selftest.lua",
+    "love/game/player_vitals.lua",
+    "love/game/player_mana.lua",
+    "love/game/player_stats.lua",
+    "love/game/will_charge.lua",
+    "love/game/stat_buff.lua",
+    "love/game/item_effects.lua",
+    "love/game/spell_effects.lua",
+    "love/game/npc_status_effects.lua",
+    "love/game/player_effects.lua",
     "love/game/save_codec.lua",
     "love/game/save_store.lua",
     "love/game/save_controller.lua",

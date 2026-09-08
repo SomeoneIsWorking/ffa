@@ -3,7 +3,6 @@ package.path = "./?.lua;./?/init.lua;" .. package.path
 local Input = require("love.input")
 local Simulation = require("love.game.simulation")
 local Terrain = require("love.world.terrain")
-local App = require("love.app")
 local Attack = require("love.game.attack")
 local Combat = require("love.game.combat")
 local WeaponDamage = require("love.game.weapon_damage")
@@ -39,6 +38,8 @@ local Npc = require("love.assets.npc")
 local NpcRoster = require("love.assets.npc_roster")
 local ItemTables = require("love.assets.item_tables")
 local ProgressionSelftest = require("love.game.progression_selftest")
+local PlayerEffectsSelftest = require("love.game.player_effects_selftest")
+local AppSelftest = require("love.app_selftest")
 local function table_count(values)
     local count = 0
     for _ in pairs(values) do count = count + 1 end
@@ -181,6 +182,7 @@ assert(attack:route_input(Input.B, false, 0))
 assert(attack:finish_dispatch(true) == Attack.ATTACK)
 PlayerStatusSelftest.run()
 ProgressionSelftest.run()
+assert(PlayerEffectsSelftest.run())
 RomSetupSelftest.run()
 RomArchiveSelftest.run()
 local attack_record = {
@@ -674,20 +676,5 @@ assert(pose_set and #pose_set.poses == 16 and pose_set.poses[1].source_tiles[1] 
     and pose_set.poses[9].source_tiles[1] == 0x9C and pose_set.poses[1].tiles[1][1] == 1)
 assert(PlayerRender.pose_index({ facing = "east", walking = false }) == 1
     and PlayerRender.pose_index({ facing = "south", walking = true }) == 8)
-local app = App.new(fs)
-app:load()
-assert(app.simulation ~= nil and app.world ~= nil)
-local no_asset_app = App.new(fs)
-no_asset_app:load()
-no_asset_app.input:keypressed("z")
-no_asset_app:update(1 / 59.727500569606)
-assert(no_asset_app.attack.state == Attack.NORMAL and not no_asset_app.attack_runtime:is_active()
-    and no_asset_app.simulation.tick_count == 0)
-app.attack_frame = sword_frame
-app.attack_programs = sword_frame.programs
-app.rom_ready = true
-app.input:keypressed("z")
-app:update(1 / 59.727500569606)
-assert(app.simulation.tick_count == 1 and app.attack.state == Attack.ATTACK
-    and app.attack_runtime and app.attack_runtime:is_active())
+assert(AppSelftest.run(fs, sword_frame))
 print("love selftest: terrain, movement, combat, NPC behavior/actions/projectiles, props, ROM decoders passed")
