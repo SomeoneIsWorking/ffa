@@ -64,6 +64,15 @@ owns the versioned transactional private install. `love/app/rom_setup.lua` compo
 with the maintained fork's native `love.window.showFileDialog` when present; stock LÖVE remains usable
 through file drop or an in-app typed path. `love/render/rom_setup.lua` owns setup presentation, and
 the app does not advance gameplay until a validated install has been loaded.
+`love/game/save_codec.lua` owns the fixed, checksummed schema for the state this migration currently
+implements; `love/game/save_store.lua` writes two redundant revisions per slot below LÖVE's private
+user-data directory and verifies every write by decoding it again. `love/game/session_snapshot.lua`
+captures only player position/facing, HP, status timers, and the source RNG pair; it validates the
+authored floor before mutating state and clears attack/projectile/status-window transients on restore.
+`love/game/save_controller.lua` provides the capture/store/restore transaction and rollback seam.
+`love/game/save_menu.lua` owns the four-option M-key system page, while `love/render/save_menu.lua`
+only draws it. Progression, inventory, audio, room-story state, and complete room reconstruction are
+not yet part of the LÖVE snapshot.
 An explicit `--probe`
 option can attach `love/app/probe.lua` to the forked
 engine's optional `love.probe` module; the adapter maps bounded form commands to the normal input

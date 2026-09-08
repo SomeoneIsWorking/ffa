@@ -1,0 +1,118 @@
+package.path = "./?.lua;./?/init.lua;" .. package.path
+
+local PlayerStatus = require("love.game.player_status")
+local SaveCodec = require("love.game.save_codec")
+local SaveStore = require("love.game.save_store")
+local SaveController = require("love.game.save_controller")
+local SessionSnapshot = require("love.game.session_snapshot")
+local SaveMenu = require("love.game.save_menu")
+local Input = require("love.input")
+local App = require("love.app")
+
+local status = PlayerStatus.new()
+assert(status:inflict(PlayerStatus.POISON + PlayerStatus.DARK).ok)
+for _ = 1, 7 do
+    assert(status:tick(19, 19, 0).ok)
+end
+local snapshot = {
+    version = SaveCodec.VERSION,
+    position = { x = 16, y = 0, z = 16 }, facing = "south", player_hp = 13,
+    status = status:snapshot(), random = { state0 = 4, state1 = 9 },
+}
+local encoded = SaveCodec.encode(snapshot, 3)
+assert(encoded.ok and #encoded.bytes < SaveCodec.MAX_BYTES)
+local decoded = SaveCodec.decode(encoded.bytes)
+assert(decoded.ok and decoded.generation == 3 and decoded.snapshot.position.x == 16
+    and decoded.snapshot.status.duration_remaining[PlayerStatus.POISON] == 473)
+local tampered = encoded.bytes:gsub("player_hp=13", "player_hp=12", 1)
+assert(not SaveCodec.decode(tampered).ok)
+assert(not SaveCodec.encode(snapshot, 0).ok)
+assert(not SaveCodec.decode("FFA_LOVE_SAVE_V1\n").ok)
+
+local files = {}
+local filesystem = {
+    create_directory = function() return true end,
+    exists = function(_, path) return files[path] ~= nil end,
+    read = function(_, path) return files[path] end,
+    write = function(_, path, bytes) files[path] = bytes; return true end,
+}
+local store = SaveStore.new(filesystem)
+local saved = store:save(1, snapshot)
+assert(saved.ok and saved.generation == 1)
+local saved_again = store:save(1, snapshot)
+assert(saved_again.ok and saved_again.generation == 2 and saved_again.path ~= saved.path)
+local loaded = store:load(1)
+assert(loaded.ok and loaded.generation == 2)
+local summary = store:inspect(2)
+assert(summary.ok and not summary.available and summary.state == "empty")
+files[saved_again.path] = files[saved_again.path]:gsub("checksum=[0-9a-f]+", "checksum=00000000", 1)
+loaded = store:load(1)
+assert(loaded.ok and loaded.generation == 1)
+
+local current = snapshot
+local controller = SaveController.new(store,
+    function() return { ok = true, snapshot = current } end,
+    function(next_snapshot) current = next_snapshot; return { ok = true } end)
+assert(controller:execute("save", 2).ok)
+current = { version = SaveCodec.VERSION, position = { x = 32, y = 0, z = 16 }, facing = "east",
+    player_hp = 2, status = PlayerStatus.new():snapshot(), random = { state0 = 0, state1 = 0 } }
+assert(controller:execute("load", 2).ok and current.position.x == 16)
+assert(not controller:execute("delete", 1).ok)
+current = { version = SaveCodec.VERSION, position = { x = 32, y = 0, z = 16 }, facing = "east",
+    player_hp = 2, status = PlayerStatus.new():snapshot(), random = { state0 = 0, state1 = 0 } }
+local refused_controller = SaveController.new(store,
+    function() return { ok = true, snapshot = current } end,
+    function(next_snapshot)
+        if next_snapshot.position.x == 16 then
+            return { ok = false, error = "fixture restore refusal" }
+        end
+        current = next_snapshot
+        return { ok = true }
+    end)
+local refused = refused_controller:execute("load", 2)
+assert(not refused.ok and current.position.x == 32)
+
+local menu = SaveMenu.new()
+menu:open_menu()
+assert(menu:is_open())
+menu:handle(Input.DOWN)
+local action = menu:handle(Input.A)
+assert(action.kind == "execute" and action.operation == "save" and action.slot == 2)
+assert(menu:handle(Input.B).kind == "closed" and not menu:is_open())
+
+local restored_status = PlayerStatus.new()
+local app = {
+    simulation = {
+        position = { x = 1, y = 0, z = 1 }, facing = "east", walking = true,
+        navigation = { floor_at = function(_, position) return position.y == 0 and 0 or nil end },
+    },
+    player_status = restored_status, player_hp = 19, random_state = { state0 = 0, state1 = 0 },
+    attack_runtime = { timeline = {}, hit_targets = {} }, projectile_runtime = {
+        clear = function(self) self.cleared = true end,
+    }, status_infliction = { reset = function(self) self.reset_called = true end },
+    attack = { NORMAL = 0, state = 2, dispatch_requested = true },
+}
+local captured = SessionSnapshot.capture(app)
+assert(captured.ok and captured.snapshot.position.x == 16)
+app.simulation.position = { x = 2, y = 0, z = 2 }
+assert(SessionSnapshot.restore(app, captured.snapshot).ok)
+assert(app.simulation.position.x == 1 and app.simulation.position.z == 1
+    and app.attack_runtime.timeline == nil and app.projectile_runtime.cleared
+    and app.status_infliction.reset_called and app.attack.state == 0)
+assert(not SessionSnapshot.restore(app, {
+    version = SaveCodec.VERSION, position = { x = 99999, y = 0, z = 0 }, facing = "east", player_hp = 1,
+    status = PlayerStatus.new():snapshot(), random = { state0 = 0, state1 = 0 },
+}).ok)
+
+local host = App.new({ read = function() return "" end, exists = function() return false end,
+    list = function() return {} end }, {})
+host.status_infliction = { is_active = function() return false end }
+host.attack_runtime = { is_active = function() return false end }
+host.save_controller = { execute = function(_, operation, slot)
+    return { ok = true, operation = operation, slot = slot }
+end }
+assert(host:advance_save_menu({ newly_pressed_buttons = Input.MENU }))
+local host_action = host:advance_save_menu({ newly_pressed_buttons = Input.A })
+assert(host_action and host.save_menu.message == "Saved slot 1")
+
+print("LÖVE save selftest: versioned codec, redundant slots, rollback seam, and menu passed")

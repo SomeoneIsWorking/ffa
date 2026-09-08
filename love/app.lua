@@ -16,11 +16,16 @@ local Random = require("love.game.random")
 local PlayerStatus = require("love.game.player_status")
 local StatusInfliction = require("love.game.status_infliction")
 local RomStore = require("love.assets.rom_store")
+local SaveStore = require("love.game.save_store")
+local SaveController = require("love.game.save_controller")
+local SessionSnapshot = require("love.game.session_snapshot")
+local SaveMenu = require("love.game.save_menu")
 local RomSetup = require("love.app.rom_setup")
 local NpcRoster = require("love.assets.npc_roster")
 local Diorama = require("love.render.diorama")
 local RomSetupRender = require("love.render.rom_setup")
 local StatusRender = require("love.render.status")
+local SaveMenuRender = require("love.render.save_menu")
 
 local App = {}
 App.__index = App
@@ -94,7 +99,42 @@ function App.new(filesystem, arguments)
     app.rom_setup = RomSetup.new(function(selection)
         app:load(selection.bytes)
     end, rom_store)
+    local save_store = love and love.filesystem and SaveStore.new() or SaveStore.unavailable()
+    app.save_menu = SaveMenu.new()
+    app.save_controller = SaveController.new(save_store,
+        function() return app:capture_save() end,
+        function(snapshot) return app:restore_save(snapshot) end)
     return app
+end
+
+function App:capture_save()
+    return SessionSnapshot.capture(self)
+end
+
+function App:restore_save(snapshot)
+    return SessionSnapshot.restore(self, snapshot)
+end
+
+function App:advance_save_menu(frame)
+    if not self.save_menu:is_open() then
+        local menu_pressed = math.floor(frame.newly_pressed_buttons / Input.MENU) % 2 == 1
+        if menu_pressed and not self.status_infliction:is_active() and not self.attack_runtime:is_active() then
+            self.save_menu:open_menu()
+            return true
+        end
+        return false
+    end
+    local action = self.save_menu:handle(frame.newly_pressed_buttons)
+    if action and action.kind == "execute" then
+        local result = self.save_controller:execute(action.operation, action.slot)
+        if result.ok then
+            local verb = action.operation == "save" and "Saved" or "Loaded"
+            self.save_menu:set_message(string.format("%s slot %d", verb, action.slot))
+        else
+            self.save_menu:set_message(result.error)
+        end
+    end
+    return true
 end
 
 function App:advance_status_window(held_buttons)
@@ -280,8 +320,9 @@ function App:update(delta_seconds)
     local ticks = 0
     while self.accumulator >= App.FIXED_STEP_SECONDS and ticks < tick_limit do
         local frame = self.input:consume_frame()
-        local status_active = self:advance_status_window(self.input.held_buttons)
-        if not status_active then
+        local menu_active = self:advance_save_menu(frame)
+        local status_active = not menu_active and self:advance_status_window(self.input.held_buttons)
+        if not menu_active and not status_active then
             self:tick_player_status()
             local started = self.attack:route_input(frame.newly_pressed_buttons, false, 0)
             if started then
@@ -337,7 +378,7 @@ function App:draw()
     StatusRender.draw(self.status_infliction:view(), width, height)
     love.graphics.setColor(0.93, 0.95, 0.90, 1)
     love.graphics.print("FFA — LÖVE2D migration slice", 24, 20)
-    love.graphics.print("Arrow keys move  |  authored 1/16 step  |  fixed tick " .. self.simulation.tick_count,
+    love.graphics.print("Arrow keys move  |  M system menu  |  authored 1/16 step  |  fixed tick " .. self.simulation.tick_count,
         24, height - 46)
     love.graphics.print(string.format("position %.3f, %.3f, %.3f  facing %s",
         self.simulation.position.x, self.simulation.position.y, self.simulation.position.z,
@@ -348,6 +389,7 @@ function App:draw()
     love.graphics.print("last hit " .. self.attack_runtime.last_hit_target, width - 150, height - 66)
     love.graphics.print("player HP " .. self.player_hp .. "  projectiles "
         .. #self.projectile_runtime.projectiles, width - 190, height - 86)
+    SaveMenuRender.draw(self.save_menu:view(), width, height)
 end
 
 return App

@@ -11,8 +11,9 @@ PlayerStatus.EFFECT_MASK = 31
 PlayerStatus.STATUS_DURATION_FRAMES = 0x1E0
 PlayerStatus.STATUS_TICK_INTERVAL_FRAMES = 0x3C
 
-local TIMED_FLAGS = { PlayerStatus.POISON, PlayerStatus.DARK, PlayerStatus.STONE,
+PlayerStatus.STATUS_ORDER = { PlayerStatus.POISON, PlayerStatus.DARK, PlayerStatus.STONE,
     PlayerStatus.MOOGLE, PlayerStatus.FUJI_ASK }
+local TIMED_FLAGS = PlayerStatus.STATUS_ORDER
 local PERIODIC_FLAGS = { [PlayerStatus.POISON] = true, [PlayerStatus.FUJI_ASK] = true }
 
 local function failure(message)
@@ -103,18 +104,66 @@ function PlayerStatus:has(mask)
 end
 
 function PlayerStatus:snapshot()
-    return { flags = self.flags }
+    local durations = {}
+    local ticks = {}
+    for _, status_flag in ipairs(TIMED_FLAGS) do
+        durations[status_flag] = self.duration_remaining[status_flag]
+        ticks[status_flag] = self.tick_remaining[status_flag]
+    end
+    return { flags = self.flags, duration_remaining = durations, tick_remaining = ticks }
 end
 
 function PlayerStatus:restore(snapshot)
     if type(snapshot) ~= "table" or not is_byte(snapshot.flags) then
         return failure("status snapshot flags must be an unsigned byte")
     end
+    if snapshot.duration_remaining ~= nil and type(snapshot.duration_remaining) ~= "table" then
+        return failure("status snapshot durations must be a table")
+    end
+    if snapshot.tick_remaining ~= nil and type(snapshot.tick_remaining) ~= "table" then
+        return failure("status snapshot ticks must be a table")
+    end
+    if snapshot.duration_remaining == nil and snapshot.tick_remaining == nil then
+        local cleared = self:clear(0xFF)
+        if not cleared.ok then
+            return cleared
+        end
+        return self:inflict(snapshot.flags)
+    end
+    for _, status_flag in ipairs(TIMED_FLAGS) do
+        local active = mask_and(snapshot.flags, status_flag) ~= 0
+        local duration = snapshot.duration_remaining[status_flag]
+        local tick = snapshot.tick_remaining[status_flag]
+        if active then
+            if type(duration) ~= "number" or duration ~= math.floor(duration)
+                or duration < 1 or duration > PlayerStatus.STATUS_DURATION_FRAMES then
+                return failure("status snapshot duration is outside its bounded lifetime")
+            end
+            if PERIODIC_FLAGS[status_flag] then
+                if type(tick) ~= "number" or tick ~= math.floor(tick)
+                    or tick < 1 or tick > PlayerStatus.STATUS_TICK_INTERVAL_FRAMES then
+                    return failure("status snapshot tick is outside its bounded interval")
+                end
+            elseif tick ~= nil then
+                return failure("status snapshot has a tick for a non-periodic status")
+            end
+        elseif duration ~= nil or tick ~= nil then
+            return failure("status snapshot contains timing for an inactive status")
+        end
+    end
     local cleared = self:clear(0xFF)
     if not cleared.ok then
         return cleared
     end
-    return self:inflict(snapshot.flags)
+    for _, status_flag in ipairs(TIMED_FLAGS) do
+        local active = mask_and(snapshot.flags, status_flag) ~= 0
+        if active then
+            self.duration_remaining[status_flag] = snapshot.duration_remaining[status_flag]
+            self.tick_remaining[status_flag] = snapshot.tick_remaining[status_flag]
+        end
+    end
+    self.flags = snapshot.flags
+    return { ok = true, flags = self.flags }
 end
 
 function PlayerStatus.resolve_infliction(status_mask, random_byte)

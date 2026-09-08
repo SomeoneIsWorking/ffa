@@ -49,6 +49,12 @@ LUA_FILES = (
     "love/game/player_shield_block.lua",
     "love/game/player_status.lua",
     "love/game/player_status_selftest.lua",
+    "love/game/save_codec.lua",
+    "love/game/save_store.lua",
+    "love/game/save_controller.lua",
+    "love/game/session_snapshot.lua",
+    "love/game/save_menu.lua",
+    "love/render/save_menu.lua",
     "love/game/status_infliction.lua",
     "love/game/player_combat.lua",
     "love/game/random.lua",
@@ -71,6 +77,7 @@ LUA_FILES = (
     "love/render/rom_setup.lua",
     "love/render/status.lua",
     "love/selftest.lua",
+    "love/save_selftest.lua",
 )
 
 
