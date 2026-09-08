@@ -685,7 +685,9 @@ dispatcher-return transition; and `love/game/combat.lua` preserves the first eli
 and directional shield decision while `love/game/weapon_damage.lua` preserves the injected-RNG
 physical damage scalar. `love/game/target.lua` and `love/game/damage_reaction.lua` preserve marked
 deferred HP, recovery timing, direction reversal, and collision restoration; `love/game/npc_motion.lua`
-preserves authored-floor NPC stepping and grid completion. The Lua selftest passes
+preserves authored-floor NPC stepping and grid completion. `love/world/props.lua` loads the eight
+checked-in placements and their 9,934 bounded model voxels, and `love/render/diorama.lua` projects
+their authored palette colours into the current adapter. The Lua selftest passes
 against synthetic discriminators, and a real-source parse loads
 3,764 authored cells, 21 climb records, and spawn `(77, 3, 44.5)`.
 

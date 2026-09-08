@@ -24,6 +24,7 @@ LUA_FILES = (
     "love/game/damage_reaction.lua",
     "love/game/npc_motion.lua",
     "love/world/terrain.lua",
+    "love/world/props.lua",
     "love/render/diorama.lua",
     "love/selftest.lua",
 )

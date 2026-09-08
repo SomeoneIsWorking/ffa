@@ -10,6 +10,7 @@ local WeaponDamage = require("love.game.weapon_damage")
 local Target = require("love.game.target")
 local DamageReaction = require("love.game.damage_reaction")
 local NpcMotion = require("love.game.npc_motion")
+local Props = require("love.world.props")
 
 local files = {
     ["data/diorama/terrain/00-00-00.terrain"] = "level-row 0 0 0 0 0 0 0 0 0 0 0\n"
@@ -175,6 +176,60 @@ assert(motion.ok and motion.movement == "playfield_boundary" and motion.action_r
 local invalid_motion = NpcMotion.dispatch({ direction = 1, phase = 0, position = {}, source = {},
     object_speed = 1, collision_flags = 0, floor_query = function() return 0 end })
 assert(not invalid_motion.ok)
+local function u32(value)
+    return string.char(value % 256, math.floor(value / 256) % 256,
+        math.floor(value / 65536) % 256, math.floor(value / 16777216) % 256)
+end
+local vox_fixture = "VOX " .. u32(150)
+    .. "MAIN" .. u32(0) .. u32(1060)
+    .. "SIZE" .. u32(12) .. u32(0) .. u32(1) .. u32(1) .. u32(1)
+    .. "XYZI" .. u32(8) .. u32(0) .. u32(1) .. string.char(0, 0, 0, 1)
+    .. "RGBA" .. u32(1024) .. u32(0) .. string.rep(string.char(255, 80, 40, 255), 256)
+local prop_model, prop_error = Props.parse_vox(vox_fixture, "fixture.vox")
+assert(prop_model and not prop_error and prop_model.size.x == 1
+    and #prop_model.voxels == 1 and prop_model.voxels[1].color == 1)
+local prop_document, document_error = Props.parse_document(
+    "# fixture\nprop crystal 1.0 2.0 3.0\n", "fixture-props.txt")
+assert(prop_document and not document_error and prop_document.entries[1].position.x == 1
+    and prop_document.entries[1].position.z == 3)
+local prop_fs = {
+    read = function(_, path)
+        if path == "fixture-props.txt" then
+            return "prop crystal 1.0 2.0 3.0\n"
+        end
+        return vox_fixture
+    end,
+}
+local loaded_props = Props.from_filesystem(prop_fs, "fixture-props.txt", "models")
+assert(loaded_props and #loaded_props.entries == 1 and loaded_props.entries[1].model.size.x == 1
+    and loaded_props.entries[1].position.z == 3)
+local real_fs
+if love and love.filesystem then
+    real_fs = {
+        read = function(_, path) return assert(love.filesystem.read(path)) end,
+        exists = function(_, path) return love.filesystem.getInfo(path) ~= nil end,
+    }
+else
+    real_fs = {
+        read = function(_, path)
+            local file = assert(io.open(path, "rb"))
+            local data = file:read("*a")
+            file:close()
+            return data
+        end,
+        exists = function(_, path)
+            local file = io.open(path, "rb")
+            if file then file:close() end
+            return file ~= nil
+        end,
+    }
+end
+local real_props = Props.from_filesystem(real_fs, "data/diorama/native-props.txt", "data/diorama/voxels")
+local real_voxel_count = 0
+for _, entry in ipairs(real_props.entries) do
+    real_voxel_count = real_voxel_count + #entry.model.voxels
+end
+assert(#real_props.entries == 8 and real_voxel_count == 9934)
 local app = App.new(fs)
 app:load()
 assert(app.simulation ~= nil and app.world ~= nil)

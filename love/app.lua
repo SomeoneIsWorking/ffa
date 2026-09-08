@@ -2,6 +2,7 @@ local Input = require("love.input")
 local Simulation = require("love.game.simulation")
 local Attack = require("love.game.attack")
 local Terrain = require("love.world.terrain")
+local Props = require("love.world.props")
 local Diorama = require("love.render.diorama")
 
 local App = {}
@@ -31,18 +32,31 @@ function App.new(filesystem)
         attack = Attack.new(),
         accumulator = 0,
         world = nil,
+        props = {},
         simulation = nil,
         error_message = nil,
     }, App)
 end
 
 function App:load()
-    local ok, world_or_error = pcall(Terrain.from_filesystem, self.filesystem, "data/diorama/terrain")
+    local ok, world_or_error = pcall(function()
+        local world = Terrain.from_filesystem(self.filesystem, "data/diorama/terrain")
+        local props = {}
+        local props_path = "data/diorama/native-props.txt"
+        if self.filesystem:exists(props_path) then
+            local loaded_props, props_error = Props.from_filesystem(self.filesystem, props_path,
+                "data/diorama/voxels")
+            assert(loaded_props, props_error)
+            props = loaded_props
+        end
+        return { world = world, props = props }
+    end)
     if not ok then
         self.error_message = world_or_error
         return
     end
-    self.world = world_or_error
+    self.world = world_or_error.world
+    self.props = world_or_error.props
     self.simulation = Simulation.new(self.world.spawn, self.world)
 end
 
@@ -74,7 +88,7 @@ function App:draw()
             32, height * 0.4, width - 64, "center")
         return
     end
-    Diorama.draw(self.world, self.simulation, width, height)
+    Diorama.draw(self.world, self.simulation, width, height, self.props)
     love.graphics.setColor(0.93, 0.95, 0.90, 1)
     love.graphics.print("FFA — LÖVE2D migration slice", 24, 20)
     love.graphics.print("Arrow keys move  |  authored 1/16 step  |  fixed tick " .. self.simulation.tick_count,

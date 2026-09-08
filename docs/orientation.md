@@ -27,8 +27,9 @@ forwards LÖVE callbacks to `love/app.lua`. `love/app.lua` owns lifecycle and fi
 ported deterministic movement rule; `love/world/terrain.lua` reads the same checked-in `.terrain`
 files and answers floor/climb queries; `love/game/attack.lua` owns the ported A/B dispatch gate;
 `love/game/combat.lua` owns the first-hit object resolver, `love/game/target.lua` and
-`love/game/damage_reaction.lua` own deferred NPC damage/recovery, and `love/render/diorama.lua`
-draws a current 2.5D adapter.
+`love/game/damage_reaction.lua` own deferred NPC damage/recovery; `love/world/props.lua` loads the
+checked-in authored prop placements and voxel models; and `love/render/diorama.lua` draws a current
+2.5D adapter.
 This slice is executable under LÖVE 11.5 once installed and is self-tested with LuaJIT. It has not
 yet replaced the Godot ROM setup, actor, weapon execution, audio, save, UI, or full 3D owners.
 
