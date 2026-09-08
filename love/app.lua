@@ -269,8 +269,6 @@ function App:load(rom_bytes)
     self.actors = world_or_error.actors
     self.targets = self.actors
     self.behavior_table = world_or_error.behavior_table
-    self.npc_runtime:set_targets(self.targets, self.world, self.random_state, self.behavior_table,
-        self.prop_collision)
     self.projectile_definitions = world_or_error.projectile_definitions
     if self.projectile_definitions then
         self.projectile_runtime:configure(self.projectile_definitions, self.world,
@@ -279,6 +277,8 @@ function App:load(rom_bytes)
     self.player_poses = world_or_error.player_poses
     self.inventory = world_or_error.inventory
     self.progression = world_or_error.progression
+    self.npc_runtime:set_targets(self.targets, self.world, self.random_state, self.behavior_table,
+        self.prop_collision, self.progression)
     if self.rom_ready then
         self.rom_setup.ready = true
         self.rom_setup.status = ""

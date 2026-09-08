@@ -752,7 +752,10 @@ the save/load actions from the in-session M-key system page. The shipping sessio
 projectiles, and status-window transients on restore. The LÖVE selftests decode the real ROM's 57 item,
 8 spell, and 46 equipment records; the save selftest installs the canonical loadout fixture, exercises
 multi-use item state and script flags, and round-trips them through the private save path. Item effects, reward/level-up
-transactions, audio, room-story state, and full room reconstruction remain unported.
+transactions from authored scripts, audio, room-story state, and full room reconstruction remain unported.
+Reward-class NPC deaths now use the source XP/gold bonus and three-byte drop sequence at the LÖVE NPC
+recovery boundary, and the bounded script-event owner can apply flag, money, and inventory operations;
+item/spell effects and room-script trigger integration are still absent.
 The Lua selftest passes against synthetic discriminators, and a real-source parse loads 3,764 authored
 cells, 21 climb records, and spawn `(77, 3, 44.5)`. The actual LÖVE 11.5 engine path exits successfully
 through direct, deflated-ZIP, and one-level nested-ZIP `--ffa-rom` inputs under `xvfb-run -a env
@@ -761,7 +764,7 @@ exact-image selection, private replacement, and authored-data loading at the shi
 
 Gap: complete FFA-derived art coverage, organic high-action actor timing,
 decoded status-window art/audio, non-projectile status sources, object-to-object and source-tile collision,
-non-sword execution, item effects, reward/level-up transactions, audio, room-story persistence/reconstruction,
+non-sword execution, item/spell effects, level-up transactions, room-script trigger integration, audio, room-story persistence/reconstruction,
 full UI, and true 3D presentation have not been ported. The optional
 interactive probe still requires a built `LOVE_PROBE=ON` forked engine; the installed stock binary
 cannot expose that control channel. The 2.5D renderer is an explicit migration adapter, not proof

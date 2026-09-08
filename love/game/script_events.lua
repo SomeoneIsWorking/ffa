@@ -1,0 +1,139 @@
+local FlagConditions = require("love.game.script_flag_conditions")
+
+local ScriptEvents = {}
+ScriptEvents.__index = ScriptEvents
+
+local function failure(message)
+    return { ok = false, error = message }
+end
+
+local function valid_byte(value)
+    return type(value) == "number" and value == math.floor(value) and value >= 0 and value <= 0xFF
+end
+
+function ScriptEvents.new(progression, inventory, music_request)
+    return setmetatable({ progression = progression, inventory = inventory,
+        music_request = music_request }, ScriptEvents)
+end
+
+function ScriptEvents:execute(command)
+    if not self.progression or not self.inventory then
+        return failure("script effects require progression and inventory owners")
+    end
+    if type(command) ~= "table" then return failure("script operation must be a table") end
+    local operation = command.op
+    if operation == "if_flags" then
+        return FlagConditions.matches(self.progression, command.conditions, true)
+    elseif operation == "set_flag" then
+        return self:_set_flag(command.index, true)
+    elseif operation == "clear_flag" then
+        return self:_set_flag(command.index, false)
+    elseif operation == "set_rng_bits" then
+        return self:_set_rng_bits(command.value)
+    elseif operation == "set_music" then
+        return self:_set_music(command.request)
+    elseif operation == "give_xp" then
+        return self.progression:add_experience(command.amount)
+    elseif operation == "give_money" then
+        return self.progression:add_money(command.amount)
+    elseif operation == "take_money" then
+        return self:_take_money(command.amount)
+    elseif operation == "give_item" or operation == "give_magic" or operation == "give_equipment" then
+        return self:_give_table_entry(command.table_index, operation:sub(6))
+    elseif operation == "remove_item" or operation == "remove_magic" or operation == "remove_equipment" then
+        return self:_remove_table_entry(command.table_index, operation:sub(8))
+    end
+    return failure("script operation '" .. tostring(operation) .. "' is not ported")
+end
+
+function ScriptEvents:_set_flag(index, enabled)
+    if not valid_byte(index) or index > 0x7F then
+        return failure("script flag index must be an unsigned 7-bit value")
+    end
+    return self.progression:set_script_flag(index, enabled)
+end
+
+function ScriptEvents:_set_rng_bits(value)
+    if not valid_byte(value) or value > 3 then
+        return failure("script RNG value must be in the range 0..3")
+    end
+    local low = self.progression:set_script_flag(126, value % 2 == 1)
+    if not low.ok then return low end
+    local high = self.progression:set_script_flag(127, math.floor(value / 2) % 2 == 1)
+    if not high.ok then return high end
+    return { ok = true, value = value, flag_indices = { 126, 127 } }
+end
+
+function ScriptEvents:_set_music(request)
+    if not valid_byte(request) then
+        return failure("music request must be an unsigned byte")
+    end
+    if type(self.music_request) ~= "function" then
+        return failure("script music effect requires the native audio request boundary")
+    end
+    local result = self.music_request(request)
+    if type(result) ~= "table" or not result.ok then
+        return failure(type(result) == "table" and result.error or "native audio request failed")
+    end
+    result.music_request = request
+    return result
+end
+
+function ScriptEvents:_give_table_entry(index, kind)
+    if not valid_byte(index) then
+        return failure(kind .. " table index must be an unsigned byte")
+    end
+    local result
+    if kind == "item" then
+        result = self.inventory:give_item(9 + index)
+    elseif kind == "magic" then
+        result = self.inventory:give_magic(1 + index)
+    elseif kind == "equipment" then
+        result = self.inventory:give_equipment(1 + index)
+    else
+        return failure("unknown script reward kind '" .. kind .. "'")
+    end
+    if not result.ok then return result end
+    local capacity = self.progression:set_script_flag(5, not result.added)
+    if not capacity.ok then return capacity end
+    result.table_index, result.kind, result.capacity_flag = index, kind, 5
+    return result
+end
+
+function ScriptEvents:_remove_table_entry(index, kind)
+    if not valid_byte(index) then
+        return failure(kind .. " table index must be an unsigned byte")
+    end
+    local removed
+    if kind == "item" then
+        removed = self.inventory:remove_item(9 + index)
+    elseif kind == "magic" then
+        removed = self.inventory:remove_magic(1 + index)
+    elseif kind == "equipment" then
+        removed = self.inventory:remove_equipment(1 + index)
+    else
+        return failure("unknown script reward kind '" .. kind .. "'")
+    end
+    return { ok = true, removed = removed, table_index = index, kind = kind }
+end
+
+function ScriptEvents:_take_money(amount)
+    if not valid_byte(amount) and not (type(amount) == "number" and amount == math.floor(amount)
+        and amount >= 0 and amount <= 0xFFFF) then
+        return failure("money cost must be an unsigned 16-bit value")
+    end
+    local result = self.progression:take_money(amount)
+    if result.ok then
+        local cleared = self.progression:set_script_flag(6, false)
+        if not cleared.ok then return cleared end
+        result.insufficient_money, result.flag_index = false, 6
+        return result
+    end
+    if result.error ~= "not enough money" then return result end
+    local flagged = self.progression:set_script_flag(6, true)
+    if not flagged.ok then return flagged end
+    return { ok = true, spent = 0, money = self.progression.money,
+        insufficient_money = true, flag_index = 6 }
+end
+
+return ScriptEvents

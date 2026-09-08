@@ -1,6 +1,7 @@
 local DamageReaction = require("love.game.damage_reaction")
 local Target = require("love.game.target")
 local NpcActor = require("love.game.npc_actor")
+local NpcDeathRewards = require("love.game.npc_death_rewards")
 
 local NpcRuntime = {}
 NpcRuntime.__index = NpcRuntime
@@ -11,19 +12,24 @@ local function copy_state(target, state)
     end
 end
 
-function NpcRuntime.new(targets, world, random_state, behavior_table, obstruction)
+function NpcRuntime.new(targets, world, random_state, behavior_table, obstruction, progression)
     local runtime = setmetatable({ targets = {}, actors = {}, world = nil,
-        random_state = nil, behavior_table = nil, obstruction = obstruction }, NpcRuntime)
-    runtime:set_targets(targets, world, random_state, behavior_table, obstruction)
+        random_state = nil, behavior_table = nil, obstruction = obstruction, progression = nil,
+        death_rewards = nil, last_death_reward = nil }, NpcRuntime)
+    runtime:set_targets(targets, world, random_state, behavior_table, obstruction, progression)
     return runtime
 end
 
-function NpcRuntime:set_targets(targets, world, random_state, behavior_table, obstruction)
+function NpcRuntime:set_targets(targets, world, random_state, behavior_table, obstruction, progression)
     self.targets = targets or {}
     self.world = world or self.world
     self.random_state = random_state or self.random_state
     self.behavior_table = behavior_table or self.behavior_table
     self.obstruction = obstruction or self.obstruction
+    self.progression = progression or self.progression
+    self.death_rewards = self.progression and self.random_state
+        and NpcDeathRewards.new(self.progression, self.random_state) or nil
+    self.last_death_reward = nil
     self.actors = {}
     if self.world and self.random_state and self.behavior_table then
         for index, target in ipairs(self.targets) do
@@ -43,6 +49,14 @@ function NpcRuntime:tick(player_position, player_hp)
             if recovery.apply_pending_damage then
                 local applied = Target.apply_pending_damage(target)
                 target.active = not applied.defeated
+                if applied.defeated and self.death_rewards then
+                    local reward = self.death_rewards:apply({ object_id = target.object_id,
+                        actor_id = target.actor_id, collision_flags = target.collision_flags,
+                        experience = target.stats and target.stats.experience or 0,
+                        gold = target.stats and target.stats.gold or 0 })
+                    assert(reward.ok, reward.error)
+                    self.last_death_reward = reward
+                end
             end
         end
         local actor = self.actors[index]

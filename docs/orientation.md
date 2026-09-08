@@ -70,6 +70,11 @@ category-checked equipment loadout; and `love/game/progression.lua` owns level, 
 128 script flags. `love/game/save_codec.lua` persists these owners in schema v2 alongside the existing
 player/status/RNG checkpoint, while item effects, reward transactions, and level-up policy remain separate
 unported gameplay boundaries.
+`love/game/npc_death_rewards.lua` applies the source reward-class XP/gold formulas and three-byte drop
+roll at the NPC recovery boundary; `love/game/script_events.lua` and `love/game/script_flag_conditions.lua`
+provide bounded authored reward/flag operations without becoming a room-script interpreter. The app
+passes progression into `love/game/npc_runtime.lua`, so defeated reward-class actors now update the live
+progression state through the same owner that saves it.
 `love/game/save_codec.lua` owns the fixed, checksummed schema for the state this migration currently
 implements; `love/game/save_store.lua` writes two redundant revisions per slot below LÖVE's private
 user-data directory and verifies every write by decoding it again. `love/game/session_snapshot.lua`

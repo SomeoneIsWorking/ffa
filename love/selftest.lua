@@ -38,6 +38,7 @@ local Random = require("love.game.random")
 local Npc = require("love.assets.npc")
 local NpcRoster = require("love.assets.npc_roster")
 local ItemTables = require("love.assets.item_tables")
+local ProgressionSelftest = require("love.game.progression_selftest")
 local function table_count(values)
     local count = 0
     for _ in pairs(values) do count = count + 1 end
@@ -179,6 +180,7 @@ assert(not attack:route_input(Input.A, false, Attack.MOOGLE_FLAG))
 assert(attack:route_input(Input.B, false, 0))
 assert(attack:finish_dispatch(true) == Attack.ATTACK)
 PlayerStatusSelftest.run()
+ProgressionSelftest.run()
 RomSetupSelftest.run()
 RomArchiveSelftest.run()
 local attack_record = {
