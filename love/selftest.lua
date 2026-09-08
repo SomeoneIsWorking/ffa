@@ -16,6 +16,7 @@ local PlayerRender = require("love.render.player")
 local Player = require("love.assets.player")
 local AttackAssets = require("love.assets.attack")
 local ActiveAttack = require("love.game.active_attack")
+local AttackRuntime = require("love.game.attack_runtime")
 local Npc = require("love.assets.npc")
 local NpcRoster = require("love.assets.npc_roster")
 local ProbeController = require("love.app.probe")
@@ -68,6 +69,21 @@ for _ = 1, 4 do
     attack_timeline:tick()
 end
 assert(not attack_timeline.active and attack_timeline.current_record == nil)
+local attack_runtime = AttackRuntime.new()
+local runtime_target = {
+    object_id = 7,
+    active = true,
+    current_hp = 10,
+    collision_flags = 0x90,
+    position = { x = 3, y = 1, z = 4 },
+    direction = 0x02,
+}
+assert(attack_runtime:begin(sword_frame, sword_frame.programs[8], 3,
+    { x = 2, y = 1, z = 4 }, { runtime_target }))
+assert(attack_runtime:is_active() and attack_runtime.last_hit_target == 7
+    and attack_runtime.last_collision_direction == 0x08)
+attack_runtime:tick({ runtime_target })
+assert(attack_runtime.last_hit_target == 7 and runtime_target.current_hp == 10)
 
 local files = {
     ["data/diorama/terrain/00-00-00.terrain"] = "level-row 0 0 0 0 0 0 0 0 0 0 0\n"
@@ -367,11 +383,11 @@ local no_asset_app = App.new(fs)
 no_asset_app:load()
 no_asset_app.input:keypressed("z")
 no_asset_app:update(1 / 59.727500569606)
-assert(no_asset_app.attack.state == Attack.NORMAL and no_asset_app.attack_timeline == nil)
+assert(no_asset_app.attack.state == Attack.NORMAL and not no_asset_app.attack_runtime:is_active())
 app.attack_frame = sword_frame
 app.attack_programs = sword_frame.programs
 app.input:keypressed("z")
 app:update(1 / 59.727500569606)
 assert(app.simulation.tick_count == 1 and app.attack.state == Attack.ATTACK
-    and app.attack_timeline and app.attack_timeline.active)
-print("love selftest: terrain, movement, combat, attack timeline, NPC motion, props, ROM decoders passed")
+    and app.attack_runtime and app.attack_runtime:is_active())
+print("love selftest: terrain, movement, combat, attack runtime, NPC motion, props, ROM decoders passed")

@@ -27,6 +27,10 @@ function NpcRoster.from_filesystem(fs, path, rom)
             end
             definitions[source_entry.actor_id] = definition
         end
+        local stats, stats_error = Npc.decode_stats(rom, definition.stat_table_index)
+        if not stats then
+            return failure(stats_error)
+        end
         local pose, pose_error = Npc.decode_pose(definition, source_entry.direction_index, 0)
         if not pose then
             return failure(pose_error)
@@ -37,6 +41,12 @@ function NpcRoster.from_filesystem(fs, path, rom)
         end
         entry.definition = definition
         entry.pose = pose
+        entry.stats = stats
+        entry.active = true
+        entry.current_hp = stats.base_hp
+        entry.collision_flags = definition.collision_byte
+        entry.default_collision_flags = definition.collision_byte
+        entry.direction = 2 ^ source_entry.direction_index
         entries[#entries + 1] = entry
     end
     return { source_path = document.source_path, entries = entries, definitions = definitions }

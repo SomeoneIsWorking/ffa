@@ -6,6 +6,7 @@ local Props = require("love.world.props")
 local Player = require("love.assets.player")
 local AttackAssets = require("love.assets.attack")
 local ActiveAttack = require("love.game.active_attack")
+local AttackRuntime = require("love.game.attack_runtime")
 local NpcRoster = require("love.assets.npc_roster")
 local Diorama = require("love.render.diorama")
 
@@ -57,8 +58,8 @@ function App.new(filesystem, arguments)
         player_poses = nil,
         input = Input.new(),
         attack = Attack.new(),
+        attack_runtime = AttackRuntime.new(),
         attack_frame = nil,
-        attack_timeline = nil,
         attack_programs = nil,
         accumulator = 0,
         world = nil,
@@ -106,6 +107,7 @@ function App:load()
     self.world = world_or_error.world
     self.props = world_or_error.props
     self.actors = world_or_error.actors
+    self.targets = self.actors
     self.player_poses = world_or_error.player_poses
     self.simulation = Simulation.new(self.world.spawn, self.world)
     self.simulation.poses = self.player_poses
@@ -121,12 +123,11 @@ function App:start_attack(frame)
         or frame.actions.up or frame.actions.down
     local stream_index = ActiveAttack.normal_stream_index(facing, holding_direction)
     local program = self.attack_programs[stream_index + 1]
-    local timeline = ActiveAttack.new()
-    if not timeline:begin(self.attack_frame, program, facing, self.simulation.position) then
+    if not self.attack_runtime:begin(self.attack_frame, program, facing, self.simulation.position,
+        self.targets) then
         self.attack:finish_dispatch(false)
         return
     end
-    self.attack_timeline = timeline
 end
 
 function App:attach_control(control)
@@ -148,13 +149,12 @@ function App:update(delta_seconds)
         local started = self.attack:route_input(frame.newly_pressed_buttons, false, 0)
         if started then
             self:start_attack(frame)
-        elseif self.attack_timeline and self.attack_timeline.active then
-            if self.attack_timeline:tick() and not self.attack_timeline.active then
-                self.attack_timeline = nil
+        elseif self.attack_runtime:is_active() then
+            if self.attack_runtime:tick(self.targets) and not self.attack_runtime:is_active() then
                 self.attack:finish_dispatch(false)
             end
         end
-        local movement = self.attack_timeline and {} or frame.actions
+        local movement = self.attack_runtime:is_active() and {} or frame.actions
         self.simulation:tick(movement)
         self.accumulator = self.accumulator - App.FIXED_STEP_SECONDS
         ticks = ticks + 1
@@ -185,8 +185,9 @@ function App:draw()
         self.simulation.position.x, self.simulation.position.y, self.simulation.position.z,
         self.simulation.facing), 24, height - 26)
     love.graphics.print("attack state " .. self.attack.state, width - 150, height - 26)
-    local attack_step = self.attack_timeline and self.attack_timeline.current_step or -1
+    local attack_step = self.attack_runtime.timeline and self.attack_runtime.timeline.current_step or -1
     love.graphics.print("attack step " .. attack_step, width - 150, height - 46)
+    love.graphics.print("last hit " .. self.attack_runtime.last_hit_target, width - 150, height - 66)
 end
 
 return App

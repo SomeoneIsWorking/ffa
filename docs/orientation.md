@@ -28,9 +28,9 @@ ported deterministic movement rule; `love/world/terrain.lua` reads the same chec
 files and answers floor/climb queries; `love/game/attack.lua` owns the ported A/B dispatch gate;
 `love/assets/attack.lua` decodes the source sword frame and directional programs, while
 `love/game/active_attack.lua` owns their fixed-tick record timeline and source-space probe;
-`love/app.lua` starts that timeline on the accepted A edge and blocks movement until its records
-complete;
-`love/game/combat.lua` owns the first-hit object resolver, `love/game/target.lua` and
+`love/game/attack_runtime.lua` owns record-placement collision dispatch and the per-target hit
+latch; `love/app.lua` starts that runtime on the accepted A edge and blocks movement until its
+records complete. `love/game/combat.lua` owns the first-hit object resolver, while `love/game/target.lua` and
 `love/game/damage_reaction.lua` own deferred NPC damage/recovery; `love/world/props.lua` loads the
 checked-in authored prop placements and voxel models; `love/world/actors.lua` parses the six
 authored actor placements; and `love/render/diorama.lua` draws a current 2.5D adapter.

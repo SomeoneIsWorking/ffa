@@ -700,6 +700,11 @@ accepted input command and a rejected non-command request.
 `love/assets/attack.lua` decodes the source sword header and all sixteen directional programs, while
 `love/game/active_attack.lua` advances the selected records at the source speed-tick cadence; the
 LÖVE app starts that timeline from the accepted A edge and blocks movement until completion.
+`love/game/attack_runtime.lua` resolves each placed record through the shared first-hit owner against
+the decoded authored NPC roster, records the source collision direction, and latches one hit per
+target per attack; its selftest proves the target result and that HP remains unchanged at this
+boundary. `love/app/probe.lua` publishes the active step and latest collision result when the
+optional probe is enabled.
 The Lua selftest passes against synthetic discriminators, and a real-source parse loads 3,764 authored
 cells, 21 climb records, and spawn `(77, 3, 44.5)`. The actual LÖVE 11.5 engine path also exits
 successfully from `xvfb-run -a env LIBGL_ALWAYS_SOFTWARE=1 SDL_AUDIODRIVER=dummy love .
@@ -707,7 +712,7 @@ successfully from `xvfb-run -a env LIBGL_ALWAYS_SOFTWARE=1 SDL_AUDIODRIVER=dummy
 with the validated ROM and authored data.
 
 Gap: ROM selection/private asset decoding, complete FFA-derived art coverage, actor behavior/collision,
-weapon collision/damage and non-sword execution, audio, saves, full UI, and true 3D presentation have
+runtime damage application and non-sword execution, audio, saves, full UI, and true 3D presentation have
 not been ported. The optional
 interactive probe still requires a built `LOVE_PROBE=ON` forked engine; the installed stock binary
 cannot expose that control channel. The 2.5D renderer is an explicit migration adapter, not proof
