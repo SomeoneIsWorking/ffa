@@ -7,6 +7,8 @@ local App = require("love.app")
 local Attack = require("love.game.attack")
 local Combat = require("love.game.combat")
 local WeaponDamage = require("love.game.weapon_damage")
+local Target = require("love.game.target")
+local DamageReaction = require("love.game.damage_reaction")
 
 local files = {
     ["data/diorama/terrain/00-00-00.terrain"] = "level-row 0 0 0 0 0 0 0 0 0 0 0\n"
@@ -99,10 +101,45 @@ local invalid_damage = WeaponDamage.resolve({
     charge = 0x41, random_byte = 0,
 })
 assert(not invalid_damage.ok and invalid_damage.error:find("0..$40", 1, true))
+local target, target_error = Target.new({
+    object_id = 7, current_hp = 100, pending_damage = 0, behavior_delay = 3,
+    movement_speed = 2, default_movement_speed = 2, damage_timer = 0, saved_speed = 0,
+    pending_pose_selector = 0xFF, action_counter = 0, status_flags = 0,
+    collision_flags = 0x21, default_collision_flags = 0x21, current_behavior = 0x10,
+    action_phase = 2, direction = 0x01,
+})
+assert(target and not target_error)
+assert(target:queue_damage(34))
+local reaction = DamageReaction.begin(target, 0x04)
+assert(reaction.ok and reaction.snap_to_grid and reaction.play_sfx == 0x0D)
+assert(reaction.state.current_behavior == 0 and reaction.state.action_phase == 0
+    and reaction.state.saved_speed == 2 and reaction.state.movement_speed == 1
+    and reaction.state.direction == 0x04 and reaction.state.damage_timer == 0x3C)
+local recovery = DamageReaction.tick(reaction.state)
+for _ = 1, 14 do
+    recovery = DamageReaction.tick(recovery.state)
+end
+assert(recovery.ok and recovery.state.damage_timer == 0x2D and recovery.state.current_behavior == 5)
+recovery = DamageReaction.tick(recovery.state)
+assert(recovery.ok and recovery.state.damage_timer == 0x2C and recovery.state.movement_speed == 1)
+recovery = DamageReaction.tick(recovery.state)
+assert(recovery.ok and recovery.apply_pending_damage and recovery.state.damage_timer == 0x2B
+    and recovery.state.movement_speed == 2 and recovery.state.saved_speed == 0
+    and recovery.state.direction == 0x08)
+local applied = target:apply_pending_damage()
+assert(applied.applied and applied.damage == 34 and applied.remaining_hp == 66)
+local expired = target:clone()
+assert(expired:queue_damage(5))
+expired.damage_timer = 2
+expired.movement_speed = 2
+expired.collision_flags = 0x11
+local expired_result = DamageReaction.tick(expired)
+assert(expired_result.ok and expired_result.apply_pending_damage and expired_result.state.damage_timer == 0
+    and expired_result.state.collision_flags == 0x21)
 local app = App.new(fs)
 app:load()
 assert(app.simulation ~= nil and app.world ~= nil)
 app.input:keypressed("z")
 app:update(1 / 59.727500569606)
 assert(app.simulation.tick_count == 1 and app.attack.state == Attack.ATTACK)
-print("love selftest: terrain, movement, input, first-hit combat, and weapon damage passed")
+print("love selftest: terrain, movement, input, combat, weapon damage, and NPC recovery passed")

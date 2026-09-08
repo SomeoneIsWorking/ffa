@@ -25,4 +25,31 @@ function CollisionDirection.between(source_position, target_position, same_posit
     return x_distance > z_distance and horizontal or vertical
 end
 
+function CollisionDirection.reverse(direction)
+    local reversed = direction % 16
+    local function xor_mask(value, mask)
+        local bit = 1
+        while bit <= 8 do
+            local value_has_bit = math.floor(value / bit) % 2 == 1
+            local mask_has_bit = math.floor(mask / bit) % 2 == 1
+            if mask_has_bit then
+                if value_has_bit then
+                    value = value - bit
+                else
+                    value = value + bit
+                end
+            end
+            bit = bit * 2
+        end
+        return value
+    end
+    if reversed % 4 ~= 0 then
+        reversed = xor_mask(reversed, 0x03)
+    end
+    if reversed >= 4 then
+        reversed = xor_mask(reversed, 0x0C)
+    end
+    return reversed
+end
+
 return CollisionDirection

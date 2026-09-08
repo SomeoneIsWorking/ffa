@@ -683,7 +683,9 @@ terrain data. `love/game/simulation.lua` preserves the measured 1/16-unit step a
 priority; `love/game/attack.lua` preserves the A/B edge gate, active-object/Moogle suppression, and
 dispatcher-return transition; and `love/game/combat.lua` preserves the first eligible object resolver
 and directional shield decision while `love/game/weapon_damage.lua` preserves the injected-RNG
-physical damage scalar. The Lua selftest passes against synthetic discriminators, and a real-source parse loads
+physical damage scalar. `love/game/target.lua` and `love/game/damage_reaction.lua` preserve marked
+deferred HP, recovery timing, direction reversal, and collision restoration. The Lua selftest passes
+against synthetic discriminators, and a real-source parse loads
 3,764 authored cells, 21 climb records, and spawn `(77, 3, 44.5)`.
 
 Blocker: LÖVE 11.5 is not installed on the current host, so the actual engine window has not been run;
