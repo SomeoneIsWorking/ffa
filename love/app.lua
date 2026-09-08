@@ -65,6 +65,8 @@ function App.new(filesystem, arguments)
         npc_runtime = NpcRuntime.new(),
         player_combat = nil,
         random_state = nil,
+        behavior_table = nil,
+        player_hp = 19,
         attack_frame = nil,
         attack_programs = nil,
         accumulator = 0,
@@ -90,6 +92,7 @@ function App:load()
         end
         local player_poses
         local actors = {}
+        local behavior_table
         if self.rom_path then
             local rom = read_rom(self.rom_path)
             local poses, player_error = Player.decode_pose_set(rom)
@@ -99,6 +102,7 @@ function App:load()
                 "data/diorama/native-actors.txt", rom)
             assert(loaded_actors, actor_error)
             actors = loaded_actors.entries
+            behavior_table = loaded_actors.behavior_table
             local attack_frame, attack_error = AttackAssets.decode_sword_frame(rom)
             assert(attack_frame, attack_error)
             self.attack_frame = attack_frame
@@ -108,10 +112,17 @@ function App:load()
             local random_state, random_error = Random.from_rom(rom, 0, 0)
             assert(random_state, random_error)
             self.player_combat = player_combat
+            self.player_hp = player_combat.player_hp
             self.random_state = random_state
             self.attack_runtime:configure(player_combat, random_state)
         end
-        return { world = world, props = props, actors = actors, player_poses = player_poses }
+        return {
+            world = world,
+            props = props,
+            actors = actors,
+            behavior_table = behavior_table,
+            player_poses = player_poses,
+        }
     end)
     if not ok then
         self.error_message = world_or_error
@@ -121,7 +132,8 @@ function App:load()
     self.props = world_or_error.props
     self.actors = world_or_error.actors
     self.targets = self.actors
-    self.npc_runtime:set_targets(self.targets)
+    self.behavior_table = world_or_error.behavior_table
+    self.npc_runtime:set_targets(self.targets, self.world, self.random_state, self.behavior_table)
     self.player_poses = world_or_error.player_poses
     self.simulation = Simulation.new(self.world.spawn, self.world)
     self.simulation.poses = self.player_poses
@@ -169,7 +181,7 @@ function App:update(delta_seconds)
             end
         end
         local movement = self.attack_runtime:is_active() and {} or frame.actions
-        self.npc_runtime:tick()
+        self.npc_runtime:tick(self.simulation.position, self.player_hp)
         self.simulation:tick(movement)
         self.accumulator = self.accumulator - App.FIXED_STEP_SECONDS
         ticks = ticks + 1

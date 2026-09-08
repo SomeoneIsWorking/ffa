@@ -10,6 +10,7 @@ PlayerCombat.CATEGORY_WEAPON = 0x01
 PlayerCombat.CATEGORY_ARMOR = 0x02
 PlayerCombat.CATEGORY_HELM = 0x04
 PlayerCombat.CATEGORY_SHIELD = 0x08
+PlayerCombat.STARTING_HP = 19
 
 local function failure(message)
     return nil, message
@@ -67,6 +68,7 @@ function PlayerCombat.from_rom(rom)
         attack_elements = weapon.element_mask,
         weapon_bonus_elements = weapon.bonus_mask,
         will_charge = 1,
+        player_hp = PlayerCombat.STARTING_HP,
     }
 end
 

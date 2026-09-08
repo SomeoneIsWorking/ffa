@@ -15,6 +15,10 @@ function NpcRoster.from_filesystem(fs, path, rom)
     if type(rom) ~= "string" then
         return failure("NPC roster requires the validated FFA ROM")
     end
+    local behavior_table, behavior_error = Npc.decode_behavior_table(rom)
+    if not behavior_table then
+        return failure(behavior_error)
+    end
     local definitions = {}
     local entries = {}
     for _, source_entry in ipairs(document.entries) do
@@ -55,12 +59,18 @@ function NpcRoster.from_filesystem(fs, path, rom)
         entry.status_flags = 0
         entry.current_behavior = 0
         entry.action_phase = 0
+        entry.object_speed = 2
         entry.collision_flags = definition.collision_byte
         entry.default_collision_flags = definition.collision_byte
         entry.direction = 2 ^ source_entry.direction_index
         entries[#entries + 1] = entry
     end
-    return { source_path = document.source_path, entries = entries, definitions = definitions }
+    return {
+        source_path = document.source_path,
+        entries = entries,
+        definitions = definitions,
+        behavior_table = behavior_table.rows,
+    }
 end
 
 return NpcRoster

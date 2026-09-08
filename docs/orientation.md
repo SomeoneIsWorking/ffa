@@ -40,8 +40,11 @@ authored actor placements; and `love/render/diorama.lua` draws a current 2.5D ad
 normal/Moogle pose set, and `love/render/player.lua` presents the selected normal pose.
 `love/assets/npc.lua` decodes source NPC definitions and bounded actor poses, while
 `love/assets/npc_roster.lua` binds those definitions to authored placements. `love/render/npc.lua`
-shares the tile billboard and palette owners with the player; actor behavior, object collision, and
-damage/recovery remain separate owners from the attack-record collision runtime. An explicit `--probe`
+shares the tile billboard and palette owners with the player. `love/game/npc_behavior.lua` selects
+source actions, `love/game/npc_action.lua` owns the direct turn/face/step/walk family, and
+`love/game/npc_actor.lua` applies those actions to the authored target; `love/game/npc_runtime.lua`
+owns collection/recovery scheduling. Opaque actor actions and object collision remain explicit gaps.
+An explicit `--probe`
 option can attach `love/app/probe.lua` to the forked
 engine's optional `love.probe` module; the adapter maps bounded form commands to the normal input
 owner and publishes a JSON snapshot, while ordinary LÖVE runs never load that module.

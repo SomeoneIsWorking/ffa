@@ -18,6 +18,7 @@ local AttackAssets = require("love.assets.attack")
 local ActiveAttack = require("love.game.active_attack")
 local AttackRuntime = require("love.game.attack_runtime")
 local NpcRuntime = require("love.game.npc_runtime")
+local NpcBehavior = require("love.game.npc_behavior")
 local PlayerCombat = require("love.game.player_combat")
 local Random = require("love.game.random")
 local Npc = require("love.assets.npc")
@@ -274,6 +275,25 @@ assert(motion.ok and motion.movement == "playfield_boundary" and motion.action_r
 local invalid_motion = NpcMotion.dispatch({ direction = 1, phase = 0, position = {}, source = {},
     object_speed = 1, collision_flags = 0, floor_query = function() return 0 end })
 assert(not invalid_motion.ok)
+local behavior_table = { [0] = string.rep(string.char(4), 0x20) }
+local behavior = NpcBehavior.tick({
+    delay_ticks = 1, movement_speed = 2, current_behavior = 0, random_byte = 0,
+    npc_x = 16, npc_z = 16, player_x = 16, player_z = 16, player_hp = 19, npc_hp = 10,
+}, string.char(0, 0, 0, 0), behavior_table)
+assert(behavior.ok and behavior.phase == "behavior_candidate" and behavior.candidate_action == 4)
+local behavior_target = {
+    object_id = 7, active = true, current_hp = 10, pending_damage = 0,
+    collision_flags = 0x90, default_collision_flags = 0x90, behavior_delay = 1,
+    movement_speed = 2, default_movement_speed = 2, damage_timer = 0, saved_speed = 0,
+    pending_pose_selector = 0xFF, action_counter = 0, status_flags = 0,
+    current_behavior = 0, action_phase = 0, direction = 0x08, object_speed = 2,
+    definition = { behavior_bytes = string.char(0, 0, 0, 0) },
+    position = { x = 1, y = 0, z = 1 },
+}
+local moving_npcs = NpcRuntime.new({ behavior_target }, world,
+    { next_byte = function() return 0 end }, behavior_table)
+moving_npcs:tick({ x = 1, y = 0, z = 1 }, 19)
+assert(behavior_target.position.z == 1 + 2 / 16 and behavior_target.current_behavior == 4)
 local function u32(value)
     return string.char(value % 256, math.floor(value / 256) % 256,
         math.floor(value / 65536) % 256, math.floor(value / 16777216) % 256)
@@ -424,4 +444,4 @@ app.input:keypressed("z")
 app:update(1 / 59.727500569606)
 assert(app.simulation.tick_count == 1 and app.attack.state == Attack.ATTACK
     and app.attack_runtime and app.attack_runtime:is_active())
-print("love selftest: terrain, movement, combat, attack runtime, NPC motion, props, ROM decoders passed")
+print("love selftest: terrain, movement, combat, attack runtime, NPC behavior/action, props, ROM decoders passed")

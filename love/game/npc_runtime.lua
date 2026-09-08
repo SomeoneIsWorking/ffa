@@ -1,5 +1,6 @@
 local DamageReaction = require("love.game.damage_reaction")
 local Target = require("love.game.target")
+local NpcActor = require("love.game.npc_actor")
 
 local NpcRuntime = {}
 NpcRuntime.__index = NpcRuntime
@@ -10,16 +11,29 @@ local function copy_state(target, state)
     end
 end
 
-function NpcRuntime.new(targets)
-    return setmetatable({ targets = targets or {} }, NpcRuntime)
+function NpcRuntime.new(targets, world, random_state, behavior_table)
+    local runtime = setmetatable({ targets = {}, actors = {}, world = nil,
+        random_state = nil, behavior_table = nil }, NpcRuntime)
+    runtime:set_targets(targets, world, random_state, behavior_table)
+    return runtime
 end
 
-function NpcRuntime:set_targets(targets)
+function NpcRuntime:set_targets(targets, world, random_state, behavior_table)
     self.targets = targets or {}
+    self.world = world or self.world
+    self.random_state = random_state or self.random_state
+    self.behavior_table = behavior_table or self.behavior_table
+    self.actors = {}
+    if self.world and self.random_state and self.behavior_table then
+        for index, target in ipairs(self.targets) do
+            self.actors[index] = NpcActor.new(target, self.world, self.random_state,
+                self.behavior_table)
+        end
+    end
 end
 
-function NpcRuntime:tick()
-    for _, target in ipairs(self.targets) do
+function NpcRuntime:tick(player_position, player_hp)
+    for index, target in ipairs(self.targets) do
         if target.active ~= false and target.damage_timer > 0 then
             local recovery = DamageReaction.tick(target)
             assert(recovery.ok, recovery.error)
@@ -28,6 +42,10 @@ function NpcRuntime:tick()
                 local applied = Target.apply_pending_damage(target)
                 target.active = not applied.defeated
             end
+        end
+        local actor = self.actors[index]
+        if actor and target.active ~= false and target.damage_timer == 0 and player_position then
+            actor:tick(player_position, player_hp or 19)
         end
     end
 end
