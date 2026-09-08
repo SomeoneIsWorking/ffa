@@ -1,10 +1,12 @@
 local Simulation = require("love.game.simulation")
 local PlayerStatus = require("love.game.player_status")
 local PlayerCombat = require("love.game.player_combat")
+local Progression = require("love.game.progression")
+local Inventory = require("love.game.inventory")
 
 local SaveCodec = {}
-SaveCodec.VERSION = 1
-SaveCodec.MAGIC = "FFA_LOVE_SAVE_V1"
+SaveCodec.VERSION = 2
+SaveCodec.MAGIC = "FFA_LOVE_SAVE_V2"
 SaveCodec.MAX_BYTES = 64 * 1024
 SaveCodec.MAX_PLAYER_HP = PlayerCombat.STARTING_HP
 
@@ -13,7 +15,9 @@ local FACING_NAMES = { Simulation.FACING.east, Simulation.FACING.west,
 local REQUIRED_FIELDS = {
     magic = true, version = true, generation = true, position = true, facing = true,
     player_hp = true, status_flags = true, status_duration = true, status_tick = true,
-    random_state = true,
+    random_state = true, progression = true, script_flags = true, inventory_items = true,
+    inventory_amounts = true, inventory_magic = true, inventory_equipment = true,
+    inventory_powers = true, equipped = true,
 }
 
 local function failure(message)
@@ -77,6 +81,47 @@ local function validate_status(status)
     return { ok = true }
 end
 
+local function valid_array(values, size)
+    return type(values) == "table" and #values == size
+end
+
+local function validate_progression(progression)
+    if type(progression) ~= "table" or not is_integer(progression.level)
+        or progression.level < Progression.MIN_LEVEL or progression.level > Progression.MAX_LEVEL
+        or not is_integer(progression.experience) or progression.experience < 0
+        or progression.experience > Progression.MAX_EXPERIENCE
+        or not is_integer(progression.money) or progression.money < 0 or progression.money > 0xFFFF
+        or not valid_array(progression.script_flags, Progression.SCRIPT_FLAG_BYTES) then
+        return failure("save progression values are invalid")
+    end
+    for _, value in ipairs(progression.script_flags) do
+        if not is_u8(value) then return failure("save script flags are invalid") end
+    end
+    return { ok = true }
+end
+
+local function validate_inventory(inventory)
+    if type(inventory) ~= "table" or not valid_array(inventory.item_slots, Inventory.ITEM_CAPACITY)
+        or not valid_array(inventory.item_amounts, Inventory.ITEM_CAPACITY)
+        or not valid_array(inventory.magic_slots, Inventory.MAGIC_CAPACITY)
+        or not valid_array(inventory.equipment_slots, Inventory.EQUIPMENT_CAPACITY)
+        or not valid_array(inventory.equipment_powers, Inventory.EQUIPMENT_CAPACITY) then
+        return failure("save inventory slot capacities are invalid")
+    end
+    for _, value in ipairs(inventory.item_slots) do if not is_u8(value) then return failure("save item slots are invalid") end end
+    for _, value in ipairs(inventory.item_amounts) do if not is_u8(value) then return failure("save item amounts are invalid") end end
+    for _, value in ipairs(inventory.magic_slots) do if not is_u8(value) then return failure("save magic slots are invalid") end end
+    for _, value in ipairs(inventory.equipment_slots) do if not is_u8(value) then return failure("save equipment slots are invalid") end end
+    for _, value in ipairs(inventory.equipment_powers) do
+        if not is_integer(value) or value < 0 or value > 0xFFFF then return failure("save equipment powers are invalid") end
+    end
+    for _, key in ipairs({ "equipped_weapon_id", "equipped_magic_id", "equipped_helm_id",
+        "equipped_armor_id", "equipped_shield_id", "equipped_item_id" }) do
+        if not is_u8(inventory[key]) then return failure("save equipped inventory IDs are invalid") end
+    end
+    return { ok = true }
+end
+
 function SaveCodec.validate(snapshot)
     if type(snapshot) ~= "table" or snapshot.version ~= SaveCodec.VERSION then
         return failure("save snapshot schema version is unsupported")
@@ -105,6 +150,10 @@ function SaveCodec.validate(snapshot)
     if not status_result.ok then
         return status_result
     end
+    local progression_result = validate_progression(snapshot.progression)
+    if not progression_result.ok then return progression_result end
+    local inventory_result = validate_inventory(snapshot.inventory)
+    if not inventory_result.ok then return inventory_result end
     local random = snapshot.random
     if type(random) ~= "table" or not is_u8(random.state0) or not is_u8(random.state1) then
         return failure("save snapshot random state requires two unsigned bytes")
@@ -139,6 +188,12 @@ local function status_from_values(flags, durations, ticks)
     return { flags = flags, duration_remaining = duration_remaining, tick_remaining = tick_remaining }
 end
 
+local function array_values(values)
+    local result = {}
+    for _, value in ipairs(values) do result[#result + 1] = tostring(value) end
+    return table.concat(result, ",")
+end
+
 function SaveCodec.encode(snapshot, generation)
     local valid = SaveCodec.validate(snapshot)
     if not valid.ok then
@@ -158,6 +213,17 @@ function SaveCodec.encode(snapshot, generation)
         "status_duration=" .. status_values(snapshot.status, "duration_remaining"),
         "status_tick=" .. status_values(snapshot.status, "tick_remaining"),
         string.format("random_state=%d,%d", snapshot.random.state0, snapshot.random.state1),
+        string.format("progression=%d,%d,%d", snapshot.progression.level, snapshot.progression.experience,
+            snapshot.progression.money),
+        "script_flags=" .. array_values(snapshot.progression.script_flags),
+        "inventory_items=" .. array_values(snapshot.inventory.item_slots),
+        "inventory_amounts=" .. array_values(snapshot.inventory.item_amounts),
+        "inventory_magic=" .. array_values(snapshot.inventory.magic_slots),
+        "inventory_equipment=" .. array_values(snapshot.inventory.equipment_slots),
+        "inventory_powers=" .. array_values(snapshot.inventory.equipment_powers),
+        "equipped=" .. table.concat({ snapshot.inventory.equipped_weapon_id, snapshot.inventory.equipped_magic_id,
+            snapshot.inventory.equipped_helm_id, snapshot.inventory.equipped_armor_id,
+            snapshot.inventory.equipped_shield_id, snapshot.inventory.equipped_item_id }, ","),
         "",
     }, "\n")
     local encoded = body .. "checksum=" .. string.format("%08x", SaveCodec.hash(body)) .. "\n"
@@ -224,6 +290,28 @@ function SaveCodec.decode(encoded)
     if not random then
         return failure(random_error)
     end
+    local progression_values, progression_error = split_numbers(fields.progression or "", 3, "save progression")
+    if not progression_values then return failure(progression_error) end
+    local script_flags, flags_error = split_numbers(fields.script_flags or "", Progression.SCRIPT_FLAG_BYTES,
+        "save script flags")
+    if not script_flags then return failure(flags_error) end
+    local inventory_items, items_error = split_numbers(fields.inventory_items or "", Inventory.ITEM_CAPACITY,
+        "save item slots")
+    if not inventory_items then return failure(items_error) end
+    local inventory_amounts, amounts_error = split_numbers(fields.inventory_amounts or "", Inventory.ITEM_CAPACITY,
+        "save item amounts")
+    if not inventory_amounts then return failure(amounts_error) end
+    local inventory_magic, magic_error = split_numbers(fields.inventory_magic or "", Inventory.MAGIC_CAPACITY,
+        "save magic slots")
+    if not inventory_magic then return failure(magic_error) end
+    local inventory_equipment, equipment_error = split_numbers(fields.inventory_equipment or "", Inventory.EQUIPMENT_CAPACITY,
+        "save equipment slots")
+    if not inventory_equipment then return failure(equipment_error) end
+    local inventory_powers, powers_error = split_numbers(fields.inventory_powers or "", Inventory.EQUIPMENT_CAPACITY,
+        "save equipment powers")
+    if not inventory_powers then return failure(powers_error) end
+    local equipped, equipped_error = split_numbers(fields.equipped or "", 6, "save equipped IDs")
+    if not equipped then return failure(equipped_error) end
     local flags = tonumber(fields.status_flags)
     if not is_u8(flags) then
         return failure("save status flags are invalid")
@@ -235,7 +323,14 @@ function SaveCodec.decode(encoded)
     local snapshot = { version = SaveCodec.VERSION,
         position = { x = position[1], y = position[2], z = position[3] },
         facing = fields.facing, player_hp = tonumber(fields.player_hp), status = status,
-        random = { state0 = random[1], state1 = random[2] } }
+        random = { state0 = random[1], state1 = random[2] },
+        progression = { level = progression_values[1], experience = progression_values[2],
+            money = progression_values[3], script_flags = script_flags },
+        inventory = { item_slots = inventory_items, item_amounts = inventory_amounts,
+            magic_slots = inventory_magic, equipment_slots = inventory_equipment,
+            equipment_powers = inventory_powers, equipped_weapon_id = equipped[1],
+            equipped_magic_id = equipped[2], equipped_helm_id = equipped[3], equipped_armor_id = equipped[4],
+            equipped_shield_id = equipped[5], equipped_item_id = equipped[6] } }
     local valid = SaveCodec.validate(snapshot)
     if not valid.ok then
         return valid

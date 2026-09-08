@@ -37,6 +37,12 @@ local SaveSelftest = require("love.save_selftest")
 local Random = require("love.game.random")
 local Npc = require("love.assets.npc")
 local NpcRoster = require("love.assets.npc_roster")
+local ItemTables = require("love.assets.item_tables")
+local function table_count(values)
+    local count = 0
+    for _ in pairs(values) do count = count + 1 end
+    return count
+end
 local ProbeController = require("love.app.probe")
 
 local attack_bytes = {}
@@ -518,6 +524,11 @@ assert(real_prop_collision:occupied_footprint_count() > 0
     and not real_prop_collision:blocks_step({ x = 77, y = 3, z = 44.5 }, 3)
     and real_prop_collision:blocks_step({ x = 79, y = 3, z = 43.5 }, 3))
 local real_rom = real_fs:read("third_party/FFA-Disassembly/rom.gb")
+local item_tables, item_tables_error = ItemTables.decode_tables(real_rom)
+assert(item_tables and not item_tables_error and table_count(item_tables.items) == 57
+    and #item_tables.spells == 8
+    and #item_tables.equipment == 46 and item_tables.items[9].multi_use
+    and item_tables.items[9].default_amount == 2 and item_tables.spells[1].mana_cost == 2)
 local rabite = Npc.decode_actor_definition(real_rom, Npc.TARGET_ACTOR_ID)
 assert(rabite and rabite.actor_name == "NPC_RABBITE" and rabite.stat_table_index == 0x11
     and rabite.graphics.bank == 0x0A and rabite.graphics.rom_offset == 0x29000

@@ -12,6 +12,9 @@ local NpcRuntime = require("love.game.npc_runtime")
 local ProjectileAssets = require("love.assets.projectile")
 local ProjectileRuntime = require("love.game.projectile_runtime")
 local PlayerCombat = require("love.game.player_combat")
+local ItemTables = require("love.assets.item_tables")
+local Inventory = require("love.game.inventory")
+local Progression = require("love.game.progression")
 local Random = require("love.game.random")
 local PlayerStatus = require("love.game.player_status")
 local StatusInfliction = require("love.game.status_infliction")
@@ -71,6 +74,8 @@ function App.new(filesystem, arguments)
         npc_runtime = NpcRuntime.new(),
         projectile_runtime = ProjectileRuntime.new(),
         player_combat = nil,
+        inventory = nil,
+        progression = nil,
         player_status = PlayerStatus.new(0),
         status_infliction = StatusInfliction.new(),
         last_status_tick = nil,
@@ -204,6 +209,9 @@ function App:load(rom_bytes)
         local actors = {}
         local behavior_table
         local projectile_definitions
+        local item_tables
+        local inventory
+        local progression
         if rom then
             local poses, player_error = Player.decode_pose_set(rom)
             assert(poses, player_error)
@@ -216,12 +224,23 @@ function App:load(rom_bytes)
             local loaded_projectiles, projectile_error = ProjectileAssets.decode_definitions(rom)
             assert(loaded_projectiles, projectile_error)
             projectile_definitions = loaded_projectiles.definitions
+            local loaded_items, item_error = ItemTables.decode_tables(rom)
+            assert(loaded_items, item_error)
+            item_tables = loaded_items
             local attack_frame, attack_error = AttackAssets.decode_sword_frame(rom)
             assert(attack_frame, attack_error)
             self.attack_frame = attack_frame
             self.attack_programs = attack_frame.programs
-            local player_combat, combat_error = PlayerCombat.from_rom(rom)
+            local player_combat, combat_error = PlayerCombat.from_equipment(item_tables.equipment)
             assert(player_combat, combat_error)
+            inventory, item_error = Inventory.new(item_tables.items, item_tables.spells, item_tables.equipment)
+            assert(inventory, item_error)
+            local installed = inventory:install_equipped_loadout({ weapon_id = PlayerCombat.WEAPON_ID,
+                helm_id = PlayerCombat.HELM_ID, armor_id = PlayerCombat.ARMOR_ID,
+                shield_id = PlayerCombat.SHIELD_ID })
+            assert(installed.ok, installed.error)
+            progression, item_error = Progression.new()
+            assert(progression, item_error)
             local random_state, random_error = Random.from_rom(rom, 0, 0)
             assert(random_state, random_error)
             self.player_combat = player_combat
@@ -236,6 +255,8 @@ function App:load(rom_bytes)
             behavior_table = behavior_table,
             projectile_definitions = projectile_definitions,
             player_poses = player_poses,
+            inventory = inventory,
+            progression = progression,
         }
     end)
     if not ok then
@@ -256,6 +277,8 @@ function App:load(rom_bytes)
             self.random_state, self.player_combat, self.prop_collision)
     end
     self.player_poses = world_or_error.player_poses
+    self.inventory = world_or_error.inventory
+    self.progression = world_or_error.progression
     if self.rom_ready then
         self.rom_setup.ready = true
         self.rom_setup.status = ""

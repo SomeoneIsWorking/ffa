@@ -64,21 +64,28 @@ owns the versioned transactional private install. `love/app/rom_setup.lua` compo
 with the maintained fork's native `love.window.showFileDialog` when present; stock LÖVE remains usable
 through file drop or an in-app typed path. `love/render/rom_setup.lua` owns setup presentation, and
 the app does not advance gameplay until a validated install has been loaded.
+`love/assets/item_tables.lua` decodes the 57 unified items, 8 spells, and 46 equipment records once at
+initialization; `love/game/inventory.lua` owns their bounded 16/8/12 slot state, multi-use markers, and
+category-checked equipment loadout; and `love/game/progression.lua` owns level, experience, money, and
+128 script flags. `love/game/save_codec.lua` persists these owners in schema v2 alongside the existing
+player/status/RNG checkpoint, while item effects, reward transactions, and level-up policy remain separate
+unported gameplay boundaries.
 `love/game/save_codec.lua` owns the fixed, checksummed schema for the state this migration currently
 implements; `love/game/save_store.lua` writes two redundant revisions per slot below LÖVE's private
 user-data directory and verifies every write by decoding it again. `love/game/session_snapshot.lua`
-captures only player position/facing, HP, status timers, and the source RNG pair; it validates the
-authored floor before mutating state and clears attack/projectile/status-window transients on restore.
+captures player position/facing, HP, status timers, progression, inventory, and the source RNG pair; it
+validates the authored floor and all state owners before mutating state and clears attack/projectile/status-window
+transients on restore.
 `love/game/save_controller.lua` provides the capture/store/restore transaction and rollback seam.
 `love/game/save_menu.lua` owns the four-option M-key system page, while `love/render/save_menu.lua`
-only draws it. Progression, inventory, audio, room-story state, and complete room reconstruction are
-not yet part of the LÖVE snapshot.
+only draws it. Item effects, reward/level-up transactions, audio, room-story state, and complete room
+reconstruction are not yet part of the LÖVE product.
 An explicit `--probe`
 option can attach `love/app/probe.lua` to the forked
 engine's optional `love.probe` module; the adapter maps bounded form commands to the normal input
 owner and publishes a JSON snapshot, while ordinary LÖVE runs never load that module.
 This slice is executable under LÖVE 11.5 once installed and is self-tested with LuaJIT. It has not
-yet replaced the Godot ROM setup, actor, weapon execution, audio, save, UI, or full 3D owners.
+yet replaced the Godot ROM setup, actor, weapon execution, audio, complete UI, or full 3D owners.
 
 Shipping audio has its own peer boundary under `godot/audio`: provisioning decodes the supplied
 ROM's 37 one-based bank-$0f SFX programs into address-free channel-1/channel-4 register events.

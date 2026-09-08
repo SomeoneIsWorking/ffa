@@ -1,0 +1,326 @@
+local Inventory = {}
+Inventory.__index = Inventory
+Inventory.ITEM_CAPACITY = 16
+Inventory.MAGIC_CAPACITY = 8
+Inventory.EQUIPMENT_CAPACITY = 12
+Inventory.EMPTY_ID = 0
+Inventory.MULTI_USE_MASK = 0x80
+Inventory.CATEGORY_WEAPON = 0x01
+Inventory.CATEGORY_ARMOR = 0x02
+Inventory.CATEGORY_HELM = 0x04
+Inventory.CATEGORY_SHIELD = 0x08
+Inventory.EQUIPMENT_CATEGORY_MASK = 0x0F
+
+local function failure(message)
+    return { ok = false, error = message }
+end
+
+local function valid_id(definitions, value)
+    return type(value) == "number" and value == math.floor(value) and value > 0 and definitions[value] ~= nil
+end
+
+local function copy_array(values)
+    local result = {}
+    for index, value in ipairs(values) do
+        result[index] = value
+    end
+    return result
+end
+
+local function filled(size, value)
+    local result = {}
+    for index = 1, size do
+        result[index] = value
+    end
+    return result
+end
+
+function Inventory.new(item_definitions, spell_definitions, equipment_definitions)
+    if type(item_definitions) ~= "table" or next(item_definitions) == nil
+        or type(spell_definitions) ~= "table" or next(spell_definitions) == nil
+        or type(equipment_definitions) ~= "table" or next(equipment_definitions) == nil then
+        return nil, "inventory tables must not be empty"
+    end
+    return setmetatable({ item_definitions = item_definitions, spell_definitions = spell_definitions,
+        equipment_definitions = equipment_definitions, item_slots = filled(Inventory.ITEM_CAPACITY, 0),
+        item_amounts = filled(Inventory.ITEM_CAPACITY, 0), magic_slots = filled(Inventory.MAGIC_CAPACITY, 0),
+        equipment_slots = filled(Inventory.EQUIPMENT_CAPACITY, 0),
+        equipment_powers = filled(Inventory.EQUIPMENT_CAPACITY, 0), equipped_weapon_id = 0,
+        equipped_magic_id = 0, equipped_helm_id = 0, equipped_armor_id = 0,
+        equipped_shield_id = 0, equipped_item_id = 0 }, Inventory)
+end
+
+function Inventory:_first_empty(slots)
+    for index, value in ipairs(slots) do
+        if value == Inventory.EMPTY_ID then
+            return index
+        end
+    end
+    return nil
+end
+
+function Inventory:_find_masked(slots, value)
+    for index, stored_id in ipairs(slots) do
+        if stored_id % Inventory.MULTI_USE_MASK == value then
+            return index
+        end
+    end
+    return nil
+end
+
+function Inventory:_contains(slots, value)
+    return type(value) == "number" and value == math.floor(value) and value > 0
+        and self:_find_masked(slots, value) ~= nil
+end
+
+function Inventory:give_item(item_id)
+    if not valid_id(self.item_definitions, item_id) then
+        return failure("item ID " .. tostring(item_id) .. " is not in its decoded table")
+    end
+    local slot = self:_first_empty(self.item_slots)
+    if not slot then
+        return { ok = true, added = false, reason = "capacity" }
+    end
+    local definition = self.item_definitions[item_id]
+    local stored_id = definition.multi_use and item_id + Inventory.MULTI_USE_MASK or item_id
+    self.item_slots[slot] = stored_id
+    self.item_amounts[slot] = definition.default_amount
+    return { ok = true, added = true, slot = slot, stored_id = stored_id,
+        amount = self.item_amounts[slot] }
+end
+
+function Inventory:give_magic(spell_id)
+    if not valid_id(self.spell_definitions, spell_id) then
+        return failure("spell ID " .. tostring(spell_id) .. " is not in its decoded table")
+    end
+    local slot = self:_first_empty(self.magic_slots)
+    if not slot then
+        return { ok = true, added = false, reason = "capacity" }
+    end
+    self.magic_slots[slot] = spell_id
+    return { ok = true, added = true, slot = slot }
+end
+
+function Inventory:give_equipment(equipment_id)
+    if not valid_id(self.equipment_definitions, equipment_id) then
+        return failure("equipment ID " .. tostring(equipment_id) .. " is not in its decoded table")
+    end
+    local slot = self:_first_empty(self.equipment_slots)
+    if not slot then
+        return { ok = true, added = false, reason = "capacity" }
+    end
+    self.equipment_slots[slot] = equipment_id
+    self.equipment_powers[slot] = self.equipment_definitions[equipment_id].power
+    return { ok = true, added = true, slot = slot, power = self.equipment_powers[slot] }
+end
+
+function Inventory:contains_item(item_id) return self:_contains(self.item_slots, item_id) end
+function Inventory:contains_magic(spell_id) return self:_contains(self.magic_slots, spell_id) end
+function Inventory:contains_equipment(equipment_id) return self:_contains(self.equipment_slots, equipment_id) end
+
+function Inventory:_remove(slots, value, label)
+    if type(value) ~= "number" or value ~= math.floor(value) or value < 1 then
+        return false, label .. " ID is invalid"
+    end
+    local index = self:_find_masked(slots, value)
+    if not index then
+        return false
+    end
+    slots[index] = Inventory.EMPTY_ID
+    return true, nil, index
+end
+
+function Inventory:remove_item(item_id)
+    local removed, error_message = self:_remove(self.item_slots, item_id, "item")
+    return removed, error_message
+end
+
+function Inventory:remove_magic(spell_id)
+    local removed, error_message = self:_remove(self.magic_slots, spell_id, "spell")
+    return removed, error_message
+end
+
+function Inventory:remove_equipment(equipment_id)
+    local removed, error_message, index = self:_remove(self.equipment_slots, equipment_id, "equipment")
+    if removed and index then self.equipment_powers[index] = 0 end
+    return removed, error_message
+end
+
+function Inventory:_equip_category(equipment_id, category, field)
+    local definition = self.equipment_definitions[equipment_id]
+    if not self:contains_equipment(equipment_id) or not definition
+        or definition.category_flags % (category * 2) < category then
+        return false
+    end
+    self[field] = equipment_id
+    return true
+end
+
+function Inventory:equip_weapon(equipment_id)
+    return self:_equip_category(equipment_id, Inventory.CATEGORY_WEAPON, "equipped_weapon_id")
+end
+
+function Inventory:equip_equipment(equipment_id)
+    local definition = self.equipment_definitions[equipment_id]
+    if not self:contains_equipment(equipment_id) or not definition then
+        return false
+    end
+    local category = definition.category_flags % 16
+    local fields = { [Inventory.CATEGORY_WEAPON] = "equipped_weapon_id",
+        [Inventory.CATEGORY_ARMOR] = "equipped_armor_id", [Inventory.CATEGORY_HELM] = "equipped_helm_id",
+        [Inventory.CATEGORY_SHIELD] = "equipped_shield_id" }
+    return fields[category] ~= nil and self:_equip_category(equipment_id, category, fields[category])
+end
+
+function Inventory:equip_magic(spell_id)
+    if not self:contains_magic(spell_id) then return false end
+    self.equipped_magic_id = spell_id
+    return true
+end
+
+function Inventory:equip_item(item_id)
+    if type(item_id) ~= "number" or item_id < 1 then return false end
+    local index = self:_find_masked(self.item_slots, item_id)
+    if not index then return false end
+    self.equipped_item_id = self.item_slots[index]
+    return true
+end
+
+function Inventory:install_equipped_loadout(loadout)
+    if type(loadout) ~= "table" then
+        return failure("equipped loadout is missing required slots")
+    end
+    local fields = { weapon_id = { field = "equipped_weapon_id", category = Inventory.CATEGORY_WEAPON },
+        helm_id = { field = "equipped_helm_id", category = Inventory.CATEGORY_HELM },
+        armor_id = { field = "equipped_armor_id", category = Inventory.CATEGORY_ARMOR },
+        shield_id = { field = "equipped_shield_id", category = Inventory.CATEGORY_SHIELD } }
+    for key, requirement in pairs(fields) do
+        local value = loadout[key]
+        local definition = self.equipment_definitions[value]
+        if not definition then return failure("equipped loadout has unknown equipment ID " .. tostring(value)) end
+        if definition.category_flags % (requirement.category * 2) < requirement.category then
+            return failure("equipment ID " .. tostring(value) .. " cannot occupy '" .. key .. "'")
+        end
+    end
+    for key, requirement in pairs(fields) do
+        self[requirement.field] = loadout[key]
+    end
+    return { ok = true }
+end
+
+function Inventory:snapshot()
+    return { item_slots = copy_array(self.item_slots), item_amounts = copy_array(self.item_amounts),
+        magic_slots = copy_array(self.magic_slots), equipment_slots = copy_array(self.equipment_slots),
+        equipment_powers = copy_array(self.equipment_powers), equipped_weapon_id = self.equipped_weapon_id,
+        equipped_magic_id = self.equipped_magic_id, equipped_helm_id = self.equipped_helm_id,
+        equipped_armor_id = self.equipped_armor_id, equipped_shield_id = self.equipped_shield_id,
+        equipped_item_id = self.equipped_item_id }
+end
+
+local function valid_array(values, size)
+    return type(values) == "table" and #values == size
+end
+
+function Inventory:validate(snapshot)
+    if type(snapshot) ~= "table" or not valid_array(snapshot.item_slots, Inventory.ITEM_CAPACITY)
+        or not valid_array(snapshot.item_amounts, Inventory.ITEM_CAPACITY)
+        or not valid_array(snapshot.magic_slots, Inventory.MAGIC_CAPACITY)
+        or not valid_array(snapshot.equipment_slots, Inventory.EQUIPMENT_CAPACITY)
+        or not valid_array(snapshot.equipment_powers, Inventory.EQUIPMENT_CAPACITY) then
+        return failure("inventory snapshot has an invalid slot capacity")
+    end
+    for index, stored_id in ipairs(snapshot.item_slots) do
+        if type(stored_id) ~= "number" or stored_id ~= math.floor(stored_id)
+            or stored_id < 0 or stored_id > 0xFF then
+            return failure("inventory snapshot contains an invalid item slot value")
+        end
+        local item_id = stored_id % Inventory.MULTI_USE_MASK
+        if stored_id ~= 0 and (not valid_id(self.item_definitions, item_id)
+            or (stored_id >= Inventory.MULTI_USE_MASK and not self.item_definitions[item_id].multi_use)) then
+            return failure("inventory snapshot contains an unknown item ID")
+        end
+        if type(snapshot.item_amounts[index]) ~= "number" or snapshot.item_amounts[index] ~= math.floor(snapshot.item_amounts[index])
+            or snapshot.item_amounts[index] < 0 or snapshot.item_amounts[index] > 0xFF then return failure("inventory item amounts are invalid") end
+    end
+    for _, spell_id in ipairs(snapshot.magic_slots) do
+        if type(spell_id) ~= "number" or spell_id ~= math.floor(spell_id)
+            or spell_id < 0 or spell_id > 0xFF
+            or spell_id ~= 0 and not valid_id(self.spell_definitions, spell_id) then
+            return failure("inventory snapshot contains an unknown spell ID")
+        end
+    end
+    for index, equipment_id in ipairs(snapshot.equipment_slots) do
+        if equipment_id ~= 0 and not valid_id(self.equipment_definitions, equipment_id) then
+            return failure("inventory snapshot contains an unknown equipment ID")
+        end
+        local power = snapshot.equipment_powers[index]
+        if type(power) ~= "number" or power < 0 or power > 0xFFFF or power ~= math.floor(power) then
+            return failure("inventory equipment powers are invalid")
+        end
+    end
+    local equipped = { { "equipped_weapon_id", Inventory.CATEGORY_WEAPON },
+        { "equipped_helm_id", Inventory.CATEGORY_HELM }, { "equipped_armor_id", Inventory.CATEGORY_ARMOR },
+        { "equipped_shield_id", Inventory.CATEGORY_SHIELD } }
+    for _, entry in ipairs(equipped) do
+        local value = snapshot[entry[1]]
+        local definition = value == 0 and nil or self.equipment_definitions[value]
+        if type(value) ~= "number" or value ~= math.floor(value) or value < 0 or value > 0xFF
+            or value ~= 0 and (not definition or definition.category_flags % (entry[2] * 2) < entry[2]) then
+            return failure("inventory snapshot has an invalid equipped category")
+        end
+    end
+    if type(snapshot.equipped_magic_id) ~= "number" or snapshot.equipped_magic_id ~= math.floor(snapshot.equipped_magic_id)
+        or snapshot.equipped_magic_id < 0 or snapshot.equipped_magic_id > 0xFF
+        or type(snapshot.equipped_item_id) ~= "number" or snapshot.equipped_item_id ~= math.floor(snapshot.equipped_item_id)
+        or snapshot.equipped_item_id < 0 or snapshot.equipped_item_id > 0xFF then
+        return failure("inventory snapshot has invalid equipped IDs")
+    end
+    local magic_valid = snapshot.equipped_magic_id == 0
+    if not magic_valid then
+        for _, spell_id in ipairs(snapshot.magic_slots) do
+            if spell_id == snapshot.equipped_magic_id then magic_valid = true end
+        end
+    end
+    if not magic_valid then
+        return failure("inventory snapshot has an unknown equipped spell")
+    end
+    if snapshot.equipped_item_id ~= 0 and not valid_id(self.item_definitions,
+        snapshot.equipped_item_id % Inventory.MULTI_USE_MASK) then
+        return failure("inventory snapshot has an unknown equipped item")
+    end
+    return { ok = true }
+end
+
+function Inventory:restore(snapshot)
+    local valid = self:validate(snapshot)
+    if not valid.ok then return valid end
+    self.item_slots, self.item_amounts, self.magic_slots = copy_array(snapshot.item_slots),
+        copy_array(snapshot.item_amounts), copy_array(snapshot.magic_slots)
+    self.equipment_slots, self.equipment_powers = copy_array(snapshot.equipment_slots),
+        copy_array(snapshot.equipment_powers)
+    self.equipped_weapon_id = snapshot.equipped_weapon_id
+    self.equipped_helm_id = snapshot.equipped_helm_id
+    self.equipped_armor_id = snapshot.equipped_armor_id
+    self.equipped_shield_id = snapshot.equipped_shield_id
+    self.equipped_magic_id, self.equipped_item_id = snapshot.equipped_magic_id, snapshot.equipped_item_id
+    return { ok = true, inventory = self:snapshot() }
+end
+
+function Inventory:consume_equipped_item()
+    if self.equipped_item_id == 0 then return failure("no item is equipped") end
+    local item_id = self.equipped_item_id % Inventory.MULTI_USE_MASK
+    local slot = self:_find_masked(self.item_slots, item_id)
+    if not slot then return failure("equipped item is not in the item inventory") end
+    if not self.item_definitions[item_id].multi_use then
+        self.item_slots[slot], self.equipped_item_id = 0, 0
+        return { ok = true, item_id = item_id, consumed = true, remaining = 0, removed = true }
+    end
+    self.item_amounts[slot] = math.max(self.item_amounts[slot] - 1, 0)
+    if self.item_amounts[slot] > 0 then
+        return { ok = true, item_id = item_id, consumed = true, remaining = self.item_amounts[slot], removed = false }
+    end
+    self.item_slots[slot], self.equipped_item_id = 0, 0
+    return { ok = true, item_id = item_id, consumed = true, remaining = 0, removed = true }
+end
+
+return Inventory

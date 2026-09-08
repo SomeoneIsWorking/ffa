@@ -28,12 +28,10 @@ local function require_category(definitions, item_id, category, label)
     return definition
 end
 
-function PlayerCombat.from_rom(rom)
-    local tables, error_message = Equipment.decode_tables(rom)
-    if not tables then
-        return failure(error_message)
+function PlayerCombat.from_equipment(definitions)
+    if type(definitions) ~= "table" then
+        return failure("player combat requires decoded equipment definitions")
     end
-    local definitions = tables.equipment
     local weapon, weapon_error = require_category(definitions, PlayerCombat.WEAPON_ID,
         PlayerCombat.CATEGORY_WEAPON, "weapon")
     if not weapon then
@@ -73,6 +71,14 @@ function PlayerCombat.from_rom(rom)
         will_charge = 1,
         player_hp = PlayerCombat.STARTING_HP,
     }
+end
+
+function PlayerCombat.from_rom(rom)
+    local tables, error_message = Equipment.decode_tables(rom)
+    if not tables then
+        return failure(error_message)
+    end
+    return PlayerCombat.from_equipment(tables.equipment)
 end
 
 return PlayerCombat

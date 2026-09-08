@@ -1,6 +1,8 @@
 package.path = "./?.lua;./?/init.lua;" .. package.path
 
 local PlayerStatus = require("love.game.player_status")
+local Progression = require("love.game.progression")
+local Inventory = require("love.game.inventory")
 local SaveCodec = require("love.game.save_codec")
 local SaveStore = require("love.game.save_store")
 local SaveController = require("love.game.save_controller")
@@ -8,6 +10,19 @@ local SessionSnapshot = require("love.game.session_snapshot")
 local SaveMenu = require("love.game.save_menu")
 local Input = require("love.input")
 local App = require("love.app")
+
+local progression = assert(Progression.new(3, 42, 120))
+assert(progression:set_script_flag(7).ok and progression:get_script_flag(7).set)
+local inventory = assert(Inventory.new({ [9] = { multi_use = true, default_amount = 2 } }, { [1] = {} }, {
+    [1] = { power = 4, category_flags = Inventory.CATEGORY_WEAPON },
+    [17] = { power = 2, category_flags = Inventory.CATEGORY_ARMOR },
+    [28] = { power = 0, category_flags = Inventory.CATEGORY_SHIELD },
+    [39] = { power = 2, category_flags = Inventory.CATEGORY_HELM },
+}))
+assert(inventory:give_item(9).added and inventory:give_magic(1).added
+    and inventory:give_equipment(1).added and inventory:equip_weapon(1)
+    and inventory:equip_magic(1) and inventory:equip_item(9))
+assert(inventory:install_equipped_loadout({ weapon_id = 1, helm_id = 39, armor_id = 17, shield_id = 28 }).ok)
 
 local status = PlayerStatus.new()
 assert(status:inflict(PlayerStatus.POISON + PlayerStatus.DARK).ok)
@@ -18,6 +33,7 @@ local snapshot = {
     version = SaveCodec.VERSION,
     position = { x = 16, y = 0, z = 16 }, facing = "south", player_hp = 13,
     status = status:snapshot(), random = { state0 = 4, state1 = 9 },
+    progression = progression:snapshot(), inventory = inventory:snapshot(),
 }
 local encoded = SaveCodec.encode(snapshot, 3)
 assert(encoded.ok and #encoded.bytes < SaveCodec.MAX_BYTES)
@@ -55,11 +71,13 @@ local controller = SaveController.new(store,
     function(next_snapshot) current = next_snapshot; return { ok = true } end)
 assert(controller:execute("save", 2).ok)
 current = { version = SaveCodec.VERSION, position = { x = 32, y = 0, z = 16 }, facing = "east",
-    player_hp = 2, status = PlayerStatus.new():snapshot(), random = { state0 = 0, state1 = 0 } }
+    player_hp = 2, status = PlayerStatus.new():snapshot(), random = { state0 = 0, state1 = 0 },
+    progression = progression:snapshot(), inventory = inventory:snapshot() }
 assert(controller:execute("load", 2).ok and current.position.x == 16)
 assert(not controller:execute("delete", 1).ok)
 current = { version = SaveCodec.VERSION, position = { x = 32, y = 0, z = 16 }, facing = "east",
-    player_hp = 2, status = PlayerStatus.new():snapshot(), random = { state0 = 0, state1 = 0 } }
+    player_hp = 2, status = PlayerStatus.new():snapshot(), random = { state0 = 0, state1 = 0 },
+    progression = progression:snapshot(), inventory = inventory:snapshot() }
 local refused_controller = SaveController.new(store,
     function() return { ok = true, snapshot = current } end,
     function(next_snapshot)
@@ -87,11 +105,16 @@ local app = {
         navigation = { floor_at = function(_, position) return position.y == 0 and 0 or nil end },
     },
     player_status = restored_status, player_hp = 19, random_state = { state0 = 0, state1 = 0 },
+    progression = assert(Progression.new()), inventory = assert(Inventory.new({ [9] = { multi_use = true,
+        default_amount = 2 } }, { [1] = {} }, { [1] = { power = 4, category_flags = Inventory.CATEGORY_WEAPON },
+        [17] = { power = 2, category_flags = Inventory.CATEGORY_ARMOR }, [28] = { power = 0,
+            category_flags = Inventory.CATEGORY_SHIELD }, [39] = { power = 2, category_flags = Inventory.CATEGORY_HELM } })),
     attack_runtime = { timeline = {}, hit_targets = {} }, projectile_runtime = {
         clear = function(self) self.cleared = true end,
     }, status_infliction = { reset = function(self) self.reset_called = true end },
     attack = { NORMAL = 0, state = 2, dispatch_requested = true },
 }
+assert(app.inventory:install_equipped_loadout({ weapon_id = 1, helm_id = 39, armor_id = 17, shield_id = 28 }).ok)
 local captured = SessionSnapshot.capture(app)
 assert(captured.ok and captured.snapshot.position.x == 16)
 app.simulation.position = { x = 2, y = 0, z = 2 }
@@ -102,6 +125,7 @@ assert(app.simulation.position.x == 1 and app.simulation.position.z == 1
 assert(not SessionSnapshot.restore(app, {
     version = SaveCodec.VERSION, position = { x = 99999, y = 0, z = 0 }, facing = "east", player_hp = 1,
     status = PlayerStatus.new():snapshot(), random = { state0 = 0, state1 = 0 },
+    progression = progression:snapshot(), inventory = inventory:snapshot(),
 }).ok)
 
 local host = App.new({ read = function() return "" end, exists = function() return false end,
