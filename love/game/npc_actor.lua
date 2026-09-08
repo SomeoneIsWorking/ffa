@@ -17,7 +17,8 @@ end
 function NpcActor.new(entry, world, random_state, behavior_table, obstruction)
     return setmetatable({ entry = entry, world = world, random_state = random_state,
         behavior_table = behavior_table, current_action = -1, action_phase = 0,
-        obstruction = obstruction, blocked_on_opaque_action = false, last_result = {} }, NpcActor)
+        obstruction = obstruction, coordinate_high_bits_toggled = false,
+        blocked_on_opaque_action = false, last_result = {} }, NpcActor)
 end
 
 function NpcActor:tick(player_position, player_hp)
@@ -74,6 +75,7 @@ function NpcActor:tick(player_position, player_hp)
             player_source = player_source,
             object_speed = self.entry.object_speed,
             collision_flags = self.entry.collision_flags,
+            action_counter = self.entry.action_counter,
             movement_speed = self.entry.movement_speed,
             default_movement_speed = self.entry.default_movement_speed,
             projectile_type = self.entry.stats and self.entry.stats.projectile_type,
@@ -89,11 +91,23 @@ function NpcActor:tick(player_position, player_hp)
     self.entry.direction = result.direction
     self.entry.y = result.position.y
     self.entry.current_behavior = self.current_action
+    if result.collision_preflight and result.collision_preflight.allowed then
+        self.entry.collision_flags = self.entry.collision_flags - self.entry.collision_flags % 16
+    end
+    if result.restore_collision_flags then
+        self.entry.collision_flags = self.entry.default_collision_flags
+    end
     if result.movement_speed ~= nil then
         self.entry.movement_speed = result.movement_speed
     end
     if result.pending_pose_selector ~= nil then
         self.entry.pending_pose_selector = result.pending_pose_selector
+    end
+    if result.action_counter ~= nil then
+        self.entry.action_counter = result.action_counter
+    end
+    if result.coordinate_toggle_count and result.coordinate_toggle_count % 2 == 1 then
+        self.coordinate_high_bits_toggled = not self.coordinate_high_bits_toggled
     end
     if result.complete then
         self.current_action = -1

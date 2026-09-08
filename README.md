@@ -47,9 +47,10 @@ repo-local drop-in supplies the validated base ROM, its normal player pose is re
 ROM/slot flow from the Godot reference is not yet part of this target. The authored NPC placements
 also render their source-selected poses; attack-record collision, physical damage/recovery, the
 direct NPC behavior/action family, and the bounded source `$02` enemy projectile families are
-wired; authored voxel props now block player/NPC/projectile steps and the source `$c4-$df`
-alternate NPC action family is dispatched through its collision preflight, while object-jump,
-cadenced/melee actor actions, object-to-object/source-tile collision, and other weapon execution remain open.
+wired; authored voxel props now block player/NPC/projectile steps and the source `$20-$7f`,
+`$90-$9f`, `$b0-$bf`, and `$c4-$df` NPC action families are dispatched through their source
+profiles/preflight, while organic high-action presentation/timing, object-to-object/source-tile
+collision, and other weapon execution remain open.
 
 Developer-only interactive probing uses the maintained LÖVE fork's optional Lucent-backed module:
 `./run.sh -- --probe --probe-port 32123`, `POST /command` with form fields such as

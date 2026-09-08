@@ -717,6 +717,11 @@ selftest proves both real prop blockers and open floor beside them. The actor em
 measured nearest-tile, direction, collision-field, mode, and authored-floor preflight, followed by
 the matching one-step displacement and terminal phase; its selftest covers allowed, playfield,
 and authored-obstruction outcomes through the actor runtime.
+The source `$20-$3f`/`$44-$5f` object-jump profiles and `$64-$7f` handler profiles are synchronized
+from the Godot reference by `tools/generate_love_npc_profiles.py`; `$90-$9f` cadenced and `$b0-$bf`
+melee actions reuse that profile owner with their source delay/pose schedules. LÖVE selftests cover
+representative object-jump, handler, cadenced, melee, and actor lifecycle transitions; organic
+selection/spawn, applied high-action poses, and whole-session timing remain unverified.
 `love/assets/projectile.lua` decodes all 40 projectile rows and `love/game/npc_projectile.lua`
 executes the source `$60` melee, `$62` cardinal, and `$72` free-direction movement families through
 `love/game/projectile_runtime.lua`'s three slots. `love/game/projectile_damage.lua` applies the
@@ -729,9 +734,9 @@ successfully from `xvfb-run -a env LIBGL_ALWAYS_SOFTWARE=1 SDL_AUDIODRIVER=dummy
 --engine-smoke --ffa-rom third_party/FFA-Disassembly/rom.gb`, proving the application loads and draws
 with the validated ROM and authored data.
 
-Gap: ROM selection/private asset decoding, complete FFA-derived art coverage, opaque actor action
-families (object-jump/cadenced/melee), projectile status/shield effects, object-to-object and
-source-tile collision, non-sword execution, audio, saves, full UI, and true 3D presentation have not been ported. The optional
+Gap: ROM selection/private asset decoding, complete FFA-derived art coverage, organic high-action
+actor pose/timing, projectile status/shield effects, object-to-object and source-tile collision,
+non-sword execution, audio, saves, full UI, and true 3D presentation have not been ported. The optional
 interactive probe still requires a built `LOVE_PROBE=ON` forked engine; the installed stock binary
 cannot expose that control channel. The 2.5D renderer is an explicit migration adapter, not proof
 of the final three-dimensional presentation.

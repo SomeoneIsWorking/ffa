@@ -1,5 +1,9 @@
 local NpcMotion = require("love.game.npc_motion")
 local NpcCollisionAdapter = require("love.game.npc_collision_adapter")
+local NpcObjectJump = require("love.game.npc_object_jump")
+local NpcObjectJumpHandler = require("love.game.npc_object_jump_handler")
+local NpcCadencedMotion = require("love.game.npc_cadenced_motion")
+local NpcMeleeMotion = require("love.game.npc_melee_motion")
 
 local NpcAction = {}
 
@@ -99,6 +103,21 @@ function NpcAction.dispatch(action, direction, phase, position, floor_query, con
         return failure("NPC action requires a byte action, direction, phase, position and floor query")
     end
     if is_noop(action) then return complete(direction, position) end
+    if NpcObjectJump.is_action(action) then
+        return NpcObjectJump.dispatch(action, phase, direction, position, floor_query)
+    end
+    if NpcObjectJumpHandler.is_action(action) then
+        return NpcObjectJumpHandler.dispatch(action, phase, direction, position, floor_query)
+    end
+    if NpcCadencedMotion.is_action(action) then
+        return NpcCadencedMotion.dispatch(action, phase, context.action_counter,
+            context.movement_speed, context.collision_flags, direction, position,
+            context.actor_source, floor_query)
+    end
+    if NpcMeleeMotion.is_action(action) then
+        return NpcMeleeMotion.dispatch(action, phase, context.collision_flags, direction,
+            position, context.actor_source, floor_query)
+    end
     if NpcCollisionAdapter.is_action(action) then
         return NpcCollisionAdapter.dispatch(action, phase, context.collision_flags,
             context.actor_source, position, direction, floor_query)

@@ -30,6 +30,11 @@ LUA_FILES = (
     "love/game/npc_actor.lua",
     "love/game/npc_action.lua",
     "love/game/npc_collision_adapter.lua",
+    "love/game/npc_object_jump_profiles.lua",
+    "love/game/npc_object_jump.lua",
+    "love/game/npc_object_jump_handler.lua",
+    "love/game/npc_cadenced_motion.lua",
+    "love/game/npc_melee_motion.lua",
     "love/game/npc_behavior.lua",
     "love/game/npc_projectile.lua",
     "love/game/player_hit_damage.lua",
@@ -71,6 +76,14 @@ def main() -> int:
         print("LÖVE project structure check failed:", file=sys.stderr)
         print("\n".join(oversized), file=sys.stderr)
         return 1
+    profile_check = subprocess.run(
+        [sys.executable, str(ROOT / "tools/generate_love_npc_profiles.py"), "--check"],
+        cwd=ROOT,
+        check=False,
+        text=True,
+    )
+    if profile_check.returncode != 0:
+        return profile_check.returncode
     lua = shutil.which("luajit") or shutil.which("lua")
     if lua is None:
         print("LÖVE project check blocked: luajit or lua is required for the migration selftest", file=sys.stderr)

@@ -331,6 +331,35 @@ local alternate_obstruction = NpcCollisionAdapter.dispatch(0xC4, 0, 0x91,
 assert(alternate_obstruction.ok and alternate_obstruction.complete
     and alternate_obstruction.movement == "preflight_blocked"
     and alternate_obstruction.collision_preflight.reason == "authored_floor_occupancy")
+local object_jump = NpcAction.dispatch(0x20, 1, 0, { x = 1, y = 0, z = 1 },
+    function() return 0 end, {})
+assert(object_jump.ok and object_jump.movement == "object_jump"
+    and object_jump.position.x == 1 + 2 / 16 and object_jump.position.z == 1)
+local object_jump_complete = NpcAction.dispatch(0x20, 1, 14, object_jump.position,
+    function() return 0 end, {})
+assert(object_jump_complete.ok and object_jump_complete.complete
+    and object_jump_complete.restore_collision_flags)
+local object_jump_handler = NpcAction.dispatch(0x6C, 1, 0, { x = 1, y = 0, z = 1 },
+    function() return 0 end, {})
+assert(object_jump_handler.ok and object_jump_handler.movement == "object_jump_handler"
+    and object_jump_handler.position.x == 1 + 1 / 16
+    and object_jump_handler.position.z == 1 - 4 / 16)
+local cadenced_action = NpcAction.dispatch(0x90, 1, 0, { x = 1, y = 0, z = 1 },
+    function() return 0 end, {
+        actor_source = { x = 16, y = 16 }, collision_flags = 0x91,
+        action_counter = 0, movement_speed = 2,
+    })
+assert(cadenced_action.ok and cadenced_action.movement == "cadenced_gridless"
+    and cadenced_action.position.x == 1 + 2 / 16 and cadenced_action.action_result == 1
+    and cadenced_action.behavior_delay == 4 and cadenced_action.action_counter == 0
+    and cadenced_action.coordinate_toggle_count == 2)
+local melee_action = NpcAction.dispatch(0xB0, 1, 0, { x = 1, y = 0, z = 1 },
+    function() return 0 end, {
+        actor_source = { x = 16, y = 16 }, collision_flags = 0x91,
+    })
+assert(melee_action.ok and melee_action.movement == "melee_gridless"
+    and melee_action.position.x == 1 + 2 / 16 and melee_action.action_result == 1
+    and melee_action.pending_pose_selector == 0)
 local player_hit = PlayerHitDamage.resolve(10, 3, 0)
 assert(player_hit.ok and player_hit.base_damage == 8 and player_hit.damage == 8)
 local projectile_damage = ProjectileDamage.resolve(10, 1, 0, 3, 1, 0)

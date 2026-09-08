@@ -67,8 +67,8 @@ local function metatile_positions(probe)
 end
 
 local function validate(action, collision_flags, source, position, direction, floor_query)
-    if not NpcCollisionAdapter.is_action(action) then
-        return "NPC collision preflight requires an action in $c4-$df"
+    if not NpcCollisionAdapter.uses_preflight(action) then
+        return "NPC collision preflight requires an action in $90-$9f, $b0-$bf, or $c4-$df"
     end
     if not is_byte(collision_flags) then
         return "NPC collision flags must be an unsigned byte"
@@ -92,6 +92,12 @@ end
 function NpcCollisionAdapter.is_action(action)
     return is_byte(action) and action >= NpcCollisionAdapter.ALTERNATE_ACTION_FIRST
         and action <= NpcCollisionAdapter.ALTERNATE_ACTION_LAST
+end
+
+function NpcCollisionAdapter.uses_preflight(action)
+    return NpcCollisionAdapter.is_action(action)
+        or (is_byte(action) and action >= 0x90 and action <= 0x9F)
+        or (is_byte(action) and action >= 0xB0 and action <= 0xBF)
 end
 
 function NpcCollisionAdapter.preflight(action, collision_flags, source, position, direction, floor_query)
