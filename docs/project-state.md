@@ -691,10 +691,12 @@ indexes their solid feet footprints for the shared player, NPC, and projectile s
 `love/render/diorama.lua` projects their authored palette colours into the current adapter. `bootstrap.py` validates the exact
 user-supplied base ROM before passing it to LÖVE; `love/assets/player.lua` decodes all 16 normal and
 Moogle poses, and `love/render/player.lua` selects the normal pose from semantic simulation state.
-`love/assets/npc.lua` also decodes the real Rabite definition, stat row, 30 behavior rows, and one
-bounded metasprite pose. `love/world/actors.lua` parses the six authored placements and
-`love/assets/npc_roster.lua` binds them to decoded idle poses; the shared tile billboard renders
-those poses with the source horizontal flip bit.
+`love/assets/npc.lua` also decodes the real Rabite definition, stat row, 30 behavior rows, and its
+bounded metasprite pose table. `love/world/actors.lua` parses the six authored placements and
+`love/assets/npc_roster.lua` binds them to decoded idle poses; `love/game/npc_actor.lua` consumes
+the source six-byte pending-pose selector on ready ticks and refreshes the decoded row when an
+action changes facing. The shared tile billboard renders those poses with the source horizontal
+flip bit.
 `love/app/probe.lua` maps bounded commands from the optional forked engine probe module through the
 normal input owner and publishes a bounded simulation snapshot; its Lua selftest covers both an
 accepted input command and a rejected non-command request.
@@ -720,8 +722,8 @@ and authored-obstruction outcomes through the actor runtime.
 The source `$20-$3f`/`$44-$5f` object-jump profiles and `$64-$7f` handler profiles are synchronized
 from the Godot reference by `tools/generate_love_npc_profiles.py`; `$90-$9f` cadenced and `$b0-$bf`
 melee actions reuse that profile owner with their source delay/pose schedules. LÖVE selftests cover
-representative object-jump, handler, cadenced, melee, and actor lifecycle transitions; organic
-selection/spawn, applied high-action poses, and whole-session timing remain unverified.
+representative object-jump, handler, cadenced, melee, actor lifecycle, selector-to-pose, and
+direction-to-pose transitions; organic selection/spawn and whole-session timing remain unverified.
 `love/assets/projectile.lua` decodes all 40 projectile rows and `love/game/npc_projectile.lua`
 executes the source `$60` melee, `$62` cardinal, and `$72` free-direction movement families through
 `love/game/projectile_runtime.lua`'s three slots. `love/game/projectile_damage.lua` applies the
@@ -735,7 +737,7 @@ successfully from `xvfb-run -a env LIBGL_ALWAYS_SOFTWARE=1 SDL_AUDIODRIVER=dummy
 with the validated ROM and authored data.
 
 Gap: ROM selection/private asset decoding, complete FFA-derived art coverage, organic high-action
-actor pose/timing, projectile status/shield effects, object-to-object and source-tile collision,
+actor timing, projectile status/shield effects, object-to-object and source-tile collision,
 non-sword execution, audio, saves, full UI, and true 3D presentation have not been ported. The optional
 interactive probe still requires a built `LOVE_PROBE=ON` forked engine; the installed stock binary
 cannot expose that control channel. The 2.5D renderer is an explicit migration adapter, not proof

@@ -19,6 +19,7 @@ local AttackAssets = require("love.assets.attack")
 local ActiveAttack = require("love.game.active_attack")
 local AttackRuntime = require("love.game.attack_runtime")
 local NpcRuntime = require("love.game.npc_runtime")
+local NpcActor = require("love.game.npc_actor")
 local NpcBehavior = require("love.game.npc_behavior")
 local NpcAction = require("love.game.npc_action")
 local NpcCollisionAdapter = require("love.game.npc_collision_adapter")
@@ -547,6 +548,21 @@ local real_roster, roster_error = NpcRoster.from_filesystem(real_fs,
 assert(real_roster and not roster_error and #real_roster.entries == 6
     and real_roster.entries[1].pose and #real_roster.entries[1].pose.tiles == 2
     and real_roster.entries[1].stats and real_roster.entries[1].pending_damage == 0)
+local presentation_entry = real_roster.entries[1]
+local presentation_actor = NpcActor.new(presentation_entry, world,
+    { next_byte = function() return 0 end }, behavior_table)
+presentation_entry.pending_pose_selector = 1
+local pose_override = presentation_actor:consume_pose_override()
+assert(pose_override.ok and pose_override.consumed and pose_override.selector == 1
+    and pose_override.pose_animation == presentation_entry.definition.unknown_bytes:byte(2)
+    and presentation_entry.pending_pose_selector == 0xFF)
+local turned_pose = presentation_actor:refresh_pose(1)
+assert(turned_pose.ok and turned_pose.pose_direction == 0
+    and presentation_entry.pose.direction == 0
+    and presentation_entry.pose.animation == presentation_entry.pose_animation)
+presentation_entry.pending_pose_selector = 6
+local invalid_pose_override = presentation_actor:consume_pose_override()
+assert(not invalid_pose_override.ok and invalid_pose_override.error:find("outside NPC_DATA", 1, true))
 local player_combat, player_combat_error = PlayerCombat.from_rom(real_rom)
 assert(player_combat and not player_combat_error and player_combat.attack_power == 6
     and player_combat.total_dp == 6 and player_combat.weapon_id == 1)

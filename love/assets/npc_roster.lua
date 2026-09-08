@@ -55,6 +55,8 @@ function NpcRoster.from_filesystem(fs, path, rom)
         entry.damage_timer = 0
         entry.saved_speed = 0
         entry.pending_pose_selector = 0xFF
+        entry.pose_animation = 0
+        entry.pose_direction = source_entry.direction_index
         entry.action_counter = 0
         entry.status_flags = 0
         entry.current_behavior = 0

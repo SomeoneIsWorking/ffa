@@ -1,5 +1,6 @@
 local NpcAction = require("love.game.npc_action")
 local NpcBehavior = require("love.game.npc_behavior")
+local Npc = require("love.assets.npc")
 local Target = require("love.game.target")
 
 local NpcActor = {}
@@ -14,11 +15,68 @@ local function source_pixels(position)
     }
 end
 
+local POSE_DIRECTION = { [1] = 0, [2] = 1, [4] = 2, [8] = 3 }
+
+local function failure(message)
+    return { ok = false, error = message }
+end
+
 function NpcActor.new(entry, world, random_state, behavior_table, obstruction)
     return setmetatable({ entry = entry, world = world, random_state = random_state,
         behavior_table = behavior_table, current_action = -1, action_phase = 0,
         obstruction = obstruction, coordinate_high_bits_toggled = false,
         blocked_on_opaque_action = false, last_result = {} }, NpcActor)
+end
+
+function NpcActor:refresh_pose(direction)
+    if not self.entry.definition or not self.entry.definition.metasprites then
+        return { ok = true }
+    end
+    local pose_direction = POSE_DIRECTION[direction or self.entry.direction]
+    if pose_direction == nil then
+        return failure("NPC presentation direction is not an FFA cardinal mask")
+    end
+    local animation = self.entry.pose_animation or 0
+    if self.entry.pose and self.entry.pose_direction == pose_direction
+        and self.entry.pose_animation == animation then
+        return { ok = true, pose_direction = pose_direction, pose_animation = animation }
+    end
+    local pose, pose_error = Npc.decode_pose(self.entry.definition, pose_direction, animation)
+    if not pose then
+        return failure("NPC presentation pose decode failed: " .. pose_error)
+    end
+    self.entry.pose = pose
+    self.entry.pose_direction = pose_direction
+    self.entry.pose_animation = animation
+    return { ok = true, pose_direction = pose_direction, pose_animation = animation }
+end
+
+function NpcActor:consume_pose_override()
+    local selector = self.entry.pending_pose_selector
+    if selector == 0xFF then
+        return { ok = true, consumed = false }
+    end
+    local selector_bytes = self.entry.definition and self.entry.definition.unknown_bytes
+    if type(selector_bytes) ~= "string" or #selector_bytes ~= 6 then
+        return failure("NPC presentation pose selector table must contain six NPC_DATA bytes")
+    end
+    if type(selector) ~= "number" or selector ~= math.floor(selector) or selector < 0 or selector >= 6 then
+        return failure(string.format("NPC presentation pose selector %s is outside NPC_DATA", tostring(selector)))
+    end
+    local animation = selector_bytes:byte(selector + 1)
+    if animation >= 3 then
+        return failure(string.format("NPC_DATA presentation pose row %d is outside the decoded metasprite table",
+            animation))
+    end
+    self.entry.pending_pose_selector = 0xFF
+    self.entry.pose_animation = animation
+    local refreshed = self:refresh_pose()
+    if not refreshed.ok then
+        return refreshed
+    end
+    refreshed.consumed = true
+    refreshed.selector = selector
+    return refreshed
 end
 
 function NpcActor:tick(player_position, player_hp)
@@ -37,6 +95,14 @@ function NpcActor:tick(player_position, player_hp)
             Target.tick_behavior_timer(self.entry)
             return { ok = true, phase = "waiting", behavior_delay = self.entry.behavior_delay }
         end
+    end
+    local pose_result = self:consume_pose_override()
+    if not pose_result.ok then
+        self.blocked_on_opaque_action = true
+        self.last_result = { ok = false, phase = "presentation_boundary", error = pose_result.error }
+        return self.last_result
+    end
+    if self.current_action < 0 then
         local behavior_bytes = self.entry.definition.behavior_bytes
         local behavior = NpcBehavior.tick({
             delay_ticks = self.entry.behavior_delay,
@@ -85,6 +151,12 @@ function NpcActor:tick(player_position, player_hp)
     if not result.ok then
         self.blocked_on_opaque_action = true
         self.last_result.phase = "opaque_action_boundary"
+        return self.last_result
+    end
+    local refreshed = self:refresh_pose(result.direction)
+    if not refreshed.ok then
+        self.blocked_on_opaque_action = true
+        self.last_result = { ok = false, phase = "presentation_boundary", error = refreshed.error }
         return self.last_result
     end
     self.entry.position = result.position
