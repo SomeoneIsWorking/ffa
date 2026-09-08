@@ -1,0 +1,74 @@
+local ProbeController = {}
+ProbeController.__index = ProbeController
+
+local ACTION_KEYS = {
+    right = "right",
+    left = "left",
+    up = "up",
+    down = "down",
+    a = "z",
+    b = "x",
+    item = "c",
+    menu = "m",
+    spell = "v",
+}
+
+local function decode_form_value(value)
+    return (value:gsub("+", " "):gsub("%%(%x%x)", function(hex)
+        return string.char(tonumber(hex, 16))
+    end))
+end
+
+local function form_fields(body)
+    local fields = {}
+    for pair in body:gmatch("[^&]+") do
+        local key, value = pair:match("^([^=]+)=?(.*)$")
+        if not key then
+            return nil
+        end
+        fields[decode_form_value(key)] = decode_form_value(value)
+    end
+    return fields
+end
+
+local function json_number(value)
+    return string.format("%.6f", value)
+end
+
+function ProbeController.new(engine_probe)
+    assert(engine_probe and engine_probe.poll and engine_probe.setState,
+        "probe controller requires the engine probe module")
+    return setmetatable({ engine_probe = engine_probe, rejected_commands = 0 }, ProbeController)
+end
+
+function ProbeController:poll_input(input)
+    for _, command in ipairs(self.engine_probe.poll()) do
+        local fields = command.target == "/command" and form_fields(command.body) or nil
+        local key = fields and ACTION_KEYS[fields.action]
+        local state = fields and fields.state or "pressed"
+        if command.method ~= "POST" or not key or (state ~= "pressed" and state ~= "released") then
+            self.rejected_commands = self.rejected_commands + 1
+        elseif state == "pressed" then
+            input:keypressed(key)
+        else
+            input:keyreleased(key)
+        end
+    end
+end
+
+function ProbeController:publish(app)
+    local simulation = app.simulation
+    local state
+    if not simulation then
+        state = string.format('{"ready":false,"error":%q}', tostring(app.error_message))
+    else
+        state = string.format(
+            '{"ready":true,"tick":%d,"x":%s,"y":%s,"z":%s,"facing":%q,"walking":%s,"rejected_commands":%d}',
+            simulation.tick_count, json_number(simulation.position.x), json_number(simulation.position.y),
+            json_number(simulation.position.z), simulation.facing, tostring(simulation.walking),
+            self.rejected_commands)
+    end
+    assert(self.engine_probe.setState(state), "engine probe rejected the state snapshot")
+end
+
+return ProbeController

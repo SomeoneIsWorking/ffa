@@ -59,6 +59,7 @@ function App.new(filesystem, arguments)
         props = {},
         actors = {},
         simulation = nil,
+        control = nil,
         error_message = nil,
     }, App)
 end
@@ -100,7 +101,14 @@ function App:load()
     self.simulation.poses = self.player_poses
 end
 
+function App:attach_control(control)
+    self.control = control
+end
+
 function App:update(delta_seconds)
+    if self.control then
+        self.control:poll_input(self.input)
+    end
     if not self.simulation then
         return
     end
@@ -116,6 +124,9 @@ function App:update(delta_seconds)
     end
     if ticks == tick_limit then
         self.accumulator = 0
+    end
+    if self.control then
+        self.control:publish(self)
     end
 end
 

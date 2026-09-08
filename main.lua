@@ -15,10 +15,33 @@ local function has_argument(arguments, wanted)
     return false
 end
 
+local function argument_value(arguments, wanted)
+    if type(arguments) ~= "table" then
+        return nil
+    end
+    for index = 1, #arguments - 1 do
+        if arguments[index] == wanted then
+            return arguments[index + 1]
+        end
+    end
+    return nil
+end
+
 function love.load(arguments)
     engine_smoke = has_argument(arguments, "--engine-smoke")
     app = App.new(nil, arguments)
     app:load()
+    if has_argument(arguments, "--probe") then
+        local engine_probe = require("love.probe")
+        local requested_port = tonumber(argument_value(arguments, "--probe-port")) or 0
+        assert(requested_port >= 0 and requested_port <= 65535,
+            "probe port must be between 0 and 65535")
+        assert(engine_probe.start(requested_port), "could not start the LÖVE probe server")
+        local ProbeController = require("love.app.probe")
+        local probe_controller = ProbeController.new(engine_probe)
+        app:attach_control(probe_controller)
+        probe_controller:publish(app)
+    end
 end
 
 function love.update(delta_seconds)

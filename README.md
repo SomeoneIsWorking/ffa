@@ -47,6 +47,11 @@ repo-local drop-in supplies the validated base ROM, its normal player pose is re
 ROM/slot flow from the Godot reference is not yet part of this target. The authored NPC placements
 also render their source-selected idle poses; their behavior and collision runtime is not yet wired.
 
+Developer-only interactive probing uses the maintained LÖVE fork's optional Lucent-backed module:
+`./run.sh -- --probe --probe-port 32123`, `POST /command` with form fields such as
+`action=right&state=pressed`, and `GET /state`. The normal installed LÖVE binary does not expose
+this module and remains the default launcher target.
+
 The legacy C++/SameBoy executable remains a development oracle, but is not the native product:
 
 ```sh

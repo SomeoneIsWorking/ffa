@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check the engine-independent LÖVE2D migration seam and run its Lua selftest."""
+"""Check the LÖVE2D migration seam and run its Lua selftest."""
 
 from __future__ import annotations
 
@@ -14,6 +14,7 @@ LUA_FILES = (
     "main.lua",
     "conf.lua",
     "love/app.lua",
+    "love/app/probe.lua",
     "love/assets/player.lua",
     "love/assets/npc.lua",
     "love/assets/npc_roster.lua",
