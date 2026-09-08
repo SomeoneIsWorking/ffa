@@ -24,13 +24,14 @@ local KEY_BITS = {
 }
 
 function Input.new()
-    return setmetatable({ held_buttons = 0 }, Input)
+    return setmetatable({ held_buttons = 0, newly_pressed_buttons = 0 }, Input)
 end
 
 function Input:keypressed(key)
     local bit = KEY_BITS[key]
-    if bit then
+    if bit and not self:is_held(bit) then
         self.held_buttons = self.held_buttons + bit
+        self.newly_pressed_buttons = self.newly_pressed_buttons + bit
     end
 end
 
@@ -52,6 +53,15 @@ function Input:actions()
         up = self:is_held(Input.UP),
         down = self:is_held(Input.DOWN),
     }
+end
+
+function Input:consume_frame()
+    local frame = {
+        actions = self:actions(),
+        newly_pressed_buttons = self.newly_pressed_buttons,
+    }
+    self.newly_pressed_buttons = 0
+    return frame
 end
 
 return Input

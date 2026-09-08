@@ -1,5 +1,6 @@
 local Input = require("love.input")
 local Simulation = require("love.game.simulation")
+local Attack = require("love.game.attack")
 local Terrain = require("love.world.terrain")
 local Diorama = require("love.render.diorama")
 
@@ -27,6 +28,7 @@ function App.new(filesystem)
     return setmetatable({
         filesystem = filesystem or default_filesystem(),
         input = Input.new(),
+        attack = Attack.new(),
         accumulator = 0,
         world = nil,
         simulation = nil,
@@ -52,7 +54,9 @@ function App:update(delta_seconds)
     local tick_limit = 8
     local ticks = 0
     while self.accumulator >= App.FIXED_STEP_SECONDS and ticks < tick_limit do
-        self.simulation:tick(self.input:actions())
+        local frame = self.input:consume_frame()
+        self.attack:route_input(frame.newly_pressed_buttons, false, 0)
+        self.simulation:tick(frame.actions)
         self.accumulator = self.accumulator - App.FIXED_STEP_SECONDS
         ticks = ticks + 1
     end
@@ -78,6 +82,7 @@ function App:draw()
     love.graphics.print(string.format("position %.3f, %.3f, %.3f  facing %s",
         self.simulation.position.x, self.simulation.position.y, self.simulation.position.z,
         self.simulation.facing), 24, height - 26)
+    love.graphics.print("attack state " .. self.attack.state, width - 150, height - 26)
 end
 
 return App

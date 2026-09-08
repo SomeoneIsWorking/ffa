@@ -16,6 +16,7 @@ LUA_FILES = (
     "love/app.lua",
     "love/input.lua",
     "love/game/simulation.lua",
+    "love/game/attack.lua",
     "love/world/terrain.lua",
     "love/render/diorama.lua",
     "love/selftest.lua",
