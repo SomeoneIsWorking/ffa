@@ -19,7 +19,13 @@ local ActiveAttack = require("love.game.active_attack")
 local AttackRuntime = require("love.game.attack_runtime")
 local NpcRuntime = require("love.game.npc_runtime")
 local NpcBehavior = require("love.game.npc_behavior")
+local NpcAction = require("love.game.npc_action")
+local NpcProjectile = require("love.game.npc_projectile")
 local PlayerCombat = require("love.game.player_combat")
+local PlayerHitDamage = require("love.game.player_hit_damage")
+local ProjectileAssets = require("love.assets.projectile")
+local ProjectileDamage = require("love.game.projectile_damage")
+local ProjectileRuntime = require("love.game.projectile_runtime")
 local Random = require("love.game.random")
 local Npc = require("love.assets.npc")
 local NpcRoster = require("love.assets.npc_roster")
@@ -281,19 +287,38 @@ local behavior = NpcBehavior.tick({
     npc_x = 16, npc_z = 16, player_x = 16, player_z = 16, player_hp = 19, npc_hp = 10,
 }, string.char(0, 0, 0, 0), behavior_table)
 assert(behavior.ok and behavior.phase == "behavior_candidate" and behavior.candidate_action == 4)
+local projectile_request = NpcAction.dispatch(NpcAction.SPAWN_PROJECTILE, 8, 0,
+    { x = 1, y = 0, z = 1 }, function() return 0 end,
+    { projectile_type = 0, owner_object_id = 7 })
+assert(projectile_request.ok and projectile_request.projectile_spawn_request
+    and projectile_request.projectile_type == 0 and projectile_request.owner_object_id == 7)
+local player_hit = PlayerHitDamage.resolve(10, 3, 0)
+assert(player_hit.ok and player_hit.base_damage == 8 and player_hit.damage == 8)
+local projectile_damage = ProjectileDamage.resolve(10, 1, 0, 3, 1, 0)
+assert(projectile_damage.ok and projectile_damage.element_resisted and projectile_damage.damage == 6)
 local behavior_target = {
     object_id = 7, active = true, current_hp = 10, pending_damage = 0,
     collision_flags = 0x90, default_collision_flags = 0x90, behavior_delay = 1,
     movement_speed = 2, default_movement_speed = 2, damage_timer = 0, saved_speed = 0,
     pending_pose_selector = 0xFF, action_counter = 0, status_flags = 0,
     current_behavior = 0, action_phase = 0, direction = 0x08, object_speed = 2,
-    definition = { behavior_bytes = string.char(0, 0, 0, 0) },
+    definition = { behavior_bytes = string.char(0, 0, 0, 0) }, stats = { projectile_type = 0 },
     position = { x = 1, y = 0, z = 1 },
 }
 local moving_npcs = NpcRuntime.new({ behavior_target }, world,
     { next_byte = function() return 0 end }, behavior_table)
 moving_npcs:tick({ x = 1, y = 0, z = 1 }, 19)
 assert(behavior_target.position.z == 1 + 2 / 16 and behavior_target.current_behavior == 4)
+local projectile_behavior_table = { [0] = string.rep(string.char(0), 16) .. string.char(2)
+    .. string.rep(string.char(0), 15) }
+behavior_target.position = { x = 1, y = 0, z = 1 }
+behavior_target.behavior_delay = 1
+behavior_target.current_behavior = 0
+local projectile_npcs = NpcRuntime.new({ behavior_target }, world,
+    { next_byte = function() return 0 end }, projectile_behavior_table)
+local npc_update = projectile_npcs:tick({ x = 1, y = 0, z = 1 }, 19)
+assert(npc_update.ok and #npc_update.spawn_requests == 1
+    and npc_update.spawn_requests[1].projectile_type == 0)
 local function u32(value)
     return string.char(value % 256, math.floor(value / 256) % 256,
         math.floor(value / 65536) % 256, math.floor(value / 16777216) % 256)
@@ -392,6 +417,28 @@ local rabite_pose = Npc.decode_pose(rabite, 0, 0)
 assert(rabite_pose and #rabite_pose.tiles == 2 and rabite_pose.source_tiles[1] == 1)
 local rabite_stats = Npc.decode_stats(real_rom, rabite.stat_table_index)
 assert(rabite_stats and rabite_stats.speed == 6 and rabite_stats.physical_defense == 1)
+local projectile_tables, projectile_table_error = ProjectileAssets.decode_definitions(real_rom)
+assert(projectile_tables and not projectile_table_error)
+local projectile_definition_count = 0
+for _ in pairs(projectile_tables.definitions) do
+    projectile_definition_count = projectile_definition_count + 1
+end
+assert(projectile_definition_count == ProjectileAssets.RECORD_COUNT)
+local cardinal_projectile = projectile_tables.definitions[0]
+assert(cardinal_projectile.collision_flags == NpcProjectile.CARDINAL
+    and cardinal_projectile.speed == 8 and cardinal_projectile.size_pixels == 8
+    and cardinal_projectile.element == 1 and cardinal_projectile.power == 10
+    and #cardinal_projectile.pattern.records == 1
+    and cardinal_projectile.pattern.bytes == string.char(0x11, 0x08, 0x00, 0x00))
+local projectile_tile = ProjectileAssets.decode_tile(cardinal_projectile,
+    cardinal_projectile.tile_order.entries:byte(1))
+assert(projectile_tile and #projectile_tile.pixels == 64)
+local found_projectile_families = {}
+for projectile_type, definition in pairs(projectile_tables.definitions) do
+    found_projectile_families[definition.collision_flags] = projectile_type
+end
+assert(found_projectile_families[NpcProjectile.MELEE]
+    and found_projectile_families[NpcProjectile.FREE_DIRECTION])
 local behavior_table = Npc.decode_behavior_table(real_rom)
 assert(behavior_table and #behavior_table.rows[0] == 32 and #behavior_table.rows[29] == 32)
 assert(not Npc.decode_actor_definition("", Npc.TARGET_ACTOR_ID))
@@ -408,6 +455,29 @@ assert(random_state and not random_error)
 local expected_random = (real_rom:byte(Random.TABLE_OFFSET + 2)
     + real_rom:byte(Random.TABLE_OFFSET + 1)) % 256
 assert(random_state:next_byte() == expected_random and random_state.state0 == 1)
+local projectile_runtime = ProjectileRuntime.new()
+projectile_runtime:configure(projectile_tables.definitions, world,
+    { next_byte = function() return 0 end }, { total_dp = 0, elemental_resistances = 0 })
+local projectile_spawn = projectile_runtime:spawn({ position = { x = 1, y = 0, z = 1 },
+    direction = 1, owner_object_id = 7, projectile_type = 0 }, { x = 1.5, y = 0, z = 1 })
+assert(projectile_spawn.ok and projectile_spawn.spawned and #projectile_spawn.projectile.pose.tiles == 8)
+local projectile_tick = projectile_runtime:tick({ x = 1.5, y = 0, z = 1 }, {})
+assert(projectile_tick.ok and #projectile_tick.hits == 1 and projectile_tick.hits[1].damage == 11
+    and #projectile_runtime.projectiles == 0)
+local free_projectile = NpcProjectile.create(projectile_tables.definitions[1],
+    { x = 1, y = 0, z = 1 }, 1, 7, { x = 1.5, y = 0, z = 1 })
+assert(free_projectile and free_projectile.movement_speed >= 4
+    and free_projectile.movement_speed <= 8)
+local free_tick = free_projectile:tick(function() return 0 end,
+    { x = 99, y = 0, z = 99 })
+assert(free_tick.ok and free_tick.phase == "moved")
+local melee_projectile = NpcProjectile.create(projectile_tables.definitions[0x10],
+    { x = 1, y = 0, z = 1 }, 1, 7)
+assert(melee_projectile)
+local melee_tick = melee_projectile:tick(function() return 0 end,
+    { x = 99, y = 0, z = 99 }, { ok = true, active = true,
+        position = { x = 1, y = 0, z = 1 }, direction = 1 })
+assert(melee_tick.ok and melee_tick.phase == "melee_moved")
 local function put_bytes(data, offset, bytes)
     return data:sub(1, offset) .. bytes .. data:sub(offset + #bytes + 1)
 end
@@ -444,4 +514,4 @@ app.input:keypressed("z")
 app:update(1 / 59.727500569606)
 assert(app.simulation.tick_count == 1 and app.attack.state == Attack.ATTACK
     and app.attack_runtime and app.attack_runtime:is_active())
-print("love selftest: terrain, movement, combat, attack runtime, NPC behavior/action, props, ROM decoders passed")
+print("love selftest: terrain, movement, combat, NPC behavior/action/projectiles, props, ROM decoders passed")

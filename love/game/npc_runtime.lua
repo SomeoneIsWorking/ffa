@@ -33,6 +33,7 @@ function NpcRuntime:set_targets(targets, world, random_state, behavior_table)
 end
 
 function NpcRuntime:tick(player_position, player_hp)
+    local spawn_requests = {}
     for index, target in ipairs(self.targets) do
         if target.active ~= false and target.damage_timer > 0 then
             local recovery = DamageReaction.tick(target)
@@ -45,9 +46,18 @@ function NpcRuntime:tick(player_position, player_hp)
         end
         local actor = self.actors[index]
         if actor and target.active ~= false and target.damage_timer == 0 and player_position then
-            actor:tick(player_position, player_hp or 19)
+            local result = actor:tick(player_position, player_hp or 19)
+            if result.projectile_spawn_request then
+                spawn_requests[#spawn_requests + 1] = {
+                    position = target.position,
+                    direction = target.direction,
+                    owner_object_id = target.object_id,
+                    projectile_type = result.projectile_type,
+                }
+            end
         end
     end
+    return { ok = true, spawn_requests = spawn_requests }
 end
 
 return NpcRuntime

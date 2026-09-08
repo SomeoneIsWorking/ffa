@@ -72,6 +72,8 @@ function NpcActor:tick(player_position, player_hp)
             collision_flags = self.entry.collision_flags,
             movement_speed = self.entry.movement_speed,
             default_movement_speed = self.entry.default_movement_speed,
+            projectile_type = self.entry.stats and self.entry.stats.projectile_type,
+            owner_object_id = self.entry.object_id,
         })
     self.last_result = result
     if not result.ok then

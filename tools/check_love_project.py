@@ -19,6 +19,7 @@ LUA_FILES = (
     "love/assets/attack.lua",
     "love/assets/npc.lua",
     "love/assets/npc_roster.lua",
+    "love/assets/projectile.lua",
     "love/assets/equipment.lua",
     "love/input.lua",
     "love/game/simulation.lua",
@@ -29,6 +30,10 @@ LUA_FILES = (
     "love/game/npc_actor.lua",
     "love/game/npc_action.lua",
     "love/game/npc_behavior.lua",
+    "love/game/npc_projectile.lua",
+    "love/game/player_hit_damage.lua",
+    "love/game/projectile_damage.lua",
+    "love/game/projectile_runtime.lua",
     "love/game/player_combat.lua",
     "love/game/random.lua",
     "love/game/collision_direction.lua",
@@ -45,6 +50,7 @@ LUA_FILES = (
     "love/render/palette.lua",
     "love/render/tile_billboard.lua",
     "love/render/npc.lua",
+    "love/render/projectile.lua",
     "love/selftest.lua",
 )
 

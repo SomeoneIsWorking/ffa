@@ -709,8 +709,13 @@ restoration. `love/assets/npc_roster.lua` binds the decoded four-selector behavi
 source action rows to the authored targets. `love/game/npc_behavior.lua` selects the source action
 at the measured delay/proximity/HP cadence, while `love/game/npc_action.lua` and
 `love/game/npc_actor.lua` execute the directly ported turn, face, step, reverse, speed, and
-walk-in-place family through the authored floor owner. `love/app/probe.lua` publishes the active
-step, latest collision result, and damage amount when the optional probe is enabled.
+walk-in-place family through the authored floor owner. The actor emits source `$02` requests;
+`love/assets/projectile.lua` decodes all 40 projectile rows and `love/game/npc_projectile.lua`
+executes the source `$60` melee, `$62` cardinal, and `$72` free-direction movement families through
+`love/game/projectile_runtime.lua`'s three slots. `love/game/projectile_damage.lua` applies the
+source elemental-resistance and `playerHit` scalar, and the app applies the resulting player damage.
+`love/app/probe.lua` publishes the active step, latest collision result, and damage amount when the
+optional probe is enabled.
 The Lua selftest passes against synthetic discriminators, and a real-source parse loads 3,764 authored
 cells, 21 climb records, and spawn `(77, 3, 44.5)`. The actual LÖVE 11.5 engine path also exits
 successfully from `xvfb-run -a env LIBGL_ALWAYS_SOFTWARE=1 SDL_AUDIODRIVER=dummy love .
@@ -718,8 +723,8 @@ successfully from `xvfb-run -a env LIBGL_ALWAYS_SOFTWARE=1 SDL_AUDIODRIVER=dummy
 with the validated ROM and authored data.
 
 Gap: ROM selection/private asset decoding, complete FFA-derived art coverage, opaque actor action
-families (including projectile/object-jump/cadenced/melee paths), object collision, non-sword
-execution, audio, saves, full UI, and true 3D presentation have not been ported. The optional
+families (object-jump/cadenced/melee), projectile status/shield effects, object collision,
+non-sword execution, audio, saves, full UI, and true 3D presentation have not been ported. The optional
 interactive probe still requires a built `LOVE_PROBE=ON` forked engine; the installed stock binary
 cannot expose that control channel. The 2.5D renderer is an explicit migration adapter, not proof
 of the final three-dimensional presentation.

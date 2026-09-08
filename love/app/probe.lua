@@ -80,16 +80,20 @@ function ProbeController:publish(app)
     local last_hit_target = attack_runtime and attack_runtime.last_hit_target or -1
     local last_collision_direction = attack_runtime and attack_runtime.last_collision_direction or 0
     local last_hit_damage = attack_runtime and attack_runtime.last_hit_damage or -1
+    local projectile_runtime = app.projectile_runtime
+    local projectile_count = projectile_runtime and #projectile_runtime.projectiles or 0
+    local last_player_damage = projectile_runtime and projectile_runtime.last_player_damage or -1
     local state
     if not simulation then
         state = string.format('{"ready":false,"error":%s}', json_string(app.error_message or "not ready"))
     else
         state = string.format(
-            '{"ready":true,"tick":%d,"x":%s,"y":%s,"z":%s,"facing":%s,"walking":%s,"attack_active":%s,"attack_step":%d,"last_hit_target":%d,"last_collision_direction":%d,"last_hit_damage":%d,"rejected_commands":%d}',
+            '{"ready":true,"tick":%d,"x":%s,"y":%s,"z":%s,"facing":%s,"walking":%s,"attack_active":%s,"attack_step":%d,"last_hit_target":%d,"last_collision_direction":%d,"last_hit_damage":%d,"player_hp":%d,"projectile_count":%d,"last_player_damage":%d,"rejected_commands":%d}',
             simulation.tick_count, json_number(simulation.position.x), json_number(simulation.position.y),
             json_number(simulation.position.z), json_string(simulation.facing), tostring(simulation.walking),
             tostring(attack_active), attack_step, last_hit_target, last_collision_direction,
-            last_hit_damage, self.rejected_commands)
+            last_hit_damage, app.player_hp or -1, projectile_count, last_player_damage,
+            self.rejected_commands)
     end
     assert(self.engine_probe.setState(state), "engine probe rejected the state snapshot")
 end

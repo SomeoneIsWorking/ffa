@@ -67,6 +67,7 @@ function PlayerCombat.from_rom(rom)
         total_dp = total_dp,
         attack_elements = weapon.element_mask,
         weapon_bonus_elements = weapon.bonus_mask,
+        elemental_resistances = armor.bonus_mask,
         will_charge = 1,
         player_hp = PlayerCombat.STARTING_HP,
     }

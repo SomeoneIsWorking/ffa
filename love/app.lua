@@ -8,6 +8,8 @@ local AttackAssets = require("love.assets.attack")
 local ActiveAttack = require("love.game.active_attack")
 local AttackRuntime = require("love.game.attack_runtime")
 local NpcRuntime = require("love.game.npc_runtime")
+local ProjectileAssets = require("love.assets.projectile")
+local ProjectileRuntime = require("love.game.projectile_runtime")
 local PlayerCombat = require("love.game.player_combat")
 local Random = require("love.game.random")
 local NpcRoster = require("love.assets.npc_roster")
@@ -63,9 +65,11 @@ function App.new(filesystem, arguments)
         attack = Attack.new(),
         attack_runtime = AttackRuntime.new(),
         npc_runtime = NpcRuntime.new(),
+        projectile_runtime = ProjectileRuntime.new(),
         player_combat = nil,
         random_state = nil,
         behavior_table = nil,
+        projectile_definitions = nil,
         player_hp = 19,
         attack_frame = nil,
         attack_programs = nil,
@@ -93,6 +97,7 @@ function App:load()
         local player_poses
         local actors = {}
         local behavior_table
+        local projectile_definitions
         if self.rom_path then
             local rom = read_rom(self.rom_path)
             local poses, player_error = Player.decode_pose_set(rom)
@@ -103,6 +108,9 @@ function App:load()
             assert(loaded_actors, actor_error)
             actors = loaded_actors.entries
             behavior_table = loaded_actors.behavior_table
+            local loaded_projectiles, projectile_error = ProjectileAssets.decode_definitions(rom)
+            assert(loaded_projectiles, projectile_error)
+            projectile_definitions = loaded_projectiles.definitions
             local attack_frame, attack_error = AttackAssets.decode_sword_frame(rom)
             assert(attack_frame, attack_error)
             self.attack_frame = attack_frame
@@ -121,6 +129,7 @@ function App:load()
             props = props,
             actors = actors,
             behavior_table = behavior_table,
+            projectile_definitions = projectile_definitions,
             player_poses = player_poses,
         }
     end)
@@ -134,6 +143,11 @@ function App:load()
     self.targets = self.actors
     self.behavior_table = world_or_error.behavior_table
     self.npc_runtime:set_targets(self.targets, self.world, self.random_state, self.behavior_table)
+    self.projectile_definitions = world_or_error.projectile_definitions
+    if self.projectile_definitions then
+        self.projectile_runtime:configure(self.projectile_definitions, self.world,
+            self.random_state, self.player_combat)
+    end
     self.player_poses = world_or_error.player_poses
     self.simulation = Simulation.new(self.world.spawn, self.world)
     self.simulation.poses = self.player_poses
@@ -181,7 +195,17 @@ function App:update(delta_seconds)
             end
         end
         local movement = self.attack_runtime:is_active() and {} or frame.actions
-        self.npc_runtime:tick(self.simulation.position, self.player_hp)
+        local npc_update = self.npc_runtime:tick(self.simulation.position, self.player_hp)
+        assert(npc_update.ok, "NPC runtime failed")
+        for _, request in ipairs(npc_update.spawn_requests) do
+            local spawned = self.projectile_runtime:spawn(request, self.simulation.position)
+            assert(spawned.ok, spawned.error)
+        end
+        local projectile_update = self.projectile_runtime:tick(self.simulation.position, self.targets)
+        assert(projectile_update.ok, projectile_update.error)
+        for _, hit in ipairs(projectile_update.hits) do
+            self.player_hp = math.max(self.player_hp - hit.damage, 0)
+        end
         self.simulation:tick(movement)
         self.accumulator = self.accumulator - App.FIXED_STEP_SECONDS
         ticks = ticks + 1
@@ -203,7 +227,8 @@ function App:draw()
             32, height * 0.4, width - 64, "center")
         return
     end
-    Diorama.draw(self.world, self.simulation, width, height, self.props, self.actors)
+    Diorama.draw(self.world, self.simulation, width, height, self.props, self.actors,
+        self.projectile_runtime.projectiles)
     love.graphics.setColor(0.93, 0.95, 0.90, 1)
     love.graphics.print("FFA — LÖVE2D migration slice", 24, 20)
     love.graphics.print("Arrow keys move  |  authored 1/16 step  |  fixed tick " .. self.simulation.tick_count,
@@ -215,6 +240,8 @@ function App:draw()
     local attack_step = self.attack_runtime.timeline and self.attack_runtime.timeline.current_step or -1
     love.graphics.print("attack step " .. attack_step, width - 150, height - 46)
     love.graphics.print("last hit " .. self.attack_runtime.last_hit_target, width - 150, height - 66)
+    love.graphics.print("player HP " .. self.player_hp .. "  projectiles "
+        .. #self.projectile_runtime.projectiles, width - 190, height - 86)
 end
 
 return App

@@ -3,6 +3,7 @@ local NpcMotion = require("love.game.npc_motion")
 local NpcAction = {}
 
 NpcAction.STEP_FORWARD = 0x04
+NpcAction.SPAWN_PROJECTILE = 0x02
 NpcAction.STEP_BACKWARD = 0x05
 NpcAction.TURN_RIGHT = 0x06
 NpcAction.TURN_LEFT = 0x07
@@ -97,8 +98,15 @@ function NpcAction.dispatch(action, direction, phase, position, floor_query, con
         return failure("NPC action requires a byte action, direction, phase, position and floor query")
     end
     if is_noop(action) then return complete(direction, position) end
-    if action == 2 then
-        return failure("action $02 requires the unported NPC projectile owner")
+    if action == NpcAction.SPAWN_PROJECTILE then
+        if type(context.projectile_type) ~= "number" or context.projectile_type < 0
+            or context.projectile_type ~= math.floor(context.projectile_type)
+            or context.projectile_type > 0xFF then
+            return failure("projectile action requires the decoded NPC projectile type")
+        end
+        return { ok = true, action = action, action_result = 0, complete = true,
+            direction = direction, position = position, projectile_spawn_request = true,
+            projectile_type = context.projectile_type, owner_object_id = context.owner_object_id }
     end
     if action == NpcAction.STEP_FORWARD or action == NpcAction.STEP_BACKWARD then
         return NpcMotion.dispatch({ backward = action == NpcAction.STEP_BACKWARD, direction = direction,

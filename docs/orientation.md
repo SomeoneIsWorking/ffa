@@ -43,7 +43,11 @@ normal/Moogle pose set, and `love/render/player.lua` presents the selected norma
 shares the tile billboard and palette owners with the player. `love/game/npc_behavior.lua` selects
 source actions, `love/game/npc_action.lua` owns the direct turn/face/step/walk family, and
 `love/game/npc_actor.lua` applies those actions to the authored target; `love/game/npc_runtime.lua`
-owns collection/recovery scheduling. Opaque actor actions and object collision remain explicit gaps.
+owns collection/recovery scheduling and emits source `$02` projectile requests. `love/assets/projectile.lua`
+decodes the bounded projectile table, `love/game/npc_projectile.lua` owns the `$60/$62/$72` movement
+families, `love/game/projectile_runtime.lua` owns three runtime slots and player-hit events, and
+`love/render/projectile.lua` presents decoded projectile tiles. Opaque actor actions, projectile
+status/shield effects, and object collision remain explicit gaps.
 An explicit `--probe`
 option can attach `love/app/probe.lua` to the forked
 engine's optional `love.probe` module; the adapter maps bounded form commands to the normal input
