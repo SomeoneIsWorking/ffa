@@ -15,6 +15,7 @@ LUA_FILES = (
     "conf.lua",
     "love/app.lua",
     "love/assets/player.lua",
+    "love/assets/npc.lua",
     "love/input.lua",
     "love/game/simulation.lua",
     "love/game/attack.lua",

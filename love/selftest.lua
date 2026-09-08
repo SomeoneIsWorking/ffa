@@ -13,6 +13,7 @@ local NpcMotion = require("love.game.npc_motion")
 local Props = require("love.world.props")
 local PlayerRender = require("love.render.player")
 local Player = require("love.assets.player")
+local Npc = require("love.assets.npc")
 
 local files = {
     ["data/diorama/terrain/00-00-00.terrain"] = "level-row 0 0 0 0 0 0 0 0 0 0 0\n"
@@ -232,6 +233,18 @@ for _, entry in ipairs(real_props.entries) do
     real_voxel_count = real_voxel_count + #entry.model.voxels
 end
 assert(#real_props.entries == 8 and real_voxel_count == 9934)
+local real_rom = real_fs:read("third_party/FFA-Disassembly/rom.gb")
+local rabite = Npc.decode_actor_definition(real_rom, Npc.TARGET_ACTOR_ID)
+assert(rabite and rabite.actor_name == "NPC_RABBITE" and rabite.stat_table_index == 0x11
+    and rabite.graphics.bank == 0x0A and rabite.graphics.rom_offset == 0x29000
+    and rabite.graphics.tile_count == 12 and #rabite.tile_order.entries == 12)
+local rabite_pose = Npc.decode_pose(rabite, 0, 0)
+assert(rabite_pose and #rabite_pose.tiles == 2 and rabite_pose.source_tiles[1] == 1)
+local rabite_stats = Npc.decode_stats(real_rom, rabite.stat_table_index)
+assert(rabite_stats and rabite_stats.speed == 6 and rabite_stats.physical_defense == 1)
+local behavior_table = Npc.decode_behavior_table(real_rom)
+assert(behavior_table and #behavior_table.rows[0] == 32 and #behavior_table.rows[29] == 32)
+assert(not Npc.decode_actor_definition("", Npc.TARGET_ACTOR_ID))
 local function put_bytes(data, offset, bytes)
     return data:sub(1, offset) .. bytes .. data:sub(offset + #bytes + 1)
 end
@@ -260,4 +273,4 @@ assert(app.simulation ~= nil and app.world ~= nil)
 app.input:keypressed("z")
 app:update(1 / 59.727500569606)
 assert(app.simulation.tick_count == 1 and app.attack.state == Attack.ATTACK)
-print("love selftest: terrain, movement, combat, NPC motion, props, and ROM player decoder passed")
+print("love selftest: terrain, movement, combat, NPC motion, props, ROM player/NPC decoders passed")
