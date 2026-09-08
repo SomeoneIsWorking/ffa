@@ -736,16 +736,21 @@ window, fresh-button dismissal, and deferred application boundary; `love/render/
 the currently visible label and rows without owning that lifecycle. The app now queues a projectile's
 successful status roll and applies it only after the window closes, while periodic status ticks run
 through the same fixed-step session.
-`love/app/probe.lua` publishes the active step, latest collision result, and damage amount when the
-optional probe is enabled.
+`love/assets/rom_source.lua` validates the exact 256 KiB base image by size and SHA-1, while
+`love/assets/rom_store.lua` frames the accepted source path and bytes in a versioned private install
+and replaces it transactionally. `love/app/rom_setup.lua` loads that install on startup, accepts a
+native file-dialog result from the maintained LÖVE fork, and falls back to drag/drop or an in-app
+typed path on stock LÖVE; the setup renderer blocks gameplay until validation and private storage
+complete. `love/app/probe.lua` publishes the active step, latest collision result, and damage amount
+when the optional probe is enabled.
 The Lua selftest passes against synthetic discriminators, and a real-source parse loads 3,764 authored
 cells, 21 climb records, and spawn `(77, 3, 44.5)`. The actual LÖVE 11.5 engine path also exits
 successfully from `xvfb-run -a env LIBGL_ALWAYS_SOFTWARE=1 SDL_AUDIODRIVER=dummy love .
 --engine-smoke --ffa-rom third_party/FFA-Disassembly/rom.gb`, proving the application loads and draws
 with the validated ROM and authored data.
 
-Gap: ROM selection/private asset decoding, complete FFA-derived art coverage, organic high-action
-actor timing, decoded status-window art/audio, non-projectile status sources, object-to-object and source-tile collision,
+Gap: bounded nested-ZIP discovery, complete FFA-derived art coverage, organic high-action actor timing,
+decoded status-window art/audio, non-projectile status sources, object-to-object and source-tile collision,
 non-sword execution, audio, saves, full UI, and true 3D presentation have not been ported. The optional
 interactive probe still requires a built `LOVE_PROBE=ON` forked engine; the installed stock binary
 cannot expose that control channel. The 2.5D renderer is an explicit migration adapter, not proof

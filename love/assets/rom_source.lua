@@ -1,0 +1,80 @@
+local RomSource = {}
+
+RomSource.BASE_ROM_SIZE = 0x40000
+RomSource.BASE_ROM_SHA1 = "8b93c55ee2660c60cf86dd70058f96ace98782c8"
+
+local function failure(message)
+    return { ok = false, error = message }
+end
+
+local function default_hash(bytes)
+    if not love or not love.data or not love.data.hash or not love.data.encode then
+        return nil, "LÖVE data hashing is unavailable"
+    end
+    -- LÖVE 11.5 uses the deprecated two-argument form; the maintained fork keeps it for
+    -- compatibility while exposing the newer container-first form.
+    local digest = love.data.hash("sha1", bytes)
+    return love.data.encode("string", "hex", digest)
+end
+
+function RomSource.validate(bytes, hash_fn)
+    if type(bytes) ~= "string" then
+        return failure("FFA base ROM must be a byte string")
+    end
+    if #bytes ~= RomSource.BASE_ROM_SIZE then
+        return failure(string.format("expected exactly %d bytes, got %d",
+            RomSource.BASE_ROM_SIZE, #bytes))
+    end
+    local digest, hash_error = (hash_fn or default_hash)(bytes)
+    if not digest then
+        return failure(hash_error or "could not calculate the FFA base ROM SHA-1")
+    end
+    if digest ~= RomSource.BASE_ROM_SHA1 then
+        return failure(string.format("expected SHA-1 %s, got %s", RomSource.BASE_ROM_SHA1, digest))
+    end
+    return { ok = true, bytes = bytes, sha1 = digest, size = #bytes }
+end
+
+function RomSource.read_path(path, hash_fn)
+    if type(path) ~= "string" or path == "" then
+        return failure("no FFA ROM path was selected")
+    end
+    local file, open_error = io.open(path, "rb")
+    if not file then
+        return failure(string.format("could not open FFA ROM selected by the user: %s",
+            open_error or path))
+    end
+    local bytes = file:read("*a")
+    file:close()
+    local validation = RomSource.validate(bytes, hash_fn)
+    if not validation.ok then
+        return failure(string.format("FFA ROM at %s is not recognized: %s", path, validation.error))
+    end
+    validation.path = path
+    return validation
+end
+
+function RomSource.read_file(file, hash_fn)
+    if type(file) ~= "userdata" and type(file) ~= "table" then
+        return failure("file-drop callback did not provide a LÖVE file")
+    end
+    local opened_here = file.isOpen and not file:isOpen()
+    if opened_here and not file:open("r") then
+        return failure("could not open the dropped FFA ROM")
+    end
+    local bytes, read_error = file:read()
+    if opened_here then
+        file:close()
+    end
+    if not bytes then
+        return failure("could not read the dropped FFA ROM: " .. tostring(read_error))
+    end
+    local validation = RomSource.validate(bytes, hash_fn)
+    if not validation.ok then
+        return failure("dropped file is not recognized as the FFA base ROM: " .. validation.error)
+    end
+    validation.path = file.getFilename and file:getFilename() or "dropped file"
+    return validation
+end
+
+return RomSource

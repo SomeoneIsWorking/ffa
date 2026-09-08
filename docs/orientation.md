@@ -57,6 +57,11 @@ the bounded persistent status field, second-roll infliction mask, and periodic P
 completion boundary, while `love/render/status.lua` only draws its visible window state. Organic
 high-action presentation/timing, decoded status-window art/audio, non-projectile status sources, and
 object collision remain explicit gaps.
+`love/assets/rom_source.lua` validates the exact base image, and `love/assets/rom_store.lua` owns the
+versioned transactional private install. `love/app/rom_setup.lua` composes missing-ROM state with the
+maintained fork's native `love.window.showFileDialog` when present; stock LÖVE remains usable through
+file drop or an in-app typed path. `love/render/rom_setup.lua` owns setup presentation, and the app
+does not advance gameplay until a validated install has been loaded.
 An explicit `--probe`
 option can attach `love/app/probe.lua` to the forked
 engine's optional `love.probe` module; the adapter maps bounded form commands to the normal input

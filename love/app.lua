@@ -15,8 +15,11 @@ local PlayerCombat = require("love.game.player_combat")
 local Random = require("love.game.random")
 local PlayerStatus = require("love.game.player_status")
 local StatusInfliction = require("love.game.status_infliction")
+local RomStore = require("love.assets.rom_store")
+local RomSetup = require("love.app.rom_setup")
 local NpcRoster = require("love.assets.npc_roster")
 local Diorama = require("love.render.diorama")
+local RomSetupRender = require("love.render.rom_setup")
 local StatusRender = require("love.render.status")
 
 local App = {}
@@ -52,16 +55,8 @@ local function rom_argument(arguments)
     return nil
 end
 
-local function read_rom(path)
-    local file, error_message = io.open(path, "rb")
-    assert(file, error_message or ("cannot read FFA ROM " .. path))
-    local bytes = file:read("*a")
-    file:close()
-    return bytes
-end
-
 function App.new(filesystem, arguments)
-    return setmetatable({
+    local app = setmetatable({
         filesystem = filesystem or default_filesystem(),
         rom_path = rom_argument(arguments),
         player_poses = nil,
@@ -88,7 +83,18 @@ function App.new(filesystem, arguments)
         simulation = nil,
         control = nil,
         error_message = nil,
+        rom_ready = false,
     }, App)
+    local rom_store
+    if love and love.filesystem then
+        rom_store = RomStore.new()
+    else
+        rom_store = RomStore.unavailable()
+    end
+    app.rom_setup = RomSetup.new(function(selection)
+        app:load(selection.bytes)
+    end, rom_store)
+    return app
 end
 
 function App:advance_status_window(held_buttons)
@@ -126,7 +132,24 @@ function App:queue_status_after_hit(hit)
     return false
 end
 
-function App:load()
+function App:load(rom_bytes)
+    self.rom_ready = false
+    self.error_message = nil
+    local rom = rom_bytes
+    if not rom and self.rom_path then
+        local selected = self.rom_setup.store:accept_path(self.rom_path)
+        if selected.ok then
+            rom = selected.bytes
+        else
+            self.rom_setup.status = selected.error
+        end
+    elseif not rom then
+        local selected = self.rom_setup:load()
+        if selected.ok then
+            rom = selected.bytes
+        end
+    end
+    self.rom_ready = rom ~= nil
     local ok, world_or_error = pcall(function()
         local world = Terrain.from_filesystem(self.filesystem, "data/diorama/terrain")
         local props = {}
@@ -141,8 +164,7 @@ function App:load()
         local actors = {}
         local behavior_table
         local projectile_definitions
-        if self.rom_path then
-            local rom = read_rom(self.rom_path)
+        if rom then
             local poses, player_error = Player.decode_pose_set(rom)
             assert(poses, player_error)
             player_poses = poses
@@ -194,8 +216,35 @@ function App:load()
             self.random_state, self.player_combat, self.prop_collision)
     end
     self.player_poses = world_or_error.player_poses
+    if self.rom_ready then
+        self.rom_setup.ready = true
+        self.rom_setup.status = ""
+    end
     self.simulation = Simulation.new(self.world.spawn, self.world, self.prop_collision)
     self.simulation.poses = self.player_poses
+end
+
+function App:keypressed(key)
+    if not self.rom_ready then
+        local setup_result = self.rom_setup:keypressed(key)
+        if setup_result.handled ~= false then
+            return
+        end
+    end
+    self.input:keypressed(key)
+end
+
+function App:textinput(text)
+    if not self.rom_ready then
+        self.rom_setup:textinput(text)
+    end
+end
+
+function App:filedropped(file)
+    if self.rom_ready then
+        return
+    end
+    self.rom_setup:accept_file(file)
 end
 
 function App:start_attack(frame)
@@ -223,7 +272,7 @@ function App:update(delta_seconds)
     if self.control then
         self.control:poll_input(self.input)
     end
-    if not self.simulation then
+    if not self.simulation or not self.rom_ready then
         return
     end
     self.accumulator = self.accumulator + math.max(0, delta_seconds)
@@ -277,6 +326,10 @@ function App:draw()
         love.graphics.setColor(1, 0.45, 0.4, 1)
         love.graphics.printf("LÖVE2D migration could not load authored terrain:\n" .. tostring(self.error_message),
             32, height * 0.4, width - 64, "center")
+        return
+    end
+    if not self.rom_ready then
+        RomSetupRender.draw(self.rom_setup:view(), width, height)
         return
     end
     Diorama.draw(self.world, self.simulation, width, height, self.props, self.actors,

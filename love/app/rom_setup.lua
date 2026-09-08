@@ -1,0 +1,99 @@
+local RomStore = require("love.assets.rom_store")
+
+local RomSetup = {}
+RomSetup.__index = RomSetup
+
+function RomSetup.new(on_ready, store)
+    return setmetatable({ on_ready = on_ready, store = store or RomStore.new(), path_text = "",
+        status = "Select the validated Final Fantasy Adventure base ROM.", dialog_open = false,
+        ready = false }, RomSetup)
+end
+
+function RomSetup:load()
+    local result = self.store:load()
+    self.ready = result.ok
+    if not result.ok then
+        self.status = result.error
+    end
+    return result
+end
+
+function RomSetup:_accept(result)
+    if not result.ok then
+        self.status = result.error
+        return result
+    end
+    self.ready = true
+    self.status = ""
+    if self.on_ready then
+        self.on_ready(result)
+    end
+    return result
+end
+
+function RomSetup:accept_path(path)
+    self.path_text = path or ""
+    return self:_accept(self.store:accept_path(self.path_text))
+end
+
+function RomSetup:accept_file(file)
+    return self:_accept(self.store:accept_file(file))
+end
+
+function RomSetup:open_picker()
+    if self.dialog_open then
+        return { ok = true, opened = false }
+    end
+    if not love.window or not love.window.showFileDialog then
+        self.status = "Native Browse is unavailable in this LÖVE build; drop a ROM or type its path."
+        return { ok = false, unavailable = true, error = self.status }
+    end
+    self.dialog_open = true
+    love.window.showFileDialog("openfile", function(files, _, error_message)
+        self.dialog_open = false
+        if error_message then
+            self.status = "ROM picker failed: " .. tostring(error_message)
+        elseif #files == 1 then
+            self:accept_path(files[1])
+        elseif #files > 1 then
+            self.status = "Select exactly one FFA base ROM."
+        else
+            self.status = "No ROM was selected."
+        end
+    end, { title = "Select Final Fantasy Adventure base ROM", acceptlabel = "Use ROM",
+        cancellabel = "Cancel", filters = { ["Game Boy ROM"] = "*.gb;*.gbc;*.sgb" },
+        multiselect = false, attachtowindow = true })
+    return { ok = true, opened = true }
+end
+
+function RomSetup:keypressed(key)
+    if key == "return" or key == "kpenter" then
+        if self.path_text ~= "" then
+            return self:accept_path(self.path_text)
+        end
+        return self:open_picker()
+    end
+    if key == "backspace" then
+        self.path_text = self.path_text:sub(1, math.max(0, #self.path_text - 1))
+        return { ok = true, edited = true }
+    end
+    if key == "escape" then
+        self.path_text = ""
+        self.status = "Select the validated Final Fantasy Adventure base ROM."
+        return { ok = true, edited = true }
+    end
+    return { ok = true, handled = false }
+end
+
+function RomSetup:textinput(text)
+    if type(text) == "string" then
+        self.path_text = self.path_text .. text
+    end
+end
+
+function RomSetup:view()
+    return { path_text = self.path_text, status = self.status, dialog_open = self.dialog_open,
+        ready = self.ready }
+end
+
+return RomSetup

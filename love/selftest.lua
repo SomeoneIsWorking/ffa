@@ -31,6 +31,7 @@ local ProjectileDamage = require("love.game.projectile_damage")
 local ProjectileRuntime = require("love.game.projectile_runtime")
 local PlayerShieldBlock = require("love.game.player_shield_block")
 local PlayerStatusSelftest = require("love.game.player_status_selftest")
+local RomSetupSelftest = require("love.app.rom_setup_selftest")
 local Random = require("love.game.random")
 local Npc = require("love.assets.npc")
 local NpcRoster = require("love.assets.npc_roster")
@@ -170,6 +171,7 @@ assert(not attack:route_input(Input.A, false, Attack.MOOGLE_FLAG))
 assert(attack:route_input(Input.B, false, 0))
 assert(attack:finish_dispatch(true) == Attack.ATTACK)
 PlayerStatusSelftest.run()
+RomSetupSelftest.run()
 local attack_record = {
     collision_flags = 0x30,
     object_id = 2,
@@ -663,9 +665,11 @@ local no_asset_app = App.new(fs)
 no_asset_app:load()
 no_asset_app.input:keypressed("z")
 no_asset_app:update(1 / 59.727500569606)
-assert(no_asset_app.attack.state == Attack.NORMAL and not no_asset_app.attack_runtime:is_active())
+assert(no_asset_app.attack.state == Attack.NORMAL and not no_asset_app.attack_runtime:is_active()
+    and no_asset_app.simulation.tick_count == 0)
 app.attack_frame = sword_frame
 app.attack_programs = sword_frame.programs
+app.rom_ready = true
 app.input:keypressed("z")
 app:update(1 / 59.727500569606)
 assert(app.simulation.tick_count == 1 and app.attack.state == Attack.ATTACK

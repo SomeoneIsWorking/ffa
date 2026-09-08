@@ -27,25 +27,19 @@ git clone --recurse-submodules <this repo>
 
 `run.sh` is a slim shim into the locked `uv` environment. `bootstrap.py` discovers LÖVE from
 `LOVE_BIN` or `PATH`, validates a configured base ROM, and refuses with platform-specific install
-commands when LÖVE is missing. The current migration slice loads checked-in authored terrain and
-props, runs native fixed-step movement/combat rules, and decodes the supplied ROM's player poses.
-When the ROM is supplied, it also binds the six authored actor placements to decoded NPC poses.
-ROM selection UI, private asset provisioning, the remaining actor behavior, audio, saves, and the
-complete 3D presentation remain to be ported from the Godot reference.
+commands when LÖVE is missing. The LÖVE app validates and transactionally stores an accepted ROM in
+private LÖVE user storage, then loads only its decoded presentation data into the session.
 
-On first launch, choose the base ROM directly or choose a ZIP containing exactly one matching ROM.
-The game validates the exact 256 KiB image before saving the selection; ZIP input is copied into
-private Godot user storage, while a directly selected ROM remains in its original location. An
-`.env` entry or repo-local drop-in remains available for automated and developer setups.
-The startup screen also exposes **Change ROM**; a replacement does not become active until it passes
-the same validation, and **Back** leaves the current choice untouched. A missing, corrupt,
-wrong-version, or wrong-actor-set asset cache is rebuilt through the same production decoders.
+On first launch, the maintained LÖVE fork's native Browse action accepts one base ROM; stock LÖVE
+also accepts drag/drop or a typed path. The game validates the exact 256 KiB image before replacing
+the private install. An `.env` entry, `--rom`, or repo-local drop-in remains available for automated
+and developer setups. Bounded nested-ZIP selection and a full save-slot setup flow remain open.
 
-The current LÖVE2D slice opens directly on the authored terrain view. Arrow keys move the ported
-player at one 1/16-cell per fixed FFA logic tick. When `FFA_ROM`, `.env`, `--rom`, or a supported
-repo-local drop-in supplies the validated base ROM, its normal player pose is rendered; the startup
-ROM/slot flow from the Godot reference is not yet part of this target. The authored NPC placements
-also render their source-selected poses; attack-record collision, physical damage/recovery, the
+The current LÖVE2D slice shows setup until a validated ROM is installed, then opens on the authored
+terrain view. Arrow keys move the ported player at one 1/16-cell per fixed FFA logic tick. When
+`FFA_ROM`, `.env`, `--rom`, a file drop, or a supported repo-local drop-in supplies the image, its
+normal player pose is rendered and the six authored actor placements bind to decoded NPC poses.
+The authored NPC placements also render their source-selected poses; attack-record collision, physical damage/recovery, the
 direct NPC behavior/action family, and the bounded source `$02` enemy projectile families are
 wired; authored voxel props now block player/NPC/projectile steps and the source `$20-$7f`,
 `$90-$9f`, `$b0-$bf`, and `$c4-$df` NPC action families are dispatched through their source
