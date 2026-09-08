@@ -33,7 +33,9 @@ function love.load(arguments)
     app:load()
     if has_argument(arguments, "--probe") then
         local engine_probe = require("love.probe")
-        local requested_port = tonumber(argument_value(arguments, "--probe-port")) or 0
+        local raw_port = argument_value(arguments, "--probe-port")
+        local requested_port = raw_port == nil and 0 or tonumber(raw_port)
+        assert(requested_port, "probe port must be an integer between 0 and 65535")
         assert(requested_port >= 0 and requested_port <= 65535,
             "probe port must be between 0 and 65535")
         assert(engine_probe.start(requested_port), "could not start the LÖVE probe server")

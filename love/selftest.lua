@@ -220,6 +220,7 @@ assert(not duplicate_actor)
 local probe_commands = {
     { method = "POST", target = "/command", body = "action=right&state=pressed" },
     { method = "POST", target = "/command", body = "action=a&state=released" },
+    { method = "POST", target = "/command", body = "action=%ZZ&state=pressed" },
     { method = "GET", target = "/state", body = "" },
 }
 local probe_snapshot
@@ -227,19 +228,22 @@ local probe = {
     poll = function() return probe_commands end,
     setState = function(state)
         probe_snapshot = state
-        return state:find('"ready":true', 1, true) ~= nil
+        return true
     end,
 }
 local probe_input = Input.new()
 local probe_controller = ProbeController.new(probe)
 probe_controller:poll_input(probe_input)
 assert(probe_input:is_held(Input.RIGHT) and not probe_input:is_held(Input.A)
-    and probe_controller.rejected_commands == 1)
+    and probe_controller.rejected_commands == 2)
 probe_controller:publish({ simulation = {
     tick_count = 4, position = { x = 1, y = 0, z = 2 }, facing = "south", walking = true,
 }, error_message = nil })
 assert(probe_snapshot and probe_snapshot:find('"tick":4', 1, true)
     and probe_snapshot:find('"walking":true', 1, true))
+probe_controller:publish({ simulation = nil, error_message = 'bad"line\n' })
+assert(probe_snapshot:find('"ready":false', 1, true)
+    and probe_snapshot:find('"error":"bad\\"line\\u000a"', 1, true))
 local real_fs
 if love and love.filesystem then
     real_fs = {

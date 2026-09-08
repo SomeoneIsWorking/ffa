@@ -14,6 +14,9 @@ local ACTION_KEYS = {
 }
 
 local function decode_form_value(value)
+    if value:find("%%([^%x]|$)") then
+        return nil
+    end
     return (value:gsub("+", " "):gsub("%%(%x%x)", function(hex)
         return string.char(tonumber(hex, 16))
     end))
@@ -26,13 +29,25 @@ local function form_fields(body)
         if not key then
             return nil
         end
-        fields[decode_form_value(key)] = decode_form_value(value)
+        key, value = decode_form_value(key), decode_form_value(value)
+        if not key or not value then
+            return nil
+        end
+        fields[key] = value
     end
     return fields
 end
 
 local function json_number(value)
     return string.format("%.6f", value)
+end
+
+local function json_string(value)
+    local escaped = tostring(value):gsub("\\", "\\\\"):gsub('"', '\\"')
+    escaped = escaped:gsub("[%z\1-\31]", function(character)
+        return string.format("\\u%04x", string.byte(character))
+    end)
+    return '"' .. escaped .. '"'
 end
 
 function ProbeController.new(engine_probe)
@@ -60,12 +75,12 @@ function ProbeController:publish(app)
     local simulation = app.simulation
     local state
     if not simulation then
-        state = string.format('{"ready":false,"error":%q}', tostring(app.error_message))
+        state = string.format('{"ready":false,"error":%s}', json_string(app.error_message or "not ready"))
     else
         state = string.format(
-            '{"ready":true,"tick":%d,"x":%s,"y":%s,"z":%s,"facing":%q,"walking":%s,"rejected_commands":%d}',
+            '{"ready":true,"tick":%d,"x":%s,"y":%s,"z":%s,"facing":%s,"walking":%s,"rejected_commands":%d}',
             simulation.tick_count, json_number(simulation.position.x), json_number(simulation.position.y),
-            json_number(simulation.position.z), simulation.facing, tostring(simulation.walking),
+            json_number(simulation.position.z), json_string(simulation.facing), tostring(simulation.walking),
             self.rejected_commands)
     end
     assert(self.engine_probe.setState(state), "engine probe rejected the state snapshot")
