@@ -14,9 +14,60 @@ local Props = require("love.world.props")
 local Actors = require("love.world.actors")
 local PlayerRender = require("love.render.player")
 local Player = require("love.assets.player")
+local AttackAssets = require("love.assets.attack")
+local ActiveAttack = require("love.game.active_attack")
 local Npc = require("love.assets.npc")
 local NpcRoster = require("love.assets.npc_roster")
 local ProbeController = require("love.app.probe")
+
+local attack_bytes = {}
+for index = 1, 0x7100 do
+    attack_bytes[index] = string.char(0)
+end
+local function attack_byte(offset, value)
+    attack_bytes[offset + 1] = string.char(value)
+end
+attack_byte(AttackAssets.SWORD_FRAME_OFFSET, 4)
+attack_byte(AttackAssets.SWORD_FRAME_OFFSET + 1, 0x48)
+attack_byte(AttackAssets.SWORD_FRAME_OFFSET + 2, 2)
+attack_byte(AttackAssets.SWORD_FRAME_OFFSET + 3, 5)
+attack_byte(AttackAssets.SWORD_FRAME_OFFSET + 4, 10)
+local stream_table = AttackAssets.SWORD_FRAME_OFFSET + AttackAssets.FRAME_FIXED_BYTES
+for stream_index = 0, AttackAssets.DIRECTIONAL_STREAM_COUNT - 1 do
+    attack_byte(stream_table + stream_index * 2, 0)
+    attack_byte(stream_table + stream_index * 2 + 1, 0x70)
+end
+attack_byte(0x6FFF, 0x91)
+attack_byte(0x7000, 0x11)
+attack_byte(0x7001, 3)
+attack_byte(0x7002, 0x10)
+attack_byte(0x7003, 0x50)
+attack_byte(0x7004, 0x91)
+attack_byte(0x7005, 0xF6)
+attack_byte(0x7006, 0x0A)
+attack_byte(0x7007, 0x90)
+local sword_frame, sword_error = AttackAssets.decode_sword_frame(table.concat(attack_bytes))
+assert(sword_frame and not sword_error and sword_frame.speed_ticks == 4
+    and sword_frame.collision_flags == 0x48 and #sword_frame.programs == 16)
+assert(sword_frame.programs[1].records[2].source_x_offset == 10
+    and sword_frame.programs[1].terminator_offset == 0x7008)
+local malformed_frame = AttackAssets.decode_frame(string.rep("\0", AttackAssets.SWORD_FRAME_OFFSET),
+    AttackAssets.SWORD_FRAME_OFFSET)
+assert(not malformed_frame)
+local attack_timeline = ActiveAttack.new()
+assert(ActiveAttack.normal_stream_index(0, true) == 0
+    and ActiveAttack.normal_stream_index(3, false) == 7
+    and ActiveAttack.special_stream_index(0, true) == 8)
+assert(attack_timeline:begin(sword_frame, sword_frame.programs[8], 3, { x = 2, y = 1, z = 4 }))
+assert(attack_timeline.current_step == 0 and attack_timeline.current_source_position.x == 3)
+for _ = 1, 3 do
+    assert(not attack_timeline:tick())
+end
+assert(attack_timeline:tick() and attack_timeline.current_step == 1)
+for _ = 1, 4 do
+    attack_timeline:tick()
+end
+assert(not attack_timeline.active and attack_timeline.current_record == nil)
 
 local files = {
     ["data/diorama/terrain/00-00-00.terrain"] = "level-row 0 0 0 0 0 0 0 0 0 0 0\n"
@@ -312,7 +363,10 @@ assert(PlayerRender.pose_index({ facing = "east", walking = false }) == 1
 local app = App.new(fs)
 app:load()
 assert(app.simulation ~= nil and app.world ~= nil)
+app.attack_frame = sword_frame
+app.attack_programs = sword_frame.programs
 app.input:keypressed("z")
 app:update(1 / 59.727500569606)
-assert(app.simulation.tick_count == 1 and app.attack.state == Attack.ATTACK)
-print("love selftest: terrain, movement, combat, NPC motion, props, ROM player/NPC decoders passed")
+assert(app.simulation.tick_count == 1 and app.attack.state == Attack.ATTACK
+    and app.attack_timeline and app.attack_timeline.active)
+print("love selftest: terrain, movement, combat, attack timeline, NPC motion, props, ROM decoders passed")

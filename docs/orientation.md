@@ -26,6 +26,10 @@ forwards LÖVE callbacks to `love/app.lua`. `love/app.lua` owns lifecycle and fi
 `love/input.lua` owns keyboard-to-FFA-button translation; `love/game/simulation.lua` owns the
 ported deterministic movement rule; `love/world/terrain.lua` reads the same checked-in `.terrain`
 files and answers floor/climb queries; `love/game/attack.lua` owns the ported A/B dispatch gate;
+`love/assets/attack.lua` decodes the source sword frame and directional programs, while
+`love/game/active_attack.lua` owns their fixed-tick record timeline and source-space probe;
+`love/app.lua` starts that timeline on the accepted A edge and blocks movement until its records
+complete;
 `love/game/combat.lua` owns the first-hit object resolver, `love/game/target.lua` and
 `love/game/damage_reaction.lua` own deferred NPC damage/recovery; `love/world/props.lua` loads the
 checked-in authored prop placements and voxel models; `love/world/actors.lua` parses the six

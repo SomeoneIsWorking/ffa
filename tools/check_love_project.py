@@ -16,11 +16,13 @@ LUA_FILES = (
     "love/app.lua",
     "love/app/probe.lua",
     "love/assets/player.lua",
+    "love/assets/attack.lua",
     "love/assets/npc.lua",
     "love/assets/npc_roster.lua",
     "love/input.lua",
     "love/game/simulation.lua",
     "love/game/attack.lua",
+    "love/game/active_attack.lua",
     "love/game/collision_direction.lua",
     "love/game/combat.lua",
     "love/game/weapon_damage.lua",
@@ -60,7 +62,7 @@ def main() -> int:
     result = subprocess.run([lua, "love/selftest.lua"], cwd=ROOT, check=False, text=True)
     if result.returncode != 0:
         return result.returncode
-    print("LÖVE project check: Lua seam and deterministic selftest passed")
+    print("LÖVE project check: Lua seam, attack timeline, and deterministic selftest passed")
     return 0
 
 

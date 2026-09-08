@@ -4,12 +4,15 @@ local Attack = require("love.game.attack")
 local Terrain = require("love.world.terrain")
 local Props = require("love.world.props")
 local Player = require("love.assets.player")
+local AttackAssets = require("love.assets.attack")
+local ActiveAttack = require("love.game.active_attack")
 local NpcRoster = require("love.assets.npc_roster")
 local Diorama = require("love.render.diorama")
 
 local App = {}
 App.__index = App
 App.FIXED_STEP_SECONDS = 1 / 59.727500569606
+local FACING_INDEX = { east = 0, west = 1, north = 2, south = 3 }
 
 local function default_filesystem()
     return {
@@ -54,6 +57,9 @@ function App.new(filesystem, arguments)
         player_poses = nil,
         input = Input.new(),
         attack = Attack.new(),
+        attack_frame = nil,
+        attack_timeline = nil,
+        attack_programs = nil,
         accumulator = 0,
         world = nil,
         props = {},
@@ -86,6 +92,10 @@ function App:load()
                 "data/diorama/native-actors.txt", rom)
             assert(loaded_actors, actor_error)
             actors = loaded_actors.entries
+            local attack_frame, attack_error = AttackAssets.decode_sword_frame(rom)
+            assert(attack_frame, attack_error)
+            self.attack_frame = attack_frame
+            self.attack_programs = attack_frame.programs
         end
         return { world = world, props = props, actors = actors, player_poses = player_poses }
     end)
@@ -99,6 +109,24 @@ function App:load()
     self.player_poses = world_or_error.player_poses
     self.simulation = Simulation.new(self.world.spawn, self.world)
     self.simulation.poses = self.player_poses
+end
+
+function App:start_attack(frame)
+    if not self.attack_frame or not self.attack_programs then
+        self.attack:finish_dispatch(false)
+        return
+    end
+    local facing = FACING_INDEX[self.simulation.facing]
+    local holding_direction = frame.actions.right or frame.actions.left
+        or frame.actions.up or frame.actions.down
+    local stream_index = ActiveAttack.normal_stream_index(facing, holding_direction)
+    local program = self.attack_programs[stream_index + 1]
+    local timeline = ActiveAttack.new()
+    if not timeline:begin(self.attack_frame, program, facing, self.simulation.position) then
+        self.attack:finish_dispatch(false)
+        return
+    end
+    self.attack_timeline = timeline
 end
 
 function App:attach_control(control)
@@ -117,8 +145,17 @@ function App:update(delta_seconds)
     local ticks = 0
     while self.accumulator >= App.FIXED_STEP_SECONDS and ticks < tick_limit do
         local frame = self.input:consume_frame()
-        self.attack:route_input(frame.newly_pressed_buttons, false, 0)
-        self.simulation:tick(frame.actions)
+        local started = self.attack:route_input(frame.newly_pressed_buttons, false, 0)
+        if started then
+            self:start_attack(frame)
+        elseif self.attack_timeline and self.attack_timeline.active then
+            if self.attack_timeline:tick() and not self.attack_timeline.active then
+                self.attack_timeline = nil
+                self.attack:finish_dispatch(false)
+            end
+        end
+        local movement = self.attack_timeline and {} or frame.actions
+        self.simulation:tick(movement)
         self.accumulator = self.accumulator - App.FIXED_STEP_SECONDS
         ticks = ticks + 1
     end
@@ -148,6 +185,8 @@ function App:draw()
         self.simulation.position.x, self.simulation.position.y, self.simulation.position.z,
         self.simulation.facing), 24, height - 26)
     love.graphics.print("attack state " .. self.attack.state, width - 150, height - 26)
+    local attack_step = self.attack_timeline and self.attack_timeline.current_step or -1
+    love.graphics.print("attack step " .. attack_step, width - 150, height - 46)
 end
 
 return App

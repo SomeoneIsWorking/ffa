@@ -73,15 +73,18 @@ end
 
 function ProbeController:publish(app)
     local simulation = app.simulation
+    local attack = app.attack_timeline
+    local attack_active = attack and attack.active or false
+    local attack_step = attack_active and attack.current_step or -1
     local state
     if not simulation then
         state = string.format('{"ready":false,"error":%s}', json_string(app.error_message or "not ready"))
     else
         state = string.format(
-            '{"ready":true,"tick":%d,"x":%s,"y":%s,"z":%s,"facing":%s,"walking":%s,"rejected_commands":%d}',
+            '{"ready":true,"tick":%d,"x":%s,"y":%s,"z":%s,"facing":%s,"walking":%s,"attack_active":%s,"attack_step":%d,"rejected_commands":%d}',
             simulation.tick_count, json_number(simulation.position.x), json_number(simulation.position.y),
             json_number(simulation.position.z), json_string(simulation.facing), tostring(simulation.walking),
-            self.rejected_commands)
+            tostring(attack_active), attack_step, self.rejected_commands)
     end
     assert(self.engine_probe.setState(state), "engine probe rejected the state snapshot")
 end
