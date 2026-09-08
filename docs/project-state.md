@@ -266,7 +266,7 @@ bit `$40`, target-to-interactor dominant-axis/exact-diagonal/same-position direc
 and pre-RNG block order (claim C125); the real-ROM session proves a forced semantic shield-facing hit
 clears pending damage without advancing native RNG (issue #121).
 
-Gap: the C++ seam remains a collision-only oracle library. The Godot product has physical damage,
+Gap: the C++ seam remains a collision-only oracle library. The LÖVE2D and Godot product resolvers have physical damage,
 elemental modifiers, randomness, deferred application, and directional shields, but the authored
 roster has no naturally shielded enemy yet and no live guest-vs-native NPC-shield differential exists.
 
@@ -681,11 +681,12 @@ composes fixed-step scheduling, `love/input.lua` maps the existing FFA button co
 `love/world/terrain.lua` parses the checked-in authored source rather than duplicating the Godot
 terrain data. `love/game/simulation.lua` preserves the measured 1/16-unit step and right/left/up/down
 priority; `love/game/attack.lua` preserves the A/B edge gate, active-object/Moogle suppression, and
-dispatcher-return transition. The Lua selftest passes against synthetic discriminators, and a real-source parse loads
+dispatcher-return transition; and `love/game/combat.lua` preserves the first eligible object resolver
+and directional shield decision. The Lua selftest passes against synthetic discriminators, and a real-source parse loads
 3,764 authored cells, 21 climb records, and spawn `(77, 3, 44.5)`.
 
 Blocker: LÖVE 11.5 is not installed on the current host, so the actual engine window has not been run;
 on this Fedora host the user must install it with `sudo dnf install love`. ROM
-selection/private asset decoding, FFA-derived art, actors, combat, audio, saves, full UI, and true
+selection/private asset decoding, FFA-derived art, actors, weapon execution, audio, saves, full UI, and true
 3D presentation have not been ported. The 2.5D renderer is an explicit migration adapter, not proof
 of the final three-dimensional presentation.

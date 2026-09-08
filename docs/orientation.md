@@ -25,10 +25,11 @@ The first LÖVE2D boundary is intentionally small and source-preserving. Root `m
 forwards LÖVE callbacks to `love/app.lua`. `love/app.lua` owns lifecycle and fixed-step scheduling;
 `love/input.lua` owns keyboard-to-FFA-button translation; `love/game/simulation.lua` owns the
 ported deterministic movement rule; `love/world/terrain.lua` reads the same checked-in `.terrain`
-files and answers floor/climb queries; `love/game/attack.lua` owns the ported A/B dispatch gate; and
-`love/render/diorama.lua` draws a current 2.5D adapter.
+files and answers floor/climb queries; `love/game/attack.lua` owns the ported A/B dispatch gate;
+`love/game/combat.lua` owns the first-hit object resolver; and `love/render/diorama.lua` draws a
+current 2.5D adapter.
 This slice is executable under LÖVE 11.5 once installed and is self-tested with LuaJIT. It has not
-yet replaced the Godot ROM setup, actor, combat, audio, save, UI, or full 3D owners.
+yet replaced the Godot ROM setup, actor, weapon execution, audio, save, UI, or full 3D owners.
 
 Shipping audio has its own peer boundary under `godot/audio`: provisioning decodes the supplied
 ROM's 37 one-based bank-$0f SFX programs into address-free channel-1/channel-4 register events.

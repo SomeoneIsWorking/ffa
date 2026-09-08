@@ -1,0 +1,28 @@
+local CollisionDirection = {}
+
+CollisionDirection.EAST = 0x01
+CollisionDirection.WEST = 0x02
+CollisionDirection.NORTH = 0x04
+CollisionDirection.SOUTH = 0x08
+
+function CollisionDirection.between(source_position, target_position, same_position_direction)
+    if not source_position or not target_position or same_position_direction < 0
+        or same_position_direction > 0xFF then
+        return 0
+    end
+    local delta_x = target_position.x - source_position.x
+    local delta_z = target_position.z - source_position.z
+    if delta_x == 0 and delta_z == 0 then
+        return same_position_direction % 16
+    end
+    local horizontal = delta_x >= 0 and CollisionDirection.EAST or CollisionDirection.WEST
+    local vertical = delta_z >= 0 and CollisionDirection.SOUTH or CollisionDirection.NORTH
+    local x_distance = math.abs(delta_x)
+    local z_distance = math.abs(delta_z)
+    if x_distance == z_distance then
+        return horizontal + vertical
+    end
+    return x_distance > z_distance and horizontal or vertical
+end
+
+return CollisionDirection

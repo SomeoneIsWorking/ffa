@@ -5,6 +5,7 @@ local Simulation = require("love.game.simulation")
 local Terrain = require("love.world.terrain")
 local App = require("love.app")
 local Attack = require("love.game.attack")
+local Combat = require("love.game.combat")
 
 local files = {
     ["data/diorama/terrain/00-00-00.terrain"] = "level-row 0 0 0 0 0 0 0 0 0 0 0\n"
@@ -43,10 +44,37 @@ assert(not attack:route_input(Input.A, true, 0))
 assert(not attack:route_input(Input.A, false, Attack.MOOGLE_FLAG))
 assert(attack:route_input(Input.B, false, 0))
 assert(attack:finish_dispatch(true) == Attack.ATTACK)
+local attack_record = {
+    collision_flags = 0x30,
+    object_id = 2,
+    position = { x = 8.5, y = 4, z = 6 },
+    range_pixels = 16,
+}
+local targets = {
+    { object_id = 7, active = true, current_hp = 12, collision_flags = 0x80,
+        position = { x = 8.75, y = 4, z = 6 }, has_shield = true, direction = 0x02 },
+    { object_id = 8, active = true, current_hp = 12, collision_flags = 0x20,
+        position = { x = 8.5, y = 4, z = 6 } },
+}
+local hit = Combat.first_player_attack_hit(attack_record, targets)
+assert(hit.hit and hit.target_id == 7 and hit.shielded and hit.collision_direction == 0x02)
+targets[1].direction = 0x01
+hit = Combat.first_player_attack_hit(attack_record, targets)
+assert(hit.hit and not hit.shielded and hit.target_id == 7)
+targets[1].current_hp = 0
+hit = Combat.first_player_attack_hit(attack_record, targets)
+assert(hit.hit and hit.target_id == 8)
+targets[1].current_hp = 12
+targets[1].position = { x = 8.5, y = 4, z = 6.25 }
+targets[1].direction = 0x06
+hit = Combat.first_player_attack_hit(attack_record, targets)
+assert(hit.hit and hit.target_id == 7 and hit.shielded and hit.collision_direction == 0x04)
+attack_record.collision_flags = 0x20
+assert(not Combat.first_player_attack_hit(attack_record, targets).hit)
 local app = App.new(fs)
 app:load()
 assert(app.simulation ~= nil and app.world ~= nil)
 app.input:keypressed("z")
 app:update(1 / 59.727500569606)
 assert(app.simulation.tick_count == 1 and app.attack.state == Attack.ATTACK)
-print("love selftest: authored terrain, priority movement, and input mapping passed")
+print("love selftest: terrain, movement, input, attack dispatch, and first-hit combat passed")
