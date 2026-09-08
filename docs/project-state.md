@@ -686,8 +686,9 @@ and directional shield decision while `love/game/weapon_damage.lua` preserves th
 physical damage scalar. `love/game/target.lua` and `love/game/damage_reaction.lua` preserve marked
 deferred HP, recovery timing, direction reversal, and collision restoration; `love/game/npc_motion.lua`
 preserves authored-floor NPC stepping and grid completion. `love/world/props.lua` loads the eight
-checked-in placements and their 9,934 bounded model voxels, and `love/render/diorama.lua` projects
-their authored palette colours into the current adapter. `bootstrap.py` validates the exact
+checked-in placements and their 9,934 bounded model voxels, while `love/world/prop_collision.lua`
+indexes their solid feet footprints for the shared player, NPC, and projectile step queries;
+`love/render/diorama.lua` projects their authored palette colours into the current adapter. `bootstrap.py` validates the exact
 user-supplied base ROM before passing it to LÖVE; `love/assets/player.lua` decodes all 16 normal and
 Moogle poses, and `love/render/player.lua` selects the normal pose from semantic simulation state.
 `love/assets/npc.lua` also decodes the real Rabite definition, stat row, 30 behavior rows, and one
@@ -709,7 +710,9 @@ restoration. `love/assets/npc_roster.lua` binds the decoded four-selector behavi
 source action rows to the authored targets. `love/game/npc_behavior.lua` selects the source action
 at the measured delay/proximity/HP cadence, while `love/game/npc_action.lua` and
 `love/game/npc_actor.lua` execute the directly ported turn, face, step, reverse, speed, and
-walk-in-place family through the authored floor owner. The actor emits source `$02` requests;
+walk-in-place family through the authored floor owner. `love/world/prop_collision.lua` indexes the
+solid voxel feet footprints and is injected into player, NPC, and projectile floor-step queries; the
+selftest proves both real prop blockers and open floor beside them. The actor emits source `$02` requests;
 `love/assets/projectile.lua` decodes all 40 projectile rows and `love/game/npc_projectile.lua`
 executes the source `$60` melee, `$62` cardinal, and `$72` free-direction movement families through
 `love/game/projectile_runtime.lua`'s three slots. `love/game/projectile_damage.lua` applies the
@@ -723,8 +726,8 @@ successfully from `xvfb-run -a env LIBGL_ALWAYS_SOFTWARE=1 SDL_AUDIODRIVER=dummy
 with the validated ROM and authored data.
 
 Gap: ROM selection/private asset decoding, complete FFA-derived art coverage, opaque actor action
-families (object-jump/cadenced/melee), projectile status/shield effects, object collision,
-non-sword execution, audio, saves, full UI, and true 3D presentation have not been ported. The optional
+families (object-jump/cadenced/melee), projectile status/shield effects, object-to-object and
+source-tile collision, non-sword execution, audio, saves, full UI, and true 3D presentation have not been ported. The optional
 interactive probe still requires a built `LOVE_PROBE=ON` forked engine; the installed stock binary
 cannot expose that control channel. The 2.5D renderer is an explicit migration adapter, not proof
 of the final three-dimensional presentation.

@@ -14,10 +14,10 @@ local function source_pixels(position)
     }
 end
 
-function NpcActor.new(entry, world, random_state, behavior_table)
+function NpcActor.new(entry, world, random_state, behavior_table, obstruction)
     return setmetatable({ entry = entry, world = world, random_state = random_state,
         behavior_table = behavior_table, current_action = -1, action_phase = 0,
-        blocked_on_opaque_action = false, last_result = {} }, NpcActor)
+        obstruction = obstruction, blocked_on_opaque_action = false, last_result = {} }, NpcActor)
 end
 
 function NpcActor:tick(player_position, player_hp)
@@ -64,7 +64,11 @@ function NpcActor:tick(player_position, player_hp)
     end
     local result = NpcAction.dispatch(self.current_action, self.entry.direction, self.action_phase,
         self.entry.position, function(from, destination)
-            return self.world:floor_for_step(from, destination)
+            local floor = self.world:floor_for_step(from, destination)
+            if floor ~= nil and self.obstruction and self.obstruction:blocks_step(destination, floor) then
+                return nil
+            end
+            return floor
         end, {
             actor_source = actor_source,
             player_source = player_source,

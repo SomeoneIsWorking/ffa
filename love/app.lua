@@ -3,6 +3,7 @@ local Simulation = require("love.game.simulation")
 local Attack = require("love.game.attack")
 local Terrain = require("love.world.terrain")
 local Props = require("love.world.props")
+local PropCollision = require("love.world.prop_collision")
 local Player = require("love.assets.player")
 local AttackAssets = require("love.assets.attack")
 local ActiveAttack = require("love.game.active_attack")
@@ -76,6 +77,7 @@ function App.new(filesystem, arguments)
         accumulator = 0,
         world = nil,
         props = {},
+        prop_collision = nil,
         actors = {},
         simulation = nil,
         control = nil,
@@ -139,17 +141,19 @@ function App:load()
     end
     self.world = world_or_error.world
     self.props = world_or_error.props
+    self.prop_collision = PropCollision.new(self.props)
     self.actors = world_or_error.actors
     self.targets = self.actors
     self.behavior_table = world_or_error.behavior_table
-    self.npc_runtime:set_targets(self.targets, self.world, self.random_state, self.behavior_table)
+    self.npc_runtime:set_targets(self.targets, self.world, self.random_state, self.behavior_table,
+        self.prop_collision)
     self.projectile_definitions = world_or_error.projectile_definitions
     if self.projectile_definitions then
         self.projectile_runtime:configure(self.projectile_definitions, self.world,
-            self.random_state, self.player_combat)
+            self.random_state, self.player_combat, self.prop_collision)
     end
     self.player_poses = world_or_error.player_poses
-    self.simulation = Simulation.new(self.world.spawn, self.world)
+    self.simulation = Simulation.new(self.world.spawn, self.world, self.prop_collision)
     self.simulation.poses = self.player_poses
 end
 

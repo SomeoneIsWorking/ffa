@@ -11,23 +11,24 @@ local function copy_state(target, state)
     end
 end
 
-function NpcRuntime.new(targets, world, random_state, behavior_table)
+function NpcRuntime.new(targets, world, random_state, behavior_table, obstruction)
     local runtime = setmetatable({ targets = {}, actors = {}, world = nil,
-        random_state = nil, behavior_table = nil }, NpcRuntime)
-    runtime:set_targets(targets, world, random_state, behavior_table)
+        random_state = nil, behavior_table = nil, obstruction = obstruction }, NpcRuntime)
+    runtime:set_targets(targets, world, random_state, behavior_table, obstruction)
     return runtime
 end
 
-function NpcRuntime:set_targets(targets, world, random_state, behavior_table)
+function NpcRuntime:set_targets(targets, world, random_state, behavior_table, obstruction)
     self.targets = targets or {}
     self.world = world or self.world
     self.random_state = random_state or self.random_state
     self.behavior_table = behavior_table or self.behavior_table
+    self.obstruction = obstruction or self.obstruction
     self.actors = {}
     if self.world and self.random_state and self.behavior_table then
         for index, target in ipairs(self.targets) do
             self.actors[index] = NpcActor.new(target, self.world, self.random_state,
-                self.behavior_table)
+                self.behavior_table, self.obstruction)
         end
     end
 end

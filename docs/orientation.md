@@ -34,7 +34,8 @@ records complete. `love/game/combat.lua` owns the first-hit object resolver, and
 `love/game/player_combat.lua` plus `love/game/random.lua` to resolve physical damage before
 `love/game/npc_runtime.lua` advances delayed NPC recovery. `love/game/target.lua` and
 `love/game/damage_reaction.lua` own the deferred damage state transition; `love/world/props.lua` loads the
-checked-in authored prop placements and voxel models; `love/world/actors.lua` parses the six
+checked-in authored prop placements and voxel models, while `love/world/prop_collision.lua` indexes
+their solid feet footprints without changing terrain floors; `love/world/actors.lua` parses the six
 authored actor placements; and `love/render/diorama.lua` draws a current 2.5D adapter.
 `bootstrap.py` validates and passes the configured base ROM, `love/assets/player.lua` decodes its
 normal/Moogle pose set, and `love/render/player.lua` presents the selected normal pose.

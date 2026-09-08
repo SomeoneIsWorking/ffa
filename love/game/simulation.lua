@@ -9,7 +9,7 @@ Simulation.FACING = {
     south = "south",
 }
 
-function Simulation.new(start_position, navigation)
+function Simulation.new(start_position, navigation, obstruction)
     assert(start_position and navigation, "simulation requires authored start and navigation")
     return setmetatable({
         position = { x = start_position.x, y = start_position.y, z = start_position.z },
@@ -17,6 +17,7 @@ function Simulation.new(start_position, navigation)
         walking = false,
         tick_count = 0,
         navigation = navigation,
+        obstruction = obstruction,
     }, Simulation)
 end
 
@@ -50,6 +51,9 @@ function Simulation:tick(actions)
     self.facing = direction
     local floor = self.navigation:floor_for_step(self.position, destination)
     if floor == nil then
+        return false
+    end
+    if self.obstruction and self.obstruction:blocks_step(destination, floor) then
         return false
     end
     destination.y = floor

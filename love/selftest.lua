@@ -11,6 +11,7 @@ local Target = require("love.game.target")
 local DamageReaction = require("love.game.damage_reaction")
 local NpcMotion = require("love.game.npc_motion")
 local Props = require("love.world.props")
+local PropCollision = require("love.world.prop_collision")
 local Actors = require("love.world.actors")
 local PlayerRender = require("love.render.player")
 local Player = require("love.assets.player")
@@ -141,6 +142,16 @@ local simulation = Simulation.new(world.spawn, world)
 assert(simulation:tick({ right = true, left = true, up = true, down = true }))
 assert(simulation.position.x == 1 + Simulation.STEP)
 assert(simulation.facing == Simulation.FACING.east)
+local blocking_model = { size = { x = 1, y = 1, z = 1 },
+    voxels = { { x = 0, y = 0, z = 0 } } }
+local player_blocker = PropCollision.new({ entries = { {
+    model = blocking_model, position = { x = 1.03125, y = 0, z = 1.03125 },
+} } })
+assert(player_blocker:occupied_footprint_count() == 1
+    and player_blocker:blocks_step({ x = 1, y = 0, z = 1 }, 0)
+    and not player_blocker:blocks_step({ x = 1, y = 0, z = 2 }, 0))
+local blocked_simulation = Simulation.new({ x = 0.9375, y = 0, z = 1 }, world, player_blocker)
+assert(not blocked_simulation:tick({ right = true }))
 local input = Input.new()
 input:keypressed("right")
 input:keypressed("left")
@@ -309,6 +320,16 @@ local moving_npcs = NpcRuntime.new({ behavior_target }, world,
     { next_byte = function() return 0 end }, behavior_table)
 moving_npcs:tick({ x = 1, y = 0, z = 1 }, 19)
 assert(behavior_target.position.z == 1 + 2 / 16 and behavior_target.current_behavior == 4)
+local npc_blocker = PropCollision.new({ entries = { {
+    model = blocking_model, position = { x = 1.03125, y = 0, z = 1.15625 },
+} } })
+behavior_target.position = { x = 1, y = 0, z = 1 }
+behavior_target.behavior_delay = 1
+behavior_target.current_behavior = 0
+local blocked_npcs = NpcRuntime.new({ behavior_target }, world,
+    { next_byte = function() return 0 end }, behavior_table, npc_blocker)
+blocked_npcs:tick({ x = 1, y = 0, z = 1 }, 19)
+assert(behavior_target.position.z == 1 and behavior_target.current_behavior == 4)
 local projectile_behavior_table = { [0] = string.rep(string.char(0), 16) .. string.char(2)
     .. string.rep(string.char(0), 15) }
 behavior_target.position = { x = 1, y = 0, z = 1 }
@@ -408,6 +429,11 @@ for _, entry in ipairs(real_props.entries) do
     real_voxel_count = real_voxel_count + #entry.model.voxels
 end
 assert(#real_props.entries == 8 and real_voxel_count == 9934)
+local real_prop_collision = PropCollision.new(real_props)
+assert(real_prop_collision:occupied_footprint_count() > 0
+    and real_prop_collision:blocks_step({ x = 75, y = 3, z = 44 }, 3)
+    and not real_prop_collision:blocks_step({ x = 77, y = 3, z = 44.5 }, 3)
+    and real_prop_collision:blocks_step({ x = 79, y = 3, z = 43.5 }, 3))
 local real_rom = real_fs:read("third_party/FFA-Disassembly/rom.gb")
 local rabite = Npc.decode_actor_definition(real_rom, Npc.TARGET_ACTOR_ID)
 assert(rabite and rabite.actor_name == "NPC_RABBITE" and rabite.stat_table_index == 0x11
@@ -464,6 +490,18 @@ assert(projectile_spawn.ok and projectile_spawn.spawned and #projectile_spawn.pr
 local projectile_tick = projectile_runtime:tick({ x = 1.5, y = 0, z = 1 }, {})
 assert(projectile_tick.ok and #projectile_tick.hits == 1 and projectile_tick.hits[1].damage == 11
     and #projectile_runtime.projectiles == 0)
+local projectile_blocker = PropCollision.new({ entries = { {
+    model = blocking_model, position = { x = 1.53125, y = 0, z = 1.03125 },
+} } })
+local blocked_projectile_runtime = ProjectileRuntime.new()
+blocked_projectile_runtime:configure(projectile_tables.definitions, world,
+    { next_byte = function() return 0 end }, { total_dp = 0, elemental_resistances = 0 },
+    projectile_blocker)
+assert(blocked_projectile_runtime:spawn({ position = { x = 1, y = 0, z = 1 },
+    direction = 1, owner_object_id = 7, projectile_type = 0 }, { x = 99, y = 0, z = 99 }).spawned)
+local blocked_projectile_tick = blocked_projectile_runtime:tick({ x = 99, y = 0, z = 99 }, {})
+assert(blocked_projectile_tick.ok and blocked_projectile_tick.results[1].phase == "blocked"
+    and #blocked_projectile_runtime.projectiles == 0)
 local free_projectile = NpcProjectile.create(projectile_tables.definitions[1],
     { x = 1, y = 0, z = 1 }, 1, 7, { x = 1.5, y = 0, z = 1 })
 assert(free_projectile and free_projectile.movement_speed >= 4

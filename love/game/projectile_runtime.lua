@@ -37,11 +37,12 @@ function ProjectileRuntime.new()
         last_hit = nil }, ProjectileRuntime)
 end
 
-function ProjectileRuntime:configure(definitions, world, random_state, player_combat)
+function ProjectileRuntime:configure(definitions, world, random_state, player_combat, obstruction)
     self.definitions = definitions
     self.world = world
     self.random_state = random_state
     self.player_combat = player_combat
+    self.obstruction = obstruction
 end
 
 function ProjectileRuntime:spawn(request, target_position)
@@ -115,7 +116,11 @@ function ProjectileRuntime:tick(player_position, targets)
             owner_state = self:_owner_state(targets, projectile.owner_object_id)
         end
         local result = projectile:tick(function(from, destination)
-            return self.world:floor_for_step(from, destination)
+            local floor = self.world:floor_for_step(from, destination)
+            if floor ~= nil and self.obstruction and self.obstruction:blocks_step(destination, floor) then
+                return nil
+            end
+            return floor
         end, player_position, owner_state)
         if not result.ok then
             return failure(string.format("projectile slot %d failed: %s", index - 1, result.error))

@@ -45,6 +45,7 @@ LUA_FILES = (
     "love/world/terrain.lua",
     "love/world/actors.lua",
     "love/world/props.lua",
+    "love/world/prop_collision.lua",
     "love/render/diorama.lua",
     "love/render/player.lua",
     "love/render/palette.lua",
