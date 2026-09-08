@@ -9,6 +9,7 @@ local Combat = require("love.game.combat")
 local WeaponDamage = require("love.game.weapon_damage")
 local Target = require("love.game.target")
 local DamageReaction = require("love.game.damage_reaction")
+local NpcMotion = require("love.game.npc_motion")
 
 local files = {
     ["data/diorama/terrain/00-00-00.terrain"] = "level-row 0 0 0 0 0 0 0 0 0 0 0\n"
@@ -136,10 +137,48 @@ expired.collision_flags = 0x11
 local expired_result = DamageReaction.tick(expired)
 assert(expired_result.ok and expired_result.apply_pending_damage and expired_result.state.damage_timer == 0
     and expired_result.state.collision_flags == 0x21)
+local motion_input = {
+    backward = false, direction = 0x01, phase = 0,
+    position = { x = 1, y = 0, z = 1 }, source = { x = 8, y = 8 },
+    object_speed = 2, collision_flags = 0,
+    floor_query = function(_, destination) return destination.x <= 2 and 0 or nil end,
+}
+local motion = NpcMotion.dispatch(motion_input)
+assert(motion.ok and motion.movement == "forward" and motion.action_result == 1
+    and motion.source_pixels.x == 10 and motion.position.x == 1 + 2 / 16
+    and motion.object_direction_byte == 0x91)
+motion_input.source = { x = 14, y = 8 }
+motion_input.position = { x = 1.875, y = 0, z = 1 }
+motion = NpcMotion.dispatch(motion_input)
+assert(motion.ok and motion.movement == "grid_complete" and motion.action_result == 2
+    and motion.source_pixels.x == 16 and motion.object_direction_byte == 0x11)
+motion_input.backward = true
+motion_input.source = { x = 12, y = 8 }
+motion_input.position = { x = 1.75, y = 0, z = 1 }
+motion = NpcMotion.dispatch(motion_input)
+assert(motion.ok and motion.movement == "backward" and motion.direction == 0x02
+    and motion.source_pixels.x == 10)
+motion_input.floor_query = function() return nil end
+motion_input.source = { x = 10, y = 8 }
+motion_input.position = { x = 1.625, y = 0, z = 1 }
+motion = NpcMotion.dispatch(motion_input)
+assert(motion.ok and motion.movement == "authored_obstruction" and motion.action_result == 2
+    and motion.source_pixels.x == 10 and motion.object_direction_byte == 0x01)
+motion_input.backward = false
+motion_input.direction = 0x02
+motion_input.source = { x = 8, y = 16 }
+motion_input.position = { x = 0.5, y = 0, z = 1 }
+motion_input.floor_query = function() return 0 end
+motion = NpcMotion.dispatch(motion_input)
+assert(motion.ok and motion.movement == "playfield_boundary" and motion.action_result == 2
+    and motion.source_pixels.x == 8 and motion.object_direction_byte == 0x02)
+local invalid_motion = NpcMotion.dispatch({ direction = 1, phase = 0, position = {}, source = {},
+    object_speed = 1, collision_flags = 0, floor_query = function() return 0 end })
+assert(not invalid_motion.ok)
 local app = App.new(fs)
 app:load()
 assert(app.simulation ~= nil and app.world ~= nil)
 app.input:keypressed("z")
 app:update(1 / 59.727500569606)
 assert(app.simulation.tick_count == 1 and app.attack.state == Attack.ATTACK)
-print("love selftest: terrain, movement, input, combat, weapon damage, and NPC recovery passed")
+print("love selftest: terrain, movement, combat, NPC recovery, and authored NPC motion passed")

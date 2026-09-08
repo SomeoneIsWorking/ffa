@@ -684,7 +684,8 @@ priority; `love/game/attack.lua` preserves the A/B edge gate, active-object/Moog
 dispatcher-return transition; and `love/game/combat.lua` preserves the first eligible object resolver
 and directional shield decision while `love/game/weapon_damage.lua` preserves the injected-RNG
 physical damage scalar. `love/game/target.lua` and `love/game/damage_reaction.lua` preserve marked
-deferred HP, recovery timing, direction reversal, and collision restoration. The Lua selftest passes
+deferred HP, recovery timing, direction reversal, and collision restoration; `love/game/npc_motion.lua`
+preserves authored-floor NPC stepping and grid completion. The Lua selftest passes
 against synthetic discriminators, and a real-source parse loads
 3,764 authored cells, 21 climb records, and spawn `(77, 3, 44.5)`.
 
