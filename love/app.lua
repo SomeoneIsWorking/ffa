@@ -7,6 +7,9 @@ local Player = require("love.assets.player")
 local AttackAssets = require("love.assets.attack")
 local ActiveAttack = require("love.game.active_attack")
 local AttackRuntime = require("love.game.attack_runtime")
+local NpcRuntime = require("love.game.npc_runtime")
+local PlayerCombat = require("love.game.player_combat")
+local Random = require("love.game.random")
 local NpcRoster = require("love.assets.npc_roster")
 local Diorama = require("love.render.diorama")
 
@@ -59,6 +62,9 @@ function App.new(filesystem, arguments)
         input = Input.new(),
         attack = Attack.new(),
         attack_runtime = AttackRuntime.new(),
+        npc_runtime = NpcRuntime.new(),
+        player_combat = nil,
+        random_state = nil,
         attack_frame = nil,
         attack_programs = nil,
         accumulator = 0,
@@ -97,6 +103,13 @@ function App:load()
             assert(attack_frame, attack_error)
             self.attack_frame = attack_frame
             self.attack_programs = attack_frame.programs
+            local player_combat, combat_error = PlayerCombat.from_rom(rom)
+            assert(player_combat, combat_error)
+            local random_state, random_error = Random.from_rom(rom, 0, 0)
+            assert(random_state, random_error)
+            self.player_combat = player_combat
+            self.random_state = random_state
+            self.attack_runtime:configure(player_combat, random_state)
         end
         return { world = world, props = props, actors = actors, player_poses = player_poses }
     end)
@@ -108,6 +121,7 @@ function App:load()
     self.props = world_or_error.props
     self.actors = world_or_error.actors
     self.targets = self.actors
+    self.npc_runtime:set_targets(self.targets)
     self.player_poses = world_or_error.player_poses
     self.simulation = Simulation.new(self.world.spawn, self.world)
     self.simulation.poses = self.player_poses
@@ -155,6 +169,7 @@ function App:update(delta_seconds)
             end
         end
         local movement = self.attack_runtime:is_active() and {} or frame.actions
+        self.npc_runtime:tick()
         self.simulation:tick(movement)
         self.accumulator = self.accumulator - App.FIXED_STEP_SECONDS
         ticks = ticks + 1

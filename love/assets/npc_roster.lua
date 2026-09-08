@@ -44,6 +44,17 @@ function NpcRoster.from_filesystem(fs, path, rom)
         entry.stats = stats
         entry.active = true
         entry.current_hp = stats.base_hp
+        entry.pending_damage = 0
+        entry.behavior_delay = 1
+        entry.movement_speed = stats.speed
+        entry.default_movement_speed = stats.speed
+        entry.damage_timer = 0
+        entry.saved_speed = 0
+        entry.pending_pose_selector = 0xFF
+        entry.action_counter = 0
+        entry.status_flags = 0
+        entry.current_behavior = 0
+        entry.action_phase = 0
         entry.collision_flags = definition.collision_byte
         entry.default_collision_flags = definition.collision_byte
         entry.direction = 2 ^ source_entry.direction_index

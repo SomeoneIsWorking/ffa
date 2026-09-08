@@ -30,8 +30,10 @@ files and answers floor/climb queries; `love/game/attack.lua` owns the ported A/
 `love/game/active_attack.lua` owns their fixed-tick record timeline and source-space probe;
 `love/game/attack_runtime.lua` owns record-placement collision dispatch and the per-target hit
 latch; `love/app.lua` starts that runtime on the accepted A edge and blocks movement until its
-records complete. `love/game/combat.lua` owns the first-hit object resolver, while `love/game/target.lua` and
-`love/game/damage_reaction.lua` own deferred NPC damage/recovery; `love/world/props.lua` loads the
+records complete. `love/game/combat.lua` owns the first-hit object resolver, and the runtime uses
+`love/game/player_combat.lua` plus `love/game/random.lua` to resolve physical damage before
+`love/game/npc_runtime.lua` advances delayed NPC recovery. `love/game/target.lua` and
+`love/game/damage_reaction.lua` own the deferred damage state transition; `love/world/props.lua` loads the
 checked-in authored prop placements and voxel models; `love/world/actors.lua` parses the six
 authored actor placements; and `love/render/diorama.lua` draws a current 2.5D adapter.
 `bootstrap.py` validates and passes the configured base ROM, `love/assets/player.lua` decodes its

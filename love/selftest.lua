@@ -17,6 +17,9 @@ local Player = require("love.assets.player")
 local AttackAssets = require("love.assets.attack")
 local ActiveAttack = require("love.game.active_attack")
 local AttackRuntime = require("love.game.attack_runtime")
+local NpcRuntime = require("love.game.npc_runtime")
+local PlayerCombat = require("love.game.player_combat")
+local Random = require("love.game.random")
 local Npc = require("love.assets.npc")
 local NpcRoster = require("love.assets.npc_roster")
 local ProbeController = require("love.app.probe")
@@ -84,6 +87,28 @@ assert(attack_runtime:is_active() and attack_runtime.last_hit_target == 7
     and attack_runtime.last_collision_direction == 0x08)
 attack_runtime:tick({ runtime_target })
 assert(attack_runtime.last_hit_target == 7 and runtime_target.current_hp == 10)
+local damage_runtime = AttackRuntime.new()
+damage_runtime:configure({ attack_power = 20, attack_elements = 0,
+    weapon_bonus_elements = 0, will_charge = 0 }, { next_byte = function() return 0 end })
+local damage_target = {
+    object_id = 7, active = true, current_hp = 50, pending_damage = 0,
+    collision_flags = 0x90, default_collision_flags = 0x90, behavior_delay = 1,
+    movement_speed = 2, default_movement_speed = 2, damage_timer = 0, saved_speed = 0,
+    pending_pose_selector = 0xFF, action_counter = 0, status_flags = 0,
+    current_behavior = 0x10, action_phase = 2, direction = 0x02,
+    stats = { physical_defense = 1, weakness_mask = 0, immunity_mask = 0 },
+    position = { x = 3, y = 1, z = 4 },
+}
+assert(damage_runtime:begin(sword_frame, sword_frame.programs[8], 3,
+    { x = 2, y = 1, z = 4 }, { damage_target }))
+assert(damage_runtime.last_hit_damage == 19 and damage_target.pending_damage == 0x8013
+    and damage_target.damage_timer == 0x3C and damage_target.collision_flags == 0x10)
+local npc_runtime = NpcRuntime.new({ damage_target })
+for _ = 1, 70 do
+    npc_runtime:tick()
+end
+assert(damage_target.current_hp == 31 and damage_target.pending_damage == 0
+    and damage_target.damage_timer == 0 and damage_target.collision_flags == 0x90)
 
 local files = {
     ["data/diorama/terrain/00-00-00.terrain"] = "level-row 0 0 0 0 0 0 0 0 0 0 0\n"
@@ -353,7 +378,16 @@ assert(not Npc.decode_actor_definition("", Npc.TARGET_ACTOR_ID))
 local real_roster, roster_error = NpcRoster.from_filesystem(real_fs,
     "data/diorama/native-actors.txt", real_rom)
 assert(real_roster and not roster_error and #real_roster.entries == 6
-    and real_roster.entries[1].pose and #real_roster.entries[1].pose.tiles == 2)
+    and real_roster.entries[1].pose and #real_roster.entries[1].pose.tiles == 2
+    and real_roster.entries[1].stats and real_roster.entries[1].pending_damage == 0)
+local player_combat, player_combat_error = PlayerCombat.from_rom(real_rom)
+assert(player_combat and not player_combat_error and player_combat.attack_power == 6
+    and player_combat.total_dp == 6 and player_combat.weapon_id == 1)
+local random_state, random_error = Random.from_rom(real_rom, 0, 0)
+assert(random_state and not random_error)
+local expected_random = (real_rom:byte(Random.TABLE_OFFSET + 2)
+    + real_rom:byte(Random.TABLE_OFFSET + 1)) % 256
+assert(random_state:next_byte() == expected_random and random_state.state0 == 1)
 local function put_bytes(data, offset, bytes)
     return data:sub(1, offset) .. bytes .. data:sub(offset + #bytes + 1)
 end

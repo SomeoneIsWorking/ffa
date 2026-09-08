@@ -1,5 +1,8 @@
 local Combat = require("love.game.combat")
 local ActiveAttack = require("love.game.active_attack")
+local DamageReaction = require("love.game.damage_reaction")
+local Target = require("love.game.target")
+local WeaponDamage = require("love.game.weapon_damage")
 
 local AttackRuntime = {}
 AttackRuntime.__index = AttackRuntime
@@ -7,10 +10,18 @@ AttackRuntime.__index = AttackRuntime
 function AttackRuntime.new()
     return setmetatable({
         timeline = nil,
+        player_combat = nil,
+        random_state = nil,
         hit_targets = {},
         last_hit_target = -1,
         last_collision_direction = 0,
+        last_hit_damage = -1,
     }, AttackRuntime)
+end
+
+function AttackRuntime:configure(player_combat, random_state)
+    self.player_combat = player_combat
+    self.random_state = random_state
 end
 
 function AttackRuntime:begin(frame_definition, program, facing, position, targets)
@@ -22,6 +33,7 @@ function AttackRuntime:begin(frame_definition, program, facing, position, target
     self.hit_targets = {}
     self.last_hit_target = -1
     self.last_collision_direction = 0
+    self.last_hit_damage = -1
     self:_resolve_current(targets)
     return true
 end
@@ -56,6 +68,46 @@ function AttackRuntime:_resolve_current(targets)
     self.hit_targets[hit.target_id] = true
     self.last_hit_target = hit.target_id
     self.last_collision_direction = hit.collision_direction
+    self:_apply_hit(targets or {}, hit)
+end
+
+function AttackRuntime:_apply_hit(targets, hit)
+    if hit.shielded or not self.player_combat or not self.random_state then
+        self.last_hit_damage = 0
+        return
+    end
+    local target
+    for _, candidate in ipairs(targets) do
+        if candidate.object_id == hit.target_id then
+            target = candidate
+            break
+        end
+    end
+    assert(target, "attack collision resolved an absent target")
+    local random_byte = self.random_state:next_byte()
+    local stats = target.stats or {}
+    local damage = WeaponDamage.resolve({
+        attack_power = self.player_combat.attack_power,
+        physical_defense = stats.physical_defense or 0,
+        attack_elements = self.player_combat.attack_elements,
+        weapon_bonus_elements = self.player_combat.weapon_bonus_elements,
+        weakness_mask = stats.weakness_mask or 0,
+        immunity_mask = stats.immunity_mask or 0,
+        charge = self.player_combat.will_charge,
+        random_byte = random_byte,
+    })
+    assert(damage.ok, damage.error)
+    self.last_hit_damage = damage.queued_damage
+    if damage.elementally_immune or damage.base_damage == 0 then
+        self.last_hit_damage = 0
+        return
+    end
+    assert(Target.queue_damage(target, damage.queued_damage))
+    local reaction = DamageReaction.begin(target, hit.collision_direction)
+    assert(reaction.ok, reaction.error)
+    for key, value in pairs(reaction.state) do
+        target[key] = value
+    end
 end
 
 return AttackRuntime

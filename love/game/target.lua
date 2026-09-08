@@ -62,7 +62,7 @@ function Target:has_marked_damage()
 end
 
 function Target:apply_pending_damage()
-    if not self:has_marked_damage() then
+    if not Target.has_marked_damage(self) then
         return { applied = false, damage = 0, remaining_hp = self.current_hp, defeated = self.current_hp == 0 }
     end
     local damage = self.pending_damage - 0x8000

@@ -45,8 +45,8 @@ The current LÖVE2D slice opens directly on the authored terrain view. Arrow key
 player at one 1/16-cell per fixed FFA logic tick. When `FFA_ROM`, `.env`, `--rom`, or a supported
 repo-local drop-in supplies the validated base ROM, its normal player pose is rendered; the startup
 ROM/slot flow from the Godot reference is not yet part of this target. The authored NPC placements
-also render their source-selected idle poses; attack-record collision reporting is wired, while actor
-behavior, object collision, damage/recovery, and other weapon execution remain open.
+also render their source-selected idle poses; attack-record collision and physical damage/recovery
+are wired, while actor behavior, object collision, and other weapon execution remain open.
 
 Developer-only interactive probing uses the maintained LÖVE fork's optional Lucent-backed module:
 `./run.sh -- --probe --probe-port 32123`, `POST /command` with form fields such as
