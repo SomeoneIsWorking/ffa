@@ -29,6 +29,7 @@ LUA_FILES = (
     "love/game/npc_runtime.lua",
     "love/game/npc_actor.lua",
     "love/game/npc_action.lua",
+    "love/game/npc_collision_adapter.lua",
     "love/game/npc_behavior.lua",
     "love/game/npc_projectile.lua",
     "love/game/player_hit_damage.lua",

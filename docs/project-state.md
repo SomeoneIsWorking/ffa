@@ -713,6 +713,10 @@ at the measured delay/proximity/HP cadence, while `love/game/npc_action.lua` and
 walk-in-place family through the authored floor owner. `love/world/prop_collision.lua` indexes the
 solid voxel feet footprints and is injected into player, NPC, and projectile floor-step queries; the
 selftest proves both real prop blockers and open floor beside them. The actor emits source `$02` requests;
+`love/game/npc_collision_adapter.lua` now dispatches source `$c4-$df` alternate actions with the
+measured nearest-tile, direction, collision-field, mode, and authored-floor preflight, followed by
+the matching one-step displacement and terminal phase; its selftest covers allowed, playfield,
+and authored-obstruction outcomes through the actor runtime.
 `love/assets/projectile.lua` decodes all 40 projectile rows and `love/game/npc_projectile.lua`
 executes the source `$60` melee, `$62` cardinal, and `$72` free-direction movement families through
 `love/game/projectile_runtime.lua`'s three slots. `love/game/projectile_damage.lua` applies the

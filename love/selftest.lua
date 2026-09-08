@@ -21,6 +21,7 @@ local AttackRuntime = require("love.game.attack_runtime")
 local NpcRuntime = require("love.game.npc_runtime")
 local NpcBehavior = require("love.game.npc_behavior")
 local NpcAction = require("love.game.npc_action")
+local NpcCollisionAdapter = require("love.game.npc_collision_adapter")
 local NpcProjectile = require("love.game.npc_projectile")
 local PlayerCombat = require("love.game.player_combat")
 local PlayerHitDamage = require("love.game.player_hit_damage")
@@ -303,6 +304,33 @@ local projectile_request = NpcAction.dispatch(NpcAction.SPAWN_PROJECTILE, 8, 0,
     { projectile_type = 0, owner_object_id = 7 })
 assert(projectile_request.ok and projectile_request.projectile_spawn_request
     and projectile_request.projectile_type == 0 and projectile_request.owner_object_id == 7)
+local alternate_action = NpcCollisionAdapter.dispatch(0xC4, 0, 0x91,
+    { x = 16, y = 16 }, { x = 1, y = 0, z = 1 }, 1,
+    function() return 0 end)
+assert(alternate_action.ok and not alternate_action.complete
+    and alternate_action.movement == "alternate_gridless"
+    and alternate_action.position.x == 2)
+local alternate_complete = NpcCollisionAdapter.dispatch(0xC4, 1, 0x91,
+    { x = 16, y = 16 }, alternate_action.position, 1,
+    function() return 0 end)
+assert(alternate_complete.ok and alternate_complete.complete
+    and alternate_complete.restore_collision_flags)
+local alternate_boundary = NpcCollisionAdapter.dispatch(0xC4, 0, 0x91,
+    { x = 8, y = 8 }, { x = 1, y = 0, z = 1 }, 1,
+    function() return 0 end)
+assert(alternate_boundary.ok and not alternate_boundary.collision_preflight.allowed
+    and alternate_boundary.collision_preflight.reason == "playfield_boundary")
+local alternate_obstruction = NpcCollisionAdapter.dispatch(0xC4, 0, 0x91,
+    { x = 16, y = 16 }, { x = 1, y = 0, z = 1 }, 1,
+    function(_, destination)
+        if destination.x == 1.5 then
+            return nil
+        end
+        return 0
+    end)
+assert(alternate_obstruction.ok and alternate_obstruction.complete
+    and alternate_obstruction.movement == "preflight_blocked"
+    and alternate_obstruction.collision_preflight.reason == "authored_floor_occupancy")
 local player_hit = PlayerHitDamage.resolve(10, 3, 0)
 assert(player_hit.ok and player_hit.base_damage == 8 and player_hit.damage == 8)
 local projectile_damage = ProjectileDamage.resolve(10, 1, 0, 3, 1, 0)
@@ -320,6 +348,23 @@ local moving_npcs = NpcRuntime.new({ behavior_target }, world,
     { next_byte = function() return 0 end }, behavior_table)
 moving_npcs:tick({ x = 1, y = 0, z = 1 }, 19)
 assert(behavior_target.position.z == 1 + 2 / 16 and behavior_target.current_behavior == 4)
+local alternate_target = {
+    object_id = 8, active = true, current_hp = 10, pending_damage = 0,
+    collision_flags = 0x91, default_collision_flags = 0x91, behavior_delay = 1,
+    movement_speed = 2, default_movement_speed = 2, damage_timer = 0, saved_speed = 0,
+    pending_pose_selector = 0xFF, action_counter = 0, status_flags = 0,
+    current_behavior = 0, action_phase = 0, direction = 0x01, object_speed = 2,
+    definition = { behavior_bytes = string.char(0, 0, 0, 0) }, stats = { projectile_type = 0 },
+    position = { x = 1, y = 0, z = 1 },
+}
+local alternate_behavior_table = { [0] = string.rep(string.char(0xC4), 0x20) }
+local alternate_npcs = NpcRuntime.new({ alternate_target }, world,
+    { next_byte = function() return 0 end }, alternate_behavior_table)
+local alternate_tick = alternate_npcs:tick({ x = 8, y = 0, z = 8 }, 19)
+assert(alternate_tick.ok and alternate_target.position.x == 2
+    and alternate_target.current_behavior == 0xC4 and alternate_npcs.actors[1].action_phase == 1)
+alternate_npcs:tick({ x = 8, y = 0, z = 8 }, 19)
+assert(alternate_target.current_behavior == 0 and alternate_npcs.actors[1].action_phase == 0)
 local npc_blocker = PropCollision.new({ entries = { {
     model = blocking_model, position = { x = 1.03125, y = 0, z = 1.15625 },
 } } })
@@ -552,4 +597,4 @@ app.input:keypressed("z")
 app:update(1 / 59.727500569606)
 assert(app.simulation.tick_count == 1 and app.attack.state == Attack.ATTACK
     and app.attack_runtime and app.attack_runtime:is_active())
-print("love selftest: terrain, movement, combat, NPC behavior/action/projectiles, props, ROM decoders passed")
+print("love selftest: terrain, movement, combat, NPC behavior/actions/projectiles, props, ROM decoders passed")

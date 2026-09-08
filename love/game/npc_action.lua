@@ -1,4 +1,5 @@
 local NpcMotion = require("love.game.npc_motion")
+local NpcCollisionAdapter = require("love.game.npc_collision_adapter")
 
 local NpcAction = {}
 
@@ -98,6 +99,10 @@ function NpcAction.dispatch(action, direction, phase, position, floor_query, con
         return failure("NPC action requires a byte action, direction, phase, position and floor query")
     end
     if is_noop(action) then return complete(direction, position) end
+    if NpcCollisionAdapter.is_action(action) then
+        return NpcCollisionAdapter.dispatch(action, phase, context.collision_flags,
+            context.actor_source, position, direction, floor_query)
+    end
     if action == NpcAction.SPAWN_PROJECTILE then
         if type(context.projectile_type) ~= "number" or context.projectile_type < 0
             or context.projectile_type ~= math.floor(context.projectile_type)
