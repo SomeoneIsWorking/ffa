@@ -91,5 +91,5 @@ function love.filedropped(file)
 end
 
 function love.quit()
-    require("love.render.diorama").release()
+    if app then app:release() end
 end

@@ -1,6 +1,8 @@
 local Codes = require("love.assets.ffa_text_codes")
 local HudTiles = require("love.assets.hud_tiles")
 local Font = require("love.render.ffa_font")
+local StatusHud = require("love.render.status_hud")
+local WillBar = require("love.render.will_bar")
 local Window = require("love.render.ffa_window")
 local Status = require("love.render.status")
 local Message = require("love.render.message")
@@ -18,7 +20,8 @@ local function graphics_probe()
     local graphics = {
         newImage = function() return image end,
         newQuad = function(x, y, width, height, atlas_width, atlas_height)
-            assert(width == 8 and height == 8 and atlas_width == 128 and atlas_height == 48)
+            assert(width == 8 and height == 8 and atlas_width == 128
+                and (atlas_height == 48 or atlas_height == 24))
             return { x = x, y = y }
         end,
         setColor = function() end,
@@ -32,7 +35,7 @@ local function graphics_probe()
         end,
     }
     local image_api = { newImageData = function(width, height)
-        assert(width == 128 and height == 48)
+        assert(width == 128 and (height == 48 or height == 24))
         return { setPixel = function(_, x, y, red, green, blue, alpha)
             assert(x >= 0 and x < width and y >= 0 and y < height)
             assert(red == 1 and green == 1 and blue == 1)
@@ -48,10 +51,50 @@ function Selftest.run(rom)
     assert(assets, err)
     assert(HudTiles.validate(assets) and #assets.font == 96 and #assets.status == 48)
     assert(assets.font_source.rom_offset == 0x22A00 and assets.status_source.rom_offset == 0x22700)
+    assert(assets.top_row_source.rom_offset == HudTiles.TOP_ROW_OFFSET
+        and assets.will_row_source.rom_offset == HudTiles.WILL_EMPTY_OFFSET)
+    for index = 1, HudTiles.SCREEN_ROW_TILES do
+        assert(assets.top_row[index] == rom:byte(HudTiles.TOP_ROW_OFFSET + index))
+        assert(assets.will_empty_row[index] == rom:byte(HudTiles.WILL_EMPTY_OFFSET + index))
+    end
+    assert(assets.top_row[2] == 0x41 and assets.top_row[3] == 0x49
+        and assets.top_row[15] == 0x40)
+    assert(assets.will_empty_row[2] == 0xF8 and assets.will_empty_row[3] == 0xFA
+        and assets.will_empty_row[19] == 0xFE)
     assert(not HudTiles.decode(rom:sub(1, HudTiles.FONT_OFFSET)))
     assert(not HudTiles.decode(nil))
     local invalid = { font = assets.font, status = { { 5 } } }
     assert(not HudTiles.validate(invalid))
+    invalid = { font = assets.font, status = assets.status, top_row = assets.top_row }
+    assert(not HudTiles.validate(invalid))
+    local top = assert(StatusHud.top_row(assets.top_row, 19, 6, 50))
+    assert(top[6] == 0x31 and top[7] == 0x39 and top[13] == 0x36
+        and top[19] == 0x35 and top[20] == 0x30)
+    assert(assets.top_row[7] == 0x7F and assets.top_row[13] == 0x7F,
+        "live numbers must not mutate the decoded source row")
+    local wide = assert(StatusHud.top_row(assets.top_row, 0xFFFF, 0xFFFF, 0xFFFF))
+    assert(wide[3] == 0x36 and wide[7] == 0x35
+        and wide[9] == 0x36 and wide[13] == 0x35
+        and wide[16] == 0x36 and wide[20] == 0x35,
+        "source 16-bit number writer may replace label tiles for five-digit HP/MP")
+    assert(not StatusHud.top_row(assets.top_row, -1, 0, 0)
+        and not StatusHud.top_row(assets.top_row, 0, 0x10000, 0)
+        and not StatusHud.top_row(assets.top_row, 0, 0, 0x10000))
+    local empty = assert(WillBar.tiles(assets.will_empty_row, 0))
+    assert(empty[3] == 0xFA and empty[18] == 0xFA)
+    local partial = assert(WillBar.tiles(assets.will_empty_row, 3))
+    assert(partial[3] == 0xFD and partial[4] == 0xFA)
+    partial = assert(WillBar.tiles(assets.will_empty_row, 4))
+    assert(partial[3] == 0xF9 and partial[4] == 0xFA)
+    partial = assert(WillBar.tiles(assets.will_empty_row, 63))
+    assert(partial[3] == 0xF9 and partial[17] == 0xF9 and partial[18] == 0xFD)
+    local full = assert(WillBar.tiles(assets.will_empty_row, 64))
+    assert(full[3] == 0xF9 and full[18] == 0xF9 and full[19] == 0xFE)
+    assert(assets.will_empty_row[3] == 0xFA,
+        "live Will tiles must not mutate the decoded source row")
+    assert(not WillBar.tiles(assets.will_empty_row, -1)
+        and not WillBar.tiles(assets.will_empty_row, 65)
+        and not WillBar.tiles(assets.will_empty_row, 0 / 0))
     local nonzero, different = 0, false
     for index = 1, 64 do
         if assets.font[0x77 - HudTiles.FONT_TILE_BASE + 1][index] ~= 0 then nonzero = nonzero + 1 end
@@ -136,9 +179,18 @@ function Selftest.run(rom)
     assert(#calls.draws == before + #assert(Font.layout(source_line)),
         "source item icon text must use one atlas tile, not the diagnostic bracket name")
     assert(not font:draw_tile(0x1F, 0, 0, 1))
+    local hud = assert(StatusHud.new(assets, font))
+    before = #calls.draws
+    assert(hud:draw({ hp = 19, mana = 6, money = 50, will_charge = 3 }, 1280, 720))
+    assert(#calls.draws == before + 20 + 18 and calls.pixels == (96 + 48) * 64,
+        "live HUD must draw the source top row and Will row through both ROM atlases")
+    local fill = calls.fills[#calls.fills]
+    assert(fill.x == 240 and fill.y == 0 and fill.width == 800 and fill.height == 80)
+    assert(not hud:draw({ hp = -1, mana = 6, money = 50, will_charge = 3 }, 1280, 720))
+    hud:release()
     font:release()
     love = original_love
-    assert(calls.released == 1)
+    assert(calls.released == 2)
     return true
 end
 

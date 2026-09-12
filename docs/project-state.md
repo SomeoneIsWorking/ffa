@@ -679,6 +679,10 @@ art without a visible window or audio device; raised caps, sides, and voxel prop
 colours. The Lua test covers source-room mapping, atlas placement, invalid indices, GPU lifetime,
 and the retained no-ROM diagnostic floor. A direct comparison with the established Python ROM
 extractor found zero differences across all 128 metatiles and 32,768 source pixels.
+The LÖVE session also draws live HP, mana, money, and Will over the 20×2 source HUD rows
+using decoded FFA font/status tiles. A maintained-fork 1280×720 offscreen capture showed the
+HUD over the live 3D scene without a display or audio device; the real-ROM selftest checks
+every source row byte, number placement, partial/full Will tiles, and both GPU atlas lifetimes.
 
 Gap: the current palette is the base game's four-shade LCD presentation rather than the complete DX
 semantic palette path. Raised terrain and authored props still use a diagnostic clay palette;
@@ -775,6 +779,15 @@ window, fresh-button dismissal, and deferred application boundary; `love/render/
 the currently visible label and rows without owning that lifecycle. The app now queues a projectile's
 successful status roll and applies it only after the window closes, while periodic status ticks run
 through the same fixed-step session.
+`love/assets/hud_tiles.lua` decodes bank-$02's exact 20-tile default top and empty-Will
+rows alongside the bank-$08 font/status art. `love/render/status_hud.lua` writes live HP,
+mana, and money digits with the source field endpoints and renders
+`love/render/will_bar.lua`'s four-charge-per-cell meter. The shared atlas owner uploads
+both decoded blocks only on first use and releases them on session reload/quit. The
+real-ROM selftest checks every source row byte, zero/partial/full Will, valid five-digit
+16-bit numbers that overwrite source labels, invalid values, actual draw counts/placement,
+and retained frame/dialog rendering. The maintained fork captured this HUD over the 3D
+scene offscreen with no window or audio device.
 `love/assets/rom_source.lua` validates the exact 256 KiB base image by size and SHA-1, while
 `love/assets/rom_store.lua` frames the accepted source path and bytes in a versioned private install
 and replaces it transactionally. `love/app/rom_setup.lua` loads that install on startup, accepts a
@@ -879,11 +892,11 @@ Engine smoke now exits nonzero on app initialization errors or a rejected explic
 zero exit did not establish gameplay readiness.
 
 Gap: complete FFA-derived art coverage, organic high-action actor timing,
-status-window audio and live status-bar presentation, non-projectile status sources, object-to-object and source-tile collision
+status-window audio, non-projectile status sources, object-to-object and source-tile collision
 outside map-$00 normal attack records,
 follow-up non-sword attack states and Fire homing/terminal behavior, source-timed level-up window/audio, room-script trigger integration, audio, room-story persistence/reconstruction,
 full UI, representative moving actor/terrain/prop occlusion verification, FFA-derived terrain
 materials, and complete 3D scene integration
 have not been ported. The optional
-interactive probe still requires a built `LOVE_PROBE=ON` forked engine; the installed stock binary
-cannot expose that control channel. The current 3D passes alone are not proof of the final scene.
+interactive probe requires the maintained fork built with `LOVE_PROBE=ON`.
+The current 3D passes alone are not proof of the final scene.

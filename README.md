@@ -61,8 +61,9 @@ collision, physical damage/recovery, the direct NPC behavior/action family, and 
 wired. Source room NPC setup now respects nested flag/else branches and stages flag writes until
 room construction succeeds; 21 map-$00 rooms still contain unported story opcodes. Reachable chest
 messages and status windows now use decoded FFA font glyphs and source frame tiles, including the
-source row-opening/closing presentation; the live status bar and natural room-story dialogue remain
-open. Authored voxel
+source row-opening/closing presentation. Live HP, MP, money, and Will now use the
+ROM's status font/tiles and source top/empty-Will rows; natural room-story dialogue remains open.
+Authored voxel
 props block player/NPC/projectile steps and the source `$20-$7f`,
 `$90-$9f`, `$b0-$bf`, and `$c4-$df` NPC action families are dispatched through their source
 profiles/preflight, while organic high-action presentation/timing, object-to-object/source-tile

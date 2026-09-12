@@ -46,6 +46,7 @@ local NativeMenuRender = require("love.render.native_menu")
 local LevelUpRender = require("love.render.level_up")
 local MessageRender = require("love.render.message")
 local FfaFont = require("love.render.ffa_font")
+local StatusHud = require("love.render.status_hud")
 
 local App = {}
 App.__index = App
@@ -87,6 +88,7 @@ function App.new(filesystem, arguments)
         player_poses = nil,
         map_art = nil,
         hud_font = nil,
+        status_hud = nil,
         input = Input.new(),
         attack = Attack.new(),
         attack_runtime = AttackRuntime.new(),
@@ -257,8 +259,7 @@ function App:queue_status_after_hit(hit)
 end
 
 function App:load(rom_bytes)
-    if self.hud_font then self.hud_font:release() end
-    self.hud_font = nil
+    self:release()
     self.rom_ready = false
     self.error_message = nil
     self.simulation = nil
@@ -413,6 +414,9 @@ function App:load(rom_bytes)
         local font, font_error = FfaFont.new(world_or_error.hud_tiles)
         assert(font, font_error)
         self.hud_font = font
+        local hud, hud_error = StatusHud.new(world_or_error.hud_tiles, font)
+        assert(hud, hud_error)
+        self.status_hud = hud
     end
     self.props = world_or_error.props
     self.prop_collision = PropCollision.new(self.props)
@@ -637,27 +641,24 @@ function App:draw()
     end
     Diorama.draw(self.world, self.simulation, width, height, self.props, self.actors,
         self.projectile_runtime.projectiles, self.chests, self.map_art)
+    local hud_drawn, hud_error = self.status_hud:draw({ hp = self.player_vitals.current_hp,
+        mana = self.player_mana.current_mana, money = self.progression.money,
+        will_charge = self.will_charge.charge }, width, height)
+    assert(hud_drawn, hud_error)
     StatusRender.draw(self.status_infliction:view(), width, height, self.hud_font)
     MessageRender.draw(self.message_controller:view(), width, height, self.hud_font)
     if self.level_up then
         LevelUpRender.draw(self.level_up:view(self.player_stats.values), width, height)
     end
-    love.graphics.setColor(0.93, 0.95, 0.90, 1)
-    love.graphics.print("FFA — LÖVE2D migration slice", 24, 20)
-    love.graphics.print("Arrow keys move  |  M system menu  |  authored 1/16 step  |  fixed tick " .. self.simulation.tick_count,
-        24, height - 46)
-    love.graphics.print(string.format("position %.3f, %.3f, %.3f  facing %s",
-        self.simulation.position.x, self.simulation.position.y, self.simulation.position.z,
-        self.simulation.facing), 24, height - 26)
-    love.graphics.print("attack state " .. self.attack.state, width - 150, height - 26)
-    local attack_step = self.attack_runtime.timeline and self.attack_runtime.timeline.current_step or -1
-    love.graphics.print("attack step " .. attack_step, width - 150, height - 46)
-    love.graphics.print("last hit " .. self.attack_runtime.last_hit_target, width - 150, height - 66)
-    love.graphics.print("player HP " .. self.player_vitals.current_hp .. "/" .. self.player_vitals.max_hp
-        .. " MP " .. self.player_mana.current_mana .. "/" .. self.player_mana.max_mana .. "  projectiles "
-        .. #self.projectile_runtime.projectiles, width - 190, height - 86)
     NativeMenuRender.draw(self.player_menu:view(self.inventory.item_definitions, self.inventory.spell_definitions,
         self.inventory.equipment_definitions), width, height)
+end
+
+function App:release()
+    if self.status_hud then self.status_hud:release() end
+    if self.hud_font then self.hud_font:release() end
+    self.status_hud, self.hud_font = nil, nil
+    Diorama.release()
 end
 
 return App

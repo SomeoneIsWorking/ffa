@@ -10,7 +10,12 @@ function Selftest.run(filesystem, rom)
     end }, { __index = filesystem })
     local app = App.new(app_filesystem)
     app:load(rom)
-    assert(app.rom_ready and not app.error_message and app.room_session)
+    assert(app.rom_ready and not app.error_message and app.room_session
+        and app.hud_font and app.status_hud,
+        "validated ROM startup must bind the live HUD to decoded source art")
+    assert(app.status_hud.font == app.hud_font
+        and app.status_hud.top_source[2] == 0x41
+        and app.status_hud.will_source[2] == 0xF8)
     assert(app.world:floor_at({ x = 79.5, z = 44.5 }) == 3
         and app.world:floor_at({ x = 80, z = 44.5 }) == 3
         and app.world:floor_at({ x = 80.5, z = 44.5 }) == 3
