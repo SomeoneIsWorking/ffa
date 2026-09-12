@@ -64,6 +64,32 @@ local function run()
         runtime_progression)
     assert(runtime:tick().ok and not target.active and runtime.last_death_reward.eligible
         and runtime_progression.experience == 10 and runtime_progression.money == 54)
+    local source_target = target:clone()
+    source_target.active, source_target.current_hp = true, 1
+    source_target.pending_damage, source_target.damage_timer = 0x8001, 1
+    source_target.kind = "source_npc"
+    source_target.position = { x = 74, y = 3, z = 43 }
+    source_target.definition = { chest_script_index = 0x438 }
+    local world = {
+        room_position = function() return { x = 7, z = 5 } end,
+        source_pixel_position = function() return { x = 60, y = 44 } end,
+        floor_at = function() return 3 end,
+    }
+    local source_runtime = NpcRuntime.new({ source_target }, world,
+        sequence_random({ 0, 0, 0 }), nil, nil, assert(Progression.new()),
+        { 0x11, 0x12, 0x14 })
+    local death = source_runtime:tick()
+    local selection = death.chest_selections[1].selection
+    assert(selection.converted and selection.spawn_slot == 0
+        and selection.chest_actor_id == 0x0C and selection.position.x == 74.5
+        and source_runtime.last_death_chest_selection == selection)
+    local missed_target = source_target:clone()
+    missed_target.active, missed_target.current_hp = true, 1
+    missed_target.pending_damage, missed_target.damage_timer = 0x8001, 1
+    local missed_runtime = NpcRuntime.new({ missed_target }, nil,
+        sequence_random({ 0, 0, 1 }), nil, nil, assert(Progression.new()),
+        { 0x11, 0x12, 0x14 })
+    assert(missed_runtime:tick().chest_selections[1].selection.reason == "drop_roll_missed")
 end
 
 return { run = run }

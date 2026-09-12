@@ -7,6 +7,7 @@ local PropCollision = require("love.world.prop_collision")
 local Player = require("love.assets.player")
 local AttackAssets = require("love.assets.attack")
 local Map00CollisionAssets = require("love.assets.map00_collision")
+local Map00TileCollision = require("love.game.map00_tile_collision")
 local RoomScriptAssets = require("love.assets.map00_room_scripts")
 local NpcSpawnAssets = require("love.assets.npc_spawn")
 local AttackObjectCollision = require("love.game.attack_object_tile_collision")
@@ -267,6 +268,7 @@ function App:load(rom_bytes)
         local map_collision
         local room_scripts
         local npc_spawn_table
+        local room_spawn_types
         if rom then
             local poses, player_error = Player.decode_pose_set(rom)
             assert(poses, player_error)
@@ -340,16 +342,20 @@ function App:load(rom_bytes)
                 end)
             local room = world:room_position(world.spawn)
             assert(room, "native startup position has no authored room")
+            local room_collision = Map00TileCollision.new(map_collision, room.x, room.z)
+            assert(not room_collision.error, room_collision.error)
             local room_roster, room_roster_error = RoomNpcRoster.from_room(rom, room_scripts,
-                npc_spawn_table, map_collision, room, world.spawn, world, progression, random_state,
+                npc_spawn_table, room_collision, room, world.spawn, world, progression, random_state,
                 behavior_table)
             assert(room_roster, room_roster_error)
             actors = room_roster.entries
+            room_spawn_types = room_roster.activation.spawn_types
         end
         return {
             world = world,
             props = props,
             actors = actors,
+            room_spawn_types = room_spawn_types,
             behavior_table = behavior_table,
             projectile_definitions = projectile_definitions,
             player_poses = player_poses,
@@ -389,7 +395,7 @@ function App:load(rom_bytes)
     self.player_effects = world_or_error.player_effects
     self.player_menu:set_inventory(self.inventory)
     self.npc_runtime:set_targets(self.targets, self.world, self.random_state, self.behavior_table,
-        self.prop_collision, self.progression)
+        self.prop_collision, self.progression, world_or_error.room_spawn_types)
     if self.rom_ready then
         self.rom_setup.ready = true
         self.rom_setup.status = ""

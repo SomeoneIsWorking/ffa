@@ -92,7 +92,8 @@ function ProbeController:publish(app)
             simulation.tick_count, json_number(simulation.position.x), json_number(simulation.position.y),
             json_number(simulation.position.z), json_string(simulation.facing), tostring(simulation.walking),
             tostring(attack_active), attack_step, last_hit_target, last_collision_direction,
-            last_hit_damage, app.player_hp or -1, projectile_count, last_player_damage,
+            last_hit_damage, app.player_vitals and app.player_vitals.current_hp or -1,
+            projectile_count, last_player_damage,
             self.rejected_commands)
     end
     assert(self.engine_probe.setState(state), "engine probe rejected the state snapshot")

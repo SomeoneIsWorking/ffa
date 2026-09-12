@@ -12,10 +12,10 @@ local function default_hash(bytes)
     if not love or not love.data or not love.data.hash or not love.data.encode then
         return nil, "LÖVE data hashing is unavailable"
     end
-    -- LÖVE 11.5 uses the deprecated two-argument form; the maintained fork keeps it for
-    -- compatibility while exposing the newer container-first form.
-    local digest = love.data.hash("sha1", bytes)
-    return love.data.encode("string", "hex", digest)
+    if love._version_major == 12 then
+        return love.data.encode("string", "hex", love.data.hash("string", "sha1", bytes))
+    end
+    return love.data.encode("string", "hex", love.data.hash("sha1", bytes))
 end
 
 local function read_path_bytes(path)

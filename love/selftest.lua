@@ -47,7 +47,6 @@ local function table_count(values)
     for _ in pairs(values) do count = count + 1 end
     return count
 end
-local ProbeController = require("love.app.probe")
 local attack_bytes = {}
 for index = 1, 0x7100 do
     attack_bytes[index] = string.char(0)
@@ -189,6 +188,8 @@ ProgressionSelftest.run()
 assert(LevelUpSelftest.run())
 assert(require("love.game.level_up_window_selftest").run())
 assert(require("love.game.message_selftest").run()); assert(require("love.game.npc_chest_script_runner_selftest").run())
+assert(require("love.game.death_chest_selftest").run())
+assert(require("love.app.probe_selftest").run())
 assert(PlayerEffectsSelftest.run())
 RomSetupSelftest.run(); RomArchiveSelftest.run()
 local attack_record = {
@@ -474,33 +475,6 @@ assert(actor_document and not actor_error and #actor_document.entries == 1
 local duplicate_actor = Actors.parse(
     "actor rabite 7 1 0 2 south\nactor goblin 7 2 0 2 east\n", "duplicate-actors.txt")
 assert(not duplicate_actor)
-local probe_commands = {
-    { method = "POST", target = "/command", body = "action=right&state=pressed" },
-    { method = "POST", target = "/command", body = "action=a&state=released" },
-    { method = "POST", target = "/command", body = "action=%ZZ&state=pressed" },
-    { method = "GET", target = "/state", body = "" },
-}
-local probe_snapshot
-local probe = {
-    poll = function() return probe_commands end,
-    setState = function(state)
-        probe_snapshot = state
-        return true
-    end,
-}
-local probe_input = Input.new()
-local probe_controller = ProbeController.new(probe)
-probe_controller:poll_input(probe_input)
-assert(probe_input:is_held(Input.RIGHT) and not probe_input:is_held(Input.A)
-    and probe_controller.rejected_commands == 2)
-probe_controller:publish({ simulation = {
-    tick_count = 4, position = { x = 1, y = 0, z = 2 }, facing = "south", walking = true,
-}, error_message = nil })
-assert(probe_snapshot and probe_snapshot:find('"tick":4', 1, true)
-    and probe_snapshot:find('"walking":true', 1, true))
-probe_controller:publish({ simulation = nil, error_message = 'bad"line\n' })
-assert(probe_snapshot:find('"ready":false', 1, true)
-    and probe_snapshot:find('"error":"bad\\"line\\u000a"', 1, true))
 local real_fs
 if love and love.filesystem then
     real_fs = {

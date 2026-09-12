@@ -2,6 +2,8 @@ local DamageReaction = require("love.game.damage_reaction")
 local Target = require("love.game.target")
 local NpcActor = require("love.game.npc_actor")
 local NpcDeathRewards = require("love.game.npc_death_rewards")
+local DeathChestConversion = require("love.game.death_chest_conversion")
+local DeathChestPosition = require("love.game.death_chest_position")
 
 local NpcRuntime = {}
 NpcRuntime.__index = NpcRuntime
@@ -12,24 +14,30 @@ local function copy_state(target, state)
     end
 end
 
-function NpcRuntime.new(targets, world, random_state, behavior_table, obstruction, progression)
+function NpcRuntime.new(targets, world, random_state, behavior_table, obstruction, progression,
+    room_spawn_types)
     local runtime = setmetatable({ targets = {}, actors = {}, world = nil,
         random_state = nil, behavior_table = nil, obstruction = obstruction, progression = nil,
-        death_rewards = nil, last_death_reward = nil }, NpcRuntime)
-    runtime:set_targets(targets, world, random_state, behavior_table, obstruction, progression)
+        death_rewards = nil, last_death_reward = nil, last_death_chest_selection = nil,
+        room_spawn_types = nil }, NpcRuntime)
+    runtime:set_targets(targets, world, random_state, behavior_table, obstruction, progression,
+        room_spawn_types)
     return runtime
 end
 
-function NpcRuntime:set_targets(targets, world, random_state, behavior_table, obstruction, progression)
+function NpcRuntime:set_targets(targets, world, random_state, behavior_table, obstruction, progression,
+    room_spawn_types)
     self.targets = targets or {}
     self.world = world or self.world
     self.random_state = random_state or self.random_state
     self.behavior_table = behavior_table or self.behavior_table
     self.obstruction = obstruction or self.obstruction
     self.progression = progression or self.progression
+    self.room_spawn_types = room_spawn_types
     self.death_rewards = self.progression and self.random_state
         and NpcDeathRewards.new(self.progression, self.random_state) or nil
     self.last_death_reward = nil
+    self.last_death_chest_selection = nil
     self.actors = {}
     if self.world and self.random_state and self.behavior_table then
         for index, target in ipairs(self.targets) do
@@ -39,8 +47,25 @@ function NpcRuntime:set_targets(targets, world, random_state, behavior_table, ob
     end
 end
 
+function NpcRuntime:select_death_chest(target, drop_roll_hit)
+    local script_index = target.definition and target.definition.chest_script_index
+    assert(type(script_index) == "number", "source NPC death lacks a decoded chest script index")
+    local position = target.position
+    if drop_roll_hit and script_index ~= 0 then
+        local placement = DeathChestPosition.nearest_authored(self.world, target.position)
+        assert(placement.ok, placement.error)
+        position = placement.position
+    end
+    local selection = DeathChestConversion.resolve(drop_roll_hit, target.actor_id,
+        self.room_spawn_types, script_index, position)
+    assert(selection.ok, selection.error)
+    self.last_death_chest_selection = selection
+    return selection
+end
+
 function NpcRuntime:tick(player_position, player_hp)
     local spawn_requests = {}
+    local chest_selections = {}
     for index, target in ipairs(self.targets) do
         if target.active ~= false and target.damage_timer > 0 then
             local recovery = DamageReaction.tick(target)
@@ -56,6 +81,12 @@ function NpcRuntime:tick(player_position, player_hp)
                         gold = target.stats and target.stats.gold or 0 })
                     assert(reward.ok, reward.error)
                     self.last_death_reward = reward
+                    if target.kind == "source_npc" then
+                        chest_selections[#chest_selections + 1] = {
+                            object_id = target.object_id,
+                            selection = self:select_death_chest(target, reward.drop_roll_hit == true),
+                        }
+                    end
                 end
             end
         end
@@ -72,7 +103,7 @@ function NpcRuntime:tick(player_position, player_hp)
             end
         end
     end
-    return { ok = true, spawn_requests = spawn_requests }
+    return { ok = true, spawn_requests = spawn_requests, chest_selections = chest_selections }
 end
 
 return NpcRuntime

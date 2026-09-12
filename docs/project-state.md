@@ -785,16 +785,27 @@ family, run its attack-object timeline including decoded `+$10` follow-up frames
 immunity, weakness, charge, and deferred recovery. Follow-up object states, Fire homing/terminal
 behavior, and the remaining non-sword attack families are not yet complete. The initial map-$00 room
 activation now decodes its guarded NPC setup, selects source types, performs bounded source placement,
-and creates the live actor roster through authored floors; room transitions and room-story trigger
+and creates the live actor roster through authored floors; the app now constructs the room-scoped
+collision owner before placement, correcting a real-ROM startup failure that the previous smoke exit
+did not detect. Room transitions and room-story trigger
 execution remain absent. LÖVE now also collects and validates all 26 source NPC death-chest programs,
 including branch/call/message/reward/conversion instructions, and its runner advances one instruction
-per tick through shared effects with explicit message/conversion pauses. The app still has no
-death-chest actor integration or trigger path.
+per tick through shared effects with explicit message/conversion pauses. Source-spawn NPC deaths now
+select the matching `$0c..$0e` chest slot from the retained room types after the reward drop roll,
+projecting the nearest source tile through authored floors; synthetic matched, unmatched, duplicate,
+missed, and runtime-death cases pass. The app still has no physical death-chest actor creation or
+trigger path, and the selection is not yet consumed as a spawn transaction.
 The Lua selftest passes against synthetic discriminators, and a real-source parse loads 3,764 authored
 cells, 21 climb records, and spawn `(77, 3, 44.5)`. The actual LÖVE 11.5 engine path exits successfully
 through direct, deflated-ZIP, and one-level nested-ZIP `--ffa-rom` inputs under `xvfb-run -a env
 LIBGL_ALWAYS_SOFTWARE=1 SDL_AUDIODRIVER=dummy love . --engine-smoke`, proving archive mounting,
 exact-image selection, private replacement, and authored-data loading at the shipping boundary.
+The maintained LÖVE 12 fork also completes the real-ROM smoke run without a compatibility dialog.
+Its engine-level `--headless` mode runs the product without Xvfb, a display server, graphics, or
+audio; the opt-in loopback probe reports a ready session with 19 HP and observes a live right-button
+command moving the player from x=77.0 to x=79.94 with invalid SDL video/audio drivers.
+Engine smoke now exits nonzero on app initialization errors or a rejected explicit ROM; the prior
+zero exit did not establish gameplay readiness.
 
 Gap: complete FFA-derived art coverage, organic high-action actor timing,
 decoded status-window art/audio, non-projectile status sources, object-to-object and source-tile collision

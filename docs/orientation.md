@@ -97,14 +97,19 @@ provide bounded authored reward/flag operations without becoming a room-script i
 decode map-$00 room setup and the three-column source spawn table; `love/game/room_npc_context.lua`
 resolves live flags, `love/game/room_npc_spawns.lua` owns type-selection rolls, and
 `love/game/room_spawn_transaction.lua` owns count/location rolls. `love/game/room_spawn_placement.lua`
-applies source object collision and player separation before `love/game/room_spawn_coordinates.lua`
+applies source object collision and player separation using a room-scoped
+`love/game/map00_tile_collision.lua` instance built from decoded map data before `love/game/room_spawn_coordinates.lua`
 projects accepted source tiles through the authored floor owner. `love/game/room_npc_roster.lua`
 binds those requests to decoded NPC entries, so real-ROM startup no longer uses the static actor file;
 room transitions and story-trigger execution remain separate gaps. `love/assets/npc_chest_scripts.lua`
 now decodes the complete 26-entry NPC death-chest program family, including source branches, calls,
 messages, rewards, and conversion operations; `love/game/npc_chest_script_runner.lua` advances those
 instructions through `love/game/script_events.lua` and pauses at message/conversion boundaries. No
-LÖVE death-chest actor integration or trigger path consumes the runner yet. The app
+LÖVE death-chest actor integration or trigger path consumes the runner yet.
+`love/game/death_chest_conversion.lua` selects the source chest slot from the three current room
+types, and `love/game/death_chest_position.lua` snaps a dying source actor through the existing
+spawn-coordinate owner to an authored floor. `love/game/npc_runtime.lua` emits that selection after
+the completed drop roll; it does not create an actor or claim the conversion committed. The app
 passes progression into `love/game/npc_runtime.lua`, so defeated reward-class actors now update the live
 progression state through the same owner that saves it.
 `love/game/save_codec.lua` owns the fixed, checksummed schema for the state this migration currently
@@ -121,7 +126,9 @@ room-story state, and complete room reconstruction are not yet part of the LÖVE
 An explicit `--probe`
 option can attach `love/app/probe.lua` to the forked
 engine's optional `love.probe` module; the adapter maps bounded form commands to the normal input
-owner and publishes a JSON snapshot, while ordinary LÖVE runs never load that module.
+owner and publishes a JSON snapshot, while ordinary LÖVE runs never load that module. The fork's
+`--headless` engine option disables window/graphics/audio and physical input modules while retaining
+updates, events, data, and filesystem; `main.lua` ends an `--engine-smoke` after update in that mode.
 This slice is executable under LÖVE 11.5 once installed and is self-tested with LuaJIT. It has not
 yet replaced the Godot ROM setup, actor, follow-up non-sword attack states, audio, complete UI, or full 3D owners.
 

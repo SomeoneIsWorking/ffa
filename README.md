@@ -53,11 +53,17 @@ wired; authored voxel props now block player/NPC/projectile steps and the source
 profiles/preflight, while organic high-action presentation/timing, object-to-object/source-tile
 collision, and other weapon execution remain open.
 
-Developer-only interactive probing uses the maintained LÖVE fork's optional Lucent-backed module;
+Developer-only interactive probing uses the public
+[maintained LÖVE fork](https://github.com/SomeoneIsWorking/love) at revision
+`36906892207bf4a877f3a59032ca82ea1fa72e36` (based on upstream LÖVE 12.0), with its optional
+Lucent-backed module;
 invoke the named bootstrap tool directly with its explicit options, such as
 `uv run --frozen python bootstrap.py -- --probe --probe-port 32123`, then `POST /command` with form fields such as
 `action=right&state=pressed`, and `GET /state`. The normal installed LÖVE binary does not expose
 this module and remains the default launcher target.
+For update-only tests without a display server, set `LOVE_BIN` to the built fork and add
+`--headless --probe` after the bootstrap separator. This disables rendering and audio, but keeps
+the fixed-step game and HTTP probe running; it cannot produce screenshots.
 
 The legacy C++/SameBoy executable remains a development oracle, but is not the native product:
 

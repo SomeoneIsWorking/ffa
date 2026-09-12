@@ -48,12 +48,15 @@ end
 
 function love.update(delta_seconds)
     app:update(delta_seconds)
+    if engine_smoke and love._headless then
+        love.event.quit((app.error_message or (app.rom_path and not app.rom_ready)) and 1 or 0)
+    end
 end
 
 function love.draw()
     app:draw()
     if engine_smoke then
-        love.event.quit(0)
+        love.event.quit((app.error_message or (app.rom_path and not app.rom_ready)) and 1 or 0)
     end
 end
 
