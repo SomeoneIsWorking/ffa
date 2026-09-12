@@ -122,4 +122,23 @@ function PlayerCombat.refresh_from_inventory(combat, inventory, stats)
     return PlayerCombat.refresh(combat, stats)
 end
 
+function PlayerCombat.resolve_magic_power(equipped_id, spell_definitions, wisdom, level_up_wisdom)
+    if type(equipped_id) ~= "number" or equipped_id < 1 or equipped_id > 0x41
+        or type(wisdom) ~= "number" or wisdom < 0 or wisdom > 0xFF
+        or type(level_up_wisdom) ~= "number" or level_up_wisdom < 0 or level_up_wisdom > 0xFF then
+        return { ok = false, error = "magic selection and Wisdom inputs are outside source byte ranges" }
+    end
+    local base_power
+    if equipped_id >= 0x17 and equipped_id <= 0x1C then
+        base_power = equipped_id
+    elseif equipped_id <= 8 and spell_definitions[equipped_id] then
+        base_power = spell_definitions[equipped_id].power
+    else
+        return { ok = false, error = "magic selection has no decoded source power" }
+    end
+    local current = (base_power + level_up_wisdom) % 256
+    return { ok = true, base_power = base_power, current_magic_power = current,
+        total_magic_power = math.min(current + wisdom, 0xFF) }
+end
+
 return PlayerCombat

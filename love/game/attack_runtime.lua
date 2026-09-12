@@ -3,6 +3,7 @@ local ActiveAttack = require("love.game.active_attack")
 local DamageReaction = require("love.game.damage_reaction")
 local Target = require("love.game.target")
 local WeaponDamage = require("love.game.weapon_damage")
+local MagicDamage = require("love.game.magic_damage")
 local AttackPlacement = require("love.game.attack_record_placement")
 
 local AttackRuntime = {}
@@ -19,6 +20,7 @@ function AttackRuntime.new()
         last_hit_damage = -1,
         source_projector = nil,
         collision_query = nil,
+        spell_attack = nil,
         last_error = nil,
     }, AttackRuntime)
 end
@@ -30,12 +32,13 @@ function AttackRuntime:configure(player_combat, random_state, source_projector, 
     self.collision_query = collision_query
 end
 
-function AttackRuntime:begin(frame_definition, program, facing, position, targets)
+function AttackRuntime:begin(frame_definition, program, facing, position, targets, spell_attack)
     local timeline = ActiveAttack.new()
     if not timeline:begin(frame_definition, program, facing, position) then
         return false
     end
     self.timeline = timeline
+    self.spell_attack = spell_attack
     self.hit_targets = {}
     self.last_hit_target = -1
     self.last_collision_direction = 0
@@ -114,18 +117,28 @@ function AttackRuntime:_apply_hit(targets, hit)
         end
     end
     assert(target, "attack collision resolved an absent target")
-    local random_byte = self.random_state:next_byte()
     local stats = target.stats or {}
-    local damage = WeaponDamage.resolve({
-        attack_power = self.player_combat.attack_power,
-        physical_defense = stats.physical_defense or 0,
-        attack_elements = self.player_combat.attack_elements,
-        weapon_bonus_elements = self.player_combat.weapon_bonus_elements,
-        weakness_mask = stats.weakness_mask or 0,
-        immunity_mask = stats.immunity_mask or 0,
-        charge = self.player_combat.will_charge,
-        random_byte = random_byte,
-    })
+    local damage
+    if self.spell_attack then
+        local magic_input = { attack_power = self.spell_attack.magic_power,
+            magic_defense = stats.magical_defense or 0, attack_elements = self.spell_attack.attack_elements,
+            weapon_bonus_elements = self.player_combat.weapon_bonus_elements,
+            weakness_mask = stats.weakness_mask or 0, immunity_mask = stats.immunity_mask or 0,
+            charge = self.spell_attack.will_used or 0, random_byte = 0,
+            main_game_state = self.player_combat.main_game_state or 0 }
+        damage = MagicDamage.resolve(magic_input)
+        if damage.ok and not damage.elementally_immune and damage.base_damage > 0 then
+            magic_input.random_byte = self.random_state:next_byte()
+            damage = MagicDamage.resolve(magic_input)
+        end
+    else
+        local random_byte = self.random_state:next_byte()
+        damage = WeaponDamage.resolve({ attack_power = self.player_combat.attack_power,
+            physical_defense = stats.physical_defense or 0, attack_elements = self.player_combat.attack_elements,
+            weapon_bonus_elements = self.player_combat.weapon_bonus_elements,
+            weakness_mask = stats.weakness_mask or 0, immunity_mask = stats.immunity_mask or 0,
+            charge = self.player_combat.will_charge, random_byte = random_byte })
+    end
     assert(damage.ok, damage.error)
     self.last_hit_damage = damage.queued_damage
     if damage.elementally_immune or damage.base_damage == 0 then

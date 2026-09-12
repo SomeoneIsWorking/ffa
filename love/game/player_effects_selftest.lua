@@ -30,6 +30,7 @@ function PlayerEffectsSelftest.run()
         [1] = { mana_cost = 2, element_mask = 0x10 },
         [2] = { mana_cost = 1, element_mask = 0x80 },
         [4] = { mana_cost = 1, element_mask = 0x80 },
+        [5] = { mana_cost = 2, power = 4, element_mask = 0x10 },
     }
     local inventory = assert(Inventory.new(items, spells, { [1] = {} }))
     local vitals = assert(PlayerVitals.new(1, 19))
@@ -75,6 +76,9 @@ function PlayerEffectsSelftest.run()
     assert(effects:advance_stat_buff().expired_pending)
     expiry = effects:expire_stat_buff()
     assert(expiry.ok and expiry.expired and stats.values.power == 2 and refresh_calls == 2)
+    assert(inventory:give_magic(5).added and inventory:equip_magic(5))
+    spell = effects:cast_equipped_spell()
+    assert(spell.ok and spell.attack_spell and spell.magic_power == 8 and spell.mana_remaining == 1)
     local refused = effects:use_equipped_item()
     assert(not refused.ok and refused.error == "no item equipped")
     return true

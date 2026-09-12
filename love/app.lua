@@ -105,6 +105,7 @@ function App.new(filesystem, arguments)
         projectile_definitions = nil,
         attack_frame = nil,
         attack_programs = nil,
+        item_attack_frames = nil,
         accumulator = 0,
         world = nil,
         props = {},
@@ -283,6 +284,9 @@ function App:load(rom_bytes)
             assert(attack_frame, attack_error)
             self.attack_frame = attack_frame
             self.attack_programs = attack_frame.programs
+            local item_attack_set, item_attack_error = AttackAssets.decode_item_animation_set(rom)
+            assert(item_attack_set, item_attack_error)
+            self.item_attack_frames = item_attack_set
             local map_collision_error
             map_collision, map_collision_error = Map00CollisionAssets.decode(rom)
             assert(map_collision, map_collision_error)
@@ -431,6 +435,20 @@ function App:start_attack(frame)
     end
 end
 
+function App:start_spell_attack(effect, frame)
+    if not self.item_attack_frames or not effect or not effect.attack_spell then return false end
+    local public_id = effect.spell_id or effect.item_id
+    local frame_type = self.item_attack_frames.animation_types[public_id]
+    local frame_definition = frame_type and self.item_attack_frames.frames[frame_type]
+    if not frame_definition then return false end
+    local facing = FACING_INDEX[self.simulation.facing]
+    local holding_direction = frame.actions.right or frame.actions.left
+        or frame.actions.up or frame.actions.down
+    local stream_index = ActiveAttack.normal_stream_index(facing, holding_direction)
+    return self.attack_runtime:begin(frame_definition, frame_definition.programs[stream_index + 1], facing,
+        self.simulation.position, self.targets, effect)
+end
+
 function App:attach_control(control)
     self.control = control
 end
@@ -461,10 +479,15 @@ function App:update(delta_seconds)
             local item_pressed = math.floor(frame.newly_pressed_buttons / Input.ITEM) % 2 == 1
             local spell_pressed = math.floor(frame.newly_pressed_buttons / Input.SPELL) % 2 == 1
             local effect_requested = item_pressed or spell_pressed
+            self.last_player_effect = nil
             if item_pressed then
                 self.last_player_effect = self.player_effects:use_equipped_item(self.targets)
             elseif spell_pressed then
                 self.last_player_effect = self.player_effects:cast_equipped_spell(self.targets)
+            end
+            if self.last_player_effect and self.last_player_effect.ok and self.last_player_effect.attack_spell then
+                assert(self:start_spell_attack(self.last_player_effect, frame),
+                    "offensive attack frame could not start")
             end
             local started = not effect_requested and self.attack:route_input(frame.newly_pressed_buttons, false, 0)
             if started then

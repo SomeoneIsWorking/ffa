@@ -2,6 +2,7 @@ local ItemEffects = require("love.game.item_effects")
 local NpcStatusEffects = require("love.game.npc_status_effects")
 local SpellEffects = require("love.game.spell_effects")
 local StatBuff = require("love.game.stat_buff")
+local PlayerCombat = require("love.game.player_combat")
 
 local PlayerEffects = {}
 PlayerEffects.__index = PlayerEffects
@@ -25,7 +26,7 @@ function PlayerEffects:use_equipped_item(npc_targets)
     if not self.inventory or self.inventory.equipped_item_id == 0 then return failure("no item equipped") end
     local item_id = self.inventory.equipped_item_id % 0x80
     if PlayerEffects.OFFENSIVE_ITEM_IDS[item_id] then
-        return failure("offensive item requires the native attack-object boundary")
+        return self:begin_equipped_damage_item()
     end
     local effect = ItemEffects.resolve_consumable(item_id, self.item_definitions)
     if not effect.ok then return effect end
@@ -74,7 +75,7 @@ function PlayerEffects:cast_equipped_spell(npc_targets)
     if not self.inventory or self.inventory.equipped_magic_id == 0 then return failure("no spell equipped") end
     local spell_id = self.inventory.equipped_magic_id % 0x80
     if PlayerEffects.OFFENSIVE_SPELL_IDS[spell_id] then
-        return failure("offensive spell requires the native attack-object boundary")
+        return self:begin_equipped_damage_spell()
     end
     local definition = self.spell_definitions[spell_id]
     if not definition then return failure("spell ID " .. spell_id .. " is not decoded") end
@@ -107,6 +108,41 @@ function PlayerEffects:cast_equipped_spell(npc_targets)
         restored = restored.restored, random_byte = spell_id == SpellEffects.CURE_ID and random_byte or -1,
         status_cleared = status_cleared.removed, npc_status_affected = npc.affected,
         npc_status_remaining_ticks = npc.remaining_ticks }
+end
+
+function PlayerEffects:begin_equipped_damage_spell()
+    if not self.inventory or self.inventory.equipped_magic_id == 0 then return failure("no spell equipped") end
+    local spell_id = self.inventory.equipped_magic_id % 0x80
+    if not PlayerEffects.OFFENSIVE_SPELL_IDS[spell_id] then return failure("equipped spell is not offensive") end
+    local definition = self.spell_definitions[spell_id]
+    if not definition then return failure("spell ID " .. spell_id .. " is not decoded") end
+    local cost = definition.mana_cost or 0
+    if not self.mana:can_spend(cost) then return failure("not enough mana") end
+    local magic_power = PlayerCombat.resolve_magic_power(spell_id, self.spell_definitions,
+        self.stats.values.wisdom, self.stats.values.wisdom)
+    if not magic_power.ok then return failure(magic_power.error) end
+    if not self.mana:spend(cost) then return failure("mana changed before offensive cast") end
+    local will_used = PlayerEffects.WILL_DAMAGE_IDS[spell_id] and self.will:consume() or 0
+    return { ok = true, spell_id = spell_id, mana_cost = cost, mana_remaining = self.mana.current_mana,
+        will_used = will_used, attack_spell = true, attack_elements = definition.element_mask or 0,
+        magic_power = magic_power.total_magic_power }
+end
+
+function PlayerEffects:begin_equipped_damage_item()
+    if not self.inventory or self.inventory.equipped_item_id == 0 then return failure("no item equipped") end
+    local item_id = self.inventory.equipped_item_id % 0x80
+    if not PlayerEffects.OFFENSIVE_ITEM_IDS[item_id] then return failure("equipped item is not offensive") end
+    local definition = self.item_definitions[item_id]
+    if not definition then return failure("item ID " .. item_id .. " is not decoded") end
+    local magic_power = PlayerCombat.resolve_magic_power(item_id, self.spell_definitions,
+        self.stats.values.wisdom, self.stats.values.wisdom)
+    if not magic_power.ok then return failure(magic_power.error) end
+    local consumed = self.inventory:consume_equipped_item()
+    if not consumed.ok then return consumed end
+    local will_used = PlayerEffects.WILL_DAMAGE_IDS[item_id] and self.will:consume() or 0
+    return { ok = true, item_id = item_id, spell_id = item_id, remaining = consumed.remaining,
+        removed = consumed.removed, will_used = will_used, attack_spell = true,
+        attack_elements = definition.element_mask or 0, magic_power = magic_power.total_magic_power }
 end
 
 function PlayerEffects:advance_normal_timers()

@@ -773,11 +773,14 @@ window/audio presentation, authored trigger integration, room-story state, and f
 remain unported.
 Reward-class NPC deaths now use the source XP/gold bonus and three-byte drop sequence at the LÖVE NPC
 recovery boundary, and the bounded script-event owner can apply flag, money, and inventory operations;
-normal sword records now execute through source-tile and authored-floor preflight. The initial
-map-$00 room activation now decodes its guarded NPC setup, selects source types, performs bounded
-source placement, and creates the live actor roster through authored floors; room transitions and
-room-story trigger execution remain absent. Non-sword attack-object execution is still missing. The decoded item/spell
-frame families are an asset prerequisite, not execution evidence.
+normal sword records now execute through source-tile and authored-floor preflight. Equipped offensive
+item/spell effects now perform the source mana/item/Will transaction, select the decoded attack-frame
+family, run its first attack-object timeline, and resolve magic damage with target magic defense,
+immunity, weakness, charge, and deferred recovery. Follow-up object states, Fire homing/terminal
+behavior, and the remaining non-sword attack families are not yet complete. The initial map-$00 room
+activation now decodes its guarded NPC setup, selects source types, performs bounded source placement,
+and creates the live actor roster through authored floors; room transitions and room-story trigger
+execution remain absent.
 The Lua selftest passes against synthetic discriminators, and a real-source parse loads 3,764 authored
 cells, 21 climb records, and spawn `(77, 3, 44.5)`. The actual LÖVE 11.5 engine path exits successfully
 through direct, deflated-ZIP, and one-level nested-ZIP `--ffa-rom` inputs under `xvfb-run -a env
@@ -787,7 +790,7 @@ exact-image selection, private replacement, and authored-data loading at the shi
 Gap: complete FFA-derived art coverage, organic high-action actor timing,
 decoded status-window art/audio, non-projectile status sources, object-to-object and source-tile collision
 outside map-$00 normal attack records,
-non-sword execution, item/spell selection/offensive attack-object execution, source-timed level-up window/audio, room-script trigger integration, audio, room-story persistence/reconstruction,
+follow-up non-sword attack states and Fire homing/terminal behavior, source-timed level-up window/audio, room-script trigger integration, audio, room-story persistence/reconstruction,
 full UI, and true 3D presentation have not been ported. The optional
 interactive probe still requires a built `LOVE_PROBE=ON` forked engine; the installed stock binary
 cannot expose that control channel. The 2.5D renderer is an explicit migration adapter, not proof

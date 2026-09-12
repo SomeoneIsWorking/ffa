@@ -41,7 +41,7 @@ local ProgressionSelftest = require("love.game.progression_selftest")
 local LevelUpSelftest = require("love.game.level_up_selftest")
 local PlayerEffectsSelftest = require("love.game.player_effects_selftest")
 local AppSelftest = require("love.app_selftest")
-local AttackSelftests = require("love.game.attack_selftests")
+local AttackSelftests = require("love.game.attack_selftests"); local AttackMagicSelftest = require("love.game.attack_magic_selftest")
 local RoomNpcSelftest = require("love.game.room_npc_selftest")
 local function table_count(values)
     local count = 0
@@ -697,4 +697,4 @@ assert(pose_set and #pose_set.poses == 16 and pose_set.poses[1].source_tiles[1] 
 assert(PlayerRender.pose_index({ facing = "east", walking = false }) == 1
     and PlayerRender.pose_index({ facing = "south", walking = true }) == 8)
 assert(AppSelftest.run(fs, sword_frame))
-assert(AttackSelftests.run() and RoomNpcSelftest.run())
+assert(AttackSelftests.run() and RoomNpcSelftest.run() and AttackMagicSelftest.run(sword_frame))
