@@ -1,5 +1,6 @@
 local Input = require("love.input")
 local PlayerStats = require("love.game.player_stats")
+local LevelUpWindow = require("love.game.level_up_window")
 
 local LevelUp = {}
 LevelUp.__index = LevelUp
@@ -37,7 +38,7 @@ function LevelUp.new(progression, tables)
     end
     return setmetatable({ progression = progression, thresholds = tables.thresholds,
         choices = tables.choices, phase = LevelUp.IDLE, cursor = 1, confirm_yes = true,
-        preview_choice = nil, active = false }, LevelUp)
+        preview_choice = nil, active = false, window = LevelUpWindow.new(), window_stage = nil }, LevelUp)
 end
 
 function LevelUp:is_active()
@@ -52,6 +53,7 @@ end
 function LevelUp:handle(newly_pressed, stats, vitals, mana, stat_buff, refresh_totals)
     local valid = self:_validate_owners(stats, vitals, mana)
     if not valid.ok then return valid end
+    if self.active and self.window_stage then return self:_tick_window() end
     if not self.active then
         if not self:ready() then return { ok = true, blocks_gameplay = false, changed = false } end
         if stat_buff then
@@ -64,6 +66,9 @@ function LevelUp:handle(newly_pressed, stats, vitals, mana, stat_buff, refresh_t
         end
         self.active, self.phase, self.cursor, self.confirm_yes, self.preview_choice = true,
             LevelUp.PRE_STATUS, 1, true, nil
+        local opening = self.window:begin_status_chain(false)
+        if not opening.ok then return failure(opening.error) end
+        self.window_stage = "status"
         return { ok = true, blocks_gameplay = true, changed = true, started = true,
             level = self.progression.level }
     end
@@ -73,11 +78,17 @@ function LevelUp:handle(newly_pressed, stats, vitals, mana, stat_buff, refresh_t
             return failure("level-up could not increment the level")
         end
         self.phase = LevelUp.GROWTH_MESSAGE
+        local opening = self.window:begin_growth_message()
+        if not opening.ok then return failure(opening.error) end
+        self.window_stage = "growth_message"
         return self:_blocked(true)
     end
     if self.phase == LevelUp.GROWTH_MESSAGE then
         if newly_pressed == 0 then return self:_blocked(false) end
         self.phase = LevelUp.SELECT
+        local opening = self.window:begin_growth_selection()
+        if not opening.ok then return failure(opening.error) end
+        self.window_stage = "growth_selection"
         return self:_blocked(true)
     end
     if self.phase == LevelUp.SELECT then
@@ -92,6 +103,9 @@ function LevelUp:handle(newly_pressed, stats, vitals, mana, stat_buff, refresh_t
         if pressed(newly_pressed, Input.A) then
             self.preview_choice, self.confirm_yes = self.cursor, true
             self.phase = LevelUp.CONFIRM
+            local refresh = self.window:begin_growth_preview_refresh()
+            if not refresh.ok then return failure(refresh.error) end
+            self.window_stage = "growth_preview"
             return self:_blocked(true)
         end
         return self:_blocked(false)
@@ -104,6 +118,9 @@ function LevelUp:handle(newly_pressed, stats, vitals, mana, stat_buff, refresh_t
         if pressed(newly_pressed, Input.B) or (pressed(newly_pressed, Input.A) and not self.confirm_yes) then
             self.phase = LevelUp.SELECT
             self.preview_choice = nil
+            local closing = self.window:begin_confirmation_close()
+            if not closing.ok then return failure(closing.error) end
+            self.window_stage = "confirmation_close"
             return self:_blocked(true)
         end
         if pressed(newly_pressed, Input.A) then return self:_apply_growth(stats, vitals, mana, refresh_totals) end
@@ -126,7 +143,8 @@ function LevelUp:view(stats)
     return { active = self.active, phase = self.phase, level = self.progression.level,
         experience = self.progression.experience, next_experience = self.thresholds[self.progression.level + 1],
         cursor = self.cursor, confirm_yes = self.confirm_yes, choices = LevelUp.CHOICE_NAMES,
-        preview_choice = self.preview_choice, preview_stats = preview }
+        preview_choice = self.preview_choice, preview_stats = preview,
+        window = self.window:view(), window_stage = self.window_stage }
 end
 
 function LevelUp:reset()
@@ -158,6 +176,9 @@ function LevelUp:_apply_growth(stats, vitals, mana, refresh_totals)
         return total_result
     end
     self.phase = LevelUp.POST_STATUS
+    local opening = self.window:begin_status_chain(true)
+    if not opening.ok then return failure(opening.error) end
+    self.window_stage = "status"
     return { ok = true, blocks_gameplay = true, changed = true, stats_applied = true,
         stats = copy(grown), max_hp = new_max_hp, max_mana = new_max_mana }
 end
@@ -189,8 +210,25 @@ function LevelUp:_blocked(changed)
     return { ok = true, blocks_gameplay = true, changed = changed }
 end
 
+function LevelUp:_tick_window()
+    local result = self.window:tick()
+    if not result.ok then return failure(result.error) end
+    if result.completed then
+        if self.window_stage == "growth_preview" then
+            local opening = self.window:begin_confirmation()
+            if not opening.ok then return failure(opening.error) end
+            self.window_stage = "confirmation"
+        else
+            self.window_stage = nil
+        end
+    end
+    return self:_blocked(result.changed)
+end
+
 function LevelUp:_reset_idle()
     self.active, self.phase, self.cursor, self.confirm_yes, self.preview_choice = false, LevelUp.IDLE, 1, true, nil
+    self.window:reset()
+    self.window_stage = nil
 end
 
 return LevelUp

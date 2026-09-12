@@ -767,10 +767,12 @@ the private save path. The player-effects selftest covers source Cure/Heal/Mute/
 buff, resource, and immunity decisions through the production controller. The save selftest also
 selects an item, spell, and equipment page entry and refreshes combat totals through the production
 menu seam. `love/assets/progression.lua` decodes the real 101-entry XP table and four growth rows;
-`love/game/level_up.lua` owns the confirmed level/stat/resource transition, and its selftest covers
-the threshold gate, source choice row, stat/resource caps, and combat-refresh seam. Source-timed level-up
-window/audio presentation, authored trigger integration, room-story state, and full room reconstruction
-remain unported.
+`love/game/level_up.lua` owns the confirmed level/stat/resource transition, while
+`love/game/level_up_window.lua` owns the source setup/row/content/close lifecycle for the ordered
+status panes and growth dialogs; their selftests cover the threshold gate, source choice row,
+stat/resource caps, combat-refresh seam, and delayed input around every window transition. Source
+level-up audio, authored trigger integration, room-story state, and full room reconstruction remain
+unported.
 Reward-class NPC deaths now use the source XP/gold bonus and three-byte drop sequence at the LÖVE NPC
 recovery boundary, and the bounded script-event owner can apply flag, money, and inventory operations;
 normal sword records now execute through source-tile and authored-floor preflight. Equipped offensive

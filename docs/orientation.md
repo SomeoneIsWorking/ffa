@@ -81,8 +81,10 @@ and `love/game/will_charge.lua` own the remaining player resource fields. `love/
 `love/game/player_effects.lua` owns consume/spend/restore/clear ordering and the NPC Mute/Sleep timer
 boundary. `love/assets/progression.lua` decodes the source threshold and growth-choice tables, and
 `love/game/level_up.lua` owns the confirmed four-choice stat transition and HP/MP recomputation through
-those owners; `love/render/level_up.lua` presents its current modal state. Source-timed window/audio
-presentation and room-story triggers remain separate gameplay boundaries. `love/game/save_codec.lua`
+those owners; `love/game/level_up_window.lua` owns the source setup/row/content/close lifecycle for
+the ordered status panes and growth dialogs; and `love/render/level_up.lua` presents the current modal
+state. Source level-up audio and room-story triggers remain separate gameplay boundaries.
+`love/game/save_codec.lua`
 persists these owners in schema v3 alongside the player/status/RNG checkpoint.
 `love/game/npc_death_rewards.lua` applies the source reward-class XP/gold formulas and three-byte drop
 roll at the NPC recovery boundary; `love/game/script_events.lua` and `love/game/script_flag_conditions.lua`
