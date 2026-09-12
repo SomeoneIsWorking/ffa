@@ -2,6 +2,7 @@ package.path = "./?.lua;./?/init.lua;" .. package.path
 local Input = require("love.input")
 local Simulation = require("love.game.simulation")
 local Terrain = require("love.world.terrain")
+local SupportGeometrySelftest = require("love.world.support_geometry_selftest")
 local Attack = require("love.game.attack")
 local Combat = require("love.game.combat")
 local WeaponDamage = require("love.game.weapon_damage")
@@ -161,6 +162,7 @@ local fs = {
     exists = function(_, path) return files[path] ~= nil end,
 }
 local world = Terrain.from_filesystem(fs, "data/diorama/terrain")
+assert(SupportGeometrySelftest.run())
 assert(world:floor_at({ x = 1, y = 0, z = 1 }) == 0)
 local simulation = Simulation.new(world.spawn, world)
 assert(simulation:tick({ right = true, left = true, up = true, down = true }))

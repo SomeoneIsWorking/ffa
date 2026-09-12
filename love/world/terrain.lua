@@ -1,5 +1,6 @@
 local Terrain = {}
 Terrain.__index = Terrain
+local SupportGeometry = require("love.world.support_geometry")
 
 local ROOM_WIDTH = 10
 local ROOM_HEIGHT = 8
@@ -168,15 +169,18 @@ function Terrain:floor_at(position)
     local room_x = math.floor(position.x / ROOM_WIDTH)
     local room_z = math.floor(position.z / ROOM_HEIGHT)
     local rows = self.rooms[room_key(room_x, room_z)]
-    if not rows then
-        return nil
-    end
     local x = math.floor(position.x - room_x * ROOM_WIDTH) + 1
     local z = math.floor(position.z - room_z * ROOM_HEIGHT) + 1
-    if x < 1 or x > ROOM_WIDTH or z < 1 or z > ROOM_HEIGHT then
-        return nil
+    local best = rows and x >= 1 and x <= ROOM_WIDTH and z >= 1 and z <= ROOM_HEIGHT
+        and rows[z][x] or nil
+    -- Source-projected supports affect presentation Z, not the map-space floor query.
+    for _, support in ipairs(self.supports) do
+        if (best == nil or support.level > best)
+            and SupportGeometry.contains(support.points, position) then
+            best = support.level
+        end
     end
-    return rows[z][x]
+    return best
 end
 
 function Terrain:room_position(position)

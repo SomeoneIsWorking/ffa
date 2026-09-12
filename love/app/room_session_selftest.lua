@@ -4,11 +4,18 @@ local Selftest = {}
 
 function Selftest.run(filesystem, rom)
     local app_filesystem = setmetatable({ list = function()
-        return { "00-07-05.terrain", "00-08-05.terrain", "00-map.terrain" }
+        return { "00-07-05.terrain", "00-07-06.terrain", "00-08-05.terrain", "00-map.terrain" }
     end }, { __index = filesystem })
     local app = App.new(app_filesystem)
     app:load(rom)
     assert(app.rom_ready and not app.error_message and app.room_session)
+    assert(app.world:floor_at({ x = 79.5, z = 44.5 }) == 3
+        and app.world:floor_at({ x = 80, z = 44.5 }) == 3
+        and app.world:floor_at({ x = 80.5, z = 44.5 }) == 3
+        and app.world:floor_at({ x = 86, z = 44.5 }) == 0,
+        "the authored support must continue across the eastern room seam")
+    assert(app.world:floor_for_step({ x = 79.9375, z = 44.5 },
+        { x = 80, z = 44.5 }) == 3)
     assert(app.room_session.npcs.actor_count == 182 and app.room_session.rom == nil)
     assert(app.room_session.active_room.x == 7 and app.room_session.active_room.z == 5)
     assert(#app.actors == 2 and app.chest_session.lifecycle == app.room_npc_lifecycle)
@@ -56,6 +63,15 @@ function Selftest.run(filesystem, rom)
     assert(app.room_session.active_room.x == 7 and app.room_session.active_room.z == 5
         and app.actors ~= eastern_actors and app.targets == app.actors
         and app.chest_session.lifecycle == app.room_npc_lifecycle)
+
+    app.simulation.position = { x = 77, y = 0, z = 47.9375 }
+    local southern_actors = app.actors
+    app:keypressed("down")
+    app:update(App.FIXED_STEP_SECONDS)
+    app.input:keyreleased("down")
+    assert(app.simulation.position.z == 48 and app.simulation.walking
+        and app.room_session.active_room.x == 7 and app.room_session.active_room.z == 6
+        and app.actors ~= southern_actors and app.npc_runtime.targets == app.actors)
     return true
 end
 

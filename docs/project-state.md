@@ -792,8 +792,13 @@ collision owner before placement. Initialization decodes all 182 spawn-reachable
 stats into a ROM-free room asset bundle. A real-ROM windowless app test enters an eastern authored
 room, replaces the previous NPC/chest runtime, and restores the startup room from a checkpoint;
 same-room activation consumes no RNG, while a failed rebuild preserves the prior roster and RNG.
-Input-driven multi-room traversal, room-story triggers, and guest-vs-LÖVE room-state parity remain
-unverified. LÖVE also collects and validates all 26 source NPC death-chest programs,
+The LÖVE terrain query now applies the map-wide support polygons over room level rows, matching the
+Godot reference's highest-containing-support rule at the `(7,5)`/`(8,5)` contour. A windowless
+real-ROM Lua app observation held Right from the authored spawn and crossed that seam at tick 48,
+activating room `(8,5)` with 19 HP. The eastern support-seam regression failed before the floor
+query included that polygon. Other input-driven routes, full 3D support
+presentation, room-story triggers, and guest-vs-LÖVE room-state parity remain unverified. LÖVE also
+collects and validates all 26 source NPC death-chest programs,
 including branch/call/message/reward/conversion instructions, and its runner advances one instruction
 per tick through shared effects with explicit message/conversion pauses. Source-spawn NPC deaths now
 select the matching `$0c..$0e` chest slot from the retained room types after the reward drop roll,

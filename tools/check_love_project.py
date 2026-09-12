@@ -137,6 +137,8 @@ LUA_FILES = (
     "love/game/damage_reaction.lua",
     "love/game/npc_motion.lua",
     "love/world/terrain.lua",
+    "love/world/support_geometry.lua",
+    "love/world/support_geometry_selftest.lua",
     "love/world/actors.lua",
     "love/world/props.lua",
     "love/world/prop_collision.lua",

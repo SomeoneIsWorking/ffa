@@ -25,7 +25,9 @@ The first LÖVE2D boundary is intentionally small and source-preserving. Root `m
 forwards LÖVE callbacks to `love/app.lua`. `love/app.lua` owns lifecycle and fixed-step scheduling;
 `love/input.lua` owns keyboard-to-FFA-button translation; `love/game/simulation.lua` owns the
 ported deterministic movement rule; `love/world/terrain.lua` reads the same checked-in `.terrain`
-files and answers floor/climb queries; `love/game/attack.lua` owns the ported A/B dispatch gate;
+files and answers floor/climb queries. `love/world/support_geometry.lua` applies the map-wide support
+polygons to that floor query, so room-owned level rows and crossing contours share one navigation
+surface; `love/game/attack.lua` owns the ported A/B dispatch gate;
 `love/assets/attack.lua` decodes the source sword and item/spell attack-frame families, Fire's
 runtime-requested terminal family, and Fire homing patterns, while
 `love/game/active_attack.lua` owns their fixed-tick record timeline and source-space probe;
