@@ -2,7 +2,7 @@
 id: 144
 title: LÖVE room scripts stop at setup prefixes
 status: investigating
-symptom: Room entry only executes NPC setup; source story opcodes such as sSET_MUSIC and sMSG remain an explicit unsupported boundary, so natural room dialogue cannot begin.
+symptom: Room entry executes only a subset of the source story suffix; player-step and chocobo-form operations remain explicit boundaries, so complete natural dialogue coverage is not established.
 tags: love,room,story,scripts,S017
 created: 2026-09-12
 updated: 2026-09-12
@@ -21,7 +21,7 @@ nested script/control-flow lifecycle must be ported together.
 The map-$00 table itself does not store three separate words per room. Its one source script index
 is a contiguous family: entry is `N`, exit is `N+1`, and all-enemies-defeated is `N+2`, matching
 bank00 `$2460-$24c6`. `love/assets/map00_room_scripts.lua` now retains all three indices and source
-pointers; only entry setup is evaluated today.
+pointers; entry setup and the supported room-entry story suffix are evaluated today.
 
 ## What was tried / dead ends
 
@@ -41,6 +41,9 @@ suffix operations on room activation, including source trigger predicates, calls
 delays, and message acknowledgement. The session blocks gameplay while active; unsupported source
 operations fail explicitly. The real map-$00 corpus contains 21 story roots and 40 recursively
 discovered call programs; `sPLAYER_CURE_STATUS` (`$c2`) and the source `$FC`/`$FD` NPC table/spawn
-operations are now handled through their shared status and room lifecycle owners. The remaining
-unsupported boundaries are `$b0` room-tile mutation, `$80` player step, and `$a0` chocobo form.
+operations are now handled through their shared status and room lifecycle owners. `$B0` room-tile
+mutation is decoded with its three source operands and applied through `RoomArtRuntime`'s copy-on-write
+source-room view, which invalidates the static textured-ground cache while leaving the native authored
+collision owner unchanged. The real corpus now retains only `$80` player step and `$a0` chocobo form
+as unsupported boundaries.
 Room music is currently recorded as a semantic request, not played.

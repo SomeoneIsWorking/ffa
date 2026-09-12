@@ -727,19 +727,21 @@ remaining suffix is unported. `love/assets/room_story_program.lua` now decodes a
 40 recursively discovered source-call programs, retaining message/trigger/music/SFX/delay/status and
 NPC table/spawn operands and explicit unsupported boundaries without retaining ROM bytes.
 `love/game/room_story_runner.lua` executes supported suffix operations through call frames, exact
-trigger predicates, shared flag/music effects, source delays, the existing message controller, and
-source `$FC`/`$FD` NPC spawning. `RoomStorySession` is composed on room activation and blocks gameplay
+trigger predicates, shared flag/music effects, source delays, the existing message controller, source
+`$FC`/`$FD` NPC spawning, and `$B0` room-tile mutation. `love/game/room_art_runtime.lua` owns
+copy-on-write source-room art views so a mutation invalidates the static presentation cache without
+mutating decoded collision data. `RoomStorySession` is composed on room activation and blocks gameplay
 while it is active. The semantic event sink records music requests but no room music is audible yet;
-the remaining corpus boundaries are `$B0` room-tile mutation, `$80` player step, and `$A0` chocobo form,
-so complete natural dialogue coverage is not established.
+the remaining corpus boundaries are `$80` player step and `$A0` chocobo form, so complete natural
+dialogue coverage is not established.
 The LÖVE app now decodes the ROM's 96 font and 48 status-bar tiles during initialization. Its
 reachable chest-message, room-story-message, and projectile-status overlays draw the source `$77..$7f` frame and FFA
 glyphs with inclusive window dimensions, top-to-bottom visible rows, and player-relative dialog
 placement; a production-interface test exercises those render calls without a window. The status-bar
 tiles are decoded but not yet presented as the live HUD. Room-entry story sessions now start from
 the source room lifecycle and hold gameplay through supported messages and source NPC table/spawn
-operations; the 40-program corpus retains only `$B0`, `$80`, and `$A0` boundaries, so complete
-natural dialogue coverage is not established.
+operations and room-art mutations; the 40-program corpus retains only `$80` and `$A0` boundaries,
+so complete natural dialogue coverage is not established.
 `love/game/npc_actor.lua` consumes
 the source six-byte pending-pose selector on ready ticks and refreshes the decoded row when an
 action changes facing. The shared tile billboard renders those poses with the source horizontal

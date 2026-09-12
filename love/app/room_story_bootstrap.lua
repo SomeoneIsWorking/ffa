@@ -21,7 +21,17 @@ function Bootstrap.start(app, current, facing_index)
             return app.npc_runtime:add_target(entry)
         end)
     if not story_spawns then return { ok = false, error = spawn_error } end
-    local events = RoomStoryEvents.new(app.progression, app.inventory, app.player_status, story_spawns)
+    local function set_room_tile(command)
+        if not app.room_art_runtime then
+            return { ok = false, error = "room story room-tile operation has no art runtime" }
+        end
+        local changed = app.room_art_runtime:set_tile(current.room.x, current.room.z,
+            command.x, command.y, command.tile)
+        if changed.ok then app.map_art = changed.art end
+        return changed
+    end
+    local events = RoomStoryEvents.new(app.progression, app.inventory, app.player_status,
+        story_spawns, set_room_tile)
     local runner = RoomStoryRunner.new(current.story_programs, events)
     if runner.error ~= "" then return { ok = false, error = runner.error } end
     local session, session_error = RoomStorySession.new(app.world, app.simulation,

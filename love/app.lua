@@ -8,6 +8,7 @@ local Player = require("love.assets.player")
 local AttackAssets = require("love.assets.attack")
 local Map00CollisionAssets = require("love.assets.map00_collision")
 local Map00Art = require("love.assets.map00_art")
+local RoomArtRuntime = require("love.game.room_art_runtime")
 local HudTiles = require("love.assets.hud_tiles")
 local AttackObjectCollision = require("love.game.attack_object_tile_collision")
 local ActiveAttack = require("love.game.active_attack")
@@ -88,6 +89,7 @@ function App.new(filesystem, arguments)
         rom_path = rom_argument(arguments),
         player_poses = nil,
         map_art = nil,
+        room_art_runtime = nil,
         hud_font = nil,
         status_hud = nil,
         input = Input.new(),
@@ -321,6 +323,7 @@ function App:load(rom_bytes)
         local player_effects
         local map_collision
         local map_art
+        local room_art_runtime
         local hud_tiles
         local room_session
         if rom then
@@ -351,6 +354,8 @@ function App:load(rom_bytes)
             local art_error
             map_art, art_error = Map00Art.decode(rom, map_collision)
             assert(map_art, art_error)
+            room_art_runtime, art_error = RoomArtRuntime.new(map_art)
+            assert(room_art_runtime, art_error)
             hud_tiles, art_error = HudTiles.decode(rom)
             assert(hud_tiles, art_error)
             local attack_collision = AttackObjectCollision.new(map_collision,
@@ -403,6 +408,7 @@ function App:load(rom_bytes)
             props = props,
             room_session = room_session,
             map_art = map_art,
+            room_art_runtime = room_art_runtime,
             hud_tiles = hud_tiles,
             behavior_table = behavior_table,
             projectile_definitions = projectile_definitions,
@@ -423,6 +429,7 @@ function App:load(rom_bytes)
     end
     self.world = world_or_error.world
     self.map_art = world_or_error.map_art
+    self.room_art_runtime = world_or_error.room_art_runtime
     if world_or_error.hud_tiles then
         local font, font_error = FfaFont.new(world_or_error.hud_tiles)
         assert(font, font_error)

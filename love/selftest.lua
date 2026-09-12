@@ -1,6 +1,5 @@
 package.path = "./?.lua;./?/init.lua;" .. package.path
-local Input = require("love.input")
-local Terrain = require("love.world.terrain")
+local Input = require("love.input"); local Terrain = require("love.world.terrain")
 local SupportGeometrySelftest = require("love.world.support_geometry_selftest")
 local DioramaSelftest = require("love.render.diorama_selftest")
 local TerrainArtSelftest = require("love.render.terrain_art_selftest")
@@ -50,7 +49,7 @@ local AttackSelftests = require("love.game.attack_selftests"); local AttackMagic
 local RoomNpcSelftest = require("love.game.room_npc_selftest")
 local ChestSessionSelftest = require("love.app.chest_session_selftest")
 local NpcSpawnStateSelftest = require("love.game.npc_spawn_state_selftest")
-local RoomNpcLifecycleSelftest = require("love.game.room_npc_lifecycle_selftest")
+local RoomNpcLifecycleSelftest = require("love.game.room_npc_lifecycle_selftest"); local RoomArtRuntimeSelftest = require("love.game.room_art_runtime_selftest")
 local function table_count(values)
     local count = 0
     for _ in pairs(values) do count = count + 1 end
@@ -697,4 +696,5 @@ assert(pose_set and #pose_set.poses == 16 and pose_set.poses[1].source_tiles[1] 
 assert(PlayerRender.pose_index({ facing = "east", walking = false }) == 1
     and PlayerRender.pose_index({ facing = "south", walking = true }) == 8)
 assert(require("love.app_selftest").run(fs, sword_frame)); assert(AttackSelftests.run() and RoomNpcSelftest.run() and AttackMagicSelftest.run(sword_frame))
-assert(NpcSpawnStateSelftest.run() and RoomNpcLifecycleSelftest.run() and require("love.game.room_setup_runtime_selftest").run() and require("love.game.room_story_runner_selftest").run() and require("love.game.room_story_session_selftest").run() and ChestSessionSelftest.run())
+assert(NpcSpawnStateSelftest.run() and RoomNpcLifecycleSelftest.run() and RoomArtRuntimeSelftest.run())
+assert(require("love.game.room_setup_runtime_selftest").run() and require("love.game.room_story_runner_selftest").run() and require("love.game.room_story_session_selftest").run() and ChestSessionSelftest.run())

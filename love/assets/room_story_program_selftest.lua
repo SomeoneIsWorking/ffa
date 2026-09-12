@@ -28,6 +28,12 @@ function Selftest.run(rom)
         and spawn.programs[0].instructions[1].operand == 7
         and spawn.programs[0].instructions[2].op == "spawn_npc"
         and spawn.programs[0].instructions[2].operand == 2)
+    local tile = Program.decode_set(string.char(0xB0, 0x2A, 0x04, 0x05, 0x00), {
+        { bank = 13, cpu_address = 0x4000, rom_offset = 0 },
+    })
+    assert(tile.ok and tile.programs[0].instructions[1].op == "set_room_tile"
+        and tile.programs[0].instructions[1].tile == 0x2A
+        and tile.programs[0].instructions[1].x == 4 and tile.programs[0].instructions[1].y == 5)
     local unsupported = Program.decode_set(string.char(0xF8, 1, 0x80), {
         { bank = 13, cpu_address = 0x4000, rom_offset = 0 },
     })

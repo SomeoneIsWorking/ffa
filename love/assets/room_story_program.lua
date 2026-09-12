@@ -8,7 +8,7 @@ local OP = {
     [0x00] = "end", [0x01] = "else", [0x02] = "call", [0x04] = "message",
     [0x08] = "if_flags", [0x0B] = "if_triggered_on", [0x0C] = "if_triggered_off",
     [0xC2] = "clear_status", [0xDA] = "set_flag", [0xDB] = "clear_flag", [0xF0] = "delay",
-    [0xF8] = "set_music", [0xF9] = "sound_effect", [0xFC] = "set_npc_types",
+    [0xB0] = "set_room_tile", [0xF8] = "set_music", [0xF9] = "sound_effect", [0xFC] = "set_npc_types",
     [0xFD] = "spawn_npc",
 }
 
@@ -91,6 +91,17 @@ local function decode_one(rom, source)
             if not distance then return failure(err) end
             cursor = cursor + 1
             instruction.conditions, instruction.jump = conditions, cursor + distance
+        elseif name == "set_room_tile" then
+            local tile, err = read_byte(rom, cursor, limit, "sSET_ROOM_TILE metatile")
+            if not tile then return failure(err) end
+            local x
+            x, err = read_byte(rom, cursor + 1, limit, "sSET_ROOM_TILE x")
+            if not x then return failure(err) end
+            local y
+            y, err = read_byte(rom, cursor + 2, limit, "sSET_ROOM_TILE y")
+            if not y then return failure(err) end
+            cursor = cursor + 3
+            instruction.tile, instruction.x, instruction.y = tile, x, y
         elseif name ~= "end" then
             local operand, err = read_byte(rom, cursor, limit, name .. " operand")
             if not operand then return failure(err) end
@@ -146,6 +157,11 @@ function Program.validate(program)
         elseif instruction.op == "else" then
             if instruction.next ~= instruction.at + 2 then
                 return failure("room story else has invalid size")
+            end
+        elseif instruction.op == "set_room_tile" then
+            if instruction.next ~= instruction.at + 4 or not valid_byte(instruction.tile)
+                or not valid_byte(instruction.x) or not valid_byte(instruction.y) then
+                return failure("room story room-tile instruction has invalid size or bytes")
             end
         elseif instruction.op == "set_flag" or instruction.op == "clear_flag"
             or instruction.op == "clear_status"

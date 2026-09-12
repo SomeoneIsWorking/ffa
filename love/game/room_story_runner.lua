@@ -139,6 +139,12 @@ function Runner:tick()
     elseif instruction.op == "sound_effect" then
         frame.instruction = frame.instruction + 1
         self.last_event.sound_effect = instruction.operand
+    elseif instruction.op == "set_room_tile" then
+        local result = self.effects:execute({ op = instruction.op, tile = instruction.tile,
+            x = instruction.x, y = instruction.y })
+        if not result.ok then return self:_fail("room story room tile failed: " .. result.error) end
+        frame.instruction = frame.instruction + 1
+        self.last_event.effect = result
     elseif instruction.op == "set_npc_types" or instruction.op == "spawn_npc" then
         local command = { op = instruction.op }
         if instruction.op == "set_npc_types" then

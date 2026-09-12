@@ -12,6 +12,9 @@ local function effects(flags)
         if command.op == "set_music" then return { ok = true, music_request = command.request } end
         if command.op == "set_npc_types" then return { ok = true, table_index = command.table_index } end
         if command.op == "spawn_npc" then return { ok = true, column = command.column } end
+        if command.op == "set_room_tile" then
+            return { ok = true, tile = command.tile, x = command.x, y = command.y }
+        end
         return { ok = true }
     end }
 end
@@ -54,6 +57,12 @@ function Selftest.run()
     assert(spawn:tick().last_event.effect.table_index == 7)
     assert(spawn:tick().last_event.effect.column == 2)
     assert(spawn:tick().state == Runner.COMPLETED)
+    local tile_root, tile_programs = decode(string.char(0xB0, 0x2A, 0x04, 0x05, 0x00))
+    local tile = Runner.new(tile_programs, effects({}))
+    assert(tile:start(tile_root, { collision_flags = 0xC9, player_facing = 0 }).active)
+    local tile_event = tile:tick()
+    assert(tile_event.last_event.effect.tile == 0x2A and tile_event.last_event.effect.x == 4
+        and tile_event.last_event.effect.y == 5 and tile:tick().state == Runner.COMPLETED)
     return true
 end
 
