@@ -39,6 +39,9 @@ local RomSetup = require("love.app.rom_setup")
 local Npc = require("love.assets.npc")
 local RoomSession = require("love.app.room_session")
 local ChestSession = require("love.app.chest_session")
+local RoomStoryEvents = require("love.game.room_story_events")
+local RoomStoryRunner = require("love.game.room_story_runner")
+local RoomStorySession = require("love.game.room_story_session")
 local Diorama = require("love.render.diorama")
 local RomSetupRender = require("love.render.rom_setup")
 local StatusRender = require("love.render.status")
@@ -124,6 +127,8 @@ function App.new(filesystem, arguments)
         room_npc_lifecycle = nil,
         room_session = nil,
         chest_session = nil,
+        room_story_session = nil,
+        room_story_events = nil,
         simulation = nil,
         control = nil,
         error_message = nil,
@@ -153,8 +158,9 @@ function App:capture_save()
 end
 
 function App:restore_save(snapshot)
-    if self.room_session and self.room_session.runner:is_active() then
-        return { ok = false, error = "cannot load during an active chest script" }
+    if self.room_session and (self.room_session.runner:is_active()
+        or self.room_story_session and self.room_story_session:is_active()) then
+        return { ok = false, error = "cannot load during an active room script" }
     end
     local restored = SessionSnapshot.restore(self, snapshot)
     if not restored.ok or not self.room_session then return restored end
@@ -178,6 +184,19 @@ function App:activate_room(force)
     self.room_npc_lifecycle = current.lifecycle
     self.chests = current.lifecycle.chests
     self.chest_session = chest_session
+    self.room_story_session = nil
+    if current.story_source and current.story_programs
+        and current.story_programs[current.story_source.rom_offset] then
+        self.room_story_events = RoomStoryEvents.new(self.progression, self.inventory)
+        local story_runner = RoomStoryRunner.new(current.story_programs, self.room_story_events)
+        if story_runner.error ~= "" then return { ok = false, error = story_runner.error } end
+        local story_session, story_error = RoomStorySession.new(self.world, self.simulation,
+            self.message_controller, story_runner)
+        if not story_session then return { ok = false, error = story_error } end
+        local started = story_session:start(current.story_source, FACING_INDEX[self.simulation.facing])
+        if not started.ok then return started end
+        self.room_story_session = story_session
+    end
     self.npc_runtime:set_targets(self.targets, self.world, self.random_state, self.behavior_table,
         self.prop_collision, self.progression, current.spawn_types)
     self.projectile_runtime:clear()
@@ -268,6 +287,8 @@ function App:load(rom_bytes)
     self.level_up = nil
     self.last_level_up = nil
     self.chest_session = nil
+    self.room_story_session = nil
+    self.room_story_events = nil
     self.message_controller:reset()
     local rom = rom_bytes
     if not rom and self.rom_path then
@@ -535,14 +556,15 @@ function App:update(delta_seconds)
     local ticks = 0
     while self.accumulator >= App.FIXED_STEP_SECONDS and ticks < tick_limit do
         local frame = self.input:consume_frame()
-        local chest_active = self:advance_chest_script()
-        local message_active = not chest_active and self:advance_message()
+        local story_active = self:advance_room_story()
+        local chest_active = not story_active and self:advance_chest_script()
+        local message_active = not story_active and not chest_active and self:advance_message()
         local menu_active = not chest_active and not message_active and self:advance_save_menu(frame)
         local level_up_active = not chest_active and not message_active and not menu_active
             and self:advance_level_up(frame)
         local status_active = not chest_active and not message_active and not menu_active and not level_up_active
             and self:advance_status_window(self.input.held_buttons)
-        if not chest_active and not message_active and not menu_active and not level_up_active
+        if not story_active and not chest_active and not message_active and not menu_active and not level_up_active
             and not status_active then
             self:tick_player_status()
             local timer_result = self.player_effects:advance_normal_timers()
@@ -596,7 +618,7 @@ function App:update(delta_seconds)
             self.simulation:tick(movement)
             local activated = self:activate_room(false)
             assert(activated.ok, activated.error)
-            if self.chest_session then
+            if self.chest_session and (not self.room_story_session or not self.room_story_session:is_active()) then
                 local touched = self.chest_session:try_touch()
                 assert(touched.ok, touched.error)
             end
@@ -615,6 +637,13 @@ end
 function App:advance_chest_script()
     if not self.chest_session then return false end
     local result = self.chest_session:tick(self.input.held_buttons)
+    assert(result.ok, result.error)
+    return result.blocks_gameplay
+end
+
+function App:advance_room_story()
+    if not self.room_story_session then return false end
+    local result = self.room_story_session:tick(self.input.held_buttons)
     assert(result.ok, result.error)
     return result.blocks_gameplay
 end

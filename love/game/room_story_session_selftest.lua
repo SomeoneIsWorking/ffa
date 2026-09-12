@@ -1,0 +1,29 @@
+local Message = require("love.game.message_controller")
+local Events = require("love.game.room_story_events")
+local Program = require("love.assets.room_story_program")
+local Runner = require("love.game.room_story_runner")
+local Session = require("love.game.room_story_session")
+
+local Selftest = {}
+
+function Selftest.run()
+    local bytes = string.char(0xF8, 0x07, 0x04, 0x10, 0xBA, 0x12, 0x1A, 0x14, 0x11, 0x00, 0x00)
+    local source = { bank = 13, cpu_address = 0x4000, rom_offset = 0 }
+    local programs = assert(Program.decode_set(bytes, { source })).programs
+    local progression = { get_script_flag = function() return { ok = true, set = false } end }
+    local inventory = {}
+    local events = Events.new(progression, inventory)
+    local runner = Runner.new(programs, events)
+    local player = { position = { x = 1, y = 0, z = 1 } }
+    local message = Message.new()
+    local world = { source_pixel_position = function() return { x = 16, y = 24, z = 16 } end }
+    local session = assert(Session.new(world, player, message, runner))
+    assert(session:start(source, 0).started)
+    assert(session:tick(0).state == Runner.RUNNING and events.music_requests[1] == 7)
+    assert(session:tick(0).state == Runner.WAITING_MESSAGE and message:is_active())
+    for _ = 1, 100 do assert(session:tick(1).ok) end
+    assert(not session:is_active() or runner.state == Runner.COMPLETED)
+    return true
+end
+
+return Selftest

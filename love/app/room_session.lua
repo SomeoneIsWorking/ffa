@@ -58,10 +58,12 @@ function RoomSession:activate(position, force)
         return committed
     end
     self.active_room = room
+    local record = self.scripts.rooms[room.z * 16 + room.x + 1]
     self.current = { actors = roster.entries, lifecycle = lifecycle,
         spawn_types = roster.activation.spawn_types,
         script_index = roster.activation.script_index,
-        unsupported_script = roster.activation.unsupported }
+        unsupported_script = roster.activation.unsupported,
+        story_source = record.story_source, story_programs = record.story_programs }
     return { ok = true, changed = true, room = room, current = self.current }
 end
 

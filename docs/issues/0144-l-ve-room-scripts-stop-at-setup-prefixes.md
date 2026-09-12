@@ -26,13 +26,17 @@ pointers; only entry setup is evaluated today.
 ## What was tried / dead ends
 
 Decoding only `sSET_MUSIC` would make two room requests observable but would not execute source
-calls, motion, or any reachable `sMSG` path. That would be a misleading partial script runner, so
-the setup parser remains bounded to its current responsibility until the story runner has its own
-complete trigger and control-flow contract.
+calls, motion, or any reachable `sMSG` path. The implementation therefore keeps setup ownership
+separate from a story decoder and runner, with each unsupported operation remaining explicit.
 
 ## Resolution
 The bounded story suffix is now decoded by `love/assets/room_story_program.lua`. It follows source
 `sCALL` targets into a source-keyed program set and retains `sMSG`, trigger, flag, music, SFX, and
 delay operands, stopping with an explicit unsupported boundary rather than treating unknown bytes
 as terminators. `love/assets/map00_room_scripts.lua` exposes that decoded set alongside the setup
-prefix. This is source data only; the room-story runtime and natural trigger execution remain open.
+prefix. The decoder remains source data only; runtime execution is now composed separately below,
+with unsupported operations still open.
+`love/game/room_story_runner.lua` and `love/game/room_story_session.lua` now execute the supported
+suffix operations on room activation, including source trigger predicates, calls, flag/music effects,
+delays, and message acknowledgement. The session blocks gameplay while active; unsupported source
+operations fail explicitly. Room music is currently recorded as a semantic request, not played.

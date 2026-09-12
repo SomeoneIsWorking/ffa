@@ -124,7 +124,10 @@ flag view, and `love/game/room_npc_context.lua` selects the resulting NPC table 
 source messages, trigger predicates, calls, flag writes, music/SFX requests, and delays; it follows
 call targets into a source-keyed program set and retains an explicit unsupported opcode when the
 suffix reaches an unported operation. This is initialization-time source data only: story execution
-and the shared message lifecycle remain an open runtime boundary.
+is owned by `love/game/room_story_runner.lua`; `room_story_session.lua` starts the room-entry program,
+routes its messages through the existing `MessageController`, and blocks gameplay during waits.
+`room_story_events.lua` records semantic music requests for the future audio owner without claiming
+that room music is currently audible. Unsupported source operations remain explicit runtime failures.
 `love/assets/npc_spawn.lua` decodes the three-column source spawn table;
 `love/game/room_npc_spawns.lua` owns type-selection rolls, and
 `love/game/room_spawn_transaction.lua` owns count/location rolls. `love/assets/npc_spawnable_assets.lua`

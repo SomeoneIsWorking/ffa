@@ -723,7 +723,13 @@ writes; a real-ROM test selects both NPC-spawn branches of room `(13,10)` script
 script 245 retains its two NPC spawns before an unported music/message suffix. The room session
 commits flag writes only after roster/lifecycle construction; a forced failed activation preserves
 the prior flags and RNG. The optional fork probe reports the active script index and whether its
-remaining suffix is unported. Whole story-script effects are still absent.
+remaining suffix is unported. `love/assets/room_story_program.lua` now decodes the bounded suffix
+and recursively discovered source-call targets, retaining message/trigger/music/SFX/delay operands
+and explicit unsupported boundaries without retaining ROM bytes. `love/game/room_story_runner.lua`
+executes supported suffix operations through call frames, exact trigger predicates, shared flag/music
+effects, source delays, and the existing message controller; `RoomStorySession` is composed on room
+activation and blocks gameplay while it is active. The semantic event sink records music requests but
+no room music is audible yet, and any unported source opcode still fails explicitly.
 The LÖVE app now decodes the ROM's 96 font and 48 status-bar tiles during initialization. Its
 reachable chest-message and projectile-status overlays draw the source `$77..$7f` frame and FFA
 glyphs with inclusive window dimensions, top-to-bottom visible rows, and player-relative dialog
