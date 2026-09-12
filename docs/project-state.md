@@ -804,8 +804,14 @@ runner; the modal session applies script rewards, acknowledges visible message p
 the room-owned dynamic-to-empty conversion. A deterministic production-owner test covers ordinary
 NPC precedence, strict overlap, player facing/position, reward, conversion, message acknowledgement,
 and completion; the Godot reference's five collision and four touch checks also pass headlessly.
-Organic gameplay contact and guest-vs-LÖVE output remain unverified. The live nearest-tile projection no longer reapplies the
-spawn-only +1/+2 tile offset.
+A real-ROM Lua app observation seeded a source NPC drop at the damage-recovery boundary, then used
+39 ordinary directional-input ticks to touch its dynamic chest and completed the decoded script in
+120 ticks with one message acknowledgement and the empty-chest replacement. Unseeded gameplay
+contact and guest-vs-LÖVE output remain unverified. The live nearest-tile projection no longer reapplies
+the spawn-only +1/+2 tile offset. Source room NPC placement now derives the player tile from the
+world's room-local source-pixel projection and the same nearest-tile conversion used by NPC collision;
+the previous global-coordinate modulo calculation produced `(26, 24)` at the startup spawn instead
+of the source `(13, 7)`.
 The Lua selftest passes against synthetic discriminators, and a real-source parse loads 3,764 authored
 cells, 21 climb records, and spawn `(77, 3, 44.5)`. The actual LÖVE 11.5 engine path exits successfully
 through direct, deflated-ZIP, and one-level nested-ZIP `--ffa-rom` inputs under `xvfb-run -a env

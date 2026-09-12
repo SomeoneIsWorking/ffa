@@ -42,7 +42,7 @@ local function oriented_delta(delta, direction)
     return -delta.z, delta.x
 end
 
-local function nearest_tile(source)
+function NpcCollisionAdapter.nearest_tile_8px(source)
     return {
         x = math.floor(source.x / 8) - 1,
         z = math.floor(source.y / 8) - 2,
@@ -106,7 +106,7 @@ function NpcCollisionAdapter.preflight(action, collision_flags, source, position
         return failure(error_message)
     end
     local delta = PREFLIGHT_DELTAS[(action % 0x20) + 1]
-    local nearest = nearest_tile(source)
+    local nearest = NpcCollisionAdapter.nearest_tile_8px(source)
     local probe_x, probe_z = oriented_delta(delta, direction)
     probe_x = nearest.x + probe_x
     probe_z = nearest.z + probe_z

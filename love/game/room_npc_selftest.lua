@@ -4,6 +4,9 @@ local Context = require("love.game.room_npc_context")
 local Transaction = require("love.game.room_spawn_transaction")
 local Coordinates = require("love.game.room_spawn_coordinates")
 local MapCollision = require("love.game.map00_tile_collision")
+local RoomRoster = require("love.game.room_npc_roster")
+local Placement = require("love.game.room_spawn_placement")
+local Terrain = require("love.world.terrain")
 
 local Selftest = {}
 
@@ -42,6 +45,23 @@ local function decoder_rom()
 end
 
 function Selftest.run()
+    local player_tile, projection_error = RoomRoster.player_tile(Terrain.new(),
+        { x = 77, z = 44.5 })
+    assert(player_tile, projection_error)
+    assert(player_tile.x == 13 and player_tile.y == 7,
+        "room placement must use room-local source pixels and source nearest-tile offsets")
+    local adjacent_tile = assert(RoomRoster.player_tile(Terrain.new(), { x = 87, z = 44.5 }))
+    assert(adjacent_tile.x == player_tile.x and adjacent_tile.y == player_tile.y,
+        "the same room-local player offset must yield the same source tile in another room")
+    local invalid_tile, invalid_error = RoomRoster.player_tile(Terrain.new(), { x = -1, z = 44.5 })
+    assert(invalid_tile == nil and invalid_error == "room NPC player position has no source projection")
+    local placement = Placement.new({ object_allows = function()
+        return { ok = true, allowed = true }
+    end }, { [0x10] = { collision_byte = 2 } }, { x = 7, z = 5 })
+    local near = placement:allow(0x10, { x = 13, y = 7 }, player_tile)
+    local far = placement:allow(0x10, { x = 17, y = 7 }, player_tile)
+    assert(near.ok and not near.allowed and near.reason == "player_proximity")
+    assert(far.ok and far.allowed)
     local rom = decoder_rom()
     local scripts, script_error = Scripts.decode(rom)
     assert(scripts, script_error)

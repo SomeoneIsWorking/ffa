@@ -3,11 +3,19 @@ local NpcRoster = require("love.assets.npc_roster")
 local Context = require("love.game.room_npc_context")
 local Placement = require("love.game.room_spawn_placement")
 local Transaction = require("love.game.room_spawn_transaction")
+local CollisionAdapter = require("love.game.npc_collision_adapter")
 
 local RoomRoster = {}
 
 local function failure(message)
     return nil, message
+end
+
+function RoomRoster.player_tile(world, player_position)
+    local source = world:source_pixel_position(player_position)
+    if not source then return failure("room NPC player position has no source projection") end
+    local nearest = CollisionAdapter.nearest_tile_8px(source)
+    return { x = nearest.x, y = nearest.z }
 end
 
 function RoomRoster.from_room(rom, scripts, spawn_table, map_collision, room, player_position, world,
@@ -24,11 +32,9 @@ function RoomRoster.from_room(rom, scripts, spawn_table, map_collision, room, pl
     local transaction = Transaction.new(spawn_table, random)
     if transaction.error then return failure(transaction.error) end
     local entries = {}
-    local player_source = {
-        x = math.floor(((player_position.x * 16) % 256 + 8) / 8) - 1,
-        y = math.floor(((player_position.z * 16) % 256 + 8) / 8) - 2,
-    }
-    local result = transaction:execute(activation, player_source,
+    local player_tile, player_error = RoomRoster.player_tile(world, player_position)
+    if not player_tile then return failure(player_error) end
+    local result = transaction:execute(activation, player_tile,
         function(actor_id, source_tile, player_tile)
             local definition = definitions[actor_id]
             if not definition then
