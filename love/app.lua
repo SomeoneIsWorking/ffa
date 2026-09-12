@@ -445,6 +445,8 @@ function App:start_spell_attack(effect, frame)
     local holding_direction = frame.actions.right or frame.actions.left
         or frame.actions.up or frame.actions.down
     local stream_index = ActiveAttack.normal_stream_index(facing, holding_direction)
+    effect.animation_type, effect.follow_up_frames, effect.stream_index = frame_type,
+        self.item_attack_frames.frames, stream_index
     return self.attack_runtime:begin(frame_definition, frame_definition.programs[stream_index + 1], facing,
         self.simulation.position, self.targets, effect)
 end

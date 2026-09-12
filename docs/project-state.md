@@ -775,7 +775,7 @@ Reward-class NPC deaths now use the source XP/gold bonus and three-byte drop seq
 recovery boundary, and the bounded script-event owner can apply flag, money, and inventory operations;
 normal sword records now execute through source-tile and authored-floor preflight. Equipped offensive
 item/spell effects now perform the source mana/item/Will transaction, select the decoded attack-frame
-family, run its first attack-object timeline, and resolve magic damage with target magic defense,
+family, run its attack-object timeline including decoded `+$10` follow-up frames, and resolve magic damage with target magic defense,
 immunity, weakness, charge, and deferred recovery. Follow-up object states, Fire homing/terminal
 behavior, and the remaining non-sword attack families are not yet complete. The initial map-$00 room
 activation now decodes its guarded NPC setup, selects source types, performs bounded source placement,

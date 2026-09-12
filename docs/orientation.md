@@ -30,7 +30,8 @@ files and answers floor/climb queries; `love/game/attack.lua` owns the ported A/
 runtime-requested terminal family, and Fire homing patterns, while
 `love/game/active_attack.lua` owns their fixed-tick record timeline and source-space probe;
 `love/game/attack_runtime.lua` owns record-placement collision dispatch and the per-target hit
-latch; it also carries the first non-sword item/spell attack-object timeline and dispatches
+latch; it also carries non-sword item/spell attack-object timelines and decoded `+$10` follow-up
+frames, dispatching
 `love/game/magic_damage.lua` through the same deferred target reaction. `love/assets/map00_collision.lua` decodes map-$00's source metatile attributes and all 256
 RLE room grids. `love/game/map00_tile_collision.lua` owns the source collision modes, while
 `love/game/attack_object_tile_collision.lua` maps an allowed source probe into the authored room

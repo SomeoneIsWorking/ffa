@@ -20,6 +20,32 @@ function Selftest.run(frame)
     assert(runtime:begin(frame, frame.programs[8], 3, { x = 2, y = 1, z = 4 }, { target },
         { spell_id = 5, magic_power = 20, attack_elements = 0x10, will_used = 0 }))
     assert(runtime.last_hit_damage == 19 and target.pending_damage == 0x8013)
+    local function programs_with(program)
+        local programs = {}
+        for index, value in ipairs(frame.programs) do programs[index] = value end
+        programs[8] = program
+        return programs
+    end
+    local follow_up = {
+        ok = true, animation_type = 1, speed_ticks = frame.speed_ticks, collision_flags = frame.collision_flags,
+        object_id = frame.object_id, range_pixels = frame.range_pixels,
+        programs = programs_with({ records = { { control = 0, sprite_selector = 1,
+            source_y_offset = 0, source_x_offset = 0 } } }),
+    }
+    local launch = {
+        ok = true, animation_type = 1, speed_ticks = frame.speed_ticks, collision_flags = frame.collision_flags,
+        object_id = frame.object_id, range_pixels = frame.range_pixels,
+        programs = programs_with({ records = { { control = 0x08, sprite_selector = 1,
+            source_y_offset = 0, source_x_offset = 0 } } }),
+    }
+    local follow_runtime = AttackRuntime.new()
+    follow_runtime:configure({ attack_power = 0, attack_elements = 0, weapon_bonus_elements = 0,
+        will_charge = 0, main_game_state = 0 }, { next_byte = function() return 0 end },
+        function() return { x = 64, y = 64 } end, function() return { ok = true, allowed = true } end)
+    assert(follow_runtime:begin(launch, launch.programs[8], 3, { x = 2, y = 1, z = 4 }, {},
+        { animation_type = 1, stream_index = 7, follow_up_frames = { [0x11] = follow_up } }))
+    for _ = 1, frame.speed_ticks do follow_runtime:tick({}) end
+    assert(follow_runtime:is_active() and follow_runtime.timeline.definition == follow_up)
     return true
 end
 

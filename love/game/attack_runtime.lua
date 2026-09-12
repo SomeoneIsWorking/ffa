@@ -59,6 +59,19 @@ function AttackRuntime:tick(targets)
         return true
     end
     self.timeline:tick()
+    if not self.timeline.active and self.spell_attack then
+        local follow_up_type = self.timeline:follow_up_type()
+        local follow_up_frame = follow_up_type and self.spell_attack.follow_up_frames
+            and self.spell_attack.follow_up_frames[follow_up_type]
+        if follow_up_frame then
+            local stream_index = self.spell_attack.stream_index
+                or ActiveAttack.normal_stream_index(self.timeline.facing, false)
+            local stream = follow_up_frame.programs[stream_index + 1]
+            if not self.timeline:begin_follow_up(follow_up_frame, stream) then
+                self.timeline = nil
+            end
+        end
+    end
     if self.timeline.active then
         if not self:_resolve_current(targets) then
             self.timeline = nil

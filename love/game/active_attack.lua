@@ -62,6 +62,15 @@ function ActiveAttack:begin(frame_definition, attack_program, attack_facing, att
     self.current_source_position = self:_position_for_record(self.current_record)
     self.speed_timer = frame_definition.speed_ticks
     self.records = records
+    self.pending_follow_up_type = nil
+    if frame_definition.animation_type then
+        for _, record in ipairs(records) do
+            if math.floor(record.control / 8) % 2 == 1 then
+                self.pending_follow_up_type = frame_definition.animation_type + 0x10
+                break
+            end
+        end
+    end
     self.active = true
     return true
 end
@@ -84,6 +93,15 @@ function ActiveAttack:tick()
     self.current_source_position = self:_position_for_record(self.current_record)
     self.speed_timer = self.definition.speed_ticks
     return true
+end
+
+function ActiveAttack:follow_up_type()
+    return self.pending_follow_up_type
+end
+
+function ActiveAttack:begin_follow_up(frame_definition, attack_program)
+    if not self.source_position or not frame_definition or not attack_program then return false end
+    return self:begin(frame_definition, attack_program, self.facing, self.source_position)
 end
 
 function ActiveAttack:attack_probe()
