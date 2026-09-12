@@ -3,7 +3,7 @@ local Runner = require("love.game.room_story_runner")
 
 local Selftest = {}
 
-local function effects(flags)
+local function effects(flags, player_step_complete)
     return { execute = function(_, command)
         if command.op == "if_flags" then return { ok = true, matched = flags[command.conditions[1]] == true } end
         if command.op == "set_flag" then flags[command.index] = true end
@@ -15,8 +15,11 @@ local function effects(flags)
         if command.op == "set_room_tile" then
             return { ok = true, tile = command.tile, x = command.x, y = command.y }
         end
+        if command.op == "player_step" then
+            return { ok = true, complete = player_step_complete ~= false, movement = "started" }
+        end
         return { ok = true }
-    end }
+    end, tick_player_step = function() return { ok = true, complete = true } end }
 end
 
 local function decode(bytes)
@@ -63,6 +66,14 @@ function Selftest.run()
     local tile_event = tile:tick()
     assert(tile_event.last_event.effect.tile == 0x2A and tile_event.last_event.effect.x == 4
         and tile_event.last_event.effect.y == 5 and tile:tick().state == Runner.COMPLETED)
+    local step_root, step_programs = decode(string.char(0x80, 0x00))
+    local step = Runner.new(step_programs, effects({}))
+    assert(step:start(step_root, { collision_flags = 0xC9, player_facing = 0 }).active)
+    assert(step:tick().last_event.op == "player_step" and step:tick().state == Runner.COMPLETED)
+    local pending_step = Runner.new(step_programs, effects({}, false))
+    assert(pending_step:start(step_root, { collision_flags = 0xC9, player_facing = 0 }).active)
+    assert(pending_step:tick().state == Runner.WAITING_PLAYER_STEP)
+    assert(pending_step:tick().state == Runner.RUNNING and pending_step:tick().state == Runner.COMPLETED)
     return true
 end
 

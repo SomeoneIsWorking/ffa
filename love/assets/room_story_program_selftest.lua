@@ -34,11 +34,11 @@ function Selftest.run(rom)
     assert(tile.ok and tile.programs[0].instructions[1].op == "set_room_tile"
         and tile.programs[0].instructions[1].tile == 0x2A
         and tile.programs[0].instructions[1].x == 4 and tile.programs[0].instructions[1].y == 5)
-    local unsupported = Program.decode_set(string.char(0xF8, 1, 0x80), {
+    local unsupported = Program.decode_set(string.char(0xF8, 1, 0x82), {
         { bank = 13, cpu_address = 0x4000, rom_offset = 0 },
     })
     assert(unsupported.ok and unsupported.programs[0]
-        and unsupported.programs[0].unsupported.opcode == 0x80)
+        and unsupported.programs[0].unsupported.opcode == 0x82)
     assert(not Program.decode_set(string.char(0x0B, 0, 0, 0), {
         { bank = 13, cpu_address = 0x4000, rom_offset = 0 },
     }).ok, "empty trigger conditions must fail")
@@ -47,6 +47,13 @@ function Selftest.run(rom)
         local story = scripts.rooms[3 * 16 + 7 + 1]
         assert(story.story_source and story.story_programs and story.story_programs[story.story_source.rom_offset])
         assert(story.story_programs[story.story_source.rom_offset].instructions[1].op == "set_music")
+        local has_player_step = false
+        for _, program in pairs(story.story_programs) do
+            for _, instruction in ipairs(program.instructions) do
+                has_player_step = has_player_step or instruction.op == "player_step"
+            end
+        end
+        assert(has_player_step, "real room story corpus no longer exercises player-step decoding")
     end
     return true
 end

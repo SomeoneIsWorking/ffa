@@ -697,4 +697,4 @@ assert(PlayerRender.pose_index({ facing = "east", walking = false }) == 1
     and PlayerRender.pose_index({ facing = "south", walking = true }) == 8)
 assert(require("love.app_selftest").run(fs, sword_frame)); assert(AttackSelftests.run() and RoomNpcSelftest.run() and AttackMagicSelftest.run(sword_frame))
 assert(NpcSpawnStateSelftest.run() and RoomNpcLifecycleSelftest.run() and RoomArtRuntimeSelftest.run())
-assert(require("love.game.room_setup_runtime_selftest").run() and require("love.game.room_story_runner_selftest").run() and require("love.game.room_story_session_selftest").run() and ChestSessionSelftest.run())
+assert(require("love.game.room_story_player_step_selftest").run() and require("love.game.room_setup_runtime_selftest").run() and require("love.game.room_story_runner_selftest").run() and require("love.game.room_story_session_selftest").run() and ChestSessionSelftest.run())

@@ -4,6 +4,7 @@ local Runner = {}
 Runner.__index = Runner
 Runner.IDLE, Runner.RUNNING, Runner.WAITING_MESSAGE, Runner.WAITING_DELAY =
     "idle", "running", "waiting_message", "waiting_delay"
+Runner.WAITING_PLAYER_STEP = "waiting_player_step"
 Runner.COMPLETED, Runner.FAILED = "completed", "failed"
 
 local function failure(message)
@@ -65,11 +66,22 @@ end
 
 function Runner:tick()
     if self.state == Runner.IDLE then return failure("cannot tick a room story before start") end
-    if self.state == Runner.WAITING_MESSAGE or self.state == Runner.WAITING_DELAY then
+    if self.state == Runner.WAITING_MESSAGE or self.state == Runner.WAITING_DELAY
+        or self.state == Runner.WAITING_PLAYER_STEP then
         if self.state == Runner.WAITING_DELAY then
             self.delay_remaining = self.delay_remaining - 1
             if self.delay_remaining <= 0 then
                 self.delay_remaining, self.state = 0, Runner.RUNNING
+            end
+        elseif self.state == Runner.WAITING_PLAYER_STEP then
+            if type(self.effects.tick_player_step) ~= "function" then
+                return self:_fail("room story player step has no movement owner")
+            end
+            local result = self.effects:tick_player_step()
+            if not result.ok then return self:_fail("room story player step failed: " .. result.error) end
+            self.last_event.effect = result
+            if result.complete then
+                self.pending, self.state = {}, Runner.RUNNING
             end
         end
         return self:_snapshot(true)
@@ -145,6 +157,15 @@ function Runner:tick()
         if not result.ok then return self:_fail("room story room tile failed: " .. result.error) end
         frame.instruction = frame.instruction + 1
         self.last_event.effect = result
+    elseif instruction.op == "player_step" then
+        local result = self.effects:execute({ op = instruction.op })
+        if not result.ok then return self:_fail("room story player step failed: " .. result.error) end
+        frame.instruction = frame.instruction + 1
+        self.last_event.effect = result
+        if not result.complete then
+            self.pending = { kind = "player_step" }
+            self.state = Runner.WAITING_PLAYER_STEP
+        end
     elseif instruction.op == "set_npc_types" or instruction.op == "spawn_npc" then
         local command = { op = instruction.op }
         if instruction.op == "set_npc_types" then
@@ -174,7 +195,7 @@ end
 
 function Runner:is_active()
     return self.state == Runner.RUNNING or self.state == Runner.WAITING_MESSAGE
-        or self.state == Runner.WAITING_DELAY
+        or self.state == Runner.WAITING_DELAY or self.state == Runner.WAITING_PLAYER_STEP
 end
 
 function Runner:_trigger_matches(instruction)

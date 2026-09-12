@@ -86,6 +86,8 @@ LUA_FILES = (
     "love/game/room_story_spawns_selftest.lua",
     "love/game/room_art_runtime.lua",
     "love/game/room_art_runtime_selftest.lua",
+    "love/game/room_story_player_step.lua",
+    "love/game/room_story_player_step_selftest.lua",
     "love/game/room_spawn_placement.lua",
     "love/game/room_spawn_transaction.lua",
     "love/game/room_npc_roster.lua",

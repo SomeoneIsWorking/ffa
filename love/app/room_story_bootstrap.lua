@@ -2,6 +2,7 @@ local RoomStoryEvents = require("love.game.room_story_events")
 local RoomStoryRunner = require("love.game.room_story_runner")
 local RoomStorySession = require("love.game.room_story_session")
 local RoomStorySpawns = require("love.game.room_story_spawns")
+local RoomStoryPlayerStep = require("love.game.room_story_player_step")
 
 local Bootstrap = {}
 
@@ -30,8 +31,11 @@ function Bootstrap.start(app, current, facing_index)
         if changed.ok then app.map_art = changed.art end
         return changed
     end
+    local player_step, player_step_error = RoomStoryPlayerStep.new(app.simulation, app.world)
+    if not player_step then return { ok = false, error = player_step_error } end
     local events = RoomStoryEvents.new(app.progression, app.inventory, app.player_status,
-        story_spawns, set_room_tile)
+        story_spawns, set_room_tile, function() return player_step:start() end,
+        function() return player_step:tick() end)
     local runner = RoomStoryRunner.new(current.story_programs, events)
     if runner.error ~= "" then return { ok = false, error = runner.error } end
     local session, session_error = RoomStorySession.new(app.world, app.simulation,

@@ -7,6 +7,7 @@ Program.MAX_INSTRUCTIONS = 128
 local OP = {
     [0x00] = "end", [0x01] = "else", [0x02] = "call", [0x04] = "message",
     [0x08] = "if_flags", [0x0B] = "if_triggered_on", [0x0C] = "if_triggered_off",
+    [0x80] = "player_step",
     [0xC2] = "clear_status", [0xDA] = "set_flag", [0xDB] = "clear_flag", [0xF0] = "delay",
     [0xB0] = "set_room_tile", [0xF8] = "set_music", [0xF9] = "sound_effect", [0xFC] = "set_npc_types",
     [0xFD] = "spawn_npc",
@@ -102,7 +103,7 @@ local function decode_one(rom, source)
             if not y then return failure(err) end
             cursor = cursor + 3
             instruction.tile, instruction.x, instruction.y = tile, x, y
-        elseif name ~= "end" then
+        elseif name ~= "end" and name ~= "player_step" then
             local operand, err = read_byte(rom, cursor, limit, name .. " operand")
             if not operand then return failure(err) end
             cursor = cursor + 1
@@ -163,6 +164,10 @@ function Program.validate(program)
                 or not valid_byte(instruction.x) or not valid_byte(instruction.y) then
                 return failure("room story room-tile instruction has invalid size or bytes")
             end
+        elseif instruction.op == "player_step" then
+            if instruction.next ~= instruction.at + 1 then
+                return failure("room story player-step instruction has invalid size")
+            end
         elseif instruction.op == "set_flag" or instruction.op == "clear_flag"
             or instruction.op == "clear_status"
             or instruction.op == "delay" or instruction.op == "set_music"
@@ -171,7 +176,8 @@ function Program.validate(program)
             if instruction.next ~= instruction.at + 2 or not valid_byte(instruction.operand) then
                 return failure("room story operand instruction has invalid size or byte")
             end
-        elseif instruction.op ~= "end" and instruction.op ~= "call" and instruction.op ~= "message" then
+        elseif instruction.op ~= "end" and instruction.op ~= "call" and instruction.op ~= "message"
+            and instruction.op ~= "player_step" then
             return failure("room story contains an unknown decoded operation '" .. tostring(instruction.op) .. "'")
         end
         offsets[instruction.at] = true

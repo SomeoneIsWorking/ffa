@@ -2,7 +2,7 @@
 id: 144
 title: LÖVE room scripts stop at setup prefixes
 status: investigating
-symptom: Room entry executes only a subset of the source story suffix; player-step and chocobo-form operations remain explicit boundaries, so complete natural dialogue coverage is not established.
+symptom: Room entry executes only a subset of the source story suffix; player-step, chocobo-form, fade, and screen-shake operations remain explicit boundaries, so complete natural dialogue coverage is not established.
 tags: love,room,story,scripts,S017
 created: 2026-09-12
 updated: 2026-09-12
@@ -38,12 +38,13 @@ prefix. The decoder remains source data only; runtime execution is now composed 
 with unsupported operations still open.
 `love/game/room_story_runner.lua` and `love/game/room_story_session.lua` now execute the supported
 suffix operations on room activation, including source trigger predicates, calls, flag/music effects,
-delays, and message acknowledgement. The session blocks gameplay while active; unsupported source
-operations fail explicitly. The real map-$00 corpus contains 21 story roots and 40 recursively
+delays, message acknowledgement, and the `$80` player step. The session blocks gameplay while active; unsupported source
+operations fail explicitly. The real map-$00 corpus contains 21 story roots and 41 recursively
 discovered call programs; `sPLAYER_CURE_STATUS` (`$c2`) and the source `$FC`/`$FD` NPC table/spawn
 operations are now handled through their shared status and room lifecycle owners. `$B0` room-tile
 mutation is decoded with its three source operands and applied through `RoomArtRuntime`'s copy-on-write
 source-room view, which invalidates the static textured-ground cache while leaving the native authored
-collision owner unchanged. The real corpus now retains only `$80` player step and `$a0` chocobo form
-as unsupported boundaries.
+collision owner unchanged. `$80` advances the shared fixed-step simulation to the next source 8-pixel
+boundary and completes blocked moves as a source action. The real corpus now retains `$a0` chocobo form,
+`$bd` fade-to-black, and `$fb` screen shake as unsupported boundaries.
 Room music is currently recorded as a semantic request, not played.

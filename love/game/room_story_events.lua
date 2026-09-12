@@ -3,9 +3,11 @@ local ScriptEvents = require("love.game.script_events")
 local Events = {}
 Events.__index = Events
 
-function Events.new(progression, inventory, status, story_spawns, on_room_tile)
+function Events.new(progression, inventory, status, story_spawns, on_room_tile, on_player_step_start,
+    on_player_step_tick)
     local self = setmetatable({ music_requests = {}, story_spawns = story_spawns,
-        on_room_tile = on_room_tile }, Events)
+        on_room_tile = on_room_tile, on_player_step_start = on_player_step_start,
+        on_player_step_tick = on_player_step_tick }, Events)
     self.events = ScriptEvents.new(progression, inventory, function(request)
         self.music_requests[#self.music_requests + 1] = request
         return { ok = true, emitted = true }
@@ -14,6 +16,12 @@ function Events.new(progression, inventory, status, story_spawns, on_room_tile)
 end
 
 function Events:execute(command)
+    if command.op == "player_step" then
+        if type(self.on_player_step_start) ~= "function" then
+            return { ok = false, error = "room story player-step operation has no movement owner" }
+        end
+        return self.on_player_step_start(command)
+    end
     if command.op == "set_room_tile" then
         if type(self.on_room_tile) ~= "function" then
             return { ok = false, error = "room story room-tile operation has no art owner" }
@@ -27,6 +35,13 @@ function Events:execute(command)
         return self.story_spawns:execute(command)
     end
     return self.events:execute(command)
+end
+
+function Events:tick_player_step()
+    if type(self.on_player_step_tick) ~= "function" then
+        return { ok = false, error = "room story player-step operation has no movement owner" }
+    end
+    return self.on_player_step_tick()
 end
 
 return Events
