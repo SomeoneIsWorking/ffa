@@ -50,8 +50,9 @@ normal player pose is rendered and the current authored room spawns decoded NPC 
 room boundary replaces its NPCs and chests; loading a checkpoint rebuilds the saved room's runtime
 actors instead of serializing them. Movement follows map-wide raised support contours across room
 seams, including the eastern exit from the authored spawn. The current view renders authored floors,
-1/16-lattice raised caps, and cliff sides as a depth-tested 3D mesh. FFA sprites and voxel props
-still draw as projected 2D overlays, so their occlusion and final terrain art are unfinished. Source
+1/16-lattice raised caps, cliff sides, and exposed authored voxel prop faces in one depth-tested 3D
+scene mesh. FFA sprites still draw as projected 2D overlays, so their occlusion and final terrain
+art are unfinished. Source
 actors render their selected poses; attack-record
 collision, physical damage/recovery, the direct NPC behavior/action family, and the bounded source
 `$02` enemy projectile families are

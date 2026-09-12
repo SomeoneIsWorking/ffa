@@ -688,7 +688,7 @@ deferred HP, recovery timing, direction reversal, and collision restoration; `lo
 preserves authored-floor NPC stepping and grid completion. `love/world/props.lua` loads the eight
 checked-in placements and their 9,934 bounded model voxels, while `love/world/prop_collision.lua`
 indexes their solid feet footprints for the shared player, NPC, and projectile step queries;
-`love/render/diorama.lua` projects their authored palette colours into the current adapter. `bootstrap.py` validates the exact
+`love/render/prop_geometry.lua` emits their exposed palette-coloured faces into the static 3D scene mesh. `bootstrap.py` validates the exact
 user-supplied base ROM before passing it to LÖVE; `love/assets/player.lua` decodes all 16 normal and
 Moogle poses, and `love/render/player.lua` selects the normal pose from semantic simulation state.
 `love/assets/npc.lua` also decodes the real Rabite definition, stat row, 30 behavior rows, and its
@@ -833,13 +833,15 @@ The LÖVE world owner parses authored support projection metadata, rasterizes ma
 the Godot reference's 1/16-cell voxel centres, deduplicates world voxels, and emits merged caps plus
 exposed cliff sides. A real-ROM app selftest finds more than 1,000 cap voxels and raised coverage on
 both sides of the lower-east X=80 room seam; source position (79.5,44.5) projects to (79.5,3,47.5).
-The renderer builds one world-space floor/cap/side triangle mesh and uses one orthographic 3D matrix
-for GPU depth-tested terrain and CPU projected billboards. A windowless production-interface test
-checks top and side vertices, the camera matrix, static mesh upload, and depth-write draw order.
+The renderer builds one world-space floor/cap/side/prop triangle mesh and uses one orthographic 3D
+matrix for GPU depth-tested static geometry and CPU projected billboards. The prop mesh ports the
+Godot reference's centered 1/16 VOX-axis mapping, palette, and exposed-face occupancy test;
+adjacent voxels omit both hidden internal faces. A windowless production-interface test checks
+terrain and prop vertices, the camera matrix, static mesh reuse/invalidation, and depth-write draw order.
 Both the maintained LÖVE 12 fork and installed LÖVE 11.5 complete real-ROM graphics smoke using
 SDL's offscreen video driver with no desktop display or audio driver. A 1280×720 offscreen capture
-was inspected: raised caps, vertical cliff faces, adjacent floors, and the FFA player are visible.
-This establishes the terrain pass, not final actor/prop occlusion or art fidelity.
+was inspected: raised caps, vertical cliff faces, adjacent floors, authored props, and the FFA player
+are visible. This establishes the static geometry pass, not final actor occlusion or art fidelity.
 Engine smoke now exits nonzero on app initialization errors or a rejected explicit ROM; the prior
 zero exit did not establish gameplay readiness.
 
@@ -847,7 +849,7 @@ Gap: complete FFA-derived art coverage, organic high-action actor timing,
 decoded status-window art/audio, non-projectile status sources, object-to-object and source-tile collision
 outside map-$00 normal attack records,
 follow-up non-sword attack states and Fire homing/terminal behavior, source-timed level-up window/audio, room-script trigger integration, audio, room-story persistence/reconstruction,
-full UI, actor/prop depth occlusion, FFA-derived terrain materials, and complete 3D scene integration
+full UI, actor depth occlusion, FFA-derived terrain materials, and complete 3D scene integration
 have not been ported. The optional
 interactive probe still requires a built `LOVE_PROBE=ON` forked engine; the installed stock binary
-cannot expose that control channel. The 3D terrain pass alone is not proof of the final scene.
+cannot expose that control channel. The static 3D pass alone is not proof of the final scene.

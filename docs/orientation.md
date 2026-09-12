@@ -46,8 +46,9 @@ complete. `love/game/combat.lua` owns the first-hit object resolver, and the run
 `love/game/damage_reaction.lua` own the deferred damage state transition; `love/world/props.lua` loads the
 checked-in authored prop placements and voxel models, while `love/world/prop_collision.lua` indexes
 their solid feet footprints without changing terrain floors; `love/world/actors.lua` parses the six
-authored actor placements; and `love/render/diorama.lua` composes the 3D terrain pass with
-projected sprite overlays.
+authored actor placements; `love/render/prop_geometry.lua` emits the same centered, exposed-face
+voxel geometry as the Godot reference; and `love/render/diorama.lua` composes the static 3D
+terrain/prop pass with projected sprite overlays.
 `bootstrap.py` validates and passes the configured base ROM, `love/assets/player.lua` decodes its
 normal/Moogle pose set, and `love/render/player.lua` presents the selected normal pose.
 `love/assets/npc.lua` decodes source NPC definitions and bounded actor poses, while
@@ -130,10 +131,11 @@ The authored terrain owner rasterizes each map-wide support at the shared 1/16-c
 deduplicates overlapping world voxels, merges cap runs, and emits only exposed side faces. A
 source-projected support keeps its unshifted X/Z for movement, while `Terrain:project_position`
 shifts presentation Z by its height, matching the Godot reference. `terrain_geometry.lua` emits
-floor, floor-edge, cap, and cliff-side triangles; `terrain_gpu.lua` uploads one static mesh per
-authored world and depth-tests it. `projection.lua` owns one matrix shared by the GPU terrain and
-CPU billboard placement. `diorama.lua` composes that pass with 2D prop and FFA-sprite overlays,
-which do not yet participate in terrain depth testing. For a graphics observation without a visible
+floor, floor-edge, cap, and cliff-side triangles; `prop_geometry.lua` emits centered exposed faces
+from the checked-in voxel models; and `static_scene_gpu.lua` uploads one depth-tested mesh per
+authored world and prop set. `projection.lua` owns one matrix shared by the GPU static scene and
+CPU billboard placement. `diorama.lua` composes that pass with FFA-sprite overlays, which do not
+yet participate in scene depth testing. For a graphics observation without a visible
 desktop window, create `scratch/screenshots/` and run LÖVE with `SDL_VIDEODRIVER=offscreen`,
 `SDL_AUDIODRIVER=invalid`, `--capture-frame`, and the player-supplied `--ffa-rom` path; the explicit
 capture writes `scratch/screenshots/love-offscreen.png` and exits after presentation. Engine

@@ -3,40 +3,19 @@ local PlayerRender = require("love.render.player")
 local NpcRender = require("love.render.npc")
 local ProjectileRender = require("love.render.projectile")
 local Projection = require("love.render.projection")
-local TerrainGpu = require("love.render.terrain_gpu")
+local StaticSceneGpu = require("love.render.static_scene_gpu")
 
 local cached_world
-local cached_terrain
+local cached_props
+local cached_scene
 
-local function terrain_for(world)
-    if cached_world ~= world then
-        local replacement = TerrainGpu.new(world)
-        if cached_terrain then cached_terrain:release() end
-        cached_world, cached_terrain = world, replacement
+local function scene_for(world, props)
+    if cached_world ~= world or cached_props ~= props then
+        local replacement = StaticSceneGpu.new(world, props)
+        if cached_scene then cached_scene:release() end
+        cached_world, cached_props, cached_scene = world, props, replacement
     end
-    return cached_terrain
-end
-
-local function draw_prop_voxel(voxel, model, anchor, projection)
-    local half_x = model.size.x * 0.5 / 16
-    local half_z = model.size.y * 0.5 / 16
-    local x = anchor.x - half_x + voxel.x / 16
-    local z = anchor.z - half_z + (model.size.y - 1 - voxel.y) / 16
-    local y = anchor.y + voxel.z / 16
-    local sx, sy = projection:screen({ x = x, y = y, z = z })
-    local radius = math.max(1.5, projection.scale / 16 * 0.55)
-    local color = model.palette[voxel.color] or { 0.8, 0.8, 0.8, 1 }
-    love.graphics.setColor(color[1], color[2], color[3], color[4])
-    love.graphics.polygon("fill", sx, sy - radius * 0.42, sx + radius, sy,
-        sx, sy + radius * 0.42, sx - radius, sy)
-end
-
-local function draw_props(props, projection)
-    for _, entry in ipairs(props or {}) do
-        for _, voxel in ipairs(entry.model.voxels) do
-            draw_prop_voxel(voxel, entry.model, entry.position, projection)
-        end
-    end
+    return cached_scene
 end
 
 local function presentation_position(world, position)
@@ -66,10 +45,9 @@ end
 function Diorama.draw(world, player, width, height, props, actors, projectiles, chests)
     love.graphics.clear(0.035, 0.047, 0.075, 1)
     local camera = assert(world:project_position(player.position), "player has no authored presentation surface")
-    local terrain = terrain_for(world)
-    local projection = Projection.new(camera, width, height, terrain.depth_extent)
-    terrain:draw(projection)
-    draw_props(props, projection)
+    local scene = scene_for(world, props)
+    local projection = Projection.new(camera, width, height, scene.depth_extent)
+    scene:draw(projection)
     draw_actors(world, actors, projection)
     draw_actors(world, chests, projection)
     draw_projectiles(world, projectiles, projection)

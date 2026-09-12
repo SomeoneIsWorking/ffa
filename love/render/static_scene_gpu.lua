@@ -1,7 +1,9 @@
 local TerrainGeometry = require("love.render.terrain_geometry")
+local PropGeometry = require("love.render.prop_geometry")
+local MeshGeometry = require("love.render.mesh_geometry")
 
-local TerrainGpu = {}
-TerrainGpu.__index = TerrainGpu
+local StaticSceneGpu = {}
+StaticSceneGpu.__index = StaticSceneGpu
 
 local LEGACY_VERTEX_FORMAT = {
     { "VertexPosition", "float", 3 },
@@ -27,16 +29,22 @@ vec4 effect(vec4 color, Image texture, vec2 texture_coords, vec2 screen_coords)
 }
 ]]
 
-function TerrainGpu.new(world)
-    local geometry = TerrainGeometry.build(world)
+function StaticSceneGpu.new(world, props)
+    local terrain = TerrainGeometry.build(world)
+    local prop_geometry = PropGeometry.build(props)
+    local vertices = terrain.vertices
+    for _, vertex in ipairs(prop_geometry.vertices) do
+        vertices[#vertices + 1] = vertex
+    end
     local format = love._version_major == 12 and VERTEX_FORMAT or LEGACY_VERTEX_FORMAT
-    local mesh = love.graphics.newMesh(format, geometry.vertices, "triangles", "static")
+    local mesh = love.graphics.newMesh(format, vertices, "triangles", "static")
     local shader = love.graphics.newShader(SHADER)
     return setmetatable({ mesh = mesh, shader = shader,
-        depth_extent = geometry.depth_extent, face_count = geometry.face_count }, TerrainGpu)
+        depth_extent = MeshGeometry.depth_extent(vertices),
+        face_count = terrain.face_count + prop_geometry.face_count }, StaticSceneGpu)
 end
 
-function TerrainGpu:draw(projection)
+function StaticSceneGpu:draw(projection)
     self.shader:send("authored_projection", projection.matrix)
     love.graphics.setColor(1, 1, 1, 1)
     love.graphics.setDepthMode("less", true)
@@ -46,9 +54,9 @@ function TerrainGpu:draw(projection)
     love.graphics.setDepthMode()
 end
 
-function TerrainGpu:release()
+function StaticSceneGpu:release()
     self.mesh:release()
     self.shader:release()
 end
 
-return TerrainGpu
+return StaticSceneGpu

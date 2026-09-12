@@ -10,7 +10,7 @@ work to [`re-frontier.md`](re-frontier.md).
 The intended shipping product is the LÖVE2D application. Root `main.lua` is the thin engine entry
 point; `love/app.lua` composes lifecycle and fixed-step scheduling, `love/input.lua` owns physical
 key translation, `love/game` owns ported deterministic rules, `love/world` owns the shared authored
-terrain source, and `love/render` owns the 3D terrain mesh, shared projection, and 2D overlays. The Godot scene is
+terrain source, and `love/render` owns the 3D terrain/prop mesh, shared projection, and 2D overlays. The Godot scene is
 retained as the verified migration reference until each owner has an equivalent LÖVE2D implementation.
 `godot/app/native_game_shell.gd` composes pre-game UI
 and the process-held native session; `godot/app/native_game_session.gd` composes gameplay owners
@@ -59,7 +59,7 @@ love/
 ├── input.lua  physical key-to-FFA-action translation
 ├── game/      source-preserving deterministic gameplay owners
 ├── world/     authored terrain, navigation, and actor placement parsing
-└── render/    depth-tested terrain mesh, projection, and sprite/UI overlays
+└── render/    depth-tested static terrain/prop mesh, projection, and sprite/UI overlays
 data/diorama/  checked-in authored terrain, scenes, actor/prop placement and voxel models
 packaging/      redistributable desktop identity assets; never supplied or derived game content
 ```
@@ -152,8 +152,9 @@ packaging/      redistributable desktop identity assets; never supplied or deriv
 | LÖVE2D death-chest selection and room-object lifecycle | Apply the retained three-type source spawn context and nearest-live-tile projection to completed NPC drop rolls; allocate/release bounded source object and NPC runtime slots, materialize separate static dynamic/empty chests with decoded ROM art/stats, and retire defeated combat actors | `love/assets/death_chest_assets.lua`, `love/game/{death_chest_conversion,death_chest_position,death_chest,room_object_slots,room_npc_lifecycle,npc_runtime}.lua`, `love/game/room_spawn_coordinates.lua`, `love/app.lua` | `DeathChestConversion.resolve`, `DeathChestPosition.nearest_authored`, `RoomNpcLifecycle:commit_death`/`replace_dynamic_chest`, `NpcRuntime:retire_defeated_source` | [`orientation.md`](orientation.md), [`project-state.md`](project-state.md) |
 | LÖVE2D source object collision and player script touch | Scan live room objects by source ID with strict 16-pixel overlap; snap the touched object's source bytes and apply the FFA displacement/facing result through the player state owner | `love/game/{room_object_collision,player_script_touch,simulation,room_spawn_coordinates}.lua` | `RoomObjectCollision.first_overlap`/`snap_position_to_nearest_tile_8px`, `PlayerScriptTouch.resolve`, `Simulation:apply_script_touch` | [`orientation.md`](orientation.md), [`project-state.md`](project-state.md) |
 | LÖVE2D death-chest script execution and session | Collect and decode nonzero NPC death-chest scripts during initialization; advance one instruction at a time through shared effects; route source collision through player displacement to the runner, visible message acknowledgement, and room-owned empty-chest replacement | `love/assets/{npc.lua,npc_chest_scripts.lua,script_pointers.lua}`, `love/game/{npc_chest_script_runner,script_events}.lua`, `love/app/{chest_bootstrap,chest_session}.lua`, `love/app.lua` | `ChestBootstrap.decode`, `ChestSession:try_touch`/`tick`, `ChestScriptRunner:start`/`tick`/`acknowledge_message`/`confirm_chest_conversion` | [`orientation.md`](orientation.md), [`project-state.md`](project-state.md) |
-| LÖVE2D terrain mesh and GPU pass | Build world-space floor, raised-cap, floor-edge, and exposed-support-side triangles from authored data; cache one GPU mesh per world, use the shared orthographic 3D projection, and draw with terrain depth writes before overlays | `love/render/terrain_geometry.lua`, `love/render/terrain_gpu.lua` | `TerrainGeometry.build`, `TerrainGpu.new`/`draw`/`release` | [`orientation.md`](orientation.md), [`project-state.md`](project-state.md) |
-| LÖVE2D camera projection and presentation composition | Supply one world-to-clip matrix and matching CPU screen projection for terrain and billboards; compose the GPU terrain pass with authored props, player, NPC, projectile, and UI overlays | `love/render/projection.lua`, `love/render/diorama.lua`, `love/render/diorama_selftest.lua` | `Projection.new`/`screen`, `Diorama.draw` | [`orientation.md`](orientation.md), [`project-state.md`](project-state.md) |
+| LÖVE2D authored static geometry | Build world-space floor, raised-cap, floor-edge, exposed-support-side, and exposed authored voxel prop triangles with one shared vertex/quad contract; retain source palette and centered 1/16 prop placement | `love/render/{mesh_geometry,terrain_geometry,prop_geometry}.lua` | `TerrainGeometry.build`, `PropGeometry.build`, `MeshGeometry.quad` | [`orientation.md`](orientation.md), [`project-state.md`](project-state.md) |
+| LÖVE2D static GPU pass | Cache one depth-tested scene mesh per world and prop set, upload terrain and prop triangles together, and release replaced GPU resources | `love/render/static_scene_gpu.lua`, `love/render/diorama.lua` | `StaticSceneGpu.new`/`draw`/`release` | [`orientation.md`](orientation.md), [`project-state.md`](project-state.md) |
+| LÖVE2D camera projection and presentation composition | Supply one world-to-clip matrix and matching CPU screen projection for static geometry and billboards; compose the GPU scene pass with player, NPC, projectile, and UI overlays | `love/render/projection.lua`, `love/render/diorama.lua`, `love/render/diorama_selftest.lua` | `Projection.new`/`screen`, `Diorama.draw` | [`orientation.md`](orientation.md), [`project-state.md`](project-state.md) |
 | LÖVE2D offscreen render capture | Explicitly capture one post-draw frame into the gitignored project screenshot scratch path for graphics verification without a visible desktop window or audio | `love/app/render_capture.lua`, `main.lua` | `RenderCapture.request`, `--capture-frame` | [`orientation.md`](orientation.md) |
 | LÖVE2D player presentation | Render a decoded normal player pose as a billboard and retain an explicit diagnostic marker when no ROM pose set is configured | `love/render/player.lua` | `PlayerRender.pose_index`, `PlayerRender.draw` | [`project-state.md`](project-state.md) |
 | LÖVE2D NPC presentation | Render source-selected NPC poses with the FFA palette and horizontal OAM flip through the shared tile billboard owner | `love/render/npc.lua`, `love/render/tile_billboard.lua`, `love/render/palette.lua` | `NpcRender.draw`, `TileBillboard.draw` | [`project-state.md`](project-state.md) |
@@ -183,7 +184,7 @@ packaging/      redistributable desktop identity assets; never supplied or deriv
 | LÖVE2D physical input translation | `love/input.lua` |
 | LÖVE2D deterministic gameplay rule or state transition | `love/game/` |
 | LÖVE2D authored topology and navigation | `love/world/` |
-| LÖVE2D terrain mesh, projection, and overlays | `love/render/` |
+| LÖVE2D static scene mesh, projection, and overlays | `love/render/` |
 | Pre-game lifecycle, ROM picker, New Game/load choice, setup presentation | native game shell + native startup UI |
 | FFA gameplay rule or deterministic state transition | `godot/game/` |
 | OS key/controller translation | `godot/app/physical_input.gd` or a new cohesive input owner beside it |

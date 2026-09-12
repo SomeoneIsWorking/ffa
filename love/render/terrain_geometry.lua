@@ -1,3 +1,5 @@
+local MeshGeometry = require("love.render.mesh_geometry")
+
 local TerrainGeometry = {}
 
 local LEVEL_COLORS = {
@@ -12,22 +14,8 @@ local function color_for(level, side)
     return { base[1] * shade, base[2] * shade, base[3] * shade, 1 }
 end
 
-local function vertex(position, color)
-    return { position[1], position[2], position[3],
-        color[1], color[2], color[3], color[4] }
-end
-
-local function quad(vertices, a, b, c, d, color)
-    vertices[#vertices + 1] = vertex(a, color)
-    vertices[#vertices + 1] = vertex(b, color)
-    vertices[#vertices + 1] = vertex(c, color)
-    vertices[#vertices + 1] = vertex(a, color)
-    vertices[#vertices + 1] = vertex(c, color)
-    vertices[#vertices + 1] = vertex(d, color)
-end
-
 local function top(vertices, x0, x1, z0, z1, y)
-    quad(vertices, { x0, y, z0 }, { x1, y, z0 }, { x1, y, z1 }, { x0, y, z1 },
+    MeshGeometry.quad(vertices, { x0, y, z0 }, { x1, y, z0 }, { x1, y, z1 }, { x0, y, z1 },
         color_for(y, false))
 end
 
@@ -37,16 +25,16 @@ local function side(vertices, surface)
     local y0, y1 = surface.y0, surface.y1
     local color = color_for(y1, true)
     if surface.facing == "west" then
-        quad(vertices, { x0, y0, z1 }, { x0, y0, z0 },
+        MeshGeometry.quad(vertices, { x0, y0, z1 }, { x0, y0, z0 },
             { x0, y1, z0 }, { x0, y1, z1 }, color)
     elseif surface.facing == "east" then
-        quad(vertices, { x1, y0, z0 }, { x1, y0, z1 },
+        MeshGeometry.quad(vertices, { x1, y0, z0 }, { x1, y0, z1 },
             { x1, y1, z1 }, { x1, y1, z0 }, color)
     elseif surface.facing == "north" then
-        quad(vertices, { x1, y0, z0 }, { x0, y0, z0 },
+        MeshGeometry.quad(vertices, { x1, y0, z0 }, { x0, y0, z0 },
             { x0, y1, z0 }, { x1, y1, z0 }, color)
     elseif surface.facing == "south" then
-        quad(vertices, { x0, y0, z1 }, { x1, y0, z1 },
+        MeshGeometry.quad(vertices, { x0, y0, z1 }, { x1, y0, z1 },
             { x1, y1, z1 }, { x0, y1, z1 }, color)
     else
         error("unknown terrain side " .. tostring(surface.facing))
@@ -82,18 +70,6 @@ local function append_cells(vertices, cells)
     end
 end
 
-local function depth_extent(vertices)
-    local mins = { math.huge, math.huge, math.huge }
-    local maxs = { -math.huge, -math.huge, -math.huge }
-    for _, point in ipairs(vertices) do
-        for axis = 1, 3 do
-            mins[axis] = math.min(mins[axis], point[axis])
-            maxs[axis] = math.max(maxs[axis], point[axis])
-        end
-    end
-    return math.max(1, maxs[1] - mins[1] + maxs[2] - mins[2] + maxs[3] - mins[3] + 1)
-end
-
 function TerrainGeometry.build(world)
     local vertices = {}
     append_cells(vertices, world.cells)
@@ -104,7 +80,8 @@ function TerrainGeometry.build(world)
         side(vertices, surface)
     end
     assert(#vertices > 0 and #vertices % 6 == 0, "authored terrain has no complete surface mesh")
-    return { vertices = vertices, depth_extent = depth_extent(vertices), face_count = #vertices / 6 }
+    return { vertices = vertices, depth_extent = MeshGeometry.depth_extent(vertices),
+        face_count = #vertices / 6 }
 end
 
 return TerrainGeometry
