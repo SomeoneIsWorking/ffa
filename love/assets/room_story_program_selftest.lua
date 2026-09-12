@@ -16,6 +16,11 @@ function Selftest.run(rom)
     assert(program.instructions[4].op == "sound_effect" and program.instructions[4].operand == 2)
     assert(program.instructions[5].op == "message" and program.instructions[5].bytes == string.char(0x10))
     assert(program.instructions[6].op == "end")
+    local status = Program.decode_set(string.char(0xC2, 0x1F, 0x00), {
+        { bank = 13, cpu_address = 0x4000, rom_offset = 0 },
+    })
+    assert(status.ok and status.programs[0].instructions[1].op == "clear_status"
+        and status.programs[0].instructions[1].operand == 0x1F)
     local unsupported = Program.decode_set(string.char(0xF8, 1, 0x80), {
         { bank = 13, cpu_address = 0x4000, rom_offset = 0 },
     })

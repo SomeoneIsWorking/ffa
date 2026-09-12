@@ -3,6 +3,7 @@ local NpcDeathRewards = require("love.game.npc_death_rewards")
 local NpcRuntime = require("love.game.npc_runtime")
 local Progression = require("love.game.progression")
 local ScriptEvents = require("love.game.script_events")
+local PlayerStatus = require("love.game.player_status")
 local Target = require("love.game.target")
 
 local function sequence_random(values)
@@ -20,9 +21,11 @@ local function run()
         [10] = { multi_use = false, default_amount = 0 } }, { [1] = {}, [2] = {} },
         { [1] = { power = 4, category_flags = Inventory.CATEGORY_WEAPON },
             [2] = { power = 5, category_flags = Inventory.CATEGORY_ARMOR } }))
+    local status = PlayerStatus.new(0)
+    assert(status:apply(PlayerStatus.POISON + PlayerStatus.DARK))
     local events = ScriptEvents.new(progression, inventory, function(request)
         return { ok = request <= 30, request = request }
-    end)
+    end, status)
     assert(events:execute({ op = "set_flag", index = 5 }).ok)
     assert(not events:execute({ op = "if_flags", conditions = { 0x85 } }).matched)
     assert(events:execute({ op = "if_flags", conditions = { 0x05 } }).matched)
@@ -38,6 +41,8 @@ local function run()
     assert(events:execute({ op = "set_rng_bits", value = 2 }).ok)
     assert(not progression:get_script_flag(126).set and progression:get_script_flag(127).set)
     assert(events:execute({ op = "set_music", request = 7 }).music_request == 7)
+    assert(events:execute({ op = "clear_status", mask = PlayerStatus.POISON }).ok
+        and not status:has(PlayerStatus.POISON) and status:has(PlayerStatus.DARK))
     assert(not events:execute({ op = "set_music", request = 31 }).ok)
     assert(not events:execute({ op = "give_item", table_index = 99 }).ok)
 
