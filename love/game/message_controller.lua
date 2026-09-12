@@ -45,10 +45,10 @@ function Controller:begin(bytes, player_source_y, hero_name, heroine_name)
     return { ok = true, started = true, blocks_gameplay = true, changed = true }
 end
 
-function Controller:tick(newly_pressed_buttons)
+function Controller:tick(held_buttons)
     if self.phase == Controller.IDLE then return { ok = true, blocks_gameplay = false, changed = false } end
-    if type(newly_pressed_buttons) ~= "number" or newly_pressed_buttons < 0 then
-        return failure("message newly-pressed button mask is invalid")
+    if type(held_buttons) ~= "number" or held_buttons < 0 then
+        return failure("message held-button mask is invalid")
     end
     if self.phase == Controller.OPENING then
         local opened = self.window:tick()
@@ -73,7 +73,7 @@ function Controller:tick(newly_pressed_buttons)
         return self:_blocked(self.text_timer == Controller.TEXT_DELAY_TICKS)
     end
     self.phase = Controller.WAITING
-    if newly_pressed_buttons == 0 then return self:_blocked(false) end
+    if held_buttons == 0 then return self:_blocked(false) end
     self.page_index = self.page_index + 1
     if self.page_index <= #self.pages then
         self.revealed, self.text_timer, self.phase = 0, Controller.TEXT_DELAY_TICKS, Controller.PRINTING

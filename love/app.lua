@@ -480,7 +480,7 @@ function App:update(delta_seconds)
     local ticks = 0
     while self.accumulator >= App.FIXED_STEP_SECONDS and ticks < tick_limit do
         local frame = self.input:consume_frame()
-        local message_active = self:advance_message(frame)
+        local message_active = self:advance_message()
         local menu_active = not message_active and self:advance_save_menu(frame)
         local level_up_active = not message_active and not menu_active and self:advance_level_up(frame)
         local status_active = not message_active and not menu_active and not level_up_active
@@ -541,9 +541,9 @@ function App:update(delta_seconds)
     end
 end
 
-function App:advance_message(frame)
+function App:advance_message()
     if not self.message_controller:is_active() then return false end
-    local result = self.message_controller:tick(frame.newly_pressed_buttons)
+    local result = self.message_controller:tick(self.input.held_buttons)
     assert(result.ok, result.error)
     return true
 end
