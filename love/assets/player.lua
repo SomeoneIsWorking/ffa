@@ -12,6 +12,11 @@ Player.WALKING_ANIMATION_OFFSET = 0x10
 Player.MOOGLE_ANIMATION_OFFSET = 0xC0
 Player.MOOGLE_TILE_FIRST = 0x9C
 Player.MOOGLE_TILE_LAST = 0xB3
+Player.FORM_TILE_ORDER_BASE = {
+    chocobo = 0x100,
+    chocobot = 0x120,
+    chocoboat = 0x140,
+}
 
 local function failure(message)
     return nil, message
@@ -92,6 +97,35 @@ function Player.decode_pose(rom, direction, walking, moogle)
     }
 end
 
+function Player.decode_form_pose(rom, form, direction, walking)
+    local base = Player.FORM_TILE_ORDER_BASE[form]
+    if not base then
+        return failure("player form has no source tile-order page")
+    end
+    if type(direction) ~= "number" or direction < 0 or direction >= Player.DIRECTION_COUNT then
+        return failure("player form direction is outside 0..3")
+    end
+    local order = Player.TILE_ORDER_TABLE_OFFSET + base + direction * 4 + (walking and 0x10 or 0)
+    if order + 4 > #rom then
+        return failure(string.format("ROM has %d bytes; player form tile-order entry is out of bounds", #rom))
+    end
+    local source_tiles, tiles = {}, {}
+    for destination = 0, 3 do
+        local source_tile = read_byte(rom, order + destination)
+        if source_tile == 0xFF then
+            return failure(string.format("player form %s suppresses tile %d", form, destination))
+        end
+        local tile, tile_error = Player.decode_tile(rom, source_tile)
+        if not tile then
+            return nil, tile_error
+        end
+        source_tiles[#source_tiles + 1] = source_tile
+        tiles[#tiles + 1] = tile.pixels
+    end
+    return { form = form, direction = direction, walking = walking, tile_order_offset = order,
+        source_tiles = source_tiles, tiles = tiles }
+end
+
 function Player.decode_pose_set(rom)
     if type(rom) ~= "string" then
         return failure("FFA ROM must be a byte string")
@@ -110,7 +144,21 @@ function Player.decode_pose_set(rom)
             end
         end
     end
-    return { poses = poses }
+    local forms = {}
+    for form in pairs(Player.FORM_TILE_ORDER_BASE) do
+        local form_poses = {}
+        for walking_index = 0, 1 do
+            for direction = 0, Player.DIRECTION_COUNT - 1 do
+                local pose, pose_error = Player.decode_form_pose(rom, form, direction, walking_index == 1)
+                if not pose then
+                    return nil, pose_error
+                end
+                form_poses[#form_poses + 1] = pose
+            end
+        end
+        forms[form] = { poses = form_poses }
+    end
+    return { poses = poses, forms = forms }
 end
 
 return Player

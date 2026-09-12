@@ -24,10 +24,11 @@ function Selftest.run()
     assert(input:is_held(Input.RIGHT) and not input:is_held(Input.A)
         and controller.rejected_commands == 2)
     controller:publish({ simulation = {
-        tick_count = 4, position = { x = 1, y = 0, z = 2 }, facing = "south", walking = true,
+        tick_count = 4, position = { x = 1, y = 0, z = 2 }, facing = "south", walking = true, form = "normal",
     }, player_vitals = { current_hp = 19 }, error_message = nil })
     assert(snapshot and snapshot:find('"tick":4', 1, true)
         and snapshot:find('"walking":true', 1, true)
+        and snapshot:find('"form":"normal"', 1, true)
         and snapshot:find('"player_hp":19', 1, true)
         and snapshot:find('"room_script_unported":false', 1, true)
         and snapshot:find('"npc_count":0', 1, true)
@@ -35,7 +36,7 @@ function Selftest.run()
         and snapshot:find('"room_story_source":-1', 1, true)
         and snapshot:find('"room_story_music_requests":0', 1, true))
     controller:publish({ simulation = {
-        tick_count = 5, position = { x = 1, y = 0, z = 2 }, facing = "south", walking = false,
+        tick_count = 5, position = { x = 1, y = 0, z = 2 }, facing = "south", walking = false, form = "chocobo",
     }, room_session = { current = { script_index = 1000, unsupported_script = { opcode = 0xF8 } } },
         room_story_session = { runner = { state = "waiting_message", error = "", frames = {
             { source_key = 0x1234, instruction = 7 }, }, } },

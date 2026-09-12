@@ -166,6 +166,11 @@ function Runner:tick()
             self.pending = { kind = "player_step" }
             self.state = Runner.WAITING_PLAYER_STEP
         end
+    elseif instruction.op == "player_on_chocobo" then
+        local result = self.effects:execute({ op = instruction.op })
+        if not result.ok then return self:_fail("room story chocobo-form operation failed: " .. result.error) end
+        frame.instruction = frame.instruction + 1
+        self.last_event.effect = result
     elseif instruction.op == "set_npc_types" or instruction.op == "spawn_npc" then
         local command = { op = instruction.op }
         if instruction.op == "set_npc_types" then

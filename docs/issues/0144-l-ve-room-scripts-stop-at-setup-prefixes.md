@@ -45,6 +45,8 @@ operations are now handled through their shared status and room lifecycle owners
 mutation is decoded with its three source operands and applied through `RoomArtRuntime`'s copy-on-write
 source-room view, which invalidates the static textured-ground cache while leaving the native authored
 collision owner unchanged. `$80` advances the shared fixed-step simulation to the next source 8-pixel
-boundary and completes blocked moves as a source action. The real corpus now retains `$a0` chocobo form,
-`$bd` fade-to-black, and `$fb` screen shake as unsupported boundaries.
+boundary and completes blocked moves as a source action. `$a0` now performs Chocobo conversion through
+the player-form owner, including the nearest-8-pixel snap, `$e1` collision class, combat suppression,
+and Chocobo tile-order page. The real corpus now retains `$bd` fade-to-black and `$fb` screen shake as
+unsupported boundaries.
 Room music is currently recorded as a semantic request, not played.

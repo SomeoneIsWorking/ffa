@@ -18,6 +18,7 @@ local function effects(flags, player_step_complete)
         if command.op == "player_step" then
             return { ok = true, complete = player_step_complete ~= false, movement = "started" }
         end
+        if command.op == "player_on_chocobo" then return { ok = true, form = "chocobo" } end
         return { ok = true }
     end, tick_player_step = function() return { ok = true, complete = true } end }
 end
@@ -74,6 +75,11 @@ function Selftest.run()
     assert(pending_step:start(step_root, { collision_flags = 0xC9, player_facing = 0 }).active)
     assert(pending_step:tick().state == Runner.WAITING_PLAYER_STEP)
     assert(pending_step:tick().state == Runner.RUNNING and pending_step:tick().state == Runner.COMPLETED)
+    local form_root, form_programs = decode(string.char(0xA0, 0x00))
+    local form = Runner.new(form_programs, effects({}))
+    assert(form:start(form_root, { collision_flags = 0xC9, player_facing = 0 }).active)
+    assert(form:tick().last_event.effect.form == "chocobo"
+        and form:tick().state == Runner.COMPLETED)
     return true
 end
 

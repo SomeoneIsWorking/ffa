@@ -136,7 +136,8 @@ authored collision owner. `room_story_player_step.lua` owns the blocking `$80` t
 the shared simulation to the next source 8-pixel boundary, treating an authored obstruction as a
 completed source action. It also records semantic music requests for the future audio owner without
 claiming that room music is currently audible. Unsupported source operations remain explicit runtime
-failures; `$A0` chocobo form, `$BD` fade-to-black, and `$FB` screen shake remain in this corpus.
+failures; `$A0` chocobo form is ported through the LÖVE player-form owner, while `$BD` fade-to-black and
+`$FB` screen shake remain in this corpus.
 `love/assets/npc_spawn.lua` decodes the three-column source spawn table;
 `love/game/room_npc_spawns.lua` owns type-selection rolls, and
 `love/game/room_spawn_transaction.lua` owns count/location rolls. `love/assets/npc_spawnable_assets.lua`

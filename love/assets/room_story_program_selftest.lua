@@ -28,6 +28,10 @@ function Selftest.run(rom)
         and spawn.programs[0].instructions[1].operand == 7
         and spawn.programs[0].instructions[2].op == "spawn_npc"
         and spawn.programs[0].instructions[2].operand == 2)
+    local chocobo = Program.decode_set(string.char(0xA0, 0x00), {
+        { bank = 13, cpu_address = 0x4000, rom_offset = 0 },
+    })
+    assert(chocobo.ok and chocobo.programs[0].instructions[1].op == "player_on_chocobo")
     local tile = Program.decode_set(string.char(0xB0, 0x2A, 0x04, 0x05, 0x00), {
         { bank = 13, cpu_address = 0x4000, rom_offset = 0 },
     })
@@ -48,12 +52,15 @@ function Selftest.run(rom)
         assert(story.story_source and story.story_programs and story.story_programs[story.story_source.rom_offset])
         assert(story.story_programs[story.story_source.rom_offset].instructions[1].op == "set_music")
         local has_player_step = false
+        local has_chocobo_form = false
         for _, program in pairs(story.story_programs) do
             for _, instruction in ipairs(program.instructions) do
                 has_player_step = has_player_step or instruction.op == "player_step"
+                has_chocobo_form = has_chocobo_form or instruction.op == "player_on_chocobo"
             end
         end
         assert(has_player_step, "real room story corpus no longer exercises player-step decoding")
+        assert(has_chocobo_form, "real room story corpus no longer exercises Chocobo-form decoding")
     end
     return true
 end

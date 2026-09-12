@@ -19,7 +19,12 @@ end
 
 function PlayerRender.pose(pose_set, simulation)
     local index = PlayerRender.pose_index(simulation)
-    return pose_set and index and pose_set.poses[index]
+    if not pose_set or not index then return nil end
+    if simulation.form and simulation.form ~= "normal" then
+        local form = pose_set.forms and pose_set.forms[simulation.form]
+        return form and form.poses[index]
+    end
+    return pose_set.poses[index]
 end
 
 return PlayerRender

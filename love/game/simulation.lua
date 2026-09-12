@@ -1,5 +1,7 @@
 local Simulation = {}
 Simulation.__index = Simulation
+local PlayerForm = require("love.game.player_form")
+local RoomObjectCollision = require("love.game.room_object_collision")
 
 Simulation.STEP = 1 / 16
 Simulation.FACING = {
@@ -15,10 +17,45 @@ function Simulation.new(start_position, navigation, obstruction)
         position = { x = start_position.x, y = start_position.y, z = start_position.z },
         facing = Simulation.FACING.south,
         walking = false,
+        form = PlayerForm.NORMAL,
         tick_count = 0,
         navigation = navigation,
         obstruction = obstruction,
     }, Simulation)
+end
+
+function Simulation:set_form(form)
+    if not PlayerForm.is_valid(form) then
+        return { ok = false, error = "unknown player form " .. tostring(form) }
+    end
+    if self.form == form then
+        return { ok = true, changed = false, form = form,
+            collision_flags = PlayerForm.source_collision_flags(form) }
+    end
+    if type(self.navigation.source_pixel_position) ~= "function"
+        or type(self.navigation.room_position) ~= "function"
+        or type(self.navigation.position_from_source) ~= "function" then
+        return { ok = false, error = "player form transition has no source position owner" }
+    end
+    local source = self.navigation:source_pixel_position(self.position)
+    local room = self.navigation:room_position(self.position)
+    if not source or not room then
+        return { ok = false, error = "player form transition has no source room projection" }
+    end
+    local snapped = RoomObjectCollision.snap_position_to_nearest_tile_8px(source)
+    if not snapped.ok then return snapped end
+    local projected = self.navigation:position_from_source(room, snapped.position)
+    if not projected then
+        return { ok = false, error = "player form transition snapped outside authored terrain" }
+    end
+    self.position = projected
+    self.form, self.walking = form, false
+    return { ok = true, changed = true, form = form,
+        collision_flags = PlayerForm.source_collision_flags(form), position = self.position }
+end
+
+function Simulation:can_combat()
+    return PlayerForm.can_combat(self.form)
 end
 
 local function copy_position(position)

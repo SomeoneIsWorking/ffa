@@ -35,7 +35,8 @@ function Bootstrap.start(app, current, facing_index)
     if not player_step then return { ok = false, error = player_step_error } end
     local events = RoomStoryEvents.new(app.progression, app.inventory, app.player_status,
         story_spawns, set_room_tile, function() return player_step:start() end,
-        function() return player_step:tick() end)
+        function() return player_step:tick() end,
+        function() return app.simulation:set_form("chocobo") end)
     local runner = RoomStoryRunner.new(current.story_programs, events)
     if runner.error ~= "" then return { ok = false, error = runner.error } end
     local session, session_error = RoomStorySession.new(app.world, app.simulation,

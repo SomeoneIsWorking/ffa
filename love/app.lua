@@ -573,18 +573,19 @@ function App:update(delta_seconds)
             assert(expired.ok, expired.error)
             local item_pressed = math.floor(frame.newly_pressed_buttons / Input.ITEM) % 2 == 1
             local spell_pressed = math.floor(frame.newly_pressed_buttons / Input.SPELL) % 2 == 1
-            local effect_requested = item_pressed or spell_pressed
+            local effect_requested = self.simulation:can_combat() and (item_pressed or spell_pressed)
             self.last_player_effect = nil
-            if item_pressed then
+            if self.simulation:can_combat() and item_pressed then
                 self.last_player_effect = self.player_effects:use_equipped_item(self.targets)
-            elseif spell_pressed then
+            elseif self.simulation:can_combat() and spell_pressed then
                 self.last_player_effect = self.player_effects:cast_equipped_spell(self.targets)
             end
             if self.last_player_effect and self.last_player_effect.ok and self.last_player_effect.attack_spell then
                 assert(self:start_spell_attack(self.last_player_effect, frame),
                     "offensive attack frame could not start")
             end
-            local started = not effect_requested and self.attack:route_input(frame.newly_pressed_buttons, false, 0)
+            local started = self.simulation:can_combat() and not effect_requested
+                and self.attack:route_input(frame.newly_pressed_buttons, false, 0)
             if started then
                 self:start_attack(frame)
             elseif self.attack_runtime:is_active() then

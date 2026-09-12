@@ -246,6 +246,16 @@ function Terrain:source_pixel_position(position)
     return { x = pixel_x, y = pixel_y }
 end
 
+function Terrain:position_from_source(room, source)
+    if type(room) ~= "table" or type(room.x) ~= "number" or type(room.z) ~= "number"
+        or type(source) ~= "table" or type(source.x) ~= "number" or type(source.y) ~= "number"
+        or source.x < 0 or source.x > 0xFF or source.y < 0 or source.y > 0xFF then
+        return nil
+    end
+    return self:project_position({ x = room.x * ROOM_WIDTH + source.x / 16,
+        z = room.z * ROOM_HEIGHT + source.y / 16 })
+end
+
 function Terrain:_climb_allows(from, destination, source_level, destination_level)
     for _, climb in ipairs(self.climbs) do
         local levels_match = (source_level == climb.bottom and destination_level == climb.top)

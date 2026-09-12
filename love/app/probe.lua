@@ -103,9 +103,10 @@ function ProbeController:publish(app)
         state = string.format('{"ready":false,"error":%s}', json_string(app.error_message or "not ready"))
     else
         state = string.format(
-            '{"ready":true,"tick":%d,"x":%s,"y":%s,"z":%s,"facing":%s,"walking":%s,"attack_active":%s,"attack_step":%d,"last_hit_target":%d,"last_collision_direction":%d,"last_hit_damage":%d,"player_hp":%d,"projectile_count":%d,"npc_count":%d,"last_player_damage":%d,"room_script_index":%d,"room_script_unported":%s,"room_story_state":%s,"room_story_source":%d,"room_story_instruction":%d,"room_story_error":%s,"room_story_music_requests":%d,"rejected_commands":%d}',
+            '{"ready":true,"tick":%d,"x":%s,"y":%s,"z":%s,"facing":%s,"walking":%s,"form":%s,"attack_active":%s,"attack_step":%d,"last_hit_target":%d,"last_collision_direction":%d,"last_hit_damage":%d,"player_hp":%d,"projectile_count":%d,"npc_count":%d,"last_player_damage":%d,"room_script_index":%d,"room_script_unported":%s,"room_story_state":%s,"room_story_source":%d,"room_story_instruction":%d,"room_story_error":%s,"room_story_music_requests":%d,"rejected_commands":%d}',
             simulation.tick_count, json_number(simulation.position.x), json_number(simulation.position.y),
             json_number(simulation.position.z), json_string(simulation.facing), tostring(simulation.walking),
+            json_string(simulation.form),
             tostring(attack_active), attack_step, last_hit_target, last_collision_direction,
             last_hit_damage, app.player_vitals and app.player_vitals.current_hp or -1,
             projectile_count, npc_count, last_player_damage, room_script_index, tostring(room_script_unported),

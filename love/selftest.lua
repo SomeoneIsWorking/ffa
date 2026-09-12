@@ -14,7 +14,6 @@ local NpcMotion = require("love.game.npc_motion")
 local Props = require("love.world.props")
 local PropCollision = require("love.world.prop_collision")
 local Actors = require("love.world.actors")
-local PlayerRender = require("love.render.player")
 local Player = require("love.assets.player")
 local AttackAssets = require("love.assets.attack")
 local ActiveAttack = require("love.game.active_attack")
@@ -693,8 +692,8 @@ end
 local pose_set = Player.decode_pose_set(synthetic_rom)
 assert(pose_set and #pose_set.poses == 16 and pose_set.poses[1].source_tiles[1] == 1
     and pose_set.poses[9].source_tiles[1] == 0x9C and pose_set.poses[1].tiles[1][1] == 1)
-assert(PlayerRender.pose_index({ facing = "east", walking = false }) == 1
-    and PlayerRender.pose_index({ facing = "south", walking = true }) == 8)
+assert(require("love.assets.player_selftest").run())
 assert(require("love.app_selftest").run(fs, sword_frame)); assert(AttackSelftests.run() and RoomNpcSelftest.run() and AttackMagicSelftest.run(sword_frame))
 assert(NpcSpawnStateSelftest.run() and RoomNpcLifecycleSelftest.run() and RoomArtRuntimeSelftest.run())
+assert(require("love.game.player_form_selftest").run())
 assert(require("love.game.room_story_player_step_selftest").run() and require("love.game.room_setup_runtime_selftest").run() and require("love.game.room_story_runner_selftest").run() and require("love.game.room_story_session_selftest").run() and ChestSessionSelftest.run())
