@@ -6,6 +6,8 @@ local Props = require("love.world.props")
 local PropCollision = require("love.world.prop_collision")
 local Player = require("love.assets.player")
 local AttackAssets = require("love.assets.attack")
+local Map00CollisionAssets = require("love.assets.map00_collision")
+local AttackObjectCollision = require("love.game.attack_object_tile_collision")
 local ActiveAttack = require("love.game.active_attack")
 local AttackRuntime = require("love.game.attack_runtime")
 local NpcRuntime = require("love.game.npc_runtime")
@@ -275,6 +277,12 @@ function App:load(rom_bytes)
             assert(attack_frame, attack_error)
             self.attack_frame = attack_frame
             self.attack_programs = attack_frame.programs
+            local map_collision, map_collision_error = Map00CollisionAssets.decode(rom)
+            assert(map_collision, map_collision_error)
+            local attack_collision = AttackObjectCollision.new(map_collision,
+                function(position) return world:room_position(position) end,
+                function(_, probe) return world:floor_at(probe) end)
+            assert(not attack_collision.error, attack_collision.error)
             local player_combat, combat_error = PlayerCombat.from_equipment(item_tables.equipment)
             assert(player_combat, combat_error)
             inventory, item_error = Inventory.new(item_tables.items, item_tables.spells, item_tables.equipment)
@@ -306,7 +314,11 @@ function App:load(rom_bytes)
             self.player_stats = player_stats
             self.will_charge = will_charge
             self.player_effects = player_effects
-            self.attack_runtime:configure(player_combat, random_state)
+            self.attack_runtime:configure(player_combat, random_state,
+                function(anchor) return world:source_pixel_position(anchor) end,
+                function(flags, source, anchor)
+                    return attack_collision:preflight(flags, source, anchor)
+                end)
         end
         return {
             world = world,

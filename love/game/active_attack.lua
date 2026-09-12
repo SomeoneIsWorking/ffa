@@ -1,5 +1,6 @@
 local ActiveAttack = {}
 ActiveAttack.__index = ActiveAttack
+local AttackPlacement = require("love.game.attack_record_placement")
 
 ActiveAttack.FACING_COUNT = 4
 ActiveAttack.FACING_DIRECTION_MASKS = { 0x01, 0x02, 0x04, 0x08 }
@@ -7,7 +8,6 @@ ActiveAttack.NORMAL_HOLDING_STREAM_BASE = 0
 ActiveAttack.NORMAL_STANDING_STREAM_BASE = 4
 ActiveAttack.SPECIAL_HOLDING_STREAM_BASE = 8
 ActiveAttack.SPECIAL_STANDING_STREAM_BASE = 12
-ActiveAttack.VOXEL_SCALE = 1 / 16
 
 local function copy_position(position)
     return { x = position.x, y = position.y, z = position.z }
@@ -100,11 +100,7 @@ function ActiveAttack:attack_probe()
 end
 
 function ActiveAttack:_position_for_record(record)
-    return {
-        x = self.source_position.x + record.source_x_offset * ActiveAttack.VOXEL_SCALE,
-        y = self.source_position.y,
-        z = self.source_position.z + record.source_y_offset * ActiveAttack.VOXEL_SCALE,
-    }
+    return AttackPlacement.position(self.source_position, record)
 end
 
 return ActiveAttack

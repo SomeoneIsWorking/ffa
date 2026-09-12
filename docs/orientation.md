@@ -30,8 +30,13 @@ files and answers floor/climb queries; `love/game/attack.lua` owns the ported A/
 runtime-requested terminal family, and Fire homing patterns, while
 `love/game/active_attack.lua` owns their fixed-tick record timeline and source-space probe;
 `love/game/attack_runtime.lua` owns record-placement collision dispatch and the per-target hit
-latch; `love/app.lua` starts that runtime on the accepted A edge and blocks movement until its
-records complete. `love/game/combat.lua` owns the first-hit object resolver, and the runtime uses
+latch; `love/assets/map00_collision.lua` decodes map-$00's source metatile attributes and all 256
+RLE room grids. `love/game/map00_tile_collision.lua` owns the source collision modes, while
+`love/game/attack_object_tile_collision.lua` maps an allowed source probe into the authored room
+and floor owners. `love/game/attack_record_placement.lua` keeps that byte domain separate from the
+continuous authored position before `love/game/attack_runtime.lua` calls the first-hit resolver.
+`love/app.lua` starts that runtime on the accepted A edge and blocks movement until its records
+complete. `love/game/combat.lua` owns the first-hit object resolver, and the runtime uses
 `love/game/player_combat.lua` plus `love/game/random.lua` to resolve physical damage before
 `love/game/npc_runtime.lua` advances delayed NPC recovery. `love/game/target.lua` and
 `love/game/damage_reaction.lua` own the deferred damage state transition; `love/world/props.lua` loads the
@@ -98,7 +103,7 @@ option can attach `love/app/probe.lua` to the forked
 engine's optional `love.probe` module; the adapter maps bounded form commands to the normal input
 owner and publishes a JSON snapshot, while ordinary LÖVE runs never load that module.
 This slice is executable under LÖVE 11.5 once installed and is self-tested with LuaJIT. It has not
-yet replaced the Godot ROM setup, actor, weapon execution, audio, complete UI, or full 3D owners.
+yet replaced the Godot ROM setup, actor, non-sword weapon execution, audio, complete UI, or full 3D owners.
 
 Shipping audio has its own peer boundary under `godot/audio`: provisioning decodes the supplied
 ROM's 37 one-based bank-$0f SFX programs into address-free channel-1/channel-4 register events.

@@ -25,6 +25,9 @@ function AppSelftest.run(filesystem, sword_frame)
     app.will_charge = WillCharge.new(1, 0)
     app.player_combat = { will_charge = 1 }
     app.random_state = { next_byte = function() return 0 end }
+    app.attack_runtime:configure(app.player_combat, app.random_state,
+        function() return { x = 64, y = 64 } end,
+        function() return { ok = true, allowed = true } end)
     app.player_effects = PlayerEffects.new(nil, nil, nil, app.player_vitals, app.player_mana,
         app.player_status, app.random_state, app.will_charge, app.player_stats)
     app.input:keypressed("z")

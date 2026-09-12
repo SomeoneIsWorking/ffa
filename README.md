@@ -22,10 +22,10 @@ on your machine and kept in a private cache.
 ```sh
 git clone --recurse-submodules <this repo>
 ./run.sh                  # launches the native LÖVE2D migration target
-./run.sh -- --console     # forwards an explicit option to LÖVE
 ```
 
-`run.sh` is a slim shim into the locked `uv` environment. `bootstrap.py` discovers LÖVE from
+`run.sh` is a zero-argument slim shim into the locked `uv` environment and always launches the
+intended LÖVE2D product. `bootstrap.py` discovers LÖVE from
 `LOVE_BIN` or `PATH`, validates a configured base ROM, and refuses with platform-specific install
 commands when LÖVE is missing. The LÖVE app validates and transactionally stores an accepted ROM in
 private LÖVE user storage, then loads only its decoded presentation data into the session.
@@ -53,8 +53,9 @@ wired; authored voxel props now block player/NPC/projectile steps and the source
 profiles/preflight, while organic high-action presentation/timing, object-to-object/source-tile
 collision, and other weapon execution remain open.
 
-Developer-only interactive probing uses the maintained LÖVE fork's optional Lucent-backed module:
-`./run.sh -- --probe --probe-port 32123`, `POST /command` with form fields such as
+Developer-only interactive probing uses the maintained LÖVE fork's optional Lucent-backed module;
+invoke the named bootstrap tool directly with its explicit options, such as
+`uv run --frozen python bootstrap.py -- --probe --probe-port 32123`, then `POST /command` with form fields such as
 `action=right&state=pressed`, and `GET /state`. The normal installed LÖVE binary does not expose
 this module and remains the default launcher target.
 

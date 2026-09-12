@@ -1,5 +1,4 @@
 package.path = "./?.lua;./?/init.lua;" .. package.path
-
 local Input = require("love.input")
 local Simulation = require("love.game.simulation")
 local Terrain = require("love.world.terrain")
@@ -42,13 +41,13 @@ local ProgressionSelftest = require("love.game.progression_selftest")
 local LevelUpSelftest = require("love.game.level_up_selftest")
 local PlayerEffectsSelftest = require("love.game.player_effects_selftest")
 local AppSelftest = require("love.app_selftest")
+local AttackSelftests = require("love.game.attack_selftests")
 local function table_count(values)
     local count = 0
     for _ in pairs(values) do count = count + 1 end
     return count
 end
 local ProbeController = require("love.app.probe")
-
 local attack_bytes = {}
 for index = 1, 0x7100 do
     attack_bytes[index] = string.char(0)
@@ -106,6 +105,9 @@ local runtime_target = {
     position = { x = 3, y = 1, z = 4 },
     direction = 0x02,
 }
+attack_runtime:configure(nil, nil,
+    function() return { x = 64, y = 64 } end,
+    function() return { ok = true, allowed = true } end)
 assert(attack_runtime:begin(sword_frame, sword_frame.programs[8], 3,
     { x = 2, y = 1, z = 4 }, { runtime_target }))
 assert(attack_runtime:is_active() and attack_runtime.last_hit_target == 7
@@ -114,7 +116,9 @@ attack_runtime:tick({ runtime_target })
 assert(attack_runtime.last_hit_target == 7 and runtime_target.current_hp == 10)
 local damage_runtime = AttackRuntime.new()
 damage_runtime:configure({ attack_power = 20, attack_elements = 0,
-    weapon_bonus_elements = 0, will_charge = 0 }, { next_byte = function() return 0 end })
+    weapon_bonus_elements = 0, will_charge = 0 }, { next_byte = function() return 0 end },
+    function() return { x = 64, y = 64 } end,
+    function() return { ok = true, allowed = true } end)
 local damage_target = {
     object_id = 7, active = true, current_hp = 50, pending_damage = 0,
     collision_flags = 0x90, default_collision_flags = 0x90, behavior_delay = 1,
@@ -134,7 +138,6 @@ for _ = 1, 70 do
 end
 assert(damage_target.current_hp == 31 and damage_target.pending_damage == 0
     and damage_target.damage_timer == 0 and damage_target.collision_flags == 0x90)
-
 local files = {
     ["data/diorama/terrain/00-00-00.terrain"] = "level-row 0 0 0 0 0 0 0 0 0 0 0\n"
         .. "level-row 1 0 0 0 0 0 0 0 0 0 0\n"
@@ -152,7 +155,6 @@ local fs = {
     list = function() return { "00-00-00.terrain", "00-map.terrain" } end,
     exists = function(_, path) return files[path] ~= nil end,
 }
-
 local world = Terrain.from_filesystem(fs, "data/diorama/terrain")
 assert(world:floor_at({ x = 1, y = 0, z = 1 }) == 0)
 local simulation = Simulation.new(world.spawn, world)
@@ -694,4 +696,5 @@ assert(pose_set and #pose_set.poses == 16 and pose_set.poses[1].source_tiles[1] 
 assert(PlayerRender.pose_index({ facing = "east", walking = false }) == 1
     and PlayerRender.pose_index({ facing = "south", walking = true }) == 8)
 assert(AppSelftest.run(fs, sword_frame))
+assert(AttackSelftests.run())
 print("love selftest: terrain, movement, combat, NPC behavior/actions/projectiles, props, ROM decoders passed")

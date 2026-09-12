@@ -3,6 +3,7 @@ local ActiveAttack = require("love.game.active_attack")
 local DamageReaction = require("love.game.damage_reaction")
 local Target = require("love.game.target")
 local WeaponDamage = require("love.game.weapon_damage")
+local AttackPlacement = require("love.game.attack_record_placement")
 
 local AttackRuntime = {}
 AttackRuntime.__index = AttackRuntime
@@ -16,12 +17,17 @@ function AttackRuntime.new()
         last_hit_target = -1,
         last_collision_direction = 0,
         last_hit_damage = -1,
+        source_projector = nil,
+        collision_query = nil,
+        last_error = nil,
     }, AttackRuntime)
 end
 
-function AttackRuntime:configure(player_combat, random_state)
+function AttackRuntime:configure(player_combat, random_state, source_projector, collision_query)
     self.player_combat = player_combat
     self.random_state = random_state
+    self.source_projector = source_projector
+    self.collision_query = collision_query
 end
 
 function AttackRuntime:begin(frame_definition, program, facing, position, targets)
@@ -34,7 +40,10 @@ function AttackRuntime:begin(frame_definition, program, facing, position, target
     self.last_hit_target = -1
     self.last_collision_direction = 0
     self.last_hit_damage = -1
-    self:_resolve_current(targets)
+    if not self:_resolve_current(targets) then
+        self.timeline = nil
+        return false
+    end
     return true
 end
 
@@ -42,10 +51,16 @@ function AttackRuntime:tick(targets)
     if not self.timeline or not self.timeline.active then
         return false
     end
-    self:_resolve_current(targets)
+    if not self:_resolve_current(targets) then
+        self.timeline = nil
+        return true
+    end
     self.timeline:tick()
     if self.timeline.active then
-        self:_resolve_current(targets)
+        if not self:_resolve_current(targets) then
+            self.timeline = nil
+            return true
+        end
     end
     if not self.timeline.active then
         self.timeline = nil
@@ -59,16 +74,31 @@ end
 
 function AttackRuntime:_resolve_current(targets)
     if not self.timeline or not self.timeline.active then
-        return
+        return true
     end
-    local hit = Combat.first_player_attack_hit(self.timeline:attack_probe(), targets or {})
+    self.last_error = nil
+    local placement = AttackPlacement.place({
+        object_id = self.timeline.definition.object_id,
+        collision_flags = self.timeline.definition.collision_flags,
+        range_pixels = self.timeline.definition.range_pixels,
+        record = self.timeline.current_record,
+    }, self.timeline.source_position, self.source_projector, self.collision_query)
+    if not placement.ok then
+        self.last_error = placement.error
+        return false
+    end
+    if placement.remove then return true end
+    local attack = placement.slot
+    attack.direction = ActiveAttack.FACING_DIRECTION_MASKS[self.timeline.facing + 1]
+    local hit = Combat.first_player_attack_hit(attack, targets or {})
     if not hit.hit or self.hit_targets[hit.target_id] then
-        return
+        return true
     end
     self.hit_targets[hit.target_id] = true
     self.last_hit_target = hit.target_id
     self.last_collision_direction = hit.collision_direction
     self:_apply_hit(targets or {}, hit)
+    return true
 end
 
 function AttackRuntime:_apply_hit(targets, hit)

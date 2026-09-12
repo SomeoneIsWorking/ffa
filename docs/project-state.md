@@ -708,7 +708,11 @@ LÖVE app starts that timeline from the accepted A edge and blocks movement unti
 `love/game/attack_runtime.lua` resolves each placed record through the shared first-hit owner against
 the decoded authored NPC roster, records the source collision direction, derives the canonical
 starting AP/DP and ROM random byte, queues physical damage, enters source collision recovery, and
-latches one hit per target per attack. `love/game/npc_runtime.lua` advances that recovery and applies
+latches one hit per target per attack. Before that resolver, `love/game/attack_record_placement.lua`
+keeps the signed authored offset separate from the byte-wrapped source candidate;
+`love/assets/map00_collision.lua` decodes map-$00's metatile attributes and all 256 RLE room grids,
+and `love/game/attack_object_tile_collision.lua` applies the source projectile mode before mapping
+an allowed probe to the authored room/floor owner. `love/game/npc_runtime.lua` advances that recovery and applies
 marked HP damage only at the source boundary; the selftest proves delayed damage and collision-class
 restoration. `love/assets/npc_roster.lua` binds the decoded four-selector behavior records and 30
 source action rows to the authored targets. `love/game/npc_behavior.lua` selects the source action
@@ -764,8 +768,9 @@ window/audio presentation, authored trigger integration, room-story state, and f
 remain unported.
 Reward-class NPC deaths now use the source XP/gold bonus and three-byte drop sequence at the LÖVE NPC
 recovery boundary, and the bounded script-event owner can apply flag, money, and inventory operations;
-offensive attack-object execution and room-script trigger integration are still absent; the decoded
-item/spell frame families are an asset prerequisite, not execution evidence.
+normal sword records now execute through source-tile and authored-floor preflight, while non-sword
+attack-object execution and room-script trigger integration are still absent. The decoded item/spell
+frame families are an asset prerequisite, not execution evidence.
 The Lua selftest passes against synthetic discriminators, and a real-source parse loads 3,764 authored
 cells, 21 climb records, and spawn `(77, 3, 44.5)`. The actual LÖVE 11.5 engine path exits successfully
 through direct, deflated-ZIP, and one-level nested-ZIP `--ffa-rom` inputs under `xvfb-run -a env
@@ -773,7 +778,8 @@ LIBGL_ALWAYS_SOFTWARE=1 SDL_AUDIODRIVER=dummy love . --engine-smoke`, proving ar
 exact-image selection, private replacement, and authored-data loading at the shipping boundary.
 
 Gap: complete FFA-derived art coverage, organic high-action actor timing,
-decoded status-window art/audio, non-projectile status sources, object-to-object and source-tile collision,
+decoded status-window art/audio, non-projectile status sources, object-to-object and source-tile collision
+outside map-$00 normal attack records,
 non-sword execution, item/spell selection/offensive attack-object execution, source-timed level-up window/audio, room-script trigger integration, audio, room-story persistence/reconstruction,
 full UI, and true 3D presentation have not been ported. The optional
 interactive probe still requires a built `LOVE_PROBE=ON` forked engine; the installed stock binary
