@@ -38,15 +38,16 @@ or repo-local drop-in remains available for automated and developer setups. Once
 press `M` to open the LÖVE item/magic/equipment menu; use arrows and `Z` to select the active loadout,
 then navigate to its system page for two-step save/load commands. The checkpoint includes level/XP/money,
 script flags, resources, and inventory/loadout state in one of two private slots. NPC death rewards
-and the supported self-target/item-status effects plus core level-up stat/resource transitions are
+now create source-selected chests that open on contact, apply their decoded reward scripts, show
+source-timed messages, and become empty chests. The supported self-target/item-status effects and core level-up stat/resource transitions are
 ported; source-timed level-up presentation, offensive item/spell execution, audio, and room-story
 persistence remain open.
 
 The current LÖVE2D slice shows setup until a validated ROM is installed, then opens on the authored
 terrain view. Arrow keys move the ported player at one 1/16-cell per fixed FFA logic tick. When
 `FFA_ROM`, `.env`, `--rom`, a file drop, or a supported repo-local drop-in supplies the image, its
-normal player pose is rendered and the six authored actor placements bind to decoded NPC poses.
-The authored NPC placements also render their source-selected poses; attack-record collision, physical damage/recovery, the
+normal player pose is rendered and the initial source room spawns decoded NPC poses.
+Those source actors render their selected poses; attack-record collision, physical damage/recovery, the
 direct NPC behavior/action family, and the bounded source `$02` enemy projectile families are
 wired; authored voxel props now block player/NPC/projectile steps and the source `$20-$7f`,
 `$90-$9f`, `$b0-$bf`, and `$c4-$df` NPC action families are dispatched through their source

@@ -38,9 +38,9 @@ local SessionSnapshot = require("love.game.session_snapshot")
 local NativeMenu = require("love.game.native_menu")
 local RomSetup = require("love.app.rom_setup")
 local Npc = require("love.assets.npc")
-local DeathChestAssets = require("love.assets.death_chest_assets")
 local RoomNpcRoster = require("love.game.room_npc_roster")
-local RoomNpcLifecycle = require("love.game.room_npc_lifecycle")
+local ChestBootstrap = require("love.app.chest_bootstrap")
+local ChestSession = require("love.app.chest_session")
 local Diorama = require("love.render.diorama")
 local RomSetupRender = require("love.render.rom_setup")
 local StatusRender = require("love.render.status")
@@ -119,6 +119,7 @@ function App.new(filesystem, arguments)
         actors = {},
         chests = {},
         room_npc_lifecycle = nil,
+        chest_session = nil,
         simulation = nil,
         control = nil,
         error_message = nil,
@@ -230,6 +231,7 @@ function App:load(rom_bytes)
     self.error_message = nil
     self.level_up = nil
     self.last_level_up = nil
+    self.chest_session = nil
     self.message_controller:reset()
     local rom = rom_bytes
     if not rom and self.rom_path then
@@ -274,6 +276,7 @@ function App:load(rom_bytes)
         local npc_spawn_table
         local room_spawn_types
         local room_npc_lifecycle
+        local chest_runner
         if rom then
             local poses, player_error = Player.decode_pose_set(rom)
             assert(poses, player_error)
@@ -353,12 +356,10 @@ function App:load(rom_bytes)
             assert(room_roster, room_roster_error)
             actors = room_roster.entries
             room_spawn_types = room_roster.activation.spawn_types
-            local chest_assets, chest_asset_error = DeathChestAssets.decode(rom)
-            assert(chest_assets, chest_asset_error)
-            local lifecycle_error
-            room_npc_lifecycle, lifecycle_error = RoomNpcLifecycle.new(actors, chest_assets,
-                random_state, world)
-            assert(room_npc_lifecycle, lifecycle_error)
+            local chest, chest_error = ChestBootstrap.prepare(rom, actors, world,
+                progression, inventory, random_state)
+            assert(chest, chest_error)
+            room_npc_lifecycle, chest_runner = chest.lifecycle, chest.runner
         end
         return {
             world = world,
@@ -366,6 +367,7 @@ function App:load(rom_bytes)
             actors = actors,
             room_spawn_types = room_spawn_types,
             room_npc_lifecycle = room_npc_lifecycle,
+            chest_runner = chest_runner,
             behavior_table = behavior_table,
             projectile_definitions = projectile_definitions,
             player_poses = player_poses,
@@ -414,6 +416,12 @@ function App:load(rom_bytes)
     end
     self.simulation = Simulation.new(self.world.spawn, self.world, self.prop_collision)
     self.simulation.poses = self.player_poses
+    if world_or_error.chest_runner then
+        local chest_session, chest_error = ChestSession.new(self.room_npc_lifecycle,
+            self.world, self.simulation, self.message_controller, world_or_error.chest_runner)
+        assert(chest_session, chest_error)
+        self.chest_session = chest_session
+    end
 end
 
 function App:begin_message(bytes, hero_name, heroine_name)
@@ -498,12 +506,15 @@ function App:update(delta_seconds)
     local ticks = 0
     while self.accumulator >= App.FIXED_STEP_SECONDS and ticks < tick_limit do
         local frame = self.input:consume_frame()
-        local message_active = self:advance_message()
-        local menu_active = not message_active and self:advance_save_menu(frame)
-        local level_up_active = not message_active and not menu_active and self:advance_level_up(frame)
-        local status_active = not message_active and not menu_active and not level_up_active
+        local chest_active = self:advance_chest_script()
+        local message_active = not chest_active and self:advance_message()
+        local menu_active = not chest_active and not message_active and self:advance_save_menu(frame)
+        local level_up_active = not chest_active and not message_active and not menu_active
+            and self:advance_level_up(frame)
+        local status_active = not chest_active and not message_active and not menu_active and not level_up_active
             and self:advance_status_window(self.input.held_buttons)
-        if not message_active and not menu_active and not level_up_active and not status_active then
+        if not chest_active and not message_active and not menu_active and not level_up_active
+            and not status_active then
             self:tick_player_status()
             local timer_result = self.player_effects:advance_normal_timers()
             assert(timer_result.ok, timer_result.error)
@@ -554,6 +565,10 @@ function App:update(delta_seconds)
                 self:queue_status_after_hit(hit)
             end
             self.simulation:tick(movement)
+            if self.chest_session then
+                local touched = self.chest_session:try_touch()
+                assert(touched.ok, touched.error)
+            end
         end
         self.accumulator = self.accumulator - App.FIXED_STEP_SECONDS
         ticks = ticks + 1
@@ -564,6 +579,13 @@ function App:update(delta_seconds)
     if self.control then
         self.control:publish(self)
     end
+end
+
+function App:advance_chest_script()
+    if not self.chest_session then return false end
+    local result = self.chest_session:tick(self.input.held_buttons)
+    assert(result.ok, result.error)
+    return result.blocks_gameplay
 end
 
 function App:advance_message()

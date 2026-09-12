@@ -798,8 +798,13 @@ projecting the nearest source tile through authored floors; synthetic matched, u
 missed, and runtime-death cases pass. `love/game/room_npc_lifecycle.lua` now consumes that selection
 through bounded source object/runtime-slot release and reuse, creates a separate static chest with
 decoded `$0c..$0f` pose/stats, and supports dynamic-to-empty replacement. The app retires the
-defeated combat actor and passes the static chest to the presentation adapter; no interaction/trigger route invokes the
-already-ported chest-script runner yet. The live nearest-tile projection no longer reapplies the
+defeated combat actor and passes the static chest to the presentation adapter. Generic source-ID-ordered
+object overlap now routes a dynamic chest through source-byte player displacement to the decoded
+runner; the modal session applies script rewards, acknowledges visible message pages, and performs
+the room-owned dynamic-to-empty conversion. A deterministic production-owner test covers ordinary
+NPC precedence, strict overlap, player facing/position, reward, conversion, message acknowledgement,
+and completion; the Godot reference's five collision and four touch checks also pass headlessly.
+Organic gameplay contact and guest-vs-LÖVE output remain unverified. The live nearest-tile projection no longer reapplies the
 spawn-only +1/+2 tile offset.
 The Lua selftest passes against synthetic discriminators, and a real-source parse loads 3,764 authored
 cells, 21 climb records, and spawn `(77, 3, 44.5)`. The actual LÖVE 11.5 engine path exits successfully

@@ -38,6 +38,16 @@ function AppSelftest.run(filesystem, sword_frame)
     app:update(1 / 59.727500569606)
     assert(app.simulation.tick_count == 1 and app.attack.state == Attack.ATTACK
         and app.attack_runtime:is_active())
+    local blocked_app = App.new(filesystem)
+    blocked_app:load()
+    blocked_app.rom_ready = true
+    local initial_x = blocked_app.simulation.position.x
+    blocked_app.chest_session = { tick = function() return { ok = true, blocks_gameplay = true } end,
+        try_touch = function() error("blocked chest script must not enter gameplay") end }
+    blocked_app.input:keypressed("right")
+    blocked_app:update(App.FIXED_STEP_SECONDS)
+    assert(blocked_app.simulation.position.x == initial_x
+        and blocked_app.simulation.tick_count == 0)
     return true
 end
 

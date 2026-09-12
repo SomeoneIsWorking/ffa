@@ -48,7 +48,8 @@ authored actor placements; and `love/render/diorama.lua` draws a current 2.5D ad
 `bootstrap.py` validates and passes the configured base ROM, `love/assets/player.lua` decodes its
 normal/Moogle pose set, and `love/render/player.lua` presents the selected normal pose.
 `love/assets/npc.lua` decodes source NPC definitions and bounded actor poses, while
-`love/assets/npc_roster.lua` binds those definitions to authored placements. `love/render/npc.lua`
+`love/assets/npc_roster.lua` binds those definitions to source-room spawns; authored actor placements
+remain editor/no-ROM fixtures. `love/render/npc.lua`
 shares the tile billboard and palette owners with the player. `love/game/npc_behavior.lua` selects
 source actions, `love/game/npc_action.lua` owns the direct turn/face/step/walk family, and
 `love/game/npc_collision_adapter.lua` owns the shared high-action collision preflight, while
@@ -103,13 +104,18 @@ projects accepted source tiles through the authored floor owner. `love/game/room
 binds those requests to decoded NPC entries, so real-ROM startup no longer uses the static actor file;
 room transitions and story-trigger execution remain separate gaps. `love/assets/npc_chest_scripts.lua`
 now decodes the complete 26-entry NPC death-chest program family, including source branches, calls,
-messages, rewards, and conversion operations; `love/game/npc_chest_script_runner.lua` advances those
-instructions through `love/game/script_events.lua` and pauses at message/conversion boundaries. No
-LÖVE death-chest actor integration or trigger path consumes the runner yet.
+messages, rewards, and conversion operations. `love/app/chest_bootstrap.lua` constructs the decoded
+room lifecycle and runner at startup; `love/game/room_object_collision.lua` scans source object IDs,
+and `love/game/player_script_touch.lua` resolves source-byte contact displacement before
+`love/game/simulation.lua` applies it. `love/app/chest_session.lua` starts the touched chest program,
+advances `love/game/npc_chest_script_runner.lua` through shared script effects, acknowledges its
+visible message window, and requests room-owned empty-chest replacement at the source opcode.
+Room-story triggers remain a separate gap.
 `love/game/death_chest_conversion.lua` selects the source chest slot from the three current room
 types, and `love/game/death_chest_position.lua` snaps a dying source actor through the existing
 spawn-coordinate owner to an authored floor. `love/game/npc_runtime.lua` emits that selection after
-the completed drop roll; it does not create an actor or claim the conversion committed. The app
+the completed drop roll; `love/game/room_npc_lifecycle.lua` owns source slot release, static chest
+creation, and dynamic-to-empty replacement, while the app only composes the lifecycle. The app
 passes progression into `love/game/npc_runtime.lua`, so defeated reward-class actors now update the live
 progression state through the same owner that saves it.
 `love/game/save_codec.lua` owns the fixed, checksummed schema for the state this migration currently

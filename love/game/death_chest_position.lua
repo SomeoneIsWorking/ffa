@@ -1,12 +1,9 @@
 local Position = {}
 local Coordinates = require("love.game.room_spawn_coordinates")
+local Collision = require("love.game.room_object_collision")
 
 local function failure(message)
     return { ok = false, error = message }
-end
-
-local function snap_byte(value)
-    return (math.floor((value + 4) / 8) * 8) % 0x100
 end
 
 function Position.nearest_authored(world, authored)
@@ -21,7 +18,9 @@ function Position.nearest_authored(world, authored)
         or source.x < 0 or source.x > 0xFF or source.y < 0 or source.y > 0xFF then
         return failure("death-chest source position requires two source bytes")
     end
-    local x, y = snap_byte(source.x), snap_byte(source.y)
+    local snapped = Collision.snap_position_to_nearest_tile_8px(source)
+    if not snapped.ok then return snapped end
+    local x, y = snapped.position.x, snapped.position.y
     local placed = Coordinates.runtime_pixels_to_authored(room, { x = x, y = y })
     if not placed.ok then return failure("death-chest nearest tile: " .. placed.error) end
     local position = placed.position_xz

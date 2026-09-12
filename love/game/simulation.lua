@@ -62,4 +62,19 @@ function Simulation:tick(actions)
     return true
 end
 
+function Simulation:apply_script_touch(position, direction)
+    local facing = ({ [1] = Simulation.FACING.east, [2] = Simulation.FACING.west,
+        [4] = Simulation.FACING.north, [8] = Simulation.FACING.south })[direction]
+    if not facing or type(position) ~= "table" then return false end
+    for _, axis in ipairs({ "x", "y", "z" }) do
+        local value = position[axis]
+        if type(value) ~= "number" or value ~= value or math.abs(value) == math.huge then
+            return false
+        end
+    end
+    self.position = copy_position(position)
+    self.facing, self.walking = facing, false
+    return true
+end
+
 return Simulation
