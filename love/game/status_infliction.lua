@@ -1,4 +1,5 @@
 local PlayerStatus = require("love.game.player_status")
+local WindowTransition = require("love.game.window_transition")
 
 local Infliction = {}
 Infliction.__index = Infliction
@@ -21,7 +22,7 @@ end
 function Infliction.new()
     return setmetatable({ phase = Infliction.IDLE, current_label = "", pending_mask = 0,
         original_mask = 0, scan_bit = -1, previous_held_buttons = 0,
-        window_visible_rows = 0, window_first_row = 0, window_setup_pending = false }, Infliction)
+        window = assert(WindowTransition.new(Infliction.WINDOW_OUTER_ROWS)) }, Infliction)
 end
 
 function Infliction:begin(status_mask, held_buttons)
@@ -39,9 +40,9 @@ function Infliction:begin(status_mask, held_buttons)
     self.scan_bit = 3
     self.current_label = ""
     self.phase = Infliction.OPENING
-    self.window_visible_rows = 0
-    self.window_first_row = 0
-    self.window_setup_pending = true
+    self.window:reset()
+    local opened = self.window:begin_open()
+    if not opened.ok then return failure(opened.error) end
     self.previous_held_buttons = held_buttons or 0
     return { ok = true, started = true, sfx_id = 0x06 }
 end
@@ -61,18 +62,16 @@ function Infliction:tick(held_buttons)
     end
     self.previous_held_buttons = held_buttons
     if self.phase == Infliction.OPENING then
-        if self.window_setup_pending then
-            self.window_setup_pending = false
-        else
-            self.window_visible_rows = self.window_visible_rows + 1
-            if self.window_visible_rows == Infliction.WINDOW_OUTER_ROWS then
-                self.phase = Infliction.SCANNING
-            end
+        local opened = self.window:tick()
+        if not opened.ok then return failure(opened.error) end
+        if opened.opened then
+            self.phase = Infliction.SCANNING
         end
     elseif self.phase == Infliction.SCANNING then
         if self.scan_bit < 0 then
             self.phase = Infliction.CLOSING
-            self.window_setup_pending = true
+            local closing = self.window:begin_close()
+            if not closing.ok then return failure(closing.error) end
         else
             local status_bit = 2 ^ self.scan_bit
             local label_index = self.scan_bit
@@ -88,14 +87,10 @@ function Infliction:tick(held_buttons)
             self.phase = Infliction.SCANNING
         end
     elseif self.phase == Infliction.CLOSING then
-        if self.window_setup_pending then
-            self.window_setup_pending = false
-        else
-            self.window_first_row = self.window_first_row + 1
-            self.window_visible_rows = self.window_visible_rows - 1
-            if self.window_visible_rows == 0 then
-                return self:_complete()
-            end
+        local closed = self.window:tick()
+        if not closed.ok then return failure(closed.error) end
+        if closed.closed then
+            return self:_complete()
         end
     end
     return { ok = true, blocks_gameplay = true, completed = false, phase = self.phase,
@@ -117,9 +112,7 @@ function Infliction:reset()
     self.original_mask = 0
     self.scan_bit = -1
     self.previous_held_buttons = 0
-    self.window_visible_rows = 0
-    self.window_first_row = 0
-    self.window_setup_pending = false
+    self.window:reset()
 end
 
 function Infliction:is_active()
@@ -127,9 +120,10 @@ function Infliction:is_active()
 end
 
 function Infliction:view()
+    local window = self.window:view()
     return { active = self:is_active(), phase = self.phase, label = self.current_label,
-        waiting = self.phase == Infliction.WAITING, first_visible_row = self.window_first_row,
-        visible_rows = self.window_visible_rows }
+        waiting = self.phase == Infliction.WAITING, first_visible_row = window.first_visible_row,
+        visible_rows = window.visible_row_count }
 end
 
 return Infliction

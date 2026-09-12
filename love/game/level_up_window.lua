@@ -1,4 +1,5 @@
 local Window = {}
+local WindowTransition = require("love.game.window_transition")
 Window.__index = Window
 Window.IDLE, Window.OPENING, Window.PRINTING, Window.OPEN, Window.CLOSING =
     "idle", "opening", "printing", "open", "closing"
@@ -28,8 +29,7 @@ end
 
 function Window.new()
     return setmetatable({ phase = Window.IDLE, layers = {}, chain = {}, chain_index = 0,
-        active_dialog = -1, outer_rows = 0, visible_rows = 0, first_visible_row = 0,
-        setup_pending = false, content_items = 0, visible_content_items = 0,
+        active_dialog = -1, transition = nil, content_items = 0, visible_content_items = 0,
         preview_refresh = false, preview_setup_pending = false,
         preview_visible_content_items = 0, preview_totals_ready = false }, Window)
 end
@@ -75,9 +75,12 @@ function Window:begin_confirmation_close()
         return failure("level-up confirmation can close only while dialog $19 is open")
     end
     self.active_dialog = 0x19
-    self.outer_rows = self:_outer_rows(self.active_dialog)
-    self.visible_rows = self.outer_rows
-    self.first_visible_row, self.setup_pending, self.phase = 0, true, Window.CLOSING
+    if not self.transition or not self.transition:is_open() then
+        return failure("level-up confirmation transition lost its open source state")
+    end
+    local closing = self.transition:begin_close()
+    if not closing.ok then return closing end
+    self.phase = Window.CLOSING
     return { ok = true, changed = false, completed = false }
 end
 
@@ -101,33 +104,30 @@ function Window:tick()
     if self.phase == Window.PRINTING then return self:_tick_content() end
     if self.phase == Window.CLOSING then return self:_tick_closing() end
     if self.active_dialog == 0x1A then return self:_finish_open_dialog(false) end
-    if self.setup_pending then
-        self.setup_pending = false
-        return { ok = true, changed = false, completed = false }
-    end
-    self.visible_rows = self.visible_rows + 1
-    if self.visible_rows == self.outer_rows then
-        return self:_finish_open_dialog(true)
-    end
-    return { ok = true, changed = true, completed = false }
+    local opened = self.transition:tick()
+    if not opened.ok then return opened end
+    if opened.opened then return self:_finish_open_dialog(true) end
+    return { ok = true, changed = opened.changed, completed = false }
 end
 
 function Window:view()
     local visible_layers = {}
     for index, layer in ipairs(self.layers) do visible_layers[index] = copy_layer(layer) end
     if self.phase == Window.OPENING and self.active_dialog ~= 0x1A then
+        local transition = self.transition:view()
         visible_layers[#visible_layers + 1] = {
-            dialog = self.active_dialog, first_visible_row = self.first_visible_row,
-            visible_row_count = self.visible_rows, outer_rows = self.outer_rows,
+            dialog = self.active_dialog, first_visible_row = transition.first_visible_row,
+            visible_row_count = transition.visible_row_count, outer_rows = transition.outer_rows,
             visible_content_item_count = 0, content_item_count = self.content_items,
         }
     elseif self.phase == Window.CLOSING then
+        local transition = self.transition:view()
         for index = #visible_layers, 1, -1 do
             if visible_layers[index].dialog == self.active_dialog then table.remove(visible_layers, index) end
         end
         visible_layers[#visible_layers + 1] = {
-            dialog = self.active_dialog, first_visible_row = self.first_visible_row,
-            visible_row_count = self.visible_rows, outer_rows = self.outer_rows,
+            dialog = self.active_dialog, first_visible_row = transition.first_visible_row,
+            visible_row_count = transition.visible_row_count, outer_rows = transition.outer_rows,
             visible_content_item_count = self.content_items, content_item_count = self.content_items,
         }
     end
@@ -140,7 +140,7 @@ end
 function Window:reset()
     self.phase, self.layers, self.chain, self.chain_index, self.active_dialog =
         Window.IDLE, {}, {}, 0, -1
-    self.outer_rows, self.visible_rows, self.first_visible_row, self.setup_pending = 0, 0, 0, false
+    self.transition = nil
     self.content_items, self.visible_content_items = 0, 0
     self.preview_refresh, self.preview_setup_pending = false, false
     self.preview_visible_content_items, self.preview_totals_ready = 0, false
@@ -168,9 +168,15 @@ function Window:_start_chain_record()
 end
 
 function Window:_start_dialog(dialog, outer_rows, content_items)
-    self.active_dialog, self.outer_rows, self.content_items = dialog, outer_rows, content_items
-    self.visible_rows, self.first_visible_row, self.visible_content_items = 0, 0, 0
-    self.setup_pending, self.phase = outer_rows > 0, Window.OPENING
+    self.active_dialog, self.content_items = dialog, content_items
+    self.visible_content_items = 0
+    self.transition = nil
+    if outer_rows > 0 then
+        self.transition = assert(WindowTransition.new(outer_rows))
+        local opening = self.transition:begin_open()
+        if not opening.ok then return opening end
+    end
+    self.phase = Window.OPENING
     return { ok = true, changed = false, completed = false }
 end
 
@@ -178,7 +184,8 @@ function Window:_finish_open_dialog(frame_changed)
     self:_remove_dialog(self.active_dialog)
     self.layers[#self.layers + 1] = {
         dialog = self.active_dialog, first_visible_row = 0,
-        visible_row_count = self.outer_rows, outer_rows = self.outer_rows,
+        visible_row_count = self.transition and self.transition.visible_row_count or 0,
+        outer_rows = self.transition and self.transition.outer_rows or 0,
         visible_content_item_count = 0, content_item_count = self.content_items,
     }
     self.phase = Window.PRINTING
@@ -212,17 +219,14 @@ function Window:_tick_content()
 end
 
 function Window:_tick_closing()
-    if self.setup_pending then
-        self.setup_pending = false
-        return { ok = true, changed = false, completed = false }
-    end
-    self.first_visible_row, self.visible_rows = self.first_visible_row + 1, self.visible_rows - 1
-    if self.visible_rows == 0 then
+    local closing = self.transition:tick()
+    if not closing.ok then return closing end
+    if closing.closed then
         self:_remove_dialog(self.active_dialog)
         self.phase, self.active_dialog = Window.OPEN, -1
-        return { ok = true, changed = true, completed = true }
+        return { ok = true, changed = closing.changed, completed = true }
     end
-    return { ok = true, changed = true, completed = false }
+    return { ok = true, changed = closing.changed, completed = false }
 end
 
 function Window:_outer_rows(dialog)

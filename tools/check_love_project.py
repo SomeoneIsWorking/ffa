@@ -79,6 +79,7 @@ LUA_FILES = (
     "love/game/level_up_window.lua",
     "love/game/level_up_selftest.lua",
     "love/game/level_up_window_selftest.lua",
+    "love/game/window_transition.lua",
     "love/game/npc_death_rewards.lua",
     "love/game/script_flag_conditions.lua",
     "love/game/script_events.lua",
