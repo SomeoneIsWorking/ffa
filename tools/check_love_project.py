@@ -47,6 +47,8 @@ LUA_FILES = (
     "love/assets/map00_room_scripts.lua",
     "love/assets/room_setup_program.lua",
     "love/assets/room_setup_program_selftest.lua",
+    "love/assets/room_story_program.lua",
+    "love/assets/room_story_program_selftest.lua",
     "love/assets/npc_spawn.lua",
     "love/assets/npc_spawnable_assets.lua",
     "love/assets/npc.lua",

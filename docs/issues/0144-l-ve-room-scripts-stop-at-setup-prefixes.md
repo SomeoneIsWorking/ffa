@@ -31,3 +31,8 @@ the setup parser remains bounded to its current responsibility until the story r
 complete trigger and control-flow contract.
 
 ## Resolution
+The bounded story suffix is now decoded by `love/assets/room_story_program.lua`. It follows source
+`sCALL` targets into a source-keyed program set and retains `sMSG`, trigger, flag, music, SFX, and
+delay operands, stopping with an explicit unsupported boundary rather than treating unknown bytes
+as terminators. `love/assets/map00_room_scripts.lua` exposes that decoded set alongside the setup
+prefix. This is source data only; the room-story runtime and natural trigger execution remain open.

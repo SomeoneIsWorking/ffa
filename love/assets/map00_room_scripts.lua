@@ -1,5 +1,6 @@
 local ScriptPointers = require("love.assets.script_pointers")
 local RoomSetupProgram = require("love.assets.room_setup_program")
+local RoomStoryProgram = require("love.assets.room_story_program")
 
 local Scripts = {}
 Scripts.MAP_BANK = 0x05
@@ -71,13 +72,22 @@ function Scripts.decode(rom)
             local decoded_program = RoomSetupProgram.decode(rom, family.entry_source.rom_offset)
             if not decoded_program.ok then return failure(string.format("room %d,%d script %d: %s",
                 room_x, room_z, script_index, decoded_program.error)) end
+            local story_source, story_programs
+            if decoded_program.unsupported then
+                story_source = ScriptPointers.source_for_file_offset(decoded_program.unsupported.at)
+                local decoded_story = RoomStoryProgram.decode_set(rom, { story_source })
+                if not decoded_story.ok then return failure(string.format("room %d,%d story script %d: %s",
+                    room_x, room_z, script_index, decoded_story.error)) end
+                story_programs = decoded_story.programs
+            end
             rooms[#rooms + 1] = { room = { x = room_x, z = room_z }, script_index = script_index,
                 exit_script_index = family.exit_index, all_enemies_defeated_script_index = family.defeated_index,
                 record_source = source(Scripts.MAP_BANK, Scripts.MAP_CPU_ADDRESS + 4 + index * 4, record_offset),
                 script_index_source = source(Scripts.MAP_BANK, record_cpu, record_offset_in_rom),
                 script_source = family.entry_source, exit_script_source = family.exit_source,
                 all_enemies_defeated_script_source = family.defeated_source,
-                setup_program = decoded_program.program, unsupported = decoded_program.unsupported }
+                setup_program = decoded_program.program, unsupported = decoded_program.unsupported,
+                story_source = story_source, story_programs = story_programs }
         end
     end
     return { ok = true, source = source(Scripts.MAP_BANK, Scripts.MAP_CPU_ADDRESS, Scripts.MAP_FILE_OFFSET),
@@ -117,6 +127,19 @@ function Scripts.validate(decoded)
             end
         elseif room.unsupported == nil then
             return invalid("room script has neither a decoded setup program nor an unsupported opcode")
+        end
+        if room.unsupported then
+            if type(room.story_source) ~= "table" or room.story_source.rom_offset ~= room.unsupported.at
+                or type(room.story_programs) ~= "table" then
+                return invalid("room story source does not follow the setup boundary")
+            end
+            local story_program = room.story_programs[room.story_source.rom_offset]
+            if story_program then
+                local valid_story = RoomStoryProgram.validate(story_program)
+                if not valid_story.ok then return invalid(valid_story.error) end
+            end
+        elseif room.story_source ~= nil or room.story_programs ~= nil then
+            return invalid("room without an unsupported setup opcode has story data")
         end
         if room.unsupported and (type(room.unsupported) ~= "table" or type(room.unsupported.opcode) ~= "number"
             or room.unsupported.opcode ~= math.floor(room.unsupported.opcode)

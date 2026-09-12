@@ -120,6 +120,11 @@ retaining source offsets and explicit unsupported opcodes rather than the old fi
 projection. A supported NPC setup prefix survives an unsupported story suffix, so a later opcode
 does not erase NPCs that the source already spawned. `love/game/room_setup_runtime.lua` evaluates source If/Else branches against a staged
 flag view, and `love/game/room_npc_context.lua` selects the resulting NPC table and spawn columns.
+`love/assets/room_story_program.lua` now decodes the bounded suffix at that setup boundary, including
+source messages, trigger predicates, calls, flag writes, music/SFX requests, and delays; it follows
+call targets into a source-keyed program set and retains an explicit unsupported opcode when the
+suffix reaches an unported operation. This is initialization-time source data only: story execution
+and the shared message lifecycle remain an open runtime boundary.
 `love/assets/npc_spawn.lua` decodes the three-column source spawn table;
 `love/game/room_npc_spawns.lua` owns type-selection rolls, and
 `love/game/room_spawn_transaction.lua` owns count/location rolls. `love/assets/npc_spawnable_assets.lua`

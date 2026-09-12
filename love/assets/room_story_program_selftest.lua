@@ -1,0 +1,36 @@
+local Program = require("love.assets.room_story_program")
+local Selftest = {}
+
+function Selftest.run(rom)
+    local bytes = string.char(0x0B, 0xC9, 0x00, 0x00, 0xF8, 0x07, 0xF0, 0x04,
+        0xF9, 0x02, 0x04, 0x10, 0x00, 0x00)
+    local decoded = Program.decode_set(string.rep("\0", 32) .. bytes, {
+        { bank = 13, cpu_address = 0x4020, rom_offset = 32 },
+    })
+    local program = assert(decoded.programs[32])
+    assert(Program.validate(program).ok and #program.instructions == 6)
+    assert(program.instructions[1].op == "if_triggered_on"
+        and program.instructions[1].conditions[1] == 0xC9 and program.instructions[1].jump == 36)
+    assert(program.instructions[2].op == "set_music" and program.instructions[2].operand == 7)
+    assert(program.instructions[3].op == "delay" and program.instructions[3].operand == 4)
+    assert(program.instructions[4].op == "sound_effect" and program.instructions[4].operand == 2)
+    assert(program.instructions[5].op == "message" and program.instructions[5].bytes == string.char(0x10))
+    assert(program.instructions[6].op == "end")
+    local unsupported = Program.decode_set(string.char(0xF8, 1, 0x80), {
+        { bank = 13, cpu_address = 0x4000, rom_offset = 0 },
+    })
+    assert(unsupported.ok and unsupported.programs[0]
+        and unsupported.programs[0].unsupported.opcode == 0x80)
+    assert(not Program.decode_set(string.char(0x0B, 0, 0, 0), {
+        { bank = 13, cpu_address = 0x4000, rom_offset = 0 },
+    }).ok, "empty trigger conditions must fail")
+    if rom then
+        local scripts = assert(require("love.assets.map00_room_scripts").decode(rom))
+        local story = scripts.rooms[3 * 16 + 7 + 1]
+        assert(story.story_source and story.story_programs and story.story_programs[story.story_source.rom_offset])
+        assert(story.story_programs[story.story_source.rom_offset].instructions[1].op == "set_music")
+    end
+    return true
+end
+
+return Selftest
