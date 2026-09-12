@@ -102,8 +102,9 @@ projects accepted source tiles through the authored floor owner. `love/game/room
 binds those requests to decoded NPC entries, so real-ROM startup no longer uses the static actor file;
 room transitions and story-trigger execution remain separate gaps. `love/assets/npc_chest_scripts.lua`
 now decodes the complete 26-entry NPC death-chest program family, including source branches, calls,
-messages, rewards, and conversion operations, but no LÖVE runner or death-chest actor integration
-consumes it yet. The app
+messages, rewards, and conversion operations; `love/game/npc_chest_script_runner.lua` advances those
+instructions through `love/game/script_events.lua` and pauses at message/conversion boundaries. No
+LÖVE death-chest actor integration or trigger path consumes the runner yet. The app
 passes progression into `love/game/npc_runtime.lua`, so defeated reward-class actors now update the live
 progression state through the same owner that saves it.
 `love/game/save_codec.lua` owns the fixed, checksummed schema for the state this migration currently

@@ -787,8 +787,9 @@ behavior, and the remaining non-sword attack families are not yet complete. The 
 activation now decodes its guarded NPC setup, selects source types, performs bounded source placement,
 and creates the live actor roster through authored floors; room transitions and room-story trigger
 execution remain absent. LÖVE now also collects and validates all 26 source NPC death-chest programs,
-including branch/call/message/reward/conversion instructions, but has no runtime runner or death-chest
-actor integration yet.
+including branch/call/message/reward/conversion instructions, and its runner advances one instruction
+per tick through shared effects with explicit message/conversion pauses. The app still has no
+death-chest actor integration or trigger path.
 The Lua selftest passes against synthetic discriminators, and a real-source parse loads 3,764 authored
 cells, 21 climb records, and spawn `(77, 3, 44.5)`. The actual LÖVE 11.5 engine path exits successfully
 through direct, deflated-ZIP, and one-level nested-ZIP `--ffa-rom` inputs under `xvfb-run -a env
