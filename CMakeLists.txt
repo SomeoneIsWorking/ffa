@@ -209,7 +209,7 @@ add_library(ffa_hooks STATIC src/hooks/overrides.cpp)
 target_include_directories(ffa_hooks PUBLIC src)
 target_link_libraries(ffa_hooks PUBLIC ffa_gb)
 
-# Forced guest fixture plus read-only trace sink for the action-by-action SameBoy/Godot oracle.
+# Forced guest fixture plus read-only trace sink for action-by-action SameBoy oracle data.
 # It is a separate process and target: the shipping entry point remains composition-only and the
 # fixture's deliberate guest mutation cannot leak into an ordinary run.
 add_library(ffa_npc_action_oracle STATIC

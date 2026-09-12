@@ -42,8 +42,9 @@ Constraints and non-goals:
 - Authored geometry retains explicit ownership, bounds, and validation denominators. AoM is explicitly
   permitted to guide entirely new topology and level staging, but its runtime triangles and collision
   data are never copied into the product or loaded during gameplay.
-- The existing embedded FFA path remains a development oracle during migration, not the final
-  product architecture. Existing Godot source is retained only to preserve already ported logic
-  until equivalent LÖVE2D owners are proven; it is not built, tested, or extended as a product.
+- The existing embedded FFA path remains a development oracle, not the final product architecture.
+  LÖVE2D is the sole native product host and the sole engine target for new work. The old Godot
+  tree is frozen archival provenance only: it is not built, tested, extended, or used as a runtime
+  or comparison product.
 
 Contributing state items: S010, S011, S012.

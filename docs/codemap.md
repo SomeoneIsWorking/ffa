@@ -11,16 +11,9 @@ The intended shipping product is the LÖVE2D application. Root `main.lua` is the
 point; `love/app.lua` composes lifecycle and fixed-step scheduling, `love/input.lua` owns physical
 key translation, `love/game` owns ported deterministic rules, `love/world` owns the shared authored
 terrain source, and `love/render` owns the 3D static scene, world-space FFA sprite meshes, shared
-projection, and 2D UI. The Godot source is retained only as migration provenance; it is not an
-active product, build, test target, or implementation workstream.
-`godot/app/native_game_shell.gd` composes pre-game UI
-and the process-held native session; `godot/app/native_game_session.gd` composes gameplay owners
-but does not own startup presentation or save-slot discovery. `godot/game` owns deterministic
-gameplay rules and state, `godot/world` owns authored topology and occupancy, `godot/assets` owns
-bounded FFA ROM selection, validation, transactional private import, decoder execution, and the
-versioned asset-cache bundle, `godot/audio` owns source-program decoding, native synthesis, and
-Godot playback, while `godot/app` owns scene lifecycle, provisioning composition, and presentation
-adapters.
+projection, and 2D UI. LÖVE2D is the sole native product host and the sole engine target for new
+work. The `godot/` tree is frozen archival provenance and is not an active product, build, test
+target, implementation owner, or comparison runtime.
 
 The C++ path is a development oracle and renderer/probe host. `src/gb` owns the SameBoy guest,
 `src/hooks` owns guest-call interception, `src/probe` owns observation and explicit diagnostic input,
@@ -32,15 +25,7 @@ session.
 ## Source tree
 
 ```text
-godot/
-├── app/       scene shell, session composition, input translation, overlays, actor presentation
-├── assets/    FFA ROM selection/validation/private import and bounded table/art decoders
-├── audio/     FFA sound-program decoding, native DMG synthesis, and Godot playback
-├── editor/    terrain authoring dock and inspection overlay
-├── game/      deterministic gameplay, startup/menu state, inventory, progression, saves, actors
-├── world/     authored terrain/topology, navigation, event triggers, voxel props and occupancy
-├── game.tscn  shipping scene composition
-└── main.tscn  editor-focused authored-world preview
+godot/         frozen prior-host source retained as migration provenance; never an active owner
 src/
 ├── app/       C++ executable composition and development-oracle host subsystems
 ├── core/      ROM provisioning, configuration, logging and shared data contracts
@@ -171,7 +156,7 @@ packaging/      redistributable desktop identity assets; never supplied or deriv
 | LÖVE2D session save boundary | Capture and validate the currently ported player position, HP, status timing, and RNG state; restore it while clearing transient attacks, projectiles, and status windows | `love/game/session_snapshot.lua`, `love/game/save_controller.lua` | `SessionSnapshot.capture`/`restore`, `SaveController:execute` | [`orientation.md`](orientation.md), [`project-state.md`](project-state.md) |
 | LÖVE2D native menu | Own in-session item/magic/equipment selection, two-step save/load commands, and result text separately from drawing | `love/game/native_menu.lua`, `love/render/native_menu.lua`, `love/app.lua` | `NativeMenu:handle`/`entries`, `NativeMenuRender.draw`, `App:advance_save_menu` | [`orientation.md`](orientation.md), [`project-state.md`](project-state.md) |
 | Project information | Validate/query goals, state, issues, ownership, claims, instruments and RE frontier | `tools/info.py`, `tools/project_state.py`, `tools/catalog.py`, `tools/codemap.py`, `tools/re_frontier.py`, `docs/` | documented CLI subcommands | `AGENTS.md` |
-| Native audio | Own future native synthesis/device/mixing without entering session or renderer owners | target Godot audio peer; C++ development-oracle peer only if required | target audio service boundary | [`project-goals.md`](project-goals.md) |
+| LÖVE2D audio | Own future native synthesis/device/mixing without entering session or renderer owners | planned LÖVE audio owner; C++/SameBoy remains the development oracle | target audio service boundary | [`project-goals.md`](project-goals.md) |
 
 | Map-$00 source collision | Retain decoded map-$00 metatile words once, perform source-clamped object/projectile collision-mode decisions, and let callers map a permitted source probe into authored occupancy | `godot/game/map00_tile_collision.gd`, `godot/assets/ffa_map00_collision_decoder.gd` | `FfaMap00TileCollision.object_allows`/`projectile_allows` | [issue #127](issues/0127-native-death-chest-production-lacks-room-spawn-context.md) |
 | Attack-object tile adaptation | Convert a state-2 attack’s raw candidate pixels to its source tile verdict before committing, then query the corresponding authored room metatile for final occupancy | `godot/game/attack_object_tile_collision.gd`, `godot/game/player_attack_objects.gd`, `godot/game/native_player_attack_runtime.gd` | `FfaAttackObjectTileCollision.preflight`, `FfaPlayerAttackObjects.tick` | [`re-frontier.md`](re-frontier.md) |
@@ -192,15 +177,15 @@ packaging/      redistributable desktop identity assets; never supplied or deriv
 | LÖVE2D deterministic gameplay rule or state transition | `love/game/` |
 | LÖVE2D authored topology and navigation | `love/world/` |
 | LÖVE2D static/sprite scene meshes, projection, and UI overlays | `love/render/` |
-| Pre-game lifecycle, ROM picker, New Game/load choice, setup presentation | native game shell + native startup UI |
-| FFA gameplay rule or deterministic state transition | `godot/game/` |
-| OS key/controller translation | `godot/app/physical_input.gd` or a new cohesive input owner beside it |
-| Runtime scene composition or actor/UI adapter | `godot/app/` |
-| FFA ROM selection, validation, private import, or bounded initialization-time decoding | `godot/assets/` |
-| Authored topology, navigation, trigger or voxel occupancy | `godot/world/` |
-| Terrain inspection/editing | `godot/editor/` |
-| Save bytes/checksum/slot inspection | `native_save_store.gd` |
-| Transactional save/load and room-reconstruction semantics | `native_save_controller.gd` plus session snapshot/restore/rollback seams and NPC/projectile rosters |
+| Pre-game lifecycle, ROM picker, New Game/load choice, setup presentation | `love/app.lua`, `love/game/`, `love/render/`, and `love/assets/` |
+| FFA gameplay rule or deterministic state transition | `love/game/` |
+| OS key/controller translation | `love/input.lua` |
+| Runtime scene composition or actor/UI adapter | `love/app.lua` and `love/render/` |
+| FFA ROM selection, validation, private import, or bounded initialization-time decoding | `love/assets/` and `love/app/` |
+| Authored topology, navigation, trigger or voxel occupancy | `love/world/` |
+| Terrain inspection/editing | checked-in `data/diorama/` sources and the existing frozen Godot authoring provenance |
+| Save bytes/checksum/slot inspection | `love/game/save_codec.lua` and `love/game/save_store.lua` |
+| Transactional save/load and room-reconstruction semantics | `love/game/save_controller.lua`, `love/game/session_snapshot.lua`, and `love/app.lua` |
 | Guest execution or symbols | `src/gb/` |
 | Guest interception/forced routine context | `src/hooks/` |
 | Observation, tracing or differential capture | `src/probe/` |

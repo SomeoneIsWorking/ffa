@@ -7,8 +7,8 @@ codemap describes ownership, and the RE frontier describes evidence order; none 
 
 The baseline is the original Final Fantasy Adventure experience executed through SameBoy: a
 160×144 Game Boy/DX guest session with its source-timed menus, room-local 2D traversal, and
-guest-generated audio. The native LÖVE2D session is the intended product under comparison; the
-existing Godot source is retained but inactive. Each state item
+guest-generated audio. The native LÖVE2D session is the sole product under comparison; the
+existing Godot source is frozen archival provenance and is not a product or comparison runtime. Each state item
 below names the independently observable capability it adds or preserves over that baseline.
 
 ## Platform applicability
@@ -206,10 +206,11 @@ transparency, OBP mapping, OAM ordering, flips, 8x16 tiles, and behind-backgroun
 ingame frame-330 transition (hardware SCY `$07`) compares all 23,040 pixels with zero differences,
 and the enemies fixture does the same at frame 14,495. `tools/check_bootstrap.py` separately exercises
 normal and interrupted child returns
-through the shipping launcher helper. The zero-argument launcher reaches the native Godot window,
-an exact PTY Ctrl-C exits 130 without a Python traceback or residual project process, and implicit
-unknown-option passthrough cannot turn a removed or mistyped launcher mode into an accidental game
-launch; deliberate Godot arguments require the explicit `--` separator.
+through the shipping launcher helper. The zero-argument launcher reaches the maintained-fork LÖVE
+product; an exact PTY Ctrl-C exits 130 without a Python traceback or residual project process, and
+implicit unknown-option passthrough cannot turn a removed or mistyped launcher mode into an accidental
+game launch. The historical 2026-09-05 Godot launcher result is retained only as provenance, not as
+current product evidence.
 
 Gap: the local verifier is comprehensive, but hosted CI workflows for the applicable Linux, macOS,
 and Windows desktop targets have not yet been implemented. Android remains explicitly inapplicable
