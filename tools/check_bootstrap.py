@@ -64,13 +64,13 @@ def main() -> int:
     ):
         raise SystemExit("bootstrap check failed: launcher selected stock LÖVE or ignored an explicit fork")
 
-    with mock.patch.object(bootstrap.subprocess, "run", return_value=mock.Mock(
-        returncode=0, stdout="love --headless path/to/game"
-    )):
+    fork_version = mock.Mock(returncode=0, stdout=bootstrap.FORK_VERSION_MARKER)
+    headless_help = mock.Mock(returncode=0, stdout=bootstrap.HEADLESS_HELP_MARKER)
+    with mock.patch.object(bootstrap.subprocess, "run", side_effect=[fork_version, headless_help]):
         if not bootstrap.supports_windowless_run(Path("/chosen/love")):
             raise SystemExit("bootstrap check failed: fork's --headless capability was rejected")
     with mock.patch.object(bootstrap.subprocess, "run", return_value=mock.Mock(
-        returncode=0, stdout="love path/to/game"
+        returncode=0, stdout="LOVE 11.5 (Mysterious Mysteries)"
     )):
         if bootstrap.supports_windowless_run(Path("/stock/love")):
             raise SystemExit("bootstrap check failed: stock LÖVE was accepted")

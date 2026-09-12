@@ -13,8 +13,10 @@ from pathlib import Path
 BASE_ROM_SIZE = 0x40000
 BASE_ROM_SHA1 = "8b93c55ee2660c60cf86dd70058f96ace98782c8"
 MAX_ARCHIVE_BYTES = 64 * 1024 * 1024
-ROM_ENV_KEYS = ("FFA_ROM", "GODOT_FFA_ROM")
+ROM_ENV_KEYS = ("FFA_ROM",)
 ROM_DROP_INS = ("ffa.gb", "rom.gb", "Final Fantasy Adventure (USA).gb")
+FORK_VERSION_MARKER = "LOVE 12.0 (Bestest Friend)"
+HEADLESS_HELP_MARKER = "love --headless path/to/game"
 
 
 class RomConfigurationError(ValueError):
@@ -77,8 +79,11 @@ def love_candidate(explicit: Path | None, project_root: Path) -> Path:
 
 
 def supports_windowless_run(executable: Path) -> bool:
-    result = subprocess.run([str(executable), "--help"], capture_output=True, text=True, check=False)
-    return result.returncode == 0 and "love --headless path/to/game" in result.stdout
+    version = subprocess.run([str(executable), "--version"], capture_output=True, text=True, check=False)
+    if version.returncode != 0 or FORK_VERSION_MARKER not in version.stdout:
+        return False
+    help_result = subprocess.run([str(executable), "--help"], capture_output=True, text=True, check=False)
+    return help_result.returncode == 0 and HEADLESS_HELP_MARKER in help_result.stdout
 
 
 def discover_rom(explicit: Path | None, project_root: Path) -> Path | None:

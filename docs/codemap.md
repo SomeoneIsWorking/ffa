@@ -11,8 +11,8 @@ The intended shipping product is the LÖVE2D application. Root `main.lua` is the
 point; `love/app.lua` composes lifecycle and fixed-step scheduling, `love/input.lua` owns physical
 key translation, `love/game` owns ported deterministic rules, `love/world` owns the shared authored
 terrain source, and `love/render` owns the 3D static scene, world-space FFA sprite meshes, shared
-projection, and 2D UI. The Godot scene is
-retained as the verified migration reference until each owner has an equivalent LÖVE2D implementation.
+projection, and 2D UI. The Godot source is retained only as migration provenance; it is not an
+active product, build, test target, or implementation workstream.
 `godot/app/native_game_shell.gd` composes pre-game UI
 and the process-held native session; `godot/app/native_game_session.gd` composes gameplay owners
 but does not own startup presentation or save-slot discovery. `godot/game` owns deterministic

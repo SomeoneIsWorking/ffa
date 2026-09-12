@@ -18,8 +18,8 @@ The diagram below describes the verified embedded-FFA oracle path beside the nat
 G001 adds a standalone product path: `native_simulation` reproduces FFA game semantics,
 `authored_world_geometry` owns the checked-in 3D terrain and climbs, and the native presentation
 package decodes FFA art from the user's ROM. Neither source runtime may sit in that path. The native
-LÖVE2D session is the intended launcher; the Godot session is the migration reference, and the
-embedded C++ path remains an explicit oracle.
+LÖVE2D session is the only product launcher. Retained Godot source is migration provenance and is
+never launched, tested, or extended; the embedded C++ path remains an explicit oracle.
 
 The first LÖVE2D boundary is intentionally small and source-preserving. Root `main.lua` only
 forwards LÖVE callbacks to `love/app.lua`. `love/app.lua` owns lifecycle and fixed-step scheduling;
@@ -46,8 +46,8 @@ complete. `love/game/combat.lua` owns the first-hit object resolver, and the run
 `love/game/damage_reaction.lua` own the deferred damage state transition; `love/world/props.lua` loads the
 checked-in authored prop placements and voxel models, while `love/world/prop_collision.lua` indexes
 their solid feet footprints without changing terrain floors; `love/world/actors.lua` parses the six
-authored actor placements; `love/render/prop_geometry.lua` emits the same centered, exposed-face
-voxel geometry as the Godot reference; and `love/render/diorama.lua` composes the static 3D
+authored actor placements; `love/render/prop_geometry.lua` emits centered, exposed-face
+voxel geometry; and `love/render/diorama.lua` composes the static 3D
 terrain/prop pass with world-space opaque FFA sprite meshes and 2D UI.
 `bootstrap.py` validates and passes the configured base ROM, `love/assets/player.lua` decodes its
 normal/Moogle pose set, and `love/render/player.lua` presents the selected normal pose.

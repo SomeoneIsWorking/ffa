@@ -233,7 +233,7 @@ decoded room art; it does not open the AoM cache or archive. A base-ROM-only run
 DX patch absent started at a hand-authored lower-east support in map `$00` room `(7,5)`, rendered
 its elevated neighborhood, and projected the player's source coordinate onto the authored support.
 
-Gap: the Godot scene is the complete migration reference loop, but the C++/SameBoy guest remains the
+Gap: retained Godot source is migration provenance only; the C++/SameBoy guest remains the
 development oracle and LÖVE2D is not yet feature-complete. Native item and spell effects outside the ported Cure/Heal/status/Crystal/stat-buff/Mute/Sleep and offensive Fire/Ice/Lit/Nuke/spell-book attack paths, projectile families outside the source-backed enemy `$60` melee, `$62` cardinal, and `$72` free-direction types, room events, and FFA's evidenced occasional zero/catch-up logic
 ticks remain missing. The decoded death-chest family now reaches production dynamic chest conversion and
 clear-delimited dialog-page acknowledgement through the generic source collision path. Active NPC Mute/Sleep
@@ -270,7 +270,7 @@ bit `$40`, target-to-interactor dominant-axis/exact-diagonal/same-position direc
 and pre-RNG block order (claim C125); the real-ROM session proves a forced semantic shield-facing hit
 clears pending damage without advancing native RNG (issue #121).
 
-Gap: the C++ seam remains a collision-only oracle library. The LÖVE2D and Godot product resolvers have physical damage,
+Gap: the C++ seam remains a collision-only oracle library. The LÖVE2D resolver has physical damage,
 elemental modifiers, randomness, deferred application, and directional shields, but the authored
 roster has no naturally shielded enemy yet and no live guest-vs-native NPC-shield differential exists.
 
