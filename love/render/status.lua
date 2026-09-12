@@ -1,22 +1,19 @@
-local StatusRender = {}
+local Window = require("love.render.ffa_window")
 
-function StatusRender.draw(view, width, height)
-    if not view or not view.active or view.visible_rows == 0 then
-        return
-    end
-    local scale = math.min(width / 160, height / 144)
-    local window_width = 7 * 8 * scale
-    local window_height = 4 * 8 * scale
-    local left = (width - window_width) * 0.5
-    local top = (height - window_height) * 0.5
-    love.graphics.setColor(0.02, 0.03, 0.08, 0.96)
-    love.graphics.rectangle("fill", left, top, window_width, window_height)
-    love.graphics.setColor(0.92, 0.86, 0.45, 1)
-    love.graphics.setLineWidth(math.max(1, scale))
-    love.graphics.rectangle("line", left, top, window_width, window_height)
-    if view.label and view.label ~= "" then
-        love.graphics.setColor(1, 1, 1, 1)
-        love.graphics.printf(view.label, left, top + 8 * scale, window_width, "center")
+local StatusRender = {}
+local STATUS_WINDOW = { x = 11, y = 1, width_delta = 7, height_delta = 3 }
+
+function StatusRender.draw(view, width, height, font)
+    if not view or not view.active or view.visible_rows == 0 then return end
+    assert(font, "source status window requires decoded FFA font tiles")
+    local metrics = Window.metrics(width, height)
+    local drawn, err = Window.draw(font, STATUS_WINDOW, view.first_visible_row, view.visible_rows, metrics)
+    assert(drawn, err)
+    if view.label and view.label ~= "" and view.first_visible_row <= 1
+        and view.first_visible_row + view.visible_rows > 1 then
+        local x, y = Window.position(STATUS_WINDOW, metrics, 1, 1)
+        local text_drawn, text_error = font:draw_text(view.label, x, y, metrics.scale)
+        assert(text_drawn, text_error)
     end
 end
 

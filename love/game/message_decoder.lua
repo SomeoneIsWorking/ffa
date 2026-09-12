@@ -1,3 +1,5 @@
+local Codes = require("love.assets.ffa_text_codes")
+
 local Decoder = {}
 
 Decoder.DUAL_CHARACTER_PAIRS = {
@@ -10,15 +12,11 @@ Decoder.DUAL_CHARACTER_PAIRS = {
     "rd", "ig", "ul", "ht", "ba", " l", " G", "no", "ta", " H", "et", "we", " S", "e!", "wi", "HE",
     "ck", "nt",
 }
-Decoder.ICON_NAMES = {
-    "SHIELD", "HELM", "ARMOR", "SPEAR", "SWORD", "AXE", "SICKLE", "MSTAR",
-    "WHIP", "POT", "KEY", "CANDY", "MATT", "BAG", "GEM", "SPEL",
-}
+Decoder.ICON_NAMES = Codes.ICON_NAMES
 Decoder.CONTROL_NAMES = {
     [0x10] = "open_dialog", [0x11] = "close_dialog", [0x12] = "wait_input",
     [0x14] = "print_hero", [0x15] = "print_heroine", [0x1A] = "newline", [0x1B] = "clear_dialog",
 }
-Decoder.PUNCTUATION = { "'", ",", ".", "_", "-", "!", "?", ":", "/" }
 
 local function failure(message)
     return { ok = false, error = message }
@@ -40,13 +38,8 @@ local function glyph(value, source_byte)
         local name = Decoder.ICON_NAMES[value - 0x9F]
         return { ok = true, text = "[" .. name .. "]", token = { kind = "icon", name = name, source_byte = source_byte } }
     end
-    if value >= 0xB0 and value <= 0xB9 then return text_token(string.char(48 + value - 0xB0), source_byte) end
-    if value >= 0xBA and value <= 0xD3 then return text_token(string.char(65 + value - 0xBA), source_byte) end
-    if value >= 0xD4 and value <= 0xED then return text_token(string.char(97 + value - 0xD4), source_byte) end
-    if value >= 0xEE and value <= 0xF6 then
-        return text_token(Decoder.PUNCTUATION[value - 0xED], source_byte)
-    end
-    if value == 0xFF then return text_token(" ", source_byte) end
+    local direct = Codes.decode_direct(value)
+    if direct then return text_token(direct, source_byte) end
     return failure("unsupported FFA message byte $" .. string.format("%02x", value))
 end
 

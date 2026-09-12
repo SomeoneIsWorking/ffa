@@ -8,6 +8,7 @@ local Player = require("love.assets.player")
 local AttackAssets = require("love.assets.attack")
 local Map00CollisionAssets = require("love.assets.map00_collision")
 local Map00Art = require("love.assets.map00_art")
+local HudTiles = require("love.assets.hud_tiles")
 local AttackObjectCollision = require("love.game.attack_object_tile_collision")
 local ActiveAttack = require("love.game.active_attack")
 local AttackRuntime = require("love.game.attack_runtime")
@@ -44,6 +45,7 @@ local StatusRender = require("love.render.status")
 local NativeMenuRender = require("love.render.native_menu")
 local LevelUpRender = require("love.render.level_up")
 local MessageRender = require("love.render.message")
+local FfaFont = require("love.render.ffa_font")
 
 local App = {}
 App.__index = App
@@ -84,6 +86,7 @@ function App.new(filesystem, arguments)
         rom_path = rom_argument(arguments),
         player_poses = nil,
         map_art = nil,
+        hud_font = nil,
         input = Input.new(),
         attack = Attack.new(),
         attack_runtime = AttackRuntime.new(),
@@ -254,6 +257,8 @@ function App:queue_status_after_hit(hit)
 end
 
 function App:load(rom_bytes)
+    if self.hud_font then self.hud_font:release() end
+    self.hud_font = nil
     self.rom_ready = false
     self.error_message = nil
     self.simulation = nil
@@ -302,6 +307,7 @@ function App:load(rom_bytes)
         local player_effects
         local map_collision
         local map_art
+        local hud_tiles
         local room_session
         if rom then
             local poses, player_error = Player.decode_pose_set(rom)
@@ -331,6 +337,8 @@ function App:load(rom_bytes)
             local art_error
             map_art, art_error = Map00Art.decode(rom, map_collision)
             assert(map_art, art_error)
+            hud_tiles, art_error = HudTiles.decode(rom)
+            assert(hud_tiles, art_error)
             local attack_collision = AttackObjectCollision.new(map_collision,
                 function(position) return world:room_position(position) end,
                 function(_, probe) return world:floor_at(probe) end)
@@ -381,6 +389,7 @@ function App:load(rom_bytes)
             props = props,
             room_session = room_session,
             map_art = map_art,
+            hud_tiles = hud_tiles,
             behavior_table = behavior_table,
             projectile_definitions = projectile_definitions,
             player_poses = player_poses,
@@ -400,6 +409,11 @@ function App:load(rom_bytes)
     end
     self.world = world_or_error.world
     self.map_art = world_or_error.map_art
+    if world_or_error.hud_tiles then
+        local font, font_error = FfaFont.new(world_or_error.hud_tiles)
+        assert(font, font_error)
+        self.hud_font = font
+    end
     self.props = world_or_error.props
     self.prop_collision = PropCollision.new(self.props)
     self.actors, self.targets, self.chests, self.room_npc_lifecycle = {}, {}, {}, nil
@@ -623,8 +637,8 @@ function App:draw()
     end
     Diorama.draw(self.world, self.simulation, width, height, self.props, self.actors,
         self.projectile_runtime.projectiles, self.chests, self.map_art)
-    StatusRender.draw(self.status_infliction:view(), width, height)
-    MessageRender.draw(self.message_controller:view(), width, height)
+    StatusRender.draw(self.status_infliction:view(), width, height, self.hud_font)
+    MessageRender.draw(self.message_controller:view(), width, height, self.hud_font)
     if self.level_up then
         LevelUpRender.draw(self.level_up:view(self.player_stats.values), width, height)
     end

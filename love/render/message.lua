@@ -1,24 +1,29 @@
-local MessageRender = {}
+local Window = require("love.render.ffa_window")
 
-function MessageRender.draw(view, width, height)
+local MessageRender = {}
+local DIALOG_WINDOW = { x = 0, y = 10, width_delta = 19, height_delta = 7 }
+
+function MessageRender.draw(view, width, height, font)
     if not view or not view.active or view.visible_rows == 0 then return end
-    local panel_width, panel_height = math.min(width - 80, 560), 220
-    local left, top = (width - panel_width) * 0.5, (height - panel_height) * 0.5
-    local clipped = view.phase == "opening" or view.phase == "closing"
-    if clipped then
-        love.graphics.setScissor(left, top, panel_width, panel_height * view.visible_rows / 8)
+    assert(font, "source dialog window requires decoded FFA font tiles")
+    local record = DIALOG_WINDOW
+    if math.floor(view.player_source_y / 8) >= DIALOG_WINDOW.y then
+        record = { x = DIALOG_WINDOW.x, y = 0,
+            width_delta = DIALOG_WINDOW.width_delta, height_delta = DIALOG_WINDOW.height_delta }
     end
-    love.graphics.setColor(0.02, 0.03, 0.08, 0.97)
-    love.graphics.rectangle("fill", left, top, panel_width, panel_height)
-    love.graphics.setColor(0.92, 0.86, 0.45, 1)
-    love.graphics.rectangle("line", left, top, panel_width, panel_height)
-    love.graphics.setColor(1, 1, 1, 1)
-    love.graphics.printf(view.text or "", left + 28, top + 32, panel_width - 56, "left")
-    if view.awaiting_input then
-        love.graphics.setColor(0.72, 0.78, 0.88, 1)
-        love.graphics.printf("Press a button", left + 28, top + panel_height - 34, panel_width - 56, "right")
+    local metrics = Window.metrics(width, height)
+    local drawn, err = Window.draw(font, record, view.first_visible_row, view.visible_rows, metrics)
+    assert(drawn, err)
+    local lines = {}
+    for line in ((view.text or "") .. "\n"):gmatch("(.-)\n") do lines[#lines + 1] = line end
+    local visible, line_error = Window.text_lines(#lines, record.height_delta + 1,
+        view.first_visible_row, view.visible_rows)
+    assert(visible, line_error)
+    for _, index in ipairs(visible) do
+        local x, y = Window.position(record, metrics, 1, 1 + (index - 1) * 2)
+        local text_drawn, text_error = font:draw_text(lines[index], x, y, metrics.scale, true)
+        assert(text_drawn, text_error)
     end
-    if clipped then love.graphics.setScissor() end
 end
 
 return MessageRender

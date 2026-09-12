@@ -720,6 +720,12 @@ script 245 retains its two NPC spawns before an unported music/message suffix. T
 commits flag writes only after roster/lifecycle construction; a forced failed activation preserves
 the prior flags and RNG. The optional fork probe reports the active script index and whether its
 remaining suffix is unported. Whole story-script effects are still absent.
+The LÖVE app now decodes the ROM's 96 font and 48 status-bar tiles during initialization. Its
+reachable chest-message and projectile-status overlays draw the source `$77..$7f` frame and FFA
+glyphs with inclusive window dimensions, top-to-bottom visible rows, and player-relative dialog
+placement; a production-interface test exercises those render calls without a window. The status-bar
+tiles are decoded but not yet presented as the live HUD, and room dialogue still lacks natural story
+triggers.
 `love/game/npc_actor.lua` consumes
 the source six-byte pending-pose selector on ready ticks and refreshes the decoded row when an
 action changes facing. The shared tile billboard renders those poses with the source horizontal
@@ -873,7 +879,7 @@ Engine smoke now exits nonzero on app initialization errors or a rejected explic
 zero exit did not establish gameplay readiness.
 
 Gap: complete FFA-derived art coverage, organic high-action actor timing,
-decoded status-window art/audio, non-projectile status sources, object-to-object and source-tile collision
+status-window audio and live status-bar presentation, non-projectile status sources, object-to-object and source-tile collision
 outside map-$00 normal attack records,
 follow-up non-sword attack states and Fire homing/terminal behavior, source-timed level-up window/audio, room-script trigger integration, audio, room-story persistence/reconstruction,
 full UI, representative moving actor/terrain/prop occlusion verification, FFA-derived terrain

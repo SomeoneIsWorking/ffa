@@ -69,7 +69,7 @@ families, `love/game/projectile_runtime.lua` owns three runtime slots and player
 the bounded persistent status field, second-roll infliction mask, and periodic Poison/Fuji deltas;
 `love/game/status_infliction.lua` owns the source-timed deferred scan, fresh-button dismissal, and
 completion boundary, while `love/render/status.lua` only draws its visible window state. Organic
-high-action presentation/timing, decoded status-window art/audio, non-projectile status sources, and
+high-action presentation/timing, status audio, non-projectile status sources, and
 object collision remain explicit gaps.
 `love/assets/rom_archive.lua` bounds direct and one-level nested ZIP metadata, rejects unsafe or
 duplicate paths, and mounts validated bytes through LÖVE to read every entry before selecting exactly
@@ -89,7 +89,16 @@ boundary. `love/assets/progression.lua` decodes the source threshold and growth-
 `love/game/level_up.lua` owns the confirmed four-choice stat transition and HP/MP recomputation through
 those owners; `love/game/level_up_window.lua` owns the source setup/row/content/close lifecycle for
 the ordered status panes and growth dialogs; and `love/render/level_up.lua` presents the current modal
-state. `love/game/message_decoder.lua` decodes source sMSG controls and glyphs, while
+state. `love/assets/ffa_text_codes.lua` holds one reversible source-character mapping for message
+decoding and ROM-font rendering. `love/assets/hud_tiles.lua` decodes the bank-$08 96-tile font and
+48-tile status-bar block at initialization; neither renderer retains ROM bytes.
+`love/render/ffa_font.lua` uploads the nearest-filtered glyph atlas on first use, and
+`love/render/ffa_window.lua` draws the inclusive source `$77..$7f` frame tiles in only the visible
+20x18-screen rows. The status window uses source tile rectangle `(11,1,7,3)`; dialog uses
+`(0,10,19,7)`, relocating to row zero when the player is low. Both preserve the existing source
+row-transition state and draw FFA glyphs instead of host font boxes. The source status-bar block is
+decoded but not yet drawn as a live HUD. `love/game/message_decoder.lua` decodes source sMSG controls
+and glyphs, while
 `love/game/message_controller.lua` owns page reveal, acknowledgement, and the same setup/row/close
 window lifecycle; `love/render/message.lua` is its presentation adapter. `App:begin_message` exposes
 that boundary to the session, but room-script trigger discovery and execution remain separate gaps.
