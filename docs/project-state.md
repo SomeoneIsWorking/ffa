@@ -692,8 +692,13 @@ indexes their solid feet footprints for the shared player, NPC, and projectile s
 user-supplied base ROM before passing it to LÖVE; `love/assets/player.lua` decodes all 16 normal and
 Moogle poses, and `love/render/player.lua` selects the normal pose from semantic simulation state.
 `love/assets/npc.lua` also decodes the real Rabite definition, stat row, 30 behavior rows, and its
-bounded metasprite pose table. `love/world/actors.lua` parses the six authored placements and
-`love/assets/npc_roster.lua` binds them to decoded idle poses; `love/game/npc_actor.lua` consumes
+bounded metasprite pose table. `love/world/actors.lua` still parses the six authored placements for
+editor/no-ROM fixtures. `love/assets/{script_pointers,map00_room_scripts,npc_spawn}.lua` and
+`love/game/{room_npc_context,room_npc_spawns,room_spawn_transaction,room_spawn_placement,room_npc_roster}.lua`
+now decode and activate the source map-$00 room setup: real-ROM startup selects NPC types from live
+script flags and shared RNG, rejects source-blocked or player-near random positions, and projects
+accepted spawns through the authored floor query before `love/assets/npc_roster.lua` binds them to
+decoded idle poses. `love/game/npc_actor.lua` consumes
 the source six-byte pending-pose selector on ready ticks and refreshes the decoded row when an
 action changes facing. The shared tile billboard renders those poses with the source horizontal
 flip bit.
@@ -768,8 +773,10 @@ window/audio presentation, authored trigger integration, room-story state, and f
 remain unported.
 Reward-class NPC deaths now use the source XP/gold bonus and three-byte drop sequence at the LÖVE NPC
 recovery boundary, and the bounded script-event owner can apply flag, money, and inventory operations;
-normal sword records now execute through source-tile and authored-floor preflight, while non-sword
-attack-object execution and room-script trigger integration are still absent. The decoded item/spell
+normal sword records now execute through source-tile and authored-floor preflight. The initial
+map-$00 room activation now decodes its guarded NPC setup, selects source types, performs bounded
+source placement, and creates the live actor roster through authored floors; room transitions and
+room-story trigger execution remain absent. Non-sword attack-object execution is still missing. The decoded item/spell
 frame families are an asset prerequisite, not execution evidence.
 The Lua selftest passes against synthetic discriminators, and a real-source parse loads 3,764 authored
 cells, 21 climb records, and spawn `(77, 3, 44.5)`. The actual LÖVE 11.5 engine path exits successfully

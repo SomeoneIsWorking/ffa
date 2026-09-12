@@ -1,0 +1,18 @@
+local Coordinates = {}
+Coordinates.MAXIMUM_RAW_X, Coordinates.MAXIMUM_RAW_Y = 18, 13
+
+function Coordinates.to_authored(room, source_tile)
+    if type(room) ~= "table" or room.x < 0 or room.z < 0 then
+        return { ok = false, error = "room spawn coordinates require a non-negative room" }
+    end
+    if type(source_tile) ~= "table" or source_tile.x < 0 or source_tile.x > Coordinates.MAXIMUM_RAW_X
+        or source_tile.y < 0 or source_tile.y > Coordinates.MAXIMUM_RAW_Y then
+        return { ok = false, error = "raw source spawn tile cannot survive createObject offsets" }
+    end
+    local runtime_x, runtime_y = source_tile.x + 1, source_tile.y + 2
+    return { ok = true, room = room, source_tile = source_tile,
+        runtime_tile = { x = runtime_x, y = runtime_y },
+        position_xz = { x = room.x * 10 + runtime_x * 0.5, z = room.z * 8 + runtime_y * 0.5 } }
+end
+
+return Coordinates

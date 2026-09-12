@@ -7,71 +7,63 @@ local function failure(message)
     return nil, message
 end
 
-function NpcRoster.from_filesystem(fs, path, rom)
-    local document, document_error = Actors.from_filesystem(fs, path)
-    if not document then
-        return failure(document_error)
+function NpcRoster.entry_from_source(rom, source_entry, definitions)
+    if type(source_entry) ~= "table" or type(source_entry.actor_id) ~= "number"
+        or type(source_entry.position) ~= "table" or type(source_entry.direction_index) ~= "number" then
+        return failure("NPC source entry is incomplete")
     end
-    if type(rom) ~= "string" then
-        return failure("NPC roster requires the validated FFA ROM")
+    definitions = definitions or {}
+    local definition = definitions[source_entry.actor_id]
+    if not definition then
+        local definition_error
+        definition, definition_error = Npc.decode_actor_definition(rom, source_entry.actor_id)
+        if not definition then return failure(definition_error) end
+        definitions[source_entry.actor_id] = definition
     end
-    local behavior_table, behavior_error = Npc.decode_behavior_table(rom)
-    if not behavior_table then
-        return failure(behavior_error)
+    local stats, stats_error = Npc.decode_stats(rom, definition.stat_table_index)
+    if not stats then return failure(stats_error) end
+    local pose, pose_error = Npc.decode_pose(definition, source_entry.direction_index, 0)
+    if not pose then return failure(pose_error) end
+    local entry = {}
+    for key, value in pairs(source_entry) do entry[key] = value end
+    entry.definition, entry.pose, entry.stats = definition, pose, stats
+    entry.active, entry.current_hp, entry.pending_damage = true, stats.base_hp, 0
+    entry.behavior_delay, entry.movement_speed = 1, stats.speed
+    entry.default_movement_speed, entry.damage_timer, entry.saved_speed = stats.speed, 0, 0
+    entry.pending_pose_selector, entry.pose_animation = 0xFF, 0
+    entry.pose_direction, entry.action_counter, entry.status_flags = source_entry.direction_index, 0, 0
+    entry.current_behavior, entry.action_phase, entry.object_speed = 0, 0, 2
+    entry.collision_flags, entry.default_collision_flags = definition.collision_byte, definition.collision_byte
+    entry.direction = source_entry.initial_direction or 2 ^ source_entry.direction_index
+    return entry
+end
+
+function NpcRoster.from_source_entries(rom, source_entries, behavior_table)
+    if type(rom) ~= "string" or type(source_entries) ~= "table" then
+        return failure("NPC source roster requires ROM bytes and source entries")
     end
-    local definitions = {}
-    local entries = {}
-    for _, source_entry in ipairs(document.entries) do
-        local definition = definitions[source_entry.actor_id]
-        if not definition then
-            local definition_error
-            definition, definition_error = Npc.decode_actor_definition(rom, source_entry.actor_id)
-            if not definition then
-                return failure(definition_error)
-            end
-            definitions[source_entry.actor_id] = definition
-        end
-        local stats, stats_error = Npc.decode_stats(rom, definition.stat_table_index)
-        if not stats then
-            return failure(stats_error)
-        end
-        local pose, pose_error = Npc.decode_pose(definition, source_entry.direction_index, 0)
-        if not pose then
-            return failure(pose_error)
-        end
-        local entry = {}
-        for key, value in pairs(source_entry) do
-            entry[key] = value
-        end
-        entry.definition = definition
-        entry.pose = pose
-        entry.stats = stats
-        entry.active = true
-        entry.current_hp = stats.base_hp
-        entry.pending_damage = 0
-        entry.behavior_delay = 1
-        entry.movement_speed = stats.speed
-        entry.default_movement_speed = stats.speed
-        entry.damage_timer = 0
-        entry.saved_speed = 0
-        entry.pending_pose_selector = 0xFF
-        entry.pose_animation = 0
-        entry.pose_direction = source_entry.direction_index
-        entry.action_counter = 0
-        entry.status_flags = 0
-        entry.current_behavior = 0
-        entry.action_phase = 0
-        entry.object_speed = 2
-        entry.collision_flags = definition.collision_byte
-        entry.default_collision_flags = definition.collision_byte
-        entry.direction = 2 ^ source_entry.direction_index
+    local definitions, entries = {}, {}
+    for _, source_entry in ipairs(source_entries) do
+        local entry, entry_error = NpcRoster.entry_from_source(rom, source_entry, definitions)
+        if not entry then return failure(entry_error) end
         entries[#entries + 1] = entry
     end
+    if #entries > 8 then return failure("NPC source roster exceeds the eight FFA runtime slots") end
+    return { entries = entries, definitions = definitions, behavior_table = behavior_table }
+end
+
+function NpcRoster.from_filesystem(fs, path, rom)
+    local document, document_error = Actors.from_filesystem(fs, path)
+    if not document then return failure(document_error) end
+    if type(rom) ~= "string" then return failure("NPC roster requires the validated FFA ROM") end
+    local behavior_table, behavior_error = Npc.decode_behavior_table(rom)
+    if not behavior_table then return failure(behavior_error) end
+    local roster, roster_error = NpcRoster.from_source_entries(rom, document.entries, behavior_table.rows)
+    if not roster then return failure(roster_error) end
+    roster.source_path = document.source_path
     return {
-        source_path = document.source_path,
-        entries = entries,
-        definitions = definitions,
-        behavior_table = behavior_table.rows,
+        source_path = roster.source_path, entries = roster.entries, definitions = roster.definitions,
+        behavior_table = roster.behavior_table,
     }
 end
 

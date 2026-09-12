@@ -13,6 +13,15 @@ local function byte(value)
     return type(value) == "number" and value >= 0 and value <= 0xFF and value == math.floor(value)
 end
 
+local function band(left, right)
+    local result, bit = 0, 1
+    for _ = 0, 15 do
+        if left % 2 == 1 and right % 2 == 1 then result = result + bit end
+        left, right, bit = math.floor(left / 2), math.floor(right / 2), bit * 2
+    end
+    return result
+end
+
 function Collision.new(decoded, room_x, room_z)
     local result = setmetatable({ attributes = {}, rooms = {}, room_x = -1, room_z = -1,
         error = nil }, Collision)
@@ -131,6 +140,22 @@ function Collision:projectile_allows(flags, source_tile)
     result.source_tile = source_tile
     result.attributes = self:attribute_at(source_tile.y, source_tile.x)
     result.projectile_class = flags - flags % 16
+    return result
+end
+
+function Collision:object_allows(flags, context, source_tile)
+    if self.error then return failure(self.error) end
+    local valid_tile = type(source_tile) == "table" and type(source_tile.x) == "number"
+        and type(source_tile.y) == "number" and source_tile.x >= -2 and source_tile.x <= 0xFF
+        and source_tile.y >= -2 and source_tile.y <= 0xFF
+        and source_tile.x == math.floor(source_tile.x) and source_tile.y == math.floor(source_tile.y)
+    if not byte(flags) or not byte(context) or not valid_tile then
+        return failure("map $00 object collision requires source tile coordinates and byte flags")
+    end
+    local d, e = source_tile.y + 1, source_tile.x
+    local attributes = band(self:attribute_at(d, e), self:attribute_at(d, e + 1))
+    local result = self:_check(flags, context, attributes, d, e)
+    result.source_tile, result.attributes = source_tile, attributes
     return result
 end
 

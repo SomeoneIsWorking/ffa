@@ -84,7 +84,15 @@ presentation and room-story triggers remain separate gameplay boundaries. `love/
 persists these owners in schema v3 alongside the player/status/RNG checkpoint.
 `love/game/npc_death_rewards.lua` applies the source reward-class XP/gold formulas and three-byte drop
 roll at the NPC recovery boundary; `love/game/script_events.lua` and `love/game/script_flag_conditions.lua`
-provide bounded authored reward/flag operations without becoming a room-script interpreter. The app
+provide bounded authored reward/flag operations without becoming a room-script interpreter.
+`love/assets/script_pointers.lua`, `love/assets/map00_room_scripts.lua`, and `love/assets/npc_spawn.lua`
+decode map-$00 room setup and the three-column source spawn table; `love/game/room_npc_context.lua`
+resolves live flags, `love/game/room_npc_spawns.lua` owns type-selection rolls, and
+`love/game/room_spawn_transaction.lua` owns count/location rolls. `love/game/room_spawn_placement.lua`
+applies source object collision and player separation before `love/game/room_spawn_coordinates.lua`
+projects accepted source tiles through the authored floor owner. `love/game/room_npc_roster.lua`
+binds those requests to decoded NPC entries, so real-ROM startup no longer uses the static actor file;
+room transitions and story-trigger execution remain separate gaps. The app
 passes progression into `love/game/npc_runtime.lua`, so defeated reward-class actors now update the live
 progression state through the same owner that saves it.
 `love/game/save_codec.lua` owns the fixed, checksummed schema for the state this migration currently

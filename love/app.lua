@@ -7,6 +7,8 @@ local PropCollision = require("love.world.prop_collision")
 local Player = require("love.assets.player")
 local AttackAssets = require("love.assets.attack")
 local Map00CollisionAssets = require("love.assets.map00_collision")
+local RoomScriptAssets = require("love.assets.map00_room_scripts")
+local NpcSpawnAssets = require("love.assets.npc_spawn")
 local AttackObjectCollision = require("love.game.attack_object_tile_collision")
 local ActiveAttack = require("love.game.active_attack")
 local AttackRuntime = require("love.game.attack_runtime")
@@ -34,6 +36,7 @@ local SessionSnapshot = require("love.game.session_snapshot")
 local NativeMenu = require("love.game.native_menu")
 local RomSetup = require("love.app.rom_setup")
 local NpcRoster = require("love.assets.npc_roster")
+local RoomNpcRoster = require("love.game.room_npc_roster")
 local Diorama = require("love.render.diorama")
 local RomSetupRender = require("love.render.rom_setup")
 local StatusRender = require("love.render.status")
@@ -256,6 +259,9 @@ function App:load(rom_bytes)
         local player_stats
         local will_charge
         local player_effects
+        local map_collision
+        local room_scripts
+        local npc_spawn_table
         if rom then
             local poses, player_error = Player.decode_pose_set(rom)
             assert(poses, player_error)
@@ -277,8 +283,13 @@ function App:load(rom_bytes)
             assert(attack_frame, attack_error)
             self.attack_frame = attack_frame
             self.attack_programs = attack_frame.programs
-            local map_collision, map_collision_error = Map00CollisionAssets.decode(rom)
+            local map_collision_error
+            map_collision, map_collision_error = Map00CollisionAssets.decode(rom)
             assert(map_collision, map_collision_error)
+            room_scripts, map_collision_error = RoomScriptAssets.decode(rom)
+            assert(room_scripts, map_collision_error)
+            npc_spawn_table, map_collision_error = NpcSpawnAssets.decode(rom)
+            assert(npc_spawn_table, map_collision_error)
             local attack_collision = AttackObjectCollision.new(map_collision,
                 function(position) return world:room_position(position) end,
                 function(_, probe) return world:floor_at(probe) end)
@@ -319,6 +330,13 @@ function App:load(rom_bytes)
                 function(flags, source, anchor)
                     return attack_collision:preflight(flags, source, anchor)
                 end)
+            local room = world:room_position(world.spawn)
+            assert(room, "native startup position has no authored room")
+            local room_roster, room_roster_error = RoomNpcRoster.from_room(rom, room_scripts,
+                npc_spawn_table, map_collision, room, world.spawn, world, progression, random_state,
+                behavior_table)
+            assert(room_roster, room_roster_error)
+            actors = room_roster.entries
         end
         return {
             world = world,
