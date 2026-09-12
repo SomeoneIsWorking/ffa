@@ -1,4 +1,3 @@
-local Npc = require("love.assets.npc")
 local NpcRoster = require("love.assets.npc_roster")
 local Context = require("love.game.room_npc_context")
 local Placement = require("love.game.room_spawn_placement")
@@ -18,7 +17,7 @@ function RoomRoster.player_tile(world, player_position)
     return { x = nearest.x, y = nearest.z }
 end
 
-function RoomRoster.from_room(rom, scripts, spawn_table, map_collision, room, player_position, world,
+function RoomRoster.from_room(npc_assets, scripts, spawn_table, map_collision, room, player_position, world,
     progression, random, behavior_table)
     local context = Context.new(scripts, spawn_table, progression, random)
     if context.error then return failure(context.error) end
@@ -38,9 +37,8 @@ function RoomRoster.from_room(rom, scripts, spawn_table, map_collision, room, pl
         function(actor_id, source_tile, player_tile)
             local definition = definitions[actor_id]
             if not definition then
-                local definition_error
-                definition, definition_error = Npc.decode_actor_definition(rom, actor_id)
-                if not definition then return { ok = false, error = definition_error } end
+                definition = npc_assets.definitions[actor_id]
+                if not definition then return { ok = false, error = "room spawn type has no decoded NPC asset" } end
                 definitions[actor_id] = definition
             end
             return placement:allow(actor_id, source_tile, player_tile)
@@ -55,8 +53,7 @@ function RoomRoster.from_room(rom, scripts, spawn_table, map_collision, room, pl
                 position = { x = position.x, y = position.y, z = position.z }, direction = "south",
                 direction_index = 3, initial_direction = 8,
             }
-            local entry, entry_error = NpcRoster.entry_from_source(rom, source_entry,
-                definitions, random)
+            local entry, entry_error = NpcRoster.entry_from_assets(npc_assets, source_entry, random)
             if not entry then return { ok = false, error = entry_error } end
             entries[#entries + 1] = entry
             return { ok = true }

@@ -8,21 +8,15 @@ local function failure(message)
     return nil, message
 end
 
-function NpcRoster.entry_from_source(rom, source_entry, definitions, random)
+local function validate_source_entry(source_entry)
     if type(source_entry) ~= "table" or type(source_entry.actor_id) ~= "number"
         or type(source_entry.position) ~= "table" or type(source_entry.direction_index) ~= "number" then
-        return failure("NPC source entry is incomplete")
+        return false
     end
-    definitions = definitions or {}
-    local definition = definitions[source_entry.actor_id]
-    if not definition then
-        local definition_error
-        definition, definition_error = Npc.decode_actor_definition(rom, source_entry.actor_id)
-        if not definition then return failure(definition_error) end
-        definitions[source_entry.actor_id] = definition
-    end
-    local stats, stats_error = Npc.decode_stats(rom, definition.stat_table_index)
-    if not stats then return failure(stats_error) end
+    return true
+end
+
+local function bind_entry(source_entry, definition, stats, random)
     local pose, pose_error = Npc.decode_pose(definition, source_entry.direction_index, 0)
     if not pose then return failure(pose_error) end
     local spawned
@@ -44,6 +38,31 @@ function NpcRoster.entry_from_source(rom, source_entry, definitions, random)
     entry.spawn_state = spawned
     entry.direction = source_entry.initial_direction or 2 ^ source_entry.direction_index
     return entry
+end
+
+function NpcRoster.entry_from_source(rom, source_entry, definitions, random)
+    if not validate_source_entry(source_entry) then return failure("NPC source entry is incomplete") end
+    definitions = definitions or {}
+    local definition = definitions[source_entry.actor_id]
+    if not definition then
+        local definition_error
+        definition, definition_error = Npc.decode_actor_definition(rom, source_entry.actor_id)
+        if not definition then return failure(definition_error) end
+        definitions[source_entry.actor_id] = definition
+    end
+    local stats, stats_error = Npc.decode_stats(rom, definition.stat_table_index)
+    if not stats then return failure(stats_error) end
+    return bind_entry(source_entry, definition, stats, random)
+end
+
+function NpcRoster.entry_from_assets(assets, source_entry, random)
+    if not validate_source_entry(source_entry) then return failure("NPC source entry is incomplete") end
+    local definition = assets and assets.definitions and assets.definitions[source_entry.actor_id]
+    local stats = assets and assets.stats and assets.stats[source_entry.actor_id]
+    if not definition or not stats then
+        return failure(string.format("NPC $%02x has no decoded spawn asset", source_entry.actor_id))
+    end
+    return bind_entry(source_entry, definition, stats, random)
 end
 
 function NpcRoster.from_source_entries(rom, source_entries, behavior_table, random)

@@ -7,9 +7,6 @@ local PropCollision = require("love.world.prop_collision")
 local Player = require("love.assets.player")
 local AttackAssets = require("love.assets.attack")
 local Map00CollisionAssets = require("love.assets.map00_collision")
-local Map00TileCollision = require("love.game.map00_tile_collision")
-local RoomScriptAssets = require("love.assets.map00_room_scripts")
-local NpcSpawnAssets = require("love.assets.npc_spawn")
 local AttackObjectCollision = require("love.game.attack_object_tile_collision")
 local ActiveAttack = require("love.game.active_attack")
 local AttackRuntime = require("love.game.attack_runtime")
@@ -38,8 +35,7 @@ local SessionSnapshot = require("love.game.session_snapshot")
 local NativeMenu = require("love.game.native_menu")
 local RomSetup = require("love.app.rom_setup")
 local Npc = require("love.assets.npc")
-local RoomNpcRoster = require("love.game.room_npc_roster")
-local ChestBootstrap = require("love.app.chest_bootstrap")
+local RoomSession = require("love.app.room_session")
 local ChestSession = require("love.app.chest_session")
 local Diorama = require("love.render.diorama")
 local RomSetupRender = require("love.render.rom_setup")
@@ -119,6 +115,7 @@ function App.new(filesystem, arguments)
         actors = {},
         chests = {},
         room_npc_lifecycle = nil,
+        room_session = nil,
         chest_session = nil,
         simulation = nil,
         control = nil,
@@ -149,7 +146,35 @@ function App:capture_save()
 end
 
 function App:restore_save(snapshot)
-    return SessionSnapshot.restore(self, snapshot)
+    if self.room_session and self.room_session.runner:is_active() then
+        return { ok = false, error = "cannot load during an active chest script" }
+    end
+    local restored = SessionSnapshot.restore(self, snapshot)
+    if not restored.ok or not self.room_session then return restored end
+    local activated = self:activate_room(true)
+    if not activated.ok then
+        self.error_message = activated.error
+        self.simulation = nil
+    end
+    return activated
+end
+
+function App:activate_room(force)
+    if not self.room_session then return { ok = true, changed = false } end
+    local activated = self.room_session:activate(self.simulation.position, force)
+    if not activated.ok or not activated.changed then return activated end
+    local current = activated.current
+    local chest_session, chest_error = ChestSession.new(current.lifecycle,
+        self.world, self.simulation, self.message_controller, self.room_session.runner)
+    if not chest_session then return { ok = false, error = chest_error } end
+    self.actors, self.targets = current.actors, current.actors
+    self.room_npc_lifecycle = current.lifecycle
+    self.chests = current.lifecycle.chests
+    self.chest_session = chest_session
+    self.npc_runtime:set_targets(self.targets, self.world, self.random_state, self.behavior_table,
+        self.prop_collision, self.progression, current.spawn_types)
+    self.projectile_runtime:clear()
+    return activated
 end
 
 function App:advance_save_menu(frame)
@@ -229,6 +254,8 @@ end
 function App:load(rom_bytes)
     self.rom_ready = false
     self.error_message = nil
+    self.simulation = nil
+    self.room_session = nil
     self.level_up = nil
     self.last_level_up = nil
     self.chest_session = nil
@@ -259,7 +286,6 @@ function App:load(rom_bytes)
             props = loaded_props
         end
         local player_poses
-        local actors = {}
         local behavior_table
         local projectile_definitions
         local item_tables
@@ -272,11 +298,7 @@ function App:load(rom_bytes)
         local will_charge
         local player_effects
         local map_collision
-        local room_scripts
-        local npc_spawn_table
-        local room_spawn_types
-        local room_npc_lifecycle
-        local chest_runner
+        local room_session
         if rom then
             local poses, player_error = Player.decode_pose_set(rom)
             assert(poses, player_error)
@@ -302,10 +324,6 @@ function App:load(rom_bytes)
             local map_collision_error
             map_collision, map_collision_error = Map00CollisionAssets.decode(rom)
             assert(map_collision, map_collision_error)
-            room_scripts, map_collision_error = RoomScriptAssets.decode(rom)
-            assert(room_scripts, map_collision_error)
-            npc_spawn_table, map_collision_error = NpcSpawnAssets.decode(rom)
-            assert(npc_spawn_table, map_collision_error)
             local attack_collision = AttackObjectCollision.new(map_collision,
                 function(position) return world:room_position(position) end,
                 function(_, probe) return world:floor_at(probe) end)
@@ -346,28 +364,15 @@ function App:load(rom_bytes)
                 function(flags, source, anchor)
                     return attack_collision:preflight(flags, source, anchor)
                 end)
-            local room = world:room_position(world.spawn)
-            assert(room, "native startup position has no authored room")
-            local room_collision = Map00TileCollision.new(map_collision, room.x, room.z)
-            assert(not room_collision.error, room_collision.error)
-            local room_roster, room_roster_error = RoomNpcRoster.from_room(rom, room_scripts,
-                npc_spawn_table, room_collision, room, world.spawn, world, progression, random_state,
-                behavior_table)
-            assert(room_roster, room_roster_error)
-            actors = room_roster.entries
-            room_spawn_types = room_roster.activation.spawn_types
-            local chest, chest_error = ChestBootstrap.prepare(rom, actors, world,
-                progression, inventory, random_state)
-            assert(chest, chest_error)
-            room_npc_lifecycle, chest_runner = chest.lifecycle, chest.runner
+            local session_error
+            room_session, session_error = RoomSession.from_rom(rom, map_collision, world,
+                progression, inventory, random_state, behavior_table)
+            assert(room_session, session_error)
         end
         return {
             world = world,
             props = props,
-            actors = actors,
-            room_spawn_types = room_spawn_types,
-            room_npc_lifecycle = room_npc_lifecycle,
-            chest_runner = chest_runner,
+            room_session = room_session,
             behavior_table = behavior_table,
             projectile_definitions = projectile_definitions,
             player_poses = player_poses,
@@ -388,10 +393,8 @@ function App:load(rom_bytes)
     self.world = world_or_error.world
     self.props = world_or_error.props
     self.prop_collision = PropCollision.new(self.props)
-    self.actors = world_or_error.actors
-    self.targets = self.actors
-    self.room_npc_lifecycle = world_or_error.room_npc_lifecycle
-    self.chests = self.room_npc_lifecycle and self.room_npc_lifecycle.chests or {}
+    self.actors, self.targets, self.chests, self.room_npc_lifecycle = {}, {}, {}, nil
+    self.room_session = world_or_error.room_session
     self.behavior_table = world_or_error.behavior_table
     self.projectile_definitions = world_or_error.projectile_definitions
     if self.projectile_definitions then
@@ -408,19 +411,18 @@ function App:load(rom_bytes)
     self.will_charge = world_or_error.will_charge
     self.player_effects = world_or_error.player_effects
     self.player_menu:set_inventory(self.inventory)
-    self.npc_runtime:set_targets(self.targets, self.world, self.random_state, self.behavior_table,
-        self.prop_collision, self.progression, world_or_error.room_spawn_types)
     if self.rom_ready then
         self.rom_setup.ready = true
         self.rom_setup.status = ""
     end
     self.simulation = Simulation.new(self.world.spawn, self.world, self.prop_collision)
     self.simulation.poses = self.player_poses
-    if world_or_error.chest_runner then
-        local chest_session, chest_error = ChestSession.new(self.room_npc_lifecycle,
-            self.world, self.simulation, self.message_controller, world_or_error.chest_runner)
-        assert(chest_session, chest_error)
-        self.chest_session = chest_session
+    if self.room_session then
+        local activated = self:activate_room(true)
+        if not activated.ok then
+            self.error_message = activated.error
+            self.simulation = nil
+        end
     end
 end
 
@@ -565,6 +567,8 @@ function App:update(delta_seconds)
                 self:queue_status_after_hit(hit)
             end
             self.simulation:tick(movement)
+            local activated = self:activate_room(false)
+            assert(activated.ok, activated.error)
             if self.chest_session then
                 local touched = self.chest_session:try_touch()
                 assert(touched.ok, touched.error)

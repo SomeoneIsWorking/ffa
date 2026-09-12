@@ -787,10 +787,13 @@ family, run its attack-object timeline including decoded `+$10` follow-up frames
 immunity, weakness, charge, and deferred recovery. Follow-up object states, Fire homing/terminal
 behavior, and the remaining non-sword attack families are not yet complete. The initial map-$00 room
 activation now decodes its guarded NPC setup, selects source types, performs bounded source placement,
-and creates the live actor roster through authored floors; the app now constructs the room-scoped
-collision owner before placement, correcting a real-ROM startup failure that the previous smoke exit
-did not detect. Room transitions and room-story trigger
-execution remain absent. LÖVE now also collects and validates all 26 source NPC death-chest programs,
+and creates the live actor roster through authored floors; the app constructs the room-scoped
+collision owner before placement. Initialization decodes all 182 spawn-reachable NPC definitions and
+stats into a ROM-free room asset bundle. A real-ROM windowless app test enters an eastern authored
+room, replaces the previous NPC/chest runtime, and restores the startup room from a checkpoint;
+same-room activation consumes no RNG, while a failed rebuild preserves the prior roster and RNG.
+Input-driven multi-room traversal, room-story triggers, and guest-vs-LÖVE room-state parity remain
+unverified. LÖVE also collects and validates all 26 source NPC death-chest programs,
 including branch/call/message/reward/conversion instructions, and its runner advances one instruction
 per tick through shared effects with explicit message/conversion pauses. Source-spawn NPC deaths now
 select the matching `$0c..$0e` chest slot from the retained room types after the reward drop roll,

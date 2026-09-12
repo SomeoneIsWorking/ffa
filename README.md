@@ -39,16 +39,18 @@ press `M` to open the LÖVE item/magic/equipment menu; use arrows and `Z` to sel
 then navigate to its system page for two-step save/load commands. The checkpoint includes level/XP/money,
 script flags, resources, and inventory/loadout state in one of two private slots. NPC death rewards
 now create source-selected chests that open on contact, apply their decoded reward scripts, show
-source-timed messages, and become empty chests. The supported self-target/item-status effects and core level-up stat/resource transitions are
-ported; source-timed level-up presentation, offensive item/spell execution, audio, and room-story
-persistence remain open.
+source-timed messages, and become empty chests. Supported self-target/item-status effects,
+offensive item/spell attack timelines, and level-up stat/resource transitions are ported;
+audio, room-story triggers, and complete source parity remain open.
 
 The current LÖVE2D slice shows setup until a validated ROM is installed, then opens on the authored
 terrain view. Arrow keys move the ported player at one 1/16-cell per fixed FFA logic tick. When
 `FFA_ROM`, `.env`, `--rom`, a file drop, or a supported repo-local drop-in supplies the image, its
-normal player pose is rendered and the initial source room spawns decoded NPC poses.
-Those source actors render their selected poses; attack-record collision, physical damage/recovery, the
-direct NPC behavior/action family, and the bounded source `$02` enemy projectile families are
+normal player pose is rendered and the current authored room spawns decoded NPC poses. Crossing a
+room boundary replaces its NPCs and chests; loading a checkpoint rebuilds the saved room's runtime
+actors instead of serializing them. Those source actors render their selected poses; attack-record
+collision, physical damage/recovery, the direct NPC behavior/action family, and the bounded source
+`$02` enemy projectile families are
 wired; authored voxel props now block player/NPC/projectile steps and the source `$20-$7f`,
 `$90-$9f`, `$b0-$bf`, and `$c4-$df` NPC action families are dispatched through their source
 profiles/preflight, while organic high-action presentation/timing, object-to-object/source-tile

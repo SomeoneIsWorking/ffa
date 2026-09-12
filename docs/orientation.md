@@ -97,15 +97,20 @@ provide bounded authored reward/flag operations without becoming a room-script i
 `love/assets/script_pointers.lua`, `love/assets/map00_room_scripts.lua`, and `love/assets/npc_spawn.lua`
 decode map-$00 room setup and the three-column source spawn table; `love/game/room_npc_context.lua`
 resolves live flags, `love/game/room_npc_spawns.lua` owns type-selection rolls, and
-`love/game/room_spawn_transaction.lua` owns count/location rolls. `love/game/room_spawn_placement.lua`
+`love/game/room_spawn_transaction.lua` owns count/location rolls. `love/assets/npc_spawnable_assets.lua`
+decodes every spawn-reachable NPC definition and stat record during ROM initialization; gameplay
+room entries use that bundle without retaining the ROM. `love/game/room_spawn_placement.lua`
 applies source object collision and player separation using a room-scoped
 `love/game/map00_tile_collision.lua` instance built from decoded map data before `love/game/room_spawn_coordinates.lua`
 projects accepted source tiles through the authored floor owner. `love/game/room_npc_roster.lua`
-binds those requests to decoded NPC entries, so real-ROM startup no longer uses the static actor file;
-room transitions and story-trigger execution remain separate gaps. `love/assets/npc_chest_scripts.lua`
+binds those requests to decoded NPC entries, so real-ROM startup no longer uses the static actor file.
+`love/app/room_session.lua` owns room identity, activation, and room-scoped NPC/chest lifetime; the app
+rebinds the NPC runtime and chest contact session and clears departed projectiles after a room change
+or checkpoint load. The session leaves its prior roster and RNG untouched when activation fails.
+Room-story trigger execution remains separate. `love/assets/npc_chest_scripts.lua`
 now decodes the complete 26-entry NPC death-chest program family, including source branches, calls,
 messages, rewards, and conversion operations. `love/app/chest_bootstrap.lua` constructs the decoded
-room lifecycle and runner at startup; `love/game/room_object_collision.lua` scans source object IDs,
+chest assets and runner at startup; `love/game/room_object_collision.lua` scans source object IDs,
 and `love/game/player_script_touch.lua` resolves source-byte contact displacement before
 `love/game/simulation.lua` applies it. `love/app/chest_session.lua` starts the touched chest program,
 advances `love/game/npc_chest_script_runner.lua` through shared script effects, acknowledges its

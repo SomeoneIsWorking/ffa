@@ -35,6 +35,8 @@ local SaveSelftest = require("love.save_selftest")
 local Random = require("love.game.random")
 local Npc = require("love.assets.npc")
 local NpcRoster = require("love.assets.npc_roster")
+local NpcSpawnAssets = require("love.assets.npc_spawn")
+local NpcSpawnableAssets = require("love.assets.npc_spawnable_assets")
 local ItemTables = require("love.assets.item_tables")
 local ProgressionAssets = require("love.assets.progression")
 local ProgressionSelftest = require("love.game.progression_selftest")
@@ -43,6 +45,7 @@ local PlayerEffectsSelftest = require("love.game.player_effects_selftest")
 local AttackSelftests = require("love.game.attack_selftests"); local AttackMagicSelftest = require("love.game.attack_magic_selftest")
 local RoomNpcSelftest = require("love.game.room_npc_selftest")
 local ChestSessionSelftest = require("love.app.chest_session_selftest")
+local RoomSessionSelftest = require("love.app.room_session_selftest")
 local NpcSpawnStateSelftest = require("love.game.npc_spawn_state_selftest")
 local RoomNpcLifecycleSelftest = require("love.game.room_npc_lifecycle_selftest")
 local function table_count(values)
@@ -511,6 +514,22 @@ assert(real_prop_collision:occupied_footprint_count() > 0
     and not real_prop_collision:blocks_step({ x = 77, y = 3, z = 44.5 }, 3)
     and real_prop_collision:blocks_step({ x = 79, y = 3, z = 43.5 }, 3))
 local real_rom = real_fs:read("third_party/FFA-Disassembly/rom.gb")
+assert(RoomSessionSelftest.run(real_fs, real_rom))
+local source_spawns = assert(NpcSpawnAssets.decode(real_rom))
+local spawnable_npcs = assert(NpcSpawnableAssets.decode(real_rom, source_spawns))
+assert(spawnable_npcs.actor_count == 182 and spawnable_npcs.definitions[0x11]
+    and spawnable_npcs.stats[0x11] and not NpcSpawnableAssets.decode(real_rom, {}))
+local source_actor = { actor_id = 0x11, position = { x = 77, y = 3, z = 44.5 },
+    direction_index = 3, initial_direction = 8 }
+local rom_random = assert(Random.from_rom(real_rom, 0, 0))
+local assets_random = assert(Random.from_rom(real_rom, 0, 0))
+local rom_actor = assert(NpcRoster.entry_from_source(real_rom, source_actor, {}, rom_random))
+local assets_actor = assert(NpcRoster.entry_from_assets(spawnable_npcs, source_actor, assets_random))
+assert(rom_actor.current_hp == assets_actor.current_hp
+    and rom_actor.behavior_delay == assets_actor.behavior_delay
+    and rom_actor.pose.tiles[1][1] == assets_actor.pose.tiles[1][1]
+    and rom_random.state0 == assets_random.state0 and rom_random.state1 == assets_random.state1)
+assert(not NpcRoster.entry_from_assets({ definitions = {}, stats = {} }, source_actor))
 local item_tables, item_tables_error = ItemTables.decode_tables(real_rom)
 assert(item_tables and not item_tables_error and table_count(item_tables.items) == 57
     and #item_tables.spells == 8

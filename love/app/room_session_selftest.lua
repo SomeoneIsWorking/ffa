@@ -1,0 +1,62 @@
+local App = require("love.app")
+
+local Selftest = {}
+
+function Selftest.run(filesystem, rom)
+    local app_filesystem = setmetatable({ list = function()
+        return { "00-07-05.terrain", "00-08-05.terrain", "00-map.terrain" }
+    end }, { __index = filesystem })
+    local app = App.new(app_filesystem)
+    app:load(rom)
+    assert(app.rom_ready and not app.error_message and app.room_session)
+    assert(app.room_session.npcs.actor_count == 182 and app.room_session.rom == nil)
+    assert(app.room_session.active_room.x == 7 and app.room_session.active_room.z == 5)
+    assert(#app.actors == 2 and app.chest_session.lifecycle == app.room_npc_lifecycle)
+    local checkpoint = app:capture_save()
+    assert(checkpoint.ok, checkpoint.error)
+    local first_actors = app.actors
+    local random0, random1 = app.random_state.state0, app.random_state.state1
+    local unchanged = app:activate_room(false)
+    assert(unchanged.ok and not unchanged.changed and app.actors == first_actors
+        and app.random_state.state0 == random0 and app.random_state.state1 == random1)
+    local floor_at = app.world.floor_at
+    app.world.floor_at = function() return nil end
+    local refused = app.room_session:activate(app.simulation.position, true)
+    app.world.floor_at = floor_at
+    assert(not refused.ok and app.room_session.active_room.x == 7
+        and app.room_session.current.actors == first_actors and app.actors == first_actors
+        and app.random_state.state0 == random0
+        and app.random_state.state1 == random1)
+    local invalid = app.room_session:activate({ x = -1, z = 44.5 })
+    assert(not invalid.ok and app.room_session.active_room.x == 7
+        and app.random_state.state0 == random0 and app.random_state.state1 == random1)
+
+    local departed_chests = app.chests
+    departed_chests[1] = { object_id = 7, actor_id = 0x0F }
+    app.simulation.position = { x = 85, y = 0, z = 44.5 }
+    app:update(App.FIXED_STEP_SECONDS)
+    assert(app.room_session.active_room.x == 8 and app.room_session.active_room.z == 5
+        and app.actors ~= first_actors and app.targets == app.actors
+        and app.npc_runtime.targets == app.targets
+        and app.chests ~= departed_chests and #app.chests == 0
+        and app.chest_session.lifecycle == app.room_npc_lifecycle)
+    for _, actor in ipairs(app.actors) do
+        assert(app.world:room_position(actor.position).x == 8)
+    end
+
+    app.room_session.runner.state = "running"
+    local interrupted = app:restore_save(checkpoint.snapshot)
+    app.room_session.runner.state = "idle"
+    assert(not interrupted.ok and app.room_session.active_room.x == 8
+        and app.simulation.position.x == 85)
+
+    local eastern_actors = app.actors
+    local restored = app:restore_save(checkpoint.snapshot)
+    assert(restored.ok, restored.error)
+    assert(app.room_session.active_room.x == 7 and app.room_session.active_room.z == 5
+        and app.actors ~= eastern_actors and app.targets == app.actors
+        and app.chest_session.lifecycle == app.room_npc_lifecycle)
+    return true
+end
+
+return Selftest
