@@ -126,6 +126,11 @@ function Runner:tick()
         if not result.ok then return self:_fail("room story " .. instruction.op .. " failed: " .. result.error) end
         frame.instruction = frame.instruction + 1
         self.last_event.effect = result
+    elseif instruction.op == "clear_status" then
+        local result = self.effects:execute({ op = "clear_status", mask = instruction.operand })
+        if not result.ok then return self:_fail("room story status clear failed: " .. result.error) end
+        frame.instruction = frame.instruction + 1
+        self.last_event.effect = result
     elseif instruction.op == "set_music" then
         local result = self.effects:execute({ op = "set_music", request = instruction.operand })
         if not result.ok then return self:_fail("room story music request failed: " .. result.error) end

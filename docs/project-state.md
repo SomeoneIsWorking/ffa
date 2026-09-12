@@ -169,8 +169,8 @@ retains exact event/oscillator state across buffer boundaries, and ends one when
 replaces it (claim C131). The native New Game boundary now applies source `script_0003`'s opening
 `sSET_MUSIC 1` after startup confirmation; loaded saves retain their persisted audio request.
 
-Gap: authored story/room scripts do not yet supply their `sSET_MUSIC` commands to the semantic event
-boundary. Seventeen requests remain active observations at the 30,000-frame bound rather than proofs
+Gap: room entry now supplies `sSET_MUSIC` commands to the LÖVE semantic event sink, but no room music
+is audible yet. Seventeen requests remain active observations at the 30,000-frame bound rather than proofs
 of a complete global cycle; no selected request reaches the source halt path. PCM output follows
 native DMG formulas but has not yet been compared acoustically with the guest.
 
@@ -723,19 +723,21 @@ writes; a real-ROM test selects both NPC-spawn branches of room `(13,10)` script
 script 245 retains its two NPC spawns before an unported music/message suffix. The room session
 commits flag writes only after roster/lifecycle construction; a forced failed activation preserves
 the prior flags and RNG. The optional fork probe reports the active script index and whether its
-remaining suffix is unported. `love/assets/room_story_program.lua` now decodes the bounded suffix
-and recursively discovered source-call targets, retaining message/trigger/music/SFX/delay operands
+remaining suffix is unported. `love/assets/room_story_program.lua` now decodes all 21 story roots and
+39 recursively discovered source-call programs, retaining message/trigger/music/SFX/delay/status operands
 and explicit unsupported boundaries without retaining ROM bytes. `love/game/room_story_runner.lua`
 executes supported suffix operations through call frames, exact trigger predicates, shared flag/music
 effects, source delays, and the existing message controller; `RoomStorySession` is composed on room
 activation and blocks gameplay while it is active. The semantic event sink records music requests but
 no room music is audible yet, and any unported source opcode still fails explicitly.
 The LÖVE app now decodes the ROM's 96 font and 48 status-bar tiles during initialization. Its
-reachable chest-message and projectile-status overlays draw the source `$77..$7f` frame and FFA
+reachable chest-message, room-story-message, and projectile-status overlays draw the source `$77..$7f` frame and FFA
 glyphs with inclusive window dimensions, top-to-bottom visible rows, and player-relative dialog
 placement; a production-interface test exercises those render calls without a window. The status-bar
-tiles are decoded but not yet presented as the live HUD, and room dialogue still lacks natural story
-triggers.
+tiles are decoded but not yet presented as the live HUD. Room-entry story sessions now start from
+the source room lifecycle and hold gameplay through supported messages; the 21 roots still include
+explicit unsupported `$fc`, `$fd`, `$80`, or `$a0` boundaries, so complete natural dialogue coverage
+is not established.
 `love/game/npc_actor.lua` consumes
 the source six-byte pending-pose selector on ready ticks and refreshes the decoded row when an
 action changes facing. The shared tile billboard renders those poses with the source horizontal

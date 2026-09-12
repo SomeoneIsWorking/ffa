@@ -8,6 +8,7 @@ local function effects(flags)
         if command.op == "if_flags" then return { ok = true, matched = flags[command.conditions[1]] == true } end
         if command.op == "set_flag" then flags[command.index] = true end
         if command.op == "clear_flag" then flags[command.index] = false end
+        if command.op == "clear_status" then return { ok = true, cleared = command.mask } end
         if command.op == "set_music" then return { ok = true, music_request = command.request } end
         return { ok = true }
     end }

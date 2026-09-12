@@ -39,4 +39,7 @@ with unsupported operations still open.
 `love/game/room_story_runner.lua` and `love/game/room_story_session.lua` now execute the supported
 suffix operations on room activation, including source trigger predicates, calls, flag/music effects,
 delays, and message acknowledgement. The session blocks gameplay while active; unsupported source
-operations fail explicitly. Room music is currently recorded as a semantic request, not played.
+operations fail explicitly. The real map-$00 corpus contains 21 story roots and 39 recursively
+discovered call programs; `sPLAYER_CURE_STATUS` (`$c2`) is now handled through the shared status
+owner. The remaining unsupported boundaries are `$fc`, `$fd`, `$80`, and `$a0`.
+Room music is currently recorded as a semantic request, not played.

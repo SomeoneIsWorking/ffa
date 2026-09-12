@@ -187,7 +187,7 @@ function App:activate_room(force)
     self.room_story_session = nil
     if current.story_source and current.story_programs
         and current.story_programs[current.story_source.rom_offset] then
-        self.room_story_events = RoomStoryEvents.new(self.progression, self.inventory)
+        self.room_story_events = RoomStoryEvents.new(self.progression, self.inventory, self.player_status)
         local story_runner = RoomStoryRunner.new(current.story_programs, self.room_story_events)
         if story_runner.error ~= "" then return { ok = false, error = story_runner.error } end
         local story_session, story_error = RoomStorySession.new(self.world, self.simulation,

@@ -12,7 +12,8 @@ function Selftest.run()
     local programs = assert(Program.decode_set(bytes, { source })).programs
     local progression = { get_script_flag = function() return { ok = true, set = false } end }
     local inventory = {}
-    local events = Events.new(progression, inventory)
+    local status = { clear = function(_, mask) return { ok = true, cleared = mask } end }
+    local events = Events.new(progression, inventory, status)
     local runner = Runner.new(programs, events)
     local player = { position = { x = 1, y = 0, z = 1 } }
     local message = Message.new()

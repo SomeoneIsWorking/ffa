@@ -7,7 +7,7 @@ Program.MAX_INSTRUCTIONS = 128
 local OP = {
     [0x00] = "end", [0x01] = "else", [0x02] = "call", [0x04] = "message",
     [0x08] = "if_flags", [0x0B] = "if_triggered_on", [0x0C] = "if_triggered_off",
-    [0xDA] = "set_flag", [0xDB] = "clear_flag", [0xF0] = "delay",
+    [0xC2] = "clear_status", [0xDA] = "set_flag", [0xDB] = "clear_flag", [0xF0] = "delay",
     [0xF8] = "set_music", [0xF9] = "sound_effect",
 }
 
@@ -147,6 +147,7 @@ function Program.validate(program)
                 return failure("room story else has invalid size")
             end
         elseif instruction.op == "set_flag" or instruction.op == "clear_flag"
+            or instruction.op == "clear_status"
             or instruction.op == "delay" or instruction.op == "set_music"
             or instruction.op == "sound_effect" then
             if instruction.next ~= instruction.at + 2 or not valid_byte(instruction.operand) then

@@ -11,9 +11,9 @@ local function valid_byte(value)
     return type(value) == "number" and value == math.floor(value) and value >= 0 and value <= 0xFF
 end
 
-function ScriptEvents.new(progression, inventory, music_request)
+function ScriptEvents.new(progression, inventory, music_request, status)
     return setmetatable({ progression = progression, inventory = inventory,
-        music_request = music_request }, ScriptEvents)
+        music_request = music_request, status = status }, ScriptEvents)
 end
 
 function ScriptEvents:execute(command)
@@ -28,6 +28,8 @@ function ScriptEvents:execute(command)
         return self:_set_flag(command.index, true)
     elseif operation == "clear_flag" then
         return self:_set_flag(command.index, false)
+    elseif operation == "clear_status" then
+        return self:_clear_status(command.mask)
     elseif operation == "set_rng_bits" then
         return self:_set_rng_bits(command.value)
     elseif operation == "set_music" then
@@ -44,6 +46,16 @@ function ScriptEvents:execute(command)
         return self:_remove_table_entry(command.table_index, operation:sub(8))
     end
     return failure("script operation '" .. tostring(operation) .. "' is not ported")
+end
+
+function ScriptEvents:_clear_status(mask)
+    if not valid_byte(mask) or mask > 0x1F then
+        return failure("status clear mask must be an unsigned five-bit value")
+    end
+    if not self.status or type(self.status.clear) ~= "function" then
+        return failure("script status effect requires the player status owner")
+    end
+    return self.status:clear(mask)
 end
 
 function ScriptEvents:_set_flag(index, enabled)
