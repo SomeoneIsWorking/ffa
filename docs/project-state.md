@@ -698,7 +698,9 @@ editor/no-ROM fixtures. `love/assets/{script_pointers,map00_room_scripts,npc_spa
 now decode and activate the source map-$00 room setup: real-ROM startup selects NPC types from live
 script flags and shared RNG, rejects source-blocked or player-near random positions, and projects
 accepted spawns through the authored floor query before `love/assets/npc_roster.lua` binds them to
-decoded idle poses. `love/game/npc_actor.lua` consumes
+decoded idle poses. Accepted spawns now consume the source delay and HP random bytes in spawn order
+through `love/game/npc_spawn_state.lua`, shared with death-chest initialization.
+`love/game/npc_actor.lua` consumes
 the source six-byte pending-pose selector on ready ticks and refreshes the decoded row when an
 action changes facing. The shared tile billboard renders those poses with the source horizontal
 flip bit.
@@ -793,8 +795,12 @@ including branch/call/message/reward/conversion instructions, and its runner adv
 per tick through shared effects with explicit message/conversion pauses. Source-spawn NPC deaths now
 select the matching `$0c..$0e` chest slot from the retained room types after the reward drop roll,
 projecting the nearest source tile through authored floors; synthetic matched, unmatched, duplicate,
-missed, and runtime-death cases pass. The app still has no physical death-chest actor creation or
-trigger path, and the selection is not yet consumed as a spawn transaction.
+missed, and runtime-death cases pass. `love/game/room_npc_lifecycle.lua` now consumes that selection
+through bounded source object/runtime-slot release and reuse, creates a separate static chest with
+decoded `$0c..$0f` pose/stats, and supports dynamic-to-empty replacement. The app retires the
+defeated combat actor and passes the static chest to the presentation adapter; no interaction/trigger route invokes the
+already-ported chest-script runner yet. The live nearest-tile projection no longer reapplies the
+spawn-only +1/+2 tile offset.
 The Lua selftest passes against synthetic discriminators, and a real-source parse loads 3,764 authored
 cells, 21 climb records, and spawn `(77, 3, 44.5)`. The actual LÖVE 11.5 engine path exits successfully
 through direct, deflated-ZIP, and one-level nested-ZIP `--ffa-rom` inputs under `xvfb-run -a env

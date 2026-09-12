@@ -22,7 +22,7 @@ function Position.nearest_authored(world, authored)
         return failure("death-chest source position requires two source bytes")
     end
     local x, y = snap_byte(source.x), snap_byte(source.y)
-    local placed = Coordinates.to_authored(room, { x = x / 8, y = y / 8 })
+    local placed = Coordinates.runtime_pixels_to_authored(room, { x = x, y = y })
     if not placed.ok then return failure("death-chest nearest tile: " .. placed.error) end
     local position = placed.position_xz
     position.y = world:floor_at(position)

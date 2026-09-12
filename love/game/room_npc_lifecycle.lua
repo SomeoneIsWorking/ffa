@@ -1,0 +1,96 @@
+local DeathChest = require("love.game.death_chest")
+local DeathChestPosition = require("love.game.death_chest_position")
+local Conversion = require("love.game.death_chest_conversion")
+local Slots = require("love.game.room_object_slots")
+
+local Lifecycle = {}
+Lifecycle.__index = Lifecycle
+
+local function failure(message)
+    return { ok = false, error = message }
+end
+
+function Lifecycle.new(entries, chest_assets, random, world)
+    if type(entries) ~= "table" or #entries > Slots.RUNTIME_LIMIT
+        or type(chest_assets) ~= "table" or type(chest_assets.actors) ~= "table"
+        or not random or type(random.next_byte) ~= "function"
+        or not world or type(world.floor_at) ~= "function" then
+        return nil, "room NPC lifecycle requires live entries, decoded chests, RNG, and world"
+    end
+    local self = setmetatable({ entries = entries, chests = {}, assets = chest_assets.actors,
+        random = random, world = world, slots = Slots.new() }, Lifecycle)
+    for _, entry in ipairs(entries) do
+        if entry.kind ~= "source_npc" or entry.active == false then
+            return nil, "room NPC lifecycle requires active source entries"
+        end
+        local allocation = self.slots:allocate_npc()
+        if not allocation.ok or allocation.object_id ~= entry.object_id then
+            return nil, "room NPC source object allocations disagree with the active roster"
+        end
+        entry.runtime_slot = allocation.runtime_slot
+    end
+    return self
+end
+
+function Lifecycle:commit_death(object_id, selection)
+    local source
+    for _, entry in ipairs(self.entries) do
+        if entry.object_id == object_id then source = entry; break end
+    end
+    if not source or source.kind ~= "source_npc" or source.active ~= false
+        or type(selection) ~= "table" or not selection.ok then
+        return failure("room death requires a defeated source NPC and valid chest selection")
+    end
+    if self.slots:runtime_slot_for_object(object_id) == nil then
+        return failure("room death has no allocated source runtime record")
+    end
+    if selection.converted and not self.assets[selection.chest_actor_id] then
+        return failure("selected death chest has no decoded asset bundle")
+    end
+    local released = self.slots:release_npc(object_id)
+    if not released.ok then return released end
+    if not selection.converted then
+        return { ok = true, converted = false, released = released }
+    end
+    local allocation = self.slots:allocate_npc()
+    if not allocation.ok then return allocation end
+    local created = DeathChest.create(allocation.object_id, allocation.runtime_slot,
+        selection.chest_actor_id, selection.position, self.assets[selection.chest_actor_id],
+        self.random, selection.open_script_index)
+    if not created.ok then return created end
+    self.chests[#self.chests + 1] = created.chest
+    return { ok = true, converted = true, released = released, chest = created.chest }
+end
+
+function Lifecycle:replace_dynamic_chest(object_id)
+    local index, chest
+    for candidate, entry in ipairs(self.chests) do
+        if entry.object_id == object_id then index, chest = candidate, entry; break end
+    end
+    if not chest or chest.actor_id == Conversion.EMPTY_CHEST_ACTOR_ID then
+        return failure("empty-chest replacement requires a live dynamic chest")
+    end
+    local placement = DeathChestPosition.nearest_authored(self.world, chest.position)
+    if not placement.ok then return placement end
+    local released = self.slots:release_npc(object_id)
+    if not released.ok then return released end
+    local allocation = self.slots:allocate_npc()
+    if not allocation.ok then return allocation end
+    local created = DeathChest.create(allocation.object_id, allocation.runtime_slot,
+        Conversion.EMPTY_CHEST_ACTOR_ID, placement.position,
+        self.assets[Conversion.EMPTY_CHEST_ACTOR_ID], self.random)
+    if not created.ok then return created end
+    self.chests[index] = created.chest
+    return { ok = true, chest = created.chest, released = released }
+end
+
+function Lifecycle:collision_targets()
+    local targets = {}
+    for _, entry in ipairs(self.entries) do
+        if entry.active ~= false then targets[#targets + 1] = entry end
+    end
+    for _, chest in ipairs(self.chests) do targets[#targets + 1] = chest end
+    return targets
+end
+
+return Lifecycle

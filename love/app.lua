@@ -37,8 +37,10 @@ local SaveController = require("love.game.save_controller")
 local SessionSnapshot = require("love.game.session_snapshot")
 local NativeMenu = require("love.game.native_menu")
 local RomSetup = require("love.app.rom_setup")
-local NpcRoster = require("love.assets.npc_roster")
+local Npc = require("love.assets.npc")
+local DeathChestAssets = require("love.assets.death_chest_assets")
 local RoomNpcRoster = require("love.game.room_npc_roster")
+local RoomNpcLifecycle = require("love.game.room_npc_lifecycle")
 local Diorama = require("love.render.diorama")
 local RomSetupRender = require("love.render.rom_setup")
 local StatusRender = require("love.render.status")
@@ -115,6 +117,8 @@ function App.new(filesystem, arguments)
         props = {},
         prop_collision = nil,
         actors = {},
+        chests = {},
+        room_npc_lifecycle = nil,
         simulation = nil,
         control = nil,
         error_message = nil,
@@ -269,15 +273,14 @@ function App:load(rom_bytes)
         local room_scripts
         local npc_spawn_table
         local room_spawn_types
+        local room_npc_lifecycle
         if rom then
             local poses, player_error = Player.decode_pose_set(rom)
             assert(poses, player_error)
             player_poses = poses
-            local loaded_actors, actor_error = NpcRoster.from_filesystem(self.filesystem,
-                "data/diorama/native-actors.txt", rom)
-            assert(loaded_actors, actor_error)
-            actors = loaded_actors.entries
-            behavior_table = loaded_actors.behavior_table
+            local behavior, behavior_error = Npc.decode_behavior_table(rom)
+            assert(behavior, behavior_error)
+            behavior_table = behavior.rows
             local loaded_projectiles, projectile_error = ProjectileAssets.decode_definitions(rom)
             assert(loaded_projectiles, projectile_error)
             projectile_definitions = loaded_projectiles.definitions
@@ -350,12 +353,19 @@ function App:load(rom_bytes)
             assert(room_roster, room_roster_error)
             actors = room_roster.entries
             room_spawn_types = room_roster.activation.spawn_types
+            local chest_assets, chest_asset_error = DeathChestAssets.decode(rom)
+            assert(chest_assets, chest_asset_error)
+            local lifecycle_error
+            room_npc_lifecycle, lifecycle_error = RoomNpcLifecycle.new(actors, chest_assets,
+                random_state, world)
+            assert(room_npc_lifecycle, lifecycle_error)
         end
         return {
             world = world,
             props = props,
             actors = actors,
             room_spawn_types = room_spawn_types,
+            room_npc_lifecycle = room_npc_lifecycle,
             behavior_table = behavior_table,
             projectile_definitions = projectile_definitions,
             player_poses = player_poses,
@@ -378,6 +388,8 @@ function App:load(rom_bytes)
     self.prop_collision = PropCollision.new(self.props)
     self.actors = world_or_error.actors
     self.targets = self.actors
+    self.room_npc_lifecycle = world_or_error.room_npc_lifecycle
+    self.chests = self.room_npc_lifecycle and self.room_npc_lifecycle.chests or {}
     self.behavior_table = world_or_error.behavior_table
     self.projectile_definitions = world_or_error.projectile_definitions
     if self.projectile_definitions then
@@ -522,6 +534,13 @@ function App:update(delta_seconds)
             local movement = self.attack_runtime:is_active() and {} or frame.actions
             local npc_update = self.npc_runtime:tick(self.simulation.position, self.player_vitals.current_hp)
             assert(npc_update.ok, "NPC runtime failed")
+            for _, death in ipairs(npc_update.chest_selections) do
+                assert(self.room_npc_lifecycle, "source NPC death has no room lifecycle")
+                local committed = self.room_npc_lifecycle:commit_death(death.object_id, death.selection)
+                assert(committed.ok, committed.error)
+                local retired = self.npc_runtime:retire_defeated_source(death.object_id)
+                assert(retired.ok, retired.error)
+            end
             for _, request in ipairs(npc_update.spawn_requests) do
                 local spawned = self.projectile_runtime:spawn(request, self.simulation.position)
                 assert(spawned.ok, spawned.error)
@@ -568,7 +587,7 @@ function App:draw()
         return
     end
     Diorama.draw(self.world, self.simulation, width, height, self.props, self.actors,
-        self.projectile_runtime.projectiles)
+        self.projectile_runtime.projectiles, self.chests)
     StatusRender.draw(self.status_infliction:view(), width, height)
     MessageRender.draw(self.message_controller:view(), width, height)
     if self.level_up then

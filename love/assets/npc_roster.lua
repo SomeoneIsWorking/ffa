@@ -1,5 +1,6 @@
 local Actors = require("love.world.actors")
 local Npc = require("love.assets.npc")
+local SpawnState = require("love.game.npc_spawn_state")
 
 local NpcRoster = {}
 
@@ -7,7 +8,7 @@ local function failure(message)
     return nil, message
 end
 
-function NpcRoster.entry_from_source(rom, source_entry, definitions)
+function NpcRoster.entry_from_source(rom, source_entry, definitions, random)
     if type(source_entry) ~= "table" or type(source_entry.actor_id) ~= "number"
         or type(source_entry.position) ~= "table" or type(source_entry.direction_index) ~= "number" then
         return failure("NPC source entry is incomplete")
@@ -24,27 +25,34 @@ function NpcRoster.entry_from_source(rom, source_entry, definitions)
     if not stats then return failure(stats_error) end
     local pose, pose_error = Npc.decode_pose(definition, source_entry.direction_index, 0)
     if not pose then return failure(pose_error) end
+    local spawned
+    if random then
+        spawned = SpawnState.create(source_entry.actor_id, definition, stats, random)
+        if not spawned.ok then return failure(spawned.error) end
+    end
     local entry = {}
     for key, value in pairs(source_entry) do entry[key] = value end
     entry.definition, entry.pose, entry.stats = definition, pose, stats
-    entry.active, entry.current_hp, entry.pending_damage = true, stats.base_hp, 0
-    entry.behavior_delay, entry.movement_speed = 1, stats.speed
+    entry.active, entry.current_hp, entry.pending_damage = true,
+        spawned and spawned.current_hp or stats.base_hp, 0
+    entry.behavior_delay, entry.movement_speed = spawned and spawned.behavior_delay or 1, stats.speed
     entry.default_movement_speed, entry.damage_timer, entry.saved_speed = stats.speed, 0, 0
     entry.pending_pose_selector, entry.pose_animation = 0xFF, 0
     entry.pose_direction, entry.action_counter, entry.status_flags = source_entry.direction_index, 0, 0
     entry.current_behavior, entry.action_phase, entry.object_speed = 0, 0, 2
     entry.collision_flags, entry.default_collision_flags = definition.collision_byte, definition.collision_byte
+    entry.spawn_state = spawned
     entry.direction = source_entry.initial_direction or 2 ^ source_entry.direction_index
     return entry
 end
 
-function NpcRoster.from_source_entries(rom, source_entries, behavior_table)
+function NpcRoster.from_source_entries(rom, source_entries, behavior_table, random)
     if type(rom) ~= "string" or type(source_entries) ~= "table" then
         return failure("NPC source roster requires ROM bytes and source entries")
     end
     local definitions, entries = {}, {}
     for _, source_entry in ipairs(source_entries) do
-        local entry, entry_error = NpcRoster.entry_from_source(rom, source_entry, definitions)
+        local entry, entry_error = NpcRoster.entry_from_source(rom, source_entry, definitions, random)
         if not entry then return failure(entry_error) end
         entries[#entries + 1] = entry
     end

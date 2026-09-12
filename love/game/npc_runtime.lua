@@ -63,6 +63,20 @@ function NpcRuntime:select_death_chest(target, drop_roll_hit)
     return selection
 end
 
+function NpcRuntime:retire_defeated_source(object_id)
+    for index, target in ipairs(self.targets) do
+        if target.object_id == object_id then
+            if target.kind ~= "source_npc" or target.active ~= false then
+                return { ok = false, error = "retired NPC must be a defeated source actor" }
+            end
+            table.remove(self.targets, index)
+            if #self.actors > 0 then table.remove(self.actors, index) end
+            return { ok = true, object_id = object_id }
+        end
+    end
+    return { ok = false, error = "defeated source NPC is absent from the runtime" }
+end
+
 function NpcRuntime:tick(player_position, player_hp)
     local spawn_requests = {}
     local chest_selections = {}

@@ -81,7 +81,8 @@ local function run()
     local death = source_runtime:tick()
     local selection = death.chest_selections[1].selection
     assert(selection.converted and selection.spawn_slot == 0
-        and selection.chest_actor_id == 0x0C and selection.position.x == 74.5
+        and selection.chest_actor_id == 0x0C and selection.position.x == 74
+        and selection.position.z == 43
         and source_runtime.last_death_chest_selection == selection)
     local missed_target = source_target:clone()
     missed_target.active, missed_target.current_hp = true, 1

@@ -23,7 +23,7 @@ function RoomRoster.from_room(rom, scripts, spawn_table, map_collision, room, pl
     local placement = Placement.new(map_collision, definitions, room)
     local transaction = Transaction.new(spawn_table, random)
     if transaction.error then return failure(transaction.error) end
-    local source_entries = {}
+    local entries = {}
     local player_source = {
         x = math.floor(((player_position.x * 16) % 256 + 8) / 8) - 1,
         y = math.floor(((player_position.z * 16) % 256 + 8) / 8) - 2,
@@ -44,18 +44,20 @@ function RoomRoster.from_room(rom, scripts, spawn_table, map_collision, room, pl
             local position = { x = xz.x, z = xz.z }
             position.y = world:floor_at(position)
             if position.y == nil then return { ok = false, error = "source NPC has no authored floor" } end
-            source_entries[#source_entries + 1] = {
-                kind = "source_npc", actor_id = request.npc_type, object_id = 6 + #source_entries + 1,
+            local source_entry = {
+                kind = "source_npc", actor_id = request.npc_type, object_id = 7 + #entries,
                 position = { x = position.x, y = position.y, z = position.z }, direction = "south",
                 direction_index = 3, initial_direction = 8,
             }
+            local entry, entry_error = NpcRoster.entry_from_source(rom, source_entry,
+                definitions, random)
+            if not entry then return { ok = false, error = entry_error } end
+            entries[#entries + 1] = entry
             return { ok = true }
         end)
     if not result.ok then return failure(result.error) end
-    local roster, roster_error = NpcRoster.from_source_entries(rom, source_entries, behavior_table)
-    if not roster then return failure(roster_error) end
-    roster.activation, roster.requests = activation, result.requests
-    return roster
+    return { entries = entries, definitions = definitions, behavior_table = behavior_table,
+        activation = activation, requests = result.requests }
 end
 
 return RoomRoster

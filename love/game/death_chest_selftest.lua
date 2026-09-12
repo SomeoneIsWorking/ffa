@@ -25,7 +25,7 @@ function Selftest.run()
     }
     local nearest = Position.nearest_authored(world, position)
     assert(nearest.ok and nearest.source.x == 64 and nearest.source.y == 48
-        and nearest.position.x == 74.5 and nearest.position.y == 3 and nearest.position.z == 44)
+        and nearest.position.x == 74 and nearest.position.y == 3 and nearest.position.z == 43)
     world.source_pixel_position = function() return { x = 156, y = 44 } end
     assert(not Position.nearest_authored(world, position).ok)
     return true
