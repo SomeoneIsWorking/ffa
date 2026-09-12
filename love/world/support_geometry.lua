@@ -1,6 +1,7 @@
 local SupportGeometry = {}
 
 local EPSILON = 0.00001 -- Same inclusive-edge tolerance as the Godot topology reference.
+local VOXELS_PER_CELL = 16
 
 local function on_segment(point, start, finish)
     local cross = (finish.x - start.x) * (point.z - start.z)
@@ -25,6 +26,62 @@ function SupportGeometry.contains(points, point)
         end
     end
     return inside
+end
+
+-- The Godot reference samples each 1/16 cell at its centre, then shifts only the
+-- presentation Z of source-projected supports. Runs retain exact voxel coverage
+-- while keeping the draw adapter independent of the polygon parser.
+function SupportGeometry.caps(supports)
+    local voxels = {}
+    local occupied = {}
+    for _, support in ipairs(supports) do
+        local min_x, max_x = support.points[1].x, support.points[1].x
+        local min_z, max_z = support.points[1].z, support.points[1].z
+        for _, point in ipairs(support.points) do
+            min_x, max_x = math.min(min_x, point.x), math.max(max_x, point.x)
+            min_z, max_z = math.min(min_z, point.z), math.max(max_z, point.z)
+        end
+        local level_voxel = support.level * VOXELS_PER_CELL
+        assert(level_voxel == math.floor(level_voxel), "support level must use the 1/16 lattice")
+        for source_z = math.floor(min_z * VOXELS_PER_CELL), math.ceil(max_z * VOXELS_PER_CELL) - 1 do
+            for x = math.floor(min_x * VOXELS_PER_CELL), math.ceil(max_x * VOXELS_PER_CELL) - 1 do
+                local centre = { x = (x + 0.5) / VOXELS_PER_CELL,
+                    z = (source_z + 0.5) / VOXELS_PER_CELL }
+                if SupportGeometry.contains(support.points, centre) then
+                    local world_z = source_z + (support.source_projected and level_voxel or 0)
+                    local key = string.format("%d,%d,%d", x, level_voxel, world_z)
+                    if not occupied[key] then
+                        occupied[key] = true
+                        voxels[#voxels + 1] = { x = x, y = level_voxel, z = world_z }
+                    end
+                end
+            end
+        end
+    end
+    table.sort(voxels, function(left, right)
+        if left.z ~= right.z then return left.z < right.z end
+        if left.y ~= right.y then return left.y < right.y end
+        return left.x < right.x
+    end)
+    local caps = {}
+    for _, voxel in ipairs(voxels) do
+        local last = caps[#caps]
+        if last and last.z0 == voxel.z / VOXELS_PER_CELL and last.y == voxel.y / VOXELS_PER_CELL
+            and last.x1 == voxel.x / VOXELS_PER_CELL then
+            last.x1 = last.x1 + 1 / VOXELS_PER_CELL
+            last.voxel_count = last.voxel_count + 1
+        else
+            caps[#caps + 1] = {
+                x0 = voxel.x / VOXELS_PER_CELL,
+                x1 = (voxel.x + 1) / VOXELS_PER_CELL,
+                z0 = voxel.z / VOXELS_PER_CELL,
+                z1 = (voxel.z + 1) / VOXELS_PER_CELL,
+                y = voxel.y / VOXELS_PER_CELL,
+                voxel_count = 1,
+            }
+        end
+    end
+    return caps
 end
 
 return SupportGeometry

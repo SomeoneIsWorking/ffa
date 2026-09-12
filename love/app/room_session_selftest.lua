@@ -16,6 +16,20 @@ function Selftest.run(filesystem, rom)
         "the authored support must continue across the eastern room seam")
     assert(app.world:floor_for_step({ x = 79.9375, z = 44.5 },
         { x = 80, z = 44.5 }) == 3)
+    local projected = assert(app.world:project_position({ x = 79.5, z = 44.5 }))
+    assert(projected.x == 79.5 and projected.y == 3 and projected.z == 47.5,
+        "source-projected support must align the player with its visible cap")
+    local cap_voxels = 0
+    local seam_left, seam_right = false, false
+    for _, cap in ipairs(app.world.support_caps) do
+        cap_voxels = cap_voxels + cap.voxel_count
+        if cap.y == 3 and cap.z0 <= 47.5 and cap.z1 > 47.5 then
+            seam_left = seam_left or (cap.x0 <= 79.5 and cap.x1 > 79.5)
+            seam_right = seam_right or (cap.x0 <= 80.5 and cap.x1 > 80.5)
+        end
+    end
+    assert(cap_voxels > 1000 and seam_left and seam_right,
+        "real authored support caps must cover both sides of the room seam")
     assert(app.room_session.npcs.actor_count == 182 and app.room_session.rom == nil)
     assert(app.room_session.active_room.x == 7 and app.room_session.active_room.z == 5)
     assert(#app.actors == 2 and app.chest_session.lifecycle == app.room_npc_lifecycle)

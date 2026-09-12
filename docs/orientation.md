@@ -125,6 +125,12 @@ the completed drop roll; `love/game/room_npc_lifecycle.lua` owns source slot rel
 creation, and dynamic-to-empty replacement, while the app only composes the lifecycle. The app
 passes progression into `love/game/npc_runtime.lua`, so defeated reward-class actors now update the live
 progression state through the same owner that saves it.
+The authored terrain owner rasterizes each map-wide support at the shared 1/16-cell voxel centre,
+deduplicates overlapping world voxels, and merges cap runs for presentation. A source-projected
+support keeps its unshifted X/Z for movement, while `Terrain:project_position` shifts presentation Z
+by its height, matching the Godot reference. `love/render/diorama.lua` consumes those caps and the
+projected player/actor positions in its diagnostic 2.5D view; cliff sides and depth-correct 3D
+occlusion remain separate renderer work.
 `love/game/save_codec.lua` owns the fixed, checksummed schema for the state this migration currently
 implements; `love/game/save_store.lua` writes two redundant revisions per slot below LÖVE's private
 user-data directory and verifies every write by decoding it again. `love/game/session_snapshot.lua`

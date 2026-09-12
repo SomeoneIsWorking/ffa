@@ -49,8 +49,9 @@ terrain view. Arrow keys move the ported player at one 1/16-cell per fixed FFA l
 normal player pose is rendered and the current authored room spawns decoded NPC poses. Crossing a
 room boundary replaces its NPCs and chests; loading a checkpoint rebuilds the saved room's runtime
 actors instead of serializing them. Movement follows map-wide raised support contours across room
-seams, including the eastern exit from the authored spawn; the current 2.5D view does not yet draw
-those contours as complete 3D surfaces. Source actors render their selected poses; attack-record
+seams, including the eastern exit from the authored spawn. The current 2.5D view now draws their
+1/16-lattice top caps and places actors through the same source projection, but still lacks cliff
+sides, depth-correct occlusion, and complete 3D presentation. Source actors render their selected poses; attack-record
 collision, physical damage/recovery, the direct NPC behavior/action family, and the bounded source
 `$02` enemy projectile families are
 wired; authored voxel props now block player/NPC/projectile steps and the source `$20-$7f`,

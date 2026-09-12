@@ -1,8 +1,9 @@
 package.path = "./?.lua;./?/init.lua;" .. package.path
 local Input = require("love.input")
-local Simulation = require("love.game.simulation")
 local Terrain = require("love.world.terrain")
 local SupportGeometrySelftest = require("love.world.support_geometry_selftest")
+local DioramaSelftest = require("love.render.diorama_selftest")
+local NavigationSelftest = require("love.game.navigation_selftest")
 local Attack = require("love.game.attack")
 local Combat = require("love.game.combat")
 local WeaponDamage = require("love.game.weapon_damage")
@@ -162,22 +163,15 @@ local fs = {
     exists = function(_, path) return files[path] ~= nil end,
 }
 local world = Terrain.from_filesystem(fs, "data/diorama/terrain")
+local map_path = "data/diorama/terrain/00-map.terrain"
+local valid_map = files[map_path]
+files[map_path] = valid_map:gsub("projection=world", "projection=unknown")
+local malformed_projection = pcall(Terrain.from_filesystem, fs, "data/diorama/terrain")
+files[map_path] = valid_map
+assert(not malformed_projection, "invalid support projection must fail during world construction")
 assert(SupportGeometrySelftest.run())
-assert(world:floor_at({ x = 1, y = 0, z = 1 }) == 0)
-local simulation = Simulation.new(world.spawn, world)
-assert(simulation:tick({ right = true, left = true, up = true, down = true }))
-assert(simulation.position.x == 1 + Simulation.STEP)
-assert(simulation.facing == Simulation.FACING.east)
-local blocking_model = { size = { x = 1, y = 1, z = 1 },
-    voxels = { { x = 0, y = 0, z = 0 } } }
-local player_blocker = PropCollision.new({ entries = { {
-    model = blocking_model, position = { x = 1.03125, y = 0, z = 1.03125 },
-} } })
-assert(player_blocker:occupied_footprint_count() == 1
-    and player_blocker:blocks_step({ x = 1, y = 0, z = 1 }, 0)
-    and not player_blocker:blocks_step({ x = 1, y = 0, z = 2 }, 0))
-local blocked_simulation = Simulation.new({ x = 0.9375, y = 0, z = 1 }, world, player_blocker)
-assert(not blocked_simulation:tick({ right = true }))
+assert(DioramaSelftest.run())
+local blocking_model = NavigationSelftest.run(world)
 local input = Input.new()
 input:keypressed("right")
 input:keypressed("left")

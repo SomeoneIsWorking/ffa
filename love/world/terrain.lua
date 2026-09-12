@@ -54,7 +54,7 @@ local function distance_to_segment(point_x, point_z, start_x, start_z, end_x, en
 end
 
 function Terrain.new()
-    return setmetatable({ rooms = {}, cells = {}, climbs = {}, supports = {}, spawn = nil }, Terrain)
+    return setmetatable({ rooms = {}, cells = {}, climbs = {}, supports = {}, support_caps = {}, spawn = nil }, Terrain)
 end
 
 function Terrain:_parse_room(room_x, room_z, text, path)
@@ -104,16 +104,36 @@ function Terrain:_parse_map(text, path)
             local support = {
                 name = row[2],
                 level = nil,
+                source_projected = false,
+                closure = "skirts",
                 points = {},
             }
+            assert(support.name and support.name ~= "", path .. " has unnamed support")
             local index = 3
+            local wall
             while index <= #row and row[index]:find("=") do
                 local key, value = row[index]:match("([^=]+)=(.*)")
                 if key == "level" then
                     support.level = number(value, path)
+                    assert(support.level >= 0 and support.level * 16 == math.floor(support.level * 16),
+                        path .. " has non-lattice support level")
+                elseif key == "wall" then
+                    wall = tonumber(value:match("^%$(%x%x)$"), 16)
+                    assert(wall, path .. " has malformed support wall art")
+                elseif key == "projection" then
+                    assert(value == "source" or value == "world", path .. " has invalid support projection")
+                    support.source_projected = value == "source"
+                elseif key == "closure" then
+                    assert(value == "skirts" or value == "facades", path .. " has invalid support closure")
+                    support.closure = value
+                else
+                    error(path .. " has unknown support option " .. key)
                 end
                 index = index + 1
             end
+            assert(wall, path .. " has no support wall art")
+            support.wall_metatile = wall
+            assert((#row - index + 1) % 2 == 0, path .. " has unpaired support coordinate")
             while index <= #row do
                 support.points[#support.points + 1] = {
                     x = number(row[index], path),
@@ -129,6 +149,8 @@ function Terrain:_parse_map(text, path)
                 z = number(row[3], path),
                 y = number(row[4], path),
             }
+        else
+            error(path .. " has unknown map record " .. row[1])
         end
     end
 end
@@ -162,6 +184,7 @@ function Terrain.from_filesystem(fs, root)
     end
     assert(terrain.spawn, "authored terrain does not define a native spawn")
     assert(#terrain.cells > 0, "authored terrain does not define traversable cells")
+    terrain.support_caps = SupportGeometry.caps(terrain.supports)
     return terrain
 end
 
@@ -181,6 +204,19 @@ function Terrain:floor_at(position)
         end
     end
     return best
+end
+
+function Terrain:project_position(position)
+    local level = self:floor_at(position)
+    if level == nil then return nil end
+    local projected = { x = position.x, y = level, z = position.z }
+    for _, support in ipairs(self.supports) do
+        if support.level == level and SupportGeometry.contains(support.points, position) then
+            if support.source_projected then projected.z = projected.z + level end
+            break
+        end
+    end
+    return projected
 end
 
 function Terrain:room_position(position)

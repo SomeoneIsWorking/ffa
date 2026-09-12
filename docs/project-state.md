@@ -829,6 +829,12 @@ The maintained LÖVE 12 fork also completes the real-ROM smoke run without a com
 Its engine-level `--headless` mode runs the product without Xvfb, a display server, graphics, or
 audio; the opt-in loopback probe reports a ready session with 19 HP and observes a live right-button
 command moving the player from x=77.0 to x=79.94 with invalid SDL video/audio drivers.
+The LÖVE world owner now parses authored support projection metadata, rasterizes map-wide contours
+at the Godot reference's 1/16-cell voxel centres, deduplicates world voxels, and merges exact cap
+runs for the draw adapter. A real-ROM app selftest finds more than 1,000 cap voxels and raised
+coverage on both sides of the lower-east X=80 room seam; source position (79.5,44.5) projects to
+(79.5,3,47.5). A windowless renderer-interface test proves the production draw path consumes a
+cap in addition to the room floor, without claiming visual parity or a 3D depth pass.
 Engine smoke now exits nonzero on app initialization errors or a rejected explicit ROM; the prior
 zero exit did not establish gameplay readiness.
 
@@ -836,7 +842,7 @@ Gap: complete FFA-derived art coverage, organic high-action actor timing,
 decoded status-window art/audio, non-projectile status sources, object-to-object and source-tile collision
 outside map-$00 normal attack records,
 follow-up non-sword attack states and Fire homing/terminal behavior, source-timed level-up window/audio, room-script trigger integration, audio, room-story persistence/reconstruction,
-full UI, and true 3D presentation have not been ported. The optional
+full UI, cliff side surfaces, depth-correct occlusion, and true 3D presentation have not been ported. The optional
 interactive probe still requires a built `LOVE_PROBE=ON` forked engine; the installed stock binary
 cannot expose that control channel. The 2.5D renderer is an explicit migration adapter, not proof
 of the final three-dimensional presentation.

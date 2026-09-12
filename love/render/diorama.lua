@@ -41,21 +41,39 @@ local function draw_props(props, center_x, center_y, scale, camera)
     end
 end
 
-local function draw_actors(actors, center_x, center_y, scale, camera)
+local function presentation_position(world, position)
+    return world:project_position(position) or position
+end
+
+local function draw_actors(world, actors, center_x, center_y, scale, camera)
     for _, actor in ipairs(actors or {}) do
         if actor.active ~= false then
-            local sx, sy = screen_position(actor.position.x + 0.5, actor.position.z + 0.5,
-                actor.position.y, center_x, center_y, scale, camera)
+            local position = presentation_position(world, actor.position)
+            local sx, sy = screen_position(position.x + 0.5, position.z + 0.5,
+                position.y, center_x, center_y, scale, camera)
             NpcRender.draw(actor, sx, sy, scale)
         end
     end
 end
 
-local function draw_projectiles(projectiles, center_x, center_y, scale, camera)
+local function draw_projectiles(world, projectiles, center_x, center_y, scale, camera)
     for _, projectile in ipairs(projectiles or {}) do
-        local sx, sy = screen_position(projectile.position.x + 0.5, projectile.position.z + 0.5,
-            projectile.position.y, center_x, center_y, scale, camera)
+        local position = presentation_position(world, projectile.position)
+        local sx, sy = screen_position(position.x + 0.5, position.z + 0.5,
+            position.y, center_x, center_y, scale, camera)
         ProjectileRender.draw(projectile, sx, sy, scale)
+    end
+end
+
+local function draw_support_caps(caps, center_x, center_y, scale, camera)
+    for _, cap in ipairs(caps) do
+        local top_x, top_y = screen_position(cap.x0, cap.z0, cap.y, center_x, center_y, scale, camera)
+        local right_x, right_y = screen_position(cap.x1, cap.z0, cap.y, center_x, center_y, scale, camera)
+        local bottom_x, bottom_y = screen_position(cap.x1, cap.z1, cap.y, center_x, center_y, scale, camera)
+        local left_x, left_y = screen_position(cap.x0, cap.z1, cap.y, center_x, center_y, scale, camera)
+        local color = LEVEL_COLORS[(cap.y % #LEVEL_COLORS) + 1]
+        love.graphics.setColor(color[1], color[2], color[3], 1)
+        love.graphics.polygon("fill", top_x, top_y, right_x, right_y, bottom_x, bottom_y, left_x, left_y)
     end
 end
 
@@ -64,7 +82,7 @@ function Diorama.draw(world, player, width, height, props, actors, projectiles, 
     local scale = math.min(width / 24, height / 16)
     local center_x = width * 0.5
     local center_y = height * 0.52
-    local camera = player.position
+    local camera = assert(world:project_position(player.position), "player has no authored presentation surface")
 
     for _, cell in ipairs(world.cells) do
         local x, z, level = cell.x, cell.z, cell.level
@@ -79,12 +97,13 @@ function Diorama.draw(world, player, width, height, props, actors, projectiles, 
         love.graphics.line(top_x, top_y, right_x, right_y, bottom_x, bottom_y, left_x, left_y, top_x, top_y)
     end
 
+    draw_support_caps(world.support_caps, center_x, center_y, scale, camera)
     draw_props(props, center_x, center_y, scale, camera)
-    draw_actors(actors, center_x, center_y, scale, camera)
-    draw_actors(chests, center_x, center_y, scale, camera)
-    draw_projectiles(projectiles, center_x, center_y, scale, camera)
+    draw_actors(world, actors, center_x, center_y, scale, camera)
+    draw_actors(world, chests, center_x, center_y, scale, camera)
+    draw_projectiles(world, projectiles, center_x, center_y, scale, camera)
 
-    local px, py = screen_position(player.position.x + 0.5, player.position.z + 0.5, player.position.y,
+    local px, py = screen_position(camera.x + 0.5, camera.z + 0.5, camera.y,
         center_x, center_y, scale, camera)
     PlayerRender.draw(player.poses, player, px, py, scale)
 end
