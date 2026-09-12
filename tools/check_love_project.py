@@ -4,9 +4,13 @@
 from __future__ import annotations
 
 from pathlib import Path
+import os
 import shutil
 import subprocess
 import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import bootstrap
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -34,6 +38,9 @@ LUA_FILES = (
     "love/assets/progression.lua",
     "love/assets/attack.lua",
     "love/assets/map00_collision.lua",
+    "love/assets/map00_art.lua",
+    "love/assets/map00_art_selftest.lua",
+    "love/assets/tile_2bpp.lua",
     "love/assets/script_pointers.lua",
     "love/assets/map00_room_scripts.lua",
     "love/assets/npc_spawn.lua",
@@ -150,6 +157,9 @@ LUA_FILES = (
     "love/render/mesh_geometry.lua",
     "love/render/prop_geometry.lua",
     "love/render/terrain_geometry.lua",
+    "love/render/terrain_art_geometry.lua",
+    "love/render/terrain_art_gpu.lua",
+    "love/render/terrain_art_selftest.lua",
     "love/render/static_scene_gpu.lua",
     "love/render/world_mesh_gpu.lua",
     "love/render/sprite_geometry.lua",
@@ -178,14 +188,6 @@ def main() -> int:
         print("LÖVE project structure check failed:", file=sys.stderr)
         print("\n".join(oversized), file=sys.stderr)
         return 1
-    profile_check = subprocess.run(
-        [sys.executable, str(ROOT / "tools/generate_love_npc_profiles.py"), "--check"],
-        cwd=ROOT,
-        check=False,
-        text=True,
-    )
-    if profile_check.returncode != 0:
-        return profile_check.returncode
     lua = shutil.which("luajit") or shutil.which("lua")
     if lua is None:
         print("LÖVE project check blocked: luajit or lua is required for the migration selftest", file=sys.stderr)
@@ -193,7 +195,23 @@ def main() -> int:
     result = subprocess.run([lua, "love/selftest.lua"], cwd=ROOT, check=False, text=True)
     if result.returncode != 0:
         return result.returncode
-    print("LÖVE project check: Lua seam, attack timeline, and deterministic selftest passed")
+    fork = bootstrap.find_love(None, ROOT)
+    if fork is None:
+        bootstrap.print_missing_love()
+        return 2
+    windowless_env = os.environ.copy()
+    windowless_env.pop("DISPLAY", None)
+    windowless_env.pop("WAYLAND_DISPLAY", None)
+    windowless_env["SDL_VIDEODRIVER"] = "invalid"
+    windowless_env["SDL_AUDIODRIVER"] = "invalid"
+    smoke = subprocess.run(
+        [str(fork), "--headless", str(ROOT), "--engine-smoke"],
+        cwd=ROOT, env=windowless_env, check=False, timeout=30, text=True,
+    )
+    if smoke.returncode != 0:
+        print(f"LÖVE fork windowless smoke failed with exit {smoke.returncode}", file=sys.stderr)
+        return smoke.returncode
+    print("LÖVE project check: Lua selftest and maintained-fork windowless engine smoke passed")
     return 0
 
 

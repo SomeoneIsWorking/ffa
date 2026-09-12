@@ -8,7 +8,7 @@ codemap describes ownership, and the RE frontier describes evidence order; none 
 The baseline is the original Final Fantasy Adventure experience executed through SameBoy: a
 160×144 Game Boy/DX guest session with its source-timed menus, room-local 2D traversal, and
 guest-generated audio. The native LÖVE2D session is the intended product under comparison; the
-existing Godot session is a migration reference. Each state item
+existing Godot source is retained but inactive. Each state item
 below names the independently observable capability it adds or preserves over that baseline.
 
 ## Platform applicability
@@ -41,8 +41,8 @@ the native product declares and implements that shipping path.
 ## Current focus
 
 S017 — make the LÖVE2D native session the usable product path while porting the remaining FFA rules,
-actors, progression, and world coverage. The Godot scene remains a migration reference and the
-C++/SameBoy path remains an explicit development oracle;
+actors, progression, and world coverage. Only the maintained LÖVE fork is used for product runs and
+windowless tests. The C++/SameBoy path remains an explicit development oracle;
 the former guest-state-to-inferred-terrain path is evidence, not the target runtime boundary.
 
 ## Capability details
@@ -176,9 +176,13 @@ native DMG formulas but has not yet been compared acoustically with the guest.
 
 ### S009 — Verify first-party structure, formatting, lint, build, tests, and instruments
 
-Evidence: `scripts/verify.py` runs clang-format, the structure ratchet, Python instrument selftests,
-a Clang/Ninja build, CTest, the application selftest, and clang-tidy. The most recent complete gate
-passed on 2026-09-05 after the native New Game opening-music milestone: format; the 445-file
+Evidence: the active `scripts/verify.py` runs clang-format, the C++ structure ratchet, Python
+instrument selftests, the LÖVE Lua suite and maintained-fork windowless engine smoke, a Clang/Ninja
+oracle build, CTest, the application selftest, and clang-tidy. Its 2026-09-12 combined run passed
+73/73 CTest cases and the fork-only checks without invoking Godot. A real-ROM launch through
+`bootstrap.py -- --headless --engine-smoke` also exited zero with invalid SDL video/audio drivers
+and no display. Godot-specific runners and live Godot differentials are no longer in the active gate.
+The historical 2026-09-05 gate passed after the native New Game opening-music milestone: format; the 445-file
 structure check with the Godot session at its 757-line ratchet; every Python instrument selftest; the
 Godot editor load and all 88 configured Godot self-tests, including the
 five-check SFX decoder, seven-check native DMG/streaming synthesizer, six-check music decoder, and five-check
@@ -668,9 +672,17 @@ the item/magic/equipment/system overlay; and a full-screen New Game/two-slot sta
 startup document reports empty and invalid native envelopes, holds simulation at tick zero, and
 waits for confirm release before entering the session; the real-scene test covers both New Game and
 transactional load paths.
+The LÖVE session now decodes all 128 map-$00 source metatiles from the player-supplied ROM into
+16×16 palette-index pictures and maps its authored ground cells to the source room grid. The
+maintained LÖVE fork captured the resulting nearest-filtered, depth-tested floor
+art without a visible window or audio device; raised caps, sides, and voxel props retain authored
+colours. The Lua test covers source-room mapping, atlas placement, invalid indices, GPU lifetime,
+and the retained no-ROM diagnostic floor. A direct comparison with the established Python ROM
+extractor found zero differences across all 128 metatiles and 32,768 source pixels.
 
 Gap: the current palette is the base game's four-shade LCD presentation rather than the complete DX
-semantic palette path. Terrain still uses a diagnostic normal-based clay palette. Complete actor
+semantic palette path. Raised terrain and authored props still use a diagnostic clay palette;
+source-room script overlays are not reflected in static floor art. Complete actor
 and effect presentation, terrain materials, the remaining FFA-shaped menu/HUD windows, controller
 glyphs, and broader input presentation are missing.
 
@@ -732,8 +744,8 @@ selftest proves both real prop blockers and open floor beside them. The actor em
 measured nearest-tile, direction, collision-field, mode, and authored-floor preflight, followed by
 the matching one-step displacement and terminal phase; its selftest covers allowed, playfield,
 and authored-obstruction outcomes through the actor runtime.
-The source `$20-$3f`/`$44-$5f` object-jump profiles and `$64-$7f` handler profiles are synchronized
-from the Godot reference by `tools/generate_love_npc_profiles.py`; `$90-$9f` cadenced and `$b0-$bf`
+The source `$20-$3f`/`$44-$5f` object-jump profiles and `$64-$7f` handler profiles are encoded
+in `love/game/npc_object_jump_profiles.lua`; `$90-$9f` cadenced and `$b0-$bf`
 melee actions reuse that profile owner with their source delay/pose schedules. LÖVE selftests cover
 representative object-jump, handler, cadenced, melee, actor lifecycle, selector-to-pose, and
 direction-to-pose transitions; organic selection/spawn and whole-session timing remain unverified.
@@ -753,7 +765,7 @@ through the same fixed-step session.
 `love/assets/rom_store.lua` frames the accepted source path and bytes in a versioned private install
 and replaces it transactionally. `love/app/rom_setup.lua` loads that install on startup, accepts a
 native file-dialog result from the maintained LÖVE fork, and falls back to drag/drop or an in-app
-typed path on stock LÖVE; the setup renderer blocks gameplay until validation and private storage
+typed path in the maintained fork; the setup renderer blocks gameplay until validation and private storage
 complete. `love/app/probe.lua` publishes the active step, latest collision result, and damage amount
 when the optional probe is enabled.
 `love/game/save_codec.lua` now encodes the currently ported LÖVE player position/facing, HP/mana,
@@ -821,11 +833,9 @@ world's room-local source-pixel projection and the same nearest-tile conversion 
 the previous global-coordinate modulo calculation produced `(26, 24)` at the startup spawn instead
 of the source `(13, 7)`.
 The Lua selftest passes against synthetic discriminators, and a real-source parse loads 3,764 authored
-cells, 21 climb records, and spawn `(77, 3, 44.5)`. The actual LÖVE 11.5 engine path exits successfully
-through direct, deflated-ZIP, and one-level nested-ZIP `--ffa-rom` inputs under `xvfb-run -a env
-LIBGL_ALWAYS_SOFTWARE=1 SDL_AUDIODRIVER=dummy love . --engine-smoke`, proving archive mounting,
+cells, 21 climb records, and spawn `(77, 3, 44.5)`. The maintained fork's engine path exits successfully
+through direct, deflated-ZIP, and one-level nested-ZIP `--ffa-rom` inputs, proving archive mounting,
 exact-image selection, private replacement, and authored-data loading at the shipping boundary.
-The maintained LÖVE 12 fork also completes the real-ROM smoke run without a compatibility dialog.
 Its engine-level `--headless` mode runs the product without Xvfb, a display server, graphics, or
 audio; the opt-in loopback probe reports a ready session with 19 HP and observes a live right-button
 command moving the player from x=77.0 to x=79.94 with invalid SDL video/audio drivers.
@@ -833,8 +843,9 @@ The LÖVE world owner parses authored support projection metadata, rasterizes ma
 the Godot reference's 1/16-cell voxel centres, deduplicates world voxels, and emits merged caps plus
 exposed cliff sides. A real-ROM app selftest finds more than 1,000 cap voxels and raised coverage on
 both sides of the lower-east X=80 room seam; source position (79.5,44.5) projects to (79.5,3,47.5).
-The renderer builds one world-space floor/cap/side/prop triangle mesh and uses one orthographic 3D
-matrix for GPU depth-tested static geometry and opaque FFA sprite quads. The prop mesh ports the
+The renderer builds a source-textured ground mesh and a separate authored cap/side/prop colour mesh,
+then uses one orthographic 3D matrix for GPU depth-tested static geometry and opaque FFA sprite quads.
+The source atlas is decoded during initialization and retains no ROM bytes. The prop mesh ports the
 Godot reference's centered 1/16 VOX-axis mapping, palette, and exposed-face occupancy test;
 adjacent voxels omit both hidden internal faces. A windowless production-interface test checks
 terrain and prop vertices, the camera matrix, static mesh reuse/invalidation, and depth-write draw order.
@@ -845,9 +856,9 @@ static scene and reuses one mesh per live actor pose, releasing replaced and ret
 tests project representative actor and projectile corners back to their old screen coordinates and
 exercise horizontal flip; a production-interface test checks depth-writing draw order, pose-change
 replacement, fallback, and GPU release.
-Both the maintained LÖVE 12 fork and installed LÖVE 11.5 complete real-ROM graphics smoke using
+The maintained LÖVE fork completes real-ROM graphics smoke using
 SDL's offscreen video driver with no desktop display or audio driver. A 1280×720 offscreen capture
-was inspected on both engines: raised caps, vertical cliff faces, adjacent floors, authored props,
+was inspected: raised caps, vertical cliff faces, adjacent floors, authored props,
 and the depth-tested FFA player are visible. This establishes an opaque sprite depth path, not
 complete actor occlusion across natural gameplay or art fidelity.
 Engine smoke now exits nonzero on app initialization errors or a rejected explicit ROM; the prior

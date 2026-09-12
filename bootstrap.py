@@ -6,8 +6,6 @@ from __future__ import annotations
 import argparse
 import hashlib
 import os
-import platform
-import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -38,7 +36,7 @@ def main(argv: list[str] | None = None) -> int:
         passthrough = passthrough[1:]
     project_root = Path(__file__).resolve().parent
 
-    love = find_love(args.love)
+    love = find_love(args.love, project_root)
     if love is None:
         print_missing_love()
         return 2
@@ -62,31 +60,25 @@ def run_child(command: list[str], project_root: Path) -> int:
         return 130
 
 
-def find_love(explicit: Path | None) -> Path | None:
-    candidates: list[Path] = []
-    if explicit is not None:
-        candidates.append(explicit)
-    configured = os.environ.get("LOVE_BIN", "").strip()
-    if configured:
-        candidates.append(Path(configured))
-    for name in ("love", "love-11.5", "love-11.4"):
-        resolved = shutil.which(name)
-        if resolved:
-            candidates.append(Path(resolved))
-
-    seen: set[Path] = set()
-    for candidate in candidates:
-        resolved = candidate.expanduser()
-        if not resolved.is_absolute():
-            resolved = (Path.cwd() / resolved).resolve()
-        else:
-            resolved = resolved.resolve()
-        if resolved in seen:
-            continue
-        seen.add(resolved)
-        if resolved.is_file() and os.access(resolved, os.X_OK):
-            return resolved
+def find_love(explicit: Path | None, project_root: Path) -> Path | None:
+    candidate = love_candidate(explicit, project_root)
+    resolved = candidate.expanduser().resolve()
+    if resolved.is_file() and os.access(resolved, os.X_OK) and supports_windowless_run(resolved):
+        return resolved
     return None
+
+
+def love_candidate(explicit: Path | None, project_root: Path) -> Path:
+    if explicit is not None:
+        return explicit
+    if configured := os.environ.get("LOVE_BIN", "").strip():
+        return Path(configured)
+    return project_root.parents[1] / "love" / "build" / "love"
+
+
+def supports_windowless_run(executable: Path) -> bool:
+    result = subprocess.run([str(executable), "--help"], capture_output=True, text=True, check=False)
+    return result.returncode == 0 and "love --headless path/to/game" in result.stdout
 
 
 def discover_rom(explicit: Path | None, project_root: Path) -> Path | None:
@@ -177,18 +169,9 @@ def validate_rom_path(path: Path, source: str) -> Path:
 
 
 def print_missing_love() -> None:
-    system = platform.system()
-    print("error: LÖVE 11.5 executable was not found.", file=sys.stderr)
-    print("Set LOVE_BIN=/path/to/love or install LÖVE, then rerun ./run.sh.", file=sys.stderr)
-    if system == "Darwin":
-        print("Homebrew: brew install --cask love", file=sys.stderr)
-    elif system == "Linux":
-        print("Fedora/RHEL: sudo dnf install love", file=sys.stderr)
-        print("Debian/Ubuntu: sudo apt install love", file=sys.stderr)
-    elif system == "Windows":
-        print("Install LÖVE 11.5 from https://love2d.org and set LOVE_BIN.", file=sys.stderr)
-    else:
-        print("Install LÖVE 11.5 from https://love2d.org and set LOVE_BIN.", file=sys.stderr)
+    print("error: the maintained LÖVE fork with --headless support was not found.", file=sys.stderr)
+    print("Build https://github.com/SomeoneIsWorking/love in ../../love, or set LOVE_BIN to its executable.",
+          file=sys.stderr)
 
 
 if __name__ == "__main__":

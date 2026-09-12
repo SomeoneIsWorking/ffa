@@ -53,8 +53,27 @@ def main() -> int:
         missing_stderr
     ):
         missing_status = bootstrap.main([])
-    if missing_status != 2 or "LÖVE 11.5 executable was not found" not in missing_stderr.getvalue():
+    if missing_status != 2 or "maintained LÖVE fork" not in missing_stderr.getvalue():
         raise SystemExit("bootstrap check failed: missing LÖVE prerequisite did not refuse explicitly")
+
+    with mock.patch.dict(bootstrap.os.environ, {"PATH": "/stock/bin"}, clear=True):
+        fork_candidate = bootstrap.love_candidate(None, PROJECT_ROOT)
+        explicit_candidate = bootstrap.love_candidate(Path("/chosen/love"), PROJECT_ROOT)
+    if fork_candidate != PROJECT_ROOT.parents[1] / "love" / "build" / "love" or (
+        explicit_candidate != Path("/chosen/love")
+    ):
+        raise SystemExit("bootstrap check failed: launcher selected stock LÖVE or ignored an explicit fork")
+
+    with mock.patch.object(bootstrap.subprocess, "run", return_value=mock.Mock(
+        returncode=0, stdout="love --headless path/to/game"
+    )):
+        if not bootstrap.supports_windowless_run(Path("/chosen/love")):
+            raise SystemExit("bootstrap check failed: fork's --headless capability was rejected")
+    with mock.patch.object(bootstrap.subprocess, "run", return_value=mock.Mock(
+        returncode=0, stdout="love path/to/game"
+    )):
+        if bootstrap.supports_windowless_run(Path("/stock/love")):
+            raise SystemExit("bootstrap check failed: stock LÖVE was accepted")
 
     love = Path("/test/love")
     with mock.patch.object(bootstrap, "find_love", return_value=love), mock.patch.object(
@@ -74,7 +93,7 @@ def main() -> int:
         )
 
     print(
-        "bootstrap check: child return/interrupt, ROM resolution, and launcher refusal paths passed (6/6)"
+        "bootstrap check: child return/interrupt, ROM resolution, fork-only selection, and launcher refusal passed"
     )
     return 0
 

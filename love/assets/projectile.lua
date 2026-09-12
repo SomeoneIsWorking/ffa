@@ -1,3 +1,5 @@
+local Tile2bpp = require("love.assets.tile_2bpp")
+
 local Projectile = {}
 
 Projectile.TABLE_FILE_OFFSET = 0x24479
@@ -5,7 +7,7 @@ Projectile.TABLE_CPU_ADDRESS = 0x4479
 Projectile.RECORD_BYTES = 0x10
 Projectile.RECORD_COUNT = 40
 Projectile.GRAPHICS_POINTER_BASE_BANK = 8
-Projectile.GRAPHICS_TILE_BYTES = 16
+Projectile.GRAPHICS_TILE_BYTES = Tile2bpp.TILE_BYTES
 Projectile.GRAPHICS_TILE_WIDTH = 2
 Projectile.TILE_ORDER_BANK = 9
 Projectile.PATTERN_RECORD_BYTES = 4
@@ -180,17 +182,7 @@ function Projectile.decode_tile(definition, source_tile)
     if offset + Projectile.GRAPHICS_TILE_BYTES > #bytes then
         return failure("projectile source tile extends past its bounded graphics block")
     end
-    local pixels = {}
-    for row = 0, 7 do
-        local low = bytes:byte(offset + row * 2 + 1)
-        local high = bytes:byte(offset + row * 2 + 2)
-        for column = 0, 7 do
-            local bit = 7 - column
-            local high_bit = math.floor(high / (2 ^ bit)) % 2
-            local low_bit = math.floor(low / (2 ^ bit)) % 2
-            pixels[row * 8 + column + 1] = high_bit * 2 + low_bit
-        end
-    end
+    local pixels = assert(Tile2bpp.decode(bytes, offset))
     return { pixels = pixels, source_tile = source_tile }
 end
 

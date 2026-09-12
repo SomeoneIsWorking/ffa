@@ -1,3 +1,5 @@
+local Tile2bpp = require("love.assets.tile_2bpp")
+
 local Npc = {}
 
 Npc.NPC_TABLE_FILE_OFFSET = 0xDF5A
@@ -10,7 +12,7 @@ Npc.NPC_STATS_RECORD_COUNT = 98
 Npc.BEHAVIOR_TABLE_FILE_OFFSET = 0xD63E
 Npc.BEHAVIOR_TABLE_ROW_COUNT = 30
 Npc.BEHAVIOR_TABLE_ROW_SIZE = 0x20
-Npc.GRAPHICS_TILE_BYTES = 16
+Npc.GRAPHICS_TILE_BYTES = Tile2bpp.TILE_BYTES
 Npc.GRAPHICS_POINTER_BASE_BANK = 8
 Npc.TILE_ORDER_BANK = 3
 Npc.TILE_ORDER_CPU_ADDRESS = 0x7B5A
@@ -239,17 +241,7 @@ function Npc.decode_tile(definition, source_tile)
     if offset + Npc.GRAPHICS_TILE_BYTES > #bytes then
         return failure("NPC source tile extends past its bounded graphics block")
     end
-    local pixels = {}
-    for row = 0, 7 do
-        local low = bytes:byte(offset + row * 2 + 1)
-        local high = bytes:byte(offset + row * 2 + 2)
-        for column = 0, 7 do
-            local bit = 7 - column
-            local high_bit = math.floor(high / (2 ^ bit)) % 2
-            local low_bit = math.floor(low / (2 ^ bit)) % 2
-            pixels[row * 8 + column + 1] = high_bit * 2 + low_bit
-        end
-    end
+    local pixels = assert(Tile2bpp.decode(bytes, offset))
     return { pixels = pixels, source_tile = source_tile }
 end
 

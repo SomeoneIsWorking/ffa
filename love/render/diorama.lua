@@ -6,14 +6,15 @@ local SpriteGpu = require("love.render.sprite_gpu")
 
 local cached_world
 local cached_props
+local cached_art
 local cached_scene
 local sprite_gpu
 
-local function scene_for(world, props)
-    if cached_world ~= world or cached_props ~= props then
-        local replacement = StaticSceneGpu.new(world, props)
+local function scene_for(world, props, art)
+    if cached_world ~= world or cached_props ~= props or cached_art ~= art then
+        local replacement = StaticSceneGpu.new(world, props, art)
         if cached_scene then cached_scene:release() end
-        cached_world, cached_props, cached_scene = world, props, replacement
+        cached_world, cached_props, cached_art, cached_scene = world, props, art, replacement
     end
     return cached_scene
 end
@@ -42,10 +43,10 @@ local function draw_projectiles(world, projectiles, projection)
     end
 end
 
-function Diorama.draw(world, player, width, height, props, actors, projectiles, chests)
+function Diorama.draw(world, player, width, height, props, actors, projectiles, chests, art)
     love.graphics.clear(0.035, 0.047, 0.075, 1)
     local camera = assert(world:project_position(player.position), "player has no authored presentation surface")
-    local scene = scene_for(world, props)
+    local scene = scene_for(world, props, art)
     local projection = Projection.new(camera, width, height, scene.depth_extent)
     scene:draw(projection)
     if not sprite_gpu then sprite_gpu = SpriteGpu.new() end
@@ -67,7 +68,7 @@ end
 function Diorama.release()
     if cached_scene then cached_scene:release() end
     if sprite_gpu then sprite_gpu:release() end
-    cached_world, cached_props, cached_scene, sprite_gpu = nil, nil, nil, nil
+    cached_world, cached_props, cached_art, cached_scene, sprite_gpu = nil, nil, nil, nil, nil
 end
 
 return Diorama

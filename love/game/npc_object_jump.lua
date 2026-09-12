@@ -27,7 +27,7 @@ local function decode(encoded)
             profile[#profile + 1] = { terminal = true }
         else
             local x, z = token:match("^(-?%d+),(-?%d+)$")
-            assert(x and z, "malformed generated NPC profile entry")
+            assert(x and z, "malformed encoded NPC profile entry")
             profile[#profile + 1] = { x = tonumber(x), z = tonumber(z) }
         end
     end

@@ -6,12 +6,24 @@ local LEGACY_VERTEX_FORMAT = {
     { "VertexColor", "byte", 4 },
 }
 
+local LEGACY_TEXTURED_FORMAT = {
+    { "VertexPosition", "float", 3 },
+    { "VertexTexCoord", "float", 2 },
+    { "VertexColor", "byte", 4 },
+}
+
 local VERTEX_FORMAT = {
     { name = "VertexPosition", format = "floatvec3", location = 0 },
     { name = "VertexColor", format = "unorm8vec4", location = 2 },
 }
 
-local SHADER = [[
+local TEXTURED_FORMAT = {
+    { name = "VertexPosition", format = "floatvec3", location = 0 },
+    { name = "VertexTexCoord", format = "floatvec2", location = 1 },
+    { name = "VertexColor", format = "unorm8vec4", location = 2 },
+}
+
+local SHADER_POSITION = [[
 extern mat4 authored_projection;
 extern vec3 authored_origin;
 
@@ -19,19 +31,30 @@ vec4 position(mat4 transform_projection, vec4 vertex_position)
 {
     return authored_projection * vec4(vertex_position.xyz + authored_origin, 1.0);
 }
+]]
 
+local COLOR_EFFECT = [[
 vec4 effect(vec4 color, Image texture, vec2 texture_coords, vec2 screen_coords)
 {
     return color;
 }
 ]]
 
-function WorldMeshGpu.vertex_format()
-    return love._version_major == 12 and VERTEX_FORMAT or LEGACY_VERTEX_FORMAT
+local TEXTURED_EFFECT = [[
+vec4 effect(vec4 color, Image texture, vec2 texture_coords, vec2 screen_coords)
+{
+    return Texel(texture, texture_coords) * color;
+}
+]]
+
+function WorldMeshGpu.vertex_format(textured)
+    if love._version_major == 12 then return textured and TEXTURED_FORMAT or VERTEX_FORMAT end
+    return textured and LEGACY_TEXTURED_FORMAT or LEGACY_VERTEX_FORMAT
 end
 
-function WorldMeshGpu.new()
-    return setmetatable({ shader = love.graphics.newShader(SHADER) }, WorldMeshGpu)
+function WorldMeshGpu.new(textured)
+    return setmetatable({ shader = love.graphics.newShader(SHADER_POSITION
+        .. (textured and TEXTURED_EFFECT or COLOR_EFFECT)) }, WorldMeshGpu)
 end
 
 function WorldMeshGpu:draw(mesh, projection, origin, compare)

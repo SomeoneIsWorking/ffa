@@ -75,8 +75,8 @@ object collision remain explicit gaps.
 duplicate paths, and mounts validated bytes through LÖVE to read every entry before selecting exactly
 one content match. `love/assets/rom_source.lua` owns the FFA SHA-1 identity, and `love/assets/rom_store.lua`
 owns the versioned transactional private install. `love/app/rom_setup.lua` composes missing-ROM state
-with the maintained fork's native `love.window.showFileDialog` when present; stock LÖVE remains usable
-through file drop or an in-app typed path. `love/render/rom_setup.lua` owns setup presentation, and
+with the maintained fork's native `love.window.showFileDialog`, file drop, or an in-app typed path;
+the launcher requires that fork. `love/render/rom_setup.lua` owns setup presentation, and
 the app does not advance gameplay until a validated install has been loaded.
 `love/assets/item_tables.lua` decodes the 57 unified items, 8 spells, and 46 equipment records once at
 initialization; `love/game/inventory.lua` owns their bounded 16/8/12 slot state, multi-use markers, and
@@ -131,10 +131,15 @@ progression state through the same owner that saves it.
 The authored terrain owner rasterizes each map-wide support at the shared 1/16-cell voxel centre,
 deduplicates overlapping world voxels, merges cap runs, and emits only exposed side faces. A
 source-projected support keeps its unshifted X/Z for movement, while `Terrain:project_position`
-shifts presentation Z by its height, matching the Godot reference. `terrain_geometry.lua` emits
-floor, floor-edge, cap, and cliff-side triangles; `prop_geometry.lua` emits centered exposed faces
-from the checked-in voxel models; and `static_scene_gpu.lua` uploads one depth-tested mesh per
-authored world and prop set. `projection.lua` owns one matrix shared by static geometry and
+shifts presentation Z by its height, matching the Godot reference. `map00_art.lua` decodes the
+base ROM's 2bpp graphics and four-quadrant metatiles through the shared `tile_2bpp.lua` owner,
+retaining palette indices and room grids but no ROM bytes. `terrain_art_geometry.lua` maps each
+authored ground cell to its source room/metatile atlas slot; `terrain_art_gpu.lua` uploads the
+nearest-filtered opaque four-shade atlas and textured floor mesh. `terrain_geometry.lua` emits
+the remaining floor edges, raised caps, and cliff sides; `prop_geometry.lua` emits centered exposed
+faces from checked-in voxel models. `static_scene_gpu.lua` owns both depth-tested static passes
+and their replacement lifetime. Raised caps/facades and props still use authored colours, and
+the DX palette is not yet applied. `projection.lua` owns one matrix shared by static geometry and
 world-space FFA sprite quads. `sprite_geometry.lua` preserves the previous pixel positions and
 per-tile X-flip, while `sprite_gpu.lua` reuses an opaque mesh per live actor/projectile pose and
 releases retired ones; both use `world_mesh_gpu.lua`'s shader/depth contract. `diorama.lua`
@@ -160,7 +165,7 @@ engine's optional `love.probe` module; the adapter maps bounded form commands to
 owner and publishes a JSON snapshot, while ordinary LÖVE runs never load that module. The fork's
 `--headless` engine option disables window/graphics/audio and physical input modules while retaining
 updates, events, data, and filesystem; `main.lua` ends an `--engine-smoke` after update in that mode.
-This slice is executable under LÖVE 11.5 once installed and is self-tested with LuaJIT. It has not
+This slice is executable under the maintained LÖVE fork and is self-tested with LuaJIT. It has not
 yet replaced the Godot ROM setup, actor, follow-up non-sword attack states, audio, complete UI, or full 3D owners.
 
 Shipping audio has its own peer boundary under `godot/audio`: provisioning decodes the supplied

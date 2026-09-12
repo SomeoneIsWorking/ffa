@@ -2,8 +2,8 @@
 
 A native LÖVE2D game inspired by *Final Fantasy Adventure* (Game Boy, 1991): FFA mechanics are
 being ported from the disassembly, while the new world remains hand-authored from uniform
-1/16-cell terrain and staged with Adventures of Mana's 3D proportions. The existing Godot scene
-is retained as a verified migration reference; it is not a second shipping target.
+1/16-cell terrain and staged with Adventures of Mana's 3D proportions. The previous Godot source
+is retained for source preservation, but is no longer an active build or test target.
 
 **This project ships no game content.** No ROM, no patch, no extracted graphics, audio or text is
 stored in this repository. You supply your own legally obtained files; everything else is generated
@@ -11,7 +11,7 @@ on your machine and kept in a private cache.
 
 ## Requirements
 
-- LÖVE 11.5 or newer
+- The [maintained LÖVE fork](https://github.com/SomeoneIsWorking/love), built with `--headless` support
 - LuaJIT or Lua 5.1-compatible tooling for the migration selftest
 - `uv`
 - Your own copy of **Final Fantasy Adventure (USA)** — 256 KiB, sha1 `8b93c55e…`
@@ -25,13 +25,13 @@ git clone --recurse-submodules <this repo>
 ```
 
 `run.sh` is a zero-argument slim shim into the locked `uv` environment and always launches the
-intended LÖVE2D product. `bootstrap.py` discovers LÖVE from
-`LOVE_BIN` or `PATH`, validates a configured base ROM, and refuses with platform-specific install
-commands when LÖVE is missing. The LÖVE app validates and transactionally stores an accepted ROM in
+intended LÖVE2D product. `bootstrap.py` selects only the maintained fork: `LOVE_BIN` when set,
+otherwise the sibling `../../love/build/love` checkout. It rejects stock LÖVE and validates a
+configured base ROM. The LÖVE app validates and transactionally stores an accepted ROM in
 private LÖVE user storage, then loads only its decoded presentation data into the session.
 
-On first launch, the maintained LÖVE fork's native Browse action accepts one base ROM or ZIP; stock
-LÖVE also accepts drag/drop or a typed path. ZIPs may contain one nested ZIP and must contain exactly
+On first launch, the fork's native Browse action accepts one base ROM or ZIP; drag/drop or a typed path
+also works. ZIPs may contain one nested ZIP and must contain exactly
 one SHA-1-matching 256 KiB image; archive paths, entry counts, compressed bytes, expanded bytes,
 and duplicate matches are bounded before replacing the private install. An `.env` entry, `--rom`,
 or repo-local drop-in remains available for automated and developer setups. Once a ROM is loaded,
@@ -51,8 +51,10 @@ room boundary replaces its NPCs and chests; loading a checkpoint rebuilds the sa
 actors instead of serializing them. Movement follows map-wide raised support contours across room
 seams, including the eastern exit from the authored spawn. The current view renders authored floors,
 1/16-lattice raised caps, cliff sides, and exposed authored voxel prop faces in one depth-tested 3D
-scene mesh. Opaque decoded player, NPC, and projectile pixels also use that world-space depth pass;
-source animation coverage and final terrain art remain unfinished. Source
+scene. Ground cells use a nearest-filtered atlas decoded from the supplied ROM's map-$00 metatiles;
+raised caps, cliff sides, and props retain authored colours. Opaque decoded player, NPC, and projectile
+pixels use the same world-space depth pass; source animation coverage, DX colour, and complete terrain
+materials remain unfinished. Source
 actors render their selected poses; attack-record
 collision, physical damage/recovery, the direct NPC behavior/action family, and the bounded source
 `$02` enemy projectile families are
@@ -67,10 +69,9 @@ Developer-only interactive probing uses the public
 Lucent-backed module;
 invoke the named bootstrap tool directly with its explicit options, such as
 `uv run --frozen python bootstrap.py -- --probe --probe-port 32123`, then `POST /command` with form fields such as
-`action=right&state=pressed`, and `GET /state`. The normal installed LÖVE binary does not expose
-this module and remains the default launcher target.
-For update-only tests without a display server, set `LOVE_BIN` to the built fork and add
-`--headless --probe` after the bootstrap separator. This disables rendering and audio, but keeps
+`action=right&state=pressed`, and `GET /state`.
+For update-only tests without a display server, add `--headless --probe` after the bootstrap separator.
+This disables rendering and audio, but keeps
 the fixed-step game and HTTP probe running; it cannot produce screenshots.
 
 The legacy C++/SameBoy executable remains a development oracle, but is not the native product:
@@ -86,47 +87,6 @@ for porting checks and reference captures, not the game launched by `./run.sh`.
 Instead of the first-launch picker or `.env`, you may simply drop `rom.gb` (and `ffa-dx.ips`) into
 the project directory. Content is identified by SHA-1; anything else is rejected rather than decoded
 with addresses that would silently be wrong for it.
-
-The legacy native renderer and Godot reference use the base FFA ROM and checked-in authoring:
-
-```sh
-./build/ffa-native-world --play
-./build/ffa-native-world --out scratch/screenshots/native.png
-```
-
-It does not read an AoM archive or generated AoM cache. The reference migration currently covers FFA
-directional movement, a hand-authored forty-room voxel region with connected west/north/east/south
-extensions, volumetric authored landmarks with solid authored occupancy, FFA player/Rabite/Goblin art, source-selected NPC
-behavior rows, sword combat timing with same-frame blocked-launch completion, directional enemy shields,
-per-NPC hit recovery with deferred damage and repeated placement-based hits, the Rabite's decoded cardinal projectile, and
-initial FFA-shaped item/spell/equipment state plus the adapted C-key Cure/status/Crystal/timed-stat-buff item paths,
-M-key item/magic/equipment selection menu, adapted V-key spell paths including Ice's eight-direction
-projectile steering with collision-checked launch placement, stationary full-Will sword loops
-with held-A release/expiry, and bounded FFA
-flag/reward script effects, pre-game New Game/load selection, and a confirmed two-slot system-menu
-save/load flow. XP rewards now use the supplied ROM's 101-entry threshold table and open a paused,
-confirmed Power/Wisdom/Stamina/Will growth choice that recomputes and fills HP/MP. Reward-class
-enemy deaths apply the decoded XP and gold with FFA's independent random bonuses and preserve the
-following chest roll; successful rolls use FFA's three-type chest conversion, decoded source scripts,
-clear-delimited message pages, and room-actor replacement. Crystal item `$32`
-fills the native Will gauge to FFA's `$40` maximum without resetting its accumulation subpoint. Nectar,
-Stamina, Wisdom, and Will items apply their decoded `+15` stat for FFA's Will-scaled duration, refuse
-overlap through one shared backup, and restore the original four stats on expiry or level-up. Other item
-effects, full actor/projectile behavior, and the rest of the world are still being migrated.
-
-Successful contact/projectile hits also use FFA's evidenced status roll; the native session tracks
-the five known status lifetimes and Poison/Fuji periodic effects. Status, chest-message, and level-up
-windows use FFA's setup-plus-row open/close timing and restore covered rows from the top. Level-up
-opens the live-world recovery message for the source `$96` ticks, then presents the ordered
-fullscreen status, explanation, growth-choice, confirmation, and post-growth status-dismissal
-route, printing each configured menu content item on its own fixed tick. Its level-up music
-transition is source-backed and exercised by the production session; the live guest lifecycle
-differential remains under migration alongside broader story progression.
-The native session stores two versioned `user://` slots for its adapted
-progression/inventory/player snapshot. They can be loaded from the startup screen and saved or
-loaded from the in-game system page. Matching FFA's save contract, a load rebuilds authored NPCs
-and clears projectiles instead of serializing room-local runtime; room-triggered story content is
-not ported yet.
 
 ## How it works
 
@@ -157,7 +117,7 @@ trusted.
 | --- | --- |
 | `run.sh`, `bootstrap.py`, `pyproject.toml`, `uv.lock` | locked native LÖVE2D launcher and setup policy |
 | `main.lua`, `conf.lua`, `love/` | LÖVE2D lifecycle, movement, authored terrain/props/actors, ROM player/NPC assets, 3D terrain mesh, and projected overlays |
-| `godot/` | native game, editor authoring, ported gameplay state, voxel presentation, and FFA asset decoders |
+| `godot/` | retained source from the prior migration host; not an active product or test target |
 | `src/core/` | ROM provisioning, config, logging |
 | `src/gb/` | the guest machine (SameBoy Core) and the ROM symbol table |
 | `src/hooks/` | symbol-keyed native override registry |
@@ -198,7 +158,7 @@ FFA_LUCENT_LOG_FILE=scratch/logs/ffa.log ./build/ffa
 ./scripts/build-rom.sh     # foundation gate: disassembly rebuilds your exact ROM
 ./scripts/check-state.sh   # replays a recorded session; state view must match the running game
 ./scripts/check-extract.sh # ROM-decoded maps/tiles must match the running game
-./scripts/verify.py        # format, structure, Clang build, tests, selftest and clang-tidy
+./scripts/verify.py        # fork-only product checks, Clang oracle build/tests and clang-tidy; no Godot run
 
 # boot the real game headless and dump what it drew
 ./build/ffa --headless --frames 600 --screenshot scratch/screenshots/title.png

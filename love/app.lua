@@ -7,6 +7,7 @@ local PropCollision = require("love.world.prop_collision")
 local Player = require("love.assets.player")
 local AttackAssets = require("love.assets.attack")
 local Map00CollisionAssets = require("love.assets.map00_collision")
+local Map00Art = require("love.assets.map00_art")
 local AttackObjectCollision = require("love.game.attack_object_tile_collision")
 local ActiveAttack = require("love.game.active_attack")
 local AttackRuntime = require("love.game.attack_runtime")
@@ -82,6 +83,7 @@ function App.new(filesystem, arguments)
         filesystem = filesystem or default_filesystem(),
         rom_path = rom_argument(arguments),
         player_poses = nil,
+        map_art = nil,
         input = Input.new(),
         attack = Attack.new(),
         attack_runtime = AttackRuntime.new(),
@@ -255,6 +257,7 @@ function App:load(rom_bytes)
     self.rom_ready = false
     self.error_message = nil
     self.simulation = nil
+    self.map_art = nil
     self.room_session = nil
     self.level_up = nil
     self.last_level_up = nil
@@ -298,6 +301,7 @@ function App:load(rom_bytes)
         local will_charge
         local player_effects
         local map_collision
+        local map_art
         local room_session
         if rom then
             local poses, player_error = Player.decode_pose_set(rom)
@@ -324,6 +328,9 @@ function App:load(rom_bytes)
             local map_collision_error
             map_collision, map_collision_error = Map00CollisionAssets.decode(rom)
             assert(map_collision, map_collision_error)
+            local art_error
+            map_art, art_error = Map00Art.decode(rom, map_collision)
+            assert(map_art, art_error)
             local attack_collision = AttackObjectCollision.new(map_collision,
                 function(position) return world:room_position(position) end,
                 function(_, probe) return world:floor_at(probe) end)
@@ -373,6 +380,7 @@ function App:load(rom_bytes)
             world = world,
             props = props,
             room_session = room_session,
+            map_art = map_art,
             behavior_table = behavior_table,
             projectile_definitions = projectile_definitions,
             player_poses = player_poses,
@@ -391,6 +399,7 @@ function App:load(rom_bytes)
         return
     end
     self.world = world_or_error.world
+    self.map_art = world_or_error.map_art
     self.props = world_or_error.props
     self.prop_collision = PropCollision.new(self.props)
     self.actors, self.targets, self.chests, self.room_npc_lifecycle = {}, {}, {}, nil
@@ -613,7 +622,7 @@ function App:draw()
         return
     end
     Diorama.draw(self.world, self.simulation, width, height, self.props, self.actors,
-        self.projectile_runtime.projectiles, self.chests)
+        self.projectile_runtime.projectiles, self.chests, self.map_art)
     StatusRender.draw(self.status_infliction:view(), width, height)
     MessageRender.draw(self.message_controller:view(), width, height)
     if self.level_up then

@@ -35,7 +35,9 @@ and authored world do not use AoM or DX inputs.
 Following FFA's composition contract, the host entry point wires these peers and does not absorb
 their implementations.
 
-**Godot is the retained migration reference and authoring host.** `project.godot` and
+**Godot is retained source, not active work.** Do not launch, test, extend, or use it as a
+second product; port remaining behavior into LÖVE and compare with the C++/SameBoy oracle.
+`project.godot` and
 `godot/game.tscn` own the verified reference scene, while `godot/main.tscn` owns the editor preview;
 `godot/app/native_game_shell.gd` composes the pre-game lifecycle, startup state/overlay, and the
 process-held session without absorbing gameplay or persistence mechanics; `godot/world` owns the editor/runtime representation of the
@@ -69,13 +71,15 @@ attack-object dispatch owns slot lifetime, while moving and target-relative stat
 publishes its first record separately and never consumes a second executor update in that frame.
 Player dispatch state, not only object presence, determines whether continuation work remains.
 
-**LÖVE2D is the intended native product host.** The repository-root `main.lua` is the thin LÖVE
+**The maintained LÖVE fork is the only native product host.** Use its built executable for
+launch, headless tests, and offscreen capture; do not use stock LÖVE as a second test engine.
+The repository-root `main.lua` is the thin LÖVE
 entry point; `love/app.lua` composes lifecycle and fixed-step scheduling, `love/input.lua` owns OS
 key translation, `love/game` owns ported deterministic rules, `love/world` owns the shared authored
 terrain source, and `love/render` owns the 3D static scene, depth-tested opaque FFA sprite geometry,
 shared projection, and UI adapters. These modules are the
 first source-preserving migration slice. They may not duplicate gameplay policy from `godot/game`;
-each ported rule must be compared against the Godot reference and the existing C++/SameBoy oracle
+each ported rule must be compared against the existing C++/SameBoy oracle
 before the reference owner is retired. Capability coverage and remaining gaps belong in
 `docs/project-state.md`.
 

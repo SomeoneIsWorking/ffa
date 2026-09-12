@@ -1,6 +1,8 @@
+local Tile2bpp = require("love.assets.tile_2bpp")
+
 local Player = {}
 
-Player.TILE_BYTES = 16
+Player.TILE_BYTES = Tile2bpp.TILE_BYTES
 Player.PLAYER_GRAPHICS_OFFSET = 0x21A40
 Player.PLAYER_TILE_COUNT = 0xCC
 Player.METASPRITE_TABLE_OFFSET = 0x4752
@@ -28,17 +30,7 @@ function Player.decode_tile(rom, source_tile)
     if source + Player.TILE_BYTES > #rom then
         return failure(string.format("ROM has %d bytes; player tile $%02x is out of bounds", #rom, source_tile))
     end
-    local pixels = {}
-    for row = 0, 7 do
-        local low = read_byte(rom, source + row * 2)
-        local high = read_byte(rom, source + row * 2 + 1)
-        for column = 0, 7 do
-            local bit = 7 - column
-            local high_bit = math.floor(high / (2 ^ bit)) % 2
-            local low_bit = math.floor(low / (2 ^ bit)) % 2
-            pixels[row * 8 + column + 1] = high_bit * 2 + low_bit
-        end
-    end
+    local pixels = assert(Tile2bpp.decode(rom, source))
     return { pixels = pixels, source_tile = source_tile, rom_offset = source }
 end
 

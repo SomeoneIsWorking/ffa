@@ -43,8 +43,7 @@ Constraints and non-goals:
   permitted to guide entirely new topology and level staging, but its runtime triangles and collision
   data are never copied into the product or loaded during gameplay.
 - The existing embedded FFA path remains a development oracle during migration, not the final
-  product architecture. The existing Godot scene is a source-preserving migration reference until
-  its gameplay owners have equivalent LÖVE2D implementations and differential coverage; it is not
-  a second shipping product.
+  product architecture. Existing Godot source is retained only to preserve already ported logic
+  until equivalent LÖVE2D owners are proven; it is not built, tested, or extended as a product.
 
 Contributing state items: S010, S011, S012.

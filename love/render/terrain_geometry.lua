@@ -52,13 +52,15 @@ local function cell_key(x, z)
     return string.format("%d,%d", x, z)
 end
 
-local function append_cells(vertices, cells)
+local function append_cells(vertices, cells, include_tops)
     local levels = {}
     for _, cell in ipairs(cells) do
         levels[cell_key(cell.x, cell.z)] = cell.level
     end
     for _, cell in ipairs(cells) do
-        top(vertices, cell.x, cell.x + 1, cell.z, cell.z + 1, cell.level)
+        if include_tops then
+            top(vertices, cell.x, cell.x + 1, cell.z, cell.z + 1, cell.level)
+        end
         for _, neighbor in ipairs(NEIGHBORS) do
             local adjacent = levels[cell_key(cell.x + neighbor.dx, cell.z + neighbor.dz)] or 0
             if adjacent < cell.level then
@@ -70,17 +72,17 @@ local function append_cells(vertices, cells)
     end
 end
 
-function TerrainGeometry.build(world)
+function TerrainGeometry.build(world, include_cell_tops)
     local vertices = {}
-    append_cells(vertices, world.cells)
+    append_cells(vertices, world.cells, include_cell_tops ~= false)
     for _, cap in ipairs(world.support_caps) do
         top(vertices, cap.x0, cap.x1, cap.z0, cap.z1, cap.y)
     end
     for _, surface in ipairs(world.support_sides) do
         side(vertices, surface)
     end
-    assert(#vertices > 0 and #vertices % 6 == 0, "authored terrain has no complete surface mesh")
-    return { vertices = vertices, depth_extent = MeshGeometry.depth_extent(vertices),
+    assert(#world.cells > 0 and #vertices % 6 == 0, "authored terrain has no complete surface mesh")
+    return { vertices = vertices, depth_extent = #vertices > 0 and MeshGeometry.depth_extent(vertices) or nil,
         face_count = #vertices / 6 }
 end
 
