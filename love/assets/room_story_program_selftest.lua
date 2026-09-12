@@ -21,6 +21,13 @@ function Selftest.run(rom)
     })
     assert(status.ok and status.programs[0].instructions[1].op == "clear_status"
         and status.programs[0].instructions[1].operand == 0x1F)
+    local spawn = Program.decode_set(string.char(0xFC, 0x07, 0xFD, 0x02, 0x00), {
+        { bank = 13, cpu_address = 0x4000, rom_offset = 0 },
+    })
+    assert(spawn.ok and spawn.programs[0].instructions[1].op == "set_npc_types"
+        and spawn.programs[0].instructions[1].operand == 7
+        and spawn.programs[0].instructions[2].op == "spawn_npc"
+        and spawn.programs[0].instructions[2].operand == 2)
     local unsupported = Program.decode_set(string.char(0xF8, 1, 0x80), {
         { bank = 13, cpu_address = 0x4000, rom_offset = 0 },
     })

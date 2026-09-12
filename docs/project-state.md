@@ -717,34 +717,36 @@ accepted spawns through the authored floor query before `love/assets/npc_roster.
 decoded idle poses. Accepted spawns now consume the source delay and HP random bytes in spawn order
 through `love/game/npc_spawn_state.lua`, shared with death-chest initialization.
 The map-$00 setup decoder now retains bounded source instructions and branch offsets for all 256
-rooms: 235 scripts decode completely and 21 retain an explicit unsupported story opcode after a
-decoded prefix. The production room context evaluates nested `sIF_FLAG`/`sELSE` and staged flag
-writes; a real-ROM test selects both NPC-spawn branches of room `(13,10)` script 214. Room `(9,8)`
-script 245 retains its two NPC spawns before an unported music/message suffix. The room session
+rooms: 235 scripts decode completely and 21 retain an explicit story suffix after a decoded prefix.
+The production room context evaluates nested `sIF_FLAG`/`sELSE` and staged flag writes; a real-ROM
+test selects both NPC-spawn branches of room `(13,10)` script 214. Room `(9,8)` script 245 now
+executes its two setup spawns and fully decodes its music/branch/call suffix. The room session
 commits flag writes only after roster/lifecycle construction; a forced failed activation preserves
 the prior flags and RNG. The optional fork probe reports the active script index and whether its
 remaining suffix is unported. `love/assets/room_story_program.lua` now decodes all 21 story roots and
-39 recursively discovered source-call programs, retaining message/trigger/music/SFX/delay/status operands
-and explicit unsupported boundaries without retaining ROM bytes. `love/game/room_story_runner.lua`
-executes supported suffix operations through call frames, exact trigger predicates, shared flag/music
-effects, source delays, and the existing message controller; `RoomStorySession` is composed on room
-activation and blocks gameplay while it is active. The semantic event sink records music requests but
-no room music is audible yet, and any unported source opcode still fails explicitly.
+40 recursively discovered source-call programs, retaining message/trigger/music/SFX/delay/status and
+NPC table/spawn operands and explicit unsupported boundaries without retaining ROM bytes.
+`love/game/room_story_runner.lua` executes supported suffix operations through call frames, exact
+trigger predicates, shared flag/music effects, source delays, the existing message controller, and
+source `$FC`/`$FD` NPC spawning. `RoomStorySession` is composed on room activation and blocks gameplay
+while it is active. The semantic event sink records music requests but no room music is audible yet;
+the remaining corpus boundaries are `$B0` room-tile mutation, `$80` player step, and `$A0` chocobo form,
+so complete natural dialogue coverage is not established.
 The LÖVE app now decodes the ROM's 96 font and 48 status-bar tiles during initialization. Its
 reachable chest-message, room-story-message, and projectile-status overlays draw the source `$77..$7f` frame and FFA
 glyphs with inclusive window dimensions, top-to-bottom visible rows, and player-relative dialog
 placement; a production-interface test exercises those render calls without a window. The status-bar
 tiles are decoded but not yet presented as the live HUD. Room-entry story sessions now start from
-the source room lifecycle and hold gameplay through supported messages; the 21 roots still include
-explicit unsupported `$fc`, `$fd`, `$80`, or `$a0` boundaries, so complete natural dialogue coverage
-is not established.
+the source room lifecycle and hold gameplay through supported messages and source NPC table/spawn
+operations; the 40-program corpus retains only `$B0`, `$80`, and `$A0` boundaries, so complete
+natural dialogue coverage is not established.
 `love/game/npc_actor.lua` consumes
 the source six-byte pending-pose selector on ready ticks and refreshes the decoded row when an
 action changes facing. The shared tile billboard renders those poses with the source horizontal
 flip bit.
 `love/app/probe.lua` maps bounded commands from the optional forked engine probe module through the
-normal input owner and publishes a bounded simulation snapshot, including the active room-story
-state/source instruction, failure text, and semantic music-request count; its Lua selftest covers
+normal input owner and publishes a bounded simulation snapshot, including live NPC count, the active
+room-story state/source instruction, failure text, and semantic music-request count; its Lua selftest covers
 both an accepted input command and a rejected non-command request plus active/inactive story views.
 `love/assets/attack.lua` decodes the source sword header and all sixteen directional programs, the
 96-entry attack-frame pointer table, the 65 public item/spell frame selections with source control-bit

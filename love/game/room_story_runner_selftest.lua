@@ -10,6 +10,8 @@ local function effects(flags)
         if command.op == "clear_flag" then flags[command.index] = false end
         if command.op == "clear_status" then return { ok = true, cleared = command.mask } end
         if command.op == "set_music" then return { ok = true, music_request = command.request } end
+        if command.op == "set_npc_types" then return { ok = true, table_index = command.table_index } end
+        if command.op == "spawn_npc" then return { ok = true, column = command.column } end
         return { ok = true }
     end }
 end
@@ -46,6 +48,12 @@ function Selftest.run()
     assert(delay:start(delay_root, { collision_flags = 0xC9, player_facing = 0 }).active)
     assert(delay:tick().state == Runner.WAITING_DELAY and delay:tick().delay_remaining == 1)
     assert(delay:tick().state == Runner.RUNNING and delay:tick().state == Runner.COMPLETED)
+    local spawn_root, spawn_programs = decode(string.char(0xFC, 0x07, 0xFD, 0x02, 0x00))
+    local spawn = Runner.new(spawn_programs, effects({}))
+    assert(spawn:start(spawn_root, { collision_flags = 0xC9, player_facing = 0 }).active)
+    assert(spawn:tick().last_event.effect.table_index == 7)
+    assert(spawn:tick().last_event.effect.column == 2)
+    assert(spawn:tick().state == Runner.COMPLETED)
     return true
 end
 

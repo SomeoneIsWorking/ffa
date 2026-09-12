@@ -8,7 +8,8 @@ local OP = {
     [0x00] = "end", [0x01] = "else", [0x02] = "call", [0x04] = "message",
     [0x08] = "if_flags", [0x0B] = "if_triggered_on", [0x0C] = "if_triggered_off",
     [0xC2] = "clear_status", [0xDA] = "set_flag", [0xDB] = "clear_flag", [0xF0] = "delay",
-    [0xF8] = "set_music", [0xF9] = "sound_effect",
+    [0xF8] = "set_music", [0xF9] = "sound_effect", [0xFC] = "set_npc_types",
+    [0xFD] = "spawn_npc",
 }
 
 local function failure(message)
@@ -149,7 +150,8 @@ function Program.validate(program)
         elseif instruction.op == "set_flag" or instruction.op == "clear_flag"
             or instruction.op == "clear_status"
             or instruction.op == "delay" or instruction.op == "set_music"
-            or instruction.op == "sound_effect" then
+            or instruction.op == "sound_effect" or instruction.op == "set_npc_types"
+            or instruction.op == "spawn_npc" then
             if instruction.next ~= instruction.at + 2 or not valid_byte(instruction.operand) then
                 return failure("room story operand instruction has invalid size or byte")
             end

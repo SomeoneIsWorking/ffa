@@ -139,6 +139,19 @@ function Runner:tick()
     elseif instruction.op == "sound_effect" then
         frame.instruction = frame.instruction + 1
         self.last_event.sound_effect = instruction.operand
+    elseif instruction.op == "set_npc_types" or instruction.op == "spawn_npc" then
+        local command = { op = instruction.op }
+        if instruction.op == "set_npc_types" then
+            command.table_index = instruction.operand
+        else
+            command.column = instruction.operand
+        end
+        local result = self.effects:execute(command)
+        if not result.ok then
+            return self:_fail("room story " .. instruction.op .. " failed: " .. result.error)
+        end
+        frame.instruction = frame.instruction + 1
+        self.last_event.effect = result
     else
         return self:_fail("room story uses unsupported operation '" .. tostring(instruction.op) .. "'")
     end

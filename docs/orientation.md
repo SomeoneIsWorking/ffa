@@ -121,13 +121,16 @@ projection. A supported NPC setup prefix survives an unsupported story suffix, s
 does not erase NPCs that the source already spawned. `love/game/room_setup_runtime.lua` evaluates source If/Else branches against a staged
 flag view, and `love/game/room_npc_context.lua` selects the resulting NPC table and spawn columns.
 `love/assets/room_story_program.lua` now decodes the bounded suffix at that setup boundary, including
-source messages, trigger predicates, calls, flag writes, music/SFX requests, and delays; it follows
-call targets into a source-keyed program set and retains an explicit unsupported opcode when the
-suffix reaches an unported operation. This is initialization-time source data only: story execution
-is owned by `love/game/room_story_runner.lua`; `room_story_session.lua` starts the room-entry program,
-routes its messages through the existing `MessageController`, and blocks gameplay during waits.
-`room_story_events.lua` records semantic music requests for the future audio owner without claiming
-that room music is currently audible. Unsupported source operations remain explicit runtime failures.
+source messages, trigger predicates, calls, flag writes, music/SFX requests, delays, and NPC table/spawn
+operations; it follows call targets into a source-keyed program set and retains an explicit unsupported
+opcode when the suffix reaches an unported operation. This is initialization-time source data only:
+story execution is owned by `love/game/room_story_runner.lua`; `room_story_session.lua` starts the
+room-entry program, routes its messages through the existing `MessageController`, and blocks gameplay
+during waits. `room_story_spawns.lua` applies source `$FC` table selection and `$FD` column spawning
+through the decoded room rows, source placement checks, authored floor, bounded object slots, and the
+live NPC runtime. `room_story_events.lua` records semantic music requests for the future audio owner
+without claiming that room music is currently audible. Unsupported source operations remain explicit
+runtime failures.
 `love/assets/npc_spawn.lua` decodes the three-column source spawn table;
 `love/game/room_npc_spawns.lua` owns type-selection rolls, and
 `love/game/room_spawn_transaction.lua` owns count/location rolls. `love/assets/npc_spawnable_assets.lua`
@@ -193,7 +196,7 @@ room-story state, and complete room reconstruction are not yet part of the LÖVE
 An explicit `--probe`
 option can attach `love/app/probe.lua` to the forked
 engine's optional `love.probe` module; the adapter maps bounded form commands to the normal input
-owner and publishes a JSON snapshot with room-story state/source instruction and semantic
+owner and publishes a JSON snapshot with live NPC count, room-story state/source instruction, and semantic
 music-request count, while ordinary LÖVE runs never load that module. The fork's
 `--headless` engine option disables window/graphics/audio and physical input modules while retaining
 updates, events, data, and filesystem; `main.lua` ends an `--engine-smoke` after update in that mode.

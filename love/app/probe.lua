@@ -97,17 +97,18 @@ function ProbeController:publish(app)
         and story_runner.frames[#story_runner.frames].instruction or -1
     local story_error = story_runner and story_runner.error or ""
     local music_request_count = app.room_story_events and #app.room_story_events.music_requests or 0
+    local npc_count = app.targets and #app.targets or 0
     local state
     if not simulation then
         state = string.format('{"ready":false,"error":%s}', json_string(app.error_message or "not ready"))
     else
         state = string.format(
-            '{"ready":true,"tick":%d,"x":%s,"y":%s,"z":%s,"facing":%s,"walking":%s,"attack_active":%s,"attack_step":%d,"last_hit_target":%d,"last_collision_direction":%d,"last_hit_damage":%d,"player_hp":%d,"projectile_count":%d,"last_player_damage":%d,"room_script_index":%d,"room_script_unported":%s,"room_story_state":%s,"room_story_source":%d,"room_story_instruction":%d,"room_story_error":%s,"room_story_music_requests":%d,"rejected_commands":%d}',
+            '{"ready":true,"tick":%d,"x":%s,"y":%s,"z":%s,"facing":%s,"walking":%s,"attack_active":%s,"attack_step":%d,"last_hit_target":%d,"last_collision_direction":%d,"last_hit_damage":%d,"player_hp":%d,"projectile_count":%d,"npc_count":%d,"last_player_damage":%d,"room_script_index":%d,"room_script_unported":%s,"room_story_state":%s,"room_story_source":%d,"room_story_instruction":%d,"room_story_error":%s,"room_story_music_requests":%d,"rejected_commands":%d}',
             simulation.tick_count, json_number(simulation.position.x), json_number(simulation.position.y),
             json_number(simulation.position.z), json_string(simulation.facing), tostring(simulation.walking),
             tostring(attack_active), attack_step, last_hit_target, last_collision_direction,
             last_hit_damage, app.player_vitals and app.player_vitals.current_hp or -1,
-            projectile_count, last_player_damage, room_script_index, tostring(room_script_unported),
+            projectile_count, npc_count, last_player_damage, room_script_index, tostring(room_script_unported),
             json_string(story_state), story_source, story_instruction, json_string(story_error),
             music_request_count, self.rejected_commands)
     end

@@ -39,9 +39,7 @@ local RomSetup = require("love.app.rom_setup")
 local Npc = require("love.assets.npc")
 local RoomSession = require("love.app.room_session")
 local ChestSession = require("love.app.chest_session")
-local RoomStoryEvents = require("love.game.room_story_events")
-local RoomStoryRunner = require("love.game.room_story_runner")
-local RoomStorySession = require("love.game.room_story_session")
+local RoomStoryBootstrap = require("love.app.room_story_bootstrap")
 local Diorama = require("love.render.diorama")
 local RomSetupRender = require("love.render.rom_setup")
 local StatusRender = require("love.render.status")
@@ -187,15 +185,9 @@ function App:activate_room(force)
     self.room_story_session = nil
     if current.story_source and current.story_programs
         and current.story_programs[current.story_source.rom_offset] then
-        self.room_story_events = RoomStoryEvents.new(self.progression, self.inventory, self.player_status)
-        local story_runner = RoomStoryRunner.new(current.story_programs, self.room_story_events)
-        if story_runner.error ~= "" then return { ok = false, error = story_runner.error } end
-        local story_session, story_error = RoomStorySession.new(self.world, self.simulation,
-            self.message_controller, story_runner)
-        if not story_session then return { ok = false, error = story_error } end
-        local started = story_session:start(current.story_source, FACING_INDEX[self.simulation.facing])
-        if not started.ok then return started end
-        self.room_story_session = story_session
+        local story = RoomStoryBootstrap.start(self, current, FACING_INDEX)
+        if not story.ok then return story end
+        self.room_story_session, self.room_story_events = story.session, story.events
     end
     self.npc_runtime:set_targets(self.targets, self.world, self.random_state, self.behavior_table,
         self.prop_collision, self.progression, current.spawn_types)

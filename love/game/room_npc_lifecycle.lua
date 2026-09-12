@@ -2,6 +2,7 @@ local DeathChest = require("love.game.death_chest")
 local DeathChestPosition = require("love.game.death_chest_position")
 local Conversion = require("love.game.death_chest_conversion")
 local Slots = require("love.game.room_object_slots")
+local NpcRoster = require("love.assets.npc_roster")
 
 local Lifecycle = {}
 Lifecycle.__index = Lifecycle
@@ -60,6 +61,25 @@ function Lifecycle:commit_death(object_id, selection)
     if not created.ok then return created end
     self.chests[#self.chests + 1] = created.chest
     return { ok = true, converted = true, released = released, chest = created.chest }
+end
+
+function Lifecycle:add_source_actor(npc_assets, source_entry)
+    if type(npc_assets) ~= "table" or type(source_entry) ~= "table" then
+        return failure("room story spawn requires NPC assets and a source entry")
+    end
+    local allocation = self.slots:allocate_npc()
+    if not allocation.ok then return allocation end
+    source_entry.object_id, source_entry.runtime_slot = allocation.object_id, allocation.runtime_slot
+    local entry, entry_error = NpcRoster.entry_from_assets(npc_assets, source_entry, self.random)
+    if not entry then
+        local released = self.slots:release_npc(allocation.object_id)
+        if not released.ok then
+            error("room story spawn could not restore a failed object allocation: " .. tostring(released.error))
+        end
+        return failure(entry_error)
+    end
+    self.entries[#self.entries + 1] = entry
+    return { ok = true, entry = entry }
 end
 
 function Lifecycle:replace_dynamic_chest(object_id)

@@ -47,6 +47,27 @@ function NpcRuntime:set_targets(targets, world, random_state, behavior_table, ob
     end
 end
 
+function NpcRuntime:set_room_spawn_types(spawn_types)
+    if type(spawn_types) ~= "table" or #spawn_types ~= 3 then
+        return { ok = false, error = "room NPC runtime requires three active spawn types" }
+    end
+    self.room_spawn_types = spawn_types
+    return { ok = true }
+end
+
+function NpcRuntime:add_target(target)
+    if type(target) ~= "table" or target.active == false then
+        return { ok = false, error = "room NPC runtime can only add an active target" }
+    end
+    if not self.world or not self.random_state or not self.behavior_table then
+        return { ok = false, error = "room NPC runtime is not configured for dynamic actors" }
+    end
+    self.targets[#self.targets + 1] = target
+    self.actors[#self.actors + 1] = NpcActor.new(target, self.world, self.random_state,
+        self.behavior_table, self.obstruction)
+    return { ok = true, index = #self.targets }
+end
+
 function NpcRuntime:select_death_chest(target, drop_roll_hit)
     local script_index = target.definition and target.definition.chest_script_index
     assert(type(script_index) == "number", "source NPC death lacks a decoded chest script index")
