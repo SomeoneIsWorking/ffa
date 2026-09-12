@@ -99,9 +99,14 @@ persists these owners in schema v3 alongside the player/status/RNG checkpoint.
 `love/game/npc_death_rewards.lua` applies the source reward-class XP/gold formulas and three-byte drop
 roll at the NPC recovery boundary; `love/game/script_events.lua` and `love/game/script_flag_conditions.lua`
 provide bounded authored reward/flag operations without becoming a room-script interpreter.
-`love/assets/script_pointers.lua`, `love/assets/map00_room_scripts.lua`, and `love/assets/npc_spawn.lua`
-decode map-$00 room setup and the three-column source spawn table; `love/game/room_npc_context.lua`
-resolves live flags, `love/game/room_npc_spawns.lua` owns type-selection rolls, and
+`love/assets/script_pointers.lua`, `love/assets/map00_room_scripts.lua`, and
+`love/assets/room_setup_program.lua` decode map-$00 room pointers and bounded setup bytecode,
+retaining source offsets and explicit unsupported opcodes rather than the old first-candidate
+projection. A supported NPC setup prefix survives an unsupported story suffix, so a later opcode
+does not erase NPCs that the source already spawned. `love/game/room_setup_runtime.lua` evaluates source If/Else branches against a staged
+flag view, and `love/game/room_npc_context.lua` selects the resulting NPC table and spawn columns.
+`love/assets/npc_spawn.lua` decodes the three-column source spawn table;
+`love/game/room_npc_spawns.lua` owns type-selection rolls, and
 `love/game/room_spawn_transaction.lua` owns count/location rolls. `love/assets/npc_spawnable_assets.lua`
 decodes every spawn-reachable NPC definition and stat record during ROM initialization; gameplay
 room entries use that bundle without retaining the ROM. `love/game/room_spawn_placement.lua`
@@ -111,7 +116,10 @@ projects accepted source tiles through the authored floor owner. `love/game/room
 binds those requests to decoded NPC entries, so real-ROM startup no longer uses the static actor file.
 `love/app/room_session.lua` owns room identity, activation, and room-scoped NPC/chest lifetime; the app
 rebinds the NPC runtime and chest contact session and clears departed projectiles after a room change
-or checkpoint load. The session leaves its prior roster and RNG untouched when activation fails.
+or checkpoint load. The session commits staged script flags only after the roster and lifecycle
+exist; a failed activation leaves the prior roster, flags, and RNG untouched. Twenty-one map-$00
+rooms have explicit unsupported story opcodes; room `(7,3)` is one example. Their script identity
+appears in the live probe.
 Room-story trigger execution remains separate. `love/assets/npc_chest_scripts.lua`
 now decodes the complete 26-entry NPC death-chest program family, including source branches, calls,
 messages, rewards, and conversion operations. `love/app/chest_bootstrap.lua` constructs the decoded

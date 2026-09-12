@@ -1,4 +1,6 @@
 local App = require("love.app")
+local RoomNpcContext = require("love.game.room_npc_context")
+local SetupRuntime = require("love.game.room_setup_runtime")
 
 local Selftest = {}
 
@@ -34,6 +36,39 @@ function Selftest.run(filesystem, rom)
     assert(app.room_session.npcs.actor_count == 182 and app.room_session.rom == nil)
     assert(app.room_session.active_room.x == 7 and app.room_session.active_room.z == 5)
     assert(#app.actors == 2 and app.chest_session.lifecycle == app.room_npc_lifecycle)
+    local source_script = app.room_session.scripts.rooms[10 * 16 + 13 + 1]
+    assert(source_script.script_index == 214 and source_script.setup_program,
+        "the room with nested source setup must retain its decoded program")
+    local flags = { [120] = true }
+    local progression = {
+        get_script_flag = function(_, index) return { ok = true, set = flags[index] == true } end,
+        set_script_flag = function(_, index, value) flags[index] = value; return { ok = true } end,
+    }
+    local random = { next_byte = function() return 0 end }
+    local context = RoomNpcContext.new(app.room_session.scripts, app.room_session.spawns,
+        progression, random)
+    local first_setup = context:activate({ x = 13, z = 10 })
+    assert(first_setup.ok and first_setup.active and first_setup.table_index == 3
+        and first_setup.spawn_columns[1] == 0 and first_setup.spawn_columns[2] == 1
+        and flags[120] == true, "room setup must stage its clear before room construction")
+    assert(SetupRuntime.commit(first_setup.flag_writes, progression).ok and flags[120] == false)
+    flags[13], flags[120] = true, true
+    local alternate = context:activate({ x = 13, z = 10 })
+    assert(alternate.ok and alternate.active and alternate.spawn_columns[1] == 2
+        and alternate.spawn_columns[2] == 2 and flags[120] == true,
+        "the real ROM's nested sELSE must choose its alternate spawn columns")
+    flags[7] = true
+    local skipped = context:activate({ x = 13, z = 10 })
+    assert(skipped.ok and not skipped.active and #skipped.flag_writes == 1,
+        "the outer false path must skip NPC setup but retain the source flag clear")
+    local story = context:activate({ x = 7, z = 3 })
+    assert(story.ok and not story.active and story.unsupported,
+        "the long source story script must remain explicitly unported")
+    local mixed = context:activate({ x = 9, z = 8 })
+    assert(mixed.ok and mixed.active and mixed.table_index == 42
+        and mixed.spawn_columns[1] == 0 and mixed.spawn_columns[2] == 2
+        and mixed.unsupported,
+        "an unported story suffix must not erase source NPC setup that ran first")
     local checkpoint = app:capture_save()
     assert(checkpoint.ok, checkpoint.error)
     local first_actors = app.actors
@@ -87,6 +122,32 @@ function Selftest.run(filesystem, rom)
     assert(app.simulation.position.z == 48 and app.simulation.walking
         and app.room_session.active_room.x == 7 and app.room_session.active_room.z == 6
         and app.actors ~= southern_actors and app.npc_runtime.targets == app.actors)
+    local script_record = app.room_session.scripts.rooms[6 * 16 + 7 + 1]
+    local original_program = script_record.setup_program
+    local start = script_record.script_source.rom_offset
+    script_record.setup_program = { start = start, instructions = {
+        { at = start, next = start + 2, op = "clear_flag", index = 120 },
+        { at = start + 2, next = start + 4, op = "set_npc_types", table_index = 0 },
+        { at = start + 4, next = start + 6, op = "spawn_npc", column = 0 },
+        { at = start + 6, next = start + 7, op = "end" },
+    } }
+    assert(app.progression:set_script_flag(120, true).ok)
+    local original_projection = app.world.source_pixel_position
+    app.world.source_pixel_position = function() return nil end
+    local before0, before1 = app.random_state.state0, app.random_state.state1
+    local rejected = app.room_session:activate(app.simulation.position, true)
+    app.world.source_pixel_position = original_projection
+    assert(not rejected.ok and app.progression:get_script_flag(120).set
+        and app.random_state.state0 == before0 and app.random_state.state1 == before1,
+        "failed room construction must not commit staged script flags or RNG")
+    script_record.setup_program = { start = start, instructions = {
+        { at = start, next = start + 2, op = "clear_flag", index = 120 },
+        { at = start + 2, next = start + 3, op = "end" },
+    } }
+    local committed = app.room_session:activate(app.simulation.position, true)
+    script_record.setup_program = original_program
+    assert(committed.ok and committed.changed and not app.progression:get_script_flag(120).set,
+        "a completed room activation must commit its source flag write")
     return true
 end
 

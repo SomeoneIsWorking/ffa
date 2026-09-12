@@ -83,17 +83,20 @@ function ProbeController:publish(app)
     local projectile_runtime = app.projectile_runtime
     local projectile_count = projectile_runtime and #projectile_runtime.projectiles or 0
     local last_player_damage = projectile_runtime and projectile_runtime.last_player_damage or -1
+    local room = app.room_session and app.room_session.current
+    local room_script_index = room and room.script_index or -1
+    local room_script_unported = room and room.unsupported_script ~= nil or false
     local state
     if not simulation then
         state = string.format('{"ready":false,"error":%s}', json_string(app.error_message or "not ready"))
     else
         state = string.format(
-            '{"ready":true,"tick":%d,"x":%s,"y":%s,"z":%s,"facing":%s,"walking":%s,"attack_active":%s,"attack_step":%d,"last_hit_target":%d,"last_collision_direction":%d,"last_hit_damage":%d,"player_hp":%d,"projectile_count":%d,"last_player_damage":%d,"rejected_commands":%d}',
+            '{"ready":true,"tick":%d,"x":%s,"y":%s,"z":%s,"facing":%s,"walking":%s,"attack_active":%s,"attack_step":%d,"last_hit_target":%d,"last_collision_direction":%d,"last_hit_damage":%d,"player_hp":%d,"projectile_count":%d,"last_player_damage":%d,"room_script_index":%d,"room_script_unported":%s,"rejected_commands":%d}',
             simulation.tick_count, json_number(simulation.position.x), json_number(simulation.position.y),
             json_number(simulation.position.z), json_string(simulation.facing), tostring(simulation.walking),
             tostring(attack_active), attack_step, last_hit_target, last_collision_direction,
             last_hit_damage, app.player_vitals and app.player_vitals.current_hp or -1,
-            projectile_count, last_player_damage,
+            projectile_count, last_player_damage, room_script_index, tostring(room_script_unported),
             self.rejected_commands)
     end
     assert(self.engine_probe.setState(state), "engine probe rejected the state snapshot")

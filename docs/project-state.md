@@ -712,6 +712,14 @@ script flags and shared RNG, rejects source-blocked or player-near random positi
 accepted spawns through the authored floor query before `love/assets/npc_roster.lua` binds them to
 decoded idle poses. Accepted spawns now consume the source delay and HP random bytes in spawn order
 through `love/game/npc_spawn_state.lua`, shared with death-chest initialization.
+The map-$00 setup decoder now retains bounded source instructions and branch offsets for all 256
+rooms: 235 scripts decode completely and 21 retain an explicit unsupported story opcode after a
+decoded prefix. The production room context evaluates nested `sIF_FLAG`/`sELSE` and staged flag
+writes; a real-ROM test selects both NPC-spawn branches of room `(13,10)` script 214. Room `(9,8)`
+script 245 retains its two NPC spawns before an unported music/message suffix. The room session
+commits flag writes only after roster/lifecycle construction; a forced failed activation preserves
+the prior flags and RNG. The optional fork probe reports the active script index and whether its
+remaining suffix is unported. Whole story-script effects are still absent.
 `love/game/npc_actor.lua` consumes
 the source six-byte pending-pose selector on ready ticks and refreshes the decoded row when an
 action changes facing. The shared tile billboard renders those poses with the source horizontal

@@ -68,7 +68,9 @@ function Selftest.run()
     assert(Scripts.validate(scripts).ok and #scripts.rooms == 256)
     local room = scripts.rooms[88]
     assert(room.room.x == 7 and room.room.z == 5 and room.script_index == 0
-        and #room.npc_type_candidates == 1 and room.npc_type_candidates[1].conditions[1] == 0x87)
+        and room.setup_program and #room.setup_program.instructions == 5
+        and room.setup_program.instructions[1].op == "if_flags"
+        and room.setup_program.instructions[1].conditions[1] == 0x87)
     local spawn, spawn_error = Spawn.decode(rom)
     assert(spawn, spawn_error)
     assert(Spawn.validate(spawn).ok and spawn.rows[1][1].choices[1] == 0x10

@@ -1,4 +1,5 @@
 local ScriptPointers = require("love.assets.script_pointers")
+local RoomSetupProgram = require("love.assets.room_setup_program")
 
 local Scripts = {}
 Scripts.MAP_BANK = 0x05
@@ -6,10 +7,6 @@ Scripts.MAP_CPU_ADDRESS = 0x4000
 Scripts.MAP_FILE_OFFSET = Scripts.MAP_BANK * 0x4000
 Scripts.ROOM_WIDTH, Scripts.ROOM_HEIGHT = 16, 16
 Scripts.ROOM_COUNT = Scripts.ROOM_WIDTH * Scripts.ROOM_HEIGHT
-Scripts.OPCODE_END = 0x00
-Scripts.OPCODE_IF_FLAG = 0x08
-Scripts.OPCODE_SET_NPC_TYPES = 0xFC
-Scripts.OPCODE_SPAWN_NPC = 0xFD
 
 local function failure(message)
     return nil, message
@@ -27,44 +24,6 @@ end
 
 local function source(bank, cpu_address, rom_offset)
     return { bank = bank, cpu_address = cpu_address, rom_offset = rom_offset }
-end
-
-local function decode_setup(rom, script_offset)
-    local cursor, conditions = script_offset, {}
-    if rom:byte(cursor + 1) == Scripts.OPCODE_IF_FLAG then
-        cursor = cursor + 1
-        while true do
-            local condition = rom:byte(cursor + 1)
-            if not condition then return failure("sIF_FLAG conditions exceed the ROM") end
-            cursor = cursor + 1
-            if condition == Scripts.OPCODE_END then break end
-            conditions[#conditions + 1] = condition
-        end
-        local branch_bytes = rom:byte(cursor + 1)
-        if not branch_bytes then return failure("sIF_FLAG jump byte exceeds the ROM") end
-        -- The branch count is the false-path span.  The setup we retain is the true-path
-        -- fall-through immediately after the count, so do not skip it while decoding candidates.
-        cursor = cursor + 1
-        if cursor > #rom - 1 or branch_bytes > #rom - cursor then
-            return failure("sIF_FLAG branch exceeds the ROM")
-        end
-    end
-    if not rom:byte(cursor + 1) then return failure("room script has no setup instruction") end
-    if rom:byte(cursor + 1) ~= Scripts.OPCODE_SET_NPC_TYPES then return { ok = true, candidates = {} } end
-    local table_index = rom:byte(cursor + 2)
-    if not table_index then return failure("sSET_NPC_TYPES operand exceeds the ROM") end
-    local setup_source = ScriptPointers.source_for_file_offset(cursor)
-    cursor = cursor + 2
-    local spawn_columns = {}
-    while rom:byte(cursor + 1) == Scripts.OPCODE_SPAWN_NPC do
-        local column = rom:byte(cursor + 2)
-        if not column then return failure("sSPAWN_NPC operand exceeds the ROM") end
-        if column >= 3 then return failure("sSPAWN_NPC column is outside the three source columns") end
-        spawn_columns[#spawn_columns + 1] = column
-        cursor = cursor + 2
-    end
-    return { ok = true, candidates = {{ conditions = conditions, table_index = table_index,
-        spawn_columns = spawn_columns, source = setup_source }} }
 end
 
 function Scripts.decode(rom)
@@ -90,14 +49,18 @@ function Scripts.decode(rom)
                 return failure(string.format("room %d,%d script index is outside the table", room_x, room_z))
             end
             local script_source, script_error = ScriptPointers.source_for_index(rom, script_index)
-            if not script_source then return failure(string.format("room %d,%d: %s", room_x, room_z, script_error)) end
-            local setup, setup_error = decode_setup(rom, script_source.rom_offset)
-            if not setup then return failure(string.format("room %d,%d script %d: %s",
-                room_x, room_z, script_index, setup_error)) end
+            if not script_source or not script_source.ok then
+                return failure(string.format("room %d,%d: %s", room_x, room_z,
+                    script_error or script_source.error))
+            end
+            local decoded_program = RoomSetupProgram.decode(rom, script_source.rom_offset)
+            if not decoded_program.ok then return failure(string.format("room %d,%d script %d: %s",
+                room_x, room_z, script_index, decoded_program.error)) end
             rooms[#rooms + 1] = { room = { x = room_x, z = room_z }, script_index = script_index,
                 record_source = source(Scripts.MAP_BANK, Scripts.MAP_CPU_ADDRESS + 4 + index * 4, record_offset),
                 script_index_source = source(Scripts.MAP_BANK, record_cpu, record_offset_in_rom),
-                script_source = script_source, npc_type_candidates = setup.candidates }
+                script_source = script_source,
+                setup_program = decoded_program.program, unsupported = decoded_program.unsupported }
         end
     end
     return { ok = true, source = source(Scripts.MAP_BANK, Scripts.MAP_CPU_ADDRESS, Scripts.MAP_FILE_OFFSET),
@@ -110,19 +73,32 @@ function Scripts.validate(decoded)
         return invalid("map $00 room-script count is not 256")
     end
     for index, room in ipairs(decoded.rooms) do
-        if type(room) ~= "table" or type(room.room) ~= "table" or type(room.npc_type_candidates) ~= "table" then
+        if type(room) ~= "table" or type(room.room) ~= "table"
+            or type(room.script_source) ~= "table" or type(room.script_source.rom_offset) ~= "number" then
             return invalid(string.format("map $00 room-script entry %d is malformed", index - 1))
         end
-        for candidate_index, candidate in ipairs(room.npc_type_candidates) do
-            if type(candidate) ~= "table" or type(candidate.conditions) ~= "table"
-                or type(candidate.spawn_columns) ~= "table" or type(candidate.table_index) ~= "number" then
-                return invalid(string.format("room-script entry %d candidate %d is malformed", index - 1, candidate_index - 1))
+        if room.setup_program then
+            local valid_program = RoomSetupProgram.validate(room.setup_program)
+            if not valid_program.ok then return invalid(valid_program.error) end
+            if room.setup_program.start ~= room.script_source.rom_offset then
+                return invalid("room setup program start disagrees with its script source")
             end
-            for _, column in ipairs(candidate.spawn_columns) do
-                if type(column) ~= "number" or column ~= math.floor(column) or column < 0 or column >= 3 then
-                    return invalid("room-script candidate has an invalid spawn column")
-                end
+            local partial = room.setup_program.unsupported
+            if (partial == nil) ~= (room.unsupported == nil)
+                or partial and (partial.opcode ~= room.unsupported.opcode or partial.at ~= room.unsupported.at) then
+                return invalid("room setup program and unsupported opcode disagree")
             end
+        elseif room.unsupported == nil then
+            return invalid("room script has neither a decoded setup program nor an unsupported opcode")
+        end
+        if room.unsupported and (type(room.unsupported) ~= "table" or type(room.unsupported.opcode) ~= "number"
+            or room.unsupported.opcode ~= math.floor(room.unsupported.opcode)
+            or room.unsupported.opcode < 0 or room.unsupported.opcode > 0xFF
+            or type(room.unsupported.at) ~= "number"
+            or room.unsupported.at ~= math.floor(room.unsupported.at)
+            or room.unsupported.at < room.script_source.rom_offset
+            or room.unsupported.at - room.script_source.rom_offset >= RoomSetupProgram.MAX_BYTES) then
+            return invalid("room script unsupported opcode is malformed")
         end
     end
     return { ok = true }

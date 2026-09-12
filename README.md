@@ -58,7 +58,9 @@ materials remain unfinished. Source
 actors render their selected poses; attack-record
 collision, physical damage/recovery, the direct NPC behavior/action family, and the bounded source
 `$02` enemy projectile families are
-wired; authored voxel props now block player/NPC/projectile steps and the source `$20-$7f`,
+wired. Source room NPC setup now respects nested flag/else branches and stages flag writes until
+room construction succeeds; 21 map-$00 rooms still contain unported story opcodes. Authored voxel
+props block player/NPC/projectile steps and the source `$20-$7f`,
 `$90-$9f`, `$b0-$bf`, and `$c4-$df` NPC action families are dispatched through their source
 profiles/preflight, while organic high-action presentation/timing, object-to-object/source-tile
 collision, and other weapon execution remain open.

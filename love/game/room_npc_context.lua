@@ -1,6 +1,6 @@
 local Scripts = require("love.assets.map00_room_scripts")
-local Conditions = require("love.game.script_flag_conditions")
 local RoomSpawns = require("love.game.room_npc_spawns")
+local SetupRuntime = require("love.game.room_setup_runtime")
 
 local Context = {}
 Context.__index = Context
@@ -24,24 +24,29 @@ function Context:activate(room)
         return { ok = false, error = "map $00 room is outside the 16x16 source table" }
     end
     local record = self.rooms[room.z * 16 + room.x + 1]
-    local matches = {}
-    for _, candidate in ipairs(record.npc_type_candidates) do
-        local matched = Conditions.matches(self.progression, candidate.conditions)
-        if not matched.ok then return matched end
-        if matched.matched then matches[#matches + 1] = candidate end
-    end
-    if #matches > 1 then return { ok = false, error = "room has multiple matching NPC setup candidates" } end
-    self.active_room = { x = room.x, z = room.z }
-    if #matches == 0 then
+    local selected_room = { x = room.x, z = room.z }
+    if record.unsupported and not record.setup_program then
         self.spawns:clear()
-        return { ok = true, room = self.active_room, active = false, script_index = record.script_index }
+        self.active_room = selected_room
+        return { ok = true, room = selected_room, active = false,
+            script_index = record.script_index, unsupported = record.unsupported, flag_writes = {} }
     end
-    local candidate = matches[1]
-    local activation = self.spawns:activate(candidate.table_index)
+    local setup = SetupRuntime.evaluate(record.setup_program, self.progression)
+    if not setup.ok then return setup end
+    if not setup.active then
+        self.spawns:clear()
+        self.active_room = selected_room
+        return { ok = true, room = selected_room, active = false,
+            script_index = record.script_index, flag_writes = setup.flag_writes,
+            unsupported = setup.unsupported }
+    end
+    local activation = self.spawns:activate(setup.table_index)
     if not activation.ok then return activation end
-    activation.room, activation.active = self.active_room, true
-    activation.script_index, activation.conditions = record.script_index, candidate.conditions
-    activation.spawn_columns, activation.candidate_source = candidate.spawn_columns, candidate.source
+    self.active_room = selected_room
+    activation.room, activation.active = selected_room, true
+    activation.script_index, activation.flag_writes = record.script_index, setup.flag_writes
+    activation.unsupported = setup.unsupported
+    activation.spawn_columns = setup.spawn_columns
     return activation
 end
 

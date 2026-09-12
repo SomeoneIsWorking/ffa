@@ -5,6 +5,7 @@ local Collision = require("love.game.map00_tile_collision")
 local Roster = require("love.game.room_npc_roster")
 local Lifecycle = require("love.game.room_npc_lifecycle")
 local ChestBootstrap = require("love.app.chest_bootstrap")
+local SetupRuntime = require("love.game.room_setup_runtime")
 
 local RoomSession = {}
 RoomSession.__index = RoomSession
@@ -51,9 +52,16 @@ function RoomSession:activate(position, force)
         self.random.state0, self.random.state1 = previous_random.state0, previous_random.state1
         return failure(lifecycle_error)
     end
+    local committed = SetupRuntime.commit(roster.activation.flag_writes, self.progression)
+    if not committed.ok then
+        self.random.state0, self.random.state1 = previous_random.state0, previous_random.state1
+        return committed
+    end
     self.active_room = room
     self.current = { actors = roster.entries, lifecycle = lifecycle,
-        spawn_types = roster.activation.spawn_types }
+        spawn_types = roster.activation.spawn_types,
+        script_index = roster.activation.script_index,
+        unsupported_script = roster.activation.unsupported }
     return { ok = true, changed = true, room = room, current = self.current }
 end
 
