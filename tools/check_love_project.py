@@ -84,6 +84,8 @@ LUA_FILES = (
     "love/game/message_controller.lua",
     "love/game/message_selftest.lua",
     "love/render/message.lua",
+    "love/assets/npc_chest_scripts.lua",
+    "love/assets/npc_chest_scripts_selftest.lua",
     "love/game/npc_death_rewards.lua",
     "love/game/script_flag_conditions.lua",
     "love/game/script_events.lua",

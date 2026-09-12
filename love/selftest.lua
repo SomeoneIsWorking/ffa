@@ -560,7 +560,7 @@ assert(rabite and rabite.actor_name == "NPC_RABBITE" and rabite.stat_table_index
 local rabite_pose = Npc.decode_pose(rabite, 0, 0)
 assert(rabite_pose and #rabite_pose.tiles == 2 and rabite_pose.source_tiles[1] == 1)
 local rabite_stats = Npc.decode_stats(real_rom, rabite.stat_table_index)
-assert(rabite_stats and rabite_stats.speed == 6 and rabite_stats.physical_defense == 1)
+assert(rabite_stats and rabite_stats.speed == 6 and rabite_stats.physical_defense == 1); assert(require("love.assets.npc_chest_scripts_selftest").run(real_rom))
 local projectile_tables, projectile_table_error = ProjectileAssets.decode_definitions(real_rom)
 assert(projectile_tables and not projectile_table_error)
 local projectile_definition_count = 0

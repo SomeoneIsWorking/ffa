@@ -3,6 +3,7 @@ local Npc = {}
 Npc.NPC_TABLE_FILE_OFFSET = 0xDF5A
 Npc.NPC_DATA_RECORD_BYTES = 0x18
 Npc.NPC_DATA_RECORD_COUNT = 191
+Npc.CHEST_SCRIPT_INDEX_OFFSET = 0x16
 Npc.NPC_STATS_TABLE_FILE_OFFSET = 0xD9FE
 Npc.NPC_STATS_RECORD_BYTES = 0x0E
 Npc.NPC_STATS_RECORD_COUNT = 98
@@ -188,6 +189,30 @@ function Npc.decode_stats(rom, stat_index)
         experience = record:byte(13),
         gold = record:byte(14),
     }
+end
+
+function Npc.decode_chest_script_indices(rom)
+    local table_end = Npc.NPC_TABLE_FILE_OFFSET
+        + Npc.NPC_DATA_RECORD_COUNT * Npc.NPC_DATA_RECORD_BYTES
+    if type(rom) ~= "string" or table_end > #rom then
+        return failure("NPC table is out of bounds while collecting death-chest scripts")
+    end
+    local by_script, indices = {}, {}
+    for actor_id = 0, Npc.NPC_DATA_RECORD_COUNT - 1 do
+        local offset = Npc.NPC_TABLE_FILE_OFFSET + actor_id * Npc.NPC_DATA_RECORD_BYTES
+        local script_index = read_u16(rom, offset + Npc.CHEST_SCRIPT_INDEX_OFFSET)
+        if not script_index then return failure("NPC death-chest script field is truncated") end
+        if script_index ~= 0 then
+            if not by_script[script_index] then
+                by_script[script_index] = {}
+                indices[#indices + 1] = script_index
+            end
+            by_script[script_index][#by_script[script_index] + 1] = actor_id
+        end
+    end
+    table.sort(indices)
+    return { ok = true, script_indices = indices, actor_ids_by_script = by_script,
+        source = { bank = 3, cpu_address = 0x5F5A, rom_offset = Npc.NPC_TABLE_FILE_OFFSET } }
 end
 
 function Npc.decode_behavior_table(rom)

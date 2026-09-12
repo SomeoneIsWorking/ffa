@@ -46,6 +46,15 @@ function Pointers.source_for_index(rom, script_index)
     return source
 end
 
+function Pointers.source_for_call_operands(high_byte, low_byte, rom_size)
+    if type(high_byte) ~= "number" or type(low_byte) ~= "number"
+        or high_byte ~= math.floor(high_byte) or low_byte ~= math.floor(low_byte)
+        or high_byte < 0 or high_byte > 0xFF or low_byte < 0 or low_byte > 0xFF then
+        return failure("sCALL operands must be unsigned bytes")
+    end
+    return Pointers.source_for_packed((high_byte * 0x100) + low_byte, rom_size)
+end
+
 function Pointers.source_for_file_offset(file_offset)
     local bank = math.floor(file_offset / 0x4000)
     return { bank = bank, cpu_address = 0x4000 + file_offset % 0x4000,
