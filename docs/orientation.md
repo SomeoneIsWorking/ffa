@@ -193,7 +193,8 @@ room-story state, and complete room reconstruction are not yet part of the LÖVE
 An explicit `--probe`
 option can attach `love/app/probe.lua` to the forked
 engine's optional `love.probe` module; the adapter maps bounded form commands to the normal input
-owner and publishes a JSON snapshot, while ordinary LÖVE runs never load that module. The fork's
+owner and publishes a JSON snapshot with room-story state/source instruction and semantic
+music-request count, while ordinary LÖVE runs never load that module. The fork's
 `--headless` engine option disables window/graphics/audio and physical input modules while retaining
 updates, events, data, and filesystem; `main.lua` ends an `--engine-smoke` after update in that mode.
 This slice is executable under the maintained LÖVE fork and is self-tested with LuaJIT. It has not

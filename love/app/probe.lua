@@ -86,18 +86,30 @@ function ProbeController:publish(app)
     local room = app.room_session and app.room_session.current
     local room_script_index = room and room.script_index or -1
     local room_script_unported = room and room.unsupported_script ~= nil or false
+    local story_session = app.room_story_session
+    local story_runner = story_session and story_session.runner
+    local story_state = story_runner and story_runner.state or "none"
+    local story_source = story_runner and story_runner.frames
+        and story_runner.frames[#story_runner.frames]
+        and story_runner.frames[#story_runner.frames].source_key or -1
+    local story_instruction = story_runner and story_runner.frames
+        and story_runner.frames[#story_runner.frames]
+        and story_runner.frames[#story_runner.frames].instruction or -1
+    local story_error = story_runner and story_runner.error or ""
+    local music_request_count = app.room_story_events and #app.room_story_events.music_requests or 0
     local state
     if not simulation then
         state = string.format('{"ready":false,"error":%s}', json_string(app.error_message or "not ready"))
     else
         state = string.format(
-            '{"ready":true,"tick":%d,"x":%s,"y":%s,"z":%s,"facing":%s,"walking":%s,"attack_active":%s,"attack_step":%d,"last_hit_target":%d,"last_collision_direction":%d,"last_hit_damage":%d,"player_hp":%d,"projectile_count":%d,"last_player_damage":%d,"room_script_index":%d,"room_script_unported":%s,"rejected_commands":%d}',
+            '{"ready":true,"tick":%d,"x":%s,"y":%s,"z":%s,"facing":%s,"walking":%s,"attack_active":%s,"attack_step":%d,"last_hit_target":%d,"last_collision_direction":%d,"last_hit_damage":%d,"player_hp":%d,"projectile_count":%d,"last_player_damage":%d,"room_script_index":%d,"room_script_unported":%s,"room_story_state":%s,"room_story_source":%d,"room_story_instruction":%d,"room_story_error":%s,"room_story_music_requests":%d,"rejected_commands":%d}',
             simulation.tick_count, json_number(simulation.position.x), json_number(simulation.position.y),
             json_number(simulation.position.z), json_string(simulation.facing), tostring(simulation.walking),
             tostring(attack_active), attack_step, last_hit_target, last_collision_direction,
             last_hit_damage, app.player_vitals and app.player_vitals.current_hp or -1,
             projectile_count, last_player_damage, room_script_index, tostring(room_script_unported),
-            self.rejected_commands)
+            json_string(story_state), story_source, story_instruction, json_string(story_error),
+            music_request_count, self.rejected_commands)
     end
     assert(self.engine_probe.setState(state), "engine probe rejected the state snapshot")
 end

@@ -743,8 +743,9 @@ the source six-byte pending-pose selector on ready ticks and refreshes the decod
 action changes facing. The shared tile billboard renders those poses with the source horizontal
 flip bit.
 `love/app/probe.lua` maps bounded commands from the optional forked engine probe module through the
-normal input owner and publishes a bounded simulation snapshot; its Lua selftest covers both an
-accepted input command and a rejected non-command request.
+normal input owner and publishes a bounded simulation snapshot, including the active room-story
+state/source instruction, failure text, and semantic music-request count; its Lua selftest covers
+both an accepted input command and a rejected non-command request plus active/inactive story views.
 `love/assets/attack.lua` decodes the source sword header and all sixteen directional programs, the
 96-entry attack-frame pointer table, the 65 public item/spell frame selections with source control-bit
 follow-ups, Fire's runtime-requested terminal family, and Fire's 16 bounded homing patterns; `love/game/active_attack.lua` advances the
