@@ -772,7 +772,11 @@ menu seam. `love/assets/progression.lua` decodes the real 101-entry XP table and
 status panes and growth dialogs; their selftests cover the threshold gate, source choice row,
 stat/resource caps, combat-refresh seam, and delayed input around every window transition. Source
 level-up audio, authored trigger integration, room-story state, and full room reconstruction remain
-unported.
+unported. `love/game/message_decoder.lua` decodes source sMSG controls and glyphs, and
+`love/game/message_controller.lua` owns page reveal, acknowledgement, and source setup/row/close
+timing through `App:begin_message`; its production app boundary and negative decoder cases are
+self-tested. Dialogue is not yet naturally reachable because room-script trigger discovery and
+execution remain unported.
 Reward-class NPC deaths now use the source XP/gold bonus and three-byte drop sequence at the LÖVE NPC
 recovery boundary, and the bounded script-event owner can apply flag, money, and inventory operations;
 normal sword records now execute through source-tile and authored-floor preflight. Equipped offensive

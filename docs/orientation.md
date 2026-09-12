@@ -83,7 +83,11 @@ boundary. `love/assets/progression.lua` decodes the source threshold and growth-
 `love/game/level_up.lua` owns the confirmed four-choice stat transition and HP/MP recomputation through
 those owners; `love/game/level_up_window.lua` owns the source setup/row/content/close lifecycle for
 the ordered status panes and growth dialogs; and `love/render/level_up.lua` presents the current modal
-state. Source level-up audio and room-story triggers remain separate gameplay boundaries.
+state. `love/game/message_decoder.lua` decodes source sMSG controls and glyphs, while
+`love/game/message_controller.lua` owns page reveal, acknowledgement, and the same setup/row/close
+window lifecycle; `love/render/message.lua` is its presentation adapter. `App:begin_message` exposes
+that boundary to the session, but room-script trigger discovery and execution remain separate gaps.
+Source level-up audio and room-story triggers remain separate gameplay boundaries.
 `love/game/save_codec.lua`
 persists these owners in schema v3 alongside the player/status/RNG checkpoint.
 `love/game/npc_death_rewards.lua` applies the source reward-class XP/gold formulas and three-byte drop

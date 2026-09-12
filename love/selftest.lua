@@ -188,9 +188,9 @@ PlayerStatusSelftest.run()
 ProgressionSelftest.run()
 assert(LevelUpSelftest.run())
 assert(require("love.game.level_up_window_selftest").run())
+assert(require("love.game.message_selftest").run())
 assert(PlayerEffectsSelftest.run())
-RomSetupSelftest.run()
-RomArchiveSelftest.run()
+RomSetupSelftest.run(); RomArchiveSelftest.run()
 local attack_record = {
     collision_flags = 0x30,
     object_id = 2,

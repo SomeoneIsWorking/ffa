@@ -21,6 +21,7 @@ local ProgressionAssets = require("love.assets.progression")
 local Inventory = require("love.game.inventory")
 local Progression = require("love.game.progression")
 local LevelUp = require("love.game.level_up")
+local MessageController = require("love.game.message_controller")
 local Random = require("love.game.random")
 local PlayerStatus = require("love.game.player_status")
 local PlayerVitals = require("love.game.player_vitals")
@@ -42,6 +43,7 @@ local RomSetupRender = require("love.render.rom_setup")
 local StatusRender = require("love.render.status")
 local NativeMenuRender = require("love.render.native_menu")
 local LevelUpRender = require("love.render.level_up")
+local MessageRender = require("love.render.message")
 
 local App = {}
 App.__index = App
@@ -90,6 +92,7 @@ function App.new(filesystem, arguments)
         inventory = nil,
         progression = nil,
         level_up = nil,
+        message_controller = MessageController.new(),
         last_level_up = nil,
         player_vitals = nil,
         player_mana = nil,
@@ -222,6 +225,7 @@ function App:load(rom_bytes)
     self.error_message = nil
     self.level_up = nil
     self.last_level_up = nil
+    self.message_controller:reset()
     local rom = rom_bytes
     if not rom and self.rom_path then
         local selected = self.rom_setup.store:accept_path(self.rom_path)
@@ -394,6 +398,15 @@ function App:load(rom_bytes)
     self.simulation.poses = self.player_poses
 end
 
+function App:begin_message(bytes, hero_name, heroine_name)
+    if not self.simulation or not self.world then
+        return { ok = false, error = "message requires an initialized native session" }
+    end
+    local source = self.world:source_pixel_position(self.simulation.position)
+    if not source then return { ok = false, error = "message player position has no source projection" } end
+    return self.message_controller:begin(bytes, source.y, hero_name, heroine_name)
+end
+
 function App:keypressed(key)
     if not self.rom_ready then
         local setup_result = self.rom_setup:keypressed(key)
@@ -467,11 +480,12 @@ function App:update(delta_seconds)
     local ticks = 0
     while self.accumulator >= App.FIXED_STEP_SECONDS and ticks < tick_limit do
         local frame = self.input:consume_frame()
-        local menu_active = self:advance_save_menu(frame)
-        local level_up_active = not menu_active and self:advance_level_up(frame)
-        local status_active = not menu_active and not level_up_active
+        local message_active = self:advance_message(frame)
+        local menu_active = not message_active and self:advance_save_menu(frame)
+        local level_up_active = not message_active and not menu_active and self:advance_level_up(frame)
+        local status_active = not message_active and not menu_active and not level_up_active
             and self:advance_status_window(self.input.held_buttons)
-        if not menu_active and not level_up_active and not status_active then
+        if not message_active and not menu_active and not level_up_active and not status_active then
             self:tick_player_status()
             local timer_result = self.player_effects:advance_normal_timers()
             assert(timer_result.ok, timer_result.error)
@@ -527,6 +541,13 @@ function App:update(delta_seconds)
     end
 end
 
+function App:advance_message(frame)
+    if not self.message_controller:is_active() then return false end
+    local result = self.message_controller:tick(frame.newly_pressed_buttons)
+    assert(result.ok, result.error)
+    return true
+end
+
 function App:draw()
     local width, height = love.graphics.getDimensions()
     if self.error_message then
@@ -543,6 +564,7 @@ function App:draw()
     Diorama.draw(self.world, self.simulation, width, height, self.props, self.actors,
         self.projectile_runtime.projectiles)
     StatusRender.draw(self.status_infliction:view(), width, height)
+    MessageRender.draw(self.message_controller:view(), width, height)
     if self.level_up then
         LevelUpRender.draw(self.level_up:view(self.player_stats.values), width, height)
     end
