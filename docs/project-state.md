@@ -729,25 +729,27 @@ remaining suffix is unported. `love/assets/room_story_program.lua` now decodes a
 NPC table/spawn operands and explicit unsupported boundaries without retaining ROM bytes.
 `love/game/room_story_runner.lua` executes supported suffix operations through call frames, exact
 trigger predicates, shared flag/music effects, source delays, the existing message controller, source
-`$FC`/`$FD` NPC spawning, `$B0` room-tile mutation, the blocking `$80` player step, and source `$A0`
-Chocobo conversion. The player-step owner advances the existing fixed-step simulation until the source
+`$FC`/`$FD` NPC spawning, `$B0` room-tile mutation, the blocking `$80` player step, source `$A0`/`$A1`
+Chocobo and Chocobot conversion, and source `$BD` fade, `$BF` flash, and `$FB` shake effects. The player-step owner advances the existing fixed-step simulation until the source
 movement axis reaches its next 8-pixel boundary, completing blocked moves without hanging the story.
-The player-form owner applies the source `$A0` nearest-8-pixel snap, `$E1` collision class, combat
-suppression, and decoded Chocobo tile-order page. `love/game/room_art_runtime.lua` owns
+The player-form owner applies the source `$A0`/`$A1` nearest-8-pixel snap, `$E1`/`$F1` collision
+classes, combat suppression, and decoded Chocobo/Chocobot tile-order pages. The visual-effect owner
+preserves the source-timed fade palette stages, flash phases, and screen-shake offsets.
+`love/game/room_art_runtime.lua` owns
 copy-on-write source-room art views so a mutation invalidates the static presentation cache without
 mutating decoded collision data. `RoomStorySession` is composed on room activation and blocks gameplay
 while it is active. The semantic event sink records music requests but no room music is audible yet;
-the remaining corpus boundaries are `$BD` fade-to-black and `$FB` screen shake,
-so complete natural dialogue coverage is not established.
+the remaining corpus boundaries are `$BA` special effects and `$F3` instant room loads, so complete
+natural dialogue coverage is not established.
 The LÖVE app now decodes the ROM's 96 font and 48 status-bar tiles during initialization. Its
 reachable chest-message, room-story-message, and projectile-status overlays draw the source `$77..$7f` frame and FFA
 glyphs with inclusive window dimensions, top-to-bottom visible rows, and player-relative dialog
 placement; a production-interface test exercises those render calls without a window. The status-bar
 tiles are decoded but not yet presented as the live HUD. Room-entry story sessions now start from
 the source room lifecycle and hold gameplay through supported messages and source NPC table/spawn
-operations, room-art mutations, the blocking `$80` player-step operation, and `$A0` Chocobo conversion;
-the 41-program corpus retains `$BD` and `$FB` boundaries, so complete natural dialogue coverage is not
-established.
+operations, room-art mutations, the blocking `$80` player-step operation, `$A0`/`$A1` Chocobo and
+Chocobot conversion, and source-timed `$BD`/`$BF`/`$FB` visual effects; the 41-program corpus retains
+`$BA` and `$F3` boundaries, so complete natural dialogue coverage is not established.
 `love/game/npc_actor.lua` consumes
 the source six-byte pending-pose selector on ready ticks and refreshes the decoded row when an
 action changes facing. The shared tile billboard renders those poses with the source horizontal

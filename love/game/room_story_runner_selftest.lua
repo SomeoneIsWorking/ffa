@@ -19,8 +19,13 @@ local function effects(flags, player_step_complete)
             return { ok = true, complete = player_step_complete ~= false, movement = "started" }
         end
         if command.op == "player_on_chocobo" then return { ok = true, form = "chocobo" } end
+        if command.op == "player_on_chocobot" then return { ok = true, form = "chocobot" } end
+        if command.op == "fade_to_black" or command.op == "flash_screen" or command.op == "shake_screen" then
+            return { ok = true, complete = player_step_complete ~= false, kind = command.op }
+        end
         return { ok = true }
-    end, tick_player_step = function() return { ok = true, complete = true } end }
+    end, tick_player_step = function() return { ok = true, complete = true } end,
+        tick_visual_effect = function() return { ok = true, complete = true } end }
 end
 
 local function decode(bytes)
@@ -80,6 +85,21 @@ function Selftest.run()
     assert(form:start(form_root, { collision_flags = 0xC9, player_facing = 0 }).active)
     assert(form:tick().last_event.effect.form == "chocobo"
         and form:tick().state == Runner.COMPLETED)
+    local robot_root, robot_programs = decode(string.char(0xA1, 0x00))
+    local robot = Runner.new(robot_programs, effects({}))
+    assert(robot:start(robot_root, { collision_flags = 0xC9, player_facing = 0 }).active)
+    assert(robot:tick().last_event.effect.form == "chocobot"
+        and robot:tick().state == Runner.COMPLETED)
+    local visual_root, visual_programs = decode(string.char(0xBD, 0x00))
+    local visual = Runner.new(visual_programs, effects({}, false))
+    assert(visual:start(visual_root, { collision_flags = 0xC9, player_facing = 0 }).active)
+    assert(visual:tick().state == Runner.WAITING_VISUAL_EFFECT)
+    assert(visual:tick().state == Runner.RUNNING and visual:tick().state == Runner.COMPLETED)
+    local flash_root, flash_programs = decode(string.char(0xBF, 0x00))
+    local flash = Runner.new(flash_programs, effects({}, false))
+    assert(flash:start(flash_root, { collision_flags = 0xC9, player_facing = 0 }).active)
+    assert(flash:tick().state == Runner.WAITING_VISUAL_EFFECT)
+    assert(flash:tick().state == Runner.RUNNING and flash:tick().state == Runner.COMPLETED)
     return true
 end
 

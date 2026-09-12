@@ -129,6 +129,7 @@ function App.new(filesystem, arguments)
         chest_session = nil,
         room_story_session = nil,
         room_story_events = nil,
+        room_story_visual_effects = nil,
         simulation = nil,
         control = nil,
         error_message = nil,
@@ -185,11 +186,14 @@ function App:activate_room(force)
     self.chests = current.lifecycle.chests
     self.chest_session = chest_session
     self.room_story_session = nil
+    self.room_story_events = nil
+    self.room_story_visual_effects = nil
     if current.story_source and current.story_programs
         and current.story_programs[current.story_source.rom_offset] then
         local story = RoomStoryBootstrap.start(self, current, FACING_INDEX)
         if not story.ok then return story end
         self.room_story_session, self.room_story_events = story.session, story.events
+        self.room_story_visual_effects = story.visual_effects
     end
     self.npc_runtime:set_targets(self.targets, self.world, self.random_state, self.behavior_table,
         self.prop_collision, self.progression, current.spawn_types)
@@ -283,6 +287,7 @@ function App:load(rom_bytes)
     self.chest_session = nil
     self.room_story_session = nil
     self.room_story_events = nil
+    self.room_story_visual_effects = nil
     self.message_controller:reset()
     local rom = rom_bytes
     if not rom and self.rom_path then
@@ -669,7 +674,7 @@ function App:draw()
         return
     end
     Diorama.draw(self.world, self.simulation, width, height, self.props, self.actors,
-        self.projectile_runtime.projectiles, self.chests, self.map_art)
+        self.projectile_runtime.projectiles, self.chests, self.map_art, self.room_story_visual_effects)
     local hud_drawn, hud_error = self.status_hud:draw({ hp = self.player_vitals.current_hp,
         mana = self.player_mana.current_mana, money = self.progression.money,
         will_charge = self.will_charge.charge }, width, height)
@@ -681,6 +686,9 @@ function App:draw()
     end
     NativeMenuRender.draw(self.player_menu:view(self.inventory.item_definitions, self.inventory.spell_definitions,
         self.inventory.equipment_definitions), width, height)
+    if self.room_story_visual_effects then
+        self.room_story_visual_effects:draw_overlay(width, height)
+    end
 end
 
 function App:release()
@@ -689,5 +697,4 @@ function App:release()
     self.status_hud, self.hud_font = nil, nil
     Diorama.release()
 end
-
 return App

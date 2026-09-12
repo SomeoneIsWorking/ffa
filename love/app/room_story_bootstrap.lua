@@ -3,6 +3,7 @@ local RoomStoryRunner = require("love.game.room_story_runner")
 local RoomStorySession = require("love.game.room_story_session")
 local RoomStorySpawns = require("love.game.room_story_spawns")
 local RoomStoryPlayerStep = require("love.game.room_story_player_step")
+local RoomStoryVisualEffects = require("love.game.room_story_visual_effects")
 
 local Bootstrap = {}
 
@@ -33,10 +34,22 @@ function Bootstrap.start(app, current, facing_index)
     end
     local player_step, player_step_error = RoomStoryPlayerStep.new(app.simulation, app.world)
     if not player_step then return { ok = false, error = player_step_error } end
+    local visual_effects = RoomStoryVisualEffects.new()
+    local function visual_effect(command)
+        if command.op == "tick_visual_effect" then return visual_effects:tick() end
+        if command.op == "fade_to_black" then return visual_effects:start_fade_to_black() end
+        if command.op == "flash_screen" then return visual_effects:start_flash_screen() end
+        if command.op == "shake_screen" then return visual_effects:start_shake_screen() end
+        return { ok = false, error = "unknown room story visual effect " .. tostring(command.op) }
+    end
     local events = RoomStoryEvents.new(app.progression, app.inventory, app.player_status,
         story_spawns, set_room_tile, function() return player_step:start() end,
         function() return player_step:tick() end,
-        function() return app.simulation:set_form("chocobo") end)
+        function(command)
+            local form = command.op == "player_on_chocobot" and "chocobot" or "chocobo"
+            return app.simulation:set_form(form)
+        end,
+        visual_effect)
     local runner = RoomStoryRunner.new(current.story_programs, events)
     if runner.error ~= "" then return { ok = false, error = runner.error } end
     local session, session_error = RoomStorySession.new(app.world, app.simulation,
@@ -44,7 +57,8 @@ function Bootstrap.start(app, current, facing_index)
     if not session then return { ok = false, error = session_error } end
     local started = session:start(current.story_source, facing_index[app.simulation.facing])
     if not started.ok then return started end
-    return { ok = true, started = true, session = session, events = events }
+    return { ok = true, started = true, session = session, events = events,
+        visual_effects = visual_effects }
 end
 
 return Bootstrap

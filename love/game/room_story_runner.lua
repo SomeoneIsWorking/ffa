@@ -5,6 +5,7 @@ Runner.__index = Runner
 Runner.IDLE, Runner.RUNNING, Runner.WAITING_MESSAGE, Runner.WAITING_DELAY =
     "idle", "running", "waiting_message", "waiting_delay"
 Runner.WAITING_PLAYER_STEP = "waiting_player_step"
+Runner.WAITING_VISUAL_EFFECT = "waiting_visual_effect"
 Runner.COMPLETED, Runner.FAILED = "completed", "failed"
 
 local function failure(message)
@@ -67,7 +68,7 @@ end
 function Runner:tick()
     if self.state == Runner.IDLE then return failure("cannot tick a room story before start") end
     if self.state == Runner.WAITING_MESSAGE or self.state == Runner.WAITING_DELAY
-        or self.state == Runner.WAITING_PLAYER_STEP then
+        or self.state == Runner.WAITING_PLAYER_STEP or self.state == Runner.WAITING_VISUAL_EFFECT then
         if self.state == Runner.WAITING_DELAY then
             self.delay_remaining = self.delay_remaining - 1
             if self.delay_remaining <= 0 then
@@ -79,6 +80,16 @@ function Runner:tick()
             end
             local result = self.effects:tick_player_step()
             if not result.ok then return self:_fail("room story player step failed: " .. result.error) end
+            self.last_event.effect = result
+            if result.complete then
+                self.pending, self.state = {}, Runner.RUNNING
+            end
+        elseif self.state == Runner.WAITING_VISUAL_EFFECT then
+            if type(self.effects.tick_visual_effect) ~= "function" then
+                return self:_fail("room story visual effect has no presentation owner")
+            end
+            local result = self.effects:tick_visual_effect()
+            if not result.ok then return self:_fail("room story visual effect failed: " .. result.error) end
             self.last_event.effect = result
             if result.complete then
                 self.pending, self.state = {}, Runner.RUNNING
@@ -166,11 +177,21 @@ function Runner:tick()
             self.pending = { kind = "player_step" }
             self.state = Runner.WAITING_PLAYER_STEP
         end
-    elseif instruction.op == "player_on_chocobo" then
+    elseif instruction.op == "player_on_chocobo" or instruction.op == "player_on_chocobot" then
         local result = self.effects:execute({ op = instruction.op })
-        if not result.ok then return self:_fail("room story chocobo-form operation failed: " .. result.error) end
+        if not result.ok then return self:_fail("room story player-form operation failed: " .. result.error) end
         frame.instruction = frame.instruction + 1
         self.last_event.effect = result
+    elseif instruction.op == "fade_to_black" or instruction.op == "flash_screen"
+        or instruction.op == "shake_screen" then
+        local result = self.effects:execute({ op = instruction.op })
+        if not result.ok then return self:_fail("room story visual effect failed: " .. result.error) end
+        frame.instruction = frame.instruction + 1
+        self.last_event.effect = result
+        if not result.complete then
+            self.pending = { kind = instruction.op }
+            self.state = Runner.WAITING_VISUAL_EFFECT
+        end
     elseif instruction.op == "set_npc_types" or instruction.op == "spawn_npc" then
         local command = { op = instruction.op }
         if instruction.op == "set_npc_types" then
@@ -201,6 +222,7 @@ end
 function Runner:is_active()
     return self.state == Runner.RUNNING or self.state == Runner.WAITING_MESSAGE
         or self.state == Runner.WAITING_DELAY or self.state == Runner.WAITING_PLAYER_STEP
+        or self.state == Runner.WAITING_VISUAL_EFFECT
 end
 
 function Runner:_trigger_matches(instruction)

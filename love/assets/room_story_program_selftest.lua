@@ -28,10 +28,17 @@ function Selftest.run(rom)
         and spawn.programs[0].instructions[1].operand == 7
         and spawn.programs[0].instructions[2].op == "spawn_npc"
         and spawn.programs[0].instructions[2].operand == 2)
-    local chocobo = Program.decode_set(string.char(0xA0, 0x00), {
+    local chocobo = Program.decode_set(string.char(0xA0, 0xA1, 0x00), {
         { bank = 13, cpu_address = 0x4000, rom_offset = 0 },
     })
-    assert(chocobo.ok and chocobo.programs[0].instructions[1].op == "player_on_chocobo")
+    assert(chocobo.ok and chocobo.programs[0].instructions[1].op == "player_on_chocobo"
+        and chocobo.programs[0].instructions[2].op == "player_on_chocobot")
+    local visual = Program.decode_set(string.char(0xBD, 0xBF, 0xFB, 0x00), {
+        { bank = 13, cpu_address = 0x4000, rom_offset = 0 },
+    })
+    assert(visual.ok and visual.programs[0].instructions[1].op == "fade_to_black"
+        and visual.programs[0].instructions[2].op == "flash_screen"
+        and visual.programs[0].instructions[3].op == "shake_screen")
     local tile = Program.decode_set(string.char(0xB0, 0x2A, 0x04, 0x05, 0x00), {
         { bank = 13, cpu_address = 0x4000, rom_offset = 0 },
     })
@@ -53,14 +60,28 @@ function Selftest.run(rom)
         assert(story.story_programs[story.story_source.rom_offset].instructions[1].op == "set_music")
         local has_player_step = false
         local has_chocobo_form = false
-        for _, program in pairs(story.story_programs) do
-            for _, instruction in ipairs(program.instructions) do
-                has_player_step = has_player_step or instruction.op == "player_step"
-                has_chocobo_form = has_chocobo_form or instruction.op == "player_on_chocobo"
+        local has_chocobot_form = false
+        local has_fade = false
+        local has_flash = false
+        local has_shake = false
+        for _, room_entry in ipairs(scripts.rooms) do
+            for _, program in pairs(room_entry.story_programs or {}) do
+                for _, instruction in ipairs(program.instructions) do
+                    has_player_step = has_player_step or instruction.op == "player_step"
+                    has_chocobo_form = has_chocobo_form or instruction.op == "player_on_chocobo"
+                    has_chocobot_form = has_chocobot_form or instruction.op == "player_on_chocobot"
+                    has_fade = has_fade or instruction.op == "fade_to_black"
+                    has_flash = has_flash or instruction.op == "flash_screen"
+                    has_shake = has_shake or instruction.op == "shake_screen"
+                end
             end
         end
         assert(has_player_step, "real room story corpus no longer exercises player-step decoding")
         assert(has_chocobo_form, "real room story corpus no longer exercises Chocobo-form decoding")
+        assert(has_chocobot_form, "real room story corpus no longer exercises Chocobot-form decoding")
+        assert(has_fade, "real room story corpus no longer exercises fade decoding")
+        assert(has_flash, "real room story corpus no longer exercises flash decoding")
+        assert(has_shake, "real room story corpus no longer exercises screen-shake decoding")
     end
     return true
 end

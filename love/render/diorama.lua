@@ -43,11 +43,16 @@ local function draw_projectiles(world, projectiles, projection)
     end
 end
 
-function Diorama.draw(world, player, width, height, props, actors, projectiles, chests, art)
+function Diorama.draw(world, player, width, height, props, actors, projectiles, chests, art, visual_effects)
     love.graphics.clear(0.035, 0.047, 0.075, 1)
     local camera = assert(world:project_position(player.position), "player has no authored presentation surface")
     local scene = scene_for(world, props, art)
     local projection = Projection.new(camera, width, height, scene.depth_extent)
+    local shake = visual_effects and visual_effects:shake_offset() or 0
+    if shake ~= 0 then
+        love.graphics.push()
+        love.graphics.translate(shake, 0)
+    end
     scene:draw(projection)
     if not sprite_gpu then sprite_gpu = SpriteGpu.new() end
     sprite_gpu:begin_frame()
@@ -63,6 +68,7 @@ function Diorama.draw(world, player, width, height, props, actors, projectiles, 
         PlayerRender.draw_fallback(player, px, py, projection.scale)
     end
     sprite_gpu:end_frame()
+    if shake ~= 0 then love.graphics.pop() end
 end
 
 function Diorama.release()
