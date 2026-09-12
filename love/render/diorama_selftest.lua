@@ -46,28 +46,43 @@ function Selftest.run()
 
     local previous_love = love
     local calls = {}
-    local vertices_sent
     local uploads = 0
-    local mesh = { release = function() calls[#calls + 1] = "release_mesh" end }
-    local shader = {
-        send = function(_, name, matrix)
-            assert(name == "authored_projection" and #matrix == 4)
-            calls[#calls + 1] = "matrix"
-        end,
-        release = function() calls[#calls + 1] = "release_shader" end,
-    }
+    local uploaded = {}
+    local origins = {}
+    local released_meshes, released_shaders = 0, 0
+    local sprite_pixels = {}
+    for index = 1, 64 do sprite_pixels[index] = 0 end
+    sprite_pixels[1] = 3
+    local player = { position = { x = 0, y = 2, z = 0 }, facing = "east",
+        poses = { poses = { { tiles = { sprite_pixels } } } } }
     love = { graphics = {
         clear = function() calls[#calls + 1] = "clear" end,
         setColor = function() end,
         newMesh = function(_, vertices, mode)
             assert(mode == "triangles")
             uploads = uploads + 1
-            vertices_sent = vertices
+            uploaded[uploads] = vertices
+            local mesh = { id = uploads, release = function()
+                released_meshes = released_meshes + 1
+                calls[#calls + 1] = "release_mesh"
+            end }
             return mesh
         end,
         newShader = function(source)
-            assert(source:find("authored_projection", 1, true))
-            return shader
+            assert(source:find("authored_projection", 1, true)
+                and source:find("authored_origin", 1, true))
+            return {
+                send = function(_, name, value)
+                    assert((name == "authored_projection" and #value == 4)
+                        or (name == "authored_origin" and #value == 3))
+                    if name == "authored_origin" then origins[#origins + 1] = value end
+                    calls[#calls + 1] = name == "authored_projection" and "matrix" or "origin"
+                end,
+                release = function()
+                    released_shaders = released_shaders + 1
+                    calls[#calls + 1] = "release_shader"
+                end,
+            }
         end,
         setDepthMode = function(mode, write)
             calls[#calls + 1] = mode and (mode .. tostring(write)) or "depth_off"
@@ -76,33 +91,53 @@ function Selftest.run()
             calls[#calls + 1] = value and "shader_on" or "shader_off"
         end,
         draw = function(value)
-            assert(value == mesh)
+            assert(value.id >= 1 and value.id <= uploads)
             calls[#calls + 1] = "mesh_draw"
         end,
         circle = function() calls[#calls + 1] = "player" end,
     } }
-    Diorama.draw(world, { position = { x = 0, y = 2, z = 0 }, facing = "east" }, 800, 600, props)
-    Diorama.draw(world, { position = { x = 0, y = 2, z = 0 }, facing = "east" }, 800, 600, props)
-    assert(uploads == 1, "unchanged authored world and props must reuse their GPU mesh")
-    assert(vertices_sent and #vertices_sent == 78,
+    Diorama.draw(world, player, 800, 600, props)
+    Diorama.draw(world, player, 800, 600, props)
+    assert(uploads == 2, "unchanged authored scene and pose must reuse both GPU meshes")
+    assert(#uploaded[1] == 78 and #uploaded[2] == 6,
         "production upload must contain terrain plus exposed authored prop faces")
-    Diorama.draw(world, { position = { x = 0, y = 2, z = 0 }, facing = "east" },
-        800, 600, {})
-    assert(uploads == 2, "changing prop placements must invalidate the static scene mesh")
+    player.position.x = 0.25
+    Diorama.draw(world, player, 800, 600, props)
+    assert(uploads == 2 and math.abs(origins[#origins][1] - 0.75) < 0.001,
+        "movement must update the world origin without rebuilding the unchanged pose")
+    local npc = { active = true, position = { x = 0, z = 0 },
+        pose = { tiles = { sprite_pixels } } }
+    local projectile = { position = { x = 0, z = 0 },
+        pose = { tiles = { sprite_pixels } } }
+    Diorama.draw(world, player, 800, 600, props, { npc }, { projectile })
+    assert(uploads == 4 and #uploaded[3] == 6 and #uploaded[4] == 6,
+        "NPC and projectile use the production world-space sprite pass")
+    Diorama.draw(world, player, 800, 600, props)
+    Diorama.draw(world, player, 800, 600, {})
+    assert(uploads == 5, "changing prop placements must invalidate only the static scene mesh")
     local replacement_world = {
         cells = world.cells, support_caps = world.support_caps,
         support_sides = world.support_sides, project_position = world.project_position,
     }
-    Diorama.draw(replacement_world,
-        { position = { x = 0, y = 2, z = 0 }, facing = "east" }, 800, 600)
+    Diorama.draw(replacement_world, player, 800, 600)
+    local walking_pose = { tiles = { sprite_pixels } }
+    player.poses.poses[5] = walking_pose
+    player.walking = true
+    Diorama.draw(replacement_world, player, 800, 600)
+    assert(uploads == 7, "changing a source pose must replace only its actor mesh")
+    player.poses = nil
+    Diorama.draw(replacement_world, player, 800, 600)
+    Diorama.release()
     love = previous_love
-    assert(uploads == 3 and vertices_sent and #vertices_sent == 18,
+    assert(uploads == 7 and #uploaded[6] == 18,
         "replacing the world must upload the new terrain and release the old scene")
-    assert(table.concat(calls, ","):find("matrix,lesstrue,shader_on,mesh_draw,shader_off,depth_off", 1, true),
-        "the static terrain and prop mesh must draw with depth writes before 2D actors")
-    assert(calls[#calls] == "player")
-    assert(table.concat(calls, ","):find("release_mesh,release_shader", 1, true),
-        "replacing an authored world must release its prior GPU resources")
+    local trace = table.concat(calls, ",")
+    assert(trace:find("matrix,origin,lesstrue,shader_on,mesh_draw,shader_off,depth_off", 1, true)
+        and trace:find("matrix,origin,lequaltrue,shader_on,mesh_draw,shader_off,depth_off", 1, true),
+        "static geometry and opaque actor pixels must share 3D projection and depth testing")
+    assert(released_meshes == uploads and released_shaders == 4,
+        "world replacement, pose changes, fallback, and shutdown must release GPU resources")
+    assert(trace:find("player", 1, true), "missing ROM art keeps the explicit diagnostic player marker")
     return true
 end
 

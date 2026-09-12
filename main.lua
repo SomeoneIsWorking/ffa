@@ -89,3 +89,7 @@ end
 function love.filedropped(file)
     app:filedropped(file)
 end
+
+function love.quit()
+    require("love.render.diorama").release()
+end

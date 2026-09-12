@@ -1,13 +1,13 @@
 local Diorama = {}
 local PlayerRender = require("love.render.player")
-local NpcRender = require("love.render.npc")
-local ProjectileRender = require("love.render.projectile")
 local Projection = require("love.render.projection")
 local StaticSceneGpu = require("love.render.static_scene_gpu")
+local SpriteGpu = require("love.render.sprite_gpu")
 
 local cached_world
 local cached_props
 local cached_scene
+local sprite_gpu
 
 local function scene_for(world, props)
     if cached_world ~= world or cached_props ~= props then
@@ -26,9 +26,9 @@ local function draw_actors(world, actors, projection)
     for _, actor in ipairs(actors or {}) do
         if actor.active ~= false then
             local position = presentation_position(world, actor.position)
-            local sx, sy = projection:screen({ x = position.x + 0.5,
-                y = position.y, z = position.z + 0.5 })
-            NpcRender.draw(actor, sx, sy, projection.scale)
+            sprite_gpu:draw(actor, actor.pose,
+                { x = position.x + 0.5, y = position.y, z = position.z + 0.5 },
+                projection, "actor")
         end
     end
 end
@@ -36,9 +36,9 @@ end
 local function draw_projectiles(world, projectiles, projection)
     for _, projectile in ipairs(projectiles or {}) do
         local position = presentation_position(world, projectile.position)
-        local sx, sy = projection:screen({ x = position.x + 0.5,
-            y = position.y, z = position.z + 0.5 })
-        ProjectileRender.draw(projectile, sx, sy, projection.scale)
+        sprite_gpu:draw(projectile, projectile.pose,
+            { x = position.x + 0.5, y = position.y, z = position.z + 0.5 },
+            projection, "projectile")
     end
 end
 
@@ -48,11 +48,26 @@ function Diorama.draw(world, player, width, height, props, actors, projectiles, 
     local scene = scene_for(world, props)
     local projection = Projection.new(camera, width, height, scene.depth_extent)
     scene:draw(projection)
+    if not sprite_gpu then sprite_gpu = SpriteGpu.new() end
+    sprite_gpu:begin_frame()
     draw_actors(world, actors, projection)
     draw_actors(world, chests, projection)
     draw_projectiles(world, projectiles, projection)
-    local px, py = projection:screen({ x = camera.x + 0.5, y = camera.y, z = camera.z + 0.5 })
-    PlayerRender.draw(player.poses, player, px, py, projection.scale)
+    local player_anchor = { x = camera.x + 0.5, y = camera.y, z = camera.z + 0.5 }
+    local pose = PlayerRender.pose(player.poses, player)
+    if pose then
+        sprite_gpu:draw(player, pose, player_anchor, projection, "actor")
+    else
+        local px, py = projection:screen(player_anchor)
+        PlayerRender.draw_fallback(player, px, py, projection.scale)
+    end
+    sprite_gpu:end_frame()
+end
+
+function Diorama.release()
+    if cached_scene then cached_scene:release() end
+    if sprite_gpu then sprite_gpu:release() end
+    cached_world, cached_props, cached_scene, sprite_gpu = nil, nil, nil, nil
 end
 
 return Diorama

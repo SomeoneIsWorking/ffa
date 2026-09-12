@@ -51,8 +51,8 @@ room boundary replaces its NPCs and chests; loading a checkpoint rebuilds the sa
 actors instead of serializing them. Movement follows map-wide raised support contours across room
 seams, including the eastern exit from the authored spawn. The current view renders authored floors,
 1/16-lattice raised caps, cliff sides, and exposed authored voxel prop faces in one depth-tested 3D
-scene mesh. FFA sprites still draw as projected 2D overlays, so their occlusion and final terrain
-art are unfinished. Source
+scene mesh. Opaque decoded player, NPC, and projectile pixels also use that world-space depth pass;
+source animation coverage and final terrain art remain unfinished. Source
 actors render their selected poses; attack-record
 collision, physical damage/recovery, the direct NPC behavior/action family, and the bounded source
 `$02` enemy projectile families are

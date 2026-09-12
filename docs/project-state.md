@@ -834,14 +834,22 @@ the Godot reference's 1/16-cell voxel centres, deduplicates world voxels, and em
 exposed cliff sides. A real-ROM app selftest finds more than 1,000 cap voxels and raised coverage on
 both sides of the lower-east X=80 room seam; source position (79.5,44.5) projects to (79.5,3,47.5).
 The renderer builds one world-space floor/cap/side/prop triangle mesh and uses one orthographic 3D
-matrix for GPU depth-tested static geometry and CPU projected billboards. The prop mesh ports the
+matrix for GPU depth-tested static geometry and opaque FFA sprite quads. The prop mesh ports the
 Godot reference's centered 1/16 VOX-axis mapping, palette, and exposed-face occupancy test;
 adjacent voxels omit both hidden internal faces. A windowless production-interface test checks
 terrain and prop vertices, the camera matrix, static mesh reuse/invalidation, and depth-write draw order.
+`love/render/sprite_geometry.lua` retains the previous tile/pixel layout, FFA palette, per-tile OAM
+X-flip, and 0.2-cell visual foot lift while placing each nonzero pixel in an upright world-space
+quad. `love/render/sprite_gpu.lua` depth-tests those opaque player/NPC/projectile quads against the
+static scene and reuses one mesh per live actor pose, releasing replaced and retired meshes. Pure
+tests project representative actor and projectile corners back to their old screen coordinates and
+exercise horizontal flip; a production-interface test checks depth-writing draw order, pose-change
+replacement, fallback, and GPU release.
 Both the maintained LÖVE 12 fork and installed LÖVE 11.5 complete real-ROM graphics smoke using
 SDL's offscreen video driver with no desktop display or audio driver. A 1280×720 offscreen capture
-was inspected: raised caps, vertical cliff faces, adjacent floors, authored props, and the FFA player
-are visible. This establishes the static geometry pass, not final actor occlusion or art fidelity.
+was inspected on both engines: raised caps, vertical cliff faces, adjacent floors, authored props,
+and the depth-tested FFA player are visible. This establishes an opaque sprite depth path, not
+complete actor occlusion across natural gameplay or art fidelity.
 Engine smoke now exits nonzero on app initialization errors or a rejected explicit ROM; the prior
 zero exit did not establish gameplay readiness.
 
@@ -849,7 +857,8 @@ Gap: complete FFA-derived art coverage, organic high-action actor timing,
 decoded status-window art/audio, non-projectile status sources, object-to-object and source-tile collision
 outside map-$00 normal attack records,
 follow-up non-sword attack states and Fire homing/terminal behavior, source-timed level-up window/audio, room-script trigger integration, audio, room-story persistence/reconstruction,
-full UI, actor depth occlusion, FFA-derived terrain materials, and complete 3D scene integration
+full UI, representative moving actor/terrain/prop occlusion verification, FFA-derived terrain
+materials, and complete 3D scene integration
 have not been ported. The optional
 interactive probe still requires a built `LOVE_PROBE=ON` forked engine; the installed stock binary
-cannot expose that control channel. The static 3D pass alone is not proof of the final scene.
+cannot expose that control channel. The current 3D passes alone are not proof of the final scene.

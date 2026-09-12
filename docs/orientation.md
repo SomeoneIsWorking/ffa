@@ -48,13 +48,13 @@ checked-in authored prop placements and voxel models, while `love/world/prop_col
 their solid feet footprints without changing terrain floors; `love/world/actors.lua` parses the six
 authored actor placements; `love/render/prop_geometry.lua` emits the same centered, exposed-face
 voxel geometry as the Godot reference; and `love/render/diorama.lua` composes the static 3D
-terrain/prop pass with projected sprite overlays.
+terrain/prop pass with world-space opaque FFA sprite meshes and 2D UI.
 `bootstrap.py` validates and passes the configured base ROM, `love/assets/player.lua` decodes its
 normal/Moogle pose set, and `love/render/player.lua` presents the selected normal pose.
 `love/assets/npc.lua` decodes source NPC definitions and bounded actor poses, while
 `love/assets/npc_roster.lua` binds those definitions to source-room spawns; authored actor placements
-remain editor/no-ROM fixtures. `love/render/npc.lua`
-shares the tile billboard and palette owners with the player. `love/game/npc_behavior.lua` selects
+remain editor/no-ROM fixtures. `love/render/sprite_geometry.lua` shares the source palette,
+per-tile OAM X-flip, and projected pixel placement for player and NPCs. `love/game/npc_behavior.lua` selects
 source actions, `love/game/npc_action.lua` owns the direct turn/face/step/walk family, and
 `love/game/npc_collision_adapter.lua` owns the shared high-action collision preflight, while
 `love/game/npc_object_jump.lua`, `love/game/npc_object_jump_handler.lua`,
@@ -64,7 +64,8 @@ profiles and timing families;
 owns collection/recovery scheduling and emits source `$02` projectile requests. `love/assets/projectile.lua`
 decodes the bounded projectile table, `love/game/npc_projectile.lua` owns the `$60/$62/$72` movement
 families, `love/game/projectile_runtime.lua` owns three runtime slots and player-hit events, and
-`love/render/projectile.lua` presents decoded projectile tiles. `love/game/player_status.lua` owns
+`love/render/sprite_gpu.lua` uploads their opaque tile geometry with bounded per-actor mesh reuse.
+`love/game/player_status.lua` owns
 the bounded persistent status field, second-roll infliction mask, and periodic Poison/Fuji deltas;
 `love/game/status_infliction.lua` owns the source-timed deferred scan, fresh-button dismissal, and
 completion boundary, while `love/render/status.lua` only draws its visible window state. Organic
@@ -133,9 +134,11 @@ source-projected support keeps its unshifted X/Z for movement, while `Terrain:pr
 shifts presentation Z by its height, matching the Godot reference. `terrain_geometry.lua` emits
 floor, floor-edge, cap, and cliff-side triangles; `prop_geometry.lua` emits centered exposed faces
 from the checked-in voxel models; and `static_scene_gpu.lua` uploads one depth-tested mesh per
-authored world and prop set. `projection.lua` owns one matrix shared by the GPU static scene and
-CPU billboard placement. `diorama.lua` composes that pass with FFA-sprite overlays, which do not
-yet participate in scene depth testing. For a graphics observation without a visible
+authored world and prop set. `projection.lua` owns one matrix shared by static geometry and
+world-space FFA sprite quads. `sprite_geometry.lua` preserves the previous pixel positions and
+per-tile X-flip, while `sprite_gpu.lua` reuses an opaque mesh per live actor/projectile pose and
+releases retired ones; both use `world_mesh_gpu.lua`'s shader/depth contract. `diorama.lua`
+composes those passes before the separate 2D UI. For a graphics observation without a visible
 desktop window, create `scratch/screenshots/` and run LÖVE with `SDL_VIDEODRIVER=offscreen`,
 `SDL_AUDIODRIVER=invalid`, `--capture-frame`, and the player-supplied `--ffa-rom` path; the explicit
 capture writes `scratch/screenshots/love-offscreen.png` and exits after presentation. Engine
@@ -402,7 +405,7 @@ Two things follow from this shape and are worth holding onto:
 | Dispatch directly ported Godot NPC actions | `godot/game/npc_action_dispatcher.gd`, `godot/game/npc_object_jump.gd`, `godot/game/npc_object_jump_handler.gd` — native no-op entries, turn, reverse, step, player-relative axis-facing `$09-$0d`, speed, face, speed-scaled timed walk-in-place, action `$1b` zero-movement physics/delay refresh, the `$20-$3f` and `$44-$5f` common wrappers, and the `$64-$7f` objectJumpHandler wrappers (including Rabite `$6c-$7b`); `npc_object_jump.gd` is the single `$7647` profile authority and exposes the aliased `$50-$5f` streams used by the high families |
 | Port `$90-$9f` cadenced NPC motion | `godot/game/npc_cadenced_motion.gd`, `godot/game/npc_high_motion_self_test.gd`, `godot/game/native_npc_actor.gd` — exact bank03 68-byte delay stream, runtime `+7` counter, delay 1/4 cadence, shared phase-zero `$5499` preflight, aliased `$50-$5f` profile dispatch, and modulo-256 local-coordinate toggles |
 | Port `$b0-$bf` melee NPC motion | `godot/game/npc_melee_motion.gd`, `godot/game/npc_high_motion_self_test.gd`, `godot/game/native_npc_actor.gd`, `godot/app/native_npc_roster.gd` — exact bank03 35-byte phase stream, runtime `+3` pending pose, six NPC_DATA pose bytes, shared phase-zero `$5499` preflight, aliased `$50-$5f` profile dispatch, and returned-phase local-coordinate toggles at 9 and 27 |
-| Present LÖVE NPC action poses | `love/game/npc_actor.lua`, `love/assets/npc.lua`, `love/render/npc.lua` — consume the runtime `+3` pose selector on the ready tick through the six decoded NPC_DATA bytes, decode the selected metasprite row, and refresh the same pose when an action changes facing |
+| Present LÖVE NPC action poses | `love/game/npc_actor.lua`, `love/assets/npc.lua`, `love/render/{sprite_geometry,sprite_gpu}.lua` — consume the runtime `+3` pose selector on the ready tick through the six decoded NPC_DATA bytes, decode the selected metasprite row, and refresh its world-space opaque mesh when an action changes facing |
 | Resolve LÖVE projectile shield protection | `love/game/player_shield_block.lua`, `love/game/projectile_runtime.lua` — apply FFA's player-facing/directional and elemental shield gate before projectile damage and random-byte consumption |
 | Port the shared NPC collision-gated movement | `godot/game/npc_collision_adapter.gd`, `godot/game/npc_collision_adapter_self_test.gd`, `godot/game/native_npc_actor.gd` — exact bank03 `$5499` offset lookup for `$90-$9f`, `$b0-$bf`, and `$c4-$df`, explicit room-local source bytes, nearest 8-pixel conversion, direction transform, collision-field bounds, mode gates, map-room translation for authored-floor occupancy, collision-low-nibble clear/restore, wrapper `$a4-$bf` pointer selection for `$c4-$df`, signed `$7fac-$7ffd` gridless displacement, and `$80` completion |
 | Present a Godot FFA actor | `godot/assets/ffa_npc_decoder.gd`, `godot/app/npc_billboard.gd`, `godot/app/native_npc_roster.gd` — initialization-time NPC_DATA/2bpp decoding, per-tile OAM X-flip, and billboard presentation for the authored actor kinds; `godot/game/native_npc_actor.gd` owns authored gameplay position, modulo-256 local-coordinate presentation, direction, pose selection, behavior/action state, and unsupported-action reporting |

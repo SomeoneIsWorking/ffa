@@ -1,0 +1,52 @@
+local WorldMeshGpu = {}
+WorldMeshGpu.__index = WorldMeshGpu
+
+local LEGACY_VERTEX_FORMAT = {
+    { "VertexPosition", "float", 3 },
+    { "VertexColor", "byte", 4 },
+}
+
+local VERTEX_FORMAT = {
+    { name = "VertexPosition", format = "floatvec3", location = 0 },
+    { name = "VertexColor", format = "unorm8vec4", location = 2 },
+}
+
+local SHADER = [[
+extern mat4 authored_projection;
+extern vec3 authored_origin;
+
+vec4 position(mat4 transform_projection, vec4 vertex_position)
+{
+    return authored_projection * vec4(vertex_position.xyz + authored_origin, 1.0);
+}
+
+vec4 effect(vec4 color, Image texture, vec2 texture_coords, vec2 screen_coords)
+{
+    return color;
+}
+]]
+
+function WorldMeshGpu.vertex_format()
+    return love._version_major == 12 and VERTEX_FORMAT or LEGACY_VERTEX_FORMAT
+end
+
+function WorldMeshGpu.new()
+    return setmetatable({ shader = love.graphics.newShader(SHADER) }, WorldMeshGpu)
+end
+
+function WorldMeshGpu:draw(mesh, projection, origin, compare)
+    self.shader:send("authored_projection", projection.matrix)
+    self.shader:send("authored_origin", { origin.x, origin.y, origin.z })
+    love.graphics.setColor(1, 1, 1, 1)
+    love.graphics.setDepthMode(compare, true)
+    love.graphics.setShader(self.shader)
+    love.graphics.draw(mesh)
+    love.graphics.setShader()
+    love.graphics.setDepthMode()
+end
+
+function WorldMeshGpu:release()
+    self.shader:release()
+end
+
+return WorldMeshGpu
