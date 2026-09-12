@@ -7,10 +7,12 @@ local Progression = require("love.game.progression")
 local LevelUpSelftest = {}
 
 local function advance_window(state, stats, vitals, mana, refresh)
-    while state.window_stage do
+    for _ = 1, 256 do
+        if not state.window_stage then return end
         local result = state:handle(0, stats.values, vitals, mana, nil, refresh)
         assert(result.ok)
     end
+    error("level-up window did not complete within the source timing budget")
 end
 
 function LevelUpSelftest.run()
