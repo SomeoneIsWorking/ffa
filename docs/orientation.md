@@ -46,7 +46,8 @@ complete. `love/game/combat.lua` owns the first-hit object resolver, and the run
 `love/game/damage_reaction.lua` own the deferred damage state transition; `love/world/props.lua` loads the
 checked-in authored prop placements and voxel models, while `love/world/prop_collision.lua` indexes
 their solid feet footprints without changing terrain floors; `love/world/actors.lua` parses the six
-authored actor placements; and `love/render/diorama.lua` draws a current 2.5D adapter.
+authored actor placements; and `love/render/diorama.lua` composes the 3D terrain pass with
+projected sprite overlays.
 `bootstrap.py` validates and passes the configured base ROM, `love/assets/player.lua` decodes its
 normal/Moogle pose set, and `love/render/player.lua` presents the selected normal pose.
 `love/assets/npc.lua` decodes source NPC definitions and bounded actor poses, while
@@ -126,11 +127,17 @@ creation, and dynamic-to-empty replacement, while the app only composes the life
 passes progression into `love/game/npc_runtime.lua`, so defeated reward-class actors now update the live
 progression state through the same owner that saves it.
 The authored terrain owner rasterizes each map-wide support at the shared 1/16-cell voxel centre,
-deduplicates overlapping world voxels, and merges cap runs for presentation. A source-projected
-support keeps its unshifted X/Z for movement, while `Terrain:project_position` shifts presentation Z
-by its height, matching the Godot reference. `love/render/diorama.lua` consumes those caps and the
-projected player/actor positions in its diagnostic 2.5D view; cliff sides and depth-correct 3D
-occlusion remain separate renderer work.
+deduplicates overlapping world voxels, merges cap runs, and emits only exposed side faces. A
+source-projected support keeps its unshifted X/Z for movement, while `Terrain:project_position`
+shifts presentation Z by its height, matching the Godot reference. `terrain_geometry.lua` emits
+floor, floor-edge, cap, and cliff-side triangles; `terrain_gpu.lua` uploads one static mesh per
+authored world and depth-tests it. `projection.lua` owns one matrix shared by the GPU terrain and
+CPU billboard placement. `diorama.lua` composes that pass with 2D prop and FFA-sprite overlays,
+which do not yet participate in terrain depth testing. For a graphics observation without a visible
+desktop window, create `scratch/screenshots/` and run LÖVE with `SDL_VIDEODRIVER=offscreen`,
+`SDL_AUDIODRIVER=invalid`, `--capture-frame`, and the player-supplied `--ffa-rom` path; the explicit
+capture writes `scratch/screenshots/love-offscreen.png` and exits after presentation. Engine
+`--headless` remains update-only and never attempts to draw.
 `love/game/save_codec.lua` owns the fixed, checksummed schema for the state this migration currently
 implements; `love/game/save_store.lua` writes two redundant revisions per slot below LÖVE's private
 user-data directory and verifies every write by decoding it again. `love/game/session_snapshot.lua`

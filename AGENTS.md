@@ -72,11 +72,11 @@ Player dispatch state, not only object presence, determines whether continuation
 **LÖVE2D is the intended native product host.** The repository-root `main.lua` is the thin LÖVE
 entry point; `love/app.lua` composes lifecycle and fixed-step scheduling, `love/input.lua` owns OS
 key translation, `love/game` owns ported deterministic rules, `love/world` owns the shared authored
-terrain source, and `love/render` owns the current 2.5D presentation adapter. These modules are the
+terrain source, and `love/render` owns the 3D terrain mesh, shared projection, and sprite/UI adapters. These modules are the
 first source-preserving migration slice. They may not duplicate gameplay policy from `godot/game`;
 each ported rule must be compared against the Godot reference and the existing C++/SameBoy oracle
-before the reference owner is retired. ROM selection/private asset decoding, actors, combat, audio,
-saves, full UI, and complete 3D presentation remain explicit migration gaps.
+before the reference owner is retired. Capability coverage and remaining gaps belong in
+`docs/project-state.md`.
 
 **Host rendering follows FFA's ownership boundaries.** `app/window` owns
 OS window/event presentation, `render/camera_rig` turns game state into a pose,

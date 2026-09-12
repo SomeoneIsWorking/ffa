@@ -54,7 +54,8 @@ local function distance_to_segment(point_x, point_z, start_x, start_z, end_x, en
 end
 
 function Terrain.new()
-    return setmetatable({ rooms = {}, cells = {}, climbs = {}, supports = {}, support_caps = {}, spawn = nil }, Terrain)
+    return setmetatable({ rooms = {}, cells = {}, climbs = {}, supports = {},
+        support_caps = {}, support_sides = {}, spawn = nil }, Terrain)
 end
 
 function Terrain:_parse_room(room_x, room_z, text, path)
@@ -184,7 +185,7 @@ function Terrain.from_filesystem(fs, root)
     end
     assert(terrain.spawn, "authored terrain does not define a native spawn")
     assert(#terrain.cells > 0, "authored terrain does not define traversable cells")
-    terrain.support_caps = SupportGeometry.caps(terrain.supports)
+    terrain.support_caps, terrain.support_sides = SupportGeometry.surfaces(terrain.supports)
     return terrain
 end
 

@@ -13,6 +13,7 @@ ROOT = Path(__file__).resolve().parents[1]
 LUA_FILES = (
     "love/app_selftest.lua",
     "main.lua",
+    "love/app/render_capture.lua",
     "conf.lua",
     "love/app.lua",
     "love/app/probe.lua",
@@ -145,6 +146,9 @@ LUA_FILES = (
     "love/world/prop_collision.lua",
     "love/render/diorama.lua",
     "love/render/diorama_selftest.lua",
+    "love/render/projection.lua",
+    "love/render/terrain_geometry.lua",
+    "love/render/terrain_gpu.lua",
     "love/render/player.lua",
     "love/render/palette.lua",
     "love/render/tile_billboard.lua",

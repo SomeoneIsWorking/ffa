@@ -13,7 +13,7 @@ function Selftest.run()
         and not SupportGeometry.contains(concave, { x = 2, z = 2 })
         and not SupportGeometry.contains(concave, { x = 4.5, z = 2 })
         and not SupportGeometry.contains({}, { x = 0, z = 0 }))
-    local caps = SupportGeometry.caps({ {
+    local caps, sides = SupportGeometry.surfaces({ {
         name = "concave", level = 3, source_projected = true,
         points = { { x = 0, z = 0 }, { x = 2, z = 0 }, { x = 2, z = 1 },
             { x = 1, z = 1 }, { x = 1, z = 2 }, { x = 0, z = 2 } },
@@ -26,7 +26,9 @@ function Selftest.run()
     end
     assert(voxel_count == 3 * 16 * 16 and #caps == 32,
         "support cap runs must preserve the entire 1/16 source raster")
-    local duplicate = SupportGeometry.caps({
+    assert(#sides == 8 * 16 and sides[1].y0 == 0 and sides[1].y1 == 3,
+        "concave support sides must close every exposed voxel edge")
+    local duplicate = SupportGeometry.surfaces({
         { level = 0, points = { { x = 0, z = 0 }, { x = 1, z = 0 },
             { x = 1, z = 1 }, { x = 0, z = 1 } } },
         { level = 0, points = { { x = 0, z = 0 }, { x = 1, z = 0 },

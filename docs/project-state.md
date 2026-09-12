@@ -829,12 +829,17 @@ The maintained LÖVE 12 fork also completes the real-ROM smoke run without a com
 Its engine-level `--headless` mode runs the product without Xvfb, a display server, graphics, or
 audio; the opt-in loopback probe reports a ready session with 19 HP and observes a live right-button
 command moving the player from x=77.0 to x=79.94 with invalid SDL video/audio drivers.
-The LÖVE world owner now parses authored support projection metadata, rasterizes map-wide contours
-at the Godot reference's 1/16-cell voxel centres, deduplicates world voxels, and merges exact cap
-runs for the draw adapter. A real-ROM app selftest finds more than 1,000 cap voxels and raised
-coverage on both sides of the lower-east X=80 room seam; source position (79.5,44.5) projects to
-(79.5,3,47.5). A windowless renderer-interface test proves the production draw path consumes a
-cap in addition to the room floor, without claiming visual parity or a 3D depth pass.
+The LÖVE world owner parses authored support projection metadata, rasterizes map-wide contours at
+the Godot reference's 1/16-cell voxel centres, deduplicates world voxels, and emits merged caps plus
+exposed cliff sides. A real-ROM app selftest finds more than 1,000 cap voxels and raised coverage on
+both sides of the lower-east X=80 room seam; source position (79.5,44.5) projects to (79.5,3,47.5).
+The renderer builds one world-space floor/cap/side triangle mesh and uses one orthographic 3D matrix
+for GPU depth-tested terrain and CPU projected billboards. A windowless production-interface test
+checks top and side vertices, the camera matrix, static mesh upload, and depth-write draw order.
+Both the maintained LÖVE 12 fork and installed LÖVE 11.5 complete real-ROM graphics smoke using
+SDL's offscreen video driver with no desktop display or audio driver. A 1280×720 offscreen capture
+was inspected: raised caps, vertical cliff faces, adjacent floors, and the FFA player are visible.
+This establishes the terrain pass, not final actor/prop occlusion or art fidelity.
 Engine smoke now exits nonzero on app initialization errors or a rejected explicit ROM; the prior
 zero exit did not establish gameplay readiness.
 
@@ -842,7 +847,7 @@ Gap: complete FFA-derived art coverage, organic high-action actor timing,
 decoded status-window art/audio, non-projectile status sources, object-to-object and source-tile collision
 outside map-$00 normal attack records,
 follow-up non-sword attack states and Fire homing/terminal behavior, source-timed level-up window/audio, room-script trigger integration, audio, room-story persistence/reconstruction,
-full UI, cliff side surfaces, depth-correct occlusion, and true 3D presentation have not been ported. The optional
+full UI, actor/prop depth occlusion, FFA-derived terrain materials, and complete 3D scene integration
+have not been ported. The optional
 interactive probe still requires a built `LOVE_PROBE=ON` forked engine; the installed stock binary
-cannot expose that control channel. The 2.5D renderer is an explicit migration adapter, not proof
-of the final three-dimensional presentation.
+cannot expose that control channel. The 3D terrain pass alone is not proof of the final scene.

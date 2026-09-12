@@ -6,4 +6,5 @@ function love.conf(t)
     t.window.height = 720
     t.window.resizable = true
     t.window.vsync = 1
+    t.window.depth = love._version_major == 12 and true or 24
 end

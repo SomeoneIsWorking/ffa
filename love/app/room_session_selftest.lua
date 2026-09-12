@@ -30,6 +30,7 @@ function Selftest.run(filesystem, rom)
     end
     assert(cap_voxels > 1000 and seam_left and seam_right,
         "real authored support caps must cover both sides of the room seam")
+    assert(#app.world.support_sides > 0, "raised support must expose 3D cliff side surfaces")
     assert(app.room_session.npcs.actor_count == 182 and app.room_session.rom == nil)
     assert(app.room_session.active_room.x == 7 and app.room_session.active_room.z == 5)
     assert(#app.actors == 2 and app.chest_session.lifecycle == app.room_npc_lifecycle)

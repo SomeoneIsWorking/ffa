@@ -2,6 +2,12 @@ local SupportGeometry = {}
 
 local EPSILON = 0.00001 -- Same inclusive-edge tolerance as the Godot topology reference.
 local VOXELS_PER_CELL = 16
+local SIDE_DIRECTIONS = {
+    { dx = -1, dz = 0, facing = "west" },
+    { dx = 1, dz = 0, facing = "east" },
+    { dx = 0, dz = -1, facing = "north" },
+    { dx = 0, dz = 1, facing = "south" },
+}
 
 local function on_segment(point, start, finish)
     local cross = (finish.x - start.x) * (point.z - start.z)
@@ -29,9 +35,9 @@ function SupportGeometry.contains(points, point)
 end
 
 -- The Godot reference samples each 1/16 cell at its centre, then shifts only the
--- presentation Z of source-projected supports. Runs retain exact voxel coverage
--- while keeping the draw adapter independent of the polygon parser.
-function SupportGeometry.caps(supports)
+-- presentation Z of source-projected supports. Caps and sides retain exact
+-- voxel coverage while keeping the GPU mesh owner independent of parsing.
+function SupportGeometry.surfaces(supports)
     local voxels = {}
     local occupied = {}
     for _, support in ipairs(supports) do
@@ -64,6 +70,7 @@ function SupportGeometry.caps(supports)
         return left.x < right.x
     end)
     local caps = {}
+    local sides = {}
     for _, voxel in ipairs(voxels) do
         local last = caps[#caps]
         if last and last.z0 == voxel.z / VOXELS_PER_CELL and last.y == voxel.y / VOXELS_PER_CELL
@@ -80,8 +87,25 @@ function SupportGeometry.caps(supports)
                 voxel_count = 1,
             }
         end
+        if voxel.y > 0 then
+            for _, side in ipairs(SIDE_DIRECTIONS) do
+                local neighbor_key = string.format("%d,%d,%d", voxel.x + side.dx,
+                    voxel.y, voxel.z + side.dz)
+                if not occupied[neighbor_key] then
+                    sides[#sides + 1] = {
+                        x0 = voxel.x / VOXELS_PER_CELL,
+                        x1 = (voxel.x + 1) / VOXELS_PER_CELL,
+                        z0 = voxel.z / VOXELS_PER_CELL,
+                        z1 = (voxel.z + 1) / VOXELS_PER_CELL,
+                        y0 = 0,
+                        y1 = voxel.y / VOXELS_PER_CELL,
+                        facing = side.facing,
+                    }
+                end
+            end
+        end
     end
-    return caps
+    return caps, sides
 end
 
 return SupportGeometry
