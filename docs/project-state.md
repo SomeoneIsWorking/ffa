@@ -816,8 +816,9 @@ level-up audio, authored trigger integration, room-story state, and full room re
 unported. `love/game/message_decoder.lua` decodes source sMSG controls and glyphs, and
 `love/game/message_controller.lua` owns page reveal, acknowledgement, and source setup/row/close
 timing through `App:begin_message`; its production app boundary and negative decoder cases are
-self-tested. Dialogue is not yet naturally reachable because room-script trigger discovery and
-execution remain unported.
+self-tested. Map-$00 room records now retain the exact contiguous entry, exit, and
+all-enemies-defeated script indices required by the source trigger lifecycle. Dialogue is not yet
+naturally reachable because room-script execution remains unported.
 Reward-class NPC deaths now use the source XP/gold bonus and three-byte drop sequence at the LÖVE NPC
 recovery boundary, and the bounded script-event owner can apply flag, money, and inventory operations;
 normal sword records now execute through source-tile and authored-floor preflight. Equipped offensive

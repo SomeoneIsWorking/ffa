@@ -87,6 +87,10 @@ function Selftest.run(rom)
         assert(ordinary.script_index == 64 and ordinary.setup_program
             and instruction_at(ordinary.setup_program, 4).op == "set_npc_types"
             and instruction_at(ordinary.setup_program, 6).op == "spawn_npc")
+        assert(ordinary.exit_script_index == 65 and ordinary.all_enemies_defeated_script_index == 66
+            and ordinary.exit_script_source.script_index == 65
+            and ordinary.all_enemies_defeated_script_source.script_index == 66,
+            "room scripts are contiguous entry, exit, and all-enemies-defeated source families")
     end
     return true
 end

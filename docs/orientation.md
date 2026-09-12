@@ -114,7 +114,8 @@ persists these owners in schema v3 alongside the player/status/RNG checkpoint.
 roll at the NPC recovery boundary; `love/game/script_events.lua` and `love/game/script_flag_conditions.lua`
 provide bounded authored reward/flag operations without becoming a room-script interpreter.
 `love/assets/script_pointers.lua`, `love/assets/map00_room_scripts.lua`, and
-`love/assets/room_setup_program.lua` decode map-$00 room pointers and bounded setup bytecode,
+`love/assets/room_setup_program.lua` decode map-$00 room pointers into their contiguous entry,
+exit, and all-enemies-defeated source-script family and bounded entry setup bytecode,
 retaining source offsets and explicit unsupported opcodes rather than the old first-candidate
 projection. A supported NPC setup prefix survives an unsupported story suffix, so a later opcode
 does not erase NPCs that the source already spawned. `love/game/room_setup_runtime.lua` evaluates source If/Else branches against a staged

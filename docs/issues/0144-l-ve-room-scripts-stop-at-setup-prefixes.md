@@ -13,10 +13,15 @@ state-items: S017
 
 `love/assets/room_setup_program.lua` correctly owns the bounded `sIF_FLAGS`, flag-write, and NPC
 setup prefix needed for roster construction, but it deliberately stops at the first non-setup opcode.
-The entry-script corpus reaches `sCALL` in 18 rooms, player-motion opcode `$80` in 18 rooms, and
+The entry-script corpus reaches `sCALL` in 18 rooms, player-motion opcode `$80` in one room, and
 `sSET_MUSIC` in two rooms. Room entry is therefore not a message-only extension: source trigger
 discovery and the nested script/control-flow lifecycle must be ported before a room message can be
 claimed naturally reachable.
+
+The map-$00 table itself does not store three separate words per room. Its one source script index
+is a contiguous family: entry is `N`, exit is `N+1`, and all-enemies-defeated is `N+2`, matching
+bank00 `$2460-$24c6`. `love/assets/map00_room_scripts.lua` now retains all three indices and source
+pointers; only entry setup is evaluated today.
 
 ## What was tried / dead ends
 
