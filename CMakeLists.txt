@@ -400,6 +400,8 @@ add_test(NAME npc_status_effect_oracle_comparator_selftest
          COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tools/check_npc_status_effect_oracle.py --selftest)
 add_test(NAME consumable_item_oracle_comparator_selftest
          COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tools/check_consumable_item_oracle.py --selftest)
+add_test(NAME player_shield_contact_oracle_comparator_selftest
+         COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tools/check_player_shield_contact_oracle.py --selftest)
 
 add_executable(ffa_render_tests tests/render_tests.cpp)
 target_link_libraries(ffa_render_tests PRIVATE ffa_render)

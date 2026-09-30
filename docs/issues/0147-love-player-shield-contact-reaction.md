@@ -1,7 +1,7 @@
 ---
 id: 147
 title: LÖVE has no player shield-contact reaction owner
-status: open
+status: resolved
 symptom: A blocked frontal contact stops before damage but nothing applies bank03's post-block timers, collision class, push, or direction bits.
 tags: love,combat,shield,contact,reaction,ffa,oracle
 created: 2026-09-30
@@ -30,3 +30,24 @@ Add one owner for the contact reaction (timers, collision class, push verdict an
 displacement, player direction bit), then restore `tools/check_player_shield_contact_oracle.py`
 retargeted at a new `love/oracle/player_shield_contact.lua`. The retained guest producer writes 8/8
 cases (four cardinals x boundary-blocked/successful push). Acceptance: 8/8 exact, mutation rejected.
+
+## Resolution (2026-09-30)
+
+`love/game/player_shield_contact_reaction.lua` owns the reaction: both target timers become 1, the
+collision byte becomes `low nibble | $b0`, the push direction is `$80` OR the player's direction byte,
+and a push that moved the target writes its `$90` direction byte, its new source pixels/position and
+the player's `$40` bit. The push's boundary, source-tile and movement/scale rules are the existing
+`love/game/npc_motion.lua` owner's, not restated. The decision owner
+`love/game/player_shield_block.lua` and the hit reaction `love/game/damage_reaction.lua` are untouched.
+
+`love/oracle/player_shield_contact.lua` runs the reaction over a real authored Rabite contact (the
+guest's fixture is in-RAM objects with the three `pushObject` gates stubbed, so the LÖVE leg builds its
+own contact in `data/diorama/terrain` with the same player direction byte and the same object speed
+and reports which real gate blocked the push). `tools/check_player_shield_contact_oracle.py` compares
+the two legs: **8/8 exact**, the live mutation of the target direction byte to `$11` is rejected, and
+the comparator selftest rejects changed reaction fields, a wrong gate denominator and a 7/8 matrix.
+The guest producer now also reports the target's object speed byte and its pre-call source pixels, so
+the displacement is compared as a measurement. Claim C126 re-verified; instrument I042 recorded.
+
+Still open (not in this issue's scope): `love/game/attack_runtime.lua` still returns immediately on a
+shielded hit, so no session schedules the reaction yet.

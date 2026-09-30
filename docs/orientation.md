@@ -30,6 +30,12 @@ ROM bytes are never committed and are not retained as a second gameplay state au
 - love/game/simulation.lua owns the deterministic state container and tick order.
 - love/game/room_npc_lifecycle.lua owns room-local NPC activation and lifetime.
 - love/game/attack_runtime.lua owns attack slots and continuation scheduling.
+- love/game/player_shield_block.lua decides whether a frontal contact is blocked;
+  love/game/player_shield_contact_reaction.lua owns what the world does after that decision (both
+  target timers, the class `$b0` collision byte, the push, both direction bytes) and delegates the
+  push's boundary/source-tile/movement gates to love/game/npc_motion.lua. A blocked push and a
+  zero-speed push are both "the target did not move", and only a move writes the `$90` target
+  direction byte and the player's `$40` bit.
 - love/game/window_transition.lua owns source-timed window rows.
 - love/game/save_controller.lua owns user-facing save/load transactions.
 - love/world/support_geometry.lua owns support queries for authored terrain.

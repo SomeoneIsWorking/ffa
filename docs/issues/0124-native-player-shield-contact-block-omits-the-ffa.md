@@ -21,6 +21,4 @@ The byte-identical guest oracle now covers all four cardinal directions and boun
 
 ## LÖVE product status (2026-09-30)
 
-The post-block reaction has no LÖVE owner at all: issue 0147.
-
-The retired implementation went with the archived tree; the analysis above is kept because it describes FFA, not that host. `tools/check_structure.py`, `tools/project_state.py` and `tools/info.py check` are the gate over this entry.
+The LÖVE owner now exists and is differentially re-verified: `love/game/player_shield_contact_reaction.lua` matches the same guest producer 8/8 (claim C126, instrument I042, issue 0147). The retired implementation went with the archived tree; the analysis above is kept because it describes FFA, not that host. `tools/check_structure.py`, `tools/project_state.py` and `tools/info.py check` are the gate over this entry.

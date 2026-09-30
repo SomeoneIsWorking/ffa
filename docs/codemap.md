@@ -49,6 +49,7 @@ text
 | Application lifecycle | Compose setup, room/session state, fixed-step scheduling and capture | love/app.lua, love/app/ | love.app.new, update, draw |
 | Input | Translate host keys into the shared action frame | love/input.lua | sample, keypressed |
 | Deterministic simulation | Own player, NPC, combat, progression, menus, messages and save state | love/game/ | module-specific new, tick, handle_input |
+| Combat reactions | Own the post-decision transitions of one outcome each: shield-contact block reaction, NPC damage reaction, and the push/step motion gates | love/game/player_shield_contact_reaction.lua, love/game/damage_reaction.lua, love/game/npc_motion.lua | Reaction.apply, DamageReaction.begin/tick, NpcMotion.dispatch |
 | ROM assets | Validate the supplied ROM and decode bounded presentation tables | love/assets/, love/rom_source.lua, love/rom_store.lua | load, decode, provision |
 | Authored world | Parse terrain, props, supports, rooms, spawns and navigation | love/world/, data/diorama/ | load, floor_for_step, blocks_step |
 | Room presentation | Reconstruct room art and map-local visual events | love/game/room_art_runtime.lua, love/app/room_session.lua | room activation and draw projection |

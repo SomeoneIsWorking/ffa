@@ -150,13 +150,16 @@ Evidence (disassembly-grounded and differentially re-confirmed against the byte-
 | `spawnNPC` speed from stat row +0 | C113 | `love/game/npc_spawn_state.lua` | selftest poison fixture |
 | Moogle blocks the A/B action branch, not movement | C128 | `love/game/attack.lua` | selftest assertions |
 | Shield direction uses target-to-interactor | C125 | `love/game/collision_direction.lua`, `combat.lua` | selftest assertions |
+| Contact reaction: both timers 1, class `$b0`, `$80`-OR push, speed-scaled move, `$90` target direction, `$40` player bit | C126 | `love/game/player_shield_contact_reaction.lua` (push gates from `npc_motion.lua`) | I042, 8/8 live cases exact |
 | Battery save persists four bounded ranges; RNG/NPC/projectile/Will are transient | C116 | `love/game/save_codec.lua`, `session_snapshot.lua` | I040 for the stat-buff save swap |
 
 Gap: the NPC action oracle (C110-C112) and the NPC damage-recovery differential cannot run — the
 actor does not own the guest's runtime direction byte, the object direction byte, or the per-tick
 behavior-delay gate, and a defeated NPC does not clear its action bytes (issues 0145, 0146). There
-is no canonical new-game state owner (0148), no shield-contact reaction owner (0147), no attack-object
-function state, seven-slot table or special timer (0153), and no Moogle defense zero (0151).
+is no canonical new-game state owner (0148), no attack-object
+function state, seven-slot table or special timer (0153), and no Moogle defense zero (0151). The
+shield-contact reaction is owned and differentially verified, but no session calls it yet:
+`love/game/attack_runtime.lua` still returns immediately on a shielded hit.
 
 ### S011 — Import and query corresponding authored world geometry and collision
 
@@ -194,7 +197,8 @@ projectile that consumes no RNG.
 
 Gap: the attack owner implements only the normal record-advance path — no steerable state 8, no
 state-3 wrap loop, no seven-slot dispatcher, no special timer — and there is no live guest
-differential for NPC shields or attack tile verdicts (issues 0153, 0151).
+differential for NPC shields or attack tile verdicts (issues 0153, 0151). The shield-contact reaction
+owner exists (C126) but the attack runtime still returns before calling it.
 
 ### S015 — Inspect and hand-tune the authored voxel world
 

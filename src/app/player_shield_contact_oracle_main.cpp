@@ -220,25 +220,32 @@ bool observe_case(ffa::gb::Machine& machine, const Addresses& addresses, const D
     input.bc   = static_cast<std::uint16_t>(kPlayerSlot << 8 | kNpcSlot);
     input.sp   = 0xDFF0;
     ffa::gb::Machine::Registers returned;
-    if (!machine.invoke_guest(addresses.routine, input, kStepBudget, returned, error)) return false;
-
     const auto player = static_cast<std::uint16_t>(addresses.object_runtime + kPlayerSlot * kObjectStride);
     const auto npc    = static_cast<std::uint16_t>(addresses.object_runtime + kNpcSlot * kObjectStride);
+    // The target's source pixels before the routine runs, so the differential can check the
+    // displacement the push produced instead of trusting the routine's own final bytes.
+    const auto initial_npc_y = machine.peek(static_cast<std::uint16_t>(npc + 4));
+    const auto initial_npc_x = machine.peek(static_cast<std::uint16_t>(npc + 5));
+    if (!machine.invoke_guest(addresses.routine, input, kStepBudget, returned, error)) return false;
+
     output << std::format(
         "{{\"record\":\"case\",\"case_id\":\"{}.{}\",\"direction\":{},"
         "\"push_succeeds\":{},\"push_calls\":{},\"boundary_calls\":{},"
         "\"tile_collision_calls\":{},\"object_collision_calls\":{},"
         "\"push_object\":{},\"push_direction\":{},\"player_direction\":{},"
         "\"player_collision\":{},\"npc_direction\":{},\"npc_collision\":{},"
+        "\"initial_npc_y\":{},\"initial_npc_x\":{},"
         "\"npc_y\":{},\"npc_x\":{},\"npc_delay\":{},\"npc_damage_timer\":{},"
+        "\"npc_object_speed\":{},"
         "\"return_a\":{}}}\n",
         direction.name, push_succeeds ? "success" : "blocked", direction.direction, push_succeeds, push.calls,
         push.boundary_calls, push.tile_collision_calls, push.object_collision_calls, push.object_id, push.direction,
         machine.peek(player), machine.peek(static_cast<std::uint16_t>(player + 2)), machine.peek(npc),
-        machine.peek(static_cast<std::uint16_t>(npc + 2)), machine.peek(static_cast<std::uint16_t>(npc + 4)),
-        machine.peek(static_cast<std::uint16_t>(npc + 5)),
+        machine.peek(static_cast<std::uint16_t>(npc + 2)), initial_npc_y, initial_npc_x,
+        machine.peek(static_cast<std::uint16_t>(npc + 4)), machine.peek(static_cast<std::uint16_t>(npc + 5)),
         machine.peek(static_cast<std::uint16_t>(addresses.npc_runtime + 1)),
-        machine.peek(static_cast<std::uint16_t>(addresses.npc_runtime + 8)), returned.a());
+        machine.peek(static_cast<std::uint16_t>(addresses.npc_runtime + 8)),
+        machine.peek(static_cast<std::uint16_t>(npc + 1)), returned.a());
     return true;
 }
 

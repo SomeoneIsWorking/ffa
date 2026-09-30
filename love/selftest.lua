@@ -695,6 +695,6 @@ assert(pose_set and #pose_set.poses == 16 and pose_set.poses[1].source_tiles[1] 
 assert(require("love.assets.player_selftest").run())
 assert(require("love.app_selftest").run(fs, sword_frame)); assert(AttackSelftests.run() and RoomNpcSelftest.run() and AttackMagicSelftest.run(sword_frame))
 assert(NpcSpawnStateSelftest.run() and RoomNpcLifecycleSelftest.run() and RoomArtRuntimeSelftest.run())
-assert(require("love.game.player_form_selftest").run())
+assert(require("love.game.player_form_selftest").run() and require("love.game.player_shield_contact_reaction_selftest").run())
 assert(require("love.game.room_story_visual_effects_selftest").run())
 assert(require("love.game.room_story_player_step_selftest").run() and require("love.game.room_setup_runtime_selftest").run() and require("love.game.room_story_runner_selftest").run() and require("love.game.room_story_session_selftest").run() and ChestSessionSelftest.run())
