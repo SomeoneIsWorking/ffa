@@ -381,34 +381,25 @@ add_test(NAME hooks COMMAND ffa_hooks_tests)
 add_test(NAME npc_action_oracle_selftest COMMAND ffa-npc-action-oracle --selftest)
 add_test(NAME player_attack_oracle_selftest COMMAND ffa-player-attack-oracle --selftest)
 add_test(NAME npc_damage_recovery_oracle_selftest COMMAND ffa-npc-damage-recovery-oracle --selftest)
-add_test(NAME npc_action_oracle_comparator_selftest
-         COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tools/check_npc_action_oracle.py --selftest)
-add_test(NAME new_game_state_oracle_comparator_selftest
-         COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tools/check_new_game_state_oracle.py --selftest)
 add_test(NAME player_shield_contact_oracle_selftest COMMAND ffa-player-shield-contact-oracle --selftest)
-add_test(NAME player_shield_contact_oracle_comparator_selftest
-         COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tools/check_player_shield_contact_oracle.py --selftest)
 add_test(NAME level_up_lifecycle_oracle_selftest COMMAND ffa-level-up-lifecycle-oracle --selftest)
-add_test(NAME level_up_lifecycle_oracle_comparator_selftest
-         COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tools/check_level_up_lifecycle_oracle.py --selftest)
 add_test(NAME npc_death_reward_oracle_selftest COMMAND ffa-npc-death-reward-oracle --selftest)
-add_test(NAME npc_death_reward_oracle_comparator_selftest
-         COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tools/check_npc_death_reward_oracle.py --selftest)
 add_test(NAME consumable_item_oracle_selftest COMMAND ffa-consumable-item-oracle --selftest)
-add_test(NAME consumable_item_oracle_comparator_selftest
-         COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tools/check_consumable_item_oracle.py --selftest)
 add_test(NAME npc_status_effect_oracle_selftest COMMAND ffa-npc-status-effect-oracle --selftest)
 add_test(NAME player_status_consequence_oracle_selftest COMMAND ffa-player-status-consequence-oracle --selftest)
 add_test(NAME sfx_register_oracle_selftest COMMAND ffa-sfx-register-oracle --selftest)
-add_test(NAME sfx_register_oracle_comparator_selftest
-         COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tools/check_sfx_register_oracle.py --selftest)
 add_test(NAME music_register_oracle_selftest COMMAND ffa-music-register-oracle --selftest)
-add_test(NAME music_register_oracle_comparator_selftest
-         COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tools/check_music_register_oracle.py --selftest)
+
+# Comparator selftests: the live guest-vs-LÖVE differentials whose native leg is the maintained
+# LÖVE host (love/oracle/*.lua under luajit). An oracle whose LÖVE owner does not exist yet has no
+# comparator registered here; its guest producer keeps its own --selftest above and the missing port
+# is tracked in docs/issues/.
+add_test(NAME npc_death_reward_oracle_comparator_selftest
+         COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tools/check_npc_death_reward_oracle.py --selftest)
 add_test(NAME npc_status_effect_oracle_comparator_selftest
          COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tools/check_npc_status_effect_oracle.py --selftest)
-add_test(NAME player_status_consequence_oracle_comparator_selftest
-         COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tools/check_player_status_consequence_oracle.py --selftest)
+add_test(NAME consumable_item_oracle_comparator_selftest
+         COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tools/check_consumable_item_oracle.py --selftest)
 
 add_executable(ffa_render_tests tests/render_tests.cpp)
 target_link_libraries(ffa_render_tests PRIVATE ffa_render)

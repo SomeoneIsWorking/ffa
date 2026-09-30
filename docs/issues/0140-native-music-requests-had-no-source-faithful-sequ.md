@@ -1,11 +1,11 @@
 ---
 id: 140
 title: Native music requests had no source-faithful sequencer
-status: resolved
+status: open
 symptom: level-up and status flows retained music IDs but no native owner could execute their source programs
-tags: godot,audio,music,apu,S008,S016
+tags: love,audio,music,apu,S008,S016
 created: 2026-09-04
-updated: 2026-09-04
+updated: 2026-09-30
 ---
 
 State: S008, S016. Root cause: the private asset bundle decoded SFX only; music still existed solely
@@ -28,3 +28,9 @@ missing program/sequencer owner and extends its differential lifecycle coverage.
 
 - S008
 - S016
+
+## LÖVE product status (2026-09-30)
+
+No LÖVE music program decoder or sequencer exists: issue 0152.
+
+The retired implementation went with the archived tree; the analysis above is kept because it describes FFA, not that host. `tools/check_structure.py`, `tools/project_state.py` and `tools/info.py check` are the gate over this entry.

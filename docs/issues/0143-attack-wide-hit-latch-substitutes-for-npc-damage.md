@@ -3,9 +3,9 @@ id: 143
 title: Attack-wide hit latch substitutes for NPC damage recovery
 status: investigating
 symptom: The native runtime permits only one target hit per attack; it lacks source NPC recovering collision class and knockback/damage timing, so removing the latch alone would cause repeated per-tick hits.
-tags: godot,combat,npc,damage,S016
+tags: love,combat,npc,damage,S016
 created: 2026-09-05
-updated: 2026-09-05
+updated: 2026-09-30
 ---
 
 ## Root cause
@@ -36,14 +36,14 @@ The missing reaction spans existing actor and target owners:
 - `damageNpc $48d7-$4905` clears pending damage before HP subtraction and clears behavior/action
   on death.
 
-The former `target_state.gd` timer applied pending damage at the next due update and lacked saved
+The former `love/game/target.lua` timer applied pending damage at the next due update and lacked saved
 speed `+$09`; the former roster did not refresh collision flags during ordinary snapshot sync.
 
 ## Implemented boundary
 
-`npc_damage_reaction.gd` now owns source hit/recovery transitions; the actor applies snapping before
+`love/game/damage_reaction.lua` now owns source hit/recovery transitions; the actor applies snapping before
 collision-direction selection and publishes HP/class/direction changes through the live roster.
-`target_state.gd` stores saved speed and only advances cadence, without applying damage implicitly.
+`love/game/target.lua` stores saved speed and only advances cadence, without applying damage implicitly.
 Instrument I046 compares 1,241 isolated guest/native cases. The attack-wide latch is removed;
 source placement events are separate from retained graphics. Shield, elemental immunity, and AP<=DP
 consume a scan without starting recovery or advancing damage RNG. Hit SFX reach the audio owner.
@@ -67,3 +67,9 @@ Remaining: run the complete guest attack-placement/multi-NPC collision sequence 
 standing-sword discriminator. Current live recovery samples stop before action dispatch; the
 separate action differential supplies movement evidence, not that complete chain. Issue #121 and
 claim C125 cover directional shields; `native-attack-collision` and S016 remain partial.
+
+## LÖVE product status (2026-09-30)
+
+`love/game/damage_reaction.lua` owns the hit reaction, but the defeat transition and the multi-NPC placement scan chain are unproven: issues 0146 and 0153.
+
+The retired implementation went with the archived tree; the analysis above is kept because it describes FFA, not that host. `tools/check_structure.py`, `tools/project_state.py` and `tools/info.py check` are the gate over this entry.

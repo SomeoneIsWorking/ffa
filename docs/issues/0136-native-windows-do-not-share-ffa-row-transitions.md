@@ -1,11 +1,11 @@
 ---
 id: 136
 title: Native windows do not share FFA row transitions
-status: resolved
+status: open
 symptom: Native messages appear and disappear atomically, while status-window closing drops the bottom row first instead of restoring covered rows from the top
-tags: godot,window,timing,presentation,S006,S016
+tags: love,window,timing,presentation,S006,S016
 created: 2026-09-04
-updated: 2026-09-04
+updated: 2026-09-30
 state-items: S006,S016
 ---
 
@@ -22,3 +22,9 @@ frame renderer to draw a bounded row range at its original coordinates, and comp
 status infliction and message presentation. Focused tests exercise the setup call, every opening
 prefix, every closing suffix, invalid transitions/ranges, preserved five-tick status timing, and the
 production chest path; the full landing gate records the final combined denominator in S009.
+
+## LÖVE product status (2026-09-30)
+
+`love/game/window_transition.lua` exists and is composed, but no focused LÖVE selftest covers every opening prefix and closing suffix: issue 0150.
+
+The retired implementation went with the archived tree; the analysis above is kept because it describes FFA, not that host. `tools/check_structure.py`, `tools/project_state.py` and `tools/info.py check` are the gate over this entry.

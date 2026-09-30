@@ -42,7 +42,7 @@ function Selftest.run()
     local first = prop_geometry.vertices[1]
     assert(math.abs(first[1] - 0.4375) < 0.00001 and first[2] == 1
         and math.abs(first[3] - 2.53125) < 0.00001 and first[4] == 0.25,
-        "prop geometry must preserve Godot's anchor, VOX axis, and palette mapping")
+        "prop geometry must preserve the authored anchor, VOX axis, and palette mapping")
 
     local previous_love = love
     local calls = {}

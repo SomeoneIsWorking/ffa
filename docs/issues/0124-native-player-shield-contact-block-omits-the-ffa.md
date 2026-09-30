@@ -1,11 +1,11 @@
 ---
 id: 124
 title: Native player shield contact block omits the FFA post-block reaction
-status: resolved
+status: open
 symptom: A frontal element-matching contact is blocked before damage, but the native session does not yet apply bank03:$469b..$46d0 runtime delay, damage-timer, collision-class, push, and direction side effects.
-tags: godot,native-game,combat,shield,contact,reaction,ffa,s016
+tags: love,native-game,combat,shield,contact,reaction,ffa,s016
 created: 2026-08-30
-updated: 2026-08-30
+updated: 2026-09-30
 ---
 
 ## Root cause
@@ -18,3 +18,9 @@ Establish the exact affected object IDs and resulting runtime/object bytes with 
 
 ### Resolution (2026-08-30)
 The byte-identical guest oracle now covers all four cardinal directions and boundary-blocked/successful pushes. The native reaction applies both target timers, collision class, speed-scaled push, target direction, and player direction bit through the production roster/actor/player owners; 8/8 live differential cases are exact and a mutation is rejected.
+
+## LÖVE product status (2026-09-30)
+
+The post-block reaction has no LÖVE owner at all: issue 0147.
+
+The retired implementation went with the archived tree; the analysis above is kept because it describes FFA, not that host. `tools/check_structure.py`, `tools/project_state.py` and `tools/info.py check` are the gate over this entry.

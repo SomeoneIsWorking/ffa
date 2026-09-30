@@ -1,11 +1,11 @@
 ---
 id: 141
 title: Native NPC default-speed action loses the decoded stat speed
-status: resolved
+status: open
 symptom: Action $0f leaves the mutable movement speed unchanged after action $0e or another speed override.
-tags: godot,npc,behavior,S016
+tags: love,npc,behavior,S016
 created: 2026-09-05
-updated: 2026-09-05
+updated: 2026-09-30
 ---
 
 ## Cause
@@ -21,3 +21,9 @@ FfaTargetState now retains immutable default_movement_speed independently of run
 The shipping actor regression first failed eight checks across default speeds 0, 1, 6 and 255. It now passes the $0e->$0f completion sequence and next timer reload. Instrument I033 first reported 0f.east.allowed tick 0 after.movement_speed: guest=9 native=246, then matched 496 cases and 37,008 ticks after the fix. The new matrix retains all 480 high-motion cases and adds both speed actions across four directions and two collision verdicts. These are forced action-boundary cases, not organic selector or whole-gameplay coverage.
 
 Affected capability: S016 remains partial.
+
+## LÖVE product status (2026-09-30)
+
+`love/game/target.lua` keeps a default movement speed, but the composed actor's default-speed action is only covered by the oracle issue 0145.
+
+The retired implementation went with the archived tree; the analysis above is kept because it describes FFA, not that host. `tools/check_structure.py`, `tools/project_state.py` and `tools/info.py check` are the gate over this entry.

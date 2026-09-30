@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Compare live FFA Mute/Sleep behavior with the shipping Godot status owners."""
+"""Compare live FFA Mute/Sleep behavior with the shipping LÖVE status owners."""
 
 from __future__ import annotations
 
@@ -7,10 +7,10 @@ import argparse
 import copy
 import json
 import pathlib
+import shutil
 import subprocess
+import sys
 from typing import Any
-
-from check_godot_project import find_godot
 
 
 REPO = pathlib.Path(__file__).resolve().parents[1]
@@ -19,6 +19,7 @@ SCRATCH = REPO / "scratch" / "tests" / "npc-status-effect"
 GUEST = SCRATCH / "guest.jsonl"
 NATIVE = SCRATCH / "native.jsonl"
 SCHEMA = "ffa.npc-status-effect/v1"
+NATIVE_PRODUCER = "love-native-npc-status"
 ACTIONS = [1, 2, 3, 4, 0xFF]
 IMMUNITIES = [0x10, 0xFF, 0x10, 0xFF, 0x10, 0xFF, 0x10, 0xFF]
 CASE_SPECS: dict[str, dict[str, Any]] = {
@@ -187,17 +188,18 @@ def run_live() -> int:
     executable = BUILD / "ffa-npc-status-effect-oracle"
     if not (BUILD / "CMakeCache.txt").is_file():
         raise OracleError(f"missing configured build tree {BUILD}; configure build first")
-    godot = find_godot()
-    if godot is None:
-        raise OracleError("Godot 4 executable not found; set GODOT_BIN or install the platform package")
+    lua = shutil.which("luajit") or shutil.which("lua")
+    if lua is None:
+        print("NPC status-effect oracle blocked: luajit or lua is required for the native leg",
+              file=sys.stderr)
+        return 2
     SCRATCH.mkdir(parents=True, exist_ok=True)
     run(["cmake", "--build", BUILD, "--target", executable.name])
     run([REPO / "scripts" / "build-rom.sh"])
     run([executable, "--project-dir", REPO, "--out", GUEST])
-    run([godot, "--headless", "--path", REPO, "--script",
-         "res://godot/game/npc_status_effect_oracle_runner.gd", "--", "--guest", GUEST, "--out", NATIVE])
+    run([lua, "love/oracle/npc_status_effect.lua", "--guest", GUEST, "--out", NATIVE])
     guest = index(load_jsonl(GUEST), "sameboy-byte-identical-guest")
-    native = index(load_jsonl(NATIVE), "godot-native-npc-status")
+    native = index(load_jsonl(NATIVE), NATIVE_PRODUCER)
     validate_guest(guest)
     validate_native(native)
     exact, message = compare(guest, native)
@@ -249,7 +251,7 @@ def fixture(producer: str) -> list[dict[str, Any]]:
 
 def selftest() -> int:
     guest = index(fixture("sameboy-byte-identical-guest"), "sameboy-byte-identical-guest")
-    native = index(fixture("godot-native-npc-status"), "godot-native-npc-status")
+    native = index(fixture(NATIVE_PRODUCER), NATIVE_PRODUCER)
     validate_guest(guest)
     validate_native(native)
     exact, message = compare(guest, native)
@@ -260,9 +262,9 @@ def selftest() -> int:
     detected, message = compare(guest, mutation)
     if detected or "target_statuses" not in message:
         raise OracleError("immunity-filter mutation was not identified")
-    incomplete = fixture("godot-native-npc-status")[:-1]
+    incomplete = fixture(NATIVE_PRODUCER)[:-1]
     try:
-        index(incomplete, "godot-native-npc-status")
+        index(incomplete, NATIVE_PRODUCER)
     except OracleError:
         pass
     else:

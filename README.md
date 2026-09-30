@@ -2,8 +2,7 @@
 
 A native LÖVE2D game inspired by *Final Fantasy Adventure* (Game Boy, 1991): FFA mechanics are
 being ported from the disassembly, while the new world remains hand-authored from uniform
-1/16-cell terrain and staged with Adventures of Mana's 3D proportions. The previous Godot source
-is retained for source preservation, but is no longer an active build or test target.
+1/16-cell terrain and staged with Adventures of Mana's 3D proportions.
 
 **This project ships no game content.** No ROM, no patch, no extracted graphics, audio or text is
 stored in this repository. You supply your own legally obtained files; everything else is generated
@@ -123,7 +122,6 @@ trusted.
 | --- | --- |
 | `run.sh`, `bootstrap.py`, `pyproject.toml`, `uv.lock` | locked native LÖVE2D launcher and setup policy |
 | `main.lua`, `conf.lua`, `love/` | LÖVE2D lifecycle, movement, authored terrain/props/actors, ROM player/NPC assets, 3D terrain mesh, and projected overlays |
-| `godot/` | retained source from the prior migration host; not an active product or test target |
 | `src/core/` | ROM provisioning, config, logging |
 | `src/gb/` | the guest machine (SameBoy Core) and the ROM symbol table |
 | `src/hooks/` | symbol-keyed native override registry |
@@ -164,7 +162,7 @@ FFA_LUCENT_LOG_FILE=scratch/logs/ffa.log ./build/ffa
 ./scripts/build-rom.sh     # foundation gate: disassembly rebuilds your exact ROM
 ./scripts/check-state.sh   # replays a recorded session; state view must match the running game
 ./scripts/check-extract.sh # ROM-decoded maps/tiles must match the running game
-./scripts/verify.py        # fork-only product checks, Clang oracle build/tests and clang-tidy; no Godot run
+./scripts/verify.py        # fork-only product checks, Clang oracle build/tests and clang-tidy
 
 # boot the real game headless and dump what it drew
 ./build/ffa --headless --frames 600 --screenshot scratch/screenshots/title.png

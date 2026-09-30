@@ -22,8 +22,8 @@ python3 tools/re_frontier.py next        # the RE step that is actually ready
 **Guest execution policy.** FFA is a low-power-console exception to the portfolio's dynarec
 default: the embedded SameBoy core is the maintained interpreter used by the C++ development oracle
 and diagnostic tools. This project has no offline guest-code translator, generated guest corpus, or
-static guest execution product. The interpreter is not the Godot shipping session and must not be
-mistaken for native gameplay implementation.
+static guest execution product. The interpreter is a development oracle and must not be mistaken
+for native gameplay implementation.
 
 **The native remake has one state authority.** `game/native_simulation` owns FFA-faithful gameplay
 state and fixed-step rules; `world/authored_world_geometry` owns checked-in hand-authored terrain,
@@ -35,52 +35,16 @@ and authored world do not use AoM or DX inputs.
 Following FFA's composition contract, the host entry point wires these peers and does not absorb
 their implementations.
 
-**Godot is retained source, not active work.** Do not launch, test, extend, or use it as a
-second product; port remaining behavior into LÖVE and compare with the C++/SameBoy oracle.
-`project.godot` and
-`godot/game.tscn` own the verified reference scene, while `godot/main.tscn` owns the editor preview;
-`godot/app/native_game_shell.gd` composes the pre-game lifecycle, startup state/overlay, and the
-process-held session without absorbing gameplay or persistence mechanics; `godot/world` owns the editor/runtime representation of the
-hand-authored 1/16-lattice terrain and prop occupancy; `godot/editor` owns inspection and authoring controls; and
-FFA-derived simulation/assets are separate gameplay/presentation owners: `godot/app/physical_input.gd`
-translates OS keys, `godot/game` owns fixed-step/player/attack/first-hit/inventory/item-effect/spell/mana/status/progression/menu state, and `godot/assets`
-owns FFA selection, transactional private storage, initialization-time decoding, and the versioned
-source-identified asset bundle, including item/spell/equipment and XP/growth tables. The session
-consumes that bundle and never retains raw ROM bytes. The current C++/SDL path remains the verified migration oracle
-until the LÖVE2D scene has the complete simulation and user-facing play path. The editor may read and
-write the existing `.terrain` source files. `godot/world/authored_voxel_prop_collision.gd` owns
-the separate occupancy-based obstruction query shared by native player/NPC stepping; it does not
-alter authored floor heights. The Godot reference scene may open the supplied FFA ROM
-during initialization to prepare presentation assets; AoM and DX inputs remain offline development
-references and are never opened by the Godot runtime.
-`godot/app/native_room_npc_lifecycle.gd` owns source-room NPC activation/lifetime from the world
-position seam; the session composes it and never substitutes `native-actors.txt` for production.
-`godot/audio` owns source-program decoding, native DMG synthesis, and Godot playback; the session
-may issue semantic SFX/music requests but never executes a guest machine to produce shipping audio.
-`godot/game/ffa_window_transition.gd` owns source-timed window row state; app overlays only draw its
-visible source-row range, following FFA's separation of document state from window rendering.
-`godot/game/npc_damage_reaction.gd` owns pure hit/recovery transitions, while the NPC actor applies
-their position, direction, collision-class, and deferred-HP events. `npc_step_motion.gd` owns the
-grid-aligned forward/backward step; physical object stride is independent of NPC behavior cadence.
-Attack-object collision events are emitted at source placement updates, separately from retained
-render probes; an attack-wide hit latch must not substitute for per-NPC recovery.
-`godot/game/attack_record_placement.gd` owns normal-record source placement and tile preflight;
-attack-object dispatch owns slot lifetime, while moving and target-relative states own their distinct placement routes.
-`godot/game/standing_sword_special.gd` owns the held-A special lifetime independently of attack slots;
-`godot/app/native_attack_step.gd` publishes launch/continuation hits and completion, and continuation audio. Launch
-publishes its first record separately and never consumes a second executor update in that frame.
-Player dispatch state, not only object presence, determines whether continuation work remains.
-
 **The maintained LÖVE fork is the only native product host.** Use its built executable for
-launch, headless tests, and offscreen capture; do not use stock LÖVE as a second test engine.
+launch, headless tests, and offscreen capture; do not use another LÖVE build as a second test engine.
 The repository-root `main.lua` is the thin LÖVE
 entry point; `love/app.lua` composes lifecycle and fixed-step scheduling, `love/input.lua` owns OS
 key translation, `love/game` owns ported deterministic rules, `love/world` owns the shared authored
 terrain source, and `love/render` owns the 3D static scene, depth-tested opaque FFA sprite geometry,
 shared projection, and UI adapters. These modules are the
-first source-preserving migration slice. They may not duplicate gameplay policy from `godot/game`;
+source-preserving migration owners. They may not duplicate gameplay policy across modules;
 each ported rule must be compared against the existing C++/SameBoy oracle
-before the reference owner is retired. Capability coverage and remaining gaps belong in
+before it is treated as faithful. Capability coverage and remaining gaps belong in
 `docs/project-state.md`.
 
 **Host rendering follows FFA's ownership boundaries.** `app/window` owns

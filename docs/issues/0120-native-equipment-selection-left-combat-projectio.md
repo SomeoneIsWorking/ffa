@@ -1,11 +1,11 @@
 ---
 id: 120
 title: Native equipment selection left combat projections stale
-status: resolved
+status: open
 symptom: Selecting owned equipment in the native menu always treats it as a weapon, while AP, DP, attack elements, and player elemental resistance remain cached from startup.
-tags: godot,equipment,menu,combat,resistance,S010,S016
+tags: love,equipment,menu,combat,resistance,S010,S016
 created: 2026-08-30
-updated: 2026-08-30
+updated: 2026-09-30
 ---
 
 ## Root cause
@@ -23,3 +23,9 @@ authoritative equipped IDs; the menu invokes that projection after selection,
 initialization/load/stat paths share it, and the native schema no longer persists derived player defense.
 Focused tests and 93 production-session checks pass, including Silver armor reducing projectile
 power 12 to 9 through the shipping damage path.
+
+## LÖVE product status (2026-09-30)
+
+`love/game/player_combat.lua` derives the projection and rejects a corrupt loadout, but no focused selftest covers Silver armor resistance or the post-selection refresh — issue 0151.
+
+The retired implementation went with the archived tree; the analysis above is kept because it describes FFA, not that host. `tools/check_structure.py`, `tools/project_state.py` and `tools/info.py check` are the gate over this entry.

@@ -1,11 +1,11 @@
 ---
 id: 142
 title: Ordinary attack collision strands player dispatch
-status: resolved
+status: open
 symptom: A collision-refused ordinary sword launch leaves player attack state 2, preventing subsequent attack edges; an entered attack state with empty slots is never scheduled.
-tags: godot,combat,dispatch,S016
+tags: love,combat,dispatch,S016
 created: 2026-09-05
-updated: 2026-09-05
+updated: 2026-09-30
 ---
 
 ## Root cause
@@ -26,3 +26,9 @@ The real session regression failed 13/25 checks before the change and passes 25/
 the focused publisher fixture passes 104 checks. I045's 20 real-guest lifecycle cases distinguish
 accepted/refused launches, entered empty dispatch, timer waiting, and final-record retirement in all
 four directions. Its comparator rejects state, slot, timer, record-step and call-count mutations.
+
+## LÖVE product status (2026-09-30)
+
+`love/game/attack_runtime.lua` has no equivalent launch/continuation publication proof and the attack object state machine is missing: issue 0153.
+
+The retired implementation went with the archived tree; the analysis above is kept because it describes FFA, not that host. `tools/check_structure.py`, `tools/project_state.py` and `tools/info.py check` are the gate over this entry.

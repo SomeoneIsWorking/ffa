@@ -2,10 +2,10 @@
 id: 92
 title: Native projectile paths are source-family bounded
 status: partial
-symptom: The native Godot session previously stopped at NPC action $02 instead of adapting the FFA projectile spawn and movement path
+symptom: The native session stopped at NPC action $02 instead of adapting the FFA projectile spawn and movement path
 tags: native-game,combat,projectile,assets
 created: 2026-08-29
-updated: 2026-08-31
+updated: 2026-09-30
 ---
 
 `bank03:$4ec9` calls `npcSpawnProjectile`; `bank00:$2782` selects the projectile type from NPC
@@ -19,14 +19,14 @@ collision flags `$72` use the separate source aim-and-steer path.
 
 `npc_action_dispatcher.gd` emits a typed spawn request for action `$02`. The app-owned
 `native_npc_projectile_roster.gd` preserves FFA's three runtime slots and selects the decoded
-definition by each spawn request, while `npc_projectile.gd` ports the initial delay, decoded speed
+definition by each spawn request, while `love/game/npc_projectile.lua` ports the initial delay, decoded speed
 cadence, cardinal direction rotation, aimed `$72` vector initialization, eight-step free-direction
 steering, and the `$60` owner-relative melee pattern on the common 1/16 voxel lattice. The roster
 resolves the melee projectile's live NPC owner each tick, so an attack follows the actor rather than
 copying a stale spawn position.
-`enemy_projectile_damage.gd`
+`love/game/projectile_damage.lua`
 applies the source elemental-resistance reduction and delegates the shared `playerHit` arithmetic
-to `player_hit_damage.gd`.
+to `love/game/player_hit_damage.lua`.
 
 The self-test uses a synthetic bounded table plus the supplied validated ROM. The real session test
 forces action `$02` at an authored position, proves the projectile marker is created and consumed on
@@ -34,3 +34,9 @@ the player, and verifies native HP/timer state; it also exercises a four-tile `$
 the decoded three-record `$60` melee pattern. Remaining gap: `$3a`, friendly melee `$38`,
 status-effect, and shield-collision families require their own source-backed owners; no unsupported
 class is silently treated as a `$62` cardinal, `$72` free-direction, or `$60` melee projectile.
+
+## LÖVE product status (2026-09-30)
+
+`love/game/npc_projectile.lua`, `projectile_runtime.lua`, `projectile_damage.lua` and `player_hit_damage.lua` own the `$60`/`$62`/`$72` families; the remaining source families are still unported.
+
+The retired implementation went with the archived tree; the analysis above is kept because it describes FFA, not that host. `tools/check_structure.py`, `tools/project_state.py` and `tools/info.py check` are the gate over this entry.

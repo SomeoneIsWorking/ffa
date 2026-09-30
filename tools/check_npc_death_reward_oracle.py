@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Compare FFA's live NPC death transaction with the shipping Godot roster."""
+"""Compare FFA's live NPC death transaction with the shipping LÖVE roster."""
 
 from __future__ import annotations
 
@@ -7,10 +7,9 @@ import argparse
 import copy
 import json
 import pathlib
+import shutil
 import subprocess
 from typing import Any
-
-from check_godot_project import find_godot
 
 
 REPO = pathlib.Path(__file__).resolve().parents[1]
@@ -145,17 +144,16 @@ def run_live() -> int:
     executable = BUILD / "ffa-npc-death-reward-oracle"
     if not (BUILD / "CMakeCache.txt").is_file():
         raise OracleError(f"missing configured build tree {BUILD}; configure build first")
-    godot = find_godot()
-    if godot is None:
-        raise OracleError("Godot 4 executable not found; set GODOT_BIN or install the platform package")
+    lua = shutil.which("luajit") or shutil.which("lua")
+    if lua is None:
+        raise OracleError("luajit or lua executable not found; the LÖVE native leg cannot run")
     SCRATCH.mkdir(parents=True, exist_ok=True)
     run(["cmake", "--build", BUILD, "--target", executable.name])
     run([REPO / "scripts" / "build-rom.sh"])
     run([executable, "--project-dir", REPO, "--out", GUEST])
-    run([godot, "--headless", "--path", REPO, "--script",
-         "res://godot/game/npc_death_reward_oracle_runner.gd", "--", "--guest", GUEST, "--out", NATIVE])
+    run([lua, "love/oracle/npc_death_reward.lua", "--guest", GUEST, "--out", NATIVE])
     guest = index(load_jsonl(GUEST), "sameboy-byte-identical-guest")
-    native = index(load_jsonl(NATIVE), "godot-native-death-reward")
+    native = index(load_jsonl(NATIVE), "love-native-death-reward")
     validate_guest(guest)
     exact, message = compare(guest, native)
     if not exact:
@@ -210,7 +208,7 @@ def fixture(producer: str) -> list[dict[str, Any]]:
 
 def selftest() -> int:
     guest = index(fixture("sameboy-byte-identical-guest"), "sameboy-byte-identical-guest")
-    native = index(fixture("godot-native-death-reward"), "godot-native-death-reward")
+    native = index(fixture("love-native-death-reward"), "love-native-death-reward")
     validate_guest(guest)
     exact, message = compare(guest, native)
     if not exact:

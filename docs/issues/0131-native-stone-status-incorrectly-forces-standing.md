@@ -1,11 +1,11 @@
 ---
 id: 131
 title: Native Stone status incorrectly forces the standing pose
-status: resolved
-symptom: The Godot player billboard forced a standing texture while Stone was active, based on a static misreading of an ineffective source bit clear.
-tags: godot,player,status,stone,presentation,S016
+status: open
+symptom: The player billboard forced a standing texture while Stone was active, based on a static misreading of an ineffective source bit clear.
+tags: love,player,status,stone,presentation,S016
 created: 2026-08-30
-updated: 2026-09-04
+updated: 2026-09-30
 ---
 
 Root cause: the earlier analysis stopped at bank01 `$4982`, where Stone clears bit 4 of register C,
@@ -20,3 +20,9 @@ Instrument I042 executes the supplied-ROM sprite routine for all eight Stone dir
 each equals the corresponding normal animation and matches the corrected production billboard. The
 mutation check rejects the retired forced-standing behavior. Claim C130 records the corrected source
 behavior and the real-scene test now proves Stone leaves the moving/Moogle walking phase intact.
+
+## LÖVE product status (2026-09-30)
+
+`love/render/player.lua` selects by facing and walking phase only: issue 0151.
+
+The retired implementation went with the archived tree; the analysis above is kept because it describes FFA, not that host. `tools/check_structure.py`, `tools/project_state.py` and `tools/info.py check` are the gate over this entry.

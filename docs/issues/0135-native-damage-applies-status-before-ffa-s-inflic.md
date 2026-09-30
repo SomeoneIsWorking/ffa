@@ -1,11 +1,11 @@
 ---
 id: 135
 title: Native damage applies status before FFA's infliction window
-status: resolved
+status: open
 symptom: A successful native status roll mutates player flags, timers, Moogle defense, and presentation immediately instead of opening FFA dialog 20 and applying the status only after its labels are dismissed
-tags: godot,status,window,timing,combat,S016
+tags: love,status,window,timing,combat,S016
 created: 2026-08-31
-updated: 2026-08-31
+updated: 2026-09-30
 state-items: S016
 ---
 
@@ -20,3 +20,9 @@ production tests cover exact timing, held-input isolation, multiple labels, defe
 lethal-hit completion. The controller now also follows `setTemporaryMusic` for every lower status:
 Moogle selects `$12`, the others select `$1e`, and the persistent selection returns only after the
 final lower status clears.
+
+## LÖVE product status (2026-09-30)
+
+`love/game/status_infliction.lua` owns the deferred window and records SFX/music requests, but nothing plays them and no LÖVE test pins the full label cadence: issues 0151 and 0152.
+
+The retired implementation went with the archived tree; the analysis above is kept because it describes FFA, not that host. `tools/check_structure.py`, `tools/project_state.py` and `tools/info.py check` are the gate over this entry.

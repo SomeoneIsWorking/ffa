@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Compare live FFA consumable effects with the shipping Godot effect controller."""
+"""Compare live FFA consumable effects with the shipping LÖVE effect controller."""
 
 from __future__ import annotations
 
@@ -7,10 +7,9 @@ import argparse
 import copy
 import json
 import pathlib
+import shutil
 import subprocess
 from typing import Any
-
-from check_godot_project import find_godot
 
 
 REPO = pathlib.Path(__file__).resolve().parents[1]
@@ -19,6 +18,8 @@ SCRATCH = REPO / "scratch" / "tests" / "consumable-item"
 GUEST = SCRATCH / "guest.jsonl"
 NATIVE = SCRATCH / "native.jsonl"
 SCHEMA = "ffa.consumable-item-effect/v1"
+NATIVE_PRODUCER = "love-native-consumable-item"
+GUEST_PRODUCER = "sameboy-byte-identical-guest"
 CASE_SPECS: dict[str, dict[str, Any]] = {
     "crystal_empty": {"kind": "crystal", "item": 0x32, "charge": 0, "subpoint": 0, "scans": 21},
     "crystal_partial": {"kind": "crystal", "item": 0x32, "charge": 7, "subpoint": 23, "scans": 21},
@@ -212,17 +213,16 @@ def run_live() -> int:
     executable = BUILD / "ffa-consumable-item-oracle"
     if not (BUILD / "CMakeCache.txt").is_file():
         raise OracleError(f"missing configured build tree {BUILD}; configure build first")
-    godot = find_godot()
-    if godot is None:
-        raise OracleError("Godot 4 executable not found; set GODOT_BIN or install the platform package")
+    lua = shutil.which("luajit") or shutil.which("lua")
+    if lua is None:
+        raise OracleError("luajit or lua executable not found; the LÖVE native leg cannot run")
     SCRATCH.mkdir(parents=True, exist_ok=True)
     run(["cmake", "--build", BUILD, "--target", executable.name])
     run([REPO / "scripts" / "build-rom.sh"])
     run([executable, "--project-dir", REPO, "--out", GUEST])
-    run([godot, "--headless", "--path", REPO, "--script",
-         "res://godot/game/consumable_item_oracle_runner.gd", "--", "--guest", GUEST, "--out", NATIVE])
-    guest = index(load_jsonl(GUEST), "sameboy-byte-identical-guest")
-    native = index(load_jsonl(NATIVE), "godot-native-consumable-item")
+    run([lua, "love/oracle/consumable_item.lua", "--guest", GUEST, "--out", NATIVE])
+    guest = index(load_jsonl(GUEST), GUEST_PRODUCER)
+    native = index(load_jsonl(NATIVE), NATIVE_PRODUCER)
     validate_guest(guest)
     validate_native(native)
     exact, message = compare(guest, native)
@@ -286,8 +286,8 @@ def fixture(producer: str) -> list[dict[str, Any]]:
 
 
 def selftest() -> int:
-    guest = index(fixture("sameboy-byte-identical-guest"), "sameboy-byte-identical-guest")
-    native = index(fixture("godot-native-consumable-item"), "godot-native-consumable-item")
+    guest = index(fixture(GUEST_PRODUCER), GUEST_PRODUCER)
+    native = index(fixture(NATIVE_PRODUCER), NATIVE_PRODUCER)
     validate_guest(guest)
     validate_native(native)
     exact, message = compare(guest, native)
@@ -303,9 +303,9 @@ def selftest() -> int:
     detected, message = compare(guest, buff_mutation)
     if detected or "boosted_stats" not in message:
         raise OracleError("changed buff stat was not identified")
-    truncated = fixture("sameboy-byte-identical-guest")[:-1]
+    truncated = fixture(GUEST_PRODUCER)[:-1]
     try:
-        index(truncated, "sameboy-byte-identical-guest")
+        index(truncated, GUEST_PRODUCER)
     except OracleError:
         pass
     else:

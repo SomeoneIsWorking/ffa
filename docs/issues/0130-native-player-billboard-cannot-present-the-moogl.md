@@ -1,11 +1,11 @@
 ---
 id: 130
 title: Native player billboard cannot present the Moogle pose family
-status: resolved
-symptom: The Godot asset cache stores one south-facing base player pose and the billboard never follows live direction, walk phase, or Moogle status, so transformed players remain visually unchanged.
-tags: godot,player,status,moogle,assets,presentation,S016
+status: open
+symptom: The asset cache stores one south-facing base player pose and the billboard never follows live direction, walk phase, or Moogle status, so transformed players remain visually unchanged.
+tags: love,player,status,moogle,assets,presentation,S016
 created: 2026-08-30
-updated: 2026-08-30
+updated: 2026-09-30
 ---
 
 Root cause: bank01 `playerSpritesLoadPlayerSpriteTiles` computes a direction/walk animation index,
@@ -24,3 +24,9 @@ Replaced the singleton `player_pose` cache field and immutable billboard texture
 animation table, cache schema 2 validates the full set, `PlayerBillboard` selects from live
 direction/walk/status state, and the real session swaps on infliction then restores on cure without
 storing derived pixels in the repository.
+
+## LÖVE product status (2026-09-30)
+
+The status-driven Moogle pose family is not implemented in the LÖVE renderer: issue 0151.
+
+The retired implementation went with the archived tree; the analysis above is kept because it describes FFA, not that host. `tools/check_structure.py`, `tools/project_state.py` and `tools/info.py check` are the gate over this entry.
