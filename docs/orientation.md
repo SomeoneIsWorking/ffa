@@ -1,9 +1,8 @@
 # Orientation
 
 This document explains how the maintained product is wired and which FFA facts are already known,
-so they are not re-derived from `main.cpp`. It is intentionally narrower than the project-state
-inventory and the reverse-engineering frontier. Ownership lives in `docs/codemap.md`; evidence lives
-in `docs/info/`.
+so they are not re-derived from `main.cpp`. Ownership lives in `docs/codemap.md`; capability
+coverage lives in `docs/project-state.md`; open work lives in `docs/issues/`.
 
 ## Runtime flow
 
@@ -41,8 +40,8 @@ ROM bytes are never committed and are not retained as a second gameplay state au
 - love/world/support_geometry.lua owns support queries for authored terrain.
 - love/render/projection.lua owns the shared camera projection basis.
 - love/render/diorama.lua composes GPU resources and draw passes.
-- love/oracle/ holds the LÖVE native legs of the guest-vs-native differential instruments. They are
-  diagnostics: they compose shipping owners and never re-implement a rule.
+- love/oracle/ holds the LÖVE native legs of the guest-vs-native differentials. They compose
+  shipping owners and never re-implement a rule.
 
 These owners are peers. Entry points compose them but do not absorb their state machines.
 
@@ -78,8 +77,7 @@ re-derive:
 
 ## Verification traps
 
-- A room rasteriser is an extraction instrument, not the product view.
-- A negative extraction or probe result must include its candidate denominator.
+- A room rasteriser checks extraction; it is not the product view.
 - A guest trace proves source observation, not native fidelity by itself.
 - A headless run must use the maintained fork with dummy video/audio devices.
 - A real-ROM run must use a user-provided path and must never write the ROM to the repository.
@@ -90,16 +88,17 @@ Traps this project has actually fallen into, all still live:
 - **A stale CMake cache pins SDL3's exact soname.** After a system SDL upgrade the build fails with
   `libSDL3.so.0.4.x ... missing`. Re-run `cmake -S . -B build -G Ninja`; it is not a code problem.
 - **ROM metatile tile numbers are source indices, not cache slots.** Reading one as a live atlas slot
-  put the HUD font on the terrain (issue 32). Keep the source-domain answer; do not reintroduce the
-  guest's first-use VRAM allocation as a renderer dependency.
+  put the HUD font on the terrain. Keep the source-domain answer; do not reintroduce the guest's
+  first-use VRAM allocation as a renderer dependency.
 - **The DX colour chain has two selector tables and both have sentinels.** Bank `$11` holds two
   identical-shape 16x256 tables — the ATTRIBUTE page at bias `$41` and the PALETTE block at bias
   `$61`. They agree on only 228 of 1100 rooms, so one number standing in for both mis-colours 872.
   Entry **0 means block `$1f`** and **`$7f` is computed at run time** from live `[$d7d4]`, which the
-  ROM alone cannot supply (6 rooms). Claims C058/C059 record the mechanism; C038 is falsified.
+  ROM alone cannot supply (6 rooms). Bank `$11` holds the attribute page; the palette block is its
+  own table.
 - **A warp that lands the room has not necessarily drawn it.** `--goto` guest-calls
   `drawRoomFromMap`, which never reprograms palette RAM, so a palette derivation "confirms" at 64/64
-  against block 0. Use `--goto-script`; instrument I019 is DISTRUSTED for palettes, I020 is not. Any
+  against block 0. Use `--goto-script`, which lets the game's own engine load the room. Any
   capture is still checked for blankness first, because a uniform picture otherwise reads as
   catastrophic extraction failure.
 - **A clean script load leaves the STATUS WINDOW on screen** (72 cells on map `$00` (5,5)), so a
@@ -114,9 +113,9 @@ Traps this project has actually fallen into, all still live:
 - **A verifier that reconstructs the guest's inputs will lie to you, convincingly.** The collision
   probe once counted nine "agreements" on frames where the game made no collision call. Hook the
   routine, take the guest's own registers as inputs and the flag the caller branches on as the
-  answer (instrument I006, claim C027).
+  answer.
 - **`ldh A,[C]` hides an I/O read from grep.** Enumerating rLY reads by symbol finds five sites and
-  misses `$1e0e`, which reaches `$ff44` through C, plus six rSTAT polling loops (claim C026).
+  misses `$1e0e`, which reaches `$ff44` through C, plus six rSTAT polling loops.
 - **A fit that plateaus below 100% with close rivals is a wrong model, not a noisy measurement.**
 - **Never infer an object's side from one top-down tile, its pixels, or passability bits.** Named
   objects get volume only from `.vox`; that extrusion is a recorded dead end.
@@ -126,19 +125,17 @@ Traps this project has actually fallen into, all still live:
 The guest-vs-native differentials are two-legged. The guest leg is always the byte-identical C++
 producer under `src/app/*_oracle_main.cpp` (built, and `--selftest`-registered as CTest). The native
 leg is `love/oracle/<name>.lua` composed of shipping LÖVE owners, and the comparator
-`tools/check_<name>_oracle.py` compares the two, carries a mutation selftest, and refuses a missing
-or incomplete corpus. Currently retargeted and passing: NPC death rewards (I038), consumable items
-(Crystal plus the stat-buff family, I039/I040) and NPC Mute/Sleep status (I041). The rest are named
-as missing ports with the oracle to rebuild in `docs/issues/0145` through `docs/issues/0153`.
+`tools/check_<name>_oracle.py` compares the two and refuses a missing or incomplete corpus.
+Currently retargeted: NPC death rewards, consumable items (Crystal plus the stat-buff family) and
+NPC Mute/Sleep status. The rest are named as missing ports with the oracle to rebuild in
+`docs/issues/0145` through `docs/issues/0153`.
 
-When retargeting one: the native leg must read only shipping owners, a negative input must fail
-loudly with a scanned denominator, and a compared field with no LÖVE owner is a reason to stop and
-open an issue — never to weaken the comparator or substitute a neighbouring rule.
+When retargeting one: the native leg must read only shipping owners, and a compared field with no
+LÖVE owner is a reason to stop and open an issue — never to weaken the comparator or substitute a
+neighbouring rule.
 
 ## Useful commands
 
-    python3 tools/info.py brief <words>
-    python3 tools/re_frontier.py next
     luajit love/selftest.lua
     python3 tools/check_love_project.py
     uv run --frozen python scripts/verify.py

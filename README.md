@@ -107,7 +107,7 @@ behavioral comparison, reference captures, and decompilation evidence; it is not
 session. FFA has no offline guest-code translator, generated guest corpus, or static guest execution
 product.
 
-The C++ oracle's native presentation and hook tables are development instruments. The shipping
+The C++ oracle's native presentation and hook tables exist for development comparison. The shipping
 direction is the LÖVE2D native session: ported state transitions, adapted input, hand-authored
 terrain, and eventually FFA-derived assets.
 
@@ -134,7 +134,7 @@ trusted.
 | `tools/` | ROM extraction, symbol generation, metatile authoring |
 | `third_party/FFA-Disassembly/` | submodule — the address/symbol ground truth |
 | `third_party/SameBoy/` | submodule — the guest core (MIT, unmodified) |
-| `docs/` | codemap, claims/instruments registry, issue catalog, RE frontier |
+| `docs/` | codemap, capability state, open issues |
 
 ## Reverse engineering
 

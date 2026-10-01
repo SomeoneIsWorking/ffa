@@ -1,8 +1,7 @@
 # Codemap
 
 This is the ownership and placement map. Capability coverage belongs to
-project-state.md, epic intent to project-goals.md, atomic work to issues/, evidence to info/, and
-ordered binary-grounding work to re-frontier.md.
+project-state.md, epic intent to project-goals.md, and atomic work to issues/.
 
 ## Architecture
 
@@ -28,13 +27,13 @@ src/
 ├── probe/     traces, observations, exploration and checkpoints
 ├── render/    SDL_GPU renderer, camera, lighting, shadows and shaders
 └── world/     ROM decoding, authored geometry, collision and meshes
-tools/         registries, verifiers, extraction and maintenance tools
+tools/         extraction, oracle comparison and build-check tools
 love/
 ├── app.lua    lifecycle and fixed-step composition
 ├── assets/    bounded ROM asset and actor-roster bindings
 ├── input.lua  physical key-to-action translation
 ├── game/      source-preserving deterministic gameplay owners
-├── oracle/    LÖVE native legs of the guest-vs-native differential instruments
+├── oracle/    LÖVE native legs of the guest-vs-native differentials
 ├── world/     authored terrain, navigation and actor placement
 └── render/    projected scene, sprites and UI overlays
 data/diorama/  checked-in authored terrain, scenes and voxel models
@@ -56,7 +55,7 @@ text
 | Rendering | Own projection, terrain, sprites, props, depth ordering and UI | love/render/ | draw, geometry builders and GPU adapters |
 | Saves | Encode, validate, persist and restore user data | love/game/save_*.lua, love/rom_store.lua | save, load, inspect |
 | Guest oracle | Execute the supplied ROM only for development comparison | src/gb/, src/hooks/, src/probe/, src/app/*_oracle_main.cpp | oracle executables and probes |
-| Differential instruments | Compare the byte-identical guest trace with the LÖVE owners, mutation-sensitive | tools/check_*_oracle.py, love/oracle/ | `--selftest`, then a live guest-vs-LÖVE run |
+| Differential oracles | Compare the byte-identical guest trace with the LÖVE owners | tools/check_*_oracle.py, love/oracle/ | a live guest-vs-LÖVE run |
 | C++ native rules | Provide independently testable reference algorithms | src/game/, src/world/ | focused classes and pure functions |
 | Verification | Enforce structure, portability, format, build, tests and fork-only headless smoke | scripts/verify.py, tools/ | standalone verifier commands |
 
@@ -82,5 +81,5 @@ share only source-grounded data and testable behavioral contracts.
 
 `love/oracle/` is deliberately outside the product composition: nothing under `love/game/`,
 `love/render/` or `love/world/` requires it, and its modules compose shipping owners rather than
-owning rules. A differential instrument whose LÖVE owner does not exist yet has no `love/oracle/`
-module and no registered comparator; `docs/issues/0145`-`0153` name each one.
+owning rules. A differential whose LÖVE owner does not exist yet has no `love/oracle/`
+module and no comparator; `docs/issues/0145`-`0153` name each one.

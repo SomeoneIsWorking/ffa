@@ -1,21 +1,16 @@
 # ffa — project directives
 
-Durable rules only. Findings go to the registries, not here.
+Durable product rules only.
 
 ## Start here, every session
-
-```sh
-python3 tools/info.py brief <words>      # one query across claims, instruments, issues, codemap, frontier
-python3 tools/re_frontier.py next        # the RE step that is actually ready
-```
 
 - `docs/orientation.md` — **how the code is wired**: the data flow, where each thing lives, the
   coordinate and atlas conventions, the fixtures, and the traps. Read it instead of re-deriving the
   layout from `main.cpp`. Keep it current when a seam moves.
 - `docs/codemap.md` — what exists, per subsystem. Update it in the SAME commit that changes one.
-- `docs/re-frontier.md` — ordered RE steps: what is real vs `⛔ hack`. Work the step `next` names.
-- `docs/info/` — claims (with falsifiers) and instruments (with proof they can show the other answer).
-- `docs/issues/` — past bugs and dead ends. Search before re-deriving.
+- `docs/project-state.md` — the capability inventory: every item `verified`/`partial`/`blocked`/
+  `missing` with its evidence or exact gap, plus the current focus.
+- `docs/issues/` — open bugs and missing ports. Search before re-deriving.
 
 ## Hard rules
 
@@ -58,30 +53,24 @@ policy, world assembly, lighting policy, or UI state into the GPU renderer or th
 
 **The disassembly is the address ground truth, and the gate proves it applies.** Run
 `scripts/build-rom.sh` before trusting any address, symbol or offset. It must print
-`byte-identical`; `gate 2 SKIPPED` is not a pass. If the submodule pin moves, re-run it and
-re-confirm claim C001.
+`byte-identical`; `gate 2 SKIPPED` is not a pass. If the submodule pin moves, re-run it.
 
 **Never commit game content.** No ROM, no IPS, no extracted graphics, audio, text or map data. The
 player supplies both files at runtime via env/`.env`/drop-in. `data/generated/` is a private cache
 and is gitignored. Grep the staged set before committing.
 
 **Never fake a mechanism's output.** No magic offset, no hardcoded expected value, no placeholder
-standing in for RE that is not done. If a shortcut is genuinely needed, mark the step `⛔ hack` in
-the frontier and say so — an unrecorded hack makes a broken port look finished.
+standing in for RE that is not done. A shortcut that cannot be avoided is named in the commit that
+lands it.
 
 **Every diagnostic through lucent, channel-gated.** `lucent::info/warn/error` for what a normal run
 should print; `lucent::debug("channel", …)` for what is shown only when asked. Channels: `boot`,
 `cpu`, `ppu`, `extract`, `render`, `audio`. No bare `printf`, no `if (verbose)` two-step.
 
-**A negative result must carry its denominator.** Any check that can report "nothing found" must
-also report how much it looked at and what it structurally cannot see. Extractors exit non-zero when
-their input is missing rather than emitting empty output. Every instrument gets a `--selftest` that
-must produce a positive, and is run against both classes before being trusted.
-
-**The room rasteriser is an instrument, not the game view.** `render_room` (`tools/extract/`) exists
-to verify extraction, and its oracle is SameBoy's own picture — `check-extract.sh` compares them
+**The room rasteriser is a check, not the game view.** `render_room` (`tools/extract/`) exists to
+verify extraction, and its oracle is SameBoy's own picture — `check-extract.sh` compares them
 pixel for pixel. Do not weaken that gate to make a run pass; it has already shipped once unable to
-fail (instrument I008).
+fail.
 
 ## Build
 
@@ -90,6 +79,7 @@ CXX=clang++ cmake -S . -B build -G Ninja
 CCACHE_DIR=build/ccache cmake --build build
 ctest --test-dir build -E tidy && ./build/ffa --selftest   # fast inner loop (<1s)
 ctest --test-dir build                                      # full gate (includes clang-tidy ~45s)
+python3 scripts/verify.py                                   # the whole gate, configure to tidy
 ```
 
 Requires C++23 (Clang 20+), clang-format, clang-tidy, SDL3 3.4+, CMake 3.24+.
