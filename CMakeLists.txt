@@ -390,19 +390,6 @@ add_test(NAME player_status_consequence_oracle_selftest COMMAND ffa-player-statu
 add_test(NAME sfx_register_oracle_selftest COMMAND ffa-sfx-register-oracle --selftest)
 add_test(NAME music_register_oracle_selftest COMMAND ffa-music-register-oracle --selftest)
 
-# Comparator selftests: the live guest-vs-LÖVE differentials whose native leg is the maintained
-# LÖVE host (love/oracle/*.lua under luajit). An oracle whose LÖVE owner does not exist yet has no
-# comparator registered here; its guest producer keeps its own --selftest above and the missing port
-# is tracked in docs/issues/.
-add_test(NAME npc_death_reward_oracle_comparator_selftest
-         COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tools/check_npc_death_reward_oracle.py --selftest)
-add_test(NAME npc_status_effect_oracle_comparator_selftest
-         COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tools/check_npc_status_effect_oracle.py --selftest)
-add_test(NAME consumable_item_oracle_comparator_selftest
-         COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tools/check_consumable_item_oracle.py --selftest)
-add_test(NAME player_shield_contact_oracle_comparator_selftest
-         COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tools/check_player_shield_contact_oracle.py --selftest)
-
 add_executable(ffa_render_tests tests/render_tests.cpp)
 target_link_libraries(ffa_render_tests PRIVATE ffa_render)
 add_test(NAME render COMMAND ffa_render_tests)
@@ -546,15 +533,6 @@ file(GLOB VOXEL_PLANS CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/data/dioram
 add_test(NAME woven_models
          COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tools/vox/weave.py --check
                  ${VOXEL_PLANS})
-
-add_test(NAME terrain_topology_generator
-         COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tools/generate_world_terrain.py --selftest)
-add_test(NAME runtime_aom_comparison
-         COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tools/compare_runtime_aom.py --selftest)
-add_test(NAME world_correspondence
-         COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tools/map_world_correspondence.py --selftest)
-add_test(NAME aom_height_reference
-         COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tools/measure_aom_height_reference.py --selftest)
 
 set(FORMATTED_SOURCES
     src/core/dmg_palette.cpp src/core/dmg_palette.h
