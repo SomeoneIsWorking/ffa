@@ -44,7 +44,7 @@ And the rule generalises: nine table-zero rooms across seven maps ($05 $06 $08 $
 programme block 31, 64/64 bytes each. Ruled out that it is merely the previous palette persisting —
 the pre-warp palette is block 0, and the result is 31.
 
-`--goto` is now DISTRUSTED for any palette question (instrument I019); it remains fine for landing a
+`--goto` is now DISTRUSTED for any palette question; it remains fine for landing a
 room. The fix is in the three derivation sites, and the whole settled-dump corpus now scores 19 of
 20 rooms exactly across 13 of the 16 maps.
 
@@ -122,7 +122,7 @@ index or the bank, and every room using every other selector is then also unprov
 
 ## More of the world is affected than the first sweep suggested
 
-The uniform-room sweep for claim C056 rendered 32 more rooms and **8 of them are the white-on-black
+The uniform-room sweep for the FFA rule rendered 32 more rooms and **8 of them are the white-on-black
 case** — map `$09` (4,2) and (4,3), `$0a` (0,6) and (1,1), `$0b` (0,0) and (2,2), `$0c` (0,3) and
 (0,4). A quarter of that sample, against 9.9% of the world overall, because selector-0 rooms
 cluster in the caves and the caves are where the uniform rooms are.

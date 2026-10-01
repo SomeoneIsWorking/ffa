@@ -44,7 +44,7 @@ from `$19`'s pointer table. The 191-check sequence discriminator now covers ever
 too, and the 44-check level-up state test covers `$21`'s three-item pre-hold cadence plus staged
 preview ownership across confirmation rejection.
 
-Instrument I037 now invokes the real byte-identical guest route through SameBoy and the shipping
+The differential now invokes the real byte-identical guest route through SameBoy and the shipping
 the LÖVE session through its production owners. The bounded five-input Power route matches all 160
 ordered frame-setup, row, content, close, level, growth, and completion events. That observation
 also corrected two source-reading errors: `$21/$17/$18/$19` start content on the final frame-row
@@ -56,11 +56,11 @@ opening `$19`; Yes commits at `$531c` and immediately starts the final status re
 
 `FfaLevelUpState` emits the source `$1c` temporary request at fanfare start and a restore transition
 when dialog `$21` finishes closing. `FfaNativeAudio` streams decoded music through shared DMG
-pulse/wave oscillators. The production real-ROM level-up test and I037 runner seed track `$07`,
+pulse/wave oscillators. The production real-ROM level-up test and its runner seed track `$07`,
 observe queued nonzero `$1c` PCM, and restore `$07` at the guest-matched boundary.
 
 ## LÖVE product status (2026-09-30)
 
 The `$21` fanfare window has no LÖVE owner and `love/game/level_up_window.lua` synthesizes stale `$12` rows at the preview handoff: issue 0150.
 
-The retired implementation went with the archived tree; the analysis above is kept because it describes FFA, not that host. `tools/check_structure.py`, `tools/project_state.py` and `tools/info.py check` are the gate over this entry.
+The retired implementation went with the archived tree; the analysis above is kept because it describes FFA, not that host. `tools/check_structure.py` are the gate over this entry.

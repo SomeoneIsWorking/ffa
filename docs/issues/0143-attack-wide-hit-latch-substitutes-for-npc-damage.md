@@ -44,7 +44,7 @@ speed `+$09`; the former roster did not refresh collision flags during ordinary 
 `love/game/damage_reaction.lua` now owns source hit/recovery transitions; the actor applies snapping before
 collision-direction selection and publishes HP/class/direction changes through the live roster.
 `love/game/target.lua` stores saved speed and only advances cadence, without applying damage implicitly.
-Instrument I046 compares 1,241 isolated guest/native cases. The attack-wide latch is removed;
+The differential compares 1,241 isolated guest/native cases. The attack-wide latch is removed;
 source placement events are separate from retained graphics. Shield, elemental immunity, and AP<=DP
 consume a scan without starting recovery or advancing damage RNG. Hit SFX reach the audio owner.
 
@@ -66,10 +66,10 @@ those updates. Deleting only the attack-wide latch would therefore create per-ti
 Remaining: run the complete guest attack-placement/multi-NPC collision sequence against that native
 standing-sword discriminator. Current live recovery samples stop before action dispatch; the
 separate action differential supplies movement evidence, not that complete chain. Issue #121 and
-claim C125 cover directional shields; `native-attack-collision` and S016 remain partial.
+The source rules cover directional shields; `native-attack-collision` and S016 remain partial.
 
 ## LÖVE product status (2026-09-30)
 
 `love/game/damage_reaction.lua` owns the hit reaction, but the defeat transition and the multi-NPC placement scan chain are unproven: issues 0146 and 0153.
 
-The retired implementation went with the archived tree; the analysis above is kept because it describes FFA, not that host. `tools/check_structure.py`, `tools/project_state.py` and `tools/info.py check` are the gate over this entry.
+The retired implementation went with the archived tree; the analysis above is kept because it describes FFA, not that host. `tools/check_structure.py` are the gate over this entry.

@@ -18,7 +18,7 @@ FfaTargetState now retains immutable default_movement_speed independently of run
 
 ## Evidence
 
-The shipping actor regression first failed eight checks across default speeds 0, 1, 6 and 255. It now passes the $0e->$0f completion sequence and next timer reload. Instrument I033 first reported 0f.east.allowed tick 0 after.movement_speed: guest=9 native=246, then matched 496 cases and 37,008 ticks after the fix. The new matrix retains all 480 high-motion cases and adds both speed actions across four directions and two collision verdicts. These are forced action-boundary cases, not organic selector or whole-gameplay coverage.
+The shipping actor regression first failed eight checks across default speeds 0, 1, 6 and 255. It now passes the $0e->$0f completion sequence and next timer reload. The differential first reported 0f.east.allowed tick 0 after.movement_speed: guest=9 native=246, then matched 496 cases and 37,008 ticks after the fix. The new matrix retains all 480 high-motion cases and adds both speed actions across four directions and two collision verdicts. These are forced action-boundary cases, not organic selector or whole-gameplay coverage.
 
 Affected capability: S016 remains partial.
 

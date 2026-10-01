@@ -16,7 +16,7 @@ walking phase regardless of Stone and prove the complete source routine against 
 billboard for every direction and phase.
 
 ### Resolution (2026-09-04)
-Instrument I042 executes the supplied-ROM sprite routine for all eight Stone direction/phase cases;
+The differential executes the supplied-ROM sprite routine for all eight Stone direction/phase cases;
 each equals the corresponding normal animation and matches the corrected production billboard. The
 mutation check rejects the retired forced-standing behavior. Claim C130 records the corrected source
 behavior and the real-scene test now proves Stone leaves the moving/Moogle walking phase intact.

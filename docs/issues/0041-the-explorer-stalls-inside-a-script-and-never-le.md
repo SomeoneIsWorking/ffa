@@ -67,7 +67,7 @@ through one. The planner kept steering into a text box, `still_` climbed, the st
 learned the tile as a dead end, and the stats reported "0 frame(s) player parked".
 
 The game's own gate is `wMainGameState == $00` — bank00:$1d20 runs no player-side per-frame update
-otherwise — and the explorer now tests exactly that (claim C033). While frozen it stops steering,
+otherwise — and the explorer now tests exactly that. While frozen it stops steering,
 holds `still_`/`since_move_` at zero so a dialog cannot teach it that a tile is solid, and pulses
 the unstick from the FIRST frozen frame instead of after a 90-frame delay.
 
@@ -526,7 +526,7 @@ the warp/exit table feeding it), not a search-heuristic question.
 ### Note (2026-08-12) — the warp is RE'd, and it is script data
 
 The previous note's NEXT was "what warps the player out of (11,9) into (7,4)". Answered, end to
-end, and recorded as claim C041.
+end, and recorded in the issue.
 
 **IT IS A SCRIPT OPCODE, AND THERE IS NO EXIT TABLE.** `scriptOpCodeLoadRoom` (bank00:`$11b7`):
 

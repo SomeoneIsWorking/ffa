@@ -23,7 +23,7 @@ a live slot nor a scheduled completion while the player stays in attack state2. 
 twice. `needs_advance` includes entered player attack state independently of object lifetime; an
 empty runtime tick reports completion, matching the original dispatcher's zero-survivor return.
 The real session regression failed 13/25 checks before the change and passes 25/25 afterward;
-the focused publisher fixture passes 104 checks. I045's 20 real-guest lifecycle cases distinguish
+the focused publisher fixture passes 104 checks. The differential's 20 real-guest lifecycle cases distinguish
 accepted/refused launches, entered empty dispatch, timer waiting, and final-record retirement in all
 four directions. Its comparator rejects state, slot, timer, record-step and call-count mutations.
 

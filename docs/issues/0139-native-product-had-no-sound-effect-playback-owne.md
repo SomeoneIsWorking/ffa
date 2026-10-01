@@ -20,7 +20,7 @@ playback separately from session composition. Finite effects use an exact bounde
 endless effects retain event cursors and oscillator phases across generator buffers until a later
 source request replaces them. Status infliction routes source request `$06` through that owner and
 renders 16,000 samples at 48 kHz; the production test also streams endless request `$17` before
-replacing it with `$06`. Instrument I043 compares all 178 decoded events across 37 requests exactly
+replacing it with `$06`. The differential compares all 178 decoded events across 37 requests exactly
 against the byte-identical guest.
 
 ## Affected state
