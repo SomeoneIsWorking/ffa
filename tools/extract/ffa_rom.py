@@ -107,8 +107,8 @@ class MapHeader:
 def map_arg(text: str) -> int:
     """A --map argument, HEX, the way this project writes map numbers everywhere else.
 
-    ONE parser because there were three, and they disagreed: `int(s, 0)` in dump_room,
-    reachability and world_census, `int(s, 16)` in tile_look, free-form strings elsewhere. So
+    ONE parser because there were several, and they disagreed: `int(s, 0)` in some tools,
+    `int(s, 16)` in others, free-form strings elsewhere. So
     `--map 14` drew map $0e in one tool and map $14 in another, and `--map 0e` — the form the
     codemap, the issues and `--goto 8:1,4` all use — was an ERROR in half of them. A flag that
     silently means a different map depending on which script you typed it into is a wrong answer,

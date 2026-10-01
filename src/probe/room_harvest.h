@@ -1,8 +1,7 @@
 // Recording the world as it is played: one line per distinct room, for checking the ROM decoder.
 //
-// This is the source of the coverage database. `tools/coverage.py` reads what this writes back
-// against the ROM's own decode, which is how claims about map extraction get their denominators —
-// so the format here is text on purpose: it gets diffed, by eye and by script.
+// `tools/extract/check_harvest_grids.py` scores the ROM's own decode against what this writes
+// back, so the format here is text on purpose: it gets diffed, by eye and by script.
 //
 // Lives outside main.cpp because both the headless loop and the windowed session collect it, and
 // they must collect IDENTICAL data. Two copies of this walking the BG map slightly differently

@@ -18,7 +18,6 @@ is the size of what that judgement is deciding.
 WHAT IT CANNOT SEE. It reads the ROM's static tables only. It does not know which metatiles a
 room actually places, which the door path would open, or what the game does at runtime — so a
 count here is "how many DISTINCT metatiles take this branch", never "how often it fires in play".
-Use tools/coverage.py for what has actually been walked.
 """
 import argparse
 import collections
