@@ -92,16 +92,27 @@ local attack_timeline = ActiveAttack.new()
 assert(ActiveAttack.normal_stream_index(0, true) == 0
     and ActiveAttack.normal_stream_index(3, false) == 7
     and ActiveAttack.special_stream_index(0, true) == 8)
+-- A slot's dispatcher entry returns the guest's {ok, survivors} verdict and takes the placement
+-- callback, because one pass of runPlayerAttackObjectFunctions decides both.
+local function always_place()
+    return { allowed = true }
+end
 assert(attack_timeline:begin(sword_frame, sword_frame.programs[8], 3, { x = 2, y = 1, z = 4 }))
 assert(attack_timeline.current_step == 0 and attack_timeline.current_source_position.x == 3)
+-- The frame header's speed is 4 ticks, so three passes only count the timer down; the fourth
+-- applies record one, whose control byte $01 converts the slot into the state-3 wrap.
 for _ = 1, 3 do
-    assert(not attack_timeline:tick())
+    assert(attack_timeline:tick(0, always_place).survivors == 1 and attack_timeline.current_step == 0)
 end
-assert(attack_timeline:tick() and attack_timeline.current_step == 1)
-for _ = 1, 4 do
-    attack_timeline:tick()
+local applied = attack_timeline:tick(0, always_place)
+assert(applied.ok and applied.survivors == 1 and attack_timeline.current_step == 1
+    and attack_timeline.function_state == ActiveAttack.FUNCTION_WRAPPING)
+-- The wrap restarts at the stream instead of retiring, so the slot stays alive across passes.
+for _ = 1, 12 do
+    attack_timeline:tick(0, always_place)
 end
-assert(not attack_timeline.active and attack_timeline.current_record == nil)
+assert(attack_timeline.active and attack_timeline.current_record ~= nil,
+    "the state-3 wrap retired at end-of-records")
 local attack_runtime = AttackRuntime.new()
 local runtime_target = {
     object_id = 7,
@@ -306,12 +317,22 @@ motion_input.position = { x = 1.75, y = 0, z = 1 }
 motion = NpcMotion.dispatch(motion_input)
 assert(motion.ok and motion.movement == "backward" and motion.direction == 0x02
     and motion.source_pixels.x == 10)
+-- bank00 $0749-$0752 consults the authored gate only from an 8-pixel-aligned source, so the
+-- obstruction case has to start aligned; the unaligned source that reached the gate before is
+-- covered by the NPC action differential's own collision-call comparison.
 motion_input.floor_query = function() return nil end
+motion_input.source = { x = 8, y = 8 }
+motion_input.position = { x = 1, y = 0, z = 1 }
+motion = NpcMotion.dispatch(motion_input)
+assert(motion.ok and motion.movement == "authored_obstruction" and motion.action_result == 2
+    and motion.source_pixels.x == 8 and motion.object_direction_byte == 0x01)
+-- The same unaligned source the guest walks straight through: the gate is never consulted, so the
+-- refused floor cannot become an obstruction and the step lands on the grid instead.
 motion_input.source = { x = 10, y = 8 }
 motion_input.position = { x = 1.625, y = 0, z = 1 }
 motion = NpcMotion.dispatch(motion_input)
-assert(motion.ok and motion.movement == "authored_obstruction" and motion.action_result == 2
-    and motion.source_pixels.x == 10 and motion.object_direction_byte == 0x01)
+assert(motion.ok and motion.movement == "grid_complete" and motion.action_result == 2
+    and motion.source_pixels.x == 8 and motion.object_direction_byte == 0x01)
 motion_input.backward = false
 motion_input.direction = 0x02
 motion_input.source = { x = 8, y = 16 }
@@ -323,127 +344,6 @@ assert(motion.ok and motion.movement == "playfield_boundary" and motion.action_r
 local invalid_motion = NpcMotion.dispatch({ direction = 1, phase = 0, position = {}, source = {},
     object_speed = 1, collision_flags = 0, floor_query = function() return 0 end })
 assert(not invalid_motion.ok)
-local behavior_table = { [0] = string.rep(string.char(4), 0x20) }
-local behavior = NpcBehavior.tick({
-    delay_ticks = 1, movement_speed = 2, current_behavior = 0, random_byte = 0,
-    npc_x = 16, npc_z = 16, player_x = 16, player_z = 16, player_hp = 19, npc_hp = 10,
-}, string.char(0, 0, 0, 0), behavior_table)
-assert(behavior.ok and behavior.phase == "behavior_candidate" and behavior.candidate_action == 4)
-local projectile_request = NpcAction.dispatch(NpcAction.SPAWN_PROJECTILE, 8, 0,
-    { x = 1, y = 0, z = 1 }, function() return 0 end,
-    { projectile_type = 0, owner_object_id = 7 })
-assert(projectile_request.ok and projectile_request.projectile_spawn_request
-    and projectile_request.projectile_type == 0 and projectile_request.owner_object_id == 7)
-local alternate_action = NpcCollisionAdapter.dispatch(0xC4, 0, 0x91,
-    { x = 16, y = 16 }, { x = 1, y = 0, z = 1 }, 1,
-    function() return 0 end)
-assert(alternate_action.ok and not alternate_action.complete
-    and alternate_action.movement == "alternate_gridless"
-    and alternate_action.position.x == 2)
-local alternate_complete = NpcCollisionAdapter.dispatch(0xC4, 1, 0x91,
-    { x = 16, y = 16 }, alternate_action.position, 1,
-    function() return 0 end)
-assert(alternate_complete.ok and alternate_complete.complete
-    and alternate_complete.restore_collision_flags)
-local alternate_boundary = NpcCollisionAdapter.dispatch(0xC4, 0, 0x91,
-    { x = 8, y = 8 }, { x = 1, y = 0, z = 1 }, 1,
-    function() return 0 end)
-assert(alternate_boundary.ok and not alternate_boundary.collision_preflight.allowed
-    and alternate_boundary.collision_preflight.reason == "playfield_boundary")
-local alternate_obstruction = NpcCollisionAdapter.dispatch(0xC4, 0, 0x91,
-    { x = 16, y = 16 }, { x = 1, y = 0, z = 1 }, 1,
-    function(_, destination)
-        if destination.x == 1.5 then
-            return nil
-        end
-        return 0
-    end)
-assert(alternate_obstruction.ok and alternate_obstruction.complete
-    and alternate_obstruction.movement == "preflight_blocked"
-    and alternate_obstruction.collision_preflight.reason == "authored_floor_occupancy")
-local object_jump = NpcAction.dispatch(0x20, 1, 0, { x = 1, y = 0, z = 1 },
-    function() return 0 end, {})
-assert(object_jump.ok and object_jump.movement == "object_jump"
-    and object_jump.position.x == 1 + 2 / 16 and object_jump.position.z == 1)
-local object_jump_complete = NpcAction.dispatch(0x20, 1, 14, object_jump.position,
-    function() return 0 end, {})
-assert(object_jump_complete.ok and object_jump_complete.complete
-    and object_jump_complete.restore_collision_flags)
-local object_jump_handler = NpcAction.dispatch(0x6C, 1, 0, { x = 1, y = 0, z = 1 },
-    function() return 0 end, {})
-assert(object_jump_handler.ok and object_jump_handler.movement == "object_jump_handler"
-    and object_jump_handler.position.x == 1 + 1 / 16
-    and object_jump_handler.position.z == 1 - 4 / 16)
-local cadenced_action = NpcAction.dispatch(0x90, 1, 0, { x = 1, y = 0, z = 1 },
-    function() return 0 end, {
-        actor_source = { x = 16, y = 16 }, collision_flags = 0x91,
-        action_counter = 0, movement_speed = 2,
-    })
-assert(cadenced_action.ok and cadenced_action.movement == "cadenced_gridless"
-    and cadenced_action.position.x == 1 + 2 / 16 and cadenced_action.action_result == 1
-    and cadenced_action.behavior_delay == 4 and cadenced_action.action_counter == 0
-    and cadenced_action.coordinate_toggle_count == 2)
-local melee_action = NpcAction.dispatch(0xB0, 1, 0, { x = 1, y = 0, z = 1 },
-    function() return 0 end, {
-        actor_source = { x = 16, y = 16 }, collision_flags = 0x91,
-    })
-assert(melee_action.ok and melee_action.movement == "melee_gridless"
-    and melee_action.position.x == 1 + 2 / 16 and melee_action.action_result == 1
-    and melee_action.pending_pose_selector == 0)
-local player_hit = PlayerHitDamage.resolve(10, 3, 0)
-assert(player_hit.ok and player_hit.base_damage == 8 and player_hit.damage == 8)
-local projectile_damage = ProjectileDamage.resolve(10, 1, 0, 3, 1, 0)
-assert(projectile_damage.ok and projectile_damage.element_resisted and projectile_damage.damage == 6)
-local behavior_target = {
-    object_id = 7, active = true, current_hp = 10, pending_damage = 0,
-    collision_flags = 0x90, default_collision_flags = 0x90, behavior_delay = 1,
-    movement_speed = 2, default_movement_speed = 2, damage_timer = 0, saved_speed = 0,
-    pending_pose_selector = 0xFF, action_counter = 0, status_flags = 0,
-    current_behavior = 0, action_phase = 0, direction = 0x08, object_speed = 2,
-    definition = { behavior_bytes = string.char(0, 0, 0, 0) }, stats = { projectile_type = 0 },
-    position = { x = 1, y = 0, z = 1 },
-}
-local moving_npcs = NpcRuntime.new({ behavior_target }, world,
-    { next_byte = function() return 0 end }, behavior_table)
-moving_npcs:tick({ x = 1, y = 0, z = 1 }, 19)
-assert(behavior_target.position.z == 1 + 2 / 16 and behavior_target.current_behavior == 4)
-local alternate_target = {
-    object_id = 8, active = true, current_hp = 10, pending_damage = 0,
-    collision_flags = 0x91, default_collision_flags = 0x91, behavior_delay = 1,
-    movement_speed = 2, default_movement_speed = 2, damage_timer = 0, saved_speed = 0,
-    pending_pose_selector = 0xFF, action_counter = 0, status_flags = 0,
-    current_behavior = 0, action_phase = 0, direction = 0x01, object_speed = 2,
-    definition = { behavior_bytes = string.char(0, 0, 0, 0) }, stats = { projectile_type = 0 },
-    position = { x = 1, y = 0, z = 1 },
-}
-local alternate_behavior_table = { [0] = string.rep(string.char(0xC4), 0x20) }
-local alternate_npcs = NpcRuntime.new({ alternate_target }, world,
-    { next_byte = function() return 0 end }, alternate_behavior_table)
-local alternate_tick = alternate_npcs:tick({ x = 8, y = 0, z = 8 }, 19)
-assert(alternate_tick.ok and alternate_target.position.x == 2
-    and alternate_target.current_behavior == 0xC4 and alternate_npcs.actors[1].action_phase == 1)
-alternate_npcs:tick({ x = 8, y = 0, z = 8 }, 19)
-assert(alternate_target.current_behavior == 0 and alternate_npcs.actors[1].action_phase == 0)
-local npc_blocker = PropCollision.new({ entries = { {
-    model = blocking_model, position = { x = 1.03125, y = 0, z = 1.15625 },
-} } })
-behavior_target.position = { x = 1, y = 0, z = 1 }
-behavior_target.behavior_delay = 1
-behavior_target.current_behavior = 0
-local blocked_npcs = NpcRuntime.new({ behavior_target }, world,
-    { next_byte = function() return 0 end }, behavior_table, npc_blocker)
-blocked_npcs:tick({ x = 1, y = 0, z = 1 }, 19)
-assert(behavior_target.position.z == 1 and behavior_target.current_behavior == 4)
-local projectile_behavior_table = { [0] = string.rep(string.char(0), 16) .. string.char(2)
-    .. string.rep(string.char(0), 15) }
-behavior_target.position = { x = 1, y = 0, z = 1 }
-behavior_target.behavior_delay = 1
-behavior_target.current_behavior = 0
-local projectile_npcs = NpcRuntime.new({ behavior_target }, world,
-    { next_byte = function() return 0 end }, projectile_behavior_table)
-local npc_update = projectile_npcs:tick({ x = 1, y = 0, z = 1 }, 19)
-assert(npc_update.ok and #npc_update.spawn_requests == 1
-    and npc_update.spawn_requests[1].projectile_type == 0)
 local function u32(value)
     return string.char(value % 256, math.floor(value / 256) % 256,
         math.floor(value / 65536) % 256, math.floor(value / 16777216) % 256)
@@ -692,9 +592,8 @@ end
 local pose_set = Player.decode_pose_set(synthetic_rom)
 assert(pose_set and #pose_set.poses == 16 and pose_set.poses[1].source_tiles[1] == 1
     and pose_set.poses[9].source_tiles[1] == 0x9C and pose_set.poses[1].tiles[1][1] == 1)
-assert(require("love.assets.player_selftest").run())
-assert(require("love.app_selftest").run(fs, sword_frame)); assert(AttackSelftests.run() and RoomNpcSelftest.run() and AttackMagicSelftest.run(sword_frame))
-assert(NpcSpawnStateSelftest.run() and RoomNpcLifecycleSelftest.run() and RoomArtRuntimeSelftest.run())
-assert(require("love.game.player_form_selftest").run() and require("love.game.player_shield_contact_reaction_selftest").run())
-assert(require("love.game.room_story_visual_effects_selftest").run())
-assert(require("love.game.room_story_player_step_selftest").run() and require("love.game.room_setup_runtime_selftest").run() and require("love.game.room_story_runner_selftest").run() and require("love.game.room_story_session_selftest").run() and ChestSessionSelftest.run())
+assert(require("love.npc_behavior_selftest").run(world, blocking_model))
+assert(require("love.selftest_suite").run({
+    ["love.app_selftest"] = { fs, sword_frame },
+    ["love.game.attack_magic_selftest"] = { sword_frame },
+}))

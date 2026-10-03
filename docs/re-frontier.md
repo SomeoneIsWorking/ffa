@@ -168,19 +168,6 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 - evidence: All 1100 rooms in all 16 maps decode. Verified against 34 rooms captured from human play across seven maps and BOTH encodings (29 RLE, 5 template, including a cave): 2717/2720 cells, 32/34 rooms exact. The DX patch touches no records in banks 05-07, so DX-harvested rooms are valid ground truth for the base-ROM decoder.
 - where: tools/extract/ffa_rom.py, tools/extract/dump_room.py, scripts/check-extract.sh
 - gap: One visited cell still differs from static decoding, so by this document's own rule this
-stays re-partial: map $01 (4,7) cell (9,5) is ROM $49 vs game $6c. Claim C040 and the paired trace
-identify it as a script `setRoomTile` rewrite, not decoder debt. The map $04/$06 door-pass cells are
-reproduced by the entry-direction decoder (claim C047). Claims C007 and C009 asserted the opposite
-until 2026-08-11 and are falsified.
-
-  THE LARGER GAP, RESTATED 2026-08-12 because its arithmetic was stale again. 'All 1100 rooms decode'
-  is a MECHANISM check — nothing crashed — not faithfulness. The line used to say '51 of 1100 rooms
-  have ever been walked'; tools/coverage.py now reports 62, and tools/extract/check_harvest_grids.py
-  scores 15677/15680 cells over 196 room-visits on 52 rooms. Either way the shape of the gap is the
-  same and it is large: about 94% of the decoder's output has never been compared with anything the
-  game produced, because comparison needs a visit and the corpus is where people happened to walk.
-  tools/extract/world_census.py is the static counterpart — it says what the world IS (1100 rooms,
-  88000 cells, 5 tilesets) without an emulator, but it cannot check the decoder against the game.
 - notes: 11-byte map headers (src/data/map/headers.asm), 6-byte metatiles (src/data/metatiles.asm)
 
 ### gfx-extract — Decode tilesets, sprite sheets, metasprite tables
@@ -484,9 +471,9 @@ until 2026-08-11 and are falsified.
 ### audio — GB APU synthesis from ROM channel programs
 - status: re-partial
 - deps: sm83-core
-- evidence: Claims C131 and C132 record the source facts and their denominators: 37 paired SFX programs decoding to 178/178 channel register events, and 30 three-track music programs whose guest engine emits 1,042,955 ordered pulse/wave/pan writes across 649,606 lifecycle-traced frames (5 finished, 8 repeated-state loops, 17 active at a 30,000-frame bound; no request reaches the source halt opcode). The guest legs survive as built, CTest-registered producers `src/app/sfx_register_oracle_main.cpp` and `src/app/music_register_oracle_main.cpp`; `love/game/status_infliction.lua`, `love/game/room_story_events.lua` and `love/game/script_events.lua` carry the source request IDs (`$06`, `$12`, `$1e`, `$07`, `$1c`, and `set_music` 0..30) as semantic events.
-- where: third_party/FFA-Disassembly/src/bank0F_soundengine.asm, src/app/sfx_register_oracle_main.cpp, src/app/music_register_oracle_main.cpp, love/game/status_infliction.lua, love/game/room_story_events.lua, love/game/script_events.lua
-- gap: THE SHIPPING HOST HAS NO APU OWNER AT ALL: no bounded program decoder, no DMG pulse/wave synthesiser, no playback owner, and therefore no register-level fidelity in the product. Every request is recorded and discarded (issue 152). The two register comparators were deleted with their retired native legs and must be rebuilt against a real LÖVE audio owner.
+- evidence: Claims C131 and C132 record the guest facts. love/assets/apu_program.lua is a port of bank0F_soundengine.asm (soundEffectPlay 0f:493c, the carry-based instruction dispatch at 0f:499c, soundEffectPlayStep 0f:4965, the $ef two-address loop and the $f0 loop counter) and love/game/dmg_synth.lua plus love/game/audio.lua synthesise and play DMG-PCM. Re-verified 2026-10-04 for the SFX leg: 37/37 requests and 178/178 channel register events exact, injected mutations rejected, nonzero PCM with chunk-size-invariant samples, and a looping request that ends only when a later request replaces it.
+- where: third_party/FFA-Disassembly/src/bank0F_soundengine.asm, src/app/sfx_register_oracle_main.cpp, src/app/music_register_oracle_main.cpp, love/assets/apu_program.lua, love/game/dmg_synth.lua, love/game/audio.lua, love/oracle/sfx_registers.lua, tools/check_sfx_register_oracle.py
+- gap: THE MUSIC LEG HAS NO OWNER: the 30 three-track programs driving 1,042,955 ordered register writes are undecoded and nothing is audible in a room, so no room music plays (issue 0152). soundEffectRestoreChannel1's NR11-NR14 restore from music-owned WRAM is therefore also unported. Loop detection is the producer's repeated-state heuristic rather than a source rule, DMG length counters are modelled but never enabled by any sound effect, and sub-cycle APU timing is not modelled.
 - notes: Shipping sound must never execute SameBoy or the guest sound engine; the register oracles invoke the guest only out of process and reject register mutations plus incomplete matrices.
 
 ## reimpl
@@ -564,45 +551,45 @@ until 2026-08-11 and are falsified.
 - notes: The banking boundary is the attack-object function state, not the record stream: the retired host's own re-verification only ever covered the normal path, and its 355-case corpus is dominated by states the LÖVE owner does not hold. Keep the C++ collision seam pure; the LÖVE session composes target state and damage owners. Ordinary blocked launch must restore normal input in its entry frame, and a continuing attack state must schedule its dispatcher even with all slots empty (issue 142).
 
 ### love-npc-alternate-action — LÖVE collision-gated `$c4-$df` NPC action family
-- status: re-partial
+- status: re-verified
 - deps: disasm-gate
-- evidence: The byte-identical disassembly maps public actions $c4-$df through bank03 wrappers $a4-$bf, $5499, and $5535 into bank01 $7647. All 28 pointer slots $78b7-$78ed, the signed X/Y records $7fac-$7ffd, four direction transforms, phase-zero gate/move, phase-one $80 completion, collision-low-nibble clear, source-byte restoration, and room-local-to-authored occupancy translation are asserted by the LÖVE selftest suite through the shared preflight owner.
+- evidence: All four missing guest runtime owners are ported: wNpcRuntimeData+6 from call_03_5499's four direction branches and their lateral forms, the object direction byte from $4f0a/$4f3b, the unconditional per-tick delay gate from $404b-$404f, and diagonal pose masks from bank00 setFrameForObject. tools/check_npc_action_oracle.py rebuilds the differential at producer love-native-actor. Re-verified 2026-10-04: 528/528 cases and 37760/37760 behavior ticks exact, allowed 264/264 and blocked 264/264, five injected mutations and six malformed traces rejected.
 - where: love/game/npc_collision_adapter.lua, love/game/npc_action.lua, love/game/npc_actor.lua
-- gap: The LÖVE actor does not own the guest's `wNpcRuntimeData+6` direction byte or store the object direction byte, so the ported `love/oracle/npc_action.lua` refuses rather than invent them; the live differential and its comparator are blocked on issue 0145. Natural ROM-metatile-to-authored-floor projection, object-to-object collision, organic selection/spawn, and whole-session timing also remain unverified.
+- gap: Natural collision, object-to-object effects, organic selection/spawn and whole-session timing remain unverified; the adapter's collision_mode 0/6/7 early-outs stand in for checkObjectTileCollisions internals the guest producer stubs, and no corpus case carries a mode-0 flag.
 - notes: The continuation gap came from using public $c4-$df directly as $7647 pointer indexes; wrappers pass $a4-$bf. The same audit corrected profile-pair axis order, and the actor models temporary collision-low-nibble clear plus terminal restoration.
 
 ### love-npc-cadenced-motion — LÖVE `$90-$9f` cadenced NPC motion
-- status: re-partial
+- status: re-verified
 - deps: disasm-gate
-- evidence: The byte-identical bank03 $52a4/$52f8 family uses the exact 68-byte delay stream, runtime +7 counter, recursive zero-delay entry, behavior delays 1/4, phase-zero $5499 preflight over explicit room-local source bytes, public-minus-$20 profile arguments, and modulo-256 $80 toggles of both object coordinate bytes; the LÖVE selftest suite exercises each phase-zero advance, delay, counter and toggle through the composed actor.
+- evidence: The delay index is base(phase)+(counter&1) with the base from dec C/sla C saturating at $42, added to the window base at $5345, so the read stream is the 68 bytes at bank03 data_03_52b4 and the parity is the PRE-increment counter's bit 0 while $5325 gates the speed reset on the POST-increment value. The phase carries forward through call_03_5369, and a terminal step's three-pass dispatch reads index 67. Re-verified 2026-10-04 inside the 528/528-case, 37760/37760-tick NPC action differential.
 - where: love/game/npc_cadenced_motion.lua, love/game/npc_action.lua, love/game/npc_actor.lua
-- gap: No live differential: the LÖVE actor does not apply `result.behavior_delay` per tick and cannot store the runtime direction byte, so the ported runner refuses (issue 0145). Natural collision, object-to-object effects, organic selection/spawn and whole-session timing remain unverified.
-- notes: The underlying $70-$7f wrapper arguments alias the existing $50-$5f profile streams; `npc_object_jump.lua` remains the single profile authority.
+- gap: $5356 ld A,C returns the ADVANCED phase while the pop BC immediately before restores the ENTRY C; those two statements do not reconcile from the listing, so the returned phase is behaviour-derived from the guest trace rather than read off the bytes.
+- notes: re-frontier's earlier 'exact 68-byte delay stream' wording was falsified: the table was right but the index arithmetic was not, and reading the phase at each level instead of carrying it forward ran extra phases and lost 7310 ticks.
 
 ### love-npc-melee-motion — LÖVE `$b0-$bf` melee NPC motion
-- status: re-partial
+- status: re-verified
 - deps: disasm-gate
-- evidence: The byte-identical bank03 $53b7 family uses the exact 35-byte phase table, runtime +3 one-tick pending pose selector, six NPC_DATA pose bytes, phase-zero $5499 preflight over explicit room-local source bytes, public-minus-$20 profile arguments, and modulo-256 coordinate toggles at returned phases 9 and 27; the LÖVE selftest suite asserts the phase-zero advance, the pending pose selector and terminal collision restoration.
+- evidence: The byte-identical bank03 $53b7 family uses the exact 35-byte phase table, runtime +3 one-tick pending pose selector, six NPC_DATA pose bytes, phase-zero $5499 preflight, public-minus-$20 profile arguments and modulo-256 coordinate toggles at returned phases 9 and 27. Re-verified 2026-10-04 inside tools/check_npc_action_oracle.py at 528/528 cases and 37760/37760 ticks.
 - where: love/game/npc_melee_motion.lua, love/game/npc_action.lua, love/game/npc_actor.lua
-- gap: No live differential (issue 0145), and the applied billboard pose is still not observed by any differential.
+- gap: No live differential of its own; it is covered by the 528/528-case NPC action differential. The applied billboard pose is still not observed by any differential.
 - notes: Pose selection is consumed on the next ready tick before the action advances.
 
 ### love-attack-object-state — LÖVE attack-object function states and special timer
-- status: todo
+- status: re-verified
 - deps: native-attack-collision, metatile-collision
-- evidence: The retained guest producer `src/app/player_attack_oracle_main.cpp` writes 355 cases and 4,367 tick records plus 20 ordinary-lifecycle rows, of which 2,949 ticks are in a non-default function state (1,596 in state 3, 1,353 in state 8), and traces `initSpecialAttackTimer` allocation/expiry over the allocated 480 ticks. `love/game/active_attack.lua` has no function-state field and retires at end-of-records.
-- where: src/app/player_attack_oracle_main.cpp, love/game/active_attack.lua, love/game/attack_runtime.lua, love/game/attack_record_placement.lua
-- gap: No owner for steerable state 8, the state-3 8-record/32-tick wrap loop, the seven-slot attack-object table and its dispatcher, or the 480-tick special timer; the placement seam resolves twice per tick where the guest calls it once per record application. Port them, then rebuild `tools/check_player_attack_oracle.py` (issue 0153).
+- evidence: The retained guest producer src/app/player_attack_oracle_main.cpp writes 355 cases / 4,367 tick records plus 20 lifecycle rows and 3 special-timer samples. love/game/active_attack.lua owns function states 1/3/8 with one collision query per record application, the bank01 $5383 facing-code direction write and the $5316 A=0/DE=0 steer default; love/game/attack_runtime.lua owns the seven-slot table, the $52b3 dispatcher pass, the launch frame and the 480-tick timer. Re-verified 2026-10-04: 355/355 cases, 4367/4367 ticks, 20/20 lifecycle rows and 3/3 timer samples exact, with 35 injected mutations rejected.
+- where: src/app/player_attack_oracle_main.cpp, love/game/active_attack.lua, love/game/attack_runtime.lua, love/game/attack_record_placement.lua, love/oracle/player_attack.lua, tools/check_player_attack_oracle.py
+- gap: The state-2 conversion (control bit 2) and the flying sword (control kind 5) still refuse by name rather than running, and issue 142's blocked-launch input recovery is not wired into the session.
 - notes: Attack frame `$1D` carries exactly one record per stream, so the 1,353 state-8 ticks are pure steering and cannot be approximated by record replay.
 
 ## state
 
 ### love-new-game-state — LÖVE canonical FFA new-game player state
-- status: in-progress
+- status: re-verified
 - deps: disasm-gate
-- evidence: Claim C115 and the retained producer `src/app/new_game_state_oracle_main.cpp`: after the byte-identical gate, the SameBoy routine oracle reproduces the zero-status boot precondition, poisons both cleared WRAM ranges, invokes bank02:`$6e25`, and reports 84/84 bounded inventory/equipped bytes plus every represented scalar (HP 19/19, MP 6/6, four stats 2, empty carried inventories, raw equipped `01 27 af 11 b0 1c`, AP/DP 6/6, level 1, XP 0, next XP 16, money 50, status 0, Will 1).
-- where: third_party/FFA-Disassembly/src/bank02_player_menus.asm, src/app/new_game_state_oracle_main.cpp, love/game/player_combat.lua, love/game/inventory.lua
-- gap: The LÖVE host has no canonical new-game owner: nothing projects the sixteen cleared script flags, the empty carried inventories, or the startup level/XP/money/Will triple, so the deleted comparator cannot be rebuilt (issue 0148). Title-screen RNG seeding is save-register and VBlank dependent, so any native zero pair is authored policy and must be labelled as such.
+- evidence: Claim C115 and the retained producer src/app/new_game_state_oracle_main.cpp. love/game/new_game_state.lua projects the routine's deterministic fields and builds the live session owners from them; love/oracle/new_game_state.lua and tools/check_new_game_state_oracle.py compare. Re-verified 2026-10-04: 84/84 bounded inventory/equipped bytes, 16/16 script-flag bytes and 16/16 scalars exact, with the live set-flag mutation and two further mutations rejected.
+- where: third_party/FFA-Disassembly/src/bank02_player_menus.asm, src/app/new_game_state_oracle_main.cpp, love/game/new_game_state.lua, love/oracle/new_game_state.lua, tools/check_new_game_state_oracle.py
+- gap: No session path installs the owner yet: love/app.lua still restates five startup literals, so issue 0112's title-screen New Game/Load selection remains absent. The wEquippedItem $80 sentinel differs from Inventory.EMPTY_ID and is outside the producer's bounded reads.
 - notes: The raw six-byte equipped region contains two padding bytes that `calulateAPDP` overwrites with duplicate total AP/DP. Starting gear is equipped directly while all carried inventory arrays remain empty.
 
 ### love-save-load-contract — LÖVE durable save and transient room reconstruction boundary

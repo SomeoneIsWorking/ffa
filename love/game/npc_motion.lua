@@ -36,12 +36,16 @@ local function reverse_axis(direction)
     return 4
 end
 
+-- bank00 processPhysicsForObject ($06fc/$073f/$0774/$77ab) decomposes the direction byte with the
+-- same bit order axis() uses, so a mask holding two axis bits steps along the lower one. Testing the
+-- raw mask against the cardinals instead sends a diagonal mask down the south branch.
 local function vector(direction)
-    if direction == 1 then
+    local selected = axis(direction)
+    if selected == 1 then
         return 1, 0
-    elseif direction == 2 then
+    elseif selected == 2 then
         return -1, 0
-    elseif direction == 4 then
+    elseif selected == 4 then
         return 0, -1
     end
     return 0, 1
@@ -132,7 +136,16 @@ function NpcMotion.dispatch(input)
             y = position.y,
             z = position.z + delta_z * NpcMotion.VOXEL_SIZE,
         }
-        local destination_floor = input.floor_query(position, authored_destination)
+        -- bank00 $0749-$0752 and its three sibling branches consult the authored occupancy gate only from
+        -- an 8-pixel-aligned position, exactly like getObjectPositionAndCollisionInfo's own alignment
+        -- gate. An unaligned step therefore cannot be blocked by authored geometry, and querying it
+        -- anyway both invents an obstruction and costs a collision call the guest never makes.
+        local destination_floor
+        if source.x % 8 == 0 and source.y % 8 == 0 then
+            destination_floor = input.floor_query(position, authored_destination)
+        else
+            destination_floor = position.y
+        end
         if destination_floor == nil then
             stopped = true
             result.movement = "authored_obstruction"

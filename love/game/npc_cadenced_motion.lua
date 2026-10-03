@@ -5,7 +5,27 @@ local CadencedMotion = {}
 CadencedMotion.FIRST = 0x90
 CadencedMotion.LAST = 0x9F
 
+-- bank03 data_03_52b4, the exact 68 bytes $52b4-$52f7. call_03_52f8 ($5341-$534b) adds its computed
+-- index to this window's low byte, so the index is measured from the window base rather than from
+-- the table's own zero. The window is 256 bytes wide ($52b4-$53b3) and a reachable (phase, counter)
+-- pair never leaves the 68 named bytes: phase 1..34 decodes to bases 0..66 and the terminal phase
+-- 0 saturates to $42 = 66, so the largest index read is 67.
 local DELAYS = {} -- taken out of the history: it was the ROM's
+
+-- bank03 $533a-$533f: `dec C / sla C / jr NC / ld C, $42`. The carry `sla C` takes comes from bit 7
+-- of C-1, so phase 0 (C-1 = $ff) and every phase from $81 up saturate to $42 = 66, and phases 1-34
+-- decode to 2*(phase-1). This is the base the delay index is added to, and it is the PHASE the
+-- routine currently holds in C, never the counter.
+local function delay_base(phase)
+    if phase == 0 then
+        return 0x42
+    end
+    local shifted = phase - 1
+    if shifted >= 0x80 then
+        return 0x42
+    end
+    return (shifted * 2) % 256
+end
 
 local function failure(message)
     return { ok = false, error = message }
@@ -41,30 +61,34 @@ local function validate(action, phase, counter, speed, collision_flags, directio
     return nil
 end
 
-local function delay(counter, speed, phase)
-    local adjusted_counter = counter
-    local parity
-    if counter % 2 == 1 then
-        parity = (counter - 1) % 2
-    else
-        local doubled = (counter * 2) % 256
-        if doubled >= speed then
-            adjusted_counter = 0
-        end
-        parity = (math.floor(doubled / 2) - 1) % 2
+-- One pass of call_03_52f8 ($531e-$534e). $5325 branches on bit 0 of the INCREMENTED counter, so
+-- the speed reset below only ever sees an even counter+1, and $5337-$5338 reduce that accumulator
+-- back to the parity of the counter the level started with. The byte $5354 stores is the same value
+-- this returns, and $5350 is the behaviour-delay write the caller composes with.
+local function cadence_level(counter, speed, phase)
+    local parity = counter % 2
+    local following = (counter + 1) % 256
+    if following % 2 == 0 and (following * 2) % 256 >= speed then
+        following = 0
     end
-    local base = phase == 0 and 0x42 or (phase - 1) * 2
-    local index = base + parity
+    local index = (delay_base(phase) + parity) % 256
     local value = DELAYS[index + 1]
     if value == nil then
-        return failure(string.format("cadence phase %d indexes past source delay table", phase))
+        return failure(string.format(
+            "cadence phase %d at counter parity %d indexes delay byte %d, past the 68 bytes the "
+                .. "source names at $52b4", phase, parity, index))
     end
-    return { ok = true, value = value, action_counter = adjusted_counter, table_index = index }
+    return { ok = true, value = value, counter = following, index = index }
 end
 
+-- call_03_52f8 recurses at $534e while the delay byte it read is zero, and each pass moves the
+-- object gridless with the $8080 vector before it decodes its own index. call_03_5369 replaces C
+-- with the profile step's result when the level starts on counter zero, and $5341 then adds the
+-- parity to that C, so the advanced phase is what every later level indexes with and what $5356
+-- returns as the action's phase byte.
 local function advance(action, phase, counter, speed, direction, position)
-    local profile = NpcObjectJump.profile_for_action(action - 0x20)
-    if not profile then
+    local argument = action - 0x20
+    if not NpcObjectJump.profile_for_action(argument) then
         return failure(string.format("cadenced action $%02x has no shared profile", action))
     end
     local current_phase = phase
@@ -73,14 +97,14 @@ local function advance(action, phase, counter, speed, direction, position)
     local last_profile
     local toggle_count = 0
     local visited = {}
-    for _ = 1, #profile * 256 do
+    while true do
         local key = current_phase .. ":" .. current_counter
         if visited[key] then
             return failure("cadence recursion repeated phase/counter state")
         end
         visited[key] = true
         if current_counter == 0 then
-            local step = NpcObjectJump.dispatch_unobstructed_profile(action - 0x20, action,
+            local step = NpcObjectJump.dispatch_unobstructed_profile(argument, action,
                 current_phase, direction, current_position)
             if not step.ok then
                 return step
@@ -89,26 +113,26 @@ local function advance(action, phase, counter, speed, direction, position)
             current_position = step.position
             last_profile = step
         end
-        current_counter = (current_counter + 1) % 256
         toggle_count = toggle_count + 1
-        local next_delay = delay(current_counter, speed, current_phase)
-        if not next_delay.ok then
-            return next_delay
+        local level = cadence_level(current_counter, speed, current_phase)
+        if not level.ok then
+            return level
         end
-        current_counter = next_delay.action_counter
-        if next_delay.value ~= 0 then
-            local result = {
-                ok = true, action_result = current_phase, position = current_position,
-                action_counter = current_counter, coordinate_toggle_count = toggle_count,
-                behavior_delay = next_delay.value,
+        current_counter = level.counter
+        if level.value ~= 0 then
+            return {
+                ok = true,
+                action_result = current_phase,
+                position = current_position,
+                action_counter = current_counter,
+                coordinate_toggle_count = toggle_count,
+                behavior_delay = level.value,
+                table_index = level.index,
+                profile_step = last_profile,
+                movement = "cadenced_gridless",
             }
-            if last_profile then
-                result.profile_step = last_profile
-            end
-            return result
         end
     end
-    return failure("cadence recursion exhausted its scheduling state space")
 end
 
 function CadencedMotion.dispatch(action, phase, counter, speed, collision_flags, direction, position,
@@ -134,6 +158,8 @@ function CadencedMotion.dispatch(action, phase, counter, speed, collision_flags,
             result.movement = "preflight_blocked"
             return result
         end
+        -- call_03_535e clears wNpcRuntimeData+7 when the phase-zero preflight passes, so the cadence
+        -- always starts its own counter from zero.
         counter = 0
     end
     local advanced = advance(action, phase, counter, speed, direction, position)
@@ -144,7 +170,6 @@ function CadencedMotion.dispatch(action, phase, counter, speed, collision_flags,
         result[key] = value
     end
     result.complete = result.action_result == 0
-    result.movement = "cadenced_gridless"
     if result.profile_step and result.profile_step.complete then
         result.restore_collision_flags = true
     end

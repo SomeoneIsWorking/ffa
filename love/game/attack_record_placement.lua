@@ -17,6 +17,16 @@ local function source_position(value)
         and value.x == math.floor(value.x) and value.y == math.floor(value.y)
 end
 
+local function is_byte(value)
+    return type(value) == "number" and value == math.floor(value) and value >= 0 and value <= 0xFF
+end
+
+-- The decoder's own signed_byte: an attack record's offsets are signed, and the unsigned-byte
+-- destination comes from wrapping the sum, not from clamping the offset.
+local function is_signed_byte(value)
+    return type(value) == "number" and value == math.floor(value) and value >= -128 and value <= 127
+end
+
 local function finite(value)
     return type(value) == "number" and value == value and math.abs(value) < math.huge
 end
@@ -24,6 +34,23 @@ end
 function Placement.position(anchor, record)
     return { x = anchor.x + record.source_x_offset * Placement.VOXEL_SCALE,
         y = anchor.y, z = anchor.z + record.source_y_offset * Placement.VOXEL_SCALE }
+end
+
+-- The record's unsigned-byte source-pixel destination. The attack object moves toward this rather
+-- than by the offset itself, so the caller needs it before the collision verdict, not after.
+function Placement.candidate(anchor, record)
+    local source = source_position(anchor) and anchor or nil
+    if not source then
+        return nil, "attack record placement requires an unsigned-byte source anchor"
+    end
+    if type(record) ~= "table" or not is_signed_byte(record.source_x_offset)
+        or not is_signed_byte(record.source_y_offset) then
+        return nil, "attack record offsets must be signed bytes"
+    end
+    return {
+        x = (source.x + record.source_x_offset) % 256,
+        y = (source.y + record.source_y_offset) % 256,
+    }
 end
 
 function Placement.direction(record)
@@ -46,8 +73,10 @@ function Placement.place(slot, anchor, source_projector, collision_query)
         return failure("attack record has no unsigned-byte source anchor")
     end
     local record = slot.record
-    local candidate = { x = (source.x + record.source_x_offset) % 256,
-        y = (source.y + record.source_y_offset) % 256 }
+    local candidate, candidate_error = Placement.candidate(source, record)
+    if not candidate then
+        return failure(candidate_error)
+    end
     local collision = collision_query(slot.collision_flags or 0, candidate, anchor)
     if type(collision) ~= "table" or collision.ok ~= true or type(collision.allowed) ~= "boolean" then
         return failure("attack record collision preflight returned an invalid result")

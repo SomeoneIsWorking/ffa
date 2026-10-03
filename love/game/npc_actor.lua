@@ -21,7 +21,30 @@ local function failure(message)
     return { ok = false, error = message }
 end
 
+-- bank00 setFrameForObject ($085d-$0875) picks the metasprite row from the object's direction byte
+-- with the same bit 0 / bit 1 / bit 2 / else order the guest's own axis tests use, so a byte that
+-- holds two axis bits presents along the lower one.
+function NpcActor.pose_direction(direction)
+    if type(direction) ~= "number" or direction ~= math.floor(direction)
+        or direction < 1 or direction > 0x0F then
+        return failure("NPC presentation direction is not an FFA direction mask")
+    end
+    if direction % 2 == 1 then
+        return { ok = true, value = POSE_DIRECTION[1] }
+    elseif direction % 4 >= 2 then
+        return { ok = true, value = POSE_DIRECTION[2] }
+    elseif direction % 8 >= 4 then
+        return { ok = true, value = POSE_DIRECTION[4] }
+    end
+    return { ok = true, value = POSE_DIRECTION[8] }
+end
+
 function NpcActor.new(entry, world, random_state, behavior_table, obstruction)
+    -- wNpcRuntimeData+6 is zeroed with the rest of the record when the guest spawns the NPC and is
+    -- written only by a passing collision preflight; the object's direction byte is the facing
+    -- mask it was created with.
+    entry.runtime_direction_byte = entry.runtime_direction_byte or 0
+    entry.object_direction_byte = entry.object_direction_byte or entry.direction
     return setmetatable({ entry = entry, world = world, random_state = random_state,
         behavior_table = behavior_table, current_action = -1, action_phase = 0,
         obstruction = obstruction, coordinate_high_bits_toggled = false,
@@ -32,10 +55,11 @@ function NpcActor:refresh_pose(direction)
     if not self.entry.definition or not self.entry.definition.metasprites then
         return { ok = true }
     end
-    local pose_direction = POSE_DIRECTION[direction or self.entry.direction]
-    if pose_direction == nil then
-        return failure("NPC presentation direction is not an FFA cardinal mask")
+    local selected = NpcActor.pose_direction(direction or self.entry.direction)
+    if not selected.ok then
+        return selected
     end
+    local pose_direction = selected.value
     local animation = self.entry.pose_animation or 0
     if self.entry.pose and self.entry.pose_direction == pose_direction
         and self.entry.pose_animation == animation then
@@ -90,11 +114,14 @@ function NpcActor:tick(player_position, player_hp)
     end
     local actor_source = source_pixels(self.entry.position)
     local player_source = source_pixels(player_position)
-    if self.current_action < 0 then
-        if self.entry.behavior_delay ~= 1 then
-            Target.tick_behavior_timer(self.entry)
-            return { ok = true, phase = "waiting", behavior_delay = self.entry.behavior_delay }
-        end
+    -- npcRunBehavior ($404a-$404f) is the guest's first act: the behavior delay byte is decremented
+    -- and the routine returns while it is non-zero, and the byte is reloaded from the movement speed
+    -- on the tick the behavior runs. Nothing below the gate moves, so the pose override, the
+    -- behavior choice and the running action are all behind it.
+    local due_delay = self.entry.behavior_delay
+    local timer = Target.tick_behavior_timer(self.entry)
+    if timer.phase ~= "ready" then
+        return { ok = true, phase = "waiting", behavior_delay = self.entry.behavior_delay }
     end
     local pose_result = self:consume_pose_override()
     if not pose_result.ok then
@@ -105,7 +132,7 @@ function NpcActor:tick(player_position, player_hp)
     if self.current_action < 0 then
         local behavior_bytes = self.entry.definition.behavior_bytes
         local behavior = NpcBehavior.tick({
-            delay_ticks = self.entry.behavior_delay,
+            delay_ticks = due_delay,
             movement_speed = self.entry.movement_speed,
             current_behavior = 0,
             random_byte = self.random_state:next_byte(),
@@ -163,8 +190,23 @@ function NpcActor:tick(player_position, player_hp)
     self.entry.direction = result.direction
     self.entry.y = result.position.y
     self.entry.current_behavior = self.current_action
+    -- The guest's object direction byte is its own store: the step owners emit the value the
+    -- movement writes ($4f14 for the forward step, $4f3b/$4f47 for the backward one) and
+    -- preserve_object_direction when the phase-two step returns before the write at all.
+    if result.object_direction_byte ~= nil and not result.preserve_object_direction then
+        self.entry.object_direction_byte = result.object_direction_byte
+    end
     if result.collision_preflight and result.collision_preflight.allowed then
+        -- $5511-$5528: the same passing preflight clears the collision flags' low nibble and
+        -- stores wNpcRuntimeData+6.
         self.entry.collision_flags = self.entry.collision_flags - self.entry.collision_flags % 16
+        if result.collision_preflight.runtime_direction_byte == nil then
+            self.blocked_on_opaque_action = true
+            self.last_result = { ok = false, phase = "collision_boundary",
+                error = "a passing NPC collision preflight carried no runtime direction byte" }
+            return self.last_result
+        end
+        self.entry.runtime_direction_byte = result.collision_preflight.runtime_direction_byte
     end
     if result.restore_collision_flags then
         self.entry.collision_flags = self.entry.default_collision_flags
@@ -177,6 +219,11 @@ function NpcActor:tick(player_position, player_hp)
     end
     if result.action_counter ~= nil then
         self.entry.action_counter = result.action_counter
+    end
+    -- $5341-$5354: a cadence owner that ran inside the action writes its own delay byte, which the
+    -- completion path below then overwrites with 1 exactly as $40f3/$40f8 does.
+    if result.behavior_delay ~= nil then
+        self.entry.behavior_delay = result.behavior_delay
     end
     if result.coordinate_toggle_count and result.coordinate_toggle_count % 2 == 1 then
         self.coordinate_high_bits_toggled = not self.coordinate_high_bits_toggled

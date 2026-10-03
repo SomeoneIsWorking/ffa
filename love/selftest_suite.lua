@@ -1,0 +1,54 @@
+-- The self-contained self-tests: modules that need no fixture from love/selftest.lua's
+-- world/synthetic-ROM scaffolding. love/selftest.lua owns the scaffolding and calls run()
+-- once with the two fixtures its remaining tail still needs.
+
+local Suite = {}
+
+local MODULES = {
+    "love.assets.player_selftest",
+    "love.app_selftest",
+    "love.game.attack_selftests",
+    "love.game.room_npc_selftest",
+    "love.game.attack_magic_selftest",
+    "love.game.npc_spawn_state_selftest",
+    "love.game.room_npc_lifecycle_selftest",
+    "love.game.room_art_runtime_selftest",
+    "love.game.player_form_selftest",
+    "love.game.player_shield_contact_reaction_selftest",
+    "love.game.room_story_visual_effects_selftest",
+    "love.game.room_story_player_step_selftest",
+    "love.game.room_setup_runtime_selftest",
+    "love.game.room_story_runner_selftest",
+    "love.game.room_story_session_selftest",
+    "love.app.chest_session_selftest",
+    -- The four owners whose differentials are registered as gate entries. Each is fixture-free.
+    "love.game.audio_selftest",
+    "love.game.attack_object_state_selftest",
+    "love.game.npc_actor_runtime_selftest",
+    "love.game.new_game_state_selftest",
+}
+
+function Suite.module_names()
+    local names = {}
+    for index, name in ipairs(MODULES) do
+        names[index] = name
+    end
+    return names
+end
+
+-- `fixtures` supplies the two arguments the fixture-dependent modules take, keyed by module
+-- name, so adding a module here never reaches back into selftest.lua's locals.
+function Suite.run(fixtures)
+    local supplied = fixtures or {}
+    for _, name in ipairs(MODULES) do
+        local arguments = supplied[name]
+        if arguments == nil then
+            assert(require(name).run(), name .. " failed")
+        else
+            assert(require(name).run(table.unpack(arguments)), name .. " failed")
+        end
+    end
+    return true
+end
+
+return Suite

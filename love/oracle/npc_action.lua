@@ -270,36 +270,43 @@ end
 
 -- ------------------------------------------------------- observed guest state
 
--- Guest wNpcRuntimeData+6 and the object's direction byte are runtime bytes the guest oracle
--- compares on every tick. Read them only from a LÖVE owner that holds them; never synthesize one.
-local function runtime_direction_byte(actor, case_id)
-    local value = actor.entry.runtime_direction_byte
-    if type(value) ~= "number" then
+-- Both compared runtime bytes are guest stores the shipping owners hold: wNpcRuntimeData+6 comes
+-- from the collision preflight the actor applies, and the object's direction byte from the step
+-- owner npc_motion emits. Read them from the actor's entry and refuse a missing byte rather than
+-- inventing one.
+local function entry_byte(actor, field, case_id, owner)
+    local value = actor.entry[field]
+    if type(value) ~= "number" or value ~= math.floor(value) or value < 0 or value > 0xFF then
         fail(string.format(
-            "%s: wNpcRuntimeData+6 has no LÖVE owner. love.game.npc_collision_adapter.preflight emits no "
-                .. "runtime_direction_byte and love.game.npc_actor holds no runtime direction state, so the "
-                .. "compared runtime_06 field cannot be observed without inventing it.",
-            case_id))
+            "%s: %s is not an unsigned byte on the actor entry; %s owns it and did not store one",
+            case_id, field, owner))
     end
     return value
 end
 
+local function runtime_direction_byte(actor, case_id)
+    return entry_byte(actor, "runtime_direction_byte", case_id, "love.game.npc_collision_adapter.preflight")
+end
+
 local function object_direction_byte(actor, case_id)
-    local value = actor.entry.object_direction_byte
-    if type(value) ~= "number" then
-        fail(string.format(
-            "%s: the object direction byte has no LÖVE owner. love.game.npc_motion emits "
-                .. "object_direction_byte/preserve_object_direction, but love.game.npc_actor never stores the "
-                .. "byte on its entry, so the compared object_direction field cannot be observed.",
-            case_id))
-    end
-    return value
+    return entry_byte(actor, "object_direction_byte", case_id, "love.game.npc_motion")
 end
 
 local function sample(actor, case_id, include_object_direction)
     local source = Terrain.source_pixel_position(TERRAIN, actor.entry.position)
     if not source then
         fail(case_id .. ": native actor position left the authored source-pixel domain")
+    end
+    -- The guest stores the object coordinate as eight low bytes plus the ninth bit the gridless
+    -- move toggles ($5313 hands moveGridlessObject the $8080 vector), and the guest producer reads
+    -- both bytes raw. The actor keeps the low bytes in the authored position and the ninth bit in
+    -- coordinate_high_bits_toggled, so the observed byte is the two combined.
+    local toggle = actor.coordinate_high_bits_toggled
+    local function coordinate_byte(value)
+        if not toggle then
+            return value
+        end
+        return value < 0x80 and value + 0x80 or value - 0x80
     end
     local fields = {
         { "action", actor.current_action == -1 and 0 or actor.current_action },
@@ -311,8 +318,8 @@ local function sample(actor, case_id, include_object_direction)
         { "action_counter", actor.entry.action_counter },
         { "direction", actor.entry.direction },
         { "collision_flags", actor.entry.collision_flags },
-        { "source_x", source.x },
-        { "source_y", source.y },
+        { "source_x", coordinate_byte(source.x) },
+        { "source_y", coordinate_byte(source.y) },
         { "coordinate_high_bits_toggled", actor.coordinate_high_bits_toggled and true or false },
     }
     if include_object_direction then
@@ -348,22 +355,41 @@ local function build_entry(case, rom, definitions, random, allow_floor)
     entry.active = true
     entry.damage_timer = 0
     entry.y = entry.position.y
+    -- The occupancy query is this leg's stand-in for the guest's checkObjectTileCollisions, so it
+    -- counts the consultations the composed owners make of it.
+    local occupancy = { calls = 0 }
     local world = {
         floor_for_step = function(_, _, destination)
+            occupancy.calls = occupancy.calls + 1
             return allow_floor and destination.y or nil
         end,
     }
-    return entry, world
+    return entry, world, occupancy
+end
+
+-- The guest reaches checkObjectTileCollisions once per preflight that stayed inside the collision
+-- field ($5500-$5510) and, for the two step families, once per occupancy consultation the step
+-- owner makes. Both counts come from the composed owners, never from a guess.
+local function collision_calls(result, occupancy_calls)
+    local preflight = result.collision_preflight
+    if preflight == nil then
+        return occupancy_calls
+    end
+    if preflight.reason == "playfield_boundary" then
+        return 0
+    end
+    return 1
 end
 
 local function run_case(case, rom, definitions, behavior_table, random, output)
     local include_object_direction = case.action == 0x04 or case.action == 0x05
-    local entry, world = build_entry(case, rom, definitions, random, case.collision == "allowed")
+    local entry, world, occupancy = build_entry(case, rom, definitions, random, case.collision == "allowed")
     local actor = NpcActor.new(entry, world, random, behavior_table, nil)
     actor.current_action = case.action
     actor.action_phase = case.initial.phase
     for tick_index = 0, TICK_LIMIT - 1 do
         local observed, before = sample(actor, case.case_id, include_object_direction)
+        occupancy.calls = 0
         local result = actor:tick({ x = 0, y = 0, z = 0 }, 19)
         if type(result) ~= "table" then
             fail(case.case_id .. " tick " .. tick_index .. ": native actor tick returned no result")
@@ -373,14 +399,14 @@ local function run_case(case, rom, definitions, behavior_table, random, output)
                 tostring(result.error or result.phase)))
         end
         local _, after = sample(actor, case.case_id, include_object_direction)
-        local collision_calls = (result.collision_preflight ~= nil or result.tile_collision ~= nil) and 1 or 0
+        local calls = collision_calls(result, occupancy.calls)
         local preflight_present = observed.phase == 0 and observed.behavior_delay == 1
-            and collision_calls > 0
+            and calls > 0
         output:write(json_object({
             { "record", "tick" },
             { "case_id", case.case_id },
             { "tick", tick_index },
-            { "collision_calls", collision_calls },
+            { "collision_calls", calls },
             { "preflight_present", preflight_present and true or false },
             { "before", raw(before) },
             { "after", raw(after) },

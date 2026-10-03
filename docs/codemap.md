@@ -49,6 +49,10 @@ text
 | Input | Translate host keys into the shared action frame | love/input.lua | sample, keypressed |
 | Deterministic simulation | Own player, NPC, combat, progression, menus, messages and save state | love/game/ | module-specific new, tick, handle_input |
 | Combat reactions | Own the post-decision transitions of one outcome each: shield-contact block reaction, NPC damage reaction, and the push/step motion gates | love/game/player_shield_contact_reaction.lua, love/game/damage_reaction.lua, love/game/npc_motion.lua | Reaction.apply, DamageReaction.begin/tick, NpcMotion.dispatch |
+| Attack objects | Own one slot of the guest's seven-slot attack-object table — its function state (1/3/8), speed timer, program step, steer vectors and both retirement paths — and the table's dispatcher pass, launch frame and 480-tick special timer | love/game/active_attack.lua, love/game/attack_runtime.lua, love/game/attack_record_placement.lua | ActiveAttack.tick, AttackRuntime.begin/tick/is_active |
+| NPC actors | Own the guest's per-tick NPC runtime: the collision preflight and its `wNpcRuntimeData+6` byte, the object direction, the behaviour-delay gate, the cadenced/melee/alternate action families and the pose selection | love/game/npc_actor.lua, love/game/npc_collision_adapter.lua, love/game/npc_cadenced_motion.lua, love/game/npc_melee_motion.lua, love/game/npc_action.lua | NpcActor.tick, NpcCollisionAdapter.preflight |
+| Audio | Decode the guest's bank $0F sound-effect programs, synthesise DMG-PCM from the decoded channel writes, and own request playback | love/assets/apu_program.lua, love/game/dmg_synth.lua, love/game/audio.lua | decode, synthesise, Audio.request |
+| New game | Project FFA's startup routine into the state a fresh session adopts | love/game/new_game_state.lua | NewGameState.from_rom |
 | ROM assets | Validate the supplied ROM and decode bounded presentation tables | love/assets/, love/rom_source.lua, love/rom_store.lua | load, decode, provision |
 | Authored world | Parse terrain, props, supports, rooms, spawns and navigation | love/world/, data/diorama/ | load, floor_for_step, blocks_step |
 | Room presentation | Reconstruct room art and map-local visual events | love/game/room_art_runtime.lua, love/app/room_session.lua | room activation and draw projection |
@@ -81,5 +85,6 @@ share only source-grounded data and testable behavioral contracts.
 
 `love/oracle/` is deliberately outside the product composition: nothing under `love/game/`,
 `love/render/` or `love/world/` requires it, and its modules compose shipping owners rather than
-owning rules. A differential whose LÖVE owner does not exist yet has no `love/oracle/`
-module and no comparator; `docs/issues/0145`-`0153` name each one.
+owning rules. Each module composes shipping owners and observes them; none re-implements a rule.
+A differential whose LÖVE owner does not exist yet has no `love/oracle/` module and no comparator —
+the NPC damage-recovery differential is the one still in that state (issue 0146).

@@ -390,6 +390,18 @@ add_test(NAME player_status_consequence_oracle_selftest COMMAND ffa-player-statu
 add_test(NAME sfx_register_oracle_selftest COMMAND ffa-sfx-register-oracle --selftest)
 add_test(NAME music_register_oracle_selftest COMMAND ffa-music-register-oracle --selftest)
 
+# The four restored guest-vs-LÖVE differentials whose native legs live under love/oracle/. Their
+# --selftest modes exercise the comparator's own validation and mutation rejection against
+# fixtures, not product code, so they need no ROM; the live differential runs need the player's own
+# files and stay a maintainer command.
+foreach(_oracle npc_action player_attack sfx_register new_game_state)
+    add_test(NAME ${_oracle}_oracle_comparator_selftest
+             COMMAND ${Python3_EXECUTABLE}
+                     ${CMAKE_CURRENT_SOURCE_DIR}/tools/check_${_oracle}_oracle.py --selftest)
+    set_tests_properties(${_oracle}_oracle_comparator_selftest
+                         PROPERTIES WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
+endforeach()
+
 add_executable(ffa_render_tests tests/render_tests.cpp)
 target_link_libraries(ffa_render_tests PRIVATE ffa_render)
 add_test(NAME render COMMAND ffa_render_tests)
@@ -526,6 +538,17 @@ add_test(NAME tidy_aom_world_geometry
                  ${CMAKE_CURRENT_SOURCE_DIR}/src/world/aom_world_geometry.cpp
                  ${CMAKE_CURRENT_SOURCE_DIR}/src/world/aom_world_render_mesh.cpp
                  ${CMAKE_CURRENT_SOURCE_DIR}/tests/aom_world_geometry_tests.cpp)
+
+# The product's own Lua suite. tools/check_love_project.py runs it too, but only the full gate gets
+# there, so a product regression invisible to the C++ tests hid in the fast loop until this entry
+# existed. The selftest resolves data/ relative to the source tree, hence the working directory.
+find_program(LUA_EXECUTABLE NAMES luajit lua)
+if(LUA_EXECUTABLE)
+    add_test(NAME love_lua_selftest COMMAND ${LUA_EXECUTABLE} love/selftest.lua)
+    set_tests_properties(love_lua_selftest PROPERTIES WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
+else()
+    message(WARNING "no luajit or lua found; the LÖVE product selftest is not registered")
+endif()
 
 # .vox is generated from a reviewable text plan. Keep the committed binary from drifting after a
 # sculpt is edited; the weaver's --check path refuses a missing or non-identical output.

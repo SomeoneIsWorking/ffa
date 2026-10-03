@@ -8,6 +8,10 @@ NpcCollisionAdapter.ROOM_METATILE_HEIGHT = 8
 NpcCollisionAdapter.ROOM_METATILE_WIDTH = 10
 NpcCollisionAdapter.VOXEL_SIZE = 1 / 16
 
+-- The signed probe records bank01 data_01_772f, one pair per wrapper argument masked to five bits,
+-- read through call_01_7639 ($7639-$7646). call_01_7639 loads the first byte into D and the second
+-- into E, and $54be-$54fc orients that pair with the object's direction byte, so the first byte is
+-- the column (x) component and the second is the row (z) component.
 local PREFLIGHT_DELTAS = {
     { x = 4, z = 4 }, { x = 6, z = 6 }, { x = 4, z = -4 }, { x = 6, z = -6 },
     { x = 2, z = 0 }, { x = -2, z = 0 }, { x = 0, z = 2 }, { x = 0, z = -2 },
@@ -15,12 +19,37 @@ local PREFLIGHT_DELTAS = {
     { x = 2, z = 2 }, { x = 2, z = -2 }, { x = -2, z = 2 }, { x = -2, z = -2 },
     { x = 8, z = 0 }, { x = -8, z = 0 }, { x = 0, z = 8 }, { x = 0, z = -8 },
     { x = 4, z = 4 }, { x = 4, z = -4 }, { x = -4, z = 4 }, { x = -4, z = -4 },
-    { x = 6, z = 2 }, { x = 6, z = -2 }, { x = -6, z = 2 }, { x = -6, z = -2 },
-    { x = 2, z = 6 }, { x = 2, z = -6 }, { x = -2, z = 6 }, { x = -2, z = -6 },
+    { x = 6, z = 2 }, { x = 6, z = -2 }, { x = 2, z = 6 }, { x = 2, z = -6 },
+    { x = -6, z = 2 }, { x = -6, z = -2 }, { x = -2, z = 6 }, { x = -2, z = -6 },
+}
+
+-- wNpcRuntimeData+6, the byte bank03:$5517 stores once a preflight has passed. The four values are
+-- the direction branches of call_03_5499: south $54c4, east $54d4, west $54e4, north $54f4. Each
+-- branch then tests `bit 7, L` ($54c6/$54d6/$54e6/$54f6) on the byte the $54b1 `pop HL` put in L,
+-- which is the record's second (z) byte, and loads the lateral form when that bit is set.
+local RUNTIME_DIRECTION_BYTE = {
+    [1] = { 0x81, 0x41 },
+    [2] = { 0x42, 0x82 },
+    [4] = { 0x14, 0x24 },
+    [8] = { 0x28, 0x18 },
 }
 
 local function failure(message)
     return { ok = false, error = message }
+end
+
+-- bank03 $54b2-$54be: the probe offset and the runtime direction byte both come from the object's
+-- direction, tested bit 0 east, bit 1 west, bit 2 north, anything else south. A direction byte may
+-- hold two axis bits and the guest takes the lowest, so a diagonal mask probes and moves along it.
+local function axis(direction)
+    if direction % 2 == 1 then
+        return 1
+    elseif direction % 4 >= 2 then
+        return 2
+    elseif direction % 8 >= 4 then
+        return 4
+    end
+    return 8
 end
 
 local function is_byte(value)
@@ -32,11 +61,12 @@ local function is_finite(value)
 end
 
 local function oriented_delta(delta, direction)
-    if direction == 1 then
+    local selected = axis(direction)
+    if selected == 1 then
         return delta.x, delta.z
-    elseif direction == 2 then
+    elseif selected == 2 then
         return -delta.x, -delta.z
-    elseif direction == 4 then
+    elseif selected == 4 then
         return delta.z, -delta.x
     end
     return -delta.z, delta.x
@@ -161,6 +191,9 @@ function NpcCollisionAdapter.preflight(action, collision_flags, source, position
     end
     result.allowed = true
     result.reason = "authored_floor_occupancy"
+    -- $5511-$5517 stores the runtime direction byte in the same pass that clears the collision
+    -- flags' low nibble, so a passing preflight is the only writer and a blocked one leaves it.
+    result.runtime_direction_byte = RUNTIME_DIRECTION_BYTE[axis(direction)][delta.z < 0 and 2 or 1]
     return result
 end
 
