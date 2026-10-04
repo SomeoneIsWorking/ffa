@@ -11,9 +11,22 @@ local function valid_byte(value)
     return type(value) == "number" and value == math.floor(value) and value >= 0 and value <= 0xFF
 end
 
-function ScriptEvents.new(progression, inventory, music_request, status)
+-- `music_request` and `sound_effect_request` are the audio request boundaries, injected rather
+-- than reached into: a script that plays music or a sound effect hands the id to whoever owns
+-- playback. They are appended after the owners the first version of this boundary took, so a
+-- caller that supplies neither keeps the refusal it had before.
+function ScriptEvents.new(progression, inventory, music_request, status, sound_effect_request)
     return setmetatable({ progression = progression, inventory = inventory,
-        music_request = music_request, status = status }, ScriptEvents)
+        music_request = music_request, status = status,
+        sound_effect_request = sound_effect_request }, ScriptEvents)
+end
+
+-- The audio boundary as this owner takes it: one session, two request callbacks.
+function ScriptEvents.with_audio(progression, inventory, status, audio)
+    return ScriptEvents.new(progression, inventory,
+        audio and function(request) return audio:music_request(request) end,
+        status,
+        audio and function(request) return audio:sound_effect(request) end)
 end
 
 function ScriptEvents:execute(command)
@@ -34,6 +47,8 @@ function ScriptEvents:execute(command)
         return self:_set_rng_bits(command.value)
     elseif operation == "set_music" then
         return self:_set_music(command.request)
+    elseif operation == "sound_effect" then
+        return self:_sound_effect(command.request)
     elseif operation == "give_xp" then
         return self.progression:add_experience(command.amount)
     elseif operation == "give_money" then
@@ -88,6 +103,22 @@ function ScriptEvents:_set_music(request)
         return failure(type(result) == "table" and result.error or "native audio request failed")
     end
     result.music_request = request
+    return result
+end
+
+function ScriptEvents:_sound_effect(request)
+    if not valid_byte(request) then
+        return failure("sound effect request must be an unsigned byte")
+    end
+    if type(self.sound_effect_request) ~= "function" then
+        return failure("script sound effect requires the native audio request boundary")
+    end
+    local result = self.sound_effect_request(request)
+    if type(result) ~= "table" or not result.ok then
+        return failure(type(result) == "table" and result.error
+            or "native sound effect request failed")
+    end
+    result.sound_effect_request = request
     return result
 end
 

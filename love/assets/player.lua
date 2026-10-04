@@ -1,4 +1,5 @@
 local Tile2bpp = require("love.assets.tile_2bpp")
+local StatusPalette = require("love.render.status_palette")
 
 local Player = {}
 
@@ -17,6 +18,19 @@ Player.FORM_TILE_ORDER_BASE = {
     chocobot = 0x120,
     chocoboat = 0x140,
 }
+-- bank00 setDarkGraphicEffect $01f4-$0203 and removeDarkGraphicEffect $0204-$0213 each write a
+-- palette register from a `ld A, nn` immediate; these are those four operand bytes. love/render/
+-- status_palette.lua owns what the registers mean, so this owner only reads them.
+Player.DARK_PALETTE_OPERANDS = {
+    dark_background = 0x01F5,
+    dark_object = 0x01FA,
+    normal_background = 0x0205,
+    normal_object = 0x020A,
+}
+local DARK_PALETTE_OPERAND_LIST = { 0x01F5, 0x01FA, 0x0205, 0x020A }
+Player.DARK_PALETTE_OPERAND_COUNT = #DARK_PALETTE_OPERAND_LIST
+Player.DARK_PALETTE_OPERAND_LAST = DARK_PALETTE_OPERAND_LIST[#DARK_PALETTE_OPERAND_LIST]
+Player.POSE_SET_SIZE = 16
 
 local function failure(message)
     return nil, message
@@ -45,6 +59,22 @@ function Player.animation_index(direction, walking, moogle)
     end
     return direction * 4 + (walking and Player.WALKING_ANIMATION_OFFSET or 0)
         + (moogle and Player.MOOGLE_ANIMATION_OFFSET or 0)
+end
+
+-- decode_pose_set orders its array Moogle-outermost, then walking, then direction, which is the
+-- reverse of how bank01 $491a forms wPlayerAnimation. This maps one to the other and refuses any
+-- value the sprite routine could not have formed, rather than indexing a guessed slot.
+function Player.pose_set_index(animation)
+    if type(animation) ~= "number" or animation ~= math.floor(animation) then
+        return nil
+    end
+    local direction = (animation % 0x10) / 4
+    local walking = math.floor(animation / 0x10) % 2 == 1
+    local moogle = math.floor(animation / 0x80) % 2 == 1
+    if animation ~= Player.animation_index(direction, walking, moogle) then
+        return nil
+    end
+    return (moogle and 8 or 0) + (walking and 4 or 0) + direction + 1
 end
 
 function Player.decode_pose(rom, direction, walking, moogle)
@@ -158,7 +188,8 @@ function Player.decode_pose_set(rom)
         end
         forms[form] = { poses = form_poses }
     end
-    return { poses = poses, forms = forms }
+    return { poses = poses, forms = forms,
+        palette = StatusPalette.from_rom(rom, Player.DARK_PALETTE_OPERANDS) }
 end
 
 return Player

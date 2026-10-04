@@ -97,13 +97,25 @@ function ProbeController:publish(app)
         and story_runner.frames[#story_runner.frames].instruction or -1
     local story_error = story_runner and story_runner.error or ""
     local music_request_count = app.room_story_events and #app.room_story_events.music_requests or 0
+    -- What the playback owner actually did: the device it opened, the request it is sounding and
+    -- how many samples the device took. Without these the snapshot cannot tell a played sound from
+    -- a rendered one nobody heard.
+    local audio = app.audio_session and app.audio_session:state() or nil
+    local audio_device = audio and audio.device or "absent"
+    local audio_sfx = audio and audio.playing_request_id or -1
+    local audio_music = audio and audio.music_voice or "absent"
+    local audio_samples = audio and audio.delivered_samples or 0
     local npc_count = app.targets and #app.targets or 0
     local state
     if not simulation then
-        state = string.format('{"ready":false,"error":%s}', json_string(app.error_message or "not ready"))
+        -- The title screen is a live, drivable state, not a failure: report its phase so a control
+        -- client can see which screen it is on instead of reading "not ready".
+        local title_phase = app.title_screen and app.title_screen.phase or "absent"
+        state = string.format('{"ready":false,"at_title":true,"title_phase":%s,"error":%s}',
+            json_string(tostring(title_phase)), json_string(app.error_message or "awaiting title decision"))
     else
         state = string.format(
-            '{"ready":true,"tick":%d,"x":%s,"y":%s,"z":%s,"facing":%s,"walking":%s,"form":%s,"attack_active":%s,"attack_step":%d,"last_hit_target":%d,"last_collision_direction":%d,"last_hit_damage":%d,"player_hp":%d,"projectile_count":%d,"npc_count":%d,"last_player_damage":%d,"room_script_index":%d,"room_script_unported":%s,"room_story_state":%s,"room_story_source":%d,"room_story_instruction":%d,"room_story_error":%s,"room_story_music_requests":%d,"rejected_commands":%d}',
+            '{"ready":true,"tick":%d,"x":%s,"y":%s,"z":%s,"facing":%s,"walking":%s,"form":%s,"attack_active":%s,"attack_step":%d,"last_hit_target":%d,"last_collision_direction":%d,"last_hit_damage":%d,"player_hp":%d,"projectile_count":%d,"npc_count":%d,"last_player_damage":%d,"room_script_index":%d,"room_script_unported":%s,"room_story_state":%s,"room_story_source":%d,"room_story_instruction":%d,"room_story_error":%s,"room_story_music_requests":%d,"audio_device":%s,"audio_sfx_request":%d,"audio_music_voice":%s,"audio_delivered_samples":%d,"rejected_commands":%d}',
             simulation.tick_count, json_number(simulation.position.x), json_number(simulation.position.y),
             json_number(simulation.position.z), json_string(simulation.facing), tostring(simulation.walking),
             json_string(simulation.form),
@@ -111,7 +123,8 @@ function ProbeController:publish(app)
             last_hit_damage, app.player_vitals and app.player_vitals.current_hp or -1,
             projectile_count, npc_count, last_player_damage, room_script_index, tostring(room_script_unported),
             json_string(story_state), story_source, story_instruction, json_string(story_error),
-            music_request_count, self.rejected_commands)
+            music_request_count, json_string(audio_device), audio_sfx, json_string(audio_music),
+            audio_samples, self.rejected_commands)
     end
     assert(self.engine_probe.setState(state), "engine probe rejected the state snapshot")
 end

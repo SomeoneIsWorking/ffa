@@ -34,6 +34,7 @@ function AttackRuntime.new()
         source_projector = nil,
         collision_query = nil,
         spell_attack = nil,
+        sound_effect_request = nil,
         last_error = nil,
         slots = {},
         special_timer = 0,
@@ -41,11 +42,16 @@ function AttackRuntime.new()
     }, AttackRuntime)
 end
 
-function AttackRuntime:configure(player_combat, random_state, source_projector, collision_query)
+-- `sound_effect_request` is the playback boundary, injected: the damage reaction's play_sfx id is
+-- handed to it at the moment the hit is applied, so it is dispatched once and never re-read from
+-- a field that still holds last tick's value.
+function AttackRuntime:configure(player_combat, random_state, source_projector, collision_query,
+    sound_effect_request)
     self.player_combat = player_combat
     self.random_state = random_state
     self.source_projector = source_projector
     self.collision_query = collision_query
+    self.sound_effect_request = sound_effect_request
 end
 
 -- The player's attack occupies the slot its frame header names (bank01 playerAttackObjectInit
@@ -288,6 +294,10 @@ function AttackRuntime:_apply_hit(targets, hit)
     assert(Target.queue_damage(target, damage.queued_damage))
     local reaction = DamageReaction.begin(target, hit.collision_direction)
     assert(reaction.ok, reaction.error)
+    if reaction.play_sfx >= 0 and type(self.sound_effect_request) == "function" then
+        local played = self.sound_effect_request(reaction.play_sfx)
+        assert(played ~= nil, "the attack runtime sound effect boundary refused a request")
+    end
     for key, value in pairs(reaction.state) do
         target[key] = value
     end

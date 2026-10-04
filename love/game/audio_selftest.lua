@@ -253,7 +253,7 @@ local function measure_square(duty)
     local high, total, rising_edges = 0, 0, {}
     local previous_high = false
     for index, value in ipairs(samples) do
-        assert(value == 0 or value == DmgSynth.MAX_SAMPLE / 2,
+        assert(value == 0 or value == DmgSynth.MAX_SAMPLE / DmgSynth.MIXED_CHANNELS,
             "a full-volume square sample is neither silent nor full")
         local is_high = value > 0
         if is_high then high = high + 1 end
@@ -308,8 +308,10 @@ local function measure_noise()
         if (value > 0) ~= (previous > 0) then toggles = toggles + 1 end
         previous = value
     end
-    -- MAX_SAMPLE is both channels at full volume, so one channel alone tops out at half of it.
-    assert(peak == DmgSynth.MAX_SAMPLE / 2, "the noise channel never reached full volume")
+    -- MAX_SAMPLE is every mixed channel at full volume, so one channel alone tops out at its
+    -- share of the headroom. Expressed as the share, not a constant, so the two cannot drift.
+    assert(peak == DmgSynth.MAX_SAMPLE / DmgSynth.MIXED_CHANNELS,
+        "the noise channel never reached full volume")
     local muted = render_channel(synth, { function(channel)
         return channel:write_noise({ 0x00, 0x20 }, 0x80)
     end }, 8)

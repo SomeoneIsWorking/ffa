@@ -222,11 +222,17 @@ local function valid_array(values, size)
 end
 
 function Inventory:validate(snapshot)
+-- equipment_powers is NOT a persisted field: wEquipmentInventoryPowers sits below jp_02_71fb's saved
+    -- block, so no save carries it and restore() recomputes it with project_equipment_powers(). A
+    -- snapshot without it is therefore the normal shape of a decoded save, not a malformed one; it
+    -- is still validated when present.
+    local powers_ok = snapshot.equipment_powers == nil
+        or valid_array(snapshot.equipment_powers, Inventory.EQUIPMENT_CAPACITY)
     if type(snapshot) ~= "table" or not valid_array(snapshot.item_slots, Inventory.ITEM_CAPACITY)
         or not valid_array(snapshot.item_amounts, Inventory.ITEM_CAPACITY)
         or not valid_array(snapshot.magic_slots, Inventory.MAGIC_CAPACITY)
         or not valid_array(snapshot.equipment_slots, Inventory.EQUIPMENT_CAPACITY)
-        or not valid_array(snapshot.equipment_powers, Inventory.EQUIPMENT_CAPACITY) then
+        or not powers_ok then
         return failure("inventory snapshot has an invalid slot capacity")
     end
     for index, stored_id in ipairs(snapshot.item_slots) do
@@ -253,8 +259,10 @@ function Inventory:validate(snapshot)
         if equipment_id ~= 0 and not valid_id(self.equipment_definitions, equipment_id) then
             return failure("inventory snapshot contains an unknown equipment ID")
         end
-        local power = snapshot.equipment_powers[index]
-        if type(power) ~= "number" or power < 0 or power > 0xFFFF or power ~= math.floor(power) then
+        -- equipment_powers is optional (see above), so index it only when the snapshot carries it.
+        local power = snapshot.equipment_powers and snapshot.equipment_powers[index]
+        if power ~= nil and (type(power) ~= "number" or power < 0 or power > 0xFFFF
+            or power ~= math.floor(power)) then
             return failure("inventory equipment powers are invalid")
         end
     end
@@ -291,13 +299,26 @@ function Inventory:validate(snapshot)
     return { ok = true }
 end
 
+-- wEquipmentInventoryPowers lives at $d6b3, below jp_02_71fb's saved block, so no save carries it.
+-- loadSRAMInitGame's .loop_equipment walks wEquipmentInventory and looks each entry's power up in
+-- equipmentDataTable, writing zero for an empty slot. This is that projection.
+function Inventory:project_equipment_powers()
+    local powers = filled(Inventory.EQUIPMENT_CAPACITY, 0)
+    for index, equipment_id in ipairs(self.equipment_slots) do
+        local definition = self.equipment_definitions[equipment_id]
+        if definition then powers[index] = definition.power end
+    end
+    self.equipment_powers = powers
+    return powers
+end
+
 function Inventory:restore(snapshot)
     local valid = self:validate(snapshot)
     if not valid.ok then return valid end
     self.item_slots, self.item_amounts, self.magic_slots = copy_array(snapshot.item_slots),
         copy_array(snapshot.item_amounts), copy_array(snapshot.magic_slots)
-    self.equipment_slots, self.equipment_powers = copy_array(snapshot.equipment_slots),
-        copy_array(snapshot.equipment_powers)
+    self.equipment_slots = copy_array(snapshot.equipment_slots)
+    self:project_equipment_powers()
     self.equipped_weapon_id = snapshot.equipped_weapon_id
     self.equipped_helm_id = snapshot.equipped_helm_id
     self.equipped_armor_id = snapshot.equipped_armor_id

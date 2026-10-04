@@ -60,12 +60,18 @@ DmgSynth.DUTY_PATTERNS = {
 }
 -- Both sound-effect channels reach both stereo outputs in the source (0f:49b0 `or A, $11`
 -- for channel 1 and 0f:4a05 `or A, $88` for channel 4), so one mono sum is the whole mix.
--- Two channels of 0..15 summed and scaled by 1092 fills int16 without wrapping.
--- MAX_SAMPLE is the loudest value the mix can emit: both sound-effect channels at full volume.
--- It is the published headroom the mixer is scaled to fill, and the selftest measures against
--- it rather than against the gain constant, so the two cannot drift apart unnoticed.
+-- The DMG mixes FOUR channels; the product drives three of them (pulse 1, pulse 2 and the wave
+-- channel), so the sum is scaled for three. Two channels of 0..15 scaled by 1092 filled int16,
+-- and three would wrap, so the divisor is the channel count the product can actually enable.
+-- MAX_SAMPLE is the loudest value the mix can emit with all three at full volume. It is the
+-- published headroom the mixer is scaled to fill, and the selftest measures against it rather
+-- than against the gain constant, so the two cannot drift apart unnoticed.
 DmgSynth.MAX_SAMPLE = 32760
-DmgSynth.MIX_GAIN = DmgSynth.MAX_SAMPLE / (DmgSynth.MAX_VOLUME * 2)
+DmgSynth.MIXED_CHANNELS = 3
+DmgSynth.MIX_GAIN = DmgSynth.MAX_SAMPLE / (DmgSynth.MAX_VOLUME * DmgSynth.MIXED_CHANNELS)
+-- NR32's bits 5-6 select the level by shifting the four-bit sample: SameBoy Core/apu.c:1960 reads
+-- the shift from {4,0,1,2}, so code 0 is shift 4 (silent), 1 is 0 (full), 2 is 1 (half), 3 is 2.
+DmgSynth.WAVE_VOLUME_SHIFTS = { 4, 0, 1, 2 }
 DmgSynth.LENGTH_STEPS = { 0, 2, 4, 6 }
 -- Length and sweep are driven by the 512 Hz frame sequencer on its even steps.
 DmgSynth.SWEEP_STEPS = { 2, 6 }
@@ -130,6 +136,13 @@ function Channel.new(kind)
         channel.sweep_direction = 0
         channel.sweep_enabled = false
         channel.sweep_counter = 0
+    elseif kind == "wave" then
+        channel.frequency = 0
+        channel.shift = 4
+        channel.position = 0
+        channel.sample_byte = 0
+        channel.sample_countdown = 0
+        channel.wave_ram = {}
     else
         channel.narrow = false
         channel.shift = 0
@@ -161,9 +174,53 @@ function Channel:write_register(index, value)
     self.nr[index] = value
     if self.kind == "square" then
         self:_square_write(index, value)
+    elseif self.kind == "wave" then
+        self:_wave_write(index, value)
     else
         self:_noise_write(index, value)
     end
+    return { ok = true }
+end
+
+-- Channel 3, ported from SameBoy Core/apu.c. NR30's bit 7 is the DAC enable and its bits 5-6 are
+-- the length reload; NR32's bits 5-6 select the output level through the shift table at apu.c:1960
+-- ({4,0,1,2}), where shift 4 silences a 4-bit sample entirely; NR34's bit 7 triggers and bit 6
+-- enables the length counter.
+function Channel:_wave_write(index, value)
+    if index == 1 then
+        self.dac_enabled = value >= 0x80
+        self.length_reload = (256 - (value % 64) * 2) % 256
+        if not self.dac_enabled then
+            self.enabled = false
+        end
+    elseif index == 3 then
+        self.shift = DmgSynth.WAVE_VOLUME_SHIFTS[math.floor(value / 32) % 4 + 1]
+    elseif index == 4 then
+        -- NR33 carries the low eight bits of the 11-bit frequency; the high three live in NR34.
+        self.frequency = self.frequency - self.frequency % 0x100 + value
+    elseif index == 5 then
+        self.frequency = self.frequency % 0x400 + (value % 8) * 0x100
+        self.length_enabled = math.floor(value / 64) % 2 == 1
+        if math.floor(value / 128) % 2 == 1 then
+            self:_trigger()
+        end
+    end
+end
+
+-- The 16-byte wave RAM, written through the address bus at apu.c:880. A read while the channel is
+-- active reloads the current byte (apu.c:1128); this model exposes the RAM but does not model the
+-- read side, because no FFA music opcode reads it.
+function Channel:write_wave_ram(offset, value)
+    if self.kind ~= "wave" then
+        return failure("only the wave channel owns wave RAM")
+    end
+    if not is_byte(offset) or offset < 0 or offset > 0x0F then
+        return failure("wave RAM offset must be one of sixteen bytes")
+    end
+    if not is_byte(value) then
+        return failure("wave RAM byte must be an unsigned byte")
+    end
+    self.wave_ram[offset + 1] = value
     return { ok = true }
 end
 
@@ -231,6 +288,12 @@ function Channel:_timer_period()
     if self.kind == "square" then
         return (DmgSynth.FREQUENCY_MODULUS - self.frequency) * 4
     end
+    if self.kind == "wave" then
+        -- apu.c:989 reloads the countdown with sample_length ^ $7ff, where sample_length is
+        -- (2048 - frequency) * 2. The wave channel's period is twice the square's per-step period
+        -- because it advances one of 32 nibbles rather than one of 8 duty steps.
+        return math.max(2, (DmgSynth.FREQUENCY_MODULUS - self.frequency) * 2)
+    end
     return DmgSynth.NOISE_DIVISORS[self.shift + 1] * 2 ^ self.shift
 end
 
@@ -238,6 +301,17 @@ function Channel:_trigger()
     -- A trigger powers the channel, reloads the phase, the length counter, the envelope timer
     -- and the envelope volume, and runs the sweep overflow check.
     self.enabled = self.dac_enabled
+    if self.kind == "wave" then
+        -- The wave channel has no envelope or sweep: a trigger only resets the length counter and
+        -- the sample position, and reloads the countdown from the frequency.
+        self.timer = math.max(2, (DmgSynth.FREQUENCY_MODULUS - self.frequency) * 2)
+        self.position = 0
+        self.sample_byte = self.wave_ram[1] or 0
+        if self.length_counter == 0 then
+            self.length_counter = self.length_reload
+        end
+        return
+    end
     self.timer = self:_timer_period()
     self.volume = self.envelope_initial
     self.envelope_counter = self.envelope_period
@@ -276,6 +350,11 @@ function Channel:advance(clocks)
             self.timer = self:_timer_period()
             if self.kind == "square" then
                 self.duty_step = (self.duty_step + 1) % DmgSynth.SQUARE_STEPS
+            elseif self.kind == "wave" then
+                -- apu.c:990-993: the position advances by one and wraps at 32, and the byte read
+                -- is wave RAM at position >> 1.
+                self.position = (self.position + 1) % 32
+                self.sample_byte = self.wave_ram[math.floor(self.position / 2) + 1] or 0
             else
                 self:_clock_lfsr()
             end
@@ -363,7 +442,15 @@ function Channel:lfsr_value()
 end
 
 function Channel:sample()
-    if not self.enabled or self.volume <= 0 then return 0 end
+    if not self.enabled then return 0 end
+    if self.kind == "wave" then
+        -- apu.c:445-455: the low nibble when the position is odd, the high nibble when it is even,
+        -- each shifted right by the level shift. A shift of 4 silences a four-bit sample.
+        local nibble = self.position % 2 == 1 and (self.sample_byte % 16)
+            or math.floor(self.sample_byte / 16)
+        return math.floor(nibble / 2 ^ self.shift)
+    end
+    if self.volume <= 0 then return 0 end
     if self.kind == "square" then
         return DmgSynth.DUTY_PATTERNS[self.duty + 1][self.duty_step + 1] * self.volume
     end
@@ -376,6 +463,11 @@ DmgSynth.__index = DmgSynth
 function DmgSynth.new()
     return setmetatable({
         square = Channel.new("square"),
+        -- The DMG has two pulse channels. A sound effect uses channel 1 and channel 4; music uses
+        -- channel 1, channel 2 and the wave channel, so both pulse channels exist and the sound
+        -- effect's own use of `square` (channel 1) is unchanged.
+        square2 = Channel.new("square"),
+        wave = Channel.new("wave"),
         noise = Channel.new("noise"),
         sequencer_clocks = 0,
         sequencer_step = 0,
@@ -390,6 +482,31 @@ end
 function DmgSynth:write_square(registers)
     for index = 1, #registers do
         local written, write_error = self.square:write_register(index, registers[index])
+        if written == nil then return failure(write_error) end
+    end
+    return { ok = true }
+end
+
+-- Channel 3's five registers are NR30..NR34 and its wave RAM is a separate sixteen-byte window, so
+-- the register block and the RAM are two calls.
+function DmgSynth:write_wave(registers, trigger)
+    for index = 1, #registers do
+        local written, write_error = self.wave:write_register(index, registers[index])
+        if written == nil then return failure(write_error) end
+    end
+    if trigger ~= nil then
+        local written, write_error = self.wave:write_register(5, trigger)
+        if written == nil then return failure(write_error) end
+    end
+    return { ok = true }
+end
+
+function DmgSynth:write_wave_ram(bytes)
+    if type(bytes) ~= "string" or #bytes ~= 16 then
+        return failure("wave RAM is sixteen bytes")
+    end
+    for offset = 0, 15 do
+        local written, write_error = self.wave:write_wave_ram(offset, bytes:byte(offset + 1))
         if written == nil then return failure(write_error) end
     end
     return { ok = true }
@@ -436,8 +553,11 @@ function DmgSynth:_accumulate(clocks)
         local step = math.min(math.min(math.min(until_sample, until_sequencer), until_envelope),
             remaining)
         self.square:advance(step)
+        self.square2:advance(step)
+        self.wave:advance(step)
         self.noise:advance(step)
-        self.sample_sum = self.sample_sum + (self.square:sample() + self.noise:sample()) * step
+        self.sample_sum = self.sample_sum + (self.square:sample() + self.square2:sample()
+            + self.wave:sample() + self.noise:sample()) * step
         self.sample_clocks = self.sample_clocks + step
         self.sequencer_clocks = self.sequencer_clocks + step
         self.envelope_clocks = self.envelope_clocks + step

@@ -1,11 +1,11 @@
 ---
 id: 151
 title: LÖVE does not implement the Moogle defense zero or status-driven presentation
-status: open
+status: resolved
 symptom: A Moogle-flagged player still projects nonzero DP, the renderer has no Moogle pose family, and Dark has no palette or world response.
 tags: love,status,moogle,presentation,combat
 created: 2026-09-30
-updated: 2026-09-30
+updated: 2026-10-04
 state-items: S006,S010,S012,S017
 ---
 
@@ -37,3 +37,34 @@ palette/world adapters; then restore `tools/check_player_status_consequence_orac
 a `love/oracle/player_status_consequence.lua` runner. The retained guest producer covers Moogle
 save/zero/re-zero/restore, four controlled input routes and 24 normal/Moogle/Stone direction-phase
 sprite selections; acceptance is 29/29 cases exact with the forced-standing mutation rejected.
+
+## Resolution (2026-10-04)
+
+All four consequences are ported and verified at **29/29 guest cases exact** (1 defense, 4 input
+route, 24 sprite selection), with 10 mutations and 14 malformed traces rejected:
+
+1. **Moogle defense zero** — newly ported through bank02 `$4f79-$4f8f` into the DP projection
+   (`moogleTempZeroDP` `$78b5-$78c5`, released by `endMoogStatusEffect` `$79ba-$79d1`). The base DP
+   stays re-derived from current stats/equipment; no second persisted authority was added.
+2. **Status-driven Moogle pose family** — newly ported. The sixteen-pose decode already existed;
+   only the selection from bank01 `$48be-$4978` with the `$c0` form offset was missing.
+3. **Stone** — now asserted rather than accidental, **with a correction to this issue's own premise**:
+   `$4a29` reads `wPlayerSpecialFlags` and tests **bit 3 only** (`$4a2c bit 3, A → jr NZ, .dpad`), so
+   it is MOOGLE that skips normal A/B actions and continues into d-pad movement. Stone is bit 2 and
+   is never read there, so Stone does **not** suppress the action. The `$4982` C-bit clear is dead
+   before final animation selection and is deliberately not implemented.
+4. **Dark palette** — newly decoded and applied; see issues 0133 and 0134.
+
+The decoded palette reaches the shipping session through `App` handing the simulation the
+authoritative status byte, and both the sprite and the terrain-art atlas resolve through one
+`StatusPalette.resolve` rule whose `BASE` ramp is byte-identical to decoded BGP `$e4` — so a clear
+status is pixel-identical to the previous release rather than merely close.
+
+The selftest mutation-tests the render path as well as the rules: 12 of its own mutations are
+rejected, including dropping either colour thread at the Diorama call, swapping the two surfaces,
+ignoring the colour table in the sprite or atlas path, dropping `colors` from the sprite cache key,
+forcing `dark = false`, reading the Moogle bit for Dark, dropping the `$c0` form offset and inverting
+the base shade order.
+
+Carried forward: the authored 3D mesh has no source colour number, so the Dark registers have no
+literal claim on it and no lighting policy was invented (issue 0134).

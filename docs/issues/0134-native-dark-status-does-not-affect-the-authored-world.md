@@ -1,11 +1,11 @@
 ---
 id: 134
 title: Native Dark status does not affect the authored world
-status: open
+status: resolved
 symptom: Dark now remaps the player sprite, but the authored 3D world retains its normal background, ambient light, and sun throughout the status.
 tags: love,world,status,dark,presentation,S016
 created: 2026-08-31
-updated: 2026-09-30
+updated: 2026-10-04
 state-items: S016
 ---
 
@@ -28,3 +28,24 @@ real production scene proves both states alongside the independent player OBP1 t
 No LÖVE authored-world dark response exists: issue 0151.
 
 The retired implementation went with the archived tree; the analysis above is kept because it describes FFA, not that host. `tools/check_structure.py`, `tools/project_state.py` and `tools/info.py check` are the gate over this entry.
+
+## Partial resolution (2026-10-04) — the terrain art responds; the authored mesh is an open question
+
+**Done:** the Dark palette now reaches the terrain-art atlas. `TerrainArtGeometry.atlas_colors`
+resolves every atlas pixel through the same `StatusPalette.resolve` rule, replacing the GPU adapter's
+inline `Palette.FFA` lookup and its hard-coded alpha, and `TerrainArtGpu` keeps one image per
+distinct colour table and swaps the mesh texture on change — so Dark is a texture swap, not a
+per-frame re-encode.
+
+**Deliberately NOT done, and why.** `TerrainGeometry` and `PropGeometry` colour their vertices from
+`LEVEL_COLORS` and the VOX palettes: authored RGB with **no source colour number anywhere in the
+data**. BGP `$3f` and OBP1 `$bf` are tables from source colour number to shade number, so they have
+no literal claim on those vertices, and applying them would require inventing either a
+colour-number reconstruction from authored RGB or a lighting policy. Neither is source-grounded.
+The retired C++ tree solved it by retaining "one in four darkest" as an *evidenced fraction* spread
+across background colour, ambient and direct light, which is a policy rather than a palette remap.
+
+The selftest asserts this boundary explicitly — across a Dark transition the authored mesh is neither
+rebuilt nor repainted, `record.meshes[1]` is the identical object — so a future lighting response
+trips it. **Someone with source evidence for how FFA darkens the authored terrain should open that as
+its own issue; it was not guessed at here.**

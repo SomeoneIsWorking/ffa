@@ -13,6 +13,10 @@ Simulation.FACING = {
 
 function Simulation.new(start_position, navigation, obstruction)
     assert(start_position and navigation, "simulation requires authored start and navigation")
+    -- `poses` and `status` are the presentation handles App hands this container: `poses` is the
+    -- decoded sprite set and `status` the authoritative wPlayerSpecialFlags owner. The render owners
+    -- read both (love/render/player.lua) and nothing here reads them, so the simulation never derives
+    -- presentation state of its own. A container with no status owner has no status bits.
     return setmetatable({
         position = { x = start_position.x, y = start_position.y, z = start_position.z },
         facing = Simulation.FACING.south,

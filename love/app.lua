@@ -10,7 +10,6 @@ local Map00CollisionAssets = require("love.assets.map00_collision")
 local Map00Art = require("love.assets.map00_art")
 local RoomArtRuntime = require("love.game.room_art_runtime")
 local HudTiles = require("love.assets.hud_tiles")
-local AttackObjectCollision = require("love.game.attack_object_tile_collision")
 local ActiveAttack = require("love.game.active_attack")
 local AttackRuntime = require("love.game.attack_runtime")
 local NpcRuntime = require("love.game.npc_runtime")
@@ -19,27 +18,20 @@ local ProjectileRuntime = require("love.game.projectile_runtime")
 local PlayerCombat = require("love.game.player_combat")
 local ItemTables = require("love.assets.item_tables")
 local ProgressionAssets = require("love.assets.progression")
-local Inventory = require("love.game.inventory")
-local Progression = require("love.game.progression")
-local LevelUp = require("love.game.level_up")
 local MessageController = require("love.game.message_controller")
-local Random = require("love.game.random")
 local PlayerStatus = require("love.game.player_status")
-local PlayerVitals = require("love.game.player_vitals")
-local PlayerMana = require("love.game.player_mana")
-local PlayerStats = require("love.game.player_stats")
-local WillCharge = require("love.game.will_charge")
-local PlayerEffects = require("love.game.player_effects")
 local StatusInfliction = require("love.game.status_infliction")
+local AudioSession = require("love.game.audio_session")
 local RomStore = require("love.assets.rom_store")
 local SaveStore = require("love.game.save_store")
 local SaveController = require("love.game.save_controller")
 local SessionSnapshot = require("love.game.session_snapshot")
 local NativeMenu = require("love.game.native_menu")
+local TitleScreen = require("love.game.title_screen")
 local RomSetup = require("love.app.rom_setup")
 local Npc = require("love.assets.npc")
-local RoomSession = require("love.app.room_session")
 local ChestSession = require("love.app.chest_session")
+local SessionBootstrap = require("love.app.session_bootstrap")
 local RoomStoryBootstrap = require("love.app.room_story_bootstrap")
 local Diorama = require("love.render.diorama")
 local RomSetupRender = require("love.render.rom_setup")
@@ -71,22 +63,10 @@ local function default_filesystem()
     }
 end
 
-local function rom_argument(arguments)
-    if type(arguments) ~= "table" then
-        return nil
-    end
-    for index = 1, #arguments - 1 do
-        if arguments[index] == "--ffa-rom" then
-            return arguments[index + 1]
-        end
-    end
-    return nil
-end
-
 function App.new(filesystem, arguments)
     local app = setmetatable({
         filesystem = filesystem or default_filesystem(),
-        rom_path = rom_argument(arguments),
+        rom_path = RomSetup.argument(arguments),
         player_poses = nil,
         map_art = nil,
         room_art_runtime = nil,
@@ -112,7 +92,12 @@ function App.new(filesystem, arguments)
         player_status = PlayerStatus.new(0),
         status_infliction = StatusInfliction.new(),
         last_status_tick = nil,
+        audio_session = nil,
         random_state = nil,
+        rom_bytes = nil,
+        item_tables = nil,
+        progression_tables = nil,
+        map_collision = nil,
         behavior_table = nil,
         projectile_definitions = nil,
         attack_frame = nil,
@@ -123,6 +108,7 @@ function App.new(filesystem, arguments)
         props = {},
         prop_collision = nil,
         actors = {},
+        targets = {},
         chests = {},
         room_npc_lifecycle = nil,
         room_session = nil,
@@ -131,6 +117,7 @@ function App.new(filesystem, arguments)
         room_story_events = nil,
         room_story_visual_effects = nil,
         simulation = nil,
+        title_screen = nil,
         control = nil,
         error_message = nil,
         rom_ready = false,
@@ -151,7 +138,75 @@ function App.new(filesystem, arguments)
     app.save_controller = SaveController.new(save_store,
         function() return app:capture_save() end,
         function(snapshot) return app:restore_save(snapshot) end)
+    app.title_screen = TitleScreen.new(save_store, function(choice)
+        return app:start_session(choice)
+    end)
     return app
+end
+
+-- Everything a live session owns. The startup path clears it before a decision exists and the
+-- failed-load path clears it again, so a session is never half-installed and drawable.
+function App:clear_session()
+    self.simulation, self.actors, self.targets, self.chests = nil, {}, {}, {}
+    self.room_npc_lifecycle, self.room_session, self.chest_session = nil, nil, nil
+    self.room_story_session, self.room_story_events, self.room_story_visual_effects = nil, nil, nil
+    self.level_up, self.last_level_up, self.player_effects = nil, nil, nil
+    self.player_combat, self.inventory, self.progression = nil, nil, nil
+    self.player_vitals, self.player_mana, self.player_stats, self.will_charge = nil, nil, nil, nil
+    self.random_state, self.accumulator = nil, 0
+    self.projectile_runtime:clear()
+end
+
+-- The one path from a decision to a live session. The canonical new-game owner installs every
+-- player owner, the room session binds to those owners, and the authored room activates around the
+-- player's spawn. Nothing here restates a startup value: the projection is the authority.
+function App:start_new_game()
+    local started, start_error = SessionBootstrap.start(self)
+    if not started then return { ok = false, error = start_error } end
+    self.player_combat, self.inventory, self.progression = started.combat, started.inventory,
+        started.progression
+    self.level_up, self.player_vitals, self.player_mana = started.level_up, started.vitals, started.mana
+    self.player_stats, self.player_status, self.will_charge = started.stats, started.status, started.will
+    self.random_state, self.player_effects, self.room_session = started.random_state,
+        started.player_effects, started.room_session
+    self.attack_runtime:configure(started.combat, started.random_state,
+        function(anchor) return self.world:source_pixel_position(anchor) end,
+        function(flags, source, anchor)
+            return started.attack_collision:preflight(flags, source, anchor)
+        end,
+        function(request_id) return self.audio_session:sound_effect(request_id) end)
+    self.projectile_runtime:configure(self.projectile_definitions, self.world, self.random_state,
+        self.player_combat, self.prop_collision)
+    self.player_menu:set_inventory(self.inventory)
+    self.simulation = Simulation.new(self.world.spawn, self.world, self.prop_collision)
+    self.simulation.poses = self.player_poses
+    local activated = self:activate_room(true)
+    if not activated.ok then
+        self:clear_session()
+        return { ok = false, error = activated.error }
+    end
+    return { ok = true, kind = "new_game", projection = started.projection }
+end
+
+-- New Game enters the canonical projection. Load enters it and then restores the chosen slot through
+-- the transactional controller, so a refused load leaves the title screen rather than a world that
+-- does not match the save the player asked for.
+function App:start_session(choice)
+    local started = self:start_new_game()
+    if not started.ok or choice.kind ~= "load" then return started end
+    local loaded = self.save_controller:execute("load", choice.slot)
+    if not loaded.ok then
+        self:clear_session()
+        return { ok = false, error = loaded.error }
+    end
+    return { ok = true, kind = "load", slot = choice.slot }
+end
+
+-- The startup menu owns input until it decides; the frame it consumes carries the confirm edge, so
+-- the session never sees the button that started it.
+function App:advance_title_screen()
+    if not self.title_screen:is_active() then return end
+    self.title_screen:handle(self.input:consume_frame().newly_pressed_buttons)
 end
 
 function App:capture_save()
@@ -242,6 +297,7 @@ function App:advance_status_window(held_buttons)
     if result.completed then
         local applied = self.player_status:inflict(result.status_mask)
         assert(applied.ok, applied.error)
+        assert(self.audio_session:music_request(result.music_id))
     end
     return was_active or result.blocks_gameplay
 end
@@ -270,41 +326,28 @@ function App:queue_status_after_hit(hit)
     if roll.inflicted ~= 0 then
         local queued = self.status_infliction:begin(roll.inflicted, self.input.held_buttons)
         assert(queued.ok, queued.error)
+        if queued.started then assert(self.audio_session:sound_effect(queued.sfx_id)) end
         return queued.started
     end
     return false
 end
 
+-- Decodes the presentation assets and opens the startup menu. It installs no player owner and no
+-- simulation: a session exists only after the title screen decides, so nothing here advances a tick.
 function App:load(rom_bytes)
     self:release()
     self.rom_ready = false
     self.error_message = nil
-    self.simulation = nil
+    self:clear_session()
     self.map_art = nil
-    self.room_session = nil
-    self.level_up = nil
-    self.last_level_up = nil
-    self.chest_session = nil
-    self.room_story_session = nil
-    self.room_story_events = nil
-    self.room_story_visual_effects = nil
     self.message_controller:reset()
-    local rom = rom_bytes
-    if not rom and self.rom_path then
-        local selected = self.rom_setup.store:accept_path(self.rom_path)
-        if selected.ok then
-            rom = selected.bytes
-        else
-            self.rom_setup.status = selected.error
-        end
-    elseif not rom then
-        local selected = self.rom_setup:load()
-        if selected.ok then
-            rom = selected.bytes
-        end
-    end
+    local rom = self.rom_setup:resolve(rom_bytes, self.rom_path)
+    self.rom_bytes = rom
     self.rom_ready = rom ~= nil
-    local ok, world_or_error = pcall(function()
+    -- The playback owner exists for the whole session, ROM or not: the source owners call its
+    -- request boundary unconditionally, so it must always answer.
+    self.audio_session = AudioSession.new({ rom = rom })
+    local ok, decoded = pcall(function()
         local world = Terrain.from_filesystem(self.filesystem, "data/diorama/terrain")
         local props = {}
         local props_path = "data/diorama/native-props.txt"
@@ -314,167 +357,69 @@ function App:load(rom_bytes)
             assert(loaded_props, props_error)
             props = loaded_props
         end
-        local player_poses
-        local behavior_table
-        local projectile_definitions
-        local item_tables
-        local inventory
-        local progression
-        local level_up
-        local player_vitals
-        local player_mana
-        local player_stats
-        local will_charge
-        local player_effects
-        local map_collision
-        local map_art
+        if not rom then return { world = world, props = props } end
+        local poses, player_error = Player.decode_pose_set(rom)
+        assert(poses, player_error)
+        local behavior, behavior_error = Npc.decode_behavior_table(rom)
+        assert(behavior, behavior_error)
+        local projectiles, projectile_error = ProjectileAssets.decode_definitions(rom)
+        assert(projectiles, projectile_error)
+        local items, item_error = ItemTables.decode_tables(rom)
+        assert(items, item_error)
+        local progression_tables, progression_error = ProgressionAssets.decode(rom)
+        assert(progression_tables, progression_error)
+        local attack_frame, attack_error = AttackAssets.decode_sword_frame(rom)
+        assert(attack_frame, attack_error)
+        local item_attack_set, item_attack_error = AttackAssets.decode_item_animation_set(rom)
+        assert(item_attack_set, item_attack_error)
+        local map_collision, collision_error = Map00CollisionAssets.decode(rom)
+        assert(map_collision, collision_error)
+        local map_art, art_error = Map00Art.decode(rom, map_collision)
+        assert(map_art, art_error)
         local room_art_runtime
+        room_art_runtime, art_error = RoomArtRuntime.new(map_art)
+        assert(room_art_runtime, art_error)
         local hud_tiles
-        local room_session
-        if rom then
-            local poses, player_error = Player.decode_pose_set(rom)
-            assert(poses, player_error)
-            player_poses = poses
-            local behavior, behavior_error = Npc.decode_behavior_table(rom)
-            assert(behavior, behavior_error)
-            behavior_table = behavior.rows
-            local loaded_projectiles, projectile_error = ProjectileAssets.decode_definitions(rom)
-            assert(loaded_projectiles, projectile_error)
-            projectile_definitions = loaded_projectiles.definitions
-            local loaded_items, item_error = ItemTables.decode_tables(rom)
-            assert(loaded_items, item_error)
-            item_tables = loaded_items
-            local progression_tables, progression_error = ProgressionAssets.decode(rom)
-            assert(progression_tables, progression_error)
-            local attack_frame, attack_error = AttackAssets.decode_sword_frame(rom)
-            assert(attack_frame, attack_error)
-            self.attack_frame = attack_frame
-            self.attack_programs = attack_frame.programs
-            local item_attack_set, item_attack_error = AttackAssets.decode_item_animation_set(rom)
-            assert(item_attack_set, item_attack_error)
-            self.item_attack_frames = item_attack_set
-            local map_collision_error
-            map_collision, map_collision_error = Map00CollisionAssets.decode(rom)
-            assert(map_collision, map_collision_error)
-            local art_error
-            map_art, art_error = Map00Art.decode(rom, map_collision)
-            assert(map_art, art_error)
-            room_art_runtime, art_error = RoomArtRuntime.new(map_art)
-            assert(room_art_runtime, art_error)
-            hud_tiles, art_error = HudTiles.decode(rom)
-            assert(hud_tiles, art_error)
-            local attack_collision = AttackObjectCollision.new(map_collision,
-                function(position) return world:room_position(position) end,
-                function(_, probe) return world:floor_at(probe) end)
-            assert(not attack_collision.error, attack_collision.error)
-            local player_combat, combat_error = PlayerCombat.from_equipment(item_tables.equipment)
-            assert(player_combat, combat_error)
-            inventory, item_error = Inventory.new(item_tables.items, item_tables.spells, item_tables.equipment)
-            assert(inventory, item_error)
-            local installed = inventory:install_equipped_loadout({ weapon_id = PlayerCombat.WEAPON_ID,
-                helm_id = PlayerCombat.HELM_ID, armor_id = PlayerCombat.ARMOR_ID,
-                shield_id = PlayerCombat.SHIELD_ID })
-            assert(installed.ok, installed.error)
-            progression, item_error = Progression.new()
-            assert(progression, item_error)
-            level_up, item_error = LevelUp.new(progression, progression_tables)
-            assert(level_up, item_error)
-            player_vitals, item_error = PlayerVitals.new(19, 19)
-            assert(player_vitals, item_error)
-            player_mana, item_error = PlayerMana.new(6, 6)
-            assert(player_mana, item_error)
-            player_stats, item_error = PlayerStats.new()
-            assert(player_stats, item_error)
-            will_charge = WillCharge.new(1, 0)
-            local random_state, random_error = Random.from_rom(rom, 0, 0)
-            assert(random_state, random_error)
-            player_effects = PlayerEffects.new(inventory, item_tables.items, item_tables.spells,
-                player_vitals, player_mana, self.player_status, random_state, will_charge, player_stats,
-                function(stats) return PlayerCombat.refresh(player_combat, stats) end)
-            self.player_combat = player_combat
-            self.random_state = random_state
-            self.player_vitals = player_vitals
-            self.player_mana = player_mana
-            self.player_stats = player_stats
-            self.will_charge = will_charge
-            self.player_effects = player_effects
-            self.attack_runtime:configure(player_combat, random_state,
-                function(anchor) return world:source_pixel_position(anchor) end,
-                function(flags, source, anchor)
-                    return attack_collision:preflight(flags, source, anchor)
-                end)
-            local session_error
-            room_session, session_error = RoomSession.from_rom(rom, map_collision, world,
-                progression, inventory, random_state, behavior_table)
-            assert(room_session, session_error)
-        end
-        return {
-            world = world,
-            props = props,
-            room_session = room_session,
-            map_art = map_art,
-            room_art_runtime = room_art_runtime,
-            hud_tiles = hud_tiles,
-            behavior_table = behavior_table,
-            projectile_definitions = projectile_definitions,
-            player_poses = player_poses,
-            inventory = inventory,
-            progression = progression,
-            level_up = level_up,
-            player_vitals = player_vitals,
-            player_mana = player_mana,
-            player_stats = player_stats,
-            will_charge = will_charge,
-            player_effects = player_effects,
-        }
+        hud_tiles, art_error = HudTiles.decode(rom)
+        assert(hud_tiles, art_error)
+        return { world = world, props = props, player_poses = poses, behavior_table = behavior.rows,
+            projectile_definitions = projectiles.definitions, item_tables = items,
+            progression_tables = progression_tables, attack_frame = attack_frame,
+            item_attack_frames = item_attack_set, map_collision = map_collision, map_art = map_art,
+            room_art_runtime = room_art_runtime, hud_tiles = hud_tiles }
     end)
     if not ok then
-        self.error_message = world_or_error
+        self.error_message = decoded
         return
     end
-    self.world = world_or_error.world
-    self.map_art = world_or_error.map_art
-    self.room_art_runtime = world_or_error.room_art_runtime
-    if world_or_error.hud_tiles then
-        local font, font_error = FfaFont.new(world_or_error.hud_tiles)
+    self.world = decoded.world
+    self.map_art = decoded.map_art
+    self.room_art_runtime = decoded.room_art_runtime
+    if decoded.hud_tiles then
+        local font, font_error = FfaFont.new(decoded.hud_tiles)
         assert(font, font_error)
         self.hud_font = font
-        local hud, hud_error = StatusHud.new(world_or_error.hud_tiles, font)
+        local hud, hud_error = StatusHud.new(decoded.hud_tiles, font)
         assert(hud, hud_error)
         self.status_hud = hud
     end
-    self.props = world_or_error.props
+    self.props = decoded.props
     self.prop_collision = PropCollision.new(self.props)
-    self.actors, self.targets, self.chests, self.room_npc_lifecycle = {}, {}, {}, nil
-    self.room_session = world_or_error.room_session
-    self.behavior_table = world_or_error.behavior_table
-    self.projectile_definitions = world_or_error.projectile_definitions
-    if self.projectile_definitions then
-        self.projectile_runtime:configure(self.projectile_definitions, self.world,
-            self.random_state, self.player_combat, self.prop_collision)
-    end
-    self.player_poses = world_or_error.player_poses
-    self.inventory = world_or_error.inventory
-    self.progression = world_or_error.progression
-    self.level_up = world_or_error.level_up
-    self.player_vitals = world_or_error.player_vitals
-    self.player_mana = world_or_error.player_mana
-    self.player_stats = world_or_error.player_stats
-    self.will_charge = world_or_error.will_charge
-    self.player_effects = world_or_error.player_effects
-    self.player_menu:set_inventory(self.inventory)
+    self.player_poses = decoded.player_poses
+    self.behavior_table = decoded.behavior_table
+    self.projectile_definitions = decoded.projectile_definitions
+    self.attack_frame = decoded.attack_frame
+    self.attack_programs = decoded.attack_frame and decoded.attack_frame.programs
+    self.item_attack_frames = decoded.item_attack_frames
+    self.item_tables = decoded.item_tables
+    self.progression_tables = decoded.progression_tables
+    self.map_collision = decoded.map_collision
     if self.rom_ready then
         self.rom_setup.ready = true
         self.rom_setup.status = ""
-    end
-    self.simulation = Simulation.new(self.world.spawn, self.world, self.prop_collision)
-    self.simulation.poses = self.player_poses
-    if self.room_session then
-        local activated = self:activate_room(true)
-        if not activated.ok then
-            self.error_message = activated.error
-            self.simulation = nil
-        end
+        -- The title screen is open before the first update and consumes the frame that carries a
+        -- decision, so no gameplay tick can be spent before the player has chosen.
+        self.title_screen:open()
     end
 end
 
@@ -548,11 +493,29 @@ function App:attach_control(control)
     self.control = control
 end
 
+function App:publish_control()
+    if self.control then
+        self.control:publish(self)
+    end
+end
+
+-- The startup decision comes before any tick: with no session there is nothing to advance, and the
+-- title screen's own release gate keeps the confirming button out of the first gameplay frame.
 function App:update(delta_seconds)
     if self.control then
         self.control:poll_input(self.input)
     end
-    if not self.simulation or not self.rom_ready then
+    if not self.rom_ready then
+        self:publish_control()
+        return
+    end
+    if not self.simulation then
+        self:advance_title_screen()
+        self:publish_control()
+        return
+    end
+    if not self.title_screen:input_released(self.input.held_buttons) then
+        self:publish_control()
         return
     end
     self.accumulator = self.accumulator + math.max(0, delta_seconds)
@@ -628,15 +591,16 @@ function App:update(delta_seconds)
                 assert(touched.ok, touched.error)
             end
         end
+        -- One sound tick per fixed step: the source runs soundEffectPlayStep once per frame, and
+        -- the decoded voice renders a frame of PCM per advance.
+        assert(self.audio_session:tick())
         self.accumulator = self.accumulator - App.FIXED_STEP_SECONDS
         ticks = ticks + 1
     end
     if ticks == tick_limit then
         self.accumulator = 0
     end
-    if self.control then
-        self.control:publish(self)
-    end
+    self:publish_control()
 end
 
 function App:advance_chest_script()
@@ -673,6 +637,13 @@ function App:draw()
         RomSetupRender.draw(self.rom_setup:view(), width, height)
         return
     end
+    -- The title screen is the whole presentation until there is a session to draw, and the session
+    -- cannot exist without a decision, so the gameplay view is unreachable from here.
+    if not self.simulation then
+        love.graphics.clear(0.035, 0.047, 0.075, 1)
+        NativeMenuRender.draw(self.title_screen:view(), width, height)
+        return
+    end
     Diorama.draw(self.world, self.simulation, width, height, self.props, self.actors,
         self.projectile_runtime.projectiles, self.chests, self.map_art, self.room_story_visual_effects)
     local hud_drawn, hud_error = self.status_hud:draw({ hp = self.player_vitals.current_hp,
@@ -692,6 +663,8 @@ function App:draw()
 end
 
 function App:release()
+    if self.audio_session then assert(self.audio_session:release()) end
+    self.audio_session = nil
     if self.status_hud then self.status_hud:release() end
     if self.hud_font then self.hud_font:release() end
     self.status_hud, self.hud_font = nil, nil

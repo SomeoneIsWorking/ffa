@@ -10,13 +10,29 @@ SaveCodec.MAX_BYTES = 64 * 1024
 
 local FACING_NAMES = { Simulation.FACING.east, Simulation.FACING.west,
     Simulation.FACING.north, Simulation.FACING.south }
+-- FFA's own payload. jp_02_71fb writes four blocks -- $d7a7 (49), $d6bf (50), $d69b (16) and the
+-- eight-byte $d4a7 map/room/player/form/music/metatile resume record -- then a single $c6
+-- terminator. What the guest does NOT persist is excluded here for the same reason: wWillCharge
+-- ($d858) and wWillChargeSubPoint ($d880) are re-primed by loadSRAMInitGame, wRndState0/1
+-- ($c0b0-$c0b1) reseed on load, wEquipmentInventoryPowers ($d6b3) is recomputed by
+-- loadSRAMInitGame's .loop_equipment from wEquipmentInventory, and the payload holds one
+-- wStatusEffect byte rather than a timer table.
+--
+-- Proven by tools/check_save_contract_oracle.py against the live guest writer; see
+-- love/oracle/save_contract.lua for the address-level map and the excluded-transient ranges.
 local REQUIRED_FIELDS = {
-    magic = true, version = true, generation = true, position = true, facing = true,
-    player_vitals = true, player_mana = true, player_stats = true, will = true,
-    status_flags = true, status_duration = true, status_tick = true,
-    random_state = true, progression = true, script_flags = true, inventory_items = true,
+    magic = true, version = true, generation = true, position = true,
+    player_vitals = true, player_mana = true, player_stats = true,
+    status_flags = true,
+    progression = true, script_flags = true, inventory_items = true,
     inventory_amounts = true, inventory_magic = true, inventory_equipment = true,
-    inventory_powers = true, equipped = true,
+    equipped = true,
+}
+-- Fields the guest recomputes or simply does not store. They are still accepted on load so an older
+-- or hand-edited save stays readable, but capture never writes them.
+local OPTIONAL_FIELDS = {
+    facing = true, will = true, status_duration = true, status_tick = true,
+    random_state = true, inventory_powers = true,
 }
 
 local function failure(message)
@@ -54,8 +70,13 @@ local function validate_status(status)
     if type(status) ~= "table" or not is_u8(status.flags) or status.flags > PlayerStatus.EFFECT_MASK then
         return failure("save status flags must be an unsigned byte")
     end
+    -- FFA stores one wStatusEffect byte and loadSRAMInitGame's startStatusEffects restarts every
+    -- active timer at its full length, so a decoded save legitimately carries flags with no timing.
+    if status.duration_remaining == nil and status.tick_remaining == nil then
+        return { ok = true }
+    end
     if type(status.duration_remaining) ~= "table" or type(status.tick_remaining) ~= "table" then
-        return failure("save status timing tables are missing")
+        return failure("save status timing tables are incomplete")
     end
     for _, flag in ipairs(PlayerStatus.STATUS_ORDER) do
         local active = math.floor(status.flags / flag) % 2 == 1
@@ -127,18 +148,22 @@ local function validate_will(will)
 end
 
 local function validate_inventory(inventory)
+-- equipment_powers is derived, not persisted (see Inventory:validate), so a decoded snapshot
+    -- legitimately omits it. Inventory:restore recomputes it from the equipment slots.
+    local powers_ok = inventory.equipment_powers == nil
+        or valid_array(inventory.equipment_powers, Inventory.EQUIPMENT_CAPACITY)
     if type(inventory) ~= "table" or not valid_array(inventory.item_slots, Inventory.ITEM_CAPACITY)
         or not valid_array(inventory.item_amounts, Inventory.ITEM_CAPACITY)
         or not valid_array(inventory.magic_slots, Inventory.MAGIC_CAPACITY)
         or not valid_array(inventory.equipment_slots, Inventory.EQUIPMENT_CAPACITY)
-        or not valid_array(inventory.equipment_powers, Inventory.EQUIPMENT_CAPACITY) then
+        or not powers_ok then
         return failure("save inventory slot capacities are invalid")
     end
     for _, value in ipairs(inventory.item_slots) do if not is_u8(value) then return failure("save item slots are invalid") end end
     for _, value in ipairs(inventory.item_amounts) do if not is_u8(value) then return failure("save item amounts are invalid") end end
     for _, value in ipairs(inventory.magic_slots) do if not is_u8(value) then return failure("save magic slots are invalid") end end
     for _, value in ipairs(inventory.equipment_slots) do if not is_u8(value) then return failure("save equipment slots are invalid") end end
-    for _, value in ipairs(inventory.equipment_powers) do
+    for _, value in ipairs(inventory.equipment_powers or {}) do
         if not is_integer(value) or value < 0 or value > 0xFFFF then return failure("save equipment powers are invalid") end
     end
     for _, key in ipairs({ "equipped_weapon_id", "equipped_magic_id", "equipped_helm_id",
@@ -161,12 +186,14 @@ function SaveCodec.validate(snapshot)
             return failure("save snapshot position is outside its bounded fixed-point range")
         end
     end
-    local facing_valid = false
-    for _, facing in ipairs(FACING_NAMES) do
-        facing_valid = facing_valid or snapshot.facing == facing
-    end
-    if not facing_valid then
-        return failure("save snapshot facing is invalid")
+    if snapshot.facing ~= nil then
+        local facing_valid = false
+        for _, facing in ipairs(FACING_NAMES) do
+            facing_valid = facing_valid or snapshot.facing == facing
+        end
+        if not facing_valid then
+            return failure("save snapshot facing is invalid")
+        end
     end
     local vitals_result = validate_resource(snapshot.player_vitals, "current_hp", "max_hp", "player HP")
     if not vitals_result.ok then return vitals_result end
@@ -174,8 +201,10 @@ function SaveCodec.validate(snapshot)
     if not mana_result.ok then return mana_result end
     local stats_result = validate_stats(snapshot.player_stats)
     if not stats_result.ok then return stats_result end
-    local will_result = validate_will(snapshot.will)
-    if not will_result.ok then return will_result end
+    if snapshot.will ~= nil then
+        local will_result = validate_will(snapshot.will)
+        if not will_result.ok then return will_result end
+    end
     local status_result = validate_status(snapshot.status)
     if not status_result.ok then
         return status_result
@@ -184,9 +213,11 @@ function SaveCodec.validate(snapshot)
     if not progression_result.ok then return progression_result end
     local inventory_result = validate_inventory(snapshot.inventory)
     if not inventory_result.ok then return inventory_result end
-    local random = snapshot.random
-    if type(random) ~= "table" or not is_u8(random.state0) or not is_u8(random.state1) then
-        return failure("save snapshot random state requires two unsigned bytes")
+    if snapshot.random ~= nil then
+        local random = snapshot.random
+        if type(random) ~= "table" or not is_u8(random.state0) or not is_u8(random.state1) then
+            return failure("save snapshot random state requires two unsigned bytes")
+        end
     end
     return { ok = true }
 end
@@ -237,16 +268,11 @@ function SaveCodec.encode(snapshot, generation)
         "version=" .. SaveCodec.VERSION,
         "generation=" .. generation,
         string.format("position=%d,%d,%d", snapshot.position.x, snapshot.position.y, snapshot.position.z),
-        "facing=" .. snapshot.facing,
         "player_vitals=" .. snapshot.player_vitals.current_hp .. "," .. snapshot.player_vitals.max_hp,
         "player_mana=" .. snapshot.player_mana.current_mana .. "," .. snapshot.player_mana.max_mana,
         "player_stats=" .. table.concat({ snapshot.player_stats.stamina, snapshot.player_stats.power,
             snapshot.player_stats.wisdom, snapshot.player_stats.will }, ","),
-        "will=" .. snapshot.will.charge .. "," .. snapshot.will.subpoint,
         "status_flags=" .. snapshot.status.flags,
-        "status_duration=" .. status_values(snapshot.status, "duration_remaining"),
-        "status_tick=" .. status_values(snapshot.status, "tick_remaining"),
-        string.format("random_state=%d,%d", snapshot.random.state0, snapshot.random.state1),
         string.format("progression=%d,%d,%d", snapshot.progression.level, snapshot.progression.experience,
             snapshot.progression.money),
         "script_flags=" .. array_values(snapshot.progression.script_flags),
@@ -254,7 +280,6 @@ function SaveCodec.encode(snapshot, generation)
         "inventory_amounts=" .. array_values(snapshot.inventory.item_amounts),
         "inventory_magic=" .. array_values(snapshot.inventory.magic_slots),
         "inventory_equipment=" .. array_values(snapshot.inventory.equipment_slots),
-        "inventory_powers=" .. array_values(snapshot.inventory.equipment_powers),
         "equipped=" .. table.concat({ snapshot.inventory.equipped_weapon_id, snapshot.inventory.equipped_magic_id,
             snapshot.inventory.equipped_helm_id, snapshot.inventory.equipped_armor_id,
             snapshot.inventory.equipped_shield_id, snapshot.inventory.equipped_item_id }, ","),
@@ -290,7 +315,7 @@ function SaveCodec.decode(encoded)
         fields[key] = value
     end
     for key in pairs(fields) do
-        if not REQUIRED_FIELDS[key] then
+        if not REQUIRED_FIELDS[key] and not OPTIONAL_FIELDS[key] then
             return failure("save contains an unsupported field: " .. key)
         end
     end
@@ -310,19 +335,21 @@ function SaveCodec.decode(encoded)
     if not position then
         return failure(position_error)
     end
-    local durations, duration_error = split_numbers(fields.status_duration or "", #PlayerStatus.STATUS_ORDER,
-        "save status durations")
-    if not durations then
-        return failure(duration_error)
+    local durations, ticks
+    if fields.status_duration ~= nil or fields.status_tick ~= nil then
+        local durations_error, ticks_error
+        durations, durations_error = split_numbers(fields.status_duration or "",
+            #PlayerStatus.STATUS_ORDER, "save status durations")
+        if not durations then return failure(durations_error) end
+        ticks, ticks_error = split_numbers(fields.status_tick or "", #PlayerStatus.STATUS_ORDER,
+            "save status ticks")
+        if not ticks then return failure(ticks_error) end
     end
-    local ticks, tick_error = split_numbers(fields.status_tick or "", #PlayerStatus.STATUS_ORDER,
-        "save status ticks")
-    if not ticks then
-        return failure(tick_error)
-    end
-    local random, random_error = split_numbers(fields.random_state or "", 2, "save random state")
-    if not random then
-        return failure(random_error)
+    local random
+    if fields.random_state ~= nil then
+        local random_error
+        random, random_error = split_numbers(fields.random_state, 2, "save random state")
+        if not random then return failure(random_error) end
     end
     local vitals, vitals_error = split_numbers(fields.player_vitals or "", 2, "save player vitals")
     if not vitals then return failure(vitals_error) end
@@ -330,8 +357,16 @@ function SaveCodec.decode(encoded)
     if not mana then return failure(mana_error) end
     local stats, stats_error = split_numbers(fields.player_stats or "", 4, "save player stats")
     if not stats then return failure(stats_error) end
-    local will, will_error = split_numbers(fields.will or "", 2, "save Will state")
-    if not will then return failure(will_error) end
+    -- wWillCharge and wWillChargeSubPoint are NOT in FFA's save payload (bank02 jp_02_71fb never
+    -- reaches $d858/$d880), and loadSRAMInitGame re-primes the charge to $01 on load, so a save
+    -- carries neither. encode stops writing them; decode tolerates their absence exactly as it does
+    -- for random_state, and an older save that still has them is read rather than rejected.
+    local will
+    if fields.will ~= nil then
+        local will_error
+        will, will_error = split_numbers(fields.will, 2, "save Will state")
+        if not will then return failure(will_error) end
+    end
     local progression_values, progression_error = split_numbers(fields.progression or "", 3, "save progression")
     if not progression_values then return failure(progression_error) end
     local script_flags, flags_error = split_numbers(fields.script_flags or "", Progression.SCRIPT_FLAG_BYTES,
@@ -349,34 +384,51 @@ function SaveCodec.decode(encoded)
     local inventory_equipment, equipment_error = split_numbers(fields.inventory_equipment or "", Inventory.EQUIPMENT_CAPACITY,
         "save equipment slots")
     if not inventory_equipment then return failure(equipment_error) end
-    local inventory_powers, powers_error = split_numbers(fields.inventory_powers or "", Inventory.EQUIPMENT_CAPACITY,
-        "save equipment powers")
-    if not inventory_powers then return failure(powers_error) end
+    -- wEquipmentInventoryPowers ($d6b3) sits below the saved block: loadSRAMInitGame's .loop_equipment
+    -- recomputes all twelve from wEquipmentInventory. A save therefore carries none, and the owner
+    -- (Inventory) re-derives them on restore; zeros here only keep the decoded shape total.
+    local inventory_powers = {}
+    if fields.inventory_powers ~= nil then
+        local powers_error
+        inventory_powers, powers_error = split_numbers(fields.inventory_powers, Inventory.EQUIPMENT_CAPACITY,
+            "save equipment powers")
+        if not inventory_powers then return failure(powers_error) end
+    end
     local equipped, equipped_error = split_numbers(fields.equipped or "", 6, "save equipped IDs")
     if not equipped then return failure(equipped_error) end
     local flags = tonumber(fields.status_flags)
     if not is_u8(flags) then
         return failure("save status flags are invalid")
     end
-    local status, status_error = status_from_values(flags, durations, ticks)
-    if not status then
-        return failure(status_error)
+    local status, status_error
+    if durations then
+        status, status_error = status_from_values(flags, durations, ticks)
+        if not status then return failure(status_error) end
+    else
+        -- No timing row: re-prime from the flag byte exactly as the guest's startStatusEffects does.
+        status = PlayerStatus.new(flags):snapshot()
+    end
+    -- equipment_powers is derived, not persisted: Inventory:restore recomputes it from the
+    -- equipment slots, and a decoded save that never carried one must not claim to.
+    local decoded_inventory = { item_slots = inventory_items, item_amounts = inventory_amounts,
+        magic_slots = inventory_magic, equipment_slots = inventory_equipment,
+        equipped_weapon_id = equipped[1],
+        equipped_magic_id = equipped[2], equipped_helm_id = equipped[3], equipped_armor_id = equipped[4],
+        equipped_shield_id = equipped[5], equipped_item_id = equipped[6] }
+    if fields.inventory_powers ~= nil then
+        decoded_inventory.equipment_powers = inventory_powers
     end
     local snapshot = { version = SaveCodec.VERSION,
         position = { x = position[1], y = position[2], z = position[3] },
-        facing = fields.facing,
+        facing = fields.facing or nil,
         player_vitals = { current_hp = vitals[1], max_hp = vitals[2] },
         player_mana = { current_mana = mana[1], max_mana = mana[2] },
         player_stats = { stamina = stats[1], power = stats[2], wisdom = stats[3], will = stats[4] },
-        will = { charge = will[1], subpoint = will[2] }, status = status,
-        random = { state0 = random[1], state1 = random[2] },
+        will = will and { charge = will[1], subpoint = will[2] } or nil, status = status,
+        random = random and { state0 = random[1], state1 = random[2] } or nil,
         progression = { level = progression_values[1], experience = progression_values[2],
             money = progression_values[3], script_flags = script_flags },
-        inventory = { item_slots = inventory_items, item_amounts = inventory_amounts,
-            magic_slots = inventory_magic, equipment_slots = inventory_equipment,
-            equipment_powers = inventory_powers, equipped_weapon_id = equipped[1],
-            equipped_magic_id = equipped[2], equipped_helm_id = equipped[3], equipped_armor_id = equipped[4],
-            equipped_shield_id = equipped[5], equipped_item_id = equipped[6] } }
+        inventory = decoded_inventory }
     local valid = SaveCodec.validate(snapshot)
     if not valid.ok then
         return valid

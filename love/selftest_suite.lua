@@ -23,9 +23,16 @@ local MODULES = {
     "love.app.chest_session_selftest",
     -- The four owners whose differentials are registered as gate entries. Each is fixture-free.
     "love.game.audio_selftest",
+    "love.game.audio_session_selftest",
+    "love.game.audio_restore_selftest",
     "love.game.attack_object_state_selftest",
     "love.game.npc_actor_runtime_selftest",
+    "love.game.npc_damage_recovery_selftest",
     "love.game.new_game_state_selftest",
+    "love.game.player_status_consequence_selftest",
+    "love.game.save_contract_selftest",
+    "love.render.status_palette_render_selftest",
+    "love.game.title_screen_selftest",
 }
 
 function Suite.module_names()

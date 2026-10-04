@@ -1,4 +1,5 @@
 local Equipment = require("love.assets.equipment")
+local PlayerStatus = require("love.game.player_status")
 
 local PlayerCombat = {}
 
@@ -81,12 +82,34 @@ function PlayerCombat.from_rom(rom)
     return PlayerCombat.from_equipment(tables.equipment)
 end
 
-function PlayerCombat.refresh(combat, stats)
+-- bank02 moogleTempZeroDP $78b5-$78c5 exposes zero defense while the Moogle bit is set, and the
+-- equipment recompute at $4f79-$4f8f re-runs that zero every time it derives a new base. `status` is
+-- the authoritative player-status owner; nothing is persisted here, so the base is always re-derived
+-- from the current stats and equipment and a clear or an expiry restores exactly that latest value.
+local function moogle_active(status)
+    if status == nil then return false end
+    if type(status) == "number" then
+        if status ~= math.floor(status) or status < 0 or status > 0xFF then
+            return nil, "player status flags must be an unsigned byte"
+        end
+        return math.floor(status / PlayerStatus.MOOGLE) % 2 == 1
+    end
+    if type(status.has) ~= "function" then
+        return nil, "player status consequence needs the player status owner"
+    end
+    return status:has(PlayerStatus.MOOGLE)
+end
+
+function PlayerCombat.refresh(combat, stats, status)
     if type(combat) ~= "table" or type(stats) ~= "table"
         or type(stats.power) ~= "number" or stats.power ~= math.floor(stats.power)
         or stats.power < 0 or stats.power > 0xFF or type(stats.stamina) ~= "number"
         or stats.stamina ~= math.floor(stats.stamina) or stats.stamina < 0 or stats.stamina > 0xFF then
         return { ok = false, error = "combat refresh requires bounded Power and Stamina" }
+    end
+    local moogle, moogle_error = moogle_active(status)
+    if moogle == nil then
+        return { ok = false, error = moogle_error }
     end
     local definitions = combat.definitions
     local weapon, helm, armor, shield = definitions[combat.weapon_id], definitions[combat.helm_id],
@@ -97,14 +120,15 @@ function PlayerCombat.refresh(combat, stats)
     combat.total_ap = (stats.power + weapon.power) % 256
     combat.attack_power = combat.main_game_state == 5 and math.floor(combat.total_ap * 3 / 4)
         or combat.total_ap
-    combat.total_dp = (stats.stamina + helm.power + armor.power) % 256
+    local base_dp = (stats.stamina + helm.power + armor.power) % 256
+    combat.total_dp = moogle and 0 or base_dp
     combat.attack_elements, combat.weapon_bonus_elements = weapon.element_mask, weapon.bonus_mask
     combat.elemental_resistances, combat.shield_elements = armor.bonus_mask, shield.element_mask
     return { ok = true, total_ap = combat.total_ap, attack_power = combat.attack_power,
-        total_dp = combat.total_dp }
+        base_dp = base_dp, total_dp = combat.total_dp, moogle_active = moogle }
 end
 
-function PlayerCombat.refresh_from_inventory(combat, inventory, stats)
+function PlayerCombat.refresh_from_inventory(combat, inventory, stats, status)
     if type(combat) ~= "table" or type(combat.definitions) ~= "table" or type(inventory) ~= "table" then
         return { ok = false, error = "combat refresh requires the inventory owner" }
     end
@@ -119,7 +143,7 @@ function PlayerCombat.refresh_from_inventory(combat, inventory, stats)
         end
         combat[field] = loadout[field]
     end
-    return PlayerCombat.refresh(combat, stats)
+    return PlayerCombat.refresh(combat, stats, status)
 end
 
 function PlayerCombat.resolve_magic_power(equipped_id, spell_definitions, wisdom, level_up_wisdom)

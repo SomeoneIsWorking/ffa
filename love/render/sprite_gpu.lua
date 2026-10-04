@@ -12,15 +12,17 @@ function SpriteGpu:begin_frame()
     self.frame = self.frame + 1
 end
 
-function SpriteGpu:draw(actor, pose, anchor, projection, kind)
+-- `colors` is part of the cache key: the Dark register changes the actor's pixels without changing
+-- its pose, and the decoded shade tables are interned, so identity is the transition.
+function SpriteGpu:draw(actor, pose, anchor, projection, kind, colors)
     if not pose then return end
     local entry = self.entries[actor]
-    if not entry or entry.pose ~= pose or entry.kind ~= kind then
-        local vertices = SpriteGeometry.build(pose, kind)
+    if not entry or entry.pose ~= pose or entry.kind ~= kind or entry.colors ~= colors then
+        local vertices = SpriteGeometry.build(pose, kind, colors)
         local mesh = #vertices > 0
             and love.graphics.newMesh(WorldMeshGpu.vertex_format(), vertices, "triangles", "static") or nil
         if entry and entry.mesh then entry.mesh:release() end
-        entry = { pose = pose, kind = kind, mesh = mesh }
+        entry = { pose = pose, kind = kind, colors = colors, mesh = mesh }
         self.entries[actor] = entry
     end
     entry.seen = self.frame

@@ -99,7 +99,10 @@ function Runner:tick()
         frame.instruction = frame.instruction + 1
         self.last_event.effect = result
     elseif op == "sound_effect" then
+        local result = self.effects:execute({ op = op, request = instruction.operand })
+        if not result.ok then return self:_fail("chest sound effect failed: " .. result.error) end
         frame.instruction = frame.instruction + 1
+        self.last_event.effect = result
         self.last_event.sound_effect = instruction.operand
     elseif op == "message" then
         frame.instruction = frame.instruction + 1

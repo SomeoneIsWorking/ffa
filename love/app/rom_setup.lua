@@ -3,6 +3,43 @@ local RomStore = require("love.assets.rom_store")
 local RomSetup = {}
 RomSetup.__index = RomSetup
 
+-- The one explicit ROM selection the product accepts on its command line. Reading it here keeps
+-- the whole selection contract -- the argument, the stored install and the first-run screen -- in
+-- the owner that resolves a ROM, rather than in the entry point that starts the process.
+function RomSetup.argument(arguments)
+    if type(arguments) ~= "table" then
+        return nil
+    end
+    for index = 1, #arguments - 1 do
+        if arguments[index] == "--ffa-rom" then
+            return arguments[index + 1]
+        end
+    end
+    return nil
+end
+
+-- The ROM this session runs on: the explicit selection the entry point was given, else the stored
+-- install, else the first-run screen. The order lives here because the status the user sees when an
+-- explicit selection is refused is this owner's, not the entry point's.
+function RomSetup:resolve(selection, path)
+    if selection then
+        return selection
+    end
+    if path then
+        local accepted = self.store:accept_path(path)
+        if accepted.ok then
+            return accepted.bytes
+        end
+        self.status = accepted.error
+        return nil
+    end
+    local loaded = self:load()
+    if loaded.ok then
+        return loaded.bytes
+    end
+    return nil
+end
+
 function RomSetup.new(on_ready, store)
     return setmetatable({ on_ready = on_ready, store = store or RomStore.new(), path_text = "",
         status = "Select a validated FFA ROM or a ZIP containing exactly one.", dialog_open = false,

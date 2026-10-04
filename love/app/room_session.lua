@@ -14,14 +14,15 @@ local function failure(message)
     return { ok = false, error = message }
 end
 
-function RoomSession.from_rom(rom, collision_data, world, progression, inventory, random, behavior_table)
+function RoomSession.from_rom(rom, collision_data, world, progression, inventory, random, behavior_table,
+    audio)
     local scripts, scripts_error = Scripts.decode(rom)
     if not scripts then return nil, scripts_error end
     local spawns, spawns_error = Spawns.decode(rom)
     if not spawns then return nil, spawns_error end
     local npcs, npcs_error = SpawnableAssets.decode(rom, spawns)
     if not npcs then return nil, npcs_error end
-    local chest, chest_error = ChestBootstrap.decode(rom, progression, inventory, random)
+    local chest, chest_error = ChestBootstrap.decode(rom, progression, inventory, random, audio)
     if not chest then return nil, chest_error end
     return setmetatable({ collision_data = collision_data, scripts = scripts, spawns = spawns,
         npcs = npcs, chest_assets = chest.assets, runner = chest.runner, world = world,

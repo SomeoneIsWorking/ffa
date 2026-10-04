@@ -26,8 +26,10 @@ function StaticSceneGpu.new(world, props, art)
             + prop_geometry.face_count + (art_geometry and art_geometry.face_count or 0) }, StaticSceneGpu)
 end
 
-function StaticSceneGpu:draw(projection)
-    if self.art_gpu then self.art_gpu:draw(projection) end
+-- `background_colors` is the BG surface's shade-resolved colour table for this frame; the authored
+-- 3D mesh below has no source colour number, so the register has no claim on it.
+function StaticSceneGpu:draw(projection, background_colors)
+    if self.art_gpu then self.art_gpu:draw(projection, background_colors) end
     if self.mesh then self.program:draw(self.mesh, projection, { x = 0, y = 0, z = 0 }, "less") end
 end
 

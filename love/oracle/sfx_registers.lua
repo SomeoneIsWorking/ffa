@@ -3,9 +3,10 @@
 -- It composes the shipping LÖVE owners and re-implements no rule of its own:
 -- love.assets.apu_program is the bank-$0F program decoder and player, whose address-level
 -- provenance is documented in its header. This leg only decodes each request, records the
--- register events in the guest producer's JSON shape, and validates the guest trace's
--- metadata so a schema, producer, case-count or ROM-identity mismatch is refused rather than
--- compared.
+-- register events in the guest producer's JSON shape, adds the one frame the guest producer
+-- records but does not label -- the frame 0f:4982 runs soundEffectRestoreChannel1 on -- and
+-- validates the guest trace's metadata so a schema, producer, case-count or ROM-identity
+-- mismatch is refused rather than compared.
 --
 -- Usage: luajit love/oracle/sfx_registers.lua --guest <guest.jsonl> --out <native.jsonl>
 
@@ -324,6 +325,22 @@ local function channel_record(trace, name)
     })
 end
 
+-- The frame 0f:4982 runs soundEffectRestoreChannel1 on. The guest leg records that frame as the
+-- tick at which channel 1's duration counter reached zero, so this publishes the LÖVE side of the
+-- same fact and nothing else: the restore's register bytes come from music-owned WRAM, which this
+-- leg deliberately does not stand in for. -1 means the channel-1 program loops and never reaches
+-- its terminator, so there is no restore frame to compare.
+local function restore_record(trace)
+    local tick, tick_error = ApuProgram.restore_tick(trace)
+    if tick == nil and tick_error ~= nil then
+        fail(tick_error)
+    end
+    return json_object({
+        { "tick", tick == nil and -1 or tick },
+        { "performed", tick ~= nil },
+    })
+end
+
 local function main()
     local options = parse_arguments(arg)
     local metadata = load_guest_metadata(options.guest)
@@ -336,6 +353,7 @@ local function main()
         { "declared_cases", ApuProgram.REQUEST_COUNT },
     }) }
     local events = 0
+    local restores = 0
     for request_id = ApuProgram.REQUEST_FIRST_ID, ApuProgram.REQUEST_COUNT do
         local trace, trace_error = ApuProgram.decode_and_run(rom, request_id)
         if trace == nil then
@@ -344,12 +362,15 @@ local function main()
         for _, name in ipairs(CHANNELS) do
             events = events + #trace[name].events
         end
+        local restore_tick = ApuProgram.restore_tick(trace)
+        if restore_tick ~= nil then restores = restores + 1 end
         lines[#lines + 1] = json_object({
             { "record", "case" },
             { "request_id", request_id },
             { "total_ticks", trace.total_ticks },
             { "channel_1", channel_record(trace, "channel_1") },
             { "channel_4", channel_record(trace, "channel_4") },
+            { "restore", restore_record(trace) },
         })
     end
     local output = assert(io.open(options.out, "wb"))
@@ -357,8 +378,10 @@ local function main()
         output:write(json_line(line), "\n")
     end
     output:close()
-    print(string.format("native SFX register oracle: %d/%d requests, %d channel register events",
-        ApuProgram.REQUEST_COUNT, metadata.declared_cases, events))
+    print(string.format(
+        "native SFX register oracle: %d/%d requests, %d channel register events, %d channel-1"
+        .. " restore frames",
+        ApuProgram.REQUEST_COUNT, metadata.declared_cases, events, restores))
 end
 
 main()

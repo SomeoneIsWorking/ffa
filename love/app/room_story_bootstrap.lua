@@ -49,7 +49,7 @@ function Bootstrap.start(app, current, facing_index)
             local form = command.op == "player_on_chocobot" and "chocobot" or "chocobo"
             return app.simulation:set_form(form)
         end,
-        visual_effect)
+        visual_effect, app.audio_session)
     local runner = RoomStoryRunner.new(current.story_programs, events)
     if runner.error ~= "" then return { ok = false, error = runner.error } end
     local session, session_error = RoomStorySession.new(app.world, app.simulation,

@@ -42,8 +42,13 @@ function Input:keyreleased(key)
     end
 end
 
+-- The one button-mask test, so every owner that reads a frame's button mask asks it the same way.
+function Input.pressed(mask, bit)
+    return math.floor(mask / bit) % 2 == 1
+end
+
 function Input:is_held(bit)
-    return math.floor(self.held_buttons / bit) % 2 == 1
+    return Input.pressed(self.held_buttons, bit)
 end
 
 function Input:actions()

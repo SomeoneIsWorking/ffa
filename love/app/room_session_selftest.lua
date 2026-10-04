@@ -1,6 +1,7 @@
 local App = require("love.app")
 local RoomNpcContext = require("love.game.room_npc_context")
 local SetupRuntime = require("love.game.room_setup_runtime")
+local TitleScreen = require("love.game.title_screen")
 
 local Selftest = {}
 
@@ -10,9 +11,19 @@ function Selftest.run(filesystem, rom)
     end }, { __index = filesystem })
     local app = App.new(app_filesystem)
     app:load(rom)
-    assert(app.rom_ready and not app.error_message and app.room_session
-        and app.hud_font and app.status_hud,
+    assert(app.rom_ready and not app.error_message and app.hud_font and app.status_hud,
         "validated ROM startup must bind the live HUD to decoded source art")
+    assert(app.simulation == nil and app.room_session == nil and #app.actors == 0,
+        "a validated ROM must reach the title screen, not a running session")
+    assert(app.title_screen:is_active() and app.title_screen:current_phase() == TitleScreen.TITLE,
+        "validated ROM startup must open the title menu")
+    -- bank02 titleScreenOptions lists New Game first, so Z is the whole decision.
+    app.input:keypressed("z")
+    app:advance_title_screen()
+    app.input:keyreleased("z")
+    app:update(App.FIXED_STEP_SECONDS)
+    assert(app.simulation ~= nil and app.room_session ~= nil and not app.error_message,
+        "the New Game decision must install the canonical session")
     assert(app.status_hud.font == app.hud_font
         and app.status_hud.top_source[2] == 0x41
         and app.status_hud.will_source[2] == 0xF8)

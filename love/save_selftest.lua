@@ -45,9 +45,16 @@ local snapshot = {
 }
 local encoded = SaveCodec.encode(snapshot, 3)
 assert(encoded.ok and #encoded.bytes < SaveCodec.MAX_BYTES)
+-- FFA's payload carries only the wStatusEffect flag byte, so a load re-primes each active status to
+-- its full duration rather than restoring the seven ticks this fixture had already spent. The
+-- decoded value is therefore the full 480, not the 473 the live snapshot held.
 local decoded = SaveCodec.decode(encoded.bytes)
 assert(decoded.ok and decoded.generation == 3 and decoded.snapshot.position.x == 16
-    and decoded.snapshot.status.duration_remaining[PlayerStatus.POISON] == 473)
+    and decoded.snapshot.status.duration_remaining[PlayerStatus.POISON] == 480)
+-- wWillCharge, wWillChargeSubPoint and the RNG pair are outside the payload, so a decoded save
+-- carries none of them; Inventory:restore recomputes the derived equipment powers.
+assert(decoded.snapshot.will == nil and decoded.snapshot.random == nil
+    and decoded.snapshot.inventory.equipment_powers == nil)
 local tampered = encoded.bytes:gsub("player_vitals=13,19", "player_vitals=12,19", 1)
 assert(not SaveCodec.decode(tampered).ok)
 assert(not SaveCodec.encode(snapshot, 0).ok)

@@ -301,6 +301,8 @@ target_link_libraries(ffa-player-attack-oracle PRIVATE ffa_gb ffa_core)
 
 add_executable(ffa-npc-damage-recovery-oracle src/app/npc_damage_recovery_oracle_main.cpp)
 target_link_libraries(ffa-npc-damage-recovery-oracle PRIVATE ffa_gb ffa_core)
+add_executable(ffa-save-contract-oracle src/app/save_contract_oracle_main.cpp)
+target_link_libraries(ffa-save-contract-oracle PRIVATE ffa_gb ffa_core)
 
 # ── tests ───────────────────────────────────────────────────────────────────────────────────────
 enable_testing()
@@ -389,12 +391,14 @@ add_test(NAME npc_status_effect_oracle_selftest COMMAND ffa-npc-status-effect-or
 add_test(NAME player_status_consequence_oracle_selftest COMMAND ffa-player-status-consequence-oracle --selftest)
 add_test(NAME sfx_register_oracle_selftest COMMAND ffa-sfx-register-oracle --selftest)
 add_test(NAME music_register_oracle_selftest COMMAND ffa-music-register-oracle --selftest)
+add_test(NAME save_contract_oracle_selftest COMMAND ffa-save-contract-oracle --selftest)
 
 # The four restored guest-vs-LÖVE differentials whose native legs live under love/oracle/. Their
 # --selftest modes exercise the comparator's own validation and mutation rejection against
 # fixtures, not product code, so they need no ROM; the live differential runs need the player's own
 # files and stay a maintainer command.
-foreach(_oracle npc_action player_attack sfx_register new_game_state)
+foreach(_oracle npc_action npc_damage_recovery player_attack player_status_consequence
+               sfx_register new_game_state save_contract)
     add_test(NAME ${_oracle}_oracle_comparator_selftest
              COMMAND ${Python3_EXECUTABLE}
                      ${CMAKE_CURRENT_SOURCE_DIR}/tools/check_${_oracle}_oracle.py --selftest)
@@ -632,3 +636,11 @@ add_test(NAME format COMMAND ${CLANG_FORMAT_EXE} --dry-run --Werror ${FORMATTED_
 set_tests_properties(format PROPERTIES WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
 add_test(NAME structure COMMAND ${Python3_EXECUTABLE}
          ${CMAKE_CURRENT_SOURCE_DIR}/tools/check_structure.py)
+# The authored plateau heights' cache-free invariants: every anchor resolves to a decoded FFA
+# horizontal component and every height is inside the authored span. The AoM cross-check that
+# measures the heights against the private cache is a maintainer command, not a gate entry.
+add_test(NAME plateau_heights_selftest
+         COMMAND ${Python3_EXECUTABLE}
+                 ${CMAKE_CURRENT_SOURCE_DIR}/tools/check_plateau_heights.py --selftest)
+set_tests_properties(plateau_heights_selftest
+                     PROPERTIES WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})

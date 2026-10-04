@@ -7,6 +7,13 @@ channel register write with the duration the source itself loaded. The native le
 love/oracle/sfx_registers.lua, composed from the shipping owners love/assets/apu_program.lua.
 The comparison refuses a missing, short or malformed corpus, validates the guest's own metadata,
 and reports the denominator it actually compared.
+
+It also compares one thing the guest producer records but does not label: the frame
+soundEffectPlayStep (0f:4982) runs soundEffectRestoreChannel1 (0f:414d) on, which is the tick at
+which channel 1's duration counter reached zero. The producer drops that frame's register writes
+-- its observe_channel returns before pushing an event once the counter is zero, because that is
+how it detects the end of a channel -- so what is compared here is the frame, and the register
+bytes the routine writes are compared by love/game/audio_restore_selftest.lua instead.
 """
 
 from __future__ import annotations
@@ -43,6 +50,14 @@ EVENT_FIELDS = ("start_tick", "duration_ticks", "registers")
 CHANNEL1_REGISTERS = 5
 CHANNEL4_REGISTERS = 2
 CHANNELS = {"channel_1": CHANNEL1_REGISTERS, "channel_4": CHANNEL4_REGISTERS}
+# soundEffectRestoreChannel1 (0f:414d) is called from one place, soundEffectPlayStep's channel-1
+# terminator branch at 0f:4982, on the frame the terminator instruction is consumed. The guest
+# producer records that frame as the tick at which channel 1's duration counter reached zero, which
+# is channel_1.total_ticks -- and drops the register writes themselves, because its observe_channel
+# returns before pushing an event once the counter is zero (src/app/sfx_register_oracle_main.cpp).
+# So the frame is compared against the guest's own recorded number; the register bytes are compared
+# by love/game/audio_restore_selftest.lua against the music engine's published WRAM, not here.
+RESTORE_ABSENT = -1
 
 
 class OracleError(RuntimeError):
@@ -181,6 +196,42 @@ def index(records: list[dict[str, Any]], producer: str) -> tuple[dict[str, Any],
     return metadata[0], cases
 
 
+def expected_restore_tick(case: dict[str, Any]) -> int:
+    """The frame the guest runs soundEffectRestoreChannel1 on, derived from its own recorded state.
+
+    0f:4965 reads wSoundEffectDurationChannel1, and 0f:497b..0f:4982 consume the next instruction
+    when the counter reaches zero; a $00 instruction is the terminator and calls the restore. The
+    guest producer observes the counter reaching zero at the tick it records as
+    channel_1.total_ticks, and the $ef loop means a channel that reports a loop never got there.
+    """
+    channel = case["channel_1"]
+    if channel["loop_event_index"] >= 0:
+        return RESTORE_ABSENT
+    return channel["total_ticks"]
+
+
+def validate_restore(record: dict[str, Any], case: dict[str, Any], producer: str, request_id: int) -> int:
+    """The native leg must label the restore frame; the guest leg does not emit one to compare."""
+    if producer == GUEST_PRODUCER:
+        return RESTORE_ABSENT
+    restore = record.get("restore")
+    if not isinstance(restore, dict):
+        raise OracleError(f"{producer} request {request_id} has no restore record")
+    tick = restore.get("tick")
+    performed = restore.get("performed")
+    if not isinstance(tick, int) or isinstance(tick, bool) or tick < RESTORE_ABSENT:
+        raise OracleError(f"{producer} request {request_id} restore has a malformed tick {tick!r}")
+    if not isinstance(performed, bool):
+        raise OracleError(f"{producer} request {request_id} restore has a non-boolean performed")
+    if performed != (tick != RESTORE_ABSENT):
+        raise OracleError(f"{producer} request {request_id} restore claims performed={performed} with"
+                          f" tick={tick}; a frame below zero means the channel-1 program never reached"
+                          " its terminator")
+    if performed and tick < 0:
+        raise OracleError(f"{producer} request {request_id} restore ran on frame {tick}")
+    return tick
+
+
 def validate_case(record: dict[str, Any], producer: str) -> int:
     """Refuse a case whose own numbers contradict each other, and return its event count."""
     request_id = record["request_id"]
@@ -203,33 +254,44 @@ def validate_case(record: dict[str, Any], producer: str) -> int:
         # soundEffectPlayStep: each channel's duration counter reaches zero independently.
         raise OracleError(f"{producer} request {request_id} reports total_ticks={total},"
                           f" not max(channel totals)={max(channel_totals)}")
+    validate_restore(record, record, producer, request_id)
     return events
 
 
-def compare(guest: dict[int, dict[str, Any]], native: dict[int, dict[str, Any]]) -> tuple[bool, str, int]:
+def compare(guest: dict[int, dict[str, Any]], native: dict[int, dict[str, Any]]) -> tuple[bool, str, int, int]:
     events = 0
+    restores = 0
     for request_id in sorted(guest):
         left, right = guest[request_id], native[request_id]
         if left["total_ticks"] != right["total_ticks"]:
             return False, (f"request ${request_id:02x}.total_ticks: guest={left['total_ticks']} "
-                           f"native={right['total_ticks']}"), events
+                           f"native={right['total_ticks']}"), events, restores
+        # soundEffectRestoreChannel1 runs on the frame the guest consumed channel 1's terminator on,
+        # and that frame is the guest's own channel_1.total_ticks unless channel 1 loops.
+        left_restore = expected_restore_tick(left)
+        right_restore = right["restore"]["tick"]
+        if left_restore != right_restore:
+            return False, (f"request ${request_id:02x}.restore.tick: guest={left_restore} "
+                           f"native={right_restore}"), events, restores
+        if left_restore != RESTORE_ABSENT:
+            restores += 1
         for name in CHANNELS:
             left_channel, right_channel = left[name], right[name]
             for field in CHANNEL_FIELDS:
                 if left_channel[field] != right_channel[field]:
                     return False, (f"request ${request_id:02x}.{name}.{field}: "
-                                   f"guest={left_channel[field]} native={right_channel[field]}"), events
+                                   f"guest={left_channel[field]} native={right_channel[field]}"), events, restores
             left_events, right_events = left_channel["events"], right_channel["events"]
             if len(left_events) != len(right_events):
                 return False, (f"request ${request_id:02x}.{name}.events: guest has "
-                               f"{len(left_events)}, native has {len(right_events)}"), events
+                               f"{len(left_events)}, native has {len(right_events)}"), events, restores
             for position, (left_event, right_event) in enumerate(zip(left_events, right_events)):
                 for field in EVENT_FIELDS:
                     if left_event[field] != right_event[field]:
                         return False, (f"request ${request_id:02x}.{name}.events[{position}].{field}: "
-                                       f"guest={left_event[field]!r} native={right_event[field]!r}"), events
+                                       f"guest={left_event[field]!r} native={right_event[field]!r}"), events, restores
                 events += 1
-    return True, "", events
+    return True, "", events, restores
 
 
 def run(command: list[str | pathlib.Path]) -> None:
@@ -258,13 +320,15 @@ def run_live() -> int:
     if guest_events != validate_case_events:
         raise OracleError(f"the legs report {guest_events} and {validate_case_events} register events"
                           " for the same 37 requests")
-    exact, message, compared = compare(guest, native)
+    exact, message, compared, restores = compare(guest, native)
     if not exact:
         raise OracleError("first sound-effect register divergence: " + message)
 
     mutation = copy.deepcopy(native)
     # A dropped duration, a shifted tick and a changed register are the three ways a decoder
-    # can be wrong while still producing a well-formed trace, so all three must be caught.
+    # can be wrong while still producing a well-formed trace, so all three must be caught. The
+    # three restore mutations are the ways the channel-1 restore can be lost or moved off the
+    # frame 0f:4982 runs it on.
     for description, apply in (
         ("a dropped register event",
          lambda cases: cases[1]["channel_1"]["events"].pop()),
@@ -276,11 +340,19 @@ def run_live() -> int:
          lambda cases: cases[6].__setitem__("total_ticks", 21)),
         ("a missed loop",
          lambda cases: cases[27]["channel_1"].__setitem__("loop_event_index", -1)),
+        ("a restore that never happens",
+         lambda cases: cases[1]["restore"].update({"tick": RESTORE_ABSENT, "performed": False})),
+        ("a restore one frame early",
+         lambda cases: cases[1]["restore"].__setitem__("tick", 14)),
+        ("a restore one frame late",
+         lambda cases: cases[1]["restore"].__setitem__("tick", 16)),
+        ("a restore on a looping channel 1 that never reached its terminator",
+         lambda cases: cases[27]["restore"].update({"tick": 13, "performed": True})),
     ):
         mutated = copy.deepcopy(native)
         try:
             apply(mutated)
-            accepted, rejected_by, _ = compare(guest, mutated)
+            accepted, rejected_by, _, _ = compare(guest, mutated)
         except (KeyError, IndexError) as exc:
             raise OracleError(f"the mutation harness could not build {description}: {exc}") from exc
         if accepted:
@@ -288,8 +360,9 @@ def run_live() -> int:
         print(f"mutation selftest: rejected {description} ({rejected_by})")
     del mutation
 
-    print(f"SFX register oracle: {len(native)}/{REQUEST_COUNT} requests and "
-          f"{compared}/{compared} channel register events exact")
+    print(f"SFX register oracle: {len(native)}/{REQUEST_COUNT} requests, "
+          f"{compared}/{compared} channel register events and {restores}/{restores} channel-1"
+          " restore frames exact")
     return 0
 
 
@@ -322,6 +395,11 @@ def fixture(producer: str) -> list[dict[str, Any]]:
         total = -1 if request_id in (23, 27) else 12
         record = {"record": "case", "request_id": request_id, "total_ticks": total}
         record.update(channels)
+        if producer == NATIVE_PRODUCER:
+            # The frame 0f:4982 runs soundEffectRestoreChannel1 on, which the native leg labels and
+            # the guest leg only implies through channel_1.total_ticks.
+            tick = expected_restore_tick(record)
+            record["restore"] = {"tick": tick, "performed": tick != RESTORE_ABSENT}
         records.append(record)
     return records
 
@@ -334,7 +412,7 @@ def selftest() -> int:
     if guest_events != native_events:
         raise OracleError(f"the fixture legs hold {guest_events} and {native_events} events")
     del native_metadata
-    exact, message, compared = compare(guest, native)
+    exact, message, compared, restores = compare(guest, native)
     if not exact:
         raise OracleError("equal sound-effect fixture was rejected: " + message)
     for description, apply in (
@@ -350,6 +428,16 @@ def selftest() -> int:
          lambda cases: cases[27]["channel_1"].__setitem__("loop_event_index", -1)),
         ("a wrong register count",
          lambda cases: cases[4]["channel_1"]["events"][0]["registers"].append(0x00)),
+        ("a restore that never happens",
+         lambda cases: cases[1]["restore"].update({"tick": RESTORE_ABSENT, "performed": False})),
+        ("a restore one frame early",
+         lambda cases: cases[1]["restore"].__setitem__("tick", 11)),
+        ("a restore one frame late",
+         lambda cases: cases[1]["restore"].__setitem__("tick", 13)),
+        ("a restore on a looping channel 1 that never reached its terminator",
+         lambda cases: cases[27]["restore"].update({"tick": 7, "performed": True})),
+        ("a restore that claims a frame and denies running",
+         lambda cases: cases[2]["restore"].__setitem__("performed", False)),
     ):
         mutated = index(fixture(NATIVE_PRODUCER), NATIVE_PRODUCER)[1]
         apply(mutated)
@@ -361,7 +449,15 @@ def selftest() -> int:
             else:
                 raise OracleError("a case with the wrong register count was accepted")
             continue
-        accepted, rejected_by, _ = compare(guest, mutated)
+        if "claims a frame and denies running" in description:
+            try:
+                validate_case(mutated[2], NATIVE_PRODUCER)
+            except OracleError:
+                pass
+            else:
+                raise OracleError("a self-contradicting restore record was accepted")
+            continue
+        accepted, rejected_by, _, _ = compare(guest, mutated)
         if accepted:
             raise OracleError(f"a mutated trace with {description} was accepted")
         print(f"mutation selftest: rejected {description} ({rejected_by})")
@@ -384,6 +480,21 @@ def selftest() -> int:
             pass
         else:
             raise OracleError(f"a guest trace with {description} was accepted")
+    for description, corrupt in (
+        ("a case with no restore record", _drop_restore),
+        ("a restore record with no tick", lambda records: _drop_restore_field(records, "tick")),
+        ("a restore record with no performed flag",
+         lambda records: _drop_restore_field(records, "performed")),
+    ):
+        records = corrupt(fixture(NATIVE_PRODUCER))
+        try:
+            _, cases = index(records, NATIVE_PRODUCER)
+            for record in cases.values():
+                validate_case(record, NATIVE_PRODUCER)
+        except OracleError:
+            pass
+        else:
+            raise OracleError(f"a native trace with {description} was accepted")
     for description, bad_metadata in (
         ("a foreign schema", {"schema": "ffa.something-else/v1"}),
         ("a foreign producer", {"producer": "some-other-producer"}),
@@ -411,10 +522,27 @@ def selftest() -> int:
         else:
             raise OracleError("a trace with a duplicate JSON key was accepted")
         duplicate_key.unlink()
-    print(f"SFX register oracle selftest: {REQUEST_COUNT}/{REQUEST_COUNT} requests and "
-          f"{compared}/{compared} fixture events accepted; six mutations, five malformed "
-          "corpora and five bad metadata records rejected")
+    print(f"SFX register oracle selftest: {REQUEST_COUNT}/{REQUEST_COUNT} requests, "
+          f"{compared}/{compared} fixture events and {restores}/{restores} fixture restore frames "
+          "accepted; eleven mutations, eight malformed corpora and five bad metadata records "
+          "rejected")
     return 0
+
+
+def _drop_restore(records: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    records = copy.deepcopy(records)
+    for record in records:
+        if record.get("record") == "case":
+            record.pop("restore", None)
+    return records
+
+
+def _drop_restore_field(records: list[dict[str, Any]], field: str) -> list[dict[str, Any]]:
+    records = copy.deepcopy(records)
+    for record in records:
+        if record.get("record") == "case":
+            record["restore"].pop(field, None)
+    return records
 
 
 def _break_loop(records: list[dict[str, Any]]) -> list[dict[str, Any]]:

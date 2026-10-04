@@ -8,12 +8,11 @@
 -- counters the guest producer derives from its PC observation seam, and the room-local source
 -- position the guest fixture writes into the object record.
 --
--- KNOWN GAP (not yet owned by any love/game module): the guest's damageNpc zeroes the NPC runtime
--- action bytes (+4 behavior, +5 action phase) on its .killed branch, 03:48fb. Target:apply_pending_damage
--- only reports defeated, and NpcRuntime:tick only clears target.active, so 168 of the 1241 cases
--- currently report the pre-death behavior/action pair where the guest reports zero. The two action
--- bytes are the only divergent fields; every other compared field is exact. Do not read this trace
--- as parity until that transition has an owner in love/game.
+-- The guest's damageNpc zeroes the NPC runtime action bytes (+4 behaviour, +5 action phase) on its
+-- .killed branch at 03:48fb, once subHPNpc has written the HP word and left Z set. Target owns that
+-- transition in apply_pending_damage, so a defeated target reports 0/0 and not its pre-death pair.
+-- tools/check_npc_damage_recovery_oracle.py compares all 1241 cases field for field; until it is
+-- green this trace proves nothing about the death transition.
 --
 -- Usage: luajit love/oracle/npc_damage_recovery.lua --guest <guest.jsonl> --out <native.jsonl>
 

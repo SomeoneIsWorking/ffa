@@ -23,9 +23,8 @@ function SessionSnapshot.capture(app)
         position = { x = math.floor(position.x * 16 + 0.5), y = math.floor(position.y * 16 + 0.5),
             z = math.floor(position.z * 16 + 0.5) }, facing = app.simulation.facing,
         player_vitals = app.player_vitals:snapshot(), player_mana = app.player_mana:snapshot(),
-        player_stats = save_stats.stats, will = app.will_charge:snapshot(),
+        player_stats = save_stats.stats,
         status = app.player_status:snapshot(),
-        random = { state0 = app.random_state.state0, state1 = app.random_state.state1 },
         progression = app.progression:snapshot(), inventory = app.inventory:snapshot() }
     local valid = SaveCodec.validate(snapshot)
     if not valid.ok then
@@ -74,8 +73,6 @@ function SessionSnapshot.restore(app, snapshot)
     if not restored_mana.ok then return restored_mana end
     local restored_stats = app.player_stats:restore(snapshot.player_stats)
     if not restored_stats.ok then return restored_stats end
-    local restored_will = app.will_charge:restore(snapshot.will)
-    if not restored_will.ok then return restored_will end
     app.player_effects:reset_transient()
     if app.level_up then app.level_up:reset() end
     if app.player_combat then
@@ -83,10 +80,10 @@ function SessionSnapshot.restore(app, snapshot)
         if not refreshed.ok then return refreshed end
     end
     app.simulation.position = position
-    app.simulation.facing = snapshot.facing
     app.simulation.walking = false
-    app.random_state.state0 = snapshot.random.state0
-    app.random_state.state1 = snapshot.random.state1
+    -- wWillCharge ($d858) and wWillChargeSubPoint ($d880) are outside jp_02_71fb's payload and
+    -- wRndState0/1 ($c0b0-$c0b1) reseed on load, so a load re-primes the Will bar from live state
+    -- instead of restoring a persisted charge or RNG seed. Proven by check_save_contract_oracle.py.
     app.attack_runtime.timeline = nil
     app.attack_runtime.hit_targets = {}
     app.projectile_runtime:clear()

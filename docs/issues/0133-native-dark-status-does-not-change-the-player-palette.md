@@ -1,11 +1,11 @@
 ---
 id: 133
 title: Native Dark status does not change the player palette
-status: open
+status: resolved
 symptom: The session stores and expires Dark, but the production player billboard continues to use its normal authorial palette throughout the status.
 tags: love,player,status,dark,presentation,S016
 created: 2026-08-31
-updated: 2026-09-30
+updated: 2026-10-04
 state-items: S016
 ---
 
@@ -28,3 +28,18 @@ presentation gap rather than being approximated here.
 No LÖVE status palette path exists: issue 0151.
 
 The retired implementation went with the archived tree; the analysis above is kept because it describes FFA, not that host. `tools/check_structure.py`, `tools/project_state.py` and `tools/info.py check` are the gate over this entry.
+
+## Resolution (2026-10-04)
+
+The four Dark operands at bank00 `setDarkGraphicEffect` (`$01f4-$0203`) are decoded at their recorded
+ROM offsets and now reach the render path through one rule,
+`StatusPalette.resolve(colors, source_colour_number)`, fed by `StatusPalette.BASE` — the host ramp
+re-expressed as a shade table (`shade = 3 - n`), which is byte-identical to decoded BGP `$e4` and to
+`Palette.FFA[2..4]`. A clear status is therefore pixel-identical to the previous release, which the
+selftest proves rather than asserts by hand.
+
+`PlayerRender.colors(pose_set, player)` produces the object colours; `SpriteGeometry.build` resolves
+each opaque pixel through the rule instead of indexing `Palette.FFA` directly, and `SpriteGpu:draw`
+keys its mesh cache on the interned colour-table identity so Dark changes pixels without changing
+the pose. No ROM is read in the render layer, and `resolve` refuses an out-of-range source colour
+number rather than defaulting.

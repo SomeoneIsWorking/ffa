@@ -21,13 +21,18 @@
 -- `jr C` takes the play branch on carry, i.e. when A < $f0) and a byte of $f0 or more
 -- loads the loop counter with its low nibble.
 --
--- The channel-1 terminator is NOT reproduced here. soundEffectRestoreChannel1 restores
--- NR10 and the panning byte from zero and writes the music channel-1 WRAM image
--- (wMusicNR11DutyCycleChannel1, wMusicNR12DefaultVolumeChannel1 and
--- wSoundsMusicRestorePitchChannel1 at 00:c124/00:c128/00:c9c9) into NR11..NR14. Those
--- bytes belong to the music leg, so this decoder records the terminator and stops;
--- whoever owns the music channel state performs that restore. The observation the guest
--- producer compares is the duration counter reaching zero, which happens either way.
+-- The channel-1 terminator is the branch at 0f:4982, which calls soundEffectRestoreChannel1.
+-- That routine silences NR10, writes the music channel-1 WRAM image
+-- (wMusicNR11DutyCycleChannel1, wMusicNR12DefaultVolumeChannel1,
+-- wSoundsMusicRestorePitchChannel1 and wMusicStereoPanChannel1 at 00:c124, 00:c128,
+-- 00:c1c9/00:c1ca and 00:c12a) into NR11..NR14 and NR51, and merges the pan byte back. Those
+-- bytes belong to the music leg, so this decoder only records which frame the terminator ran on:
+-- restore_tick() below is that frame, and love/game/channel1_restore.lua owns the restore itself.
+-- The observation the guest producer compares is the duration counter reaching zero, which
+-- happens either way.
+--
+-- soundEffectMuteChannel4 (0f:4170) is the channel-4 terminator's counterpart -- NR42 = 0,
+-- NR43 = 0, NR44 = $80 -- and is likewise not reproduced here; it is not a music-owned state.
 
 local ApuProgram = {}
 
@@ -311,6 +316,20 @@ end
 
 local function channel_is_done(trace)
     return trace.ended or trace.loop_event_index >= 0
+end
+
+-- The frame 0f:4982 calls soundEffectRestoreChannel1 on, which is the frame channel 1 consumes
+-- its terminator instruction: the same frame its duration counter reaches zero, which the trace
+-- already records as channel_1.total_ticks. A channel 1 that loops never reaches its terminator,
+-- so it has no restore frame and this returns nil.
+function ApuProgram.restore_tick(trace)
+    if type(trace) ~= "table" or type(trace.channel_1) ~= "table" then
+        return failure("the channel-1 restore frame needs a decoded sound-effect trace")
+    end
+    if trace.channel_1.loop_event_index >= 0 then
+        return nil, nil
+    end
+    return trace.channel_1.total_ticks, nil
 end
 
 function ApuProgram.run_request(program, options)

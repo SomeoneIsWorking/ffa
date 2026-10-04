@@ -3,16 +3,25 @@ local ScriptEvents = require("love.game.script_events")
 local Events = {}
 Events.__index = Events
 
+-- `audio` is the playback owner (love/game/audio_session.lua), injected rather than reached into:
+-- the set_music and sound_effect instructions hand their operand to it as they execute. It is
+-- optional so a caller with no audio session keeps the record-only behaviour.
 function Events.new(progression, inventory, status, story_spawns, on_room_tile, on_player_step_start,
-    on_player_step_tick, on_player_form, on_visual_effect)
+    on_player_step_tick, on_player_form, on_visual_effect, audio)
     local self = setmetatable({ music_requests = {}, story_spawns = story_spawns,
         on_room_tile = on_room_tile, on_player_step_start = on_player_step_start,
         on_player_step_tick = on_player_step_tick, on_player_form = on_player_form,
         on_visual_effect = on_visual_effect }, Events)
-    self.events = ScriptEvents.new(progression, inventory, function(request)
+    local function play_music(request)
         self.music_requests[#self.music_requests + 1] = request
-        return { ok = true, emitted = true }
-    end, status)
+        if audio == nil then return { ok = true, emitted = true } end
+        return audio:music_request(request)
+    end
+    local function play_sound_effect(request)
+        if audio == nil then return { ok = true, emitted = true } end
+        return audio:sound_effect(request)
+    end
+    self.events = ScriptEvents.new(progression, inventory, play_music, status, play_sound_effect)
     return self
 end
 

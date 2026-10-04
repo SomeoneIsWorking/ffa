@@ -1,13 +1,41 @@
+local PlayerAssets = require("love.assets.player")
+local PlayerStatus = require("love.game.player_status")
+local StatusPalette = require("love.render.status_palette")
+
 local PlayerRender = {}
 
+-- bank01 playerSpritesLoadPlayerSpriteTiles $48fd-$4918 reads the direction's low-nibble bit in a
+-- fixed order -- bit 0 east, bit 1 west, bit 2 north, bit 3 south -- and $491a adds the base sprite
+-- offset the caller passed.
 local DIRECTIONS = { east = 0, west = 1, north = 2, south = 3 }
 
-function PlayerRender.pose_index(simulation)
-    local direction = DIRECTIONS[simulation.facing]
-    if direction == nil then
-        return nil
-    end
-    return (simulation.walking and 4 or 0) + direction + 1
+-- The authoritative wPlayerSpecialFlags byte the pose and input owners branch on. A player with no
+-- status owner has no status bits; a status owner that is not the authoritative one is refused
+-- rather than treated as "no status".
+function PlayerRender.special_flags(player)
+    if type(player) ~= "table" then return nil end
+    local status = player.status
+    if status == nil then return 0 end
+    if type(status) ~= "table" or type(status.flags) ~= "number" then return nil end
+    return status.flags
+end
+
+-- The wPlayerAnimation value bank01 $491a forms: the direction base plus the caller's base sprite
+-- offset, with $c0 added while the Moogle bit is set ($496d-$4978). Stone contributes nothing --
+-- $4982's `res 4, C` is masked away by $48d0 before the direction chain reads C.
+function PlayerRender.animation_index(direction, walking, special_flags)
+    local moogle = special_flags ~= nil
+        and math.floor(special_flags / PlayerStatus.MOOGLE) % 2 == 1
+    return PlayerAssets.animation_index(direction, walking == true, moogle)
+end
+
+function PlayerRender.pose_index(player)
+    local direction = DIRECTIONS[type(player) == "table" and player.facing]
+    if direction == nil then return nil end
+    local special_flags = PlayerRender.special_flags(player)
+    if special_flags == nil then return nil end
+    return PlayerAssets.pose_set_index(
+        PlayerRender.animation_index(direction, player.walking, special_flags))
 end
 
 function PlayerRender.draw_fallback(simulation, screen_x, screen_y, scale)
@@ -17,14 +45,35 @@ function PlayerRender.draw_fallback(simulation, screen_x, screen_y, scale)
     love.graphics.circle("line", screen_x, screen_y - scale * 0.2, math.max(5, scale * 0.22))
 end
 
-function PlayerRender.pose(pose_set, simulation)
-    local index = PlayerRender.pose_index(simulation)
+function PlayerRender.pose(pose_set, player)
+    local index = PlayerRender.pose_index(player)
     if not pose_set or not index then return nil end
-    if simulation.form and simulation.form ~= "normal" then
-        local form = pose_set.forms and pose_set.forms[simulation.form]
-        return form and form.poses[index]
+    local forms = pose_set.forms
+    if forms and player.form and player.form ~= "normal" then
+        local form = forms[player.form]
+        if not form then return nil end
+        return form.poses[index]
     end
     return pose_set.poses[index]
+end
+
+-- The decoded Dark palette families bank00 $01f4-$0213 writes, or nil when the pose set carries no
+-- decoded palette. The renderer holds no ROM, so provisioning hands it over through the pose set.
+function PlayerRender.palette(pose_set)
+    return pose_set and pose_set.palette or nil
+end
+
+function PlayerRender.dark_active(player)
+    local special_flags = PlayerRender.special_flags(player)
+    if special_flags == nil then return false end
+    return math.floor(special_flags / PlayerStatus.DARK) % 2 == 1
+end
+
+-- The OBJ colour table for the live status. bank00 setDarkGraphicEffect $01f4-$0203 writes OBP1 $bf
+-- for the player's object surface while Dark is set, and the renderer holds no ROM, so the decoded
+-- registers arrive through the pose set the provisioning owner built.
+function PlayerRender.colors(pose_set, player)
+    return StatusPalette.object_colors(PlayerRender.palette(pose_set), PlayerRender.dark_active(player))
 end
 
 return PlayerRender

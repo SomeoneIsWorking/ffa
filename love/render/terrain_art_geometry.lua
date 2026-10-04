@@ -1,3 +1,5 @@
+local StatusPalette = require("love.render.status_palette")
+
 local TerrainArtGeometry = {}
 
 local METATILE_PIXELS = 16
@@ -72,6 +74,23 @@ function TerrainArtGeometry.build(world, art)
     assert(#vertices > 0, "authored ground has no source-art cells")
     return { vertices = vertices, atlas_pixels = atlas_pixels,
         atlas_width = atlas_width, atlas_height = atlas_height, face_count = #vertices / 6 }
+end
+
+-- One colour per atlas pixel, resolved through the surface's shade table. The terrain art is drawn
+-- from the BG tilemap, so this is where bank00 setDarkGraphicEffect's BGP $3f reaches it: resolving
+-- here rather than inside the GPU adapter keeps one colour path and lets the transition be checked
+-- without a graphics device. A nil table resolves to the base ramp.
+function TerrainArtGeometry.atlas_colors(geometry, colors)
+    local resolved = {}
+    for y = 0, geometry.atlas_height - 1 do
+        for x = 0, geometry.atlas_width - 1 do
+            local pixel = y * geometry.atlas_width + x + 1
+            local color, color_error = StatusPalette.resolve(colors, geometry.atlas_pixels[pixel] or 0)
+            assert(color, color_error)
+            resolved[pixel] = color
+        end
+    end
+    return resolved
 end
 
 return TerrainArtGeometry

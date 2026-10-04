@@ -68,11 +68,20 @@ function Target:apply_pending_damage()
     local damage = self.pending_damage - 0x8000
     self.pending_damage = 0
     self.current_hp = math.max(self.current_hp - damage, 0)
+    local defeated = self.current_hp == 0
+    if defeated and damage ~= 0 then
+        -- damageNpc's .killed branch (bank03 03:48fb: ld DE,$0004 / ld A,$00 / ld [HL+],A / ld [HL+],A)
+        -- runs only after subHPNpc leaves Z set, so the guest's behaviour byte (+4) and action phase
+        -- (+5) are zeroed by the kill itself and not by the death transaction that follows it. The
+        -- .zeroDamage early return reaches no HP write and therefore no zeroing either.
+        self.current_behavior = 0
+        self.action_phase = 0
+    end
     return {
         applied = true,
         damage = damage,
         remaining_hp = self.current_hp,
-        defeated = self.current_hp == 0,
+        defeated = defeated,
     }
 end
 

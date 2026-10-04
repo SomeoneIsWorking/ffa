@@ -1,7 +1,7 @@
 ---
 id: 152
 title: LÖVE has no APU decode, synthesis or playback owner
-status: partial
+status: resolved
 symptom: Every source sound and music request is recorded as a semantic ID and nothing decodes, sequences or plays it.
 tags: love,audio,apu,sfx,music,oracle
 created: 2026-09-30
@@ -48,11 +48,24 @@ event. Five separate decoder mutations were each caught by the comparator (`$ef`
 seed, the table base, the loop-counter decrement). A request produces nonzero PCM, chunk sizes 1/3/
 17/256/4096 yield identical samples, and a looping request ends only when a later request replaces it.
 
-**Still open, and the reason the product is still silent in a room:** the music leg has no owner at
-all. The 30 three-track programs driving 1,042,955 ordered register writes are undecoded, so
-`soundEffectRestoreChannel1`'s restore of NR11-NR14 from music-owned WRAM is also unported, and no
-room music plays. Three further limits are recorded rather than hidden: loop detection is the guest
-producer's repeated-state heuristic rather than a recovered source rule (2 of 37 requests exercise
-it); the DMG length counters are modelled but no sound effect enables one, so that path has no
-real-play evidence; and sub-cycle APU timing is not modelled, so the register-level differential
-proves the decode but not bit-exact PCM.
+**Also ported:** `soundEffectRestoreChannel1`, in `love/game/channel1_restore.lua` — the single owner
+of the rule, which the music voice publishes and both voices only apply. It is seven register writes
+reading five WRAM bytes (`wMusicNR11DutyCycleChannel1` `$c124`, `wMusicNR12DefaultVolumeChannel1`
+`$c128`, `wSoundsMusicRestorePitchChannel1`/`.high` `$c1c9`/`$c1ca`, `wMusicStereoPanChannel1`
+`$c12a`), plus a literal `rNR10 = $00` that silences the sweep rather than restoring it. The frame it
+fires on is derived once in `ApuProgram.restore_tick()`: the frame that consumes the channel-1 `$00`
+terminator, which is `channel_1.total_ticks`, one past the voice's last register-write frame. The
+sound-effect differential now compares that frame against the guest's own number and is exact at
+**36/36** restore frames across the 36 requests that execute it; a looping channel 1 has no restore
+frame at all. Its `--selftest` grew from 5 to 11 mutations, including one that never restores, one a
+frame early, one a frame late, and one that restores a looping channel.
+
+**Still open, recorded rather than hidden:** `soundEffectMuteChannel4` (`0f:4170`, the channel-4
+terminator: NR42=0, NR43=0, NR44=$80) is still unported. With no music voice the guest still reads the
+same WRAM and writes its reset value, where this product keeps the sound effect's registers — a
+documented divergence rather than an invented one. The DMG has one channel 1 but the product renders
+it from two `DmgSynth` instances, so the single physical write is applied to both. Loop detection is
+the guest producer's repeated-state heuristic rather than a recovered source rule (2 of 37 requests
+exercise it). The DMG length counters are modelled but no sound effect enables one, so that path has
+no real-play evidence. Sub-cycle APU timing is not modelled, so the register-level differential proves
+the decode, not bit-exact PCM.

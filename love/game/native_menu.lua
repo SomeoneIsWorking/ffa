@@ -10,10 +10,6 @@ NativeMenu.SYSTEM_OPTIONS = {
     { operation = "load", slot = 1 }, { operation = "load", slot = 2 },
 }
 
-local function pressed(mask, bit)
-    return math.floor(mask / bit) % 2 == 1
-end
-
 function NativeMenu.new(inventory, equipment_changed)
     return setmetatable({ inventory = inventory, equipment_changed = equipment_changed,
         open = false, page = NativeMenu.ITEMS, cursor = 1, message = "", pending_command = nil }, NativeMenu)
@@ -25,32 +21,32 @@ end
 
 function NativeMenu:handle(newly_pressed)
     if not self.open then
-        if not pressed(newly_pressed, Input.MENU) then return nil end
+        if not Input.pressed(newly_pressed, Input.MENU) then return nil end
         self.open, self.page, self.cursor, self.message, self.pending_command = true, NativeMenu.ITEMS, 1, "", nil
         return { kind = "opened" }
     end
-    if pressed(newly_pressed, Input.B) then
+    if Input.pressed(newly_pressed, Input.B) then
         self:close()
         return { kind = "closed" }
     end
-    if pressed(newly_pressed, Input.LEFT) then
+    if Input.pressed(newly_pressed, Input.LEFT) then
         self:_set_page(self.page - 1)
         return { kind = "changed" }
     end
-    if pressed(newly_pressed, Input.RIGHT) then
+    if Input.pressed(newly_pressed, Input.RIGHT) then
         self:_set_page(self.page + 1)
         return { kind = "changed" }
     end
     local entries = self:entries()
-    if pressed(newly_pressed, Input.UP) then
+    if Input.pressed(newly_pressed, Input.UP) then
         self:_move_cursor(-1, #entries)
         return { kind = "changed" }
     end
-    if pressed(newly_pressed, Input.DOWN) then
+    if Input.pressed(newly_pressed, Input.DOWN) then
         self:_move_cursor(1, #entries)
         return { kind = "changed" }
     end
-    if pressed(newly_pressed, Input.A) then return self:_select(entries) end
+    if Input.pressed(newly_pressed, Input.A) then return self:_select(entries) end
     return { kind = "blocked" }
 end
 
@@ -120,7 +116,7 @@ function NativeMenu:view(item_definitions, spell_definitions, equipment_definiti
         labels[index] = { label = label, selected = index == self.cursor }
     end
     return { open = self.open, page = self.page, page_title = ({ "ITEM", "MAGIC", "EQUIP", "SYSTEM" })[self.page],
-        options = labels, message = self.message }
+        options = labels, message = self.message, note = "" }
 end
 
 function NativeMenu:_set_page(page)
