@@ -1,4 +1,5 @@
 local RoomStoryEvents = require("love.game.room_story_events")
+local RoomStoryMovement = require("love.app.room_story_movement")
 local RoomStoryRunner = require("love.game.room_story_runner")
 local RoomStorySession = require("love.game.room_story_session")
 local RoomStorySpawns = require("love.game.room_story_spawns")
@@ -42,6 +43,12 @@ function Bootstrap.start(app, current, facing_index)
         if command.op == "shake_screen" then return visual_effects:start_shake_screen() end
         return { ok = false, error = "unknown room story visual effect " .. tostring(command.op) }
     end
+    -- The guest's script-driven NPC movement: checkForFollower, scriptObjectBehaviorMove and the
+    -- bank03 objectBehaviorMove behind them. Its seams are the host's -- the live NPC runtime by
+    -- runtime record, the follower predicate, the authored floor under a step and the source-pixel
+    -- projection -- so the movement owner holds the queue and nothing else.
+    local npc_movement, npc_movement_error = RoomStoryMovement.from_room(app, current)
+    if not npc_movement then return { ok = false, error = npc_movement_error } end
     local events = RoomStoryEvents.new(app.progression, app.inventory, app.player_status,
         story_spawns, set_room_tile, function() return player_step:start() end,
         function() return player_step:tick() end,
@@ -49,7 +56,8 @@ function Bootstrap.start(app, current, facing_index)
             local form = command.op == "player_on_chocobot" and "chocobot" or "chocobo"
             return app.simulation:set_form(form)
         end,
-        visual_effect, app.audio_session, app.player_vitals, app.player_mana, app.random_state)
+        visual_effect, app.audio_session, app.player_vitals, app.player_mana, app.random_state,
+        npc_movement)
     local runner = RoomStoryRunner.new(current.story_programs, events)
     if runner.error ~= "" then return { ok = false, error = runner.error } end
     local session, session_error = RoomStorySession.new(app.world, app.simulation,
@@ -58,7 +66,7 @@ function Bootstrap.start(app, current, facing_index)
     local started = session:start(current.story_source, facing_index[app.simulation.facing])
     if not started.ok then return started end
     return { ok = true, started = true, session = session, events = events,
-        visual_effects = visual_effects }
+        visual_effects = visual_effects, npc_movement = npc_movement }
 end
 
 return Bootstrap

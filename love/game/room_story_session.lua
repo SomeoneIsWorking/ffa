@@ -30,6 +30,10 @@ function Session:tick(held_buttons)
     if not self.runner:is_active() then
         return { ok = true, blocks_gameplay = false, state = self.runner.state }
     end
+    -- bank03 moveObjectsDuringScript ($4B4F) drains wObjectsMovingDuringScript every frame, while the
+    -- script runs or waits, so the NPC movement a script asked for keeps moving behind a message box.
+    local pumped = self.runner:pump()
+    if pumped and pumped.ok == false then return pumped end
     if self.message:is_active() then
         local message_tick = self.message:tick(held_buttons)
         if not message_tick.ok then return message_tick end

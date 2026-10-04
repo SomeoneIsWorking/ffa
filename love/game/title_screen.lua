@@ -11,7 +11,19 @@
 --
 -- This is the decision state only: navigation, the honest slot list read from the authoritative save
 -- store, and the hand-off. It starts nothing and draws nothing; love/app.lua installs a session
--- through the start seam and love/render/native_menu.lua draws the view.
+-- through the start seam, love/render/native_menu.lua draws the panel, and love/render/title_art.lua
+-- draws the art above it.
+--
+-- The art is FFA's own, not a stand-in. FFA's title screen is not a bespoke logo blob: titleScreenInit
+-- (02:$7b6a) does `ld A,$07 / ld DE,$0101 / call loadMap` and `call drawRoom_trampoline`, so the crest
+-- and the "FINAL FANTASY ADVENTURE" wordmark are room (1,1) of map $07 drawn by the ordinary tile
+-- engine from tilesetGfxTitle at 0b:$4000. love/assets/title_art.lua decodes exactly that room from the
+-- ROM and this screen only carries the result into the view. The art is presentation: it never decides
+-- anything, and no phase, input or cancel route below reads it.
+--
+-- A missing ROM is not a missing screen. The decode refuses by naming the address it could not read,
+-- set_art_error records that, and the screen falls back to the text heading it always had -- options,
+-- store note and controls all still present. There is no substitute image.
 --
 -- One deliberate deviation from the source: FFA falls back to a new game when Continue is chosen
 -- with no readable slot. A remake that silently replaced a load request with a new game would
@@ -20,6 +32,8 @@
 
 local Input = require("love.input")
 local SaveStore = require("love.game.save_store")
+
+local TitleArt = require("love.assets.title_art")
 
 local TitleScreen = {}
 TitleScreen.__index = TitleScreen
@@ -51,11 +65,51 @@ TitleScreen.HEADING = "FINAL FANTASY ADVENTURE"
 TitleScreen.TITLE_PAGE = "NEW GAME"
 TitleScreen.SLOTS_PAGE = "CONTINUE"
 
-function TitleScreen.new(store, start)
+-- `art` is love/assets/title_art.lua's decoded bundle, or nil. Either way the screen is usable: the art
+-- is decoration above the options, never a precondition for choosing one.
+function TitleScreen.new(store, start, art)
     assert(store and type(store.inspect) == "function"
         and type(start) == "function", "the title screen needs the save store and a session start seam")
-    return setmetatable({ store = store, start = start, active = false, phase = TitleScreen.TITLE,
-        cursor = 1, message = "", decision = nil, released = true }, TitleScreen)
+    if art ~= nil and type(art) ~= "table" then
+        return nil, "title screen art must be the decoded bundle or nil"
+    end
+    return setmetatable({ store = store, start = start, art = art, art_error = nil,
+        active = false, phase = TitleScreen.TITLE, cursor = 1, message = "", decision = nil,
+        released = true }, TitleScreen)
+end
+
+-- Decode FFA's own title from the ROM: room (1,1) of map $07 drawn by the ordinary tile engine
+-- (titleScreenInit 02:$7b6a -> loadMap $07,$0101) from tilesetGfxTitle at 0b:$4000, so there is nothing
+-- to place that is not decoded. A refusal is recorded on the screen, never substituted.
+function TitleScreen:attach_rom(rom)
+    if type(rom) ~= "string" then return self:set_art_error("no FFA ROM to decode the title from") end
+    local art, art_error = TitleArt.decode(rom)
+    if art then return self:set_art(art) end
+    return self:set_art_error(art_error)
+end
+
+-- A decoded bundle. The constructor also takes one, for a screen built after the ROM is loaded; App
+-- builds the screen before provisioning, so it uses attach_rom.
+function TitleScreen:set_art(art)
+    assert(type(art) == "table", "decoded title art must be a bundle")
+    self.art, self.art_error = art, nil
+    return self
+end
+
+-- A refused decode, which is the missing-ROM path. The screen stays fully usable: this only changes
+-- what the render layer is told, and the refusal is surfaced beside the controls rather than swallowed
+-- or replaced by something that is not FFA's logo.
+function TitleScreen:set_art_error(reason)
+    assert(type(reason) == "string" and #reason > 0, "a refused title decode must name what failed")
+    self.art, self.art_error = nil, reason
+    return self
+end
+
+-- What love/render/title_art.lua is handed: the decoded bundle, or nil with the refusal. The render
+-- layer reads only this and never the ROM.
+function TitleScreen:art_view()
+    if self.art then return self.art end
+    return nil, self.art_error
 end
 
 function TitleScreen:open()
@@ -178,7 +232,11 @@ function TitleScreen:view()
     return { open = true, heading = TitleScreen.HEADING,
         page_title = slot_list and TitleScreen.SLOTS_PAGE or TitleScreen.TITLE_PAGE, options = options,
         message = self.message, note = self:_store_note(slots),
-        hint = slot_list and SLOT_HINT or TITLE_HINT }
+        hint = slot_list and SLOT_HINT or TITLE_HINT,
+        -- The art and its refusal ride along for love/render/title_art.lua. Neither is required:
+        -- the heading, options, note and hint above are what make the screen usable, and they are
+        -- all present whether or not a ROM was available to decode.
+        art = self.art, art_error = self.art_error }
 end
 
 -- The honest line under the list: what the store actually holds. It is standing state rather than a

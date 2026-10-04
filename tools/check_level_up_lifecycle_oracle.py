@@ -256,15 +256,15 @@ def run_live() -> int:
     exact, message = compare(guest, native)
     if not exact:
         raise OracleError("first level-up lifecycle divergence: " + message)
+    # Each event is an immutable (tick, input, kind, dialog) tuple, so a mutation replaces the tuple
+    # rather than assigning into it.
     mutation = copy.deepcopy(native)
-    for event in mutation.events:
-        if event[3] == FANFARE_DIALOG and event[2] == "frame_row":
-            event[3] = 0x12
-            break
+    mutation.events = [(tick, pressed, kind, 0x12 if (dialog == FANFARE_DIALOG and kind == "frame_row")
+                        else dialog) for tick, pressed, kind, dialog in native.events]
     mutation_accepted, mutation_message = compare(guest, mutation)
     if mutation_accepted:
         raise OracleError("mutation selftest accepted a fanfare row relabelled as another dialog")
-    print(f"Level-up lifecycle oracle: {len(native)}/{len(guest)} ordered events exact "
+    print(f"Level-up lifecycle oracle: {len(native.events)}/{len(guest.events)} ordered events exact "
           f"(dialog ${FANFARE_DIALOG:02x} fanfare: {FANFARE_SETUP} setup, {FANFARE_ROWS} rows, "
           f"{FANFARE_CONTENT} content items, {FANFARE_HOLD_TICKS}-tick hold, {FANFARE_CLOSE} close steps)")
     print(f"mutation selftest: rejected a fanfare row relabelled as another dialog ({mutation_message})")

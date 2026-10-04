@@ -1,4 +1,5 @@
 local ScriptEvents = require("love.game.script_events")
+local Movement = require("love.game.script_npc_movement")
 
 local Events = {}
 Events.__index = Events
@@ -11,12 +12,17 @@ Events.__index = Events
 -- the two full-restore operations write the player's HP and MP, and the RNG operation draws the
 -- random byte the source masks to two bits. Each is optional in the sense that a caller that
 -- supplies none gets a refusal naming the missing owner, never a silently skipped effect.
+-- `npc_movement` is love/game/script_npc_movement.lua: the guest's checkForFollower,
+-- scriptObjectBehaviorMove and the bank03 objectBehaviorMove they dispatch to. It is injected rather
+-- than reached into, and its result carries the advance decision the runner obeys (`queued`), so no
+-- part of the queue or the stall lives here.
 function Events.new(progression, inventory, status, story_spawns, on_room_tile, on_player_step_start,
-    on_player_step_tick, on_player_form, on_visual_effect, audio, vitals, mana, random)
+    on_player_step_tick, on_player_form, on_visual_effect, audio, vitals, mana, random, npc_movement)
     local self = setmetatable({ music_requests = {}, story_spawns = story_spawns,
         on_room_tile = on_room_tile, on_player_step_start = on_player_step_start,
         on_player_step_tick = on_player_step_tick, on_player_form = on_player_form,
-        on_visual_effect = on_visual_effect, vitals = vitals, mana = mana, random = random }, Events)
+        on_visual_effect = on_visual_effect, vitals = vitals, mana = mana, random = random,
+        npc_movement = npc_movement }, Events)
     local function play_music(request)
         self.music_requests[#self.music_requests + 1] = request
         if audio == nil then return { ok = true, emitted = true } end
@@ -91,7 +97,23 @@ function Events:execute(command)
         end
         return self.story_spawns:execute(command)
     end
+    if Movement.is_operation(command.op) then
+        if not self.npc_movement or type(self.npc_movement.execute) ~= "function" then
+            return { ok = false, error = "room story NPC movement has no movement owner" }
+        end
+        return self.npc_movement:execute(command)
+    end
     return self.events:execute(command)
+end
+
+-- One frame of moveObjectsDuringScript (bank03 $4B4F). The guest drains its moving-object list from
+-- the frame loop rather than from the script, so the session asks for it once per tick; a caller with
+-- no movement owner has no list to drain, which is not an error.
+function Events:tick_npc_movement()
+    if not self.npc_movement or type(self.npc_movement.tick) ~= "function" then
+        return { ok = true, moved = 0, retired = 0 }
+    end
+    return self.npc_movement:tick()
 end
 
 function Events:tick_player_step()

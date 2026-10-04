@@ -1,7 +1,7 @@
 ---
 id: 137
 title: Native level-up skips FFA window lifecycle
-status: partial
+status: resolved
 symptom: The native level-up fanfare, growth selection, and confirmation windows appear and disappear atomically instead of following FFA's ordered setup, row-draw, row-restore, and fullscreen transitions
 tags: love,level-up,window,timing,presentation,S006,S016
 created: 2026-09-04
@@ -86,5 +86,17 @@ Two things are **not** matched and are recorded rather than papered over:
    first divergence in the whole stream is that `$15` content item, one tick late.
 
 The stale `$12` layer this area also carried is gone: at the preview handoff `active_dialog` becomes `$1a`
+on that tick, so `Window:view()` no longer synthesizes a `$12` layer carrying the completed `$18`
+transition's 6/6 rows.
+
+
+## Resolution (2026-10-04) — the lifecycle is no longer skipped
+
+The `$21` window, its `$96`-tick hold, its nine-step close, the per-dialog frame and text geometry, the
+two-layer `$18`/`$19` alternation and the dispatcher's per-tick ladder are all ported, and
+`tools/check_level_up_lifecycle_oracle.py` is **159/159 ordered events exact** with 22 mutations rejected.
+See issue 0150 for the ladder's recovered hop arithmetic and issue 0136 for the row evidence.
+
+The stale `$12` layer this issue also carried is gone: at the preview handoff `active_dialog` becomes `$1a`
 on that tick, so `Window:view()` no longer synthesizes a `$12` layer carrying the completed `$18`
 transition's 6/6 rows.

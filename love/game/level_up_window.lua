@@ -1,4 +1,5 @@
 local Window = {}
+local Latency = require("love.game.menu_dispatch_latency")
 local WindowTransition = require("love.game.window_transition")
 Window.__index = Window
 Window.IDLE, Window.OPENING, Window.PRINTING, Window.OPEN, Window.CLOSING, Window.HOLDING =
@@ -18,24 +19,22 @@ Window.FANFARE_HOLD_TICKS = 0x96
 -- windowData.$21 (bank02 $5cf4) is $00,$0a,$13,$07,$03,$10,$04. Byte 3 is the window height: $07,
 -- which drawWindowStart's caller increments to $08 rows at bank02 $6743, so eight frame_row
 -- events. Byte 4 is "amount of rows to draw with text": $03, so three content_item events. The
--- guest trace of startLevelUp agrees: 1 frame_setup, 8 frame_row, 3 content_item.
-Window.FANFARE_OUTER_ROWS = 8
-Window.FANFARE_CONTENT_ITEMS = 3
+-- guest trace of startLevelUp agrees: 1 frame_setup, 8 frame_row, 3 content_item. The numbers are
+-- read out of the dispatcher owner, which is where windowData is decoded.
+Window.FANFARE_OUTER_ROWS = Latency.frame_rows(Window.FANFARE_DIALOG)
+Window.FANFARE_CONTENT_ITEMS = Latency.text_rows(Window.FANFARE_DIALOG)
 
-Window.STATUS_DIALOGS = {
-    { dialog = Window.FANFARE_DIALOG, outer_rows = Window.FANFARE_OUTER_ROWS,
-        content_items = Window.FANFARE_CONTENT_ITEMS },
-    { dialog = 0x12, outer_rows = 12, content_items = 4 },
-    { dialog = 0x13, outer_rows = 3, content_items = 1 },
-    { dialog = 0x14, outer_rows = 14, content_items = 5 },
-    { dialog = 0x1A, outer_rows = 0, content_items = 2 },
-    { dialog = 0x15, outer_rows = 6, content_items = 1 },
-}
-Window.DIALOG_CONFIG = {
-    [0x17] = { outer_rows = 6, content_items = 2 },
-    [0x18] = { outer_rows = 6, content_items = 4 },
-    [0x19] = { outer_rows = 6, content_items = 2 },
-}
+-- The route's dialogs, with the geometry love/game/menu_dispatch_latency.lua decodes from windowData.
+Window.STATUS_DIALOGS = {}
+for _, record in ipairs(Latency.STATUS_DIALOGS) do
+    Window.STATUS_DIALOGS[#Window.STATUS_DIALOGS + 1] = { dialog = record.dialog,
+        outer_rows = record.frame_rows, content_items = record.text_rows }
+end
+Window.DIALOG_CONFIG = {}
+for _, record in ipairs(Latency.SELECTION_DIALOGS) do
+    Window.DIALOG_CONFIG[record.dialog] = { outer_rows = record.frame_rows,
+        content_items = record.text_rows }
+end
 
 local function failure(message)
     return { ok = false, error = message }
@@ -51,7 +50,9 @@ function Window.new()
     return setmetatable({ phase = Window.IDLE, layers = {}, chain = {}, chain_index = 0,
         active_dialog = -1, transition = nil, content_items = 0, visible_content_items = 0,
         preview_refresh = false, preview_setup_pending = false, fanfare_hold_remaining = 0,
-        preview_visible_content_items = 0, preview_totals_ready = false }, Window)
+        preview_visible_content_items = 0, preview_rows_drawn = 0, preview_totals_ready = false,
+        frame_row_dialog = nil, frame_setups = 0, setup_dialog = nil, frame_rows_drawn = 0 },
+        Window)
 end
 
 function Window:begin_status_chain(preserve_layers)
@@ -89,7 +90,11 @@ function Window:begin_growth_preview_refresh()
     self.chain, self.chain_index, self.preview_refresh = {}, 0, true
     self.preview_setup_pending, self.preview_visible_content_items, self.preview_totals_ready =
         false, 0, false
-    self.active_dialog, self.content_items, self.visible_content_items = 0x12, 4, 0
+    -- jp_02_4f19 draws the preview's first $12 row in the dispatcher tick that reaches it, so the
+    -- guest's row counter is already one before the window prints anything.
+    self.preview_rows_drawn = Latency.PREVIEW_FIRST_ROW_ON_OPEN_TICK and 1 or 0
+    self.active_dialog, self.content_items, self.visible_content_items = 0x12,
+        Latency.PREVIEW_ROWS, 0
     self.phase = Window.PRINTING
     return { ok = true, changed = false, completed = false }
 end
@@ -120,6 +125,10 @@ function Window:tick()
     end
     if self.preview_refresh and self.preview_setup_pending then
         self.preview_setup_pending = false
+        -- This tick is openLoadSaveScreen ($2f) drawing the totals window: drawWindowStart's
+        -- `cp A,$1a / jr Z, windowDrawFinished` ($6775/$6777) finishes it before its first line, so
+        -- the guest's drawWindowStart for $1a lands here rather than on a transition.
+        self:_record_frame_setup()
         return { ok = true, changed = false, completed = false }
     end
     if self.preview_refresh and self.active_dialog == 0x1A then
@@ -129,21 +138,31 @@ function Window:tick()
     if self.phase == Window.HOLDING then return self:_tick_fanfare_hold() end
     if self.phase == Window.PRINTING then return self:_tick_content() end
     if self.phase == Window.CLOSING then return self:_tick_closing() end
-    if self.active_dialog == 0x1A then return self:_finish_open_dialog(false) end
+    if self.active_dialog == 0x1A then
+        self:_record_frame_setup()
+        return self:_finish_open_dialog(false)
+    end
+    local pending = self.transition.setup_pending
+    local drawn = self.transition.visible_row_count
     local opened = self.transition:tick()
     if not opened.ok then return opened end
+    if pending and not self.transition.setup_pending then self:_record_frame_setup() end
+    if self.transition.visible_row_count > drawn then
+        -- The dialog a frame row belongs to is the dialog the dispatcher had in wDialogType when it
+        -- drew the line, which for the confirmation's shared ladder is not the dialog being opened.
+        local row, err = Latency.row_dialog(self.active_dialog, self.transition.visible_row_count)
+        if row == nil then return failure(err) end
+        self.frame_row_dialog = row
+        self.frame_rows_drawn = self.frame_rows_drawn + 1
+    end
     if not opened.opened then return { ok = true, changed = opened.changed, completed = false } end
     local finished = self:_finish_open_dialog(true)
     if not finished.ok then return finished end
-    -- Boundary: $21 prints its first text row on the tick its eighth frame row lands, so the two
-    -- share a menu tick and the hold starts one tick earlier. The guest's own trace is the evidence:
-    -- drawWindowTopOrBottom draws $21's last row and windowPrintMenuText draws its first of three
-    -- text rows on tick 10, and wLevelUpFanfareDelay then counts down from tick 13, which puts
-    -- windowCloseAndRestoreHidden on ticks 162-170 and $12's drawWindowStart on tick 171. One tick
-    -- later the close is 163-171 and every window after $21 is a tick late. The status pages $12,
-    -- $13 and $14 print their first text row on the tick after their last row and are not changed
-    -- here.
-    if self.active_dialog == Window.FANFARE_DIALOG then return self:_tick_content() end
+    -- A dialog whose frame finishes on a routine that reaches jp_02_5877 prints its first text row in
+    -- that same dispatcher tick, because jp_02_5877 falls through call_02_5880 into call_02_5895. The
+    -- guest's own trace is the evidence: $21 on tick 10, $15 on 222, $17 on 235, $18 on 245 and $19 on
+    -- 265 each carry two events, and $12, $13 and $14 print on the tick after their last row.
+    if Latency.shares_frame_tick(self.active_dialog) then return self:_tick_content() end
     return finished
 end
 
@@ -171,7 +190,10 @@ function Window:view()
     return { phase = self.phase, active_dialog = self.active_dialog, layers = visible_layers,
         preview_refresh = self.preview_refresh,
         preview_content_item_count = self.preview_visible_content_items,
-        preview_totals_ready = self.preview_totals_ready }
+        preview_rows_drawn = self.preview_rows_drawn,
+        preview_totals_ready = self.preview_totals_ready,
+        frame_row_dialog = self.frame_row_dialog, frame_setups = self.frame_setups,
+        setup_dialog = self.setup_dialog, frame_rows_drawn = self.frame_rows_drawn }
 end
 
 function Window:reset()
@@ -182,6 +204,8 @@ function Window:reset()
     self.preview_refresh, self.preview_setup_pending = false, false
     self.fanfare_hold_remaining = 0
     self.preview_visible_content_items, self.preview_totals_ready = 0, false
+    self.preview_rows_drawn, self.frame_row_dialog = 0, nil
+    self.frame_setups, self.setup_dialog, self.frame_rows_drawn = 0, nil, 0
 end
 
 function Window:_begin_single(dialog)
@@ -227,17 +251,21 @@ function Window:_finish_open_dialog(frame_changed)
         visible_content_item_count = 0, content_item_count = self.content_items,
     }
     self.phase = Window.PRINTING
-    if self.active_dialog == 0x17 or self.active_dialog == 0x18 or self.active_dialog == 0x19 then
-        self.visible_content_items = 1
-        self:_set_visible_content_items(self.active_dialog, 1)
-    end
     return { ok = true, changed = frame_changed, completed = false }
+end
+
+-- drawWindowStart. The window counts its own, because a window the dispatcher opens and draws inside
+-- one menu tick has already spent its setup flag by the time anybody looks at it.
+function Window:_record_frame_setup()
+    self.frame_setups = self.frame_setups + 1
+    self.setup_dialog = self.active_dialog
 end
 
 function Window:_tick_content()
     if self.preview_refresh then
         self.preview_visible_content_items = self.preview_visible_content_items + 1
-        if self.preview_visible_content_items < 4 then
+        self.preview_rows_drawn = self.preview_rows_drawn + 1
+        if self.preview_rows_drawn < Latency.PREVIEW_ROWS then
             return { ok = true, changed = true, completed = false }
         end
         -- Boundary: the preview row state ends here and the guest draws $1a. active_dialog has to
@@ -301,15 +329,6 @@ function Window:_tick_closing()
         return { ok = true, changed = closing.changed, completed = true }
     end
     return { ok = true, changed = closing.changed, completed = false }
-end
-
-function Window:_outer_rows(dialog)
-    local config = Window.DIALOG_CONFIG[dialog]
-    if config then return config.outer_rows end
-    for _, record in ipairs(Window.STATUS_DIALOGS) do
-        if record.dialog == dialog then return record.outer_rows end
-    end
-    return -1
 end
 
 function Window:_contains_dialog(dialog)

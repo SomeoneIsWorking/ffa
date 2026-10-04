@@ -1,7 +1,7 @@
 ---
 id: 114
 title: Port FFA progression thresholds and level-up choice state
-status: partial
+status: resolved
 symptom: Native XP rewards saturate but never compare FFA's next-level threshold or enter the four-choice stat upgrade flow.
 tags: love,progression,level-up,S010,S016
 created: 2026-08-30
@@ -46,3 +46,11 @@ has 0; the preview window starts at press+2 rather than press+1; `$15`'s content
 its handoff. One structural gap: the guest alternates `$18`/`$19` one row per tick because two layers are
 open at once, and the native window never opens two transitioning layers. **159/159 is still the acceptance
 target** and porting those latencies is separate RE — recorded, not faked (issue 0150).
+
+
+## Resolution (2026-10-04) — the oracle runs, and it is 159/159
+
+The rules were always ported and exact. The lifecycle differential now runs and is **159/159 ordered events
+exact** against the guest, closing the 88 events this issue recorded as unresolved menu-dispatcher
+latencies (see issue 0150). The final state agrees exactly: level 2, stats `[3,4,2,3]`, all five input
+stages, 343 ticks on both sides.

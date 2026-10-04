@@ -92,6 +92,73 @@ local OP = {
     [0xFD] = { name = "spawn_npc", shape = "u8", handler = 0x2820 },  -- scriptOpCodeSpawnNPC, bank00 $2820
 }
 
+-- The NPC script-movement families. The guest spells one block out eight times over -- once per NPC
+-- row for objects 7..13 (scriptOpCodeNpc1..7) and once for the follower -- and every handler is the
+-- same six instructions: `call checkForFollower / add A, row / ld C, A / ld A, behavior / call
+-- scriptObjectBehaviorMove / ret`. So the row base and the operation offset are all that differ, and
+-- both are stated here once instead of eighty times.
+--
+-- `handler` is the guest's own handler, checked against bank02 $4576 by
+-- tools/check_room_script_opcodes.py; `behavior` is the byte the handler loads into A and
+-- scriptObjectBehaviorMove ($2879) hands to bank03 objectBehaviorMove ($4B70), which stores it in the
+-- NPC's runtime record. `npc` is the row number the handler adds to checkForFollower's answer, so a
+-- mounted follower shifts it up one record exactly as bank00 $125F does.
+--
+-- `slot` is the offset within the row's opcode block: the guest leaves $x2/$x3 for
+-- scriptOpCodeFullHealDummyFA and $xC-$xF for scriptOpCodeNOP, which is why a row's movement opcodes
+-- are $10, $11, $16, $17, $18, $1A and $1B rather than nine consecutive bytes. The handler offsets are
+-- the guest's own: NPC row N's block starts at $125C + (N - 1) * $74, so
+-- scriptOpCodeNpc1StepForward is $125C and scriptOpCodeNpc7WalkSpeedDefault is $157C.
+--
+-- The tenth operation, set-position, is NOT in this table. scriptNpcSetPosition ($123E) decodes
+-- exactly -- two one-based tile operands -- but the placement it performs lives in updateNpcPosition
+-- (03:4AF9), which no LÖVE owner reproduces, so those eight opcodes stay unported and refuse by name
+-- rather than appearing here as a movement this interpreter cannot make.
+local MOVEMENT_ROW_STRIDE = 0x74
+local MOVEMENT_OPERATIONS = {
+    { slot = 0x00, offset = 0x00, follower_offset = 0x00, name = "npc_step_forward", behavior = 0x04 },
+    { slot = 0x01, offset = 0x0C, follower_offset = 0x0D, name = "npc_step_backward", behavior = 0x05 },
+    { slot = 0x06, offset = 0x18, follower_offset = 0x1A, name = "npc_face_right", behavior = 0x1C },
+    { slot = 0x07, offset = 0x24, follower_offset = 0x27, name = "npc_face_left", behavior = 0x1D },
+    { slot = 0x04, offset = 0x30, follower_offset = 0x34, name = "npc_face_up", behavior = 0x1E },
+    { slot = 0x05, offset = 0x3C, follower_offset = 0x41, name = "npc_face_down", behavior = 0x1F },
+    { slot = 0x08, offset = 0x48, follower_offset = 0x4E, name = "npc_delete" },
+    { slot = 0x0A, offset = 0x5C, follower_offset = 0x6E, name = "npc_walk_speed_4", behavior = 0x0E },
+    { slot = 0x0B, offset = 0x68, follower_offset = 0x7B, name = "npc_walk_speed_default",
+        behavior = 0x0F },
+}
+
+-- No handler in this family reads a byte from the script pointer, so a decoded movement instruction is
+-- exactly its opcode byte and `shape` is one shape for all of them.
+--
+-- `npc_row` is the row number the handler adds to checkForFollower's answer, so 0 is NPC 1 and 6 is
+-- NPC 7. The follower's row loads C with $00 in place of an `add A, row`, so its row number is also 0
+-- -- the guest really does send both it and NPC 1 to the same record -- and `follower` is what tells
+-- the two apart, because the follower's handlers branch to noFollower while the NPC rows do not.
+for _, operation in ipairs(MOVEMENT_OPERATIONS) do
+    for row = 0, 6 do
+        OP[0x10 + row * 0x10 + operation.slot] = {
+            name = operation.name,
+            shape = "npc_movement",
+            handler = 0x125C + row * MOVEMENT_ROW_STRIDE + operation.offset,
+            npc_row = row,
+            follower = false,
+            behavior = operation.behavior,
+        }
+    end
+    -- The follower row is $90-$9B with its handlers at $1606-$168D: the same six instructions, with
+    -- `ld C, $00` where the NPC rows add their row number and a `jr NZ, noFollower` in front of every
+    -- operation but set-position, which steps over its two operands when there is no follower.
+    OP[0x90 + operation.slot] = {
+        name = operation.name,
+        shape = "npc_movement",
+        handler = 0x1606 + operation.follower_offset,
+        npc_row = 0,
+        follower = true,
+        behavior = operation.behavior,
+    }
+end
+
 -- scriptOpCodeNOP, bank00 $3f01: `call getNextScriptInstruction` and nothing else. The dispatch
 -- table points 48 opcodes at it -- the gaps each NPC row leaves where a second walk-speed pair used
 -- to be, plus a handful of spare slots -- so a script that reaches one of those slots runs on in
@@ -136,6 +203,26 @@ function Program.opcode_count()
     return total
 end
 
+-- The guest's dispatch table, read out of the ROM rather than out of the table above.
+-- getScriptOpcodeFunction ($4567) indexes scriptOpcodeTable with the opcode byte doubled, so entry n is
+-- the bank $00 handler for opcode n, and there is no opcode outside the 256 entries.
+--
+-- This exists for the UNPORTED opcodes. The table above names the handlers this interpreter executes,
+-- so a refusal for an operation outside it has no handler to quote from there -- and a refusal that
+-- cannot say which guest routine the game would have called is a wall, not a direction. Reading the same
+-- bytes the dispatcher reads gives every refusal its guest handler, and it is the same address
+-- tools/check_room_script_opcodes.py compares against rom.sym.
+function Program.dispatch_handler(rom, opcode)
+    if type(rom) ~= "string" or type(opcode) ~= "number" or opcode ~= math.floor(opcode)
+        or opcode < 0 or opcode >= Program.DISPATCH_ENTRIES then
+        return nil
+    end
+    local offset = Program.DISPATCH_BANK * 0x4000 + (Program.DISPATCH_ADDRESS - 0x4000) + opcode * 2
+    local low, high = rom:byte(offset + 1), rom:byte(offset + 2)
+    if low == nil or high == nil then return nil end
+    return low + high * 0x100
+end
+
 local function failure(message)
     return { ok = false, error = message }
 end
@@ -160,8 +247,26 @@ local function message_end(rom, cursor, limit)
     return nil
 end
 
+-- The guest's dispatch table, read out of the ROM: a sixteen-bit bank $00 CPU address at
+-- DISPATCH_ADDRESS + opcode * 2. getScriptOpcodeFunction ($4567) indexes that table with the opcode byte
+-- doubled, so entry n is the handler for opcode n, and there is no opcode outside the 256 entries.
+function Program.dispatch_handler(rom, opcode)
+    if type(rom) ~= "string" or type(opcode) ~= "number" or opcode < 0
+        or opcode >= Program.DISPATCH_ENTRIES then return nil end
+    local offset = Program.DISPATCH_BANK * 0x4000 + (Program.DISPATCH_ADDRESS - 0x4000) + opcode * 2
+    local low = rom:byte(offset + 1)
+    local high = rom:byte(offset + 2)
+    if low == nil or high == nil then return nil end
+    return low + high * 0x100
+end
+
+-- An unported opcode's boundary carries the guest's own handler for it, read from that table. The
+-- interpreter's table only holds the operations this port executes, so without the ROM the refusal at
+-- an unported opcode could name the opcode byte and its address but not the routine -- and the routine
+-- is the fact a reader needs to work from.
 local function unsupported_at(rom, at, opcode)
-    return { opcode = opcode, at = at, source = Pointers.source_for_file_offset(at) }
+    return { opcode = opcode, at = at, source = Pointers.source_for_file_offset(at),
+        handler = Program.dispatch_handler(rom, opcode) }
 end
 
 local function decode_one(rom, source)
@@ -248,6 +353,14 @@ local function decode_one(rom, source)
             if not y then return failure(err) end
             cursor = cursor + 3
             instruction.tile, instruction.x, instruction.y = tile, x, y
+        elseif shape == "npc_movement" then
+            -- No operand bytes: every handler in this family is six instructions that read nothing
+            -- from the script pointer. The row number, the follower's branch and the action byte are
+            -- the handler's own constants, carried here because the runner hands them to the movement
+            -- owner.
+            instruction.npc = entry.npc_row
+            instruction.follower = entry.follower == true
+            instruction.behavior = entry.behavior
         elseif shape == "u16le" then
             -- Every 16-bit script operand is read low byte first: sGIVE_MONEY and sTAKE_MONEY both
             -- load `E, [HL]` then `D, [HL]` (bank00 $3A47, $3A6A), as does sGIVE_XP ($3A05).
@@ -341,6 +454,20 @@ function Program.validate(program)
                 or not valid_byte(instruction.x) or not valid_byte(instruction.y) then
                 return failure("room story room-tile instruction has invalid size or bytes")
             end
+        elseif shape == "npc_movement" then
+            if size ~= 1 or not valid_byte(instruction.npc) or instruction.npc > 7 then
+                return failure("room story NPC movement instruction has no valid runtime row")
+            end
+            if type(instruction.follower) ~= "boolean" then
+                return failure("room story NPC movement instruction does not say whether it came " ..
+                    "from the follower's row")
+            end
+            if OP[instruction.opcode].behavior ~= nil
+                and (not valid_byte(instruction.behavior)
+                    or OP[instruction.opcode].behavior ~= instruction.behavior) then
+                return failure("room story NPC movement instruction disagrees with its handler's "
+                    .. "action byte")
+            end
         elseif shape == "u8" then
             if size ~= 2 or not valid_byte(instruction.operand) then
                 return failure("room story operand instruction has invalid size or byte")
@@ -367,11 +494,18 @@ function Program.validate(program)
     elseif program.instructions[#program.instructions].op ~= "end" then
         return failure("room story program has no end instruction")
     end
+    -- A branch target must land on an instruction boundary this program decoded. A target at or after
+    -- the first byte the program did NOT decode is a different case: the guest's script bytes are one
+    -- shared stream, so a condition may jump into a tail this program leaves to the unported opcodes or
+    -- past its own `end` into the next script. Those bytes belong to whichever program decodes them,
+    -- and refusing a program for naming one would lose a script the guest runs.
+    local first_undecoded = program.unsupported and program.unsupported.at
+        or program.instructions[#program.instructions].next
     for _, instruction in ipairs(program.instructions) do
         if instruction.op == "else" or instruction.op == "if_flags"
             or instruction.op == "if_triggered_on" or instruction.op == "if_triggered_off" then
             local target = instruction.jump
-            local opaque_target = program.unsupported and target >= program.unsupported.at
+            local opaque_target = type(target) == "number" and target >= first_undecoded
                 and target < program.start + Program.MAX_BYTES
             if type(target) ~= "number" or target < instruction.next
                 or not (offsets[target] or opaque_target) then

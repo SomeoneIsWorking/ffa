@@ -8,37 +8,46 @@ local AttackPlacement = require("love.game.attack_record_placement")
 
 -- The seven-slot attack-object table and its dispatcher pass (bank01
 -- runPlayerAttackObjectFunctions $52b3). One pass walks all seven slots and runs whichever
--- function state each holds; a slot that retires during the pass does not stop the others.
+-- function state each holds; a slot that retires during the pass does not stop the others, and a
+-- slot whose function byte is $00 is skipped entirely rather than dispatched into attackObjectFunctionNop
+-- ($52bc-$52bd), so it contributes nothing to the survivor count C.
 --
 -- Placement fires from inside that pass, once per record application, which is the guest's own
 -- frequency: bank00's tile seam runs when moveGridlessObject moves a slot, not once per tick. The
--- previous shape resolved the current record at begin, again at the top of tick and again at the
--- bottom, so a steady tick queried the collision seam three times for a sprite the guest draws
--- zero times.
+-- enemy scan rides that same seam for the same reason (see _scan), so a steady tick queries neither.
+--
+-- wMainGameState is NOT owned here. Attack owns that byte (see love/game/attack.lua): the launch,
+-- the state-$02 gate and the two $00 restores are writes to it, and a second copy is how issue 142
+-- lost the connection between the table and the player state.
 local AttackRuntime = {}
 AttackRuntime.__index = AttackRuntime
 
 AttackRuntime.SLOT_COUNT = 7
--- bank00 initSpecialAttackTimer $2ec9: the special attack's own budget, in ticks.
+
+-- bank00 initSpecialAttackTimer $2ec9 arms timer $01e0 from timerNew, bank01 useSpecialAttack
+-- $5a8f-$5a92 starts it, and bank01 gameStateSpecialAttack $4ddf is what checks it. The budget is
+-- 480 ticks: the guest producer measures it by running the real timer and the differential compares
+-- all three of its samples (launch frame $01e0, one tick before expiry, expiry).
 AttackRuntime.SPECIAL_ATTACK_TICKS = 480
+
 
 function AttackRuntime.new()
     return setmetatable({
         timeline = nil,
         player_combat = nil,
         random_state = nil,
-        hit_targets = {},
         last_hit_target = -1,
         last_collision_direction = 0,
         last_hit_damage = -1,
+        collision_scans = 0,
         source_projector = nil,
         collision_query = nil,
         spell_attack = nil,
         sound_effect_request = nil,
         last_error = nil,
+        last_pass = nil,
         slots = {},
         special_timer = 0,
-        main_game_state = 0,
     }, AttackRuntime)
 end
 
@@ -56,11 +65,22 @@ end
 
 -- The player's attack occupies the slot its frame header names (bank01 playerAttackObjectInit
 -- $59d0), so the slot index is data rather than a fixed constant.
--- The launch is two guest calls, not one: bank01 playerUseWeaponOrItem ($5ba8) writes
--- wAttackFrameSpeedTimers[slot] = 1 and wAttackFrameSteps[slot] = 0, then $5b3c calls
--- attackObjectFunctionNormal. So the launch frame itself runs the speed tick, queries the tile seam,
--- uploads the sprite and advances the step -- and retires on the spot when the collision is refused,
--- which is what restores normal input in that same frame (issue 142).
+--
+-- The launch is three guest steps, not one: bank01 playerUseWeaponOrItem ($5ba8) writes
+-- wAttackFrameSpeedTimers[slot] = 1 and wAttackFrameSteps[slot] = 0, $5b33-$5b37 writes function
+-- $01 into that one slot, then $5b3c calls attackObjectFunctionNormal. So the launch frame itself
+-- runs the speed tick, queries the tile seam, uploads the sprite and advances the step -- and
+-- retires on the spot when the collision is refused, which is what restores normal input in that
+-- same frame (issue 142).
+--
+-- The return value is the guest's own launch flag. $5b3c ends with `ld A,C / or A,$00 / ret`, and C
+-- is the launched slot's `inc C`, so Z means that one slot retired in the launch frame. bank01
+-- .a_or_b_button branches on it at $4a5f and restores wMainGameState to $00 at $4a68.
+--
+-- The launch writes one slot and clears nothing. Clearing the whole table here retired live slots
+-- the guest never touches -- playerAttackObjectInit ($59d0) and playerAttackDestroy ($5d82) are
+-- separate routines and the launch calls neither -- which is how a launch could leave the player in
+-- attack state $02 with no slot and no scheduled completion.
 function AttackRuntime:begin(frame_definition, program, facing, position, targets, spell_attack)
     local slot = ActiveAttack.new(0)
     if not slot:begin(frame_definition, program, facing, position) then
@@ -71,12 +91,10 @@ function AttackRuntime:begin(frame_definition, program, facing, position, target
         return false
     end
     slot.slot = index
-    self.slots = {}
     self.slots[index + 1] = slot
     self.timeline = slot
     self.spell_attack = spell_attack
     self.special_timer = spell_attack and AttackRuntime.SPECIAL_ATTACK_TICKS or 0
-    self.hit_targets = {}
     self.last_hit_target = -1
     self.last_collision_direction = 0
     self.last_hit_damage = -1
@@ -85,58 +103,102 @@ function AttackRuntime:begin(frame_definition, program, facing, position, target
         return self:_placement_verdict(active, candidate)
     end)
     if not launched.ok then
+        -- A control byte this port does not model refuses from inside the launch's own function call, so
+        -- the slot has already applied its record and is still live. Nothing in the guest refuses here,
+        -- so this is the one-slot form: the launched slot stops and the other six are left alone, which
+        -- is how a stopped slot reads in WRAM.
         self.last_error = launched.error
-        self:_reset()
+        self:_retire_slot(index)
         return false
     end
     if not slot.active then
-        -- The launch frame retired on the spot. The guest keeps the slot in its table with the
-        -- function byte at $00, so the entry stays observable here rather than vanishing.
-        self:_reset()
-        self.slots[index + 1] = slot
-        self.timeline = slot
+        -- The launch frame retired on the spot, which is the guest's `or A,$00` at $5b40 returning
+        -- Z. The guest keeps the slot in its table with the function byte at $00, so the entry stays
+        -- observable here rather than vanishing.
         return false
     end
-    if not self:_resolve_current(slot, targets) then
-        self:_reset()
-        return false
-    end
+    self:_scan(slot, targets)
     return true
 end
 
-function AttackRuntime:tick(targets, input_direction)
+-- bank01 runPlayerAttackObjectFunctions ($52b3): one pass over the seven bytes of
+-- wAttackFrameFunctions. A slot whose byte is $00 is skipped without being called ($52bc-$52bd),
+-- every other slot runs whichever function its byte names, and C is incremented by each function
+-- that leaves its slot live. $52c9-$52ca then loads C and compares it with zero, so the routine's
+-- flag is Z exactly when nothing survived -- which is the flag bank01 .a_or_b_button branches on at
+-- $4a5f and gameStateAttack branches on at $4ecd.
+--
+-- The pass runs whatever the table holds. A table with no live slot is not "nothing to do": the
+-- zero-survivor pass is precisely what ends the player's attack state, and bank01 gameStateAttack
+-- calls the dispatcher unconditionally at $4eca once its state-$02 gate has passed. A caller that
+-- skips the pass for an empty table cannot distinguish "still attacking" from "already finished".
+--
+-- `ran` is whether the pass had a slot to dispatch into and `survivors` is the guest's C. They are
+-- not the same question, and the lifecycle owner needs the second one.
+function AttackRuntime:dispatch_pass(targets, input_direction)
     local ran = false
+    local survivors = 0
     for index = 1, AttackRuntime.SLOT_COUNT do
         local slot = self.slots[index]
         if slot then
             ran = true
+            -- bank00 $0938: the object move is where the scan runs, and the seam is this callback. A
+            -- record application that never reached the seam -- one that only waited on the speed timer
+            -- -- did not scan, which is the frequency the guest's own recovery transition depends on.
+            local applied = false
             local result = slot:tick(input_direction or 0, function(active, candidate)
+                applied = true
                 return self:_placement_verdict(active, candidate)
             end)
             if not result.ok then
+                -- The same refusal as the launch: the slot that refused stops and contributes no
+                -- survivor, and the rest of the table is untouched.
                 self.last_error = result.error
-                self:_reset()
-                return true
+                self:_retire_slot(index - 1)
+                return { ok = false, ran = ran, survivors = survivors }
             end
-            self:_resolve_current(slot, targets)
+            if applied then
+                self:_scan(slot, targets)
+            end
+            survivors = survivors + (result.survivors or 0)
         end
     end
-    if self.special_timer > 0 then
+    return { ok = true, ran = ran, survivors = survivors }
+end
+
+-- One whole continuing frame: the dispatcher pass plus the two things bank01 runs around it. That is
+-- bank01 gameStateAttack $4ea9-$4ee1 with the state writes left out, because Attack owns that byte.
+--
+--   $4ddf  gameStateSpecialAttack's timerCheckExpiredOrTickAllTimers -- the special attack's budget
+--   $4ea0  playerAttackDestroy once that budget has run out
+--   $4ebc  call_00_2f3e's player-animation refresh, which writes nothing into this table
+--
+-- The budget expiry deliberately does not restore wMainGameState itself. bank01 $4de3-$4ea5 does, but
+-- on the special attack's own state $05; under attack state $02 the expiry is just a pass that leaves
+-- no survivor, and $4edc decides what that means. So the expiry tears the table down and republishes C.
+--
+-- `last_pass` carries the pass result so a caller branching on bank01 $52c9's C can read the flag after
+-- the frame has also spent the budget, and `ran` says whether the pass had a slot to dispatch into --
+-- which is how a continuation is told from a frame the gate skipped.
+function AttackRuntime:tick(targets, input_direction)
+    local pass = self:dispatch_pass(targets, input_direction)
+    if pass.ok and self.special_timer > 0 then
         self.special_timer = self.special_timer - 1
         if self.special_timer == 0 then
-            for index = 1, AttackRuntime.SLOT_COUNT do
-                local slot = self.slots[index]
-                if slot and slot.active then
-                    slot:retire()
-                end
-            end
+            -- bank01 $4ea0: playerAttackDestroy, the routine that does walk all seven slots.
+            self:_destroy_all()
+            pass = { ok = true, ran = true, survivors = 0 }
         end
+    end
+    self.last_pass = pass
+    if not pass.ok then
+        return pass.ran
     end
     self:_publish_follow_up(targets)
     if not self:is_active() then
         self:_reset()
     end
-    return ran
+    return pass.ran
 end
 
 function AttackRuntime:is_active()
@@ -157,25 +219,40 @@ function AttackRuntime:special_timer_remaining()
     return self.special_timer
 end
 
--- bank01's state-01 conversion writes the main game state directly; the session reads it back here
--- rather than the runtime reaching into the simulation.
-function AttackRuntime:main_game_state()
-    return self.main_game_state
+-- bank01 playerAttackObjectInit ($59d0) resets one slot: collision class $40, the $00f8 start
+-- position and the function byte $00. This is the one-slot form, which is what bank01 $5b3c reaches
+-- from inside attackObjectFunctionNormal when a record application refuses.
+--
+-- `slot_index` is the guest's own object id -- the same value BC carries and the same value a frame
+-- header names. wAttackFrameFunctions is addressed from zero; this table is addressed from one, so the
+-- conversion lives here and the callers pass the guest's number. Getting that wrong retires nothing at
+-- all, silently, because the wrong entry is simply absent.
+function AttackRuntime:_retire_slot(slot_index)
+    local slot = self.slots[slot_index + 1]
+    if slot and slot.active then
+        slot:retire()
+    end
 end
 
--- Retire every live slot and drop the spell context, keeping the seven-entry table itself: the
--- guest's wAttackFrameFunctions is a fixed seven bytes, so a retired slot reports function $00
--- rather than disappearing, and a probe can still read what the launch left behind.
-function AttackRuntime:_reset()
+-- bank01 playerAttackDestroy ($5d82): walk the seven bytes once and call playerAttackObjectInit on
+-- every nonzero one. That routine writes no program step, so a whole-table teardown takes the
+-- step-preserving retirement -- a spent special attack budget at $4ea0 and a session leaving the
+-- attack. The seven-byte table itself survives, so a retired slot still reports function $00 rather
+-- than disappearing, and a probe can read what the launch left behind.
+function AttackRuntime:_destroy_all()
     for index = 1, AttackRuntime.SLOT_COUNT do
         local slot = self.slots[index]
         if slot and slot.active then
-            slot:retire()
+            slot:retire_preserving_step()
         end
     end
     self.timeline = nil
     self.spell_attack = nil
     self.special_timer = 0
+end
+
+function AttackRuntime:_reset()
+    self:_destroy_all()
 end
 
 function AttackRuntime:_placement_verdict(slot, candidate)
@@ -195,31 +272,50 @@ function AttackRuntime:_placement_verdict(slot, candidate)
     return collision
 end
 
-function AttackRuntime:_resolve_current(slot, targets)
+-- One collision scan, at the guest's own frequency.
+--
+-- bank00 moveGridlessObject ($08d4) is where the tile seam runs, and the enemy scan rides behind it:
+-- bank00 $0938 is moveObject's call into checkNpcsForCollisions, which is bank02 $4244's scan that
+-- stops at the first nonzero response and hands each hit to bank03 processHitNpc ($4a26). So a scan
+-- belongs to a record application, not to a tick. A steady tick applies no record, the guest moves
+-- nothing, and therefore scans nothing -- which is why a pass that is only waiting on the speed timer
+-- must not resolve the current record.
+--
+-- The two positions are different spaces and both are needed. The placement candidate is the
+-- unsigned-byte source pixel the tile seam asks about (AttackPlacement.candidate); the overlap test
+-- runs in the room's voxel space (AttackPlacement.position). The candidate is deliberately not reused
+-- here: it has no z, and passing it as the attack position would scan in source pixels.
+--
+-- `direction` is the guest's register D, not the frame's launch facing: bank01
+-- attackObjectFunctionNormal reloads D from the slot's own direction byte at $5509-$5511 before its
+-- moveObject call, so a steered or re-entered slot keeps the direction it had. Only the facing code
+-- travels: bank03 processHitNpc's checkObjectsCollisionDirection ($4a63) and every `and A,$0f` in the
+-- caller's direction chain read the low nibble, and the diagonals carry bit 7 to say "flip the
+-- diagonal", so $84 is facing $04 and not facing $84.
+function AttackRuntime:_scan(slot, targets)
     if not slot or not slot.active or not slot.current_record then
         return true
     end
     self.last_error = nil
     local anchor = slot.source_position
-    local source = self.source_projector and self.source_projector(anchor) or nil
-    local candidate = AttackPlacement.candidate(source, slot.current_record)
-    if not candidate then
+    if not AttackPlacement.candidate(self.source_projector and self.source_projector(anchor) or nil,
+        slot.current_record) then
         self.last_error = "attack record has no source-pixel destination"
         return false
     end
+    self.collision_scans = self.collision_scans + 1
     local attack = {
         object_id = slot.definition.object_id,
         collision_flags = slot.definition.collision_flags,
         range_pixels = slot.definition.range_pixels,
         record = slot.current_record,
         position = AttackPlacement.position(anchor, slot.current_record),
-        direction = ActiveAttack.FACING_DIRECTION_MASKS[slot.facing + 1],
+        direction = slot.runtime.selector % 16,
     }
     local hit = Combat.first_player_attack_hit(attack, targets or {})
-    if not hit.hit or self.hit_targets[hit.target_id] then
+    if not hit.hit then
         return true
     end
-    self.hit_targets[hit.target_id] = true
     self.last_hit_target = hit.target_id
     self.last_collision_direction = hit.collision_direction
     self:_apply_hit(targets or {}, hit)
@@ -246,7 +342,7 @@ function AttackRuntime:_publish_follow_up(targets)
     if slot:begin_follow_up(follow_up_frame, stream) then
         self.slots[(slot.slot or 0) + 1] = slot
         self.timeline = slot
-        self:_resolve_current(slot, targets)
+        self:_scan(slot, targets)
     end
 end
 

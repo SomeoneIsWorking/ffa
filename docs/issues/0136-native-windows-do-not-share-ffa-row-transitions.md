@@ -1,7 +1,7 @@
 ---
 id: 136
 title: Native windows do not share FFA row transitions
-status: partial
+status: resolved
 symptom: Native messages appear and disappear atomically, while status-window closing drops the bottom row first instead of restoring covered rows from the top
 tags: love,window,timing,presentation,S006,S016
 created: 2026-09-04
@@ -52,3 +52,20 @@ Two things are **not** matched and are recorded rather than papered over:
 The stale `$12` layer this area also carried is gone: at the preview handoff `active_dialog` becomes `$1a`
 on that tick, so `Window:view()` no longer synthesizes a `$12` layer carrying the completed `$18`
 transition's 6/6 rows.
+
+
+## Resolution (2026-10-04) — the rows are exact; the dispatcher ladder closed the rest
+
+Every `frame_setup` and `frame_row` the guest emits for `$21`, `$12`, `$13` and `$14` is now reproduced, and
+`tools/check_level_up_lifecycle_oracle.py` is **159/159 ordered events exact**. The two gaps this issue
+recorded are closed:
+
+1. **Two simultaneously transitioning layers** — resolved by the menu-dispatcher ladder
+   (`love/game/menu_dispatch_latency.lua`). The guest alternates `$18`/`$19` one row each per tick because
+   both are open at once, and the window now reproduces that; `$19`'s 3 rows plus a 3-row `$18` redraw match
+   the guest's ticks 259-266.
+2. **Dispatcher tick latency** — resolved by the same owner, so every hop is exactly one menu tick (see
+   issue 0150 for the recovered arithmetic).
+
+The one thing this issue's own measurement got wrong, now corrected: the level-up differential is
+**159/159**, not "the rows match and the rest is a gap".

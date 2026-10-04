@@ -128,6 +128,37 @@ function TRANSITIONS.halt(runner)
     return nil
 end
 
+-- The NPC script-movement families, all of them one transition. Every handler in the eight blocks is
+-- `call checkForFollower / add A, row / ld C, A / ld A, behavior / call scriptObjectBehaviorMove`, so
+-- what reaches the effect owner is the row number and the action byte, both decoded from the
+-- handler's own constants, and what comes back is one decision: objectBehaviorMove's Z flag.
+--
+-- scriptObjectBehaviorMove returns through `ret NZ` ($287e) when it could not queue, so the guest
+-- fetches nothing and the SAME opcode runs again next frame -- that is how a script's second movement
+-- waits for its first one to finish rather than overriding it. This transition reads the flag
+-- directly: advance only when the guest would, and otherwise leave the frame on the instruction so the
+-- next tick re-runs it. A movement the effect owner cannot perform returns `ok = false`, which fails
+-- the script by name; nothing here reports a movement that did not happen.
+local function npc_movement(runner, frame, instruction)
+    local result = runner.effects:execute({ op = instruction.op, npc = instruction.npc,
+        behavior = instruction.behavior })
+    if not result.ok then
+        return false, "room story " .. instruction.op .. " failed: " .. result.error
+    end
+    runner.last_event.effect = result
+    if result.queued then
+        frame.instruction = frame.instruction + 1
+    end
+    return nil
+end
+
+for _, operation in ipairs({
+    "npc_step_forward", "npc_step_backward", "npc_face_right", "npc_face_left", "npc_face_up",
+    "npc_face_down", "npc_walk_speed_4", "npc_walk_speed_default", "npc_delete",
+}) do
+    TRANSITIONS[operation] = npc_movement
+end
+
 -- scriptOpCodeAltNOP (bank00 $3A01) and scriptOpCodeNOP (bank00 $3F01) are both exactly "fetch the
 -- next instruction": no effect, no operand. Reaching either must advance, because the guest's own
 -- dispatch table treats them as operations rather than as gaps in the script.
@@ -258,6 +289,17 @@ TRANSITIONS.fade_to_black = visual_effect
 TRANSITIONS.flash_screen = visual_effect
 TRANSITIONS.shake_screen = visual_effect
 
+-- The nine NPC script-movement operations ($10-$1B, $20-$2B ... $70-$7B and $90-$9B, less the tenth,
+-- set-position, which refuses). Each is the guest's `checkForFollower / add A, row / ld C, A / ld A,
+-- action / call scriptObjectBehaviorMove`, so the operation names the handler's action byte and the
+-- row its handler adds; the row's follower and queue semantics belong to the movement owner.
+--
+-- The advance decision is the owner's, because it is the guest's: scriptObjectBehaviorMove ($2879)
+-- calls getNextScriptInstruction only when bank03 objectBehaviorMove ($4B70) returns Z set. A record
+-- that is already moving returns with Z clear, so the pointer stays where it was and this same
+-- opcode runs again next frame -- the script waits for the running move, then issues its own. Leaving
+-- the instruction in place is that wait; advancing on the owner's word and nothing else is the guest's
+-- branch, not a timer this runner invented.
 function Runner.new(programs, effects)
     local self = setmetatable({ programs = programs or {}, effects = effects, indices = {}, frames = {},
         trigger = {}, state = Runner.IDLE, pending = {}, last_event = {}, error = "" }, Runner)
@@ -372,6 +414,21 @@ function Runner:acknowledge_message()
     return self:_snapshot(true)
 end
 
+-- moveObjectsDuringScript (bank03 $4B4F) runs once per frame for every object a script's movement
+-- opcodes put in wObjectsMovingDuringScript, whether or not the script itself is waiting on a message.
+-- The session pumps it before it asks the runner for the next instruction, so an NPC a script moved
+-- keeps moving while its script is parked on a dialog box.
+function Runner:pump()
+    if type(self.effects) ~= "table" or type(self.effects.tick_npc_movement) ~= "function" then
+        return nil
+    end
+    local result = self.effects:tick_npc_movement()
+    if type(result) == "table" and result.ok == false then
+        return self:_fail("room story NPC movement failed: " .. tostring(result.error))
+    end
+    return result
+end
+
 function Runner:is_active()
     return self.state == Runner.RUNNING or self.state == Runner.WAITING_MESSAGE
         or self.state == Runner.WAITING_DELAY or self.state == Runner.WAITING_PLAYER_STEP
@@ -384,8 +441,13 @@ end
 function Runner:_boundary_message(program)
     local boundary = program and program.unsupported
     if boundary then
-        local entry = Program.handler_for(boundary.opcode)
-        local handler = entry and string.format(" (guest handler $%04x)", entry.handler)
+        -- Two sources for the same sixteen-bit bank $00 address: the ported table for an opcode this
+        -- interpreter knows, and the ROM's own scriptOpcodeTable for one it does not. An unported opcode
+        -- is by definition absent from the first, so quoting the second is what keeps a refusal naming
+        -- the guest routine the game would have called.
+        local ported = Program.handler_for(boundary.opcode)
+        local address = ported or boundary.handler
+        local handler = address and string.format(" (guest handler $%04x)", address)
             or " (guest handler not identified)"
         return string.format("room story opcode $%02x at $%x is not ported%s",
             boundary.opcode, boundary.at, handler)

@@ -65,3 +65,14 @@ retired slot stays in the table with its function byte at `$00` rather than bein
 Carried forward: the state-2 conversion (control bit 2) and the flying sword (control kind 5) still
 refuse by name instead of running, and issue 142's blocked-launch input recovery is not wired into
 the session.
+
+## `$5d82` — the third retirement form (2026-10-04)
+
+The function states and special timer above were already ported and differentially exact; the addresses
+were verified against the disassembly rather than re-derived. What was still missing is the **third
+retirement form**. `destroyObject`'s ordinary fill writes `$ff` over the slot, but `$5d82
+playerAttackDestroy` preserves the step while destroying — distinct behaviour, and the form the launch
+never reaches on its own. Added as `retire_preserving_step`.
+
+What remains open is the organic corpus: `EXPECTED_ACTIONS` in the reserved guest producer is forced, so
+there is still no organically selected action case (see issue 0109).

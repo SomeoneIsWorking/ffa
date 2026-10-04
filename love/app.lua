@@ -1,23 +1,12 @@
 local Input = require("love.input")
 local Simulation = require("love.game.simulation")
 local Attack = require("love.game.attack")
-local Terrain = require("love.world.terrain")
-local Props = require("love.world.props")
 local PropCollision = require("love.world.prop_collision")
-local Player = require("love.assets.player")
-local AttackAssets = require("love.assets.attack")
-local Map00CollisionAssets = require("love.assets.map00_collision")
-local Map00Art = require("love.assets.map00_art")
-local RoomArtRuntime = require("love.game.room_art_runtime")
-local HudTiles = require("love.assets.hud_tiles")
 local ActiveAttack = require("love.game.active_attack")
 local AttackRuntime = require("love.game.attack_runtime")
 local NpcRuntime = require("love.game.npc_runtime")
-local ProjectileAssets = require("love.assets.projectile")
 local ProjectileRuntime = require("love.game.projectile_runtime")
 local PlayerCombat = require("love.game.player_combat")
-local ItemTables = require("love.assets.item_tables")
-local ProgressionAssets = require("love.assets.progression")
 local MessageController = require("love.game.message_controller")
 local PlayerStatus = require("love.game.player_status")
 local ShieldContactSession = require("love.game.player_shield_contact_session")
@@ -29,8 +18,9 @@ local SaveController = require("love.game.save_controller")
 local SessionSnapshot = require("love.game.session_snapshot")
 local NativeMenu = require("love.game.native_menu")
 local TitleScreen = require("love.game.title_screen")
+local TitleArtRender = require("love.render.title_art")
+local PresentationAssets = require("love.app.presentation_assets")
 local RomSetup = require("love.app.rom_setup")
-local Npc = require("love.assets.npc")
 local ChestSession = require("love.app.chest_session")
 local SessionBootstrap = require("love.app.session_bootstrap")
 local RoomStoryBootstrap = require("love.app.room_story_bootstrap")
@@ -46,6 +36,9 @@ local StatusHud = require("love.render.status_hud")
 local App = {}
 App.__index = App
 App.FIXED_STEP_SECONDS = 1 / 59.727500569606
+-- FFA's title room is 160x128 source pixels; presented at an integer scale so the art is
+-- point-filtered rather than resampled.
+App.TITLE_ART_SCALE = 4
 local FACING_INDEX = { east = 0, west = 1, north = 2, south = 3 }
 
 local function default_filesystem()
@@ -365,49 +358,16 @@ function App:load(rom_bytes)
     -- The playback owner exists for the whole session, ROM or not: the source owners call its
     -- request boundary unconditionally, so it must always answer.
     self.audio_session = AudioSession.new({ rom = rom })
-    local ok, decoded = pcall(function()
-        local world = Terrain.from_filesystem(self.filesystem, "data/diorama/terrain")
-        local props = {}
-        local props_path = "data/diorama/native-props.txt"
-        if self.filesystem:exists(props_path) then
-            local loaded_props, props_error = Props.from_filesystem(self.filesystem, props_path,
-                "data/diorama/voxels")
-            assert(loaded_props, props_error)
-            props = loaded_props
-        end
-        if not rom then return { world = world, props = props } end
-        local poses, player_error = Player.decode_pose_set(rom)
-        assert(poses, player_error)
-        local behavior, behavior_error = Npc.decode_behavior_table(rom)
-        assert(behavior, behavior_error)
-        local projectiles, projectile_error = ProjectileAssets.decode_definitions(rom)
-        assert(projectiles, projectile_error)
-        local items, item_error = ItemTables.decode_tables(rom)
-        assert(items, item_error)
-        local progression_tables, progression_error = ProgressionAssets.decode(rom)
-        assert(progression_tables, progression_error)
-        local attack_frame, attack_error = AttackAssets.decode_sword_frame(rom)
-        assert(attack_frame, attack_error)
-        local item_attack_set, item_attack_error = AttackAssets.decode_item_animation_set(rom)
-        assert(item_attack_set, item_attack_error)
-        local map_collision, collision_error = Map00CollisionAssets.decode(rom)
-        assert(map_collision, collision_error)
-        local map_art, art_error = Map00Art.decode(rom, map_collision)
-        assert(map_art, art_error)
-        local room_art_runtime
-        room_art_runtime, art_error = RoomArtRuntime.new(map_art)
-        assert(room_art_runtime, art_error)
-        local hud_tiles
-        hud_tiles, art_error = HudTiles.decode(rom)
-        assert(hud_tiles, art_error)
-        return { world = world, props = props, player_poses = poses, behavior_table = behavior.rows,
-            projectile_definitions = projectiles.definitions, item_tables = items,
-            progression_tables = progression_tables, attack_frame = attack_frame,
-            item_attack_frames = item_attack_set, map_collision = map_collision, map_art = map_art,
-            room_art_runtime = room_art_runtime, hud_tiles = hud_tiles }
-    end)
+    if rom then self.title_screen:attach_rom(rom) end
+    -- A decoder that raises is as much a provisioning failure as one that refuses, and both must land on
+    -- the error panel rather than tearing down the callback: the decoders index the ROM directly.
+    local ok, decoded = pcall(PresentationAssets.decode, self.filesystem, rom)
     if not ok then
-        self.error_message = decoded
+        self.error_message = tostring(decoded)
+        return
+    end
+    if not decoded.ok then
+        self.error_message = decoded.error
         return
     end
     self.world = decoded.world
@@ -574,10 +534,13 @@ function App:update(delta_seconds)
                 and self.attack:route_input(frame.newly_pressed_buttons, false, 0)
             if started then
                 self:start_attack(frame)
-            elseif self.attack_runtime:is_active() then
-                if self.attack_runtime:tick(self.targets) and not self.attack_runtime:is_active() then
-                    self.attack:finish_dispatch(false)
-                end
+            else
+                -- bank01 $4eae-$4ede: gated on state $02, then $4eca runs the pass unconditionally,
+                -- so an empty slot table still completes -- issue 0142's whole content.
+                self.attack_runtime:tick(self.targets)
+                self.attack:advance_attack_state(function()
+                    return self.attack_runtime.last_pass or { survivors = 0 }
+                end)
             end
             local movement = self.attack_runtime:is_active() and {} or frame.actions
             local npc_update = self.npc_runtime:tick(self.simulation.position, self.player_vitals.current_hp)
@@ -668,7 +631,13 @@ function App:draw()
     -- cannot exist without a decision, so the gameplay view is unreachable from here.
     if not self.simulation then
         love.graphics.clear(0.035, 0.047, 0.075, 1)
-        NativeMenuRender.draw(self.title_screen:view(), width, height)
+        local title = self.title_screen:view()
+        NativeMenuRender.draw(title, width, height)
+        -- FFA's crest and wordmark above the panel; a refused decode draws nothing.
+        if title.art then
+            if not self.title_art then self.title_art = assert(TitleArtRender.new(title.art)) end
+            self.title_art:draw(width, height, 1)
+        end
         return
     end
     Diorama.draw(self.world, self.simulation, width, height, self.props, self.actors,
@@ -692,6 +661,8 @@ end
 function App:release()
     if self.audio_session then assert(self.audio_session:release()) end
     self.audio_session = nil
+    if self.title_art then self.title_art:release() end
+    self.title_art = nil
     if self.status_hud then self.status_hud:release() end
     if self.hud_font then self.hud_font:release() end
     self.status_hud, self.hud_font = nil, nil

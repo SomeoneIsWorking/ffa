@@ -55,6 +55,9 @@ text
 | Audio session | Collect each tick's sound-effect and music requests and dispatch them into the playback owner, and own the host audio device boundary | love/game/audio_session.lua, love/game/audio_sink.lua | AudioSession.sound_effect, AudioSession.music_request, AudioSink |
 | New game | Project FFA's startup routine into the state a fresh session adopts | love/game/new_game_state.lua | NewGameState.from_rom |
 | Title screen | Own the New Game / Continue decision, the load-slot list and the cancel route, so no session exists before a choice | love/game/title_screen.lua, love/app/session_bootstrap.lua | TitleScreen.open, TitleScreen:tick |
+| Title art | Decode FFA's own title — room (1,1) of map `$07` via the ordinary tile engine — and present it; refuse rather than substitute | love/assets/title_art.lua, love/render/title_art.lua, love/game/title_screen.lua | TitleArt.decode, TitleArtRender:draw, TitleScreen:attach_rom |
+| Menu dispatcher | Own the per-tick ladder every menu hop costs, so no press advances the route on the call that carried it | love/game/menu_dispatch_latency.lua | Latency.dispatch, Latency.effects, Latency.shares_frame_tick |
+| Presentation assets | Own the one decode of every ROM-side presentation asset a session needs before a player owner exists | love/app/presentation_assets.lua | PresentationAssets.decode |
 | ROM assets | Validate the supplied ROM and decode bounded presentation tables | love/assets/, love/rom_source.lua, love/rom_store.lua | load, decode, provision |
 | Authored world | Parse terrain, props, supports, rooms, spawns and navigation | love/world/, data/diorama/ | load, floor_for_step, blocks_step |
 | Room presentation | Reconstruct room art and map-local visual events | love/game/room_art_runtime.lua, love/app/room_session.lua | room activation and draw projection |

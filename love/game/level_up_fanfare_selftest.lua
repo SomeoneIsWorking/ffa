@@ -21,6 +21,7 @@
 -- and read back off its dispatch log. No second request path is built here.
 
 local AudioSession = require("love.game.audio_session")
+local Input = require("love.input")
 local LevelUp = require("love.game.level_up")
 local PlayerMana = require("love.game.player_mana")
 local PlayerStats = require("love.game.player_stats")
@@ -178,25 +179,57 @@ local function run_preview_boundary()
         error("the level-up window did not complete within the source timing budget")
     end
 
+    local function ready()
+        local prompt = state:prompt()
+        return prompt ~= nil and prompt.ready == true and state.window_stage == nil
+    end
+
+    -- Press on every tick the prompt reads the joypad, until the predicate holds. The dispatcher ladder
+    -- costs real menu ticks (bank02's gameStateMenu runs one menu function per tick), so a press no
+    -- longer advances the route on the call that carried it -- and a press sent before the prompt is
+    -- ready is swallowed by the ladder, which is exactly what the immediacy this replaced looked like.
+    local function pump(predicate, what)
+        for _ = 1, 1024 do
+            assert(press(ready() and Input.A or 0).ok, what .. ": a menu tick refused")
+            if predicate() then return end
+        end
+        error("the level-up route never reached " .. what .. " within the source timing budget")
+    end
+
     assert(press(0).started)
     drain()
-    assert(press(Input_A).ok and state.phase == LevelUp.GROWTH_MESSAGE)
+    pump(function() return state.phase == LevelUp.GROWTH_MESSAGE and state.progression.level == 2 end,
+        "the level increment")
     drain()
-    assert(press(Input_A).ok and state.phase == LevelUp.SELECT)
+    pump(function() return state.phase == LevelUp.SELECT end, "the growth selection")
     drain()
-    assert(press(Input_DOWN).ok and state.cursor == 2)
-    assert(press(Input_A).ok and state.phase == LevelUp.CONFIRM)
+    for _ = 1, 1024 do
+        if state.cursor == 2 then break end
+        assert(press(ready() and Input_DOWN or 0).ok, "the growth cursor: a menu tick refused")
+    end
+    assert(state.cursor == 2, "a DOWN press must move the growth cursor to the second row")
+    pump(function() return state.phase == LevelUp.CONFIRM end, "the confirmation")
     assert(state.window_stage == "growth_preview")
     assert(state.window:view().active_dialog == 0x12)
 
+    -- jp_02_4f19 ($4f19) draws the preview's first $12 row inside the dispatcher tick that opens it, so
+    -- `preview_rows_drawn` starts at one and only the later rows are counted here. The guest prints four
+    -- $12 rows (ticks 292-295), which is that opening row plus these three.
     for expected = 1, 3 do
-        assert(press(0).ok and state.window.preview_visible_content_items == expected)
+        local stepped = press(0)
+        assert(stepped.ok and state.window.preview_visible_content_items == expected,
+            "the growth preview printed row " .. tostring(state.window.preview_visible_content_items)
+            .. " on its tick, expected " .. expected)
     end
+    assert(state.window:view().preview_rows_drawn == 4,
+        "the guest prints four $12 rows in the growth preview, the window counted "
+        .. tostring(state.window:view().preview_rows_drawn))
     local before = layer_shape(state.window)
-    assert(state.window.phase == Window.PRINTING, "the preview did not print its four rows")
-
-    -- The fourth preview tick is the handoff: the guest leaves the $12 preview rows and draws $1a.
-    assert(press(0).ok and state.window.phase == Window.OPENING)
+    -- The last of those rows is also the handoff: the guest leaves the $12 preview rows and draws $1a
+    -- on that same tick, so the window is already opening the totals window here.
+    assert(state.window.phase == Window.OPENING and state.window.preview_setup_pending,
+        "the preview did not hand off to $1a on its last row; phase is "
+        .. tostring(state.window.phase))
     assert(state.window:view().active_dialog == 0x1A,
         "the preview handoff still names the $12 preview window")
     assert(layer_shape(state.window) == before,

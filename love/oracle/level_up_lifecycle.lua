@@ -2,7 +2,8 @@
 --
 -- It drives the shipping LÖVE owners and only reports them. love/game/progression.lua owns the
 -- level and the thresholds, love/game/player_stats.lua, love/game/player_vitals.lua and
--- love/game/player_mana.lua own the stats the growth applies, love/game/level_up_window.lua owns the
+-- love/game/player_mana.lua own the stats the growth applies, love/game/menu_dispatch_latency.lua
+-- owns the menu dispatcher's ladders and per-dialog geometry, love/game/level_up_window.lua owns the
 -- FFA window row transitions, the text rows and the $96 fanfare hold, and love/game/level_up.lua
 -- owns the phase route, the button rules and the growth commit. One handle() call is one menu tick,
 -- which is what the guest's gameStateMenu invocation is.
@@ -13,19 +14,21 @@
 -- incremented, the growth the route committed. The guest's watch points are drawWindowStart,
 -- drawWindowTopOrBottom, windowDrawMiddle, windowPrintMenuText, drawMoneyOnDialog, jp_02_5959,
 -- windowCloseAndRestoreHidden, increaseLevel and jp_02_531c, and those nine addresses are what the
--- event kinds below name. The counts are the window's own: Window.STATUS_DIALOGS,
--- Window.DIALOG_CONFIG, WindowTransition's visible row counter and
--- Window.FANFARE_HOLD_TICKS/OUTER_ROWS/CONTENT_ITEMS.
+-- event kinds below name. The counts are the owners' own: the window's frame-setup, frame-row,
+-- per-layer text-row and preview-row counters, and Window.FANFARE_HOLD_TICKS.
 --
 -- The input route is the leg's own and it reads the owners, never the events: the guest presses A
 -- once its menu function reports the prompt ready, and its producer only presses on the tick after
--- it has seen that readiness for a whole tick, so the route here arms on the first tick a phase can
+-- it has seen that readiness for a whole tick, so the route here arms on the first tick a prompt can
 -- consume A and presses on the next one, re-arming after every press for as long as the prompt
 -- stays ready. That cadence is what turns one accepted press into the guest's four edges at ticks
--- 270, 272, 274 and 276, and the presses that draw nothing are still recorded in the tick's input
--- byte. The native route leaves its prompt on the tick it accepts the press, so it presses once per
--- stage; the guest's press at tick 251 and its press at tick 270 both draw nothing, and the leg's
--- tick records carry those ticks either way.
+-- 270, 272, 274 and 276, and it is why the route_end prompt's presses land on 333, 335, 337 and 339:
+-- the dispatcher stays on the armed function while its ladder walks, and only the ladder's effect
+-- leaves it. The presses that draw nothing are still recorded in the tick's input byte.
+--
+-- Readiness is read from love/game/menu_dispatch_latency.lua through LevelUp:prompt(), which is the
+-- guest's own `dialog == .. && state == ..` condition: the arm ladder has been walked and the armed
+-- function is still the current one.
 --
 -- The guest trace is the alignment target, not a source: it is read for its schema, its ROM sha1,
 -- its declared tick budget and the completion it claims, and no event is ever copied out of it.
@@ -63,17 +66,6 @@ local INPUT_STAGES = 5
 -- records its drawWindowStart and nothing else, while the window still spends its content ticks on
 -- it. Those ticks are what put the confirmation's frame on the guest's tick 259.
 local TOTALS_DIALOG = 0x1A
--- Phase -> the guest's input stage. The guest advances a stage when its menu function changes dialog,
--- and the native route's phases are the same five prompts in the same order: the status screen
--- accepts the increment, the growth message accepts the selection, the selection accepts the
--- preview, the confirmation accepts the growth, and the post-growth status screen ends the route.
-local STAGE_OF_PHASE = {
-    [LevelUp.PRE_STATUS] = 0,
-    [LevelUp.GROWTH_MESSAGE] = 1,
-    [LevelUp.SELECT] = 2,
-    [LevelUp.CONFIRM] = 3,
-    [LevelUp.POST_STATUS] = 4,
-}
 
 local function fail(message)
     io.stderr:write("level-up lifecycle oracle FAILED: " .. tostring(message) .. "\n")
@@ -398,15 +390,15 @@ local function snapshot(session)
         phase = window.phase,
         dialog = view.active_dialog,
         top_dialog = top and top.dialog or nil,
-        transition = window.transition,
-        setup_pending = window.transition ~= nil and window.transition.setup_pending or false,
-        visible_rows = window.transition and window.transition.visible_row_count or 0,
+        -- The window's own frame counters: drawWindowStart runs once per window, and the dialog it
+        -- named plus the dialog each drawn line belonged to are the window's own answers.
+        frame_setups = view.frame_setups,
+        setup_dialog = view.setup_dialog,
+        frame_rows_drawn = view.frame_rows_drawn,
+        row_dialog = view.frame_row_dialog,
         printed = printed,
         printed_order = order,
-        preview_content = window.preview_visible_content_items,
-        preview_refresh = window.preview_refresh,
-        preview_setup_pending = window.preview_setup_pending,
-        stage = session.level_up.window_stage,
+        preview_content = view.preview_rows_drawn,
         level = session.progression.level,
         -- The growth writes the four stat values in place, so the observation owns its copy.
         stats = stat_row(session),
@@ -415,21 +407,16 @@ end
 
 -- One tick of observation. Every event below is the difference between the two snapshots.
 local function observe(before, after, events)
-    -- drawWindowStart. A row-bearing window carries its setup flag on its own WindowTransition, so
-    -- the frame is drawn on the tick that consumes it. $1a has no row transition at all, so its flag
-    -- is the preview handoff's, and in the post-growth chain it is the tick the window spends in
-    -- OPENING with no transition to run.
-    if before.transition == after.transition and before.setup_pending and not after.setup_pending then
-        events[#events + 1] = { kind = "frame_setup", dialog = after.dialog }
-    elseif before.dialog == TOTALS_DIALOG and before.phase == Window.OPENING then
-        if before.preview_setup_pending or (not before.preview_refresh and before.transition == nil) then
-            events[#events + 1] = { kind = "frame_setup", dialog = TOTALS_DIALOG }
-        end
+    -- drawWindowStart. The window counts its own setups, which is the only shape that survives a
+    -- window the dispatcher opens and draws inside one menu tick: by the end of such a tick the
+    -- transition's setup flag is already spent, so the flag cannot be the evidence.
+    if after.frame_setups > before.frame_setups then
+        events[#events + 1] = { kind = "frame_setup", dialog = after.setup_dialog }
     end
-    -- drawWindowTopOrBottom and windowDrawMiddle. A fresh dialog's transition starts empty, so a row
-    -- is only a row when the same transition revealed one.
-    if after.transition == before.transition and after.visible_rows > before.visible_rows then
-        events[#events + 1] = { kind = "frame_row", dialog = after.dialog }
+    -- drawWindowTopOrBottom and windowDrawMiddle. The window records which dialog the dispatcher
+    -- named for each line, which is not the dialog being opened for the confirmation's shared ladder.
+    if after.frame_rows_drawn > before.frame_rows_drawn then
+        events[#events + 1] = { kind = "frame_row", dialog = after.row_dialog }
     end
     -- windowPrintMenuText, drawMoneyOnDialog and jp_02_5959. Two of them print a dialog's own text
     -- rows and one prints the preview's four $12 rows, which the window counts separately; $1a's
@@ -441,8 +428,13 @@ local function observe(before, after, events)
             events[#events + 1] = { kind = "content_item", dialog = dialog }
         end
     end
+    -- The preview's four $12 rows. jp_02_4f19 ($4f19) draws the first of them in the dispatcher tick
+    -- that reaches it, so the tick which opens the preview reports one, and every later row is one
+    -- print tick. The window hands the totals window $1a the tick the preview finishes, so the row it
+    -- drew last is still the $12 the guest was printing.
     if after.preview_content > before.preview_content then
-        events[#events + 1] = { kind = "content_item", dialog = before.dialog }
+        events[#events + 1] = { kind = "content_item",
+            dialog = after.dialog ~= TOTALS_DIALOG and after.dialog or before.dialog }
     end
     -- windowCloseAndRestoreHidden. call_02_4a14's `dec [HL] / ret NZ` does not return on the tick the
     -- fanfare delay reaches zero: it runs openLevelUpStatusScreen, whose first statement is the
@@ -468,13 +460,16 @@ local function observe(before, after, events)
     end
 end
 
--- The A prompt. A phase consumes A only once its window has finished, so readiness is the phase plus
--- no pending window stage; anything else is the guest's own `dialog == .. && state == ..` shape.
+-- The A prompt. The dispatcher owns the readiness: a phase can consume A only once its window has
+-- finished and the prompt that waits on it has reached the function that reads the joypad, which is
+-- the guest's own `dialog == .. && state == ..` condition.
 local function ready_for_input(session)
     local level_up = session.level_up
     if not level_up:is_active() then return nil end
     if level_up.window_stage ~= nil then return nil end
-    return STAGE_OF_PHASE[level_up.phase] or nil
+    local prompt = level_up:prompt()
+    if prompt == nil or not prompt.ready then return nil end
+    return prompt.stage
 end
 
 -- One menu tick: the guest's edge-triggered A press, the product's own handle() call, and the state

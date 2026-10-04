@@ -1,4 +1,5 @@
 local Input = require("love.input")
+local Latency = require("love.game.menu_dispatch_latency")
 local PlayerStats = require("love.game.player_stats")
 local LevelUpWindow = require("love.game.level_up_window")
 
@@ -13,6 +14,18 @@ LevelUp.MAX_LEVEL, LevelUp.MAX_STAT, LevelUp.MAX_HP, LevelUp.MAX_MANA = 99, 0x63
 -- inside the decoded request range (love/assets/music_program.lua REQUEST_FIRST_ID ..
 -- REQUEST_COUNT), so the request is a real song rather than a refusal.
 LevelUp.FANFARE_MUSIC_REQUEST = 0x1C
+
+-- The dispatcher prompt each phase waits on. The route visits them in the guest's own input-stage
+-- order, and each one owns the ticks between its window finishing printing and the tick its effect
+-- runs: gameStateMenu runs one menu function per tick, so a prompt is not answered by the tick its
+-- button went down on.
+local PROMPT_OF_PHASE = {
+    [LevelUp.PRE_STATUS] = "level_increment",
+    [LevelUp.GROWTH_MESSAGE] = "growth_message",
+    [LevelUp.SELECT] = "growth_preview",
+    [LevelUp.CONFIRM] = "growth_confirm",
+    [LevelUp.POST_STATUS] = "route_end",
+}
 
 local function failure(message)
     return { ok = false, blocks_gameplay = true, changed = false, error = message }
@@ -47,7 +60,7 @@ function LevelUp.new(progression, tables, music_request)
     return setmetatable({ progression = progression, thresholds = tables.thresholds,
         choices = tables.choices, music_request = music_request, phase = LevelUp.IDLE, cursor = 1,
         confirm_yes = true, preview_choice = nil, active = false, window = LevelUpWindow.new(),
-        window_stage = nil }, LevelUp)
+        window_stage = nil, dispatch = nil }, LevelUp)
 end
 
 function LevelUp:is_active()
@@ -92,70 +105,8 @@ function LevelUp:handle(newly_pressed, stats, vitals, mana, stat_buff, refresh_t
         return { ok = true, blocks_gameplay = true, changed = true, started = true,
             level = self.progression.level, fanfare_music = fanfare }
     end
-    if self.phase == LevelUp.PRE_STATUS then
-        if not pressed(newly_pressed, Input.A) then return self:_blocked(false) end
-        if not self.progression:set_level(self.progression.level + 1).ok then
-            return failure("level-up could not increment the level")
-        end
-        self.phase = LevelUp.GROWTH_MESSAGE
-        local opening = self.window:begin_growth_message()
-        if not opening.ok then return failure(opening.error) end
-        self.window_stage = "growth_message"
-        return self:_blocked(true)
-    end
-    if self.phase == LevelUp.GROWTH_MESSAGE then
-        if newly_pressed == 0 then return self:_blocked(false) end
-        self.phase = LevelUp.SELECT
-        local opening = self.window:begin_growth_selection()
-        if not opening.ok then return failure(opening.error) end
-        self.window_stage = "growth_selection"
-        return self:_blocked(true)
-    end
-    if self.phase == LevelUp.SELECT then
-        if pressed(newly_pressed, Input.UP) then
-            self.cursor = (self.cursor - 2) % #LevelUp.CHOICE_NAMES + 1
-            return self:_blocked(true)
-        end
-        if pressed(newly_pressed, Input.DOWN) then
-            self.cursor = self.cursor % #LevelUp.CHOICE_NAMES + 1
-            return self:_blocked(true)
-        end
-        if pressed(newly_pressed, Input.A) then
-            self.preview_choice, self.confirm_yes = self.cursor, true
-            self.phase = LevelUp.CONFIRM
-            local refresh = self.window:begin_growth_preview_refresh()
-            if not refresh.ok then return failure(refresh.error) end
-            self.window_stage = "growth_preview"
-            return self:_blocked(true)
-        end
-        return self:_blocked(false)
-    end
-    if self.phase == LevelUp.CONFIRM then
-        if pressed(newly_pressed, Input.UP) or pressed(newly_pressed, Input.DOWN) then
-            self.confirm_yes = not self.confirm_yes
-            return self:_blocked(true)
-        end
-        if pressed(newly_pressed, Input.B) or (pressed(newly_pressed, Input.A) and not self.confirm_yes) then
-            self.phase = LevelUp.SELECT
-            self.preview_choice = nil
-            local closing = self.window:begin_confirmation_close()
-            if not closing.ok then return failure(closing.error) end
-            self.window_stage = "confirmation_close"
-            return self:_blocked(true)
-        end
-        if pressed(newly_pressed, Input.A) then return self:_apply_growth(stats, vitals, mana, refresh_totals) end
-        return self:_blocked(false)
-    end
-    if self.phase == LevelUp.POST_STATUS then
-        if pressed(newly_pressed, Input.A) then
-            local result = { ok = true, blocks_gameplay = true, changed = true, completed = true,
-                level = self.progression.level, choice = self.preview_choice }
-            self:_reset_idle()
-            return result
-        end
-        return self:_blocked(false)
-    end
-    return failure("level-up entered an unknown phase")
+    if not self.dispatch then return failure("level-up has neither a window nor a prompt to run") end
+    return self:_tick_dispatch(newly_pressed, stats, vitals, mana, refresh_totals)
 end
 
 function LevelUp:view(stats)
@@ -164,7 +115,117 @@ function LevelUp:view(stats)
         experience = self.progression.experience, next_experience = self.thresholds[self.progression.level + 1],
         cursor = self.cursor, confirm_yes = self.confirm_yes, choices = LevelUp.CHOICE_NAMES,
         preview_choice = self.preview_choice, preview_stats = preview,
-        window = self.window:view(), window_stage = self.window_stage }
+        window = self.window:view(), window_stage = self.window_stage, prompt = self:prompt() }
+end
+
+-- The dispatcher prompt the route is waiting on, as the dispatcher itself reports it. This is the
+-- guest's own readiness condition: whether wDialogType and wMenuStateCurrentFunction are the pair the
+-- prompt waits on.
+function LevelUp:prompt()
+    return self.dispatch and self.dispatch:view() or nil
+end
+
+-- One menu tick of the prompt the phase is waiting on. It reports the effect the route must run, and
+-- the route runs it on the tick the dispatcher's ladder names -- not on the tick the press arrived.
+--
+-- The selection and the confirmation are the only prompts with more than one button, and their other
+-- presses are not on the ladder. The guest's cursor is moved by call_02_4aa2 ($4aa2), which writes
+-- wSelectedMenuIndex ($4acc) and leaves wMenuStateCurrentFunction alone, and B backs out through the
+-- same routine's other branch (`ld B,$05 / call setMenuStateCurrentFunction`, $4ade/$4ae0), which is
+-- the press latch the selection prompt's own ladder starts on. So they are answered on the tick they
+-- arrive, while the prompt is still waiting for A.
+function LevelUp:_tick_dispatch(newly_pressed, stats, vitals, mana, refresh_totals)
+    if not self.dispatch:is_accepted() and self.dispatch:is_ready() then
+        local moved = self:_move_cursor(newly_pressed)
+        if moved then return self:_blocked(true) end
+        if self.phase == LevelUp.CONFIRM
+            and (pressed(newly_pressed, Input.B)
+                or (pressed(newly_pressed, Input.A) and not self.confirm_yes)) then
+            return self:_withdraw_confirmation()
+        end
+    end
+    local effect, draws_frame = self.dispatch:tick(pressed(newly_pressed, Input.A))
+    if effect == nil then return self:_blocked(false) end
+    local result = self:_run_effect(effect, stats, vitals, mana, refresh_totals)
+    -- Some of the guest's openers call drawWindow in the same dispatcher tick that names the dialog,
+    -- so the frame they open is drawn on this tick and not the next. The dispatcher entry says which.
+    if draws_frame and result.ok and self.window_stage ~= nil then
+        local drawn = self.window:tick()
+        if not drawn.ok then return failure(drawn.error) end
+    end
+    return result
+end
+
+function LevelUp:_move_cursor(newly_pressed)
+    if self.phase ~= LevelUp.SELECT and self.phase ~= LevelUp.CONFIRM then return false end
+    if not pressed(newly_pressed, Input.UP) and not pressed(newly_pressed, Input.DOWN) then
+        return false
+    end
+    if self.phase == LevelUp.SELECT then
+        if pressed(newly_pressed, Input.UP) then
+            self.cursor = (self.cursor - 2) % #LevelUp.CHOICE_NAMES + 1
+        else
+            self.cursor = self.cursor % #LevelUp.CHOICE_NAMES + 1
+        end
+        return true
+    end
+    self.confirm_yes = not self.confirm_yes
+    return true
+end
+
+-- One dispatcher effect, run on the tick its ladder entry names.
+function LevelUp:_run_effect(effect, stats, vitals, mana, refresh_totals)
+    if effect == "level_increment" then
+        if not self.progression:set_level(self.progression.level + 1).ok then
+            return failure("level-up could not increment the level")
+        end
+        return self:_blocked(true)
+    end
+    if effect == "open_growth_message" then
+        self.phase = LevelUp.GROWTH_MESSAGE
+        return self:_open("growth_message", "begin_growth_message")
+    end
+    if effect == "open_growth_selection" then
+        self.phase = LevelUp.SELECT
+        return self:_open("growth_selection", "begin_growth_selection")
+    end
+    if effect == "open_growth_preview" then
+        self.preview_choice, self.confirm_yes = self.cursor, true
+        self.phase = LevelUp.CONFIRM
+        return self:_open("growth_preview", "begin_growth_preview_refresh")
+    end
+    if effect == "commit_growth" then return self:_apply_growth(stats, vitals, mana, refresh_totals) end
+    if effect == "open_post_growth_status" then
+        return self:_open("status", "begin_status_chain", true)
+    end
+    if effect == "end_route" then return self:_finish_route() end
+    return failure("level-up dispatcher ran an unknown effect " .. tostring(effect))
+end
+
+-- Open the window an effect names. The prompt is over once its effect has run, so the next prompt's
+-- dispatcher starts when this window finishes printing.
+function LevelUp:_open(stage, method, ...)
+    local opened = self.window[method](self.window, ...)
+    if not opened.ok then return failure(opened.error) end
+    self.dispatch = nil
+    self.window_stage = stage
+    return self:_blocked(true)
+end
+
+-- call_02_4aa2 ($4aa2) backs the confirmation out of the growth round: with `bit 6, A` clear on
+-- wWindowFlags it writes wSelectedMenuIndex ($4acc) and publishes $05 ($4ade/$4ae0), which is the
+-- press latch the selection is waiting on again.
+function LevelUp:_withdraw_confirmation()
+    self.phase = LevelUp.SELECT
+    self.preview_choice = nil
+    return self:_open("confirmation_close", "begin_confirmation_close")
+end
+
+function LevelUp:_finish_route()
+    local result = { ok = true, blocks_gameplay = true, changed = true, completed = true,
+        level = self.progression.level, choice = self.preview_choice }
+    self:_reset_idle()
+    return result
 end
 
 function LevelUp:reset()
@@ -196,9 +257,8 @@ function LevelUp:_apply_growth(stats, vitals, mana, refresh_totals)
         return total_result
     end
     self.phase = LevelUp.POST_STATUS
-    local opening = self.window:begin_status_chain(true)
-    if not opening.ok then return failure(opening.error) end
-    self.window_stage = "status"
+    -- The post-growth status screen is not opened here: it is the next ladder entry, on the tick the
+    -- dispatcher draws it, and the prompt keeps walking until then.
     return { ok = true, blocks_gameplay = true, changed = true, stats_applied = true,
         stats = copy(grown), max_hp = new_max_hp, max_mana = new_max_mana }
 end
@@ -230,25 +290,30 @@ function LevelUp:_blocked(changed)
     return { ok = true, blocks_gameplay = true, changed = changed }
 end
 
+-- One menu tick of the window the route has open. When the window finishes, the prompt that waits on
+-- it takes over: the confirmation's window hands over to the growth prompt, and every other window
+-- hands over to the prompt its phase is waiting on.
 function LevelUp:_tick_window()
     local result = self.window:tick()
     if not result.ok then return failure(result.error) end
-    if result.completed then
-        if self.window_stage == "growth_preview" then
-            local opening = self.window:begin_confirmation()
-            if not opening.ok then return failure(opening.error) end
-            self.window_stage = "confirmation"
-        else
-            self.window_stage = nil
-        end
+    if not result.completed then return self:_blocked(result.changed) end
+    if self.window_stage == "growth_preview" then
+        local opened = self.window:begin_confirmation()
+        if not opened.ok then return failure(opened.error) end
+        self.window_stage = "confirmation"
+        return self:_blocked(result.changed)
     end
+    local prompt = PROMPT_OF_PHASE[self.phase]
+    local dispatch, err = Latency.dispatch(prompt)
+    if not dispatch then return failure(err) end
+    self.dispatch, self.window_stage = dispatch, nil
     return self:_blocked(result.changed)
 end
 
 function LevelUp:_reset_idle()
     self.active, self.phase, self.cursor, self.confirm_yes, self.preview_choice = false, LevelUp.IDLE, 1, true, nil
     self.window:reset()
-    self.window_stage = nil
+    self.window_stage, self.dispatch = nil, nil
 end
 
 return LevelUp

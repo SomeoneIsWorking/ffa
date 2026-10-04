@@ -1,7 +1,7 @@
 ---
 id: 150
 title: LÖVE level-up lacks the FFA $21 fanfare window and re-emits stale $12 rows
-status: partial
+status: resolved
 symptom: The bounded level-up lifecycle differential cannot run because 21 of 159 guest events belong to a dialog $21 that LÖVE never opens, and the preview handoff synthesizes six $12 frame rows the guest does not draw.
 tags: love,level-up,window,presentation,oracle
 created: 2026-09-30
@@ -154,5 +154,76 @@ because a chain hand-off resets the counter inside the tick); `close_step` is a 
 or began `HOLDING` and entered `CLOSING` in the same tick; `level_increment` and `growth_commit` come from
 the progression owner's level and stat values.
 
-**159/159 remains the acceptance target.** It needs the menu-dispatcher's tick latencies ported, which is a
-separate piece of RE from this issue and is not faked here.
+**159/159 was the acceptance target, and it is now met** — see the resolution below.
+
+## Resolution (2026-10-04) — 159/159, the menu dispatcher's ladder is ported
+
+`tools/check_level_up_lifecycle_oracle.py` **exits 0 at 159/159 ordered events exact**, and its `--selftest`
+still rejects all 22 mutations. The 88 events this issue recorded as "menu-dispatcher tick latencies" are
+closed by `love/game/menu_dispatch_latency.lua`.
+
+**The dispatcher runs one menu function per tick.** `gameStateMenu` (bank02 `$4860`) masks bit 7 off
+`wMenuStateCurrentFunction` at `$4866`, indexes `gameStateMenuJumptable` (`$47c8`) and calls through
+`callHL` (`$4874`). A function publishes its successor into `wMenuStateFunctionNew` (`$5877`) or the
+current function (`setMenuStateCurrentFunction`, `$6c98`), and `jp_02_5922` (`$5945/$5948`) copies the
+former into the latter at the **end** of the tick — so **every hop on a ladder is exactly one tick**.
+
+One consequence gives the ladder its per-dialog geometry: a function ending by falling into
+`jp_02_5877` keeps running past the publish, because `jp_02_5877` falls through into `call_02_5880`
+(`$5880`, which writes `$17` into `wMenuStateCurrentFunction` at `$5890/$5892`) and that falls through
+into `call_02_5895` (`$5895`, `windowPrintMenuText`'s dispatcher). So a dialog whose frame finishes on a
+routine reaching `jp_02_5877` prints its first text row **on that same tick**, while one that only calls
+`setMenuStateCurrentFunction` (`$4988`) and returns (`$498b`) spends the next tick on function `$2b`
+first. That is `Latency.shares_frame_tick`, and it is why `$21` prints its first row on its eighth frame
+row while the preview's `$1a` does not.
+
+Ladders, each hop cited to the guest:
+
+| prompt | hops | recovered |
+| --- | --- | --- |
+| `level_increment` | 4 | press → `$05` latch `call_02_56c9` (`$56c9`, whose `.jr_02_56f5` at `$56f5` spends a tick on `dec [wD860]` at `$56fa`) → `$05` → `$08` `call_02_4cf7` (`$4cf7`) → `increaseLevel` (`$5041`) → `$2e` `call_02_504f` (`$504f`) draws the growth message |
+| `growth_message` | 1 | `windowWaitForAnyButton` (`$51d5`) writes `$81` = `windowInitMain` (`$4889`), whose `ld A,[wDialogType] / call drawWindow` (`$4898/$489b`) draws the selection's start on the next tick |
+| `growth_preview` | 2 | `$05` latch → `$05` → `data_02_4c20` (`$4c20`) → `jp_02_4f19` (`$4f19`), whose four-row growth arithmetic draws its first `$12` row inside that tick |
+| `growth_confirm` | — | sits on `$07` `call_02_4c64` (`$4c64`), 8 ticks of readiness before it takes A |
+| `route_end` | — | also 8 ticks |
+
+`level_increment`'s two-tick `$05` and the `$96`-tick fanfare hold are both consequences of
+`dec [HL] / ret NZ` and `dec [wD860]` — a decrement that spends a tick before it falls through.
+
+The attack side is ported too (`love/game/attack.lua`, `attack_runtime.lua`), so the session's dispatch
+lifecycle is the guest's: `enter_attack_state` writes `$02` **before** the dispatch (`01:4a57-4a59`),
+`finish_dispatch` is the single zero-survivor restore with the `$4a60` re-read guard, and the continuing
+pass is gated on `$02` (`$4eb1/$4eb3`) and then runs unconditionally (`$4eca`), which is issue 0142's
+whole content — a dispatch left with no live slot still completes.
+
+### Three stale tests, and what each was actually asserting
+
+The ladder correctly invalidated three pre-existing expectations. Each was **fixed to assert the guest's
+behaviour, not loosened**:
+
+1. `love/game/level_up_selftest.lua` asserted the level rose on the call that carried the press. It now
+   asserts the opposite — that the press tick does **not** move the level — and that each effect lands
+   inside the ladder's own tick budget, with the press pumped only once the prompt reports itself ready.
+2. `love/game/level_up_window_selftest.lua` counted one printed text row per tick unconditionally. A tick
+   can go on a dialog's frame instead, so the helper now skips frame ticks, requires at most one row per
+   tick, and bounds the frame ticks so a window that never prints still fails. `$15`'s single row is passed
+   as already printed, because the guest trace has its row and its last frame row both on **tick 222**.
+3. `love/game/level_up_fanfare_selftest.lua` had the same immediacy assumption in its route walk.
+
+**The preview's row count was read from the wrong counter, and that mattered.** `preview_rows_drawn`
+starts at **1** because `jp_02_4f19` draws the first `$12` row inside the tick that opens the preview,
+while `preview_visible_content_items` counts only the later rows. The guest prints **four** rows (ticks
+292-295), which is one plus three. Both selftests now assert both counters and their sum, because
+asserting either alone would be wrong — and one of them initially asserted four on the counter that
+tops out at three.
+
+### What the unit tests deliberately do not claim
+
+`love/game/level_up_selftest.lua` asserts the budget, not the exact hop. I tried the exact form and
+**removed it**: comparing the measured tick against `Latency.effect_ticks` is self-referential, because
+that *is* the ladder's own hop count — moving an effect one hop earlier inside the ladder left the
+assertion green. Which hop carries which effect is the ladder's claim, and only the guest can falsify it,
+which is what the 159/159 differential does.
+
+`0041`-style honesty applies here too: the ladder's *shape* is proved against the guest at 159/159; the
+per-prompt hop indices are the recovered arithmetic those 159 events corroborate.

@@ -172,14 +172,25 @@ end
 
 -- The guest has two retirement paths and they differ in whether the program step survives.
 --
--- bank01 .remove_attack_object ($54ac) and jp_01_5592 call playerAttackObjectInit ($59d0) AND write
--- wAttackFrameSteps[slot] = 0, so a slot retired by a record application reports step 0.
+-- bank01 playerAttackObjectInit ($59d0) clears exactly one byte of wAttackFrameFunctions -- the slot
+-- indexed by BC -- and never touches wAttackFrameSteps.
+--
+-- bank01 .remove_attack_object ($54ac) and jp_01_5592 call it AND write wAttackFrameSteps[slot] = 0,
+-- so a slot retired by a record application reports step 0.
 --
 -- bank01 .jr_01_59ca ($59ca) -- the state-04/05/08 exit -- calls playerAttackObjectInit ONLY. A slot
 -- that leaves the steering state keeps the step it had, which is what the guest's differential
 -- reports for the blocked-move, window-edge and x >= $a1 retirements.
+--
+-- bank01 playerAttackDestroy ($5d82) is the third form: it calls playerAttackObjectInit for every
+-- nonzero function byte and writes no step at all, so the whole-table teardown preserves every slot's
+-- step. That is the form the expired special attack budget reaches at $4ea0.
 function ActiveAttack:retire()
     self:_release(true)
+end
+
+function ActiveAttack:retire_preserving_step()
+    self:_release(false)
 end
 
 function ActiveAttack:retire_steering()

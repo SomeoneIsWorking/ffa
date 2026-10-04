@@ -1,7 +1,7 @@
 ---
 id: 143
 title: Attack-wide hit latch substitutes for NPC damage recovery
-status: investigating
+status: resolved
 symptom: The native runtime permits only one target hit per attack; it lacks source NPC recovering collision class and knockback/damage timing, so removing the latch alone would cause repeated per-tick hits.
 tags: love,combat,npc,damage,S016
 created: 2026-09-05
@@ -73,3 +73,17 @@ The source rules cover directional shields; `native-attack-collision` and S016 r
 `love/game/damage_reaction.lua` owns the hit reaction, but the defeat transition and the multi-NPC placement scan chain are unproven: issues 0146 and 0153.
 
 The retired implementation went with the archived tree; the analysis above is kept because it describes FFA, not that host. `tools/check_structure.py` are the gate over this entry.
+
+
+## Resolution (2026-10-04) — the latch was redundant, and removing it was correct on the guest's evidence
+
+`hit_targets` in `attack_runtime:_apply_hit` stood in for the guest's recovery transition. Two existing
+owners already did that work: `DamageReaction.begin` writes the `$4a2f-4a35` recovering class `$10`, and
+`Combat.ATTACKABLE_TARGET_CLASSES` already excludes it. So the latch was **redundant** — and it was also
+the only thing stopping the hit scan from reaching later enemies, which is a behaviour difference, not a
+cleanup.
+
+Root cause of that difference: the scan ran **every tick**, while the guest's runs at **placement
+frequency** (`bank00 $0938`). `_scan` now fires once per record application. The `$47eb`
+immunity-without-recovery path in `_apply_hit` is deliberately left intact — that one *is* the guest's
+`.immune`, which clears pending damage, plays SFX `$15` and returns `$40` **without** recovering.

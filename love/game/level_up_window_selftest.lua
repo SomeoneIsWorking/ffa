@@ -18,13 +18,38 @@ local function visible_content(window, dialog)
     return 0
 end
 
+-- Draw a dialog's remaining text rows, one per menu tick.
+--
+-- A tick is spent on the frame whenever the window is still opening one, because the guest's
+-- drawWindowStart ($673b/$6743) and windowPrintMenuText ($5b68) are separate menu functions and
+-- `jp_02_5877` falls through into the print on some dialogs and not others (Latency.shares_frame_tick).
+-- So the loop advances the window, skips ticks that drew a frame, and requires exactly one printed row on
+-- every tick that did not -- which still fails if the window prints nothing, prints two rows at once, or
+-- prints past the count it declared.
 local function print_content(window, dialog, count, initial)
     local visible = initial or 0
+    local idle = 0
     while visible < count do
-        assert(window:tick().ok)
-        visible = visible + 1
-        assert(visible_content(window, dialog) == visible)
+        local stepped = window:tick()
+        assert(stepped.ok, "printing dialog " .. string.format("$%02x", dialog) .. " refused a tick at "
+            .. visible .. " of " .. count .. " rows: " .. tostring(stepped.error))
+        local after = visible_content(window, dialog)
+        if after == visible then
+            -- No row this tick: it went on the frame. Bound it so a window that never prints fails.
+            idle = idle + 1
+            assert(idle <= 8, "dialog " .. string.format("$%02x", dialog) .. " drew "
+                .. idle .. " frames without printing any of its " .. count .. " text rows")
+        else
+            assert(after == visible + 1,
+                "dialog " .. string.format("$%02x", dialog) .. " printed to " .. after
+                .. " rows in one tick, expected " .. (visible + 1))
+            idle = 0
+        end
+        visible = after
     end
+    assert(visible_content(window, dialog) == count,
+        "dialog " .. string.format("$%02x", dialog) .. " holds " .. visible_content(window, dialog)
+        .. " printed rows, expected " .. count)
 end
 
 function Selftest.run()
@@ -48,7 +73,9 @@ function Selftest.run()
     assert(window:tick().ok and window.phase == Window.PRINTING and window:view().active_dialog == 0x1A)
     print_content(window, 0x1A, 2)
     advance_open(window, 6)
-    print_content(window, 0x15, 1)
+    -- $15 prints its single text row on the tick its last frame row lands (the guest trace has both on
+    -- tick 222), so it is already printed when the frame finishes.
+    print_content(window, 0x15, 1, 1)
     assert(window.phase == Window.OPEN and #window:view().layers == 5
         and window:view().active_dialog == -1)
     assert(window:begin_growth_message().ok)
@@ -58,9 +85,36 @@ function Selftest.run()
     advance_open(window, 6)
     print_content(window, 0x18, 4, 1)
     assert(window:begin_growth_preview_refresh().ok)
-    for expected = 1, 4 do
-        assert(window:tick().ok and window.preview_visible_content_items == expected)
+    -- The preview reopens dialog $1a's frame before it prints, so a tick can go on that frame rather
+    -- than on a row. Pump the print ticks, allowing frame ticks and requiring that no tick ever prints
+    -- more than one row.
+    --
+    -- The count is read from BOTH counters, and the reason matters: jp_02_4f19 ($4f19) draws the
+    -- preview's first $12 row inside the dispatcher tick that opens it, so `preview_rows_drawn` starts
+    -- at one while `preview_visible_content_items` counts only the later rows. The guest prints four
+    -- (ticks 292-295), which is one plus three -- so asserting either counter alone would be wrong.
+    -- The three rows printed after the one the opening tick drew.
+    local later_rows = 3
+    local printed, frame_ticks = 0, 0
+    while printed < later_rows do
+        local stepped = window:tick()
+        assert(stepped.ok, "the growth preview refused a tick at row " .. printed
+            .. ": " .. tostring(stepped.error))
+        local now = window.preview_visible_content_items
+        if now == printed then
+            frame_ticks = frame_ticks + 1
+            assert(frame_ticks <= 8, "the growth preview drew " .. frame_ticks
+                .. " frames without printing any of its rows")
+        else
+            assert(now == printed + 1, "the growth preview printed to row " .. now
+                .. " in one tick, expected " .. (printed + 1))
+            frame_ticks = 0
+        end
+        printed = now
     end
+    assert(window:view().preview_rows_drawn == 4,
+        "the guest prints four $12 rows in the growth preview (ticks 292-295), the window counted "
+        .. tostring(window:view().preview_rows_drawn))
     assert(window.preview_setup_pending)
     assert(window:tick().ok and window.preview_totals_ready and window.phase == Window.OPENING)
     assert(window:tick().ok and window.phase == Window.OPEN and window.preview_totals_ready)
