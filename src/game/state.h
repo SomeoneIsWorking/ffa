@@ -55,8 +55,35 @@ struct Entity {
     std::uint8_t y           = 0;
     std::uint8_t x           = 0;
     std::uint16_t metasprite = 0;
+    // Whether the GUEST has written this slot at all. See initialised() — this is the whole of
+    // issue #39 and it is not the same question as active().
+    bool guest_written = false;
 
-    bool active() const { return raw_facing != 0xFF; }
+    // IS THE SLOT LIVE? Two conditions, and both come from the guest.
+    //
+    // 1. The guest's own free-slot test. createObject (bank00:$0a81) scans the twenty slots for
+    //    `cp A,[HL]` with A = $ff, destroyObject ($0af5) and processPhysicsForObject ($06aa) both
+    //    `cp A,$ff / ret Z`. So a slot is live exactly when byte 0 is not $ff — that is raw_facing,
+    //    and it is faithful.
+    // 2. The guest must have INITIALISED the table first, which it does explicitly:
+    //    initObjects (bank00:$0bd1), called from initMisc ($20af) at new game, writes $ff to byte 0
+    //    of all twenty slots and then assigns each one its shadow-OAM pointer at +08 — slot i gets
+    //    wOAMBuffer + 8*i, because the loop's DE starts at wOAMBuffer ($c000) and each pass ends
+    //    with DE advanced by eight, which is the size of one object's shadow OAM (destroyObject,
+    //    $0b0e, zero-fills eight bytes there).
+    //    That pointer is written for EVERY slot, live or free, and nothing else in the ROM changes
+    //    it: destroyObject ($0b0b) reads it to find the shadow tiles and leaves the slot's own copy
+    //    alone.
+    //
+    // BEFORE initObjects those bytes are power-on RAM, which SameBoy fills from a time()-seeded
+    // generator (Core/gb.c reset_ram, Core/random.c init_seed). Reading them is reading memory the
+    // guest never wrote, and the answer changes every run — measured: three replays of the same log
+    // to frame 60 reported 18, 19 and 19 slots in use with every byte of every slot different. A
+    // collision-byte tally taken that way reported "all eight movement modes exist" and was noise.
+    // The Machine now pins the power-on pattern (src/gb/machine.cpp, kPowerOnRamSeed) so a replay
+    // reproduces; this predicate is the other half, because a reproducible answer to a meaningless
+    // question is still meaningless.
+    bool active() const { return guest_written && raw_facing != 0xFF; }
     // Bit 7 of the facing byte means "not aligned to the 8x8 grid", not a direction.
     std::uint8_t facing() const { return static_cast<std::uint8_t>(raw_facing & 0x0F); }
     bool grid_aligned() const { return (raw_facing & 0x80) == 0; }
@@ -126,6 +153,11 @@ class StateView {
         std::uint16_t hp_low = 0, hp_high = 0, max_hp_low = 0, max_hp_high = 0;
         std::uint16_t mana_low = 0, mana_high = 0, max_mana_low = 0, max_mana_high = 0;
         std::uint16_t level = 0, stamina = 0, power = 0, wisdom = 0;
+        // wOAMBuffer ($c000) — the base initObjects assigns each object's shadow-OAM pointer from.
+        // See Entity::active(); without it the slot scan cannot tell a written slot from power-on
+        // RAM, and every count taken from the table before initObjects is a different number each
+        // run.
+        std::uint16_t oam_buffer = 0;
     };
     const Bindings& bindings() const { return b_; }
 

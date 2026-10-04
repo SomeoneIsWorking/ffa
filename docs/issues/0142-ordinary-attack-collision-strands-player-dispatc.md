@@ -31,4 +31,4 @@ four directions. Its comparator rejects state, slot, timer, record-step and call
 
 `love/game/attack_runtime.lua` has no equivalent launch/continuation publication proof and the attack object state machine is missing: issue 0153.
 
-The retired implementation went with the archived tree; the analysis above is kept because it describes FFA, not that host. `tools/check_structure.py`, `tools/project_state.py` and `tools/info.py check` are the gate over this entry.
+The retired implementation went with the archived tree; the analysis above is kept because it describes FFA, not that host. `scripts/verify.py` (which runs `tools/check_structure.py`) is the gate over this entry, and `tools/re_frontier.py` is the gate over `docs/re-frontier.md`. This note previously cited two shared-harness tools by a repository-relative path; neither exists in this repository, so the citation named a gate that was never run here.

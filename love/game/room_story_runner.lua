@@ -7,6 +7,11 @@ Runner.IDLE, Runner.RUNNING, Runner.WAITING_MESSAGE, Runner.WAITING_DELAY =
 Runner.WAITING_PLAYER_STEP = "waiting_player_step"
 Runner.WAITING_VISUAL_EFFECT = "waiting_visual_effect"
 Runner.COMPLETED, Runner.FAILED = "completed", "failed"
+-- scriptOpCodeHalt (bank00 $3A9B) decrements the script pointer back onto its own opcode byte and
+-- fetches that byte again, so the guest re-enters the halt forever and the game stays in
+-- wMainGameState $10. This is the state that models it: the script never completes and the session
+-- keeps holding the room.
+Runner.HALTED = "halted"
 
 local function failure(message)
     return { ok = false, error = message }
@@ -19,6 +24,239 @@ end
 local function source_key(source)
     return type(source) == "table" and source.rom_offset
 end
+
+-- Every ported operation, one transition each. `runner` is the interpreter, `frame` the live call
+-- frame the instruction belongs to, and `instruction` the decoded row. A transition returns nil when
+-- the instruction is consumed, or `false, message` when it could not be performed; there is no third
+-- outcome, because a transition that consumes nothing and reports nothing is the silent no-op this
+-- interpreter must not contain.
+local TRANSITIONS = {}
+
+-- `end` and `else` are Lua keywords, so those two decoded names reach this table by a bracketed key.
+TRANSITIONS["end"] = function(runner, frame)
+    -- scriptOpCodeEND (bank00 $3297) pops the script stack when one is left. A sLOOP frame holds a
+    -- repeat count, and $32E3 decrements it before deciding: at zero the loop is over, otherwise the
+    -- saved body pointer is restored and the body runs again.
+    if frame.loop then
+        frame.loop.remaining = frame.loop.remaining - 1
+        if frame.loop.remaining > 0 then
+            frame.instruction = frame.loop.body
+            return nil
+        end
+        frame.loop = nil
+    end
+    runner.frames[#runner.frames] = nil
+    if #runner.frames == 0 then runner.state = Runner.COMPLETED end
+    return nil
+end
+
+TRANSITIONS["else"] = function(runner, frame, instruction)
+    if not runner:_advance_to(frame, frame.source_key, instruction.jump) then
+        return false, "room story else target is unavailable"
+    end
+    return nil
+end
+
+function TRANSITIONS.if_flags(runner, frame, instruction)
+    local result = runner.effects:execute({ op = "if_flags", conditions = instruction.conditions })
+    if not result.ok then return false, "room story flag condition failed: " .. result.error end
+    local target = result.matched and instruction.next or instruction.jump
+    if not runner:_advance_to(frame, frame.source_key, target) then
+        return false, "room story flag branch target is unavailable"
+    end
+    runner.last_event.matched = result.matched
+    return nil
+end
+
+-- scriptOpCodeIfTriggeredOnBy ($344E) and scriptOpCodeIfTriggeredOffBy ($345B) are one branch with
+-- the facing test inverted: a match falls through to the byte after the condition list and a miss
+-- executes the distance byte that follows it, which is why `jump` is the distance target.
+local function branch_on_trigger(runner, frame, instruction)
+    local matches = runner:_trigger_matches(instruction)
+    local target = matches and instruction.next or instruction.jump
+    if not runner:_advance_to(frame, frame.source_key, target) then
+        return false, "room story trigger branch target is unavailable"
+    end
+    runner.last_event.matched = matches
+    return nil
+end
+
+TRANSITIONS.if_triggered_on = branch_on_trigger
+TRANSITIONS.if_triggered_off = branch_on_trigger
+
+function TRANSITIONS.call(runner, frame, instruction)
+    local target_key = source_key(instruction.target_source)
+    if not runner.programs[target_key] then return false, "room story call target is unavailable" end
+    frame.instruction = frame.instruction + 1
+    runner.frames[#runner.frames + 1] = { source_key = target_key, instruction = 1 }
+    runner.last_event.target_source = target_key
+    return nil
+end
+
+function TRANSITIONS.loop(_, frame, instruction)
+    -- scriptOpCodeLoop pushes (count, body pointer) and falls straight into the body. `body` is the
+    -- instruction index the byte stream lands on after the two operand bytes.
+    frame.loop = { body = frame.instruction + 1, remaining = instruction.operand }
+    frame.instruction = frame.loop.body
+    return nil
+end
+
+-- scriptOpCodeMsg opens the dialog window and does not fetch the next instruction until the text is
+-- acknowledged, so this transition parks the runner rather than advancing past the message.
+function TRANSITIONS.message(runner, frame, instruction)
+    frame.instruction = frame.instruction + 1
+    runner.pending = { kind = "message", bytes = instruction.bytes, source = instruction.text_source }
+    runner.state = Runner.WAITING_MESSAGE
+    return nil
+end
+
+function TRANSITIONS.delay(runner, frame, instruction)
+    frame.instruction = frame.instruction + 1
+    -- scriptOpCodeDelay (bank00 $3bf9) loads the operand as a sixteen-bit tick count and hands it to
+    -- a timer; a zero operand is a timer that expires on the frame it is checked. The session's
+    -- tick is the host's frame, so the operand counts ticks one for one.
+    runner.delay_remaining = instruction.operand
+    runner.state = Runner.WAITING_DELAY
+    runner.last_event.duration = instruction.operand
+    return nil
+end
+
+-- scriptOpCodeHalt (bank00 $3a9b) steps the script pointer back onto its own opcode byte and fetches
+-- that byte again, so the guest re-enters the halt forever.
+function TRANSITIONS.halt(runner)
+    runner.state = Runner.HALTED
+    return nil
+end
+
+-- scriptOpCodeAltNOP (bank00 $3A01) and scriptOpCodeNOP (bank00 $3F01) are both exactly "fetch the
+-- next instruction": no effect, no operand. Reaching either must advance, because the guest's own
+-- dispatch table treats them as operations rather than as gaps in the script.
+function advance_without_effect(_, frame)
+    frame.instruction = frame.instruction + 1
+    return nil
+end
+
+TRANSITIONS.alt_nop = advance_without_effect
+TRANSITIONS.nop = advance_without_effect
+
+-- One effect per operand instruction. `command` is what the effect owner receives; the runner owns
+-- no policy beyond which effect an operation names, so money saturation, inventory capacity flags
+-- and status durations stay in the owners that already hold them.
+local function effect_op(command_for)
+    return function(runner, frame, instruction)
+        local result = runner.effects:execute(command_for(instruction))
+        if not result.ok then
+            return false, "room story " .. instruction.op .. " failed: " .. result.error
+        end
+        frame.instruction = frame.instruction + 1
+        runner.last_event.effect = result
+        return nil
+    end
+end
+
+TRANSITIONS.set_flag = effect_op(function(instruction)
+    return { op = "set_flag", index = instruction.operand }
+end)
+TRANSITIONS.clear_flag = effect_op(function(instruction)
+    return { op = "clear_flag", index = instruction.operand }
+end)
+TRANSITIONS.clear_status = effect_op(function(instruction)
+    return { op = "clear_status", mask = instruction.operand }
+end)
+TRANSITIONS.give_status = effect_op(function(instruction)
+    return { op = "give_status", mask = instruction.operand }
+end)
+TRANSITIONS.set_location_flags = effect_op(function(instruction)
+    return { op = "set_location_flags", value = instruction.operand }
+end)
+TRANSITIONS.rng = effect_op(function() return { op = "rng" } end)
+TRANSITIONS.full_heal = effect_op(function() return { op = "full_heal" } end)
+TRANSITIONS.full_mana = effect_op(function() return { op = "full_mana" } end)
+TRANSITIONS.give_xp = effect_op(function(instruction)
+    return { op = "give_xp", amount = instruction.operand }
+end)
+TRANSITIONS.give_money = effect_op(function(instruction)
+    return { op = "give_money", amount = instruction.operand }
+end)
+TRANSITIONS.take_money = effect_op(function(instruction)
+    return { op = "take_money", amount = instruction.operand }
+end)
+for _, reward in ipairs({ "item", "magic", "equipment" }) do
+    TRANSITIONS["give_" .. reward] = effect_op(function(instruction)
+        return { op = "give_" .. reward, table_index = instruction.operand }
+    end)
+    TRANSITIONS["remove_" .. reward] = effect_op(function(instruction)
+        return { op = "remove_" .. reward, table_index = instruction.operand }
+    end)
+end
+TRANSITIONS.set_music = effect_op(function(instruction)
+    return { op = "set_music", request = instruction.operand }
+end)
+
+-- The sound effect keeps its request on the event as well as on the effect result: the probe and the
+-- audio session tests both read `last_event.sound_effect` to prove which request the script made.
+local function sound_effect(runner, frame, instruction)
+    local result = runner.effects:execute({ op = "sound_effect", request = instruction.operand })
+    if not result.ok then
+        return false, "room story sound_effect failed: " .. result.error
+    end
+    frame.instruction = frame.instruction + 1
+    runner.last_event.effect = result
+    runner.last_event.sound_effect = instruction.operand
+    return nil
+end
+
+TRANSITIONS.sound_effect = sound_effect
+
+TRANSITIONS.set_room_tile = effect_op(function(instruction)
+    return { op = "set_room_tile", tile = instruction.tile, x = instruction.x, y = instruction.y }
+end)
+TRANSITIONS.set_npc_types = effect_op(function(instruction)
+    return { op = "set_npc_types", table_index = instruction.operand }
+end)
+TRANSITIONS.spawn_npc = effect_op(function(instruction)
+    return { op = "spawn_npc", column = instruction.operand }
+end)
+
+function TRANSITIONS.player_on_chocobo(runner, frame, instruction)
+    local result = runner.effects:execute({ op = instruction.op })
+    if not result.ok then return false, "room story player-form operation failed: " .. result.error end
+    frame.instruction = frame.instruction + 1
+    runner.last_event.effect = result
+    return nil
+end
+
+TRANSITIONS.player_on_chocobot = TRANSITIONS.player_on_chocobo
+
+function TRANSITIONS.player_step(runner, frame, instruction)
+    local result = runner.effects:execute({ op = instruction.op })
+    if not result.ok then return false, "room story player step failed: " .. result.error end
+    frame.instruction = frame.instruction + 1
+    runner.last_event.effect = result
+    if not result.complete then
+        runner.pending = { kind = "player_step" }
+        runner.state = Runner.WAITING_PLAYER_STEP
+    end
+    return nil
+end
+
+-- The three screen transitions all hand their operand-free request to the presentation owner and
+-- wait for it to report completion, exactly as the source's own frame counter does.
+local function visual_effect(runner, frame, instruction)
+    local result = runner.effects:execute({ op = instruction.op })
+    if not result.ok then return false, "room story visual effect failed: " .. result.error end
+    frame.instruction = frame.instruction + 1
+    runner.last_event.effect = result
+    if not result.complete then
+        runner.pending = { kind = instruction.op }
+        runner.state = Runner.WAITING_VISUAL_EFFECT
+    end
+    return nil
+end
+
+TRANSITIONS.fade_to_black = visual_effect
+TRANSITIONS.flash_screen = visual_effect
+TRANSITIONS.shake_screen = visual_effect
 
 function Runner.new(programs, effects)
     local self = setmetatable({ programs = programs or {}, effects = effects, indices = {}, frames = {},
@@ -37,8 +275,18 @@ function Runner.new(programs, effects)
             self.error = valid.error
             return self
         end
+        if TRANSITIONS[program.instructions[1].op] == nil then
+            self.error = "room story runner has no transition for operation '"
+                .. tostring(program.instructions[1].op) .. "'"
+            return self
+        end
         local instruction_indices = {}
         for index, instruction in ipairs(program.instructions) do
+            if TRANSITIONS[instruction.op] == nil then
+                self.error = "room story runner has no transition for operation '"
+                    .. tostring(instruction.op) .. "' at $" .. string.format("%x", instruction.at)
+                return self
+            end
             instruction_indices[instruction.at] = index
         end
         self.indices[key] = instruction_indices
@@ -67,6 +315,7 @@ end
 
 function Runner:tick()
     if self.state == Runner.IDLE then return failure("cannot tick a room story before start") end
+    if self.state == Runner.HALTED then return self:_snapshot(true) end
     if self.state == Runner.WAITING_MESSAGE or self.state == Runner.WAITING_DELAY
         or self.state == Runner.WAITING_PLAYER_STEP or self.state == Runner.WAITING_VISUAL_EFFECT then
         if self.state == Runner.WAITING_DELAY then
@@ -105,112 +354,13 @@ function Runner:tick()
     local program = self.programs[frame.source_key]
     local instruction = program and program.instructions[frame.instruction]
     if not instruction then
-        return self:_fail(string.format("room story source $%x reached an unported boundary", frame.source_key))
+        return self:_fail(self:_boundary_message(program))
     end
-    self.last_event = { source_key = frame.source_key, instruction = instruction.at, op = instruction.op }
-    if instruction.op == "end" then
-        self.frames[frame_index] = nil
-        if #self.frames == 0 then self.state = Runner.COMPLETED end
-    elseif instruction.op == "else" then
-        local jumped = self:_jump(frame, frame.source_key, instruction.jump)
-        if not jumped then return self:_fail("room story else target is unavailable") end
-    elseif instruction.op == "if_flags" then
-        local result = self.effects:execute({ op = "if_flags", conditions = instruction.conditions })
-        if not result.ok then return self:_fail("room story flag condition failed: " .. result.error) end
-        local target = result.matched and instruction.next or instruction.jump
-        if not self:_advance_to(frame, frame.source_key, target) then
-            return self:_fail("room story flag branch target is unavailable")
-        end
-        self.last_event.matched = result.matched
-    elseif instruction.op == "if_triggered_on" or instruction.op == "if_triggered_off" then
-        local matches = self:_trigger_matches(instruction)
-        local target = matches and instruction.next or instruction.jump
-        if not self:_advance_to(frame, frame.source_key, target) then
-            return self:_fail("room story trigger branch target is unavailable")
-        end
-        self.last_event.matched = matches
-    elseif instruction.op == "call" then
-        local target_key = source_key(instruction.target_source)
-        if not self.programs[target_key] then return self:_fail("room story call target is unavailable") end
-        frame.instruction = frame.instruction + 1
-        self.frames[#self.frames + 1] = { source_key = target_key, instruction = 1 }
-        self.last_event.target_source = target_key
-    elseif instruction.op == "message" then
-        frame.instruction = frame.instruction + 1
-        self.pending = { kind = "message", bytes = instruction.bytes, source = instruction.text_source }
-        self.state = Runner.WAITING_MESSAGE
-    elseif instruction.op == "delay" then
-        frame.instruction = frame.instruction + 1
-        self.delay_remaining = instruction.operand == 0 and 0x10000 or instruction.operand
-        self.state = Runner.WAITING_DELAY
-        self.last_event.duration = instruction.operand
-    elseif instruction.op == "set_flag" or instruction.op == "clear_flag" then
-        local result = self.effects:execute({ op = instruction.op, index = instruction.operand })
-        if not result.ok then return self:_fail("room story " .. instruction.op .. " failed: " .. result.error) end
-        frame.instruction = frame.instruction + 1
-        self.last_event.effect = result
-    elseif instruction.op == "clear_status" then
-        local result = self.effects:execute({ op = "clear_status", mask = instruction.operand })
-        if not result.ok then return self:_fail("room story status clear failed: " .. result.error) end
-        frame.instruction = frame.instruction + 1
-        self.last_event.effect = result
-    elseif instruction.op == "set_music" then
-        local result = self.effects:execute({ op = "set_music", request = instruction.operand })
-        if not result.ok then return self:_fail("room story music request failed: " .. result.error) end
-        frame.instruction = frame.instruction + 1
-        self.last_event.effect = result
-    elseif instruction.op == "sound_effect" then
-        local result = self.effects:execute({ op = instruction.op, request = instruction.operand })
-        if not result.ok then return self:_fail("room story sound effect failed: " .. result.error) end
-        frame.instruction = frame.instruction + 1
-        self.last_event.effect = result
-        self.last_event.sound_effect = instruction.operand
-    elseif instruction.op == "set_room_tile" then
-        local result = self.effects:execute({ op = instruction.op, tile = instruction.tile,
-            x = instruction.x, y = instruction.y })
-        if not result.ok then return self:_fail("room story room tile failed: " .. result.error) end
-        frame.instruction = frame.instruction + 1
-        self.last_event.effect = result
-    elseif instruction.op == "player_step" then
-        local result = self.effects:execute({ op = instruction.op })
-        if not result.ok then return self:_fail("room story player step failed: " .. result.error) end
-        frame.instruction = frame.instruction + 1
-        self.last_event.effect = result
-        if not result.complete then
-            self.pending = { kind = "player_step" }
-            self.state = Runner.WAITING_PLAYER_STEP
-        end
-    elseif instruction.op == "player_on_chocobo" or instruction.op == "player_on_chocobot" then
-        local result = self.effects:execute({ op = instruction.op })
-        if not result.ok then return self:_fail("room story player-form operation failed: " .. result.error) end
-        frame.instruction = frame.instruction + 1
-        self.last_event.effect = result
-    elseif instruction.op == "fade_to_black" or instruction.op == "flash_screen"
-        or instruction.op == "shake_screen" then
-        local result = self.effects:execute({ op = instruction.op })
-        if not result.ok then return self:_fail("room story visual effect failed: " .. result.error) end
-        frame.instruction = frame.instruction + 1
-        self.last_event.effect = result
-        if not result.complete then
-            self.pending = { kind = instruction.op }
-            self.state = Runner.WAITING_VISUAL_EFFECT
-        end
-    elseif instruction.op == "set_npc_types" or instruction.op == "spawn_npc" then
-        local command = { op = instruction.op }
-        if instruction.op == "set_npc_types" then
-            command.table_index = instruction.operand
-        else
-            command.column = instruction.operand
-        end
-        local result = self.effects:execute(command)
-        if not result.ok then
-            return self:_fail("room story " .. instruction.op .. " failed: " .. result.error)
-        end
-        frame.instruction = frame.instruction + 1
-        self.last_event.effect = result
-    else
-        return self:_fail("room story uses unsupported operation '" .. tostring(instruction.op) .. "'")
-    end
+    self.last_event = { source_key = frame.source_key, instruction = instruction.at,
+        opcode = instruction.opcode, op = instruction.op, handler = instruction.handler }
+    local transition = TRANSITIONS[instruction.op]
+    local accepted, message = transition(self, frame, instruction)
+    if accepted == false then return self:_fail(message) end
     return self:_snapshot(true)
 end
 
@@ -225,7 +375,23 @@ end
 function Runner:is_active()
     return self.state == Runner.RUNNING or self.state == Runner.WAITING_MESSAGE
         or self.state == Runner.WAITING_DELAY or self.state == Runner.WAITING_PLAYER_STEP
-        or self.state == Runner.WAITING_VISUAL_EFFECT
+        or self.state == Runner.WAITING_VISUAL_EFFECT or self.state == Runner.HALTED
+end
+
+-- The refusal contract: an operation this interpreter cannot perform stops the script and names
+-- the opcode byte and the ROM address it sits at, so the wall is a place to work from rather than a
+-- message about "an unsupported operation".
+function Runner:_boundary_message(program)
+    local boundary = program and program.unsupported
+    if boundary then
+        local entry = Program.handler_for(boundary.opcode)
+        local handler = entry and string.format(" (guest handler $%04x)", entry.handler)
+            or " (guest handler not identified)"
+        return string.format("room story opcode $%02x at $%x is not ported%s",
+            boundary.opcode, boundary.at, handler)
+    end
+    return string.format("room story source $%x reached an unported boundary",
+        self.frames[#self.frames].source_key)
 end
 
 function Runner:_trigger_matches(instruction)
@@ -244,10 +410,6 @@ function Runner:_advance_to(frame, key, target)
     if not index then return false end
     frame.instruction = index
     return true
-end
-
-function Runner:_jump(frame, key, target)
-    return self:_advance_to(frame, key, target)
 end
 
 function Runner:_fail(message)

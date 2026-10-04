@@ -1,7 +1,7 @@
 ---
 id: 41
 title: The explorer stalls inside a script and never leaves the overworld
-status: open
+status: partial
 symptom: --explore under --dx from dx.state visits 2 distinct rooms in 6000-30000 frames and ends at wMainGameState $10 / flags $0e; the explorer reports 622 unstick presses, every one of them while the game held the input. Blocks any run that needs to reach another map (e.g. --stop-on-map 0e for the town).
 tags: explorer,scripts,hd2d
 created: 2026-08-12
@@ -569,3 +569,35 @@ longer needs to be: `--rom-room MAP:X,Y` builds any room's diorama straight from
 STATUS: the root cause is named and verified. #41's original symptom (the explorer does not reach
 map $0e) stands, but it is no longer blocking anything, and the remaining work is not a search
 heuristic.
+
+## Partial resolution (2026-10-04) — the construct is recovered from the guest; the tool now refuses
+
+**The construct that can hold the game for good is `scriptOpCodeEND` at bank00 `$3297`.** It restores
+`wMainGameState` from `wScriptMainGameStateBackup` at `$32aa` — **but only if bit 0 of `wWindowFlags` is
+clear**, because `$329a` is `bit 0,A / ret NZ`. `gameStateScript` (`$3254`), the per-frame dispatcher while
+state is `$10`, clears bit 0 at `$325a` and **re-asserts it at `$325e`** every frame anything set it.
+`$32a7` is the *only* writer that puts that backup back into `wMainGameState` — the script path's other two
+references (`$39a7`, `$3ce6`) copy it to `wWindowMainGameStateBackup` instead — so once END returns at
+`$329c`, nothing releases the game.
+
+`--watch` caught the flicker directly: `$20 -> $21 by $3260 / $21 -> $20 by $325c`.
+
+**Resolved by refusing loudly** with new `src/probe/script_stall.h` (`ScriptStallWatch`). The test is
+deliberately **not** "the game is frozen" — **862 of 3000 frames of an ordinary run are frozen**, and
+dialogs, fades and shutters advance the opcode, the pointer or the counter. It fires only when frozen
+**and** `wScriptCommand`, the script pointer and bank are all unchanged **and** the player and room have not
+moved, for 240 frames. On firing it releases every button, stops steering, and logs an `[explore:error]`
+naming `wMainGameState`, `wScriptCommand`, the pointer/bank, `wWindowFlags` bit 0, the frame counts and the
+mechanism — plus an explicit instruction to read those numbers as **what the tool did while stopped, not as
+coverage**.
+
+**Test:** `test_script_stall_watch` in `tests/autopilot_tests.cpp`, 12 discriminating cases.
+**Mutations:** drop `moved`/`new_room` → 2 failures; move the threshold 240 → 8 → 3 failures
+(*"`kFrames-1` repeats is not yet a stall"*).
+
+**Honest gap, and the reason this is partial:** on a cold-boot run the construct at the end **does** progress
+(`wScriptCommand` is written 166 + 33 times by `$372b`/`$3c72`), so the refusal correctly declines to cry
+wolf. The `$10` deadlock could not be reached in this tree (no `dx.state`; `scratch/saves/` is empty), so
+**the refusal is proven by unit test and mutation, not by a live firing.** The construct it names is
+recovered from the disassembly, not yet observed. Whether the `$10` deadlock is reachable at all without a
+save state past the story gate is an open question.

@@ -1,11 +1,11 @@
 ---
 id: 120
 title: Native equipment selection left combat projections stale
-status: open
+status: resolved
 symptom: Selecting owned equipment in the native menu always treats it as a weapon, while AP, DP, attack elements, and player elemental resistance remain cached from startup.
 tags: love,equipment,menu,combat,resistance,S010,S016
 created: 2026-08-30
-updated: 2026-09-30
+updated: 2026-10-04
 ---
 
 ## Root cause
@@ -28,4 +28,4 @@ power 12 to 9 through the shipping damage path.
 
 `love/game/player_combat.lua` derives the projection and rejects a corrupt loadout, but no focused selftest covers Silver armor resistance or the post-selection refresh — issue 0151.
 
-The retired implementation went with the archived tree; the analysis above is kept because it describes FFA, not that host. `tools/check_structure.py`, `tools/project_state.py` and `tools/info.py check` are the gate over this entry.
+The retired implementation went with the archived tree; the analysis above is kept because it describes FFA, not that host. `scripts/verify.py` (which runs `tools/check_structure.py`) is the gate over this entry, and `tools/re_frontier.py` is the gate over `docs/re-frontier.md`. This note previously cited two shared-harness tools by a repository-relative path; neither exists in this repository, so the citation named a gate that was never run here.

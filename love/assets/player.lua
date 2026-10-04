@@ -109,6 +109,13 @@ function Player.decode_pose(rom, direction, walking, moogle)
     if metasprite + 3 > #rom then
         return failure("player metasprite entry is out of bounds")
     end
+    -- bank00 setFrameForObject $0828-$0889 picks one of a row's four three-byte metasprite entries
+    -- and setMetaspriteForObject $088a-$08a9 copies that entry's FIRST byte into C and then stores
+    -- C in both sprite attribute bytes of the object's shadow OAM, so the byte is the OAM
+    -- attributes field itself. Bit 5 ($20) is the DMG X flip: playerMetaspriteTable 01:$4752 gives
+    -- the east row $20 and the west, north and south rows $00. love/render/sprite_geometry.lua owns
+    -- what the bit means, so this owner only decodes the byte, exactly as love/assets/npc.lua does.
+    local attributes = read_byte(rom, metasprite)
     return {
         direction = direction,
         walking = walking,
@@ -117,10 +124,9 @@ function Player.decode_pose(rom, direction, walking, moogle)
         tile_order_offset = order,
         source_tiles = source_tiles,
         tiles = tiles,
+        attr = attributes,
         metasprite = {
             rom_offset = metasprite,
-            attr_left = read_byte(rom, metasprite),
-            attr_right = read_byte(rom, metasprite),
             tile_left = read_byte(rom, metasprite + 1),
             tile_right = read_byte(rom, metasprite + 2),
         },

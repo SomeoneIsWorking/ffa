@@ -12,6 +12,7 @@ PlayerCombat.CATEGORY_ARMOR = 0x02
 PlayerCombat.CATEGORY_HELM = 0x04
 PlayerCombat.CATEGORY_SHIELD = 0x08
 PlayerCombat.STARTING_HP = 19
+local EQUIPPED_FIELDS = { "weapon_id", "helm_id", "armor_id", "shield_id" }
 
 local function failure(message)
     return nil, message
@@ -136,11 +137,17 @@ function PlayerCombat.refresh_from_inventory(combat, inventory, stats, status)
         armor_id = inventory.equipped_armor_id, shield_id = inventory.equipped_shield_id }
     local categories = { weapon_id = PlayerCombat.CATEGORY_WEAPON, helm_id = PlayerCombat.CATEGORY_HELM,
         armor_id = PlayerCombat.CATEGORY_ARMOR, shield_id = PlayerCombat.CATEGORY_SHIELD }
-    for field, category in pairs(categories) do
+    -- bank02 jp_02_5877 $5877-$587d stores the menu's new function and only then calls calulateAPDP
+    -- $57d6-$57fd, so the guest re-derives AP and DP once the whole equipped set is in place. Every
+    -- slot is therefore validated before any of them is committed, so a rejected loadout cannot
+    -- leave the projections half-re-derived from a mixture of two sets.
+    for _, field in ipairs(EQUIPPED_FIELDS) do
         local definition = combat.definitions[loadout[field]]
-        if not definition or math.floor(definition.category_flags / category) % 2 ~= 1 then
+        if not definition or math.floor(definition.category_flags / categories[field]) % 2 ~= 1 then
             return { ok = false, error = "inventory loadout has an invalid " .. field }
         end
+    end
+    for _, field in ipairs(EQUIPPED_FIELDS) do
         combat[field] = loadout[field]
     end
     return PlayerCombat.refresh(combat, stats, status)

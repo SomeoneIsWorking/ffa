@@ -27,10 +27,45 @@ void check(bool cond, std::string_view what) {
     }
 }
 
+// The ORIGIN, and the whole of issue #27 in one function.
+//
+// getObjectPositionAndCollisionInfo (bank00:$0678) computes D = (y>>3)-2 and E = (x>>3)-1 by three
+// `srl`s and two `dec`s on D and one on E. Those cases are the transcription, done by hand from the
+// listing; the cases that matter are the ones a FIT would get wrong — the low pixels, where the
+// subtractions leave the tile grid, and the small-x rows, where byte arithmetic wraps instead of
+// going negative.
+void test_tile_origin() {
+    struct Case {
+        std::uint8_t x, y, d, e;
+        const char* what;
+    };
+    const Case cases[] = {
+        {0, 0, 254, 255, "the origin at (0,0): both subtractions leave the grid and WRAP as bytes"},
+        {0, 16, 0, 255, "y on the first whole row gives D=0; x=0 still wraps E"},
+        {8, 16, 0, 0, "(8,16) is the first in-grid tile: D=0 E=0"},
+        {80, 96, 10, 9, "the player mid-room: D=(96>>3)-2=10, E=(80>>3)-1=9"},
+        {159, 143, 15, 18, "the far corner stays inside the 20x16 grid"},
+        {255, 255, 29, 30, "the largest pixel position, no wrap in either axis"},
+    };
+    for (const auto& c : cases) {
+        const auto got = ffa::world::tile_origin(c.x, c.y);
+        check(got.d == c.d, c.what);
+        if (got.d != c.d) std::println("       got D={} want {}", got.d, c.d);
+        check(got.e == c.e, c.what);
+        if (got.e != c.e) std::println("       got E={} want {}", got.e, c.e);
+    }
+
+    // THE FITTED OFFSET MUST NOT SURVIVE. Issue #27 records an offset of (+16,+0) that put 5 of 5
+    // standing entities on walkable terrain and looked like a result. +16 pixels is +2 in E's
+    // 8-pixel units, so that whole fit is the assertion below: E at (80,96) is 9 and not 11.
+    check(ffa::world::tile_origin(80, 96).e != 11,
+          "E is not shifted by the fitted +16 pixels (that fit scored 5/5 by chance)");
+}
+
 } // namespace
 
 int main() {
-    // Without a ROM there is nothing to compare against, and that must be stated rather than
+    test_tile_origin(); // Without a ROM there is nothing to compare against, and that must be stated rather than
     // passing vacuously.
     ffa::world::RomData rom;
     std::string err;

@@ -39,7 +39,17 @@ local function run()
     assert(events:execute({ op = "give_equipment", table_index = 1 }).slot == 1)
     assert(events:execute({ op = "remove_item", table_index = 0 }).removed)
     assert(events:execute({ op = "set_rng_bits", value = 2 }).ok)
+    -- scriptOpCodeRNG ORs `random & 3` into wScriptFlags0F, so value 2 sets bit 1 of byte 16. Under
+    -- getScriptFlag's reversed numbering bit 1 of $d7d5 is flag 126, and bit 0 is flag 127. Asserted by
+    -- the physical bit as well as the index, because an index-only assertion round-trips fine while
+    -- every bit in the byte is transposed -- which is exactly the bug this pins.
+    assert(progression:get_script_flag(126).set and not progression:get_script_flag(127).set)
+    assert(math.floor(progression.script_flags[16] / 2) % 2 == 1)
+    assert(math.floor(progression.script_flags[16] / 1) % 2 == 0)
+    assert(events:execute({ op = "set_rng_bits", value = 1 }).ok)
     assert(not progression:get_script_flag(126).set and progression:get_script_flag(127).set)
+    assert(math.floor(progression.script_flags[16] / 1) % 2 == 1)
+    assert(math.floor(progression.script_flags[16] / 2) % 2 == 0)
     assert(events:execute({ op = "set_music", request = 7 }).music_request == 7)
     assert(events:execute({ op = "clear_status", mask = PlayerStatus.POISON }).ok
         and not status:has(PlayerStatus.POISON) and status:has(PlayerStatus.DARK))

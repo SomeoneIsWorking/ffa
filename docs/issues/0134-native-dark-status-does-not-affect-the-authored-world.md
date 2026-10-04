@@ -14,9 +14,14 @@ BGP `$3f` for the background—but the native status presentation boundary owned
 billboard. The authored world had no adapter consuming the authoritative Dark bit, and applying its
 policy inside the already-ratcheted session would mix visual rules into orchestration.
 
-### Resolution (2026-08-31)
+### Resolution (2026-08-31) — retired host, superseded
 
-`love/render/dark_world.lua` now owns the authored-world response and is composed as the scene's
+**This resolution describes the retired implementation, not the shipping product.** `love/render/dark_world.lua`
+was an owner in that tree and does not exist in the maintained LÖVE product. It is kept because it records
+what the evidence was, not because it describes current code; the "Partial resolution" below is what the
+product does, and it deliberately reaches the terrain art but **not** the authored 3D mesh.
+
+`love/render/dark_world.lua` owned the authored-world response and was composed as the scene's
 `WorldEnvironment`. Since authored 3D colours have no Game Boy palette indices, it does not claim a
 literal BGP remap: BGP `$3f` makes three of four source indices darkest, so the adapter retains the
 evidenced one-in-four fraction across background colour, ambient energy, and direct-light energy.
@@ -27,7 +32,7 @@ real production scene proves both states alongside the independent player OBP1 t
 
 No LÖVE authored-world dark response exists: issue 0151.
 
-The retired implementation went with the archived tree; the analysis above is kept because it describes FFA, not that host. `tools/check_structure.py`, `tools/project_state.py` and `tools/info.py check` are the gate over this entry.
+The retired implementation went with the archived tree; the analysis above is kept because it describes FFA, not that host. `scripts/verify.py` (which runs `tools/check_structure.py`) is the gate over this entry, and `tools/re_frontier.py` is the gate over `docs/re-frontier.md`. This note previously cited two shared-harness tools by a repository-relative path; neither exists in this repository, so the citation named a gate that was never run here.
 
 ## Partial resolution (2026-10-04) — the terrain art responds; the authored mesh is an open question
 

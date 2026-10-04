@@ -57,7 +57,7 @@ struct DoorContext {
     // wMapEncodingType ($c3f8). Read it LIVE, not from the static map table: issue #36 committed a
     // wrong root cause built on the difference. (They do in fact agree — measured — but the branch
     // below is conditioned on what the game actually holds.)
-    std::uint8_t encoding = 0;
+    std::uint8_t encoding  = 0;
     std::uint8_t dir_flags = 0;
     // getRoomMetaTileAttributes (bank00:$16af): ONE metatile's attribute word from 8-pixel
     // coordinates. Not the AND of a pair — the door path deliberately looks at a single tile.
@@ -110,6 +110,34 @@ inline constexpr int kDoorSlots = 8, kDoorStride = 8;
 // has $400 but not $30; for water, an object with bit 2 over a $c0 cell.
 inline constexpr std::uint8_t kModeMask = 0x07;
 
+// ── the ORIGIN: an object's pixel position to the 8-pixel tile D and E ─────────────────────────
+//
+// getObjectPositionAndCollisionInfo (bank00:$0678), transcribed from the listing and nothing else:
+//
+//     ld BC,$04 / add HL,BC      ; HL = object + 4
+//     ld A,[HL+] / ld D,A        ; D = y  (struct offset $04)
+//     ld E,[HL]                  ; E = x  (struct offset $05)
+//     ...
+//     srl D x3 / dec D / dec D   ; $0685-$068c  D = (y / 8) - 2
+//     srl E x3 / dec E           ; $068d-$0693  E = (x / 8) - 1
+//
+// ONE owner for that conversion, because it used to be written out twice — in
+// src/probe/collision_check.cpp and again in src/probe/explorer.cpp — and a fitted constant is
+// exactly the kind of thing that survives a copy. Issue #27 is the record of the fit that must not
+// be repeated: an offset of (+16,+0) put 5 of 5 standing entities on walkable terrain, which looked
+// like a result and was noise (type 5 covers 46% of those cells, so five points landing there by
+// chance has probability 0.021, and 25 candidate offsets give a 41% chance that one scores 5/5).
+// The value did not come from a search. It came from the three `dec`s at $068b-$068c.
+//
+// BYTE arithmetic, like the rest of this file: these are registers, so x < 8 wraps E to 255 rather
+// than producing -1, and that wrap is load-bearing — it is what drives getRoomMetaTileAttributes
+// ($16af) down its bit-7 clamp branch when a step leaves the room.
+struct TileOrigin {
+    std::uint8_t d = 0; // (y / 8) - 2
+    std::uint8_t e = 0; // (x / 8) - 1
+};
+TileOrigin tile_origin(std::uint8_t x, std::uint8_t y);
+
 enum class Passability : std::uint8_t {
     kBlocked,
     kPassable,
@@ -134,11 +162,11 @@ Passability tile_collision(std::uint8_t mode, std::uint16_t attr, std::uint8_t d
 // How a SINGLE metatile behaves for a land object, ignoring the AND with its neighbour. This is
 // the shape of the rule, useful for classifying the ROM's tables and for the renderer.
 enum class LandClass : std::uint8_t {
-    kOpen,           // $30: passable at every quadrant
-    kHalfParity,     // $10 or $20 alone: passable only where (D & E) is odd — see tile_collision
-    kDoorDependent,  // $00: getDoorStatus decides
+    kOpen,          // $30: passable at every quadrant
+    kHalfParity,    // $10 or $20 alone: passable only where (D & E) is odd — see tile_collision
+    kDoorDependent, // $00: getDoorStatus decides
 };
 
 LandClass land_class(std::uint16_t attr);
 
-}  // namespace ffa::world
+} // namespace ffa::world

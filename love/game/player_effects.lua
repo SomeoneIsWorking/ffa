@@ -73,6 +73,10 @@ end
 
 function PlayerEffects:cast_equipped_spell(npc_targets)
     if not self.inventory or self.inventory.equipped_magic_id == 0 then return failure("no spell equipped") end
+    -- bank 02 `doSpellOrItemEffect` returns before it reads the spell ID when wHPHigh|wHPLow is
+    -- zero, so a defeated player spends no mana, no Will charge and no random byte. Measured at
+    -- 18/18 cases by tools/check_spell_effect_oracle.py.
+    if self.vitals.current_hp == 0 then return failure("a defeated player cannot cast") end
     local spell_id = self.inventory.equipped_magic_id % 0x80
     if PlayerEffects.OFFENSIVE_SPELL_IDS[spell_id] then
         return self:begin_equipped_damage_spell()

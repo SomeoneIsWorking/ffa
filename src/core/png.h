@@ -19,12 +19,12 @@
 namespace ffa {
 
 // `pixels` is RGBA8888, `width * height` entries, row-major from the top.
-bool write_png(const std::filesystem::path& path, std::span<const std::uint32_t> pixels, int width,
-               int height, std::string& error);
+bool write_png(const std::filesystem::path& path, std::span<const std::uint32_t> pixels, int width, int height,
+               std::string& error);
 
 struct Image {
     int width = 0, height = 0;
-    std::vector<std::uint32_t> pixels;   // RGBA8888, row-major from the top
+    std::vector<std::uint32_t> pixels; // RGBA8888, row-major from the top
     bool empty() const { return pixels.empty(); }
 };
 
@@ -44,4 +44,4 @@ bool read_png(std::span<const std::uint8_t> bytes, Image& out, std::string& erro
 // fails silently, and a reader nobody proved can decode is a reader nobody should trust.
 bool png_selftest(std::string& error);
 
-}  // namespace ffa
+} // namespace ffa

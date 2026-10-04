@@ -18,7 +18,11 @@ local RoomSession = require("love.app.room_session")
 local Bootstrap = {}
 
 function Bootstrap.start(app)
-    local projection, session = NewGameState.from_rom(app.rom_bytes, app.progression_tables)
+    -- startLevelUp writes `hCurrentMusic = $1c` (bank00 00:3e6b); the session's playback owner is what
+    -- turns that request id into audio, so the boundary is injected here rather than decoded from the
+    -- ROM by the startup projection.
+    local projection, session = NewGameState.from_rom(app.rom_bytes, app.progression_tables,
+        function(request_id) return app.audio_session:music_request(request_id) end)
     if not projection then return nil, session end
     local random_state, random_error = Random.from_rom(app.rom_bytes, projection.authored_random.state0,
         projection.authored_random.state1)

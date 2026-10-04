@@ -55,8 +55,9 @@ route, 24 sprite selection), with 10 mutations and 14 malformed traces rejected:
    before final animation selection and is deliberately not implemented.
 4. **Dark palette** — newly decoded and applied; see issues 0133 and 0134.
 
-The decoded palette reaches the shipping session through `App` handing the simulation the
-authoritative status byte, and both the sprite and the terrain-art atlas resolve through one
+The decoded palette reaches the shipping session through `App:start_new_game` handing the simulation the
+authoritative status byte (`self.simulation.status = self.player_status`), and both the sprite and the
+terrain-art atlas resolve through one
 `StatusPalette.resolve` rule whose `BASE` ramp is byte-identical to decoded BGP `$e4` — so a clear
 status is pixel-identical to the previous release rather than merely close.
 

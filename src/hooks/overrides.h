@@ -18,8 +18,23 @@
 // and an override that silently diverges from the code it replaced is worse than no override — the
 // game keeps running and produces a subtly different world. Verify mode runs the two side by side
 // over real play and reports, with a denominator: how many calls were seen, how many agreed, and
-// exactly which registers differed on the ones that did not. A routine is only promoted to `on`
-// after a session in verify with zero mismatches over a non-zero number of calls.
+// exactly which registers differed on the ones that did not.
+//
+// ── `on` IS NOT A REWARD FOR A CLEAN VERIFY, and this file used to say that it was ─────────────
+//
+// The contract above used to end "A routine is only promoted to `on` after a session in verify with
+// zero mismatches over a non-zero number of calls". That rule is FALSE, and issue #35 is the run
+// that falsified it: MultiplyHL_by_A's body agreed with the ROM on 354 of 354 calls across both
+// fixtures — every register, the flags included — and switching it `on` still changed the game,
+// because the native body plus a synthesised `ret` costs 16 cycles where the ROM's loop costs about
+// 376, and this game's frame is partly gated on the beam (the rLY deadline sites) and partly on how
+// many logic ticks a frame gets. A clean verify says the body computes the same ANSWER. It says
+// nothing about cycles, and cycles are the whole of the difference.
+//
+// So `on` is not reachable for a body that has not declared itself a deliberate behaviour change
+// (`Routine::changes_behaviour`). A body that is per-call identical has nothing to change, and the
+// only thing switching it on can do is make the game wrong — which is why the mode is refused
+// rather than offered with a warning attached.
 //
 // WHAT AN OVERRIDE MUST REPRODUCE. Everything the caller can observe: every register including F,
 // and every byte of memory the routine writes. Not "the answer in HL" — the flags too, because the
@@ -77,6 +92,11 @@ struct Routine {
     const char* symbol; // the entry label, as it appears in rom.sym
     const char* what;   // one line: what the routine computes
     Body body;
+    // TRUE only for a body that is SUPPOSED to change the game. `on` is refused for anything else,
+    // because a body which agrees with the ROM on every call has nothing to change and the only
+    // observable effect of switching it in is its cycle count — which this port does not model and
+    // which the game does observe. See the mode table above and issue #35.
+    bool changes_behaviour = false;
 };
 
 // Every routine that has a native body. Adding one here and nothing else is enough to make it
@@ -89,9 +109,17 @@ class Overrides {
     // it: an override bound to address 0 would hook the boot vector.
     bool bind(const gb::SymbolTable& symbols, std::string& error);
 
-    // Returns false and names the routine if `symbol` has no native body.
+    // Returns false and names the routine if `symbol` has no native body, or if `mode` is `on` for
+    // a routine that does not declare `changes_behaviour` — a per-call-identical body is not a
+    // transparent replacement and must not be offered as one.
     bool set_mode(std::string_view symbol, Mode mode, std::string& error);
-    void set_all(Mode mode);
+    // The same rule for the `*=mode` form. Returns false and names what was refused.
+    bool set_all(Mode mode, std::string& error);
+
+    // What `symbol` is actually set to, kOff if it has no native body. Exists because a REFUSAL has
+    // to be observable as one: set_mode() returning false says the mode was not accepted, and this
+    // says what the routine is running as instead.
+    Mode mode_of(std::string_view symbol) const;
 
     // Installs the execute hook and the ret stubs matching the current modes. Call after every
     // mode change.

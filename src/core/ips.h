@@ -13,14 +13,14 @@ namespace ffa {
 
 struct IpsResult {
     bool ok = false;
-    std::string error;        // populated iff !ok
+    std::string error; // populated iff !ok
     std::vector<std::uint8_t> data;
-    std::size_t records = 0;  // records applied
-    std::size_t bytes = 0;    // payload bytes written (RLE runs counted expanded)
-    bool grew = false;        // true if the patch extended the image beyond the base size
+    std::size_t records = 0;     // records applied
+    std::size_t bytes   = 0;     // payload bytes written (RLE runs counted expanded)
+    bool grew           = false; // true if the patch extended the image beyond the base size
 };
 
 // Applies `patch` to a copy of `base`. The image may grow (the DX patch expands 256 KiB to 1 MiB).
 IpsResult apply_ips(std::span<const std::uint8_t> base, std::span<const std::uint8_t> patch);
 
-}  // namespace ffa
+} // namespace ffa

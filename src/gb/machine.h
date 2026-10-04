@@ -45,6 +45,23 @@ class Machine {
     // The ROM is passed as bytes and never written to disk. Returns false with `error` filled.
     bool load(std::span<const std::uint8_t> rom, std::string& error);
 
+    // ── THE POWER-ON RAM PATTERN IS PINNED, and this is why ────────────────────────────────────
+    //
+    // SameBoy fills a DMG's work RAM with pseudo-random bytes at reset (Core/gb.c, reset_ram), and
+    // its generator is seeded from time(NULL) in a library constructor (Core/random.c, init_seed).
+    // Real hardware does leave RAM arbitrary, so that is faithful — but it made "the same replay"
+    // produce a different guest every run, and this port's whole evidence story rests on a replay
+    // being reproducible. It was not, and it was measurable rather than theoretical: six runs of
+    // tests/fixtures/ingame.log to frame 60 landed on two different MAPS ($08 and $25) in two
+    // different rooms, and three runs reported 18, 19 and 19 object slots "in use" with every byte
+    // of every slot different (issue #39).
+    //
+    // Nothing the game reads after startup depends on the pattern — its own initObjects (bank00:
+    // $0bd1) overwrites the whole object table — so pinning it costs no fidelity, and it is what
+    // makes every measurement in this tree reproducible. A FIXED seed rather than a disabled
+    // generator: GB_random_set_enabled(false) returns 0, which is a pattern too, a specific one, and
+    // not the one the recorded fixtures were played against.
+
     void reset();
     void run_frame();
 

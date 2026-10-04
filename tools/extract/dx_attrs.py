@@ -18,12 +18,16 @@ writes, read with `FFA_BANK=<n> FFA_IMAGE=dx scripts/ghidra-decomp.sh`):
     page       = image[ bank $11 ][ (((map & $7f) + $41) << 8 | scene_id) - $4000 ]   // = [$DC00]
     attr(cell) = image[ bank $12 ][ ((page + $41) << 8 | [$DA00 + tile(cell)]) - $4000 ]
     pal_sel    = image[ bank $11 ][ (((map & $7f) + $61) << 8 | scene_id) - $4000 ]
-    palettes   = image[ bank $10 ][ $4100 + pal_sel * $40 ]  .. + 64
+    palettes   = image[ bank $10 ][ $4100 + block * $40 ]  .. + 64
+
+  where `block` is `pal_sel` unless it is one of two sentinels. `dx_palette` owns that step and
+  carries the decompilation; the short version is that a table byte of 0 is NOT block 0 and NOT
+  block $1f but block $ea (bank $10:$7f25), and a $7f needs live [$d7d4].
 
   The last two lines are a SECOND table in the same bank, $2000 after the first and indexed
-  identically. It is not the attribute page, though it holds the same value on most maps — which is
-  how one selector stood in for both until maps $08 and $0e drew a cave and a town in another
-  scene's colours (issue #53, claim C058, replacing the falsified C038).
+  identically. It is not the attribute page — they agree on only 228 of the world's 1100 rooms —
+  which is how one selector stood in for both until maps $08 and $0e drew a cave and a town in
+  another scene's colours (issue #53, claim C058, replacing the falsified C038).
 
   bank $12 at $4040   writes the attribute map, one byte per cell, toggling VBK around each write
   bank $11 at $4000   fills [$DC00] from a 16-page table — one page per map, indexed by scene id
@@ -51,6 +55,16 @@ map has been captured yet — a run has to be standing in one, not mid-transitio
 menu, and the identity is exactly the thing that fails on an unsettled frame (on a menu frame it
 scored 0/320, because the tilemap on screen is not the room's).
 
+AND A WARNING ABOUT THE VRAM WITNESS, learned the hard way here. This file's `compare()` scores the
+prediction against VRAM bank 1's attribute map, and on several maps that live map disagrees with
+the PICTURE the machine drew — on map $08 (4,4) the live attributes reproduce 218 differing cells
+while the ROM-side page reproduces 0, and the same inversion holds on maps $05, $07 and $0e. The
+attributes are rewritten after the room is on screen (the HUD/window branch fixes them at 7, and the
+window passes $7f), so a VRAM dump taken at the end of a run is not a witness for what was DRAWN.
+`check_extraction.py` compares against the screenshot, which is, and on that oracle the derivation
+is 0 differing cells outside sprites on all six DX fixtures. Do not add a VRAM-based score here
+without noticing this.
+
 WHAT IT STRUCTURALLY CANNOT SEE. Only the 20x16 tiles of the ROOM, taken from the scroll position.
 Outside that the window/HUD is drawn by the same routine's other branch, which fixes the attribute
 at 7 regardless of tile, so counting those cells would mix two mechanisms and inflate or deflate
@@ -64,21 +78,29 @@ import sys
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 
+import dx_palette  # noqa: E402
 from ffa_rom import Rom, read_map_headers, read_metatiles  # noqa: E402
 
-ATTR_BANK = 0x12     # measured: of the image's 64 banks, exactly one satisfies every pair
-PAGE_BANK = 0x11     # holds one 256-entry page-selector table per map
-PAL_BANK = 0x10      # holds the 8 BG palettes per selector, 64 bytes each
-PAL_BASE = 0x4100    # addr = PAL_BASE + selector * 0x40
+# Re-exported so callers keep importing the tables they have always used. The values are
+# dx_palette's; PAL_DEFAULT is the block a table-zero selector actually gets ($ea, bank $10:$7f25).
+ATTR_BANK = dx_palette.ATTR_BANK
+PAGE_BANK = dx_palette.PAGE_BANK
+PAL_BANK = dx_palette.PAL_BANK
+PAL_BASE = dx_palette.PAL_BASE
+PAGE_BIAS = dx_palette.PAGE_BIAS
+PAL_PAGE_BIAS = dx_palette.PAL_PAGE_BIAS
+PAL_COMPUTED = dx_palette.PAL_COMPUTED
+PAL_DEFAULT = dx_palette.SENTINEL_BLOCK
+PAL_COMPUTED_FALLBACK = dx_palette.COMPUTED_FALLBACK_BLOCK
+
 SCENE = 0xC400       # [$C400] map, [$C401] scene id — the front of bank $13's MRU list
 DA_TABLE = 0xDA00    # tile -> page offset
 DC_SELECT = 0xDC00   # scene -> which page of bank $12
-PAGE_BIAS = 0x41
 # The PALETTE selector is a SECOND 16x256 table in the same bank, $2000 later — same shape, same
-# indexing, its own bias. It is not the attribute page: the two tables agree on most maps (which is
-# why one number stood in for both for so long) and disagree on $08 and $0e. Issue #53.
-PAL_PAGE_BIAS = 0x61
-# TWO sentinels, both DECOMPILED from the DX patch rather than fitted — see claim C059.
+# indexing, its own bias. It is not the attribute page: the two tables agree on only 228 of the
+# world's 1100 rooms (issue #53).
+#
+# Both selectors and both sentinels are owned by dx_palette, which carries the decompilation:
 #
 #   bank $11:$4000   the selector routine itself:
 #       ld a,[$c400] / and $7f / add $41 / ld h,a / ld a,[$c401] / ld l,a / ld a,[hl]
@@ -86,21 +108,18 @@ PAL_PAGE_BIAS = 0x61
 #       ld a,h / add $20 / ld h,a / call $4020 / ld [$dc02],a   <- the PALETTE selector
 #   `add $20` to the high byte is why the palette table sits at bias $41+$20 = $61.
 #
-#   bank $10:$4050   selector -> address, and the 0 sentinel:
-#       cp $00 / ... / ld a,$1f          <- 0 becomes 31, CONDITIONAL on [$c00c] != 0
-#       srl a / srl a / add $41 / ld h,a / (add a,a) x6 / ld l,a
-#   i.e. HL = $4100 + sel * $40, which is where PAL_BASE comes from.
+#   bank $10:$4050   selector -> address:
+#       cp $00 / ... / ld a,$1f          <- CONDITIONAL on [$c00c] != 0; [$c00c] is entry 3's Y
+#       srl a / srl a / add $41 / ld h,a / (add a,a) x6 / ld l,a    byte of wOAMBuffer ($c000-$c09f),
+#   i.e. HL = $4100 + sel * $40, which is where PAL_BASE comes from.   so this is live sprite state,
+#   NOT a ROM-derivable rule — and it is not the path a table-zero     not a room identity.
+#   scene takes: bank $10:$7f00 -> $7f25 `ld a,$ea` -> $4050. See dx_palette.
 #
 #   bank $11:$4020   the $7f sentinel: cp $7f / ret nz / call $7f00, which indexes a table at
 #   bank $11:$7f80 by [$d7d4] plus a per-map base ($80 map $02, $90 map $03, $a0 otherwise, +$30
 #   when the scene id is 1). [$d7d4] is LIVE GAME STATE, so those rooms are not derivable from the
 #   ROM alone. Only 6 rooms in the world take this path, all on maps $02/$03/$04.
-PAL_DEFAULT = 31          # bank $10:$405e, `ld a,$1f`
-PAL_COMPUTED = 0x7F       # bank $11:$4021, `cp $7f`
-# The $7f table's own dominant entry, used when there is no live [$d7d4] to read. This is the ROM's
-# most common answer for that path, NOT an invented colour — but it is still a guess for 6 rooms,
-# and `palette_path()` exists so a caller can say so instead of pretending otherwise.
-PAL_COMPUTED_FALLBACK = 0x5E
+# PAL_DEFAULT / PAL_COMPUTED / PAL_COMPUTED_FALLBACK now come from dx_palette above.
 ROOM_W, ROOM_H = 20, 16   # tiles, i.e. 10x8 metatiles
 
 
@@ -142,31 +161,26 @@ def palette_selector_from_rom(image: bytes, map_id: int, scene_id: int):
     MEASURED, not assumed: over the 11 live CGB-palette dumps whose block appears exactly once in
     the image, this returns the true selector 11/11, including the 5 (maps $08 and $0e) where the
     attribute page selector returns the wrong one. It CANNOT distinguish itself from page_from_rom
-    on maps $00/$03/$09/$0a/$0b/$0d, where the two tables happen to hold the same value."""
-    addr = ((((map_id & 0x7F) + PAL_PAGE_BIAS) & 0xFF) << 8) | scene_id
-    if not 0x4000 <= addr < 0x8000:
+    on maps $00/$03/$09/$0a/$0b/$0d, where the two tables happen to hold the same value.
+
+    The derivation lives in `dx_palette`, which also owns the two sentinels — a table-zero selector
+    is block $ea (bank $10:$7f25 `ld a,$ea`), NOT $1f (bank $10:$405e, conditional on [$c00c], a
+    byte of the game's own OAM shadow at $c000-$c09f). 32 of 32 BG colours exact on three
+    sentinel rooms for $ea; 4 of 32 for $1f."""
+    try:
+        block, _how, _guessed = dx_palette.palette_block(image, map_id, scene_id)
+    except dx_palette.UnsupportedRoom:
         return None
-    off = PAGE_BANK * 0x4000 + (addr - 0x4000)
-    if off >= len(image):
-        return None
-    raw = image[off]
-    if raw == 0:
-        return PAL_DEFAULT
-    if raw == PAL_COMPUTED:
-        return PAL_COMPUTED_FALLBACK
-    return raw
+    return block
 
 
 def palette_path(image: bytes, map_id: int, scene_id: int) -> str:
-    """Which of the three paths this scene's palette takes — so a caller can report a guess AS a
-    guess. "computed" means the answer depends on live [$d7d4] and the ROM alone cannot give it."""
-    addr = ((((map_id & 0x7F) + PAL_PAGE_BIAS) & 0xFF) << 8) | scene_id
-    off = PAGE_BANK * 0x4000 + (addr - 0x4000)
-    if not 0x4000 <= addr < 0x8000 or off >= len(image):
+    """Which path this scene's palette takes — so a caller can report a guess AS a guess."""
+    try:
+        _block, how, guessed = dx_palette.palette_block(image, map_id, scene_id)
+    except dx_palette.UnsupportedRoom:
         return "out-of-window"
-    raw = image[off]
-    return "table" if raw not in (0, PAL_COMPUTED) else (
-        "sentinel-0 -> 31" if raw == 0 else "computed (needs live [$d7d4]) — GUESSED")
+    return how + (" — GUESSED" if guessed else "")
 
 
 def scene_id_from_room(room_x: int, room_y: int) -> int:
@@ -275,8 +289,7 @@ def palettes_from_rom(image: bytes, selector: int) -> bytes:
     Verified byte-identical to CGB palette RAM on six scenes. The selectors are discriminating
     here in a way they are not for the attribute page: all 32 give DISTINCT blocks, and the two
     seen in play differ in 38 of 64 bytes, so a match is evidence rather than a coincidence."""
-    off = PAL_BANK * 0x4000 + (PAL_BASE + selector * 0x40 - 0x4000)
-    return image[off:off + 64]
+    return dx_palette.block_bytes(image, selector)
 
 
 def compare(image: bytes, vram: bytes, wram: bytes, scx: int, scy: int, svbk: int = 1):

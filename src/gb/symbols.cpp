@@ -1,8 +1,8 @@
 #include "gb/symbols.h"
 
 #include <charconv>
-#include <fstream>
 #include <format>
+#include <fstream>
 
 #include "lucent/log.h"
 
@@ -24,10 +24,8 @@ bool parse_line(std::string_view line, Symbol& out) {
     unsigned bank = 0, addr = 0;
     const auto bank_sv = line.substr(0, colon);
     const auto addr_sv = line.substr(colon + 1, space - colon - 1);
-    if (std::from_chars(bank_sv.data(), bank_sv.data() + bank_sv.size(), bank, 16).ec != std::errc{})
-        return false;
-    if (std::from_chars(addr_sv.data(), addr_sv.data() + addr_sv.size(), addr, 16).ec != std::errc{})
-        return false;
+    if (std::from_chars(bank_sv.data(), bank_sv.data() + bank_sv.size(), bank, 16).ec != std::errc{}) return false;
+    if (std::from_chars(addr_sv.data(), addr_sv.data() + addr_sv.size(), addr, 16).ec != std::errc{}) return false;
     if (addr > 0xFFFF || bank > 0xFF) return false;
 
     auto name = line.substr(space + 1);
@@ -41,14 +39,13 @@ bool parse_line(std::string_view line, Symbol& out) {
     return true;
 }
 
-}  // namespace
+} // namespace
 
 bool SymbolTable::load(const std::filesystem::path& sym_file, std::string& error) {
     std::ifstream in(sym_file);
     if (!in) {
-        error = std::format(
-            "cannot read {} — run ./scripts/build-rom.sh to reassemble the disassembly and produce it",
-            sym_file.string());
+        error = std::format("cannot read {} — run ./scripts/build-rom.sh to reassemble the disassembly and produce it",
+                            sym_file.string());
         return false;
     }
 
@@ -78,13 +75,13 @@ bool SymbolTable::load(const std::filesystem::path& sym_file, std::string& error
     // A handful of rejects is normal (the rgblink banner). A large fraction means the format moved,
     // which must be visible rather than showing up later as one mysteriously missing symbol.
     if (rejected > symbols_.size() / 20) {
-        lucent::warn("symbols", "{}: {} of {} lines did not parse — is the .sym format as expected?",
-                     sym_file.string(), rejected, lines);
+        lucent::warn("symbols", "{}: {} of {} lines did not parse — is the .sym format as expected?", sym_file.string(),
+                     rejected, lines);
     }
 
     source_ = sym_file;
-    lucent::info("symbols", "{}: {} symbols ({} in WRAM), {} line(s) rejected",
-                 sym_file.filename().string(), symbols_.size(), wram_count_, rejected);
+    lucent::info("symbols", "{}: {} symbols ({} in WRAM), {} line(s) rejected", sym_file.filename().string(),
+                 symbols_.size(), wram_count_, rejected);
     return true;
 }
 
@@ -98,4 +95,4 @@ std::optional<std::uint16_t> SymbolTable::address_of(std::string_view name) cons
     return std::nullopt;
 }
 
-}  // namespace ffa::gb
+} // namespace ffa::gb

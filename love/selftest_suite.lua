@@ -33,6 +33,11 @@ local MODULES = {
     "love.game.save_contract_selftest",
     "love.render.status_palette_render_selftest",
     "love.game.title_screen_selftest",
+    "love.game.level_up_fanfare_selftest",
+    "love.game.save_controller_selftest",
+    "love.game.spell_effects_selftest",
+    "love.game.oam_flip_and_projection_selftest",
+    "love.game.npc_action_family_selftest",
 }
 
 function Suite.module_names()

@@ -20,7 +20,7 @@ namespace {
 namespace fs = std::filesystem;
 
 constexpr std::uint64_t kStepBudget = 200'000;
-constexpr std::string_view kSchema = "ffa.save-contract/v1";
+constexpr std::string_view kSchema  = "ffa.save-contract/v1";
 
 // jp_02_71fb's save branch ends with `ld A, $c6 / call writeSRAMByte`. The literal is not a memory
 // write, so it is the one observed byte whose source address lies outside every observed block.
@@ -29,14 +29,14 @@ constexpr std::uint8_t kSaveTerminator = 0xC6;
 // byte; checkSaveGameIntegrity reads it back as the save identity.
 constexpr std::uint8_t kSaveMagic = 0x6C;
 
-constexpr int kPayloadBytes = 123;
+constexpr int kPayloadBytes   = 123;
 constexpr int kExpectedBlocks = 4;
 // openSaveScreen clears wWindowFlags bit 2; jp_02_71fb branches to the load routine when it is set.
 constexpr std::uint8_t kLoadScreenBit = 0x04;
 // wNectarStaminaTimerNumber == $ff means no timed stat buff is active, so the save writes the live
 // stats rather than swapping in the backup first.
 constexpr std::uint8_t kInactiveBuffTimer = 0xFF;
-constexpr std::uint16_t kStackTop = 0xDFF0;
+constexpr std::uint16_t kStackTop         = 0xDFF0;
 // The guest's ROM bank shadow. bank00 $201b `ld [$2100], A` is how the game asks SameBoy for a bank,
 // and invoke_guest() maps no bank itself, so an invocation has to name the one it means.
 constexpr std::uint16_t kRomBankRegister = 0x2100;
@@ -61,24 +61,24 @@ struct Options {
 };
 
 struct Addresses {
-    std::uint16_t save_routine = 0;
-    std::uint16_t block_writer = 0;
-    std::uint16_t byte_writer = 0;
-    std::uint16_t window_flags = 0;
-    std::uint16_t selected_menu = 0;
-    std::uint16_t nectar_timer = 0;
-    std::uint16_t save_header = 0;
-    std::uint16_t equipped_power = 0;
-    std::uint16_t item_amounts = 0;
-    std::uint16_t resume_record = 0;
-    std::uint16_t music = 0;
-    std::uint16_t boy_name = 0;
-    std::uint16_t girl_name = 0;
-    std::uint16_t hp_low = 0;
-    std::uint16_t level = 0;
-    std::uint16_t status_effect = 0;
+    std::uint16_t save_routine        = 0;
+    std::uint16_t block_writer        = 0;
+    std::uint16_t byte_writer         = 0;
+    std::uint16_t window_flags        = 0;
+    std::uint16_t selected_menu       = 0;
+    std::uint16_t nectar_timer        = 0;
+    std::uint16_t save_header         = 0;
+    std::uint16_t equipped_power      = 0;
+    std::uint16_t item_amounts        = 0;
+    std::uint16_t resume_record       = 0;
+    std::uint16_t music               = 0;
+    std::uint16_t boy_name            = 0;
+    std::uint16_t girl_name           = 0;
+    std::uint16_t hp_low              = 0;
+    std::uint16_t level               = 0;
+    std::uint16_t status_effect       = 0;
     std::uint16_t current_magic_power = 0;
-    std::uint16_t bank_stack = 0;
+    std::uint16_t bank_stack          = 0;
 };
 
 struct CaseSpec {
@@ -97,14 +97,14 @@ constexpr std::array kCases{
 // One observed writeSRAMByte call: where the byte came from, what it held, and how many bytes the
 // enclosing writeDEtimesBtoSRAM loop had left.
 struct WriteRecord {
-    std::uint16_t source = 0;
-    std::uint8_t value = 0;
+    std::uint16_t source   = 0;
+    std::uint8_t value     = 0;
     std::uint8_t remaining = 0;
 };
 
 struct ObservedBlock {
     std::uint16_t base = 0;
-    int length = 0;
+    int length         = 0;
 };
 
 struct Observation {
@@ -232,7 +232,7 @@ bool invoke(ffa::gb::Machine& machine, const Addresses& addresses, std::uint16_t
 // so within a block the remaining count strictly decreases and restarts higher on the next block.
 Observation partition(std::vector<WriteRecord> writes) {
     Observation observation;
-    int current = -1;
+    int current                     = -1;
     std::uint8_t previous_remaining = 0;
     for (const WriteRecord& record : writes) {
         // A drained block leaves B == 0, so the $c6 literal is the one write that arrives with no
@@ -293,20 +293,19 @@ bool observe_case(ffa::gb::Machine& machine, const Addresses& addresses, const C
     if (!invoke(machine, addresses, addresses.save_routine, error)) return false;
 
     const Observation observation = partition(std::move(writes));
-    const int payload              = static_cast<int>(observation.payload.size());
-    const bool single_terminator  = observation.literals.size() == 1 &&
-                              observation.literals.front().value == kSaveTerminator;
-    const bool magic_written      = !observation.payload.empty() &&
-                              observation.payload.front().source == addresses.save_header &&
-                              observation.payload.front().value == kSaveMagic;
+    const int payload             = static_cast<int>(observation.payload.size());
+    const bool single_terminator =
+        observation.literals.size() == 1 && observation.literals.front().value == kSaveTerminator;
+    const bool magic_written = !observation.payload.empty() &&
+                               observation.payload.front().source == addresses.save_header &&
+                               observation.payload.front().value == kSaveMagic;
     if (payload != kPayloadBytes || observation.blocks.size() != kExpectedBlocks || !single_terminator ||
         !magic_written) {
-        error = std::format(
-            "{} observed {} payload bytes in {} blocks and {} literals (terminator {}); expected "
-            "{} in {} blocks and one $c6 literal",
-            test_case.id, payload, observation.blocks.size(), observation.literals.size(),
-            observation.literals.empty() ? 0 : static_cast<int>(observation.literals.front().value),
-            kPayloadBytes, kExpectedBlocks);
+        error = std::format("{} observed {} payload bytes in {} blocks and {} literals (terminator {}); expected "
+                            "{} in {} blocks and one $c6 literal",
+                            test_case.id, payload, observation.blocks.size(), observation.literals.size(),
+                            observation.literals.empty() ? 0 : static_cast<int>(observation.literals.front().value),
+                            kPayloadBytes, kExpectedBlocks);
         return false;
     }
 
@@ -331,8 +330,7 @@ bool observe_case(ffa::gb::Machine& machine, const Addresses& addresses, const C
         output << std::format(",\"length\":{},\"addresses\":[", observation.blocks[index].length);
         for (int offset = 0; offset < observation.blocks[index].length; ++offset) {
             if (offset != 0) output << ',';
-            write_address_value(output,
-                                static_cast<std::uint16_t>(observation.blocks[index].base + offset));
+            write_address_value(output, static_cast<std::uint16_t>(observation.blocks[index].base + offset));
         }
         output << "]}";
     }
@@ -344,8 +342,8 @@ bool observe_case(ffa::gb::Machine& machine, const Addresses& addresses, const C
 }
 
 bool selftest() {
-    if (kCases.size() != 4 || kPayloadBytes != 123 || kExpectedBlocks != 4 ||
-        kExcludedTransients.size() != 5 || kSaveTerminator != 0xC6 || kSaveMagic != 0x6C) {
+    if (kCases.size() != 4 || kPayloadBytes != 123 || kExpectedBlocks != 4 || kExcludedTransients.size() != 5 ||
+        kSaveTerminator != 0xC6 || kSaveMagic != 0x6C) {
         lucent::error("oracle", "save contract oracle lost its declared payload, block or exclusion count");
         return false;
     }
@@ -353,7 +351,10 @@ bool selftest() {
     // carrying the loop's remaining count, then one literal $c6 terminator outside every block.
     std::vector<WriteRecord> probe;
     const std::array<std::pair<std::uint16_t, int>, 4> blocks{{
-        {0xD7A7, 49}, {0xD6BF, 50}, {0xD69B, 16}, {0xD4A7, 8},
+        {0xD7A7, 49},
+        {0xD6BF, 50},
+        {0xD69B, 16},
+        {0xD4A7, 8},
     }};
     for (const auto& [base, length] : blocks) {
         for (int offset = 0; offset < length; ++offset) {
@@ -363,18 +364,19 @@ bool selftest() {
     }
     probe.push_back({0xD4AF, kSaveTerminator, 0});
     const Observation observed = partition(std::move(probe));
-    int payload                 = 0;
+    int payload                = 0;
     for (const ObservedBlock& block : observed.blocks) payload += block.length;
-    if (observed.blocks.size() != kExpectedBlocks || payload != kPayloadBytes ||
-        observed.literals.size() != 1 || observed.literals.front().value != kSaveTerminator ||
-        observed.literals.front().source != 0xD4AF) {
-        lucent::error("oracle", "save contract oracle could not partition its own writer-trace fixture: "
-                                "{} blocks, {} payload bytes, {} literals",
+    if (observed.blocks.size() != kExpectedBlocks || payload != kPayloadBytes || observed.literals.size() != 1 ||
+        observed.literals.front().value != kSaveTerminator || observed.literals.front().source != 0xD4AF) {
+        lucent::error("oracle",
+                      "save contract oracle could not partition its own writer-trace fixture: "
+                      "{} blocks, {} payload bytes, {} literals",
                       observed.blocks.size(), payload, observed.literals.size());
         return false;
     }
-    lucent::info("oracle", "save contract oracle selftest: 4 durable cases, {} payload bytes in {} blocks "
-                           "and one $c6 literal partitioned from {} excluded transients",
+    lucent::info("oracle",
+                 "save contract oracle selftest: 4 durable cases, {} payload bytes in {} blocks "
+                 "and one $c6 literal partitioned from {} excluded transients",
                  kPayloadBytes, kExpectedBlocks, kExcludedTransients.size());
     return true;
 }

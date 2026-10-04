@@ -240,11 +240,12 @@ void test_native_renderer_bootstrap_scope() {
     check(ffa::app::NativeRendererState::bootstrap_scope(snapshot) == ffa::app::NativeObjBootstrapScope::kBootOnly,
           "fresh boot seeds only fixed boot OBJ tiles instead of interpreting leftover gameplay WRAM");
 
-    auto& player      = snapshot.entities[ffa::game::kPlayerSlot];
-    player.raw_facing = ffa::game::kSouth;
-    player.collision  = ffa::game::kPlayerCollisionByte;
-    player.x          = 80;
-    player.y          = 72;
+    auto& player         = snapshot.entities[ffa::game::kPlayerSlot];
+    player.guest_written = true; // initObjects (bank00:$0bd1) has reached this slot
+    player.raw_facing    = ffa::game::kSouth;
+    player.collision     = ffa::game::kPlayerCollisionByte;
+    player.x             = 80;
+    player.y             = 72;
     check(ffa::app::NativeRendererState::bootstrap_scope(snapshot) ==
               ffa::app::NativeObjBootstrapScope::kPresentedOwners,
           "an on-screen ROM-identified player enables semantic player and NPC bootstrap");

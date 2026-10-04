@@ -35,19 +35,18 @@ struct TracePoint {
     // steady stream of hits from banks $14 and $0f and none from $13. Unqualified stays the
     // default because bank 0 code and the base image do not need it.
     int bank = -1;
-    std::string label;          // the symbol or literal the user asked for
-    std::uint64_t hits = 0;
-    std::uint64_t hits_other_bank = 0;   // matched the address in a bank the user excluded
+    std::string label; // the symbol or literal the user asked for
+    std::uint64_t hits            = 0;
+    std::uint64_t hits_other_bank = 0; // matched the address in a bank the user excluded
 };
 
 class TracePoints {
- public:
+  public:
     // Each spec is `SYMBOL`, `$HEX`, or `BB:$HEX` / `BB:HEX` to pin it to ROM bank BB (hex).
     // A symbol that does not resolve is a hard failure naming it:
     // a trace point silently bound to nothing reports "never hit", which reads as a fact about the
     // game rather than a typo.
-    bool bind(const std::vector<std::string>& specs, const gb::SymbolTable& syms,
-              std::string& error);
+    bool bind(const std::vector<std::string>& specs, const gb::SymbolTable& syms, std::string& error);
 
     bool empty() const { return points_.empty(); }
 
@@ -67,28 +66,27 @@ class TracePoints {
     //
     // Only VALUE CHANGES are reported, not every write. A byte rewritten with what it already held
     // is noise, and the interesting event is almost always the transition.
-    bool watch(const std::vector<std::string>& specs, const gb::SymbolTable& syms,
-               std::string& error);
+    bool watch(const std::vector<std::string>& specs, const gb::SymbolTable& syms, std::string& error);
     void install_watch(gb::Machine& machine);
     bool watching() const { return !watches_.empty(); }
 
     void report() const;
 
- private:
+  private:
     struct State {
         TracePoint pt;
         std::uint64_t printed = 0;
-        bool have_last = false;
+        bool have_last        = false;
         gb::Machine::Registers last{};
     };
     struct Watch {
         std::uint16_t addr = 0;
         std::string label;
-        std::uint64_t writes = 0;
+        std::uint64_t writes  = 0;
         std::uint64_t changes = 0;
         std::uint64_t printed = 0;
-        bool have_last = false;
-        std::uint8_t last = 0;
+        bool have_last        = false;
+        std::uint8_t last     = 0;
         // WHO wrote it, keyed (bank << 16) | pc, with a count each. A watch exists to answer
         // "who changed this byte", so the axis novelty has to be measured on is the WRITER — a flat
         // cap showed 8 of 4025 changes to $ff69, all from the same uploader, and so could not name
@@ -101,4 +99,4 @@ class TracePoints {
     std::uint64_t limit_ = 8;
 };
 
-}  // namespace ffa::probe
+} // namespace ffa::probe

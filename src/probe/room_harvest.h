@@ -28,17 +28,16 @@ namespace fs = std::filesystem;
 // One line per distinct room seen: map, coords, then the 80 metatile indices. Text, because it gets
 // diffed against what the ROM decoder produces.
 class RoomHarvest {
- public:
+  public:
     // `bgp_rgb` is the 32 BG palette colours the scene is drawn with, GBC-corrected, or empty on a
     // DMG. Recorded alongside the per-cell palette INDEX, because an index on its own says which of
     // eight palettes a cell uses and nothing at all about what colour that is — and the colour is
     // exactly what a hand-woven model has to match. Palettes are per SCENE (frontier: dx-palettes),
     // so they belong to the room that was on screen when they were read.
-    void observe(const game::Snapshot& s,
-                 const std::array<std::uint8_t, game::kRoomW * game::kRoomH>& palettes,
+    void observe(const game::Snapshot& s, const std::array<std::uint8_t, game::kRoomW * game::kRoomH>& palettes,
                  bool have_palettes, std::span<const float> bgp_rgb = {}) {
-        const std::uint32_t key = static_cast<std::uint32_t>(s.room.map) << 16 |
-                                  static_cast<std::uint32_t>(s.room.x) << 8 | s.room.y;
+        const std::uint32_t key =
+            static_cast<std::uint32_t>(s.room.map) << 16 | static_cast<std::uint32_t>(s.room.x) << 8 | s.room.y;
 
         // A room is only recorded once its identity AND its tiles have held still for several
         // samples. Mid-transition the room registers already name the destination while wRoomTiles
@@ -46,9 +45,9 @@ class RoomHarvest {
         // measured: map $00 room (0,0) captured that way matched the ROM at 28/80 while every
         // settled room matched at 80/80.
         if (s.room.scroll_direction != 0 || key != pending_key_ || s.room.tiles != pending_tiles_) {
-            pending_key_ = key;
+            pending_key_   = key;
             pending_tiles_ = s.room.tiles;
-            stable_ = 0;
+            stable_        = 0;
             return;
         }
         if (++stable_ < kStableSamples) return;
@@ -70,8 +69,7 @@ class RoomHarvest {
         if (bgp_rgb.size() >= 32 * 3) {
             line += " |";
             for (int i = 0; i < 32; ++i) {
-                line += std::format(" {:02x}{:02x}{:02x}",
-                                    static_cast<int>(bgp_rgb[i * 3 + 0] * 255.0f + 0.5f),
+                line += std::format(" {:02x}{:02x}{:02x}", static_cast<int>(bgp_rgb[i * 3 + 0] * 255.0f + 0.5f),
                                     static_cast<int>(bgp_rgb[i * 3 + 1] * 255.0f + 0.5f),
                                     static_cast<int>(bgp_rgb[i * 3 + 2] * 255.0f + 0.5f));
             }
@@ -102,7 +100,7 @@ class RoomHarvest {
 
     std::size_t count() const { return rows_.size(); }
 
- private:
+  private:
     static constexpr int kStableSamples = 4;
     std::set<std::uint32_t> seen_;
     std::vector<std::string> rows_;
@@ -114,4 +112,4 @@ class RoomHarvest {
 // Samples the world and records the room, including the per-cell BG palette when running as a CGB.
 void observe_room(const gb::Machine& machine, const game::StateView& view, RoomHarvest& harvest);
 
-}  // namespace ffa::probe
+} // namespace ffa::probe

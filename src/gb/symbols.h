@@ -20,7 +20,7 @@ namespace ffa::gb {
 
 struct Symbol {
     std::string name;
-    std::uint8_t bank = 0;
+    std::uint8_t bank  = 0;
     std::uint16_t addr = 0;
 
     bool is_wram() const { return addr >= 0xC000 && addr < 0xE000; }
@@ -29,7 +29,7 @@ struct Symbol {
 };
 
 class SymbolTable {
- public:
+  public:
     // Returns false and fills `error` if the file is missing or contains no usable symbols. It never
     // returns an empty table as success: "0 symbols" and "never loaded" must not look alike.
     bool load(const std::filesystem::path& sym_file, std::string& error);
@@ -46,11 +46,11 @@ class SymbolTable {
     const std::vector<Symbol>& all() const { return symbols_; }
     const std::filesystem::path& source() const { return source_; }
 
- private:
+  private:
     std::vector<Symbol> symbols_;
     std::unordered_map<std::string, std::size_t> by_name_;
     std::size_t wram_count_ = 0;
     std::filesystem::path source_;
 };
 
-}  // namespace ffa::gb
+} // namespace ffa::gb

@@ -27,8 +27,17 @@ function SpawnState.create(actor_id, definition, stats, random)
     local high_nibble = math.floor(hp_roll / 16)
     local hp = high_nibble == 0 and base_hp * 4
         or math.floor(base_hp * (256 - high_nibble) * 4 / 256)
+    -- spawnNPC stores the NPC's stat-table pointer in runtime +$10 and the mutable speed in +$2, and
+    -- bank03 npcWalkSpeedDefault ($4ffd-$500c) restores +$2 from that row's first byte. The stat row
+    -- in hand is therefore the only authority for both, and keeping the decoded default beside the
+    -- spawn's own speed is what lets action $0f restore it later.
+    local speed = stats.record_bytes:byte(1)
+    if not byte(speed) then
+        return failure("NPC spawn stat row has no decoded walk speed byte")
+    end
     return { ok = true, actor_id = actor_id, collision_flags = definition.collision_byte,
-        movement_speed = stats.speed, behavior_delay = delay_roll % 8 + 1,
+        movement_speed = speed, default_movement_speed = speed,
+        behavior_delay = delay_roll % 8 + 1,
         current_hp = hp, delay_roll = delay_roll, hp_roll = hp_roll }
 end
 

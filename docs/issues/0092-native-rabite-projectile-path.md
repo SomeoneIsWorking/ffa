@@ -39,4 +39,4 @@ class is silently treated as a `$62` cardinal, `$72` free-direction, or `$60` me
 
 `love/game/npc_projectile.lua`, `projectile_runtime.lua`, `projectile_damage.lua` and `player_hit_damage.lua` own the `$60`/`$62`/`$72` families; the remaining source families are still unported.
 
-The retired implementation went with the archived tree; the analysis above is kept because it describes FFA, not that host. `tools/check_structure.py`, `tools/project_state.py` and `tools/info.py check` are the gate over this entry.
+The retired implementation went with the archived tree; the analysis above is kept because it describes FFA, not that host. `scripts/verify.py` (which runs `tools/check_structure.py`) is the gate over this entry, and `tools/re_frontier.py` is the gate over `docs/re-frontier.md`. This note previously cited two shared-harness tools by a repository-relative path; neither exists in this repository, so the citation named a gate that was never run here.

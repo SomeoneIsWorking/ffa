@@ -4,15 +4,137 @@ local Program = {}
 Program.MAX_BYTES = 512
 Program.MAX_INSTRUCTIONS = 128
 
+-- The guest's whole opcode universe. scriptOpcodeTable lives at bank $02 $4576 and
+-- getScriptOpcodeFunction (bank02 $4567) indexes it with the opcode byte doubled, so there are
+-- exactly 256 dispatch entries and no opcode outside them means anything. This is the denominator
+-- tools/check_room_script_opcodes.py measures the port against, read out of those ROM bytes.
+Program.DISPATCH_BANK = 0x02
+Program.DISPATCH_ADDRESS = 0x4576
+Program.DISPATCH_ENTRIES = 256
+
+-- One row per opcode this interpreter decodes AND executes. `handler` is the bank $00 CPU address
+-- the guest's own dispatch table points that opcode at, and the comment names the disassembly
+-- routine. Anything absent from this table is not a guess: the decoder stops there and the runner
+-- refuses by name and address, because the alternative -- accepting the byte and skipping its
+-- effect -- is a room script that looks like it ran.
+--
+-- `shape` is the instruction's operand form, taken from the handler's own reads of the script
+-- pointer: `getNextScriptInstruction` (bank00 $3727) leaves HL past the opcode byte, so a handler
+-- that never reads [HL] consumes nothing and one that reads twice consumes two operand bytes.
 local OP = {
-    [0x00] = "end", [0x01] = "else", [0x02] = "call", [0x04] = "message",
-    [0x08] = "if_flags", [0x0B] = "if_triggered_on", [0x0C] = "if_triggered_off",
-    [0x80] = "player_step", [0xA0] = "player_on_chocobo", [0xA1] = "player_on_chocobot",
-    [0xBD] = "fade_to_black", [0xBF] = "flash_screen", [0xFB] = "shake_screen",
-    [0xC2] = "clear_status", [0xDA] = "set_flag", [0xDB] = "clear_flag", [0xF0] = "delay",
-    [0xB0] = "set_room_tile", [0xF8] = "set_music", [0xF9] = "sound_effect", [0xFC] = "set_npc_types",
-    [0xFD] = "spawn_npc",
+    [0x00] = { name = "end", shape = "none", handler = 0x3297 },  -- scriptOpCodeEND, bank00 $3297
+    [0x01] = { name = "else", shape = "else", handler = 0x32F3 },  -- scriptOpCodeJR, bank00 $32F3
+    [0x02] = { name = "call", shape = "call", handler = 0x32FE },  -- scriptOpCodeCall, bank00 $32FE
+    [0x03] = { name = "loop", shape = "loop", handler = 0x332F },  -- scriptOpCodeLoop, bank00 $332F
+    [0x04] = { name = "message", shape = "message", handler = 0x333D },  -- scriptOpCodeMsg, bank00 $333D
+    [0x08] = { name = "if_flags", shape = "conditions", handler = 0x3370 },  -- scriptOpCodeIfFlags, bank00 $3370
+    [0x0B] = { name = "if_triggered_on", shape = "conditions", handler = 0x344E },  -- scriptOpCodeIfTriggeredOnBy, bank00 $344E
+    [0x0C] = { name = "if_triggered_off", shape = "conditions", handler = 0x345B },  -- scriptOpCodeIfTriggeredOffBy, bank00 $345B
+    -- scriptOpCodeFullHealDummyFA, bank00 $3947. The dispatch table points 27 opcodes at this one
+    -- routine: $12/$13, $22/$23 ... $72/$73 (the two slots each NPC row leaves where a walk-speed
+    -- pair used to be), $82/$83, $8c/$8d/$8e, $92/$93, $c0, $f1/$f2, $f5, $f7 and $fa.
+    [0x12] = { name = "full_heal", shape = "none", handler = 0x3947 },
+    [0x13] = { name = "full_heal", shape = "none", handler = 0x3947 },
+    [0x22] = { name = "full_heal", shape = "none", handler = 0x3947 },
+    [0x23] = { name = "full_heal", shape = "none", handler = 0x3947 },
+    [0x32] = { name = "full_heal", shape = "none", handler = 0x3947 },
+    [0x33] = { name = "full_heal", shape = "none", handler = 0x3947 },
+    [0x42] = { name = "full_heal", shape = "none", handler = 0x3947 },
+    [0x43] = { name = "full_heal", shape = "none", handler = 0x3947 },
+    [0x52] = { name = "full_heal", shape = "none", handler = 0x3947 },
+    [0x53] = { name = "full_heal", shape = "none", handler = 0x3947 },
+    [0x62] = { name = "full_heal", shape = "none", handler = 0x3947 },
+    [0x63] = { name = "full_heal", shape = "none", handler = 0x3947 },
+    [0x72] = { name = "full_heal", shape = "none", handler = 0x3947 },
+    [0x73] = { name = "full_heal", shape = "none", handler = 0x3947 },
+    [0x80] = { name = "player_step", shape = "none", handler = 0x15A4 },  -- scriptOpCodePlayerStepForward, bank00 $15A4
+    [0x82] = { name = "full_heal", shape = "none", handler = 0x3947 },
+    [0x83] = { name = "full_heal", shape = "none", handler = 0x3947 },
+    [0x8C] = { name = "full_heal", shape = "none", handler = 0x3947 },
+    [0x8D] = { name = "full_heal", shape = "none", handler = 0x3947 },
+    [0x8E] = { name = "full_heal", shape = "none", handler = 0x3947 },
+    [0x92] = { name = "full_heal", shape = "none", handler = 0x3947 },
+    [0x93] = { name = "full_heal", shape = "none", handler = 0x3947 },
+    [0xA0] = { name = "player_on_chocobo", shape = "none", handler = 0x0194 },  -- scriptOpCodePlayerOnChocobo, bank00 $0194
+    [0xA1] = { name = "player_on_chocobot", shape = "none", handler = 0x01A3 },  -- scriptOpCodePlayerOnChocobot, bank00 $01A3
+    [0xB0] = { name = "set_room_tile", shape = "room_tile", handler = 0x0F1E },  -- scriptOpCodeSetRoomTile, bank00 $0F1E
+    [0xBD] = { name = "fade_to_black", shape = "none", handler = 0x1046 },  -- scriptOpCodeFadeToBlack, bank00 $1046
+    [0xBF] = { name = "flash_screen", shape = "none", handler = 0x0FE0 },  -- scriptOpCodeFlashScreen, bank00 $0FE0
+    [0xC0] = { name = "full_heal", shape = "none", handler = 0x3947 },
+    [0xC1] = { name = "full_mana", shape = "none", handler = 0x3960 },  -- scriptOpCodeFullMana, bank00 $3960
+    [0xC2] = { name = "clear_status", shape = "u8", handler = 0x3979 },  -- scriptOpCodeClearStatus, bank00 $3979
+    [0xC3] = { name = "alt_nop", shape = "none", handler = 0x3A01 },  -- scriptOpCodeAltNOP, bank00 $3A01
+    [0xC4] = { name = "give_status", shape = "u8", handler = 0x399B },  -- scriptOpCodeGiveStatus, bank00 $399B
+    [0xC5] = { name = "set_location_flags", shape = "u8", handler = 0x3B66 },  -- scriptOpCodeSetLocationFlags, bank00 $3B66
+    [0xC7] = { name = "rng", shape = "none", handler = 0x39B2 },  -- scriptOpCodeRNG, bank00 $39B2
+    [0xCC] = { name = "halt", shape = "none", handler = 0x3A9B },  -- scriptOpCodeHalt, bank00 $3A9B
+    [0xD0] = { name = "give_money", shape = "u16le", handler = 0x3A47 },  -- scriptOpCodeGiveMoney, bank00 $3A47
+    [0xD1] = { name = "take_money", shape = "u16le", handler = 0x3A6A },  -- scriptOpCodeTakeMoney, bank00 $3A6A
+    [0xD2] = { name = "give_xp", shape = "u16le", handler = 0x3A05 },  -- scriptOpCodeGiveXP, bank00 $3A05
+    [0xD4] = { name = "give_item", shape = "u8", handler = 0x3AA0 },  -- scriptOpCodeGiveItem, bank00 $3AA0
+    [0xD5] = { name = "remove_item", shape = "u8", handler = 0x3B2F },  -- scriptOpCodeRemoveItemFromInventory, bank00 $3B2F
+    [0xD6] = { name = "give_magic", shape = "u8", handler = 0x3AB2 },  -- scriptOpCodeGiveMagic, bank00 $3AB2
+    [0xD7] = { name = "remove_magic", shape = "u8", handler = 0x3B3A },  -- scriptOpCodeRemoveMagicFromInventory, bank00 $3B3A
+    [0xD8] = { name = "give_equipment", shape = "u8", handler = 0x3AC4 },  -- scriptOpCodeGiveEquipment, bank00 $3AC4
+    [0xD9] = { name = "remove_equipment", shape = "u8", handler = 0x3B45 },  -- scriptOpCodeRemoveEquipmentFromInventory, bank00 $3B45
+    [0xDA] = { name = "set_flag", shape = "u8", handler = 0x3BD0 },  -- scriptOpCodeSetFlag, bank00 $3BD0
+    [0xDB] = { name = "clear_flag", shape = "u8", handler = 0x3BDA },  -- scriptOpCodeClearFlag, bank00 $3BDA
+    [0xF0] = { name = "delay", shape = "u8", handler = 0x3BF9 },  -- scriptOpCodeDelay, bank00 $3BF9
+    [0xF1] = { name = "full_heal", shape = "none", handler = 0x3947 },
+    [0xF2] = { name = "full_heal", shape = "none", handler = 0x3947 },
+    [0xF5] = { name = "full_heal", shape = "none", handler = 0x3947 },
+    [0xF7] = { name = "full_heal", shape = "none", handler = 0x3947 },
+    [0xF8] = { name = "set_music", shape = "u8", handler = 0x119B },  -- scriptOpCodeSetMusic, bank00 $119B
+    [0xF9] = { name = "sound_effect", shape = "u8", handler = 0x1194 },  -- scriptOpCodeSFX, bank00 $1194
+    [0xFA] = { name = "full_heal", shape = "none", handler = 0x3947 },
+    [0xFB] = { name = "shake_screen", shape = "none", handler = 0x0E8C },  -- scriptOpCodeShakeScreen, bank00 $0E8C
+    [0xFC] = { name = "set_npc_types", shape = "u8", handler = 0x27F9 },  -- scriptOpCodeSetNPCTypes, bank00 $27F9
+    [0xFD] = { name = "spawn_npc", shape = "u8", handler = 0x2820 },  -- scriptOpCodeSpawnNPC, bank00 $2820
 }
+
+-- scriptOpCodeNOP, bank00 $3f01: `call getNextScriptInstruction` and nothing else. The dispatch
+-- table points 48 opcodes at it -- the gaps each NPC row leaves where a second walk-speed pair used
+-- to be, plus a handful of spare slots -- so a script that reaches one of those slots runs on in
+-- the guest. Refusing here would stop a script the game itself walks straight through, which is the
+-- opposite of failing loudly: it would fail on an operation the guest defines as doing nothing.
+for _, opcode in ipairs({
+    0x05, 0x06, 0x07, 0x0D, 0x0E, 0x0F, 0x1C, 0x1D, 0x1E, 0x1F,
+    0x2C, 0x2D, 0x2E, 0x2F, 0x3C, 0x3D, 0x3E, 0x3F, 0x4C, 0x4D,
+    0x4E, 0x4F, 0x5C, 0x5D, 0x5E, 0x5F, 0x6C, 0x6D, 0x6E, 0x6F,
+    0x7C, 0x7D, 0x7E, 0x7F, 0x9E, 0x9F, 0xA7, 0xA8, 0xB1, 0xB2,
+    0xB3, 0xB4, 0xB5, 0xBB, 0xCD, 0xCE, 0xCF, 0xDF,
+}) do
+    OP[opcode] = { name = "nop", shape = "none", handler = 0x3F01 }
+end
+
+-- The runner executes exactly these shapes and no others; a decoded operation missing from this set
+-- is a decoder that grew a name the runner cannot perform, and validate() refuses it rather than
+-- letting a script reach an operation with no transition.
+Program.SHAPES = {}
+for opcode, entry in pairs(OP) do
+    Program.SHAPES[entry.name] = entry.shape
+end
+
+function Program.opcode_table()
+    local rows = {}
+    for opcode, entry in pairs(OP) do
+        rows[#rows + 1] = { opcode = opcode, name = entry.name, shape = entry.shape,
+            handler = entry.handler }
+    end
+    table.sort(rows, function(left, right) return left.opcode < right.opcode end)
+    return rows
+end
+
+function Program.handler_for(opcode)
+    local entry = OP[opcode]
+    return entry and entry.handler or nil
+end
+
+function Program.opcode_count()
+    local total = 0
+    for _ in pairs(OP) do total = total + 1 end
+    return total
+end
 
 local function failure(message)
     return { ok = false, error = message }
@@ -38,6 +160,10 @@ local function message_end(rom, cursor, limit)
     return nil
 end
 
+local function unsupported_at(rom, at, opcode)
+    return { opcode = opcode, at = at, source = Pointers.source_for_file_offset(at) }
+end
+
 local function decode_one(rom, source)
     local start, limit = source.rom_offset, math.min(#rom, source.rom_offset + Program.MAX_BYTES)
     local cursor, instructions, offsets = start, {}, {}
@@ -50,20 +176,26 @@ local function decode_one(rom, source)
         offsets[at] = #instructions + 1
         local opcode = rom:byte(cursor + 1)
         cursor = cursor + 1
-        local name = OP[opcode]
-        if not name then
-            local unsupported = { opcode = opcode, at = at, source = Pointers.source_for_file_offset(at) }
-            local program = { start = start, source = source, instructions = instructions, unsupported = unsupported }
+        local entry = OP[opcode]
+        if not entry then
+            -- The one thing this decoder must never do is treat an operation it cannot perform as
+            -- a terminator: a script that stops reading here still has a room to load and rewards
+            -- to hand out, and calling that an `end` would silently truncate the game.
+            local unsupported = unsupported_at(rom, at, opcode)
+            local program = { start = start, source = source, instructions = instructions,
+                unsupported = unsupported }
             if #instructions == 0 then return { ok = true, unsupported = unsupported } end
             return { ok = true, program = program, unsupported = unsupported }
         end
-        local instruction = { at = at, source = Pointers.source_for_file_offset(at), op = name }
-        if name == "else" then
+        local name, shape = entry.name, entry.shape
+        local instruction = { at = at, opcode = opcode, source = Pointers.source_for_file_offset(at),
+            op = name, handler = entry.handler }
+        if shape == "else" then
             local distance, err = read_byte(rom, cursor, limit, "else branch")
             if not distance then return failure(err) end
             cursor = cursor + 1
             instruction.jump = cursor + distance
-        elseif name == "call" then
+        elseif shape == "call" then
             local high, err = read_byte(rom, cursor, limit, "sCALL high byte")
             if not high then return failure(err) end
             local low
@@ -73,13 +205,13 @@ local function decode_one(rom, source)
             local target, target_error = Pointers.source_for_call_operands(high, low, #rom)
             if not target or not target.ok then return failure(target_error or target.error) end
             instruction.target_source = target
-        elseif name == "message" then
+        elseif shape == "message" then
             local terminator = message_end(rom, cursor, limit)
             if not terminator then return failure("room story message exceeds its source bound") end
             instruction.bytes = rom:sub(cursor + 1, terminator)
             instruction.text_source = Pointers.source_for_file_offset(cursor)
             cursor = terminator + 1
-        elseif name == "if_flags" or name == "if_triggered_on" or name == "if_triggered_off" then
+        elseif shape == "conditions" then
             local conditions = {}
             while true do
                 local condition, err = read_byte(rom, cursor, limit, name .. " condition")
@@ -93,7 +225,19 @@ local function decode_one(rom, source)
             if not distance then return failure(err) end
             cursor = cursor + 1
             instruction.conditions, instruction.jump = conditions, cursor + distance
-        elseif name == "set_room_tile" then
+        elseif shape == "loop" then
+            -- scriptOpCodeLoop (bank00 $332F) reads the repeat count through
+            -- getNextScriptInstruction, then `inc HL` ($3335) advances past one further byte before
+            -- it pushes the loop pointer, so the body starts two bytes after the count. Both bytes
+            -- are consumed here; `skipped` records the one the source steps over.
+            local count, err = read_byte(rom, cursor, limit, "sLOOP count")
+            if not count then return failure(err) end
+            local skipped
+            skipped, err = read_byte(rom, cursor + 1, limit, "sLOOP padding")
+            if not skipped then return failure(err) end
+            cursor = cursor + 2
+            instruction.operand, instruction.skipped = count, skipped
+        elseif shape == "room_tile" then
             local tile, err = read_byte(rom, cursor, limit, "sSET_ROOM_TILE metatile")
             if not tile then return failure(err) end
             local x
@@ -104,9 +248,17 @@ local function decode_one(rom, source)
             if not y then return failure(err) end
             cursor = cursor + 3
             instruction.tile, instruction.x, instruction.y = tile, x, y
-        elseif name ~= "end" and name ~= "player_step" and name ~= "player_on_chocobo"
-            and name ~= "player_on_chocobot" and name ~= "fade_to_black"
-            and name ~= "flash_screen" and name ~= "shake_screen" then
+        elseif shape == "u16le" then
+            -- Every 16-bit script operand is read low byte first: sGIVE_MONEY and sTAKE_MONEY both
+            -- load `E, [HL]` then `D, [HL]` (bank00 $3A47, $3A6A), as does sGIVE_XP ($3A05).
+            local low, err = read_byte(rom, cursor, limit, name .. " low byte")
+            if not low then return failure(err) end
+            local high
+            high, err = read_byte(rom, cursor + 1, limit, name .. " high byte")
+            if not high then return failure(err) end
+            cursor = cursor + 2
+            instruction.operand = low + high * 0x100
+        elseif shape == "u8" then
             local operand, err = read_byte(rom, cursor, limit, name .. " operand")
             if not operand then return failure(err) end
             cursor = cursor + 1
@@ -140,17 +292,34 @@ function Program.validate(program)
         if type(instruction.source) ~= "table" or instruction.source.rom_offset ~= instruction.at then
             return failure("room story instruction source metadata disagrees with its offset")
         end
-        if instruction.op == "end" and (instruction.next ~= instruction.at + 1 or index ~= #program.instructions) then
-            return failure("room story end must be the final one-byte instruction")
-        elseif instruction.op == "call" and (type(instruction.target_source) ~= "table"
-            or type(instruction.target_source.rom_offset) ~= "number") then
-            return failure("room story call has no source target")
-        elseif instruction.op == "message" and type(instruction.bytes) ~= "string" then
-            return failure("room story message has no byte payload")
-        elseif instruction.op == "if_flags" or instruction.op == "if_triggered_on"
-            or instruction.op == "if_triggered_off" then
+        if not valid_byte(instruction.opcode) or OP[instruction.opcode] == nil
+            or OP[instruction.opcode].name ~= instruction.op
+            or OP[instruction.opcode].handler ~= instruction.handler then
+            return failure(string.format("room story instruction %d does not name the guest handler"
+                .. " its dispatch-table entry points at", index))
+        end
+        local shape = Program.SHAPES[instruction.op]
+        if shape == nil then
+            return failure("room story contains an unknown decoded operation '" .. tostring(instruction.op) .. "'")
+        end
+        local size = instruction.next - instruction.at
+        if instruction.op == "end" then
+            if size ~= 1 or index ~= #program.instructions then
+                return failure("room story end must be the final one-byte instruction")
+            end
+        elseif instruction.op == "call" then
+            if size ~= 3 or type(instruction.target_source) ~= "table"
+                or type(instruction.target_source.rom_offset) ~= "number" then
+                return failure("room story call has no source target")
+            end
+        elseif instruction.op == "message" then
+            -- The opcode byte, the zero-terminated text, and the terminator itself.
+            if type(instruction.bytes) ~= "string" or size ~= #instruction.bytes + 2 then
+                return failure("room story message has no byte payload")
+            end
+        elseif shape == "conditions" then
             if type(instruction.conditions) ~= "table" or #instruction.conditions == 0
-                or instruction.next ~= instruction.at + #instruction.conditions + 3 then
+                or size ~= #instruction.conditions + 3 then
                 return failure("room story condition has invalid conditions or size")
             end
             for _, condition in ipairs(instruction.conditions) do
@@ -159,40 +328,32 @@ function Program.validate(program)
                 end
             end
         elseif instruction.op == "else" then
-            if instruction.next ~= instruction.at + 2 then
+            if size ~= 2 then
                 return failure("room story else has invalid size")
             end
+        elseif instruction.op == "loop" then
+            if size ~= 3 or not valid_byte(instruction.operand)
+                or not valid_byte(instruction.skipped) then
+                return failure("room story loop has invalid count, padding or size")
+            end
         elseif instruction.op == "set_room_tile" then
-            if instruction.next ~= instruction.at + 4 or not valid_byte(instruction.tile)
+            if size ~= 4 or not valid_byte(instruction.tile)
                 or not valid_byte(instruction.x) or not valid_byte(instruction.y) then
                 return failure("room story room-tile instruction has invalid size or bytes")
             end
-        elseif instruction.op == "player_step" then
-            if instruction.next ~= instruction.at + 1 then
-                return failure("room story player-step instruction has invalid size")
-            end
-        elseif instruction.op == "player_on_chocobo" then
-            if instruction.next ~= instruction.at + 1 then
-                return failure("room story chocobo-form instruction has invalid size")
-            end
-        elseif instruction.op == "fade_to_black" or instruction.op == "flash_screen"
-            or instruction.op == "shake_screen" then
-            if instruction.next ~= instruction.at + 1 then
-                return failure("room story visual-effect instruction has invalid size")
-            end
-        elseif instruction.op == "set_flag" or instruction.op == "clear_flag"
-            or instruction.op == "clear_status"
-            or instruction.op == "delay" or instruction.op == "set_music"
-            or instruction.op == "sound_effect" or instruction.op == "set_npc_types"
-            or instruction.op == "spawn_npc" then
-            if instruction.next ~= instruction.at + 2 or not valid_byte(instruction.operand) then
+        elseif shape == "u8" then
+            if size ~= 2 or not valid_byte(instruction.operand) then
                 return failure("room story operand instruction has invalid size or byte")
             end
-        elseif instruction.op ~= "end" and instruction.op ~= "call" and instruction.op ~= "message"
-            and instruction.op ~= "player_step" and instruction.op ~= "player_on_chocobo"
-            and instruction.op ~= "player_on_chocobot" and instruction.op ~= "fade_to_black"
-            and instruction.op ~= "flash_screen" and instruction.op ~= "shake_screen" then
-            return failure("room story contains an unknown decoded operation '" .. tostring(instruction.op) .. "'")
+        elseif shape == "u16le" then
+            if size ~= 3 or type(instruction.operand) ~= "number" or instruction.operand ~= math.floor(instruction.operand)
+                or instruction.operand < 0 or instruction.operand > 0xFFFF then
+                return failure("room story 16-bit operand instruction has invalid size or value")
+            end
+        elseif shape ~= "none" then
+            return failure("room story instruction " .. instruction.op .. " has an unsupported shape")
+        elseif size ~= 1 then
+            return failure("room story " .. instruction.op .. " must be a one-byte instruction")
         end
         offsets[instruction.at] = true
         expected = instruction.next

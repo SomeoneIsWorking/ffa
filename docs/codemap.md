@@ -59,6 +59,9 @@ text
 | Authored world | Parse terrain, props, supports, rooms, spawns and navigation | love/world/, data/diorama/ | load, floor_for_step, blocks_step |
 | Room presentation | Reconstruct room art and map-local visual events | love/game/room_art_runtime.lua, love/app/room_session.lua | room activation and draw projection |
 | Rendering | Own projection, terrain, sprites, props, depth ordering and UI | love/render/ | draw, geometry builders and GPU adapters |
+| DX colour | Own the DX palette/attribute derivation, both sentinels and world coverage; refuse rather than invent a colour | tools/extract/dx_palette.py | dx_palette.coverage, block/palette selectors |
+| Guest probe guards | Own the in-guest origin oracle, the script-stall refusal and ROM room facts the probes share | src/probe/script_stall.h, src/probe/collision_check.cpp, src/world/collision.cpp, src/world/rom_data.cpp | ScriptStallWatch, world::tile_origin, RomData::far_side_open |
+| Billboard flip | Decode the guest's OAM attributes byte and mirror per tile, once, for player and NPC alike | love/assets/player.lua, love/assets/npc.lua, love/render/sprite_geometry.lua | Player.decode_pose, Npc.decode_pose, SpriteGeometry.build |
 | Saves | Encode, validate, persist and restore user data | love/game/save_*.lua, love/rom_store.lua | save, load, inspect |
 | Guest oracle | Execute the supplied ROM only for development comparison | src/gb/, src/hooks/, src/probe/, src/app/*_oracle_main.cpp | oracle executables and probes |
 | Differential oracles | Compare the byte-identical guest trace with the LÖVE owners | tools/check_*_oracle.py, love/oracle/ | a live guest-vs-LÖVE run |

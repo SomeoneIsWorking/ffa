@@ -37,14 +37,23 @@ bool decode_dx_palette(std::span<const std::uint8_t> image, int map, int rx, int
 
     const std::uint8_t attribute_selector = selector(0x41);
     const std::uint8_t raw_palette        = selector(0x61);
-    // These are the two sentinel branches decompiled from the DX patch (claim C059). A $7f
-    // selector depends on live [$d7d4], unavailable for a neighboring static room, so use the
-    // table's dominant entry and state that limitation in the log.
-    const std::uint8_t palette_selector = raw_palette == 0 ? 0x1F : (raw_palette == 0x7F ? 0x5E : raw_palette);
+    // The two sentinel branches, decompiled from the DX patch. A $7f selector depends on live
+    // [$d7d4], unavailable for a neighboring static room, so use the table's dominant entry and
+    // say so in the log. A 0 selector is NOT block 0 and NOT block $1f: the scene load reaches
+    // bank $10:$7f25 `ld a,$ea`, so the block is $ea. The `ld a,$1f` at bank $10:$405e is real but
+    // is gated on [$c00c] != 0, and [$c00c] is entry 3's Y byte of wOAMBuffer ($c000-$c09f) — live
+    // sprite state, so that rule was never ROM-derivable. Measured: block $ea is 32 of 32 BG
+    // colours on three sentinel rooms, $1f is 4 of 32.
+    const std::uint8_t palette_selector = raw_palette == 0 ? 0xEA : (raw_palette == 0x7F ? 0x5E : raw_palette);
     if (raw_palette == 0x7F) {
         lucent::debug("render",
                       "map ${:02x} room ({},{}): palette is computed from live [$d7d4]; using "
                       "the table's dominant ${:02x} for the static neighbor",
+                      map, rx, ry, palette_selector);
+    } else if (raw_palette == 0) {
+        lucent::debug("render",
+                      "map ${:02x} room ({},{}): palette table entry is 0, which the scene load "
+                      "turns into block ${:02x} at bank $10:$7f25 — not block 0, not $1f",
                       map, rx, ry, palette_selector);
     }
 

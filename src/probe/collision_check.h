@@ -56,35 +56,37 @@
 // the exclusion is visible rather than silent.
 #pragma once
 
-#include <map>
 #include <cstdint>
+#include <map>
 
 #include <vector>
 
-#include "gb/machine.h"
 #include "game/state.h"
+#include "gb/machine.h"
 #include "world/collision.h"
 #include "world/rom_data.h"
 
-namespace ffa::gb { class SymbolTable; }
+namespace ffa::gb {
+class SymbolTable;
+}
 
 namespace ffa::probe {
 
 struct CollisionTally {
-    int frames = 0;              // every frame offered
-    int skipped_unsettled = 0;   // mid-transition or the player is not on screen
+    int frames              = 0; // every frame offered
+    int skipped_unsettled   = 0; // mid-transition or the player is not on screen
     int skipped_room_change = 0; // the room changed between the two samples
-    int skipped_unaligned = 0;   // (x|y) & 7 != 0: the game did not run the check either
-    int skipped_still = 0;       // aligned but did not move: no evidence, see the header
+    int skipped_unaligned   = 0; // (x|y) & 7 != 0: the game did not run the check either
+    int skipped_still       = 0; // aligned but did not move: no evidence, see the header
     // The dispatcher's chosen heading did not match the axis the sprite moved on, so
     // something other than this call moved it. Not evidence either way — but a LARGE
     // number here means the heading model is wrong again and the gate should be doubted.
     int skipped_heading_mismatch = 0;
 
-    int tested = 0;              // moves the rule was asked about
-    int agreed = 0;              // rule said passable, the game moved
-    int disagreed = 0;           // rule said BLOCKED and the game moved anyway — a falsification
-    int door_dependent = 0;      // rule declined to answer; getDoorStatus is unread
+    int tested         = 0; // moves the rule was asked about
+    int agreed         = 0; // rule said passable, the game moved
+    int disagreed      = 0; // rule said BLOCKED and the game moved anyway — a falsification
+    int door_dependent = 0; // rule declined to answer; getDoorStatus is unread
 
     // Which branch each tested move exercised. A run whose `half_parity` is 0 has not tested the
     // second stage at all, and must not be reported as having verified it.
@@ -94,12 +96,12 @@ struct CollisionTally {
     // on the same frame, compared against what this probe predicted. This is the check that
     // decides whether the coordinate chain is right; the earlier set-containment comparison could
     // be satisfied by an enemy happening to use the same cell.
-    bool oracle_on = false;
-    int oracle_calls = 0;       // player calls the game made
-    int oracle_matched = 0;     // ... where the probe predicted the same (D,E) that frame
-    int oracle_mispredicted = 0;// ... where it predicted a DIFFERENT (D,E)
-    int oracle_unpredicted = 0; // ... where the probe predicted nothing at all
-    int predicted_no_call = 0;  // the probe predicted a test the game never made
+    bool oracle_on          = false;
+    int oracle_calls        = 0; // player calls the game made
+    int oracle_matched      = 0; // ... where the probe predicted the same (D,E) that frame
+    int oracle_mispredicted = 0; // ... where it predicted a DIFFERENT (D,E)
+    int oracle_unpredicted  = 0; // ... where the probe predicted nothing at all
+    int predicted_no_call   = 0; // the probe predicted a test the game never made
 
     // THE AUTHORITATIVE CHECK. Evaluated on the guest's OWN inputs at checkTileCollision — its A,
     // HL, D and E — against the guest's OWN answer, the Z flag the call site branches on. No
@@ -133,9 +135,9 @@ struct CollisionTally {
     // above is player-only and turns out to be entirely mode 1, so "0 disagreements" says nothing
     // about the other seven branches. This is the denominator for that: which modes the game
     // actually uses, and which are transcribed against no evidence at all.
-    long mode_calls[8] = {0, 0, 0, 0, 0, 0, 0, 0};
+    long mode_calls[8]        = {0, 0, 0, 0, 0, 0, 0, 0};
     long mode_calls_player[8] = {0, 0, 0, 0, 0, 0, 0, 0};
-    int heur_false_open = 0, heur_false_shut = 0;   // said passable / said blocked, wrongly
+    int heur_false_open = 0, heur_false_shut = 0; // said passable / said blocked, wrongly
     int exact_open = 0, exact_half_parity = 0, exact_door = 0;
     // THE TWO PARITY SUB-BRANCHES, SPLIT. "149 half-tile calls" is an aggregate over $1a28
     // ((D & E) odd, attr $10 alone) and $1a20 (((D+1) & E) odd, attr $20 alone), and if only one
@@ -162,12 +164,30 @@ struct CollisionTally {
     // verdict site. Mode 0 is called 152 times a run and verified zero times even with all six
     // known verdict sites watched, so it enters from a caller nobody has enumerated. Read off the
     // stack at $18c0's entry, before it pushes anything, so [SP] IS the caller's return address.
-    std::map<std::uint32_t, int> caller_by_mode;   // (mode << 16) | return address -> count
-    int exact_abandoned = 0;    // captured at $190f but no verdict site followed in that frame
+    std::map<std::uint32_t, int> caller_by_mode; // (mode << 16) | return address -> count
+    int exact_abandoned = 0;                     // captured at $190f but no verdict site followed in that frame
+
+    // ── THE ORIGIN, CHECKED ON THE GUEST'S OWN CALLS (issue #27) ─────────────────────────────────
+    //
+    // Everything above evaluates the RULE on the guest's own registers, which says nothing about
+    // where D and E CAME FROM: hand the rule a fitted (+16,+0) origin and it still agrees on every
+    // call, because the rule is a function of D and E and never sees a pixel. The origin is
+    // therefore checked separately, at the one routine that computes it:
+    //
+    //   getObjectPositionAndCollisionInfo (bank00:$0678) — entered with HL = the object's base, so
+    //   y is at [HL+4] and x at [HL+5]; returns at $0694 with D = (y>>3)-2 and E = (x>>3)-1.
+    //
+    // Captured at $0678, compared at $0694, on the same call: no position delta, no frame
+    // selection, no reconstruction. A wrong origin cannot survive it, and the fitted offset of
+    // issue #27 fails it on the first call.
+    int origin_calls     = 0; // $0678 entries paired with a $0694 return
+    int origin_agreed    = 0; // ... where D and E are the formula applied to the object's own bytes
+    int origin_disagreed = 0; // ... and where they are not. The gate turns on this being zero.
+    int origin_abandoned = 0; // entered and never seen to return
 };
 
 class CollisionCheck {
- public:
+  public:
     // Needs the ROM for metatile attributes. Returns false if `rom` is not loaded — a checker
     // silently running with no attribute table would agree with everything.
     bool bind(const world::RomData* rom);
@@ -185,23 +205,34 @@ class CollisionCheck {
     // falsifies the rule, or if it tested nothing — "0 disagreements out of 0 moves" is not a pass.
     bool report() const;
 
- private:
+  private:
     const world::RomData* rom_ = nullptr;
-    bool have_prev_ = false;
+    bool have_prev_            = false;
     game::Snapshot prev_{};
     CollisionTally tally_{};
     // Filled by the hook during a frame, drained by the next observe().
     std::vector<std::pair<std::uint8_t, std::uint8_t>> oracle_de_;
     // `c` is the C register at the call: the door path branches on it, so a capture without it
     // cannot evaluate that branch. See world::DoorContext for what C actually carries.
-    struct Pending { std::uint8_t mode; std::uint16_t attr; std::uint8_t d, e, c; };
+    struct Pending {
+        std::uint8_t mode;
+        std::uint16_t attr;
+        std::uint8_t d, e, c;
+    };
 
     // getRoomMetaTileAttributes (bank00:$16af) against the last observed room, for the door path.
     std::uint16_t metatile_attr(std::uint8_t d, std::uint8_t e) const;
     Pending pending_{};
-    bool have_pending_ = false;
-    bool pending_is_player_ = false;
-    std::uint8_t pending_obj_ = 0xFF;   // wObjectIDCopy at the CALL, re-checked at the verdict
+    bool have_pending_        = false;
+    bool pending_is_player_   = false;
+    std::uint8_t pending_obj_ = 0xFF; // wObjectIDCopy at the CALL, re-checked at the verdict
+
+    // In flight across getObjectPositionAndCollisionInfo ($0678 -> $0694). The bytes are read at
+    // ENTRY, from the object's own memory, because that is what the routine reads; re-reading them
+    // at the return would compare the formula against whatever the object has become since.
+    bool have_origin_          = false;
+    std::uint16_t origin_base_ = 0;
+    std::uint8_t origin_x_ = 0, origin_y_ = 0;
 };
 
-}  // namespace ffa::probe
+} // namespace ffa::probe

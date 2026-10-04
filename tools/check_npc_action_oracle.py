@@ -317,13 +317,22 @@ def run_live() -> int:
     validate_ticks(guest_cases, native_ticks, NATIVE_PRODUCER)
 
     # The mutation selftest runs before the comparison so a run always reports that it can reject a
-    # changed native stream, not only that it accepted an exact one.
+    # changed native stream, not only that it accepted an exact one. Every action family the corpus
+    # covers is mutated at least once, so a family that stops being compared cannot pass unnoticed:
+    # the step owner ($04/$05), the two speed owners ($0e/$0f) and each of the three high families
+    # ($90-$9f, $b0-$bf, $c4-$df) contribute a state byte, and $0f contributes a counted field.
     mutations = [
-        (("90.east.allowed", 0), "after", "phase"),
-        (("b0.north.allowed", 0), "after", "runtime_06"),
         (("04.east.allowed", 0), "after", "object_direction"),
-        (("c4.west.allowed", 0), "before", "behavior_delay"),
+        (("05.west.blocked", 0), "after", "source_x"),
+        (("0e.north.allowed", 0), "after", "movement_speed"),
+        (("0f.east.allowed", 0), "after", "movement_speed"),
         (("0f.east.allowed", 0), "tick", "collision_calls"),
+        (("90.east.allowed", 0), "after", "phase"),
+        (("9f.south.allowed", 0), "after", "action_counter"),
+        (("b0.north.allowed", 0), "after", "runtime_06"),
+        (("bf.west.blocked", 0), "after", "pending_pose_selector"),
+        (("c4.west.allowed", 0), "before", "behavior_delay"),
+        (("df.north.blocked", 0), "after", "source_y"),
     ]
     for key, container, field in mutations:
         if key not in guest_ticks or key not in native_ticks:
@@ -389,6 +398,10 @@ def fixture(producer: str, *, cases: int = EXPECTED_CASES) -> list[dict[str, Any
                 count += 1
                 case_state = dict(state, action=action, direction=direction,
                                   collision_flags=0x91 if collision == "allowed" else 0x91)
+                if action in (0x04, 0x05):
+                    # The guest reads the object direction byte for the two step families only, and
+                    # both sides of a compared tick carry it, so the fixture has to as well.
+                    case_state["object_direction"] = direction
                 if producer == GUEST_PRODUCER:
                     records.append({
                         "record": "case", "case_id": case_id_for(action, direction, collision),
@@ -421,11 +434,32 @@ def selftest() -> int:
     exact, _ = compare_ticks(guest_ticks, native_ticks)
     if len(guest_cases) != EXPECTED_CASES or not exact:
         raise OracleError("equal {EXPECTED_CASES}-case fixture was not accepted")
-    mutated = copy.deepcopy(native_ticks)
-    mutated[("90.east.allowed", 0)]["after"]["runtime_06"] ^= 1
-    detected, message = compare_ticks(guest_ticks, mutated)
-    if detected or "runtime_06" not in message:
-        raise OracleError("changed native runtime direction byte was not identified")
+    # One injected mutation per compared action family, mutated the same way the live run mutates,
+    # so the fixture proves the comparator can reject every family it claims to compare.
+    family_mutations = [
+        (("04.east.allowed", 0), "after", "object_direction", False),
+        (("05.west.blocked", 0), "after", "source_x", False),
+        (("0e.north.allowed", 0), "after", "movement_speed", False),
+        (("0f.east.allowed", 0), "after", "movement_speed", False),
+        (("0f.east.allowed", 0), None, "collision_calls", True),
+        (("90.east.allowed", 0), "after", "phase", False),
+        (("9f.south.allowed", 0), "after", "action_counter", False),
+        (("b0.north.allowed", 0), "after", "runtime_06", False),
+        (("bf.west.blocked", 0), "after", "pending_pose_selector", False),
+        (("c4.west.allowed", 0), "before", "behavior_delay", False),
+        (("df.north.blocked", 0), "after", "source_y", False),
+    ]
+    for key, container, field, counted in family_mutations:
+        if key not in guest_ticks or key not in native_ticks:
+            raise OracleError(f"fixture mutation {key} names a tick the {EXPECTED_CASES}-case fixture "
+                              f"does not carry")
+        mutated = copy.deepcopy(native_ticks)
+        target = mutated[key] if counted else mutated[key][container]
+        target[field] += 1
+        exact, message = compare_ticks(guest_ticks, mutated)
+        path = f"{container}.{field}" if container else str(field)
+        if exact or field not in message:
+            raise OracleError(f"changed native {key[0]} tick {key[1]} {path} was not identified")
     mutated = copy.deepcopy(native_ticks)
     mutated[("04.east.allowed", 0)]["collision_calls"] += 1
     detected, message = compare_ticks(guest_ticks, mutated)
@@ -464,8 +498,8 @@ def selftest() -> int:
                 raise OracleError(f"{label} was rejected for the wrong reason: {exc}") from exc
         else:
             raise OracleError(f"{label} was accepted")
-    print(f"NPC action oracle selftest: {EXPECTED_CASES}-case matrix accepted, mutations rejected, "
-          "and six malformed traces refused")
+    print(f"NPC action oracle selftest: {EXPECTED_CASES}-case matrix accepted, "
+          f"{len(family_mutations)} family mutations rejected, and six malformed traces refused")
     return 0
 
 

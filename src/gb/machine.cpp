@@ -9,6 +9,7 @@
 extern "C" {
 #include "Core/gb.h"
 #include "Core/memory.h"
+#include "Core/random.h"
 #include "Core/save_state.h"
 }
 
@@ -65,6 +66,9 @@ void lcd_line_callback(GB_gameboy_t* gb, std::uint8_t line) {
 std::string g_core_log;          // what the core said since the last clear
 bool g_core_log_capture = false; // while true, hold the lines instead of only printing them
 
+// THE POWER-ON RAM PATTERN IS PINNED, and machine.h says why at length. One line here.
+constexpr std::uint64_t kPowerOnRamSeed = 0x00FF00FF00FF00FFull;
+
 void log_callback(GB_gameboy_t*, const char* text, GB_log_attributes_t) {
     if (!text) return;
     std::string_view line(text);
@@ -89,6 +93,8 @@ Machine::Machine(Model model)
     : gb_(static_cast<GB_gameboy_s*>(::operator new(sizeof(GB_gameboy_t)))),
       pixels_(std::make_unique<std::uint32_t[]>(kScreenW * kScreenH)), model_(model) {
     execute_watch_heads_.fill(-1);
+    // Before GB_init, because GB_init -> GB_reset -> reset_ram is what draws from the generator.
+    GB_random_seed(kPowerOnRamSeed);
     auto* gb = gb_.get();
     // The base cartridge is DMG-only, so DMG-B is the machine it was written for and running it as
     // a CGB would change palettes and timing. The DX patch is CGB-only and needs the other.

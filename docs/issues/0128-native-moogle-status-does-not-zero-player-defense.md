@@ -1,11 +1,11 @@
 ---
 id: 128
 title: Native Moogle status does not zero player defense
-status: open
+status: resolved
 symptom: The session stores and expires the Moogle status bit, but contact and projectile damage continue using the player's equipped DP.
 tags: love,player,status,moogle,defense,combat,S010,S016
 created: 2026-08-30
-updated: 2026-09-30
+updated: 2026-10-04
 ---
 
 ## Root cause
@@ -32,4 +32,12 @@ active equipment changes, snapshot reconstruction, item cure, and 480-tick expir
 
 `love/game/player_combat.lua` never consults the Moogle bit: issue 0151.
 
-The retired implementation went with the archived tree; the analysis above is kept because it describes FFA, not that host. `tools/check_structure.py`, `tools/project_state.py` and `tools/info.py check` are the gate over this entry.
+The retired implementation went with the archived tree; the analysis above is kept because it describes FFA, not that host. `scripts/verify.py` (which runs `tools/check_structure.py`) is the gate over this entry, and `tools/re_frontier.py` is the gate over `docs/re-frontier.md`. This note previously cited two shared-harness tools by a repository-relative path; neither exists in this repository, so the citation named a gate that was never run here.
+
+## Resolved by issue 0151 (2026-10-04)
+
+The behaviour described here is ported and verified at **29/29 guest cases** (1 defense, 4 input
+route, 24 sprite selection) with 10 mutations and 14 malformed traces rejected. See
+`docs/issues/0151-love-player-status-consequences-unported.md` for the resolution, including the
+correction that `$4a2c` tests bit 3 only — it is MOOGLE that skips normal A/B actions while Stone
+does not suppress the action at all.

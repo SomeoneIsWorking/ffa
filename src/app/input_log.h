@@ -22,7 +22,7 @@ namespace ffa::app {
 using ButtonMask = std::uint8_t;
 
 class InputLog {
- public:
+  public:
     // Records `mask` for `frame`. Only stores it when it differs from the previous state.
     void record(int frame, ButtonMask mask);
 
@@ -36,7 +36,7 @@ class InputLog {
     std::size_t entries() const { return changes_.size(); }
     int last_frame() const { return changes_.empty() ? 0 : changes_.back().frame; }
 
- private:
+  private:
     struct Change {
         int frame;
         ButtonMask mask;
@@ -44,4 +44,4 @@ class InputLog {
     std::vector<Change> changes_;
 };
 
-}  // namespace ffa::app
+} // namespace ffa::app

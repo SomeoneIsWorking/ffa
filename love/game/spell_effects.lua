@@ -40,6 +40,12 @@ function SpellEffects.resolve(spell_id, definitions, wisdom, will_charge, random
     if not is_u8(wisdom) or not is_u8(will_charge) or will_charge > 0x40 or not is_u8(random_byte) then
         return failure("Cure spell inputs are outside their native byte ranges")
     end
+    -- bank02 `doSpellOrItemEffect` $6fe5..$7009 divides the random byte by the spell record's
+    -- element field and keeps the divisor register (divMod's `ld C, A`), then multiplies the Will
+    -- factor by Wisdom and adds that register pair. The register's high byte is zeroed before the
+    -- add, so neither the quotient nor the remainder reaches the heal: the addend is
+    -- Wisdom * Will factor + the decoded divisor. Measured against the guest at 18/18 cases by
+    -- tools/check_spell_effect_oracle.py, which reports the dividend, divisor and discarded pair.
     local divisor = definition.element_mask or 0
     if divisor <= 0 then return failure("Cure spell has no positive decoded divisor") end
     local quotient, remainder = math.floor(random_byte / divisor), random_byte % divisor
@@ -49,7 +55,8 @@ function SpellEffects.resolve(spell_id, definitions, wisdom, will_charge, random
     factor_input = rotate_right(factor_input)
     local will_factor = factor_input % 4
     return { ok = true, spell_id = spell_id, mana_cost = definition.mana_cost or 0,
-        restore_hp = quotient * wisdom * will_factor + remainder, will_factor = will_factor,
+        restore_hp = wisdom * will_factor + divisor, will_factor = will_factor, divisor = divisor,
+        discarded_quotient = quotient, discarded_remainder = remainder,
         clear_status_mask = 0, consume_will = true, npc_status_mask = 0 }
 end
 

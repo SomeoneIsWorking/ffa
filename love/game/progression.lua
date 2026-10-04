@@ -5,6 +5,18 @@ Progression.MIN_LEVEL = 1
 Progression.MAX_LEVEL = 99
 Progression.SCRIPT_FLAG_BYTES = 16
 
+-- FFA numbers its 128 script flags from bit 7 downwards inside each byte, not from bit 0 upwards.
+-- getScriptFlag (bank00 00:3602) computes `d = $7f - A`, takes the byte offset from `d >> 3` and the
+-- bit index from `d & 7` -- both from the *complement* of the flag number. So flag 0 is bit 7 of
+-- wScriptFlags ($d7c6) and flag 127 is bit 0 of wScriptFlags0F ($d7d5): the bit order within each byte
+-- is reversed. Byte order is not reversed: flag 8 is the next byte up. Deriving the bit as
+-- `7 - (index % 8)` is what makes a product flag index mean the same bit the guest means; getting this
+-- wrong silently transposes every flag, which is invisible in a save round-trip because the bytes
+-- round-trip either way.
+local function script_flag_bit(index)
+    return 2 ^ (7 - index % 8)
+end
+
 local function failure(message)
     return { ok = false, error = message }
 end
@@ -85,7 +97,7 @@ function Progression:set_script_flag(index, enabled)
     if not is_integer(index) or index < 0 or index >= 128 then
         return failure("script flag index must be in 0..127")
     end
-    local byte_index, bit = math.floor(index / 8) + 1, 2 ^ (index % 8)
+    local byte_index, bit = math.floor(index / 8) + 1, script_flag_bit(index)
     local value = self.script_flags[byte_index]
     if enabled == false then
         if math.floor(value / bit) % 2 == 1 then self.script_flags[byte_index] = value - bit end
@@ -98,7 +110,7 @@ function Progression:get_script_flag(index)
         return failure("script flag index is invalid")
     end
     local value = self.script_flags[math.floor(index / 8) + 1]
-    return { ok = true, index = index, set = math.floor(value / (2 ^ (index % 8))) % 2 == 1 }
+    return { ok = true, index = index, set = math.floor(value / script_flag_bit(index)) % 2 == 1 }
 end
 
 function Progression:snapshot()

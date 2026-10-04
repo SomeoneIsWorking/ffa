@@ -5,8 +5,7 @@
 
 namespace ffa::probe {
 
-void observe_room(const gb::Machine& machine, const game::StateView& view,
-                  RoomHarvest& harvest) {
+void observe_room(const gb::Machine& machine, const game::StateView& view, RoomHarvest& harvest) {
     const auto snap = view.sample(machine);
     std::array<std::uint8_t, game::kRoomW * game::kRoomH> pals{};
     const auto vram = machine.vram();
@@ -26,8 +25,7 @@ void observe_room(const gb::Machine& machine, const game::StateView& view,
         for (int cy = 0; cy < game::kRoomH; ++cy)
             for (int cx = 0; cx < game::kRoomW; ++cx) {
                 const int tx = (tx0 + cx * 2) & 31, ty = (ty0 + cy * 2) & 31;
-                pals[cy * game::kRoomW + cx] =
-                    vram[0x2000 + base + static_cast<std::size_t>(ty) * 32 + tx] & 0x07;
+                pals[cy * game::kRoomW + cx] = vram[0x2000 + base + static_cast<std::size_t>(ty) * 32 + tx] & 0x07;
             }
     }
     // The colours themselves, GBC-corrected the same way the renderer corrects them, so a value
@@ -46,4 +44,4 @@ void observe_room(const gb::Machine& machine, const game::StateView& view,
     harvest.observe(snap, pals, usable, bgp);
 }
 
-}  // namespace ffa::probe
+} // namespace ffa::probe

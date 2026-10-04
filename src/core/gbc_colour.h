@@ -20,4 +20,4 @@ inline void gbc_correct(int r5, int g5, int b5, float out[3]) {
     for (int i = 0; i < 3; ++i) out[i] = std::clamp(out[i], 0.0f, 1.0f);
 }
 
-}  // namespace ffa::core
+} // namespace ffa::core

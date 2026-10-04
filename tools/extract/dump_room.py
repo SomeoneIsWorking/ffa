@@ -19,6 +19,7 @@ import zlib
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 
+import dx_palette  # noqa: E402
 from ffa_rom import (map_arg,   # noqa: E402
     ROOM_H,
     ROOM_W,
@@ -59,46 +60,22 @@ def write_png(path: pathlib.Path, rgb_rows: list[bytes], width: int, height: int
 def dx_colour(image: bytes, map_id: int, room_x: int, room_y: int):
     """(palette_rgb, attr_of_tile) for a room, from the DX image alone. None if there is no image.
 
-    Claims C036/C037/C058: the scene id is the room number in hex, the 8 BG palettes are the 64 bytes
-    at bank $10 + $4100 + pal_sel*$40, and a tile's palette index is bank $12's page (sel + $41),
-    where the two selectors come from two SEPARATE tables in bank $11 (biases $61 and $41).
-    Nothing here is observed from a running machine — that is the whole point, since the room being
-    drawn is usually one nobody has walked to."""
+    The derivation itself lives in `dx_palette`, which owns both selector tables, both sentinels,
+    the palette block and the 5-bit expansion — including WHY a table-zero selector is block $ea
+    (bank $10:$7f25) and not $1f (bank $10:$405e, which is gated on a live OAM byte). It raises
+    UnsupportedRoom rather than returning a colour it cannot derive; this wrapper lets the caller
+    see that as `dx_colour` refusing instead of crashing the render.
+    """
     if image is None:
         return None
-    # TWO tables of the same shape in bank $11: attribute page at bias $41, palette block at bias
-    # $61. They agree on most maps and disagree on $08 and $0e — issue #53.
-    scene = ((room_x & 0x0F) << 4) | (room_y & 0x0F)
-
-    def selector(bias):
-        return image[0x11 * 0x4000 + ((((map_id & 0x7F) + bias) << 8 | scene) - 0x4000)]
-
-    sel = selector(0x41)
-    # Two sentinels, both decompiled (claim C059): 0 means block $1f (bank $10:$405e), and $7f means
-    # a value computed from LIVE [$d7d4] (bank $11:$4020), which the ROM alone cannot supply — 6
-    # rooms, all on maps $02/$03/$04, get the $7f table's dominant entry $5e and are a guess.
-    # Reading 0 as block 0 is what made issue #51 report 109 rooms as white-on-black.
-    pal_sel = selector(0x61)
-    pal_sel = 0x1F if pal_sel == 0 else (0x5E if pal_sel == 0x7F else pal_sel)
-    raw = image[0x10 * 0x4000 + (0x4100 + pal_sel * 0x40 - 0x4000):][:64]
-    palette = []
-    for i in range(32):
-        w = raw[i * 2] | (raw[i * 2 + 1] << 8)
-        r, g, b = w & 0x1F, (w >> 5) & 0x1F, (w >> 10) & 0x1F
-        # `(v << 3) | (v >> 2)` — SameBoy's expansion, which is what this renderer is CHECKED
-        # against (check-extract.sh compares it to SameBoy's framebuffer pixel for pixel).
-        #
-        # It used to be `v * 255 // 31` under a comment claiming it matched src/core/gbc_correct,
-        # and that was wrong twice over: gbc_correct is a channel-MIXING correction matrix used by
-        # the live diorama, not an expansion, and the floor division sits one below SameBoy on most
-        # values. Measured on map $09 (4,2) against the game's own screenshot: 2414 of 20480 room
-        # pixels differed, every one of them by exactly 1 in each channel — (32,131,106) where the
-        # game draws (33,132,107). Not visible, but it put a floor under the extract gate's
-        # pixel-exactness that had nothing to do with extraction.
-        expand = lambda v: (v << 3) | (v >> 2)
-        palette.append((expand(r), expand(g), expand(b)))
-    page = 0x12 * 0x4000 + (((sel + 0x41) << 8) - 0x4000)
-    return palette, [image[page + t] & 0x07 for t in range(256)]
+    try:
+        palette, tiles, _block, _page, _how, _guessed = dx_palette.room_colour(
+            image, map_id, room_x, room_y)
+    except dx_palette.UnsupportedRoom as refusal:
+        print(f"error: map ${map_id:02x} room ({room_x},{room_y}) has no ROM-derivable DX colour — "
+              f"{refusal}. RENDERED NOTHING rather than an invented palette.", file=sys.stderr)
+        return None
+    return palette, tiles
 
 
 def render_room(rom: Rom, header, metatiles, indices: list[int], colour=None) -> list[bytes]:

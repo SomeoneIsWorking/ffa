@@ -5,11 +5,11 @@
 namespace ffa {
 namespace {
 
-constexpr std::size_t kMaxImage = 8u * 1024 * 1024;  // sanity ceiling; no GB image is near this
+constexpr std::size_t kMaxImage = 8u * 1024 * 1024; // sanity ceiling; no GB image is near this
 
 IpsResult fail(std::string msg) {
     IpsResult r;
-    r.ok = false;
+    r.ok    = false;
     r.error = std::move(msg);
     return r;
 }
@@ -23,12 +23,11 @@ std::uint16_t be16(std::span<const std::uint8_t> p, std::size_t i) {
     return static_cast<std::uint16_t>(static_cast<std::uint16_t>(p[i]) << 8 | p[i + 1]);
 }
 
-}  // namespace
+} // namespace
 
 IpsResult apply_ips(std::span<const std::uint8_t> base, std::span<const std::uint8_t> patch) {
     if (patch.size() < 8) return fail("patch is too short to be an IPS file");
-    if (!(patch[0] == 'P' && patch[1] == 'A' && patch[2] == 'T' && patch[3] == 'C' &&
-          patch[4] == 'H')) {
+    if (!(patch[0] == 'P' && patch[1] == 'A' && patch[2] == 'T' && patch[3] == 'C' && patch[4] == 'H')) {
         return fail("missing IPS 'PATCH' magic");
     }
 
@@ -36,7 +35,7 @@ IpsResult apply_ips(std::span<const std::uint8_t> base, std::span<const std::uin
     r.data.assign(base.begin(), base.end());
 
     std::size_t i = 5;
-    bool saw_eof = false;
+    bool saw_eof  = false;
     while (i + 3 <= patch.size()) {
         if (patch[i] == 'E' && patch[i + 1] == 'O' && patch[i + 2] == 'F') {
             saw_eof = true;
@@ -50,7 +49,7 @@ IpsResult apply_ips(std::span<const std::uint8_t> base, std::span<const std::uin
         i += 2;
 
         std::size_t write_len;
-        std::uint8_t rle_value = 0;
+        std::uint8_t rle_value  = 0;
         const std::uint8_t* src = nullptr;
         if (len == 0) {
             if (i + 3 > patch.size()) return fail("truncated IPS RLE record");
@@ -62,7 +61,7 @@ IpsResult apply_ips(std::span<const std::uint8_t> base, std::span<const std::uin
         } else {
             if (i + len > patch.size()) return fail("truncated IPS data record");
             write_len = len;
-            src = patch.data() + i;
+            src       = patch.data() + i;
             i += len;
         }
 
@@ -99,4 +98,4 @@ IpsResult apply_ips(std::span<const std::uint8_t> base, std::span<const std::uin
     return r;
 }
 
-}  // namespace ffa
+} // namespace ffa

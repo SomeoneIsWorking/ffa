@@ -28,4 +28,4 @@ void cross_check_against_oam(const game::Snapshot& s, std::span<const std::uint8
 // goal is COVERAGE of whatever is reachable, not a route.
 void apply_wander(gb::Machine& m, int frame, int seed);
 
-}  // namespace ffa::probe
+} // namespace ffa::probe

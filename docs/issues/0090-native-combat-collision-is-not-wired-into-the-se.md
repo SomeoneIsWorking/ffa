@@ -1,11 +1,11 @@
 ---
 id: 90
 title: Native NPC behavior stops at unsupported action boundary
-status: open
+status: resolved
 symptom: Real-ROM NPC behavior-table actions could reach unsupported native actor families and stop simulation
 tags: native-game,combat,damage,session
 created: 2026-08-28
-updated: 2026-09-30
+updated: 2026-10-04
 state-items: S010,S016
 ---
 
@@ -43,4 +43,38 @@ pose, and whole-session timing remain S016/RE-frontier gaps rather than reasons 
 
 `love/game/npc_cadenced_motion.lua` and `love/game/npc_melee_motion.lua` own both families and `love/selftest.lua` exercises them, but the live per-action differential cannot run: issue 0145.
 
-The retired implementation went with the archived tree; the analysis above is kept because it describes FFA, not that host. `tools/check_structure.py`, `tools/project_state.py` and `tools/info.py check` are the gate over this entry.
+The retired implementation went with the archived tree; the analysis above is kept because it describes FFA, not that host. `scripts/verify.py` (which runs `tools/check_structure.py`) is the gate over this entry, and `tools/re_frontier.py` is the gate over `docs/re-frontier.md`. This note previously cited two shared-harness tools by a repository-relative path; neither exists in this repository, so the citation named a gate that was never run here.
+
+## Resolution (2026-10-04) — the boundary was not where the issue said it was
+
+**`npcActionJumptable` at bank03 `$4c55-$4e54` has 256 entries** (one little-endian handler address per
+action byte) with **201 distinct targets**, decomposed by the new owner into **24 named families over
+`$00-$df`** plus an `undefined_dispatch_row` family for `$e0-$ff` (`$4e15-$4e54`, none of whose targets is
+a bank03 handler). The census is asserted, so it cannot drift.
+
+**The boundary is not in the behaviour path.** `npcBehaviorTable $563e` is 30 rows × 32 = 960 action
+bytes using 85 distinct actions, and **every one of the 960 dispatches successfully**. The action
+boundary is `$01`, `$03` and `$e0-$ff` — none of which the behaviour table can select.
+
+Refusals are by family and address: `$01` → `npcDeathAction`, bank03 `$4e7c`, reached from `damageNpc`'s
+killed path; `$03` → `call_03_4ef0`, bank03 `$4ef0`; `$e0-$ff` → the undefined table rows.
+
+**Why it was not extended past `$03`, which is the honest part.** `$4ef0` is one
+`processPhysicsForObject` tick per behaviour tick with a `C-1` phase, and `npcSpawnProjectileAction`
+(`$4eec`) falls into it after spawning — so `$02` (45 behaviour-table references) is *also* wrong today:
+it completes immediately and never steps. But `$4ef0`'s movement is the full `processPhysicsForObject`
+per-direction collision path (`$0709-$07ab`: `getObjectPositionAndCollisionInfo`,
+`checkObjectTileCollisions`, `ifPlayerThen_A_Equal_B_Minus_1_And_F0`,
+`checkPlayfieldBoundaryCollision`, `moveObject`), which `npc_motion.lua` models only for the *other* step
+path (`$55fb`). Worse, `B` is `NPC_DATA+$0e` on the `$02→$03` entry but
+`NPC_DATA[$0a + checkStepAnimation]` on a fresh selection, and LÖVE carries one constant `object_speed`.
+The guest producer cannot force `$03`, so porting it would be a fake mechanism. **Open question for the
+RE frontier, recorded not guessed:** does `processPhysicsForObject` need a second model in
+`npc_motion.lua`, or should `object_speed` become the per-tick `NPC_DATA[$0a + step]` byte? The same gap
+affects `$06-$0d` (turns), `$10-$15` (`processDelay`) and `$1b` — all move the guest and do not move here.
+
+The one behavioural change made: `ld_C_into_A` (`$4eb3` is literally `ld A,C; ret`) returned
+`action_result = 0, complete = true` unconditionally; it now returns the action phase untouched.
+
+**One gap in the new selftest, stated rather than papered over:** removing `undefined_dispatch_row` from
+`families_for` is not caught, because no source NPC reaches one — that report is empty by construction.

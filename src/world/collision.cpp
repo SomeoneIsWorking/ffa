@@ -6,9 +6,7 @@ namespace {
 // `bit 0, A` sets Z when bit 0 is CLEAR, and the routine's own header says "Return: Z = collision".
 // So an odd value means passable. Written once rather than inline at each of the four sites,
 // because getting the polarity backwards in one of them is exactly the bug this rule invites.
-Passability parity(std::uint8_t v) {
-    return (v & 1) ? Passability::kPassable : Passability::kBlocked;
-}
+Passability parity(std::uint8_t v) { return (v & 1) ? Passability::kPassable : Passability::kBlocked; }
 
 Passability from_z(bool z_set) {
     // Z set = collision.
@@ -16,34 +14,32 @@ Passability from_z(bool z_set) {
 }
 
 // A single-mask branch: `ld DE,mask / call HLandDE` leaves Z set when the AND is zero.
-Passability masked(std::uint16_t attr, std::uint16_t mask) {
-    return from_z((attr & mask) == 0);
-}
+Passability masked(std::uint16_t attr, std::uint16_t mask) { return from_z((attr & mask) == 0); }
 
 // call_00_1a0b ($1a0b) — the land rule's second stage, reached only when (attr & $30) != 0.
 Passability land_second_stage(std::uint16_t attr, std::uint8_t d, std::uint8_t e) {
-    if ((attr & 0x0020) == 0) {           // $1a14 jr Z,.jr_00_1a28 — so only $10 is set
-        return parity(d & e);             // $1a29-$1a2b  ld A,D / and A,E / bit 0,A
+    if ((attr & 0x0020) == 0) { // $1a14 jr Z,.jr_00_1a28 — so only $10 is set
+        return parity(d & e);   // $1a29-$1a2b  ld A,D / and A,E / bit 0,A
     }
-    if ((attr & 0x0010) != 0) {           // $1a19-$1a1f  test $10, ret NZ
-        return Passability::kPassable;    // both bits: open
+    if ((attr & 0x0010) != 0) {        // $1a19-$1a1f  test $10, ret NZ
+        return Passability::kPassable; // both bits: open
     }
-    return parity(static_cast<std::uint8_t>(d + 1) & e);  // $1a20-$1a23  inc D / and A,E / bit 0,A
+    return parity(static_cast<std::uint8_t>(d + 1) & e); // $1a20-$1a23  inc D / and A,E / bit 0,A
 }
 
 // .water ($1957). Same two-stage shape as land, but the parity test is on D alone — water is
 // half-tiled in Y only, where land is half-tiled in both axes.
 Passability water(std::uint16_t attr, std::uint8_t d) {
-    if ((attr & 0x00C0) == 0) {           // $195b-$1961  and $c0, ret Z
+    if ((attr & 0x00C0) == 0) { // $195b-$1961  and $c0, ret Z
         return Passability::kBlocked;
     }
-    if ((attr & 0x0080) == 0) {           // $1967-$196b  jr Z,.jr_00_197d — so only $40
-        return parity(d);                 // $197e  bit 0,D
+    if ((attr & 0x0080) == 0) { // $1967-$196b  jr Z,.jr_00_197d — so only $40
+        return parity(d);       // $197e  bit 0,D
     }
-    if ((attr & 0x0040) != 0) {           // $1970-$1976  test $40, ret NZ
+    if ((attr & 0x0040) != 0) { // $1970-$1976  test $40, ret NZ
         return Passability::kPassable;
     }
-    return parity(static_cast<std::uint8_t>(d + 1));      // $1977-$1978  inc D / bit 0,D
+    return parity(static_cast<std::uint8_t>(d + 1)); // $1977-$1978  inc D / bit 0,D
 }
 
 // $19bc. Reached from three places, and E is the INCREMENTED E in all of them — the `inc E` at
@@ -73,10 +69,9 @@ Passability door_19bc(const DoorContext& door, std::uint8_t c, std::uint8_t d, s
 //
 // It also explains the C values a --trace turned up and nobody could account for: $81, $84 and $88
 // are mask|bit7, not directions.
-bool door_location(const DoorContext& door, std::uint8_t d_mt, std::uint8_t e_mt,
-                   std::uint8_t& c_out) {
-    std::uint8_t c = 0x08;                          // $2385 ld C,$08
-    for (int b = kDoorSlots; b > 0; --b) {          // $2387 ld B,$08
+bool door_location(const DoorContext& door, std::uint8_t d_mt, std::uint8_t e_mt, std::uint8_t& c_out) {
+    std::uint8_t c = 0x08;                 // $2385 ld C,$08
+    for (int b = kDoorSlots; b > 0; --b) { // $2387 ld B,$08
         const std::uint16_t rec = static_cast<std::uint16_t>(kDoorTable + (kDoorSlots - b) * kDoorStride);
         // $238c-$2392: first pair, C as it stands.
         if (door.rom_byte(rec) == e_mt && door.rom_byte(rec + 1) == d_mt) {
@@ -89,10 +84,10 @@ bool door_location(const DoorContext& door, std::uint8_t d_mt, std::uint8_t e_mt
             c_out = c;
             return true;
         }
-        c = static_cast<std::uint8_t>(c & 0x7F);    // $23a4 res 7,C
-        const bool carry = (c & 1) != 0;            // $23a6 srl C
-        c = static_cast<std::uint8_t>(c >> 1);
-        if (carry) c = 0x08;                        // $23aa the mask wraps rather than reaching 0
+        c                = static_cast<std::uint8_t>(c & 0x7F); // $23a4 res 7,C
+        const bool carry = (c & 1) != 0;                        // $23a6 srl C
+        c                = static_cast<std::uint8_t>(c >> 1);
+        if (carry) c = 0x08; // $23aa the mask wraps rather than reaching 0
     }
     // NOT FOUND. Eight iterations of 8 -> 4 -> 2 -> 1 -> 8 land back on $08 exactly, so a miss
     // always leaves C=$08, and that is what the hardware hands back.
@@ -103,7 +98,7 @@ bool door_location(const DoorContext& door, std::uint8_t d_mt, std::uint8_t e_mt
     // lookup HIT. Kept because it is what the routine does, and because the moment $199c's shape
     // changes it stops being unobservable. Do not delete it as dead.
     c_out = c;
-    return false;                                   // $23af xor A / inc A -> Z clear
+    return false; // $23af xor A / inc A -> Z clear
 }
 
 // getDoorStatus (bank00:$23b9). Returns whether this is a door location; `c` is updated when the
@@ -114,7 +109,7 @@ bool door_location(const DoorContext& door, std::uint8_t d_mt, std::uint8_t e_mt
 // every test downstream is on C, D and E. Modelling it would mean binding two more symbols to
 // produce a value that cannot change the verdict, so this returns the verdict only and says so.
 bool door_status(const DoorContext& door, std::uint8_t d, std::uint8_t e, std::uint8_t& c) {
-    if (door.encoding == 0) return true;            // $23c0 ret Z, C untouched
+    if (door.encoding == 0) return true; // $23c0 ret Z, C untouched
     // $1992-$1994: the caller arithmetic-shifts D and E to METATILE coordinates before the call.
     return door_location(door, static_cast<std::uint8_t>(static_cast<std::int8_t>(d) >> 1),
                          static_cast<std::uint8_t>(static_cast<std::int8_t>(e) >> 1), c);
@@ -132,15 +127,15 @@ bool door_status(const DoorContext& door, std::uint8_t d, std::uint8_t e, std::u
 Passability door_199c(const DoorContext& door, std::uint8_t c, std::uint8_t d, std::uint8_t e) {
     // $199d-$19a6  getRoomMetaTileAttributes on ONE metatile, then call_00_1a0b. Z = collision.
     if (land_second_stage(door.metatile_attr(d, e), d, e) == Passability::kBlocked)
-        return Passability::kBlocked;               // $19a6 jr Z,.jr_00_19ee
+        return Passability::kBlocked; // $19a6 jr Z,.jr_00_19ee
 
     // $19a8  inc E, and it survives the push/pop pair at $19a9/$19b1 just as $19d9's does.
     const std::uint8_t e1 = static_cast<std::uint8_t>(e + 1);
     // $19ae  a second getDoorStatus; NOT a door location here either means blocked outright.
-    if (!door_status(door, d, e1, c)) return Passability::kBlocked;   // $19b2 jr NZ
-    if (c & 0x04) return Passability::kBlocked;     // $19b4 bit 2,C
-    if (c & 0x08) return Passability::kBlocked;     // $19b8 bit 3,C
-    return door_19bc(door, c, d, e1);               // falls through
+    if (!door_status(door, d, e1, c)) return Passability::kBlocked; // $19b2 jr NZ
+    if (c & 0x04) return Passability::kBlocked;                     // $19b4 bit 2,C
+    if (c & 0x08) return Passability::kBlocked;                     // $19b8 bit 3,C
+    return door_19bc(door, c, d, e1);                               // falls through
 }
 
 // $1991-$1a0a, the branch taken when a land cell's $30 pair is empty. BOTH ENCODINGS.
@@ -177,7 +172,7 @@ Passability door_path(const DoorContext& door, std::uint8_t d, std::uint8_t e) {
     if (!door_status(door, d, e1, discarded)) {
         // $19e6-$19ec: not a door location here, so only bits 0 and 1 of C can rescue it.
         if (c & 0x03) return door_19bc(door, c, d, e1);
-        return Passability::kBlocked;               // $19ee
+        return Passability::kBlocked; // $19ee
     }
 
     // $19f1-$19f7  a horizontal move (bit 0 = east, bit 1 = west) takes the other test entirely.
@@ -188,34 +183,40 @@ Passability door_path(const DoorContext& door, std::uint8_t d, std::uint8_t e) {
     return from_z((door.metatile_attr(d, e1) & 0x0008) == 0);
 }
 
-}  // namespace
+} // namespace
 
 Passability tile_collision(std::uint8_t mode, std::uint16_t attr, std::uint8_t d, std::uint8_t e,
                            const DoorContext* door) {
-    switch (mode & kModeMask) {           // $1911 and A,$07
-        // $192f: `xor A,A / inc A` leaves A=1 and Z CLEAR, i.e. no collision. Mode 0 passes
-        // everything — it is not "no mode set", it is a real branch that ignores the terrain.
-        case 0:
-            return Passability::kPassable;
-        case 1:                           // $1929 .land
-            if ((attr & 0x0030) == 0) {   // $1987-$198b  and $30, jr Z
-                return door ? door_path(*door, d, e) : Passability::kDoorDependent;
-            }
-            return land_second_stage(attr, d, e);
-        case 2:                           // $1921 -> $194c
-            return masked(attr, 0x0100);
-        case 3:                           // $1919 .air
-            return masked(attr, 0x0400);
-        case 4:                           // $191d -> $1941
-            return masked(attr, 0x0200);
-        case 5:                           // $1925 .water
-            return water(attr, d);
-        default:
-            // $192b: modes 6 and 7 fall past every `cp` to `xor A,A / ret`, i.e. Z set, collision.
-            // They are unreachable-looking but the ROM does define them, so they are transcribed
-            // rather than asserted away.
-            return Passability::kBlocked;
+    switch (mode & kModeMask) { // $1911 and A,$07
+    // $192f: `xor A,A / inc A` leaves A=1 and Z CLEAR, i.e. no collision. Mode 0 passes
+    // everything — it is not "no mode set", it is a real branch that ignores the terrain.
+    case 0: return Passability::kPassable;
+    case 1:                         // $1929 .land
+        if ((attr & 0x0030) == 0) { // $1987-$198b  and $30, jr Z
+            return door ? door_path(*door, d, e) : Passability::kDoorDependent;
+        }
+        return land_second_stage(attr, d, e);
+    case 2: // $1921 -> $194c
+        return masked(attr, 0x0100);
+    case 3: // $1919 .air
+        return masked(attr, 0x0400);
+    case 4: // $191d -> $1941
+        return masked(attr, 0x0200);
+    case 5: // $1925 .water
+        return water(attr, d);
+    default:
+        // $192b: modes 6 and 7 fall past every `cp` to `xor A,A / ret`, i.e. Z set, collision.
+        // They are unreachable-looking but the ROM does define them, so they are transcribed
+        // rather than asserted away.
+        return Passability::kBlocked;
     }
+}
+
+// getObjectPositionAndCollisionInfo (bank00:$0678). The origin every coordinate chain starts from,
+// and the thing issue #27 says must come from the guest rather than from a fit. See the header for
+// the listing this is transcribed from and for why the arithmetic is on bytes.
+TileOrigin tile_origin(std::uint8_t x, std::uint8_t y) {
+    return TileOrigin{static_cast<std::uint8_t>((y >> 3) - 2), static_cast<std::uint8_t>((x >> 3) - 1)};
 }
 
 LandClass land_class(std::uint16_t attr) {
@@ -225,4 +226,4 @@ LandClass land_class(std::uint16_t attr) {
     return LandClass::kHalfParity;
 }
 
-}  // namespace ffa::world
+} // namespace ffa::world

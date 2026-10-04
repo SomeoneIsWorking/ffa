@@ -35,6 +35,54 @@ function AppSelftest.run(filesystem, sword_frame)
     decide_new_game(app)
     assert(app.simulation ~= nil and app.simulation.tick_count == 1 and not app.error_message,
         "the New Game decision must install the canonical session and start ticking")
+    -- The simulation's status handle must be the authoritative owner, by identity: it is what
+    -- `PlayerRender.pose_index` and the Dark palette read, and a nil handle silently pins every
+    -- pose to the base one. Assert the identity rather than the flag value, because a copy would
+    -- read correctly here and go stale on the first infliction.
+    assert(app.simulation.status == app.player_status,
+        "the session must carry the authoritative status owner the render path reads")
+    -- The Moogle bit is the one status flag that selects a different pose, and the base pose is
+    -- facing-dependent rather than index 0, so this compares against the same session's own clear
+    -- pose instead of a constant. Dark deliberately does not move the pose; it changes the palette
+    -- (love/render/status_palette_render_selftest.lua owns that claim).
+    local pose_with = require("love.render.player").pose_index
+    local clear_pose = pose_with(app.simulation)
+    assert(type(clear_pose) == "number", "a clear status must still select the base pose")
+    assert(app.player_status:inflict(require("love.game.player_status").MOOGLE).ok,
+        "the Moogle status must be inflicting for this check to mean anything")
+    assert(pose_with(app.simulation) ~= clear_pose,
+        "an active Moogle status must select a different pose, not merely mark the code path present")
+    -- The shield-contact pass is wired from here (issue 0124). The record and the pass are the same
+    -- table, so this is the wiring and not two parallel copies; the facing rule itself is asserted
+    -- through its owner rather than through app:update, because the gameplay branch that runs the pass
+    -- is gated on no active story and a fresh session opens with one.
+    local CollisionDirection = require("love.game.collision_direction")
+    local ShieldContact = require("love.game.player_shield_contact_session")
+    assert(app.player_object ~= nil and app.shield_contact ~= nil,
+        "the session must own the player's body record and the composed shield-contact pass")
+    assert(app.shield_contact.player == app.player_object,
+        "the pass must hold the session's own body record, not a copy of it")
+    assert(app.player_object.object_id == 4 and app.player_object.collision_flags == 0xC9,
+        "the player body object is object 4 with collision class $c9")
+    local function nibble_of(facing)
+        return CollisionDirection[facing:upper()]
+    end
+    for _, facing in ipairs({ "east", "west", "north", "south" }) do
+        local faced = ShieldContact.face(app.player_object, facing)
+        assert(faced.ok and app.player_object.direction % 16 == nibble_of(facing),
+            "facing " .. facing .. " must give the direction byte's low nibble, got "
+            .. tostring(app.player_object.direction % 16))
+    end
+    -- The pushed bit survives a facing change: $46c5-$46ce ORs $40 on, and rewriting the nibble must not
+    -- clear it, or the player would stop reading as pushed the moment they turned.
+    app.player_object.direction = app.player_object.direction - app.player_object.direction % 0x10
+        + ShieldContact.PUSHED_BIT + CollisionDirection.NORTH
+    assert(ShieldContact.face(app.player_object, "east").ok)
+    assert(math.floor(app.player_object.direction / 0x40) % 2 == 1,
+        "the $40 pushed bit must survive a facing change")
+    assert(app.player_object.direction % 16 == CollisionDirection.EAST,
+        "the facing nibble must still follow the record after the pushed bit is set")
+    app.player_object.direction = app.player_object.direction - ShieldContact.PUSHED_BIT
     local message = string.char(0x10, 0xBA, 0x12, 0x1A, 0x14, 0x11)
     assert(app:begin_message(message, "HERO", "HEROINE").started)
     assert(app:advance_message())

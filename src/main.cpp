@@ -230,10 +230,12 @@ usage: ffa [options]
   --camera-yaw <deg>    turn the camera about the room, 0 = the usual view from +z
                         (in the window: C cycles the mode, Q/E turn, R/F tilt,
                         -/= zoom, 0 resets)
-  --override <sym>=<m>  run a ROM routine natively. <m> is off, verify or on;
-                        <sym> may be * for every routine that has a native body.
-                        verify runs BOTH and reports where they disagree — that is
-                        the gate a routine must pass before it is worth turning on.
+  --override <sym>=<m>  compare a ROM routine against a native body. <m> is off or
+                        verify; <sym> may be * for every routine that has a body.
+                        verify runs BOTH and reports where they disagree, with a
+                        denominator. 'on' is REFUSED for a faithful body: a clean
+                        verify proves the answer, not the cycle count, and running
+                        the body instead of the ROM changes the game anyway (#35).
                         Repeatable. --override list prints what is available.
   --fx <list>           renderer effects, comma separated, each optionally =VALUE:
                         ao, light, fog (0..1), shadows, post (on/off).
@@ -1076,9 +1078,8 @@ int main(int argc, char** argv) {
             return 1;
         }
         for (const auto& [name, mode] : opts.override_modes) {
-            if (name == "*") {
-                overrides.set_all(mode);
-            } else if (!overrides.set_mode(name, mode, err)) {
+            const bool ok = name == "*" ? overrides.set_all(mode, err) : overrides.set_mode(name, mode, err);
+            if (!ok) {
                 lucent::error("hooks", "{}", err);
                 return 1;
             }
@@ -1168,6 +1169,11 @@ int main(int argc, char** argv) {
         }
         explorer.set_seed(static_cast<unsigned>(opts.wander_seed));
         explorer.set_exercise_parity(opts.exercise_parity);
+        if (!explorer.bind_script_state(syms, err)) {
+            // Loud, and non-fatal: an explorer that cannot NAME a construct can still explore, but
+            // it must say that it cannot rather than quietly reporting a room count either way.
+            lucent::warn("explore", "{}", err);
+        }
         if (!explorer.bind(&collision_rom, err)) {
             lucent::error("explore", "{}", err);
             return 1;

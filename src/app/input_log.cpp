@@ -2,8 +2,8 @@
 
 #include <algorithm>
 #include <charconv>
-#include <fstream>
 #include <format>
+#include <fstream>
 
 #include "lucent/log.h"
 
@@ -17,8 +17,8 @@ void InputLog::record(int frame, ButtonMask mask) {
 ButtonMask InputLog::at(int frame) const {
     if (changes_.empty()) return 0;
     // Last change at or before `frame`.
-    auto it = std::upper_bound(changes_.begin(), changes_.end(), frame,
-                               [](int f, const Change& c) { return f < c.frame; });
+    auto it =
+        std::upper_bound(changes_.begin(), changes_.end(), frame, [](int f, const Change& c) { return f < c.frame; });
     if (it == changes_.begin()) return 0;
     return std::prev(it)->mask;
 }
@@ -64,10 +64,10 @@ bool InputLog::load(const std::filesystem::path& path, std::string& error) {
             ++rejected;
             continue;
         }
-        int frame = 0;
+        int frame     = 0;
         unsigned mask = 0;
-        const auto f = s.substr(0, sep);
-        auto rest = s.substr(sep + 1);
+        const auto f  = s.substr(0, sep);
+        auto rest     = s.substr(sep + 1);
         while (!rest.empty() && (rest.front() == ' ' || rest.front() == '\t')) rest.remove_prefix(1);
         if (std::from_chars(f.data(), f.data() + f.size(), frame).ec != std::errc{} ||
             std::from_chars(rest.data(), rest.data() + rest.size(), mask, 16).ec != std::errc{}) {
@@ -83,9 +83,7 @@ bool InputLog::load(const std::filesystem::path& path, std::string& error) {
         error = std::format("{}: {} line(s) read, no usable input entries", path.string(), lines);
         return false;
     }
-    if (rejected) {
-        lucent::warn("input", "{}: {} malformed line(s) ignored", path.string(), rejected);
-    }
+    if (rejected) { lucent::warn("input", "{}: {} malformed line(s) ignored", path.string(), rejected); }
     // Frames must be non-decreasing or `at()`'s binary search is meaningless.
     if (!std::is_sorted(changes_.begin(), changes_.end(),
                         [](const Change& a, const Change& b) { return a.frame < b.frame; })) {
@@ -94,9 +92,9 @@ bool InputLog::load(const std::filesystem::path& path, std::string& error) {
         return false;
     }
 
-    lucent::info("input", "{}: {} change(s), last at frame {}", path.filename().string(),
-                 changes_.size(), last_frame());
+    lucent::info("input", "{}: {} change(s), last at frame {}", path.filename().string(), changes_.size(),
+                 last_frame());
     return true;
 }
 
-}  // namespace ffa::app
+} // namespace ffa::app

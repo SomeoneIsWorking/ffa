@@ -282,6 +282,8 @@ add_executable(ffa-npc-death-reward-oracle src/app/npc_death_reward_oracle_main.
 target_link_libraries(ffa-npc-death-reward-oracle PRIVATE ffa_gb ffa_core)
 
 add_executable(ffa-consumable-item-oracle src/app/consumable_item_oracle_main.cpp)
+add_executable(ffa-spell-effect-oracle src/app/spell_effect_oracle_main.cpp)
+target_link_libraries(ffa-spell-effect-oracle PRIVATE ffa_gb ffa_core)
 target_link_libraries(ffa-consumable-item-oracle PRIVATE ffa_gb ffa_core)
 
 add_executable(ffa-npc-status-effect-oracle src/app/npc_status_effect_oracle_main.cpp)
@@ -387,6 +389,7 @@ add_test(NAME player_shield_contact_oracle_selftest COMMAND ffa-player-shield-co
 add_test(NAME level_up_lifecycle_oracle_selftest COMMAND ffa-level-up-lifecycle-oracle --selftest)
 add_test(NAME npc_death_reward_oracle_selftest COMMAND ffa-npc-death-reward-oracle --selftest)
 add_test(NAME consumable_item_oracle_selftest COMMAND ffa-consumable-item-oracle --selftest)
+add_test(NAME spell_effect_oracle_selftest COMMAND ffa-spell-effect-oracle --selftest)
 add_test(NAME npc_status_effect_oracle_selftest COMMAND ffa-npc-status-effect-oracle --selftest)
 add_test(NAME player_status_consequence_oracle_selftest COMMAND ffa-player-status-consequence-oracle --selftest)
 add_test(NAME sfx_register_oracle_selftest COMMAND ffa-sfx-register-oracle --selftest)
@@ -398,13 +401,21 @@ add_test(NAME save_contract_oracle_selftest COMMAND ffa-save-contract-oracle --s
 # fixtures, not product code, so they need no ROM; the live differential runs need the player's own
 # files and stay a maintainer command.
 foreach(_oracle npc_action npc_damage_recovery player_attack player_status_consequence
-               sfx_register new_game_state save_contract)
+               sfx_register new_game_state save_contract level_up_lifecycle spell_effect)
     add_test(NAME ${_oracle}_oracle_comparator_selftest
              COMMAND ${Python3_EXECUTABLE}
                      ${CMAKE_CURRENT_SOURCE_DIR}/tools/check_${_oracle}_oracle.py --selftest)
     set_tests_properties(${_oracle}_oracle_comparator_selftest
                          PROPERTIES WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
 endforeach()
+
+# The room-script opcode comparator is tools/check_room_script_opcodes.py, not *_oracle.py, so it gets its
+# own entry rather than riding a foreach that derives the filename from the id.
+add_test(NAME room_script_opcodes_comparator_selftest
+         COMMAND ${Python3_EXECUTABLE}
+                 ${CMAKE_CURRENT_SOURCE_DIR}/tools/check_room_script_opcodes.py --selftest)
+set_tests_properties(room_script_opcodes_comparator_selftest
+                     PROPERTIES WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
 
 add_executable(ffa_render_tests tests/render_tests.cpp)
 target_link_libraries(ffa_render_tests PRIVATE ffa_render)

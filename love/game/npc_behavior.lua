@@ -2,6 +2,10 @@ local NpcBehavior = {}
 
 NpcBehavior.PROXIMITY_LIMIT = 0x08
 NpcBehavior.BEHAVIOR_ROW_SIZE = 0x20
+-- bank03 npcBehaviorTable. npcRunBehavior ($409d) reaches it as the row byte scaled by sixteen plus
+-- the column the random byte selected, so the table's own address is the base every row address in
+-- this module is measured from.
+NpcBehavior.BEHAVIOR_TABLE_ADDRESS = 0x563E
 
 local function failure(message)
     return { ok = false, error = message }
@@ -87,8 +91,54 @@ function NpcBehavior.tick(input, behavior_bytes, behavior_table)
     selected.next_delay_ticks = input.movement_speed
     selected.candidate_action = row:byte(column + 1)
     selected.behavior_table_column = column
-    selected.behavior_table_address = 0x563E + selected.behavior_index * 0x20 + column
+    selected.behavior_table_address = NpcBehavior.BEHAVIOR_TABLE_ADDRESS
+        + selected.behavior_index * NpcBehavior.BEHAVIOR_ROW_SIZE + column
     return selected
+end
+
+-- Every action byte one NPC can select. bank03 $40a7-$40b5 masks the random byte to a column of the
+-- row its selector byte names, and adds $10 when the mask already equals the whole byte, so both
+-- halves of a row's 32 columns are reachable and the union over the NPC's four selector rows is the
+-- complete set of behaviours the guest can hand its dispatch table. Refuses like tick does, with
+-- `ok = false` and the reason, rather than reporting a partial set.
+function NpcBehavior.candidate_actions(behavior_bytes, behavior_table)
+    if type(behavior_bytes) ~= "string" or #behavior_bytes ~= 4
+        or type(behavior_table) ~= "table" then
+        return failure("NPC candidate actions require four selector bytes and a decoded behavior table")
+    end
+    local selectors = {}
+    for index = 1, 4 do
+        local row_index = behavior_bytes:byte(index)
+        local row = behavior_table[row_index]
+        if type(row) ~= "string" or #row ~= NpcBehavior.BEHAVIOR_ROW_SIZE then
+            return failure(string.format(
+                "behavior selector %d names row $%02x, which is not a 32-action behavior row",
+                index, row_index))
+        end
+        local actions = {}
+        for column = 1, #row do
+            actions[#actions + 1] = row:byte(column)
+        end
+        selectors[#selectors + 1] = {
+            selector = index,
+            row = row_index,
+            address = NpcBehavior.BEHAVIOR_TABLE_ADDRESS
+                + row_index * NpcBehavior.BEHAVIOR_ROW_SIZE,
+            actions = actions,
+        }
+    end
+    local unique = {}
+    for _, selector in ipairs(selectors) do
+        for _, action in ipairs(selector.actions) do
+            unique[action] = true
+        end
+    end
+    local actions = {}
+    for action in pairs(unique) do
+        actions[#actions + 1] = action
+    end
+    table.sort(actions)
+    return { ok = true, selectors = selectors, actions = actions }
 end
 
 return NpcBehavior

@@ -1,7 +1,7 @@
 ---
 id: 56
 title: The extraction gate never exercises DX colour — both fixtures are base-ROM DMG shades
-status: open
+status: resolved
 symptom: check-extract.sh reports 'pixel-identical to the machine's own picture' across 2 fixtures, and passed unchanged through a colour bug that put every DX-rendered pixel one value below the game on 2414 of 20480 pixels.
 tags: gate,dx,palette,instrument
 created: 2026-08-12
@@ -96,3 +96,43 @@ Rooms also had to DISPLAY: map $00 (1,0) and (10,9) come up blank after a warp w
 
 ### Reopened (2026-08-12)
 REOPENED: cut from three DX fixtures to one. The warp path changed underneath them (issue #57 — --goto-script was running a redundant synthetic load on top of the script), which changed what the machine displays, so two of the three now fail for reasons that are not decode faults: $09 (4,2) is a sentinel room whose true block is now 234 rather than the predicted 31, so a fixture there would gate a belief; $00 (5,5) shows the STATUS WINDOW over its bottom rows after a clean load, 72 cells the ROM render cannot draw. $08 (4,4) remains and is the discriminating one — mutation testing showed it alone rejects taking the palette from the attribute table. To restore the other two: exclude rows at/below WY when the window is enabled, and settle the sentinel question first.
+
+## Resolution (2026-10-04) — the gate can now fail, and is shown failing
+
+**The reopen note above is superseded.** The gate is not cut from six DX fixtures to one; it now runs
+**six DX fixtures** plus the two base replays, and then runs a mutation harness that asks the gate whether
+it can reject a broken decoder at all.
+
+`tools/extract/dx_palette.py` is the single owner of the derivation — both tables, both sentinels, the
+block fetch, the 5-bit expansion, the per-tile index, world coverage — and refuses rather than inventing a
+colour. `dump_room.dx_colour` and `dx_attrs.palette_selector_from_rom` / `palettes_from_rom` /
+`palette_path` now delegate to it. `tools/extract/dx_selftest.py` is the mutation harness. Each fixture is
+chosen because a *different* fault class needs it:
+
+| fixture | rejects |
+| --- | --- |
+| `$09 (4,2)`, `$0b (2,2)`, `$0c (0,3)`, `$07 (1,1)` | sentinel → `$1f`; sentinel → block 0 |
+| all six | `v*255//31` expansion; block stride `$40` → `$20` |
+| `$08 (4,4)` | block taken from the attribute table (#53); page taken from the palette table; the two tables collapsed |
+| `$0e (2,2)` | non-sentinel block fetch, with no sentinel reasoning in the picture |
+
+**The gate was shown going red by mutating the real tree, not a copy:**
+
+```
+sed -i 's/^        return (SENTINEL_BLOCK,$/        return (0x1F,   # IN-TREE MUTATION/' tools/extract/dx_palette.py
+bash scripts/check-extract.sh      # EXIT=1
+FAIL — 312 differing cell(s) are NOT under any sprite and are therefore a tile decode fault
+FAIL: the DX colour gate could not reject a mutated decoder
+```
+
+Reverted afterwards. `tools/extract/check_extraction.py` exits 0 clean and **exit 1 under every injected
+mutation**.
+
+**One fault class is reported as uncovered rather than implied:** the `& 0x07` on the per-tile palette
+index. Bank `$12` has 3700 bytes above 7 over 93 pages, but only rooms `$01 (7,5)` and `$0f (7,0)` use them
+and neither renders clean.
+
+**A trap worth keeping, documented in `dx_attrs.compare`'s header:** **VRAM is not a valid witness for
+attributes.** On room `$08 (4,4)` the live bank-1 attribute map reproduces 218 differing cells while the
+ROM-side page reproduces 0; the same inversion appears on `$05`, `$07` and `$0e`. The attributes are
+rewritten after the room is on screen, so scoring against VRAM measures the rewrite, not the decode.

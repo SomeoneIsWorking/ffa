@@ -159,7 +159,11 @@ end
 -- Inventory leaves both slots at Inventory.EMPTY_ID, the same empty state. The Will subpoint byte
 -- $d880 is outside the routine and outside the save's durable set, so it starts at WillCharge's own
 -- zero. Both sit outside the guest producer's bounded reads, so neither is in the differential.
-function NewGameState.from_rom(rom, progression_tables)
+-- `music_request` is the level-up fanfare boundary, injected by the composition rather than decoded
+-- here: startLevelUp writes `hCurrentMusic = $1c` (bank00 00:3e6b), and the playback owner that turns a
+-- request id into audio belongs to the session, not to the startup projection. Omitting it leaves the
+-- level-up owner without a way to request its own fanfare -- a silent session, not a wrong one.
+function NewGameState.from_rom(rom, progression_tables, music_request)
     if type(rom) ~= "string" then
         return nil, "new game needs the FFA base ROM"
     end
@@ -181,7 +185,7 @@ function NewGameState.from_rom(rom, progression_tables)
     if not stats then return nil, stats_error end
     local progression, progression_error = Progression.new()
     if not progression then return nil, progression_error end
-    local level_up, level_error = LevelUp.new(progression, progression_tables)
+    local level_up, level_error = LevelUp.new(progression, progression_tables, music_request)
     if not level_up then return nil, level_error end
     local inventory, inventory_error = Inventory.new(tables.items, tables.spells, tables.equipment)
     if not inventory then return nil, inventory_error end

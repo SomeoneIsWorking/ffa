@@ -1,4 +1,6 @@
 local NpcRoster = require("love.assets.npc_roster")
+local NpcAction = require("love.game.npc_action")
+local NpcBehavior = require("love.game.npc_behavior")
 local Context = require("love.game.room_npc_context")
 local Placement = require("love.game.room_spawn_placement")
 local Transaction = require("love.game.room_spawn_transaction")
@@ -15,6 +17,36 @@ function RoomRoster.player_tile(world, player_position)
     if not source then return failure("room NPC player position has no source projection") end
     local nearest = CollisionAdapter.nearest_tile_8px(source)
     return { x = nearest.x, y = nearest.z }
+end
+
+-- What one spawned actor can select, as the source dispatch families. The NPC_DATA selector bytes
+-- name the four npcBehaviorTable rows this actor's bank03 $40a7-$40b5 column choice can reach, and
+-- each byte in those rows is one public action, so the families here are exactly what the room's
+-- spawn can hand love/game/npc_action. Returns nil plus a message when the entry carries no decoded
+-- definition, and reports an unported family by name rather than dropping it, so a roster whose
+-- actors can select an action this product refuses is visible instead of silently narrower.
+function RoomRoster.selectable_families(entry, behavior_table)
+    local definition = type(entry) == "table" and entry.definition or nil
+    if not definition or type(definition.behavior_bytes) ~= "string" then
+        return failure("room NPC entry carries no decoded NPC_DATA selector bytes")
+    end
+    local candidates = NpcBehavior.candidate_actions(definition.behavior_bytes, behavior_table)
+    if not candidates.ok then
+        return failure(candidates.error)
+    end
+    local families, unported = NpcAction.families_for(candidates.actions), {}
+    for _, family in ipairs(families) do
+        if not family.owner then
+            unported[#unported + 1] = family.name
+        end
+    end
+    local by_name = {}
+    for _, family in ipairs(families) do
+        by_name[family.name] = family
+    end
+    return { ok = true, actor_id = entry.actor_id, selector_bytes = definition.behavior_bytes,
+        selectors = candidates.selectors, actions = candidates.actions, families = families,
+        families_of = by_name, unported_families = unported }
 end
 
 function RoomRoster.from_room(npc_assets, scripts, spawn_table, map_collision, room, player_position, world,

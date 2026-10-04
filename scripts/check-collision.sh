@@ -37,9 +37,11 @@ fi
 
 total_tested=0
 total_half=0
+total_origin=0
 failed=0
 vacuous=0
 forbade=0
+bad_origin=0
 for log in "${logs[@]}"; do
     path="${log}"; [[ -f "${REPO_DIR}/${log}" ]] && path="${REPO_DIR}/${log}"
     [[ -f "${path}" ]] || die "no such input log: ${log}"
@@ -55,6 +57,13 @@ for log in "${logs[@]}"; do
     half=$(echo "${out}" | sed -n 's/.*Land branches reached: [0-9]* open, \([0-9]*\) half-tile.*/\1/p')
     total_tested=$(( total_tested + ${tested:-0} ))
     total_half=$(( total_half + ${half:-0} ))
+    # The ORIGIN is a separate obligation from the rule: the rule is evaluated on a D and an E, so
+    # a run with a wrong origin and a correct rule still reports zero disagreements. Collected here
+    # so the summary below can refuse a run that checked the rule and never checked where the
+    # coordinates came from.
+    origin=$(echo "${out}" | sed -n 's/.*ORIGIN (getObjectPositionAndCollisionInfo.*): \([0-9]*\) call.*/\1/p')
+    total_origin=$(( total_origin + ${origin:-0} ))
+    if echo "${out}" | grep -q "ORIGIN DISAGREE"; then bad_origin=1; fi
 done
 
 echo
@@ -70,7 +79,13 @@ if [[ "${failed}" != "0" ]]; then
         echo "      warp, knockback). Those are not evidence about the tile rule and must not be"
         echo "      counted. Fix the probe's frame selection, not the rule."
     fi
-    if [[ "${forbade}" == "0" && "${vacuous}" == "0" ]]; then
+    if [[ "${bad_origin}" != "0" ]]; then
+        echo "FAIL: world::tile_origin disagreed with the D and E the game computed for itself at"
+        echo "      bank00:\$0694. The RULE can agree on every call with a wrong ORIGIN, because the"
+        echo "      rule is a function of D and E and never sees a pixel — this is the check that"
+        echo "      separates the transcribed conversion from a fitted offset (issue #27)."
+    fi
+    if [[ "${forbade}" == "0" && "${vacuous}" == "0" && "${bad_origin}" == "0" ]]; then
         echo "FAIL: a run exited non-zero without a recognised reason — read the [probe] lines."
     fi
     exit 1
@@ -81,8 +96,18 @@ if [[ "${total_tested}" -eq 0 ]]; then
     echo "      This gate proved NOTHING — it is not a pass."
     exit 1
 fi
+# And zero origin calls is the same vacuity one level earlier: a correct rule over an origin nobody
+# checked is precisely what issue #27 records, so this gate refuses it too.
+if [[ "${total_origin}" -eq 0 ]]; then
+    echo "FAIL: the game made 0 calls to getObjectPositionAndCollisionInfo (bank00:\$0678) across"
+    echo "      every log, so the collision ORIGIN was never compared against the game's own answer."
+    echo "      A correct rule over an unverified origin is the failure this gate must not pass."
+    exit 1
+fi
 echo "PASS: ${total_tested} call(s) the game itself made to checkTileCollision, evaluated on its"
 echo "      own inputs against its own answer, 0 disagreements."
+echo "      ${total_origin} call(s) to getObjectPositionAndCollisionInfo agreed with"
+echo "      world::tile_origin on the object's own bytes, 0 disagreed."
 echo
 if [[ "${total_half}" -eq 0 ]]; then
     echo

@@ -345,7 +345,16 @@ local function build_entry(case, rom, definitions, random, allow_floor)
     -- Force the guest's isolated record bytes; the roster already decoded the ROM owner.
     entry.behavior_delay = case.initial.behavior_delay
     entry.movement_speed = case.movement_speed
-    entry.default_movement_speed = case.default_movement_speed
+    -- Action $0f is the case that makes the guest's decoded default load-bearing: npcWalkSpeedDefault
+    -- ($4ffd-$500c) reads the stat row through runtime +$10 and writes its first byte to runtime +$2.
+    -- The native leg therefore keeps the speed the roster decoded from that same row instead of
+    -- injecting the guest's recorded byte, and refuses the case when the two decoders disagree.
+    if entry.default_movement_speed ~= case.default_movement_speed then
+        fail(string.format("%s: the stat row of NPC $%02x decodes walk speed %s, and the guest decoded %s; "
+            .. "action $0f cannot be compared against two different speed owners",
+            case.case_id, case.npc_type, tostring(entry.default_movement_speed),
+            tostring(case.default_movement_speed)))
+    end
     entry.object_speed = case.object_speed
     entry.collision_flags = case.collision_flags
     entry.default_collision_flags = case.collision_flags

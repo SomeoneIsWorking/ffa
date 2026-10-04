@@ -1,11 +1,11 @@
 ---
 id: 141
 title: Native NPC default-speed action loses the decoded stat speed
-status: open
+status: resolved
 symptom: Action $0f leaves the mutable movement speed unchanged after action $0e or another speed override.
 tags: love,npc,behavior,S016
 created: 2026-09-05
-updated: 2026-09-30
+updated: 2026-10-04
 ---
 
 ## Cause
@@ -26,4 +26,4 @@ Affected capability: S016 remains partial.
 
 `love/game/target.lua` keeps a default movement speed, but the composed actor's default-speed action is only covered by the oracle issue 0145.
 
-The retired implementation went with the archived tree; the analysis above is kept because it describes FFA, not that host. `tools/check_structure.py`, `tools/project_state.py` and `tools/info.py check` are the gate over this entry.
+The retired implementation went with the archived tree; the analysis above is kept because it describes FFA, not that host. `scripts/verify.py` (which runs `tools/check_structure.py`) is the gate over this entry, and `tools/re_frontier.py` is the gate over `docs/re-frontier.md`. This note previously cited two shared-harness tools by a repository-relative path; neither exists in this repository, so the citation named a gate that was never run here.

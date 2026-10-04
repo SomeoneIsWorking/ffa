@@ -72,47 +72,52 @@ done
 # ── DX COLOUR ──────────────────────────────────────────────────────────────────
 # The fixtures above run the BASE ROM, where the renderer falls back to four DMG shades, so until
 # this section existed the entire DX colour path sat outside the gate — which is how an expansion
-# that was one value below the game on every channel stayed green (issue #56).
+# that was one value below the game on every channel stayed green (issue #56), and how a palette
+# sentinel covering 109 rooms sat unchallenged for a month (issue #51).
 #
 # No replay logs are needed: --goto-script hands the ROM a script and lets its own engine run the
-# six-step room load, so any of the 1100 rooms can be reached.
+# room load, so any of the 1100 rooms can be reached.
 #
 # --rom is the DX IMAGE here, not the base ROM. The machine is running the patched image, so the
 # tile GRAPHICS have to be decoded from it too; feeding the base ROM's graphics against a DX
 # screenshot reports a difference that is neither image being wrong. That mistake cost this section
-# its first run (64 differing cells that vanished when the image matched), and it is the same trap
-# the harvest-grid check above already warns about.
+# its first run (64 differing cells that vanished when the image matched).
 #
-# The rooms are chosen so each can fail for a DIFFERENT reason, and so that both encodings appear:
+# THE SIX ROOMS ARE CHOSEN SO THE SET COVERS SIX DISJOINT FAULT CLASSES. No single room can see all
+# of them, and that is measured rather than assumed: dx_selftest.py below mutates the decoder one
+# fault at a time and prints which fixture rejected which, so this list is a measurement.
 #
-#   $09 (4,2)  TEMPLATE. Palette selector 0 — the SENTINEL meaning block $1f. Read literally it
-#              renders white-on-black, which is what issue #51 was written about.
-#   $08 (4,4)  TEMPLATE. Attribute selector 8 but palette selector 32: the two tables DISAGREE, the
-#              divergence issue #53 turned on.
-#   $00 (5,5)  RLE, overworld. Tables disagree again (1 vs 26), different tileset, different block.
+#   $09 (4,2)  TEMPLATE, CAVE. Both selector tables hold 0 — the SENTINEL. Witnesses the sentinel.
+#   $0b (2,2)  TEMPLATE, CAVE. Sentinel on a second map: a rule that is one room's luck fails here.
+#   $0c (0,3)  TEMPLATE, CAVE. Sentinel on a third map, third metatile set, third tileset.
+#   $07 (1,1)  TEMPLATE, the overworld TITLE map. Sentinel, and a non-cave, so a cave-only belief
+#              cannot pass everywhere.
+#   $08 (4,4)  TEMPLATE. The tables DISAGREE (attribute $08, palette $20), so this alone rejects
+#              taking the block from the attribute table — the issue #53 fault.
+#   $0e (2,2)  TEMPLATE. Tables agree ($04) and the block is NOT a sentinel: witnesses the block
+#              fetch and the 5-bit expansion with no sentinel reasoning in the picture at all.
 #
-# Rooms were also picked for DISPLAYING: several rooms come up blank after a warp (map $00 (1,0)
-# and (10,9) both do, with LCDC and scroll looking healthy), and a blank capture can verify nothing.
+# Each of the six renders 312 of 320 cells pixel-identical to the machine's own picture, every one
+# of the 8 differences under a sprite (the player and the room's chest, which a ROM render
+# structurally cannot draw).
+#
+# Rooms were also picked for DISPLAYING: some rooms come up blank after a warp (map $00 (1,0) and
+# (10,9) both do, with LCDC and scroll looking healthy), and a blank capture verifies nothing.
 # check_extraction refuses a uniform picture rather than reporting 320 differing cells, so a
 # regression into blankness reports as "COMPARED NOTHING" instead of as a decode fault.
+#
+# ONE CLASS IS KNOWINGLY UNCOVERED, and dx_selftest prints it rather than leaving it implied: the
+# `& 0x07` on the per-tile palette index. Bank $12 does hold bytes above 7 (the CGB priority, flip
+# and bank flags — 3700 of them over 93 of its 256 pages), but only map $01 (7,5) and map $0f (7,0)
+# use tiles that land on one, and neither renders clean for reasons of its own. Until one of them
+# does, that mask is unverified by a passing fixture.
 if [[ -n "${DXIMG}" ]]; then
-    # ONE fixture, not three, and the two that were removed are recorded rather than quietly
-    # dropped (issue #56 reopened):
-    #   $09 (4,2) is a SENTINEL room. Through the fixed warp path — see below — the game programmes
-    #             block 234, not the $1f the sentinel rule predicts, so the rule is unverified and
-    #             a fixture asserting it would gate a belief rather than a fact.
-    #   $00 (5,5) shows the STATUS WINDOW over the bottom rows after a clean script load. The ROM
-    #             render draws terrain there and the machine draws the HUD, so 72 cells differ for
-    #             a reason that is not extraction. check_extraction needs to exclude rows at/below
-    #             WY when the window is enabled before this room can be a fixture.
-    # $08 (4,4) stays because it is the discriminating one: mutation testing showed it, and it
-    # alone, rejects taking the palette from the attribute table.
-    #
-    # THE WARP PATH CHANGED under these fixtures: --goto-script used to run the script AND then
-    # synthetically call drawRoomFromMap on top of it. Removing that redundant second load fixed
-    # the blank rooms and also changed what the machine displays, which is why fixtures that passed
-    # before now fail. The pictures are more faithful now, not less.
-    for spec in "8:4,4"; do
+    # NOTE ON THE WARP PATH: --goto-script used to run the script AND then synthetically call
+    # drawRoomFromMap on top of it (issue #57). Removing that redundant second load fixed the blank
+    # rooms and changed what the machine displays, which is why fixtures chosen before that fix no
+    # longer passed. The pictures are more faithful now, not less.
+    dx_fixtures=()
+    for spec in "9:4,2" "b:2,2" "c:0,3" "7:1,1" "8:4,4" "e:2,2"; do
         name="dx-$(echo "${spec}" | tr ':,' '--')"
         dump="${WORK}/extract-${name}.txt"
         shot="${WORK}/extract-${name}.png"
@@ -129,10 +134,19 @@ if [[ -n "${DXIMG}" ]]; then
         else
             fail=1
         fi
+        dx_fixtures+=("--fixture" "${spec}|${dump}|${shot}|${oam}")
     done
-else
-    die "no DX image could be produced, so the DX colour path was NOT checked — and this gate does
-not pass on the base ROM alone (issue #56)"
+
+    # ── THE GATE PROVING IT CAN FAIL ─────────────────────────────────────────────
+    # Green fixtures prove nothing on their own: this project shipped a gate that stayed green
+    # through a colour bug because neither of its fixtures ever rendered a DX pixel. So the decoder
+    # is mutated one fault at a time and every required fault class must be REJECTED by the real
+    # check_extraction.py, against the machine's own picture. This is what issue #56 asked for.
+    echo
+    echo "=== DX colour: can this gate fail? ==="
+    python3 "${REPO_DIR}/tools/extract/dx_selftest.py" --rom "${DXIMG}" --dx-image "${DXIMG}" \
+        "${dx_fixtures[@]}" \
+        || die "the DX colour gate could not reject a mutated decoder: the fixtures above are green for a reason that is not extraction"
 fi
 
 echo

@@ -20,6 +20,7 @@ local ItemTables = require("love.assets.item_tables")
 local ProgressionAssets = require("love.assets.progression")
 local MessageController = require("love.game.message_controller")
 local PlayerStatus = require("love.game.player_status")
+local ShieldContactSession = require("love.game.player_shield_contact_session")
 local StatusInfliction = require("love.game.status_infliction")
 local AudioSession = require("love.game.audio_session")
 local RomStore = require("love.assets.rom_store")
@@ -91,6 +92,9 @@ function App.new(filesystem, arguments)
         last_player_effect = nil,
         player_status = PlayerStatus.new(0),
         status_infliction = StatusInfliction.new(),
+        player_object = nil,
+        shield_contact = nil,
+        last_shield_contact = nil,
         last_status_tick = nil,
         audio_session = nil,
         random_state = nil,
@@ -154,6 +158,7 @@ function App:clear_session()
     self.player_combat, self.inventory, self.progression = nil, nil, nil
     self.player_vitals, self.player_mana, self.player_stats, self.will_charge = nil, nil, nil, nil
     self.random_state, self.accumulator = nil, 0
+    self.player_object, self.shield_contact, self.last_shield_contact = nil, nil, nil
     self.projectile_runtime:clear()
 end
 
@@ -179,7 +184,20 @@ function App:start_new_game()
         self.player_combat, self.prop_collision)
     self.player_menu:set_inventory(self.inventory)
     self.simulation = Simulation.new(self.world.spawn, self.world, self.prop_collision)
-    self.simulation.poses = self.player_poses
+    -- `poses`/`status` are render handles, not state: the sprite set and the authoritative
+    -- wPlayerSpecialFlags owner, both minted once per new game and restored in place on load. Without the
+    -- status handle the Moogle pose family and the Dark palette are unselectable.
+    self.simulation.poses, self.simulation.status = self.player_poses, self.player_status
+    -- The player's body object record and the composed shield-contact pass. The guest runs
+    -- checkNpcsForCollisions from moveObject ($0988), so the record must exist before the first movement.
+    local body = ShieldContactSession.new_player_object(self.simulation.position)
+    assert(body.ok, body.error)
+    self.player_object = body.record
+    assert(ShieldContactSession.face(self.player_object, self.simulation.facing).ok)
+    self.shield_contact = ShieldContactSession.new(self.player_object,
+        function(from, to) return self.world:floor_for_step(from, to) end,
+        function(position) return self.world:source_pixel_position(position) end)
+    self.last_shield_contact = nil
     local activated = self:activate_room(true)
     if not activated.ok then
         self:clear_session()
@@ -584,6 +602,15 @@ function App:update(delta_seconds)
                 self:queue_status_after_hit(hit)
             end
             self.simulation:tick(movement)
+            -- checkNpcsForCollisions runs from moveObject, so the pass follows the move and precedes
+            -- activate_room; the owner keeps the direction byte's $40 pushed bit across the facing change.
+            local followed = ShieldContactSession.follow(self.player_object, self.simulation.position,
+                self.simulation.facing)
+            assert(followed.ok, followed.error)
+            local contact = self.shield_contact:resolve(self.targets,
+                self.player_combat.shield_elements or 0, self.player_combat.main_game_state or 0)
+            assert(contact.ok, contact.error)
+            self.last_shield_contact = contact.blocked and contact.object_id or nil
             local activated = self:activate_room(false)
             assert(activated.ok, activated.error)
             if self.chest_session and (not self.room_story_session or not self.room_story_session:is_active()) then

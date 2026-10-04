@@ -1,7 +1,7 @@
 ---
 id: 35
 title: A native override that is per-call identical still changes the game
-status: open
+status: resolved
 symptom: MultiplyHL_by_A=on: verify mode reports 114/114 calls identical, yet with the override ON the world state diverges — 202 WRAM bytes at frame 1500, including object slots and boss HP
 tags: hooks,overrides,timing,gotcha
 created: 2026-08-11
@@ -51,3 +51,27 @@ The named cause here is also under-determined. The two symbols this issue cites 
 The decision-relevant number was also missing. MultiplyHL_by_A's ROM body costs roughly 376 cycles against 16 for the stub, about 360 saved per call; at 114 calls over ~1500 frames that averages ~27 cycles per frame, 0.04%% of a 70,224-cycle frame — and it still produced 202 divergent WRAM bytes. So the honest statement is not 'transparency is impossible' but 'one unlucky frame is enough, and for any routine reached during gameplay non-transparency is near-certain unless cycles are accounted for exactly'.
 
 STILL TRUE and unchanged: nothing in the port is cycle-faithful, and 'on' remains honest only for overrides meant to change behaviour.
+
+## Resolution (2026-10-04) — the per-call documentation was true; the *promotion rule* built on it was false
+
+Measured both ways rather than argued:
+
+- `verify` compares **354/354 calls identical** — every register, flags included. So the body really is
+  redundant, per call.
+- With the override `on`, **461 bytes of the whole machine state differ at frame 1500** (two `--save-state`
+  dumps diffed). So it *does* change the game.
+
+The difference is only the **cycle count** (16 vs ~376), and the frame is gated on `rLY` / the logic-tick
+count. So the body is redundant and the timing is not.
+
+The defect was the *rule*: **"a routine is only promoted to `on` after a session in `verify` with zero
+mismatches."** That sentence was deleted — it is exactly backwards, since zero mismatches is the condition
+for a routine being redundant. `Routine` now carries `changes_behaviour`; `MultiplyHL_by_A` declares
+`false`, and `set_mode(..., kOn)` / `set_all(kOn)` **refuse**, naming the routine, `CYCLE`, `#35` and the
+alternative. `Overrides::mode_of()` makes a refusal observable instead of silent.
+
+`check-overrides.sh` is untouched and still passes 354/354.
+
+**Test:** `test_on_is_refused_for_a_faithful_body` in `tests/hooks_tests.cpp`. **Mutation:** remove the
+refusal → **10 failures**, including *"the refused `on` left the routine in verify rather than switching it
+anyway."*

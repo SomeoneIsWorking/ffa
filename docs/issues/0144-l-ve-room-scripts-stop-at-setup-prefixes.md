@@ -1,11 +1,11 @@
 ---
 id: 144
 title: LÖVE room scripts stop at setup prefixes
-status: investigating
+status: resolved
 symptom: Room entry executes only a subset of the source story suffix; player-step, chocobo-form, fade, and screen-shake operations remain explicit boundaries, so complete natural dialogue coverage is not established.
 tags: love,room,story,scripts,S017
 created: 2026-09-12
-updated: 2026-09-12
+updated: 2026-10-04
 state-items: S017
 ---
 
@@ -51,3 +51,54 @@ classes, combat suppression, and decoded form tile-order pages. `$bd` fade-to-bl
 `$fb` screen shake now have source-timed LÖVE presentation owners. The real corpus now retains `$ba`
 special effects and `$f3` instant room loads as explicit boundaries.
 Room music is currently recorded as a semantic request, not played.
+
+## Resolution (2026-10-04) — opcode coverage measured against the guest's own dispatch table
+
+The denominator is counted, not estimated: `scriptOpcodeTable` is 256 words at bank02 `$4576`, indexed
+`opcode * 2` by `getScriptOpcodeFunction` at `$4567`. `tools/check_room_script_opcodes.py` reads those
+bytes out of the ROM and cross-checks every entry against `rom.sym`.
+
+| | before | after |
+| --- | --- | --- |
+| ported and executing | **22 / 256** | **113 / 256** |
+| reached by the real corpus | 22 | **34** |
+| programs decoded | 1388 | **1443** |
+| instructions decoded | 3591 | **4037** |
+
+The 113 decompose honestly, and the selftest asserts all three counts so the headline cannot drift:
+**48** are the guest's `scriptOpCodeNOP`, **27** are `scriptOpCodeFullHealDummyFA`, and **38** are
+individually ported operations — so **43 opcode values are new ports**.
+
+Ported, each cited to `bank00.asm`: `give_money` `$3A47`, `take_money` `$3A6A`, `give_xp` `$3A05` (16-bit
+LE operand), `give_item` `$3AA0`, `remove_item` `$3B2F`, `give_magic` `$3AB2`, `remove_magic` `$3B3A`,
+`give_equipment` `$3AC4`, `remove_equipment` `$3B45`, `give_status` `$399B`, `set_location_flags` `$3B66`,
+`rng` `$39B2`, `full_heal` `$3947` and `full_mana` `$3960` over 26 aliases, `loop` `$332F` with the count
+and the byte `$3335` steps over, and `halt` `$3A9B`. Money saturation, the XP cap and the capacity and
+insufficient-money flags stayed in the existing `love/game/script_events.lua` rather than being
+duplicated.
+
+One pre-existing line was corrected while measuring: `delay`'s operand `0` was 65536 frames, because
+`$3BFD` zeroes H before `timerNew` and the product was reading the untouched register. It is now zero
+frames. No real script uses it, so nothing observable changed — but it was a four-and-a-half-minute room
+freeze waiting to happen.
+
+**The bug that mattered came out of this work.** Porting `$C7 rng` exposed that every FFA script flag
+index in the product meant the wrong bit — see issue 0154. `Progression` mapped flag N to bit `N % 8`,
+while `getScriptFlag` derives the bit from the complement of the flag number, so all 128 were
+bit-inverted. The byte-level oracle could not see it because bytes round-trip either way.
+
+## Still refusing, by name
+
+143 opcodes refuse with `opcode $xx at $yyyy is not ported (guest handler $hhhh)`. The largest blocks are
+the NPC script-movement families (`$10-$1B`, `$20-$2B`, … `$70-$7B`) and follower (`$90-$9B`) — 80
+opcodes needing `checkForFollower` `00:28C2`, `scriptObjectBehaviorMove` `00:2879` and bank03
+`objectBehaviorMove`; doors `$E0-$E7` needing the `wDoorStates` bit plus `getDoorLocationPointers`
+metatile redraw; room loads `$F3`/`$F4` at `00:11CE`/`00:11B7`; scrolls `$E8-$EB`; and `$09`/`$0A`,
+`$C9-$CB`, `$DE`, `$DC`/`$DD`, `$BA`, `$BC`/`$BE`, `$B6-$B9`, `$81-$8F`, `$A2-$A6`, `$AC-$AE`, `$AF`,
+`$AA`, `$AB`, `$A9`, `$AD`, `$FE`, `$F6`, `$C6`, `$C8`, `$D3`, `$FF`.
+
+**539 real programs stop at one of these**, across 35 distinct opcodes. That is the honest remaining
+reach of S007, and it is why the answer is a measured 34 rather than a claim of completion.
+
+`$DC`/`$DD` set `wWindowFlags` bit 1, which `drawText` consults to stop waiting for input. No LÖVE
+message owner reads that flag, so the opcode refuses rather than recording a flag nothing reads.

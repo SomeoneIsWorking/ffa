@@ -1,7 +1,7 @@
 ---
 id: 51
 title: 109 rooms resolve to DX palette selector 0 and render white-on-black — selector 0 is a SENTINEL for block 31
-status: open
+status: resolved
 symptom: A sweep of 32 rooms across all 16 maps found three (map $09 (4,2) and (4,3), map $0b (7,5)) drawn as white outlines on black, which does not look like a cave.
 tags: dx,palette,render
 created: 2026-08-12
@@ -147,4 +147,57 @@ which was a selector-0 room. That is the gap: the claims are true of what they w
 say nothing about this 9.9%.
 
 ### Reopened (2026-08-12)
-REOPENED: the block-31 answer rests on contaminated captures. Every dump behind the 'selector 0 is a SENTINEL for block $1f' conclusion was taken through --goto-script while it ALSO ran a redundant synthetic drawRoomFromMap call (issue #57). Re-captured through the fixed path, map $09 (4,2) — one of this issue's own three rooms — programmes block 234, not 31. So the mechanism half stands (the DX code at bank $10:$405e really does contain cp $00 / ld a,$1f, conditional on [$c00c]) but the OBSERVED behaviour after a clean load does not match it, and 234 is the same effects-region block the $7f computed path yields. What is NOT in doubt: these rooms are not white-on-black, and the original white-on-black reading came from --goto never reprogramming palettes at all. What IS open: which block a table-zero room actually uses in normal play, and whether [$c00c] gates the substitution.
+RESOLVED 2026-10-04 — and the sentinel is $ea, not $1f: the block-31 answer rests on contaminated captures. Every dump behind the 'selector 0 is a SENTINEL for block $1f' conclusion was taken through --goto-script while it ALSO ran a redundant synthetic drawRoomFromMap call (issue #57). Re-captured through the fixed path, map $09 (4,2) — one of this issue's own three rooms — programmes block 234, not 31. So the mechanism half stands (the DX code at bank $10:$405e really does contain cp $00 / ld a,$1f, conditional on [$c00c]) but the OBSERVED behaviour after a clean load does not match it, and 234 is the same effects-region block the $7f computed path yields. What is NOT in doubt: these rooms are not white-on-black, and the original white-on-black reading came from --goto never reprogramming palettes at all. What IS open: which block a table-zero room actually uses in normal play, and whether [$c00c] gates the substitution.
+
+## Resolution (2026-10-04) — the sentinel is block `$ea`, and `$c00c` is not a flag
+
+DX lives in patch banks `$10-$13`, which the base-ROM disassembly does not cover, so it was read with a
+small auditable SM83 decoder (bank0 mapped at `$0000`). The decompilation, in the DX image's own bytes:
+
+```
+bank $11:$4000   ld a,[$c400] / and $7f / add $41 / ld h,a / ld a,[$c401] / ld l,a / ld a,[hl]
+                 ld [$dc00],a                        <- ATTRIBUTE page selector
+                 ld a,h / add $20 / ld h,a / call $4020 / ld [$dc02],a   <- PALETTE selector
+bank $11:$4020   ld a,[hl] / cp $7f / ret nz / call $7f00
+bank $10:$4050   push af / cp $00 / jr nz,$4064 / push af / ld a,[$c00c] / cp $00 / jr z,$4063
+                 pop af / ld a,$1f / push af / jr $4064 / pop af
+                 ld e,$00 / srl a / srl a / add a,$41 / ld h,a / pop af / (add a,a)x6 / ld l,a
+bank $10:$7f00   push bc/de/hl/af
+                 $7f04 jr nz,$7f10
+                 $7f06 ldh a,[$45] / cp $30 / jr c,$7f46 / $7f0c ld a,$ef / jr $7f25
+                 $7f10 call $7f30 / cp $00 / jr z,$7f25 / $7f17 call $7f90 / call $4050
+                 $7f25 ld a,$ea                 $7f27 call $4050
+```
+
+Two facts overturn the old belief:
+
+1. **`$c00c` is not a flag.** `rom.sym` and `memory.asm` put `wOAMBuffer` at `$c000` with `ds 1` +
+   `._01: ds 7` + `._08: ds 8` + `._10: ds 144` = `$c000-$c09f`, four bytes per sprite. `$c00c` is **OAM
+   shadow entry 3's `Y+16` byte** — live sprite state. So the `ld a,$1f` at `$405e` is gated on a sprite
+   being on screen and was never ROM-derivable.
+2. **`$7f25`'s `ld a,$ea` overwrites A**, so both `jr $7f25` sites — and `$7f00` is the entry a scene load
+   uses with `LCDC=$e7` — program **block `$ea` (234)**. The `$1f` path is not the one taken.
+
+Measured on the machine (`--goto-script` with `--dump-palettes`, the block read straight from bank `$10`):
+**32 of 32 BG colours exact** for block `$ea` on rooms `$09 (4,2)`, `$0b (2,2)`, `$0c (0,3)`, `$07 (1,1)`.
+Block `$1f` scores **4 of 32**; block `0` scores **1 of 32**. The ROM-only render of `$09 (4,2)` is now a
+blue/teal cave rather than white-on-black.
+
+**Coverage, counted from the real tables — 1100 rooms over 16 maps:**
+
+| | before | after |
+| --- | --- | --- |
+| correct palette block | **985 / 1100 (89.5 %)** | **1094 / 1100 (99.5 %)** |
+| answered from the **wrong** block | 109 (9.9 %) | **0** |
+| answered only as a guess (`$7f`, needs live `[$d7d4]`) | 6 | 6 |
+| DX rooms in the extraction gate | 1 | **6** |
+
+The old 985 = 1100 − 109 sentinel − 6 computed, and all 985 are corroborated: the block equals the table
+byte with 32/32 colours on every non-sentinel room measured.
+
+**Recorded as branches that are *not* the derivation, so nobody re-derives them wrongly:** `$7f90`
+(`A = (BGP ? $f0-$f3 : ...) − 10 : − 6`, needs live state, reachable only at `LCDC $10-$3f`) and `$7f60`
+(keyed on `wVideoBGP`, the darkness system, not room identity).
+
+**Still not recovered:** the 6 `$7f` rooms (maps `$02`/`$03`/`$04`, two each) need live `[$d7d4]` and are
+logged as a guess, never asserted.

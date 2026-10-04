@@ -11,43 +11,58 @@ constexpr std::uint32_t rotl(std::uint32_t v, int n) { return (v << n) | (v >> (
 void transform(std::uint32_t h[5], const std::uint8_t block[64]) {
     std::uint32_t w[80];
     for (int i = 0; i < 16; ++i) {
-        w[i] = static_cast<std::uint32_t>(block[i * 4]) << 24 |
-               static_cast<std::uint32_t>(block[i * 4 + 1]) << 16 |
-               static_cast<std::uint32_t>(block[i * 4 + 2]) << 8 |
-               static_cast<std::uint32_t>(block[i * 4 + 3]);
+        w[i] = static_cast<std::uint32_t>(block[i * 4]) << 24 | static_cast<std::uint32_t>(block[i * 4 + 1]) << 16 |
+               static_cast<std::uint32_t>(block[i * 4 + 2]) << 8 | static_cast<std::uint32_t>(block[i * 4 + 3]);
     }
     for (int i = 16; i < 80; ++i) w[i] = rotl(w[i - 3] ^ w[i - 8] ^ w[i - 14] ^ w[i - 16], 1);
 
     std::uint32_t a = h[0], b = h[1], c = h[2], d = h[3], e = h[4];
     for (int i = 0; i < 80; ++i) {
         std::uint32_t f, k;
-        if (i < 20)      { f = (b & c) | (~b & d);          k = 0x5A827999; }
-        else if (i < 40) { f = b ^ c ^ d;                   k = 0x6ED9EBA1; }
-        else if (i < 60) { f = (b & c) | (b & d) | (c & d); k = 0x8F1BBCDC; }
-        else             { f = b ^ c ^ d;                   k = 0xCA62C1D6; }
+        if (i < 20) {
+            f = (b & c) | (~b & d);
+            k = 0x5A827999;
+        } else if (i < 40) {
+            f = b ^ c ^ d;
+            k = 0x6ED9EBA1;
+        } else if (i < 60) {
+            f = (b & c) | (b & d) | (c & d);
+            k = 0x8F1BBCDC;
+        } else {
+            f = b ^ c ^ d;
+            k = 0xCA62C1D6;
+        }
 
         const std::uint32_t t = rotl(a, 5) + f + e + k + w[i];
-        e = d; d = c; c = rotl(b, 30); b = a; a = t;
+        e                     = d;
+        d                     = c;
+        c                     = rotl(b, 30);
+        b                     = a;
+        a                     = t;
     }
-    h[0] += a; h[1] += b; h[2] += c; h[3] += d; h[4] += e;
+    h[0] += a;
+    h[1] += b;
+    h[2] += c;
+    h[3] += d;
+    h[4] += e;
 }
 
-}  // namespace
+} // namespace
 
 Sha1Digest sha1(std::span<const std::uint8_t> data) {
     std::uint32_t h[5] = {0x67452301, 0xEFCDAB89, 0x98BADCFE, 0x10325476, 0xC3D2E1F0};
 
     const std::size_t n = data.size();
-    std::size_t off = 0;
+    std::size_t off     = 0;
     for (; off + 64 <= n; off += 64) transform(h, data.data() + off);
 
     // Tail: remaining bytes, 0x80 terminator, zero pad, 64-bit big-endian bit length.
     std::uint8_t tail[128] = {};
     const std::size_t rest = n - off;
     std::memcpy(tail, data.data() + off, rest);
-    tail[rest] = 0x80;
+    tail[rest]                 = 0x80;
     const std::size_t tail_len = (rest < 56) ? 64 : 128;
-    const std::uint64_t bits = static_cast<std::uint64_t>(n) * 8;
+    const std::uint64_t bits   = static_cast<std::uint64_t>(n) * 8;
     for (int i = 0; i < 8; ++i) tail[tail_len - 1 - i] = static_cast<std::uint8_t>(bits >> (i * 8));
     for (std::size_t i = 0; i < tail_len; i += 64) transform(h, tail + i);
 
@@ -83,4 +98,4 @@ bool parse_sha1(std::string_view hex, Sha1Digest& out) {
     return true;
 }
 
-}  // namespace ffa
+} // namespace ffa

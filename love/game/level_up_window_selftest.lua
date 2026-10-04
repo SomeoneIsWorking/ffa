@@ -29,7 +29,16 @@ end
 
 function Selftest.run()
     local window = Window.new()
-    assert(window:begin_status_chain(false).ok and window.phase == Window.OPENING)
+    assert(window:begin_status_chain(false).ok and window.phase == Window.OPENING
+        and window:view().active_dialog == 0x21)
+    advance_open(window, Window.FANFARE_OUTER_ROWS)
+    -- The $21 window prints its first text row on the tick its eighth frame row lands, so one of the
+    -- three rows is already printed when the last row is.
+    print_content(window, 0x21, Window.FANFARE_CONTENT_ITEMS, 1)
+    assert(window.phase == Window.HOLDING, "the $21 fanfare did not reach its hold")
+    while window.phase == Window.HOLDING do assert(window:tick().ok) end
+    assert(window.phase == Window.CLOSING and window:view().active_dialog == 0x21)
+    while window.phase == Window.CLOSING do assert(window:tick().ok) end
     advance_open(window, 12)
     print_content(window, 0x12, 4)
     advance_open(window, 3)

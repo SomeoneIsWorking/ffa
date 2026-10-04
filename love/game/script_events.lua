@@ -43,6 +43,10 @@ function ScriptEvents:execute(command)
         return self:_set_flag(command.index, false)
     elseif operation == "clear_status" then
         return self:_clear_status(command.mask)
+    elseif operation == "give_status" then
+        return self:_give_status(command.mask)
+    elseif operation == "set_location_flags" then
+        return self:_set_location_flags(command.value)
     elseif operation == "set_rng_bits" then
         return self:_set_rng_bits(command.value)
     elseif operation == "set_music" then
@@ -73,6 +77,39 @@ function ScriptEvents:_clear_status(mask)
     return self.status:clear(mask)
 end
 
+function ScriptEvents:_give_status(mask)
+    if not valid_byte(mask) or mask == 0 then
+        return failure("status grant mask must be a non-zero unsigned byte")
+    end
+    if not self.status or type(self.status.inflict) ~= "function" then
+        return failure("script status grant requires the player status owner")
+    end
+    return self.status:inflict(mask)
+end
+
+-- scriptOpCodeSetLocationFlags (bank00 $3B66) masks its operand to six bits and writes them into
+-- the script flag byte that holds flags 8..15, keeping that byte's top two bits. The byte's bits
+-- run the other way from the flag indices -- bit 0 is flag 15 and bit 5 is flag 10 -- because
+-- getScriptFlag (bank00 $3602) numbers flags from the top bit of wScriptFlags downwards, so the
+-- translation is stated here once rather than re-derived at every call site.
+local LOCATION_FLAG_COUNT = 6
+local LOCATION_FLAG_BASE = 15
+
+function ScriptEvents:_set_location_flags(value)
+    if not valid_byte(value) then
+        return failure("location flags must be an unsigned byte")
+    end
+    local bits, indices = value % (2 ^ LOCATION_FLAG_COUNT), {}
+    for bit = 0, LOCATION_FLAG_COUNT - 1 do
+        local index = LOCATION_FLAG_BASE - bit
+        local enabled = math.floor(bits / (2 ^ bit)) % 2 == 1
+        local written = self.progression:set_script_flag(index, enabled)
+        if not written.ok then return written end
+        indices[#indices + 1] = { index = index, set = enabled }
+    end
+    return { ok = true, value = value, bits = bits, flag_indices = indices }
+end
+
 function ScriptEvents:_set_flag(index, enabled)
     if not valid_byte(index) or index > 0x7F then
         return failure("script flag index must be an unsigned 7-bit value")
@@ -80,15 +117,20 @@ function ScriptEvents:_set_flag(index, enabled)
     return self.progression:set_script_flag(index, enabled)
 end
 
+-- scriptOpCodeRNG (bank00 00:39b2) does `B = getRandomByte & $03` and then
+-- `wScriptFlags0F = (wScriptFlags0F & $fc) | B`, so the value's LOW bit lands in bit 0 and its high bit
+-- in bit 1 of wScriptFlags0F ($d7d5). Under getScriptFlag's numbering (00:3602) bit 0 of $d7d5 is flag
+-- 127 and bit 1 is flag 126 -- the reversed bit order means the low bit is the *higher* index. Assigning
+-- 126 the low bit transposes the two, so `rng` reads back swapped.
 function ScriptEvents:_set_rng_bits(value)
     if not valid_byte(value) or value > 3 then
         return failure("script RNG value must be in the range 0..3")
     end
-    local low = self.progression:set_script_flag(126, value % 2 == 1)
+    local low = self.progression:set_script_flag(127, value % 2 == 1)
     if not low.ok then return low end
-    local high = self.progression:set_script_flag(127, math.floor(value / 2) % 2 == 1)
+    local high = self.progression:set_script_flag(126, math.floor(value / 2) % 2 == 1)
     if not high.ok then return high end
-    return { ok = true, value = value, flag_indices = { 126, 127 } }
+    return { ok = true, value = value, flag_indices = { 127, 126 } }
 end
 
 function ScriptEvents:_set_music(request)

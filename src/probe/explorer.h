@@ -26,18 +26,19 @@
 
 #include "game/state.h"
 #include "gb/machine.h"
+#include "probe/script_stall.h"
 #include "world/rom_data.h"
 
 namespace ffa::probe {
 
 struct ExplorerStats {
-    int frames = 0;
-    int rooms_seen = 0;
-    int room_changes = 0;
-    int steps_taken = 0;      // frames where the player actually moved
-    int stuck_events = 0;     // gave up on a heading because nothing happened
-    int learned_blocks = 0;   // (spot, direction) pairs observation ruled out
-    int replans = 0;
+    int frames         = 0;
+    int rooms_seen     = 0;
+    int room_changes   = 0;
+    int steps_taken    = 0; // frames where the player actually moved
+    int stuck_events   = 0; // gave up on a heading because nothing happened
+    int learned_blocks = 0; // (spot, direction) pairs observation ruled out
+    int replans        = 0;
     int skip_offscreen = 0, skip_scroll = 0;
     // Frames where wMainGameState was not $00, i.e. the game was NOT accepting movement. Counted
     // separately from skip_offscreen because the two look nothing alike from the outside: a dialog
@@ -54,13 +55,13 @@ struct ExplorerStats {
     // WHAT HAPPENS TO A PLAN. Five substantive changes to plan() produced bit-identical runs, so
     // the question stopped being "what does the planner choose" and became "does its answer reach
     // the buttons". Every heading plan() returns ends exactly one of these ways.
-    long plan_none = 0;            // plan() had nothing to suggest
-    long plan_ended_stuck = 0;     // dropped by the stuck detector without the player moving
-    long plan_ended_room = 0;      // the room changed — the plan did its job
-    long plan_ended_maxhold = 0;   // replaced after kMaxHold frames, still in the same room
-    long plan_frames_held = 0;     // total frames a heading was the live one
-    std::array<long, 4> plan_dir{};      // what plan() returned, by direction
-    std::array<long, 4> pressed_dir{};   // what was actually pressed, by direction
+    long plan_none          = 0;       // plan() had nothing to suggest
+    long plan_ended_stuck   = 0;       // dropped by the stuck detector without the player moving
+    long plan_ended_room    = 0;       // the room changed — the plan did its job
+    long plan_ended_maxhold = 0;       // replaced after kMaxHold frames, still in the same room
+    long plan_frames_held   = 0;       // total frames a heading was the live one
+    std::array<long, 4> plan_dir{};    // what plan() returned, by direction
+    std::array<long, 4> pressed_dir{}; // what was actually pressed, by direction
     // PER ROOM, WHICH SIDES ARE SEALED. The aggregate edge audit says the rule allows 2872 outward
     // steps across 87 room-entries, which sounds like plenty and is compatible with the explorer
     // being confined to six rooms — because a room can have three open sides that all lead back
@@ -69,8 +70,8 @@ struct ExplorerStats {
     // was actually observed through. The difference between those two is the list of places to
     // look, which is what issue #41 needs and what a total could never give.
     struct RoomSides {
-        std::uint8_t rule_open = 0;   // bit per dir: 0 east, 1 west, 2 north, 3 south
-        std::uint8_t used = 0;        // sides a room change was actually observed through
+        std::uint8_t rule_open = 0; // bit per dir: 0 east, 1 west, 2 north, 3 south
+        std::uint8_t used      = 0; // sides a room change was actually observed through
     };
     std::map<std::uint32_t, RoomSides> sides;
     // THE SHAPE OF THE ROUTE, not its size. "6 distinct rooms, 101 room changes" reads like an
@@ -96,11 +97,11 @@ struct ExplorerStats {
     // Scored against exits the GAME performed — the positive class. Meaningless without the edge
     // audit beside it, since a rule that permits everything gets all of these right.
     int real_exits = 0, real_exits_real_rule = 0, real_exits_heuristic = 0;
-    int unstick_in_menu = 0;   // of those, how many were pressed while the game held the input
+    int unstick_in_menu = 0; // of those, how many were pressed while the game held the input
 };
 
 class Explorer {
- public:
+  public:
     // `rom` supplies metatile attributes. Returns false if it is not loaded, rather than wandering
     // blind and reporting the result as coverage.
     // Varies the planner's tie-breaking. --wander-seed reaches the explorer through this;
@@ -124,13 +125,18 @@ class Explorer {
 
     bool bind(const world::RomData* rom, std::string& error);
 
+    // The symbols needed to NAME a stall rather than sit in one. Separate from bind() because they
+    // are about reporting, not about planning: an explorer that cannot resolve them still explores,
+    // it just cannot say what it is stuck on. Returns false and names the first missing one.
+    bool bind_script_state(const gb::SymbolTable& symbols, std::string& error);
+
     // Call once per frame, before run_frame(). Sets or clears the d-pad.
     void step(gb::Machine& machine, const game::Snapshot& s);
 
     const ExplorerStats& stats() const { return stats_; }
     void report() const;
 
- private:
+  private:
     // A heading, in the dispatcher's own bit order (bank00:$06fc): E, W, N, S.
     enum class Dir : std::uint8_t { kEast, kWest, kNorth, kSouth, kNone };
 
@@ -166,27 +172,27 @@ class Explorer {
     // per-spot: a wall blocks one cell, not the whole room.
     std::set<std::uint64_t> blocked_;
 
-    Dir heading_ = Dir::kNone;
-    Dir came_from_ = Dir::kNone;   // the way back into the room we just left
-    int held_ = 0;             // frames the current heading has been held
-    int since_move_ = 0;       // frames since the player's position last changed
+    Dir heading_         = Dir::kNone;
+    Dir came_from_       = Dir::kNone; // the way back into the room we just left
+    int held_            = 0;          // frames the current heading has been held
+    int since_move_      = 0;          // frames since the player's position last changed
     std::uint8_t last_x_ = 0, last_y_ = 0;
     std::uint32_t last_room_ = 0xFFFFFFFF;
-    game::Snapshot prev_snapshot_{};   // the room as it was BEFORE the change
+    game::Snapshot prev_snapshot_{}; // the room as it was BEFORE the change
     int off_frames_ = 0;
-    // The NEIGHBOURING room's grid, decoded from the ROM and cached per (map, room). This is what
-    // lets a boundary cell be judged by whether the terrain CONTINUES on the far side instead of
-    // by where a doorway usually sits. It became possible only once RomData learned to decode room
-    // grids; before that the planner could see nothing outside the room it was standing in.
-    bool exercise_parity_ = false;   // see set_exercise_parity
-    mutable std::map<std::uint32_t, std::vector<std::uint8_t>> neighbour_cache_;
-    // Is the metatile just across this boundary walkable? False when there is no such room, when
-    // it does not decode, or when the far cell is solid.
-    bool far_side_open(const game::Snapshot& s, int d, int e, int dir) const;
+    // See set_exercise_parity: stepping in is the only way the game gets asked about half-tile terrain.
+    bool exercise_parity_ = false;
 
-    int frozen_frames_ = 0;   // consecutive frames with wMainGameState != $00, for the unstick pulse
-    int still_ = 0;   // frames since the player last moved, NOT reset by re-planning
+    int frozen_frames_ = 0; // consecutive frames with wMainGameState != $00, for the unstick pulse
+    int still_         = 0; // frames since the player last moved, NOT reset by re-planning
     std::uint32_t rng_ = 0x1234567u;
+
+    ScriptStallWatch stall_{};
+
+  public:
+    bool stalled() const { return stall_.stalled(); }
+
+  private:
 };
 
-}  // namespace ffa::probe
+} // namespace ffa::probe

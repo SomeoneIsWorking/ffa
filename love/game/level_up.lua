@@ -8,6 +8,11 @@ LevelUp.IDLE, LevelUp.PRE_STATUS, LevelUp.GROWTH_MESSAGE, LevelUp.SELECT, LevelU
     LevelUp.POST_STATUS = "idle", "pre_status", "growth_message", "select", "confirm", "post_status"
 LevelUp.CHOICE_NAMES = { "Power", "Wisdom", "Stamina", "Will" }
 LevelUp.MAX_LEVEL, LevelUp.MAX_STAT, LevelUp.MAX_HP, LevelUp.MAX_MANA = 99, 0x63, 999, 99
+-- startLevelUp (bank00 $3e6b) backs wMusic into wCurrentMusicLevelUpBackup and then issues
+-- hCurrentMusic = $1c, the fanfare song, immediately before it writes wDialogType = $21. $1c is
+-- inside the decoded request range (love/assets/music_program.lua REQUEST_FIRST_ID ..
+-- REQUEST_COUNT), so the request is a real song rather than a refusal.
+LevelUp.FANFARE_MUSIC_REQUEST = 0x1C
 
 local function failure(message)
     return { ok = false, blocks_gameplay = true, changed = false, error = message }
@@ -23,10 +28,13 @@ local function copy(values)
     return result
 end
 
-function LevelUp.new(progression, tables)
+function LevelUp.new(progression, tables, music_request)
     if type(progression) ~= "table" or type(tables) ~= "table" or not tables.ok
         or #tables.thresholds ~= 101 or #tables.choices ~= 4 then
         return nil, "level-up requires decoded FFA progression tables"
+    end
+    if music_request ~= nil and type(music_request) ~= "function" then
+        return nil, "level-up needs an injected set_music boundary, not " .. type(music_request)
     end
     for index = 2, #tables.thresholds do
         if type(tables.thresholds[index]) ~= "number" or tables.thresholds[index] <= tables.thresholds[index - 1] then
@@ -37,8 +45,9 @@ function LevelUp.new(progression, tables)
         if type(row) ~= "table" or #row ~= 4 then return nil, "level-up growth rows are malformed" end
     end
     return setmetatable({ progression = progression, thresholds = tables.thresholds,
-        choices = tables.choices, phase = LevelUp.IDLE, cursor = 1, confirm_yes = true,
-        preview_choice = nil, active = false, window = LevelUpWindow.new(), window_stage = nil }, LevelUp)
+        choices = tables.choices, music_request = music_request, phase = LevelUp.IDLE, cursor = 1,
+        confirm_yes = true, preview_choice = nil, active = false, window = LevelUpWindow.new(),
+        window_stage = nil }, LevelUp)
 end
 
 function LevelUp:is_active()
@@ -69,8 +78,19 @@ function LevelUp:handle(newly_pressed, stats, vitals, mana, stat_buff, refresh_t
         local opening = self.window:begin_status_chain(false)
         if not opening.ok then return failure(opening.error) end
         self.window_stage = "status"
+        -- The guest issues hCurrentMusic = $1c here, before wDialogType = $21 opens the fanfare
+        -- window this chain starts with. The boundary records and reports the request; a missing
+        -- voice must not fail the level-up rule that issued it, the way ScriptEvents:_set_music
+        -- treats a set_music operand.
+        local fanfare = nil
+        if self.music_request then
+            fanfare = self.music_request(LevelUp.FANFARE_MUSIC_REQUEST)
+            if type(fanfare) ~= "table" or not fanfare.ok then
+                return failure("level-up fanfare set_music boundary refused request $1c")
+            end
+        end
         return { ok = true, blocks_gameplay = true, changed = true, started = true,
-            level = self.progression.level }
+            level = self.progression.level, fanfare_music = fanfare }
     end
     if self.phase == LevelUp.PRE_STATUS then
         if not pressed(newly_pressed, Input.A) then return self:_blocked(false) end
