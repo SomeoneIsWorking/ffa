@@ -426,6 +426,7 @@ assert(require("love.assets.map00_art_selftest").run(real_rom)
     and require("love.render.ffa_hud_selftest").run(real_rom))
 assert(require("love.app.room_session_selftest").run(real_fs, real_rom))
 assert(require("love.app.room_story_activation_selftest").run(real_fs, real_rom))
+assert(require("love.app.quest_area_selftest").run(real_fs, real_rom))
 local source_spawns = assert(NpcSpawnAssets.decode(real_rom))
 local spawnable_npcs = assert(NpcSpawnableAssets.decode(real_rom, source_spawns))
 assert(spawnable_npcs.actor_count == 182 and spawnable_npcs.definitions[0x11]

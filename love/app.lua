@@ -242,6 +242,10 @@ end
 function App:activate_room(force)
     if not self.room_session then return { ok = true, changed = false } end
     local activated = self.room_session:activate(self.simulation.position, force)
+    if activated.ok and activated.exit_story then
+        local exit = self:start_room_story(activated.current, activated.exit_story)
+        if not exit.ok then return exit end
+    end
     if not activated.ok or not activated.changed then return activated end
     local current = activated.current
     local chest_session, chest_error = ChestSession.new(current.lifecycle,
@@ -256,15 +260,34 @@ function App:activate_room(force)
     self.room_story_visual_effects = nil
     if current.story_source and current.story_programs
         and current.story_programs[current.story_source.rom_offset] then
-        local story = RoomStoryBootstrap.start(self, current, FACING_INDEX)
+        local story = self:start_room_story(current, { source = current.story_source,
+            programs = current.story_programs })
         if not story.ok then return story end
-        self.room_story_session, self.room_story_events = story.session, story.events
-        self.room_story_visual_effects = story.visual_effects
     end
     self.npc_runtime:set_targets(self.targets, self.world, self.random_state, self.behavior_table,
         self.prop_collision, self.progression, current.spawn_types)
     self.projectile_runtime:clear()
     return activated
+end
+
+function App:start_room_story(current, area_story)
+    local story = RoomStoryBootstrap.start(self, current, area_story, FACING_INDEX)
+    if not story.ok then return story end
+    self.room_story_session, self.room_story_events = story.session, story.events
+    self.room_story_visual_effects = story.visual_effects
+    return story
+end
+
+function App:check_all_enemies_defeated()
+    if not self.room_session then return end
+    local running = self.room_session.runner:is_active()
+        or self.room_story_session ~= nil and self.room_story_session:is_active()
+    local checked = self.room_session:check_all_enemies_defeated(running)
+    assert(checked.ok, checked.error)
+    if checked.story then
+        local started = self:start_room_story(self.room_session.current, checked.story)
+        assert(started.ok, started.error)
+    end
 end
 
 function App:advance_save_menu(frame)
@@ -581,6 +604,7 @@ function App:update(delta_seconds)
                 assert(touched.ok, touched.error)
             end
         end
+        self:check_all_enemies_defeated()
         -- One sound tick per fixed step: the source runs soundEffectPlayStep once per frame, and
         -- the decoded voice renders a frame of PCM per advance.
         assert(self.audio_session:tick())
@@ -604,6 +628,11 @@ function App:advance_room_story()
     if not self.room_story_session then return false end
     local result = self.room_story_session:tick(self.input.held_buttons)
     assert(result.ok, result.error)
+    -- The exit script has finished, so the area the player crossed into loads now.
+    if not self.room_story_session:is_active() and self.room_session:is_departing() then
+        local activated = self:activate_room(false)
+        assert(activated.ok, activated.error)
+    end
     return result.blocks_gameplay
 end
 

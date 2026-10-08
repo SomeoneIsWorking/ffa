@@ -28,6 +28,11 @@ ROM bytes are never committed and are not retained as a second gameplay state au
 
 - love/game/simulation.lua owns the deterministic state container and tick order.
 - love/game/room_npc_lifecycle.lua owns room-local NPC activation and lifetime.
+- love/app/room_session.lua activates the area under the player. Crossing out of an area whose exit
+  script (N+1) does something returns that story instead of activating; App runs it in the old area's
+  context and activates the neighbour on the tick it completes. Activation updates the cleared-area
+  history and script flag 7 before the setup prefix runs, and primes the enemy census, which App
+  checks every tick to start the all-enemies-defeated script (N+2) unless a script is running.
 - love/game/attack_runtime.lua owns attack slots and continuation scheduling. The room story's `$BA`
   special effect (love/game/room_story_special_effect.lua) launches into this same table and drives
   `dispatch_pass(..., script_control = true)`. Under script control the pass makes no tile query and no

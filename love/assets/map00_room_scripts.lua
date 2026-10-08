@@ -6,6 +6,7 @@ local Scripts = {}
 Scripts.MAP_BANK = 0x05
 Scripts.MAP_CPU_ADDRESS = 0x4000
 Scripts.MAP_FILE_OFFSET = Scripts.MAP_BANK * 0x4000
+Scripts.MAP_NUMBER = 0x00
 Scripts.ROOM_WIDTH, Scripts.ROOM_HEIGHT = 16, 16
 Scripts.ROOM_COUNT = Scripts.ROOM_WIDTH * Scripts.ROOM_HEIGHT
 Scripts.EXIT_SCRIPT_INDEX_OFFSET = 1
@@ -45,6 +46,30 @@ local function script_family(rom, entry_index)
         entry_source = entry_source, exit_source = exit_source, defeated_source = defeated_source }
 end
 
+-- The exit (N+1) and all-enemies-defeated (N+2) scripts are stories from their first byte.
+local function decode_story(rom, story_source)
+    local decoded = RoomStoryProgram.decode_set(rom, { story_source })
+    if not decoded.ok then return failure(decoded.error) end
+    return { source = story_source, programs = decoded.programs }
+end
+
+-- A script whose whole program is sEND changes nothing; any other runs, and an undecodable root
+-- reaches the runner's own refusal.
+function Scripts.runs_story(story)
+    local root = story.programs[story.source.rom_offset]
+    return not (root and not root.unsupported and #root.instructions == 1 and root.instructions[1].op == "end")
+end
+
+local function validate_story(story, script_source)
+    if type(story) ~= "table" or type(story.source) ~= "table" or type(story.programs) ~= "table"
+        or story.source.rom_offset ~= script_source.rom_offset then
+        return invalid("room exit or all-enemies-defeated story does not match its script source")
+    end
+    local root = story.programs[story.source.rom_offset]
+    if root then return RoomStoryProgram.validate(root) end
+    return { ok = true }
+end
+
 function Scripts.decode(rom)
     if type(rom) ~= "string" then return failure("map $00 room scripts require the validated FFA ROM") end
     local room_table_offset = Scripts.MAP_FILE_OFFSET + 4
@@ -80,6 +105,12 @@ function Scripts.decode(rom)
                     room_x, room_z, script_index, decoded_story.error)) end
                 story_programs = decoded_story.programs
             end
+            local exit_story, exit_error = decode_story(rom, family.exit_source)
+            if not exit_story then return failure(string.format("room %d,%d exit script %d: %s",
+                room_x, room_z, family.exit_index, exit_error)) end
+            local defeated_story, defeated_error = decode_story(rom, family.defeated_source)
+            if not defeated_story then return failure(string.format("room %d,%d all-enemies-defeated script %d: %s",
+                room_x, room_z, family.defeated_index, defeated_error)) end
             rooms[#rooms + 1] = { room = { x = room_x, z = room_z }, script_index = script_index,
                 exit_script_index = family.exit_index, all_enemies_defeated_script_index = family.defeated_index,
                 record_source = source(Scripts.MAP_BANK, Scripts.MAP_CPU_ADDRESS + 4 + index * 4, record_offset),
@@ -87,7 +118,8 @@ function Scripts.decode(rom)
                 script_source = family.entry_source, exit_script_source = family.exit_source,
                 all_enemies_defeated_script_source = family.defeated_source,
                 setup_program = decoded_program.program, unsupported = decoded_program.unsupported,
-                story_source = story_source, story_programs = story_programs }
+                story_source = story_source, story_programs = story_programs,
+                exit_story = exit_story, all_enemies_defeated_story = defeated_story }
         end
     end
     return { ok = true, source = source(Scripts.MAP_BANK, Scripts.MAP_CPU_ADDRESS, Scripts.MAP_FILE_OFFSET),
@@ -114,6 +146,10 @@ function Scripts.validate(decoded)
             or type(room.all_enemies_defeated_script_source.rom_offset) ~= "number" then
             return invalid(string.format("map $00 room-script entry %d is malformed", index - 1))
         end
+        local valid_exit = validate_story(room.exit_story, room.exit_script_source)
+        if not valid_exit.ok then return valid_exit end
+        local valid_defeated = validate_story(room.all_enemies_defeated_story, room.all_enemies_defeated_script_source)
+        if not valid_defeated.ok then return valid_defeated end
         if room.setup_program then
             local valid_program = RoomSetupProgram.validate(room.setup_program)
             if not valid_program.ok then return invalid(valid_program.error) end

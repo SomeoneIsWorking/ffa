@@ -12,6 +12,8 @@ local MODULES = {
     "love.game.attack_magic_selftest",
     "love.game.npc_spawn_state_selftest",
     "love.game.room_npc_lifecycle_selftest",
+    "love.game.room_cleared_history_selftest",
+    "love.game.room_enemy_census_selftest",
     "love.game.room_art_runtime_selftest",
     "love.game.player_form_selftest",
     "love.game.player_shield_contact_reaction_selftest",

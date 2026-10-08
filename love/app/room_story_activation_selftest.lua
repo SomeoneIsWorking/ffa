@@ -7,7 +7,7 @@ local Selftest = {}
 
 local ROOM_WIDTH, ROOM_DEPTH = 10, 8
 
-local function new_session(filesystem, rom)
+function Selftest.new_session(filesystem, rom)
     local app = App.new(filesystem)
     app:load(rom)
     assert(app.rom_ready, app.error_message)
@@ -19,7 +19,7 @@ local function new_session(filesystem, rom)
     return app
 end
 
-local function floor_in(world, room_x, room_z)
+function Selftest.floor_in(world, room_x, room_z)
     for z = room_z * ROOM_DEPTH + 1, room_z * ROOM_DEPTH + ROOM_DEPTH - 1, 0.5 do
         for x = room_x * ROOM_WIDTH + 1, room_x * ROOM_WIDTH + ROOM_WIDTH - 1, 0.5 do
             local y = world:floor_at({ x = x, z = z })
@@ -35,8 +35,8 @@ function Selftest.run(filesystem, rom)
     for index, record in ipairs(scripts.rooms) do
         if record.story_source and record.story_programs then
             local room_x, room_z = (index - 1) % 16, math.floor((index - 1) / 16)
-            local app = new_session(filesystem, rom)
-            local position = floor_in(app.world, room_x, room_z)
+            local app = Selftest.new_session(filesystem, rom)
+            local position = Selftest.floor_in(app.world, room_x, room_z)
             if position then
                 app.simulation.position = position
                 local activated = app:activate_room(true)

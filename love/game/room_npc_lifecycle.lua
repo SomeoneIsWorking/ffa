@@ -104,6 +104,27 @@ function Lifecycle:replace_dynamic_chest(object_id)
     return { ok = true, chest = created.chest, released = released }
 end
 
+-- wNpcRuntimeData's occupied records in slot order: the live source entry or chest holding each.
+function Lifecycle:runtime_records()
+    local holders = {}
+    for _, entry in ipairs(self.entries) do
+        if entry.active ~= false then holders[entry.object_id] = entry end
+    end
+    for _, chest in ipairs(self.chests) do holders[chest.object_id] = chest end
+    local records = {}
+    for slot = 0, Slots.RUNTIME_LIMIT - 1 do
+        local object_id = self.slots.runtime_object_ids[slot]
+        if object_id ~= nil then
+            local holder = holders[object_id]
+            if not holder or holder.runtime_slot ~= slot then
+                return nil, string.format("NPC runtime slot %d has no live holder for object %d", slot, object_id)
+            end
+            records[#records + 1] = holder
+        end
+    end
+    return records
+end
+
 function Lifecycle:collision_targets()
     local targets = {}
     for _, entry in ipairs(self.entries) do

@@ -37,10 +37,9 @@ product can reach; both start through the App (0157). Named next steps, in order
    relocates the player in the connected world, a load to a map with no LÖVE world goes offstage (dark)
    until a load returns, and `$BC` fade-to-normal is ported alongside (0156). 328 of the 511 stopped
    programs stop at `$F4`, but only 26 of its 327 sites target map `$00`.
-2. **Quest areas** — each guest room is a quest area: entering spawns its enemies and runs its entry
-   script, killing them all runs its all-enemies-defeated script (the reward chest), and leaving runs its
-   exit script and restarts the area on return until its clear flag is set. Exit and defeated scripts are
-   decoded but never run; the reward chests also need `$C9` SetChestOpenScript1 (0155).
+2. **Reward chests** — quest areas run their exit and all-defeated scripts and keep the guest's
+   four-area cleared history (0155); the two reward-chest clear scripts still stop at `$C9`
+   SetChestOpenScript1, and their areas have no authored terrain.
 3. **Packaging and hosted CI** — `.github/workflows/ci.yml` and `packaging_ci/` need their first real CI
    run; the macOS `.app` writer is unrun and unsigned, Windows is unqualified, and the browser/WASM path
    has no target in the tree.

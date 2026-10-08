@@ -10,10 +10,11 @@ local RoomStoryVisualEffects = require("love.game.room_story_visual_effects")
 
 local Bootstrap = {}
 
-function Bootstrap.start(app, current, facing_index)
-    if not current.story_source or not current.story_programs
-        or not current.story_programs[current.story_source.rom_offset] then
-        return { ok = true, started = false }
+-- Starts one of the area's stories (entry, exit or all-enemies-defeated) in that area's context.
+function Bootstrap.start(app, current, story, facing_index)
+    local source, programs = story.source, story.programs
+    if type(source) ~= "table" or type(programs) ~= "table" then
+        return { ok = false, error = "room story bootstrap requires a story source and its programs" }
     end
     local story_spawns, spawn_error = RoomStorySpawns.new(current.spawns,
         app.room_session.npcs, current.lifecycle, current.map_collision, current.room,
@@ -64,12 +65,12 @@ function Bootstrap.start(app, current, facing_index)
         end,
         visual_effect, app.audio_session, app.player_vitals, app.player_mana, app.random_state,
         npc_movement, special_effect)
-    local runner = RoomStoryRunner.new(current.story_programs, events)
+    local runner = RoomStoryRunner.new(programs, events)
     if runner.error ~= "" then return { ok = false, error = runner.error } end
     local session, session_error = RoomStorySession.new(app.world, app.simulation,
         app.message_controller, runner)
     if not session then return { ok = false, error = session_error } end
-    local started = session:start(current.story_source, facing_index[app.simulation.facing])
+    local started = session:start(source, facing_index[app.simulation.facing])
     if not started.ok then return started end
     return { ok = true, started = true, session = session, events = events,
         visual_effects = visual_effects, npc_movement = npc_movement }
