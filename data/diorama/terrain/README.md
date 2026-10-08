@@ -12,8 +12,8 @@ plateau table. `love/world/terrain.lua` is the shipping parser and the only walk
   at the cell's own map position.
 - Movement only steps between equal levels, so a blocked cell is authored on a level none of its
   walkable neighbours share. Walkable means AoM's walkable ground (G001: AoM owns the world layout,
-  FFA the gameplay), classified per cell by `tools/aom_cell_classes.py`. Rooms authored before that
-  rule follow FFA open land and are re-drafted through the loop below. Actors still collide against
+  FFA the gameplay), classified per cell by `tools/aom_cell_classes.py`. The rooms still staged on
+  FFA open land, and why, are listed in issue 0161. Actors still collide against
   FFA tiles (`love/game/map00_tile_collision.lua`), so each draft reports where the two disagree.
 - `climb gx0 gz0 gx1 gz1 wx0 wz0 wx1 wz1 bottom top half-width` — the guest path is the navigation
   corridor between exactly `bottom` and `top` (radius `half-width + 1/16` around the segment,
@@ -23,7 +23,8 @@ plateau table. `love/world/terrain.lua` is the shipping parser and the only walk
   the LÖVE parser ignores them and the C++ parser does not require them for a complete room, so a
   drafted room has none.
 - `00-map.terrain` supports are hand-authored and override `floor_at` wherever they are higher,
-  boundary included; the room check reports every drafted cell a support overrides.
+  boundary included, so a support always overrides the edge of a lower neighbouring cell: a
+  drafted room cannot keep a support over it. The room check reports every overridden cell.
   `data/generated/ffa-terrain/00-map.terrain` is a stale private output of a deleted generator
   that nothing reads.
 
@@ -35,17 +36,19 @@ complete room, checks it through the shipping parser and movement, and writes
 
 - `draft X,Y` drafts one room (a committed room is re-drafted as if absent, and the review shows the
   cell-by-cell difference); `batch ROOMS... [--rect X0,Y0:X1,Y1] [--app-gate]` drafts most-constrained
-  first, each draft constraining the next, and writes `batch-summary.tsv`; `check X,Y` checks a
-  committed room; `promote X,Y` re-checks a reviewed draft with the App gate and copies it here;
-  `mask 3,7 3,8` regenerates `love/app/authored_reach_pilot_walkable.lua`.
+  first, each draft constraining the next, and writes `batch-summary.tsv` (at least one committed
+  room must stay outside the batch: the shipping parser refuses a world with no cells); `check X,Y`
+  checks a committed room; `promote X,Y` re-checks a reviewed draft with the App gate and copies it
+  here; `mask 3,7 3,8` regenerates `love/app/authored_reach_pilot_walkable.lua`.
 - Walkability, joins between cells and climbs come from AoM's collision only: ramps from sloped
   ground, ladders and vines from paired `$10` rails. The solver rules are in
   `tools/room_draft_solver.py`; the checker (`tools/room_draft_check.py`) rejects entered blocked
   cells, joined cells left apart, separate regions joined, climb corridors touching another cell at
   their bottom or top level, support overrides and closed seam openings.
 - The review lists only what AoM leaves ambiguous (mixed cover, conflicting or stacked ground, narrow
-  passages, one-cell water strips between banks) and seam conflicts. `uv run --frozen python
-  tools/room_draft.py --selftest` covers every rule without the cache.
+  passages) and seam conflicts. Water is always blocked, a one-cell strip included: AoM's player
+  never walks on water. `uv run --frozen python tools/room_draft.py --selftest` covers every rule
+  without the cache.
 
 ## Authoring a room
 

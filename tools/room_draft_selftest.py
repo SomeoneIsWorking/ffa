@@ -134,9 +134,11 @@ def check_classes(check: Checks) -> None:
     water = aom_world({(0, 0): surface(0.0, mask=classes.WATER_MASK)})
     check(not water.cell((0, 0)).walkable and water.cell((0, 0)).water, "a water surface is blocked water")
     stream = aom_world({(0, 0): surface(0.0), (1, 0): surface(-0.5, mask=classes.WATER_MASK),
-                        (2, 0): surface(0.0), (1, 1): surface(-0.5, mask=classes.WATER_MASK)})
-    check(stream.water_crossing((1, 0)) and not stream.water_crossing((1, 1)),
-          "a one-cell water strip between banks is a possible crossing; open water is not")
+                        (2, 0): surface(0.0)})
+    strip = stream.cell((1, 0))
+    check(not strip.walkable and strip.water and not strip.ambiguity
+          and stream.join((0, 0), (1, 0))[0] is None,
+          "a one-cell water strip between banks is blocked water, not a crossing to review")
     obstacle = aom_world({(0, 0): surface(2.0, mask=0x2)})
     check(not obstacle.cell((0, 0)).walkable and obstacle.cell((0, 0)).level == 2
           and not obstacle.cell((0, 0)).water, "a flat $02 top is a blocked obstacle at its height")

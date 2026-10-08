@@ -1,0 +1,24 @@
+# Fixture: a cliff backdrop room with three source-projected islands and their vine links.
+level-row 0  . . . . . . . . . .
+level-row 1  . . 6 6 6 6 6 . . .
+level-row 2  . . 6 6 6 6 6 . . .
+level-row 3  . . . . . . . . . .
+level-row 4  . . . . . . 5 5 . .
+level-row 5  . 4 4 4 . . 5 5 . .
+level-row 6  . 4 4 4 . . . . . .
+level-row 7  . . . . . . . . . .
+
+# The room picture is one continuous cliff wall. Dots above are wall cells, not level-zero ground;
+# the three supports protrude from this FFA-textured backdrop instead of closing into pillars.
+backdrop z=7 bottom=-1 top=7
+
+# Facades mapping source cliff art to support edges
+facade-support 2 3 5 1  5  support=top-island-07-04 edge=0 floor=$00
+facade-support 1 7 3 1  3  support=bottom-left-07-04 edge=0 floor=$00
+facade-support 6 6 2 1  4  support=bottom-right-07-04 edge=0 floor=$00
+
+# Climb links for room (7,4)
+climb 3.5 4.5  3.5 2.5   3.5 3.5  3.5 3.5   4 6  0.34
+climb 6.5 3.5  6.5 2.5   6.5 3.0  6.5 3.0   5 6  0.34
+climb 2.5 7.5  2.5 6.0   2.5 7.0  2.5 7.0   0 4  0.34
+climb 7.5 7.5  7.5 5.0   7.5 6.5  7.5 6.5   0 5  0.34

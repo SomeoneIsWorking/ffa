@@ -369,6 +369,10 @@ add_executable(ffa_room_patterns_tests tests/room_patterns_tests.cpp)
 target_link_libraries(ffa_room_patterns_tests PRIVATE ffa_world)
 add_test(NAME room_patterns COMMAND ffa_room_patterns_tests)
 set_tests_properties(room_patterns PROPERTIES WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
+add_executable(ffa_authored_terrain_tests tests/authored_terrain_tests.cpp)
+target_link_libraries(ffa_authored_terrain_tests PRIVATE ffa_world)
+add_test(NAME authored_terrain COMMAND ffa_authored_terrain_tests)
+set_tests_properties(authored_terrain PROPERTIES WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
 
 add_executable(ffa_voxel_surface_tests tests/voxel_surface_tests.cpp)
 target_link_libraries(ffa_voxel_surface_tests PRIVATE ffa_world)
@@ -477,6 +481,7 @@ add_test(NAME tidy_terrain_layout
                  ${CMAKE_CURRENT_SOURCE_DIR}/src/world/terrain_polygon.cpp
                  ${CMAKE_CURRENT_SOURCE_DIR}/src/world/terrain_support_geometry.cpp
                  ${CMAKE_CURRENT_SOURCE_DIR}/src/world/terrain_wall_geometry.cpp
+                 ${CMAKE_CURRENT_SOURCE_DIR}/tests/authored_terrain_tests.cpp
                  ${CMAKE_CURRENT_SOURCE_DIR}/tests/room_patterns_tests.cpp)
 add_test(NAME tidy_camera_view
          COMMAND ${CLANG_TIDY_EXE} -p ${CMAKE_BINARY_DIR}
@@ -638,7 +643,8 @@ set(FORMATTED_SOURCES
     src/world/terrain_support_geometry.cpp src/world/terrain_support_geometry.h
     src/world/terrain_wall_geometry.cpp src/world/terrain_wall_geometry.h
     src/world/vox_model.h src/world/voxel_surface_mesh.cpp src/world/voxel_surface_mesh.h
-    tests/aom_world_geometry_tests.cpp tests/app_tests.cpp tests/core_tests.cpp tests/gb_tests.cpp
+    tests/aom_world_geometry_tests.cpp tests/app_tests.cpp tests/authored_terrain_tests.cpp tests/core_tests.cpp
+    tests/gb_tests.cpp
     tests/native_renderer_checkpoint_tests.cpp
     tests/native_attack_tests.cpp tests/native_combat_tests.cpp tests/native_player_presentation_tests.cpp tests/native_reference_palette_tests.cpp tests/native_simulation_tests.cpp
     tests/render_tests.cpp tests/room_patterns_tests.cpp tests/room_scene_geometry_tests.cpp

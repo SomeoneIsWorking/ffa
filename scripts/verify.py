@@ -115,6 +115,7 @@ FORMAT_PATHS = (
     "tests/app_tests.cpp",
     "tests/autopilot_tests.cpp",
     "tests/aom_world_geometry_tests.cpp",
+    "tests/authored_terrain_tests.cpp",
     "tests/authored_world_geometry_tests.cpp",
     "tests/core_tests.cpp",
     "tests/gb_tests.cpp",

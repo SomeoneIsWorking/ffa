@@ -184,9 +184,6 @@ def room_inputs(context: Context, room: tuple[int, int], overlay: checker.Overla
         for x in range(ROOM_W):
             if grid[z][x].ambiguity:
                 ambiguity[(x, z)] = list(grid[z][x].ambiguity)
-            if world.water_crossing(map_cell((x, z))):
-                ambiguity.setdefault((x, z), []).append(
-                    "one-cell water between walkable banks: a crossing outside AoM's room collision?")
             for other in ((x + 1, z), (x, z + 1)):
                 if not solver.inside(other) or not (grid[z][x].walkable and grid[other[1]][other[0]].walkable):
                     continue
@@ -466,6 +463,7 @@ def main() -> int:
     mask = commands.add_parser("mask", help="regenerate the App reach test's AoM walkability masks")
     mask.add_argument("rooms", nargs="+", type=point_arg)
     args = parser.parse_args()
+    args.out_dir = args.out_dir.resolve()
     if args.command is None and not args.selftest:
         parser.error("choose draft, batch, check, promote or mask")
     try:

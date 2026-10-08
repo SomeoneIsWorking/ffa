@@ -16,9 +16,8 @@ samples per cell edge:
   floor is near the rails' top.
 
 What AoM leaves ambiguous is reported per cell: mixed ground cover, conflicting ground heights,
-ground stacked over other ground, edges with a passage narrower than JOIN_PAIRS samples, and a
-one-cell water strip between walkable banks (AoM's floor mask includes water and its room
-collision has no bridge there, so whether it is crossed is not decidable from collision alone).
+ground stacked over other ground, and edges with a passage narrower than JOIN_PAIRS samples.
+Water ($04 on top) is always blocked, however narrow: AoM's player never walks on water.
 
 These are drafting classes, stricter than AoM's movement step (src/app/native_world_navigation.cpp:
 floor mask $07 including water, 1.0-cell step), which over the cache walks onto water and $02
@@ -152,16 +151,6 @@ class AomWorld:
             if not covered:
                 ambiguity.append("no AoM floor")
         return AomCell(walkable, level, not walkable and water * 2 >= len(samples), share, ambiguity)
-
-    def water_crossing(self, cell: tuple[int, int]) -> bool:
-        """A water cell whose two opposite neighbours are walkable banks within one step."""
-        if not self.cell(cell).water:
-            return False
-        for dx, dz in ((1, 0), (0, 1)):
-            a, b = self.cell((cell[0] - dx, cell[1] - dz)), self.cell((cell[0] + dx, cell[1] + dz))
-            if a.walkable and b.walkable and abs(a.level - b.level) <= 1.0:
-                return True
-        return False
 
     def _wall_between(self, a: tuple[float, float], b: tuple[float, float], low: float, high: float) -> bool:
         for triangle in self.walls.get((math.floor(a[0]), math.floor(a[1])), []):

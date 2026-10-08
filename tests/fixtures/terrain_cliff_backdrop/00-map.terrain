@@ -1,0 +1,4 @@
+# Three source-projected islands on a cliff backdrop, the shape room (7,4) had before its AoM draft.
+support top-island-07-04 level=6 wall=$51 projection=source closure=facades  72 35  73 35  74 35  75 35  76 35  77 35  77 34  77 33  76 33  75 33  74 33  73 33  72 33  72 34
+support bottom-left-07-04 level=4 wall=$51 projection=source closure=facades  71 39  72 39  73 39  74 39  74 38  74 37  73 37  72 37  71 37  71 38
+support bottom-right-07-04 level=5 wall=$51 projection=source closure=facades  76 38  77 38  78 38  78 37  78 36  77 36  76 36  76 37
