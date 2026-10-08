@@ -24,7 +24,7 @@ function Bootstrap.start(app, current, story, facing_index)
             return app.npc_runtime:set_room_spawn_types(spawn_types)
         end,
         function(entry)
-            return app.npc_runtime:add_target(entry)
+            return app.npc_runtime:attach_actor(entry)
         end)
     if not story_spawns then return { ok = false, error = spawn_error } end
     local function set_room_tile(command)

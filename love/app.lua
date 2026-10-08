@@ -568,13 +568,9 @@ function App:update(delta_seconds)
             local movement = self.attack_runtime:is_active() and {} or frame.actions
             local npc_update = self.npc_runtime:tick(self.simulation.position, self.player_vitals.current_hp)
             assert(npc_update.ok, "NPC runtime failed")
-            for _, death in ipairs(npc_update.chest_selections) do
-                assert(self.room_npc_lifecycle, "source NPC death has no room lifecycle")
-                local committed = self.room_npc_lifecycle:commit_death(death.object_id, death.selection)
-                assert(committed.ok, committed.error)
-                local retired = self.npc_runtime:retire_defeated_source(death.object_id)
-                assert(retired.ok, retired.error)
-            end
+            local settled = self.room_session:settle_actors(npc_update.chest_selections, self.npc_runtime,
+                self.simulation.position)
+            assert(settled.ok, settled.error)
             for _, request in ipairs(npc_update.spawn_requests) do
                 local spawned = self.projectile_runtime:spawn(request, self.simulation.position)
                 assert(spawned.ok, spawned.error)

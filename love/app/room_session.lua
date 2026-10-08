@@ -8,6 +8,7 @@ local ChestBootstrap = require("love.app.chest_bootstrap")
 local SetupRuntime = require("love.game.room_setup_runtime")
 local ClearedHistory = require("love.game.room_cleared_history")
 local EnemyCensus = require("love.game.room_enemy_census")
+local PassiveRespawn = require("love.game.room_passive_respawn")
 
 local RoomSession = {}
 RoomSession.__index = RoomSession
@@ -73,12 +74,15 @@ function RoomSession:activate(position, force)
     if not lifecycle then return refuse(lifecycle_error) end
     local records, records_error = lifecycle:runtime_records()
     if not records then return refuse(records_error) end
+    local record = self:record(room)
+    local respawn, respawn_error = PassiveRespawn.new(record, roster.requests or {}, roster.entries,
+        lifecycle, self.npcs, self.world)
+    if not respawn then return refuse(respawn_error) end
     local committed = SetupRuntime.commit(roster.activation.flag_writes, self.progression)
     if not committed.ok then return refuse(committed.error) end
     assert(self.census:prime(records).ok)
     self.active_room, self.departing_from = room, nil
-    local record = self:record(room)
-    self.current = { actors = roster.entries, lifecycle = lifecycle,
+    self.current = { actors = roster.entries, lifecycle = lifecycle, respawn = respawn,
         spawn_types = roster.activation.spawn_types,
         spawns = roster.spawns,
         script_index = roster.activation.script_index,
@@ -101,6 +105,20 @@ function RoomSession:enter_history(room)
     local entered = self.history:enter(Scripts.MAP_NUMBER, ClearedHistory.room_byte(room.x, room.z))
     if not entered.ok or not entered.recently_cleared then return entered end
     return self.progression:set_script_flag(RoomSession.RECENTLY_CLEARED_FLAG, true)
+end
+
+-- Commits this tick's source deaths, then refills the dead spawns the player has left behind.
+function RoomSession:settle_actors(deaths, npc_runtime, player_position)
+    if not self.current then
+        return #deaths == 0 and { ok = true, respawned = {} } or failure("source NPC death has no active area")
+    end
+    for _, death in ipairs(deaths) do
+        local committed = self.current.lifecycle:commit_death(death.object_id, death.selection)
+        if not committed.ok then return committed end
+        local retired = npc_runtime:retire_defeated_source(death.object_id)
+        if not retired.ok then return retired end
+    end
+    return self.current.respawn:tick(player_position, npc_runtime)
 end
 
 function RoomSession:is_departing()

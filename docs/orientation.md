@@ -33,6 +33,11 @@ ROM bytes are never committed and are not retained as a second gameplay state au
   context and activates the neighbour on the tick it completes. Activation updates the cleared-area
   history and script flag 7 before the setup prefix runs, and primes the enemy census, which App
   checks every tick to start the all-enemies-defeated script (N+2) unless a script is running.
+  `RoomSession:settle_actors` commits each tick's source deaths and then ticks the area's passive
+  respawn (love/game/room_passive_respawn.lua, a port enhancement, issue 0159).
+- The NPC runtime's target list is the room lifecycle's entry list (one table). A spawn after
+  activation is appended by `Lifecycle:add_source_actor`; `NpcRuntime:attach_actor` only builds its
+  actor, so a target is never listed twice.
 - love/game/attack_runtime.lua owns attack slots and continuation scheduling. The room story's `$BA`
   special effect (love/game/room_story_special_effect.lua) launches into this same table and drives
   `dispatch_pass(..., script_control = true)`. Under script control the pass makes no tile query and no

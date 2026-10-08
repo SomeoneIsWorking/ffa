@@ -63,6 +63,10 @@ function Lifecycle:commit_death(object_id, selection)
     return { ok = true, converted = true, released = released, chest = created.chest }
 end
 
+function Lifecycle:can_add_source_actor()
+    return self.slots:can_allocate_npc()
+end
+
 function Lifecycle:add_source_actor(npc_assets, source_entry)
     if type(npc_assets) ~= "table" or type(source_entry) ~= "table" then
         return failure("room story spawn requires NPC assets and a source entry")

@@ -10,20 +10,29 @@ function Slots.new()
     return setmetatable({ object_in_use = {}, runtime_object_ids = {} }, Slots)
 end
 
-function Slots:allocate_npc()
-    local object_id
+function Slots:_free_records()
+    local object_id, runtime_slot
     for candidate = Slots.FIRST_OBJECT_ID, Slots.OBJECT_LIMIT - 1 do
         if not self.object_in_use[candidate] then object_id = candidate; break end
     end
-    if not object_id then return failure("source object table has no free object record") end
-    self.object_in_use[object_id] = true
-    local runtime_slot
     for candidate = 0, Slots.RUNTIME_LIMIT - 1 do
         if self.runtime_object_ids[candidate] == nil then runtime_slot = candidate; break end
     end
+    return object_id, runtime_slot
+end
+
+function Slots:can_allocate_npc()
+    local object_id, runtime_slot = self:_free_records()
+    return object_id ~= nil and runtime_slot ~= nil
+end
+
+function Slots:allocate_npc()
+    local object_id, runtime_slot = self:_free_records()
+    if not object_id then return failure("source object table has no free object record") end
     if runtime_slot == nil then
         return failure("source NPC runtime table has no free record after object allocation")
     end
+    self.object_in_use[object_id] = true
     self.runtime_object_ids[runtime_slot] = object_id
     return { ok = true, object_id = object_id, runtime_slot = runtime_slot }
 end

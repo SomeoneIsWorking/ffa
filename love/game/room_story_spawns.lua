@@ -67,11 +67,8 @@ function StorySpawns:_spawn_column(column)
             return placement:allow(actor_id, source_tile, current_player_tile)
         end,
         function(request)
-            local position = { x = request.position_xz.x, z = request.position_xz.z }
-            position.y = self.world:floor_at(position)
-            if position.y == nil then return failure("room story NPC has no authored floor") end
-            local source_entry = { kind = "source_npc", actor_id = request.npc_type,
-                position = position, direction = "south", direction_index = 3, initial_direction = 8 }
+            local source_entry, source_error = Roster.source_entry(self.world, request)
+            if not source_entry then return failure(source_error) end
             local created = self.lifecycle:add_source_actor(self.npc_assets, source_entry)
             if not created.ok then return created end
             local published = self.on_spawn(created.entry)

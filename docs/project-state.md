@@ -28,6 +28,9 @@ Android is inapplicable: no package, Activity/SAF flow, touch layer or performan
 | S016 | Initialize the native session from authored voxels and supplied assets | partial | `love/assets/rom_source.lua` validates the base image by size and SHA-1 from a file or bounded archive and `love/app/rom_setup.lua` persists the selection, and `love/game/new_game_state.lua` owns the canonical startup projection at 84/84 bounded bytes and every scalar exact. The save contract is verified against the guest writer at 123/123 durable bytes with zero excluded transients carried, `love/game/title_screen.lua` reproduces FFA's own New Game / Continue flow with a two-slot load list and a complete cancel route, and `Simulation.new` has a single construction site behind it, so the session cannot begin before a decision (issue 0112 resolved). |
 | S017 | Run the source-preserving LÖVE2D native product slice | partial | `run.sh` selects the maintained fork and the fixed-step stories, Lua selftests and windowless engine smoke pass in the gate; packaging, hosted CI and the browser/WASM path are not verified. |
 
+Enhancement over the original: ordinary (non-quest) areas passively respawn a dead enemy at its spawn
+point once the player is at least 6 units away (0159).
+
 Current focus: S017 — make the LÖVE2D session a usable product path. The script interpreter now executes
 186 of the guest's 256 opcodes, including 72 of the 80 NPC script-movement and follower opcodes. Of the
 map-$00 room-entry stories the product actually runs, only `$F3` LoadRoomInstant in area (3,8) still

@@ -55,14 +55,17 @@ function NpcRuntime:set_room_spawn_types(spawn_types)
     return { ok = true }
 end
 
-function NpcRuntime:add_target(target)
+-- The target list is the room lifecycle's entry list, so the lifecycle appends and this builds the actor.
+function NpcRuntime:attach_actor(target)
     if type(target) ~= "table" or target.active == false then
-        return { ok = false, error = "room NPC runtime can only add an active target" }
+        return { ok = false, error = "room NPC runtime can only attach an active target" }
     end
     if not self.world or not self.random_state or not self.behavior_table then
         return { ok = false, error = "room NPC runtime is not configured for dynamic actors" }
     end
-    self.targets[#self.targets + 1] = target
+    if self.targets[#self.targets] ~= target or #self.actors ~= #self.targets - 1 then
+        return { ok = false, error = "room NPC runtime can only attach the lifecycle's newest entry" }
+    end
     self.actors[#self.actors + 1] = NpcActor.new(target, self.world, self.random_state,
         self.behavior_table, self.obstruction)
     return { ok = true, index = #self.targets }

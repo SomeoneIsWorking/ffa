@@ -49,6 +49,15 @@ function RoomRoster.selectable_families(entry, behavior_table)
         families_of = by_name, unported_families = unported }
 end
 
+-- The source entry one spawn request places: its type at its authored position, facing south.
+function RoomRoster.source_entry(world, request)
+    local position = { x = request.position_xz.x, z = request.position_xz.z }
+    position.y = world:floor_at(position)
+    if position.y == nil then return failure("source NPC has no authored floor") end
+    return { kind = "source_npc", actor_id = request.npc_type, position = position, direction = "south",
+        direction_index = 3, initial_direction = 8 }
+end
+
 function RoomRoster.from_room(npc_assets, scripts, spawn_table, map_collision, room, player_position, world,
     progression, random, behavior_table)
     local context = Context.new(scripts, spawn_table, progression, random)
@@ -77,15 +86,9 @@ function RoomRoster.from_room(npc_assets, scripts, spawn_table, map_collision, r
             return placement:allow(actor_id, source_tile, player_tile)
         end,
         function(request)
-            local xz = request.position_xz
-            local position = { x = xz.x, z = xz.z }
-            position.y = world:floor_at(position)
-            if position.y == nil then return { ok = false, error = "source NPC has no authored floor" } end
-            local source_entry = {
-                kind = "source_npc", actor_id = request.npc_type, object_id = 7 + #entries,
-                position = { x = position.x, y = position.y, z = position.z }, direction = "south",
-                direction_index = 3, initial_direction = 8,
-            }
+            local source_entry, source_error = RoomRoster.source_entry(world, request)
+            if not source_entry then return { ok = false, error = source_error } end
+            source_entry.object_id = 7 + #entries
             local entry, entry_error = NpcRoster.entry_from_assets(npc_assets, source_entry, random)
             if not entry then return { ok = false, error = entry_error } end
             entries[#entries + 1] = entry
