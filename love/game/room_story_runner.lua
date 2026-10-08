@@ -6,7 +6,18 @@ Runner.IDLE, Runner.RUNNING, Runner.WAITING_MESSAGE, Runner.WAITING_DELAY =
     "idle", "running", "waiting_message", "waiting_delay"
 Runner.WAITING_PLAYER_STEP = "waiting_player_step"
 Runner.WAITING_VISUAL_EFFECT = "waiting_visual_effect"
+Runner.WAITING_SPECIAL_EFFECT = "waiting_special_effect"
 Runner.COMPLETED, Runner.FAILED = "completed", "failed"
+
+-- The waits an effect owner ends: each tick asks the owner once and resumes when it reports complete.
+local OWNER_WAITS = {
+    [Runner.WAITING_PLAYER_STEP] = { tick = "tick_player_step", label = "player step",
+        owner = "movement owner" },
+    [Runner.WAITING_VISUAL_EFFECT] = { tick = "tick_visual_effect", label = "visual effect",
+        owner = "presentation owner" },
+    [Runner.WAITING_SPECIAL_EFFECT] = { tick = "tick_special_effect", label = "special effect",
+        owner = "attack-table owner" },
+}
 -- scriptOpCodeHalt (bank00 $3A9B) decrements the script pointer back onto its own opcode byte and
 -- fetches that byte again, so the guest re-enters the halt forever and the game stays in
 -- wMainGameState $10. This is the state that models it: the script never completes and the session
@@ -289,6 +300,19 @@ TRANSITIONS.fade_to_black = visual_effect
 TRANSITIONS.flash_screen = visual_effect
 TRANSITIONS.shake_screen = visual_effect
 
+-- scriptOpCodeCreateEffect (bank00 $0eb2): specialEffectInit never fetches the next instruction, so
+-- the script always parks here; the effect owner reports completion on its first zero-survivor pass.
+function TRANSITIONS.special_effect(runner, frame, instruction)
+    local result = runner.effects:execute({ op = instruction.op, effect = instruction.effect,
+        x = instruction.x, y = instruction.y })
+    if not result.ok then return false, "room story special effect failed: " .. result.error end
+    frame.instruction = frame.instruction + 1
+    runner.last_event.effect = result
+    runner.pending = { kind = instruction.op }
+    runner.state = Runner.WAITING_SPECIAL_EFFECT
+    return nil
+end
+
 -- The nine NPC script-movement operations ($10-$1B, $20-$2B ... $70-$7B and $90-$9B, less the tenth,
 -- set-position, which refuses). Each is the guest's `checkForFollower / add A, row / ld C, A / ld A,
 -- action / call scriptObjectBehaviorMove`, so the operation names the handler's action byte and the
@@ -358,33 +382,24 @@ end
 function Runner:tick()
     if self.state == Runner.IDLE then return failure("cannot tick a room story before start") end
     if self.state == Runner.HALTED then return self:_snapshot(true) end
-    if self.state == Runner.WAITING_MESSAGE or self.state == Runner.WAITING_DELAY
-        or self.state == Runner.WAITING_PLAYER_STEP or self.state == Runner.WAITING_VISUAL_EFFECT then
-        if self.state == Runner.WAITING_DELAY then
-            self.delay_remaining = self.delay_remaining - 1
-            if self.delay_remaining <= 0 then
-                self.delay_remaining, self.state = 0, Runner.RUNNING
-            end
-        elseif self.state == Runner.WAITING_PLAYER_STEP then
-            if type(self.effects.tick_player_step) ~= "function" then
-                return self:_fail("room story player step has no movement owner")
-            end
-            local result = self.effects:tick_player_step()
-            if not result.ok then return self:_fail("room story player step failed: " .. result.error) end
-            self.last_event.effect = result
-            if result.complete then
-                self.pending, self.state = {}, Runner.RUNNING
-            end
-        elseif self.state == Runner.WAITING_VISUAL_EFFECT then
-            if type(self.effects.tick_visual_effect) ~= "function" then
-                return self:_fail("room story visual effect has no presentation owner")
-            end
-            local result = self.effects:tick_visual_effect()
-            if not result.ok then return self:_fail("room story visual effect failed: " .. result.error) end
-            self.last_event.effect = result
-            if result.complete then
-                self.pending, self.state = {}, Runner.RUNNING
-            end
+    if self.state == Runner.WAITING_DELAY then
+        self.delay_remaining = self.delay_remaining - 1
+        if self.delay_remaining <= 0 then
+            self.delay_remaining, self.state = 0, Runner.RUNNING
+        end
+        return self:_snapshot(true)
+    end
+    if self.state == Runner.WAITING_MESSAGE then return self:_snapshot(true) end
+    local wait = OWNER_WAITS[self.state]
+    if wait then
+        if type(self.effects[wait.tick]) ~= "function" then
+            return self:_fail("room story " .. wait.label .. " has no " .. wait.owner)
+        end
+        local result = self.effects[wait.tick](self.effects)
+        if not result.ok then return self:_fail("room story " .. wait.label .. " failed: " .. result.error) end
+        self.last_event.effect = result
+        if result.complete then
+            self.pending, self.state = {}, Runner.RUNNING
         end
         return self:_snapshot(true)
     end
@@ -431,8 +446,8 @@ end
 
 function Runner:is_active()
     return self.state == Runner.RUNNING or self.state == Runner.WAITING_MESSAGE
-        or self.state == Runner.WAITING_DELAY or self.state == Runner.WAITING_PLAYER_STEP
-        or self.state == Runner.WAITING_VISUAL_EFFECT or self.state == Runner.HALTED
+        or self.state == Runner.WAITING_DELAY or OWNER_WAITS[self.state] ~= nil
+        or self.state == Runner.HALTED
 end
 
 -- The refusal contract: an operation this interpreter cannot perform stops the script and names

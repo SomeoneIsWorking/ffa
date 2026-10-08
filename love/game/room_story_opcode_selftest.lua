@@ -27,10 +27,9 @@ local FULL_HEAL_OPCODES = {
     0x82, 0x83, 0x8C, 0x8D, 0x8E, 0x92, 0x93, 0xC0, 0xF1, 0xF2, 0xF5, 0xF7, 0xFA,
 }
 
--- An opcode the guest's dispatch table defines and this interpreter does not port. $BA is
--- scriptOpCodeCreateEffect: it allocates an attack object for a two-frame special effect, which is
--- presentation the room story has no owner for yet.
-local UNPORTED_OPCODE = 0xBA
+-- An opcode the guest's dispatch table defines and this interpreter does not port. $F3 is
+-- scriptOpCodeLoadRoomInstant (bank00 $11CE), which has no room-load owner yet.
+local UNPORTED_OPCODE = 0xF3
 
 local RECORDED = {}
 
@@ -79,15 +78,15 @@ end
 local function check_coverage_table()
     local rows = Program.opcode_table()
     assert(#rows == Program.opcode_count(), "the opcode table does not count itself")
-    assert(#rows == 185, "the ported opcode count changed; re-measure and re-state the coverage number")
-    -- 48 of those 185 opcodes are the guest's own no-op and 27 are its full-heal routine, so the
+    assert(#rows == 186, "the ported opcode count changed; re-measure and re-state the coverage number")
+    -- 48 of those 186 opcodes are the guest's own no-op and 27 are its full-heal routine, so the
     -- count of individually ported operations is the rest. Stating the split keeps the headline
-    -- number from reading as 185 distinct behaviours.
+    -- number from reading as 186 distinct behaviours.
     --
     -- 110 of the 110 is the NPC script-movement family: nine operations ($10/$11/$16/$17/$18/$1A/$1B
     -- and their six sibling rows, plus the follower's $90-$9B) reached through 72 opcode values,
     -- because the guest spells the same ten operations out eight times over and the tenth,
-    -- set-position, refuses. The remaining 38 are the individually ported operations listed in
+    -- set-position, refuses. The remaining 39 are the individually ported operations listed in
     -- docs/issues/0144.
     local nop, full_heal, movement, distinct = 0, 0, 0, {}
     for _, row in ipairs(rows) do
@@ -105,7 +104,7 @@ local function check_coverage_table()
         "the guest dispatch table's no-op and full-heal alias counts changed")
     assert(movement == 72,
         "the nine ported NPC movement operations must cover 72 of the guest's 80 row entries")
-    assert(#rows - nop - full_heal - movement == 38,
+    assert(#rows - nop - full_heal - movement == 39,
         "the count of individually ported operations changed; restate it")
     for _, row in ipairs(rows) do
         assert(row.opcode >= 0 and row.opcode <= 0xFF
@@ -175,11 +174,10 @@ local function check_rng()
     local result = assert(events:execute({ op = "rng" }))
     assert(result.ok and result.value == 1,
         "the RNG effect did not mask the random byte the way scriptOpCodeRNG does")
-    -- scriptOpCodeRNG stores the two masked bits in the script flag byte its later IfFlags
-    -- conditions read; which flag indices those bits are is the shared effect owner's choice, and
-    -- love/game/script_events.lua puts value bit 0 on flag 126 and bit 1 on flag 127.
-    assert(progression:get_script_flag(126).set == true
-        and progression:get_script_flag(127).set == false,
+    -- scriptOpCodeRNG writes the two bits into wScriptFlags0F bits 0/1; getScriptFlag numbers bits
+    -- from the complement (issue 0154), so bit 0 is flag 127 and bit 1 is flag 126.
+    assert(progression:get_script_flag(127).set == true
+        and progression:get_script_flag(126).set == false,
         "the RNG value did not land on the effect owner's flag indices")
     local high_progression = assert(Progression.new())
     local high = { next_byte = function() return 0xFE end }
@@ -188,8 +186,8 @@ local function check_rng()
         nil, nil, nil, high)
     local high_result = assert(high_events:execute({ op = "rng" }))
     assert(high_result.value == 2 and #high_result.flag_indices == 2
-        and high_progression:get_script_flag(126).set == false
-        and high_progression:get_script_flag(127).set == true,
+        and high_progression:get_script_flag(127).set == false
+        and high_progression:get_script_flag(126).set == true,
         "the high RNG bit did not reach its flag index")
     local root, ok, programs = decode(string.char(0xC7, 0x00))
     local runner = Runner.new(programs, recorder())

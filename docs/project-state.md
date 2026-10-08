@@ -16,7 +16,7 @@ Android is inapplicable: no package, Activity/SAF flow, touch layer or performan
 | S004 | Run enhanced gameplay in a connected HD-2D world | partial | The C++ renderer streams connected map-space chunks and `love/render/` provides projection, depth-tested FFA sprite geometry, props, terrain and UI; LÖVE world coverage is map `$00` only. |
 | S005 | Derive and render faithful world terrain geometry | partial | Authored supports, plateau heights, room seams and collision are validated by the world tests and `love/world/`; other maps and complete climb paths remain open. |
 | S006 | Present native actors and live UI state in the diorama | verified | `love/render/` owns projection, sprite, font and UI adapters. The level-up window lifecycle is exact: `tools/check_level_up_lifecycle_oracle.py` exits 0 at **159/159 ordered events**, with `love/game/menu_dispatch_latency.lua` porting bank02's per-tick dispatcher ladder (one menu function per tick; `jp_02_5922` copies the successor at the end of it, so every hop is one tick) and `jp_02_5877`'s fall-through explaining why `$21` prints its first row on its eighth frame row while the preview's `$1a` does not. Status-driven Moogle/Ston presentation and the Dark palette are in row S012. |
-| S007 | Preserve gameplay flow and interaction beyond room rendering | partial | Room scripts execute 113 of the guest's 256 `scriptOpcodeTable` entries at `02:$4576` (43 newly ported, each cited to `bank00.asm`), and 34 are reached by the real corpus over 4,037 decoded instructions in 1,443 programs. Money, XP, capacity and insufficient-funds policy stay in `script_events`. The in-game menu's SYSTEM page carries save/load for both slots with a two-press confirmation and an automatic rollback on a refused load; the load reconstructs from FFA's 8-byte `wDialogX` resume record and re-primes Will and RNG from live state rather than persisting them (0100, 0110, 0111, 0113). Every remaining opcode **refuses by name, address and guest handler** — 539 real programs stop at one of 35 of them, the largest block being the 80 NPC script-movement and follower opcodes. Fixing that exposed a product-wide bug: all 128 FFA script flag indices meant the wrong bit (issue 0154). |
+| S007 | Preserve gameplay flow and interaction beyond room rendering | partial | Room scripts execute 186 of the guest's 256 `scriptOpcodeTable` entries at `02:$4576`, each cited to `bank00.asm`, and 53 are reached by the real corpus over 4,875 decoded instructions in 1,470 programs; `$BA` CreateEffect runs its three-frame attack-object chain through the player's attack table (function state 07). Money, XP, capacity and insufficient-funds policy stay in `script_events`. The in-game menu's SYSTEM page carries save/load for both slots with a two-press confirmation and an automatic rollback on a refused load; the load reconstructs from FFA's 8-byte `wDialogX` resume record and re-primes Will and RNG from live state rather than persisting them (0100, 0110, 0111, 0113). Every remaining opcode **refuses by name, address and guest handler** — 511 real programs stop at one of 27 of them, 328 of those at `$F4` LoadRoom. Fixing that exposed a product-wide bug: all 128 FFA script flag indices meant the wrong bit (issue 0154). |
 | S008 | Synthesize native audio from guest APU programs | verified | The product owns the whole path. `love/assets/apu_program.lua` decodes bank $0F's sound-effect programs and `love/assets/music_program.lua` its three-channel music programs; `love/game/dmg_synth.lua` synthesises the DMG's two pulse channels, the wave channel and the noise channel; `love/game/audio_session.lua` and `love/game/audio_sink.lua` own routing and playback. Both differentials are exact: sound effects 37/37 requests and 178/178 register events, music 30/30 requests and 1,042,955/1,042,955 ordered register writes with 5 finished / 8 looped / 17 active at the 30,000-frame bound. `soundEffectRestoreChannel1` is ported and its frame is exact at 36/36; `soundEffectMuteChannel4` is still unported. |
 | S009 | Verify first-party structure, formatting, lint, build and tests | verified | `scripts/verify.py` runs clang-format, the structure ratchet, bootstrap and LÖVE-project checks, a Clang/Ninja build, CTest, the app selftest and aggregate clang-tidy; hosted CI for Linux/macOS/Windows is not implemented. |
 | S010 | Run a native simulation faithful to FFA rules and gameplay | partial | NPC actions dispatch through a census of bank03 `npcActionJumptable` (`$4c55-$4e54`, 256 entries, 201 distinct targets, **24 named families**); all 960 `npcBehaviorTable` action bytes dispatch, and the action boundary is `$01`, `$03`, `$e0-$ff` — none selectable from the behaviour table. The decoded stat speed was being silently replaced by a stale constant and is now owned by the stat row, which both oracle legs had been hiding by injecting it. Cure `$01` and Heal `$02` now have a live guest differential at **18/18**, which found a real bug: the addend is `wisdom * will_factor + divisor` because the guest **discards** both the quotient and the remainder, and Heal keeps its Will charge because the register tail's `cp A, $02` matches. Spells `$03`-`$08` remain a gap (0101). The attack dispatch lifecycle is the guest's: `enter_attack_state` writes `$02` before the dispatch, `finish_dispatch` is the single zero-survivor restore with the `$4a60` guard, and the continuing pass is gated on `$02` then runs unconditionally so a dispatch with no live slot still completes (0142). `begin` returns the launched slot's `C` and no longer empties live slots. The `hit_targets` latch was redundant -- `DamageReaction.begin` already writes the `$10` recovering class and `ATTACKABLE_TARGET_CLASSES` excludes it -- and removing it exposed that the scan ran every tick where the guest runs it at placement frequency (0143). Differential is exact at 528/528 cases and 37,760/37,760 ticks (0090, 0105, 0109, 0141 resolved; the `$03` movement gap is recorded as an open question, not guessed). |
@@ -28,27 +28,24 @@ Android is inapplicable: no package, Activity/SAF flow, touch layer or performan
 | S016 | Initialize the native session from authored voxels and supplied assets | partial | `love/assets/rom_source.lua` validates the base image by size and SHA-1 from a file or bounded archive and `love/app/rom_setup.lua` persists the selection, and `love/game/new_game_state.lua` owns the canonical startup projection at 84/84 bounded bytes and every scalar exact. The save contract is verified against the guest writer at 123/123 durable bytes with zero excluded transients carried, `love/game/title_screen.lua` reproduces FFA's own New Game / Continue flow with a two-slot load list and a complete cancel route, and `Simulation.new` has a single construction site behind it, so the session cannot begin before a decision (issue 0112 resolved). |
 | S017 | Run the source-preserving LÖVE2D native product slice | partial | `run.sh` selects the maintained fork and the fixed-step stories, Lua selftests and windowless engine smoke pass in the gate; packaging, hosted CI and the browser/WASM path are not verified. |
 
-Current focus: S017 — make the LÖVE2D session a usable product path. This batch closed the level-up window
-lifecycle to 159/159 ordered events, the attack dispatch lifecycle, FFA's title art, and the in-game
-save/load commands; and it fixed the two bugs that mattered most — every FFA script flag index meant the
-wrong bit (0154), and Cure's addend used a quotient the guest discards. Named next steps, in order:
-1. **The 80 NPC script-movement and follower opcodes** — 539 real room programs still stop at an unported
-   opcode, and this is the largest remaining S007 gap (0144).
-2. **Packaging and hosted CI** — `.github/workflows/ci.yml` and `packaging_ci/` landed this batch and need
-   their first real CI run; the macOS `.app` writer exists but is unrun and unsigned, and Windows is
-   unqualified. The browser/WASM path has no target in the tree at all.
-3. **The authored 3D mesh's Dark response** — no source colour number exists, so this needs source evidence
-   for how FFA darkens authored terrain, not a lighting policy (0134).
-4. **The `$10` script deadlock** — the construct is recovered from bank00 `$3297` but never observed live;
-   the refusal is proven by unit test and mutation only (0041).
-5. The organic NPC action corpus is forced by the reserved guest producer, so no organically selected
-   action case exists (0109). The rest of the FFA rules, actors and world coverage.
-   This takes the level-up differential from 71/159 to 159/159 (0150).
-2. **The 80 NPC script-movement and follower opcodes** — 539 real room programs stop at an unported opcode
-   (0144).
-3. **The authored 3D mesh's Dark response** — no source colour number exists, so this needs source evidence
-   for how FFA darkens authored terrain, not a lighting policy (0134).
-4. **FFA's title art** — no LÖVE owner decodes map `$07` / bank `$0B`.
-5. The remaining FFA rules, actors and world coverage; packaging, hosted CI and the browser/WASM path.
-authored 3D mesh's Dark response (no source colour number, so no evidence for a lighting policy), and the
-rest of the FFA rules, actors and world coverage.
+Current focus: S017 — make the LÖVE2D session a usable product path. The script interpreter now executes
+186 of the guest's 256 opcodes, including 72 of the 80 NPC script-movement and follower opcodes. Of the
+map-$00 room-entry stories the product actually runs, only `$F3` LoadRoomInstant in area (3,8) still
+stops — but none of them run in the product yet (0157). Named next steps, in order:
+1. **Story areas fail activation** — every map-$00 area with an entry story fails `App:activate_room`
+   because the bootstrap hands the decoded spawn table where the live `RoomSpawns` is required, so no
+   entry story runs in the product (0157).
+2. **Room loads `$F4`/`$F3`** — the poison-gas area (3,8) is the one the product reaches: `$F3` to map `$00`
+   relocates the player in the connected world, a load to a map with no LÖVE world goes offstage (dark)
+   until a load returns, and `$BC` fade-to-normal is ported alongside (0156). 328 of the 511 stopped
+   programs stop at `$F4`, but only 26 of its 327 sites target map `$00`.
+3. **Quest areas** — each guest room is a quest area: entering spawns its enemies and runs its entry
+   script, killing them all runs its all-enemies-defeated script (the reward chest), and leaving runs its
+   exit script and restarts the area on return until its clear flag is set. Exit and defeated scripts are
+   decoded but never run; the reward chests also need `$C9` SetChestOpenScript1 (0155).
+4. **Packaging and hosted CI** — `.github/workflows/ci.yml` and `packaging_ci/` need their first real CI
+   run; the macOS `.app` writer is unrun and unsigned, Windows is unqualified, and the browser/WASM path
+   has no target in the tree.
+5. **The authored 3D mesh's Dark response** — needs source evidence for how FFA darkens authored terrain,
+   not a lighting policy (0134). Then the `$10` script deadlock (0041), the organic NPC action corpus
+   (0109), and the rest of the FFA rules, actors and world coverage.

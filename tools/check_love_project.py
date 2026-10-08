@@ -108,6 +108,8 @@ LUA_FILES = (
     "love/game/room_story_runner.lua",
     "love/game/room_story_runner_selftest.lua",
     "love/game/room_story_opcode_selftest.lua",
+    "love/game/room_story_special_effect.lua",
+    "love/game/room_story_special_effect_selftest.lua",
     "love/game/npc_action_family_selftest.lua",
     "love/game/room_story_events.lua",
     "love/game/room_story_session.lua",

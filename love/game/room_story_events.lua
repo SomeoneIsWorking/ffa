@@ -16,13 +16,15 @@ Events.__index = Events
 -- scriptObjectBehaviorMove and the bank03 objectBehaviorMove they dispatch to. It is injected rather
 -- than reached into, and its result carries the advance decision the runner obeys (`queued`), so no
 -- part of the queue or the stall lives here.
+-- `special_effect` is love/game/room_story_special_effect.lua, the owner of $BA's two states.
 function Events.new(progression, inventory, status, story_spawns, on_room_tile, on_player_step_start,
-    on_player_step_tick, on_player_form, on_visual_effect, audio, vitals, mana, random, npc_movement)
+    on_player_step_tick, on_player_form, on_visual_effect, audio, vitals, mana, random, npc_movement,
+    special_effect)
     local self = setmetatable({ music_requests = {}, story_spawns = story_spawns,
         on_room_tile = on_room_tile, on_player_step_start = on_player_step_start,
         on_player_step_tick = on_player_step_tick, on_player_form = on_player_form,
         on_visual_effect = on_visual_effect, vitals = vitals, mana = mana, random = random,
-        npc_movement = npc_movement }, Events)
+        npc_movement = npc_movement, special_effect = special_effect }, Events)
     local function play_music(request)
         self.music_requests[#self.music_requests + 1] = request
         if audio == nil then return { ok = true, emitted = true } end
@@ -85,6 +87,12 @@ function Events:execute(command)
         end
         return self.on_visual_effect(command)
     end
+    if command.op == "special_effect" then
+        if not self.special_effect or type(self.special_effect.start) ~= "function" then
+            return { ok = false, error = "room story special effect has no attack-table owner" }
+        end
+        return self.special_effect:start(command)
+    end
     if command.op == "set_room_tile" then
         if type(self.on_room_tile) ~= "function" then
             return { ok = false, error = "room story room-tile operation has no art owner" }
@@ -128,6 +136,13 @@ function Events:tick_visual_effect()
         return { ok = false, error = "room story visual effect has no presentation owner" }
     end
     return self.on_visual_effect({ op = "tick_visual_effect" })
+end
+
+function Events:tick_special_effect()
+    if not self.special_effect or type(self.special_effect.tick) ~= "function" then
+        return { ok = false, error = "room story special effect has no attack-table owner" }
+    end
+    return self.special_effect:tick()
 end
 
 return Events

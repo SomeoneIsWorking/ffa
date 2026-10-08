@@ -45,15 +45,16 @@ function Selftest.run(rom)
     assert(tile.ok and tile.programs[0].instructions[1].op == "set_room_tile"
         and tile.programs[0].instructions[1].tile == 0x2A
         and tile.programs[0].instructions[1].x == 4 and tile.programs[0].instructions[1].y == 5)
-    -- $82 is scriptOpCodeFullHealDummyFA's second entry and is ported; $ba is scriptOpCodeCreateEffect,
-    -- which the room story still refuses, so it is what a partial decode has to report.
-    local unsupported = Program.decode_set(string.char(0xF8, 1, 0xBA, 0x10, 0x00), {
+    -- $82 is scriptOpCodeFullHealDummyFA's second entry and is ported; $f3 is
+    -- scriptOpCodeLoadRoomInstant, which the room story still refuses, so it is what a partial decode
+    -- has to report.
+    local unsupported = Program.decode_set(string.char(0xF8, 1, 0xF3, 0x10, 0x00), {
         { bank = 13, cpu_address = 0x4000, rom_offset = 0 },
     })
     assert(unsupported.ok and unsupported.programs[0]
-        and unsupported.programs[0].unsupported.opcode == 0xBA
+        and unsupported.programs[0].unsupported.opcode == 0xF3
         and unsupported.programs[0].unsupported.at == 2)
-    assert(Program.handler_for(0x82) == 0x3947 and Program.handler_for(0xBA) == nil,
+    assert(Program.handler_for(0x82) == 0x3947 and Program.handler_for(0xF3) == nil,
         "the ported and unported opcode tables have swapped an entry")
     assert(not Program.decode_set(string.char(0x0B, 0, 0, 0), {
         { bank = 13, cpu_address = 0x4000, rom_offset = 0 },

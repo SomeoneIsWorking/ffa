@@ -1,8 +1,10 @@
+local AttackAssets = require("love.assets.attack")
 local RoomStoryEvents = require("love.game.room_story_events")
 local RoomStoryMovement = require("love.app.room_story_movement")
 local RoomStoryRunner = require("love.game.room_story_runner")
 local RoomStorySession = require("love.game.room_story_session")
 local RoomStorySpawns = require("love.game.room_story_spawns")
+local RoomStorySpecialEffect = require("love.game.room_story_special_effect")
 local RoomStoryPlayerStep = require("love.game.room_story_player_step")
 local RoomStoryVisualEffects = require("love.game.room_story_visual_effects")
 
@@ -49,6 +51,10 @@ function Bootstrap.start(app, current, facing_index)
     -- projection -- so the movement owner holds the queue and nothing else.
     local npc_movement, npc_movement_error = RoomStoryMovement.from_room(app, current)
     if not npc_movement then return { ok = false, error = npc_movement_error } end
+    -- $BA launches into the player's own attack table; its frames come from attackFrames in the ROM.
+    local special_effect = RoomStorySpecialEffect.new(app.attack_runtime,
+        function(frame_type) return AttackAssets.decode_animation_frame(app.rom_bytes, frame_type) end,
+        current.room)
     local events = RoomStoryEvents.new(app.progression, app.inventory, app.player_status,
         story_spawns, set_room_tile, function() return player_step:start() end,
         function() return player_step:tick() end,
@@ -57,7 +63,7 @@ function Bootstrap.start(app, current, facing_index)
             return app.simulation:set_form(form)
         end,
         visual_effect, app.audio_session, app.player_vitals, app.player_mana, app.random_state,
-        npc_movement)
+        npc_movement, special_effect)
     local runner = RoomStoryRunner.new(current.story_programs, events)
     if runner.error ~= "" then return { ok = false, error = runner.error } end
     local session, session_error = RoomStorySession.new(app.world, app.simulation,

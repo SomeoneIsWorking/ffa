@@ -28,7 +28,10 @@ ROM bytes are never committed and are not retained as a second gameplay state au
 
 - love/game/simulation.lua owns the deterministic state container and tick order.
 - love/game/room_npc_lifecycle.lua owns room-local NPC activation and lifetime.
-- love/game/attack_runtime.lua owns attack slots and continuation scheduling.
+- love/game/attack_runtime.lua owns attack slots and continuation scheduling. The room story's `$BA`
+  special effect (love/game/room_story_special_effect.lua) launches into this same table and drives
+  `dispatch_pass(..., script_control = true)`. Under script control the pass makes no tile query and no
+  NPC scan, because wMainGameStateFlags bits 2/3 are set.
 - love/game/player_shield_block.lua decides whether a frontal contact is blocked;
   love/game/player_shield_contact_reaction.lua owns what the world does after that decision (both
   target timers, the class `$b0` collision byte, the push, both direction bytes) and delegates the

@@ -8,6 +8,11 @@
 -- carries exactly one record per stream, so every state-08 tick is pure steering and cannot be
 -- approximated by replaying records.
 --
+-- State 07 is the script special effect (bank01 attackObjectFunction07 $5bf1): records are placed
+-- relative to the anchor object in wFireHomingTarget rather than to the player, a blocked move does
+-- not retire the slot, and the stream's terminator tears down the whole table. Its cross-slot work
+-- (the bit-3 follow-up launch and playerAttackDestroy) belongs to the table, reached through `host`.
+--
 -- Paths this port does NOT model refuse loudly rather than inventing a value: a control byte with
 -- bit 2 (the state-02 conversion), bit 3 (the +$10 follow-up frame) and control kind 5 (the
 -- flying sword) are named here so the refusal says which one occurred.
@@ -51,6 +56,7 @@ ActiveAttack.STEER_EDGE_X = 0xA1
 ActiveAttack.FUNCTION_NONE = 0
 ActiveAttack.FUNCTION_NORMAL = 1
 ActiveAttack.FUNCTION_WRAPPING = 3
+ActiveAttack.FUNCTION_EFFECT = 7
 ActiveAttack.FUNCTION_STEERING = 8
 
 local function copy_position(position)
@@ -122,19 +128,51 @@ function ActiveAttack:begin(frame_definition, attack_program, attack_facing, att
         or attack_facing < 0 or attack_facing >= ActiveAttack.FACING_COUNT then
         return false
     end
+    if not self:_install(frame_definition, attack_program, ActiveAttack.FUNCTION_NORMAL) then
+        return false
+    end
+    self.facing = attack_facing
+    self.source_position = copy_position(attack_source_position)
+    self.current_source_position = self:_position_for_record(self.current_record)
+    if frame_definition.animation_type then
+        for _, record in ipairs(self.records) do
+            if math.floor(record.control / 8) % 2 == 1 then
+                self.pending_follow_up_type = frame_definition.animation_type + 0x10
+                break
+            end
+        end
+    end
+    return true
+end
+
+-- bank01 call_01_5c9f $5c9f: playerUseWeaponOrItem's launch with function $07 written at $5cb6. The
+-- slot has no player anchor; its records are placed against the table's homing target.
+function ActiveAttack:begin_effect(frame_definition, attack_program)
+    if not frame_definition or not frame_definition.ok then
+        return false
+    end
+    if not self:_install(frame_definition, attack_program, ActiveAttack.FUNCTION_EFFECT) then
+        return false
+    end
+    self.facing = 0
+    self.source_position = nil
+    self.current_source_position = nil
+    -- $5bac: the launch primes the timer to 1, so the immediate call at $5cbb applies record 0.
+    self.speed_timer = 1
+    return true
+end
+
+function ActiveAttack:_install(frame_definition, attack_program, function_state)
     local records = attack_program and attack_program.records
     if type(records) ~= "table" or #records == 0 or frame_definition.speed_ticks <= 0 then
         return false
     end
     self.definition = frame_definition
-    self.facing = attack_facing
-    self.source_position = copy_position(attack_source_position)
     self.current_step = 0
     self.records = records
     self.current_record = records[1]
-    self.current_source_position = self:_position_for_record(self.current_record)
     self.speed_timer = frame_definition.speed_ticks
-    self.function_state = ActiveAttack.FUNCTION_NORMAL
+    self.function_state = function_state
     self.active = true
     self.unmapped = nil
     self.last_error = nil
@@ -144,14 +182,6 @@ function ActiveAttack:begin(frame_definition, attack_program, attack_facing, att
     self.gridless_calls = 0
     self.sprite_calls = 0
     self.pending_follow_up_type = nil
-    if frame_definition.animation_type then
-        for _, record in ipairs(records) do
-            if math.floor(record.control / 8) % 2 == 1 then
-                self.pending_follow_up_type = frame_definition.animation_type + 0x10
-                break
-            end
-        end
-    end
     if self.runtime == nil then
         self.runtime = ActiveAttack.blank_runtime()
     end
@@ -213,8 +243,9 @@ function ActiveAttack:_release(clear_program_step)
 end
 
 -- One dispatcher pass. Returns ok=false with a named reason for a control byte this port does not
--- model, so a case the guest ran refuses instead of silently taking the normal path.
-function ActiveAttack:tick(input_direction, placement)
+-- model, so a case the guest ran refuses instead of silently taking the normal path. `host` is the
+-- owning table, which only state 07 calls back into.
+function ActiveAttack:tick(input_direction, placement, host)
     self.last_error = nil
     if not self.active then
         return { ok = true, survivors = 0 }
@@ -228,6 +259,8 @@ function ActiveAttack:tick(input_direction, placement)
         return self:_function_wrapping(input_direction, placement)
     elseif self.function_state == ActiveAttack.FUNCTION_STEERING then
         return self:_function_steering(input_direction, placement)
+    elseif self.function_state == ActiveAttack.FUNCTION_EFFECT then
+        return self:_function_effect(placement, host)
     end
     return refusal(string.format("attack object function state %s is not modelled",
         tostring(self.function_state)))
@@ -328,6 +361,49 @@ function ActiveAttack:_function_steering(input_direction, placement)
     self.sprite_calls = self.sprite_calls + 1
     self.sprite_direction = vector.selector
     self.runtime.selector = facing
+    return { ok = true, survivors = 1 }
+end
+
+-- bank01 attackObjectFunction07 $5bf1. Only control bit 3 is read ($5c1b); the move's verdict is
+-- discarded ($5c5c), so a blocked record still advances the step and keeps the slot live.
+function ActiveAttack:_function_effect(placement, host)
+    if type(host) ~= "table" then
+        return refusal("attack object function 07 requires its owning table")
+    end
+    if not self:_speed_tick() then
+        return { ok = true, survivors = 1 }
+    end
+    local record = self.records[self.current_step + 1]
+    if record == nil then
+        -- $5c78: the terminator damages the homing target and runs playerAttackDestroy.
+        local ended = host:end_effect(self)
+        if not ended.ok then
+            return refusal(ended.error)
+        end
+        self.current_step = 0
+        return { ok = true, survivors = 0 }
+    end
+    if math.floor(record.control / 8) % 2 == 1 then
+        local launched = host:launch_follow_up(self)
+        if not launched.ok then
+            return refusal(launched.error)
+        end
+    end
+    -- $5c22-$5c4b: the destination is the anchor object's Y/X plus the record's offsets.
+    local candidate = AttackPlacement.candidate(host:effect_anchor(), record)
+    if not candidate then
+        return refusal("attack object function 07 has no unsigned-byte anchor")
+    end
+    local delta_y = byte(candidate.y - self.runtime.source_y)
+    local delta_x = byte(candidate.x - self.runtime.source_x)
+    local _, refusal_message = self:_move_gridless(record.sprite_selector, delta_y, delta_x,
+        placement, candidate)
+    if refusal_message then
+        return refusal(refusal_message)
+    end
+    self.current_step = byte(self.current_step + 1)
+    self.sprite_calls = self.sprite_calls + 1
+    self.sprite_direction = record.sprite_selector
     return { ok = true, survivors = 1 }
 end
 

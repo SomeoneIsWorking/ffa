@@ -5,6 +5,7 @@ local Target = require("love.game.target")
 local WeaponDamage = require("love.game.weapon_damage")
 local MagicDamage = require("love.game.magic_damage")
 local AttackPlacement = require("love.game.attack_record_placement")
+local AttackAssets = require("love.assets.attack")
 
 -- The seven-slot attack-object table and its dispatcher pass (bank01
 -- runPlayerAttackObjectFunctions $52b3). One pass walks all seven slots and runs whichever
@@ -30,6 +31,23 @@ AttackRuntime.SLOT_COUNT = 7
 -- all three of its samples (launch frame $01e0, one tick before expiry, expiry).
 AttackRuntime.SPECIAL_ATTACK_TICKS = 480
 
+-- bank01 call_01_5db6 $5dbe writes $0a to wPlayerCurrentAttackTypeAndFacing, which
+-- playerUseWeaponOrItem $5bd6 adds to the frame pointer: the first stream word after the header.
+AttackRuntime.EFFECT_STREAM_INDEX = (0x0A - AttackAssets.FRAME_FIXED_BYTES) / 2
+AttackRuntime.EFFECT_FRAME_DELTA = 0x10
+-- bank01 $5c80: only a class-$50 slot damages the homing target when its stream ends.
+AttackRuntime.EFFECT_DAMAGE_COLLISION_FLAGS = 0x50
+
+-- Script control sets wMainGameStateFlags bits 2/3: moveGridlessObject skips the tile check (bank00
+-- $091b) and moveObject skips checkNpcsForCollisions ($0973), so the move is never refused.
+local function script_controlled_placement()
+    return { allowed = true }
+end
+
+local function failure(message)
+    return { ok = false, error = message }
+end
+
 
 function AttackRuntime.new()
     return setmetatable({
@@ -48,6 +66,9 @@ function AttackRuntime.new()
         last_pass = nil,
         slots = {},
         special_timer = 0,
+        homing_target = nil,
+        attack_animation_frame = 0,
+        frame_source = nil,
     }, AttackRuntime)
 end
 
@@ -135,7 +156,9 @@ end
 --
 -- `ran` is whether the pass had a slot to dispatch into and `survivors` is the guest's C. They are
 -- not the same question, and the lifecycle owner needs the second one.
-function AttackRuntime:dispatch_pass(targets, input_direction)
+--
+-- `script_control` is wMainGameStateFlags bits 2/3 during a script: no tile verdict and no scan.
+function AttackRuntime:dispatch_pass(targets, input_direction, script_control)
     local ran = false
     local survivors = 0
     for index = 1, AttackRuntime.SLOT_COUNT do
@@ -146,10 +169,12 @@ function AttackRuntime:dispatch_pass(targets, input_direction)
             -- record application that never reached the seam -- one that only waited on the speed timer
             -- -- did not scan, which is the frequency the guest's own recovery transition depends on.
             local applied = false
-            local result = slot:tick(input_direction or 0, function(active, candidate)
-                applied = true
-                return self:_placement_verdict(active, candidate)
-            end)
+            local placement = script_control and script_controlled_placement
+                or function(active, candidate)
+                    applied = true
+                    return self:_placement_verdict(active, candidate)
+                end
+            local result = slot:tick(input_direction or 0, placement, self)
             if not result.ok then
                 -- The same refusal as the launch: the slot that refused stops and contributes no
                 -- survivor, and the rest of the table is untouched.
@@ -217,6 +242,85 @@ end
 
 function AttackRuntime:special_timer_remaining()
     return self.special_timer
+end
+
+-- bank01 call_01_5db6 ($5db6), reached only from bank00 specialEffectInit ($0ece). `anchor` is the
+-- anchor object's unsigned Y/X, stored as wFireHomingTarget; `frame_source(type)` decodes
+-- attackFrames[type]. The caller then drives dispatch_pass under script control.
+function AttackRuntime:begin_special_effect(frame_type, anchor, frame_source)
+    if type(frame_source) ~= "function" or type(self.sound_effect_request) ~= "function" then
+        return failure("special effect requires an attack-frame source and a sound effect boundary")
+    end
+    if type(frame_type) ~= "number" or frame_type < 0 or frame_type > 0xFF
+        or frame_type ~= math.floor(frame_type) then
+        return failure("special effect frame type must be an unsigned byte")
+    end
+    if not AttackPlacement.candidate(anchor, { source_x_offset = 0, source_y_offset = 0 }) then
+        return failure("special effect anchor must be unsigned object pixels")
+    end
+    self.homing_target = { x = anchor.x, y = anchor.y }
+    self:_destroy_all()
+    self.frame_source = frame_source
+    self.attack_animation_frame = (frame_type - AttackRuntime.EFFECT_FRAME_DELTA) % 256
+    return self:_launch_effect_frame(nil)
+end
+
+-- bank01 call_01_5c9f ($5c9f): launch attackFrames[wPlayerAttackAnimationFrame + $10] as function
+-- $07 and run attackObjectFunction07 once. `requester` is the state-07 slot whose bit-3 record asked.
+function AttackRuntime:_launch_effect_frame(requester)
+    local frame_type = (self.attack_animation_frame + AttackRuntime.EFFECT_FRAME_DELTA) % 256
+    -- $5b6d: playerUseWeaponOrItem stores the frame type before it reads the pointer.
+    self.attack_animation_frame = frame_type
+    local frame, frame_error = self.frame_source(frame_type)
+    if not frame then
+        return failure(string.format("special effect frame $%02x has no attack frame: %s", frame_type,
+            tostring(frame_error)))
+    end
+    local index = frame.object_id
+    if type(index) ~= "number" or index < 0 or index >= AttackRuntime.SLOT_COUNT then
+        return failure(string.format("special effect frame $%02x names no attack slot", frame_type))
+    end
+    if requester and requester.slot == index then
+        return failure(string.format("special effect follow-up frame $%02x launches into the same slot %d"
+            .. " that requested it, which is not modelled", frame_type, index))
+    end
+    local stream = frame.programs and frame.programs[AttackRuntime.EFFECT_STREAM_INDEX + 1]
+    local slot = self.slots[index + 1] or ActiveAttack.new(index)
+    slot.slot = index
+    if not stream or not slot:begin_effect(frame, stream) then
+        return failure(string.format("special effect frame $%02x has no stream to launch", frame_type))
+    end
+    self.slots[index + 1] = slot
+    -- $5be9: playSFX masks the request to seven bits.
+    local played = self.sound_effect_request(stream.launch_sfx % 0x80)
+    assert(played ~= nil, "the attack runtime sound effect boundary refused a request")
+    local launched = slot:tick(0, script_controlled_placement, self)
+    if not launched.ok then
+        self.last_error = launched.error
+        self:_retire_slot(index)
+        return failure(launched.error)
+    end
+    return { ok = true, slot = index, frame_type = frame_type }
+end
+
+-- The three state-07 callbacks (bank01 attackObjectFunction07 $5bf1).
+function AttackRuntime:effect_anchor()
+    return self.homing_target
+end
+
+function AttackRuntime:launch_follow_up(slot)
+    return self:_launch_effect_frame(slot)
+end
+
+-- $5c78-$5c8d. damageNpc ($48d7) finds no NPC record for the anchor object and returns, and
+-- bossTakeDamage ($45fa) only spends wDamageDoneToBoss, which no boss runtime here accumulates.
+function AttackRuntime:end_effect(slot)
+    if slot.runtime.collision_flags == AttackRuntime.EFFECT_DAMAGE_COLLISION_FLAGS
+        and not self.homing_target then
+        return failure("special effect stream ended with no homing target to damage")
+    end
+    self:_destroy_all()
+    return { ok = true }
 end
 
 -- bank01 playerAttackObjectInit ($59d0) resets one slot: collision class $40, the $00f8 start

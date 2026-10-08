@@ -5,7 +5,7 @@ status: resolved
 symptom: Room entry executes only a subset of the source story suffix; player-step, chocobo-form, fade, and screen-shake operations remain explicit boundaries, so complete natural dialogue coverage is not established.
 tags: love,room,story,scripts,S017
 created: 2026-09-12
-updated: 2026-10-04
+updated: 2026-10-08
 state-items: S017
 ---
 
@@ -48,8 +48,8 @@ collision owner unchanged. `$80` advances the shared fixed-step simulation to th
 boundary and completes blocked moves as a source action. `$a0`/`$a1` now perform Chocobo/Chocobot
 conversion through the player-form owner, including the nearest-8-pixel snap, source collision
 classes, combat suppression, and decoded form tile-order pages. `$bd` fade-to-black, `$bf` flash, and
-`$fb` screen shake now have source-timed LÖVE presentation owners. The real corpus now retains `$ba`
-special effects and `$f3` instant room loads as explicit boundaries.
+`$fb` screen shake now have source-timed LÖVE presentation owners. `$ba` special effects are ported
+(below); `$f3` instant room loads remain an explicit boundary.
 Room music is currently recorded as a semantic request, not played.
 
 ## Resolution (2026-10-04) — opcode coverage measured against the guest's own dispatch table
@@ -87,18 +87,45 @@ index in the product meant the wrong bit — see issue 0154. `Progression` mappe
 while `getScriptFlag` derives the bit from the complement of the flag number, so all 128 were
 bit-inverted. The byte-level oracle could not see it because bytes round-trip either way.
 
+## Resolution (2026-10-08) — `$BA` scriptOpCodeCreateEffect
+
+`$BA` (bank00 `$0EB2`) is ported, with three operand bytes A = effect frame, E = column, D = row.
+`love/game/room_story_special_effect.lua` owns the opcode's two states. specialEffectInit (`$0ECE`)
+places the anchor where createObject puts it, at `((E+1)*8, (D+2)*8)` object pixels, and launches
+through `AttackRuntime:begin_special_effect`. That is bank01 call_01_5db6: wFireHomingTarget,
+playerAttackDestroy, stream 0 and call_01_5c9f. specialEffectAnimate (`$0EEF`) runs one dispatcher
+pass per frame and lets the runner advance only on a zero-survivor pass. The effect uses the player's
+own seven-slot table because the guest shares `wAttackFrameFunctions`. `love/game/active_attack.lua`
+gains function state 07 (attackObjectFunction07 `$5BF1`), which:
+
+- places records relative to the anchor;
+- reads only control bit 3, the `+$10` follow-up launched before the record is placed;
+- ignores a blocked move;
+- runs playerAttackDestroy on the terminator.
+
+During a script, wMainGameStateFlags bits 2/3 are set, so the pass makes no tile query and no NPC
+scan.
+
+The ROM's frame `$10` chains to `$20` and then to `$30`, because record 0 of `$20` carries control
+`$58`. Frame `$10`'s terminator ends the effect, which holds the script for 29 passes.
+`love/game/room_story_special_effect_selftest.lua` proves this with the ROM's frames through the
+shipping decoder, runner and table. Room (7,3)'s entry story, root `$38FB6`, now decodes to `end` in
+the root and all six called programs.
+
+Measured with `tools/check_room_script_opcodes.py`: **186 / 256** execute, 53 of them reached by the
+real corpus, over 4875 instructions in 1470 programs. **511** programs stop across 27 distinct
+opcodes, down from 519. The individually ported count is 39.
+
 ## Still refusing, by name
 
-143 opcodes refuse with `opcode $xx at $yyyy is not ported (guest handler $hhhh)`. The largest blocks are
-the NPC script-movement families (`$10-$1B`, `$20-$2B`, … `$70-$7B`) and follower (`$90-$9B`) — 80
-opcodes needing `checkForFollower` `00:28C2`, `scriptObjectBehaviorMove` `00:2879` and bank03
-`objectBehaviorMove`; doors `$E0-$E7` needing the `wDoorStates` bit plus `getDoorLocationPointers`
-metatile redraw; room loads `$F3`/`$F4` at `00:11CE`/`00:11B7`; scrolls `$E8-$EB`; and `$09`/`$0A`,
-`$C9-$CB`, `$DE`, `$DC`/`$DD`, `$BA`, `$BC`/`$BE`, `$B6-$B9`, `$81-$8F`, `$A2-$A6`, `$AC-$AE`, `$AF`,
-`$AA`, `$AB`, `$A9`, `$AD`, `$FE`, `$F6`, `$C6`, `$C8`, `$D3`, `$FF`.
+70 opcodes refuse with `opcode $xx at $yyyy is not ported (guest handler $hhhh)`;
+`tools/check_room_script_opcodes.py` prints the whole list by guest routine. The largest blocks are
+doors `$E0-$E7`, which need the `wDoorStates` bit plus `getDoorLocationPointers` metatile redraw. The
+others are room loads `$F3`/`$F4` at `00:11CE`/`00:11B7`, scrolls `$E8-$EB`, the eight NPC/follower
+set-position rows (`$19` … `$99`), and the player-sprite and movement opcodes in `$81-$8F` and
+`$A2-$A6`.
 
-**539 real programs stop at one of these**, across 35 distinct opcodes. That is the honest remaining
-reach of S007, and it is why the answer is a measured 34 rather than a claim of completion.
+**511 real programs stop at one of these**, across 27 distinct opcodes (measured 2026-10-08).
 
 `$DC`/`$DD` set `wWindowFlags` bit 1, which `drawText` consults to stop waiting for input. No LÖVE
 message owner reads that flag, so the opcode refuses rather than recording a flag nothing reads.

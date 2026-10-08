@@ -58,6 +58,7 @@ local OP = {
     [0xA0] = { name = "player_on_chocobo", shape = "none", handler = 0x0194 },  -- scriptOpCodePlayerOnChocobo, bank00 $0194
     [0xA1] = { name = "player_on_chocobot", shape = "none", handler = 0x01A3 },  -- scriptOpCodePlayerOnChocobot, bank00 $01A3
     [0xB0] = { name = "set_room_tile", shape = "room_tile", handler = 0x0F1E },  -- scriptOpCodeSetRoomTile, bank00 $0F1E
+    [0xBA] = { name = "special_effect", shape = "special_effect", handler = 0x0EB2 },  -- scriptOpCodeCreateEffect, bank00 $0EB2
     [0xBD] = { name = "fade_to_black", shape = "none", handler = 0x1046 },  -- scriptOpCodeFadeToBlack, bank00 $1046
     [0xBF] = { name = "flash_screen", shape = "none", handler = 0x0FE0 },  -- scriptOpCodeFlashScreen, bank00 $0FE0
     [0xC0] = { name = "full_heal", shape = "none", handler = 0x3947 },
@@ -353,6 +354,18 @@ local function decode_one(rom, source)
             if not y then return failure(err) end
             cursor = cursor + 3
             instruction.tile, instruction.x, instruction.y = tile, x, y
+        elseif shape == "special_effect" then
+            -- specialEffectInit (bank00 $0ece) reads A = effect frame, then E = column, then D = row.
+            local effect, err = read_byte(rom, cursor, limit, "sCREATE_EFFECT frame")
+            if not effect then return failure(err) end
+            local x
+            x, err = read_byte(rom, cursor + 1, limit, "sCREATE_EFFECT column")
+            if not x then return failure(err) end
+            local y
+            y, err = read_byte(rom, cursor + 2, limit, "sCREATE_EFFECT row")
+            if not y then return failure(err) end
+            cursor = cursor + 3
+            instruction.effect, instruction.x, instruction.y = effect, x, y
         elseif shape == "npc_movement" then
             -- No operand bytes: every handler in this family is six instructions that read nothing
             -- from the script pointer. The row number, the follower's branch and the action byte are
@@ -453,6 +466,11 @@ function Program.validate(program)
             if size ~= 4 or not valid_byte(instruction.tile)
                 or not valid_byte(instruction.x) or not valid_byte(instruction.y) then
                 return failure("room story room-tile instruction has invalid size or bytes")
+            end
+        elseif shape == "special_effect" then
+            if size ~= 4 or not valid_byte(instruction.effect)
+                or not valid_byte(instruction.x) or not valid_byte(instruction.y) then
+                return failure("room story special-effect instruction has invalid size or bytes")
             end
         elseif shape == "npc_movement" then
             if size ~= 1 or not valid_byte(instruction.npc) or instruction.npc > 7 then

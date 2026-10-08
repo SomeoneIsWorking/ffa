@@ -57,7 +57,7 @@ end
 
 function AttackAssets.decode_program(rom, sprite_offset, max_records)
     max_records = max_records or AttackAssets.MAX_PROGRAM_RECORDS
-    if type(rom) ~= "string" or sprite_offset < 1 or sprite_offset >= #rom then
+    if type(rom) ~= "string" or sprite_offset < 2 or sprite_offset >= #rom then
         return failure(string.format("ROM has %d bytes; attack program sprite byte $%x is outside the image",
             type(rom) == "string" and #rom or 0, sprite_offset))
     end
@@ -76,6 +76,8 @@ function AttackAssets.decode_program(rom, sprite_offset, max_records)
             return {
                 ok = true,
                 sprite_offset = sprite_offset,
+                -- bank01 playerUseWeaponOrItem $5be5-$5be9: the launch sound is two bytes before the stream.
+                launch_sfx = read_byte(rom, sprite_offset - 2),
                 records = records,
                 terminator_offset = cursor,
                 terminator_control = read_byte(rom, cursor - 1),
