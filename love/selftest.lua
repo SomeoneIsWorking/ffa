@@ -384,6 +384,7 @@ if love and love.filesystem then
     real_fs = {
         read = function(_, path) return assert(love.filesystem.read(path)) end,
         exists = function(_, path) return love.filesystem.getInfo(path) ~= nil end,
+        list = function(_, path) return love.filesystem.getDirectoryItems(path) end,
     }
 else
     real_fs = {
@@ -397,6 +398,12 @@ else
             local file = io.open(path, "rb")
             if file then file:close() end
             return file ~= nil
+        end,
+        list = function(_, path)
+            local items, pipe = {}, assert(io.popen("ls " .. path))
+            for line in pipe:lines() do items[#items + 1] = line end
+            pipe:close()
+            return items
         end,
     }
 end
@@ -418,6 +425,7 @@ assert(require("love.assets.map00_art_selftest").run(real_rom)
     and require("love.game.room_story_special_effect_selftest").run(real_rom)
     and require("love.render.ffa_hud_selftest").run(real_rom))
 assert(require("love.app.room_session_selftest").run(real_fs, real_rom))
+assert(require("love.app.room_story_activation_selftest").run(real_fs, real_rom))
 local source_spawns = assert(NpcSpawnAssets.decode(real_rom))
 local spawnable_npcs = assert(NpcSpawnableAssets.decode(real_rom, source_spawns))
 assert(spawnable_npcs.actor_count == 182 and spawnable_npcs.definitions[0x11]

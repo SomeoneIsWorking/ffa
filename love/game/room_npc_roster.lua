@@ -56,7 +56,8 @@ function RoomRoster.from_room(npc_assets, scripts, spawn_table, map_collision, r
     local activation = context:activate(room)
     if not activation.ok then return failure(activation.error) end
     if not activation.active then
-        return { entries = {}, definitions = {}, behavior_table = behavior_table, activation = activation }
+        return { entries = {}, definitions = {}, behavior_table = behavior_table, activation = activation,
+            spawns = context.spawns }
     end
     local definitions = {}
     local placement = Placement.new(map_collision, definitions, room)
@@ -92,7 +93,7 @@ function RoomRoster.from_room(npc_assets, scripts, spawn_table, map_collision, r
         end)
     if not result.ok then return failure(result.error) end
     return { entries = entries, definitions = definitions, behavior_table = behavior_table,
-        activation = activation, requests = result.requests }
+        activation = activation, requests = result.requests, spawns = context.spawns }
 end
 
 return RoomRoster

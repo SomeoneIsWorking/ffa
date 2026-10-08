@@ -15,7 +15,7 @@ function Bootstrap.start(app, current, facing_index)
         or not current.story_programs[current.story_source.rom_offset] then
         return { ok = true, started = false }
     end
-    local story_spawns, spawn_error = RoomStorySpawns.new(app.room_session.spawns,
+    local story_spawns, spawn_error = RoomStorySpawns.new(current.spawns,
         app.room_session.npcs, current.lifecycle, current.map_collision, current.room,
         app.simulation, app.world, app.random_state,
         function(spawn_types)

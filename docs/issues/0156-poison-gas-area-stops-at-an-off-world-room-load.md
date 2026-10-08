@@ -9,6 +9,11 @@ updated: 2026-10-08
 state-items: S007, S017
 ---
 
+## Reachability
+
+Area (3,8) has no authored terrain in `data/diorama/terrain`, so the product cannot enter it until it is
+authored (S015); the plan below stands but is unobservable before then.
+
 ## Guest behaviour
 
 Entry script `script_03d6` (`0e:4f39`), gated on `!wScriptFlags05.0`:

@@ -30,6 +30,7 @@ LUA_FILES = (
     "love/app/room_story_bootstrap.lua",
     "love/app/room_session.lua",
     "love/app/room_session_selftest.lua",
+    "love/app/room_story_activation_selftest.lua",
     "love/assets/player.lua",
     "love/assets/player_selftest.lua",
     "love/assets/rom_source.lua",

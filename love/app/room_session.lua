@@ -62,6 +62,7 @@ function RoomSession:activate(position, force)
     local record = self.scripts.rooms[room.z * 16 + room.x + 1]
     self.current = { actors = roster.entries, lifecycle = lifecycle,
         spawn_types = roster.activation.spawn_types,
+        spawns = roster.spawns,
         script_index = roster.activation.script_index,
         room = roster.activation.room,
         map_collision = collision,

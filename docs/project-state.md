@@ -31,21 +31,19 @@ Android is inapplicable: no package, Activity/SAF flow, touch layer or performan
 Current focus: S017 — make the LÖVE2D session a usable product path. The script interpreter now executes
 186 of the guest's 256 opcodes, including 72 of the 80 NPC script-movement and follower opcodes. Of the
 map-$00 room-entry stories the product actually runs, only `$F3` LoadRoomInstant in area (3,8) still
-stops — but none of them run in the product yet (0157). Named next steps, in order:
-1. **Story areas fail activation** — every map-$00 area with an entry story fails `App:activate_room`
-   because the bootstrap hands the decoded spawn table where the live `RoomSpawns` is required, so no
-   entry story runs in the product (0157).
-2. **Room loads `$F4`/`$F3`** — the poison-gas area (3,8) is the one the product reaches: `$F3` to map `$00`
+stops. Only 2 of the 21 story areas, (7,3) and (8,7), have authored terrain, so those are the stories the
+product can reach; both start through the App (0157). Named next steps, in order:
+1. **Room loads `$F4`/`$F3`** — the poison-gas area (3,8) needs this, once its terrain is authored: `$F3` to map `$00`
    relocates the player in the connected world, a load to a map with no LÖVE world goes offstage (dark)
    until a load returns, and `$BC` fade-to-normal is ported alongside (0156). 328 of the 511 stopped
    programs stop at `$F4`, but only 26 of its 327 sites target map `$00`.
-3. **Quest areas** — each guest room is a quest area: entering spawns its enemies and runs its entry
+2. **Quest areas** — each guest room is a quest area: entering spawns its enemies and runs its entry
    script, killing them all runs its all-enemies-defeated script (the reward chest), and leaving runs its
    exit script and restarts the area on return until its clear flag is set. Exit and defeated scripts are
    decoded but never run; the reward chests also need `$C9` SetChestOpenScript1 (0155).
-4. **Packaging and hosted CI** — `.github/workflows/ci.yml` and `packaging_ci/` need their first real CI
+3. **Packaging and hosted CI** — `.github/workflows/ci.yml` and `packaging_ci/` need their first real CI
    run; the macOS `.app` writer is unrun and unsigned, Windows is unqualified, and the browser/WASM path
    has no target in the tree.
-5. **The authored 3D mesh's Dark response** — needs source evidence for how FFA darkens authored terrain,
+4. **The authored 3D mesh's Dark response** — needs source evidence for how FFA darkens authored terrain,
    not a lighting policy (0134). Then the `$10` script deadlock (0041), the organic NPC action corpus
    (0109), and the rest of the FFA rules, actors and world coverage.
