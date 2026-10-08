@@ -11,8 +11,10 @@ state-items: S007, S017
 
 ## Reachability
 
-Area (3,8) has no authored terrain in `data/diorama/terrain`, so the product cannot enter it until it is
-authored (S015); the plan below stands but is unobservable before then.
+Area (3,8) is authored (issue 0161) and `love/app/authored_reach_selftest.lua` walks the New Game
+spawn into it through the App, which starts this story. Ticked, the story takes the two steps and
+the fade, then refuses with "room story flag branch target is unavailable": the `wScriptFlags0D.7`
+test at `$38f40` continues at `$38f47` on both paths, and that is the `$F3` the program decoder stops before.
 
 ## Guest behaviour
 

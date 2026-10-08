@@ -9,7 +9,8 @@ local LEVEL_COLORS = {
 }
 
 local function color_for(level, side)
-    local base = LEVEL_COLORS[(level % #LEVEL_COLORS) + 1]
+    -- Levels sit on the 1/16 lattice and may be negative; the palette cycles per whole level.
+    local base = LEVEL_COLORS[(math.floor(level) % #LEVEL_COLORS) + 1]
     local shade = side and 0.68 or 1
     return { base[1] * shade, base[2] * shade, base[3] * shade, 1 }
 end
@@ -66,7 +67,7 @@ local function append_cells(vertices, cells, include_tops)
             if adjacent < cell.level then
                 side(vertices, { x0 = cell.x, x1 = cell.x + 1,
                     z0 = cell.z, z1 = cell.z + 1,
-                    y0 = math.max(0, adjacent), y1 = cell.level, facing = neighbor.facing })
+                    y0 = adjacent, y1 = cell.level, facing = neighbor.facing })
             end
         end
     end

@@ -72,11 +72,13 @@ function Terrain:_parse_room(room_x, room_z, text, path)
             rows[#rows + 1] = values
         elseif row[1] == "climb" then
             assert(#row == 12, string.format("%s climb has unexpected fields", path))
+            -- Navigation is in source coordinates, so the guest path (fields 2-5) is the corridor;
+            -- the world path only places the vine's presentation (TerrainLayout::project_climb).
             self.climbs[#self.climbs + 1] = {
-                start_x = number(row[6], path) + room_x * ROOM_WIDTH,
-                start_z = number(row[7], path) + room_z * ROOM_HEIGHT,
-                end_x = number(row[8], path) + room_x * ROOM_WIDTH,
-                end_z = number(row[9], path) + room_z * ROOM_HEIGHT,
+                start_x = number(row[2], path) + room_x * ROOM_WIDTH,
+                start_z = number(row[3], path) + room_z * ROOM_HEIGHT,
+                end_x = number(row[4], path) + room_x * ROOM_WIDTH,
+                end_z = number(row[5], path) + room_z * ROOM_HEIGHT,
                 bottom = number(row[10], path),
                 top = number(row[11], path),
                 half_width = number(row[12], path),

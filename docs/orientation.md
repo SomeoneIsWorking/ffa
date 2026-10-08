@@ -50,6 +50,8 @@ ROM bytes are never committed and are not retained as a second gameplay state au
   direction byte and the player's `$40` bit.
 - love/game/window_transition.lua owns source-timed window rows.
 - love/game/save_controller.lua owns user-facing save/load transactions.
+- love/world/terrain.lua owns walkability: a step keeps its level, or crosses a climb's guest path
+  between exactly its two levels. data/diorama/terrain/README.md is the authoring guide.
 - love/world/support_geometry.lua owns support queries for authored terrain.
 - love/render/projection.lua owns the shared camera projection basis.
 - love/render/diorama.lua composes GPU resources and draw passes.
@@ -152,3 +154,4 @@ neighbouring rule.
     luajit love/selftest.lua
     python3 tools/check_love_project.py
     uv run --frozen python scripts/verify.py
+    uv run --frozen python tools/aom_room_reference.py room 3,7   # needs the private AoM cache

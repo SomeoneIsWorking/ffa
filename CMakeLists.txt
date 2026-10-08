@@ -655,3 +655,13 @@ add_test(NAME plateau_heights_selftest
                  ${CMAKE_CURRENT_SOURCE_DIR}/tools/check_plateau_heights.py --selftest)
 set_tests_properties(plateau_heights_selftest
                      PROPERTIES WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
+# The AoM cache decode, floor sampling, per-room draft and compare on synthetic caches; the real
+# measurements need the private cache and stay maintainer commands.
+add_test(NAME aom_plateau_measurement_selftest
+         COMMAND ${Python3_EXECUTABLE}
+                 ${CMAKE_CURRENT_SOURCE_DIR}/tools/measure_plateau_heights.py --selftest)
+add_test(NAME aom_room_reference_selftest
+         COMMAND ${Python3_EXECUTABLE}
+                 ${CMAKE_CURRENT_SOURCE_DIR}/tools/aom_room_reference.py --selftest)
+set_tests_properties(aom_plateau_measurement_selftest aom_room_reference_selftest
+                     PROPERTIES WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})

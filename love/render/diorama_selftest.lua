@@ -22,6 +22,15 @@ function Selftest.run()
     assert(geometry.vertices[7][2] == 2 and geometry.vertices[7][3] == 2
         and geometry.vertices[13][2] == 0 and geometry.vertices[15][2] == 2,
         "support cap and cliff side must retain distinct world-space heights")
+    local stepped = TerrainGeometry.build({ support_caps = {}, support_sides = {},
+        cells = { { x = 0, z = 0, level = 0 }, { x = 1, z = 0, level = -0.5 } } })
+    local side_low, side_high = math.huge, -math.huge
+    for index = 7, 12 do
+        side_low = math.min(side_low, stepped.vertices[index][2])
+        side_high = math.max(side_high, stepped.vertices[index][2])
+    end
+    assert(stepped.face_count == 3 and side_low == -0.5 and side_high == 0,
+        "a floor beside a sunken authored cell must close the gap down to that cell's level")
     local projection = Projection.new({ x = 0, y = 2, z = 2 }, 800, 600, geometry.depth_extent)
     local centre_x, centre_y = projection:screen({ x = 0, y = 2, z = 2 })
     local _, raised_y = projection:screen({ x = 0, y = 3, z = 2 })
