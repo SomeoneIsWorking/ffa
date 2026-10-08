@@ -41,10 +41,10 @@ sys.path.insert(0, str(ROOT / "tools" / "extract"))
 
 import aom_world_cache as cache                                         # noqa: E402
 import check_plateau_heights as plateaus                                # noqa: E402
-from collision_classes import FIELDS                                    # noqa: E402
 from contact_sheet import point_arg, room_grid                          # noqa: E402
 from dump_room import render_room, write_png                            # noqa: E402
 from ffa_rom import Rom, RomError, read_map_headers, read_map_rooms, read_metatiles  # noqa: E402
+from ffa_room_cells import LAND_LABELS, land_class                      # noqa: E402
 
 OUT_DIR = ROOT / "scratch/aom-reference"
 PER_CELL = 16
@@ -58,8 +58,6 @@ MIN_COVERAGE = SAMPLES_PER_CELL // 2
 TOLERANCE = 0.5
 ROOM_W, ROOM_H = cache.ROOM_CELLS_W, cache.ROOM_CELLS_H
 FRAMES = ("source", "world")
-LAND_MASK, LAND_LABELS = next(value for name, value in FIELDS.items() if name.startswith("land "))
-OPEN_LAND = LAND_MASK
 
 
 class RoomReferenceError(ValueError):
@@ -139,12 +137,6 @@ def fmt(value: float | None) -> str:
 
 def label(value: float | None) -> str:
     return "--" if value is None else f"{round(value, 1):g}"
-
-
-def land_class(word: int) -> str:
-    """open / half / door, from collision_classes' transcription of checkTileCollision .land."""
-    land = word & LAND_MASK
-    return "open" if land == OPEN_LAND else ("door" if land == 0 else "half")
 
 
 def draft_rows(reference: list[list[CellReference]], quantum: float) -> list[str]:

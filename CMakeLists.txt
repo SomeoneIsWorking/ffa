@@ -663,5 +663,9 @@ add_test(NAME aom_plateau_measurement_selftest
 add_test(NAME aom_room_reference_selftest
          COMMAND ${Python3_EXECUTABLE}
                  ${CMAKE_CURRENT_SOURCE_DIR}/tools/aom_room_reference.py --selftest)
-set_tests_properties(aom_plateau_measurement_selftest aom_room_reference_selftest
+# Every room-draft rule (levels, climbs, seams, corridor touch, local reach) on synthetic rooms,
+# checked through the shipping Lua owners under luajit.
+add_test(NAME room_draft_selftest
+         COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tools/room_draft.py --selftest)
+set_tests_properties(aom_plateau_measurement_selftest aom_room_reference_selftest room_draft_selftest
                      PROPERTIES WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})

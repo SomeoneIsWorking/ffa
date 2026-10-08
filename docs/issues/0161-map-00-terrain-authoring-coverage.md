@@ -42,7 +42,34 @@ every judged cell of 13 of the 14 calibrated plateaus within it in the source fr
 all 12 misses are component 1, the terraced (15,0) corner authored as one 2-cell plateau. In the
 world frame every judged cell of (7,5) and (7,6), the rooms staged against AoM, is within 0.5.
 
+## Drafting from AoM
+
+`tools/room_draft.py` drafts a room from AoM's collision alone (README "Drafting a room"); FFA land is
+reported beside it, not used. Draft plus check takes 0.3–0.7 s per room once a column of AoM is
+sampled (about 3 s per new column; 12 s on the first room of a run, which loads the cache).
+
+- Pilots: the (3,7) and (3,8) drafts pass the check and the App reach gate (161 half-cell steps).
+  (3,7) differs from the committed file on 20 cells, (3,8) on 8, all where AoM and FFA disagree
+  (8 and 4 cells AoM walks that FFA blocks; none the other way). Neither committed file passes the
+  AoM-derived App contract until its draft is promoted; the committed (3,7) climbs also use
+  half-width 0.5, which the corridor check rejects.
+- The 14 unreachable rooms, 8 reachable neighbours and the pilots (24 drafts): 22 pass. (7,5) and
+  (8,5) fail only where `00-map.terrain` supports authored for the old layout override drafted cells
+  or walk into cells AoM blocks.
+- Unauthored ring (2,7) (2,8) (3,9) (4,7) (4,8) (5,8) (6,8) (7,8) (8,8) (9,7) (10,7) with the
+  pilots: 12/13 pass; (9,7) fails against committed (8,7), which walks a cell AoM blocks. Spawn
+  reach goes from 36 to 44 rooms.
+- Re-drafting all 35 committed rooms: 30 pass; the 5 failures are cells `00-map.terrain` supports
+  override (and blocked cells those supports let movement enter). The spawn then
+  no longer reaches (3,8): AoM's room collision separates the spawn's lowland from the west by
+  one-cell water strips at -0.5 (e.g. cells (52..54,53), (54..61,57)) with no bridge surface. The
+  drafts flag them as possible crossings; the crossing is not decidable from collision alone.
+  AoM's own movement step (`src/app/native_world_navigation.cpp`: floor mask `$07` including water,
+  1.0-cell step) would walk them, and also nearly every water and `$02` cap cell, so it cannot be
+  the drafting rule as it stands.
+
 ## Next
 
-Author the unreached and unauthored rooms one at a time with the `room` draft and preview, starting
-with a path from the spawn to (7,3) and to the remaining story areas.
+Decide the water-strip crossings (and whether AoM carries bridges outside room collision), then
+review and promote the pilot drafts with the App contract, re-draft the older rooms and their
+supports, and continue outward in dependency order.

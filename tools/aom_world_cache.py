@@ -112,17 +112,14 @@ def edge(a, b, p) -> float:
     return (b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0])
 
 
-def rasterize_floors(rooms: list[CacheRoom], per_cell: int) \
-        -> tuple[dict[int, set[tuple[int, int]]], int, int]:
-    """Sample every room's floor-mask collision at `per_cell` samples per FFA cell.
+def floor_samples(rooms: list[CacheRoom], per_cell: int):
+    """Every floor-mask collision sample at `per_cell` samples per FFA cell.
 
-    Returns {level: {(x, world_z)}} in lattice units, where level is the interpolated height
-    rounded to the same lattice, plus the retained and out-of-room sample counts.
+    Yields (x, world_z, height, mask, normal_y, inside_room) in lattice sample units, with the
+    interpolated height in cells and the triangle's unit normal Y (1 flat, 0 vertical).
     """
     step = 1.0 / per_cell
     map_w, map_h = MAP_CELLS_W * per_cell, MAP_CELLS_H * per_cell
-    occupied: dict[int, set[tuple[int, int]]] = collections.defaultdict(set)
-    retained = rejected = 0
     for room in rooms:
         if room.x >= MAP_ROOMS_W or room.y >= MAP_ROOMS_H:
             continue  # AoM's appended y=16 row sits outside the canonical FFA crop
@@ -137,6 +134,7 @@ def rasterize_floors(rooms: list[CacheRoom], per_cell: int) \
             denominator = (b[0] - a[0]) * (c[2] - a[2]) - (b[2] - a[2]) * (c[0] - a[0])
             if abs(denominator) <= 1e-4:
                 continue
+            normal_y = normal_up(a, b, c)
             for z in range(max(0, math.floor(min(a[2], b[2], c[2]) / step)),
                            min(map_h, math.ceil(max(a[2], b[2], c[2]) / step))):
                 for x in range(max(0, math.floor(min(a[0], b[0], c[0]) / step)),
@@ -146,15 +144,73 @@ def rasterize_floors(rooms: list[CacheRoom], per_cell: int) \
                         continue
                     wa = cross_xz(b, c, sample_x, sample_z) / denominator
                     wb = cross_xz(c, a, sample_x, sample_z) / denominator
-                    level = round((wa * a[1] + wb * b[1] + (1.0 - wa - wb) * c[1]) * per_cell)
-                    if not (x_lo <= x < x_hi and z_lo <= z < z_hi):
-                        # The cache is already clipped per room, so this would be a decoder defect
-                        # rather than the cross-room leak the archive path had to reject.
-                        rejected += 1
-                        continue
-                    occupied[level].add((x, z))
-                    retained += 1
+                    height = wa * a[1] + wb * b[1] + (1.0 - wa - wb) * c[1]
+                    # The cache is already clipped per room, so an outside sample would be a
+                    # decoder defect rather than the cross-room leak the archive path had to reject.
+                    yield x, z, height, triangle[9], normal_y, x_lo <= x < x_hi and z_lo <= z < z_hi
+
+
+def normal_up(a, b, c) -> float:
+    """|unit normal . Y| of a triangle: 1 for a flat floor, 0 for a vertical wall."""
+    u = (b[0] - a[0], b[1] - a[1], b[2] - a[2])
+    v = (c[0] - a[0], c[1] - a[1], c[2] - a[2])
+    n = (u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0])
+    length = math.sqrt(n[0] * n[0] + n[1] * n[1] + n[2] * n[2])
+    return abs(n[1]) / length if length else 0.0
+
+
+def rasterize_floors(rooms: list[CacheRoom], per_cell: int) \
+        -> tuple[dict[int, set[tuple[int, int]]], int, int]:
+    """Sample every room's floor-mask collision at `per_cell` samples per FFA cell.
+
+    Returns {level: {(x, world_z)}} in lattice units, where level is the interpolated height
+    rounded to the same lattice, plus the retained and out-of-room sample counts.
+    """
+    occupied: dict[int, set[tuple[int, int]]] = collections.defaultdict(set)
+    retained = rejected = 0
+    for x, z, height, _, _, inside_room in floor_samples(rooms, per_cell):
+        if not inside_room:
+            rejected += 1
+            continue
+        occupied[round(height * per_cell)].add((x, z))
+        retained += 1
     return dict(occupied), retained, rejected
+
+
+class TopFloor:
+    """The highest floor-mask surface over one lattice sample, and the floors under it."""
+
+    __slots__ = ("height", "mask", "normal_y", "below")
+
+    def __init__(self, height: float, mask: int, normal_y: float) -> None:
+        self.height, self.mask, self.normal_y = height, mask, normal_y
+        self.below: list[tuple[float, int, float]] = []
+
+
+def top_floors(rooms: list[CacheRoom], per_cell: int) -> dict[tuple[int, int], TopFloor]:
+    """{(x, world_z): TopFloor} for every sample some room-owned floor covers (world frame)."""
+    stacks: dict[tuple[int, int], list[tuple[float, int, float]]] = collections.defaultdict(list)
+    for x, z, height, mask, normal_y, inside_room in floor_samples(rooms, per_cell):
+        if inside_room:
+            stacks[(x, z)].append((height, mask, normal_y))
+    result = {}
+    for sample, stack in stacks.items():
+        stack.sort(key=lambda entry: -entry[0])
+        top = TopFloor(*stack[0])
+        top.below = stack[1:]
+        result[sample] = top
+    return result
+
+
+def steep_triangles(rooms: list[CacheRoom], mask: int, max_normal_y: float = 0.7071):
+    """((room_x, room_y), triangle) for each collision triangle of `mask` steeper than 45 degrees,
+    the class AoM's X/Z primitive treats as blocking (AomWorldGeometry::blocked_xz)."""
+    for room in rooms:
+        if room.y >= MAP_ROOMS_H:
+            continue
+        for triangle in room.collision:
+            if triangle[9] & mask and normal_up(triangle[0:3], triangle[3:6], triangle[6:9]) < max_normal_y:
+                yield (room.x, room.y), triangle
 
 
 def visible_source_floors(occupied: dict[int, set[tuple[int, int]]], per_cell: int) \

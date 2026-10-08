@@ -258,18 +258,18 @@ function Terrain:position_from_source(room, source)
         z = room.z * ROOM_HEIGHT + source.y / 16 })
 end
 
+-- A climb's corridor: every point within half-width plus one lattice step of its guest path.
+function Terrain.climb_contains(climb, point)
+    return distance_to_segment(point.x, point.z, climb.start_x, climb.start_z, climb.end_x, climb.end_z)
+        <= climb.half_width + VOXEL_SIZE
+end
+
 function Terrain:_climb_allows(from, destination, source_level, destination_level)
     for _, climb in ipairs(self.climbs) do
         local levels_match = (source_level == climb.bottom and destination_level == climb.top)
             or (source_level == climb.top and destination_level == climb.bottom)
-        if levels_match then
-            local from_distance = distance_to_segment(from.x, from.z, climb.start_x, climb.start_z,
-                climb.end_x, climb.end_z)
-            local destination_distance = distance_to_segment(destination.x, destination.z, climb.start_x,
-                climb.start_z, climb.end_x, climb.end_z)
-            if math.max(from_distance, destination_distance) <= climb.half_width + VOXEL_SIZE then
-                return true
-            end
+        if levels_match and Terrain.climb_contains(climb, from) and Terrain.climb_contains(climb, destination) then
+            return true
         end
     end
     return false

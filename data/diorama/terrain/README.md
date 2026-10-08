@@ -10,26 +10,55 @@ plateau table. `love/world/terrain.lua` is the shipping parser and the only walk
 - `level-row Z  L0 .. L9` — eight rows, ten levels each, in cell units on the 1/16 lattice (so
   `2.5` and `-0.5` are legal). `.` is no floor. A cell's FFA art is drawn on its top at that level,
   at the cell's own map position.
-- Movement only steps between equal levels, so a blocked FFA cell is authored on a level none of its
-  walkable neighbours share. Walkable means FFA open land (`$30` in the metatile's land bits); half
-  tiles are blocked at cell granularity.
+- Movement only steps between equal levels, so a blocked cell is authored on a level none of its
+  walkable neighbours share. Walkable means AoM's walkable ground (G001: AoM owns the world layout,
+  FFA the gameplay), classified per cell by `tools/aom_cell_classes.py`. Rooms authored before that
+  rule follow FFA open land and are re-drafted through the loop below. Actors still collide against
+  FFA tiles (`love/game/map00_tile_collision.lua`), so each draft reports where the two disagree.
 - `climb gx0 gz0 gx1 gz1 wx0 wz0 wx1 wz1 bottom top half-width` — the guest path is the navigation
   corridor between exactly `bottom` and `top` (radius `half-width + 1/16` around the segment,
   including its ends); the world path places the C++ vine presentation. Keep each corridor off any
   other cell at `bottom` or `top`, or it connects that cell too.
 - `facade`, `facade-support`, `support-closure` and `backdrop` are C++ oracle presentation only;
-  the LÖVE parser ignores them.
+  the LÖVE parser ignores them and the C++ parser does not require them for a complete room, so a
+  drafted room has none.
+- `00-map.terrain` supports are hand-authored and override `floor_at` wherever they are higher,
+  boundary included; the room check reports every drafted cell a support overrides.
+  `data/generated/ffa-terrain/00-map.terrain` is a stale private output of a deleted generator
+  that nothing reads.
+
+## Drafting a room
+
+`tools/room_draft.py` (maintainer tool; needs the private AoM cache and the FFA ROM) drafts a
+complete room, checks it through the shipping parser and movement, and writes
+`scratch/room-draft/00-XX-YY.{terrain,review.txt}`:
+
+- `draft X,Y` drafts one room (a committed room is re-drafted as if absent, and the review shows the
+  cell-by-cell difference); `batch ROOMS... [--rect X0,Y0:X1,Y1] [--app-gate]` drafts most-constrained
+  first, each draft constraining the next, and writes `batch-summary.tsv`; `check X,Y` checks a
+  committed room; `promote X,Y` re-checks a reviewed draft with the App gate and copies it here;
+  `mask 3,7 3,8` regenerates `love/app/authored_reach_pilot_walkable.lua`.
+- Walkability, joins between cells and climbs come from AoM's collision only: ramps from sloped
+  ground, ladders and vines from paired `$10` rails. The solver rules are in
+  `tools/room_draft_solver.py`; the checker (`tools/room_draft_check.py`) rejects entered blocked
+  cells, joined cells left apart, separate regions joined, climb corridors touching another cell at
+  their bottom or top level, support overrides and closed seam openings.
+- The review lists only what AoM leaves ambiguous (mixed cover, conflicting or stacked ground, narrow
+  passages, one-cell water strips between banks) and seam conflicts. `uv run --frozen python
+  tools/room_draft.py --selftest` covers every rule without the cache.
 
 ## Authoring a room
+
+For a room the draft cannot settle:
 
 1. Look: `uv run --frozen python tools/aom_room_reference.py room X,Y` writes
    `scratch/aom-reference/00-XX-YY.{report.tsv,suggest.terrain,preview.png}`: FFA art with blocked
    cells tinted red, beside AoM's floor height in the source and world frames, and a draft
    `level-row` grid. It needs the private AoM cache (`data/generated/aom/M0000.aomworld`).
-2. Author by hand. FFA decides walkable/blocked; AoM's world-frame medians suggest heights and
-   staging. The draft is never copied wholesale: it leaves walls as `.` and knows nothing of FFA's
-   blocking. Match the neighbouring rooms' levels along every seam the FFA art crosses.
+2. Author by hand from AoM's world-frame floors. Match the neighbouring rooms' levels along every
+   seam AoM walks across.
 3. Check: `uv run --frozen python tools/aom_room_reference.py compare X,Y` lists every cell more
    than 0.5 cell from the AoM median; keep only deliberate deviations and say why in the file's
    header. `luajit love/selftest.lua` must pass; `love/app/authored_reach_selftest.lua` walks the
-   App from the spawn and pins its pilot rooms' walkable cells to FFA open land.
+   App from the spawn and pins its pilot rooms' walkable cells to the AoM masks in
+   `love/app/authored_reach_pilot_walkable.lua`.
