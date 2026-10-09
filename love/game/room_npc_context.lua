@@ -29,7 +29,8 @@ function Context:activate(room)
         self.spawns:clear()
         self.active_room = selected_room
         return { ok = true, room = selected_room, active = false,
-            script_index = record.script_index, unsupported = record.unsupported, flag_writes = {} }
+            script_index = record.script_index, unsupported = record.unsupported, flag_writes = {},
+            story_entry = record.unsupported.at }
     end
     local setup = SetupRuntime.evaluate(record.setup_program, self.progression)
     if not setup.ok then return setup end
@@ -38,14 +39,14 @@ function Context:activate(room)
         self.active_room = selected_room
         return { ok = true, room = selected_room, active = false,
             script_index = record.script_index, flag_writes = setup.flag_writes,
-            unsupported = setup.unsupported }
+            unsupported = setup.unsupported, story_entry = setup.story_entry }
     end
     local activation = self.spawns:activate(setup.table_index)
     if not activation.ok then return activation end
     self.active_room = selected_room
     activation.room, activation.active = selected_room, true
     activation.script_index, activation.flag_writes = record.script_index, setup.flag_writes
-    activation.unsupported = setup.unsupported
+    activation.unsupported, activation.story_entry = setup.unsupported, setup.story_entry
     activation.spawn_columns = setup.spawn_columns
     return activation
 end

@@ -60,6 +60,18 @@ function Scripts.runs_story(story)
     return not (root and not root.unsupported and #root.instructions == 1 and root.instructions[1].op == "end")
 end
 
+-- The entry story from the pc the setup prefix handed over, or nil when that pc runs nothing.
+function Scripts.entry_story(record, pc)
+    if pc == nil then return { ok = true } end
+    for _, entry in ipairs(record.story_entries or {}) do
+        if entry.rom_offset == pc then
+            local story = { source = entry, programs = record.story_programs }
+            return { ok = true, story = Scripts.runs_story(story) and story or nil }
+        end
+    end
+    return invalid(string.format("room setup handed the story pc $%x, which is not one of its entries", pc))
+end
+
 local function validate_story(story, script_source)
     if type(story) ~= "table" or type(story.source) ~= "table" or type(story.programs) ~= "table"
         or story.source.rom_offset ~= script_source.rom_offset then
@@ -97,10 +109,14 @@ function Scripts.decode(rom)
             local decoded_program = RoomSetupProgram.decode(rom, family.entry_source.rom_offset)
             if not decoded_program.ok then return failure(string.format("room %d,%d script %d: %s",
                 room_x, room_z, script_index, decoded_program.error)) end
-            local story_source, story_programs
+            local story_entries, story_programs
             if decoded_program.unsupported then
-                story_source = ScriptPointers.source_for_file_offset(decoded_program.unsupported.at)
-                local decoded_story = RoomStoryProgram.decode_set(rom, { story_source })
+                story_entries = {}
+                for _, pc in ipairs(RoomSetupProgram.story_entries(decoded_program.program,
+                    decoded_program.unsupported)) do
+                    story_entries[#story_entries + 1] = ScriptPointers.source_for_file_offset(pc)
+                end
+                local decoded_story = RoomStoryProgram.decode_set(rom, story_entries)
                 if not decoded_story.ok then return failure(string.format("room %d,%d story script %d: %s",
                     room_x, room_z, script_index, decoded_story.error)) end
                 story_programs = decoded_story.programs
@@ -118,7 +134,7 @@ function Scripts.decode(rom)
                 script_source = family.entry_source, exit_script_source = family.exit_source,
                 all_enemies_defeated_script_source = family.defeated_source,
                 setup_program = decoded_program.program, unsupported = decoded_program.unsupported,
-                story_source = story_source, story_programs = story_programs,
+                story_entries = story_entries, story_programs = story_programs,
                 exit_story = exit_story, all_enemies_defeated_story = defeated_story }
         end
     end
@@ -165,16 +181,22 @@ function Scripts.validate(decoded)
             return invalid("room script has neither a decoded setup program nor an unsupported opcode")
         end
         if room.unsupported then
-            if type(room.story_source) ~= "table" or room.story_source.rom_offset ~= room.unsupported.at
+            local expected = RoomSetupProgram.story_entries(room.setup_program, room.unsupported)
+            if type(room.story_entries) ~= "table" or #room.story_entries ~= #expected
                 or type(room.story_programs) ~= "table" then
-                return invalid("room story source does not follow the setup boundary")
+                return invalid("room story entries do not follow the setup prefix's hand-off")
             end
-            local story_program = room.story_programs[room.story_source.rom_offset]
-            if story_program then
-                local valid_story = RoomStoryProgram.validate(story_program)
-                if not valid_story.ok then return invalid(valid_story.error) end
+            for index, entry in ipairs(room.story_entries) do
+                if type(entry) ~= "table" or entry.rom_offset ~= expected[index] then
+                    return invalid("room story entries do not follow the setup prefix's hand-off")
+                end
+                local story_program = room.story_programs[entry.rom_offset]
+                if story_program then
+                    local valid_story = RoomStoryProgram.validate(story_program)
+                    if not valid_story.ok then return invalid(valid_story.error) end
+                end
             end
-        elseif room.story_source ~= nil or room.story_programs ~= nil then
+        elseif room.story_entries ~= nil or room.story_programs ~= nil then
             return invalid("room without an unsupported setup opcode has story data")
         end
         if room.unsupported and (type(room.unsupported) ~= "table" or type(room.unsupported.opcode) ~= "number"

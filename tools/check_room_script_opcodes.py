@@ -140,10 +140,10 @@ end
 local scripts = assert(require("love.assets.map00_room_scripts").decode(rom))
 local story_roots, room_setup_boundaries = 0, {}
 for _, room in ipairs(scripts.rooms) do
-    if room.story_source and room.story_programs then
-        story_roots = story_roots + 1
-        local decoded = Program.decode_set(rom, { room.story_source })
-        if decoded.ok then emit(room.story_source, decoded.programs) end
+    if room.story_entries and room.story_programs then
+        story_roots = story_roots + #room.story_entries
+        local decoded = Program.decode_set(rom, room.story_entries)
+        if decoded.ok then emit(room.story_entries[1], decoded.programs) end
     end
     if room.unsupported then
         local key = string.format("%%02x", room.unsupported.opcode)

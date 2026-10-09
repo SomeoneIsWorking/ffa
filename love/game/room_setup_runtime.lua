@@ -38,9 +38,11 @@ function Runtime.evaluate(program, progression)
     for _ = 1, #program.instructions + 1 do
         local instruction = instructions[pc]
         if not instruction then
+            -- The story resumes exactly where the prefix's control flow left the decoded bytes.
             if program.unsupported and pc >= program.unsupported.at then
                 return { ok = true, active = table_index ~= nil, table_index = table_index,
-                    spawn_columns = spawn_columns, flag_writes = writes, unsupported = program.unsupported }
+                    spawn_columns = spawn_columns, flag_writes = writes, unsupported = program.unsupported,
+                    story_entry = pc }
             end
             return failure("room setup jumped outside decoded instructions")
         end

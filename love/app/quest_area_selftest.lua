@@ -24,18 +24,7 @@ local function root(story)
     return story.programs[story.source.rom_offset]
 end
 
--- Acknowledges the area's entry story's messages until it finishes.
-local function finish_story(app)
-    for frame = 1, 4000 do
-        if not app.room_story_session or not app.room_story_session:is_active() then
-            app.input:keyreleased("z")
-            return
-        end
-        if frame % 30 == 0 then app.input:keypressed("z") elseif frame % 30 == 5 then app.input:keyreleased("z") end
-        tick(app)
-    end
-    error("room story did not finish")
-end
+local finish_story = Activation.finish_story
 
 local function enter(filesystem, rom, area)
     local app = Activation.new_session(filesystem, rom)

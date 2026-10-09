@@ -75,6 +75,8 @@ function RoomSession:activate(position, force)
     local respawn, respawn_error = PassiveRespawn.new(record, roster.requests or {}, roster.entries,
         lifecycle, self.npcs, self.world)
     if not respawn then return refuse(respawn_error) end
+    local entry = Scripts.entry_story(record, roster.activation.story_entry)
+    if not entry.ok then return refuse(entry.error) end
     local committed = SetupRuntime.commit(roster.activation.flag_writes, self.progression)
     if not committed.ok then return refuse(committed.error) end
     assert(self.census:prime(records).ok)
@@ -85,7 +87,7 @@ function RoomSession:activate(position, force)
         script_index = roster.activation.script_index,
         room = roster.activation.room,
         unsupported_script = roster.activation.unsupported,
-        story_source = record.story_source, story_programs = record.story_programs,
+        entry_story = entry.story,
         all_enemies_defeated_story = record.all_enemies_defeated_story }
     return { ok = true, changed = true, room = room, current = self.current }
 end

@@ -55,11 +55,16 @@ function Selftest.run()
     assert(prefix.ok and prefix.program and prefix.unsupported)
     local retained = Runtime.evaluate(prefix.program, flags({}))
     assert(retained.ok and retained.active and retained.table_index == 42
-        and retained.spawn_columns[1] == 0 and retained.unsupported.opcode == 0xF8,
+        and retained.spawn_columns[1] == 0 and retained.unsupported.opcode == 0xF8
+        and retained.story_entry == 8,
         "a source NPC setup preceding an unported story opcode must still execute")
     local bypassed = Runtime.evaluate(prefix.program, flags({ [7] = true }))
     assert(bypassed.ok and not bypassed.active and bypassed.unsupported,
         "a source branch around the unported suffix must not manufacture NPCs")
+    assert(bypassed.story_entry == 10, "the story starts where the branch lands, not at the prefix boundary")
+    local entries = Program.story_entries(prefix.program, prefix.unsupported)
+    assert(#entries == 2 and entries[1] == 8 and entries[2] == 10,
+        "the hand-off pcs are the fall-through boundary and the branch target past it")
 
     local broken = Runtime.evaluate({ start = 0, instructions = {
         { at = 0, next = 2, op = "else", jump = 19 },

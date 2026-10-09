@@ -21,7 +21,8 @@ nested script/control-flow lifecycle must be ported together.
 The map-$00 table itself does not store three separate words per room. Its one source script index
 is a contiguous family: entry is `N`, exit is `N+1`, and all-enemies-defeated is `N+2`, matching
 bank00 `$2460-$24c6`. `love/assets/map00_room_scripts.lua` now retains all three indices and source
-pointers; entry setup and the supported room-entry story suffix are evaluated today.
+pointers; entry setup and the supported room-entry story suffix are evaluated today. The suffix starts
+at the pc the prefix's control flow hands over, one of the record's `story_entries` (issue 0167).
 
 ## What was tried / dead ends
 

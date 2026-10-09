@@ -103,6 +103,22 @@ function Program.validate(program)
     return { ok = true }
 end
 
+-- Every pc at or past the prefix boundary that the prefix's control flow can hand to the story:
+-- the boundary itself when the last instruction falls through, and each branch target beyond it.
+function Program.story_entries(program, unsupported)
+    if program == nil then return { unsupported.at } end
+    local entries, seen = {}, {}
+    local function add(pc)
+        if not seen[pc] then seen[pc], entries[#entries + 1] = true, pc end
+    end
+    if program.instructions[#program.instructions].op ~= "else" then add(program.unsupported.at) end
+    for _, instruction in ipairs(program.instructions) do
+        if instruction.jump and instruction.jump >= program.unsupported.at then add(instruction.jump) end
+    end
+    table.sort(entries)
+    return entries
+end
+
 function Program.decode(rom, start)
     if type(rom) ~= "string" or not uint(start, #rom - 1) then
         return failure("room setup requires a ROM and an in-range absolute start offset")

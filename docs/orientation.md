@@ -33,6 +33,9 @@ ROM bytes are never committed and are not retained as a second gameplay state au
   context and activates the neighbour on the tick it completes. Activation updates the cleared-area
   history and script flag 7 before the setup prefix runs, and primes the enemy census, which App
   checks every tick to start the all-enemies-defeated script (N+2) unless a script is running.
+  The entry script (N) is one program from its first byte: love/game/room_setup_runtime.lua runs its
+  setup prefix for the roster and returns the pc its control flow leaves the prefix at, and the entry
+  story starts at exactly that pc (`Scripts.entry_story`), or not at all when it is a lone `sEND`.
   `RoomSession:settle_actors` commits each tick's source deaths and then ticks the area's passive
   respawn (love/game/room_passive_respawn.lua, a port enhancement, issue 0159).
 - The NPC runtime's target list is the room lifecycle's entry list (one table). A spawn after

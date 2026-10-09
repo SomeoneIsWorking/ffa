@@ -1,4 +1,5 @@
--- The player walks from the New Game spawn into story area (8,7) and its entry story starts; areas
+-- The player walks from the New Game spawn into story area (8,7) and, with the flag its setup
+-- prefix gates on set, its entry story starts; areas
 -- (3,8) and (7,3) walk within their own AoM regions and are not reachable from the spawn (issue 0161:
 -- AoM's start region reaches them only through other maps or warps).
 -- The searches and the walk use the shipping movement owner over the App's own world and props; the
@@ -11,6 +12,8 @@ local Selftest = {}
 local ROOM_WIDTH, ROOM_DEPTH = 10, 8
 local LATTICE_TICKS = Reach.LATTICE_TICKS
 local TARGET = { x = 8, z = 7 }
+-- script_0485's prefix reaches its sCALL script_0475 at 0e:5b4f only with wScriptFlags0C.0 set.
+local TARGET_STORY_FLAG, TARGET_STORY_ENTRY = 0x60, 0x39B4F
 -- AoM's room route from the spawn to the target.
 local AOM_ROUTE = { { x = 7, z = 5 }, { x = 8, z = 5 }, { x = 8, z = 6 }, TARGET }
 -- Story areas in AoM components the spawn's does not touch: water strips cut (3,8)'s off, `$02`
@@ -120,6 +123,7 @@ end
 
 function Selftest.run(filesystem, rom)
     local app = Activation.new_session(filesystem, rom)
+    assert(app.progression:set_script_flag(TARGET_STORY_FLAG, true).ok)
     local seen = Selftest.search(app)
     local spawn_rooms = rooms_reached(seen)
     for _, room in ipairs(AOM_ROUTE) do
@@ -142,8 +146,9 @@ function Selftest.run(filesystem, rom)
     end
     local active = app.room_session.active_room
     assert(active and active.x == TARGET.x and active.z == TARGET.z, "the walk did not activate area (8,7)")
-    assert(app.room_story_session and app.room_story_session:is_active(),
-        "area (8,7) activated without starting its entry story")
+    assert(app.room_story_session and app.room_story_session:is_active()
+        and app.room_story_session.runner.frames[1].source_key == TARGET_STORY_ENTRY,
+        "area (8,7) with wScriptFlags0C.0 set activated without starting its entry story at 0e:5b4f")
     local spawn_count = 0
     for _ in pairs(spawn_rooms) do spawn_count = spawn_count + 1 end
     print(string.format("authored reach: the spawn walks %d rooms; %d half-cell steps walk it to (8,7) through %s "

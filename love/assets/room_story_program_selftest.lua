@@ -62,8 +62,10 @@ function Selftest.run(rom)
     if rom then
         local scripts = assert(require("love.assets.map00_room_scripts").decode(rom))
         local story = scripts.rooms[3 * 16 + 7 + 1]
-        assert(story.story_source and story.story_programs and story.story_programs[story.story_source.rom_offset])
-        assert(story.story_programs[story.story_source.rom_offset].instructions[1].op == "set_music")
+        -- script_03e8's prefix hands over at the fall-through 0e:4fb6 and its two branch targets.
+        assert(#story.story_entries == 3 and story.story_entries[1].rom_offset == 0x38FB6
+            and story.story_entries[2].rom_offset == 0x390AA and story.story_entries[3].rom_offset == 0x390AD)
+        assert(story.story_programs[0x38FB6].instructions[1].op == "set_music")
         local has_player_step = false
         local has_chocobo_form = false
         local has_chocobot_form = false

@@ -259,10 +259,8 @@ function App:activate_room(force)
     self.room_story_session = nil
     self.room_story_events = nil
     self.room_story_visual_effects = nil
-    if current.story_source and current.story_programs
-        and current.story_programs[current.story_source.rom_offset] then
-        local story = self:start_room_story(current, { source = current.story_source,
-            programs = current.story_programs })
+    if current.entry_story then
+        local story = self:start_room_story(current, current.entry_story)
         if not story.ok then return story end
     end
     self.npc_runtime:set_targets(self.targets, self.world, self.random_state, self.behavior_table,
