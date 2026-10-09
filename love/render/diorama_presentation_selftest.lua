@@ -1,11 +1,11 @@
 -- The diorama presentation's testable math: the camera basis, the tilt-shift radius curve, the
--- contact shadow fan, surface kinds and the colour scheme's per-tile ramp selection from the shipped
--- data/palettes/colour.txt.
+-- contact shadow fan, metatile kinds and the colour scheme's per-tile ramp selection from the shipped
+-- data/palettes/colour.txt and data/diorama/metatiles.
 local ColourScheme = require("love.render.colour_scheme")
 local ContactShadow = require("love.render.contact_shadow")
+local MetatileKinds = require("love.world.metatile_kinds")
 local Palette = require("love.render.palette")
 local Projection = require("love.render.projection")
-local SurfaceKind = require("love.render.surface_kind")
 local TiltShift = require("love.render.tilt_shift")
 
 local Selftest = {}
@@ -80,25 +80,50 @@ local function assert_contact_shadow()
     end
 end
 
-local function assert_surface_kinds()
-    assert(SurfaceKind.of(0x0030) == "ground" and SurfaceKind.of(0x0530) == "ground",
-        "land bits make ground whatever the attack class")
-    assert(SurfaceKind.of(0x07c0) == "water", "map $00's water word is water")
-    assert(SurfaceKind.of(0x0700) == "low", "both mode bits without land or water make a low obstacle")
-    assert(SurfaceKind.of(0x0100) == "solid" and SurfaceKind.of(0x0000) == "solid",
-        "everything else is solid")
-    assert(not pcall(SurfaceKind.of, nil), "a metatile without an attribute word has no kind")
-end
-
-local function read_palettes()
-    local file = assert(io.open(ColourScheme.PATH, "rb"))
+local function read(path)
+    local file = assert(io.open(path, "rb"))
     local text = file:read("*a")
     file:close()
     return text
 end
 
+local FILESYSTEM = {
+    read = function(_, path) return read(path) end,
+    list = function(_, path)
+        local items, pipe = {}, assert(io.popen("ls " .. path))
+        for line in pipe:lines() do items[#items + 1] = line end
+        pipe:close()
+        return items
+    end,
+}
+
+local function shipped_kinds()
+    return MetatileKinds.load(FILESYSTEM, function(name) return { name = name } end)
+end
+
+local function assert_metatile_kinds()
+    local of = MetatileKinds.of_attributes
+    assert(of(0x0030) == "ground" and of(0x0530) == "ground", "land bits make ground whatever the attack class")
+    assert(of(0x07c0) == "water", "map $00's water word is water")
+    assert(of(0x0700) == "low", "both mode bits without land or water make a low obstacle")
+    assert(of(0x0100) == "solid" and of(0x0000) == "solid", "everything else is solid")
+    assert(not pcall(of, nil), "a metatile without an attribute word has no kind")
+    local kinds = shipped_kinds()
+    assert(kinds:role(0x00, 0x37, 0x0000) == "model" and kinds:model(0x00, 0x37).voxels.name == "conifer"
+        and kinds:role(0x0e, 0x37, 0x0030) == "upright" and kinds:role(0x0e, 0x1c, 0x0000) == "model",
+        "$37 is map $00's conifer but Topple's door; Topple's tree is $1c")
+    assert(kinds:role(0x00, 0x0b, 0x0030) == "hanging" and kinds:role(0x00, 0x51, 0x0000) == "upright"
+        and kinds:role(0x00, 0x41, 0x0000) == "fill" and kinds:role(0x0e, 0x0f, 0x0000) == "picture",
+        "the vine hangs, the cliff face stands up, the shelf fills, a sign stays where FFA drew it")
+    assert(kinds:role(0x03, 0x00, 0x0030) == "fill" and kinds:role(0x03, 0x01, 0x0000) == "picture",
+        "a map without a file takes its kinds from the attribute words")
+    assert(not pcall(MetatileKinds.parse, "door $37\n", "bad"), "an unknown kind is refused")
+    assert(not pcall(MetatileKinds.parse, "tree $37\n", "bad"), "a tree without a model is refused")
+    assert(not pcall(MetatileKinds.parse, "roof $60\nsign $60\n", "bad"), "a metatile named twice is refused")
+end
+
 local function assert_colour_scheme()
-    local scheme = ColourScheme.parse(read_palettes(), ColourScheme.PATH)
+    local scheme = ColourScheme.parse(read(ColourScheme.PATH), ColourScheme.PATH, shipped_kinds())
     local named = scheme.palettes
     assert(scheme:metatile_ramp(0x00, 0x05, 0x0030) == named.meadow, "overworld ground is meadow")
     assert(scheme:metatile_ramp(0x00, 0x06, 0x07c0) == named.lake, "overworld water is lake")
@@ -107,6 +132,8 @@ local function assert_colour_scheme()
     assert(scheme:metatile_ramp(0x0e, 0x05, 0x0030) == named.village, "Topple overrides ground with village")
     assert(scheme:metatile_ramp(0x0e, 0x60, 0x0000) == named.clay, "Topple's named roof metatile is clay")
     assert(scheme:metatile_ramp(0x0e, 0x1c, 0x0000) == named.pine, "Topple's $1c gate tree is pine")
+    assert(scheme:metatile_ramp(0x00, 0x37, 0x0000) == named.pine, "the overworld's conifer is pine")
+    assert(scheme:metatile_ramp(0x0e, 0x0f, 0x0000) == named.clay, "Topple's shop sign is clay")
     assert(scheme:metatile_ramp(0x0e, 0x08, 0x0000) == named.stone, "an unnamed kind falls back to map *")
     assert(scheme:metatile_ramp(0x0d, 0x08, 0x0000) == named.cavern, "cave walls are cavern")
     assert(scheme:metatile_ramp(0x03, 0x08, 0x0030) == named.hearth, "interior floors are hearth")
@@ -125,18 +152,20 @@ local function assert_colour_scheme()
 
     local minimal = "palette a #000000 #111111 #222222 #333333\nmap * ground=a\n"
         .. "sprite player a\nsprite npc a\nsprite projectile a\nhud a\nbase a\n"
-    assert(pcall(ColourScheme.parse, minimal, "minimal"), "a complete minimal scheme parses")
-    assert(not pcall(ColourScheme.parse, minimal .. "map 00 water=missing\n", "dangling"),
+    local none = MetatileKinds.NONE
+    assert(pcall(ColourScheme.parse, minimal, "minimal", none), "a complete minimal scheme parses")
+    assert(not pcall(ColourScheme.parse, minimal .. "map 00 water=missing\n", "dangling", none),
         "a reference to an undefined palette is refused")
-    assert(not pcall(ColourScheme.parse, minimal:gsub("#333333", "#33"), "short"), "a malformed colour is refused")
-    assert(not pcall(ColourScheme.parse, minimal:gsub("hud a\n", ""), "no hud"), "a scheme without a HUD palette is refused")
+    assert(not pcall(ColourScheme.parse, minimal:gsub("#333333", "#33"), "short", none), "a malformed colour is refused")
+    assert(not pcall(ColourScheme.parse, minimal:gsub("hud a\n", ""), "no hud", none),
+        "a scheme without a HUD palette is refused")
 end
 
 function Selftest.run()
     assert_projection()
     assert_tilt_shift()
     assert_contact_shadow()
-    assert_surface_kinds()
+    assert_metatile_kinds()
     assert_colour_scheme()
     return true
 end

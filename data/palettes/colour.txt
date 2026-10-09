@@ -7,10 +7,8 @@
 # surface keeps FFA's own colour numbers and its BGP/OBP shade mapping; colour mode only swaps the
 # ramp a shade resolves to.
 #
-# Assignment, first match wins:
-#   `metatile MM $ID... KIND`   names the kind of specific metatiles of guest map MM
-#   otherwise a metatile's kind follows its attribute word (love/render/surface_kind.lua):
-#   ground (land bits $30), water (water bits $c0), low (modes $100 and $200 both open), solid
+# A metatile's kind comes from love/world/metatile_kinds.lua: named in data/diorama/metatiles/MM.metatiles,
+# otherwise ground (land bits $30), water (water bits $c0), low (modes $100 and $200 both open) or solid.
 #   `map MM KIND=PALETTE...`    the palette of each kind on map MM; `map *` fills what a map omits
 #   `sprite CLASS PALETTE`      player, npc, projectile
 #   `hud PALETTE`               the status bar and windows
@@ -47,17 +45,13 @@ palette parchment #fbf8ee #c8c4b2 #5a5a62 #121420
 # The diorama's wooden base and the table under it.
 palette walnut   #d8c8b0 #a08468 #5e4634 #241812
 
-map * ground=meadow water=lake low=tilled solid=stone roof=clay facade=timber tree=pine
+map * ground=meadow water=lake low=tilled solid=stone roof=clay sign=clay facade=timber tree=pine bush=pine
+map * cliff=stone rock=stone vine=pine
 map 0e ground=village
 map 0d ground=cavern solid=cavern
 map 02 ground=hearth solid=timber
 map 03 ground=hearth solid=timber
 map 04 ground=hearth solid=timber
-
-# Topple: roof slopes and signs, house fronts and doors, and the tree border.
-metatile 0e $60 $61 $62 $0e $0f $1d roof
-metatile 0e $70 $72 $37 facade
-metatile 0e $1c tree
 
 sprite player hero
 sprite npc folk

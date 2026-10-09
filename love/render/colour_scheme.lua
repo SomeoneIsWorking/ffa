@@ -1,7 +1,7 @@
--- The colour mode's authored ramps (data/palettes/colour.txt) and which ramp each surface uses. The
+-- The colour mode's authored ramps (data/palettes/colour.txt) and which ramp each surface uses: a
+-- metatile's ramp is its map's palette for the metatile's kind (love/world/metatile_kinds.lua). The
 -- Game Boy mode is the scheme with no file: every surface resolves to Palette.GB_RAMP.
 local Palette = require("love.render.palette")
-local SurfaceKind = require("love.render.surface_kind")
 
 local ColourScheme = {}
 ColourScheme.__index = ColourScheme
@@ -29,8 +29,10 @@ local function fields_of(line)
     return fields
 end
 
-function ColourScheme.parse(text, source)
-    local scheme = setmetatable({ mode = "colour", palettes = {}, maps = {}, metatiles = {}, sprites = {},
+-- `kinds` is the world's love/world/metatile_kinds.lua.
+function ColourScheme.parse(text, source, kinds)
+    assert(kinds, source .. " needs the metatile kinds to colour metatiles by")
+    local scheme = setmetatable({ mode = "colour", palettes = {}, maps = {}, kinds = kinds, sprites = {},
         hud = nil, base = nil }, ColourScheme)
     local pending = {}
     local line_number = 0
@@ -55,17 +57,6 @@ function ColourScheme.parse(text, source)
                 kinds[kind] = name
                 pending[#pending + 1] = { name = name, where = where }
             end
-        elseif verb == "metatile" then
-            assert(#fields >= 4, where .. ": metatile needs a map, ids and a kind")
-            local map = parse_map(fields[2], where)
-            assert(map ~= "*", where .. ": metatile kinds belong to one map")
-            local kinds = scheme.metatiles[map] or {}
-            scheme.metatiles[map] = kinds
-            for index = 3, #fields - 1 do
-                local id = fields[index]:match("^%$(%x%x)$")
-                assert(id, where .. ": " .. fields[index] .. " is not a $NN metatile id")
-                kinds[tonumber(id, 16)] = fields[#fields]
-            end
         elseif verb == "sprite" then
             assert(#fields == 3 and ColourScheme.SPRITE_CLASSES[fields[2]], where .. ": sprite needs a known class and a palette")
             scheme.sprites[fields[2]] = fields[3]
@@ -89,8 +80,8 @@ function ColourScheme.parse(text, source)
     return scheme
 end
 
-function ColourScheme.load(filesystem)
-    return ColourScheme.parse(filesystem:read(ColourScheme.PATH), ColourScheme.PATH)
+function ColourScheme.load(filesystem, kinds)
+    return ColourScheme.parse(filesystem:read(ColourScheme.PATH), ColourScheme.PATH, kinds)
 end
 
 -- The Game Boy mode: one ramp for every surface.
@@ -98,12 +89,6 @@ ColourScheme.GAME_BOY = setmetatable({ mode = "gb" }, ColourScheme)
 
 function ColourScheme:_named(name)
     return assert(self.palettes[name], "colour scheme has no palette " .. tostring(name))
-end
-
--- The kind a metatile of `map` is coloured as.
-function ColourScheme:metatile_kind(map, id, attributes)
-    local named = self.metatiles and self.metatiles[map]
-    return named and named[id] or SurfaceKind.of(attributes)
 end
 
 -- The ramp of a kind on a map; `base` is the diorama base.
@@ -118,7 +103,7 @@ end
 
 function ColourScheme:metatile_ramp(map, id, attributes)
     if self.mode == "gb" then return Palette.GB_RAMP end
-    return self:kind_ramp(map, self:metatile_kind(map, id, attributes))
+    return self:kind_ramp(map, self.kinds:kind(map, id, attributes))
 end
 
 function ColourScheme:sprite_ramp(class)

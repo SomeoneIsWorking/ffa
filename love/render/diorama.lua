@@ -12,38 +12,36 @@ local TiltShift = require("love.render.tilt_shift")
 local cached_key, cached_scene
 local sprite_gpu, contact_shadow, tilt_shift
 
-local function scene_for(world, props, art, with_base)
+local function scene_for(world, props, art, with_base, kinds)
     if not cached_key or cached_key.world ~= world or cached_key.props ~= props or cached_key.art ~= art
-        or cached_key.with_base ~= with_base then
-        local replacement = StaticSceneGpu.new(world, props, art, with_base)
+        or cached_key.with_base ~= with_base or cached_key.kinds ~= kinds then
+        local replacement = StaticSceneGpu.new(world, props, art, with_base, kinds)
         if cached_scene then cached_scene:release() end
-        cached_key = { world = world, props = props, art = art, with_base = with_base }
+        cached_key = { world = world, props = props, art = art, with_base = with_base, kinds = kinds }
         cached_scene = replacement
     end
     return cached_scene
 end
 
-local function presentation_position(world, position)
-    return world:project_position(position) or position
-end
-
-local function anchor_of(world, position)
-    local projected = presentation_position(world, position)
-    return { x = projected.x + 0.5, y = projected.y, z = projected.z + 0.5 }
+-- Where a sprite stands: its feet, the position itself on its presentation surface. A billboard's
+-- anchor is its bottom centre (love/render/sprite_geometry.lua), as FFA's object Y/X is.
+function Diorama.sprite_anchor(world, position)
+    local projected = world:project_position(position) or position
+    return { x = projected.x, y = projected.y, z = projected.z }
 end
 
 local function draw_sprites(world, list, projection, kind, colors, anchors)
     for _, item in ipairs(list or {}) do
         if item.active ~= false then
-            local anchor = anchor_of(world, item.position)
+            local anchor = Diorama.sprite_anchor(world, item.position)
             if anchors then anchors[#anchors + 1] = anchor end
             sprite_gpu:draw(item, item.pose, anchor, projection, kind, colors)
         end
     end
 end
 
--- `presentation` holds the active colour scheme and the settings (tilt_shift, contact_shadows,
--- diorama_base).
+-- `presentation` holds the active colour scheme, the settings (tilt_shift, contact_shadows,
+-- diorama_base) and the world's metatile kinds.
 function Diorama.draw(world, player, width, height, props, actors, projectiles, chests, art, visual_effects,
     presentation)
     local scheme, settings = presentation.scheme, presentation.settings
@@ -58,7 +56,7 @@ function Diorama.draw(world, player, width, height, props, actors, projectiles, 
     local npc_colors = StatusPalette.base_colors(scheme:sprite_ramp("npc"))
     local projectile_colors = StatusPalette.base_colors(scheme:sprite_ramp("projectile"))
     local base_ramp = scheme:kind_ramp(map, "base")
-    local scene = scene_for(world, props, art, settings:get("diorama_base"))
+    local scene = scene_for(world, props, art, settings:get("diorama_base"), presentation.kinds)
     local projection = Projection.new(camera, width, height, scene.depth_extent)
     local function draw_world()
         local table_colour = base_ramp[2]
@@ -67,7 +65,7 @@ function Diorama.draw(world, player, width, height, props, actors, projectiles, 
         if not sprite_gpu then sprite_gpu = SpriteGpu.new() end
         sprite_gpu:begin_frame()
         local anchors = {}
-        local player_anchor = { x = camera.x + 0.5, y = camera.y, z = camera.z + 0.5 }
+        local player_anchor = Diorama.sprite_anchor(world, player.position)
         anchors[1] = player_anchor
         local standing = {}
         draw_sprites(world, actors, projection, "actor", npc_colors, standing)

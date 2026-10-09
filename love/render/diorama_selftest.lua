@@ -120,7 +120,7 @@ function Selftest.run()
         "production upload must contain terrain, exposed authored prop faces and the actor")
     player.position.x = 0.25
     draw(world, props)
-    assert(uploads == 3 and math.abs(origins[#origins][1] - 0.75) < 0.001,
+    assert(uploads == 3 and math.abs(origins[#origins][1] - 0.25) < 0.001,
         "movement must update the world origin without rebuilding the unchanged pose")
     local npc = { active = true, position = { x = 0, z = 0 },
         pose = { tiles = { sprite_pixels } } }
@@ -155,6 +155,10 @@ function Selftest.run()
     assert(released_meshes == uploads and released_shaders == 4,
         "world replacement, pose changes, fallback, and shutdown must release GPU resources")
     assert(trace:find("player", 1, true), "missing ROM art keeps the explicit diagnostic player marker")
+    local feet_world = { project_position = function(_, position) return { x = position.x, y = 0.5, z = position.z } end }
+    local feet = Diorama.sprite_anchor(feet_world, { x = 8.5, y = 0, z = 63 })
+    assert(feet.x == 8.5 and feet.y == 0.5 and feet.z == 63,
+        "a sprite stands on its feet: FFA's object x is its centre and y its feet line, with no cell offset")
     return true
 end
 

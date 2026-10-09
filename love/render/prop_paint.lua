@@ -1,7 +1,8 @@
 -- The colour of a prop voxel face under the scene's palette: paint=tile takes the game pixel above the
 -- voxel's column, paint=game the voxel's own colour number, paint=own the file's literal colour.
--- Both game paints resolve through the ramp of the metatile under the column, tops on the BG shade
--- table and sides one shade darker, exactly as the terrain's faces do.
+-- Both game paints resolve through the ramp of the metatile under the column (or the entry's own
+-- `metatile`, for a model standing in for one), tops on the BG shade table and sides one shade darker,
+-- exactly as the terrain's faces do.
 local StatusPalette = require("love.render.status_palette")
 local TerrainArtGeometry = require("love.render.terrain_art_geometry")
 
@@ -16,7 +17,7 @@ function PropPaint.new(art, scheme, shades)
             return assert(entry.model.palette[voxel.color], "authored voxel palette index is missing")
         end
         local cell_x, cell_z = math.floor(column_x), math.floor(column_z)
-        local id = TerrainArtGeometry.source_metatile(art, cell_x, cell_z)
+        local id = entry.metatile or TerrainArtGeometry.source_metatile(art, cell_x, cell_z)
         local colors = StatusPalette.colors(scheme:metatile_ramp(art.map, id, art.attributes[id + 1]),
             top and shades or side_shades)
         local number

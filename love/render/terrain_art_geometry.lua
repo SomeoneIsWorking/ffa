@@ -2,12 +2,9 @@
 -- one base slot; colours are resolved per slot through the scene's palette (love/render/status_palette
 -- resolve on the ramp love/render/colour_scheme gives the slot).
 --
--- Painting rules (paint=front and top= extended to terrain):
--- * a cell's top shows the cell's own metatile;
--- * a side shows the metatile of the cell it bounds (the higher one), one metatile per world unit,
---   its first row at the top edge and repeated downward, clipped where the side ends;
--- * the diorama base band is the base slot, a flat colour number in the base palette.
--- Sides are drawn with every shade one step darker than tops, which keeps them in the ramp.
+-- Which picture each surface shows is love/render/terrain_pictures.lua's rule; the diorama base is the
+-- base slot, a flat colour number in the base palette. Sides are drawn with every shade one step
+-- darker than tops, which keeps them in the ramp.
 local MapArt = require("love.assets.map_art")
 local StatusPalette = require("love.render.status_palette")
 local TerrainGeometry = require("love.render.terrain_geometry")
@@ -67,22 +64,17 @@ local function cell_top(vertices, geometry, cell, id)
         0, 0, 1, 1)
 end
 
--- One metatile per world unit from the top edge down; the last band shows only the rows it covers.
-local function painted_side(vertices, geometry, surface, id)
-    local top = surface.y1
-    while top > surface.y0 do
-        local bottom = math.max(surface.y0, top - 1)
-        local band = { facing = surface.facing, x0 = surface.x0, x1 = surface.x1, z0 = surface.z0,
-            z1 = surface.z1, y0 = bottom, y1 = top }
-        local a, b, c, d = TerrainGeometry.side_corners(band)
-        textured_quad(vertices, geometry, id, { a, b, c, d }, 0, 0, 1, top - bottom)
-        top = bottom
+local function painted_side(vertices, geometry, surface, bands)
+    for _, band in ipairs(bands) do
+        local a, b, c, d = TerrainGeometry.side_corners({ facing = surface.facing, x0 = surface.x0,
+            x1 = surface.x1, z0 = surface.z0, z1 = surface.z1, y0 = band.y0, y1 = band.y1 })
+        textured_quad(vertices, geometry, band.id, { a, b, c, d }, 0, band.v0, 1, band.v1)
     end
 end
 
--- `surfaces` comes from TerrainGeometry.surfaces. Tops and sides are separate meshes so each draws
--- with its own shade table.
-function TerrainArtGeometry.build(world, art, surfaces)
+-- `surfaces` comes from TerrainGeometry.surfaces and `pictures` is a love/render/terrain_pictures.lua.
+-- Tops and sides are separate meshes so each draws with its own shade table.
+function TerrainArtGeometry.build(world, art, surfaces, pictures)
     assert(type(art) == "table" and type(art.metatiles) == "table"
         and type(art.rooms) == "table" and type(art.metatile_count) == "number"
         and art.metatile_count >= 1 and art.metatile_count <= 255
@@ -113,10 +105,10 @@ function TerrainArtGeometry.build(world, art, surfaces)
         atlas_width = atlas_width, atlas_height = atlas_height }
     local tops, sides = {}, {}
     for _, cell in ipairs(surfaces.tops) do
-        cell_top(tops, geometry, cell, TerrainArtGeometry.source_metatile(art, cell.x, cell.z))
+        cell_top(tops, geometry, cell, pictures:top(cell))
     end
     for _, surface in ipairs(surfaces.sides) do
-        painted_side(sides, geometry, surface, TerrainArtGeometry.source_metatile(art, surface.cell.x, surface.cell.z))
+        painted_side(sides, geometry, surface, pictures:side(surface, base_slot))
     end
     for _, surface in ipairs(surfaces.base) do
         local a, b, c, d = TerrainGeometry.side_corners(surface)

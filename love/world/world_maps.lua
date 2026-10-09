@@ -1,7 +1,8 @@
 -- The authored world, keyed by guest map. A map is authored when data/diorama/terrain holds one of its
 -- <map>-<x>-<y>.terrain rooms; its props are data/diorama/props/<map>.props when that file exists. Adding
 -- a map is data only: this registry discovers it, and the ROM side (art, collision, room scripts) is
--- decoded per map by love/app/presentation_assets.lua.
+-- decoded per map by love/app/presentation_assets.lua. The registry also holds every map's metatile kinds.
+local MetatileKinds = require("love.world.metatile_kinds")
 local Props = require("love.world.props")
 local PropCollision = require("love.world.prop_collision")
 local Terrain = require("love.world.terrain")
@@ -42,9 +43,17 @@ function WorldMaps.props_path(map)
     return string.format("%s/%02x.props", WorldMaps.PROPS_PATH, map)
 end
 
--- Every authored map's terrain and props, and the New Game spawn. Refuses a spawn on an unauthored map.
+-- Every authored map's terrain and props, the metatile kinds, and the New Game spawn. Refuses a spawn on
+-- an unauthored map.
 function WorldMaps.from_filesystem(fs)
-    local registry = setmetatable({ maps = {}, order = {} }, WorldMaps)
+    local models = {}
+    local registry = setmetatable({ maps = {}, order = {}, metatile_kinds = MetatileKinds.load(fs, function(name)
+        if not models[name] then
+            local path = WorldMaps.VOXEL_PATH .. "/" .. name .. ".vox"
+            models[name] = assert(Props.parse_vox(fs:read(path), path))
+        end
+        return models[name]
+    end) }, WorldMaps)
     for _, map in ipairs(Terrain.authored_maps(fs, WorldMaps.TERRAIN_PATH)) do
         local props = { entries = {} }
         local props_path = WorldMaps.props_path(map)

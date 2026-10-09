@@ -13,7 +13,8 @@ Tiles without a named model remain vanilla flat or upright artwork.
 `../props/MM.props` places these models as landmarks of guest map `$MM`, one `prop NAME x y z` per
 line (world units, centred base anchor, never scaled); `love/world/world_maps.lua` loads a map's file
 when it exists, and `love/world/prop_collision.lua` makes its voxels block movement on that map only.
-Map $00 has `00.props`; no other map has props yet.
+Map $00 has `00.props`; no other map has props yet. Trees and bushes are not props: they follow
+their metatiles, so a cut bush loses its model.
 
 A prop line may end with `paint=tile|game|own` (default `tile`). In LÖVE (love/render/prop_paint.lua)
 `tile` colours each voxel with the game pixel above its column, `game` reads the voxel's palette
@@ -22,11 +23,12 @@ resolve through the ramp of the metatile under the column and the frame's BG sha
 that table and sides one shade darker, the same rule the terrain uses. The scene-file `paint=front`
 and `top=$NN` modes below belong to the C++ renderer; LÖVE does not read them.
 
-Terrain is painted by the same rule (love/render/terrain_art_geometry.lua): a cell's top shows its
-own metatile, and each vertical side shows the metatile of the higher cell it bounds, repeated once
-per world unit down from the top edge and one shade darker. Where AoM's shape and FFA's art
-disagree, the shape decides where a face is and the art of the cell that owns the face decides what
-it shows; nothing is stretched or invented.
+Terrain is painted with the same colours, sides one shade darker; which picture each surface shows
+is love/render/terrain_pictures.lua's rule over the kinds in `../metatiles/MM.metatiles`. A tree or
+bush metatile stands its `model=` here on its cell (love/render/metatile_models.lua); a facade or
+cliff picture shows once at the foot of its face, a vine hangs down its face, and the rest of a face
+is its shelf's picture per unit. No picture is copied down a face. Where AoM's shape and FFA's art
+disagree, the shape decides where a face is.
 
 ## The loop
 

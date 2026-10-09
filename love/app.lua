@@ -169,7 +169,7 @@ function App:load(rom_bytes)
         return
     end
     self.world_maps = decoded.world_maps
-    self.colours = ColourScheme.load(self.filesystem)
+    self.colours = ColourScheme.load(self.filesystem, self.world_maps.metatile_kinds)
     WorldMapInstall.install(self, self.world_maps:entry(self.world_maps.spawn.map))
     if decoded.hud_tiles then
         local font, font_error = FfaFont.new(decoded.hud_tiles)

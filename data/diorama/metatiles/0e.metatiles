@@ -1,0 +1,7 @@
+# Map $0E, Topple and its neighbours: what its pictures show, judged from the pictures themselves.
+# An unnamed metatile takes its kind from its attribute word (love/world/metatile_kinds.lua).
+tree $1c model=conifer paint=game
+roof $60 $61 $62
+sign $0e $0f $1d
+# House fronts: walls with windows and the doors.
+facade $70 $71 $72 $37 $38

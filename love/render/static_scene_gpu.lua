@@ -1,11 +1,14 @@
--- The static world of one map: terrain painted with FFA's pixels, the diorama base, and the props.
--- Without ROM art (tests) the terrain and props draw their untextured presentation.
+-- The static world of one map: terrain painted with FFA's pixels, the diorama base, the props and the
+-- models standing on model metatiles. Without ROM art (tests) the terrain and props draw their
+-- untextured presentation.
 local TerrainGeometry = require("love.render.terrain_geometry")
 local TerrainArtGeometry = require("love.render.terrain_art_geometry")
 local TerrainArtGpu = require("love.render.terrain_art_gpu")
 local PropGeometry = require("love.render.prop_geometry")
 local PropPaint = require("love.render.prop_paint")
 local MeshGeometry = require("love.render.mesh_geometry")
+local MetatileModels = require("love.render.metatile_models")
+local TerrainPictures = require("love.render.terrain_pictures")
 local WorldMeshGpu = require("love.render.world_mesh_gpu")
 
 local StaticSceneGpu = {}
@@ -16,15 +19,17 @@ local function mesh_of(vertices)
     return love.graphics.newMesh(WorldMeshGpu.vertex_format(), vertices, "triangles", "static")
 end
 
--- `with_base` raises the diorama base under the world's open edges. The art's depth extent gains two
--- units of headroom for props standing above the terrain.
-function StaticSceneGpu.new(world, props, art, with_base)
+-- `with_base` raises the diorama base under the world's open edges; `kinds` is the world's
+-- love/world/metatile_kinds.lua. The art's depth extent gains two units of headroom for props and
+-- models standing above the terrain.
+function StaticSceneGpu.new(world, props, art, with_base, kinds)
     local terrain = TerrainGeometry.build(world, art == nil)
-    local base_level = with_base and TerrainGeometry.base_level(world) or nil
-    local art_geometry = art and TerrainArtGeometry.build(world, art, TerrainGeometry.surfaces(world, base_level))
+    local bases = with_base and TerrainGeometry.base_levels(world) or nil
+    local art_geometry = art and TerrainArtGeometry.build(world, art, TerrainGeometry.surfaces(world, bases),
+        TerrainPictures.new(world, art, kinds))
     local scene = setmetatable({ props = props, art = art, terrain_mesh = mesh_of(terrain.vertices),
         program = WorldMeshGpu.new(), art_gpu = art_geometry and TerrainArtGpu.new(art_geometry),
-        prop_meshes = {}, base_level = base_level }, StaticSceneGpu)
+        prop_meshes = {}, model_groups = art and MetatileModels.groups(world, art, kinds) or {} }, StaticSceneGpu)
     local untextured_props = PropGeometry.build(props)
     if not art then scene.untextured_props = mesh_of(untextured_props.vertices) end
     if art_geometry then
@@ -37,15 +42,35 @@ function StaticSceneGpu.new(world, props, art, with_base)
     return scene
 end
 
--- Props are coloured on the CPU, so one mesh per scheme and shade table.
-function StaticSceneGpu:_props_for(scheme, shades)
+-- Props and models are coloured on the CPU, so one mesh per scheme and shade table.
+function StaticSceneGpu:_meshes_for(scheme, shades)
     local key = tostring(scheme) .. "|" .. table.concat(shades, ",")
-    local mesh = self.prop_meshes[key]
-    if mesh == nil then
-        mesh = mesh_of(PropGeometry.build(self.props, PropPaint.new(self.art, scheme, shades)).vertices) or false
-        self.prop_meshes[key] = mesh
+    local meshes = self.prop_meshes[key]
+    if meshes == nil then
+        local paint = PropPaint.new(self.art, scheme, shades)
+        meshes = { props = mesh_of(PropGeometry.build(self.props, paint).vertices), models = {} }
+        for index, group in ipairs(self.model_groups) do
+            meshes.models[index] = mesh_of(PropGeometry.build({ group.entry }, paint).vertices)
+        end
+        self.prop_meshes[key] = meshes
     end
-    return mesh or nil
+    return meshes
+end
+
+-- A model's cell is drawn when its base lands within MODEL_MARGIN units of the frame.
+local MODEL_MARGIN = 3
+
+function StaticSceneGpu:_draw_models(meshes, projection)
+    local margin = MODEL_MARGIN * projection.scale
+    for index, group in ipairs(self.model_groups) do
+        local mesh = meshes.models[index]
+        for _, origin in ipairs(group.origins) do
+            local x, y = projection:screen(origin)
+            if x > -margin and x < projection.width + margin and y > -margin and y < projection.height + margin then
+                self.program:draw(mesh, projection, origin, "less")
+            end
+        end
+    end
 end
 
 -- `scheme` is the active love/render/colour_scheme; `shades` the BG surface's shade table.
@@ -53,8 +78,9 @@ function StaticSceneGpu:draw(projection, scheme, shades)
     local origin = { x = 0, y = 0, z = 0 }
     if self.art_gpu then
         self.art_gpu:draw(projection, scheme, shades)
-        local props = self:_props_for(scheme, shades)
-        if props then self.program:draw(props, projection, origin, "less") end
+        local meshes = self:_meshes_for(scheme, shades)
+        if meshes.props then self.program:draw(meshes.props, projection, origin, "less") end
+        self:_draw_models(meshes, projection)
     elseif self.untextured_props then
         self.program:draw(self.untextured_props, projection, origin, "less")
     end
@@ -65,8 +91,9 @@ function StaticSceneGpu:release()
     if self.art_gpu then self.art_gpu:release() end
     if self.terrain_mesh then self.terrain_mesh:release() end
     if self.untextured_props then self.untextured_props:release() end
-    for _, mesh in pairs(self.prop_meshes) do
-        if mesh then mesh:release() end
+    for _, meshes in pairs(self.prop_meshes) do
+        if meshes.props then meshes.props:release() end
+        for _, mesh in pairs(meshes.models) do mesh:release() end
     end
     self.program:release()
 end

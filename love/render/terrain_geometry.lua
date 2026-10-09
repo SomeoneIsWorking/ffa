@@ -1,12 +1,12 @@
 -- The authored terrain's visible surfaces: each cell's top, the side wherever a neighbour stands
--- lower, and, when a diorama base is asked for, the drop from the outermost cells to the base and the
--- base's own band. love/render/terrain_art_geometry.lua paints these surfaces with FFA's pixels; the
--- flat-colour build here is the presentation for a world drawn without ROM art.
+-- lower, and, when a diorama base is asked for, the drop from the outermost cells to their room's base
+-- and the base's own band. love/render/terrain_art_geometry.lua paints these surfaces with FFA's
+-- pixels; the flat-colour build here is the presentation for a world drawn without ROM art.
 local MeshGeometry = require("love.render.mesh_geometry")
 
 local TerrainGeometry = {}
 
--- How far the diorama base sits below the lowest authored level, and how thick its band is.
+-- How far the diorama base sits below its room's lowest authored level, and how thick its band is.
 TerrainGeometry.BASE_DROP = 1
 TerrainGeometry.BASE_BAND = 0.25
 
@@ -49,26 +49,37 @@ local function cell_key(x, z)
     return string.format("%d,%d", x, z)
 end
 
--- The diorama base's level for a world, below its lowest authored cell.
-function TerrainGeometry.base_level(world)
-    local lowest = math.huge
-    for _, cell in ipairs(world.cells) do lowest = math.min(lowest, cell.level) end
-    return math.floor(lowest) - TerrainGeometry.BASE_DROP
+local ROOM_WIDTH, ROOM_HEIGHT = 10, 8
+
+local function room_key(cell)
+    return cell_key(math.floor(cell.x / ROOM_WIDTH), math.floor(cell.z / ROOM_HEIGHT))
 end
 
--- `base_level` nil keeps the open edge at level 0, the world without a diorama base.
-function TerrainGeometry.surfaces(world, base_level)
+-- The diorama base's level under each room, below the room's lowest cell, so one deep room does not
+-- sink the base of every other room of its map.
+function TerrainGeometry.base_levels(world)
+    local bases = {}
+    for _, cell in ipairs(world.cells) do
+        local key = room_key(cell)
+        bases[key] = math.min(bases[key] or math.huge, math.floor(cell.level) - TerrainGeometry.BASE_DROP)
+    end
+    return bases
+end
+
+-- `bases` (from base_levels) nil keeps the open edge at level 0, the world without a diorama base.
+function TerrainGeometry.surfaces(world, bases)
     local levels = {}
     for _, cell in ipairs(world.cells) do levels[cell_key(cell.x, cell.z)] = cell.level end
     local sides, base = {}, {}
     for _, cell in ipairs(world.cells) do
+        local base_level = bases and bases[room_key(cell)]
         for _, neighbor in ipairs(NEIGHBORS) do
             local adjacent = levels[cell_key(cell.x + neighbor.dx, cell.z + neighbor.dz)]
             local edge = adjacent == nil
             local bottom = adjacent or base_level or 0
             if bottom < cell.level then
                 sides[#sides + 1] = { cell = cell, facing = neighbor.facing, x0 = cell.x, x1 = cell.x + 1,
-                    z0 = cell.z, z1 = cell.z + 1, y0 = bottom, y1 = cell.level }
+                    z0 = cell.z, z1 = cell.z + 1, y0 = bottom, y1 = cell.level, edge = edge }
             end
             if edge and base_level then
                 base[#base + 1] = { cell = cell, facing = neighbor.facing, x0 = cell.x, x1 = cell.x + 1,
