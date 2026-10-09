@@ -16,6 +16,7 @@ local PlayerStats = require("love.game.player_stats")
 local WillCharge = require("love.game.will_charge")
 local PlayerEffects = require("love.game.player_effects")
 local PlayerCombat = require("love.game.player_combat")
+local ModalLadder = require("love.app.modal_ladder")
 
 local progression = assert(Progression.new(3, 42, 120))
 assert(progression:set_script_flag(7).ok and progression:get_script_flag(7).set)
@@ -179,13 +180,13 @@ host.attack_runtime = { is_active = function() return false end }
 host.save_controller = { execute = function(_, operation, slot)
     return { ok = true, operation = operation, slot = slot }
 end }
-assert(host:advance_save_menu({ newly_pressed_buttons = Input.MENU }))
-host:advance_save_menu({ newly_pressed_buttons = Input.RIGHT })
-host:advance_save_menu({ newly_pressed_buttons = Input.RIGHT })
-host:advance_save_menu({ newly_pressed_buttons = Input.RIGHT })
-local host_action = host:advance_save_menu({ newly_pressed_buttons = Input.A })
+assert(ModalLadder.advance_player_menu(host, { newly_pressed_buttons = Input.MENU }))
+ModalLadder.advance_player_menu(host, { newly_pressed_buttons = Input.RIGHT })
+ModalLadder.advance_player_menu(host, { newly_pressed_buttons = Input.RIGHT })
+ModalLadder.advance_player_menu(host, { newly_pressed_buttons = Input.RIGHT })
+local host_action = ModalLadder.advance_player_menu(host, { newly_pressed_buttons = Input.A })
 assert(host_action and host.player_menu.message == "Press Z again to save slot 1")
-host_action = host:advance_save_menu({ newly_pressed_buttons = Input.A })
+host_action = ModalLadder.advance_player_menu(host, { newly_pressed_buttons = Input.A })
 assert(host_action and host.player_menu.message == "Saved slot 1")
 
 print("LÖVE save selftest: versioned codec, redundant slots, rollback seam, and menu passed")

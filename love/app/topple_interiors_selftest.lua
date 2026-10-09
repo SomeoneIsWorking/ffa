@@ -3,6 +3,8 @@
 -- sets the location ($C5) and loads the interior; a move request into the interior's south door runs
 -- the door byte's location-return script, which loads back to the Topple room it was entered from.
 local App = require("love.app")
+local ObjectTouch = require("love.app.object_touch")
+local Touch = require("love.game.player_script_touch")
 local RoomLoad = require("love.app.room_load")
 local RoomLoadTest = require("love.app.room_load_selftest")
 local RoomTouch = require("love.app.room_touch_selftest")
@@ -15,15 +17,51 @@ local Selftest = {}
 local KEYS = { right = "right", left = "left", up = "up", down = "down" }
 local NORTH, SOUTH = 0x04, 0x08
 
--- Holds a direction one tick at a time until the position moves `pixels` source pixels or a story starts.
+-- Topple's villagers spawn at random tiles and one can stand in a house walk; a talk (C = $81) puts it
+-- back in front of the player every step. This test is about the doors, so a villager that talked is
+-- moved to the first authored floor 48 px clear of the player; love/app/shop_talk_selftest.lua covers
+-- talking.
+local CLEARANCE = 48
+
+local function set_talkers_aside(app)
+    local room = app.world:room_position(app.simulation.position)
+    local player = app.world:source_pixel_position(app.simulation.position)
+    for _, target in ipairs(app.room_npc_lifecycle:collision_targets()) do
+        if math.floor(target.collision_flags / 16) * 16 == Touch.CLASS then
+            local placed = false
+            for y = 16, 112, 8 do
+                for x = 16, 144, 8 do
+                    local far = math.abs(x - player.x) >= CLEARANCE or math.abs(y - player.y) >= CLEARANCE
+                    local position = not placed and far and app.world:position_from_source(room, { x = x, y = y })
+                    if position then
+                        target.position, target.y, placed = position, position.y, true
+                    end
+                end
+            end
+            assert(placed, "no authored floor to set a villager aside on")
+        end
+    end
+end
+
+-- Holds a direction one tick at a time until a story starts. Returns whether a story other than a talk
+-- is running, and whether a villager talked (the talk is finished and the villager set aside).
 local function hold(app, direction, ticks)
     app.input:keypressed(KEYS[direction])
+    local talked = false
     for _ = 1, ticks do
         app:update(App.FIXED_STEP_SECONDS)
-        if app.room_story_session and app.room_story_session:is_active() then break end
+        local session = app.room_story_session
+        if session and session:is_active() then
+            talked = session.runner.trigger.collision_flags == ObjectTouch.TRIGGER_COLLISION_FLAGS
+            break
+        end
     end
     app.input:keyreleased(KEYS[direction])
-    return app.room_story_session and app.room_story_session:is_active()
+    if talked then
+        Activation.finish_story(app)
+        set_talkers_aside(app)
+    end
+    return app.room_story_session and app.room_story_session:is_active(), talked
 end
 
 local function assert_started(app, rom, script_index, trigger, flags)
@@ -38,8 +76,9 @@ end
 
 -- Walks `direction` until a touch starts `script_index`, runs it, and checks the interior it loads.
 local function enter(app, rom, direction, script_index, map, room, location)
-    assert(hold(app, direction, 128), string.format("walking %s must reach the door of script $%04x",
-        direction, script_index))
+    local started, talked = hold(app, direction, 128)
+    if talked then started = hold(app, direction, 128) end
+    assert(started, string.format("walking %s must reach the door of script $%04x", direction, script_index))
     assert_started(app, rom, script_index, direction == "up" and NORTH or SOUTH, 0xC9)
     RoomLoadTest.run_story(app)
     local arrival = RoomLoad.player_source(9, 12)
@@ -78,10 +117,17 @@ end
 
 -- Walks the authored path to `goal`, finishing any room entry story crossing a room edge starts.
 local function walk_to(app, goal)
-    local directions = assert(RoomTouch.path_to(app, goal, on_trigger), string.format(
-        "no authored path reaches 0E(%d,%d) (%d,%d)", goal.room_x, goal.room_z, goal.x, goal.y))
-    for _, direction in ipairs(directions) do
-        if hold(app, direction, Reach.LATTICE_TICKS) then Activation.finish_story(app) end
+    local talked = true
+    while talked do
+        talked = false
+        local directions = assert(RoomTouch.path_to(app, goal, on_trigger), string.format(
+            "no authored path reaches 0E(%d,%d) (%d,%d)", goal.room_x, goal.room_z, goal.x, goal.y))
+        for _, direction in ipairs(directions) do
+            local started
+            started, talked = hold(app, direction, Reach.LATTICE_TICKS)
+            if talked then break end
+            if started then Activation.finish_story(app) end
+        end
     end
     local source = app.world:source_pixel_position(app.simulation.position)
     assert(source.x == goal.x and source.y == goal.y, "the walk did not reach its goal")
@@ -102,11 +148,19 @@ local HOUSES = {
         location = 0, door = 0x0004, back = { 1, 0, 104, 88 } },
 }
 
+Selftest.SHOP_HOUSE = 4
+
+-- Walks from anywhere in Topple to house `index`'s door and through it into its interior.
+function Selftest.enter_house(app, rom, index)
+    local house = HOUSES[index]
+    walk_to(app, house)
+    enter(app, rom, "up", house.script, house.map, house.room, house.location)
+end
+
 function Selftest.run(filesystem, rom)
     local app = RoomTouch.walk_into_topple(filesystem, rom)
-    for _, house in ipairs(HOUSES) do
-        walk_to(app, house)
-        enter(app, rom, "up", house.script, house.map, house.room, house.location)
+    for index, house in ipairs(HOUSES) do
+        Selftest.enter_house(app, rom, index)
         leave(app, rom, house.door, house.back[1], house.back[2], house.back[3], house.back[4])
     end
     print(string.format("Topple interiors: %d house doors walked through App:update; each touch sets its "

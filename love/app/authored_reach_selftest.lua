@@ -21,6 +21,7 @@ local AOM_ROUTE = { { x = 7, z = 5 }, { x = 8, z = 5 }, { x = 8, z = 6 }, TARGET
 local SEPARATE = { { x = 3, z = 8 }, { x = 7, z = 3 } }
 -- Rooms that walk exactly AoM's walkable ground (G001), from the spawn or a separate area.
 local MASKED_ROOMS = require("love.app.authored_reach_pilot_walkable")
+local RoomFlow = require("love.app.room_flow")
 
 local function room_of(position)
     return math.floor(position.x / ROOM_WIDTH), math.floor(position.z / ROOM_DEPTH)
@@ -135,7 +136,7 @@ function Selftest.run(filesystem, rom)
     for _, direction in ipairs(directions) do
         for _ = 1, LATTICE_TICKS do
             assert(app.simulation:tick({ [direction] = true }), "the searched path refused a step")
-            local activated = app:activate_room(false)
+            local activated = RoomFlow.activate(app, false)
             assert(activated.ok, activated.error)
             assert(not (app.room_story_session and app.room_session:is_departing()),
                 "the walk crossed an area whose exit story needs ticking")

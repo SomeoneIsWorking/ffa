@@ -59,6 +59,13 @@ local function decode_story(rom, story_source)
     return { source = story_source, programs = decoded.programs }
 end
 
+-- The story runScriptByIndex runs for a script index (a touch, a door byte, an NPC's talk script).
+function Scripts.story_for_index(rom, script_index)
+    local script_source, source_error = ScriptPointers.source_for_index(rom, script_index)
+    if not script_source or not script_source.ok then return nil, source_error or script_source.error end
+    return decode_story(rom, script_source)
+end
+
 -- A script whose whole program is sEND changes nothing; any other runs, and an undecodable root
 -- reaches the runner's own refusal.
 function Scripts.runs_story(story)
@@ -94,9 +101,7 @@ local function decode_touch_scripts(rom, table_offset)
                 script_index = script_index, unused = true }
             goto continue
         end
-        local script_source, source_error = ScriptPointers.source_for_index(rom, script_index)
-        if not script_source or not script_source.ok then return failure(source_error or script_source.error) end
-        local story, story_error = decode_story(rom, script_source)
+        local story, story_error = Scripts.story_for_index(rom, script_index)
         if not story then return failure(string.format("touch script %d: %s", script_index, story_error)) end
         touches[#touches + 1] = { position = position, x = position % 0x10, y = math.floor(position / 0x10),
             script_index = script_index, story = story }
@@ -123,9 +128,7 @@ local function decode_doors(rom, header, entry)
     local stories = {}
     for _, index in ipairs(bytes) do
         if stories[index] == nil then
-            local script_source, source_error = ScriptPointers.source_for_index(rom, index)
-            if not script_source or not script_source.ok then return failure(source_error or script_source.error) end
-            local story, story_error = decode_story(rom, script_source)
+            local story, story_error = Scripts.story_for_index(rom, index)
             if not story then return failure(string.format("door script %d: %s", index, story_error)) end
             stories[index] = story
         end

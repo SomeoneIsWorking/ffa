@@ -1,7 +1,7 @@
 -- The player's door scripts in the live session (issue 0171). Before the player's move, the request's
 -- direction and the player's room-local source pixels go through love/game/room_door.lua over the
 -- room's live metatiles and wDoorStates (RoomSession.doors); a door that runs a script refuses the
--- move, turns the player and starts the script with the door's direction as A and $C9 as C.
+-- move, turns the player and hands back the story to start with the door's direction as A and $C9 as C.
 local Door = require("love.game.room_door")
 local MetatileAttributes = require("love.game.room_metatile_attributes")
 local PlayerForm = require("love.game.player_form")
@@ -46,10 +46,8 @@ function RoomDoor.before_move(app, actions)
             app.room_session.map, room.x, room.z, found.script_index))
     end
     app.simulation:face(facing)
-    local started = app:start_room_story(app.room_session.current, story,
-        { player_facing = found.trigger, collision_flags = RoomDoor.TRIGGER_FLAGS })
-    if not started.ok then return started end
-    return { ok = true, started = true, script_index = found.script_index, trigger = found.trigger }
+    return { ok = true, started = true, story = story, script_index = found.script_index,
+        trigger = { player_facing = found.trigger, collision_flags = RoomDoor.TRIGGER_FLAGS } }
 end
 
 -- $E0-$E7: openDoor 00:235B and closeDoor 00:22FE. Closing pushes the player standing in the doorway

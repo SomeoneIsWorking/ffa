@@ -1,5 +1,5 @@
-local Collision = require("love.game.room_object_collision")
-local Touch = require("love.game.player_script_touch")
+-- A death chest's open script (NPC data +$14, runScriptByIndex from the touch love/app/object_touch.lua
+-- finds) on the chest script runner, and the message and empty-chest conversion it waits on.
 local Runner = require("love.game.npc_chest_script_runner")
 
 local ChestSession = {}
@@ -10,11 +10,9 @@ local function failure(message)
 end
 
 function ChestSession.new(lifecycle, world, player, message, runner)
-    if not lifecycle or type(lifecycle.collision_targets) ~= "function"
-        or type(lifecycle.replace_dynamic_chest) ~= "function"
+    if not lifecycle or type(lifecycle.replace_dynamic_chest) ~= "function"
         or not world or type(world.source_pixel_position) ~= "function"
-        or type(world.room_position) ~= "function" or type(world.position_from_source) ~= "function"
-        or not player or type(player.apply_script_touch) ~= "function"
+        or not player or type(player.position) ~= "table"
         or not message or type(message.tick) ~= "function"
         or not runner or type(runner.tick) ~= "function" then
         return nil, "chest session requires room, world, player, message, and script owners"
@@ -23,38 +21,17 @@ function ChestSession.new(lifecycle, world, player, message, runner)
         message = message, runner = runner, active_object_id = nil }, ChestSession)
 end
 
-function ChestSession:try_touch()
-    if self.runner:is_active() then return { ok = true, touched = false } end
-    local collision = Collision.first_overlap(4, self.player.position,
-        self.lifecycle:collision_targets())
-    if not collision.ok then return collision end
-    if not collision.overlaps then return { ok = true, touched = false } end
-    local target = collision.target
-    if type(target.collision_flags) ~= "number"
-        or math.floor(target.collision_flags / 16) ~= 8 then
-        return { ok = true, touched = false }
-    end
-    local script_index = target.open_script_index
-    if type(script_index) ~= "number" or script_index < 0 then
-        return { ok = true, touched = false }
-    end
-    local player_source = self.world:source_pixel_position(self.player.position)
-    local target_source = self.world:source_pixel_position(target.position)
-    if not player_source or not target_source then
-        return failure("script-on-touch source projection failed")
-    end
-    local touch = Touch.resolve(player_source, target_source, target.direction)
-    if not touch.ok then return touch end
-    local room = self.world:room_position(self.player.position)
-    local position = self.world:position_from_source(room, touch.player_source)
-    if not position then return failure("script-on-touch player source has no authored floor") end
-    if not self.player:apply_script_touch(position, touch.player_direction) then
-        return failure("script-on-touch player update failed")
-    end
+function ChestSession:is_active()
+    return self.runner:is_active()
+end
+
+-- `object_id` is wNPCDroppingChest, the object the conversion replaces.
+function ChestSession:start(object_id, script_index)
+    if self.runner:is_active() then return failure("chest script is already running") end
     local started = self.runner:start(script_index)
     if not started.ok then return started end
-    self.active_object_id = target.object_id
-    return { ok = true, touched = true, object_id = target.object_id, touch = touch }
+    self.active_object_id = object_id
+    return { ok = true, started = true }
 end
 
 function ChestSession:tick(held_buttons)
@@ -62,6 +39,10 @@ function ChestSession:tick(held_buttons)
     if self.message:is_active() then
         local message_tick = self.message:tick(held_buttons)
         if not message_tick.ok then return message_tick end
+        if message_tick.answer then
+            local answered = self.runner.effects:execute({ op = "yes_no_answer", answer = message_tick.answer })
+            if not answered.ok then return answered end
+        end
         if message_tick.acknowledged then
             local acknowledged = self.runner:acknowledge_message()
             if not acknowledged.ok then return acknowledged end

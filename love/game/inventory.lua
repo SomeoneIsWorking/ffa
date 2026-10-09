@@ -10,6 +10,9 @@ Inventory.CATEGORY_ARMOR = 0x02
 Inventory.CATEGORY_HELM = 0x04
 Inventory.CATEGORY_SHIELD = 0x08
 Inventory.EQUIPMENT_CATEGORY_MASK = 0x0F
+-- The unified inventory IDs (constants.inc INV_*): spells $01-$08, items $09-$41 (stored as-is),
+-- equipment from $42 (stored as INV - $41).
+Inventory.LAST_MAGIC_ID, Inventory.LAST_ITEM_ID = 0x08, 0x41
 
 local function failure(message)
     return { ok = false, error = message }
@@ -118,6 +121,35 @@ function Inventory:contains_item(item_id) return self:_contains(self.item_slots,
 function Inventory:contains_magic(spell_id) return self:_contains(self.magic_slots, spell_id) end
 function Inventory:contains_equipment(equipment_id) return self:_contains(self.equipment_slots, equipment_id) end
 
+-- The kind and per-kind ID a unified inventory ID names.
+function Inventory.resolve_unified(id)
+    if id <= Inventory.LAST_MAGIC_ID then return "magic", id end
+    if id <= Inventory.LAST_ITEM_ID then return "item", id end
+    return "equipment", id - Inventory.LAST_ITEM_ID
+end
+
+function Inventory:_equipped_gear(equipment_id)
+    return equipment_id == self.equipped_weapon_id or equipment_id == self.equipped_helm_id
+        or equipment_id == self.equipped_armor_id or equipment_id == self.equipped_shield_id
+end
+
+-- findSpellItemOrEquipment 00:33CF over wEquippedWeapon..wEquippedItem: the equipped gear and the
+-- spell or item on B. The port keeps the spell and item in separate fields; the guest shares one byte.
+function Inventory:has_equipped(id)
+    local kind, local_id = Inventory.resolve_unified(id)
+    if kind == "magic" then return self.equipped_magic_id == local_id end
+    if kind == "item" then return self.equipped_item_id % Inventory.MULTI_USE_MASK == local_id end
+    return self:_equipped_gear(local_id)
+end
+
+-- The same search from wItemInventory: owned anywhere, equipped included.
+function Inventory:owns(id)
+    local kind, local_id = Inventory.resolve_unified(id)
+    if kind == "magic" then return self:contains_magic(local_id) or self:has_equipped(id) end
+    if kind == "item" then return self:contains_item(local_id) or self:has_equipped(id) end
+    return self:contains_equipment(local_id) or self:has_equipped(id)
+end
+
 function Inventory:_remove(slots, value, label)
     if type(value) ~= "number" or value ~= math.floor(value) or value < 1 then
         return false, label .. " ID is invalid"
@@ -142,8 +174,27 @@ end
 
 function Inventory:remove_equipment(equipment_id)
     local removed, error_message, index = self:_remove(self.equipment_slots, equipment_id, "equipment")
-    if removed and index then self.equipment_powers[index] = 0 end
+    if removed and index then self:clear_equipment_slot(index) end
     return removed, error_message
+end
+
+local function valid_slot(slot, capacity)
+    return type(slot) == "number" and slot == math.floor(slot) and slot >= 1 and slot <= capacity
+end
+
+-- vendorFindAndRemoveSoldItem 02:5272: a sold entry's ID and amount (or power) are zeroed in place.
+function Inventory:clear_item_slot(slot)
+    if not valid_slot(slot, Inventory.ITEM_CAPACITY) then return failure("item slot " .. tostring(slot) .. " is invalid") end
+    self.item_slots[slot], self.item_amounts[slot] = Inventory.EMPTY_ID, 0
+    return { ok = true }
+end
+
+function Inventory:clear_equipment_slot(slot)
+    if not valid_slot(slot, Inventory.EQUIPMENT_CAPACITY) then
+        return failure("equipment slot " .. tostring(slot) .. " is invalid")
+    end
+    self.equipment_slots[slot], self.equipment_powers[slot] = Inventory.EMPTY_ID, 0
+    return { ok = true }
 end
 
 function Inventory:_equip_category(equipment_id, category, field)

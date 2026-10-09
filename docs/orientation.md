@@ -28,6 +28,13 @@ ROM bytes are never committed and are not retained as a second gameplay state au
 ## Important seams
 
 - love/game/simulation.lua owns the deterministic state container and tick order.
+- `App:update` composes one fixed step: love/app/modal_ladder.lua advances the running story, the
+  chest script, the message, the menu, the level-up and the status window, and only a tick none of them
+  holds runs love/app/gameplay_tick.lua (effects, attack dispatch, NPCs and projectiles, the door
+  check, the move and its object touch, the shield pass, area activation, touch triggers).
+  love/app/room_flow.lua starts every story and activates areas; the door, touch and object-touch
+  helpers return the story they found and the tick starts it, so none of them requires room_flow back.
+  love/app/session_lifecycle.lua installs, clears and restores sessions; love/app/frame_view.lua draws.
 - love/game/room_npc_lifecycle.lua owns room-local NPC activation and lifetime.
 - love/app/room_session.lua activates the area under the player. Crossing out of an area whose exit
   script (N+1) does something returns that story instead of activating; App runs it in the old area's
@@ -52,7 +59,7 @@ ROM bytes are never committed and are not retained as a second gameplay state au
   projectiles, navigation and shield floor query to that map (issue 0168). A location no authored map
   holds is offstage (`RoomSession:offstage()`): no gameplay tick, love/render/offstage.lua draws a
   labelled dark frame, saving refuses, and a load to an authored map or a save load leaves it.
-- Touch triggers (`SCRIPT_AT_POS`, issue 0170): after the player's move in `App:update`,
+- Touch triggers (`SCRIPT_AT_POS`, issue 0170): after the player's move in the gameplay tick,
   love/app/room_touch.lua takes the room-local source pixels before and after the step from
   `Terrain:source_pixel_position`, love/game/room_touch_trigger.lua ports moveObject's probe and
   tileScriptOrSpikeDamage's lookup over the live metatile words (love/game/room_metatile_attributes.lua),
@@ -69,9 +76,19 @@ ROM bytes are never committed and are not retained as a second gameplay state au
   door branch over the live metatile words; a door whose byte runs refuses the move, turns the player
   and starts the door's story with the door direction as A and `$C9` as C. Whether a move lands stays
   the authored world's answer. `$E0`-`$E7` reach `RoomDoor.execute` (`RoomSession:set_door`, the
-  close push), and `App:restore_save` reopens the door a saved position stands in
+  close push), and `SessionLifecycle.restore_save` reopens the door a saved position stands in
   (`RoomDoor.restore_doorway`); the save holds no wDoorStates. The runner sets script flags 1-4 from
   A at every start (setDirectionScriptFlags), which door scripts branch on.
+- NPC talk (issue 0182): right after the player's move, love/app/object_touch.lua scans the area's
+  class-$8x objects in object order at the new position (strictly under 16 px on both axes) and asks
+  love/game/player_script_touch.lua, from the positions before the move, whether to push the object
+  (it moves, the scan goes on) or talk: the player snaps to 8 px and stays, the object stands 16 px in
+  front facing it, and its script starts with A = the player's side and C = $81, a death chest's on the
+  chest runner and an NPC's (NPC data +$14) as a room story. An idle or blocked move only faces off.
+- Dialog and shop: the message window keeps its open state across messages; `<12>` waits for every
+  button to be released and then a press, and `<13>`'s answer goes through ScriptEvents
+  (`yes_no_answer`, flag 127). sOPEN_SHOP parks the runner in `WAITING_SHOP` and the room story session
+  drives love/game/shop_window.lua until Exit; the trade rules are love/game/vendor.lua's.
 - Attack tiles: each record application of an attack object asks `AttackObjectCollision:probe`, the
   preflight plus attackTile 01:51E1 (love/game/attack_tile.lua) with the launched frame's animation
   type. The Mattock is an item in no effect list: `PlayerEffects:use_equipped_item` spends a use and

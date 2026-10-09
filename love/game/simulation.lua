@@ -11,6 +11,8 @@ Simulation.FACING = {
     north = "north",
     south = "south",
 }
+-- The guest's facing index (attack streams, projectile facing, a story's trigger A).
+Simulation.FACING_INDEX = { east = 0, west = 1, north = 2, south = 3 }
 
 local STEPS = {
     east = { x = Simulation.STEP, z = 0 },

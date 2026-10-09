@@ -8,6 +8,7 @@ Runner.WAITING_PLAYER_STEP = "waiting_player_step"
 Runner.WAITING_VISUAL_EFFECT = "waiting_visual_effect"
 Runner.WAITING_SPECIAL_EFFECT = "waiting_special_effect"
 Runner.WAITING_ROOM_LOAD = "waiting_room_load"
+Runner.WAITING_SHOP = "waiting_shop"
 Runner.COMPLETED, Runner.FAILED = "completed", "failed"
 
 -- The waits an effect owner ends: each tick asks the owner once and resumes when it reports complete.
@@ -71,9 +72,11 @@ TRANSITIONS["else"] = function(runner, frame, instruction)
     return nil
 end
 
-function TRANSITIONS.if_flags(runner, frame, instruction)
-    local result = runner.effects:execute({ op = "if_flags", conditions = instruction.conditions })
-    if not result.ok then return false, "room story flag condition failed: " .. result.error end
+-- scriptOpCodeIfFlags ($3370), IfEquiped ($3390) and IfInventory ($33B0) share one branch: every
+-- listed condition must hold to run the body, otherwise the distance byte skips it.
+local function branch_on_conditions(runner, frame, instruction)
+    local result = runner.effects:execute({ op = instruction.op, conditions = instruction.conditions })
+    if not result.ok then return false, "room story " .. instruction.op .. " condition failed: " .. result.error end
     local target = result.matched and instruction.next or instruction.jump
     if not runner:_advance_to(frame, frame.source_key, target) then
         return false, "room story flag branch target is unavailable"
@@ -81,6 +84,10 @@ function TRANSITIONS.if_flags(runner, frame, instruction)
     runner.last_event.matched = result.matched
     return nil
 end
+
+TRANSITIONS.if_flags = branch_on_conditions
+TRANSITIONS.if_equipped = branch_on_conditions
+TRANSITIONS.if_inventory = branch_on_conditions
 
 -- scriptOpCodeIfTriggeredOnBy ($344E) and scriptOpCodeIfTriggeredOffBy ($345B) are one branch with
 -- the facing test inverted: a match falls through to the byte after the condition list and a miss
@@ -121,6 +128,15 @@ function TRANSITIONS.message(runner, frame, instruction)
     frame.instruction = frame.instruction + 1
     runner.pending = { kind = "message", bytes = instruction.bytes, source = instruction.text_source }
     runner.state = Runner.WAITING_MESSAGE
+    return nil
+end
+
+-- scriptOpCodeOpenShop (bank00 $3C97) opens the vendor window and the script resumes at the next
+-- instruction only when the window returns to it (scriptResumeAfterWindow $3CD1).
+function TRANSITIONS.open_shop(runner, frame, instruction)
+    frame.instruction = frame.instruction + 1
+    runner.pending = { kind = "shop", vendor = instruction.operand }
+    runner.state = Runner.WAITING_SHOP
     return nil
 end
 
@@ -446,7 +462,7 @@ function Runner:tick()
         end
         return self:_snapshot(true)
     end
-    if self.state == Runner.WAITING_MESSAGE then return self:_snapshot(true) end
+    if self.state == Runner.WAITING_MESSAGE or self.state == Runner.WAITING_SHOP then return self:_snapshot(true) end
     local wait = OWNER_WAITS[self.state]
     if wait then
         if type(self.effects[wait.tick]) ~= "function" then
@@ -486,6 +502,12 @@ function Runner:acknowledge_message()
     return self:_snapshot(true)
 end
 
+function Runner:close_shop()
+    if self.state ~= Runner.WAITING_SHOP then return failure("no room story shop window is open") end
+    self.pending, self.state = {}, Runner.RUNNING
+    return self:_snapshot(true)
+end
+
 -- moveObjectsDuringScript (bank03 $4B4F) runs once per frame for every object a script's movement
 -- opcodes put in wObjectsMovingDuringScript, whether or not the script itself is waiting on a message.
 -- The session pumps it before it asks the runner for the next instruction, so an NPC a script moved
@@ -503,7 +525,7 @@ end
 
 function Runner:is_active()
     return self.state == Runner.RUNNING or self.state == Runner.WAITING_MESSAGE
-        or self.state == Runner.WAITING_DELAY or OWNER_WAITS[self.state] ~= nil
+        or self.state == Runner.WAITING_SHOP or self.state == Runner.WAITING_DELAY or OWNER_WAITS[self.state] ~= nil
         or self.state == Runner.HALTED
 end
 

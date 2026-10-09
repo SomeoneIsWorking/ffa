@@ -1,0 +1,74 @@
+-- Draws one host frame from the App's state: the error panel, the ROM setup, the title screen, or the
+-- session (diorama or offstage frame) under its HUD, status window, message, level-up, menu, shop and
+-- story overlay. It reads state and mutates no gameplay owner.
+local Diorama = require("love.render.diorama")
+local LevelUpRender = require("love.render.level_up")
+local MessageRender = require("love.render.message")
+local NativeMenuRender = require("love.render.native_menu")
+local OffstageRender = require("love.render.offstage")
+local RomSetupRender = require("love.render.rom_setup")
+local StatusRender = require("love.render.status")
+local TitleArtRender = require("love.render.title_art")
+
+local FrameView = {}
+
+local function draw_title(app, width, height)
+    love.graphics.clear(0.035, 0.047, 0.075, 1)
+    local title = app.title_screen:view()
+    NativeMenuRender.draw(title, width, height)
+    -- FFA's crest and wordmark above the panel; a refused decode draws nothing.
+    if title.art then
+        if not app.title_art then app.title_art = assert(TitleArtRender.new(title.art)) end
+        app.title_art:draw(width, height, 1)
+    end
+end
+
+local function draw_session(app, width, height)
+    local offstage = app.room_session and app.room_session:offstage()
+    if offstage then
+        OffstageRender.draw(offstage, width, height)
+    else
+        Diorama.draw(app.world, app.simulation, width, height, app.props, app.actors,
+            app.projectile_runtime.projectiles, app.chests, app.room_art_runtime:current(),
+            app.room_story_visual_effects)
+    end
+    local hud_drawn, hud_error = app.status_hud:draw({ hp = app.player_vitals.current_hp,
+        mana = app.player_mana.current_mana, money = app.progression.money,
+        will_charge = app.will_charge.charge }, width, height)
+    assert(hud_drawn, hud_error)
+    StatusRender.draw(app.status_infliction:view(), width, height, app.hud_font)
+    MessageRender.draw(app.message_controller:view(), width, height, app.hud_font)
+    if app.level_up then
+        LevelUpRender.draw(app.level_up:view(app.player_stats.values), width, height)
+    end
+    NativeMenuRender.draw(app.player_menu:view(app.inventory.item_definitions, app.inventory.spell_definitions,
+        app.inventory.equipment_definitions), width, height)
+    NativeMenuRender.draw(app.shop_window:view(), width, height)
+    if app.room_story_visual_effects then
+        app.room_story_visual_effects:draw_overlay(width, height)
+    end
+end
+
+function FrameView.draw(app)
+    local width, height = love.graphics.getDimensions()
+    if app.error_message then
+        love.graphics.clear(0.035, 0.047, 0.075, 1)
+        love.graphics.setColor(1, 0.45, 0.4, 1)
+        love.graphics.printf("LÖVE2D migration could not load authored terrain:\n" .. tostring(app.error_message),
+            32, height * 0.4, width - 64, "center")
+        return
+    end
+    if not app.rom_ready then
+        RomSetupRender.draw(app.rom_setup:view(), width, height)
+        return
+    end
+    -- The title screen is the whole presentation until there is a session to draw, and the session
+    -- cannot exist without a decision, so the gameplay view is unreachable from here.
+    if not app.simulation then
+        draw_title(app, width, height)
+        return
+    end
+    draw_session(app, width, height)
+end
+
+return FrameView

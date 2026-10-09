@@ -4,6 +4,7 @@
 local App = require("love.app")
 local Scripts = require("love.assets.room_scripts")
 local Handoff = require("love.game.room_setup_handoff_selftest")
+local RoomFlow = require("love.app.room_flow")
 
 local Selftest = {}
 
@@ -49,7 +50,7 @@ local function activate_with(filesystem, rom, position, flags)
     local app = Selftest.new_session(filesystem, rom)
     for index, value in pairs(flags) do assert(app.progression:set_script_flag(index, value).ok) end
     app.simulation.position = position
-    local activated = app:activate_room(true)
+    local activated = RoomFlow.activate(app, true)
     assert(activated.ok, activated.error)
     local session = app.room_story_session
     return app, session and session.runner.frames[1].source_key

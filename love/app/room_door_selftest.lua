@@ -12,6 +12,9 @@ local RoomLoad = require("love.app.room_load")
 local RoomLoadTest = require("love.app.room_load_selftest")
 local Activation = require("love.app.room_story_activation_selftest")
 local ScriptPointers = require("love.assets.script_pointers")
+local RoomFlow = require("love.app.room_flow")
+local SessionSnapshot = require("love.game.session_snapshot")
+local SessionLifecycle = require("love.app.session_lifecycle")
 
 local Selftest = {}
 
@@ -48,9 +51,9 @@ local function hold_down_to(app, y)
 end
 
 local function save_and_load(app)
-    local captured = app:capture_save()
+    local captured = SessionSnapshot.capture(app)
     assert(captured.ok, captured.error)
-    local restored = app:restore_save(captured.snapshot)
+    local restored = SessionLifecycle.restore_save(app, captured.snapshot)
     assert(restored.ok, restored.error)
 end
 
@@ -65,7 +68,7 @@ function Selftest.run(filesystem, rom)
     local script = assert(ScriptPointers.source_for_index(rom, PUSH_SCRIPT))
     local decoded = Program.decode_set(rom, { script })
     assert(decoded.ok, decoded.error)
-    local started = app:start_room_story(app.room_session.current, { source = script, programs = decoded.programs },
+    local started = RoomFlow.start_story(app, app.room_session.current, { source = script, programs = decoded.programs },
         { player_facing = Door.SOUTH, collision_flags = RoomDoor.TRIGGER_FLAGS })
     assert(started.ok, started.error)
     RoomLoadTest.run_story(app)

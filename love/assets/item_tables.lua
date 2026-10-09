@@ -1,3 +1,5 @@
+local Codes = require("love.assets.ffa_text_codes")
+
 local ItemTables = {}
 
 ItemTables.TABLE_BANK = 0x02
@@ -13,12 +15,29 @@ ItemTables.EQUIPMENT_TABLE_FILE_OFFSET = 0xA1EA
 ItemTables.EQUIPMENT_RECORD_COUNT = 46
 ItemTables.RECORD_BYTES = 0x10
 ItemTables.MULTI_USE_FLAG = 0x80
+-- Offset 9 bit 6: the item cannot be sold or trashed (sell list 02:54D6, vendorFindAndRemoveSoldItem 02:5268).
+ItemTables.UNSELLABLE_FLAG = 0x40
 ItemTables.USABLE_FLAG = 0x80
 ItemTables.EQUIPMENT_CATEGORY_MASK = 0x0F
 ItemTables.DEFAULT_AMOUNT_MASK = 0x70
 
 local function failure(message)
     return nil, message
+end
+
+-- Text bytes $A0-$AF are the item icons, in Codes.ICON_NAMES order.
+local ICON_TEXT_BASE = 0xA0
+
+-- Offsets 1-8: the name in FFA text; $00 ends it. An icon is dropped, an undecodable byte kept as <xx>.
+local function decode_name(record)
+    local characters = {}
+    for offset = 2, 9 do
+        local value = record:byte(offset)
+        if value == 0 then break end
+        local is_icon = value >= ICON_TEXT_BASE and value < ICON_TEXT_BASE + #Codes.ICON_NAMES
+        characters[#characters + 1] = is_icon and "" or Codes.decode_direct(value) or string.format("<%02x>", value)
+    end
+    return table.concat(characters)
 end
 
 local function decode_table(rom, file_offset, cpu_address, count, label, first_id)
@@ -42,6 +61,8 @@ local function decode_table(rom, file_offset, cpu_address, count, label, first_i
             source = { bank = ItemTables.TABLE_BANK, cpu_address = cpu_address
                 + table_index * ItemTables.RECORD_BYTES, rom_offset = offset },
             record_bytes = record,
+            name = decode_name(record),
+            unsellable = math.floor(record:byte(10) / ItemTables.UNSELLABLE_FLAG) % 2 == 1,
             mana_cost = record:byte(10) % 32,
             multi_use = math.floor(record:byte(10) / ItemTables.MULTI_USE_FLAG) == 1,
             usable = math.floor(record:byte(11) / ItemTables.USABLE_FLAG) == 1,

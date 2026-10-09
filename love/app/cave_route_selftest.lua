@@ -11,6 +11,7 @@ local Reach = require("love.game.navigation_reach")
 local RoomLoadTest = require("love.app.room_load_selftest")
 local RoomTouch = require("love.app.room_touch_selftest")
 local ScriptPointers = require("love.assets.script_pointers")
+local RoomFlow = require("love.app.room_flow")
 
 local Selftest = {}
 
@@ -83,7 +84,7 @@ local function load_cave_top(app, rom)
     local script = assert(ScriptPointers.source_for_index(rom, 0x039B))
     local decoded = Program.decode_set(rom, { script })
     assert(decoded.ok, decoded.error)
-    local started = app:start_room_story(app.room_session.current, { source = script, programs = decoded.programs },
+    local started = RoomFlow.start_story(app, app.room_session.current, { source = script, programs = decoded.programs },
         { player_facing = 0x04, collision_flags = 0xC9 })
     assert(started.ok, started.error)
     RoomLoadTest.run_story(app)

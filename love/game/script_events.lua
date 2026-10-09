@@ -40,6 +40,8 @@ function ScriptEvents:execute(command)
     local operation = command.op
     if operation == "if_flags" then
         return FlagConditions.matches(self.progression, command.conditions, true)
+    elseif operation == "if_inventory" or operation == "if_equipped" then
+        return self:_holds_all(command.conditions, operation == "if_equipped")
     elseif operation == "set_flag" then
         return self:_set_flag(command.index, true)
     elseif operation == "clear_flag" then
@@ -50,6 +52,8 @@ function ScriptEvents:execute(command)
         return self:_give_status(command.mask)
     elseif operation == "set_location_flags" then
         return self:_set_location_flags(command.value)
+    elseif operation == "yes_no_answer" then
+        return self:_yes_no_answer(command.answer)
     elseif operation == "set_rng_bits" then
         return self:_set_rng_bits(command.value)
     elseif operation == "set_music" then
@@ -68,6 +72,20 @@ function ScriptEvents:execute(command)
         return self:_remove_table_entry(command.table_index, operation:sub(8))
     end
     return failure("script operation '" .. tostring(operation) .. "' is not ported")
+end
+
+-- findSpellItemOrEquipment 00:33CF: every listed unified inventory ID must be held (owned anywhere for
+-- IfInventory, equipped for IfEquiped).
+function ScriptEvents:_holds_all(ids, equipped)
+    if type(ids) ~= "table" or #ids == 0 then return failure("inventory condition needs at least one ID") end
+    for _, id in ipairs(ids) do
+        if not valid_byte(id) or id == 0 then return failure("inventory condition ID must be in $01..$FF") end
+        -- The stored bytes are masked to seven bits and the listed ID is not, so $80 and up never match.
+        local held = id < 0x80 and (equipped and self.inventory:has_equipped(id)
+            or not equipped and self.inventory:owns(id))
+        if not held then return { ok = true, matched = false } end
+    end
+    return { ok = true, matched = true }
 end
 
 function ScriptEvents:_clear_status(mask)
@@ -132,6 +150,17 @@ function ScriptEvents:_set_rng_bits(value)
     local high = self.progression:set_script_flag(126, math.floor(value / 2) % 2 == 1)
     if not high.ok then return high end
     return { ok = true, value = value, flag_indices = { 127, 126 } }
+end
+
+-- yesNoWindowFinish 00:3547: the confirm sound, then the answer's bit 0 into wScriptFlags0F bit 0, flag
+-- 127 (set for No), the bit scriptOpCodeRNG also writes.
+ScriptEvents.YES_NO_SOUND = 0x12
+
+function ScriptEvents:_yes_no_answer(answer)
+    if answer ~= 0 and answer ~= 1 then return failure("yes/no answer must be 0 (Yes) or 1 (No)") end
+    local sounded = self:_sound_effect(ScriptEvents.YES_NO_SOUND)
+    if not sounded.ok then return sounded end
+    return self.progression:set_script_flag(127, answer == 1)
 end
 
 function ScriptEvents:_set_music(request)

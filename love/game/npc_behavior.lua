@@ -15,6 +15,10 @@ local function is_byte(value)
     return type(value) == "number" and value == math.floor(value) and value >= 0 and value <= 0xFF
 end
 
+local function is_word(value)
+    return type(value) == "number" and value == math.floor(value) and value >= 0 and value <= 0xFFFF
+end
+
 local function selection(behavior_index, selector_offset, distance_x, distance_z, source)
     return {
         behavior_index = behavior_index,
@@ -36,8 +40,9 @@ function NpcBehavior.tick(input, behavior_bytes, behavior_table)
             return failure("NPC behavior input '" .. key .. "' must be an unsigned byte")
         end
     end
-    if not is_byte(input.player_hp) or not is_byte(input.npc_hp) then
-        return failure("NPC and player HP must be unsigned bytes")
+    -- call_03_41fc 03:422C compares getHP with the NPC's runtime +$0C word: both are 16-bit.
+    if not is_word(input.player_hp) or not is_word(input.npc_hp) then
+        return failure("NPC and player HP must be unsigned 16-bit words")
     end
     if input.selector_path_ready == false then
         return {

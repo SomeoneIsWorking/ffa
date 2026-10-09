@@ -1,5 +1,7 @@
 local App = require("love.app")
 local Attack = require("love.game.attack")
+local ModalLadder = require("love.app.modal_ladder")
+local PlayerStatusFlow = require("love.app.player_status_flow")
 
 local AppSelftest = {}
 AppSelftest.ROM_PATH = "third_party/FFA-Disassembly/rom.gb"
@@ -84,8 +86,9 @@ function AppSelftest.run(filesystem, sword_frame)
         "the facing nibble must still follow the record after the pushed bit is set")
     app.player_object.direction = app.player_object.direction - ShieldContact.PUSHED_BIT
     local message = string.char(0x10, 0xBA, 0x12, 0x1A, 0x14, 0x11)
-    assert(app:begin_message(message, "HERO", "HEROINE").started)
-    assert(app:advance_message())
+    local message_source = assert(app.world:source_pixel_position(app.simulation.position))
+    assert(app.message_controller:begin(message, message_source.y, "HERO", "HEROINE").started)
+    assert(ModalLadder.advance_message(app))
     app.message_controller:reset()
     -- Without a ROM there is no title screen to decide on and therefore no session at all, however
     -- much input arrives.
@@ -115,7 +118,7 @@ function AppSelftest.run(filesystem, sword_frame)
     -- for its started flag and dropped.
     local sound_requests = app.audio_session.sound_effect_requests
     app.random_state = { next_byte = function() return 0xFF end }
-    local inflicted = app:queue_status_after_hit({ damage = 5, status_effect = 0x1F })
+    local inflicted = PlayerStatusFlow.queue_after_hit(app, { damage = 5, status_effect = 0x1F })
     app.random_state = { next_byte = function() return 0 end }
     assert(inflicted and app.audio_session.sound_effect_requests == sound_requests + 1,
         "the status window's sound request never reached the playback owner")
@@ -128,7 +131,7 @@ function AppSelftest.run(filesystem, sword_frame)
     for _ = 1, 64 do
         local waiting = app.status_infliction.phase == "waiting"
         if waiting then app.input:keypressed("z") end
-        app:advance_status_window(app.input.held_buttons)
+        PlayerStatusFlow.advance_window(app, app.input.held_buttons)
         if waiting then app.input:keyreleased("z") end
         if not app.status_infliction:is_active() then completed = true break end
     end

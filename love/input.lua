@@ -47,6 +47,16 @@ function Input.pressed(mask, bit)
     return math.floor(mask / bit) % 2 == 1
 end
 
+-- The buttons in `held` that were not in `previous`: a window's fresh presses from two held masks.
+function Input.edges(held, previous)
+    local pressed = 0
+    for _, bit in ipairs({ Input.RIGHT, Input.LEFT, Input.UP, Input.DOWN, Input.A, Input.B, Input.ITEM,
+        Input.MENU, Input.SPELL }) do
+        if Input.pressed(held, bit) and not Input.pressed(previous, bit) then pressed = pressed + bit end
+    end
+    return pressed
+end
+
 function Input:is_held(bit)
     return Input.pressed(self.held_buttons, bit)
 end

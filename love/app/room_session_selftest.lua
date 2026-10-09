@@ -4,6 +4,9 @@ local RoomNpcContext = require("love.game.room_npc_context")
 local SetupRuntime = require("love.game.room_setup_runtime")
 local TitleScreen = require("love.game.title_screen")
 local Terrain = require("love.world.terrain")
+local RoomFlow = require("love.app.room_flow")
+local SessionSnapshot = require("love.game.session_snapshot")
+local SessionLifecycle = require("love.app.session_lifecycle")
 
 local Selftest = {}
 
@@ -104,11 +107,11 @@ function Selftest.run(filesystem, rom)
         and mixed.spawn_columns[1] == 0 and mixed.spawn_columns[2] == 2
         and mixed.unsupported,
         "an unported story suffix must not erase source NPC setup that ran first")
-    local checkpoint = app:capture_save()
+    local checkpoint = SessionSnapshot.capture(app)
     assert(checkpoint.ok, checkpoint.error)
     local first_actors = app.actors
     local random0, random1 = app.random_state.state0, app.random_state.state1
-    local unchanged = app:activate_room(false)
+    local unchanged = RoomFlow.activate(app, false)
     assert(unchanged.ok and not unchanged.changed and app.actors == first_actors
         and app.random_state.state0 == random0 and app.random_state.state1 == random1)
     local floor_at = app.world.floor_at
@@ -137,13 +140,13 @@ function Selftest.run(filesystem, rom)
     end
 
     app.room_session.runner.state = "running"
-    local interrupted = app:restore_save(checkpoint.snapshot)
+    local interrupted = SessionLifecycle.restore_save(app, checkpoint.snapshot)
     app.room_session.runner.state = "idle"
     assert(not interrupted.ok and app.room_session.active_room.x == 8
         and app.simulation.position.x == 85)
 
     local eastern_actors = app.actors
-    local restored = app:restore_save(checkpoint.snapshot)
+    local restored = SessionLifecycle.restore_save(app, checkpoint.snapshot)
     assert(restored.ok, restored.error)
     assert(app.room_session.active_room.x == 7 and app.room_session.active_room.z == 5
         and app.actors ~= eastern_actors and app.targets == app.actors

@@ -7,6 +7,7 @@
 local AttackAssets = require("love.assets.attack")
 local HudTiles = require("love.assets.hud_tiles")
 local ItemTables = require("love.assets.item_tables")
+local VendorInventories = require("love.assets.vendor_inventories")
 local MapArt = require("love.assets.map_art")
 local MapCollision = require("love.assets.map_collision")
 local Npc = require("love.assets.npc")
@@ -63,11 +64,13 @@ local function decode_rom_assets(rom)
     if not item_frames then return nil, item_frames_error end
     local hud, hud_error = guarded("the HUD font tiles", function() return HudTiles.decode(rom) end)
     if not hud then return nil, hud_error end
+    local vendors, vendors_error = guarded("the vendor inventories", function() return VendorInventories.decode(rom) end)
+    if not vendors then return nil, vendors_error end
 
     return { ok = true, player_poses = poses, behavior_table = behavior.rows,
         projectile_definitions = projectiles.definitions, item_tables = items,
         progression_tables = thresholds, attack_frame = sword, item_attack_frames = item_frames,
-        hud_tiles = hud }, nil
+        hud_tiles = hud, vendor_inventories = vendors }, nil
 end
 
 -- Each authored map's own collision, art and room art runtime, decoded from its ROM header.

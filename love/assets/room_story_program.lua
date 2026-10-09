@@ -28,6 +28,8 @@ local OP = {
     [0x03] = { name = "loop", shape = "loop", handler = 0x332F },  -- scriptOpCodeLoop, bank00 $332F
     [0x04] = { name = "message", shape = "message", handler = 0x333D },  -- scriptOpCodeMsg, bank00 $333D
     [0x08] = { name = "if_flags", shape = "conditions", handler = 0x3370 },  -- scriptOpCodeIfFlags, bank00 $3370
+    [0x09] = { name = "if_equipped", shape = "conditions", handler = 0x3390 },  -- scriptOpCodeIfEquiped, bank00 $3390
+    [0x0A] = { name = "if_inventory", shape = "conditions", handler = 0x33B0 },  -- scriptOpCodeIfInventory, bank00 $33B0
     [0x0B] = { name = "if_triggered_on", shape = "conditions", handler = 0x344E },  -- scriptOpCodeIfTriggeredOnBy, bank00 $344E
     [0x0C] = { name = "if_triggered_off", shape = "conditions", handler = 0x345B },  -- scriptOpCodeIfTriggeredOffBy, bank00 $345B
     -- scriptOpCodeFullHealDummyFA, bank00 $3947. The dispatch table points 27 opcodes at this one
@@ -97,6 +99,7 @@ local OP = {
     [0xF1] = { name = "full_heal", shape = "none", handler = 0x3947 },
     [0xF2] = { name = "full_heal", shape = "none", handler = 0x3947 },
     [0xF5] = { name = "full_heal", shape = "none", handler = 0x3947 },
+    [0xF6] = { name = "open_shop", shape = "u8", handler = 0x3C97 },  -- scriptOpCodeOpenShop, bank00 $3C97
     [0xF7] = { name = "full_heal", shape = "none", handler = 0x3947 },
     [0xF8] = { name = "set_music", shape = "u8", handler = 0x119B },  -- scriptOpCodeSetMusic, bank00 $119B
     [0xF9] = { name = "sound_effect", shape = "u8", handler = 0x1194 },  -- scriptOpCodeSFX, bank00 $1194
@@ -535,7 +538,8 @@ function Program.validate(program)
     local first_undecoded = program.unsupported and program.unsupported.at
         or program.instructions[#program.instructions].next
     for _, instruction in ipairs(program.instructions) do
-        if instruction.op == "else" or instruction.op == "if_flags"
+        if instruction.op == "else" or instruction.op == "if_flags" or instruction.op == "if_equipped"
+            or instruction.op == "if_inventory"
             or instruction.op == "if_triggered_on" or instruction.op == "if_triggered_off" then
             local target = instruction.jump
             local opaque_target = type(target) == "number" and target >= first_undecoded

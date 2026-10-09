@@ -1,0 +1,106 @@
+-- The player's move against the area's class-$8x objects: checkNpcsForCollisions 02:4244 from
+-- moveObject, friendlyCollisionHandling 03:4574 and playerCollisionHandling .scriptOnTouch 01:5010.
+-- A push moves the object and the scan goes on; a script refuses the move, faces the two off and runs
+-- the object's script (NPC data +$14) with A = the player's side and C = $81. A start on the idle or
+-- blocked path is dropped (runScriptByIndex 00:31AD with wMainGameStateFlags bit 1), the face-off is not.
+local Direction = require("love.game.collision_direction")
+local PlayerForm = require("love.game.player_form")
+local RoomFlow = require("love.app.room_flow")
+local Scripts = require("love.assets.room_scripts")
+local Touch = require("love.game.player_script_touch")
+
+local ObjectTouch = {}
+
+-- runScriptByIndex's C for a talk (03:45F1).
+ObjectTouch.TRIGGER_COLLISION_FLAGS = 0x81
+
+local FACING_BITS = { east = Direction.EAST, west = Direction.WEST, north = Direction.NORTH,
+    south = Direction.SOUTH }
+
+local function failure(message)
+    return { ok = false, error = message }
+end
+
+-- The class-$8x candidates in scan order (object IDs 7..$13).
+local function talk_targets(lifecycle)
+    local targets = {}
+    for _, target in ipairs(lifecycle:collision_targets()) do
+        if target.active ~= false and type(target.collision_flags) == "number"
+            and math.floor(target.collision_flags / 16) * 16 == Touch.CLASS then
+            targets[#targets + 1] = target
+        end
+    end
+    table.sort(targets, function(a, b) return a.object_id < b.object_id end)
+    return targets
+end
+
+local function place(app, room, target, source)
+    local position = app.world:position_from_source(room, source)
+    if not position then
+        return failure(string.format("object $%02x moved to source (%d,%d) with no authored floor",
+            target.object_id, source.x, source.y))
+    end
+    target.position, target.y = position, position.y
+    return { ok = true }
+end
+
+local function start_script(app, target, side)
+    if type(target.open_script_index) == "number" then
+        return app.chest_session:start(target.object_id, target.open_script_index)
+    end
+    local script_index = target.definition and target.definition.script_index
+    if type(script_index) ~= "number" then return { ok = true, started = false } end
+    local story, story_error = Scripts.story_for_index(app.rom_bytes, script_index)
+    if not story then return failure(string.format("object $%02x script %d: %s", target.object_id,
+        script_index, story_error)) end
+    return RoomFlow.start_story(app, app.room_session.current, story,
+        { player_facing = side, collision_flags = ObjectTouch.TRIGGER_COLLISION_FLAGS })
+end
+
+local function face_off(app, room, target, before, side, stepped)
+    local placed = Touch.face_off(before, app.world:source_pixel_position(target.position),
+        FACING_BITS[app.simulation.facing])
+    if not placed.ok then return placed end
+    local player = app.world:position_from_source(room, placed.player_source)
+    if not player or not app.simulation:place(player) then
+        return failure("script-on-touch player snap has no authored floor")
+    end
+    local moved = place(app, room, target, placed.object_source)
+    if not moved.ok then return moved end
+    target.direction = placed.object_facing
+    if not stepped then return { ok = true, touched = true, started = false } end
+    local started = start_script(app, target, side)
+    if not started.ok then return started end
+    return { ok = true, touched = true, started = started.started ~= false, object_id = target.object_id }
+end
+
+-- `before` is the player's position before this tick's move; `stepped` whether the move went ahead.
+function ObjectTouch.after_move(app, before, stepped)
+    if PlayerForm.source_collision_flags(app.simulation.form) ~= Touch.PLAYER_COLLISION_FLAGS
+        or not app.room_npc_lifecycle or RoomFlow.script_running(app)
+        or app.chest_session and app.chest_session:is_active() then
+        return { ok = true, touched = false }
+    end
+    local room = app.world:room_position(before)
+    local from = app.world:source_pixel_position(before)
+    local to = app.world:source_pixel_position(app.simulation.position)
+    if not room or not from or not to then return failure("object touch has no source projection") end
+    local direction_byte = stepped and Touch.STEPPING + FACING_BITS[app.simulation.facing] or 0
+    for _, target in ipairs(talk_targets(app.room_npc_lifecycle)) do
+        local at = app.world:source_pixel_position(target.position)
+        if at and Touch.overlaps(to, at) then
+            local decided = Touch.decide(from, at, direction_byte, target.direction)
+            if not decided.ok then return decided end
+            if decided.action == "script" then
+                return face_off(app, room, target, from, decided.direction, stepped)
+            end
+            local moved = place(app, room, target, { x = at.x + decided.delta.x, y = at.y + decided.delta.y })
+            if not moved.ok then return moved end
+            target.object_direction_byte = decided.object_direction
+            target.collision_flags = target.default_collision_flags or target.collision_flags
+        end
+    end
+    return { ok = true, touched = false }
+end
+
+return ObjectTouch

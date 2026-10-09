@@ -4,6 +4,7 @@ local App = require("love.app")
 local Scripts = require("love.assets.room_scripts")
 local Activation = require("love.app.room_story_activation_selftest")
 local RoomSession = require("love.app.room_session")
+local RoomFlow = require("love.app.room_flow")
 
 local Selftest = {}
 
@@ -29,7 +30,7 @@ local finish_story = Activation.finish_story
 local function enter(filesystem, rom, area)
     local app = Activation.new_session(filesystem, rom)
     app.simulation.position = assert(Activation.floor_in(app.world, area.x, area.z))
-    local activated = app:activate_room(true)
+    local activated = RoomFlow.activate(app, true)
     assert(activated.ok, activated.error)
     finish_story(app)
     return app
@@ -149,7 +150,7 @@ local function assert_chest_refusal(filesystem, rom, area, flags)
     local app = Activation.new_session(filesystem, rom)
     for index, value in pairs(flags) do assert(app.progression:set_script_flag(index, value).ok) end
     local story = app.room_session:record({ x = area.x, z = area.z }).all_enemies_defeated_story
-    local started = app:start_room_story(app.room_session.current, story)
+    local started = RoomFlow.start_story(app, app.room_session.current, story)
     assert(started.ok, started.error)
     local ok, message = pcall(finish_story, app)
     assert(not ok and tostring(message):find("room story opcode $c9 at $" .. string.format("%x",

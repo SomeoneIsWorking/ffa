@@ -14,7 +14,7 @@ Decoder.DUAL_CHARACTER_PAIRS = {
 }
 Decoder.ICON_NAMES = Codes.ICON_NAMES
 Decoder.CONTROL_NAMES = {
-    [0x10] = "open_dialog", [0x11] = "close_dialog", [0x12] = "wait_input",
+    [0x10] = "open_dialog", [0x11] = "close_dialog", [0x12] = "wait_input", [0x13] = "yes_no",
     [0x14] = "print_hero", [0x15] = "print_heroine", [0x1A] = "newline", [0x1B] = "clear_dialog",
 }
 
@@ -25,6 +25,19 @@ end
 local function controls_has(controls, wanted)
     for _, value in ipairs(controls) do if value == wanted then return true end end
     return false
+end
+
+-- The controller's program: each window control in byte order, with the text between them merged.
+local STEP_KINDS = { open_dialog = "open", close_dialog = "close", wait_input = "wait", clear_dialog = "clear",
+    yes_no = "yes_no" }
+
+local function append_text(steps, text)
+    local last = steps[#steps]
+    if last and last.kind == "text" then
+        last.text = last.text .. text
+    else
+        steps[#steps + 1] = { kind = "text", text = text }
+    end
 end
 
 local function text_token(text, source_byte)
@@ -51,12 +64,13 @@ function Decoder.decode(bytes, hero_name, heroine_name)
         or hero_name == "" or heroine_name == "" then
         return failure("FFA message names must be non-empty strings")
     end
-    local text, tokens, controls, pages, waits, wait_count = "", {}, {}, { "" }, { 0 }, 0
+    local text, tokens, controls, pages, waits, wait_count, steps = "", {}, {}, { "" }, { 0 }, 0, {}
     for index = 1, #bytes do
         local value = bytes:byte(index)
         local control_name = Decoder.CONTROL_NAMES[value]
         if control_name then
             controls[#controls + 1] = control_name
+            if STEP_KINDS[control_name] then steps[#steps + 1] = { kind = STEP_KINDS[control_name] } end
             if control_name == "clear_dialog" then
                 pages[#pages + 1], waits[#waits + 1] = "", 0
             elseif control_name == "wait_input" then
@@ -65,12 +79,14 @@ function Decoder.decode(bytes, hero_name, heroine_name)
             elseif control_name == "newline" then
                 text, pages[#pages] = text .. "\n", pages[#pages] .. "\n"
                 tokens[#tokens + 1] = { kind = "text", text = "\n", source_byte = value }
+                append_text(steps, "\n")
             else
                 local control_text = control_name == "print_hero" and hero_name
                     or control_name == "print_heroine" and heroine_name
                 if control_text then
                     text, pages[#pages] = text .. control_text, pages[#pages] .. control_text
                     tokens[#tokens + 1] = { kind = "text", text = control_text, source_byte = value }
+                    append_text(steps, control_text)
                 end
             end
         else
@@ -78,12 +94,13 @@ function Decoder.decode(bytes, hero_name, heroine_name)
             if not decoded.ok then return failure(decoded.error .. " at offset " .. (index - 1)) end
             text, pages[#pages] = text .. decoded.text, pages[#pages] .. decoded.text
             tokens[#tokens + 1] = decoded.token
+            append_text(steps, decoded.text)
         end
     end
     return { ok = true, text = text, tokens = tokens, controls = controls,
         wait_count = wait_count,
         opens_dialog = controls_has(controls, "open_dialog"), closes_dialog = controls_has(controls, "close_dialog"),
-        page_texts = pages, page_wait_counts = waits }
+        page_texts = pages, page_wait_counts = waits, steps = steps }
 end
 
 return Decoder

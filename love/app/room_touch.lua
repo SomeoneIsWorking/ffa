@@ -1,7 +1,7 @@
 -- The player's touch triggers in the live session. moveObject probes the player's step from its
 -- room-local source pixels (Terrain:source_pixel_position), love/game/room_touch_trigger.lua answers
--- the script its probes reach over the room's live metatiles, and the story starts with the probe's
--- direction byte and the player's collision flags as runScriptByIndex's A and C.
+-- the script its probes reach over the room's live metatiles, and the story it hands back starts with
+-- the probe's direction byte and the player's collision flags as runScriptByIndex's A and C.
 local MetatileAttributes = require("love.game.room_metatile_attributes")
 local PlayerForm = require("love.game.player_form")
 local Touch = require("love.game.room_touch_trigger")
@@ -38,10 +38,8 @@ function RoomTouch.after_move(app, previous)
         return failure(string.format("map $%02X room (%d,%d) touch trigger $%02X names the unused script $ffff",
             app.room_session.map, room.x, room.z, found.touch.position))
     end
-    local started = app:start_room_story(app.room_session.current, found.touch.story,
-        { player_facing = found.direction, collision_flags = PlayerForm.source_collision_flags(app.simulation.form) })
-    if not started.ok then return started end
-    return { ok = true, touch = found.touch, direction = found.direction }
+    return { ok = true, touch = found.touch, direction = found.direction, story = found.touch.story,
+        trigger = { player_facing = found.direction, collision_flags = PlayerForm.source_collision_flags(app.simulation.form) } }
 end
 
 return RoomTouch

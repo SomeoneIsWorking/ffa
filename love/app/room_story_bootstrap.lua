@@ -113,7 +113,7 @@ function Bootstrap.start(app, current, story, facing_index, trigger)
     local runner = RoomStoryRunner.new(programs, events)
     if runner.error ~= "" then return { ok = false, error = runner.error } end
     local session, session_error = RoomStorySession.new(app.world, app.simulation,
-        app.message_controller, runner)
+        app.message_controller, runner, app.shop_window)
     if not session then return { ok = false, error = session_error } end
     local started = session:start(source, trigger or { player_facing = facing_index[app.simulation.facing],
         collision_flags = RoomStorySession.TRIGGER_COLLISION_FLAGS })

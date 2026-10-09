@@ -52,8 +52,9 @@ local function decoder_rom()
     put(bytes, header, 1)
     put(bytes, header + 1, 1)
     for index = 0, 3 do put(bytes, header + 2 + index, 0x10 + index) end
-    put(bytes, header + 6, 4)
-    put(bytes, header + 7, 5)
+    -- spawnNpcsFromTable 03:4533 loads E (tile X) and then D (tile Y).
+    put(bytes, header + 6, 5)
+    put(bytes, header + 7, 4)
     return table.concat(bytes)
 end
 

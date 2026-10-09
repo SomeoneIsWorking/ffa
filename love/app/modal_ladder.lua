@@ -1,0 +1,65 @@
+-- The per-tick ladder of windows and scripts that own the tick before gameplay: the room story, the
+-- chest script, the message window, the player menu (and the save/load it executes), the level-up
+-- window and the status window. Gameplay runs only on a tick none of them holds.
+local Input = require("love.input")
+local PlayerCombat = require("love.game.player_combat")
+local PlayerStatusFlow = require("love.app.player_status_flow")
+local RoomFlow = require("love.app.room_flow")
+
+local ModalLadder = {}
+
+function ModalLadder.advance_message(app)
+    if not app.message_controller:is_active() then return false end
+    local result = app.message_controller:tick(app.input.held_buttons)
+    assert(result.ok, result.error)
+    return true
+end
+
+function ModalLadder.advance_player_menu(app, frame)
+    if not app.player_menu:is_open() then
+        local menu_pressed = math.floor(frame.newly_pressed_buttons / Input.MENU) % 2 == 1
+        if menu_pressed and not app.status_infliction:is_active() and not app.attack_runtime:is_active() then
+            app.player_menu:handle(frame.newly_pressed_buttons)
+            return true
+        end
+        return false
+    end
+    local action = app.player_menu:handle(frame.newly_pressed_buttons)
+    if action and action.kind == "execute" then
+        local result = app.save_controller:execute(action.operation, action.slot)
+        if result.ok then
+            local verb = action.operation == "save" and "Saved" or "Loaded"
+            app.player_menu:set_message(string.format("%s slot %d", verb, action.slot))
+        else
+            app.player_menu:set_message(result.error)
+        end
+    end
+    return true
+end
+
+function ModalLadder.advance_level_up(app, frame)
+    if not app.level_up then return false end
+    local result = app.level_up:handle(frame.newly_pressed_buttons, app.player_stats.values,
+        app.player_vitals, app.player_mana, app.player_effects.stat_buff,
+        function() return PlayerCombat.refresh(app.player_combat, app.player_stats.values) end)
+    assert(result.ok, result.error)
+    if result.changed or result.started or result.completed or result.stats_applied then
+        app.last_level_up = result
+    end
+    return result.blocks_gameplay == true
+end
+
+-- Returns whether any rung holds this tick. The menu, level-up and status rungs are not gated on the story.
+function ModalLadder.advance(app, frame)
+    local story_active = RoomFlow.advance_story(app)
+    local chest_active = not story_active and RoomFlow.advance_chest(app)
+    local message_active = not story_active and not chest_active and ModalLadder.advance_message(app)
+    local menu_active = not chest_active and not message_active and ModalLadder.advance_player_menu(app, frame)
+    local level_up_active = not chest_active and not message_active and not menu_active
+        and ModalLadder.advance_level_up(app, frame)
+    local status_active = not chest_active and not message_active and not menu_active and not level_up_active
+        and PlayerStatusFlow.advance_window(app, app.input.held_buttons)
+    return story_active or chest_active or message_active or menu_active or level_up_active or status_active
+end
+
+return ModalLadder

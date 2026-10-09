@@ -19,11 +19,12 @@ function Selftest.run()
     local player = { position = { x = 1, y = 0, z = 1 } }
     local message = Message.new()
     local world = { source_pixel_position = function() return { x = 16, y = 24, z = 16 } end }
-    local session = assert(Session.new(world, player, message, runner))
+    local shop = { open = function() error("this story opens no shop") end, is_open = function() return false end }
+    local session = assert(Session.new(world, player, message, runner, shop))
     assert(session:start(source, { player_facing = 0, collision_flags = Session.TRIGGER_COLLISION_FLAGS }).started)
     assert(session:tick(0).state == Runner.RUNNING and events.music_requests[1] == 7)
     assert(session:tick(0).state == Runner.WAITING_MESSAGE and message:is_active())
-    for _ = 1, 100 do assert(session:tick(1).ok) end
+    for frame = 1, 100 do assert(session:tick(frame % 2).ok) end
     assert(not session:is_active() or runner.state == Runner.COMPLETED)
     return true
 end

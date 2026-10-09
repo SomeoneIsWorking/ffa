@@ -387,7 +387,7 @@ end
 
 -- One pass over a window, exactly as its owner drives it: tick, and on a drawn label insist the
 -- status is still unapplied, insist a held button is not a dismissal, then press fresh. The owner's
--- boundary is applied here on completion, which is where App:advance_status_window puts it.
+-- boundary is applied here on completion, which is where PlayerStatusFlow.advance_window puts it.
 local function run_window(mask, random_byte)
     local status = PlayerStatus.new()
     local window = StatusInfliction.new()

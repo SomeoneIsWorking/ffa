@@ -63,6 +63,12 @@ The cave's AoM rooms have no floor across their seams, and AoM's box over 00(9,5
 commented out, so 0D(0,6) and 0D(0,5) are not reached on foot (issue 0175). AoM's rocks are
 ground; FFA's attack-class gates close them in play (`love/game/room_tile_mutation.lua`).
 
+Map `$01` has no registration (issue 0179). Its only proven rooms, 01(0,7) and 01(1,7) (the Kraken
+arena: 00(0,14) `in_01` and 0B(3,2) `down_1`), are both modelled by M0023 (5,0), whose collision lies
+off its own room cell, so `aom_world_import.py --aom-map 23` refuses the map and no whole-room move
+aligns both FFA rooms. The forest after the Battle Axe is a different map-$01 component with no AoM
+evidence yet.
+
 In Topple, script_0291 at 0E(0,1) cell (7,7) is `out_1`. AoM's `mapjump(2,0,1,225,200)` from M0000
 (8,7) lands at cell (7.5, 6.7) of room (0,1); FFA's `$F4` from 00(8,7) lands at (7.5, 7.0).
 

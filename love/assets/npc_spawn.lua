@@ -40,7 +40,8 @@ function Spawn.decode(rom)
             local choices, locations, random_location = {}, {}, false
             for choice = 0, 3 do choices[#choices + 1] = rom:byte(header + 3 + choice) end
             for spawn_index = 0, max_count - 1 do
-                local y, x = rom:byte(header + 7 + spawn_index * 2), rom:byte(header + 8 + spawn_index * 2)
+                -- 03:4533 reads E then D; createObject 00:0AAE makes E the X tile and D the Y tile.
+                local x, y = rom:byte(header + 7 + spawn_index * 2), rom:byte(header + 8 + spawn_index * 2)
                 if not x then return failure(string.format("NPC spawn row %d column %d location exceeds the ROM", row_index, column_index)) end
                 if y == Spawn.RANDOM_LOCATION or x == Spawn.RANDOM_LOCATION then
                     if y ~= Spawn.RANDOM_LOCATION or x ~= Spawn.RANDOM_LOCATION then

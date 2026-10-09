@@ -20,6 +20,13 @@ LUA_FILES = (
     "love/app/render_capture.lua",
     "conf.lua",
     "love/app.lua",
+    "love/app/attack_launch.lua",
+    "love/app/frame_view.lua",
+    "love/app/gameplay_tick.lua",
+    "love/app/modal_ladder.lua",
+    "love/app/player_status_flow.lua",
+    "love/app/room_flow.lua",
+    "love/app/session_lifecycle.lua",
     "love/app/probe.lua",
     "love/app/probe_selftest.lua",
     "love/app/rom_setup.lua",
@@ -43,6 +50,14 @@ LUA_FILES = (
     "love/assets/rom_archive_selftest.lua",
     "love/assets/rom_store.lua",
     "love/assets/item_tables.lua",
+    "love/assets/vendor_inventories.lua",
+    "love/game/vendor.lua",
+    "love/game/shop_window.lua",
+    "love/game/shop_window_selftest.lua",
+    "love/app/object_touch.lua",
+    "love/app/shop_talk_selftest.lua",
+    "love/game/player_script_touch_selftest.lua",
+    "love/game/npc_behavior_selftest.lua",
     "love/assets/progression.lua",
     "love/assets/attack.lua",
     "love/assets/map_header.lua",
@@ -277,6 +292,11 @@ LUA_FILES = (
     "love/selftest_suite.lua",
     "love/save_selftest.lua",
 )
+DEFAULT_LINE_LIMIT = 700
+# Ratchets below the default; they only shrink.
+LINE_LIMITS = {
+    "love/app.lua": 300,
+}
 
 
 def main() -> int:
@@ -287,8 +307,9 @@ def main() -> int:
     oversized = []
     for path in LUA_FILES:
         line_count = len((ROOT / path).read_text(encoding="utf-8").splitlines())
-        if line_count > 700:
-            oversized.append(f"{path}: {line_count} lines exceeds 700")
+        limit = LINE_LIMITS.get(path, DEFAULT_LINE_LIMIT)
+        if line_count > limit:
+            oversized.append(f"{path}: {line_count} lines exceeds {limit}")
     if oversized:
         print("LÖVE project structure check failed:", file=sys.stderr)
         print("\n".join(oversized), file=sys.stderr)

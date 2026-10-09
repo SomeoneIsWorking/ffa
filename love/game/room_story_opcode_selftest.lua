@@ -81,16 +81,17 @@ end
 local function check_coverage_table()
     local rows = Program.opcode_table()
     assert(#rows == Program.opcode_count(), "the opcode table does not count itself")
-    assert(#rows == 199, "the ported opcode count changed; re-measure and re-state the coverage number")
-    -- 48 of those 199 opcodes are the guest's own no-op and 27 are its full-heal routine, so the
+    assert(#rows == 202, "the ported opcode count changed; re-measure and re-state the coverage number")
+    -- 48 of those 202 opcodes are the guest's own no-op and 27 are its full-heal routine, so the
     -- count of individually ported operations is the rest. Stating the split keeps the headline
-    -- number from reading as 199 distinct behaviours.
+    -- number from reading as 202 distinct behaviours.
     --
-    -- 72 of the remaining 124 are the NPC script-movement family: nine operations ($10/$11/$16/$17/$18/$1A/$1B
+    -- 72 of the remaining 127 are the NPC script-movement family: nine operations ($10/$11/$16/$17/$18/$1A/$1B
     -- and their six sibling rows, plus the follower's $90-$9B) reached through 72 opcode values,
     -- because the guest spells the same ten operations out eight times over and the tenth,
-    -- set-position, refuses. The remaining 52 are the individually ported operations listed in
-    -- docs/issues/0144, plus $EC (issue 0169), $AB (issue 0171) and the eight door operations $E0-$E7.
+    -- set-position, refuses. The remaining 55 are the individually ported operations listed in
+    -- docs/issues/0144, plus $EC (issue 0169), $AB (issue 0171), the eight door operations $E0-$E7
+    -- and $F6, $09 and $0A (issue 0177).
     local nop, full_heal, movement, distinct = 0, 0, 0, {}
     for _, row in ipairs(rows) do
         if row.name == "nop" then
@@ -107,7 +108,7 @@ local function check_coverage_table()
         "the guest dispatch table's no-op and full-heal alias counts changed")
     assert(movement == 72,
         "the nine ported NPC movement operations must cover 72 of the guest's 80 row entries")
-    assert(#rows - nop - full_heal - movement == 52,
+    assert(#rows - nop - full_heal - movement == 55,
         "the count of individually ported operations changed; restate it")
     for _, row in ipairs(rows) do
         assert(row.opcode >= 0 and row.opcode <= 0xFF

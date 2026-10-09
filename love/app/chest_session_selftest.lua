@@ -9,7 +9,6 @@ local Runner = require("love.game.npc_chest_script_runner")
 local ScriptEvents = require("love.game.script_events")
 local Simulation = require("love.game.simulation")
 local Terrain = require("love.world.terrain")
-local Touch = require("love.game.player_script_touch")
 
 local Selftest = {}
 
@@ -48,15 +47,6 @@ function Selftest.run()
     }).ok)
     local snapped = Collision.snap_position_to_nearest_tile_8px({ x = 4, y = 252 })
     assert(snapped.ok and snapped.position.x == 8 and snapped.position.y == 0)
-    local east = Touch.resolve({ x = 26, y = 16 }, { x = 18, y = 18 }, 8)
-    assert(east.ok and east.target_source.x == 16 and east.player_source.x == 32
-        and east.player_direction == 4 and east.contact_direction == 1)
-    local north = Touch.resolve({ x = 16, y = 2 }, { x = 18, y = 18 }, 8)
-    assert(north.ok and north.player_source.y == 0 and north.player_direction == 8)
-    local same = Touch.resolve({ x = 16, y = 16 }, { x = 16, y = 16 }, 2)
-    assert(same.ok and same.contact_direction == 2 and same.player_source.x == 0)
-    assert(not Touch.resolve({ x = -1, y = 0 }, { x = 0, y = 0 }, 1).ok)
-
     local world = {
         room_position = function() return { x = 0, z = 0 } end,
         source_pixel_position = Terrain.source_pixel_position,
@@ -92,12 +82,9 @@ function Selftest.run()
     local player = Simulation.new({ x = 1, y = 0, z = 1 }, world)
     local message = Message.new()
     local session = assert(ChestSession.new(lifecycle, world, player, message, runner))
-    assert(session:try_touch().ok and not runner:is_active())
-    blocker.position.x = 3
-    blocker.position.z = 3
-    local touched = session:try_touch()
-    assert(touched.ok and touched.touched and touched.object_id == 8 and runner:is_active()
-        and player.position.x == 1 and player.position.z == 2 and player.facing == "east")
+    local started = session:start(8, lifecycle.chests[1].open_script_index)
+    assert(started.ok and runner:is_active() and session.active_object_id == 8)
+    assert(not session:start(8, 0x438).ok, "one chest script at a time")
     assert(session:tick(0).blocks_gameplay and inventory.item_slots[1] == 9)
     assert(session:tick(0).blocks_gameplay and lifecycle.chests[1].actor_id == 0x0F
         and cursor == 4 and session.active_object_id == 8)
@@ -113,7 +100,7 @@ function Selftest.run()
     assert(ticks < 128 and acknowledgements > 0 and not message:is_active()
         and runner.state == Runner.COMPLETED and session.active_object_id == nil
         and #lifecycle.chests == 1 and lifecycle.chests[1].open_script_index == nil)
-    assert(not session:try_touch().touched and not session:tick(0).blocks_gameplay)
+    assert(not session:tick(0).blocks_gameplay)
     return true
 end
 
