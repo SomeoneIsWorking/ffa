@@ -433,9 +433,17 @@ entries; the fix belongs in the shared tool.
 ### aom-archive-inventory — AoM archive location, map ids and FFA correspondence
 - status: re-partial
 - deps: world-graph
-- evidence: Deleted importer (before aa75665) required --archive/--aom-repo; sk1.mpk present in the Vita3K PCSE00905 install and the Android 1.1.4 APK, APK hash matches M0000.aomworld; M0000-M0031 minus M0009 inventoried; 18 overworld entrance rooms matched to AoM maps
-- where: docs/world-graph.md
-- gap: AoM repo with mpk.py/smdl.py absent; several AoM map names are inferred
+- evidence: sk1.mpk in the Android 1.1.4 APK; M0000-M0031 minus M0009 imported; tools/aom_correspondence.py proves 386 of 974 used FFA rooms against AoM windows by door boxes, round trips and touch triggers, 213 likely by continuation and shape
+- where: docs/aom-correspondence.md
+- gap: 375 FFA rooms without evidence (map $01's forest, maps $04-$07 and $0F are mostly reached by entry/NPC scripts); several AoM map names are inferred
+- notes:
+
+### aom-room-placement — AoM engine room placement (roomInfo_NN): per-type room size, grid, record names
+- status: re-verified
+- deps: aom-archive-inventory
+- evidence: libmcfandroid.so MapJump 003c8824 copies roomInfo_<map> (0x910c bytes) to ModeGame+0x9d8; RoomLocalToWorldX/Z 003e3584/003e35b8, MakeRoomMinMax 003e61b8, IsInsideRoom 003e7278 place room (x,y) of type t at x*W_t, y*H_t; every imported map decodes with names matching their index; M0000/M0002 rebuild bit-identical
+- where: tools/aom_engine_rooms.py
+- gap: the two further type floats (-15 for 330x270 rooms) and the record's second int32 are unread
 - notes:
 
 ## game

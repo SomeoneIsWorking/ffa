@@ -9,9 +9,10 @@ validates them.
 
 A map is authored when it has a room file here; `love/world/world_maps.lua` discovers it, and its
 art, collision and room scripts are decoded from the player's ROM per map, so adding a map is data
-only. Authored today: map $00 (the overworld), map $0E rooms (0,0) (1,0) (0,1) (1,1) (Topple), and
-Topple's interiors 02(0,0) 02(0,1) 03(0,0) 03(0,1) 04(0,1), and the Mattock cave 0D(0,5) 0D(0,6)
-0D(0,7). A script load to any other location is offstage (issue 0156). `data/diorama/props/MM.props` holds a
+only. Authored today: map $00 (the overworld); map $0E's Topple (0,0) (1,0) (0,1) (1,1), Wendel
+(0..2,6..7) and Jadd (0,4) (0,5) (1,5); Topple's interiors 02(0,0) 02(0,1) 03(0,0) 03(0,1) 04(0,1);
+the Mattock cave 0D(0,5) 0D(0,6) 0D(0,7); and map $01's (4,0) (7,0) (3,1) (4,1) (7,1) (3,3) and the
+Kraken arena (0,7) (1,7). A script load to any other location is offstage (issue 0156). `data/diorama/props/MM.props` holds a
 map's voxel props; `data/diorama/native-start.txt` the New Game spawn, on map $00.
 
 ## What a room file says
@@ -45,29 +46,37 @@ map's voxel props; `data/diorama/native-start.txt` the New Game spawn, on map $0
 ## AoM registration per map
 
 Drafting reads AoM's collision for the FFA map through a registration in `tools/aom_world_cache.py`
-(`REGISTRATIONS`): the AoM map and, for each FFA room it models, the AoM room. AoM's collision is
-map-absolute (AoM room (x, y) spans cells x*10..x*10+10 and y*8..y*8+8, 30 AoM units per cell); a
-registered AoM room's triangles are moved by whole rooms onto its FFA room, and one AoM room models
-at most one FFA room.
+(`REGISTRATIONS`): for each FFA room, a `RoomSource` naming the AoM map, the AoM room and the
+room-local AoM cell that FFA cell (0,0) lies on. One AoM room may feed several FFA rooms, and one FFA
+map may mix AoM maps. The window is cut from the AoM room and clipped to the FFA room's 10x8 cells.
 
-| FFA map | AoM map | FFA room -> AoM room | Evidence |
-|---|---|---|---|
-| `$00` overworld | `M0000` | (0..15, 0..15) identity | AoM's appended y=16 row has no FFA room |
-| `$0E` Topple | `M0002` | (0,0) (1,0) (0,1) (1,1) identity | every FFA touch trigger sits on an AoM `EvBoxOne` door cell of the same room |
-| `$02` shops | `M0002` | (0,0) -> (6,0), (0,1) -> (7,0) | script_02a6 at 0E(1,0) (3,3) and `in_1` (both shops sell the Key and Mattock); script_02a7 at 0E(1,0) (6,4) and `in_2` |
-| `$03` houses | `M0002` | (0,0) -> (5,0), (0,1) -> (3,0) | script_02a9 at 0E(0,1) (3,4) and `in_1`; script_02aa at 0E(0,0) (2,3) and `in_1` |
-| `$04` inn | `M0002` | (0,1) -> (4,0) | script_02a8 at 0E(0,1) (7,2) and `in_2` |
-| `$0D` Mattock cave | `M0011` | (0,5) -> (0,0), (0,6) -> (0,1), (0,7) -> (0,2) | 0D(0,5) touch (8,1) script_039d and 0D(0,7) touch (8,6) script_039e are M0011 (0,0) and (0,2) `in_1`; M0000_09_06 `in_2` (6,1.4) enters M0011 (0,2) where script_039c (00(9,6) (6,1)) enters 0D(0,7) |
+AoM rooms are not a uniform grid. The engine places room (x, y) of type t at [x*W_t, (x+1)*W_t) by
+[y*H_t, (y+1)*H_t) AoM units (30 per cell) from its `roomInfo_NN` table (`tools/aom_engine_rooms.py`
+documents the format and the engine functions): most rooms are 300x240 (10x8 cells), dungeon rooms
+such as M0011's are 330x270 (11x9), and M0023 (5,0), the Kraken arena, is 600x240 (20x8). Event
+boxes and `mapjump` landings are room-local. `tools/aom_world_import.py` clips each room's collision
+to that extent and stores it in its own frame; an engine room with no `.scol` (M0001 (0,5..8),
+M0013 (6,4), M0016 (1,2), M0027 (9,1) (5,3) (3,5)) or with collision outside its extent (M0027 (5,4)
+(3,6)) is listed and has no collision.
 
-The cave's AoM rooms have no floor across their seams, and AoM's box over 00(9,5)'s mouth is
-commented out, so 0D(0,6) and 0D(0,5) are not reached on foot (issue 0175). AoM's rocks are
-ground; FFA's attack-class gates close them in play (`love/game/room_tile_mutation.lua`).
+Which AoM window models which FFA room is decided by `tools/aom_correspondence.py` and recorded in
+[docs/aom-correspondence.md](../../../docs/aom-correspondence.md): door boxes against FFA's `$F3`/`$F4` loads, round trips, touch triggers
+and room-shape agreement, each window proven, likely or without evidence. A registration names only
+proven windows; `aom_correspondence.py check` fails if one is not.
 
-Map `$01` has no registration (issue 0179). Its only proven rooms, 01(0,7) and 01(1,7) (the Kraken
-arena: 00(0,14) `in_01` and 0B(3,2) `down_1`), are both modelled by M0023 (5,0), whose collision lies
-off its own room cell, so `aom_world_import.py --aom-map 23` refuses the map and no whole-room move
-aligns both FFA rooms. The forest after the Battle Axe is a different map-$01 component with no AoM
-evidence yet.
+| FFA map | Registered windows |
+|---|---|
+| `$00` overworld | M0000 (0..15, 0..15) identity; AoM's appended y=16 row has no FFA room |
+| `$01` | (4,0) M0017 (1,6); (7,0) M0024 (5,4) +(0,-2); (3,1) M0024 (6,8) +(0,-2); (4,1) M0024 (7,8) +(0,-2); (7,1) M0024 (5,2) +(0,-3); (3,3) M0022 (10,6) +(0,-1); the Kraken arena M0023 (5,0): (0,7) +(0,4), (1,7) +(10,2) |
+| `$02` shops | (0,0) M0002 (6,0), (0,1) M0002 (7,0) |
+| `$03` houses | (0,0) M0002 (5,0), (0,1) M0002 (3,0) |
+| `$04` inn | (0,1) M0002 (4,0) |
+| `$0D` Mattock cave | (0,5..7) M0011 (0,0..2) |
+| `$0E` | Topple M0002 (0..1,0..1) identity; Jadd M0006 (0..1,3..5); Menos M0005 (5..6,3); Wendel M0003 (0..2,6..7); (1,2) M0024 (6,0); (6,2) M0016 (4,1) +(0,1); (4,4) (5,4) M0022 (5..6,4) +(0,2); (3,5) M0025 (0,1) +(0,4); (4,5) M0022 (7,12) +(1,-1); (5,5) M0022 (8,12) +(-1,-1); (7,7) M0026 (2,0) |
+
+The Mattock cave's committed rooms predate the real placement; their re-draft opens the seams but
+waits on issue 0184 (issues 0175, 0184). AoM's rocks are ground; FFA's attack-class gates close them
+in play (`love/game/room_tile_mutation.lua`).
 
 In Topple, script_0291 at 0E(0,1) cell (7,7) is `out_1`. AoM's `mapjump(2,0,1,225,200)` from M0000
 (8,7) lands at cell (7.5, 6.7) of room (0,1); FFA's `$F4` from 00(8,7) lands at (7.5, 7.0).
@@ -78,9 +87,11 @@ five). The other locations that load these rooms have no AoM comparison yet. AoM
 cells wide (columns 2..7) against FFA's eight, so 8 to 16 cells per interior are open in FFA and
 blocked in the authored world; the review lists them.
 
-The cache for each AoM map is built from the player's own archive by `tools/aom_world_import.py
---archive PATH --aom-map N` (collision only; `sk1.mpk` or the Android APK holding it). Rebuilding
-M0000's collision reproduces the existing cache's 75143 triangles bit for bit.
+The cache for each AoM map is built from the player's own Android APK by `tools/aom_world_import.py
+--archive PATH --aom-map N` (collision only; a bare `sk1.mpk` needs `--engine` with the APK's
+libmcfandroid.so). It also writes `M####.aomlinks.json`, the room's event boxes and their jumps,
+which the census reads. An existing cache is kept when the rebuild is bit-identical and refused
+otherwise unless `--replace`; M0000 and M0002 rebuild bit for bit.
 
 ## Drafting a room
 

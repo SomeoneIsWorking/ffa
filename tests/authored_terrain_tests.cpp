@@ -1,5 +1,6 @@
 #include <algorithm>
 #include <cmath>
+#include <filesystem>
 #include <format>
 #include <print>
 #include <string_view>
@@ -46,14 +47,16 @@ int main() {
             }
             return drafted;
         };
-        const int overworld = drafted_views(0x00, 16, 16);
-        const int topple    = drafted_views(0x0E, 8, 8);
-        const int interiors = drafted_views(0x02, 8, 8) + drafted_views(0x03, 8, 8) + drafted_views(0x04, 8, 8);
-        const int cave      = drafted_views(0x0D, 8, 8);
-        check(overworld == 61 && topple == 4 && interiors == 5 && cave == 3 &&
-                  terrain_library.layout_count() == overworld + topple + interiors + cave,
-              "map $00's 61, map $0E's 4, Topple's 5 interior and the Mattock cave's 3 views are complete AoM drafts "
-              "without supports, facades or backdrops");
+        int room_files = 0;
+        for (const auto& entry : std::filesystem::directory_iterator("data/diorama/terrain")) {
+            room_files += entry.path().extension() == ".terrain";
+        }
+        int drafted = 0;
+        for (int map = 0; map < 16; ++map) { drafted += drafted_views(map, 16, 16); }
+        check(room_files > 0 && terrain_library.layout_count() == room_files && drafted == room_files,
+              std::format("every one of the {} authored room files loads as a complete AoM draft without supports, "
+                          "facades or backdrops ({} layouts, {} drafted views)",
+                          room_files, terrain_library.layout_count(), drafted));
         const TerrainLayout* start_room = terrain_library.find(0x00, 7, 5);
         check(start_room != nullptr && start_room->cell_level(0, 0) == 4.0f && start_room->cell_level(5, 0) == 5.0f &&
                   start_room->cell_level(7, 4) == 3.0f && start_room->cell_level(0, 2) == 0.0f &&

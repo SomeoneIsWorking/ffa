@@ -174,7 +174,7 @@ def read_ffa_room(rom: Rom, map_index: int, room_x: int, room_y: int) -> FfaRoom
 def room_report(registration: cache.Registration, room_x: int, room_y: int, references: dict, ffa: FfaRoom,
                 digest: str) -> str:
     lines = [f"# AoM reference for FFA map ${registration.ffa_map:02x} room ({room_x},{room_y}); "
-             f"M{registration.aom_map:04d} cache "
+             f"{registration.rooms[(room_x, room_y)].label()}, cache "
              f"sha256 {digest[:16]}..., {PER_CELL} samples per cell edge.",
              "# Heights are cell units: collision-floor median, spread (max-min) and sample count "
              f"out of {SAMPLES_PER_CELL} per frame; 'visual' is AoM's projected visual surface.",
@@ -397,10 +397,10 @@ def cell_centres(rooms: list[tuple[int, int]]) -> list[tuple[float, float]]:
 # ---- commands ------------------------------------------------------------------------------------
 
 def load_cache(registration: cache.Registration, path: pathlib.Path | None) -> tuple[str, list[cache.CacheRoom]]:
-    path = path or registration.cache_path
-    if not path.is_file():
-        raise RoomReferenceError(f"no private AoM world cache at {path}. Build it from the player's "
-                                 f"own AoM archive with tools/aom_world_import.py; nothing was measured")
+    for wanted in [path] if path else [registration.cache_path(aom_map) for aom_map in registration.aom_maps]:
+        if not wanted.is_file():
+            raise RoomReferenceError(f"no private AoM world cache at {wanted}. Build it from the player's "
+                                     f"own AoM archive with tools/aom_world_import.py; nothing was measured")
     return cache.read_registered_cache(registration, path)
 
 
@@ -416,8 +416,8 @@ def run_room(args) -> int:
     room_x, room_y = args.room
     registration = cache.registration(args.map)
     if args.room not in registration.rooms:
-        raise RoomReferenceError(f"room ({room_x},{room_y}) is not one AoM M{registration.aom_map:04d} "
-                                 f"models for map ${args.map:02x}")
+        raise RoomReferenceError(f"room ({room_x},{room_y}) has no AoM window registered for map "
+                                 f"${args.map:02x} ({registration.label()})")
     digest, rooms = load_cache(registration, args.cache)
     ffa = read_ffa_room(load_rom(args.rom), args.map, room_x, room_y)
     floors, visual = sample_columns(rooms, registration.grid, {room_x}, with_visual=True)

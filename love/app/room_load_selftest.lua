@@ -97,11 +97,11 @@ local function offstage_round_trip(filesystem, rom)
     local tile_x, tile_y = math.floor((spawn.x - 8) / 8), math.floor((spawn.y - 16) / 8)
     local before = { x = app.simulation.position.x, z = app.simulation.position.z, facing = app.simulation.facing }
     assert(before.facing ~= "east")
-    local away = RoomLoad.place(app, { map = 0x0E, room_x = 1, room_y = 7, tile_x = 11, tile_y = 12 })
+    local away = RoomLoad.place(app, { map = 0x07, room_x = 0, room_y = 0, tile_x = 11, tile_y = 12 })
     assert(away.ok and away.offstage and app.room_session.active_room == nil)
     local offstage_script = app.room_session:run_room_script(app.simulation.position)
     assert(not offstage_script.ok and offstage_script.error
-        == "$EC RunRoomScript at map $0E room (1,7) has no authored room record")
+        == "$EC RunRoomScript at map $07 room (0,0) has no authored room record")
     press_right(app)
     assert(app.simulation.position.x == before.x and app.simulation.position.z == before.z
         and app.simulation.facing == before.facing, "offstage no gameplay tick runs")

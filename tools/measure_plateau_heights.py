@@ -124,7 +124,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--rom", help="FFA ROM (else $FFA_ROM, else the FFA-Disassembly rom.gb)")
-    parser.add_argument("--cache", type=pathlib.Path, default=OVERWORLD.cache_path)
+    parser.add_argument("--cache", type=pathlib.Path, default=OVERWORLD.cache_path(0))
     parser.add_argument("--plateau-heights", type=pathlib.Path, default=ffa.PLATEAU_PATH)
     parser.add_argument("--out", type=pathlib.Path,
                         default=ROOT / "scratch/terrain/aom-height-reference.tsv")
