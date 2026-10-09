@@ -133,7 +133,7 @@ local restored_status = PlayerStatus.new()
 local app = {
     simulation = {
         position = { x = 1, y = 0, z = 1 }, facing = "east", walking = true,
-        navigation = { floor_at = function(_, position) return position.y == 0 and 0 or nil end },
+        navigation = { ground_at = function(_, position) return position.y == 0 and 0 or nil end },
     },
     player_status = restored_status, player_vitals = assert(PlayerVitals.new(19, 19)),
     player_mana = assert(PlayerMana.new(6, 6)), player_stats = assert(PlayerStats.new()),

@@ -10,12 +10,15 @@ files for the C++ oracle and also validates them.
 
 - `level-row Z  L0 .. L9` — eight rows, ten levels each, in cell units on the 1/16 lattice (so
   `2.5` and `-0.5` are legal). `.` is no floor. A cell's FFA art is drawn on its top at that level,
-  at the cell's own map position.
-- Movement only steps between equal levels, so a blocked cell is authored on a level none of its
-  walkable neighbours share. Walkable means AoM's walkable ground (G001: AoM owns the world layout,
-  FFA the gameplay), classified per cell by `tools/aom_cell_classes.py`; every authored room is an
-  AoM draft (issue 0161). Actors still collide against FFA tiles
-  (`love/game/map00_tile_collision.lua`), so each draft reports where the two disagree.
+  at the cell's own map position. `x` before a level (`x4.5`) marks a blocked cell: it keeps its
+  floor for presentation but is not ground (`Terrain:ground_at` is nil), so no step lands on it.
+- Walkable means AoM's walkable ground (G001: AoM owns the world layout, FFA the gameplay),
+  classified per cell by `tools/aom_cell_classes.py`; every authored room is an AoM draft (issue
+  0161). A blocked cell is still authored on a level none of its walkable neighbours share. The
+  marker is needed because levels alone do not say which cells are walkable: 1024 AoM-blocked cells
+  sit at whole levels like walkable ones (issue 0164). Every actor, spawn and attack object asks
+  this ground through `love/world/walkability.lua`; FFA's tile collision is not consulted, and each
+  draft reports where the two disagree.
 - `climb gx0 gz0 gx1 gz1 wx0 wz0 wx1 wz1 bottom top half-width` — the guest path is the navigation
   corridor between exactly `bottom` and `top` (radius `half-width + 1/16` around the segment,
   including its ends); the world path places the C++ vine presentation. Keep each corridor off any
@@ -48,7 +51,8 @@ complete room, checks it through the shipping parser and movement, and writes
   floor, the ground connected to its level, so a cliff foot inside a terrace cell is not a ramp.
   The solver rules are in `tools/room_draft_solver.py`; the checker (`tools/room_draft_check.py`)
   rejects entered blocked cells, joined cells left apart, separate regions joined, climb corridors
-  touching another cell at their bottom or top level, support overrides and closed seam openings.
+  touching another cell at their bottom or top level, support overrides, closed seam openings and
+  an `x` marker that disagrees with AoM walkability.
 - The review lists only what AoM leaves ambiguous (mixed cover, conflicting or stacked ground, narrow
   passages) and seam conflicts. Water is always blocked, a one-cell strip included: AoM's player
   never walks on water. `uv run --frozen python tools/room_draft.py --selftest` covers every rule

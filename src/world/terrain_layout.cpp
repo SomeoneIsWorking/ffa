@@ -261,8 +261,11 @@ bool parse_level_row(std::istringstream& fields, TerrainLayout& out, std::array<
             TerrainLayoutParserAccess::clear_cell_level(out, x, row);
             continue;
         }
+        // `x` marks a blocked cell; walkability is love/world/terrain.lua's, the oracle keeps the level.
+        std::string_view level_text = token;
+        if (level_text.starts_with('x')) { level_text.remove_prefix(1); }
         float level = 0.0f;
-        if (!parse_float(token, level)) {
+        if (!parse_float(level_text, level)) {
             error = path.string() + ':' + std::to_string(line) + ": invalid terrain level '" + token + "'";
             return false;
         }

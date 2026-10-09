@@ -1,7 +1,7 @@
 """FFA map-$00 open land per cell, reported beside AoM's walkability by the terrain tools.
 
-FFA is not a drafting input (G001: AoM owns the world layout). Actors still collide against FFA
-tiles (love/game/map00_tile_collision.lua), so the authoring report counts where the two disagree.
+FFA is not a drafting input (G001: AoM owns the world layout) and no actor collides against FFA
+tiles; the authoring report counts where the two disagree.
 Open land is `$30` in the metatile's land bits, collision_classes' transcription of
 checkTileCollision .land; half and door-dependent tiles count as blocked at cell granularity.
 """

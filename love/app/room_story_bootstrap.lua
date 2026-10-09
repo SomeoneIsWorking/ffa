@@ -7,6 +7,7 @@ local RoomStorySpawns = require("love.game.room_story_spawns")
 local RoomStorySpecialEffect = require("love.game.room_story_special_effect")
 local RoomStoryPlayerStep = require("love.game.room_story_player_step")
 local RoomStoryVisualEffects = require("love.game.room_story_visual_effects")
+local RoomTileMutation = require("love.game.room_tile_mutation")
 
 local Bootstrap = {}
 
@@ -17,7 +18,7 @@ function Bootstrap.start(app, current, story, facing_index)
         return { ok = false, error = "room story bootstrap requires a story source and its programs" }
     end
     local story_spawns, spawn_error = RoomStorySpawns.new(current.spawns,
-        app.room_session.npcs, current.lifecycle, current.map_collision, current.room,
+        app.room_session.npcs, current.lifecycle, app.prop_collision, current.room,
         app.simulation, app.world, app.random_state,
         function(spawn_types)
             current.spawn_types = spawn_types
@@ -31,8 +32,8 @@ function Bootstrap.start(app, current, story, facing_index)
         if not app.room_art_runtime then
             return { ok = false, error = "room story room-tile operation has no art runtime" }
         end
-        local changed = app.room_art_runtime:set_tile(current.room.x, current.room.z,
-            command.x, command.y, command.tile)
+        local changed = RoomTileMutation.apply(app.room_art_runtime,
+            app.map_collision and app.map_collision.metatile_attributes, app.world, current.room, command)
         if changed.ok then app.map_art = changed.art end
         return changed
     end

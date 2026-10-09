@@ -2,6 +2,7 @@ local Simulation = {}
 Simulation.__index = Simulation
 local PlayerForm = require("love.game.player_form")
 local RoomObjectCollision = require("love.game.room_object_collision")
+local Walkability = require("love.world.walkability")
 
 Simulation.STEP = 1 / 16
 Simulation.FACING = {
@@ -90,11 +91,8 @@ function Simulation:tick(actions)
         return false
     end
     self.facing = direction
-    local floor = self.navigation:floor_for_step(self.position, destination)
+    local floor = Walkability.floor_for_step(self.navigation, self.obstruction, self.position, destination)
     if floor == nil then
-        return false
-    end
-    if self.obstruction and self.obstruction:blocks_step(destination, floor) then
         return false
     end
     destination.y = floor

@@ -5,6 +5,8 @@ local SupportGeometry = require("love.world.support_geometry")
 local ROOM_WIDTH = 10
 local ROOM_HEIGHT = 8
 local VOXEL_SIZE = 1 / 16
+-- A level-row token `x<level>` is a blocked cell: it has a floor for presentation but no ground.
+local BLOCKED_PREFIX = "x"
 
 local function fields(line)
     local result = {}
@@ -54,22 +56,30 @@ local function distance_to_segment(point_x, point_z, start_x, start_z, end_x, en
 end
 
 function Terrain.new()
-    return setmetatable({ rooms = {}, cells = {}, climbs = {}, supports = {},
+    return setmetatable({ rooms = {}, blocked = {}, closed = {}, cells = {}, climbs = {}, supports = {},
         support_caps = {}, support_sides = {}, spawn = nil }, Terrain)
 end
 
 function Terrain:_parse_room(room_x, room_z, text, path)
-    local rows = {}
+    local rows, blocked = {}, {}
     for _, row in ipairs(content_lines(text)) do
         if row[1] == "level-row" then
             assert(#row == ROOM_WIDTH + 2, string.format("%s level-row must contain 10 cells", path))
-            local values = {}
+            local values, blocked_row = {}, {}
             for index = 3, #row do
-                if row[index] ~= "." then
-                    values[index - 2] = number(row[index], path)
+                local token = row[index]
+                if token:sub(1, #BLOCKED_PREFIX) == BLOCKED_PREFIX then
+                    token = token:sub(#BLOCKED_PREFIX + 1)
+                    blocked_row[index - 2] = true
                 end
+                if token ~= "." then
+                    values[index - 2] = number(token, path)
+                end
+                assert(not (blocked_row[index - 2] and values[index - 2] == nil),
+                    string.format("%s marks a cell with no floor blocked", path))
             end
             rows[#rows + 1] = values
+            blocked[#blocked + 1] = blocked_row
         elseif row[1] == "climb" then
             assert(#row == 12, string.format("%s climb has unexpected fields", path))
             -- Navigation is in source coordinates, so the guest path (fields 2-5) is the corridor;
@@ -87,6 +97,7 @@ function Terrain:_parse_room(room_x, room_z, text, path)
     end
     assert(#rows == ROOM_HEIGHT, string.format("%s must contain 8 level rows", path))
     self.rooms[room_key(room_x, room_z)] = rows
+    self.blocked[room_key(room_x, room_z)] = blocked
     for z = 1, ROOM_HEIGHT do
         for x = 1, ROOM_WIDTH do
             local level = rows[z][x]
@@ -95,6 +106,7 @@ function Terrain:_parse_room(room_x, room_z, text, path)
                     x = room_x * ROOM_WIDTH + x - 1,
                     z = room_z * ROOM_HEIGHT + z - 1,
                     level = level,
+                    walkable = not blocked[z][x],
                 }
             end
         end
@@ -195,22 +207,51 @@ function Terrain.from_filesystem(fs, root)
     return terrain
 end
 
-function Terrain:floor_at(position)
+-- The floor at a position and whether it is ground; a support that wins over its cell is ground.
+function Terrain:_surface(position)
     local room_x = math.floor(position.x / ROOM_WIDTH)
     local room_z = math.floor(position.z / ROOM_HEIGHT)
-    local rows = self.rooms[room_key(room_x, room_z)]
+    local key = room_key(room_x, room_z)
+    local rows = self.rooms[key]
     local x = math.floor(position.x - room_x * ROOM_WIDTH) + 1
     local z = math.floor(position.z - room_z * ROOM_HEIGHT) + 1
-    local best = rows and x >= 1 and x <= ROOM_WIDTH and z >= 1 and z <= ROOM_HEIGHT
-        and rows[z][x] or nil
+    local inside = rows and x >= 1 and x <= ROOM_WIDTH and z >= 1 and z <= ROOM_HEIGHT
+    local best = inside and rows[z][x] or nil
+    local ground = best ~= nil and not self.blocked[key][z][x]
     -- Source-projected supports affect presentation Z, not the map-space floor query.
     for _, support in ipairs(self.supports) do
         if (best == nil or support.level > best)
             and SupportGeometry.contains(support.points, position) then
-            best = support.level
+            best, ground = support.level, true
         end
     end
-    return best
+    if self.closed[math.floor(position.x) .. "," .. math.floor(position.z)] then ground = false end
+    return best, ground
+end
+
+function Terrain:floor_at(position)
+    return (self:_surface(position))
+end
+
+-- The walkability authority's per-position answer: the ground level, or nil where no actor stands.
+function Terrain:ground_at(position)
+    local level, ground = self:_surface(position)
+    return ground and level or nil
+end
+
+-- Whether a map cell is authored ground, before any story closure; nil where it has no floor.
+function Terrain:cell_walkable(cell_x, cell_z)
+    local room_x, room_z = math.floor(cell_x / ROOM_WIDTH), math.floor(cell_z / ROOM_HEIGHT)
+    local key = room_key(room_x, room_z)
+    local rows = self.rooms[key]
+    local x, z = cell_x - room_x * ROOM_WIDTH + 1, cell_z - room_z * ROOM_HEIGHT + 1
+    if not rows or rows[z][x] == nil then return nil end
+    return not self.blocked[key][z][x]
+end
+
+-- A story tile mutation closes a map cell's ground, or lifts that closure (love/game/room_tile_mutation.lua).
+function Terrain:set_cell_closed(cell_x, cell_z, closed)
+    self.closed[cell_x .. "," .. cell_z] = closed or nil
 end
 
 function Terrain:project_position(position)
@@ -281,7 +322,7 @@ end
 
 function Terrain:floor_for_step(from, destination)
     local source_level = self:floor_at(from)
-    local destination_level = self:floor_at(destination)
+    local destination_level = self:ground_at(destination)
     if source_level == nil or destination_level == nil then
         return nil
     end

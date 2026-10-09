@@ -9,22 +9,22 @@ local function failure(message)
     return { ok = false, error = message }
 end
 
-function StorySpawns.new(spawns, npc_assets, lifecycle, map_collision, room, player, world, random, on_types_changed,
+function StorySpawns.new(spawns, npc_assets, lifecycle, obstruction, room, player, world, random, on_types_changed,
     on_spawn)
     if not spawns or type(spawns.activate) ~= "function" or type(spawns.rows) ~= "table"
         or type(spawns.active_table) ~= "number"
         or type(npc_assets) ~= "table" or type(npc_assets.definitions) ~= "table"
         or type(npc_assets.stats) ~= "table"
         or not lifecycle or type(lifecycle.add_source_actor) ~= "function"
-        or not map_collision or type(map_collision.object_allows) ~= "function"
+        or (obstruction ~= nil and type(obstruction.blocks_step) ~= "function")
         or type(room) ~= "table" or type(player) ~= "table" or type(player.position) ~= "table"
-        or not world or type(world.floor_at) ~= "function"
+        or not world or type(world.floor_at) ~= "function" or type(world.ground_at) ~= "function"
         or type(random) ~= "table" or type(random.next_byte) ~= "function"
         or type(on_types_changed) ~= "function" or type(on_spawn) ~= "function" then
-        return nil, "room story spawns require tables, lifecycle, collision, room, player, world, RNG, and callbacks"
+        return nil, "room story spawns require tables, lifecycle, props, room, player, world, RNG, and callbacks"
     end
     return setmetatable({ spawns = spawns, npc_assets = npc_assets, lifecycle = lifecycle,
-        map_collision = map_collision, room = room, player = player, world = world, random = random,
+        obstruction = obstruction, room = room, player = player, world = world, random = random,
         on_types_changed = on_types_changed, on_spawn = on_spawn }, StorySpawns)
 end
 
@@ -53,7 +53,7 @@ function StorySpawns:_spawn_column(column)
     local player_tile, player_error = Roster.player_tile(self.world, self.player.position)
     if not player_tile then return failure(player_error) end
     local definitions = {}
-    local placement = Placement.new(self.map_collision, definitions, self.room)
+    local placement = Placement.new(self.world, self.obstruction, definitions, self.room)
     local activation = { room = self.room, table_index = self.spawns.active_table,
         spawn_types = self.spawns.active_types, spawn_columns = { column } }
     local result = transaction:execute(activation, player_tile,

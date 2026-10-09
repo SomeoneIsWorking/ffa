@@ -12,7 +12,8 @@ authored neighbours, with the authored props. `evaluate` turns that into violati
 - a seam opening (joined across the seam, neighbour authored) the movement cannot cross;
 - a climb corridor touching any cell off its guest path whose floor is the climb's bottom or top
   level, or a guest path crossing a blocked cell at either level;
-- a floor that differs from the drafted level (a map-space support overriding the room).
+- a floor that differs from the drafted level (a map-space support overriding the room);
+- a floor whose ground (the `x` marker) disagrees with the cell's walkability.
 
 `walkable(cell)` and `joined(a, b)` are the walkability authority's answers for map-space cells
 (AoM's, from tools/aom_cell_classes.py, in the drafting tool).
@@ -88,6 +89,7 @@ class Overlay:
 class ProbeResult:
     def __init__(self) -> None:
         self.floors: dict[tuple[float, float], float | None] = {}
+        self.grounds: dict[tuple[float, float], float | None] = {}
         self.climbs: dict[int, tuple[float, ...]] = {}
         self.paths: dict[int, list[tuple[int, int, float | None]]] = {}
         self.touches: list[tuple[int, int, int, float]] = []
@@ -129,7 +131,9 @@ def probe(overlay: Overlay, rooms, target: tuple[int, int] | None, floors, start
     for line in run_luajit(lines).splitlines():
         kind, *fields = line.split()
         if kind == "floor":
-            result.floors[(float(fields[0]), float(fields[1]))] = level_value(fields[2])
+            point = (float(fields[0]), float(fields[1]))
+            result.floors[point] = level_value(fields[2])
+            result.grounds[point] = level_value(fields[3])
         elif kind == "climb":
             result.climbs[int(fields[0])] = tuple(float(value) for value in fields[1:])
         elif kind == "path":
@@ -309,6 +313,14 @@ def evaluate(target: tuple[int, int], walkable, joined, authored, result: ProbeR
         for cell, floors in sorted(overridden.items()):
             check.violations.append(f"{local(cell)} floor is {'/'.join(map(str, sorted(floors, key=str)))} "
                                     f"in part, not the drafted level: a map-space support overrides it")
+    marked = set()
+    for point, floor in result.floors.items():
+        cell = (int(point[0] // 1), int(point[1] // 1))
+        if floor is not None and (result.grounds[point] is None) == walkable(cell):
+            marked.add(cell)
+    for cell in sorted(marked & inside):
+        check.violations.append(f"{local(cell)} is {'walkable' if walkable(cell) else 'blocked'} but its "
+                                f"floor is {'marked blocked' if walkable(cell) else 'ground'}")
     everything = UnionFind()
     for a, b in result.links:
         everything.union(a, b)

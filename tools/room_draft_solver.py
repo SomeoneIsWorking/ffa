@@ -135,10 +135,11 @@ class Flag:
 
 
 class Draft:
-    __slots__ = ("levels", "climbs", "flags", "decisions", "seam_notes")
+    __slots__ = ("levels", "blocked", "climbs", "flags", "decisions", "seam_notes")
 
-    def __init__(self) -> None:
+    def __init__(self, blocked: list[list[bool]]) -> None:
         self.levels: list[list[float | None]] = [[None] * ROOM_W for _ in range(ROOM_H)]
+        self.blocked = blocked
         self.climbs: list[Climb] = []
         self.flags: list[Flag] = []
         self.decisions: list[str] = []
@@ -148,8 +149,10 @@ class Draft:
         return self.levels[cell[1]][cell[0]]
 
     def level_rows(self) -> list[str]:
-        return [f"level-row {z}  " + " ".join("." if level is None else fmt_level(level)
-                                              for level in row)
+        """Rows of level tokens; `x` keeps a blocked cell's floor off the walkable ground."""
+        return [f"level-row {z}  " + " ".join(
+                    "." if level is None else ("x" if self.blocked[z][x] else "") + fmt_level(level)
+                    for x, level in enumerate(row))
                 for z, row in enumerate(self.levels)]
 
 
@@ -469,7 +472,7 @@ def record_seams(inputs: RoomInputs, draft: Draft) -> None:
 
 
 def solve(inputs: RoomInputs) -> Draft:
-    draft = Draft()
+    draft = Draft([[not walkable for walkable in row] for row in inputs.walkable])
     assign_walkable(inputs, draft)
     place_climbs(inputs, draft)
     assign_blocked(inputs, draft)
@@ -481,9 +484,9 @@ def solve(inputs: RoomInputs) -> Draft:
 def document(room: tuple[int, int], draft: Draft) -> str:
     lines = [f"# Map $00 room ({room[0]},{room[1]}): AoM's walkable ground and heights, drafted by "
              f"tools/room_draft.py.",
-             "# Walkable cells share whole levels where AoM joins them; each blocked cell takes a "
-             "half-cell",
-             "# lattice level none of its walkable neighbours has.",
+             "# Walkable cells share whole levels where AoM joins them; `x` marks a blocked cell, "
+             "whose level",
+             "# none of its walkable neighbours has.",
              *draft.level_rows()]
     kinds = {climb.kind for climb in draft.climbs}
     notes = {"ground": "ramps follow AoM's sloped ground", "channel": "ladder and vine climbs "

@@ -1,3 +1,5 @@
+local CollisionMode = require("love.game.object_collision_mode")
+
 local NpcCollisionAdapter = {}
 
 NpcCollisionAdapter.ALTERNATE_ACTION_FIRST = 0xC4
@@ -145,7 +147,7 @@ function NpcCollisionAdapter.preflight(action, collision_flags, source, position
         allowed = false,
         action = action,
         collision_flags = collision_flags,
-        collision_mode = collision_flags % 8,
+        collision_mode = CollisionMode.of(collision_flags),
         nearest_8px = nearest,
         probe_8px = { x = probe_x, z = probe_z },
     }
@@ -154,13 +156,10 @@ function NpcCollisionAdapter.preflight(action, collision_flags, source, position
         result.reason = "playfield_boundary"
         return result
     end
-    local mode = result.collision_mode
-    if mode == 0 then
-        result.allowed = true
-        result.reason = "no_collision_mode"
-        return result
-    elseif mode == 6 or mode == 7 then
-        result.reason = "blocked_collision_mode"
+    local verdict = CollisionMode.verdict(collision_flags)
+    if verdict ~= CollisionMode.WORLD then
+        result.allowed = verdict == CollisionMode.FREE
+        result.reason = verdict
         return result
     end
     local room_origin = {

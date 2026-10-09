@@ -206,6 +206,9 @@ def check_solver(check: Checks) -> None:
     check(all(probed.floors[(x + 0.5, z + 0.5)] == draft.levels[z][x] for z in range(H) for x in range(W)),
           "the draft document reads back through love/world/terrain.lua level for level")
     check(text.count("level-row") == H and "climb" not in text, "the document is eight level rows")
+    check(text.count(" x0.5") == H and all(probed.grounds[(5.5, z + 0.5)] is None
+                                            and probed.grounds[(4.5, z + 0.5)] == 0 for z in range(H)),
+          "blocked cells are written with the `x` marker and read back without ground")
 
     # AoM's sloped ground along a two-wide path becomes one narrow climb per path column per step.
     ramp = flat(6.0)
@@ -329,9 +332,14 @@ def check_movement(check: Checks) -> None:
     leak = solver.solve(inputs(WALL, flat(0.0)))
     leak.levels[2][5] = 0.0
     result, _, _ = probe_room(leak, WALL)
+    check(result.passed, f"a marked blocked cell on its neighbours' level is not ground: {result.violations}")
+    leak.blocked[2][5] = False
+    result, _, _ = probe_room(leak, WALL)
     check(any("blocked cell (5,2)" in v for v in result.violations)
-          and any("joins 2 walkable regions" in v for v in result.violations),
-          f"a blocked cell on its neighbours' level is entered and joins two regions: {result.violations}")
+          and any("joins 2 walkable regions" in v for v in result.violations)
+          and any("(5,2) is blocked but its floor is ground" in v for v in result.violations),
+          f"an unmarked blocked cell on its neighbours' level is entered and joins two regions: "
+          f"{result.violations}")
 
     # A map-space support crossing the room overrides part of a cell, which the check reports.
     draft = solver.solve(inputs(WALL, flat(0.0)))

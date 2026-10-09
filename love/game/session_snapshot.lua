@@ -1,5 +1,6 @@
 local SaveCodec = require("love.game.save_codec")
 local PlayerCombat = require("love.game.player_combat")
+local Walkability = require("love.world.walkability")
 
 local SessionSnapshot = {}
 
@@ -45,11 +46,8 @@ function SessionSnapshot.restore(app, snapshot)
     end
     local position = { x = snapshot.position.x / 16, y = snapshot.position.y / 16,
         z = snapshot.position.z / 16 }
-    if app.simulation.navigation:floor_at(position) == nil then
-        return failure("save location is outside the authored world")
-    end
-    if app.prop_collision and app.prop_collision:blocks_step(position, position.y) then
-        return failure("save location is occupied by authored geometry")
+    if Walkability.ground_at(app.simulation.navigation, app.prop_collision, position) == nil then
+        return failure("save location is not walkable ground in the authored world")
     end
     local valid_progression = app.progression:validate(snapshot.progression)
     if not valid_progression.ok then return valid_progression end

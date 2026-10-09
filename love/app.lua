@@ -2,6 +2,7 @@ local Input = require("love.input")
 local Simulation = require("love.game.simulation")
 local Attack = require("love.game.attack")
 local PropCollision = require("love.world.prop_collision")
+local Walkability = require("love.world.walkability")
 local ActiveAttack = require("love.game.active_attack")
 local AttackRuntime = require("love.game.attack_runtime")
 local NpcRuntime = require("love.game.npc_runtime")
@@ -188,7 +189,7 @@ function App:start_new_game()
     self.player_object = body.record
     assert(ShieldContactSession.face(self.player_object, self.simulation.facing).ok)
     self.shield_contact = ShieldContactSession.new(self.player_object,
-        function(from, to) return self.world:floor_for_step(from, to) end,
+        Walkability.step_query(self.world, self.prop_collision),
         function(position) return self.world:source_pixel_position(position) end)
     self.last_shield_contact = nil
     local activated = self:activate_room(true)

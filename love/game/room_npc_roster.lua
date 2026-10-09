@@ -58,7 +58,7 @@ function RoomRoster.source_entry(world, request)
         direction_index = 3, initial_direction = 8 }
 end
 
-function RoomRoster.from_room(npc_assets, scripts, spawn_table, map_collision, room, player_position, world,
+function RoomRoster.from_room(npc_assets, scripts, spawn_table, obstruction, room, player_position, world,
     progression, random, behavior_table)
     local context = Context.new(scripts, spawn_table, progression, random)
     if context.error then return failure(context.error) end
@@ -69,7 +69,7 @@ function RoomRoster.from_room(npc_assets, scripts, spawn_table, map_collision, r
             spawns = context.spawns }
     end
     local definitions = {}
-    local placement = Placement.new(map_collision, definitions, room)
+    local placement = Placement.new(world, obstruction, definitions, room)
     local transaction = Transaction.new(spawn_table, random)
     if transaction.error then return failure(transaction.error) end
     local entries = {}

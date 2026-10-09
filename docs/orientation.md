@@ -50,8 +50,14 @@ ROM bytes are never committed and are not retained as a second gameplay state au
   direction byte and the player's `$40` bit.
 - love/game/window_transition.lua owns source-timed window rows.
 - love/game/save_controller.lua owns user-facing save/load transactions.
-- love/world/terrain.lua owns walkability: a step keeps its level, or crosses a climb's guest path
-  between exactly its two levels. data/diorama/terrain/README.md is the authoring guide.
+- love/world/terrain.lua owns walkability: a step lands on ground (a floor not marked `x` blocked)
+  and keeps its level, or crosses a climb's guest path between exactly its two levels.
+  data/diorama/terrain/README.md is the authoring guide.
+- love/world/walkability.lua is the one query actors use: terrain ground and steps, then the props
+  on that ground. FFA's per-tile collision is not a walkability authority; an object's collision
+  byte only chooses free (mode 0), blocked (modes 6 and 7) or the authored world
+  (love/game/object_collision_mode.lua). Story `$B0` tile writes close or reopen authored cells
+  through love/game/room_tile_mutation.lua and refuse to open a cell the world has no ground for.
 - love/world/support_geometry.lua owns support queries for authored terrain.
 - love/render/projection.lua owns the shared camera projection basis.
 - love/render/diorama.lua composes GPU resources and draw passes.

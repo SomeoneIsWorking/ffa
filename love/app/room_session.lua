@@ -1,7 +1,6 @@
 local Scripts = require("love.assets.map00_room_scripts")
 local Spawns = require("love.assets.npc_spawn")
 local SpawnableAssets = require("love.assets.npc_spawnable_assets")
-local Collision = require("love.game.map00_tile_collision")
 local Roster = require("love.game.room_npc_roster")
 local Lifecycle = require("love.game.room_npc_lifecycle")
 local ChestBootstrap = require("love.app.chest_bootstrap")
@@ -19,7 +18,7 @@ local function failure(message)
     return { ok = false, error = message }
 end
 
-function RoomSession.from_rom(rom, collision_data, world, progression, inventory, random, behavior_table,
+function RoomSession.from_rom(rom, obstruction, world, progression, inventory, random, behavior_table,
     audio)
     local scripts, scripts_error = Scripts.decode(rom)
     if not scripts then return nil, scripts_error end
@@ -29,7 +28,7 @@ function RoomSession.from_rom(rom, collision_data, world, progression, inventory
     if not npcs then return nil, npcs_error end
     local chest, chest_error = ChestBootstrap.decode(rom, progression, inventory, random, audio)
     if not chest then return nil, chest_error end
-    return setmetatable({ collision_data = collision_data, scripts = scripts, spawns = spawns,
+    return setmetatable({ obstruction = obstruction, scripts = scripts, spawns = spawns,
         npcs = npcs, chest_assets = chest.assets, runner = chest.runner, world = world,
         progression = progression, random = random, behavior_table = behavior_table,
         history = ClearedHistory.new(), census = EnemyCensus.new(), departing_from = nil,
@@ -64,10 +63,8 @@ function RoomSession:activate(position, force)
     end
     local entered = self:enter_history(room)
     if not entered.ok then return refuse(entered.error) end
-    local collision = Collision.new(self.collision_data, room.x, room.z)
-    if collision.error then return refuse(collision.error) end
     local roster, roster_error = Roster.from_room(self.npcs, self.scripts, self.spawns,
-        collision, room, position, self.world, self.progression, self.random, self.behavior_table)
+        self.obstruction, room, position, self.world, self.progression, self.random, self.behavior_table)
     if not roster then return refuse(roster_error) end
     local lifecycle, lifecycle_error = Lifecycle.new(roster.entries, self.chest_assets,
         self.random, self.world)
@@ -87,7 +84,6 @@ function RoomSession:activate(position, force)
         spawns = roster.spawns,
         script_index = roster.activation.script_index,
         room = roster.activation.room,
-        map_collision = collision,
         unsupported_script = roster.activation.unsupported,
         story_source = record.story_source, story_programs = record.story_programs,
         all_enemies_defeated_story = record.all_enemies_defeated_story }

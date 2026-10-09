@@ -42,12 +42,11 @@ function Selftest.run()
     local world = {
         source_pixel_position = function() return { x = 16, y = 16 } end,
         floor_at = function() return 3 end,
+        ground_at = function() return 3 end,
     }
     local lifecycle = assert(Lifecycle.new({}, chest_assets(), random, world))
     local changed, published = {}, {}
-    local story = assert(StorySpawns.new(spawns, npc_assets(), lifecycle,
-        { object_allows = function() return { ok = true, allowed = true } end },
-        { x = 0, z = 0 }, { position = { x = 1, z = 1 } }, world, random,
+    local story = assert(StorySpawns.new(spawns, npc_assets(), lifecycle, nil, { x = 0, z = 0 }, { position = { x = 1, z = 1 } }, world, random,
         function(types)
             changed = types
             return { ok = true }

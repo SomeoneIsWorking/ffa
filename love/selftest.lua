@@ -438,6 +438,7 @@ assert(require("love.app.room_story_activation_selftest").run(real_fs, real_rom)
 assert(require("love.app.authored_reach_selftest").run(real_fs, real_rom))
 assert(require("love.app.quest_area_selftest").run(real_fs, real_rom))
 assert(require("love.app.passive_respawn_selftest").run(real_fs, real_rom))
+assert(require("love.game.actor_walkability_selftest").run(real_fs, real_rom))
 local source_spawns = assert(NpcSpawnAssets.decode(real_rom))
 local spawnable_npcs = assert(NpcSpawnableAssets.decode(real_rom, source_spawns))
 assert(spawnable_npcs.actor_count == 182 and spawnable_npcs.definitions[0x11]

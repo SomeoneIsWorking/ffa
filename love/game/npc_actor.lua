@@ -2,6 +2,7 @@ local NpcAction = require("love.game.npc_action")
 local NpcBehavior = require("love.game.npc_behavior")
 local Npc = require("love.assets.npc")
 local Target = require("love.game.target")
+local Walkability = require("love.world.walkability")
 
 local NpcActor = {}
 NpcActor.__index = NpcActor
@@ -157,13 +158,7 @@ function NpcActor:tick(player_position, player_hp)
         self.action_phase = 0
     end
     local result = NpcAction.dispatch(self.current_action, self.entry.direction, self.action_phase,
-        self.entry.position, function(from, destination)
-            local floor = self.world:floor_for_step(from, destination)
-            if floor ~= nil and self.obstruction and self.obstruction:blocks_step(destination, floor) then
-                return nil
-            end
-            return floor
-        end, {
+        self.entry.position, Walkability.step_query(self.world, self.obstruction), {
             actor_source = actor_source,
             player_source = player_source,
             object_speed = self.entry.object_speed,

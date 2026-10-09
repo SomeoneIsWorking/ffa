@@ -58,7 +58,7 @@ function Selftest.run(filesystem, rom)
     check_supports(filesystem)
     assert(app.room_session.npcs.actor_count == 182 and app.room_session.rom == nil)
     assert(app.room_session.active_room.x == 7 and app.room_session.active_room.z == 5)
-    assert(#app.actors == 2 and app.chest_session.lifecycle == app.room_npc_lifecycle)
+    assert(#app.actors == 3 and app.chest_session.lifecycle == app.room_npc_lifecycle)
     local source_script = app.room_session.scripts.rooms[10 * 16 + 13 + 1]
     assert(source_script.script_index == 214 and source_script.setup_program,
         "the room with nested source setup must retain its decoded program")

@@ -27,14 +27,12 @@ function Bootstrap.start(app)
     local random_state, random_error = Random.from_rom(app.rom_bytes, projection.authored_random.state0,
         projection.authored_random.state1)
     if not random_state then return nil, random_error end
-    local attack_collision = AttackObjectCollision.new(app.map_collision,
-        function(position) return app.world:room_position(position) end,
-        function(_, probe) return app.world:floor_at(probe) end)
+    local attack_collision = AttackObjectCollision.new(app.world, app.prop_collision)
     if attack_collision.error then return nil, attack_collision.error end
     local player_effects = PlayerEffects.new(session.inventory, app.item_tables.items,
         app.item_tables.spells, session.vitals, session.mana, session.status, random_state, session.will,
         session.stats, function(stats) return PlayerCombat.refresh(session.combat, stats) end)
-    local room_session, room_error = RoomSession.from_rom(app.rom_bytes, app.map_collision, app.world,
+    local room_session, room_error = RoomSession.from_rom(app.rom_bytes, app.prop_collision, app.world,
         session.progression, session.inventory, random_state, app.behavior_table, app.audio_session)
     if not room_session then return nil, room_error end
     return { projection = projection, combat = session.combat, inventory = session.inventory,

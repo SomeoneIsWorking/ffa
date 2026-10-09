@@ -44,12 +44,12 @@ local function memory_filesystem()
 end
 
 -- The minimum session SessionSnapshot's capture and restore both accept, plus the owners the load
--- reconstruction resets. Its navigation answers for every floor, so a load inside it succeeds.
+-- reconstruction resets. Its navigation answers ground on level 0, so a load inside it succeeds.
 local function session_fixture()
     local app = {
         simulation = {
             position = { x = 2, y = 0, z = 2 }, facing = "east", walking = true,
-            navigation = { floor_at = function(_, position) return position.y == 0 and 0 or nil end },
+            navigation = { ground_at = function(_, position) return position.y == 0 and 0 or nil end },
         },
         player_status = PlayerStatus.new(), player_vitals = assert(PlayerVitals.new(19, 19)),
         player_mana = assert(PlayerMana.new(6, 9)), player_stats = assert(PlayerStats.new()),

@@ -9,7 +9,7 @@
 --   room X Z                  bound the reach search to this room (repeatable)
 --   target X Z                the drafted room whose climbs are checked
 --   reach X Z                 report every cell of this room some loaded climb's corridor reaches
---   floor X Z                 report floor_at at this map position
+--   floor X Z                 report floor_at and ground_at at this map position
 --   start X Z                 start a reach search here (map position)
 --   spawn                     start a reach search at the terrain's New Game spawn
 --   app ROM                   instead run love/app/authored_reach_selftest.lua over the overlay
@@ -106,10 +106,12 @@ end
 
 local world = Terrain.from_filesystem(fs, terrain_dir)
 if from_spawn then starts[#starts + 1] = { x = world.spawn.x, z = world.spawn.z } end
+local function value(level)
+    return level and string.format("%.17g", level) or "nil"
+end
 for _, query in ipairs(floors) do
-    local level = world:floor_at(query)
-    io.write(string.format("floor %.17g %.17g %s\n", query.x, query.z,
-        level and string.format("%.17g", level) or "nil"))
+    io.write(string.format("floor %.17g %.17g %s %s\n", query.x, query.z, value(world:floor_at(query)),
+        value(world:ground_at(query))))
 end
 
 local function cell_of(point)

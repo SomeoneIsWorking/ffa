@@ -15,6 +15,7 @@
 --     love/game/npc_actor.lua gives its own action dispatch, so a script-moved NPC and a
 --     behaviour-moved NPC are asked the same questions.
 local Movement = require("love.game.script_npc_movement")
+local Walkability = require("love.world.walkability")
 
 local Wiring = {}
 
@@ -46,14 +47,7 @@ function Wiring.from_room(app, current)
             return runtime.actors[index + 1]
         end,
         function() return Wiring.follower_present(runtime) end,
-        function(from, destination)
-            local floor = world:floor_for_step(from, destination)
-            if floor ~= nil and obstruction and type(obstruction.blocks_step) == "function"
-                and obstruction:blocks_step(destination, floor) then
-                return nil
-            end
-            return floor
-        end,
+        Walkability.step_query(world, obstruction),
         function(position) return world:source_pixel_position(position) end)
     if not owner then return nil, owner_error or "room story NPC movement could not be composed" end
     return owner

@@ -2,6 +2,7 @@ local ProjectileAssets = require("love.assets.projectile")
 local NpcProjectile = require("love.game.npc_projectile")
 local ProjectileDamage = require("love.game.projectile_damage")
 local ShieldBlock = require("love.game.player_shield_block")
+local Walkability = require("love.world.walkability")
 
 local ProjectileRuntime = {}
 ProjectileRuntime.__index = ProjectileRuntime
@@ -130,13 +131,8 @@ function ProjectileRuntime:tick(player_position, player_facing, targets)
         if projectile.definition.collision_flags == NpcProjectile.MELEE then
             owner_state = self:_owner_state(targets, projectile.owner_object_id)
         end
-        local result = projectile:tick(function(from, destination)
-            local floor = self.world:floor_for_step(from, destination)
-            if floor ~= nil and self.obstruction and self.obstruction:blocks_step(destination, floor) then
-                return nil
-            end
-            return floor
-        end, player_position, owner_state)
+        local result = projectile:tick(Walkability.step_query(self.world, self.obstruction),
+            player_position, owner_state)
         if not result.ok then
             return failure(string.format("projectile slot %d failed: %s", index - 1, result.error))
         end

@@ -1,5 +1,7 @@
-local MapCollision = require("love.game.map00_tile_collision")
+local CollisionMode = require("love.game.object_collision_mode")
+local Walkability = require("love.world.walkability")
 
+-- checkProjectileTileCollisions (bank00 $18dd, called at $0938): authored ground under the probe tile.
 local Collision = {}
 Collision.__index = Collision
 
@@ -11,15 +13,16 @@ local function finite(value)
     return type(value) == "number" and value == value and math.abs(value) < math.huge
 end
 
-function Collision.new(decoded, room_query, floor_query)
+function Collision.new(world, obstruction)
     local error_message
-    if type(room_query) ~= "function" or type(floor_query) ~= "function" then
-        error_message = "attack-object tile collision requires room and floor queries"
+    if type(world) ~= "table" or type(world.room_position) ~= "function"
+        or type(world.ground_at) ~= "function" then
+        error_message = "attack-object tile collision requires the authored world"
     end
-    return setmetatable({ decoded = decoded, room_query = room_query, floor_query = floor_query,
-        room_collisions = {}, error = error_message }, Collision)
+    return setmetatable({ world = world, obstruction = obstruction, error = error_message }, Collision)
 end
 
+-- $0925-$0934: the runtime position plus 8 on both axes, through pixelToTilePosition.
 function Collision.projectile_probe_tile(runtime_position)
     return { x = math.floor(((runtime_position.x + 8) % 256) / 8) - 1,
         y = math.floor(((runtime_position.y + 8) % 256) / 8) - 2 }
@@ -41,29 +44,23 @@ function Collision:preflight(flags, runtime_position, anchor)
         or not finite(anchor.z) then
         return failure("attack-object motion anchor must be finite")
     end
-    local room = self.room_query(anchor)
+    local room = self.world:room_position(anchor)
     if type(room) ~= "table" or room.x == nil or room.z == nil then
         return failure("attack-object motion anchor has no authored room")
     end
     local source_tile = Collision.projectile_probe_tile(runtime_position)
-    local room_key = room.x .. "," .. room.z
-    local source = self.room_collisions[room_key]
-    if not source then
-        source = MapCollision.new(self.decoded, room.x, room.z)
-        self.room_collisions[room_key] = source
+    local verdict = CollisionMode.verdict(flags)
+    if verdict ~= CollisionMode.WORLD then
+        return { ok = true, allowed = verdict == CollisionMode.FREE, reason = verdict,
+            source_tile = source_tile }
     end
-    local source_result = source:projectile_allows(flags, source_tile)
-    if not source_result.ok then return source_result end
-    if not source_result.allowed then
-        source_result.source_tile = source_tile
-        return source_result
-    end
+    -- getRoomMetaTileAttributes ($16af) clamps the tile into the room's 20x16 grid.
     local clamped_x = math.max(0, math.min(0x13, source_tile.x))
     local clamped_y = math.max(0, math.min(0x0F, source_tile.y))
     local probe = { x = room.x * 10 + math.floor(clamped_x / 2) + 0.5,
         y = anchor.y, z = room.z * 8 + math.floor(clamped_y / 2) + 0.5 }
-    local floor = self.floor_query(probe, probe)
-    return { ok = true, allowed = floor ~= nil, reason = "authored_floor_occupancy",
+    local ground = Walkability.ground_at(self.world, self.obstruction, probe)
+    return { ok = true, allowed = ground ~= nil, reason = "authored_ground",
         source_tile = source_tile, authored_probe = probe }
 end
 

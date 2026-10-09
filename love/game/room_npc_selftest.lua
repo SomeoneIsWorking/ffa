@@ -3,7 +3,6 @@ local Spawn = require("love.assets.npc_spawn")
 local Context = require("love.game.room_npc_context")
 local Transaction = require("love.game.room_spawn_transaction")
 local Coordinates = require("love.game.room_spawn_coordinates")
-local MapCollision = require("love.game.map00_tile_collision")
 local RoomRoster = require("love.game.room_npc_roster")
 local Placement = require("love.game.room_spawn_placement")
 local Terrain = require("love.world.terrain")
@@ -55,9 +54,8 @@ function Selftest.run()
         "the same room-local player offset must yield the same source tile in another room")
     local invalid_tile, invalid_error = RoomRoster.player_tile(Terrain.new(), { x = -1, z = 44.5 })
     assert(invalid_tile == nil and invalid_error == "room NPC player position has no source projection")
-    local placement = Placement.new({ object_allows = function()
-        return { ok = true, allowed = true }
-    end }, { [0x10] = { collision_byte = 2 } }, { x = 7, z = 5 })
+    local placement = Placement.new({ ground_at = function() return 0 end }, nil,
+        { [0x10] = { collision_byte = 2 } }, { x = 7, z = 5 })
     local near = placement:allow(0x10, { x = 13, y = 7 }, player_tile)
     local far = placement:allow(0x10, { x = 17, y = 7 }, player_tile)
     assert(near.ok and not near.allowed and near.reason == "player_proximity")
@@ -94,15 +92,6 @@ function Selftest.run()
         function() return { ok = true, allowed = true } end,
         function(request) created = created + 1; assert(request.npc_type == 0x10); return { ok = true } end)
     assert(result.ok and created == 2 and #result.requests == 2)
-    local collision_rooms = {}
-    for index = 1, 256 do
-        collision_rooms[index] = {}
-        for tile = 1, 80 do collision_rooms[index][tile] = 0 end
-    end
-    local collision = MapCollision.new({ metatile_attributes = { 0x0100 }, rooms = collision_rooms }, 7, 5)
-    local object_allowed = collision:object_allows(2, 0x10, { x = 4, y = 5 })
-    assert(object_allowed.ok and object_allowed.allowed and object_allowed.reason == "mode_2"
-        and object_allowed.attributes == 0x0100)
     return true
 end
 

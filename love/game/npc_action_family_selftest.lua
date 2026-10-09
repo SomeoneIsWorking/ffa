@@ -11,8 +11,6 @@
 -- There are no hand-written expectations in here: the families, their addresses, their reachability
 -- and the room that exercises them are all read out of the ROM the players supply.
 
-local Collision = require("love.game.map00_tile_collision")
-local CollisionAssets = require("love.assets.map00_collision")
 local Npc = require("love.assets.npc")
 local NpcAction = require("love.game.npc_action")
 local NpcActor = require("love.game.npc_actor")
@@ -386,7 +384,6 @@ local function check_roster_selects_high_families(rom, behavior_rows, world, hig
     local scripts = assert(Scripts.decode(rom))
     local spawns = assert(Spawn.decode(rom))
     local assets = assert(SpawnableAssets.decode(rom, spawns))
-    local collision_assets = assert(CollisionAssets.decode(rom))
     local progression = { get_script_flag = function() return { ok = true, set = false } end }
     local both_rooms, single_rooms = 0, 0
     for room_index = 0, 255 do
@@ -401,7 +398,7 @@ local function check_roster_selects_high_families(rom, behavior_rows, world, hig
                 }) do
                     local random = assert(Random.from_rom(rom, 0, 0))
                     roster = RoomRoster.from_room(assets, scripts, spawns,
-                        Collision.new(collision_assets, record.room.x, record.room.z), record.room,
+                        nil, record.room,
                         player, world, progression, random, behavior_rows)
                     if roster then
                         break
