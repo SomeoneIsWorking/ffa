@@ -38,7 +38,7 @@ from ffa_rom import (map_arg,   # noqa: E402
 SHADES = [(0xFF, 0xFF, 0xFF), (0xAA, 0xAA, 0xAA), (0x55, 0x55, 0x55), (0x00, 0x00, 0x00)]
 
 
-def write_png(path: pathlib.Path, rgb_rows: list[bytes], width: int, height: int) -> None:
+def png_bytes(rgb_rows: list[bytes], width: int, height: int) -> bytes:
     raw = b"".join(b"\x00" + row for row in rgb_rows)
 
     def chunk(tag: bytes, payload: bytes) -> bytes:
@@ -48,13 +48,17 @@ def write_png(path: pathlib.Path, rgb_rows: list[bytes], width: int, height: int
         )
 
     ihdr = width.to_bytes(4, "big") + height.to_bytes(4, "big") + bytes([8, 2, 0, 0, 0])
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_bytes(
+    return (
         b"\x89PNG\r\n\x1a\n"
         + chunk(b"IHDR", ihdr)
         + chunk(b"IDAT", zlib.compress(raw, 9))
         + chunk(b"IEND", b"")
     )
+
+
+def write_png(path: pathlib.Path, rgb_rows: list[bytes], width: int, height: int) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(png_bytes(rgb_rows, width, height))
 
 
 def dx_colour(image: bytes, map_id: int, room_x: int, room_y: int):

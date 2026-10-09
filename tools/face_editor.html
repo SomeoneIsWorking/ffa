@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FFA Face Editor</title>
+<style>
+  :root { --bg: #1b1d1f; --panel: #26292c; --text: #e8e6df; --muted: #9a978e; --accent: #e0533d; --line: #3a3e42; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.4 system-ui, sans-serif; }
+  header { position: sticky; top: 0; z-index: 2; display: flex; flex-wrap: wrap; gap: 12px; align-items: center;
+           padding: 8px 16px; background: var(--panel); border-bottom: 1px solid var(--line); }
+  header label { color: var(--muted); }
+  select, button, input { background: var(--bg); color: var(--text); border: 1px solid var(--line);
+                          border-radius: 4px; padding: 4px 8px; font: inherit; }
+  button.on { border-color: var(--accent); color: var(--accent); }
+  #status { margin-left: auto; color: var(--muted); }
+  #status.dirty { color: var(--accent); }
+  #wrap { overflow: auto; height: calc(100vh - 50px); }
+  #sizer { position: relative; }
+  #stage { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+  #stage img { position: absolute; image-rendering: pixelated; width: 160px; height: 128px; }
+  #overlay { position: absolute; left: 0; top: 0; image-rendering: pixelated; cursor: crosshair; }
+  #hover { color: var(--muted); min-width: 220px; }
+  kbd { border: 1px solid var(--line); border-radius: 3px; padding: 0 4px; font-size: 12px; }
+</style>
+</head>
+<body>
+<header>
+  <label>Map <select id="map"></select></label>
+  <label>Zoom <input id="zoom" type="range" min="1" max="6" step="0.5" value="3"></label>
+  <button id="grid" class="on">Grid</button>
+  <button id="show" class="on">Faces</button>
+  <button id="undo">Undo</button>
+  <span id="hover"></span>
+  <span>click/drag: mark vertical &middot; <kbd>shift</kbd>+click: every cell with that picture &middot; <kbd>ctrl</kbd>+<kbd>z</kbd> undo</span>
+  <span id="status">loading</span>
+</header>
+<div id="wrap"><div id="sizer"><div id="stage"><canvas id="overlay"></canvas></div></div></div>
+<script>
+const CELL = 16, RW = 10, RH = 8;
+const $ = (id) => document.getElementById(id);
+let map = null, tiles = [], faces = new Set(), history = [], showGrid = true, showFaces = true;
+let saving = Promise.resolve(), stroke = null;
+const key = (x, z) => x + "," + z;
+
+async function getJSON(url) {
+  const response = await fetch(url);
+  if (!response.ok) throw new Error(url + " " + response.status);
+  return response.json();
+}
+
+function setStatus(text, dirty) { const s = $("status"); s.textContent = text; s.classList.toggle("dirty", !!dirty); }
+
+async function loadMap(entry) {
+  map = entry;
+  setStatus("loading map " + entry.map);
+  const stage = $("stage");
+  stage.querySelectorAll("img").forEach((img) => img.remove());
+  const W = entry.width * RW * CELL, H = entry.height * RH * CELL;
+  stage.style.width = W + "px"; stage.style.height = H + "px";
+  for (let ry = 0; ry < entry.height; ry++) {
+    for (let rx = 0; rx < entry.width; rx++) {
+      const img = new Image();
+      img.src = `/room/${entry.map}/${rx}/${ry}.png`;
+      img.style.left = rx * 160 + "px"; img.style.top = ry * 128 + "px";
+      img.onerror = () => img.remove();
+      stage.insertBefore(img, $("overlay"));
+    }
+  }
+  const overlay = $("overlay");
+  overlay.width = W; overlay.height = H;
+  [tiles, faces] = await Promise.all([getJSON(`/api/tiles/${entry.map}`),
+    getJSON(`/api/faces/${entry.map}`).then((list) => new Set(list.map(([x, z]) => key(x, z))))]);
+  history = [];
+  applyZoom(); draw();
+  setStatus(faces.size + " vertical cells, saved");
+}
+
+function draw() {
+  const c = $("overlay"), g = c.getContext("2d");
+  g.clearRect(0, 0, c.width, c.height);
+  if (showFaces) {
+    g.fillStyle = "rgba(224, 83, 61, 0.45)"; g.strokeStyle = "rgba(224, 83, 61, 0.95)"; g.lineWidth = 1;
+    for (const k of faces) {
+      const [x, z] = k.split(",").map(Number);
+      g.fillRect(x * CELL, z * CELL, CELL, CELL);
+      g.beginPath();
+      for (let o = -CELL; o < CELL; o += 6) { g.moveTo(x * CELL + o, z * CELL + CELL); g.lineTo(x * CELL + o + CELL, z * CELL); }
+      g.save(); g.rect(x * CELL, z * CELL, CELL, CELL); g.clip(); g.stroke(); g.restore();
+    }
+  }
+  if (showGrid) {
+    g.strokeStyle = "rgba(60, 140, 255, 0.35)"; g.lineWidth = 0.5; g.beginPath();
+    for (let x = 0; x <= c.width; x += CELL) { g.moveTo(x + 0.25, 0); g.lineTo(x + 0.25, c.height); }
+    for (let z = 0; z <= c.height; z += CELL) { g.moveTo(0, z + 0.25); g.lineTo(c.width, z + 0.25); }
+    g.stroke();
+    g.strokeStyle = "rgba(255, 0, 255, 0.8)"; g.lineWidth = 1; g.beginPath();
+    for (let x = 0; x <= c.width; x += RW * CELL) { g.moveTo(x + 0.5, 0); g.lineTo(x + 0.5, c.height); }
+    for (let z = 0; z <= c.height; z += RH * CELL) { g.moveTo(0, z + 0.5); g.lineTo(c.width, z + 0.5); }
+    g.stroke();
+  }
+}
+
+function applyZoom() {
+  const z = Number($("zoom").value);
+  $("stage").style.transform = `scale(${z})`;
+  $("sizer").style.width = map.width * RW * CELL * z + "px";
+  $("sizer").style.height = map.height * RH * CELL * z + "px";
+}
+
+function cellAt(event) {
+  const r = $("overlay").getBoundingClientRect(), z = Number($("zoom").value);
+  return [Math.floor((event.clientX - r.left) / z / CELL), Math.floor((event.clientY - r.top) / z / CELL)];
+}
+
+function save() {
+  const list = [...faces].map((k) => k.split(",").map(Number));
+  setStatus("saving…", true);
+  saving = saving.then(() => fetch(`/api/faces/${map.map}`, { method: "POST", body: JSON.stringify(list) }))
+    .then((response) => response.json())
+    .then((reply) => setStatus(reply.error ? "save failed: " + reply.error : faces.size + " vertical cells, saved", !!reply.error))
+    .catch((error) => setStatus("save failed: " + error.message, true));
+}
+
+function setCell(x, z, on) {
+  const k = key(x, z);
+  if (on === faces.has(k)) return;
+  stroke.changes.push([k, faces.has(k)]);
+  if (on) faces.add(k); else faces.delete(k);
+}
+
+const overlay = $("overlay");
+overlay.addEventListener("pointerdown", (event) => {
+  const [x, z] = cellAt(event);
+  if (!tiles[z] || tiles[z][x] === undefined || tiles[z][x] < 0) return;
+  const on = !faces.has(key(x, z));
+  stroke = { on, changes: [] };
+  if (event.shiftKey) {
+    const id = tiles[z][x];
+    tiles.forEach((row, zz) => row.forEach((t, xx) => { if (t === id) setCell(xx, zz, on); }));
+    finishStroke();
+  } else {
+    setCell(x, z, on); draw();
+    overlay.setPointerCapture(event.pointerId);
+  }
+});
+overlay.addEventListener("pointermove", (event) => {
+  const [x, z] = cellAt(event);
+  const id = tiles[z] && tiles[z][x];
+  $("hover").textContent = id === undefined ? "" :
+    `cell ${x},${z} · room ${Math.floor(x / RW)},${Math.floor(z / RH)} · picture $${(id >>> 0).toString(16).padStart(2, "0")}`;
+  if (stroke && event.buttons) { if (id !== undefined && id >= 0) { setCell(x, z, stroke.on); draw(); } }
+});
+overlay.addEventListener("pointerup", finishStroke);
+function finishStroke() {
+  if (!stroke) return;
+  if (stroke.changes.length) { history.push(stroke.changes); save(); }
+  stroke = null; draw();
+}
+function undo() {
+  const changes = history.pop();
+  if (!changes) return;
+  for (const [k, was] of changes.reverse()) { if (was) faces.add(k); else faces.delete(k); }
+  draw(); save();
+}
+$("undo").onclick = undo;
+document.addEventListener("keydown", (e) => { if ((e.ctrlKey || e.metaKey) && e.key === "z") { e.preventDefault(); undo(); } });
+$("grid").onclick = () => { showGrid = !showGrid; $("grid").classList.toggle("on", showGrid); draw(); };
+$("show").onclick = () => { showFaces = !showFaces; $("show").classList.toggle("on", showFaces); draw(); };
+$("zoom").oninput = applyZoom;
+
+(async () => {
+  const maps = await getJSON("/api/maps");
+  const select = $("map");
+  for (const m of maps) select.add(new Option(`$${m.map} (${m.width}×${m.height} rooms)`, m.map));
+  select.onchange = () => loadMap(maps.find((m) => m.map === select.value));
+  await loadMap(maps[0]);
+})().catch((error) => setStatus("error: " + error.message, true));
+</script>
+</body>
+</html>

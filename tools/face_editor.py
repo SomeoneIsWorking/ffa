@@ -1,0 +1,195 @@
+"""LAN editor for which FFA map cells are vertical faces (cliff walls) rather than ground.
+
+    uv run --frozen python tools/face_editor.py            # serves http://<this host>:8765/
+    uv run --frozen python tools/face_editor.py --port 9000
+
+The page shows a map's FFA rooms; clicking or dragging over cells marks them vertical, shift-click
+marks every cell of the map showing the same picture. Each change is written to
+data/diorama/faces/<map>.faces (one `face X Z` line per marked map cell), the hand-authored record of
+which cells are walls.
+"""
+
+from __future__ import annotations
+
+import argparse
+import functools
+import http.server
+import json
+import pathlib
+import re
+import sys
+import threading
+
+ROOT = pathlib.Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "tools"))
+sys.path.insert(0, str(ROOT / "tools" / "extract"))
+
+from aom_room_reference import load_rom                                 # noqa: E402
+from contact_sheet import room_grid                                     # noqa: E402
+from dump_room import png_bytes, render_room                            # noqa: E402
+from ffa_rom import MAP_COUNT, read_map_headers, read_map_rooms, read_metatiles  # noqa: E402
+
+FACES_DIR = ROOT / "data/diorama/faces"
+PAGE = ROOT / "tools/face_editor.html"
+ROOM_W, ROOM_H = 10, 8
+PICTURE_W, PICTURE_H = 160, 128
+HEADER = ("# Hand-authored vertical faces of FFA map ${map:02x}: one `face X Z` line per map cell that is a\n"
+          "# wall (cliff) rather than ground. Written by tools/face_editor.py.\n")
+FACE_LINE = re.compile(r"^face (\d+) (\d+)$")
+
+
+class FaceFile:
+    """One map's marked cells on disk."""
+
+    def __init__(self, map_index: int) -> None:
+        self.path = FACES_DIR / f"{map_index:02x}.faces"
+        self.map_index = map_index
+
+    def read(self) -> list[tuple[int, int]]:
+        if not self.path.exists():
+            return []
+        cells = []
+        for number, line in enumerate(self.path.read_text(encoding="utf-8").splitlines(), 1):
+            if not line or line.startswith("#"):
+                continue
+            match = FACE_LINE.match(line)
+            if not match:
+                raise ValueError(f"{self.path.name}:{number} is not `face X Z`: {line!r}")
+            cells.append((int(match[1]), int(match[2])))
+        return cells
+
+    def write(self, cells: list[tuple[int, int]]) -> None:
+        lines = [f"face {x} {z}" for x, z in sorted(set(cells), key=lambda cell: (cell[1], cell[0]))]
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        temporary = self.path.with_suffix(".faces.tmp")
+        temporary.write_text(HEADER.format(map=self.map_index) + "\n".join(lines) + "\n", encoding="utf-8")
+        temporary.replace(self.path)
+
+
+class MapSource:
+    """FFA map art and metatile ids read from the ROM, cached per room."""
+
+    def __init__(self, rom) -> None:
+        self.rom = rom
+        self.headers = read_map_headers(rom)
+        self.lock = threading.Lock()
+
+    @functools.lru_cache(maxsize=None)
+    def grid(self, map_index: int) -> tuple[int, int]:
+        rooms = read_map_rooms(self.rom, self.headers[map_index])
+        return rooms.width, rooms.height
+
+    @functools.lru_cache(maxsize=None)
+    def _room(self, map_index: int, room_x: int, room_y: int) -> tuple[list[int], bytes] | None:
+        header = self.headers[map_index]
+        try:
+            tiles = room_grid(self.rom, header, read_map_rooms(self.rom, header), room_x, room_y)
+            rows = render_room(self.rom, header, read_metatiles(self.rom, header), tiles)
+        except Exception:  # noqa: BLE001 - an unused room has no decodable art; the page shows it blank
+            return None
+        return tiles, png_bytes(rows, PICTURE_W, PICTURE_H)
+
+    def room(self, map_index: int, room_x: int, room_y: int):
+        with self.lock:
+            return self._room(map_index, room_x, room_y)
+
+    def tiles(self, map_index: int) -> list[list[int]]:
+        """The map's metatile id per cell, -1 in rooms without art."""
+        width, height = self.grid(map_index)
+        cells = [[-1] * (width * ROOM_W) for _ in range(height * ROOM_H)]
+        for room_y in range(height):
+            for room_x in range(width):
+                room = self.room(map_index, room_x, room_y)
+                if room is None:
+                    continue
+                for index, tile in enumerate(room[0]):
+                    cells[room_y * ROOM_H + index // ROOM_W][room_x * ROOM_W + index % ROOM_W] = tile
+        return cells
+
+
+class Handler(http.server.BaseHTTPRequestHandler):
+    source: MapSource
+
+    def log_message(self, format, *args):  # noqa: A002 - the base class's name
+        return
+
+    def _send(self, status: int, body: bytes, kind: str) -> None:
+        self.send_response(status)
+        self.send_header("Content-Type", kind)
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store" if kind.startswith(("application/json", "text/html"))
+                         else "max-age=3600")
+        self.end_headers()
+        self.wfile.write(body)
+
+    def _json(self, value, status: int = 200) -> None:
+        self._send(status, json.dumps(value).encode(), "application/json")
+
+    def _map_index(self, text: str) -> int:
+        value = int(text, 16)
+        if not 0 <= value < MAP_COUNT:
+            raise ValueError(f"no map {text}")
+        return value
+
+    def do_GET(self) -> None:  # noqa: N802 - http.server's name
+        parts = [part for part in self.path.split("?")[0].split("/") if part]
+        try:
+            if not parts:
+                self._send(200, PAGE.read_bytes(), "text/html; charset=utf-8")
+            elif parts == ["api", "maps"]:
+                maps = []
+                for index in range(MAP_COUNT):
+                    try:
+                        width, height = self.source.grid(index)
+                    except Exception:  # noqa: BLE001 - a map without a credible room table is not offered
+                        continue
+                    maps.append({"map": f"{index:02x}", "width": width, "height": height})
+                self._json(maps)
+            elif len(parts) == 3 and parts[:2] == ["api", "tiles"]:
+                self._json(self.source.tiles(self._map_index(parts[2])))
+            elif len(parts) == 3 and parts[:2] == ["api", "faces"]:
+                self._json(FaceFile(self._map_index(parts[2])).read())
+            elif len(parts) == 4 and parts[0] == "room":
+                room = self.source.room(self._map_index(parts[1]), int(parts[2]), int(parts[3].removesuffix(".png")))
+                if room is None:
+                    self._send(404, b"", "text/plain")
+                else:
+                    self._send(200, room[1], "image/png")
+            else:
+                self._send(404, b"not found", "text/plain")
+        except (ValueError, IndexError) as error:
+            self._json({"error": str(error)}, 400)
+
+    def do_POST(self) -> None:  # noqa: N802 - http.server's name
+        parts = [part for part in self.path.split("/") if part]
+        try:
+            if len(parts) != 3 or parts[:2] != ["api", "faces"]:
+                self._send(404, b"not found", "text/plain")
+                return
+            map_index = self._map_index(parts[2])
+            body = json.loads(self.rfile.read(int(self.headers.get("Content-Length", "0"))))
+            width, height = self.source.grid(map_index)
+            cells = [(int(x), int(z)) for x, z in body]
+            if any(not (0 <= x < width * ROOM_W and 0 <= z < height * ROOM_H) for x, z in cells):
+                raise ValueError("a cell lies outside the map")
+            FaceFile(map_index).write(cells)
+            self._json({"saved": len(set(cells))})
+        except (ValueError, TypeError, json.JSONDecodeError) as error:
+            self._json({"error": str(error)}, 400)
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--port", type=int, default=8765)
+    parser.add_argument("--host", default="0.0.0.0", help="address to listen on (default: every interface)")
+    parser.add_argument("--rom", help="FFA ROM (default: $FFA_ROM or third_party/FFA-Disassembly/rom.gb)")
+    args = parser.parse_args()
+    Handler.source = MapSource(load_rom(args.rom))
+    server = http.server.ThreadingHTTPServer((args.host, args.port), Handler)
+    print(f"face editor on http://{args.host}:{args.port}/", flush=True)
+    server.serve_forever()
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
