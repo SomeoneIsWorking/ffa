@@ -9,7 +9,7 @@ local function npc_assets()
         actor_id = 0x10, collision_byte = 0x87,
         record_bytes = string.char(0x87, 0) .. string.rep("\0", 22),
         metasprites = { bytes = string.rep("\0", 36) }, vram_tile_base = 0,
-        tile_order = { entries = string.char(0) }, graphics = { tile_count = 1, bytes = string.rep("\0", 16) },
+        tile_order = { entries = string.char(0, 0) }, graphics = { tile_count = 1, bytes = string.rep("\0", 16) },
     }
     return { definitions = { [0x10] = definition }, stats = { [0x10] = {
         speed = 1, base_hp = 4, record_bytes = string.char(1, 4) .. string.rep("\0", 12),

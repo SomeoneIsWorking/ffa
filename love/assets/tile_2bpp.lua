@@ -20,4 +20,18 @@ function Tile2bpp.decode(bytes, offset)
     return pixels
 end
 
+-- FFA runs OBJs 8x16 (LCDC $87, bit 2): an OAM tile number n shows VRAM tile n & $FE above n | $01.
+function Tile2bpp.obj16_pair(tile)
+    local top = tile - tile % 2
+    return top, top + 1
+end
+
+-- One 8x16 OBJ column from its two decoded 8x8 tiles, top first.
+function Tile2bpp.stack(top, bottom)
+    local pixels = {}
+    for index = 1, #top do pixels[index] = top[index] end
+    for index = 1, #bottom do pixels[#top + index] = bottom[index] end
+    return pixels
+end
+
 return Tile2bpp

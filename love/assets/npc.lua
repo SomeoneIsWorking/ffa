@@ -263,18 +263,22 @@ function Npc.decode_pose(definition, direction, animation)
     local tiles = {}
     local source_tiles = {}
     for _, destination in ipairs(destinations) do
-        local source_index = destination - definition.vram_tile_base
-        if source_index < 0 or source_index >= #definition.tile_order.entries then
-            return failure(string.format("NPC pose entry %d addresses an unloaded tile", entry))
+        local column = {}
+        for _, vram_tile in ipairs({ Tile2bpp.obj16_pair(destination) }) do
+            local source_index = vram_tile - definition.vram_tile_base
+            if source_index < 0 or source_index >= #definition.tile_order.entries then
+                return failure(string.format("NPC pose entry %d addresses an unloaded tile", entry))
+            end
+            source_index = math.floor(source_index)
+            local source_tile = definition.tile_order.entries:byte(source_index + 1)
+            local tile, tile_error = Npc.decode_tile(definition, source_tile)
+            if not tile then
+                return nil, tile_error
+            end
+            source_tiles[#source_tiles + 1] = source_tile
+            column[#column + 1] = tile.pixels
         end
-        source_index = math.floor(source_index)
-        local source_tile = definition.tile_order.entries:byte(source_index + 1)
-        local tile, tile_error = Npc.decode_tile(definition, source_tile)
-        if not tile then
-            return nil, tile_error
-        end
-        source_tiles[#source_tiles + 1] = source_tile
-        tiles[#tiles + 1] = tile.pixels
+        tiles[#tiles + 1] = Tile2bpp.stack(column[1], column[2])
     end
     return {
         entry = entry,

@@ -6,7 +6,7 @@ local Selftest = {}
 
 local function pixel_tile(color_index)
     local pixels = {}
-    for index = 1, 64 do pixels[index] = 0 end
+    for index = 1, 128 do pixels[index] = 0 end
     pixels[1] = color_index
     return pixels
 end
@@ -31,7 +31,9 @@ function Selftest.run()
         y = anchor.y + flipped[1][2], z = anchor.z + flipped[1][3] })
     assert(math.abs(fx - sx - 7 * pixel_size) < 0.001,
         "the source OAM X-flip must stay within its tile")
-    local projectile = SpriteGeometry.build({ tiles = { pixel_tile(1) } }, "projectile")
+    local projectile_tile = pixel_tile(1)
+    for index = 65, 128 do projectile_tile[index] = nil end
+    local projectile = SpriteGeometry.build({ tiles = { projectile_tile } }, "projectile")
     assert(#projectile == 6 and projectile[1][4] == Palette.GB_RAMP[2][1],
         "one-tile projectile uses its own 8-pixel width and source palette")
     local px = projection:screen({ x = anchor.x + projectile[1][1],

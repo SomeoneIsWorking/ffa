@@ -35,6 +35,9 @@ function SpriteGeometry.build(pose, kind, colors)
     local width = kind == "projectile" and math.min(2, tile_count) * 8 or 16
     local height = kind == "projectile" and math.ceil(tile_count / 2) * 8 or 16
     local flip_x = kind == "actor" and has_x_flip(pose.attr)
+    -- An actor is its two 8x16 OAM columns, left then right (love/assets/tile_2bpp.lua obj16_pair).
+    assert(kind ~= "actor" or (tile_count == 2 and #pose.tiles[1] == 128 and #pose.tiles[2] == 128),
+        "an actor pose is two 8x16 columns")
     local vertices = {}
     for tile_index, pixels in ipairs(pose.tiles) do
         local tile_x = ((tile_index - 1) % 2) * 8

@@ -98,10 +98,10 @@ local function same(first, second)
 end
 
 local function assert_sprite_vertex_colours(palette)
-    local tile = {}
-    for index = 1, 64 do tile[index] = 0 end
+    local tile, blank = {}, {}
+    for index = 1, 128 do tile[index], blank[index] = 0, 0 end
     tile[1], tile[2], tile[3] = 1, 2, 3
-    local pose = { tiles = { tile }, attr = 0 }
+    local pose = { tiles = { tile, blank }, attr = 0 }
     local function colours(colors)
         local resolved, vertices = {}, SpriteGeometry.build(pose, "actor", colors)
         for index = 1, #vertices, 6 do

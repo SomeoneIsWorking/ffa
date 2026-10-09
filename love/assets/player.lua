@@ -77,6 +77,26 @@ function Player.pose_set_index(animation)
     return (moogle and 8 or 0) + (walking and 4 or 0) + direction + 1
 end
 
+-- The player's two 8x16 OAM columns: playerMetaspriteTable 01:$4752 gives each direction's attributes
+-- byte and the left and right OAM tile numbers into the four VRAM slots the tile order filled.
+local function oam_columns(rom, direction, vram)
+    local metasprite = Player.METASPRITE_TABLE_OFFSET + direction * 3
+    if metasprite + 3 > #rom then
+        return failure("player metasprite entry is out of bounds")
+    end
+    local attributes, left, right = rom:byte(metasprite + 1, metasprite + 3)
+    local tiles = {}
+    for _, tile in ipairs({ left, right }) do
+        local top, bottom = Tile2bpp.obj16_pair(tile)
+        if not vram[top + 1] or not vram[bottom + 1] then
+            return failure(string.format("player metasprite tile $%02x addresses an unloaded VRAM slot", tile))
+        end
+        tiles[#tiles + 1] = Tile2bpp.stack(vram[top + 1], vram[bottom + 1])
+    end
+    return { tiles = tiles, attr = attributes,
+        metasprite = { rom_offset = metasprite, tile_left = left, tile_right = right } }
+end
+
 function Player.decode_pose(rom, direction, walking, moogle)
     local animation = Player.animation_index(direction, walking, moogle)
     if animation < 0 then
@@ -105,17 +125,16 @@ function Player.decode_pose(rom, direction, walking, moogle)
         source_tiles[#source_tiles + 1] = source_tile
         tiles[#tiles + 1] = tile.pixels
     end
-    local metasprite = Player.METASPRITE_TABLE_OFFSET + direction * 3
-    if metasprite + 3 > #rom then
-        return failure("player metasprite entry is out of bounds")
-    end
     -- bank00 setFrameForObject $0828-$0889 picks one of a row's four three-byte metasprite entries
     -- and setMetaspriteForObject $088a-$08a9 copies that entry's FIRST byte into C and then stores
     -- C in both sprite attribute bytes of the object's shadow OAM, so the byte is the OAM
-    -- attributes field itself. Bit 5 ($20) is the DMG X flip: playerMetaspriteTable 01:$4752 gives
-    -- the east row $20 and the west, north and south rows $00. love/render/sprite_geometry.lua owns
-    -- what the bit means, so this owner only decodes the byte, exactly as love/assets/npc.lua does.
-    local attributes = read_byte(rom, metasprite)
+    -- attributes field itself. Bit 5 ($20) is the DMG X flip: the east row is $20 02 00, so east also
+    -- swaps the columns; the west, north and south rows are $00 00 02. love/render/sprite_geometry.lua
+    -- owns what the bit means, so this owner only decodes the byte, exactly as love/assets/npc.lua does.
+    local columns, columns_error = oam_columns(rom, direction, tiles)
+    if not columns then
+        return nil, columns_error
+    end
     return {
         direction = direction,
         walking = walking,
@@ -123,13 +142,9 @@ function Player.decode_pose(rom, direction, walking, moogle)
         animation = animation,
         tile_order_offset = order,
         source_tiles = source_tiles,
-        tiles = tiles,
-        attr = attributes,
-        metasprite = {
-            rom_offset = metasprite,
-            tile_left = read_byte(rom, metasprite + 1),
-            tile_right = read_byte(rom, metasprite + 2),
-        },
+        tiles = columns.tiles,
+        attr = columns.attr,
+        metasprite = columns.metasprite,
     }
 end
 
@@ -158,8 +173,12 @@ function Player.decode_form_pose(rom, form, direction, walking)
         source_tiles[#source_tiles + 1] = source_tile
         tiles[#tiles + 1] = tile.pixels
     end
+    local columns, columns_error = oam_columns(rom, direction, tiles)
+    if not columns then
+        return nil, columns_error
+    end
     return { form = form, direction = direction, walking = walking, tile_order_offset = order,
-        source_tiles = source_tiles, tiles = tiles }
+        source_tiles = source_tiles, tiles = columns.tiles, attr = columns.attr, metasprite = columns.metasprite }
 end
 
 function Player.decode_pose_set(rom)

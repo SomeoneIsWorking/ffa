@@ -62,11 +62,11 @@ function Selftest.run()
     local uploaded = {}
     local origins = {}
     local released_meshes, released_shaders = 0, 0
-    local sprite_pixels = {}
-    for index = 1, 64 do sprite_pixels[index] = 0 end
+    local sprite_pixels, blank_column = {}, {}
+    for index = 1, 128 do sprite_pixels[index], blank_column[index] = 0, 0 end
     sprite_pixels[1] = 3
     local player = { position = { x = 0, y = 2, z = 0 }, facing = "east",
-        poses = { poses = { { tiles = { sprite_pixels } } } } }
+        poses = { poses = { { tiles = { sprite_pixels, blank_column } } } } }
     love = { graphics = {
         clear = function() calls[#calls + 1] = "clear" end,
         setColor = function() end,
@@ -123,9 +123,9 @@ function Selftest.run()
     assert(uploads == 3 and math.abs(origins[#origins][1] - 0.25) < 0.001,
         "movement must update the world origin without rebuilding the unchanged pose")
     local npc = { active = true, position = { x = 0, z = 0 },
-        pose = { tiles = { sprite_pixels } } }
+        pose = { tiles = { sprite_pixels, blank_column } } }
     local projectile = { position = { x = 0, z = 0 },
-        pose = { tiles = { sprite_pixels } } }
+        pose = { tiles = { sprite_pixels, blank_column } } }
     draw(world, props, { npc }, { projectile })
     assert(uploads == 5 and #uploaded[4] == 6 and #uploaded[5] == 6,
         "NPC and projectile use the production world-space sprite pass")
@@ -137,7 +137,7 @@ function Selftest.run()
         support_sides = world.support_sides, project_position = world.project_position,
     }
     draw(replacement_world)
-    local walking_pose = { tiles = { sprite_pixels } }
+    local walking_pose = { tiles = { sprite_pixels, blank_column } }
     player.poses.poses[5] = walking_pose
     player.walking = true
     draw(replacement_world)
