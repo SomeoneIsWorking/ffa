@@ -204,26 +204,6 @@ function Program.opcode_count()
     return total
 end
 
--- The guest's dispatch table, read out of the ROM rather than out of the table above.
--- getScriptOpcodeFunction ($4567) indexes scriptOpcodeTable with the opcode byte doubled, so entry n is
--- the bank $00 handler for opcode n, and there is no opcode outside the 256 entries.
---
--- This exists for the UNPORTED opcodes. The table above names the handlers this interpreter executes,
--- so a refusal for an operation outside it has no handler to quote from there -- and a refusal that
--- cannot say which guest routine the game would have called is a wall, not a direction. Reading the same
--- bytes the dispatcher reads gives every refusal its guest handler, and it is the same address
--- tools/check_room_script_opcodes.py compares against rom.sym.
-function Program.dispatch_handler(rom, opcode)
-    if type(rom) ~= "string" or type(opcode) ~= "number" or opcode ~= math.floor(opcode)
-        or opcode < 0 or opcode >= Program.DISPATCH_ENTRIES then
-        return nil
-    end
-    local offset = Program.DISPATCH_BANK * 0x4000 + (Program.DISPATCH_ADDRESS - 0x4000) + opcode * 2
-    local low, high = rom:byte(offset + 1), rom:byte(offset + 2)
-    if low == nil or high == nil then return nil end
-    return low + high * 0x100
-end
-
 local function failure(message)
     return { ok = false, error = message }
 end
@@ -252,8 +232,10 @@ end
 -- DISPATCH_ADDRESS + opcode * 2. getScriptOpcodeFunction ($4567) indexes that table with the opcode byte
 -- doubled, so entry n is the handler for opcode n, and there is no opcode outside the 256 entries.
 function Program.dispatch_handler(rom, opcode)
-    if type(rom) ~= "string" or type(opcode) ~= "number" or opcode < 0
-        or opcode >= Program.DISPATCH_ENTRIES then return nil end
+    if type(rom) ~= "string" or type(opcode) ~= "number" or opcode ~= math.floor(opcode)
+        or opcode < 0 or opcode >= Program.DISPATCH_ENTRIES then
+        return nil
+    end
     local offset = Program.DISPATCH_BANK * 0x4000 + (Program.DISPATCH_ADDRESS - 0x4000) + opcode * 2
     local low = rom:byte(offset + 1)
     local high = rom:byte(offset + 2)

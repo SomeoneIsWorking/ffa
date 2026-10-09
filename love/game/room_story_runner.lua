@@ -173,7 +173,7 @@ end
 -- scriptOpCodeAltNOP (bank00 $3A01) and scriptOpCodeNOP (bank00 $3F01) are both exactly "fetch the
 -- next instruction": no effect, no operand. Reaching either must advance, because the guest's own
 -- dispatch table treats them as operations rather than as gaps in the script.
-function advance_without_effect(_, frame)
+local function advance_without_effect(_, frame)
     frame.instruction = frame.instruction + 1
     return nil
 end
