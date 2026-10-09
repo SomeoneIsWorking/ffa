@@ -1,0 +1,17 @@
+# Fixture: the map supports of the FFA-staged rooms (6,5) (6,6) (7,5) (7,6) (8,5) (8,6) before their AoM drafts.
+# Connected enhanced-world support contours for map $00, in map-space cell coordinates.
+# One FFA room is 10x8 cells. These loops are clipped into room-local render views only after the
+# topology is loaded, so a cliff that crosses a room boundary remains one support and gains no seam.
+# Coordinates are in FFA's source picture; projection=source restores world Z as source Z + level.
+
+support upper-west level=4 wall=$51 projection=source  70 41  71 42  72 42  73 42  74 42  75 41  74 40  73 40  72 40  71 40
+support upper-east level=5 wall=$51 projection=source  75 41  76 42  77 42  78 42  79 41  78 40  77 40  76 40
+
+# The level-three eastern contour starts in room (7,5) and continues through room (8,5).
+support lower-east level=3 wall=$51 projection=source  76 45  77 46  78 46  79 46  80 46  81 46  82 46  83 46  84 46  85 45  85 44  84 43  83 43  82 43  82 42  81 42  80 42  79 42  78 42  77 42  77 43  77 44
+
+# This level-one support crosses four chunks: (7,5), (8,5), (7,6), and (8,6).
+support southeast level=1 wall=$51 projection=source  79 50  80 50  81 50  82 50  81 49  82 48  81 47  81 46  80 46  79 46  79 47  79 48  79 49
+
+# This northwest level-one support is shared by rooms (6,6) and (7,6).
+support northwest-contour level=1 wall=$51 projection=source  71 48  70 48  69 48  68 48  67 48  66 48  66 49  66 50  67 50  68 50  69 50  69 51  70 51  71 51  72 50  72 49  72 48

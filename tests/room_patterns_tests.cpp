@@ -421,6 +421,18 @@ int main() {
         check(!invalid_map_levels.load("tests/fixtures/terrain_invalid_map_levels", invalid_map_levels_error) &&
                   invalid_map_levels_error.contains("all 8 rows"),
               "map terrain rejects a partial room-level authority before it can create a seam");
+
+        TerrainLayoutLibrary no_map;
+        std::string no_map_error;
+        const TerrainLayout* unsupported =
+            no_map.load("tests/fixtures/terrain_no_map", no_map_error) ? no_map.find(0, 0, 0) : nullptr;
+        check(unsupported != nullptr && unsupported->supports().empty() && unsupported->cell_level(0, 0) == 1.0f,
+              std::format("a map without a map file loads its rooms with no supports: {}", no_map_error));
+        TerrainLayoutLibrary empty_map;
+        std::string empty_map_error;
+        check(!empty_map.load("tests/fixtures/terrain_invalid_empty_map", empty_map_error) &&
+                  empty_map_error.contains("a map without map-space terrain has no map file"),
+              "a map file without records is refused and names the absent-file rule");
     }
 
     std::println("{} check(s) run, {} failed", g_checks, g_failures);

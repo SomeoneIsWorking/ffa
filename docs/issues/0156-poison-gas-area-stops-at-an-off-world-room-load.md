@@ -5,16 +5,19 @@ status: open
 symptom: Entering map-$00 area (3,8) steps the player in, fades to black and fails at `$F3` LoadRoomInstant at $38f47, so the player is never sent back or poisoned.
 tags: love,room,story,scripts,S007,S017
 created: 2026-10-08
-updated: 2026-10-08
+updated: 2026-10-09
 state-items: S007, S017
 ---
 
 ## Reachability
 
-Area (3,8) is authored (issue 0161) and `love/app/authored_reach_selftest.lua` walks the New Game
-spawn into it through the App, which starts this story. Ticked, the story takes the two steps and
-the fade, then refuses with "room story flag branch target is unavailable": the `wScriptFlags0D.7`
-test at `$38f40` continues at `$38f47` on both paths, and that is the `$F3` the program decoder stops before.
+Area (3,8) is authored (issue 0161) but, as in AoM, the New Game spawn does not walk to it: its
+region joins the start region only through other maps or warps, which are not built yet.
+`love/app/authored_reach_selftest.lua` pins that separation, and
+`love/app/room_story_activation_selftest.lua` activates the area directly, which starts this
+story. Ticked, the story takes the two steps and the fade, then refuses with "room story flag
+branch target is unavailable": the `wScriptFlags0D.7` test at `$38f40` continues at `$38f47` on
+both paths, and that is the `$F3` the program decoder stops before.
 
 ## Guest behaviour
 

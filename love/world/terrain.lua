@@ -102,7 +102,9 @@ function Terrain:_parse_room(room_x, room_z, text, path)
 end
 
 function Terrain:_parse_map(text, path)
-    for _, row in ipairs(content_lines(text)) do
+    local rows = content_lines(text)
+    assert(#rows > 0, path .. " holds no map-space record; a map without supports has no map file")
+    for _, row in ipairs(rows) do
         if row[1] == "support" then
             local support = {
                 name = row[2],
@@ -180,7 +182,9 @@ function Terrain.from_filesystem(fs, root)
         end
     end
     local map_path = root .. "/00-map.terrain"
-    terrain:_parse_map(fs:read(map_path), map_path)
+    if fs:exists(map_path) then
+        terrain:_parse_map(fs:read(map_path), map_path)
+    end
     local start_path = "data/diorama/native-start.txt"
     if fs:exists(start_path) then
         terrain:_parse_spawn(fs:read(start_path), start_path)

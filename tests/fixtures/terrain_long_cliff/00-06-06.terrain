@@ -1,0 +1,11 @@
+# Hand-authored lower clearing for FFA map $00 room (6,6).
+# This room completes the editable west side of the northwest-contour crossing. The contour remains
+# map-owned in 00-map.terrain; this room owns the level-zero walk surface around that raised edge.
+level-row 0  0 0 0 0 0 0 0 0 0 0
+level-row 1  0 0 0 0 0 0 0 0 0 0
+level-row 2  0 0 0 0 0 0 0 0 0 0
+level-row 3  0 0 0 0 0 0 0 0 0 0
+level-row 4  0 0 0 0 0 0 0 0 0 0
+level-row 5  0 0 0 0 0 0 0 0 0 0
+level-row 6  0 0 0 0 0 0 0 0 0 0
+level-row 7  0 0 0 0 0 0 0 0 0 0

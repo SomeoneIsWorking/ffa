@@ -23,9 +23,10 @@ bool near(float left, float right) { return std::abs(left - right) < 0.001f; }
 } // namespace
 
 int main() {
+    // Supports, source projection and the vine corridor: the FFA-staged long-cliff rooms fixture.
     ffa::world::TerrainLayoutLibrary layouts;
     std::string error;
-    check(layouts.load("data/diorama/terrain", error), "the checked-in authored terrain loads");
+    check(layouts.load("tests/fixtures/terrain_long_cliff", error), "the long-cliff fixture loads");
     const ffa::world::TerrainLayout* clearing = layouts.find(0, 8, 5);
     check(clearing != nullptr && clearing->owns_all_cell_levels() && clearing->facades().empty() &&
               clearing->cell_level(0, 0) == 0.0f,

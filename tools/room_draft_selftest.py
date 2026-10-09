@@ -15,7 +15,6 @@ import room_draft_check as checker
 import room_draft_solver as solver
 
 W, H = solver.ROOM_W, solver.ROOM_H
-MAP_FILE = {"virtual/00-map.terrain": "# no supports\n"}
 PER_CELL = 16
 
 
@@ -77,8 +76,8 @@ def probe_room(draft: solver.Draft, walk: list[str], neighbours=None, cut=()):
     walkable cells are joined everywhere except the room-local `cut` edges."""
     text = solver.document((0, 0), draft)
     neighbours = neighbours or {}
-    virtual = {**MAP_FILE, **{f"virtual/{checker.room_name(room)}": body
-                              for room, (body, _) in neighbours.items() if body is not None}}
+    virtual = {f"virtual/{checker.room_name(room)}": body
+               for room, (body, _) in neighbours.items() if body is not None}
     overlay = checker.Overlay(root=None, drafts={(0, 0): text}, virtual=virtual)
     rows = {(0, 0): grid(walk), **{room: grid(walk_rows) for room, (_, walk_rows) in neighbours.items()}}
 
@@ -158,6 +157,17 @@ def check_classes(check: Checks) -> None:
         return cache.TopFloor(0.0 if j < PER_CELL // 2 else 2.0, classes.GROUND_MASK, 1.0)
     check(any("span" in note for note in aom_world({(0, 0): spread}).cell((0, 0)).ambiguity),
           "ground heights two cells apart in one cell are listed")
+
+    def terrace(i, j):
+        return cache.TopFloor(0.0 if i < PER_CELL // 4 else 4.0, classes.GROUND_MASK, 1.0)
+
+    def ramp(i, j):
+        return cache.TopFloor(i / PER_CELL, classes.GROUND_MASK, 1.0)
+    foot = aom_world({(0, 0): surface(0.0), (1, 0): terrace})
+    check(foot.cell((1, 0)).level == 4 and foot.join((0, 0), (1, 0)) == (None, 0),
+          "a level-0 neighbour meets only a terrace's cliff foot, which is not the terrace's floor")
+    rising = aom_world({(0, 0): surface(0.0), (1, 0): ramp})
+    check(rising.join((0, 0), (1, 0)) == ("ground", PER_CELL), "a gentle ramp is one floor and joins its foot")
 
     walled = aom_world({(0, 0): surface(0.0), (1, 0): surface(0.0)}, walls=quad(1.0, 0.0, 1.0, 0.0, 2.0))
     check(walled.join((0, 0), (1, 0)) == (None, 0), "a wall on the shared edge blocks the join")
@@ -276,7 +286,7 @@ def check_solver(check: Checks) -> None:
     draft = solver.solve(inputs(WALL, flat(0.0), reaches={(5, 0): {0.5, 1.0}}))
     check(draft.levels[0][5] == -0.5 and draft.levels[1][5] == 0.5,
           "a wall cell under a neighbour's 0.5/1 climb drops off both levels")
-    overlay = checker.Overlay(root=None, virtual={**MAP_FILE, "virtual/00-00-01.terrain": "\n".join(
+    overlay = checker.Overlay(root=None, virtual={"virtual/00-00-01.terrain": "\n".join(
         f"level-row {z}  " + " ".join(["0"] * W) for z in range(H)) + "\nclimb 5.5 0.5  5.5 -0.5"
         "   5.5 0.5  5.5 -0.5   0 1  0.34\n"})
     reached = checker.probe(overlay, [], None, [], [], props=False, reach=(0, 0)).reaches
@@ -291,7 +301,7 @@ def check_movement(check: Checks) -> None:
     result, probed, _ = probe_room(draft, OPEN, cut={((x, 3), (x, 4)) for x in range(W) if x != 4})
     check(result.passed and not probed.touches, f"a narrow climb passes: {result.violations}")
     text = solver.document((0, 0), draft).replace("0.34", "0.5")
-    overlay = checker.Overlay(root=None, drafts={(0, 0): text}, virtual=MAP_FILE)
+    overlay = checker.Overlay(root=None, drafts={(0, 0): text})
     wide = checker.probe(overlay, [(0, 0)], (0, 0), [], [], props=False)
     check({(t[1], t[2]) for t in wide.touches} == {(3, 3), (5, 3), (3, 4), (5, 4), (4, 2), (4, 5)},
           f"a 0.5 half-width corridor touches the cells beside and beyond its two: {wide.touches}")
@@ -336,7 +346,7 @@ def check_movement(check: Checks) -> None:
     # Batch order drafts outward from authored rooms.
     check(cli.dependency_order([(2, 0), (1, 0)], {(0, 0)}) == [(1, 0), (2, 0)],
           "the room beside authored terrain is drafted first")
-    hidden = checker.Overlay(root=None, hidden={"00-00-00.terrain"}, virtual=MAP_FILE)
+    hidden = checker.Overlay(root=None, hidden={"00-00-00.terrain"})
     check(hidden.authored() == set(), "a hidden or absent room is not authored")
 
 

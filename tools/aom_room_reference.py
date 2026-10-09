@@ -590,6 +590,7 @@ def main() -> int:
     compare.add_argument("rooms", nargs="*", type=point_arg, help="X,Y rooms; default all authored")
     commands.add_parser("tolerance", help="per-cell spread inside the 14 calibrated plateaus")
     args = parser.parse_args()
+    args.out_dir = args.out_dir.resolve()
     if args.selftest:
         return selftest()
     if args.command is None:

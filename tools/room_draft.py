@@ -6,7 +6,7 @@
     uv run --frozen python tools/room_draft.py batch --rect 5,2:8,4 --app-gate
     uv run --frozen python tools/room_draft.py check 3,7            # a committed room
     uv run --frozen python tools/room_draft.py promote 4,7 4,8      # reviewed drafts -> data/
-    uv run --frozen python tools/room_draft.py mask 3,7 3,8         # App reach test's AoM masks
+    uv run --frozen python tools/room_draft.py mask 3,7 3,8 7,3     # App reach test's AoM masks
     uv run --frozen python tools/room_draft.py --selftest           # cache-free
 
 `draft` writes scratch/room-draft/00-XX-YY.terrain and .review.txt. The terrain is complete: AoM
@@ -21,7 +21,7 @@ it were absent. `batch` drafts rooms outward from authored ones, each draft cons
 set of drafts together against the current tree and the App gate, then copies them into
 data/diorama/terrain/. `mask`
 regenerates PILOT_MASKS, the per-cell AoM walkability love/app/authored_reach_selftest.lua holds the
-promoted pilot rooms to.
+masked rooms to.
 
 AoM heights need the private cache (data/generated/aom/M0000.aomworld); this is a maintainer tool.
 """
@@ -421,7 +421,7 @@ def run_promote(args) -> int:
 
 def mask_module(context: Context, rooms: list[tuple[int, int]]) -> str:
     """Lua rows of AoM walkability ('#' walkable, '.' blocked), one string per z row."""
-    lines = ["-- AoM-walkable cells of the pilot rooms: tools/room_draft.py mask regenerates this.",
+    lines = ["-- AoM-walkable cells of the masked rooms: tools/room_draft.py mask regenerates this.",
              "return {"]
     for room in rooms:
         context.cover(room)

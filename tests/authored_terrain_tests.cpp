@@ -29,14 +29,27 @@ void check(bool cond, std::string_view what) {
 int main() {
     using namespace ffa::world;
 
-    // ── 1. Long cliffs retain their authored multi-level topology and climb projection ──────────
+    // ── 1. The checked-in map-$00 terrain is AoM's, and its long cliffs keep their topology ─────
     {
         TerrainLayoutLibrary terrain_library;
         std::string terrain_error;
         check(terrain_library.load("data/diorama/terrain", terrain_error),
               std::format("authored terrain layouts load: {}", terrain_error));
-        const TerrainLayout* terrain = terrain_library.find(0x00, 7, 5);
-        check(terrain != nullptr, "map $00 room (7,5) has authored long-cliff topology");
+        int drafted_views = 0;
+        for (int room_y = 0; room_y < 16; ++room_y) {
+            for (int room_x = 0; room_x < 16; ++room_x) {
+                const TerrainLayout* view = terrain_library.find(0x00, room_x, room_y);
+                drafted_views += view != nullptr && view->supports().empty() && view->facades().empty() &&
+                                 !view->backdrop() && view->owns_all_cell_levels();
+            }
+        }
+        check(terrain_library.layout_count() == 61 && drafted_views == 61,
+              "all sixty-one authored views are complete AoM drafts without supports, facades or backdrops");
+        const TerrainLayout* start_room = terrain_library.find(0x00, 7, 5);
+        check(start_room != nullptr && start_room->cell_level(0, 0) == 4.0f && start_room->cell_level(5, 0) == 5.0f &&
+                  start_room->cell_level(7, 4) == 3.0f && start_room->cell_level(0, 2) == 0.0f &&
+                  start_room->cell_level(0, 5) == -0.5f && start_room->climbs().size() == 3,
+              "room (7,5) is AoM's 4/5 terraces, level-3 plateau and river with its three vine channels");
         const TerrainLayout* drafted_cliff = terrain_library.find(0x00, 7, 4);
         check(drafted_cliff != nullptr && drafted_cliff->supports().empty() && drafted_cliff->facades().empty() &&
                   !drafted_cliff->backdrop() && drafted_cliff->climbs().empty() &&
@@ -75,6 +88,22 @@ int main() {
                       island_skirts.vertices == 0,
                   "the FFA cliff picture becomes 50 backdrop cells plus three short ledge lips, never support towers");
         }
+        const TerrainLayout* slab_room  = terrain_library.find(0x00, 6, 4);
+        const TerrainLayout* shelf_room = terrain_library.find(0x00, 8, 4);
+        const TerrainLayout* tower_room = terrain_library.find(0x00, 6, 5);
+        check(slab_room != nullptr && shelf_room != nullptr && tower_room != nullptr &&
+                  slab_room->cell_level(0, 0) == 11.0f && shelf_room->cell_level(0, 0) == 7.0f &&
+                  shelf_room->cell_level(2, 0) == 6.0f && tower_room->cell_level(1, 0) == 11.0f &&
+                  tower_room->cell_level(9, 7) == 0.0f && tower_room->climbs().empty(),
+              "neighbor views keep AoM's quantized levels; the tower's vine has no walkable top, so no climb");
+
+        // FFA-staged rooms (6,5) (6,6) (7,5) (7,6) (8,5) (8,6) and their supports, kept as a fixture.
+        TerrainLayoutLibrary staged_library;
+        std::string staged_error;
+        check(staged_library.load("tests/fixtures/terrain_long_cliff", staged_error),
+              std::format("long-cliff fixture loads: {}", staged_error));
+        const TerrainLayout* terrain = staged_library.find(0x00, 7, 5);
+        check(terrain != nullptr, "the fixture's room (7,5) has authored long-cliff topology");
         if (terrain != nullptr) {
             check(terrain->cell_level(0, 0) == 4.0f && terrain->cell_level(7, 2) == 3.0f &&
                       terrain->cell_level(0, 7) == 0.0f && terrain->cell_level(9, 7) == 1.0f &&
@@ -192,25 +221,18 @@ int main() {
                       std::abs(enemy_sprite.vertices.front().z - 6.0625f) < 0.001f,
                   "the real slot-8 baseline stands on level three instead of snapping onto an overlapping vine");
 
-            const TerrainLayout* contour_room   = terrain_library.find(0x00, 7, 6);
-            const TerrainLayout* east_room      = terrain_library.find(0x00, 8, 5);
-            const TerrainLayout* southeast_room = terrain_library.find(0x00, 8, 6);
-            const TerrainLayout* west_room      = terrain_library.find(0x00, 6, 6);
-            const TerrainLayout* slab_room      = terrain_library.find(0x00, 6, 4);
-            const TerrainLayout* shelf_room     = terrain_library.find(0x00, 8, 4);
-            const TerrainLayout* tower_room     = terrain_library.find(0x00, 6, 5);
+            const TerrainLayout* contour_room   = staged_library.find(0x00, 7, 6);
+            const TerrainLayout* east_room      = staged_library.find(0x00, 8, 5);
+            const TerrainLayout* southeast_room = staged_library.find(0x00, 8, 6);
+            const TerrainLayout* west_room      = staged_library.find(0x00, 6, 6);
+            const TerrainLayout* staged_tower   = staged_library.find(0x00, 6, 5);
             check(contour_room != nullptr && east_room != nullptr && southeast_room != nullptr &&
-                      west_room != nullptr && slab_room != nullptr && shelf_room != nullptr && tower_room != nullptr &&
-                      terrain_library.layout_count() == 61,
-                  "authored terrain library loads the sixty-one connected hand-authored views");
-            if (slab_room != nullptr && shelf_room != nullptr && tower_room != nullptr) {
-                check(slab_room->facades().empty() && shelf_room->facades().empty(),
-                      "the AoM-drafted slab and shelf carry no facades");
-                check(tower_room->facades().size() == 23, "AoM-guided tower retains its boundary and step facades");
-                check(tower_room->climbs().size() == 1 && slab_room->cell_level(0, 0) == 11.0f &&
-                          shelf_room->cell_level(0, 0) == 7.0f && shelf_room->cell_level(2, 0) == 6.0f &&
-                          tower_room->cell_level(0, 0) == 11.0f && tower_room->cell_level(9, 7) == 0.0f,
-                      "neighbor views keep AoM's quantized levels and the tower's east climb");
+                      west_room != nullptr && staged_tower != nullptr && staged_library.layout_count() == 6,
+                  "the long-cliff fixture loads its six connected hand-authored views");
+            if (staged_tower != nullptr) {
+                check(staged_tower->facades().size() == 23 && staged_tower->climbs().size() == 1 &&
+                          staged_tower->cell_level(0, 0) == 11.0f && staged_tower->cell_level(9, 7) == 0.0f,
+                      "the staged tower retains its boundary and step facades and its east climb");
             }
             if (contour_room != nullptr) {
                 const TerrainSupport* northwest = contour_room->support("northwest-contour");

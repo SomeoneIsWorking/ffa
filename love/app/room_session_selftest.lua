@@ -2,12 +2,40 @@ local App = require("love.app")
 local RoomNpcContext = require("love.game.room_npc_context")
 local SetupRuntime = require("love.game.room_setup_runtime")
 local TitleScreen = require("love.game.title_screen")
+local Terrain = require("love.world.terrain")
 
 local Selftest = {}
 
+-- Map-space supports: AoM drafts carry none, so the FFA-staged long-cliff rooms are a fixture.
+local function check_supports(filesystem)
+    local world = Terrain.from_filesystem(filesystem, "tests/fixtures/terrain_long_cliff")
+    assert(world:floor_at({ x = 79.5, z = 44.5 }) == 3
+        and world:floor_at({ x = 80, z = 44.5 }) == 3
+        and world:floor_at({ x = 80.5, z = 44.5 }) == 3
+        and world:floor_at({ x = 86, z = 44.5 }) == 0,
+        "the authored support must continue across the eastern room seam")
+    assert(world:floor_for_step({ x = 79.9375, z = 44.5 },
+        { x = 80, z = 44.5 }) == 3)
+    local projected = assert(world:project_position({ x = 79.5, z = 44.5 }))
+    assert(projected.x == 79.5 and projected.y == 3 and projected.z == 47.5,
+        "source-projected support must align the player with its visible cap")
+    local cap_voxels = 0
+    local seam_left, seam_right = false, false
+    for _, cap in ipairs(world.support_caps) do
+        cap_voxels = cap_voxels + cap.voxel_count
+        if cap.y == 3 and cap.z0 <= 47.5 and cap.z1 > 47.5 then
+            seam_left = seam_left or (cap.x0 <= 79.5 and cap.x1 > 79.5)
+            seam_right = seam_right or (cap.x0 <= 80.5 and cap.x1 > 80.5)
+        end
+    end
+    assert(cap_voxels > 1000 and seam_left and seam_right,
+        "support caps must cover both sides of the room seam")
+    assert(#world.support_sides > 0, "raised support must expose 3D cliff side surfaces")
+end
+
 function Selftest.run(filesystem, rom)
     local app_filesystem = setmetatable({ list = function()
-        return { "00-07-05.terrain", "00-07-06.terrain", "00-08-05.terrain", "00-map.terrain" }
+        return { "00-07-05.terrain", "00-07-06.terrain", "00-08-05.terrain" }
     end }, { __index = filesystem })
     local app = App.new(app_filesystem)
     app:load(rom)
@@ -27,28 +55,7 @@ function Selftest.run(filesystem, rom)
     assert(app.status_hud.font == app.hud_font
         and app.status_hud.top_source[2] == 0x41
         and app.status_hud.will_source[2] == 0xF8)
-    assert(app.world:floor_at({ x = 79.5, z = 44.5 }) == 3
-        and app.world:floor_at({ x = 80, z = 44.5 }) == 3
-        and app.world:floor_at({ x = 80.5, z = 44.5 }) == 3
-        and app.world:floor_at({ x = 86, z = 44.5 }) == 0,
-        "the authored support must continue across the eastern room seam")
-    assert(app.world:floor_for_step({ x = 79.9375, z = 44.5 },
-        { x = 80, z = 44.5 }) == 3)
-    local projected = assert(app.world:project_position({ x = 79.5, z = 44.5 }))
-    assert(projected.x == 79.5 and projected.y == 3 and projected.z == 47.5,
-        "source-projected support must align the player with its visible cap")
-    local cap_voxels = 0
-    local seam_left, seam_right = false, false
-    for _, cap in ipairs(app.world.support_caps) do
-        cap_voxels = cap_voxels + cap.voxel_count
-        if cap.y == 3 and cap.z0 <= 47.5 and cap.z1 > 47.5 then
-            seam_left = seam_left or (cap.x0 <= 79.5 and cap.x1 > 79.5)
-            seam_right = seam_right or (cap.x0 <= 80.5 and cap.x1 > 80.5)
-        end
-    end
-    assert(cap_voxels > 1000 and seam_left and seam_right,
-        "real authored support caps must cover both sides of the room seam")
-    assert(#app.world.support_sides > 0, "raised support must expose 3D cliff side surfaces")
+    check_supports(filesystem)
     assert(app.room_session.npcs.actor_count == 182 and app.room_session.rom == nil)
     assert(app.room_session.active_room.x == 7 and app.room_session.active_room.z == 5)
     assert(#app.actors == 2 and app.chest_session.lifecycle == app.room_npc_lifecycle)

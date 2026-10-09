@@ -8,8 +8,11 @@ samples per cell edge:
   where steep (AomWorldGeometry::blocked_xz), and its flat parts are obstacle tops.
 - A cell is walkable when at least half its samples are ground. Its level is the ground median;
   a blocked cell's level is the median of its top surfaces.
+- A walkable cell's floor is its ground connected to the sample nearest its level: 4-adjacent
+  samples within JOIN_STEP in height with no steep wall-mask triangle between them. Ground the
+  floor does not reach (a cliff foot under a terrace) is not the cell's.
 - Two adjacent cells are joined when at least JOIN_PAIRS of the sample pairs straddling their
-  shared edge are ground on both sides, within JOIN_STEP in height, and no steep wall-mask
+  shared edge lie on both cells' floors, within JOIN_STEP in height, and no steep wall-mask
   triangle spanning that height crosses between them.
 - A climb channel is a cell between two parallel steep CLIMB_RAIL_MASK ($10) rails one cell
   apart: AoM's ladder/vine guard rails. It joins the cell to the neighbour along the channel whose
@@ -115,6 +118,7 @@ class AomWorld:
         self.channels = find_channels(rails)
         self.channel_cells = {channel.cell: channel for channel in self.channels}
         self._cells: dict[tuple[int, int], AomCell] = {}
+        self._floors: dict[tuple[int, int], frozenset] = {}
         self._joins: dict[tuple[tuple[int, int], tuple[int, int]], tuple[str | None, int]] = {}
 
     def samples(self, cell: tuple[int, int]):
@@ -152,6 +156,39 @@ class AomWorld:
                 ambiguity.append("no AoM floor")
         return AomCell(walkable, level, not walkable and water * 2 >= len(samples), share, ambiguity)
 
+    def floor(self, cell: tuple[int, int]) -> frozenset:
+        """The cell's ground samples connected to its level; empty for a blocked cell."""
+        if cell not in self._floors:
+            self._floors[cell] = self._floor(cell)
+        return self._floors[cell]
+
+    def _floor(self, cell: tuple[int, int]) -> frozenset:
+        info, p = self.cell(cell), self.per_cell
+        ground = {(cell[0] * p + i, cell[1] * p + j) for j in range(p) for i in range(p)
+                  if is_ground(self.tops.get((cell[0] * p + i, cell[1] * p + j)))}
+        if not info.walkable or not ground:
+            return frozenset()
+        seed = min(ground, key=lambda sample: (abs(self.tops[sample].height - info.level), sample))
+        floor, frontier = {seed}, [seed]
+        while frontier:
+            sample = frontier.pop()
+            for dx, dz in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                other = (sample[0] + dx, sample[1] + dz)
+                if other in ground and other not in floor and self._samples_connect(sample, other):
+                    floor.add(other)
+                    frontier.append(other)
+        return frozenset(floor)
+
+    def _samples_connect(self, a: tuple[int, int], b: tuple[int, int]) -> bool:
+        """Ground samples a and b (both ground) are within JOIN_STEP with no wall between."""
+        ta, tb = self.tops[a], self.tops[b]
+        if abs(ta.height - tb.height) > JOIN_STEP:
+            return False
+        step = 1.0 / self.per_cell
+        low = min(ta.height, tb.height)
+        return not self._wall_between(((a[0] + 0.5) * step, (a[1] + 0.5) * step),
+                                      ((b[0] + 0.5) * step, (b[1] + 0.5) * step), low + 1e-3, low + BODY_HEIGHT)
+
     def _wall_between(self, a: tuple[float, float], b: tuple[float, float], low: float, high: float) -> bool:
         for triangle in self.walls.get((math.floor(a[0]), math.floor(a[1])), []):
             ys = triangle[1:9:3]
@@ -171,21 +208,16 @@ class AomWorld:
         return self._joins[key]
 
     def _join(self, a: tuple[int, int], b: tuple[int, int]) -> tuple[str | None, int]:
-        p, step = self.per_cell, 1.0 / self.per_cell
-        dx, dz = b[0] - a[0], b[1] - a[1]
+        p = self.per_cell
+        dx = b[0] - a[0]
+        floor_a, floor_b = self.floor(a), self.floor(b)
         passable = 0
         for k in range(p):
             if dx:
                 sa, sb = (b[0] * p - 1, a[1] * p + k), (b[0] * p, a[1] * p + k)
             else:
                 sa, sb = (a[0] * p + k, b[1] * p - 1), (a[0] * p + k, b[1] * p)
-            ta, tb = self.tops.get(sa), self.tops.get(sb)
-            if not (is_ground(ta) and is_ground(tb)) or abs(ta.height - tb.height) > JOIN_STEP:
-                continue
-            centre_a = ((sa[0] + 0.5) * step, (sa[1] + 0.5) * step)
-            centre_b = ((sb[0] + 0.5) * step, (sb[1] + 0.5) * step)
-            low = min(ta.height, tb.height)
-            if not self._wall_between(centre_a, centre_b, low + 1e-3, low + BODY_HEIGHT):
+            if sa in floor_a and sb in floor_b and self._samples_connect(sa, sb):
                 passable += 1
         if passable >= JOIN_PAIRS:
             return "ground", passable

@@ -610,7 +610,8 @@ bool load_map_supports(const fs::path& path, std::vector<TerrainSupport>& suppor
     supports.assign(parsed.supports().begin(), parsed.supports().end());
     climbs.assign(parsed.climbs().begin(), parsed.climbs().end());
     if (supports.empty() && climbs.empty() && rooms.empty()) {
-        error = path.string() + ": map terrain needs at least one support, room-level-row, room-facade, or climb";
+        error = path.string() + ": map terrain holds no support, room-level-row, room-facade, or climb; a map without "
+                                "map-space terrain has no map file";
         return false;
     }
     return true;

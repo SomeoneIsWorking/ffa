@@ -1,0 +1,44 @@
+# Hand-authored AoM-guided tower, terraces, and courtyard for FFA map $00 room (6,5).
+# Heights are deliberately snapped to whole cell levels on the common 1/16-cell lattice. The
+# reference contains ramps and hidden floors; this view keeps their visible terrace bands and
+# collapses sub-cell transitions to the nearest traversable level.
+level-row 0  11 11 11 10 10 11 9 9 9 8
+level-row 1  11 11 11 10 10 11 9 8 8 7
+level-row 2  11 11 11 10 10 11 5 7 7 3
+level-row 3  11 5 5 5 5 5 4 2 2 0
+level-row 4  4 0 4 3 4 3 0 0 0 0
+level-row 5  0 0 0 0 0 0 0 0 0 0
+level-row 6  0 0 0 0 0 0 0 0 0 0
+level-row 7  0 0 0 0 0 0 0 0 0 0
+
+# FFA source-art strips describe the main west tower, the east return, and the lower courtyard
+# edge. They are semantic wall ownership, not copied AoM faces.
+facade 0 0 2 4 0 0 0 4 0 11 floor=$41
+facade 6 0 2 4 6 0 8 4 0 9 floor=$42
+facade 0 4 2 4 0 4 0 8 0 4 floor=$17
+facade 6 4 1 2 6 4 7 6 0 4 floor=$18
+
+# Additional boundary ownership closes the high north rim, the upper terrace fronts, and the
+# east-facing returns where the lower courtyard would otherwise reveal the clear colour.
+facade 2 0 4 1 2 0 6 0 0 11 floor=$5b
+facade 8 0 2 1 8 0 10 0 0 9 floor=$0b
+facade 9 1 1 1 10 1 10 2 0 8 floor=$0b
+facade 9 3 1 1 10 3 10 4 0 3 floor=$51
+facade 2 2 4 1 2 3 6 3 5 11 floor=$5b
+facade 8 2 2 1 8 3 10 3 2 7 floor=$0b
+facade 2 3 4 1 2 4 6 4 3 5 floor=$17
+facade 8 3 1 1 8 4 9 4 0 2 floor=$00
+facade 2 4 4 1 2 5 6 5 0 4 floor=$17
+facade 7 4 2 1 7 4 9 4 0 2 floor=$00
+facade 7 5 1 1 6 4 6 5 0 4 floor=$18
+facade 7 6 1 1 1 3 1 4 5 11 floor=$17
+facade 7 7 1 1 6 2 6 3 4 5 floor=$17
+facade 2 1 2 1 0 0 2 0 0 11 floor=$42
+facade 4 1 2 1 6 0 8 0 0 9 floor=$5b
+facade 9 4 1 1 10 0 10 1 0 9 floor=$0b
+facade 9 5 1 1 1 3 2 3 5 11 floor=$17
+facade 9 6 1 1 1 4 2 4 0 5 floor=$17
+facade 8 5 1 1 0 5 1 5 0 4 floor=$17
+
+# The only explicit climb follows the FFA vine strip on the east side of the courtyard.
+climb 8.5 3  8.5 0   8.5 3  8.5 0   0 9  0.34

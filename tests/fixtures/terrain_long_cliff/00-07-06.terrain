@@ -1,0 +1,24 @@
+# Exact enhanced-world contours for FFA map $00 room (7,6). These closed level-one supports are
+# hand-authored from the corresponding AoM collision loops; runtime remains FFA-only.
+level-row 0  1 1 0 0 0 0 0 0 0 1
+level-row 1  1 1 0 0 0 0 0 0 0 1
+level-row 2  1 1 0 0 0 0 0 0 0 0
+level-row 3  0 0 0 0 0 0 0 0 0 0
+level-row 4  0 0 0 0 0 0 0 0 0 0
+level-row 5  0 0 0 0 0 0 0 0 0 0
+level-row 6  0 0 0 0 0 0 0 0 0 0
+level-row 7  0 0 0 0 0 0 0 0 0 0
+
+# Both supports are clipped views of connected loops in 00-map.terrain. The northwest contour
+# continues west into room (6,6); the eastern contour continues north/east into three other chunks.
+# This room's three source strips below own its visible walls; unpainted collision edges are not
+# extra Game Boy cliff faces and therefore must not become generic tower skirts.
+support-closure northwest-contour facades
+support-closure southeast facades
+
+# `$51/$52` paint the south-to-diagonal turn. `$6e/$69` are not disposable shadows here: their
+# two-row strip paints the east return. The northeast source strip paints its west wall; its south
+# closure uses the `$50` wall art named by the support.
+facade-support 0 2 2 1  0  support=northwest-contour vertices=2,3,4 floor=$00
+facade-support 2 0 1 2  0  support=northwest-contour vertices=4,6 floor=$00
+facade-support 9 0 1 2  0  support=southeast vertices=3,0 floor=$00

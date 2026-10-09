@@ -1,0 +1,11 @@
+# Hand-authored southern eastern clearing for FFA map $00 room (8,6).
+# This room is the continuation of the level-zero floor below room (8,5); southeast remains a
+# single map-owned contour across the room boundary instead of a duplicated local platform.
+level-row 0  0 0 0 0 0 0 0 0 0 0
+level-row 1  0 0 0 0 0 0 0 0 0 0
+level-row 2  0 0 0 0 0 0 0 0 0 0
+level-row 3  0 0 0 0 0 0 0 0 0 0
+level-row 4  0 0 0 0 0 0 0 0 0 0
+level-row 5  0 0 0 0 0 0 0 0 0 0
+level-row 6  0 0 0 0 0 0 0 0 0 0
+level-row 7  0 0 0 0 0 0 0 0 0 0

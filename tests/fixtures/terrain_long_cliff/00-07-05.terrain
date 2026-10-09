@@ -1,0 +1,36 @@
+# Hand-authored enhanced-world topology for the long-cliff/vine room shown by FFA map $00 (7,5).
+# Values are world elevation in one 16px guest-cell unit. A dot has no horizontal support.
+level-row 0  4 4 4 4 4 5 5 5 5 .
+level-row 1  4 4 4 4 4 5 5 5 5 .
+level-row 2  0 0 0 0 0 0 0 3 3 3
+level-row 3  0 0 0 0 0 0 0 3 3 3
+level-row 4  0 0 0 0 0 0 3 3 3 3
+level-row 5  0 0 0 0 0 0 3 3 3 3
+level-row 6  0 0 0 0 0 0 0 0 0 1
+level-row 7  0 0 0 0 0 0 0 0 0 1
+
+# The closed support loops live once in 00-map.terrain. This room owns only the source-art mapping
+# and climb semantics applied to its clipped views of those connected map-space contours.
+# Its facade strips own every wall visible in the Game Boy picture. Closing the remaining collision
+# edges would turn the four terraces into freestanding towers that do not exist in the source art.
+support-closure upper-west facades
+support-closure upper-east facades
+support-closure lower-east facades
+support-closure southeast facades
+
+# A multi-row source strip is one cliff face. Each face arc names edges in its top support, so wall
+# tops and cap contours cannot drift into the square-overhang failure this room previously had.
+facade-support 0 0 5 3   0  support=upper-west edge=0 floor=$00
+facade-support 5 0 2 3   0  support=upper-east edge=0 floor=$00
+facade-support 7 0 1 2   3  support=upper-east edge=2 floor=$00
+facade-support 8 0 2 2   0  support=upper-east edge=3 floor=$00
+facade-support 6 3 4 3   0  support=lower-east vertices=8,10,0,1,3 floor=$00
+
+# climb guest path gx0 gz0 -> gx1 gz1, world path wx0 wz0 -> wx1 wz1, bottom/top, half-width.
+# Long visible vines collapse onto their cliff plane and interpolate vertically there. The two
+# north-edge links preserve the unequal level-4 and level-5 approaches into the level-6 room.
+climb 2.5 3  2.5 0   2.5 2.5  2.5 2.5   0 4  0.34
+climb 7.5 6  7.5 3   7.5 6.5  7.5 6.5   0 3  0.34
+climb 7.5 2  7.5 0   7.5 2.5  7.5 2.5   3 5  0.34
+climb 6.5 1  6.5 0   6.5 0.5  6.5 0.5   5 6  0.34
+climb 3.5 1  3.5 0   3.5 0.5  3.5 0.5   4 6  0.34

@@ -1,9 +1,10 @@
 # Hand-authored map-$00 terrain
 
-`00-XX-YY.terrain` (hex room coordinates) is one FFA room of 10x8 cells; `00-map.terrain` holds the
-map-space `support` loops that cross rooms; `00.plateau-heights` is the C++ oracle's calibrated
-plateau table. `love/world/terrain.lua` is the shipping parser and the only walkability authority:
-`src/world/terrain_layout.cpp` reads the same files for the C++ oracle and also validates them.
+`00-XX-YY.terrain` (hex room coordinates) is one FFA room of 10x8 cells; `00-map.terrain` would
+hold map-space `support` loops that cross rooms (map $00 has none, so the file is absent);
+`00.plateau-heights` is the C++ oracle's calibrated plateau table. `love/world/terrain.lua` is the
+shipping parser and the only walkability authority: `src/world/terrain_layout.cpp` reads the same
+files for the C++ oracle and also validates them.
 
 ## What a room file says
 
@@ -12,9 +13,9 @@ plateau table. `love/world/terrain.lua` is the shipping parser and the only walk
   at the cell's own map position.
 - Movement only steps between equal levels, so a blocked cell is authored on a level none of its
   walkable neighbours share. Walkable means AoM's walkable ground (G001: AoM owns the world layout,
-  FFA the gameplay), classified per cell by `tools/aom_cell_classes.py`. The rooms still staged on
-  FFA open land, and why, are listed in issue 0161. Actors still collide against
-  FFA tiles (`love/game/map00_tile_collision.lua`), so each draft reports where the two disagree.
+  FFA the gameplay), classified per cell by `tools/aom_cell_classes.py`; every authored room is an
+  AoM draft (issue 0161). Actors still collide against FFA tiles
+  (`love/game/map00_tile_collision.lua`), so each draft reports where the two disagree.
 - `climb gx0 gz0 gx1 gz1 wx0 wz0 wx1 wz1 bottom top half-width` — the guest path is the navigation
   corridor between exactly `bottom` and `top` (radius `half-width + 1/16` around the segment,
   including its ends); the world path places the C++ vine presentation. Keep each corridor off any
@@ -24,7 +25,9 @@ plateau table. `love/world/terrain.lua` is the shipping parser and the only walk
   drafted room has none.
 - `00-map.terrain` supports are hand-authored and override `floor_at` wherever they are higher,
   boundary included, so a support always overrides the edge of a lower neighbouring cell: a
-  drafted room cannot keep a support over it. The room check reports every overridden cell.
+  drafted room cannot keep a support over it. The room check reports every overridden cell. A map
+  without supports has no map file; both parsers refuse a map file with no records. Support,
+  facade and vine tests use the FFA-staged rooms in `tests/fixtures/terrain_long_cliff`.
   `data/generated/ffa-terrain/00-map.terrain` is a stale private output of a deleted generator
   that nothing reads.
 
@@ -39,12 +42,13 @@ complete room, checks it through the shipping parser and movement, and writes
   first, each draft constraining the next, and writes `batch-summary.tsv` (at least one committed
   room must stay outside the batch: the shipping parser refuses a world with no cells); `check X,Y`
   checks a committed room; `promote X,Y` re-checks a reviewed draft with the App gate and copies it
-  here; `mask 3,7 3,8` regenerates `love/app/authored_reach_pilot_walkable.lua`.
+  here; `mask 3,7 3,8 7,3` regenerates `love/app/authored_reach_pilot_walkable.lua`.
 - Walkability, joins between cells and climbs come from AoM's collision only: ramps from sloped
-  ground, ladders and vines from paired `$10` rails. The solver rules are in
-  `tools/room_draft_solver.py`; the checker (`tools/room_draft_check.py`) rejects entered blocked
-  cells, joined cells left apart, separate regions joined, climb corridors touching another cell at
-  their bottom or top level, support overrides and closed seam openings.
+  ground, ladders and vines from paired `$10` rails. A cell joins its neighbours only through its
+  floor, the ground connected to its level, so a cliff foot inside a terrace cell is not a ramp.
+  The solver rules are in `tools/room_draft_solver.py`; the checker (`tools/room_draft_check.py`)
+  rejects entered blocked cells, joined cells left apart, separate regions joined, climb corridors
+  touching another cell at their bottom or top level, support overrides and closed seam openings.
 - The review lists only what AoM leaves ambiguous (mixed cover, conflicting or stacked ground, narrow
   passages) and seam conflicts. Water is always blocked, a one-cell strip included: AoM's player
   never walks on water. `uv run --frozen python tools/room_draft.py --selftest` covers every rule
@@ -63,5 +67,6 @@ For a room the draft cannot settle:
 3. Check: `uv run --frozen python tools/aom_room_reference.py compare X,Y` lists every cell more
    than 0.5 cell from the AoM median; keep only deliberate deviations and say why in the file's
    header. `luajit love/selftest.lua` must pass; `love/app/authored_reach_selftest.lua` walks the
-   App from the spawn and pins its pilot rooms' walkable cells to the AoM masks in
-   `love/app/authored_reach_pilot_walkable.lua`.
+   App from the spawn to story area (8,7), holds (3,8) and (7,3) in their own regions, which the
+   spawn does not walk to (AoM reaches them through other maps or warps), and pins the walkable cells
+   of (3,7) (3,8) (7,3) to the AoM masks in `love/app/authored_reach_pilot_walkable.lua`.

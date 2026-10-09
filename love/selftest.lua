@@ -179,6 +179,14 @@ files[map_path] = valid_map:gsub("projection=world", "projection=unknown")
 local malformed_projection = pcall(Terrain.from_filesystem, fs, "data/diorama/terrain")
 files[map_path] = valid_map
 assert(not malformed_projection, "invalid support projection must fail during world construction")
+files[map_path] = nil
+local unsupported = Terrain.from_filesystem(fs, "data/diorama/terrain")
+assert(#unsupported.supports == 0 and unsupported:floor_at({ x = 0.5, z = 0.5 }) == 0,
+    "a map without a map file has no supports and keeps its room floors")
+files[map_path] = "# no supports\n"
+local empty_map = pcall(Terrain.from_filesystem, fs, "data/diorama/terrain")
+files[map_path] = valid_map
+assert(not empty_map, "a map file without records is refused; a map without supports has no map file")
 assert(SupportGeometrySelftest.run())
 assert(require("love.world.terrain_climb_selftest").run())
 assert(DioramaSelftest.run())
@@ -416,7 +424,7 @@ end
 assert(#real_props.entries == 8 and real_voxel_count == 9934)
 local real_prop_collision = PropCollision.new(real_props)
 assert(real_prop_collision:occupied_footprint_count() > 0
-    and real_prop_collision:blocks_step({ x = 75, y = 3, z = 44 }, 3)
+    and real_prop_collision:blocks_step({ x = 75, y = 0, z = 44 }, 0)
     and not real_prop_collision:blocks_step({ x = 77, y = 3, z = 44.5 }, 3)
     and real_prop_collision:blocks_step({ x = 79, y = 3, z = 43.5 }, 3))
 local real_rom = real_fs:read("third_party/FFA-Disassembly/rom.gb")
