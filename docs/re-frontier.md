@@ -422,6 +422,22 @@ entries; the fix belongs in the shared tool.
      room-visits exact on the DX fixture, matching the Python reference cell for cell.
 - notes: The room render itself is unblocked in principle by this: a room's attributes no longer need the PPU's own tilemap, only the tiles it would load. Do NOT fabricate a class table pending the loader RE.
 
+### world-graph — World graph: every room load, its trigger, and map-00 regions
+- status: re-partial
+- deps: map-extract, template-maps, metatile-collision
+- evidence: All 427 load ops (401 $F4, 26 $F3) traced from their triggers (touch, entry, exit, all-defeated, door byte, NPC/boss/chest) to 571 final loads plus 23 transient cutscene loads; map-00 free components derived from checkTileCollision 00:190f; the (7,3) region equals AoM's 16-room mountain
+- where: docs/world-graph.md
+- gap: Per-cell walk model brackets half-tiles and door-dependent $00 cells (strict vs permissive); Chocobot water mounting not modelled; 15 load scripts have no static referrer; no runtime replay of the crossings
+- notes: Derived by unmaintained scratch/world-graph scripts
+
+### aom-archive-inventory — AoM archive location, map ids and FFA correspondence
+- status: re-partial
+- deps: world-graph
+- evidence: Deleted importer (before aa75665) required --archive/--aom-repo; sk1.mpk present in the Vita3K PCSE00905 install and the Android 1.1.4 APK, APK hash matches M0000.aomworld; M0000-M0031 minus M0009 inventoried; 18 overworld entrance rooms matched to AoM maps
+- where: docs/world-graph.md
+- gap: AoM repo with mpk.py/smdl.py absent; several AoM map names are inferred
+- notes:
+
 ## game
 
 ### state-view — Read player/entities/room from WRAM by symbol
@@ -439,6 +455,22 @@ entries; the fix belongs in the shared tool.
 - where: src/hooks/overrides.cpp, src/gb/machine.cpp, scripts/check-overrides.sh, tests/hooks_tests.cpp
 - gap: ONE routine is done and it is a pure arithmetic helper -- no routine that matters to the port's goals (smooth movement, a continuous camera) has been touched. And 'verify' proves only that a body's per-call result matches, NOT that the body is redundant: a CORRECTION recorded 2026-10-04 is that the promotion rule this step implied was backwards. Measured both ways: verify compares 354/354 calls identical (every register including flags), yet with the override on 461 bytes of the whole machine state differ at frame 1500 (two --save-state dumps diffed), because MultiplyHL_by_A costs 16 cycles against ~376 and the frame is gated on rLY / the logic-tick count. So the BODY is redundant while the TIMING is not. 'A routine is only promoted to on after a session in verify with zero mismatches' was false and has been DELETED -- zero mismatches is the condition for a routine being redundant, not for promoting it. Routine now carries changes_behaviour, MultiplyHL_by_A declares false, and set_mode/set_all REFUSE kOn naming the routine, CYCLE, #35 and the alternative, with Overrides::mode_of making the refusal observable instead of silent. Removing the refusal gives 10 failures; check-overrides.sh is untouched and still 354/354.
 - notes: The seam is the deliverable of this step; the ROUTINES are the reimpl-* steps.
+
+### location-returns — Generic interiors: $C5 location index and door-byte return tables
+- status: re-partial
+- deps: world-graph, template-maps
+- evidence: $C5 scriptOpCodeSetLocationFlags 00:3b66 sets 0E low 6 bits; door bytes are script indices run via 00:07e0 -> getDoorStatus 00:23b9 -> runScriptAndStopKnockback 01:51bb; bytes 4/8/12 run return tables script_0004/0008/000c; 51 returns resolved
+- where: docs/world-graph.md
+- gap: Static derivation only; no runtime trace of a return
+- notes:
+
+### story-progression — Story order that opens the map-00 (3,8) and (7,3) regions
+- status: re-partial
+- deps: world-graph, location-returns
+- evidence: Fixpoint over loads, flags, gifts and vendor stock (vendorInventories 02:64ea): Mattock (Topple) -> east region; Battle Axe sold by script_0549 in 02(0,0) loc 1 -> map 01 tower -> Dark Lord 01(1,4) sets 05.4 -> script_0539 to 0F(4,6) -> 0F(3,7) script_02a1 reaches (7,3); Bowow script_053e sets Chocobot 04.1 for the water to (3,8)
+- where: docs/world-graph.md
+- gap: Negated flags optimistic, gold not modelled, water mode treated as flag 04.1; no-water (3,8) route only in the permissive model
+- notes:
 
 ## render
 
