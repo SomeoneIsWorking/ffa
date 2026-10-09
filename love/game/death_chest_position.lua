@@ -1,5 +1,4 @@
 local Position = {}
-local Coordinates = require("love.game.room_spawn_coordinates")
 local Collision = require("love.game.room_object_collision")
 
 local function failure(message)
@@ -7,7 +6,8 @@ local function failure(message)
 end
 
 function Position.nearest_authored(world, authored)
-    if not world or not world.room_position or not world.source_pixel_position or not world.floor_at then
+    if not world or not world.room_position or not world.source_pixel_position
+        or not world.position_from_source then
         return failure("death-chest placement requires the authored world owner")
     end
     local room = world:room_position(authored)
@@ -21,14 +21,8 @@ function Position.nearest_authored(world, authored)
     local snapped = Collision.snap_position_to_nearest_tile_8px(source)
     if not snapped.ok then return snapped end
     local x, y = snapped.position.x, snapped.position.y
-    local placed = Coordinates.runtime_pixels_to_authored(room, { x = x, y = y })
-    if not placed.ok then return failure("death-chest nearest tile: " .. placed.error) end
-    local position = placed.position_xz
-    position.y = world:floor_at(position)
-    if type(position.y) ~= "number" or position.y ~= position.y
-        or math.abs(position.y) == math.huge then
-        return failure("death-chest nearest tile has no finite authored floor")
-    end
+    local position = world:position_from_source(room, { x = x, y = y })
+    if not position then return failure("death-chest nearest tile has no authored floor in its room") end
     return { ok = true, room = room, source = { x = x, y = y }, position = position }
 end
 

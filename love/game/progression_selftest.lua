@@ -5,6 +5,7 @@ local Progression = require("love.game.progression")
 local ScriptEvents = require("love.game.script_events")
 local PlayerStatus = require("love.game.player_status")
 local Target = require("love.game.target")
+local Terrain = require("love.world.terrain")
 
 local function sequence_random(values)
     local state = { values = values, index = 0 }
@@ -89,6 +90,7 @@ local function run()
         room_position = function() return { x = 7, z = 5 } end,
         source_pixel_position = function() return { x = 60, y = 44 } end,
         floor_at = function() return 3 end,
+        position_from_source = Terrain.position_from_source,
     }
     local source_runtime = NpcRuntime.new({ source_target }, world,
         sequence_random({ 0, 0, 0 }), nil, nil, assert(Progression.new()),

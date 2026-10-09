@@ -14,13 +14,18 @@ local function is_byte(value)
     return type(value) == "number" and value == math.floor(value) and value >= 0 and value <= 0xFF
 end
 
--- clearRoomStatusHistory 00:21B4 fills all $80 bytes with $FF.
 function History.new()
-    local bytes = {}
+    local history = setmetatable({ bytes = {} }, History)
+    history:clear()
+    return history
+end
+
+-- clearRoomStatusHistory 00:21B4 fills all $80 bytes with $FF; script $AB calls it.
+function History:clear()
     for index = 1, History.ENTRIES * 2 do
-        bytes[index] = 0xFF
+        self.bytes[index] = 0xFF
     end
-    return setmetatable({ bytes = bytes }, History)
+    return { ok = true }
 end
 
 -- LoadRoomXY_to_A 00:220E.

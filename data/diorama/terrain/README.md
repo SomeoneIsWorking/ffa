@@ -9,8 +9,9 @@ validates them.
 
 A map is authored when it has a room file here; `love/world/world_maps.lua` discovers it, and its
 art, collision and room scripts are decoded from the player's ROM per map, so adding a map is data
-only. Authored today: map $00 (the overworld) and map $0E rooms (0,0) (1,0) (0,1) (1,1), Topple. A
-script load to any other location is offstage (issue 0156). `data/diorama/props/MM.props` holds a
+only. Authored today: map $00 (the overworld), map $0E rooms (0,0) (1,0) (0,1) (1,1) (Topple), and
+Topple's interiors 02(0,0) 02(0,1) 03(0,0) 03(0,1) 04(0,1). A script load to any other location is
+offstage (issue 0156). `data/diorama/props/MM.props` holds a
 map's voxel props; `data/diorama/native-start.txt` the New Game spawn, on map $00.
 
 ## What a room file says
@@ -44,18 +45,27 @@ map's voxel props; `data/diorama/native-start.txt` the New Game spawn, on map $0
 ## AoM registration per map
 
 Drafting reads AoM's collision for the FFA map through a registration in `tools/aom_world_cache.py`
-(`REGISTRATIONS`): the AoM map and the FFA rooms it models. Both registrations are the identity on
-room coordinates, because AoM's collision is map-absolute (AoM room (x, y) spans cells x*10..x*10+10
-and y*8..y*8+8, 30 AoM units per cell) and lands on the same FFA room:
+(`REGISTRATIONS`): the AoM map and, for each FFA room it models, the AoM room. AoM's collision is
+map-absolute (AoM room (x, y) spans cells x*10..x*10+10 and y*8..y*8+8, 30 AoM units per cell); a
+registered AoM room's triangles are moved by whole rooms onto its FFA room, and one AoM room models
+at most one FFA room.
 
-- `$00` is `M0000` rooms (0..15, 0..15); AoM's appended y=16 row has no FFA room.
-- `$0E` is `M0002` rooms (0,0) (1,0) (0,1) (1,1). Every FFA touch trigger of those rooms sits on an
-  AoM `EvBoxOne` door cell of the same room: script_0291 at 0E(0,1) cell (7,7) is `out_1`,
-  script_02a8 (7,2) and script_02a9 (3,4) are `in_2`/`in_1`, and 0E(0,0) (2,3), 0E(1,0) (6,4) and
-  (3,3) are the remaining door boxes. AoM's `mapjump(2,0,1,225,200)` from M0000 (8,7) lands at cell
-  (7.5, 6.7) of room (0,1); FFA's `$F4` from 00(8,7) lands at (7.5, 7.0). M0002 (3..7,0) are house
-  interiors FFA keeps in its generic interior maps $03/$04 (script_02a8 loads 04(0,1), script_02a9
-  03(0,0)), so they are not part of map $0E.
+| FFA map | AoM map | FFA room -> AoM room | Evidence |
+|---|---|---|---|
+| `$00` overworld | `M0000` | (0..15, 0..15) identity | AoM's appended y=16 row has no FFA room |
+| `$0E` Topple | `M0002` | (0,0) (1,0) (0,1) (1,1) identity | every FFA touch trigger sits on an AoM `EvBoxOne` door cell of the same room |
+| `$02` shops | `M0002` | (0,0) -> (6,0), (0,1) -> (7,0) | script_02a6 at 0E(1,0) (3,3) and `in_1` (both shops sell the Key and Mattock); script_02a7 at 0E(1,0) (6,4) and `in_2` |
+| `$03` houses | `M0002` | (0,0) -> (5,0), (0,1) -> (3,0) | script_02a9 at 0E(0,1) (3,4) and `in_1`; script_02aa at 0E(0,0) (2,3) and `in_1` |
+| `$04` inn | `M0002` | (0,1) -> (4,0) | script_02a8 at 0E(0,1) (7,2) and `in_2` |
+
+In Topple, script_0291 at 0E(0,1) cell (7,7) is `out_1`. AoM's `mapjump(2,0,1,225,200)` from M0000
+(8,7) lands at cell (7.5, 6.7) of room (0,1); FFA's `$F4` from 00(8,7) lands at (7.5, 7.0).
+
+FFA's generic interior maps $02/$03/$04 are shared by several locations; a room follows FFA's room
+identity and is drafted from the AoM room of the location the story reaches first (Topple for all
+five). The other locations that load these rooms have no AoM comparison yet. AoM's houses are six
+cells wide (columns 2..7) against FFA's eight, so 8 to 16 cells per interior are open in FFA and
+blocked in the authored world; the review lists them.
 
 The cache for each AoM map is built from the player's own archive by `tools/aom_world_import.py
 --archive PATH --aom-map N` (collision only; `sk1.mpk` or the Android APK holding it). Rebuilding

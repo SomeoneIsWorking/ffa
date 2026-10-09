@@ -88,12 +88,10 @@ function ScriptEvents:_give_status(mask)
 end
 
 -- scriptOpCodeSetLocationFlags (bank00 $3B66) masks its operand to six bits and writes them into
--- the script flag byte that holds flags 8..15, keeping that byte's top two bits. The byte's bits
--- run the other way from the flag indices -- bit 0 is flag 15 and bit 5 is flag 10 -- because
--- getScriptFlag (bank00 $3602) numbers flags from the top bit of wScriptFlags downwards, so the
--- translation is stated here once rather than re-derived at every call site.
+-- wScriptFlags0E ($d7d4), keeping that byte's top two bits. getScriptFlag (bank00 $3602) numbers a
+-- byte's flags from its top bit, so byte bit 0 is flag 0E.7 ($77) and bit 5 is flag 0E.2 ($72).
 local LOCATION_FLAG_COUNT = 6
-local LOCATION_FLAG_BASE = 15
+local LOCATION_FLAG_BASE = 0x0E * 8 + 7
 
 function ScriptEvents:_set_location_flags(value)
     if not valid_byte(value) then

@@ -1,30 +1,81 @@
 ---
 id: 171
 title: Door statuses of templated rooms are not ported
-status: open
-symptom: In a templated map (wMapEncodingType != 0) the LÖVE session never consults wDoorStates, so a door that the guest opens, locks or shuts on a move runs nothing.
+status: resolved
+symptom: In a templated map (wMapEncodingType != 0) the LÖVE session never consulted the room's door bytes or wDoorStates, so a move into an interior's door ran nothing and the player could not leave Topple's houses.
 tags: love,room,scripts,doors,maps
 created: 2026-10-09
 updated: 2026-10-09
-state-items: S017
+state-items: S007, S017
 ---
+
+## Reproduction
+
+Walk into Topple's inn (script_02a8 at 0E(0,1) cell (7,2) loads 04(0,1) with the player at
+source (80,112)) and press down. The guest runs the inn's south door byte and returns to 0E(0,1) at
+(120,56); the LÖVE session refused the move into the wall and stayed in the inn.
+
+Oracle (`build/ffa --headless --load-state scratch/route-maps/oracle/in_inn.state --press down@10:8
+--trace '01:$51bb' --trace '00:$24f0' --frames 400 --dump-state`, log
+`scratch/route-maps/oracle/inn_exit.log`): the first down request reaches `runScriptAndStopKnockback`
+`01:51BB` with B = 4 (the door byte) and C = `$08`, and the frame ends on map `$0E` room (0,1) with
+the player at (120,56) facing south.
 
 ## Guest behaviour
 
-After a player move, `00:07E0` calls `getDoorStatus` `00:23B9`. It returns at once when
-`wMapEncodingType` is 0 (maps `$00` and `$0E` are not templated). Otherwise
-`checkMovingInPossibleDoorLocation` `00:2385` tests the move against the door positions, reads the
-door's entry of `wDoorStates`, and `runScriptAndStopKnockback` `01:51BB` runs the status's script.
-Statuses seen: 0, 1, 2, 5, 9, 13; the return tables have 4, 8 and 12 entries.
+- `processPhysicsForObject` probes the tile ahead of a move request (`00:0709-07DF`), before the
+  object moves. `checkObjectTileCollisions` `00:18C0` steps one row down and ANDs the tile's
+  attribute word with its right neighbour's.
+- `checkTileCollision`'s land branch (`00:1983-1A0A`, collision mode 1): a door-dependent word
+  (land bits `$30` clear) calls `getDoorStatus` `00:23B9`, which returns at once on an RLE map and
+  otherwise asks `checkMovingInPossibleDoorLocation` `00:2385` for the slot (`doorMetatileLocation`
+  `00:221D`, slots S N W E, bit 7 for the second metatile). B is the door byte unless wDoorStates
+  holds C's bits, then 0. Passage then needs bit `$08` of the neighbouring word (`$19bc`).
+- `.blocked` `00:07E0`: B ≠ 0 runs the script through `runScriptAndStopKnockback` with A = C & `$7F`
+  and C = `$C9`; `00:081D` treats B in 1..16 as blocked too, so a door byte up to 16 always runs.
+  `00:07EF` skips it while a script runs.
+- `loadRoomMetaTilesTemplated` `00:256F` fills wDoorStates: doors with bit 7 and the door entered
+  through start open; a script load passes A = 0. The four door bytes follow the template entry in
+  the order east, west, north, south.
 
-## Gap
+## Cause
 
-No LÖVE owner holds `wMapEncodingType`, `wDoorStates` or the door positions, and
-`love/app/room_touch.lua` runs only the SCRIPT_AT_POS half of a move. The Topple walk-in needs none
-of it (issue 0170); dungeon maps will.
+Nothing ported the land door branch: `love/assets/map_collision.lua` read the door bytes only to
+skip them, no session owner held wDoorStates, and `App:update` ran only the after-move touch probe
+(issue 0170).
 
-## Proper fix
+The walk also hit two story faults on the way out: the location-return scripts (script_0004/0008/000c)
+stopped at the unported `$AB` sCLEAR_ROOM_HISTORY, and `$C5` wrote the wrong flag byte (issue 0174).
 
-Decode the templated map's door table with the map header owner, give `wDoorStates` a session
-owner, and call the door check from the same after-move seam as `RoomTouch.after_move`, with a
-selftest against an oracle trace in a templated map.
+## Resolution
+
+- `love/assets/map_header.lua:MapHeader.door_bytes` reads a templated room's four door bytes (one
+  reader; `map_collision.lua` uses it), and `love/assets/room_scripts.lua` decodes each byte's story.
+- `love/game/room_door.lua` ports the slots, getDoorStatus, the land door branch, `call_00_1a0b`,
+  `$19bc` and `.blocked`'s choice (`Door.script`), plus wDoorStates' initial value
+  (`Door.initial_states`, `Door.entered_through`).
+- `RoomSession:install_doors` sets `{ bytes, stories, states }` when an authored templated room
+  becomes current (walk-in or script load), nil on an RLE map.
+- `love/app/room_door.lua:RoomDoor.before_move` runs before the player's move in `App:update`; a hit
+  turns the player (`Simulation:face`), drops the move and starts the door's story with
+  `{ player_facing = direction, collision_flags = $C9 }`.
+- `$AB` sCLEAR_ROOM_HISTORY (handler `00:0D83`) clears the four-area cleared history
+  (`History:clear`).
+
+## Tests
+
+- `love/game/room_door_selftest.lua`: the inn's south door runs byte 4 with A = `$08` from (80,112),
+  and the misaligned, short, water-mode, east, opened, blocked-high-byte and open-high-byte cases,
+  the slot table and the initial states.
+- `love/app/topple_interiors_selftest.lua`: through `App:update` with held keys, from Topple's arrival
+  the player walks to each of the five house doors, enters (touch script, `$C5` location, arrival at
+  the interior's (80,112), doors installed), presses down once (no move, facing south, door byte with
+  A = `$08`, C = `$C9`) and lands back at the house door. Fails before the fix at "the first move
+  request into the south door must run its script".
+
+## Remaining
+
+- wDoorStates is not part of the save, and the `sOPEN`/`sCLOSE` door opcodes do not update it.
+- Only the player probes doors; NPC, follower and pushable moves do not.
+- Only the inn's return is oracle-traced; the other four returns are checked against the decoded
+  location-return script, not a trace (Topple's NPC blocked the oracle route).

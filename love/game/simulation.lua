@@ -12,6 +12,27 @@ Simulation.FACING = {
     south = "south",
 }
 
+local STEPS = {
+    east = { x = Simulation.STEP, z = 0 },
+    west = { x = -Simulation.STEP, z = 0 },
+    north = { x = 0, z = -Simulation.STEP },
+    south = { x = 0, z = Simulation.STEP },
+}
+
+-- The one direction a tick's actions move the player, east before west before north before south.
+function Simulation.requested_facing(actions)
+    if actions.right then return Simulation.FACING.east end
+    if actions.left then return Simulation.FACING.west end
+    if actions.up then return Simulation.FACING.north end
+    if actions.down then return Simulation.FACING.south end
+    return nil
+end
+
+-- A refused move request: the player turns and stands (00:07E0 moves the object by zero).
+function Simulation:face(facing)
+    self.facing, self.walking = facing, false
+end
+
 function Simulation.new(start_position, navigation, obstruction)
     assert(start_position and navigation, "simulation requires authored start and navigation")
     -- `poses` and `status` are the presentation handles App hands this container: `poses` is the
@@ -76,25 +97,12 @@ function Simulation:tick(actions)
     self.tick_count = self.tick_count + 1
     self.walking = false
 
-    local destination = copy_position(self.position)
-    local direction
-    if actions.right then
-        direction = Simulation.FACING.east
-        destination.x = destination.x + Simulation.STEP
-    elseif actions.left then
-        direction = Simulation.FACING.west
-        destination.x = destination.x - Simulation.STEP
-    elseif actions.up then
-        direction = Simulation.FACING.north
-        destination.z = destination.z - Simulation.STEP
-    elseif actions.down then
-        direction = Simulation.FACING.south
-        destination.z = destination.z + Simulation.STEP
-    end
-
+    local direction = Simulation.requested_facing(actions)
     if not direction then
         return false
     end
+    local step = STEPS[direction]
+    local destination = { x = self.position.x + step.x, y = self.position.y, z = self.position.z + step.z }
     self.facing = direction
     local floor = Walkability.floor_for_step(self.navigation, self.obstruction, self.position, destination)
     if floor == nil then

@@ -199,6 +199,9 @@ local function effect_op(command_for)
     end
 end
 
+TRANSITIONS.clear_room_history = effect_op(function()
+    return { op = "clear_room_history" }
+end)
 TRANSITIONS.set_flag = effect_op(function(instruction)
     return { op = "set_flag", index = instruction.operand }
 end)

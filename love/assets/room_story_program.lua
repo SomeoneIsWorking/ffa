@@ -57,6 +57,7 @@ local OP = {
     [0x93] = { name = "full_heal", shape = "none", handler = 0x3947 },
     [0xA0] = { name = "player_on_chocobo", shape = "none", handler = 0x0194 },  -- scriptOpCodePlayerOnChocobo, bank00 $0194
     [0xA1] = { name = "player_on_chocobot", shape = "none", handler = 0x01A3 },  -- scriptOpCodePlayerOnChocobot, bank00 $01A3
+    [0xAB] = { name = "clear_room_history", shape = "none", handler = 0x0D83 },  -- scriptOpCodeClearRoomHistory, bank00 $0D83
     [0xB0] = { name = "set_room_tile", shape = "room_tile", handler = 0x0F1E },  -- scriptOpCodeSetRoomTile, bank00 $0F1E
     [0xBA] = { name = "special_effect", shape = "special_effect", handler = 0x0EB2 },  -- scriptOpCodeCreateEffect, bank00 $0EB2
     [0xBC] = { name = "fade_to_normal", shape = "none", handler = 0x10DC },  -- scriptOpCodeFadeToNormal, bank00 $10DC

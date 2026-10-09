@@ -26,6 +26,7 @@ local MODULES = {
     "love.game.room_story_opcode_selftest",
     "love.game.room_story_session_selftest",
     "love.game.room_touch_trigger_selftest",
+    "love.game.room_door_selftest",
     "love.app.chest_session_selftest",
     -- The four owners whose differentials are registered as gate entries. Each is fixture-free.
     "love.game.audio_selftest",

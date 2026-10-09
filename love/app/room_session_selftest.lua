@@ -1,4 +1,5 @@
 local App = require("love.app")
+local DeathChestPosition = require("love.game.death_chest_position")
 local RoomNpcContext = require("love.game.room_npc_context")
 local SetupRuntime = require("love.game.room_setup_runtime")
 local TitleScreen = require("love.game.title_screen")
@@ -19,6 +20,17 @@ local function check_supports(filesystem)
     local projected = assert(world:project_position({ x = 79.5, z = 44.5 }))
     assert(projected.x == 79.5 and projected.y == 3 and projected.z == 47.5,
         "source-projected support must align the player with its visible cap")
+    local placed = assert(world:position_from_source({ x = 7, z = 5 }, { x = 152, y = 72 }))
+    assert(placed.x == 79.5 and placed.y == 3 and placed.z == 44.5,
+        "source pixels on a source-projected support must map to the map position, not its presentation")
+    local round_trip = assert(world:source_pixel_position(placed))
+    assert(round_trip.x == 152 and round_trip.y == 72)
+    local chest = DeathChestPosition.nearest_authored(world, { x = 79.4375, y = 3, z = 44.5625 })
+    assert(chest.ok and chest.source.x == 152 and chest.source.y == 72 and chest.position.z == 44.5
+        and chest.position.y == 3)
+    assert(world:position_from_source({ x = 7, z = 5 }, { x = 160, y = 72 }) == nil
+        and world:position_from_source({ x = 7, z = 5 }, { x = 152.5, y = 72 }) == nil,
+        "a source pixel outside the room or between pixels has no map position")
     local cap_voxels = 0
     local seam_left, seam_right = false, false
     for _, cap in ipairs(world.support_caps) do

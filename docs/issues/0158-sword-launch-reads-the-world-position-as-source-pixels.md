@@ -64,6 +64,11 @@ coordinate.
 
 ## Remaining
 
-- `love/game/room_spawn_coordinates.lua:runtime_pixels_to_authored` is a second source-to-authored
-  mapping beside `Terrain:position_from_source` (it skips the support projection).
+- Resolved: `runtime_pixels_to_authored` is gone. The fault was in the owner, not the copy:
+  `Terrain:position_from_source` returned the presentation position (`project_position` adds a
+  source-projected support's level to z), while the copy returned the map-space position `floor_at`
+  reads. The owner is now the exact inverse of `source_pixel_position` in map space, and death
+  chests and chest sessions call it (`love/app/room_session_selftest.lua` long-cliff case: (152,72)
+  in (7,5) is (79.5, 3, 44.5) and round-trips; it fails on the old owner).
+- `room_spawn_coordinates.lua:to_authored` still maps spawn tiles to positions on its own.
 - `AttackPlacement.place` takes its own projector and has no product caller.

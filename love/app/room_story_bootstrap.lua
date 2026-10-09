@@ -108,7 +108,7 @@ function Bootstrap.start(app, current, story, facing_index, trigger)
             return app.simulation:set_form(form)
         end,
         visual_effect, app.audio_session, app.player_vitals, app.player_mana, app.random_state,
-        area.npc_movement, area.special_effect, room_load, run_room_script)
+        area.npc_movement, area.special_effect, room_load, run_room_script, app.room_session.history)
     local runner = RoomStoryRunner.new(programs, events)
     if runner.error ~= "" then return { ok = false, error = runner.error } end
     local session, session_error = RoomStorySession.new(app.world, app.simulation,

@@ -1,6 +1,7 @@
 local Conversion = require("love.game.death_chest_conversion")
 local Lifecycle = require("love.game.room_npc_lifecycle")
 local Slots = require("love.game.room_object_slots")
+local Terrain = require("love.world.terrain")
 
 local Selftest = {}
 
@@ -40,6 +41,7 @@ function Selftest.run()
         room_position = function() return { x = 7, z = 5 } end,
         source_pixel_position = function() return { x = 60, y = 44 } end,
         floor_at = function() return 3 end,
+        position_from_source = Terrain.position_from_source,
     }
     local source = { kind = "source_npc", active = true, object_id = 7,
         actor_id = 0x11, position = { x = 74, y = 3, z = 43 } }

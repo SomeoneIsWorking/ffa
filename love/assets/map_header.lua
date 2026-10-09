@@ -123,4 +123,18 @@ function MapHeader.room_entry(rom, header, room_x, room_y)
         script = source(bank, script_address), tiles = source(bank, tile_address) }
 end
 
+-- A templated room's tile data opens with its four door bytes, east, west, north, south
+-- (loadRoomMetaTilesTemplated 00:256F reads them; getDoorStatus 00:23D9 indexes them by direction).
+MapHeader.DOOR_COUNT = 4
+
+function MapHeader.door_bytes(rom, header, entry)
+    if header.encoding ~= MapHeader.ENCODING_TEMPLATED then
+        return failure(header.name .. " is not templated, so its rooms have no door bytes")
+    end
+    local offset = entry.tiles.rom_offset
+    local bytes = { rom:byte(offset + 1, offset + MapHeader.DOOR_COUNT) }
+    if #bytes ~= MapHeader.DOOR_COUNT then return failure(header.name .. " door bytes are outside the ROM") end
+    return bytes
+end
+
 return MapHeader

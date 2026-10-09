@@ -296,7 +296,7 @@ def selftest() -> int:
         raise AssertionError("a malformed SCol parsed")
     checks += 1
 
-    rooms = [cache.CacheRoom(1, 0, [], clip_to_room(parsed[0], 0, 0))]
+    rooms = [cache.CacheRoom(1, 0, [], clip_to_room(parsed[0], 1, 0))]
     path = ROOT / "scratch/aom-import/selftest.aomworld"
     path.parent.mkdir(parents=True, exist_ok=True)
     try:
@@ -304,10 +304,14 @@ def selftest() -> int:
         map_index, width, height, _, read = cache.read_cache(path)
         check((map_index, width, height, len(read)) == (2, 2, 1, 1) and read[0].x == 1,
               "a sparse cache (one room of a 2x1 grid) round-trips through the reader")
-        sparse = cache.Registration(0x0E, 2, ((1, 0),), "selftest")
+        sparse = cache.Registration(0x0E, 2, {(1, 0): (1, 0)}, "selftest")
         check(len(cache.read_registered_cache(sparse, path)[1]) == 1, "a registration reads its rooms")
+        moved = cache.read_registered_cache(cache.Registration(0x02, 2, {(0, 1): (1, 0)}, "selftest"), path)[1]
+        check((moved[0].x, moved[0].y) == (0, 1)
+              and all(0.0 <= t[i] <= 10.0 and 8.0 <= t[i + 2] <= 16.0 for t in moved[0].collision for i in (0, 3, 6)),
+              "a registration places an AoM room on another FFA room by whole rooms")
         try:
-            cache.read_registered_cache(cache.Registration(0x0E, 2, ((0, 0),), "selftest"), path)
+            cache.read_registered_cache(cache.Registration(0x0E, 2, {(0, 0): (0, 0)}, "selftest"), path)
         except cache.CacheError:
             checks += 1
         else:

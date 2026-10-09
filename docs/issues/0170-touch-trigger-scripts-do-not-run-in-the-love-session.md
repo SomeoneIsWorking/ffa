@@ -89,4 +89,4 @@ Proof:
 - Only the player probes. NPC, follower and pushable moves (`03:4383`, `00:2D16`, `01:5D53`) do not.
 - Spike damage, the other half of `00:1700`, is issue 0172.
 - Bit 6 of the object's first byte (`00:09C1`, skip one probe) has no player owner.
-- Door statuses of templated rooms (`00:07E0`) are issue 0171; the Topple route does not need them.
+- Door statuses of templated rooms (`00:07E0`) are ported before the move (0171).

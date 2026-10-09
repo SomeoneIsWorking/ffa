@@ -41,8 +41,9 @@ Adding a map is data only. Run the `tools/aom_world_import.py` cache, register i
 
 ## Remaining
 
-- Touch triggers do not run, so a player reaches Topple only from the test (0170).
-- The loaded room's entry script (`$EC`) does not run (0169).
 - `native-actors.txt` is still a map-$00 fixture.
 - The C++ `NativeAuthoredWorld` builds map $00 only.
-- Other maps need an AoM registration and drafts.
+- Other maps need an AoM registration and drafts. Topple's interiors 02(0,0) 02(0,1) 03(0,0)
+  03(0,1) 04(0,1) are drafted; the registration now maps each FFA room to an AoM room, and the
+  shared interior maps follow the location the story reaches first (Topple). The other locations that
+  load $02/$03/$04 rooms have no AoM comparison.

@@ -1,6 +1,5 @@
 local Collision = require("love.game.room_object_collision")
 local Touch = require("love.game.player_script_touch")
-local Coordinates = require("love.game.room_spawn_coordinates")
 local Runner = require("love.game.npc_chest_script_runner")
 
 local ChestSession = {}
@@ -14,7 +13,7 @@ function ChestSession.new(lifecycle, world, player, message, runner)
     if not lifecycle or type(lifecycle.collision_targets) ~= "function"
         or type(lifecycle.replace_dynamic_chest) ~= "function"
         or not world or type(world.source_pixel_position) ~= "function"
-        or type(world.room_position) ~= "function" or type(world.floor_at) ~= "function"
+        or type(world.room_position) ~= "function" or type(world.position_from_source) ~= "function"
         or not player or type(player.apply_script_touch) ~= "function"
         or not message or type(message.tick) ~= "function"
         or not runner or type(runner.tick) ~= "function" then
@@ -47,10 +46,8 @@ function ChestSession:try_touch()
     local touch = Touch.resolve(player_source, target_source, target.direction)
     if not touch.ok then return touch end
     local room = self.world:room_position(self.player.position)
-    local authored = Coordinates.runtime_pixels_to_authored(room, touch.player_source)
-    if not authored.ok then return authored end
-    local position = authored.position_xz
-    position.y = self.world:floor_at(position)
+    local position = self.world:position_from_source(room, touch.player_source)
+    if not position then return failure("script-on-touch player source has no authored floor") end
     if not self.player:apply_script_touch(position, touch.player_direction) then
         return failure("script-on-touch player update failed")
     end

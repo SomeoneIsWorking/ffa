@@ -61,6 +61,7 @@ function Selftest.run()
         room_position = function() return { x = 0, z = 0 } end,
         source_pixel_position = Terrain.source_pixel_position,
         floor_at = function() return 0 end,
+        position_from_source = Terrain.position_from_source,
         floor_for_step = function() return 0 end,
     }
     local source = { kind = "source_npc", object_id = 8, actor_id = 0x11, active = true,

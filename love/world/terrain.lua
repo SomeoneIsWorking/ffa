@@ -296,14 +296,21 @@ function Terrain:source_pixel_position(position)
     return { x = pixel_x, y = pixel_y }
 end
 
+-- The one source-to-map mapping, the inverse of source_pixel_position: whole source pixels inside the
+-- room's 160x128 picture to the map position on its floor. A map position is in the frame floor_at
+-- reads; project_position is presentation only.
 function Terrain:position_from_source(room, source)
     if type(room) ~= "table" or type(room.x) ~= "number" or type(room.z) ~= "number"
+        or room.x < 0 or room.z < 0 or room.x ~= math.floor(room.x) or room.z ~= math.floor(room.z)
         or type(source) ~= "table" or type(source.x) ~= "number" or type(source.y) ~= "number"
-        or source.x < 0 or source.x > 0xFF or source.y < 0 or source.y > 0xFF then
+        or source.x ~= math.floor(source.x) or source.y ~= math.floor(source.y)
+        or source.x < 0 or source.x >= ROOM_WIDTH * 16 or source.y < 0 or source.y >= ROOM_HEIGHT * 16 then
         return nil
     end
-    return self:project_position({ x = room.x * ROOM_WIDTH + source.x / 16,
-        z = room.z * ROOM_HEIGHT + source.y / 16 })
+    local position = { x = room.x * ROOM_WIDTH + source.x / 16, z = room.z * ROOM_HEIGHT + source.y / 16 }
+    position.y = self:floor_at(position)
+    if position.y == nil then return nil end
+    return position
 end
 
 -- A climb's corridor: every point within half-width plus one lattice step of its guest path.

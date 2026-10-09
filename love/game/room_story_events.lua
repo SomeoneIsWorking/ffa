@@ -20,13 +20,14 @@ Events.__index = Events
 -- `room_load` is love/game/room_load_sequence.lua, the owner of $F3/$F4's steps.
 -- `on_room_script` is $EC's host: it populates the current room from its entry script's setup prefix
 -- and answers the story the prefix hands over, or none.
+-- `room_history` is the cleared-area history (love/game/room_cleared_history.lua) $AB empties.
 function Events.new(progression, inventory, status, story_spawns, on_room_tile, on_player_step_start,
     on_player_step_tick, on_player_form, on_visual_effect, audio, vitals, mana, random, npc_movement,
-    special_effect, room_load, on_room_script)
+    special_effect, room_load, on_room_script, room_history)
     local self = setmetatable({ music_requests = {}, on_player_step_start = on_player_step_start,
         on_player_step_tick = on_player_step_tick, on_player_form = on_player_form,
         on_visual_effect = on_visual_effect, vitals = vitals, mana = mana, random = random,
-        room_load = room_load, on_room_script = on_room_script }, Events)
+        room_load = room_load, on_room_script = on_room_script, room_history = room_history }, Events)
     self:bind_area(story_spawns, on_room_tile, npc_movement, special_effect)
     local function play_music(request)
         self.music_requests[#self.music_requests + 1] = request
@@ -115,6 +116,12 @@ function Events:execute(command)
             return { ok = false, error = "room story run_room_script has no room owner" }
         end
         return self.on_room_script(command)
+    end
+    if command.op == "clear_room_history" then
+        if not self.room_history or type(self.room_history.clear) ~= "function" then
+            return { ok = false, error = "room story clear_room_history has no cleared-history owner" }
+        end
+        return self.room_history:clear()
     end
     if command.op == "set_room_tile" then
         if type(self.on_room_tile) ~= "function" then

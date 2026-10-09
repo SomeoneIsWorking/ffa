@@ -58,6 +58,12 @@ ROM bytes are never committed and are not retained as a second gameplay state au
   tileScriptOrSpikeDamage's lookup over the live metatile words (love/game/room_metatile_attributes.lua),
   and a hit starts the room's story with the probe's direction byte and the player's `$C9` flags.
   Only crossing a metatile edge probes; standing on a trigger runs nothing.
+- Doors of templated maps (issue 0171): `RoomSession:install_doors` sets the room's four door bytes
+  and wDoorStates when an authored templated room becomes current. Before the player's move,
+  love/app/room_door.lua hands the requested direction and the source pixels to
+  love/game/room_door.lua, which ports checkTileCollision's land door branch over the live metatile
+  words; a door whose byte runs refuses the move, turns the player and starts the door's story with
+  the door direction as A and `$C9` as C. Whether a move lands stays the authored world's answer.
 - The NPC runtime's target list is the room lifecycle's entry list (one table). A spawn after
   activation is appended by `Lifecycle:add_source_actor`; `NpcRuntime:attach_actor` only builds its
   actor, so a target is never listed twice.
@@ -98,7 +104,8 @@ FFA source positions remain integer pixel coordinates. Authored terrain uses a 1
 room-local coordinates are converted to map-space before querying supports or drawing connected
 rooms. `Terrain:source_pixel_position` is the one map-to-source projection: a lattice position maps
 exactly to the room-local byte Y/X the guest's object routines hold, and an off-lattice position is
-refused. Every guest-pixel consumer (attack launch, touch probes, NPC actors and projectiles, shield
+refused. `Terrain:position_from_source` is its exact inverse: whole source pixels in an integral room
+map to the map-space position `floor_at` reads (never the presentation `project_position` gives). Every guest-pixel consumer (attack launch, touch probes, NPC actors and projectiles, shield
 contact, story steps) asks it rather than converting on its own. Sprite and font decoders preserve source tile order and palette indices. Point filtering is
 required for source-art presentation and target-size verification.
 

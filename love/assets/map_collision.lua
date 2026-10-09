@@ -17,7 +17,7 @@ Collision.DOOR_CELLS = {
     { 49, 39 }, -- east: (9,4), (9,3)
 }
 -- Door bytes are stored east, west, north, south; bit 7 means the door draws no metatiles.
-local DOOR_COUNT, NO_DOOR_BIT, OVERRIDE_END = 4, 0x80, 0xFF
+local DOOR_COUNT, NO_DOOR_BIT, OVERRIDE_END = MapHeader.DOOR_COUNT, 0x80, 0xFF
 
 local function failure(message)
     return nil, message
@@ -47,15 +47,16 @@ local function decode_rle(rom, header, offset, name)
 end
 
 -- loadRoomMetaTilesTemplated with A = 0, as loadMap calls it.
-local function decode_templated(rom, header, template, offset, name)
+local function decode_templated(rom, header, template, entry, name)
     local tiles = {}
     for index, value in ipairs(template) do tiles[index] = value end
+    local doors, doors_error = MapHeader.door_bytes(rom, header, entry)
+    if not doors then return failure(doors_error) end
+    local offset = entry.tiles.rom_offset + DOOR_COUNT
     -- The 24 door-tile bytes follow the template pointer.
     local door_tiles = header.room_table.rom_offset + MapHeader.ROOM_TABLE_HEADER_BYTES + 2
     for door = DOOR_COUNT, 1, -1 do
-        local value = rom:byte(offset + 1)
-        if value == nil then return failure(name .. " door bytes are outside the ROM") end
-        offset = offset + 1
+        local value = doors[DOOR_COUNT - door + 1]
         if value < NO_DOOR_BIT then
             local pair = door_tiles + ((value % 4) * DOOR_COUNT + DOOR_COUNT - door) * 2
             local first, second = rom:byte(pair + 1, pair + 2)
@@ -109,7 +110,7 @@ function Collision.room_tiles(rom, header, room_x, room_y, template)
         template, template_error = template_tiles(rom, header)
         if not template then return failure(template_error) end
     end
-    return decode_templated(rom, header, template, entry.tiles.rom_offset, name)
+    return decode_templated(rom, header, template, entry, name)
 end
 
 function Collision.decode(rom, map)

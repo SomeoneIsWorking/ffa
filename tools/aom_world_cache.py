@@ -33,21 +33,25 @@ class CacheError(ValueError):
 
 
 class Registration:
-    """Which AoM map models an FFA map, and which FFA rooms it models.
+    """Which AoM map models an FFA map, and which AoM room models each FFA room.
 
-    Every evidenced registration is the identity on room coordinates: AoM room (x, y) is FFA room
-    (x, y), and AoM collision is map-absolute (room (x, y) spans cells x*10..x*10+10, y*8..y*8+8),
-    so the FFA lattice and AoM's coincide. AoM rooms outside `rooms` are not part of the FFA map.
+    `rooms` maps an FFA room (x, y) to the AoM room (x, y) that models it. AoM collision is
+    map-absolute (room (x, y) spans cells x*10..x*10+10, y*8..y*8+8), so a room registered at
+    another position is translated by whole rooms onto the FFA room: the room-local cell lattice of
+    both games coincides, overworld and interiors alike. AoM rooms no FFA room names are not read.
     """
 
     __slots__ = ("ffa_map", "aom_map", "rooms", "evidence")
 
-    def __init__(self, ffa_map: int, aom_map: int, rooms, evidence: str) -> None:
-        self.ffa_map, self.aom_map, self.rooms, self.evidence = ffa_map, aom_map, frozenset(rooms), evidence
+    def __init__(self, ffa_map: int, aom_map: int, rooms: dict, evidence: str) -> None:
+        self.ffa_map, self.aom_map, self.evidence = ffa_map, aom_map, evidence
+        self.rooms = dict(rooms)
+        if len(set(self.rooms.values())) != len(self.rooms):
+            raise CacheError(f"FFA map ${ffa_map:02x} registers one AoM room for two FFA rooms")
 
     @property
     def grid(self) -> tuple[int, int]:
-        """The room extent the registered rooms span, (width, height)."""
+        """The room extent the registered FFA rooms span, (width, height)."""
         return max(x for x, _ in self.rooms) + 1, max(y for _, y in self.rooms) + 1
 
     @property
@@ -55,13 +59,28 @@ class Registration:
         return CACHE_DIR / f"M{self.aom_map:04d}.aomworld"
 
 
+def identity(rooms) -> dict:
+    return {room: room for room in rooms}
+
+
 REGISTRATIONS = {
-    0x00: Registration(0x00, 0, ((x, y) for y in range(16) for x in range(16)),
+    0x00: Registration(0x00, 0, identity((x, y) for y in range(16) for x in range(16)),
                        "M0000 is the overworld; its appended y=16 row is outside FFA's 16x16 grid"),
-    0x0E: Registration(0x0E, 2, ((0, 0), (1, 0), (0, 1), (1, 1)),
+    0x0E: Registration(0x0E, 2, identity(((0, 0), (1, 0), (0, 1), (1, 1))),
                        "Topple: every FFA touch trigger of 0E (0,0) (1,0) (0,1) sits on an AoM EvBoxOne "
                        "cell of the same M0002 room; M0002 (3..7,0) are house interiors FFA keeps in "
-                       "maps $03/$04"),
+                       "maps $02/$03/$04"),
+    # Topple's houses. Each FFA door script and the AoM door box on the same Topple cell name the
+    # interior: 0E(1,0) c(3,3) script_02a6 -> 02(0,0) and in_1 -> M0002 (6,0) (both sell the Key and
+    # Mattock); 0E(1,0) c(6,4) script_02a7 -> 02(0,1) and in_2 -> (7,0); 0E(0,1) c(3,4) script_02a9
+    # -> 03(0,0) and in_1 -> (5,0); 0E(0,0) c(2,3) script_02aa -> 03(0,1) and in_1 -> (3,0);
+    # 0E(0,1) c(7,2) script_02a8 -> 04(0,1) and in_2 -> (4,0) (the inn).
+    0x02: Registration(0x02, 2, {(0, 0): (6, 0), (0, 1): (7, 0)},
+                       "Topple's shops, location 0 (script_02a6/02a7 from 0E(1,0))"),
+    0x03: Registration(0x03, 2, {(0, 0): (5, 0), (0, 1): (3, 0)},
+                       "Topple's houses, locations 12 and 10 (script_02a9 from 0E(0,1), script_02aa from 0E(0,0))"),
+    0x04: Registration(0x04, 2, {(0, 1): (4, 0)},
+                       "Topple's inn, location 12 (script_02a8 from 0E(0,1))"),
 }
 
 
@@ -146,19 +165,37 @@ def encode_cache(map_index: int, width: int, height: int, digest: bytes, rooms: 
     return bytes(data)
 
 
+def translated(room: CacheRoom, ffa_room: tuple[int, int]) -> CacheRoom:
+    """The AoM room moved by whole rooms onto the FFA room it models."""
+    dx = (ffa_room[0] - room.x) * ROOM_CELLS_W
+    dz = (ffa_room[1] - room.y) * ROOM_CELLS_H
+    if dx == 0 and dz == 0:
+        return room
+
+    def move(triangle: tuple) -> tuple:
+        moved = list(triangle)
+        for axis in (0, 3, 6):
+            moved[axis] += dx
+            moved[axis + 2] += dz
+        return tuple(moved)
+
+    return CacheRoom(ffa_room[0], ffa_room[1], [move(t) for t in room.visual], [move(t) for t in room.collision])
+
+
 def read_registered_cache(registration: Registration, path: pathlib.Path | None = None) \
         -> tuple[str, list[CacheRoom]]:
-    """`read_cache` of the registration's AoM map, keeping only the rooms the FFA map has."""
+    """`read_cache` of the registration's AoM map: each registered AoM room, placed on its FFA room."""
     path = path or registration.cache_path
     map_index, _, _, digest, rooms = read_cache(path)
     if map_index != registration.aom_map:
         raise CacheError(f"{path.name} is M{map_index:04d}; FFA map ${registration.ffa_map:02x} is "
                          f"registered against M{registration.aom_map:04d}")
-    kept = [room for room in rooms if (room.x, room.y) in registration.rooms]
-    missing = registration.rooms - {(room.x, room.y) for room in kept}
+    by_aom = {(room.x, room.y): room for room in rooms}
+    missing = sorted(aom for aom in registration.rooms.values() if aom not in by_aom)
     if missing:
-        raise CacheError(f"{path.name} lacks registered rooms {sorted(missing)}")
-    return digest, kept
+        raise CacheError(f"{path.name} lacks registered rooms {missing}")
+    return digest, [translated(by_aom[aom], ffa) for ffa, aom in sorted(registration.rooms.items(),
+                                                                         key=lambda item: (item[0][1], item[0][0]))]
 
 
 def cross_xz(a, b, x: float, z: float) -> float:

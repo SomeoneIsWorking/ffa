@@ -78,16 +78,16 @@ end
 local function check_coverage_table()
     local rows = Program.opcode_table()
     assert(#rows == Program.opcode_count(), "the opcode table does not count itself")
-    assert(#rows == 190, "the ported opcode count changed; re-measure and re-state the coverage number")
-    -- 48 of those 190 opcodes are the guest's own no-op and 27 are its full-heal routine, so the
+    assert(#rows == 191, "the ported opcode count changed; re-measure and re-state the coverage number")
+    -- 48 of those 191 opcodes are the guest's own no-op and 27 are its full-heal routine, so the
     -- count of individually ported operations is the rest. Stating the split keeps the headline
-    -- number from reading as 190 distinct behaviours.
+    -- number from reading as 191 distinct behaviours.
     --
-    -- 72 of the remaining 115 are the NPC script-movement family: nine operations ($10/$11/$16/$17/$18/$1A/$1B
+    -- 72 of the remaining 116 are the NPC script-movement family: nine operations ($10/$11/$16/$17/$18/$1A/$1B
     -- and their six sibling rows, plus the follower's $90-$9B) reached through 72 opcode values,
     -- because the guest spells the same ten operations out eight times over and the tenth,
-    -- set-position, refuses. The remaining 43 are the individually ported operations listed in
-    -- docs/issues/0144, plus $EC (issue 0169).
+    -- set-position, refuses. The remaining 44 are the individually ported operations listed in
+    -- docs/issues/0144, plus $EC (issue 0169) and $AB (issue 0171).
     local nop, full_heal, movement, distinct = 0, 0, 0, {}
     for _, row in ipairs(rows) do
         if row.name == "nop" then
@@ -104,7 +104,7 @@ local function check_coverage_table()
         "the guest dispatch table's no-op and full-heal alias counts changed")
     assert(movement == 72,
         "the nine ported NPC movement operations must cover 72 of the guest's 80 row entries")
-    assert(#rows - nop - full_heal - movement == 43,
+    assert(#rows - nop - full_heal - movement == 44,
         "the count of individually ported operations changed; restate it")
     for _, row in ipairs(rows) do
         assert(row.opcode >= 0 and row.opcode <= 0xFF
@@ -282,15 +282,15 @@ local function check_set_location_flags()
     local result = assert(events:execute({ op = "set_location_flags", value = 0x2A }))
     assert(result.ok and result.bits == 0x2A and #result.flag_indices == 6,
         "the location-flag write did not translate the source's six bits")
-    -- 0x2A = %101010, and the source's byte runs the other way from the flag indices, so bit 0 is
-    -- flag 15 and bit 5 is flag 10.
-    assert(progression:get_script_flag(15).set == false
-        and progression:get_script_flag(14).set == true
-        and progression:get_script_flag(13).set == false
-        and progression:get_script_flag(12).set == true
-        and progression:get_script_flag(11).set == false
-        and progression:get_script_flag(10).set == true,
-        "the location flags landed on the wrong script flag indices")
+    -- 0x2A = %101010 lands in wScriptFlags0E: bit 0 is flag 0E.7 ($77) and bit 5 is flag 0E.2 ($72).
+    assert(progression:get_script_flag(0x77).set == false
+        and progression:get_script_flag(0x76).set == true
+        and progression:get_script_flag(0x75).set == false
+        and progression:get_script_flag(0x74).set == true
+        and progression:get_script_flag(0x73).set == false
+        and progression:get_script_flag(0x72).set == true
+        and progression.script_flags[0x0E + 1] == 0x2A,
+        "the location flags must be wScriptFlags0E's low six bits")
     local masked = assert(events:execute({ op = "set_location_flags", value = 0xFF }))
     assert(masked.bits == 0x3F, "the location-flag operand must keep only six bits")
     local runner = Runner.new(select(3, decode(string.char(0xC5, 0x2A, 0x00))), recorder())

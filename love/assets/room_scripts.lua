@@ -115,6 +115,24 @@ local function validate_story(story, script_source)
     return { ok = true }
 end
 
+-- A templated room's door bytes (east, west, north, south), each the script a blocked move at that door
+-- runs (runScriptAndStopKnockback 01:51BB), with the story of every distinct byte.
+local function decode_doors(rom, header, entry)
+    local bytes, bytes_error = MapHeader.door_bytes(rom, header, entry)
+    if not bytes then return failure(bytes_error) end
+    local stories = {}
+    for _, index in ipairs(bytes) do
+        if stories[index] == nil then
+            local script_source, source_error = ScriptPointers.source_for_index(rom, index)
+            if not script_source or not script_source.ok then return failure(source_error or script_source.error) end
+            local story, story_error = decode_story(rom, script_source)
+            if not story then return failure(string.format("door script %d: %s", index, story_error)) end
+            stories[index] = story
+        end
+    end
+    return { bytes = bytes, stories = stories }
+end
+
 function Scripts.decode(rom, map)
     if type(rom) ~= "string" then return failure("room scripts require the validated FFA ROM") end
     local header, header_error = MapHeader.decode(rom, map)
@@ -162,6 +180,12 @@ function Scripts.decode(rom, map)
                 where, family.defeated_index, defeated_error)) end
             local touch_scripts, touch_error = decode_touch_scripts(rom, entry.script.rom_offset)
             if not touch_scripts then return failure(string.format("%s: %s", where, touch_error)) end
+            local doors
+            if header.encoding == MapHeader.ENCODING_TEMPLATED then
+                local doors_error
+                doors, doors_error = decode_doors(rom, header, entry)
+                if not doors then return failure(string.format("%s: %s", where, doors_error)) end
+            end
             rooms[MapHeader.room_index(header, room_x, room_z)] = { room = { x = room_x, z = room_z },
                 script_index = script_index,
                 exit_script_index = family.exit_index, all_enemies_defeated_script_index = family.defeated_index,
@@ -171,7 +195,7 @@ function Scripts.decode(rom, map)
                 setup_program = decoded_program.program, unsupported = decoded_program.unsupported,
                 story_entries = story_entries, story_programs = story_programs,
                 exit_story = exit_story, all_enemies_defeated_story = defeated_story,
-                touch_scripts = touch_scripts }
+                touch_scripts = touch_scripts, doors = doors }
             ::continue::
         end
     end

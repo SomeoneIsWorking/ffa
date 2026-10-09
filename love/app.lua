@@ -25,6 +25,7 @@ local RoomArea = require("love.app.room_area")
 local SessionBootstrap = require("love.app.session_bootstrap")
 local RoomStoryBootstrap = require("love.app.room_story_bootstrap")
 local RoomTouch = require("love.app.room_touch")
+local RoomDoor = require("love.app.room_door")
 local WorldMapInstall = require("love.app.world_map_install")
 local Diorama = require("love.render.diorama")
 local RomSetupRender = require("love.render.rom_setup")
@@ -572,7 +573,9 @@ function App:update(delta_seconds)
                 self:queue_status_after_hit(hit)
             end
             local before_move = self.simulation.position
-            self.simulation:tick(movement)
+            local door = RoomDoor.before_move(self, movement)
+            assert(door.ok, door.error)
+            self.simulation:tick(door.started and {} or movement)
             -- checkNpcsForCollisions runs from moveObject, so the pass follows the move and precedes
             -- activate_room; the owner keeps the direction byte's $40 pushed bit across the facing change.
             local followed = ShieldContactSession.follow(self.player_object, self.simulation.position,

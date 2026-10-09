@@ -8,6 +8,7 @@ local SetupRuntime = require("love.game.room_setup_runtime")
 local ClearedHistory = require("love.game.room_cleared_history")
 local EnemyCensus = require("love.game.room_enemy_census")
 local PassiveRespawn = require("love.game.room_passive_respawn")
+local Door = require("love.game.room_door")
 
 local RoomSession = {}
 RoomSession.__index = RoomSession
@@ -91,6 +92,7 @@ function RoomSession:activate(position, force)
     local populated = self:populate(room, position)
     if not populated.ok then return refuse(populated.error) end
     assert(self.census:prime(populated.records).ok)
+    self:install_doors(room, self.active_room and Door.entered_through(self.active_room, room) or 0)
     self.active_room, self.departing_from = room, nil
     self.location = { map = self.map, room = { x = room.x, z = room.z }, offstage = false }
     self.current = populated.current
@@ -149,6 +151,14 @@ function RoomSession:run_room_script(position)
     return { ok = true, current = self.current, story = self.current.entry_story }
 end
 
+-- wDoorStates of the room the player stands in: a templated room's door bytes and stories with the
+-- live open bits, or nil on an RLE map, offstage, or before a room is entered.
+function RoomSession:install_doors(room, entered)
+    local doors = room and self:record(room) and self:record(room).doors
+    self.doors = doors and { bytes = doors.bytes, stories = doors.stories,
+        states = Door.initial_states(doors.bytes, entered) } or nil
+end
+
 function RoomSession:record(room)
     return Scripts.record(self.scripts, room)
 end
@@ -185,6 +195,8 @@ function RoomSession:load(location)
     if map_changed then self:enter_map(location.map) end
     local room = { x = location.room.x, z = location.room.z }
     self.location = { map = location.map, room = room, offstage = not authored }
+    -- A script load enters through no door: loadMap calls loadRoomMetaTilesTemplated with A = 0.
+    self:install_doors(authored and room or nil, 0)
     self.active_room, self.departing_from = authored and room or nil, nil
     self.current = { actors = lifecycle.entries, lifecycle = lifecycle, respawn = respawn,
         spawn_types = previous.spawn_types, spawns = previous.spawns,
