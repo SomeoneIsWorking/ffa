@@ -1,7 +1,6 @@
 local Input = require("love.input")
 local Simulation = require("love.game.simulation")
 local Attack = require("love.game.attack")
-local PropCollision = require("love.world.prop_collision")
 local Walkability = require("love.world.walkability")
 local ActiveAttack = require("love.game.active_attack")
 local AttackRuntime = require("love.game.attack_runtime")
@@ -25,6 +24,7 @@ local RomSetup = require("love.app.rom_setup")
 local RoomArea = require("love.app.room_area")
 local SessionBootstrap = require("love.app.session_bootstrap")
 local RoomStoryBootstrap = require("love.app.room_story_bootstrap")
+local WorldMapInstall = require("love.app.world_map_install")
 local Diorama = require("love.render.diorama")
 local RomSetupRender = require("love.render.rom_setup")
 local StatusRender = require("love.render.status")
@@ -96,13 +96,13 @@ function App.new(filesystem, arguments)
         rom_bytes = nil,
         item_tables = nil,
         progression_tables = nil,
-        map_collision = nil,
         behavior_table = nil,
         projectile_definitions = nil,
         attack_frame = nil,
         attack_programs = nil,
         item_attack_frames = nil,
         accumulator = 0,
+        world_maps = nil,
         world = nil,
         props = {},
         prop_collision = nil,
@@ -171,14 +171,12 @@ function App:start_new_game()
         started.player_effects, started.room_session
     self.attack_runtime:configure(started.combat, started.random_state,
         function(anchor) return self.world:source_pixel_position(anchor) end,
-        function(flags, source, anchor)
-            return started.attack_collision:preflight(flags, source, anchor)
-        end,
+        function(flags, source, anchor) return self.attack_collision:preflight(flags, source, anchor) end,
         function(request_id) return self.audio_session:sound_effect(request_id) end)
     self.projectile_runtime:configure(self.projectile_definitions, self.world, self.random_state,
         self.player_combat, self.prop_collision)
     self.player_menu:set_inventory(self.inventory)
-    self.simulation = Simulation.new(self.world.spawn, self.world, self.prop_collision)
+    self.simulation = Simulation.new(self.world_maps.spawn, self.world, self.prop_collision)
     -- `poses`/`status` are render handles, not state: the sprite set and the authoritative
     -- wPlayerSpecialFlags owner, both minted once per new game and restored in place on load. Without the
     -- status handle the Moogle pose family and the Dark palette are unselectable.
@@ -193,6 +191,7 @@ function App:start_new_game()
         Walkability.step_query(self.world, self.prop_collision),
         function(position) return self.world:source_pixel_position(position) end)
     self.last_shield_contact = nil
+    WorldMapInstall.install(self, self.world_maps:entry(self.world_maps.spawn.map))
     local activated = self:activate_room(true)
     if not activated.ok then
         self:clear_session()
@@ -233,6 +232,7 @@ function App:restore_save(snapshot)
     end
     local restored = SessionSnapshot.restore(self, snapshot)
     if not restored.ok or not self.room_session then return restored end
+    WorldMapInstall.install(self, self.room_session:enter_map(snapshot.map))
     local activated = self:activate_room(true)
     if not activated.ok then
         self.error_message = activated.error
@@ -383,9 +383,8 @@ function App:load(rom_bytes)
         self.error_message = decoded.error
         return
     end
-    self.world = decoded.world
-    self.map_art = decoded.map_art
-    self.room_art_runtime = decoded.room_art_runtime
+    self.world_maps = decoded.world_maps
+    WorldMapInstall.install(self, self.world_maps:entry(self.world_maps.spawn.map))
     if decoded.hud_tiles then
         local font, font_error = FfaFont.new(decoded.hud_tiles)
         assert(font, font_error)
@@ -394,8 +393,6 @@ function App:load(rom_bytes)
         assert(hud, hud_error)
         self.status_hud = hud
     end
-    self.props = decoded.props
-    self.prop_collision = PropCollision.new(self.props)
     self.player_poses = decoded.player_poses
     self.behavior_table = decoded.behavior_table
     self.projectile_definitions = decoded.projectile_definitions
@@ -404,7 +401,6 @@ function App:load(rom_bytes)
     self.item_attack_frames = decoded.item_attack_frames
     self.item_tables = decoded.item_tables
     self.progression_tables = decoded.progression_tables
-    self.map_collision = decoded.map_collision
     if self.rom_ready then
         self.rom_setup.ready = true
         self.rom_setup.status = ""

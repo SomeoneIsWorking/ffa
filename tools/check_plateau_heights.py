@@ -192,12 +192,11 @@ def check_anchors(anchors: list[tuple[int, int, float]], labels: list[list[int]]
                            f"components; first missing component {missing[0]}")
 
 
-def decode_map_grid(rom: Rom) -> list[list[int]]:
-    """Map $00 as one 160x128 metatile grid, decoded room by room through the kept room decoder."""
-    header = read_map_headers(rom)[0]
+def decode_map_grid(rom: Rom, map_index: int) -> list[list[int]]:
+    """One map as a single metatile grid of its rooms, decoded room by room through the kept room
+    decoder; the room grid is the map's own header."""
+    header = read_map_headers(rom)[map_index]
     rooms = read_map_rooms(rom, header)
-    if (rooms.width, rooms.height) != (16, 16):
-        raise PlateauError(f"map $00 grid is {rooms.width}x{rooms.height}, expected 16x16")
     grid: list[list[int]] = []
     for room_z in range(rooms.height):
         rows: list[list[int]] = [[] for _ in range(ROOM_CELLS_H)]
@@ -312,7 +311,7 @@ def main() -> int:
         anchors = parse_plateau_heights(args.plateau_heights.read_text(encoding="utf-8"),
                                         args.plateau_heights.name)
         rom = Rom(path.read_bytes())
-        grid = decode_map_grid(rom)
+        grid = decode_map_grid(rom, 0x00)
         metatiles = read_metatiles(rom, read_map_headers(rom)[0])
         transitions = transition_metatiles(metatiles, args.class_def, args.slope_def)
         labels, sizes = label_horizontal_components(grid, transitions)

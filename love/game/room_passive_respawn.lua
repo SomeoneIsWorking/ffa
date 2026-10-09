@@ -1,6 +1,6 @@
 -- Port enhancement, not guest behaviour (issue 0159): in an ordinary area each dead activation spawn
 -- returns at its own spawn point once the player is RESPAWN_DISTANCE away. Quest areas never refill.
-local Scripts = require("love.assets.map00_room_scripts")
+local Scripts = require("love.assets.room_scripts")
 local Roster = require("love.game.room_npc_roster")
 
 local Respawn = {}

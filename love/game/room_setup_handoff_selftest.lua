@@ -6,7 +6,7 @@
 local FlagConditions = require("love.game.script_flag_conditions")
 local Program = require("love.assets.room_story_program")
 local Runner = require("love.game.room_story_runner")
-local Scripts = require("love.assets.map00_room_scripts")
+local Scripts = require("love.assets.room_scripts")
 local SetupRuntime = require("love.game.room_setup_runtime")
 
 local Selftest = {}
@@ -83,7 +83,7 @@ local function guest_entry(rom, record, assignment)
 end
 
 function Selftest.run(rom)
-    local scripts = assert(Scripts.decode(rom))
+    local scripts = assert(Scripts.decode(rom, 0x00))
     local rooms, assignments, entries = 0, 0, 0
     for index, record in ipairs(scripts.rooms) do
         if record.unsupported then
@@ -110,7 +110,7 @@ function Selftest.run(rom)
         end
     end
     -- room (7,3), script_03e8: wScriptFlags04.2 (34) clear jumps to 0e:50ad past the tower sinking.
-    local tower = scripts.rooms[3 * 16 + 7 + 1]
+    local tower = Scripts.record(scripts, { x = 7, z = 3 })
     local new_game = SetupRuntime.evaluate(tower.setup_program, flag_store({}))
     local sinking = SetupRuntime.evaluate(tower.setup_program, flag_store({ [34] = true }))
     assert(new_game.story_entry == 0x390AD and sinking.story_entry == 0x38FB6,

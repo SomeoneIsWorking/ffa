@@ -29,6 +29,11 @@ function Simulation.new(start_position, navigation, obstruction)
     }, Simulation)
 end
 
+-- The authored map the player walks; a room load to another map rebinds it.
+function Simulation:bind_world(navigation, obstruction)
+    self.navigation, self.obstruction = navigation, obstruction
+end
+
 function Simulation:set_form(form)
     if not PlayerForm.is_valid(form) then
         return { ok = false, error = "unknown player form " .. tostring(form) }

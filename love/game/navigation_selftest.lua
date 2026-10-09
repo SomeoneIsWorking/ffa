@@ -5,7 +5,7 @@ local Selftest = {}
 
 function Selftest.run(world)
     assert(world:floor_at({ x = 1, y = 0, z = 1 }) == 0)
-    local simulation = Simulation.new(world.spawn, world)
+    local simulation = Simulation.new({ x = 1, y = 0, z = 1 }, world)
     assert(simulation:tick({ right = true, left = true, up = true, down = true }))
     assert(simulation.position.x == 1 + Simulation.STEP)
     assert(simulation.facing == Simulation.FACING.east)

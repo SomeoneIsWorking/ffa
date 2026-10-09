@@ -1,4 +1,5 @@
-local Scripts = require("love.assets.map00_room_scripts")
+local Scripts = require("love.assets.room_scripts")
+local MapHeader = require("love.assets.map_header")
 local Spawn = require("love.assets.npc_spawn")
 local Context = require("love.game.room_npc_context")
 local Transaction = require("love.game.room_spawn_transaction")
@@ -21,9 +22,20 @@ end
 local function decoder_rom()
     local bytes = {}
     for index = 1, 0x40000 do bytes[index] = "\0" end
-    local map = Scripts.MAP_FILE_OFFSET + 4
-    for room = 0, 255 do put_u16(bytes, map + room * 4, 0x5000) end
-    put_u16(bytes, Scripts.MAP_BANK * 0x4000 + 0x1000, 0)
+    -- Map $00's header names a 16x16 RLE room table at 05:4000 whose rooms all run script 0.
+    local map_header = MapHeader.bank_offset(MapHeader.BANK, MapHeader.ADDRESS)
+    put_u16(bytes, map_header, 0x4000)
+    put_u16(bytes, map_header + 3, 0x4100)
+    put(bytes, map_header + 5, 1)
+    put(bytes, map_header + 6, 0x05)
+    put_u16(bytes, map_header + 7, 0x4000)
+    local room_table = MapHeader.bank_offset(0x05, 0x4000)
+    for index, value in ipairs({ MapHeader.ENCODING_RLE, 3, 16, 16 }) do put(bytes, room_table + index - 1, value) end
+    for room = 0, 255 do
+        put_u16(bytes, room_table + 4 + room * 4, 0x5000)
+        put_u16(bytes, room_table + 6 + room * 4, 0x5002)
+    end
+    put_u16(bytes, MapHeader.bank_offset(0x05, 0x5000), 0)
     local pointers = require("love.assets.script_pointers")
     for index = 0, pointers.COUNT - 1 do put_u16(bytes, pointers.FILE_OFFSET + index * 2, 0x03DF) end
     local script = 0x0D * 0x4000 + 0x03DF
@@ -61,10 +73,10 @@ function Selftest.run()
     assert(near.ok and not near.allowed and near.reason == "player_proximity")
     assert(far.ok and far.allowed)
     local rom = decoder_rom()
-    local scripts, script_error = Scripts.decode(rom)
+    local scripts, script_error = Scripts.decode(rom, 0x00)
     assert(scripts, script_error)
     assert(Scripts.validate(scripts).ok and #scripts.rooms == 256)
-    local room = scripts.rooms[88]
+    local room = Scripts.record(scripts, { x = 7, z = 5 })
     assert(room.room.x == 7 and room.room.z == 5 and room.script_index == 0
         and room.setup_program and #room.setup_program.instructions == 5
         and room.setup_program.instructions[1].op == "if_flags"

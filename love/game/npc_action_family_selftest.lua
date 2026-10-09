@@ -18,7 +18,7 @@ local NpcBehavior = require("love.game.npc_behavior")
 local NpcRoster = require("love.assets.npc_roster")
 local Random = require("love.game.random")
 local RoomRoster = require("love.game.room_npc_roster")
-local Scripts = require("love.assets.map00_room_scripts")
+local Scripts = require("love.assets.room_scripts")
 local SetupRuntime = require("love.game.room_setup_runtime")
 local Spawn = require("love.assets.npc_spawn")
 local SpawnableAssets = require("love.assets.npc_spawnable_assets")
@@ -381,7 +381,7 @@ end
 -- owners. Rooms are walked in source order and the first roster whose actors reach a high family is
 -- the proof; nothing here names a room or an NPC type.
 local function check_roster_selects_high_families(rom, behavior_rows, world, high_families)
-    local scripts = assert(Scripts.decode(rom))
+    local scripts = assert(Scripts.decode(rom, 0x00))
     local spawns = assert(Spawn.decode(rom))
     local assets = assert(SpawnableAssets.decode(rom, spawns))
     local progression = { get_script_flag = function() return { ok = true, set = false } end }
@@ -540,7 +540,7 @@ function Selftest.run()
             end
             return names
         end,
-    }, Selftest.TERRAIN_ROOT))
+    }, Selftest.TERRAIN_ROOT, 0x00))
     local types, types_with_high = check_every_source_npc_type_selects_only_ported_families(rom,
         behavior.rows)
     local roster, dispatched = check_roster_selects_high_families(rom, behavior.rows, world,

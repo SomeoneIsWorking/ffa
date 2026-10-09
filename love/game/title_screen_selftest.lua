@@ -65,7 +65,7 @@ end
 -- one-record-per-table shape love/save_selftest.lua uses, because Inventory refuses empty tables.
 local function snapshot_for(position_x)
     return {
-        version = SaveCodec.VERSION,
+        version = SaveCodec.VERSION, map = 0x00,
         position = { x = position_x, y = 0, z = 16 }, facing = "south",
         player_vitals = { current_hp = 7, max_hp = 19 },
         player_mana = { current_mana = 2, max_mana = 6 },

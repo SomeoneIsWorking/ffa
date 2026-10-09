@@ -1,13 +1,15 @@
 #!/usr/bin/env python3
-"""Per-room AoM height reference for hand-authoring map-$00 terrain.
+"""Per-room AoM height reference for hand-authoring terrain of any registered map.
 
     uv run --frozen python tools/aom_room_reference.py room 3,7       # report, draft, preview
     uv run --frozen python tools/aom_room_reference.py compare        # every authored room
     uv run --frozen python tools/aom_room_reference.py compare 3,6 3,7
+    uv run --frozen python tools/aom_room_reference.py --map 0e room 0,1
     uv run --frozen python tools/aom_room_reference.py tolerance      # re-derive the tolerance
     uv run --frozen python tools/aom_room_reference.py --selftest     # cache-free
 
-`room X,Y` writes under scratch/aom-reference/: a per-cell report (AoM floor median, spread and
+`--map` (hex, default 00) picks the FFA map and so its AoM registration
+(tools/aom_world_cache.py REGISTRATIONS). `room X,Y` writes under scratch/aom-reference/: a per-cell report (AoM floor median, spread and
 sample count in cell units, FFA metatile and land class), a draft `level-row` grid in the exact
 .terrain syntax, and a preview PNG of the FFA room art beside AoM's height map in both frames. The
 draft is a suggestion for a human; this tool never writes data/.
@@ -43,7 +45,8 @@ import aom_world_cache as cache                                         # noqa: 
 import check_plateau_heights as plateaus                                # noqa: E402
 from contact_sheet import point_arg, room_grid                          # noqa: E402
 from dump_room import render_room, write_png                            # noqa: E402
-from ffa_rom import Rom, RomError, read_map_headers, read_map_rooms, read_metatiles  # noqa: E402
+from ffa_rom import (Rom, RomError, map_arg, read_map_headers, read_map_rooms,  # noqa: E402
+                     read_metatiles)
 from ffa_room_cells import LAND_LABELS, land_class                      # noqa: E402
 
 OUT_DIR = ROOT / "scratch/aom-reference"
@@ -97,17 +100,17 @@ def heights_by_sample(projected: dict[int, set[tuple[int, int]]]) -> dict[tuple[
     return {sample: level for level, samples in projected.items() for sample in samples}
 
 
-def sample_columns(rooms: list[cache.CacheRoom], columns: set[int], with_visual: bool) \
+def sample_columns(rooms: list[cache.CacheRoom], grid: tuple[int, int], columns: set[int], with_visual: bool) \
         -> tuple[dict[str, dict[tuple[int, int], int]], dict[tuple[int, int], int]]:
     """Floor height per lattice sample in both frames (and the visual surface) for room columns.
 
     The source projection only moves samples along z, so a column of rooms is self-contained.
     """
     selected = [room for room in rooms if room.x in columns]
-    floors, _, rejected = cache.rasterize_floors(selected, PER_CELL)
+    floors, _, rejected = cache.rasterize_floors(selected, grid, PER_CELL)
     if rejected:
         raise RoomReferenceError(f"{rejected} floor samples fell outside their own room")
-    projected, _, _ = cache.visible_source_floors(floors, PER_CELL)
+    projected, _, _ = cache.visible_source_floors(floors, grid, PER_CELL)
     world: dict[tuple[int, int], int] = {}
     for level, samples in floors.items():
         for sample in samples:
@@ -115,7 +118,7 @@ def sample_columns(rooms: list[cache.CacheRoom], columns: set[int], with_visual:
                 world[sample] = level
     visual = {}
     if with_visual:
-        visual = heights_by_sample(cache.visual_source_heights(selected, PER_CELL)[0])
+        visual = heights_by_sample(cache.visual_source_heights(selected, grid, PER_CELL)[0])
     return {"source": heights_by_sample(projected), "world": world}, visual
 
 
@@ -158,8 +161,8 @@ class FfaRoom:
         self.tiles, self.words, self.rows = tiles, words, rows
 
 
-def read_ffa_room(rom: Rom, room_x: int, room_y: int) -> FfaRoom:
-    header = read_map_headers(rom)[0]
+def read_ffa_room(rom: Rom, map_index: int, room_x: int, room_y: int) -> FfaRoom:
+    header = read_map_headers(rom)[map_index]
     metatiles = read_metatiles(rom, header)
     tiles = room_grid(rom, header, read_map_rooms(rom, header), room_x, room_y)
     words = [metatiles[tile].attr_a | metatiles[tile].attr_b << 8 for tile in tiles]
@@ -168,8 +171,10 @@ def read_ffa_room(rom: Rom, room_x: int, room_y: int) -> FfaRoom:
 
 # ---- report, draft, preview ----------------------------------------------------------------------
 
-def room_report(room_x: int, room_y: int, references: dict, ffa: FfaRoom, digest: str) -> str:
-    lines = [f"# AoM reference for FFA map $00 room ({room_x},{room_y}); M0000 cache "
+def room_report(registration: cache.Registration, room_x: int, room_y: int, references: dict, ffa: FfaRoom,
+                digest: str) -> str:
+    lines = [f"# AoM reference for FFA map ${registration.ffa_map:02x} room ({room_x},{room_y}); "
+             f"M{registration.aom_map:04d} cache "
              f"sha256 {digest[:16]}..., {PER_CELL} samples per cell edge.",
              "# Heights are cell units: collision-floor median, spread (max-min) and sample count "
              f"out of {SAMPLES_PER_CELL} per frame; 'visual' is AoM's projected visual surface.",
@@ -200,9 +205,9 @@ def room_report(room_x: int, room_y: int, references: dict, ffa: FfaRoom, digest
     return "\n".join(lines) + "\n"
 
 
-def draft_document(room_x: int, room_y: int, reference, ffa: FfaRoom, quantum: float,
+def draft_document(map_index: int, room_x: int, room_y: int, reference, ffa: FfaRoom, quantum: float,
                    frame: str) -> str:
-    lines = [f"# DRAFT from tools/aom_room_reference.py for map $00 room ({room_x},{room_y}).",
+    lines = [f"# DRAFT from tools/aom_room_reference.py for map ${map_index:02x} room ({room_x},{room_y}).",
              f"# A suggestion only: AoM {frame}-frame medians snapped to "
              f"{quantum:g} cell; '.' is wall or under-half AoM cover.",
              "# FFA collision is the walkability authority; make every '#' cell below unreachable "
@@ -317,7 +322,7 @@ local fs = {
         return items
     end,
 }
-local world = Terrain.from_filesystem(fs, "data/diorama/terrain")
+local world = Terrain.from_filesystem(fs, "data/diorama/terrain", MAP)
 for key in pairs(world.rooms) do io.write("room ", key, "\n") end
 for line in io.lines() do
     local x, z = line:match("^(%S+) (%S+)$")
@@ -327,14 +332,14 @@ end
 """
 
 
-def authored_floors(queries: list[tuple[float, float]]) \
+def authored_floors(map_index: int, queries: list[tuple[float, float]]) \
         -> tuple[list[tuple[int, int]], dict[tuple[float, float], float | None]]:
-    """(authored rooms, floor_at per query point), answered by love/world/terrain.lua itself."""
+    """(authored rooms, floor_at per query point) of one map, answered by love/world/terrain.lua."""
     luajit = shutil.which("luajit")
     if luajit is None:
         raise RoomReferenceError("luajit is not installed (Fedora: sudo dnf install luajit; "
                                  "Debian/Ubuntu: sudo apt install luajit; macOS: brew install luajit)")
-    result = subprocess.run([luajit, "-e", LUA_FLOORS], cwd=ROOT, check=False, text=True,
+    result = subprocess.run([luajit, "-e", f"MAP = {map_index}", "-e", LUA_FLOORS], cwd=ROOT, check=False, text=True,
                             capture_output=True,
                             input="".join(f"{x!r} {z!r}\n" for x, z in queries))
     if result.returncode != 0:
@@ -352,8 +357,8 @@ def authored_floors(queries: list[tuple[float, float]]) \
     return sorted(rooms), floors
 
 
-def authored_rooms() -> list[tuple[int, int]]:
-    return authored_floors([])[0]
+def authored_rooms(map_index: int) -> list[tuple[int, int]]:
+    return authored_floors(map_index, [])[0]
 
 
 class RoomComparison:
@@ -391,11 +396,12 @@ def cell_centres(rooms: list[tuple[int, int]]) -> list[tuple[float, float]]:
 
 # ---- commands ------------------------------------------------------------------------------------
 
-def load_cache(path: pathlib.Path) -> tuple[str, list[cache.CacheRoom]]:
+def load_cache(registration: cache.Registration, path: pathlib.Path | None) -> tuple[str, list[cache.CacheRoom]]:
+    path = path or registration.cache_path
     if not path.is_file():
-        raise RoomReferenceError(f"no private AoM world cache at {path}. It is built from the "
-                                 f"player's own Vita archive and is gitignored; nothing was measured")
-    return cache.read_registered_cache(path)
+        raise RoomReferenceError(f"no private AoM world cache at {path}. Build it from the player's "
+                                 f"own AoM archive with tools/aom_world_import.py; nothing was measured")
+    return cache.read_registered_cache(registration, path)
 
 
 def load_rom(explicit: str | None) -> Rom:
@@ -408,20 +414,22 @@ def load_rom(explicit: str | None) -> Rom:
 
 def run_room(args) -> int:
     room_x, room_y = args.room
-    if not (0 <= room_x < cache.MAP_ROOMS_W and 0 <= room_y < cache.MAP_ROOMS_H):
-        raise RoomReferenceError(f"room ({room_x},{room_y}) is outside map $00's 16x16 rooms")
-    digest, rooms = load_cache(args.cache)
-    ffa = read_ffa_room(load_rom(args.rom), room_x, room_y)
-    floors, visual = sample_columns(rooms, {room_x}, with_visual=True)
+    registration = cache.registration(args.map)
+    if args.room not in registration.rooms:
+        raise RoomReferenceError(f"room ({room_x},{room_y}) is not one AoM M{registration.aom_map:04d} "
+                                 f"models for map ${args.map:02x}")
+    digest, rooms = load_cache(registration, args.cache)
+    ffa = read_ffa_room(load_rom(args.rom), args.map, room_x, room_y)
+    floors, visual = sample_columns(rooms, registration.grid, {room_x}, with_visual=True)
     references = {frame: room_reference(floors[frame], visual, room_x, room_y) for frame in FRAMES}
     reference = references[args.frame]
-    stem = args.out_dir / f"00-{room_x:02x}-{room_y:02x}"
+    stem = args.out_dir / f"{args.map:02x}-{room_x:02x}-{room_y:02x}"
     stem.parent.mkdir(parents=True, exist_ok=True)
     report = pathlib.Path(f"{stem}.report.tsv")
     draft = pathlib.Path(f"{stem}.suggest.terrain")
     image = pathlib.Path(f"{stem}.preview.png")
-    report.write_text(room_report(room_x, room_y, references, ffa, digest), encoding="utf-8")
-    draft.write_text(draft_document(room_x, room_y, reference, ffa, args.quantum, args.frame),
+    report.write_text(room_report(registration, room_x, room_y, references, ffa, digest), encoding="utf-8")
+    draft.write_text(draft_document(args.map, room_x, room_y, reference, ffa, args.quantum, args.frame),
                      encoding="utf-8")
     canvas = preview(references, ffa, floors, room_x, room_y, args.scale)
     write_png(image, canvas.rows(), canvas.width, canvas.height)
@@ -436,15 +444,17 @@ def run_room(args) -> int:
 
 
 def run_compare(args) -> int:
-    rooms = authored_rooms()
+    registration = cache.registration(args.map)
+    rooms = authored_rooms(args.map)
     if args.rooms:
         missing = [room for room in args.rooms if room not in rooms]
         if missing:
             raise RoomReferenceError(f"no authored terrain for {missing}")
         rooms = sorted(args.rooms)
-    _, cache_rooms = load_cache(args.cache)
-    heights, visual = sample_columns(cache_rooms, {room_x for room_x, _ in rooms}, with_visual=False)
-    _, floors = authored_floors(cell_centres(rooms))
+    _, cache_rooms = load_cache(registration, args.cache)
+    heights, visual = sample_columns(cache_rooms, registration.grid, {room_x for room_x, _ in rooms},
+                                     with_visual=False)
+    _, floors = authored_floors(args.map, cell_centres(rooms))
     results = [compare_room(room, room_reference(heights[args.frame], visual, *room), floors)
                for room in rooms]
     lines = ["room\tjudged\tover\tmax_abs\tmean_delta\tunder_half_aom\tno_authored_floor"]
@@ -466,8 +476,8 @@ def run_compare(args) -> int:
     lines.append(f"total\t{judged}\t{over}\t\t\t"
                  f"{sum(r.unjudged_floor for r in results)}\t{sum(r.no_authored for r in results)}")
     args.out_dir.mkdir(parents=True, exist_ok=True)
-    summary = args.out_dir / f"compare-{args.frame}.tsv"
-    cells = args.out_dir / f"compare-{args.frame}-cells.tsv"
+    summary = args.out_dir / f"compare-{args.map:02x}-{args.frame}.tsv"
+    cells = args.out_dir / f"compare-{args.map:02x}-{args.frame}-cells.tsv"
     summary.write_text("\n".join(lines) + "\n", encoding="utf-8")
     cells.write_text("\n".join(detail) + "\n", encoding="utf-8")
     print("\n".join(lines))
@@ -482,15 +492,19 @@ def run_compare(args) -> int:
 
 def run_tolerance(args) -> int:
     """Per-cell AoM median against the authored height inside each calibrated plateau component."""
+    if args.map != 0x00:
+        raise RoomReferenceError("the calibrated plateaus are map $00's")
+    registration = cache.registration(args.map)
     rom = load_rom(args.rom)
-    _, rooms = load_cache(args.cache)
+    _, rooms = load_cache(registration, args.cache)
     anchors = plateaus.parse_plateau_heights(plateaus.PLATEAU_PATH.read_text(encoding="utf-8"),
                                              plateaus.PLATEAU_PATH.name)
-    grid = plateaus.decode_map_grid(rom)
+    grid = plateaus.decode_map_grid(rom, args.map)
     labels, _ = plateaus.label_horizontal_components(grid, plateaus.transition_metatiles(
-        read_metatiles(rom, read_map_headers(rom)[0]), plateaus.CLASS_DEF, plateaus.SLOPE_DEF))
+        read_metatiles(rom, read_map_headers(rom)[args.map]), plateaus.CLASS_DEF, plateaus.SLOPE_DEF))
     authored = {labels[z][x]: height for x, z, height in anchors}
-    heights, visual = sample_columns(rooms, set(range(cache.MAP_ROOMS_W)), with_visual=False)
+    heights, visual = sample_columns(rooms, registration.grid, set(range(registration.grid[0])),
+                                     with_visual=False)
     floor = heights["source"]
     per_component: dict[int, list[float]] = {component: [] for component in authored}
     for z, row in enumerate(labels):
@@ -528,7 +542,7 @@ def selftest() -> int:
     triangles = [(*quad[0], *quad[1], *quad[2], cache.FLOOR_MASK),
                  (*quad[0], *quad[2], *quad[3], cache.FLOOR_MASK)]
     room = cache.CacheRoom(0, 0, [], triangles)
-    heights, visual = sample_columns([room], {0}, with_visual=False)
+    heights, visual = sample_columns([room], (1, 1), {0}, with_visual=False)
     reference = room_reference(heights["source"], visual, 0, 0)
     world = room_reference(heights["world"], visual, 0, 0)
     check(world[2][0].median == 2.0 and world[0][0].count == 0 and world[4][2].judged,
@@ -572,7 +586,8 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--selftest", action="store_true")
-    parser.add_argument("--cache", type=pathlib.Path, default=cache.DEFAULT_CACHE)
+    parser.add_argument("--map", type=map_arg, default=0x00, help="FFA map, hex (default 00)")
+    parser.add_argument("--cache", type=pathlib.Path, help="default: the map's registered cache")
     parser.add_argument("--rom", help="FFA ROM (else $FFA_ROM, else the FFA-Disassembly rom.gb)")
     parser.add_argument("--out-dir", type=pathlib.Path, default=OUT_DIR)
     commands = parser.add_subparsers(dest="command")

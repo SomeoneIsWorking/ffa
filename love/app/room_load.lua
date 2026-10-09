@@ -3,6 +3,7 @@
 -- love/game/room_load_sequence.lua). The room session moves the location; this composes the player,
 -- the attack table and the live area around it.
 local RoomArea = require("love.app.room_area")
+local WorldMapInstall = require("love.app.world_map_install")
 
 local RoomLoad = {}
 
@@ -22,7 +23,7 @@ function RoomLoad.place(app, command)
     -- Offstage the player keeps its last authored position; nothing simulates or draws it there.
     local position
     if app.room_session:authors(location) then
-        position = app.world:position_from_source(location.room, source)
+        position = app.world_maps:entry(location.map).world:position_from_source(location.room, source)
         if not position then
             return failure(string.format("room load target map $%02x room (%d,%d) source (%d,%d) has no authored floor",
                 command.map, command.room_x, command.room_y, source.x, source.y))
@@ -30,6 +31,7 @@ function RoomLoad.place(app, command)
     end
     local loaded = app.room_session:load(location)
     if not loaded.ok then return loaded end
+    if loaded.map_changed then WorldMapInstall.install(app, app.world_maps:entry(location.map)) end
     if position and not app.simulation:place(position) then
         return failure("room load could not place the player")
     end

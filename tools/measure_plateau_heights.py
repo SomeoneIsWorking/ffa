@@ -35,13 +35,15 @@ sys.path.insert(0, str(ROOT / "tools"))
 import check_plateau_heights as ffa                                # noqa: E402
 from aom_world_cache import (CACHE_COLLISION_TRIANGLE, CACHE_HEADER,  # noqa: E402
                              CACHE_MAGIC, CACHE_ROOM, CACHE_VERSION, CACHE_VISUAL_TRIANGLE,
-                             DEFAULT_CACHE, CacheError, rasterize_floors, read_cache,
-                             read_registered_cache, visible_source_floors, visual_source_heights)
+                             CacheError, rasterize_floors, read_cache, read_registered_cache,
+                             registration, visible_source_floors, visual_source_heights)
 from check_plateau_heights import PlateauError, RomError           # noqa: E402
 
 # One FFA room is 10x8 metatile cells and four samples per cell is the rate the plateau table was
 # calibrated at, so every elevation here is measured in quarter cells.
 VOXELS_PER_CELL = 4
+# The plateau table calibrates map $00 against its AoM registration.
+OVERWORLD = registration(0x00)
 
 
 def component_medians(labels: list[list[int]], sizes: list[int],
@@ -86,16 +88,16 @@ def selftest() -> int:
         map_index, width, height, digest, rooms = read_cache(path)
         check((map_index, width, height) == (0, 1, 1) and len(digest) == 64 and len(rooms) == 1,
               "a one-room cache decodes")
-        occupied, retained, rejected = rasterize_floors(rooms, VOXELS_PER_CELL)
+        occupied, retained, rejected = rasterize_floors(rooms, (1, 1), VOXELS_PER_CELL)
         check(occupied.get(4) == {(0, 16), (0, 17), (0, 18), (0, 19), (1, 17), (1, 18),
                                   (1, 19), (2, 18), (2, 19), (3, 19)} and 0 in occupied,
               f"a flat 1-cell floor at height 1 quantizes to level 4 quarters: {occupied}")
         check(rejected == 0 and retained == sum(len(cells) for cells in occupied.values()),
               f"every retained sample is inside its own room cell ({retained} retained)")
-        projected, clipped, occluded = visible_source_floors(occupied, VOXELS_PER_CELL)
+        projected, clipped, occluded = visible_source_floors(occupied, (1, 1), VOXELS_PER_CELL)
         check(0 not in projected and 4 in projected and clipped == 0 and occluded >= 1,
               f"the level-0 floor is occluded by the higher one: {projected}")
-        visual, faces = visual_source_heights(rooms, VOXELS_PER_CELL)
+        visual, faces = visual_source_heights(rooms, (1, 1), VOXELS_PER_CELL)
         check(faces == 1 and 4 in visual, "the visual fallback samples the flat triangle once")
         # The label grid must span the sampled rows: the floors sit at world z 4..5, which is
         # component cell (0,4), so five stacked one-cell components share the label.
@@ -122,7 +124,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--rom", help="FFA ROM (else $FFA_ROM, else the FFA-Disassembly rom.gb)")
-    parser.add_argument("--cache", type=pathlib.Path, default=DEFAULT_CACHE)
+    parser.add_argument("--cache", type=pathlib.Path, default=OVERWORLD.cache_path)
     parser.add_argument("--plateau-heights", type=pathlib.Path, default=ffa.PLATEAU_PATH)
     parser.add_argument("--out", type=pathlib.Path,
                         default=ROOT / "scratch/terrain/aom-height-reference.tsv")
@@ -144,7 +146,7 @@ def main() -> int:
         anchors = ffa.parse_plateau_heights(args.plateau_heights.read_text(encoding="utf-8"),
                                             args.plateau_heights.name)
         rom = ffa.Rom(rom_path.read_bytes())
-        grid = ffa.decode_map_grid(rom)
+        grid = ffa.decode_map_grid(rom, 0x00)
         header = ffa.read_map_headers(rom)[0]
         labels, sizes = ffa.label_horizontal_components(
             grid, ffa.transition_metatiles(ffa.read_metatiles(rom, header),
@@ -153,12 +155,12 @@ def main() -> int:
         base = ffa.boundary_base(sizes, labels)
         component_of = {labels[z][x]: (x, z, height) for x, z, height in anchors}
 
-        digest, rooms = read_registered_cache(args.cache)
-        world_floors, retained, rejected = rasterize_floors(rooms, VOXELS_PER_CELL)
-        collision_projected, clipped, occluded = visible_source_floors(world_floors,
+        digest, rooms = read_registered_cache(OVERWORLD, args.cache)
+        world_floors, retained, rejected = rasterize_floors(rooms, OVERWORLD.grid, VOXELS_PER_CELL)
+        collision_projected, clipped, occluded = visible_source_floors(world_floors, OVERWORLD.grid,
                                                                        VOXELS_PER_CELL)
         collision = component_medians(labels, sizes, collision_projected)
-        visual_projected, visual_faces = visual_source_heights(rooms, VOXELS_PER_CELL)
+        visual_projected, visual_faces = visual_source_heights(rooms, OVERWORLD.grid, VOXELS_PER_CELL)
         visual = component_medians(labels, sizes, visual_projected)
     except (IndexError, KeyError, OSError, RomError, PlateauError, CacheError,
             struct.error) as error:

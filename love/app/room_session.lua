@@ -1,4 +1,4 @@
-local Scripts = require("love.assets.map00_room_scripts")
+local Scripts = require("love.assets.room_scripts")
 local Spawns = require("love.assets.npc_spawn")
 local SpawnableAssets = require("love.assets.npc_spawnable_assets")
 local Roster = require("love.game.room_npc_roster")
@@ -18,26 +18,41 @@ local function failure(message)
     return { ok = false, error = message }
 end
 
-function RoomSession.from_rom(rom, obstruction, world, progression, inventory, random, behavior_table,
-    audio)
-    local scripts, scripts_error = Scripts.decode(rom)
-    if not scripts then return nil, scripts_error end
+-- `world_maps` is the authored registry (love/world/world_maps.lua); each authored map's room records
+-- are decoded here, and the session's location chooses which map's world, props and records are live.
+function RoomSession.from_rom(rom, world_maps, progression, inventory, random, behavior_table, audio)
+    local scripts = {}
+    for _, map in ipairs(world_maps.order) do
+        local decoded, scripts_error = Scripts.decode(rom, map)
+        if not decoded then return nil, scripts_error end
+        scripts[map] = decoded
+    end
     local spawns, spawns_error = Spawns.decode(rom)
     if not spawns then return nil, spawns_error end
     local npcs, npcs_error = SpawnableAssets.decode(rom, spawns)
     if not npcs then return nil, npcs_error end
     local chest, chest_error = ChestBootstrap.decode(rom, progression, inventory, random, audio)
     if not chest then return nil, chest_error end
-    return setmetatable({ obstruction = obstruction, scripts = scripts, spawns = spawns,
-        npcs = npcs, chest_assets = chest.assets, runner = chest.runner, world = world,
+    local session = setmetatable({ world_maps = world_maps, scripts_by_map = scripts, spawns = spawns,
+        npcs = npcs, chest_assets = chest.assets, runner = chest.runner,
         progression = progression, random = random, behavior_table = behavior_table,
         history = ClearedHistory.new(), census = EnemyCensus.new(), departing_from = nil,
         active_room = nil, current = nil, location = nil }, RoomSession)
+    session:enter_map(world_maps.spawn.map)
+    return session
 end
 
--- Whether a guest location has an authored world to stand in. Only map $00 has one today (issue 0168).
+-- Makes an authored map the one the session's areas, walkability and room records come from.
+function RoomSession:enter_map(map)
+    local entry = assert(self.world_maps:entry(map), string.format("map $%02x has no authored world", map))
+    self.map, self.world, self.obstruction, self.scripts = map, entry.world, entry.prop_collision,
+        self.scripts_by_map[map]
+    return entry
+end
+
+-- Whether a guest location has an authored world to stand in (issue 0168).
 function RoomSession:authors(location)
-    return self.world:has_room(location.map, location.room)
+    return self.world_maps:authors(location)
 end
 
 -- The location the session stands in when no authored world holds it, or nil.
@@ -71,7 +86,7 @@ function RoomSession:activate(position, force)
         assert(self.progression:set_script_flag(RoomSession.RECENTLY_CLEARED_FLAG, previous_flag.set).ok)
         return failure(message)
     end
-    local entered = self:enter_history(Scripts.MAP_NUMBER, room)
+    local entered = self:enter_history(self.map, room)
     if not entered.ok then return refuse(entered.error) end
     local roster, roster_error = Roster.from_room(self.npcs, self.scripts, self.spawns,
         self.obstruction, room, position, self.world, self.progression, self.random, self.behavior_table)
@@ -91,7 +106,7 @@ function RoomSession:activate(position, force)
     if not committed.ok then return refuse(committed.error) end
     assert(self.census:prime(records).ok)
     self.active_room, self.departing_from = room, nil
-    self.location = { map = Scripts.MAP_NUMBER, room = { x = room.x, z = room.z }, offstage = false }
+    self.location = { map = self.map, room = { x = room.x, z = room.z }, offstage = false }
     self.current = { actors = roster.entries, lifecycle = lifecycle, respawn = respawn,
         spawn_types = roster.activation.spawn_types,
         spawns = roster.spawns,
@@ -104,7 +119,7 @@ function RoomSession:activate(position, force)
 end
 
 function RoomSession:record(room)
-    return self.scripts.rooms[room.z * 16 + room.x + 1]
+    return Scripts.record(self.scripts, room)
 end
 
 -- $F3/$F4's room half, applied at the final setup: loadMap 00:26DC enters the cleared history
@@ -120,19 +135,23 @@ function RoomSession:load(location)
     if not previous then return failure("room load has no active area to leave") end
     local records, records_error = previous.lifecycle:runtime_records()
     if not records then return failure(records_error) end
-    local lifecycle, lifecycle_error = Lifecycle.new({}, self.chest_assets, self.random, self.world)
-    if not lifecycle then return failure(lifecycle_error) end
     local authored = self:authors(location)
-    local record = authored and self:record(location.room) or nil
+    -- An authored target on another map brings that map's world, props and room records with it.
+    local world = authored and self.world_maps:entry(location.map).world or self.world
+    local lifecycle, lifecycle_error = Lifecycle.new({}, self.chest_assets, self.random, world)
+    if not lifecycle then return failure(lifecycle_error) end
+    local record = authored and Scripts.record(self.scripts_by_map[location.map], location.room) or nil
     local respawn
     if record then
         local respawn_error
-        respawn, respawn_error = PassiveRespawn.new(record, {}, {}, lifecycle, self.npcs, self.world)
+        respawn, respawn_error = PassiveRespawn.new(record, {}, {}, lifecycle, self.npcs, world)
         if not respawn then return failure(respawn_error) end
     end
     local entered = self:enter_history(location.map, location.room)
     if not entered.ok then return entered end
     assert(self.census:prime(records).ok)
+    local map_changed = authored and location.map ~= self.map
+    if map_changed then self:enter_map(location.map) end
     local room = { x = location.room.x, z = location.room.z }
     self.location = { map = location.map, room = room, offstage = not authored }
     self.active_room, self.departing_from = authored and room or nil, nil
@@ -140,7 +159,8 @@ function RoomSession:load(location)
         spawn_types = previous.spawn_types, spawns = previous.spawns,
         script_index = record and record.script_index, room = authored and room or nil,
         all_enemies_defeated_story = record and record.all_enemies_defeated_story }
-    return { ok = true, changed = true, offstage = not authored, location = self.location, current = self.current }
+    return { ok = true, changed = true, offstage = not authored, map_changed = map_changed,
+        location = self.location, current = self.current }
 end
 
 -- loadRoomMetaTilesRLE 00:242B: flag 7 is cleared, then set when the area was cleared recently.

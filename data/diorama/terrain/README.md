@@ -1,10 +1,17 @@
-# Hand-authored map-$00 terrain
+# Hand-authored terrain
 
-`00-XX-YY.terrain` (hex room coordinates) is one FFA room of 10x8 cells; `00-map.terrain` would
-hold map-space `support` loops that cross rooms (map $00 has none, so the file is absent);
-`00.plateau-heights` is the C++ oracle's calibrated plateau table. `love/world/terrain.lua` is the
-shipping parser and the only walkability authority: `src/world/terrain_layout.cpp` reads the same
-files for the C++ oracle and also validates them.
+`MM-XX-YY.terrain` (hex guest map and room coordinates) is one FFA room of 10x8 cells;
+`MM-map.terrain` would hold that map's map-space `support` loops that cross rooms (no map has any, so
+the files are absent); `00.plateau-heights` is the C++ oracle's calibrated map-$00 plateau table.
+`love/world/terrain.lua` is the shipping parser and the only walkability authority, one `Terrain`
+per guest map; `src/world/terrain_layout.cpp` reads the same files for the C++ oracle and also
+validates them.
+
+A map is authored when it has a room file here; `love/world/world_maps.lua` discovers it, and its
+art, collision and room scripts are decoded from the player's ROM per map, so adding a map is data
+only. Authored today: map $00 (the overworld) and map $0E rooms (0,0) (1,0) (0,1) (1,1), Topple. A
+script load to any other location is offstage (issue 0156). `data/diorama/props/MM.props` holds a
+map's voxel props; `data/diorama/native-start.txt` the New Game spawn, on map $00.
 
 ## What a room file says
 
@@ -34,18 +41,38 @@ files for the C++ oracle and also validates them.
   `data/generated/ffa-terrain/00-map.terrain` is a stale private output of a deleted generator
   that nothing reads.
 
+## AoM registration per map
+
+Drafting reads AoM's collision for the FFA map through a registration in `tools/aom_world_cache.py`
+(`REGISTRATIONS`): the AoM map and the FFA rooms it models. Both registrations are the identity on
+room coordinates, because AoM's collision is map-absolute (AoM room (x, y) spans cells x*10..x*10+10
+and y*8..y*8+8, 30 AoM units per cell) and lands on the same FFA room:
+
+- `$00` is `M0000` rooms (0..15, 0..15); AoM's appended y=16 row has no FFA room.
+- `$0E` is `M0002` rooms (0,0) (1,0) (0,1) (1,1). Every FFA touch trigger of those rooms sits on an
+  AoM `EvBoxOne` door cell of the same room: script_0291 at 0E(0,1) cell (7,7) is `out_1`,
+  script_02a8 (7,2) and script_02a9 (3,4) are `in_2`/`in_1`, and 0E(0,0) (2,3), 0E(1,0) (6,4) and
+  (3,3) are the remaining door boxes. AoM's `mapjump(2,0,1,225,200)` from M0000 (8,7) lands at cell
+  (7.5, 6.7) of room (0,1); FFA's `$F4` from 00(8,7) lands at (7.5, 7.0). M0002 (3..7,0) are house
+  interiors FFA keeps in its generic interior maps $03/$04 (script_02a8 loads 04(0,1), script_02a9
+  03(0,0)), so they are not part of map $0E.
+
+The cache for each AoM map is built from the player's own archive by `tools/aom_world_import.py
+--archive PATH --aom-map N` (collision only; `sk1.mpk` or the Android APK holding it). Rebuilding
+M0000's collision reproduces the existing cache's 75143 triangles bit for bit.
+
 ## Drafting a room
 
-`tools/room_draft.py` (maintainer tool; needs the private AoM cache and the FFA ROM) drafts a
-complete room, checks it through the shipping parser and movement, and writes
-`scratch/room-draft/00-XX-YY.{terrain,review.txt}`:
+`tools/room_draft.py [--map MM]` (maintainer tool; needs the map's private AoM cache and the FFA
+ROM; `--map` defaults to 00) drafts a complete room, checks it through the shipping parser and
+movement, and writes `scratch/room-draft/MM-XX-YY.{terrain,review.txt}`:
 
 - `draft X,Y` drafts one room (a committed room is re-drafted as if absent, and the review shows the
   cell-by-cell difference); `batch ROOMS... [--rect X0,Y0:X1,Y1] [--app-gate]` drafts most-constrained
-  first, each draft constraining the next, and writes `batch-summary.tsv` (at least one committed
-  room must stay outside the batch: the shipping parser refuses a world with no cells); `check X,Y`
+  first, each draft constraining the next, and writes `batch-summary.tsv` (a map's first
+  rooms draft against an empty world); `check X,Y`
   checks a committed room; `promote X,Y` re-checks a reviewed draft with the App gate and copies it
-  here; `mask 3,7 3,8 7,3` regenerates `love/app/authored_reach_pilot_walkable.lua`.
+  here; `mask 3,7 3,8 7,3` regenerates map $00's `love/app/authored_reach_pilot_walkable.lua`.
 - Walkability, joins between cells and climbs come from AoM's collision only: ramps from sloped
   ground, ladders and vines from paired `$10` rails. A cell joins its neighbours only through its
   floor, the ground connected to its level, so a cliff foot inside a terrace cell is not a ramp.
@@ -62,13 +89,13 @@ complete room, checks it through the shipping parser and movement, and writes
 
 For a room the draft cannot settle:
 
-1. Look: `uv run --frozen python tools/aom_room_reference.py room X,Y` writes
-   `scratch/aom-reference/00-XX-YY.{report.tsv,suggest.terrain,preview.png}`: FFA art with blocked
+1. Look: `uv run --frozen python tools/aom_room_reference.py [--map MM] room X,Y` writes
+   `scratch/aom-reference/MM-XX-YY.{report.tsv,suggest.terrain,preview.png}`: FFA art with blocked
    cells tinted red, beside AoM's floor height in the source and world frames, and a draft
-   `level-row` grid. It needs the private AoM cache (`data/generated/aom/M0000.aomworld`).
+   `level-row` grid. It needs the map's private AoM cache (`data/generated/aom/M####.aomworld`).
 2. Author by hand from AoM's world-frame floors. Match the neighbouring rooms' levels along every
    seam AoM walks across.
-3. Check: `uv run --frozen python tools/aom_room_reference.py compare X,Y` lists every cell more
+3. Check: `uv run --frozen python tools/aom_room_reference.py [--map MM] compare X,Y` lists every cell more
    than 0.5 cell from the AoM median; keep only deliberate deviations and say why in the file's
    header. `luajit love/selftest.lua` must pass; `love/app/authored_reach_selftest.lua` walks the
    App from the spawn to story area (8,7), holds (3,8) and (7,3) in their own regions, which the

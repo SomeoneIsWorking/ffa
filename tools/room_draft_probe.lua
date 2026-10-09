@@ -2,24 +2,27 @@
 -- through the shipping parser, corridor rule, movement owner and prop collision.
 --
 -- stdin, one directive per line:
---   root DIR                  committed terrain directory (its 00-map.terrain and room files)
+--   map MM                    the guest map (hex) whose terrain is loaded; required
+--   root DIR                  committed terrain directory (its <map>-map.terrain and room files)
 --   hide NAME                 leave a committed room file out
 --   file PATH N               a virtual file at PATH; its N content lines follow
---   props PROPS VOXELS        load prop collision from these paths
+--   props                     load the map's authored prop collision
 --   room X Z                  bound the reach search to this room (repeatable)
 --   target X Z                the drafted room whose climbs are checked
 --   reach X Z                 report every cell of this room some loaded climb's corridor reaches
 --   floor X Z                 report floor_at and ground_at at this map position
 --   start X Z                 start a reach search here (map position)
---   spawn                     start a reach search at the terrain's New Game spawn
+--   spawn                     start a reach search at the New Game spawn; `spawn-map MM` when it is
+--                             on another map
 --   app ROM                   instead run love/app/authored_reach_selftest.lua over the overlay
 -- stdout: floor / climb / path / touch / reach / link / nofloor lines, or `app ok|fail TEXT`.
 package.path = "./?.lua;./?/init.lua;" .. package.path
 local Terrain = require("love.world.terrain")
+local WorldMaps = require("love.world.world_maps")
 
 local ROOM_W, ROOM_H, STEP = 10, 8, 1 / 16
 
-local root, hidden, virtual, props_paths = nil, {}, {}, nil
+local map, root, hidden, virtual, with_props = nil, nil, {}, {}, false
 local rooms, target, reach_room, floors, starts, app_rom, from_spawn = {}, nil, nil, {}, {}, nil, false
 
 local lines = {}
@@ -30,7 +33,9 @@ while index <= #lines do
     local words = {}
     for word in line:gmatch("%S+") do words[#words + 1] = word end
     local kind = words[1]
-    if kind == "root" then
+    if kind == "map" then
+        map = tonumber(words[2], 16)
+    elseif kind == "root" then
         root = words[2]
     elseif kind == "hide" then
         hidden[words[2]] = true
@@ -39,7 +44,7 @@ while index <= #lines do
         virtual[words[2]] = table.concat(lines, "\n", index + 1, index + count) .. "\n"
         index = index + count
     elseif kind == "props" then
-        props_paths = { words[2], words[3] }
+        with_props = true
     elseif kind == "room" then
         rooms[words[2] .. "," .. words[3]] = true
     elseif kind == "target" then
@@ -104,8 +109,19 @@ if app_rom then
     return
 end
 
-local world = Terrain.from_filesystem(fs, terrain_dir)
-if from_spawn then starts[#starts + 1] = { x = world.spawn.x, z = world.spawn.z } end
+assert(map, "the probe needs a map directive")
+-- A map whose first room is being drafted has no terrain yet; it answers like an empty world.
+local authored = false
+for _, authored_map in ipairs(Terrain.authored_maps(fs, terrain_dir)) do authored = authored or authored_map == map end
+local world = authored and Terrain.from_filesystem(fs, terrain_dir, map) or Terrain.new(map)
+if from_spawn then
+    local spawn = WorldMaps.read_spawn(fs)
+    if spawn.map == map then
+        starts[#starts + 1] = { x = spawn.x, z = spawn.z }
+    else
+        io.write(string.format("spawn-map %02x\n", spawn.map))
+    end
+end
 local function value(level)
     return level and string.format("%.17g", level) or "nil"
 end
@@ -120,11 +136,11 @@ end
 
 -- The target file's own climbs, parsed alone so their indices are the file's line order.
 if target then
-    local name = string.format("00-%02x-%02x.terrain", target.x, target.z)
+    local name = string.format("%02x-%02x-%02x.terrain", map, target.x, target.z)
     local own = Terrain.from_filesystem({
         read = fs.read, exists = fs.exists,
-        list = function() return { name, "00-map.terrain" } end,
-    }, terrain_dir)
+        list = function() return { name, string.format("%02x-map.terrain", map) } end,
+    }, terrain_dir, map)
     for climb_index, climb in ipairs(own.climbs) do
         io.write(string.format("climb %d %.17g %.17g %.17g %.17g %.17g %.17g %.17g\n", climb_index,
             climb.start_x, climb.start_z, climb.end_x, climb.end_z, climb.bottom, climb.top, climb.half_width))
@@ -191,10 +207,10 @@ end
 if #starts > 0 then
     local Reach = require("love.game.navigation_reach")
     local obstruction
-    if props_paths then
+    if with_props and fs:exists(WorldMaps.props_path(map)) then
         local Props = require("love.world.props")
         local PropCollision = require("love.world.prop_collision")
-        obstruction = PropCollision.new(Props.from_filesystem(fs, props_paths[1], props_paths[2]))
+        obstruction = PropCollision.new(Props.from_filesystem(fs, WorldMaps.props_path(map), WorldMaps.VOXEL_PATH))
     end
     local bounded = {
         floor_for_step = function(_, from, destination)

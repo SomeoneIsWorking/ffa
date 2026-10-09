@@ -8,7 +8,6 @@
 -- It reads app fields and returns owners; it installs nothing. love/app.lua is what puts them in
 -- the session, and what tears them down again if a later step refuses.
 
-local AttackObjectCollision = require("love.game.attack_object_tile_collision")
 local NewGameState = require("love.game.new_game_state")
 local PlayerCombat = require("love.game.player_combat")
 local PlayerEffects = require("love.game.player_effects")
@@ -27,19 +26,16 @@ function Bootstrap.start(app)
     local random_state, random_error = Random.from_rom(app.rom_bytes, projection.authored_random.state0,
         projection.authored_random.state1)
     if not random_state then return nil, random_error end
-    local attack_collision = AttackObjectCollision.new(app.world, app.prop_collision)
-    if attack_collision.error then return nil, attack_collision.error end
     local player_effects = PlayerEffects.new(session.inventory, app.item_tables.items,
         app.item_tables.spells, session.vitals, session.mana, session.status, random_state, session.will,
         session.stats, function(stats) return PlayerCombat.refresh(session.combat, stats) end)
-    local room_session, room_error = RoomSession.from_rom(app.rom_bytes, app.prop_collision, app.world,
+    local room_session, room_error = RoomSession.from_rom(app.rom_bytes, app.world_maps,
         session.progression, session.inventory, random_state, app.behavior_table, app.audio_session)
     if not room_session then return nil, room_error end
     return { projection = projection, combat = session.combat, inventory = session.inventory,
         progression = session.progression, level_up = session.level_up, vitals = session.vitals,
         mana = session.mana, stats = session.stats, status = session.status, will = session.will,
-        random_state = random_state, player_effects = player_effects, room_session = room_session,
-        attack_collision = attack_collision }
+        random_state = random_state, player_effects = player_effects, room_session = room_session }
 end
 
 return Bootstrap

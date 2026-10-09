@@ -1,8 +1,8 @@
 local Terrain = {}
 Terrain.__index = Terrain
 local SupportGeometry = require("love.world.support_geometry")
--- The guest map this connected world authors; terrain files are named <map>-<room x>-<room y>.terrain.
-Terrain.MAP = 0x00
+-- One guest map's connected world: its rooms are <map>-<room x>-<room y>.terrain and its map-space
+-- supports <map>-map.terrain, all hex. love/world/world_maps.lua holds one Terrain per authored map.
 
 local ROOM_WIDTH = 10
 local ROOM_HEIGHT = 8
@@ -57,9 +57,9 @@ local function distance_to_segment(point_x, point_z, start_x, start_z, end_x, en
     return math.sqrt(dx * dx + dz * dz)
 end
 
-function Terrain.new()
-    return setmetatable({ rooms = {}, blocked = {}, closed = {}, cells = {}, climbs = {}, supports = {},
-        support_caps = {}, support_sides = {}, spawn = nil }, Terrain)
+function Terrain.new(map)
+    return setmetatable({ map = map, rooms = {}, blocked = {}, closed = {}, cells = {}, climbs = {},
+        supports = {}, support_caps = {}, support_sides = {} }, Terrain)
 end
 
 function Terrain:_parse_room(room_x, room_z, text, path)
@@ -162,51 +162,43 @@ function Terrain:_parse_map(text, path)
             end
             assert(support.level and #support.points >= 3, string.format("%s has malformed support", path))
             self.supports[#self.supports + 1] = support
-        elseif row[1] == "spawn" then
-            self.spawn = {
-                x = number(row[2], path),
-                z = number(row[3], path),
-                y = number(row[4], path),
-            }
         else
             error(path .. " has unknown map record " .. row[1])
         end
     end
 end
 
-function Terrain:_parse_spawn(text, path)
-    for _, row in ipairs(content_lines(text)) do
-        assert(row[1] == "spawn" and #row == 4, string.format("%s accepts one spawn", path))
-        self.spawn = {
-            x = number(row[2], path),
-            z = number(row[3], path),
-            y = number(row[4], path),
-        }
+-- The guest maps a terrain directory authors, from its room file names, ascending.
+function Terrain.authored_maps(fs, root)
+    local seen, maps = {}, {}
+    for _, filename in ipairs(fs:list(root)) do
+        local map = filename:match("^(%x%x)%-%x%x%-%x%x%.terrain$")
+        if map and not seen[map] then
+            seen[map] = true
+            maps[#maps + 1] = tonumber(map, 16)
+        end
     end
+    table.sort(maps)
+    return maps
 end
 
-function Terrain.from_filesystem(fs, root)
-    local terrain = Terrain.new()
-    local files = fs:list(root)
-    for _, filename in ipairs(files) do
-        local map, room_x, room_z = filename:match("^(%x%x)%-(%x%x)%-(%x%x)%.terrain$")
-        assert(map == nil or tonumber(map, 16) == Terrain.MAP, string.format(
-            "%s/%s authors map $%s, which has no connected world (docs/issues/0168)", root, filename, tostring(map)))
-        if room_x then
+function Terrain.from_filesystem(fs, root, map)
+    assert(type(map) == "number" and map >= 0 and map <= 0xFF and map == math.floor(map),
+        "authored terrain is loaded per guest map")
+    local terrain = Terrain.new(map)
+    local prefix = string.format("%02x", map)
+    for _, filename in ipairs(fs:list(root)) do
+        local file_map, room_x, room_z = filename:match("^(%x%x)%-(%x%x)%-(%x%x)%.terrain$")
+        if file_map and tonumber(file_map, 16) == map then
             local path = root .. "/" .. filename
             terrain:_parse_room(tonumber(room_x, 16), tonumber(room_z, 16), fs:read(path), path)
         end
     end
-    local map_path = root .. "/00-map.terrain"
+    local map_path = root .. "/" .. prefix .. "-map.terrain"
     if fs:exists(map_path) then
         terrain:_parse_map(fs:read(map_path), map_path)
     end
-    local start_path = "data/diorama/native-start.txt"
-    if fs:exists(start_path) then
-        terrain:_parse_spawn(fs:read(start_path), start_path)
-    end
-    assert(terrain.spawn, "authored terrain does not define a native spawn")
-    assert(#terrain.cells > 0, "authored terrain does not define traversable cells")
+    assert(#terrain.cells > 0, string.format("authored terrain for map $%s defines no traversable cells", prefix))
     terrain.support_caps, terrain.support_sides = SupportGeometry.surfaces(terrain.supports)
     return terrain
 end
@@ -235,7 +227,7 @@ end
 
 -- Whether this world authors a guest room: its map is this world's and the room has a terrain file.
 function Terrain:has_room(map, room)
-    return map == Terrain.MAP and type(room) == "table" and self.rooms[room_key(room.x, room.z)] ~= nil
+    return map == self.map and type(room) == "table" and self.rooms[room_key(room.x, room.z)] ~= nil
 end
 
 function Terrain:floor_at(position)

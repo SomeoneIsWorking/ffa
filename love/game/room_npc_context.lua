@@ -1,4 +1,4 @@
-local Scripts = require("love.assets.map00_room_scripts")
+local Scripts = require("love.assets.room_scripts")
 local RoomSpawns = require("love.game.room_npc_spawns")
 local SetupRuntime = require("love.game.room_setup_runtime")
 
@@ -6,24 +6,25 @@ local Context = {}
 Context.__index = Context
 
 function Context.new(decoded_scripts, decoded_spawns, progression, random)
-    local result = setmetatable({ rooms = {}, progression = progression, error = nil, active_room = nil,
+    local result = setmetatable({ scripts = nil, progression = progression, error = nil, active_room = nil,
         spawns = RoomSpawns.new(decoded_spawns, random) }, Context)
     local valid = Scripts.validate(decoded_scripts)
     if not valid.ok then result.error = valid.error end
     if not progression or type(progression.get_script_flag) ~= "function" then
         result.error = "room NPC context requires the progression flag owner"
     end
-    if not result.error then result.rooms = decoded_scripts.rooms end
+    if not result.error then result.scripts = decoded_scripts end
     if not result.error and result.spawns.error then result.error = result.spawns.error end
     return result
 end
 
 function Context:activate(room)
     if self.error then return { ok = false, error = self.error } end
-    if type(room) ~= "table" or room.x < 0 or room.x >= 16 or room.z < 0 or room.z >= 16 then
-        return { ok = false, error = "map $00 room is outside the 16x16 source table" }
+    local record = Scripts.record(self.scripts, room)
+    if not record then
+        return { ok = false, error = string.format("%s room (%s,%s) has no room script record",
+            self.scripts.header.name, tostring(type(room) == "table" and room.x), tostring(type(room) == "table" and room.z)) }
     end
-    local record = self.rooms[room.z * 16 + room.x + 1]
     local selected_room = { x = room.x, z = room.z }
     if record.unsupported and not record.setup_program then
         self.spawns:clear()

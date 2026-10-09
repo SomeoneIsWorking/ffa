@@ -1,4 +1,4 @@
-"""Check a drafted (or authored) map-$00 room against AoM's walkability through the shipping
+"""Check a drafted (or authored) room of one map against AoM's walkability through the shipping
 Lua owners.
 
 `probe` runs tools/room_draft_probe.lua under luajit over the committed terrain with drafts
@@ -30,7 +30,6 @@ import subprocess
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 PROBE = ROOT / "tools/room_draft_probe.lua"
 TERRAIN_DIR = "data/diorama/terrain"
-PROPS = ("data/diorama/native-props.txt", "data/diorama/voxels")
 ROOM_W, ROOM_H = 10, 8
 SIDES = {"north": (0, -1), "south": (0, 1), "west": (-1, 0), "east": (1, 0)}
 
@@ -39,8 +38,17 @@ class CheckError(RuntimeError):
     """The probe could not answer: luajit missing, or the shipping parser refused the terrain."""
 
 
-def room_name(room: tuple[int, int]) -> str:
-    return f"00-{room[0]:02x}-{room[1]:02x}.terrain"
+def room_name(map_index: int, room: tuple[int, int]) -> str:
+    return f"{map_index:02x}-{room[0]:02x}-{room[1]:02x}.terrain"
+
+
+def name_room(map_index: int, name: str) -> tuple[int, int] | None:
+    """The room a `<map>-<x>-<y>.terrain` file name holds, or None for another map's file."""
+    stem = pathlib.PurePosixPath(name).name
+    parts = stem.removesuffix(".terrain").split("-")
+    if len(parts) != 3 or not stem.endswith(".terrain") or int(parts[0], 16) != map_index:
+        return None
+    return int(parts[1], 16), int(parts[2], 16)
 
 
 def room_of(cell: tuple[int, int]) -> tuple[int, int]:
@@ -48,36 +56,35 @@ def room_of(cell: tuple[int, int]) -> tuple[int, int]:
 
 
 class Overlay:
-    """The committed terrain with some room files hidden and drafts (room -> text) laid over."""
+    """One map's committed terrain with some room files hidden and drafts (room -> text) laid over."""
 
-    def __init__(self, root: str | None = TERRAIN_DIR, hidden=(), drafts=None, virtual=None) -> None:
+    def __init__(self, map_index: int, root: str | None = TERRAIN_DIR, hidden=(), drafts=None,
+                 virtual=None) -> None:
+        self.map = map_index
         self.root = root
         self.hidden = set(hidden)
         self.drafts: dict[tuple[int, int], str] = dict(drafts or {})
         self.virtual: dict[str, str] = dict(virtual or {})
 
     def with_draft(self, room: tuple[int, int], text: str) -> "Overlay":
-        return Overlay(self.root, self.hidden, {**self.drafts, room: text}, self.virtual)
+        return Overlay(self.map, self.root, self.hidden, {**self.drafts, room: text}, self.virtual)
 
     def committed_rooms(self) -> set[tuple[int, int]]:
         if self.root is None:
             return set()
-        rooms = set()
-        for path in (ROOT / self.root).glob("00-??-??.terrain"):
-            rooms.add((int(path.name[3:5], 16), int(path.name[6:8], 16)))
-        return rooms
+        return {room for path in (ROOT / self.root).glob(f"{self.map:02x}-??-??.terrain")
+                if (room := name_room(self.map, path.name)) is not None}
 
     def authored(self) -> set[tuple[int, int]]:
-        hidden = {(int(name[3:5], 16), int(name[6:8], 16)) for name in self.hidden}
-        virtual = {(int(path[-13:-11], 16), int(path[-10:-8], 16)) for path in self.virtual
-                   if path.endswith(".terrain") and not path.endswith("-map.terrain")}
+        hidden = {room for name in self.hidden if (room := name_room(self.map, name)) is not None}
+        virtual = {room for path in self.virtual if (room := name_room(self.map, path)) is not None}
         return (self.committed_rooms() - hidden) | set(self.drafts) | virtual
 
     def directives(self) -> list[str]:
         directory = self.root or "virtual"
-        lines = [f"root {self.root}"] if self.root else []
+        lines = [f"map {self.map:02x}"] + ([f"root {self.root}"] if self.root else [])
         lines += [f"hide {name}" for name in sorted(self.hidden)]
-        files = {f"{directory}/{room_name(room)}": text for room, text in self.drafts.items()}
+        files = {f"{directory}/{room_name(self.map, room)}": text for room, text in self.drafts.items()}
         files.update(self.virtual)
         for path, text in sorted(files.items()):
             body = text.splitlines()
@@ -119,7 +126,7 @@ def probe(overlay: Overlay, rooms, target: tuple[int, int] | None, floors, start
     """`reach` asks which cells of that room any loaded climb corridor reaches, and at what levels."""
     lines = overlay.directives()
     if props:
-        lines.append(f"props {PROPS[0]} {PROPS[1]}")
+        lines.append("props")
     lines += [f"room {x} {z}" for x, z in sorted(rooms)]
     if target is not None:
         lines.append(f"target {target[0]} {target[1]}")
@@ -152,13 +159,16 @@ def probe(overlay: Overlay, rooms, target: tuple[int, int] | None, floors, start
     return result
 
 
-def spawn_reach(overlay: Overlay) -> set[tuple[int, int]]:
-    """Rooms the shipping movement reaches from the New Game spawn, props included."""
-    lines = overlay.directives() + [f"props {PROPS[0]} {PROPS[1]}", "spawn"]
-    lines += [f"room {x} {z}" for z in range(16) for x in range(16)]
+def spawn_reach(overlay: Overlay, grid: tuple[int, int]) -> set[tuple[int, int]] | None:
+    """Rooms the shipping movement reaches from the New Game spawn, props included; None when the
+    spawn is on another map."""
+    lines = overlay.directives() + ["props", "spawn"]
+    lines += [f"room {x} {z}" for z in range(grid[1]) for x in range(grid[0])]
     reached = set()
     for line in run_luajit(lines).splitlines():
         kind, *fields = line.split()
+        if kind == "spawn-map":
+            return None
         if kind == "link":
             values = [int(value) for value in fields]
             reached.add(room_of((values[0], values[1])))

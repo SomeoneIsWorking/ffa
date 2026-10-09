@@ -47,6 +47,11 @@ function ProjectileRuntime:configure(definitions, world, random_state, player_co
     self.obstruction = obstruction
 end
 
+-- The authored map the projectiles fly over; a room load to another map rebinds it.
+function ProjectileRuntime:bind_world(world, obstruction)
+    self.world, self.obstruction = world, obstruction
+end
+
 function ProjectileRuntime:spawn(request, target_position)
     if type(request) ~= "table" or not self.definitions or not self.world then
         return failure("projectile runtime requires decoded definitions and authored world")

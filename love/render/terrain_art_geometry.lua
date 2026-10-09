@@ -1,10 +1,11 @@
+local MapArt = require("love.assets.map_art")
 local StatusPalette = require("love.render.status_palette")
 
 local TerrainArtGeometry = {}
 
 local METATILE_PIXELS = 16
 local ATLAS_COLUMNS = 16
-local ROOM_WIDTH, ROOM_HEIGHT, MAP_WIDTH = 10, 8, 16
+local ROOM_WIDTH, ROOM_HEIGHT = 10, 8
 local function slot(id)
     local x = (id % ATLAS_COLUMNS) * METATILE_PIXELS
     local y = math.floor(id / ATLAS_COLUMNS) * METATILE_PIXELS
@@ -14,9 +15,8 @@ end
 local function source_metatile(art, x, z)
     assert(x == math.floor(x) and z == math.floor(z) and x >= 0 and z >= 0,
         "authored ground cell is outside the source grid")
-    local room_x, room_z = math.floor(x / ROOM_WIDTH), math.floor(z / ROOM_HEIGHT)
-    assert(room_x < MAP_WIDTH and room_z < MAP_WIDTH, "authored ground cell is outside map $00")
-    local room = assert(art.rooms[room_z * MAP_WIDTH + room_x + 1], "source room art is missing")
+    local room = assert(MapArt.room(art, math.floor(x / ROOM_WIDTH), math.floor(z / ROOM_HEIGHT)),
+        "authored ground cell is outside the map's source room art")
     local cell = (z % ROOM_HEIGHT) * ROOM_WIDTH + (x % ROOM_WIDTH) + 1
     local id = assert(room[cell], "source room metatile is missing")
     assert(id >= 0 and id < art.metatile_count and art.metatiles[id + 1],
@@ -50,7 +50,7 @@ function TerrainArtGeometry.build(world, art)
     assert(type(art) == "table" and type(art.metatiles) == "table"
         and type(art.rooms) == "table" and type(art.metatile_count) == "number"
         and art.metatile_count >= 1 and art.metatile_count <= 256,
-        "map $00 art bundle is malformed")
+        "map art bundle is malformed")
     local atlas_width = ATLAS_COLUMNS * METATILE_PIXELS
     local atlas_height = math.ceil(art.metatile_count / ATLAS_COLUMNS) * METATILE_PIXELS
     local atlas_pixels = {}

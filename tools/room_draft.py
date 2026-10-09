@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""Draft, check and promote hand-authored map-$00 terrain rooms.
+"""Draft, check and promote hand-authored terrain rooms of any AoM-registered map.
 
     uv run --frozen python tools/room_draft.py draft 4,7            # one room
+    uv run --frozen python tools/room_draft.py --map 0e batch 0,0 1,0 0,1 1,1
     uv run --frozen python tools/room_draft.py batch 4,7 4,8 2,7    # dependency order
     uv run --frozen python tools/room_draft.py batch --rect 5,2:8,4 --app-gate
     uv run --frozen python tools/room_draft.py check 3,7            # a committed room
@@ -9,7 +10,8 @@
     uv run --frozen python tools/room_draft.py mask 3,7 3,8 7,3     # App reach test's AoM masks
     uv run --frozen python tools/room_draft.py --selftest           # cache-free
 
-`draft` writes scratch/room-draft/00-XX-YY.terrain and .review.txt. The terrain is complete: AoM
+`--map` (hex, default 00) picks the FFA map and its AoM registration (tools/aom_world_cache.py).
+`draft` writes scratch/room-draft/MM-XX-YY.terrain and .review.txt. The terrain is complete: AoM
 walkability, joins and climb channels (tools/aom_cell_classes.py), seams with authored neighbours, climbs and blocked levels are solved by
 tools/room_draft_solver.py, and tools/room_draft_check.py checks the result through the shipping
 Lua parser, corridor rule and movement over the room and its authored neighbours. The review file
@@ -21,9 +23,10 @@ it were absent. `batch` drafts rooms outward from authored ones, each draft cons
 set of drafts together against the current tree and the App gate, then copies them into
 data/diorama/terrain/. `mask`
 regenerates PILOT_MASKS, the per-cell AoM walkability love/app/authored_reach_selftest.lua holds the
-masked rooms to.
+masked rooms to (map $00 only).
 
-AoM heights need the private cache (data/generated/aom/M0000.aomworld); this is a maintainer tool.
+AoM heights need the map's private cache (data/generated/aom/M####.aomworld, built by
+tools/aom_world_import.py); this is a maintainer tool.
 """
 
 from __future__ import annotations
@@ -45,7 +48,7 @@ import room_draft_check as checker                                      # noqa: 
 import room_draft_solver as solver                                      # noqa: E402
 from contact_sheet import point_arg                                     # noqa: E402
 from ffa_room_cells import FfaMapCells                                  # noqa: E402
-from ffa_rom import Rom, RomError                                       # noqa: E402
+from ffa_rom import Rom, RomError, map_arg                              # noqa: E402
 
 OUT_DIR = ROOT / "scratch/room-draft"
 PILOT_MASKS = ROOT / "love/app/authored_reach_pilot_walkable.lua"
@@ -65,7 +68,10 @@ class Context:
         self.rom_path = reference.plateaus.resolve_ffa_rom(args.rom)
         if self.rom_path is None or not self.rom_path.is_file():
             raise DraftError("no FFA ROM (checked --rom, $FFA_ROM, third_party/FFA-Disassembly/rom.gb)")
-        self.ffa = FfaMapCells(Rom(self.rom_path.read_bytes()))
+        self.map = args.map
+        self.registration = cache.registration(args.map)
+        self.grid = self.registration.grid
+        self.ffa = FfaMapCells(Rom(self.rom_path.read_bytes()), args.map)
         self.cache_path = args.cache
         self.cache_rooms = None
         self.columns: dict[int, dict] = {}
@@ -77,16 +83,22 @@ class Context:
 
     def rooms(self):
         if self.cache_rooms is None:
-            self.cache_rooms = reference.load_cache(self.cache_path)[1]
+            self.cache_rooms = reference.load_cache(self.registration, self.cache_path)[1]
         return self.cache_rooms
+
+    def overlay(self, **fields) -> checker.Overlay:
+        return checker.Overlay(self.map, **fields)
+
+    def name(self, room: tuple[int, int]) -> str:
+        return checker.room_name(self.map, room)
 
     def cover(self, room: tuple[int, int]) -> classes.AomWorld:
         """AoM's classes over the room's column and both neighbouring columns."""
         wanted = {column for column in (room[0] - 1, room[0], room[0] + 1)
-                  if 0 <= column < cache.MAP_ROOMS_W} - self.sampled
+                  if 0 <= column < self.grid[0]} - self.sampled
         if wanted or self.world is None:
             selected = [r for r in self.rooms() if r.x in wanted]
-            self.tops.update(cache.top_floors(selected, classes_per_cell()))
+            self.tops.update(cache.top_floors(selected, self.grid, classes_per_cell()))
             self.walls += [t for _, t in cache.steep_triangles(selected, classes.WALL_MASK)]
             self.rails += [t for _, t in cache.steep_triangles(selected, classes.CLIMB_RAIL_MASK)]
             self.sampled |= wanted
@@ -104,7 +116,7 @@ class Context:
 
     def aom(self, room: tuple[int, int]):
         if room[0] not in self.columns:
-            heights, _ = reference.sample_columns(self.rooms(), {room[0]}, with_visual=False)
+            heights, _ = reference.sample_columns(self.rooms(), self.grid, {room[0]}, with_visual=False)
             self.columns[room[0]] = heights["world"]
         return reference.room_reference(self.columns[room[0]], {}, *room)
 
@@ -114,8 +126,9 @@ def classes_per_cell() -> int:
 
 
 class Outcome:
-    def __init__(self, room: tuple[int, int]) -> None:
+    def __init__(self, map_index: int, room: tuple[int, int]) -> None:
         self.room = room
+        self.map = map_index
         self.draft: solver.Draft | None = None
         self.text = ""
         self.check: checker.CheckResult | None = None
@@ -140,9 +153,9 @@ def ring(room: tuple[int, int]):
         yield (ROOM_W, z), (x0 + ROOM_W, z0 + z)
 
 
-def neighbour_rooms(room: tuple[int, int]) -> list[tuple[int, int]]:
+def neighbour_rooms(room: tuple[int, int], grid: tuple[int, int]) -> list[tuple[int, int]]:
     return [(room[0] + dx, room[1] + dz) for dx, dz in solver.NEIGHBOURS
-            if 0 <= room[0] + dx < cache.MAP_ROOMS_W and 0 <= room[1] + dz < cache.MAP_ROOMS_H]
+            if 0 <= room[0] + dx < grid[0] and 0 <= room[1] + dz < grid[1]]
 
 
 def centres(room: tuple[int, int]) -> list[tuple[float, float]]:
@@ -153,7 +166,7 @@ def room_inputs(context: Context, room: tuple[int, int], overlay: checker.Overla
     world = context.cover(room)
     authored = overlay.authored()
     cells = list(ring(room))
-    neighbours = [other for other in neighbour_rooms(room) if other in authored]
+    neighbours = [other for other in neighbour_rooms(room, context.grid) if other in authored]
     starts = checker.local_starts(neighbours, authored, context.walkable)
     probed = checker.probe(overlay, neighbours, None, [(x + 0.5, z + 0.5) for _, (x, z) in cells],
                            starts, reach=room)
@@ -169,7 +182,7 @@ def room_inputs(context: Context, room: tuple[int, int], overlay: checker.Overla
 
     seams = {}
     for local, (x, z) in cells:
-        outside = not (0 <= x < cache.MAP_ROOMS_W * ROOM_W and 0 <= z < cache.MAP_ROOMS_H * ROOM_H)
+        outside = not (0 <= x < context.grid[0] * ROOM_W and 0 <= z < context.grid[1] * ROOM_H)
         inner = map_cell(inner_of(local))
         walkable = not outside and context.walkable((x, z))
         seams[local] = solver.SeamCell(
@@ -221,7 +234,7 @@ def ffa_comparison(context: Context, room: tuple[int, int]) -> dict[str, int]:
 def check_room(context: Context, room: tuple[int, int], overlay: checker.Overlay, expected=None) \
         -> tuple[checker.CheckResult, checker.ProbeResult]:
     authored = overlay.authored()
-    local = [room] + [other for other in neighbour_rooms(room) if other in authored]
+    local = [room] + [other for other in neighbour_rooms(room, context.grid) if other in authored]
     context.cover(room)
     result = checker.probe(overlay, local, room, checker.lattice_points(room),
                            checker.local_starts(local, authored, context.walkable))
@@ -233,9 +246,9 @@ def agreement(context: Context, room: tuple[int, int], result: checker.ProbeResu
     return compared.judged, compared.over
 
 
-def committed_diff(room: tuple[int, int], draft: solver.Draft) -> list[str]:
+def committed_diff(context: Context, room: tuple[int, int], draft: solver.Draft) -> list[str]:
     """Cell-by-cell difference from the committed file, read through the shipping parser."""
-    committed = checker.probe(checker.Overlay(), [], room, centres(room), [], props=False)
+    committed = checker.probe(context.overlay(), [], room, centres(room), [], props=False)
     lines, changed = [], 0
     for z in range(ROOM_H):
         row = []
@@ -257,21 +270,21 @@ def committed_diff(room: tuple[int, int], draft: solver.Draft) -> list[str]:
 def draft_room(context: Context, room: tuple[int, int], overlay: checker.Overlay,
                out_dir: pathlib.Path) -> tuple[Outcome, checker.Overlay]:
     started = time.perf_counter()
-    outcome = Outcome(room)
-    hidden = overlay.hidden | ({checker.room_name(room)} if room in overlay.committed_rooms() else set())
-    base = checker.Overlay(overlay.root, hidden,
+    outcome = Outcome(context.map, room)
+    hidden = overlay.hidden | ({context.name(room)} if room in overlay.committed_rooms() else set())
+    base = checker.Overlay(overlay.map, overlay.root, hidden,
                            {key: text for key, text in overlay.drafts.items() if key != room},
                            overlay.virtual)
     outcome.draft = solver.solve(room_inputs(context, room, base))
-    stem = out_dir / checker.room_name(room).removesuffix(".terrain")
-    outcome.text = solver.document(room, outcome.draft)
+    stem = out_dir / context.name(room).removesuffix(".terrain")
+    outcome.text = solver.document(context.map, room, outcome.draft)
     with_draft = base.with_draft(room, outcome.text)
     outcome.check, result = check_room(context, room, with_draft, outcome.draft.levels)
     outcome.judged, outcome.over = agreement(context, room, result)
     outcome.ffa = ffa_comparison(context, room)
     outcome.seconds = time.perf_counter() - started
-    if room in checker.Overlay().committed_rooms():
-        outcome.diff = committed_diff(room, outcome.draft)
+    if room in context.overlay().committed_rooms():
+        outcome.diff = committed_diff(context, room, outcome.draft)
     out_dir.mkdir(parents=True, exist_ok=True)
     pathlib.Path(f"{stem}.terrain").write_text(outcome.text, encoding="utf-8")
     pathlib.Path(f"{stem}.review.txt").write_text(review(outcome), encoding="utf-8")
@@ -280,7 +293,7 @@ def draft_room(context: Context, room: tuple[int, int], overlay: checker.Overlay
 
 def review(outcome: Outcome) -> str:
     draft, check = outcome.draft, outcome.check
-    lines = [f"# Review for the map $00 room ({outcome.room[0]},{outcome.room[1]}) draft",
+    lines = [f"# Review for the map ${outcome.map:02x} room ({outcome.room[0]},{outcome.room[1]}) draft",
              f"check: {'PASS' if check.passed else f'FAIL ({len(check.violations)} violations)'}",
              *[f"  violation: {text}" for text in check.violations],
              f"needs review: {len(draft.flags)} decision(s) on {outcome.flagged_cells} cell(s)",
@@ -317,11 +330,12 @@ SUMMARY_HEADER = ("room\tcheck\tviolations\tflagged_cells\tflags\tclimbs\taom_ju
                   "openings_open/pending/closed\tffa_bothwalk/bothblock/aomonly/ffaonly\tseconds")
 
 
-def dependency_order(rooms: list[tuple[int, int]], authored: set[tuple[int, int]]) -> list[tuple[int, int]]:
+def dependency_order(rooms: list[tuple[int, int]], authored: set[tuple[int, int]],
+                     grid: tuple[int, int]) -> list[tuple[int, int]]:
     """Most-constrained first: the room with the most authored or already-drafted neighbours."""
     pending, done, order = set(rooms), set(authored) - set(rooms), []
     while pending:
-        room = max(pending, key=lambda r: (sum(n in done for n in neighbour_rooms(r)), -r[1], -r[0]))
+        room = max(pending, key=lambda r: (sum(n in done for n in neighbour_rooms(r, grid)), -r[1], -r[0]))
         order.append(room)
         pending.discard(room)
         done.add(room)
@@ -335,9 +349,9 @@ def rect_rooms(text: str) -> list[tuple[int, int]]:
 
 def run_draft(args) -> int:
     context = Context(args)
-    outcome, _ = draft_room(context, args.room, checker.Overlay(), args.out_dir)
+    outcome, _ = draft_room(context, args.room, context.overlay(), args.out_dir)
     print(review(outcome), end="")
-    print(f"wrote {(args.out_dir / checker.room_name(args.room)).relative_to(ROOT)} and its review")
+    print(f"wrote {(args.out_dir / context.name(args.room)).relative_to(ROOT)} and its review")
     return 0 if outcome.check.passed else 1
 
 
@@ -346,19 +360,22 @@ def run_batch(args) -> int:
     if not rooms:
         raise DraftError("name rooms or --rect")
     context = Context(args)
-    overlay = checker.Overlay(hidden={checker.room_name(room) for room in rooms})
-    order = dependency_order(rooms, overlay.authored())
+    overlay = context.overlay(hidden={context.name(room) for room in rooms})
+    order = dependency_order(rooms, overlay.authored(), context.grid)
     lines, failed = [SUMMARY_HEADER], 0
     for room in order:
         outcome, overlay = draft_room(context, room, overlay, args.out_dir)
         lines.append(summary_line(outcome))
         failed += not outcome.check.passed
         print(lines[-1], flush=True)
-    before = checker.spawn_reach(checker.Overlay())
-    after = checker.spawn_reach(overlay)
-    lines.append(f"spawn reach: {len(before)} rooms committed, {len(after)} with the drafts; drafted "
-                 f"rooms reached {sum(room in after for room in order)}/{len(order)}; newly reached "
-                 + " ".join(f"({x},{y})" for x, y in sorted(after - before, key=lambda r: (r[1], r[0]))))
+    before = checker.spawn_reach(context.overlay(), context.grid)
+    after = checker.spawn_reach(overlay, context.grid)
+    if after is None:
+        lines.append(f"spawn reach: the New Game spawn is not on map ${context.map:02x}")
+    else:
+        lines.append(f"spawn reach: {len(before)} rooms committed, {len(after)} with the drafts; drafted "
+                     f"rooms reached {sum(room in after for room in order)}/{len(order)}; newly reached "
+                     + " ".join(f"({x},{y})" for x, y in sorted(after - before, key=lambda r: (r[1], r[0]))))
     print(lines[-1])
     if args.app_gate:
         ok, text = checker.app_gate(overlay, context.rom_path)
@@ -373,7 +390,7 @@ def run_batch(args) -> int:
 
 def run_check(args) -> int:
     context = Context(args)
-    check, result = check_room(context, args.room, checker.Overlay())
+    check, result = check_room(context, args.room, context.overlay())
     judged, over = agreement(context, args.room, result)
     ffa = ffa_comparison(context, args.room)
     print(f"room ({args.room[0]},{args.room[1]}): "
@@ -392,8 +409,8 @@ def run_check(args) -> int:
 def run_promote(args) -> int:
     # Neighbouring drafts constrain each other's seams, so a set is checked and copied as one.
     context = Context(args)
-    names = [checker.room_name(room) for room in args.rooms]
-    overlay = checker.Overlay(hidden=set(names))
+    names = [context.name(room) for room in args.rooms]
+    overlay = context.overlay(hidden=set(names))
     copies = []
     for room, name in zip(args.rooms, names):
         source = (args.out_dir / name).resolve()
@@ -407,7 +424,7 @@ def run_promote(args) -> int:
     for room in args.rooms:
         check, _ = check_room(context, room, overlay)
         if not check.passed:
-            raise DraftError(f"the {checker.room_name(room)} draft fails against the current tree: "
+            raise DraftError(f"the {context.name(room)} draft fails against the current tree: "
                              + "; ".join(check.violations))
     ok, gate = checker.app_gate(overlay, context.rom_path)
     if not ok:
@@ -436,6 +453,8 @@ def mask_module(context: Context, rooms: list[tuple[int, int]]) -> str:
 
 
 def run_mask(args) -> int:
+    if args.map != 0x00:
+        raise DraftError("the App reach test's masks are map $00 rooms")
     PILOT_MASKS.write_text(mask_module(Context(args), args.rooms), encoding="utf-8")
     print(f"wrote {PILOT_MASKS.relative_to(ROOT)} for {len(args.rooms)} room(s)")
     return 0
@@ -445,7 +464,8 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--selftest", action="store_true")
-    parser.add_argument("--cache", type=pathlib.Path, default=cache.DEFAULT_CACHE)
+    parser.add_argument("--map", type=map_arg, default=0x00, help="FFA map, hex (default 00)")
+    parser.add_argument("--cache", type=pathlib.Path, help="default: the map's registered cache")
     parser.add_argument("--rom", help="FFA ROM (else $FFA_ROM, else the FFA-Disassembly rom.gb)")
     parser.add_argument("--out-dir", type=pathlib.Path, default=OUT_DIR)
     commands = parser.add_subparsers(dest="command")

@@ -108,6 +108,11 @@ function Contact.new(player, floor_query, source_projector)
     }, Contact)
 end
 
+-- The authored map's step query; a room load to another map rebinds it.
+function Contact:bind_floor_query(floor_query)
+    self.floor_query = floor_query
+end
+
 -- The roster entry the reaction is handed: the guest reads the target's object bytes, so its own
 -- object-direction byte is what the object table would hold, and the source-pixel pair is the
 -- projection those bytes are authored from. Neither is recomputed here.

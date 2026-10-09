@@ -172,19 +172,19 @@ local fs = {
     list = function() return { "00-00-00.terrain", "00-map.terrain" } end,
     exists = function(_, path) return files[path] ~= nil end,
 }
-local world = Terrain.from_filesystem(fs, "data/diorama/terrain")
+local world = Terrain.from_filesystem(fs, "data/diorama/terrain", 0x00)
 local map_path = "data/diorama/terrain/00-map.terrain"
 local valid_map = files[map_path]
 files[map_path] = valid_map:gsub("projection=world", "projection=unknown")
-local malformed_projection = pcall(Terrain.from_filesystem, fs, "data/diorama/terrain")
+local malformed_projection = pcall(Terrain.from_filesystem, fs, "data/diorama/terrain", 0x00)
 files[map_path] = valid_map
 assert(not malformed_projection, "invalid support projection must fail during world construction")
 files[map_path] = nil
-local unsupported = Terrain.from_filesystem(fs, "data/diorama/terrain")
+local unsupported = Terrain.from_filesystem(fs, "data/diorama/terrain", 0x00)
 assert(#unsupported.supports == 0 and unsupported:floor_at({ x = 0.5, z = 0.5 }) == 0,
     "a map without a map file has no supports and keeps its room floors")
 files[map_path] = "# no supports\n"
-local empty_map = pcall(Terrain.from_filesystem, fs, "data/diorama/terrain")
+local empty_map = pcall(Terrain.from_filesystem, fs, "data/diorama/terrain", 0x00)
 files[map_path] = valid_map
 assert(not empty_map, "a map file without records is refused; a map without supports has no map file")
 assert(SupportGeometrySelftest.run())
@@ -416,7 +416,7 @@ else
         end,
     }
 end
-local real_props = Props.from_filesystem(real_fs, "data/diorama/native-props.txt", "data/diorama/voxels")
+local real_props = Props.from_filesystem(real_fs, "data/diorama/props/00.props", "data/diorama/voxels")
 local real_voxel_count = 0
 for _, entry in ipairs(real_props.entries) do
     real_voxel_count = real_voxel_count + #entry.model.voxels
@@ -428,7 +428,7 @@ assert(real_prop_collision:occupied_footprint_count() > 0
     and not real_prop_collision:blocks_step({ x = 77, y = 3, z = 44.5 }, 3)
     and real_prop_collision:blocks_step({ x = 79, y = 3, z = 43.5 }, 3))
 local real_rom = real_fs:read("third_party/FFA-Disassembly/rom.gb")
-assert(require("love.assets.map00_art_selftest").run(real_rom)
+assert(require("love.assets.map_art_selftest").run(real_rom)
     and require("love.assets.room_setup_program_selftest").run(real_rom)
     and require("love.assets.room_story_program_selftest").run(real_rom)
     and require("love.game.room_setup_handoff_selftest").run(real_rom)

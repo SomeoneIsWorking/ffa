@@ -38,6 +38,7 @@ local MODULES = {
     "love.game.save_contract_selftest",
     "love.render.status_palette_render_selftest",
     "love.game.title_screen_selftest",
+    "love.game.title_art_selftest",
     "love.game.level_up_fanfare_selftest",
     "love.game.save_controller_selftest",
     "love.game.spell_effects_selftest",

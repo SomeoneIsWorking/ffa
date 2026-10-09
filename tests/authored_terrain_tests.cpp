@@ -35,16 +35,21 @@ int main() {
         std::string terrain_error;
         check(terrain_library.load("data/diorama/terrain", terrain_error),
               std::format("authored terrain layouts load: {}", terrain_error));
-        int drafted_views = 0;
-        for (int room_y = 0; room_y < 16; ++room_y) {
-            for (int room_x = 0; room_x < 16; ++room_x) {
-                const TerrainLayout* view = terrain_library.find(0x00, room_x, room_y);
-                drafted_views += view != nullptr && view->supports().empty() && view->facades().empty() &&
-                                 !view->backdrop() && view->owns_all_cell_levels();
+        const auto drafted_views = [&](int map, int width, int height) {
+            int drafted = 0;
+            for (int room_y = 0; room_y < height; ++room_y) {
+                for (int room_x = 0; room_x < width; ++room_x) {
+                    const TerrainLayout* view = terrain_library.find(map, room_x, room_y);
+                    drafted += view != nullptr && view->supports().empty() && view->facades().empty() &&
+                               !view->backdrop() && view->owns_all_cell_levels();
+                }
             }
-        }
-        check(terrain_library.layout_count() == 61 && drafted_views == 61,
-              "all sixty-one authored views are complete AoM drafts without supports, facades or backdrops");
+            return drafted;
+        };
+        const int overworld = drafted_views(0x00, 16, 16);
+        const int topple    = drafted_views(0x0E, 8, 8);
+        check(overworld == 61 && topple == 4 && terrain_library.layout_count() == overworld + topple,
+              "map $00's 61 and map $0E's 4 views are complete AoM drafts without supports, facades or backdrops");
         const TerrainLayout* start_room = terrain_library.find(0x00, 7, 5);
         check(start_room != nullptr && start_room->cell_level(0, 0) == 4.0f && start_room->cell_level(5, 0) == 5.0f &&
                   start_room->cell_level(7, 4) == 3.0f && start_room->cell_level(0, 2) == 0.0f &&

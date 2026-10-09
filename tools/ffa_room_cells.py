@@ -1,4 +1,4 @@
-"""FFA map-$00 open land per cell, reported beside AoM's walkability by the terrain tools.
+"""FFA open land per cell of one map, reported beside AoM's walkability by the terrain tools.
 
 FFA is not a drafting input (G001: AoM owns the world layout) and no actor collides against FFA
 tiles; the authoring report counts where the two disagree.
@@ -30,13 +30,14 @@ def land_class(word: int) -> str:
 
 
 class FfaMapCells:
-    """Every map-$00 cell's open-land bit, decoded once from the player's ROM."""
+    """Every cell's open-land bit of one map, decoded once from the player's ROM."""
 
-    def __init__(self, rom: Rom) -> None:
-        metatiles = read_metatiles(rom, read_map_headers(rom)[0])
+    def __init__(self, rom: Rom, map_index: int) -> None:
+        metatiles = read_metatiles(rom, read_map_headers(rom)[map_index])
         open_tiles = [land_class(m.attr_a | m.attr_b << 8) == "open" for m in metatiles]
-        self.grid = [[open_tiles[index] for index in row] for row in plateaus.decode_map_grid(rom)]
+        self.grid = [[open_tiles[index] for index in row]
+                     for row in plateaus.decode_map_grid(rom, map_index)]
 
     def open_land(self, x: int, z: int) -> bool:
-        """Map-space cell; False outside map $00."""
+        """Map-space cell; False outside the map."""
         return 0 <= z < len(self.grid) and 0 <= x < len(self.grid[0]) and self.grid[z][x]

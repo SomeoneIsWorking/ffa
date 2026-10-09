@@ -8,6 +8,13 @@ This is the only path that creates volumetric geometry. A model is a judgement a
 object looks like, made by hand, and every voxel shown in the game must exist in one of these files.
 Tiles without a named model remain vanilla flat or upright artwork.
 
+## Props in the LÖVE world
+
+`../props/MM.props` places these models as landmarks of guest map `$MM`, one `prop NAME x y z` per
+line (world units, centred base anchor, never scaled); `love/world/world_maps.lua` loads a map's file
+when it exists, and `love/world/prop_collision.lua` makes its voxels block movement on that map only.
+Map $00 has `00.props`; no other map has props yet.
+
 ## The loop
 
 ```sh

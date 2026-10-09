@@ -1,12 +1,15 @@
 -- Script room loads ($F3/$F4) through the shipping App (issue 0156): (3,8)'s poison-gas story loads
--- map $0F, which has no authored world, and then map $00 room (2,8), where play resumes.
+-- map $0F, which has no authored world, and then map $00 room (2,8), where play resumes. Topple's
+-- door scripts load the authored map $0E and back (issue 0168).
 local App = require("love.app")
 local Activation = require("love.app.room_story_activation_selftest")
 local Offstage = require("love.render.offstage")
 local Program = require("love.assets.room_story_program")
 local RoomLoad = require("love.app.room_load")
-local Scripts = require("love.assets.map00_room_scripts")
+local Scripts = require("love.assets.room_scripts")
+local ScriptPointers = require("love.assets.script_pointers")
 local Snapshot = require("love.game.session_snapshot")
+local Walkability = require("love.world.walkability")
 
 local Selftest = {}
 
@@ -107,10 +110,64 @@ local function offstage_round_trip(filesystem, rom)
     assert(app.simulation.facing == "east", "gameplay ticks again after the return to map $00")
 end
 
+-- Runs one guest script as the story its touch trigger would start, until it stops at sRUN_ROOM_SCRIPT
+-- ($EC, issue 0169), the opcode after each Topple load.
+local function run_door_script(app, rom, script_index)
+    local source = assert(ScriptPointers.source_for_index(rom, script_index))
+    local decoded = Program.decode_set(rom, { source })
+    assert(decoded.ok, decoded.error)
+    local started = app:start_room_story(app.room_session.current, { source = source, programs = decoded.programs })
+    assert(started.ok, started.error)
+    for frame = 1, 600 do
+        local ok, message = pcall(tick, app, frame)
+        if not ok then
+            assert(tostring(message):find("opcode $ec", 1, true), message)
+            app.input:keyreleased("z")
+            return frame
+        end
+    end
+    error(string.format("script $%04x did not reach its $EC", script_index))
+end
+
+local function assert_on_map(app, map, room_x, room_z, source_x, source_y)
+    local entry = app.world_maps:entry(map)
+    assert(app.world_map == map and app.world == entry.world and app.prop_collision == entry.prop_collision
+        and app.map_art.map == map and app.map_collision.map == map,
+        string.format("map $%02x must be installed in every app-level owner", map))
+    local active = app.room_session.active_room
+    assert(app.room_session.location.map == map and active.x == room_x and active.z == room_z
+        and in_room(app, room_x, room_z), string.format("the player must be in $%02x(%d,%d)", map, room_x, room_z))
+    local source = app.world:source_pixel_position(app.simulation.position)
+    assert(source.x == source_x and source.y == source_y, string.format("player at source (%d,%d), not (%d,%d)",
+        source.x, source.y, source_x, source_y))
+    assert(Walkability.ground_at(app.world, app.prop_collision, app.simulation.position) ~= nil,
+        "the player must stand on authored ground")
+end
+
+-- 00(8,7)'s door touch runs script_0271: $F4 to 0E(0,1) tile (14,12). 0E(0,1)'s exit touch runs
+-- script_0291: $F4 to 00(8,7) tile (8,2). Both stop at the $EC that follows.
+local function topple_round_trip(filesystem, rom)
+    local app = Activation.new_session(filesystem, rom)
+    Activation.finish_story(app)
+    app.simulation.position = assert(Activation.floor_in(app.world, 8, 7))
+    assert(app:activate_room(true).ok)
+    Activation.finish_story(app)
+    local inbound = run_door_script(app, rom, 0x0271)
+    assert_on_map(app, 0x0E, 0, 1, RoomLoad.player_source(14, 12).x, RoomLoad.player_source(14, 12).y)
+    local saved = Snapshot.capture(app)
+    assert(saved.ok and saved.snapshot.map == 0x0E, "a save on map $0E records its map: " .. tostring(saved.error))
+    local outbound = run_door_script(app, rom, 0x0291)
+    assert_on_map(app, 0x00, 8, 7, RoomLoad.player_source(8, 2).x, RoomLoad.player_source(8, 2).y)
+    local head = app.room_session.history:snapshot()
+    assert(head[1] == 0x00 and head[2] == 0x87 and head[3] == 0x0E and head[4] == 0x01,
+        "the cleared history keys both maps' rooms")
+    return inbound, outbound
+end
+
 -- Every map-$00 story program set (entry, exit and all-enemies-defeated) now decodes through its
 -- room loads: no program stops at $F3 or $F4.
 local function corpus(rom)
-    local scripts = assert(Scripts.decode(rom))
+    local scripts = assert(Scripts.decode(rom, 0x00))
     local seen, loads, stops, stopped_at_load = {}, 0, 0, 0
     local function count(programs)
         for key, program in pairs(programs or {}) do
@@ -142,10 +199,12 @@ function Selftest.run(filesystem, rom)
     local loads, stops = corpus(rom)
     local frames = poison_gas(filesystem, rom)
     offstage_round_trip(filesystem, rom)
+    local inbound, outbound = topple_round_trip(filesystem, rom)
     print(string.format("room loads: map-$00 stories run past %d room loads and none stops at $F3/$F4 "
         .. "(%d programs stop at other opcodes); (3,8)'s poison gas goes offstage at 0F(5,5), returns to "
-        .. "00(2,8) at source (96,64) and poisons in %d frames; an offstage round trip blocks and restores play",
-        loads, stops, frames))
+        .. "00(2,8) at source (96,64) and poisons in %d frames; an offstage round trip blocks and restores play; "
+        .. "script_0271 loads 0E(0,1) onto authored ground in %d frames and script_0291 returns to 00(8,7) in %d, "
+        .. "each stopping at $EC", loads, stops, frames, inbound, outbound))
     return true
 end
 

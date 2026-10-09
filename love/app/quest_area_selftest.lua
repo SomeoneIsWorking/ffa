@@ -1,7 +1,7 @@
 -- Quest areas through the shipping App: leaving an area runs its exit script (N+1) before the next
 -- area loads, and killing its last enemy marks it cleared and runs its all-enemies-defeated script (N+2).
 local App = require("love.app")
-local Scripts = require("love.assets.map00_room_scripts")
+local Scripts = require("love.assets.room_scripts")
 local Activation = require("love.app.room_story_activation_selftest")
 local RoomSession = require("love.app.room_session")
 
@@ -17,7 +17,7 @@ local function in_room(app, room)
 end
 
 local function record(app, room)
-    return app.room_session.scripts.rooms[room.z * 16 + room.x + 1]
+    return app.room_session:record({ x = room.x, z = room.z })
 end
 
 local function root(story)
@@ -110,7 +110,7 @@ end
 -- (9,8) has no authored terrain, so its real decoded $00F7 runs as the start area's script.
 local function assert_defeated_story(filesystem, rom)
     local app = Activation.new_session(filesystem, rom)
-    local story = app.room_session.scripts.rooms[8 * 16 + 9 + 1].all_enemies_defeated_story
+    local story = app.room_session:record({ x = 9, z = 8 }).all_enemies_defeated_story
     local program = root(story)
     local gate, music, flag = program.instructions[1].conditions[1], program.instructions[2].operand,
         program.instructions[3].operand
@@ -132,7 +132,7 @@ end
 local function assert_dropped_while_running(filesystem, rom)
     local app = Activation.new_session(filesystem, rom)
     local session = app.room_session
-    session.current.all_enemies_defeated_story = session.scripts.rooms[8 * 16 + 9 + 1].all_enemies_defeated_story
+    session.current.all_enemies_defeated_story = session:record({ x = 9, z = 8 }).all_enemies_defeated_story
     for _, entry in ipairs(app.targets) do
         entry.active = false
         assert(app.room_npc_lifecycle:commit_death(entry.object_id, { ok = true, converted = false }).ok)
@@ -148,7 +148,7 @@ end
 local function assert_chest_refusal(filesystem, rom, area, flags)
     local app = Activation.new_session(filesystem, rom)
     for index, value in pairs(flags) do assert(app.progression:set_script_flag(index, value).ok) end
-    local story = app.room_session.scripts.rooms[area.z * 16 + area.x + 1].all_enemies_defeated_story
+    local story = app.room_session:record({ x = area.x, z = area.z }).all_enemies_defeated_story
     local started = app:start_room_story(app.room_session.current, story)
     assert(started.ok, started.error)
     local ok, message = pcall(finish_story, app)

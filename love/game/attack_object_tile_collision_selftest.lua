@@ -13,13 +13,12 @@ local function world(blocked_token)
     end
     local files = {
         ["fixture/00-07-05.terrain"] = table.concat(rows, "\n") .. "\n",
-        ["data/diorama/native-start.txt"] = "spawn 72.5 41.5 0\n",
     }
     return Terrain.from_filesystem({
         read = function(_, path) return assert(files[path], path) end,
         exists = function(_, path) return files[path] ~= nil end,
         list = function() return { "00-07-05.terrain" } end,
-    }, "fixture")
+    }, "fixture", 0x00)
 end
 
 function Selftest.run()

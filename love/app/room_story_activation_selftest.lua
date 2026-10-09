@@ -2,7 +2,7 @@
 -- the pc its setup prefix hands over, for each pc the prefix can reach (issue 0167).
 -- The room_story_* owner tests use fakes; this is the one place the real owners are composed (0157).
 local App = require("love.app")
-local Scripts = require("love.assets.map00_room_scripts")
+local Scripts = require("love.assets.room_scripts")
 local Handoff = require("love.game.room_setup_handoff_selftest")
 
 local Selftest = {}
@@ -71,7 +71,7 @@ local function assert_tower(filesystem, rom, position)
 end
 
 function Selftest.run(filesystem, rom)
-    local scripts = assert(Scripts.decode(rom))
+    local scripts = assert(Scripts.decode(rom, 0x00))
     local world = Selftest.new_session(filesystem, rom).world
     local areas, started, idle, unauthored, tiles = 0, 0, 0, {}, nil
     for index, record in ipairs(scripts.rooms) do

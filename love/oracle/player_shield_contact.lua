@@ -464,7 +464,7 @@ local function main()
     local options = parse_arguments(arg)
     local cases = load_guest_cases(options.guest)
     local rom = read_file(ROM_PATH)
-    local world = Terrain.from_filesystem(real_filesystem(), TERRAIN_ROOT)
+    local world = Terrain.from_filesystem(real_filesystem(), TERRAIN_ROOT, 0x00)
     local definition, definition_error = Npc.decode_actor_definition(rom, RABITE_ACTOR_ID)
     if not definition then fail(tostring(definition_error)) end
     local context = { rom = rom, world = world, definitions = { [RABITE_ACTOR_ID] = definition } }

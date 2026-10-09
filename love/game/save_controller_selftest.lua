@@ -62,6 +62,10 @@ local function session_fixture()
         status_infliction = { reset = function(self) self.reset_called = true end },
         attack = { NORMAL = 0, state = 2, dispatch_requested = true },
     }
+    app.world_map = 0x00
+    app.world_maps = { entry = function(_, map)
+        return map == 0x00 and { world = app.simulation.navigation } or nil
+    end }
     assert(app.inventory:give_item(9).added and app.inventory:give_magic(1).added
         and app.inventory:give_equipment(1).added and app.inventory:equip_magic(1) == true)
     app.player_effects = { stat_buff = { stats_for_save = function(_, values)

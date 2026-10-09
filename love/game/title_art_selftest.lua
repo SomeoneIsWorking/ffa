@@ -4,6 +4,7 @@
 -- Run: luajit -e 'package.path="./?.lua;./?/init.lua;"..package.path;
 --               os.exit(require("love.game.title_art_selftest").run() and 0 or 1)'
 
+local MapHeader = require("love.assets.map_header")
 local RomStore = require("love.assets.rom_store")
 local TitleArt = require("love.assets.title_art")
 local TitleArtRender = require("love.render.title_art")
@@ -118,8 +119,8 @@ function Selftest.run(real_rom)
     end
     assert(provenance.room.cpu_address == 0x7EE5,
         string.format("map07_room01_01_tiles should be at bank07:$7ee5, got $%04x", provenance.room.cpu_address))
-    assert(provenance.room.metatile_index == 1 + 1 * 16,
-        string.format("room (1,1) of a 16-wide map should be index 17, got %d", provenance.room.metatile_index))
+    assert(provenance.room.room_index == 1 + 1 * 16 + 1,
+        string.format("room (1,1) of a 16-wide map should be room 18, got %d", provenance.room.room_index))
 
     -- The render adapter is asked for the same tile order the decoder verified, and receives no
     -- ROM. A bundle carrying a ROM handle is a contract break, not a convenience.
@@ -156,7 +157,7 @@ function Selftest.run(real_rom)
         "a ROM without the title map must be refused")
     -- Zero the 11 header bytes where the decoder actually reads them, which is the CPU address mapped
     -- into its bank rather than the CPU address itself.
-    local header_offset = TitleArt.MAP_HEADER_BANK * 0x4000 + TitleArt.MAP_HEADER_ADDRESS - 0x4000
+    local header_offset = MapHeader.bank_offset(MapHeader.BANK, MapHeader.ADDRESS + TitleArt.MAP_NUMBER * MapHeader.BYTES)
     local corrupt_header = rom:sub(1, header_offset)
         .. string.rep("\0", 11) .. rom:sub(header_offset + 12)
     local corrupt, corrupt_error = TitleArt.decode(corrupt_header)

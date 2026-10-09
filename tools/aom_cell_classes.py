@@ -1,4 +1,4 @@
-"""AoM walkability per FFA cell, the world authority for drafting map-$00 terrain (G001).
+"""AoM walkability per FFA cell, the world authority for drafting terrain (G001).
 
 Read from AoM's room-owned collision in the world frame (tools/aom_world_cache.py), `PER_CELL`
 samples per cell edge:

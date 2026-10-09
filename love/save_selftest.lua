@@ -36,7 +36,7 @@ for _ = 1, 7 do
     assert(status:tick(19, 19, 0).ok)
 end
 local snapshot = {
-    version = SaveCodec.VERSION,
+    version = SaveCodec.VERSION, map = 0x00,
     position = { x = 16, y = 0, z = 16 }, facing = "south",
     player_vitals = { current_hp = 13, max_hp = 19 }, player_mana = { current_mana = 4, max_mana = 6 },
     player_stats = { stamina = 2, power = 2, wisdom = 2, will = 2 }, will = { charge = 1, subpoint = 0 },
@@ -49,7 +49,7 @@ assert(encoded.ok and #encoded.bytes < SaveCodec.MAX_BYTES)
 -- its full duration rather than restoring the seven ticks this fixture had already spent. The
 -- decoded value is therefore the full 480, not the 473 the live snapshot held.
 local decoded = SaveCodec.decode(encoded.bytes)
-assert(decoded.ok and decoded.generation == 3 and decoded.snapshot.position.x == 16
+assert(decoded.ok and decoded.generation == 3 and decoded.snapshot.map == 0x00 and decoded.snapshot.position.x == 16
     and decoded.snapshot.status.duration_remaining[PlayerStatus.POISON] == 480)
 -- wWillCharge, wWillChargeSubPoint and the RNG pair are outside the payload, so a decoded save
 -- carries none of them; Inventory:restore recomputes the derived equipment powers.
@@ -85,14 +85,14 @@ local controller = SaveController.new(store,
     function() return { ok = true, snapshot = current } end,
     function(next_snapshot) current = next_snapshot; return { ok = true } end)
 assert(controller:execute("save", 2).ok)
-current = { version = SaveCodec.VERSION, position = { x = 32, y = 0, z = 16 }, facing = "east",
+current = { version = SaveCodec.VERSION, map = 0x00, position = { x = 32, y = 0, z = 16 }, facing = "east",
     player_vitals = { current_hp = 2, max_hp = 19 }, player_mana = { current_mana = 4, max_mana = 6 },
     player_stats = { stamina = 2, power = 2, wisdom = 2, will = 2 }, will = { charge = 1, subpoint = 0 },
     status = PlayerStatus.new():snapshot(), random = { state0 = 0, state1 = 0 },
     progression = progression:snapshot(), inventory = inventory:snapshot() }
 assert(controller:execute("load", 2).ok and current.position.x == 16)
 assert(not controller:execute("delete", 1).ok)
-current = { version = SaveCodec.VERSION, position = { x = 32, y = 0, z = 16 }, facing = "east",
+current = { version = SaveCodec.VERSION, map = 0x00, position = { x = 32, y = 0, z = 16 }, facing = "east",
     player_vitals = { current_hp = 2, max_hp = 19 }, player_mana = { current_mana = 4, max_mana = 6 },
     player_stats = { stamina = 2, power = 2, wisdom = 2, will = 2 }, will = { charge = 1, subpoint = 0 },
     status = PlayerStatus.new():snapshot(), random = { state0 = 0, state1 = 0 },
@@ -130,11 +130,13 @@ assert(action.kind == "execute" and action.operation == "save" and action.slot =
 assert(menu:handle(Input.B).kind == "closed" and not menu:is_open())
 
 local restored_status = PlayerStatus.new()
+local fixture_world = { ground_at = function(_, position) return position.y == 0 and 0 or nil end }
 local app = {
     simulation = {
-        position = { x = 1, y = 0, z = 1 }, facing = "east", walking = true,
-        navigation = { ground_at = function(_, position) return position.y == 0 and 0 or nil end },
+        position = { x = 1, y = 0, z = 1 }, facing = "east", walking = true, navigation = fixture_world,
     },
+    world_map = 0x00,
+    world_maps = { entry = function(_, map) return map == 0x00 and { world = fixture_world } or nil end },
     player_status = restored_status, player_vitals = assert(PlayerVitals.new(19, 19)),
     player_mana = assert(PlayerMana.new(6, 6)), player_stats = assert(PlayerStats.new()),
     will_charge = WillCharge.new(1, 0), random_state = { state0 = 0, state1 = 0 },
@@ -152,14 +154,18 @@ app.player_effects = PlayerEffects.new(app.inventory, app.inventory.item_definit
     function() return { ok = true } end)
 assert(app.inventory:install_equipped_loadout({ weapon_id = 1, helm_id = 39, armor_id = 17, shield_id = 28 }).ok)
 local captured = SessionSnapshot.capture(app)
-assert(captured.ok and captured.snapshot.position.x == 16)
+assert(captured.ok and captured.snapshot.position.x == 16 and captured.snapshot.map == 0x00)
+captured.snapshot.map = 0x0E
+local unauthored = SessionSnapshot.restore(app, captured.snapshot)
+assert(not unauthored.ok and unauthored.error:find("map $0e has no authored world", 1, true))
+captured.snapshot.map = 0x00
 app.simulation.position = { x = 2, y = 0, z = 2 }
 assert(SessionSnapshot.restore(app, captured.snapshot).ok)
 assert(app.simulation.position.x == 1 and app.simulation.position.z == 1
     and app.attack_runtime.timeline == nil and app.projectile_runtime.cleared
     and app.status_infliction.reset_called and app.attack.state == 0)
 assert(not SessionSnapshot.restore(app, {
-    version = SaveCodec.VERSION, position = { x = 99999, y = 0, z = 0 }, facing = "east",
+    version = SaveCodec.VERSION, map = 0x00, position = { x = 99999, y = 0, z = 0 }, facing = "east",
     player_vitals = { current_hp = 1, max_hp = 19 }, player_mana = { current_mana = 6, max_mana = 6 },
     player_stats = { stamina = 2, power = 2, wisdom = 2, will = 2 }, will = { charge = 1, subpoint = 0 },
     status = PlayerStatus.new():snapshot(), random = { state0 = 0, state1 = 0 },

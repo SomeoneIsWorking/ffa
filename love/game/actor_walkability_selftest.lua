@@ -16,13 +16,12 @@ local function fixture_world(row_zero)
     for z = 1, 7 do rows[#rows + 1] = "level-row " .. z .. " 0 0 0 0 0 0 0 0 0 0" end
     local files = {
         ["fixture/00-00-00.terrain"] = table.concat(rows, "\n") .. "\n",
-        ["data/diorama/native-start.txt"] = "spawn 0.5 0.5 0\n",
     }
     return Terrain.from_filesystem({
         read = function(_, path) return assert(files[path], path) end,
         exists = function(_, path) return files[path] ~= nil end,
         list = function() return { "00-00-00.terrain" } end,
-    }, "fixture")
+    }, "fixture", 0x00)
 end
 
 local function check_marker()
@@ -41,8 +40,8 @@ end
 
 -- (7,5): tile (2,8) is FFA open land on AoM water; (2,2) is AoM ground FFA closes.
 local function check_placement(filesystem, rom)
-    local world = Terrain.from_filesystem(filesystem, "data/diorama/terrain")
-    local props = PropCollision.new(Props.from_filesystem(filesystem, "data/diorama/native-props.txt",
+    local world = Terrain.from_filesystem(filesystem, "data/diorama/terrain", 0x00)
+    local props = PropCollision.new(Props.from_filesystem(filesystem, "data/diorama/props/00.props",
         "data/diorama/voxels"))
     local definition = assert(Npc.decode_actor_definition(rom, 0x10))
     assert(definition.collision_byte % 8 == 1, "NPC $10 collides as land")
@@ -74,7 +73,7 @@ local function check_mutation()
         for tile = 1, 80 do rooms[index][tile] = 0 end
     end
     rooms[1][3] = 1
-    local art = assert(RoomArtRuntime.new({ rooms = rooms, metatiles = { {}, {}, {} }, metatile_count = 3 }))
+    local art = assert(RoomArtRuntime.new({ rooms = rooms, metatiles = { {}, {}, {} }, metatile_count = 3, map = 0x00, width = 16, height = 16 }))
     local attributes = { 0x0530, 0x0400, 0x0410 }
     local room = { x = 0, z = 0 }
     local closed = RoomTileMutation.apply(art, attributes, world, room, { tile = 2, x = 1, y = 0 })

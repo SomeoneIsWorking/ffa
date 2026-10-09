@@ -1,5 +1,5 @@
 local Program = require("love.assets.room_setup_program")
-local Scripts = require("love.assets.map00_room_scripts")
+local Scripts = require("love.assets.room_scripts")
 
 local Selftest = {}
 
@@ -65,25 +65,25 @@ function Selftest.run(rom)
     assert(not Program.validate(malformed).ok)
 
     if rom then
-        local rooms, err = Scripts.decode(rom)
+        local rooms, err = Scripts.decode(rom, 0x00)
         assert(rooms, err)
         assert(Scripts.validate(rooms).ok and #rooms.rooms == 256)
-        local nested = rooms.rooms[10 * 16 + 13 + 1]
+        local nested = require("love.assets.room_scripts").record(rooms, { x = 13, z = 10 })
         assert(nested.script_index == 214 and nested.setup_program
             and not nested.unsupported and nested.setup_program.start == nested.script_source.rom_offset)
         assert(instruction_at(nested.setup_program, 0).op == "clear_flag"
             and instruction_at(nested.setup_program, 2).jump == nested.setup_program.start + 22
             and instruction_at(nested.setup_program, 8).jump == nested.setup_program.start + 18
             and instruction_at(nested.setup_program, 16).jump == nested.setup_program.start + 22)
-        local story = rooms.rooms[3 * 16 + 7 + 1]
+        local story = require("love.assets.room_scripts").record(rooms, { x = 7, z = 3 })
         assert(story.script_index == 1000 and story.setup_program
             and story.unsupported and story.unsupported.opcode == 0xF8
             and story.unsupported.at == story.script_source.rom_offset + 8)
-        local mixed = rooms.rooms[8 * 16 + 9 + 1]
+        local mixed = require("love.assets.room_scripts").record(rooms, { x = 9, z = 8 })
         assert(mixed.script_index == 245 and mixed.setup_program and mixed.unsupported
             and mixed.setup_program.instructions[2].table_index == 42,
             "the pre-story NPC setup prefix must not be discarded with its unported suffix")
-        local ordinary = rooms.rooms[5 * 16 + 7 + 1]
+        local ordinary = require("love.assets.room_scripts").record(rooms, { x = 7, z = 5 })
         assert(ordinary.script_index == 64 and ordinary.setup_program
             and instruction_at(ordinary.setup_program, 4).op == "set_npc_types"
             and instruction_at(ordinary.setup_program, 6).op == "spawn_npc")

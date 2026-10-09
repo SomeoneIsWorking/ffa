@@ -69,8 +69,9 @@ end
 -- The real room (7,3) story: the four sCREATE_EFFECT $10 rows at 0e:4fc9..4fd5 decode and execute.
 -- The prefix hands over at 0e:4fb6 when wScriptFlags04.2 is set and wScriptFlags02.2 clear.
 local function check_room_7_3(rom)
-    local scripts = assert(require("love.assets.map00_room_scripts").decode(rom))
-    local story = scripts.rooms[3 * 16 + 7 + 1]
+    local RoomScripts = require("love.assets.room_scripts")
+    local scripts = assert(RoomScripts.decode(rom, 0x00))
+    local story = RoomScripts.record(scripts, { x = 7, z = 3 })
     local program = story.story_programs[0x38FB6]
     local effects = {}
     for _, instruction in ipairs(program.instructions) do

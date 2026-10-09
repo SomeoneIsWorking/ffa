@@ -24,7 +24,7 @@ function SessionSnapshot.capture(app)
     local save_stats = app.player_effects.stat_buff:stats_for_save(app.player_stats.values)
     if not save_stats.ok then return save_stats end
     local position = app.simulation.position
-    local snapshot = { version = SaveCodec.VERSION,
+    local snapshot = { version = SaveCodec.VERSION, map = app.world_map,
         position = { x = math.floor(position.x * 16 + 0.5), y = math.floor(position.y * 16 + 0.5),
             z = math.floor(position.z * 16 + 0.5) }, facing = app.simulation.facing,
         player_vitals = app.player_vitals:snapshot(), player_mana = app.player_mana:snapshot(),
@@ -50,7 +50,12 @@ function SessionSnapshot.restore(app, snapshot)
     end
     local position = { x = snapshot.position.x / 16, y = snapshot.position.y / 16,
         z = snapshot.position.z / 16 }
-    if Walkability.ground_at(app.simulation.navigation, app.prop_collision, position) == nil then
+    -- The saved map must be authored; App installs it once the restore succeeds.
+    local entry = app.world_maps and app.world_maps:entry(snapshot.map)
+    if not entry then
+        return failure(string.format("save map $%02x has no authored world", snapshot.map))
+    end
+    if Walkability.ground_at(entry.world, entry.prop_collision, position) == nil then
         return failure("save location is not walkable ground in the authored world")
     end
     local valid_progression = app.progression:validate(snapshot.progression)

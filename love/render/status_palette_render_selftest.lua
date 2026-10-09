@@ -139,7 +139,7 @@ local function world_fixture()
     for index = 0, 255 do metatile[index + 1] = index % 4 end
     -- Two metatiles pack the whole first atlas row, so every atlas pixel the GPU uploads is a decoded
     -- source colour number rather than an unused slot.
-    local art = { metatile_count = 2, metatiles = { metatile, metatile }, rooms = { { 1 } } }
+    local art = { metatile_count = 2, metatiles = { metatile, metatile }, rooms = { { 1 } }, map = 0x00, width = 16, height = 16 }
     local world = {
         cells = { { x = 0, z = 0, level = 0 } },
         support_caps = { { x0 = 0, x1 = 1, z0 = 2, z1 = 3, y = 2 } },

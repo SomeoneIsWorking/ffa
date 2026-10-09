@@ -14,7 +14,7 @@ Three legs, and all three have to agree:
 * the port's opcode table, read out of the shipping decoder
   (`love/assets/room_story_program.lua`) so the numerator is the code that runs, not a copy of it;
 * the decoded instruction stream for real scripts -- every entry of the 1354-word script-pointer
-  table the guest's `runScriptByIndex` can start, plus the whole map-$00 room-script corpus -- taken
+  table the guest's `runScriptByIndex` can start, plus every authored map's room-script corpus -- taken
   from the same decoder the product uses.
 
 Every instruction in that stream is checked three ways: its opcode is a dispatch entry, the handler
@@ -136,22 +136,34 @@ for index = 0, __ENTRIES__ - 1 do
         refused = refused + 1
     end
 end
--- The map $00 room scripts, which is the corpus the shipping session actually runs.
-local scripts = assert(require("love.assets.map00_room_scripts").decode(rom))
-local story_roots, room_setup_boundaries = 0, {}
-for _, room in ipairs(scripts.rooms) do
-    if room.story_entries and room.story_programs then
-        story_roots = story_roots + #room.story_entries
-        local decoded = Program.decode_set(rom, room.story_entries)
-        if decoded.ok then emit(room.story_entries[1], decoded.programs) end
-    end
-    if room.unsupported then
-        local key = string.format("%%02x", room.unsupported.opcode)
-        room_setup_boundaries[key] = (room_setup_boundaries[key] or 0) + 1
+-- The room scripts of every authored map, which is the corpus the shipping session actually runs.
+local Terrain = require("love.world.terrain")
+local terrain_fs = { list = function(_, path)
+    local names, pipe = {}, assert(io.popen("ls " .. path))
+    for name in pipe:lines() do names[#names + 1] = name end
+    pipe:close()
+    return names
+end }
+local story_roots, room_setup_boundaries, room_rooms, room_grid, maps = 0, {}, 0, 0, {}
+for _, map in ipairs(Terrain.authored_maps(terrain_fs, "data/diorama/terrain")) do
+    local scripts = assert(require("love.assets.room_scripts").decode(rom, map))
+    maps[#maps + 1] = map
+    room_grid = room_grid + scripts.width * scripts.height
+    for _, room in ipairs(scripts.rooms) do
+        room_rooms = room_rooms + 1
+        if room.story_entries and room.story_programs then
+            story_roots = story_roots + #room.story_entries
+            local decoded = Program.decode_set(rom, room.story_entries)
+            if decoded.ok then emit(room.story_entries[1], decoded.programs) end
+        end
+        if room.unsupported then
+            local key = string.format("%%02x", room.unsupported.opcode)
+            room_setup_boundaries[key] = (room_setup_boundaries[key] or 0) + 1
+        end
     end
 end
 write({ record = "summary", table_entries = __ENTRIES__, table_refused = refused,
-    room_rooms = #scripts.rooms, room_story_roots = story_roots,
+    room_maps = maps, room_rooms = room_rooms, room_grid = room_grid, room_story_roots = story_roots,
     room_setup_boundaries = room_setup_boundaries })
 out:close()
 """
@@ -404,8 +416,9 @@ def run_live() -> int:
     if summary.get("table_entries") != SCRIPT_POINTER_COUNT:
         raise OracleError(f"the corpus walked {summary.get('table_entries')} script-pointer entries, "
                           f"not {SCRIPT_POINTER_COUNT}")
-    if summary.get("room_rooms") != 256:
-        raise OracleError(f"the map-$00 corpus has {summary.get('room_rooms')} rooms, not 256")
+    if not summary.get("room_maps") or summary.get("room_rooms") != summary.get("room_grid"):
+        raise OracleError(f"the authored-map corpus has {summary.get('room_rooms')} rooms, not the "
+                          f"{summary.get('room_grid')} of its maps' grids")
     ported = ported_opcodes(metadata)
     executed, reached, compared, boundaries = compare(table, ported, programs, data)
 
@@ -416,7 +429,8 @@ def run_live() -> int:
           f"decoded instructions in {len(programs)} programs")
     print(f"  script-pointer entries walked: {summary['table_entries']} "
           f"({summary['table_refused']} not decodable as scripts), "
-          f"map-$00 rooms: {summary['room_rooms']} with {summary['room_story_roots']} story roots")
+          f"authored maps {' '.join(f'${m:02x}' for m in summary['room_maps'])}: "
+          f"{summary['room_rooms']} rooms with {summary['room_story_roots']} story roots")
     print(f"  programs that stop at an unported opcode: {sum(boundaries.values())} "
           f"across {len(boundaries)} distinct opcodes")
     groups = roll_up(unported_summary(table, ported, symbols))

@@ -1,34 +1,22 @@
--- Decodes everything a session presents, once, from the authored files and the supplied ROM.
---
--- This was a 40-line block inside love/app.lua's load, which put nine decoders and the authored-file
--- reads in the same function as lifecycle. Each decoder already owns one thing; what was missing was an
--- owner for the *set*, so the entry point could compose a call instead of restating the list.
---
--- It reads `app.filesystem` and `app.rom_bytes` and returns the owners; it installs nothing. The
--- filesystem seam is the same one App uses, so a test can hand it an in-memory filesystem and decode
--- against a real ROM without a LÖVE host.
---
--- The authored world and props are read even with no ROM, because the title screen and the ROM picker
--- both present before a decision exists; every ROM decode is skipped in that case rather than faked.
+-- Decodes everything a session presents, once, from the authored files and the supplied ROM: the
+-- authored world registry (love/world/world_maps.lua) and, per authored map, that map's collision, art
+-- and room art runtime, plus the map-independent ROM tables. It installs nothing; love/app.lua and
+-- love/app/world_map_install.lua do. With no ROM only the authored world is read, because the ROM
+-- picker and the title screen present before a decision exists.
 
 local AttackAssets = require("love.assets.attack")
 local HudTiles = require("love.assets.hud_tiles")
 local ItemTables = require("love.assets.item_tables")
-local Map00Art = require("love.assets.map00_art")
-local Map00CollisionAssets = require("love.assets.map00_collision")
+local MapArt = require("love.assets.map_art")
+local MapCollision = require("love.assets.map_collision")
 local Npc = require("love.assets.npc")
 local Player = require("love.assets.player")
 local ProgressionAssets = require("love.assets.progression")
 local ProjectileAssets = require("love.assets.projectile")
-local Props = require("love.world.props")
 local RoomArtRuntime = require("love.game.room_art_runtime")
-local Terrain = require("love.world.terrain")
+local WorldMaps = require("love.world.world_maps")
 
 local Assets = {}
-
-Assets.TERRAIN_PATH = "data/diorama/terrain"
-Assets.PROPS_PATH = "data/diorama/native-props.txt"
-Assets.VOXEL_PATH = "data/diorama/voxels"
 
 local function failure(message)
     return { ok = false, error = message }
@@ -73,21 +61,27 @@ local function decode_rom_assets(rom)
     local item_frames, item_frames_error = guarded("the item animation set",
         function() return AttackAssets.decode_item_animation_set(rom) end)
     if not item_frames then return nil, item_frames_error end
-    local collision, collision_error = guarded("the map-$00 collision table",
-        function() return Map00CollisionAssets.decode(rom) end)
-    if not collision then return nil, collision_error end
-    local art, art_error = guarded("the map-$00 art table",
-        function() return Map00Art.decode(rom, collision) end)
-    if not art then return nil, art_error end
-    local room_art, room_art_error = guarded("the room art runtime", function() return RoomArtRuntime.new(art) end)
-    if not room_art then return nil, room_art_error end
     local hud, hud_error = guarded("the HUD font tiles", function() return HudTiles.decode(rom) end)
     if not hud then return nil, hud_error end
 
     return { ok = true, player_poses = poses, behavior_table = behavior.rows,
         projectile_definitions = projectiles.definitions, item_tables = items,
         progression_tables = thresholds, attack_frame = sword, item_attack_frames = item_frames,
-        map_collision = collision, map_art = art, room_art_runtime = room_art, hud_tiles = hud }, nil
+        hud_tiles = hud }, nil
+end
+
+-- Each authored map's own collision, art and room art runtime, decoded from its ROM header.
+local function decode_map_assets(rom, entry)
+    local what = string.format("the map-$%02x ", entry.map)
+    local collision, collision_error = guarded(what .. "collision table",
+        function() return MapCollision.decode(rom, entry.map) end)
+    if not collision then return collision_error end
+    local art, art_error = guarded(what .. "art table", function() return MapArt.decode(rom, collision) end)
+    if not art then return art_error end
+    local room_art, room_art_error = guarded(what .. "room art runtime", function() return RoomArtRuntime.new(art) end)
+    if not room_art then return room_art_error end
+    entry.collision, entry.room_art_runtime = collision, room_art
+    return { ok = true }
 end
 
 -- Decode the presentation owners from an explicit filesystem and ROM. Returns the owner table on
@@ -99,22 +93,19 @@ function Assets.decode(filesystem, rom)
         or type(filesystem.read) ~= "function" or type(filesystem.list) ~= "function" then
         return failure("presentation assets need a filesystem seam with read, exists and list")
     end
-    local world, world_error = guarded("the authored terrain",
-        function() return Terrain.from_filesystem(filesystem, Assets.TERRAIN_PATH) end)
-    if not world then return world_error end
-    local props = {}
-    if filesystem:exists(Assets.PROPS_PATH) then
-        local loaded, props_error = guarded("the authored props",
-            function() return Props.from_filesystem(filesystem, Assets.PROPS_PATH, Assets.VOXEL_PATH) end)
-        if not loaded then return props_error end
-        props = loaded
-    end
+    local world_maps, world_error = guarded("the authored world",
+        function() return WorldMaps.from_filesystem(filesystem) end)
+    if not world_maps then return world_error end
     -- No ROM is a legitimate state, not a failure: the ROM picker and the title screen both present
     -- before the player supplies one.
-    if not rom then return { ok = true, world = world, props = props } end
+    if not rom then return { ok = true, world_maps = world_maps } end
     local decoded, decode_error = decode_rom_assets(rom)
     if not decoded then return decode_error end
-    decoded.world, decoded.props = world, props
+    for _, map in ipairs(world_maps.order) do
+        local map_assets = decode_map_assets(rom, world_maps:entry(map))
+        if not map_assets.ok then return map_assets end
+    end
+    decoded.world_maps = world_maps
     return decoded
 end
 

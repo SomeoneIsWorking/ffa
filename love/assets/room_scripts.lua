@@ -1,15 +1,15 @@
+-- One guest map's room script records: each room entry's first word points at its SCRIPT_IDX (the
+-- entry script N; exit N+1 and all-enemies-defeated N+2 follow), found through the map's own room
+-- table (love/assets/map_header.lua).
+local MapHeader = require("love.assets.map_header")
 local ScriptPointers = require("love.assets.script_pointers")
 local RoomSetupProgram = require("love.assets.room_setup_program")
 local RoomStoryProgram = require("love.assets.room_story_program")
 
 local Scripts = {}
-Scripts.MAP_BANK = 0x05
-Scripts.MAP_CPU_ADDRESS = 0x4000
-Scripts.MAP_FILE_OFFSET = Scripts.MAP_BANK * 0x4000
-Scripts.MAP_NUMBER = 0x00
-Scripts.ROOM_WIDTH, Scripts.ROOM_HEIGHT = 16, 16
-Scripts.ROOM_COUNT = Scripts.ROOM_WIDTH * Scripts.ROOM_HEIGHT
 Scripts.EXIT_SCRIPT_INDEX_OFFSET = 1
+-- A room table entry whose SCRIPT_IDX is $ffff is a grid slot no load or scroll reaches.
+Scripts.UNUSED_INDEX = 0xFFFF
 Scripts.ALL_ENEMIES_DEFEATED_SCRIPT_INDEX_OFFSET = 2
 
 local function failure(message)
@@ -82,33 +82,33 @@ local function validate_story(story, script_source)
     return { ok = true }
 end
 
-function Scripts.decode(rom)
-    if type(rom) ~= "string" then return failure("map $00 room scripts require the validated FFA ROM") end
-    local room_table_offset = Scripts.MAP_FILE_OFFSET + 4
-    local room_table_end = room_table_offset + Scripts.ROOM_COUNT * 4
-    local script_table_end = ScriptPointers.FILE_OFFSET + ScriptPointers.COUNT * 2
-    if room_table_end > #rom or script_table_end > #rom then
-        return failure(string.format("ROM has %d bytes; room or script-pointer tables are incomplete", #rom))
+function Scripts.decode(rom, map)
+    if type(rom) ~= "string" then return failure("room scripts require the validated FFA ROM") end
+    local header, header_error = MapHeader.decode(rom, map)
+    if not header then return failure(header_error) end
+    if ScriptPointers.FILE_OFFSET + ScriptPointers.COUNT * 2 > #rom then
+        return failure(string.format("ROM has %d bytes; the script-pointer table is incomplete", #rom))
     end
     local rooms = {}
-    for room_z = 0, Scripts.ROOM_HEIGHT - 1 do
-        for room_x = 0, Scripts.ROOM_WIDTH - 1 do
-            local index = room_z * Scripts.ROOM_WIDTH + room_x
-            local record_offset = room_table_offset + index * 4
-            local record_cpu = u16(rom, record_offset)
-            if not record_cpu or record_cpu < 0x4000 or record_cpu >= 0x8000 then
-                return failure(string.format("room %d,%d script-record pointer is outside bank $05", room_x, room_z))
-            end
-            local record_offset_in_rom = Scripts.MAP_BANK * 0x4000 + record_cpu - 0x4000
-            local script_index = u16(rom, record_offset_in_rom)
+    for room_z = 0, header.height - 1 do
+        for room_x = 0, header.width - 1 do
+            local entry, entry_error = MapHeader.room_entry(rom, header, room_x, room_z)
+            if not entry then return failure(entry_error) end
+            local script_index = u16(rom, entry.script.rom_offset)
             if not script_index then
-                return failure(string.format("room %d,%d script index is outside the table", room_x, room_z))
+                return failure(string.format("%s room %d,%d script index is outside the ROM", header.name, room_x, room_z))
+            end
+            local where = string.format("%s room %d,%d", header.name, room_x, room_z)
+            if script_index == Scripts.UNUSED_INDEX then
+                rooms[MapHeader.room_index(header, room_x, room_z)] = { room = { x = room_x, z = room_z },
+                    script_index = script_index, unused = true }
+                goto continue
             end
             local family, family_error = script_family(rom, script_index)
-            if not family then return failure(string.format("room %d,%d: %s", room_x, room_z, family_error)) end
+            if not family then return failure(string.format("%s: %s", where, family_error)) end
             local decoded_program = RoomSetupProgram.decode(rom, family.entry_source.rom_offset)
-            if not decoded_program.ok then return failure(string.format("room %d,%d script %d: %s",
-                room_x, room_z, script_index, decoded_program.error)) end
+            if not decoded_program.ok then return failure(string.format("%s script %d: %s",
+                where, script_index, decoded_program.error)) end
             local story_entries, story_programs
             if decoded_program.unsupported then
                 story_entries = {}
@@ -117,37 +117,49 @@ function Scripts.decode(rom)
                     story_entries[#story_entries + 1] = ScriptPointers.source_for_file_offset(pc)
                 end
                 local decoded_story = RoomStoryProgram.decode_set(rom, story_entries)
-                if not decoded_story.ok then return failure(string.format("room %d,%d story script %d: %s",
-                    room_x, room_z, script_index, decoded_story.error)) end
+                if not decoded_story.ok then return failure(string.format("%s story script %d: %s",
+                    where, script_index, decoded_story.error)) end
                 story_programs = decoded_story.programs
             end
             local exit_story, exit_error = decode_story(rom, family.exit_source)
-            if not exit_story then return failure(string.format("room %d,%d exit script %d: %s",
-                room_x, room_z, family.exit_index, exit_error)) end
+            if not exit_story then return failure(string.format("%s exit script %d: %s",
+                where, family.exit_index, exit_error)) end
             local defeated_story, defeated_error = decode_story(rom, family.defeated_source)
-            if not defeated_story then return failure(string.format("room %d,%d all-enemies-defeated script %d: %s",
-                room_x, room_z, family.defeated_index, defeated_error)) end
-            rooms[#rooms + 1] = { room = { x = room_x, z = room_z }, script_index = script_index,
+            if not defeated_story then return failure(string.format("%s all-enemies-defeated script %d: %s",
+                where, family.defeated_index, defeated_error)) end
+            rooms[MapHeader.room_index(header, room_x, room_z)] = { room = { x = room_x, z = room_z },
+                script_index = script_index,
                 exit_script_index = family.exit_index, all_enemies_defeated_script_index = family.defeated_index,
-                record_source = source(Scripts.MAP_BANK, Scripts.MAP_CPU_ADDRESS + 4 + index * 4, record_offset),
-                script_index_source = source(Scripts.MAP_BANK, record_cpu, record_offset_in_rom),
+                record_source = entry.entry, script_index_source = entry.script,
                 script_source = family.entry_source, exit_script_source = family.exit_source,
                 all_enemies_defeated_script_source = family.defeated_source,
                 setup_program = decoded_program.program, unsupported = decoded_program.unsupported,
                 story_entries = story_entries, story_programs = story_programs,
                 exit_story = exit_story, all_enemies_defeated_story = defeated_story }
+            ::continue::
         end
     end
-    return { ok = true, source = source(Scripts.MAP_BANK, Scripts.MAP_CPU_ADDRESS, Scripts.MAP_FILE_OFFSET),
-        script_pointer_source = source(ScriptPointers.BANK, ScriptPointers.CPU_ADDRESS,
+    return { ok = true, map = map, header = header, width = header.width, height = header.height,
+        source = header.room_table, script_pointer_source = source(ScriptPointers.BANK, ScriptPointers.CPU_ADDRESS,
             ScriptPointers.FILE_OFFSET), rooms = rooms }
 end
 
+-- The room's record, or nil outside the map's grid.
+function Scripts.record(decoded, room)
+    if type(room) ~= "table" or not MapHeader.contains(decoded.header, room.x, room.z) then return nil end
+    local record = decoded.rooms[MapHeader.room_index(decoded.header, room.x, room.z)]
+    return record and not record.unused and record or nil
+end
+
 function Scripts.validate(decoded)
-    if type(decoded) ~= "table" or type(decoded.rooms) ~= "table" or #decoded.rooms ~= Scripts.ROOM_COUNT then
-        return invalid("map $00 room-script count is not 256")
+    if type(decoded) ~= "table" or type(decoded.rooms) ~= "table" or type(decoded.header) ~= "table"
+        or #decoded.rooms ~= decoded.header.width * decoded.header.height then
+        return invalid("room-script count does not cover the map's room grid")
     end
     for index, room in ipairs(decoded.rooms) do
+        if type(room) == "table" and room.unused and room.script_index == Scripts.UNUSED_INDEX then
+            goto continue
+        end
         if type(room) ~= "table" or type(room.room) ~= "table"
             or type(room.script_index) ~= "number" or type(room.exit_script_index) ~= "number"
             or type(room.all_enemies_defeated_script_index) ~= "number"
@@ -160,7 +172,7 @@ function Scripts.validate(decoded)
             or type(room.script_source.rom_offset) ~= "number"
             or type(room.exit_script_source.rom_offset) ~= "number"
             or type(room.all_enemies_defeated_script_source.rom_offset) ~= "number" then
-            return invalid(string.format("map $00 room-script entry %d is malformed", index - 1))
+            return invalid(string.format("%s room-script entry %d is malformed", decoded.header.name, index - 1))
         end
         local valid_exit = validate_story(room.exit_story, room.exit_script_source)
         if not valid_exit.ok then return valid_exit end
@@ -208,6 +220,7 @@ function Scripts.validate(decoded)
             or room.unsupported.at - room.script_source.rom_offset >= RoomSetupProgram.MAX_BYTES) then
             return invalid("room script unsupported opcode is malformed")
         end
+        ::continue::
     end
     return { ok = true }
 end

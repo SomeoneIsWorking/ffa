@@ -60,8 +60,9 @@ function Selftest.run(rom)
         { bank = 13, cpu_address = 0x4000, rom_offset = 0 },
     }).ok, "empty trigger conditions must fail")
     if rom then
-        local scripts = assert(require("love.assets.map00_room_scripts").decode(rom))
-        local story = scripts.rooms[3 * 16 + 7 + 1]
+        local RoomScripts = require("love.assets.room_scripts")
+        local scripts = assert(RoomScripts.decode(rom, 0x00))
+        local story = RoomScripts.record(scripts, { x = 7, z = 3 })
         -- script_03e8's prefix hands over at the fall-through 0e:4fb6 and its two branch targets.
         assert(#story.story_entries == 3 and story.story_entries[1].rom_offset == 0x38FB6
             and story.story_entries[2].rom_offset == 0x390AA and story.story_entries[3].rom_offset == 0x390AD)

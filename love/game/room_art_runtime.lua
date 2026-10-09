@@ -1,7 +1,10 @@
+local MapArt = require("love.assets.map_art")
+local MapHeader = require("love.assets.map_header")
+
 local RoomArtRuntime = {}
 RoomArtRuntime.__index = RoomArtRuntime
 
-local ROOM_WIDTH, ROOM_HEIGHT, MAP_WIDTH = 10, 8, 16
+local ROOM_WIDTH, ROOM_HEIGHT = 10, 8
 
 local function failure(message)
     return { ok = false, error = message }
@@ -14,7 +17,7 @@ end
 function RoomArtRuntime.new(art)
     if type(art) ~= "table" or type(art.rooms) ~= "table"
         or type(art.metatiles) ~= "table" or type(art.metatile_count) ~= "number" then
-        return nil, "room art runtime requires a decoded map $00 art bundle"
+        return nil, "room art runtime requires a decoded map art bundle"
     end
     return setmetatable({ base = art, rooms = art.rooms, view = art, version = 0,
         mutations = {} }, RoomArtRuntime)
@@ -25,9 +28,8 @@ function RoomArtRuntime:current()
 end
 
 function RoomArtRuntime:set_tile(room_x, room_z, x, z, metatile)
-    if not integer(room_x) or room_x < 0 or room_x >= MAP_WIDTH
-        or not integer(room_z) or room_z < 0 or room_z >= MAP_WIDTH then
-        return failure("room art mutation names a room outside map $00")
+    if not integer(room_x) or not integer(room_z) or not MapArt.room(self.view, room_x, room_z) then
+        return failure("room art mutation names a room outside the map")
     end
     if not integer(x) or x < 0 or x >= ROOM_WIDTH
         or not integer(z) or z < 0 or z >= ROOM_HEIGHT then
@@ -37,7 +39,7 @@ function RoomArtRuntime:set_tile(room_x, room_z, x, z, metatile)
         or not self.base.metatiles[metatile + 1] then
         return failure("room art mutation names an undecoded metatile")
     end
-    local room_index = room_z * MAP_WIDTH + room_x + 1
+    local room_index = MapHeader.room_index(self.base, room_x, room_z)
     local previous_room = self.rooms[room_index]
     if type(previous_room) ~= "table" or #previous_room ~= ROOM_WIDTH * ROOM_HEIGHT then
         return failure("room art mutation found a malformed source room")
@@ -51,8 +53,9 @@ function RoomArtRuntime:set_tile(room_x, room_z, x, z, metatile)
     for index, value in ipairs(self.rooms) do rooms[index] = value end
     rooms[room_index] = room
     self.rooms, self.version = rooms, self.version + 1
-    self.view = { metatiles = self.base.metatiles, rooms = rooms,
-        metatile_count = self.base.metatile_count, version = self.version }
+    self.view = { map = self.base.map, width = self.base.width, height = self.base.height,
+        metatiles = self.base.metatiles, rooms = rooms, metatile_count = self.base.metatile_count,
+        version = self.version }
     local mutation = { room_x = room_x, room_z = room_z, x = x, z = z,
         previous = previous, metatile = metatile, version = self.version }
     self.mutations[#self.mutations + 1] = mutation

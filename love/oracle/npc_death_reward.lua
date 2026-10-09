@@ -464,7 +464,7 @@ local function main()
     local options = parse_arguments(arg)
     local cases = load_guest_cases(options.guest)
     local rom = read_file(ROM_PATH)
-    local world = Terrain.from_filesystem(real_filesystem(), TERRAIN_ROOT)
+    local world = Terrain.from_filesystem(real_filesystem(), TERRAIN_ROOT, 0x00)
     local chest_assets, chest_error = DeathChestAssets.decode(rom)
     if not chest_assets then fail(tostring(chest_error)) end
     local behavior_table, behavior_error = Npc.decode_behavior_table(rom)

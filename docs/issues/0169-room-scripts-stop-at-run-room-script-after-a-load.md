@@ -21,9 +21,11 @@ first byte: setup prefix (spawns) and story. In banks `$0D`/`$0E`, 77 `sLOAD_ROO
 
 ## Measured
 
-`tools/check_room_script_opcodes.py` (2026-10-09): 85 of the 289 stopped programs stop at `$EC`. The
-LÖVE product runs no map-$00 story that reaches one yet; the map-$00 load in `script_03d6` is not
-followed by `$EC`.
+`tools/check_room_script_opcodes.py` (2026-10-09): 85 of the 289 stopped programs stop at `$EC`; with map $0E authored the corpus has 292 stopped programs. The
+map-$00 load in `script_03d6` is not followed by `$EC`. Topple's door scripts `script_0271` (00(8,7)
+to 0E(0,1)) and `script_0291` (back) run in the LÖVE product through their `$F4` and stop at `$EC`
+after 92 and 90 frames (`love/app/room_load_selftest.lua`), so 0E(0,1) is entered without its
+setup or story.
 
 ## Plan
 

@@ -147,8 +147,8 @@ AomWorldGeometry AomWorldGeometry::load(const std::filesystem::path& path) {
     reader.read(result.source_sha256_);
 
     if (result.width_ == 0 || result.height_ == 0 || result.width_ > kMaximumGridDimension ||
-        result.height_ > kMaximumGridDimension ||
-        room_count != checked_product(result.width_, result.height_, "room count")) {
+        result.height_ > kMaximumGridDimension || room_count == 0 ||
+        room_count > checked_product(result.width_, result.height_, "room count")) {
         throw std::runtime_error("AoM world cache grid is invalid");
     }
     if (visual_count > kMaximumTriangleCount || collision_count > kMaximumTriangleCount) {

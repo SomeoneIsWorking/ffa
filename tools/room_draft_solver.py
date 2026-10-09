@@ -1,4 +1,4 @@
-"""Draft one map-$00 room's levels and climbs from AoM's walkability, joins and heights.
+"""Draft one room's levels and climbs from AoM's walkability, joins and heights.
 
 Pure: no ROM, cache or files. `tools/room_draft.py` gathers the inputs from tools/aom_cell_classes.py
 and the authored neighbours, and checks the result.
@@ -481,8 +481,8 @@ def solve(inputs: RoomInputs) -> Draft:
     return draft
 
 
-def document(room: tuple[int, int], draft: Draft) -> str:
-    lines = [f"# Map $00 room ({room[0]},{room[1]}): AoM's walkable ground and heights, drafted by "
+def document(map_index: int, room: tuple[int, int], draft: Draft) -> str:
+    lines = [f"# Map ${map_index:02x} room ({room[0]},{room[1]}): AoM's walkable ground and heights, drafted by "
              f"tools/room_draft.py.",
              "# Walkable cells share whole levels where AoM joins them; `x` marks a blocked cell, "
              "whose level",

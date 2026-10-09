@@ -12,13 +12,12 @@ local function fixture(climb)
     local files = {
         ["root/00-00-00.terrain"] = table.concat(rows, "\n") .. "\n" .. climb .. "\n",
         ["root/00-map.terrain"] = "support ground level=0 wall=$00 projection=world 0 0 1 0 1 1 0 1\n",
-        ["data/diorama/native-start.txt"] = "spawn 1 6 0\n",
     }
     return Terrain.from_filesystem({
         read = function(_, path) return assert(files[path], "missing fixture " .. path) end,
         exists = function(_, path) return files[path] ~= nil end,
         list = function() return { "00-00-00.terrain", "00-map.terrain" } end,
-    }, "root")
+    }, "root", 0x00)
 end
 
 local function crosses(world, x)

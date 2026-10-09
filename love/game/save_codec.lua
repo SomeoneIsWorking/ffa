@@ -4,8 +4,8 @@ local Progression = require("love.game.progression")
 local Inventory = require("love.game.inventory")
 
 local SaveCodec = {}
-SaveCodec.VERSION = 3
-SaveCodec.MAGIC = "FFA_LOVE_SAVE_V3"
+SaveCodec.VERSION = 4
+SaveCodec.MAGIC = "FFA_LOVE_SAVE_V4"
 SaveCodec.MAX_BYTES = 64 * 1024
 
 local FACING_NAMES = { Simulation.FACING.east, Simulation.FACING.west,
@@ -21,7 +21,7 @@ local FACING_NAMES = { Simulation.FACING.east, Simulation.FACING.west,
 -- Proven by tools/check_save_contract_oracle.py against the live guest writer; see
 -- love/oracle/save_contract.lua for the address-level map and the excluded-transient ranges.
 local REQUIRED_FIELDS = {
-    magic = true, version = true, generation = true, position = true,
+    magic = true, version = true, generation = true, map = true, position = true,
     player_vitals = true, player_mana = true, player_stats = true,
     status_flags = true,
     progression = true, script_flags = true, inventory_items = true,
@@ -177,6 +177,9 @@ function SaveCodec.validate(snapshot)
     if type(snapshot) ~= "table" or snapshot.version ~= SaveCodec.VERSION then
         return failure("save snapshot schema version is unsupported")
     end
+    if not is_integer(snapshot.map) or snapshot.map < 0 or snapshot.map > 0xFF then
+        return failure("save snapshot map is not a guest map byte")
+    end
     local position = snapshot.position
     if type(position) ~= "table" then
         return failure("save snapshot position is missing")
@@ -267,6 +270,7 @@ function SaveCodec.encode(snapshot, generation)
         SaveCodec.MAGIC,
         "version=" .. SaveCodec.VERSION,
         "generation=" .. generation,
+        "map=" .. snapshot.map,
         string.format("position=%d,%d,%d", snapshot.position.x, snapshot.position.y, snapshot.position.z),
         "player_vitals=" .. snapshot.player_vitals.current_hp .. "," .. snapshot.player_vitals.max_hp,
         "player_mana=" .. snapshot.player_mana.current_mana .. "," .. snapshot.player_mana.max_mana,
@@ -418,7 +422,7 @@ function SaveCodec.decode(encoded)
     if fields.inventory_powers ~= nil then
         decoded_inventory.equipment_powers = inventory_powers
     end
-    local snapshot = { version = SaveCodec.VERSION,
+    local snapshot = { version = SaveCodec.VERSION, map = tonumber(fields.map),
         position = { x = position[1], y = position[2], z = position[3] },
         facing = fields.facing or nil,
         player_vitals = { current_hp = vitals[1], max_hp = vitals[2] },

@@ -11,7 +11,7 @@ function Selftest.run()
     for index = 1, 256 do blank[index] = 0 end
     local rooms = {}
     rooms[18] = { 1 }
-    local art = { metatile_count = 2, metatiles = { blank, pixels }, rooms = rooms }
+    local art = { metatile_count = 2, metatiles = { blank, pixels }, rooms = rooms, map = 0x00, width = 16, height = 16 }
     local world = { cells = { { x = 10, z = 8, level = 3 } }, support_caps = {}, support_sides = {} }
     local geometry = Geometry.build(world, art)
     assert(geometry.face_count == 1 and geometry.atlas_width == 256 and geometry.atlas_height == 16)

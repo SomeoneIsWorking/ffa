@@ -17,8 +17,9 @@ state, and compare source-grounded behavior, but they are not imported by the LÃ
 ## Data flow
 
 1. love/rom_source.lua validates a user-supplied FFA ROM by identity.
-2. love/assets/ decodes only bounded presentation and rule tables needed by the product.
-3. love/world/ loads the checked-in authored terrain and prop documents.
+2. love/assets/ decodes only bounded presentation and rule tables needed by the product; each guest
+   map's header, rooms, art and scripts through love/assets/map_header.lua and its consumers.
+3. love/world/world_maps.lua loads the checked-in terrain and props of every authored guest map.
 4. love/game/ owns fixed-step state transitions and emits semantic presentation events.
 5. love/render/ projects the shared state into the diorama and UI.
 
@@ -43,9 +44,11 @@ ROM bytes are never committed and are not retained as a second gameplay state au
   session's location `{ map, room }`, updates the cleared history, primes the census with the old NPCs
   and installs an empty area; the entry script does not run (`$EC` runs it, issue 0169). Walking in and
   loading both install an area through love/app/room_area.lua, and the running story's room-bound
-  owners rebind to the loaded room. A location the authored world does not hold is offstage
-  (`RoomSession:offstage()`): no gameplay tick, love/render/offstage.lua draws a labelled dark frame,
-  saving refuses, and a load back to map $00 or a save load leaves it (issue 0168).
+  owners rebind to the loaded room. A load onto another authored map calls `RoomSession:enter_map`
+  and love/app/world_map_install.lua rebinds the App's world, art, collision, props, attack collision,
+  projectiles, navigation and shield floor query to that map (issue 0168). A location no authored map
+  holds is offstage (`RoomSession:offstage()`): no gameplay tick, love/render/offstage.lua draws a
+  labelled dark frame, saving refuses, and a load to an authored map or a save load leaves it.
 - The NPC runtime's target list is the room lifecycle's entry list (one table). A spawn after
   activation is appended by `Lifecycle:add_source_actor`; `NpcRuntime:attach_actor` only builds its
   actor, so a target is never listed twice.
@@ -61,7 +64,7 @@ ROM bytes are never committed and are not retained as a second gameplay state au
   direction byte and the player's `$40` bit.
 - love/game/window_transition.lua owns source-timed window rows.
 - love/game/save_controller.lua owns user-facing save/load transactions.
-- love/world/terrain.lua owns walkability: a step lands on ground (a floor not marked `x` blocked)
+- love/world/terrain.lua owns one map's walkability: a step lands on ground (a floor not marked `x` blocked)
   and keeps its level, or crosses a climb's guest path between exactly its two levels.
   data/diorama/terrain/README.md is the authoring guide.
 - love/world/walkability.lua is the one query actors use: terrain ground and steps, then the props

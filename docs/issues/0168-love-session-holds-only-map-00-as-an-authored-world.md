@@ -1,46 +1,48 @@
 ---
 id: 168
 title: The LÖVE session holds only map $00 as an authored world
-status: open
-symptom: A script load to any map but $00 (every interior, cave, town and map 01) puts the session offstage, a dark frame naming the guest map and room, until a load returns to map $00.
+status: resolved
+symptom: A script load to any map but $00 (every interior, cave, town and map 01) put the session offstage, a dark frame naming the guest map and room, until a load returned to map $00.
 tags: love,world,maps,room-load,S004,S017
 created: 2026-10-09
 updated: 2026-10-09
 state-items: S004, S017
 ---
 
-## What exists
+## Reproduction
 
-The session's location is explicit: `RoomSession.location = { map, room, offstage }`
-(`love/app/room_session.lua`), set by every activation and every `$F3`/`$F4` load (issue 0156).
-`RoomSession:authors(location)` asks the world `Terrain:has_room(map, room)`, and anything it does not
-hold is offstage. `love/world/terrain.lua` reads `<map>-<x>-<y>.terrain` and now refuses a terrain
-file for any map other than `Terrain.MAP` (`$00`) by name instead of ignoring it.
+`love/app/room_load_selftest.lua` `topple_round_trip`: from 00(8,7), `script_0271` runs its
+`sLOAD_ROOM 14,$01,14,12` and must put the player on authored ground in 0E(0,1) at source (120,112),
+and `script_0291` must return to 00(8,7) at (72,32). Before the fix the first load went offstage; with
+the map-$0E terrain removed the test still fails ("map $0e must be installed in every app-level owner").
 
-## What adding a second map needs
+## Cause
 
-Terrain files for another map are not enough. The map-$00 assumptions are code, not data:
+Map identity stopped at the session's location. `love/world/terrain.lua` refused any map but `$00`, and
+the ROM decoders (`map00_room_scripts`, `map00_art`, `map00_collision`) read only map $00's room table at
+bank $05 and its 16x16 grid. Props, saves and room-record keys also assumed map $00.
 
-- `love/world/terrain.lua` is one connected map space (`room * 10`, `room * 8`) with one spawn and one
-  `00-map.terrain`; a second map needs its own world instance keyed by map, and `App.world` becomes the
-  current map's world.
-- `love/assets/map00_room_scripts.lua` decodes only the bank $05 room table; other maps' headers are at
-  `08:4000` (`MAP_HEADER`, 11 bytes), and encoding-1 maps (`02`-`06`, `08`-`0D`) build rooms from a
-  template plus door bytes.
-- `love/assets/map00_art.lua` and `love/assets/map00_collision.lua` decode map $00's art and metatile
-  attributes; `RoomArtRuntime` and `RoomTileMutation` take them as the only map.
-- `love/world/props.lua`, `data/diorama/native-props.txt` and `native-actors.txt` place map-$00 things.
-- `RoomSession` keys room records by `room.z * 16 + room.x`; maps are 8x8, 16x2, 7x8 and others
-  (docs/world-graph.md, Maps).
-- Saves store a map-$00 position only (`love/game/session_snapshot.lua`), which is why saving refuses
-  offstage.
+## Fix
 
-## Proper fix
+- Guest maps: `love/assets/map_header.lua` decodes the `loadMap` `00:26DC` header and room tables.
+  `map_collision.lua`, `map_art.lua` and `room_scripts.lua` decode any map, RLE or templated, with the
+  ROM's grid size.
+- Authored maps: `love/world/world_maps.lua` discovers each map from its `<map>-<x>-<y>.terrain` files
+  and `data/diorama/props/<map>.props`. `Terrain` holds one map.
+- `love/app/world_map_install.lua` makes one map the App's world. `RoomSession:enter_map` switches
+  records, and `RoomLoad` installs the target map.
+- Saves (format V4) store the map.
+- Offstage now means only a map with no terrain files.
+- Map $0E (Topple) is authored from AoM M0002 rooms (0,0), (1,0), (0,1) and (1,1); see
+  `data/diorama/terrain/README.md`.
 
-A world registry keyed by guest map, each entry composing its terrain, art, collision, room scripts and
-props, with the session's location choosing the active one. The offstage rule then stays as it is: a
-location the registry does not hold.
+Adding a map is data only. Run the `tools/aom_world_import.py` cache, register it in
+`tools/aom_world_cache.py`, then draft its rooms with `tools/room_draft.py --map`.
 
-## Comparison-baseline delta
+## Remaining
 
-Until then, every room the original shows on another map is the offstage frame in the port.
+- Touch triggers do not run, so a player reaches Topple only from the test (0170).
+- The loaded room's entry script (`$EC`) does not run (0169).
+- `native-actors.txt` is still a map-$00 fixture.
+- The C++ `NativeAuthoredWorld` builds map $00 only.
+- Other maps need an AoM registration and drafts.

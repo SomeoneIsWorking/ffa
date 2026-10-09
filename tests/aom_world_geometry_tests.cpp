@@ -44,6 +44,37 @@ void append_point(std::vector<std::uint8_t>& data, float x, float y, float z) {
     append_float(data, z);
 }
 
+// AoM interior maps are sparse: a 2x1 grid holding only room (1,0), one floor triangle.
+std::vector<std::uint8_t> sparse_cache_bytes(std::uint32_t rooms) {
+    std::vector<std::uint8_t> data{'F', 'F', 'A', 'A', 'O', 'M', '3', 'D'};
+    append_integer<std::uint32_t>(data, 1); // version
+    append_integer<std::uint32_t>(data, 2); // map
+    append_integer<std::uint32_t>(data, 2); // width
+    append_integer<std::uint32_t>(data, 1); // height
+    append_integer<std::uint32_t>(data, rooms);
+    append_integer<std::uint32_t>(data, 0);     // visual triangles
+    append_integer<std::uint32_t>(data, rooms); // collision triangles
+    for (std::uint8_t value = 0; value < 32; ++value) data.push_back(value);
+    for (std::uint32_t room = 0; room < rooms; ++room) {
+        append_integer<std::uint16_t>(data, static_cast<std::uint16_t>(1 - room)); // room x
+        append_integer<std::uint16_t>(data, 0);                                    // room y
+        append_integer<std::uint16_t>(data, 0);
+        append_integer<std::uint16_t>(data, 0);
+        append_integer<std::uint32_t>(data, 0);
+        append_integer<std::uint32_t>(data, 0);
+        append_integer<std::uint32_t>(data, room);
+        append_integer<std::uint32_t>(data, 1);
+    }
+    for (std::uint32_t room = 0; room < rooms; ++room) {
+        const float x = room == 0 ? 10.0f : 0.0f;
+        append_point(data, x, 1.0f, 0.0f);
+        append_point(data, x + 1.0f, 1.0f, 0.0f);
+        append_point(data, x, 1.0f, 1.0f);
+        append_integer<std::uint32_t>(data, 1);
+    }
+    return data;
+}
+
 std::vector<std::uint8_t> cache_bytes() {
     std::vector<std::uint8_t> data{'F', 'F', 'A', 'A', 'O', 'M', '3', 'D'};
     append_integer<std::uint32_t>(data, 1); // version
@@ -221,6 +252,22 @@ int main(int argc, char** argv) {
     } catch (const std::runtime_error&) { rejected = true; }
     check(rejected, "rejects trailing data instead of accepting an ambiguous cache envelope");
 
+    const std::filesystem::path sparse_path = root / "aom-world-sparse.bin";
+    write_file(sparse_path, sparse_cache_bytes(1));
+    const ffa::world::AomWorldGeometry sparse = ffa::world::AomWorldGeometry::load(sparse_path);
+    check(sparse.width() == 2 && sparse.rooms().size() == 1 && sparse.room_at(10.5f, 0.5f) != nullptr &&
+              sparse.room_at(0.5f, 0.5f) == nullptr,
+          "loads a sparse grid and owns only its present room");
+    check(sparse.floor_candidates(10.25f, 0.25f).size() == 1, "a sparse room keeps its collision");
+    for (const std::uint32_t rooms : {0U, 3U}) {
+        write_file(sparse_path, sparse_cache_bytes(rooms));
+        rejected = false;
+        try {
+            static_cast<void>(ffa::world::AomWorldGeometry::load(sparse_path));
+        } catch (const std::runtime_error&) { rejected = true; }
+        check(rejected, "rejects an empty room table and one larger than its grid");
+    }
+
     rejected = false;
     try {
         const ffa::world::AomWorldRoom invalid{.visual_first = 2, .visual_count = 1};
@@ -230,10 +277,10 @@ int main(int argc, char** argv) {
 
     if (argc == 2) {
         const ffa::world::AomWorldGeometry real_world = ffa::world::AomWorldGeometry::load(argv[1]);
-        check(real_world.rooms().size() == static_cast<std::size_t>(real_world.width()) * real_world.height(),
-              "loads every room from the supplied real-data cache");
-        check(!real_world.visual_triangles().empty() && !real_world.collision_triangles().empty(),
-              "loads non-empty real visual and collision geometry");
+        check(!real_world.rooms().empty() &&
+                  real_world.rooms().size() <= static_cast<std::size_t>(real_world.width()) * real_world.height(),
+              "loads the rooms of the supplied real-data cache");
+        check(!real_world.collision_triangles().empty(), "loads non-empty real collision geometry");
         const std::optional<BoundaryCrossing> crossing = find_boundary_crossing(real_world);
         check(crossing.has_value(), "native session crosses at least one authored real-world room boundary");
         std::cout << "real cache: " << real_world.width() << 'x' << real_world.height() << " rooms, "

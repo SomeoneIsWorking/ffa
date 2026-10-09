@@ -8,7 +8,7 @@ local Selftest = {}
 
 -- Map-space supports: AoM drafts carry none, so the FFA-staged long-cliff rooms are a fixture.
 local function check_supports(filesystem)
-    local world = Terrain.from_filesystem(filesystem, "tests/fixtures/terrain_long_cliff")
+    local world = Terrain.from_filesystem(filesystem, "tests/fixtures/terrain_long_cliff", 0x00)
     assert(world:floor_at({ x = 79.5, z = 44.5 }) == 3
         and world:floor_at({ x = 80, z = 44.5 }) == 3
         and world:floor_at({ x = 80.5, z = 44.5 }) == 3
@@ -59,7 +59,7 @@ function Selftest.run(filesystem, rom)
     assert(app.room_session.npcs.actor_count == 182 and app.room_session.rom == nil)
     assert(app.room_session.active_room.x == 7 and app.room_session.active_room.z == 5)
     assert(#app.actors == 3 and app.chest_session.lifecycle == app.room_npc_lifecycle)
-    local source_script = app.room_session.scripts.rooms[10 * 16 + 13 + 1]
+    local source_script = app.room_session:record({ x = 13, z = 10 })
     assert(source_script.script_index == 214 and source_script.setup_program,
         "the room with nested source setup must retain its decoded program")
     local flags = { [120] = true }
@@ -145,7 +145,7 @@ function Selftest.run(filesystem, rom)
     assert(app.simulation.position.z == 48 and app.simulation.walking
         and app.room_session.active_room.x == 7 and app.room_session.active_room.z == 6
         and app.actors ~= southern_actors and app.npc_runtime.targets == app.actors)
-    local script_record = app.room_session.scripts.rooms[6 * 16 + 7 + 1]
+    local script_record = app.room_session:record({ x = 7, z = 6 })
     local original_program = script_record.setup_program
     local start = script_record.script_source.rom_offset
     script_record.setup_program = { start = start, instructions = {

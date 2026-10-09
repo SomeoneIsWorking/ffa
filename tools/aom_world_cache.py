@@ -15,14 +15,9 @@ import pathlib
 import struct
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
-DEFAULT_CACHE = ROOT / "data/generated/aom/M0000.aomworld"
+CACHE_DIR = ROOT / "data/generated/aom"
 
 ROOM_CELLS_W, ROOM_CELLS_H = 10, 8
-MAP_ROOMS_W, MAP_ROOMS_H = 16, 16
-MAP_CELLS_W, MAP_CELLS_H = MAP_ROOMS_W * ROOM_CELLS_W, MAP_ROOMS_H * ROOM_CELLS_H
-# The one evidenced registration is FFA map $00 against M0000; AoM's appended y=16 row is outside
-# the canonical FFA crop and is skipped rather than mapped onto nothing.
-AOM_MAP_INDEX, AOM_GRID = 0, (16, 17)
 # AoM's documented GetFloor mask.
 FLOOR_MASK = 0x7
 
@@ -35,6 +30,46 @@ CACHE_COLLISION_TRIANGLE = struct.Struct("<9fI")
 
 class CacheError(ValueError):
     """A reason the file is not the private cache it claims to be."""
+
+
+class Registration:
+    """Which AoM map models an FFA map, and which FFA rooms it models.
+
+    Every evidenced registration is the identity on room coordinates: AoM room (x, y) is FFA room
+    (x, y), and AoM collision is map-absolute (room (x, y) spans cells x*10..x*10+10, y*8..y*8+8),
+    so the FFA lattice and AoM's coincide. AoM rooms outside `rooms` are not part of the FFA map.
+    """
+
+    __slots__ = ("ffa_map", "aom_map", "rooms", "evidence")
+
+    def __init__(self, ffa_map: int, aom_map: int, rooms, evidence: str) -> None:
+        self.ffa_map, self.aom_map, self.rooms, self.evidence = ffa_map, aom_map, frozenset(rooms), evidence
+
+    @property
+    def grid(self) -> tuple[int, int]:
+        """The room extent the registered rooms span, (width, height)."""
+        return max(x for x, _ in self.rooms) + 1, max(y for _, y in self.rooms) + 1
+
+    @property
+    def cache_path(self) -> pathlib.Path:
+        return CACHE_DIR / f"M{self.aom_map:04d}.aomworld"
+
+
+REGISTRATIONS = {
+    0x00: Registration(0x00, 0, ((x, y) for y in range(16) for x in range(16)),
+                       "M0000 is the overworld; its appended y=16 row is outside FFA's 16x16 grid"),
+    0x0E: Registration(0x0E, 2, ((0, 0), (1, 0), (0, 1), (1, 1)),
+                       "Topple: every FFA touch trigger of 0E (0,0) (1,0) (0,1) sits on an AoM EvBoxOne "
+                       "cell of the same M0002 room; M0002 (3..7,0) are house interiors FFA keeps in "
+                       "maps $03/$04"),
+}
+
+
+def registration(ffa_map: int) -> Registration:
+    if ffa_map not in REGISTRATIONS:
+        raise CacheError(f"FFA map ${ffa_map:02x} has no evidenced AoM registration "
+                         f"(registered: {', '.join(f'${m:02x}' for m in sorted(REGISTRATIONS))})")
+    return REGISTRATIONS[ffa_map]
 
 
 class CacheRoom:
@@ -56,8 +91,8 @@ def read_cache(path: pathlib.Path) -> tuple[int, int, int, str, list[CacheRoom]]
         CACHE_HEADER.unpack_from(data)
     if magic != CACHE_MAGIC or version != CACHE_VERSION:
         raise CacheError(f"{path.name} magic or version is unsupported")
-    if rooms != width * height:
-        raise CacheError(f"{path.name} holds {rooms} rooms, not {width}x{height}")
+    if not 0 < rooms <= width * height:
+        raise CacheError(f"{path.name} holds {rooms} rooms, outside its {width}x{height} grid")
     declared = (CACHE_HEADER.size + rooms * CACHE_ROOM.size +
                 visuals * CACHE_VISUAL_TRIANGLE.size + collisions * CACHE_COLLISION_TRIANGLE.size)
     if len(data) != declared:
@@ -88,13 +123,42 @@ def read_cache(path: pathlib.Path) -> tuple[int, int, int, str, list[CacheRoom]]
         for x, y, v_first, v_count, c_first, c_count in records]
 
 
-def read_registered_cache(path: pathlib.Path) -> tuple[str, list[CacheRoom]]:
-    """`read_cache`, refusing any cache other than the evidenced map-$00/M0000 registration."""
-    map_index, width, height, digest, rooms = read_cache(path)
-    if (map_index, width, height) != (AOM_MAP_INDEX,) + AOM_GRID:
-        raise CacheError(f"{path.name} is M{map_index:04d} {width}x{height}; the evidenced "
-                         f"registration is FFA map $00 against M0000 16x17")
-    return digest, rooms
+def encode_cache(map_index: int, width: int, height: int, digest: bytes, rooms: list[CacheRoom]) -> bytes:
+    """The private cache bytes `read_cache` and `AomWorldGeometry::load` accept."""
+    if len(digest) != 32 or not 0 < len(rooms) <= width * height:
+        raise CacheError("a cache needs a 32-byte digest and 1..width*height rooms")
+    visuals = sum(len(room.visual) for room in rooms)
+    collisions = sum(len(room.collision) for room in rooms)
+    data = bytearray(CACHE_HEADER.pack(CACHE_MAGIC, CACHE_VERSION, map_index, width, height, len(rooms),
+                                       visuals, collisions, digest))
+    visual_first = collision_first = 0
+    for room in rooms:
+        data += CACHE_ROOM.pack(room.x, room.y, 0, 0, visual_first, len(room.visual), collision_first,
+                                len(room.collision))
+        visual_first += len(room.visual)
+        collision_first += len(room.collision)
+    for room in rooms:
+        for triangle in room.visual:
+            data += CACHE_VISUAL_TRIANGLE.pack(*triangle)
+    for room in rooms:
+        for triangle in room.collision:
+            data += CACHE_COLLISION_TRIANGLE.pack(*triangle)
+    return bytes(data)
+
+
+def read_registered_cache(registration: Registration, path: pathlib.Path | None = None) \
+        -> tuple[str, list[CacheRoom]]:
+    """`read_cache` of the registration's AoM map, keeping only the rooms the FFA map has."""
+    path = path or registration.cache_path
+    map_index, _, _, digest, rooms = read_cache(path)
+    if map_index != registration.aom_map:
+        raise CacheError(f"{path.name} is M{map_index:04d}; FFA map ${registration.ffa_map:02x} is "
+                         f"registered against M{registration.aom_map:04d}")
+    kept = [room for room in rooms if (room.x, room.y) in registration.rooms]
+    missing = registration.rooms - {(room.x, room.y) for room in kept}
+    if missing:
+        raise CacheError(f"{path.name} lacks registered rooms {sorted(missing)}")
+    return digest, kept
 
 
 def cross_xz(a, b, x: float, z: float) -> float:
@@ -112,17 +176,20 @@ def edge(a, b, p) -> float:
     return (b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0])
 
 
-def floor_samples(rooms: list[CacheRoom], per_cell: int):
+def lattice_extent(grid: tuple[int, int], per_cell: int) -> tuple[int, int]:
+    """The map's (width, height) in lattice samples for a (rooms wide, rooms high) grid."""
+    return grid[0] * ROOM_CELLS_W * per_cell, grid[1] * ROOM_CELLS_H * per_cell
+
+
+def floor_samples(rooms: list[CacheRoom], grid: tuple[int, int], per_cell: int):
     """Every floor-mask collision sample at `per_cell` samples per FFA cell.
 
     Yields (x, world_z, height, mask, normal_y, inside_room) in lattice sample units, with the
     interpolated height in cells and the triangle's unit normal Y (1 flat, 0 vertical).
     """
     step = 1.0 / per_cell
-    map_w, map_h = MAP_CELLS_W * per_cell, MAP_CELLS_H * per_cell
+    map_w, map_h = lattice_extent(grid, per_cell)
     for room in rooms:
-        if room.x >= MAP_ROOMS_W or room.y >= MAP_ROOMS_H:
-            continue  # AoM's appended y=16 row sits outside the canonical FFA crop
         x_lo = room.x * ROOM_CELLS_W * per_cell
         x_hi = x_lo + ROOM_CELLS_W * per_cell
         z_lo = room.y * ROOM_CELLS_H * per_cell
@@ -159,7 +226,7 @@ def normal_up(a, b, c) -> float:
     return abs(n[1]) / length if length else 0.0
 
 
-def rasterize_floors(rooms: list[CacheRoom], per_cell: int) \
+def rasterize_floors(rooms: list[CacheRoom], grid: tuple[int, int], per_cell: int) \
         -> tuple[dict[int, set[tuple[int, int]]], int, int]:
     """Sample every room's floor-mask collision at `per_cell` samples per FFA cell.
 
@@ -168,7 +235,7 @@ def rasterize_floors(rooms: list[CacheRoom], per_cell: int) \
     """
     occupied: dict[int, set[tuple[int, int]]] = collections.defaultdict(set)
     retained = rejected = 0
-    for x, z, height, _, _, inside_room in floor_samples(rooms, per_cell):
+    for x, z, height, _, _, inside_room in floor_samples(rooms, grid, per_cell):
         if not inside_room:
             rejected += 1
             continue
@@ -187,10 +254,10 @@ class TopFloor:
         self.below: list[tuple[float, int, float]] = []
 
 
-def top_floors(rooms: list[CacheRoom], per_cell: int) -> dict[tuple[int, int], TopFloor]:
+def top_floors(rooms: list[CacheRoom], grid: tuple[int, int], per_cell: int) -> dict[tuple[int, int], TopFloor]:
     """{(x, world_z): TopFloor} for every sample some room-owned floor covers (world frame)."""
     stacks: dict[tuple[int, int], list[tuple[float, int, float]]] = collections.defaultdict(list)
-    for x, z, height, mask, normal_y, inside_room in floor_samples(rooms, per_cell):
+    for x, z, height, mask, normal_y, inside_room in floor_samples(rooms, grid, per_cell):
         if inside_room:
             stacks[(x, z)].append((height, mask, normal_y))
     result = {}
@@ -206,21 +273,19 @@ def steep_triangles(rooms: list[CacheRoom], mask: int, max_normal_y: float = 0.7
     """((room_x, room_y), triangle) for each collision triangle of `mask` steeper than 45 degrees,
     the class AoM's X/Z primitive treats as blocking (AomWorldGeometry::blocked_xz)."""
     for room in rooms:
-        if room.y >= MAP_ROOMS_H:
-            continue
         for triangle in room.collision:
             if triangle[9] & mask and normal_up(triangle[0:3], triangle[3:6], triangle[6:9]) < max_normal_y:
                 yield (room.x, room.y), triangle
 
 
-def visible_source_floors(occupied: dict[int, set[tuple[int, int]]], per_cell: int) \
+def visible_source_floors(occupied: dict[int, set[tuple[int, int]]], grid: tuple[int, int], per_cell: int) \
         -> tuple[dict[int, set[tuple[int, int]]], int, int]:
     """Inverse-project world floors into FFA's source picture on the same lattice.
 
     `source_z = world_z - level`. Interiors and hidden layers put several floors on one source
     pixel; the highest is the only one an orthographic camera can see there.
     """
-    map_w, map_h = MAP_CELLS_W * per_cell, MAP_CELLS_H * per_cell
+    map_w, map_h = lattice_extent(grid, per_cell)
     visible: dict[tuple[int, int], int] = {}
     clipped = occluded = 0
     for level, cells in occupied.items():
@@ -239,20 +304,18 @@ def visible_source_floors(occupied: dict[int, set[tuple[int, int]]], per_cell: i
     return dict(projected), clipped, occluded
 
 
-def visual_source_heights(rooms: list[CacheRoom], per_cell: int) \
+def visual_source_heights(rooms: list[CacheRoom], grid: tuple[int, int], per_cell: int) \
         -> tuple[dict[int, set[tuple[int, int]]], int]:
     """Exact visual fallback for source pixels no room-owned collision floor reaches.
 
     Rasterizes AoM's visual triangles under FFA's `source_z = world_z - height` projection with a
     depth test, keeping the nearest surface's height at each source sample.
     """
-    map_w, map_h = MAP_CELLS_W * per_cell, MAP_CELLS_H * per_cell
+    map_w, map_h = lattice_extent(grid, per_cell)
     depth = [-math.inf] * (map_w * map_h)
     sampled: list[float | None] = [None] * (map_w * map_h)
     faces = 0
     for room in rooms:
-        if room.y >= MAP_ROOMS_H:
-            continue
         for triangle in room.visual:
             a, b, c = triangle[0:3], triangle[3:6], triangle[6:9]
             # (x, z - y, z + y) is FFA's source-picture projection; a sample is a lattice centre.

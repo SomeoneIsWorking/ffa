@@ -143,7 +143,7 @@ local function document_lines(text)
 end
 
 function Props.parse_document(text, source_path)
-    source_path = source_path or "native-props.txt"
+    source_path = source_path or "props"
     if type(text) ~= "string" then
         return failure(source_path .. " is not text")
     end

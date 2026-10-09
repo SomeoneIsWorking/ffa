@@ -74,11 +74,11 @@ def blocked_off_walkable(case: solver.RoomInputs, draft: solver.Draft) -> bool:
 def probe_room(draft: solver.Draft, walk: list[str], neighbours=None, cut=()):
     """Check room (0,0) drafted from `walk` beside virtual neighbours {room: (text, walk rows)};
     walkable cells are joined everywhere except the room-local `cut` edges."""
-    text = solver.document((0, 0), draft)
+    text = solver.document(0x00, (0, 0), draft)
     neighbours = neighbours or {}
-    virtual = {f"virtual/{checker.room_name(room)}": body
+    virtual = {f"virtual/{checker.room_name(0x00, room)}": body
                for room, (body, _) in neighbours.items() if body is not None}
-    overlay = checker.Overlay(root=None, drafts={(0, 0): text}, virtual=virtual)
+    overlay = checker.Overlay(0x00, root=None, drafts={(0, 0): text}, virtual=virtual)
     rows = {(0, 0): grid(walk), **{room: grid(walk_rows) for room, (_, walk_rows) in neighbours.items()}}
 
     def walkable(cell):
@@ -289,7 +289,7 @@ def check_solver(check: Checks) -> None:
     draft = solver.solve(inputs(WALL, flat(0.0), reaches={(5, 0): {0.5, 1.0}}))
     check(draft.levels[0][5] == -0.5 and draft.levels[1][5] == 0.5,
           "a wall cell under a neighbour's 0.5/1 climb drops off both levels")
-    overlay = checker.Overlay(root=None, virtual={"virtual/00-00-01.terrain": "\n".join(
+    overlay = checker.Overlay(0x00, root=None, virtual={"virtual/00-00-01.terrain": "\n".join(
         f"level-row {z}  " + " ".join(["0"] * W) for z in range(H)) + "\nclimb 5.5 0.5  5.5 -0.5"
         "   5.5 0.5  5.5 -0.5   0 1  0.34\n"})
     reached = checker.probe(overlay, [], None, [], [], props=False, reach=(0, 0)).reaches
@@ -303,8 +303,8 @@ def check_movement(check: Checks) -> None:
     draft.climbs = [solver.Climb((4, 3), (4, 4), 0.0, 1.0, "ground")]
     result, probed, _ = probe_room(draft, OPEN, cut={((x, 3), (x, 4)) for x in range(W) if x != 4})
     check(result.passed and not probed.touches, f"a narrow climb passes: {result.violations}")
-    text = solver.document((0, 0), draft).replace("0.34", "0.5")
-    overlay = checker.Overlay(root=None, drafts={(0, 0): text})
+    text = solver.document(0x00, (0, 0), draft).replace("0.34", "0.5")
+    overlay = checker.Overlay(0x00, root=None, drafts={(0, 0): text})
     wide = checker.probe(overlay, [(0, 0)], (0, 0), [], [], props=False)
     check({(t[1], t[2]) for t in wide.touches} == {(3, 3), (5, 3), (3, 4), (5, 4), (4, 2), (4, 5)},
           f"a 0.5 half-width corridor touches the cells beside and beyond its two: {wide.touches}")
@@ -344,7 +344,7 @@ def check_movement(check: Checks) -> None:
     # A map-space support crossing the room overrides part of a cell, which the check reports.
     draft = solver.solve(inputs(WALL, flat(0.0)))
     supported = {"virtual/00-map.terrain": "support ledge level=4 wall=$51 projection=world  1 1  2 1  2 2  1 2\n"}
-    overlay = checker.Overlay(root=None, drafts={(0, 0): solver.document((0, 0), draft)}, virtual=supported)
+    overlay = checker.Overlay(0x00, root=None, drafts={(0, 0): solver.document(0x00, (0, 0), draft)}, virtual=supported)
     probed = checker.probe(overlay, [(0, 0)], (0, 0), checker.lattice_points((0, 0)), [], props=False)
     result = checker.evaluate((0, 0), lambda cell: False, lambda a, b: None, overlay.authored(), probed,
                               draft.levels)
@@ -352,10 +352,15 @@ def check_movement(check: Checks) -> None:
           f"a one-cell support square overrides the four cells its closed outline touches: {result.violations}")
 
     # Batch order drafts outward from authored rooms.
-    check(cli.dependency_order([(2, 0), (1, 0)], {(0, 0)}) == [(1, 0), (2, 0)],
+    check(cli.dependency_order([(2, 0), (1, 0)], {(0, 0)}, (16, 16)) == [(1, 0), (2, 0)],
           "the room beside authored terrain is drafted first")
-    hidden = checker.Overlay(root=None, hidden={"00-00-00.terrain"})
+    hidden = checker.Overlay(0x00, root=None, hidden={"00-00-00.terrain"})
     check(hidden.authored() == set(), "a hidden or absent room is not authored")
+    other_map = {"virtual/0e-01-00.terrain": "level-row 0  0 0 0 0 0 0 0 0 0 0\n"}
+    check(checker.Overlay(0x00, root=None, virtual=other_map).authored() == set()
+          and checker.Overlay(0x0E, root=None, virtual=other_map).authored() == {(1, 0)}
+          and checker.room_name(0x0E, (1, 0)) == "0e-01-00.terrain",
+          "an overlay authors only its own map's rooms")
 
 
 def run() -> int:
