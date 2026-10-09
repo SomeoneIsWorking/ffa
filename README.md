@@ -70,7 +70,7 @@ collision, and other weapon execution remain open.
 
 Developer-only interactive probing uses the public
 [maintained LÖVE fork](https://github.com/SomeoneIsWorking/love) at revision
-`36906892207bf4a877f3a59032ca82ea1fa72e36` (based on upstream LÖVE 12.0), with its optional
+`b7539a71dbb2342baa90066017d72887b5c513aa` (based on upstream LÖVE 12.0), with its optional
 Lucent-backed module;
 invoke the named bootstrap tool directly with its explicit options, such as
 `uv run --frozen python bootstrap.py -- --probe --probe-port 32123`, then `POST /command` with form fields such as
