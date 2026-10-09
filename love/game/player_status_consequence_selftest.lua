@@ -207,17 +207,18 @@ local function assert_dark_palette_decode()
         and palette.registers.normal_background == 0xE4 and palette.registers.normal_object == 0xD0,
         "the adapter must decode the four source palette registers")
 
-    -- $3f = 00 11 11 11 and $e4 = 11 10 01 00, so Dark drives three of four source colour numbers
-    -- to the darkest shade and leaves only colour number 0 light.
-    assert(table.concat(palette.background.dark.shades, ",") == "0,3,3,3",
-        "BGP $3f must decode to shade numbers 0,3,3,3")
-    assert(table.concat(palette.background.normal.shades, ",") == "3,2,1,0",
-        "BGP $e4 must decode to shade numbers 3,2,1,0")
+    -- A register holds colour 0's shade in bits 1-0 and colour 3's in bits 7-6. $3f = 00 11 11 11
+    -- puts colours 0-2 on the darkest shade and colour 3 on the lightest; $e4 = 11 10 01 00 is the
+    -- identity.
+    assert(table.concat(palette.background.dark.shades, ",") == "3,3,3,0",
+        "BGP $3f must decode to shade numbers 3,3,3,0")
+    assert(table.concat(palette.background.normal.shades, ",") == "0,1,2,3",
+        "BGP $e4 must decode to shade numbers 0,1,2,3")
     -- $bf = 10 11 11 11 and $d0 = 11 01 00 00.
-    assert(table.concat(palette.object.dark.shades, ",") == "2,3,3,3",
-        "OBP1 $bf must decode to shade numbers 2,3,3,3")
-    assert(table.concat(palette.object.normal.shades, ",") == "3,1,0,0",
-        "OBP1 $d0 must decode to shade numbers 3,1,0,0")
+    assert(table.concat(palette.object.dark.shades, ",") == "3,3,3,2",
+        "OBP1 $bf must decode to shade numbers 3,3,3,2")
+    assert(table.concat(palette.object.normal.shades, ",") == "0,0,1,3",
+        "OBP1 $d0 must decode to shade numbers 0,0,1,3")
     assert(palette.background.dark.darkest_fraction == 3
         and palette.background.normal.darkest_fraction == 1,
         "the darkest-shade count must come from the decoded register, not a written-down constant")
@@ -225,7 +226,7 @@ local function assert_dark_palette_decode()
     -- Every decoded shade must resolve to a colour the project already owns.
     for _, family in ipairs({ palette.background.dark, palette.background.normal,
         palette.object.dark, palette.object.normal }) do
-        for _, color in ipairs(family.colors) do
+        for _, color in ipairs(StatusPalette.colors(nil, family.shades)) do
             assert(type(color[1]) == "number" and type(color[4]) == "number",
                 "every decoded shade must resolve to a project colour")
         end

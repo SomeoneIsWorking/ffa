@@ -2,6 +2,8 @@ local Diorama = require("love.render.diorama")
 local Projection = require("love.render.projection")
 local TerrainGeometry = require("love.render.terrain_geometry")
 local PropGeometry = require("love.render.prop_geometry")
+local ColourScheme = require("love.render.colour_scheme")
+local Settings = require("love.app.settings")
 
 local Selftest = {}
 
@@ -25,7 +27,8 @@ function Selftest.run()
     local stepped = TerrainGeometry.build({ support_caps = {}, support_sides = {},
         cells = { { x = 0, z = 0, level = 0 }, { x = 1, z = 0, level = -0.5 } } })
     local side_low, side_high = math.huge, -math.huge
-    for index = 7, 12 do
+    -- Tops come first, then sides: vertices 13-18 are the east side of the higher cell.
+    for index = 13, 18 do
         side_low = math.min(side_low, stepped.vertices[index][2])
         side_high = math.max(side_high, stepped.vertices[index][2])
     end
@@ -105,40 +108,45 @@ function Selftest.run()
         end,
         circle = function() calls[#calls + 1] = "player" end,
     } }
-    Diorama.draw(world, player, 800, 600, props)
-    Diorama.draw(world, player, 800, 600, props)
-    assert(uploads == 2, "unchanged authored scene and pose must reuse both GPU meshes")
-    assert(#uploaded[1] == 78 and #uploaded[2] == 6,
-        "production upload must contain terrain plus exposed authored prop faces")
+    local presentation = { scheme = ColourScheme.GAME_BOY, settings = Settings.load(Settings.memory_store(
+        "tilt_shift false\ncontact_shadows false\ndiorama_base false\n")) }
+    local function draw(draw_world, draw_props, actors, projectiles)
+        Diorama.draw(draw_world, player, 800, 600, draw_props, actors, projectiles, nil, nil, nil, presentation)
+    end
+    draw(world, props)
+    draw(world, props)
+    assert(uploads == 3, "unchanged authored scene and pose must reuse their GPU meshes")
+    assert(#uploaded[1] == 18 and #uploaded[2] == 60 and #uploaded[3] == 6,
+        "production upload must contain terrain, exposed authored prop faces and the actor")
     player.position.x = 0.25
-    Diorama.draw(world, player, 800, 600, props)
-    assert(uploads == 2 and math.abs(origins[#origins][1] - 0.75) < 0.001,
+    draw(world, props)
+    assert(uploads == 3 and math.abs(origins[#origins][1] - 0.75) < 0.001,
         "movement must update the world origin without rebuilding the unchanged pose")
     local npc = { active = true, position = { x = 0, z = 0 },
         pose = { tiles = { sprite_pixels } } }
     local projectile = { position = { x = 0, z = 0 },
         pose = { tiles = { sprite_pixels } } }
-    Diorama.draw(world, player, 800, 600, props, { npc }, { projectile })
-    assert(uploads == 4 and #uploaded[3] == 6 and #uploaded[4] == 6,
+    draw(world, props, { npc }, { projectile })
+    assert(uploads == 5 and #uploaded[4] == 6 and #uploaded[5] == 6,
         "NPC and projectile use the production world-space sprite pass")
-    Diorama.draw(world, player, 800, 600, props)
-    Diorama.draw(world, player, 800, 600, {})
-    assert(uploads == 5, "changing prop placements must invalidate only the static scene mesh")
+    draw(world, props)
+    draw(world, {})
+    assert(uploads == 6, "changing prop placements must invalidate only the static scene mesh")
     local replacement_world = {
         cells = world.cells, support_caps = world.support_caps,
         support_sides = world.support_sides, project_position = world.project_position,
     }
-    Diorama.draw(replacement_world, player, 800, 600)
+    draw(replacement_world)
     local walking_pose = { tiles = { sprite_pixels } }
     player.poses.poses[5] = walking_pose
     player.walking = true
-    Diorama.draw(replacement_world, player, 800, 600)
-    assert(uploads == 7, "changing a source pose must replace only its actor mesh")
+    draw(replacement_world)
+    assert(uploads == 8, "changing a source pose must replace only its actor mesh")
     player.poses = nil
-    Diorama.draw(replacement_world, player, 800, 600)
+    draw(replacement_world)
     Diorama.release()
     love = previous_love
-    assert(uploads == 7 and #uploaded[6] == 18,
+    assert(uploads == 8 and #uploaded[7] == 18,
         "replacing the world must upload the new terrain and release the old scene")
     local trace = table.concat(calls, ",")
     assert(trace:find("matrix,origin,lesstrue,shader_on,mesh_draw,shader_off,depth_off", 1, true)

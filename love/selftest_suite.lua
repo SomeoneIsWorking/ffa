@@ -48,6 +48,8 @@ local MODULES = {
     "love.game.spell_effects_selftest",
     "love.game.oam_flip_and_projection_selftest",
     "love.game.npc_action_family_selftest",
+    "love.render.diorama_presentation_selftest",
+    "love.app.settings_selftest",
 }
 
 function Suite.module_names()

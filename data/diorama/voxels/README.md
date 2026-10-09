@@ -15,12 +15,25 @@ line (world units, centred base anchor, never scaled); `love/world/world_maps.lu
 when it exists, and `love/world/prop_collision.lua` makes its voxels block movement on that map only.
 Map $00 has `00.props`; no other map has props yet.
 
+A prop line may end with `paint=tile|game|own` (default `tile`). In LÖVE (love/render/prop_paint.lua)
+`tile` colours each voxel with the game pixel above its column, `game` reads the voxel's palette
+entries 1..4 as colour numbers 0..3, and `own` keeps the file's literal colours. Both game paints
+resolve through the ramp of the metatile under the column and the frame's BG shade table, tops on
+that table and sides one shade darker, the same rule the terrain uses. The scene-file `paint=front`
+and `top=$NN` modes below belong to the C++ renderer; LÖVE does not read them.
+
+Terrain is painted by the same rule (love/render/terrain_art_geometry.lua): a cell's top shows its
+own metatile, and each vertical side shows the metatile of the higher cell it bounds, repeated once
+per world unit down from the top edge and one shade darker. Where AoM's shape and FFA's art
+disagree, the shape decides where a face is and the art of the cell that owns the face decides what
+it shows; nothing is stretched or invented.
+
 ## The loop
 
 ```sh
 # 1. author an explicit layered plan in src/; copy an existing plan only when its form matches
 # 2. weave and place
-python3 tools/vox/weave.py data/diorama/voxels/src/stool.vxt
+uv run --frozen python tools/vox/weave.py data/diorama/voxels/src/stool.vxt
 #    then in a room scene:    4,3 $1d model model=stool floor=$00
 ```
 
@@ -31,9 +44,9 @@ The `.vox` files are MagicaVoxel's format, so you can open, edit and save them i
 `src/`, which is how the ones here were made:
 
 ```sh
-python3 tools/vox/weave.py data/diorama/voxels/src/stool.vxt   # -> ../stool.vox
+uv run --frozen python tools/vox/weave.py data/diorama/voxels/src/stool.vxt   # -> ../stool.vox
 # verify that every checked-in binary still comes from its reviewable plan
-python3 tools/vox/weave.py --check data/diorama/voxels/src/*.vxt
+uv run --frozen python tools/vox/weave.py --check data/diorama/voxels/src/*.vxt
 ```
 
 A plan is layers from the ground up; the first row of a layer is the BACK of the object, so a layer
@@ -56,7 +69,7 @@ the running window on the next frame.
   adjacent object; the room file must state the offset rather than the renderer inferring it.
 - **You weave the SHAPE. The game may supply the SURFACE.** `paint=tile`, the default, colours every
   authored voxel with the metatile pixel directly above it. This only paints an existing model; it
-  never produces geometry. It follows both the base and coloured **DX** palettes.
+  never produces geometry. It follows the active palette (Game Boy shades or the colour mode).
 - `paint=front` projects the grouped room artwork across model width and height when the source is
   a facade rather than a top view. `top=$NN` can independently name the upward-face artwork: the
   cliff room uses cliff pixels on its vertical fall and the room's grass tile on its shelf. These

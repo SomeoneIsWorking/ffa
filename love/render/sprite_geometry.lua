@@ -1,19 +1,22 @@
 local MeshGeometry = require("love.render.mesh_geometry")
+local Projection = require("love.render.projection")
 local StatusPalette = require("love.render.status_palette")
 
 local SpriteGeometry = {}
 local OAM_X_FLIP = 0x20
-local HEIGHT_SLOPE = 0.85
-local VISUAL_RAISE = 0.2 -- Preserve the source billboard's existing screen-space foot lift.
 
 local function has_x_flip(attributes)
     return math.floor((attributes or 0) / OAM_X_FLIP) % 2 == 1
 end
 
+-- A source pixel is 1/16 of a world unit along the camera's right and up axes, so a billboard stands
+-- in one depth plane through its feet and shows FFA's pixels square at the cell's own size.
 local function world_offset(pixel_x, pixel_y, width, height)
     local horizontal = (pixel_x - width * 0.5) / 16
-    local vertical = ((height - pixel_y) / 16 + VISUAL_RAISE) / HEIGHT_SLOPE
-    return { horizontal * 0.5, vertical, -horizontal * 0.5 }
+    local vertical = (height - pixel_y) / 16
+    local right, up = Projection.RIGHT, Projection.UP
+    return { right[1] * horizontal + up[1] * vertical, right[2] * horizontal + up[2] * vertical,
+        right[3] * horizontal + up[3] * vertical }
 end
 
 local function append_pixel(vertices, x, y, width, height, color)
@@ -25,7 +28,7 @@ local function append_pixel(vertices, x, y, width, height, color)
 end
 
 -- `colors` is the OBJ surface's shade-resolved colour table (love/render/status_palette.lua). Nil
--- resolves to the base ramp, which is the authorial palette every sprite has drawn with.
+-- resolves to the Game Boy ramp's base.
 function SpriteGeometry.build(pose, kind, colors)
     assert(kind == "actor" or kind == "projectile", "unknown sprite geometry kind")
     local tile_count = #pose.tiles

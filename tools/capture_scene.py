@@ -1,0 +1,118 @@
+#!/usr/bin/env python3
+"""Render named scenes of the shipping App in the fork's hidden-window mode to PNGs.
+
+    uv run --frozen python tools/capture_scene.py                   # every scene
+    uv run --frozen python tools/capture_scene.py topple cave --suffix=-after
+    uv run --frozen python tools/capture_scene.py --check           # the gate's proof
+
+Each scene is reached through love/app/render_capture.lua's route over the App selftests' walks and
+written to scratch/screenshots/<scene><suffix>.png. The window is unmapped on the user's own display
+session; the run is silent and an error exits non-zero.
+"""
+
+from __future__ import annotations
+
+import argparse
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+import bootstrap  # noqa: E402
+
+SCENES = ("spawn", "topple", "topple-inn", "cave")
+COLOUR_MODES = ("gb", "colour")
+OUTPUT_DIRECTORY = ROOT / "scratch" / "screenshots"
+HIDDEN_HELP_MARKER = "love --hidden path/to/game"
+PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
+# The gate renders with the ROM the Lua selftest already reads.
+GATE_ROM = ROOT / "third_party" / "FFA-Disassembly" / "rom.gb"
+GATE_SCENE = "spawn"
+TIMEOUT_SECONDS = 300
+
+
+class CaptureError(RuntimeError):
+    """A capture could not run or did not produce a picture."""
+
+
+def hidden_fork() -> Path:
+    fork = bootstrap.find_love(None, ROOT)
+    if fork is None:
+        bootstrap.print_missing_love()
+        raise CaptureError("the maintained LÖVE fork was not found")
+    usage = subprocess.run([str(fork), "--help"], capture_output=True, text=True, check=False)
+    if HIDDEN_HELP_MARKER not in usage.stdout:
+        raise CaptureError(f"{fork} has no --hidden mode; rebuild the maintained fork")
+    if not (os.environ.get("WAYLAND_DISPLAY") or os.environ.get("DISPLAY")):
+        raise CaptureError("hidden-window capture needs the user's display session (WAYLAND_DISPLAY or DISPLAY)")
+    return fork
+
+
+def capture(fork: Path, scene: str, rom: Path, output: Path, colour_mode: str = "gb") -> Path:
+    output.parent.mkdir(parents=True, exist_ok=True)
+    output.unlink(missing_ok=True)
+    command = [str(fork), "--hidden", str(ROOT), "--capture-scene", scene, "--capture-colour", colour_mode,
+               "--capture-rom", str(rom), "--capture-output", str(output)]
+    result = subprocess.run(command, cwd=ROOT, capture_output=True, text=True, check=False,
+                            timeout=TIMEOUT_SECONDS)
+    if result.returncode != 0:
+        raise CaptureError(f"scene {scene} exited {result.returncode}:\n{result.stdout}{result.stderr}")
+    if not output.is_file() or output.stat().st_size <= len(PNG_SIGNATURE):
+        raise CaptureError(f"scene {scene} wrote no picture to {output}")
+    if output.read_bytes()[: len(PNG_SIGNATURE)] != PNG_SIGNATURE:
+        raise CaptureError(f"scene {scene} wrote {output}, which is not a PNG")
+    return output
+
+
+def check() -> int:
+    """The gate's proof that the tool runs: one scene, exit 0, a non-empty PNG."""
+    try:
+        written = capture(hidden_fork(), GATE_SCENE, GATE_ROM, OUTPUT_DIRECTORY / f"gate-{GATE_SCENE}.png")
+    except CaptureError as error:
+        print(f"scene capture check failed: {error}", file=sys.stderr)
+        return 1
+    print(f"scene capture check: {GATE_SCENE} rendered hidden to {written.relative_to(ROOT)} "
+          f"({written.stat().st_size} bytes)")
+    return 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("scenes", nargs="*", metavar="SCENE",
+                        help=f"scenes to render (default all): {', '.join(SCENES)}")
+    parser.add_argument("--rom", type=Path, help="FFA base ROM (default: FFA_ROM, .env or a drop-in)")
+    parser.add_argument("--suffix", default="", help="appended to each PNG's name, e.g. --suffix=-before")
+    parser.add_argument("--colour", choices=(*COLOUR_MODES, "both"), default="gb",
+                        help="Game Boy shades, the authored colour palettes (adds -colour to the name), or both")
+    parser.add_argument("--check", action="store_true", help="render the gate scene and verify the PNG")
+    args = parser.parse_args(argv)
+    if unknown := [scene for scene in args.scenes if scene not in SCENES]:
+        parser.error(f"unknown scene {', '.join(unknown)}; choose from {', '.join(SCENES)}")
+    if args.check:
+        return check()
+    try:
+        rom = bootstrap.discover_rom(args.rom, ROOT)
+    except bootstrap.RomConfigurationError as error:
+        print(f"error: {error}", file=sys.stderr)
+        return 2
+    if rom is None:
+        print("error: no FFA ROM; pass --rom or set FFA_ROM", file=sys.stderr)
+        return 2
+    try:
+        fork = hidden_fork()
+        modes = COLOUR_MODES if args.colour == "both" else (args.colour,)
+        for scene in args.scenes or SCENES:
+            for mode in modes:
+                name = f"{scene}{args.suffix}{'' if mode == 'gb' else '-colour'}.png"
+                written = capture(fork, scene, rom, OUTPUT_DIRECTORY / name, mode)
+                print(f"{scene} ({mode}): {written.relative_to(ROOT)}")
+    except CaptureError as error:
+        print(f"error: {error}", file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

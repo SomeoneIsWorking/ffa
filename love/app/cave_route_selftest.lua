@@ -95,12 +95,18 @@ local function load_cave_top(app, rom)
     assert(rock_tile(app) == ROCK.metatile and app.world.closed["4,46"], "0D(0,5)'s rock (4,6) is a closed gate")
 end
 
-function Selftest.run(filesystem, rom)
+-- New Game, the walk to 00(9,6)'s cave mouth and its touch into 0D(0,7), through App:update.
+function Selftest.walk_into_cave(filesystem, rom)
     local app = Activation.new_session(filesystem, rom)
     Activation.finish_story(app)
     local steps = walk_to(app, { room_x = 9, room_z = 6, x = 104, y = 40 }, on_touch(9, 6, 6, 1))
     touch(app, rom, 0x039C, "up", 1)
     assert_at(app, CAVE, 0, 7, 136, 112, "script_039c's load")
+    return app, steps
+end
+
+function Selftest.run(filesystem, rom)
+    local app, steps = Selftest.walk_into_cave(filesystem, rom)
     local exit_touch = on_touch(0, 7, 8, 6)
     -- The arrival (8.5, 7.0) is on the edge of AoM's south wall row; the first step is north.
     walk(app, "up")

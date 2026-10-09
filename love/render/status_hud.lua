@@ -51,7 +51,9 @@ function StatusHud:draw(view, width, height)
     local will, will_error = WillBar.tiles(self.will_source, view.will_charge)
     if not will then return false, will_error end
     local metrics = Window.metrics(width, height)
-    love.graphics.setColor(0.025, 0.04, 0.08, 0.97)
+    self.status:set_colors(self.font.atlas.colors)
+    local panel = self.font:panel_color()
+    love.graphics.setColor(panel[1], panel[2], panel[3], 1)
     love.graphics.rectangle("fill", metrics.left, metrics.top,
         HudTiles.SCREEN_ROW_TILES * 8 * metrics.scale, 2 * 8 * metrics.scale)
     for column, tile_id in ipairs(top) do

@@ -1,3 +1,4 @@
+local Palette = require("love.render.palette")
 local Codes = require("love.assets.ffa_text_codes")
 local HudTiles = require("love.assets.hud_tiles")
 local Font = require("love.render.ffa_font")
@@ -38,8 +39,12 @@ local function graphics_probe()
         assert(width == 128 and (height == 48 or height == 24))
         return { setPixel = function(_, x, y, red, green, blue, alpha)
             assert(x >= 0 and x < width and y >= 0 and y < height)
-            assert(red == 1 and green == 1 and blue == 1)
-            assert(alpha == 0 or alpha == 0.38 or alpha == 0.72 or alpha == 1)
+            local ramp_colour = false
+            for _, color in ipairs(Palette.GB_RAMP) do
+                if red == color[1] and green == color[2] and blue == color[3] then ramp_colour = true end
+            end
+            assert(ramp_colour and (alpha == 0 or alpha == 1),
+                "UI pixels resolve to the ramp, colour number 0 left clear")
             calls.pixels = calls.pixels + 1
         end }
     end }

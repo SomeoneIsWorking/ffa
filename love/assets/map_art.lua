@@ -47,7 +47,8 @@ function MapArt.decode(rom, collision)
         metatiles[metatile_id + 1] = pixels
     end
     return { map = collision.map, width = collision.width, height = collision.height, metatiles = metatiles,
-        rooms = collision.rooms, metatile_count = header.metatiles.count }
+        rooms = collision.rooms, metatile_count = header.metatiles.count,
+        attributes = collision.metatile_attributes }
 end
 
 -- The room grid of an art bundle, by the map's own row width.

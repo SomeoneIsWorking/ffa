@@ -1,21 +1,24 @@
+-- Composes one diorama frame: the table backdrop, the static scene, contact shadows and sprites, all
+-- resolved through the active colour scheme, optionally through the tilt-shift lens.
 local Diorama = {}
+local ContactShadow = require("love.render.contact_shadow")
 local PlayerRender = require("love.render.player")
 local Projection = require("love.render.projection")
 local StaticSceneGpu = require("love.render.static_scene_gpu")
 local SpriteGpu = require("love.render.sprite_gpu")
 local StatusPalette = require("love.render.status_palette")
+local TiltShift = require("love.render.tilt_shift")
 
-local cached_world
-local cached_props
-local cached_art
-local cached_scene
-local sprite_gpu
+local cached_key, cached_scene
+local sprite_gpu, contact_shadow, tilt_shift
 
-local function scene_for(world, props, art)
-    if cached_world ~= world or cached_props ~= props or cached_art ~= art then
-        local replacement = StaticSceneGpu.new(world, props, art)
+local function scene_for(world, props, art, with_base)
+    if not cached_key or cached_key.world ~= world or cached_key.props ~= props or cached_key.art ~= art
+        or cached_key.with_base ~= with_base then
+        local replacement = StaticSceneGpu.new(world, props, art, with_base)
         if cached_scene then cached_scene:release() end
-        cached_world, cached_props, cached_art, cached_scene = world, props, art, replacement
+        cached_key = { world = world, props = props, art = art, with_base = with_base }
+        cached_scene = replacement
     end
     return cached_scene
 end
@@ -24,63 +27,86 @@ local function presentation_position(world, position)
     return world:project_position(position) or position
 end
 
-local function draw_actors(world, actors, projection)
-    for _, actor in ipairs(actors or {}) do
-        if actor.active ~= false then
-            local position = presentation_position(world, actor.position)
-            sprite_gpu:draw(actor, actor.pose,
-                { x = position.x + 0.5, y = position.y, z = position.z + 0.5 },
-                projection, "actor")
+local function anchor_of(world, position)
+    local projected = presentation_position(world, position)
+    return { x = projected.x + 0.5, y = projected.y, z = projected.z + 0.5 }
+end
+
+local function draw_sprites(world, list, projection, kind, colors, anchors)
+    for _, item in ipairs(list or {}) do
+        if item.active ~= false then
+            local anchor = anchor_of(world, item.position)
+            if anchors then anchors[#anchors + 1] = anchor end
+            sprite_gpu:draw(item, item.pose, anchor, projection, kind, colors)
         end
     end
 end
 
-local function draw_projectiles(world, projectiles, projection)
-    for _, projectile in ipairs(projectiles or {}) do
-        local position = presentation_position(world, projectile.position)
-        sprite_gpu:draw(projectile, projectile.pose,
-            { x = position.x + 0.5, y = position.y, z = position.z + 0.5 },
-            projection, "projectile")
-    end
-end
-
-function Diorama.draw(world, player, width, height, props, actors, projectiles, chests, art, visual_effects)
-    love.graphics.clear(0.035, 0.047, 0.075, 1)
+-- `presentation` holds the active colour scheme and the settings (tilt_shift, contact_shadows,
+-- diorama_base).
+function Diorama.draw(world, player, width, height, props, actors, projectiles, chests, art, visual_effects,
+    presentation)
+    local scheme, settings = presentation.scheme, presentation.settings
     local camera = assert(world:project_position(player.position), "player has no authored presentation surface")
+    local map = art and art.map or 0
     -- bank00 setDarkGraphicEffect writes one palette register per DMG surface from the player's
     -- authoritative status byte, so both surfaces resolve here, once per frame.
-    local background_colors = StatusPalette.background_colors(PlayerRender.palette(player.poses),
-        PlayerRender.dark_active(player))
-    local object_colors = PlayerRender.colors(player.poses, player)
-    local scene = scene_for(world, props, art)
+    local dark = PlayerRender.dark_active(player)
+    local registers = PlayerRender.palette(player.poses)
+    local background_shades = dark and StatusPalette.background(registers, true).shades or StatusPalette.BASE.shades
+    local player_colors = StatusPalette.object_colors(registers, dark, scheme:sprite_ramp("player"))
+    local npc_colors = StatusPalette.base_colors(scheme:sprite_ramp("npc"))
+    local projectile_colors = StatusPalette.base_colors(scheme:sprite_ramp("projectile"))
+    local base_ramp = scheme:kind_ramp(map, "base")
+    local scene = scene_for(world, props, art, settings:get("diorama_base"))
     local projection = Projection.new(camera, width, height, scene.depth_extent)
+    local function draw_world()
+        local table_colour = base_ramp[2]
+        love.graphics.clear(table_colour[1], table_colour[2], table_colour[3], 1, true, 1)
+        scene:draw(projection, scheme, background_shades)
+        if not sprite_gpu then sprite_gpu = SpriteGpu.new() end
+        sprite_gpu:begin_frame()
+        local anchors = {}
+        local player_anchor = { x = camera.x + 0.5, y = camera.y, z = camera.z + 0.5 }
+        anchors[1] = player_anchor
+        local standing = {}
+        draw_sprites(world, actors, projection, "actor", npc_colors, standing)
+        draw_sprites(world, chests, projection, "actor", npc_colors, standing)
+        draw_sprites(world, projectiles, projection, "projectile", projectile_colors)
+        for _, anchor in ipairs(standing) do anchors[#anchors + 1] = anchor end
+        local pose = PlayerRender.pose(player.poses, player)
+        if pose then
+            sprite_gpu:draw(player, pose, player_anchor, projection, "actor", player_colors)
+        else
+            local px, py = projection:screen(player_anchor)
+            PlayerRender.draw_fallback(player, px, py, projection.scale)
+        end
+        sprite_gpu:end_frame()
+        if settings:get("contact_shadows") then
+            if not contact_shadow then contact_shadow = ContactShadow.new() end
+            contact_shadow:draw(anchors, projection, base_ramp[4])
+        end
+    end
     local shake = visual_effects and visual_effects:shake_offset() or 0
     if shake ~= 0 then
         love.graphics.push()
         love.graphics.translate(shake, 0)
     end
-    scene:draw(projection, background_colors)
-    if not sprite_gpu then sprite_gpu = SpriteGpu.new() end
-    sprite_gpu:begin_frame()
-    draw_actors(world, actors, projection)
-    draw_actors(world, chests, projection)
-    draw_projectiles(world, projectiles, projection)
-    local player_anchor = { x = camera.x + 0.5, y = camera.y, z = camera.z + 0.5 }
-    local pose = PlayerRender.pose(player.poses, player)
-    if pose then
-        sprite_gpu:draw(player, pose, player_anchor, projection, "actor", object_colors)
+    if settings:get("tilt_shift") then
+        if not tilt_shift then tilt_shift = TiltShift.new() end
+        tilt_shift:draw(width, height, height * Projection.CENTRE_HEIGHT, draw_world)
     else
-        local px, py = projection:screen(player_anchor)
-        PlayerRender.draw_fallback(player, px, py, projection.scale)
+        draw_world()
     end
-    sprite_gpu:end_frame()
     if shake ~= 0 then love.graphics.pop() end
 end
 
 function Diorama.release()
     if cached_scene then cached_scene:release() end
     if sprite_gpu then sprite_gpu:release() end
-    cached_world, cached_props, cached_art, cached_scene, sprite_gpu = nil, nil, nil, nil, nil
+    if contact_shadow then contact_shadow:release() end
+    if tilt_shift then tilt_shift:release() end
+    cached_key, cached_scene, sprite_gpu, contact_shadow, tilt_shift = nil, nil, nil, nil, nil
 end
 
 return Diorama

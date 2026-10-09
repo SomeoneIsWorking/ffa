@@ -1,8 +1,9 @@
 local App = require("love.app")
+local RenderCapture = require("love.app.render_capture")
 
 local app
 local engine_smoke = false
-local capture_frame = false
+local capture = nil
 
 local function has_argument(arguments, wanted)
     if type(arguments) ~= "table" then
@@ -30,8 +31,12 @@ end
 
 function love.load(arguments)
     engine_smoke = has_argument(arguments, "--engine-smoke")
-    capture_frame = has_argument(arguments, "--capture-frame")
-    assert(not (capture_frame and love._headless), "frame capture requires graphics")
+    capture = RenderCapture.from_arguments(arguments)
+    if capture then
+        assert(love._hidden, "scene capture runs only in the fork's --hidden mode")
+        app = capture:stage()
+        return
+    end
     app = App.new(nil, arguments)
     app:load()
     if has_argument(arguments, "--probe") then
@@ -50,15 +55,9 @@ function love.load(arguments)
 end
 
 function love.update(delta_seconds)
+    -- A captured scene is held at the tick its route stopped on.
+    if capture then return end
     app:update(delta_seconds)
-    if capture_frame and (app.error_message or not app.rom_ready) then
-        local reason = app.error_message
-            or (app.rom_path and "one explicit FFA ROM selection was not accepted"
-                or "no installed FFA ROM is ready")
-        require("love.app.render_capture").refuse(reason)
-        capture_frame = false
-        love.event.quit(1)
-    end
     if engine_smoke and love._headless then
         love.event.quit((app.error_message or (app.rom_path and not app.rom_ready)) and 1 or 0)
     end
@@ -66,9 +65,8 @@ end
 
 function love.draw()
     app:draw()
-    if capture_frame then
-        capture_frame = false
-        require("love.app.render_capture").request()
+    if capture then
+        capture:after_draw()
     elseif engine_smoke then
         love.event.quit((app.error_message or (app.rom_path and not app.rom_ready)) and 1 or 0)
     end

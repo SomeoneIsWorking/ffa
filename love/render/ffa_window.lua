@@ -70,7 +70,8 @@ function Window.draw(font, record, first_visible_row, visible_rows, metrics)
     if not rows then return false, err end
     if #rows == 0 then return true end
     local x, y = Window.position(record, metrics, 0, first_visible_row)
-    love.graphics.setColor(0.025, 0.04, 0.08, 0.97)
+    local panel = font:panel_color()
+    love.graphics.setColor(panel[1], panel[2], panel[3], 1)
     love.graphics.rectangle("fill", x, y, (record.width_delta + 1) * 8 * metrics.scale,
         #rows * 8 * metrics.scale)
     for row_index, row in ipairs(rows) do

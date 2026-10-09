@@ -24,6 +24,8 @@ local SessionLifecycle = require("love.app.session_lifecycle")
 local WorldMapInstall = require("love.app.world_map_install")
 local FrameView = require("love.app.frame_view")
 local Diorama = require("love.render.diorama")
+local ColourScheme = require("love.render.colour_scheme")
+local Settings = require("love.app.settings")
 local FfaFont = require("love.render.ffa_font")
 local StatusHud = require("love.render.status_hud")
 
@@ -108,6 +110,8 @@ function App.new(filesystem, arguments)
         control = nil,
         error_message = nil,
         rom_ready = false,
+        settings = Settings.load(),
+        colours = nil,
     }, App)
     local rom_store
     if love and love.filesystem then
@@ -165,6 +169,7 @@ function App:load(rom_bytes)
         return
     end
     self.world_maps = decoded.world_maps
+    self.colours = ColourScheme.load(self.filesystem)
     WorldMapInstall.install(self, self.world_maps:entry(self.world_maps.spawn.map))
     if decoded.hud_tiles then
         local font, font_error = FfaFont.new(decoded.hud_tiles)
@@ -195,7 +200,13 @@ function App:load(rom_bytes)
     end
 end
 
+-- The scheme every surface resolves through: the authored colour palettes or the Game Boy shades.
+function App:colour_scheme()
+    return self.settings:get("colour_mode") == "colour" and self.colours or ColourScheme.GAME_BOY
+end
+
 function App:keypressed(key)
+    if self.settings:handle_key(key) ~= nil then return end
     if not self.rom_ready then
         local setup_result = self.rom_setup:keypressed(key)
         if setup_result.handled ~= false then

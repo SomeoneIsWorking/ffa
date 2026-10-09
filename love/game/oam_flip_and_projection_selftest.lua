@@ -53,10 +53,8 @@ local EAST, WEST = 0, 1
 -- A DMG sprite is eight pixels across and the geometry owner builds actors two tiles wide.
 local TILE_WIDTH = 8
 local BANNER_PIXELS = 16
--- love/render/sprite_geometry.lua world_offset maps a billboard column c to c - width / 2 in world
--- units and then scales that horizontal offset by 0.5; this undoes the pair so a vertex's column is
--- recoverable without restating the billboard's world mapping.
-local HORIZONTAL_SCALE = 0.5
+-- love/render/sprite_geometry.lua world_offset lays a billboard column along the camera's right axis.
+local HORIZONTAL_SCALE = Projection.RIGHT[1]
 -- love/render/sprite_geometry.lua divides a pixel offset by sixteen to reach world units.
 local PIXELS_PER_WORLD_UNIT = 16
 
@@ -88,7 +86,7 @@ local function read_rom()
 end
 
 -- love/render/sprite_geometry.lua world_offset maps a billboard column c to (c - width / 2) / 16 in
--- world units and then scales that horizontal offset by HORIZONTAL_SCALE, so this inverts the pair.
+-- world units along Projection.RIGHT, so this inverts the pair.
 -- It emits one quad per opaque source pixel, leading with the pixel's own column and carrying the
 -- next column as the quad's far edge, so a quad's first vertex names the pixel it came from.
 local function quad_column(vertex_x)

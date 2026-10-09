@@ -124,7 +124,13 @@ ROM bytes are never committed and are not retained as a second gameplay state au
   (love/game/object_collision_mode.lua). Story `$B0` tile writes close or reopen authored cells
   through love/game/room_tile_mutation.lua and refuse to open a cell the world has no ground for.
 - love/world/support_geometry.lua owns support queries for authored terrain.
-- love/render/projection.lua owns the shared camera projection basis.
+- love/render/projection.lua owns the shared camera projection basis: an orthographic camera that
+  keeps FFA's axis-aligned view (screen x is world x) and pitches down 58° so heights read while the
+  ground stays near top-down. Sprites stand on the camera's right/up axes at full pixel size.
+- Every colour in LÖVE resolves through love/render/status_palette.lua: a DMG register's bits 1-0
+  hold colour 0's shade (Pan Docs), so BGP $e4 is the identity, and the shade indexes a four-colour
+  ramp from love/render/colour_scheme.lua (the GB ramp, or data/palettes/colour.txt in colour mode).
+  love/app/settings.lua persists the mode; F1 toggles it, F2 the tilt-shift.
 - love/render/diorama.lua composes GPU resources and draw passes.
 - love/oracle/ holds the LÖVE native legs of the guest-vs-native differentials. They compose
   shipping owners and never re-implement a rule.
@@ -170,6 +176,10 @@ re-derive:
 - A room rasteriser checks extraction; it is not the product view.
 - A guest trace proves source observation, not native fidelity by itself.
 - A headless run must use the maintained fork with dummy video/audio devices.
+- A rendering run uses the fork's `--hidden` mode: the window is created unmapped on the user's own
+  display session, presents without vsync, logs dialogs and errors and exits 1 on an error; conf.lua
+  turns audio off for it. `tools/capture_scene.py` is the maintained capture path; never Xvfb, an
+  offscreen video driver or a stripped DISPLAY/WAYLAND_DISPLAY.
 - A real-ROM run must use a user-provided path and must never write the ROM to the repository.
 - Widescreen coverage changes projection and draw-area policy; it never samples adjacent frames.
 
@@ -227,6 +237,7 @@ neighbouring rule.
 ## Useful commands
 
     luajit love/selftest.lua
-    python3 tools/check_love_project.py
+    uv run --frozen python tools/check_love_project.py
+    uv run --frozen python tools/capture_scene.py [spawn topple topple-inn cave] [--suffix=-after]
     uv run --frozen python scripts/verify.py
     uv run --frozen python tools/aom_room_reference.py room 3,7   # needs the private AoM cache

@@ -37,6 +37,15 @@ function Font.layout(text, allow_partial_icon)
     return tiles
 end
 
+-- The UI colour table every window and the status bar draw with this frame.
+function Font:set_colors(colors)
+    self.atlas:set_colors(colors)
+end
+
+function Font:panel_color()
+    return self.atlas.colors[1]
+end
+
 function Font:draw_tile(tile_id, x, y, scale)
     return self.atlas:draw(tile_id, x, y, scale)
 end

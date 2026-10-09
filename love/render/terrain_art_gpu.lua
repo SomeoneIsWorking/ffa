@@ -1,59 +1,64 @@
-local StatusPalette = require("love.render.status_palette")
 local TerrainArtGeometry = require("love.render.terrain_art_geometry")
 local WorldMeshGpu = require("love.render.world_mesh_gpu")
 
 local TerrainArtGpu = {}
 TerrainArtGpu.__index = TerrainArtGpu
 
--- One image per distinct colour table. The base ramp and the decoded BGP are two interned tables,
--- so Dark is a texture swap instead of a per-frame atlas re-encode.
-function TerrainArtGpu:image_for(colors)
-    local image = self.images[colors]
+local function mesh_of(vertices)
+    if #vertices == 0 then return nil end
+    return love.graphics.newMesh(WorldMeshGpu.vertex_format(true), vertices, "triangles", "static")
+end
+
+function TerrainArtGpu.new(geometry)
+    assert(type(geometry) == "table" and geometry.atlas_pixels and geometry.tops,
+        "terrain art needs its decoded atlas geometry")
+    return setmetatable({ geometry = geometry, tops = mesh_of(geometry.tops), sides = mesh_of(geometry.sides),
+        images = {}, program = WorldMeshGpu.new(true) }, TerrainArtGpu)
+end
+
+-- One image per scheme and shade table, so a palette or Dark change is a texture swap.
+function TerrainArtGpu:image_for(scheme, shades)
+    local key = tostring(scheme) .. "|" .. table.concat(shades, ",")
+    local image = self.images[key]
     if not image then
-        local width, height = self.geometry.atlas_width, self.geometry.atlas_height
-        local resolved = TerrainArtGeometry.atlas_colors(self.geometry, colors)
+        local geometry = self.geometry
+        local resolved = TerrainArtGeometry.atlas_colors(geometry, shades, function(id)
+            if id == geometry.base_slot then return scheme:kind_ramp(geometry.map, "base") end
+            return scheme:metatile_ramp(geometry.map, id, geometry.attributes[id + 1])
+        end)
+        local width, height = geometry.atlas_width, geometry.atlas_height
         local data = love.image.newImageData(width, height)
         for y = 0, height - 1 do
             for x = 0, width - 1 do
                 local color = resolved[y * width + x + 1]
-                data:setPixel(x, y, color[1], color[2], color[3], color[4])
+                if color then data:setPixel(x, y, color[1], color[2], color[3], color[4]) end
             end
         end
         image = love.graphics.newImage(data)
         image:setFilter("nearest", "nearest")
-        self.images[colors] = image
+        self.images[key] = image
     end
     return image
 end
 
-function TerrainArtGpu.new(geometry)
-    assert(type(geometry) == "table" and geometry.atlas_pixels and geometry.vertices,
-        "terrain art needs its decoded atlas geometry")
-    local mesh = love.graphics.newMesh(WorldMeshGpu.vertex_format(true), geometry.vertices,
-        "triangles", "static")
-    local gpu = setmetatable({ geometry = geometry, mesh = mesh, images = {}, colors = nil,
-        image = nil, program = WorldMeshGpu.new(true) }, TerrainArtGpu)
-    local base = StatusPalette.base_colors()
-    gpu.image, gpu.colors = gpu:image_for(base), base
-    mesh:setTexture(gpu.image)
-    return gpu
-end
-
--- `colors` is the BGP surface's shade-resolved colour table; nil keeps the base ramp.
-function TerrainArtGpu:draw(projection, colors)
-    colors = colors or StatusPalette.base_colors()
-    if colors ~= self.colors then
-        self.colors, self.image = colors, self:image_for(colors)
-        self.mesh:setTexture(self.image)
+-- `shades` is the BG surface's shade table for this frame (BGP $e4, or Dark's register).
+function TerrainArtGpu:draw(projection, scheme, shades)
+    local origin = { x = 0, y = 0, z = 0 }
+    if self.tops then
+        self.tops:setTexture(self:image_for(scheme, shades))
+        self.program:draw(self.tops, projection, origin, "less")
     end
-    self.program:draw(self.mesh, projection, { x = 0, y = 0, z = 0 }, "less")
+    if self.sides then
+        self.sides:setTexture(self:image_for(scheme, TerrainArtGeometry.side_shades(shades)))
+        self.program:draw(self.sides, projection, origin, "less")
+    end
 end
 
 function TerrainArtGpu:release()
-    self.mesh:release()
+    if self.tops then self.tops:release() end
+    if self.sides then self.sides:release() end
     for _, image in pairs(self.images) do image:release() end
     self.images = {}
-    self.image = nil
     self.program:release()
 end
 

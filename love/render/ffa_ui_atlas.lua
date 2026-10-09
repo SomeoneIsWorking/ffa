@@ -1,18 +1,25 @@
+-- FFA's UI tiles as images, one per colour table (love/render/status_palette.lua). Colour number 0
+-- is left clear so the window panel under it shows.
+local StatusPalette = require("love.render.status_palette")
+
 local Atlas = {}
 Atlas.__index = Atlas
 Atlas.COLUMNS, Atlas.TILE_SIZE = 16, 8
-Atlas.OPACITY = { 0, 0.38, 0.72, 1 }
 
 function Atlas.new(tiles, first_tile_id)
     assert(type(tiles) == "table" and #tiles > 0, "FFA UI atlas needs decoded tiles")
     assert(type(first_tile_id) == "number" and first_tile_id == math.floor(first_tile_id),
         "FFA UI atlas needs an integer tile base")
-    return setmetatable({ tiles = tiles, first_tile_id = first_tile_id,
-        image = nil, quads = nil }, Atlas)
+    return setmetatable({ tiles = tiles, first_tile_id = first_tile_id, colors = StatusPalette.base_colors(),
+        images = {}, quads = nil }, Atlas)
+end
+
+function Atlas:set_colors(colors)
+    self.colors = colors
 end
 
 function Atlas:_ensure_image()
-    if self.image then return end
+    if self.images[self.colors] then return end
     local width = Atlas.COLUMNS * Atlas.TILE_SIZE
     local height = math.ceil(#self.tiles / Atlas.COLUMNS) * Atlas.TILE_SIZE
     local data = love.image.newImageData(width, height)
@@ -21,8 +28,9 @@ function Atlas:_ensure_image()
         local tile_y = math.floor((tile_index - 1) / Atlas.COLUMNS) * Atlas.TILE_SIZE
         for y = 0, Atlas.TILE_SIZE - 1 do
             for x = 0, Atlas.TILE_SIZE - 1 do
-                local alpha = Atlas.OPACITY[tile[y * Atlas.TILE_SIZE + x + 1] + 1]
-                data:setPixel(tile_x + x, tile_y + y, 1, 1, 1, alpha)
+                local number = tile[y * Atlas.TILE_SIZE + x + 1]
+                local color = assert(StatusPalette.resolve(self.colors, number))
+                data:setPixel(tile_x + x, tile_y + y, color[1], color[2], color[3], number == 0 and 0 or 1)
             end
         end
     end
@@ -34,7 +42,7 @@ function Atlas:_ensure_image()
             math.floor(index / Atlas.COLUMNS) * Atlas.TILE_SIZE, Atlas.TILE_SIZE, Atlas.TILE_SIZE,
             width, height)
     end
-    self.image, self.quads = image, quads
+    self.images[self.colors], self.quads = image, quads
 end
 
 function Atlas:draw(tile_id, x, y, scale)
@@ -45,13 +53,13 @@ function Atlas:draw(tile_id, x, y, scale)
     local tile_index = tile_id - self.first_tile_id + 1
     self:_ensure_image()
     love.graphics.setColor(1, 1, 1, 1)
-    love.graphics.draw(self.image, self.quads[tile_index], x, y, 0, scale, scale)
+    love.graphics.draw(self.images[self.colors], self.quads[tile_index], x, y, 0, scale, scale)
     return true
 end
 
 function Atlas:release()
-    if self.image then self.image:release() end
-    self.image, self.quads = nil, nil
+    for _, image in pairs(self.images) do image:release() end
+    self.images, self.quads = {}, nil
 end
 
 return Atlas

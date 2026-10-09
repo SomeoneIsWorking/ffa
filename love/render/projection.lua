@@ -1,24 +1,38 @@
+-- The diorama camera: orthographic, axis-aligned like FFA's own screen, looking north and down at
+-- PITCH_DEGREES above the horizon. It is centred on the player; screen x is world x, so a cell's
+-- pixels stay square across the frame and FFA's top-down art reads the way the Game Boy drew it.
 local Projection = {}
 Projection.__index = Projection
 
-local GROUND_SLOPE = 0.42
-local HEIGHT_SLOPE = 0.85
-local CENTRE_HEIGHT = 0.52
+Projection.PITCH_DEGREES = 58
+-- World units visible across the narrow axis of the frame: a 10x8 room plus a margin of base.
+Projection.VIEW_WIDTH, Projection.VIEW_HEIGHT = 15, 10
+-- Where the player stands on screen, as a fraction of the height from the top.
+Projection.CENTRE_HEIGHT = 0.52
+
+local pitch = math.rad(Projection.PITCH_DEGREES)
+local SIN, COS = math.sin(pitch), math.cos(pitch)
+
+-- The camera basis in world space: right is east; up is screen-up; forward points into the frame.
+Projection.RIGHT = { 1, 0, 0 }
+Projection.UP = { 0, COS, -SIN }
+Projection.FORWARD = { 0, -SIN, -COS }
 
 function Projection.new(camera, width, height, depth_extent)
     assert(width > 0 and height > 0 and depth_extent > 0)
-    local scale = math.min(width / 24, height / 16)
-    local horizontal = 2 * scale / width
-    local ground_vertical = 2 * scale * GROUND_SLOPE / height
-    local height_vertical = 2 * scale * HEIGHT_SLOPE / height
+    local scale = math.min(width / Projection.VIEW_WIDTH, height / Projection.VIEW_HEIGHT)
+    local sx, sy = 2 * scale / width, 2 * scale / height
     local depth = 1 / depth_extent
+    local offset_y = 1 - 2 * Projection.CENTRE_HEIGHT
+    local up, forward = Projection.UP, Projection.FORWARD
+    local function row(axis, factor, constant)
+        return { axis[1] * factor, axis[2] * factor, axis[3] * factor,
+            constant - factor * (axis[1] * camera.x + axis[2] * camera.y + axis[3] * camera.z) }
+    end
     local matrix = {
-        { horizontal, 0, -horizontal, horizontal * (camera.z - camera.x) },
-        { -ground_vertical, height_vertical, -ground_vertical,
-            1 - 2 * CENTRE_HEIGHT + ground_vertical * (camera.x + camera.z)
-                - height_vertical * camera.y },
-        { -HEIGHT_SLOPE * depth, -2 * GROUND_SLOPE * depth, -HEIGHT_SLOPE * depth,
-            depth * (HEIGHT_SLOPE * (camera.x + camera.z) + 2 * GROUND_SLOPE * camera.y) },
+        row(Projection.RIGHT, sx, 0),
+        row(up, sy, offset_y),
+        row(forward, depth, 0),
         { 0, 0, 0, 1 },
     }
     return setmetatable({ width = width, height = height, scale = scale, matrix = matrix }, Projection)
@@ -30,6 +44,12 @@ function Projection:screen(position)
     local clip_x = row_x[1] * x + row_x[2] * y + row_x[3] * z + row_x[4]
     local clip_y = row_y[1] * x + row_y[2] * y + row_y[3] * z + row_y[4]
     return (clip_x + 1) * self.width * 0.5, (1 - clip_y) * self.height * 0.5
+end
+
+-- Clip-space depth of a position; larger is farther from the camera.
+function Projection:depth(position)
+    local row = self.matrix[3]
+    return row[1] * position.x + row[2] * position.y + row[3] * position.z + row[4]
 end
 
 return Projection

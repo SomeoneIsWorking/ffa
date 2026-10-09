@@ -7,4 +7,6 @@ function love.conf(t)
     t.window.resizable = true
     t.window.vsync = 1
     t.window.depth = true
+    -- A hidden run is a maintainer or test run and stays silent.
+    t.modules.audio = not love._hidden
 end

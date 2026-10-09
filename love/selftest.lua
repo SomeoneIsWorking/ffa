@@ -168,6 +168,11 @@ local files = {
     ["data/diorama/terrain/00-map.terrain"] = "support ground level=0 wall=$00 projection=world 0 0 1 0 1 1 0 1\n",
     ["data/diorama/native-start.txt"] = "spawn 1 1 0\n",
 }
+do
+    local palette_file = assert(io.open("data/palettes/colour.txt", "rb"))
+    files["data/palettes/colour.txt"] = palette_file:read("*a")
+    palette_file:close()
+end
 local fs = {
     read = function(_, path) assert(files[path], "missing fixture " .. path); return files[path] end,
     list = function() return { "00-00-00.terrain", "00-map.terrain" } end,

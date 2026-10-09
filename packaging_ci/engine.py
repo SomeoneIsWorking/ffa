@@ -20,7 +20,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
 import bootstrap
 
 FORK_REPOSITORY = "https://github.com/SomeoneIsWorking/love.git"
-FORK_REVISION = "36906892207bf4a877f3a59032ca82ea1fa72e36"
+FORK_REVISION = "b7539a71dbb2342baa90066017d72887b5c513aa"
 ENGINE_TARGET = "love"
 
 #: Host keys accepted by :func:`dependency_command`.

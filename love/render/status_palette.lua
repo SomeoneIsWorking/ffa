@@ -40,62 +40,58 @@ local function count_darkest(shades)
     return darkest
 end
 
--- bits 7-6 hold colour number 0, bits 5-4 colour number 1, bits 3-2 colour number 2, bits 1-0
--- colour number 3.
+-- Pan Docs: bits 1-0 hold colour number 0's shade, bits 3-2 colour 1, bits 5-4 colour 2, bits 7-6
+-- colour 3 (src/core/dmg_palette.cpp reads the same order).
 function StatusPalette.shade_numbers(register)
     if not is_byte(register) then
         return failure("a DMG palette register must be an unsigned byte")
     end
     local shades = {}
     for colour = 0, StatusPalette.SOURCE_COLOUR_COUNT - 1 do
-        shades[colour + 1] = math.floor(register / (2 ^ (2 * (StatusPalette.SOURCE_COLOUR_COUNT - 1 - colour))))
-            % StatusPalette.SHADE_COUNT
+        shades[colour + 1] = math.floor(register / (4 ^ colour)) % StatusPalette.SHADE_COUNT
     end
     return { register = register, shades = shades, darkest_fraction = count_darkest(shades) }
 end
 
-local function colors_for(shades)
-    local colors = {}
-    for index, shade in ipairs(shades) do
-        colors[index] = assert(Palette.FFA_SHADES[shade + 1],
-            "decoded palette shade has no project colour")
+-- Interned per ramp and shade list, so a render cache can key on table identity.
+local interned = setmetatable({}, { __mode = "k" })
+
+-- The colour each source colour number shows: the ramp's colour for the shade the register gives it.
+function StatusPalette.colors(ramp, shades)
+    ramp = ramp or Palette.GB_RAMP
+    local by_ramp = interned[ramp]
+    if not by_ramp then
+        by_ramp = {}
+        interned[ramp] = by_ramp
+    end
+    local key = table.concat(shades, ",")
+    local colors = by_ramp[key]
+    if not colors then
+        colors = {}
+        for index, shade in ipairs(shades) do
+            colors[index] = assert(ramp[shade + 1], "decoded palette shade has no ramp colour")
+        end
+        by_ramp[key] = colors
     end
     return colors
 end
 
--- One decoded family. `shade_numbers` is deliberately also a field so a caller can report the
--- recovered value without re-deriving it from the colours.
 local function family(register)
     local decoded = assert(StatusPalette.shade_numbers(register))
-    return { register = register, shades = decoded.shades, darkest_fraction = decoded.darkest_fraction,
-        colors = colors_for(decoded.shades) }
+    return { register = register, shades = decoded.shades, darkest_fraction = decoded.darkest_fraction }
 end
 
--- The host's own ramp, expressed as a shade table so that every surface resolves colours through
--- one rule instead of each pass indexing love/render/palette.lua for itself. Palette.FFA runs
--- light-to-dark as the source colour number rises and Palette.FFA_SHADES runs light-to-dark as the
--- shade number falls, so source colour number n is shade (SHADE_COUNT - 1 - n).
---
--- That is not a convenient restatement of the guest's normal BGP: it is the same colour table
--- removeDarkGraphicEffect's $e4 decodes to, so the disassembly itself says $e4 is the ordinary
--- background palette. Only colour number 0 differs from FFA[1] in alpha, which is why this table
--- resolves it to the opaque shade-3 colour the background and the OBJ surfaces both draw.
-local BASE_SHADES = {}
-for colour = 0, StatusPalette.SHADE_COUNT - 1 do
-    BASE_SHADES[colour + 1] = StatusPalette.SHADE_COUNT - 1 - colour
-end
-StatusPalette.BASE = { shades = BASE_SHADES, darkest_fraction = count_darkest(BASE_SHADES),
-    colors = colors_for(BASE_SHADES) }
+-- BGP $e4, which removeDarkGraphicEffect restores: every source colour on its own shade.
+StatusPalette.BASE = family(0xE4)
 
-function StatusPalette.base_colors()
-    return StatusPalette.BASE.colors
+function StatusPalette.base_colors(ramp)
+    return StatusPalette.colors(ramp, StatusPalette.BASE.shades)
 end
 
--- The single rule both DMG surfaces resolve through: a source colour number indexes the surface's
--- shade-resolved colour table. A pass with no table has no Dark register to apply and draws the
--- base ramp, which is what it has always drawn.
+-- The single rule every surface resolves through: a source colour number indexes the surface's
+-- shade-resolved colour table. A nil table is the Game Boy ramp's base.
 function StatusPalette.resolve(colors, source_color_number)
-    local resolved = (colors or StatusPalette.BASE.colors)[source_color_number + 1]
+    local resolved = (colors or StatusPalette.base_colors())[source_color_number + 1]
     if not resolved then
         return failure(string.format("source colour number %s has no colour in this ramp",
             tostring(source_color_number)))
@@ -152,21 +148,17 @@ function StatusPalette.object(palette, dark)
     return dark and palette.object.dark or palette.object.normal
 end
 
--- The colours one DMG surface presents. Dark replaces the register bank00 $01f4-$0203 writes for
--- that surface; without Dark the surface keeps the base ramp, and for the background that ramp is
--- the same colour table removeDarkGraphicEffect's $e4 restores.
-function StatusPalette.background_colors(palette, dark)
-    if not dark then return StatusPalette.BASE.colors end
-    return StatusPalette.background(palette, true).colors
+-- The colours one DMG surface presents on `ramp`. Dark replaces the register bank00 $01f4-$0203
+-- writes for that surface; without Dark the surface keeps BGP $e4's identity.
+function StatusPalette.background_colors(palette, dark, ramp)
+    if not dark then return StatusPalette.base_colors(ramp) end
+    return StatusPalette.colors(ramp, StatusPalette.background(palette, true).shades)
 end
 
--- OBP1 is FFA's shared object palette, so the same $d0 and $bf pair the Dark routine writes is the
--- pair scriptOpCodeFlashScreen, both fade ramps and bossUpdate use for objects. Applying $bf to the
--- player's OBJ surface while Dark is set is that register's literal claim; without Dark the host
--- keeps the base ramp rather than adopting the guest's whole-screen object default.
-function StatusPalette.object_colors(palette, dark)
-    if not dark then return StatusPalette.BASE.colors end
-    return StatusPalette.object(palette, true).colors
+-- OBP1 is FFA's shared object palette; $bf applies to the player's OBJ surface while Dark is set.
+function StatusPalette.object_colors(palette, dark, ramp)
+    if not dark then return StatusPalette.base_colors(ramp) end
+    return StatusPalette.colors(ramp, StatusPalette.object(palette, true).shades)
 end
 
 return StatusPalette

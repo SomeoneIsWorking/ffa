@@ -57,11 +57,12 @@ function WorldMeshGpu.new(textured)
         .. (textured and TEXTURED_EFFECT or COLOR_EFFECT)) }, WorldMeshGpu)
 end
 
-function WorldMeshGpu:draw(mesh, projection, origin, compare)
+-- `write_depth` false draws a translucent overlay that must not hide what is drawn after it.
+function WorldMeshGpu:draw(mesh, projection, origin, compare, write_depth)
     self.shader:send("authored_projection", projection.matrix)
     self.shader:send("authored_origin", { origin.x, origin.y, origin.z })
     love.graphics.setColor(1, 1, 1, 1)
-    love.graphics.setDepthMode(compare, true)
+    love.graphics.setDepthMode(compare, write_depth ~= false)
     love.graphics.setShader(self.shader)
     love.graphics.draw(mesh)
     love.graphics.setShader()

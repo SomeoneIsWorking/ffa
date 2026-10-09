@@ -1,5 +1,9 @@
 local Props = {}
 
+-- How a model is coloured (data/diorama/voxels/README.md): tile, the game pixel above each voxel
+-- column; game, the .vox entries 1..4 as colour numbers 0..3; own, the file's literal colours.
+Props.PAINTS = { tile = true, game = true, own = true }
+
 local VOXEL_SIZE = 1 / 16
 local MAX_MODEL_AXIS = 256
 local MAX_VOXELS = 256 * 256 * 256
@@ -149,8 +153,16 @@ function Props.parse_document(text, source_path)
     end
     local entries = {}
     for line_number, fields in ipairs(document_lines(text)) do
-        if #fields ~= 5 or fields[1] ~= "prop" then
-            return failure(string.format("%s:%d: prop needs model, x, y, and z", source_path, line_number))
+        if #fields < 5 or #fields > 6 or fields[1] ~= "prop" then
+            return failure(string.format("%s:%d: prop needs model, x, y, z and an optional paint=", source_path, line_number))
+        end
+        local paint = "tile"
+        if fields[6] then
+            paint = fields[6]:match("^paint=(%a+)$")
+            if not Props.PAINTS[paint] then
+                return failure(string.format("%s:%d: paint must be paint=tile, paint=game or paint=own",
+                    source_path, line_number))
+            end
         end
         local model_name = fields[2]
         if model_name == "" or model_name:find("[/\\]") or model_name:find("%.") then
@@ -171,7 +183,7 @@ function Props.parse_document(text, source_path)
                 position.z = value
             end
         end
-        entries[#entries + 1] = { model_name = model_name, position = position }
+        entries[#entries + 1] = { model_name = model_name, position = position, paint = paint }
     end
     if #entries == 0 then
         return failure(source_path .. " contains no authored props")

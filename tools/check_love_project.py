@@ -11,6 +11,7 @@ import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import bootstrap
+from tools import capture_scene
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -337,7 +338,10 @@ def main() -> int:
     if smoke.returncode != 0:
         print(f"LÖVE fork windowless smoke failed with exit {smoke.returncode}", file=sys.stderr)
         return smoke.returncode
-    print("LÖVE project check: Lua selftest and maintained-fork windowless engine smoke passed")
+    capture_status = capture_scene.check()
+    if capture_status != 0:
+        return capture_status
+    print("LÖVE project check: Lua selftest, maintained-fork windowless engine smoke and hidden scene capture passed")
     return 0
 
 
