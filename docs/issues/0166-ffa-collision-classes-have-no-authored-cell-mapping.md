@@ -27,5 +27,7 @@ mode 5 for type `$5e` in room (4,5). With the authored world, `Placement:allow` 
 Author a per-cell surface class beside the `x` marker (water, and whatever AoM provides for air
 passage), drafted from AoM's collision masks by `tools/aom_cell_classes.py`. Then map each guest
 mode onto that class in `object_collision_mode.lua`. The gameplay bits (`$08` door path, `$800`
-vine, `$3000`/`$4000` spikes and conveyors, `$8000` tile script, attack-tile class `& 7`) need the
-same treatment once their owners are ported; the bit table is in issue 0164.
+vine, `$3000`/`$4000` spikes and conveyors, `$8000` tile script) need the same treatment once their
+owners are ported; the bit table is in issue 0164. The attack-tile class needs no authored mapping:
+it is read from the live FFA tile, whose gate closes the authored cell until an attack clears it
+(`love/game/room_tile_mutation.lua`, `love/game/attack_tile.lua`).

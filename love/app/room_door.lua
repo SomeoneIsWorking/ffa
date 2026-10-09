@@ -6,6 +6,7 @@ local Door = require("love.game.room_door")
 local MetatileAttributes = require("love.game.room_metatile_attributes")
 local PlayerForm = require("love.game.player_form")
 local Simulation = require("love.game.simulation")
+local StoryMovement = require("love.app.room_story_movement")
 
 local RoomDoor = {}
 
@@ -49,6 +50,38 @@ function RoomDoor.before_move(app, actions)
         { player_facing = found.trigger, collision_flags = RoomDoor.TRIGGER_FLAGS })
     if not started.ok then return started end
     return { ok = true, started = true, script_index = found.script_index, trigger = found.trigger }
+end
+
+-- $E0-$E7: openDoor 00:235B and closeDoor 00:22FE. Closing pushes the player standing in the doorway
+-- back into the room (call_00_22bb, then updatePlayerPostion 01:498E).
+function RoomDoor.execute(app, command)
+    local set = app.room_session:set_door(command.direction, command.open)
+    if not set.ok or not set.changed or command.open then return set end
+    local world, position = app.world, app.simulation.position
+    local room, source = world:room_position(position), world:source_pixel_position(position)
+    if not room or not source then return failure("closeDoor has no source projection of the player") end
+    -- 00:2346: closeDoor pushes a follower out of the doorway as well.
+    if StoryMovement.follower_present(app.npc_runtime) then
+        return failure("closeDoor's follower push (00:234A) is not ported")
+    end
+    local pushed = Door.close_push(command.direction, source)
+    if not pushed then return set end
+    local target = world:position_from_source(room, pushed)
+    if not target or not app.simulation:place(target) then
+        return failure(string.format("closeDoor pushes the player to source (%d,%d), which has no authored floor",
+            pushed.x, pushed.y))
+    end
+    return set
+end
+
+-- loadSRAMInitScriptOpenDoorIfInDoorway 02:7ABF: a loaded save standing in a doorway opens that door.
+function RoomDoor.restore_doorway(app)
+    local world = app.world
+    local source = world:source_pixel_position(app.simulation.position)
+    if not source then return failure("a loaded save has no source projection of the player") end
+    local direction = Door.doorway(source)
+    if not direction then return { ok = true, changed = false } end
+    return app.room_session:set_door(direction, true)
 end
 
 return RoomDoor

@@ -14,6 +14,7 @@
 -- one-based channel, normalized value, :queue rather than an enqueue -- are exactly what a silent
 -- or crashing device would come from, so they are checked rather than assumed.
 
+local Progression = require("love.game.progression")
 local AudioSession = require("love.game.audio_session")
 local AudioSink = require("love.game.audio_sink")
 local DmgSynth = require("love.game.dmg_synth")
@@ -245,7 +246,7 @@ function Selftest.run()
     -- A set_music id reaches the session's music boundary. `session` has a decoded sound owner that
     -- carries a music_request method, so it HAS a music voice; the no-voice case is the undecoded
     -- session, where the request is recorded and the source rule that issued it still succeeds.
-    local progression = { get_script_flag = function() return { ok = true, set = false } end }
+    local progression = assert(Progression.new())
     local inventory = {}
     local voiceless_events = ScriptEvents.with_audio(progression, inventory, nil, undecoded)
     local voiceless_before = count_log(undecoded:dispatch_log(), AudioSession.MUSIC, Selftest.STORY_MUSIC)
@@ -256,7 +257,7 @@ function Selftest.run()
     assert(count_log(undecoded:dispatch_log(), AudioSession.MUSIC, Selftest.STORY_MUSIC)
         == voiceless_before + 1,
         "the voiceless set_music request was not dispatched exactly once")
-    local progression_owner = { get_script_flag = function() return { ok = true, set = false } end }
+    local progression_owner = assert(Progression.new())
     local music_events = ScriptEvents.with_audio(progression_owner, inventory, nil, session)
     local music_result = assert(music_events:execute({ op = "set_music", request = Selftest.STORY_MUSIC }))
     assert(music_result.ok and music_result.music_request == Selftest.STORY_MUSIC

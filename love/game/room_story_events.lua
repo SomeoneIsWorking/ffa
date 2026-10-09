@@ -44,9 +44,9 @@ end
 
 -- The owners bound to the room the script runs in. A room load moves the script to another room, so the
 -- host rebinds them there; an offstage room has none, and its operations refuse by name.
-function Events:bind_area(story_spawns, on_room_tile, npc_movement, special_effect)
+function Events:bind_area(story_spawns, on_room_tile, npc_movement, special_effect, on_door)
     self.story_spawns, self.on_room_tile = story_spawns, on_room_tile
-    self.npc_movement, self.special_effect = npc_movement, special_effect
+    self.npc_movement, self.special_effect, self.on_door = npc_movement, special_effect, on_door
 end
 
 -- scriptOpCodeFullHealDummyFA (bank00 $3947) copies wMaxHP into wHP outright, and
@@ -128,6 +128,12 @@ function Events:execute(command)
             return { ok = false, error = "room story room-tile operation has no art owner" }
         end
         return self.on_room_tile(command)
+    end
+    if command.op == "door" then
+        if type(self.on_door) ~= "function" then
+            return { ok = false, error = "room story door operation has no door owner" }
+        end
+        return self.on_door(command)
     end
     if command.op == "set_npc_types" or command.op == "spawn_npc" then
         if not self.story_spawns or type(self.story_spawns.execute) ~= "function" then

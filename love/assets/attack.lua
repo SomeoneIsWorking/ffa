@@ -5,6 +5,8 @@ AttackAssets.DIRECTIONAL_STREAM_COUNT = 16
 AttackAssets.FRAME_BYTES = AttackAssets.FRAME_FIXED_BYTES + AttackAssets.DIRECTIONAL_STREAM_COUNT * 2
 AttackAssets.PROGRAM_RECORD_BYTES = 4
 AttackAssets.SWORD_FRAME_OFFSET = 0x60FF
+-- attackFrames[1] points at the sword frame; weaponAnimations 01:5DCD gives the starting weapon type $01.
+AttackAssets.SWORD_ANIMATION_TYPE = 0x01
 AttackAssets.ITEM_ANIMATIONS_OFFSET = 0x5DDD
 AttackAssets.ITEM_ANIMATION_TABLE_BYTES = 64
 AttackAssets.PUBLIC_ITEM_OR_SPELL_COUNT = 65
@@ -100,6 +102,7 @@ function AttackAssets.decode_sword_frame(rom)
     if not frame then
         return nil, frame_error
     end
+    frame.animation_type = AttackAssets.SWORD_ANIMATION_TYPE
     return frame
 end
 

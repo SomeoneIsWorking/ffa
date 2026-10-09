@@ -18,9 +18,15 @@ Collision.DOOR_CELLS = {
 }
 -- Door bytes are stored east, west, north, south; bit 7 means the door draws no metatiles.
 local DOOR_COUNT, NO_DOOR_BIT, OVERRIDE_END = MapHeader.DOOR_COUNT, 0x80, 0xFF
+local PICTURE_COUNT = 4
 
 local function failure(message)
     return nil, message
+end
+
+-- The two wRoomTiles cells of a door by getDoorLocationPointers' bit number (0 east, 1 west, 2 north, 3 south).
+function Collision.door_cells(bit)
+    return Collision.DOOR_CELLS[DOOR_COUNT - bit]
 end
 
 -- loadRoomMetaTilesRLE: a byte with bit 7 repeats its low seven bits wMapTileRLECount times.
@@ -46,24 +52,28 @@ local function decode_rle(rom, header, offset, name)
     return tiles
 end
 
--- loadRoomMetaTilesTemplated with A = 0, as loadMap calls it.
-local function decode_templated(rom, header, template, entry, name)
-    local tiles = {}
-    for index, value in ipairs(template) do tiles[index] = value end
-    local doors, doors_error = MapHeader.door_bytes(rom, header, entry)
-    if not doors then return failure(doors_error) end
-    local offset = entry.tiles.rom_offset + DOOR_COUNT
-    -- The 24 door-tile bytes follow the template pointer.
-    local door_tiles = header.room_table.rom_offset + MapHeader.ROOM_TABLE_HEADER_BYTES + 2
-    for door = DOOR_COUNT, 1, -1 do
-        local value = doors[DOOR_COUNT - door + 1]
-        if value < NO_DOOR_BIT then
-            local pair = door_tiles + ((value % 4) * DOOR_COUNT + DOOR_COUNT - door) * 2
-            local first, second = rom:byte(pair + 1, pair + 2)
-            local cells = Collision.DOOR_CELLS[door]
-            tiles[cells[1] + 1], tiles[cells[2] + 1] = second, first
+-- The 24 door-tile bytes after the template pointer: pair (picture * 4 + bit) is what drawDoorMetaTiles
+-- 00:2281 writes, the first byte to the door's second cell. `pictures[picture + 1][bit + 1]` = { first, second }.
+local function door_pictures(rom, header)
+    local base = header.room_table.rom_offset + MapHeader.ROOM_TABLE_HEADER_BYTES + 2
+    local pictures = {}
+    for picture = 0, PICTURE_COUNT - 1 do
+        pictures[picture + 1] = {}
+        for bit = 0, DOOR_COUNT - 1 do
+            local offset = base + (picture * DOOR_COUNT + bit) * 2
+            local first, second = rom:byte(offset + 1, offset + 2)
+            if second == nil then return failure(header.name .. " door tiles run past the ROM") end
+            pictures[picture + 1][bit + 1] = { first, second }
         end
     end
+    return pictures
+end
+
+-- A templated room's own bytes: its four door bytes and its (metatile, YX) overrides up to $ff.
+local function templated_layout(rom, header, entry, name)
+    local doors, doors_error = MapHeader.door_bytes(rom, header, entry)
+    if not doors then return failure(doors_error) end
+    local overrides, offset = {}, entry.tiles.rom_offset + DOOR_COUNT
     while true do
         local metatile = rom:byte(offset + 1)
         if metatile == nil then return failure(name .. " tile overrides run past the ROM") end
@@ -75,8 +85,28 @@ local function decode_templated(rom, header, template, entry, name)
         if x >= Collision.ROOM_METATILE_WIDTH or y >= Collision.ROOM_METATILE_HEIGHT then
             return failure(string.format("%s overrides tile (%d,%d) outside the room", name, x, y))
         end
-        tiles[y * Collision.ROOM_METATILE_WIDTH + x + 1] = metatile
+        overrides[#overrides + 1] = { index = y * Collision.ROOM_METATILE_WIDTH + x, metatile = metatile }
     end
+    return { doors = doors, overrides = overrides }
+end
+
+-- loadRoomMetaTilesTemplated 00:255D: the template, each door's picture unless its byte has bit 7 or
+-- `entered` (a direction bit, 0 for loadMap's A = 0) names it, then the room's overrides.
+function Collision.templated_tiles(template, pictures, layout, entered)
+    local tiles = {}
+    for index, value in ipairs(template) do tiles[index] = value end
+    for bit = 0, DOOR_COUNT - 1 do
+        local value, mask = layout.doors[bit + 1], 2 ^ bit
+        if value < NO_DOOR_BIT and math.floor((entered or 0) / mask) % 2 == 0 then
+            local pair, cells = pictures[value % PICTURE_COUNT + 1][bit + 1], Collision.door_cells(bit)
+            tiles[cells[1] + 1], tiles[cells[2] + 1] = pair[2], pair[1]
+        end
+    end
+    for _, override in ipairs(layout.overrides) do tiles[override.index + 1] = override.metatile end
+    return tiles
+end
+
+local function checked(tiles, header, name)
     for index, value in ipairs(tiles) do
         if value >= header.metatiles.count then
             return failure(string.format("%s cell %d names metatile $%02x outside its table", name, index - 1, value))
@@ -97,22 +127,47 @@ local function template_tiles(rom, header)
         header.name .. " template")
 end
 
--- The 10x8 metatile grid of one room.
-function Collision.room_tiles(rom, header, room_x, room_y, template)
+-- What a templated map shares between its rooms: the template grid and the door pictures.
+local function templated_shared(rom, header)
+    local template, template_error = template_tiles(rom, header)
+    if not template then return failure(template_error) end
+    local pictures, pictures_error = door_pictures(rom, header)
+    if not pictures then return failure(pictures_error) end
+    return { template = template, pictures = pictures }
+end
+
+local function room_source(rom, header, room_x, room_y, shared)
     local entry, entry_error = MapHeader.room_entry(rom, header, room_x, room_y)
     if not entry then return failure(entry_error) end
     local name = string.format("%s room (%d,%d)", header.name, room_x, room_y)
     if header.encoding == MapHeader.ENCODING_RLE then
-        return decode_rle(rom, header, entry.tiles.rom_offset, name)
+        local tiles, tiles_error = decode_rle(rom, header, entry.tiles.rom_offset, name)
+        if not tiles then return failure(tiles_error) end
+        return { tiles = tiles }
     end
-    if not template then
-        local template_error
-        template, template_error = template_tiles(rom, header)
-        if not template then return failure(template_error) end
-    end
-    return decode_templated(rom, header, template, entry, name)
+    local layout, layout_error = templated_layout(rom, header, entry, name)
+    if not layout then return failure(layout_error) end
+    local tiles, tiles_error = checked(Collision.templated_tiles(shared.template, shared.pictures, layout, 0),
+        header, name)
+    if not tiles then return failure(tiles_error) end
+    return { tiles = tiles, layout = layout }
 end
 
+-- The 10x8 metatile grid of one room as loadMap draws it.
+function Collision.room_tiles(rom, header, room_x, room_y)
+    local shared
+    if header.encoding ~= MapHeader.ENCODING_RLE then
+        local shared_error
+        shared, shared_error = templated_shared(rom, header)
+        if not shared then return failure(shared_error) end
+    end
+    local source, source_error = room_source(rom, header, room_x, room_y, shared)
+    if not source then return failure(source_error) end
+    return source.tiles
+end
+
+-- A templated map also keeps its template, door pictures and each room's layout so a room can be
+-- redrawn for the door the player entered through.
 function Collision.decode(rom, map)
     local header, header_error = MapHeader.decode(rom, map)
     if not header then return failure(header_error) end
@@ -121,23 +176,37 @@ function Collision.decode(rom, map)
         local offset = header.metatiles.rom_offset + index * MapHeader.METATILE_BYTES + 4
         attributes[#attributes + 1] = rom:byte(offset + 1) + rom:byte(offset + 2) * 0x100
     end
-    local template
+    local shared
     if header.encoding == MapHeader.ENCODING_TEMPLATED then
-        local template_error
-        template, template_error = template_tiles(rom, header)
-        if not template then return failure(template_error) end
+        local shared_error
+        shared, shared_error = templated_shared(rom, header)
+        if not shared then return failure(shared_error) end
     end
-    local rooms = {}
+    local rooms, layouts = {}, {}
     for room_y = 0, header.height - 1 do
         for room_x = 0, header.width - 1 do
-            local tiles, tiles_error = Collision.room_tiles(rom, header, room_x, room_y, template)
-            if not tiles then return failure(tiles_error) end
-            rooms[MapHeader.room_index(header, room_x, room_y)] = tiles
+            local source, source_error = room_source(rom, header, room_x, room_y, shared)
+            if not source then return failure(source_error) end
+            local index = MapHeader.room_index(header, room_x, room_y)
+            rooms[index], layouts[index] = source.tiles, source.layout
         end
     end
     return { ok = true, map = map, header = header, width = header.width, height = header.height,
         metatile_attributes = attributes, rooms = rooms, metatile_source = header.metatiles,
-        room_source = header.room_table }
+        room_source = header.room_table, template = shared and shared.template,
+        door_pictures = shared and shared.pictures, layouts = layouts }
+end
+
+-- A decoded room as loadMap draws it after entering through `entered`; nil for an RLE map's room.
+function Collision.install_tiles(collision, room_x, room_y, entered)
+    local layout = collision.layouts[MapHeader.room_index(collision.header, room_x, room_y)]
+    if layout == nil then return nil end
+    return Collision.templated_tiles(collision.template, collision.door_pictures, layout, entered)
+end
+
+-- The metatile pair a door's picture draws, { first, second } as drawDoorMetaTiles reads them.
+function Collision.door_picture(collision, bit, picture)
+    return collision.door_pictures[picture % PICTURE_COUNT + 1][bit + 1]
 end
 
 return Collision

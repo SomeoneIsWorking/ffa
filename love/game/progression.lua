@@ -105,6 +105,15 @@ function Progression:set_script_flag(index, enabled)
     return { ok = true, index = index, set = enabled ~= false }
 end
 
+-- setDirectionScriptFlags 00:3C24: script flags 1-4 take runScriptByIndex's A bits east, west, north, south.
+function Progression:set_direction_flags(facing)
+    for bit = 0, 3 do
+        local set = self:set_script_flag(bit + 1, math.floor(facing / 2 ^ bit) % 2 == 1)
+        if not set.ok then return set end
+    end
+    return { ok = true }
+end
+
 function Progression:get_script_flag(index)
     if not is_integer(index) or index < 0 or index >= 128 then
         return failure("script flag index is invalid")

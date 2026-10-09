@@ -22,7 +22,8 @@ function PlayerEffects.new(inventory, item_definitions, spell_definitions, vital
         stat_buff = StatBuff.new(), npc_status = NpcStatusEffects.new() }, PlayerEffects)
 end
 
-function PlayerEffects:use_equipped_item(npc_targets)
+-- `animation_types` is itemAnimations 01:5DDD by item ID, the frame an item with no effect launches.
+function PlayerEffects:use_equipped_item(npc_targets, animation_types)
     if not self.inventory or self.inventory.equipped_item_id == 0 then return failure("no item equipped") end
     local item_id = self.inventory.equipped_item_id % 0x80
     if PlayerEffects.OFFENSIVE_ITEM_IDS[item_id] then
@@ -30,6 +31,7 @@ function PlayerEffects:use_equipped_item(npc_targets)
     end
     local effect = ItemEffects.resolve_consumable(item_id, self.item_definitions)
     if not effect.ok then return effect end
+    if effect.no_effect then return self:_use_no_effect_item(item_id, animation_types) end
     local consumed = self.inventory:consume_equipped_item()
     if not consumed.ok then return consumed end
     local restored = self.vitals:restore_health(effect.restore_hp)
@@ -130,6 +132,23 @@ function PlayerEffects:begin_equipped_damage_spell()
     return { ok = true, spell_id = spell_id, mana_cost = cost, mana_remaining = self.mana.current_mana,
         will_used = will_used, attack_spell = true, attack_elements = definition.element_mask or 0,
         magic_power = magic_power.total_magic_power }
+end
+
+-- useItemOrSpell 02:71A2 spends a use of a multi-use ($80) item only; the item's attack frame then
+-- launches (playerUseWeaponOrItem 01:5B6D) with no damage owner of its own.
+function PlayerEffects:_use_no_effect_item(item_id, animation_types)
+    local animation_type = animation_types and animation_types[item_id] or 0
+    if animation_type == 0 then
+        return failure(string.format("item $%02X has no effect and no attack frame in itemAnimations", item_id))
+    end
+    local remaining, removed = nil, false
+    if self.item_definitions[item_id].multi_use then
+        local consumed = self.inventory:consume_equipped_item()
+        if not consumed.ok then return consumed end
+        remaining, removed = consumed.remaining, consumed.removed
+    end
+    return { ok = true, item_id = item_id, no_effect = true, animation_type = animation_type,
+        remaining = remaining, removed = removed }
 end
 
 function PlayerEffects:begin_equipped_damage_item()

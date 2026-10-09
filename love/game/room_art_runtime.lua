@@ -49,6 +49,14 @@ function RoomArtRuntime:set_tile(room_x, room_z, x, z, metatile)
     local tile_index = z * ROOM_WIDTH + x + 1
     local previous = room[tile_index]
     room[tile_index] = metatile
+    self:_replace_room(room_index, room)
+    local mutation = { room_x = room_x, room_z = room_z, x = x, z = z,
+        previous = previous, metatile = metatile, version = self.version }
+    self.mutations[#self.mutations + 1] = mutation
+    return { ok = true, mutation = mutation, art = self.view }
+end
+
+function RoomArtRuntime:_replace_room(room_index, room)
     local rooms = {}
     for index, value in ipairs(self.rooms) do rooms[index] = value end
     rooms[room_index] = room
@@ -56,10 +64,26 @@ function RoomArtRuntime:set_tile(room_x, room_z, x, z, metatile)
     self.view = { map = self.base.map, width = self.base.width, height = self.base.height,
         metatiles = self.base.metatiles, rooms = rooms, metatile_count = self.base.metatile_count,
         version = self.version }
-    local mutation = { room_x = room_x, room_z = room_z, x = x, z = z,
-        previous = previous, metatile = metatile, version = self.version }
-    self.mutations[#self.mutations + 1] = mutation
-    return { ok = true, mutation = mutation, art = self.view }
+end
+
+-- loadMap redrawing a room from the ROM on entry: its tiles replace any earlier writes. A room that
+-- already holds `tiles` keeps its view and version.
+function RoomArtRuntime:install_room(room_x, room_z, tiles)
+    local current = MapArt.room(self.view, room_x, room_z)
+    if not current then return failure("room art install names a room outside the map") end
+    if type(tiles) ~= "table" or #tiles ~= ROOM_WIDTH * ROOM_HEIGHT then
+        return failure("room art install requires a 10x8 room")
+    end
+    local same = true
+    for index, value in ipairs(tiles) do
+        if not self.base.metatiles[value + 1] then return failure("room art install names an undecoded metatile") end
+        same = same and current[index] == value
+    end
+    if same then return { ok = true, changed = false, art = self.view } end
+    local room = {}
+    for index, value in ipairs(tiles) do room[index] = value end
+    self:_replace_room(MapHeader.room_index(self.base, room_x, room_z), room)
+    return { ok = true, changed = true, art = self.view }
 end
 
 return RoomArtRuntime

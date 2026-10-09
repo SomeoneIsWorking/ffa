@@ -32,10 +32,13 @@ local FULL_HEAL_OPCODES = {
 local UNPORTED_OPCODE = 0xED
 
 local RECORDED = {}
+-- runScriptByIndex's start-time direction flags, kept apart from the instructions' own operations.
+local STARTED = {}
 
 local function recorder()
     return { execute = function(_, command)
-        RECORDED[#RECORDED + 1] = command
+        local log = command.op == "set_direction_flags" and STARTED or RECORDED
+        log[#log + 1] = command
         return { ok = true }
     end }
 end
@@ -78,16 +81,16 @@ end
 local function check_coverage_table()
     local rows = Program.opcode_table()
     assert(#rows == Program.opcode_count(), "the opcode table does not count itself")
-    assert(#rows == 191, "the ported opcode count changed; re-measure and re-state the coverage number")
-    -- 48 of those 191 opcodes are the guest's own no-op and 27 are its full-heal routine, so the
+    assert(#rows == 199, "the ported opcode count changed; re-measure and re-state the coverage number")
+    -- 48 of those 199 opcodes are the guest's own no-op and 27 are its full-heal routine, so the
     -- count of individually ported operations is the rest. Stating the split keeps the headline
-    -- number from reading as 191 distinct behaviours.
+    -- number from reading as 199 distinct behaviours.
     --
-    -- 72 of the remaining 116 are the NPC script-movement family: nine operations ($10/$11/$16/$17/$18/$1A/$1B
+    -- 72 of the remaining 124 are the NPC script-movement family: nine operations ($10/$11/$16/$17/$18/$1A/$1B
     -- and their six sibling rows, plus the follower's $90-$9B) reached through 72 opcode values,
     -- because the guest spells the same ten operations out eight times over and the tenth,
-    -- set-position, refuses. The remaining 44 are the individually ported operations listed in
-    -- docs/issues/0144, plus $EC (issue 0169) and $AB (issue 0171).
+    -- set-position, refuses. The remaining 52 are the individually ported operations listed in
+    -- docs/issues/0144, plus $EC (issue 0169), $AB (issue 0171) and the eight door operations $E0-$E7.
     local nop, full_heal, movement, distinct = 0, 0, 0, {}
     for _, row in ipairs(rows) do
         if row.name == "nop" then
@@ -104,7 +107,7 @@ local function check_coverage_table()
         "the guest dispatch table's no-op and full-heal alias counts changed")
     assert(movement == 72,
         "the nine ported NPC movement operations must cover 72 of the guest's 80 row entries")
-    assert(#rows - nop - full_heal - movement == 44,
+    assert(#rows - nop - full_heal - movement == 52,
         "the count of individually ported operations changed; restate it")
     for _, row in ipairs(rows) do
         assert(row.opcode >= 0 and row.opcode <= 0xFF
@@ -218,11 +221,12 @@ local function check_nop()
     for _, opcode in ipairs(NOP_OPCODES) do
         assert(Program.handler_for(opcode) == 0x3F01,
             string.format("opcode $%02x is not one of the guest's no-op entries", opcode))
-        RECORDED = {}
+        RECORDED, STARTED = {}, {}
         local root, ok, programs = decode(string.char(opcode, 0x00))
         local runner = Runner.new(programs, recorder())
         assert(runner.error == "", runner.error)
-        assert(runner:start(root, { collision_flags = 0xC9, player_facing = 0 }).ok)
+        assert(runner:start(root, { collision_flags = 0xC9, player_facing = 0x08 }).ok)
+        assert(#STARTED == 1 and STARTED[1].facing == 0x08, "runScriptByIndex sets the direction flags from A")
         local step = runner:tick()
         assert(step.ok and step.last_event.op == "nop" and step.last_event.opcode == opcode
             and step.last_event.handler == 0x3F01 and step.state == Runner.RUNNING,

@@ -9,6 +9,7 @@ local RoomStoryPlayerStep = require("love.game.room_story_player_step")
 local RoomStoryVisualEffects = require("love.game.room_story_visual_effects")
 local RoomTileMutation = require("love.game.room_tile_mutation")
 local RoomArea = require("love.app.room_area")
+local RoomDoor = require("love.app.room_door")
 local RoomLoad = require("love.app.room_load")
 local RoomLoadSequence = require("love.game.room_load_sequence")
 
@@ -33,10 +34,8 @@ function Bootstrap.area_owners(app, current)
         if not app.room_art_runtime then
             return { ok = false, error = "room story room-tile operation has no art runtime" }
         end
-        local changed = RoomTileMutation.apply(app.room_art_runtime,
+        return RoomTileMutation.apply(app.room_art_runtime,
             app.map_collision and app.map_collision.metatile_attributes, app.world, current.room, command)
-        if changed.ok then app.map_art = changed.art end
-        return changed
     end
     -- The guest's script-driven NPC movement: checkForFollower, scriptObjectBehaviorMove and the
     -- bank03 objectBehaviorMove behind them. Its seams are the host's -- the live NPC runtime by
@@ -49,7 +48,7 @@ function Bootstrap.area_owners(app, current)
         function(frame_type) return AttackAssets.decode_animation_frame(app.rom_bytes, frame_type) end,
         current.room)
     return { story_spawns = story_spawns, set_room_tile = set_room_tile, npc_movement = npc_movement,
-        special_effect = special_effect }
+        special_effect = special_effect, door = function(command) return RoomDoor.execute(app, command) end }
 end
 
 -- Starts a story in the area's context: one of its own (entry, exit or all-enemies-defeated) with the
@@ -76,7 +75,8 @@ function Bootstrap.start(app, current, story, facing_index, trigger)
     local function bind_area(area_current)
         local moved, moved_error = Bootstrap.area_owners(app, area_current)
         if not moved then return { ok = false, error = moved_error } end
-        events:bind_area(moved.story_spawns, moved.set_room_tile, moved.npc_movement, moved.special_effect)
+        events:bind_area(moved.story_spawns, moved.set_room_tile, moved.npc_movement, moved.special_effect,
+            moved.door)
         return { ok = true }
     end
     -- The load moves the script to the target room, so its area-bound owners follow it there.
@@ -109,6 +109,7 @@ function Bootstrap.start(app, current, story, facing_index, trigger)
         end,
         visual_effect, app.audio_session, app.player_vitals, app.player_mana, app.random_state,
         area.npc_movement, area.special_effect, room_load, run_room_script, app.room_session.history)
+    events:bind_area(area.story_spawns, area.set_room_tile, area.npc_movement, area.special_effect, area.door)
     local runner = RoomStoryRunner.new(programs, events)
     if runner.error ~= "" then return { ok = false, error = runner.error } end
     local session, session_error = RoomStorySession.new(app.world, app.simulation,

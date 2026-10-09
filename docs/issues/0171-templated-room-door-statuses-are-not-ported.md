@@ -54,7 +54,7 @@ stopped at the unported `$AB` sCLEAR_ROOM_HISTORY, and `$C5` wrote the wrong fla
 - `love/game/room_door.lua` ports the slots, getDoorStatus, the land door branch, `call_00_1a0b`,
   `$19bc` and `.blocked`'s choice (`Door.script`), plus wDoorStates' initial value
   (`Door.initial_states`, `Door.entered_through`).
-- `RoomSession:install_doors` sets `{ bytes, stories, states }` when an authored templated room
+- `RoomSession:install_room` sets `{ bytes, stories, states }` when an authored templated room
   becomes current (walk-in or script load), nil on an RLE map.
 - `love/app/room_door.lua:RoomDoor.before_move` runs before the player's move in `App:update`; a hit
   turns the player (`Simulation:face`), drops the move and starts the door's story with
@@ -73,9 +73,43 @@ stopped at the unported `$AB` sCLEAR_ROOM_HISTORY, and `$C5` wrote the wrong fla
   A = `$08`, C = `$C9`) and lands back at the house door. Fails before the fix at "the first move
   request into the south door must run its script".
 
+## Door states across a save, and the door opcodes
+
+The guest's save holds no wDoorStates. jp_02_71fb writes `$d7a7`, `$d6bf`, `$d69b` and the 8-byte
+resume record (getGraphicsAndMusicState `02:7735`: map, room, tile E/D from
+getObjectNearestTilePosition `00:05EF`, form, music, the two metatiles under the player). On load,
+loadSRAMCreateInitScript `02:7A7F` builds script `$0b`: `$F4` (loadMap with A = 0, so only bit-7
+doors start open), two `$B0` writes of the saved metatiles, and loadSRAMInitScriptOpenDoorIfInDoorway
+`02:7ABF`, which adds `$E0`/`$E2`/`$E4`/`$E6` when (E, D) is in its table at `02:7AED`. A door opened
+anywhere else is closed again after a load.
+
+`$E0`-`$E7` (handlers `00:0F88`-`00:0FD5`) call openDoor `00:235B` and closeDoor `00:22FE` with a
+fixed direction: set or clear the wDoorStates bit, draw door picture 0 (open) or the door byte's own
+picture (closed), and on close push the player standing in the doorway back with call_00_22bb
+(x < `$18` → `$18`, x ≥ `$89` → `$88`, y < `$18` → `$18`, y ≥ `$71` → `$70`). Neither does anything
+on an RLE map.
+
+Door scripts choose their door by script flags 1-4, which setDirectionScriptFlags `00:3C24` sets from
+runScriptByIndex's A (east, west, north, south); the runner did not set them, so script_0001 opened no
+door.
+
+- `love/assets/map_collision.lua` keeps a templated map's template, door pictures and room layouts;
+  `Collision.install_tiles` draws a room for the door it is entered through.
+- `RoomSession:install_room` redraws the entered room from the ROM (A = 0 on New Game and save
+  loads) and installs wDoorStates; `RoomSession:set_door` is openDoor/closeDoor's state and picture.
+- `love/app/room_door.lua`: `RoomDoor.execute` (the opcodes, with the close push) and
+  `RoomDoor.restore_doorway` (`App:restore_save`).
+- `Door.doorway`, `Door.close_push` and `Door.nearest_tile` in `love/game/room_door.lua`.
+- `Runner:start` sets the direction flags (`Progression:set_direction_flags`).
+
+`love/app/room_door_selftest.lua`: script_0001 with A = south opens the inn's south door (state bit
+and picture 0), the player walks into the doorway (y = 120, D = 13), a save there loads with the door
+open, closing it pushes the player to y = `$70`, and a save at y = `$70` loads it closed.
+
 ## Remaining
 
-- wDoorStates is not part of the save, and the `sOPEN`/`sCLOSE` door opcodes do not update it.
+- The save omits the resume record's two metatiles and their `$B0` restore (0178).
+- closeDoor's follower push (`00:234A`) refuses by name.
 - Only the player probes doors; NPC, follower and pushable moves do not.
 - Only the inn's return is oracle-traced; the other four returns are checked against the decoded
   location-return script, not a trace (Topple's NPC blocked the oracle route).

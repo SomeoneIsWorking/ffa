@@ -1,3 +1,4 @@
+local AttackTile = require("love.game.attack_tile")
 local CollisionMode = require("love.game.object_collision_mode")
 local MetatileAttributes = require("love.game.room_metatile_attributes")
 local Walkability = require("love.world.walkability")
@@ -14,13 +15,16 @@ local function finite(value)
     return type(value) == "number" and value == value and math.abs(value) < math.huge
 end
 
-function Collision.new(world, obstruction)
+-- `room_tiles` is the live room's { attribute(room, tile_x, tile_y), set_tile(room, command) } seam, or
+-- nil with no decoded map; an attack object of class $40 needs it.
+function Collision.new(world, obstruction, room_tiles)
     local error_message
     if type(world) ~= "table" or type(world.room_position) ~= "function"
         or type(world.ground_at) ~= "function" then
         error_message = "attack-object tile collision requires the authored world"
     end
-    return setmetatable({ world = world, obstruction = obstruction, error = error_message }, Collision)
+    return setmetatable({ world = world, obstruction = obstruction, room_tiles = room_tiles,
+        error = error_message }, Collision)
 end
 
 -- $0925-$0934: the runtime position plus 8 on both axes, through pixelToTilePosition.
@@ -50,10 +54,18 @@ function Collision:preflight(flags, runtime_position, anchor)
         return failure("attack-object motion anchor has no authored room")
     end
     local source_tile = Collision.projectile_probe_tile(runtime_position)
+    -- $18E1: an attack object ($40 in the high nibble) also reads the tile's attack class.
+    local attack_class
+    if math.floor(flags / 0x10) == 4 then
+        if not self.room_tiles then return failure("an attack object's tile probe has no room tiles") end
+        local word, word_error = self.room_tiles.attribute(room, source_tile.x % 0x100, source_tile.y % 0x100)
+        if not word then return failure(word_error) end
+        attack_class = word % 8
+    end
     local verdict = CollisionMode.verdict(flags)
     if verdict ~= CollisionMode.WORLD then
         return { ok = true, allowed = verdict == CollisionMode.FREE, reason = verdict,
-            source_tile = source_tile }
+            source_tile = source_tile, attack_class = attack_class, room = room }
     end
     local clamped_x = MetatileAttributes.clamp_tile(source_tile.x, MetatileAttributes.TILE_COLUMNS)
     local clamped_y = MetatileAttributes.clamp_tile(source_tile.y, MetatileAttributes.TILE_ROWS)
@@ -61,7 +73,26 @@ function Collision:preflight(flags, runtime_position, anchor)
         y = anchor.y, z = room.z * 8 + math.floor(clamped_y / 2) + 0.5 }
     local ground = Walkability.ground_at(self.world, self.obstruction, probe)
     return { ok = true, allowed = ground ~= nil, reason = "authored_ground",
-        source_tile = source_tile, authored_probe = probe }
+        source_tile = source_tile, authored_probe = probe, attack_class = attack_class, room = room }
+end
+
+-- moveGridlessObject 00:0938-093D: the preflight, then attackTile 01:51E1 when the object passes.
+-- `animation_type` is the launched frame's attackFrames index.
+function Collision:probe(flags, runtime_position, anchor, animation_type)
+    local verdict = self:preflight(flags, runtime_position, anchor)
+    if not verdict.ok or not verdict.allowed or not verdict.attack_class or verdict.attack_class == 0 then
+        return verdict
+    end
+    if type(animation_type) ~= "number" then return failure("an attack object's frame has no animation type") end
+    local resolved = AttackTile.resolve(verdict.attack_class, animation_type,
+        verdict.source_tile.y % 0x100, verdict.source_tile.x % 0x100)
+    if not resolved.ok then return resolved end
+    if resolved.write then
+        local written = self.room_tiles.set_tile(verdict.room, resolved.write)
+        if not written.ok then return written end
+        verdict.tile_write = resolved.write
+    end
+    return verdict
 end
 
 return Collision

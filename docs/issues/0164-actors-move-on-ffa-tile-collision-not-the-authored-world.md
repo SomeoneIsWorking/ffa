@@ -76,8 +76,10 @@ attribute word (`wRoomTiles` → metatile attributes):
 | 5 water | `$c0` bits | type `$5e` in room (4,5) | ground (water semantics lost, 0166) |
 | 6, 7 | always block | — | blocked |
 
-The other bits of the word are gameplay, not walkability. None is ported in LÖVE, and the marker
-does not carry them:
+The other bits of the word are gameplay, not walkability, and the marker does not carry them. Only
+the attack-tile class is ported: `love/game/room_tile_mutation.lua` closes a class 1-6 tile that is
+not open land when its room is drawn, and `love/game/attack_tile.lua` clears it (0176). The rest are
+not ported:
 
 | Bits | Meaning | Guest |
 | --- | --- | --- |
@@ -97,7 +99,7 @@ an actor could lose.
 ## sSET_ROOM_TILE corpus (map $00)
 
 setRoomTile (`$2400`) writes `wRoomTiles`, so it changes the art and the collision word together.
-A room reload restores both.
+A room reload restores both; `RoomSession:install_room` redraws the entered room from the ROM.
 
 - Room (7,3) has 165 writes. All are in script_03e8, the tower-sinking event (bank0E `$4fae`). The
   final state turns cells x3..7, y0..2 to blocked or half tiles (`$09`/`$55`/`$0a` `$0400`,

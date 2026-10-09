@@ -5,6 +5,7 @@ local ActiveAttack = require("love.game.active_attack")
 local AttackAssets = require("love.assets.attack")
 local AttackRuntime = require("love.game.attack_runtime")
 local Program = require("love.assets.room_story_program")
+local Progression = require("love.game.progression")
 local RoomStoryEvents = require("love.game.room_story_events")
 local Runner = require("love.game.room_story_runner")
 local SpecialEffect = require("love.game.room_story_special_effect")
@@ -41,8 +42,8 @@ end
 
 local function effect_runner(runtime, frames, bytes)
     local effect = SpecialEffect.new(runtime, frames, ROOM)
-    local events = RoomStoryEvents.new(nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil,
-        nil, nil, effect)
+    local events = RoomStoryEvents.new(assert(Progression.new()), nil, nil, nil, nil, nil, nil, nil, nil, nil,
+        nil, nil, nil, nil, effect)
     local root, programs = decode(bytes)
     local runner = Runner.new(programs, events)
     assert(runner.error == "", runner.error)

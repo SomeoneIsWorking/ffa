@@ -10,8 +10,8 @@ validates them.
 A map is authored when it has a room file here; `love/world/world_maps.lua` discovers it, and its
 art, collision and room scripts are decoded from the player's ROM per map, so adding a map is data
 only. Authored today: map $00 (the overworld), map $0E rooms (0,0) (1,0) (0,1) (1,1) (Topple), and
-Topple's interiors 02(0,0) 02(0,1) 03(0,0) 03(0,1) 04(0,1). A script load to any other location is
-offstage (issue 0156). `data/diorama/props/MM.props` holds a
+Topple's interiors 02(0,0) 02(0,1) 03(0,0) 03(0,1) 04(0,1), and the Mattock cave 0D(0,5) 0D(0,6)
+0D(0,7). A script load to any other location is offstage (issue 0156). `data/diorama/props/MM.props` holds a
 map's voxel props; `data/diorama/native-start.txt` the New Game spawn, on map $00.
 
 ## What a room file says
@@ -57,6 +57,11 @@ at most one FFA room.
 | `$02` shops | `M0002` | (0,0) -> (6,0), (0,1) -> (7,0) | script_02a6 at 0E(1,0) (3,3) and `in_1` (both shops sell the Key and Mattock); script_02a7 at 0E(1,0) (6,4) and `in_2` |
 | `$03` houses | `M0002` | (0,0) -> (5,0), (0,1) -> (3,0) | script_02a9 at 0E(0,1) (3,4) and `in_1`; script_02aa at 0E(0,0) (2,3) and `in_1` |
 | `$04` inn | `M0002` | (0,1) -> (4,0) | script_02a8 at 0E(0,1) (7,2) and `in_2` |
+| `$0D` Mattock cave | `M0011` | (0,5) -> (0,0), (0,6) -> (0,1), (0,7) -> (0,2) | 0D(0,5) touch (8,1) script_039d and 0D(0,7) touch (8,6) script_039e are M0011 (0,0) and (0,2) `in_1`; M0000_09_06 `in_2` (6,1.4) enters M0011 (0,2) where script_039c (00(9,6) (6,1)) enters 0D(0,7) |
+
+The cave's AoM rooms have no floor across their seams, and AoM's box over 00(9,5)'s mouth is
+commented out, so 0D(0,6) and 0D(0,5) are not reached on foot (issue 0175). AoM's rocks are
+ground; FFA's attack-class gates close them in play (`love/game/room_tile_mutation.lua`).
 
 In Topple, script_0291 at 0E(0,1) cell (7,7) is `out_1`. AoM's `mapjump(2,0,1,225,200)` from M0000
 (8,7) lands at cell (7.5, 6.7) of room (0,1); FFA's `$F4` from 00(8,7) lands at (7.5, 7.0).

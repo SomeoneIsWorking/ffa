@@ -58,12 +58,24 @@ ROM bytes are never committed and are not retained as a second gameplay state au
   tileScriptOrSpikeDamage's lookup over the live metatile words (love/game/room_metatile_attributes.lua),
   and a hit starts the room's story with the probe's direction byte and the player's `$C9` flags.
   Only crossing a metatile edge probes; standing on a trigger runs nothing.
-- Doors of templated maps (issue 0171): `RoomSession:install_doors` sets the room's four door bytes
-  and wDoorStates when an authored templated room becomes current. Before the player's move,
-  love/app/room_door.lua hands the requested direction and the source pixels to
-  love/game/room_door.lua, which ports checkTileCollision's land door branch over the live metatile
-  words; a door whose byte runs refuses the move, turns the player and starts the door's story with
-  the door direction as A and `$C9` as C. Whether a move lands stays the authored world's answer.
+- Rooms are drawn from the ROM on entry (loadMap): `RoomSession:install_room` puts the room's tiles
+  (a templated room drawn for the door it is entered through, A = 0 on New Game and save loads) into
+  the art runtime through love/game/room_tile_mutation.lua, which closes FFA's gates (attack class
+  1-6, not open land) on the authored cells; a map install does the same for every room. Writes from
+  `$B0` and attackTile last until the room is entered again.
+- Doors of templated maps (issue 0171): `RoomSession:install_room` also sets the room's four door
+  bytes and wDoorStates. Before the player's move, love/app/room_door.lua hands the requested
+  direction and the source pixels to love/game/room_door.lua, which ports checkTileCollision's land
+  door branch over the live metatile words; a door whose byte runs refuses the move, turns the player
+  and starts the door's story with the door direction as A and `$C9` as C. Whether a move lands stays
+  the authored world's answer. `$E0`-`$E7` reach `RoomDoor.execute` (`RoomSession:set_door`, the
+  close push), and `App:restore_save` reopens the door a saved position stands in
+  (`RoomDoor.restore_doorway`); the save holds no wDoorStates. The runner sets script flags 1-4 from
+  A at every start (setDirectionScriptFlags), which door scripts branch on.
+- Attack tiles: each record application of an attack object asks `AttackObjectCollision:probe`, the
+  preflight plus attackTile 01:51E1 (love/game/attack_tile.lua) with the launched frame's animation
+  type. The Mattock is an item in no effect list: `PlayerEffects:use_equipped_item` spends a use and
+  the App launches attackFrames[$46]. Weapons still launch only the sword frame (0176).
 - The NPC runtime's target list is the room lifecycle's entry list (one table). A spawn after
   activation is appended by `Lifecycle:add_source_actor`; `NpcRuntime:attach_actor` only builds its
   actor, so a target is never listed twice.

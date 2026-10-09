@@ -66,7 +66,6 @@ function App.new(filesystem, arguments)
         filesystem = filesystem or default_filesystem(),
         rom_path = RomSetup.argument(arguments),
         player_poses = nil,
-        map_art = nil,
         room_art_runtime = nil,
         hud_font = nil,
         status_hud = nil,
@@ -173,7 +172,9 @@ function App:start_new_game()
         started.player_effects, started.room_session
     self.attack_runtime:configure(started.combat, started.random_state,
         function(anchor) return self.world:source_pixel_position(anchor) end,
-        function(flags, source, anchor) return self.attack_collision:preflight(flags, source, anchor) end,
+        function(flags, source, anchor, animation)
+            return self.attack_collision:probe(flags, source, anchor, animation)
+        end,
         function(request_id) return self.audio_session:sound_effect(request_id) end)
     self.projectile_runtime:configure(self.projectile_definitions, self.world, self.random_state,
         self.player_combat, self.prop_collision)
@@ -236,6 +237,7 @@ function App:restore_save(snapshot)
     if not restored.ok or not self.room_session then return restored end
     WorldMapInstall.install(self, self.room_session:enter_map(snapshot.map))
     local activated = self:activate_room(true)
+    if activated.ok then activated = RoomDoor.restore_doorway(self) end
     if not activated.ok then
         self.error_message = activated.error
         self.simulation = nil
@@ -365,7 +367,6 @@ function App:load(rom_bytes)
     self.rom_ready = false
     self.error_message = nil
     self:clear_session()
-    self.map_art = nil
     self.message_controller:reset()
     local rom = self.rom_setup:resolve(rom_bytes, self.rom_path)
     self.rom_bytes = rom
@@ -463,7 +464,7 @@ function App:start_attack(frame)
 end
 
 function App:start_spell_attack(effect, frame)
-    if not self.item_attack_frames or not effect or not effect.attack_spell then return false end
+    if not self.item_attack_frames or not effect or not (effect.attack_spell or effect.no_effect) then return false end
     local public_id = effect.spell_id or effect.item_id
     local frame_type = self.item_attack_frames.animation_types[public_id]
     local frame_definition = frame_type and self.item_attack_frames.frames[frame_type]
@@ -534,11 +535,13 @@ function App:update(delta_seconds)
             local effect_requested = self.simulation:can_combat() and (item_pressed or spell_pressed)
             self.last_player_effect = nil
             if self.simulation:can_combat() and item_pressed then
-                self.last_player_effect = self.player_effects:use_equipped_item(self.targets)
+                self.last_player_effect = self.player_effects:use_equipped_item(self.targets,
+                    self.item_attack_frames.animation_types)
             elseif self.simulation:can_combat() and spell_pressed then
                 self.last_player_effect = self.player_effects:cast_equipped_spell(self.targets)
             end
-            if self.last_player_effect and self.last_player_effect.ok and self.last_player_effect.attack_spell then
+            local launched = self.last_player_effect and self.last_player_effect.ok
+            if launched and (self.last_player_effect.attack_spell or self.last_player_effect.no_effect) then
                 assert(self:start_spell_attack(self.last_player_effect, frame),
                     "offensive attack frame could not start")
             end
@@ -664,7 +667,8 @@ function App:draw()
         OffstageRender.draw(offstage, width, height)
     else
         Diorama.draw(self.world, self.simulation, width, height, self.props, self.actors,
-            self.projectile_runtime.projectiles, self.chests, self.map_art, self.room_story_visual_effects)
+            self.projectile_runtime.projectiles, self.chests, self.room_art_runtime:current(),
+            self.room_story_visual_effects)
     end
     local hud_drawn, hud_error = self.status_hud:draw({ hp = self.player_vitals.current_hp,
         mana = self.player_mana.current_mana, money = self.progression.money,

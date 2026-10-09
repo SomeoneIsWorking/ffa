@@ -1,3 +1,4 @@
+local Progression = require("love.game.progression")
 local Message = require("love.game.message_controller")
 local Events = require("love.game.room_story_events")
 local Program = require("love.assets.room_story_program")
@@ -10,7 +11,7 @@ function Selftest.run()
     local bytes = string.char(0xF8, 0x07, 0x04, 0x10, 0xBA, 0x12, 0x1A, 0x14, 0x11, 0x00, 0x00)
     local source = { bank = 13, cpu_address = 0x4000, rom_offset = 0 }
     local programs = assert(Program.decode_set(bytes, { source })).programs
-    local progression = { get_script_flag = function() return { ok = true, set = false } end }
+    local progression = assert(Progression.new())
     local inventory = {}
     local status = { clear = function(_, mask) return { ok = true, cleared = mask } end }
     local events = Events.new(progression, inventory, status)

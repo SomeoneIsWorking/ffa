@@ -377,7 +377,8 @@ function AttackRuntime:_placement_verdict(slot, candidate)
     if not resolved then
         return { allowed = false, error = "attack record has no source-pixel destination" }
     end
-    local collision = self.collision_query(slot.definition.collision_flags, resolved, anchor)
+    local collision = self.collision_query(slot.definition.collision_flags, resolved, anchor,
+        slot.definition.animation_type)
     if type(collision) ~= "table" or collision.ok ~= true or type(collision.allowed) ~= "boolean" then
         return { allowed = false, error = "attack record collision preflight returned an invalid result" }
     end
@@ -472,7 +473,10 @@ function AttackRuntime:_apply_hit(targets, hit)
     assert(target, "attack collision resolved an absent target")
     local stats = target.stats or {}
     local damage
-    if self.spell_attack then
+    if self.spell_attack and self.spell_attack.no_effect then
+        error(string.format("the damage of item $%02X's attack frame on an NPC is not ported",
+            self.spell_attack.item_id))
+    elseif self.spell_attack then
         local magic_input = { attack_power = self.spell_attack.magic_power,
             magic_defense = stats.magical_defense or 0, attack_elements = self.spell_attack.attack_elements,
             weapon_bonus_elements = self.player_combat.weapon_bonus_elements,

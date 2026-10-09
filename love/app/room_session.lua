@@ -9,6 +9,9 @@ local ClearedHistory = require("love.game.room_cleared_history")
 local EnemyCensus = require("love.game.room_enemy_census")
 local PassiveRespawn = require("love.game.room_passive_respawn")
 local Door = require("love.game.room_door")
+local MapCollision = require("love.assets.map_collision")
+local MapHeader = require("love.assets.map_header")
+local TileMutation = require("love.game.room_tile_mutation")
 
 local RoomSession = {}
 RoomSession.__index = RoomSession
@@ -92,7 +95,10 @@ function RoomSession:activate(position, force)
     local populated = self:populate(room, position)
     if not populated.ok then return refuse(populated.error) end
     assert(self.census:prime(populated.records).ok)
-    self:install_doors(room, self.active_room and Door.entered_through(self.active_room, room) or 0)
+    -- A forced activation (New Game, a save load) enters through no door, as loadMap's A = 0 does.
+    local installed = self:install_room(room, not force and self.active_room
+        and Door.entered_through(self.active_room, room) or 0)
+    if not installed.ok then return refuse(installed.error) end
     self.active_room, self.departing_from = room, nil
     self.location = { map = self.map, room = { x = room.x, z = room.z }, offstage = false }
     self.current = populated.current
@@ -151,12 +157,45 @@ function RoomSession:run_room_script(position)
     return { ok = true, current = self.current, story = self.current.entry_story }
 end
 
--- wDoorStates of the room the player stands in: a templated room's door bytes and stories with the
--- live open bits, or nil on an RLE map, offstage, or before a room is entered.
-function RoomSession:install_doors(room, entered)
-    local doors = room and self:record(room) and self:record(room).doors
+-- loadMap 00:26DC for the room the player stands in: its tiles redrawn from the ROM for the door it is
+-- entered through, FFA's gates closed (love/game/room_tile_mutation.lua), and wDoorStates with the
+-- templated room's door bytes and stories; no doors on an RLE map, offstage, or before a room is entered.
+function RoomSession:install_room(room, entered)
+    self.doors = nil
+    if not room then return { ok = true } end
+    local entry = self.world_maps:entry(self.map)
+    local collision, art = entry.collision, entry.room_art_runtime
+    if collision and art then
+        local tiles = MapCollision.install_tiles(collision, room.x, room.z, entered)
+            or collision.rooms[MapHeader.room_index(collision.header, room.x, room.z)]
+        local installed = TileMutation.install_room(art, collision.metatile_attributes, self.world, room, tiles)
+        if not installed.ok then return installed end
+    end
+    local doors = self:record(room) and self:record(room).doors
     self.doors = doors and { bytes = doors.bytes, stories = doors.stories,
         states = Door.initial_states(doors.bytes, entered) } or nil
+    return { ok = true }
+end
+
+-- openDoor 00:235B and closeDoor 00:22FE's wDoorStates and picture half: open draws picture 0, close
+-- the door byte's own picture. The authored world keeps owning whether the doorway is walked.
+function RoomSession:set_door(direction, open)
+    local bit = Door.bit_number(direction)
+    if not bit then return failure("door operation names no single direction") end
+    -- 00:2302/235F: an RLE map has no doors to draw.
+    if not self.doors then return { ok = true, changed = false } end
+    local entry = self.world_maps:entry(self.map)
+    local collision, art, room = entry.collision, entry.room_art_runtime, self.active_room
+    local was_open = math.floor(self.doors.states / direction) % 2 == 1
+    self.doors.states = self.doors.states - (was_open and direction or 0) + (open and direction or 0)
+    local pair = MapCollision.door_picture(collision, bit, open and 0 or self.doors.bytes[bit + 1])
+    local cells = MapCollision.door_cells(bit)
+    for index, metatile in ipairs({ pair[2], pair[1] }) do
+        local cell = cells[index]
+        local changed = art:set_tile(room.x, room.z, cell % 10, math.floor(cell / 10), metatile)
+        if not changed.ok then return changed end
+    end
+    return { ok = true, changed = true, states = self.doors.states }
 end
 
 function RoomSession:record(room)
@@ -196,7 +235,8 @@ function RoomSession:load(location)
     local room = { x = location.room.x, z = location.room.z }
     self.location = { map = location.map, room = room, offstage = not authored }
     -- A script load enters through no door: loadMap calls loadRoomMetaTilesTemplated with A = 0.
-    self:install_doors(authored and room or nil, 0)
+    local installed = self:install_room(authored and room or nil, 0)
+    if not installed.ok then return installed end
     self.active_room, self.departing_from = authored and room or nil, nil
     self.current = { actors = lifecycle.entries, lifecycle = lifecycle, respawn = respawn,
         spawn_types = previous.spawn_types, spawns = previous.spawns,

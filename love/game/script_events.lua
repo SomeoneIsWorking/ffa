@@ -30,6 +30,9 @@ function ScriptEvents.with_audio(progression, inventory, status, audio)
 end
 
 function ScriptEvents:execute(command)
+    if type(command) == "table" and command.op == "set_direction_flags" and self.progression then
+        return self.progression:set_direction_flags(command.facing)
+    end
     if not self.progression or not self.inventory then
         return failure("script effects require progression and inventory owners")
     end

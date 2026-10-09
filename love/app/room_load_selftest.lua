@@ -148,7 +148,7 @@ end
 function Selftest.assert_on_map(app, map, room_x, room_z, source_x, source_y)
     local entry = app.world_maps:entry(map)
     assert(app.world_map == map and app.world == entry.world and app.prop_collision == entry.prop_collision
-        and app.map_art.map == map and app.map_collision.map == map,
+        and app.room_art_runtime:current().map == map and app.map_collision.map == map,
         string.format("map $%02x must be installed in every app-level owner", map))
     local active = app.room_session.active_room
     assert(app.room_session.location.map == map and active.x == room_x and active.z == room_z

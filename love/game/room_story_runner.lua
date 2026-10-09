@@ -217,6 +217,15 @@ end)
 TRANSITIONS.set_location_flags = effect_op(function(instruction)
     return { op = "set_location_flags", value = instruction.operand }
 end)
+-- openDoor 00:235B and closeDoor 00:22FE with each handler's fixed direction (E=1, W=2, N=4, S=8).
+for direction, mask in pairs({ east = 0x01, west = 0x02, north = 0x04, south = 0x08 }) do
+    TRANSITIONS["open_" .. direction .. "_door"] = effect_op(function()
+        return { op = "door", direction = mask, open = true }
+    end)
+    TRANSITIONS["close_" .. direction .. "_door"] = effect_op(function()
+        return { op = "door", direction = mask, open = false }
+    end)
+end
 TRANSITIONS.rng = effect_op(function() return { op = "rng" } end)
 TRANSITIONS.full_heal = effect_op(function() return { op = "full_heal" } end)
 TRANSITIONS.full_mana = effect_op(function() return { op = "full_mana" } end)
@@ -418,6 +427,9 @@ function Runner:start(source, trigger)
         or not valid_byte(trigger.player_facing) then
         return failure("room story trigger requires collision and facing bytes")
     end
+    -- runScriptByIndex 00:31B8 sets the direction script flags from A before the first instruction.
+    local flagged = self.effects:execute({ op = "set_direction_flags", facing = trigger.player_facing })
+    if not flagged.ok then return failure("room story direction flags failed: " .. flagged.error) end
     self.frames, self.trigger, self.pending, self.last_event, self.error =
         { { source_key = key, instruction = 1 } }, trigger, {}, {}, ""
     self.state = Runner.RUNNING

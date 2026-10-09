@@ -82,6 +82,14 @@ local OP = {
     [0xD9] = { name = "remove_equipment", shape = "u8", handler = 0x3B45 },  -- scriptOpCodeRemoveEquipmentFromInventory, bank00 $3B45
     [0xDA] = { name = "set_flag", shape = "u8", handler = 0x3BD0 },  -- scriptOpCodeSetFlag, bank00 $3BD0
     [0xDB] = { name = "clear_flag", shape = "u8", handler = 0x3BDA },  -- scriptOpCodeClearFlag, bank00 $3BDA
+    [0xE0] = { name = "open_north_door", shape = "none", handler = 0x0FB4 },  -- scriptOpCodeOpenNorthDoor, bank00 $0FB4
+    [0xE1] = { name = "close_north_door", shape = "none", handler = 0x0FBF },  -- scriptOpCodeCloseNorthDoor, bank00 $0FBF
+    [0xE2] = { name = "open_south_door", shape = "none", handler = 0x0FCA },  -- scriptOpCodeOpenSouthDoor, bank00 $0FCA
+    [0xE3] = { name = "close_south_door", shape = "none", handler = 0x0FD5 },  -- scriptOpCodeCloseSouthDoor, bank00 $0FD5
+    [0xE4] = { name = "open_east_door", shape = "none", handler = 0x0F88 },  -- scriptOpCodeOpenEastDoor, bank00 $0F88
+    [0xE5] = { name = "close_east_door", shape = "none", handler = 0x0F93 },  -- scriptOpCodeCloseEastDoor, bank00 $0F93
+    [0xE6] = { name = "open_west_door", shape = "none", handler = 0x0F9E },  -- scriptOpCodeOpenWestDoor, bank00 $0F9E
+    [0xE7] = { name = "close_west_door", shape = "none", handler = 0x0FA9 },  -- scriptOpCodeCloseWestDoor, bank00 $0FA9
     [0xEC] = { name = "run_room_script", shape = "none", handler = 0x0E73 },  -- scriptOpCodeRunRoomScript, bank00 $0E73
     [0xF0] = { name = "delay", shape = "u8", handler = 0x3BF9 },  -- scriptOpCodeDelay, bank00 $3BF9
     [0xF3] = { name = "load_room_instant", shape = "room_load", handler = 0x11CE },  -- scriptOpCodeLoadRoomInstant, bank00 $11CE

@@ -81,6 +81,12 @@ REGISTRATIONS = {
                        "Topple's houses, locations 12 and 10 (script_02a9 from 0E(0,1), script_02aa from 0E(0,0))"),
     0x04: Registration(0x04, 2, {(0, 1): (4, 0)},
                        "Topple's inn, location 12 (script_02a8 from 0E(0,1))"),
+    # The Mattock cave. FFA 0D(0,5) touch (8,1) script_039d and 0D(0,7) touch (8,6) script_039e are
+    # the cells of M0011 (0,0) EvBoxOne in_1 (8,1) and (0,2) in_1 (8,6); both AoM boxes jump to M0000
+    # (9,6), where FFA's script_039c (00(9,6) touch (6,1)) enters 0D(0,7) and AoM's in_2 (6,1.4) enters
+    # M0011 (0,2).
+    0x0D: Registration(0x0D, 11, {(0, 5): (0, 0), (0, 6): (0, 1), (0, 7): (0, 2)},
+                       "the Mattock cave between 00(9,5) and 00(9,6)"),
 }
 
 

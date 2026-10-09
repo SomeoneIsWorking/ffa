@@ -154,4 +154,49 @@ function Door.script(room, source, direction, flags)
     return { script_index = answer.b, trigger = answer.c % SECOND_METATILE }
 end
 
+-- getDoorLocationPointers 00:225D: a direction mask's bit number (0 east, 1 west, 2 north, 3 south).
+function Door.bit_number(direction)
+    for number = 0, 3 do
+        if direction == 2 ^ number then return number end
+    end
+    return nil
+end
+
+-- getObjectNearestTilePosition 00:05EF: the 8px tile D (y) and E (x) of room-local source pixels.
+function Door.nearest_tile(source)
+    return { d = byte(math.floor(source.y / 8) - 2), e = byte(math.floor(source.x / 8) - 1) }
+end
+
+-- loadSRAMInitScriptOpenDoorIfInDoorway 02:7ABF's (E, D) table at 02:7AED, grouped by the door the
+-- init script opens: $E0 north, $E2 south, $E4 east, $E6 west.
+local DOORWAYS = {
+    { direction = Door.NORTH, tiles = { { 0x09, 0x00 }, { 0x09, 0xFF } } },
+    { direction = Door.SOUTH, tiles = { { 0x09, 0x0D }, { 0x09, 0x0E }, { 0x09, 0x0F } } },
+    { direction = Door.EAST, tiles = { { 0x11, 0x06 }, { 0x12, 0x06 }, { 0x13, 0x06 },
+        { 0x11, 0x07 }, { 0x12, 0x07 }, { 0x13, 0x07 } } },
+    { direction = Door.WEST, tiles = { { 0xFF, 0x06 }, { 0x00, 0x06 }, { 0x01, 0x06 },
+        { 0xFF, 0x07 }, { 0x00, 0x07 }, { 0x01, 0x07 } } },
+}
+
+-- The door a loaded save's player stands in, as a direction mask, or nil.
+function Door.doorway(source)
+    local tile = Door.nearest_tile(source)
+    for _, group in ipairs(DOORWAYS) do
+        for _, pair in ipairs(group.tiles) do
+            if pair[1] == tile.e and pair[2] == tile.d then return group.direction end
+        end
+    end
+    return nil
+end
+
+-- call_00_22bb as closeDoor 00:22FE calls it: the source pixels an object at `source` is pushed back
+-- to when door `direction` closes, or nil when it stands clear of the doorway.
+function Door.close_push(direction, source)
+    if direction == Door.WEST and source.x < 0x18 then return { x = 0x18, y = source.y } end
+    if direction == Door.EAST and source.x >= 0x89 then return { x = 0x88, y = source.y } end
+    if direction == Door.SOUTH and source.y >= 0x71 then return { x = source.x, y = 0x70 } end
+    if direction == Door.NORTH and source.y < 0x18 then return { x = source.x, y = 0x18 } end
+    return nil
+end
+
 return Door

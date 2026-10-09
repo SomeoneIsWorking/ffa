@@ -49,10 +49,11 @@ int main() {
         const int overworld = drafted_views(0x00, 16, 16);
         const int topple    = drafted_views(0x0E, 8, 8);
         const int interiors = drafted_views(0x02, 8, 8) + drafted_views(0x03, 8, 8) + drafted_views(0x04, 8, 8);
-        check(overworld == 61 && topple == 4 && interiors == 5 &&
-                  terrain_library.layout_count() == overworld + topple + interiors,
-              "map $00's 61, map $0E's 4 and Topple's 5 interior views are complete AoM drafts without supports, "
-              "facades or backdrops");
+        const int cave      = drafted_views(0x0D, 8, 8);
+        check(overworld == 61 && topple == 4 && interiors == 5 && cave == 3 &&
+                  terrain_library.layout_count() == overworld + topple + interiors + cave,
+              "map $00's 61, map $0E's 4, Topple's 5 interior and the Mattock cave's 3 views are complete AoM drafts "
+              "without supports, facades or backdrops");
         const TerrainLayout* start_room = terrain_library.find(0x00, 7, 5);
         check(start_room != nullptr && start_room->cell_level(0, 0) == 4.0f && start_room->cell_level(5, 0) == 5.0f &&
                   start_room->cell_level(7, 4) == 3.0f && start_room->cell_level(0, 2) == 0.0f &&

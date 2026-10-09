@@ -1,5 +1,6 @@
 -- sSET_ROOM_TILE ($B0 -> setRoomTile $2400): new art, and a closed or reopened authored cell.
 local MapArt = require("love.assets.map_art")
+local MapHeader = require("love.assets.map_header")
 
 local Mutation = {}
 
@@ -12,6 +13,47 @@ end
 -- checkTileCollision .land ($1983): both land bits ($30) set is open at every quadrant.
 function Mutation.open_land(attributes)
     return attributes % 0x40 >= 0x30
+end
+
+-- checkProjectileTileCollisions 00:18DD: a tile's attack class is its attribute's low three bits;
+-- attackTile 01:51F2 classes 1-6 are the chain post, rocks, stump, bushes and grass an item clears.
+function Mutation.attack_class(attributes)
+    return attributes % 8
+end
+
+-- An FFA gate: a solid tile an attack class removes. The authored world draws its ground; FFA blocks it.
+function Mutation.gate(attributes)
+    local class = Mutation.attack_class(attributes)
+    return class >= 1 and class <= 6 and not Mutation.open_land(attributes)
+end
+
+-- loadMap drawing a room on entry: `tiles` replace the room's art and its cells close where FFA's gates stand.
+function Mutation.install_room(art_runtime, metatile_attributes, world, room, tiles)
+    local installed = art_runtime:install_room(room.x, room.z, tiles)
+    if not installed.ok then return installed end
+    for index, metatile in ipairs(tiles) do
+        local word = metatile_attributes[metatile + 1]
+        if word == nil then
+            return failure(string.format("room (%d,%d) metatile $%02x has no decoded collision word",
+                room.x, room.z, metatile))
+        end
+        local x, z = (index - 1) % ROOM_WIDTH, math.floor((index - 1) / ROOM_WIDTH)
+        world:set_cell_closed(room.x * ROOM_WIDTH + x, room.z * ROOM_HEIGHT + z, Mutation.gate(word))
+    end
+    return installed
+end
+
+-- A map installed as the session's world: every room as loadMap draws it with no door entered.
+function Mutation.install_map(art_runtime, collision, world)
+    for room_z = 0, collision.height - 1 do
+        for room_x = 0, collision.width - 1 do
+            local room = { x = room_x, z = room_z }
+            local installed = Mutation.install_room(art_runtime, collision.metatile_attributes, world, room,
+                collision.rooms[MapHeader.room_index(collision.header, room_x, room_z)])
+            if not installed.ok then return installed end
+        end
+    end
+    return { ok = true }
 end
 
 function Mutation.apply(art_runtime, metatile_attributes, world, room, command)

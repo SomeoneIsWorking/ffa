@@ -58,6 +58,8 @@ local function guest_entry(rom, record, assignment)
     local store = flag_store(assignment)
     local effects = { execute = function(_, command)
         if command.op == "if_flags" then return FlagConditions.matches(store, command.conditions, true) end
+        -- No setup prefix tests the direction flags 1-4 runScriptByIndex sets.
+        if command.op == "set_direction_flags" then return { ok = true } end
         if command.op == "set_flag" or command.op == "clear_flag" then
             return store:set_script_flag(command.index, command.op == "set_flag")
         end
