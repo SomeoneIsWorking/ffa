@@ -40,11 +40,15 @@ map's voxel props; `data/diorama/native-start.txt` the New Game spawn, on map $0
   including its ends); the world path places the C++ vine presentation. Keep each corridor off any
   other cell at `bottom` or `top`, or it connects that cell too.
 - `top-row Z`, `face-row Z`, `seen-row Z` — ten AoM surface classes each (`.` for none): the class of
-  the cell's top (a standing tree, house or fixture wins), of the faces it owns, and of what AoM
-  shows where FFA draws the cell's picture under its camera (`-face` when upright). They are
-  presentation only, written by `tools/room_draft.py surfaces` from AoM's room models
-  (tools/aom_surfaces.py, tables in `../aom-surfaces/`); a room has all eight rows of a record or
-  none, and the C++ parser skips them.
+  the cell's top (a standing house or fixture mesh, or a placed tree, bush, boulder or fixture from
+  the room's `.odt`, wins), of the faces it owns, and of what AoM shows where FFA draws the cell's
+  picture under its camera (`-face` when upright). They are presentation only, written by
+  `tools/room_draft.py surfaces` from AoM's room models and object placements (tools/aom_surfaces.py;
+  the tables in `../aom-surfaces/` name each texture and each placed kind `object_NN`, judged from the
+  FFA picture under it); a room has all eight rows of a record or none, and the C++ parser skips them.
+- `corner-row Z` — ten tokens (`nw`, `ne`, `sw`, `se` or `.`): the corner whose triangle AoM's
+  ground stands higher in when it cuts the cell along a diagonal; the LÖVE view draws such a cell as a
+  voxel staircase (love/render/terrain_shape.lua). Presentation only; written with the surface rows.
 - `facade`, `facade-support`, `support-closure` and `backdrop` are C++ oracle presentation only;
   the LÖVE parser ignores them and the C++ parser does not require them for a complete room, so a
   drafted room has none.

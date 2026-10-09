@@ -13,8 +13,11 @@ decompressed, clipped to that extent, normalized to cells (30 AoM units) and sto
 origin at cell (x*10, y*8): a 10x8 room is exactly the map-absolute cell grid, a larger one runs past
 it, and tools/aom_world_cache.py places registered windows from there. The room scripts' event boxes
 and room loads (tools/aom_room_links.py) go to M####.aomlinks.json beside the cache, and each room's
-`.smdl` model (tools/aom_smdl.py), clipped and framed like its collision, goes to M####.aomsurfaces
-(tools/aom_surfaces.py).
+`.smdl` model (tools/aom_smdl.py) with its `.odt` object placements, clipped and framed like its
+collision, goes to M####.aomsurfaces (tools/aom_surfaces.py). An `.odt` is a u32 version 2, a u32
+count, 192-byte records (u32 1 and the object's kind number at +56, its position in AoM units at
++64) and a 56-byte trailer; the kind resolves to a model inside the engine (not decoded), so the
+per-map surface table names each kind.
 
 All outputs are written to data/generated/aom/. An existing cache is kept when its collision equals
 the rebuild bit for bit (M0000's cache also holds visual meshes this import does not decode) and
@@ -49,6 +52,9 @@ import aom_world_cache as cache                                         # noqa: 
 
 APK_MEMBER = "assets/sk1/sk1.mpk"
 AOM_UNITS_PER_CELL = 30.0
+ODT_VERSION, ODT_HEADER, ODT_RECORD, ODT_TRAILER = 2, struct.Struct("<2I"), 192, 56
+ODT_KIND, ODT_POSITION = struct.Struct("<2I"), struct.Struct("<3f")
+ODT_KIND_OFFSET, ODT_POSITION_OFFSET = 56, 64
 MPK_MAGIC, MPK_FORMAT = b"mcfa", 1
 MPK_HEADER = struct.Struct("<4s3I")
 MPK_RECORD_BYTES = 256
@@ -234,6 +240,32 @@ def parse_scol(data: bytes) -> list[tuple]:
     return result
 
 
+def parse_odt(data: bytes) -> list[tuple]:
+    """A room's object placements, (kind, x, y, z) in AoM units."""
+    if len(data) < ODT_HEADER.size:
+        raise AomImportError("an .odt is shorter than its header")
+    version, count = ODT_HEADER.unpack_from(data)
+    if version != ODT_VERSION or len(data) != ODT_HEADER.size + count * ODT_RECORD + ODT_TRAILER:
+        raise AomImportError(f"an .odt of version {version} with {count} records is {len(data)} bytes")
+    placements = []
+    for index in range(count):
+        offset = ODT_HEADER.size + index * ODT_RECORD
+        one, kind = ODT_KIND.unpack_from(data, offset + ODT_KIND_OFFSET)
+        if one != 1:
+            raise AomImportError(f".odt record {index} does not start its kind with 1")
+        placements.append((kind, *ODT_POSITION.unpack_from(data, offset + ODT_POSITION_OFFSET)))
+    return placements
+
+
+def room_local_objects(placements: list[tuple], room: engine_rooms.EngineRoom) -> list[tuple]:
+    """The placements inside the room's real extent, in cells, framed like room_local."""
+    x0, z0, x1, z1 = room.extent
+    dx = room.x * cache.ROOM_CELLS_W - x0 / AOM_UNITS_PER_CELL
+    dz = room.y * cache.ROOM_CELLS_H - z0 / AOM_UNITS_PER_CELL
+    return [(kind, x / AOM_UNITS_PER_CELL + dx, y / AOM_UNITS_PER_CELL, z / AOM_UNITS_PER_CELL + dz)
+            for kind, x, y, z in placements if x0 <= x < x1 and z0 <= z < z1]
+
+
 def room_local(triangles: list[tuple], room: engine_rooms.EngineRoom) -> list[tuple]:
     """The room's collision or surface triangles inside its real extent, in cells, local origin at
     (x*10, y*8); each keeps its fields after the corners (mask, or texture and mesh)."""
@@ -266,7 +298,10 @@ def build(archive: Archive, aom_map: int) -> tuple[int, int, list[cache.CacheRoo
         model = f"{room.name}.smdl"
         if model in archive.entries:
             textures, triangles = aom_smdl.parse(archive.read(model))
-            models.append(surfaces.SurfaceRoom(room.x, room.y, textures, room_local(triangles, room)))
+            placements = f"{room.name}.odt"
+            objects = parse_odt(archive.read(placements)) if placements in archive.entries else []
+            models.append(surfaces.SurfaceRoom(room.x, room.y, textures, room_local(triangles, room),
+                                               room_local_objects(objects, room)))
         script = f"{room.name}.lua"
         text = archive.read(script).decode("utf-8", "replace") if script in archive.entries else ""
         links["rooms"].append({"room": [room.x, room.y], "cells": list(room.cells), "collision": state,
@@ -342,6 +377,20 @@ def selftest() -> int:
     arena = room_local(wide, room(5, 0, 600.0, 240.0))
     check(bounds(arena) == (50.0, 0.0, 70.0, 8.0), "a 600x240 room at x 5 is x 3000..3600, kept 20 cells wide")
 
+    record = bytearray(ODT_RECORD)
+    struct.pack_into("<2I3f", record, ODT_KIND_OFFSET, 1, 7, 345.0, 30.0, 225.0)
+    odt = ODT_HEADER.pack(ODT_VERSION, 1) + bytes(record) + bytes(ODT_TRAILER)
+    check(parse_odt(odt) == [(7, 345.0, 30.0, 225.0)], "an .odt record gives its kind and AoM position")
+    check(room_local_objects(parse_odt(odt), room(1, 0, 300.0, 240.0)) == [(7, 11.5, 1.0, 7.5)]
+          and not room_local_objects(parse_odt(odt), room(0, 0, 300.0, 240.0)),
+          "a placement is framed in its room's cells and dropped outside its extent")
+    for broken in (odt[:-1], ODT_HEADER.pack(3, 1) + odt[8:]):
+        try:
+            parse_odt(broken)
+        except AomImportError:
+            continue
+        raise AssertionError("a malformed .odt parsed")
+    checks += 1
     rooms = [cache.CacheRoom(5, 0, [], arena), cache.CacheRoom(1, 0, [], room_local(parsed, room(1, 0, 300.0, 240.0)))]
     path = ROOT / "scratch/aom-import/selftest.aomworld"
     path.parent.mkdir(parents=True, exist_ok=True)

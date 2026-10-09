@@ -2,20 +2,26 @@
 """AoM's visual surfaces per FFA cell: what each cell's top is, what its faces are and what AoM shows
 where FFA drew the cell's picture.
 
-`tools/aom_world_import.py` decodes each room's `.smdl` (tools/aom_smdl.py) into the private
-`M####.aomsurfaces` beside the collision cache: per room its texture names and textured triangles,
-clipped to the room's extent and normalized to cells in the cache's room-local frame. A committed
-table per AoM map, `data/diorama/aom-surfaces/M####.txt` (`CLASS texture...`), names what each
-texture is; textures are only names, no AoM data. Classification places the registered windows on
-their FFA rooms as `tools/aom_world_cache.py` does and samples PER_CELL x PER_CELL points per cell:
+`tools/aom_world_import.py` decodes each room's `.smdl` (tools/aom_smdl.py) and its `.odt` object
+placements into the private `M####.aomsurfaces` beside the collision cache: per room its texture
+names and textured triangles, and its placed objects (kind number and position), clipped to the
+room's extent and normalized to cells in the cache's room-local frame. A committed table per AoM
+map, `data/diorama/aom-surfaces/M####.txt` (`CLASS texture...`), names what each texture is and what
+each placed object kind `object_NN` is; names and kind numbers only, no AoM data. Classification
+places the registered windows on their FFA rooms as `tools/aom_world_cache.py` does and samples
+PER_CELL x PER_CELL points per cell:
 
 * top: the class of the highest upward surface at most samples; a standing object (an AoM mesh of
   tree, house or fixture) is the top of the cells whose centres its footprint covers, or of the
-  cell under its footprint's centre;
+  cell under its footprint's centre, and a placed object is the top of the cell it stands in;
 * face: the class with the most steep area among the faces a cell owns, the higher of the two cells
   a face separates;
 * seen: what FFA's picture of the cell shows, the nearest surface under FFA's source projection
-  (x, z - y) at most samples, `CLASS-face` when it is steep.
+  (x, z - y) at most samples, `CLASS-face` when it is steep;
+* corner: `nw`, `ne`, `sw` or `se` when AoM's top surface cuts the cell along a diagonal, the high
+  half being the triangle at that corner: its samples off the diagonal split into a high and a low
+  group a level or more apart (samples under a steep face have no top), and the corner triangle holds
+  the high ones at CORNER_FIT or better.
 
 Offline maintainer use: tools/room_draft.py writes the classes into the terrain files.
 
@@ -35,14 +41,17 @@ import aom_world_cache as cache
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 TABLE_DIR = ROOT / "data/diorama/aom-surfaces"
 
-SURFACE_MAGIC, SURFACE_VERSION = b"FFAAOMSF", 1
+SURFACE_MAGIC, SURFACE_VERSION = b"FFAAOMSF", 2
 SURFACE_HEADER = struct.Struct("<8s3I32s")
-SURFACE_ROOM = struct.Struct("<2H2I")
+SURFACE_ROOM = struct.Struct("<2H3I")
 SURFACE_TRIANGLE = struct.Struct("<9f2H")
+SURFACE_OBJECT = struct.Struct("<I3f")
+# A placed object's name in the surface table: its kind number from the room's .odt.
+OBJECT_NAME = "object_{:02d}"
 
 # Ground classes are the world's surfaces, objects stand on a cell; decals lie on other surfaces.
 GROUND = ("grass", "path", "rock", "vine", "water", "lava", "bridge", "stairs", "floor", "wall")
-OBJECTS = ("tree", "house", "fixture")
+OBJECTS = ("tree", "bush", "boulder", "house", "fixture")
 SKIPPED = ("decal",)
 CLASSES = GROUND + OBJECTS + SKIPPED
 NONE = "."
@@ -51,6 +60,8 @@ FACE_SUFFIX = "-face"
 PER_CELL = 4
 UPRIGHT_NORMAL_Y = 0.7
 FACE_PROBE = 0.25
+CORNERS = ("nw", "ne", "sw", "se")
+CORNER_FIT = 0.9
 
 
 class SurfaceError(ValueError):
@@ -58,12 +69,15 @@ class SurfaceError(ValueError):
 
 
 class SurfaceRoom:
-    """One AoM room's textured triangles, (ax, ay, az, bx, by, bz, cx, cy, cz, texture, mesh)."""
+    """One AoM room's textured triangles, (ax, ay, az, bx, by, bz, cx, cy, cz, texture, mesh), and its
+    placed objects, (kind, x, y, z)."""
 
-    __slots__ = ("x", "y", "textures", "triangles")
+    __slots__ = ("x", "y", "textures", "triangles", "objects")
 
-    def __init__(self, x: int, y: int, textures: list[str], triangles: list[tuple]) -> None:
+    def __init__(self, x: int, y: int, textures: list[str], triangles: list[tuple],
+                 objects: list[tuple] | None = None) -> None:
         self.x, self.y, self.textures, self.triangles = x, y, textures, triangles
+        self.objects = objects or []
 
 
 def surfaces_path(aom_map: int) -> pathlib.Path:
@@ -76,9 +90,11 @@ def encode(aom_map: int, digest: bytes, rooms: list[SurfaceRoom]) -> bytes:
     data = bytearray(SURFACE_HEADER.pack(SURFACE_MAGIC, SURFACE_VERSION, aom_map, len(rooms), digest))
     for room in rooms:
         names = "\0".join(room.textures).encode("latin-1")
-        data += SURFACE_ROOM.pack(room.x, room.y, len(names), len(room.triangles)) + names
+        data += SURFACE_ROOM.pack(room.x, room.y, len(names), len(room.triangles), len(room.objects)) + names
         for triangle in room.triangles:
             data += SURFACE_TRIANGLE.pack(*triangle)
+        for placed in room.objects:
+            data += SURFACE_OBJECT.pack(*placed)
     return bytes(data)
 
 
@@ -94,16 +110,19 @@ def decode(data: bytes, name: str) -> tuple[int, str, list[SurfaceRoom]]:
         raise SurfaceError(f"{name} magic or version is unsupported")
     offset, rooms = SURFACE_HEADER.size, []
     for _ in range(count):
-        x, y, names_size, triangles = SURFACE_ROOM.unpack_from(data, offset)
+        x, y, names_size, triangles, objects = SURFACE_ROOM.unpack_from(data, offset)
         offset += SURFACE_ROOM.size
         textures = data[offset:offset + names_size].decode("latin-1").split("\0") if names_size else []
         offset += names_size
         rows = [SURFACE_TRIANGLE.unpack_from(data, offset + index * SURFACE_TRIANGLE.size)
                 for index in range(triangles)]
         offset += triangles * SURFACE_TRIANGLE.size
+        placed = [SURFACE_OBJECT.unpack_from(data, offset + index * SURFACE_OBJECT.size)
+                  for index in range(objects)]
+        offset += objects * SURFACE_OBJECT.size
         if any(row[9] >= len(textures) for row in rows):
             raise SurfaceError(f"{name} room ({x},{y}) names a texture outside its list")
-        rooms.append(SurfaceRoom(x, y, textures, rows))
+        rooms.append(SurfaceRoom(x, y, textures, rows, placed))
     if offset != len(data):
         raise SurfaceError(f"{name} is {len(data)} bytes, its rooms end at {offset}")
     return aom_map, digest.hex(), rooms
@@ -111,7 +130,9 @@ def decode(data: bytes, name: str) -> tuple[int, str, list[SurfaceRoom]]:
 
 def parse_table(text: str, source: str) -> dict:
     """`CLASS texture... [in X,Y...]` lines -> {texture: class, (texture, (x, y)): class}; a line
-    scoped to AoM rooms names what a texture is there, where the map reuses it for something else."""
+    scoped to AoM rooms names what a texture is there, where the map reuses it for something else.
+    A placed object's kind is named like a texture, `object_NN`, and must be an object class or a
+    decal (an AoM decoration FFA draws nothing for)."""
     table: dict = {}
     for number, raw in enumerate(text.splitlines(), 1):
         fields = raw.split("#", 1)[0].split()
@@ -130,6 +151,8 @@ def parse_table(text: str, source: str) -> dict:
         if not fields or fields[0] not in CLASSES or len(fields) < 2:
             raise SurfaceError(f"{source}:{number}: expected one of {' '.join(CLASSES)} and its textures")
         for texture in fields[1:]:
+            if texture.startswith("object_") and fields[0] not in OBJECTS + SKIPPED:
+                raise SurfaceError(f"{source}:{number}: a placed object must be one of {' '.join(OBJECTS + SKIPPED)}")
             for room in rooms:
                 key = texture if room is None else (texture, room)
                 if key in table:
@@ -154,10 +177,20 @@ def classed(room: SurfaceRoom, table: dict, label: str) -> list[tuple]:
     return [(*t[:9], names[t[9]], t[10]) for t in room.triangles if names[t[9]] not in SKIPPED]
 
 
-def registered(registration: cache.Registration, ffa_rooms: list[tuple[int, int]]) -> list[tuple]:
-    """Classed triangles of the registered windows of `ffa_rooms`, placed in FFA map cells."""
+def classed_objects(room: SurfaceRoom, table: dict, label: str) -> list[tuple]:
+    """The room's placed objects as (class, x, y, z); decals dropped."""
+    names = {kind: table.get((OBJECT_NAME.format(kind), (room.x, room.y)), table.get(OBJECT_NAME.format(kind)))
+             for kind, *_ in room.objects}
+    unnamed = sorted(OBJECT_NAME.format(kind) for kind, name in names.items() if name is None)
+    if unnamed:
+        raise SurfaceError(f"{label} places objects its surface table does not name: {' '.join(unnamed)}")
+    return [(names[kind], x, y, z) for kind, x, y, z in room.objects if names[kind] not in SKIPPED]
+
+
+def registered(registration: cache.Registration, ffa_rooms: list[tuple[int, int]]) -> tuple[list, list]:
+    """Classed triangles and placed objects of the registered windows of `ffa_rooms`, in FFA map cells."""
     loaded, tables = {}, {}
-    triangles = []
+    triangles, objects = [], []
     for ffa in ffa_rooms:
         source = registration.rooms.get(ffa)
         if source is None:
@@ -174,7 +207,14 @@ def registered(registration: cache.Registration, ffa_rooms: list[tuple[int, int]
         # Mesh numbers are per room; a window's meshes stay apart from every other window's.
         local = [(*t[:10], (ffa, t[10])) for t in classed(room, tables[source.aom_map], source.label())]
         triangles += cache.placed(cache.CacheRoom(room.x, room.y, local, []), ffa, source).visual
-    return triangles
+        dx = ffa[0] * cache.ROOM_CELLS_W - room.x * cache.ROOM_CELLS_W - source.offset[0]
+        dz = ffa[1] * cache.ROOM_CELLS_H - room.y * cache.ROOM_CELLS_H - source.offset[1]
+        for name, x, y, z in classed_objects(room, tables[source.aom_map], source.label()):
+            x, z = x + dx, z + dz
+            if ffa[0] * cache.ROOM_CELLS_W <= x < (ffa[0] + 1) * cache.ROOM_CELLS_W \
+                    and ffa[1] * cache.ROOM_CELLS_H <= z < (ffa[1] + 1) * cache.ROOM_CELLS_H:
+                objects.append((name, x, y, z))
+    return triangles, objects
 
 
 def normal(t) -> tuple[float, float, float, float]:
@@ -217,11 +257,13 @@ def order(name: str) -> int:
 
 
 class CellSurfaces:
-    """Top, face and seen class per FFA map cell, from classed triangles in FFA map cells."""
+    """Top, face and seen class per FFA map cell, from classed triangles and placed objects in FFA
+    map cells."""
 
-    def __init__(self, triangles: list[tuple]) -> None:
-        self.tops, self.heights = self._tops(triangles)
-        self.objects = self._objects(triangles)
+    def __init__(self, triangles: list[tuple], objects: list[tuple] | None = None) -> None:
+        self.tops, self.heights, samples = self._tops(triangles)
+        self.corners = self._corners(samples)
+        self.objects = self._objects(triangles, objects or [])
         self.faces = self._faces(triangles)
         self.seen = self._seen(triangles)
 
@@ -233,6 +275,9 @@ class CellSurfaces:
 
     def seen_at(self, cell: tuple[int, int]) -> str:
         return self.seen.get(cell, NONE)
+
+    def corner(self, cell: tuple[int, int]) -> str:
+        return self.corners.get(cell, NONE)
 
     @staticmethod
     def _tops(triangles):
@@ -252,15 +297,46 @@ class CellSurfaces:
         for (px, py), y in height.items():
             cell = (px // PER_CELL, py // PER_CELL)
             cells[cell] = max(cells.get(cell, -math.inf), y)
-        return majority(name), cells
+        return majority(name), cells, height
 
     @staticmethod
-    def _objects(triangles):
+    def _corners(samples):
+        by_cell: dict[tuple[int, int], list] = collections.defaultdict(list)
+        for (px, py), y in samples.items():
+            by_cell[(px // PER_CELL, py // PER_CELL)].append((px % PER_CELL, py % PER_CELL, y))
+        corners = {}
+        for cell, points in by_cell.items():
+            low, high = min(y for *_, y in points), max(y for *_, y in points)
+            if high - low < 1 or len(points) < PER_CELL * PER_CELL // 2:
+                continue
+            middle = (low + high) / 2
+            best, best_fit = None, 0.0
+            for corner in CORNERS:
+                judged = matched = 0
+                for i, j, y in points:
+                    # Diagonal coordinate from the corner: < 0 inside its triangle, 0 on the diagonal.
+                    u = i if corner[1] == "w" else PER_CELL - 1 - i
+                    v = j if corner[0] == "n" else PER_CELL - 1 - j
+                    side = u + v - (PER_CELL - 1)
+                    if side == 0:
+                        continue
+                    judged += 1
+                    matched += (side < 0) == (y > middle)
+                if matched / judged > best_fit:
+                    best, best_fit = corner, matched / judged
+            if best_fit >= CORNER_FIT:
+                corners[cell] = best
+        return corners
+
+    @staticmethod
+    def _objects(triangles, placed):
         meshes: dict = collections.defaultdict(list)
         for t in triangles:
             if t[9] in OBJECTS:
                 meshes[t[10]].append(t)
         claims: dict[tuple[int, int], collections.Counter] = collections.defaultdict(collections.Counter)
+        for name, x, _, z in placed:
+            claims[(math.floor(x), math.floor(z))][name] += 1.0
         for mesh in meshes.values():
             area: collections.Counter = collections.Counter()
             for t in mesh:
@@ -310,8 +386,9 @@ class CellSurfaces:
         return majority(name)
 
 
-RECORDS = ("top-row", "face-row", "seen-row")
-BLOCK_COMMENT = "# AoM's surfaces (tools/aom_surfaces.py): each cell's top, its faces, and what FFA's picture shows."
+RECORDS = ("top-row", "face-row", "seen-row", "corner-row")
+BLOCK_COMMENT = ("# AoM's surfaces (tools/aom_surfaces.py): each cell's top, its faces, what FFA's picture shows "
+                 "and its diagonal corner.")
 
 
 def continuous(registration: cache.Registration, room: tuple[int, int]) -> list[tuple[int, int]]:
@@ -333,7 +410,7 @@ def continuous(registration: cache.Registration, room: tuple[int, int]) -> list[
 
 def room_rows(registration: cache.Registration, room: tuple[int, int]) -> list[str]:
     """The surface block of one FFA room's terrain file."""
-    return [BLOCK_COMMENT, *rows(CellSurfaces(registered(registration, continuous(registration, room))), room)]
+    return [BLOCK_COMMENT, *rows(CellSurfaces(*registered(registration, continuous(registration, room))), room)]
 
 
 def with_rows(text: str, block: list[str]) -> str:
@@ -346,9 +423,9 @@ def with_rows(text: str, block: list[str]) -> str:
 
 
 def rows(surfaces: CellSurfaces, room: tuple[int, int]) -> list[str]:
-    """The room's `top-row`, `face-row` and `seen-row` records."""
+    """The room's `top-row`, `face-row`, `seen-row` and `corner-row` records."""
     lines = []
-    for record, lookup in zip(RECORDS, (surfaces.top, surfaces.face, surfaces.seen_at)):
+    for record, lookup in zip(RECORDS, (surfaces.top, surfaces.face, surfaces.seen_at, surfaces.corner)):
         for z in range(cache.ROOM_CELLS_H):
             cells = [lookup((room[0] * cache.ROOM_CELLS_W + x, room[1] * cache.ROOM_CELLS_H + z))
                      for x in range(cache.ROOM_CELLS_W)]
@@ -357,10 +434,13 @@ def rows(surfaces: CellSurfaces, room: tuple[int, int]) -> list[str]:
 
 
 def selftest() -> int:
-    table = parse_table("rock ground_04\ngrass ground_06  # lawn\ntree tree_01\nwall tree_01 in 3,0\n", "test")
-    assert table == {"ground_04": "rock", "ground_06": "grass", "tree_01": "tree", ("tree_01", (3, 0)): "wall"}, table
+    table = parse_table("rock ground_04\ngrass ground_06  # lawn\ntree tree_01 object_01\nwall tree_01 in 3,0\n"
+                        "bush object_03\n", "test")
+    assert table == {"ground_04": "rock", "ground_06": "grass", "tree_01": "tree", ("tree_01", (3, 0)): "wall",
+                     "object_01": "tree", "object_03": "bush"}, table
     assert classed(SurfaceRoom(3, 0, ["tree_01"], [(0.0,) * 9 + (0, 0)]), table, "test")[0][9] == "wall"
-    for broken in ("magma x\n", "rock\n", "rock a\ngrass a\n", "rock a in\n", "rock a in 3\n", "rock in 3,0\n"):
+    for broken in ("magma x\n", "rock\n", "rock a\ngrass a\n", "rock a in\n", "rock a in 3\n", "rock in 3,0\n",
+                   "rock object_01\n"):
         try:
             parse_table(broken, "test")
         except SurfaceError:
@@ -375,27 +455,38 @@ def selftest() -> int:
         # A one-card tree inside cell (4, 0) and a wide object covering the centres of (7, 1) and (8, 1).
         (4.1, 0.0, 0.5, 4.9, 0.0, 0.5, 4.5, 1.5, 0.5, 2, 1),
         (6.9, 0.0, 0.9, 9.1, 0.0, 2.1, 9.1, 1.0, 0.9, 2, 2),
-    ])
+    ], [(1, 2.5, 1.0, 0.5), (3, 0.5, 0.0, 3.5)])  # a placed tree on the shelf and a bush below
     decoded = decode(encode(0, bytes(32), [room]), "test")
     stored = [SURFACE_TRIANGLE.unpack(SURFACE_TRIANGLE.pack(*t)) for t in room.triangles]
-    assert decoded[2][0].textures == room.textures and decoded[2][0].triangles == stored
-    surfaces = CellSurfaces(classed(room, table, "test"))
+    assert decoded[2][0].textures == room.textures and decoded[2][0].triangles == stored \
+        and decoded[2][0].objects == room.objects
+    placed = classed_objects(room, table, "test")
+    assert placed == [("tree", 2.5, 1.0, 0.5), ("bush", 0.5, 0.0, 3.5)], placed
+    surfaces = CellSurfaces(classed(room, table, "test"), placed)
     assert surfaces.top((0, 0)) == "rock" and surfaces.top((1, 3)) == "rock", surfaces.tops
     assert surfaces.face((0, 1)) == "grass" and surfaces.face((0, 2)) == NONE, surfaces.faces
     # The shelf top shows one row north of its cells; the cliff fills the row it stands on.
     assert surfaces.seen_at((0, 0)) == "rock" and surfaces.seen_at((0, 1)) == "grass-face", surfaces.seen
     assert surfaces.seen_at((0, 2)) == "rock", surfaces.seen
     assert surfaces.top((4, 0)) == "tree" and surfaces.top((5, 0)) == NONE, surfaces.objects
-    assert sorted(surfaces.objects) == [(4, 0), (7, 1), (8, 1)], surfaces.objects
+    assert surfaces.top((2, 0)) == "tree" and surfaces.top((0, 3)) == "bush", surfaces.objects
+    assert sorted(surfaces.objects) == [(0, 3), (2, 0), (4, 0), (7, 1), (8, 1)], surfaces.objects
     lines = rows(surfaces, (0, 0))
-    assert lines[0] == "top-row 0  rock rock . . tree . . . . ." and len(lines) == 24, lines
+    assert lines[0] == "top-row 0  rock rock tree . tree . . . . ." and len(lines) == 32, lines
+    assert all(surfaces.corner((x, z)) == NONE for x in range(10) for z in range(4)), surfaces.corners
+    # A cell (0, 0) whose north-east triangle is a level above the rest.
+    ramp = [(0.0, 1.0, 0.0, 1.0, 1.0, 1.0, 1.0, 1.0, 0.0, "rock", 0), (0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 0.0, 1.0, "grass", 1)]
+    assert CellSurfaces(ramp).corner((0, 0)) == "ne", CellSurfaces(ramp).corners
     terrain = "level-row 0  0\n\n" + "\n".join(["old", "top-row 0  x"]) + "\n"
     assert with_rows(terrain, ["new"]) == "level-row 0  0\n\nold\n\nnew\n", with_rows(terrain, ["new"])
-    try:
-        classed(SurfaceRoom(0, 0, ["sky_04"], [(0.0,) * 9 + (0, 0)]), table, "test")
-    except SurfaceError:
-        return 0
-    raise AssertionError("an unnamed texture classified")
+    for unnamed in (lambda: classed(SurfaceRoom(0, 0, ["sky_04"], [(0.0,) * 9 + (0, 0)]), table, "test"),
+                    lambda: classed_objects(SurfaceRoom(0, 0, [], [], [(9, 0.5, 0.0, 0.5)]), table, "test")):
+        try:
+            unnamed()
+        except SurfaceError:
+            continue
+        raise AssertionError("an unnamed texture or object kind classified")
+    return 0
 
 
 def main() -> int:

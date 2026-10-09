@@ -527,7 +527,7 @@ bool load_layout(const fs::path& path, const std::array<int, 3>& key, TerrainLay
             if (!parse_facade_support(fields, out, path, line, error)) return false;
         } else if (kind == "climb") {
             if (!parse_climb(fields, out, path, line, error)) return false;
-        } else if (kind == "top-row" || kind == "face-row" || kind == "seen-row") {
+        } else if (kind == "top-row" || kind == "face-row" || kind == "seen-row" || kind == "corner-row") {
             // AoM surface classes are LÖVE presentation.
             continue;
         } else {

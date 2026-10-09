@@ -10,12 +10,19 @@ local VOXEL_SIZE = 1 / 16
 -- A level-row token `x<level>` is a blocked cell: it has a floor for presentation but no ground.
 local BLOCKED_PREFIX = "x"
 -- AoM's surface classes per cell (tools/aom_surfaces.py): a top and face class, and the class FFA's
--- picture of the cell shows, `-face` when it shows an upright surface; `.` is none. Presentation only.
-local SURFACE_RECORDS = { ["top-row"] = "top", ["face-row"] = "face", ["seen-row"] = "seen" }
+-- picture of the cell shows, `-face` when it shows an upright surface, and the corner whose triangle
+-- stands high when AoM cuts the cell diagonally; `.` is none. Presentation only.
+local SURFACE_RECORDS = { ["top-row"] = "top", ["face-row"] = "face", ["seen-row"] = "seen",
+    ["corner-row"] = "corner" }
 local NO_SURFACE = "."
+local CORNERS = { nw = true, ne = true, sw = true, se = true }
 
 local function surface_class(token, field, path)
     if token == NO_SURFACE then return nil end
+    if field == "corner" then
+        assert(CORNERS[token], string.format("%s has malformed corner %s", path, token))
+        return token
+    end
     local class = field == "seen" and token:gsub("%-face$", "") or token
     assert(class:match("^%l+$"), string.format("%s has malformed %s class %s", path, field, token))
     return token
@@ -75,7 +82,7 @@ end
 
 function Terrain:_parse_room(room_x, room_z, text, path)
     local rows, blocked = {}, {}
-    local surfaces = { top = {}, face = {}, seen = {} }
+    local surfaces = { top = {}, face = {}, seen = {}, corner = {} }
     for _, row in ipairs(content_lines(text)) do
         if row[1] == "level-row" then
             assert(#row == ROOM_WIDTH + 2, string.format("%s level-row must contain 10 cells", path))
@@ -105,12 +112,16 @@ function Terrain:_parse_room(room_x, room_z, text, path)
         elseif row[1] == "climb" then
             assert(#row == 12, string.format("%s climb has unexpected fields", path))
             -- Navigation is in source coordinates, so the guest path (fields 2-5) is the corridor;
-            -- the world path only places the vine's presentation (TerrainLayout::project_climb).
+            -- the world path (fields 6-9) only places the vine's presentation.
             self.climbs[#self.climbs + 1] = {
                 start_x = number(row[2], path) + room_x * ROOM_WIDTH,
                 start_z = number(row[3], path) + room_z * ROOM_HEIGHT,
                 end_x = number(row[4], path) + room_x * ROOM_WIDTH,
                 end_z = number(row[5], path) + room_z * ROOM_HEIGHT,
+                world_start_x = number(row[6], path) + room_x * ROOM_WIDTH,
+                world_start_z = number(row[7], path) + room_z * ROOM_HEIGHT,
+                world_end_x = number(row[8], path) + room_x * ROOM_WIDTH,
+                world_end_z = number(row[9], path) + room_z * ROOM_HEIGHT,
                 bottom = number(row[10], path),
                 top = number(row[11], path),
                 half_width = number(row[12], path),
@@ -143,6 +154,7 @@ function Terrain:_parse_room(room_x, room_z, text, path)
                     top = surfaces.top[z][x],
                     face = surfaces.face[z][x],
                     seen = surfaces.seen[z][x],
+                    corner = surfaces.corner[z][x],
                 }
             end
         end

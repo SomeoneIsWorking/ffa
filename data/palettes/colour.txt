@@ -8,8 +8,8 @@
 # ramp a shade resolves to.
 #
 # A picture's class is the AoM surface it shows (love/render/picture_classes.lua): grass, path, rock,
-# vine, water, lava, bridge, stairs, floor, wall, tree, house, fixture, `-face` when upright; a picture
-# no authored cell shows is `unseen`.
+# vine, water, lava, bridge, stairs, floor, wall, tree, bush, boulder, house, fixture, `-face` when
+# upright; a picture no authored cell shows is `unseen`.
 #   `map MM CLASS=PALETTE...`   the palette of each class on map MM; `map *` fills what a map omits, and
 #                               an upright class falls back to its class
 #   `sprite CLASS PALETTE`      player, npc, projectile
@@ -48,9 +48,10 @@ palette parchment #fbf8ee #c8c4b2 #5a5a62 #121420
 palette walnut   #d8c8b0 #a08468 #5e4634 #241812
 
 map * grass=meadow path=tilled rock=stone vine=pine water=lake lava=clay bridge=timber stairs=stone
-map * floor=hearth wall=timber tree=pine house=clay house-face=timber fixture=timber unseen=meadow
+map * floor=hearth wall=timber tree=pine bush=meadow boulder=stone house=clay house-face=timber fixture=timber
+map * unseen=meadow
 map 0e path=village
-map 0d rock=cavern path=cavern
+map 0d rock=cavern path=cavern boulder=cavern
 
 sprite player hero
 sprite npc folk

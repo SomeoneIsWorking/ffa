@@ -173,7 +173,7 @@ local function assert_atlas_colours(palette)
             assert(cleared[pixel] == false and darkened[pixel] == false, "an unused atlas slot stays empty")
         end
     end
-    assert(filled == 3 * 256, "both metatiles and the base slot must reach the atlas")
+    assert(filled == 4 * 256, "both metatiles, the base and the contour slot must reach the atlas")
     assert(background_dark[1] == background_dark[2] and background_dark[2] == background_dark[3]
         and background_dark[4] == Palette.GB_RAMP[1],
         "BGP $3f must darken colours 0-2 and turn colour 3 light")

@@ -1,8 +1,9 @@
--- The authored terrain's visible surfaces: each cell's top, the side wherever a neighbour stands
--- lower, and, when a diorama base is asked for, the drop from the outermost cells to their room's base
+-- The authored terrain's visible surfaces: each piece's top (love/render/terrain_shape.lua), the side
+-- wherever the shape beside it stands lower, and, when a diorama base is asked for, the drop from the outermost cells to their room's base
 -- and the base's own band. love/render/terrain_art_geometry.lua paints these surfaces with FFA's
 -- pixels; the flat-colour build here is the presentation for a world drawn without ROM art.
 local MeshGeometry = require("love.render.mesh_geometry")
+local TerrainShape = require("love.render.terrain_shape")
 
 local TerrainGeometry = {}
 
@@ -66,28 +67,67 @@ function TerrainGeometry.base_levels(world)
     return bases
 end
 
--- `bases` (from base_levels) nil keeps the open edge at level 0, the world without a diorama base.
-function TerrainGeometry.surfaces(world, bases)
-    local levels = {}
-    for _, cell in ipairs(world.cells) do levels[cell_key(cell.x, cell.z)] = cell.level end
+-- Where along a cell's edge a stretch from a0 to a1 lies, as picture columns seen from outside.
+local function edge_columns(facing, cell, a0, a1)
+    if facing == "south" then return a0 - cell.x, a1 - cell.x end
+    if facing == "north" then return cell.x + 1 - a1, cell.x + 1 - a0 end
+    if facing == "west" then return a0 - cell.z, a1 - cell.z end
+    return cell.z + 1 - a1, cell.z + 1 - a0
+end
+
+local EDGE_PROBE = 1 / 1024
+
+-- The surfaces of love/render/terrain_shape.lua's pieces: their tops, a side wherever the shape beside
+-- an edge stands lower, and the base under open edges. `bases` (from base_levels) nil keeps the open
+-- edge at level 0, the world without a diorama base.
+function TerrainGeometry.surfaces(world, bases, shape)
+    shape = shape or TerrainShape.new(world)
     local sides, base = {}, {}
-    for _, cell in ipairs(world.cells) do
+    for _, piece in ipairs(shape.pieces) do
+        local cell = piece.cell
         local base_level = bases and bases[room_key(cell)]
         for _, neighbor in ipairs(NEIGHBORS) do
-            local adjacent = levels[cell_key(cell.x + neighbor.dx, cell.z + neighbor.dz)]
-            local edge = adjacent == nil
-            local bottom = adjacent or base_level or 0
-            if bottom < cell.level then
-                sides[#sides + 1] = { cell = cell, facing = neighbor.facing, x0 = cell.x, x1 = cell.x + 1,
-                    z0 = cell.z, z1 = cell.z + 1, y0 = bottom, y1 = cell.level, edge = edge }
+            local along_x = neighbor.dz ~= 0
+            local a_start, a_end = piece.x0, piece.x1
+            if not along_x then a_start, a_end = piece.z0, piece.z1 end
+            local edge_at = ({ west = piece.x0, east = piece.x1, north = piece.z0, south = piece.z1 })[neighbor.facing]
+            local outside = edge_at + (neighbor.dx + neighbor.dz) * EDGE_PROBE
+            local fine = shape:split(cell.x, cell.z)
+                or shape:split(cell.x + neighbor.dx, cell.z + neighbor.dz)
+            local step = fine and 1 / shape.steps or a_end - a_start
+            local runs = {}
+            local a = a_start
+            while a < a_end - EDGE_PROBE do
+                local b = math.min(a_end, a + step)
+                local middle = (a + b) / 2
+                local adjacent
+                if along_x then adjacent = shape:height_at(middle, outside) else adjacent = shape:height_at(outside, middle) end
+                local last = runs[#runs]
+                if last and last.adjacent == adjacent then
+                    last.b = b
+                else
+                    runs[#runs + 1] = { a = a, b = b, adjacent = adjacent }
+                end
+                a = b
             end
-            if edge and base_level then
-                base[#base + 1] = { cell = cell, facing = neighbor.facing, x0 = cell.x, x1 = cell.x + 1,
-                    z0 = cell.z, z1 = cell.z + 1, y0 = base_level - TerrainGeometry.BASE_BAND, y1 = base_level }
+            for _, run in ipairs(runs) do
+                local edge = run.adjacent == nil
+                local bottom = run.adjacent or base_level or 0
+                local x0, x1, z0, z1 = piece.x0, piece.x1, piece.z0, piece.z1
+                if along_x then x0, x1 = run.a, run.b else z0, z1 = run.a, run.b end
+                local u0, u1 = edge_columns(neighbor.facing, cell, run.a, run.b)
+                if bottom < piece.level then
+                    sides[#sides + 1] = { cell = cell, facing = neighbor.facing, x0 = x0, x1 = x1, z0 = z0, z1 = z1,
+                        y0 = bottom, y1 = piece.level, edge = edge, u0 = u0, u1 = u1 }
+                end
+                if edge and base_level then
+                    base[#base + 1] = { cell = cell, facing = neighbor.facing, x0 = x0, x1 = x1, z0 = z0, z1 = z1,
+                        y0 = base_level - TerrainGeometry.BASE_BAND, y1 = base_level, u0 = u0, u1 = u1 }
+                end
             end
         end
     end
-    return { tops = world.cells, sides = sides, base = base }
+    return { tops = shape.pieces, sides = sides, base = base }
 end
 
 local function side(vertices, surface, color)
@@ -105,7 +145,7 @@ function TerrainGeometry.build(world, include_cells)
     local vertices = {}
     if include_cells ~= false then
         local surfaces = TerrainGeometry.surfaces(world)
-        for _, cell in ipairs(surfaces.tops) do top(vertices, cell.x, cell.x + 1, cell.z, cell.z + 1, cell.level) end
+        for _, piece in ipairs(surfaces.tops) do top(vertices, piece.x0, piece.x1, piece.z0, piece.z1, piece.level) end
         for _, surface in ipairs(surfaces.sides) do side(vertices, surface, color_for(surface.y1, true)) end
     end
     for _, cap in ipairs(world.support_caps) do

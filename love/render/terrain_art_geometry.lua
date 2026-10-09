@@ -3,7 +3,8 @@
 -- resolve on the ramp love/render/colour_scheme gives the slot).
 --
 -- Which picture each surface shows is love/render/terrain_pictures.lua's rule; the diorama base is the
--- base slot, a flat colour number in the base palette. Sides are drawn with every shade one step
+-- base slot, a flat colour number in the base palette. A one-pixel contour in the darkest colour lines
+-- every top edge above a drop, as FFA outlines its ledges. Sides are drawn with every shade one step
 -- darker than tops, which keeps them in the ramp.
 local MapArt = require("love.assets.map_art")
 local StatusPalette = require("love.render.status_palette")
@@ -16,6 +17,9 @@ local ATLAS_COLUMNS = 16
 local ROOM_WIDTH, ROOM_HEIGHT = 10, 8
 -- The colour number the base slot is filled with.
 TerrainArtGeometry.BASE_COLOUR_NUMBER = 2
+TerrainArtGeometry.CONTOUR_COLOUR_NUMBER = 3
+-- Lifts the contour off its top so the two never fight for depth.
+local CONTOUR_LIFT = 1 / 256
 
 local function slot(id)
     local x = (id % ATLAS_COLUMNS) * METATILE_PIXELS
@@ -57,10 +61,24 @@ local function textured_quad(vertices, geometry, id, corners, u0, v0, u1, v1)
     vertices[#vertices + 1] = d
 end
 
-local function cell_top(vertices, geometry, cell, id)
-    local x, y, z = cell.x, cell.level, cell.z
+local function piece_top(vertices, geometry, piece, id)
+    local x0, x1, z0, z1, y = piece.x0, piece.x1, piece.z0, piece.z1, piece.level
+    local cell_x, cell_z = piece.cell.x, piece.cell.z
     -- Seen from above, the metatile's top row lies north.
-    textured_quad(vertices, geometry, id, { { x, y, z + 1 }, { x + 1, y, z + 1 }, { x + 1, y, z }, { x, y, z } },
+    textured_quad(vertices, geometry, id, { { x0, y, z1 }, { x1, y, z1 }, { x1, y, z0 }, { x0, y, z0 } },
+        x0 - cell_x, z0 - cell_z, x1 - cell_x, z1 - cell_z)
+end
+
+-- The contour along the top edge of a side, one game pixel deep into its cell's top.
+local function contour(vertices, geometry, surface)
+    local width = 1 / METATILE_PIXELS
+    local y = surface.y1 + CONTOUR_LIFT
+    local x0, x1, z0, z1 = surface.x0, surface.x1, surface.z0, surface.z1
+    if surface.facing == "north" then z1 = z0 + width
+    elseif surface.facing == "south" then z0 = z1 - width
+    elseif surface.facing == "west" then x1 = x0 + width
+    else x0 = x1 - width end
+    textured_quad(vertices, geometry, geometry.contour_slot, { { x0, y, z1 }, { x1, y, z1 }, { x1, y, z0 }, { x0, y, z0 } },
         0, 0, 1, 1)
 end
 
@@ -68,7 +86,7 @@ local function painted_side(vertices, geometry, surface, bands)
     for _, band in ipairs(bands) do
         local a, b, c, d = TerrainGeometry.side_corners({ facing = surface.facing, x0 = surface.x0,
             x1 = surface.x1, z0 = surface.z0, z1 = surface.z1, y0 = band.y0, y1 = band.y1 })
-        textured_quad(vertices, geometry, band.id, { a, b, c, d }, 0, band.v0, 1, band.v1)
+        textured_quad(vertices, geometry, band.id, { a, b, c, d }, surface.u0 or 0, band.v0, surface.u1 or 1, band.v1)
     end
 end
 
@@ -80,8 +98,9 @@ function TerrainArtGeometry.build(world, art, surfaces, pictures)
         and art.metatile_count >= 1 and art.metatile_count <= 255
         and type(art.attributes) == "table", "map art bundle is malformed")
     local base_slot = art.metatile_count
+    local contour_slot = base_slot + 1
     local atlas_width = ATLAS_COLUMNS * METATILE_PIXELS
-    local atlas_height = math.ceil((base_slot + 1) / ATLAS_COLUMNS) * METATILE_PIXELS
+    local atlas_height = math.ceil((contour_slot + 1) / ATLAS_COLUMNS) * METATILE_PIXELS
     local atlas_pixels, atlas_slots = {}, {}
     local function fill(id, value_at)
         local atlas_x, atlas_y = slot(id)
@@ -100,15 +119,17 @@ function TerrainArtGeometry.build(world, art, surfaces, pictures)
         fill(id, function(pixel) return pixels[pixel + 1] end)
     end
     fill(base_slot, function() return TerrainArtGeometry.BASE_COLOUR_NUMBER end)
-    local geometry = { map = art.map, attributes = art.attributes, base_slot = base_slot,
+    fill(contour_slot, function() return TerrainArtGeometry.CONTOUR_COLOUR_NUMBER end)
+    local geometry = { map = art.map, attributes = art.attributes, base_slot = base_slot, contour_slot = contour_slot,
         atlas_pixels = atlas_pixels, atlas_slots = atlas_slots,
         atlas_width = atlas_width, atlas_height = atlas_height }
     local tops, sides = {}, {}
-    for _, cell in ipairs(surfaces.tops) do
-        cell_top(tops, geometry, cell, pictures:top(cell))
+    for _, piece in ipairs(surfaces.tops) do
+        piece_top(tops, geometry, piece, pictures:top(piece.picture))
     end
     for _, surface in ipairs(surfaces.sides) do
         painted_side(sides, geometry, surface, pictures:side(surface, base_slot))
+        if not surface.edge then contour(tops, geometry, surface) end
     end
     for _, surface in ipairs(surfaces.base) do
         local a, b, c, d = TerrainGeometry.side_corners(surface)

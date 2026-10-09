@@ -24,7 +24,7 @@ function TerrainArtGpu:image_for(scheme, shades)
     if not image then
         local geometry = self.geometry
         local resolved = TerrainArtGeometry.atlas_colors(geometry, shades, function(id)
-            if id == geometry.base_slot then return scheme:base_ramp() end
+            if id == geometry.base_slot or id == geometry.contour_slot then return scheme:base_ramp() end
             return scheme:class_ramp(geometry.map, self.classes[id])
         end)
         local width, height = geometry.atlas_width, geometry.atlas_height

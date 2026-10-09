@@ -27,8 +27,10 @@ function StaticSceneGpu.new(world, props, art, with_base, tree)
     local terrain = TerrainGeometry.build(world, art == nil)
     local bases = with_base and TerrainGeometry.base_levels(world) or nil
     local classes = art and PictureClasses.of(world, art)
+    local faces = art and PictureClasses.faces(world, art, classes)
+    local grounds = art and PictureClasses.grounds(world, art, classes)
     local art_geometry = art and TerrainArtGeometry.build(world, art, TerrainGeometry.surfaces(world, bases),
-        TerrainPictures.new(world, art, classes))
+        TerrainPictures.new(world, art, classes, faces, grounds, PictureClasses.climb(world, art, faces, grounds)))
     local scene = setmetatable({ props = props, art = art, classes = classes, terrain_mesh = mesh_of(terrain.vertices),
         program = WorldMeshGpu.new(), art_gpu = art_geometry and TerrainArtGpu.new(art_geometry, classes),
         prop_meshes = {}, model_groups = art and SurfaceModels.groups(world, tree) or {} }, StaticSceneGpu)
