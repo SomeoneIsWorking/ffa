@@ -10,7 +10,7 @@ validates them.
 A map is authored when it has a room file here; `love/world/world_maps.lua` discovers it, and its
 art, collision and room scripts are decoded from the player's ROM per map, so adding a map is data
 only. Authored today: map $00 (the overworld); map $0E's Topple (0,0) (1,0) (0,1) (1,1), Wendel
-(0..2,6..7) and Jadd (0,4) (0,5) (1,5); Topple's interiors 02(0,0) 02(0,1) 03(0,0) 03(0,1) 04(0,1);
+(0..2,6..7), Jadd (0,4) (0,5) (1,5) and (6,2); Topple's interiors 02(0,0) 02(0,1) 03(0,0) 03(0,1) 04(0,1);
 the Mattock cave 0D(0,5) 0D(0,6) 0D(0,7); and map $01's (4,0) (7,0) (3,1) (4,1) (7,1) (3,3) and the
 Kraken arena (0,7) (1,7). A script load to any other location is offstage (issue 0156). `data/diorama/props/MM.props` holds a
 map's voxel props; `data/diorama/native-start.txt` the New Game spawn, on map $00.
@@ -21,6 +21,13 @@ map's voxel props; `data/diorama/native-start.txt` the New Game spawn, on map $0
   `2.5` and `-0.5` are legal). `.` is no floor. A cell's FFA art is drawn on its top at that level,
   at the cell's own map position. `x` before a level (`x4.5`) marks a blocked cell: it keeps its
   floor for presentation but is not ground (`Terrain:ground_at` is nil), so no step lands on it.
+- A position is an actor's feet, in AoM's frame. Feet inside a cell stand on it; feet on a row edge
+  stand on both rows of their room, preferring ground at the actor's own level, and a step lands only
+  on ground that is, or shares an edge with, ground it leaves (`Terrain:standing_cell`). So feet reach
+  the line of a wall north or south of their cell, where FFA's door touches fire and its landings
+  stand. Columns stay half-open, and a room seam belongs to the room below. FFA's own probe tests the
+  object's lower 8px row, half a cell north of its feet; at every 8px-aligned position that row is
+  one of the feet's cells (issue 0184).
 - Walkable means AoM's walkable ground (G001: AoM owns the world layout, FFA the gameplay),
   classified per cell by `tools/aom_cell_classes.py`; every authored room is an AoM draft (issue
   0161). A blocked cell is still authored on a level none of its walkable neighbours share. The
@@ -74,9 +81,8 @@ proven windows; `aom_correspondence.py check` fails if one is not.
 | `$0D` Mattock cave | (0,5..7) M0011 (0,0..2) |
 | `$0E` | Topple M0002 (0..1,0..1) identity; Jadd M0006 (0..1,3..5); Menos M0005 (5..6,3); Wendel M0003 (0..2,6..7); (1,2) M0024 (6,0); (6,2) M0016 (4,1) +(0,1); (4,4) (5,4) M0022 (5..6,4) +(0,2); (3,5) M0025 (0,1) +(0,4); (4,5) M0022 (7,12) +(1,-1); (5,5) M0022 (8,12) +(-1,-1); (7,7) M0026 (2,0) |
 
-The Mattock cave's committed rooms predate the real placement; their re-draft opens the seams but
-waits on issue 0184 (issues 0175, 0184). AoM's rocks are ground; FFA's attack-class gates close them
-in play (`love/game/room_tile_mutation.lua`).
+The Mattock cave's rooms are drafted from M0011's real placement and join at their seams (0175).
+AoM's rocks are ground; FFA's attack-class gates close them in play (`love/game/room_tile_mutation.lua`).
 
 In Topple, script_0291 at 0E(0,1) cell (7,7) is `out_1`. AoM's `mapjump(2,0,1,225,200)` from M0000
 (8,7) lands at cell (7.5, 6.7) of room (0,1); FFA's `$F4` from 00(8,7) lands at (7.5, 7.0).

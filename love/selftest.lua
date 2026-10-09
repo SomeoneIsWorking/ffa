@@ -195,6 +195,7 @@ files[map_path] = valid_map
 assert(not empty_map, "a map file without records is refused; a map without supports has no map file")
 assert(SupportGeometrySelftest.run())
 assert(require("love.world.terrain_climb_selftest").run())
+assert(require("love.world.terrain_occupancy_selftest").run())
 assert(DioramaSelftest.run())
 assert(TerrainArtSelftest.run())
 assert(SpriteGeometrySelftest.run())

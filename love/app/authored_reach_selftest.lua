@@ -82,11 +82,14 @@ local function path_to(seen, target)
     return directions
 end
 
-local function check_walkability(searches, mask)
+-- A node marks the cell its feet stand on; a node on an edge of a blocked cell stands on the ground
+-- beside it, so the mask is compared cell for cell with AoM's.
+local function check_walkability(world, searches, mask)
     local reached = {}
     for _, seen in ipairs(searches) do
         for _, node in pairs(seen) do
-            reached[string.format("%d,%d", math.floor(node.position.x), math.floor(node.position.z))] = true
+            local cell = world:standing_cell(node.position)
+            reached[string.format("%d,%d", cell.x, cell.z)] = true
         end
     end
     for cell_z = 0, ROOM_DEPTH - 1 do
@@ -118,7 +121,7 @@ local function check_separate_regions(app, spawn_seen, spawn_rooms)
         searches[#searches + 1] = seen
         regions[#regions + 1] = string.format("%s %d rooms", label(area), count)
     end
-    for _, mask in ipairs(MASKED_ROOMS) do check_walkability(searches, mask) end
+    for _, mask in ipairs(MASKED_ROOMS) do check_walkability(app.world, searches, mask) end
     return regions
 end
 

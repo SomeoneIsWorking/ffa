@@ -34,6 +34,20 @@ function SupportGeometry.contains(points, point)
     return inside
 end
 
+-- The cells a feet point stands on: its column, and each row whose closed span holds it within a
+-- support edge's tolerance, the row whose half-open span holds it first. Only z closes: the feet are
+-- an edge in z, while x is the centre of a 16px span (a closed column would leak through corners).
+function SupportGeometry.feet_cells(point)
+    local column, row = math.floor(point.x), math.floor(point.z)
+    local cells = { { x = column, z = row } }
+    if point.z - row <= EPSILON then
+        cells[2] = { x = column, z = row - 1 }
+    elseif row + 1 - point.z <= EPSILON then
+        cells[2] = { x = column, z = row + 1 }
+    end
+    return cells
+end
+
 -- The topology reference samples each 1/16 cell at its centre, then shifts only the
 -- presentation Z of source-projected supports. Caps and sides retain exact
 -- voxel coverage while keeping the GPU mesh owner independent of parsing.

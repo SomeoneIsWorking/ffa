@@ -203,17 +203,70 @@ function Terrain.from_filesystem(fs, root, map)
     return terrain
 end
 
--- The floor at a position and whether it is ground; a support that wins over its cell is ground.
-function Terrain:_surface(position)
-    local room_x = math.floor(position.x / ROOM_WIDTH)
-    local room_z = math.floor(position.z / ROOM_HEIGHT)
+-- A map cell's authored level and whether it is authored ground; nil where it has no floor.
+function Terrain:_cell(cell_x, cell_z)
+    local room_x, room_z = math.floor(cell_x / ROOM_WIDTH), math.floor(cell_z / ROOM_HEIGHT)
     local key = room_key(room_x, room_z)
     local rows = self.rooms[key]
-    local x = math.floor(position.x - room_x * ROOM_WIDTH) + 1
-    local z = math.floor(position.z - room_z * ROOM_HEIGHT) + 1
-    local inside = rows and x >= 1 and x <= ROOM_WIDTH and z >= 1 and z <= ROOM_HEIGHT
-    local best = inside and rows[z][x] or nil
-    local ground = best ~= nil and not self.blocked[key][z][x]
+    local x, z = cell_x - room_x * ROOM_WIDTH + 1, cell_z - room_z * ROOM_HEIGHT + 1
+    if not rows or rows[z][x] == nil then return nil, false end
+    return rows[z][x], not self.blocked[key][z][x]
+end
+
+-- The authored cells under a feet point, each with its level and whether it is ground now: a position
+-- is its feet in AoM's frame, and feet on a row edge stand on both rows (SupportGeometry.feet_cells)
+-- of the room whose source frame holds them (room_position). FFA's lower-8px-row probe lands in this
+-- set at every 8px-aligned position (issue 0184).
+function Terrain:feet_cells(position)
+    local cells, room_z = {}, math.floor(position.z / ROOM_HEIGHT)
+    for _, cell in ipairs(SupportGeometry.feet_cells(position)) do
+        local level, ground = self:_cell(cell.x, cell.z)
+        if level ~= nil and math.floor(cell.z / ROOM_HEIGHT) == room_z then
+            cells[#cells + 1] = { x = cell.x, z = cell.z, level = level,
+                ground = ground and not self.closed[cell.x .. "," .. cell.z] }
+        end
+    end
+    return cells
+end
+
+local function joined(cell, footing)
+    if footing == nil then return true end
+    for _, from in ipairs(footing) do
+        if math.abs(cell.x - from.x) + math.abs(cell.z - from.z) <= 1 then return true end
+    end
+    return false
+end
+
+-- The cell an actor's feet stand on: ground at `level` (default the position's own y) first, then any
+-- ground, then the floor under the point. With `footing`, the ground cells a step leaves, only ground
+-- that is one of them or shares an edge with one counts, so feet on an edge cannot cut a corner.
+function Terrain:standing_cell(position, level, footing)
+    level = level or position.y
+    local own, ground, under
+    for _, cell in ipairs(self:feet_cells(position)) do
+        under = under or cell
+        if cell.ground and joined(cell, footing) then
+            ground = ground or cell
+            if cell.level == level then own = own or cell end
+        end
+    end
+    return own or ground or under
+end
+
+-- The ground cells an actor at `position` stands on at `level`; nil when it stands on none.
+function Terrain:_footing(position, level)
+    local footing = {}
+    for _, cell in ipairs(self:feet_cells(position)) do
+        if cell.ground and cell.level == level then footing[#footing + 1] = cell end
+    end
+    return #footing > 0 and footing or nil
+end
+
+-- The floor at a position and whether it is ground; a support that wins over its cell is ground.
+function Terrain:_surface(position, level, footing)
+    local cell = self:standing_cell(position, level, footing)
+    local best = cell and cell.level
+    local ground = cell ~= nil and cell.ground and joined(cell, footing)
     -- Source-projected supports affect presentation Z, not the map-space floor query.
     for _, support in ipairs(self.supports) do
         if (best == nil or support.level > best)
@@ -221,7 +274,6 @@ function Terrain:_surface(position)
             best, ground = support.level, true
         end
     end
-    if self.closed[math.floor(position.x) .. "," .. math.floor(position.z)] then ground = false end
     return best, ground
 end
 
@@ -242,12 +294,9 @@ end
 
 -- Whether a map cell is authored ground, before any story closure; nil where it has no floor.
 function Terrain:cell_walkable(cell_x, cell_z)
-    local room_x, room_z = math.floor(cell_x / ROOM_WIDTH), math.floor(cell_z / ROOM_HEIGHT)
-    local key = room_key(room_x, room_z)
-    local rows = self.rooms[key]
-    local x, z = cell_x - room_x * ROOM_WIDTH + 1, cell_z - room_z * ROOM_HEIGHT + 1
-    if not rows or rows[z][x] == nil then return nil end
-    return not self.blocked[key][z][x]
+    local level, ground = self:_cell(cell_x, cell_z)
+    if level == nil then return nil end
+    return ground
 end
 
 -- A story tile mutation closes a map cell's ground, or lifts that closure (love/game/room_tile_mutation.lua).
@@ -332,10 +381,11 @@ end
 
 function Terrain:floor_for_step(from, destination)
     local source_level = self:floor_at(from)
-    local destination_level = self:ground_at(destination)
-    if source_level == nil or destination_level == nil then
-        return nil
-    end
+    if source_level == nil then return nil end
+    -- On a row edge the destination stands at the step's level, on ground joined to where it starts.
+    local destination_level, ground = self:_surface(destination, source_level,
+        self:_footing(from, source_level))
+    if not ground then return nil end
     if source_level == destination_level or self:_climb_allows(from, destination, source_level, destination_level) then
         return destination_level
     end

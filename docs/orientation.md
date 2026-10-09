@@ -112,7 +112,11 @@ ROM bytes are never committed and are not retained as a second gameplay state au
 - love/game/window_transition.lua owns source-timed window rows.
 - love/game/save_controller.lua owns user-facing save/load transactions.
 - love/world/terrain.lua owns one map's walkability: a step lands on ground (a floor not marked `x` blocked)
-  and keeps its level, or crosses a climb's guest path between exactly its two levels.
+  and keeps its level, or crosses a climb's guest path between exactly its two levels. A position is
+  the actor's feet in AoM's frame; feet on a row edge stand on both rows of their room
+  (`Terrain:standing_cell`, own level first, no corner cuts), so they reach a north or south wall's
+  line, where FFA fires door touches and lands players. FFA's lower-8px-row probe is one of those
+  cells at every 8px-aligned position (issue 0184).
   data/diorama/terrain/README.md is the authoring guide.
 - love/world/walkability.lua is the one query actors use: terrain ground and steps, then the props
   on that ground. FFA's per-tile collision is not a walkability authority; an object's collision

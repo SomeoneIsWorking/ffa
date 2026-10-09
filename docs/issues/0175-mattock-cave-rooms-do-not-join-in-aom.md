@@ -1,7 +1,7 @@
 ---
 id: 175
 title: The Mattock cave's AoM rooms do not join, and 00(9,5)'s cave mouth has no AoM ground
-status: open
+status: resolved
 symptom: In map $0D the player cannot walk between 0D(0,5), 0D(0,6) and 0D(0,7), and cannot reach 00(9,5)'s cave touch, so the cave is entered only at 00(9,6) and 0D(0,5) only by script_039b's load.
 tags: love,world,terrain,maps,S005,S015
 created: 2026-10-09
@@ -25,20 +25,13 @@ were lost. With the rooms placed by their real extent (`tools/aom_world_import.p
 698154ac... -> f875e993...), `room_draft.py --map 0d batch 0,5 0,6 0,7` drafts open seams
 0D(0,5) south (4..5,7) to 0D(0,6) to 0D(0,7) north (4..5,0), 0 violations, 80 judged cells, 0 over.
 
-## Gap
+## Resolution
 
-- The corrected drafts are not promoted. Promoted, script_039c's arrival at 0D(0,7) (8.5, 7.0) lies
-  on AoM's south wall row under the terrain's cell rule and the player cannot move (issue 0184). The
-  committed 0D rooms are still the old drafts, which `room_draft.py --map 0d check` now fails against
-  the corrected reference (2, 78 and 70 violations).
-- AoM's M0000_09_05 `in_01` (the box over FFA's script_039b at 00(9,5) touch (6,4)) is commented
-  out, and the authored 00(9,5) has no walkable cell at rows 0-4. FFA's other cave mouth is
-  unreachable on foot.
+Issue 0184 settled the arrival: feet on the south wall row's edge stand on the row north of it. The
+re-drafts are promoted (`room_draft.py --map 0d batch 0,5 0,6 0,7`, 0 violations each, then
+`promote`); 0D(0,5) is unchanged, 0D(0,6) and 0D(0,7) open their seams at columns 4..5.
+`love/app/cave_route_selftest.lua` walks in at 00(9,6), north from script_039c's arrival through
+0D(0,6) to 0D(0,5)'s rock-closed doorway, and after the Mattock clears rock (4,6) south through the
+whole cave onto script_039e back to 00(9,6).
 
-`love/app/cave_route_selftest.lua` walks in at 00(9,6) and back, and reaches 0D(0,5) through
-script_039b's own `$F4`.
-
-## Proper fix
-
-Fix issue 0184, then re-draft and promote 0D(0,5..7) and walk the route 0D(0,7) -> 0D(0,5) in
-`cave_route_selftest.lua`.
+00(9,5)'s cave mouth, which has no AoM box and no ground the spawn reaches, is issue 0185.

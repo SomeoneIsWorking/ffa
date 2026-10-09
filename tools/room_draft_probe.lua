@@ -10,7 +10,7 @@
 --   room X Z                  bound the reach search to this room (repeatable)
 --   target X Z                the drafted room whose climbs are checked
 --   reach X Z                 report every cell of this room some loaded climb's corridor reaches
---   floor X Z                 report floor_at and ground_at at this map position
+--   floor X Z                 report floor_at, ground_at and the standing cell at this map position
 --   start X Z                 start a reach search here (map position)
 --   spawn                     start a reach search at the New Game spawn; `spawn-map MM` when it is
 --                             on another map
@@ -126,8 +126,9 @@ local function value(level)
     return level and string.format("%.17g", level) or "nil"
 end
 for _, query in ipairs(floors) do
-    io.write(string.format("floor %.17g %.17g %s %s\n", query.x, query.z, value(world:floor_at(query)),
-        value(world:ground_at(query))))
+    local cell = world:standing_cell(query)
+    io.write(string.format("floor %.17g %.17g %s %s %s\n", query.x, query.z, value(world:floor_at(query)),
+        value(world:ground_at(query)), cell and string.format("%d %d", cell.x, cell.z) or "- -"))
 end
 
 local function cell_of(point)
@@ -158,27 +159,30 @@ if target then
             io.write(string.format("path %d %d %d %s\n", climb_index, cell.x, cell.z,
                 level and string.format("%.17g", level) or "nil"))
         end
+        -- A corridor point touches every cell its feet would stand on there (Terrain:feet_cells).
         local reach = climb.half_width + STEP + 1
-        for cz = math.floor(math.min(climb.start_z, climb.end_z) - reach),
-                math.floor(math.max(climb.start_z, climb.end_z) + reach) do
-            for cx = math.floor(math.min(climb.start_x, climb.end_x) - reach),
-                    math.floor(math.max(climb.start_x, climb.end_x) + reach) do
-                if not on_path[cx .. "," .. cz] then
-                    local touched = {}
-                    for j = 0, 15 do
-                        for i = 0, 15 do
-                            local point = { x = cx + i * STEP, z = cz + j * STEP }
-                            local level = world:floor_at(point)
-                            if (level == climb.bottom or level == climb.top) and Terrain.climb_contains(climb, point) then
-                                touched[level] = true
-                            end
+        local touched = {}
+        for j = math.floor((math.min(climb.start_z, climb.end_z) - reach) / STEP),
+                math.ceil((math.max(climb.start_z, climb.end_z) + reach) / STEP) do
+            for i = math.floor((math.min(climb.start_x, climb.end_x) - reach) / STEP),
+                    math.ceil((math.max(climb.start_x, climb.end_x) + reach) / STEP) do
+                local point = { x = i * STEP, z = j * STEP }
+                if Terrain.climb_contains(climb, point) then
+                    for _, cell in ipairs(world:feet_cells(point)) do
+                        local key = cell.x .. "," .. cell.z
+                        if not on_path[key] and (cell.level == climb.bottom or cell.level == climb.top) then
+                            touched[key .. "," .. cell.level] = cell
                         end
-                    end
-                    for level in pairs(touched) do
-                        io.write(string.format("touch %d %d %d %.17g\n", climb_index, cx, cz, level))
                     end
                 end
             end
+        end
+        local keys = {}
+        for key in pairs(touched) do keys[#keys + 1] = key end
+        table.sort(keys)
+        for _, key in ipairs(keys) do
+            local cell = touched[key]
+            io.write(string.format("touch %d %d %d %.17g\n", climb_index, cell.x, cell.z, cell.level))
         end
     end
 end
@@ -220,10 +224,10 @@ if #starts > 0 then
         end,
     }
     local seen, links = {}, {}
+    -- A step links the cells the feet stand on before and after it.
     local function on_step(from, reached)
-        local ax, az = cell_of(from)
-        local bx, bz = cell_of(reached)
-        if ax ~= bx or az ~= bz then links[string.format("%d %d %d %d", ax, az, bx, bz)] = true end
+        local a, b = world:standing_cell(from), world:standing_cell(reached)
+        if a.x ~= b.x or a.z ~= b.z then links[string.format("%d %d %d %d", a.x, a.z, b.x, b.z)] = true end
     end
     for _, start in ipairs(starts) do
         local level = world:floor_at(start)

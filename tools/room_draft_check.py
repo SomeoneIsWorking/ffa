@@ -97,6 +97,8 @@ class ProbeResult:
     def __init__(self) -> None:
         self.floors: dict[tuple[float, float], float | None] = {}
         self.grounds: dict[tuple[float, float], float | None] = {}
+        # The cell the feet stand on at each floor point (Terrain:standing_cell); None with no floor.
+        self.cells: dict[tuple[float, float], tuple[int, int] | None] = {}
         self.climbs: dict[int, tuple[float, ...]] = {}
         self.paths: dict[int, list[tuple[int, int, float | None]]] = {}
         self.touches: list[tuple[int, int, int, float]] = []
@@ -141,6 +143,7 @@ def probe(overlay: Overlay, rooms, target: tuple[int, int] | None, floors, start
             point = (float(fields[0]), float(fields[1]))
             result.floors[point] = level_value(fields[2])
             result.grounds[point] = level_value(fields[3])
+            result.cells[point] = None if fields[4] == "-" else (int(fields[4]), int(fields[5]))
         elif kind == "climb":
             result.climbs[int(fields[0])] = tuple(float(value) for value in fields[1:])
         elif kind == "path":
@@ -316,8 +319,8 @@ def evaluate(target: tuple[int, int], walkable, joined, authored, result: ProbeR
                                 f"level {level:g}")
     if expected is not None:
         overridden: dict[tuple[int, int], set] = {}
-        for (px, pz), floor in result.floors.items():
-            cell = (int(px // 1), int(pz // 1))
+        for point, floor in result.floors.items():
+            cell = result.cells[point]
             if cell in inside and floor != expected[cell[1] - target[1] * ROOM_H][cell[0] - target[0] * ROOM_W]:
                 overridden.setdefault(cell, set()).add(floor)
         for cell, floors in sorted(overridden.items()):
@@ -325,8 +328,8 @@ def evaluate(target: tuple[int, int], walkable, joined, authored, result: ProbeR
                                     f"in part, not the drafted level: a map-space support overrides it")
     marked = set()
     for point, floor in result.floors.items():
-        cell = (int(point[0] // 1), int(point[1] // 1))
-        if floor is not None and (result.grounds[point] is None) == walkable(cell):
+        cell = result.cells[point]
+        if cell is not None and floor is not None and (result.grounds[point] is None) == walkable(cell):
             marked.add(cell)
     for cell in sorted(marked & inside):
         check.violations.append(f"{local(cell)} is {'walkable' if walkable(cell) else 'blocked'} but its "

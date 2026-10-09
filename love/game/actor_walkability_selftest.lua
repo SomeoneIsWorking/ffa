@@ -40,7 +40,9 @@ local function check_marker()
     assert(not refused, "a blocked marker on a cell with no floor is refused")
 end
 
--- (7,5): tile (2,8) is FFA open land on AoM water; (2,2) is AoM ground FFA closes.
+-- (7,5): tile (2,9) puts the feet inside AoM's row-5 water strip; tile (2,8) puts them on the strip's
+-- north edge, and checkNpcPotentialPlacement 03:449D probes its 8px row 9, metatile row 4, open land
+-- on AoM ground; (2,2) is AoM ground FFA closes.
 local function check_placement(filesystem, rom)
     local world = Terrain.from_filesystem(filesystem, "data/diorama/terrain", 0x00)
     local props = PropCollision.new(Props.from_filesystem(filesystem, "data/diorama/props/00.props",
@@ -49,22 +51,27 @@ local function check_placement(filesystem, rom)
     assert(definition.collision_byte % 8 == 1, "NPC $10 collides as land")
     local placement = Placement.new(world, props, { [0x10] = definition }, { x = 7, z = 5 })
     local far = { x = -100, y = -100 }
-    local water = placement:allow(0x10, { x = 2, y = 8 }, far)
+    local water = placement:allow(0x10, { x = 2, y = 9 }, far)
     assert(water.ok and not water.allowed and water.reason == "authored_ground",
-        "a spawn on AoM water is refused where FFA's land bits allow it")
+        "a spawn standing in AoM's water is refused")
+    local shore = placement:allow(0x10, { x = 2, y = 8 }, far)
+    assert(shore.ok and shore.allowed, "a spawn whose feet touch the water's edge stands on the land north of it")
     local ground = placement:allow(0x10, { x = 2, y = 2 }, far)
     assert(ground.ok and ground.allowed, "a spawn on AoM ground is accepted where FFA's tiles refuse it")
     local free = Placement.new(world, props, { [0x10] = { collision_byte = 0x80 } }, { x = 7, z = 5 })
-    assert(free:allow(0x10, { x = 2, y = 8 }, far).allowed, "collision mode 0 ignores the world")
+    assert(free:allow(0x10, { x = 2, y = 9 }, far).allowed, "collision mode 0 ignores the world")
 
-    -- NPC $10 at (1,4) of (7,5), grid-aligned: south is the water strip, north is level-0 ground.
-    local function step(direction)
-        return NpcMotion.dispatch({ direction = direction, phase = 0, position = { x = 71.5, y = 0, z = 44.5 },
-            source = { x = 24, y = 72 }, object_speed = 8, collision_flags = definition.collision_byte,
+    -- NPC $10 in (7,5) column 1, grid-aligned. From source y 72 a south step reaches the water strip's
+    -- north edge (y 80; FFA probes 8px row 9, metatile row 4); from there the next south step would put
+    -- the feet inside the strip (FFA probes row 10, metatile row 5) and is refused.
+    local function step(direction, z, y)
+        return NpcMotion.dispatch({ direction = direction, phase = 0, position = { x = 71.5, y = 0, z = z },
+            source = { x = 24, y = y }, object_speed = 8, collision_flags = definition.collision_byte,
             floor_query = Walkability.step_query(world, props) })
     end
-    local south, north = step(8), step(4)
-    assert(south.ok and south.movement == "authored_obstruction" and north.ok and north.position.z == 44)
+    local shore, south, north = step(8, 44.5, 72), step(8, 45, 80), step(4, 44.5, 72)
+    assert(shore.ok and shore.position.z == 45 and south.ok and south.movement == "authored_obstruction"
+        and north.ok and north.position.z == 44)
 end
 
 local function check_mutation()

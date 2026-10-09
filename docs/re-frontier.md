@@ -818,3 +818,11 @@ entries; the fix belongs in the shared tool.
 - where: love/game/message_decoder.lua, love/game/message_controller.lua, love/render/message.lua, love/game/script_events.lua, love/game/room_story_session.lua, love/app/chest_session.lua
 - gap:
 - notes:
+
+### love-object-occupancy — LÖVE object occupancy: FFA's lower-8px-row walk probe mapped onto AoM's feet-frame terrain
+- status: re-verified
+- deps: love-touch-triggers
+- evidence: Read: getObjectPositionAndCollisionInfo 00:0678 gives D=(y>>3)-2, E=(x>>3)-1 from the raw OAM anchor (sprite x-8..x+7, y-16..y-1); the four move branches 00:0716/074B/0783/07BA step D or E by the direction, and checkObjectTileCollisions 00:18C0 adds 1 to D and tests columns E and E+1 together, only when (x|y)&7==0. So FFA probes the 8px row next to the object's lower 8px row floor(y/8)-1 across its 16px span; call_00_1815 00:1822 and checkNpcPotentialPlacement 03:449D use the same row; checkPlayfieldBoundaryCollision 04:400E keeps the player at y 16..128. Oracle 2026-10-09: ffa --explore over tests/fixtures/ingame.log tracing $067F and $18C7 gave 1301 player probes, all 8px-aligned, all at the lower row -1/+1 or left column -1/+1 (north 248, west 299, east 419, south 335). love/world/terrain_occupancy_selftest.lua checks eight of them against Terrain:feet_cells.
+- where: love/world/terrain.lua (feet_cells, standing_cell), love/world/support_geometry.lua (feet_cells)
+- gap: FFA tests a 16px span in x with an AND of both columns; the terrain keeps the feet column floor(x). Between 8px grid points the remake moves per pixel where FFA continues a committed move.
+- notes: The terrain's mask is AoM's (G001), a feet frame half a cell south of FFA's lower row; issue 0184 records why the mask stays in the feet frame.
