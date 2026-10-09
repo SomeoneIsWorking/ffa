@@ -17,6 +17,10 @@ function SessionSnapshot.capture(app)
     if app.level_up and app.level_up:is_active() then
         return failure("cannot save during a level-up transition")
     end
+    -- A save holds an authored position; offstage the player has none.
+    if app.room_session and app.room_session:offstage() then
+        return failure("cannot save offstage")
+    end
     local save_stats = app.player_effects.stat_buff:stats_for_save(app.player_stats.values)
     if not save_stats.ok then return save_stats end
     local position = app.simulation.position

@@ -19,6 +19,7 @@ local MODULES = {
     "love.game.player_form_selftest",
     "love.game.player_shield_contact_reaction_selftest",
     "love.game.room_story_visual_effects_selftest",
+    "love.game.room_load_sequence_selftest",
     "love.game.room_story_player_step_selftest",
     "love.game.room_setup_runtime_selftest",
     "love.game.room_story_runner_selftest",

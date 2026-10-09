@@ -59,6 +59,7 @@ local OP = {
     [0xA1] = { name = "player_on_chocobot", shape = "none", handler = 0x01A3 },  -- scriptOpCodePlayerOnChocobot, bank00 $01A3
     [0xB0] = { name = "set_room_tile", shape = "room_tile", handler = 0x0F1E },  -- scriptOpCodeSetRoomTile, bank00 $0F1E
     [0xBA] = { name = "special_effect", shape = "special_effect", handler = 0x0EB2 },  -- scriptOpCodeCreateEffect, bank00 $0EB2
+    [0xBC] = { name = "fade_to_normal", shape = "none", handler = 0x10DC },  -- scriptOpCodeFadeToNormal, bank00 $10DC
     [0xBD] = { name = "fade_to_black", shape = "none", handler = 0x1046 },  -- scriptOpCodeFadeToBlack, bank00 $1046
     [0xBF] = { name = "flash_screen", shape = "none", handler = 0x0FE0 },  -- scriptOpCodeFlashScreen, bank00 $0FE0
     [0xC0] = { name = "full_heal", shape = "none", handler = 0x3947 },
@@ -81,6 +82,8 @@ local OP = {
     [0xDA] = { name = "set_flag", shape = "u8", handler = 0x3BD0 },  -- scriptOpCodeSetFlag, bank00 $3BD0
     [0xDB] = { name = "clear_flag", shape = "u8", handler = 0x3BDA },  -- scriptOpCodeClearFlag, bank00 $3BDA
     [0xF0] = { name = "delay", shape = "u8", handler = 0x3BF9 },  -- scriptOpCodeDelay, bank00 $3BF9
+    [0xF3] = { name = "load_room_instant", shape = "room_load", handler = 0x11CE },  -- scriptOpCodeLoadRoomInstant, bank00 $11CE
+    [0xF4] = { name = "load_room", shape = "room_load", handler = 0x11B7 },  -- scriptOpCodeLoadRoom, bank00 $11B7
     [0xF1] = { name = "full_heal", shape = "none", handler = 0x3947 },
     [0xF2] = { name = "full_heal", shape = "none", handler = 0x3947 },
     [0xF5] = { name = "full_heal", shape = "none", handler = 0x3947 },
@@ -336,6 +339,19 @@ local function decode_one(rom, source)
             if not y then return failure(err) end
             cursor = cursor + 3
             instruction.tile, instruction.x, instruction.y = tile, x, y
+        elseif shape == "room_load" then
+            -- B = map and C = room at 00:11B7/00:11CE; drawRoomFromMap 01:4387 splits the room byte into
+            -- x (high nibble) and y (low nibble); the final setup reads tile x then tile y.
+            local operands = {}
+            for index, label in ipairs({ "map", "room", "tile x", "tile y" }) do
+                local value, err = read_byte(rom, cursor + index - 1, limit, "sLOAD_ROOM " .. label)
+                if not value then return failure(err) end
+                operands[index] = value
+            end
+            cursor = cursor + 4
+            instruction.map, instruction.room = operands[1], operands[2]
+            instruction.room_x, instruction.room_y = math.floor(operands[2] / 0x10), operands[2] % 0x10
+            instruction.tile_x, instruction.tile_y = operands[3], operands[4]
         elseif shape == "special_effect" then
             -- specialEffectInit (bank00 $0ece) reads A = effect frame, then E = column, then D = row.
             local effect, err = read_byte(rom, cursor, limit, "sCREATE_EFFECT frame")
@@ -448,6 +464,13 @@ function Program.validate(program)
             if size ~= 4 or not valid_byte(instruction.tile)
                 or not valid_byte(instruction.x) or not valid_byte(instruction.y) then
                 return failure("room story room-tile instruction has invalid size or bytes")
+            end
+        elseif shape == "room_load" then
+            if size ~= 5 or not valid_byte(instruction.map) or not valid_byte(instruction.room)
+                or not valid_byte(instruction.tile_x) or not valid_byte(instruction.tile_y)
+                or instruction.room_x ~= math.floor(instruction.room / 0x10)
+                or instruction.room_y ~= instruction.room % 0x10 then
+                return failure("room story room-load instruction has invalid size or bytes")
             end
         elseif shape == "special_effect" then
             if size ~= 4 or not valid_byte(instruction.effect)

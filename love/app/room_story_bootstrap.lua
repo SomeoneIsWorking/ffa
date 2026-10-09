@@ -8,15 +8,15 @@ local RoomStorySpecialEffect = require("love.game.room_story_special_effect")
 local RoomStoryPlayerStep = require("love.game.room_story_player_step")
 local RoomStoryVisualEffects = require("love.game.room_story_visual_effects")
 local RoomTileMutation = require("love.game.room_tile_mutation")
+local RoomLoad = require("love.app.room_load")
+local RoomLoadSequence = require("love.game.room_load_sequence")
 
 local Bootstrap = {}
 
--- Starts one of the area's stories (entry, exit or all-enemies-defeated) in that area's context.
-function Bootstrap.start(app, current, story, facing_index)
-    local source, programs = story.source, story.programs
-    if type(source) ~= "table" or type(programs) ~= "table" then
-        return { ok = false, error = "room story bootstrap requires a story source and its programs" }
-    end
+-- The owners bound to the room a story runs in: NPC table and spawns, room tiles, script NPC movement
+-- and the $BA anchor. An offstage area has no room, so it has none of them.
+function Bootstrap.area_owners(app, current)
+    if not current.room then return {} end
     local story_spawns, spawn_error = RoomStorySpawns.new(current.spawns,
         app.room_session.npcs, current.lifecycle, app.prop_collision, current.room,
         app.simulation, app.world, app.random_state,
@@ -27,7 +27,7 @@ function Bootstrap.start(app, current, story, facing_index)
         function(entry)
             return app.npc_runtime:attach_actor(entry)
         end)
-    if not story_spawns then return { ok = false, error = spawn_error } end
+    if not story_spawns then return nil, spawn_error end
     local function set_room_tile(command)
         if not app.room_art_runtime then
             return { ok = false, error = "room story room-tile operation has no art runtime" }
@@ -37,35 +37,61 @@ function Bootstrap.start(app, current, story, facing_index)
         if changed.ok then app.map_art = changed.art end
         return changed
     end
+    -- The guest's script-driven NPC movement: checkForFollower, scriptObjectBehaviorMove and the
+    -- bank03 objectBehaviorMove behind them. Its seams are the host's -- the live NPC runtime by
+    -- runtime record, the follower predicate, the authored floor under a step and the source-pixel
+    -- projection -- so the movement owner holds the queue and nothing else.
+    local npc_movement, npc_movement_error = RoomStoryMovement.from_room(app, current)
+    if not npc_movement then return nil, npc_movement_error end
+    -- $BA launches into the player's own attack table; its frames come from attackFrames in the ROM.
+    local special_effect = RoomStorySpecialEffect.new(app.attack_runtime,
+        function(frame_type) return AttackAssets.decode_animation_frame(app.rom_bytes, frame_type) end,
+        current.room)
+    return { story_spawns = story_spawns, set_room_tile = set_room_tile, npc_movement = npc_movement,
+        special_effect = special_effect }
+end
+
+-- Starts one of the area's stories (entry, exit or all-enemies-defeated) in that area's context.
+function Bootstrap.start(app, current, story, facing_index)
+    local source, programs = story.source, story.programs
+    if type(source) ~= "table" or type(programs) ~= "table" then
+        return { ok = false, error = "room story bootstrap requires a story source and its programs" }
+    end
+    local area, area_error = Bootstrap.area_owners(app, current)
+    if not area then return { ok = false, error = area_error } end
     local player_step, player_step_error = RoomStoryPlayerStep.new(app.simulation, app.world)
     if not player_step then return { ok = false, error = player_step_error } end
     local visual_effects = RoomStoryVisualEffects.new()
     local function visual_effect(command)
         if command.op == "tick_visual_effect" then return visual_effects:tick() end
         if command.op == "fade_to_black" then return visual_effects:start_fade_to_black() end
+        if command.op == "fade_to_normal" then return visual_effects:start_fade_to_normal() end
         if command.op == "flash_screen" then return visual_effects:start_flash_screen() end
         if command.op == "shake_screen" then return visual_effects:start_shake_screen() end
         return { ok = false, error = "unknown room story visual effect " .. tostring(command.op) }
     end
-    -- The guest's script-driven NPC movement: checkForFollower, scriptObjectBehaviorMove and the
-    -- bank03 objectBehaviorMove behind them. Its seams are the host's -- the live NPC runtime by
-    -- runtime record, the follower predicate, the authored floor under a step and the source-pixel
-    -- projection -- so the movement owner holds the queue and nothing else.
-    local npc_movement, npc_movement_error = RoomStoryMovement.from_room(app, current)
-    if not npc_movement then return { ok = false, error = npc_movement_error } end
-    -- $BA launches into the player's own attack table; its frames come from attackFrames in the ROM.
-    local special_effect = RoomStorySpecialEffect.new(app.attack_runtime,
-        function(frame_type) return AttackAssets.decode_animation_frame(app.rom_bytes, frame_type) end,
-        current.room)
-    local events = RoomStoryEvents.new(app.progression, app.inventory, app.player_status,
-        story_spawns, set_room_tile, function() return player_step:start() end,
+    local events
+    -- The load moves the script to the target room, so its area-bound owners follow it there.
+    local function place(command)
+        local placed = RoomLoad.place(app, command)
+        if not placed.ok then return placed end
+        local moved, moved_error = Bootstrap.area_owners(app, placed.current)
+        if not moved then return { ok = false, error = moved_error } end
+        events:bind_area(moved.story_spawns, moved.set_room_tile, moved.npc_movement, moved.special_effect)
+        return placed
+    end
+    local room_load, room_load_error = RoomLoadSequence.new(visual_effects, place,
+        function(request) return app.audio_session:sound_effect(request) end)
+    if not room_load then return { ok = false, error = room_load_error } end
+    events = RoomStoryEvents.new(app.progression, app.inventory, app.player_status,
+        area.story_spawns, area.set_room_tile, function() return player_step:start() end,
         function() return player_step:tick() end,
         function(command)
             local form = command.op == "player_on_chocobot" and "chocobot" or "chocobo"
             return app.simulation:set_form(form)
         end,
         visual_effect, app.audio_session, app.player_vitals, app.player_mana, app.random_state,
-        npc_movement, special_effect)
+        area.npc_movement, area.special_effect, room_load)
     local runner = RoomStoryRunner.new(programs, events)
     if runner.error ~= "" then return { ok = false, error = runner.error } end
     local session, session_error = RoomStorySession.new(app.world, app.simulation,
@@ -74,7 +100,7 @@ function Bootstrap.start(app, current, story, facing_index)
     local started = session:start(source, facing_index[app.simulation.facing])
     if not started.ok then return started end
     return { ok = true, started = true, session = session, events = events,
-        visual_effects = visual_effects, npc_movement = npc_movement }
+        visual_effects = visual_effects, npc_movement = area.npc_movement }
 end
 
 return Bootstrap

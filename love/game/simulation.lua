@@ -101,10 +101,9 @@ function Simulation:tick(actions)
     return true
 end
 
-function Simulation:apply_script_touch(position, direction)
-    local facing = ({ [1] = Simulation.FACING.east, [2] = Simulation.FACING.west,
-        [4] = Simulation.FACING.north, [8] = Simulation.FACING.south })[direction]
-    if not facing or type(position) ~= "table" then return false end
+-- Puts the player at a position standing, keeping the facing (showPlayerAtTile 01:44A5 reuses it).
+function Simulation:place(position)
+    if type(position) ~= "table" then return false end
     for _, axis in ipairs({ "x", "y", "z" }) do
         local value = position[axis]
         if type(value) ~= "number" or value ~= value or math.abs(value) == math.huge then
@@ -112,7 +111,15 @@ function Simulation:apply_script_touch(position, direction)
         end
     end
     self.position = copy_position(position)
-    self.facing, self.walking = facing, false
+    self.walking = false
+    return true
+end
+
+function Simulation:apply_script_touch(position, direction)
+    local facing = ({ [1] = Simulation.FACING.east, [2] = Simulation.FACING.west,
+        [4] = Simulation.FACING.north, [8] = Simulation.FACING.south })[direction]
+    if not facing or not self:place(position) then return false end
+    self.facing = facing
     return true
 end
 

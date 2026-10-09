@@ -1,6 +1,8 @@
 local Terrain = {}
 Terrain.__index = Terrain
 local SupportGeometry = require("love.world.support_geometry")
+-- The guest map this connected world authors; terrain files are named <map>-<room x>-<room y>.terrain.
+Terrain.MAP = 0x00
 
 local ROOM_WIDTH = 10
 local ROOM_HEIGHT = 8
@@ -187,7 +189,9 @@ function Terrain.from_filesystem(fs, root)
     local terrain = Terrain.new()
     local files = fs:list(root)
     for _, filename in ipairs(files) do
-        local room_x, room_z = filename:match("^00%-(%x%x)%-(%x%x)%.terrain$")
+        local map, room_x, room_z = filename:match("^(%x%x)%-(%x%x)%-(%x%x)%.terrain$")
+        assert(map == nil or tonumber(map, 16) == Terrain.MAP, string.format(
+            "%s/%s authors map $%s, which has no connected world (docs/issues/0168)", root, filename, tostring(map)))
         if room_x then
             local path = root .. "/" .. filename
             terrain:_parse_room(tonumber(room_x, 16), tonumber(room_z, 16), fs:read(path), path)
@@ -227,6 +231,11 @@ function Terrain:_surface(position)
     end
     if self.closed[math.floor(position.x) .. "," .. math.floor(position.z)] then ground = false end
     return best, ground
+end
+
+-- Whether this world authors a guest room: its map is this world's and the room has a terrain file.
+function Terrain:has_room(map, room)
+    return map == Terrain.MAP and type(room) == "table" and self.rooms[room_key(room.x, room.z)] ~= nil
 end
 
 function Terrain:floor_at(position)

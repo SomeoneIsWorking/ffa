@@ -17,14 +17,15 @@ Events.__index = Events
 -- than reached into, and its result carries the advance decision the runner obeys (`queued`), so no
 -- part of the queue or the stall lives here.
 -- `special_effect` is love/game/room_story_special_effect.lua, the owner of $BA's two states.
+-- `room_load` is love/game/room_load_sequence.lua, the owner of $F3/$F4's steps.
 function Events.new(progression, inventory, status, story_spawns, on_room_tile, on_player_step_start,
     on_player_step_tick, on_player_form, on_visual_effect, audio, vitals, mana, random, npc_movement,
-    special_effect)
-    local self = setmetatable({ music_requests = {}, story_spawns = story_spawns,
-        on_room_tile = on_room_tile, on_player_step_start = on_player_step_start,
+    special_effect, room_load)
+    local self = setmetatable({ music_requests = {}, on_player_step_start = on_player_step_start,
         on_player_step_tick = on_player_step_tick, on_player_form = on_player_form,
         on_visual_effect = on_visual_effect, vitals = vitals, mana = mana, random = random,
-        npc_movement = npc_movement, special_effect = special_effect }, Events)
+        room_load = room_load }, Events)
+    self:bind_area(story_spawns, on_room_tile, npc_movement, special_effect)
     local function play_music(request)
         self.music_requests[#self.music_requests + 1] = request
         if audio == nil then return { ok = true, emitted = true } end
@@ -36,6 +37,13 @@ function Events.new(progression, inventory, status, story_spawns, on_room_tile, 
     end
     self.events = ScriptEvents.new(progression, inventory, play_music, status, play_sound_effect)
     return self
+end
+
+-- The owners bound to the room the script runs in. A room load moves the script to another room, so the
+-- host rebinds them there; an offstage room has none, and its operations refuse by name.
+function Events:bind_area(story_spawns, on_room_tile, npc_movement, special_effect)
+    self.story_spawns, self.on_room_tile = story_spawns, on_room_tile
+    self.npc_movement, self.special_effect = npc_movement, special_effect
 end
 
 -- scriptOpCodeFullHealDummyFA (bank00 $3947) copies wMaxHP into wHP outright, and
@@ -81,7 +89,8 @@ function Events:execute(command)
         end
         return self.on_player_form(command)
     end
-    if command.op == "fade_to_black" or command.op == "flash_screen" or command.op == "shake_screen" then
+    if command.op == "fade_to_black" or command.op == "fade_to_normal" or command.op == "flash_screen"
+        or command.op == "shake_screen" then
         if type(self.on_visual_effect) ~= "function" then
             return { ok = false, error = "room story visual effect has no presentation owner" }
         end
@@ -92,6 +101,12 @@ function Events:execute(command)
             return { ok = false, error = "room story special effect has no attack-table owner" }
         end
         return self.special_effect:start(command)
+    end
+    if command.op == "load_room" or command.op == "load_room_instant" then
+        if not self.room_load or type(self.room_load.start) ~= "function" then
+            return { ok = false, error = "room story room load has no room-load owner" }
+        end
+        return self.room_load:start(command)
     end
     if command.op == "set_room_tile" then
         if type(self.on_room_tile) ~= "function" then
@@ -136,6 +151,13 @@ function Events:tick_visual_effect()
         return { ok = false, error = "room story visual effect has no presentation owner" }
     end
     return self.on_visual_effect({ op = "tick_visual_effect" })
+end
+
+function Events:tick_room_load()
+    if not self.room_load or type(self.room_load.tick) ~= "function" then
+        return { ok = false, error = "room story room load has no room-load owner" }
+    end
+    return self.room_load:tick()
 end
 
 function Events:tick_special_effect()

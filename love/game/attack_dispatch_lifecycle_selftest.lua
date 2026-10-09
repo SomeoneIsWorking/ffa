@@ -159,7 +159,7 @@ local function zero_survivor_continuation_completes()
     check(runtime:begin(definition, definition.programs[1], 0, { x = 64, y = 64, z = 0 }, {}),
         "the launch answers nonzero")
 
-    runtime:_destroy_all()
+    runtime:destroy_all()
     for index = 1, AttackRuntime.SLOT_COUNT do
         local slot = runtime.slots[index]
         check(slot == nil or slot.function_state == 0,

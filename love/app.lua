@@ -22,7 +22,7 @@ local TitleScreen = require("love.game.title_screen")
 local TitleArtRender = require("love.render.title_art")
 local PresentationAssets = require("love.app.presentation_assets")
 local RomSetup = require("love.app.rom_setup")
-local ChestSession = require("love.app.chest_session")
+local RoomArea = require("love.app.room_area")
 local SessionBootstrap = require("love.app.session_bootstrap")
 local RoomStoryBootstrap = require("love.app.room_story_bootstrap")
 local Diorama = require("love.render.diorama")
@@ -33,6 +33,7 @@ local LevelUpRender = require("love.render.level_up")
 local MessageRender = require("love.render.message")
 local FfaFont = require("love.render.ffa_font")
 local StatusHud = require("love.render.status_hud")
+local OffstageRender = require("love.render.offstage")
 
 local App = {}
 App.__index = App
@@ -249,23 +250,13 @@ function App:activate_room(force)
     end
     if not activated.ok or not activated.changed then return activated end
     local current = activated.current
-    local chest_session, chest_error = ChestSession.new(current.lifecycle,
-        self.world, self.simulation, self.message_controller, self.room_session.runner)
-    if not chest_session then return { ok = false, error = chest_error } end
-    self.actors, self.targets = current.actors, current.actors
-    self.room_npc_lifecycle = current.lifecycle
-    self.chests = current.lifecycle.chests
-    self.chest_session = chest_session
-    self.room_story_session = nil
-    self.room_story_events = nil
-    self.room_story_visual_effects = nil
+    local installed = RoomArea.install(self, current)
+    if not installed.ok then return installed end
+    self.room_story_session, self.room_story_events, self.room_story_visual_effects = nil, nil, nil
     if current.entry_story then
         local story = self:start_room_story(current, current.entry_story)
         if not story.ok then return story end
     end
-    self.npc_runtime:set_targets(self.targets, self.world, self.random_state, self.behavior_table,
-        self.prop_collision, self.progression, current.spawn_types)
-    self.projectile_runtime:clear()
     return activated
 end
 
@@ -531,8 +522,9 @@ function App:update(delta_seconds)
             and self:advance_level_up(frame)
         local status_active = not chest_active and not message_active and not menu_active and not level_up_active
             and self:advance_status_window(self.input.held_buttons)
+        -- Offstage there is no authored world to simulate; only a load back to map $00 or a save load leaves.
         if not story_active and not chest_active and not message_active and not menu_active and not level_up_active
-            and not status_active then
+            and not status_active and not self.room_session:offstage() then
             self:tick_player_status()
             local timer_result = self.player_effects:advance_normal_timers()
             assert(timer_result.ok, timer_result.error)
@@ -664,8 +656,13 @@ function App:draw()
         end
         return
     end
-    Diorama.draw(self.world, self.simulation, width, height, self.props, self.actors,
-        self.projectile_runtime.projectiles, self.chests, self.map_art, self.room_story_visual_effects)
+    local offstage = self.room_session and self.room_session:offstage()
+    if offstage then
+        OffstageRender.draw(offstage, width, height)
+    else
+        Diorama.draw(self.world, self.simulation, width, height, self.props, self.actors,
+            self.projectile_runtime.projectiles, self.chests, self.map_art, self.room_story_visual_effects)
+    end
     local hud_drawn, hud_error = self.status_hud:draw({ hp = self.player_vitals.current_hp,
         mana = self.player_mana.current_mana, money = self.progression.money,
         will_charge = self.will_charge.charge }, width, height)

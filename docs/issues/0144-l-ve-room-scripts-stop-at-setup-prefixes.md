@@ -5,7 +5,7 @@ status: resolved
 symptom: Room entry executes only a subset of the source story suffix; player-step, chocobo-form, fade, and screen-shake operations remain explicit boundaries, so complete natural dialogue coverage is not established.
 tags: love,room,story,scripts,S017
 created: 2026-09-12
-updated: 2026-10-08
+updated: 2026-10-09
 state-items: S017
 ---
 
@@ -119,14 +119,15 @@ opcodes, down from 519. The individually ported count is 39.
 
 ## Still refusing, by name
 
-70 opcodes refuse with `opcode $xx at $yyyy is not ported (guest handler $hhhh)`;
+67 opcodes refuse with `opcode $xx at $yyyy is not ported (guest handler $hhhh)`;
 `tools/check_room_script_opcodes.py` prints the whole list by guest routine. The largest blocks are
 doors `$E0-$E7`, which need the `wDoorStates` bit plus `getDoorLocationPointers` metatile redraw. The
-others are room loads `$F3`/`$F4` at `00:11CE`/`00:11B7`, scrolls `$E8-$EB`, the eight NPC/follower
+others are `$EC` RunRoomScript after a load (issue 0169), scrolls `$E8-$EB`, the eight NPC/follower
 set-position rows (`$19` … `$99`), and the player-sprite and movement opcodes in `$81-$8F` and
-`$A2-$A6`.
+`$A2-$A6`. Room loads `$F3`/`$F4` and `$BC` FadeToNormal are ported (issue 0156).
 
-**511 real programs stop at one of these**, across 27 distinct opcodes (measured 2026-10-08).
+**289 real programs stop at one of these**, across 27 distinct opcodes (measured 2026-10-09; 511
+before the room loads, 328 of them at `$F4`). `$EC` is the largest wall at 85.
 
 `$DC`/`$DD` set `wWindowFlags` bit 1, which `drawText` consults to stop waiting for input. No LÖVE
 message owner reads that flag, so the opcode refuses rather than recording a flag nothing reads.

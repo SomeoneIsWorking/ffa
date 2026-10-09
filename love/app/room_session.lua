@@ -32,7 +32,17 @@ function RoomSession.from_rom(rom, obstruction, world, progression, inventory, r
         npcs = npcs, chest_assets = chest.assets, runner = chest.runner, world = world,
         progression = progression, random = random, behavior_table = behavior_table,
         history = ClearedHistory.new(), census = EnemyCensus.new(), departing_from = nil,
-        active_room = nil, current = nil }, RoomSession)
+        active_room = nil, current = nil, location = nil }, RoomSession)
+end
+
+-- Whether a guest location has an authored world to stand in. Only map $00 has one today (issue 0168).
+function RoomSession:authors(location)
+    return self.world:has_room(location.map, location.room)
+end
+
+-- The location the session stands in when no authored world holds it, or nil.
+function RoomSession:offstage()
+    return self.location and self.location.offstage and self.location or nil
 end
 
 function RoomSession:activate(position, force)
@@ -61,7 +71,7 @@ function RoomSession:activate(position, force)
         assert(self.progression:set_script_flag(RoomSession.RECENTLY_CLEARED_FLAG, previous_flag.set).ok)
         return failure(message)
     end
-    local entered = self:enter_history(room)
+    local entered = self:enter_history(Scripts.MAP_NUMBER, room)
     if not entered.ok then return refuse(entered.error) end
     local roster, roster_error = Roster.from_room(self.npcs, self.scripts, self.spawns,
         self.obstruction, room, position, self.world, self.progression, self.random, self.behavior_table)
@@ -81,6 +91,7 @@ function RoomSession:activate(position, force)
     if not committed.ok then return refuse(committed.error) end
     assert(self.census:prime(records).ok)
     self.active_room, self.departing_from = room, nil
+    self.location = { map = Scripts.MAP_NUMBER, room = { x = room.x, z = room.z }, offstage = false }
     self.current = { actors = roster.entries, lifecycle = lifecycle, respawn = respawn,
         spawn_types = roster.activation.spawn_types,
         spawns = roster.spawns,
@@ -96,11 +107,47 @@ function RoomSession:record(room)
     return self.scripts.rooms[room.z * 16 + room.x + 1]
 end
 
+-- $F3/$F4's room half, applied at the final setup: loadMap 00:26DC enters the cleared history
+-- (00:242B), drawRoom 01:474E primes the census while the old room's NPCs still exist, then
+-- removeNpcObjects 00:0375 destroys them. No entry script runs; $EC runs it. The NPC table selection
+-- persists, as wNpcTypes does. A location with no authored world is offstage: it has no room record.
+function RoomSession:load(location)
+    if type(location) ~= "table" or type(location.map) ~= "number" or type(location.room) ~= "table" then
+        return failure("room load requires a guest map and room")
+    end
+    if self.runner:is_active() then return failure("cannot load a room during an active chest script") end
+    local previous = self.current
+    if not previous then return failure("room load has no active area to leave") end
+    local records, records_error = previous.lifecycle:runtime_records()
+    if not records then return failure(records_error) end
+    local lifecycle, lifecycle_error = Lifecycle.new({}, self.chest_assets, self.random, self.world)
+    if not lifecycle then return failure(lifecycle_error) end
+    local authored = self:authors(location)
+    local record = authored and self:record(location.room) or nil
+    local respawn
+    if record then
+        local respawn_error
+        respawn, respawn_error = PassiveRespawn.new(record, {}, {}, lifecycle, self.npcs, self.world)
+        if not respawn then return failure(respawn_error) end
+    end
+    local entered = self:enter_history(location.map, location.room)
+    if not entered.ok then return entered end
+    assert(self.census:prime(records).ok)
+    local room = { x = location.room.x, z = location.room.z }
+    self.location = { map = location.map, room = room, offstage = not authored }
+    self.active_room, self.departing_from = authored and room or nil, nil
+    self.current = { actors = lifecycle.entries, lifecycle = lifecycle, respawn = respawn,
+        spawn_types = previous.spawn_types, spawns = previous.spawns,
+        script_index = record and record.script_index, room = authored and room or nil,
+        all_enemies_defeated_story = record and record.all_enemies_defeated_story }
+    return { ok = true, changed = true, offstage = not authored, location = self.location, current = self.current }
+end
+
 -- loadRoomMetaTilesRLE 00:242B: flag 7 is cleared, then set when the area was cleared recently.
-function RoomSession:enter_history(room)
+function RoomSession:enter_history(map, room)
     local cleared = self.progression:set_script_flag(RoomSession.RECENTLY_CLEARED_FLAG, false)
     if not cleared.ok then return cleared end
-    local entered = self.history:enter(Scripts.MAP_NUMBER, ClearedHistory.room_byte(room.x, room.z))
+    local entered = self.history:enter(map, ClearedHistory.room_byte(room.x, room.z))
     if not entered.ok or not entered.recently_cleared then return entered end
     return self.progression:set_script_flag(RoomSession.RECENTLY_CLEARED_FLAG, true)
 end
@@ -116,6 +163,8 @@ function RoomSession:settle_actors(deaths, npc_runtime, player_position)
         local retired = npc_runtime:retire_defeated_source(death.object_id)
         if not retired.ok then return retired end
     end
+    -- An offstage area has no spawn points.
+    if not self.current.respawn then return { ok = true, respawned = {} } end
     return self.current.respawn:tick(player_position, npc_runtime)
 end
 
@@ -133,7 +182,7 @@ function RoomSession:check_all_enemies_defeated(script_running)
     if not checked.ok or not checked.all_defeated then return checked end
     self.history:mark_cleared()
     local story = self.current.all_enemies_defeated_story
-    if script_running or not Scripts.runs_story(story) then
+    if script_running or not story or not Scripts.runs_story(story) then
         return { ok = true, all_defeated = true, dropped = script_running == true }
     end
     return { ok = true, all_defeated = true, story = story }

@@ -12,6 +12,11 @@ VisualEffects.FADE_BLACK_OBP = {
     0xFB, 0xFB, 0xFB, 0xFB, 0xFB, 0xFF,
 }
 VisualEffects.FADE_CALLS, VisualEffects.FLASH_CALLS, VisualEffects.SHAKE_CALLS = 66, 10, 64
+-- The shutter's two LCDC-effect scanlines over the 128-line room view (lcdcShutterEffectClose 01:40FC,
+-- lcdcShutterEffectOpen 01:4109); each call moves both by two lines (01:41D6, 01:4205).
+VisualEffects.SHUTTER_CLOSE_TOP, VisualEffects.SHUTTER_CLOSE_BOTTOM = 0x00, 0x7C
+VisualEffects.SHUTTER_OPEN_TOP, VisualEffects.SHUTTER_OPEN_BOTTOM = 0x3C, 0x40
+VisualEffects.SHUTTER_STEP, VisualEffects.ROOM_LINES = 2, 128
 
 local function failure(message)
     return { ok = false, error = message }
@@ -21,19 +26,30 @@ local function shade(register, index)
     return math.floor(register / (2 ^ (index * 2))) % 4
 end
 
-local function fade_alpha(index)
-    local brightness = { 1, 2 / 3, 1 / 3, 0 }
-    local average = 0
+local function brightness(index)
+    local levels = { 1, 2 / 3, 1 / 3, 0 }
+    local total = 0
     local bgp, obp = VisualEffects.FADE_BLACK_BGP[index], VisualEffects.FADE_BLACK_OBP[index]
     for source = 0, 3 do
-        average = average + brightness[shade(bgp, source) + 1] + brightness[shade(obp, source) + 1]
+        total = total + levels[shade(bgp, source) + 1] + levels[shade(obp, source) + 1]
     end
-    average = average / 8
-    return math.max(0, math.min(1, 1 - average / 0.5))
+    return total / 8
+end
+
+-- Row 1 is the normal palette pair ($E4/$D3), so it draws no overlay and row 22 ($FF/$FF) draws black.
+local function fade_alpha(index)
+    return math.max(0, math.min(1, 1 - brightness(index) / brightness(1)))
+end
+
+-- The fade tables' row for one call: wScriptOpCounter * 2 plus wScriptOpCounter2's low bit.
+local function fade_row(call)
+    local zero_based_call = call - 1
+    return math.floor(zero_based_call / 6) * 2 + zero_based_call % 2
 end
 
 function VisualEffects.new()
-    return setmetatable({ active = nil, fade_alpha = 0, flash_alpha = 0, shake_x = 0 }, VisualEffects)
+    return setmetatable({ active = nil, fade_alpha = 0, flash_alpha = 0, shake_x = 0, shutter = nil },
+        VisualEffects)
 end
 
 function VisualEffects:start_fade_to_black()
@@ -42,6 +58,56 @@ function VisualEffects:start_fade_to_black()
     self.fade_alpha = fade_alpha(1)
     return { ok = true, complete = false, kind = self.active.kind, calls = self.active.calls,
         alpha = self.fade_alpha }
+end
+
+-- scriptOpCodeFadeToNormal (00:10DC) reads the same rows from $15 down. Its fade-to-white branch needs
+-- wVideoOBP0 bit 0 clear, which only $BE sets, and $BE is not ported.
+function VisualEffects:start_fade_to_normal()
+    if self.active then return failure("room story visual effect is already active") end
+    self.active = { kind = "fade_to_normal", calls = 1 }
+    self.fade_alpha = fade_alpha(#VisualEffects.FADE_BLACK_BGP - fade_row(1))
+    return { ok = true, complete = false, kind = self.active.kind, calls = self.active.calls,
+        alpha = self.fade_alpha }
+end
+
+-- prepareShutterEffect 01:419C loads the closing scanlines; shutterEffectClose then runs once per call.
+function VisualEffects:start_shutter_close()
+    if self.active then return failure("room story visual effect is already active") end
+    self.active = { kind = "shutter_close", calls = 0 }
+    self.shutter = { top = VisualEffects.SHUTTER_CLOSE_TOP, bottom = VisualEffects.SHUTTER_CLOSE_BOTTOM }
+    return { ok = true, complete = false, kind = self.active.kind, shutter = self.shutter }
+end
+
+-- The final setup (01:43CC) loads the opening scanlines; shutterEffectOpen counts wScriptOpCounter2 back
+-- down from the close's count.
+function VisualEffects:start_shutter_open()
+    if self.active then return failure("room story visual effect is already active") end
+    if not self.closed_calls then return failure("room story shutter opens without having closed") end
+    self.active = { kind = "shutter_open", calls = 0, remaining = self.closed_calls }
+    self.shutter = { top = VisualEffects.SHUTTER_OPEN_TOP, bottom = VisualEffects.SHUTTER_OPEN_BOTTOM }
+    return { ok = true, complete = false, kind = self.active.kind, shutter = self.shutter }
+end
+
+function VisualEffects:_tick_shutter()
+    local active, step = self.active, VisualEffects.SHUTTER_STEP
+    active.calls = active.calls + 1
+    if active.kind == "shutter_close" then
+        local top, bottom = self.shutter.top + step, self.shutter.bottom - step
+        if bottom <= top then
+            self.active, self.closed_calls = nil, active.calls - 1
+            self.shutter = { top = VisualEffects.ROOM_LINES / 2, bottom = VisualEffects.ROOM_LINES / 2 }
+            return { ok = true, complete = true, kind = active.kind, calls = active.calls, shutter = self.shutter }
+        end
+        self.shutter = { top = top, bottom = bottom }
+        return { ok = true, complete = false, kind = active.kind, calls = active.calls, shutter = self.shutter }
+    end
+    active.remaining = active.remaining - 1
+    if active.remaining == 0 then
+        self.active, self.shutter, self.closed_calls = nil, nil, nil
+        return { ok = true, complete = true, kind = active.kind, calls = active.calls }
+    end
+    self.shutter = { top = self.shutter.top - step, bottom = self.shutter.bottom + step }
+    return { ok = true, complete = false, kind = active.kind, calls = active.calls, shutter = self.shutter }
 end
 
 function VisualEffects:start_shake_screen()
@@ -62,19 +128,17 @@ end
 
 function VisualEffects:tick()
     if not self.active then return failure("room story visual effect is not active") end
+    if self.active.kind == "shutter_close" or self.active.kind == "shutter_open" then return self:_tick_shutter() end
     self.active.calls = self.active.calls + 1
-    if self.active.kind == "fade_to_black" then
-        local call = self.active.calls
-        local zero_based_call = call - 1
-        local table_index = math.floor(zero_based_call / 6) * 2 + zero_based_call % 2 + 1
-        self.fade_alpha = fade_alpha(table_index)
-        if self.active.calls >= VisualEffects.FADE_CALLS then
+    if self.active.kind == "fade_to_black" or self.active.kind == "fade_to_normal" then
+        local call, kind = self.active.calls, self.active.kind
+        local row = fade_row(call)
+        self.fade_alpha = fade_alpha(kind == "fade_to_black" and row + 1 or #VisualEffects.FADE_BLACK_BGP - row)
+        if call >= VisualEffects.FADE_CALLS then
             self.active = nil
-            self.fade_alpha = 1
-            return { ok = true, complete = true, kind = "fade_to_black", calls = call, alpha = 1 }
+            return { ok = true, complete = true, kind = kind, calls = call, alpha = self.fade_alpha }
         end
-        return { ok = true, complete = false, kind = "fade_to_black", calls = call,
-            alpha = self.fade_alpha }
+        return { ok = true, complete = false, kind = kind, calls = call, alpha = self.fade_alpha }
     end
     if self.active.kind == "flash_screen" then
         local call = self.active.calls
@@ -104,6 +168,12 @@ function VisualEffects:shake_offset()
 end
 
 function VisualEffects:draw_overlay(width, height)
+    if self.shutter then
+        local scale = height / VisualEffects.ROOM_LINES
+        love.graphics.setColor(0, 0, 0, 1)
+        love.graphics.rectangle("fill", 0, 0, width, self.shutter.top * scale)
+        love.graphics.rectangle("fill", 0, self.shutter.bottom * scale, width, height - self.shutter.bottom * scale)
+    end
     local alpha = math.max(self.fade_alpha, self.flash_alpha)
     if alpha <= 0 then return end
     love.graphics.setColor(0, 0, 0, alpha)

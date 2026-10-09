@@ -7,6 +7,7 @@ Runner.IDLE, Runner.RUNNING, Runner.WAITING_MESSAGE, Runner.WAITING_DELAY =
 Runner.WAITING_PLAYER_STEP = "waiting_player_step"
 Runner.WAITING_VISUAL_EFFECT = "waiting_visual_effect"
 Runner.WAITING_SPECIAL_EFFECT = "waiting_special_effect"
+Runner.WAITING_ROOM_LOAD = "waiting_room_load"
 Runner.COMPLETED, Runner.FAILED = "completed", "failed"
 
 -- The waits an effect owner ends: each tick asks the owner once and resumes when it reports complete.
@@ -17,6 +18,8 @@ local OWNER_WAITS = {
         owner = "presentation owner" },
     [Runner.WAITING_SPECIAL_EFFECT] = { tick = "tick_special_effect", label = "special effect",
         owner = "attack-table owner" },
+    [Runner.WAITING_ROOM_LOAD] = { tick = "tick_room_load", label = "room load",
+        owner = "room-load owner" },
 }
 -- scriptOpCodeHalt (bank00 $3A9B) decrements the script pointer back onto its own opcode byte and
 -- fetches that byte again, so the guest re-enters the halt forever and the game stays in
@@ -297,6 +300,7 @@ local function visual_effect(runner, frame, instruction)
 end
 
 TRANSITIONS.fade_to_black = visual_effect
+TRANSITIONS.fade_to_normal = visual_effect
 TRANSITIONS.flash_screen = visual_effect
 TRANSITIONS.shake_screen = visual_effect
 
@@ -312,6 +316,25 @@ function TRANSITIONS.special_effect(runner, frame, instruction)
     runner.state = Runner.WAITING_SPECIAL_EFFECT
     return nil
 end
+
+-- scriptOpCodeLoadRoom (bank00 $11B7) and scriptOpCodeLoadRoomInstant ($11CE) run one bank01 sequence
+-- step per frame and fetch the instruction after their four operands once LoadMapEnd clears the counter.
+local function room_load(runner, frame, instruction)
+    local result = runner.effects:execute({ op = instruction.op, map = instruction.map,
+        room_x = instruction.room_x, room_y = instruction.room_y, tile_x = instruction.tile_x,
+        tile_y = instruction.tile_y })
+    if not result.ok then return false, "room story room load failed: " .. result.error end
+    frame.instruction = frame.instruction + 1
+    runner.last_event.effect = result
+    if not result.complete then
+        runner.pending = { kind = instruction.op }
+        runner.state = Runner.WAITING_ROOM_LOAD
+    end
+    return nil
+end
+
+TRANSITIONS.load_room = room_load
+TRANSITIONS.load_room_instant = room_load
 
 -- The nine NPC script-movement operations ($10-$1B, $20-$2B ... $70-$7B and $90-$9B, less the tenth,
 -- set-position, which refuses). Each is the guest's `checkForFollower / add A, row / ld C, A / ld A,

@@ -211,7 +211,7 @@ function AttackRuntime:tick(targets, input_direction)
         self.special_timer = self.special_timer - 1
         if self.special_timer == 0 then
             -- bank01 $4ea0: playerAttackDestroy, the routine that does walk all seven slots.
-            self:_destroy_all()
+            self:destroy_all()
             pass = { ok = true, ran = true, survivors = 0 }
         end
     end
@@ -259,7 +259,7 @@ function AttackRuntime:begin_special_effect(frame_type, anchor, frame_source)
         return failure("special effect anchor must be unsigned object pixels")
     end
     self.homing_target = { x = anchor.x, y = anchor.y }
-    self:_destroy_all()
+    self:destroy_all()
     self.frame_source = frame_source
     self.attack_animation_frame = (frame_type - AttackRuntime.EFFECT_FRAME_DELTA) % 256
     return self:_launch_effect_frame(nil)
@@ -319,7 +319,7 @@ function AttackRuntime:end_effect(slot)
         and not self.homing_target then
         return failure("special effect stream ended with no homing target to damage")
     end
-    self:_destroy_all()
+    self:destroy_all()
     return { ok = true }
 end
 
@@ -343,7 +343,7 @@ end
 -- step-preserving retirement -- a spent special attack budget at $4ea0 and a session leaving the
 -- attack. The seven-byte table itself survives, so a retired slot still reports function $00 rather
 -- than disappearing, and a probe can read what the launch left behind.
-function AttackRuntime:_destroy_all()
+function AttackRuntime:destroy_all()
     for index = 1, AttackRuntime.SLOT_COUNT do
         local slot = self.slots[index]
         if slot and slot.active then
@@ -356,7 +356,7 @@ function AttackRuntime:_destroy_all()
 end
 
 function AttackRuntime:_reset()
-    self:_destroy_all()
+    self:destroy_all()
 end
 
 function AttackRuntime:_placement_verdict(slot, candidate)

@@ -35,8 +35,8 @@ rooms. Encoding 1 builds rooms from a template plus four door bytes.
 
 | Mechanism | Where | What it does |
 |---|---|---|
-| `$F4` `sLOAD_ROOM map, room, tx, ty` | script op | shutter load; room byte is `(x<<4)\|y`; player at `x = tx*8+8`, `y = ty*8+16` (8-bit) |
-| `$F3` `sLOAD_ROOM_INSTANT` | `00:11CE` → `01:414C` | same operands, no shutter; `showPlayerAtTile` `01:44A5` |
+| `$F4` `sLOAD_ROOM map, room, tx, ty` | `00:11B7` → `01:4130` | shutter load; room byte is `(x<<4)\|y`; player at `x = tx*8+8`, `y = ty*8+16` (8-bit), facing kept; updates the cleared history, removes NPCs, runs no entry script; the script continues after the operands (traced, issue 0156) |
+| `$F3` `sLOAD_ROOM_INSTANT` | `00:11CE` → `01:414C` | same operands and room effects, no shutter or SFX; `showPlayerAtTile` `01:44A5` |
 | room entry / exit / all-defeated | `00:2460` / `00:2483` / `00:24a7` | run script `N`, `N+1`, `N+2` from the room's `SCRIPT_IDX N` |
 | touch trigger | `tileScriptOrSpikeDamage` `00:1700` | a metatile whose attribute word has bit 15 set looks up its `(Y<<4)\|X` in the room's `SCRIPT_AT_POS` list and runs that script; scripts gate on `sIF_TRIGGERED_ON_BY $c9` (the player's collision byte) |
 | template door | `00:07e0` `.blocked` → `getDoorStatus` `00:23b9` → `runScriptAndStopKnockback` `01:51bb` | a move blocked at a door cell runs the door byte as a script index |

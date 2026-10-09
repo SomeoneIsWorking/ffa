@@ -38,6 +38,14 @@ ROM bytes are never committed and are not retained as a second gameplay state au
   story starts at exactly that pc (`Scripts.entry_story`), or not at all when it is a lone `sEND`.
   `RoomSession:settle_actors` commits each tick's source deaths and then ticks the area's passive
   respawn (love/game/room_passive_respawn.lua, a port enhancement, issue 0159).
+- Room-script loads `$F3`/`$F4` (issue 0156): love/game/room_load_sequence.lua steps the guest's jump
+  table one call per tick, and its final setup is love/app/room_load.lua. `RoomSession:load` moves the
+  session's location `{ map, room }`, updates the cleared history, primes the census with the old NPCs
+  and installs an empty area; the entry script does not run (`$EC` runs it, issue 0169). Walking in and
+  loading both install an area through love/app/room_area.lua, and the running story's room-bound
+  owners rebind to the loaded room. A location the authored world does not hold is offstage
+  (`RoomSession:offstage()`): no gameplay tick, love/render/offstage.lua draws a labelled dark frame,
+  saving refuses, and a load back to map $00 or a save load leaves it (issue 0168).
 - The NPC runtime's target list is the room lifecycle's entry list (one table). A spawn after
   activation is appended by `Lifecycle:add_source_actor`; `NpcRuntime:attach_actor` only builds its
   actor, so a target is never listed twice.
