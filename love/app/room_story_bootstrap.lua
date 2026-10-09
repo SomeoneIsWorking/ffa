@@ -8,6 +8,7 @@ local RoomStorySpecialEffect = require("love.game.room_story_special_effect")
 local RoomStoryPlayerStep = require("love.game.room_story_player_step")
 local RoomStoryVisualEffects = require("love.game.room_story_visual_effects")
 local RoomTileMutation = require("love.game.room_tile_mutation")
+local RoomArea = require("love.app.room_area")
 local RoomLoad = require("love.app.room_load")
 local RoomLoadSequence = require("love.game.room_load_sequence")
 
@@ -51,8 +52,9 @@ function Bootstrap.area_owners(app, current)
         special_effect = special_effect }
 end
 
--- Starts one of the area's stories (entry, exit or all-enemies-defeated) in that area's context.
-function Bootstrap.start(app, current, story, facing_index)
+-- Starts a story in the area's context: one of its own (entry, exit or all-enemies-defeated) with the
+-- room-script trigger `C = $C9`, or a touch script with the trigger its probe hands over.
+function Bootstrap.start(app, current, story, facing_index, trigger)
     local source, programs = story.source, story.programs
     if type(source) ~= "table" or type(programs) ~= "table" then
         return { ok = false, error = "room story bootstrap requires a story source and its programs" }
@@ -71,14 +73,29 @@ function Bootstrap.start(app, current, story, facing_index)
         return { ok = false, error = "unknown room story visual effect " .. tostring(command.op) }
     end
     local events
+    local function bind_area(area_current)
+        local moved, moved_error = Bootstrap.area_owners(app, area_current)
+        if not moved then return { ok = false, error = moved_error } end
+        events:bind_area(moved.story_spawns, moved.set_room_tile, moved.npc_movement, moved.special_effect)
+        return { ok = true }
+    end
     -- The load moves the script to the target room, so its area-bound owners follow it there.
     local function place(command)
         local placed = RoomLoad.place(app, command)
         if not placed.ok then return placed end
-        local moved, moved_error = Bootstrap.area_owners(app, placed.current)
-        if not moved then return { ok = false, error = moved_error } end
-        events:bind_area(moved.story_spawns, moved.set_room_tile, moved.npc_movement, moved.special_effect)
+        local bound = bind_area(placed.current)
+        if not bound.ok then return bound end
         return placed
+    end
+    -- $EC populates the current room and hands its entry story to the runner as a call frame.
+    local function run_room_script()
+        local ran = app.room_session:run_room_script(app.simulation.position)
+        if not ran.ok then return ran end
+        local installed = RoomArea.install(app, ran.current)
+        if not installed.ok then return installed end
+        local bound = bind_area(ran.current)
+        if not bound.ok then return bound end
+        return { ok = true, story = ran.story }
     end
     local room_load, room_load_error = RoomLoadSequence.new(visual_effects, place,
         function(request) return app.audio_session:sound_effect(request) end)
@@ -91,13 +108,14 @@ function Bootstrap.start(app, current, story, facing_index)
             return app.simulation:set_form(form)
         end,
         visual_effect, app.audio_session, app.player_vitals, app.player_mana, app.random_state,
-        area.npc_movement, area.special_effect, room_load)
+        area.npc_movement, area.special_effect, room_load, run_room_script)
     local runner = RoomStoryRunner.new(programs, events)
     if runner.error ~= "" then return { ok = false, error = runner.error } end
     local session, session_error = RoomStorySession.new(app.world, app.simulation,
         app.message_controller, runner)
     if not session then return { ok = false, error = session_error } end
-    local started = session:start(source, facing_index[app.simulation.facing])
+    local started = session:start(source, trigger or { player_facing = facing_index[app.simulation.facing],
+        collision_flags = RoomStorySession.TRIGGER_COLLISION_FLAGS })
     if not started.ok then return started end
     return { ok = true, started = true, session = session, events = events,
         visual_effects = visual_effects, npc_movement = area.npc_movement }

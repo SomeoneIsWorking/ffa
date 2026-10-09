@@ -1,0 +1,130 @@
+-- The player walks from the New Game spawn onto 00(8,7)'s door, rides its touch trigger into Topple
+-- 0E(0,1), and walks onto Topple's exit trigger back to map $00, through App:update with held keys
+-- (issue 0170). Each door script loads and then runs the target room's entry script with $EC (0169).
+local App = require("love.app")
+local Activation = require("love.app.room_story_activation_selftest")
+local RoomLoad = require("love.app.room_load_selftest")
+local Reach = require("love.game.navigation_reach")
+local ScriptPointers = require("love.assets.script_pointers")
+
+local Selftest = {}
+
+local KEYS = { right = "right", left = "left", up = "up", down = "down" }
+-- One tile below 00(8,7)'s door metatile (4,1): walking up from here crosses onto it.
+local BELOW_DOOR = { room_x = 8, room_z = 7, x = 72, y = 40 }
+local DOOR_SCRIPT, EXIT_SCRIPT = 0x0271, 0x0291
+local ENTER, LEAVE = 0x04, 0x88
+
+local function walk(app, direction, ticks)
+    app.input:keypressed(KEYS[direction])
+    for _ = 1, ticks do
+        app:update(App.FIXED_STEP_SECONDS)
+        if app.room_story_session and app.room_story_session:is_active() then break end
+    end
+    app.input:keyreleased(KEYS[direction])
+end
+
+-- Nodes whose probes reach the door metatile: x 64..80 straddle or cover column 4, y 24..32 put the
+-- lower 8px row in metatile row 1. The walk keeps off them so only the last step crosses the edge.
+local function on_door(app, position)
+    local room = app.world:room_position(position)
+    local source = app.world:source_pixel_position(position)
+    return room.x == BELOW_DOOR.room_x and room.z == BELOW_DOOR.room_z and source.x >= 64 and source.x <= 80
+        and source.y >= 24 and source.y <= 32
+end
+
+-- Breadth-first over the half-cell moves the shipping movement owner makes, around the door.
+local function path_to_door(app)
+    local edges = {}
+    Reach.search(app.world, app.prop_collision, app.simulation.position, nil, function(from, reached)
+        local key = Reach.key(from)
+        edges[key] = edges[key] or {}
+        edges[key][#edges[key] + 1] = reached
+    end)
+    local start = Reach.key(app.simulation.position)
+    local seen, queue, head = { [start] = { position = app.simulation.position } }, { start }, 1
+    while head <= #queue do
+        local key = queue[head]
+        head = head + 1
+        local node = seen[key]
+        local source = app.world:source_pixel_position(node.position)
+        local room = app.world:room_position(node.position)
+        if room.x == BELOW_DOOR.room_x and room.z == BELOW_DOOR.room_z and source.x == BELOW_DOOR.x
+            and source.y == BELOW_DOOR.y then
+            local directions = {}
+            while seen[key].from do
+                table.insert(directions, 1, seen[key].direction)
+                key = seen[key].from
+            end
+            return directions
+        end
+        for _, reached in ipairs(edges[key] or {}) do
+            local reached_key = Reach.key(reached)
+            if not seen[reached_key] and not on_door(app, reached) then
+                local direction = reached.x > node.position.x and "right" or reached.x < node.position.x and "left"
+                    or reached.z > node.position.z and "down" or "up"
+                seen[reached_key] = { position = reached, from = key, direction = direction }
+                queue[#queue + 1] = reached_key
+            end
+        end
+    end
+    return nil
+end
+
+-- The story the touch started, its trigger, and its script source.
+local function started_touch(app, rom, script_index, direction)
+    local session = app.room_story_session
+    assert(session and session:is_active(), string.format("the touch must start script $%04x", script_index))
+    local runner = session.runner
+    local source = assert(ScriptPointers.source_for_index(rom, script_index))
+    assert(runner.frames[1].source_key == source.rom_offset, string.format(
+        "the touch started $%x, not script $%04x", runner.frames[1].source_key, script_index))
+    assert(runner.trigger.collision_flags == 0xC9 and runner.trigger.player_facing == direction,
+        string.format("script $%04x must run with C = $c9 and A = $%02x", script_index, direction))
+end
+
+function Selftest.run(filesystem, rom)
+    local app = Activation.new_session(filesystem, rom)
+    Activation.finish_story(app)
+    local directions = assert(path_to_door(app), "no authored path from the spawn reaches the tile below 00(8,7)'s door")
+    for _, direction in ipairs(directions) do
+        walk(app, direction, Reach.LATTICE_TICKS)
+        assert(not (app.room_story_session and app.room_story_session:is_active()),
+            "the walk to the door started a story")
+    end
+    local below = app.world:source_pixel_position(app.simulation.position)
+    assert(below.x == BELOW_DOOR.x and below.y == BELOW_DOOR.y, "the walk did not reach the tile below the door")
+
+    walk(app, "up", Reach.LATTICE_TICKS)
+    started_touch(app, rom, DOOR_SCRIPT, ENTER)
+    local inbound = RoomLoad.run_story(app)
+    RoomLoad.assert_topple_entered(app)
+
+    -- Topple's exit metatile (7,7) lies one tile below the arrival at (120,112).
+    assert(app.progression:set_script_flag(RoomLoad.STORY_FLAG_0C0, true).ok)
+    walk(app, "down", Reach.LATTICE_TICKS)
+    started_touch(app, rom, EXIT_SCRIPT, 0x08)
+    local outbound, entered = RoomLoad.run_story(app)
+    RoomLoad.assert_returned(app, entered)
+
+    -- The return stands the player on the door metatile: no edge, no probe, no script.
+    local standing = app.room_story_session
+    for _ = 1, 120 do app:update(App.FIXED_STEP_SECONDS) end
+    assert(app.room_story_session == standing and not standing:is_active(),
+        "standing on the trigger tile must not run its script again")
+    -- Stepping off runs the door script with bit 7 set, which its sIF_TRIGGERED_ON_BY skips.
+    walk(app, "down", Reach.LATTICE_TICKS)
+    started_touch(app, rom, DOOR_SCRIPT, LEAVE)
+    RoomLoad.run_story(app)
+    assert(app.room_session.location.map == 0x00, "leaving the door tile must not load Topple")
+    -- Stepping back on is a new edge, and the door opens again.
+    walk(app, "up", Reach.LATTICE_TICKS)
+    started_touch(app, rom, DOOR_SCRIPT, ENTER)
+    print(string.format("touch walk-in: %d half-cell steps from the spawn to 00(8,7)'s door; its touch runs "
+        .. "script_0271 into 0E(0,1) in %d frames and Topple's exit touch returns in %d; standing on the "
+        .. "door is silent, stepping off runs it with bit 7 and stepping back on opens it again",
+        #directions, inbound, outbound))
+    return true
+end
+
+return Selftest

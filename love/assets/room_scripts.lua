@@ -1,6 +1,6 @@
--- One guest map's room script records: each room entry's first word points at its SCRIPT_IDX (the
--- entry script N; exit N+1 and all-enemies-defeated N+2 follow), found through the map's own room
--- table (love/assets/map_header.lua).
+-- One guest map's room script records: each room entry's first word points at its script table, whose
+-- first word is SCRIPT_IDX (the entry script N; exit N+1 and all-enemies-defeated N+2 follow) and whose
+-- touch-trigger list follows it, found through the map's own room table (love/assets/map_header.lua).
 local MapHeader = require("love.assets.map_header")
 local ScriptPointers = require("love.assets.script_pointers")
 local RoomSetupProgram = require("love.assets.room_setup_program")
@@ -11,6 +11,12 @@ Scripts.EXIT_SCRIPT_INDEX_OFFSET = 1
 -- A room table entry whose SCRIPT_IDX is $ffff is a grid slot no load or scroll reaches.
 Scripts.UNUSED_INDEX = 0xFFFF
 Scripts.ALL_ENEMIES_DEFEATED_SCRIPT_INDEX_OFFSET = 2
+-- tileScriptOrSpikeDamage 00:171E-1732: the list starts after SCRIPT_IDX and ends at a $ff position.
+Scripts.TOUCH_LIST_OFFSET = 2
+Scripts.TOUCH_LIST_END = 0xFF
+Scripts.TOUCH_ENTRY_BYTES = 3
+-- A room's 10x8 grid bounds a list with distinct positions.
+Scripts.TOUCH_LIST_LIMIT = 80
 
 local function failure(message)
     return nil, message
@@ -72,6 +78,33 @@ function Scripts.entry_story(record, pc)
     return invalid(string.format("room setup handed the story pc $%x, which is not one of its entries", pc))
 end
 
+-- The room's SCRIPT_AT_POS list: (pos, SCRIPT_IDX) triples with pos = (Y<<4)|X, each script a story
+-- from its first byte. tileScriptOrSpikeDamage scans it in order and runs the first match.
+local function decode_touch_scripts(rom, table_offset)
+    local touches = {}
+    for index = 0, Scripts.TOUCH_LIST_LIMIT do
+        local offset = table_offset + Scripts.TOUCH_LIST_OFFSET + index * Scripts.TOUCH_ENTRY_BYTES
+        local position = rom:byte(offset + 1)
+        if position == nil then return failure("touch-trigger list runs outside the ROM") end
+        if position == Scripts.TOUCH_LIST_END then return touches end
+        local script_index = u16(rom, offset + 1)
+        if not script_index then return failure("touch-trigger script index runs outside the ROM") end
+        if script_index == Scripts.UNUSED_INDEX then
+            touches[#touches + 1] = { position = position, x = position % 0x10, y = math.floor(position / 0x10),
+                script_index = script_index, unused = true }
+            goto continue
+        end
+        local script_source, source_error = ScriptPointers.source_for_index(rom, script_index)
+        if not script_source or not script_source.ok then return failure(source_error or script_source.error) end
+        local story, story_error = decode_story(rom, script_source)
+        if not story then return failure(string.format("touch script %d: %s", script_index, story_error)) end
+        touches[#touches + 1] = { position = position, x = position % 0x10, y = math.floor(position / 0x10),
+            script_index = script_index, story = story }
+        ::continue::
+    end
+    return failure(string.format("touch-trigger list has no $ff end within %d entries", Scripts.TOUCH_LIST_LIMIT))
+end
+
 local function validate_story(story, script_source)
     if type(story) ~= "table" or type(story.source) ~= "table" or type(story.programs) ~= "table"
         or story.source.rom_offset ~= script_source.rom_offset then
@@ -127,6 +160,8 @@ function Scripts.decode(rom, map)
             local defeated_story, defeated_error = decode_story(rom, family.defeated_source)
             if not defeated_story then return failure(string.format("%s all-enemies-defeated script %d: %s",
                 where, family.defeated_index, defeated_error)) end
+            local touch_scripts, touch_error = decode_touch_scripts(rom, entry.script.rom_offset)
+            if not touch_scripts then return failure(string.format("%s: %s", where, touch_error)) end
             rooms[MapHeader.room_index(header, room_x, room_z)] = { room = { x = room_x, z = room_z },
                 script_index = script_index,
                 exit_script_index = family.exit_index, all_enemies_defeated_script_index = family.defeated_index,
@@ -135,7 +170,8 @@ function Scripts.decode(rom, map)
                 all_enemies_defeated_script_source = family.defeated_source,
                 setup_program = decoded_program.program, unsupported = decoded_program.unsupported,
                 story_entries = story_entries, story_programs = story_programs,
-                exit_story = exit_story, all_enemies_defeated_story = defeated_story }
+                exit_story = exit_story, all_enemies_defeated_story = defeated_story,
+                touch_scripts = touch_scripts }
             ::continue::
         end
     end

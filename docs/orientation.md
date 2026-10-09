@@ -42,13 +42,22 @@ ROM bytes are never committed and are not retained as a second gameplay state au
 - Room-script loads `$F3`/`$F4` (issue 0156): love/game/room_load_sequence.lua steps the guest's jump
   table one call per tick, and its final setup is love/app/room_load.lua. `RoomSession:load` moves the
   session's location `{ map, room }`, updates the cleared history, primes the census with the old NPCs
-  and installs an empty area; the entry script does not run (`$EC` runs it, issue 0169). Walking in and
-  loading both install an area through love/app/room_area.lua, and the running story's room-bound
-  owners rebind to the loaded room. A load onto another authored map calls `RoomSession:enter_map`
+  and installs an empty area; the entry script does not run. `$EC` RunRoomScript (issue 0169) then calls
+  `RoomSession:run_room_script`, which populates the loaded room through `RoomSession:populate` (the
+  same roster, setup prefix and entry story as walking in) and returns its entry story; the runner
+  nests it as a call frame that keeps the caller's trigger. Walking in and loading both install an
+  area through love/app/room_area.lua, and the running story's room-bound owners rebind to the
+  loaded room. A load onto another authored map calls `RoomSession:enter_map`
   and love/app/world_map_install.lua rebinds the App's world, art, collision, props, attack collision,
   projectiles, navigation and shield floor query to that map (issue 0168). A location no authored map
   holds is offstage (`RoomSession:offstage()`): no gameplay tick, love/render/offstage.lua draws a
   labelled dark frame, saving refuses, and a load to an authored map or a save load leaves it.
+- Touch triggers (`SCRIPT_AT_POS`, issue 0170): after the player's move in `App:update`,
+  love/app/room_touch.lua takes the room-local source pixels before and after the step from
+  `Terrain:source_pixel_position`, love/game/room_touch_trigger.lua ports moveObject's probe and
+  tileScriptOrSpikeDamage's lookup over the live metatile words (love/game/room_metatile_attributes.lua),
+  and a hit starts the room's story with the probe's direction byte and the player's `$C9` flags.
+  Only crossing a metatile edge probes; standing on a trigger runs nothing.
 - The NPC runtime's target list is the room lifecycle's entry list (one table). A spawn after
   activation is appended by `Lifecycle:add_source_actor`; `NpcRuntime:attach_actor` only builds its
   actor, so a target is never listed twice.

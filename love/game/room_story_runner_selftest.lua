@@ -100,7 +100,56 @@ function Selftest.run()
     assert(flash:start(flash_root, { collision_flags = 0xC9, player_facing = 0 }).active)
     assert(flash:tick().state == Runner.WAITING_VISUAL_EFFECT)
     assert(flash:tick().state == Runner.RUNNING and flash:tick().state == Runner.COMPLETED)
+    Selftest.run_room_script()
     return true
+end
+
+-- $EC: the room's entry story runs as a call frame of the running script, keeps its trigger, and
+-- returns to the byte after $EC.
+function Selftest.run_room_script()
+    -- 0: sRUN_ROOM_SCRIPT, sSET_MUSIC 5, sEND. 4: the room's story, sIF_TRIGGERED_ON_BY $c9 {sSET_FLAG 9} sEND.
+    local bytes = string.char(0xEC, 0xF8, 0x05, 0x00, 0x0B, 0xC9, 0x00, 0x02, 0xDA, 0x09, 0x00)
+    local caller_root = { bank = 13, cpu_address = 0x4000, rom_offset = 0 }
+    local story_root = { bank = 13, cpu_address = 0x4004, rom_offset = 4 }
+    local caller_programs = assert(Program.decode_set(bytes, { caller_root })).programs
+    local story = { source = story_root, programs = assert(Program.decode_set(bytes, { story_root })).programs }
+    assert(caller_programs[0].instructions[1].op == "run_room_script" and caller_programs[4] == nil)
+    local function room_effects(flags, answer)
+        local base = effects(flags)
+        return { execute = function(owner, command)
+            if command.op == "run_room_script" then return answer end
+            return base.execute(owner, command)
+        end }
+    end
+    local flags = {}
+    local nested = Runner.new(caller_programs, room_effects(flags, { ok = true, story = story }))
+    assert(nested:start(caller_root, { collision_flags = 0xC9, player_facing = 0x04 }).active)
+    local called = nested:tick()
+    assert(called.call_depth == 2 and called.source_key == 4 and called.last_event.target_source == 4)
+    assert(nested:tick().last_event.matched == true, "the room story keeps the caller's $c9 trigger")
+    assert(nested:tick().last_event.op == "set_flag" and flags[9] == true)
+    local returned = nested:tick()
+    assert(returned.call_depth == 1 and returned.source_key == 0 and returned.state == Runner.RUNNING)
+    assert(nested:tick().last_event.op == "set_music" and nested:tick().state == Runner.COMPLETED)
+    assert(caller_programs[4] == nil, "the caller's decoded set is not written")
+
+    local other = {}
+    local foreign = Runner.new(caller_programs, room_effects(other, { ok = true, story = story }))
+    assert(foreign:start(caller_root, { collision_flags = 0x81, player_facing = 0x04 }).active)
+    assert(foreign:tick().call_depth == 2 and foreign:tick().last_event.matched == false)
+    assert(foreign:tick().call_depth == 1 and other[9] == nil)
+
+    local empty = Runner.new(caller_programs, room_effects({}, { ok = true }))
+    assert(empty:start(caller_root, { collision_flags = 0xC9, player_facing = 0 }).active)
+    local passed = empty:tick()
+    assert(passed.call_depth == 1 and passed.instruction == 2, "a room script with no story continues after $EC")
+    assert(empty:tick().last_event.op == "set_music" and empty:tick().state == Runner.COMPLETED)
+
+    local refused = Runner.new(caller_programs, room_effects({}, { ok = false, error = "no room record" }))
+    assert(refused:start(caller_root, { collision_flags = 0xC9, player_facing = 0 }).active)
+    local failed = refused:tick()
+    assert(not failed.ok and failed.state == Runner.FAILED
+        and failed.error == "room story run_room_script failed: no room record")
 end
 
 return Selftest

@@ -1,4 +1,5 @@
 local CollisionMode = require("love.game.object_collision_mode")
+local MetatileAttributes = require("love.game.room_metatile_attributes")
 
 local NpcCollisionAdapter = {}
 
@@ -81,17 +82,9 @@ function NpcCollisionAdapter.nearest_tile_8px(source)
     }
 end
 
-local function clamp_tile(value, extent)
-    local byte = value % 256
-    if byte < extent then
-        return byte
-    end
-    return byte >= 128 and 0 or extent - 1
-end
-
 local function metatile_positions(probe)
-    local collision_z = clamp_tile(probe.z + 1, 16)
-    local collision_x = clamp_tile(probe.x, 20)
+    local collision_z = MetatileAttributes.clamp_tile(probe.z + 1, MetatileAttributes.TILE_ROWS)
+    local collision_x = MetatileAttributes.clamp_tile(probe.x, MetatileAttributes.TILE_COLUMNS)
     return {
         { x = math.floor(collision_x / 2), z = math.floor(collision_z / 2) },
         { x = math.floor((collision_x + 1) / 2), z = math.floor(collision_z / 2) },

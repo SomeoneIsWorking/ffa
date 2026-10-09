@@ -1,4 +1,5 @@
 local CollisionMode = require("love.game.object_collision_mode")
+local MetatileAttributes = require("love.game.room_metatile_attributes")
 local Walkability = require("love.world.walkability")
 
 -- checkProjectileTileCollisions (bank00 $18dd, called at $0938): authored ground under the probe tile.
@@ -54,9 +55,8 @@ function Collision:preflight(flags, runtime_position, anchor)
         return { ok = true, allowed = verdict == CollisionMode.FREE, reason = verdict,
             source_tile = source_tile }
     end
-    -- getRoomMetaTileAttributes ($16af) clamps the tile into the room's 20x16 grid.
-    local clamped_x = math.max(0, math.min(0x13, source_tile.x))
-    local clamped_y = math.max(0, math.min(0x0F, source_tile.y))
+    local clamped_x = MetatileAttributes.clamp_tile(source_tile.x, MetatileAttributes.TILE_COLUMNS)
+    local clamped_y = MetatileAttributes.clamp_tile(source_tile.y, MetatileAttributes.TILE_ROWS)
     local probe = { x = room.x * 10 + math.floor(clamped_x / 2) + 0.5,
         y = anchor.y, z = room.z * 8 + math.floor(clamped_y / 2) + 0.5 }
     local ground = Walkability.ground_at(self.world, self.obstruction, probe)

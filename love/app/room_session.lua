@@ -88,34 +88,65 @@ function RoomSession:activate(position, force)
     end
     local entered = self:enter_history(self.map, room)
     if not entered.ok then return refuse(entered.error) end
+    local populated = self:populate(room, position)
+    if not populated.ok then return refuse(populated.error) end
+    assert(self.census:prime(populated.records).ok)
+    self.active_room, self.departing_from = room, nil
+    self.location = { map = self.map, room = { x = room.x, z = room.z }, offstage = false }
+    self.current = populated.current
+    return { ok = true, changed = true, room = room, current = self.current }
+end
+
+-- The entry script N from its first byte: its setup prefix (love/game/room_setup_runtime.lua) gives the
+-- roster, lifecycle and passive respawn, and the pc its control flow leaves the prefix at picks the
+-- entry story. Walking in (runRoomScriptOnRoomEnter 00:2460) and $EC (runRoomScript 00:24D4) both
+-- populate an area here. A refusal may have drawn random bytes; the caller restores them.
+function RoomSession:populate(room, position)
     local roster, roster_error = Roster.from_room(self.npcs, self.scripts, self.spawns,
         self.obstruction, room, position, self.world, self.progression, self.random, self.behavior_table)
-    if not roster then return refuse(roster_error) end
+    if not roster then return failure(roster_error) end
     local lifecycle, lifecycle_error = Lifecycle.new(roster.entries, self.chest_assets,
         self.random, self.world)
-    if not lifecycle then return refuse(lifecycle_error) end
+    if not lifecycle then return failure(lifecycle_error) end
     local records, records_error = lifecycle:runtime_records()
-    if not records then return refuse(records_error) end
+    if not records then return failure(records_error) end
     local record = self:record(room)
     local respawn, respawn_error = PassiveRespawn.new(record, roster.requests or {}, roster.entries,
         lifecycle, self.npcs, self.world)
-    if not respawn then return refuse(respawn_error) end
+    if not respawn then return failure(respawn_error) end
     local entry = Scripts.entry_story(record, roster.activation.story_entry)
-    if not entry.ok then return refuse(entry.error) end
+    if not entry.ok then return entry end
     local committed = SetupRuntime.commit(roster.activation.flag_writes, self.progression)
-    if not committed.ok then return refuse(committed.error) end
-    assert(self.census:prime(records).ok)
-    self.active_room, self.departing_from = room, nil
-    self.location = { map = self.map, room = { x = room.x, z = room.z }, offstage = false }
-    self.current = { actors = roster.entries, lifecycle = lifecycle, respawn = respawn,
-        spawn_types = roster.activation.spawn_types,
-        spawns = roster.spawns,
-        script_index = roster.activation.script_index,
-        room = roster.activation.room,
-        unsupported_script = roster.activation.unsupported,
-        entry_story = entry.story,
-        all_enemies_defeated_story = record.all_enemies_defeated_story }
-    return { ok = true, changed = true, room = room, current = self.current }
+    if not committed.ok then return committed end
+    return { ok = true, records = records, current = { actors = roster.entries, lifecycle = lifecycle,
+        respawn = respawn, spawn_types = roster.activation.spawn_types, spawns = roster.spawns,
+        script_index = roster.activation.script_index, room = roster.activation.room,
+        unsupported_script = roster.activation.unsupported, entry_story = entry.story,
+        all_enemies_defeated_story = record.all_enemies_defeated_story } }
+end
+
+-- $EC runRoomScript 00:24D4 runs the current room's entry script inside the running script. The load
+-- before it already entered the cleared history and primed the census, so neither happens again. The
+-- guest's spawns would join live NPCs; this port populates only the empty area a load installs.
+function RoomSession:run_room_script(position)
+    local offstage = self:offstage()
+    if offstage then
+        return failure(string.format("$EC RunRoomScript at map $%02X room (%d,%d) has no authored room record",
+            offstage.map, offstage.room.x, offstage.room.z))
+    end
+    if not self.active_room or not self.current then return failure("$EC RunRoomScript has no active area") end
+    if self.runner:is_active() then return failure("cannot run a room script during an active chest script") end
+    if #self.current.actors > 0 then
+        return failure("$EC RunRoomScript into an area with live NPCs is not ported")
+    end
+    local previous_random = { state0 = self.random.state0, state1 = self.random.state1 }
+    local populated = self:populate(self.active_room, position)
+    if not populated.ok then
+        self.random.state0, self.random.state1 = previous_random.state0, previous_random.state1
+        return populated
+    end
+    self.current = populated.current
+    return { ok = true, current = self.current, story = self.current.entry_story }
 end
 
 function RoomSession:record(room)

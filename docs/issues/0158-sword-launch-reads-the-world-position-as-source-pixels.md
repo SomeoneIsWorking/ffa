@@ -30,3 +30,6 @@ pass `{ x = 64, y = 64, z = 0 }`, where the two spaces coincide.
 
 Give the slot the player's projected source position at launch, which is the guest's player object
 Y/X in attackObjectFunctionNormal. Then add a launch selftest at a fractional authored position.
+
+Topple's arrival puts the player at a fractional authored x (7.5 in 0E(0,1)), so any attack there
+crashes; the touch and room-load selftests press Z only to acknowledge messages.

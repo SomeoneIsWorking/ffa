@@ -19,7 +19,7 @@ function Selftest.run()
     local message = Message.new()
     local world = { source_pixel_position = function() return { x = 16, y = 24, z = 16 } end }
     local session = assert(Session.new(world, player, message, runner))
-    assert(session:start(source, 0).started)
+    assert(session:start(source, { player_facing = 0, collision_flags = Session.TRIGGER_COLLISION_FLAGS }).started)
     assert(session:tick(0).state == Runner.RUNNING and events.music_requests[1] == 7)
     assert(session:tick(0).state == Runner.WAITING_MESSAGE and message:is_active())
     for _ = 1, 100 do assert(session:tick(1).ok) end

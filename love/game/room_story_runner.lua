@@ -336,6 +336,27 @@ end
 TRANSITIONS.load_room = room_load
 TRANSITIONS.load_room_instant = room_load
 
+-- scriptOpCodeRunRoomScript (bank00 $0E73) -> runRoomScript $24D4 -> runSubScriptFromScriptByIndex
+-- $3213: the current room's entry script N becomes a call frame (stack kind 2, as sCALL) returning to
+-- the byte after $EC. It enters at runScriptFromScriptByIndex $31C7, past runScriptByIndex's busy drop
+-- and its trigger and facing stores, so the sub-script keeps this script's trigger. The effect owner
+-- runs the setup prefix and answers the story its control flow reaches, or none.
+function TRANSITIONS.run_room_script(runner, frame, instruction)
+    local result = runner.effects:execute({ op = instruction.op })
+    if not result.ok then return false, "room story run_room_script failed: " .. result.error end
+    frame.instruction = frame.instruction + 1
+    runner.last_event.effect = result
+    if result.story then
+        local added = runner:_add_programs(result.story.programs)
+        if added then return false, "room story run_room_script failed: " .. added end
+        local target_key = source_key(result.story.source)
+        if not runner.programs[target_key] then return false, "room story room-script entry is unavailable" end
+        runner.frames[#runner.frames + 1] = { source_key = target_key, instruction = 1 }
+        runner.last_event.target_source = target_key
+    end
+    return nil
+end
+
 -- The nine NPC script-movement operations ($10-$1B, $20-$2B ... $70-$7B and $90-$9B, less the tenth,
 -- set-position, which refuses). Each is the guest's `checkForFollower / add A, row / ld C, A / ld A,
 -- action / call scriptObjectBehaviorMove`, so the operation names the handler's action byte and the
@@ -348,42 +369,40 @@ TRANSITIONS.load_room_instant = room_load
 -- the instruction in place is that wait; advancing on the owner's word and nothing else is the guest's
 -- branch, not a timer this runner invented.
 function Runner.new(programs, effects)
-    local self = setmetatable({ programs = programs or {}, effects = effects, indices = {}, frames = {},
+    local self = setmetatable({ programs = {}, effects = effects, indices = {}, frames = {},
         trigger = {}, state = Runner.IDLE, pending = {}, last_event = {}, error = "" }, Runner)
     if type(programs) ~= "table" then
         self.error = "room story runner requires a decoded program set"
         return self
     end
+    self.error = self:_add_programs(programs) or ""
+    if self.error == "" and (not effects or type(effects.execute) ~= "function") then
+        self.error = "room story runner requires a script effect owner"
+    end
+    return self
+end
+
+-- Validates and indexes a decoded program set into the runner's own table (a decoded set is shared by
+-- its room record, so it is never written). Answers an error message, or nil.
+function Runner:_add_programs(programs)
     for key, program in pairs(programs) do
-        if type(key) ~= "number" then
-            self.error = "room story program keys must be source offsets"
-            return self
-        end
+        if type(key) ~= "number" then return "room story program keys must be source offsets" end
         local valid = Program.validate(program)
-        if not valid.ok then
-            self.error = valid.error
-            return self
-        end
+        if not valid.ok then return valid.error end
         if TRANSITIONS[program.instructions[1].op] == nil then
-            self.error = "room story runner has no transition for operation '"
-                .. tostring(program.instructions[1].op) .. "'"
-            return self
+            return "room story runner has no transition for operation '" .. tostring(program.instructions[1].op) .. "'"
         end
         local instruction_indices = {}
         for index, instruction in ipairs(program.instructions) do
             if TRANSITIONS[instruction.op] == nil then
-                self.error = "room story runner has no transition for operation '"
+                return "room story runner has no transition for operation '"
                     .. tostring(instruction.op) .. "' at $" .. string.format("%x", instruction.at)
-                return self
             end
             instruction_indices[instruction.at] = index
         end
-        self.indices[key] = instruction_indices
+        self.programs[key], self.indices[key] = program, instruction_indices
     end
-    if not effects or type(effects.execute) ~= "function" then
-        self.error = "room story runner requires a script effect owner"
-    end
-    return self
+    return nil
 end
 
 function Runner:start(source, trigger)

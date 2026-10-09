@@ -1,6 +1,6 @@
 -- Script room loads ($F3/$F4) through the shipping App (issue 0156): (3,8)'s poison-gas story loads
 -- map $0F, which has no authored world, and then map $00 room (2,8), where play resumes. Topple's
--- door scripts load the authored map $0E and back (issue 0168).
+-- door scripts load the authored map $0E and back (issue 0168), each followed by $EC (issue 0169).
 local App = require("love.app")
 local Activation = require("love.app.room_story_activation_selftest")
 local Offstage = require("love.render.offstage")
@@ -98,6 +98,9 @@ local function offstage_round_trip(filesystem, rom)
     assert(before.facing ~= "east")
     local away = RoomLoad.place(app, { map = 0x0E, room_x = 1, room_y = 7, tile_x = 11, tile_y = 12 })
     assert(away.ok and away.offstage and app.room_session.active_room == nil)
+    local offstage_script = app.room_session:run_room_script(app.simulation.position)
+    assert(not offstage_script.ok and offstage_script.error
+        == "$EC RunRoomScript at map $0E room (1,7) has no authored room record")
     press_right(app)
     assert(app.simulation.position.x == before.x and app.simulation.position.z == before.z
         and app.simulation.facing == before.facing, "offstage no gameplay tick runs")
@@ -110,26 +113,39 @@ local function offstage_round_trip(filesystem, rom)
     assert(app.simulation.facing == "east", "gameplay ticks again after the return to map $00")
 end
 
--- Runs one guest script as the story its touch trigger would start, until it stops at sRUN_ROOM_SCRIPT
--- ($EC, issue 0169), the opcode after each Topple load.
+-- Runs the active story to its end, acknowledging only its messages (a press with no message is an
+-- attack), and answers the frames it took and every script source its call frames entered.
+function Selftest.run_story(app)
+    local entered = {}
+    for frame = 1, 4000 do
+        local runner = app.room_story_session.runner
+        for _, call in ipairs(runner.frames) do entered[call.source_key] = true end
+        if not app.room_story_session:is_active() then
+            app.input:keyreleased("z")
+            assert(runner.error == "", runner.error)
+            return frame, entered
+        end
+        if app.message_controller:is_active() and frame % 30 == 0 then
+            app.input:keypressed("z")
+        elseif frame % 30 == 5 then
+            app.input:keyreleased("z")
+        end
+        app:update(App.FIXED_STEP_SECONDS)
+    end
+    error("the story did not finish: " .. tostring(app.room_story_session.runner.error))
+end
+
+-- Runs one guest script as the story its touch trigger would start, to its end.
 local function run_door_script(app, rom, script_index)
     local source = assert(ScriptPointers.source_for_index(rom, script_index))
     local decoded = Program.decode_set(rom, { source })
     assert(decoded.ok, decoded.error)
     local started = app:start_room_story(app.room_session.current, { source = source, programs = decoded.programs })
     assert(started.ok, started.error)
-    for frame = 1, 600 do
-        local ok, message = pcall(tick, app, frame)
-        if not ok then
-            assert(tostring(message):find("opcode $ec", 1, true), message)
-            app.input:keyreleased("z")
-            return frame
-        end
-    end
-    error(string.format("script $%04x did not reach its $EC", script_index))
+    return Selftest.run_story(app)
 end
 
-local function assert_on_map(app, map, room_x, room_z, source_x, source_y)
+function Selftest.assert_on_map(app, map, room_x, room_z, source_x, source_y)
     local entry = app.world_maps:entry(map)
     assert(app.world_map == map and app.world == entry.world and app.prop_collision == entry.prop_collision
         and app.map_art.map == map and app.map_collision.map == map,
@@ -144,8 +160,35 @@ local function assert_on_map(app, map, room_x, room_z, source_x, source_y)
         "the player must stand on authored ground")
 end
 
--- 00(8,7)'s door touch runs script_0271: $F4 to 0E(0,1) tile (14,12). 0E(0,1)'s exit touch runs
--- script_0291: $F4 to 00(8,7) tile (8,2). Both stop at the $EC that follows.
+-- $EC after each load: 0E(0,1)'s script_00fb spawns one NPC from table 43; 00(8,7)'s script_0485, with
+-- wScriptFlags0C.0 set, hands its story to the door script, whose sCALL script_0475 spawns from table 80.
+-- The load already entered the cleared history, so $EC leaves it alone.
+Selftest.TOPPLE_SPAWN_TABLE, Selftest.RETURN_SPAWN_TABLE = 43, 80
+Selftest.RETURN_STORY_ENTRY, Selftest.RETURN_STORY_CALL = 0x39B4F, 0x39B01
+Selftest.STORY_FLAG_0C0 = 0x60
+
+function Selftest.assert_topple_entered(app)
+    Selftest.assert_on_map(app, 0x0E, 0, 1, RoomLoad.player_source(14, 12).x, RoomLoad.player_source(14, 12).y)
+    local head = app.room_session.history:snapshot()
+    assert(head[1] == 0x0E and head[2] == 0x01 and head[3] == 0x00 and head[4] == 0x87,
+        "$EC must not enter the cleared history a second time")
+    assert(#app.actors == 1 and app.room_session.current.spawns.active_table == Selftest.TOPPLE_SPAWN_TABLE,
+        "$EC must run 0E(0,1)'s setup prefix: one NPC from table 43")
+end
+
+function Selftest.assert_returned(app, entered)
+    Selftest.assert_on_map(app, 0x00, 8, 7, RoomLoad.player_source(8, 2).x, RoomLoad.player_source(8, 2).y)
+    local head = app.room_session.history:snapshot()
+    assert(head[1] == 0x00 and head[2] == 0x87 and head[3] == 0x0E and head[4] == 0x01,
+        "the cleared history keys both maps' rooms")
+    assert(entered[Selftest.RETURN_STORY_ENTRY] and entered[Selftest.RETURN_STORY_CALL],
+        "$EC must run 00(8,7)'s story from its hand-off pc as a call of the door script")
+    assert(#app.actors == 1 and app.room_session.current.spawns.active_table == Selftest.RETURN_SPAWN_TABLE,
+        "script_0475 must spawn its NPC from table 80")
+end
+
+-- 00(8,7)'s door touch runs script_0271: $F4 to 0E(0,1) tile (14,12), then $EC. 0E(0,1)'s exit touch
+-- runs script_0291: $F4 to 00(8,7) tile (8,2), then $EC.
 local function topple_round_trip(filesystem, rom)
     local app = Activation.new_session(filesystem, rom)
     Activation.finish_story(app)
@@ -153,14 +196,14 @@ local function topple_round_trip(filesystem, rom)
     assert(app:activate_room(true).ok)
     Activation.finish_story(app)
     local inbound = run_door_script(app, rom, 0x0271)
-    assert_on_map(app, 0x0E, 0, 1, RoomLoad.player_source(14, 12).x, RoomLoad.player_source(14, 12).y)
+    Selftest.assert_topple_entered(app)
+    local again = app.room_session:run_room_script(app.simulation.position)
+    assert(not again.ok and again.error == "$EC RunRoomScript into an area with live NPCs is not ported")
     local saved = Snapshot.capture(app)
     assert(saved.ok and saved.snapshot.map == 0x0E, "a save on map $0E records its map: " .. tostring(saved.error))
-    local outbound = run_door_script(app, rom, 0x0291)
-    assert_on_map(app, 0x00, 8, 7, RoomLoad.player_source(8, 2).x, RoomLoad.player_source(8, 2).y)
-    local head = app.room_session.history:snapshot()
-    assert(head[1] == 0x00 and head[2] == 0x87 and head[3] == 0x0E and head[4] == 0x01,
-        "the cleared history keys both maps' rooms")
+    assert(app.progression:set_script_flag(Selftest.STORY_FLAG_0C0, true).ok)
+    local outbound, entered = run_door_script(app, rom, 0x0291)
+    Selftest.assert_returned(app, entered)
     return inbound, outbound
 end
 
@@ -203,8 +246,8 @@ function Selftest.run(filesystem, rom)
     print(string.format("room loads: map-$00 stories run past %d room loads and none stops at $F3/$F4 "
         .. "(%d programs stop at other opcodes); (3,8)'s poison gas goes offstage at 0F(5,5), returns to "
         .. "00(2,8) at source (96,64) and poisons in %d frames; an offstage round trip blocks and restores play; "
-        .. "script_0271 loads 0E(0,1) onto authored ground in %d frames and script_0291 returns to 00(8,7) in %d, "
-        .. "each stopping at $EC", loads, stops, frames, inbound, outbound))
+        .. "script_0271 loads 0E(0,1) and its $EC spawns table 43 in %d frames; script_0291 returns to 00(8,7) and "
+        .. "its $EC runs script_0485's story as a call in %d", loads, stops, frames, inbound, outbound))
     return true
 end
 

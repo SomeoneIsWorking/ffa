@@ -24,6 +24,7 @@ local RomSetup = require("love.app.rom_setup")
 local RoomArea = require("love.app.room_area")
 local SessionBootstrap = require("love.app.session_bootstrap")
 local RoomStoryBootstrap = require("love.app.room_story_bootstrap")
+local RoomTouch = require("love.app.room_touch")
 local WorldMapInstall = require("love.app.world_map_install")
 local Diorama = require("love.render.diorama")
 local RomSetupRender = require("love.render.rom_setup")
@@ -260,8 +261,8 @@ function App:activate_room(force)
     return activated
 end
 
-function App:start_room_story(current, area_story)
-    local story = RoomStoryBootstrap.start(self, current, area_story, FACING_INDEX)
+function App:start_room_story(current, area_story, trigger)
+    local story = RoomStoryBootstrap.start(self, current, area_story, FACING_INDEX, trigger)
     if not story.ok then return story end
     self.room_story_session, self.room_story_events = story.session, story.events
     self.room_story_visual_effects = story.visual_effects
@@ -570,6 +571,7 @@ function App:update(delta_seconds)
                 assert(self.player_vitals:subtract_damage(hit.damage).ok)
                 self:queue_status_after_hit(hit)
             end
+            local before_move = self.simulation.position
             self.simulation:tick(movement)
             -- checkNpcsForCollisions runs from moveObject, so the pass follows the move and precedes
             -- activate_room; the owner keeps the direction byte's $40 pushed bit across the facing change.
@@ -586,6 +588,8 @@ function App:update(delta_seconds)
                 local touched = self.chest_session:try_touch()
                 assert(touched.ok, touched.error)
             end
+            local probed = RoomTouch.after_move(self, before_move)
+            assert(probed.ok, probed.error)
         end
         self:check_all_enemies_defeated()
         -- One sound tick per fixed step: the source runs soundEffectPlayStep once per frame, and

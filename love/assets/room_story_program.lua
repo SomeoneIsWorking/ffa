@@ -81,6 +81,7 @@ local OP = {
     [0xD9] = { name = "remove_equipment", shape = "u8", handler = 0x3B45 },  -- scriptOpCodeRemoveEquipmentFromInventory, bank00 $3B45
     [0xDA] = { name = "set_flag", shape = "u8", handler = 0x3BD0 },  -- scriptOpCodeSetFlag, bank00 $3BD0
     [0xDB] = { name = "clear_flag", shape = "u8", handler = 0x3BDA },  -- scriptOpCodeClearFlag, bank00 $3BDA
+    [0xEC] = { name = "run_room_script", shape = "none", handler = 0x0E73 },  -- scriptOpCodeRunRoomScript, bank00 $0E73
     [0xF0] = { name = "delay", shape = "u8", handler = 0x3BF9 },  -- scriptOpCodeDelay, bank00 $3BF9
     [0xF3] = { name = "load_room_instant", shape = "room_load", handler = 0x11CE },  -- scriptOpCodeLoadRoomInstant, bank00 $11CE
     [0xF4] = { name = "load_room", shape = "room_load", handler = 0x11B7 },  -- scriptOpCodeLoadRoom, bank00 $11B7

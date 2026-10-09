@@ -27,9 +27,9 @@ local FULL_HEAL_OPCODES = {
     0x82, 0x83, 0x8C, 0x8D, 0x8E, 0x92, 0x93, 0xC0, 0xF1, 0xF2, 0xF5, 0xF7, 0xFA,
 }
 
--- An opcode the guest's dispatch table defines and this interpreter does not port. $EC is
--- scriptOpCodeRunRoomScript (bank00 $0E73), which has no nested entry-script owner yet.
-local UNPORTED_OPCODE = 0xEC
+-- An opcode the guest's dispatch table defines and this interpreter does not port. $ED is
+-- scriptOpCodeRunRoomExitScript (bank00 $0E77).
+local UNPORTED_OPCODE = 0xED
 
 local RECORDED = {}
 
@@ -78,16 +78,16 @@ end
 local function check_coverage_table()
     local rows = Program.opcode_table()
     assert(#rows == Program.opcode_count(), "the opcode table does not count itself")
-    assert(#rows == 189, "the ported opcode count changed; re-measure and re-state the coverage number")
-    -- 48 of those 189 opcodes are the guest's own no-op and 27 are its full-heal routine, so the
+    assert(#rows == 190, "the ported opcode count changed; re-measure and re-state the coverage number")
+    -- 48 of those 190 opcodes are the guest's own no-op and 27 are its full-heal routine, so the
     -- count of individually ported operations is the rest. Stating the split keeps the headline
-    -- number from reading as 189 distinct behaviours.
+    -- number from reading as 190 distinct behaviours.
     --
-    -- 110 of the 110 is the NPC script-movement family: nine operations ($10/$11/$16/$17/$18/$1A/$1B
+    -- 72 of the remaining 115 are the NPC script-movement family: nine operations ($10/$11/$16/$17/$18/$1A/$1B
     -- and their six sibling rows, plus the follower's $90-$9B) reached through 72 opcode values,
     -- because the guest spells the same ten operations out eight times over and the tenth,
-    -- set-position, refuses. The remaining 42 are the individually ported operations listed in
-    -- docs/issues/0144.
+    -- set-position, refuses. The remaining 43 are the individually ported operations listed in
+    -- docs/issues/0144, plus $EC (issue 0169).
     local nop, full_heal, movement, distinct = 0, 0, 0, {}
     for _, row in ipairs(rows) do
         if row.name == "nop" then
@@ -104,7 +104,7 @@ local function check_coverage_table()
         "the guest dispatch table's no-op and full-heal alias counts changed")
     assert(movement == 72,
         "the nine ported NPC movement operations must cover 72 of the guest's 80 row entries")
-    assert(#rows - nop - full_heal - movement == 42,
+    assert(#rows - nop - full_heal - movement == 43,
         "the count of individually ported operations changed; restate it")
     for _, row in ipairs(rows) do
         assert(row.opcode >= 0 and row.opcode <= 0xFF

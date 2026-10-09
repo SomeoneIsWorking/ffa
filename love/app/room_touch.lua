@@ -1,0 +1,47 @@
+-- The player's touch triggers in the live session. moveObject probes the player's step from its
+-- room-local source pixels (Terrain:source_pixel_position), love/game/room_touch_trigger.lua answers
+-- the script its probes reach over the room's live metatiles, and the story starts with the probe's
+-- direction byte and the player's collision flags as runScriptByIndex's A and C.
+local MetatileAttributes = require("love.game.room_metatile_attributes")
+local PlayerForm = require("love.game.player_form")
+local Touch = require("love.game.room_touch_trigger")
+
+local RoomTouch = {}
+
+local function failure(message)
+    return { ok = false, error = message }
+end
+
+-- `previous` is the player's authored position before this tick's move.
+function RoomTouch.after_move(app, previous)
+    -- $0A1E: no probe while a script runs (wMainGameStateFlags bit 1).
+    if app.room_session.runner:is_active()
+        or app.room_story_session ~= nil and app.room_story_session:is_active() then
+        return { ok = true }
+    end
+    local world, position = app.world, app.simulation.position
+    local room, previous_room = world:room_position(position), world:room_position(previous)
+    -- Guest positions are room-local; a step across a room edge is the scroll, not a probe.
+    if not room or not previous_room or room.x ~= previous_room.x or room.z ~= previous_room.z then
+        return { ok = true }
+    end
+    local probes, probe_error = Touch.probes(world:source_pixel_position(previous),
+        world:source_pixel_position(position))
+    if not probes then return failure(probe_error) end
+    if #probes == 0 then return { ok = true } end
+    local art, words = app.room_art_runtime:current(), app.map_collision.metatile_attributes
+    local found = Touch.find(probes, function(tile_x, tile_y)
+        return MetatileAttributes.word(art, words, room, tile_x, tile_y)
+    end, app.room_session:record(room))
+    if not found.ok or not found.touch then return found end
+    if found.touch.unused then
+        return failure(string.format("map $%02X room (%d,%d) touch trigger $%02X names the unused script $ffff",
+            app.room_session.map, room.x, room.z, found.touch.position))
+    end
+    local started = app:start_room_story(app.room_session.current, found.touch.story,
+        { player_facing = found.direction, collision_flags = PlayerForm.source_collision_flags(app.simulation.form) })
+    if not started.ok then return started end
+    return { ok = true, touch = found.touch, direction = found.direction }
+end
+
+return RoomTouch

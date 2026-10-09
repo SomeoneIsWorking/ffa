@@ -18,10 +18,9 @@ function Session.new(world, player, message, runner)
     return setmetatable({ world = world, player = player, message = message, runner = runner }, Session)
 end
 
-function Session:start(source, player_facing)
-    local started = self.runner:start(source, {
-        collision_flags = Session.TRIGGER_COLLISION_FLAGS, player_facing = player_facing,
-    })
+-- `trigger` is runScriptByIndex's A and C: { player_facing, collision_flags }.
+function Session:start(source, trigger)
+    local started = self.runner:start(source, trigger)
     if not started.ok then return started end
     return { ok = true, started = true, blocks_gameplay = true, state = started.state }
 end

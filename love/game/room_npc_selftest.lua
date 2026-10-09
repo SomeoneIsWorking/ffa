@@ -33,9 +33,11 @@ local function decoder_rom()
     for index, value in ipairs({ MapHeader.ENCODING_RLE, 3, 16, 16 }) do put(bytes, room_table + index - 1, value) end
     for room = 0, 255 do
         put_u16(bytes, room_table + 4 + room * 4, 0x5000)
-        put_u16(bytes, room_table + 6 + room * 4, 0x5002)
+        put_u16(bytes, room_table + 6 + room * 4, 0x5003)
     end
+    -- Script table: SCRIPT_IDX 0, then an empty touch-trigger list.
     put_u16(bytes, MapHeader.bank_offset(0x05, 0x5000), 0)
+    put(bytes, MapHeader.bank_offset(0x05, 0x5002), 0xFF)
     local pointers = require("love.assets.script_pointers")
     for index = 0, pointers.COUNT - 1 do put_u16(bytes, pointers.FILE_OFFSET + index * 2, 0x03DF) end
     local script = 0x0D * 0x4000 + 0x03DF
