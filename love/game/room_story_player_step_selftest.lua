@@ -1,14 +1,11 @@
 local PlayerStep = require("love.game.room_story_player_step")
 local Simulation = require("love.game.simulation")
+local Terrain = require("love.world.terrain")
 
 local Selftest = {}
 
 local function world()
-    return {
-        source_pixel_position = function(_, position)
-            return { x = math.floor(position.x * 16 + 0.5), y = math.floor(position.z * 16 + 0.5) }
-        end,
-    }
+    return { source_pixel_position = Terrain.source_pixel_position }
 end
 
 local function navigation(blocked)

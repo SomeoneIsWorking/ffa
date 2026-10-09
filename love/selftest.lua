@@ -97,8 +97,9 @@ assert(ActiveAttack.normal_stream_index(0, true) == 0
 local function always_place()
     return { allowed = true }
 end
-assert(attack_timeline:begin(sword_frame, sword_frame.programs[8], 3, { x = 2, y = 1, z = 4 }))
-assert(attack_timeline.current_step == 0 and attack_timeline.current_source_position.x == 3)
+assert(attack_timeline:begin(sword_frame, sword_frame.programs[8], 3, { x = 2, y = 1, z = 4 },
+    { x = 32, y = 64 }))
+assert(attack_timeline.current_step == 0 and attack_timeline.current_position.x == 3)
 -- The frame header's speed is 4 ticks, so three passes only count the timer down; the fourth
 -- applies record one, whose control byte $01 converts the slot into the state-3 wrap.
 for _ = 1, 3 do
@@ -173,6 +174,11 @@ local fs = {
     exists = function(_, path) return files[path] ~= nil end,
 }
 local world = Terrain.from_filesystem(fs, "data/diorama/terrain", 0x00)
+-- One lattice step is one guest pixel; a position between lattice points has no guest Y/X.
+local lattice_source = world:source_pixel_position({ x = 17.5, y = 0, z = 15.0625 })
+assert(lattice_source.x == 120 and lattice_source.y == 113)
+assert(world:source_pixel_position({ x = 17.53, y = 0, z = 15 }) == nil
+    and world:source_pixel_position({ x = 17.5, y = 0, z = 15.01 }) == nil)
 local map_path = "data/diorama/terrain/00-map.terrain"
 local valid_map = files[map_path]
 files[map_path] = valid_map:gsub("projection=world", "projection=unknown")
@@ -440,6 +446,7 @@ assert(require("love.app.authored_reach_selftest").run(real_fs, real_rom))
 assert(require("love.app.quest_area_selftest").run(real_fs, real_rom))
 assert(require("love.app.room_load_selftest").run(real_fs, real_rom))
 assert(require("love.app.room_touch_selftest").run(real_fs, real_rom))
+assert(require("love.app.attack_launch_selftest").run(real_fs, real_rom))
 assert(require("love.app.passive_respawn_selftest").run(real_fs, real_rom))
 assert(require("love.game.actor_walkability_selftest").run(real_fs, real_rom))
 local source_spawns = assert(NpcSpawnAssets.decode(real_rom))
@@ -584,7 +591,8 @@ local blocked_projectile_tick = blocked_projectile_runtime:tick({ x = 99, y = 0,
 assert(blocked_projectile_tick.ok and blocked_projectile_tick.results[1].phase == "blocked"
     and #blocked_projectile_runtime.projectiles == 0)
 local free_projectile = NpcProjectile.create(projectile_tables.definitions[1],
-    { x = 1, y = 0, z = 1 }, 1, 7, { x = 1.5, y = 0, z = 1 })
+    { x = 1, y = 0, z = 1 }, 1, 7, { x = 1.5, y = 0, z = 1 },
+    function(position) return world:source_pixel_position(position) end)
 assert(free_projectile and free_projectile.movement_speed >= 4
     and free_projectile.movement_speed <= 8)
 local free_tick = free_projectile:tick(function() return 0 end,

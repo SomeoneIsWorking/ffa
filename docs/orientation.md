@@ -61,7 +61,10 @@ ROM bytes are never committed and are not retained as a second gameplay state au
 - The NPC runtime's target list is the room lifecycle's entry list (one table). A spawn after
   activation is appended by `Lifecycle:add_source_actor`; `NpcRuntime:attach_actor` only builds its
   actor, so a target is never listed twice.
-- love/game/attack_runtime.lua owns attack slots and continuation scheduling. The room story's `$BA`
+- love/game/attack_runtime.lua owns attack slots and continuation scheduling. A launch projects the
+  player's position once into the player object's source Y/X, which every record of the slot is
+  placed against (attackObjectFunctionNormal's getPlayerY/X); the authored position only places the
+  slot in voxel space. The room story's `$BA`
   special effect (love/game/room_story_special_effect.lua) launches into this same table and drives
   `dispatch_pass(..., script_control = true)`. Under script control the pass makes no tile query and no
   NPC scan, because wMainGameStateFlags bits 2/3 are set.
@@ -93,7 +96,10 @@ These owners are peers. Entry points compose them but do not absorb their state 
 
 FFA source positions remain integer pixel coordinates. Authored terrain uses a 1/16-cell lattice;
 room-local coordinates are converted to map-space before querying supports or drawing connected
-rooms. Sprite and font decoders preserve source tile order and palette indices. Point filtering is
+rooms. `Terrain:source_pixel_position` is the one map-to-source projection: a lattice position maps
+exactly to the room-local byte Y/X the guest's object routines hold, and an off-lattice position is
+refused. Every guest-pixel consumer (attack launch, touch probes, NPC actors and projectiles, shield
+contact, story steps) asks it rather than converting on its own. Sprite and font decoders preserve source tile order and palette indices. Point filtering is
 required for source-art presentation and target-size verification.
 
 Conventions that hold for the C++ renderer and the oracle, recorded because they are expensive to

@@ -1,7 +1,9 @@
 -- sSET_ROOM_TILE ($B0 -> setRoomTile $2400): new art, and a closed or reopened authored cell.
+local MapArt = require("love.assets.map_art")
+
 local Mutation = {}
 
-local ROOM_WIDTH, ROOM_HEIGHT, MAP_WIDTH = 10, 8, 16
+local ROOM_WIDTH, ROOM_HEIGHT = 10, 8
 
 local function failure(message)
     return { ok = false, error = message }
@@ -14,9 +16,9 @@ end
 
 function Mutation.apply(art_runtime, metatile_attributes, world, room, command)
     if type(metatile_attributes) ~= "table" then
-        return failure("room-tile mutation has no decoded map $00 collision words")
+        return failure("room-tile mutation has no decoded collision words")
     end
-    local tiles = art_runtime:current().rooms[room.z * MAP_WIDTH + room.x + 1]
+    local tiles = MapArt.room(art_runtime:current(), room.x, room.z)
     local previous = tiles and tiles[command.y * ROOM_WIDTH + command.x + 1]
     local before, after = metatile_attributes[(previous or -1) + 1], metatile_attributes[command.tile + 1]
     if before == nil or after == nil then

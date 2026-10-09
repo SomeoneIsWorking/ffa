@@ -276,9 +276,10 @@ function Terrain:room_position(position)
     return { x = math.floor(position.x / ROOM_WIDTH), z = math.floor(position.z / ROOM_HEIGHT) }
 end
 
--- Project an authored map position into the room-local unsigned source pixels used by FFA's
--- object routines. Attack objects keep this byte domain separate from their continuous authored
--- position, so offsets may wrap without changing the room anchor used for floor queries.
+-- The one projection of an authored map position into the room-local unsigned source pixels of
+-- FFA's object routines (wObjectRuntimeData +4/+5 Y/X). The guest's object coordinates are bytes
+-- moved by whole pixels, and one pixel is one 1/16 lattice step, so a lattice position maps
+-- exactly and a position between lattice points has no guest coordinate and is refused.
 function Terrain:source_pixel_position(position)
     if type(position) ~= "table" or type(position.x) ~= "number" or type(position.z) ~= "number"
         or position.x < 0 or position.z < 0 or position.x ~= position.x or position.z ~= position.z then
@@ -286,9 +287,10 @@ function Terrain:source_pixel_position(position)
     end
     local room_x = math.floor(position.x / ROOM_WIDTH)
     local room_z = math.floor(position.z / ROOM_HEIGHT)
-    local pixel_x = math.floor((position.x - room_x * ROOM_WIDTH) * 16 + 0.5)
-    local pixel_y = math.floor((position.z - room_z * ROOM_HEIGHT) * 16 + 0.5)
-    if pixel_x < 0 or pixel_x > 0xFF or pixel_y < 0 or pixel_y > 0xFF then
+    local pixel_x = (position.x - room_x * ROOM_WIDTH) * 16
+    local pixel_y = (position.z - room_z * ROOM_HEIGHT) * 16
+    if pixel_x ~= math.floor(pixel_x) or pixel_y ~= math.floor(pixel_y)
+        or pixel_x < 0 or pixel_x > 0xFF or pixel_y < 0 or pixel_y > 0xFF then
         return nil
     end
     return { x = pixel_x, y = pixel_y }

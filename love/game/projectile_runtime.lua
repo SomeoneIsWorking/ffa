@@ -69,7 +69,8 @@ function ProjectileRuntime:spawn(request, target_position)
             request.projectile_type or -1))
     end
     local projectile, projectile_error = NpcProjectile.create(definition, request.position,
-        request.direction, request.owner_object_id, target_position)
+        request.direction, request.owner_object_id, target_position,
+        function(position) return self.world:source_pixel_position(position) end)
     if not projectile then
         return failure(projectile_error)
     end

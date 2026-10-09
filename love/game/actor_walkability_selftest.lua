@@ -1,3 +1,5 @@
+local MapArt = require("love.assets.map_art")
+local MapCollision = require("love.assets.map_collision")
 local Npc = require("love.assets.npc")
 local NpcMotion = require("love.game.npc_motion")
 local Placement = require("love.game.room_spawn_placement")
@@ -87,10 +89,29 @@ local function check_mutation()
         "opening a cell the authored world blocks is refused and changes nothing")
 end
 
+-- Topple (map $0E) is 8 rooms wide. In 0E(0,1) tile (7,1) is $1d, not open land, on a cell the
+-- authored world blocks; a 16-room row reads 0E(0,2)'s $18 there, which is open land.
+local function check_narrow_map_mutation(filesystem, rom)
+    local collision = assert(MapCollision.decode(rom, 0x0E))
+    local decoded = assert(MapArt.decode(rom, collision))
+    assert(decoded.width == 8, "Topple is 8 rooms wide")
+    local art = assert(RoomArtRuntime.new(decoded))
+    local world = Terrain.from_filesystem(filesystem, "data/diorama/terrain", 0x0E)
+    local room, version = { x = 0, z = 1 }, art.version
+    assert(MapArt.room(decoded, 0, 1)[1 * 10 + 7 + 1] == 0x1D and world:cell_walkable(7, 9) == false)
+    local opened = RoomTileMutation.apply(art, collision.metatile_attributes, world, room, { tile = 0x00, x = 7, y = 1 })
+    assert(not opened.ok and opened.error:find("no ground", 1, true) and art.version == version,
+        "0E(0,1)'s own previous tile decides the verdict: " .. tostring(opened.error))
+    local closed = RoomTileMutation.apply(art, collision.metatile_attributes, world, room, { tile = 0x1D, x = 8, y = 3 })
+    assert(closed.ok and closed.closed and MapArt.room(art:current(), 0, 1)[3 * 10 + 8 + 1] == 0x1D
+        and world:ground_at({ x = 8.5, z = 11.5 }) == nil, "a closing write lands in 0E(0,1)")
+end
+
 function Selftest.run(filesystem, rom)
     check_marker()
     check_placement(filesystem, rom)
     check_mutation()
+    check_narrow_map_mutation(filesystem, rom)
     print("actor walkability: blocked marker, AoM spawn placement in (7,5), NPC steps and story tile "
         .. "closures all ask the authored world")
     return true

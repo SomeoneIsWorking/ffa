@@ -102,9 +102,18 @@ end
 -- the guest never touches -- playerAttackObjectInit ($59d0) and playerAttackDestroy ($5d82) are
 -- separate routines and the launch calls neither -- which is how a launch could leave the player in
 -- attack state $02 with no slot and no scheduled completion.
+--
+-- `position` is the player's authored position. The record destinations are relative to the player
+-- object's source Y/X, which `source_projector` (Terrain:source_pixel_position) gives once here; the
+-- player does not move while a slot is live, so it is the Y/X every later record application reads.
 function AttackRuntime:begin(frame_definition, program, facing, position, targets, spell_attack)
+    local player_source = type(self.source_projector) == "function" and self.source_projector(position) or nil
+    if not player_source then
+        self.last_error = "attack launch has no player source position"
+        return false
+    end
     local slot = ActiveAttack.new(0)
-    if not slot:begin(frame_definition, program, facing, position) then
+    if not slot:begin(frame_definition, program, facing, position, player_source) then
         return false
     end
     local index = frame_definition.object_id or 0
@@ -360,12 +369,11 @@ function AttackRuntime:_reset()
 end
 
 function AttackRuntime:_placement_verdict(slot, candidate)
-    if type(self.source_projector) ~= "function" or type(self.collision_query) ~= "function" then
+    if type(self.collision_query) ~= "function" then
         return { allowed = false, error = "attack runtime placement is not configured" }
     end
-    local anchor = slot.source_position
-    local source = self.source_projector(anchor)
-    local resolved = candidate or AttackPlacement.candidate(source, slot.current_record)
+    local anchor = slot.anchor_position
+    local resolved = candidate or AttackPlacement.candidate(slot.player_source, slot.current_record)
     if not resolved then
         return { allowed = false, error = "attack record has no source-pixel destination" }
     end
@@ -401,9 +409,8 @@ function AttackRuntime:_scan(slot, targets)
         return true
     end
     self.last_error = nil
-    local anchor = slot.source_position
-    if not AttackPlacement.candidate(self.source_projector and self.source_projector(anchor) or nil,
-        slot.current_record) then
+    local anchor = slot.anchor_position
+    if not AttackPlacement.candidate(slot.player_source, slot.current_record) then
         self.last_error = "attack record has no source-pixel destination"
         return false
     end

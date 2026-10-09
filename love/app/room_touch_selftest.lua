@@ -83,7 +83,8 @@ local function started_touch(app, rom, script_index, direction)
         string.format("script $%04x must run with C = $c9 and A = $%02x", script_index, direction))
 end
 
-function Selftest.run(filesystem, rom)
+-- New Game, the walk to 00(8,7)'s door and its touch into Topple 0E(0,1), through App:update.
+function Selftest.walk_into_topple(filesystem, rom)
     local app = Activation.new_session(filesystem, rom)
     Activation.finish_story(app)
     local directions = assert(path_to_door(app), "no authored path from the spawn reaches the tile below 00(8,7)'s door")
@@ -99,6 +100,11 @@ function Selftest.run(filesystem, rom)
     started_touch(app, rom, DOOR_SCRIPT, ENTER)
     local inbound = RoomLoad.run_story(app)
     RoomLoad.assert_topple_entered(app)
+    return app, #directions, inbound
+end
+
+function Selftest.run(filesystem, rom)
+    local app, steps, inbound = Selftest.walk_into_topple(filesystem, rom)
 
     -- Topple's exit metatile (7,7) lies one tile below the arrival at (120,112).
     assert(app.progression:set_script_flag(RoomLoad.STORY_FLAG_0C0, true).ok)
@@ -123,7 +129,7 @@ function Selftest.run(filesystem, rom)
     print(string.format("touch walk-in: %d half-cell steps from the spawn to 00(8,7)'s door; its touch runs "
         .. "script_0271 into 0E(0,1) in %d frames and Topple's exit touch returns in %d; standing on the "
         .. "door is silent, stepping off runs it with bit 7 and stepping back on opens it again",
-        #directions, inbound, outbound))
+        steps, inbound, outbound))
     return true
 end
 

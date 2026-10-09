@@ -52,16 +52,12 @@ local function quadrant_component(value)
     return quadrant == 1 or quadrant == 2
 end
 
-local function source_half_pixels(value)
-    local pixels = math.floor(value / NpcProjectile.VOXEL_SIZE + 0.5)
-    return math.floor(pixels / 2) % 256
-end
-
-local function decode_free_direction(start_position, target_position)
-    local start_y = source_half_pixels(start_position.z)
-    local start_x = source_half_pixels(start_position.x)
-    local target_y = source_half_pixels(target_position.z)
-    local target_x = source_half_pixels(target_position.x)
+-- Both arguments are source Y/X bytes; the decode compares them halved.
+local function decode_free_direction(start_source, target_source)
+    local start_y = math.floor(start_source.y / 2)
+    local start_x = math.floor(start_source.x / 2)
+    local target_y = math.floor(target_source.y / 2)
+    local target_x = math.floor(target_source.x / 2)
     local y_delta = (target_y - start_y) % 256
     local x_delta = (target_x - start_x) % 256
     for _ = 1, 6 do
@@ -88,8 +84,10 @@ local function free_movement_speed(vector)
     return 4 + bucket
 end
 
+-- `source_projector` is Terrain:source_pixel_position; only the free-direction decode reads the
+-- source Y/X of the projectile and the player.
 function NpcProjectile.create(definition, start_position, start_direction, owner_object_id,
-    target_position)
+    target_position, source_projector)
     if type(definition) ~= "table" or not definition.ok then
         return failure("projectile requires a valid decoded definition")
     end
@@ -122,7 +120,12 @@ function NpcProjectile.create(definition, start_position, start_direction, owner
         if not is_position(target_position) then
             return failure("free-direction projectile requires an aligned player position")
         end
-        free_vector = decode_free_direction(start_position, target_position)
+        local start_source = type(source_projector) == "function" and source_projector(start_position)
+        local target_source = type(source_projector) == "function" and source_projector(target_position)
+        if not start_source or not target_source then
+            return failure("free-direction projectile requires the projectile and player source pixels")
+        end
+        free_vector = decode_free_direction(start_source, target_source)
         movement_speed = free_movement_speed(free_vector)
     end
     return setmetatable({

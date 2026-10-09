@@ -11,7 +11,8 @@ local function copy_slot(slot)
     return copy
 end
 
-local function source_position(value)
+-- An object's unsigned source Y/X: two whole bytes.
+function Placement.is_source_position(value)
     return type(value) == "table" and type(value.x) == "number" and type(value.y) == "number"
         and value.x >= 0 and value.x <= 0xFF and value.y >= 0 and value.y <= 0xFF
         and value.x == math.floor(value.x) and value.y == math.floor(value.y)
@@ -39,7 +40,7 @@ end
 -- The record's unsigned-byte source-pixel destination. The attack object moves toward this rather
 -- than by the offset itself, so the caller needs it before the collision verdict, not after.
 function Placement.candidate(anchor, record)
-    local source = source_position(anchor) and anchor or nil
+    local source = Placement.is_source_position(anchor) and anchor or nil
     if not source then
         return nil, "attack record placement requires an unsigned-byte source anchor"
     end
@@ -69,7 +70,7 @@ function Placement.place(slot, anchor, source_projector, collision_query)
         return failure("attack record placement requires source and collision callbacks")
     end
     local source = source_projector(anchor)
-    if not source_position(source) then
+    if not Placement.is_source_position(source) then
         return failure("attack record has no unsigned-byte source anchor")
     end
     local record = slot.record

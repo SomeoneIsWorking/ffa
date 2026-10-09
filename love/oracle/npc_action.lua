@@ -21,7 +21,7 @@ local PRODUCER = "love-native-actor"
 local GUEST_PRODUCER = "sameboy-byte-identical-guest"
 local TICK_LIMIT = 1024
 local ROM_PATH = "third_party/FFA-Disassembly/rom.gb"
-local TERRRAIN = {} -- Terrain:source_pixel_position is a stateless authored projection.
+local TERRAIN = {} -- Terrain:source_pixel_position is a stateless authored projection.
 
 local ESCAPES = { ['"'] = '\\"', ['\\'] = '\\\\', ['\b'] = '\\b', ['\f'] = '\\f',
     ['\n'] = '\\n', ['\r'] = '\\r', ['\t'] = '\\t' }
@@ -372,6 +372,7 @@ local function build_entry(case, rom, definitions, random, allow_floor)
             occupancy.calls = occupancy.calls + 1
             return allow_floor and destination.y or nil
         end,
+        source_pixel_position = Terrain.source_pixel_position,
     }
     return entry, world, occupancy
 end

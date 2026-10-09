@@ -7,15 +7,6 @@ local Walkability = require("love.world.walkability")
 local NpcActor = {}
 NpcActor.__index = NpcActor
 
-local function source_pixels(position)
-    local room_x = math.floor(position.x / 10)
-    local room_z = math.floor(position.z / 8)
-    return {
-        x = math.floor((position.x - room_x * 10) * 16 + 0.5) % 256,
-        y = math.floor((position.z - room_z * 8) * 16 + 0.5) % 256,
-    }
-end
-
 local POSE_DIRECTION = { [1] = 0, [2] = 1, [4] = 2, [8] = 3 }
 
 local function failure(message)
@@ -113,8 +104,14 @@ function NpcActor:tick(player_position, player_hp)
         self.action_phase = 0
         return { ok = true, phase = "damage_recovery" }
     end
-    local actor_source = source_pixels(self.entry.position)
-    local player_source = source_pixels(player_position)
+    local actor_source = self.world:source_pixel_position(self.entry.position)
+    local player_source = self.world:source_pixel_position(player_position)
+    if not actor_source or not player_source then
+        self.blocked_on_opaque_action = true
+        self.last_result = { ok = false, phase = "source_boundary",
+            error = "NPC actor or player position has no source pixels" }
+        return self.last_result
+    end
     -- npcRunBehavior ($404a-$404f) is the guest's first act: the behavior delay byte is decremented
     -- and the routine returns while it is non-zero, and the byte is reloaded from the movement speed
     -- on the tick the behavior runs. Nothing below the gate moves, so the pose override, the

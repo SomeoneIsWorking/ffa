@@ -519,7 +519,7 @@ function App:update(delta_seconds)
             and self:advance_level_up(frame)
         local status_active = not chest_active and not message_active and not menu_active and not level_up_active
             and self:advance_status_window(self.input.held_buttons)
-        -- Offstage there is no authored world to simulate; only a load back to map $00 or a save load leaves.
+        -- Offstage there is no authored world to simulate; only a load to an authored map or a save load leaves.
         if not story_active and not chest_active and not message_active and not menu_active and not level_up_active
             and not status_active and not self.room_session:offstage() then
             self:tick_player_status()

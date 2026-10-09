@@ -95,8 +95,9 @@ function ActiveAttack.new(slot)
         slot = slot or 0,
         definition = nil,
         facing = 0,
-        source_position = nil,
-        current_source_position = nil,
+        anchor_position = nil,
+        current_position = nil,
+        player_source = nil,
         current_record = nil,
         current_step = -1,
         speed_timer = 0,
@@ -123,17 +124,22 @@ function ActiveAttack.blank_runtime()
     return { selector = 0xFF, collision_flags = 0, source_y = 0, source_x = 0 }
 end
 
-function ActiveAttack:begin(frame_definition, attack_program, attack_facing, attack_source_position)
+-- `anchor_position` is the player's authored position, which places the slot in the room's voxel
+-- space; `player_source` is the player object's unsigned source Y/X (getPlayerY/X at $5538/$5547),
+-- which every record's destination is relative to.
+function ActiveAttack:begin(frame_definition, attack_program, attack_facing, anchor_position, player_source)
     if not frame_definition or not frame_definition.ok
-        or attack_facing < 0 or attack_facing >= ActiveAttack.FACING_COUNT then
+        or attack_facing < 0 or attack_facing >= ActiveAttack.FACING_COUNT
+        or not AttackPlacement.is_source_position(player_source) then
         return false
     end
     if not self:_install(frame_definition, attack_program, ActiveAttack.FUNCTION_NORMAL) then
         return false
     end
     self.facing = attack_facing
-    self.source_position = copy_position(attack_source_position)
-    self.current_source_position = self:_position_for_record(self.current_record)
+    self.anchor_position = copy_position(anchor_position)
+    self.player_source = { x = player_source.x, y = player_source.y }
+    self.current_position = self:_position_for_record(self.current_record)
     if frame_definition.animation_type then
         for _, record in ipairs(self.records) do
             if math.floor(record.control / 8) % 2 == 1 then
@@ -155,8 +161,9 @@ function ActiveAttack:begin_effect(frame_definition, attack_program)
         return false
     end
     self.facing = 0
-    self.source_position = nil
-    self.current_source_position = nil
+    self.anchor_position = nil
+    self.current_position = nil
+    self.player_source = nil
     -- $5bac: the launch primes the timer to 1, so the immediate call at $5cbb applies record 0.
     self.speed_timer = 1
     return true
@@ -190,14 +197,6 @@ function ActiveAttack:_install(frame_definition, attack_program, function_state)
     self.runtime.source_y = 0
     self.runtime.source_x = 248
     return true
-end
-
--- The seven-slot table's launch state: bank01 playerAttackObjectInit ($59d0) puts the attack in
--- the slot the frame header names, so the slot is data, not a fixed index.
-function ActiveAttack:begin_in_slot(slot, frame_definition, attack_program, attack_facing,
-    attack_source_position)
-    self.slot = slot
-    return self:begin(frame_definition, attack_program, attack_facing, attack_source_position)
 end
 
 -- The guest has two retirement paths and they differ in whether the program step survives.
@@ -412,7 +411,7 @@ function ActiveAttack:_apply_record(record, placement)
         self:retire()
         return false, nil
     end
-    local candidate = AttackPlacement.candidate(self.source_position, record)
+    local candidate = AttackPlacement.candidate(self.player_source, record)
     local delta_y = byte(candidate.y - self.runtime.source_y)
     local delta_x = byte(candidate.x - self.runtime.source_x)
     local moved, refusal_message = self:_move_gridless(record.sprite_selector, delta_y, delta_x,
@@ -469,8 +468,8 @@ function ActiveAttack:follow_up_type()
 end
 
 function ActiveAttack:begin_follow_up(frame_definition, attack_program)
-    if not self.source_position or not frame_definition or not attack_program then return false end
-    return self:begin(frame_definition, attack_program, self.facing, self.source_position)
+    if not self.anchor_position or not frame_definition or not attack_program then return false end
+    return self:begin(frame_definition, attack_program, self.facing, self.anchor_position, self.player_source)
 end
 
 function ActiveAttack:attack_probe()
@@ -481,7 +480,7 @@ function ActiveAttack:attack_probe()
         object_id = self.definition.object_id,
         collision_flags = self.definition.collision_flags,
         range_pixels = self.definition.range_pixels,
-        position = copy_position(self.current_source_position),
+        position = copy_position(self.current_position),
         direction = ActiveAttack.FACING_DIRECTION_MASKS[self.facing + 1],
     }
 end
@@ -512,7 +511,7 @@ function ActiveAttack:reset_call_counts()
 end
 
 function ActiveAttack:_position_for_record(record)
-    return AttackPlacement.position(self.source_position, record)
+    return AttackPlacement.position(self.anchor_position, record)
 end
 
 return ActiveAttack

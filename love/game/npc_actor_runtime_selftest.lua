@@ -1,6 +1,7 @@
 local NpcAction = require("love.game.npc_action")
 local NpcActor = require("love.game.npc_actor")
 local NpcCollisionAdapter = require("love.game.npc_collision_adapter")
+local Terrain = require("love.world.terrain")
 
 -- Asserts the four guest runtime stores love/game/npc_actor owns for one npcRunBehavior tick:
 -- wNpcRuntimeData+6 (bank03 $5513-$5517), the object's direction byte (bank03 $4f14/$4f3b with the
@@ -27,7 +28,8 @@ local function entry(overrides)
 end
 
 local function actor_for(value, floor_query)
-    local world = { floor_for_step = floor_query or floor_everywhere }
+    local world = { floor_for_step = floor_query or floor_everywhere,
+        source_pixel_position = Terrain.source_pixel_position }
     return NpcActor.new(value, world, nil, nil, nil)
 end
 
@@ -89,7 +91,8 @@ local function actor_owns_runtime_byte()
     -- returns on the tile verdict before the $5517 store and before the low-nibble clear.
     local blocked_value = entry({ direction = 0x01, runtime_direction_byte = 0x42 })
     local blocked_actor = NpcActor.new(blocked_value,
-        { floor_for_step = function() return nil end }, nil, nil, nil)
+        { floor_for_step = function() return nil end, source_pixel_position = Terrain.source_pixel_position },
+        nil, nil, nil)
     blocked_actor.current_action = 0xC4
     blocked_actor.action_phase = 0
     local blocked = blocked_actor:tick({ x = 0, y = 0, z = 0 }, 19)

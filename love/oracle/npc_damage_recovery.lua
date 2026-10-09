@@ -22,6 +22,7 @@ local DamageReaction = require("love.game.damage_reaction")
 local NpcMotion = require("love.game.npc_motion")
 local RoomObjectCollision = require("love.game.room_object_collision")
 local Target = require("love.game.target")
+local Terrain = require("love.world.terrain")
 
 local SCHEMA = "ffa.npc-damage-recovery/v1"
 local PRODUCER = "love-native-npc-damage-recovery"
@@ -399,11 +400,11 @@ local function build_target(initial)
     return entry
 end
 
+-- The case's object sits in room (0,0); Terrain:source_pixel_position is a stateless projection.
 local function source_pixels(position)
-    return {
-        x = math.floor(position.x * 16 + 0.5) % 0x100,
-        y = math.floor(position.z * 16 + 0.5) % 0x100,
-    }
+    local source = Terrain.source_pixel_position(nil, position)
+    if not source then fail(string.format("native position (%s,%s) has no source pixels", position.x, position.z)) end
+    return source
 end
 
 -- The guest's processHitNpc snaps the damaged object onto the 8-pixel grid and only then resolves the
@@ -502,8 +503,8 @@ local function run_case(test_case)
             direction = entry.direction,
             collision_flags = entry.collision_flags,
             source_collision_flags = entry.default_collision_flags,
-            x = math.floor(position.x * 16 + 0.5),
-            y = math.floor(position.z * 16 + 0.5),
+            x = source_pixels(position).x,
+            y = source_pixels(position).y,
         } },
         { "due", outcome.due },
         { "recovery_calls", outcome.recovery_calls },

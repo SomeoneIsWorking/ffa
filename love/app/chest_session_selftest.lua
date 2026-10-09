@@ -8,6 +8,7 @@ local Lifecycle = require("love.game.room_npc_lifecycle")
 local Runner = require("love.game.npc_chest_script_runner")
 local ScriptEvents = require("love.game.script_events")
 local Simulation = require("love.game.simulation")
+local Terrain = require("love.world.terrain")
 local Touch = require("love.game.player_script_touch")
 
 local Selftest = {}
@@ -58,10 +59,7 @@ function Selftest.run()
 
     local world = {
         room_position = function() return { x = 0, z = 0 } end,
-        source_pixel_position = function(_, position)
-            return { x = math.floor(position.x * 16 + 0.5),
-                y = math.floor(position.z * 16 + 0.5) }
-        end,
+        source_pixel_position = Terrain.source_pixel_position,
         floor_at = function() return 0 end,
         floor_for_step = function() return 0 end,
     }

@@ -344,7 +344,8 @@ local function check_decoded_stat_speed_reaches_the_motion(rom, random, behavior
         and entry.spawn_state.movement_speed == decoded,
         "the spawn did not keep the decoded stat-row speed as the NPC's default")
 
-    local world = { floor_for_step = function(_, _, destination) return destination.y end }
+    local world = { floor_for_step = function(_, _, destination) return destination.y end,
+        source_pixel_position = Terrain.source_pixel_position }
     local actor = NpcActor.new(entry, world, random, behavior.rows, nil)
 
     -- npcRunBehavior ($404a-$404c) returns while the behaviour delay byte is not one, so a forced
