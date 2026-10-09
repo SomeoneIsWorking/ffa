@@ -3,10 +3,11 @@
     uv run --frozen python tools/face_editor.py            # serves http://<this host>:8765/
     uv run --frozen python tools/face_editor.py --port 9000
 
-The page shows a map's FFA rooms; clicking or dragging over cells marks them vertical, shift-click
-marks every cell of the map showing the same picture. Each change is written to
-data/diorama/faces/<map>.faces (one `face X Z` line per marked map cell), the hand-authored record of
-which cells are walls.
+The page shows a map's FFA rooms; clicking or dragging over cells marks them vertical, or marks one
+corner triangle of a cell vertical (an angled tile), and shift-click marks every cell of the map
+showing the same picture. A side pane previews the terrain the marks make in 3D. Each change is
+written to data/diorama/faces/<map>.faces, the hand-authored record of which cells are walls:
+`face X Z` for a whole cell, `face X Z nw|ne|sw|se` for the corner triangle that is wall.
 """
 
 from __future__ import annotations
@@ -33,9 +34,12 @@ FACES_DIR = ROOT / "data/diorama/faces"
 PAGE = ROOT / "tools/face_editor.html"
 ROOM_W, ROOM_H = 10, 8
 PICTURE_W, PICTURE_H = 160, 128
-HEADER = ("# Hand-authored vertical faces of FFA map ${map:02x}: one `face X Z` line per map cell that is a\n"
-          "# wall (cliff) rather than ground. Written by tools/face_editor.py.\n")
-FACE_LINE = re.compile(r"^face (\d+) (\d+)$")
+HEADER = ("# Hand-authored vertical faces of FFA map ${map:02x}: `face X Z` for a map cell that is a wall (cliff)\n"
+          "# rather than ground, `face X Z nw|ne|sw|se` for the corner triangle of the cell that is wall.\n"
+          "# Written by tools/face_editor.py.\n")
+FACE_LINE = re.compile(r"^face (\d+) (\d+)(?: (nw|ne|sw|se))?$")
+WHOLE = "v"
+KINDS = {WHOLE, "nw", "ne", "sw", "se"}
 
 
 class FaceFile:
@@ -45,7 +49,7 @@ class FaceFile:
         self.path = FACES_DIR / f"{map_index:02x}.faces"
         self.map_index = map_index
 
-    def read(self) -> list[tuple[int, int]]:
+    def read(self) -> list[tuple[int, int, str]]:
         if not self.path.exists():
             return []
         cells = []
@@ -54,12 +58,13 @@ class FaceFile:
                 continue
             match = FACE_LINE.match(line)
             if not match:
-                raise ValueError(f"{self.path.name}:{number} is not `face X Z`: {line!r}")
-            cells.append((int(match[1]), int(match[2])))
+                raise ValueError(f"{self.path.name}:{number} is not `face X Z [corner]`: {line!r}")
+            cells.append((int(match[1]), int(match[2]), match[3] or WHOLE))
         return cells
 
-    def write(self, cells: list[tuple[int, int]]) -> None:
-        lines = [f"face {x} {z}" for x, z in sorted(set(cells), key=lambda cell: (cell[1], cell[0]))]
+    def write(self, cells: dict[tuple[int, int], str]) -> None:
+        lines = [f"face {x} {z}" + ("" if kind == WHOLE else f" {kind}")
+                 for (x, z), kind in sorted(cells.items(), key=lambda item: (item[0][1], item[0][0]))]
         self.path.parent.mkdir(parents=True, exist_ok=True)
         temporary = self.path.with_suffix(".faces.tmp")
         temporary.write_text(HEADER.format(map=self.map_index) + "\n".join(lines) + "\n", encoding="utf-8")
@@ -169,11 +174,15 @@ class Handler(http.server.BaseHTTPRequestHandler):
             map_index = self._map_index(parts[2])
             body = json.loads(self.rfile.read(int(self.headers.get("Content-Length", "0"))))
             width, height = self.source.grid(map_index)
-            cells = [(int(x), int(z)) for x, z in body]
-            if any(not (0 <= x < width * ROOM_W and 0 <= z < height * ROOM_H) for x, z in cells):
-                raise ValueError("a cell lies outside the map")
+            cells = {}
+            for x, z, kind in body:
+                if kind not in KINDS:
+                    raise ValueError(f"unknown face kind {kind!r}")
+                if not (0 <= int(x) < width * ROOM_W and 0 <= int(z) < height * ROOM_H):
+                    raise ValueError("a cell lies outside the map")
+                cells[(int(x), int(z))] = kind
             FaceFile(map_index).write(cells)
-            self._json({"saved": len(set(cells))})
+            self._json({"saved": len(cells)})
         except (ValueError, TypeError, json.JSONDecodeError) as error:
             self._json({"error": str(error)}, 400)
 
