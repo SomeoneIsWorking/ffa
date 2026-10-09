@@ -12,9 +12,11 @@ room (x, y) spans its own type's width and depth from (x*W, y*H), so 330x270 cav
 decompressed, clipped to that extent, normalized to cells (30 AoM units) and stored with its local
 origin at cell (x*10, y*8): a 10x8 room is exactly the map-absolute cell grid, a larger one runs past
 it, and tools/aom_world_cache.py places registered windows from there. The room scripts' event boxes
-and room loads (tools/aom_room_links.py) go to M####.aomlinks.json beside the cache.
+and room loads (tools/aom_room_links.py) go to M####.aomlinks.json beside the cache, and each room's
+`.smdl` model (tools/aom_smdl.py), clipped and framed like its collision, goes to M####.aomsurfaces
+(tools/aom_surfaces.py).
 
-Both outputs are written to data/generated/aom/. An existing cache is kept when its collision equals
+All outputs are written to data/generated/aom/. An existing cache is kept when its collision equals
 the rebuild bit for bit (M0000's cache also holds visual meshes this import does not decode) and
 refused otherwise unless `--replace`. The digest is the SHA-256 of the `sk1.mpk` bytes. Offline
 maintainer use; the outputs are gitignored and the product never reads them.
@@ -41,6 +43,8 @@ sys.path.insert(0, str(ROOT / "tools"))
 
 import aom_engine_rooms as engine_rooms                                 # noqa: E402
 import aom_room_links as room_links                                     # noqa: E402
+import aom_smdl                                                         # noqa: E402
+import aom_surfaces as surfaces                                         # noqa: E402
 import aom_world_cache as cache                                         # noqa: E402
 
 APK_MEMBER = "assets/sk1/sk1.mpk"
@@ -230,8 +234,9 @@ def parse_scol(data: bytes) -> list[tuple]:
     return result
 
 
-def room_collision(triangles: list[tuple], room: engine_rooms.EngineRoom) -> list[tuple]:
-    """The room's collision inside its real extent, in cells, local origin at (x*10, y*8)."""
+def room_local(triangles: list[tuple], room: engine_rooms.EngineRoom) -> list[tuple]:
+    """The room's collision or surface triangles inside its real extent, in cells, local origin at
+    (x*10, y*8); each keeps its fields after the corners (mask, or texture and mesh)."""
     x0, z0, x1, z1 = room.extent
     dx = room.x * cache.ROOM_CELLS_W - x0 / AOM_UNITS_PER_CELL
     dz = room.y * cache.ROOM_CELLS_H - z0 / AOM_UNITS_PER_CELL
@@ -240,12 +245,12 @@ def room_collision(triangles: list[tuple], room: engine_rooms.EngineRoom) -> lis
         polygon = [tuple(value / AOM_UNITS_PER_CELL for value in point)
                    for point in cache.clip_polygon(triangle, x0, z0, x1, z1)]
         result += [cache.moved(clipped, dx, dz) if dx or dz else clipped
-                   for clipped in cache.fan(polygon, (triangle[9],))]
+                   for clipped in cache.fan(polygon, triangle[9:])]
     return result
 
 
-def build(archive: Archive, aom_map: int) -> tuple[int, int, list[cache.CacheRoom], dict]:
-    rooms, links = [], {"map": aom_map, "rooms": []}
+def build(archive: Archive, aom_map: int) -> tuple[int, int, list[cache.CacheRoom], dict, list]:
+    rooms, links, models = [], {"map": aom_map, "rooms": []}, []
     for room in engine_rooms.map_rooms(archive.engine, aom_map):
         name = f"{room.name}.scol"
         # A few listed rooms (M0001 (0,5), M0013 (6,4), M0016 (1,2), M0027 (9,1)) ship no model and
@@ -254,17 +259,22 @@ def build(archive: Archive, aom_map: int) -> tuple[int, int, list[cache.CacheRoo
         # does not place them, so they are listed without collision rather than guessed.
         state = "none"
         if name in archive.entries:
-            collision = room_collision(parse_scol(archive.read(name)), room)
+            collision = room_local(parse_scol(archive.read(name)), room)
             state = "placed" if collision else "outside its extent"
             if collision:
                 rooms.append(cache.CacheRoom(room.x, room.y, [], collision))
+        model = f"{room.name}.smdl"
+        if model in archive.entries:
+            textures, triangles = aom_smdl.parse(archive.read(model))
+            models.append(surfaces.SurfaceRoom(room.x, room.y, textures, room_local(triangles, room)))
         script = f"{room.name}.lua"
         text = archive.read(script).decode("utf-8", "replace") if script in archive.entries else ""
         links["rooms"].append({"room": [room.x, room.y], "cells": list(room.cells), "collision": state,
                                "boxes": [[*box.as_list(), [jump.as_list() for jump in jumps]]
                                          for box, jumps in room_links.room_links(text)]})
     rooms.sort(key=lambda room: (room.y, room.x))
-    return max(room.x for room in rooms) + 1, max(room.y for room in rooms) + 1, rooms, links
+    models.sort(key=lambda room: (room.y, room.x))
+    return max(room.x for room in rooms) + 1, max(room.y for room in rooms) + 1, rooms, links, models
 
 
 def links_path(aom_map: int) -> pathlib.Path:
@@ -320,19 +330,19 @@ def selftest() -> int:
         return (min(t[i] for t in triangles for i in (0, 3, 6)), min(t[i] for t in triangles for i in (2, 5, 8)),
                 max(t[i] for t in triangles for i in (0, 3, 6)), max(t[i] for t in triangles for i in (2, 5, 8)))
 
-    clipped = room_collision(parsed, room(0, 0, 300.0, 240.0))
+    clipped = room_local(parsed, room(0, 0, 300.0, 240.0))
     check(bounds(clipped) == (0.0, 0.0, 10.0, 8.0) and all(t[9] == 1 for t in clipped),
           "a 10x8 room's collision is clipped to its own cells and keeps its mask")
-    check(not room_collision(parsed, room(3, 0, 300.0, 240.0)), "a triangle outside its room leaves nothing")
+    check(not room_local(parsed, room(3, 0, 300.0, 240.0)), "a triangle outside its room leaves nothing")
     tall = [(0.0, 0.0, 270.0, 600.0, 0.0, 270.0, 0.0, 0.0, 900.0, 1)]
-    check(bounds(room_collision(tall, room(0, 1, 330.0, 270.0))) == (0.0, 8.0, 11.0, 17.0),
+    check(bounds(room_local(tall, room(0, 1, 330.0, 270.0))) == (0.0, 8.0, 11.0, 17.0),
           "a 330x270 room at y 1 keeps its 11x9 extent (z 270..540) with its local origin on cell row 8")
     wide = [(2700.0, 0.0, 0.0, 3900.0, 0.0, 0.0, 2700.0, 0.0, 240.0, 1), (3900.0, 0.0, 0.0, 3900.0, 0.0, 240.0,
                                                                          2700.0, 0.0, 240.0, 1)]
-    arena = room_collision(wide, room(5, 0, 600.0, 240.0))
+    arena = room_local(wide, room(5, 0, 600.0, 240.0))
     check(bounds(arena) == (50.0, 0.0, 70.0, 8.0), "a 600x240 room at x 5 is x 3000..3600, kept 20 cells wide")
 
-    rooms = [cache.CacheRoom(5, 0, [], arena), cache.CacheRoom(1, 0, [], room_collision(parsed, room(1, 0, 300.0, 240.0)))]
+    rooms = [cache.CacheRoom(5, 0, [], arena), cache.CacheRoom(1, 0, [], room_local(parsed, room(1, 0, 300.0, 240.0)))]
     path = ROOT / "scratch/aom-import/selftest.aomworld"
     path.parent.mkdir(parents=True, exist_ok=True)
     try:
@@ -386,7 +396,7 @@ def main() -> int:
     output = args.output or cache.CACHE_DIR / f"M{args.aom_map:04d}.aomworld"
     try:
         archive = Archive(args.archive, args.engine)
-        width, height, rooms, links = build(archive, args.aom_map)
+        width, height, rooms, links, models = build(archive, args.aom_map)
         digest = archive.digest()
         encoded = cache.encode_cache(args.aom_map, width, height, digest, rooms)
         kept = output.exists() and same_collision(output, args.aom_map, width, height, digest, rooms)
@@ -394,7 +404,7 @@ def main() -> int:
             raise AomImportError(f"{output} differs from the rebuild; pass --replace (an existing cache may "
                                  f"hold visual meshes this collision-only import cannot rebuild)")
     except (OSError, zipfile.BadZipFile, struct.error, AomImportError, cache.CacheError,
-            engine_rooms.EngineError) as error:
+            engine_rooms.EngineError, aom_smdl.SmdlError) as error:
         print(f"error: {error} - WROTE NOTHING", file=sys.stderr)
         return 2
     output.parent.mkdir(parents=True, exist_ok=True)
@@ -403,10 +413,13 @@ def main() -> int:
         cache.read_cache(output)
     links_output = output.with_name(links_path(args.aom_map).name)
     links_output.write_text(json.dumps(links, indent=1) + "\n", encoding="utf-8")
+    surfaces_output = output.with_name(surfaces.surfaces_path(args.aom_map).name)
+    surfaces_output.write_bytes(surfaces.encode(args.aom_map, digest, models))
     print(f"{'kept' if kept else 'wrote'} {output}: M{args.aom_map:04d} {width}x{height} grid, {len(rooms)} rooms "
           f"({' '.join(f'({room.x},{room.y})' for room in rooms)}), "
           f"{sum(len(room.collision) for room in rooms)} collision triangles, archive sha256 "
-          f"{digest.hex()[:16]}...; wrote {links_output.name}, "
+          f"{digest.hex()[:16]}...; wrote {links_output.name}, {surfaces_output.name} "
+          f"({sum(len(room.triangles) for room in models)} surface triangles), "
           f"{sum(len(r['boxes']) for r in links['rooms'])} event boxes; rooms without collision: "
           + (" ".join(f"({r['room'][0]},{r['room'][1]}) {r['collision']}" for r in links["rooms"]
                       if r["collision"] != "placed") or "none"))

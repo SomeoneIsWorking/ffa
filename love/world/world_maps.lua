@@ -1,8 +1,8 @@
 -- The authored world, keyed by guest map. A map is authored when data/diorama/terrain holds one of its
 -- <map>-<x>-<y>.terrain rooms; its props are data/diorama/props/<map>.props when that file exists. Adding
 -- a map is data only: this registry discovers it, and the ROM side (art, collision, room scripts) is
--- decoded per map by love/app/presentation_assets.lua. The registry also holds every map's metatile kinds.
-local MetatileKinds = require("love.world.metatile_kinds")
+-- decoded per map by love/app/presentation_assets.lua. The registry also holds the voxel tree that stands
+-- where AoM has trees (love/render/surface_models.lua).
 local Props = require("love.world.props")
 local PropCollision = require("love.world.prop_collision")
 local Terrain = require("love.world.terrain")
@@ -14,6 +14,7 @@ WorldMaps.TERRAIN_PATH = "data/diorama/terrain"
 WorldMaps.PROPS_PATH = "data/diorama/props"
 WorldMaps.VOXEL_PATH = "data/diorama/voxels"
 WorldMaps.START_PATH = "data/diorama/native-start.txt"
+WorldMaps.TREE = "conifer"
 -- The New Game ends on the overworld: script_0536 closes the opening with $F3 to map $00 room (5,6).
 WorldMaps.START_MAP = 0x00
 
@@ -43,17 +44,12 @@ function WorldMaps.props_path(map)
     return string.format("%s/%02x.props", WorldMaps.PROPS_PATH, map)
 end
 
--- Every authored map's terrain and props, the metatile kinds, and the New Game spawn. Refuses a spawn on
--- an unauthored map.
+-- Every authored map's terrain and props, the voxel tree, and the New Game spawn. Refuses a spawn on an
+-- unauthored map.
 function WorldMaps.from_filesystem(fs)
-    local models = {}
-    local registry = setmetatable({ maps = {}, order = {}, metatile_kinds = MetatileKinds.load(fs, function(name)
-        if not models[name] then
-            local path = WorldMaps.VOXEL_PATH .. "/" .. name .. ".vox"
-            models[name] = assert(Props.parse_vox(fs:read(path), path))
-        end
-        return models[name]
-    end) }, WorldMaps)
+    local tree_path = WorldMaps.VOXEL_PATH .. "/" .. WorldMaps.TREE .. ".vox"
+    local registry = setmetatable({ maps = {}, order = {}, tree = assert(Props.parse_vox(fs:read(tree_path), tree_path)) },
+        WorldMaps)
     for _, map in ipairs(Terrain.authored_maps(fs, WorldMaps.TERRAIN_PATH)) do
         local props = { entries = {} }
         local props_path = WorldMaps.props_path(map)

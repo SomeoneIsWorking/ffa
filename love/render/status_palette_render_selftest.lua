@@ -15,7 +15,6 @@
 
 local ColourScheme = require("love.render.colour_scheme")
 local Diorama = require("love.render.diorama")
-local MetatileKinds = require("love.world.metatile_kinds")
 local Palette = require("love.render.palette")
 local PlayerAssets = require("love.assets.player")
 local PlayerRender = require("love.render.player")
@@ -52,7 +51,7 @@ end
 
 local function presentation()
     return { scheme = ColourScheme.GAME_BOY, settings = Settings.load(Settings.memory_store(
-        "tilt_shift false\ncontact_shadows false\ndiorama_base false\n")), kinds = MetatileKinds.NONE }
+        "tilt_shift false\ncontact_shadows false\ndiorama_base false\n")) }
 end
 
 -- ---------------------------------------------------------- 1. the decoded registers
@@ -154,7 +153,7 @@ local function gb_ramp() return Palette.GB_RAMP end
 local function assert_atlas_colours(palette)
     local world, art = world_fixture()
     local geometry = assert(TerrainArtGeometry.build(world, art, TerrainGeometry.surfaces(world),
-        TerrainPictures.new(world, art, MetatileKinds.NONE)))
+        TerrainPictures.new(world, art, {})))
     assert(geometry.atlas_width == 256 and geometry.atlas_height == 16,
         "the terrain-art fixture packs its two metatiles and the base slot into one atlas row")
     local cleared = TerrainArtGeometry.atlas_colors(geometry, StatusPalette.BASE.shades, gb_ramp)

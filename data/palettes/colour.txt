@@ -7,9 +7,11 @@
 # surface keeps FFA's own colour numbers and its BGP/OBP shade mapping; colour mode only swaps the
 # ramp a shade resolves to.
 #
-# A metatile's kind comes from love/world/metatile_kinds.lua: named in data/diorama/metatiles/MM.metatiles,
-# otherwise ground (land bits $30), water (water bits $c0), low (modes $100 and $200 both open) or solid.
-#   `map MM KIND=PALETTE...`    the palette of each kind on map MM; `map *` fills what a map omits
+# A picture's class is the AoM surface it shows (love/render/picture_classes.lua): grass, path, rock,
+# vine, water, lava, bridge, stairs, floor, wall, tree, house, fixture, `-face` when upright; a picture
+# no authored cell shows is `unseen`.
+#   `map MM CLASS=PALETTE...`   the palette of each class on map MM; `map *` fills what a map omits, and
+#                               an upright class falls back to its class
 #   `sprite CLASS PALETTE`      player, npc, projectile
 #   `hud PALETTE`               the status bar and windows
 #   `base PALETTE`              the diorama base and the table it stands on
@@ -20,9 +22,9 @@ palette meadow   #eef4c8 #a6d27a #4e8a4a #16301e
 palette stone    #ece4d2 #b6a68c #6c6258 #221e22
 # Rivers and lakes: clear blue, deep shade near navy so shorelines keep FFA's outline.
 palette lake     #e4f2f8 #86c4e4 #3a74ac #10203e
-# Ditches, flowerbeds and other low obstacles: turned earth.
+# Paths and bare earth: turned earth.
 palette tilled   #f2e0c8 #c89a72 #7c5440 #2a1a16
-# Topple's lanes and yards: sun-bleached sand.
+# Topple's lanes and lawns: sun-bleached sand.
 palette village  #faf2dc #dcc496 #947252 #30221a
 # Roofs: red clay tiles, Topple's signature.
 palette clay     #f8dccc #dc7c62 #903a32 #30120e
@@ -45,13 +47,10 @@ palette parchment #fbf8ee #c8c4b2 #5a5a62 #121420
 # The diorama's wooden base and the table under it.
 palette walnut   #d8c8b0 #a08468 #5e4634 #241812
 
-map * ground=meadow water=lake low=tilled solid=stone roof=clay sign=clay facade=timber tree=pine bush=pine
-map * cliff=stone rock=stone vine=pine
-map 0e ground=village
-map 0d ground=cavern solid=cavern
-map 02 ground=hearth solid=timber
-map 03 ground=hearth solid=timber
-map 04 ground=hearth solid=timber
+map * grass=meadow path=tilled rock=stone vine=pine water=lake lava=clay bridge=timber stairs=stone
+map * floor=hearth wall=timber tree=pine house=clay house-face=timber fixture=timber unseen=meadow
+map 0e path=village
+map 0d rock=cavern path=cavern
 
 sprite player hero
 sprite npc folk

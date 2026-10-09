@@ -9,11 +9,12 @@ local function mesh_of(vertices)
     return love.graphics.newMesh(WorldMeshGpu.vertex_format(true), vertices, "triangles", "static")
 end
 
-function TerrainArtGpu.new(geometry)
+-- `classes` is love/render/picture_classes.lua's class per metatile, which picks each slot's palette.
+function TerrainArtGpu.new(geometry, classes)
     assert(type(geometry) == "table" and geometry.atlas_pixels and geometry.tops,
         "terrain art needs its decoded atlas geometry")
-    return setmetatable({ geometry = geometry, tops = mesh_of(geometry.tops), sides = mesh_of(geometry.sides),
-        images = {}, program = WorldMeshGpu.new(true) }, TerrainArtGpu)
+    return setmetatable({ geometry = geometry, classes = classes, tops = mesh_of(geometry.tops),
+        sides = mesh_of(geometry.sides), images = {}, program = WorldMeshGpu.new(true) }, TerrainArtGpu)
 end
 
 -- One image per scheme and shade table, so a palette or Dark change is a texture swap.
@@ -23,8 +24,8 @@ function TerrainArtGpu:image_for(scheme, shades)
     if not image then
         local geometry = self.geometry
         local resolved = TerrainArtGeometry.atlas_colors(geometry, shades, function(id)
-            if id == geometry.base_slot then return scheme:kind_ramp(geometry.map, "base") end
-            return scheme:metatile_ramp(geometry.map, id, geometry.attributes[id + 1])
+            if id == geometry.base_slot then return scheme:base_ramp() end
+            return scheme:class_ramp(geometry.map, self.classes[id])
         end)
         local width, height = geometry.atlas_width, geometry.atlas_height
         local data = love.image.newImageData(width, height)

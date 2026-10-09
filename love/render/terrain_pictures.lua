@@ -1,53 +1,89 @@
--- Which FFA picture each terrain surface shows, by the role love/world/metatile_kinds.lua gives the
--- cell's metatile. No picture is copied down a face:
--- * a top shows its cell's picture, unless that picture stands up elsewhere (model, upright,
---   hanging); then it shows the nearest fill picture of its room, one at its own level first;
--- * a side shows an upright picture once, one unit tall at its foot: the lower cell's in front of a
---   south face, else the cell's own; a hanging picture covers the whole side from its top edge;
--- * the rest of a side is the material of the cell's top, one picture per unit from the top edge;
--- * a side down to the diorama base is the base.
+-- Which FFA picture each terrain surface shows, by AoM's class of the surface (the terrain's top and
+-- face rows, tools/aom_surfaces.py) and of each picture (love/render/picture_classes.lua). FFA's camera
+-- sees a point at source row z - y, so:
+-- * a surface shows the picture FFA drew where it sees the surface when that picture is of the
+--   surface's class; a top at level L of cell (x, z) is seen at (x, z - L), a side band at height y
+--   at (x, front - y) where front is the side's south edge;
+-- * otherwise the picture of the class nearest that place (an upright one first for a side, a flat
+--   one first for a top), its room first; otherwise the cell's own picture;
+-- * a top's class is its cell's AoM top, a tree's being the ground nearest it; a side's is its cell's
+--   AoM face, else its top; a side down to the diorama base is the base.
 local TerrainArtGeometry = require("love.render.terrain_art_geometry")
+local PictureClasses = require("love.render.picture_classes")
+local SurfaceModels = require("love.render.surface_models")
 
 local TerrainPictures = {}
 TerrainPictures.__index = TerrainPictures
 
 local ROOM_WIDTH, ROOM_HEIGHT = 10, 8
-local STANDS_ELSEWHERE = { model = true, upright = true, hanging = true }
+local FACE = "-face"
+-- Trees stand as models; the ground under them is painted.
+local MODEL_CLASS = SurfaceModels.CLASS
 
 local function key(x, z)
     return x * 65536 + z
 end
 
-function TerrainPictures.new(world, art, kinds)
-    local pictures = setmetatable({ art = art, kinds = kinds, cells = {}, ids = {}, tops = {} }, TerrainPictures)
+local function room_key(x, z)
+    return key(math.floor(x / ROOM_WIDTH), math.floor(z / ROOM_HEIGHT))
+end
+
+local function add(lists, list_key, entry)
+    lists[list_key] = lists[list_key] or {}
+    local list = lists[list_key]
+    list[#list + 1] = entry
+end
+
+-- `classes` is love/render/picture_classes.lua's class per picture.
+function TerrainPictures.new(world, art, classes)
+    local pictures = setmetatable({ classes = classes, ids = {}, map_class = {}, room_class = {}, room_tops = {},
+        tops = {} }, TerrainPictures)
     for _, cell in ipairs(world.cells) do
-        local at = key(cell.x, cell.z)
-        pictures.cells[at] = cell
-        pictures.ids[at] = TerrainArtGeometry.source_metatile(art, cell.x, cell.z)
+        local entry = { x = cell.x, z = cell.z, id = TerrainArtGeometry.source_metatile(art, cell.x, cell.z) }
+        pictures.ids[key(cell.x, cell.z)] = entry.id
+        local class = classes[entry.id]
+        if class then
+            add(pictures.map_class, class, entry)
+            add(pictures.room_class, room_key(cell.x, cell.z) .. class, entry)
+        end
+        if cell.top and cell.top ~= MODEL_CLASS then
+            add(pictures.room_tops, room_key(cell.x, cell.z), cell)
+        end
     end
     return pictures
 end
 
-function TerrainPictures:role(id)
-    return self.kinds:role(self.art.map, id, self.art.attributes[id + 1])
-end
-
--- The nearest fill picture in the cell's room: same level first, then by distance, then row-major.
-function TerrainPictures:_fill(cell)
-    local room_x, room_z = math.floor(cell.x / ROOM_WIDTH), math.floor(cell.z / ROOM_HEIGHT)
+local function nearest(list, x, z)
     local best, best_rank
-    for z = room_z * ROOM_HEIGHT, room_z * ROOM_HEIGHT + ROOM_HEIGHT - 1 do
-        for x = room_x * ROOM_WIDTH, room_x * ROOM_WIDTH + ROOM_WIDTH - 1 do
-            local at = key(x, z)
-            local other, id = self.cells[at], self.ids[at]
-            if other and self:role(id) == "fill" then
-                local rank = (other.level == cell.level and 0 or 1000) + math.abs(x - cell.x) + math.abs(z - cell.z)
-                if not best_rank or rank < best_rank then best, best_rank = id, rank end
-            end
+    for _, entry in ipairs(list or {}) do
+        local distance = math.abs(entry.x - x) + math.abs(entry.z - z)
+        if not best or distance < best_rank or (distance == best_rank
+            and (entry.z < best.z or (entry.z == best.z and entry.x < best.x))) then
+            best, best_rank = entry, distance
         end
     end
-    return assert(best, string.format("map $%02x room (%d,%d) has no fill picture for cell (%d,%d)",
-        self.art.map, room_x, room_z, cell.x, cell.z))
+    return best
+end
+
+-- The picture of `class` nearest (x, z): the room of (x, z) first, then the map.
+function TerrainPictures:_nearest(class, x, z)
+    local found = nearest(self.room_class[room_key(x, z) .. class], x, z) or nearest(self.map_class[class], x, z)
+    return found and found.id
+end
+
+-- The picture FFA draws at source cell (x, z) when it is of `class`, upright or not.
+function TerrainPictures:_seen_at(class, x, z)
+    local id = self.ids[key(x, z)]
+    local own = id and self.classes[id]
+    if own and PictureClasses.base(own) == class then return id end
+    return nil
+end
+
+-- A top's class: its AoM top, or for a tree the nearest ground's in its room.
+function TerrainPictures:_top_class(cell)
+    if cell.top ~= MODEL_CLASS then return cell.top end
+    local ground = nearest(self.room_tops[room_key(cell.x, cell.z)], cell.x, cell.z)
+    return ground and ground.top
 end
 
 -- The picture a cell's top shows.
@@ -55,8 +91,10 @@ function TerrainPictures:top(cell)
     local at = key(cell.x, cell.z)
     local top = self.tops[at]
     if not top then
-        local id = self.ids[at]
-        top = STANDS_ELSEWHERE[self:role(id)] and self:_fill(cell) or id
+        local class = self:_top_class(cell)
+        local seen_z = cell.z - math.floor(cell.level + 0.5)
+        top = class and (self:_seen_at(class, cell.x, seen_z) or self:_nearest(class, cell.x, seen_z)
+            or self:_nearest(class .. FACE, cell.x, seen_z)) or self.ids[at]
         self.tops[at] = top
     end
     return top
@@ -68,34 +106,19 @@ function TerrainPictures:side(surface, base)
     local y0, y1 = surface.y0, surface.y1
     if surface.edge then return { { id = base, y0 = y0, y1 = y1, v0 = 0, v1 = 1 } } end
     local cell = surface.cell
-    local own = self.ids[key(cell.x, cell.z)]
-    local foot
-    if surface.facing == "south" then
-        local front = self.ids[key(cell.x, cell.z + 1)]
-        if front and self:role(front) == "upright" then foot = front end
-    end
-    local own_role = self:role(own)
-    if not foot and own_role == "upright" then foot = own end
-    if not foot and own_role == "hanging" then
-        return TerrainPictures._repeated(own, y0, y1)
-    end
-    local material_bottom = foot and math.min(y1, y0 + 1) or y0
-    local bands = TerrainPictures._repeated(self:top(cell), material_bottom, y1)
-    if foot then
-        local height = material_bottom - y0
-        bands[#bands + 1] = { id = foot, y0 = y0, y1 = material_bottom, v0 = 1 - height, v1 = 1 }
-    end
-    return bands
-end
-
--- One picture per unit from y1 down to y0, its first row at each band's top.
-function TerrainPictures._repeated(id, y0, y1)
+    local class = cell.face or self:_top_class(cell)
+    local front = surface.facing == "north" and cell.z or cell.z + 1
     local bands = {}
-    local top = y1
-    while top > y0 do
-        local bottom = math.max(y0, top - 1)
-        bands[#bands + 1] = { id = id, y0 = bottom, y1 = top, v0 = 0, v1 = top - bottom }
-        top = bottom
+    -- Source rows run down the picture as height falls: row r covers heights front - r - 1 .. front - r.
+    local source = front - y1
+    while source < front - y0 do
+        local row = math.floor(source)
+        local next_source = math.min(row + 1, front - y0)
+        local id = class and (self:_seen_at(class, cell.x, row) or self:_nearest(class .. FACE, cell.x, row)
+            or self:_nearest(class, cell.x, row)) or self:top(cell)
+        bands[#bands + 1] = { id = id, y0 = front - next_source, y1 = front - source,
+            v0 = source - row, v1 = next_source - row }
+        source = next_source
     end
     return bands
 end

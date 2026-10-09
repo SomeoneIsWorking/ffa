@@ -1,5 +1,5 @@
 -- The static world of one map: terrain painted with FFA's pixels, the diorama base, the props and the
--- models standing on model metatiles. Without ROM art (tests) the terrain and props draw their
+-- trees standing where AoM has them. Without ROM art (tests) the terrain and props draw their
 -- untextured presentation.
 local TerrainGeometry = require("love.render.terrain_geometry")
 local TerrainArtGeometry = require("love.render.terrain_art_geometry")
@@ -7,7 +7,8 @@ local TerrainArtGpu = require("love.render.terrain_art_gpu")
 local PropGeometry = require("love.render.prop_geometry")
 local PropPaint = require("love.render.prop_paint")
 local MeshGeometry = require("love.render.mesh_geometry")
-local MetatileModels = require("love.render.metatile_models")
+local PictureClasses = require("love.render.picture_classes")
+local SurfaceModels = require("love.render.surface_models")
 local TerrainPictures = require("love.render.terrain_pictures")
 local WorldMeshGpu = require("love.render.world_mesh_gpu")
 
@@ -19,17 +20,18 @@ local function mesh_of(vertices)
     return love.graphics.newMesh(WorldMeshGpu.vertex_format(), vertices, "triangles", "static")
 end
 
--- `with_base` raises the diorama base under the world's open edges; `kinds` is the world's
--- love/world/metatile_kinds.lua. The art's depth extent gains two units of headroom for props and
+-- `with_base` raises the diorama base under the world's open edges; `tree` is the parsed voxel tree
+-- (love/render/surface_models.lua). The art's depth extent gains two units of headroom for props and
 -- models standing above the terrain.
-function StaticSceneGpu.new(world, props, art, with_base, kinds)
+function StaticSceneGpu.new(world, props, art, with_base, tree)
     local terrain = TerrainGeometry.build(world, art == nil)
     local bases = with_base and TerrainGeometry.base_levels(world) or nil
+    local classes = art and PictureClasses.of(world, art)
     local art_geometry = art and TerrainArtGeometry.build(world, art, TerrainGeometry.surfaces(world, bases),
-        TerrainPictures.new(world, art, kinds))
-    local scene = setmetatable({ props = props, art = art, terrain_mesh = mesh_of(terrain.vertices),
-        program = WorldMeshGpu.new(), art_gpu = art_geometry and TerrainArtGpu.new(art_geometry),
-        prop_meshes = {}, model_groups = art and MetatileModels.groups(world, art, kinds) or {} }, StaticSceneGpu)
+        TerrainPictures.new(world, art, classes))
+    local scene = setmetatable({ props = props, art = art, classes = classes, terrain_mesh = mesh_of(terrain.vertices),
+        program = WorldMeshGpu.new(), art_gpu = art_geometry and TerrainArtGpu.new(art_geometry, classes),
+        prop_meshes = {}, model_groups = art and SurfaceModels.groups(world, tree) or {} }, StaticSceneGpu)
     local untextured_props = PropGeometry.build(props)
     if not art then scene.untextured_props = mesh_of(untextured_props.vertices) end
     if art_geometry then
@@ -47,7 +49,7 @@ function StaticSceneGpu:_meshes_for(scheme, shades)
     local key = tostring(scheme) .. "|" .. table.concat(shades, ",")
     local meshes = self.prop_meshes[key]
     if meshes == nil then
-        local paint = PropPaint.new(self.art, scheme, shades)
+        local paint = PropPaint.new(self.art, scheme, shades, self.classes)
         meshes = { props = mesh_of(PropGeometry.build(self.props, paint).vertices), models = {} }
         for index, group in ipairs(self.model_groups) do
             meshes.models[index] = mesh_of(PropGeometry.build({ group.entry }, paint).vertices)

@@ -8,6 +8,7 @@
     uv run --frozen python tools/room_draft.py check 3,7            # a committed room
     uv run --frozen python tools/room_draft.py promote 4,7 4,8      # reviewed drafts -> data/
     uv run --frozen python tools/room_draft.py mask 3,7 3,8 7,3     # App reach test's AoM masks
+    uv run --frozen python tools/room_draft.py --map 0e surfaces --all  # rewrite committed surface rows
     uv run --frozen python tools/room_draft.py --selftest           # cache-free
 
 `--map` (hex, default 00) picks the FFA map and its AoM registration (tools/aom_world_cache.py).
@@ -23,10 +24,11 @@ it were absent. `batch` drafts rooms outward from authored ones, each draft cons
 set of drafts together against the current tree and the App gate, then copies them into
 data/diorama/terrain/. `mask`
 regenerates PILOT_MASKS, the per-cell AoM walkability love/app/authored_reach_selftest.lua holds the
-masked rooms to (map $00 only).
+masked rooms to (map $00 only). Every draft ends with AoM's surface classes (tools/aom_surfaces.py);
+`surfaces` rewrites only that block of committed rooms, leaving their levels and climbs alone.
 
-AoM heights need the map's private cache (data/generated/aom/M####.aomworld, built by
-tools/aom_world_import.py); this is a maintainer tool.
+AoM heights and surfaces need the map's private caches (data/generated/aom/M####.aomworld and
+.aomsurfaces, built by tools/aom_world_import.py); this is a maintainer tool.
 """
 
 from __future__ import annotations
@@ -43,6 +45,7 @@ sys.path.insert(0, str(ROOT / "tools" / "extract"))
 
 import aom_room_reference as reference                                  # noqa: E402
 import aom_cell_classes as classes                                      # noqa: E402
+import aom_surfaces as surfaces                                         # noqa: E402
 import aom_world_cache as cache                                         # noqa: E402
 import room_draft_check as checker                                      # noqa: E402
 import room_draft_solver as solver                                      # noqa: E402
@@ -277,7 +280,8 @@ def draft_room(context: Context, room: tuple[int, int], overlay: checker.Overlay
                            overlay.virtual)
     outcome.draft = solver.solve(room_inputs(context, room, base))
     stem = out_dir / context.name(room).removesuffix(".terrain")
-    outcome.text = solver.document(context.map, room, outcome.draft)
+    outcome.text = surfaces.with_rows(solver.document(context.map, room, outcome.draft),
+                                      surfaces.room_rows(context.registration, room))
     with_draft = base.with_draft(room, outcome.text)
     outcome.check, result = check_room(context, room, with_draft, outcome.draft.levels)
     outcome.judged, outcome.over = agreement(context, room, result)
@@ -436,6 +440,27 @@ def run_promote(args) -> int:
     return 0
 
 
+def run_surfaces(args) -> int:
+    registration = cache.registration(args.map)
+    prefix = f"{args.map:02x}-"
+    rooms = list(args.rooms)
+    if args.all:
+        rooms += [(int(path.stem[3:5], 16), int(path.stem[6:8], 16))
+                  for path in sorted((ROOT / checker.TERRAIN_DIR).glob(f"{prefix}??-??.terrain"))]
+    if not rooms:
+        raise DraftError("name rooms or pass --all")
+    for room in rooms:
+        path = ROOT / checker.TERRAIN_DIR / checker.room_name(args.map, room)
+        if not path.is_file():
+            raise DraftError(f"{path.relative_to(ROOT)} is not committed")
+        text = path.read_text(encoding="utf-8")
+        updated = surfaces.with_rows(text, surfaces.room_rows(registration, room))
+        if updated != text:
+            path.write_text(updated, encoding="utf-8")
+        print(f"{'wrote' if updated != text else 'kept'} {path.relative_to(ROOT)}")
+    return 0
+
+
 def mask_module(context: Context, rooms: list[tuple[int, int]]) -> str:
     """Lua rows of AoM walkability ('#' walkable, '.' blocked), one string per z row."""
     lines = ["-- AoM-walkable cells of the masked rooms: tools/room_draft.py mask regenerates this.",
@@ -482,18 +507,21 @@ def main() -> int:
     promote.add_argument("--replace", action="store_true")
     mask = commands.add_parser("mask", help="regenerate the App reach test's AoM walkability masks")
     mask.add_argument("rooms", nargs="+", type=point_arg)
+    surface = commands.add_parser("surfaces", help="rewrite the AoM surface rows of committed rooms")
+    surface.add_argument("rooms", nargs="*", type=point_arg)
+    surface.add_argument("--all", action="store_true", help="every committed room of the map")
     args = parser.parse_args()
     args.out_dir = args.out_dir.resolve()
     if args.command is None and not args.selftest:
-        parser.error("choose draft, batch, check, promote or mask")
+        parser.error("choose draft, batch, check, promote, mask or surfaces")
     try:
         if args.selftest:
             import room_draft_selftest
             return room_draft_selftest.run()
         return {"draft": run_draft, "batch": run_batch, "check": run_check,
-                "promote": run_promote, "mask": run_mask}[args.command](args)
+                "promote": run_promote, "mask": run_mask, "surfaces": run_surfaces}[args.command](args)
     except (OSError, RomError, DraftError, checker.CheckError, cache.CacheError,
-            reference.RoomReferenceError, reference.plateaus.PlateauError) as error:
+            reference.RoomReferenceError, reference.plateaus.PlateauError, surfaces.SurfaceError) as error:
         print(f"error: {error}", file=sys.stderr)
         return 2
 

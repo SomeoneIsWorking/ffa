@@ -19,16 +19,15 @@ their metatiles, so a cut bush loses its model.
 A prop line may end with `paint=tile|game|own` (default `tile`). In LÖVE (love/render/prop_paint.lua)
 `tile` colours each voxel with the game pixel above its column, `game` reads the voxel's palette
 entries 1..4 as colour numbers 0..3, and `own` keeps the file's literal colours. Both game paints
-resolve through the ramp of the metatile under the column and the frame's BG shade table, tops on
+resolve through the ramp of the AoM class of the picture under the column (a model's own class for a
+model) and the frame's BG shade table, tops on
 that table and sides one shade darker, the same rule the terrain uses. The scene-file `paint=front`
 and `top=$NN` modes below belong to the C++ renderer; LÖVE does not read them.
 
 Terrain is painted with the same colours, sides one shade darker; which picture each surface shows
-is love/render/terrain_pictures.lua's rule over the kinds in `../metatiles/MM.metatiles`. A tree or
-bush metatile stands its `model=` here on its cell (love/render/metatile_models.lua); a facade or
-cliff picture shows once at the foot of its face, a vine hangs down its face, and the rest of a face
-is its shelf's picture per unit. No picture is copied down a face. Where AoM's shape and FFA's art
-disagree, the shape decides where a face is.
+is love/render/terrain_pictures.lua's rule over AoM's surface classes in the terrain files. `conifer`
+stands on every cell whose AoM top is a tree (love/render/surface_models.lua). Where AoM's shape and
+FFA's art disagree, the shape decides where a face is.
 
 ## The loop
 

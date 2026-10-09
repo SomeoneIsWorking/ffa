@@ -32,7 +32,7 @@ local function draw_session(app, width, height)
         Diorama.draw(app.world, app.simulation, width, height, app.props, app.actors,
             app.projectile_runtime.projectiles, app.chests, app.room_art_runtime:current(),
             app.room_story_visual_effects, { scheme = app:colour_scheme(), settings = app.settings,
-                kinds = app.world_maps.metatile_kinds })
+                tree = app.world_maps.tree })
     end
     app.hud_font:set_colors(StatusPalette.base_colors(app:colour_scheme():hud_ramp()))
     local hud_drawn, hud_error = app.status_hud:draw({ hp = app.player_vitals.current_hp,

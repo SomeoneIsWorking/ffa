@@ -12,12 +12,12 @@ local TiltShift = require("love.render.tilt_shift")
 local cached_key, cached_scene
 local sprite_gpu, contact_shadow, tilt_shift
 
-local function scene_for(world, props, art, with_base, kinds)
+local function scene_for(world, props, art, with_base, tree)
     if not cached_key or cached_key.world ~= world or cached_key.props ~= props or cached_key.art ~= art
-        or cached_key.with_base ~= with_base or cached_key.kinds ~= kinds then
-        local replacement = StaticSceneGpu.new(world, props, art, with_base, kinds)
+        or cached_key.with_base ~= with_base or cached_key.tree ~= tree then
+        local replacement = StaticSceneGpu.new(world, props, art, with_base, tree)
         if cached_scene then cached_scene:release() end
-        cached_key = { world = world, props = props, art = art, with_base = with_base, kinds = kinds }
+        cached_key = { world = world, props = props, art = art, with_base = with_base, tree = tree }
         cached_scene = replacement
     end
     return cached_scene
@@ -41,7 +41,7 @@ local function draw_sprites(world, list, projection, kind, colors, anchors)
 end
 
 -- `presentation` holds the active colour scheme, the settings (tilt_shift, contact_shadows,
--- diorama_base) and the world's metatile kinds.
+-- diorama_base) and the voxel tree standing where AoM has trees.
 function Diorama.draw(world, player, width, height, props, actors, projectiles, chests, art, visual_effects,
     presentation)
     local scheme, settings = presentation.scheme, presentation.settings
@@ -55,8 +55,8 @@ function Diorama.draw(world, player, width, height, props, actors, projectiles, 
     local player_colors = StatusPalette.object_colors(registers, dark, scheme:sprite_ramp("player"))
     local npc_colors = StatusPalette.base_colors(scheme:sprite_ramp("npc"))
     local projectile_colors = StatusPalette.base_colors(scheme:sprite_ramp("projectile"))
-    local base_ramp = scheme:kind_ramp(map, "base")
-    local scene = scene_for(world, props, art, settings:get("diorama_base"), presentation.kinds)
+    local base_ramp = scheme:base_ramp()
+    local scene = scene_for(world, props, art, settings:get("diorama_base"), presentation.tree)
     local projection = Projection.new(camera, width, height, scene.depth_extent)
     local function draw_world()
         local table_colour = base_ramp[2]

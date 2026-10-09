@@ -38,9 +38,11 @@ local function terrain_files()
     files["data/diorama/terrain/00-map.terrain"] =
         "support ground level=0 wall=$00 projection=world 0 0 1 0 1 1 0 1\n"
     files["data/diorama/native-start.txt"] = "spawn 1 1 0\n"
-    local palette_file = assert(io.open("data/palettes/colour.txt", "rb"))
-    files["data/palettes/colour.txt"] = palette_file:read("*a")
-    palette_file:close()
+    for _, path in ipairs({ "data/palettes/colour.txt", "data/diorama/voxels/conifer.vox" }) do
+        local fixture_file = assert(io.open(path, "rb"))
+        files[path] = fixture_file:read("*a")
+        fixture_file:close()
+    end
     return files
 end
 

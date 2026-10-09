@@ -1,9 +1,8 @@
 -- The diorama presentation's testable math: the camera basis, the tilt-shift radius curve, the
--- contact shadow fan, metatile kinds and the colour scheme's per-tile ramp selection from the shipped
--- data/palettes/colour.txt and data/diorama/metatiles.
+-- contact shadow fan and the colour scheme's per-class ramp selection from the shipped
+-- data/palettes/colour.txt.
 local ColourScheme = require("love.render.colour_scheme")
 local ContactShadow = require("love.render.contact_shadow")
-local MetatileKinds = require("love.world.metatile_kinds")
 local Palette = require("love.render.palette")
 local Projection = require("love.render.projection")
 local TiltShift = require("love.render.tilt_shift")
@@ -87,57 +86,22 @@ local function read(path)
     return text
 end
 
-local FILESYSTEM = {
-    read = function(_, path) return read(path) end,
-    list = function(_, path)
-        local items, pipe = {}, assert(io.popen("ls " .. path))
-        for line in pipe:lines() do items[#items + 1] = line end
-        pipe:close()
-        return items
-    end,
-}
-
-local function shipped_kinds()
-    return MetatileKinds.load(FILESYSTEM, function(name) return { name = name } end)
-end
-
-local function assert_metatile_kinds()
-    local of = MetatileKinds.of_attributes
-    assert(of(0x0030) == "ground" and of(0x0530) == "ground", "land bits make ground whatever the attack class")
-    assert(of(0x07c0) == "water", "map $00's water word is water")
-    assert(of(0x0700) == "low", "both mode bits without land or water make a low obstacle")
-    assert(of(0x0100) == "solid" and of(0x0000) == "solid", "everything else is solid")
-    assert(not pcall(of, nil), "a metatile without an attribute word has no kind")
-    local kinds = shipped_kinds()
-    assert(kinds:role(0x00, 0x37, 0x0000) == "model" and kinds:model(0x00, 0x37).voxels.name == "conifer"
-        and kinds:role(0x0e, 0x37, 0x0030) == "upright" and kinds:role(0x0e, 0x1c, 0x0000) == "model",
-        "$37 is map $00's conifer but Topple's door; Topple's tree is $1c")
-    assert(kinds:role(0x00, 0x0b, 0x0030) == "hanging" and kinds:role(0x00, 0x51, 0x0000) == "upright"
-        and kinds:role(0x00, 0x41, 0x0000) == "fill" and kinds:role(0x0e, 0x0f, 0x0000) == "picture",
-        "the vine hangs, the cliff face stands up, the shelf fills, a sign stays where FFA drew it")
-    assert(kinds:role(0x03, 0x00, 0x0030) == "fill" and kinds:role(0x03, 0x01, 0x0000) == "picture",
-        "a map without a file takes its kinds from the attribute words")
-    assert(not pcall(MetatileKinds.parse, "door $37\n", "bad"), "an unknown kind is refused")
-    assert(not pcall(MetatileKinds.parse, "tree $37\n", "bad"), "a tree without a model is refused")
-    assert(not pcall(MetatileKinds.parse, "roof $60\nsign $60\n", "bad"), "a metatile named twice is refused")
-end
-
 local function assert_colour_scheme()
-    local scheme = ColourScheme.parse(read(ColourScheme.PATH), ColourScheme.PATH, shipped_kinds())
+    local scheme = ColourScheme.parse(read(ColourScheme.PATH), ColourScheme.PATH)
     local named = scheme.palettes
-    assert(scheme:metatile_ramp(0x00, 0x05, 0x0030) == named.meadow, "overworld ground is meadow")
-    assert(scheme:metatile_ramp(0x00, 0x06, 0x07c0) == named.lake, "overworld water is lake")
-    assert(scheme:metatile_ramp(0x00, 0x07, 0x0700) == named.tilled, "a low obstacle is tilled")
-    assert(scheme:metatile_ramp(0x00, 0x08, 0x0000) == named.stone, "overworld solid is stone")
-    assert(scheme:metatile_ramp(0x0e, 0x05, 0x0030) == named.village, "Topple overrides ground with village")
-    assert(scheme:metatile_ramp(0x0e, 0x60, 0x0000) == named.clay, "Topple's named roof metatile is clay")
-    assert(scheme:metatile_ramp(0x0e, 0x1c, 0x0000) == named.pine, "Topple's $1c gate tree is pine")
-    assert(scheme:metatile_ramp(0x00, 0x37, 0x0000) == named.pine, "the overworld's conifer is pine")
-    assert(scheme:metatile_ramp(0x0e, 0x0f, 0x0000) == named.clay, "Topple's shop sign is clay")
-    assert(scheme:metatile_ramp(0x0e, 0x08, 0x0000) == named.stone, "an unnamed kind falls back to map *")
-    assert(scheme:metatile_ramp(0x0d, 0x08, 0x0000) == named.cavern, "cave walls are cavern")
-    assert(scheme:metatile_ramp(0x03, 0x08, 0x0030) == named.hearth, "interior floors are hearth")
-    assert(scheme:kind_ramp(0x00, "base") == named.walnut, "the diorama base is walnut")
+    assert(scheme:class_ramp(0x00, "grass") == named.meadow, "overworld grass is meadow")
+    assert(scheme:class_ramp(0x00, "water") == named.lake, "overworld water is lake")
+    assert(scheme:class_ramp(0x00, "rock") == named.stone and scheme:class_ramp(0x00, "rock-face") == named.stone,
+        "an upright class without its own palette takes its class's")
+    assert(scheme:class_ramp(0x0e, "path") == named.village, "Topple overrides paths with village")
+    assert(scheme:class_ramp(0x0e, "house") == named.clay and scheme:class_ramp(0x0e, "house-face") == named.timber,
+        "roofs are clay and house fronts timber")
+    assert(scheme:class_ramp(0x0e, "tree") == named.pine, "trees are pine")
+    assert(scheme:class_ramp(0x0d, "rock") == named.cavern, "cave walls are cavern")
+    assert(scheme:class_ramp(0x03, "floor") == named.hearth, "interior floors are hearth")
+    assert(scheme:class_ramp(0x00, nil) == named.meadow, "a picture no cell shows takes the unseen palette")
+    assert(not pcall(scheme.class_ramp, scheme, 0x00, "magma"), "a class without a palette is refused")
+    assert(scheme:base_ramp() == named.walnut, "the diorama base is walnut")
     assert(scheme:sprite_ramp("player") == named.hero and scheme:sprite_ramp("npc") == named.folk
         and scheme:sprite_ramp("projectile") == named.spark, "each sprite class has its palette")
     assert(scheme:hud_ramp() == named.parchment, "the HUD is parchment")
@@ -146,26 +110,26 @@ local function assert_colour_scheme()
     end
 
     local gb = ColourScheme.GAME_BOY
-    assert(gb:metatile_ramp(0x0e, 0x60, 0x0000) == Palette.GB_RAMP and gb:kind_ramp(0x00, "base") == Palette.GB_RAMP
+    assert(gb:class_ramp(0x0e, "house") == Palette.GB_RAMP and gb:base_ramp() == Palette.GB_RAMP
         and gb:sprite_ramp("player") == Palette.GB_RAMP and gb:hud_ramp() == Palette.GB_RAMP,
         "Game Boy mode resolves every surface to the one GB ramp")
 
-    local minimal = "palette a #000000 #111111 #222222 #333333\nmap * ground=a\n"
+    local minimal = "palette a #000000 #111111 #222222 #333333\nmap * grass=a unseen=a\n"
         .. "sprite player a\nsprite npc a\nsprite projectile a\nhud a\nbase a\n"
-    local none = MetatileKinds.NONE
-    assert(pcall(ColourScheme.parse, minimal, "minimal", none), "a complete minimal scheme parses")
-    assert(not pcall(ColourScheme.parse, minimal .. "map 00 water=missing\n", "dangling", none),
+    assert(pcall(ColourScheme.parse, minimal, "minimal"), "a complete minimal scheme parses")
+    assert(not pcall(ColourScheme.parse, minimal .. "map 00 water=missing\n", "dangling"),
         "a reference to an undefined palette is refused")
-    assert(not pcall(ColourScheme.parse, minimal:gsub("#333333", "#33"), "short", none), "a malformed colour is refused")
-    assert(not pcall(ColourScheme.parse, minimal:gsub("hud a\n", ""), "no hud", none),
+    assert(not pcall(ColourScheme.parse, minimal:gsub("#333333", "#33"), "short"), "a malformed colour is refused")
+    assert(not pcall(ColourScheme.parse, minimal:gsub("hud a\n", ""), "no hud"),
         "a scheme without a HUD palette is refused")
+    assert(not pcall(ColourScheme.parse, minimal:gsub(" unseen=a", ""), "no unseen"),
+        "a scheme without an unseen palette is refused")
 end
 
 function Selftest.run()
     assert_projection()
     assert_tilt_shift()
     assert_contact_shadow()
-    assert_metatile_kinds()
     assert_colour_scheme()
     return true
 end

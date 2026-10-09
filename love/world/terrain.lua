@@ -9,6 +9,17 @@ local ROOM_HEIGHT = 8
 local VOXEL_SIZE = 1 / 16
 -- A level-row token `x<level>` is a blocked cell: it has a floor for presentation but no ground.
 local BLOCKED_PREFIX = "x"
+-- AoM's surface classes per cell (tools/aom_surfaces.py): a top and face class, and the class FFA's
+-- picture of the cell shows, `-face` when it shows an upright surface; `.` is none. Presentation only.
+local SURFACE_RECORDS = { ["top-row"] = "top", ["face-row"] = "face", ["seen-row"] = "seen" }
+local NO_SURFACE = "."
+
+local function surface_class(token, field, path)
+    if token == NO_SURFACE then return nil end
+    local class = field == "seen" and token:gsub("%-face$", "") or token
+    assert(class:match("^%l+$"), string.format("%s has malformed %s class %s", path, field, token))
+    return token
+end
 
 local function fields(line)
     local result = {}
@@ -64,6 +75,7 @@ end
 
 function Terrain:_parse_room(room_x, room_z, text, path)
     local rows, blocked = {}, {}
+    local surfaces = { top = {}, face = {}, seen = {} }
     for _, row in ipairs(content_lines(text)) do
         if row[1] == "level-row" then
             assert(#row == ROOM_WIDTH + 2, string.format("%s level-row must contain 10 cells", path))
@@ -82,6 +94,14 @@ function Terrain:_parse_room(room_x, room_z, text, path)
             end
             rows[#rows + 1] = values
             blocked[#blocked + 1] = blocked_row
+        elseif SURFACE_RECORDS[row[1]] then
+            local field = SURFACE_RECORDS[row[1]]
+            local z = tonumber(row[2])
+            assert(#row == ROOM_WIDTH + 2 and z and z >= 0 and z < ROOM_HEIGHT and not surfaces[field][z + 1],
+                string.format("%s %s must be one row number and 10 classes, once per row", path, row[1]))
+            local classes = {}
+            for index = 3, #row do classes[index - 2] = surface_class(row[index], field, path) end
+            surfaces[field][z + 1] = classes
         elseif row[1] == "climb" then
             assert(#row == 12, string.format("%s climb has unexpected fields", path))
             -- Navigation is in source coordinates, so the guest path (fields 2-5) is the corridor;
@@ -98,6 +118,17 @@ function Terrain:_parse_room(room_x, room_z, text, path)
         end
     end
     assert(#rows == ROOM_HEIGHT, string.format("%s must contain 8 level rows", path))
+    -- A room without AoM data (a test fixture) has no classes; one that has a record has all its rows.
+    for record, field in pairs(SURFACE_RECORDS) do
+        if next(surfaces[field]) then
+            for z = 1, ROOM_HEIGHT do
+                surfaces[field][z] = surfaces[field][z] or error(string.format(
+                    "%s lacks %s %d; tools/room_draft.py surfaces writes it", path, record, z - 1))
+            end
+        else
+            for z = 1, ROOM_HEIGHT do surfaces[field][z] = {} end
+        end
+    end
     self.rooms[room_key(room_x, room_z)] = rows
     self.blocked[room_key(room_x, room_z)] = blocked
     for z = 1, ROOM_HEIGHT do
@@ -109,6 +140,9 @@ function Terrain:_parse_room(room_x, room_z, text, path)
                     z = room_z * ROOM_HEIGHT + z - 1,
                     level = level,
                     walkable = not blocked[z][x],
+                    top = surfaces.top[z][x],
+                    face = surfaces.face[z][x],
+                    seen = surfaces.seen[z][x],
                 }
             end
         end
