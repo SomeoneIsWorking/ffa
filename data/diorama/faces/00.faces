@@ -1,8 +1,51 @@
-# Hand-authored vertical faces of FFA map $00: one `face X Z` line per map cell that is a
-# wall (cliff) rather than ground. Written by tools/face_editor.py.
-face 68 30
+# Hand-authored vertical faces of FFA map $00: `face X Z` for a map cell that is a wall (cliff)
+# rather than ground, `face X Z nw|ne|sw|se` for the corner triangle of the cell that is wall.
+# Written by tools/face_editor.py.
+face 60 24
+face 61 24
+face 62 24
+face 63 24
+face 64 24
+face 65 24
+face 66 24
+face 67 24
+face 68 24
+face 69 24
+face 70 24
+face 71 24
+face 60 25
+face 61 25
+face 62 25
+face 63 25
+face 64 25
+face 65 25
+face 66 25
+face 67 25
+face 68 25
+face 69 25
+face 70 25
+face 71 25 nw
+face 60 26
+face 61 26 nw
+face 63 26 ne
+face 64 26
+face 65 26
+face 66 26
+face 67 26
+face 68 26 nw
+face 60 27
+face 60 28
+face 60 29
+face 61 29 sw
+face 60 30
+face 61 30
+face 62 30 sw
+face 68 30 se
 face 69 30
 face 70 30
+face 71 30 sw
+face 60 31
+face 61 31
 face 62 31
 face 63 31
 face 64 31
@@ -12,6 +55,18 @@ face 67 31
 face 68 31
 face 69 31
 face 70 31
+face 71 31
+face 72 31
+face 73 31
+face 74 31
+face 75 31
+face 76 31
+face 77 31
+face 78 31
+face 79 31
+face 80 31 sw
+face 60 32
+face 61 32
 face 62 32
 face 63 32
 face 64 32
@@ -21,6 +76,18 @@ face 67 32
 face 68 32
 face 69 32
 face 70 32
+face 71 32
+face 72 32
+face 73 32
+face 74 32
+face 75 32
+face 76 32
+face 77 32
+face 78 32
+face 79 32
+face 80 32 nw
+face 60 33
+face 61 33
 face 62 33
 face 63 33
 face 64 33
@@ -30,6 +97,13 @@ face 67 33
 face 68 33
 face 69 33
 face 70 33
+face 71 33 nw
+face 77 33 ne
+face 78 33
+face 79 33
+face 80 33 sw
+face 60 34
+face 61 34
 face 62 34
 face 63 34
 face 64 34
@@ -39,6 +113,14 @@ face 67 34
 face 68 34
 face 69 34
 face 70 34
+face 71 34 sw
+face 77 34 se
+face 78 34
+face 79 34
+face 80 34
+face 81 34 sw
+face 60 35
+face 61 35
 face 62 35
 face 63 35
 face 64 35
@@ -47,13 +129,37 @@ face 66 35
 face 67 35
 face 68 35
 face 70 35
+face 71 35
+face 72 35
+face 73 35
+face 74 35
+face 75 35
+face 76 35
+face 77 35
+face 78 35
+face 79 35
+face 80 35
+face 81 35 nw
+face 60 36
+face 61 36
 face 62 36
 face 63 36
 face 64 36
 face 65 36
-face 66 36
-face 69 36
+face 66 36 sw
+face 69 36 se
 face 70 36
+face 71 36
+face 72 36
+face 73 36
+face 74 36
+face 75 36 nw
+face 78 36 ne
+face 79 36
+face 80 36
+face 81 36 sw
+face 60 37
+face 61 37
 face 62 37
 face 63 37
 face 64 37
@@ -62,6 +168,15 @@ face 66 37
 face 67 37
 face 68 37
 face 69 37
+face 70 37 nw
+face 74 37 ne
+face 75 37 sw
+face 78 37 se
+face 79 37
+face 80 37
+face 81 37 nw
+face 60 38
+face 61 38
 face 62 38
 face 63 38
 face 64 38
@@ -70,7 +185,19 @@ face 66 38
 face 67 38
 face 68 38
 face 69 38
-face 70 38
+face 70 38 sw
+face 74 38 se
+face 75 38
+face 76 38
+face 77 38
+face 78 38
+face 79 38
+face 80 38
+face 81 38 sw
+face 86 38 se
+face 87 38 sw
+face 60 39
+face 61 39
 face 62 39
 face 63 39
 face 64 39
@@ -83,6 +210,24 @@ face 70 39
 face 71 39
 face 72 39
 face 73 39
+face 74 39
+face 75 39
+face 76 39
+face 77 39
+face 78 39
+face 79 39
+face 80 39
+face 81 39
+face 82 39 sw
+face 83 39 se
+face 84 39 sw
+face 85 39 se
+face 86 39
+face 87 39
+face 88 39 sw
+face 89 39 se
+face 60 40
+face 61 40
 face 62 40
 face 63 40
 face 64 40
@@ -93,7 +238,26 @@ face 68 40
 face 69 40
 face 70 40
 face 71 40
+face 72 40
 face 73 40
+face 74 40
+face 75 40
+face 76 40
+face 77 40
+face 78 40
+face 79 40
+face 80 40
+face 81 40
+face 82 40
+face 83 40
+face 84 40
+face 85 40
+face 86 40
+face 87 40
+face 88 40
+face 89 40
+face 60 41
+face 61 41
 face 62 41
 face 63 41
 face 64 41
@@ -106,6 +270,17 @@ face 70 41
 face 71 41
 face 72 41
 face 73 41
+face 74 41
+face 75 41
+face 76 41 nw
+face 84 41 ne
+face 85 41
+face 86 41
+face 87 41
+face 88 41
+face 89 41
+face 60 42
+face 61 42
 face 62 42
 face 63 42
 face 64 42
@@ -117,16 +292,69 @@ face 69 42
 face 70 42
 face 71 42
 face 72 42
+face 73 42
+face 74 42
+face 75 42
+face 76 42 sw
+face 84 42 se
+face 85 42
+face 86 42 nw
+face 60 43
 face 62 43
 face 63 43
 face 64 43
 face 65 43
 face 76 43
+face 77 43
+face 78 43
+face 79 43
+face 80 43
+face 81 43
+face 82 43
+face 83 43
+face 84 43
+face 85 43
+face 86 43 sw
 face 76 44
-face 76 45
+face 77 44
+face 78 44
+face 79 44
+face 80 44
+face 81 44
+face 82 44
+face 83 44
+face 84 44
+face 85 44
+face 86 44
+face 87 44
+face 88 44
+face 89 44
+face 76 45 ne
+face 77 45
+face 78 45
+face 79 45
+face 80 45
+face 81 45 nw
+face 86 45 ne
+face 87 45
+face 88 45
+face 89 45
+face 79 46 se
+face 80 46
+face 81 46 sw
+face 88 46 se
+face 89 46
 face 79 47
+face 80 47
+face 81 47
 face 82 47
 face 83 47
+face 84 47
+face 85 47
+face 86 47
+face 87 47
+face 88 47
+face 89 47
 face 79 48
 face 82 48
 face 83 48

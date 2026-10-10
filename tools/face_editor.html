@@ -62,7 +62,7 @@ const CELL = 16, RW = 10, RH = 8, ROOM_W = 160, ROOM_H = 128, SUB = 2;   // SUB:
 const KIND_CODE = { v: 1, nw: 2, ne: 3, sw: 4, se: 5 };
 const $ = (id) => document.getElementById(id);
 const key = (x, z) => x + "," + z;
-let map = null, tiles = [], marks = new Map(), history = [], kind = "v", stroke = null;
+let map = null, area = null, tiles = [], marks = new Map(), history = [], kind = "v", stroke = null;
 let saving = Promise.resolve();
 
 async function getJSON(url) {
@@ -88,15 +88,17 @@ function isWall(m, lx, ly) {
   return lx + ly > CELL - 1.5;               // se
 }
 
+// Heights over the shown area, in pixels relative to its north-west corner.
 function heights() {
-  const W = map.width * ROOM_W, H = map.height * ROOM_H, cols = W / SUB;
+  const X0 = area.x0 * CELL, Z0 = area.z0 * CELL;
+  const W = (area.x1 - area.x0) * CELL, H = (area.z1 - area.z0) * CELL, cols = W / SUB;
   const field = new Float32Array(cols * H), northmost = new Int32Array(cols);
   for (let s = 0; s < cols; s++) {
-    const px = s * SUB + SUB / 2, cx = Math.floor(px / CELL), lx = px % CELL;
+    const px = X0 + s * SUB + SUB / 2, cx = Math.floor(px / CELL), lx = px % CELL;
     let level = 0, top = H;
     for (let py = H - 1; py >= 0; py--) {
-      const cz = Math.floor(py / CELL);
-      if (isWall(marks.get(key(cx, cz)), lx, py % CELL)) { level++; continue; }
+      const cz = Math.floor((Z0 + py) / CELL);
+      if (isWall(marks.get(key(cx, cz)), lx, (Z0 + py) % CELL)) { level++; continue; }
       top = py + level;
       field[top * cols + s] = level;
     }
@@ -148,6 +150,7 @@ function buildGeometry() {
   }
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  geometry.translate(area.x0 * CELL, 0, area.z0 * CELL);
   geometry.setAttribute("face", new THREE.Float32BufferAttribute(face, 2));
   geometry.setIndex(index);
   return geometry;
@@ -263,7 +266,8 @@ function cellAt(event) {
   const p = pictureAt(event);
   if (!p) return null;
   const x = Math.floor(p[0] / CELL), z = Math.floor(p[1] / CELL);
-  return tiles[z] && tiles[z][x] !== undefined && tiles[z][x] >= 0 ? [x, z] : null;
+  const inside = x >= area.x0 && x < area.x1 && z >= area.z0 && z < area.z1;
+  return inside && tiles[z][x] >= 0 ? [x, z] : null;
 }
 
 let pan = null;
@@ -281,7 +285,7 @@ canvas.addEventListener("pointerdown", (event) => {
   stroke = { value, changes: [] };
   if (event.shiftKey) {
     const id = tiles[z][x];
-    tiles.forEach((row, zz) => row.forEach((t, xx) => { if (t === id) setCell(xx, zz, value); }));
+    for (let zz = area.z0; zz < area.z1; zz++) for (let xx = area.x0; xx < area.x1; xx++) if (tiles[zz][xx] === id) setCell(xx, zz, value);
     finishStroke();
   } else {
     setCell(x, z, value); marksChanged();
@@ -380,6 +384,8 @@ function rebuild() {
 
 async function loadMap(entry) {
   map = entry;
+  const a = entry.area || { rx0: 0, rx1: entry.width - 1, ry0: 0, ry1: entry.height - 1 };
+  area = { x0: a.rx0 * RW, x1: (a.rx1 + 1) * RW, z0: a.ry0 * RH, z1: (a.ry1 + 1) * RH };
   setStatus("loading map " + entry.map);
   const W = entry.width * ROOM_W, H = entry.height * ROOM_H;
   picture.width = W; picture.height = H;
@@ -387,8 +393,8 @@ async function loadMap(entry) {
   g.fillStyle = "#333"; g.fillRect(0, 0, W, H);
   pictureTexture.dispose();
   pictureTexture.needsUpdate = true;
-  for (let ry = 0; ry < entry.height; ry++) {
-    for (let rx = 0; rx < entry.width; rx++) {
+  for (let ry = a.ry0; ry <= a.ry1; ry++) {
+    for (let rx = a.rx0; rx <= a.rx1; rx++) {
       const img = new Image();
       img.onload = () => { if (map === entry) { g.drawImage(img, rx * ROOM_W, ry * ROOM_H); pictureTexture.needsUpdate = true; } };
       img.src = `/room/${entry.map}/${rx}/${ry}.png`;
@@ -404,8 +410,8 @@ async function loadMap(entry) {
   tiles = tileGrid;
   marks = new Map(list.map(([x, z, k]) => [key(x, z), k]));
   history = [];
-  const first = list[0];
-  ffa.cx = first ? first[0] * CELL : W / 2; ffa.cy = first ? first[1] * CELL : H / 2; ffa.scale = 3;
+  ffa.cx = (area.x0 + area.x1) / 2 * CELL; ffa.cy = (area.z0 + area.z1) / 2 * CELL;
+  ffa.scale = Math.min(view.clientWidth / ((area.x1 - area.x0) * CELL), view.clientHeight / ((area.z1 - area.z0) * CELL)) * 0.95;
   setView("ffa"); updateFfaCamera();
   marksChanged();
   setStatus(marks.size + " marked cells, saved");

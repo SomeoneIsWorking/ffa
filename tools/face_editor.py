@@ -2,6 +2,7 @@
 
     uv run --frozen python tools/face_editor.py            # serves http://<this host>:8765/
     uv run --frozen python tools/face_editor.py --port 9000
+    uv run --frozen python tools/face_editor.py --area 00:6-8,3-5   # only those rooms of map $00
 
 The page shows a map's FFA rooms; clicking or dragging over cells marks them vertical, or marks one
 corner triangle of a cell vertical (an angled tile), and shift-click marks every cell of the map
@@ -112,8 +113,37 @@ class MapSource:
         return cells
 
 
+class Area:
+    """The rooms the page offers: one map's room rectangle, or every map whole."""
+
+    PATTERN = re.compile(r"^([0-9a-fA-F]{1,2}):(\d+)-(\d+),(\d+)-(\d+)$")
+
+    def __init__(self, text: str | None) -> None:
+        self.map_index = None
+        if text is None:
+            return
+        match = self.PATTERN.match(text)
+        if not match:
+            raise ValueError(f"--area is MAP:RX0-RX1,RY0-RY1, not {text!r}")
+        self.map_index = int(match[1], 16)
+        self.rooms = tuple(int(value) for value in match.groups()[1:])
+
+    def describe(self, map_index: int, width: int, height: int) -> dict | None:
+        entry = {"map": f"{map_index:02x}", "width": width, "height": height}
+        if self.map_index is None:
+            return entry
+        if map_index != self.map_index:
+            return None
+        rx0, rx1, ry0, ry1 = self.rooms
+        if not (0 <= rx0 <= rx1 < width and 0 <= ry0 <= ry1 < height):
+            raise ValueError(f"--area rooms lie outside map ${map_index:02x} ({width}x{height} rooms)")
+        entry["area"] = {"rx0": rx0, "rx1": rx1, "ry0": ry0, "ry1": ry1}
+        return entry
+
+
 class Handler(http.server.BaseHTTPRequestHandler):
     source: MapSource
+    area: Area
 
     def log_message(self, format, *args):  # noqa: A002 - the base class's name
         return
@@ -148,7 +178,9 @@ class Handler(http.server.BaseHTTPRequestHandler):
                         width, height = self.source.grid(index)
                     except Exception:  # noqa: BLE001 - a map without a credible room table is not offered
                         continue
-                    maps.append({"map": f"{index:02x}", "width": width, "height": height})
+                    entry = self.area.describe(index, width, height)
+                    if entry:
+                        maps.append(entry)
                 self._json(maps)
             elif len(parts) == 3 and parts[:2] == ["api", "tiles"]:
                 self._json(self.source.tiles(self._map_index(parts[2])))
@@ -192,8 +224,10 @@ def main() -> int:
     parser.add_argument("--port", type=int, default=8765)
     parser.add_argument("--host", default="0.0.0.0", help="address to listen on (default: every interface)")
     parser.add_argument("--rom", help="FFA ROM (default: $FFA_ROM or third_party/FFA-Disassembly/rom.gb)")
+    parser.add_argument("--area", help="only these rooms, MAP:RX0-RX1,RY0-RY1 (e.g. 00:6-8,3-5)")
     args = parser.parse_args()
     Handler.source = MapSource(load_rom(args.rom))
+    Handler.area = Area(args.area)
     server = http.server.ThreadingHTTPServer((args.host, args.port), Handler)
     print(f"face editor on http://{args.host}:{args.port}/", flush=True)
     server.serve_forever()
