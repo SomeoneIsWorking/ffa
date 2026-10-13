@@ -1,0 +1,15 @@
+# Prior art — Final Fantasy Adventure (USA, Game Boy, SHA-1 `8b93c55ee2660c60cf86dd70058f96ace98782c8`, MD5 `24cd3bdf490ef2e1aa6a8af380eccd78`) and Adventures of Mana (Android)
+
+The disassembly we pin is the address authority; everything else is a lead until checked on our ROM.
+
+| project | URL | kind | license | target build | build match (addresses checked) | what we may take | notes |
+|---|---|---|---|---|---|---|---|
+| FFA-Disassembly (daid) | https://github.com/daid/FFA-Disassembly | reassemblable RGBDS disassembly with symbols (`rom.sym`, `rom.map`) | none (no LICENSE; all rights reserved) | FFA (USA), `rom.gb.md5` = `24cd3bdf490ef2e1aa6a8af380eccd78` | matched (2026-10-13): our ROM's MD5 equals `rom.gb.md5`; bytes at `00:0040` `isrVBlank` (`cd 64 00 d9`), `00:0100` `entry` (`00 c3 50 01`), `00:1fca` `Init` (`f3 31 fe ff`), `00:217b` `mainLoopPreInput` (`3e 0f cd fb`) equal the listing; `scripts/build-rom.sh` rebuilds byte-identical | names only (already a submodule at `third_party/FFA-Disassembly`, pinned `2ed06f00`, upstream HEAD) | active; last push 2026-04-12 |
+| Legend of the Mana Sword | https://github.com/xenophile127/Legend-of-the-Mana-Sword | romhack built on FFA-Disassembly | none | FFA (USA) MD5 `24cd3bdf…`, also Collection of Mana `8c1c4b2e451fb7d695441b9be03e4d30` | not checked (fork of the matched disassembly) | evidence only (bug list and fixes of the original cartridge) | active (2026-10-13); romhacking.net hack 6550 |
+| Final-Fantasy-Adventure-Recomp | https://github.com/omegakatana92/Final-Fantasy-Adventure-Recomp | GB-Recompiled (`gbrecomp`) static recompilation output | GPL-3.0 | FFA (USA) | not checked: generated C plus a 30 MB metadata JSON, no symbol names | nothing | created 2026-08-28; generated from the ROM, no RE content |
+| mystic-editor | https://github.com/arathron123/mystic-editor | FFA ROM editor | GPL-3.0 | FFA / Mystic Quest | not checked | evidence only (data formats) | last push 2023-08-15 |
+| FFA-Randomizer | https://github.com/Michy1212/FFA-Randomizer | shop/chest randomizer | none | FFA (USA), CRC32-checked | not checked (no source addresses in README) | evidence only | last push 2026-08-07 |
+| ffa-color | https://github.com/gameboycolorizations/ffa-color | colorization hack source (WLA-DX) | BSD-3-Clause | FFA (USA) | not checked | evidence only | a 2025 GBC colorization; not the DX patch we accept (`ac7226022c61756468aaac6cf0921ede7a158f99`) |
+| aom_nx | https://github.com/NaGaa95/aom_nx | Switch wrapper that loads AoM's Android `libmcfandroid.so` in a minimal Android environment | MIT | AoM Android `com.square_enix.adventures` 1.1.4 | not checked; names the same engine member we read (`lib/arm64-v8a/libmcfandroid.so`) and `assets/sk1/sk1.mpk` | evidence only (engine loading, asset list) | our AoM APK version is not recorded, so the 1.1.4 match is open |
+
+Not found (2026-10-13): a decompilation, Ghidra/IDA database or PC port of FFA beyond the above; any RE of AoM's `sk1.mpk`, room or model formats (GitHub, decomp.dev, romhacking.net, XeNTaX-style forums).
