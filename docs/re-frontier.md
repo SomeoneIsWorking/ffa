@@ -25,13 +25,8 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 ⛔ hack (debt, must remove) · ✍ authored (a judgement, not RE) · ⬜ todo ·
 ➖ skip-by-design · ⏸ blocked (computed · computed by the tool, never written by hand).
 
-`✍ authored` is a real status in this document and means "a judgement, not reverse-engineered" — it is
-used by `metatile-placement`, `reimpl-tick` and `native-reference-colour`, where the value came from
-hand-authoring rather than from the binary. The shared `re_frontier.py check` does not yet accept it in
-its `VALID_STATUS` vocabulary, so those three entries are reported as `invalid status 'authored'`. That is
-a vocabulary gap in the shared harness, not a defect in those records, and the checker is not wired into
-this repository's `scripts/verify.py`. Recorded here so the divergence is not mistaken for three broken
-entries; the fix belongs in the shared tool.
+`✍ authored` means "a judgement, not reverse-engineered": `metatile-placement`, `reimpl-tick` and
+`native-reference-colour` came from hand-authoring rather than from the binary.
 
 <!-- Machine-edited by tools/re_frontier.py add/set. Format: `## <area>` sections;
      each entry is `### <id> — <title>` followed by `- <field>: <value>` lines. -->
