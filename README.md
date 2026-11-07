@@ -180,3 +180,5 @@ The code in this repository is MIT, as are both vendored submodules
 ([SameBoy](https://github.com/LIJI32/SameBoy), Expat licence) and the boot ROM built from SameBoy's
 sources. It contains no Square Enix material. *Final Fantasy Adventure*
 and *Seiken Densetsu* are trademarks of their respective owners; this project is unaffiliated.
+
+Built with AI assistance (Claude and other LLMs).
