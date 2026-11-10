@@ -1,3 +1,3 @@
-# ffa project directives
+# CLAUDE.md
 
-Read [AGENTS.md](AGENTS.md) for the project's single maintained instruction authority.
+See **[AGENTS.md](AGENTS.md)**, the single guidance document for this repository.
