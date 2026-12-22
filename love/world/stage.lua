@@ -8,8 +8,10 @@ local Stage = {}
 Stage.__index = Stage
 
 local ROOM_WIDTH, ROOM_HEIGHT = 10, 8
--- How far in front of its cliff a climber hangs.
-local CLIMB_GAP = 1 / 16
+-- How far in front of its cliff a climber hangs, in the vine; less near either end, where they step on and off.
+local CLIMB_GAP = 3 / 16
+-- How far steps with no depth of their own still run out from their ledge.
+local LEAST_RUN = 1 / 8
 -- The corners a wedge may name, as signs: east is +x, south is +z.
 local CORNERS = { nw = { -1, -1 }, ne = { 1, -1 }, sw = { -1, 1 }, se = { 1, 1 } }
 local AREA_KINDS = { walk = true, water = true, rock = true }
@@ -40,6 +42,7 @@ function Parser.stage(stage, row, where)
     end
     stage.name, stage.map = row[2], assert(tonumber(options.map, 16), where .. ": stage needs map=")
     stage.seam = tonumber(options.seam or "0")
+    stage.indoors = options.indoors == "1"
     local x0, z0, x1, z1 = options.rooms:match("^(%d+),(%d+):(%d+),(%d+)$")
     stage.rooms = { x0 = tonumber(x0), z0 = tonumber(z0), x1 = tonumber(x1), z1 = tonumber(z1) }
     local x, z = options.origin:match("^(%d+),(%d+)$")
@@ -48,11 +51,15 @@ function Parser.stage(stage, row, where)
 end
 
 function Parser.area(stage, row, where)
-    local seam = row[8] and assert(tonumber(row[8]:match("^seam=(%S+)$")), where .. ": malformed seam")
-    assert(#row == (seam and 8 or 7) and #row[2] == 1 and not stage.areas[row[2]] and AREA_KINDS[row[7]],
+    local seam = row[8] and tonumber(row[8]:match("^seam=(%S+)$"))
+    local face = row[8] and row[8]:match("^face=(%S+)$")
+    if face then seam = nil end
+    assert(#row == (row[8] and 8 or 7) and #row[2] == 1 and not stage.areas[row[2]] and AREA_KINDS[row[7]],
         where .. ": area needs a new letter, name, level, picture, row and kind")
     local area = { letter = row[2], name = row[3], level = assert(tonumber(row[4])), top = picture(row[5], where),
-        row = tonumber(row[6]), kind = row[7], seam = seam or stage.seam }
+        row = tonumber(row[6]), kind = row[7], seam = seam or stage.seam,
+        face = face and picture(face, where) }
+    assert(not row[8] or seam or face, where .. ": malformed area option " .. (row[8] or ""))
     assert((area.kind == "walk") == (area.row ~= nil), where .. ": exactly the walked areas have a picture row")
     stage.areas[area.letter] = area
 end
@@ -75,13 +82,16 @@ function Parser.wedge(stage, row, where)
     cell.corner, cell.cut = row[4], stage.areas[row[5]]
 end
 
+-- A climb hangs on the south face of (x, z). Stairs may run out from it by whole cells (`depth=N`), over
+-- unwalked ground; the picture rows then still count the drop.
 function Parser.climb(stage, row, where)
     local x, z = tonumber(row[3]), tonumber(row[4])
     local top, bottom = assert(stage.areas[row[5]], where), assert(stage.areas[row[6]], where)
-    local climb = { kind = row[2], x = x, z = z, top = top, bottom = bottom,
-        first_row = z - top.row + 1, last_row = z - bottom.row }
-    assert(climb.kind == "vine" or climb.kind == "stairs", where .. ": unknown climb " .. climb.kind)
-    assert(stage:area_at(x, z) == top and stage:area_at(x, z + 1) == bottom,
+    local depth = row[7] and assert(tonumber(row[7]:match("^depth=(%d)$")), where .. ": malformed depth") or 0
+    local climb = { kind = row[2], x = x, z = z, top = top, bottom = bottom, depth = depth,
+        run = math.max(depth, LEAST_RUN), first_row = z - top.row + 1, last_row = z + depth - bottom.row }
+    assert(climb.kind == "vine" and depth == 0 or climb.kind == "stairs", where .. ": unknown climb " .. climb.kind)
+    assert(stage:area_at(x, z) == top and stage:area_at(x, z + 1 + depth) == bottom,
         where .. ": climb does not stand between its two areas")
     assert(climb.last_row - climb.first_row + 1 == top.level - bottom.level,
         where .. ": climb's picture rows are not its drop")
@@ -113,10 +123,38 @@ function Parser.hut(stage, row, where)
         area = assert(stage.areas[row[5]], where), door = tonumber(row[6]) }
     for x = hut.x0, hut.x1 do
         assert(stage:area_at(x, hut.z) == hut.area, where .. ": hut is not on its ground")
+        assert(not stage:area_at(x, hut.z - 1) or stage:area_at(x, hut.z - 1).level == hut.area.level,
+            where .. ": the hut's back half is not on level ground")
         stage.blocked[key(x, hut.z)] = true
     end
     assert(stage:area_at(hut.door, hut.z + 1) == hut.area, where .. ": the hut's door has no ground before it")
     stage.huts[#stage.huts + 1] = hut
+end
+
+-- Boulders: x z size, where nobody walks.
+function Parser.stone(stage, row, where)
+    assert(#row % 3 == 1, where .. ": stones are x z size")
+    for index = 2, #row, 3 do
+        local x, z = tonumber(row[index]), tonumber(row[index + 1])
+        local area = assert(stage:area_at(math.floor(x), math.floor(z)), where .. ": stone is off the plan")
+        assert(area.kind ~= "walk", where .. ": stone lies where the player walks")
+        stage.stones[#stage.stones + 1] = { x = x, z = z, y = area.level, size = tonumber(row[index + 2]) }
+    end
+end
+
+-- A room's furniture: kind, x and z of its north-west cell, its size in cells, and with `on=H` that FFA lets
+-- the player stand on it, H high.
+function Parser.thing(stage, row, where)
+    local thing = { kind = row[2], x = tonumber(row[3]), z = tonumber(row[4]), width = tonumber(row[5]), length = tonumber(row[6]),
+        on = row[7] and assert(tonumber(row[7]:match("^on=(%S+)$")), where .. ": malformed on=") }
+    for z = thing.z, thing.z + thing.length - 1 do
+        for x = thing.x, thing.x + thing.width - 1 do
+            local area = assert(stage:area_at(x, z), where .. ": thing is off the plan")
+            thing.y = area.level
+            if thing.on then stage.raised[key(x, z)] = thing.on else stage.blocked[key(x, z)] = true end
+        end
+    end
+    stage.things[#stage.things + 1] = thing
 end
 
 function Parser.colour(stage, row, where)
@@ -140,7 +178,7 @@ Parser.tree, Parser.aloe = plants("tree"), plants("aloe")
 
 function Stage.parse(text, source)
     local stage = setmetatable({ areas = {}, cells = {}, climbs = {}, falls = {}, joins = {}, shaded = {}, huts = {},
-        plants = {}, blocked = {}, colours = {} }, Stage)
+        plants = {}, stones = {}, things = {}, raised = {}, blocked = {}, colours = {} }, Stage)
     local line_number = 0
     for raw in (text .. "\n"):gmatch("([^\n]*)\n") do
         line_number = line_number + 1
@@ -250,10 +288,13 @@ function Stage:lift(position)
     if not walked then return nil end
     local climb = walked.climb
     if climb then
-        return { x = position.x, y = climb.top.level - (position.z - climb.first_row), z = climb.z + 1 + CLIMB_GAP,
-            climbing = true }
+        local down, drop = position.z - climb.first_row, climb.top.level - climb.bottom.level
+        return { x = position.x, y = climb.top.level - down, climbing = true,
+            z = climb.z + 1 + (climb.kind == "vine" and CLIMB_GAP * math.min(1, 2 * down, 2 * (drop - down))
+                or climb.run * down / drop) }
     end
-    return { x = position.x, y = walked.level, z = position.z + walked.area.row }
+    local cell = key(column, math.floor(position.z + walked.area.row))
+    return { x = position.x, y = walked.level + (self.raised[cell] or 0), z = position.z + walked.area.row }
 end
 
 Stage.CORNERS = CORNERS

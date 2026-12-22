@@ -1,22 +1,23 @@
 -- The mesh of a hand-designed stage (love/world/stage.lua): one tile block per cell showing FFA's own
 -- pictures, with sunlight baked into the vertices. The camera looks due north and down, so only tops,
--- south faces and angled faces are built.
-local Projection = require("love.render.projection")
+-- south faces and angled faces are built. What stands on it is
+-- love/render/stage_models.lua.
 local Stage = require("love.world.stage")
+local StageFurniture = require("love.render.stage_furniture")
+local StageModels = require("love.render.stage_models")
 local TerrainArtGeometry = require("love.render.terrain_art_geometry")
 
 local StageGeometry = {}
 
--- FFA's outdoor pictures by what they are ($xx metatiles of map $00's tileset).
-local PICTURES = {
-    grass_lip = 0x64, rock_lip = 0x31, rock = 0x41, rock_foot = 0x51, rock_shade = 0x42,
-    grass = 0x00, vine = 0x0B, stairs = 0x2B, roof = 0x5D, wall = 0x5E, door = 0x2E, tree = 0x37, aloe = 0x46,
-}
+local PICTURES = StageModels.PICTURES
 StageGeometry.PICTURES = PICTURES
--- Pictures drawn standing on the ground, without the ground FFA draws round them.
-StageGeometry.CUTOUTS = { PICTURES.tree, PICTURES.aloe }
--- The top of rock is its face's picture one shade lighter, so what is high and what is a wall part at a glance.
-StageGeometry.LIGHTENED = { PICTURES.rock }
+-- Pictures laid over something else, without the ground FFA draws round them.
+StageGeometry.CUTOUTS = { PICTURES.door }
+-- The vine without the rock FFA draws behind it.
+StageGeometry.LIFTED = { [PICTURES.vine] = PICTURES.rock }
+-- The top of rock is its face's picture one shade lighter, so what is high and what is a wall part at a
+-- glance; so are a tree's sunny boughs.
+StageGeometry.LIGHTENED = { PICTURES.rock, PICTURES.tree }
 -- One picture pixel of dark outline along rock's edge above a drop, lifted off the top it lies on.
 local OUTLINE, OUTLINE_LIFT = 1 / 16, 1 / 256
 
@@ -29,6 +30,8 @@ local BLOCK_DEPTH = 2
 local SUNS = { { -0.92, 0.30, 0.95 }, { -0.90, 0.40, 1.05 }, { -0.94, 0.22, 1.15 }, { -0.88, 0.34, 1.30 } }
 local SUN_STEP, SUN_STEPS = 0.2, 45
 local SAMPLES = 8
+-- How far the stones of a cliff stand out of it, and how many steps a tile of it is modelled in.
+local RELIEF, STONES = 0.13, 4
 local SHADOW = { 0.62, 0.65, 0.70 }
 local CORNER_DARKNESS, CORNER_REACH = 0.30, 0.3
 local PLANT_SHADE, PLANT_RADIUS = 0.35, 0.5
@@ -41,7 +44,9 @@ function Builder:height(x, z)
     local cell_x, cell_z = math.floor(x), math.floor(z)
     local area = self.stage:half(cell_x, cell_z, x - cell_x - 0.5, z - cell_z - 0.5)
     if not area then return -math.huge end
-    if self.huts[Stage.key(cell_x, cell_z)] then return area.level + 2 - (z - cell_z) end
+    local hut = self.huts[Stage.key(cell_x, cell_z)]
+    local roof = hut and StageModels.roof_height(hut.z + 1 - z)
+    if roof then return area.level + roof end
     return area.level
 end
 
@@ -78,6 +83,7 @@ end
 
 -- How light a point is, as a colour: open sky, sun, corners and plants.
 function Builder:light(x, y, z)
+    if self.stage.indoors then return StageFurniture.light(self, x, y, z) end
     local lit = 0
     for _, sun in ipairs(SUNS) do
         if self:sunlit(x, y, z, sun) then lit = lit + 1 / #SUNS end
@@ -101,10 +107,11 @@ function Builder:light(x, y, z)
     return colour
 end
 
-function Builder:vertex(id, x, y, z, u, v, light, vertices)
+-- `sway` is how far the wind moves the vertex, 0 to 1.
+function Builder:vertex(id, x, y, z, u, v, light, vertices, sway)
     local atlas_u, atlas_v = TerrainArtGeometry.uv(self.atlas, id, u, v)
     vertices = vertices or self.solid
-    vertices[#vertices + 1] = { x, y, z, atlas_u, atlas_v, light[1], light[2], light[3], 1 }
+    vertices[#vertices + 1] = { x, y, z, atlas_u, atlas_v, light[1], light[2], light[3], 1 - (sway or 0) }
 end
 
 -- The squares and half squares of one cell's top that `area` holds, as polygons in cell fractions.
@@ -150,10 +157,24 @@ end
 
 -- The picture of one tile-high course of a cliff, counted from its top.
 local function course_picture(area, course, whole_last, face)
-    if face.climb then return PICTURES[face.climb] end
+    if area.face then return area.face end
     if face.shade then return PICTURES.rock_shade end
     if course == 1 then return area.top == PICTURES.grass and PICTURES.grass_lip or PICTURES.rock_lip end
     return whole_last and PICTURES.rock_foot or PICTURES.rock
+end
+
+-- How far rock stands out toward the camera at a point of its face: FFA's stones, read from its rock
+-- picture's own light and dark, on slow swells of the whole cliff. It depends on the place alone, so
+-- faces that meet still meet.
+function Builder:relief(x, y, id)
+    local column, row = math.floor((x % 1) * 16 + 0.5), math.floor((-y % 1) * 16 + 0.5)
+    local pixels, sum = self.metatiles[id + 1], 0
+    for dy = -1, 1 do
+        for dx = -1, 1 do sum = sum + pixels[(row + dy) % 16 * 16 + (column + dx) % 16 + 1] end
+    end
+    local stones = 1 - sum / 27
+    local swell = 0.5 + 0.25 * math.sin(x * 1.9 + y * 0.6) + 0.25 * math.sin(x * 0.7 - y * 1.3)
+    return RELIEF * (0.7 * stones + 0.3 * swell)
 end
 
 -- A vertical face from (x0, z0) to (x1, z1), left to right as seen, between two levels.
@@ -163,17 +184,53 @@ function Builder:face(area, x0, z0, x1, z1, top, bottom, face)
     for course = 1, courses do
         local y1, y0 = top - course + 1, math.max(bottom, top - course)
         local id = course_picture(area, course, course == courses and course > 1 and y0 == top - course, face)
-        local split = 2
-        for part = 0, split - 1 do
-            local a, b = part / split, (part + 1) / split
-            local function corner(along, y)
-                local x, z = x0 + (x1 - x0) * along, z0 + (z1 - z0) * along
-                local inset = 0.5 + (along - 0.5) * 0.98
-                local light = self:light(x0 + (x1 - x0) * inset + out_x, y, z0 + (z1 - z0) * inset + out_z)
-                self:vertex(id, x, y, z, along, y1 - y, light)
+        local lights = {}
+        for part = 0, 2 do
+            local inset = 0.5 + (part / 2 - 0.5) * 0.98
+            local x, z = x0 + (x1 - x0) * inset + out_x, z0 + (z1 - z0) * inset + out_z
+            lights[part] = { self:light(x, y0, z), self:light(x, y1, z) }
+        end
+        local function light(along, up)
+            local left = math.min(1, math.floor(along * 2))
+            local a, mixed = along * 2 - left, {}
+            for channel = 1, 3 do
+                local low = lights[left][1][channel] * (1 - a) + lights[left + 1][1][channel] * a
+                local high = lights[left][2][channel] * (1 - a) + lights[left + 1][2][channel] * a
+                mixed[channel] = low * (1 - up) + high * up
             end
-            corner(a, y0); corner(b, y0); corner(b, y1)
-            corner(a, y0); corner(b, y1); corner(a, y1)
+            return mixed
+        end
+        local function point(column, row)
+            local along, up = column / STONES, row / STONES
+            local x, y = x0 + (x1 - x0) * along, y0 + (y1 - y0) * up
+            -- The rim stays sharp: it is the edge of the ground above.
+            local out = (course == 1 and row == STONES) and 0 or self:relief(x, y, area.face or PICTURES.rock)
+            return { x, y, z0 + (z1 - z0) * along + out, along, y1 - y }
+        end
+        for row = 0, STONES - 1 do
+            for column = 0, STONES - 1 do
+                StageModels.polygon(self, id, light((column + 0.5) / STONES, (row + 0.5) / STONES),
+                    { point(column, row), point(column + 1, row), point(column + 1, row + 1), point(column, row + 1) })
+            end
+        end
+    end
+    if area.top == PICTURES.grass and not self.stage.indoors then
+        StageModels.turf(self, x0, z0, x1, z1, top, self:light((x0 + x1) / 2 + out_x, top, (z0 + z1) / 2 + out_z))
+    end
+end
+
+-- A side that drops away unseen, east or west, still shows where the ground ends.
+function Builder:side_rims(x, z, cell)
+    local stage, full = self.stage, { 1, 1, 1 }
+    if cell.area.kind == "water" or self.huts[Stage.key(x, z)] then return end
+    for side = -1, 1, 2 do
+        local own, beside = stage:half(x, z, side * 0.5, 0), stage:half(x + side, z, side * -0.5, 0)
+        if beside and own.level - beside.level > 0.5 then
+            local edge = side < 0 and x or x + 1
+            local y, id = own.level + OUTLINE_LIFT, own.top == PICTURES.grass and PICTURES.rock_shade or self.atlas.contour_slot
+            local function corner(at_x, at_z) self:vertex(id, at_x, y, at_z, (at_z - z) * 0.98 + 0.01, 0.03, full) end
+            local inner = edge - side * OUTLINE
+            corner(edge, z); corner(inner, z); corner(inner, z + 1); corner(edge, z); corner(inner, z + 1); corner(edge, z + 1)
         end
     end
 end
@@ -198,7 +255,7 @@ function Builder:cell_faces(x, z, cell)
         else
             self:outline(own, x, z + 1, x + 1, z + 1)
             self:face(own, x, z + 1, x + 1, z + 1, own.level, bottom,
-                { climb = self.climb_faces[at], shade = stage.shaded[at] })
+                { shade = stage.shaded[at] })
         end
     end
     if cell.corner then
@@ -214,40 +271,15 @@ function Builder:cell_faces(x, z, cell)
     end
 end
 
-function Builder:hut(hut)
-    local y, front = hut.area.level, hut.z + 1
-    for x = hut.x0, hut.x1 do
-        local id = x == hut.door and PICTURES.door or PICTURES.wall
-        local function wall(along, up)
-            self:vertex(id, x + along, y + up, front, along, 1 - up, self:light(x + along, y + up, front + 0.06))
-        end
-        wall(0, 0); wall(1, 0); wall(1, 1); wall(0, 0); wall(1, 1); wall(0, 1)
-        -- The roof falls from the back's top edge to just past the wall's.
-        local function roof(along, down)
-            local light = self:light(x + along, y + 2.1 - down, hut.z + down)
-            self:vertex(PICTURES.roof, x + along, y + 2 - down * 1.1, hut.z + down * 1.1, along, down, light)
-        end
-        roof(0, 1); roof(1, 1); roof(1, 0); roof(0, 1); roof(1, 0); roof(0, 0)
-    end
-end
-
-function Builder:plant(plant, vertices)
-    local id = self.atlas.cutout_slots[PICTURES[plant.kind]]
-    local z = plant.z + 15 / 16
-    local light = self:light(plant.x + 0.5, plant.y + 0.8, z)
-    local function corner(along, up)
-        self:vertex(id, plant.x + along, plant.y + up * Projection.UPRIGHT, z, along, 1 - up, light, vertices)
-    end
-    corner(0, 0); corner(1, 0); corner(1, 1); corner(0, 0); corner(1, 1); corner(0, 1)
-end
-
 -- What the running game changes: the plants whose FFA tiles still stand in the map's live rooms, and the
 -- ground tiles a story or an attack has replaced.
 function Builder:dressing(art)
     local vertices, stage = {}, self.stage
     for _, plant in ipairs(stage.plants) do
         local tile = plant.row and TerrainArtGeometry.source_metatile(art, plant.x, plant.row)
-        if not tile or tile == PICTURES[plant.kind] then self:plant(plant, vertices) end
+        if not tile or tile == PICTURES[plant.kind] then
+            StageModels[plant.kind](self, plant, vertices)
+        end
     end
     if art.base then
         for row = stage.rooms.z0 * 8, stage.rooms.z1 * 8 + 7 do
@@ -271,14 +303,17 @@ end
 function StageGeometry.build(stage, art)
     local lowest = math.huge
     for _, area in pairs(stage.areas) do lowest = math.min(lowest, area.level) end
-    local builder = setmetatable({ stage = stage, atlas = TerrainArtGeometry.atlas(art, StageGeometry.CUTOUTS,
-        StageGeometry.LIGHTENED),
-        solid = {}, water_tops = {}, water_falls = {}, huts = {}, climb_faces = {}, fall_faces = {},
+    -- The outdoor pictures are map $00's own; a room's furniture uses its whole pictures.
+    local atlas = stage.indoors and TerrainArtGeometry.atlas(art) or TerrainArtGeometry.atlas(art, StageGeometry.CUTOUTS,
+        StageGeometry.LIGHTENED, StageGeometry.LIFTED)
+    local builder = setmetatable({ stage = stage, atlas = atlas, metatiles = art.metatiles,
+        solid = {}, water_tops = {}, water_falls = {}, huts = {}, fall_faces = {},
         block_bottom = math.floor(lowest) - BLOCK_DEPTH }, Builder)
     for _, hut in ipairs(stage.huts) do
-        for x = hut.x0, hut.x1 do builder.huts[Stage.key(x, hut.z)] = hut end
+        for x = hut.x0, hut.x1 do
+            builder.huts[Stage.key(x, hut.z)], builder.huts[Stage.key(x, hut.z - 1)] = hut, hut
+        end
     end
-    for _, climb in ipairs(stage.climbs) do builder.climb_faces[Stage.key(climb.x, climb.z)] = climb.kind end
     for _, fall in ipairs(stage.falls) do
         for x = fall.x0, fall.x1 do builder.fall_faces[Stage.key(x, fall.z)] = true end
     end
@@ -289,9 +324,16 @@ function StageGeometry.build(stage, art)
             builder:top(x, z, cell, cell.area)
             if cell.corner then builder:top(x, z, cell, cell.cut) end
             builder:cell_faces(x, z, cell)
+            builder:side_rims(x, z, cell)
+            if cell.area.top == PICTURES.grass and not stage.indoors and not cell.corner and not builder.huts[Stage.key(x, z)] then
+                StageModels.grass(builder, x, z, cell.area.level, builder:light(x + 0.5, cell.area.level, z + 0.6))
+            end
         end
     end
-    for _, hut in ipairs(stage.huts) do builder:hut(hut) end
+    for _, hut in ipairs(stage.huts) do StageModels.hut(builder, hut) end
+    for _, climb in ipairs(stage.climbs) do StageModels[climb.kind](builder, climb) end
+    for _, thing in ipairs(stage.things) do StageFurniture[thing.kind](builder, thing) end
+    for _, stone in ipairs(stage.stones) do StageModels.stone(builder, stone) end
     return builder
 end
 

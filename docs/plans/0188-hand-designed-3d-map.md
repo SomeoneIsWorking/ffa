@@ -40,13 +40,21 @@ Tools that draw or check a layout someone designed are fine.
 falls, huts and plants, with its reading of FFA's picture and its decisions written at the top. It covers
 map $00 rooms x 6-8, y 3-5, the area that does hold the hut, the vines and the waterfall.
 
+- What stands in it is `love/render/stage_models.lua` (hut, conifers, desert plants, vines, steps,
+  boulders, grass) and `love/render/stage_furniture.lua` (indoors), each modelled as the thing it is.
+- The desert (11) is the high ground and every rock below its edge is a cliff going down from it: 5 to
+  the top ledge and the lower hut's ledge (6), 9 to the eastern ledges (2), 12 to the river. Only the upper
+  hut's hill (16) stands above it. Its edge lies where FFA draws it, zigzag included.
 - The hill obeys row = z - level exactly: ledges at 6, 5, 4, 2, 2 and 0 over a landing at 0, and all
   nine vines in view (6, 4, 2, 1, 3, 3, 2, 2, 3 tiles) agree, as does the 12-tile fall.
-- Invented: a highland lake behind the hut that feeds the fall; a rock ridge round it; a two-high step
+- Invented: a lake in the desert, level with it, that feeds the fall (FFA's bump in the edge is its bay);
+  the wood behind the top ledge and the ravine below the zigzag, which fill the four rows FFA has no room
+  for; a pool the fall lands in, set back beside the hut's hill; a two-high step
   with stairs in the south-east meadow, because two of FFA's vines put its two ends at -1 and -3, with a
   two-high fall in the narrow river beside it; a bank wall below the landing.
-- Changed: the desert is one level with a nearly straight south edge, so the cliffs behind the ledges
-  are taller than FFA draws them.
+- Changed: the desert is one level, so the cliffs behind the ledges are taller than FFA draws them.
+- `06-bogards-house.stage` is the room behind the hut's door, with Bogard in it. Before it, entering the
+  door stopped the game.
 - Actors keep FFA's own picture coordinates and the stage places them in 3D (`Stage:lift`), so walking,
   triggers and spawns stay FFA's. The walked ground agrees with FFA's collision in all but 6 of 720 cells.
 
@@ -69,9 +77,18 @@ map $00 rooms x 6-8, y 3-5, the area that does hold the hut, the vines and the w
   passes FFA's own test of the object's lower half (`love/game/room_spawn_placement.lua`).
 - Rock tops and faces looked alike. Fixed: tops are a shade lighter, with a dark edge above a drop.
 - The south-west trees stood on flat ground. Fixed: low ledges with a front cliff, as FFA draws them.
-- The hut's one-block wall is squashed by the camera. Proposed to the user, not applied: a wall about
-  1.9 blocks high, which shows FFA's door at its full height.
+- The hut's one-block wall is squashed by the camera. A stretched wall was shown to the
+  user and rejected (below).
 
 ## The user's corrections
 
-None yet.
+- 2026-12-22: the taller-wall picture was rejected as a flat, static answer. The hut has to be understood
+  as what it is and built that way, and the same goes for everything in the map. Taken as the rule: each
+  thing is designed as a real object with its own depth, parts, scale and behaviour, and FFA's picture
+  tells what it is; a picture stood upright or stretched is not a design. Done for the hillside and
+  Bogard's house on 2026-12-22.
+- 2026-12-22: the rock between the two upper ledges and the desert, with the zigzag right edge, is a cliff
+  going down from the desert, not a wall standing above it. The user said that of the part they circled;
+  reading FFA's picture the same holds for the whole band south of the desert (the straight stretch, the
+  bump, the peaks by the last ledges), so all of it was rebuilt. The upper hut's hill is a real rise: its
+  stairs climb from the desert.

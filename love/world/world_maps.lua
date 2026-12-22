@@ -1,5 +1,5 @@
 -- The authored world, keyed by guest map. A map is authored when data/diorama/terrain holds one of its
--- <map>-<x>-<y>.terrain rooms; its props are data/diorama/props/<map>.props when that file exists. Adding
+-- <map>-<x>-<y>.terrain rooms or data/diorama/stages one of its places; its props are data/diorama/props/<map>.props when that file exists. Adding
 -- a map is data only: this registry discovers it, and the ROM side (art, collision, room scripts) is
 -- decoded per map by love/app/presentation_assets.lua. The registry also holds the voxel tree that stands
 -- where AoM has trees (love/render/surface_models.lua).
@@ -52,7 +52,7 @@ function WorldMaps.from_filesystem(fs)
     local tree_path = WorldMaps.VOXEL_PATH .. "/" .. WorldMaps.TREE .. ".vox"
     local registry = setmetatable({ maps = {}, order = {}, tree = assert(Props.parse_vox(fs:read(tree_path), tree_path)) },
         WorldMaps)
-    for _, map in ipairs(Terrain.authored_maps(fs, WorldMaps.TERRAIN_PATH)) do
+    for _, map in ipairs(Terrain.authored_maps(fs, WorldMaps.TERRAIN_PATH, WorldMaps.STAGE_PATH)) do
         local props = { entries = {} }
         local props_path = WorldMaps.props_path(map)
         if fs:exists(props_path) then

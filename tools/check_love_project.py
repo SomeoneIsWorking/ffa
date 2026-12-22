@@ -282,6 +282,8 @@ LUA_FILES = (
     "love/render/terrain_art_gpu.lua",
     "love/render/stage_geometry.lua",
     "love/render/stage_gpu.lua",
+    "love/render/stage_models.lua",
+    "love/render/stage_furniture.lua",
     "love/render/stage_water.lua",
     "love/render/terrain_art_selftest.lua",
     "love/render/static_scene_gpu.lua",

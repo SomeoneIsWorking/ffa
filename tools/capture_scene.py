@@ -25,7 +25,7 @@ import bootstrap  # noqa: E402
 HILLSIDE = ("hill-hut", "hill-landing", "hill-ledges", "hill-east", "hill-meadow", "hill-woods", "hill-lake",
             "hill-desert", "hill-stairs", "hill-vine", "hill-south-exit",
             "hill-whole")
-SCENES = ("spawn", "topple", "topple-inn", "cave", *HILLSIDE)
+SCENES = ("spawn", "topple", "topple-inn", "cave", "bogards-house", "bogards-shutter", *HILLSIDE)
 COLOUR_MODES = ("gb", "colour")
 OUTPUT_DIRECTORY = ROOT / "scratch" / "screenshots"
 HIDDEN_HELP_MARKER = "love --hidden path/to/game"

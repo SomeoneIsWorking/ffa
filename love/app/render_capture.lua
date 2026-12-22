@@ -42,6 +42,22 @@ local function hillside(cell_x, cell_row, facing)
     end
 end
 
+-- Bogard's house, entered through the hut's door; `ticks` more are walked north toward the shutter.
+local function bogards_house(ticks)
+    return function(rom)
+        local app = hillside(67, 36, "north")(rom)
+        local function walk(count)
+            app.input:keypressed("up")
+            for _ = 1, count do app:update(app.FIXED_STEP_SECONDS) end
+            app.input:keyreleased("up")
+        end
+        walk(100)
+        assert(app.room_session.location.map == 0x06, "the hut's door does not lead to Bogard's house")
+        walk(ticks)
+        return app
+    end
+end
+
 -- The whole stage in one picture: 48 screen pixels a cell, centred on its middle.
 local function hillside_whole(rom)
     local app = hillside(74, 33)(rom)
@@ -65,6 +81,8 @@ RenderCapture.SCENES = {
     ["hill-stairs"] = hillside(65, 27, "north"),
     ["hill-south-exit"] = hillside(77, 49, "north"),
     ["hill-vine"] = hillside(68, 39, "north"),
+    ["bogards-house"] = bogards_house(45),
+    ["bogards-shutter"] = bogards_house(180),
     spawn = new_game,
     topple = topple,
     ["topple-inn"] = topple_inn,

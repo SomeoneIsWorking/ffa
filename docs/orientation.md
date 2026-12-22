@@ -121,7 +121,8 @@ ROM bytes are never committed and are not retained as a second gameplay state au
 - love/world/stage.lua reads a hand-designed 3D place (data/diorama/stages/<map>-<name>.stage, plan 0188).
   Its rooms replace their .terrain files. Actors keep FFA's picture coordinates there (`position.z` is the
   picture row); `Stage:lift` gives the 3D place, where high ground lies further south than its picture row.
-  love/render/stage_geometry.lua builds its blocks and baked light, stage_water.lua its water, stage_gpu.lua
+  love/render/stage_geometry.lua builds its blocks and baked light, stage_models.lua what stands outdoors
+  (hut, trees, vines, steps), stage_furniture.lua the rooms' furniture and light, stage_water.lua its water, stage_gpu.lua
   draws them; love/render/diorama.lua draws the stage the player is in, or else the old terrain scene.
 - love/world/walkability.lua is the one query actors use: terrain ground and steps, then the props
   on that ground. FFA's per-tile collision is not a walkability authority; an object's collision

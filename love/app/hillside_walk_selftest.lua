@@ -1,6 +1,6 @@
 -- The hand-designed hillside (data/diorama/stages/00-hillside.stage) walked in the shipping App: from the
 -- New Game spawn the player climbs FFA's route of vines to the hut's door, every ledge is reached, the
--- 3D place of the player never jumps, and FFA's own collision agrees with the walked ground.
+-- 3D place of the player never jumps, the hut's door leads into Bogard's house and back, and FFA's own collision agrees with the walked ground.
 local Activation = require("love.app.room_story_activation_selftest")
 local Reach = require("love.game.navigation_reach")
 local RoomFlow = require("love.app.room_flow")
@@ -71,6 +71,24 @@ local function walk(app, stage, seen, target)
     return #directions, climbed
 end
 
+-- The hut's door leads into Bogard's house (data/diorama/stages/06-bogards-house.stage) and back out.
+local function visit_house(app)
+    local function hold(button, ticks, map)
+        if button then app.input:keypressed(button) end
+        for _ = 1, ticks do app:update(app.FIXED_STEP_SECONDS) end
+        if button then app.input:keyreleased(button) end
+        assert(app.room_session.location.map == map, string.format("holding %s leads to map $%02X, not $%02X",
+            tostring(button), app.room_session.location.map, map))
+    end
+    hold("up", 100, 0x06)
+    local house = assert(app.world:stage_at(app.simulation.position), "Bogard's house is not a designed place")
+    assert(house:lift(app.simulation.position), "the player stands outside Bogard's house")
+    assert(#app.room_session.current.actors == 1, "Bogard is not at home")
+    hold("down", 60, 0x00)
+    hold(nil, 60, 0x00)
+    assert(app.world:stage_at(app.simulation.position):lift(app.simulation.position), "leaving the house leaves the hillside")
+end
+
 function Selftest.run(filesystem, rom)
     local app = Activation.new_session(filesystem, rom)
     local stage = assert(app.world:stage_at(app.simulation.position), "the New Game spawn is not on the hillside")
@@ -83,8 +101,10 @@ function Selftest.run(filesystem, rom)
     desert.y = assert(app.world:floor_at(desert))
     assert(Reach.search(app.world, app.prop_collision, desert)[Reach.key(STAIRS)], "the desert does not reach the stairs' top")
     local steps, climbed = walk(app, stage, seen, { x = HUT_DOOR.x - 0.5, z = HUT_DOOR.z + 0.5 })
+    visit_house(app)
     print(string.format("hillside: %d picture cells agree with FFA's collision (%d decided otherwise); %d half-cell "
-        .. "steps and %.0f levels of vine lead from the spawn to the hut; every ledge is reached", compared, 6, steps, climbed))
+        .. "steps and %.0f levels of vine lead from the spawn to the hut; every ledge is reached; "
+        .. "Bogard's house is entered and left", compared, 6, steps, climbed))
     return true
 end
 

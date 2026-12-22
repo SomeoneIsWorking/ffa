@@ -11,11 +11,15 @@
 # - The strip at the hut hill's foot (0) is reached only by the vines: a landing beside the river.
 # - The fall is 12 tiles, so the high ground is 12 above the river: 11 over a river bed at -1.
 # What had to be decided, because FFA's drawing is not one solid place
-# - The high desert is one flat plain in FFA but its south edge is drawn 8 rows lower in the east than
-#   in the west. It is one level here (11) with a nearly straight edge, so the cliffs behind the ledges
-#   are taller than FFA draws them. No vine counts those cliffs.
-# - That leaves land between the desert and the fall which FFA has no room for. It is invented: a
-#   highland lake, which is where the waterfall comes from, held by a rock ridge.
+# - The desert is the high ground (the user's fact): FFA's rock below its edge, zigzag included, is the
+#   cliff going down from it. Nothing south of the desert stands above it. Only the upper hut's hill does.
+# - The desert is one flat plain in FFA but its south edge is drawn 8 rows lower in the east than in the
+#   west. It is one level here (11, the fall's 12 over the river), its edge lies where FFA draws it, and
+#   the cliff below falls to whatever lies there: 5 to the top ledge, 9 to the ledges in the east.
+# - That puts 4 rows between the desert's straight edge and the top ledge, where FFA's rock is. They are
+#   the ledge's own ground, wooded; a small ravine runs down below the zigzag.
+# - The fall's beginning is invented: a lake in the desert, level with it. FFA's bump in the edge
+#   (x 68-71) is the lake's bay, and the water keeps the player off the far bank.
 # - The vine from the south-east meadow says it lies at -1; the next vine east says -3. Both hold: the
 #   meadow has a two-high step with stairs where FFA draws plain grass (rows 48-49).
 # - The trees of the south-west stand on low ledges with a cliff in front (row 49), a path between them.
@@ -38,7 +42,7 @@ colour water  $17 $5b
 
 #    letter name      level  picture row  ground
 area T terrace  16     $00  8  walk seam=-7
-area D desert   11     $05  3  walk seam=-7
+area D desert   11     $05  4  walk seam=-7
 area L lake     10.75  $17  -  water
 area h hut      6      $00  6  walk
 area U upper    6      $00  6  walk
@@ -46,6 +50,7 @@ area R small    5      $00  5  walk
 area M middle   4      $00  4  walk
 area E long     2      $00  2  walk
 area F far      2      $00  2  walk
+area f nook     2      $00  -  rock
 area G front    0      $00  0  walk
 area b landing  0      $00  0  walk
 area s meadow   -1     $00  -1 walk
@@ -54,39 +59,44 @@ area t grove    0      $00  0  walk seam=0
 area l lower    -3     $00  -3 walk
 area ~ river    -1.25  $17  -  water
 area v lowriver -3.25  $17  -  water
-# The lake's grassy shore, seen over the rim from the desert and never walked.
-# Rock always stands above the ground it borders, so it never looks like somewhere to walk.
-area r rim      11.5   $41  -  rock
-area # ridge    12     $41  -  rock
-area ^ crest    13     $41  -  rock
+# Ground that is seen and never walked: the lake's shore, the woods below the desert, the yards behind
+# the huts, and rock.
+area r west     10     $41  -  rock
 area A crag     19     $41  -  rock
 area B shoulder 17     $41  -  rock
+area d foot     11     $05  -  rock
+area Y yard     16     $00  -  rock
+area y back     6      $00  -  rock
 area g shore    11     $00  -  rock
+area u wood     6      $00  -  rock
+area n ravine   2      $00  -  rock
+area c step     5      $00  -  rock
+area x spur     4      $41  -  rock
 area k knoll    1      $41  -  rock
 
 #        x 60        70        80
 #          |         |         |
 plan 24  AAAAAAAAAABBDDDDDDDDDDDDDDDDDD
 plan 25  AAAAAAAAAABBDDDDDDDDDDDDDDDDDD
-plan 26  AAAAAAAAABBBDDDDDDDDDDDDDDDDDD
+plan 26  AAAAAYYYYBBBDDDDDDDDDDDDDDDDDD
 plan 27  AATTTTTTTBBBDDDDDDDDDDDDDDDDDD
 plan 28  AATTTTTTTBBBDDDDDDDDDDDDDDDDDD
-plan 29  BBTTTTTTTDDDDDDDDDDDDDDDDDDDDD
-plan 30  ^DDDDDDDDDDDDDDDDDDDDDDDDDDDDD
-plan 31  ^DDDDDDDDDDDDDDDDDDDDDDDDDDDDD
-plan 32  ^DDDDDDDDDDDDDDDDDDDDDDDDDDDDD
-plan 33  ^#DDDDDDD^^DDDDDDDDDDDDDDDDDDD
-plan 34  ^#rrrrrr^^^^########DDDDDDDDDD
-plan 35  ^#LLLLgg^^^^########DDDDDDDDDD
-plan 36  ^#LLLLgg^^^^########DDDDDDDDDD
-plan 37  ^#LLLLgg#############DDDDDDDDD
-plan 38  ^#LLLLgg#############DDDDDDDDD
-plan 39  ^#LLLL#####UUUUUUU###DDDDDDDDD
-plan 40  ^#LLLL#####UUUUUUU###DDDDDDDDD
-plan 41  ^#LLLLhhhhMMMMMRRRR##DDDDDDDDD
-plan 42  ^#LLLLhhhhMMMMMRRRR###DDDD##DD
-plan 43  ~~~~~~~bbbbbbbbbEEEEEEEEE#####
-plan 44  ~~~~~~~bbbbbbbbbEEEEEEEEE#FFFF
+plan 29  BBTTTTTTTBBBDDDDDDDDDDDDDDDDDD
+plan 30  BddddddddDDDDDDDDDDDDDDDDDDDDD
+plan 31  rDDDDDDDDDDDDDDDDDDDDDDDDDDDDD
+plan 32  rDDDDDDDDDDDDDDDDDDDDDDDDDDDDD
+plan 33  rDDDDDDDDDDDDDDDDDDDDDDDDDDDDD
+plan 34  rgDDDDDDDLLDDDDDDDDDDDDDDDDDDD
+plan 35  rgLLLLLLLLgguuuuunnnDDDDDDDDDD
+plan 36  rgLLLLLLLLgguuuuunnnDDDDDDDDDD
+plan 37  rgLLLLLLgggguuuuunnnDDDDDDDDDD
+plan 38  rgLLLLgggggguuuuunnnnDDDDDDDDD
+plan 39  rgLLLLgggggUUUUUUUnnnDDDDDDDDD
+plan 40  cc~~~~yyyygUUUUUUUnnnDDDDDDDDD
+plan 41  cc~~~~hhhhMMMMMRRRRnnDDDDDDDDD
+plan 42  cc~~~~hhhhMMMMMRRRRnnDDDDDDDDD
+plan 43  ~~~~~~~bbbbbbbbbEEEEEEEEEDffDD
+plan 44  ~~~~~~~bbbbbbbbbEEEEEEEEExFFFF
 plan 45  ~~~~~~~~~~~~~~~~ssskkkGGGGFFFF
 plan 46  ~~~~~wwwwwwwwww~ssskkkGGGGGGGk
 plan 47  tttttwttttttwwwvllllllllllllll
@@ -94,54 +104,48 @@ plan 48  tttttwttttttwwwvllllllllllllll
 plan 49  twwwwwwwwtttwwwvllllllllllllll
 
 # Angled cliffs: the named corner of the cell belongs to the other area.
-# High desert outline.
-wedge 71 28 se D
-wedge 62 29 sw D
+# The desert's edge, FFA's own corners: the hut hill's foot, the west bank, the bay, the zigzag.
+wedge 71 29 se D
+wedge 62 29 sw d
 wedge 68 29 se D
-wedge 61 32 sw #
-wedge 62 33 sw #
-wedge 68 33 se ^
-wedge 71 33 sw ^
-wedge 80 34 sw #
-wedge 80 35 nw #
-wedge 80 36 sw #
-wedge 81 37 sw #
-wedge 81 38 nw #
-wedge 81 39 sw #
-wedge 81 40 nw #
-wedge 81 41 sw #
-wedge 86 41 se #
-wedge 87 41 sw #
-wedge 82 42 sw #
-wedge 83 42 se #
-wedge 84 42 sw #
-wedge 85 42 se #
-wedge 88 42 sw #
-wedge 89 42 se #
+wedge 61 33 sw g
+wedge 62 34 sw g
+wedge 68 34 se L
+wedge 71 34 sw L
+wedge 80 35 sw n
+wedge 80 36 nw n
+wedge 80 37 sw n
+wedge 81 38 sw n
+wedge 81 39 nw n
+wedge 81 40 sw n
+wedge 81 41 nw n
+wedge 81 42 sw n
+wedge 86 42 se f
+wedge 87 42 sw f
+wedge 85 43 se x
+wedge 88 43 sw f
+wedge 89 43 se F
 # The lake's banks.
-wedge 62 35 nw #
-wedge 65 35 ne g
-wedge 65 39 se #
-wedge 65 40 ne #
-wedge 67 35 ne ^
-wedge 67 38 se #
-wedge 66 38 sw #
+wedge 62 35 nw g
+wedge 69 36 se g
+wedge 67 37 se g
+wedge 62 39 sw g
 # Ledge ends, as FFA draws them.
-wedge 71 39 nw #
-wedge 77 39 ne #
+wedge 71 39 nw g
+wedge 77 39 ne n
 wedge 71 40 sw M
 wedge 77 40 se R
-wedge 78 41 ne #
+wedge 78 41 ne n
 wedge 66 42 sw ~
 wedge 69 42 se b
 wedge 70 42 sw b
 wedge 74 42 se b
 wedge 75 42 sw b
 wedge 78 42 se E
-wedge 84 43 ne #
+wedge 84 43 ne D
 wedge 76 44 sw b
 wedge 84 44 se G
-wedge 86 44 nw #
+wedge 86 44 nw x
 wedge 86 45 sw G
 wedge 79 45 nw s
 wedge 88 46 se l
@@ -157,7 +161,7 @@ climb vine   77 44 E s    # 3
 climb vine   82 44 E G    # 2
 climb vine   87 45 F G    # 2
 climb vine   84 46 G l    # 3
-climb stairs 65 29 T D    # 5
+climb stairs 65 29 T D depth=1    # 5
 climb stairs 77 46 s l    # 2, invented
 
 # Edges where the old rooms' level differs: x z x z of the edge (picture cells), and the two old levels.
@@ -166,14 +170,11 @@ join 81 24 88 24 4 5
 join 90 32.5 90 38 4 6
 
 # Falling water on the south face of cells x0..x1 at z.
-fall 62 65 42 L ~         # 12 tiles
+fall 62 65 39 L ~         # 12 tiles
 fall 75 75 46 ~ v         # 2, the river stepping down with the meadow
 
-# The rock beside the fall is in shade, as FFA draws it.
-shade 61 61 42
-shade 66 66 42
 
-# Huts: x0..x1, z, ground, door x. One wall block and one roof block per cell.
+# Huts: x0..x1, z of the front half, ground, door x. A hut is two cells deep.
 hut 66 68 41 h 67
 hut 65 67 27 T 66
 
@@ -182,9 +183,16 @@ tree 69 41
 tree 60 47  61 47  62 47  63 47  64 47   66 47  67 47  68 47  69 47  70 47  71 47
 tree 60 48  61 48  62 48  63 48  64 48   66 48  67 48  68 48  69 48  70 48  71 48
 tree 60 49  69 49  70 49
-# Invented: pines round the lake.
-tree 66 36  67 37
-aloe 72 25  72 26  73 26  74 26  75 26  76 26  77 26  78 26  79 26  80 26  88 26  89 26
-aloe 72 27  73 27  74 27  75 27  76 27  77 27  78 27  79 27  80 27  88 27  89 27
-aloe 78 28  79 28  80 28  79 29  80 29  83 30  86 30  83 31  86 31
-aloe 88 34  89 34  88 35  89 35  84 37  85 37  86 39  87 39
+# Invented: the lake's far bank, the wood behind the top ledge, the ravine and a nook in the cliff.
+tree 67 38  69 38  66 39  68 39  70 37
+tree 72 37  74 37  76 37  73 38  75 38  72 38
+tree 78 37  80 38  78 39  80 40  79 41  80 42  79 42
+tree 86 43  87 43
+aloe 72 26  72 27  73 27  74 27  75 27  76 27  77 27  78 27  79 27  80 27  88 27  89 27
+aloe 72 28  73 28  74 28  75 28  76 28  77 28  78 28  79 28  80 28  88 28  89 28
+aloe 78 29  79 29  80 29  79 30  80 30  83 31  86 31  83 32  86 32
+aloe 88 35  89 35  88 36  89 36  84 38  85 38  86 40  87 40
+# Boulders: x z size. At the fall's foot, and fallen at the bottom of the cliffs.
+stone 62.3 40.5 0.7  63.1 40.3 0.4  65.6 40.4 0.6  64.9 40.7 0.35  62.2 41.6 0.35
+stone 72.6 35.4 0.8  73.5 35.3 0.5  76.3 35.5 0.7  77.5 35.4 0.9  79.4 36.5 0.6  80.4 39.4 0.7  79.6 41.5 0.4
+stone 67.4 36.4 0.4

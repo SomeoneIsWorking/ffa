@@ -263,16 +263,20 @@ function Terrain:_parse_map(text, path)
     end
 end
 
--- The guest maps a terrain directory authors, from its room file names, ascending.
-function Terrain.authored_maps(fs, root)
+-- The guest maps authored by room files under `root` or by hand-designed places under `stage_root`, ascending.
+function Terrain.authored_maps(fs, root, stage_root)
     local seen, maps = {}, {}
-    for _, filename in ipairs(fs:list(root)) do
-        local map = filename:match("^(%x%x)%-%x%x%-%x%x%.terrain$")
-        if map and not seen[map] then
-            seen[map] = true
-            maps[#maps + 1] = tonumber(map, 16)
+    local function collect(directory, pattern)
+        for _, filename in ipairs(fs:list(directory)) do
+            local map = filename:match(pattern)
+            if map and not seen[map] then
+                seen[map] = true
+                maps[#maps + 1] = tonumber(map, 16)
+            end
         end
     end
+    collect(root, "^(%x%x)%-%x%x%-%x%x%.terrain$")
+    if stage_root then collect(stage_root, "^(%x%x)%-.*%.stage$") end
     table.sort(maps)
     return maps
 end
