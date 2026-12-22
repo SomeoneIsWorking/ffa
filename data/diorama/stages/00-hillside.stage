@@ -1,0 +1,185 @@
+# The hut, the vines and the waterfall: map $00, rooms x 6-8, y 3-5, designed by hand
+# (docs/plans/0188-hand-designed-3d-map.md). Nothing here is generated; edit it as a map.
+#
+# World cells: x east, z south, levels up; one cell is one FFA tile. `plan` below is the view from
+# above, one letter per cell. An area is one level of ground. `row` ties it to FFA's picture: the
+# ground at world z is FFA's picture row z - row, which for the hill is FFA's own rule row = z - level.
+#
+# How FFA's picture was read
+# - Hill: hut ledge 6, east ledge up top 6, small ledge 5, middle ledge 4, the two long ledges 2, the
+#   ledge in front of them 0. Every vine's tiles count these drops exactly, and they all agree.
+# - The strip at the hut hill's foot (0) is reached only by the vines: a landing beside the river.
+# - The fall is 12 tiles, so the high ground is 12 above the river: 11 over a river bed at -1.
+# What had to be decided, because FFA's drawing is not one solid place
+# - The high desert is one flat plain in FFA but its south edge is drawn 8 rows lower in the east than
+#   in the west. It is one level here (11) with a nearly straight edge, so the cliffs behind the ledges
+#   are taller than FFA draws them. No vine counts those cliffs.
+# - That leaves land between the desert and the fall which FFA has no room for. It is invented: a
+#   highland lake, which is where the waterfall comes from, held by a rock ridge.
+# - The vine from the south-east meadow says it lies at -1; the next vine east says -3. Both hold: the
+#   meadow has a two-high step with stairs where FFA draws plain grass (rows 48-49).
+# - The river lies at -1 everywhere, so the landing at 0 has a bank wall FFA does not draw.
+# `seam` and `join` only fit the AoM-drafted rooms still standing around this one, and go when they do.
+# A seam is what those rooms add to these levels: their south meadow is 0 and their desert 4.
+stage hillside map=00 rooms=6,3:8,5 origin=60,24 seam=1
+
+# Which palette class (data/palettes/colour.txt) each picture takes in colour mode.
+colour lawn   $00
+colour desert $05
+colour rock   $31 $41 $42 $51 $64
+colour vine   $0b
+colour stairs $2b
+colour house  $5d
+colour house-face $5e $2e
+colour tree   $37
+colour aloe   $46
+colour water  $17 $5b
+
+#    letter name      level  picture row  ground
+area T terrace  16     $00  8  walk seam=-7
+area D desert   11     $05  3  walk seam=-7
+area L lake     10.75  $17  -  water
+area h hut      6      $00  6  walk
+area U upper    6      $00  6  walk
+area R small    5      $00  5  walk
+area M middle   4      $00  4  walk
+area E long     2      $00  2  walk
+area F far      2      $00  2  walk
+area G front    0      $00  0  walk
+area b landing  0      $00  0  walk
+area s meadow   -1     $00  -1 walk
+area w woods    -1     $00  0  walk
+area l lower    -3     $00  -3 walk
+area ~ river    -1.25  $17  -  water
+area v lowriver -3.25  $17  -  water
+# The lake's grassy shore, seen over the rim from the desert and never walked.
+# Rock always stands above the ground it borders, so it never looks like somewhere to walk.
+area r rim      11.5   $41  -  rock
+area # ridge    12     $41  -  rock
+area ^ crest    13     $41  -  rock
+area A crag     19     $41  -  rock
+area B shoulder 17     $41  -  rock
+area g shore    11     $00  -  rock
+area k knoll    1      $41  -  rock
+
+#        x 60        70        80
+#          |         |         |
+plan 24  AAAAAAAAAABBDDDDDDDDDDDDDDDDDD
+plan 25  AAAAAAAAAABBDDDDDDDDDDDDDDDDDD
+plan 26  AAAAAAAAABBBDDDDDDDDDDDDDDDDDD
+plan 27  AATTTTTTTBBBDDDDDDDDDDDDDDDDDD
+plan 28  AATTTTTTTBBBDDDDDDDDDDDDDDDDDD
+plan 29  BBTTTTTTTDDDDDDDDDDDDDDDDDDDDD
+plan 30  ^DDDDDDDDDDDDDDDDDDDDDDDDDDDDD
+plan 31  ^DDDDDDDDDDDDDDDDDDDDDDDDDDDDD
+plan 32  ^DDDDDDDDDDDDDDDDDDDDDDDDDDDDD
+plan 33  ^#DDDDDDD^^DDDDDDDDDDDDDDDDDDD
+plan 34  ^#rrrrrr^^^^########DDDDDDDDDD
+plan 35  ^#LLLLgg^^^^########DDDDDDDDDD
+plan 36  ^#LLLLgg^^^^########DDDDDDDDDD
+plan 37  ^#LLLLgg#############DDDDDDDDD
+plan 38  ^#LLLLgg#############DDDDDDDDD
+plan 39  ^#LLLL#####UUUUUUU###DDDDDDDDD
+plan 40  ^#LLLL#####UUUUUUU###DDDDDDDDD
+plan 41  ^#LLLLhhhhMMMMMRRRR##DDDDDDDDD
+plan 42  ^#LLLLhhhhMMMMMRRRR###DDDD##DD
+plan 43  ~~~~~~~bbbbbbbbbEEEEEEEEE#####
+plan 44  ~~~~~~~bbbbbbbbbEEEEEEEEE#FFFF
+plan 45  ~~~~~~~~~~~~~~~~ssskkkGGGGFFFF
+plan 46  ~~~~~wwwwwwwwww~ssskkkGGGGGGGk
+plan 47  wwwwwwwwwwwwwwwvllllllllllllll
+plan 48  wwwwwwwwwwwwwwwvllllllllllllll
+
+# Angled cliffs: the named corner of the cell belongs to the other area.
+# High desert outline.
+wedge 71 28 se D
+wedge 62 29 sw D
+wedge 68 29 se D
+wedge 61 32 sw #
+wedge 62 33 sw #
+wedge 68 33 se ^
+wedge 71 33 sw ^
+wedge 80 34 sw #
+wedge 80 35 nw #
+wedge 80 36 sw #
+wedge 81 37 sw #
+wedge 81 38 nw #
+wedge 81 39 sw #
+wedge 81 40 nw #
+wedge 81 41 sw #
+wedge 86 41 se #
+wedge 87 41 sw #
+wedge 82 42 sw #
+wedge 83 42 se #
+wedge 84 42 sw #
+wedge 85 42 se #
+wedge 88 42 sw #
+wedge 89 42 se #
+# The lake's banks.
+wedge 62 35 nw #
+wedge 65 35 ne g
+wedge 65 39 se #
+wedge 65 40 ne #
+wedge 67 35 ne ^
+wedge 67 38 se #
+wedge 66 38 sw #
+# Ledge ends, as FFA draws them.
+wedge 71 39 nw #
+wedge 77 39 ne #
+wedge 71 40 sw M
+wedge 77 40 se R
+wedge 78 41 ne #
+wedge 66 42 sw ~
+wedge 69 42 se b
+wedge 70 42 sw b
+wedge 74 42 se b
+wedge 75 42 sw b
+wedge 78 42 se E
+wedge 84 43 ne #
+wedge 76 44 sw b
+wedge 84 44 se G
+wedge 86 44 nw #
+wedge 86 45 sw G
+wedge 79 45 nw s
+wedge 88 46 se l
+
+# Climbs on the south face of a cell: x, z of the cell on top, and the areas they join.
+climb vine   68 42 h b    # 6 tiles
+climb vine   72 42 M b    # 4
+climb vine   73 40 U M    # 2
+climb vine   76 40 U R    # 1
+climb vine   77 42 R E    # 3
+climb vine   77 44 E s    # 3
+climb vine   82 44 E G    # 2
+climb vine   87 45 F G    # 2
+climb vine   84 46 G l    # 3
+climb stairs 65 29 T D    # 5
+climb stairs 77 46 s l    # 2, invented
+
+# Edges where the old rooms' level differs: x z x z of the edge (picture cells), and the two old levels.
+join 65.5 24 65.5 24 7 9
+join 81 24 88 24 4 5
+join 90 32.5 90 38 4 6
+
+# Falling water on the south face of cells x0..x1 at z.
+fall 62 65 42 L ~         # 12 tiles
+fall 75 75 46 ~ v         # 2, the river stepping down with the meadow
+
+# The rock beside the fall is in shade, as FFA draws it.
+shade 61 61 42
+shade 66 66 42
+
+# Huts: x0..x1, z, ground, door x. One wall block and one roof block per cell.
+hut 66 68 41 h 67
+hut 65 67 27 T 66
+
+# Standing plants, FFA's own places. A tree blocks; a desert plant is FFA's collision's business.
+tree 69 41
+tree 60 47  61 47  62 47  63 47  64 47   66 47  67 47  68 47  69 47  70 47  71 47
+tree 60 48  61 48  62 48  63 48  64 48   66 48  67 48  68 48  69 48  70 48  71 48
+# Invented: pines round the lake.
+tree 66 36  67 37
+aloe 72 25  72 26  73 26  74 26  75 26  76 26  77 26  78 26  79 26  80 26  88 26  89 26
+aloe 72 27  73 27  74 27  75 27  76 27  77 27  78 27  79 27  80 27  88 27  89 27
+aloe 78 28  79 28  80 28  79 29  80 29  83 30  86 30  83 31  86 31
+aloe 88 34  89 34  88 35  89 35  84 37  85 37  86 39  87 39

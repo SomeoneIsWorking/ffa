@@ -90,27 +90,33 @@ local function painted_side(vertices, geometry, surface, bands)
     end
 end
 
--- `surfaces` comes from TerrainGeometry.surfaces and `pictures` is a love/render/terrain_pictures.lua.
--- Tops and sides are separate meshes so each draws with its own shade table.
-function TerrainArtGeometry.build(world, art, surfaces, pictures)
+-- The map's metatiles as colour numbers in one atlas, then the base and contour slots, then one slot per
+-- `cutouts` metatile whose background is transparent. `atlas_slots` names each pixel's slot, false where
+-- it is transparent.
+function TerrainArtGeometry.atlas(art, cutouts)
     assert(type(art) == "table" and type(art.metatiles) == "table"
         and type(art.rooms) == "table" and type(art.metatile_count) == "number"
         and art.metatile_count >= 1 and art.metatile_count <= 255
         and type(art.attributes) == "table", "map art bundle is malformed")
     local base_slot = art.metatile_count
     local contour_slot = base_slot + 1
+    local last_slot = contour_slot + #(cutouts or {})
     local atlas_width = ATLAS_COLUMNS * METATILE_PIXELS
-    local atlas_height = math.ceil((contour_slot + 1) / ATLAS_COLUMNS) * METATILE_PIXELS
+    local atlas_height = math.ceil((last_slot + 1) / ATLAS_COLUMNS) * METATILE_PIXELS
     local atlas_pixels, atlas_slots = {}, {}
     local function fill(id, value_at)
         local atlas_x, atlas_y = slot(id)
         for pixel = 0, METATILE_PIXELS * METATILE_PIXELS - 1 do
             local value = value_at(pixel)
-            assert(type(value) == "number" and value == math.floor(value)
-                and value >= 0 and value <= 3, "source metatile palette index is invalid")
             local index = (atlas_y + math.floor(pixel / METATILE_PIXELS)) * atlas_width + atlas_x
                 + pixel % METATILE_PIXELS + 1
-            atlas_pixels[index], atlas_slots[index] = value, id
+            if value then
+                assert(type(value) == "number" and value == math.floor(value)
+                    and value >= 0 and value <= 3, "source metatile palette index is invalid")
+                atlas_pixels[index], atlas_slots[index] = value, id
+            else
+                atlas_pixels[index], atlas_slots[index] = 0, false
+            end
         end
     end
     for id = 0, art.metatile_count - 1 do
@@ -120,9 +126,51 @@ function TerrainArtGeometry.build(world, art, surfaces, pictures)
     end
     fill(base_slot, function() return TerrainArtGeometry.BASE_COLOUR_NUMBER end)
     fill(contour_slot, function() return TerrainArtGeometry.CONTOUR_COLOUR_NUMBER end)
-    local geometry = { map = art.map, attributes = art.attributes, base_slot = base_slot, contour_slot = contour_slot,
-        atlas_pixels = atlas_pixels, atlas_slots = atlas_slots,
+    local cutout_slots = {}
+    for index, id in ipairs(cutouts or {}) do
+        local pixels = assert(art.metatiles[id + 1], "cutout metatile is missing")
+        local background = TerrainArtGeometry.background(pixels)
+        cutout_slots[id] = contour_slot + index
+        fill(cutout_slots[id], function(pixel) return not background[pixel] and pixels[pixel + 1] end)
+    end
+    return { map = art.map, attributes = art.attributes, base_slot = base_slot, contour_slot = contour_slot,
+        cutout_slots = cutout_slots, atlas_pixels = atlas_pixels, atlas_slots = atlas_slots,
         atlas_width = atlas_width, atlas_height = atlas_height }
+end
+
+-- The lightest pixels of a metatile joined to its edge: the ground FFA draws round a standing plant.
+function TerrainArtGeometry.background(pixels)
+    local found, queue = {}, {}
+    local function visit(x, y)
+        if x < 0 or y < 0 or x >= METATILE_PIXELS or y >= METATILE_PIXELS then return end
+        local pixel = y * METATILE_PIXELS + x
+        if found[pixel] or pixels[pixel + 1] ~= 0 then return end
+        found[pixel] = true
+        queue[#queue + 1] = { x, y }
+    end
+    for edge = 0, METATILE_PIXELS - 1 do
+        visit(edge, 0); visit(edge, METATILE_PIXELS - 1); visit(0, edge); visit(METATILE_PIXELS - 1, edge)
+    end
+    local index = 1
+    while queue[index] do
+        local x, y = queue[index][1], queue[index][2]
+        visit(x + 1, y); visit(x - 1, y); visit(x, y + 1); visit(x, y - 1)
+        index = index + 1
+    end
+    return found
+end
+
+-- The atlas position of a point in a slot's picture, both in metatile fractions.
+function TerrainArtGeometry.uv(geometry, id, u, v)
+    local atlas_x, atlas_y = slot(id)
+    return (atlas_x + u * METATILE_PIXELS) / geometry.atlas_width, (atlas_y + v * METATILE_PIXELS) / geometry.atlas_height
+end
+
+-- `surfaces` comes from TerrainGeometry.surfaces and `pictures` is a love/render/terrain_pictures.lua.
+-- Tops and sides are separate meshes so each draws with its own shade table.
+function TerrainArtGeometry.build(world, art, surfaces, pictures)
+    local geometry = TerrainArtGeometry.atlas(art)
+    local base_slot = geometry.base_slot
     local tops, sides = {}, {}
     for _, piece in ipairs(surfaces.tops) do
         piece_top(tops, geometry, piece, pictures:top(piece.picture))

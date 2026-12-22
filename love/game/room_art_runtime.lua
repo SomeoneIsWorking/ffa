@@ -63,7 +63,7 @@ function RoomArtRuntime:_replace_room(room_index, room)
     self.rooms, self.version = rooms, self.version + 1
     self.view = { map = self.base.map, width = self.base.width, height = self.base.height,
         metatiles = self.base.metatiles, rooms = rooms, metatile_count = self.base.metatile_count,
-        version = self.version }
+        attributes = self.base.attributes, base = self.base, version = self.version }
 end
 
 -- loadMap redrawing a room from the ROM on entry: its tiles replace any earlier writes. A room that

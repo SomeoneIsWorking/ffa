@@ -17,10 +17,14 @@ local SIN, COS = math.sin(pitch), math.cos(pitch)
 Projection.RIGHT = { 1, 0, 0 }
 Projection.UP = { 0, COS, -SIN }
 Projection.FORWARD = { 0, -SIN, -COS }
+-- The height of an upright surface that covers one unit of screen.
+Projection.UPRIGHT = 1 / COS
 
-function Projection.new(camera, width, height, depth_extent)
+-- `view` widens the frame past the player's, for a picture of a whole place: { width, height } in units.
+function Projection.new(camera, width, height, depth_extent, view)
     assert(width > 0 and height > 0 and depth_extent > 0)
-    local scale = math.min(width / Projection.VIEW_WIDTH, height / Projection.VIEW_HEIGHT)
+    local scale = math.min(width / (view and view.width or Projection.VIEW_WIDTH),
+        height / (view and view.height or Projection.VIEW_HEIGHT))
     local sx, sy = 2 * scale / width, 2 * scale / height
     local depth = 1 / depth_extent
     local offset_y = 1 - 2 * Projection.CENTRE_HEIGHT

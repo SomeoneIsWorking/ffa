@@ -38,7 +38,10 @@ function Mutation.install_room(art_runtime, metatile_attributes, world, room, ti
                 room.x, room.z, metatile))
         end
         local x, z = (index - 1) % ROOM_WIDTH, math.floor((index - 1) / ROOM_WIDTH)
-        world:set_cell_closed(room.x * ROOM_WIDTH + x, room.z * ROOM_HEIGHT + z, Mutation.gate(word))
+        local cell_x, cell_z = room.x * ROOM_WIDTH + x, room.z * ROOM_HEIGHT + z
+        -- A hand-designed stage's plant stands while FFA's tile there is solid (love/world/stage.lua).
+        local plant = world.plant_at and world:plant_at(cell_x, cell_z) and not Mutation.open_land(word)
+        world:set_cell_closed(cell_x, cell_z, Mutation.gate(word) or plant or false)
     end
     return installed
 end

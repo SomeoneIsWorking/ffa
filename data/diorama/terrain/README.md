@@ -7,6 +7,9 @@ the files are absent); `00.plateau-heights` is the C++ oracle's calibrated map-$
 per guest map; `src/world/terrain_layout.cpp` reads the same files for the C++ oracle and also
 validates them.
 
+Rooms a hand-designed stage covers (`../stages/`, docs/plans/0188) are walked and drawn from the stage in LÖVE;
+their files here remain for the C++ oracle.
+
 A map is authored when it has a room file here; `love/world/world_maps.lua` discovers it, and its
 art, collision and room scripts are decoded from the player's ROM per map, so adding a map is data
 only. Authored today: map $00 (the overworld); map $0E's Topple (0,0) (1,0) (0,1) (1,1), Wendel

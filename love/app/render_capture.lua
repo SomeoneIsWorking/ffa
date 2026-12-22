@@ -30,7 +30,41 @@ local function cave(rom)
     return (require("love.app.cave_route_selftest").walk_into_cave(nil, rom))
 end
 
+-- The hand-designed hillside, the player standing at a picture cell of it.
+local function hillside(cell_x, cell_row, facing)
+    return function(rom)
+        local app = new_game(rom)
+        local position = { x = cell_x + 0.5, z = cell_row + 0.5 }
+        position.y = assert(app.world:floor_at(position), "the capture's place has no ground")
+        assert(app.simulation:place(position))
+        app.simulation.facing = facing or "south"
+        return app
+    end
+end
+
+-- The whole stage in one picture: 48 screen pixels a cell, centred on its middle.
+local function hillside_whole(rom)
+    local app = hillside(74, 33)(rom)
+    local stage = app.world:stage_at(app.simulation.position)
+    local width, height = stage.x1 - stage.x0 + 1, 34
+    assert(love.window.setMode(width * 48, height * 48, { depth = true }))
+    app.whole_view = { x = (stage.x0 + stage.x1) / 2, y = 7, z = (stage.z0 + stage.z1) / 2, width = width, height = height }
+    return app
+end
+
 RenderCapture.SCENES = {
+    ["hill-whole"] = hillside_whole,
+    ["hill-hut"] = hillside(67, 36),
+    ["hill-landing"] = hillside(70, 43),
+    ["hill-ledges"] = hillside(74, 34),
+    ["hill-east"] = hillside(82, 42),
+    ["hill-meadow"] = hillside(77, 46),
+    ["hill-woods"] = hillside(68, 46),
+    ["hill-lake"] = hillside(66, 30, "north"),
+    ["hill-desert"] = hillside(83, 37),
+    ["hill-stairs"] = hillside(65, 27, "north"),
+    ["hill-south-exit"] = hillside(77, 49, "north"),
+    ["hill-vine"] = hillside(68, 39, "north"),
     spawn = new_game,
     topple = topple,
     ["topple-inn"] = topple_inn,

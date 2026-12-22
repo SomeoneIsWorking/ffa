@@ -22,7 +22,10 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 import bootstrap  # noqa: E402
 
-SCENES = ("spawn", "topple", "topple-inn", "cave")
+HILLSIDE = ("hill-hut", "hill-landing", "hill-ledges", "hill-east", "hill-meadow", "hill-woods", "hill-lake",
+            "hill-desert", "hill-stairs", "hill-vine", "hill-south-exit",
+            "hill-whole")
+SCENES = ("spawn", "topple", "topple-inn", "cave", *HILLSIDE)
 COLOUR_MODES = ("gb", "colour")
 OUTPUT_DIRECTORY = ROOT / "scratch" / "screenshots"
 HIDDEN_HELP_MARKER = "love --hidden path/to/game"

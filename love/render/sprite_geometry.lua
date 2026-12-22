@@ -9,14 +9,11 @@ local function has_x_flip(attributes)
     return math.floor((attributes or 0) / OAM_X_FLIP) % 2 == 1
 end
 
--- A source pixel is 1/16 of a world unit along the camera's right and up axes, so a billboard stands
--- in one depth plane through its feet and shows FFA's pixels square at the cell's own size.
+-- A source pixel is 1/16 of a world unit on screen. The billboard stands upright through its feet and is
+-- taller by the camera's pitch, so FFA's pixels stay square on screen while the figure is in front of a
+-- wall behind its feet from foot to head.
 local function world_offset(pixel_x, pixel_y, width, height)
-    local horizontal = (pixel_x - width * 0.5) / 16
-    local vertical = (height - pixel_y) / 16
-    local right, up = Projection.RIGHT, Projection.UP
-    return { right[1] * horizontal + up[1] * vertical, right[2] * horizontal + up[2] * vertical,
-        right[3] * horizontal + up[3] * vertical }
+    return { (pixel_x - width * 0.5) / 16, (height - pixel_y) / 16 * Projection.UPRIGHT, 0 }
 end
 
 local function append_pixel(vertices, x, y, width, height, color)

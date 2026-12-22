@@ -41,10 +41,14 @@ vec4 effect(vec4 color, Image texture, vec2 texture_coords, vec2 screen_coords)
 ]]
 
 local TEXTURED_EFFECT = [[
+#ifdef PIXEL
 vec4 effect(vec4 color, Image texture, vec2 texture_coords, vec2 screen_coords)
 {
-    return Texel(texture, texture_coords) * color;
+    vec4 texel = Texel(texture, texture_coords);
+    if (texel.a < 0.5) discard;
+    return texel * color;
 }
+#endif
 ]]
 
 function WorldMeshGpu.vertex_format(textured)

@@ -17,26 +17,31 @@ function TerrainArtGpu.new(geometry, classes)
         sides = mesh_of(geometry.sides), images = {}, program = WorldMeshGpu.new(true) }, TerrainArtGpu)
 end
 
+-- The image of an atlas under a scheme and shade table; `class_of(slot)` names each slot's palette class.
+function TerrainArtGpu.atlas_image(geometry, scheme, shades, class_of)
+    local resolved = TerrainArtGeometry.atlas_colors(geometry, shades, function(id)
+        if id == geometry.base_slot or id == geometry.contour_slot then return scheme:base_ramp() end
+        return scheme:class_ramp(geometry.map, class_of(id))
+    end)
+    local width, height = geometry.atlas_width, geometry.atlas_height
+    local data = love.image.newImageData(width, height)
+    for y = 0, height - 1 do
+        for x = 0, width - 1 do
+            local color = resolved[y * width + x + 1]
+            if color then data:setPixel(x, y, color[1], color[2], color[3], color[4]) end
+        end
+    end
+    local image = love.graphics.newImage(data)
+    image:setFilter("nearest", "nearest")
+    return image
+end
+
 -- One image per scheme and shade table, so a palette or Dark change is a texture swap.
 function TerrainArtGpu:image_for(scheme, shades)
     local key = tostring(scheme) .. "|" .. table.concat(shades, ",")
     local image = self.images[key]
     if not image then
-        local geometry = self.geometry
-        local resolved = TerrainArtGeometry.atlas_colors(geometry, shades, function(id)
-            if id == geometry.base_slot or id == geometry.contour_slot then return scheme:base_ramp() end
-            return scheme:class_ramp(geometry.map, self.classes[id])
-        end)
-        local width, height = geometry.atlas_width, geometry.atlas_height
-        local data = love.image.newImageData(width, height)
-        for y = 0, height - 1 do
-            for x = 0, width - 1 do
-                local color = resolved[y * width + x + 1]
-                if color then data:setPixel(x, y, color[1], color[2], color[3], color[4]) end
-            end
-        end
-        image = love.graphics.newImage(data)
-        image:setFilter("nearest", "nearest")
+        image = TerrainArtGpu.atlas_image(self.geometry, scheme, shades, function(id) return self.classes[id] end)
         self.images[key] = image
     end
     return image

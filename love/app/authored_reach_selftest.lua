@@ -42,10 +42,19 @@ local function mask_of(room)
     error("no AoM walkability mask for " .. label(room))
 end
 
--- A point of the room's first AoM-walkable cell on the spawn's half-cell lattice, so a region the
+-- A point of the room's first AoM-walkable cell (a hand-designed room's first walked cell) on the spawn's half-cell lattice, so a region the
 -- spawn's search can enter shares its positions.
 local function region_start(app, room)
-    local mask, spawn = mask_of(room), app.simulation.position
+    local spawn = app.simulation.position
+    if app.world:stage_at({ x = room.x * ROOM_WIDTH, z = room.z * ROOM_DEPTH }) then
+        for cell = 0, ROOM_WIDTH * ROOM_DEPTH - 1 do
+            local x, z = room.x * ROOM_WIDTH + cell % ROOM_WIDTH, room.z * ROOM_DEPTH + math.floor(cell / ROOM_WIDTH)
+            local position = { x = x + spawn.x % 1, z = z + spawn.z % 1 }
+            position.y = app.world:ground_at(position)
+            if position.y then return position end
+        end
+    end
+    local mask = mask_of(room)
     for cell_z = 0, ROOM_DEPTH - 1 do
         local cell_x = mask.rows[cell_z + 1]:find("#", 1, true)
         if cell_x then

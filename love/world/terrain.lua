@@ -76,7 +76,7 @@ local function distance_to_segment(point_x, point_z, start_x, start_z, end_x, en
 end
 
 function Terrain.new(map)
-    return setmetatable({ map = map, rooms = {}, blocked = {}, closed = {}, cells = {}, climbs = {},
+    return setmetatable({ map = map, rooms = {}, blocked = {}, closed = {}, cells = {}, climbs = {}, stages = {},
         supports = {}, support_caps = {}, support_sides = {} }, Terrain)
 end
 
@@ -161,6 +161,55 @@ function Terrain:_parse_room(room_x, room_z, text, path)
     end
 end
 
+-- A hand-designed stage's rooms walk its own ground, in FFA's picture coordinates; the level of a cell is
+-- its area's plus the area's seam (love/world/stage.lua).
+function Terrain:adopt_stage(stage)
+    self.stages[#self.stages + 1] = stage
+    for room_z = stage.rooms.z0, stage.rooms.z1 do
+        for room_x = stage.rooms.x0, stage.rooms.x1 do
+            local rows, blocked = stage:room_levels(room_x, room_z), {}
+            for z = 1, ROOM_HEIGHT do
+                blocked[z] = {}
+                for x = 1, ROOM_WIDTH do
+                    if rows[z][x] then
+                        self.cells[#self.cells + 1] = { x = room_x * ROOM_WIDTH + x - 1,
+                            z = room_z * ROOM_HEIGHT + z - 1, level = rows[z][x], walkable = true }
+                    end
+                end
+            end
+            self.rooms[room_key(room_x, room_z)], self.blocked[room_key(room_x, room_z)] = rows, blocked
+        end
+    end
+    for _, climb in ipairs(stage.climbs) do
+        local x = climb.x + 0.5
+        self.climbs[#self.climbs + 1] = { start_x = x, end_x = x, start_z = climb.first_row, end_z = climb.last_row + 1,
+            world_start_x = x, world_end_x = x, world_start_z = climb.first_row, world_end_z = climb.last_row + 1,
+            bottom = climb.bottom.level + climb.bottom.seam, top = climb.top.level + climb.top.seam, half_width = 0.5 }
+    end
+    for _, join in ipairs(stage.joins) do
+        self.climbs[#self.climbs + 1] = { start_x = join[1], start_z = join[2], end_x = join[3], end_z = join[4],
+            world_start_x = join[1], world_start_z = join[2], world_end_x = join[3], world_end_z = join[4],
+            bottom = join[5], top = join[6], half_width = 0.5 }
+    end
+end
+
+-- The plant a hand-designed stage stands on a map cell, or nil.
+function Terrain:plant_at(cell_x, cell_z)
+    for _, stage in ipairs(self.stages) do
+        local plant = stage:plant_at(cell_x, cell_z)
+        if plant then return plant end
+    end
+    return nil
+end
+
+-- The hand-designed stage a position is in, or nil.
+function Terrain:stage_at(position)
+    for _, stage in ipairs(self.stages) do
+        if stage:covers(position) then return stage end
+    end
+    return nil
+end
+
 function Terrain:_parse_map(text, path)
     local rows = content_lines(text)
     assert(#rows > 0, path .. " holds no map-space record; a map without supports has no map file")
@@ -228,14 +277,17 @@ function Terrain.authored_maps(fs, root)
     return maps
 end
 
-function Terrain.from_filesystem(fs, root, map)
+-- `stages` are the map's hand-designed places; a room one covers is not read from its file.
+function Terrain.from_filesystem(fs, root, map, stages)
     assert(type(map) == "number" and map >= 0 and map <= 0xFF and map == math.floor(map),
         "authored terrain is loaded per guest map")
     local terrain = Terrain.new(map)
     local prefix = string.format("%02x", map)
+    for _, stage in ipairs(stages or {}) do terrain:adopt_stage(stage) end
     for _, filename in ipairs(fs:list(root)) do
         local file_map, room_x, room_z = filename:match("^(%x%x)%-(%x%x)%-(%x%x)%.terrain$")
-        if file_map and tonumber(file_map, 16) == map then
+        if file_map and tonumber(file_map, 16) == map
+            and not terrain.rooms[room_key(tonumber(room_x, 16), tonumber(room_z, 16))] then
             local path = root .. "/" .. filename
             terrain:_parse_room(tonumber(room_x, 16), tonumber(room_z, 16), fs:read(path), path)
         end

@@ -144,6 +144,7 @@ local function world_fixture()
         support_caps = {},
         support_sides = {},
         project_position = function(_, source) return { x = source.x, y = 0, z = source.z } end,
+        stage_at = function() return nil end,
     }
     return world, art
 end

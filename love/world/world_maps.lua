@@ -5,12 +5,14 @@
 -- where AoM has trees (love/render/surface_models.lua).
 local Props = require("love.world.props")
 local PropCollision = require("love.world.prop_collision")
+local Stage = require("love.world.stage")
 local Terrain = require("love.world.terrain")
 
 local WorldMaps = {}
 WorldMaps.__index = WorldMaps
 
 WorldMaps.TERRAIN_PATH = "data/diorama/terrain"
+WorldMaps.STAGE_PATH = "data/diorama/stages"
 WorldMaps.PROPS_PATH = "data/diorama/props"
 WorldMaps.VOXEL_PATH = "data/diorama/voxels"
 WorldMaps.START_PATH = "data/diorama/native-start.txt"
@@ -56,7 +58,8 @@ function WorldMaps.from_filesystem(fs)
         if fs:exists(props_path) then
             props = assert(Props.from_filesystem(fs, props_path, WorldMaps.VOXEL_PATH))
         end
-        registry.maps[map] = { map = map, world = Terrain.from_filesystem(fs, WorldMaps.TERRAIN_PATH, map),
+        registry.maps[map] = { map = map, world = Terrain.from_filesystem(fs, WorldMaps.TERRAIN_PATH, map,
+                Stage.from_filesystem(fs, WorldMaps.STAGE_PATH, map)),
             props = props, prop_collision = PropCollision.new(props) }
         registry.order[#registry.order + 1] = map
     end

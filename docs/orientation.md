@@ -118,6 +118,11 @@ ROM bytes are never committed and are not retained as a second gameplay state au
   line, where FFA fires door touches and lands players. FFA's lower-8px-row probe is one of those
   cells at every 8px-aligned position (issue 0184).
   data/diorama/terrain/README.md is the authoring guide.
+- love/world/stage.lua reads a hand-designed 3D place (data/diorama/stages/<map>-<name>.stage, plan 0188).
+  Its rooms replace their .terrain files. Actors keep FFA's picture coordinates there (`position.z` is the
+  picture row); `Stage:lift` gives the 3D place, where high ground lies further south than its picture row.
+  love/render/stage_geometry.lua builds its blocks and baked light, stage_water.lua its water, stage_gpu.lua
+  draws them; love/render/diorama.lua draws the stage the player is in, or else the old terrain scene.
 - love/world/walkability.lua is the one query actors use: terrain ground and steps, then the props
   on that ground. FFA's per-tile collision is not a walkability authority; an object's collision
   byte only chooses free (mode 0), blocked (modes 6 and 7) or the authored world
@@ -238,6 +243,6 @@ neighbouring rule.
 
     luajit love/selftest.lua
     uv run --frozen python tools/check_love_project.py
-    uv run --frozen python tools/capture_scene.py [spawn topple topple-inn cave] [--suffix=-after]
+    uv run --frozen python tools/capture_scene.py [hill-whole hill-hut spawn topple topple-inn cave] [--suffix=-after]
     uv run --frozen python scripts/verify.py
     uv run --frozen python tools/aom_room_reference.py room 3,7   # needs the private AoM cache
