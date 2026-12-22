@@ -106,3 +106,8 @@ map $00 rooms x 6-8, y 3-5, the area that does hold the hut, the vines and the w
   a village entrance: put a small overworld village there, Final Fantasy style. Built as Topple, which the gap
   loads: four houses smaller than the hero with Topple's roofs, kettle, INN and sword signs, a well, an arch.
   Taken as a rule: before building a thing, look at what its touch trigger leads to.
+- 2026-12-22: the small Topple is liked ("looks cute").
+- 2026-12-22: the user holds that FFA's map cannot practically be reshaped to interconnect, though the result so
+  far "isn't horrible". Splitting the world into separate dioramas with transitions at natural borders was
+  proposed and refused. The world stays one continuous place; where FFA contradicts itself, invent the land
+  between, as with the lake, the wood and the climbing bridge.
