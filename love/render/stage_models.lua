@@ -92,10 +92,9 @@ end
 
 -- The log hut -------------------------------------------------------------------------------------
 
--- A cabin one hero-high course of logs tall, two logs' worth of rafters deep, under a plank roof whose
--- ridge runs east to west. FFA's wall picture is four logs; its roof picture is four planks and the beam
--- they end on.
-local HUT = { depth = 1.75, wall = HERO * 1.08, rise = 0.72, eave = 0.2, verge = 0.14, logs = 4, bulge = 0.1 }
+-- A small log cabin as FFA draws it: as much wall as roof, the round-topped door in full view. Four logs on
+-- a stone footing carry a steep roof of old boards, its ridge running east to west; the boards end on a beam.
+local HUT = { depth = 1.2, wall = HERO * 1.2, footing = 0.12, rise = 0.6, eave = 0.1, verge = 0.12, logs = 4, bulge = 0.13 }
 StageModels.HUT = HUT
 
 -- The roof's height over the hut's ground at a distance behind its front wall, nil past its eaves.
@@ -105,98 +104,97 @@ function StageModels.roof_height(behind)
     return HUT.wall + HUT.rise * (1 - math.abs(behind - half) / half)
 end
 
+-- A quad facing south or leaning back, from (x0, y0, z0) at its bottom left to (x1, y1, z1) at its top right.
+local function slab(builder, id, light, x0, y0, z0, x1, y1, z1, u0, v0, u1, v1)
+    polygon(builder, id, light, { { x0, y0, z0, u0, v1 }, { x1, y0, z0, u1, v1 }, { x1, y1, z1, u1, v0 }, { x0, y1, z1, u0, v0 } })
+end
+
+-- Round a log from its belly to its crown: { part of its height, how far it stands out, picture row }. FFA's
+-- log is one dark row and three of wood.
+local LOG = { { 0, 0.0, 4 }, { 0.16, 0.62, 3.6 }, { 0.42, 1, 2.9 }, { 0.68, 0.9, 2.1 }, { 0.88, 0.55, 1.5 }, { 1, 0, 1.05 } }
+
 local function log_wall(builder, hut, front, ground)
-    local course = HUT.wall / HUT.logs
+    local course = (HUT.wall - HUT.footing) / HUT.logs
+    local foot = ground + HUT.footing
     for x = hut.x0, hut.x1 do
+        slab(builder, PICTURES.rock, builder:light(x + 0.5, ground + 0.1, front + 0.2), x, ground, front + 0.17, x + 1, foot + 0.03,
+            front, 0, 0.1, 1, 0.24)
         for part = 0, 1 do
-            local a, b = part / 2, (part + 1) / 2
-            local light = builder:light(x + (a + b) / 2, ground + 0.5, front + 0.15)
+            local u0, u1 = part / 2, (part + 1) / 2
+            local light = builder:light(x + (u0 + u1) / 2, ground + 0.5, front + 0.2)
             for log = 0, HUT.logs - 1 do
-                -- Three flats round each log, so its top catches the sun and its belly is dark.
-                local profile = { { 0, 0 }, { 0.3, HUT.bulge }, { 0.7, HUT.bulge }, { 1, 0 } }
-                for flat = 1, 3 do
-                    local low, high = profile[flat], profile[flat + 1]
-                    local y0, y1 = ground + (log + low[1]) * course, ground + (log + high[1]) * course
-                    local v0, v1 = 1 - (log + low[1]) / 4, 1 - (log + high[1]) / 4
-                    polygon(builder, PICTURES.wall, light, { { x + a, y0, front + low[2], a, v0 },
-                        { x + b, y0, front + low[2], b, v0 }, { x + b, y1, front + high[2], b, v1 },
-                        { x + a, y1, front + high[2], a, v1 } })
+                -- The eave shades the top log.
+                local shaded = log == HUT.logs - 1 and scaled(light, 0.82) or light
+                local row = (HUT.logs - 1 - log) * 4
+                for flat = 1, #LOG - 1 do
+                    local low, high = LOG[flat], LOG[flat + 1]
+                    slab(builder, PICTURES.wall, shaded, x + u0, foot + (log + low[1]) * course, front + low[2] * HUT.bulge,
+                        x + u1, foot + (log + high[1]) * course, front + high[2] * HUT.bulge, u0, (row + high[3]) * PIXEL, u1,
+                        (row + low[3]) * PIXEL)
                 end
             end
         end
     end
-    -- The side walls' logs cross the front ones at the corners and end in sawn rounds.
-    for _, x in ipairs({ hut.x0 + 0.17, hut.x1 + 0.83 }) do
+    -- The side walls' logs lie in the notches between the front ones and end in sawn rounds.
+    for _, x in ipairs({ hut.x0 + 0.13, hut.x1 + 0.87 }) do
         local light = builder:light(x, ground + 0.5, front + 0.3)
-        for log = 0, HUT.logs - 1 do
-            local y, z = ground + (log + 0.5) * course, front + HUT.bulge + 0.1
-            local radius = course * 0.5
-            painted(builder, PICTURES.wall, 2, light, { { x - radius * 0.7, y + radius * 0.7, front },
-                { x + radius * 0.7, y + radius * 0.7, front }, { x + radius * 0.7, y + radius * 0.7, z },
-                { x - radius * 0.7, y + radius * 0.7, z } })
-            for ring, number in ipairs({ 3, 1, 2, 0 }) do
-                disc(builder, PICTURES.wall, number, light, x, y, z + ring / 200, radius * (1.18 - ring * 0.23))
+        for log = 0, HUT.logs - 2 do
+            local y, z, radius = foot + (log + 1) * course, front + HUT.bulge + 0.05, course * 0.34
+            for ring, number in ipairs({ 3, 1, 2, 1 }) do
+                disc(builder, PICTURES.wall, number, light, x, y, z + ring / 200, radius * (1.2 - ring * 0.24))
             end
         end
     end
 end
 
 local function hut_door(builder, hut, front, ground)
-    local x, z = hut.door, front + HUT.bulge + 0.05
+    local x, z = hut.door, front + HUT.bulge + 0.03
     local light = builder:light(x + 0.5, ground + 0.4, front + 0.4)
-    local top = HERO * 0.98
     -- FFA's round-topped door, its corners cut away so the logs show round it.
-    polygon(builder, builder.atlas.cutout_slots[PICTURES.door], light, { { x, ground, z, 0, 1 }, { x + 1, ground, z, 1, 1 },
-        { x + 1, ground + top, z, 1, 0 }, { x, ground + top, z, 0, 0 } })
+    slab(builder, builder.atlas.cutout_slots[PICTURES.door], light, x, ground + 0.06, z, x + 1, ground + 0.06 + HERO * 0.97, z, 0, 0, 1, 1)
     -- A flat stone to step up on.
-    local x0, x1, z1, y = x + 0.06, x + 0.94, front + 0.42, ground + 0.09
-    local rock = builder.atlas.light_slots[PICTURES.rock]
-    polygon(builder, rock, light, { { x0, y, z1, 0.05, 0.4 }, { x1, y, z1, 0.95, 0.4 }, { x1 - 0.06, y, front, 0.95, 0 },
-        { x0 + 0.06, y, front, 0.05, 0 } })
-    polygon(builder, PICTURES.rock, light, { { x0, ground, z1, 0.05, 0.5 }, { x1, ground, z1, 0.95, 0.5 },
-        { x1, y, z1, 0.95, 0.4 }, { x0, y, z1, 0.05, 0.4 } })
+    local x0, x1, z1, y = x + 0.1, x + 0.9, front + 0.4, ground + 0.07
+    slab(builder, PICTURES.rock, scaled(light, 1.12), x0, y, z1, x1, y, front, 0.05, 0.1, 0.85, 0.4)
+    slab(builder, PICTURES.rock_shade, light, x0, ground, z1, x1, y, z1, 0.05, 0.4, 0.85, 0.5)
 end
 
 local function hut_roof(builder, hut, front, ground)
     local left, right = hut.x0 - HUT.verge, hut.x1 + 1 + HUT.verge
-    local ridge_z, ridge_y = front - HUT.depth / 2, ground + HUT.wall + HUT.rise
-    local slope = HUT.rise / (HUT.depth / 2)
-    local eave_y = ground + HUT.wall - HUT.eave * slope
-    local planks = math.floor((right - left) * 4 + 0.5)
-    local width, bend = (right - left) / planks, 0.06
-    local function run(z, y, v, below, below_y, below_v)
-        for plank = 0, planks - 1 do
-            local x0, x1 = left + plank * width, left + (plank + 1) * width
-            local u0, u1 = (plank % 4) / 4, (plank % 4 + 1) / 4
-            local light = builder:light((x0 + x1) / 2, (y + below_y) / 2 + 0.15, (z + below) / 2)
-            -- Each plank is bowed: a sunny half and a shaded one.
-            local middle, um = x0 + width * 0.55, u0 + 0.55 / 4
-            polygon(builder, PICTURES.roof, light, { { x0, below_y, below, u0, below_v }, { middle, below_y + bend, below, um, below_v },
-                { middle, y + bend, z, um, v }, { x0, y, z, u0, v } })
-            polygon(builder, PICTURES.roof, light, { { middle, below_y + bend, below, um, below_v }, { x1, below_y, below, u1, below_v },
-                { x1, y, z, u1, v }, { middle, y + bend, z, um, v } })
+    local half = HUT.depth / 2
+    local ridge_z, ridge_y = front - half, ground + HUT.wall + HUT.rise
+    local eave_z, eave_y = front + HUT.bulge + HUT.eave, ground + HUT.wall - HUT.eave * HUT.rise / half
+    local boards = math.floor((right - left) * 4 + 0.5)
+    local width = (right - left) / boards
+    for board = 0, boards - 1 do
+        local x0, x1 = left + board * width, left + (board + 1) * width
+        local u0, u1 = (board % 4) / 4, (board % 4 + 1) / 4
+        -- Old boards: no two lie quite alike or have weathered alike.
+        local lift = 0.05 * chance(board, hut.z, 21)
+        local light = scaled(builder:light((x0 + x1) / 2, (ridge_y + eave_y) / 2 + 0.2, (ridge_z + eave_z) / 2),
+            0.9 + 0.16 * chance(board, hut.z, 22))
+        -- Two courses: the upper boards lap over the lower ones, and their cut ends show.
+        local lap = 0.46 + 0.07 * chance(board, hut.z, 23)
+        local lap_y, lap_z = eave_y + (ridge_y - eave_y) * lap, eave_z + (ridge_z - eave_z) * lap
+        slab(builder, PICTURES.roof, light, x0, eave_y + lift, eave_z, x1, lap_y + lift, lap_z, u0, 6 / 16, u1, 13 / 16)
+        slab(builder, PICTURES.roof, scaled(light, 1.08), x0, lap_y + lift + 0.09, lap_z, x1, ridge_y + 0.05, ridge_z, u0, 0, u1, 7 / 16)
+        painted(builder, PICTURES.roof, 3, light, { { x0, lap_y + lift, lap_z }, { x1, lap_y + lift, lap_z },
+            { x1, lap_y + lift + 0.09, lap_z }, { x0, lap_y + lift + 0.09, lap_z } })
+        slab(builder, PICTURES.roof, scaled(light, 0.8), x0, ridge_y + lift, ridge_z, x1, eave_y + lift, front - HUT.depth - HUT.eave,
+            u0, 0, u1, 0.5)
+        -- The boards' ends over the beam, FFA's last three rows.
+        slab(builder, PICTURES.roof, light, x0, eave_y - 0.16, eave_z, x1, eave_y + lift, eave_z, u0, 13 / 16, u1, 1)
+    end
+    -- A dark cap board along the ridge, and one down each end of the roof.
+    local light = builder:light((left + right) / 2, ridge_y + 0.3, ridge_z)
+    painted(builder, PICTURES.roof, 3, light, { { left, ridge_y + 0.06, ridge_z + 0.03 }, { right, ridge_y + 0.06, ridge_z + 0.03 },
+        { right, ridge_y + 0.09, ridge_z - 0.03 }, { left, ridge_y + 0.09, ridge_z - 0.03 } })
+    for _, x in ipairs({ left - 0.03, right - 0.05 }) do
+        for strip, number in ipairs({ 3, 2 }) do
+            local x0, x1 = x + (strip - 1) * 0.025, x + 0.08 - (strip - 1) * 0.025
+            painted(builder, PICTURES.roof, number, light, { { x0, eave_y - 0.16, eave_z + 0.02 + strip / 100 },
+                { x1, eave_y - 0.16, eave_z + 0.02 + strip / 100 }, { x1, ridge_y + 0.12, ridge_z + 0.03 }, { x0, ridge_y + 0.12, ridge_z + 0.03 } })
         end
     end
-    run(ridge_z, ridge_y, 0, front + HUT.eave, eave_y, 13 / 16)
-    run(front - HUT.depth - HUT.eave, eave_y, 0, ridge_z, ridge_y, 6 / 16)
-    -- The beam under the eave and the ridge log, both longer than the roof.
-    local function beam(z, y, radius, over)
-        local light = builder:light((left + right) / 2, y + 0.2, z + 0.1)
-        local x0, x1 = left - over, right + over
-        local points = {}
-        for step = 0, 4 do
-            local angle = -0.9 + step * 0.65
-            points[#points + 1] = { y + math.sin(angle) * radius, z + math.cos(angle) * radius }
-        end
-        local numbers = { 3, 2, 1, 2 }
-        for step = 1, 4 do
-            painted(builder, PICTURES.roof, numbers[step], light, { { x0, points[step][1], points[step][2] },
-                { x1, points[step][1], points[step][2] }, { x1, points[step + 1][1], points[step + 1][2] },
-                { x0, points[step + 1][1], points[step + 1][2] } })
-        end
-    end
-    beam(front + HUT.eave - 0.02, eave_y - 0.03, 0.09, 0.03)
-    beam(ridge_z, ridge_y + 0.05, 0.1, 0.08)
 end
 
 function StageModels.hut(builder, hut)
@@ -277,7 +275,7 @@ end
 -- Two tufts where FFA's grass picture has its marks.
 function StageModels.grass(builder, x, z, level, light)
     for tuft = 1, 2 do
-        if chance(x, z, 5 + tuft) > 0.35 then
+        if chance(x, z, 5 + tuft) > 0.35 and not builder:doorstep(x, z) then
             local at_x = x + (tuft == 1 and 0.22 or 0.7) + (chance(x, z, 8 + tuft) - 0.5) * 0.16
             local at_z = z + (tuft == 1 and 0.28 or 0.74)
             for blade = -1, 1 do

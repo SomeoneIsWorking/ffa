@@ -34,8 +34,8 @@ colour desert $05
 colour rock   $31 $41 $42 $51 $64
 colour vine   $0b
 colour stairs $2b
-colour house  $5d
-colour house-face $5e $2e
+colour hut    $5d
+colour hut-face $5e $2e
 colour tree   $37
 colour aloe   $46
 colour water  $17 $5b

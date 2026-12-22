@@ -34,6 +34,9 @@ palette sage     #f0f2cc #a8c088 #4f7f5c #17301f
 palette village  #faf2dc #dcc496 #947252 #30221a
 # Roofs: red clay tiles, Topple's signature.
 palette clay     #f8dccc #dc7c62 #903a32 #30120e
+# The log huts: honey-coloured wood under a roof of old red-brown boards.
+palette log      #f4dcae #cf9d5e #8a5a34 #2a1810
+palette board    #dba27c #a8623f #6b3527 #24110e
 # House walls and doors: whitewash and timber.
 palette timber   #faf4e6 #dcc6a6 #8e7258 #2a1e18
 # Trees: deep pine green, darker than the meadow so a tree line reads as a wall.
@@ -55,7 +58,7 @@ palette walnut   #d8c8b0 #a08468 #5e4634 #241812
 
 map * grass=meadow path=tilled rock=stone vine=pine water=lake lava=clay bridge=timber stairs=stone
 map * floor=hearth wall=timber tree=pine bush=meadow boulder=stone house=clay house-face=timber fixture=timber
-map * lawn=lawn fire=spark desert=dune aloe=sage unseen=meadow
+map * lawn=lawn fire=spark hut=board hut-face=log desert=dune aloe=sage unseen=meadow
 map 0e path=village
 map 0d rock=cavern path=cavern boulder=cavern
 

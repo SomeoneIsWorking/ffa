@@ -50,6 +50,12 @@ function Builder:height(x, z)
     return area.level
 end
 
+-- Whether a cell lies before a hut's door, where feet have worn the grass.
+function Builder:doorstep(x, z)
+    local hut = self.huts[Stage.key(x, z - 1)]
+    return hut ~= nil and hut.door == x
+end
+
 -- The heights at SAMPLES points a cell, for the many rays sunlight takes.
 function Builder:sample_heights()
     local stage, heights = self.stage, {}
