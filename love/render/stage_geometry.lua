@@ -14,7 +14,7 @@ StageGeometry.PICTURES = PICTURES
 -- Pictures laid over something else, without the ground FFA draws round them.
 StageGeometry.CUTOUTS = { PICTURES.door }
 -- The vine without the rock FFA draws behind it.
-StageGeometry.LIFTED = { [PICTURES.vine] = PICTURES.rock }
+StageGeometry.MASKED = { [PICTURES.vine] = StageModels.VINE_MASK }
 -- The top of rock is its face's picture one shade lighter, so what is high and what is a wall part at a
 -- glance; so are a tree's sunny boughs.
 StageGeometry.LIGHTENED = { PICTURES.rock, PICTURES.tree }
@@ -311,7 +311,7 @@ function StageGeometry.build(stage, art)
     for _, area in pairs(stage.areas) do lowest = math.min(lowest, area.level) end
     -- The outdoor pictures are map $00's own; a room's furniture uses its whole pictures.
     local atlas = stage.indoors and TerrainArtGeometry.atlas(art) or TerrainArtGeometry.atlas(art, StageGeometry.CUTOUTS,
-        StageGeometry.LIGHTENED, StageGeometry.LIFTED)
+        StageGeometry.LIGHTENED, StageGeometry.MASKED)
     local builder = setmetatable({ stage = stage, atlas = atlas, metatiles = art.metatiles,
         solid = {}, water_tops = {}, water_falls = {}, huts = {}, fall_faces = {},
         block_bottom = math.floor(lowest) - BLOCK_DEPTH }, Builder)

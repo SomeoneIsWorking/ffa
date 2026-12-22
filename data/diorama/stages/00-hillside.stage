@@ -32,7 +32,7 @@ stage hillside map=00 rooms=6,3:8,5 origin=60,24 seam=1
 colour lawn   $00
 colour desert $05
 colour rock   $31 $41 $42 $51 $64
-colour vine   $0b
+colour ivy    $0b
 colour stairs $2b
 colour hut    $5d
 colour hut-face $5e $2e

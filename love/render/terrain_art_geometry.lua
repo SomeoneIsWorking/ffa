@@ -92,21 +92,21 @@ end
 
 -- The map's metatiles as colour numbers in one atlas, then the base and contour slots, then one slot per
 -- `cutouts` metatile whose background is transparent, then one per `lightened` metatile a shade lighter, then one per
--- `lifted` metatile ({ [id] = the picture behind it }) holding only what it draws over that. `atlas_slots` names each pixel's slot, false where
+-- `masked` metatile ({ [id] = first and last column kept of each pixel row }). `atlas_slots` names each pixel's slot, false where
 -- it is transparent.
-function TerrainArtGeometry.atlas(art, cutouts, lightened, lifted)
+function TerrainArtGeometry.atlas(art, cutouts, lightened, masked)
     assert(type(art) == "table" and type(art.metatiles) == "table"
         and type(art.rooms) == "table" and type(art.metatile_count) == "number"
         and art.metatile_count >= 1 and art.metatile_count <= 255
         and type(art.attributes) == "table", "map art bundle is malformed")
     local base_slot = art.metatile_count
     local contour_slot = base_slot + 1
-    local lifted_ids = {}
-    for id in pairs(lifted or {}) do lifted_ids[#lifted_ids + 1] = id end
-    table.sort(lifted_ids)
+    local masked_ids = {}
+    for id in pairs(masked or {}) do masked_ids[#masked_ids + 1] = id end
+    table.sort(masked_ids)
     local light_base = contour_slot + #(cutouts or {})
-    local lifted_base = light_base + #(lightened or {})
-    local last_slot = lifted_base + #lifted_ids
+    local masked_base = light_base + #(lightened or {})
+    local last_slot = masked_base + #masked_ids
     local atlas_width = ATLAS_COLUMNS * METATILE_PIXELS
     local atlas_height = math.ceil((last_slot + 1) / ATLAS_COLUMNS) * METATILE_PIXELS
     local atlas_pixels, atlas_slots = {}, {}
@@ -145,27 +145,17 @@ function TerrainArtGeometry.atlas(art, cutouts, lightened, lifted)
         light_slots[id] = light_base + index
         fill(light_slots[id], function(pixel) return math.max(0, pixels[pixel + 1] - 1) end)
     end
-    for index, id in ipairs(lifted_ids) do
-        local pixels, behind = art.metatiles[id + 1], art.metatiles[lifted[id] + 1]
-        cutout_slots[id] = lifted_base + index
-        fill(cutout_slots[id], function(pixel) return TerrainArtGeometry.differs(pixels, behind, pixel) and pixels[pixel + 1] end)
+    for index, id in ipairs(masked_ids) do
+        local pixels, rows = art.metatiles[id + 1], masked[id]
+        cutout_slots[id] = masked_base + index
+        fill(cutout_slots[id], function(pixel)
+            local column, kept = pixel % METATILE_PIXELS, rows[math.floor(pixel / METATILE_PIXELS) + 1]
+            return column >= kept[1] and column <= kept[2] and pixels[pixel + 1]
+        end)
     end
     return { map = art.map, attributes = art.attributes, light_slots = light_slots, base_slot = base_slot, contour_slot = contour_slot,
         cutout_slots = cutout_slots, atlas_pixels = atlas_pixels, atlas_slots = atlas_slots,
         atlas_width = atlas_width, atlas_height = atlas_height }
-end
-
--- Whether a pixel is drawn over the picture behind it: it differs from it, or most round it do.
-function TerrainArtGeometry.differs(pixels, behind, pixel)
-    local x, y, count = pixel % METATILE_PIXELS, math.floor(pixel / METATILE_PIXELS), 0
-    if pixels[pixel + 1] ~= behind[pixel + 1] then return true end
-    for dy = -1, 1 do
-        for dx = -1, 1 do
-            local at = ((y + dy) % METATILE_PIXELS) * METATILE_PIXELS + (x + dx) % METATILE_PIXELS + 1
-            if pixels[at] ~= behind[at] then count = count + 1 end
-        end
-    end
-    return count >= 5
 end
 
 -- The lightest pixels of a metatile joined to its edge: the ground FFA draws round a standing plant.

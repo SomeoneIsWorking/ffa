@@ -96,3 +96,6 @@ map $00 rooms x 6-8, y 3-5, the area that does hold the hut, the vines and the w
   picture: the roof read as red corrugated metal and was twice the wall, it hid the round top of the door,
   and the logs read as black stripes. Rebuilt as a log cabin with about as much wall as roof, the whole
   round-topped door in view, honey-coloured logs on a stone footing and two lapped courses of red-brown boards.
+- 2026-12-22: the hut can wait; the user will come back to it. The vines were to be reworked, then the rest of
+  the game built. The vines were spikes mixed with a flat, pale cut-out. Now: FFA's winding stem with one
+  round leaf to the right and one to the left in each tile, standing off the rock with their shadow on it.
