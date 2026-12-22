@@ -63,6 +63,15 @@ map $00 rooms x 6-8, y 3-5, the area that does hold the hut, the vines and the w
    then, leaving the hillside cuts to the old world's look, and its south edge walks off the step beside
    the stairs. The `seam` and `join` lines of the stage go as its neighbours are replaced.
 
+## Review notes, 2026-12-22 (another agent's, not the user's)
+
+- Enemies started on the river bank with their bodies over the water. Fixed: on a stage a random spawn
+  passes FFA's own test of the object's lower half (`love/game/room_spawn_placement.lua`).
+- Rock tops and faces looked alike. Fixed: tops are a shade lighter, with a dark edge above a drop.
+- The south-west trees stood on flat ground. Fixed: low ledges with a front cliff, as FFA draws them.
+- The hut's one-block wall is squashed by the camera. Proposed to the user, not applied: a wall about
+  1.9 blocks high, which shows FFA's door at its full height.
+
 ## The user's corrections
 
 None yet.

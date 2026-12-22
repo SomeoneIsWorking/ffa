@@ -18,6 +18,7 @@
 #   highland lake, which is where the waterfall comes from, held by a rock ridge.
 # - The vine from the south-east meadow says it lies at -1; the next vine east says -3. Both hold: the
 #   meadow has a two-high step with stairs where FFA draws plain grass (rows 48-49).
+# - The trees of the south-west stand on low ledges with a cliff in front (row 49), a path between them.
 # - The river lies at -1 everywhere, so the landing at 0 has a bank wall FFA does not draw.
 # `seam` and `join` only fit the AoM-drafted rooms still standing around this one, and go when they do.
 # A seam is what those rooms add to these levels: their south meadow is 0 and their desert 4.
@@ -49,6 +50,7 @@ area G front    0      $00  0  walk
 area b landing  0      $00  0  walk
 area s meadow   -1     $00  -1 walk
 area w woods    -1     $00  0  walk
+area t grove    0      $00  0  walk seam=0
 area l lower    -3     $00  -3 walk
 area ~ river    -1.25  $17  -  water
 area v lowriver -3.25  $17  -  water
@@ -87,8 +89,9 @@ plan 43  ~~~~~~~bbbbbbbbbEEEEEEEEE#####
 plan 44  ~~~~~~~bbbbbbbbbEEEEEEEEE#FFFF
 plan 45  ~~~~~~~~~~~~~~~~ssskkkGGGGFFFF
 plan 46  ~~~~~wwwwwwwwww~ssskkkGGGGGGGk
-plan 47  wwwwwwwwwwwwwwwvllllllllllllll
-plan 48  wwwwwwwwwwwwwwwvllllllllllllll
+plan 47  tttttwttttttwwwvllllllllllllll
+plan 48  tttttwttttttwwwvllllllllllllll
+plan 49  twwwwwwwwtttwwwvllllllllllllll
 
 # Angled cliffs: the named corner of the cell belongs to the other area.
 # High desert outline.
@@ -142,6 +145,7 @@ wedge 86 44 nw #
 wedge 86 45 sw G
 wedge 79 45 nw s
 wedge 88 46 se l
+wedge 71 49 se w
 
 # Climbs on the south face of a cell: x, z of the cell on top, and the areas they join.
 climb vine   68 42 h b    # 6 tiles
@@ -177,6 +181,7 @@ hut 65 67 27 T 66
 tree 69 41
 tree 60 47  61 47  62 47  63 47  64 47   66 47  67 47  68 47  69 47  70 47  71 47
 tree 60 48  61 48  62 48  63 48  64 48   66 48  67 48  68 48  69 48  70 48  71 48
+tree 60 49  69 49  70 49
 # Invented: pines round the lake.
 tree 66 36  67 37
 aloe 72 25  72 26  73 26  74 26  75 26  76 26  77 26  78 26  79 26  80 26  88 26  89 26

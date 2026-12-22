@@ -14,6 +14,7 @@ function StageGpu.new(stage, art)
     local classes = {}
     for id, class in pairs(stage.colours) do classes[id] = class end
     for id, slot in pairs(builder.atlas.cutout_slots) do classes[slot] = stage.colours[id] end
+    for id, slot in pairs(builder.atlas.light_slots) do classes[slot] = stage.colours[id] end
     return setmetatable({ builder = builder, atlas = builder.atlas, classes = classes, map = stage.map, images = {},
         solid = love.graphics.newMesh(WorldMeshGpu.vertex_format(true), builder.solid, "triangles", "static"),
         program = WorldMeshGpu.new(true), water = StageWater.new(builder, art),

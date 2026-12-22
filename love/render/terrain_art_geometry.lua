@@ -91,16 +91,16 @@ local function painted_side(vertices, geometry, surface, bands)
 end
 
 -- The map's metatiles as colour numbers in one atlas, then the base and contour slots, then one slot per
--- `cutouts` metatile whose background is transparent. `atlas_slots` names each pixel's slot, false where
+-- `cutouts` metatile whose background is transparent, then one per `lightened` metatile a shade lighter. `atlas_slots` names each pixel's slot, false where
 -- it is transparent.
-function TerrainArtGeometry.atlas(art, cutouts)
+function TerrainArtGeometry.atlas(art, cutouts, lightened)
     assert(type(art) == "table" and type(art.metatiles) == "table"
         and type(art.rooms) == "table" and type(art.metatile_count) == "number"
         and art.metatile_count >= 1 and art.metatile_count <= 255
         and type(art.attributes) == "table", "map art bundle is malformed")
     local base_slot = art.metatile_count
     local contour_slot = base_slot + 1
-    local last_slot = contour_slot + #(cutouts or {})
+    local last_slot = contour_slot + #(cutouts or {}) + #(lightened or {})
     local atlas_width = ATLAS_COLUMNS * METATILE_PIXELS
     local atlas_height = math.ceil((last_slot + 1) / ATLAS_COLUMNS) * METATILE_PIXELS
     local atlas_pixels, atlas_slots = {}, {}
@@ -133,7 +133,13 @@ function TerrainArtGeometry.atlas(art, cutouts)
         cutout_slots[id] = contour_slot + index
         fill(cutout_slots[id], function(pixel) return not background[pixel] and pixels[pixel + 1] end)
     end
-    return { map = art.map, attributes = art.attributes, base_slot = base_slot, contour_slot = contour_slot,
+    local light_slots = {}
+    for index, id in ipairs(lightened or {}) do
+        local pixels = assert(art.metatiles[id + 1], "lightened metatile is missing")
+        light_slots[id] = contour_slot + #(cutouts or {}) + index
+        fill(light_slots[id], function(pixel) return math.max(0, pixels[pixel + 1] - 1) end)
+    end
+    return { map = art.map, attributes = art.attributes, light_slots = light_slots, base_slot = base_slot, contour_slot = contour_slot,
         cutout_slots = cutout_slots, atlas_pixels = atlas_pixels, atlas_slots = atlas_slots,
         atlas_width = atlas_width, atlas_height = atlas_height }
 end

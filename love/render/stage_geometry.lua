@@ -15,6 +15,10 @@ local PICTURES = {
 StageGeometry.PICTURES = PICTURES
 -- Pictures drawn standing on the ground, without the ground FFA draws round them.
 StageGeometry.CUTOUTS = { PICTURES.tree, PICTURES.aloe }
+-- The top of rock is its face's picture one shade lighter, so what is high and what is a wall part at a glance.
+StageGeometry.LIGHTENED = { PICTURES.rock }
+-- One picture pixel of dark outline along rock's edge above a drop, lifted off the top it lies on.
+local OUTLINE, OUTLINE_LIFT = 1 / 16, 1 / 256
 
 -- Each cell's top is this many squares across, so a shadow can cross it.
 local SQUARES = 4
@@ -138,7 +142,7 @@ function Builder:top(x, z, cell, area)
             -- Light is read just inside the area, not on the wall that bounds it.
             local lit_x = x + 0.5 + (point[1] - 0.5) * 0.98
             local lit_z = z + 0.5 + (point[2] - 0.5) * 0.98
-            self:vertex(area.top, x + point[1], area.level, z + point[2], point[1], point[2],
+            self:vertex(self.atlas.light_slots[area.top] or area.top, x + point[1], area.level, z + point[2], point[1], point[2],
                 self:light(lit_x, area.level, lit_z))
         end
     end
@@ -174,6 +178,14 @@ function Builder:face(area, x0, z0, x1, z1, top, bottom, face)
     end
 end
 
+function Builder:outline(area, x0, z0, x1, z1)
+    if not self.atlas.light_slots[area.top] then return end
+    local y, full = area.level + OUTLINE_LIFT, { 1, 1, 1 }
+    local function corner(x, z) self:vertex(self.atlas.contour_slot, x, y, z, 0.5, 0.5, full) end
+    corner(x0, z0); corner(x1, z1); corner(x1, z1 - OUTLINE)
+    corner(x0, z0); corner(x1, z1 - OUTLINE); corner(x0, z0 - OUTLINE)
+end
+
 function Builder:cell_faces(x, z, cell)
     local stage = self.stage
     local own = stage:half(x, z, 0, 0.5)
@@ -184,6 +196,7 @@ function Builder:cell_faces(x, z, cell)
         if self.fall_faces[at] then
             self.water_falls[#self.water_falls + 1] = { x = x, z = z + 1, top = own.level, bottom = bottom }
         else
+            self:outline(own, x, z + 1, x + 1, z + 1)
             self:face(own, x, z + 1, x + 1, z + 1, own.level, bottom,
                 { climb = self.climb_faces[at], shade = stage.shaded[at] })
         end
@@ -195,6 +208,7 @@ function Builder:cell_faces(x, z, cell)
         if north.level > south.level then
             local rising = cell.corner == "se" or cell.corner == "nw"
             local z0, z1 = rising and z + 1 or z, rising and z or z + 1
+            self:outline(north, x, z0, x + 1, z1)
             self:face(north, x, z0, x + 1, z1, north.level, south.level, { shade = rising })
         end
     end
@@ -257,7 +271,8 @@ end
 function StageGeometry.build(stage, art)
     local lowest = math.huge
     for _, area in pairs(stage.areas) do lowest = math.min(lowest, area.level) end
-    local builder = setmetatable({ stage = stage, atlas = TerrainArtGeometry.atlas(art, StageGeometry.CUTOUTS),
+    local builder = setmetatable({ stage = stage, atlas = TerrainArtGeometry.atlas(art, StageGeometry.CUTOUTS,
+        StageGeometry.LIGHTENED),
         solid = {}, water_tops = {}, water_falls = {}, huts = {}, climb_faces = {}, fall_faces = {},
         block_bottom = math.floor(lowest) - BLOCK_DEPTH }, Builder)
     for _, hut in ipairs(stage.huts) do

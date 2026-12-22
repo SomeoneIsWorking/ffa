@@ -54,7 +54,7 @@ end
 
 RenderCapture.SCENES = {
     ["hill-whole"] = hillside_whole,
-    ["hill-hut"] = hillside(67, 36),
+    ["hill-hut"] = hillside(68, 36),
     ["hill-landing"] = hillside(70, 43),
     ["hill-ledges"] = hillside(74, 34),
     ["hill-east"] = hillside(82, 42),
