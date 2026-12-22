@@ -62,7 +62,7 @@ end
 local function hillside_whole(rom)
     local app = hillside(74, 33)(rom)
     local stage = app.world:stage_at(app.simulation.position)
-    local width, height = stage.x1 - stage.x0 + 1, 34
+    local width, height = stage.x1 - stage.x0 + 1, 51
     assert(love.window.setMode(width * 48, height * 48, { depth = true }))
     app.whole_view = { x = (stage.x0 + stage.x1) / 2, y = 7, z = (stage.z0 + stage.z1) / 2, width = width, height = height }
     return app
@@ -80,6 +80,11 @@ RenderCapture.SCENES = {
     ["hill-desert"] = hillside(83, 37),
     ["hill-stairs"] = hillside(65, 27, "north"),
     ["hill-south-exit"] = hillside(77, 49, "north"),
+    ["meadow-bridge"] = hillside(84, 52),
+    ["meadow-wood"] = hillside(66, 51),
+    ["meadow-field"] = hillside(84, 58),
+    ["meadow-pond"] = hillside(85, 61),
+    ["meadow-lake"] = hillside(64, 59),
     ["hill-vine"] = hillside(68, 39, "north"),
     ["bogards-house"] = bogards_house(45),
     ["bogards-shutter"] = bogards_house(180),

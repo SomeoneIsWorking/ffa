@@ -14,6 +14,8 @@ local CLIMB_GAP = 3 / 16
 local LEAST_RUN = 1 / 8
 -- The corners a wedge may name, as signs: east is +x, south is +z.
 local CORNERS = { nw = { -1, -1 }, ne = { 1, -1 }, sw = { -1, 1 }, se = { 1, 1 } }
+-- How far a bridge arches over the line between its banks.
+local BRIDGE_ARCH = 0.3
 local AREA_KINDS = { walk = true, water = true, rock = true }
 
 local function words(line)
@@ -98,6 +100,18 @@ function Parser.climb(stage, row, where)
     stage.climbs[#stage.climbs + 1] = climb
 end
 
+-- A bridge over water, climbing from its north bank to its south one: `rows` of FFA's picture stretched over
+-- the cells of water it crosses.
+function Parser.bridge(stage, row, where)
+    local x, z0, z1 = tonumber(row[2]), tonumber(row[3]), tonumber(row[4]) + 1
+    local bridge = { x = x, z0 = z0, z1 = z1, north = assert(stage.areas[row[5]], where), south = assert(stage.areas[row[6]], where),
+        row = tonumber(row[7]) }
+    assert(stage:area_at(x, z0 - 1) == bridge.north and stage:area_at(x, z1) == bridge.south, where .. ": the bridge ends on other ground")
+    assert(z0 - bridge.north.row == bridge.row and z1 - bridge.south.row == bridge.row + 1,
+        where .. ": the bridge's banks are not beside its picture row")
+    stage.bridges[#stage.bridges + 1] = bridge
+end
+
 function Parser.join(stage, row, where)
     local values = {}
     for index = 2, 7 do values[index - 1] = assert(tonumber(row[index]), where .. ": join needs an edge and two levels") end
@@ -174,11 +188,11 @@ local function plants(kind)
         end
     end
 end
-Parser.tree, Parser.aloe = plants("tree"), plants("aloe")
+for _, kind in ipairs({ "tree", "aloe", "bush", "post", "palisade", "gate" }) do Parser[kind] = plants(kind) end
 
 function Stage.parse(text, source)
     local stage = setmetatable({ areas = {}, cells = {}, climbs = {}, falls = {}, joins = {}, shaded = {}, huts = {},
-        plants = {}, stones = {}, things = {}, raised = {}, blocked = {}, colours = {} }, Stage)
+        plants = {}, stones = {}, bridges = {}, things = {}, raised = {}, blocked = {}, colours = {} }, Stage)
     local line_number = 0
     for raw in (text .. "\n"):gmatch("([^\n]*)\n") do
         line_number = line_number + 1
@@ -244,6 +258,15 @@ function Stage:_walk()
             self.walk[at] = { area = climb.top, level = climb.top.level, climb = climb }
         end
     end
+    for _, bridge in ipairs(self.bridges) do
+        self.walk[key(bridge.x, bridge.row)] = { area = bridge.south, level = bridge.south.level, bridge = bridge }
+    end
+end
+
+-- The bridge's height at a part of its length, from 0 at its north bank to 1: it climbs, and it is arched.
+function Stage.bridge_height(bridge, along)
+    local north, south = bridge.north.level, bridge.south.level
+    return north + (south - north) * along + BRIDGE_ARCH * math.sin(math.pi * along)
 end
 
 function Stage:has_room(room_x, room_z)
@@ -286,6 +309,11 @@ function Stage:lift(position)
         if above and (above.level + above.area.seam == position.y or not walked) then walked = above end
     end
     if not walked then return nil end
+    local bridge = walked.bridge
+    if bridge then
+        local along = position.z - bridge.row
+        return { x = position.x, y = Stage.bridge_height(bridge, along), z = bridge.z0 + (bridge.z1 - bridge.z0) * along }
+    end
     local climb = walked.climb
     if climb then
         local down, drop = position.z - climb.first_row, climb.top.level - climb.bottom.level

@@ -89,6 +89,20 @@ local function visit_house(app)
     assert(app.world:stage_at(app.simulation.position):lift(app.simulation.position), "leaving the house leaves the hillside")
 end
 
+-- The bridge carries the player from the low bank to the meadow without a jump at either end.
+local function cross_bridge(app, stage, seen)
+    local bridge = assert(stage.bridges[1])
+    assert(seen[Reach.key({ x = bridge.x, z = bridge.row + 1.5 })], "the spawn does not cross the bridge")
+    local last
+    for step = -8, 24 do
+        local position = { x = bridge.x + 0.5, z = bridge.row + step / 16 }
+        position.y = assert(app.world:ground_at(position), "the way over the bridge has a hole")
+        local at = assert(stage:lift(position))
+        assert(not last or math.abs(at.y - last.y) + math.abs(at.z - last.z) < 0.5, "the player jumps on the bridge at row " .. position.z)
+        last = at
+    end
+end
+
 function Selftest.run(filesystem, rom)
     local app = Activation.new_session(filesystem, rom)
     local stage = assert(app.world:stage_at(app.simulation.position), "the New Game spawn is not on the hillside")
@@ -101,6 +115,7 @@ function Selftest.run(filesystem, rom)
     desert.y = assert(app.world:floor_at(desert))
     assert(Reach.search(app.world, app.prop_collision, desert)[Reach.key(STAIRS)], "the desert does not reach the stairs' top")
     local steps, climbed = walk(app, stage, seen, { x = HUT_DOOR.x - 0.5, z = HUT_DOOR.z + 0.5 })
+    cross_bridge(app, stage, seen)
     visit_house(app)
     print(string.format("hillside: %d picture cells agree with FFA's collision (%d decided otherwise); %d half-cell "
         .. "steps and %.0f levels of vine lead from the spawn to the hut; every ledge is reached; "

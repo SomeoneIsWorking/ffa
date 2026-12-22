@@ -23,7 +23,7 @@ sys.path.insert(0, str(ROOT))
 import bootstrap  # noqa: E402
 
 HILLSIDE = ("hill-hut", "hill-landing", "hill-ledges", "hill-east", "hill-meadow", "hill-woods", "hill-lake",
-            "hill-desert", "hill-stairs", "hill-vine", "hill-south-exit",
+            "hill-desert", "hill-stairs", "hill-vine", "hill-south-exit", "meadow-bridge", "meadow-wood", "meadow-field", "meadow-pond", "meadow-lake",
             "hill-whole")
 SCENES = ("spawn", "topple", "topple-inn", "cave", "bogards-house", "bogards-shutter", *HILLSIDE)
 COLOUR_MODES = ("gb", "colour")

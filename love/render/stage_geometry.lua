@@ -16,8 +16,8 @@ StageGeometry.CUTOUTS = { PICTURES.door }
 -- The vine without the rock FFA draws behind it.
 StageGeometry.MASKED = { [PICTURES.vine] = StageModels.VINE_MASK }
 -- The top of rock is its face's picture one shade lighter, so what is high and what is a wall part at a
--- glance; so are a tree's sunny boughs.
-StageGeometry.LIGHTENED = { PICTURES.rock, PICTURES.tree }
+-- glance; so is the sunny side of trees and shrubs.
+StageGeometry.LIGHTENED = { PICTURES.rock, PICTURES.tree, PICTURES.bush }
 -- One picture pixel of dark outline along rock's edge above a drop, lifted off the top it lies on.
 local OUTLINE, OUTLINE_LIFT = 1 / 16, 1 / 256
 
@@ -54,6 +54,13 @@ end
 function Builder:doorstep(x, z)
     local hut = self.huts[Stage.key(x, z - 1)]
     return hut ~= nil and hut.door == x
+end
+
+function Builder:stairs_at(x, z)
+    for _, climb in ipairs(self.stage.climbs) do
+        if climb.kind == "stairs" and climb.x == x and climb.z == z then return true end
+    end
+    return false
 end
 
 -- The heights at SAMPLES points a cell, for the many rays sunlight takes.
@@ -331,6 +338,9 @@ function StageGeometry.build(stage, art)
             if cell.corner then builder:top(x, z, cell, cell.cut) end
             builder:cell_faces(x, z, cell)
             builder:side_rims(x, z, cell)
+            if cell.area.name == "field" then
+                StageModels.grain(builder, x, z, cell.area.level, builder:light(x + 0.5, cell.area.level, z + 0.6))
+            end
             if cell.area.top == PICTURES.grass and not stage.indoors and not cell.corner and not builder.huts[Stage.key(x, z)] then
                 StageModels.grass(builder, x, z, cell.area.level, builder:light(x + 0.5, cell.area.level, z + 0.6))
             end
@@ -339,6 +349,7 @@ function StageGeometry.build(stage, art)
     for _, hut in ipairs(stage.huts) do StageModels.hut(builder, hut) end
     for _, climb in ipairs(stage.climbs) do StageModels[climb.kind](builder, climb) end
     for _, thing in ipairs(stage.things) do StageFurniture[thing.kind](builder, thing) end
+    for _, bridge in ipairs(stage.bridges) do StageModels.bridge(builder, bridge) end
     for _, stone in ipairs(stage.stones) do StageModels.stone(builder, stone) end
     return builder
 end

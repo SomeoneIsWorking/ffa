@@ -67,9 +67,12 @@ map $00 rooms x 6-8, y 3-5, the area that does hold the hut, the vines and the w
 4. In the game, with the player walking it. Done: the New Game spawn stands in its meadow, and
    `love/app/hillside_walk_selftest.lua` climbs to the hut.
 5. Show the user one result beside FFA's picture; take corrections as design facts, below.
-6. Extend outwards room by room, replacing the AoM-drafted rooms. South first, (7,6) and (8,6): until
-   then, leaving the hillside cuts to the old world's look, and its south edge walks off the step beside
-   the stairs. The `seam` and `join` lines of the stage go as its neighbours are replaced.
+6. The land south of the hill, rooms (6..8, 6..7): done 2026-12-22, in the same stage file. The wood on its
+   low cliff, the lake and its stream, the pond, the shrubs, a grain field behind a palisade, and the river
+   with a bridge. FFA's heights disagree by two between the strip under the vine (-3) and the meadow (-1);
+   the river is three wide there and the bridge climbs. FFA blocks the palisade's gap and draws nothing: a gate.
+7. Extend outwards room by room, replacing the AoM-drafted rooms. West and east next, (5,5..7) and (9,5..7): until
+   then, leaving the place cuts to the old world's look and its edge shows the bare table. The `seam` and `join` lines of the stage go as its neighbours are replaced.
 
 ## Review notes, 2026-12-22 (another agent's, not the user's)
 

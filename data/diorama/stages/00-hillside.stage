@@ -1,4 +1,4 @@
-# The hut, the vines and the waterfall: map $00, rooms x 6-8, y 3-5, designed by hand
+# The hut, the vines and the waterfall, and the meadow, wood and lake south of them: map $00, rooms x 6-8, y 3-7, designed by hand
 # (docs/plans/0188-hand-designed-3d-map.md). Nothing here is generated; edit it as a map.
 #
 # World cells: x east, z south, levels up; one cell is one FFA tile. `plan` below is the view from
@@ -22,11 +22,15 @@
 #   (x 68-71) is the lake's bay, and the water keeps the player off the far bank.
 # - The vine from the south-east meadow says it lies at -1; the next vine east says -3. Both hold: the
 #   meadow has a two-high step with stairs where FFA draws plain grass (rows 48-49).
-# - The trees of the south-west stand on low ledges with a cliff in front (row 49), a path between them.
-# - The river lies at -1 everywhere, so the landing at 0 has a bank wall FFA does not draw.
+# - The wood west of the narrow river stands at 0, as its bank and the landing across the water do, and FFA's
+#   low cliff (one tile, row 49) and the two gaps in it lead down to the meadow at -1.
+# - The great meadow south of the river is -1, as the small meadow by the vines is. The strip under the vine
+#   from the front ledge is -3, so FFA's bridge joins a low bank to one two higher. FFA has no room for
+#   that: here the river is three wide and the bridge climbs over it.
+# - FFA's hatched ground is a field of grain behind a palisade, and bare sand on the lake's isle.
 # `seam` and `join` only fit the AoM-drafted rooms still standing around this one, and go when they do.
 # A seam is what those rooms add to these levels: their south meadow is 0 and their desert 4.
-stage hillside map=00 rooms=6,3:8,5 origin=60,24 seam=1
+stage hillside map=00 rooms=6,3:8,7 origin=60,24 seam=1
 
 # Which palette class (data/palettes/colour.txt) each picture takes in colour mode.
 colour lawn   $00
@@ -38,6 +42,9 @@ colour hut    $5d
 colour hut-face $5e $2e
 colour tree   $37
 colour aloe   $46
+colour shrub  $36
+colour grain  $24
+colour hut-face $4e $4f $2a
 colour water  $17 $5b
 
 #    letter name      level  picture row  ground
@@ -54,11 +61,14 @@ area f nook     2      $00  -  rock
 area G front    0      $00  0  walk
 area b landing  0      $00  0  walk
 area s meadow   -1     $00  -1 walk
-area w woods    -1     $00  0  walk
-area t grove    0      $00  0  walk seam=0
-area l lower    -3     $00  -3 walk
+area w wood      0      $00  0  walk
+area p plain    -1     $00  -1 walk
+area a field    -1     $24  -1 walk
+area i isle     -1     $24  -1 walk
+area l lower    -3     $00  -3 walk seam=3
 area ~ river    -1.25  $17  -  water
 area v lowriver -3.25  $17  -  water
+area q lake     -1.5   $17  -  water
 # Ground that is seen and never walked: the lake's shore, the woods below the desert, the yards behind
 # the huts, and rock.
 area r west     10     $41  -  rock
@@ -99,9 +109,28 @@ plan 43  ~~~~~~~bbbbbbbbbEEEEEEEEEDffDD
 plan 44  ~~~~~~~bbbbbbbbbEEEEEEEEExFFFF
 plan 45  ~~~~~~~~~~~~~~~~ssskkkGGGGFFFF
 plan 46  ~~~~~wwwwwwwwww~ssskkkGGGGGGGk
-plan 47  tttttwttttttwwwvllllllllllllll
-plan 48  tttttwttttttwwwvllllllllllllll
-plan 49  twwwwwwwwtttwwwvllllllllllllll
+plan 47  wwwwwwwwwwwwwwwvlllllllllllkkk
+plan 48  wwwwwwwwwwwwwwwvllllllllllllkk
+plan 49  wppppppppwwwpppvvvvvvvvvvvvvvv
+plan 50  wppppppppppppppvvvvvvvvvvvvvvv
+plan 51  pppppppppppppppvvvvvvvvvvvvvvv
+plan 52  pppppppppppppppppppppppppppppp
+plan 53  pppppppppppppppppppppppppppppp
+plan 54  pppppppppppppppppppppppppppppp
+plan 55  pppppppppppppppppppppaaapaaaap
+plan 56  qqqppppppppppppppppppppppppppp
+plan 57  ppqppppppppppppppppppppppppppp
+plan 58  ppqppppppppppppppppppppppppppp
+plan 59  ppqppppppppppppppppppqqqpppppp
+plan 60  ppqppppppppppppppppppqqqqppppp
+plan 61  qqqqqqqqqqqqqqppppppppqqqppppp
+plan 62  qqqqqqqqqqqqqqpppppppppppppppp
+plan 63  qqqqqqqqqqqqqqpppppppppppppppp
+plan 64  qqqqqqqqqqqqqqpppppppppppppppp
+plan 65  iiiiqqqqqqqqqqpppppppppppppppp
+plan 66  iiiiqqqqqqqqqqpppppppppppppppp
+plan 67  qqqqqqqqqqqqqqpppppppppppppppp
+plan 68  qqqqqqqqqqqqqqpppppppppppppppp
 
 # Angled cliffs: the named corner of the cell belongs to the other area.
 # The desert's edge, FFA's own corners: the hut hill's foot, the west bank, the bay, the zigzag.
@@ -149,7 +178,19 @@ wedge 86 44 nw x
 wedge 86 45 sw G
 wedge 79 45 nw s
 wedge 88 46 se l
-wedge 71 49 se w
+wedge 71 49 se p
+wedge 86 47 ne k
+wedge 87 48 ne k
+
+# The banks of the lake, its stream and the pond.
+wedge 62 56 ne p
+wedge 81 59 nw p
+wedge 83 59 ne p
+wedge 81 60 sw p
+wedge 84 60 ne p
+wedge 73 61 ne p
+wedge 82 61 sw p
+wedge 84 61 se p
 
 # Climbs on the south face of a cell: x, z of the cell on top, and the areas they join.
 climb vine   68 42 h b    # 6 tiles
@@ -162,7 +203,16 @@ climb vine   82 44 E G    # 2
 climb vine   87 45 F G    # 2
 climb vine   84 46 G l    # 3
 climb stairs 65 29 T D depth=1    # 5
-climb stairs 77 46 s l    # 2, invented
+climb stairs 76 46 s l    # 2, invented, three wide
+climb stairs 77 46 s l
+climb stairs 78 46 s l
+climb stairs 65 48 w p    # 1, the gaps in the wood's cliff
+climb stairs 72 48 w p
+climb stairs 73 48 w p
+climb stairs 74 48 w p
+
+# Bridges: x, first and last cell of water, the areas at its north and south end, FFA's picture row.
+bridge 84 49 51 l p 52
 
 # Edges where the old rooms' level differs: x z x z of the edge (picture cells), and the two old levels.
 join 65.5 24 65.5 24 7 9
@@ -180,9 +230,29 @@ hut 65 67 27 T 66
 
 # Standing plants, FFA's own places. A tree blocks; a desert plant is FFA's collision's business.
 tree 69 41
-tree 60 47  61 47  62 47  63 47  64 47   66 47  67 47  68 47  69 47  70 47  71 47
-tree 60 48  61 48  62 48  63 48  64 48   66 48  67 48  68 48  69 48  70 48  71 48
-tree 60 49  69 49  70 49
+# The wood on its cliff, then the trees, shrubs, posts and palisade of the plain.
+tree 60 47  61 47  62 47  63 47  64 47  66 47  67 47  68 47  69 47  70 47  71 47  60 48
+tree 61 48  62 48  63 48  64 48  66 48  67 48  68 48  69 48  70 48  71 48  60 49  69 49
+tree 70 49  60 50
+tree 62 50  66 50  67 50  64 51  69 51  70 51  60 52  62 52  66 52  67 52  69 52  70 52
+tree 71 52  60 53  69 53  70 53  71 53  60 54  61 54  62 54  63 54  64 54  65 54  66 54
+tree 67 54  68 54  69 54  70 54  71 54  60 55  61 55  62 55  63 55  64 55  65 55  66 55
+tree 67 55  68 55  69 55  70 55  71 55  67 56  68 56  69 56  70 56  65 57  66 57  67 57
+tree 68 57  69 57  70 57  67 58  68 58  69 58  70 58  65 59  66 59  67 59  68 59  69 59
+tree 70 59  65 60  66 60  67 60  68 60  69 60  70 60
+bush 79 52  80 52  81 52  79 53  80 53  81 53  82 53  74 54  75 54  76 54  77 54  78 54
+bush 79 54  80 54  81 54  82 54  83 54  84 54  85 54  86 54  87 54  88 54  89 54  74 55
+bush 75 55  76 55  77 55  78 55  79 55  79 56  74 57  76 57  77 57  89 57  79 58  80 58
+bush 89 58  72 59  73 59  75 59  79 59  80 59  79 60  80 60  79 61  80 61  81 61  88 61
+bush 89 61  74 62  76 62  78 62  79 62  80 62  81 62  82 62  83 62  84 62  86 62  87 62
+bush 88 62  89 62  74 63  76 63  78 63  79 63  80 63  81 63  82 63  83 63  84 63  86 63
+bush 87 63  88 63  89 63  78 64  79 64  80 64  81 64  82 64  83 64  84 64  86 64  87 64
+bush 88 64  89 64  78 65  79 65  80 65  81 65  88 65  89 65  78 66  79 66  80 66  81 66
+bush 88 68  89 68
+post 61 57  64 60
+palisade 80 55  89 55  80 56  81 56  82 56  83 56  85 56  86 56  87 56  88 56  89 56
+# FFA stops the player in the gap of the palisade and draws nothing: a closed gate.
+gate 84 55
 # Invented: the lake's far bank, the wood behind the top ledge, the ravine and a nook in the cliff.
 tree 67 38  69 38  66 39  68 39  70 37
 tree 72 37  74 37  76 37  73 38  75 38  72 38

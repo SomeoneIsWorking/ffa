@@ -3,6 +3,7 @@
 -- pixels; the shape is designed here. Every function adds triangles to a love/render/stage_geometry.lua
 -- builder. North is never seen, so nothing models its own back.
 local Projection = require("love.render.projection")
+local Stage = require("love.world.stage")
 
 local StageModels = {}
 
@@ -10,6 +11,7 @@ local StageModels = {}
 local PICTURES = {
     grass_lip = 0x64, rock_lip = 0x31, rock = 0x41, rock_foot = 0x51, rock_shade = 0x42,
     grass = 0x00, vine = 0x0B, stairs = 0x2B, roof = 0x5D, wall = 0x5E, door = 0x2E, tree = 0x37, aloe = 0x46,
+    bush = 0x36, post = 0x4E, palisade = 0x4F, gate = 0x7C, grain = 0x24, bridge = 0x2A,
 }
 StageModels.PICTURES = PICTURES
 
@@ -272,6 +274,157 @@ function StageModels.aloe(builder, plant, vertices)
     end
 end
 
+-- A shape turned about an upright axis: rings of { radius, height, picture row } from the bottom up, wearing
+-- columns `u0` to `u1` of a picture. Only the half toward the camera is built, and a flat lid if `lid`.
+local function turned(builder, id, light, x, z, ground, rings, u0, u1, sides, sway, vertices, lid)
+    for step = 0, sides - 1 do
+        local a, b = step * math.pi / sides, (step + 1) * math.pi / sides
+        local function at(index, angle)
+            local ring = rings[index]
+            return { x - math.cos(angle) * ring[1], ground + ring[2], z + math.sin(angle) * ring[1] * 0.9,
+                u0 + (u1 - u0) * (1 - math.cos(angle)) / 2, ring[3], sway * (index - 1) / (#rings - 1) }
+        end
+        for index = 1, #rings - 1 do
+            polygon(builder, id, light, { at(index, a), at(index, b), at(index + 1, b), at(index + 1, a) }, vertices)
+        end
+    end
+    if lid then
+        local ring, points = rings[#rings], {}
+        for step = 0, sides * 2 - 1 do
+            local angle = step * math.pi / sides
+            points[#points + 1] = { x + math.cos(angle) * ring[1], ground + ring[2], z + math.sin(angle) * ring[1] * 0.9,
+                lid[1] + math.cos(angle) * lid[3], lid[2] + math.sin(angle) * lid[4] }
+        end
+        polygon(builder, id, light, points, vertices)
+    end
+end
+
+-- FFA's shrub: two rounded clumps of leaves, the left one lower and in front, wearing FFA's own drawing of them
+-- as it is seen from the front; the side toward the sun is a shade lighter. Leaf tips break the outline.
+local CLUMPS = { { 0.66, 0.44, 0.37, 1.2 }, { 0.3, 0.62, 0.32, 0.9 } }
+-- A clump's outline from the ground up: { part of its radius, part of its height }.
+local CLUMP = { { 0.72, 0 }, { 1, 0.22 }, { 1.02, 0.48 }, { 0.84, 0.74 }, { 0.5, 0.93 }, { 0, 1 } }
+
+function StageModels.bush(builder, plant, vertices)
+    local size, ground = 0.94 + 0.14 * chance(plant.x, plant.z, 6), plant.y
+    local light = builder:light(plant.x + 0.5, ground + 0.8, plant.z + 0.9)
+    local dark, sunny = PICTURES.bush, builder.atlas.light_slots[PICTURES.bush]
+    local function drawn(x, y, z, sway)
+        return { x, y, z, math.max(0.08, math.min(0.94, (x - plant.x - 0.5) / 1.02 + 0.5)),
+            math.max(0.2, math.min(0.92, 0.96 - (y - ground) * 0.5 + (z - plant.z - 0.8) * 0.42)), sway }
+    end
+    for clump, at in ipairs(CLUMPS) do
+        local x, z, radius, height = plant.x + at[1], plant.z + at[2], at[3] * size, at[4] * size
+        local sides = 12
+        local function point(ring, step)
+            local angle = step * 2 * math.pi / sides + clump
+            -- Every other rib bulges, as leaves do.
+            local reach = CLUMP[ring][1] * radius * ((step % sides) % 2 == 0 and 1.06 or 0.92)
+            return drawn(x + math.cos(angle) * reach, ground + CLUMP[ring][2] * height, z + math.sin(angle) * reach,
+                GRASS_SWAY * 0.2 * CLUMP[ring][2])
+        end
+        for step = 0, sides - 1 do
+            local angle = (step + 0.5) * 2 * math.pi / sides + clump
+            local toward = math.cos(angle) * SUN[1] + math.sin(angle) * SUN[3]
+            for ring = 1, #CLUMP - 1 do
+                local id = toward + CLUMP[ring][2] * 0.6 > 0.42 and sunny or dark
+                polygon(builder, id, light, { point(ring, step), point(ring, step + 1), point(ring + 1, step + 1), point(ring + 1, step) }, vertices)
+            end
+        end
+        for leaf = 0, 8 do
+            local angle = leaf * 2 * math.pi / 9 + chance(plant.x + clump, plant.z, 7)
+            local out_x, out_z, up = math.cos(angle), math.sin(angle), 0.5 + 0.28 * (leaf % 2)
+            local base_x, base_y, base_z = x + out_x * radius * 0.8, ground + height * up, z + out_z * radius * 0.8
+            local toward = out_x * SUN[1] + out_z * SUN[3]
+            polygon(builder, toward > -0.1 and sunny or dark, scaled(light, 1.1), { drawn(base_x - 0.08, base_y, base_z + 0.05, 0), drawn(base_x + 0.08, base_y, base_z + 0.05, 0),
+                drawn(base_x + out_x * 0.16, base_y + 0.24, base_z + out_z * 0.12, GRASS_SWAY * 0.3) }, vertices)
+        end
+    end
+end
+
+-- The post a chain is thrown round: a stout peg with a rounded head.
+function StageModels.post(builder, plant, vertices)
+    local light = builder:light(plant.x + 0.5, plant.y + 0.8, plant.z + 0.9)
+    turned(builder, PICTURES.post, light, plant.x + 0.5, plant.z + 0.6, plant.y, { { 0.25, 0, 15 / 16 }, { 0.23, 0.95, 6 / 16 },
+        { 0.27, 1.0, 5 / 16 }, { 0.27, 1.3, 3 / 16 }, { 0.2, 1.42, 1.5 / 16 } }, 4 / 16, 12 / 16, 5, 0, vertices, { 0.5, 2 / 16, 0.12, 0.06 })
+end
+
+-- Two stakes of a palisade, their heads cut to a point.
+function StageModels.palisade(builder, plant, vertices)
+    for stake = 0, 1 do
+        local x, light = plant.x + 0.25 + stake * 0.5, builder:light(plant.x + 0.25 + stake * 0.5, plant.y + 0.6, plant.z + 0.95)
+        local tall = 1.25 + 0.16 * chance(plant.x + stake * 0.5, plant.z, 8)
+        turned(builder, PICTURES.palisade, light, x, plant.z + 0.6, plant.y, { { 0.22, 0, 14 / 16 }, { 0.23, tall * 0.72, 5 / 16 },
+            { 0.03, tall, 1 / 16 } }, stake * 0.5 + 0.02, stake * 0.5 + 0.48, 5, 0, vertices)
+    end
+end
+
+-- A closed field gate: two rails and a brace between two posts.
+function StageModels.gate(builder, plant, vertices)
+    local x, y, z, light = plant.x, plant.y, plant.z + 0.6, builder:light(plant.x + 0.5, plant.y + 0.6, plant.z + 0.95)
+    local function beam(x0, y0, x1, y1, thick, front)
+        for face, number in ipairs({ 3, 1 }) do
+            local edge = (face - 1) * 0.03
+            painted(builder, PICTURES.wall, number, light, { { x + x0 + edge, y + y0 + edge, z + front + face / 100 }, { x + x1 - edge, y + y1 + edge, z + front + face / 100 },
+                { x + x1 - edge, y + y1 + thick - edge, z + front + face / 100 }, { x + x0 + edge, y + y0 + thick - edge, z + front + face / 100 } }, vertices)
+        end
+    end
+    beam(0.08, 0.2, 0.92, 0.65, 0.15, 0)
+    beam(0.06, 0.18, 0.94, 0.18, 0.17, 0.03)
+    beam(0.06, 0.66, 0.94, 0.66, 0.17, 0.03)
+    beam(0.0, 0, 0.17, 0, 1.0, 0.06)
+    beam(0.83, 0, 1.0, 0, 1.0, 0.06)
+end
+
+-- Ripe grain in rows, short enough to walk through.
+function StageModels.grain(builder, x, z, level, light)
+    for row = 0, 2 do
+        for stalk = 0, 5 do
+            local at_x = x + (stalk + 0.3 + 0.4 * chance(x + stalk, z + row, 9)) / 6
+            local at_z, tall = z + (row + 0.6) / 3, 0.32 + 0.14 * chance(x + stalk, z + row, 10)
+            painted(builder, PICTURES.grain, stalk % 2, scaled(light, 0.88 + 0.12 * (stalk % 3) / 2), { { at_x - 0.045, level, at_z },
+                { at_x + 0.045, level, at_z }, { at_x + 0.03, level + tall, at_z, GRASS_SWAY * 0.5 } })
+        end
+    end
+end
+
+-- A plank bridge climbing over the water between two banks, with a beam and posts at each side.
+function StageModels.bridge(builder, bridge)
+    local length, x0, x1 = bridge.z1 - bridge.z0, bridge.x + 0.02, bridge.x + 0.98
+    local planks = length * 4
+    local function deck(along) return bridge.z0 + length * along, Stage.bridge_height(bridge, along) end
+    for plank = 0, planks - 1 do
+        local za, ya = deck(plank / planks)
+        local zb, yb = deck((plank + 1) / planks)
+        local light = scaled(builder:light(bridge.x + 0.5, yb + 0.1, (za + zb) / 2), 0.92 + 0.14 * chance(plank, bridge.x, 15))
+        local y, row = (ya + yb) / 2, (plank % 3) * 4
+        slab(builder, PICTURES.bridge, light, x0, y, zb - 0.03, x1, y, za, 1 / 16, (row + 1) * PIXEL, 15 / 16, (row + 4) * PIXEL)
+        slab(builder, PICTURES.bridge, scaled(light, 0.6), x0, y - 0.14, zb - 0.03, x1, y, zb - 0.03, 1 / 16, 6.2 / 16, 15 / 16, 7 / 16)
+    end
+    for _, x in ipairs({ bridge.x - 0.06, bridge.x + 0.94 }) do
+        for part = 0, 5 do
+            local za, ya = deck(part / 6)
+            local zb, yb = deck((part + 1) / 6)
+            local light = builder:light(x + 0.06, yb + 0.6, zb)
+            painted(builder, PICTURES.wall, 1, light, { { x, yb + 0.5, zb + 0.02 }, { x + 0.12, yb + 0.5, zb + 0.02 }, { x + 0.12, ya + 0.5, za },
+                { x, ya + 0.5, za } })
+            painted(builder, PICTURES.wall, 3, light, { { x, yb + 0.4, zb + 0.02 }, { x + 0.12, yb + 0.4, zb + 0.02 },
+                { x + 0.12, yb + 0.5, zb + 0.02 }, { x, yb + 0.5, zb + 0.02 } })
+        end
+        for post = 0, 3 do
+            local z, y = deck(post / 3)
+            local light = builder:light(x + 0.06, y + 0.4, z + 0.1)
+            for face, number in ipairs({ 3, 2 }) do
+                local edge = (face - 1) * 0.03
+                painted(builder, PICTURES.wall, number, light, { { x - 0.03 + edge, y - 0.35, z + 0.04 + face / 100 }, { x + 0.15 - edge, y - 0.35, z + 0.04 + face / 100 },
+                    { x + 0.15 - edge, y + 0.7, z + 0.04 + face / 100 }, { x - 0.03 + edge, y + 0.7, z + 0.04 + face / 100 } })
+            end
+            painted(builder, PICTURES.wall, 0, light, { { x - 0.03, y + 0.7, z + 0.06 }, { x + 0.15, y + 0.7, z + 0.06 }, { x + 0.15, y + 0.7, z - 0.1 },
+                { x - 0.03, y + 0.7, z - 0.1 } })
+        end
+    end
+end
+
 -- Two tufts where FFA's grass picture has its marks.
 function StageModels.grass(builder, x, z, level, light)
     for tuft = 1, 2 do
@@ -399,8 +552,11 @@ function StageModels.stairs(builder, climb)
         polygon(builder, PICTURES.stairs, light, { { x0, y0, z1, 0, v + 3.6 / 16 }, { x1, y0, z1, 1, v + 3.6 / 16 },
             { x1, y1, z1, 1, v + 1.6 / 16 }, { x0, y1, z1, 0, v + 1.6 / 16 } })
     end
-    -- Two low kerbs hold the flight.
-    for _, kerb in ipairs({ { x0 - 0.12, x0 + 0.04 }, { x1 - 0.04, x1 + 0.12 } }) do
+    -- Low kerbs hold the flight, at the outer sides of flights that lie together.
+    local kerbs = {}
+    if not builder:stairs_at(climb.x - 1, climb.z) then kerbs[1] = { x0 - 0.12, x0 + 0.04 } end
+    if not builder:stairs_at(climb.x + 1, climb.z) then kerbs[#kerbs + 1] = { x1 - 0.04, x1 + 0.12 } end
+    for _, kerb in ipairs(kerbs) do
         local light = builder:light((kerb[1] + kerb[2]) / 2, top - drop / 2, back + run + 0.15)
         local rock, high = builder.atlas.light_slots[PICTURES.rock], 0.14
         polygon(builder, rock, light, { { kerb[1], climb.bottom.level + high, back + run + 0.05, 0, 1 },
