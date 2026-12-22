@@ -5,6 +5,7 @@
 local Stage = require("love.world.stage")
 local StageFurniture = require("love.render.stage_furniture")
 local StageModels = require("love.render.stage_models")
+local StageVillage = require("love.render.stage_village")
 local TerrainArtGeometry = require("love.render.terrain_art_geometry")
 
 local StageGeometry = {}
@@ -291,7 +292,7 @@ function Builder:dressing(art)
     for _, plant in ipairs(stage.plants) do
         local tile = plant.row and TerrainArtGeometry.source_metatile(art, plant.x, plant.row)
         if not tile or tile == PICTURES[plant.kind] then
-            StageModels[plant.kind](self, plant, vertices)
+            (StageModels[plant.kind] or StageVillage[plant.kind])(self, plant, vertices)
         end
     end
     if art.base then
@@ -338,9 +339,6 @@ function StageGeometry.build(stage, art)
             if cell.corner then builder:top(x, z, cell, cell.cut) end
             builder:cell_faces(x, z, cell)
             builder:side_rims(x, z, cell)
-            if cell.area.name == "field" then
-                StageModels.grain(builder, x, z, cell.area.level, builder:light(x + 0.5, cell.area.level, z + 0.6))
-            end
             if cell.area.top == PICTURES.grass and not stage.indoors and not cell.corner and not builder.huts[Stage.key(x, z)] then
                 StageModels.grass(builder, x, z, cell.area.level, builder:light(x + 0.5, cell.area.level, z + 0.6))
             end
@@ -350,6 +348,7 @@ function StageGeometry.build(stage, art)
     for _, climb in ipairs(stage.climbs) do StageModels[climb.kind](builder, climb) end
     for _, thing in ipairs(stage.things) do StageFurniture[thing.kind](builder, thing) end
     for _, bridge in ipairs(stage.bridges) do StageModels.bridge(builder, bridge) end
+    for _, thing in ipairs(stage.village) do StageVillage[thing.kind](builder, thing) end
     for _, stone in ipairs(stage.stones) do StageModels.stone(builder, stone) end
     return builder
 end

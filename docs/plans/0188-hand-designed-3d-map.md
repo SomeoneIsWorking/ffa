@@ -68,9 +68,9 @@ map $00 rooms x 6-8, y 3-5, the area that does hold the hut, the vines and the w
    `love/app/hillside_walk_selftest.lua` climbs to the hut.
 5. Show the user one result beside FFA's picture; take corrections as design facts, below.
 6. The land south of the hill, rooms (6..8, 6..7): done 2026-12-22, in the same stage file. The wood on its
-   low cliff, the lake and its stream, the pond, the shrubs, a grain field behind a palisade, and the river
+   low cliff, the lake and its stream, the pond, the shrubs, Topple behind its palisade, and the river
    with a bridge. FFA's heights disagree by two between the strip under the vine (-3) and the meadow (-1);
-   the river is three wide there and the bridge climbs. FFA blocks the palisade's gap and draws nothing: a gate.
+   the river is three wide there and the bridge climbs.
 7. Extend outwards room by room, replacing the AoM-drafted rooms. West and east next, (5,5..7) and (9,5..7): until
    then, leaving the place cuts to the old world's look and its edge shows the bare table. The `seam` and `join` lines of the stage go as its neighbours are replaced.
 
@@ -102,3 +102,7 @@ map $00 rooms x 6-8, y 3-5, the area that does hold the hut, the vines and the w
 - 2026-12-22: the hut can wait; the user will come back to it. The vines were to be reworked, then the rest of
   the game built. The vines were spikes mixed with a flat, pale cut-out. Now: FFA's winding stem with one
   round leaf to the right and one to the left in each tile, standing off the rock with their shadow on it.
+- 2026-12-22: the hatched strip behind the palisade in room (8,7), first built as a grain field with a gate, is
+  a village entrance: put a small overworld village there, Final Fantasy style. Built as Topple, which the gap
+  loads: four houses smaller than the hero with Topple's roofs, kettle, INN and sword signs, a well, an arch.
+  Taken as a rule: before building a thing, look at what its touch trigger leads to.

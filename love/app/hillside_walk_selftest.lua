@@ -22,6 +22,11 @@ local DECIDED = {
     ["74,37"] = "ledge ends without a rock spur", ["76,41"] = "ledge ends without a rock spur",
 }
 
+-- FFA's open ground behind the palisade holds the village's houses; nothing leads into it.
+for x = 81, 88 do
+    if x ~= 84 then DECIDED[x .. ",56"] = "a house of the village" end
+end
+
 local function area_names(stage, seen)
     local names = {}
     for _, node in pairs(seen) do
@@ -34,7 +39,7 @@ end
 
 local function check_collision(app, stage)
     local art, words = app.room_art_runtime:current(), app.map_collision.metatile_attributes
-    local compared = 0
+    local compared, decided = 0, 0
     for row = stage.rooms.z0 * 8, stage.rooms.z1 * 8 + 7 do
         for x = stage.rooms.x0 * 10, stage.rooms.x1 * 10 + 9 do
             local open = TileMutation.open_land(words[TerrainArtGeometry.source_metatile(art, x, row) + 1])
@@ -42,10 +47,10 @@ local function check_collision(app, stage)
             assert(open == walked or DECIDED[x .. "," .. row], string.format(
                 "picture cell (%d,%d) is %s in FFA but %s here", x, row, open and "open" or "solid",
                 walked and "walked" or "blocked"))
-            compared = compared + 1
+            compared, decided = compared + 1, decided + (open ~= walked and 1 or 0)
         end
     end
-    return compared
+    return compared, decided
 end
 
 local function walk(app, stage, seen, target)
@@ -106,7 +111,7 @@ end
 function Selftest.run(filesystem, rom)
     local app = Activation.new_session(filesystem, rom)
     local stage = assert(app.world:stage_at(app.simulation.position), "the New Game spawn is not on the hillside")
-    local compared = check_collision(app, stage)
+    local compared, decided = check_collision(app, stage)
     local seen = Reach.search(app.world, app.prop_collision, app.simulation.position)
     local names = area_names(stage, seen)
     for _, name in ipairs(CLIMBED) do assert(names[name], "the spawn does not reach the " .. name) end
@@ -119,7 +124,7 @@ function Selftest.run(filesystem, rom)
     visit_house(app)
     print(string.format("hillside: %d picture cells agree with FFA's collision (%d decided otherwise); %d half-cell "
         .. "steps and %.0f levels of vine lead from the spawn to the hut; every ledge is reached; "
-        .. "Bogard's house is entered and left", compared, 6, steps, climbed))
+        .. "Bogard's house is entered and left", compared, decided, steps, climbed))
     return true
 end
 

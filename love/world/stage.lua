@@ -171,6 +171,31 @@ function Parser.thing(stage, row, where)
     stage.things[#stage.things + 1] = thing
 end
 
+-- A village seen from the world: houses smaller than the hero, a well and small trees on unwalked ground.
+local function small(stage, kind, x, z, where)
+    local area = assert(stage:area_at(math.floor(x), math.floor(z)), where .. ": it is off the plan")
+    assert(area.kind ~= "walk", where .. ": a village's " .. kind .. " stands where the player walks")
+    local thing = { kind = kind, x = x, z = z, y = area.level }
+    stage.village[#stage.village + 1] = thing
+    return thing
+end
+
+function Parser.house(stage, row, where)
+    local house = small(stage, "house", tonumber(row[2]), tonumber(row[3]), where)
+    house.width, house.wall, house.roof, house.sign = tonumber(row[4]), tonumber(row[5]), tonumber(row[6]), row[7]
+end
+
+function Parser.well(stage, row, where)
+    small(stage, "well", tonumber(row[2]), tonumber(row[3]), where)
+end
+
+function Parser.sapling(stage, row, where)
+    assert(#row % 3 == 1, where .. ": saplings are x z size")
+    for index = 2, #row, 3 do
+        small(stage, "sapling", tonumber(row[index]), tonumber(row[index + 1]), where).size = tonumber(row[index + 2])
+    end
+end
+
 function Parser.colour(stage, row, where)
     for index = 3, #row do stage.colours[picture(row[index], where)] = row[2] end
 end
@@ -188,11 +213,11 @@ local function plants(kind)
         end
     end
 end
-for _, kind in ipairs({ "tree", "aloe", "bush", "post", "palisade", "gate" }) do Parser[kind] = plants(kind) end
+for _, kind in ipairs({ "tree", "aloe", "bush", "post", "palisade", "entrance" }) do Parser[kind] = plants(kind) end
 
 function Stage.parse(text, source)
     local stage = setmetatable({ areas = {}, cells = {}, climbs = {}, falls = {}, joins = {}, shaded = {}, huts = {},
-        plants = {}, stones = {}, bridges = {}, things = {}, raised = {}, blocked = {}, colours = {} }, Stage)
+        plants = {}, stones = {}, bridges = {}, village = {}, things = {}, raised = {}, blocked = {}, colours = {} }, Stage)
     local line_number = 0
     for raw in (text .. "\n"):gmatch("([^\n]*)\n") do
         line_number = line_number + 1

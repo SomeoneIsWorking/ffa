@@ -11,7 +11,7 @@ local StageModels = {}
 local PICTURES = {
     grass_lip = 0x64, rock_lip = 0x31, rock = 0x41, rock_foot = 0x51, rock_shade = 0x42,
     grass = 0x00, vine = 0x0B, stairs = 0x2B, roof = 0x5D, wall = 0x5E, door = 0x2E, tree = 0x37, aloe = 0x46,
-    bush = 0x36, post = 0x4E, palisade = 0x4F, gate = 0x7C, grain = 0x24, bridge = 0x2A,
+    bush = 0x36, post = 0x4E, palisade = 0x4F, entrance = 0x7C, bridge = 0x2A,
 }
 StageModels.PICTURES = PICTURES
 
@@ -81,7 +81,7 @@ local function painted(builder, id, number, light, points, vertices)
     polygon(builder, id, light, corners, vertices)
 end
 
-StageModels.painted = painted
+StageModels.painted, StageModels.scaled = painted, scaled
 
 local function disc(builder, id, number, light, x, y, z, radius)
     local points = {}
@@ -214,13 +214,14 @@ local BOUGHS = { { 0.16, 0.56, 0.80 }, { 0.52, 0.47, 1.18 }, { 0.90, 0.36, 1.52 
 local POINTS = 9
 
 function StageModels.tree(builder, plant, vertices)
-    local size = 0.9 + 0.22 * chance(plant.x, plant.z, 1)
+    local size = plant.size or 0.9 + 0.22 * chance(plant.x, plant.z, 1)
     local x = plant.x + 0.5 + (chance(plant.x, plant.z, 2) - 0.5) * 0.12
     local z, ground = plant.z + 0.58, plant.y
     local light = builder:light(plant.x + 0.5, ground + 1, plant.z + 0.9)
     local lit_id = builder.atlas.light_slots[PICTURES.tree]
-    painted(builder, PICTURES.tree, 3, light, { { x - 0.09, ground, z + 0.1 }, { x + 0.09, ground, z + 0.1 },
-        { x + 0.09, ground + 0.4, z + 0.1 }, { x - 0.09, ground + 0.4, z + 0.1 } }, vertices)
+    painted(builder, PICTURES.tree, 3, light, { { x - 0.09 * size, ground, z + 0.1 * size },
+        { x + 0.09 * size, ground, z + 0.1 * size }, { x + 0.09 * size, ground + 0.4 * size, z + 0.1 * size },
+        { x - 0.09 * size, ground + 0.4 * size, z + 0.1 * size } }, vertices)
     local turn = chance(plant.x, plant.z, 3) * math.pi
     for tier, bough in ipairs(BOUGHS) do
         local hem, radius, tip = ground + bough[1] * size, bough[2] * size, ground + bough[3] * size
@@ -299,6 +300,8 @@ local function turned(builder, id, light, x, z, ground, rings, u0, u1, sides, sw
     end
 end
 
+StageModels.turned = turned
+
 -- FFA's shrub: two rounded clumps of leaves, the left one lower and in front, wearing FFA's own drawing of them
 -- as it is seen from the front; the side toward the sun is a shade lighter. Leaf tips break the outline.
 local CLUMPS = { { 0.66, 0.44, 0.37, 1.2 }, { 0.3, 0.62, 0.32, 0.9 } }
@@ -353,38 +356,9 @@ end
 function StageModels.palisade(builder, plant, vertices)
     for stake = 0, 1 do
         local x, light = plant.x + 0.25 + stake * 0.5, builder:light(plant.x + 0.25 + stake * 0.5, plant.y + 0.6, plant.z + 0.95)
-        local tall = 1.25 + 0.16 * chance(plant.x + stake * 0.5, plant.z, 8)
+        local tall = 0.78 + 0.1 * chance(plant.x + stake * 0.5, plant.z, 8)
         turned(builder, PICTURES.palisade, light, x, plant.z + 0.6, plant.y, { { 0.22, 0, 14 / 16 }, { 0.23, tall * 0.72, 5 / 16 },
             { 0.03, tall, 1 / 16 } }, stake * 0.5 + 0.02, stake * 0.5 + 0.48, 5, 0, vertices)
-    end
-end
-
--- A closed field gate: two rails and a brace between two posts.
-function StageModels.gate(builder, plant, vertices)
-    local x, y, z, light = plant.x, plant.y, plant.z + 0.6, builder:light(plant.x + 0.5, plant.y + 0.6, plant.z + 0.95)
-    local function beam(x0, y0, x1, y1, thick, front)
-        for face, number in ipairs({ 3, 1 }) do
-            local edge = (face - 1) * 0.03
-            painted(builder, PICTURES.wall, number, light, { { x + x0 + edge, y + y0 + edge, z + front + face / 100 }, { x + x1 - edge, y + y1 + edge, z + front + face / 100 },
-                { x + x1 - edge, y + y1 + thick - edge, z + front + face / 100 }, { x + x0 + edge, y + y0 + thick - edge, z + front + face / 100 } }, vertices)
-        end
-    end
-    beam(0.08, 0.2, 0.92, 0.65, 0.15, 0)
-    beam(0.06, 0.18, 0.94, 0.18, 0.17, 0.03)
-    beam(0.06, 0.66, 0.94, 0.66, 0.17, 0.03)
-    beam(0.0, 0, 0.17, 0, 1.0, 0.06)
-    beam(0.83, 0, 1.0, 0, 1.0, 0.06)
-end
-
--- Ripe grain in rows, short enough to walk through.
-function StageModels.grain(builder, x, z, level, light)
-    for row = 0, 2 do
-        for stalk = 0, 5 do
-            local at_x = x + (stalk + 0.3 + 0.4 * chance(x + stalk, z + row, 9)) / 6
-            local at_z, tall = z + (row + 0.6) / 3, 0.32 + 0.14 * chance(x + stalk, z + row, 10)
-            painted(builder, PICTURES.grain, stalk % 2, scaled(light, 0.88 + 0.12 * (stalk % 3) / 2), { { at_x - 0.045, level, at_z },
-                { at_x + 0.045, level, at_z }, { at_x + 0.03, level + tall, at_z, GRASS_SWAY * 0.5 } })
-        end
     end
 end
 

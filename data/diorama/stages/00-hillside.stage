@@ -27,7 +27,8 @@
 # - The great meadow south of the river is -1, as the small meadow by the vines is. The strip under the vine
 #   from the front ledge is -3, so FFA's bridge joins a low bank to one two higher. FFA has no room for
 #   that: here the river is three wide and the bridge climbs over it.
-# - FFA's hatched ground is a field of grain behind a palisade, and bare sand on the lake's isle.
+# - FFA's hatched strip behind a palisade is Topple (the user's fact): its gap is the way into the village.
+#   A small village stands there, houses smaller than the hero, as Final Fantasy shows towns on its world map.
 # `seam` and `join` only fit the AoM-drafted rooms still standing around this one, and go when they do.
 # A seam is what those rooms add to these levels: their south meadow is 0 and their desert 4.
 stage hillside map=00 rooms=6,3:8,7 origin=60,24 seam=1
@@ -43,7 +44,9 @@ colour hut-face $5e $2e
 colour tree   $37
 colour aloe   $46
 colour shrub  $36
-colour grain  $24
+colour village $24
+colour house $0d
+colour house-face $0e
 colour hut-face $4e $4f $2a
 colour water  $17 $5b
 
@@ -63,7 +66,7 @@ area b landing  0      $00  0  walk
 area s meadow   -1     $00  -1 walk
 area w wood      0      $00  0  walk
 area p plain    -1     $00  -1 walk
-area a field    -1     $24  -1 walk
+area a village  -1     $24  -  rock
 area i isle     -1     $24  -1 walk
 area l lower    -3     $00  -3 walk seam=3
 area ~ river    -1.25  $17  -  water
@@ -251,8 +254,15 @@ bush 88 64  89 64  78 65  79 65  80 65  81 65  88 65  89 65  78 66  79 66  80 66
 bush 88 68  89 68
 post 61 57  64 60
 palisade 80 55  89 55  80 56  81 56  82 56  83 56  85 56  86 56  87 56  88 56  89 56
-# FFA stops the player in the gap of the palisade and draws nothing: a closed gate.
-gate 84 55
+# Topple. The entrance is the cell whose touch loads it; `house` is west edge, front, width, wall and roof
+# height, and what hangs on its roof; then its well and small trees (x z size).
+entrance 84 55
+house 81.1 55.45 1.25 0.84 0.62
+house 82.62 55.92 1.2 0.84 0.62 kettle
+house 85.18 55.92 1.4 0.92 0.68 inn
+house 87.5 55.5 1.25 0.84 0.62 sword
+well 86.98 55.8
+sapling 81.25 55.95 0.45  82.42 55.3 0.55  85.05 55.15 0.55  86.9 55.1 0.6  88.75 55.95 0.42
 # Invented: the lake's far bank, the wood behind the top ledge, the ravine and a nook in the cliff.
 tree 67 38  69 38  66 39  68 39  70 37
 tree 72 37  74 37  76 37  73 38  75 38  72 38
