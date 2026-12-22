@@ -26,5 +26,5 @@ drafted levels carry AoM's regional offset.
 
 ## Outcome
 
-The shape has to come from AoM's geometry, adjusted to FFA's layout, with FFA's picture placed on it;
+The shape has to be designed by hand (docs/plans/0188-hand-designed-3d-map.md), with FFA's picture placed on it;
 FFA's pictures alone do not determine heights. The prototypes are scratch only.
