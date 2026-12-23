@@ -51,7 +51,8 @@ end
 -- The level of the ground nearest `position` in its room, or of the water in a room without any. FFA also
 -- stands things in walls and over water: what a door hides, a switch, a fish.
 local function nearest_level(world, position)
-    local room = world:room_position(position)
+    -- Row 14, under a south door, stands on the room's lower edge.
+    local room = world:room_position({ x = position.x, z = position.z - (position.z % 8 == 0 and 0.5 or 0) })
     local nearest, level = math.huge, nil
     for z = room.z * 8 + 0.5, room.z * 8 + 7.5, 0.5 do
         for x = room.x * 10 + 0.5, room.x * 10 + 9.5, 0.5 do
@@ -73,7 +74,7 @@ function RoomRoster.source_entry(world, request)
     position.y = world:floor_at(position) or nearest_level(world, position)
     if position.y == nil then return failure("source NPC has no authored floor") end
     return { kind = "source_npc", actor_id = request.npc_type, position = position, direction = "south",
-        direction_index = 3, initial_direction = 8 }
+        out_of_view = request.out_of_view, direction_index = 3, initial_direction = 8 }
 end
 
 -- `create(source_entry)` puts one spawn in the room's object table (love/game/room_npc_lifecycle.lua) and

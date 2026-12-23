@@ -4,6 +4,7 @@
 -- the attack table and the live area around it.
 local Follower = require("love.app.follower")
 local RoomArea = require("love.app.room_area")
+local PictureRoom = require("love.app.picture_room")
 local PlayerPlacement = require("love.app.player_placement")
 local WorldMapInstall = require("love.app.world_map_install")
 
@@ -40,6 +41,8 @@ function RoomLoad.enter(app, location, source)
         return failure("room load could not place the player")
     end
     app.simulation.out_of_view = out_of_view
+    local pictured = PictureRoom.enter(app, loaded.location, loaded.offstage)
+    if not pictured.ok then return pictured end
     local installed = RoomArea.install(app, loaded.current)
     if not installed.ok then return installed end
     Follower.enter_room(app)

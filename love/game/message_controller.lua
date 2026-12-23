@@ -11,7 +11,7 @@ local Controller = {}
 Controller.__index = Controller
 Controller.IDLE, Controller.OPENING, Controller.PRINTING, Controller.WAITING, Controller.CLOSING =
     "idle", "opening", "printing", "waiting", "closing"
-Controller.RELEASING, Controller.CHOOSING = "releasing", "choosing"
+Controller.RELEASING, Controller.CHOOSING, Controller.FINISHED = "releasing", "choosing", "finished"
 Controller.TEXT_DELAY_TICKS, Controller.WINDOW_OUTER_ROWS = 5, 8
 -- yesNoTextLabels 00:3F0A; index 0 is Yes, and B answers with $FF, whose bit 0 reads as No.
 Controller.CHOICE_LABELS = { "Yes", "No" }
@@ -44,6 +44,8 @@ function Controller:begin(bytes, player_source_y, hero_name, heroine_name)
     self.player_source_y = player_source_y
     local started = self:_next_step()
     if not started.ok then return started end
+    -- A message that only clears the window (`<1B>` alone, in the ending) is over at once; the next tick says so.
+    if started.finished then self.phase = Controller.FINISHED end
     return { ok = true, started = true, blocks_gameplay = true, changed = true }
 end
 
@@ -103,6 +105,7 @@ function Controller:tick(held_buttons)
     if type(held_buttons) ~= "number" or held_buttons < 0 then
         return failure("message held-button mask is invalid")
     end
+    if self.phase == Controller.FINISHED then return self:_advance() end
     local previous = self.held
     self.held = held_buttons
     if self.phase == Controller.OPENING then

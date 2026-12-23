@@ -201,18 +201,20 @@ function VisualEffects:shake_offset()
     return self.shake_x
 end
 
+-- lcdcLetterboxEffect 01:4050: the picture between two black bands. The lower one is the status bar with its tiles
+-- blacked out (01:407B), so a message window opens over it.
+function VisualEffects:draw_letterbox(width, height)
+    love.graphics.setColor(0, 0, 0, 1)
+    love.graphics.rectangle("fill", 0, 0, width, height / 8)
+    love.graphics.rectangle("fill", 0, height * 7 / 8, width, height / 8)
+end
+
 function VisualEffects:draw_overlay(width, height)
     if self.shutter then
         local scale = height / VisualEffects.ROOM_LINES
         love.graphics.setColor(0, 0, 0, 1)
         love.graphics.rectangle("fill", 0, 0, width, self.shutter.top * scale)
         love.graphics.rectangle("fill", 0, self.shutter.bottom * scale, width, height - self.shutter.bottom * scale)
-    end
-    -- lcdcLetterboxEffect 01:4050: the picture between two black bands.
-    if self.letterbox then
-        love.graphics.setColor(0, 0, 0, 1)
-        love.graphics.rectangle("fill", 0, 0, width, height / 8)
-        love.graphics.rectangle("fill", 0, height * 7 / 8, width, height / 8)
     end
     if self.white_alpha > 0 then
         love.graphics.setColor(1, 1, 1, self.white_alpha)

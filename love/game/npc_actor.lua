@@ -3,6 +3,7 @@ local DeathChestPosition = require("love.game.death_chest_position")
 local NpcAction = require("love.game.npc_action")
 local NpcBehavior = require("love.game.npc_behavior")
 local Npc = require("love.assets.npc")
+local NpcSlide = require("love.game.npc_slide")
 local Target = require("love.game.target")
 local Walkability = require("love.world.walkability")
 
@@ -144,6 +145,11 @@ function NpcActor:tick(player_position, player_hp, due)
             error = "NPC actor or player position has no source pixels" }
         return self.last_result
     end
+    if self.current_action < 0 and self.entry.slide then
+        NpcSlide.tick(self.entry, self.world, self.obstruction, self.word_at)
+        self.last_result = { ok = true, phase = "sliding" }
+        return self.last_result
+    end
     -- npcRunBehavior ($404a-$404f) is the guest's first act: the behavior delay byte is decremented
     -- and the routine returns while it is non-zero, and the byte is reloaded from the movement speed
     -- on the tick the behavior runs. Nothing below the gate moves, so the pose override, the
@@ -256,6 +262,7 @@ function NpcActor:tick(player_position, player_hp, due)
         self.action_phase = 0
         self.entry.current_behavior = 0
         self.entry.behavior_delay = 1
+        NpcSlide.settle(self.entry, self.world, self.word_at)
     else
         self.action_phase = result.action_result
     end

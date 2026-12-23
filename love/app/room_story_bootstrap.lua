@@ -8,6 +8,7 @@ local RoomStorySpecialEffect = require("love.game.room_story_special_effect")
 local RoomStoryPlayerStep = require("love.game.room_story_player_step")
 local RoomStoryVisualEffects = require("love.game.room_story_visual_effects")
 local RoomTileMutation = require("love.game.room_tile_mutation")
+local PictureRoom = require("love.app.picture_room")
 local RoomArea = require("love.app.room_area")
 local RoomDoor = require("love.app.room_door")
 local RoomLoad = require("love.app.room_load")
@@ -19,7 +20,9 @@ local Bootstrap = {}
 -- The owners bound to the room a story runs in: NPC table and spawns, room tiles, script NPC movement
 -- and the $BA anchor. An offstage area has no room, so it has none of them.
 function Bootstrap.area_owners(app, current)
-    if not current.room then return {} end
+    if not current.room then
+        return { set_room_tile = function(command) return PictureRoom.set_tile(app, command) end }
+    end
     local story_spawns, spawn_error = RoomStorySpawns.new(current.spawns,
         app.room_session.npcs, current.lifecycle, app.prop_collision, current.room,
         app.simulation, app.world, app.random_state,

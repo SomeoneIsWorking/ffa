@@ -31,27 +31,42 @@ function Overview.ways_out(doors)
     return mask
 end
 
--- The picture of `map` (one of the ROM's) with the player in `room`: colour indices, and the marker's tile and
--- place. `visited(room)` answers for the templated maps.
-function Overview.picture(rom, map, room, visited)
-    if Overview.WITHOUT[map] then return nil, string.format("map $%02x has no overview", map) end
+-- One room of the title map as colour indices, and what a script needs to change one of its metatiles.
+function Overview.room_picture(rom, room)
     local sheets, sheets_error = MapHeader.decode(rom, Overview.SHEET_MAP)
     if not sheets then return nil, sheets_error end
     -- Only the one room: map $07 also has rooms that are no pictures at all.
-    local tiles, tiles_error = MapCollision.room_tiles(rom, sheets, map, 0)
+    local tiles, tiles_error = MapCollision.room_tiles(rom, sheets, room.x, room.z)
     if not tiles then return nil, tiles_error end
     local art, art_error = MapArt.decode(rom, { map = Overview.SHEET_MAP, header = sheets, width = sheets.width,
         height = sheets.height, metatile_attributes = {}, rooms = {} })
     if not art then return nil, art_error end
+    local picture = { pixels = {}, width = Overview.WIDTH, height = Overview.HEIGHT, metatiles = art.metatiles,
+        sheets = sheets }
+    for cell, metatile in ipairs(tiles) do
+        Overview.set_metatile(picture, (cell - 1) % 10, math.floor((cell - 1) / 10), metatile)
+    end
+    return picture
+end
+
+function Overview.set_metatile(picture, column, row, metatile)
+    local pixels = picture.metatiles[metatile + 1]
+    if not pixels then return false end
+    for index = 0, 255 do
+        picture.pixels[(row * 16 + math.floor(index / 16)) * Overview.WIDTH + column * 16 + index % 16 + 1] = pixels[index + 1]
+    end
+    return true
+end
+
+-- The picture of `map` (one of the ROM's) with the player in `room`: colour indices, and the marker's tile and
+-- place. `visited(room)` answers for the templated maps.
+function Overview.picture(rom, map, room, visited)
+    if Overview.WITHOUT[map] then return nil, string.format("map $%02x has no overview", map) end
+    local sheet, sheet_error = Overview.room_picture(rom, { x = map, z = 0 })
+    if not sheet then return nil, sheet_error end
+    local picture, sheets = sheet.pixels, sheet.sheets
     local header, header_error = MapHeader.decode(rom, map)
     if not header then return nil, header_error end
-    local picture = {}
-    for cell, metatile in ipairs(tiles) do
-        local pixels, x, y = art.metatiles[metatile + 1], (cell - 1) % 10 * 16, math.floor((cell - 1) / 10) * 16
-        for index = 0, 255 do
-            picture[(y + math.floor(index / 16)) * Overview.WIDTH + x + index % 16 + 1] = pixels[index + 1]
-        end
-    end
     -- 01:42DC: the marker's object position less the picture's own 8 and 16.
     local marker_x, marker_y = room.x + 2, room.z
     if header.encoding == MapHeader.ENCODING_TEMPLATED then

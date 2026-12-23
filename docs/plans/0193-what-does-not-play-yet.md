@@ -33,9 +33,9 @@ NPC action rows that refuse by name (`call_03_4ef0`, `npcDeathAction` and the un
 | 12 | `$ED`/`$EE` run the exit or all-killed script | script_01a0 | 00:0E77, 00:0E7B | runs |
 | 13 | Chocobo, Chocobot, Chocoboat, minecart | Chocobo's egg | 01:5136-5195, 00:01A3-01DB | runs: the boat swims FFA's water at the stage's height (`love/world/water.lua`), and the shores turn it into the Chocobot and back; sliding is row 15 |
 | 14 | The map screen (`$A9`, `$AC`-`$AE`) | any overworld room | 00:0D5F-1204 | runs: the menu's Map (`love/app/map_overview.lua`, `love/assets/overview.lua`), checked by `love/app/map_overview_selftest.lua` |
-| 15 | Will-charged special attacks, Lights items, ice | optional, later | `love/game/active_attack.lua` | attacks run; carrying floors run for the player (`love/game/object_slide.lua`), and a step once begun runs to the 8px grid (00:06AD); Lights items lift a script's darkness (`love/game/player_status.lua`) |
+| 15 | Will-charged special attacks, Lights items, ice | optional, later | `love/game/active_attack.lua` | attacks run; carrying floors take the player and NPCs along (`love/game/object_slide.lua`, `npc_slide.lua`), and a step once begun runs to the 8px grid (00:06AD); Lights items lift a script's darkness (`love/game/player_status.lua`) |
 | 16 | Screen effects: letterbox, dark, fade to white (`$B6`-`$B9`, `$BE`) | the falls, the ending | 00:0D8C, 00:1178, 00:10A7 | runs |
-| 17 | The ending: script_019f into 053f-0541, `$FF`, `$C8` | the last room | 00:3B9E | open |
+| 17 | The ending: script_019f into 053f-0541, `$FF`, `$C8` | the last room | 00:3A9B | runs to The End in 21,868 ticks (`love/app/ending_selftest.lua`); the last picture and the black room between scenes are shown flat (`love/app/picture_room.lua`) |
 | 18 | The save's gaps: follower, form, metatiles | first save | issue 0178, 02:73E4 | open |
 | 19 | Scenes in places the 3D rooms have no floor: a player on rock or over a lake, a thing behind a north door (row $FF), a tower falling in its wall; the message control `$1F` | script_00ef, 0249 | 01:44A5, 00:35DD | runs |
 

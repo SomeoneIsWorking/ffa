@@ -3,7 +3,7 @@
 -- object touch, the shield contact pass, area activation and the touch triggers.
 local BossFight = require("love.app.boss_fight")
 local BossTick = require("love.app.boss_tick")
-local MetatileAttributes = require("love.game.room_metatile_attributes")
+local LiveTiles = require("love.app.live_tiles")
 local ObjectTouch = require("love.app.object_touch")
 local PlayerAttack = require("love.app.player_attack")
 local PlayerContact = require("love.app.player_contact")
@@ -53,13 +53,6 @@ local function start_found_story(app, found)
     assert(started.ok, started.error)
 end
 
--- The live attribute words of the room the player stands in.
-local function tile_words(app)
-    local room = app.world:room_position(app.simulation.position)
-    local art, words = app.room_art_runtime:current(), app.map_collision.metatile_attributes
-    return function(tile_x, tile_y) return room and (MetatileAttributes.word(art, words, room, tile_x, tile_y)) end
-end
-
 local function move_player(app, movement)
     -- moveGridlessObject 01:4D85 takes it past objects, doors and script tiles alike.
     if PlayerAttack.untouchable(app) then return end
@@ -81,7 +74,7 @@ local function move_player(app, movement)
     PlayerContact.resolve_bodies(app)
     local spiked = PlayerContact.spikes(app, before_move)
     assert(spiked.ok, spiked.error)
-    app.simulation:settle_slide(stepped, tile_words(app))
+    app.simulation:settle_slide(stepped, LiveTiles.words(app))
     local activated = RoomFlow.activate(app, false)
     assert(activated.ok, activated.error)
     local probed = RoomTouch.after_move(app, before_move)

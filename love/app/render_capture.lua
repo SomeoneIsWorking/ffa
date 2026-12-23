@@ -98,6 +98,16 @@ local function boss(boss_id, ticks)
     end
 end
 
+-- `ticks` into the ending, every message answered at once.
+local function ending(ticks)
+    return function(rom)
+        local app, Ending = new_game(rom), require("love.app.ending_selftest")
+        Ending.begin(app, rom)
+        for tick = 1, ticks do Ending.step(app, tick) end
+        return app
+    end
+end
+
 -- One of the 16 weapons, `ticks` after the attack button; from 101 on, a spell.
 local function attack(id, ticks)
     return function(rom)
@@ -164,7 +174,7 @@ RenderCapture.SCENES = {
 -- `place-MAP-X-ROW-WIDTH` do the same on another guest map; `dungeon-NAME` and `dungeon-NAME-PAGE` show a dungeon's
 -- rooms side by side; `boss-ID-TICKS` is a boss that long into its fight and
 -- `attack-WEAPON-TICKS` a swing that long after the button, or a spell for 100 and its number; `ride-FORM-X-ROW` is
--- the player on a mount.
+-- the player on a mount; `ending-TICKS` is the ending that far in.
 function RenderCapture.scene(name)
     if RenderCapture.SCENES[name] or name:match("^dungeon%-") then return RenderCapture.SCENES[name] or new_game end
     local map, at_x, at_row, across = name:match("^place%-(%x%x)%-(%d+)%-(%d+)%-?(%d*)$")
@@ -173,6 +183,8 @@ function RenderCapture.scene(name)
     if boss_id then return boss(tonumber(boss_id), tonumber(ticks)) end
     local attack_id, attack_ticks = name:match("^attack%-(%d+)%-(%d+)$")
     if attack_id then return attack(tonumber(attack_id), tonumber(attack_ticks)) end
+    local ending_ticks = name:match("^ending%-(%d+)$")
+    if ending_ticks then return ending(tonumber(ending_ticks)) end
     local form, ride_x, ride_row = name:match("^ride%-(%l+)%-(%d+)%-(%d+)$")
     if form then return riding(form, tonumber(ride_x), tonumber(ride_row)) end
     local x, row = name:match("^cell%-(%d+)%-(%d+)$")

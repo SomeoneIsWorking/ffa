@@ -42,7 +42,8 @@ function Transaction:execute(activation, player_tile, placement_query, actor_fac
             local coordinates = Coordinates.to_authored(activation.room, tile.source_tile)
             if not coordinates.ok then return coordinates end
             local request = { npc_type = activation.spawn_types[column_index + 1], column = column_index,
-                source_tile = tile.source_tile, position_xz = coordinates.position_xz }
+                source_tile = tile.source_tile, position_xz = coordinates.position_xz,
+                out_of_view = coordinates.out_of_view or nil }
             local created = actor_factory(request)
             if type(created) ~= "table" or not created.ok then
                 return { ok = false, error = string.format("room spawn actor factory refused column %d spawn %d",

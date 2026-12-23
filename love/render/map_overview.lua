@@ -20,9 +20,9 @@ end
 -- `ramp` is the scheme's four colours, lightest first.
 function MapOverviewRender.draw(picture, marker_shown, ramp, width, height)
     local images = uploaded[picture]
-    if not images or images.ramp ~= ramp then
-        images = { ramp = ramp, sheet = image_of(picture.pixels, picture.width, picture.height, ramp),
-            marker = image_of(picture.marker.tile, 8, 8, ramp, true) }
+    if not images or images.ramp ~= ramp or images.version ~= picture.version then
+        images = { ramp = ramp, version = picture.version, sheet = image_of(picture.pixels, picture.width, picture.height, ramp),
+            marker = picture.marker and image_of(picture.marker.tile, 8, 8, ramp, true) }
         uploaded[picture] = images
     end
     local scale = math.max(1, math.floor(math.min(width / picture.width, height / picture.height)))

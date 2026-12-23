@@ -3,6 +3,7 @@
 -- script's room load ($F3/$F4) both end here, so the two paths cannot disagree about what an area owns.
 local BossFight = require("love.app.boss_fight")
 local ChestSession = require("love.app.chest_session")
+local LiveTiles = require("love.app.live_tiles")
 local PlayerAttack = require("love.app.player_attack")
 
 local RoomArea = {}
@@ -20,6 +21,7 @@ function RoomArea.install(app, current)
     app.chest_session = chest_session
     app.npc_runtime:set_targets(app.targets, app.world, app.random_state, app.behavior_table,
         app.prop_collision, app.progression, current.spawn_types)
+    app.npc_runtime:set_tile_words(LiveTiles.words(app, current.room))
     -- removeNpcObjects 00:0375 destroys enemy projectiles with the NPCs.
     app.projectile_runtime:clear()
     return { ok = true }

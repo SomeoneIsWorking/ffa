@@ -10,6 +10,7 @@ local MapOverview = require("love.app.map_overview")
 local MapOverviewRender = require("love.render.map_overview")
 local MessageRender = require("love.render.message")
 local NativeMenuRender = require("love.render.native_menu")
+local PictureRoom = require("love.app.picture_room")
 local OffstageRender = require("love.render.offstage")
 local RomSetupRender = require("love.render.rom_setup")
 local StatusRender = require("love.render.status")
@@ -31,7 +32,15 @@ end
 
 local function draw_session(app, width, height)
     local offstage = app.room_session and app.room_session:offstage()
-    if offstage then
+    local effects = app.room_story_visual_effects
+    local letterboxed = effects and effects.letterbox
+    if offstage and app.picture_room then
+        if PictureRoom.draw(app, width, height) then
+            if letterboxed then effects:draw_letterbox(width, height) end
+            if effects then effects:draw_overlay(width, height) end
+            return
+        end
+    elseif offstage then
         OffstageRender.draw(offstage, width, height)
     else
         Diorama.draw(app.world, app.simulation, width, height, app.props, app.actors,
@@ -50,10 +59,14 @@ local function draw_session(app, width, height)
     -- A capture of a whole place is the place alone.
     if app.whole_view then return end
     app.hud_font:set_colors(StatusPalette.base_colors(app:colour_scheme():hud_ramp()))
-    local hud_drawn, hud_error = app.status_hud:draw({ hp = app.player_vitals.current_hp,
-        mana = app.player_mana.current_mana, money = app.progression.money,
-        will_charge = app.will_charge.charge }, width, height)
-    assert(hud_drawn, hud_error)
+    if letterboxed then
+        effects:draw_letterbox(width, height)
+    else
+        local hud_drawn, hud_error = app.status_hud:draw({ hp = app.player_vitals.current_hp,
+            mana = app.player_mana.current_mana, money = app.progression.money,
+            will_charge = app.will_charge.charge }, width, height)
+        assert(hud_drawn, hud_error)
+    end
     StatusRender.draw(app.status_infliction:view(), width, height, app.hud_font)
     MessageRender.draw(app.message_controller:view(), width, height, app.hud_font)
     if app.level_up then

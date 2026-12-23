@@ -2,6 +2,8 @@
 -- whirl of the marsh cave's room (0,1).
 local Activation = require("love.app.room_story_activation_selftest")
 local App = require("love.app")
+local LiveTiles = require("love.app.live_tiles")
+local NpcSlide = require("love.game.npc_slide")
 local RoomLoad = require("love.app.room_load")
 local Slide = require("love.game.object_slide")
 
@@ -50,13 +52,37 @@ local function assert_whirl(app)
     assert(simulation.facing == facing, "it does not turn the one it carries")
 end
 
+-- An NPC set down where the whirl carried the player goes the same round at the same two pixels a tick.
+local function assert_carried_npc(app)
+    local simulation = app.simulation
+    local entry = { position = simulation.position, y = simulation.position.y, collision_flags = 0x81, direction = 8 }
+    local words, ways, ticks = LiveTiles.words(app), {}, 0
+    simulation.slide = nil
+    simulation:settle_slide(false, words)
+    NpcSlide.settle(entry, app.world, words)
+    assert(entry.slide and entry.slide == simulation.slide, "the same tiles carry both the same way")
+    for _ = 1, 600 do
+        ways[entry.slide] = true
+        local from = entry.position
+        NpcSlide.tick(entry, app.world, nil, words)
+        ticks = ticks + 1
+        assert(math.abs(entry.position.x - from.x) + math.abs(entry.position.z - from.z) == 2 / 16)
+        if not entry.slide then break end
+    end
+    assert(ticks == 600 and ways.west and ways.south and ways.east and ways.north, "it goes round and round")
+    entry.collision_flags = 0x83
+    NpcSlide.settle(entry, app.world, words)
+    assert(entry.slide == nil, "what flies is not carried")
+end
+
 function Selftest.run(filesystem, rom)
     assert_ways()
     local app = Activation.unharmed(Activation.new_session(filesystem, rom))
     Activation.finish_story(app)
     assert_stride(app)
     assert_whirl(app)
-    print("player steps: a tap walks eight pixels, and the marsh cave's whirl carries round")
+    assert_carried_npc(app)
+    print("player steps: a tap walks eight pixels, and the marsh cave's whirl carries player and NPC round")
     return true
 end
 
