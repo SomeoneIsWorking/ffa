@@ -28,7 +28,7 @@ the plan draws its steps as unwalked ground), `fall x0 x1 z top bottom`,
 `grown x z size…` (trees older or younger than the rest),
 `footbridge x0 x1 z area [jetty]` (a log bridge from west to east, `29` in the picture), `cave x z [width=N|skull]` (a mouth in that cell's south face;
 over water the river runs in; needs a `decided` for its picture cell),
-`span x0 x1 z area` (a plank bridge on struts, high over water), `ivy x z top bottom` (vine in rock nobody climbs, between two heights),
+`span x0 x1 z area` (a plank bridge on struts, high over water or a chasm), `ivy x z top bottom` (vine in rock nobody climbs, between two heights),
 `flowers x z…` (walked through), `gangway x z0 z1 north south row rows=N landing=Z` (a timber stair down a cliff to `landing`, then a hung deck; `z0`-`z1` are
 the cells between its two grounds, `row` and `rows` its picture rows), `vault x z` (a shut door in that cell's south face; needs a `decided`), on the sands `ripples|shells|bones|pit x z…` (walked through) and `driftwood|obelisk x z…` (not), plants `tree|fellable|bush|aloe|thistle|palm|thorn|drift|mound|snowpine|snag|marshleaf|shell|boulder|post|palisade|entrance x z…` in world cells (`StageRecords.PLANTS`), `stone x z size…`,
 `pool x z width length…` (a marsh's shallow water, waded through; the sizes are its reach from the middle), `vapour x z size over…` on a chasm's floor (ground below -4 lies in the dark), villages `house|well|sapling`,

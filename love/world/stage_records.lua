@@ -245,7 +245,10 @@ function Parser.span(stage, row, where)
     local span = { kind = "span", x = tonumber(row[2]), x1 = tonumber(row[3]), z = tonumber(row[4]), area = assert(stage.areas[row[5]], where) }
     assert(stage:area_at(span.x - 1, span.z) == span.area and stage:area_at(span.x1 + 1, span.z) == span.area,
         where .. ": the span ends on other ground")
-    for x = span.x, span.x1 do assert(stage:area_at(x, span.z).kind == "water", where .. ": the span crosses no water") end
+    for x = span.x, span.x1 do
+        local under = stage:area_at(x, span.z)
+        assert(under.kind == "water" or under.level <= span.area.level - 4, where .. ": the span crosses neither water nor a chasm")
+    end
     span.y, span.water = span.area.level, stage:area_at(span.x, span.z).level
     stage.highland[#stage.highland + 1] = span
 end
