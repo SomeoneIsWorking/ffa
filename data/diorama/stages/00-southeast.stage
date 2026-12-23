@@ -1,0 +1,208 @@
+# Kett's manor, the marsh and the fields before them: map $00, rooms x 9-12, y 8-11, designed by hand
+# (docs/plans/0188-hand-designed-3d-map.md, data/diorama/stages/README.md). Edit it as a map.
+#
+# How FFA's picture was read
+# - All of it is low land at -1, picture row = z + 1, cut by one river that comes in at the north-east and goes out in the south.
+# - The castle's door (105, row 74) loads map $03, Kett's ("Welcome to Kett's. Rooms ahead are occupied"). The hatched ground ($24) before it is
+#   its garden, unmown for years: long grass on both sides of the path to the door.
+# - The hatched ground east of the river is the marsh ("It's swampy ahead", says the axe's seller): sedge on wet ground, standing
+#   water, and $45, a big-leaved marsh plant that blocks the way.
+# - The cave at (92, row 90) loads map $0A, by its place the "Cave of Marsh" the people of Kett's speak of; $49 before it is broken stone fallen from its cliff.
+# - The hut's door (107, row 84) loads map $04.
+# - The shelf of the southern sheet (1) ends here at x 96. The two small ledges on the river's banks are 1 as well: their stairs count 2.
+# What was decided
+# - The marsh's pools are invented. They are shallow and waded through, since FFA walks there; most lie where the big leaves grow.
+# - The shelf's ridge rises to 3 against the manor's west tower. The marsh's rock is one ridge at 2 with a spur at 3 running south.
+#   No rock right south of a walk is higher than one level over it, or it would hide the player.
+# - The manor is lower (wall 3) and shallower than the other castles, because FFA walks close behind it.
+# - Firs, ivy and stones on the rock are invented.
+#
+# Borders, for the next sheets (picture row on low land = z + 1)
+# - East, x 129: river at z 63, marsh -1 from z 64, an outcrop of 1 at z 69-72 whose eastern half is still to come, marsh z 73-77, the
+#   ridge at z 78 (0) and 79-82 (2), marsh z 83-84, a ridge at z 85-86 (2), 87-90 (3) and 91-92 (2), river z 93, and at z 94 (0) a
+#   stand-in for the corner of the great walled building that FFA draws from row 95 on.
+# - South, z 94 (row 95): rock 1 at x 90-91, 0 at x 92-98, 1 at x 99-102, meadow and wood -1 at x 103-127, river x 128. The rock is the
+#   northern half of a hill that FFA ends at row 98; it may rise southward.
+# - West, x 90, z 87-94: the cave's mountain (3) runs into the far southern sheet's ridge (2), and its green spur (1) into that sheet's.
+stage southeast map=00 rooms=9,8:12,11 origin=90,63 colours=hillside
+
+colour sedge $24
+colour marshleaf $45
+colour lawn $49
+colour castle $55 $54 $09 $0a $58 $79 $1f
+colour hut-face $29
+colour tree $7f
+
+#    letter name      level  picture row  ground
+area p plain    -1     $00  -1 walk
+area u south-shelf 1   $00  1  walk
+area h southeast-ledge 1 $00 1 walk
+area g southeast-garden -1 $24 -1 walk growth=rank
+area m southeast-marsh -1 $24 -1 walk growth=sedge
+area e southeast-scree -1 $49 -1 walk growth=scree
+area ~ river    -1.25  $17  -  water
+area b southeast-yard -1 $00 - rock
+area v south-trough -1 $00  -  rock
+area 0 south-rock-0 0  $41  -  rock
+area 1 south-rock-1 1  $41  -  rock
+area 2 south-rock-2 2  $41  -  rock
+area 3 south-rock-3 3  $41  -  rock
+area 4 south-rock-4 4  $41  -  rock
+area c southeast-green-0 0 $00 - rock
+area a south-green-1 1 $00  -  rock
+area d south-green-2 2 $00  -  rock
+area f southeast-green-3 3 $00 - rock
+
+#        x 90        100       110       120
+#          |         |         |         |
+plan 63  pppppppppppppppppppppppppppppppp~~~~~~~~
+plan 64  pppppppppppppppppppppppppppppppp~mmmmmmm
+plan 65  pppppppppppppppppppppppppppppppp~mmmmmmm
+plan 66  pppppppppppppppppppppppppppppppp~mmmmmmm
+plan 67  pppppppppppppppppppppppppppppppp~mmmmmmm
+plan 68  pppppppppppppppppppppppppppppppp~mmmmmmm
+plan 69  pppppppppppppppppppppppppppppppp~mmmmmm1
+plan 70  pppppppppppppppppppppppppppppppp~0000m11
+plan 71  vvvvvvvvvvvvbbbbbbbppppppppppppp~1111m11
+plan 72  32dddd3fff33bbbbbbbppppppppppppp~mmmmmm1
+plan 73  222dd2333333bbbbbbbppppp~~~~~~~~~mmmmmmm
+plan 74  uuuuuu3ppppggggpgggppppp~mmmmmmmmmmmmmmm
+plan 75  uuuuuuuppppggggpgggppppp~mmmmmmmmmmmmmmm
+plan 76  uuuppppppppggggpppgppppp~mmmmmmmmmmmmmmm
+plan 77  ppppppppppppgggggppppppp~mmmmmmmmm0000mm
+plan 78  pppppppppppppppppppppppp~cccc000000cccc0
+plan 79  ppppppppppppppppppppcccc~2ddd2222dddd222
+plan 80  p~~~~~~~~~~~~~ppppppdddd~2ddd332mmmmmm22
+plan 81  p~ppppppppppp~ppppppdddd~2dddffmmmmmmmm2
+plan 82  p~ppppppppppp~ppbbbpdhhh~mhhhffmmmmmmmm2
+plan 83  p~ppppppppppp~pppppphhhh~mhhhffmmmmmmmmm
+plan 84  p~ppppppppppp~pppppppppp~mmmm33mmmmmmmmm
+plan 85  ~~11ppppppppp~~~~~~~~~~~~mmmm220mmmmmmm2
+plan 86  111111pppppppppppppppppp~mmmm2dd22mmmm22
+plan 87  333333pppppppppppppppppp~mmmm22222mmmm23
+plan 88  3ffff3pppppppppppppppppp~mmmm22mmmmmmmm3
+plan 89  333333pppppppppppppppppp~mmmmmmmmmmmmmm3
+plan 90  33eeeepppppppppppppppppp~mmmmmmmmmmmmmm3
+plan 91  2eeepppppppppppppppppppp~~~~~~~~~~~~~~~2
+plan 92  aeeppppppppppppppppppppppppppppppppppp~2
+plan 93  a1ppppppp11ppppppppppppppppppppppppppp~~
+plan 94  11cccc0001aa1ppppppppppppppppppppppppp~0
+
+# The river's bends and the banks.
+wedge 122 63 sw p
+wedge 114 73 nw p
+wedge 122 73 se m
+wedge 91 80 nw p
+wedge 103 80 ne p
+wedge 91 85 se p
+wedge 103 85 sw p
+wedge 114 91 sw p
+wedge 128 91 ne m
+# The shelf, the ridge and the ledges.
+wedge 96 75 se p
+wedge 92 76 se p
+wedge 101 73 se p
+wedge 110 82 se h
+wedge 110 83 sw p
+wedge 113 83 se p
+wedge 116 83 sw m
+# The marsh's outcrops, its ridge and the spur.
+wedge 129 69 nw m
+wedge 123 70 nw m
+wedge 126 70 ne m
+wedge 123 71 sw m
+wedge 126 71 se m
+wedge 128 70 nw m
+wedge 128 71 sw m
+wedge 129 72 sw m
+wedge 124 77 nw m
+wedge 127 77 ne m
+wedge 115 78 nw m
+wedge 121 80 se m
+wedge 128 80 sw m
+wedge 115 81 sw m
+wedge 129 82 sw m
+wedge 121 85 ne m
+wedge 123 86 ne m
+wedge 123 87 se m
+wedge 119 88 sw m
+wedge 120 88 se m
+wedge 129 85 nw m
+wedge 128 86 nw m
+wedge 128 87 sw m
+# The mountain of the marsh cave.
+wedge 92 85 nw ~
+wedge 93 85 ne p
+wedge 95 86 ne p
+wedge 95 89 se p
+wedge 91 90 se e
+wedge 91 93 ne p
+wedge 99 93 nw p
+wedge 100 93 ne p
+wedge 102 94 ne p
+
+climb stairs 111 83 h p    # 2 tiles
+climb stairs 117 83 h m    # 2
+
+footbridge 103 103 84 p
+footbridge 114 114 76 p
+bridge 111 85 85 p p 86
+
+castle 102 108 73 p 105 wall=3 depth=2
+hut 106 108 83 p 107
+cave 92 89
+
+pool 125.4 66.7 2.2 1.6  128.3 67.6 0.9 0.5  124.3 73.6 1.7 0.9  120 75.4 2.9 1  127 75.6 1.5 0.8  116.8 77.1 0.8 0.4
+pool 126 81.9 2.1 1.1  122.8 84.1 1.6 0.8  126.6 85.2 1.8 0.8  117.2 87.4 1.3 0.8  125.6 88 1 0.5  122.8 89.7 1.9 0.8
+pool 127.2 90.1 1.5 0.6  116.7 89.9 0.8 0.4  127.6 70.6 0.4 0.3
+
+# Standing plants, FFA's own places.
+tree 109 71  109 72  109 73  99 74  100 74  109 74  99 75  100 75  109 75  99 76  100 76  109 76  98 77  99 77
+tree 100 77  101 77  90 78  91 78  92 78  93 78  94 78  95 78  96 78  97 78  98 78  99 78  100 78  101 78  102 78
+tree 103 78  104 78  105 78  106 78  107 78  108 78  109 78  110 84  110 86  98 87  99 87  100 87  101 87  103 87
+tree 104 87  105 87  106 87  107 87  108 87  109 87  110 87  99 88  100 88  101 88  105 88  109 88  110 88  103 89
+tree 105 89  109 89  110 89  99 90  100 90  101 90  102 90  103 90  109 90  110 90  99 91  100 91  104 91  105 91
+tree 106 91  108 91  109 91  110 91  99 92  100 92  105 92  108 92  109 92  110 92  107 93  108 93  109 93  110 93
+tree 111 93  105 94  106 94  107 94  108 94  109 94  110 94  111 94  112 94  113 94  114 94  115 94  116 94  117 94
+tree 118 94  119 94  120 94  121 94  124 94  125 94
+fellable 103 88  104 88  104 89  104 90  105 90  101 91  102 91  103 91  107 91  101 92  102 92  106 92  107 92
+fellable 101 93  102 93  105 93  106 93
+bush 90 63  91 63  92 63  93 63  94 63  95 63  96 63  98 63  99 63  100 63  101 63  104 63  105 63  106 63  107 63
+bush 108 63  109 63  110 63  111 63  112 63  115 63  116 63  117 63  118 63  119 63  120 63  121 63  90 64  109 64
+bush 110 64  111 64  112 64  115 64  116 64  117 64  118 64  119 64  120 64  121 64  90 65  92 65  97 65  99 65
+bush 100 65  102 65  106 65  107 65  104 66  109 66  110 66  111 66  112 66  115 66  116 66  117 66  118 66  119 66
+bush 120 66  104 67  109 67  110 67  111 67  112 67  115 67  116 67  117 67  118 67  119 67  120 67  90 68  92 68
+bush 97 68  99 68  100 68  102 68  106 68  107 68  109 68  110 68  111 68  112 68  115 68  116 68  117 68  118 68
+bush 119 68  120 68  90 69  90 70  91 70  92 70  93 70  94 70  95 70  96 70  97 70  98 70  99 70  100 70  101 70
+bush 102 70  103 70  104 70  105 70  106 70  107 70  108 70  109 70  110 70  111 70  112 70  115 70  116 70  117 70
+bush 118 70  119 70  120 70  110 71  111 71  112 71  115 71  116 71  117 71  118 71  119 71  120 71  110 72  111 72
+bush 112 72  110 73  111 73  112 73  113 73  110 74  111 74  110 75  110 76  110 78  111 78  112 78  113 78  90 79
+bush 91 79  92 79  93 79  94 79  95 79  96 79  97 79  98 79  99 79  100 79  101 79  102 79  103 79  104 79  105 79
+bush 106 79  107 79  108 79  109 79  90 80  107 80  108 80  109 80  90 81  108 81  109 81  90 82  94 82  95 82
+bush 96 82  109 82  90 83  98 83  99 83  100 83  101 83  109 83  90 84  95 84  96 84  98 84  99 84  100 84  101 84
+bush 108 84  109 84  98 85  99 85  100 85  101 85  98 86  99 86  100 86  101 86  103 86  104 86  105 86  106 86
+bush 107 86  108 86  109 86
+marshleaf 125 65  126 65  124 66  125 66  126 66  124 67  125 67  123 72  124 72  125 72  123 73  124 73  117 74
+marshleaf 118 74  119 74  120 74  121 74  122 74  123 74  118 75  119 75  120 75  121 75  125 80  126 80  127 80
+marshleaf 123 81  124 81  125 81  126 81  127 81  128 81  124 82  125 82  121 83  122 83  123 83  124 83  123 84
+marshleaf 124 84  125 84  126 84  125 85  126 85  127 85  128 85  122 89  123 89  127 89  128 89  126 90  127 90
+marshleaf 128 90
+post 95 75  113 82  115 84
+
+# Invented: firs and rocks on the ridges' green shelves and behind the shelf's ridge.
+tree 91 71  93 71  93 72  95 72  93 73  97 72  99 72
+tree 110 80  112 80  113 81  116 79  118 80  117 81  125 79  126 79
+tree 120 82  119 81  121 86  91 88  93 88  90 92  93 94  95 94  100 94
+stone 90.5 73.5 0.5  92.4 72.5 0.4  96.4 72.6 0.6  98.6 73.5 0.5  100.6 72.5 0.7  95.4 73.5 0.4
+stone 110.6 79.6 0.4  111.5 81.5 0.5  112.5 79.5 0.35  115.6 80.4 0.6  115.4 79.5 0.4  120.4 84.4 0.6  119.5 86.5 0.7  122.4 86.6 0.6  122.6 87.4 0.35
+stone 122.5 79.5 0.7  123.4 79.5 0.4  121.5 78.5 0.5  129.5 79.6 0.7  129.4 81.5 0.5  129.5 87.6 0.8  129.4 89.5 0.5  129.5 90.7 0.4
+stone 124.6 71.4 0.8  125.4 71.5 0.5  129.4 70.6 0.8  124.5 70.5 0.4  90.6 87.5 0.7  92.6 87.4 0.5  94.6 87.6 0.6  90.4 90.6 0.5  97.5 94.5 0.5  99.6 94.5 0.7
+
+ivy 124 79 2 0.2
+ivy 98 73 3 0.6
+ivy 94 89 3 0.4
+
+# Where the walked ground leaves FFA's collision on purpose: picture x and row, and why.
+decided 105 74 the castle's door is its front
+decided 107 84 the hut's door is its front
+decided 92 90 the cave is entered by touching its mouth

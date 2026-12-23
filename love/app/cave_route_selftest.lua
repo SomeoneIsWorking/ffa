@@ -1,24 +1,25 @@
--- The Mattock cave 0D through the App (issues 0172, 0175): from the New Game spawn the player walks
--- onto 00(9,6)'s cave mouth, whose touch (script_039c) loads 0D(0,7), and north through 0D(0,6) to
--- 0D(0,5)'s south doorway, where the rocks stop the walk. script_039b loads 0D(0,5); the Mattock
--- (item $3E, attackFrames[$46]) clears a rock through attackTile 01:526D, the player walks south
--- through the whole cave onto 0D(0,7)'s exit touch (script_039e) back to 00(9,6), and a reload
--- draws the rock again.
+-- The Mattock cave 0D through the App (issues 0172, 0175): from the New Game spawn the player climbs to 00(9,5)'s cave
+-- mouth, whose touch (script_039b) loads 0D(0,5), where rocks close the way south. The Mattock (item $3E, attackFrames[$46])
+-- clears one through attackTile 01:526D, and the player walks south through the whole cave onto 0D(0,7)'s exit touch
+-- (script_039e) to 00(9,6), the land the shrubs close to the spawn. Its mouth (script_039c) leads back in and north to
+-- 0D(0,5)'s south doorway, where the rock has been drawn again.
 local App = require("love.app")
 local Activation = require("love.app.room_story_activation_selftest")
 local MapHeader = require("love.assets.map_header")
-local Program = require("love.assets.room_story_program")
 local Reach = require("love.game.navigation_reach")
 local RoomLoadTest = require("love.app.room_load_selftest")
 local RoomTouch = require("love.app.room_touch_selftest")
 local ScriptPointers = require("love.assets.script_pointers")
-local RoomFlow = require("love.app.room_flow")
 
 local Selftest = {}
 
 local CAVE = 0x0D
 local MATTOCK = 0x3E
 local ROCK = { x = 4, z = 6, metatile = 0x2C }
+-- Below 00(9,6)'s mouth, in 0D(0,5)'s south doorway, and north of its rock, as room and source pixels.
+local LOWER_MOUTH = { room_x = 9, room_z = 6, x = 104, y = 40 }
+local SOUTH_DOORWAY = { room_x = 0, room_z = 5, x = 72, y = 120 }
+local NORTH_OF_ROCK = { room_x = 0, room_z = 5, x = 72, y = 88 }
 local KEYS = { right = "right", left = "left", up = "up", down = "down" }
 
 local function source(app)
@@ -83,42 +84,27 @@ local function rock_tile(app)
     return art.rooms[MapHeader.room_index(art, 0, 5)][ROCK.z * 10 + ROCK.x + 1]
 end
 
-local function load_cave_top(app, rom)
-    local script = assert(ScriptPointers.source_for_index(rom, 0x039B))
-    local decoded = Program.decode_set(rom, { script })
-    assert(decoded.ok, decoded.error)
-    local started = RoomFlow.start_story(app, app.room_session.current, { source = script, programs = decoded.programs },
-        { player_facing = 0x04, collision_flags = 0xC9 })
-    assert(started.ok, started.error)
-    RoomLoadTest.run_story(app)
-    assert_at(app, CAVE, 0, 5, 136, 32, "script_039b's load")
-    assert(rock_tile(app) == ROCK.metatile and app.world.closed["4,46"], "0D(0,5)'s rock (4,6) is a closed gate")
-end
-
--- New Game, the walk to 00(9,6)'s cave mouth and its touch into 0D(0,7), through App:update.
+-- New Game, the walk to 00(9,5)'s cave mouth and its touch into 0D(0,5), through App:update.
 function Selftest.walk_into_cave(filesystem, rom)
     local app = Activation.new_session(filesystem, rom)
     Activation.finish_story(app)
-    local steps = walk_to(app, { room_x = 9, room_z = 6, x = 104, y = 40 }, on_touch(9, 6, 6, 1))
-    touch(app, rom, 0x039C, "up", 1)
-    assert_at(app, CAVE, 0, 7, 136, 112, "script_039c's load")
+    assert(RoomTouch.path_to(app, LOWER_MOUTH, function() return false end) == nil,
+        "FFA's shrubs keep the spawn from 00(9,6)'s mouth, which only the cave leads to")
+    local steps = walk_to(app, { room_x = 9, room_z = 5, x = 104, y = 88 }, on_touch(9, 5, 6, 4))
+    touch(app, rom, 0x039B, "up", 1)
+    assert_at(app, CAVE, 0, 5, 136, 32, "script_039b's load")
+    assert(rock_tile(app) == ROCK.metatile and app.world.closed["4,46"], "0D(0,5)'s rock (4,6) is a closed gate")
     return app, steps
 end
 
 function Selftest.run(filesystem, rom)
     local app, steps = Selftest.walk_into_cave(filesystem, rom)
-    local exit_touch = on_touch(0, 7, 8, 6)
-    -- The arrival (8.5, 7.0) is on the edge of AoM's south wall row; the first step is north.
-    walk(app, "up")
-    assert(source(app).y < 112, "the player steps north off script_039c's arrival")
-    local doorway = walk_to(app, { room_x = 0, room_z = 5, x = 72, y = 120 }, exit_touch)
-    assert(RoomTouch.path_to(app, { room_x = 0, room_z = 5, x = 72, y = 88 }, exit_touch) == nil,
-        "0D(0,5)'s rocks close its south doorway to the cave below")
+    local exit_touch, anywhere = on_touch(0, 7, 8, 6), function() return false end
+    assert(RoomTouch.path_to(app, SOUTH_DOORWAY, exit_touch) == nil, "0D(0,5)'s rocks close its south doorway")
 
-    load_cave_top(app, rom)
     local given = app.inventory:give_item(MATTOCK)
     assert(given.ok and given.added and app.inventory:equip_item(MATTOCK))
-    walk_to(app, { room_x = 0, room_z = 5, x = 72, y = 88 }, function() return false end)
+    walk_to(app, NORTH_OF_ROCK, anywhere)
     walk(app, "down")
     -- FFA's probe at y 96 tests 8px row 12, the rock's metatile row 6, and stops the player there.
     assert(source(app).y == 96, "the rock at (4,6) stops the walk south at the edge of metatile row 6")
@@ -138,11 +124,20 @@ function Selftest.run(filesystem, rom)
     touch(app, rom, 0x039E, "down", 2)
     assert_at(app, 0x00, 9, 6, 104, 32, "script_039e's return")
 
-    load_cave_top(app, rom)
-    print(string.format("cave route: %d half-cell steps to 00(9,6)'s mouth, script_039c into 0D(0,7), %d north "
-        .. "through 0D(0,6) to 0D(0,5)'s rock-closed south doorway; in 0D(0,5) the Mattock (type $46) clears rock "
-        .. "(4,6) through attackTile 01:526D, the player walks %d south through the cave onto script_039e back to "
-        .. "00(9,6), and script_039b's reload draws the rock again", steps, doorway, crossing))
+    walk(app, "down")
+    -- Stepping off the mouth runs its script too, which loads nothing on the way out.
+    if story_active(app) then Activation.finish_story(app) end
+    touch(app, rom, 0x039C, "up", 1)
+    assert_at(app, CAVE, 0, 7, 136, 112, "script_039c's load")
+    -- The arrival (8.5, 7.0) is on the edge of AoM's south wall row; the first step is north.
+    walk(app, "up")
+    assert(source(app).y < 112, "the player steps north off script_039c's arrival")
+    local doorway = walk_to(app, SOUTH_DOORWAY, exit_touch)
+    assert(rock_tile(app) == ROCK.metatile and RoomTouch.path_to(app, NORTH_OF_ROCK, exit_touch) == nil,
+        "entering 0D(0,5) again draws the rock again, and it closes the way north")
+    print(string.format("cave route: %d half-cell steps to 00(9,5)'s mouth, script_039b into 0D(0,5), where the Mattock (type $46) "
+        .. "clears rock (4,6) through attackTile 01:526D; %d south through the cave onto script_039e to 00(9,6); its mouth's "
+        .. "script_039c leads back in, %d north to 0D(0,5)'s south doorway, and the rock is there again", steps, crossing, doorway))
     return true
 end
 

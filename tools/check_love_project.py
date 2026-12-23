@@ -287,6 +287,7 @@ LUA_FILES = (
     "love/render/stage_gpu.lua",
     "love/render/stage_grove.lua",
     "love/render/stage_highland.lua",
+    "love/render/stage_marsh.lua",
     "love/render/stage_models.lua",
     "love/render/stage_furniture.lua",
     "love/render/stage_castle.lua",

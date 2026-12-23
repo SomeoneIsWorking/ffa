@@ -11,6 +11,7 @@ local StageFrost = require("love.render.stage_frost")
 local StageFurniture = require("love.render.stage_furniture")
 local StageGrove = require("love.render.stage_grove")
 local StageHighland = require("love.render.stage_highland")
+local StageMarsh = require("love.render.stage_marsh")
 local StageModels = require("love.render.stage_models")
 local StageSkull = require("love.render.stage_skull")
 local StageSnow = require("love.render.stage_snow")
@@ -355,7 +356,7 @@ function Builder:each_walked(visit)
 end
 
 -- The files that model plants, each kind in one of them.
-local PLANT_MODELS = { StageModels, StageGrove, StageSnow, StageFrost, StageHighland, StageVillage }
+local PLANT_MODELS = { StageModels, StageGrove, StageSnow, StageFrost, StageHighland, StageMarsh, StageVillage }
 
 function Builder:plant(plant, vertices)
     for _, models in ipairs(PLANT_MODELS) do
@@ -462,6 +463,10 @@ function StageGeometry.chunks(field)
             table.insert(chunk.standing, { model = models[kind or thing.kind], thing = thing })
             -- What is wider or taller than its chunk is drawn as long as any of it shows.
             if thing.y1 then chunk.x1, chunk.high = math.max(chunk.x1, thing.x1 + 1), math.max(chunk.high, thing.y1) end
+            if thing.kind == "pool" then
+                chunk.x0, chunk.x1 = math.min(chunk.x0, thing.x - thing.width), math.max(chunk.x1, thing.x + thing.width)
+                chunk.z0, chunk.z1 = math.min(chunk.z0, thing.z - thing.length), math.max(chunk.z1, thing.z + thing.length)
+            end
         end
     end
     stand(stage.huts, StageModels, "hut", "x0")
@@ -473,6 +478,7 @@ function StageGeometry.chunks(field)
     stand(stage.stones, StageModels, "stone", "x")
     stand(stage.highland, StageHighland, nil, "x")
     stand(stage.vapours, StageChasm, "vapour", "x")
+    stand(stage.pools, StageMarsh, "pool", "x")
     stand(stage.caves, StageCave, "cave", "x")
     stand(stage.skulls, StageSkull, "skull", "x")
     stand(stage.footbridges, StageFootbridge, "footbridge", "x0")
@@ -483,7 +489,7 @@ end
 -- caller that spreads the work over frames.
 function StageGeometry.build(chunk, pause)
     local stage = chunk.stage
-    chunk.solid, chunk.water_tops, chunk.water_falls = {}, {}, {}
+    chunk.solid, chunk.water_tops, chunk.water_falls, chunk.pools_wet = {}, {}, {}, {}
     for _, at in ipairs(chunk.cells) do
         local x, z, cell = at.x, at.z, at.cell
         chunk:top(x, z, cell, cell.area)
@@ -494,6 +500,7 @@ function StageGeometry.build(chunk, pause)
         if cell.area.top == PICTURES.grass and not stage.indoors and not cell.corner and not chunk.huts[Stage.key(x, z)] then
             StageModels.grass(chunk, x, z, cell.area.level, chunk:light(x + 0.5, cell.area.level, z + 0.6))
         end
+        if cell.area.growth and not cell.corner then StageMarsh.GROWTHS[cell.area.growth](chunk, x, z, cell.area.level) end
         if cell.area.top == StageSnow.GROUND and not cell.corner then StageSnow.ground(chunk, x, z, cell.area.level) end
         if pause then pause() end
     end
