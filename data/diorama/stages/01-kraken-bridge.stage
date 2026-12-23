@@ -21,6 +21,7 @@ area v kraken-bridge-lake     -3     $17  -   water
 area H kraken-bridge-high-rock 6      $0c  -   rock face=$41
 area W kraken-bridge-far-rock 8      $0c  -   rock face=$41
 area m kraken-bridge-rock-wall 4      $0c  -   rock face=$41
+area f kraken-bridge-stairfoot 0  $05  -   rock
 area 1 kraken-bridge-rock1    1      $41  -   rock growth=scree
 area 2 kraken-bridge-rockm1   -1     $41  -   rock growth=scree
 area 3 kraken-bridge-rock0h5  0.5    $41  -   rock growth=scree
@@ -42,7 +43,7 @@ plan 54  HHHHHHHHHHHHHHHHHvvvvvvvvvHHHHHHHHHHHHHHHH
 plan 55  HHHHHHHHHHHhhhHvvvvvvvvvvvvvHHHHHHHHHHHHHH
 plan 56  HHHHHHHHHHHhhhHvvvvvvvvvvvvvHmHHHHHHHHHHHH
 plan 57  HHHHHHHHHHHmhmmvvvvvvvvvvvvvHmHHHHHHHHHHHH
-plan 58  HHHHHHHHHHHm3m1vvvvvvvvvvvvv1LHHHHHHHHHHHH
+plan 58  HHHHHHHHHHHmfm1vvvvvvvvvvvvv1LHHHHHHHHHHHH
 plan 59  HHHHHHHHHHmHLLvvvvvvvvvvvvvvvLmmHHHHHHHHHH
 plan 60  HHHHHHHHHHm2L22vvvvvvvvvvvvv22mmHHHHHHHHHH
 plan 61  HHHHHHHHHH44442vvvvvvvvvvvvv2222HHHHHHHHHH

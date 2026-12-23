@@ -57,11 +57,21 @@ local function clear(builder, x, z)
     return math.huge
 end
 
+-- Whether a path or stairs run right beside a cell: no peak leans over them.
+local function beside_way(builder, x, z)
+    for _, side in ipairs({ x - 1, x + 1 }) do
+        local cell = builder.stage.cells[Stage.key(side, z)]
+        if cell and cell.area.kind == "walk" or builder:stairs_at(side, z) or builder:stairs_at(side, z - 1) then return true end
+    end
+    return false
+end
+
 local function crags(builder, x, z, level)
     -- A great peak to every few cells, lesser ones crowding round it.
-    local great = chance(x, z, 391) > 0.74
+    local great = chance(x, z, 391) > 0.74 and not beside_way(builder, x, z)
     local radius, high = great and 1.05 or 0.5 + 0.14 * chance(x, z, 392), great and 1.9 + 1.2 * chance(x, z, 394) or 0.5 + 0.7 * chance(x, z, 394)
     high = math.min(high, clear(builder, x, z))
+    if beside_way(builder, x, z) then radius = 0.4 end
     peak(builder, x + 0.3 + 0.4 * chance(x, z, 390), level, z + 0.3 + 0.3 * chance(x, z, 393), radius, high, 395)
     if not great and chance(x, z, 396) > 0.55 then
         peak(builder, x + chance(x, z, 397), level, z + 0.75, 0.32, 0.3 + 0.45 * chance(x, z, 398), 399)

@@ -18,6 +18,7 @@ colour rock    $33 $41
 area U stair-ledges-upper     6      $05  5   walk
 area M stair-ledges-middle    4      $05  3   walk
 area L stair-ledges-lower     0      $05  0   walk
+area f stair-ledges-stairfoot 0  $05  -   rock
 area 1 stair-ledges-rock13    13     $41  -   rock growth=crags
 area 2 stair-ledges-rock11h5  11.5   $41  -   rock growth=crags
 area 3 stair-ledges-rock9     9      $41  -   rock growth=crags
@@ -54,7 +55,7 @@ plan 54  55555443334444433333334444444555
 plan 55  555555333444MMM33333444444455555
 plan 56  555555333444MMM9UUU9944333555555
 plan 57  555555333444AMMMMMMM444333555555
-plan 58  55555333444DDADFFFFFF44433355555
+plan 58  55555333444DDAfFFFFFF44433355555
 plan 59  444444999AAEEELAAAAAAAA999444444
 plan 60  4444444999AALLLLLLLLAA9994444444
 plan 61  4444444999AALLLLLLLLAA9994444444

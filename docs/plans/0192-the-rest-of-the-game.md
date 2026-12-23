@@ -83,3 +83,8 @@ wall beside them, as FFA draws them; only those before the far wall climb north.
   `growth=rubble` of map $0F); a peak never rises so high that it hides ground the player walks on behind it (`love/render/stage_crag.lua`).
 - Corrected by the user: vines ended as if cut. `love/render/stage_vine.lua` gives them ends: the stem creeps over the edge and thins out on the
   turf, roots in a clump of young leaves at the foot, and tapers to a tip where it hangs free on a wall.
+- Corrected by the user: the bridge from west to east had seams and ugly posts, and its first repair, smooth boards with turned posts, moved
+  too far from FFA. It is FFA's bridge now: its own picture without gaps, three uneven slats to a cell standing up a little, no rail
+  (`love/render/stage_highland.lua`). A thing given a body still has to resemble FFA's drawing of it, pixels and all.
+- Rock had been laid over the lower part of four stairs, so the way looked blocked; a stage that
+  does so no longer loads (`love/world/stage_records.lua`), and no peak leans over stairs or a path beside it.
