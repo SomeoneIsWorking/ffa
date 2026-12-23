@@ -1,7 +1,7 @@
 ---
 id: 21
 title: DX colour image renders garbled though its game logic runs correctly
-status: partial
+status: open
 symptom: The DX image's title screen is a frozen mess of red blocks and text fragments, identical at frames 300/1200/5000, while the base ROM on the same CGB machine renders perfectly
 tags: dx,cgb,render
 created: 2026-08-06

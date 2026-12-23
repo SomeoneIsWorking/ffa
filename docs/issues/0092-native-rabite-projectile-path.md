@@ -1,7 +1,7 @@
 ---
 id: 92
 title: Native projectile paths are source-family bounded
-status: partial
+status: open
 symptom: The native session stopped at NPC action $02 instead of adapting the FFA projectile spawn and movement path
 tags: native-game,combat,projectile,assets
 created: 2026-08-29
