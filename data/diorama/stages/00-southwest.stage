@@ -1,0 +1,355 @@
+# The palace in the sands, the western sea, the oasis and the far island: map $00, rooms x 0-2, y 8-15, designed by hand
+# (docs/plans/0188-hand-designed-3d-map.md, data/diorama/stages/README.md). Edit it as a map.
+#
+# How FFA's picture was read
+# - All of it is low land at -1, picture row = z + 1. Its rocks stand on that.
+# - The castle's gate loads 0E(1,5). Its one row of steps is a drop of 1, so its terrace is 0; the steps run out a whole cell
+#   (`depth=1`), which gives the terrace row -1. Castles elsewhere guard mountains; this one is a palace of the sands.
+# - The vine at (7, rows 62-66) is five tiles, so the ledge above it is at 4, picture row = z - 4.
+# - $7b at (5, row 68) is a landing on the sea; the hut at x 6-8 is a shop, 03(0,0).
+# - The pond between the rocks at x 20-29 is an oasis. Walking a figure of eight round the palms at (25, row 99) and (27, row 99)
+#   makes the story open a cave ($4c) at (27, row 97): the rock there is a cliff of 2 for its mouth.
+# - On the island, $4b at (7, row 114) is a shaft into 01(1,7), and the cave leads to 0B(7,6). Only the Chocobot comes here.
+# What was decided
+# - The road: FFA draws bare sand between the palms; here it is paved, from the gap in the eastern rocks to the steps.
+# - Invented: the domes, banners and obelisks, the mesas' heights (0 to 5) and all that grows on them, the sea stacks and stones,
+#   the shoal south of the beach, six cells of sea past FFA's last row, and what lies on the sand.
+# - Rock right south of a walk is 0 high and gains about 1 a cell, or it hides the player.
+#
+# Borders, for the next sheets (picture row on low land = z + 1)
+# - North, z 63 (row 64), x 0-29: sea `river` to x 3, the ledge `southwest-ledge` (4, row 4) at x 4-8, which goes on north from picture
+#   row 58 (z 62), rock 4 at x 9, the palace's back at x 10-19 (its wall ends at 6, its domes near 10), rock 4 at x 20-22, 2 at x 23-29.
+# - West and south: sea, to the edge of the world. East: `00-south` and `00-farsouth`.
+stage southwest map=00 rooms=0,8:2,15 origin=0,63 colours=hillside
+
+# $1d and $1e are pictures map $00 never shows: the domes' glaze, and gold.
+colour castle $55 $54 $09 $0a $79 $1f
+colour village $58
+colour glaze $1d
+colour fire $1e
+colour hut-face $29 $7b
+colour rock $0c
+colour palm $47
+
+#    letter name       level  picture row  ground
+area p plain       -1    $00  -1 walk
+area s south-sand  -1    $05  -1 walk
+area ~ river       -1.25 $17  -  water
+area L southwest-ledge 4 $00  4  walk
+area T southwest-terrace 0 $58 -1 walk face=$55
+area a southwest-avenue -1 $58 -1 walk
+area q southwest-yard -1 $00  -  rock
+area k southwest-shoal -1.125 $05 - rock
+area 0 southwest-rock-0 0 $41 -  rock
+area 1 southwest-rock-1 1 $41 -  rock
+area 2 southwest-rock-2 2 $41 -  rock
+area 3 southwest-rock-3 3 $41 -  rock
+area 4 southwest-rock-4 4 $41 -  rock
+area 5 southwest-rock-5 5 $41 -  rock
+area b southwest-mesa-1 1 $05 -  rock
+area d southwest-mesa-2 2 $05 -  rock
+area u southwest-dune -1 $05  -  rock
+area g southwest-green-1 1 $00 - rock
+area h southwest-green-2 2 $00 - rock
+
+#         x 0         10        20
+#           |         |         |
+plan 63   ~~~~LLLLL4TTTTTTTTTT4442222222
+plan 64   ~~~~LLLLL4TTTTTTTTTT333ppppppp
+plan 65   ~~~~3LLLL4TTTTTTTTTT33ppsssspp
+plan 66   ~~~~110pp4TTTTTTTTTT31sssssssp
+plan 67   ~~~~~~ppp4TTTTTTTTTT31sssssss1
+plan 68   ~~~~~~ppp1qqqqqqqqqq3ssssssss2
+plan 69   ~~~~~~pppssssaaaasss31ssssss12
+plan 70   ~~~~~ppppssssaaaasss31111ss112
+plan 71   ~~~~~ssssssssaaaasss31111ss112
+plan 72   ~~~~~ssssssssaaaasss111ssss111
+plan 73   ~~~~~ssssssssaaaaaas11sssss111
+plan 74   ~~~~~ssssssssaaaasaaaaassassss
+plan 75   ~~~~sssssssssaaaasaaaassassss0
+plan 76   ~~~~sssssssssaaaasss00sssssss0
+plan 77   ~22~sssssssssaaaasss22sssssss2
+plan 78   ~220ssssssssssssssss221ssuuss2
+plan 79   ~~001111122bbbbbbbbb221ss22ss2
+plan 80   ~~~~11qqq33bbbbbbssb2ssss22ss1
+plan 81   ~~~~ppppp33bssbbssssssssssssss
+plan 82   ~~~~pppp133sssssssssssssssssss
+plan 83   ~~~~sspp133sssssssssssssssssss
+plan 84   ~~~~sssss22sssssssssssssssssss
+plan 85   ~~~~~ssss220sss00ssssssssssss0
+plan 86   ~~11~ssss442ss02200000ss000000
+plan 87   ~~11~ssss442ssb22bbbb0ss011111
+plan 88   ~~~~~ssss222ssbbbbbbbsssssss11
+plan 89   ~~~~~ssss222sssssssssssssssss1
+plan 90   ~~~~sssssssssssssssssssssssss1
+plan 91   ~~~~ssssssssssssssssssssssssss
+plan 92   ~~~~ssssssssssssssssssu00ussss
+plan 93   ~~~~sssss0000sssss000022220000
+plan 94   33~~0000011110ss00122hhhh2ddd2
+plan 95   33~~0000022210ss0012ppppp22222
+plan 96   ~~~~ssss0222ssssss11ppppp11111
+plan 97   ~~~~sssssssssssssss1pppppppppp
+plan 98   ~~~~sssssssssssssssspppppppppp
+plan 99   ~~~ssssss00ssssssss0p~~~pppppp
+plan 100  ~~~ssssss11sssssss12p~~~~~pppp
+plan 101  ~~~ssssss331ssssss12ppp~~~pppp
+plan 102  ~~~sssss133110000s12pppppppppp
+plan 103  ~~~sssss111110000s00000000ss11
+plan 104  ~~~ssssssssssssssssssssssssss1
+plan 105  ~~~sssssssssssssssssssssssssss
+plan 106  ~~~~ssssssssssssssssssssssssss
+plan 107  ~~~~~ssssssss~~~~sssssssssssss
+plan 108  ~~~~kkkkk~~~~~~~~~~~~~ssssssss
+plan 109  ~~~kkk~~~~~~~~~~~~~~~~~sssssss
+plan 110  ~~~~~~~~~~~~~~~~~~~~~~~000s000
+plan 111  ~~~~~~~~~~~~~~~~~~~~~~~000s222
+plan 112  ~~~~~~~ppppp~~~~~~~~~~~ssssss2
+plan 113  ~~~~~~pp00ppp~~~~~~~~~~sssssss
+plan 114  ~~~~p00q110pp~~~~~~~~~~~ssssss
+plan 115  ~~~p00003310pp~~~~~~~~~~~~~~~~
+plan 116  ~~~p01115531pppp~~~~~~~~~~~~~~
+plan 117  ~~~pppp15531ppppp~~~~~~~~~~~~~
+plan 118  ~~~pppp13331100pp~~~~~~~00~~~~
+plan 119  ~~~pppp1hhh1100pp~~~~~~~00~~~~
+plan 120  ~~~pppppgggggpppp~~~~~~~~~~~~~
+plan 121  ~~~~ppppppppppppp~~~~~~~~~~~~~
+plan 122  ~~~~~ppppppppppp~~~~~~~~~~~~~~
+plan 123  ~~~~~~ppppppp~~~~~~~~~~~~~~~~~
+plan 124  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+plan 125  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+plan 126  ~~~~~~~~~~~~~~~~0~~~~~~~~~~~~~
+plan 127  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+plan 128  ~~~~~~~~~~~~~~~22~~~~~~~~~~~~~
+plan 129  ~~~~~~~~~~~~~~~22~~~~~~~~~~~~~
+plan 130  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+plan 131  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+plan 132  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+# FFA's own palms, where FFA draws them.
+palm 23 67  25 67  27 67  9 69  10 69  19 69  9 70  10 70  12 70  14 70  15 70  17 70  19 70  9 71  10 71  12 71
+palm 14 71  15 71  17 71  19 71  12 72  17 72  19 72  9 73  10 73  14 73  15 73  19 73  9 74  10 74  12 74  17 74
+palm 9 75  10 75  12 75  17 75  12 76  14 76  15 76  17 76  19 76  8 77  9 77  10 77  19 77  4 78  5 78  6 78
+palm 7 78  8 78  9 78  10 78  11 78  12 78  13 78  14 78  15 78  16 78  17 78  18 78  19 78  4 81  5 81  6 83
+palm 6 84  7 89  13 90  14 90  17 90  5 91  7 92  20 95  21 95  22 95  23 95  24 95  4 96  5 96  6 96  7 96
+palm 20 96  21 96  4 97  20 97  29 97  25 98  27 98  29 98  20 99  29 99  8 100  20 100  29 100  8 101  20 101  21 101
+palm 22 101  29 101  7 102  20 102  21 102  22 102  23 102  24 102  25 102  28 102  29 102  7 103  8 104  9 104  10 104  11 104
+palm 27 112  28 112  28 113  29 113  4 114  29 114  3 115  3 116  12 117  13 117  7 120  13 120  8 121  9 121  10 121  11 121
+
+castle 10 19 66 T 14-15 gate=open towers=3 wall=6 depth=4 style=palace
+climb stairs 14 67 T a depth=1    # 1 tile
+climb stairs 15 67 T a depth=1
+climb vine 7 65 L p    # 5 tiles
+hut 6 8 81 p 7
+footbridge 5 5 67 p jetty
+cave 6 116
+pit 7 113
+obelisk 13 68  16 68
+decided 7 82 the hut's door is its front
+decided 6 117 the cave is entered by touching its mouth
+
+# The rounded shores.
+wedge 5 69 se p
+wedge 4 74 se s
+wedge 4 85 ne s
+wedge 4 89 se s
+wedge 3 98 se s
+wedge 3 106 ne s
+wedge 4 107 ne s
+wedge 13 107 nw s
+wedge 16 107 ne s
+wedge 9 108 nw k
+wedge 6 109 nw k
+wedge 21 108 ne s
+wedge 22 109 ne s
+wedge 23 114 ne s
+wedge 6 112 se p
+wedge 12 112 sw p
+wedge 5 113 se p
+wedge 3 114 se p
+wedge 13 114 sw p
+wedge 14 115 sw p
+wedge 16 116 sw p
+wedge 3 121 ne p
+wedge 4 122 ne p
+wedge 16 122 nw p
+wedge 5 123 ne p
+wedge 13 123 nw p
+wedge 21 99 nw p
+wedge 23 99 ne p
+wedge 21 100 sw p
+wedge 25 100 ne p
+wedge 23 101 sw p
+wedge 25 101 se p
+
+# Angled rock: by the palace,
+wedge 6 66 se p
+wedge 4 65 sw 1
+wedge 22 64 se p
+wedge 21 67 se s
+wedge 21 69 ne s
+wedge 24 70 ne s
+wedge 24 71 se s
+wedge 22 72 se s
+wedge 21 73 se s
+wedge 28 69 nw s
+wedge 27 70 nw s
+wedge 27 73 sw s
+wedge 22 78 ne s
+# the ridge over the hut and its teeth,
+wedge 25 80 sw s
+wedge 26 80 se s
+wedge 22 79 se s
+wedge 19 80 sw s
+wedge 20 80 se s
+wedge 13 80 sw s
+wedge 14 81 sw s
+wedge 12 80 se s
+wedge 11 81 se s
+wedge 16 80 se s
+wedge 15 81 se s
+wedge 8 82 nw p
+wedge 8 83 sw p
+# the needle, the mesa and the teeth east of it,
+wedge 9 85 nw s
+wedge 9 89 sw s
+wedge 11 89 se s
+wedge 15 85 nw s
+wedge 16 85 ne s
+wedge 14 86 nw s
+wedge 14 88 sw s
+wedge 21 86 ne s
+wedge 21 87 se s
+wedge 18 88 se s
+wedge 19 88 sw s
+wedge 20 88 se s
+wedge 24 86 nw s
+wedge 24 87 sw s
+wedge 28 88 sw s
+wedge 29 90 sw s
+# the range north of the oasis,
+wedge 18 93 nw s
+wedge 9 93 nw s
+wedge 12 93 ne s
+wedge 4 94 nw s
+wedge 13 94 ne s
+wedge 16 94 nw s
+wedge 4 95 sw s
+wedge 13 95 se s
+wedge 16 95 sw s
+wedge 8 96 sw s
+wedge 11 96 se s
+wedge 18 96 sw s
+wedge 19 97 sw s
+wedge 25 96 sw p
+# the peak, the oasis' wall and the rocks on the southern beach.
+wedge 9 99 nw s
+wedge 10 99 ne s
+wedge 11 101 ne s
+wedge 12 102 ne s
+wedge 8 102 nw s
+wedge 8 103 sw s
+wedge 13 102 nw s
+wedge 16 102 ne s
+wedge 16 103 se s
+wedge 19 99 nw s
+wedge 18 100 nw s
+wedge 18 101 sw s
+wedge 18 103 sw s
+wedge 25 103 se s
+wedge 28 103 sw s
+wedge 29 104 sw s
+wedge 23 110 nw s
+wedge 25 110 ne s
+wedge 23 111 sw s
+wedge 25 111 se s
+wedge 27 110 nw s
+wedge 27 111 sw s
+wedge 29 112 sw s
+# The island.
+wedge 8 113 nw p
+wedge 9 113 ne p
+wedge 5 114 nw p
+wedge 6 114 ne p
+wedge 10 114 ne p
+wedge 4 115 nw p
+wedge 11 115 ne p
+wedge 4 116 sw p
+wedge 11 116 se p
+wedge 7 117 sw p
+wedge 11 117 ne p
+wedge 7 118 nw p
+wedge 12 118 ne p
+wedge 13 118 nw p
+wedge 14 118 ne p
+wedge 7 119 sw p
+wedge 14 119 se p
+wedge 8 120 sw p
+wedge 12 120 se p
+wedge 9 68 sw p
+wedge 21 65 se p
+wedge 21 66 ne s
+wedge 29 67 nw s
+wedge 9 84 sw s
+wedge 4 80 sw p
+wedge 6 95 se s
+wedge 7 95 sw s
+wedge 10 116 ne 1
+wedge 8 116 nw 3
+wedge 1 77 nw ~
+wedge 2 77 ne ~
+wedge 1 78 sw ~
+wedge 2 79 sw ~
+wedge 3 79 se ~
+wedge 3 78 ne ~
+wedge 2 86 nw ~
+wedge 3 86 ne ~
+wedge 2 87 sw ~
+wedge 3 87 se ~
+wedge 1 94 ne ~
+wedge 1 95 se ~
+wedge 24 118 nw ~
+wedge 25 118 ne ~
+wedge 24 119 sw ~
+wedge 25 119 se ~
+wedge 15 128 nw ~
+wedge 16 128 ne ~
+wedge 15 129 sw ~
+wedge 16 129 se ~
+
+# Invented: what grows on the mesas and shelves, and what lies on the sand and in the surf.
+palm 12 79  15 79  16 79
+palm 22 94  24 94  9 119  11 120
+aloe 11 79  14 80  17 79  19 87  15 88  28 94  26 94  9 120  8 119
+tree 5 63  7 63
+flowers 10 68  11 68  12 68  17 68  18 68  19 68
+flowers 5 64  6 63  24 99  27 101
+ripples 6 73  8 76  11 73  12 77  7 72  24 71  26 73  23 75  27 77  24 81  18 83  20 82  22 84  28 83  13 85  25 84  15 83  12 90  8 91  15 92  20 91
+ripples 26 90  25 89  5 98  10 97  13 98  15 97  6 101  14 100  16 99  12 105  17 105  21 104  25 106  7 106  19 107  26 108  24 108  27 105
+ripples 27 66  25 66  27 91  22 88  8 86
+shells 5 72  4 77  5 86  5 88  4 92  3 100  3 104  5 107  8 107  12 106  18 107  23 109  24 113  26 114  4 119  15 121  9 122  14 118
+bones 16 91  23 83  6 104  26 112
+driftwood 6 108  4 109
+stone 25.4 78.6 0.55  26.4 78.5 0.6  22.5 92.6 0.55  25.5 92.6 0.5
+stone 3.4 64.6 0.6  2.8 65.2 0.4  1.5 67.5 0.7  2.1 68 0.4  4.4 70.4 0.45  3.4 73.6 0.6  0.5 73.2 0.45  3.3 77.4 0.4  3.2 81.6 0.55  2.6 82 0.35  1.6 88.4 0.5
+stone 4.4 88.4 0.5  3.3 91.6 0.6  2.7 91.9 0.4  3.4 97.4 0.45  2.3 93.6 0.55  1.5 101.6 0.65  2.2 102 0.4  1.4 107 0.5  2.4 108.4 0.6
+stone 7.5 108.6 0.4  10.4 109.4 0.55  14.6 107.8 0.6  15.3 108 0.4  17.5 109.6 0.55  20.6 109.8 0.7  21.3 110.3 0.45  22.4 112.4 0.5  21.8 114.6 0.65
+stone 2.3 116.5 0.5  2.5 120.5 0.6  1.8 120.9 0.35  5.5 125.2 0.6  6.3 125.6 0.4  14.5 113.4 0.6  17.6 118.4 0.65  18.2 118.9 0.4  17.4 122.6 0.5  27.5 117.4 0.55
+stone 13.6 126.6 0.5  8.5 129.5 0.7  9.2 129.9 0.45  22.5 125.4 0.6
+stone 21.5 70.6 0.5  23.4 71.4 0.6  28.4 71.5 0.55  13.5 79.6 0.6  9.6 81.5 0.5  5.6 79.4 0.45  11.4 87.5 0.5  17.5 87.6 0.6  20.4 87.4 0.45  26.4 87.5 0.5  29.4 88.4 0.6
+stone 5.5 94.6 0.6  12.4 95.4 0.55  7.3 94.5 0.4  17.4 94.6 0.5  21.5 93.5 0.5  27.6 93.5 0.6  28.4 96.5 0.5  11.6 102.5 0.6  9.4 103.5 0.5  14.6 103.4 0.45  21.5 103.4 0.5  24.4 103.5 0.4
+stone 7.3 114.5 0.45  7.8 114.7 0.3  24.4 111.4 0.6  28.6 111.6 0.5  5.5 115.5 0.5  11.5 118.6 0.6  13.5 118.6 0.5  10.4 117.5 0.5  18.4 101.4 0.5
+ivy 22 94 2 0
+ivy 24 94 2 -0.5
+ivy 10 119 2 1
+
+# The upper tiers' corners.
+wedge 15 87 sw b
+wedge 16 87 se b
+wedge 9 102 sw 1
+wedge 10 102 se 1
+wedge 9 87 sw 2
+wedge 10 87 se 2
+wedge 20 79 sw b
+wedge 21 79 se 1
+wedge 9 117 se h
+wedge 3 109 nw ~

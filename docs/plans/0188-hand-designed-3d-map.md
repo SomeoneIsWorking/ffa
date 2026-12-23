@@ -125,6 +125,11 @@ map $00 rooms x 6-8, y 3-5, the area that does hold the hut, the vines and the w
      runs room (9,8)'s exit story (a music change) instead of refusing it, and the walk through the whole App reads that room's cry for help.
      `cave_route_selftest` now enters the Mattock cave at 00(9,5), as FFA does: its shrubs close 00(9,6)'s mouth to the spawn.
      Open: Kett's and the Cave of Marsh have no authored rooms, so their doors stay closed.
+   - Southwest done 2026-12-23, `00-southwest.stage`, rooms (0..2, 8..15): the palace in the sands (0E(1,5)) at the end of its paved avenue of
+     palms, the western sea with its landing, the shop under the rock, the mesas, the oasis, and the far island with its cave and shaft.
+     The castle has a `style=palace` (`love/render/stage_palace.lua`: glazed domes, banners); what lies on the sands is
+     `love/render/stage_sands.lua`. In play the palace and the shop open; the island's cave and shaft and the landing hold the player outside.
+     Open: the cave at (27, row 97) that the figure of eight round two palms opens has no mouth in the rock when the story draws it.
 
 ### Heights across the world (2026-12-23)
 
