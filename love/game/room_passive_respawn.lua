@@ -34,6 +34,11 @@ function Respawn.new(record, requests, entries, lifecycle, npc_assets, world)
         Respawn)
 end
 
+-- The points of the same area's earlier entry script, which $EC ran again.
+function Respawn:adopt(earlier)
+    for _, point in ipairs(earlier.points) do self.points[#self.points + 1] = point end
+end
+
 function Respawn.distance(point, player_position)
     local dx, dz = point.request.position_xz.x - player_position.x, point.request.position_xz.z - player_position.z
     return math.sqrt(dx * dx + dz * dz)

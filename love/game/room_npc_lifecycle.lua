@@ -63,6 +63,18 @@ function Lifecycle:commit_death(object_id, selection)
     return { ok = true, converted = true, released = released, chest = created.chest }
 end
 
+-- checkForFollower 00:28C2: the companion is the class-$Dx actor in record 0, or there is none.
+Lifecycle.FOLLOWER_CLASS = 0xD0
+function Lifecycle:follower()
+    for _, entry in ipairs(self.entries) do
+        if entry.runtime_slot == 0 and entry.active ~= false
+            and entry.collision_flags - entry.collision_flags % 16 == Lifecycle.FOLLOWER_CLASS then
+            return entry
+        end
+    end
+    return nil
+end
+
 function Lifecycle:can_add_source_actor()
     return self.slots:can_allocate_npc()
 end

@@ -1,6 +1,7 @@
 -- The session's area and story orchestration: activating the area under the player (its exit story,
 -- install and entry story), starting a story in an area's context, advancing the running story and the
 -- area's chest script, and the all-enemies-defeated check.
+local Follower = require("love.app.follower")
 local RoomArea = require("love.app.room_area")
 local RoomStoryBootstrap = require("love.app.room_story_bootstrap")
 local Simulation = require("love.game.simulation")
@@ -47,6 +48,7 @@ function RoomFlow.activate(app, force)
     local current = activated.current
     local installed = RoomArea.install(app, current)
     if not installed.ok then return installed end
+    Follower.enter_room(app)
     app.room_story_session, app.room_story_events = nil, nil
     if current.entry_story then
         local story = RoomFlow.start_story(app, current, current.entry_story)

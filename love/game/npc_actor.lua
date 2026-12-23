@@ -31,6 +31,20 @@ function NpcActor.pose_direction(direction)
     return { ok = true, value = POSE_DIRECTION[8] }
 end
 
+-- The step query for an NPC's own walk. The guest asks only at the start of a tile's 8 pixels (NpcMotion), so
+-- the ground must reach their far end too: authored ground ends between two tiles, and an NPC left standing
+-- on its edge could never step off it.
+function NpcActor.stride_query(world, obstruction)
+    local query = Walkability.step_query(world, obstruction)
+    return function(from, destination)
+        local floor = query(from, destination)
+        if not floor or type(world.floor_at) ~= "function" then return floor end
+        local function reach(a, b) return a == b and a or a + (b > a and 0.5 or -0.5) end
+        local far = { x = reach(from.x, destination.x), y = floor, z = reach(from.z, destination.z) }
+        return world:floor_at(far) and floor or nil
+    end
+end
+
 function NpcActor.new(entry, world, random_state, behavior_table, obstruction)
     -- wNpcRuntimeData+6 is zeroed with the rest of the record when the guest spawns the NPC and is
     -- written only by a passing collision preflight; the object's direction byte is the facing
@@ -155,7 +169,7 @@ function NpcActor:tick(player_position, player_hp)
         self.action_phase = 0
     end
     local result = NpcAction.dispatch(self.current_action, self.entry.direction, self.action_phase,
-        self.entry.position, Walkability.step_query(self.world, self.obstruction), {
+        self.entry.position, NpcActor.stride_query(self.world, self.obstruction), {
             actor_source = actor_source,
             player_source = player_source,
             object_speed = self.entry.object_speed,

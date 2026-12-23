@@ -66,7 +66,8 @@ function SessionLifecycle.start_new_game(app)
                 return app.projectile_runtime:strike(position, range)
             end })
     app.projectile_runtime:configure(app.projectile_definitions, app.world, app.random_state,
-        app.player_combat, app.prop_collision)
+        app.player_combat, app.prop_collision,
+        function(request_id) return app.audio_session:sound_effect(request_id) end)
     app.player_menu:set_inventory(app.inventory)
     app.shop_window:bind(app.inventory, app.progression)
     app.simulation = Simulation.new(app.world_maps.spawn, app.world, app.prop_collision)

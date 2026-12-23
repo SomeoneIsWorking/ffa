@@ -35,6 +35,8 @@ function RoomSession.from_rom(rom, world_maps, progression, inventory, random, b
     if not spawns then return nil, spawns_error end
     local npcs, npcs_error = SpawnableAssets.decode(rom, spawns)
     if not npcs then return nil, npcs_error end
+    local followers, followers_error = SpawnableAssets.add_followers(rom, npcs)
+    if not followers then return nil, followers_error end
     local chest, chest_error = ChestBootstrap.decode(rom, progression, inventory, random, audio)
     if not chest then return nil, chest_error end
     local session = setmetatable({ world_maps = world_maps, scripts_by_map = scripts, spawns = spawns,
@@ -105,17 +107,31 @@ function RoomSession:activate(position, force)
     return { ok = true, changed = true, room = room, current = self.current }
 end
 
+-- removeNpcObjects 00:0375 spares the class-$Dx object, so a companion holds object 7 and record 0 of the
+-- next area as well.
+function RoomSession:new_lifecycle(world)
+    local follower = self.current and self.current.lifecycle:follower()
+    return Lifecycle.new({ follower }, self.chest_assets, self.random, world)
+end
+
 -- The entry script N from its first byte: its setup prefix (love/game/room_setup_runtime.lua) gives the
 -- roster, lifecycle and passive respawn, and the pc its control flow leaves the prefix at picks the
 -- entry story. Walking in (runRoomScriptOnRoomEnter 00:2460) and $EC (runRoomScript 00:24D4) both
 -- populate an area here. A refusal may have drawn random bytes; the caller restores them.
-function RoomSession:populate(room, position)
+-- `lifecycle` is the area's live object table when the script runs again inside one.
+function RoomSession:populate(room, position, lifecycle)
+    if not lifecycle then
+        local lifecycle_error
+        lifecycle, lifecycle_error = self:new_lifecycle(self.world)
+        if not lifecycle then return failure(lifecycle_error) end
+    end
     local roster, roster_error = Roster.from_room(self.npcs, self.scripts, self.spawns,
-        self.obstruction, room, position, self.world, self.progression, self.random, self.behavior_table)
+        self.obstruction, room, position, self.world, self.progression, self.random, self.behavior_table,
+        function(source_entry)
+            if not lifecycle:can_add_source_actor() then return { ok = true, skipped = true } end
+            return lifecycle:add_source_actor(self.npcs, source_entry)
+        end)
     if not roster then return failure(roster_error) end
-    local lifecycle, lifecycle_error = Lifecycle.new(roster.entries, self.chest_assets,
-        self.random, self.world)
-    if not lifecycle then return failure(lifecycle_error) end
     local records, records_error = lifecycle:runtime_records()
     if not records then return failure(records_error) end
     local record = self:record(room)
@@ -126,7 +142,7 @@ function RoomSession:populate(room, position)
     if not entry.ok then return entry end
     local committed = SetupRuntime.commit(roster.activation.flag_writes, self.progression)
     if not committed.ok then return committed end
-    return { ok = true, records = records, current = { actors = roster.entries, lifecycle = lifecycle,
+    return { ok = true, records = records, current = { actors = lifecycle.entries, lifecycle = lifecycle,
         respawn = respawn, spawn_types = roster.activation.spawn_types, spawns = roster.spawns,
         script_index = roster.activation.script_index, room = roster.activation.room,
         unsupported_script = roster.activation.unsupported, entry_story = entry.story,
@@ -134,8 +150,8 @@ function RoomSession:populate(room, position)
 end
 
 -- $EC runRoomScript 00:24D4 runs the current room's entry script inside the running script. The load
--- before it already entered the cleared history and primed the census, so neither happens again. The
--- guest's spawns would join live NPCs; this port populates only the empty area a load installs.
+-- before it already entered the cleared history and primed the census, so neither happens again. What it
+-- spawns joins the NPCs already there.
 function RoomSession:run_room_script(position)
     local offstage = self:offstage()
     if offstage then
@@ -144,15 +160,13 @@ function RoomSession:run_room_script(position)
     end
     if not self.active_room or not self.current then return failure("$EC RunRoomScript has no active area") end
     if self.runner:is_active() then return failure("cannot run a room script during an active chest script") end
-    if #self.current.actors > 0 then
-        return failure("$EC RunRoomScript into an area with live NPCs is not ported")
-    end
     local previous_random = { state0 = self.random.state0, state1 = self.random.state1 }
-    local populated = self:populate(self.active_room, position)
+    local populated = self:populate(self.active_room, position, self.current.lifecycle)
     if not populated.ok then
         self.random.state0, self.random.state1 = previous_random.state0, previous_random.state1
         return populated
     end
+    if self.current.respawn then populated.current.respawn:adopt(self.current.respawn) end
     self.current = populated.current
     return { ok = true, current = self.current, story = self.current.entry_story }
 end
@@ -218,7 +232,7 @@ function RoomSession:load(location)
     local authored = self:authors(location)
     -- An authored target on another map brings that map's world, props and room records with it.
     local world = authored and self.world_maps:entry(location.map).world or self.world
-    local lifecycle, lifecycle_error = Lifecycle.new({}, self.chest_assets, self.random, world)
+    local lifecycle, lifecycle_error = self:new_lifecycle(world)
     if not lifecycle then return failure(lifecycle_error) end
     local record = authored and Scripts.record(self.scripts_by_map[location.map], location.room) or nil
     local respawn

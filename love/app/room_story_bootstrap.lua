@@ -74,9 +74,10 @@ function Bootstrap.start(app, current, story, facing_index, trigger)
         return { ok = false, error = "unknown room story visual effect " .. tostring(command.op) }
     end
     local events, operations
-    local function bind_area(area_current)
+    local function bind_area(area_current, keep_movement)
         local moved, moved_error = Bootstrap.area_owners(app, area_current)
         if not moved then return { ok = false, error = moved_error } end
+        if keep_movement then moved.npc_movement = operations.movement end
         events:bind_area(moved.story_spawns, moved.set_room_tile, moved.npc_movement, moved.special_effect,
             moved.door)
         operations.movement = moved.npc_movement
@@ -104,7 +105,7 @@ function Bootstrap.start(app, current, story, facing_index, trigger)
         if not ran.ok then return ran end
         local installed = RoomArea.install(app, ran.current)
         if not installed.ok then return installed end
-        local bound = bind_area(ran.current)
+        local bound = bind_area(ran.current, true)
         if not bound.ok then return bound end
         return { ok = true, story = ran.story }
     end

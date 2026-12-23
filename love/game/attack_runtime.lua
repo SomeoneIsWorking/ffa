@@ -1,7 +1,6 @@
 local Combat = require("love.game.combat")
 local ActiveAttack = require("love.game.active_attack")
-local DamageReaction = require("love.game.damage_reaction")
-local Target = require("love.game.target")
+local TargetHit = require("love.game.target_hit")
 local WeaponDamage = require("love.game.weapon_damage")
 local MagicDamage = require("love.game.magic_damage")
 local AttackPlacement = require("love.game.attack_record_placement")
@@ -25,7 +24,7 @@ AttackRuntime.__index = AttackRuntime
 
 AttackRuntime.SLOT_COUNT = 7
 -- 03:4724 and 04:44AE: the Blood Sword gives a quarter of the damage back as HP.
-AttackRuntime.BLOOD_SWORD_ID, AttackRuntime.IMMUNE_SFX = 9, 0x15
+AttackRuntime.BLOOD_SWORD_ID, AttackRuntime.IMMUNE_SFX = 9, TargetHit.IMMUNE_SFX
 
 -- bank00 initSpecialAttackTimer $2ec9 arms timer $01e0 from timerNew, bank01 useSpecialAttack
 -- $5a8f-$5a92 starts it, and bank01 gameStateSpecialAttack $4ddf is what checks it. The budget is
@@ -530,16 +529,7 @@ function AttackRuntime:_apply_hit(targets, hit)
         self:_turn_away()
         return
     end
-    assert(Target.queue_damage(target, damage.queued_damage))
-    local reaction = DamageReaction.begin(target, hit.collision_direction)
-    assert(reaction.ok, reaction.error)
-    if reaction.play_sfx >= 0 and type(self.sound_effect_request) == "function" then
-        local played = self.sound_effect_request(reaction.play_sfx)
-        assert(played ~= nil, "the attack runtime sound effect boundary refused a request")
-    end
-    for key, value in pairs(reaction.state) do
-        target[key] = value
-    end
+    TargetHit.wound(target, damage.queued_damage, hit.collision_direction, self.sound_effect_request)
 end
 
 return AttackRuntime

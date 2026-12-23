@@ -1,6 +1,8 @@
 local ProjectileAssets = require("love.assets.projectile")
 local NpcProjectile = require("love.game.npc_projectile")
 local ProjectileDamage = require("love.game.projectile_damage")
+local Combat = require("love.game.combat")
+local TargetHit = require("love.game.target_hit")
 local ShieldBlock = require("love.game.player_shield_block")
 local Walkability = require("love.world.walkability")
 
@@ -31,7 +33,8 @@ function ProjectileRuntime.new()
         last_hit = nil }, ProjectileRuntime)
 end
 
-function ProjectileRuntime:configure(definitions, world, random_state, player_combat, obstruction)
+function ProjectileRuntime:configure(definitions, world, random_state, player_combat, obstruction, sound)
+    self.sound = sound
     self.definitions = definitions
     self.world = world
     self.random_state = random_state
@@ -113,8 +116,24 @@ function ProjectileRuntime:_damage_result(hit, player_position, player_facing)
     return damage
 end
 
+-- npcTestFollowerHit 03:4919 inside the 16-pixel body pass. The blow does not spend the projectile: its
+-- target is recovering (class $1x) from then on, so it strikes each enemy once and flies on.
+function ProjectileRuntime:_strike_enemy(projectile, targets)
+    local hit = Combat.first_player_attack_hit({ object_id = -1, collision_flags = projectile.definition.collision_flags,
+        range_pixels = projectile.definition.size_pixels, position = projectile.position }, targets)
+    if not hit.hit then return end
+    for _, target in ipairs(targets) do
+        if target.object_id == hit.target_id then
+            self.last_follower_damage = TargetHit.from_follower(projectile, target, hit, self.random_state,
+                self.player_combat and self.player_combat.main_game_state or 0, self.sound)
+            return
+        end
+    end
+end
+
 -- `untouchable`: the player's collision class is not $C9, so a projectile passes through it (09:4399).
-function ProjectileRuntime:tick(player_position, player_facing, targets, untouchable)
+-- `attackable` are the objects a blow lands on, when that is not all of `targets` (a boss's flicker).
+function ProjectileRuntime:tick(player_position, player_facing, targets, untouchable, attackable)
     local results = {}
     local hits = {}
     self.last_player_damage = -1
@@ -123,11 +142,12 @@ function ProjectileRuntime:tick(player_position, player_facing, targets, untouch
     while index <= #self.projectiles do
         local projectile = self.projectiles[index]
         local owner_state
-        if projectile.definition.collision_flags == NpcProjectile.MELEE then
+        local follower_attack = NpcProjectile.is_follower_attack(projectile.definition)
+        if NpcProjectile.path(projectile.definition) == "melee" then
             owner_state = self:_owner_state(targets, projectile.owner_object_id)
         end
         local result = projectile:tick(Walkability.step_query(self.world, self.obstruction),
-            not untouchable and player_position or nil, owner_state)
+            not untouchable and not follower_attack and player_position or nil, owner_state)
         if not result.ok then
             return failure(string.format("projectile slot %d failed: %s", index - 1, result.error))
         end
@@ -138,6 +158,9 @@ function ProjectileRuntime:tick(player_position, player_facing, targets, untouch
                 return failure(damage_error)
             end
             hits[#hits + 1] = result
+        end
+        if follower_attack and (result.phase == "moved" or result.phase == "melee_moved") then
+            self:_strike_enemy(projectile, attackable or targets or {})
         end
         projectile.pose = projectile_pose(projectile)
         if not projectile.active then
@@ -155,7 +178,7 @@ function ProjectileRuntime:strike(position, range_pixels)
     for index, projectile in ipairs(self.projectiles) do
         local dx = math.abs(projectile.position.x - position.x) * 16
         local dz = math.abs(projectile.position.z - position.z) * 16
-        if dx < 16 and dz < 16 and dx <= range_pixels and dz <= range_pixels then
+        if not NpcProjectile.is_follower_attack(projectile.definition) and dx < 16 and dz < 16 and dx <= range_pixels and dz <= range_pixels then
             table.remove(self.projectiles, index)
             return true
         end

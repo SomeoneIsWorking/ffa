@@ -25,11 +25,11 @@ NPC action rows that refuse by name (`call_03_4ef0`, `npcDeathAction` and the un
 | 4 | The opening itself: New Game runs script_0003, with name entry (`$C6`) | the first minute | `titleScreenIntroScrollEnd` 02:7CD8 | runs where the arena of map $01 is built |
 | 5 | Player poses and speed in scripts (`$84`-`$8B`, `$A3`-`$A6`), set position (`$x9`), `$DE`, `$DC`/`$DD` text lock | script_0531, 0536 | 00:0153-01F3, 00:123E, 00:15FB | runs |
 | 6 | Scripted room scrolls (`$E8`-`$EB`) and `$EF` next-room override | the fall, script_0535/0536 | 00:0F5A, 00:0E7F | runs |
-| 7 | A companion: `$9C`, follower object, its attacks and its Ask script | the girl, then Bogard | `giveFollower` 00:0F0A, `checkForFollower` 00:28C2 | open |
+| 7 | A companion: `$9C`, follower object, its attacks and its Ask script | the girl, then Bogard | `giveFollower` 00:0F0A, `checkForFollower` 00:28C2 | runs |
 | 8 | Chests with scripts: `$C9`-`$CB`, `$AF` | first caves | 00:390E, 00:2CE7 | runs |
 | 9 | Spike damage | first caves | issue 0172 | runs |
 | 10 | Weapon frames other than the sword's, chain pull, attack-tile scripts | Chain Flail, Mattock | `weaponAnimations` 01:5DCD, 01:5214, 01:5203 | open |
-| 11 | `$EC` into a room that still has live NPCs | various | `love/app/room_session.lua` | open |
+| 11 | `$EC` into a room that still has live NPCs | various | `love/app/room_session.lua` | runs |
 | 12 | `$ED`/`$EE` run the exit or all-killed script | script_01a0 | 00:0E77, 00:0E7B | runs |
 | 13 | Chocobo, Chocobot, Chocoboat, minecart | Chocobo's egg | 01:5136-5195, 00:01A3-01DB | open |
 | 14 | The map screen (`$A9`, `$AC`-`$AE`) | any overworld room | 00:0D5F-1204 | open |

@@ -1,6 +1,7 @@
 -- The per-tick ladder of windows and scripts that own the tick before gameplay: the room story, the
 -- chest script, the message window, the player menu (and the save/load it executes), the level-up
 -- window and the status window. Gameplay runs only on a tick none of them holds.
+local Follower = require("love.app.follower")
 local Input = require("love.input")
 local PlayerCombat = require("love.game.player_combat")
 local PlayerStatusFlow = require("love.app.player_status_flow")
@@ -34,6 +35,12 @@ function ModalLadder.advance_player_menu(app, frame, story_active)
         else
             app.player_menu:set_message(result.error)
         end
+    end
+    if action and action.kind == "ask" then
+        local story, story_error = Follower.story(app)
+        assert(story, story_error)
+        local started = RoomFlow.start_story(app, app.room_session.current, story)
+        assert(started.ok, started.error)
     end
     return true
 end

@@ -2,11 +2,11 @@
 -- direction and the player's room-local source pixels go through love/game/room_door.lua over the
 -- room's live metatiles and wDoorStates (RoomSession.doors); a door that runs a script refuses the
 -- move, turns the player and hands back the story to start with the door's direction as A and $C9 as C.
+local Follower = require("love.app.follower")
 local Door = require("love.game.room_door")
 local MetatileAttributes = require("love.game.room_metatile_attributes")
 local PlayerForm = require("love.game.player_form")
 local Simulation = require("love.game.simulation")
-local StoryMovement = require("love.app.room_story_movement")
 
 local RoomDoor = {}
 
@@ -58,10 +58,12 @@ function RoomDoor.execute(app, command)
     local world, position = app.world, app.simulation.position
     local room, source = world:room_position(position), world:source_pixel_position(position)
     if not room or not source then return failure("closeDoor has no source projection of the player") end
-    -- 00:2346: closeDoor pushes a follower out of the doorway as well.
-    if StoryMovement.follower_present(app.npc_runtime) then
-        return failure("closeDoor's follower push (00:234A) is not ported")
-    end
+    -- 00:2346: a companion standing in the doorway is pushed out of it as well.
+    local follower = Follower.current(app)
+    local follower_source = follower and world:source_pixel_position(follower.position)
+    local follower_pushed = follower_source and Door.close_push(command.direction, follower_source)
+    local clear = follower_pushed and world:position_from_source(room, follower_pushed)
+    if clear then follower.position, follower.y = clear, clear.y end
     local pushed = Door.close_push(command.direction, source)
     if not pushed then return set end
     local target = world:position_from_source(room, pushed)

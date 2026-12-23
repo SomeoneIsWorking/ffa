@@ -6,6 +6,7 @@
 -- again next frame) and `complete = false` for one that counts frames; `tick` then drives it.
 local BossFight = require("love.app.boss_fight")
 local ChestScripts = require("love.app.scripted_chest")
+local Follower = require("love.app.follower")
 local JumpHandler = require("love.game.npc_object_jump_handler")
 local NameEntry = require("love.game.name_entry")
 local PlayerForm = require("love.game.player_form")
@@ -136,7 +137,12 @@ function HANDLERS:player_normal_sprite()
         if not snapped.ok then return snapped end
     end
     simulation.speed = 1
+    Follower.show(self.app)
     return DONE
+end
+
+function HANDLERS:give_follower(command)
+    return Follower.give(self.app, command.operand)
 end
 
 -- setPlayerOnChocoboat 01:5176, like the other mounts 01:5136 and 01:5156.
@@ -149,6 +155,7 @@ function StoryOperations:mount(form)
     if formed.ok then
         self.app.player_hurt:clear()
         self.app.simulation.hurt_pose, self.app.simulation.hurt_hidden = nil, false
+        Follower.hide(self.app)
     end
     return formed
 end

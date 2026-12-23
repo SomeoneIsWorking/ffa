@@ -48,7 +48,7 @@ function Transaction:execute(activation, player_tile, placement_query, actor_fac
                 return { ok = false, error = string.format("room spawn actor factory refused column %d spawn %d",
                     column_index, spawn_index) }
             end
-            requests[#requests + 1] = request
+            if not created.skipped then requests[#requests + 1] = request end
         end
     end
     return { ok = true, room = activation.room, requests = requests }

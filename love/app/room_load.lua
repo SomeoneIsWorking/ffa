@@ -2,6 +2,7 @@
 -- loadMapWithShutterFinalSetup 01:43A3, with drawRoomFromMap's loadMap (applied here, see
 -- love/game/room_load_sequence.lua). The room session moves the location; this composes the player,
 -- the attack table and the live area around it.
+local Follower = require("love.app.follower")
 local RoomArea = require("love.app.room_area")
 local PlayerPlacement = require("love.app.player_placement")
 local WorldMapInstall = require("love.app.world_map_install")
@@ -43,6 +44,7 @@ function RoomLoad.enter(app, location, source)
     app.attack_runtime:destroy_all()
     local installed = RoomArea.install(app, loaded.current)
     if not installed.ok then return installed end
+    Follower.enter_room(app)
     app.curtain = false
     return { ok = true, offstage = loaded.offstage, location = loaded.location, current = loaded.current,
         source = source }

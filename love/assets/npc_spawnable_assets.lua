@@ -25,4 +25,19 @@ function Assets.decode(rom, spawn_table)
     return { definitions = definitions, stats = stats, actor_count = actor_count }
 end
 
+-- The nine companions $9C gives (NPC types 1-9), which no spawn table names.
+Assets.FOLLOWER_COUNT = 9
+function Assets.add_followers(rom, assets)
+    for actor_id = 1, Assets.FOLLOWER_COUNT do
+        if not assets.definitions[actor_id] then
+            local definition, definition_error = Npc.decode_actor_definition(rom, actor_id)
+            if not definition then return nil, definition_error end
+            local stats, stats_error = Npc.decode_stats(rom, definition.stat_table_index)
+            if not stats then return nil, stats_error end
+            assets.definitions[actor_id], assets.stats[actor_id] = definition, stats
+        end
+    end
+    return assets
+end
+
 return Assets

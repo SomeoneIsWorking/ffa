@@ -400,7 +400,11 @@ local function check_roster_selects_high_families(rom, behavior_rows, world, hig
                     local random = assert(Random.from_rom(rom, 0, 0))
                     roster = RoomRoster.from_room(assets, scripts, spawns,
                         nil, record.room,
-                        player, world, progression, random, behavior_rows)
+                        player, world, progression, random, behavior_rows,
+                        function(source_entry)
+                            local entry, entry_error = NpcRoster.entry_from_assets(assets, source_entry, random)
+                            return { ok = entry ~= nil, entry = entry, error = entry_error }
+                        end)
                     if roster then
                         break
                     end

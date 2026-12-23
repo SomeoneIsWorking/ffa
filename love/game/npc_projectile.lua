@@ -5,6 +5,24 @@ NpcProjectile.VOXEL_SIZE = 1 / 16
 NpcProjectile.CARDINAL = 0x62
 NpcProjectile.MELEE = 0x60
 NpcProjectile.FREE_DIRECTION = 0x72
+-- A companion's attacks (09:4041-4050): the same melee and straight paths, against the enemies.
+NpcProjectile.FOLLOWER_MELEE = 0x38
+NpcProjectile.FOLLOWER_CARDINAL = 0x3A
+NpcProjectile.FOLLOWER_CLASS = 0x30
+
+local PATHS = {
+    [NpcProjectile.MELEE] = "melee", [NpcProjectile.FOLLOWER_MELEE] = "melee",
+    [NpcProjectile.CARDINAL] = "cardinal", [NpcProjectile.FOLLOWER_CARDINAL] = "cardinal",
+    [NpcProjectile.FREE_DIRECTION] = "free",
+}
+
+function NpcProjectile.path(definition)
+    return PATHS[definition.collision_flags]
+end
+
+function NpcProjectile.is_follower_attack(definition)
+    return definition.collision_flags - definition.collision_flags % 16 == NpcProjectile.FOLLOWER_CLASS
+end
 
 local function failure(message)
     return nil, message
@@ -92,9 +110,9 @@ function NpcProjectile.create(definition, start_position, start_direction, owner
         return failure("projectile requires a valid decoded definition")
     end
     local collision_flags = definition.collision_flags
-    if collision_flags ~= NpcProjectile.MELEE and collision_flags ~= NpcProjectile.CARDINAL
-        and collision_flags ~= NpcProjectile.FREE_DIRECTION then
-        return failure(string.format("projectile collision flags $%02x are outside the native enemy paths",
+    local path = PATHS[collision_flags]
+    if not path then
+        return failure(string.format("projectile collision flags $%02x are outside the native paths",
             collision_flags or -1))
     end
     if not is_byte(definition.speed) or definition.speed == 0 then
@@ -111,12 +129,12 @@ function NpcProjectile.create(definition, start_position, start_direction, owner
         or type(records[1].vector) ~= "table" or records[1].vector.x == 0 then
         return failure("projectile pattern has no evidenced movement vector")
     end
-    if collision_flags == NpcProjectile.MELEE and #records == 0 then
+    if path == "melee" and #records == 0 then
         return failure("melee projectile pattern has no decoded attack records")
     end
     local free_vector = { x = 0, y = 0 }
     local movement_speed = definition.speed
-    if collision_flags == NpcProjectile.FREE_DIRECTION then
+    if path == "free" then
         if not is_position(target_position) then
             return failure("free-direction projectile requires an aligned player position")
         end
@@ -226,11 +244,12 @@ function NpcProjectile:tick(floor_query, player_position, owner_state)
         return { ok = true, phase = "waiting", movement_delay = self.movement_delay }
     end
     self.movement_delay = self.movement_speed
-    if self.definition.collision_flags == NpcProjectile.MELEE then
+    local path = NpcProjectile.path(self.definition)
+    if path == "melee" then
         return self:_tick_melee(floor_query, player_position, owner_state)
     end
     local vector
-    if self.definition.collision_flags == NpcProjectile.FREE_DIRECTION then
+    if path == "free" then
         vector = self:_free_direction_step()
     else
         vector = rotated_vector(self:_pattern_vector(), self.direction)

@@ -1,4 +1,3 @@
-local NpcRoster = require("love.assets.npc_roster")
 local NpcAction = require("love.game.npc_action")
 local NpcBehavior = require("love.game.npc_behavior")
 local Context = require("love.game.room_npc_context")
@@ -58,8 +57,10 @@ function RoomRoster.source_entry(world, request)
         direction_index = 3, initial_direction = 8 }
 end
 
+-- `create(source_entry)` puts one spawn in the room's object table (love/game/room_npc_lifecycle.lua) and
+-- answers its entry, or `skipped` when the table is full: spawnNPC 03:435B then gives up on it quietly.
 function RoomRoster.from_room(npc_assets, scripts, spawn_table, obstruction, room, player_position, world,
-    progression, random, behavior_table)
+    progression, random, behavior_table, create)
     local context = Context.new(scripts, spawn_table, progression, random)
     if context.error then return failure(context.error) end
     local activation = context:activate(room)
@@ -88,11 +89,9 @@ function RoomRoster.from_room(npc_assets, scripts, spawn_table, obstruction, roo
         function(request)
             local source_entry, source_error = RoomRoster.source_entry(world, request)
             if not source_entry then return { ok = false, error = source_error } end
-            source_entry.object_id = 7 + #entries
-            local entry, entry_error = NpcRoster.entry_from_assets(npc_assets, source_entry, random)
-            if not entry then return { ok = false, error = entry_error } end
-            entries[#entries + 1] = entry
-            return { ok = true }
+            local created = create(source_entry)
+            if created.ok and not created.skipped then entries[#entries + 1] = created.entry end
+            return created
         end)
     if not result.ok then return failure(result.error) end
     return { entries = entries, definitions = definitions, behavior_table = behavior_table,

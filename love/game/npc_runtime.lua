@@ -38,10 +38,15 @@ function NpcRuntime:set_targets(targets, world, random_state, behavior_table, ob
         and NpcDeathRewards.new(self.progression, self.random_state) or nil
     self.last_death_reward = nil
     self.last_death_chest_selection = nil
+    -- An entry carried into the new list (a companion, or an area whose script runs again) keeps its action.
+    local kept = {}
+    for index, actor in ipairs(self.actors) do
+        if actor.world == self.world then kept[actor.entry] = actor end
+    end
     self.actors = {}
     if self.world and self.random_state and self.behavior_table then
         for index, target in ipairs(self.targets) do
-            self.actors[index] = NpcActor.new(target, self.world, self.random_state,
+            self.actors[index] = kept[target] or NpcActor.new(target, self.world, self.random_state,
                 self.behavior_table, self.obstruction)
         end
     end
@@ -129,7 +134,9 @@ function NpcRuntime:tick(player_position, player_hp)
             end
         end
         local actor = self.actors[index]
-        if actor and target.active ~= false and target.damage_timer == 0 and player_position then
+        -- A companion the player rides has no HP and only stands out of sight (03:4EA0).
+        if actor and target.active ~= false and target.current_hp > 0 and target.damage_timer == 0
+            and player_position then
             local result = actor:tick(player_position, player_hp or 19)
             if result.projectile_spawn_request then
                 spawn_requests[#spawn_requests + 1] = {

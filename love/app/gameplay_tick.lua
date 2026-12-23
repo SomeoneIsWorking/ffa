@@ -72,7 +72,7 @@ local function tick_actors(app)
     end
     local player_facing = Simulation.FACING_INDEX[app.simulation.facing]
     local projectile_update = app.projectile_runtime:tick(app.simulation.position, player_facing, BossFight.objects(app),
-        not PlayerContact.vulnerable(app))
+        not PlayerContact.vulnerable(app), BossFight.objects(app, true))
     assert(projectile_update.ok, projectile_update.error)
     for _, hit in ipairs(projectile_update.hits) do
         if hit.damage > 0 and PlayerContact.vulnerable(app) then PlayerContact.wound(app, hit, hit.position, hit.direction) end
