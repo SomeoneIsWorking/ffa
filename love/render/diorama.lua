@@ -88,8 +88,10 @@ function Diorama.draw(world, player, width, height, props, actors, projectiles, 
     local projection = Projection.new(presentation.view or Diorama.focus(stage, player_anchor), width, height,
         scene.depth_extent + (presentation.view and presentation.view.height or 0), presentation.view)
     local function draw_world()
-        local table_colour = base_ramp[2]
-        love.graphics.clear(table_colour[1], table_colour[2], table_colour[3], 1, true, 1)
+        -- A room is a lit place in the dark; a land lies on its table.
+        local round = base_ramp[stage and stage.indoors and 4 or 2]
+        local dim = stage and stage.indoors and 0.55 or 1
+        love.graphics.clear(round[1] * dim, round[2] * dim, round[3] * dim, 1, true, 1)
         scene:draw(projection, scheme, background_shades)
         if not sprite_gpu then sprite_gpu = SpriteGpu.new() end
         sprite_gpu:begin_frame()

@@ -170,9 +170,12 @@ where the counts contradict each other, which the climbing bridge already settle
    moat, the cathedral's front standing north of the wall. Next: the cathedral's inside (map $01 room (1,5) on), then the town at 0E(0..2,3..5) and Jadd.
    Corrected by the user: beds (FFA's bed picture laid flat on a box). A bed is a bedstead with a head and a foot, a pillow, a turned-down
    sheet and a blanket; tables and stools are boarded wood. No furniture wears FFA's top view of itself as a lid.
-   Corrected by the user, three times: a room's walls. They are thick, and top and face each have a look of their own: broad pale capstones above,
-   even courses of blocks below. The same bricks on both read as two walls, and thin cut walls lose the room's weight. FFA's look is not required
-   here (`walls`, `love/render/stage_room.lua`).
+   Corrected by the user, four times: a room's walls. What failed: one brick picture on top and face (two walls), thin cut walls (thick walls
+   made into lines), broad pale capstones (the brightest and emptiest thing on screen, the colour of the background). What stands: thick walls whose
+   tops are dark masonry sinking into a dark surround, a lit timber along their inner edge, and a tall warm far wall, plaster and timber in a
+   village house and logs in a hut. The lit room is what is looked at (`walls`, `love/render/stage_room.lua`).
+   Corrected by the user: Bogard's back door (FFA's shutter picture pleated like a curtain). It is a double door of oak in a stone arch.
+   And the jars (tall narrow vases): FFA's are wide squat pots, pale, stepped up to a broad open mouth, a dotted band round the belly.
 
 ## Review notes, 2026-12-22 (another agent's, not the user's)
 

@@ -6,12 +6,11 @@ local StageModels = require("love.render.stage_models")
 local StageFurniture = {}
 
 -- FFA's indoor pictures ($xx metatiles of map $06's tileset).
-local PICTURES = { brazier = 0x16, bench = { 0x17, 0x18, 0x19 }, bench_end = 0x62,
-    jar = 0x1A, rug = 0x38, carpet = 0x36, crate = 0x26, shutter = { 0x12, 0x13 } }
+local PICTURES = { brazier = 0x16, bench = { 0x17, 0x18, 0x19 }, bench_end = 0x62, rug = 0x38, carpet = 0x36, crate = 0x26 }
 local PIXEL = 1 / 16
 local SIDES = 12
--- Pictures whose slots carry the colours of what FFA leaves out: wood, red cloth, sky and glaze, flame and brass, leaves.
-local WOOD, CLOTH, SKY, BRASS, LEAF = 0x17, 0x38, 0x12, 0x16, 0x3B
+-- Pictures whose slots carry the colours of what FFA leaves out: wood, red cloth, sky and glaze, flame and brass, leaves, stone.
+local WOOD, CLOTH, SKY, BRASS, LEAF, STONE = 0x17, 0x38, 0x12, 0x16, 0x3B, 0x28
 -- How far a layer lies before the one it is painted over.
 local LAYER = 0.012
 -- The room is dim, warm toward its braziers and pale before its windows.
@@ -127,9 +126,36 @@ function StageFurniture.stool(builder, thing) round_top(builder, thing, 0.32, 0.
 
 StageFurniture["table"] = function(builder, thing) round_top(builder, thing, 0.5, 0.74, 0.12, 4) end
 
+-- FFA's pot: wide and squat, pale glaze in steps up to a broad open mouth, with a dotted band round its belly. Each ring
+-- is { radius, height, the picture and slot of the band above it }.
+local POT = { { 0.33, 0, WOOD, 3 }, { 0.4, 0.05, WOOD, 1 }, { 0.45, 0.12, WOOD, 0 }, { 0.48, 0.4, WOOD, 3 }, { 0.47, 0.44, WOOD, 0 }, { 0.41, 0.52, WOOD, 1 },
+    { 0.38, 0.54, WOOD, 3 }, { 0.36, 0.55, WOOD, 0 }, { 0.3, 0.61, WOOD, 3 }, { 0.28, 0.62, WOOD, 0 }, { 0.275, 0.68, WOOD, 0 }, { 0.215, 0.7 } }
+local POT_SIDES, POT_DOTS = 20, 13
 function StageFurniture.jar(builder, thing)
-    turned(builder, PICTURES.jar, thing.x + 0.5, thing.z + 0.55, thing.y, { { 0.22, 0, 15 / 16 }, { 0.4, 0.22, 13 / 16 }, { 0.46, 0.5, 10.5 / 16 },
-        { 0.38, 0.78, 8.5 / 16 }, { 0.24, 0.92, 7 / 16 }, { 0.31, 1.02, 6 / 16 } }, 0.02, 0.98, { 7.5 / 16, 3.2 / 16, 4.4 / 16, 2.9 / 16 })
+    local x, z, ground = thing.x + 0.5, thing.z + 0.52, thing.y
+    local light = builder:light(x, ground + 0.6, z + 0.55)
+    local function at(angle, radius, y) return { x + math.cos(angle) * radius, ground + y, z + math.sin(angle) * radius } end
+    -- Lit from the west, as FFA's shadows fall to the east.
+    local function lit(angle) return StageModels.scaled(light, 0.93 - 0.2 * math.cos(angle)) end
+    for step = 0, POT_SIDES - 1 do
+        local a, b = -step * 2 * math.pi / POT_SIDES, -(step + 1) * 2 * math.pi / POT_SIDES
+        for index = 1, #POT - 1 do
+            local low, high = POT[index], POT[index + 1]
+            StageModels.painted(builder, low[3], low[4], lit((a + b) / 2), { at(a, low[1], low[2]), at(b, low[1], low[2]), at(b, high[1], high[2]), at(a, high[1], high[2]) })
+        end
+    end
+    -- The dots, two rows out of step, on the half that is seen.
+    for dot = 0, POT_DOTS - 1 do
+        local angle = math.pi - (dot + 0.5) * math.pi / POT_DOTS
+        local y, reach = dot % 2 == 0 and 0.16 or 0.27, 0.075
+        StageModels.painted(builder, CLOTH, 2, lit(angle), { at(angle + reach, 0.475, y), at(angle - reach, 0.475, y), at(angle - reach, 0.488, y + 0.09), at(angle + reach, 0.488, y + 0.09) })
+    end
+    for ring, look in ipairs({ { 0.22, 2, 0.68 }, { 0.2, 3, 0.68 } }) do
+        local points = {}
+        for step = 0, POT_SIDES - 1 do points[#points + 1] = at(-step * 2 * math.pi / POT_SIDES, look[1], look[3] + 0.02 + ring * LAYER) end
+        for _, point in ipairs(points) do point[3] = point[3] + (ring - 1) * 0.02 end
+        StageModels.painted(builder, WOOD, look[2], light, points)
+    end
 end
 
 -- A bed, two cells long: `bed` is its head and `bedfoot` its foot. Bedclothes are strips running across the bed, higher in
@@ -356,18 +382,73 @@ function StageFurniture.arms(builder, thing)
     end
 end
 
--- A pleated shutter, gathered at the foot and fanning out like a shell, closed over a door in the far wall.
+-- The shut door in the far wall, two cells wide, that FFA draws as a round-topped shutter: two leaves of dark oak under
+-- a stone arch, banded with iron, a ring on each.
+local ARCH = { half = 0.7, spring = 1.42, rise = 0.6, stone = 0.2, stones = 9, planks = 4 }
 function StageFurniture.shutter(builder, thing)
-    local left, face, ground, pleats, height = thing.x, thing.z + 1, 0, 16, 1.95
-    for pleat = 0, pleats - 1 do
-        local a, b = pleat / pleats * 2, (pleat + 1) / pleats * 2
-        local out_a, out_b = pleat % 2 == 0 and 0.16 or 0.26, pleat % 2 == 0 and 0.26 or 0.16
-        local index, u0 = a < 1 and 1 or 2, a % 1
-        local light = builder:light(left + (a + b) / 2, ground + 0.9, face + 0.35)
-        local function low(at) return 1 + (at - 1) * 0.75 end
-        StageModels.polygon(builder, PICTURES.shutter[index], light, { { left + low(a), ground + 0.25, face + out_a, u0, 1 },
-            { left + low(b), ground + 0.25, face + out_b, u0 + 2 / 16, 1 }, { left + b, ground + height, face + out_b, u0 + 2 / 16, 0 },
-            { left + a, ground + height, face + out_a, u0, 0 } })
+    local x, z = thing.x + 1, thing.z + 1 + HUNG * 2.4
+    local light = builder:light(x, 1.2, z + 0.6)
+    local dim = StageModels.scaled(light, 0.62)
+    -- How high the opening is at a distance from its middle.
+    local function crown(off) return ARCH.spring + ARCH.rise * math.sqrt(math.max(0, 1 - (off / ARCH.half) ^ 2)) end
+    -- The jambs, course on course, then the arch stones and a keystone that stands proud of them.
+    for _, side in ipairs({ -1, 1 }) do
+        for course = 0, 3 do
+            local wide, y = ARCH.stone + (course % 2) * 0.07, course * ARCH.spring / 4
+            local a, b = x + side * ARCH.half, x + side * (ARCH.half + wide)
+            local left, right = math.min(a, b), math.max(a, b)
+            plate(builder, STONE, 3, light, left - 0.02, y, right + 0.02, y + ARCH.spring / 4, z)
+            plate(builder, STONE, 1, StageModels.scaled(light, 0.86 + 0.08 * (course % 2)), left + 0.01, y + 0.025, right - 0.01, y + ARCH.spring / 4 - 0.025, z + LAYER)
+        end
+    end
+    local function around(angle, grow) return x - math.cos(angle) * (ARCH.half + grow), ARCH.spring + math.sin(angle) * (ARCH.rise + grow) end
+    for stone = 0, ARCH.stones - 1 do
+        local key = stone == (ARCH.stones - 1) / 2
+        for ring, look in ipairs({ { 3, 0 }, { 1, 0.045 } }) do
+            local a, b = (stone + look[2]) * math.pi / ARCH.stones, (stone + 1 - look[2]) * math.pi / ARCH.stones
+            local low, high = look[2] * 0.4, ARCH.stone + (key and 0.08 or 0) - look[2] * 0.4 + (ring == 1 and 0.02 or 0)
+            local ax, ay = around(a, low); local bx, by = around(b, low)
+            local cx, cy = around(b, high); local dx, dy = around(a, high)
+            local at = z + (ring - 1) * LAYER + (key and LAYER * 2 or 0)
+            StageModels.painted(builder, STONE, look[1], StageModels.scaled(light, key and 1.05 or 0.84 + 0.1 * (stone % 2)), { { ax, ay, at }, { bx, by, at }, { cx, cy, at }, { dx, dy, at } })
+        end
+    end
+    -- The leaves lie back in the arch: dark first, then plank by plank up to the curve.
+    local count = ARCH.planks * 2
+    local wide = ARCH.half * 2 / count
+    local function slab(id, number, lit, from, to, low, inset, at)
+        for part = 0, 3 do
+            local a, b = from + (to - from) * part / 4, from + (to - from) * (part + 1) / 4
+            StageModels.painted(builder, id, number, lit, { { x + a, low, at }, { x + b, low, at }, { x + b, crown(b) - inset, at }, { x + a, crown(a) - inset, at } })
+        end
+    end
+    slab(WOOD, 3, dim, -ARCH.half, ARCH.half, 0, 0, z)
+    for plank = 0, count - 1 do
+        local from = -ARCH.half + plank * wide
+        local meeting = plank == ARCH.planks and 0.02 or 0
+        local lit = StageModels.scaled(light, 0.86 + 0.16 * StageModels.chance(plank, thing.x, 81))
+        slab(WOOD, 2, lit, from + 0.012 + meeting, from + wide - 0.012, 0.04, 0.09, z + LAYER)
+        slab(WOOD, 1, StageModels.scaled(lit, 0.8), from + 0.012 + meeting, from + 0.034 + meeting, 0.04, 0.09, z + LAYER * 2)
+    end
+    for _, side in ipairs({ -1, 1 }) do
+        for _, y in ipairs({ 0.32, 1.2 }) do
+            local a, b = x + side * 0.05, x + side * (ARCH.half - 0.03)
+            local left, right = math.min(a, b), math.max(a, b)
+            plate(builder, STONE, 3, light, left, y, right, y + 0.15, z + LAYER * 3)
+            plate(builder, STONE, 2, light, left, y + 0.09, right, y + 0.13, z + LAYER * 4)
+            for stud = 0, 2 do plate(builder, STONE, 1, light, left + 0.08 + stud * 0.2, y + 0.05, left + 0.13 + stud * 0.2, y + 0.1, z + LAYER * 5) end
+        end
+        -- The ring, hung from its plate.
+        local rx, ry = x + side * 0.15, 0.78
+        local function round(id, number, radius, at)
+            local points = {}
+            for step = 0, 11 do points[#points + 1] = { rx + math.cos(step * math.pi / 6) * radius, ry + math.sin(step * math.pi / 6) * radius * 1.25, at } end
+            StageModels.painted(builder, id, number, light, points)
+        end
+        round(BRASS, 3, 0.125, z + LAYER * 3)
+        round(BRASS, 1, 0.105, z + LAYER * 4)
+        round(WOOD, 2, 0.06, z + LAYER * 5)
+        plate(builder, BRASS, 0, light, rx - 0.035, ry + 0.1, rx + 0.035, ry + 0.18, z + LAYER * 5)
     end
 end
 
