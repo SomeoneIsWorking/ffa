@@ -169,6 +169,9 @@ fall 44 45 35 K ~         # 18 tiles
 # The plank bridge under the fall: first and last cell across, z, the ground at both its ends.
 span 43 46 38 F
 
+# The mouth in the rock under the alp: x, z of the cliff's cell.
+cave 48 34
+
 hut 35 37 42 C 36
 hut 53 55 40 Y 54
 
