@@ -61,7 +61,10 @@ end
 
 -- Adds the records to a sheet's parser.
 function StageMasonry.register(parser)
-    for kind, known in pairs(KINDS) do parser[kind] = reader(kind, known) end
+    for kind, known in pairs(KINDS) do
+        assert(not parser[kind], kind)
+        parser[kind] = reader(kind, known)
+    end
     parser.seal = seal
 end
 

@@ -1,0 +1,17 @@
+# The Shrine of Mana, the lower halls ($01 (0,1)).
+dungeon mana-crypt
+look wall=marble floor=flags hour=dusk
+colour wall=masonry trim=ivory earth=slate cloth=slate glow=lake
+
+room 04 3,5
+room 04 4,5
+room 04 3,6
+room 04 3,7
+room 04 4,7
+room 05 5,5
+room 05 6,5
+room 05 4,6
+room 05 5,6
+room 05 5,7
+room 05 6,7
+room 05 7,7

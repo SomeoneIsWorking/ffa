@@ -12,6 +12,10 @@ local TiltShift = require("love.render.tilt_shift")
 
 local cached_key, cached_scene
 local stage_scenes = {}
+-- The stages shown last, newest first: a castle has hundreds of rooms, and only these keep their meshes.
+local KEPT, shown = 6, {}
+-- A step through a door from room to room slides the frame across, as FFA's screen does: { from, to, since }.
+local SLIDE_SECONDS, slide, last_stage = 0.4, nil, nil
 local sprite_gpu, contact_shadow, tilt_shift
 
 local function scene_for(world, props, art, with_base, tree)
@@ -33,6 +37,14 @@ local function stage_scene_for(stage, art, outdoor)
         stage_scenes[stage] = cached
     end
     cached.scene:dress(art)
+    if shown[1] ~= stage then
+        for index = #shown, 1, -1 do if shown[index] == stage then table.remove(shown, index) end end
+        table.insert(shown, 1, stage)
+        for index = #shown, KEPT + 1, -1 do
+            stage_scenes[shown[index]].scene:release()
+            stage_scenes[shown[index]], shown[index] = nil, nil
+        end
+    end
     return cached.scene
 end
 
@@ -66,6 +78,31 @@ function Diorama.focus(stage, anchor)
     return anchor
 end
 
+-- Whether two rooms lie side by side.
+local function neighbours(one, other)
+    if not (one and other and one ~= other and one.indoors and other.indoors and one.map == other.map) then return false end
+    local across, down = math.abs(one.x0 - other.x0), math.abs(one.z0 - other.z0)
+    return across == ROOM_WIDTH and down == 0 or across == 0 and down == ROOM_DEPTH
+end
+
+-- The frame's middle, on its way from the room just left; the second result is that room while it still shows.
+function Diorama.sliding_focus(stage, anchor, now)
+    if stage ~= last_stage then
+        slide = neighbours(last_stage, stage) and { from = last_stage, since = now } or nil
+        last_stage = stage
+    end
+    local focus = Diorama.focus(stage, anchor)
+    if not slide then return focus end
+    local along = (now - slide.since) / SLIDE_SECONDS
+    if along >= 1 or along < 0 then
+        slide = nil
+        return focus
+    end
+    local from = Diorama.focus(slide.from, anchor)
+    along = along * along * (3 - 2 * along)
+    return { x = from.x + (focus.x - from.x) * along, y = 0, z = from.z + (focus.z - from.z) * along }, slide.from
+end
+
 -- `presentation` holds the overworld's art (`outdoor_art`), the active colour scheme, the settings (tilt_shift, contact_shadows,
 -- diorama_base) and the voxel tree standing where AoM has trees.
 function Diorama.draw(world, player, width, height, props, actors, projectiles, chests, art, visual_effects,
@@ -85,7 +122,9 @@ function Diorama.draw(world, player, width, height, props, actors, projectiles, 
     local base_ramp = scheme:base_ramp()
     local scene = stage and stage_scene_for(stage, art, presentation.outdoor_art)
         or scene_for(world, props, art, settings:get("diorama_base"), presentation.tree)
-    local projection = Projection.new(presentation.view or Diorama.focus(stage, player_anchor), width, height,
+    local focus, leaving = Diorama.sliding_focus(stage, player_anchor, love.timer and love.timer.getTime() or 0)
+    leaving = not presentation.view and leaving and stage_scenes[leaving] or nil
+    local projection = Projection.new(presentation.view or focus, width, height,
         scene.depth_extent + (presentation.view and presentation.view.height or 0), presentation.view)
     local function draw_world()
         -- A room is a lit place in the dark; a land lies on its table.
@@ -93,6 +132,7 @@ function Diorama.draw(world, player, width, height, props, actors, projectiles, 
         local dim = stage and stage.indoors and 0.55 or 1
         love.graphics.clear(round[1] * dim, round[2] * dim, round[3] * dim, 1, true, 1)
         scene:draw(projection, scheme, background_shades)
+        if leaving then leaving.scene:draw(projection, scheme, background_shades) end
         if not sprite_gpu then sprite_gpu = SpriteGpu.new() end
         sprite_gpu:begin_frame()
         local anchors = {}
@@ -132,7 +172,7 @@ end
 function Diorama.release()
     if cached_scene then cached_scene:release() end
     for _, cached in pairs(stage_scenes) do cached.scene:release() end
-    stage_scenes = {}
+    stage_scenes, shown, slide, last_stage = {}, {}, nil, nil
     if sprite_gpu then sprite_gpu:release() end
     if contact_shadow then contact_shadow:release() end
     if tilt_shift then tilt_shift:release() end

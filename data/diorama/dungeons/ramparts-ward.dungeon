@@ -1,0 +1,6 @@
+# The sleeping ward of the rampart town ($0F (2,2)).
+dungeon ramparts-ward
+look wall=panel floor=boards hour=day
+colour wood=timber cloth=lawn floor=timber wall=masonry
+
+room 05 0,0

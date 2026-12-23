@@ -1,0 +1,13 @@
+# The small keep under the ramparts of $0F (3,5).
+dungeon moon-stair
+look wall=ashlar floor=flags hour=dusk
+colour wall=slate trim=masonry earth=masonry cloth=slate
+
+room 02 0,5
+room 02 1,5
+room 02 0,6
+room 02 1,6
+room 03 0,5
+room 03 0,6
+room 03 0,7
+room 04 0,6

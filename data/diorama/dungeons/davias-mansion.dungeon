@@ -1,0 +1,18 @@
+# Davias' mansion, behind Jadd: a rich house with something wrong in it. Lester is held here.
+dungeon davias-mansion
+look wall=panel floor=chequer hour=dusk
+colour wood=walnut cloth=slate earth=strand trim=stone wall=masonry
+
+room 02 3,5
+room 02 4,5
+room 02 5,5
+room 02 6,5
+room 02 6,6
+room 03 3,5
+room 03 5,5
+room 03 6,5
+room 03 7,5
+room 03 6,6
+room 03 7,6
+room 03 6,7
+room 03 7,7

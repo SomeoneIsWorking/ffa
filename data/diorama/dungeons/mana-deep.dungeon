@@ -1,0 +1,22 @@
+# The Shrine of Mana, the deep halls that only stairs and stories reach.
+dungeon mana-deep
+look wall=marble floor=flags hour=dusk
+colour wall=masonry trim=ivory earth=masonry cloth=bloom glow=venom
+
+room 02 2,4
+room 02 3,4
+room 02 4,4
+room 02 5,4
+room 02 6,4
+room 03 1,3
+room 03 2,3
+room 03 6,3
+room 03 7,3
+room 03 1,4
+room 03 2,4
+room 03 6,4
+room 03 7,4
+room 03 1,5
+room 03 1,6
+room 03 1,7
+room 03 2,7

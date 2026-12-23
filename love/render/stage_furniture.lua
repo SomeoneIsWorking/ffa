@@ -1,12 +1,12 @@
 -- The furniture of a hand-designed room (`thing` records of data/diorama/stages/*.stage) and the light
 -- indoors. Each piece is modelled as the thing it is and wears FFA's own picture of it. Only what faces
--- the camera, from the south and above, is built.
+-- the camera, from the south and above, is built. Counters, crates and braziers are the room kit's (love/render/kit_things.lua).
 local StageModels = require("love.render.stage_models")
 
 local StageFurniture = {}
 
 -- FFA's indoor pictures ($xx metatiles of map $06's tileset).
-local PICTURES = { brazier = 0x16, bench = { 0x17, 0x18, 0x19 }, bench_end = 0x62, rug = 0x38, carpet = 0x36, crate = 0x26 }
+local PICTURES = { rug = 0x38, carpet = 0x36 }
 local PIXEL = 1 / 16
 local SIDES = 12
 -- Pictures whose slots carry the colours of what FFA leaves out: wood, red cloth, sky and glaze, flame and brass, leaves, stone.
@@ -62,29 +62,6 @@ local function box(builder, id, x0, x1, z0, z1, ground, height, top, front)
         0, top[1] * PIXEL, 1, top[2] * PIXEL)
     quad(builder, id, builder:light((x0 + x1) / 2, ground + height / 2, z1 + 0.1), x0, ground, z1, x1, ground + height, z1,
         0, front[1] * PIXEL, 1, front[2] * PIXEL)
-end
-
--- A turned shape: rings of { radius, height, v } from the bottom up, its skin showing the front half of a
--- picture between columns `u0` and `u1`, and a lid showing an ellipse of the picture.
-local function turned(builder, id, x, z, ground, rings, u0, u1, lid)
-    local light = builder:light(x, ground + 0.4, z + 0.5)
-    for step = 0, SIDES / 2 - 1 do
-        local a, b = step * 2 * math.pi / SIDES, (step + 1) * 2 * math.pi / SIDES
-        local function at(ring, angle)
-            return { x - math.cos(angle) * ring[1], ground + ring[2], z + math.sin(angle) * ring[1],
-                u0 + (u1 - u0) * (1 - math.cos(angle)) / 2, ring[3] }
-        end
-        for index = 1, #rings - 1 do
-            StageModels.polygon(builder, id, light, { at(rings[index], a), at(rings[index], b), at(rings[index + 1], b), at(rings[index + 1], a) })
-        end
-    end
-    local top, points = rings[#rings], {}
-    for step = 0, SIDES - 1 do
-        local angle = step * 2 * math.pi / SIDES
-        local dx, dz = math.cos(angle), math.sin(angle)
-        points[#points + 1] = { x + dx * top[1], ground + top[2], z + dz * top[1], lid[1] + dx * lid[3], lid[2] + dz * lid[4] }
-    end
-    StageModels.polygon(builder, id, builder:light(x, ground + top[2], z), points)
 end
 
 -- A round of wood on a turned foot: a boarded top with a dark rim and a worn edge, `radius` wide and `high` off the floor.
@@ -242,22 +219,6 @@ function StageFurniture.bedfoot(builder, thing)
     bed_end(builder, thing.x + 0.03, thing.x + 0.97, thing.y, z + 0.9, 0.46)
 end
 
-function StageFurniture.bench(builder, thing)
-    for x = thing.x, thing.x + thing.width - 1 do
-        local first, last = x == thing.x, x == thing.x + thing.width - 1
-        local id = thing.width == 1 and PICTURES.bench_end or PICTURES.bench[first and 1 or last and 3 or 2]
-        local x0, x1 = x + (first and 0.03 or 0), x + 1 - (last and 0.03 or 0)
-        if thing.width == 1 then
-            box(builder, id, x0, x1, thing.z + 0.02, thing.z + 1.02, thing.y, COUNTER, { 0, 16 }, { 12, 16 })
-        else
-            -- Thick boards on a trestle: the top, its edge, and the dark under it.
-            box(builder, id, x0, x1, thing.z, thing.z + 0.96, thing.y + 0.54, 0.18, { 0, 13 }, { 12.5, 14.5 })
-            quad(builder, id, builder:light(x + 0.5, thing.y + 0.2, thing.z + 1.1), x0, thing.y, thing.z + 0.84, x1, thing.y + 0.54,
-                thing.z + 0.84, 0, 8 / 16, 1, 13 / 16)
-        end
-    end
-end
-
 local function laid(id)
     return function(builder, thing)
         for z = thing.z, thing.z + thing.length - 1 do
@@ -266,13 +227,6 @@ local function laid(id)
     end
 end
 StageFurniture.rug, StageFurniture.carpet = laid(PICTURES.rug), laid(PICTURES.carpet)
-
--- A crate, its sides braced with crossed planks as FFA draws it, under a lid of boards.
-function StageFurniture.crate(builder, thing)
-    local x0, x1, z0, z1, high = thing.x + 0.05, thing.x + 0.95, thing.z + 0.08, thing.z + 0.96, 0.92
-    quad(builder, PICTURES.crate, builder:light(thing.x + 0.5, thing.y + 0.4, z1 + 0.1), x0, thing.y, z1, x1, thing.y + high, z1, 0, 0, 1, 1)
-    quad(builder, PICTURES.bench_end, builder:light(thing.x + 0.5, thing.y + high, thing.z + 0.5), x0, thing.y + high, z1, x1, thing.y + high, z0, 0, 0, 1, 1)
-end
 
 -- An upright rectangle facing the camera, in one colour of a picture.
 local function plate(builder, id, number, light, x0, y0, x1, y1, z)
@@ -400,7 +354,8 @@ end
 -- The shut door in the far wall, two cells wide, that FFA draws as a round-topped shutter: two leaves of dark oak under
 -- a stone arch, banded with iron, a ring on each.
 local ARCH = { half = 0.7, spring = 1.42, rise = 0.6, stone = 0.2, stones = 9, planks = 4 }
-function StageFurniture.shutter(builder, thing)
+-- `open` leaves the arch without its leaves, on the dark beyond.
+function StageFurniture.shutter(builder, thing, open)
     local x, z = thing.x + 1, thing.z + 1 + HUNG * 2.4
     local light = builder:light(x, 1.2, z + 0.6)
     local dim = StageModels.scaled(light, 0.62)
@@ -437,7 +392,8 @@ function StageFurniture.shutter(builder, thing)
             StageModels.painted(builder, id, number, lit, { { x + a, low, at }, { x + b, low, at }, { x + b, crown(b) - inset, at }, { x + a, crown(a) - inset, at } })
         end
     end
-    slab(WOOD, 3, dim, -ARCH.half, ARCH.half, 0, 0, z)
+    slab(WOOD, 3, open and { 0.12, 0.1, 0.14 } or dim, -ARCH.half, ARCH.half, 0, 0, z)
+    if open then return end
     for plank = 0, count - 1 do
         local from = -ARCH.half + plank * wide
         local meeting = plank == ARCH.planks and 0.02 or 0
@@ -464,23 +420,6 @@ function StageFurniture.shutter(builder, thing)
         round(BRASS, 1, 0.105, z + LAYER * 4)
         round(WOOD, 2, 0.06, z + LAYER * 5)
         plate(builder, BRASS, 0, light, rx - 0.035, ry + 0.1, rx + 0.035, ry + 0.18, z + LAYER * 5)
-    end
-end
-
--- A stone foot with a bowl of fire; the flames lick in the draught.
-function StageFurniture.brazier(builder, thing)
-    local x, z, ground = thing.x + 0.5, thing.z + 0.55, thing.y
-    turned(builder, PICTURES.brazier, x, z, ground, { { 0.26, 0, 15 / 16 }, { 0.12, 0.18, 13 / 16 }, { 0.1, 0.42, 12 / 16 },
-        { 0.27, 0.62, 10.5 / 16 }, { 0.29, 0.7, 10 / 16 } }, 5 / 16, 11 / 16, { 0.5, 8 / 16, 2 / 16, 1.5 / 16 })
-    local bright = { 1, 1, 1 }
-    for tongue = -1, 1 do
-        local at_x, at_z = x + tongue * 0.15, z + 0.12 + (tongue == 0 and 0.04 or 0)
-        local height = tongue == 0 and 0.95 or 0.6
-        for ring, number in ipairs({ 2, 1, 0 }) do
-            local size, front = 1.25 - ring * 0.27, at_z + ring * 0.03
-            StageModels.painted(builder, PICTURES.brazier, number, bright, { { at_x, ground + 0.62, front }, { at_x + 0.15 * size, ground + 0.62 + height * 0.3 * size, front },
-                { at_x + tongue * 0.05, ground + 0.62 + height * size, front, 0.8 }, { at_x - 0.15 * size, ground + 0.62 + height * 0.3 * size, front } })
-        end
     end
 end
 

@@ -1,6 +1,7 @@
 -- sSET_ROOM_TILE ($B0 -> setRoomTile $2400): new art, and a closed or reopened authored cell.
 local MapArt = require("love.assets.map_art")
 local MapHeader = require("love.assets.map_header")
+local KitTiles = require("love.world.kit_tiles")
 
 local Mutation = {}
 
@@ -27,6 +28,14 @@ function Mutation.gate(attributes)
     return class >= 1 and class <= 6 and not Mutation.open_land(attributes)
 end
 
+-- Whether a tile lets nobody through in a dungeon room, whose floor lies level under walls and all; nil elsewhere.
+-- A door's open tiles are solid words that the door's own state lets the player through.
+local function kit_shut(world, word, metatile, cell_x, cell_z)
+    local kit = world.kit_at and world:kit_at(cell_x, cell_z)
+    if not kit then return nil end
+    return not Mutation.open_land(word) and not KitTiles.passage(kit.tiles, metatile)
+end
+
 -- loadMap drawing a room on entry: `tiles` replace the room's art and its cells close where FFA's gates stand.
 function Mutation.install_room(art_runtime, metatile_attributes, world, room, tiles)
     local installed = art_runtime:install_room(room.x, room.z, tiles)
@@ -41,7 +50,7 @@ function Mutation.install_room(art_runtime, metatile_attributes, world, room, ti
         local cell_x, cell_z = room.x * ROOM_WIDTH + x, room.z * ROOM_HEIGHT + z
         -- A hand-designed stage's plant stands while FFA's tile there is solid (love/world/stage.lua).
         local plant = world.plant_at and world:plant_at(cell_x, cell_z) and not Mutation.open_land(word)
-        world:set_cell_closed(cell_x, cell_z, Mutation.gate(word) or plant or false)
+        world:set_cell_closed(cell_x, cell_z, kit_shut(world, word, metatile, cell_x, cell_z) or Mutation.gate(word) or plant or false)
     end
     return installed
 end
@@ -79,8 +88,10 @@ function Mutation.apply(art_runtime, metatile_attributes, world, room, command)
     end
     local changed = art_runtime:set_tile(room.x, room.z, command.x, command.y, command.tile)
     if not changed.ok then return changed end
-    world:set_cell_closed(cell_x, cell_z, not opens)
-    changed.closed = not opens
+    local shut = kit_shut(world, after, command.tile, cell_x, cell_z)
+    if shut == nil then shut = not opens end
+    world:set_cell_closed(cell_x, cell_z, shut)
+    changed.closed = shut
     return changed
 end
 

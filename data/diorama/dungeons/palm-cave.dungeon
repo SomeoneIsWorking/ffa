@@ -1,0 +1,9 @@
+# The cave under the southern sands ($00 (9,14)).
+dungeon palm-cave
+look wall=rock floor=earth hour=dusk
+colour wall=dune earth=dune floor=dune leaf=frond
+
+room 0a 5,6
+room 0a 6,6
+room 0a 5,7
+room 0a 6,7

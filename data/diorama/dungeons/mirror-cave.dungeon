@@ -1,0 +1,9 @@
+# The cave of the Mirror ($00 (14,8), $0F (6,6)).
+dungeon mirror-cave
+look wall=crystal floor=earth hour=dusk
+colour wall=cavern earth=cavern floor=cavern glass=lake
+
+room 09 2,0
+room 09 3,0
+room 09 3,1
+room 09 3,2

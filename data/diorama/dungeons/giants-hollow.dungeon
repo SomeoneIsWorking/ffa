@@ -1,0 +1,7 @@
+# Rooms in the hollow of the giant trees ($0F (3,1), (5,4)).
+dungeon giants-hollow
+look wall=bark floor=boards hour=dusk
+colour wood=log floor=log trim=board cloth=shrub earth=tilled wall=tilled
+
+room 05 7,0
+room 05 7,2

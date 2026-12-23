@@ -1,0 +1,6 @@
+# A room no door, stair or story leads to.
+dungeon lost-room
+look wall=brick floor=cobble hour=dark
+colour wall=masonry floor=stone
+
+room 02 5,6

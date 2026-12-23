@@ -12,7 +12,7 @@ local ROUTES = {
     { name = "Wendel", from = "00(13,12) touch (4,4)", map = 0x0E, room = { 1, 7 }, cell = { 6, 7 },
         rooms = { { 0, 6 }, { 1, 6 }, { 2, 6 }, { 0, 7 }, { 1, 7 }, { 2, 7 } } },
     { name = "Jadd", from = "00(1,8) touch (4,3)", map = 0x0E, room = { 1, 5 }, cell = { 4, 7 },
-        rooms = { { 0, 4 }, { 0, 5 }, { 1, 5 } } },
+        rooms = { { 0, 3 }, { 1, 3 }, { 2, 3 }, { 0, 4 }, { 1, 4 }, { 2, 4 }, { 0, 5 }, { 1, 5 }, { 2, 5 } } },
     { name = "the Kraken arena", from = "00(0,14) touch (7,2)", map = 0x01, room = { 1, 7 }, cell = { 8.5, 3.5 },
         rooms = { { 1, 7 } } },
     { name = "the Kraken arena's cave mouth", from = "0B(3,2) touch (8,1)", map = 0x01, room = { 0, 7 },

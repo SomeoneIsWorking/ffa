@@ -1,0 +1,6 @@
+# The stair between the high ledges ($0F (3,0), (6,4)).
+dungeon sky-stair
+look wall=ashlar floor=flags hour=day
+colour wall=slate trim=ivory earth=masonry
+
+room 06 7,1

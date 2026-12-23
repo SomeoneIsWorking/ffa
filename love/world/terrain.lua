@@ -212,6 +212,14 @@ function Terrain:plant_at(cell_x, cell_z)
     return nil
 end
 
+-- The kit of the dungeon room a map cell is in, or nil: FFA's tiles alone say where one walks there.
+function Terrain:kit_at(cell_x, cell_z)
+    for _, stage in ipairs(self.stages) do
+        if stage.kit and stage:has_room(math.floor(cell_x / ROOM_WIDTH), math.floor(cell_z / ROOM_HEIGHT)) then return stage.kit end
+    end
+    return nil
+end
+
 -- The hand-designed stage a position is in, or nil.
 function Terrain:stage_at(position)
     for _, stage in ipairs(self.stages) do

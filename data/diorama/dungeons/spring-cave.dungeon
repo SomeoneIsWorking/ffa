@@ -1,0 +1,6 @@
+# The cave of the spring ($01 (0,7)).
+dungeon spring-cave
+look wall=rock floor=earth hour=dusk
+colour wall=slate earth=stone floor=stone leaf=ivy glass=lake
+
+room 0b 3,2

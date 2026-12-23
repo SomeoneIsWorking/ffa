@@ -1,0 +1,37 @@
+# The Tower of Dime ($00 (7,3), $0F (5,3), (6,2), (6,3)): many small floors, each like the last until it is not.
+dungeon dime-tower
+look wall=brick floor=cobble hour=dusk
+colour wall=dune trim=stone floor=strand earth=strand cloth=lake
+
+room 05 0,4
+room 05 1,4
+room 05 2,4
+room 05 3,4
+room 05 0,5
+room 05 1,5
+room 05 2,5
+room 05 3,5
+room 05 0,6
+room 05 1,6
+room 05 2,6
+room 05 3,6
+room 05 0,7
+room 05 1,7
+room 05 2,7
+room 05 3,7
+room 06 0,4
+room 06 1,4
+room 06 2,4
+room 06 3,4
+room 06 0,5
+room 06 1,5
+room 06 2,5
+room 06 3,5
+room 06 0,6
+room 06 1,6
+room 06 2,6
+room 06 3,6
+room 06 0,7
+room 06 1,7
+room 06 2,7
+room 06 3,7

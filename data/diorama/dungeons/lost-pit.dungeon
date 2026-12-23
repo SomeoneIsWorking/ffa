@@ -1,0 +1,6 @@
+# A pit no mouth or stair leads to.
+dungeon lost-pit
+look wall=rock floor=earth hour=dark
+colour wall=stone earth=stone floor=stone
+
+room 0d 5,7

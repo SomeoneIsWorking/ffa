@@ -1,0 +1,26 @@
+# The Shrine of Mana, the halls of stars ($01 (1,1), (2,0), (2,1), (5,0)).
+dungeon mana-stars
+look wall=marble floor=chequer hour=dusk
+colour wall=slate trim=ivory earth=slate cloth=venom gold=spark glow=spark
+
+room 04 6,5
+room 04 7,5
+room 04 7,6
+room 04 6,7
+room 04 7,7
+room 05 4,0
+room 05 5,0
+room 05 6,0
+room 05 6,1
+room 05 7,1
+room 05 5,2
+room 05 6,2
+room 05 6,3
+room 06 6,0
+room 06 4,1
+room 06 5,1
+room 06 6,1
+room 06 5,2
+room 06 6,2
+room 06 7,2
+room 06 5,3

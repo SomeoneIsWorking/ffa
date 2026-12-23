@@ -1,0 +1,12 @@
+# The caves in the great wall of vines ($0E (4,4)).
+dungeon vine-caves
+look wall=rock floor=earth hour=dusk
+colour wall=stone earth=tilled floor=tilled leaf=ivy wood=board
+
+room 0b 2,0
+room 0b 0,1
+room 0b 1,1
+room 0b 2,1
+room 0b 0,2
+room 0b 1,2
+room 0c 1,1
