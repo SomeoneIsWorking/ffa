@@ -1,0 +1,16 @@
+# The Shrine of Mana, eastern halls ($01 (0,1), (5,2)).
+dungeon mana-east
+look wall=marble floor=tiles hour=day
+colour wall=ivory trim=strand earth=nacre cloth=clay glow=bloom
+
+room 06 4,4
+room 06 6,4
+room 06 4,5
+room 06 5,5
+room 06 6,5
+room 06 7,5
+room 06 4,6
+room 06 6,6
+room 06 4,7
+room 06 5,7
+room 06 6,7

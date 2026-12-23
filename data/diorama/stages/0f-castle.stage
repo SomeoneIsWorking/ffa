@@ -1,0 +1,154 @@
+# The castle's wall walk: map $0F, rooms (3,0), (0..3, 1), (0,2), (2..3, 2), designed by hand (docs/plans/0192-the-rest-of-the-game.md).
+# The outer ring of the castle whose halls are maps $04 to $06: the player comes out of one door and goes in at another.
+#
+# How FFA's picture was read
+# - One broad walk on top of the wall runs from the west wing along the north to the east wing, all between battlements.
+# - Everything counts out from the tower's vine: 13 tiles, so the tower's roof is 13 over the grass outside. Its face down to the walk is
+#   5, so the walk is 8; the stair down into the yard is 6, so the yard is 2, on the castle's mound.
+# - The two small blocks with a door are gatehouses with a cobbled roof: one on the west wing (two high), one in the yard (three high).
+# - $4e on the tower's roof and in the grass are steps going down into the dark: to map $06, and to the drains under the castle.
+# What was decided
+# - The castle stands on a crag over the clouds: FFA shows sky behind its walls and trees at its foot.
+# - Invented: the inner court between the wings with its garden and two lodges, the moat before it and the drain that feeds it.
+stage castle map=0f rooms=3,0:3,0+0,1:3,1+0,2:0,2+2,2:3,2 origin=-9,-8 colours=hillside apart=1
+
+colour lawn    $24
+colour village $05
+colour flags   $98
+colour cobble  $c3
+colour sky     $e4
+colour cloud   $0f $a2 $d3 $d4
+colour bark    $c4 $c5 $c6 $c7 $c8 $c9 $ca $cb
+colour castle  $55 $54 $58 $1f $79 $09 $0a $23 $5a
+colour slate   $0d
+colour fire    $e9
+colour bloom   $4a
+drawn tree $1c
+
+#    letter name            level picture row ground
+area w castle-walk          8     $98 7   walk face=$55
+area m castle-wall          8     $98 -   rock face=$55
+area t castle-roof          13    $98 12  walk face=$55
+area T castle-tower         13    $98 -   rock face=$55
+area N castle-corner        11    $98 -   rock face=$55
+area g castle-gatehouse     10    $c3 9   walk face=$55
+area H castle-gate-wall     10    $c3 -   rock face=$55
+area l castle-lodge         5     $c3 5   walk face=$55
+area L castle-lodge-wall    5     $c3 -   rock face=$55
+area y castle-yard          2     $24 2   walk
+area Y castle-court         2     $24 -   rock
+area q castle-court-path    2     $98 -   rock
+area b castle-front         2     $98 -   rock face=$55
+area o castle-outside       0     $00 -1  walk
+area W castle-mound         0     $00 -   rock growth=bracken
+area r castle-crag          0     $41 -   rock
+area k castle-outcrop       1.4   $41 -   rock
+area n castle-garden-wall   0.8   $58 -   rock face=$55
+area ~ castle-moat          -0.4  $17 -   water
+area s castle-sky           -3.9  $e4 -   rock growth=sky
+area x castle-ledge         -2    $41 -   rock
+
+#                 0         10        20        30        40
+#                 |         |         |         |         |
+plan -8  sssssssssssssssssssssssssssssssssssssssssssssssssssssssss
+plan -7  sssssssssssssssssssssssssssssssssssssssssssssssssssssssss
+plan -6  sssssssssssssssssssssssssssssssssssssssssssssssssssssssss
+plan -5  sssssssssssssssssssssssssssssssssssssssssssssssssssssssss
+plan -4  sssssssssssssssssssssssssssssssssssssssssssssssssssssssss
+plan -3  sssssssssssssssssssssssssssssssssssssssssssssssssssssssss
+plan -2  sssssssssssssssssssssssssssssssssssssssssssssssssssssssss
+plan -1  sssssssssssssssssssssssssssssssssssssssssssssssssssssssss
+plan 0   sssssssssssssssssssssssssssssssssssssssssssssssssssssssss
+plan 1   sssssssssssssssssssssssssssssssssssssssssssssssssssssssss
+plan 2   sssssssssssssssssssssssssssssssssssssssssssssssssssssssss
+plan 3   sssssssssssssssssssssssssssssssssssssssssssssssssssssssss
+plan 4   sssssssssssssssssssssssssssssssssssssssssssssssssssssssss
+plan 5   sssssssssssssssssssssssssssssssssssssssssssssssssssssssss
+plan 6   sssssssssssssssssssssssssssssssssssssssssssssssssssssssss
+plan 7   sssssssssssssssssssssssssssssssssssssssssssssssssssssssss
+plan 8   sssssssssssssssssssssssssssssssssssssssssssssssssssssssss
+plan 9   sssssssssssssssssssssssssssssssssssssssssssssssssssssssss
+plan 10  sssssssssssssssssssssssssssssssssssssssssssssssssssssssss
+plan 11  sssssssssssssssssssssssssssssssssssssssssssssssssssssssss
+plan 12  ssssssssssNNNNNssssssssssssssssssssssssssssssssssssssssss
+plan 13  sssssWkkkWNNNNNWWWWWWWWWWWWWWWWWWWWWWWWWWWTTTTTTTWWWWWsss
+plan 14  sssssWkkkWNNNNNWWWWWWWWWWWWWWWWWWWWWWWWWWWTtttttTWkkkWsss
+plan 15  sssssWWWWoNNNNNWWWWWWWWWWWWWWWWWWWWWWWWWWWTtttttTWkkkWsss
+plan 16  ssssrWWWWoNNNNNmmmmmmmmmmmmmmmmmmmmmmmmmmmTtttttTWWWWWsss
+plan 17  ssssrWWWWoNNNNNwwwwwwwwwwwwwwwwwwwwwwwwwwwwTTTtTTWWWWWrss
+plan 18  sssxrWWWWooomwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwmoooWWWWWrss
+plan 19  sssxrWWWWooomwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwmoooWWWWWrxs
+plan 20  sssxrWWWWooomwwwmmmmmmmmmmmmmmmmmmmmwwwwwwwwwmoooWWWWWrxs
+plan 21  sssxrWWWWooomwwwmYYYYYYYqYYYYLLLyyymwwwwwwwwwmoooWWWWWrxs
+plan 22  ssssrWWWWooomwwwmYYYYYYYqYYYYLLLyyymmmmmYmwwwmnnnnWWWWrxs
+plan 23  ssssxWWWWWWWmwwwmYYYYYYYqYYYYLlLyyyyyyyyymwwwmWWWWWWWWrxs
+plan 24  ssssxWWWWWWWmwwwmYYqqqqqqqqqqbyyyyyyyyyyymwwwmWWWWWWWWrss
+plan 25  ssssxWWWWWWWmwwwHHHbbbbbbbbbbbbbbbbbbbbbbmwwwmWWWWWWWWsss
+plan 26  ssssrWWWWWWWmwwwHgHWWWWWWWWWWWWWWWWWWWWWWmwwwmWWWWWWWWsss
+plan 27  ssssrWWWWWWWmwwwHgH~~~~~~~~~~~~~~~~~~~~~~mwwwmWWWWWWWWsss
+plan 28  ssssrWWWWWWWmwwwwwm~~~~~~~~~~~~~~~~~~~~~~mwwwmWWWWWWWWrss
+plan 29  ssssrWWWWWWWmwwwwwm~~~~~~~~~~~~~~~~~~~~~~mwwwmWWWWWWWWrss
+plan 30  ssssrWWWWWWWmmmmmmmWWWW~~~~~~~~~~~~~~WWWWmmmmmWWWWWWWWrss
+plan 31  ssssrWWWWWWWWWWWWWWWWWWWWWW~~~~~~WWWWWWWWWWWWWWWWWWWWWrss
+plan 32  sssssWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWrss
+plan 33  sssssWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWrss
+plan 34  sssssWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWsss
+plan 35  sssssWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWsss
+plan 36  ssssssWWWWWWWWWWWxxxxWWWWWWWWWWWWWxxxxWWWWWWWWWWWWWWsssss
+plan 37  ssssssssxxxxxxxssssssssxxxxxxxssssssssssssxxxxxxxssssssss
+plan 38  sssssssssssssssssssssssssssssssssssssssssssssssssssssssss
+
+wedge -4 13 nw s  44 13 ne s  -4 35 sw s  44 35 se s  -3 36 sw s  7 36 se x  12 36 sw x  24 36 se x  29 36 sw x  42 36 se s
+wedge -1 37 sw s  5 37 se s  14 37 sw s  20 37 se s  33 37 sw s  39 37 se s  -6 18 nw s  -6 21 sw s  46 19 ne s  46 23 se s  -5 16 nw s  -5 31 sw s  45 17 ne s  45 33 se s
+wedge 10 27 nw W  31 27 ne W  10 29 sw W  31 29 se W
+
+climb vine 37 17 t o
+climb stairs 31 21 w y depth=1
+
+parapet 6 16 32 16 n  1 12 5 12 n  1 17 5 17 s  1 13 1 16 w  5 13 5 16 e
+parapet 3 18 3 29 w  3 30 9 30 s  9 28 9 29 e  7 21 7 24 e  7 20 25 20 s  26 21 26 21 s  26 20 26 20 e
+parapet 27 22 30 22 s  32 22 32 22 s  32 23 32 29 w  36 18 36 29 e  32 30 36 30 s
+parapet 33 13 39 13 n  33 14 33 16 w  39 14 39 16 e  34 17 36 17 s  38 17 39 17 s
+parapet 7 25 9 25 n  7 26 7 27 w  9 26 9 27 e  20 21 22 21 n  20 22 20 23 w  22 22 22 23 e  10 25 31 25 s
+
+portal 35 17 door
+portal 8 27 door high=1.85
+portal 21 23 door
+portal 20 25 bars width=2 high=1.5 foot=0
+stairwell 37 15 down
+stairwell 38 20 down
+banner 13 20  18 20  28 22
+townhouse 11 14 23 Y - storeys=1 gables=12
+townhouse 16 18 23 Y - storeys=1
+
+# What FFA draws outside: firs at the foot of the walls.
+tree 38 18  39 18  38 19  39 19  39 20  39 21  0 15  0 16  0 17  0 18  1 18  2 18  1 19  2 19
+# The wood on the crag.
+tree -4 13  6 13  9 13  10 13  12 13  13 13  19 13  25 13  28 13  29 13  43 13  7 14  8 14  9 14
+tree 13 14  15 14  16 14  25 14  31 14  44 14  -4 15  -1 15  7 15  8 15  9 15  12 15  14 15  16 15
+tree 21 15  22 15  24 15  25 15  26 15  28 15  29 15  31 15  44 15  -3 17  -2 17  43 17  44 17  -3 18
+tree 41 18  -4 19  -1 19  41 19  44 19  -2 20  -1 20  41 20  42 20  44 20  -4 21  -2 21  42 21  43 21
+tree -4 22  -3 22  41 22  42 22  43 22  -2 23  -1 23  37 23  38 23  40 23  43 23  44 23  -1 24  0 24
+tree 1 24  37 24  38 24  39 24  40 24  41 24  43 24  44 24  2 25  41 25  42 25  43 25  44 25  -3 26
+tree -1 26  40 26  42 26  43 26  -3 27  0 27  1 27  39 27  40 27  43 27  -1 28  2 28  37 28  38 28
+tree 43 28  44 28  -4 29  -3 29  -2 29  1 29  37 29  38 29  39 29  42 29  43 29  44 29  -4 30  -1 30
+tree 0 30  1 30  2 30  39 30  43 30  0 31  3 31  8 31  35 31  37 31  -4 32  -2 32  -1 32  1 32
+tree 2 32  3 32  5 32  6 32  8 32  15 32  19 32  22 32  23 32  26 32  27 32  28 32  31 32  32 32
+tree 33 32  34 32  35 32  36 32  39 32  41 32  0 33  1 33  7 33  8 33  9 33  11 33  12 33  15 33
+tree 17 33  20 33  21 33  22 33  24 33  25 33  26 33  27 33  29 33  40 33  44 33  -4 34  1 34  2 34
+tree 3 34  4 34  8 34  10 34  13 34  14 34  16 34  17 34  20 34  21 34  24 34  27 34  29 34  30 34
+tree 32 34  35 34  37 34  40 34  44 34  0 35  2 35  6 35  9 35  12 35  14 35  15 35  21 35  22 35
+tree 23 35  28 35  29 35  30 35  32 35  34 35  36 35  37 35  38 35  41 35  43 35  44 35  -3 36  -2 36
+tree 1 36  2 36  3 36  12 36  13 36  14 36  17 36  18 36  20 36  24 36  34 36  39 36
+flowers 10 21  13 21  17 21  19 22  24 23  27 24  30 23
+stone -4.5 20.5 0.4  45.5 22.4 0.4  2.4 37.5 0.4  26.3 36.6 0.5  37 37.4 0.4
+cloud -4 -3 -3 3  9 -5 -3.4 2.4  20 -2 -3.2 2.8  33 -5 -3.4 2.6  44 -3 -3 2.6  27 3 -3.4 2  37 5 -3.4 2  15 2 -3.4 2.2
+cloud -6 9 -3 2.6  3 7 -3.4 2  12 8.5 -2.8 2.8  22 7 -3.4 2.2  30 9 -3 2.6  41 8 -3 3
+cloud -7 24 -3 1.6  46 14 -3 1.4  -5 37 -2.6 2.2  8 37.4 -3.2 1.6  20 37.6 -2.8 2.4  31 37 -3.3 1.6  43 36.6 -2.8 2.6
+
+decided 8 20 the door opens at the touch
+decided 35 10 the door opens at the touch
+decided 21 21 the door opens at the touch
+decided 39 16 the tower's own battlement stands where FFA draws the tops of the firs
+decided 39 17 the tower's own battlement stands where FFA draws the tops of the firs
+decided 39 18 the tower's own battlement stands where FFA draws the tops of the firs

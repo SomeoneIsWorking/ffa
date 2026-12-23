@@ -1,0 +1,69 @@
+---
+id: 192
+title: The rest of the game
+status: in-progress
+created: 2026-12-23
+state_items: S005, S015
+---
+
+# 0192: The rest of the game
+
+Goal: every room FFA uses is a designed 3D place, and the game plays through them. The user has asked for all of it to be built with several
+workers at once and will look at it when it is done, so nothing waits for approval. Plan 0188 holds the design facts in full; this is the working brief.
+
+## Who builds what
+
+| branch | worktree beside this repository | work |
+|---|---|---|
+| `fan-map01` | `ffa-map01` | map $01, 64 rooms: halls of the cathedral, mountains, castle yards, waterfalls, gorge |
+| `fan-map0e` | `ffa-map0e` | map $0E but for Topple and Wendel: the walled town, the airship, the mountain village, ruins, the great vine, ledges and caves |
+| `fan-map0f` | `ffa-map0f` | map $0F: sky ledges, ramparts, the great tree, the tower, ship's hold, the second Wendel, sea caves |
+| `fan-play` | `ffa-play` | what does not play yet: story commands, enemy actions, bosses, traps |
+| `main` | this one | the room kit for maps $02-$06 (castles) and $08-$0D (caves), then those rooms |
+
+## Design rules, all from the user
+
+- Each thing is modelled as the real object it is. FFA's picture tells what it is; it is never stood up, stretched or laid flat on a box. This went
+  wrong for beds, tables, jars, a door and walls. Before calling a thing done, put it beside FFA's picture: same proportions, same parts,
+  round things round (a pot's belly curves in, it is no cylinder).
+- Shape and brightness serve the place: no wide pale empty surface, no two surfaces that meet in the same picture (they read as two walls or as none),
+  no thick thing turned into a thin line. The lit place is what is looked at.
+- FFA's look on its own scale: pixel art and palettes, chunky, hand-coloured; Game Boy shades must work as well as colour. DX palettes are not used.
+- Nothing is taken or measured from Adventures of Mana. Cliffs are vertical, no ramps. Rock has a body: a top, a foot, more than one height.
+- What FFA leaves out is invented: land goes on past a map's edge, water runs somewhere, a cliff has something above it. Where FFA's rooms
+  contradict each other, invent the land between. Places that join on foot are one place; those reached by a door or stair are places of their own (`apart=1`).
+- Look at what an entrance's touch trigger leads to before building it (`scratch/ref/maproute.lua`).
+- FFA's walk is kept: `love/app/stage_design_selftest.lua` checks each cell. A `decided` record needs a true reason and is rare.
+- A place is dressed by hand. Copying the plan of FFA's cells is where the design starts, not the design.
+
+## How to work
+
+- Read `AGENTS.md`, plan 0188's design rules and `data/diorama/stages/README.md` first, then the worked examples: `0e-wendel.stage`, `0e-topple.stage`,
+  `00-hillside.stage`, `04-inn.stage`, and the `love/render/stage_*.lua` modules. Reuse them before modelling anything new. New models go into a module of
+  their own, not into the shared files, and new records are registered in `stage_records.lua` in as few lines as possible, so branches merge.
+- Work in your own worktree and commit there on your branch, small and often. Do not push, do not touch `main`, and do not edit
+  `docs/project-state.md`; say in your report what it should say.
+- `python3 tools/capture_scene.py place-MAP-X-ROW[-WIDTH] --colour colour` draws a place: look at every room you make, close up and whole, and fix what
+  is wrong before going on. At most one capture at a time for each worker. A lua test runs with `luajit scratch/ref/tests.lua love.app.NAME_selftest`.
+- The machine has little free memory. Anything over 1 GB goes through `~/repo/shared/re-harness/tools/build_turn.py --memory MB PROJECT COMMAND`.
+  Run `tools/check_love_project.py` before you finish a place, not after every edit.
+- `cd` is blocked; use absolute paths, `git -C` and `env -C`. Stage by explicit path. A `feat` or `fix` commit carries a line in a plan, an issue or
+  the stages README. No ROM-derived picture in git. No attribution lines in commits. Kill only what you started, by its id.
+- Files stay under 700 lines.
+
+## The dungeons (maps $02-$06, $08-$0D)
+
+FFA composes these 521 rooms of one shell, four ways out and about fifty kinds of object, so they are built by a kit instead of one stage file each:
+
+- `data/diorama/dungeons/NAME.dungeon` is one dungeon, the rooms that doors and stairs join whichever maps they lie on. It gives the walls, the floor,
+  the hour, the palette of each colour role, and room by room what is invented beyond FFA's picture. `data/diorama/dungeons/README.md` has the format.
+- `love/render/kit*.lua` builds a room from FFA's **live** tiles, each kind of thing modelled by hand once. A door that opens, a rock that is dug away or
+  stairs that a story uncovers are therefore seen at once, and FFA's own tiles alone say where one walks. This is no conversion of FFA's pictures: a tile names a thing, it does not shape one.
+- `love/app/dungeon_selftest.lua` holds every room to that; `tools/capture_scene.py dungeon-NAME[-PAGE] --colour colour` draws a dungeon's rooms side by side.
+
+Progress: the kit and all 68 dungeons' looks are done; dressing the rooms by hand is under way.
+
+## The overworld once more
+
+- The hills of map $00 were bare blocks. Their high rock now rises in peaks and their low rock lies strewn with blocks and moss (`growth=crags`,
+  `growth=rubble` of map $0F); a peak never rises so high that it hides ground the player walks on behind it (`love/render/stage_crag.lua`).

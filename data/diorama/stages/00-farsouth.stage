@@ -35,11 +35,11 @@ area ~ river       -1.25 $17  -  water
 area w farsouth-wood 0   $00  0  walk
 area k farsouth-green-0 0 $00 -  rock
 area q farsouth-yard -1  $00  -  rock
-area 0 farsouth-rock-0 0 $41  -  rock
-area 1 farsouth-rock-1 1 $41  -  rock
-area 2 farsouth-rock-2 2 $41  -  rock
-area 3 farsouth-rock-3 3 $41  -  rock
-area 4 farsouth-rock-4 4 $41  -  rock
+area 0 farsouth-rock-0 0 $41  -  rock growth=rubble
+area 1 farsouth-rock-1 1 $41  -  rock growth=rubble
+area 2 farsouth-rock-2 2 $41  -  rock growth=rubble
+area 3 farsouth-rock-3 3 $41  -  rock growth=crags
+area 4 farsouth-rock-4 4 $41  -  rock growth=crags
 area b farsouth-green-1 1 $00 -  rock
 area d farsouth-green-2 2 $00 -  rock
 area e farsouth-green-3 3 $00 -  rock

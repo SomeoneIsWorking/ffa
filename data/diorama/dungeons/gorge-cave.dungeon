@@ -1,0 +1,16 @@
+# The cave of the gorge ($01 (3,4)).
+dungeon gorge-cave
+look wall=rock floor=earth hour=dusk
+colour wall=tilled earth=tilled floor=tilled leaf=sedge
+
+room 08 1,0
+room 08 2,0
+room 08 3,0
+room 08 4,0
+room 08 1,1
+room 08 2,1
+room 08 4,1
+room 08 4,2
+room 08 4,3
+room 08 5,3
+room 08 6,3

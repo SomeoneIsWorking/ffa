@@ -14,6 +14,8 @@ local SQUARES = 8
 local FAR = 2
 -- Water is bright of itself: shade darkens it only this far.
 local LEAST_LIGHT = 0.75
+-- Under the ground (`gloom=1`) it is as dark as the stone, and only its foam shines a little.
+local GLOOM_LEAST, GLOOM_FALL = 0.2, 0.7
 
 local FORMAT = {
     { name = "VertexPosition", format = "floatvec3", location = 0 },
@@ -105,7 +107,7 @@ local function bank_distance(builder, area, x, z)
     for _, radius in ipairs({ 1 / 16, 1 / 8, 3 / 16, 1 / 4, 3 / 8, 1 / 2 }) do
         for step = 0, 15 do
             local angle = step * math.pi / 8
-            local height = builder:height(x + math.cos(angle) * radius, z + math.sin(angle) * radius)
+            local height = builder:bank(x + math.cos(angle) * radius, z + math.sin(angle) * radius)
             if height > area.level + 0.01 then return radius - 1 / 32 end
         end
     end
@@ -126,6 +128,8 @@ end
 -- The water's vertices from a love/render/stage_geometry.lua build.
 function StageWater.vertices(builder, pause)
     local vertices = {}
+    local gloom = builder.stage.gloom
+    local least = gloom and GLOOM_LEAST or LEAST_LIGHT
     local function add(x, y, z, u, v, bank, foot, light, falling)
         vertices[#vertices + 1] = { x, y, z, u, v, bank, foot, light, falling }
     end
@@ -138,18 +142,18 @@ function StageWater.vertices(builder, pause)
                 local light = builder:light(inner_x, area.level, inner_z)
                 local foot = fall_distance(builder, area, x, z)
                 -- Foam keeps its own brightness against the wall it falls from.
-                local shaded = math.min(1, foot) * (1 - LEAST_LIGHT) * (1 - light[2])
+                local shaded = math.min(1, foot) * (1 - least) * (1 - light[2])
                 add(x, area.level, z, x, z, bank_distance(builder, area, inner_x, inner_z), foot, 1 - shaded, 0)
             end
         end
         if pause then pause() end
     end
     for _, point in ipairs(builder.pools_wet) do
-        add(point[1], point[2], point[3], point[1], point[3], point[4], FAR, 1 - (1 - LEAST_LIGHT) * (1 - point[5]), 0)
+        add(point[1], point[2], point[3], point[1], point[3], point[4], FAR, 1 - (1 - least) * (1 - point[5]), 0)
     end
     for _, fall in ipairs(builder.water_falls) do
         local function corner(along, y)
-            add(fall.x + along, y, fall.z0 + (fall.z1 - fall.z0) * along, fall.x + along, fall.top - y, fall.top - y, y - fall.bottom, 1, 1)
+            add(fall.x + along, y, fall.z0 + (fall.z1 - fall.z0) * along, fall.x + along, fall.top - y, fall.top - y, y - fall.bottom, gloom and GLOOM_FALL or 1, 1)
         end
         for course = 0, math.ceil(fall.top - fall.bottom) - 1 do
             local y1 = fall.top - course

@@ -1,0 +1,14 @@
+# The sea cave ($0F (5,6)).
+dungeon sea-cave
+look wall=rock floor=earth hour=dusk
+colour wall=slate earth=strand floor=strand leaf=bogleaf glass=lake
+
+room 09 0,0
+room 09 1,0
+room 09 0,1
+room 09 1,1
+room 09 2,1
+room 09 0,2
+room 09 1,2
+room 09 2,2
+room 0a 5,1

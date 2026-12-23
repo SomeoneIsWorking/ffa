@@ -1,0 +1,154 @@
+# The fallen giant: map $0F, rooms (6,6) and (7,6), designed by hand (docs/plans/0192-the-rest-of-the-game.md).
+# A great trunk lies from ledge to ledge along the sea cliff, and under it a strip of grass with a cave of its own.
+#
+# How FFA's picture was read
+# - The trunk ($3d) is walked along its top. The ivy at its eastern end goes down 2 tiles to the grass, and only there.
+# - The caves at (62,49) and (67,53) belong to maps $09 and $0A.
+# What was decided
+# - The trunk's last cell is the eastern ledge, on which it lies.
+# - Invented: the mountain over the ledges, the rocks in the surf, and the wood the trunk fell out of.
+stage rock-bridge map=0f rooms=6,6:7,6 origin=46,28 colours=hillside apart=1
+
+colour lawn    $24
+colour village $05
+colour flags   $98
+colour cobble  $c3
+colour sky     $e4
+colour cloud   $0f $a2 $d3 $d4
+colour bark    $c4 $c5 $c6 $c7 $c8 $c9 $ca $cb
+colour castle  $55 $54 $58 $1f $79 $09 $0a $23 $5a
+colour slate   $0d
+colour fire    $e9
+colour bloom   $4a
+drawn tree $1c
+colour bridge  $29 $2a
+colour strand  $49
+
+#    letter name            level picture row ground
+area a rock-bridge-ledge    3.5   $00 0   walk
+area A rock-bridge-ledge-edge 3.5   $41 -   rock growth=rubble
+area l rock-bridge-strip    1.5   $24 -2  walk
+area e rock-bridge-strip-edge 0.8   $41 -   rock growth=rubble
+area u rock-bridge-saddle   3.1   $41 -   rock
+area m rock-bridge-cliff    7     $41 -   rock growth=rubble
+area g rock-bridge-wood     7     $00 -   rock growth=bracken
+area M rock-bridge-shoulder 10.5  $41 -   rock growth=crags
+area f rock-bridge-high-wood 10.5  $00 -   rock growth=bracken
+area P rock-bridge-peak     15    $41 -   rock growth=crags
+area s rock-bridge-sea      0     $17 -   water
+area r rock-bridge-skerry   1.4   $41 -   rock growth=crags
+area k rock-bridge-reef     0.5   $41 -   rock growth=rubble
+area q rock-bridge-spring   6.7   $17 -   water
+
+#            50        60        70        80        90
+#            |         |         |         |         |
+plan 28  PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP
+plan 29  PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP
+plan 30  PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP
+plan 31  PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP
+plan 32  PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP
+plan 33  PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP
+plan 34  PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP
+plan 35  PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP
+plan 36  PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP
+plan 37  MMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMM
+plan 38  MMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMM
+plan 39  MMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMM
+plan 40  MMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMM
+plan 41  MMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMM
+plan 42  MMMMMMfffffffffMMMMMMMfffffffffffffMMMMMMMMMMMMMM
+plan 43  MMMMMMfffffffffMMMMMMMfffffffffffffMMMMMMMMMMMMMM
+plan 44  MMMMMMfffffffffMMMMMMMfffffffffffffMMMMMMMMMMMMMM
+plan 45  mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm
+plan 46  mmmmmmmmmmmmmmmmmmggggggggggggmmgggggggggmqqmmmmm
+plan 47  mmmmgggggggggmmmmmggggggggggggmmgggggggggmqqmmmmm
+plan 48  mmmmgggggggggmmmmmggggggggggggmmmmmmmmmmmmqqmmmmm
+plan 49  mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmqqmmmmm
+plan 50  mmmmmmmmmmmAAAAaaaammmmmmmmmmaaaAmmmmmmmmmqqmmmmm
+plan 51  mmmmsssssssAAAAAaauuuuuuuuuuuaaaaAAssmmmmmqqmmmmm
+plan 52  mmmmssssssssAAeeeeelllllllllllAAAAsssmmmmmqqmmmmm
+plan 53  sssssssssssseeeesseeeeeesssseeeeeesssssssssssssss
+plan 54  sskkkssssssssssssssssssssssssssssssssssssssssssss
+plan 55  sskkkssssssssssssssssssssssssssssssssssssssssssss
+plan 56  sssssssssssssssssssssssssssssssssssrrrsssssssssss
+plan 57  sssssssrrssssssssssssssssssssssssssrrrrssssssssss
+plan 58  ssssssrrrrsssssssssskkkksssssssssssrrrrssssssssss
+plan 59  sssssssrrsssssssssssskkksssssssssssssssssssssssss
+plan 60  sssssssssssssssssssssssssssssssssssssssssssssssss
+plan 61  sssssssssssssssssssssssssssssssssssssssssssssssss
+plan 62  ssssssssssssssssssssssssssssssssssssssssssrrrrsss
+plan 63  sssssssssssssssssssssssssssskkssssssssssssrrrrsss
+plan 64  ssssssssssssrrrsssssssssssskkkksssssssssssrrrrsss
+plan 65  ssssssssssssrrrssssssssssssskkkssssssssssssrrssss
+plan 66  ssssssssssssrrrssssssssssssssssssssssssssssssssss
+plan 67  sssssssssssssssssssssssssssssssssssssssssssssssss
+plan 68  sssssssssssssssssssssssssssssssssssssssssssssssss
+plan 69  sssssssssssssssssssssssssssssssssssssssssssssssss
+plan 70  sssssssssssssssssssssssssssssssssssssssssssssssss
+plan 71  sssssssssssssssssssssssssssssssssssssssssssssssss
+plan 72  sssssssssssssssssssssssssssssssssssssssssssssssss
+
+fallen 64 74 51 a
+climb vine 75 51 a l
+cave 62 49
+cave 67 51
+fall 88 89 52 q s
+
+ivy 60 49 7 3.5
+ivy 73 50 7 3.5
+ivy 77 49 7 4
+ivy 57 51 3.5 0
+ivy 70 50 6.5 4
+ivy 66 50 7 5
+ivy 53 50 7 3
+ivy 55 50 6 1
+ivy 81 50 7 1
+ivy 85 52 7 2
+ivy 92 52 6 1
+ivy 48 52 7 3
+ivy 63 44 10.5 7.5
+ivy 76 44 10 7.5
+tree 52 42  53 42  54 42  55 42  56 42  57 42  68 42  70 42  71 42  72 42  73 42  78 42  79 42  55 43
+tree 59 43  60 43  68 43  72 43  78 43  80 43  52 44  53 44  55 44  56 44  58 44  60 44  68 44  70 44
+tree 71 44  72 44  74 44  75 44  77 44  80 44  64 46  65 46  68 46  69 46  70 46  71 46  72 46  80 46
+tree 81 46  84 46  51 47  52 47  53 47  54 47  55 47  57 47  58 47  64 47  65 47  67 47  68 47  69 47
+tree 71 47  72 47  73 47  74 47  75 47  79 47  80 47  81 47  82 47  84 47  50 48  52 48  53 48  54 48
+tree 55 48  56 48  57 48  65 48  66 48  67 48  68 48  69 48  70 48  72 48  73 48
+flowers 66 52  69 52  72 52  74 52  61 50  77 50  78 51
+stone 58.6 51.5 0.5  79.4 50.6 0.6  64.5 52.6 0.5  76.5 53.4 0.5  68.4 53.5 0.4  59.6 52.6 0.6  79.6 52.4 0.5
+
+decided 60 48 ivy that hangs together with no ledge
+decided 61 48 ivy that hangs together with no ledge
+decided 63 48 ivy that hangs together with no ledge
+decided 65 48 ivy that hangs together with no ledge
+decided 67 48 ivy that hangs together with no ledge
+decided 68 48 ivy that hangs together with no ledge
+decided 70 48 ivy that hangs together with no ledge
+decided 71 48 ivy that hangs together with no ledge
+decided 73 48 ivy that hangs together with no ledge
+decided 74 48 ivy that hangs together with no ledge
+decided 76 48 ivy that hangs together with no ledge
+decided 77 48 ivy that hangs together with no ledge
+decided 78 48 ivy that hangs together with no ledge
+decided 79 48 ivy that hangs together with no ledge
+decided 60 49 ivy that hangs together with no ledge
+decided 65 49 ivy that hangs together with no ledge
+decided 67 49 ivy that hangs together with no ledge
+decided 70 49 ivy that hangs together with no ledge
+decided 71 49 ivy that hangs together with no ledge
+decided 74 49 ivy that hangs together with no ledge
+decided 78 49 ivy that hangs together with no ledge
+decided 79 49 ivy that hangs together with no ledge
+decided 79 50 ivy that hangs together with no ledge
+decided 77 52 ivy that hangs together with no ledge
+decided 78 52 ivy that hangs together with no ledge
+decided 77 53 ivy that hangs together with no ledge
+decided 60 54 a scrap of turf nobody can reach
+decided 62 49 the cave opens at the touch
+decided 67 53 the cave opens at the touch
+wedge 53 57 nw s  54 57 ne s  53 59 sw s  54 59 se s  66 58 nw s  69 58 ne s  67 59 sw s  69 59 se s
+wedge 81 56 nw s  83 56 ne s  81 58 sw s  84 58 se s  74 63 nw s  75 63 ne s  74 65 sw s  76 65 se s
+wedge 58 64 nw s  60 64 ne s  58 66 sw s  60 66 se s  48 54 nw s  50 54 ne s  48 55 sw s  50 55 se s
+wedge 88 62 nw s  91 62 ne s  89 65 sw s  90 65 se s  57 51 sw s  80 51 se s  58 53 sw s  61 53 se s
+wedge 64 53 sw s  69 53 se s  74 53 sw s  79 53 se s  46 52 sw s  49 52 se s  56 50 se s  94 52 se s
+wedge 83 52 sw s

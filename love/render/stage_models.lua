@@ -78,13 +78,15 @@ local function ink(builder, id, number)
 end
 
 local function painted(builder, id, number, light, points, vertices)
+    -- The room kit gives a borrowed model's pictures its own colours.
+    id = builder.recolour and builder.recolour[id] or id
     local u, v = ink(builder, id, number)
     local corners = {}
     for index, point in ipairs(points) do corners[index] = { point[1], point[2], point[3], u, v, point[4] } end
     polygon(builder, id, light, corners, vertices)
 end
 
-StageModels.painted, StageModels.scaled = painted, scaled
+StageModels.painted, StageModels.scaled, StageModels.ink = painted, scaled, ink
 
 local function disc(builder, id, number, light, x, y, z, radius)
     local points = {}

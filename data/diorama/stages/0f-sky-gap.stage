@@ -1,0 +1,94 @@
+# The broken way over the sea: map $0F, rooms 0,0:1,0, designed by hand (docs/plans/0192-the-rest-of-the-game.md).
+# Two headlands face each other over the sea, high enough for clouds to drift between them. It is the place of 0f-sky-bridge.stage without its bridge.
+#
+# How FFA's picture was read
+# - Sky with clouds between two cliffs and a strip of dark water at the bottom: the sea lies below, and the gap is open to it.
+# - The western ledge's vine is 4 tiles long. Its last one is the way into the cave of map $08, so a shelf 4 lower holds the cave's mouth.
+# - The cave in the eastern cliff has no trigger: the player only ever comes out of it, from the caves of map $01.
+# - FFA draws the same rock twice, once with the bridge and once without, and the cave of map $08 chooses which one it opens on.
+# What was decided
+# - The ledges are 9 over the sea; the mountains behind them climb on in steps, wooded where they are not sheer.
+stage sky-gap map=0f rooms=0,0:1,0 origin=-9,-2 colours=hillside apart=1
+
+colour lawn    $24
+colour village $05
+colour flags   $98
+colour cobble  $c3
+colour sky     $e4
+colour cloud   $0f $a2 $d3 $d4
+colour bark    $c4 $c5 $c6 $c7 $c8 $c9 $ca $cb
+colour castle  $55 $54 $58 $1f $79 $09 $0a $23 $5a
+colour slate   $0d
+colour fire    $e9
+colour bloom   $4a
+drawn tree $1c
+
+#    letter name            level picture row ground
+area a sky-gap-ledge        9     $00 9   walk
+area A sky-gap-brow         9     $00 -   rock
+area c sky-gap-shelf        5     $05 5   walk
+area C sky-gap-shoulder     5     $41 -   rock
+area m sky-gap-cliff        13    $41 -   rock
+area n sky-gap-wooded       13    $00 -   rock growth=bracken
+area h sky-gap-summit       17    $41 -   rock
+area H sky-gap-high-wood    17    $00 -   rock growth=bracken
+area f sky-gap-foot         2     $41 -   rock
+area e sky-gap-skerry       1     $41 -   rock
+area ~ sky-gap-sea          0     $17 -   water
+
+#                 0         10        20
+#                 |         |         |
+plan -2  HHHHHHHHH~~~~~~~~~~~~~~~~~~~~~HHHHHHHH
+plan -1  HHHHHHHHH~~~~~~~~~~~~~~~~~~~~~HHHHHHHH
+plan 0   HHHHHHHHH~~~~~~~~~~~~~~~~~~~~~HHHHHHHH
+plan 1   HHHHHHHHHhh~~~~~~~ff~~~~~~~hhhHHHHHHHH
+plan 2   HHHHHHHHHhh~~~~~~eff~~~~~~~hhhHHHHHHHH
+plan 3   HHHHHHHHHhh~~~~~~~~~~~~~~~~hhhHHHHHHHH
+plan 4   HHHHHHHHHhh~~~~~~~~~~~~~~~~hhhHHHHHHHH
+plan 5   hhhhhhhhhhh~~~~~~~~~~~~~~~~hhhhhhhhhhh
+plan 6   hhhhhhhhhhhm~~~~~~~~~~~~~~mhhhhhhhhhhh
+plan 7   nnnnnnnnnnmm~~~~~~~~~~~~~~mmmnnnnnnnnn
+plan 8   nnnnnnnnnnmmm~~~~~~~~~~~~mmmmnnnnnnnnn
+plan 9   mmmmmmmmmmmmm~~~~~~~~~~~~mmmmmmmmmmmmm
+plan 10  mmmmmmmmmmmmm~~~~~~~~~~~~mmmmmmmmmmmmm
+plan 11  AAAAAAAAAAAaa~~~~~~~~~~~~aaaAAAAAAAAAA
+plan 12  AAAAAAAAAAAaA~~~~~~~~~~~~AaaAAAAAAAAAA
+plan 13  AAfCCCCCCCccc~~~~~~~~~~~~~CCCCCCCCCfff
+plan 14  fffCCCCCCCCCC~~~~~~~~~~~~~CCCCCCCCCfff
+plan 15  fffffffffff~~~~~~~~~~~~~~~~fffffffffff
+plan 16  fffffffffff~~~~~~~~~~~~~~~~fffffffffff
+plan 17  ~~~~~eeee~~~~~~~~~~~~e~~~~~~~eeee~~~~~
+plan 18  ~~~~~~~~~~~~~~~~~~~~~eff~~~~~~~~~~~~~~
+plan 19  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+plan 20  ~~~~~~~~~~~~~~~ee~~~~~~~~~~~~~~~~~~~~~
+plan 21  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+plan 22  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+plan 23  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+plan 24  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+plan 25  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+plan 26  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+wedge 3 12 se C  16 12 sw ~  3 14 se ~  -6 14 sw f  1 16 se ~  -9 16 sw ~  -4 17 sw ~  -1 17 se ~  17 14 sw ~  25 14 se f  18 16 sw ~  28 16 se ~  20 17 sw ~  23 17 se ~
+wedge 3 8 ne ~  1 6 se m  1 1 ne ~  16 8 nw ~  18 6 sw m  18 1 nw ~  -1 4 se h  21 4 sw h  0 8 se m  20 8 sw m
+wedge 6 20 sw ~  7 20 ne ~  12 17 nw ~  14 18 se ~  9 1 nw ~  10 2 se ~
+climb vine 2 12 a c
+cave 1 12
+cave 18 10
+# What is left of the bridge: its posts.
+post 19 12  1 11
+cloud 7.5 16 3 2  13 8 2 1.7  10 3.5 3 2.2  5.5 7 4 1.5  11.5 22.5 2 2.4  3 22 2.5 1.7  20 23 2 1.6  13 -0.6 3 1.6
+ivy -3 12 9 6
+ivy 21 12 9 6
+ivy -1 10 13 10
+ivy 23 10 13 10
+tree -3 -2  -2 -2  23 -2  24 -2  25 -2  28 -2  -9 -1  -8 -1  -5 -1  -3 -1  -1 -1  21 -1  23 -1  24 -1
+tree 27 -1  -7 0  -2 0  -1 0  21 0  22 0  23 0  24 0  26 0  28 0  -9 1  -7 1  -6 1  -5 1
+tree -3 1  -1 1  23 1  25 1  27 1  28 1  -9 2  -7 2  -3 2  -2 2  22 2  26 2  28 2  -9 3
+tree -6 3  -3 3  -2 3  -1 3  21 3  22 3  25 3  26 3  -9 4  -8 4  -5 4  -4 4  -3 4  -1 4
+tree 21 4  23 4  28 4  -9 7  -8 7  -6 7  -5 7  -1 7  0 7  21 7  22 7  23 7  24 7  25 7
+tree -9 8  -8 8  -7 8  -6 8  -3 8  22 8  24 8  25 8  28 8
+bush -4 11  -6 12  -2 12  21 11  23 12  25 11  -8 11
+flowers -3 11  -7 11  20 12  24 11  22 11
+stone -5 14 0.5  -3.4 16.4 0.6  19 14 0.5  22.6 16.3 0.7  -6.5 8.8 0.6  24.5 9.4 0.6  26.6 15 0.5
+
+decided 18 1 the cave mouth is only ever come out of

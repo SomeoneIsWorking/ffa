@@ -1,5 +1,6 @@
 -- The GPU side of a hand-designed stage: its chunks, built as the camera nears them and dropped once it is
 -- far off, in FFA's pictures and with moving water.
+local Kit = require("love.render.kit")
 local StageArt = require("love.render.stage_art")
 local StageGeometry = require("love.render.stage_geometry")
 local StageWater = require("love.render.stage_water")
@@ -21,16 +22,19 @@ local FRAME_DEPTH = 40
 
 -- `outdoor` is the overworld's art, whose pictures every outdoor place is built of.
 function StageGpu.new(stage, art, outdoor)
-    art = StageArt.of(stage, art, outdoor)
-    local field = StageGeometry.field(stage, art)
-    return setmetatable({ map = stage.map, field = field, atlas = field.atlas, chunks = StageGeometry.chunks(field), images = {},
-        program = WorldMeshGpu.new(true, true), water = StageWater.new(art),
+    local pictures = StageArt.of(stage, art, outdoor)
+    local field = StageGeometry.field(stage, pictures)
+    return setmetatable({ map = stage.map, indoors = stage.indoors, kit = stage.kit, colours = stage.kit and Kit.colours(stage), field = field, atlas = field.atlas, images = {},
+        chunks = stage.kit and { Kit.chunk(field) } or StageGeometry.chunks(field),
+        program = WorldMeshGpu.new(true, true), water = StageWater.new(stage.kit and outdoor or pictures),
         depth_extent = 2 * (field.highest - field.block_bottom) + FRAME_DEPTH }, StageGpu)
 end
 
 function StageGpu:classes(sheet)
+    if self.kit then return self.colours end
     local classes = {}
     for id = 0, self.atlas.base_slot - 1 do classes[id] = sheet.colours[id] end
+    if self.indoors then for id, palette in pairs(Kit.swatches({})) do classes[id] = palette end end
     for id, slot in pairs(self.atlas.cutout_slots) do classes[slot] = sheet.colours[id] end
     for id, slot in pairs(self.atlas.light_slots) do classes[slot] = sheet.colours[id] end
     return classes
@@ -63,8 +67,11 @@ function StageGpu:dress_chunk(chunk)
     chunk.dressed = self.art
 end
 
-local function build(chunk, pause)
-    StageGeometry.build(chunk, pause)
+local function build(chunk, pause, art)
+    if chunk.kit then
+        Kit.build(chunk, art, pause)
+        chunk.kit_key = Kit.key(chunk, art)
+    else StageGeometry.build(chunk, pause) end
     chunk.water = StageWater.mesh(StageWater.vertices(chunk, pause))
     chunk.mesh = #chunk.solid > 0
         and love.graphics.newMesh(WorldMeshGpu.vertex_format(true), chunk.solid, "triangles", "static") or nil
@@ -100,7 +107,7 @@ function StageGpu:work_ahead(ahead)
             end
             if not nearest then return end
             local chunk = nearest.chunk
-            self.work = { chunk = chunk, thread = coroutine.create(function() build(chunk, coroutine.yield) end) }
+            self.work = { chunk = chunk, thread = coroutine.create(function() build(chunk, coroutine.yield, self.art) end) }
         end
         while self.work and love.timer.getTime() < finish do
             local ok, problem = coroutine.resume(self.work.thread)
@@ -124,8 +131,10 @@ function StageGpu:draw(projection, scheme, shades)
     end
     for _, chunk in ipairs(visible) do
         if self.work and self.work.chunk == chunk then self.work = nil end
-        if not chunk.built then build(chunk) end
-        self:dress_chunk(chunk)
+        -- A dungeon room is built of its live tiles and built anew when one of them changes.
+        if chunk.kit and chunk.built and chunk.kit_key ~= Kit.key(chunk, self.art) then drop(chunk) end
+        if not chunk.built then build(chunk, nil, self.art) end
+        if not chunk.kit then self:dress_chunk(chunk) end
         local image = self:image(chunk.sheet, scheme, shades)
         for _, name in ipairs({ "mesh", "plant_mesh" }) do
             if chunk[name] then
@@ -136,7 +145,8 @@ function StageGpu:draw(projection, scheme, shades)
         waters[#waters + 1] = chunk.water
     end
     if #waters > 0 then
-        local colors = StatusPalette.colors(scheme:class_ramp(self.map, "water"), shades)
+        local class = self.kit and self.kit.colours.water or self.field.stage.gloom and "sump" or "water"
+        local colors = StatusPalette.colors(scheme:class_ramp(self.map, class), shades)
         local ramp = {}
         for number = 0, 3 do ramp[number + 1] = StatusPalette.resolve(colors, number) end
         self.water:draw(waters, projection, ramp, love.timer.getTime())

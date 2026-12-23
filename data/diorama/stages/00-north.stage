@@ -42,7 +42,7 @@ area k north-peak 25   $41  -  rock
 area G north-meadow 21  $00  -  rock
 area t north-pillar 9   $41  -  rock
 area v north-stack 6    $41  -  rock
-area u north-rock  3    $41  -  rock
+area u north-rock  3    $41  -  rock growth=crags
 area w north-skerry 0   $41  -  rock
 
 #         x 60        70        80        90

@@ -64,26 +64,26 @@ area v northwest-green-20 20    $00  -  rock
 area w northwest-green-21 21    $00  -  rock
 area x northwest-green-22 22    $00  -  rock
 area y northwest-green-23 23    $00  -  rock
-area 0 northwest-rock-0   0     $41  -  rock
-area 1 northwest-rock-1   1     $41  -  rock
-area 2 northwest-rock-2   2     $41  -  rock
-area 3 northwest-rock-3   3     $41  -  rock
-area 4 northwest-rock-4   4     $41  -  rock
-area 5 northwest-rock-5   5     $41  -  rock
-area 6 northwest-rock-6   6     $41  -  rock
-area 7 northwest-rock-7   7     $41  -  rock
-area 8 northwest-rock-8   8     $41  -  rock
-area 9 northwest-rock-9   9     $41  -  rock
-area A northwest-rock-11  11    $41  -  rock
-area B northwest-rock-13  13    $41  -  rock
-area C northwest-rock-15  15    $41  -  rock
-area E northwest-rock-17  17    $41  -  rock
-area N northwest-rock-18  18    $41  -  rock
-area F northwest-rock-20  20    $41  -  rock
-area H northwest-rock-21  21    $41  -  rock
-area I northwest-rock-23  23    $41  -  rock
-area J northwest-rock-25  25    $41  -  rock
-area K northwest-rock-27  27    $41  -  rock
+area 0 northwest-rock-0   0     $41  -  rock growth=rubble
+area 1 northwest-rock-1   1     $41  -  rock growth=rubble
+area 2 northwest-rock-2   2     $41  -  rock growth=rubble
+area 3 northwest-rock-3   3     $41  -  rock growth=crags
+area 4 northwest-rock-4   4     $41  -  rock growth=crags
+area 5 northwest-rock-5   5     $41  -  rock growth=crags
+area 6 northwest-rock-6   6     $41  -  rock growth=crags
+area 7 northwest-rock-7   7     $41  -  rock growth=crags
+area 8 northwest-rock-8   8     $41  -  rock growth=crags
+area 9 northwest-rock-9   9     $41  -  rock growth=crags
+area A northwest-rock-11  11    $41  -  rock growth=crags
+area B northwest-rock-13  13    $41  -  rock growth=crags
+area C northwest-rock-15  15    $41  -  rock growth=crags
+area E northwest-rock-17  17    $41  -  rock growth=crags
+area N northwest-rock-18  18    $41  -  rock growth=crags
+area F northwest-rock-20  20    $41  -  rock growth=crags
+area H northwest-rock-21  21    $41  -  rock growth=crags
+area I northwest-rock-23  23    $41  -  rock growth=crags
+area J northwest-rock-25  25    $41  -  rock growth=crags
+area K northwest-rock-27  27    $41  -  rock growth=crags
 
 #        x -10     0         10        20        30        40        50
 #        |         |         |         |         |         |         |

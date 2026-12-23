@@ -1,0 +1,156 @@
+# The climb over the sea: map $0F, rooms (5,6) and (4..5,7), designed by hand (docs/plans/0192-the-rest-of-the-game.md).
+# A cliff that falls sheer into the water. The player comes out of a cave at its foot, crosses planks over the surf and climbs the ivy
+# from ledge to ledge to another cave high above.
+#
+# How FFA's picture was read
+# - The cave at (42,59) belongs to map $0A; the head of the ivy at (58,48) leads into map $09.
+# - The ivy is climbed in every direction. Its strands join the four ledges; all of it hangs on one face of rock, FFA's rows going
+#   straight up it, and the two upper ledges stand out of that face over the lower ones. The planks lie 2 over the sea and the highest ledge 12.
+# - Tall grass ($1a) and turf in the south-east corner cannot be reached from the rock.
+# What was decided
+# - The climbed face stands out like a bastion; west and east of it the mountain steps back.
+# - Invented: the skerries, the spring that falls into the bay, the strip of shore the grass grows on, the mountain's woods.
+stage sea-cliff map=0f rooms=5,6:5,6+4,7:5,7 origin=24,34 colours=hillside apart=1
+
+colour lawn    $24
+colour village $05
+colour flags   $98
+colour cobble  $c3
+colour sky     $e4
+colour cloud   $0f $a2 $d3 $d4
+colour bark    $c4 $c5 $c6 $c7 $c8 $c9 $ca $cb
+colour castle  $55 $54 $58 $1f $79 $09 $0a $23 $5a
+colour slate   $0d
+colour fire    $e9
+colour bloom   $4a
+drawn tree $1c
+colour bridge  $29 $2a
+colour strand  $49
+
+#    letter name            level picture row ground
+area a sea-cliff-quay       2     $00 0   walk
+area b sea-cliff-low-ledge  4     $00 2   walk
+area h sea-cliff-shore      0.6   $00 0   walk
+area H sea-cliff-strand     0.6   $00 -   rock growth=bracken
+area B sea-cliff-bastion    15    $41 -   rock growth=rubble
+area n sea-cliff-brow       14    $00 -   rock
+area m sea-cliff-face       7     $41 -   rock growth=rubble
+area M sea-cliff-shoulder   11    $41 -   rock growth=crags
+area g sea-cliff-high-wood  11    $00 -   rock growth=bracken
+area w sea-cliff-low-wood   7     $00 -   rock growth=bracken
+area P sea-cliff-peak       18.5  $41 -   rock growth=crags
+area Q sea-cliff-summit     22    $41 -   rock growth=crags
+area f sea-cliff-top-wood   15    $00 -   rock growth=bracken
+area e sea-cliff-foot       0.9   $41 -   rock growth=rubble
+area r sea-cliff-skerry     1.4   $41 -   rock growth=crags
+area s sea-cliff-sea        0     $17 -   water
+area q sea-cliff-spring     11    $17 -   water
+
+#              30        40        50        60        70
+#              |         |         |         |         |
+plan 34  QQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQ
+plan 35  QQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQ
+plan 36  QQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQ
+plan 37  QQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQ
+plan 38  QQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQ
+plan 39  QQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQ
+plan 40  PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP
+plan 41  PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP
+plan 42  PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP
+plan 43  PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP
+plan 44  PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP
+plan 45  PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP
+plan 46  PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP
+plan 47  PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP
+plan 48  PPPPPPfffffffffffffffPPPPPPPPPPPPPPPPPfffffffffffPPPP
+plan 49  PPPPPPfffffffffffffffPPPPPPPPPPPPPPPPPfffffffffffPPPP
+plan 50  PPPPPPfffffffffffffffPPPPPPPPPPPPPPPPPfffffffffffPPPP
+plan 51  MMMMMMMMMMMMMMMMMMMMMMMMMMBBBBBBBBBBMMMMMMMMMMMMMMMMM
+plan 52  MMMMMMMMMMMMMMqqMMMMMMBBBBBBBBBBBBBBMMMMMMMMMMMMMMMMM
+plan 53  MMMMgggggggggMqqMMMMMMBBBBBBBBBBBBBBMMgggggggggMMMMMM
+plan 54  MMMMgggggggggMqqMMMMMMBBBBBBBBBBBBBBMMgggggggggMMMMMM
+plan 55  MMMMgggggggggMqqMMMMMMBBBBBBBBBBBBBBMMgggggggggMMMMMM
+plan 56  mmmmmmmmmmmmmmmmmmmmmmmmmmBBBBBBPPPPPmmmmmmmmmmmmmmmm
+plan 57  mmmmwwwwwwwwmmmmmmmmmmmmmmBBBBBBPPPPPmmwwwwwwwwmmmmmm
+plan 58  mmmmwwwwwwwwmmmmmmmmmmmmmmBBBBBBBnnnmmmwwwwwwwwmmmmmm
+plan 59  ssmmmmmmmmmmmmmmmmmmmmmmmmBBBBBBBnnnmmmmmmmmmmmmmmmmm
+plan 60  sssseeeesssssssseaaassssssssaaeebbeeHHHHHeeeessssssss
+plan 61  ssssseessssssssseeeesssssssseeeeeeeeHHHHeeeeeesssssss
+plan 62  sssssssssssssssssssssssssssssshhhhhhHHHHeeeeeesssssss
+plan 63  sssssssssssssssssssssssssssssssHhhhhHHHHHHHssssssssss
+plan 64  ssssssssrrrsssssssssssssssssssHHHHHHHHHHHHHssssssssss
+plan 65  ssssssssrrrrssssssssssssssssssHHHHHHHHHHsssssssssssss
+plan 66  sssssssssrrsssssssssssrrrssssssssssssssssssssssssssss
+plan 67  ssssssssssssssssssssssrrrssssssssssssssssssssrrssssss
+plan 68  ssssssssssssssssssssssssssssssssssssssssssssrrrrsssss
+plan 69  ssssssssssssssseeessssssssssssssssssssssssssrrrrsssss
+plan 70  sssssssssssssseeeesssssssssssssssssssssssssssrrrsssss
+plan 71  sssssssssssssseeeesssssssseeessssssssssssssssssssssss
+plan 72  sssssssssssssssssssssssssseeessssssssssssssssssssssss
+plan 73  sssssssssssssssssssssssssssssssssssssssssssssssssssss
+plan 74  sssssssssssssssssssssssssssssssssssssssssssssssssssss
+plan 75  sssssssssssssssssssssssssssssssssssssssssssssssssssss
+plan 76  sssssssssssssssssssssssssssssssssssssssssssssssssssss
+plan 77  sssssssssssssssssssssssssssssssssssssssssssssssssssss
+plan 78  sssssssssssssssssssssssssssssssssssssssssssssssssssss
+
+span 44 51 60 a
+cave 42 59
+creeper 59 62 51 50 52  52 49 50  53 50 50  53 52 53  53 57 59  54 49 50  54 53 54  54 57 58  55 49 49  55 52 53  55 58 59  56 49 50  56 53 54  57 54 54  58 48 49  58 53 58
+perch 51 52 53
+perch 57 58 50
+cave 58 57
+fall 38 39 55 q m
+
+ivy 40 59 6 3
+ivy 42 59 6 4
+ivy 43 59 6 5
+ivy 44 59 6 3
+ivy 45 59 6 4
+ivy 47 59 6 4
+ivy 48 59 6 3
+ivy 49 59 6 5
+ivy 50 59 6 3
+ivy 52 59 6 5
+ivy 34 59 7 2
+ivy 30 59 6 1
+ivy 63 59 6 2
+ivy 67 59 7 1
+ivy 47 55 14 9
+ivy 71 59 5 0
+tree 30 48  32 48  35 48  36 48  38 48  39 48  62 48  68 48  71 48  72 48  36 49  38 49  41 49  42 49
+tree 43 49  62 49  64 49  66 49  67 49  33 50  39 50  42 50  43 50  63 50  65 50  66 50  67 50  70 50
+tree 72 50  29 53  34 53  35 53  62 53  63 53  64 53  66 53  67 53  69 53  29 54  63 54  65 54  66 54
+tree 70 54  28 55  30 55  33 55  62 55  65 55  66 55  69 55  29 57  30 57  31 57  32 57  34 57  35 57
+tree 64 57  67 57  68 57  70 57  28 58  29 58  31 58  32 58  33 58  35 58  64 58  65 58  69 58  70 58
+tree 61 60  64 60  60 61  60 62  61 62  62 62  55 63  60 63  61 63  62 63  63 63  65 63  66 63  57 64
+tree 60 64  65 64  66 64  54 65  55 65  57 65  59 65
+flowers 53 60  41 60  58 62  59 63
+stone 40.5 60.5 0.6  54.5 61.4 0.7  43.3 61.6 0.4  58.8 61.3 0.5
+
+decided 40 56 ivy that hangs together with no ledge
+decided 40 57 ivy that hangs together with no ledge
+decided 40 58 ivy that hangs together with no ledge
+decided 42 56 ivy that hangs together with no ledge
+decided 42 57 ivy that hangs together with no ledge
+decided 43 56 ivy that hangs together with no ledge
+decided 44 56 ivy that hangs together with no ledge
+decided 44 57 ivy that hangs together with no ledge
+decided 44 58 ivy that hangs together with no ledge
+decided 45 56 ivy that hangs together with no ledge
+decided 45 57 ivy that hangs together with no ledge
+decided 47 56 ivy that hangs together with no ledge
+decided 47 57 ivy that hangs together with no ledge
+decided 48 56 ivy that hangs together with no ledge
+decided 48 57 ivy that hangs together with no ledge
+decided 48 58 ivy that hangs together with no ledge
+decided 49 56 ivy that hangs together with no ledge
+decided 50 56 ivy that hangs together with no ledge
+decided 50 57 ivy that hangs together with no ledge
+decided 50 58 ivy that hangs together with no ledge
+decided 52 56 ivy that hangs together with no ledge
+decided 42 59 the cave opens at the touch
+wedge 32 64 nw s  34 64 ne s  33 66 sw s  34 66 se s  46 66 nw s  48 66 ne s  46 67 sw s  48 67 se s
+wedge 39 69 nw s  41 69 ne s  38 71 sw s  41 71 se s  69 67 nw s  70 67 ne s  69 70 sw s  71 70 se s
+wedge 28 60 nw s  31 60 ne s  29 61 sw s  30 61 se s  50 71 nw s  52 71 ne s  50 72 sw s  52 72 se s
+wedge 40 61 sw s  43 61 se s  54 65 sw s  63 65 se s  69 62 se s  66 64 se s  46 55 sw m  24 58 sw s

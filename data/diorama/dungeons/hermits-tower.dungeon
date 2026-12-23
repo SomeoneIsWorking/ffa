@@ -1,0 +1,11 @@
+# The tower house in the woods ($00 (12,5)).
+dungeon hermits-tower
+look wall=brick floor=boards hour=dusk
+colour wall=clay trim=stone wood=timber cloth=shrub floor=timber
+
+room 03 3,6
+room 03 4,6
+room 03 5,6
+room 03 3,7
+room 03 4,7
+room 03 5,7

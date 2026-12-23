@@ -126,9 +126,10 @@ RenderCapture.SCENES = {
 
 -- Scenes made up on the command line: `cell-X-ROW` stands the player at a picture cell of the overworld, and
 -- `view-X-ROW-WIDTH` shows WIDTH cells of the hand-designed world around it. `place-MAP-X-ROW` and
--- `place-MAP-X-ROW-WIDTH` do the same on another guest map; `boss-ID-TICKS` is a boss that long into its fight.
+-- `place-MAP-X-ROW-WIDTH` do the same on another guest map; `dungeon-NAME` and `dungeon-NAME-PAGE` show a dungeon's
+-- rooms side by side; `boss-ID-TICKS` is a boss that long into its fight.
 function RenderCapture.scene(name)
-    if RenderCapture.SCENES[name] then return RenderCapture.SCENES[name] end
+    if RenderCapture.SCENES[name] or name:match("^dungeon%-") then return RenderCapture.SCENES[name] or new_game end
     local map, at_x, at_row, across = name:match("^place%-(%x%x)%-(%d+)%-(%d+)%-?(%d*)$")
     if map then return place(tonumber(map, 16), tonumber(at_x), tonumber(at_row), tonumber(across)) end
     local boss_id, ticks = name:match("^boss%-(%d+)%-(%d+)$")
@@ -168,6 +169,7 @@ function RenderCapture:stage()
     local validation = RomSource.read_path(self.rom_path)
     assert(validation.ok, validation.error)
     local app = RenderCapture.scene(self.scene)(validation.bytes)
+    self.app = app
     app.settings = Settings.load(Settings.memory_store("colour_mode " .. self.colour_mode .. "\n"))
     return app
 end
@@ -177,6 +179,14 @@ function RenderCapture:after_draw()
     self.frames = self.frames + 1
     if self.frames ~= RenderCapture.SETTLE_FRAMES then return end
     local output = self.output
+    local dungeon, page = self.scene:match("^dungeon%-(.-)%-?(%d*)$")
+    if dungeon then
+        local sheet = require("love.app.dungeon_sheet").image(self.app, self.app.filesystem, dungeon, tonumber(page) or 1)
+        local file = assert(io.open(output, "wb"))
+        assert(file:write(sheet:encode("png"):getString()))
+        assert(file:close())
+        return love.event.quit(0)
+    end
     love.graphics.captureScreenshot(function(image_data)
         local file = assert(io.open(output, "wb"))
         assert(file:write(image_data:encode("png"):getString()))

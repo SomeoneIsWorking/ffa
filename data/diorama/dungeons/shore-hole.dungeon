@@ -1,0 +1,7 @@
+# The hole in the shore ($0F (6,6)).
+dungeon shore-hole
+look wall=rock floor=earth hour=dusk
+colour wall=slate earth=strand floor=strand glass=lake
+
+room 0a 5,0
+room 0a 6,0

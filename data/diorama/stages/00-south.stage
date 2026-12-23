@@ -43,11 +43,11 @@ area ~ river    -1.25  $17  -  water
 area # south-chasm -5  $0c  -  rock
 area m south-menos -1  $24  -  rock
 area v south-trough -1 $00  -  rock
-area 0 south-rock-0 0  $41  -  rock
-area 1 south-rock-1 1  $41  -  rock
-area 2 south-rock-2 2  $41  -  rock
-area 3 south-rock-3 3  $41  -  rock
-area 4 south-rock-4 4  $41  -  rock
+area 0 south-rock-0 0  $41  -  rock growth=rubble
+area 1 south-rock-1 1  $41  -  rock growth=rubble
+area 2 south-rock-2 2  $41  -  rock growth=rubble
+area 3 south-rock-3 3  $41  -  rock growth=crags
+area 4 south-rock-4 4  $41  -  rock growth=crags
 area b south-green-1 1 $00  -  rock
 area d south-green-2 2 $00  -  rock
 

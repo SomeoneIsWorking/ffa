@@ -1,0 +1,17 @@
+# Glaive castle, the Dark Lord's own floors, up to his door at $01 (1,4).
+dungeon glaive-keep
+look wall=ashlar floor=tiles hour=dark
+colour wall=slate trim=masonry earth=masonry cloth=clay gold=spark
+
+room 04 1,0
+room 04 2,0
+room 04 2,1
+room 04 5,1
+room 04 3,2
+room 04 4,2
+room 04 5,2
+room 05 2,1
+room 05 4,1
+room 05 5,1
+room 05 2,2
+room 05 3,2

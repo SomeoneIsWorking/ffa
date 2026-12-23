@@ -1,0 +1,126 @@
+# The high pass: map $0F, rooms (4,0..2), designed by hand (docs/plans/0192-the-rest-of-the-game.md).
+# A bare valley of broken stone between mountains, two clearings joined by a neck two cells wide.
+#
+# How FFA's picture was read
+# - All of its floor is scree on one level. The steps in the south-east corner are the only way out: to the cave of map $0D.
+# - No script loads these rooms but through that cave, and the cave's door closes behind the player ($02 over the steps).
+# What was decided
+# - The mountains climb in three steps to the north and the sides, with snow-free crowns; south of a clearing the rock stays low, so
+#   nobody walks behind it. Beyond the southern rim the mountain falls to a wooded valley.
+# - Invented: a spring in the northern wall, whose water falls into a tarn beside the upper clearing and runs under the scree.
+stage high-pass map=0f rooms=4,0:4,2 origin=31,-9 colours=hillside apart=1
+
+colour lawn    $24
+colour village $05
+colour flags   $98
+colour cobble  $c3
+colour sky     $e4
+colour cloud   $0f $a2 $d3 $d4
+colour bark    $c4 $c5 $c6 $c7 $c8 $c9 $ca $cb
+colour castle  $55 $54 $58 $1f $79 $09 $0a $23 $5a
+colour slate   $0d
+colour fire    $e9
+colour bloom   $4a
+drawn tree $1c
+
+#    letter name            level picture row ground
+area a high-pass-scree      0     $05 0   walk growth=scree
+area b high-pass-step       1.4   $41 -   rock growth=rubble
+area R high-pass-rim        0.5   $41 -   rock growth=rubble
+area c high-pass-ridge      3     $41 -   rock growth=rubble
+area g high-pass-ledge      3     $00 -   rock
+area d high-pass-flank      5     $41 -   rock growth=crags
+area e high-pass-alp        5     $00 -   rock growth=rank
+area h high-pass-wall       9     $41 -   rock growth=crags
+area H high-pass-crown      12    $41 -   rock growth=crags
+area F high-pass-high-wood  9     $00 -   rock growth=bracken
+area v high-pass-valley     -3    $00 -   rock growth=bracken
+area u high-pass-lower-ledge -1.5  $41 -   rock growth=rubble
+area ~ high-pass-tarn       -0.3  $17 -   water
+area q high-pass-spring     8.7   $17 -   water
+
+#                 40        50
+#                 |         |
+plan -9  HHHHHHHHhhhHHHHhhhHHHHHHHHHH
+plan -8  HHHHHHHHhhhHHHHhhhHHHHHHHHHH
+plan -7  HHHHHHHHhhhHHHHhhhHHHHHHHHHH
+plan -6  HHHHHHHHhhhhhFFFFFHHHHHHHHHH
+plan -5  HHHHHHHHhhhhhFFFFFHHHHHHHHHH
+plan -4  HHHHHHHHhhhhhFFFFFHHHHHHHHHH
+plan -3  HHHHHHHHhqqhhhhhhhhhhhhhhhhh
+plan -2  hhhhhhhhhqqhhhhhhhhhhhhhhhhh
+plan -1  hhhhhhhddqqddddddddddhhhhhhh
+plan 0   hhhhhhddd~~~dddccccdddhhhhhh
+plan 1   hhhhhhddd~~~aaacccceedhhhhhh
+plan 2   hhhhhhdddbaaaaaaaabeedFFFFFF
+plan 3   FFFFFhdddcaaaaaaabbeedFFFFFF
+plan 4   FFFFFhdeecaaaaaaaccdddFFFFFF
+plan 5   FFFFFhdeecaaaaaaaaddddFFFFFF
+plan 6   FFFFFhdebbbaaaaaabbddddFFFFF
+plan 7   FFFFFdddbbbbbaabbbbddddFFFFF
+plan 8   FFFFFdddcccccaaccccdeedFFFFF
+plan 9   FFFFFdeecccccaacggcdeedFFFFF
+plan 10  FFFFFdeecgggcaacggcdeedFFFFF
+plan 11  FFFFFdeecgggcaaccccdeedhhhhh
+plan 12  FFFFFdeecccccaaaaccdeedhhhhh
+plan 13  hhhhhdddbbbbaaabbccdeedhhhhh
+plan 14  hhhhhdddbbbbaaabbccddddhhhhh
+plan 15  hhhhddddccccbaabbccddddhhhhh
+plan 16  hhhhddddccccbaabbccddddhhhhh
+plan 17  hhhhddddcbbcaaaaabbccddhhhhh
+plan 18  hhhccccccbbaaaaaaabccddhhhhh
+plan 19  hhhccccccbaaaaaaaabccddhhhhh
+plan 20  hhhccccccbbaaaaaaabccccchhhh
+plan 21  hhhccccccbbaaRRaaaRccccchhhh
+plan 22  uuuccccccbbaRRRRRaRcccccuuuu
+plan 23  uuuccccbbbRRRRRRRRRcccccuuuu
+plan 24  uuuccccbbbbbbbbbbbbbccccuuuu
+plan 25  uuuuuuuuuuuuuuuuuuuuuuuuuvvv
+plan 26  vvvuuuuuuuuuuuuuuuuuuuuuuvvv
+plan 27  vvvvvvvvvvvvvvvvvvvvvvvvvvvv
+plan 28  vvvvvvvvvvvvvvvvvvvvvvvvvvvv
+plan 29  vvvvvvvvvvvvvvvvvvvvvvvvvvvv
+plan 30  vvvvvvvvvvvvvvvvvvvvvvvvvvvv
+plan 31  vvvvvvvvvvvvvvvvvvvvvvvvvvvv
+plan 32  vvvvvvvvvvvvvvvvvvvvvvvvvvvv
+plan 33  vvvvvvvvvvvvvvvvvvvvvvvvvvvv
+plan 34  vvvvvvvvvvvvvvvvvvvvvvvvvvvv
+
+wedge 38 -1 nw h
+wedge 51 -1 ne h
+wedge 52 0 ne h
+wedge 38 24 sw u
+wedge 50 24 se u
+wedge 36 26 sw v
+wedge 52 26 se v
+wedge 34 24 sw u
+wedge 54 24 se u
+wedge 39 7 nw d
+wedge 46 16 sw a
+wedge 43 16 se a
+wedge 36 18 nw d
+wedge 43 12 se a
+wedge 46 11 sw a
+wedge 41 20 se a
+wedge 43 7 ne a
+wedge 46 7 nw a
+fall 40 41 -1 q ~
+stairwell 48 22 up
+
+tree 45 -5  46 -5  45 -4  46 -4  47 -4  54 2  55 2  56 2  31 3  33 3  35 3  53 3  55 3  56 3
+tree 31 4  35 4  57 4  58 4  31 5  32 5  33 5  34 5  53 5  55 5  56 5  58 5  31 6  32 6
+tree 34 6  54 6  57 6  31 7  33 7  34 7  35 7  55 7  31 8  32 8  35 8  57 8  31 9  32 9
+tree 35 9  56 9  57 9  58 9  31 10  32 10  35 10  54 10  57 10  58 10  33 11  34 11  35 11  32 12
+tree 33 12  35 12  31 26  32 26  58 26  32 27  35 27  38 27  41 27  45 27  46 27  50 27  51 27  53 27
+tree 56 27  58 27  38 28  39 28  41 28  43 28  46 28  48 28  49 28  51 28  52 28  55 28  57 28  58 28
+tree 33 29  34 29  35 29  36 29  38 29  41 29  43 29  54 29  55 29  57 29  32 30  33 30  34 30  36 30
+tree 37 30  40 30  41 30  44 30  47 30  48 30  49 30  51 30  55 30  57 30  58 30  34 31  35 31  37 31
+tree 38 31  40 31  42 31  45 31  46 31  54 31  55 31  56 31  31 32  33 32  34 32  40 32  42 32  50 32
+tree 56 32  58 32  33 33  35 33  37 33  41 33  42 33  46 33  47 33  48 33  49 33  54 33  55 33  57 33
+tree 33 34  34 34  36 34  38 34  39 34  40 34  42 34  43 34  44 34  47 34  48 34  49 34  50 34  54 34
+tree 55 34  56 34  58 34  38 5  51 2  50 1  37 10  38 11  52 9  51 12  40 10  48 9
+thistle 39 4  38 9  42 10  47 10  51 9  41 11  52 12
+stone 40.5 7.2 0.5  42.6 8.6 0.6  48.4 13.6 0.6  41.3 16.4 0.5  44.6 21.8 0.5  46.8 22.4 0.4  49.4 19.4 0.6  40.4 21.3 0.6  43.2 24 0.6  48.9 24.2 0.5  39.4 14.2 0.5  47.4 15.3 0.4
+flowers 38 4  38 10  52 10  41 10  47 9
+
+decided 40 14 a scrap of scree behind the ridge that nobody can reach

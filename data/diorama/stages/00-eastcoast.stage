@@ -38,12 +38,12 @@ area r eastcoast-reeds -1 $24 -1 walk growth=rank
 area d eastcoast-mire -1 $24 -1 walk growth=dead
 area ~ river    -1.25  $17  -  water
 area L lake     10.75  $17  -  water
-area 0 south-rock-0 0  $41  -  rock
-area 1 south-rock-1 1  $41  -  rock
-area 2 south-rock-2 2  $41  -  rock
-area 3 south-rock-3 3  $41  -  rock
-area 4 south-rock-4 4  $41  -  rock
-area h northeast-crag 7 $41 -  rock
+area 0 south-rock-0 0  $41  -  rock growth=rubble
+area 1 south-rock-1 1  $41  -  rock growth=rubble
+area 2 south-rock-2 2  $41  -  rock growth=rubble
+area 3 south-rock-3 3  $41  -  rock growth=crags
+area 4 south-rock-4 4  $41  -  rock growth=crags
+area h northeast-crag 7 $41 -  rock growth=crags
 area c southeast-green-0 0 $00 - rock
 area a south-green-1 1 $00  -  rock
 area G south-green-2 2 $00  -  rock

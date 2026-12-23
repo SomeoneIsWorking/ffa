@@ -1,0 +1,15 @@
+# The Shrine of Mana, the tower stair ($01 (2,3)).
+dungeon mana-tower
+look wall=marble floor=tiles hour=day
+colour wall=ivory trim=glaze earth=strand cloth=glaze glow=glaze
+
+room 02 6,0
+room 02 7,0
+room 02 6,1
+room 02 7,1
+room 02 6,2
+room 02 7,2
+room 03 7,0
+room 03 7,1
+room 03 6,2
+room 03 7,2

@@ -26,7 +26,8 @@ local function places(app)
     for _, map in ipairs(app.world_maps.order) do
         local entry = app.world_maps:entry(map)
         for _, stage in ipairs(entry.world.stages or {}) do
-            found[#found + 1] = { entry = entry, stage = stage }
+            -- FFA's tiles alone say where one walks in a dungeon room (love/app/dungeon_selftest.lua).
+            if not stage.kit then found[#found + 1] = { entry = entry, stage = stage } end
         end
     end
     assert(#found > 0, "there is no hand-designed place")
@@ -81,7 +82,7 @@ function Selftest.differences(entry, stage)
                 local plant = stage:plant_at(x, row)
                 if kind and not own and not (plant and plant.kind == kind) then
                     differ(sheet, "FFA's %s at picture cell %d,%d does not stand here", kind, x, row)
-                elseif plant and not kind and plant.kind ~= "entrance" then
+                elseif plant and not kind and not plant.tile and plant.kind ~= "entrance" then
                     differ(sheet, "the %s at picture cell %d,%d is not in FFA's picture ($%02x) and never shows", plant.kind, x, row, picture(x, row))
                 end
                 for _, beside in ipairs({ { x + 1, row }, { x, row + 1 } }) do
