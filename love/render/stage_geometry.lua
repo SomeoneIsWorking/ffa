@@ -3,6 +3,7 @@
 -- south faces and angled faces are built. A stage is built in chunks, which share one field: its heights,
 -- pictures and light. What stands on it is love/render/stage_models.lua.
 local Stage = require("love.world.stage")
+local StageCastle = require("love.render.stage_castle")
 local StageFurniture = require("love.render.stage_furniture")
 local StageModels = require("love.render.stage_models")
 local StageVillage = require("love.render.stage_village")
@@ -51,6 +52,9 @@ function Builder:height(x, z)
     local hut = self.huts[Stage.key(cell_x, cell_z)]
     local roof = hut and StageModels.roof_height(hut.z + 1 - z)
     if roof then return area.level + roof end
+    local castle = self.castles[Stage.key(cell_x, cell_z)]
+    local wall = castle and StageCastle.height(castle, x, z)
+    if wall then return area.level + wall end
     return area.level
 end
 
@@ -344,7 +348,7 @@ function StageGeometry.field(stage, art)
     -- The outdoor pictures are map $00's own; a room's furniture uses its whole pictures.
     local atlas = stage.indoors and TerrainArtGeometry.atlas(art) or TerrainArtGeometry.atlas(art, StageGeometry.CUTOUTS,
         StageGeometry.LIGHTENED, StageGeometry.MASKED)
-    local field = { stage = stage, atlas = atlas, metatiles = art.metatiles, samples = {}, huts = {}, stairs = {},
+    local field = { stage = stage, atlas = atlas, metatiles = art.metatiles, samples = {}, huts = {}, castles = {}, stairs = {},
         fall_faces = {}, falls = {}, inks = {} }
     local lowest, highest = math.huge, -math.huge
     for _, area in pairs(stage.named) do
@@ -356,6 +360,13 @@ function StageGeometry.field(stage, art)
     for _, hut in ipairs(stage.huts) do
         for x = hut.x0, hut.x1 do
             field.huts[Stage.key(x, hut.z)], field.huts[Stage.key(x, hut.z - 1)] = hut, hut
+        end
+    end
+    for _, castle in ipairs(stage.castles) do
+        castle.y1 = castle.area.level + StageCastle.top(castle)
+        field.highest = math.max(field.highest, castle.y1)
+        for x = castle.x0, castle.x1 do
+            for z = castle.z - castle.depth + 1, castle.z + 1 do field.castles[Stage.key(x, z)] = castle end
         end
     end
     for _, climb in ipairs(stage.climbs) do
@@ -402,9 +413,12 @@ function StageGeometry.chunks(field)
         for _, thing in ipairs(things) do
             local chunk = assert(chunk_at(math.floor(thing[x]), math.floor(thing.z or thing.z0)), "a thing stands off the plan")
             table.insert(chunk.standing, { model = models[kind or thing.kind], thing = thing })
+            -- What is wider or taller than its chunk is drawn as long as any of it shows.
+            if thing.y1 then chunk.x1, chunk.high = math.max(chunk.x1, thing.x1 + 1), math.max(chunk.high, thing.y1) end
         end
     end
     stand(stage.huts, StageModels, "hut", "x0")
+    stand(stage.castles, StageCastle, "castle", "x0")
     stand(stage.climbs, StageModels, nil, "x")
     stand(stage.things, StageFurniture, nil, "x")
     stand(stage.bridges, StageModels, "bridge", "x")

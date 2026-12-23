@@ -79,6 +79,8 @@ map $00 rooms x 6-8, y 3-5, the area that does hold the hut, the vines and the w
 8. The rest of the overworld, sheet by sheet, each drawn by hand by one designer and reviewed as a player would:
    - first the four round the hillside: north (desert, rooms 6-9, 0-2), east (9-12, 3-7), south (4-8, 8-10), west (3-5, 2-7);
    - then outward to the coasts. The AoM-drafted rooms go as they are covered.
+   - The castle (`love/render/stage_castle.lua`, record `castle`) is a model for every castle front of FFA's overworld: brick wall, two round
+     towers, battlements, a deck with a hall, and an arched door or a gate with a portcullis. Width, towers, height and gate follow the record.
 
 ### Heights across the world (2026-12-23)
 

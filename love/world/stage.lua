@@ -49,7 +49,7 @@ end
 
 -- The place that `sources` ({ path, text }) draw together.
 function Stage.compose(sources)
-    local stage = setmetatable({ sheets = {}, rooms = {}, named = {}, cells = {}, climbs = {}, falls = {}, shaded = {}, huts = {},
+    local stage = setmetatable({ sheets = {}, rooms = {}, named = {}, cells = {}, climbs = {}, falls = {}, shaded = {}, huts = {}, castles = {},
         plants = {}, stones = {}, bridges = {}, village = {}, things = {}, raised = {}, blocked = {}, decided = {},
         x0 = math.huge, z0 = math.huge, x1 = -math.huge, z1 = -math.huge }, Stage)
     local by_name = {}
