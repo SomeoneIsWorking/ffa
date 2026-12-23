@@ -38,3 +38,6 @@ __pycache__/
 
 # Ghidra project and decompiler output now live under /scratch/ (ignored above), because
 # `rm -rf build` should not destroy a slow ROM import. Nothing extra to ignore here.
+
+# What came from the ROM, and backups of the history: kept here, never committed.
+/env-assets/
