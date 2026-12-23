@@ -104,7 +104,7 @@ function Diorama.sliding_focus(stage, anchor, now)
 end
 
 -- `presentation` holds the overworld's art (`outdoor_art`), the active colour scheme, the settings (tilt_shift, contact_shadows,
--- diorama_base) and the voxel tree standing where AoM has trees.
+-- diorama_base), the voxel tree standing where AoM has trees, and the camera's `lean` (love/render/projection.lua).
 function Diorama.draw(world, player, width, height, props, actors, projectiles, chests, art, visual_effects,
     presentation)
     local scheme, settings = presentation.scheme, presentation.settings
@@ -125,7 +125,7 @@ function Diorama.draw(world, player, width, height, props, actors, projectiles, 
     local focus, leaving = Diorama.sliding_focus(stage, player_anchor, love.timer and love.timer.getTime() or 0)
     leaving = not presentation.view and leaving and stage_scenes[leaving] or nil
     local projection = Projection.new(presentation.view or focus, width, height,
-        scene.depth_extent + (presentation.view and presentation.view.height or 0), presentation.view)
+        scene.depth_extent + (presentation.view and presentation.view.height or 0), presentation.view, presentation.lean)
     local function draw_world()
         -- A room is a lit place in the dark; a land lies on its table.
         local round = base_ramp[stage and stage.indoors and 4 or 2]

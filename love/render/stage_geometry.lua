@@ -289,6 +289,36 @@ function Builder:face(area, x0, z0, x1, z1, top, bottom, face)
     end
 end
 
+-- The sides of a drop, east and west, seen only while the camera leans: the same rock, a strip to each row of its stones so
+-- that it meets the relief of the faces beside it.
+function Builder:side_faces(x, z, cell)
+    local stage = self.stage
+    if self.castles[Stage.key(x, z)] then return end
+    for side = -1, 1, 2 do
+        local own, beside = stage:half(x, z, side * 0.5, 0), stage:half(x + side, z, side * -0.5, 0)
+        local bottom = beside and beside.level or stage.walls[1] and own.level or self.block_bottom
+        if own.kind ~= "water" and own.level > bottom then
+            local edge, courses = side < 0 and x or x + 1, math.ceil(own.level - bottom)
+            for course = 1, courses do
+                local y1, y0 = own.level - course + 1, math.max(bottom, own.level - course)
+                local id = course_picture(own, course, course == courses and course > 1 and y0 == own.level - course, { shade = side > 0 })
+                local low, high = self:light(edge + side * 0.06, y0, z + 0.5), self:light(edge + side * 0.06, y1, z + 0.5)
+                for row = 0, STONES - 1 do
+                    local function point(along, step)
+                        local up = step / STONES
+                        local y = y0 + (y1 - y0) * up
+                        local out = (course == 1 and step == STONES) and 0 or self:relief(edge, y, own.face or PICTURES.rock)
+                        return { edge, y, z + along + out, along, y1 - y }
+                    end
+                    local up, light = (row + 0.5) / STONES, {}
+                    for channel = 1, 3 do light[channel] = low[channel] * (1 - up) + high[channel] * up end
+                    StageModels.polygon(self, id, light, { point(0, row), point(1, row), point(1, row + 1), point(0, row + 1) })
+                end
+            end
+        end
+    end
+end
+
 -- The picture a brink is lined with: turf ends in dark leaf, rough rock in its own broken dark, dressed stone in one dark line.
 function Builder:brink(area)
     if area.top == PICTURES.grass then return PICTURES.tree end
@@ -566,6 +596,7 @@ local function draw_cell(chunk, x, z, cell)
     if cell.corner then chunk:top(x, z, cell, cell.cut) end
     chunk:cell_faces(x, z, cell)
     chunk:side_rims(x, z, cell)
+    chunk:side_faces(x, z, cell)
     chunk:back_rim(x, z, cell)
     if cell.area.top == PICTURES.grass and not stage.indoors and not cell.corner and not chunk.huts[Stage.key(x, z)] then
         StageModels.grass(chunk, x, z, cell.area.level, chunk:light(x + 0.5, cell.area.level, z + 0.6))

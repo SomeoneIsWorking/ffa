@@ -4,10 +4,10 @@ local Settings = {}
 Settings.__index = Settings
 
 Settings.PATH = "settings.txt"
-Settings.DEFAULTS = { colour_mode = "gb", tilt_shift = true, contact_shadows = true, diorama_base = true }
+Settings.DEFAULTS = { colour_mode = "gb", tilt_shift = true, contact_shadows = true, diorama_base = true, camera_lean = true }
 Settings.COLOUR_MODES = { gb = "colour", colour = "gb" }
--- F1 switches the colour mode; F2 the tilt-shift blur.
-Settings.KEYS = { f1 = "colour_mode", f2 = "tilt_shift" }
+-- F1 switches the colour mode; F2 the tilt-shift blur; F3 the camera's lean.
+Settings.KEYS = { f1 = "colour_mode", f2 = "tilt_shift", f3 = "camera_lean" }
 
 local function love_store()
     return {

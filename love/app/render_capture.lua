@@ -2,6 +2,7 @@
 -- along the routes the App selftests walk, draws it and writes one PNG. tools/capture_scene.py drives it.
 local RomSource = require("love.assets.rom_source")
 local Settings = require("love.app.settings")
+local CameraLean = require("love.app.camera_lean")
 
 local RenderCapture = {}
 RenderCapture.__index = RenderCapture
@@ -138,12 +139,14 @@ function RenderCapture.from_arguments(arguments)
     local scene = argument_value(arguments or {}, "--capture-scene")
     if not scene then return nil end
     assert(RenderCapture.scene(scene), "unknown capture scene " .. scene)
+    local lean = argument_value(arguments, "--capture-lean")
     local capture = setmetatable({
         scene = scene,
         rom_path = assert(argument_value(arguments, "--capture-rom"), "--capture-scene needs --capture-rom PATH"),
         output = assert(argument_value(arguments, "--capture-output"), "--capture-scene needs --capture-output PATH"),
         colour_mode = argument_value(arguments, "--capture-colour") or Settings.DEFAULTS.colour_mode,
         frames = 0,
+        lean = lean and { math.rad(tonumber(lean:match("^[^,]+"))), math.rad(tonumber(lean:match("[^,]+$"))) } or nil,
     }, RenderCapture)
     return capture
 end
@@ -155,6 +158,7 @@ function RenderCapture:stage()
     assert(validation.ok, validation.error)
     local app = RenderCapture.scene(self.scene)(validation.bytes)
     self.app = app
+    if self.lean then app.camera_lean = CameraLean.fixed(self.lean[1], self.lean[2]) end
     app.settings = Settings.load(Settings.memory_store("colour_mode " .. self.colour_mode .. "\n"))
     return app
 end

@@ -20,21 +20,29 @@ Projection.FORWARD = { 0, -SIN, -COS }
 -- The height of an upright surface that covers one unit of screen.
 Projection.UPRIGHT = 1 / COS
 
+-- The basis of a camera leaning a little off its place: `lean` is { yaw, pitch } in radians, round the point it looks at.
+local function basis(lean)
+    if not lean or lean.yaw == 0 and lean.pitch == 0 then return Projection.RIGHT, Projection.UP, Projection.FORWARD end
+    local sin, cos = math.sin(pitch + lean.pitch), math.cos(pitch + lean.pitch)
+    local across, along = math.sin(lean.yaw), math.cos(lean.yaw)
+    return { along, 0, across }, { sin * across, cos, -sin * along }, { cos * across, -sin, -cos * along }
+end
+
 -- `view` widens the frame past the player's, for a picture of a whole place: { width, height } in units.
-function Projection.new(camera, width, height, depth_extent, view)
+function Projection.new(camera, width, height, depth_extent, view, lean)
     assert(width > 0 and height > 0 and depth_extent > 0)
     local scale = math.min(width / (view and view.width or Projection.VIEW_WIDTH),
         height / (view and view.height or Projection.VIEW_HEIGHT))
     local sx, sy = 2 * scale / width, 2 * scale / height
     local depth = 1 / depth_extent
     local offset_y = 1 - 2 * Projection.CENTRE_HEIGHT
-    local up, forward = Projection.UP, Projection.FORWARD
+    local right, up, forward = basis(lean)
     local function row(axis, factor, constant)
         return { axis[1] * factor, axis[2] * factor, axis[3] * factor,
             constant - factor * (axis[1] * camera.x + axis[2] * camera.y + axis[3] * camera.z) }
     end
     local matrix = {
-        row(Projection.RIGHT, sx, 0),
+        row(right, sx, 0),
         row(up, sy, offset_y),
         row(forward, depth, 0),
         { 0, 0, 0, 1 },

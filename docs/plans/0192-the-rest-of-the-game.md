@@ -86,6 +86,10 @@ wall beside them, as FFA draws them; only those before the far wall climb north.
 - Corrected by the user: the bridge from west to east had seams and ugly posts, and its first repair, smooth boards with turned posts, moved
   too far from FFA; FFA's own tile laid on it repeated and was flat. It is a bridge of its own after FFA's: uneven round logs, each different, in
   FFA's pixels, a pixel of gap between them, strung on two thin dark ropes that run on in one line near the tops of the logs and come down to small square stakes in the banks (round pegs with disc tops looked wrong), no rail (`love/render/stage_log_bridge.lua`); the north-south bridges are the same logs lying across the way, three to a cell as FFA draws them, without the rail, posts and arch they had (seen from the camera the arch crowded the northern logs and parted the southern ones). A thing given a body still has to resemble FFA's drawing of it, pixels and all.
+- The camera leans a few degrees round the hero as a controller's gyro or the mouse turns, and settles back (F3 switches it off; `love/app/camera_lean.lua`);
+  at the user's wish, so the diorama looks solid. East and west sides of cliffs, which the still camera never saw, are built for it (`Builder:side_faces`).
+- Beside the chasm's bridge a block of rock stood before the path; FFA's dark rock there is the ledge's southern edge falling away.
+  Rock hides walked ground in some 175 more cells, mostly of the overworld: to be gone through.
 - Rock tops in a ruled black frame read as dark squares ("don't bring me joy"). Rough rock now ends in its own broken dark pixels under loose stones, turf in dark leaf; only dressed stone keeps the line (`Builder:brink`, `love/render/stage_crag.lua`).
 - Rock had been laid over the lower part of four stairs, so the way looked blocked; a stage that
   does so no longer loads (`love/world/stage_records.lua`), and no peak leans over stairs or a path beside it.

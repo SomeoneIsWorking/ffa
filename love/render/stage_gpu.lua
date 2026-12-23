@@ -90,9 +90,17 @@ end
 -- How far a chunk is from the frame's middle, in half frames.
 local function distance(chunk, projection)
     local across, up = projection.matrix[1], projection.matrix[2]
-    local function clip(row, x, y, z) return row[1] * x + row[2] * y + row[3] * z + row[4] end
-    local left, right = clip(across, chunk.x0, 0, 0), clip(across, chunk.x1, 0, 0)
-    local bottom, top = clip(up, 0, chunk.low, chunk.z1), clip(up, 0, chunk.high + STANDING, chunk.z0)
+    -- The least and the most of a clip axis over the chunk's box, whichever way the camera leans.
+    local function reach(row)
+        local least, most = row[4], row[4]
+        for axis, ends in ipairs({ { chunk.x0, chunk.x1 }, { chunk.low, chunk.high + STANDING }, { chunk.z0, chunk.z1 } }) do
+            local a, b = row[axis] * ends[1], row[axis] * ends[2]
+            least, most = least + math.min(a, b), most + math.max(a, b)
+        end
+        return least, most
+    end
+    local left, right = reach(across)
+    local bottom, top = reach(up)
     return math.max(left, -right, bottom, -top)
 end
 
