@@ -127,9 +127,15 @@ map $00 rooms x 6-8, y 3-5, the area that does hold the hut, the vines and the w
      Open: Kett's and the Cave of Marsh have no authored rooms, so their doors stay closed.
    - North-west done 2026-12-23, `00-northwest.stage`, rooms (0..5, 0..1) and (0..2, 2..7): the shore tableland (4) with its hut and the
      cove below it, the northern alp (17, west's own), the croft (4), the open western grass (-1) with its beach and crags, and the
-     cape. FFA joins the alp to the top meadow by a pass although they lie 7 levels and 12 picture rows apart: record `trail`
+     head of the south-western ledge. FFA joins the alp to the top meadow by a pass although they lie 7 levels and 12 picture rows apart: record `trail`
      lays each of the pass's nine rows over two or three cells, so the walker covers the ground there about twice as fast. The small wood west of the
-     top meadow is given up, as it would hide the croft.
+     top meadow is given up, as it would hide the croft,
+     and so is the grass right behind the palace (x 11-19, rows 60-62), which its domes hide.
+   - Southwest done 2026-12-23, `00-southwest.stage`, rooms (0..2, 8..15): the palace in the sands (0E(1,5)) at the end of its paved avenue of
+     palms, the western sea with its landing, the shop under the rock, the mesas, the oasis, and the far island with its cave and shaft.
+     The castle has a `style=palace` (`love/render/stage_palace.lua`: glazed domes, banners); what lies on the sands is
+     `love/render/stage_sands.lua`. In play the palace and the shop open; the island's cave and shaft and the landing hold the player outside.
+     Open: the cave at (27, row 97) that the figure of eight round two palms opens has no mouth in the rock when the story draws it.
 
 ### Heights across the world (2026-12-23)
 
