@@ -1,5 +1,5 @@
 -- FFA's vine: what the player climbs, and the ivy on rock and walls nobody climbs. One stem winds down the rock, a leaf to each
--- side of it in every tile; at its head it ends in a young shoot, at its foot it roots, and where it hangs free a shoot hangs from it.
+-- side of it in every tile, from the rock's edge down to its foot, as FFA's tile repeats: it has no ends of its own.
 local Projection = require("love.render.projection")
 local StageModels = require("love.render.stage_models")
 
@@ -51,49 +51,15 @@ local function vine_leaf(builder, id, leaf, light, x, y, z, turn, shadow)
     polygon(builder, id, scaled(light, 0.92), { under_root, under_end, end_, root })
 end
 
--- Its ends --------------------------------------------------------------------------------------------
-
--- Drawn pixel for pixel like FFA's vine, 0 light to 3 dark: the young shoot it ends in, and its foot, parting into roots.
-local SHOOT = {
-}
-local FOOT = {
-}
-
--- One of them, standing before the wall: `y` is the height its stem's end is at, `way` 1 up from there, -1 hanging down.
-local function drawn(builder, light, rows, x, y, z, way)
-    local tall = PIXEL * Projection.UPRIGHT
-    for row, line in ipairs(rows) do
-        local from = way > 0 and y + (#rows - row) * tall or y - (#rows - row + 1) * tall
-        local column = 1
-        while column <= #line do
-            local ink, last = line:sub(column, column), column
-            while line:sub(last + 1, last + 1) == ink do last = last + 1 end
-            if ink ~= "." then
-                local x0, x1 = x + (column - 1) * PIXEL, x + last * PIXEL
-                StageModels.painted(builder, PICTURES.vine, tonumber(ink), light, { { x0, from, z }, { x1, from, z }, { x1, from + tall, z }, { x0, from + tall, z } })
-            end
-            column = last + 1
-        end
-    end
-    return #rows * tall
-end
-
--- How much room a vine has beyond its two ends: nil at the top where it reaches the wall's edge, at the bottom where it roots.
-local function rooms(builder, climb)
-    local wall, before = builder.stage:area_at(climb.x, climb.z), builder.stage:area_at(climb.x, climb.z + 1)
-    local over = wall and wall.level - climb.top.level or 0
-    local under = before and climb.bottom.level - before.level or 0
-    return over > 0.1 and over or nil, under > 0.1 and under or nil
-end
-
 -- FFA's vine: one stem winding down the rock, a round leaf to the right and one to the left in every tile.
 function StageVine.vine(builder, climb)
     local x, z = climb.x, climb.z + 1
     local id = builder.atlas.cutout_slots[PICTURES.vine]
-    local top, _, under = climb.top.level, rooms(builder, climb)
+    local top, before = climb.top.level, builder.stage:area_at(climb.x, climb.z + 1)
+    local grounded = not before or climb.bottom.level - before.level <= 0.1
     -- Whole tiles of it: on the ground the last goes into the turf, a hanging one stops short.
     local length = climb.top.level - climb.bottom.level
-    local drop = not under and math.ceil(length - 0.01) or math.max(1, math.floor(length + 0.01))
+    local drop = grounded and math.ceil(length - 0.01) or math.max(1, math.floor(length + 0.01))
     for tile = 0, drop - 1 do
         local ceiling = top - tile
         local light = builder:light(x + 0.5, ceiling - 0.5, z + 0.3)
@@ -109,24 +75,12 @@ function StageVine.vine(builder, climb)
             stem(light, 0, 0, VINE.out)
             stem(dark, 0.07, 0.05, 0.135)
         end
-        -- The foot has leaves of its own.
-        for side = 1, (tile == drop - 1 and not under) and 1 or #LEAVES do
-            local leaf = LEAVES[side]
+        for side, leaf in ipairs(LEAVES) do
             local y = ceiling - (leaf.top + leaf.bottom) / 2 * PIXEL
             local turn, at_x = chance(x + side, ceiling, 13), x + swing(top - y)
             vine_leaf(builder, id, leaf, light, at_x, y, z + VINE.out + 0.01, turn)
             vine_leaf(builder, id, leaf, dark, at_x + 0.08, y - 0.07, z + 0.14, turn, true)
         end
-    end
-    local before = z + VINE.out + 0.02
-    drawn(builder, builder:light(x + 0.5, top, z + 0.3), SHOOT, x + swing(0), top - 0.02, before, 1)
-    local light = builder:light(x + 0.5, top - drop + 0.2, z + 0.4)
-    if not under then
-        drawn(builder, light, FOOT, x, climb.bottom.level, before + 0.08, 1)
-    else
-        -- Where little room is left below, the hanging shoot starts higher.
-        local reach = #SHOOT * PIXEL * Projection.UPRIGHT
-        drawn(builder, light, SHOOT, x + swing(0), top - drop + math.max(0, reach - (under + length - drop)), before, -1)
     end
 end
 
