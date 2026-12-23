@@ -108,6 +108,12 @@ map $00 rooms x 6-8, y 3-5, the area that does hold the hut, the vines and the w
      one-high banks, three huts, the pool, the rivers with their bridges, the palm coast with its jetty, and the sea, which goes on
      six cells past FFA's last row. The two eastern caves are skulls (`cave x z skull`, `love/render/stage_skull.lua`); a `jetty`
      may now have its bank on either side. Open: the caves, huts and the jetty were not tried in play.
+   - North-east done 2026-12-23, `00-northeast.stage`, rooms (10..12, 0..2) and (13..15, 0..4): the snowfield with its ridges, the gorge, the shell
+     beach and the island off it. FFA's planks at x 106 are the snowfield's one way on foot: a timber stair down the cliff and a hung deck to the
+     upland (`love/render/stage_gangway.lua`, record `gangway`). $49 is shell sand (`beach`, -1, `growth=shells`) and $1b an ammonite (plant
+     `shell`), both in `love/render/stage_shore.lua` with the boulder ($3b) and the shut door of (154, 4) (record `vault`, wants the Bone Key).
+     Given up: the snow's rows 37-38 at x 130-136, which lie on the world cells of the beach's rows 42-43; the next sheet starts there at z 41.
+     Open: the Chocobot's landings (x 143, rows 7-9; x 157, row 21), and no test yet breaks a boulder on a stage.
 
 ### Heights across the world (2026-12-23)
 
