@@ -115,6 +115,34 @@ function Parser.bridge(stage, row, where)
     stage.bridges[#stage.bridges + 1] = bridge
 end
 
+-- A level bridge from west to east, high over water: first and last cell across, z, and the ground at both ends.
+function Parser.span(stage, row, where)
+    local span = { kind = "span", x = tonumber(row[2]), x1 = tonumber(row[3]), z = tonumber(row[4]), area = assert(stage.areas[row[5]], where) }
+    assert(stage:area_at(span.x - 1, span.z) == span.area and stage:area_at(span.x1 + 1, span.z) == span.area,
+        where .. ": the span ends on other ground")
+    for x = span.x, span.x1 do assert(stage:area_at(x, span.z).kind == "water", where .. ": the span crosses no water") end
+    span.y, span.water = span.area.level, stage:area_at(span.x, span.z).level
+    stage.highland[#stage.highland + 1] = span
+end
+
+-- A strand of vine in the rock that nobody can climb: x and z of the cell on top, and the heights it hangs between.
+function Parser.ivy(stage, row, where)
+    local ivy = { kind = "ivy", x = tonumber(row[2]), z = tonumber(row[3]), top = { level = tonumber(row[4]) }, bottom = { level = tonumber(row[5]) } }
+    local above, below = stage:area_at(ivy.x, ivy.z), stage:area_at(ivy.x, ivy.z + 1)
+    assert(above and below and above.level >= ivy.top.level and below.level <= ivy.bottom.level, where .. ": the ivy hangs on no rock")
+    stage.highland[#stage.highland + 1] = ivy
+end
+
+-- Beds of flowers, which the player walks through: x z of their cells.
+function Parser.flowers(stage, row, where)
+    assert(#row % 2 == 1, where .. ": flowers are x z pairs")
+    for index = 2, #row, 2 do
+        local x, z = tonumber(row[index]), tonumber(row[index + 1])
+        local area = assert(stage:area_at(x, z), where .. ": flowers are off the plan")
+        stage.highland[#stage.highland + 1] = { kind = "flowers", x = x, z = z, y = area.level }
+    end
+end
+
 function Parser.fall(stage, row, where)
     local fall = { x0 = tonumber(row[2]), x1 = tonumber(row[3]), z = tonumber(row[4]),
         top = assert(stage.areas[row[5]], where), bottom = assert(stage.areas[row[6]], where) }
@@ -227,7 +255,7 @@ local function plants(kind)
         end
     end
 end
-for _, kind in ipairs({ "tree", "aloe", "bush", "post", "palisade", "entrance", "palm", "fellable" }) do Parser[kind] = plants(kind) end
+for _, kind in ipairs({ "tree", "aloe", "bush", "post", "palisade", "entrance", "palm", "fellable", "thistle" }) do Parser[kind] = plants(kind) end
 
 StageRecords.read = Parser
 

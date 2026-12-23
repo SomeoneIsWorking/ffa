@@ -6,6 +6,7 @@ local Stage = require("love.world.stage")
 local StageChasm = require("love.render.stage_chasm")
 local StageFurniture = require("love.render.stage_furniture")
 local StageGrove = require("love.render.stage_grove")
+local StageHighland = require("love.render.stage_highland")
 local StageModels = require("love.render.stage_models")
 local StageVillage = require("love.render.stage_village")
 local TerrainArtGeometry = require("love.render.terrain_art_geometry")
@@ -323,7 +324,7 @@ function Builder:dressing(art)
     for _, plant in ipairs(self.plants) do
         local tile = plant.row and TerrainArtGeometry.source_metatile(art, plant.x, plant.row)
         if not tile or tile == PICTURES[plant.kind] then
-            (StageModels[plant.kind] or StageVillage[plant.kind] or StageGrove[plant.kind])(self, plant, vertices)
+            (StageModels[plant.kind] or StageVillage[plant.kind] or StageGrove[plant.kind] or StageHighland[plant.kind])(self, plant, vertices)
         end
     end
     if art.base then
@@ -413,6 +414,7 @@ function StageGeometry.chunks(field)
     stand(stage.village, StageVillage, nil, "x")
     stand(stage.stones, StageModels, "stone", "x")
     stand(stage.vapours, StageChasm, "vapour", "x")
+    stand(stage.highland, StageHighland, nil, "x")
     return chunks
 end
 

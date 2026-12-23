@@ -130,7 +130,10 @@ local function check_separate_regions(app, spawn_seen, spawn_rooms)
         searches[#searches + 1] = seen
         regions[#regions + 1] = string.format("%s %d rooms", label(area), count)
     end
-    for _, mask in ipairs(MASKED_ROOMS) do check_walkability(app.world, searches, mask) end
+    for _, mask in ipairs(MASKED_ROOMS) do
+        -- A hand-designed room walks FFA's ground instead (love/app/stage_design_selftest.lua).
+        if not app.world:stage_at({ x = mask.x * ROOM_WIDTH, z = mask.z * ROOM_DEPTH }) then check_walkability(app.world, searches, mask) end
+    end
     return regions
 end
 
