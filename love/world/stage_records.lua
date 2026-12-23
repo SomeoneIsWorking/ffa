@@ -40,6 +40,7 @@ function Parser.stage(stage, row, where)
     end
     stage.name, stage.map = row[2], assert(tonumber(options.map, 16), where .. ": stage needs map=")
     stage.indoors, stage.apart, stage.colours_of = options.indoors == "1", options.apart == "1", options.colours
+    stage.gloom = options.gloom == "1"
     for part in options.rooms:gmatch("[^+]+") do
         local x0, z0, x1, z1 = part:match("^(%d+),(%d+):(%d+),(%d+)$")
         for room_z = assert(tonumber(z0), where .. ": malformed rooms " .. part), tonumber(z1) do
@@ -127,9 +128,9 @@ end
 function Parser.bridge(stage, row, where)
     local x, z0, z1 = tonumber(row[2]), tonumber(row[3]), tonumber(row[4]) + 1
     local bridge = { x = x, z0 = z0, z1 = z1, north = assert(stage.areas[row[5]], where), south = assert(stage.areas[row[6]], where),
-        row = tonumber(row[7]), rows = 1, kind = "bridge" }
+        row = tonumber(row[7]), rows = tonumber((row[8] or "rows=1"):match("^rows=(%d+)$")), kind = "bridge" }
     assert(stage:area_at(x, z0 - 1) == bridge.north and stage:area_at(x, z1) == bridge.south, where .. ": the bridge ends on other ground")
-    assert(z0 - bridge.north.row == bridge.row and z1 - bridge.south.row == bridge.row + 1,
+    assert(z0 - bridge.north.row == bridge.row and z1 - bridge.south.row == bridge.row + bridge.rows,
         where .. ": the bridge's banks are not beside its picture row")
     stage.bridges[#stage.bridges + 1] = bridge
 end
@@ -242,7 +243,7 @@ end
 
 -- A level bridge from west to east, high over water: first and last cell across, z, and the ground at both ends.
 function Parser.span(stage, row, where)
-    local span = { kind = "span", x = tonumber(row[2]), x1 = tonumber(row[3]), z = tonumber(row[4]), area = assert(stage.areas[row[5]], where) }
+    local span = { kind = "span", x = tonumber(row[2]), x1 = tonumber(row[3]), z = tonumber(row[4]), area = assert(stage.areas[row[5]], where), rope = row[6] == "rope" }
     assert(stage:area_at(span.x - 1, span.z) == span.area and stage:area_at(span.x1 + 1, span.z) == span.area,
         where .. ": the span ends on other ground")
     for x = span.x, span.x1 do assert(stage:area_at(x, span.z).kind == "water", where .. ": the span crosses no water") end
@@ -486,6 +487,7 @@ local function plants(kind)
 end
 for kind in pairs(StageRecords.PLANTS) do Parser[kind] = plants(kind) end
 for _, kind in ipairs(StageRecords.INVENTED_PLANTS) do Parser[kind] = plants(kind) end
+for kind, read in pairs(require("love.world.stage_records_heights")) do Parser[kind] = read end
 
 StageRecords.read = Parser
 

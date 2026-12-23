@@ -14,6 +14,7 @@ local StageFrost = require("love.render.stage_frost")
 local StageFurniture = require("love.render.stage_furniture")
 local StageGangway = require("love.render.stage_gangway")
 local StageGrove = require("love.render.stage_grove")
+local StageHeights = require("love.render.stage_heights")
 local StageHighland = require("love.render.stage_highland")
 local StageMarsh = require("love.render.stage_marsh")
 local StageMire = require("love.render.stage_mire")
@@ -124,6 +125,7 @@ end
 -- How light a point is, as a colour: open sky, sun, corners and plants.
 function Builder:light(x, y, z)
     if self.stage.indoors then return StageFurniture.light(self, x, y, z) end
+    if self.stage.gloom then return StageHeights.gloom(self, x, y, z) end
     local lit = 0
     for _, sun in ipairs(SUNS) do
         if self:sunlit(x, y, z, sun) then lit = lit + 1 / #SUNS end
@@ -366,7 +368,7 @@ function Builder:each_walked(visit)
 end
 
 -- The files that model plants, each kind in one of them.
-local PLANT_MODELS = { StageModels, StageGrove, StageSnow, StageFrost, StageHighland, StageMarsh, StageMire, StageShore, StageVillage, StageTown }
+local PLANT_MODELS = { StageModels, StageGrove, StageSnow, StageFrost, StageHighland, StageMarsh, StageMire, StageShore, StageVillage, StageTown, StageHeights }
 
 function Builder:plant(plant, vertices)
     for _, models in ipairs(PLANT_MODELS) do
@@ -379,7 +381,7 @@ function Builder:dressing(art)
     local vertices = {}
     for _, plant in ipairs(self.plants) do
         local tile = plant.row and TerrainArtGeometry.source_metatile(art, plant.x, plant.row)
-        if not tile or tile == (self.stage.drawn[plant.kind] or PICTURES[plant.kind]) then
+        if not tile or tile == (plant.tile or self.stage.drawn[plant.kind] or PICTURES[plant.kind]) then
             self:plant(plant, vertices)
         end
     end
@@ -500,6 +502,7 @@ function StageGeometry.chunks(field)
     for _, thing in ipairs(stage.town) do stand({ thing }, StageTown, nil, thing.x and "x" or "x0") end
     stand(stage.stones, StageModels, "stone", "x")
     stand(stage.highland, StageHighland, nil, "x")
+    stand(stage.heights, StageHeights, nil, "x")
     stand(stage.sands, StageSands, nil, "x")
     stand(stage.vapours, StageChasm, "vapour", "x")
     stand(stage.pools, StageMarsh, "pool", "x")
@@ -521,7 +524,7 @@ local function draw_cell(chunk, x, z, cell)
         StageModels.grass(chunk, x, z, cell.area.level, chunk:light(x + 0.5, cell.area.level, z + 0.6))
     end
     local grow = cell.area.growth and not cell.corner and (StageMarsh.GROWTHS[cell.area.growth] or StageMire.GROWTHS[cell.area.growth]
-        or StageShore.GROWTHS[cell.area.growth] or StageForest.GROWTHS[cell.area.growth])
+        or StageShore.GROWTHS[cell.area.growth] or StageForest.GROWTHS[cell.area.growth] or StageHeights.GROWTHS[cell.area.growth])
     if grow then grow(chunk, x, z, cell.area.level) end
     StageFringe.edge(chunk, x, z, cell)
     if cell.area.top == StageSnow.GROUND and not cell.corner then StageSnow.ground(chunk, x, z, cell.area.level) end

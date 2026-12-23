@@ -40,6 +40,12 @@ A town's pictures: `$00`-`$7f` are the overworld's, and `$80` + n is picture n o
 A room's walls: `walls plaster|log HEIGHT`, thick, their tops dark, low toward the camera; the room lies in the dark; the plan's rock cells are where they stand.
 A room's furniture: `thing KIND x z wide long [on=H]`, `on` where FFA lets the player stand on it, H high. FFA's: `brazier|bed|bedfoot|table|stool|bench|jar|crate|rug|carpet|shutter`.
 Invented: `window|shelf|arms` hang on the far wall and are placed on its cells, `wares x z` lie on a counter. `06-bogards-house.stage` and `04-inn.stage` are worked examples.
+High places (map $0F, `love/render/stage_heights.lua`, records in `love/world/stage_records_heights.lua`; only for `apart` places):
+`parapet x0 z0 x1 z1 s|n|e|w …` (battlements on that side of a run of unwalked cells), `portal x z door|dark|bars|sky [width=N] [high=H] [foot=LEVEL] [sill=1]` (an arched
+opening in masonry; a door needs a `decided`), `stairwell x z down|up`, `torch x z…`, `banner x z…`, `cloud x z height size…`, `giant x z radius height [crown=R]`
+(a giant tree; without a crown an ancient broken trunk), `fallen x0 x1 z area` (a fallen trunk as a bridge), `span … rope` (a rope bridge), `bridge … rows=N`,
+`plug x z $xx` (a block of wall on a walked cell while the room shows picture $xx there) and `planks x0 x1 z area $xx` (a landing a story lays over water).
+`growth=sky` is open sky, for ground no lower than -3.9; `gloom=1` on the stage line lights a place by its torches alone.
 Letters belong to one file. Area names belong to the world: the same name in two sheets is the same ground and must be declared alike.
 
 ## Designing

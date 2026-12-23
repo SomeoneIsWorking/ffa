@@ -69,7 +69,7 @@ function Stage.compose(sources, lend)
     local stage = setmetatable({ sheets = {}, rooms = {}, named = {}, cells = {}, climbs = {}, falls = {}, shaded = {}, huts = {},
         plants = {}, stones = {}, bridges = {}, trails = {}, highland = {}, sands = {}, footbridges = {}, caves = {}, vaults = {}, moats = {}, skulls = {}, vapours = {}, pools = {}, castles = {},
         village = {}, things = {},
-        raised = {}, blocked = {}, decided = {}, drawn = {}, town = {}, walls = {},
+        raised = {}, heights = {}, torches = {}, blocked = {}, decided = {}, drawn = {}, town = {}, walls = {},
         x0 = math.huge, z0 = math.huge, x1 = -math.huge, z1 = -math.huge }, Stage)
     local by_name = {}
     for _, source in ipairs(sources) do
@@ -78,7 +78,7 @@ function Stage.compose(sources, lend)
         local records = sheet.records
         assert(rawget(records, "name") and rawget(records, "width"), source.path .. " has no plan")
         assert(not stage.map or stage.map == records.map and stage.indoors == records.indoors, source.path .. " is of another place")
-        sheet.name, stage.name, stage.map, stage.indoors, stage.apart = records.name, stage.name or records.name, records.map, records.indoors, records.apart
+        sheet.name, stage.name, stage.map, stage.indoors, stage.apart, stage.gloom = records.name, stage.name or records.name, records.map, records.indoors, records.apart, records.gloom
         stage.x0, stage.z0 = math.min(stage.x0, records.x0), math.min(stage.z0, records.z0)
         stage.x1, stage.z1 = math.max(stage.x1, records.x0 + records.width), math.max(stage.z1, records.z1)
         by_name[sheet.name] = sheet
