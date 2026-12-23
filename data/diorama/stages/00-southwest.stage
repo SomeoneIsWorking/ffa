@@ -54,14 +54,14 @@ area h southwest-green-2 2 $00 - rock
 
 #         x 0         10        20
 #           |         |         |
-plan 63   ~~~~LLLLL4TTTTTTTTTT4442222222
+plan 63   ~~~~LLLLL4TTTTTTTTTT4312222222
 plan 64   ~~~~LLLLL4TTTTTTTTTT333ppppppp
 plan 65   ~~~~3LLLL4TTTTTTTTTT33ppsssspp
 plan 66   ~~~~110pp4TTTTTTTTTT31sssssssp
 plan 67   ~~~~~~ppp4TTTTTTTTTT31sssssss1
 plan 68   ~~~~~~ppp1qqqqqqqqqq3ssssssss2
 plan 69   ~~~~~~pppssssaaaasss31ssssss12
-plan 70   ~~~~~ppppssssaaaasss31111ss112
+plan 70   ~~~~~ppppssssaaaasss31001ss112
 plan 71   ~~~~~ssssssssaaaasss31111ss112
 plan 72   ~~~~~ssssssssaaaasss111ssss111
 plan 73   ~~~~~ssssssssaaaaaas11sssss111
@@ -70,8 +70,8 @@ plan 75   ~~~~sssssssssaaaasaaaassassss0
 plan 76   ~~~~sssssssssaaaasss00sssssss0
 plan 77   ~22~sssssssssaaaasss22sssssss2
 plan 78   ~220ssssssssssssssss221ssuuss2
-plan 79   ~~001111122bbbbbbbbb221ss22ss2
-plan 80   ~~~~11qqq33bbbbbbssb2ssss22ss1
+plan 79   ~~000000000uuuuuuuuu221ss22ss2
+plan 80   ~~~~11qqq11bbbbbbssb2ssss22ss1
 plan 81   ~~~~ppppp33bssbbssssssssssssss
 plan 82   ~~~~pppp133sssssssssssssssssss
 plan 83   ~~~~sspp133sssssssssssssssssss
@@ -94,7 +94,7 @@ plan 99   ~~~ssssss00ssssssss0p~~~pppppp
 plan 100  ~~~ssssss11sssssss12p~~~~~pppp
 plan 101  ~~~ssssss331ssssss12ppp~~~pppp
 plan 102  ~~~sssss133110000s12pppppppppp
-plan 103  ~~~sssss111110000s00000000ss11
+plan 103  ~~~sssss111110000s00000000ss00
 plan 104  ~~~ssssssssssssssssssssssssss1
 plan 105  ~~~sssssssssssssssssssssssssss
 plan 106  ~~~~ssssssssssssssssssssssssss

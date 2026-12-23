@@ -83,18 +83,19 @@ function WorldMeshGpu.new(textured, swaying)
         .. (textured and TEXTURED_EFFECT or COLOR_EFFECT)) }, WorldMeshGpu)
 end
 
--- `write_depth` false draws a translucent overlay that must not hide what is drawn after it.
-function WorldMeshGpu:draw(mesh, projection, origin, compare, write_depth)
+-- `write_depth` false draws a translucent overlay that must not hide what is drawn after it; `opacity` thins the whole mesh.
+function WorldMeshGpu:draw(mesh, projection, origin, compare, write_depth, opacity)
     self.shader:send("authored_projection", projection.matrix)
     self.shader:send("authored_origin", { origin.x, origin.y, origin.z })
     if self.textured then self.shader:send("opaque", self.swaying and 1 or 0) end
     if self.swaying then self.shader:send("wind_time", love.timer.getTime()) end
-    love.graphics.setColor(1, 1, 1, 1)
+    love.graphics.setColor(1, 1, 1, opacity or 1)
     love.graphics.setDepthMode(compare, write_depth ~= false)
     love.graphics.setShader(self.shader)
     love.graphics.draw(mesh)
     love.graphics.setShader()
     love.graphics.setDepthMode()
+    love.graphics.setColor(1, 1, 1, 1)
 end
 
 function WorldMeshGpu:release()
