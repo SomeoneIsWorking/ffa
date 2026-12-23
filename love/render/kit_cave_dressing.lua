@@ -65,24 +65,6 @@ function Hung.column(self, x, z)
         { 0.26, 1.4, 1 }, { 0.27, 1.7, 2 }, { 0.36, 1.98, 2 }, { 0.46, high, 2 } }, 9)
 end
 
--- Creepers let down over the brow, leafy, each strand of its own length.
-function Hung.vines(self, x, z, thing)
-    for strand = 0, thing.width * 3 - 1 do
-        local at, long = x - thing.width / 2 + (strand + 0.3 + 0.4 * chance(x, strand, 511)) / 3, 0.6 + 1.5 * chance(strand, x, 512)
-        local front, last_x, last_y = z + OUT + 0.02 * (strand % 3), at, self.high
-        local light = self:light(at, 1.4, z + 0.4)
-        for part = 1, math.ceil(long / 0.2) do
-            local y = self.high - part * 0.2
-            if y < 0.1 then break end
-            local nx = at + math.sin(part * 0.9 + strand) * 0.05
-            bar(self, "leaf", 3, light, last_x, last_y, front, nx, y, front, 0.035)
-            local side = part % 2 == 0 and 1 or -1
-            round(self, "leaf", 3, light, nx + side * 0.07, y + 0.08, front + LAYER, 0.1, 6, 0.075); round(self, "leaf", part % 3 == 0 and 0 or 1, light, nx + side * 0.075, y + 0.09, front + LAYER * 2, 0.07, 6, 0.05)
-            last_x, last_y = nx, y
-        end
-    end
-end
-
 -- A rent in the rock with the fire behind it showing through.
 function Hung.fissure(self, x, z)
     local at_x, y = x + 0.1, 1.95
@@ -241,17 +223,6 @@ function Laid.shells(self, x, z)
     end
 end
 
--- A few old bones, gnawed and scattered.
-function Laid.bones(self, x, z)
-    local light = self:light(x + 0.5, 0.1, z + 0.5)
-    for index = 0, 2 do
-        local cx, cz, angle = x + 0.22 + 0.56 * chance(x + index, z, 621), z + 0.22 + 0.56 * chance(x, z + index, 622), chance(index, x + z, 623) * 3.1
-        local dx, dz = math.cos(angle) * 0.15, math.sin(angle) * 0.13
-        bar(self, "bone", 3, light, cx - dx, LAYER * 3, cz - dz, cx + dx, LAYER * 3, cz + dz, 0.085, true); bar(self, "bone", 1, light, cx - dx, LAYER * 4, cz - dz, cx + dx, LAYER * 4, cz + dz, 0.045, true)
-        for _, side in ipairs({ -1, 1 }) do disc(self, "bone", 3, light, cx + dx * side, LAYER * 3, cz + dz * side, 0.062, 7); disc(self, "bone", 1, light, cx + dx * side, LAYER * 4, cz + dz * side, 0.042, 7) end
-    end
-end
-
 function Laid.leaves(self, x, z)
     for leaf = 0, 6 do
         local cx, cz, angle = x + 0.1 + 0.8 * chance(x + leaf, z, 631), z + 0.1 + 0.8 * chance(x, z + leaf, 632), chance(leaf, x + z, 633) * 3.1
@@ -275,7 +246,7 @@ function Laid.root(self, x, z)
 end
 
 -- A patch of paler ground, blown or washed there, as long as the thing is wide.
-function Laid.drift(self, x, z, thing, cell)
+function Laid.patch(self, x, z, thing, cell)
     if cell ~= thing.x then return end
     local half, cx = thing.width / 2, x + thing.width / 2
     local light = self:light(cx, 0, z + 0.5)
@@ -290,7 +261,7 @@ function Laid.drift(self, x, z, thing, cell)
 end
 
 -- Little crystals pushing up through the floor.
-function Laid.shards(self, x, z)
+function Laid.crystals(self, x, z)
     for shard = 0, 4 do
         local cx, cz = x + 0.2 + 0.6 * chance(x + shard, z, 651), z + 0.25 + 0.55 * chance(x, z + shard, 652)
         Paint.spike(self, "glass", cx, 0, cz, 0.05 + 0.03 * chance(shard, x, 653), 0.12 + 0.2 * chance(shard, z, 654), (chance(shard, x + z, 655) - 0.5) * 0.14, 0, { 0, 1, 2 })

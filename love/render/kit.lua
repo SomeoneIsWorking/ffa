@@ -5,6 +5,7 @@ local KitCave = require("love.render.kit_cave")
 local KitDoors = require("love.render.kit_doors")
 local KitDressing = require("love.render.kit_dressing")
 local KitFloors = require("love.render.kit_floors")
+local KitHangings = require("love.render.kit_hangings")
 local KitRock = require("love.render.kit_rock")
 local KitThings = require("love.render.kit_things")
 local KitWalls = require("love.render.kit_walls")
@@ -16,7 +17,7 @@ local Kit = {}
 local WIDTH, DEPTH = 10, 8
 -- The near wall is low so that the room is seen over it; the far one is high, and the side walls run down between them.
 local LOW, SOLE, INNER, RIM = 0.42, 0.22, 0.95, 0.17
-local HEIGHTS = { ashlar = 2.6, brick = 2.6, panel = 2.6, marble = 2.7, rock = 2.3, ice = 2.3, crystal = 2.3, bark = 2.5 }
+local HEIGHTS = { ashlar = 2.6, brick = 2.6, panel = 2.6, hull = 2.6, marble = 2.7, rock = 2.3, ice = 2.3, crystal = 2.3, bark = 2.5 }
 local WATER, CHASM = -0.2, -1.7
 local LAYER = Paint.LAYER
 -- Walls with no masonry on top but their own stuff, and the colour of it.
@@ -28,6 +29,7 @@ local GLOW = { brazier = { 0.30, 0.24, 0.10, height = 1, reach = 5.5 }, torch = 
     lava = { 0.34, 0.12, 0, height = 0.1, reach = 2.6 }, crystal = { 0.06, 0.14, 0.2, height = 0.5, reach = 2.4 },
     fissure = { 0.3, 0.13, 0.02, height = 1.1, reach = 3.4, before = 0.8 }, embers = { 0.24, 0.09, 0, height = 0.1, reach = 1.9 }, gems = { 0.05, 0.12, 0.17, height = 0.9, reach = 2.6, before = 0.8 },
     runes = { 0.12, 0.06, 0.2, height = 1.1, reach = 3, before = 0.8 }, circle_nw = { 0.08, 0.1, 0.24, height = 0.1, reach = 3 } }
+for kind, glow in pairs(KitHangings.glow) do GLOW[kind] = glow end
 -- What stands on the floor and shades it round its foot.
 local STANDING = { statue = true, pillar = true, pot = true, stool = true, ["table"] = true, bed = true, bedfoot = true, brazier = true, counter = true, crate = true,
     throne = true, throne_left = true, throne_right = true, obelisk = true, post = true, tablet = true, tablet_left = true, tablet_right = true, block = true,

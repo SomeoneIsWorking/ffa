@@ -69,6 +69,24 @@ function Walls.brick(builder, x, low, high, z, lit, broad)
     end
 end
 
+-- A ship's side from within: broad planks on heavy ribs, bolted through.
+function Walls.hull(builder, x, low, high, z, lit, broad)
+    plate(builder, "wood", 3, lit(x + 0.5, (low + high) / 2), x, low, x + 1, high, z)
+    local count = math.max(1, math.floor((high - low) / 0.32 + 0.5))
+    local tall = (high - low) / count
+    for plank = 0, count - 1 do
+        local y, joint = low + plank * tall, (x + plank) % 3 == 0 and 0.02 or 0
+        local light = scaled(lit(x + 0.5, y + tall / 2), 0.86 + 0.22 * chance(math.floor((x + plank) / 3), plank, 25))
+        plate(builder, "wood", 2, light, x + joint, y + 0.02, x + 1, y + tall - 0.02, z + LAYER); plate(builder, "wood", 1, light, x + joint, y + tall - 0.06, x + 1, y + tall - 0.02, z + LAYER * 2)
+    end
+    if not broad then return end
+    moulding(builder, "wood", lit, x, low, low + 0.2, z, 0.06, 1); moulding(builder, "wood", lit, x, high - 0.2, high, z, 0.1, 1)
+    if x % 2 == 0 then
+        pilaster(builder, "wood", lit, x, low + 0.2, high - 0.18, z, 0.11)
+        for bolt = 0, 2 do Paint.round(builder, "iron", 0, lit(x, 1.2), x + 0.02, low + 0.6 + bolt * 0.6, z + 0.05 + LAYER * 3, 0.035, 6) end
+    end
+end
+
 -- A great house: papered above a wainscot of framed panels.
 function Walls.panel(builder, x, low, high, z, lit, broad)
     local rail = broad and low + 0.95 or high
@@ -93,7 +111,8 @@ function Walls.panel(builder, x, low, high, z, lit, broad)
     end
     moulding(builder, "wood", lit, x, rail - 0.02, rail + 0.1, z, 0.05, 1)
     moulding(builder, "wood", lit, x, high - 0.18, high, z, 0.1, 2)
-    if x % 3 == 0 then pilaster(builder, "wood", lit, x, rail + 0.1, high - 0.16, z, 0.08) end
+    -- Three bays, the middle one round the door.
+    if x % 10 == 1 or x % 10 == 3 or x % 10 == 7 or x % 10 == 9 then pilaster(builder, "wood", lit, x, rail + 0.1, high - 0.16, z, 0.08) end
 end
 
 function Walls.marble(builder, x, low, high, z, lit, broad)

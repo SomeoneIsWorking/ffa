@@ -10,7 +10,7 @@ trickle 4
 barnacles 6 0 3
 shells 4 2
 puddle 6 5
-drift 3 6 2
+patch 3 6 2
 shells 7 3
 tuft 1 1
 # The sea comes in under the bridge.
@@ -19,7 +19,7 @@ stalactites 1 0 3
 barnacles 4 0 3
 shells 2 5
 puddle 8 5
-drift 1 1 2
+patch 1 1 2
 shells 7 3
 # What came in here did not go out.
 room 0a 3,1 hour=dark
@@ -38,5 +38,5 @@ barnacles 1 0 2
 gems 8
 puddle 2 3
 shells 2 5
-drift 7 3 2
+patch 7 3 2
 shells 8 6

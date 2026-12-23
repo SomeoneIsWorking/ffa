@@ -1,12 +1,43 @@
-# The first halls of the Shrine of Mana, behind $01 (1,2) and (1,6).
+# The first halls of the Shrine of Mana, behind $01 (1,2) and (1,6): white marble over grey, and the tree in every window.
 dungeon mana-gate
-look wall=marble floor=chequer hour=day
-colour wall=ivory trim=ivory earth=ivory cloth=slate gold=spark glow=slate
+look wall=marble floor=paving hour=day
+colour wall=ivory trim=ivory earth=masonry cloth=slate gold=spark glow=slate
 
 room 02 0,7
+stained 2 0 2
+fountain 4 0 2
+stained 6 0 2
+inlay 3 1 4 6
+
 room 02 1,7
+candles 2 0 2
+relief 4 0 2
+candles 6 0 2
+
 room 06 0,0
+banner 2 0 2
+stained 4 0 2
+banner 6 0 2
+
+# The first hall of all.
 room 06 0,1
+stained 1
+stained 8
+rug 4 1 2 6
+
 room 06 1,1
+relief 2 0 2
+stained 4 0 2
+relief 6 0 2
+inlay 1 1 8 6
+
 room 06 2,1
+niche 2 0 2
+starchart 4 0 2
+niche 6 0 2
+
 room 06 1,2
+banner 1
+torch 2 0 2
+torch 6 0 2
+banner 8

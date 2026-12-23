@@ -560,10 +560,18 @@ function Things.icicles(self, x, z)
     for index = 0, 4 do Paint.spike(self, "glass", x + 0.12 + index * 0.19, 0, z + 0.4 + 0.3 * chance(x + index, z, 162), 0.09, 0.8 + 0.5 * chance(x, index, 163), 0, 0, { 0, 0, 1 }) end
 end
 
--- A shaft of light standing on the floor.
+-- Mist lying in billows: FFA draws it as rows of scallops, one lapping over the next.
 function Things.haze(self, x, z)
-    for ring, look in ipairs({ { 0.46, 1 }, { 0.36, 0 } }) do disc(self, "glow", look[2], { 1, 1, 1 }, x + 0.5, LAYER * (1 + ring), z + 0.5, look[1], 14) end
-    for mote = 0, 5 do Paint.round(self, "glow", 0, { 1, 1, 1 }, x + 0.15 + 0.7 * chance(x, mote, 171), 0.15 + mote * 0.24, z + 0.2 + 0.6 * chance(mote, z, 172), 0.035, 4) end
+    local light = scaled(self:light(x + 0.5, 0.2, z + 0.5), 0.92)
+    lie(self, "glow", 0, light, x, x + 1, z, z + 1, LAYER * 2)
+    for row = 0, 1 do
+        for puff = 0, 1 do
+            local cx, cz = x + 0.25 + puff * 0.5, z + 0.3 + row * 0.46
+            local across, deep = 0.25, 0.17 + 0.04 * chance(x * 2 + puff, z * 2 + row, 171)
+            disc(self, "glow", 2, scaled(light, 1.05), cx, LAYER * 3, cz + 0.05, across, 12, deep); disc(self, "glow", 1, light, cx, LAYER * 4, cz + 0.015, across * 0.98, 12, deep)
+            disc(self, "glow", 0, light, cx, LAYER * 5, cz - 0.05, across * 0.94, 12, deep)
+        end
+    end
 end
 
 return Things

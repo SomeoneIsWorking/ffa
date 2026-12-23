@@ -1,13 +1,53 @@
-# The small keep under the ramparts of $0F (3,5).
+# The small keep under the ramparts of $0F (3,5): a watcher of the moon lived here, among crystals and charts.
 dungeon moon-stair
 look wall=ashlar floor=flags hour=dusk
-colour wall=slate trim=masonry earth=masonry cloth=slate
+colour wall=slate trim=ivory earth=cavern cloth=slate gold=ivory glow=slate
 
 room 02 0,5
+slit 2 0 2
+starchart 4 0 2
+slit 6 0 2
+
 room 02 1,5
-room 02 0,6
+banner 2 0 2
+starchart 4 0 2
+banner 6 0 2
+rug 4 4 2 3
+
+# Moon crystal, grown in rows.
+room 02 0,6 hour=dark
+gems 2
+gems 3
+gems 6
+gems 7
+shards 3 3
+shards 6 2
+
 room 02 1,6
+niche 2 0 2
+skull 6 0 2
+bones 5 4
+bones 7 5
+
 room 03 0,5
+candles 2 0 2
+starchart 4 0 2
+candles 6 0 2
+star 3 2 4 4
+
 room 03 0,6
+shelf 2 0 2
+lantern 6 0 2
+rug 2 3 5 2
+
 room 03 0,7
+hearth 2 0 2
+map 1 0
+candles 7
+rug 2 4 3 3
+
 room 04 0,6
+lantern 2 0 2
+crack 5
+lantern 6 0 2
+crack 7 4

@@ -8,7 +8,7 @@ barnacles 1 0 3
 crack 5
 stalactites 6 0 2
 shells 2 2
-drift 1 5 3
+patch 1 5 3
 puddle 3 4
 tuft 5 1
 room 09 1,0
@@ -16,7 +16,7 @@ barnacles 1 0 2
 fossil 4
 vines 7
 shells 3 5
-drift 4 2 2
+patch 4 2 2
 puddle 2 3
 # The rockfall somebody meant to dig through.
 room 09 0,1
@@ -32,7 +32,7 @@ stalactites 3 0 4
 barnacles 1 0 2
 crack 8
 shells 6 1
-drift 1 6 2
+patch 1 6 2
 puddle 7 4
 # A plate nobody would find by daylight.
 room 09 2,1 hour=dark
@@ -48,7 +48,7 @@ barnacles 6 0 3
 trickle 7
 crack 2
 shells 3 2
-drift 2 4 2
+patch 2 4 2
 puddle 5 2
 shells 7 5
 room 09 1,2
@@ -57,12 +57,12 @@ barnacles 7 0 2
 stalactites 6 0
 shells 2 5
 puddle 7 2
-drift 6 6 2
+patch 6 6 2
 room 09 2,2
 torch 2
 fossil 7
 barnacles 8
-drift 1 6 3
+patch 1 6 3
 shells 7 5
 stain 5 4
 # The ring of stones in the pool.
@@ -74,4 +74,4 @@ barnacles 1
 shells 1 5
 shells 7 6
 puddle 2 1
-drift 6 5 2
+patch 6 5 2

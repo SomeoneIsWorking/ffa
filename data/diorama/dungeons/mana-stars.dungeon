@@ -1,26 +1,130 @@
-# The Shrine of Mana, the halls of stars ($01 (1,1), (2,0), (2,1), (5,0)).
+# The Shrine of Mana, the halls of stars ($01 (1,1), (2,0), (2,1), (5,0)): night-blue walls over violet floors; each hall keeps a part of the sky.
 dungeon mana-stars
-look wall=marble floor=chequer hour=dusk
-colour wall=slate trim=ivory earth=slate cloth=venom gold=spark glow=spark
+look wall=marble floor=paving hour=dusk
+colour wall=slate trim=ivory earth=venom cloth=slate gold=spark glow=spark
 
 room 04 6,5
+candles 2 0 2
+starchart 4 0 2
+candles 6 0 2
+
 room 04 7,5
+niche 2 0 2
+relief 4 0 2
+niche 6 0 2
+lantern 8
+
 room 04 7,6
+starchart 2 0 2
+starchart 6 0 2
+moon 3 2 4 4
+
 room 04 6,7
+stained 2 0 2
+stained 4 0 2
+stained 6 0 2
+inlay 2 2 6 4
+
 room 04 7,7
+banner 1
+banner 8
+rug 4 1 2 6
+
 room 05 4,0
+relief 2 0 2
+starchart 4 0 2
+relief 6 0 2
+
 room 05 5,0
+banner 2 0 2
+stained 4 0 2
+banner 6 0 2
+rug 1 5 8 2
+
+# The pole of the sky.
 room 05 6,0
+starchart 2 0 2
+relief 4 0 2
+starchart 6 0 2
+star 2 1 6 6
+
 room 05 6,1
+torch 1
+banner 2 0 2
+banner 6 0 2
+torch 8
+moon 3 2 4 4
+
 room 05 7,1
+niche 2 0 2
+relief 4 0 2
+niche 6 0 2
+inlay 3 2 4 4
+
 room 05 5,2
+torch 2 0 2
+starchart 4 0 2
+torch 6 0 2
+
+# Where they watched and wrote it down.
 room 05 6,2
+books 2 0 2
+map 6 0 2
+rug 1 3 8 2
+papers 2 5
+
 room 05 6,3
+candles 2 0 2
+candles 6 0 2
+inlay 2 1 6 6
+
 room 06 6,0
+curtain 2 0 2
+starchart 4 0 2
+curtain 6 0 2
+
 room 06 4,1
+stained 1
+relief 4 0 2
+stained 8
+inlay 2 2 6 4
+
+# The month: old moon, sun, young moon.
 room 06 5,1
+stained 2 0 2
+starchart 4 0 2
+stained 6 0 2
+moon 1 3 2 2
+star 3 2 4 4
+moon 7 3 2 2
+
 room 06 6,1
+starchart 2 0 2
+starchart 6 0 2
+inlay 1 1 8 6
+
 room 06 5,2
+niche 2 0 2
+tapestry 4 0 2
+niche 6 0 2
+
 room 06 6,2
+lantern 1
+relief 2 0 2
+relief 6 0 2
+lantern 8
+star 3 2 4 4
+
 room 06 7,2
+candles 1
+stained 2 0 2
+starchart 4 0 2
+stained 6 0 2
+candles 8
+
 room 06 5,3
+torch 1
+banner 2 0 2
+banner 6 0 2
+torch 8
+inlay 3 2 4 4

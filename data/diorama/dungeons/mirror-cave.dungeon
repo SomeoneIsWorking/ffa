@@ -7,14 +7,14 @@ room 09 2,0
 gems 2
 crack 5
 gems 7
-shards 2 3
+crystals 2 3
 crack 4 4 2
-shards 7 6
+crystals 7 6
 room 09 3,0
 trickle 2
 gems 5
 trickle 7
-shards 4 4
+crystals 4 4
 puddle 3 2
 crack 5 2 2
 # Where the man asks after the Mirror; there is a place cut for it.
@@ -23,8 +23,8 @@ torch 2
 gems 3
 torch 6
 gems 7
-shards 1 5
-shards 8 2
+crystals 1 5
+crystals 8 2
 stain 4 4
 crack 4 6 2
 # The mouth, green where day gets in.
@@ -35,5 +35,5 @@ gems 8
 moss 7
 tuft 3 1
 leaves 2 2
-shards 7 5
+crystals 7 5
 crack 5 4 2

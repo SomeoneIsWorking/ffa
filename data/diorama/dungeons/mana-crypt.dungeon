@@ -1,17 +1,80 @@
-# The Shrine of Mana, the lower halls ($01 (0,1)).
+# The Shrine of Mana, the lower halls ($01 (0,1)): where the shrine buried those who had kept it.
 dungeon mana-crypt
-look wall=marble floor=flags hour=dusk
-colour wall=masonry trim=ivory earth=slate cloth=slate glow=lake
+look wall=marble floor=paving hour=dusk
+colour wall=masonry trim=stone earth=cavern cloth=slate glow=lake
 
 room 04 3,5
+candles 2 0 2
+relief 4 0 2
+candles 6 0 2
+stain 4 4
+
 room 04 4,5
+coffin 2 0 2
+niche 4 0 2
+coffin 6 0 2
+inlay 3 2 4 4
+
 room 04 3,6
+torch 2 0 2
+torch 6 0 2
+rug 4 1 2 6
+
 room 04 3,7
+crack 2
+lantern 6 0 2
+web 8
+scatter 7 6
+
+# The urns.
 room 04 4,7
+niche 1
+niche 2 0 2
+skull 4 0 2
+niche 6 0 2
+niche 8
+bones 6 2
+
 room 05 5,5
+candles 2 0 2
+coffin 4 0 2
+candles 6 0 2
+rug 4 1 2 6
+
 room 05 6,5
+lantern 1
+tapestry 4 0 2
+lantern 8
+
 room 05 4,6
+torch 2 0 2
+blocked 4 0 2
+torch 6 0 2
+crack 5 5
+
 room 05 5,6
+web 1
+coffin 6 0 2
+coffin 8
+bones 7 5
+
 room 05 5,7
+skull 1
+skull 8
+tree 3 3 4 4
+
 room 05 6,7
+trickle 2 0 2
+niche 4 0 2
+moss 6 0 2
+puddle 5 3
+moss 7 4
+
+# The first keeper's rest.
 room 05 7,7
+candles 1
+coffin 2 0 2
+relief 4 0 2
+coffin 6 0 2
+candles 8
+moon 3 2 4 4

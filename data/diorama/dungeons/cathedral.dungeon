@@ -1,7 +1,21 @@
 # The cathedral of Wendel, inside its doors ($01 (1,5)): Cibba and the vision of Mana.
 dungeon cathedral
 look wall=marble floor=chequer hour=day
-colour wall=ivory trim=ivory earth=slate cloth=slate gold=spark glow=lake
+colour wall=ivory trim=ivory earth=slate cloth=clay gold=spark glow=lake
 
+# Where the vision is seen: the tree in stone over the circle, coloured day on either side.
 room 04 6,2
+stained 1
+stained 2 0 2
+relief 4 0 2
+stained 6 0 2
+stained 8
+inlay 2 2 6 4
+
+# The nave.
 room 04 6,3
+candles 1
+stained 2 0 2
+stained 6 0 2
+candles 8
+rug 4 1 2 6

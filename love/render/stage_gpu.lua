@@ -145,7 +145,8 @@ function StageGpu:draw(projection, scheme, shades)
         waters[#waters + 1] = chunk.water
     end
     if #waters > 0 then
-        local colors = StatusPalette.colors(scheme:class_ramp(self.map, self.kit and self.kit.colours.water or "water"), shades)
+        local class = self.kit and self.kit.colours.water or self.field.stage.gloom and "sump" or "water"
+        local colors = StatusPalette.colors(scheme:class_ramp(self.map, class), shades)
         local ramp = {}
         for number = 0, 3 do ramp[number + 1] = StatusPalette.resolve(colors, number) end
         self.water:draw(waters, projection, ramp, love.timer.getTime())

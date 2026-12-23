@@ -1,0 +1,123 @@
+# The landing: map $0F, rooms (6,7) and (7,7), designed by hand (docs/plans/0192-the-rest-of-the-game.md).
+# A meadow between cliffs, open to the sea in the east.
+#
+# How FFA's picture was read
+# - The stair at x 62 is 3 tiles high and leads into map $0A.
+# - When all enemies are beaten a story lays planks ($25) over the water at (73..76,60): a landing for a boat.
+# - The rock spur in the middle stands between two bays of the meadow, which join south of it.
+# What was decided
+# - The stair ends on a sill with the cave's mouth over it.
+# - Invented: the beach south of FFA's edge, the rocks off the shore, the mountain and its woods.
+stage shore map=0f rooms=6,7:7,7 origin=46,38 colours=hillside apart=1
+
+colour lawn    $24
+colour village $05
+colour flags   $98
+colour cobble  $c3
+colour sky     $e4
+colour cloud   $0f $a2 $d3 $d4
+colour bark    $c4 $c5 $c6 $c7 $c8 $c9 $ca $cb
+colour castle  $55 $54 $58 $1f $79 $09 $0a $23 $5a
+colour slate   $0d
+colour fire    $e9
+colour bloom   $4a
+drawn tree $1c
+colour bridge  $29 $2a
+colour strand  $49
+
+#    letter name            level picture row ground
+area a shore-meadow         0.5   $00 0   walk
+area t shore-long-grass     0.5   $24 0   walk
+area A shore-wild           0.5   $00 -   rock growth=bracken
+area o shore-sill           3.5   $00 2   walk
+area O shore-sill-rock      3.5   $41 -   rock growth=rubble
+area m shore-cliff          6.5   $41 -   rock growth=rubble
+area g shore-wood           6.5   $00 -   rock growth=bracken
+area M shore-shoulder       10    $41 -   rock growth=crags
+area P shore-peak           14.5  $41 -   rock growth=crags
+area k shore-spur           3     $41 -   rock growth=rubble
+area K shore-spur-crown     4.6   $41 -   rock growth=crags
+area j shore-bank           1.2   $41 -   rock growth=rubble
+area b shore-beach          0.2   $49 -   rock growth=shells
+area s shore-sea            0     $17 -   water
+area r shore-skerry         1.4   $41 -   rock growth=crags
+area e shore-reef           0.4   $41 -   rock growth=rubble
+
+#            50        60        70        80        90
+#            |         |         |         |         |
+plan 38  PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPssssssssssss
+plan 39  PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPssssssssssss
+plan 40  PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPssssssssssss
+plan 41  PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPssssssssssss
+plan 42  PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPssssssssssss
+plan 43  PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPssssssssssss
+plan 44  PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPssssssssssss
+plan 45  MMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMssssssssss
+plan 46  MMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMssssssssss
+plan 47  MMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMssssssssss
+plan 48  MMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMssssssssss
+plan 49  MMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMssssssss
+plan 50  MMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMssssssss
+plan 51  mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmMMMMMMMMMssssssss
+plan 52  mmmmgggggggggmmmmmmmmmggggggggggggggMMMMMMMMMssssssss
+plan 53  mmmmgggggggggmmmmmmmmmgggggggggggggggmmmmmmmmssssssss
+plan 54  mmmmgggggggggmmmmmmmmmgggggggggggggggmmmmmmmmmmssssss
+plan 55  mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmssssss
+plan 56  mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmssssss
+plan 57  mmmmmmmmmmmmmmmOoOmmmmmKKKmmmmmmmmmmmmmmmmmmmmmssssss
+plan 58  mmgggggggmmmmmmOAOOaaajKKKaaassssssssssssssssssssssss
+plan 59  mmgggggggmmmmmmaaattttakkaassssssssssssssssssssssssss
+plan 60  mmgggggggmmmjjjattttttakkaassssssssssssssssssssssssss
+plan 61  AAAAAAAAAAAAjjjattttaaajjaassssssssssssssssssssssssss
+plan 62  AAAAAAAAAAAAjjjjaaaaaaaaaaaasssssssssssrrrsssssssssss
+plan 63  AAAAAAAAAAAAAAjjAAAAAAjjjjbbbbssssssssrrrrsssssssssss
+plan 64  AAAAAAAAAAAAbbbbbbbbbbbbbbbbbsssssssssrrrrsssssssssss
+plan 65  AAAAAAAAAAAAbbbbbbbbbbbbbbbbbssssssssssrrssssssssssss
+plan 66  AAAAAAAAAAAAbbbbbbbbbbbbbbbbbssssssssssssssssssssssss
+plan 67  AAAAAAbbbbbbbbbbbbbbbbbssssssssssssssssssssssssssssss
+plan 68  AAAAAAbbbbbbbbbbbbbbbbbssssssssssssssssssssssssssssss
+plan 69  sssssssssssssssssssssssssssssssssssssssssssssssssssss
+plan 70  ssssssssssssssssssssssssssssssssseeessssssssseeesssss
+plan 71  sssssssssssssssssssssssssssssssseeessssssssseeeeessss
+plan 72  ssssssssssssssssssssssssssssssssssssssssssssseeeessss
+plan 73  sssssssssssssssssrrssssssssssssssssssssssssssssssssss
+plan 74  ssssrrrsssssssssrrrrsssssssssssssssssssssssssssssssss
+plan 75  ssssrrrssssssssssrrrsssssssssssssssssssssssssssssssss
+plan 76  sssssssssssssssssssssssssssssssssssssssssssssssssssss
+plan 77  sssssssssssssssssssssssssssssssssssssssssssssssssssss
+plan 78  sssssssssssssssssssssssssssssssssssssssssssssssssssss
+plan 79  sssssssssssssssssssssssssssssssssssssssssssssssssssss
+plan 80  sssssssssssssssssssssssssssssssssssssssssssssssssssss
+plan 81  sssssssssssssssssssssssssssssssssssssssssssssssssssss
+plan 82  sssssssssssssssssssssssssssssssssssssssssssssssssssss
+
+climb stairs 62 57 o a depth=1
+cave 62 56
+planks 73 76 60 a $25
+
+ivy 73 57 6.5 1
+ivy 76 57 6 0
+ivy 78 57 6.5 1
+ivy 66 57 6 1
+ivy 56 60 6.5 2
+ivy 80 57 5 0
+ivy 50 60 6 1
+tree 56 52  70 52  72 52  75 52  76 52  77 52  80 52  50 53  52 53  53 53  55 53  56 53  68 53  72 53
+tree 77 53  78 53  79 53  80 53  81 53  82 53  51 54  53 54  54 54  57 54  69 54  71 54  74 54  76 54
+tree 78 54  79 54  80 54  82 54  51 58  52 58  48 59  52 59  54 59  48 60  51 60  54 60  46 61  47 61
+tree 48 61  49 61  52 61  53 61  56 61  57 61  50 62  52 62  55 62  48 63  50 63  52 63  47 64  48 64
+tree 49 64  50 64  55 64  56 64  57 64  48 65  54 65  56 65  48 66  52 66  54 66  48 67  46 68
+bush 62 63  65 63  67 63
+flowers 66 58  63 61  67 60  68 62  72 59  71 62  74 58  65 62  73 62  61 60
+stone 60.5 61.6 0.5  69.4 61.4 0.4  60.4 63.4 0.6  68.7 63.5 0.6  70.6 63.6 0.5  64.4 58.4 0.4  59 65.4 0.5  72.6 65.5 0.4
+decided 73 56 FFA's ivy high on the wall, where nobody can climb
+decided 75 56 FFA's ivy high on the wall, where nobody can climb
+decided 76 56 FFA's ivy high on the wall, where nobody can climb
+decided 78 56 FFA's ivy high on the wall, where nobody can climb
+shells 58 65  62 66  66 67  70 65  73 64  60 67
+driftwood 64 66  71 66
+
+wedge 85 62 nw s  87 62 ne s  85 65 sw s  86 65 se s  79 70 nw s  81 70 ne s  78 71 sw s  80 71 se s
+wedge 63 73 nw s  64 73 ne s  63 75 sw s  65 75 se s  91 70 nw s  93 70 ne s  91 72 sw s  94 72 se s
+wedge 50 74 nw s  52 74 ne s  50 75 sw s  52 75 se s  74 66 se s  52 68 sw s  68 68 se s  46 68 sw s
+wedge 75 63 se s  92 57 se s  54 60 se A  64 58 se a

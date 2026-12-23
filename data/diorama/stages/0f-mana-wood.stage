@@ -1,0 +1,210 @@
+# The wood of the Mana Tree: map $0F, rooms (5..6, 0..1) and (7, 0..3), designed by hand (docs/plans/0192-the-rest-of-the-game.md).
+# The end of the way: from the hidden circle in the south through the glade of the old giants and a ruined gatehouse to the Tree itself.
+#
+# How FFA's picture was read
+# - One wood on foot. The stair before the Tree is 4 tiles, so the Tree stands 4 over the wood; the ruin's step is 1, so the glades
+#   south of it lie 1 lower.
+# - The Tree is the great trunk in room (5,0), a fall on either side of it. The dark ground south of the falls is the pool they land in.
+#   Its two waters come down past the foot of the stair and end there.
+# - The other trunks are as thick as houses and cut off by hedges: the old giants of the wood.
+# - The brick walls in (7,1) are a ruin: no roof, gaps, paving broken by grass.
+# - The plain circle in (7,3) ($5e) is the way back to map $01.
+# What was decided
+# - The Mana Tree is alive and has a crown. The other giants are ancient broken trunks, hollow and splintered: their crowns would hide the paths,
+#   and the Tree is to be the only one of its kind.
+# - The cliff behind the Tree, the tarn whose water falls past it, and the wood beyond the hedges are invented. North of the firs the land
+#   ends over the clouds, as FFA's sky says.
+stage mana-wood map=0f rooms=5,0:6,1+7,0:7,3 origin=43,-12 colours=hillside apart=1
+
+colour lawn    $24
+colour village $05
+colour flags   $98
+colour cobble  $c3
+colour sky     $e4
+colour cloud   $0f $a2 $d3 $d4
+colour bark    $c4 $c5 $c6 $c7 $c8 $c9 $ca $cb
+colour castle  $55 $54 $58 $1f $79 $09 $0a $23 $5a
+colour slate   $0d
+colour fire    $e9
+colour bloom   $4a
+drawn tree $1c
+colour leaves  $36
+colour shrub   $b6
+
+#    letter name            level picture row ground
+area a mana-wood-ground     0     $00 0   walk
+area g mana-wood-seat       4     $00 3   walk
+area l mana-wood-glade      -1    $00 -1  walk
+area p mana-wood-paving     0     $98 0   walk
+area t mana-wood-long-grass -1    $24 -1  walk
+area G mana-wood-roots      4     $00 -   rock
+area w mana-wood-wild       0     $00 -   rock growth=bracken
+area v mana-wood-deep-wood  -1    $00 -   rock growth=bracken
+area K mana-wood-cliff      11    $41 -   rock growth=crags
+area k mana-wood-spur       4     $41 -   rock growth=rubble
+area L mana-wood-tarn       10.7  $17 -   water
+area ~ mana-wood-pool       -0.4  $17 -   water
+area q mana-wood-glade-pool -1.3  $17 -   water
+area m mana-wood-ruin       1.5   $98 -   rock face=$55 growth=rubble
+area n mana-wood-stump-wall 0.6   $98 -   rock face=$55 growth=rubble
+area h mana-wood-high-ruin  3.2   $98 -   rock face=$55 growth=rubble
+area r mana-wood-edge       -1.4  $41 -   rock growth=rubble
+area s mana-wood-sky        -3.9  $e4 -   rock growth=sky
+area R mana-wood-rock       2.4   $41 -   rock growth=crags
+area e mana-wood-bank       0     $41 -   rock growth=rubble
+
+#               50        60        70        80
+#               |         |         |         |
+plan -12 KKKKKKKKKKKKKKKKKKKKKKssssssssssssssssssssssss
+plan -11 KKKKKKKKKKKKKKKKKKKKKKssssssssssssssssssssssss
+plan -10 KKKKKKKKKKKKKKKKKKKKKKssssssssssssssssssssssss
+plan -9  KKKKLLLLLLLLLLLLLLLLKKssssssssssssssssssssssss
+plan -8  KKKKLLLLLLLLLLLLLLLLKKssssssssssssssssssssssss
+plan -7  KKKKLLLLLLLLLLLLLLLLKKssssssssssssssssssssssss
+plan -6  KKKKLLLLLLLLLLLLLLLLKKssssssssssssssssssssssss
+plan -5  KKKKKKKLLKKKKKKLLKKKKKssssssssssssssssssssssss
+plan -4  KKKKKKKLLKKKKKKLLKKKKKssssssssssssssssssssssss
+plan -3  KKKKKKKLLKKKKKKLLKKKKKssssssssssssssssssssssss
+plan -2  KKKKKKKLLKKKKKKLLKKKKKssssssssssssssssssssssss
+plan -1  KKKKKKKLLKKKKKKLLKKKKrrrrrrrrrRRssrrrrssssssss
+plan 0   KKKKKKKLLKKKKKKLLKKRRRwwwwwwwwRRRRRRRRRRRRRRRR
+plan 1   KKKKKKKLGGGGGGGGLKKRRRwwwwwwwwRRRRRRRRRRRRRRRR
+plan 2   KKKKKKKLGGGGGGGGLKKRRRaaaaaaaaaaRRRRRRRRRRRRRR
+plan 3   wwwwKKK~GGGGGGGG~RRRaaaaaaaaaaaaaaaRRRRRRRRRRR
+plan 4   wwwwKKK~GGGGGGGG~RwaaaaaaaaaaaaaaaaaRRRRRRRRRR
+plan 5   wwwwKKK~GGGGGGGG~~~~aaaaaaaaaaaaaaaawwwwwwwwww
+plan 6   wwwwKKK~GGGGGGGG~~~~aaaaaaaaaaaaaaaawwwwwwwwww
+plan 7   wwwwKKK~gGGGGGGg~~aaaaaaaaammaammahhhwwwwwwwww
+plan 8   wwwwwwwaggggggggwaaaaaaaaaaaahhhhahhhwwwwwwwww
+plan 9   wwwwwwwaGggggggGwaaaaaaaaaaamhhhhammmwwwwwwwww
+plan 10  wwwwwwwa~kkwkk~wwawwaaaaaa~mmaaappammwwwwwwwww
+plan 11  wwwwwwwwawwawwwwwwwwwaaaaa~happppppmmwwwwwwwww
+plan 12  wwwwwwwwwaaaaawwwwwwwa~~~~~happpppaamwwwwwwwww
+plan 13  wwwwwwwwwaaaaaawwwwwaa~~~~~maaappaaaawwwwwwwww
+plan 14  wwwwwwwwaaaaaaaaaaaaaa~~~~~amnnannaaawwwwwwwww
+plan 15  wwwwwwwaaaaaaaaaaaaaaaaaaa~aannanaaaawwwwwwwww
+plan 16  wwwwwwwwwwwwwwwwwwwwwwwwww~aaanannaaawwwwwwwww
+plan 17  wwwwwwwwwwwwwwwwwwwwwwwwvvvllllllltllvvvvvvvvv
+plan 18  vvvvvvvvvvvvvvvvvvvvvvvvvvvvtlqqqqqtlvvvvvqqqq
+plan 19  vvvvvvvvvvvvvvvvvvvvvvvvvvvvtlqqqqqvvqqqqqqqqq
+plan 20  vvvvvvvvvvvvvvvvvvvvvvvvvvvlvllllqqqqqqqqqvvvv
+plan 21  vvvvvvvvvvvvvvvvvvvvvvvvvvvllllllllllvvvvvvvvv
+plan 22  vvvvvvvvvvvvvvvvvvvvvvvvvvvllllllllllvvvvvvvvv
+plan 23  vvvvvvvvvvvvvvvvvvvvvvvvvvvllllllllllvvvvvvvvv
+plan 24  vvvvvvvvvvvvvvvvvvvvvvvvvvvllllllllllvvvvvvvvv
+plan 25  vvvvvvvvvvvvvvvvvvvvvvvvvvvllllllllllvvvvvvvvv
+plan 26  vvvvvvvvvvvvvvvvvvvvvvvvvvvvvvlllllllvvvvvvvvv
+plan 27  vvvvvvvvvvvvvvvvvvvvvvvvvvvvvvlllllvvvvvvvvvvv
+plan 28  vvvvvvvvvvvvvvvvvvvvvvvvvvvvvllllttvvvvvvvvvvv
+plan 29  vvvvvvvvvvvvvvvvvvvvvvvvvvvlltttttvvlvvvvvvvvv
+plan 30  vvvvvvvvvvvvvvvvvvvvvvvvvvvllllllllllvvvvvvvvv
+plan 31  vvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv
+plan 32  vvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv
+plan 33  vvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv
+plan 34  vvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv
+plan 35  vvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv
+plan 36  vvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv
+plan 37  vvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv
+plan 38  vvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv
+
+climb stairs 54 9 g a depth=1
+climb stairs 74 16 a l
+fall 50 50 2 L ~
+fall 59 59 2 L ~
+fall 51 51 0 L G
+fall 58 58 0 L G
+drawn bush $36
+ivy 48 7 11 5
+ivy 61 2 11 4
+ivy 47 7 8 3
+ivy 74 9 3.2 0.2
+
+# The Tree, and the old giants.
+giant 55 4.4 2.35 9 crown=7
+giant 60 12.2 1.75 4.6
+giant 49.4 13 1.7 4.2
+giant 69.4 19.6 1.55 4.2
+giant 69.6 27.6 1.8 4.6
+giant 79.9 28.4 1.7 4.4
+
+# FFA's firs and hedges.
+tree 65 2  66 2  67 2  68 2  69 2  70 2  71 2  72 2  73 2  74 2  69 3  70 3  70 5  70 6
+tree 71 6  72 6  72 7  73 7
+bush 69 5  63 6  64 6  68 6  69 6  61 7  62 7  63 7  64 7  65 7  68 7  69 7  50 8  60 8
+bush 61 8  62 8  63 8  64 8  65 8  68 8  69 8  70 8  71 8  50 9  60 9  61 9  62 9  63 9
+bush 69 9  70 9  50 10  60 10  79 13  51 14  52 14  53 14  70 14  77 14  78 14  79 14  50 15  51 15
+bush 52 15  53 15  54 15  55 15  56 15  57 15  58 15  59 15  60 15  61 15  62 15  63 15  64 15  65 15
+bush 66 15  67 15  68 15  70 15  71 15  76 15  77 15  78 15  79 15  70 16  71 16  72 16  77 16  78 16
+bush 79 16  70 17  71 17  78 17  79 17  79 18  70 20  70 21  71 21  72 21  73 21  74 21  77 21  78 21
+bush 79 21  70 22  71 22  72 22  73 22  74 22  76 22  77 22  78 22  79 22  70 23  71 23  72 23  73 23
+bush 74 23  76 23  77 23  78 23  79 23  70 24  71 24  72 24  73 24  76 24  77 24  78 24  79 24  70 25
+bush 71 25  72 25  77 25  78 25  79 25  78 26  79 26  70 29  71 29  79 29  70 30  71 30  72 30  73 30
+bush 74 30  75 30  76 30  77 30  78 30  79 30
+# The wild wood round them.
+tree 67 0  69 0  72 0  67 1  72 1  43 3  44 3  61 4  43 5  79 5  80 5  81 5  82 5  84 5
+tree 87 5  44 6  79 6  81 6  84 6  85 6  86 6  88 6  43 7  82 7  84 7  87 7  44 8  45 8
+tree 48 8  80 8  82 8  87 8  49 9  80 9  82 9  84 9  85 9  87 9  43 10  62 10  82 10  43 11
+tree 52 11  53 11  56 11  60 11  61 11  62 11  83 11  85 11  86 11  43 12  61 12  82 12  83 12  85 12
+tree 87 12  43 13  44 13  58 13  62 13  84 13  80 14  83 14  86 14  80 15  84 15  43 16  55 16  56 16
+tree 58 16  59 16  63 16  65 16  67 16  84 16  86 16  88 16  43 17  44 17  45 17  54 17  55 17  57 17
+tree 60 17  61 17  63 17  64 17  81 17  82 17  83 17  84 17  47 18  48 18  49 18  55 18  56 18  61 18
+tree 63 18  64 18  80 18  83 18  43 19  49 19  51 19  52 19  56 19  59 19  61 19  63 19  64 19  78 19
+tree 79 19  43 20  44 20  51 20  54 20  55 20  57 20  61 20  63 20  88 20  43 21  46 21  47 21  53 21
+tree 54 21  57 21  58 21  59 21  62 21  63 21  85 21  48 22  53 22  59 22  60 22  63 22  65 22  80 22
+tree 81 22  82 22  87 22  88 22  43 23  45 23  52 23  56 23  58 23  61 23  64 23  82 23  83 23  84 23
+tree 86 23  88 23  43 24  45 24  46 24  47 24  48 24  53 24  56 24  58 24  59 24  60 24  80 24  84 24
+tree 48 25  50 25  52 25  56 25  60 25  61 25  63 25  84 25  43 26  50 26  51 26  52 26  53 26  54 26
+tree 56 26  59 26  61 26  65 26  84 26  44 27  51 27  55 27  59 27  65 27  72 27  84 27  88 27  43 28
+tree 51 28  54 28  57 28  61 28  65 28  87 28  88 28  46 29  49 29  51 29  52 29  54 29  55 29  57 29
+tree 60 29  62 29  86 29  87 29  43 30  46 30  47 30  49 30  56 30  57 30  61 30  62 30  83 30  88 30
+tree 44 31  45 31  47 31  48 31  50 31  51 31  52 31  55 31  56 31  58 31  64 31  66 31  68 31  74 31
+tree 81 31  82 31  83 31  84 31  85 31  86 31  87 31  43 32  47 32  49 32  55 32  57 32  58 32  59 32
+tree 60 32  62 32  64 32  68 32  70 32  71 32  79 32  84 32  85 32  86 32  44 33  48 33  52 33  57 33
+tree 60 33  62 33  63 33  65 33  66 33  70 33  74 33  75 33  76 33  77 33  78 33  81 33  43 34  46 34
+tree 47 34  48 34  49 34  50 34  53 34  54 34  55 34  58 34  61 34  63 34  64 34  75 34  76 34  77 34
+tree 46 35  47 35  49 35  54 35  57 35  58 35  61 35  62 35  63 35  72 35  73 35  74 35  75 35  84 35
+tree 85 35  86 35  45 36  47 36  49 36  50 36  53 36  54 36  55 36  56 36  58 36  64 36  66 36  72 36
+tree 76 36  78 36  79 36  80 36  82 36  84 36  86 36  46 37  47 37  48 37  51 37  52 37  54 37  55 37
+tree 56 37  57 37  58 37  60 37  62 37  65 37  69 37  72 37  75 37  78 37  81 37  84 37  43 38  45 38
+tree 47 38  54 38  56 38  57 38  59 38  64 38  65 38  70 38  73 38  75 38  78 38
+bush 70 1  45 5  46 5  45 7  88 7  84 8  44 10  45 10  47 10  48 10  49 10  58 11  86 12  88 13
+bush 45 14  82 14  47 15  86 15  88 15  52 16  47 17  48 17  51 17  85 17  87 17  88 17  53 18  57 18
+bush 68 18  70 18  55 19  57 19  58 19  69 19  48 20  53 20  56 20  51 21  56 22  57 22  50 23  60 23
+bush 65 23  69 23  85 23  87 23  68 24  87 24  44 25  49 25  51 25  53 25  85 25  45 26  83 27  55 28
+bush 58 28  62 28  63 28  68 28  79 28  44 29  50 29  59 29  68 29  81 29  53 30  58 30  85 30  46 31
+bush 61 31  72 31  52 32  61 32  67 32  82 32  83 32  47 33  50 33  54 33  64 33  71 33  88 33  45 34
+bush 78 34  84 34  43 35  45 35  51 36  65 36  70 36  59 37  76 37  82 37  87 37  49 38  50 38  66 38
+bush 67 38  69 38  77 38  81 38  85 38
+flowers 51 7  58 7  52 8  57 8  53 9  62 4  64 5  67 4  74 4  77 6  63 11  66 9  52 12  54 13  62 14  73 11  76 12  74 21  72 23  75 26  73 24  78 24
+stone 52.5 10.5 0.5  55.6 10.6 0.45  61.2 3.6 0.6  78.7 3.6 0.6  72.4 14.7 0.35  76.6 16.6 0.4
+cloud 67 -4 -3.2 2  73 -7 -3 2.6  80 -5 -3.4 2.2  70 -10 -3.4 2  86 -9 -3 2.8
+
+decided 50 0 the falls beside the Tree, which nobody reaches
+decided 51 0 the falls beside the Tree, which nobody reaches
+decided 58 0 the falls beside the Tree, which nobody reaches
+decided 59 0 the falls beside the Tree, which nobody reaches
+decided 50 1 the falls beside the Tree, which nobody reaches
+decided 51 1 the falls beside the Tree, which nobody reaches
+decided 58 1 the falls beside the Tree, which nobody reaches
+decided 59 1 the falls beside the Tree, which nobody reaches
+decided 50 2 the falls beside the Tree, which nobody reaches
+decided 59 2 the falls beside the Tree, which nobody reaches
+decided 50 3 the falls beside the Tree, which nobody reaches
+decided 59 3 the falls beside the Tree, which nobody reaches
+decided 70 17 the step down into the glades takes the back row of the hedge
+decided 71 17 the step down into the glades takes the back row of the hedge
+decided 72 17 the step down into the glades takes the back row of the hedge
+decided 77 17 the step down into the glades takes the back row of the hedge
+decided 78 17 the step down into the glades takes the back row of the hedge
+decided 79 17 the step down into the glades takes the back row of the hedge
+decided 51 8 the cliff and the pools of the Tree's islet take the hedge's place
+decided 52 8 the cliff and the pools of the Tree's islet take the hedge's place
+decided 57 8 the cliff and the pools of the Tree's islet take the hedge's place
+decided 58 8 the cliff and the pools of the Tree's islet take the hedge's place
+decided 59 8 the cliff and the pools of the Tree's islet take the hedge's place
+decided 51 9 the cliff and the pools of the Tree's islet take the hedge's place
+decided 57 9 the cliff and the pools of the Tree's islet take the hedge's place
+decided 58 9 the cliff and the pools of the Tree's islet take the hedge's place
+decided 59 9 the cliff and the pools of the Tree's islet take the hedge's place
+decided 58 10 the cliff and the pools of the Tree's islet take the hedge's place
+decided 59 10 the cliff and the pools of the Tree's islet take the hedge's place

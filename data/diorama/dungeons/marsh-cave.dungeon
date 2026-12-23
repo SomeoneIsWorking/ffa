@@ -24,7 +24,7 @@ icicles 4 0 3
 torch 7
 fossil 2
 moss 3 5
-shards 6 3
+crystals 6 3
 puddle 7 5
 # The ring of ice about the four posts.
 room 0a 0,1 hour=dusk
@@ -32,12 +32,12 @@ gems 2
 icicles 6 0 2
 crack 3 4 2
 stain 5 4
-shards 2 4
+crystals 2 4
 room 0a 0,2
 stalactites 1 0 3
 gems 7
 scatter 1 5
-shards 7 2
+crystals 7 2
 crack 4 4 2
 # The bones of those who did not cross.
 room 0a 1,2
@@ -57,7 +57,7 @@ tuft 1 6
 room 0a 3,2
 icicles 2 0 5
 crack 8
-shards 4 5
+crystals 4 5
 moss 7 6 2
 scatter 4 2
 room 0a 4,2
@@ -96,7 +96,7 @@ torch 2
 runes 7 0 2
 stain 7 2
 crack 5 6 2
-shards 2 2
+crystals 2 2
 bones 8 6
 room 0a 3,4
 stalactites 1 0 2
@@ -109,4 +109,4 @@ icicles 1 0 2
 stalactites 6 0 3
 puddle 6 3
 moss 2 2
-shards 7 5
+crystals 7 5

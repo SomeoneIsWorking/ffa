@@ -1,0 +1,152 @@
+# The airship: map $0E, rooms (2..7, 0..1), (3..4, 2), (6, 2) and (4, 3), designed by hand (docs/plans/0188-hand-designed-3d-map.md,
+# README.md beside this file). It rides at anchor over the lake of 00-south.stage; its captain is Davias of Glaive.
+#
+# How FFA's picture was read
+# - Rows 3 to 13 are the deck from the bow in the west to the stern in the east: $28 is the bulwark's cap rail and the cabins' roofs, $2a their
+#   planking, $29 deck boards. Four masts ($2e, $3e) rise out of the picture. Two of the three deckhouses have doors, to the hold (02(0,2))
+#   and the cabins (02(7,3)).
+# - $5c is the hull's side, its slanted edge the raking stem. A rope ladder of six rungs goes down from the break in the rail at x 31 to a
+#   gallery ($7b) along the ship's side, before five open ports; there the hero meets the girl, and falls through (4,3), which is open air.
+# - $2b is the anchor chain: eight links from the other break, at x 66, down to an islet in the lake, 00(6,9). So the deck is 8 over the
+#   lake's shore and the gallery 2.
+# - Rooms (2,2) and (5,2), which FFA's grid has under the bow and the stern, are unused filler: no script or trigger leads there.
+# What was decided
+# - The deck's outline is a ship's: a sharp bow, a round stern. Its keel hangs over the lake, whose water goes on under it.
+# - Invented: yards with furled sails, tops, shrouds and pennants on the masts, the sails struck down along the deck behind them (where FFA
+#   stands the masts' pictures in the way), a bowsprit over a gilded bird, a stern lantern, skylights, and clouds between ship and lake.
+stage airship map=0e rooms=2,0:7,1+3,2:4,2+6,2:6,2+4,3:4,3 origin=8,-6 colours=hillside apart=1
+
+colour castle  $1f
+colour fire    $5a
+colour snow    $0f
+colour hut     $dc
+
+#    letter name          level picture row ground
+area D airship-deck      8     $5e  8  walk  growth=hull
+area d airship-deckside  8     $5e  -  rock  growth=hull
+area g airship-gallery   2     $5e  2  walk  growth=hull
+area ~ airship-lake     -0.4   $17  -  water
+area i airship-landing   0     $00  0  walk
+area j airship-islet     0     $00  -  rock
+
+#        x 8         18        28        38        48        58        68        78        88
+#          |         |         |         |         |         |         |         |         |
+plan -6  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+plan -5  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+plan -4  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+plan -3  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+plan -2  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+plan -1  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+plan 0   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+plan 1   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+plan 2   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+plan 3   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+plan 4   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+plan 5   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+plan 6   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+plan 7   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+plan 8   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+plan 9   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+plan 10  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+plan 11  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+plan 12  ~~~~~~~~~~~~~~dddddddddddddddddddddddddddddddddddddddddddddddddddddddd~~~~~~~~~~~~~~~
+plan 13  ~~~~~~~~~~~~~dddDdDDDDDDDDDDDDDDDDDDDdDDDddDDDDDDDDDDDDDDdDDDDDDDDDdddd~~~~~~~~~~~~~~
+plan 14  ~~~~~~~~~~~~dddDDdDDDDDDDDDDDDDDDDDDDdDDDDDDDDDDDDDDDDDDDdDDDdddDDDdDdd~~~~~~~~~~~~~~
+plan 15  ~~~~~~~~~~~~ddDDDdDDDDDDDDDDddDDDDdDDdDDDDDDDDDDDDDddDDDDdDDDdddDDDdDDd~~~~~~~~~~~~~~
+plan 16  ~~~~~~~~~~~~ddDDDdDDDDDDDDDDddDDDDdDDdDDDDDDDDDDDDDddDDDDdDDDdddDDDdDDd~~~~~~~~~~~~~~
+plan 17  ~~~~~~~~~~~~ddDDDdDDDDDDDDDDDDDDDDdDDdDDDDDDDDDDDDDddDDDDdDDDdddDDDdDDd~~~~~~~~~~~~~~
+plan 18  ~~~~~~~~~~~~dddDDDDDDDDdDDDDDDDDDDDDDDDDDDDDDDDDDDDddDDDDDDDDDDDDDDDDDd~~~~~~~~~~~~~~
+plan 19  ~~~~~~~~~~~~ddddDDDDDDDDdDDDDDDDDDDDDDDDDddDDDDDDDDddDDDDDDDDDDDDDDDDdd~~~~~~~~~~~~~~
+plan 20  ~~~~~~~~~~~~dddddDDDDDDDddDDDDDDDDDDDDDDDddDDDDDDDDddDDDDDDDDDDDDDDDddd~~~~~~~~~~~~~~
+plan 21  ~~~~~~~~~~~~~ddddddddddDddddddddddddddddddddddddddddddddddDddddddddddd~~~~~~~~~~~~~~~
+plan 22  ~~~~~~~~~~~~~~~~~~~~~~~ggggggggggggggg~~~~~~~~~~~~~~~~~~jjij~~~~~~~~~~~~~~~~~~~~~~~~~
+plan 23  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~jjjjj~~~~~~~~~~~~~~~~~~~~~~~~
+plan 24  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~jjj~~~~~~~~~~~~~~~~~~~~~~~~~
+plan 25  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+plan 26  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+plan 27  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+plan 28  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+plan 29  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+plan 30  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~jj~~~~~~~
+plan 31  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~j~~~~~~~
+plan 32  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+plan 33  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+plan 34  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+plan 35  ~~~~~~jj~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+plan 36  ~~~~~~jjj~~~~~~~~~~~~~~~~~~~~~jj~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+plan 37  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~j~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+wedge 65 24 sw ~  67 24 se ~  64 22 nw ~  68 23 se ~  14 36 sw ~  16 36 se ~  85 31 sw ~  38 36 nw ~
+
+climb vine 31 21 D g    # 6 rows
+climb vine 66 21 D i    # 8 rows
+hung ladder 31 21 $24
+hung chain 66 21 $2b
+
+# The ship: water below, the ends of her straight sides, the stem's rake, and the deck's outline from the bow round by the north.
+hull ~ 27 74 0.72 20 17.1  20.1 15.77  20.39 14.83  20.87 14.04  21.53 13.39  22.36 12.87  23.35 12.5  24.5 12.28  26 12.2  75.4 12.2  76.48 12.27  77.14 12.48  77.65 12.83  78.07 13.32  78.39 13.95  78.62 14.72  78.75 15.66  78.8 17.1  78.75 18.54  78.62 19.48  78.39 20.25  78.07 20.88  77.65 21.37  77.14 21.72  76.48 21.93  75.4 22  26 22  24.5 21.92  23.35 21.7  22.36 21.33  21.53 20.81  20.87 20.16  20.39 19.37  20.1 18.43
+bowsprit 19.8 16.4
+lantern 78.1 14.6
+helm 78 16
+grating 36 17  37 17  62 17  63 17  62 18  63 18
+coil 24 14  44 14  64 19  73 20  27 19
+mast 25 17 17 5
+mast 45 17 18.5 5.5
+mast 65 17 18.5 5.5
+mast 75 17 14 3
+#          x0 x1 z ground door depth short
+deckhouse  28 35 17 D 32 3 0.55
+deckhouse  38 41 18 D - 4 0.9
+deckhouse  48 56 18 D 54 5 0.7
+gallery 31 45 22
+port 35 21 2  38 21 2  42 21 2  45 21 2  48 21 2
+barrel 49 13
+barrel 50 13
+barrel 69 14
+barrel 70 14
+barrel 71 14
+barrel 36 15
+barrel 37 15
+barrel 42 15
+barrel 59 15
+barrel 60 15
+barrel 69 15
+barrel 70 15
+barrel 71 15
+barrel 36 16
+barrel 37 16
+barrel 42 16
+barrel 59 16
+barrel 60 16
+barrel 69 16
+barrel 70 16
+barrel 71 16
+barrel 42 17
+barrel 59 17
+barrel 60 17
+barrel 69 17
+barrel 70 17
+barrel 71 17
+barrel 31 18
+barrel 59 18
+barrel 60 18
+barrel 32 19
+barrel 49 19
+barrel 50 19
+barrel 59 19
+barrel 60 19
+barrel 32 20
+barrel 33 20
+barrel 49 20
+barrel 50 20
+barrel 59 20
+barrel 60 20
+stone 64.4 24.3 .5  68.6 22.8 .55  67.8 24.6 .4  63.6 22.4 .4  13.6 36.4 .6  16.6 35.2 .5  86.4 30.5 .6  40.4 36.8 .5  37.7 37.2 .45
+tree 66 23  64 23  15 36  85 30  39 36
+
+# Clouds, all lower than the deck and clear of the gallery and the islet.
+cloud 14 6 3 2.2  22 2 3.5 2.6  35 6 4 2  41 2.5 2.5 2.8  52 5.5 4 2.2  60 1.5 3 2.6
+cloud 30 -3 3 2.4  46 -4 3 2.6  66 -3.5 3 2.3  80 -3 3 2.6  13 -3 3 2.2  71 5 3.5 2.4
+cloud 84 3.5 3 2.6  88 10 4 1.9  12 17 4 2.4  15 25.5 3.5 2.7  24 31 4 2.4  36 34 4.5 2.7
+cloud 45 30 3.5 2.2  52 34.5 4.5 2.5  56 28.5 3 1.8  75 28 3.5 2  85 22 4 2.4  84 35.5 4 2.8
+cloud 70 36 4.5 2  28 35.5 3 2  10 31 3 1.8  61 36 4 2.2  91 29 3 2

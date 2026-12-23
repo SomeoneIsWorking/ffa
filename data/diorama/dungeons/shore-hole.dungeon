@@ -9,7 +9,7 @@ trickle 5
 barnacles 6 0 3
 puddle 5 2
 shells 4 5
-drift 6 6 3
+patch 6 6 3
 tuft 7 1
 room 0a 6,0
 props 2 0 3
@@ -17,5 +17,5 @@ barnacles 6 0 3
 planks 2 2
 planks 7 1
 shells 2 5
-drift 1 6 2
+patch 1 6 2
 shells 7 4

@@ -1,6 +1,12 @@
-# A hall no door, stair or story leads to.
+# A hall no door, stair or story leads to: a shrine of Mana given up before it was finished.
 dungeon lost-hall
-look wall=marble floor=tiles hour=dark
-colour wall=masonry earth=masonry
+look wall=marble floor=paving hour=dark
+colour wall=masonry earth=cavern cloth=slate trim=stone
 
 room 06 5,6
+relief 2 0 2
+blocked 4 0 2
+crack 7
+tree 3 2 4 4
+scatter 7 6
+bones 1 5

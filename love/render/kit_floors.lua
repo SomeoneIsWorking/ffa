@@ -20,7 +20,10 @@ function Floors.picture(builder, id, x, z, y, tone)
     end
 end
 
-function Floors.cobble(builder, x, z) Floors.picture(builder, 0, x, z, 0) end
+function Floors.cobble(builder, x, z)
+    -- FFA draws its stones pale; under a room's walls they are to be the quieter of the two.
+    Floors.picture(setmetatable({ light = function(_, ...) return scaled(builder:light(...), 0.8) end }, { __index = builder }), 0, x, z, 0)
+end
 
 -- One slab, its joint dark, its upper west edges worn light.
 local function slab(builder, role, shade, x0, x1, z0, z1, salt)
@@ -44,7 +47,7 @@ function Floors.flags(builder, x, z)
     elseif cut > 0.4 then slab(builder, "earth", 1, x, x + 1, z, z + 0.5, 82); slab(builder, "earth", 1, x, x + 1, z + 0.5, z + 1, 82)
     else
         local light = slab(builder, "earth", 1, x, x + 1, z, z + 1, 82)
-        if cut < 0.09 then
+        if cut < 0.025 then
             Paint.bar(builder, "earth", 2, light, x + 0.12, LAYER * 3, z + 0.2, x + 0.5, LAYER * 3, z + 0.45, 0.025, true)
             Paint.bar(builder, "earth", 2, light, x + 0.5, LAYER * 3, z + 0.45, x + 0.62, LAYER * 3, z + 0.9, 0.025, true)
         end
@@ -56,6 +59,34 @@ function Floors.tiles(builder, x, z)
     for part = 0, 3 do
         local a, c = x + part % 2 / 2, z + math.floor(part / 2) / 2
         slab(builder, "earth", 1, a, a + 0.5, c, c + 0.5, 84)
+    end
+end
+
+-- Great dark slabs, for halls whose walls are pale.
+function Floors.paving(builder, x, z)
+    ground(builder, "earth", 3, x, z)
+    slab(builder, "earth", 2, x, x + 1, z, z + 1, 83)
+    if chance(x, z, 80) < 0.03 then
+        -- No two cracks alike: from one side to another, bent on the way.
+        local light, ax, az = builder:light(x + 0.5, 0, z + 0.5), x + 0.05 + 0.2 * chance(z, x, 96), z + 0.1 + 0.8 * chance(x, z, 97)
+        for part = 1, 3 do
+            local bx, bz = ax + 0.12 + 0.16 * chance(x, z + part, 98), math.max(z + 0.06, math.min(z + 0.94, az + (chance(x + part, z, 99) - 0.5) * 0.7))
+            Paint.bar(builder, "earth", 3, light, ax, LAYER * 3, az, bx, LAYER * 3, bz, 0.03 - part * 0.004, true)
+            ax, az = bx, bz
+        end
+    end
+end
+
+-- Bricks on edge, laid in pairs turned against each other.
+function Floors.bricks(builder, x, z)
+    ground(builder, "earth", 3, x, z)
+    for part = 0, 3 do
+        local a, c = x + part % 2 / 2, z + math.floor(part / 2) / 2
+        for brick = 0, 1 do
+            local light = scaled(builder:light(a + 0.25, 0, c + 0.25), 0.72 + 0.2 * chance(a * 4 + brick, c * 4, 95))
+            if (part == 0 or part == 3) then lie(builder, "earth", 1, light, a + 0.015, a + 0.485, c + brick / 4 + 0.015, c + brick / 4 + 0.235, LAYER)
+            else lie(builder, "earth", 1, light, a + brick / 4 + 0.015, a + brick / 4 + 0.235, c + 0.015, c + 0.485, LAYER) end
+        end
     end
 end
 

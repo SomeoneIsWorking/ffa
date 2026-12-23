@@ -4,3 +4,7 @@ look wall=panel floor=boards hour=day
 colour wood=timber cloth=lawn floor=timber wall=masonry
 
 room 05 0,0
+shelf 2
+window 4 0 2
+shelf 7
+rug 4 1 2 5

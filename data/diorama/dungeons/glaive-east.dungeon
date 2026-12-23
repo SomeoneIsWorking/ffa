@@ -1,13 +1,62 @@
-# Glaive castle, the eastern tower ($0F (5,2)).
+# Glaive castle, the eastern tower ($0F (5,2)): the old knights' floors, kept for show, and a winter garden gone to briar.
 dungeon glaive-east
 look wall=ashlar floor=flags hour=dusk
-colour wall=masonry trim=steel earth=stone cloth=slate
+colour wall=masonry trim=steel earth=walnut cloth=slate leaf=sedge
 
+# Their names, between two fiends.
 room 04 0,5
-room 04 1,5
-room 04 2,5
+candles 1
+banner 4 0 2
+candles 8
+rug 4 2 2 5
+
+room 04 1,5 floor=bricks
+slit 2 0 2
+vines 4 0 2
+slit 6 0 2
+moss 4 2
+moss 6 5
+petals 3 3
+petals 5 4
+
+room 04 2,5 floor=bricks
+vines 1
+roots 2 0 2
+slit 4 0 2
+crack 7
+moss 7 5
+petals 5 2
+tuft 8 1
+
+# The hall of arms.
 room 04 1,6
+banner 2 0 2
+arms 4 0 2
+banner 6 0 2
+star 3 2 4 4
+
+# Where squires were drilled.
 room 04 2,6
+rack 2 0 2
+rack 6 0 2
+straw 2 5
+straw 7 2
+stain 5 4
+
 room 04 0,7
-room 04 1,7
+candles 1
+slit 4 0 2
+candles 8
+inlay 2 3 6 4
+
+room 04 1,7 hour=dark
+chains 3
+trickle 6 0 2
+moss 8
+puddle 7 3
+drain 5 5
+
 room 04 2,7
+torch 2 0 2
+tapestry 4 0 2
+torch 6 0 2

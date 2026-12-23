@@ -1,0 +1,127 @@
+# The high battlements: map $0F, rooms (1..3,4) and (3,5), designed by hand (docs/plans/0192-the-rest-of-the-game.md).
+# A mountain meadow, a wall walk on arches over the clouds, a cobbled court, and a stair down to a lower terrace.
+#
+# How FFA's picture was read
+# - The stair is 5 tiles long, so the court is 5 over the terrace. Meadow, wall walk and court are level.
+# - (31,36) is a block of wall ($30) until a story opens it ($43).
+# - The door at (37,43) leads into map $02.
+# What was decided
+# - The door stands in a porch of its own beside the stair, for the terrace is only one row deep.
+# - Invented: the arches that carry the wall walk, the mountain the meadow lies on, and the old tower in the meadow's corner.
+stage battlements map=0f rooms=1,4:3,4+3,5:3,5 origin=0,14 colours=hillside apart=1
+
+colour lawn    $24
+colour village $05
+colour flags   $98
+colour cobble  $c3
+colour sky     $e4
+colour cloud   $0f $a2 $d3 $d4
+colour bark    $c4 $c5 $c6 $c7 $c8 $c9 $ca $cb
+colour castle  $55 $54 $58 $1f $79 $09 $0a $23 $5a
+colour slate   $0d
+colour fire    $e9
+colour bloom   $4a
+drawn tree $1c
+
+#    letter name            level picture row ground
+area m battlements-meadow   6     $00 0   walk
+area M battlements-alp      6     $00 -   rock growth=bracken
+area h battlements-rocks    7.6   $41 -   rock growth=crags
+area H battlements-peak     10    $41 -   rock growth=crags
+area d battlements-slope    2     $41 -   rock growth=crags
+area e battlements-slope-foot -1.5  $41 -   rock growth=crags
+area v battlements-walk     6     $c3 0   walk face=$55
+area V battlements-kerb     6     $c3 -   rock face=$55
+area t battlements-terrace  1     $c3 -4  walk face=$55
+area T battlements-terrace-kerb 1     $c3 -   rock face=$55
+area w battlements-old-tower 10.5  $98 -   rock face=$55
+area P battlements-porch    4     $98 -   rock face=$55
+area k battlements-turret   9     $98 -   rock face=$55
+area s battlements-sky      -3.9  $e4 -   rock growth=sky
+area b battlements-buttress -0.5  $98 -   rock face=$55
+area r battlements-crag     -2    $41 -   rock growth=crags
+
+#        0         10        20        30        40        5
+#        |         |         |         |         |         |
+plan 14  sssssssssssssssssssssssssssssssssssssssssssssssssss
+plan 15  sssssssssssssssssssssssssssssssssssssssssssssssssss
+plan 16  sssssssssssssssssssssssssssssssssssssssssssssssssss
+plan 17  sssssssssssssssssssssssssssssssssssssssssssssssssss
+plan 18  sssssssssssssssssssssssssssssssssssssssssssssssssss
+plan 19  sssssssssssssssssssssssssssssssssssssssssssssssssss
+plan 20  sssssssssssssssssssssssssssssssssssssssssssssssssss
+plan 21  sssssssssssssssssssssssssssssssssssssssssssssssssss
+plan 22  sssssssssssssssssssssssssssssssssssssssssssssssssss
+plan 23  sssssssssssssssssssssssssssssssssssssssssssssssssss
+plan 24  sssssssssssssssssssssssssssssssssssssssssssssssssss
+plan 25  sssssssssssssssssssssssssssssssssssssssssssssssssss
+plan 26  sssssHHHHHsssssssssssssssssssssssssssssssssssssssss
+plan 27  sssssHHHHHsssssssssssssssssssssssssssssssssssssssss
+plan 28  sssssHHHHHMMMMMssssssssssssssssssssssssssssssssssss
+plan 29  ssshhHHHHHwwwwwwsssssssssssssssssssssssssssssssssss
+plan 30  ssdhhHHhhhwwwwwwMssssssrrrssskkkkssssskkkksssssssss
+plan 31  ssdhhhMhhhwwwwwwMsssssrrrrssskkkkssssskkkksssssssss
+plan 32  ssdhhhMhhhwwwwwwmssssssrrsssskkkkssssskkkksssssssss
+plan 33  ssdhhhMMMMwwwwwwmsssssssssssskkkkVVVVVkkkksssssssss
+plan 34  ssdhhhMMMMwwwmmmmsssssssssssskkkkVVVVVVVssrrrrsssss
+plan 35  sshhhMMMMMmmmmmmmVVVVVVVVVVVVVVVvvvvvvvVssrrrrsssss
+plan 36  sshhhMMMMMmmmmmmmvvvvvvvvvvvvvvvvvvvvvvVssrrrrsssss
+plan 37  sshhhMMMMMmmmmmmmVVVVVVVVVVVVVVVvvvvvvvVssrrrrsssss
+plan 38  ssddMMMMMMmmmmmmMssssssssssssssVVVvVVVVVsssrrssssss
+plan 39  ssdeedddddedddeeeessssssssssssTTTTTTPPPTTssssssssss
+plan 40  ssdeedddddeeeeeeeessssssssssssTTtttttttTTssssssssss
+plan 41  ssseeeeeeeeeeeeeeessssssssssssTTTTTTTTTTTssssssssss
+plan 42  ssseeeeeeeeeeeeeeessssssssssssbbssbbbssbbssssssssss
+plan 43  ssseeeeeeeeeeeeeeesssssssssssssrrrrrrrrrrrsssssssss
+plan 44  ssssssssssssssssssrrrrrsssssssrrrrrrrrrrrrsssssssss
+plan 45  ssssssssssssssssssrrrrrsssssssrrrrrrrrrrrrsssssssss
+plan 46  ssssssssssssssssssrrrrrsssssssrrrrrrrrrrrssssssssss
+plan 47  sssssssssssssssssssrrrsssssssssssssssssssssssssssss
+plan 48  sssssssssssssssssssssssssssssssssssssssssssssssssss
+plan 49  sssssssssssssssssssssssssssssssssssssssssssssssssss
+plan 50  sssssssssssssssssssssssssssssssssssssssssssssssssss
+
+ivy 14 38 6 0
+ivy 10 38 5 -1
+ivy 6 38 6 2.5
+climb stairs 34 38 v t depth=1
+plug 31 36 $30
+portal 37 39 door
+
+portal 18 37 sky width=3 high=7 foot=-3.9
+portal 22 37 sky width=3 high=7 foot=-3.9
+portal 26 37 sky width=3 high=7 foot=-3.9
+portal 13 33 dark width=2 high=2
+portal 11 34 bars high=1.2 foot=7.5
+banner 36 38  32 38
+torch 36 39  38 39
+portal 32 41 dark width=2 high=2.4 foot=-3.9
+portal 37 41 dark width=2 high=2.4 foot=-3.9
+parapet 17 35 30 35 n  17 37 30 37 s  33 34 37 34 n  39 34 39 38 e  32 38 33 38 s  35 38 39 38 s  31 37 31 38 w
+parapet 30 41 40 41 s  30 40 30 41 w  40 39 40 41 e  30 39 31 39 n
+parapet 10 29 15 29 n  10 34 12 34 s  15 30 15 33 e  10 30 10 34 w  13 33 15 33 s
+parapet 29 30 32 30 n  29 31 29 34 w  32 31 32 34 e  29 34 32 34 s  38 30 41 30 n  41 31 41 33 e  38 31 38 33 w  38 33 41 33 s
+
+ivy 17 37 5 1
+ivy 21 37 6 2
+ivy 25 37 5.6 0
+ivy 29 37 6 -1
+ivy 30 37 5 1
+ivy 33 41 1 -3
+ivy 35 41 0.6 -0.5
+ivy 39 38 5 2
+ivy 31 38 6 3
+ivy 12 34 10 7
+ivy 15 33 10 7
+ivy 40 33 8 1
+tree 13 34  14 34  15 34  16 32  16 33  16 34  16 35  6 31  6 32  6 33  7 33  8 33  9 33  9 34
+tree 6 35  7 35  8 35  9 35  9 36  5 37  4 38  8 38
+bush 11 28
+flowers 11 36  13 37  15 35  12 38  16 37  10 35  14 38
+stone 9.4 36.3 0.6  8.7 33.8 0.5  9.5 38.4 0.5
+cloud 12 18 -3 2.4  26 17 -3 2.8  40 19 -3 2.6  21 24 -3 2.8  35 23 -3 2.4  46 27 -3 2.6  20 41 -3 2.8  26 40.5 -3.2 1.8  46 42 -3 2.6  26 47 -3 2.4  12 47 -3 2.8  44 47.5 -3 2  2 25 -3 2.2  2 46 -3 1.8  29 26 -3.4 1.8
+
+decided 37 43 the door opens at the touch
+wedge 3 43 sw s  17 43 se s  2 40 sw s  31 43 nw s  41 43 ne s  30 46 sw s  40 46 se s  42 34 nw s
+wedge 45 34 ne s  43 38 sw s  44 38 se s  23 30 nw s  25 30 ne s  23 32 sw s  24 32 se s  18 44 nw s
+wedge 22 44 ne s  19 47 sw s  21 47 se s  16 30 ne s  4 38 sw d  16 38 se s  5 28 nw s  14 28 ne s

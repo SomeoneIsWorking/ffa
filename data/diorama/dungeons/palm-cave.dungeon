@@ -10,12 +10,12 @@ torch 6
 shelf 7
 candles 2
 stain 5 5
-drift 2 5 2
+patch 2 5 2
 room 0a 6,6
 torch 7
 crack 3
 props 4 0 3
-drift 1 6 2
+patch 1 6 2
 scatter 7 5
 tuft 1 2
 # The common room.
@@ -35,4 +35,4 @@ arms 6
 candles 8
 stain 2 3
 stain 3 5
-drift 6 6 2
+patch 6 6 2

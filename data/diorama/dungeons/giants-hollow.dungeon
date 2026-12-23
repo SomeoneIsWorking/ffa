@@ -4,4 +4,17 @@ look wall=bark floor=boards hour=dusk
 colour wood=log floor=log trim=board cloth=shrub earth=tilled wall=tilled
 
 room 05 7,0
+shelf 1 0 2
+vines 3 0 2
+lantern 6
+rug 2 3 4 2
+mushrooms 1 1
+moss 2 6
+
 room 05 7,2
+candles 2
+lantern 3
+shelf 4 0 2
+vines 6 0 2
+rug 4 3 3 3
+mushrooms 8 4
