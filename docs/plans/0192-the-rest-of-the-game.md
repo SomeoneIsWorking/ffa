@@ -63,6 +63,12 @@ FFA composes these 521 rooms of one shell, four ways out and about fifty kinds o
 
 Progress: the kit and all 68 dungeons' looks are done; dressing the rooms by hand is under way.
 
+Caves dressed: bone-crypt, cliff-cave, cliff-hollow, cove-cave, crab-cave, falls-cave, fang-caves, fire-caves, garudas-lair, golems-pass, gorge-cave, ice-caves,
+lava-deep, lava-low, ledge-cave, lost-cave, lost-hollow, lost-pit, marsh-cave, mattock-cave, medusas-cave, medusas-deep, mirror-cave, palm-cave, ravine-caves,
+red-dragons-caves, root-cave, sea-cave, shore-hole, silver-mine, south-hollow, southern-passage, spring-cave, torrent-caves, torrent-hole, vine-caves, vine-hollow,
+waterfall-shaft: every dungeon that lies on maps $08-$0D. Rock is faceted now (`love/render/kit_rock.lua`): a body with ledges, a jagged lit brow.
+FFA draws a pit's sides with its wall pictures turned inward; the kit makes them go down (`KitCave.pits`), not stand up as a wall round a hole.
+
 Castles dressed: Kett's and Davias' mansions, Glaive (gate, east, inner, keep, lost floors), the ramparts' keeps, stair and ward, the airship (planked hull), the arena's cells, Bogard's back room, the cathedral, the desert ruins, the Tower of Dime (a trade to each storey), the giants' hollow, the hermit's tower,
 and all nine parts of the Shrine of Mana, each with a floor and a theme of its own. That is every dungeon of maps $02-$06.
 

@@ -1,5 +1,6 @@
 -- What a dungeon file adds to a room beyond FFA's picture: things hung on the far wall, and marks on the floor. They
 -- stand in nobody's way: what is on the floor is flat.
+local KitCaveDressing = require("love.render.kit_cave_dressing")
 local KitHangings = require("love.render.kit_hangings")
 local KitInlays = require("love.render.kit_inlays")
 local Paint = require("love.render.kit_paint")
@@ -236,8 +237,15 @@ end
 
 function Laid.puddle(self, x, z)
     local light = self:light(x + 0.5, 0, z + 0.5)
-    disc(self, "earth", 3, light, x + 0.5, LAYER * 3, z + 0.5, 0.42, 11, 0.27); disc(self, "glass", 2, light, x + 0.5, LAYER * 4, z + 0.5, 0.38, 11, 0.235)
-    disc(self, "glass", 1, light, x + 0.46, LAYER * 5, z + 0.47, 0.28, 9, 0.15); bar(self, "glass", 0, light, x + 0.3, LAYER * 6, z + 0.44, x + 0.52, LAYER * 6, z + 0.4, 0.035, true)
+    for ring, look in ipairs({ { "earth", 2, 1.14 }, { "glass", 2, 1 }, { "glass", 1, 0.66 } }) do
+        local points = {}
+        for step = 0, 12 do
+            local angle, out = -step * 2 * math.pi / 13, look[3] * (0.76 + 0.34 * chance(math.floor(x * 2) + step, math.floor(z), 375))
+            points[#points + 1] = { x + 0.5 - (ring - 1) * 0.015 + math.cos(angle) * 0.4 * out, LAYER * (2 + ring), z + 0.5 - (ring - 1) * 0.015 + math.sin(angle) * 0.27 * out }
+        end
+        polygon(self, look[1], look[2], light, points)
+    end
+    bar(self, "glass", 0, light, x + 0.3, LAYER * 6, z + 0.46, x + 0.5, LAYER * 6, z + 0.42, 0.03, true)
 end
 function Laid.stain(self, x, z)
     local light = self:light(x + 0.5, 0, z + 0.5)
@@ -277,6 +285,8 @@ function Laid.mushrooms(self, x, z)
     end
 end
 
+for kind, hang in pairs(KitCaveDressing.hung) do Hung[kind] = hang end
+for kind, lay in pairs(KitCaveDressing.laid) do Laid[kind] = lay end
 for kind, draw in pairs(KitHangings.hung) do Hung[kind] = draw end
 for kind, draw in pairs(KitInlays.laid) do Laid[kind] = draw end
 
@@ -290,7 +300,7 @@ function Dressing.draw(self, thing)
     if thing.z == 0 then
         assert(Hung[thing.kind], "nothing hangs a " .. thing.kind)(self, self.x0 + thing.x + thing.width / 2, self.z0 + 1, thing)
     else
-        for step = 0, thing.width - 1 do assert(Laid[thing.kind], "nothing lays a " .. thing.kind)(self, self.x0 + thing.x + step, self.z0 + thing.z, thing) end
+        for step = 0, thing.width - 1 do assert(Laid[thing.kind], "nothing lays a " .. thing.kind)(self, self.x0 + thing.x + step, self.z0 + thing.z, thing, thing.x + step) end
     end
 end
 

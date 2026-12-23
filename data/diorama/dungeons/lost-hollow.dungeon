@@ -1,6 +1,15 @@
-# A hollow no mouth or stair leads to.
+# A hollow no mouth or stair leads to: still water, fed drop by drop.
 dungeon lost-hollow
 look wall=rock floor=earth hour=dark
-colour wall=stone earth=stone floor=stone
+colour wall=glaze earth=stone floor=stone leaf=bogleaf
 
 room 0b 1,0
+stalactites 1 0 2
+gems 3
+fall 4 0 2
+gems 6
+stalactites 7 0 2
+moss 2 3
+mushrooms 8 3
+moss 7 5
+crystals 1 4

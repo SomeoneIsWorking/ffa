@@ -1,9 +1,41 @@
 # The caves of fire: Iflyte's lava.
 dungeon fire-caves
 look wall=rock floor=earth hour=dark
-colour wall=clay earth=tilled floor=tilled glow=spark
+colour wall=clay earth=board floor=board glow=spark bone=ivory
 
 room 0c 0,5
+fissure 3
+crack 6
+stalactites 7 0 2
+embers 4 2
+scatter 6 5
+embers 2 6
+# The river of fire from the wall's foot.
 room 0c 1,5
+fissure 2
+stalactites 4 0 3
+crack 8
+scatter 2 1
+embers 7 4
+scatter 2 5
 room 0c 1,6
-room 0c 1,7
+crack 6
+fissure 8
+stalactites 6 0 2
+embers 6 2
+scatter 7 1
+embers 5 5
+bones 8 6
+# Iflyte's hall: the walls split and burning, his own mark of claws between.
+room 0c 1,7 hour=dusk
+fissure 2
+claws 3
+claws 6
+fissure 7
+torch 1
+torch 8
+embers 2 3
+embers 6 3 2
+crack 4 4 2
+bones 3 5
+embers 4 6

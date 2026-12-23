@@ -20,21 +20,33 @@ local function dark_floor(self, x0, x1, z0, z1, from, to, along_x)
 end
 
 -- A way on through living rock: a ragged mouth, dark inside, with stones round it.
-local function mouth(self, x, z, role)
+local function mouth(self, x, z, role, narrow)
+    narrow = narrow or 1
     local light = self:light(x + 1, 1, z + 1.4)
     for ring, look in ipairs({ { role, 2, 0.86, 1.92 }, { role, 1, 0.8, 1.84 }, { role, 3, 0.7, 1.7 } }) do
-        local points = { { x + 1 - look[3], 0, z + 1.16 + ring * LAYER }, { x + 1 + look[3], 0, z + 1.16 + ring * LAYER } }
+        local points = { { x + 1 - look[3] * narrow, 0, z + 1.16 + ring * LAYER }, { x + 1 + look[3] * narrow, 0, z + 1.16 + ring * LAYER } }
         for step = 1, 7 do
             local angle = step * math.pi / 8
             local out = 0.9 + 0.14 * Paint.chance(x, step, 95)
-            points[#points + 1] = { x + 1 + math.cos(angle) * look[3] * out * 1.04, look[4] * 0.45 + math.sin(angle) * look[4] * 0.55 * out, z + 1.16 + ring * LAYER }
+            points[#points + 1] = { x + 1 + math.cos(angle) * look[3] * narrow * out * 1.04, look[4] * 0.45 + math.sin(angle) * look[4] * 0.55 * out, z + 1.16 + ring * LAYER }
         end
         Paint.polygon(self, role, look[2], ring == 3 and { 0.08, 0.08, 0.1 } or light, points)
     end
     for _, side in ipairs({ -1, 1 }) do
-        Paint.boulder(self, role, x + 1 + side * 0.84, 0, z + 1.2, 0.2, 0.36, x + side, { 2, 1, 0 })
-        Paint.boulder(self, role, x + 1 + side * 0.62, 0, z + 1.26, 0.11, 0.14, x + side * 3, { 2, 1, 0 })
+        Paint.boulder(self, role, x + 1 + side * 0.84 * narrow, 0, z + 1.2, 0.2, 0.36, x + side, { 2, 1, 0 })
+        Paint.boulder(self, role, x + 1 + side * (0.84 * narrow - 0.22), 0, z + 1.26, 0.11, 0.14, x + side * 3, { 2, 1, 0 })
     end
+end
+
+-- A mine's track runs out through the far wall in a tunnel of its own, one cell wide and framed in timber.
+local function tunnel(self, x, z, role)
+    mouth(self, x - 0.5, z, role, 0.56)
+    local light = self:light(x + 0.5, 1, z + 1.5)
+    local function beam(x0, x1, y0, y1, out)
+        Paint.plate(self, "wood", 3, light, x0, y0, x1, y1, z + 1.24 + out); Paint.plate(self, "wood", 2, light, x0 + 0.02, y0 + 0.02, x1 - 0.02, y1 - 0.02, z + 1.24 + out + LAYER)
+        Paint.plate(self, "wood", 1, light, x0 + 0.02, y1 - 0.06, x1 - 0.02, y1 - 0.02, z + 1.24 + out + LAYER * 2)
+    end
+    beam(x - 0.02, x + 0.16, 0, 1.6, 0); beam(x + 0.84, x + 1.02, 0, 1.6, 0); beam(x - 0.18, x + 1.18, 1.52, 1.76, 0.05)
 end
 
 function KitDoors.north(self, open, rough)
@@ -108,6 +120,7 @@ function KitDoors.west(self, open) side(self, self.x0, 1, open) end
 function KitDoors.east(self, open) side(self, self.x0 + 9, -1, open) end
 
 function KitDoors.draw(self, rough)
+    for x = 1, 8 do if rough and self:kind(x, 0) == "rail" then tunnel(self, self.x0 + x, self.z0, rough) end end
     for way, at in pairs(WAYS) do
         local first, second = self:kind(at[1], at[2]), self:kind(at[1] + at[3], at[2] + at[4])
         -- A track or a frozen river that runs out through the far wall leaves a way through it.

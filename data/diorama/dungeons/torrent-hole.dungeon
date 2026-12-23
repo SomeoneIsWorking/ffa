@@ -1,6 +1,13 @@
 # The hole by the torrent ($01 (7,0)).
 dungeon torrent-hole
-look wall=rock floor=earth hour=dusk
-colour wall=slate earth=stone floor=stone leaf=ivy glass=lake
+look wall=rock floor=earth hour=dusk burn=ooze
+colour wall=steel earth=stone floor=stone leaf=ivy glass=lake glow=glaze
 
 room 0c 4,3
+trickle 3
+moss 1 0 2
+stalactites 5 0 3
+moss 2 3
+puddle 7 3
+tuft 2 5
+crack 5 6 2

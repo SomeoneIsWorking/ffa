@@ -1,12 +1,58 @@
-# The caves in the great wall of vines ($0E (4,4)).
+# The caves in the great wall of vines ($0E (4,4)): the vine comes in everywhere, over frozen seeps and an old walled pool.
 dungeon vine-caves
 look wall=rock floor=earth hour=dusk
-colour wall=stone earth=tilled floor=tilled leaf=ivy wood=board
+colour wall=stone earth=tilled floor=tilled leaf=ivy wood=board glass=lake bone=ivory trim=stone cloth=clay
 
 room 0b 2,0
+vines 2 0 3
+gems 6
+moss 5
+leaves 2 3 2
+crystals 7 3
+crack 4 5 2
+# The pool.
 room 0b 0,1
+vines 1 0 3
+trickle 5
+vines 7 0 2
+moss 1 1
+leaves 5 1
+moss 3 6 2
+puddle 1 4
 room 0b 1,1
+roots 1 0 3
+vines 5
+crack 4
+leaves 3 3 2
+root 5 4 2
+tuft 2 6
 room 0b 2,1
+vines 1 0 2
+roots 6 0 3
+moss 3
+root 3 5 3
+leaves 6 4
+moss 1 2
+# Beds of grass, and room to lie down in them.
 room 0b 0,2
-room 0b 1,2
+roots 1 0 3
+vines 7
+torch 6
+leaves 6 2
+stain 4 3
+mushrooms 7 5
+room 0b 1,2 hour=dark
+claws 2
+vines 6 0 3
+skull 3
+bones 6 4
+leaves 2 5
+root 2 2 2
 room 0c 1,1
+vines 1 0 2
+moss 4 0 2
+roots 6 0 2
+leaves 2 2
+root 1 5 2
+tuft 6 6
+mushrooms 1 3

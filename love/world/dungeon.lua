@@ -14,6 +14,8 @@ Dungeon.FLOORS = { cobble = true, flags = true, boards = true, chequer = true, e
 Dungeon.DRESSING = { window = true, banner = true, torch = true, shelf = true, arms = true, chains = true, painting = true, roots = true, niche = true,
     tapestry = true, crack = true, moss = true, trickle = true, gems = true, web = true, mirror = true, clock = true, ore = true, icicles = true,
     puddle = true, stain = true, tuft = true, scatter = true, mushrooms = true, skull = true, candles = true, books = true, pipe = true,
+    props = true, tools = true, stalactites = true, column = true, fissure = true, fossil = true, barnacles = true, claws = true, tomb = true, runes = true,
+    fall = true, victim = true, embers = true, shells = true, leaves = true, root = true, patch = true, crystals = true, planks = true, coins = true,
     stained = true, slit = true, bars = true, porthole = true, gauge = true, map = true, lantern = true, hearth = true, cupboard = true, curtain = true, trophy = true,
     coffin = true, rack = true, relief = true, fountain = true, starchart = true, sun = true, glyphs = true, blocked = true, vines = true,
     straw = true, bones = true, papers = true, petals = true, shards = true, drain = true, mat = true, coil = true }
