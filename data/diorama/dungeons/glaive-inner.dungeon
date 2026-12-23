@@ -1,18 +1,91 @@
-# Glaive castle, the inner floors.
+# Glaive castle, the inner floors: brown stone under steel-grey walls, where Glaive's men live, store and are punished.
 dungeon glaive-inner
 look wall=ashlar floor=flags hour=dark
-colour wall=masonry trim=slate earth=masonry cloth=clay
+colour wall=steel trim=slate earth=walnut cloth=clay leaf=sedge
 
+# The floor that fell in.
 room 04 0,2
-room 04 1,2
+chains 1
+crack 3
+crack 6
+chains 8
+crack 5 6
+
+room 04 1,2 floor=bricks
+roots 2 0 2
+vines 6 0 2
+moss 2 2
+moss 7 5
+petals 4 2
+
 room 05 0,1
+torch 2 0 2
+rack 4 0 2
+torch 6 0 2
+mat 2 2
+stain 7 5
+
 room 05 1,1
+slit 2 0 2
+banner 4 0 2
+slit 6 0 2
+straw 1 6
+straw 8 6
+
 room 05 0,2
+banner 2 0 2
+torch 1
+torch 8
+banner 6 0 2
+star 3 2 4 4
+
 room 05 1,2
+niche 2 0 2
+niche 6 0 2
+crack 4 2
+moss 6 5
+
+# The guard's own puzzle of stones and plates, its plan on the wall.
 room 05 0,3
+map 2 0 2
+lantern 4 0 2
+rack 6 0 2
+papers 4 4
+
 room 05 1,3
+arms 2 0 2
+arms 6 0 2
+rug 1 3 8 2
+
 room 05 2,3
-room 05 3,3
+chains 1
+banner 2 0 2
+skull 4 0 2
+banner 6 0 2
+chains 8
+
+# The captain's chamber.
+room 05 3,3 hour=dusk floor=boards
+painting 1
+hearth 2 0 2
+books 4 0 2
+candles 7
+mat 7 5
+
 room 06 0,3
+slit 2 0 2
+lantern 4 0 2
+banner 6 0 2
+stain 2 4
+
 room 06 1,3
+torch 2 0 2
+slit 4 0 2
+torch 6 0 2
+crack 6 2
+
 room 06 2,3
+lantern 1
+tapestry 4 0 2
+lantern 8
+rug 3 3 4 2

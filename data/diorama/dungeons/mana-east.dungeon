@@ -1,16 +1,76 @@
-# The Shrine of Mana, eastern halls ($01 (0,1), (5,2)).
+# The Shrine of Mana, eastern halls ($01 (0,1), (5,2)): the rose halls. What was planted in them has climbed the walls and still flowers.
 dungeon mana-east
-look wall=marble floor=tiles hour=day
-colour wall=ivory trim=strand earth=nacre cloth=clay glow=bloom
+look wall=marble floor=paving hour=day
+colour wall=ivory trim=strand earth=nacre cloth=bloom glow=bloom leaf=shrub
 
 room 06 4,4
+stained 2 0 2
+relief 4 0 2
+stained 6 0 2
+petals 2 3
+petals 7 5
+
+# The first rose.
 room 06 6,4
+vines 2 0 2
+fountain 4 0 2
+vines 6 0 2
+rose 3 2 4 4
+
 room 06 4,5
+stained 1
+stained 8
+rose 3 3 4 4
+
 room 06 5,5
+vines 1
+crack 3
+roots 6 0 2
+inlay 3 2 4 4
+petals 2 5
+
 room 06 6,5
+banner 2 0 2
+banner 6 0 2
+petals 1 5
+petals 8 2
+petals 5 3
+
 room 06 7,5
+candles 2 0 2
+stained 4 0 2
+candles 6 0 2
+inlay 3 2 4 4
+
 room 06 4,6
+vines 2 0 2
+stained 4 0 2
+vines 6 0 2
+rug 4 3 2 4
+
 room 06 6,6
+niche 2 0 2
+niche 6 0 2
+rose 3 2 4 4
+
 room 06 4,7
+stained 2 0 2
+vines 8
+petals 2 5
+petals 3 2
+moss 7 6
+
+# Water from the wall to the flowers' basin.
 room 06 5,7
+stained 2 0 2
+fountain 4 0 2
+stained 6 0 2
+rill 4 1 2 3
+ripple 4 4 2 2
+
 room 06 6,7
+candles 1
+relief 2 0 2
+relief 6 0 2
+candles 8
+tree 3 2 4 4

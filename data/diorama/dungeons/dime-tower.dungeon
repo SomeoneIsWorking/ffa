@@ -1,37 +1,239 @@
-# The Tower of Dime ($00 (7,3), $0F (5,3), (6,2), (6,3)): many small floors, each like the last until it is not.
+# The Tower of Dime ($00 (7,3), $0F (5,3), (6,2), (6,3)): many small floors, each like the last until it is not. All of it
+# is yellow brick; each row of rooms is a storey with a trade and a colour of its own.
 dungeon dime-tower
-look wall=brick floor=cobble hour=dusk
-colour wall=dune trim=stone floor=strand earth=strand cloth=lake
+look wall=brick floor=bricks hour=dusk
+colour wall=dune trim=stone floor=cavern earth=walnut cloth=lake leaf=sage bone=dune
 
+# The foot: sand on the floor.
 room 05 0,4
+slit 2
+sun 4 0 2
+slit 7
+drift 6 1 3 2
+
 room 05 1,4
+slit 3
+crack 7
+drift 6 1 3 3
+scatter 2 4
+
 room 05 2,4
+slit 1
+torch 3
+torch 6
+slit 8
+
+# The doorkeeper's.
 room 05 3,4
+rack 2 0 2
+lantern 5
+shelf 6 0 2
+mat 3 3
+straw 6 5
+drift 1 5 3 2
+
+# The guard storey, in red.
 room 05 0,5
+colour cloth=clay earth=stone
+chains 2
+chains 7
+stain 1 5
+bones 7 3
+
 room 05 1,5
+colour cloth=clay earth=stone
+banner 2
+rack 6 0 2
+scatter 5 3
+crack 1 5
+
 room 05 2,5
+colour cloth=clay earth=stone
+torch 1
+banner 2
+banner 7
+torch 8
+rug 4 4 2 3
+
 room 05 3,5
+colour cloth=clay earth=stone
+slit 2
+slit 7
+inlay 3 2 4 4
+
+# The garden storey, long since left to itself.
 room 05 0,6
+colour earth=cavern
+vines 1 0 2
+vines 7 0 2
+moss 1 3
+petals 5 3
+tuft 7 6
+
 room 05 1,6
+colour earth=cavern
+niche 2
+vines 6 0 3
+moss 7 4
+petals 4 3
+petals 5 5
+
 room 05 2,6
+colour earth=cavern
+roots 1 0 2
+crack 7
+moss 4 5
+scatter 7 5
+
 room 05 3,6
+colour earth=cavern
+trickle 2
+trickle 7
+moss 4 3
+puddle 5 5
+
+# The astronomers.
 room 05 0,7
+colour cloth=slate earth=steel glow=slate
+starchart 2 0 2
+lantern 6
+papers 3 4
+
 room 05 1,7
+colour cloth=slate earth=steel glow=slate
+candles 1
+starchart 2 0 2
+starchart 6 0 2
+candles 8
+inlay 2 2 6 4
+
 room 05 2,7
+colour cloth=slate earth=steel glow=slate
+starchart 2
+candles 3
+candles 6
+starchart 7
+
 room 05 3,7
-room 06 0,4
-room 06 1,4
-room 06 2,4
-room 06 3,4
+colour cloth=slate earth=steel glow=slate
+starchart 1 0 2
+lantern 3
+slit 7
+stain 5 5
+
+# The library.
+room 06 0,4 floor=boards
+colour cloth=bogleaf wood=walnut
+books 1 0 2
+candles 4 0 2
+books 7 0 2
+rug 3 4 4 2
+
+room 06 1,4 floor=boards
+colour cloth=bogleaf wood=walnut
+books 1 0 3
+map 5 0 2
+rug 2 2 5 3
+papers 6 5
+
+room 06 2,4 floor=boards
+colour cloth=bogleaf wood=walnut
+lantern 1
+glyphs 3 0 4
+lantern 8
+
+room 06 3,4 floor=boards
+colour cloth=bogleaf wood=walnut
+map 1 0 2
+books 3 0 4
+papers 1 4
+mat 4 6
+
+# The workshops: whatever turned the tower.
 room 06 0,5
+colour earth=steel
+gauge 1
+pipe 2 0 2
+lantern 6
+coil 3 4
+stain 2 6
+
 room 06 1,5
+colour earth=steel
+pipe 1 0 2
+gauge 3
+pipe 4 0 2
+cupboard 6 0 2
+stain 6 5
+
 room 06 2,5
+colour earth=steel
+pipe 2 0 2
+pipe 6 0 2
+gauge 8
+coil 2 5
+
 room 06 3,5
+colour earth=steel
+gauge 2
+lantern 3
+lantern 6
+gauge 7
+stain 3 1
+
+# The storey of the sun.
 room 06 0,6
+colour cloth=glaze
+sun 2
+sun 7
+inlay 1 1 8 6
+
 room 06 1,6
+colour cloth=glaze
+slit 1
+sun 2
+sun 7
+slit 8
+star 3 2 4 4
+
 room 06 2,6
+colour cloth=glaze
+torch 1
+glyphs 2 0 6
+torch 8
+rug 4 4 2 3
+
 room 06 3,6
+colour cloth=glaze
+niche 2
+niche 7
+inlay 2 2 6 4
+petals 4 4
+
+# Under the roof.
 room 06 0,7
+crack 2
+web 8
+slit 6
+straw 2 4
+scatter 7 5
+
 room 06 1,7
+slit 2
+sun 4 0 2
+slit 7
+star 3 2 4 4
+
 room 06 2,7
+lantern 2
+slit 4 0 2
+shelf 7 0 2
+coil 2 4
+
+# The lookout.
 room 06 3,7
+slit 2
+slit 4 0 2
+slit 7
+rug 3 2 4 3
+map 8
