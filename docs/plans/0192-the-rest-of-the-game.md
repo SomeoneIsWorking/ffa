@@ -81,8 +81,6 @@ wall beside them, as FFA draws them; only those before the far wall climb north.
 
 - The hills of map $00 were bare blocks. Their high rock now rises in peaks and their low rock lies strewn with blocks and moss (`growth=crags`,
   `growth=rubble` of map $0F); a peak never rises so high that it hides ground the player walks on behind it (`love/render/stage_crag.lua`).
-- Corrected by the user: vines ended as if cut. `love/render/stage_vine.lua` gives them ends: the stem creeps over the edge and thins out on the
-  turf, roots in a clump of young leaves at the foot, and tapers to a tip where it hangs free on a wall.
 - Corrected by the user: the bridge from west to east had seams and ugly posts, and its first repair, smooth boards with turned posts, moved
   too far from FFA; FFA's own tile laid on it repeated and was flat. It is a bridge of its own after FFA's: uneven round logs, each different, in
   FFA's pixels, a pixel of gap between them, strung on two thin dark ropes that run on in one line near the tops of the logs and come down to small square stakes in the banks (round pegs with disc tops looked wrong), no rail (`love/render/stage_log_bridge.lua`); the north-south bridges are the same logs lying across the way, three to a cell as FFA draws them, without the rail, posts and arch they had (seen from the camera the arch crowded the northern logs and parted the southern ones). A thing given a body still has to resemble FFA's drawing of it, pixels and all.
@@ -91,8 +89,8 @@ wall beside them, as FFA draws them; only those before the far wall climb north.
 - Beside the chasm's bridge a block of rock stood before the path; FFA's dark rock there is the ledge's southern edge falling away.
   The same went for some 175 more cells, mostly of the overworld: 170 cells of rock south of a path are a step or two lower now, and where a real cliff
   stands before the way (33 cells) the hero's outline shows through it (`SpriteGpu:draw_behind`).
-- The vines have no drawn ends (two designs were disliked): only the winding stem with its leaves, from the rock's edge to its foot
-  (`love/render/stage_vine.lua`).
+- The vines are custom 3D ones, at the user's wish, after drawn ends were disliked twice and FFA's tile cut free of its rock showed seams and stray pixels:
+  two round stems twine out of the turf, over the edge and down to the foot, folded leaves standing off them; a free vine thins to a tip (`love/render/stage_vine.lua`).
 - Rock tops in a ruled black frame read as dark squares ("don't bring me joy"). Rough rock now ends in its own broken dark pixels under loose stones, turf in dark leaf; only dressed stone keeps the line (`Builder:brink`, `love/render/stage_crag.lua`).
 - Rock had been laid over the lower part of four stairs, so the way looked blocked; a stage that
   does so no longer loads (`love/world/stage_records.lua`), and no peak leans over stairs or a path beside it.
