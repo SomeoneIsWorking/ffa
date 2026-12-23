@@ -94,6 +94,8 @@ map $00 rooms x 6-8, y 3-5, the area that does hold the hut, the vines and the w
      as a pier. High rock north of a walk is no trouble; rock south of one stays under 1.6 levels a cell, or it hides the player.
      Ish has no authored rooms and the pier's `script_0474` uses Chocobot modes that are not ported, so both stay closed:
      `RoomTouch.is_open` holds the player at the threshold of any place that is not built, and it opens by itself once it is.
+     Beaches and ledges can leave a room one free tile for its actors: the spawn draw goes on until it finds it, as the original's
+     loop at $454b does, instead of stopping the game after 256 draws (found walking onto the southern jetty).
    - East done 2026-12-23 (`00-east.stage`): the desert's end over the gorge, the lake and its streams, two caves, the upland (level 4, row 3),
      the snowfield's southern end, the castle on its plateau (9, row 7) and the hut's field. The low river (-3.25) now ends: it goes under the
      mountain through a cave. New records: `cave`, `footbridge`; snow lips, snowy shrubs and pines are `love/render/stage_frost.lua`.
