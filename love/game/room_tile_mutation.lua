@@ -68,6 +68,12 @@ function Mutation.install_map(art_runtime, collision, world)
     return { ok = true }
 end
 
+-- Whether somebody standing beside the cell could walk into it.
+local function reached(world, x, z)
+    return world:cell_walkable(x - 1, z) or world:cell_walkable(x + 1, z)
+        or world:cell_walkable(x, z - 1) or world:cell_walkable(x, z + 1)
+end
+
 function Mutation.apply(art_runtime, metatile_attributes, world, room, command)
     if type(metatile_attributes) ~= "table" then
         return failure("room-tile mutation has no decoded collision words")
@@ -81,15 +87,17 @@ function Mutation.apply(art_runtime, metatile_attributes, world, room, command)
     end
     local cell_x, cell_z = room.x * ROOM_WIDTH + command.x, room.z * ROOM_HEIGHT + command.y
     local opens = Mutation.open_land(after)
-    -- The authored world has no level for a passage FFA opens over its blocked ground.
-    if opens and not Mutation.open_land(before) and not world:cell_walkable(cell_x, cell_z) then
+    -- The authored world has no level for a passage FFA opens over its blocked ground. An open tile inside a wall,
+    -- like the falling tower's $43 in map $0F room (1,4), lets nobody in and stays shut.
+    local groundless = opens and not Mutation.open_land(before) and not world:cell_walkable(cell_x, cell_z)
+    if groundless and reached(world, cell_x, cell_z) then
         return failure(string.format("room (%d,%d) sSET_ROOM_TILE $%02x at (%d,%d) opens a cell the authored "
             .. "world has no ground for", room.x, room.z, command.tile, command.x, command.y))
     end
     local changed = art_runtime:set_tile(room.x, room.z, command.x, command.y, command.tile)
     if not changed.ok then return changed end
     local shut = kit_shut(world, after, command.tile, cell_x, cell_z)
-    if shut == nil then shut = not opens end
+    if shut == nil then shut = not opens or groundless end
     world:set_cell_closed(cell_x, cell_z, shut)
     changed.closed = shut
     return changed

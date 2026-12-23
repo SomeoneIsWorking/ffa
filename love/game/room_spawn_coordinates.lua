@@ -1,4 +1,7 @@
+-- createObject's byte arithmetic: a spawn tile to the object's place, one tile right and two down.
 local Coordinates = {}
+-- What stands behind a north door is spawned at row -1, its lower half in the door.
+Coordinates.OVER_THE_TOP = 0xFF
 Coordinates.MAXIMUM_RAW_X, Coordinates.MAXIMUM_RAW_Y = 18, 13
 
 function Coordinates.to_authored(room, source_tile)
@@ -6,10 +9,10 @@ function Coordinates.to_authored(room, source_tile)
         return { ok = false, error = "room spawn coordinates require a non-negative room" }
     end
     if type(source_tile) ~= "table" or source_tile.x < 0 or source_tile.x > Coordinates.MAXIMUM_RAW_X
-        or source_tile.y < 0 or source_tile.y > Coordinates.MAXIMUM_RAW_Y then
+        or source_tile.y < 0 or source_tile.y > Coordinates.MAXIMUM_RAW_Y and source_tile.y ~= Coordinates.OVER_THE_TOP then
         return { ok = false, error = "raw source spawn tile cannot survive createObject offsets" }
     end
-    local runtime_x, runtime_y = source_tile.x + 1, source_tile.y + 2
+    local runtime_x, runtime_y = source_tile.x + 1, (source_tile.y + 2) % 0x100
     return { ok = true, room = room, source_tile = source_tile,
         runtime_tile = { x = runtime_x, y = runtime_y },
         position_xz = { x = room.x * 10 + runtime_x * 0.5, z = room.z * 8 + runtime_y * 0.5 } }

@@ -17,13 +17,10 @@ function PlayerPlacement.is_out_of_view(source)
     return source.x >= PlayerPlacement.HIDDEN_X or source.y >= PlayerPlacement.HIDDEN_Y
 end
 
--- How far the built room's floor may lie from FFA's own spot: rooms are built by hand
--- (docs/plans/0188), so a wall or a step can stand where the guest's flat picture has ground.
-PlayerPlacement.TOLERANCE = 32
-
--- The room's floor nearest `source`, within `limit` pixels when one is given.
-local function nearest_floor(world, room, source, limit)
-    local best, best_distance = nil, limit and limit + 1 or math.huge
+-- The room's floor nearest `source`. Rooms are built by hand (docs/plans/0188), so a wall or a step can stand
+-- where the guest's flat picture has ground, and scenes put the player on rock nobody walks (map $01 room (7,3)).
+local function nearest_floor(world, room, source)
+    local best, best_distance = nil, math.huge
     for y = 16, PlayerPlacement.ROOM_PIXELS_Y - 8, 8 do
         for x = 8, PlayerPlacement.ROOM_PIXELS_X - 8, 8 do
             local distance = math.abs(x - source.x) + math.abs(y - source.y)
@@ -36,8 +33,18 @@ local function nearest_floor(world, room, source, limit)
     return best
 end
 
+-- Scenes also play in rooms nobody can stand in, a lake before a temple: the view is then on the middle of its water.
+local function over_water(world, room)
+    local position = { x = room.x * 10 + 5, z = room.z * 8 + 4 }
+    local stage = world:stage_at(position)
+    local water = stage and stage:water_at(5 + room.x * 10, 3 + room.z * 8)
+    if not water then return nil end
+    position.y = water.level
+    return position
+end
+
 -- The authored position of room-local source pixels and whether they are out of view, or nil when the
--- place is in view and has no floor near it.
+-- room has neither floor nor water.
 function PlayerPlacement.locate(world, room, source)
     if not PlayerPlacement.is_out_of_view(source) then
         -- An object's feet on the last row or column are the map edge itself, which the authored world gives to
@@ -45,9 +52,9 @@ function PlayerPlacement.locate(world, room, source)
         local inside = { x = math.min(source.x, PlayerPlacement.ROOM_PIXELS_X - 8),
             y = math.min(source.y, PlayerPlacement.ROOM_PIXELS_Y - 8) }
         return world:position_from_source(room, inside)
-            or nearest_floor(world, room, inside, PlayerPlacement.TOLERANCE), false
+            or nearest_floor(world, room, inside) or over_water(world, room), false
     end
-    return nearest_floor(world, room, { x = 80, y = 64 }), true
+    return nearest_floor(world, room, { x = 80, y = 64 }) or over_water(world, room), true
 end
 
 return PlayerPlacement

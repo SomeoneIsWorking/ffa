@@ -48,10 +48,29 @@ function RoomRoster.selectable_families(entry, behavior_table)
         families_of = by_name, unported_families = unported }
 end
 
+-- The level of the ground nearest `position` in its room, or of the water in a room without any. FFA also
+-- stands things in walls and over water: what a door hides, a switch, a fish.
+local function nearest_level(world, position)
+    local room = world:room_position(position)
+    local nearest, level = math.huge, nil
+    for z = room.z * 8 + 0.5, room.z * 8 + 7.5, 0.5 do
+        for x = room.x * 10 + 0.5, room.x * 10 + 9.5, 0.5 do
+            local apart = math.abs(x - position.x) + math.abs(z - position.z)
+            if apart < nearest then
+                local floor = world:floor_at({ x = x, z = z })
+                if floor then nearest, level = apart, floor end
+            end
+        end
+    end
+    local stage = not level and world.stage_at and world:stage_at(position)
+    local water = stage and stage:water_at(math.floor(position.x), math.floor(position.z))
+    return level or water and water.level
+end
+
 -- The source entry one spawn request places: its type at its authored position, facing south.
 function RoomRoster.source_entry(world, request)
     local position = { x = request.position_xz.x, z = request.position_xz.z }
-    position.y = world:floor_at(position)
+    position.y = world:floor_at(position) or nearest_level(world, position)
     if position.y == nil then return failure("source NPC has no authored floor") end
     return { kind = "source_npc", actor_id = request.npc_type, position = position, direction = "south",
         direction_index = 3, initial_direction = 8 }

@@ -18,6 +18,8 @@ Decoder.CONTROL_NAMES = {
     [0x14] = "print_hero", [0x15] = "print_heroine", [0x1A] = "newline", [0x1B] = "clear_dialog",
 }
 
+Decoder.CURSOR_DOWN = 0x1F
+
 local function failure(message)
     return { ok = false, error = message }
 end
@@ -68,6 +70,9 @@ function Decoder.decode(bytes, hero_name, heroine_name)
     for index = 1, #bytes do
         local value = bytes:byte(index)
         local control_name = Decoder.CONTROL_NAMES[value]
+        -- textCtrlCodeMoveInsertionPointDown 00:35DD keeps the column, so at a line's start it is a new line. FFA uses
+        -- it there alone.
+        if value == Decoder.CURSOR_DOWN and (pages[#pages] == "" or pages[#pages]:sub(-1) == "\n") then control_name = "newline" end
         if control_name then
             controls[#controls + 1] = control_name
             if STEP_KINDS[control_name] then steps[#steps + 1] = { kind = STEP_KINDS[control_name] } end

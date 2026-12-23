@@ -106,11 +106,10 @@ local function check_narrow_map_mutation(filesystem, rom)
     local art = assert(RoomArtRuntime.new(decoded))
     local world = Terrain.from_filesystem(filesystem, "data/diorama/terrain", 0x0E,
         Stage.from_filesystem(filesystem, "data/diorama/stages", 0x0E))
-    local room, version = { x = 0, z = 1 }, art.version
+    local room = { x = 0, z = 1 }
     assert(MapArt.room(decoded, 0, 1)[1 * 10 + 7 + 1] == 0x1D and not world:cell_walkable(7, 9))
     local opened = RoomTileMutation.apply(art, collision.metatile_attributes, world, room, { tile = 0x00, x = 7, y = 1 })
-    assert(not opened.ok and opened.error:find("no ground", 1, true) and art.version == version,
-        "0E(0,1)'s own previous tile decides the verdict: " .. tostring(opened.error))
+    assert(opened.ok and opened.closed, "0E(0,1)'s own previous tile decides the verdict, and nobody reaches the cell")
     local closed = RoomTileMutation.apply(art, collision.metatile_attributes, world, room, { tile = 0x1D, x = 8, y = 3 })
     assert(closed.ok and closed.closed and MapArt.room(art:current(), 0, 1)[3 * 10 + 8 + 1] == 0x1D
         and world:ground_at({ x = 8.5, z = 11.5 }) == nil, "a closing write lands in 0E(0,1)")
