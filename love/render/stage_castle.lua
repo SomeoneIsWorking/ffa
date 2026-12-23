@@ -3,6 +3,7 @@
 -- by the rock above; the towers' roofs, the deck and the hall are designed here. It wears FFA's own brick pictures.
 local Projection = require("love.render.projection")
 local StageModels = require("love.render.stage_models")
+local StagePalace = require("love.render.stage_palace")
 
 local StageCastle = {}
 
@@ -51,6 +52,7 @@ end
 
 -- How high its tallest pennant flies.
 function StageCastle.top(castle)
+    if castle.style == "palace" then return castle.wall + TOWER.rise + StagePalace.height(castle.towers / 2) + 0.5 end
     return castle.wall + TOWER.rise + TOWER.roof * castle.towers / 2 + 1
 end
 
@@ -106,24 +108,25 @@ local function cornice(builder, x0, x1, y, z)
 end
 
 -- Roof tiles over a surface: `point(along, up)` gives its places for 0 to 1 each way.
-local function tiles(builder, light, point, columns, courses, seed)
+local function tiles(builder, light, point, columns, courses, seed, roof)
+    roof = roof or ROOF
     for course = 0, courses - 1 do
         local low, high = course / courses, (course + 1) / courses
         for column = 0, columns - 1 do
             local left, right = column / columns, (column + 1) / columns
             local a, b, c, d = point(left, low), point(right, low), point(right, high), point(left, high)
             local lit = scaled(light, 0.92 + 0.16 * chance(column + seed, course, 41))
-            painted(builder, ROOF, chance(column + seed, course, 42) < 0.62 and LIGHT or DARK, lit, { a, b, c, d })
+            painted(builder, roof, chance(column + seed, course, 42) < 0.62 and LIGHT or DARK, lit, { a, b, c, d })
             -- A dark joint between two tiles, half a tile over from the course below.
             local joint = point(left + (course % 2) * 0.5 / columns, low)
             local over = point(left + (course % 2) * 0.5 / columns, high)
-            painted(builder, ROOF, BLACK, light, { { joint[1] - 0.014, joint[2] + 0.004, joint[3] + 0.004 }, { joint[1] + 0.014, joint[2] + 0.004, joint[3] + 0.004 },
+            painted(builder, roof, BLACK, light, { { joint[1] - 0.014, joint[2] + 0.004, joint[3] + 0.004 }, { joint[1] + 0.014, joint[2] + 0.004, joint[3] + 0.004 },
                 { over[1] + 0.014, over[2] + 0.004, over[3] + 0.004 }, { over[1] - 0.014, over[2] + 0.004, over[3] + 0.004 } })
             -- Each course ends in a dark edge over the one below.
             local edge = 0.18
             local function up(from, to) return { from[1] + (to[1] - from[1]) * edge, from[2] + (to[2] - from[2]) * edge + 0.01,
                 from[3] + (to[3] - from[3]) * edge + 0.006 } end
-            painted(builder, ROOF, BLACK, light, { { a[1], a[2] + 0.01, a[3] + 0.006 }, { b[1], b[2] + 0.01, b[3] + 0.006 }, up(b, c), up(a, d) })
+            painted(builder, roof, BLACK, light, { { a[1], a[2] + 0.01, a[3] + 0.006 }, { b[1], b[2] + 0.01, b[3] + 0.006 }, up(b, c), up(a, d) })
         end
     end
 end
@@ -195,11 +198,15 @@ local function tower(builder, castle, middle)
         painted(builder, INK, WHITE, sky, { at(a, crown, high), at(b, crown, high), at(b, crown - MERLON.thick, high), at(a, crown - MERLON.thick, high) })
     end
     local eave, rise = crown - MERLON.thick - 0.08, TOWER.roof * radius
-    tiles(builder, sky, function(along, up)
-        local out = eave * (1 - up) + 0.02
-        return at(along * math.pi, out, top + 0.12 + rise * (up - 0.12 * math.sin(up * math.pi)))
-    end, 10, 6, middle)
-    pennant(builder, middle, ground + top + rise + 0.05, z)
+    if castle.style == "palace" then
+        StagePalace.dome(builder, sky, middle, ground + top + 0.1, z, eave)
+    else
+        tiles(builder, sky, function(along, up)
+            local out = eave * (1 - up) + 0.02
+            return at(along * math.pi, out, top + 0.12 + rise * (up - 0.12 * math.sin(up * math.pi)))
+        end, 10, 6, middle)
+        pennant(builder, middle, ground + top + rise + 0.05, z)
+    end
     for _, turn in ipairs({ 0.36, 0.62 }) do
         local x, front = middle - math.cos(turn * math.pi) * shaft, z + math.sin(turn * math.pi) * shaft
         slit(builder, builder:light(x, ground + castle.wall * 0.5, front + 0.35), x, ground + castle.wall * (turn < 0.5 and 0.62 or 0.36), front + 0.03)
@@ -301,12 +308,23 @@ local function hall(builder, castle, deck, back)
         slit(builder, light, x0 + (window + 0.5) * (x1 - x0) / windows, deck + 0.45, front + 0.02)
     end
     local left, right = x0 - 0.14, x1 + 0.14
+    local roof = castle.style == "palace" and StagePalace.GLAZE or ROOF
     local sky = builder:light((x0 + x1) / 2, eave + HALL.roof + 1, front)
-    plate(builder, ROOF, BLACK, sky, left, eave - 0.12, right, eave + 0.02, front + 0.16)
+    plate(builder, roof, BLACK, sky, left, eave - 0.12, right, eave + 0.02, front + 0.16)
     tiles(builder, sky, function(along, up)
         return { left + (right - left) * along, eave + HALL.roof * up, front + 0.16 - (HALL.depth / 2 + 0.16) * up }
-    end, math.floor((right - left) / 0.25 + 0.5), 5, castle.x0)
-    plate(builder, ROOF, WHITE, sky, left - 0.03, eave + HALL.roof - 0.02, right + 0.03, eave + HALL.roof + 0.07, front - HALL.depth / 2 + 0.02)
+    end, math.floor((right - left) / 0.25 + 0.5), 5, castle.x0, roof)
+    plate(builder, roof, WHITE, sky, left - 0.03, eave + HALL.roof - 0.02, right + 0.03, eave + HALL.roof + 0.07, front - HALL.depth / 2 + 0.02)
+    if castle.style == "palace" then
+        StagePalace.dome(builder, sky, (x0 + x1) / 2, eave + HALL.roof * 0.55, front - HALL.depth / 2 + 0.2, math.min(1.25, (x1 - x0) * 0.27))
+    end
+end
+
+-- A banner on each side of a palace's gate, in the middle of the wall that is left there.
+local function banners(builder, castle, front, top)
+    for _, x in ipairs({ (castle.x0 + castle.towers + castle.door0) / 2, (castle.door1 + 1 + castle.x1 + 1 - castle.towers) / 2 }) do
+        StagePalace.banner(builder, x, top - 0.75, castle.area.level + castle.wall * 0.3, front)
+    end
 end
 
 -- A bell in an open gable over the gate, and a banner on the wall at either side of it: a town of faith, not a fortress.
@@ -397,6 +415,7 @@ function StageCastle.castle(builder, castle)
     bricks(builder, castle.x0, castle.x1 + 1, deck, top, back + MERLON.thick, ground, false)
     battlements(builder, castle.x0, castle.x1 + 1, top, back + MERLON.thick)
     hall(builder, castle, deck, back + 0.55)
+    if castle.style == "palace" then banners(builder, castle, front, top) end
     tower(builder, castle, castle.x0 + castle.towers / 2)
     tower(builder, castle, castle.x1 + 1 - castle.towers / 2)
 end

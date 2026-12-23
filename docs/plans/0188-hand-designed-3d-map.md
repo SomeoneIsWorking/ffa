@@ -96,6 +96,7 @@ map $00 rooms x 6-8, y 3-5, the area that does hold the hut, the vines and the w
      `RoomTouch.is_open` holds the player at the threshold of any place that is not built, and it opens by itself once it is.
      Beaches and ledges can leave a room one free tile for its actors: the spawn draw goes on until it finds it, as the original's
      loop at $454b does, instead of stopping the game after 256 draws (found walking onto the southern jetty).
+     The gangway between snowfield and upland is walked both ways; its story showed that scripts ended at their first loop (issue 0191).
    - East done 2026-12-23 (`00-east.stage`): the desert's end over the gorge, the lake and its streams, two caves, the upland (level 4, row 3),
      the snowfield's southern end, the castle on its plateau (9, row 7) and the hut's field. The low river (-3.25) now ends: it goes under the
      mountain through a cave. New records: `cave`, `footbridge`; snow lips, snowy shrubs and pines are `love/render/stage_frost.lua`.
@@ -124,6 +125,11 @@ map $00 rooms x 6-8, y 3-5, the area that does hold the hut, the vines and the w
      runs room (9,8)'s exit story (a music change) instead of refusing it, and the walk through the whole App reads that room's cry for help.
      `cave_route_selftest` now enters the Mattock cave at 00(9,5), as FFA does: its shrubs close 00(9,6)'s mouth to the spawn.
      Open: Kett's and the Cave of Marsh have no authored rooms, so their doors stay closed.
+   - Southwest done 2026-12-23, `00-southwest.stage`, rooms (0..2, 8..15): the palace in the sands (0E(1,5)) at the end of its paved avenue of
+     palms, the western sea with its landing, the shop under the rock, the mesas, the oasis, and the far island with its cave and shaft.
+     The castle has a `style=palace` (`love/render/stage_palace.lua`: glazed domes, banners); what lies on the sands is
+     `love/render/stage_sands.lua`. In play the palace and the shop open; the island's cave and shaft and the landing hold the player outside.
+     Open: the cave at (27, row 97) that the figure of eight round two palms opens has no mouth in the rock when the story draws it.
    - Far south-east done 2026-12-23, `00-farsoutheast.stage`, rooms (9..15, 12..15) and (13..15, 11): the fir wood on banks grown with bracken,
      its trees out of line and of all ages; Wendel (its gate loads $0E(1,7)) on a quay in its moat, with a drawbridge on chains, slate roofs, banners
      and a bell (`love/render/stage_moat.lua`, `love/render/stage_forest.lua`; records `drawbridge`, `coping`, `grown`, castle option `bell=1`);
