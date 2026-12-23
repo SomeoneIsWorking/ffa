@@ -1,11 +1,10 @@
 -- The hand-designed hillside (data/diorama/stages/00-hillside.stage) walked in the shipping App: from the
 -- New Game spawn the player climbs FFA's route of vines to the hut's door, every ledge is reached, the
--- 3D place of the player never jumps, the hut's door leads into Bogard's house and back, and FFA's own collision agrees with the walked ground.
+-- 3D place of the player never jumps, and the hut's door leads into Bogard's house and back.
+-- love/app/stage_design_selftest.lua compares the ground with FFA's collision.
 local Activation = require("love.app.room_story_activation_selftest")
 local Reach = require("love.game.navigation_reach")
 local RoomFlow = require("love.app.room_flow")
-local TileMutation = require("love.game.room_tile_mutation")
-local TerrainArtGeometry = require("love.render.terrain_art_geometry")
 
 local Selftest = {}
 
@@ -15,18 +14,6 @@ local HIGH = "desert"
 -- The top of the stairs inside these rooms; the terrace they climb to is in room (6,2).
 local STAIRS = { x = 65.5, z = 24.5 }
 local HUT_DOOR = { x = 67.5, z = 36 }
--- FFA walks these picture cells and the design does not, or the reverse; each is a decision.
-local DECIDED = {
-    ["62,26"] = "the desert's notch is an angled corner", ["67,35"] = "the hut's door is its front",
-    ["75,36"] = "ledge ends without a rock spur", ["70,37"] = "ledge ends without a rock spur",
-    ["74,37"] = "ledge ends without a rock spur", ["76,41"] = "ledge ends without a rock spur",
-}
-
--- FFA's open ground behind the palisade holds the village's houses; nothing leads into it.
-for x = 81, 88 do
-    if x ~= 84 then DECIDED[x .. ",56"] = "a house of the village" end
-end
-
 local function area_names(stage, seen)
     local names = {}
     for _, node in pairs(seen) do
@@ -35,22 +22,6 @@ local function area_names(stage, seen)
         if walked and stage:covers(position) and not walked.climb then names[walked.area.name] = true end
     end
     return names
-end
-
-local function check_collision(app, stage)
-    local art, words = app.room_art_runtime:current(), app.map_collision.metatile_attributes
-    local compared, decided = 0, 0
-    for row = stage.rooms.z0 * 8, stage.rooms.z1 * 8 + 7 do
-        for x = stage.rooms.x0 * 10, stage.rooms.x1 * 10 + 9 do
-            local open = TileMutation.open_land(words[TerrainArtGeometry.source_metatile(art, x, row) + 1])
-            local walked = app.world:ground_at({ x = x + 0.5, z = row + 0.5 }) ~= nil
-            assert(open == walked or DECIDED[x .. "," .. row], string.format(
-                "picture cell (%d,%d) is %s in FFA but %s here", x, row, open and "open" or "solid",
-                walked and "walked" or "blocked"))
-            compared, decided = compared + 1, decided + (open ~= walked and 1 or 0)
-        end
-    end
-    return compared, decided
 end
 
 local function walk(app, stage, seen, target)
@@ -111,7 +82,6 @@ end
 function Selftest.run(filesystem, rom)
     local app = Activation.new_session(filesystem, rom)
     local stage = assert(app.world:stage_at(app.simulation.position), "the New Game spawn is not on the hillside")
-    local compared, decided = check_collision(app, stage)
     local seen = Reach.search(app.world, app.prop_collision, app.simulation.position)
     local names = area_names(stage, seen)
     for _, name in ipairs(CLIMBED) do assert(names[name], "the spawn does not reach the " .. name) end
@@ -122,9 +92,9 @@ function Selftest.run(filesystem, rom)
     local steps, climbed = walk(app, stage, seen, { x = HUT_DOOR.x - 0.5, z = HUT_DOOR.z + 0.5 })
     cross_bridge(app, stage, seen)
     visit_house(app)
-    print(string.format("hillside: %d picture cells agree with FFA's collision (%d decided otherwise); %d half-cell "
+    print(string.format("hillside: %d half-cell "
         .. "steps and %.0f levels of vine lead from the spawn to the hut; every ledge is reached; "
-        .. "Bogard's house is entered and left", compared, decided, steps, climbed))
+        .. "Bogard's house is entered and left", steps, climbed))
     return true
 end
 

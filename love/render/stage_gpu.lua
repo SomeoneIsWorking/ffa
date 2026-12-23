@@ -1,5 +1,5 @@
--- The GPU side of a hand-designed stage: its solid blocks in FFA's pictures and its moving water.
-local MeshGeometry = require("love.render.mesh_geometry")
+-- The GPU side of a hand-designed stage: its chunks, built as the camera nears them and dropped once it is
+-- far off, in FFA's pictures and with moving water.
 local StageGeometry = require("love.render.stage_geometry")
 local StageWater = require("love.render.stage_water")
 local StatusPalette = require("love.render.status_palette")
@@ -9,52 +9,142 @@ local WorldMeshGpu = require("love.render.world_mesh_gpu")
 local StageGpu = {}
 StageGpu.__index = StageGpu
 
+-- Distances from the frame's middle in half frames: a chunk in the frame is built before it is drawn, one
+-- nearer than AHEAD in the spare time of each frame, one farther than DROPPED is let go.
+local FRAME, AHEAD, DROPPED = 1.05, 2.4, 6
+local SPARE_SECONDS = 0.003
+-- What stands on the ground reaches this far above it.
+local STANDING = 5
+-- World units of depth the frame's own height adds to the stage's.
+local FRAME_DEPTH = 40
+
 function StageGpu.new(stage, art)
-    local builder = StageGeometry.build(stage, art)
-    local classes = {}
-    for id, class in pairs(stage.colours) do classes[id] = class end
-    for id, slot in pairs(builder.atlas.cutout_slots) do classes[slot] = stage.colours[id] end
-    for id, slot in pairs(builder.atlas.light_slots) do classes[slot] = stage.colours[id] end
-    return setmetatable({ builder = builder, atlas = builder.atlas, classes = classes, map = stage.map, images = {},
-        solid = love.graphics.newMesh(WorldMeshGpu.vertex_format(true), builder.solid, "triangles", "static"),
-        program = WorldMeshGpu.new(true, true), water = StageWater.new(builder, art),
-        depth_extent = MeshGeometry.depth_extent(builder.solid) + 2 }, StageGpu)
+    local field = StageGeometry.field(stage, art)
+    return setmetatable({ map = stage.map, field = field, atlas = field.atlas, chunks = StageGeometry.chunks(field), images = {},
+        program = WorldMeshGpu.new(true, true), water = StageWater.new(art),
+        depth_extent = 2 * (field.highest - field.block_bottom) + FRAME_DEPTH }, StageGpu)
 end
 
--- The changing part, rebuilt when the map's live rooms change.
+function StageGpu:classes(sheet)
+    local classes = {}
+    for id = 0, self.atlas.base_slot - 1 do classes[id] = sheet.colours[id] end
+    for id, slot in pairs(self.atlas.cutout_slots) do classes[slot] = sheet.colours[id] end
+    for id, slot in pairs(self.atlas.light_slots) do classes[slot] = sheet.colours[id] end
+    return classes
+end
+
+function StageGpu:image(sheet, scheme, shades)
+    local key = table.concat({ sheet.name, tostring(scheme), table.concat(shades, ",") }, "|")
+    if not self.images[key] then
+        local classes = self:classes(sheet)
+        self.images[key] = TerrainArtGpu.atlas_image(self.atlas, scheme, shades, function(slot) return classes[slot] end)
+    end
+    return self.images[key]
+end
+
+-- The map's live rooms, whose changes the chunks show.
 function StageGpu:dress(art)
-    if self.dressed == art then return end
-    if self.dressing then self.dressing:release() end
-    local vertices = self.builder:dressing(art)
-    self.dressing = #vertices > 0
-        and love.graphics.newMesh(WorldMeshGpu.vertex_format(true), vertices, "triangles", "static") or nil
-    self.dressed = art
+    self.art = art
+end
+
+function StageGpu:dress_chunk(chunk)
+    if chunk.dressed == self.art then return end
+    local key = chunk:dressing_key(self.art)
+    if key ~= chunk.dressing_name then
+        if chunk.plant_mesh then chunk.plant_mesh:release() end
+        local vertices = chunk:dressing(self.art)
+        chunk.plant_mesh = #vertices > 0
+            and love.graphics.newMesh(WorldMeshGpu.vertex_format(true), vertices, "triangles", "static") or nil
+        chunk.dressing_name = key
+    end
+    chunk.dressed = self.art
+end
+
+local function build(chunk, pause)
+    StageGeometry.build(chunk, pause)
+    chunk.water = StageWater.mesh(StageWater.vertices(chunk, pause))
+    chunk.mesh = #chunk.solid > 0
+        and love.graphics.newMesh(WorldMeshGpu.vertex_format(true), chunk.solid, "triangles", "static") or nil
+    chunk.solid, chunk.water_tops, chunk.water_falls = nil, nil, nil
+    chunk.built = true
+end
+
+local function drop(chunk)
+    for _, name in ipairs({ "mesh", "water", "plant_mesh" }) do
+        if chunk[name] then chunk[name]:release() end
+        chunk[name] = nil
+    end
+    chunk.built, chunk.dressed, chunk.dressing_name = nil, nil, nil
+end
+
+-- How far a chunk is from the frame's middle, in half frames.
+local function distance(chunk, projection)
+    local across, up = projection.matrix[1], projection.matrix[2]
+    local function clip(row, x, y, z) return row[1] * x + row[2] * y + row[3] * z + row[4] end
+    local left, right = clip(across, chunk.x0, 0, 0), clip(across, chunk.x1, 0, 0)
+    local bottom, top = clip(up, 0, chunk.low, chunk.z1), clip(up, 0, chunk.high + STANDING, chunk.z0)
+    return math.max(left, -right, bottom, -top)
+end
+
+-- Builds one more chunk's worth of what the camera nears, a little each frame.
+function StageGpu:work_ahead(ahead)
+    local finish = love.timer.getTime() + SPARE_SECONDS
+    while love.timer.getTime() < finish do
+        if not self.work then
+            local nearest
+            for _, near in ipairs(ahead) do
+                if not near.chunk.built and (not nearest or near.distance < nearest.distance) then nearest = near end
+            end
+            if not nearest then return end
+            local chunk = nearest.chunk
+            self.work = { chunk = chunk, thread = coroutine.create(function() build(chunk, coroutine.yield) end) }
+        end
+        while self.work and love.timer.getTime() < finish do
+            local ok, problem = coroutine.resume(self.work.thread)
+            assert(ok, problem)
+            if coroutine.status(self.work.thread) == "dead" then self.work = nil end
+        end
+    end
 end
 
 function StageGpu:draw(projection, scheme, shades)
-    local key = tostring(scheme) .. "|" .. table.concat(shades, ",")
-    if not self.images[key] then
-        self.images[key] = TerrainArtGpu.atlas_image(self.atlas, scheme, shades, function(slot) return self.classes[slot] end)
+    local visible, ahead, waters = {}, {}, {}
+    for _, chunk in ipairs(self.chunks) do
+        local away = distance(chunk, projection)
+        if away <= FRAME then
+            visible[#visible + 1] = chunk
+        elseif away <= AHEAD then
+            ahead[#ahead + 1] = { chunk = chunk, distance = away }
+        elseif away > DROPPED and chunk.built then
+            drop(chunk)
+        end
     end
-    self.solid:setTexture(self.images[key])
-    self.program:draw(self.solid, projection, { x = 0, y = 0, z = 0 }, "less")
-    if self.dressing then
-        self.dressing:setTexture(self.images[key])
-        self.program:draw(self.dressing, projection, { x = 0, y = 0, z = 0 }, "less")
+    for _, chunk in ipairs(visible) do
+        if self.work and self.work.chunk == chunk then self.work = nil end
+        if not chunk.built then build(chunk) end
+        self:dress_chunk(chunk)
+        local image = self:image(chunk.sheet, scheme, shades)
+        for _, name in ipairs({ "mesh", "plant_mesh" }) do
+            if chunk[name] then
+                chunk[name]:setTexture(image)
+                self.program:draw(chunk[name], projection, { x = 0, y = 0, z = 0 }, "less")
+            end
+        end
+        waters[#waters + 1] = chunk.water
     end
-    if self.water then
+    if #waters > 0 then
         local colors = StatusPalette.colors(scheme:class_ramp(self.map, "water"), shades)
         local ramp = {}
         for number = 0, 3 do ramp[number + 1] = StatusPalette.resolve(colors, number) end
-        self.water:draw(projection, ramp, love.timer.getTime())
+        self.water:draw(waters, projection, ramp, love.timer.getTime())
     end
+    self:work_ahead(ahead)
 end
 
 function StageGpu:release()
-    self.solid:release()
-    if self.dressing then self.dressing:release() end
+    for _, chunk in ipairs(self.chunks) do drop(chunk) end
     self.program:release()
-    if self.water then self.water:release() end
+    self.water:release()
     for _, image in pairs(self.images) do image:release() end
 end
 

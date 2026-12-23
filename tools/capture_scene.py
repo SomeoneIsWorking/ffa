@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import argparse
 import os
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -26,6 +27,8 @@ HILLSIDE = ("hill-hut", "hill-landing", "hill-ledges", "hill-east", "hill-meadow
             "hill-desert", "hill-stairs", "hill-vine", "hill-south-exit", "meadow-bridge", "meadow-wood", "meadow-field", "meadow-pond", "meadow-lake",
             "hill-whole")
 SCENES = ("spawn", "topple", "topple-inn", "cave", "bogards-house", "bogards-shutter", *HILLSIDE)
+# The player at a picture cell of the overworld, or WIDTH cells of the designed world around it.
+MADE_UP = re.compile(r"cell-\d+-\d+|view-\d+-\d+-\d+")
 COLOUR_MODES = ("gb", "colour")
 OUTPUT_DIRECTORY = ROOT / "scratch" / "screenshots"
 HIDDEN_HELP_MARKER = "love --hidden path/to/game"
@@ -84,15 +87,16 @@ def check() -> int:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("scenes", nargs="*", metavar="SCENE",
-                        help=f"scenes to render (default all): {', '.join(SCENES)}")
+                        help=f"scenes to render (default all): {', '.join(SCENES)}; also cell-X-ROW and "
+                             "view-X-ROW-WIDTH, picture cells of the overworld")
     parser.add_argument("--rom", type=Path, help="FFA base ROM (default: FFA_ROM, .env or a drop-in)")
     parser.add_argument("--suffix", default="", help="appended to each PNG's name, e.g. --suffix=-before")
     parser.add_argument("--colour", choices=(*COLOUR_MODES, "both"), default="gb",
                         help="Game Boy shades, the authored colour palettes (adds -colour to the name), or both")
     parser.add_argument("--check", action="store_true", help="render the gate scene and verify the PNG")
     args = parser.parse_args(argv)
-    if unknown := [scene for scene in args.scenes if scene not in SCENES]:
-        parser.error(f"unknown scene {', '.join(unknown)}; choose from {', '.join(SCENES)}")
+    if unknown := [scene for scene in args.scenes if scene not in SCENES and not MADE_UP.fullmatch(scene)]:
+        parser.error(f"unknown scene {', '.join(unknown)}; choose from {', '.join(SCENES)}, cell-X-ROW, view-X-ROW-WIDTH")
     if args.check:
         return check()
     try:

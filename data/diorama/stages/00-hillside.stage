@@ -29,9 +29,7 @@
 #   that: here the river is three wide and the bridge climbs over it.
 # - FFA's hatched strip behind a palisade is Topple (the user's fact): its gap is the way into the village.
 #   A small village stands there, houses smaller than the hero, as Final Fantasy shows towns on its world map.
-# `seam` and `join` only fit the AoM-drafted rooms still standing around this one, and go when they do.
-# A seam is what those rooms add to these levels: their south meadow is 0 and their desert 4.
-stage hillside map=00 rooms=6,3:8,7 origin=60,24 seam=1
+stage hillside map=00 rooms=6,3:8,7 origin=60,24
 
 # Which palette class (data/palettes/colour.txt) each picture takes in colour mode.
 colour lawn   $00
@@ -51,8 +49,8 @@ colour hut-face $4e $4f $2a
 colour water  $17 $5b
 
 #    letter name      level  picture row  ground
-area T terrace  16     $00  8  walk seam=-7
-area D desert   11     $05  4  walk seam=-7
+area T terrace  16     $00  8  walk
+area D desert   11     $05  4  walk
 area L lake     10.75  $17  -  water
 area h hut      6      $00  6  walk
 area U upper    6      $00  6  walk
@@ -68,10 +66,10 @@ area w wood      0      $00  0  walk
 area p plain    -1     $00  -1 walk
 area a village  -1     $24  -  rock
 area i isle     -1     $24  -1 walk
-area l lower    -3     $00  -3 walk seam=3
+area l lower    -3     $00  -3 walk
 area ~ river    -1.25  $17  -  water
 area v lowriver -3.25  $17  -  water
-area q lake     -1.5   $17  -  water
+area q pond     -1.5   $17  -  water
 # Ground that is seen and never walked: the lake's shore, the woods below the desert, the yards behind
 # the huts, and rock.
 area r west     10     $41  -  rock
@@ -81,7 +79,7 @@ area d foot     11     $05  -  rock
 area Y yard     16     $00  -  rock
 area y back     6      $00  -  rock
 area g shore    11     $00  -  rock
-area u wood     6      $00  -  rock
+area u grove    6      $00  -  rock
 area n ravine   2      $00  -  rock
 area c step     5      $00  -  rock
 area x spur     4      $41  -  rock
@@ -217,11 +215,6 @@ climb stairs 74 48 w p
 # Bridges: x, first and last cell of water, the areas at its north and south end, FFA's picture row.
 bridge 84 49 51 l p 52
 
-# Edges where the old rooms' level differs: x z x z of the edge (picture cells), and the two old levels.
-join 65.5 24 65.5 24 7 9
-join 81 24 88 24 4 5
-join 90 32.5 90 38 4 6
-
 # Falling water on the south face of cells x0..x1 at z.
 fall 62 65 39 L ~         # 12 tiles
 fall 75 75 46 ~ v         # 2, the river stepping down with the meadow
@@ -276,3 +269,18 @@ aloe 88 35  89 35  88 36  89 36  84 38  85 38  86 40  87 40
 stone 62.3 40.5 0.7  63.1 40.3 0.4  65.6 40.4 0.6  64.9 40.7 0.35  62.2 41.6 0.35
 stone 72.6 35.4 0.8  73.5 35.3 0.5  76.3 35.5 0.7  77.5 35.4 0.9  79.4 36.5 0.6  80.4 39.4 0.7  79.6 41.5 0.4
 stone 67.4 36.4 0.4
+
+# Where the walked ground leaves FFA's collision on purpose: picture x and row, and why.
+decided 62 26 the desert's notch is an angled corner
+decided 67 35 the hut's door is its front
+decided 75 36 ledge ends without a rock spur
+decided 70 37 ledge ends without a rock spur
+decided 74 37 ledge ends without a rock spur
+decided 76 41 ledge ends without a rock spur
+decided 81 56 a house of the village
+decided 82 56 a house of the village
+decided 83 56 a house of the village
+decided 85 56 a house of the village
+decided 86 56 a house of the village
+decided 87 56 a house of the village
+decided 88 56 a house of the village

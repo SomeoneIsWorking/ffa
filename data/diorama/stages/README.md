@@ -1,0 +1,41 @@
+# Hand-designed places
+
+One file here is a map someone designed by hand (docs/plans/0188). The outdoor files of a guest map are
+sheets of one continuous world (`love/world/stage.lua` joins them); an `indoors=1` file is a room of its own.
+`00-hillside.stage` is the worked example: read it, comments included, before drawing another.
+
+## Coordinates
+
+- `x` east, `z` south, levels up, one cell = one FFA tile. A plan is the view from straight above.
+- FFA's picture has columns and rows (0..159, 0..127 on map $00). Actors keep those coordinates. A walked area's `row` says
+  where its ground lies: world `z` = picture row + `row`. For ground read by FFA's own rule, `row` = level.
+- Walked ground that touches must share level and `row`, or be joined by a climb or a bridge.
+- A vine, stair or fall N tiles long in the picture is a drop of exactly N.
+- The camera looks north and down: only tops, south faces and south-west and south-east diagonals are seen. High ground hides
+  what lies directly north of it: a face of N hides about 0.63 N cells of ground behind its top edge.
+
+## The records
+
+`stage NAME map=XX rooms=x0,y0:x1,y1[+more] origin=x,z [colours=SHEET] [indoors=1]`,
+`colour CLASS $xx…`, `area LETTER NAME level $top row|- walk|water|rock [face=$xx]`, `plan z LETTERS` (`.` is not this sheet's),
+`wedge x z corner LETTER`, `climb vine|stairs x z top bottom [depth=N]`, `bridge x z0 z1 north south row`, `fall x0 x1 z top bottom`,
+`shade x0 x1 z`, `hut x0 x1 z area door`, plants `tree|bush|aloe|post|palisade|entrance x z…` in world cells,
+`stone x z size…`, villages `house|well|sapling`, `decided x row reason` where the walk leaves FFA on purpose.
+Letters belong to one file. Area names belong to the world: the same name in two sheets is the same ground and must be declared alike.
+
+## Designing
+
+- Read the picture first, whole, and say what each thing is; check what an entrance's touch trigger leads to. Then draw.
+- Rock is a mountain, a ridge or a cliff with a body: a top, a foot, more than one height. It is not a flat slab
+  with FFA's outline. Rock below high ground is that ground's cliff.
+- Cliffs are vertical. There are no ramps. Nothing is converted from FFA's picture by a rule.
+- Each thing is modelled as the real object it is, never as FFA's picture stood upright or stretched.
+- Where FFA's heights disagree, invent the land between: a stream, a wood, a step, a bridge that climbs.
+- Water may be pretty, and runs somewhere: a river comes from a spring, a lake or a fall and reaches the sea.
+- Nothing is copied or measured from Adventures of Mana, and DX's palettes are not used.
+
+## Checking
+
+- `love/app/stage_design_selftest.lua` lists every place the walk, the plants or the joins differ from FFA.
+- `python3 tools/capture_scene.py --colour colour cell-67-36 view-74-34-40` draws the player at a picture cell, and
+  40 cells of the world around one.

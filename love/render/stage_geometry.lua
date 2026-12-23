@@ -1,7 +1,7 @@
 -- The mesh of a hand-designed stage (love/world/stage.lua): one tile block per cell showing FFA's own
 -- pictures, with sunlight baked into the vertices. The camera looks due north and down, so only tops,
--- south faces and angled faces are built. What stands on it is
--- love/render/stage_models.lua.
+-- south faces and angled faces are built. A stage is built in chunks, which share one field: its heights,
+-- pictures and light. What stands on it is love/render/stage_models.lua.
 local Stage = require("love.world.stage")
 local StageFurniture = require("love.render.stage_furniture")
 local StageModels = require("love.render.stage_models")
@@ -31,6 +31,9 @@ local BLOCK_DEPTH = 2
 local SUNS = { { -0.92, 0.30, 0.95 }, { -0.90, 0.40, 1.05 }, { -0.94, 0.22, 1.15 }, { -0.88, 0.34, 1.30 } }
 local SUN_STEP, SUN_STEPS = 0.2, 45
 local SAMPLES = 8
+-- A chunk is this many cells square: small enough to build in a few frames, large enough to draw few of them.
+local CHUNK = 8
+local TALLEST_ROOF = 4
 -- How far the stones of a cliff stand out of it, and how many steps a tile of it is modelled in.
 local RELIEF, STONES = 0.13, 4
 local SHADOW = { 0.62, 0.65, 0.70 }
@@ -58,39 +61,39 @@ function Builder:doorstep(x, z)
 end
 
 function Builder:stairs_at(x, z)
-    for _, climb in ipairs(self.stage.climbs) do
-        if climb.kind == "stairs" and climb.x == x and climb.z == z then return true end
-    end
-    return false
+    return self.stairs[Stage.key(x, z)] ~= nil
 end
 
--- The heights at SAMPLES points a cell, for the many rays sunlight takes.
-function Builder:sample_heights()
-    local stage, heights = self.stage, {}
-    local columns, rows = (stage.x1 - stage.x0) * SAMPLES, (stage.z1 - stage.z0) * SAMPLES
-    local highest = -math.huge
-    for row = 0, rows - 1 do
-        for column = 0, columns - 1 do
-            local height = self:height(stage.x0 + (column + 0.5) / SAMPLES, stage.z0 + (row + 0.5) / SAMPLES)
-            heights[row * columns + column + 1] = height
-            highest = math.max(highest, height)
+-- A cell's heights at SAMPLES points a side, for the many rays sunlight takes; false off the plan.
+function Builder:sampled(cell_x, cell_z)
+    local at = Stage.key(cell_x, cell_z)
+    local heights = self.samples[at]
+    if heights == nil then
+        heights = self.stage.cells[at] ~= nil and {}
+        for index = 0, heights and SAMPLES * SAMPLES - 1 or -1 do
+            heights[index + 1] = self:height(cell_x + (index % SAMPLES + 0.5) / SAMPLES,
+                cell_z + (math.floor(index / SAMPLES) + 0.5) / SAMPLES)
         end
+        self.samples[at] = heights
     end
-    self.heights, self.columns, self.rows, self.highest = heights, columns, rows, highest
+    return heights
 end
 
 -- Whether nothing stands between a point and one of the suns.
 function Builder:sunlit(x, y, z, sun)
-    local floor, heights, columns, rows, highest = math.floor, self.heights, self.columns, self.rows, self.highest
-    local left, top = self.stage.x0, self.stage.z0
+    local floor, highest = math.floor, self.highest
+    local last_x, last_z, heights
     for step = 1, SUN_STEPS do
         local travelled = step * SUN_STEP
         local ray = y + sun[3] * travelled + 0.02
         if ray >= highest then return true end
-        local column = floor((x + sun[1] * travelled - left) * SAMPLES)
-        local row = floor((z + sun[2] * travelled - top) * SAMPLES)
-        if column < 0 or column >= columns or row < 0 or row >= rows then return true end
-        if heights[row * columns + column + 1] > ray then return false end
+        local at_x, at_z = x + sun[1] * travelled, z + sun[2] * travelled
+        local cell_x, cell_z = floor(at_x), floor(at_z)
+        if cell_x ~= last_x or cell_z ~= last_z then
+            last_x, last_z, heights = cell_x, cell_z, self:sampled(cell_x, cell_z)
+            if not heights then return true end
+        end
+        if heights[floor((at_z - cell_z) * SAMPLES) * SAMPLES + floor((at_x - cell_x) * SAMPLES) + 1] > ray then return false end
     end
     return true
 end
@@ -109,11 +112,16 @@ function Builder:light(x, y, z)
         if height > y + 0.3 then walls = walls + 1 / 8 end
     end
     local shade = 1 - CORNER_DARKNESS * walls * 2
-    for _, plant in ipairs(self.stage.plants) do
-        local dx, dz = x - (plant.x + 0.6), z - (plant.z + 0.8)
-        local distance = math.sqrt(dx * dx + 3 * dz * dz)
-        if math.abs(plant.y - y) < 0.1 and distance < PLANT_RADIUS then
-            shade = shade * (1 - PLANT_SHADE * (1 - distance / PLANT_RADIUS))
+    -- A plant shades the ground at its foot, so only the cells just north-west of the point matter.
+    local plants = self.stage.plant_cells
+    for plant_z = math.floor(z - 0.8 - PLANT_RADIUS), math.floor(z - 0.8 + PLANT_RADIUS) do
+        for plant_x = math.floor(x - 0.6 - PLANT_RADIUS), math.floor(x - 0.6 + PLANT_RADIUS) do
+            local plant = plants[Stage.key(plant_x, plant_z)]
+            if plant and math.abs(plant.y - y) < 0.1 then
+                local dx, dz = x - (plant.x + 0.6), z - (plant.z + 0.8)
+                local distance = math.sqrt(dx * dx + 3 * dz * dz)
+                if distance < PLANT_RADIUS then shade = shade * (1 - PLANT_SHADE * (1 - distance / PLANT_RADIUS)) end
+            end
         end
     end
     local colour = {}
@@ -286,71 +294,146 @@ function Builder:cell_faces(x, z, cell)
 end
 
 -- What the running game changes: the plants whose FFA tiles still stand in the map's live rooms, and the
--- ground tiles a story or an attack has replaced.
+-- ground tiles a story or an attack has replaced. The key names those tiles, so an unchanged chunk is kept.
+function Builder:dressing_key(art)
+    local tiles = {}
+    for _, plant in ipairs(self.plants) do
+        tiles[#tiles + 1] = plant.row and TerrainArtGeometry.source_metatile(art, plant.x, plant.row) or "-"
+    end
+    self:each_walked(function(x, row)
+        local tile = art.base and TerrainArtGeometry.source_metatile(art, x, row)
+        if tile and tile ~= TerrainArtGeometry.source_metatile(art.base, x, row) then
+            tiles[#tiles + 1] = x .. "," .. row .. "=" .. tile
+        end
+    end)
+    return table.concat(tiles, " ")
+end
+
+function Builder:each_walked(visit)
+    for _, at in ipairs(self.cells) do
+        local area = at.cell.area
+        if area.kind == "walk" and not at.cell.corner then visit(at.x, at.z - area.row, at.z, area) end
+    end
+end
+
 function Builder:dressing(art)
-    local vertices, stage = {}, self.stage
-    for _, plant in ipairs(stage.plants) do
+    local vertices = {}
+    for _, plant in ipairs(self.plants) do
         local tile = plant.row and TerrainArtGeometry.source_metatile(art, plant.x, plant.row)
         if not tile or tile == PICTURES[plant.kind] then
             (StageModels[plant.kind] or StageVillage[plant.kind])(self, plant, vertices)
         end
     end
     if art.base then
-        for row = stage.rooms.z0 * 8, stage.rooms.z1 * 8 + 7 do
-            for x = stage.x0, stage.x1 - 1 do
-                local walked = stage.walk[Stage.key(x, row)]
-                local tile = TerrainArtGeometry.source_metatile(art, x, row)
-                if walked and walked.z and tile ~= TerrainArtGeometry.source_metatile(art.base, x, row) then
-                    local function corner(along, down)
-                        self:vertex(tile, x + along, walked.level + 1 / 128, walked.z + down, along, down,
-                            self:light(x + 0.5, walked.level, walked.z + 0.5), vertices)
-                    end
-                    corner(0, 0); corner(1, 0); corner(1, 1); corner(0, 0); corner(1, 1); corner(0, 1)
+        self:each_walked(function(x, row, z, area)
+            local tile = TerrainArtGeometry.source_metatile(art, x, row)
+            if tile ~= TerrainArtGeometry.source_metatile(art.base, x, row) then
+                local function corner(along, down)
+                    self:vertex(tile, x + along, area.level + 1 / 128, z + down, along, down,
+                        self:light(x + 0.5, area.level, z + 0.5), vertices)
                 end
+                corner(0, 0); corner(1, 0); corner(1, 1); corner(0, 0); corner(1, 1); corner(0, 1)
             end
-        end
+        end)
     end
     return vertices
 end
 
--- { atlas, solid = vertices, water_tops, water_falls } of a stage in a map's ROM art.
-function StageGeometry.build(stage, art)
-    local lowest = math.huge
-    for _, area in pairs(stage.areas) do lowest = math.min(lowest, area.level) end
+-- What the chunks of a stage in a map's ROM art share.
+function StageGeometry.field(stage, art)
     -- The outdoor pictures are map $00's own; a room's furniture uses its whole pictures.
     local atlas = stage.indoors and TerrainArtGeometry.atlas(art) or TerrainArtGeometry.atlas(art, StageGeometry.CUTOUTS,
         StageGeometry.LIGHTENED, StageGeometry.MASKED)
-    local builder = setmetatable({ stage = stage, atlas = atlas, metatiles = art.metatiles,
-        solid = {}, water_tops = {}, water_falls = {}, huts = {}, fall_faces = {},
-        block_bottom = math.floor(lowest) - BLOCK_DEPTH }, Builder)
+    local field = { stage = stage, atlas = atlas, metatiles = art.metatiles, samples = {}, huts = {}, stairs = {},
+        fall_faces = {}, falls = {}, inks = {} }
+    local lowest, highest = math.huge, -math.huge
+    for _, area in pairs(stage.named) do
+        lowest, highest = math.min(lowest, area.level), math.max(highest, area.level)
+    end
+    field.lowest, field.block_bottom = lowest, math.floor(lowest) - BLOCK_DEPTH
+    -- Nothing on the ground that casts a shadow by its height is taller than a hut's roof.
+    field.highest = highest + (#stage.huts > 0 and TALLEST_ROOF or 0)
     for _, hut in ipairs(stage.huts) do
         for x = hut.x0, hut.x1 do
-            builder.huts[Stage.key(x, hut.z)], builder.huts[Stage.key(x, hut.z - 1)] = hut, hut
+            field.huts[Stage.key(x, hut.z)], field.huts[Stage.key(x, hut.z - 1)] = hut, hut
         end
     end
-    for _, fall in ipairs(stage.falls) do
-        for x = fall.x0, fall.x1 do builder.fall_faces[Stage.key(x, fall.z)] = true end
+    for _, climb in ipairs(stage.climbs) do
+        if climb.kind == "stairs" then field.stairs[Stage.key(climb.x, climb.z)] = climb end
     end
-    builder:sample_heights()
+    for _, fall in ipairs(stage.falls) do
+        for x = fall.x0, fall.x1 do
+            field.fall_faces[Stage.key(x, fall.z)] = true
+            field.falls[#field.falls + 1] = { x = x, z = fall.z + 1, bottom = fall.bottom.level }
+        end
+    end
+    return setmetatable(field, Builder)
+end
+
+-- The chunks of a stage: the cells of one sheet inside one CHUNK square, and what stands on them.
+function StageGeometry.chunks(field)
+    local stage, chunks, by_key = field.stage, {}, {}
+    local function chunk_at(x, z)
+        local cell = stage.cells[Stage.key(x, z)]
+        if not cell then return nil end
+        local at = string.format("%s:%d:%d", cell.sheet.name, math.floor(x / CHUNK), math.floor(z / CHUNK))
+        local chunk = by_key[at]
+        if not chunk then
+            chunk = setmetatable({ sheet = cell.sheet, cells = {}, plants = {}, standing = {}, x0 = x, x1 = x + 1, z0 = z, z1 = z + 1,
+                low = math.huge, high = -math.huge }, { __index = field })
+            by_key[at], chunks[#chunks + 1] = chunk, chunk
+        end
+        return chunk, cell
+    end
     for z = stage.z0, stage.z1 - 1 do
         for x = stage.x0, stage.x1 - 1 do
-            local cell = stage.cells[Stage.key(x, z)]
-            builder:top(x, z, cell, cell.area)
-            if cell.corner then builder:top(x, z, cell, cell.cut) end
-            builder:cell_faces(x, z, cell)
-            builder:side_rims(x, z, cell)
-            if cell.area.top == PICTURES.grass and not stage.indoors and not cell.corner and not builder.huts[Stage.key(x, z)] then
-                StageModels.grass(builder, x, z, cell.area.level, builder:light(x + 0.5, cell.area.level, z + 0.6))
+            local chunk, cell = chunk_at(x, z)
+            if chunk then
+                chunk.cells[#chunk.cells + 1] = { x = x, z = z, cell = cell }
+                chunk.x0, chunk.x1, chunk.z1 = math.min(chunk.x0, x), math.max(chunk.x1, x + 1), z + 1
+                local below = stage:area_at(x, z + 1)
+                chunk.low = math.min(chunk.low, cell.area.level, below and below.level or field.block_bottom)
+                chunk.high = math.max(chunk.high, cell.area.level, cell.cut and cell.cut.level or cell.area.level)
             end
         end
     end
-    for _, hut in ipairs(stage.huts) do StageModels.hut(builder, hut) end
-    for _, climb in ipairs(stage.climbs) do StageModels[climb.kind](builder, climb) end
-    for _, thing in ipairs(stage.things) do StageFurniture[thing.kind](builder, thing) end
-    for _, bridge in ipairs(stage.bridges) do StageModels.bridge(builder, bridge) end
-    for _, thing in ipairs(stage.village) do StageVillage[thing.kind](builder, thing) end
-    for _, stone in ipairs(stage.stones) do StageModels.stone(builder, stone) end
-    return builder
+    for _, plant in ipairs(stage.plants) do table.insert(chunk_at(plant.x, plant.z).plants, plant) end
+    local function stand(things, models, kind, x)
+        for _, thing in ipairs(things) do
+            local chunk = assert(chunk_at(math.floor(thing[x]), math.floor(thing.z or thing.z0)), "a thing stands off the plan")
+            table.insert(chunk.standing, { model = models[kind or thing.kind], thing = thing })
+        end
+    end
+    stand(stage.huts, StageModels, "hut", "x0")
+    stand(stage.climbs, StageModels, nil, "x")
+    stand(stage.things, StageFurniture, nil, "x")
+    stand(stage.bridges, StageModels, "bridge", "x")
+    stand(stage.village, StageVillage, nil, "x")
+    stand(stage.stones, StageModels, "stone", "x")
+    return chunks
+end
+
+-- Fills a chunk: its solid vertices, water_tops and water_falls. `pause` is called between cells, for a
+-- caller that spreads the work over frames.
+function StageGeometry.build(chunk, pause)
+    local stage = chunk.stage
+    chunk.solid, chunk.water_tops, chunk.water_falls = {}, {}, {}
+    for _, at in ipairs(chunk.cells) do
+        local x, z, cell = at.x, at.z, at.cell
+        chunk:top(x, z, cell, cell.area)
+        if cell.corner then chunk:top(x, z, cell, cell.cut) end
+        chunk:cell_faces(x, z, cell)
+        chunk:side_rims(x, z, cell)
+        if cell.area.top == PICTURES.grass and not stage.indoors and not cell.corner and not chunk.huts[Stage.key(x, z)] then
+            StageModels.grass(chunk, x, z, cell.area.level, chunk:light(x + 0.5, cell.area.level, z + 0.6))
+        end
+        if pause then pause() end
+    end
+    for _, standing in ipairs(chunk.standing) do
+        standing.model(chunk, standing.thing)
+        if pause then pause() end
+    end
+    return chunk
 end
 
 return StageGeometry

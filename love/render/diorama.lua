@@ -76,7 +76,8 @@ function Diorama.draw(world, player, width, height, props, actors, projectiles, 
     local base_ramp = scheme:base_ramp()
     local scene = stage and stage_scene_for(stage, art)
         or scene_for(world, props, art, settings:get("diorama_base"), presentation.tree)
-    local projection = Projection.new(presentation.view or camera, width, height, scene.depth_extent, presentation.view)
+    local projection = Projection.new(presentation.view or camera, width, height,
+        scene.depth_extent + (presentation.view and presentation.view.height or 0), presentation.view)
     local function draw_world()
         local table_colour = base_ramp[2]
         love.graphics.clear(table_colour[1], table_colour[2], table_colour[3], 1, true, 1)

@@ -161,35 +161,34 @@ function Terrain:_parse_room(room_x, room_z, text, path)
     end
 end
 
--- A hand-designed stage's rooms walk its own ground, in FFA's picture coordinates; the level of a cell is
--- its area's plus the area's seam (love/world/stage.lua).
+-- A hand-designed stage's rooms walk its own ground, in FFA's picture coordinates, at its areas' levels.
 function Terrain:adopt_stage(stage)
     self.stages[#self.stages + 1] = stage
-    for room_z = stage.rooms.z0, stage.rooms.z1 do
-        for room_x = stage.rooms.x0, stage.rooms.x1 do
-            local rows, blocked = stage:room_levels(room_x, room_z), {}
-            for z = 1, ROOM_HEIGHT do
-                blocked[z] = {}
-                for x = 1, ROOM_WIDTH do
-                    if rows[z][x] then
-                        self.cells[#self.cells + 1] = { x = room_x * ROOM_WIDTH + x - 1,
-                            z = room_z * ROOM_HEIGHT + z - 1, level = rows[z][x], walkable = true }
-                    end
+    for _, room in pairs(stage.rooms) do
+        local rows, blocked = stage:room_levels(room.x, room.z), {}
+        for z = 1, ROOM_HEIGHT do
+            blocked[z] = {}
+            for x = 1, ROOM_WIDTH do
+                if rows[z][x] then
+                    self.cells[#self.cells + 1] = { x = room.x * ROOM_WIDTH + x - 1,
+                        z = room.z * ROOM_HEIGHT + z - 1, level = rows[z][x], walkable = true }
                 end
             end
-            self.rooms[room_key(room_x, room_z)], self.blocked[room_key(room_x, room_z)] = rows, blocked
         end
+        self.rooms[room_key(room.x, room.z)], self.blocked[room_key(room.x, room.z)] = rows, blocked
     end
     for _, climb in ipairs(stage.climbs) do
         local x = climb.x + 0.5
         self.climbs[#self.climbs + 1] = { start_x = x, end_x = x, start_z = climb.first_row, end_z = climb.last_row + 1,
             world_start_x = x, world_end_x = x, world_start_z = climb.first_row, world_end_z = climb.last_row + 1,
-            bottom = climb.bottom.level + climb.bottom.seam, top = climb.top.level + climb.top.seam, half_width = 0.5 }
+            bottom = climb.bottom.level, top = climb.top.level, half_width = 0.5 }
     end
-    for _, join in ipairs(stage.joins) do
-        self.climbs[#self.climbs + 1] = { start_x = join[1], start_z = join[2], end_x = join[3], end_z = join[4],
-            world_start_x = join[1], world_start_z = join[2], world_end_x = join[3], world_end_z = join[4],
-            bottom = join[5], top = join[6], half_width = 0.5 }
+    for _, bridge in ipairs(stage.bridges) do
+        local x = bridge.x + 0.5
+        self.climbs[#self.climbs + 1] = { start_x = x, end_x = x, start_z = bridge.row - 1, end_z = bridge.row + 2,
+            world_start_x = x, world_end_x = x, world_start_z = bridge.row - 1, world_end_z = bridge.row + 2,
+            bottom = math.min(bridge.north.level, bridge.south.level), top = math.max(bridge.north.level, bridge.south.level),
+            half_width = 0.5 }
     end
 end
 
@@ -481,6 +480,11 @@ function Terrain:_climb_allows(from, destination, source_level, destination_leve
     return false
 end
 
+-- The rooms not yet designed keep levels of their own, so a step between one and a stage has no height to climb.
+function Terrain:_leaves_stage(from, destination)
+    return (self:stage_at(from) == nil) ~= (self:stage_at(destination) == nil)
+end
+
 function Terrain:floor_for_step(from, destination)
     local source_level = self:floor_at(from)
     if source_level == nil then return nil end
@@ -488,7 +492,8 @@ function Terrain:floor_for_step(from, destination)
     local destination_level, ground = self:_surface(destination, source_level,
         self:_footing(from, source_level))
     if not ground then return nil end
-    if source_level == destination_level or self:_climb_allows(from, destination, source_level, destination_level) then
+    if source_level == destination_level or self:_climb_allows(from, destination, source_level, destination_level)
+        or #self.stages > 0 and self:_leaves_stage(from, destination) then
         return destination_level
     end
     return nil

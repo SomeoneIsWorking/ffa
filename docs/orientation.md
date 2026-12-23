@@ -118,7 +118,8 @@ ROM bytes are never committed and are not retained as a second gameplay state au
   line, where FFA fires door touches and lands players. FFA's lower-8px-row probe is one of those
   cells at every 8px-aligned position (issue 0184).
   data/diorama/terrain/README.md is the authoring guide.
-- love/world/stage.lua reads a hand-designed 3D place (data/diorama/stages/<map>-<name>.stage, plan 0188).
+- love/world/stage.lua reads a hand-designed 3D place (plan 0188): a map's outdoor data/diorama/stages/<map>-<name>.stage
+  files are sheets of one continuous world, an indoor file is a place of its own.
   Its rooms replace their .terrain files. Actors keep FFA's picture coordinates there (`position.z` is the
   picture row); `Stage:lift` gives the 3D place, where high ground lies further south than its picture row.
   love/render/stage_geometry.lua builds its blocks and baked light, stage_models.lua what stands outdoors

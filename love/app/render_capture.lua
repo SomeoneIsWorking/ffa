@@ -58,18 +58,19 @@ local function bogards_house(ticks)
     end
 end
 
--- The whole stage in one picture: 48 screen pixels a cell, centred on its middle.
-local function hillside_whole(rom)
-    local app = hillside(74, 33)(rom)
-    local stage = app.world:stage_at(app.simulation.position)
-    local width, height = stage.x1 - stage.x0 + 1, 51
-    assert(love.window.setMode(width * 48, height * 48, { depth = true }))
-    app.whole_view = { x = (stage.x0 + stage.x1) / 2, y = 7, z = (stage.z0 + stage.z1) / 2, width = width, height = height }
-    return app
+-- A part of the hand-designed world in one picture, `width` cells across a 1920x1440 frame.
+local function wide(cell_x, cell_row, width)
+    return function(rom)
+        local app = hillside(cell_x, cell_row)(rom)
+        local centre = app.world:stage_at(app.simulation.position):lift(app.simulation.position)
+        assert(love.window.setMode(1920, 1440, { depth = true }))
+        app.whole_view = { x = centre.x, y = centre.y, z = centre.z, width = width, height = width * 3 / 4 }
+        return app
+    end
 end
 
 RenderCapture.SCENES = {
-    ["hill-whole"] = hillside_whole,
+    ["hill-whole"] = wide(74, 38, 34),
     ["hill-hut"] = hillside(68, 36),
     ["hill-landing"] = hillside(70, 43),
     ["hill-ledges"] = hillside(74, 34),
@@ -94,6 +95,17 @@ RenderCapture.SCENES = {
     cave = cave,
 }
 
+-- Scenes made up on the command line: `cell-X-ROW` stands the player at a picture cell of the overworld, and
+-- `view-X-ROW-WIDTH` shows WIDTH cells of the hand-designed world around it.
+function RenderCapture.scene(name)
+    if RenderCapture.SCENES[name] then return RenderCapture.SCENES[name] end
+    local x, row = name:match("^cell%-(%d+)%-(%d+)$")
+    if x then return hillside(tonumber(x), tonumber(row)) end
+    local width
+    x, row, width = name:match("^view%-(%d+)%-(%d+)%-(%d+)$")
+    return x and wide(tonumber(x), tonumber(row), tonumber(width)) or nil
+end
+
 local function argument_value(arguments, wanted)
     for index = 1, #arguments - 1 do
         if arguments[index] == wanted then return arguments[index + 1] end
@@ -105,7 +117,7 @@ end
 function RenderCapture.from_arguments(arguments)
     local scene = argument_value(arguments or {}, "--capture-scene")
     if not scene then return nil end
-    assert(RenderCapture.SCENES[scene], "unknown capture scene " .. scene)
+    assert(RenderCapture.scene(scene), "unknown capture scene " .. scene)
     local capture = setmetatable({
         scene = scene,
         rom_path = assert(argument_value(arguments, "--capture-rom"), "--capture-scene needs --capture-rom PATH"),
@@ -121,7 +133,7 @@ end
 function RenderCapture:stage()
     local validation = RomSource.read_path(self.rom_path)
     assert(validation.ok, validation.error)
-    local app = RenderCapture.SCENES[self.scene](validation.bytes)
+    local app = RenderCapture.scene(self.scene)(validation.bytes)
     app.settings = Settings.load(Settings.memory_store("colour_mode " .. self.colour_mode .. "\n"))
     return app
 end

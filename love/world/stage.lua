@@ -1,22 +1,24 @@
--- One hand-designed 3D place (data/diorama/stages/*.stage): areas of level ground on a plan, angled
--- cliffs, climbs, falls, huts and plants, in world cells. The file is the design; this owner reads it,
--- refuses one that contradicts itself, and answers two questions:
+-- One hand-designed 3D place: areas of level ground on a plan, angled cliffs, climbs, falls, huts and plants,
+-- in world cells. The files are the design (data/diorama/stages/*.stage): the outdoor files of a guest map are
+-- sheets of one continuous place, an indoor file is a place of its own. This owner composes them, refuses a
+-- place that contradicts itself, and answers two questions:
 -- * the shape: `Stage:half` and `Stage:height` for the renderer;
--- * the walk: actors keep FFA's own picture coordinates (x, row), so `Stage:room_rows` gives the
+-- * the walk: actors keep FFA's own picture coordinates (x, row), so `Stage:room_levels` gives the
 --   terrain each room walks and `Stage:lift` places a picture position in the 3D world.
+local StageRecords = require("love.world.stage_records")
+
 local Stage = {}
 Stage.__index = Stage
 
 local ROOM_WIDTH, ROOM_HEIGHT = 10, 8
 -- How far in front of its cliff a climber hangs, in the vine; less near either end, where they step on and off.
 local CLIMB_GAP = 3 / 16
--- How far steps with no depth of their own still run out from their ledge.
-local LEAST_RUN = 1 / 8
--- The corners a wedge may name, as signs: east is +x, south is +z.
-local CORNERS = { nw = { -1, -1 }, ne = { 1, -1 }, sw = { -1, 1 }, se = { 1, 1 } }
 -- How far a bridge arches over the line between its banks.
 local BRIDGE_ARCH = 0.3
-local AREA_KINDS = { walk = true, water = true, rock = true }
+local CORNERS, key = StageRecords.CORNERS, StageRecords.key
+Stage.CORNERS, Stage.key = CORNERS, key
+-- The records that lay the ground out; the rest stand on it, whichever sheet drew it.
+local GROUND = { stage = true, area = true, plan = true }
 
 local function words(line)
     local result = {}
@@ -24,222 +26,75 @@ local function words(line)
     return result
 end
 
-local function key(x, z)
-    return tonumber(z) * 65536 + tonumber(x)
-end
-Stage.key = key
-
-local function picture(token, where)
-    return assert(tonumber(token:match("^%$(%x%x)$") or "", 16), where .. ": " .. token .. " is not a $xx picture")
-end
-
-local Parser = {}
-
-function Parser.stage(stage, row, where)
-    local options = {}
-    for index = 3, #row do
-        local name, value = row[index]:match("^(%l+)=(%S+)$")
-        assert(name, where .. ": malformed option " .. row[index])
-        options[name] = value
-    end
-    stage.name, stage.map = row[2], assert(tonumber(options.map, 16), where .. ": stage needs map=")
-    stage.seam = tonumber(options.seam or "0")
-    stage.indoors = options.indoors == "1"
-    local x0, z0, x1, z1 = options.rooms:match("^(%d+),(%d+):(%d+),(%d+)$")
-    stage.rooms = { x0 = tonumber(x0), z0 = tonumber(z0), x1 = tonumber(x1), z1 = tonumber(z1) }
-    local x, z = options.origin:match("^(%d+),(%d+)$")
-    stage.x0, stage.z0 = tonumber(x), tonumber(z)
-    stage.z1 = stage.z0
+-- A sheet reads what its place already holds and keeps its own letters, plan and colours.
+local function open_sheet(stage)
+    local sheet = { colours = {} }
+    sheet.records = setmetatable({ sheet = sheet, areas = {} }, { __index = stage })
+    stage.sheets[#stage.sheets + 1] = sheet
+    return sheet
 end
 
-function Parser.area(stage, row, where)
-    local seam = row[8] and tonumber(row[8]:match("^seam=(%S+)$"))
-    local face = row[8] and row[8]:match("^face=(%S+)$")
-    if face then seam = nil end
-    assert(#row == (row[8] and 8 or 7) and #row[2] == 1 and not stage.areas[row[2]] and AREA_KINDS[row[7]],
-        where .. ": area needs a new letter, name, level, picture, row and kind")
-    local area = { letter = row[2], name = row[3], level = assert(tonumber(row[4])), top = picture(row[5], where),
-        row = tonumber(row[6]), kind = row[7], seam = seam or stage.seam,
-        face = face and picture(face, where) }
-    assert(not row[8] or seam or face, where .. ": malformed area option " .. (row[8] or ""))
-    assert((area.kind == "walk") == (area.row ~= nil), where .. ": exactly the walked areas have a picture row")
-    stage.areas[area.letter] = area
-end
-
-function Parser.plan(stage, row, where)
-    assert(#row == 3 and tonumber(row[2]) == stage.z1, where .. ": plan rows go south one at a time")
-    stage.width = stage.width or #row[3]
-    assert(#row[3] == stage.width, where .. ": plan row has another width")
-    for index = 1, stage.width do
-        local area = assert(stage.areas[row[3]:sub(index, index)], where .. ": unknown area in plan")
-        stage.cells[key(stage.x0 + index - 1, stage.z1)] = { area = area }
-    end
-    stage.z1 = stage.z1 + 1
-end
-
-function Parser.wedge(stage, row, where)
-    local cell = assert(stage.cells[key(row[2], row[3])], where .. ": wedge is off the plan")
-    assert(CORNERS[row[4]] and stage.areas[row[5]] and not cell.corner, where .. ": malformed wedge")
-    assert(stage.areas[row[5]] ~= cell.area, where .. ": wedge cuts an area from itself")
-    cell.corner, cell.cut = row[4], stage.areas[row[5]]
-end
-
--- A climb hangs on the south face of (x, z). Stairs may run out from it by whole cells (`depth=N`), over
--- unwalked ground; the picture rows then still count the drop.
-function Parser.climb(stage, row, where)
-    local x, z = tonumber(row[3]), tonumber(row[4])
-    local top, bottom = assert(stage.areas[row[5]], where), assert(stage.areas[row[6]], where)
-    local depth = row[7] and assert(tonumber(row[7]:match("^depth=(%d)$")), where .. ": malformed depth") or 0
-    local climb = { kind = row[2], x = x, z = z, top = top, bottom = bottom, depth = depth,
-        run = math.max(depth, LEAST_RUN), first_row = z - top.row + 1, last_row = z + depth - bottom.row }
-    assert(climb.kind == "vine" and depth == 0 or climb.kind == "stairs", where .. ": unknown climb " .. climb.kind)
-    assert(stage:area_at(x, z) == top and stage:area_at(x, z + 1 + depth) == bottom,
-        where .. ": climb does not stand between its two areas")
-    assert(climb.last_row - climb.first_row + 1 == top.level - bottom.level,
-        where .. ": climb's picture rows are not its drop")
-    stage.climbs[#stage.climbs + 1] = climb
-end
-
--- A bridge over water, climbing from its north bank to its south one: `rows` of FFA's picture stretched over
--- the cells of water it crosses.
-function Parser.bridge(stage, row, where)
-    local x, z0, z1 = tonumber(row[2]), tonumber(row[3]), tonumber(row[4]) + 1
-    local bridge = { x = x, z0 = z0, z1 = z1, north = assert(stage.areas[row[5]], where), south = assert(stage.areas[row[6]], where),
-        row = tonumber(row[7]) }
-    assert(stage:area_at(x, z0 - 1) == bridge.north and stage:area_at(x, z1) == bridge.south, where .. ": the bridge ends on other ground")
-    assert(z0 - bridge.north.row == bridge.row and z1 - bridge.south.row == bridge.row + 1,
-        where .. ": the bridge's banks are not beside its picture row")
-    stage.bridges[#stage.bridges + 1] = bridge
-end
-
-function Parser.join(stage, row, where)
-    local values = {}
-    for index = 2, 7 do values[index - 1] = assert(tonumber(row[index]), where .. ": join needs an edge and two levels") end
-    stage.joins[#stage.joins + 1] = values
-end
-
-function Parser.fall(stage, row, where)
-    local fall = { x0 = tonumber(row[2]), x1 = tonumber(row[3]), z = tonumber(row[4]),
-        top = assert(stage.areas[row[5]], where), bottom = assert(stage.areas[row[6]], where) }
-    for x = fall.x0, fall.x1 do
-        assert(stage:area_at(x, fall.z) == fall.top and stage:area_at(x, fall.z + 1) == fall.bottom,
-            where .. ": the water does not run from its source over this edge into its pool")
-    end
-    stage.falls[#stage.falls + 1] = fall
-end
-
-function Parser.shade(stage, row)
-    for x = tonumber(row[2]), tonumber(row[3]) do stage.shaded[key(x, row[4])] = true end
-end
-
-function Parser.hut(stage, row, where)
-    local hut = { x0 = tonumber(row[2]), x1 = tonumber(row[3]), z = tonumber(row[4]),
-        area = assert(stage.areas[row[5]], where), door = tonumber(row[6]) }
-    for x = hut.x0, hut.x1 do
-        assert(stage:area_at(x, hut.z) == hut.area, where .. ": hut is not on its ground")
-        assert(not stage:area_at(x, hut.z - 1) or stage:area_at(x, hut.z - 1).level == hut.area.level,
-            where .. ": the hut's back half is not on level ground")
-        stage.blocked[key(x, hut.z)] = true
-    end
-    assert(stage:area_at(hut.door, hut.z + 1) == hut.area, where .. ": the hut's door has no ground before it")
-    stage.huts[#stage.huts + 1] = hut
-end
-
--- Boulders: x z size, where nobody walks.
-function Parser.stone(stage, row, where)
-    assert(#row % 3 == 1, where .. ": stones are x z size")
-    for index = 2, #row, 3 do
-        local x, z = tonumber(row[index]), tonumber(row[index + 1])
-        local area = assert(stage:area_at(math.floor(x), math.floor(z)), where .. ": stone is off the plan")
-        assert(area.kind ~= "walk", where .. ": stone lies where the player walks")
-        stage.stones[#stage.stones + 1] = { x = x, z = z, y = area.level, size = tonumber(row[index + 2]) }
-    end
-end
-
--- A room's furniture: kind, x and z of its north-west cell, its size in cells, and with `on=H` that FFA lets
--- the player stand on it, H high.
-function Parser.thing(stage, row, where)
-    local thing = { kind = row[2], x = tonumber(row[3]), z = tonumber(row[4]), width = tonumber(row[5]), length = tonumber(row[6]),
-        on = row[7] and assert(tonumber(row[7]:match("^on=(%S+)$")), where .. ": malformed on=") }
-    for z = thing.z, thing.z + thing.length - 1 do
-        for x = thing.x, thing.x + thing.width - 1 do
-            local area = assert(stage:area_at(x, z), where .. ": thing is off the plan")
-            thing.y = area.level
-            if thing.on then stage.raised[key(x, z)] = thing.on else stage.blocked[key(x, z)] = true end
-        end
-    end
-    stage.things[#stage.things + 1] = thing
-end
-
--- A village seen from the world: houses smaller than the hero, a well and small trees on unwalked ground.
-local function small(stage, kind, x, z, where)
-    local area = assert(stage:area_at(math.floor(x), math.floor(z)), where .. ": it is off the plan")
-    assert(area.kind ~= "walk", where .. ": a village's " .. kind .. " stands where the player walks")
-    local thing = { kind = kind, x = x, z = z, y = area.level }
-    stage.village[#stage.village + 1] = thing
-    return thing
-end
-
-function Parser.house(stage, row, where)
-    local house = small(stage, "house", tonumber(row[2]), tonumber(row[3]), where)
-    house.width, house.wall, house.roof, house.sign = tonumber(row[4]), tonumber(row[5]), tonumber(row[6]), row[7]
-end
-
-function Parser.well(stage, row, where)
-    small(stage, "well", tonumber(row[2]), tonumber(row[3]), where)
-end
-
-function Parser.sapling(stage, row, where)
-    assert(#row % 3 == 1, where .. ": saplings are x z size")
-    for index = 2, #row, 3 do
-        small(stage, "sapling", tonumber(row[index]), tonumber(row[index + 1]), where).size = tonumber(row[index + 2])
-    end
-end
-
-function Parser.colour(stage, row, where)
-    for index = 3, #row do stage.colours[picture(row[index], where)] = row[2] end
-end
-
-local function plants(kind)
-    return function(stage, row, where)
-        assert(#row % 2 == 1, where .. ": plants are x z pairs")
-        for index = 2, #row, 2 do
-            local x, z = tonumber(row[index]), tonumber(row[index + 1])
-            local area = assert(stage:area_at(x, z), where .. ": plant is off the plan")
-            assert(area.top == 0x00 or area.kind == "walk", where .. ": plant stands on " .. area.name)
-            -- `row` is the plant's own picture row; an invented plant off the walked ground has none.
-            stage.plants[#stage.plants + 1] = { kind = kind, x = x, z = z, y = area.level,
-                row = area.row and z - area.row }
-        end
-    end
-end
-for _, kind in ipairs({ "tree", "aloe", "bush", "post", "palisade", "entrance" }) do Parser[kind] = plants(kind) end
-
-function Stage.parse(text, source)
-    local stage = setmetatable({ areas = {}, cells = {}, climbs = {}, falls = {}, joins = {}, shaded = {}, huts = {},
-        plants = {}, stones = {}, bridges = {}, village = {}, things = {}, raised = {}, blocked = {}, colours = {} }, Stage)
+local function read(sheet, source, ground)
     local line_number = 0
-    for raw in (text .. "\n"):gmatch("([^\n]*)\n") do
+    for raw in (source.text .. "\n"):gmatch("([^\n]*)\n") do
         line_number = line_number + 1
-        local where = string.format("%s:%d", source, line_number)
+        local where = string.format("%s:%d", source.path, line_number)
         -- `#` is also an area letter, so a comment is a line that starts with one or a spaced `  #`.
         local row = words((raw:gsub("^#.*", ""):gsub("%s%s+# .*", "")))
-        if row[1] then assert(Parser[row[1]], where .. ": unknown record " .. row[1])(stage, row, where) end
+        if row[1] and (GROUND[row[1]] or false) == ground then
+            assert(StageRecords.read[row[1]], where .. ": unknown record " .. row[1])(sheet.records, row, where)
+        end
     end
-    assert(stage.name and stage.width and stage.z1 > stage.z0, source .. " has no plan")
-    stage.x1 = stage.x0 + stage.width
+end
+
+-- The place that `sources` ({ path, text }) draw together.
+function Stage.compose(sources)
+    local stage = setmetatable({ sheets = {}, rooms = {}, named = {}, cells = {}, climbs = {}, falls = {}, shaded = {}, huts = {},
+        plants = {}, stones = {}, bridges = {}, village = {}, things = {}, raised = {}, blocked = {}, decided = {},
+        x0 = math.huge, z0 = math.huge, x1 = -math.huge, z1 = -math.huge }, Stage)
+    local by_name = {}
+    for _, source in ipairs(sources) do
+        local sheet = open_sheet(stage)
+        read(sheet, source, true)
+        local records = sheet.records
+        assert(rawget(records, "name") and rawget(records, "width"), source.path .. " has no plan")
+        assert(not stage.map or stage.map == records.map and stage.indoors == records.indoors, source.path .. " is of another place")
+        sheet.name, stage.name, stage.map, stage.indoors = records.name, stage.name or records.name, records.map, records.indoors
+        stage.x0, stage.z0 = math.min(stage.x0, records.x0), math.min(stage.z0, records.z0)
+        stage.x1, stage.z1 = math.max(stage.x1, records.x0 + records.width), math.max(stage.z1, records.z1)
+        by_name[sheet.name] = sheet
+    end
+    for index, source in ipairs(sources) do
+        local sheet = stage.sheets[index]
+        read(sheet, source, false)
+        local shared = sheet.records.colours_of
+        if shared then
+            setmetatable(sheet.colours, { __index = assert(by_name[shared], source.path .. " takes its colours from no sheet").colours })
+        end
+        sheet.records = nil
+    end
     stage:_walk()
     return stage
 end
 
--- The stages of one guest map.
+function Stage.parse(text, path)
+    return Stage.compose({ { text = text, path = path } })
+end
+
+-- The places of one guest map: its outdoor sheets as one, and each indoor file.
 function Stage.from_filesystem(fs, root, map)
-    local stages = {}
+    local stages, outdoors = {}, {}
     for _, name in ipairs(fs:list(root)) do
         if name:match("^" .. string.format("%02x", map) .. "%-.*%.stage$") then
-            stages[#stages + 1] = Stage.parse(fs:read(root .. "/" .. name), root .. "/" .. name)
+            local source = { path = root .. "/" .. name, text = fs:read(root .. "/" .. name) }
+            if ("\n" .. source.text):match("\nstage [^\n]*indoors=1") then
+                stages[#stages + 1] = Stage.compose({ source })
+            else
+                outdoors[#outdoors + 1] = source
+            end
         end
     end
+    if #outdoors > 0 then stages[#stages + 1] = Stage.compose(outdoors) end
     return stages
 end
 
@@ -263,18 +118,23 @@ end
 -- The walked picture cells: { level, z, climb } by column and row. An angled cell is not walked, as FFA's
 -- diagonal tiles are not.
 function Stage:_walk()
-    self.walk = {}
+    self.walk, self.plant_rows, self.plant_cells = {}, {}, {}
     for z = self.z0, self.z1 - 1 do
         for x = self.x0, self.x1 - 1 do
             local cell = self.cells[key(x, z)]
-            if cell.area.kind == "walk" and not cell.corner and not self.blocked[key(x, z)] then
-                local at = key(x, z - cell.area.row)
-                assert(not self.walk[at], string.format("%s: picture cell %d,%d is two places (%s and %s)", self.name, x,
-                    z - cell.area.row,
+            if cell and cell.area.kind == "walk" and not cell.corner and not self.blocked[key(x, z)] then
+                local row = z - cell.area.row
+                local at = key(x, row)
+                assert(not self.walk[at], string.format("%s: picture cell %d,%d is two places (%s and %s)", cell.sheet.name, x, row,
                     self.walk[at] and self.walk[at].area.name or "", cell.area.name))
                 self.walk[at] = { area = cell.area, level = cell.area.level, z = z }
             end
         end
+    end
+    for _, plant in ipairs(self.plants) do
+        assert(not self.plant_cells[key(plant.x, plant.z)], string.format("%s: two plants stand on cell %d,%d", self.name, plant.x, plant.z))
+        self.plant_cells[key(plant.x, plant.z)] = plant
+        if plant.row then self.plant_rows[key(plant.x, plant.row)] = plant end
     end
     for _, climb in ipairs(self.climbs) do
         for row = climb.first_row, climb.last_row do
@@ -295,7 +155,7 @@ function Stage.bridge_height(bridge, along)
 end
 
 function Stage:has_room(room_x, room_z)
-    return room_x >= self.rooms.x0 and room_x <= self.rooms.x1 and room_z >= self.rooms.z0 and room_z <= self.rooms.z1
+    return self.rooms[key(room_x, room_z)] ~= nil
 end
 
 -- A room of walked ground for love/world/terrain.lua: levels[row][column] (nil has no floor) and the
@@ -306,7 +166,7 @@ function Stage:room_levels(room_x, room_z)
         levels[row + 1] = {}
         for column = 0, ROOM_WIDTH - 1 do
             local walked = self.walk[key(room_x * ROOM_WIDTH + column, room_z * ROOM_HEIGHT + row)]
-            levels[row + 1][column + 1] = walked and walked.level + walked.area.seam or nil
+            levels[row + 1][column + 1] = walked and walked.level or nil
         end
     end
     return levels
@@ -314,10 +174,7 @@ end
 
 -- The plant standing on a picture cell, or nil. Its ground is walked only once its FFA tile is gone.
 function Stage:plant_at(column, row)
-    for _, plant in ipairs(self.plants) do
-        if plant.x == column and plant.row == row then return plant end
-    end
-    return nil
+    return self.plant_rows[key(column, row)]
 end
 
 function Stage:covers(position)
@@ -329,9 +186,9 @@ end
 function Stage:lift(position)
     local column, row = math.floor(position.x), math.floor(position.z)
     local walked = self.walk[key(column, row)]
-    if position.z == row and (not walked or walked.level + walked.area.seam ~= position.y) then
+    if position.z == row and (not walked or walked.level ~= position.y) then
         local above = self.walk[key(column, row - 1)]
-        if above and (above.level + above.area.seam == position.y or not walked) then walked = above end
+        if above and (above.level == position.y or not walked) then walked = above end
     end
     if not walked then return nil end
     local bridge = walked.bridge
@@ -349,7 +206,5 @@ function Stage:lift(position)
     local cell = key(column, math.floor(position.z + walked.area.row))
     return { x = position.x, y = walked.level + (self.raised[cell] or 0), z = position.z + walked.area.row }
 end
-
-Stage.CORNERS = CORNERS
 
 return Stage

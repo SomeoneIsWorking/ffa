@@ -114,7 +114,7 @@ end
 
 local function fall_distance(builder, area, x, z)
     local nearest = FAR
-    for _, fall in ipairs(builder.water_falls) do
+    for _, fall in ipairs(builder.falls) do
         if fall.bottom == area.level then
             local dx = math.max(fall.x - x, 0, x - fall.x - 1)
             nearest = math.min(nearest, math.sqrt(dx * dx + (z - fall.z) ^ 2))
@@ -124,7 +124,7 @@ local function fall_distance(builder, area, x, z)
 end
 
 -- The water's vertices from a love/render/stage_geometry.lua build.
-function StageWater.vertices(builder)
+function StageWater.vertices(builder, pause)
     local vertices = {}
     local function add(x, y, z, u, v, bank, foot, light, falling)
         vertices[#vertices + 1] = { x, y, z, u, v, bank, foot, light, falling }
@@ -142,6 +142,7 @@ function StageWater.vertices(builder)
                 add(x, area.level, z, x, z, bank_distance(builder, area, inner_x, inner_z), foot, 1 - shaded, 0)
             end
         end
+        if pause then pause() end
     end
     for _, fall in ipairs(builder.water_falls) do
         local function corner(along, y)
@@ -170,15 +171,17 @@ local function pictures_image(art)
     return image
 end
 
-function StageWater.new(builder, art)
-    local vertices = StageWater.vertices(builder)
-    if #vertices == 0 then return nil end
-    return setmetatable({ mesh = love.graphics.newMesh(FORMAT, vertices, "triangles", "static"),
-        pictures = pictures_image(art), shader = love.graphics.newShader(VERTEX .. PIXEL) }, StageWater)
+-- One program for a stage's water; each chunk with water has a mesh of its own.
+function StageWater.new(art)
+    return setmetatable({ pictures = pictures_image(art), shader = love.graphics.newShader(VERTEX .. PIXEL) }, StageWater)
+end
+
+function StageWater.mesh(vertices)
+    return #vertices > 0 and love.graphics.newMesh(FORMAT, vertices, "triangles", "static") or nil
 end
 
 -- `colors` is the water ramp resolved through the scene's shade table; `time` is in seconds.
-function StageWater:draw(projection, colors, time)
+function StageWater:draw(meshes, projection, colors, time)
     self.shader:send("authored_projection", projection.matrix)
     self.shader:send("pictures", self.pictures)
     self.shader:send("ramp", colors[1], colors[2], colors[3], colors[4])
@@ -186,13 +189,12 @@ function StageWater:draw(projection, colors, time)
     love.graphics.setColor(1, 1, 1, 1)
     love.graphics.setDepthMode("less", true)
     love.graphics.setShader(self.shader)
-    love.graphics.draw(self.mesh)
+    for _, mesh in ipairs(meshes) do love.graphics.draw(mesh) end
     love.graphics.setShader()
     love.graphics.setDepthMode()
 end
 
 function StageWater:release()
-    self.mesh:release()
     self.pictures:release()
     self.shader:release()
 end

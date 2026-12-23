@@ -71,8 +71,25 @@ map $00 rooms x 6-8, y 3-5, the area that does hold the hut, the vines and the w
    low cliff, the lake and its stream, the pond, the shrubs, Topple behind its palisade, and the river
    with a bridge. FFA's heights disagree by two between the strip under the vine (-3) and the meadow (-1);
    the river is three wide there and the bridge climbs.
-7. Extend outwards room by room, replacing the AoM-drafted rooms. West and east next, (5,5..7) and (9,5..7): until
-   then, leaving the place cuts to the old world's look and its edge shows the bare table. The `seam` and `join` lines of the stage go as its neighbours are replaced.
+7. One world out of many files. Done 2026-12-23: the outdoor stage files of a map are sheets of one place, drawn and
+   built in chunks near the camera (30 chunks of the hillside, 50 ms each on average, 3 ms of each frame ahead of the
+   player). `seam` and `join` are gone: a step between a designed room and an AoM-drafted one has no height to climb.
+   `love/app/stage_design_selftest.lua` holds every designed room to FFA's collision, steps and plants, and the sheets to
+   each other. `data/diorama/stages/README.md` is the guide for drawing one.
+8. The rest of the overworld, sheet by sheet, each drawn by hand by one designer and reviewed as a player would:
+   - first the four round the hillside: north (desert, rooms 6-9, 0-2), east (9-12, 3-7), south (4-8, 8-10), west (3-5, 2-7);
+   - then outward to the coasts. The AoM-drafted rooms go as they are covered.
+
+### Heights across the world (2026-12-23)
+
+Counted over FFA's whole overworld: 80 separate walkable grounds, 37 vines and stairs between them, and only one place
+where the counts contradict each other, which the climbing bridge already settles. So the heights are chosen, by these rules:
+
+- All low land is one ground: level -1, row -1 (`plain`), from the hillside's meadow to the southern and eastern coasts.
+  Rivers run in it at -1.25 to -1.5.
+- The desert is 11, row 4, everywhere.
+- The western mountains climb by FFA's own counts to about 24 above their foot.
+- Where grounds of different `row` meet north to south, the rock between them in FFA's picture is the room for the shift.
 
 ## Review notes, 2026-12-22 (another agent's, not the user's)
 
