@@ -1,5 +1,6 @@
 local SaveCodec = require("love.game.save_codec")
 local PlayerCombat = require("love.game.player_combat")
+local PlayerForm = require("love.game.player_form")
 local Walkability = require("love.world.walkability")
 
 local SessionSnapshot = {}
@@ -8,7 +9,8 @@ local function failure(message)
     return { ok = false, error = message }
 end
 
-function SessionSnapshot.capture(app)
+-- `resume` is how the player stands there (love/app/save_resume.lua).
+function SessionSnapshot.capture(app, resume)
     if not app or not app.simulation or not app.player_status or not app.random_state
         or not app.progression or not app.inventory or not app.player_vitals or not app.player_mana
         or not app.player_stats or not app.will_charge or not app.player_effects then
@@ -30,7 +32,7 @@ function SessionSnapshot.capture(app)
         player_vitals = app.player_vitals:snapshot(), player_mana = app.player_mana:snapshot(),
         player_stats = save_stats.stats,
         status = app.player_status:snapshot(),
-        progression = app.progression:snapshot(), inventory = app.inventory:snapshot() }
+        progression = app.progression:snapshot(), inventory = app.inventory:snapshot(), resume = resume }
     local valid = SaveCodec.validate(snapshot)
     if not valid.ok then
         return valid
@@ -55,7 +57,9 @@ function SessionSnapshot.restore(app, snapshot)
     if not entry then
         return failure(string.format("save map $%02x has no authored world", snapshot.map))
     end
-    if Walkability.ground_at(entry.world, entry.prop_collision, position) == nil then
+    -- The boat's place is water, which only the live tiles of the room can judge.
+    local afloat = snapshot.resume and snapshot.resume.form == PlayerForm.CHOCOBOAT and entry.water
+    if Walkability.ground_at(afloat or entry.world, not afloat and entry.prop_collision or nil, position) == nil then
         return failure("save location is not walkable ground in the authored world")
     end
     local valid_progression = app.progression:validate(snapshot.progression)

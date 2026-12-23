@@ -7,7 +7,6 @@ local AttackObjectCollision = require("love.game.attack_object_tile_collision")
 local MetatileAttributes = require("love.game.room_metatile_attributes")
 local TileMutation = require("love.game.room_tile_mutation")
 local Walkability = require("love.world.walkability")
-local Water = require("love.world.water")
 
 local WorldMapInstall = {}
 
@@ -32,7 +31,7 @@ function WorldMapInstall.install(app, entry)
         end })
     app.projectile_runtime:bind_world(entry.world, entry.prop_collision)
     if app.simulation then
-        app.simulation:bind_world(entry.world, entry.prop_collision, entry.collision and Water.new(entry.world, attribute))
+        app.simulation:bind_world(entry.world, entry.prop_collision, entry.water)
     end
     if app.shield_contact then
         app.shield_contact:bind_floor_query(Walkability.step_query(entry.world, entry.prop_collision))

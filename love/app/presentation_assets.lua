@@ -15,6 +15,8 @@ local Player = require("love.assets.player")
 local ProgressionAssets = require("love.assets.progression")
 local ProjectileAssets = require("love.assets.projectile")
 local RoomArtRuntime = require("love.game.room_art_runtime")
+local MetatileAttributes = require("love.game.room_metatile_attributes")
+local Water = require("love.world.water")
 local WorldMaps = require("love.world.world_maps")
 
 local Assets = {}
@@ -81,6 +83,9 @@ local function decode_map_assets(rom, entry)
     local room_art, room_art_error = guarded(what .. "room art runtime", function() return RoomArtRuntime.new(art) end)
     if not room_art then return room_art_error end
     entry.collision, entry.room_art_runtime = collision, room_art
+    entry.water = Water.new(entry.world, function(room, tile_x, tile_y)
+        return MetatileAttributes.word(room_art:current(), collision.metatile_attributes, room, tile_x, tile_y)
+    end)
     return { ok = true }
 end
 

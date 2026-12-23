@@ -1,11 +1,11 @@
 ---
 id: 178
 title: The save omits the two resume metatiles under the player
-status: open
+status: resolved
 symptom: A tile changed under the player (a dug rock, a cut bush) comes back on load, and the player can stand inside a closed gate after a load.
 tags: love,save,room,S007
 created: 2026-10-09
-updated: 2026-10-09
+updated: 2026-12-23
 state-items: S007
 ---
 
@@ -17,6 +17,7 @@ setRoomTile ops before the doorway check (0171).
 
 ## Port
 
-`SaveCodec` V4 stores the position only. The load redraws the room from the ROM, so the two cells
-revert. Porting the restore needs a codec version with the two bytes and a `$B0` write through
-`love/game/room_tile_mutation.lua` after the room install.
+The save's text holds the two metatiles (`resume_tiles`), the form, the song and both names as optional fields, so V4
+saves without them still load. `love/app/save_resume.lua` runs them back in the guest's order, with the companion
+.followerInitArgs `02:7406` names from the script flags; `love/app/save_resume_selftest.lua` checks each, the boat on
+its water included.

@@ -13,6 +13,7 @@ local RoomLoadTest = require("love.app.room_load_selftest")
 local Activation = require("love.app.room_story_activation_selftest")
 local ScriptPointers = require("love.assets.script_pointers")
 local RoomFlow = require("love.app.room_flow")
+local SaveResume = require("love.app.save_resume")
 local SessionSnapshot = require("love.game.session_snapshot")
 local SessionLifecycle = require("love.app.session_lifecycle")
 
@@ -51,7 +52,7 @@ local function hold_down_to(app, y)
 end
 
 local function save_and_load(app)
-    local captured = SessionSnapshot.capture(app)
+    local captured = SessionSnapshot.capture(app, SaveResume.capture(app))
     assert(captured.ok, captured.error)
     local restored = SessionLifecycle.restore_save(app, captured.snapshot)
     assert(restored.ok, restored.error)

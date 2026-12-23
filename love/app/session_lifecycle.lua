@@ -8,6 +8,7 @@ local PlayerHurt = require("love.game.player_hurt")
 local Opening = require("love.app.opening")
 local RoomFlow = require("love.app.room_flow")
 local SessionBootstrap = require("love.app.session_bootstrap")
+local SaveResume = require("love.app.save_resume")
 local SessionSnapshot = require("love.game.session_snapshot")
 local ShieldContactSession = require("love.game.player_shield_contact_session")
 local Simulation = require("love.game.simulation")
@@ -126,8 +127,12 @@ function SessionLifecycle.restore_save(app, snapshot)
     end
     local restored = SessionSnapshot.restore(app, snapshot)
     if not restored.ok or not app.room_session then return restored end
-    WorldMapInstall.install(app, app.room_session:enter_map(snapshot.map))
-    local activated = RoomFlow.activate(app, true)
+    local activated = SaveResume.prepare(app, snapshot)
+    if activated.ok then
+        WorldMapInstall.install(app, app.room_session:enter_map(snapshot.map))
+        activated = RoomFlow.activate(app, true)
+    end
+    if activated.ok then activated = SaveResume.finish(app, snapshot) end
     if activated.ok then activated = RoomDoor.restore_doorway(app) end
     if not activated.ok then
         app.error_message = activated.error

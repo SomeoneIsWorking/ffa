@@ -51,14 +51,14 @@ local DURABLE = {
     { address = 0xD7A7, guest = "wSRAMSaveHeader", role = "magic", save_field = nil },
     { address = 0xD7A8, guest = "wSRAMSaveHeader._1", role = "checksum_low", save_field = nil },
     { address = 0xD7A9, guest = "wSRAMSaveHeader._1+1", role = "checksum_high", save_field = nil },
-    { address = 0xD7AA, guest = "wBoyName", role = "boy_name", save_field = nil },
-    { address = 0xD7AB, guest = "wBoyName+1", role = "boy_name", save_field = nil },
-    { address = 0xD7AC, guest = "wBoyName+2", role = "boy_name", save_field = nil },
-    { address = 0xD7AD, guest = "wBoyName+3", role = "boy_name", save_field = nil },
-    { address = 0xD7AE, guest = "wGirlName", role = "girl_name", save_field = nil },
-    { address = 0xD7AF, guest = "wGirlName+1", role = "girl_name", save_field = nil },
-    { address = 0xD7B0, guest = "wGirlName+2", role = "girl_name", save_field = nil },
-    { address = 0xD7B1, guest = "wGirlName+3", role = "girl_name", save_field = nil },
+    { address = 0xD7AA, guest = "wBoyName", role = "boy_name", save_field = "resume.hero" },
+    { address = 0xD7AB, guest = "wBoyName+1", role = "boy_name", save_field = "resume.hero" },
+    { address = 0xD7AC, guest = "wBoyName+2", role = "boy_name", save_field = "resume.hero" },
+    { address = 0xD7AD, guest = "wBoyName+3", role = "boy_name", save_field = "resume.hero" },
+    { address = 0xD7AE, guest = "wGirlName", role = "girl_name", save_field = "resume.heroine" },
+    { address = 0xD7AF, guest = "wGirlName+1", role = "girl_name", save_field = "resume.heroine" },
+    { address = 0xD7B0, guest = "wGirlName+2", role = "girl_name", save_field = "resume.heroine" },
+    { address = 0xD7B1, guest = "wGirlName+3", role = "girl_name", save_field = "resume.heroine" },
     { address = 0xD7B2, guest = "wHPLow", role = "hp_low", save_field = "player_vitals.current_hp_low" },
     { address = 0xD7B3, guest = "wHPHigh", role = "hp_high", save_field = "player_vitals.current_hp_high" },
     { address = 0xD7B4, guest = "wMaxHPLow", role = "max_hp_low", save_field = "player_vitals.max_hp_low" },
@@ -137,12 +137,12 @@ DURABLE[#DURABLE + 1] = { address = 0xD4A8, guest = "wDialogY", role = "resume_r
 DURABLE[#DURABLE + 1] = { address = 0xD4A9, guest = "wDialogW", role = "resume_tile_low", save_field = nil }
 DURABLE[#DURABLE + 1] = { address = 0xD4AA, guest = "wDialogH", role = "resume_tile_high", save_field = nil }
 DURABLE[#DURABLE + 1] = { address = 0xD4AB, guest = "wWindowBackgroundSaveBuffer",
-    role = "resume_player_form", save_field = nil }
-DURABLE[#DURABLE + 1] = { address = 0xD4AC, guest = "wMusic+1", role = "resume_music", save_field = nil }
+    role = "resume_player_form", save_field = "resume.form" }
+DURABLE[#DURABLE + 1] = { address = 0xD4AC, guest = "wMusic+1", role = "resume_music", save_field = "resume.music" }
 DURABLE[#DURABLE + 1] = { address = 0xD4AD, guest = "wWindowBackgroundSaveBuffer._09b",
-    role = "resume_metatile", save_field = nil }
+    role = "resume_metatile", save_field = "resume.tiles[1]" }
 DURABLE[#DURABLE + 1] = { address = 0xD4AE, guest = "wWindowBackgroundSaveBuffer._09b+1",
-    role = "resume_metatile_next", save_field = nil }
+    role = "resume_metatile_next", save_field = "resume.tiles[2]" }
 
 -- The guest's eight-byte resume record, read back out of getGraphicsAndMusicState's own writes.
 local RESUME_ROLES = {
@@ -170,6 +170,11 @@ local LOVE_FIELDS = {
     { field = "position", guest_address = nil, verdict = "adaptation",
       note = "authored continuous-world coordinates, an adaptation of the guest's map/room/tile "
           .. "resume record rather than that record" },
+    { field = "resume.hero", guest_address = 0xD7AA, verdict = "durable" },
+    { field = "resume.heroine", guest_address = 0xD7AE, verdict = "durable" },
+    { field = "resume.form", guest_address = 0xD4AB, verdict = "durable" },
+    { field = "resume.music", guest_address = 0xD4AC, verdict = "durable" },
+    { field = "resume.tiles", guest_address = 0xD4AD, verdict = "durable" },
     { field = "player_vitals.current_hp", guest_address = 0xD7B2, verdict = "durable" },
     { field = "player_vitals.max_hp", guest_address = 0xD7B4, verdict = "durable" },
     { field = "player_mana.current_mana", guest_address = 0xD7B6, verdict = "durable" },

@@ -1,0 +1,119 @@
+-- A save brings back how the player stood: names, song, the tiles under the feet, the companion the script flags name,
+-- the mount and the boat on its water, through the shipping App and the save's own text.
+local Activation = require("love.app.room_story_activation_selftest")
+local App = require("love.app")
+local Follower = require("love.app.follower")
+local MapArt = require("love.assets.map_art")
+local RoomFlow = require("love.app.room_flow")
+local RoomTileMutation = require("love.game.room_tile_mutation")
+local SaveCodec = require("love.game.save_codec")
+local SaveResume = require("love.app.save_resume")
+local SessionLifecycle = require("love.app.session_lifecycle")
+local SessionSnapshot = require("love.game.session_snapshot")
+
+local Selftest = {}
+
+local function saved(app)
+    local captured = SessionSnapshot.capture(app, SaveResume.capture(app))
+    assert(captured.ok, captured.error)
+    local encoded = SaveCodec.encode(captured.snapshot, 1)
+    assert(encoded.ok, encoded.error)
+    local decoded = SaveCodec.decode(encoded.bytes)
+    assert(decoded.ok, decoded.error)
+    return decoded.snapshot, encoded.bytes
+end
+
+local function load_save(app, snapshot)
+    local restored = SessionLifecycle.restore_save(app, snapshot)
+    assert(restored.ok, restored.error)
+    Activation.finish_story(app)
+end
+
+local function flags(set)
+    local bytes = {}
+    for index = 1, 16 do bytes[index] = set[index - 1] or 0 end
+    return { script_flags = bytes }
+end
+
+local function assert_companions()
+    local cases = { { {}, nil }, { { [0x0A] = 0x40 }, 1 }, { { [0x0A] = 0x21 }, 2 }, { { [0x0A] = 0x01 }, 7 },
+        { { [0x0A] = 0x80 }, nil }, { { [0x0B] = 0x80 }, 9 }, { { [0x0B] = 0x80, [0x04] = 0x40 }, 8 } }
+    for _, case in ipairs(cases) do assert(SaveResume.companion(flags(case[1])) == case[2], "02:73B2's order") end
+end
+
+-- An open metatile other than the one there.
+local function other_open_tile(app, current)
+    for metatile, word in ipairs(app.map_collision.metatile_attributes) do
+        if metatile - 1 ~= current and RoomTileMutation.open_land(word) and word < 0x4000 then return metatile - 1 end
+    end
+end
+
+local function assert_standing(app)
+    local room, cell = app.room_session.active_room, SaveResume.cells_under(app)[1]
+    local function under() return MapArt.room(app.room_art_runtime:current(), room.x, room.z)[cell.y * 10 + cell.x + 1] end
+    local drawn = under()
+    local dug = assert(other_open_tile(app, drawn))
+    assert(RoomTileMutation.apply(app.room_art_runtime, app.map_collision.metatile_attributes, app.world, room,
+        { tile = dug, x = cell.x, y = cell.y }).ok)
+    app.message_controller:set_names("DUKE", "ELL")
+    assert(app.audio_session:music_request(5).ok)
+    assert(app.progression:set_script_flag(0x51, true).ok)
+    assert(app.audio_session:play_jingle(0x1C).ok, "a jingle is not the place's song")
+    local snapshot, bytes = saved(app)
+    assert(snapshot.resume.music == 5 and snapshot.resume.tiles[1] == dug)
+    app.message_controller:set_names(nil, nil)
+    assert(app.audio_session:music_request(9).ok)
+    load_save(app, snapshot)
+    local names, follower = app.message_controller.names, Follower.current(app)
+    assert(names.hero == "DUKE" and names.heroine == "ELL")
+    assert(under() == dug and dug ~= drawn, "the dug tile stays dug under the player")
+    assert(follower and follower.actor_id == 1 and follower.runtime_slot == 0
+        and follower.position.x == app.simulation.position.x, "the companion stands with the player")
+    -- A save of before says nothing of all this and still loads.
+    local old = bytes:gsub("hero.*$", "")
+    old = SaveCodec.decode(old .. "checksum=" .. string.format("%08x", SaveCodec.hash(old)) .. "\n")
+    assert(old.ok and old.snapshot.resume == nil, old.error)
+    load_save(app, old.snapshot)
+    assert(app.message_controller.names.hero == nil and under() == drawn and Follower.current(app))
+end
+
+local function water_place(app)
+    for z = 1, app.map_collision.height * 8 - 1 do
+        for x = 1, app.map_collision.width * 10 - 1 do
+            local at = { x = x, z = z }
+            at.y = app.simulation.water:ground_at(at)
+            if at.y and not app.world:ground_at(at) and x % 10 > 1 and x % 10 < 9 and z % 8 > 1 then return at end
+        end
+    end
+end
+
+local function assert_mounted(app)
+    app.simulation.form = "chocobo"
+    load_save(app, (saved(app)))
+    assert(app.simulation.form == "chocobo" and app.simulation.speed == 2 and Follower.current(app).out_of_view,
+        "the companion is out of sight under its rider")
+    app.simulation.form = "chocoboat"
+    app.simulation.position = assert(water_place(app), "map $00 has water")
+    assert(RoomFlow.activate(app, true).ok)
+    Activation.finish_story(app)
+    local afloat = saved(app)
+    app.simulation.form = "normal"
+    load_save(app, afloat)
+    assert(app.simulation.form == "chocoboat" and app.world:ground_at(app.simulation.position) == nil
+        and app.simulation.water:ground_at(app.simulation.position), "the boat is back on its water")
+    app:update(App.FIXED_STEP_SECONDS)
+    afloat.resume.form = "normal"
+    assert(not SessionSnapshot.restore(app, afloat).ok, "nobody stands on water")
+end
+
+function Selftest.run(filesystem, rom)
+    assert_companions()
+    local app = Activation.unharmed(Activation.new_session(filesystem, rom))
+    Activation.finish_story(app)
+    assert_standing(app)
+    assert_mounted(app)
+    print("save resume: names, song, the two tiles underfoot, the flags' companion, the mount and the boat come back")
+    return true
+end
+
+return Selftest

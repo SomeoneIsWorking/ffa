@@ -11,6 +11,7 @@ local AudioSession = require("love.game.audio_session")
 local RomStore = require("love.assets.rom_store")
 local SaveStore = require("love.game.save_store")
 local SaveController = require("love.game.save_controller")
+local SaveResume = require("love.app.save_resume")
 local SessionSnapshot = require("love.game.session_snapshot")
 local NativeMenu = require("love.game.native_menu")
 local TitleScreen = require("love.game.title_screen")
@@ -127,7 +128,7 @@ function App.new(filesystem, arguments)
         return PlayerCombat.refresh_from_inventory(app.player_combat, app.inventory, app.player_stats.values)
     end)
     app.save_controller = SaveController.new(save_store,
-        function() return SessionSnapshot.capture(app) end,
+        function() return SessionSnapshot.capture(app, SaveResume.capture(app)) end,
         function(snapshot) return SessionLifecycle.restore_save(app, snapshot) end)
     app.title_screen = TitleScreen.new(save_store, function(choice)
         return SessionLifecycle.start(app, choice)

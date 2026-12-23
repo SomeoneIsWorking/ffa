@@ -1,4 +1,5 @@
 local Simulation = require("love.game.simulation")
+local PlayerForm = require("love.game.player_form")
 local PlayerStatus = require("love.game.player_status")
 local Progression = require("love.game.progression")
 local Inventory = require("love.game.inventory")
@@ -34,6 +35,10 @@ local OPTIONAL_FIELDS = {
     facing = true, will = true, status_duration = true, status_tick = true,
     random_state = true, inventory_powers = true,
 }
+-- How the player stood there, which saves from before plan 0193 lack: the names, the form, the song and the two
+-- metatiles of the resume record.
+local RESUME_FIELDS = { hero = true, heroine = true, form = true, music = true, resume_tiles = true }
+for key in pairs(RESUME_FIELDS) do OPTIONAL_FIELDS[key] = true end
 
 local function failure(message)
     return { ok = false, error = message }
@@ -173,6 +178,22 @@ local function validate_inventory(inventory)
     return { ok = true }
 end
 
+local function validate_resume(resume)
+    if type(resume) ~= "table" then return failure("save resume state must be a table") end
+    for _, key in ipairs({ "hero", "heroine" }) do
+        local name = resume[key]
+        if name ~= nil and (type(name) ~= "string" or #name < 1 or #name > 4 or name:find("[%c\128-\255]")) then
+            return failure("save name is not one to four letters")
+        end
+    end
+    if resume.form ~= nil and not PlayerForm.is_valid(resume.form) then return failure("save form is unknown") end
+    if resume.music ~= nil and not is_u8(resume.music) then return failure("save music is not a byte") end
+    if resume.tiles ~= nil and not valid_array(resume.tiles, 2) then
+        return failure("save resume tiles must be two metatiles")
+    end
+    return { ok = true }
+end
+
 function SaveCodec.validate(snapshot)
     if type(snapshot) ~= "table" or snapshot.version ~= SaveCodec.VERSION then
         return failure("save snapshot schema version is unsupported")
@@ -216,6 +237,10 @@ function SaveCodec.validate(snapshot)
     if not progression_result.ok then return progression_result end
     local inventory_result = validate_inventory(snapshot.inventory)
     if not inventory_result.ok then return inventory_result end
+    if snapshot.resume ~= nil then
+        local resume_result = validate_resume(snapshot.resume)
+        if not resume_result.ok then return resume_result end
+    end
     if snapshot.random ~= nil then
         local random = snapshot.random
         if type(random) ~= "table" or not is_u8(random.state0) or not is_u8(random.state1) then
@@ -266,6 +291,11 @@ function SaveCodec.encode(snapshot, generation)
     if not is_integer(generation) or generation < 1 or generation > 0x7FFFFFFF then
         return failure("save generation is outside its bounded range")
     end
+    local resume, lines = snapshot.resume or {}, {}
+    for _, key in ipairs({ "hero", "heroine", "form", "music" }) do
+        if resume[key] ~= nil then lines[#lines + 1] = key .. "=" .. resume[key] .. "\n" end
+    end
+    if resume.tiles then lines[#lines + 1] = "resume_tiles=" .. array_values(resume.tiles) .. "\n" end
     local body = table.concat({
         SaveCodec.MAGIC,
         "version=" .. SaveCodec.VERSION,
@@ -288,7 +318,7 @@ function SaveCodec.encode(snapshot, generation)
             snapshot.inventory.equipped_helm_id, snapshot.inventory.equipped_armor_id,
             snapshot.inventory.equipped_shield_id, snapshot.inventory.equipped_item_id }, ","),
         "",
-    }, "\n")
+    }, "\n") .. table.concat(lines)
     local encoded = body .. "checksum=" .. string.format("%08x", SaveCodec.hash(body)) .. "\n"
     if #encoded > SaveCodec.MAX_BYTES then
         return failure("save exceeds the bounded private size")
@@ -400,6 +430,16 @@ function SaveCodec.decode(encoded)
     end
     local equipped, equipped_error = split_numbers(fields.equipped or "", 6, "save equipped IDs")
     if not equipped then return failure(equipped_error) end
+    local tiles
+    if fields.resume_tiles ~= nil then
+        local tiles_error
+        tiles, tiles_error = split_numbers(fields.resume_tiles, 2, "save resume tiles")
+        if not tiles then return failure(tiles_error) end
+    end
+    local resume = {}
+    for key in pairs(RESUME_FIELDS) do resume[key] = fields[key] end
+    resume.music, resume.resume_tiles, resume.tiles = tonumber(fields.music), nil, tiles
+    if fields.music ~= nil and not resume.music then return failure("save music is not a number") end
     local flags = tonumber(fields.status_flags)
     if not is_u8(flags) then
         return failure("save status flags are invalid")
@@ -432,7 +472,7 @@ function SaveCodec.decode(encoded)
         random = random and { state0 = random[1], state1 = random[2] } or nil,
         progression = { level = progression_values[1], experience = progression_values[2],
             money = progression_values[3], script_flags = script_flags },
-        inventory = decoded_inventory }
+        inventory = decoded_inventory, resume = next(resume) and resume or nil }
     local valid = SaveCodec.validate(snapshot)
     if not valid.ok then
         return valid

@@ -62,6 +62,24 @@ function Follower.give(app, actor_id)
     return app.npc_runtime:attach_actor(created.entry)
 end
 
+-- A loaded save's companion, `actor_id` or nobody, in record 0 of the area the load leaves: the room it enters
+-- takes it over as any room does (RoomSession:new_lifecycle).
+function Follower.rejoin(app, actor_id)
+    local current = app.room_session and app.room_session.current
+    if not current then return failure("a loaded save has no area to bring its companion from") end
+    local lifecycle = current.lifecycle
+    for _, entry in ipairs(lifecycle.entries) do
+        if entry.active ~= false then
+            local released = lifecycle:release_source_actor(entry.object_id)
+            if not released.ok then return released end
+        end
+    end
+    if not actor_id then return { ok = true } end
+    local at = app.simulation.position
+    return lifecycle:add_source_actor(app.room_session.npcs, { kind = "source_npc", actor_id = actor_id,
+        position = { x = at.x, y = at.y, z = at.z }, direction = "south", direction_index = 3, initial_direction = 8 })
+end
+
 -- hideFollower 00:28D5, when the player mounts it.
 function Follower.hide(app)
     local follower = Follower.current(app)
