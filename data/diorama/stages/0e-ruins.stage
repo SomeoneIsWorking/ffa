@@ -1,0 +1,102 @@
+# The buried court: map $0E, rooms (5..7, 7), designed by hand (docs/plans/0188-hand-designed-3d-map.md, README.md beside this file).
+# A hole in the desert of 00-north.stage (7,0) leads down here, and the stair in the south-west corner on to 04(5,7).
+#
+# How FFA's picture was read
+# - Six columns ($2e, $3e) stand free before a wall whose bricks ($50, over a skirting $51) have fallen from the rock ($12) here and there.
+#   They rise out of the picture, so they are taller than the wall. $18 is the old paving, $00 the ground between.
+# - $13 is a stair of four from the desert. $30 and $75 are a parapet with merlons along the court's south edge.
+# What was decided
+# - The desert lies four over the court and slides in at both ends. South of the parapet a second court lies deeper, all but buried.
+# - The stair in the parapet's gap goes down to a sunken landing. Its door is FFA's touch, and leads inside.
+# - Invented: the capitals, the broken columns, the fallen drums, the dunes, and what grows on the desert above.
+stage ruins map=0e rooms=5,7:7,7 origin=38,46 colours=hillside apart=1
+
+colour village $98
+colour castle  $1f $55 $58 $d8
+colour rock    $11 $12 $21
+
+#    letter name        level picture row ground
+area a ruin-ground      0     $05  0  walk
+area p ruin-paving      0     $98  0  walk
+area T ruin-mouth       4     $98  3  walk
+area r ruin-stairfoot   0     $98  -  rock
+area q ruin-wellfoot  -1     $98  -  rock
+area b ruin-landing    -1     $98  0  walk
+area P ruin-parapet     0.55  $58  -  rock face=$55
+area w ruin-well        0.2   $58  -  rock face=$55
+area H ruin-desert      4     $05  -  rock
+area h ruin-bank        2.2   $05  -  rock
+area s ruin-slide       1     $05  -  rock
+area W ruin-old-wall   -1.6   $58  -  rock face=$55
+area V ruin-old-footing -2.4  $58  -  rock face=$55
+area o ruin-low-paving -3     $98  -  rock
+area L ruin-low-court  -3     $05  -  rock
+
+#        x 38        48        58        68        78        88        
+#          |         |         |         |         |         |
+plan 46  HHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHH
+plan 47  HHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHH
+plan 48  HHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHH
+plan 49  HHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHH
+plan 50  HHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHH
+plan 51  HHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHH
+plan 52  HHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHH
+plan 53  HHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHH
+plan 54  HHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHH
+plan 55  HHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHH
+plan 56  HHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHH
+plan 57  HHHHHHHhhhhhHHHHHHHHHHHHHHHHHHHHHHHHHHHTHHHHhhhHHHHHHHH
+plan 58  HHHHHHhhssssHHHHHHHHHHHHHHHHHHHHHHHHHHHTHHssshhHHHHHHHH
+plan 59  HHHHHHhhssssHHHHHHHHHHHHHHHHHHHHHHHHHHHrHHsssshhHHHHHHH
+plan 60  HHHHHHhsssssraappppaaaaapaaaapaappppaaaaarsssshhHHHHHHH
+plan 61  HHHHHHhhsssspaaappppppaaaapppppppppppppaapssssshhHHHHHH
+plan 62  HHHHHhhhssssPaPaaaappppppppppaaaaaaaappppPsssshhhHHHHHH
+plan 63  HHHHHhhhhsssPqPPPPPPPPPPPPPPPPPPPPPPPPPPPPsshhhhhHHHHHH
+plan 64  LLLLHhhhhLLLwbwLLLLLLLLLLLLLLLLLLLLLLLLLLLLLhhhhhhLLLLL
+plan 65  LLLLhhhhLLLLwwwLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLhhhhLLLLL
+plan 66  LLLLhhLLLLLLLLLLLLLLoooLLLLLLLLooooLLLLLLLLLLLLLhhLLLLL
+plan 67  LLLLhLLLLLLLLLLLLLoooooooooLLLoooooooLLooooLLLLLLLLLLLL
+plan 68  LLLLLLLLLLLLLLLLoooooooooooooooooooooooooooLLLLLLLLLLLL
+plan 69  LLLLLLVVVWWLLWLLLLooooooLoooooooooLLLooooLLLLLLLLLLLLLL
+plan 70  LLLLLLLLLLLLLLLLLLLoooLLLLLLooooLLLLLLLLLLLLLLLLLLLLLLL
+plan 71  LLLLLLLLLLLLLLLLLLLLLLLLLLVLLLLLLLLLLLLLLLLLLLLLLLLLLLL
+plan 72  LLLLLLLLLLLLLLLLLLLLLLLLLLWLLLLLLLLLLLLLLLLLLLLLLLLLLLL
+plan 73  LLLLLLLLLLLLLLLLLLLLLLLLLLWWWWWWWVVLLLLLLLLLLLLLLLLLLLL
+plan 74  LLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLL
+plan 75  LLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLL
+plan 76  LLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLL
+plan 77  LLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLL
+plan 78  LLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLL
+
+wedge 44 57 se h  83 58 sw s  85 58 sw h  45 59 se s  84 60 sw s  86 60 sw h  43 61 se h  45 61 ne s
+wedge 84 62 nw s  46 63 ne s  82 63 nw s  87 63 sw h  42 64 se h  46 64 se L  82 64 sw L  45 65 se L
+wedge 84 65 sw L  43 66 se L  86 66 sw L  87 66 se L  42 67 sw L
+
+climb stairs 77 58 T a depth=1    # 4 tiles, from the desert
+climb stairs 51 62 a b depth=1    # 1 tile
+
+# The bricks that still hold, cell by cell, as FFA draws them.
+facing 50 59 3 2 3 1 2 3 2 2 1 3 2 1 2 3 1 2 1 3 3 2 2 1 3 1 1 3 2
+facing 78 59 3 3
+
+column 50 61 5.4
+column 56 60 5.4
+column 62 60 5.4
+column 67 60 3.6 broken
+column 73 60 5.4
+column 79 61 5.4
+battlement 53 63 79 63 s
+
+# The low court: a second row of columns, and drifts over it.
+column 57 68 2.6 broken
+column 63 68 3.1 broken
+column 69 68 1.4 broken
+column 75 68 2.9 broken
+column 81 69 0.8 broken
+stone 59.4 69.3 0.5  60.2 70 0.35  66.4 67.6 0.45  71.8 69.8 0.55  77.6 70.4 0.4  54.6 67.4 0.4
+dune 45 73 6 2.2 1.3  58 74.5 5 1.6 0.9  76 74.5 5 1.8 1.1  86 71.5 5 2 1.4
+# The slides at either end, and the desert above.
+dune 54 50 6 1.8 1  68 49 7 1.7 1.2  84 52 5 2 1.1  42 53 3.5 2 0.9
+stone 80.7 62.4 0.55  49.3 61.4 0.5  48.6 62.6 0.35  81.6 60.6 0.4  47.4 60.4 0.3  82.4 61.3 0.3
+aloe 46 49  60 53  64 51  72 52  75 54  80 50  88 56  40 58  90 62  52 55
+aloe 53 72 67 71  79 74  90 75  44 75

@@ -198,7 +198,8 @@ end
 StageGeometry.top_polygons = top_polygons
 
 function Builder:top(x, z, cell, area)
-    if area.kind == "water" then
+    -- The brink and the foot of a fall the hero is dropped down are ground to the story and water to the eye.
+    if area.kind == "water" or area.growth == "flood" then
         self.water_tops[#self.water_tops + 1] = { x = x, z = z, cell = cell, area = area }
         return
     end

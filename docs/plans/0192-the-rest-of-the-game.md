@@ -61,6 +61,8 @@ FFA composes these 521 rooms of one shell, four ways out and about fifty kinds o
   stairs that a story uncovers are therefore seen at once, and FFA's own tiles alone say where one walks. This is no conversion of FFA's pictures: a tile names a thing, it does not shape one.
 - `love/app/dungeon_selftest.lua` holds every room to that; `tools/capture_scene.py dungeon-NAME[-PAGE] --colour colour` draws a dungeon's rooms side by side.
 
+Map $0E is done: `town_reach_selftest` walks its new places from FFA's landings to their ways out.
+
 Progress: the kit and all 68 dungeons' looks are done; dressing the rooms by hand is under way.
 
 Caves dressed: bone-crypt, cliff-cave, cliff-hollow, cove-cave, crab-cave, falls-cave, fang-caves, fire-caves, garudas-lair, golems-pass, gorge-cave, ice-caves,
