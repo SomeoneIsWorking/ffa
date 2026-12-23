@@ -65,10 +65,14 @@ end
 function Floors.paving(builder, x, z)
     ground(builder, "earth", 3, x, z)
     slab(builder, "earth", 2, x, x + 1, z, z + 1, 83)
-    if chance(x, z, 80) < 0.04 then
-        local light = builder:light(x + 0.5, 0, z + 0.5)
-        Paint.bar(builder, "earth", 3, light, x + 0.1, LAYER * 3, z + 0.75, x + 0.42, LAYER * 3, z + 0.5, 0.025, true)
-        Paint.bar(builder, "earth", 3, light, x + 0.42, LAYER * 3, z + 0.5, x + 0.55, LAYER * 3, z + 0.08, 0.025, true)
+    if chance(x, z, 80) < 0.03 then
+        -- No two cracks alike: from one side to another, bent on the way.
+        local light, ax, az = builder:light(x + 0.5, 0, z + 0.5), x + 0.05 + 0.2 * chance(z, x, 96), z + 0.1 + 0.8 * chance(x, z, 97)
+        for part = 1, 3 do
+            local bx, bz = ax + 0.12 + 0.16 * chance(x, z + part, 98), math.max(z + 0.06, math.min(z + 0.94, az + (chance(x + part, z, 99) - 0.5) * 0.7))
+            Paint.bar(builder, "earth", 3, light, ax, LAYER * 3, az, bx, LAYER * 3, bz, 0.03 - part * 0.004, true)
+            ax, az = bx, bz
+        end
     end
 end
 

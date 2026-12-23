@@ -25,6 +25,6 @@ KIND    COLUMN ROW WIDTH DEPTH a broad piece on the floor
   cupboard curtain trophy coffin rack relief fountain starchart map gauge sun glyphs blocked vines` (`love/render/kit_hangings.lua`). A `hearth` and a `blocked`
   arch are two cells wide. On `ashlar`, `marble` and `hull` the pilasters stand at columns 2, 4, 6 and 8, on `panel` at 1, 3, 7 and 9: a thing given a bay's whole width hangs in its middle.
 - Laid: `puddle stain crack moss tuft scatter mushrooms straw bones papers petals shards drain mat coil`. What lies on the floor is flat and in nobody's way.
-- Broad: `rug inlay star tree rill chalk drift` (`love/render/kit_inlays.lua`). They run on under what stands on the floor and stop at what is sunk or laid in it by FFA.
+- Broad: `rug inlay star tree rose moon ripple rill chalk drift` (`love/render/kit_inlays.lua`). They run on under what stands on the floor and stop at what is sunk or laid in it by FFA.
 - Columns run 0-9 and rows 0-7; the room's own floor is columns 1-8, rows 1-6. A door in the far wall takes columns 4 and 5. Nothing hangs over a door or over stairs that go up
   at the far wall, and nothing lies on a cell FFA has something on. `love/app/dungeon_selftest.lua` checks this.

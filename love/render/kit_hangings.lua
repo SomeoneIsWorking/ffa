@@ -242,7 +242,7 @@ end
 function Hung.starchart(self, x, z, thing)
     local size, y, at = thing.width > 1 and 0.66 or 0.42, 1.42, z + OUT
     local light = self:light(x, 1.4, z + 0.4)
-    for ring, look in ipairs({ { "gold", 3, 1 }, { "gold", 1, 0.95 }, { "glow", 3, 0.86 }, { "gold", 2, 0.66 }, { "glow", 3, 0.63 }, { "gold", 2, 0.4 }, { "glow", 3, 0.37 } }) do wheel(self, look[1], look[2], light, x, y, at + ring * LAYER, size * look[3], 20) end
+    for ring, look in ipairs({ { "gold", 3, 1 }, { "gold", 1, 0.95 }, { "glass", 3, 0.86 }, { "gold", 2, 0.66 }, { "glass", 3, 0.63 }, { "gold", 2, 0.4 }, { "glass", 3, 0.37 } }) do wheel(self, look[1], look[2], light, x, y, at + ring * LAYER, size * look[3], 20) end
     for star = 0, 11 do local angle, out = star * 2.4, size * (0.45 + 0.36 * chance(star, 5, 521)); wheel(self, "bone", 0, BRIGHT, x + math.cos(angle) * out, y + math.sin(angle) * TALL * out, at + LAYER * 8, 0.018 + 0.012 * (star % 3 == 0 and 1 or 0), 4) end
     for _, planet in ipairs({ { 0.7, 0.65, "cloth", 1 }, { 2.9, 0.65, "glass", 1 }, { 4.4, 0.39, "bone", 0 } }) do wheel(self, planet[3], planet[4], BRIGHT, x + math.cos(planet[1]) * size * planet[2], y + math.sin(planet[1]) * TALL * size * planet[2], at + LAYER * 9, size * 0.1, 8) end
     for ray = 0, 7 do local angle = ray * math.pi / 4; bar(self, "gold", 1, BRIGHT, x, y, at + LAYER * 9, x + math.cos(angle) * size * 0.27, y + math.sin(angle) * TALL * size * 0.27, at + LAYER * 9, 0.035) end

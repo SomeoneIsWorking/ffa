@@ -241,7 +241,8 @@ function Laid.puddle(self, x, z)
 end
 function Laid.stain(self, x, z)
     local light = self:light(x + 0.5, 0, z + 0.5)
-    for blot = 0, 4 do disc(self, "earth", 2, light, x + 0.3 + 0.45 * chance(x, blot, 371), LAYER * (3 + blot % 2), z + 0.3 + 0.4 * chance(z, blot, 372), 0.09 + 0.14 * chance(blot, x + z, 373), 8, 0.07 + 0.08 * chance(blot, z, 374)) end
+    local dark = self.kit.look.floor == "paving" and 3 or 2
+    for blot = 0, 4 do disc(self, "earth", dark, light, x + 0.3 + 0.45 * chance(x, blot, 371), LAYER * (3 + blot % 2), z + 0.3 + 0.4 * chance(z, blot, 372), 0.09 + 0.14 * chance(blot, x + z, 373), 8, 0.07 + 0.08 * chance(blot, z, 374)) end
 end
 function Laid.crack(self, x, z)
     local light, ax, az = self:light(x + 0.5, 0, z + 0.5), x + 0.05, z + 0.2 + 0.4 * chance(x, z, 381)

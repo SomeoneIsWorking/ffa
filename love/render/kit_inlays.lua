@@ -128,6 +128,31 @@ function Broad.tree(self, x0, x1, z0, z1)
     for fruit = 0, 5 do local spot = at(-0.38 + fruit * 0.15, -0.2 - 0.18 * (fruit % 2) + (fruit > 3 and 0.1 or 0)); oval(self, "gold", 0, 10, spot[1], spot[2], 0.05, 0.05, 6) end
 end
 
+-- A rose, petal over petal.
+function Broad.rose(self, x0, x1, z0, z1)
+    local cx, cz, across, deep = field(self, x0, x1, z0, z1, { { "trim", 3, 1 }, { "trim", 1, 0.965 }, { "trim", 3, 0.88 }, { "leaf", 3, 0.85 } })
+    for leaf = 0, 7 do local angle = (leaf + 0.5) * math.pi / 4; lay(self, "leaf", 2, 5, { { cx + math.cos(angle - 0.2) * across * 0.5, cz - math.sin(angle - 0.2) * deep * 0.5 }, { cx + math.cos(angle) * across * 0.82, cz - math.sin(angle) * deep * 0.82 }, { cx + math.cos(angle + 0.2) * across * 0.5, cz - math.sin(angle + 0.2) * deep * 0.5 } }) end
+    for ring, look in ipairs({ { 0.44, 0.25, 8, 2 }, { 0.27, 0.2, 6, 1 } }) do
+        for pass = 0, 1 do for petal = 0, look[3] - 1 do
+            local angle, size = (petal + ring * 0.5) * 2 * math.pi / look[3], look[2] - pass * 0.045
+            oval(self, "cloth", pass == 0 and 3 or look[4], 4 + ring * 2 + pass, cx + math.cos(angle) * across * look[1], cz - math.sin(angle) * deep * look[1], across * size, deep * size, 10)
+        end end
+    end
+    oval(self, "cloth", 3, 10, cx, cz, across * 0.17, deep * 0.17, 10); oval(self, "gold", 1, 11, cx, cz, across * 0.12, deep * 0.12, 10); oval(self, "gold", 0, 12, cx, cz, across * 0.06, deep * 0.06, 8)
+end
+
+-- The young moon in a ring of stars.
+function Broad.moon(self, x0, x1, z0, z1)
+    local cx, cz, across, deep = field(self, x0, x1, z0, z1, { { "trim", 3, 1 }, { "trim", 1, 0.965 }, { "trim", 3, 0.88 }, { "cloth", 3, 0.85 }, { "cloth", 2, 0.6 }, { "cloth", 3, 0.57 } })
+    oval(self, "trim", 1, 7, cx, cz, across * 0.45, deep * 0.45); oval(self, "trim", 0, 8, cx - across * 0.015, cz - deep * 0.015, across * 0.42, deep * 0.42); oval(self, "cloth", 3, 9, cx + across * 0.17, cz - deep * 0.05, across * 0.36, deep * 0.36)
+    for star = 0, 11 do local angle, size = star * math.pi / 6, star % 3 == 0 and 0.07 or 0.04; oval(self, "gold", star % 3 == 0 and 0 or 1, 7, cx + math.cos(angle) * across * 0.72, cz - math.sin(angle) * deep * 0.72, across * size, deep * size, 4) end
+end
+
+-- Rings going out over water from where something fell.
+function Broad.ripple(self, x0, x1, z0, z1)
+    field(self, x0, x1, z0, z1, { { "trim", 3, 1 }, { "trim", 1, 0.96 }, { "trim", 3, 0.86 }, { "glass", 2, 0.83 }, { "glass", 1, 0.7 }, { "glass", 2, 0.65 }, { "glass", 1, 0.5 }, { "glass", 2, 0.45 }, { "glass", 1, 0.29 }, { "glass", 0, 0.24 }, { "glass", 2, 0.12 } })
+end
+
 -- Water running along a channel of tiles, one cell wide either way.
 function Broad.rill(self, x0, x1, z0, z1)
     local along = x1 - x0 >= z1 - z0
