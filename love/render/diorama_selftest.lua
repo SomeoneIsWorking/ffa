@@ -1,4 +1,6 @@
 local Diorama = require("love.render.diorama")
+local IndoorPlace = require("love.render.indoor_place")
+local KitTiles = require("love.world.kit_tiles")
 local Projection = require("love.render.projection")
 local TerrainGeometry = require("love.render.terrain_geometry")
 local PropGeometry = require("love.render.prop_geometry")
@@ -6,6 +8,20 @@ local ColourScheme = require("love.render.colour_scheme")
 local Settings = require("love.app.settings")
 
 local Selftest = {}
+
+-- A hero half in the west wall's tiles is drawn against the wall, in the open doorway of rows 3 and 4 where it is.
+local function assert_beside_walls()
+    local tiles = {}
+    for cell = 1, 80 do
+        local column, row = (cell - 1) % 10, math.floor((cell - 1) / 10)
+        tiles[cell] = (column == 0 and row ~= 3 and row ~= 4 or column == 9) and 0x10 or column == 0 and 0x20 or 0
+    end
+    local art = { width = 1, height = 1, rooms = { tiles } }
+    local stage = { indoors = true, kit = { tiles = KitTiles.castle, x = 0, z = 0 } }
+    local function x(at, feet) return IndoorPlace.x(stage, art, { x = at, z = feet }) end
+    assert(x(1, 2) == 1.5625 and x(9, 2) == 8.4375 and x(5, 2) == 5 and x(1.25, 7) == 1.5625, "a wall hides no half of a sprite")
+    assert(x(1, 4.5) == 1 and x(9, 4.5) == 8.4375, "a doorway is walked through")
+end
 
 function Selftest.run()
     local world = {
@@ -159,6 +175,7 @@ function Selftest.run()
     local feet = Diorama.sprite_anchor(feet_world, { x = 8.5, y = 0, z = 63 })
     assert(feet.x == 8.5 and feet.y == 0.5 and feet.z == 63,
         "a sprite stands on its feet: FFA's object x is its centre and y its feet line, with no cell offset")
+    assert_beside_walls()
     return true
 end
 

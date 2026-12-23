@@ -4,6 +4,7 @@ local App = require("love.app")
 local BossFight = require("love.app.boss_fight")
 local LiveTiles = require("love.app.live_tiles")
 local Slide = require("love.game.object_slide")
+local PushObject = require("love.app.push_object")
 local Reach = require("love.game.navigation_reach")
 local RoomFlow = require("love.app.room_flow")
 local Simulation = require("love.game.simulation")
@@ -194,7 +195,7 @@ end
 function Player:path(far, reach, radius)
     local people = {}
     for _, object in ipairs(self.app.targets or {}) do
-        if object.position and object.active ~= false and math.floor((object.collision_flags or 0) / 16) == 8 then
+        if object.position and object.active ~= false and (PushObject.is_pushable(object) or math.floor((object.collision_flags or 0) / 16) == 8) then
             people[#people + 1] = object.position
         end
     end
@@ -390,7 +391,7 @@ function Player:spot(x, z, tile_x, tile_y)
     return { x = x * 10 + tile_x + 0.5, z = z * 8 + tile_y + 0.5 }
 end
 
--- One half-cell step; false when the player did not come to where it leads.
+-- One half-cell step; false when it led nowhere.
 function Player:step(direction)
     local start = self.app.simulation.position
     for _ = 1, Reach.LATTICE_TICKS do
@@ -591,7 +592,7 @@ end
 -- The four ways out of a castle's or a cave's room, in the order of its door bytes: where the player stands before the doorway.
 local SIDES = {
     { key = "right", dx = 1, dz = 0, x = 8.5, z = 4 }, { key = "left", dx = -1, dz = 0, x = 1.5, z = 4 },
-    { key = "up", dx = 0, dz = -1, x = 5, z = 1.5 }, { key = "down", dx = 0, dz = 1, x = 5, z = 6.5 },
+    { key = "up", dx = 0, dz = -1, x = 5, z = 1.5 }, { key = "down", dx = 0, dz = 1, x = 5, z = 7 },
 }
 for index, side in ipairs(SIDES) do side.index = index end
 
@@ -623,7 +624,11 @@ function Player:cross(side)
     local from = self:here()
     local x, z = from.room.x, from.room.z
     local function through() return not self:at(from.map, x, z) end
-    self:walk({ x = x * 10 + side.x, z = z * 8 + side.z }, 0.3)
+    local before = { x = x * 10 + side.x, z = z * 8 + side.z }
+    for _ = 1, 3 do
+        local off = self:walk(before, 0.3)
+        if through() or not off or off <= 0.3 or not self:break_rock(before) then break end
+    end
     for tick = 1, 240 do
         if through() then break end
         if self:busy() then self:settle() end

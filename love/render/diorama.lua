@@ -3,6 +3,7 @@
 local Diorama = {}
 local BossFigure = require("love.render.boss_figure")
 local ContactShadow = require("love.render.contact_shadow")
+local IndoorPlace = require("love.render.indoor_place")
 local PlayerRender = require("love.render.player")
 local Projection = require("love.render.projection")
 local StaticSceneGpu = require("love.render.static_scene_gpu")
@@ -60,23 +61,25 @@ function Diorama.sprite_anchor(world, position, stage)
 end
 
 -- Where a jumper's sprite stands and the ground under it. FFA draws a jump as a smaller Y, so the height comes off
--- the position's z first.
-function Diorama.jump_anchors(world, item, stage)
-    local height = math.max(0, item.jump_height or 0) / 16
+-- the position's z first. With the map's live `art` it stands beside an indoor wall, not half in it.
+function Diorama.jump_anchors(world, item, stage, art)
+    local height, position = math.max(0, item.jump_height or 0) / 16, item.position
+    if art and stage and stage.indoors then
+        position = { x = IndoorPlace.x(stage, art, position), y = position.y, z = position.z }
+    end
     if height == 0 then
-        local anchor = Diorama.sprite_anchor(world, item.position, stage)
+        local anchor = Diorama.sprite_anchor(world, position, stage)
         return anchor, anchor
     end
-    local position = item.position
     local ground = Diorama.sprite_anchor(world, { x = position.x, y = position.y, z = position.z + height }, stage)
     if not ground then return nil end
     return { x = ground.x, y = ground.y + height * Projection.UPRIGHT, z = ground.z, climbing = ground.climbing }, ground
 end
 
-local function draw_sprites(world, list, projection, colors, anchors, stage)
+local function draw_sprites(world, list, projection, colors, anchors, stage, art)
     for _, item in ipairs(list or {}) do
         if item.active ~= false and not item.out_of_view then
-            local anchor, ground = Diorama.jump_anchors(world, item, stage)
+            local anchor, ground = Diorama.jump_anchors(world, item, stage, art)
             if anchor then
                 if anchors and not ground.climbing then anchors[#anchors + 1] = ground end
                 sprite_gpu:draw(item, item.pose, anchor, projection, colors)
@@ -91,7 +94,7 @@ function Diorama.held_anchor(player_anchor, held)
         z = player_anchor.z + math.max(0, held.z) + 1 / 32 }
 end
 
-local function draw_attacks(world, list, player_anchor, projection, colors, stage)
+local function draw_attacks(world, list, player_anchor, projection, colors, stage, art)
     local flying = {}
     for _, item in ipairs(list or {}) do
         if not item.held then
@@ -100,7 +103,7 @@ local function draw_attacks(world, list, player_anchor, projection, colors, stag
             sprite_gpu:draw(item, item.pose, Diorama.held_anchor(player_anchor, item.held), projection, colors)
         end
     end
-    draw_sprites(world, flying, projection, colors, nil, stage)
+    draw_sprites(world, flying, projection, colors, nil, stage, art)
 end
 
 local function draw_boss(world, runtime, projection, colors, anchors, stage)
@@ -151,7 +154,7 @@ function Diorama.draw(world, player, width, height, props, actors, projectiles, 
     presentation)
     local scheme, settings = presentation.scheme, presentation.settings
     local stage = art and world:stage_at(player.position) or nil
-    local player_anchor, player_ground = Diorama.jump_anchors(world, player, stage)
+    local player_anchor, player_ground = Diorama.jump_anchors(world, player, stage, art)
     assert(player_anchor, "player has no authored presentation surface")
     local map = art and art.map or 0
     -- bank00 setDarkGraphicEffect writes one palette register per DMG surface from the player's
@@ -181,15 +184,15 @@ function Diorama.draw(world, player, width, height, props, actors, projectiles, 
         local anchors = {}
         if not player_ground.climbing then anchors[1] = player_ground end
         local standing = {}
-        draw_sprites(world, actors, projection, npc_colors, standing, stage)
-        draw_sprites(world, chests, projection, npc_colors, standing, stage)
+        draw_sprites(world, actors, projection, npc_colors, standing, stage, art)
+        draw_sprites(world, chests, projection, npc_colors, standing, stage, art)
         if presentation.boss then
             -- A struck boss flickers through the Dark status's own object palette, $bf (00:04BE).
             draw_boss(world, presentation.boss, projection, StatusPalette.object_colors(registers,
                 presentation.boss:flickers(), scheme:sprite_ramp("npc")), standing, stage)
         end
-        draw_sprites(world, projectiles, projection, projectile_colors, nil, stage)
-        draw_attacks(world, presentation.attacks, player_anchor, projection, projectile_colors, stage)
+        draw_sprites(world, projectiles, projection, projectile_colors, nil, stage, art)
+        draw_attacks(world, presentation.attacks, player_anchor, projection, projectile_colors, stage, art)
         for _, anchor in ipairs(standing) do anchors[#anchors + 1] = anchor end
         local pose = PlayerRender.pose(player.poses, player)
         if pose and not PlayerRender.hidden(player) then

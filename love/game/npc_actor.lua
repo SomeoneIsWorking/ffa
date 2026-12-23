@@ -136,7 +136,7 @@ function NpcActor:_begin_recoil()
         if math.floor(entry.direction / bit) % 2 == 1 then entry.direction = bit break end
     end
     local snapped = DeathChestPosition.nearest_authored(self.world, entry.position)
-    if snapped.ok then entry.position, entry.y = snapped.position, snapped.position.y end
+    if snapped.ok and not snapped.floorless then entry.position, entry.y = snapped.position, snapped.position.y end
 end
 
 -- `due` when the caller has counted the behaviour delay down to this tick already (a recoil in progress).

@@ -163,6 +163,24 @@ local function locked_door(rom)
     error("the locked door asks nothing")
 end
 
+-- 09(3,2)'s secret wall, shut or broken by the Mattock (docs/issues/0200).
+local function secret_wall(broken)
+    return function(rom)
+        local app = place(0x09, 32, 19)(rom)
+        assert(require("love.app.room_flow").activate(app, true).ok)
+        require("love.app.room_story_activation_selftest").finish_story(app)
+        assert(app.inventory:give_item(0x3E))
+        local function hold(key, ticks)
+            app.input:keypressed(key)
+            for _ = 1, ticks do app:update(app.FIXED_STEP_SECONDS) end
+            app.input:keyreleased(key)
+        end
+        hold("left", 40)
+        if broken then hold("s", 90) end
+        return app
+    end
+end
+
 RenderCapture.SCENES = {
     ["hill-whole"] = wide(74, 38, 34),
     ["hill-hut"] = hillside(68, 36),
@@ -193,6 +211,8 @@ RenderCapture.SCENES = {
     ["weapon-wheel"] = wheel("a"),
     ["magic-wheel"] = wheel("d"),
     ["locked-door"] = locked_door,
+    ["secret-wall-shut"] = secret_wall(false),
+    ["secret-wall-broken"] = secret_wall(true),
     topple = topple,
     ["topple-inn"] = topple_inn,
     cave = cave,

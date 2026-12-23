@@ -29,7 +29,10 @@ function Selftest.run()
     assert(nearest.ok and nearest.source.x == 64 and nearest.source.y == 48
         and nearest.position.x == 74 and nearest.position.y == 3 and nearest.position.z == 43)
     world.source_pixel_position = function() return { x = 156, y = 44 } end
-    assert(not Position.nearest_authored(world, position).ok)
+    assert(Position.nearest_authored(world, position).source.x == 152, "a chest stays in its room's picture")
+    world.floor_at = function() return nil end
+    nearest = Position.nearest_authored(world, position)
+    assert(nearest.ok and nearest.floorless and nearest.position.y == position.y, "a monster knocked off the ground leaves its chest there")
     return true
 end
 

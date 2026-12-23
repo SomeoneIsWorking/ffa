@@ -21,10 +21,13 @@ function Position.nearest_authored(world, authored)
     end
     local snapped = Collision.snap_position_to_nearest_tile_8px(source)
     if not snapped.ok then return snapped end
-    local x, y = snapped.position.x, math.min(snapped.position.y, Playfield.MAX_Y - 8)
+    local x = math.max(Playfield.MIN_X, math.min(snapped.position.x, Playfield.MAX_X))
+    local y = math.max(Playfield.MIN_Y, math.min(snapped.position.y, Playfield.MAX_Y - 8))
     local position = world:position_from_source(room, { x = x, y = y })
-    if not position then return failure("death-chest nearest tile has no authored floor in its room") end
-    return { ok = true, room = room, source = { x = x, y = y }, position = position }
+    -- A blow may have knocked the monster where nothing walks; FFA leaves its chest there all the same.
+    local floorless = position == nil or nil
+    position = position or { x = room.x * 10 + x / 16, y = authored.y, z = room.z * 8 + y / 16 }
+    return { ok = true, room = room, source = { x = x, y = y }, position = position, floorless = floorless }
 end
 
 return Position

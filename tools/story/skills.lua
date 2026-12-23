@@ -1,6 +1,7 @@
 -- What the scripted player does with its things: choosing them in the menu, using them on tiles, opening chests, buying.
 local MetatileAttributes = require("love.game.room_metatile_attributes")
 local NativeMenu = require("love.game.native_menu")
+local PushObject = require("love.app.push_object")
 
 local Skills = {}
 
@@ -12,15 +13,15 @@ end
 local PAGES = { [NativeMenu.ITEMS] = "item_definitions", [NativeMenu.MAGIC] = "spell_definitions",
     [NativeMenu.EQUIPMENT] = "equipment_definitions" }
 
--- The menu page and row that hold something by its name in the ROM; `kind` tells a set's pieces apart.
-local function find(player, name)
+-- The menu page and row that hold something by its name in the ROM; `kind` "item" tells the Bronze Key from bronze armour.
+local function find(player, name, kind)
     local menu = player.app.player_menu
     local page, cursor = menu.page, menu.cursor
     for candidate, definitions in pairs(PAGES) do
         menu.page = candidate
         for row, entry in ipairs(menu:entries()) do
             local definition = player.app.inventory[definitions][entry.id]
-            if definition and definition.name:match("^%s*(.-)%s*$") == name then
+            if definition and definition.name:match("^%s*(.-)%s*$") == name and (not kind or candidate == NativeMenu.ITEMS) then
                 menu.page, menu.cursor = page, cursor
                 return candidate, row, entry
             end
@@ -29,7 +30,7 @@ local function find(player, name)
     menu.page, menu.cursor = page, cursor
 end
 
-function Skills:has(name) return find(self, name) ~= nil end
+function Skills:has(name, kind) return find(self, name, kind) ~= nil end
 
 -- Chooses an item, a spell or gear in the menu, by the buttons.
 function Skills:equip(name)
@@ -71,6 +72,12 @@ local function tile_word(player, x, z, tile_x, tile_y)
         { x = x, z = z }, tile_x * 2, tile_y * 2)
 end
 
+-- Whether a tile is open floor just now.
+function Skills:is_open(x, z, tile_x, tile_y) return tile_word(self, x, z, tile_x, tile_y) % 0x40 >= 0x30 end
+
+-- How far into its room the player stands, in tiles.
+function Skills:here_x() return self.app.simulation.position.x - self:here().room.x * 10 end
+
 -- A tile that runs a script: stairs, a switch.
 local STAIRS = 0x8000
 
@@ -85,6 +92,40 @@ function Skills:switch(x, z, tile_x, tile_y, shows_x, shows_y)
         if tile_word(self, x, z, shows_x, shows_y) ~= before then self:forget() self:say("a switch at (%d,%d)", tile_x, tile_y) return end
     end
     self:fail("the switch (%d,%d) of (%d,%d) does nothing", tile_x, tile_y, x, z)
+end
+
+-- Pushes the room's statue, snowman or empty chest onto a tile, which holds the switch there down.
+function Skills:push(x, z, tile_x, tile_y)
+    local goal, turned = self:spot(x, z, tile_x, tile_y), false
+    local function object()
+        for _, target in ipairs(self.app.targets) do
+            if target.position and PushObject.is_pushable(target) then return target end
+        end
+        self:fail("nothing to push here")
+    end
+    for _ = 1, 24 do
+        local at = object().position
+        local dx, dz = goal.x - at.x, goal.z - at.z
+        if math.abs(dx) < 0.1 and math.abs(dz) < 0.1 then self:forget() self:say("pushed onto (%d,%d)", tile_x, tile_y) return end
+        local across = math.abs(dx) >= 0.1 and (not turned or math.abs(dz) < 0.1)
+        local way = across and { dx > 0 and 1 or -1, 0, dx > 0 and "right" or "left" } or { 0, dz > 0 and 1 or -1, dz > 0 and "down" or "up" }
+        self:walk({ x = at.x - way[1] * 1.3, z = at.z - way[2] * 1.3 }, 0.4)
+        local still = 0
+        for _ = 1, 400 do
+            local pushed, me = object().position, self.app.simulation.position
+            local off = across and goal.x - pushed.x or goal.z - pushed.z
+            if math.abs(off) < 0.05 or still > 40 or self:busy() then break end
+            local aside = across and pushed.z - me.z or pushed.x - me.x
+            if math.abs(aside) > 0.3 then self:tick(across and (aside > 0 and "down" or "up") or (aside > 0 and "right" or "left"))
+            else self:tick(way[3]) end
+            local after = object().position
+            still = after.x == pushed.x and after.z == pushed.z and still + 1 or 0
+        end
+        if self:busy() then self:settle() end
+        if still > 40 then turned = not turned end
+        if self:threat(2) then self:fight(900) end
+    end
+    self:fail("what is to be pushed onto (%d,%d) of (%d,%d) stays where it is", tile_x, tile_y, x, z)
 end
 
 -- Clears a rock or a tree: goes beside the tile, faces it and uses the weapon ("z") or the item ("c") until it changes.
@@ -117,6 +158,27 @@ function Skills:clear_tile(x, z, tile_x, tile_y, button, weapon)
     self:fail("tile (%d,%d) of (%d,%d) does not give way", tile_x, tile_y, x, z)
 end
 
+local ROCK = 2
+
+-- With the way to `target` in this room blocked, takes the Mattock to the rock in reach that lies nearest to it; false with none.
+function Skills:break_rock(target)
+    if not self:has("Mattok") then return false end
+    local room = self:here().room
+    local best, least
+    for tile_y = 0, 7 do
+        for tile_x = 0, 9 do
+            local word = tile_word(self, room.x, room.z, tile_x, tile_y)
+            if word % 0x40 < 0x30 and word % 8 == ROCK then
+                local spot = self:spot(room.x, room.z, tile_x, tile_y)
+                local off = math.abs(spot.x - target.x) + math.abs(spot.z - target.z)
+                local _, short = self:path(function(at) return math.abs(at.x - spot.x) + math.abs(at.z - spot.z) end, 1.3)
+                if not short and (not least or off < least) then best, least = { tile_x, tile_y }, off end
+            end
+        end
+    end
+    return best ~= nil and self:clear_tile(room.x, room.z, best[1], best[2], "s")
+end
+
 -- Swings the Chain at a post from a tile, over whatever lies between.
 function Skills:chain(x, z, tile_x, tile_y, button)
     for _ = 1, 6 do
@@ -133,14 +195,14 @@ function Skills:chain(x, z, tile_x, tile_y, button)
 end
 
 -- Opens the room's story chest, by walking into it.
-function Skills:open_chest(what)
+function Skills:open_chest(what, kind)
     for _ = 1, 120 do if self:person() then break end self:tick() end
     -- A fight may have run into the chest already.
     for _ = 1, what and 4 or 1 do
-        if what and self:has(what) then break end
+        if what and self:has(what, kind) then break end
         self:talk()
     end
-    if what and not self:has(what) then self:fail("the chest does not give %s", what) end
+    if what and not self:has(what, kind) then self:fail("the chest does not give %s", what) end
     self:say("found %s", what or "something")
 end
 
