@@ -2,6 +2,7 @@ local Simulation = {}
 Simulation.__index = Simulation
 local PlayerForm = require("love.game.player_form")
 local RoomObjectCollision = require("love.game.room_object_collision")
+local Slide = require("love.game.object_slide")
 local Walkability = require("love.world.walkability")
 
 Simulation.STEP = 1 / 16
@@ -90,7 +91,7 @@ function Simulation:snap_to_grid()
     if not projected then
         return { ok = false, error = "player snapped outside authored terrain" }
     end
-    self.position = projected
+    self.position, self.stride = projected, nil
     return { ok = true }
 end
 
@@ -99,7 +100,7 @@ end
 function Simulation:push(facing, pixels)
     local step, moved = STEPS[facing], 0
     self.tick_count = self.tick_count + 1
-    self.facing, self.walking = facing, false
+    self.facing, self.walking, self.stride, self.slide = facing, false, nil, nil
     local room = self.navigation.room_position and self.navigation:room_position(self.position)
     for _ = 1, pixels do
         local destination = { x = self.position.x + step.x, y = self.position.y, z = self.position.z + step.z }
@@ -154,6 +155,42 @@ local function copy_position(position)
     return { x = position.x, y = position.y, z = position.z }
 end
 
+local ACTIONS = { east = { right = true }, west = { left = true }, north = { up = true }, south = { down = true } }
+
+-- What moves the player this tick. A tile that carries it wins; a step once begun is walked to the next line of the 8px
+-- grid whatever the pad says (processPhysicsForObject 00:06AD), so the player always comes to stand on that
+-- grid, where FFA's tiles are asked.
+function Simulation:course(actions)
+    return ACTIONS[self.slide or self.stride] or actions
+end
+
+-- The move `course` answered: whether the player moved.
+function Simulation:walk(actions, pad)
+    if self.slide then
+        self.tick_count = self.tick_count + 1
+        local facing, moved = Simulation.requested_facing(pad) or self.facing, false
+        for _ = 1, Slide.SPEED do moved = self:_step(self.slide) or moved end
+        self.facing, self.walking, self.stride = facing, false, nil
+        return moved
+    end
+    local moved, way = self:tick(actions), Simulation.requested_facing(actions)
+    local along = way and (way == "east" or way == "west") and self.position.x or self.position.z
+    self.stride = moved and along * 16 % 8 ~= 0 and way or nil
+    return moved
+end
+
+-- Asks the tiles at each line of the grid the player comes to, and wherever it stands. `word_at` as in Slide.way.
+function Simulation:settle_slide(moved, word_at)
+    if self.stride then return end
+    local source = self.navigation:source_pixel_position(self.position)
+    if not source then return end
+    if self.slide and moved then
+        local along = (self.slide == "east" or self.slide == "west") and source.x or source.y
+        if along % 8 ~= 0 then return end
+    end
+    self.slide = Slide.way(source, moved and self.slide or nil, self.facing, word_at)
+end
+
 -- One tick of the pad: `speed` pixels, stopped by the first refused one. Answers whether it moved.
 function Simulation:tick(actions)
     self.tick_count = self.tick_count + 1
@@ -194,7 +231,7 @@ function Simulation:place(position)
         end
     end
     self.position = copy_position(position)
-    self.walking = false
+    self.walking, self.stride, self.slide = false, nil, nil
     return true
 end
 

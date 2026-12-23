@@ -1,0 +1,63 @@
+-- A step runs to the 8px grid once begun, and a carrying tile takes the player along, in the shipping App on the
+-- whirl of the marsh cave's room (0,1).
+local Activation = require("love.app.room_story_activation_selftest")
+local App = require("love.app")
+local RoomLoad = require("love.app.room_load")
+local Slide = require("love.game.object_slide")
+
+local Selftest = {}
+
+local function assert_ways()
+    local tiles = {}
+    local function word_at(x, y) return tiles[y * 20 + x] end
+    local function way(left, right, carried)
+        tiles[5 * 20 + 3], tiles[5 * 20 + 4] = left, right
+        return Slide.way({ x = 32, y = 48 }, carried, "north", word_at)
+    end
+    assert(way(0x4530, 0x4530) == "east" and way(0x5530, 0x5530) == "west" and way(0x6530, 0x6530) == "north"
+        and way(0x7530, 0x7530) == "south", "bits 12-13 are the way")
+    assert(way(0x0530, 0x4530) == nil and way(0x3530, 0x3530) == nil, "both tiles carry or none does; spikes do not")
+    assert(way(0x4530, 0x7530, "south") == "south" and way(0x4530, 0x7530) == "north",
+        "two ways keep the one it goes, or else the one it faces")
+end
+
+local function assert_stride(app)
+    local simulation = app.simulation
+    assert(simulation:snap_to_grid().ok)
+    simulation.slide = nil
+    local before = simulation.position
+    for key, axis in pairs({ right = "x", left = "x" }) do
+        app.input:keypressed(key)
+        app:update(App.FIXED_STEP_SECONDS)
+        app.input:keyreleased(key)
+        for _ = 1, 20 do app:update(App.FIXED_STEP_SECONDS) end
+        assert(simulation.position[axis] * 16 % 8 == 0 and not simulation.stride, "a tap ends on the grid")
+    end
+    assert(math.abs(simulation.position.x - before.x) <= 0.5, "a tap is one step of eight pixels")
+end
+
+local function assert_whirl(app)
+    local loaded = RoomLoad.place(app, { map = 0x0A, room_x = 0, room_y = 1, tile_x = 10, tile_y = 1 })
+    assert(loaded.ok, loaded.error)
+    app.room_story_session = nil
+    app.npc_runtime.actors = {}
+    local simulation, ways, facing = app.simulation, {}, app.simulation.facing
+    for _ = 1, 600 do
+        app:update(App.FIXED_STEP_SECONDS)
+        if simulation.slide then ways[simulation.slide] = true end
+    end
+    assert(ways.west and ways.south and ways.east and ways.north, "the whirl carries round all four sides")
+    assert(simulation.facing == facing, "it does not turn the one it carries")
+end
+
+function Selftest.run(filesystem, rom)
+    assert_ways()
+    local app = Activation.unharmed(Activation.new_session(filesystem, rom))
+    Activation.finish_story(app)
+    assert_stride(app)
+    assert_whirl(app)
+    print("player steps: a tap walks eight pixels, and the marsh cave's whirl carries round")
+    return true
+end
+
+return Selftest
