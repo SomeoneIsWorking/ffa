@@ -5,6 +5,9 @@
 local Stage = require("love.world.stage")
 local StageChasm = require("love.render.stage_chasm")
 local StageCastle = require("love.render.stage_castle")
+local StageCave = require("love.render.stage_cave")
+local StageFootbridge = require("love.render.stage_footbridge")
+local StageFrost = require("love.render.stage_frost")
 local StageFurniture = require("love.render.stage_furniture")
 local StageGrove = require("love.render.stage_grove")
 local StageHighland = require("love.render.stage_highland")
@@ -239,13 +242,18 @@ function Builder:face(area, x0, z0, x1, z1, top, bottom, face)
         end
         for row = 0, STONES - 1 do
             for column = 0, STONES - 1 do
-                StageModels.polygon(self, id, light((column + 0.5) / STONES, (row + 0.5) / STONES),
-                    { point(column, row), point(column + 1, row), point(column + 1, row + 1), point(column, row + 1) })
+                local along, up = (column + 0.5) / STONES, (row + 0.5) / STONES
+                if not (face.cave and StageCave.open(face.cave, x0 + (x1 - x0) * along, y0 + (y1 - y0) * up)) then
+                    StageModels.polygon(self, id, light(along, up),
+                        { point(column, row), point(column + 1, row), point(column + 1, row + 1), point(column, row + 1) })
+                end
             end
         end
     end
     if area.top == PICTURES.grass and not self.stage.indoors then
         StageModels.turf(self, x0, z0, x1, z1, top, self:light((x0 + x1) / 2 + out_x, top, (z0 + z1) / 2 + out_z))
+    elseif area.top == StageSnow.GROUND then
+        StageFrost.lip(self, x0, z0, x1, z1, top, self:light((x0 + x1) / 2 + out_x, top, (z0 + z1) / 2 + out_z))
     end
 end
 
@@ -298,11 +306,11 @@ function Builder:cell_faces(x, z, cell)
     local at = Stage.key(x, z)
     if own.level > bottom then
         if self.fall_faces[at] then
-            self.water_falls[#self.water_falls + 1] = { x = x, z = z + 1, top = own.level, bottom = bottom }
+            self.water_falls[#self.water_falls + 1] = { x = x, z0 = z + 1, z1 = z + 1, top = own.level, bottom = bottom }
         else
             self:outline(own, x, z + 1, x + 1, z + 1)
             self:face(own, x, z + 1, x + 1, z + 1, own.level, bottom,
-                { shade = stage.shaded[at] })
+                { shade = stage.shaded[at], cave = self.caves[at] })
         end
     end
     if cell.corner then
@@ -312,8 +320,12 @@ function Builder:cell_faces(x, z, cell)
         if north.level > south.level then
             local rising = cell.corner == "se" or cell.corner == "nw"
             local z0, z1 = rising and z + 1 or z, rising and z or z + 1
-            self:outline(north, x, z0, x + 1, z1)
-            self:face(north, x, z0, x + 1, z1, north.level, south.level, { shade = rising })
+            if north.kind == "water" and south.kind == "water" then
+                self.water_falls[#self.water_falls + 1] = { x = x, z0 = z0, z1 = z1, top = north.level, bottom = south.level }
+            else
+                self:outline(north, x, z0, x + 1, z1)
+                self:face(north, x, z0, x + 1, z1, north.level, south.level, { shade = rising })
+            end
         end
     end
 end
@@ -346,7 +358,7 @@ function Builder:dressing(art)
     for _, plant in ipairs(self.plants) do
         local tile = plant.row and TerrainArtGeometry.source_metatile(art, plant.x, plant.row)
         if not tile or tile == PICTURES[plant.kind] then
-            (StageModels[plant.kind] or StageVillage[plant.kind] or StageGrove[plant.kind] or StageHighland[plant.kind] or StageSnow[plant.kind])(self, plant, vertices)
+            (StageModels[plant.kind] or StageVillage[plant.kind] or StageGrove[plant.kind] or StageHighland[plant.kind] or StageSnow[plant.kind] or StageFrost[plant.kind])(self, plant, vertices)
         end
     end
     if art.base then
@@ -370,7 +382,7 @@ function StageGeometry.field(stage, art)
     local atlas = stage.indoors and TerrainArtGeometry.atlas(art) or TerrainArtGeometry.atlas(art, StageGeometry.CUTOUTS,
         StageGeometry.LIGHTENED, StageGeometry.MASKED)
     local field = { stage = stage, atlas = atlas, metatiles = art.metatiles, samples = {}, huts = {}, castles = {}, stairs = {},
-        fall_faces = {}, falls = {}, inks = {} }
+        fall_faces = {}, falls = {}, caves = {}, inks = {} }
     local lowest, highest = math.huge, -math.huge
     for _, area in pairs(stage.named) do
         lowest, highest = math.min(lowest, area.level), math.max(highest, area.level)
@@ -389,6 +401,9 @@ function StageGeometry.field(stage, art)
         for x = castle.x0, castle.x1 do
             for z = castle.z - castle.depth + 1, castle.z + 1 do field.castles[Stage.key(x, z)] = castle end
         end
+    end
+    for _, cave in ipairs(stage.caves) do
+        for x = cave.x, cave.x + cave.width - 1 do field.caves[Stage.key(x, cave.z)] = cave end
     end
     for _, climb in ipairs(stage.climbs) do
         if climb.kind == "stairs" then field.stairs[Stage.key(climb.x, climb.z)] = climb end
@@ -447,6 +462,8 @@ function StageGeometry.chunks(field)
     stand(stage.stones, StageModels, "stone", "x")
     stand(stage.vapours, StageChasm, "vapour", "x")
     stand(stage.highland, StageHighland, nil, "x")
+    stand(stage.caves, StageCave, "cave", "x")
+    stand(stage.footbridges, StageFootbridge, "footbridge", "x0")
     return chunks
 end
 
