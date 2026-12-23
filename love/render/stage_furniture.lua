@@ -7,19 +7,32 @@ local StageFurniture = {}
 
 -- FFA's indoor pictures ($xx metatiles of map $06's tileset).
 local PICTURES = { brazier = 0x16, bed_head = 0x0F, bed_foot = 0x1F, bench = { 0x17, 0x18, 0x19 }, bench_end = 0x62,
-    jar = 0x1A, stool = 0x0D, table = 0x1D, rug = 0x38, shutter = { 0x12, 0x13 } }
+    jar = 0x1A, stool = 0x0D, table = 0x1D, rug = 0x38, carpet = 0x36, crate = 0x26, shutter = { 0x12, 0x13 } }
 local PIXEL = 1 / 16
 local SIDES = 12
--- The room is dim and warm toward its brazier.
-local AMBIENT, GLOW, GLOW_REACH = { 0.80, 0.77, 0.75 }, { 0.22, 0.18, 0.08 }, 6
+-- Pictures whose slots carry the colours of what FFA leaves out: wood, red cloth, sky and glaze, flame and brass, leaves.
+local WOOD, CLOTH, SKY, BRASS, LEAF = 0x17, 0x38, 0x12, 0x16, 0x3B
+-- How far a layer lies before the one it is painted over.
+local LAYER = 0.012
+-- The room is dim, warm toward its braziers and pale before its windows.
+local AMBIENT = { 0.80, 0.77, 0.75 }
+local GLOW = { brazier = { 0.22, 0.18, 0.08, height = 1.2, reach = 6 }, window = { 0.17, 0.2, 0.23, height = 0.2, reach = 3.2, before = 1.2 } }
+-- Laid on the floor or hung on a wall: these throw no shade into a corner.
+local FLAT = { rug = true, carpet = true, shutter = true, window = true, shelf = true, arms = true, wares = true }
+local COUNTER = 0.72
+-- What hangs on a wall clears its rough stones by this.
+local HUNG = 0.14
 local CORNER, CORNER_REACH = 0.22, 0.4
 
 function StageFurniture.light(builder, x, y, z)
-    local glow = 0
+    local glow = { 0, 0, 0 }
     for _, thing in ipairs(builder.stage.things) do
-        if thing.kind == "brazier" then
-            local dx, dy, dz = x - thing.x - 0.5, y - thing.y - 1.2, z - thing.z - 0.5
-            glow = math.max(glow, 1 - math.sqrt(dx * dx + dy * dy + dz * dz) / GLOW_REACH)
+        local lamp = GLOW[thing.kind]
+        if lamp then
+            local dx, dy = x - thing.x - thing.width / 2, y - (lamp.before and 0 or thing.y) - lamp.height
+            local dz = z - thing.z - 0.5 - (lamp.before or 0)
+            local near = 1 - math.sqrt(dx * dx + dy * dy + dz * dz) / lamp.reach
+            for channel = 1, 3 do glow[channel] = math.max(glow[channel], lamp[channel] * near) end
         end
     end
     local shade = 1
@@ -28,7 +41,7 @@ function StageFurniture.light(builder, x, y, z)
         local at_x, at_z = x + math.cos(angle) * CORNER_REACH, z + math.sin(angle) * CORNER_REACH
         local height = builder:height(at_x, at_z)
         for _, thing in ipairs(builder.stage.things) do
-            if thing.kind ~= "rug" and thing.kind ~= "shutter" and at_x > thing.x + 0.08 and at_x < thing.x + thing.width - 0.08
+            if not FLAT[thing.kind] and at_x > thing.x + 0.08 and at_x < thing.x + thing.width - 0.08
                 and at_z > thing.z + 0.08 and at_z < thing.z + thing.length - 0.02 then
                 height = math.max(height, thing.y + 0.45)
             end
@@ -36,7 +49,7 @@ function StageFurniture.light(builder, x, y, z)
         if height > y + 0.3 then shade = shade - CORNER / 4 end
     end
     local light = {}
-    for channel = 1, 3 do light[channel] = math.min(1, shade * (AMBIENT[channel] + GLOW[channel] * glow)) end
+    for channel = 1, 3 do light[channel] = math.min(1, shade * (AMBIENT[channel] + glow[channel])) end
     return light
 end
 
@@ -111,11 +124,11 @@ end
 
 function StageFurniture.bench(builder, thing)
     for x = thing.x, thing.x + thing.width - 1 do
-        local id = thing.width == 1 and PICTURES.bench_end or PICTURES.bench[x - thing.x + 1]
         local first, last = x == thing.x, x == thing.x + thing.width - 1
+        local id = thing.width == 1 and PICTURES.bench_end or PICTURES.bench[first and 1 or last and 3 or 2]
         local x0, x1 = x + (first and 0.03 or 0), x + 1 - (last and 0.03 or 0)
         if thing.width == 1 then
-            box(builder, id, x0, x1, thing.z + 0.02, thing.z + 1.02, thing.y, 0.72, { 0, 16 }, { 12, 16 })
+            box(builder, id, x0, x1, thing.z + 0.02, thing.z + 1.02, thing.y, COUNTER, { 0, 16 }, { 12, 16 })
         else
             -- Thick boards on a trestle: the top, its edge, and the dark under it.
             box(builder, id, x0, x1, thing.z, thing.z + 0.96, thing.y + 0.54, 0.18, { 0, 13 }, { 12.5, 14.5 })
@@ -125,9 +138,142 @@ function StageFurniture.bench(builder, thing)
     end
 end
 
-function StageFurniture.rug(builder, thing)
-    for x = thing.x, thing.x + thing.width - 1 do
-        box(builder, PICTURES.rug, x, x + 1, thing.z + 0.02, thing.z + 0.98, thing.y, 0.03, { 0, 16 }, { 15, 16 })
+local function laid(id)
+    return function(builder, thing)
+        for z = thing.z, thing.z + thing.length - 1 do
+            for x = thing.x, thing.x + thing.width - 1 do box(builder, id, x, x + 1, z, z + 1, thing.y, 0.03, { 0, 16 }, { 15, 16 }) end
+        end
+    end
+end
+StageFurniture.rug, StageFurniture.carpet = laid(PICTURES.rug), laid(PICTURES.carpet)
+
+-- A crate, its sides braced with crossed planks as FFA draws it, under a lid of boards.
+function StageFurniture.crate(builder, thing)
+    local x0, x1, z0, z1, high = thing.x + 0.05, thing.x + 0.95, thing.z + 0.08, thing.z + 0.96, 0.92
+    quad(builder, PICTURES.crate, builder:light(thing.x + 0.5, thing.y + 0.4, z1 + 0.1), x0, thing.y, z1, x1, thing.y + high, z1, 0, 0, 1, 1)
+    quad(builder, PICTURES.bench_end, builder:light(thing.x + 0.5, thing.y + high, thing.z + 0.5), x0, thing.y + high, z1, x1, thing.y + high, z0, 0, 0, 1, 1)
+end
+
+-- An upright rectangle facing the camera, in one colour of a picture.
+local function plate(builder, id, number, light, x0, y0, x1, y1, z)
+    StageModels.painted(builder, id, number, light, { { x0, y0, z }, { x1, y0, z }, { x1, y1, z }, { x0, y1, z } })
+end
+
+-- A window in the far wall: daylight in small panes, curtains drawn back, a pot of leaves on the sill.
+function StageFurniture.window(builder, thing)
+    local z, bright = thing.z + 1 + HUNG, { 1, 1, 1 }
+    local light = builder:light(thing.x + 0.5, 1.2, z + 0.4)
+    local x0, x1, low, high = thing.x + 0.08, thing.x + thing.width - 0.08, 0.86, 1.98
+    plate(builder, WOOD, 3, light, x0, low, x1, high, z)
+    plate(builder, WOOD, 1, light, x0 + 0.04, low + 0.04, x1 - 0.04, high - 0.04, z + LAYER)
+    plate(builder, WOOD, 3, light, x0 + 0.1, low + 0.1, x1 - 0.1, high - 0.1, z + LAYER * 2)
+    local panes = thing.width * 2
+    local wide = (x1 - x0 - 0.24) / panes
+    for column = 0, panes - 1 do
+        for row = 0, 1 do
+            local left, bottom = x0 + 0.12 + column * wide + 0.02, low + 0.12 + row * 0.45
+            plate(builder, SKY, row, bright, left, bottom, left + wide - 0.04, bottom + 0.41, z + LAYER * 3)
+            if row == 0 then plate(builder, LEAF, 1, bright, left, bottom, left + wide - 0.04, bottom + 0.14 + 0.06 * (column % 2), z + LAYER * 4) end
+        end
+    end
+    for _, side in ipairs({ -1, 1 }) do
+        local edge = side < 0 and x0 - 0.05 or x1 + 0.05
+        for fold = 0, 2 do
+            local a, b = edge - side * fold * 0.085, edge - side * (fold + 1) * 0.085
+            local tie = edge - side * 0.08
+            local number = fold == 1 and 2 or 1
+            local function drape(top_a, top_b, y1, low_a, low_b, y0)
+                local left, right = low_a, low_b
+                local up, over = top_a, top_b
+                if side > 0 then left, right, up, over = low_b, low_a, top_b, top_a end
+                StageModels.painted(builder, CLOTH, number, light, { { left, y0, z + 0.06 }, { right, y0, z + 0.06 }, { over, y1, z + 0.06 }, { up, y1, z + 0.06 } })
+            end
+            local gather_a, gather_b = edge + (a - edge) * 0.6, edge + (b - edge) * 0.6
+            drape(a - side * 0.02 * fold, b - side * 0.05 * fold, high + 0.02, gather_a, gather_b, low + 0.42)
+            drape(gather_a, gather_b, low + 0.42, a, b, low - 0.08)
+            plate(builder, BRASS, 1, light, math.min(edge, tie - side * 0.09), low + 0.38, math.max(edge, tie - side * 0.09), low + 0.45, z + 0.07)
+        end
+    end
+    plate(builder, WOOD, 3, light, x0 - 0.12, high, x1 + 0.12, high + 0.07, z + 0.08)
+    -- The sill.
+    StageModels.painted(builder, WOOD, 0, light, { { x0 - 0.04, low, z + 0.2 }, { x1 + 0.04, low, z + 0.2 }, { x1 + 0.04, low, z }, { x0 - 0.04, low, z } })
+    plate(builder, WOOD, 2, light, x0 - 0.04, low - 0.08, x1 + 0.04, low, z + 0.2)
+end
+
+-- Something small for a shelf or a counter, by turns: a jug, a bottle, a bowl, a leaning row of books.
+local function ware(builder, x, y, z, turn)
+    local light = builder:light(x, y + 0.2, z + 0.4)
+    if turn % 4 == 0 then
+        plate(builder, CLOTH, 3, light, x - 0.15, y, x + 0.15, y + 0.3, z)
+        plate(builder, CLOTH, 2, light, x - 0.12, y + 0.03, x + 0.12, y + 0.27, z + LAYER)
+        plate(builder, CLOTH, 1, light, x - 0.09, y + 0.09, x, y + 0.24, z + LAYER * 2)
+        plate(builder, CLOTH, 3, light, x - 0.09, y + 0.3, x + 0.09, y + 0.4, z)
+    elseif turn % 4 == 1 then
+        plate(builder, SKY, 3, light, x - 0.11, y, x + 0.11, y + 0.28, z)
+        plate(builder, SKY, 1, light, x - 0.08, y + 0.03, x + 0.08, y + 0.25, z + LAYER)
+        plate(builder, SKY, 0, light, x - 0.06, y + 0.08, x - 0.02, y + 0.2, z + LAYER * 2)
+        plate(builder, SKY, 3, light, x - 0.05, y + 0.28, x + 0.05, y + 0.42, z)
+        plate(builder, WOOD, 1, light, x - 0.04, y + 0.38, x + 0.04, y + 0.45, z + LAYER)
+    elseif turn % 4 == 2 then
+        StageModels.painted(builder, WOOD, 3, light, { { x - 0.1, y, z }, { x + 0.1, y, z }, { x + 0.18, y + 0.2, z }, { x - 0.18, y + 0.2, z } })
+        StageModels.painted(builder, WOOD, 0, light, { { x - 0.08, y + 0.03, z + LAYER }, { x + 0.08, y + 0.03, z + LAYER }, { x + 0.14, y + 0.17, z + LAYER }, { x - 0.14, y + 0.17, z + LAYER } })
+    else
+        for book, look in ipairs({ { CLOTH, 2, 0.34 }, { SKY, 2, 0.38 }, { LEAF, 2, 0.31 }, { BRASS, 1, 0.36 } }) do
+            local left = x - 0.2 + (book - 1) * 0.1
+            plate(builder, look[1], 3, light, left, y, left + 0.1, y + look[3], z)
+            plate(builder, look[1], look[2], light, left + 0.015, y + 0.02, left + 0.085, y + look[3] - 0.03, z + LAYER)
+        end
+    end
+end
+
+-- Two boards on the far wall, with a household's or a trader's things on them.
+function StageFurniture.shelf(builder, thing)
+    local z = thing.z + 1 + HUNG
+    local x0, x1 = thing.x + 0.06, thing.x + thing.width - 0.06
+    for level, y in ipairs({ 0.98, 1.56 }) do
+        local light = builder:light((x0 + x1) / 2, y, z + 0.4)
+        StageModels.painted(builder, WOOD, 1, light, { { x0, y, z + 0.32 }, { x1, y, z + 0.32 }, { x1, y, z }, { x0, y, z } })
+        plate(builder, WOOD, 3, light, x0, y - 0.1, x1, y, z + 0.32)
+        plate(builder, WOOD, 1, light, x0 + 0.02, y - 0.075, x1 - 0.02, y - 0.02, z + 0.32 + LAYER)
+        for place = 0, thing.width * 2 - 1 do
+            ware(builder, thing.x + 0.3 + place * 0.47, y, z + 0.18, place * 3 + level * 2 + thing.x)
+        end
+    end
+end
+
+-- Goods laid out on a counter, between trader and customer.
+function StageFurniture.wares(builder, thing)
+    for place = 0, thing.width * 2 - 1 do ware(builder, thing.x + 0.28 + place * 0.45, thing.y + COUNTER, thing.z + 0.4 + 0.12 * (place % 2), place + thing.x) end
+end
+
+-- Arms on the far wall: two crossed swords behind a round shield, to each cell.
+function StageFurniture.arms(builder, thing)
+    local z = thing.z + 1 + HUNG
+    for cell = thing.x, thing.x + thing.width - 1 do
+        local x, y = cell + 0.5, 1.4
+        local light = builder:light(x, y, z + 0.4)
+        for _, side in ipairs({ -1, 1 }) do
+            local dx, dy = side * 0.62, 0.78
+            local function stroke(id, number, from, to, thick, layer)
+                local nx, ny = -dy * thick / 2, dx * thick / 2
+                local ax, ay, bx, by = x + dx * from, y + dy * from, x + dx * to, y + dy * to
+                StageModels.painted(builder, id, number, light, { { ax - nx, ay - ny, layer }, { bx - nx, by - ny, layer }, { bx + nx, by + ny, layer }, { ax + nx, ay + ny, layer } })
+            end
+            local layer = z + (side + 1) * LAYER * 3
+            stroke(SKY, 3, -0.42, 0.72, 0.2, layer)
+            stroke(SKY, 0, -0.4, 0.69, 0.12, layer + LAYER)
+            stroke(SKY, 1, -0.4, 0.67, 0.045, layer + LAYER * 2)
+            stroke(WOOD, 3, -0.72, -0.44, 0.13, layer)
+            stroke(BRASS, 1, -0.47, -0.39, 0.42, layer + LAYER * 2)
+        end
+        for ring, look in ipairs({ { CLOTH, 3, 0.36 }, { BRASS, 1, 0.33 }, { CLOTH, 2, 0.26 }, { BRASS, 0, 0.09 } }) do
+            local points = {}
+            for step = 0, SIDES - 1 do
+                local angle = step * 2 * math.pi / SIDES
+                points[#points + 1] = { x + math.cos(angle) * look[3], y + math.sin(angle) * look[3] * 1.15, z + 0.09 + ring * LAYER }
+            end
+            StageModels.painted(builder, look[1], look[2], light, points)
+        end
     end
 end
 

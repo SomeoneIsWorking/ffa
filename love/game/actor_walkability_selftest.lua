@@ -7,6 +7,7 @@ local RoomArtRuntime = require("love.game.room_art_runtime")
 local RoomTileMutation = require("love.game.room_tile_mutation")
 local Props = require("love.world.props")
 local PropCollision = require("love.world.prop_collision")
+local Stage = require("love.world.stage")
 local Terrain = require("love.world.terrain")
 local Walkability = require("love.world.walkability")
 
@@ -103,9 +104,10 @@ local function check_narrow_map_mutation(filesystem, rom)
     local decoded = assert(MapArt.decode(rom, collision))
     assert(decoded.width == 8, "Topple is 8 rooms wide")
     local art = assert(RoomArtRuntime.new(decoded))
-    local world = Terrain.from_filesystem(filesystem, "data/diorama/terrain", 0x0E)
+    local world = Terrain.from_filesystem(filesystem, "data/diorama/terrain", 0x0E,
+        Stage.from_filesystem(filesystem, "data/diorama/stages", 0x0E))
     local room, version = { x = 0, z = 1 }, art.version
-    assert(MapArt.room(decoded, 0, 1)[1 * 10 + 7 + 1] == 0x1D and world:cell_walkable(7, 9) == false)
+    assert(MapArt.room(decoded, 0, 1)[1 * 10 + 7 + 1] == 0x1D and not world:cell_walkable(7, 9))
     local opened = RoomTileMutation.apply(art, collision.metatile_attributes, world, room, { tile = 0x00, x = 7, y = 1 })
     assert(not opened.ok and opened.error:find("no ground", 1, true) and art.version == version,
         "0E(0,1)'s own previous tile decides the verdict: " .. tostring(opened.error))

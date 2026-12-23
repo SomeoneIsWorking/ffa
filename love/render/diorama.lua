@@ -57,13 +57,22 @@ local function draw_sprites(world, list, projection, kind, colors, anchors, stag
     end
 end
 
+-- A hand-designed room no larger than FFA's screen is shown whole and still, its far wall just under the status bar.
+local ROOM_WIDTH, ROOM_DEPTH, ROOM_FOCUS = 10, 8, 3.2
+function Diorama.focus(stage, anchor)
+    if stage and stage.indoors and stage.x1 - stage.x0 <= ROOM_WIDTH and stage.z1 - stage.z0 <= ROOM_DEPTH then
+        return { x = (stage.x0 + stage.x1) / 2, y = 0, z = stage.z0 + ROOM_FOCUS }
+    end
+    return anchor
+end
+
 -- `presentation` holds the overworld's art (`outdoor_art`), the active colour scheme, the settings (tilt_shift, contact_shadows,
 -- diorama_base) and the voxel tree standing where AoM has trees.
 function Diorama.draw(world, player, width, height, props, actors, projectiles, chests, art, visual_effects,
     presentation)
     local scheme, settings = presentation.scheme, presentation.settings
     local stage = art and world:stage_at(player.position) or nil
-    local camera = assert(Diorama.sprite_anchor(world, player.position, stage), "player has no authored presentation surface")
+    local player_anchor = assert(Diorama.sprite_anchor(world, player.position, stage), "player has no authored presentation surface")
     local map = art and art.map or 0
     -- bank00 setDarkGraphicEffect writes one palette register per DMG surface from the player's
     -- authoritative status byte, so both surfaces resolve here, once per frame.
@@ -76,7 +85,7 @@ function Diorama.draw(world, player, width, height, props, actors, projectiles, 
     local base_ramp = scheme:base_ramp()
     local scene = stage and stage_scene_for(stage, art, presentation.outdoor_art)
         or scene_for(world, props, art, settings:get("diorama_base"), presentation.tree)
-    local projection = Projection.new(presentation.view or camera, width, height,
+    local projection = Projection.new(presentation.view or Diorama.focus(stage, player_anchor), width, height,
         scene.depth_extent + (presentation.view and presentation.view.height or 0), presentation.view)
     local function draw_world()
         local table_colour = base_ramp[2]
@@ -85,8 +94,7 @@ function Diorama.draw(world, player, width, height, props, actors, projectiles, 
         if not sprite_gpu then sprite_gpu = SpriteGpu.new() end
         sprite_gpu:begin_frame()
         local anchors = {}
-        local player_anchor = camera
-        if not camera.climbing then anchors[1] = player_anchor end
+        if not player_anchor.climbing then anchors[1] = player_anchor end
         local standing = {}
         draw_sprites(world, actors, projection, "actor", npc_colors, standing, stage)
         draw_sprites(world, chests, projection, "actor", npc_colors, standing, stage)

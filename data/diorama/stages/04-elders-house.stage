@@ -1,0 +1,46 @@
+# A house with a great carpet: map $04, room (0,0), designed by hand (docs/plans/0188-hand-designed-3d-map.md).
+# One of the six rooms that the houses of all villages share. The room is built as Bogard's is (06-bogards-house.stage).
+# FFA draws: a bench and a stool, a table by a bed, a carpet with a patterned border, a brazier by the bed and two at the door.
+# Invented: the wide window and the shelf of books and jugs.
+stage elders-house map=04 rooms=0,0:0,0 origin=0,0 indoors=1
+
+colour floor      $00
+colour rock       $28 $10 $04
+colour house-face $62 $17 $18 $19 $0d $1d $0f $1f $26
+colour fire       $16
+colour house      $38 $36 $1a
+colour water      $12 $13
+colour lawn       $3b
+
+area f floor  0    $00  0  walk face=$28
+area N wall   2.2  $04  -  rock face=$28
+area W side   2.2  $10  -  rock face=$28
+area S near   0.5  $04  -  rock face=$28
+
+#        x 0
+#          |
+plan 0   WNNNNNNNNW
+plan 1   WffffffffW
+plan 2   WffffffffW
+plan 3   WffffffffW
+plan 4   WffffffffW
+plan 5   WffffffffW
+plan 6   WffffffffW
+plan 7   SSSSffSSSS
+
+#     kind      x  z  wide long
+thing bench      1  1 2 1
+thing stool      1  2 1 1 on=0.42
+thing table      6  1 1 1
+thing bed        7  1 1 1
+thing bedfoot    7  2 1 1 on=0.42
+thing brazier    8  1 1 1
+thing rug        3  2 4 1 on=0.03
+thing rug        3  3 1 2 on=0.03
+thing rug        6  3 1 2 on=0.03
+thing rug        3  5 4 1 on=0.03
+thing carpet     4  3 2 2 on=0.03
+thing brazier    3  6 1 1
+thing brazier    6  6 1 1
+thing window     4  0 2 1
+thing shelf      1  0 2 1

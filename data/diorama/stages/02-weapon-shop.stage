@@ -1,0 +1,41 @@
+# The weapon shop: map $02, room (0,1), designed by hand (docs/plans/0188-hand-designed-3d-map.md).
+# One of the six rooms that the houses of all villages share. The room is built as Bogard's is (06-bogards-house.stage).
+# FFA draws: a crate in either corner and a counter round three sides of the trader.
+# Invented: the arms on the wall behind the trader, and the windows.
+stage weapon-shop map=02 rooms=0,1:0,1 origin=0,8 indoors=1
+
+colour floor      $00
+colour rock       $28 $10 $04
+colour house-face $62 $17 $18 $19 $0d $1d $0f $1f $26
+colour fire       $16
+colour house      $38 $36 $1a
+colour water      $12 $13
+colour lawn       $3b
+
+area f floor  0    $00  0  walk face=$28
+area N wall   2.2  $04  -  rock face=$28
+area W side   2.2  $10  -  rock face=$28
+area S near   0.5  $04  -  rock face=$28
+
+#        x 0
+#          |
+plan 8   WNNNNNNNNW
+plan 9   WffffffffW
+plan 10  WffffffffW
+plan 11  WffffffffW
+plan 12  WffffffffW
+plan 13  WffffffffW
+plan 14  WffffffffW
+plan 15  SSSSffSSSS
+
+#     kind      x  z  wide long
+thing crate      1  9 1 1
+thing crate      8  9 1 1
+thing bench      3  9 1 1
+thing bench      3 10 1 1
+thing bench      6  9 1 1
+thing bench      6 10 1 1
+thing bench      3 11 4 1
+thing arms       4  8 2 1
+thing window     2  8 1 1
+thing window     7  8 1 1

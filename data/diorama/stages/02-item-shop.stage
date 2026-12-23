@@ -1,0 +1,41 @@
+# The item shop: map $02, room (0,0), designed by hand (docs/plans/0188-hand-designed-3d-map.md).
+# One of the six rooms that the houses of all villages share. The room is built as Bogard's is (06-bogards-house.stage).
+# FFA draws: three jars, a counter round a corner with the trader and a brazier behind it.
+# Invented: the shelves behind the trader, the wares on the counter, the window.
+stage item-shop map=02 rooms=0,0:0,0 origin=0,0 indoors=1
+
+colour floor      $00
+colour rock       $28 $10 $04
+colour house-face $62 $17 $18 $19 $0d $1d $0f $1f $26
+colour fire       $16
+colour house      $38 $36 $1a
+colour water      $12 $13
+colour lawn       $3b
+
+area f floor  0    $00  0  walk face=$28
+area N wall   2.2  $04  -  rock face=$28
+area W side   2.2  $10  -  rock face=$28
+area S near   0.5  $04  -  rock face=$28
+
+#        x 0
+#          |
+plan 0   WNNNNNNNNW
+plan 1   WffffffffW
+plan 2   WffffffffW
+plan 3   WffffffffW
+plan 4   WffffffffW
+plan 5   WffffffffW
+plan 6   WffffffffW
+plan 7   SSSSffSSSS
+
+#     kind      x  z  wide long
+thing jar        1  1 1 1
+thing jar        2  1 1 1
+thing jar        1  2 1 1
+thing bench      5  1 1 1
+thing bench      5  2 1 1
+thing bench      5  3 4 1
+thing brazier    8  1 1 1
+thing shelf      6  0 2 1
+thing window     3  0 1 1
+thing wares      8  3 1 1

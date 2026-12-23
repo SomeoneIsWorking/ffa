@@ -1,4 +1,4 @@
--- The hand-designed outdoor places, the overworld and the towns, against FFA itself, for every room their stage files claim: the walked ground is
+-- The hand-designed places, the overworld, the towns and the rooms, against FFA itself, for every room their stage files claim: the walked ground is
 -- FFA's collision, every step FFA allows is a step here and moves the player no farther than a step should in
 -- 3D, FFA's plants stand where FFA draws them, and the sheets leave no gap between them. A stage file's
 -- `decided` record lets one picture cell differ, with its reason. It prints every difference, by sheet, then fails.
@@ -15,19 +15,21 @@ local Selftest = {}
 local STEP = 1.2
 -- A gap between two sheets is at most this wide; wider empty land is a room nobody has designed yet.
 local GAP = 6
+-- FFA's two pictures of a room's way out: solid in the metatile table, walked as the room's door stands open.
+local DOORWAY = { [0x52] = true, [0x53] = true }
 -- Differences printed for each sheet.
 local SHOWN = 60
 
--- The outdoor places of every map: the overworld, and each town.
+-- The hand-designed places of every map: the overworld, each town, each room.
 local function places(app)
     local found = {}
     for _, map in ipairs(app.world_maps.order) do
         local entry = app.world_maps:entry(map)
         for _, stage in ipairs(entry.world.stages or {}) do
-            if not stage.indoors then found[#found + 1] = { entry = entry, stage = stage } end
+            found[#found + 1] = { entry = entry, stage = stage }
         end
     end
-    assert(#found > 0, "no hand-designed place is outdoors")
+    assert(#found > 0, "there is no hand-designed place")
     return found
 end
 
@@ -36,7 +38,7 @@ function Selftest.differences(entry, stage)
     local found, compared, decided = {}, 0, 0
     local kinds = {}
     -- A town has pictures of its own, so its file says which of them are plants.
-    for kind, tile in pairs(stage.apart and stage.drawn or StageRecords.PLANTS) do
+    for kind, tile in pairs((stage.apart or stage.indoors) and stage.drawn or StageRecords.PLANTS) do
         if kind ~= "entrance" then kinds[tile] = kind end
     end
     local function differ(sheet, ...)
@@ -71,7 +73,7 @@ function Selftest.differences(entry, stage)
                 compared = compared + 1
                 if own then
                     decided = decided + 1
-                elseif open(x, row) ~= (here ~= nil or doors[Stage.key(x, row)] or false) then
+                elseif not (stage.indoors and DOORWAY[picture(x, row)]) and open(x, row) ~= (here ~= nil or doors[Stage.key(x, row)] or false) then
                     differ(sheet, "picture cell %d,%d ($%02x) is %s in FFA but %s here", x, row, picture(x, row),
                         open(x, row) and "open" or "solid", here and "walked" or "not")
                 end
@@ -146,7 +148,7 @@ function Selftest.run(filesystem, rom)
         end
         count = count + #found
         print(string.format("map $%02x %s: %d picture cells walk as FFA's do, %d of them decided otherwise", place.entry.map,
-            place.stage.apart and place.stage.sheets[1].name or "designed overworld", compared, decided))
+            (place.stage.apart or place.stage.indoors) and place.stage.sheets[1].name or "designed overworld", compared, decided))
     end
     assert(count == 0, string.format("the designed places differ from FFA in %d places", count))
     return true
