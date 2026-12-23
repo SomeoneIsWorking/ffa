@@ -92,7 +92,8 @@ function Walls.panel(builder, x, low, high, z, lit, broad)
     end
     moulding(builder, "wood", lit, x, rail - 0.02, rail + 0.1, z, 0.05, 1)
     moulding(builder, "wood", lit, x, high - 0.18, high, z, 0.1, 2)
-    if x % 3 == 0 then pilaster(builder, "wood", lit, x, rail + 0.1, high - 0.16, z, 0.08) end
+    -- Three bays, the middle one round the door.
+    if x % 10 == 1 or x % 10 == 3 or x % 10 == 7 or x % 10 == 9 then pilaster(builder, "wood", lit, x, rail + 0.1, high - 0.16, z, 0.08) end
 end
 
 function Walls.marble(builder, x, low, high, z, lit, broad)

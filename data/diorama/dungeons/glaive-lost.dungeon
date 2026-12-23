@@ -1,11 +1,50 @@
-# Glaive castle, the floors behind the walls.
+# Glaive castle, the floors behind the walls: halls that were bricked up with what had been called into them.
 dungeon glaive-lost
 look wall=ashlar floor=flags hour=dark
-colour wall=masonry trim=slate earth=slate cloth=venom
+colour wall=masonry trim=slate earth=cavern cloth=venom glow=venom leaf=bogleaf
 
 room 05 4,2
+skull 1
+blocked 2 0 2
+skull 4 0 2
+blocked 6 0 2
+chalk 3 3 4 4
+
 room 05 4,3
+web 1
+crack 2
+roots 6 0 2
+bones 6 5
+bones 2 3
+
 room 05 5,3
+crack 2
+blocked 4 0 2
+web 7
+crack 5 3
+scatter 7 5
+stain 2 2
+
 room 06 4,2
+niche 2 0 2
+blocked 4 0 2
+moss 6 0 2
+crack 3 2
+moss 7 4
+shards 3 6
+
+# Where it was done.
 room 06 3,3
+candles 2 0 2
+starchart 4 0 2
+candles 6 0 2
+chalk 2 1 6 6
+
 room 06 4,3
+trickle 2 0 2
+moss 1
+trickle 6 0 2
+moss 8
+moss 3 1
+moss 6 6
+puddle 5 4

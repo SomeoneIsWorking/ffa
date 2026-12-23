@@ -1,17 +1,84 @@
-# Kett's mansion ($00 (10,9)): a grand old house whose master is a vampire.
+# Kett's mansion ($00 (10,9)): a grand old house whose master is a vampire. The guests' rooms are kept warm and lit; past
+# them the hangings are drawn, the clocks have stopped and the coffins stand along the wall.
 dungeon ketts-mansion
 look wall=panel floor=boards hour=dark
 colour wood=walnut cloth=clay floor=timber trim=stone wall=masonry
 
+# The gallery whose ceiling came down.
 room 02 4,0
+painting 1 0 2
+crack 5
+web 7
+crack 5 4
+scatter 6 2
+
+# The guard at the cellar stairs.
 room 02 5,0
+trophy 1 0 2
+arms 4 0 2
+rack 7
+
+# The study, blocked off.
 room 02 4,1
+books 1 0 2
+clock 3
+candles 7 0 2
+rug 1 2 4 3
+papers 4 5
+
+# What was a ballroom, its tables under dust sheets.
 room 02 5,1
-room 03 3,0
-room 03 4,0
+curtain 1 0 2
+curtain 7 0 2
+rug 1 2 3 4
+
+# The room given to a hero and a girl: here she reads him the Book of Cure.
+room 03 3,0 hour=dusk
+candles 3
+hearth 6 0 2
+
+room 03 4,0 hour=dusk
+candles 2
+cupboard 4 0 2
+painting 7 0 2
+
+# The stair to the tower.
 room 03 5,0
+trophy 1 0 2
+painting 4 0 2
+rug 2 4 5 2
+
+# The vault of the family.
 room 03 6,0
-room 03 3,1
+coffin 1 0 2
+coffin 3 0 2
+coffin 5 0 2
+web 7
+chains 8
+
+room 03 3,1 hour=dusk
+painting 1 0 2
+clock 7
+mirror 8
+rug 2 4 5 2
+
+# Lee, the master of the house.
 room 03 4,1
+coffin 1 0 2
+banner 3
+banner 6
+coffin 7 0 2
+chalk 3 1 4 4
+
 room 03 5,1
+curtain 1 0 2
+trophy 4 0 2
+curtain 7 0 2
+rug 4 2 2 4
+
 room 03 6,1
+books 1 0 2
+candles 7
+web 8
+papers 7 3
+stain 7 5

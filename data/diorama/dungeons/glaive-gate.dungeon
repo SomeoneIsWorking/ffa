@@ -1,9 +1,39 @@
-# Glaive castle, the first tower ($0F (0,2)).
+# Glaive castle, the first tower ($0F (0,2)): the garrison's guardrooms, red cloth and daylight through arrow slits.
 dungeon glaive-gate
 look wall=ashlar floor=flags hour=dusk
 colour wall=masonry trim=stone earth=stone cloth=clay
 
 room 04 0,3
+slit 1
+rack 2 0 2
+arms 4 0 2
+rack 6 0 2
+slit 8
+stain 6 2
+
+# The breach in the outer wall, never mended.
 room 04 1,3
+slit 1
+crack 3
+moss 4 0 2
+banner 6 0 2
+scatter 5 4
+moss 7 6
+tuft 5 2
+
 room 04 0,4
+torch 2 0 2
+torch 6 0 2
+shelf 8
+straw 1 5
+straw 2 6
+mat 3 2
+drain 5 3
+
+# The first hall, where the lords' star is let into the floor.
 room 04 1,4
+slit 1
+banner 2 0 2
+banner 6 0 2
+slit 8
+star 3 2 4 4

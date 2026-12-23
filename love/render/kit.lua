@@ -5,6 +5,7 @@ local KitCave = require("love.render.kit_cave")
 local KitDoors = require("love.render.kit_doors")
 local KitDressing = require("love.render.kit_dressing")
 local KitFloors = require("love.render.kit_floors")
+local KitHangings = require("love.render.kit_hangings")
 local KitThings = require("love.render.kit_things")
 local KitWalls = require("love.render.kit_walls")
 local Paint = require("love.render.kit_paint")
@@ -26,6 +27,7 @@ local GLOW = { brazier = { 0.30, 0.24, 0.10, height = 1, reach = 5.5 }, torch = 
     candles = { 0.2, 0.16, 0.06, height = 0.8, reach = 3, before = 0.8 }, window = { 0.15, 0.18, 0.22, height = 0.4, reach = 3.6, before = 1.3 },
     lava = { 0.34, 0.12, 0, height = 0.1, reach = 2.6 }, crystal = { 0.06, 0.14, 0.2, height = 0.5, reach = 2.4 },
     circle_nw = { 0.08, 0.1, 0.24, height = 0.1, reach = 3 } }
+for kind, glow in pairs(KitHangings.glow) do GLOW[kind] = glow end
 -- What stands on the floor and shades it round its foot.
 local STANDING = { statue = true, pillar = true, pot = true, stool = true, ["table"] = true, bed = true, bedfoot = true, brazier = true, counter = true, crate = true,
     throne = true, throne_left = true, throne_right = true, obelisk = true, post = true, tablet = true, tablet_left = true, tablet_right = true, block = true,

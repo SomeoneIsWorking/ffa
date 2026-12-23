@@ -1,5 +1,7 @@
 -- What a dungeon file adds to a room beyond FFA's picture: things hung on the far wall, and marks on the floor. They
 -- stand in nobody's way: what is on the floor is flat.
+local KitHangings = require("love.render.kit_hangings")
+local KitInlays = require("love.render.kit_inlays")
 local Paint = require("love.render.kit_paint")
 local StageFurniture = require("love.render.stage_furniture")
 
@@ -56,14 +58,16 @@ function Hung.tapestry(self, x, z, thing)
 end
 
 function Hung.painting(self, x, z, thing)
-    local half, low, high, at = thing.width / 2 - 0.1, 1.15, 2.0, z + OUT
+    -- One hangs a likeness upright and a landscape wide, by turns.
+    local likeness = math.floor(x / thing.width) % 2 == 0
+    local half, low, high, at = likeness and 0.4 or thing.width / 2 - 0.1, likeness and 0.95 or 1.15, likeness and 2.12 or 2.0, z + OUT
     local light = self:light(x, 1.5, z + 0.4)
     plate(self, "gold", 3, light, x - half, low, x + half, high, at); plate(self, "gold", 1, light, x - half + 0.025, low + 0.025, x + half - 0.025, high - 0.025, at + LAYER)
     plate(self, "wood", 3, light, x - half + 0.09, low + 0.09, x + half - 0.09, high - 0.09, at + LAYER * 2)
-    if math.floor(x) % 2 == 0 then
+    if likeness then
         -- A pale face in a dark coat.
-        polygon(self, "cloth", 2, light, { { x - 0.2, low + 0.1, at + LAYER * 3 }, { x + 0.2, low + 0.1, at + LAYER * 3 }, { x + 0.08, low + 0.4, at + LAYER * 3 }, { x - 0.08, low + 0.4, at + LAYER * 3 } })
-        round(self, "bone", 0, light, x, low + 0.5, at + LAYER * 4, 0.1, 10, 0.13); round(self, "wood", 2, light, x, low + 0.61, at + LAYER * 5, 0.1, 8, 0.05)
+        polygon(self, "cloth", 2, light, { { x - 0.29, low + 0.1, at + LAYER * 3 }, { x + 0.29, low + 0.1, at + LAYER * 3 }, { x + 0.12, low + 0.5, at + LAYER * 3 }, { x - 0.12, low + 0.5, at + LAYER * 3 } })
+        round(self, "bone", 0, light, x, low + 0.66, at + LAYER * 4, 0.14, 10, 0.2); round(self, "wood", 2, light, x, low + 0.83, at + LAYER * 5, 0.15, 8, 0.08)
     else
         plate(self, "glass", 1, light, x - half + 0.1, low + 0.4, x + half - 0.1, high - 0.1, at + LAYER * 3)
         polygon(self, "leaf", 2, light, { { x - half + 0.1, low + 0.1, at + LAYER * 4 }, { x + half - 0.1, low + 0.1, at + LAYER * 4 }, { x + half - 0.1, low + 0.36, at + LAYER * 4 }, { x - 0.05, low + 0.55, at + LAYER * 4 }, { x - half + 0.1, low + 0.4, at + LAYER * 4 } })
@@ -182,7 +186,7 @@ function Hung.trickle(self, x, z)
     for strand, at in ipairs({ { -0.11, 0.07 }, { 0.02, 0.12 }, { 0.14, 0.05 } }) do
         plate(self, "glass", 2, light, x + at[1] - at[2] / 2, 0, x + at[1] + at[2] / 2, 1.9 - strand * 0.12, z + OUT); plate(self, "glass", 0, light, x + at[1] - at[2] / 5, 0.05, x + at[1], 1.8 - strand * 0.12, z + OUT + LAYER)
     end
-    Laid.puddle(self, x - 0.5, z)
+    if self:kind(math.floor(x) - self.x0, 1) == "floor" then Laid.puddle(self, math.floor(x), z) end
 end
 
 function Hung.gems(self, x, z)
@@ -272,7 +276,16 @@ function Laid.mushrooms(self, x, z)
     end
 end
 
+for kind, draw in pairs(KitHangings.hung) do Hung[kind] = draw end
+for kind, draw in pairs(KitInlays.laid) do Laid[kind] = draw end
+
 function Dressing.draw(self, thing)
+    local broad = KitInlays.broad[thing.kind]
+    if broad then
+        local x, z = self.x0 + thing.x, self.z0 + thing.z
+        broad(self, x, x + thing.width, z, z + thing.depth)
+        return
+    end
     if thing.z == 0 then
         assert(Hung[thing.kind], "nothing hangs a " .. thing.kind)(self, self.x0 + thing.x + thing.width / 2, self.z0 + 1, thing)
     else
