@@ -20,8 +20,8 @@
 # - South, x 130-138: this sheet ends with z 40; the next begins at z 41. The snow (11) ends there, x 137-138 is crag (12.5). FFA's snow rows
 #   37 and 38 (x 130-136) are given up, because rows 42 and 43 of the beach lie on the same world cells: the beach may begin at z 41, right
 #   under a cliff of 12. East of x 129 the eastern sheet has snow to z 42 and the castle's plateau (9) from z 43.
-# - South, x 139-169: this sheet ends with z 38; the next begins at z 39. There z 38 is crag 12.5 at x 139, 7 at x 140, 2.5 at x 141, rock 0 at
-#   x 142-143 and 146-148, plain -1 at x 144-145, rock 4 at x 149-150, 2.5 at x 151, 0 at x 152-153, beach -1 at x 154-155, sea from x 156.
+# - South, x 139-169: this sheet ends with z 38; the next begins at z 39. There z 38 is crag 12.5 at x 139, 7 at x 140, rock 0 at x 141,
+#   x 142-143 and 146-148, plain -1 at x 144-145, rock 4 at x 149-150, 0 at x 151-153, beach -1 at x 154-155, sea from x 156.
 stage northeast map=00 rooms=10,0:12,2+13,0:15,4 origin=100,-10 colours=hillside
 
 colour snow $25 $23 $3d $3e
@@ -63,6 +63,7 @@ area G northeast-shoulder 5.5 $41 - rock
 area g northeast-shelf 5.5 $00 - rock
 area h northeast-crag 7 $41 -  rock
 area k northeast-wall 9.5 $41 - rock
+area r northeast-ridge 13.2 $41 - rock
 area q northeast-peak 12 $41 - rock
 area L northeast-lawn 1 $00 -  rock
 area w north-skerry 0  $41  -  rock
@@ -84,7 +85,7 @@ plan 0   ~~oo~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~LLLLFhhhkkqqkhhhhhkqqqkhF~~~~~~~~~~~
 plan 1   ~~~~~~~~~~~~~o~~~~~~~~~~~~~~~~~~~~IIIIIFFFFhhhhFFFFFhkkkhF~~~~~~~~~~~~
 plan 2   ~~~~~~~~~~~~~~~~~~~~~~~~~~oo~~~~~~IIIIIIIIIIFFFFIIIIIFFFFI~~~~~~~~~~~~
 plan 3   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~IIIIIIIIIIIIIIIIIIffffIIIIL~~~~~~~~~
-plan 4   ~~~~sss~~~~~~~ssss~~~~~~~~~~~~~~~~~IIIIIIIIIIIIIIffFFFFFfIIILL~~~~~~~~
+plan 4   ~~~~sss~~~~~~~ssss~~~~~~~~~~~~~~~~~IIIIIIIIIIIIIIfffFFFFfIIILL~~~~~~~~
 plan 5   sssssssssssssssssssssss~~~~~~~kk~~~~~~~~~IIIIIIIfFFFGGGFFIIfFL~~~~~~~~
 plan 6   sssssSSSSSSSSSSSSSSSSSSs~~~~~~kkhFf~~~~~~~IIIIIIfFFFFFIIIIIFFf~~~~~~~~
 plan 7   SSSSSSSSSSSSSSSSSSSSSSSSs~~~~AkkhhFf~~~~~~~IIIIIIFFIIIIIIIfFFFf~~~~~~~
@@ -94,31 +95,31 @@ plan 10  SSSSSSSSSSSSSSSSSScccSSSSSSSAAhXXXXX~~~~~~~IIIIIIfFfIIIIIIFGhhFf~~~~~~
 plan 11  e~SSSSSSSSSSSSSSccAAAcccccSSAAhXXXXX~~~~~~~IIIIIIIIIIIIIIIIFFFFL~~~~~~
 plan 12  ~~eSSSSSSSSSSSSSccABBcccccSSAAhXXXXX~~~~~~~~~IIIIIIIIIIIIIIILLLL~~~~~~
 plan 13  ~~~eSSSSSSSSSSSSSSABBAccccSSAAhtXXXX~~~~~~~~~~~~~~~~~~IIIIIILLL~~~~~~~
-plan 14  ~~~~SSSSSSSSSSSSSSSAAASSSSSSSChfXXXX~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+plan 14  ~~~~SSSSSSSSSSSSSSSAAASSSSSSSChtXXXX~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 plan 15  ~~~~SSSSSSSSSSSSSSScASSSSSSSSChfXXXX~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 plan 16  ~~~~SSSSSSSSSSSSSSScASSSSSSSSChfXXXX~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 plan 17  ~~~~SSSSSSccSSSSSScAASSSSSSSSCh~~XX~~~XXXXX~~~~~~~~~~~NN~~~~~~~~u~~~~~
-plan 18  H~~~ee~~~SAAcSSCCCAAAcSSSSSSAAh~~X~~~XXXXXXX~~~~~~~~~nnnnN~~~~~~~~~~~~
+plan 18  H~~~ee~~~SAAcSSCCCAAAcSSSSSSCAh~~X~~~XXXXXXX~~~~~~~~~nnnnN~~~~~~~~~~~~
 plan 19  Hm~~~~~~~~AACCCCCCABBASSSSSSAAh~~~~~~~XXXXXXX~~~~~~~Nnnnn~~~~~~~~~~~~~
 plan 20  Hm~~~~~~~~AACCCCCCABBASSSSSSAAh~~~~X~~XXXXXXXX~~~~~~Nnnnn~~~~~~~~~~~~~
 plan 21  mm~~~~~~~~AACSSSSSAAAASSSSSSAAhfXXXXXXXtttXXXX~~~~~~~NNN~~~~~~~~~~~~~~
-plan 22  m~~~~~~~~~CCSSSSSSSSSSSSSSSSSChFttttttttfftXXX~~~~~~~~~~~~~~~~~~~~~~~~
-plan 23  ...jUUUUUUCSSSSSSSSSSSSSSSSSSChFfffffffffFfXXX~~~~~~~~~~~~~~~~~~~~~~~~
+plan 22  m~~~~~~~~~CCSSSSSSSSSSSSSSSSSChFtttttttttttXXX~~~~~~~~~~~~~~~~~~~~~~~~
+plan 23  ...jUUUUUUCSSSSSSSSSSSSSSSSSSChFyyyyyyyyyytXXX~~~~~~~~~~~~~~~~~~~~~~~~
 plan 24  ...jUUUUUUCSSSSSSSSSSSSSSSSSSCChFFFFFFFFFFfXXX~~~~~~~~~~~~~~~~~~~~~~~~
 plan 25  ...UUUUUUUCSSSSSSSSSSSSSSSSSSCChgggggggGFfXXXX~~~~~~~~~~~~~~~~~ww~~~~~
-plan 26  ...UUUUUUUCCSSSSSSSccSSSSSCCCCCChhhhhhhhFXXXXXXXXXXXX~~~~~~~~~~~~~~~~~
-plan 27  ..........CCSSSSSSCCCCCCCCCCCCCCkkkkkkkkFXXXXXXXXXXXXXXX~~~~~~~~~~~~~~
+plan 26  ...UUUUUUUCCSSSSSSSccSSSSSCCCCCCggggggggFXXXXXXXXXXXX~~~~~~~~~~~~~~~~~
+plan 27  ..........CCSSSSSSCCCCCCCCCCCCCChhhhhhhhFXXXXXXXXXXXXXXX~~~~~~~~~~~~~~
 plan 28  ..............................CCkkkkkkkkhttXXXXXXXXXXXXXX~~~~~~~~~~~~~
-plan 29  ..............................AACCCCCCCChfftXXXXttttXXXXXX~~~~~~~~~~~~
-plan 30  ..............................AAAAAAAAACkfffttttfffftttXXX~~~~~~~~~~~~
-plan 31  ..............................AACCCSSSCCkffftttfFFFFtttXXX~~~~~~~~~~~~
-plan 32  ..............................CCSSSSSSSCkFFFffffGGFFfffXXX~~~~~~~~~~~~
+plan 29  ..............................AAkkkkkkkChtttXXXXttttXXXXXX~~~~~~~~~~~~
+plan 30  ..............................AArrrrrrrCkffttttttttttttXXX~~~~~~~~~~~~
+plan 31  ..............................AACCCSSSCCkfftttttfffftttXXX~~~~~~~~~~~~
+plan 32  ..............................CCSSSSSSSCkFFfffffFFFFfffXXX~~~~~~~~~~~~
 plan 33  ..............................SSSSSSSSSCkFppppppFGFfXXXXXX~~~~~~~~~~~~
 plan 34  ..............................SSSSSSSSSCkpp~~~~ppGFXXXXXXX~~~~~~~~~~~~
 plan 35  ..............................SSSSSSSSSCkpp~~~~pphFXXXXXX~~~~~~~~~~~~~
 plan 36  ..............................SSSSSSSSSCkpp~~~~pphGXXXXX~~~~~~~~~~~~~~
 plan 37  ..............................SSSSSSSSSChtpppppppGFtXXXX~~~~~~~~~~~~~~
-plan 38  ..............................SSSSSSSSSChfttpptttFFfttXX~~~~~~~~~~~~~~
+plan 38  ..............................SSSSSSSSSChtttpptttFFtttXX~~~~~~~~~~~~~~
 plan 39  ..............................SSSSSSSSS...............................
 plan 40  ..............................SSSSSSSCC...............................
 
@@ -360,7 +361,7 @@ shell 146 26  144 27  146 27  153 28  154 28  153 34  154 35  155 35
 flowers 143 33  144 33  145 33  146 33  142 34  147 34  142 35  147 35  142 36  147 36  143 37  144 37  145 37  146 37
 # Invented: pines on the ledges and the crags, firs on the turf.
 snowpine 104 18  102 12  112 20  113 20  115 19  117 11  123 12  124 12  119 12  120 13  119 20  120 19  119 27  120 27  125 27  129 23
-snowpine 110 23  110 25  110 27  111 27  129 15  129 17  128 27  130 25  130 27  131 28  133 29  137 29  139 30  139 32  139 34  139 37
+snowpine 110 23  110 25  110 27  111 27  129 15  129 17  128 27  130 25  130 27  131 28  139 30  139 32  139 34  139 37
 snowpine 105 4  115 4  100 5  108 5  119 5  138 40  130 32  131 26
 tree 103 24  132 25  133 25  138 25  134 22  139 22  142 38  147 38  148 38  152 38  136 -1  134 0  135 0  135 -2  161 12  160 12  163 11
 # Boulders: x z size. Those round the spring stand in its edge, those at x 142 before the island's landing.

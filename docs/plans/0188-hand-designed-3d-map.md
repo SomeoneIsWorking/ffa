@@ -115,6 +115,7 @@ map $00 rooms x 6-8, y 3-5, the area that does hold the hut, the vines and the w
      upland (`love/render/stage_gangway.lua`, record `gangway`). $49 is shell sand (`beach`, -1, `growth=shells`) and $1b an ammonite (plant
      `shell`), both in `love/render/stage_shore.lua` with the boulder ($3b) and the shut door of (154, 4) (record `vault`, wants the Bone Key).
      Given up: the snow's rows 37-38 at x 130-136, which lie on the world cells of the beach's rows 42-43; the next sheet starts there at z 41.
+     The mountain between beach and snow climbs in terraces low enough to see a player over; on row 22 (x 132-138) his legs are still hidden.
      Open: the Chocobot's landings (x 143, rows 7-9; x 157, row 21), and no test yet breaks a boulder on a stage.
 
 ### Heights across the world (2026-12-23)
