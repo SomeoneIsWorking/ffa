@@ -1,0 +1,154 @@
+# The court behind the gate: map $01, rooms (4..5, 7), designed by hand (docs/plans/0188-hand-designed-3d-map.md, README.md beside this file).
+# The walled court where Dark Lord's fighters are met, and the passage from it to a stair down into $04(5,0). Its gate leads out to 01(3,6).
+#
+# How FFA's picture was read
+# - $1f under $0f is a shut portcullis; the story lifts it and lets it down.
+# - $6c and $66 are the merlons of the walls, $49 loose stone round a lawn, $6b the stair.
+# - $6c appears in the passage at (49, 61): the way back is blocked.
+# What was decided
+# - The court stands on the castle's lower terrace, three over the woods. The road comes to its gate from the north.
+stage gate-arena map=01 rooms=4,7:5,7 origin=22,44 colours=hillside apart=1
+
+colour marble  $0d $0e $1d $1e $3f $2f $65
+colour star    $59
+colour slate   $39
+colour castle  $0c $55 $54 $1f $0f $58 $6c $73 $09 $0a $19 $1a $79
+colour cloud   $5c
+colour bridge  $56 $57 $29
+colour lawn    $00 $24
+colour path    $49
+colour rock    $33 $41
+
+#    letter name          level picture row ground
+area a gate-arena-lawn        0      $00  0   walk
+area s gate-arena-gravel      0      $49  0   walk
+area o gate-arena-stair-foot  -1     $58  -1  walk face=$55
+area N gate-arena-north-wall  3      $58  -   rock face=$55
+area E gate-arena-east-wall   2.4    $58  -   rock face=$55
+area b gate-arena-parapet     0.45   $58  -   rock face=$55
+area r gate-arena-road        0      $58  -   rock
+area g gate-arena-verge       0      $00  -   rock
+area W gate-arena-wood        0      $00  -   rock growth=bracken
+area w gate-arena-low-wood    -3     $00  -   rock growth=bracken
+area H gate-arena-hill        2.5    $00  -   rock growth=bracken
+area 3 gate-arena-ledge       -1.5   $41  -   rock growth=scree
+
+plan 44  HHHHHHHHHHHHHHWWWWWWWgrrgWWWWWWWHHHHHHHHHHHHHHHHHHHHH
+plan 45  HHHHHHHHHHHHHHWWWWWWWgrrgWWWWWWWHHHHHHHHHHHHHHHHHHHHH
+plan 46  HHHHHHHHHHHHHHWWWWWWWgrrgWWWWWWWHHHHHHHHHHHHHHHHHHHHH
+plan 47  HHHHHHHHHHHHHHWWWWWWWgrrgWWWWWWWHHHHHHHHHHHHHHHHHHHHH
+plan 48  HHHHHHHHHHHHHHWWWWWWWgrrgWWWWWWWHHHHHHHHHHHHHHHHHHHHH
+plan 49  HHHHHHHHHHHHHHWWWWWWWgrrgWWWWWWWHHHHHHHHHHHHHHHHHHHHH
+plan 50  HHHHHHHHHHHHHHWWWWWWWgrrgWWWWWWWHHHHHHHHHHHHHHHHHHHHH
+plan 51  HHHHHHHHHHHHHHWWWWWWWgrrgWWWWWWWHHHHHHHHHHHHHHHHHHHHH
+plan 52  HHHHHHHHHHHHHHWWWWWWWgrrgWWWWWWWWWWWWWWWWWWWWWWWWWWWW
+plan 53  WWWWWWWWWWWWWWWWWWggggrrgggggWWWWWWWWWWWWWWWWWWWWWWWW
+plan 54  WWWWWWWWWWWWWWWWWWggggrrgggggWWWWWWWWWWWWWWWWWWWWWWWW
+plan 55  WWWWWWWWWWWWWWWWWWENNNNNNNNNWWWWWWWWWWWWWWWWWWWWWWWWW
+plan 56  WWWWWWWWWWWWWWWWWWENNNssNNNNWWWWWWWWWWWWWWWWWWWWWWWWW
+plan 57  WWWWWWWWWWWWWWWWWWENNNssNNNNWWWWWWWWWWWWWWWWWWWWWWWWW
+plan 58  wwwwwwwwwwwWWWWWWWENNssssNNEEEEEEEEEEWWWWWWWWwwwwwwww
+plan 59  wwwwwwwwwwwWWWWWWWEssaaaassEEEEEEEEEEWWWWWWWWwwwwwwww
+plan 60  wwwwwwwwwwwWWWWWWWEsaaaaaasEEEEEEEEEEWWWWWWWWwwwwwwww
+plan 61  wwwwwwwwwwwWWWWWWWEsaaaaaassaaaaaaaaEWWWWWWWWwwwwwwww
+plan 62  wwwwwwwwwwwww33333EssaaaassbbbbbbbboEWWWWWWWWwwwwwwww
+plan 63  wwwwwwwwwwwww33333EbbbbbbbbbbbbbbbboE333333wwwwwwwwww
+plan 64  wwwwwwwwwwwww33333EbbbbbbbbbwwwwwwboE333333wwwwwwwwww
+plan 65  wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwbbbwwwwwwwwwwwwwwww
+plan 66  wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww
+plan 67  wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww
+plan 68  wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww
+plan 69  wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww
+plan 70  wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww
+plan 71  wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww
+plan 72  wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww
+plan 73  wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww
+plan 74  wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww
+plan 75  wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww
+plan 76  wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww
+
+wedge 54 51 sw W  35 52 se W  33 61 sw w  66 62 se w  35 64 sw w  64 64 se w
+
+tower 41 42 58 y=0 high=6.6
+tower 47 48 58 y=0 high=6.6
+gatehouse 44 45 57 y=0 high=3
+gatehouse 44 45 56 y=0 high=3
+gatehouse 44 45 55 y=0 high=3
+seal portcullis $1f 44 57 45 57
+seal unseen $0f 44 56 45 56
+crenel 40 40 58 side=west z1=62
+crenel 43 46 57 y=3
+crenel 40 49 55 side=north y=3
+crenel 49 58 60
+crenel 41 49 64
+crenel 50 55 63
+crenel 58 58 58 side=east z1=64
+decided 57 63 the foot of the stair, which the player never reaches
+climb stairs 57 61 a o
+steps 57 57 61 drop=1
+tower 59 61 63 y=-1.5 high=6.8
+tower 37 39 63 y=-1.5 high=6.8
+banner 43 43 57 y=0.3 high=2.4
+banner 46 46 57 y=0.3 high=2.4
+window 51 51 60 y=0.2 high=2
+window 53 53 60 y=0.2 high=2
+window 55 55 60 y=0.2 high=2
+tree 22 44  22 47  22 48  22 51  22 52  22 53  22 54  22 55  22 56  22 57  22 59  22 60  22 61  22 66  22 67
+tree 22 68  22 69  22 71  22 72  22 74  22 76  23 44  23 45  23 46  23 47  23 48  23 50  23 52  23 57  23 59
+tree 23 60  23 62  23 65  23 66  23 67  23 68  23 70  23 71  23 72  23 75  23 76  24 44  24 46  24 48  24 50
+tree 24 51  24 52  24 54  24 55  24 56  24 57  24 58  24 61  24 66  24 69  24 71  24 72  24 73  24 75  24 76
+tree 25 46  25 48  25 49  25 50  25 51  25 52  25 53  25 54  25 58  25 59  25 61  25 63  25 64  25 69  25 70
+tree 25 72  25 73  25 74  25 76  26 46  26 47  26 50  26 51  26 52  26 55  26 56  26 57  26 58  26 59  26 60
+tree 26 63  26 64  26 65  26 66  26 67  26 68  26 69  26 70  26 72  26 73  27 45  27 46  27 47  27 49  27 51
+tree 27 53  27 54  27 55  27 56  27 58  27 59  27 60  27 62  27 64  27 67  27 69  27 70  27 71  27 74  27 75
+tree 28 44  28 45  28 46  28 49  28 51  28 53  28 54  28 55  28 56  28 57  28 58  28 59  28 60  28 64  28 65
+tree 28 66  28 67  28 70  28 71  28 72  29 49  29 51  29 56  29 57  29 58  29 59  29 60  29 61  29 62  29 63
+tree 29 66  29 67  29 70  29 71  29 74  29 76  30 44  30 46  30 48  30 49  30 50  30 51  30 53  30 54  30 56
+tree 30 57  30 58  30 59  30 60  30 62  30 66  30 67  30 68  30 71  30 72  30 73  30 74  30 75  30 76  31 45
+tree 31 46  31 49  31 50  31 51  31 52  31 53  31 54  31 59  31 60  31 61  31 65  31 66  31 70  31 72  31 73
+tree 31 74  31 75  32 45  32 46  32 47  32 49  32 50  32 51  32 52  32 53  32 56  32 57  32 59  32 60  32 63
+tree 32 64  32 66  32 67  32 68  32 69  32 71  32 73  32 74  33 46  33 49  33 52  33 56  33 57  33 63  33 65
+tree 33 67  33 69  33 73  33 74  33 75  33 76  34 44  34 46  34 47  34 48  34 49  34 50  34 51  34 53  34 54
+tree 34 56  34 58  34 59  34 60  34 61  34 66  34 67  34 68  34 69  34 70  34 71  34 72  34 73  34 75  35 47
+tree 35 48  35 49  35 51  35 53  35 55  35 56  35 59  35 60  35 61  35 66  35 67  35 68  35 70  35 74  35 75
+tree 36 46  36 49  36 50  36 52  36 54  36 56  36 57  36 58  36 59  36 61  36 66  36 68  36 69  36 70  36 71
+tree 36 73  36 74  37 44  37 46  37 47  37 48  37 50  37 53  37 54  37 57  37 58  37 59  38 45  38 47  38 48
+tree 38 49  38 50  38 51  38 52  38 53  38 55  38 56  38 57  38 58  38 59  39 44  39 47  39 48  39 49  39 50
+tree 39 51  39 53  39 55  39 56  39 57  39 58  39 59  40 44  40 45  40 47  40 49  40 50  40 51  40 65  40 67
+tree 40 68  40 71  40 72  40 74  41 45  41 46  41 47  41 50  41 52  41 65  41 66  41 67  41 70  41 71  41 72
+tree 41 74  41 75  41 76  42 45  42 48  42 49  42 50  42 51  42 52  42 65  42 66  42 67  42 69  42 70  42 71
+tree 42 72  42 74  42 76  43 66  43 68  43 69  43 70  43 71  43 74  43 75  44 66  44 72  44 74  44 75  45 65
+tree 45 66  45 68  45 69  46 66  46 68  46 71  46 73  46 74  46 75  46 76  47 44  47 45  47 46  47 48  47 50
+tree 47 51  47 52  47 65  47 67  47 68  47 70  47 71  47 75  48 44  48 47  48 48  48 50  48 65  48 67  48 68
+tree 48 69  48 70  48 71  48 72  48 74  48 75  48 76  49 47  49 49  49 51  49 52  49 65  49 66  49 71  49 72
+tree 49 73  49 74  50 44  50 47  50 50  50 57  50 65  50 67  50 68  50 69  50 72  50 73  50 74  51 44  51 47
+tree 51 48  51 49  51 51  51 52  51 54  51 55  51 57  51 64  51 66  51 67  51 68  51 69  51 70  51 71  51 72
+tree 51 73  51 74  51 75  51 76  52 44  52 45  52 46  52 49  52 52  52 55  52 65  52 68  52 70  52 72  52 74
+tree 52 75  52 76  53 44  53 48  53 49  53 51  53 52  53 54  53 55  53 64  53 65  53 66  53 69  53 71  53 72
+tree 53 73  53 74  53 75  54 48  54 49  54 52  54 53  54 54  54 55  54 56  54 57  54 66  54 67  54 68  54 70
+tree 54 72  54 73  54 76  55 46  55 49  55 50  55 52  55 53  55 54  55 55  55 56  55 64  55 65  55 67  55 69
+tree 55 70  55 71  55 72  55 73  55 74  55 75  56 44  56 46  56 47  56 49  56 52  56 53  56 54  56 55  56 56
+tree 56 57  56 66  56 72  56 74  57 44  57 45  57 46  57 48  57 52  57 53  57 56  57 57  57 68  57 69  57 71
+tree 57 72  57 76  58 46  58 47  58 48  58 50  58 51  58 53  58 55  58 57  58 66  58 69  58 71  58 74  58 75
+tree 58 76  59 44  59 45  59 46  59 48  59 49  59 50  59 52  59 54  59 55  59 56  59 57  60 46  60 47  60 48
+tree 60 49  60 50  60 51  60 53  60 54  60 55  60 57  60 58  60 59  61 47  61 48  61 50  61 52  61 54  61 55
+tree 61 56  61 57  61 58  62 44  62 45  62 48  62 52  62 53  62 55  62 56  62 59  62 61  62 62  62 65  62 69
+tree 62 70  62 71  62 72  62 74  62 75  62 76  63 46  63 49  63 52  63 54  63 55  63 56  63 58  63 59  63 60
+tree 63 62  63 66  63 67  63 69  63 70  63 72  63 73  63 75  63 76  64 44  64 46  64 48  64 50  64 51  64 53
+tree 64 54  64 56  64 58  64 59  64 60  64 65  64 66  64 68  64 69  64 70  64 71  64 73  64 74  64 76  65 44
+tree 65 46  65 48  65 50  65 54  65 56  65 57  65 62  65 64  65 66  65 67  65 68  65 70  65 72  65 76  66 45
+tree 66 46  66 47  66 49  66 51  66 52  66 55  66 57  66 59  66 60  66 61  66 64  66 66  66 69  66 73  66 75
+tree 67 44  67 49  67 50  67 51  67 52  67 54  67 55  67 56  67 57  67 59  67 61  67 64  67 65  67 68  67 70
+tree 67 71  67 73  67 74  68 45  68 47  68 48  68 49  68 54  68 55  68 56  68 57  68 58  68 60  68 63  68 64
+tree 68 65  68 66  68 67  68 69  68 70  68 71  68 72  68 73  68 75  68 76  69 44  69 45  69 46  69 47  69 48
+tree 69 49  69 50  69 52  69 53  69 55  69 56  69 57  69 59  69 64  69 66  69 67  69 68  69 72  69 73  69 74
+tree 70 44  70 45  70 47  70 48  70 49  70 50  70 52  70 55  70 56  70 59  70 60  70 66  70 67  70 69  70 70
+tree 70 71  70 73  70 74  70 75  71 45  71 47  71 49  71 51  71 52  71 53  71 55  71 57  71 58  71 59  71 60
+tree 71 61  71 63  71 65  71 66  71 67  71 68  71 69  71 71  71 74  71 75  71 76  72 44  72 46  72 47  72 49
+tree 72 52  72 53  72 57  72 58  72 59  72 60  72 61  72 62  72 63  72 64  72 65  72 66  72 67  72 68  72 69
+tree 72 71  72 73  72 74  72 75  73 45  73 46  73 48  73 51  73 52  73 53  73 54  73 55  73 56  73 57  73 58
+tree 73 60  73 62  73 64  73 65  73 66  73 68  73 69  73 70  73 72  73 73  73 75  74 45  74 46  74 47  74 49
+tree 74 52  74 54  74 55  74 56  74 57  74 59  74 60  74 62  74 64  74 67  74 68  74 72  74 76  43 46  46 48
+tree 43 50  46 52  42 54  47 54
+flowers 44 60  46 61  43 61  51 61  55 61
+stone 41.5 65.5 0.6  48.6 65.4 0.7  36.5 63.4 0.7  62.6 63.6 0.8

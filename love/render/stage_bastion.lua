@@ -25,10 +25,31 @@ local function slab(builder, id, number, light, x0, x1, y, front, back)
     painted(builder, id, number, light, { { x0, y, front }, { x1, y, front }, { x1, y, back }, { x0, y, back } })
 end
 
+-- The deck of a tower without a roof: FFA's paving inside the merlons, and a hatch over the stair.
+local function deck(builder, work, radius)
+    local middle, z, y = work.x + radius, work.z + 1 - radius, work.y + work.high + 0.01
+    local light, reach = builder:light(middle, y + 0.6, z), radius * 0.97 - 0.1
+    local step = 0.25
+    for row = -math.ceil(reach / step), math.ceil(reach / step) - 1 do
+        for column = -math.ceil(reach / step), math.ceil(reach / step) - 1 do
+            local x0, z0 = middle + column * step, z + row * step
+            if (x0 + step / 2 - middle) ^ 2 + (z0 + step / 2 - z) ^ 2 < reach ^ 2 then
+                local u, v = x0 % 1, z0 % 1
+                polygon(builder, PAVING, light, { { x0, y, z0 + step, u, v + step }, { x0 + step, y, z0 + step, u + step, v + step },
+                    { x0 + step, y, z0, u + step, v }, { x0, y, z0, u, v } })
+            end
+        end
+    end
+    slab(builder, INK, BLACK, light, middle - 0.42, middle + 0.42, y + 0.01, z + 0.34, z - 0.4)
+    for plank = 0, 2 do slab(builder, INK, DARK, light, middle - 0.36 + plank * 0.25, middle - 0.15 + plank * 0.25, y + 0.02, z + 0.27, z - 0.34) end
+    slab(builder, INK, LIGHT, light, middle - 0.36, middle + 0.35, y + 0.03, z - 0.2, z - 0.27)
+end
+
 local function tower(builder, work)
     local wide = work.x1 - work.x + 1
     Parts.tower(builder, { towers = wide, area = { level = work.y }, z = work.z - 1, wall = work.high - CROWN, style = work.roof ~= "cone" and work.roof or nil, roof = ROOF },
         work.x + wide / 2)
+    if work.roof == "bare" then deck(builder, work, wide / 2) end
 end
 
 -- One merlon standing free: its near face, its top, and the dark of its far side on the ground behind.
