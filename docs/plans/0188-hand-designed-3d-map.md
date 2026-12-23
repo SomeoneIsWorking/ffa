@@ -183,6 +183,7 @@ where the counts contradict each other, which the climbing bridge already settle
 - Halls, porch and temple: `01-star-hall`, `01-*-gallery`, `01-cathedral-porch`, `01-temple-front`.
 - Mountain ledges: `01-two-caves`, `01-three-doors`, `01-stair-ledges`, `01-ravine-path`, `01-snow-ledge`, `01-sand-bowl`.
 - Mountain meadows and arenas: `01-peak-pass`, `01-den-hollow`, `01-vine-arena`, `01-cloud-ridge`; the cavern `01-kraken-bridge`.
+- Castle tops and gardens: `01-wall-walk`, `01-tower-top`, `01-pond-garden`, `01-floor-of-falls`.
 
 ## Review notes, 2026-12-22 (another agent's, not the user's)
 

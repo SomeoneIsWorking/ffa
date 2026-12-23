@@ -1,0 +1,94 @@
+# The floor among the falls: map $01, room (6, 7), designed by hand (docs/plans/0188-hand-designed-3d-map.md, README.md beside this file).
+# The chequered floor where Julius is fought, high in the Tower of Mana, with water falling on every side of it.
+#
+# How FFA's picture was read
+# - $25 and $65 in turn are the squares, $5a and $55 the floor's edge and its brick foot.
+# - $5b is falling water: a curtain of it behind the floor and down both its sides.
+# What was decided
+# - The curtains are the falls of a round lake that lies ten over the pool; the floor stands alone in the pool.
+stage floor-of-falls map=01 rooms=6,7:6,7 origin=50,40 colours=hillside apart=1
+
+colour marble  $0d $0e $1d $1e $3f $2f $65
+colour star    $59
+colour slate   $39
+colour castle  $0c $55 $54 $1f $0f $58 $6c $73 $09 $0a $19 $1a $79
+colour cloud   $5c
+colour bridge  $56 $57 $29
+colour lawn    $00 $24
+
+#    letter name          level picture row ground
+area f floor-of-falls-floor   0      $65  0   walk growth=chequer face=$55
+area e floor-of-falls-edge    0      $65  -   rock growth=marble face=$55
+area v floor-of-falls-pool    -3     $17  -   water
+area ~ floor-of-falls-lake    6      $17  -   water
+area C floor-of-falls-crag    7      $41  -   rock growth=scree
+area k floor-of-falls-spur    2.5    $41  -   rock growth=scree
+area q floor-of-falls-low-spur -1.5   $41  -   rock growth=scree
+area g floor-of-falls-heath   7      $00  -   rock growth=bracken
+area G floor-of-falls-upper-heath 9      $00  -   rock growth=bracken
+
+plan 40  GGGGGGGGGGGGGGGGGGGGGGGGGGGGGG
+plan 41  GGGGGGGGGGGGGGGGGGGGGGGGGGGGGG
+plan 42  GGGGGGGGGGGGGGGGGGGGGGGGGGGGGG
+plan 43  GGGGGGGGGGGGGGGGGGGGGGGGGGGGGG
+plan 44  GGGGGGGGGGGGGGGGGGGGGGGGGGGGGG
+plan 45  gggggggggggggggggggggggggggggg
+plan 46  gggggggggggggggggggggggggggggg
+plan 47  gggggggggggggggggggggggggggggg
+plan 48  gggggggggggggggggggggggggggggg
+plan 49  gggggggggg~~~~~~~~~~gggggggggg
+plan 50  ggggggg~~~~~~~~~~~~~~~~ggggggg
+plan 51  ggggggg~~~~~~~C~~~~~~~~ggggggg
+plan 52  ggggggg~~~~~~~~~~~~~~~~ggggggg
+plan 53  gggg~~~~~C~~~~~~~~~~C~~~~~gggg
+plan 54  gggg~~~~~CvvvvvvvvvvC~~~~~gggg
+plan 55  gggg~~~~~kvvvvvvvvvvk~~~~~gggg
+plan 56  ~~~~~~C~~~eeeeeeeeee~~~C~~~~~~
+plan 57  ~~~~~~CvvveffffffffevvvC~~~~~~
+plan 58  ~~~~~~CvvveffffffffevvvC~~~~~~
+plan 59  ~~~C~~kvvveffffffffevvvk~~C~~~
+plan 60  ~~~CvvqvvveffffffffevvvqvvC~~~
+plan 61  ~~~CvvvvvveffffffffevvvvvvC~~~
+plan 62  ~~~kvvvvvveeeeeeeeeevvvvvvk~~~
+plan 63  vvvkvvvvvvvvvvvvvvvvvvvvvvkvvv
+plan 64  vvvqvvvvvvvvvvvvvvvvvvvvvvqvvv
+plan 65  vvvvvvvvvvvvvvvvvvvvvvvvvvvvvv
+plan 66  vvvvvvvvvvvvvvvvvvvvvvvvvvvvvv
+plan 67  vvvvvvvvvvvvvvvvvvvvvvvvvvvvvv
+plan 68  vvvvvvvvvvvvvvvvvvvvvvvvvvvvvv
+plan 69  vvvvvvvvvvvvvvvvvvvvvvvvvvvvvv
+plan 70  vvvvvvvvvvvvvvvvvvvvvvvvvvvvvv
+plan 71  vvvvvvvvvvvvvvvvvvvvvvvvvvvvvv
+plan 72  vvvvvvvvvvvvvvvvvvvvvvvvvvvvvv
+plan 73  vvvvvvvvvvvvvvvvvvvvvvvvvvvvvv
+
+wedge 59 49 se ~  70 49 sw ~  64 51 sw ~  56 52 se ~  73 52 sw ~  59 53 nw ~  70 53 nw ~
+wedge 53 55 se ~  76 55 sw ~  56 60 sw v  73 60 sw v  53 64 sw v  76 64 sw v
+
+fall 57 58 56 ~ v
+fall 54 55 59 ~ v
+fall 50 52 62 ~ v
+fall 71 72 56 ~ v
+fall 74 75 59 ~ v
+fall 77 79 62 ~ v
+fall 60 69 53 ~ v
+cornice 60 69 62
+column 60 60 56 high=3.4
+column 69 69 56 high=3.4
+column 60 60 62 high=1
+column 69 69 62 high=1
+tree 50 40  50 41  50 42  50 43  50 44  50 45  50 49  50 50  50 51  50 52  50 53  50 54  51 43  51 44  51 49
+tree 51 52  51 53  51 54  51 55  52 42  52 43  52 48  52 49  52 51  52 52  52 53  52 55  53 40  53 42  53 43
+tree 53 44  53 45  53 47  53 48  53 49  53 51  53 52  53 54  54 42  54 43  54 44  54 47  54 48  54 49  54 50
+tree 54 51  55 44  55 45  55 48  55 52  56 40  56 41  56 42  56 43  56 45  56 46  56 47  56 48  56 50  56 51
+tree 57 40  57 42  57 43  57 44  57 45  57 46  57 48  57 49  58 40  58 41  58 43  58 44  58 46  58 48  58 49
+tree 59 40  59 41  59 42  59 43  59 46  59 47  59 48  60 40  60 41  60 42  60 44  60 45  61 40  61 45  61 46
+tree 61 47  62 42  62 47  63 41  63 44  63 48  64 41  64 44  64 45  65 41  65 42  65 44  65 46  66 43  66 45
+tree 66 48  67 40  67 41  67 42  67 44  67 47  67 48  68 41  68 42  68 45  68 46  68 47  69 40  69 41  69 42
+tree 69 44  69 45  69 48  70 40  70 43  70 45  70 46  70 48  71 41  71 43  71 44  71 45  71 46  71 47  72 40
+tree 72 41  72 42  72 43  72 45  72 46  72 47  72 49  73 45  73 47  73 49  74 41  74 42  74 44  74 46  74 47
+tree 74 48  74 50  74 52  75 41  75 43  75 44  75 46  75 48  75 49  75 50  75 51  76 44  76 46  76 51  77 42
+tree 77 44  77 48  77 49  77 50  77 54  77 55  78 41  78 42  78 43  78 44  78 45  78 48  78 51  78 52  79 41
+tree 79 42  79 43  79 44  79 48  79 49  79 50  79 52  79 55
+stone 58.6 58.4 0.7  71.4 58.6 0.8  63.4 55.3 0.5  66.2 55.2 0.6  56.4 62.3 0.7  74.3 62.2 0.8  60.4 65.4 0.6  69.3 66.2 0.7  60.4 53.5 0.6  64.5 53.6 0.5
+stone 67.3 53.4 0.7

@@ -1,0 +1,141 @@
+# The broken wall walk: map $01, rooms (0..2, 3), designed by hand (docs/plans/0188-hand-designed-3d-map.md, README.md beside this file).
+# The walk along the top of a castle's wall, broken in the middle, between two stairs that lead down inside the wall to $02(2,2) and $02(6,2).
+#
+# How FFA's picture was read
+# - $58 is the paved walk, $6c its merlons, $79 and $09 the wall's face under them; $55 and $54 the taller wall behind.
+# - $77 and the firs $37 in the gap: the wall is down to the ground there, and trees have grown in the breach.
+# - $4e is a chain post. The two of them are how the breach is crossed.
+# What was decided
+# - The walk lies five over the ground outside. Behind it rises the castle: a higher wall with merlons, halls with slate roofs, round towers at both ends.
+# - Each stair goes down into a low bastion built against the wall.
+stage wall-walk map=01 rooms=0,3:2,3 origin=-13,14 colours=hillside apart=1
+
+drawn post $4e
+drawn tree $37
+colour marble  $0d $0e $1d $1e $3f $2f $65
+colour star    $59
+colour slate   $39
+colour castle  $0c $55 $54 $1f $0f $58 $6c $73 $09 $0a $19 $1a $79
+colour cloud   $5c
+colour bridge  $56 $57 $29
+colour lawn    $00 $24
+colour rock    $33 $41
+
+#    letter name          level picture row ground
+area w wall-walk-walk         5      $58  5   walk face=$55
+area e wall-walk-edge         5      $58  -   rock face=$55
+area b wall-walk-block        5.45   $58  -   rock face=$55
+area T wall-walk-keep         8      $58  -   rock face=$55
+area o wall-walk-bastion      3      $58  3   walk face=$55
+area i wall-walk-bastion-wall 3      $58  -   rock face=$55
+area l wall-walk-ground       0      $00  -   rock
+area W wall-walk-wood         0      $00  -   rock growth=bracken
+area r wall-walk-broken       2.5    $41  -   rock growth=scree
+area q wall-walk-stump        1      $41  -   rock growth=scree
+area g wall-walk-breach       0      $00  5   walk
+
+plan 14  llllllllllllllllllllllllllTTTTllllllllllllllllllllllllll
+plan 15  llllllllllllllllllllllllllTTTTllllllllllllllllllllllllll
+plan 16  TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT
+plan 17  TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT
+plan 18  TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT
+plan 19  TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT
+plan 20  TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT
+plan 21  TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT
+plan 22  TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT
+plan 23  TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT
+plan 24  TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT
+plan 25  TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT
+plan 26  TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT
+plan 27  TTTTTTTTTTTTTTTTTTTTTTTTTTTrrTTTTTTTTTTTTTTTTTTTTTTTTTTT
+plan 28  TTTTTTTTTTTTTTTTTTTTTTTTTTTrrTTTTTTTTTTTTTTTTTTTTTTTTTTT
+plan 29  TTTTTTTTTTTTTTTTTTTTTTTTTTTqlTTTTTTTTTTTTTTTTTTTTTTTTTTT
+plan 30  TTTTTTTTTTTTTTTTTTTTTTTTTTTllrTTTTTTTTTTTTTTTTTTTTTTTTTT
+plan 31  eeeeeeeeeeeeebwwwwwwwwwwwwwllwwwwwwwwwwwwwbeeeeeeeeeeeee
+plan 32  eeeeeeeeeeeeebwwwwwwwwwwwwbllbwwwwwwwwwwwwbeeeeeeeeeeeee
+plan 33  eeeeeeeeeeeeebwwwwwwwwwwwwwllwwwwwwwwwwwwwbeeeeeeeeeeeee
+plan 34  eeeeeeeeeeeeebwbeeeeeeeeeerggqeeeeeeeeeebwbeeeeeeeeeeeee
+plan 35  llllllllllllibobilllllllllqggllllllllllibobillllllllllll
+plan 36  llllllllllllioooilllllllllgggglllllllllioooillllllllllll
+plan 37  llllllllllllioooillllllllllllllllllllllioooillllllllllll
+plan 38  lllllllllllliiiiilllllllllllllllllllllliiiiillllllllllll
+plan 39  llllllllllllllllllllllllllllllllllllllllllllllllllllllll
+plan 40  WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW
+plan 41  WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW
+plan 42  WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW
+plan 43  WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW
+plan 44  WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW
+plan 45  WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW
+plan 46  WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW
+plan 47  WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW
+plan 48  WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW
+plan 49  WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW
+plan 50  WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW
+plan 51  WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW
+plan 52  WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW
+
+
+climb stairs 1 34 w o
+climb stairs 28 34 w o
+steps 1 1 34 drop=2 runs=0.8
+steps 28 28 34 drop=2 runs=0.8
+crenel 3 12 34
+crenel 17 26 34
+crenel -13 -1 34
+crenel 30 42 34
+crenel -13 13 30
+crenel 16 42 30
+crenel -1 3 38
+crenel 26 30 38
+hall 1 11 27 high=1.4 depth=5
+hall 18 28 27 high=1.4 depth=5
+hall -11 -5 24 high=2.2 depth=6
+hall 33 41 24 high=2.2 depth=6
+tower -5 -2 35 y=0 high=11
+tower 31 34 35 y=0 high=11
+tower 10 12 22 high=4
+tower 17 19 22 high=4
+banner 6 6 30 y=5 high=2.6
+banner 10 10 30 y=5 high=2.6
+banner 20 20 30 y=5 high=2.6
+banner 24 24 30 y=5 high=2.6
+window 4 4 30 y=5 high=2.4
+window 8 8 30 y=5 high=2.4
+window 12 12 30 y=5 high=2.4
+window 18 18 30 y=5 high=2.4
+window 22 22 30 y=5 high=2.4
+window 26 26 30 y=5 high=2.4
+tree 14 34  15 34  14 35  15 35  14 36  15 36  13 36  16 36  14 31  -7 36  5 36  10 36  11 36  19 36  21 36
+tree 23 36  24 36  33 36  34 36  41 36  -8 37  -7 37  -6 37  -3 37  13 37  15 37  18 37  22 37  23 37  24 37
+tree 33 37  41 37  -11 38  -9 38  7 38  8 38  9 38  12 38  13 38  22 38  24 38  34 38  39 38  41 38  5 39
+tree 12 39  39 39  -13 40  -9 40  -5 40  1 40  2 40  3 40  6 40  10 40  12 40  14 40  19 40  20 40  21 40
+tree 23 40  26 40  27 40  28 40  29 40  30 40  31 40  32 40  33 40  34 40  35 40  36 40  38 40  39 40  41 40
+tree 42 40  -13 41  -12 41  -11 41  -9 41  -8 41  -6 41  -5 41  -4 41  -3 41  0 41  3 41  4 41  5 41  6 41
+tree 10 41  12 41  13 41  14 41  16 41  19 41  20 41  21 41  22 41  24 41  27 41  28 41  30 41  31 41  32 41
+tree 34 41  35 41  36 41  37 41  39 41  40 41  -13 42  -12 42  -11 42  -8 42  -7 42  -6 42  -4 42  -2 42  2 42
+tree 4 42  5 42  6 42  7 42  8 42  9 42  10 42  12 42  13 42  14 42  15 42  18 42  19 42  21 42  22 42
+tree 25 42  27 42  28 42  30 42  31 42  33 42  36 42  37 42  40 42  41 42  42 42  -13 43  -12 43  -11 43  -10 43
+tree -8 43  -7 43  -3 43  2 43  4 43  8 43  9 43  11 43  13 43  14 43  16 43  17 43  18 43  19 43  20 43
+tree 21 43  24 43  25 43  26 43  28 43  30 43  31 43  33 43  35 43  37 43  39 43  40 43  41 43  -13 44  -12 44
+tree -11 44  -10 44  -8 44  -5 44  -3 44  -2 44  -1 44  0 44  2 44  3 44  5 44  7 44  8 44  11 44  12 44
+tree 16 44  18 44  19 44  20 44  22 44  23 44  24 44  28 44  30 44  31 44  32 44  34 44  35 44  36 44  37 44
+tree 38 44  40 44  42 44  -13 45  -10 45  -9 45  -8 45  -7 45  -6 45  -5 45  -4 45  -2 45  -1 45  0 45  1 45
+tree 2 45  3 45  4 45  5 45  7 45  11 45  13 45  15 45  18 45  19 45  20 45  21 45  22 45  23 45  25 45
+tree 26 45  27 45  28 45  31 45  32 45  36 45  38 45  39 45  41 45  42 45  -13 46  -11 46  -10 46  -9 46  -8 46
+tree -6 46  -4 46  -3 46  -2 46  -1 46  0 46  1 46  2 46  3 46  4 46  5 46  7 46  8 46  9 46  10 46
+tree 11 46  12 46  13 46  14 46  16 46  18 46  19 46  20 46  21 46  22 46  23 46  27 46  28 46  30 46  31 46
+tree 32 46  33 46  36 46  37 46  38 46  39 46  40 46  41 46  42 46  -13 47  -12 47  -10 47  -9 47  -8 47  -7 47
+tree -6 47  -5 47  -4 47  -2 47  2 47  3 47  9 47  11 47  12 47  13 47  14 47  15 47  17 47  18 47  20 47
+tree 21 47  22 47  23 47  24 47  28 47  29 47  30 47  31 47  32 47  33 47  36 47  37 47  38 47  40 47  -13 48
+tree -12 48  -10 48  -9 48  -8 48  -5 48  -3 48  -2 48  0 48  1 48  3 48  4 48  5 48  7 48  8 48  9 48
+tree 10 48  11 48  12 48  14 48  15 48  16 48  21 48  22 48  24 48  25 48  26 48  27 48  30 48  32 48  37 48
+tree 38 48  39 48  40 48  41 48  42 48  -13 49  -12 49  -11 49  -10 49  -9 49  -7 49  -1 49  1 49  2 49  4 49
+tree 5 49  6 49  7 49  8 49  9 49  12 49  14 49  16 49  25 49  26 49  28 49  30 49  31 49  32 49  33 49
+tree 34 49  39 49  40 49  42 49  -12 50  -10 50  -9 50  -8 50  -5 50  -2 50  -1 50  0 50  4 50  5 50  6 50
+tree 8 50  9 50  12 50  13 50  14 50  15 50  17 50  18 50  19 50  23 50  24 50  27 50  31 50  34 50  35 50
+tree 36 50  37 50  38 50  39 50  41 50  -5 51  -4 51  -3 51  -2 51  -1 51  0 51  3 51  4 51  5 51  6 51
+tree 7 51  8 51  9 51  11 51  14 51  17 51  18 51  19 51  20 51  23 51  24 51  25 51  28 51  29 51  30 51
+tree 32 51  33 51  34 51  35 51  37 51  38 51  39 51  40 51  42 51
+post 13 31  16 33
+stone 13.6 37.4 0.8  16.3 35.6 0.7  15.2 33.1 0.5  14.4 32.4 0.6  15.6 31.5 0.7  14.5 30.3 0.5  16.8 37.6 0.5  12.6 36.8 0.45  14.9 28.4 0.8  14.3 28.2 0.5
+flowers 5 37  9 38  20 37  23 38  -4 38  33 37
