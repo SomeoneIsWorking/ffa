@@ -11,7 +11,7 @@ local function failure(message)
     return { ok = false, error = message }
 end
 
--- `attack_runtime` is the one attack table the player also uses (call_01_5db6 starts with
+-- `attack_runtime` is the one attack table the player also uses (createSpecialEffect starts with
 -- playerAttackDestroy). `frame_source(type)` decodes attackFrames[type]; `room` is the active room.
 function SpecialEffect.new(attack_runtime, frame_source, room)
     return setmetatable({ attack_runtime = attack_runtime, frame_source = frame_source, room = room,

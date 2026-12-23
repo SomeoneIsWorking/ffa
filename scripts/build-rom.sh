@@ -19,17 +19,17 @@ die() { echo "error: $*" >&2; exit 1; }
 [[ -f "${DISASM_DIR}/Makefile" ]] || die "submodule missing — run: git submodule update --init"
 
 # --- toolchain ------------------------------------------------------------------------------------
-# rgbds 0.9.0 is what this disassembly has been verified to assemble with. A distro rgbds is used if
+# rgbds 1.0.4 is what this disassembly has been verified to assemble with. A distro rgbds is used if
 # present; otherwise it is built from source into scratch/ (no root required).
 if command -v rgbasm >/dev/null 2>&1; then
     RGBDS_BIN="$(dirname "$(command -v rgbasm)")"
 elif [[ -x "${RGBDS_PREFIX}/bin/rgbasm" ]]; then
     RGBDS_BIN="${RGBDS_PREFIX}/bin"
 else
-    echo "rgbds not found — building v0.9.0 into ${RGBDS_PREFIX}"
+    echo "rgbds not found — building v1.0.4 into ${RGBDS_PREFIX}"
     mkdir -p "${SCRATCH}/raw" "${SCRATCH}/logs"
     [[ -d "${SCRATCH}/raw/rgbds" ]] || \
-        git clone --depth 1 --branch v0.9.0 https://github.com/gbdev/rgbds.git "${SCRATCH}/raw/rgbds"
+        git clone --depth 1 --branch v1.0.4 https://github.com/gbdev/rgbds.git "${SCRATCH}/raw/rgbds"
     make -C "${SCRATCH}/raw/rgbds" -j"$(nproc)" PREFIX="${RGBDS_PREFIX}" \
         > "${SCRATCH}/logs/rgbds-build.log" 2>&1 || die "rgbds build failed — see scratch/logs/rgbds-build.log"
     make -C "${SCRATCH}/raw/rgbds" install PREFIX="${RGBDS_PREFIX}" \

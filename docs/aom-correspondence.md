@@ -492,3 +492,71 @@ No evidence: (2,0) (3,0) (4,0) (5,0) (6,0) (7,0) (2,1) (3,1) (4,1) (5,1) (6,1) (
 | (6,6) | M0013 (0,4) | proven | 57 | 09(2,0) touch c(1,1) on M0013(2,0) down_1, round trip |
 
 No evidence: (0,0) (1,0) (3,0) (4,0) (5,0) (6,0) (7,0) (0,1) (1,1) (2,1) (3,1) (4,1) (5,1) (6,1) (7,1) (0,2) (1,2) (2,2) (3,2) (4,2) (5,2) (7,2) (0,3) (1,3) (2,3) (3,3) (7,3) (0,4) (1,4) (2,4) (3,4) (5,4) (6,4) (0,5) (3,5) (4,5) (5,5) (6,5) (7,5) (0,6) (2,6) (3,6) (4,6) (7,6) (3,7) (4,7) (5,7) (6,7) (7,7)
+
+## FFA world graph against AoM maps
+
+The deleted importer (`tools/import_aom_world.py` before commit `aa75665`) had no default archive:
+`--archive`, `--aom-repo` and `--output` were required, with `--map-index` defaulting to 0. Its
+`aom_vita_geometry.py` loaded `<aom-repo>/tools/asset/mpk.py` and `smdl.py` and read
+`sk1/M####_XX_YY.(smdl|scol)`. Older deleted tools read `AOM_VITA_ARCHIVE`/`AOM_REPO`, falling back to
+`aom_repo/scratch/raw/assets/sk1/sk1.mpk`. No real path was recorded.
+
+The archive exists on the maintainer machine in two read-only copies. One is the installed Vita3K title
+PCSE00905, `assets_psvita/sk1/sk1.mpk` (311,678,464 bytes, plus `sk1patch*.mpk`). The other is
+`assets/sk1/sk1.mpk` inside the Android 1.1.4 APK. The APK copy's SHA-256 (3070d1d9…c00e) matches the
+header of the generated `data/generated/aom/M0000.aomworld`: magic `FFAAOM3D`, map 0, 16x17 rooms (272),
+75,143 collision triangles. The AoM checkout with `mpk.py` is not on the machine.
+
+Maps in the archive are M0000-M0031 without M0009. Room counts / name grid:
+
+| Map | Rooms | Grid | | Map | Rooms | Grid |
+|---|---|---|---|---|---|---|
+| M0000 | 272 | 16x17 | | M0016 | 38 | 8x12 |
+| M0001 | 11 | 4x5 | | M0017 | 31 | 7x8 |
+| M0002 | 9 | 8x2 | | M0018 | 38 | 7x9 |
+| M0003 | 14 | 12x3 | | M0019 | 12 | 5x3 |
+| M0004 | 4 | 2x2 | | M0020 | 22/21 | 8x5 |
+| M0005 | 6 | 7x1 | | M0021 | 68 | 11x15 |
+| M0006 | 15/14 | 9x4 | | M0022 | 65 | 12x13 |
+| M0007 | 11 | 5x4 | | M0023 | 16 | 7x6 |
+| M0008 | 6 | 3x2 | | M0024 | 51 | 10x10 |
+| M0010 | 18 | 16x3 | | M0025 | 4/5 | 2x3 |
+| M0011 | 3 | 1x3 | | M0026 | 20 | 5x8 |
+| M0012 | 43/42 | 16x7 | | M0027 | 53 | 10x12 |
+| M0013 | 26 | 12x6 | | M0028 | 18 | 10x4 |
+| M0014 | 28 | 6x11 | | M0029 | 44 | 10x12 |
+| M0015 | 4 | 2x3 | | M0030 | 35 | 12x7 |
+| | | | | M0031 | 9 | 3x4 |
+
+Two counts mean the smdl and scol sets differ. Overworld rooms are 10x8 cells; interiors are mostly
+11x9. Names from AoM text: M0002 Topple, M0003 Wendel, M0004 dwarves' cave (Watts), M0005 Menos,
+M0006 Jadd, M0007 Ish, M0008 Lorimar, M0012 Binket's mansion, M0021 Glaive castle. Weaker hints:
+M0010 one-room houses, M0014 mines, M0016 waterfall cave, M0027 Tower of Dime, M0028/29 Mana temple,
+M0031 sinking place.
+
+FFA's interior maps hold several AoM maps each, so the match is per overworld entrance room. Where an
+FFA map-$00 load room equals an AoM M0000 mapjump room:
+
+| Overworld room | FFA target | AoM map |
+|---|---|---|
+| (8,7) | 0E(0,1) | M0002 Topple |
+| (D,C) | 0E(1,7) | M0003 Wendel |
+| (4,9) | 0E(5,3) | M0005 Menos |
+| (1,8) | 0E(1,5) | M0006 Jadd |
+| (9,2) | 0F(3,7) | M0007 Ish |
+| (A,9) | 03(4,1) | M0012 |
+| (E,8) | 09(3,1) | M0013 |
+| (8,B), (8,D) | 0A(1,3), 0A(0,5) | M0015 |
+| (6,9) | 0E(6,2) | M0016 |
+| (1,2) | 09(0,3) | M0019 |
+| (5,1) | 08(0,3) | M0020 |
+| (D,3) | 0D(1,7) | M0022 |
+| (F,0) | 0B(0,7) | M0023 |
+| (0,E) | 01(1,7), 0B(7,6) | M0023/M0024 |
+| (3,E) | 0C(0,6) | M0025 |
+| (7,0) | 0E(7,7) | M0026 |
+| (7,3) | 06(1,7) | M0027 |
+| (9,5), (9,6) | 0D(0,5), 0D(0,7) | M0011 |
+
+The M0004 (9,14) and M0008 (12,6) jumps have no FFA load in the same room. The 17 one-room M0010 houses
+correspond to FFA's location-indexed generic interiors.

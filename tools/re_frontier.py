@@ -8,7 +8,7 @@ toward a faithful behaviour (the main menu first), which step is real
 reverse-engineering vs a render/behaviour HACK that jumped ahead of the RE?**
 
 This tool tracks exactly that. It operates over a greppable markdown roadmap
-(docs/re-frontier.md) — one entry per RE step, each with a status, its
+(third_party/FFA-Disassembly/docs/re-frontier.md) — one entry per RE step, each with a status, its
 dependencies (the RE that must land first), where the ground-truth evidence
 lives, and the honest gap. It is zero-dependency (stdlib only).
 
@@ -42,13 +42,13 @@ import os
 import re
 import sys
 
-# The roadmap lives at <repo>/docs/re-frontier.md by default (this file at
-# <repo>/tools/re_frontier.py). Override with $RE_FRONTIER_ROADMAP so the same
+# The game's roadmap lives in the pinned disassembly by default (this file at
+# <repo>/tools/re_frontier.py); the port's own steps are in docs/port-frontier.md. Override with $RE_FRONTIER_ROADMAP so the same
 # generic tool can run in-place from a global skill dir against any project.
 ROADMAP = os.environ.get(
     "RE_FRONTIER_ROADMAP",
     os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
-                 "docs", "re-frontier.md"))
+                 "third_party", "FFA-Disassembly", "docs", "re-frontier.md"))
 
 STATUS_EMOJI = {
     "re-verified": "✅",
@@ -598,7 +598,7 @@ def cmd_check(entries, order, args):
 
 
 def cmd_scaffold(entries, order, args):
-    """Bootstrap an empty roadmap at $RE_FRONTIER_ROADMAP (or docs/re-frontier.md)."""
+    """Bootstrap an empty roadmap at $RE_FRONTIER_ROADMAP (or the default path)."""
     if os.path.exists(ROADMAP):
         print(f"{ROADMAP} already exists — not overwriting.", file=sys.stderr)
         return 1

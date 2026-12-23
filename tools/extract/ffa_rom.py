@@ -177,7 +177,7 @@ class Metatile:
     @property
     def solid(self) -> bool:
         # NOT yet reverse-engineered. Deliberately not exposed as a confident answer — see
-        # docs/re-frontier.md, step `metatile-placement`.
+        # docs/port-frontier.md, step `metatile-placement`.
         raise NotImplementedError("metatile collision semantics are not reverse-engineered yet")
 
 

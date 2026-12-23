@@ -11,7 +11,7 @@
     "scripts/check-extract.sh fails on ANY divergence not listed here \u2014 and ALSO fails when a listed",
     "divergence stops happening, so the list cannot quietly rot into a blanket exemption.",
     "",
-    "See docs/re-frontier.md, step `room-overlays`."
+    "See third_party/FFA-Disassembly/docs/re-frontier.md, step `room-overlays`."
   ],
   "divergences": [
     {

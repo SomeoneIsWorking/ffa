@@ -31,7 +31,7 @@ AttackRuntime.SLOT_COUNT = 7
 -- all three of its samples (launch frame $01e0, one tick before expiry, expiry).
 AttackRuntime.SPECIAL_ATTACK_TICKS = 480
 
--- bank01 call_01_5db6 $5dbe writes $0a to wPlayerCurrentAttackTypeAndFacing, which
+-- bank01 createSpecialEffect $5dbe writes $0a to wPlayerCurrentAttackTypeAndFacing, which
 -- playerUseWeaponOrItem $5bd6 adds to the frame pointer: the first stream word after the header.
 AttackRuntime.EFFECT_STREAM_INDEX = (0x0A - AttackAssets.FRAME_FIXED_BYTES) / 2
 AttackRuntime.EFFECT_FRAME_DELTA = 0x10
@@ -253,7 +253,7 @@ function AttackRuntime:special_timer_remaining()
     return self.special_timer
 end
 
--- bank01 call_01_5db6 ($5db6), reached only from bank00 specialEffectInit ($0ece). `anchor` is the
+-- bank01 createSpecialEffect ($5db6), reached only from bank00 specialEffectInit ($0ece). `anchor` is the
 -- anchor object's unsigned Y/X, stored as wFireHomingTarget; `frame_source(type)` decodes
 -- attackFrames[type]. The caller then drives dispatch_pass under script control.
 function AttackRuntime:begin_special_effect(frame_type, anchor, frame_source)
@@ -274,7 +274,7 @@ function AttackRuntime:begin_special_effect(frame_type, anchor, frame_source)
     return self:_launch_effect_frame(nil)
 end
 
--- bank01 call_01_5c9f ($5c9f): launch attackFrames[wPlayerAttackAnimationFrame + $10] as function
+-- bank01 advanceAttackFrameAndCallFunction07 ($5c9f): launch attackFrames[wPlayerAttackAnimationFrame + $10] as function
 -- $07 and run attackObjectFunction07 once. `requester` is the state-07 slot whose bit-3 record asked.
 function AttackRuntime:_launch_effect_frame(requester)
     local frame_type = (self.attack_animation_frame + AttackRuntime.EFFECT_FRAME_DELTA) % 256

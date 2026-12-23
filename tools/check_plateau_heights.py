@@ -43,7 +43,7 @@ PLATEAU_PATH = ROOT / "data/diorama/terrain/00.plateau-heights"
 CLASS_DEF = ROOT / "src/world/outdoor_metatile_classes.def"
 SLOPE_DEF = ROOT / "src/world/outdoor_slope_metatiles.def"
 
-# The span the file header and docs/re-frontier.md both state. Re-calibration that legitimately
+# The span the file header and third_party/FFA-Disassembly/docs/re-frontier.md both state. Re-calibration that legitimately
 # moves it must move this constant in the same commit, so the gate cannot be widened by accident.
 MIN_AUTHORED_HEIGHT = 2.0
 MAX_AUTHORED_HEIGHT = 9.0

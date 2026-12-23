@@ -3,7 +3,7 @@
 // world/collision.cpp is a TRANSCRIPTION: every branch has a ROM address beside it, and the unit
 // tests prove the C++ says what the listing says. That is not the same as proving the listing is
 // the rule the running game obeys, and the difference is exactly what separates `re-partial` from
-// `re-verified` in docs/re-frontier.md. This closes it.
+// `re-verified` in third_party/FFA-Disassembly/docs/re-frontier.md. This closes it.
 //
 // ── DISTRUSTED: the direction inference below is unsound ───────────────────────────────────────
 //

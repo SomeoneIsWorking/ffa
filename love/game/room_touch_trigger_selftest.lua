@@ -1,5 +1,5 @@
 -- The script-tile probe rule (love/game/room_touch_trigger.lua) against hand-worked guest cases:
--- moveObject's 8px gate and direction, call_00_1815's tiles and tileScriptOrSpikeDamage's lookup.
+-- moveObject's 8px gate and direction, prepareTileScriptOrSpikeDamage's tiles and tileScriptOrSpikeDamage's lookup.
 local Touch = require("love.game.room_touch_trigger")
 
 local Selftest = {}
@@ -56,7 +56,7 @@ function Selftest.run()
     local refused = Touch.find(probes(72, 33, 72, 32), function() return nil, "no word" end, record)
     assert(not refused.ok and refused.error == "no word")
     assert(not Touch.probes({ x = 72.5, y = 32 }, { x = 72, y = 32 }))
-    print("touch triggers: 8px gate, direction bytes, call_00_1815 probe tiles, (Y<<4)|X lookup, on/off bit 7")
+    print("touch triggers: 8px gate, direction bytes, prepareTileScriptOrSpikeDamage probe tiles, (Y<<4)|X lookup, on/off bit 7")
     return true
 end
 

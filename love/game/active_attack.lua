@@ -151,7 +151,7 @@ function ActiveAttack:begin(frame_definition, attack_program, attack_facing, anc
     return true
 end
 
--- bank01 call_01_5c9f $5c9f: playerUseWeaponOrItem's launch with function $07 written at $5cb6. The
+-- bank01 advanceAttackFrameAndCallFunction07 $5c9f: playerUseWeaponOrItem's launch with function $07 written at $5cb6. The
 -- slot has no player anchor; its records are placed against the table's homing target.
 function ActiveAttack:begin_effect(frame_definition, attack_program)
     if not frame_definition or not frame_definition.ok then
