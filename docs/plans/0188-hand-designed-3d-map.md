@@ -168,6 +168,8 @@ where the counts contradict each other, which the climbing bridge already settle
    Done: Topple (`data/diorama/stages/0e-topple.stage`) and the six rooms all villages' houses share (`02-*`, `03-*`, `04-*`), whose drafted
    rooms are gone. A room no larger than FFA's screen is shown whole and the camera stays still. Wendel (`0e-wendel.stage`): walled, in its
    moat, the cathedral's front standing north of the wall. Next: the cathedral's inside (map $01 room (1,5) on), then the town at 0E(0..2,3..5) and Jadd.
+   Corrected by the user: beds (FFA's bed picture laid flat on a box). A bed is a bedstead with a head and a foot, a pillow, a turned-down
+   sheet and a blanket; tables and stools are boarded wood. No furniture wears FFA's top view of itself as a lid.
 
 ## Review notes, 2026-12-22 (another agent's, not the user's)
 

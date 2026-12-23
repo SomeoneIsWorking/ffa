@@ -6,8 +6,8 @@ local StageModels = require("love.render.stage_models")
 local StageFurniture = {}
 
 -- FFA's indoor pictures ($xx metatiles of map $06's tileset).
-local PICTURES = { brazier = 0x16, bed_head = 0x0F, bed_foot = 0x1F, bench = { 0x17, 0x18, 0x19 }, bench_end = 0x62,
-    jar = 0x1A, stool = 0x0D, table = 0x1D, rug = 0x38, carpet = 0x36, crate = 0x26, shutter = { 0x12, 0x13 } }
+local PICTURES = { brazier = 0x16, bench = { 0x17, 0x18, 0x19 }, bench_end = 0x62,
+    jar = 0x1A, rug = 0x38, carpet = 0x36, crate = 0x26, shutter = { 0x12, 0x13 } }
 local PIXEL = 1 / 16
 local SIDES = 12
 -- Pictures whose slots carry the colours of what FFA leaves out: wood, red cloth, sky and glaze, flame and brass, leaves.
@@ -88,38 +88,117 @@ local function turned(builder, id, x, z, ground, rings, u0, u1, lid)
     StageModels.polygon(builder, id, builder:light(x, ground + top[2], z), points)
 end
 
-function StageFurniture.stool(builder, thing)
-    turned(builder, PICTURES.stool, thing.x + 0.5, thing.z + 0.5, thing.y, { { 0.27, 0, 15 / 16 }, { 0.27, 0.3, 11 / 16 },
-        { 0.33, 0.34, 10.5 / 16 }, { 0.33, 0.42, 9.5 / 16 } }, 0.2, 0.8, { 0.5, 5.5 / 16, 4.2 / 16, 2.8 / 16 })
+-- A round of wood on a turned foot: a boarded top with a dark rim and a worn edge, `radius` wide and `high` off the floor.
+local function round_top(builder, thing, radius, high, foot, boards)
+    local x, z, ground = thing.x + 0.5, thing.z + 0.5, thing.y
+    local light = builder:light(x, ground + high, z)
+    local front = builder:light(x, ground + high / 2, z + radius)
+    local function at(angle, reach, y) return { x + math.cos(angle) * reach, ground + y, z + math.sin(angle) * reach } end
+    local function skirt(number, low_reach, low, high_reach, top, lit)
+        for step = 0, SIDES - 1 do
+            local a, b = math.pi - step * math.pi / SIDES, math.pi - (step + 1) * math.pi / SIDES
+            StageModels.painted(builder, WOOD, number, StageModels.scaled(lit, 1.1 - 0.35 * step / SIDES), { at(a, low_reach, low), at(b, low_reach, low), at(b, high_reach, top), at(a, high_reach, top) })
+        end
+    end
+    local function disc(number, reach, y)
+        local points = {}
+        for step = 0, SIDES * 2 - 1 do points[#points + 1] = at(-step * math.pi / SIDES, reach, y) end
+        StageModels.painted(builder, WOOD, number, light, points)
+    end
+    skirt(3, foot * 1.9, 0, foot * 1.6, 0.07, front)
+    skirt(2, foot * 1.3, 0.07, foot, high - 0.1, front)
+    skirt(3, radius, high - 0.13, radius, high, front)
+    skirt(2, radius + LAYER, high - 0.1, radius + LAYER, high - 0.03, front)
+    disc(3, radius, high)
+    disc(1, radius - 0.035, high + LAYER)
+    -- Seams between the boards, and light along the edge of each.
+    for seam = 1, boards - 1 do
+        local offset = (seam / boards * 2 - 1) * (radius - 0.035)
+        local half = math.sqrt((radius - 0.05) ^ 2 - offset ^ 2)
+        for line, look in ipairs({ { 2, 0.014 }, { 0, 0.012 } }) do
+            local middle = z + offset + (line - 1) * 0.028
+            StageModels.painted(builder, WOOD, look[1], light, { { x - half, ground + high + LAYER * 2, middle + look[2] }, { x + half, ground + high + LAYER * 2, middle + look[2] },
+                { x + half, ground + high + LAYER * 2, middle - look[2] }, { x - half, ground + high + LAYER * 2, middle - look[2] } })
+        end
+    end
 end
 
-StageFurniture["table"] = function(builder, thing)
-    turned(builder, PICTURES.table, thing.x + 0.5, thing.z + 0.5, thing.y, { { 0.2, 0, 15 / 16 }, { 0.17, 0.55, 12.5 / 16 },
-        { 0.5, 0.62, 11.5 / 16 }, { 0.5, 0.74, 9 / 16 } }, 0.02, 0.98, { 0.5, 5 / 16, 6.4 / 16, 4.2 / 16 })
-end
+function StageFurniture.stool(builder, thing) round_top(builder, thing, 0.32, 0.42, 0.13, 2) end
+
+StageFurniture["table"] = function(builder, thing) round_top(builder, thing, 0.5, 0.74, 0.12, 4) end
 
 function StageFurniture.jar(builder, thing)
     turned(builder, PICTURES.jar, thing.x + 0.5, thing.z + 0.55, thing.y, { { 0.22, 0, 15 / 16 }, { 0.4, 0.22, 13 / 16 }, { 0.46, 0.5, 10.5 / 16 },
         { 0.38, 0.78, 8.5 / 16 }, { 0.24, 0.92, 7 / 16 }, { 0.31, 1.02, 6 / 16 } }, 0.02, 0.98, { 7.5 / 16, 3.2 / 16, 4.4 / 16, 2.9 / 16 })
 end
 
+-- A bed, two cells long: `bed` is its head and `bedfoot` its foot. Bedclothes are strips running across the bed, higher in
+-- the middle than over the edges of the mattress: { how far across, how much of the swell }.
+local SWELL = { { 0, -0.2 }, { 0.05, 0.25 }, { 0.16, 0.8 }, { 0.36, 1 }, { 0.64, 1 }, { 0.84, 0.8 }, { 0.95, 0.25 }, { 1, -0.2 } }
+local MATTRESS, BED_INSET = 0.42, 0.1
+
+-- Cloth from (z0, y0) in the south to (z1, y1) in the north, swelling by `rise` between x0 and x1.
+local function cloth(builder, id, number, x0, x1, z0, y0, z1, y1, rise)
+    local light = builder:light((x0 + x1) / 2, math.max(y0, y1) + 0.3, (z0 + z1) / 2)
+    for index = 1, #SWELL - 1 do
+        local a, b = SWELL[index], SWELL[index + 1]
+        local ax, bx = x0 + (x1 - x0) * a[1], x0 + (x1 - x0) * b[1]
+        -- The hanging sides are in shade.
+        local lit = StageModels.scaled(light, (index == 1 or index == #SWELL - 1) and 0.68 or (index == 2 or index == #SWELL - 2) and 0.88 or 1.06)
+        StageModels.painted(builder, id, number, lit, { { ax, y0 + rise * a[2], z0 }, { bx, y0 + rise * b[2], z0 },
+            { bx, y1 + rise * b[2], z1 }, { ax, y1 + rise * a[2], z1 } })
+    end
+end
+
+-- An end of the bedstead: a board of upright planks between two knobbed posts, under a rail.
+local function bed_end(builder, x0, x1, ground, z, height)
+    local light = builder:light((x0 + x1) / 2, ground + height, z + 0.3)
+    local function board(number, left, low, right, high, forward)
+        StageModels.painted(builder, WOOD, number, light, { { left, low, z + forward }, { right, low, z + forward }, { right, high, z + forward }, { left, high, z + forward } })
+    end
+    board(3, x0, ground, x1, ground + height, 0)
+    local planks = 4
+    local wide = (x1 - x0 - 0.2) / planks
+    for plank = 0, planks - 1 do
+        local left = x0 + 0.1 + plank * wide
+        board(2, left + 0.015, ground + 0.06, left + wide - 0.015, ground + height - 0.12, LAYER)
+    end
+    -- The rail and its worn upper edge.
+    board(1, x0 + 0.04, ground + height - 0.13, x1 - 0.04, ground + height - 0.03, LAYER)
+    StageModels.painted(builder, WOOD, 1, light, { { x0, ground + height, z }, { x1, ground + height, z }, { x1, ground + height, z - 0.07 }, { x0, ground + height, z - 0.07 } })
+    for _, x in ipairs({ x0 + 0.05, x1 - 0.05 }) do
+        board(3, x - 0.08, ground, x + 0.08, ground + height + 0.15, LAYER * 2)
+        board(1, x - 0.045, ground + 0.03, x + 0.045, ground + height + 0.02, LAYER * 3)
+        board(0, x - 0.045, ground + height + 0.05, x + 0.03, ground + height + 0.12, LAYER * 3)
+    end
+end
+
 function StageFurniture.bed(builder, thing)
-    local x0, x1, z0, z1, ground = thing.x + 0.04, thing.x + 0.96, thing.z + 0.06, thing.z + 1, thing.y
-    -- The slatted headboard stands against the brazier's corner; the pillow lies up against it.
-    quad(builder, PICTURES.bed_head, builder:light(thing.x + 0.5, ground + 0.6, z0 + 0.4), x0, ground, z0, x1, ground + 0.95, z0,
-        0, 0, 1, 6 / 16)
-    quad(builder, PICTURES.bed_head, builder:light(thing.x + 0.5, ground + 0.7, z0 + 0.3), x0, ground + 0.42, z1, x1, ground + 0.42, z0,
-        0, 6 / 16, 1, 1)
-    quad(builder, PICTURES.bed_head, builder:light(thing.x + 0.5, ground + 0.7, z0 + 0.3), x0 + 0.14, ground + 0.43, z0 + 0.4,
-        x1 - 0.14, ground + 0.6, z0 + 0.02, 3 / 16, 6.2 / 16, 13 / 16, 9.8 / 16)
+    local x0, x1, top, z = thing.x + 0.03, thing.x + 0.97, thing.y + MATTRESS, thing.z
+    bed_end(builder, x0, x1, thing.y, z + 0.1, 0.98)
+    local left, right = thing.x + BED_INSET, thing.x + 1 - BED_INSET
+    cloth(builder, WOOD, 0, left, right, z + 0.78, top, z + 0.1, top, 0.06)
+    -- The pillow: up over its belly and down again, plump in the middle, a crease of shade in front of it.
+    cloth(builder, WOOD, 1, left + 0.05, right - 0.05, z + 0.62, top + 0.065, z + 0.56, top + 0.07, 0.03)
+    local belly = { { 0.57, 0.06 }, { 0.52, 0.15 }, { 0.42, 0.2 }, { 0.28, 0.2 }, { 0.16, 0.13 } }
+    for index = 1, #belly - 1 do
+        local a, b = belly[index], belly[index + 1]
+        cloth(builder, WOOD, 0, left + 0.06, right - 0.06, z + a[1], top + a[2], z + b[1], top + b[2], 0.07)
+    end
+    -- The sheet turned down over the blanket.
+    cloth(builder, SKY, 2, left - 0.05, right + 0.05, z + 1, top + 0.08, z + 0.72, top + 0.08, 0.09)
+    cloth(builder, WOOD, 1, left - 0.055, right + 0.055, z + 0.88, top + 0.09, z + 0.84, top + 0.095, 0.09)
+    cloth(builder, WOOD, 0, left - 0.055, right + 0.055, z + 0.84, top + 0.1, z + 0.68, top + 0.1, 0.09)
 end
 
 function StageFurniture.bedfoot(builder, thing)
-    local x0, x1, ground, front = thing.x + 0.04, thing.x + 0.96, thing.y, thing.z + 0.92
-    quad(builder, PICTURES.bed_foot, builder:light(thing.x + 0.5, ground + 0.7, thing.z + 0.5), x0, ground + 0.42, front, x1,
-        ground + 0.42, thing.z, 0, 0, 1, 11 / 16)
-    quad(builder, PICTURES.bed_foot, builder:light(thing.x + 0.5, ground + 0.2, front + 0.1), x0, ground, front, x1,
-        ground + 0.5, front, 0, 11 / 16, 1, 1)
+    local top, z = thing.y + MATTRESS, thing.z
+    local left, right = thing.x + BED_INSET - 0.05, thing.x + 1 - BED_INSET + 0.05
+    cloth(builder, SKY, 2, left, right, z + 0.7, top + 0.07, z, top + 0.08, 0.09)
+    cloth(builder, SKY, 2, left, right, z + 0.86, top - 0.06, z + 0.7, top + 0.07, 0.09)
+    -- Two woven bands across the blanket.
+    for _, at in ipairs({ 0.2, 0.44 }) do cloth(builder, SKY, 1, left, right, z + at + 0.07, top + 0.09, z + at, top + 0.09, 0.09) end
+    bed_end(builder, thing.x + 0.03, thing.x + 0.97, thing.y, z + 0.9, 0.46)
 end
 
 function StageFurniture.bench(builder, thing)
