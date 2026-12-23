@@ -32,7 +32,7 @@ local filesystem = {
 
 local app = App.new(filesystem)
 app:load(filesystem:read("third_party/FFA-Disassembly/rom.gb"))
-assert(app.rom_ready, app.error_message)
+assert(app.rom_ready and not app.error_message, app.error_message)
 app.input:keypressed("z")
 app:update(App.FIXED_STEP_SECONDS)
 app.input:keyreleased("z")
@@ -60,7 +60,8 @@ local function load(index)
     local counts, bytes = filesystem:read(string.format("%s/%02d", saves, index)):match("^(.-)\n(.*)$")
     local decoded = SaveCodec.decode(bytes)
     assert(decoded.ok, decoded.error)
-    assert(SessionLifecycle.start_new_game(app).ok)
+    local started = SessionLifecycle.start_new_game(app)
+    assert(started.ok, started.error)
     local restored = SessionLifecycle.restore_save(app, decoded.snapshot)
     assert(restored.ok, restored.error)
     local at = 0

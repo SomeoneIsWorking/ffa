@@ -6,6 +6,8 @@ local KitTiles = require("love.world.kit_tiles")
 local Mutation = {}
 
 local ROOM_WIDTH, ROOM_HEIGHT = 10, 8
+-- The attribute bit of a tile that runs a script when touched.
+Mutation.TOUCHED = 0x8000
 
 local function failure(message)
     return { ok = false, error = message }
@@ -118,8 +120,10 @@ function Mutation.apply(art_runtime, metatile_attributes, world, room, command)
     local opens = Mutation.open_land(after)
     -- The authored world has no level for a passage FFA opens over its blocked ground. An open tile inside a wall,
     -- like the falling tower's $43 in map $0F room (1,4), lets nobody in and stays shut.
+    local touched = after >= Mutation.TOUCHED
     local groundless = opens and not Mutation.open_land(before) and not world:cell_walkable(cell_x, cell_z)
-    if groundless and reached(world, cell_x, cell_z) then
+    -- A cave's mouth or a door in a wall is entered by touching its tile, from the ground before it.
+    if groundless and not touched and reached(world, cell_x, cell_z) then
         return failure(string.format("room (%d,%d) sSET_ROOM_TILE $%02x at (%d,%d) opens a cell the authored "
             .. "world has no ground for", room.x, room.z, command.tile, command.x, command.y))
     end

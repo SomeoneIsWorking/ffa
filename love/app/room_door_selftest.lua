@@ -74,6 +74,12 @@ local function walk_through(filesystem, rom)
     end
     hold("up", 0)
     hold("down", 1)
+    save_and_load(app)
+    local before = app.simulation.position.z
+    app.input:keypressed("down")
+    for _ = 1, 30 do app:update(App.FIXED_STEP_SECONDS) end
+    app.input:keyreleased("down")
+    assert(app.simulation.position.z > before + 1, "a save on the threshold of a north door loads in a shut door")
 end
 
 function Selftest.run(filesystem, rom)

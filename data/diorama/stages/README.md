@@ -26,7 +26,7 @@ the plan draws its steps as unwalked ground), `fall x0 x1 z top bottom`,
 (z is its front wall's cell; the towers, `towers` cells wide, stand one cell before it; `124-125` is a door two wide; an open gate is walked into; `bell=1` puts a belfry over it and banners beside it; `palace` gives it domes and banners),
 `drawbridge x0 x1 z0 z1 north south` (let down over a moat, sloping evenly between its banks), `coping x0 x1 z` (a quay's edge stones),
 `grown x z size…` (trees older or younger than the rest),
-`footbridge x0 x1 z area [jetty]` (a log bridge from west to east, `29` in the picture), `cave x z [width=N|skull]` (a mouth in that cell's south face;
+`footbridge x0 x1 z area [jetty]` (a log bridge from west to east, `29` in the picture), `cave x z [width=N|skull|behind=$xx]` (a mouth in that cell's south face, hidden behind rock while FFA draws tile `$xx` there;
 over water the river runs in; needs a `decided` for its picture cell),
 `span x0 x1 z area` (a plank bridge on struts, high over water or a chasm), `ivy x z top bottom` (vine in rock nobody climbs, between two heights),
 `flowers x z…` (walked through), `gangway x z0 z1 north south row rows=N landing=Z` (a timber stair down a cliff to `landing`, then a hung deck; `z0`-`z1` are

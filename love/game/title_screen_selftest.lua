@@ -68,6 +68,15 @@ end
 
 -- A snapshot the real codec accepts, produced by the real owners. The inventory is the same
 -- one-record-per-table shape love/save_selftest.lua uses, because Inventory refuses empty tables.
+-- A saved hero wears one piece of each kind, as every session does.
+local function saved_inventory()
+    local inventory = assert(Inventory.new({ [9] = { multi_use = true, default_amount = 2 } }, { [1] = {} },
+        { [1] = { power = 4, category_flags = Inventory.CATEGORY_WEAPON }, [17] = { power = 2, category_flags = Inventory.CATEGORY_ARMOR },
+            [28] = { power = 0, category_flags = Inventory.CATEGORY_SHIELD }, [39] = { power = 2, category_flags = Inventory.CATEGORY_HELM } }))
+    assert(inventory:install_equipped_loadout({ weapon_id = 1, helm_id = 39, armor_id = 17, shield_id = 28 }).ok)
+    return inventory:snapshot()
+end
+
 local function snapshot_for(position_x)
     return {
         version = SaveCodec.VERSION, map = 0x00,
@@ -79,8 +88,7 @@ local function snapshot_for(position_x)
         status = PlayerStatus.new():snapshot(),
         random = { state0 = 0, state1 = 0 },
         progression = assert(Progression.new(4, 33, 77)):snapshot(),
-        inventory = assert(Inventory.new({ [9] = { multi_use = true, default_amount = 2 } }, { [1] = {} },
-            { [1] = { power = 4, category_flags = Inventory.CATEGORY_WEAPON } })):snapshot(),
+        inventory = saved_inventory(),
     }
 end
 

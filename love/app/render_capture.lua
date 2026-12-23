@@ -163,6 +163,19 @@ local function locked_door(rom)
     error("the locked door asks nothing")
 end
 
+-- The cave the eight round the desert's palms opens (docs/issues/0209), before and after.
+local function desert_cave(open)
+    return function(rom)
+        local app = place(0x00, 26, 99, 12)(rom)
+        if open then
+            local changed = require("love.game.room_tile_mutation").apply(app.room_art_runtime, app.map_collision.metatile_attributes, app.world,
+                { x = 2, z = 12 }, { x = 7, y = 1, tile = 0x4C })
+            assert(changed.ok, changed.error)
+        end
+        return app
+    end
+end
+
 -- 09(3,2)'s secret wall, shut or broken by the Mattock (docs/issues/0200).
 local function secret_wall(broken)
     return function(rom)
@@ -213,6 +226,8 @@ RenderCapture.SCENES = {
     ["locked-door"] = locked_door,
     ["secret-wall-shut"] = secret_wall(false),
     ["secret-wall-broken"] = secret_wall(true),
+    ["desert-cave-shut"] = desert_cave(false),
+    ["desert-cave-open"] = desert_cave(true),
     topple = topple,
     ["topple-inn"] = topple_inn,
     cave = cave,

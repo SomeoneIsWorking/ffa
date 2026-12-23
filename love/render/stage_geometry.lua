@@ -273,7 +273,9 @@ function Builder:face(area, x0, z0, x1, z1, top, bottom, face)
         for row = 0, STONES - 1 do
             for column = 0, STONES - 1 do
                 local along, up = (column + 0.5) / STONES, (row + 0.5) / STONES
-                if not (face.cave and StageCave.open(face.cave, x0 + (x1 - x0) * along, y0 + (y1 - y0) * up)) then
+                local cave = face.cave or face.fills
+                local open = cave and StageCave.open(cave, x0 + (x1 - x0) * along, y0 + (y1 - y0) * up) or false
+                if open == (face.fills ~= nil) then
                     StageModels.polygon(self, id, light(along, up),
                         { point(column, row), point(column + 1, row), point(column + 1, row + 1), point(column, row + 1) })
                 end
@@ -425,7 +427,7 @@ end
 
 -- The files that model plants, each kind in one of them.
 local PLANT_MODELS = { StageModels, StageGrove, StageSnow, StageFrost, StageHighland, StageMarsh, StageMire, StageShore, StageVillage, StageTown, StageWorks,
-    StageHeights, StageMasonry.SEALS, { leaves = StageFurniture.leaves } }
+    StageHeights, StageMasonry.SEALS, { leaves = StageFurniture.leaves, slab = StageCave.slab, mouth = StageCave.mouth } }
 
 function Builder:plant(plant, vertices)
     for _, models in ipairs(PLANT_MODELS) do
@@ -578,7 +580,13 @@ function StageGeometry.chunks(field)
     stand(stage.sands, StageSands, nil, "x")
     stand(stage.vapours, StageChasm, "vapour", "x")
     stand(stage.pools, StageMarsh, "pool", "x")
-    stand(stage.caves, StageCave, "cave", "x")
+    for _, cave in ipairs(stage.caves) do
+        if cave.behind then
+            local plants, area = chunk_at(cave.x, cave.z).plants, stage:area_at(cave.x, cave.z)
+            table.insert(plants, { kind = "slab", x = cave.x, z = cave.z, row = cave.row, tile = cave.behind, cave = cave, area = area })
+            table.insert(plants, { kind = "mouth", x = cave.x, z = cave.z, row = cave.row, tile = StageCave.TILE, cave = cave })
+        else stand({ cave }, StageCave, "cave", "x") end
+    end
     stand(stage.skulls, StageSkull, "skull", "x")
     stand(stage.masonry, StageMasonry.MODELS, nil, "x")
     stand(stage.footbridges, StageFootbridge, "footbridge", "x0")

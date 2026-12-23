@@ -3,6 +3,7 @@
 local Activation = require("love.app.room_story_activation_selftest")
 local RoomLoad = require("love.app.room_load")
 local StageArt = require("love.render.stage_art")
+local TerrainArtGeometry = require("love.render.terrain_art_geometry")
 local StageGeometry = require("love.render.stage_geometry")
 local TileMutation = require("love.game.room_tile_mutation")
 
@@ -26,6 +27,33 @@ local function stage_of(entry, x, row)
         if stage:has_room(math.floor(x / 10), math.floor(row / 8)) then return stage end
     end
     error(string.format("nobody designed picture cell %d,%d", x, row))
+end
+
+-- The eight walked round the desert's palms opens a cave in the rock over map $00 room (2,12): FFA enters it by touching its picture,
+-- so nobody walks on the cell, and plain rock fills the mouth until then.
+local function assert_desert_cave(app)
+    local entry = app.world_maps:entry(0x00)
+    local live = entry.room_art_runtime
+    local field = StageGeometry.field(stage_of(entry, 27, 97), StageArt.of(stage_of(entry, 27, 97), live:current(), live:current()))
+    local chunks = StageGeometry.chunks(field)
+    local function dressed()
+        local slab, mouth = 0, 0
+        for _, chunk in ipairs(chunks) do
+            for _, plant in ipairs(chunk.plants) do
+                if plant.cave and plant.tile == TerrainArtGeometry.source_metatile(live:current(), 27, 97) then
+                    if plant.kind == "slab" then slab = slab + 1 else mouth = mouth + 1 end
+                end
+            end
+        end
+        return slab, mouth
+    end
+    local slab, mouth = dressed()
+    assert(slab == 1 and mouth == 0, "the desert's cave is not hidden in its rock")
+    local opened = TileMutation.apply(live, entry.collision.metatile_attributes, entry.world, { x = 2, z = 12 }, { x = 7, y = 1, tile = 0x4C })
+    assert(opened.ok, opened.error)
+    assert(not entry.world:cell_walkable(27, 97), "a cave's mouth is touched, not walked on")
+    slab, mouth = dressed()
+    assert(slab == 0 and mouth == 1, "the desert's cave stays hidden in its rock")
 end
 
 function Selftest.run(filesystem, rom)
@@ -56,6 +84,7 @@ function Selftest.run(filesystem, rom)
         elseif change.flat then assert(more == FLAT, where .. " is not drawn on its ground")
         else assert(more > FLAT, where .. " has no model") end
     end
+    assert_desert_cave(app)
     print(string.format("map $01's stories: %d landings and %d changed tiles hold on its designed ground", #LANDINGS, #TILES))
     return true
 end

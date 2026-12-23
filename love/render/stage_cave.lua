@@ -97,4 +97,16 @@ function StageCave.cave(builder, cave)
     end
 end
 
+-- A cave the story opens: the rock that fills it, and what is there once FFA draws its cave tile.
+StageCave.TILE = 0x4C
+
+local function into(builder, vertices) return setmetatable({ solid = vertices }, { __index = builder }) end
+
+function StageCave.slab(builder, plant, vertices)
+    local cave = plant.cave
+    into(builder, vertices):face(plant.area, cave.x, cave.z + 1, cave.x + 1, cave.z + 1, cave.top, cave.bottom, { fills = cave })
+end
+
+function StageCave.mouth(builder, plant, vertices) StageCave.cave(into(builder, vertices), plant.cave) end
+
 return StageCave

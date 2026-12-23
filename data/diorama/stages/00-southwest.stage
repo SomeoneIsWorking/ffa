@@ -142,6 +142,7 @@ climb vine 7 65 L p    # 5 tiles
 hut 6 8 81 p 7
 footbridge 5 5 67 p jetty
 cave 6 116
+cave 27 96 behind=$51
 pit 7 113
 obelisk 13 68  16 68
 decided 7 82 the hut's door is its front

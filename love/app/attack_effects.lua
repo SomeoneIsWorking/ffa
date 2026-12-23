@@ -78,8 +78,18 @@ local function weigh_down(app, snowman)
     }, AttackEffects.SNOWMAN_FLAGS)
 end
 
+-- FFA's player stands with its middle on the very edge of a wall or of water; the authored ground ends one pixel before an edge to
+-- the east or south, and a chain that pixel too short misses the post of a river (map $00 (8,10)).
+local function at_edge(pixel) return pixel % 8 == 7 and pixel + 1 or pixel end
+
+local function player_source(app, position)
+    local source = app.world:source_pixel_position(position)
+    return source and { x = at_edge(source.x), y = at_edge(source.y) }
+end
+
 function AttackEffects.hooks(app)
     return {
+        player_source = function(position) return player_source(app, position) end,
         heal_player = function(amount) assert(app.player_vitals:restore_health(amount).ok) end,
         strike_projectile = function(position, range) return app.projectile_runtime:strike(position, range) end,
         pull_player = function() return pull_player(app) end,

@@ -2,6 +2,7 @@
 -- fights what stands in its way, reads messages, and counts whatever help it is given. tools/play_story.lua gives it its route.
 local App = require("love.app")
 local BossFight = require("love.app.boss_fight")
+local LevelUp = require("love.game.level_up")
 local LiveTiles = require("love.app.live_tiles")
 local Slide = require("love.game.object_slide")
 local PushObject = require("love.app.push_object")
@@ -56,6 +57,16 @@ end
 -- Ticks in one room without another line of the story after which something is wrong.
 local PATIENCE = 15000
 
+-- Whether the next blow could kill: the touch of an enemy in the room, the hardest blow taken in it so far, or what no one has shown yet.
+function Player:in_danger(vitals)
+    local app, blow = self.app, 0
+    for _, target in ipairs(app.targets or {}) do
+        blow = math.max(blow, (target.active and target.stats and target.stats.touch_damage or 0) - app.player_combat.total_dp + 1)
+    end
+    return vitals.current_hp < vitals.max_hp
+        and vitals.current_hp <= math.max(blow * 1.25, (self.blow or 0) * 1.25, 10 + vitals.max_hp * 0.3)
+end
+
 -- Help is counted: a hero about to die is healed and the story goes on.
 function Player:watch()
     local vitals = self.app.player_vitals
@@ -63,15 +74,16 @@ function Player:watch()
     if vitals.current_hp <= 0 then
         self:fail("the hero died, with %d HP a moment before", self.last_hp or 0)
     end
+    self.blow = math.max(self.blow or 0, (self.last_hp or 0) - vitals.current_hp)
     self.last_hp = vitals.current_hp
     local place = self:where()
     place = place:match("^%S+")
-    if place ~= self.place then self.place, self.arrived = place, self.ticks end
+    if place ~= self.place then self.place, self.arrived, self.blow = place, self.ticks, 0 end
     if self.ticks - self.arrived > PATIENCE then
         self.arrived = self.ticks
         self:fail("nothing goes on here any more")
     end
-    if vitals.current_hp <= math.max(16, vitals.max_hp * 0.25) then
+    if self:in_danger(vitals) then
         vitals.current_hp = vitals.max_hp
         self.helped = self.helped + 1
     end
@@ -91,6 +103,13 @@ function Player:busy()
     return nil
 end
 
+-- Levels go to Power and Stamina in turn: all Power leaves a hero whom one blow in Medusa's cave kills.
+function Player:wants_another_class()
+    local choosing, stats = self.app.level_up, self.app.player_stats.values
+    return choosing.phase == LevelUp.SELECT
+        and LevelUp.CHOICE_NAMES[choosing.cursor] ~= (stats.stamina <= stats.power and "Stamina" or "Power")
+end
+
 -- Reads and waits until the player can walk again.
 function Player:settle(limit)
     local free = 0
@@ -106,6 +125,8 @@ function Player:settle(limit)
             if tick % 40 == 20 then self:tick("z") elseif tick % 40 == 0 then self:tick("m") else self:tick() end
         elseif busy == "shop" then
             self:tick(tick % 12 == 0 and "x" or nil)
+        elseif busy == "level up" and self:wants_another_class() then
+            self:tick(tick % 12 == 0 and "down" or nil)
         elseif busy then
             self:tick(tick % 12 == 0 and "z" or nil)
         else
@@ -290,12 +311,12 @@ function Player:judge_blow(enemy)
     if attack.last_hit_damage ~= 0 then seen[held] = 0 return end
     seen[held] = (seen[held] or 0) + 1
     if seen[held] < PROOF_AFTER then return end
-    local best
+    local best, own
     for _, id in ipairs(inventory.equipment_slots) do
         local weapon = inventory.equipment_definitions[id]
-        if weapon and weapon.category_flags % 2 == 1 and (seen[id] or 0) < PROOF_AFTER and (not best or weapon.power > best.power) then best = weapon end
+        if weapon and weapon.category_flags % 2 == 1 and (seen[id] or 0) < PROOF_AFTER and (not best or weapon.power > best.power) then best, own = weapon, id end
     end
-    if best then self:equip((best.name:gsub("%s+$", "")))
+    if best then self:equip((best.name:gsub("%s+$", "")), own)
     else
         seen.all = true
         self:say("nothing in the pack hurts enemy $%02x", enemy.actor_id)
@@ -336,6 +357,10 @@ function Player:beside(enemy)
         local x, z = math.abs(at.x - goal.x), math.abs(at.z - goal.z)
         return math.max(math.min(x, z), math.abs(math.max(x, z) - 1.2))
     end, 0.4)
+    if #directions == 0 then
+        self.beyond = self.beyond or setmetatable({}, { __mode = "k" })
+        self.beyond[enemy] = self.ticks + 400
+    end
     for step = 1, math.min(#directions, 6) do
         if not self:step(directions[step]) then self:forget() break end
     end
@@ -406,11 +431,15 @@ function Player:step(direction)
     return math.abs(at.x - start.x) + math.abs(at.z - start.z) >= 0.49
 end
 
+-- The nearest enemy within `reach`, but for one lately found to be out of reach.
 function Player:threat(reach)
+    local nearest
     for _, enemy in ipairs(self:enemies()) do
         local dx, dz = offset(self.app.simulation.position, enemy.position)
-        if math.abs(dx) + math.abs(dz) < reach then return enemy end
+        local far = math.abs(dx) + math.abs(dz)
+        if far < reach and (self.beyond and self.beyond[enemy] or 0) < self.ticks then nearest, reach = enemy, far end
     end
+    return nearest
 end
 
 -- Sees the story out, and says whether it put the player somewhere else.
@@ -429,7 +458,7 @@ function Player:walk(target, reach)
     local map = self:here().map
     local function far(position) return math.max(math.abs(position.x - target.x), math.abs(position.z - target.z)) end
     for _ = 1, 400 do
-        if self:busy() and self:carried() then return nil end
+        if self:busy() then if self:carried() then return nil end self:make_way() end
         if self:here().map ~= map or self:here().offstage then return nil end
         local at = self.app.simulation.position
         if far(at) <= reach then return far(at) end
@@ -577,14 +606,19 @@ function Player:talk(index)
     self:say("talked to someone")
 end
 
--- Speaks to everyone here in turn, over and over, until the story moves on.
+-- Speaks to everyone in reach in turn, over and over, until the story moves on.
 function Player:persuade(byte, bit, what)
     for turn = 0, 23 do
         if self:flag(byte, bit) then break end
-        local people = 0
-        while self:person(people + 1) do people = people + 1 end
-        if people == 0 then self:fail("nobody here: %s", what) end
-        self:talk(turn % people + 1)
+        local near, index = {}, 1
+        while self:person(index) do
+            local at = self:person(index).position
+            local _, short = self:path(function(from) return math.abs(at.x - from.x) + math.abs(at.z - from.z) end, 1.6)
+            if not short then near[#near + 1] = index end
+            index = index + 1
+        end
+        if #near == 0 then self:fail("nobody in reach: %s", what) end
+        self:talk(near[turn % #near + 1])
     end
     self:expect(byte, bit, what)
 end
@@ -650,42 +684,6 @@ function Player:go_out(map, x, z)
     if not self:cross(SIDES[4]) then self:fail("the way out is shut") end
     if not self:at(map, x, z) then self:fail("%s's way out does not lead to %02X(%d,%d)", from, map, x, z) end
     self:say("out of %s", from)
-end
-
--- From room to room of a map whose rooms join by doors, to the room (x, z).
-function Player:travel(x, z)
-    local map, shut = self:here().map, {}
-    for _ = 1, 80 do
-        local here = self:here()
-        if here.map ~= map then self:fail("the way to (%d,%d) left the map", x, z) end
-        if here.room.x == x and here.room.z == z then return true end
-        local function name(rx, rz) return rx .. "," .. rz end
-        local start = name(here.room.x, here.room.z)
-        local seen, queue, head, found = { [start] = {} }, { { here.room.x, here.room.z } }, 1, nil
-        while head <= #queue and not found do
-            local rx, rz = queue[head][1], queue[head][2]
-            head = head + 1
-            local bytes = self:door_bytes(map, rx, rz)
-            for index, side in ipairs(SIDES) do
-                local nx, nz = rx + side.dx, rz + side.dz
-                local at = name(nx, nz)
-                if bytes and self:passable(rx, rz, index, bytes[index]) and not shut[name(rx, rz) .. side.key] and not seen[at]
-                    and self:door_bytes(map, nx, nz) then
-                    seen[at] = { from = name(rx, rz), side = side }
-                    if nx == x and nz == z then found = at break end
-                    queue[#queue + 1] = { nx, nz }
-                end
-            end
-        end
-        if not found then self:fail("no doors lead to %02X(%d,%d)", map, x, z) end
-        local side
-        while seen[found].from do side, found = seen[found].side, seen[found].from end
-        if not self:cross(side) then
-            shut[start .. side.key] = true
-            self:say("the %s door of (%s) stays shut", side.key, start)
-        end
-    end
-    self:fail("lost on the way to (%d,%d)", x, z)
 end
 
 require("tools.story.skills")(Player)

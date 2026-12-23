@@ -23,12 +23,18 @@ function NpcSlide.settle(entry, world, word_at, kept)
     entry.slide = Slide.way(source, kept, NpcSlide.FACINGS[entry.direction], word_at)
 end
 
--- One tick of action $1B; the NPC keeps the way it looks. A wall ends it.
+-- One tick of action $1B; the NPC keeps the way it looks. A wall ends it, and so does the room's edge: processPhysicsForObject
+-- asks checkPlayfieldBoundaryCollision for what is carried too (00:072D).
 function NpcSlide.tick(entry, world, obstruction, word_at)
     local way, query = entry.slide, Walkability.step_query(world, obstruction)
     local step = NpcSlide.STEPS[way]
     for _ = 1, Slide.SPEED do
         local from = entry.position
+        local stood = Playfield.source_of(world, from)
+        if stood and Playfield.at_edge(stood, way, entry.collision_flags) then
+            entry.slide = nil
+            return
+        end
         local to = { x = from.x + step.x / 16, z = from.z + step.z / 16 }
         to.y = query(from, to)
         if not to.y then

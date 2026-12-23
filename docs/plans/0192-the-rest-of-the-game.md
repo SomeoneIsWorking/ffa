@@ -97,3 +97,9 @@ wall beside them, as FFA draws them; only those before the far wall climb north.
 - Rock tops in a ruled black frame read as dark squares ("don't bring me joy"). Rough rock now ends in its own broken dark pixels under loose stones, turf in dark leaf; only dressed stone keeps the line (`Builder:brink`, `love/render/stage_crag.lua`).
 - Rock had been laid over the lower part of four stairs, so the way looked blocked; a stage that
   does so no longer loads (`love/world/stage_records.lua`), and no peak leans over stairs or a path beside it.
+
+## Played by key presses
+
+`tools/play_story.lua` plays the story from New Game by pressing keys (`tools/story/chapters.lua` is its route), counts every healing and
+every coin it is given, and stops where the game does. On 2026-12-24 it had come as far as Medusa's cave. It has found issues 0205 to 0209;
+one of its own shortcuts (the mine cart without its oil) is closed too.

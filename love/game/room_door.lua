@@ -168,9 +168,10 @@ function Door.nearest_tile(source)
 end
 
 -- loadSRAMInitScriptOpenDoorIfInDoorway 02:7ABF's (E, D) table at 02:7AED, grouped by the door the
--- init script opens: $E0 north, $E2 south, $E4 east, $E6 west.
+-- init script opens: $E0 north, $E2 south, $E4 east, $E6 west. D = $FE is ours: who comes in by the north door stands on the
+-- very line between the rooms, where FFA's scroll sets nobody down.
 local DOORWAYS = {
-    { direction = Door.NORTH, tiles = { { 0x09, 0x00 }, { 0x09, 0xFF } } },
+    { direction = Door.NORTH, tiles = { { 0x09, 0x00 }, { 0x09, 0xFF }, { 0x09, 0xFE } } },
     { direction = Door.SOUTH, tiles = { { 0x09, 0x0D }, { 0x09, 0x0E }, { 0x09, 0x0F } } },
     { direction = Door.EAST, tiles = { { 0x11, 0x06 }, { 0x12, 0x06 }, { 0x13, 0x06 },
         { 0x11, 0x07 }, { 0x12, 0x07 }, { 0x13, 0x07 } } },

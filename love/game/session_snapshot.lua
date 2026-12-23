@@ -87,7 +87,7 @@ function SessionSnapshot.restore(app, snapshot)
     app.player_effects:reset_transient()
     if app.level_up then app.level_up:reset() end
     if app.player_combat then
-        local refreshed = PlayerCombat.refresh(app.player_combat, app.player_stats.values)
+        local refreshed = PlayerCombat.refresh_from_inventory(app.player_combat, app.inventory, app.player_stats.values)
         if not refreshed.ok then return refreshed end
     end
     app.simulation.position = position

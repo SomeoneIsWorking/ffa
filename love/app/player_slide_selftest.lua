@@ -75,6 +75,21 @@ local function assert_carried_npc(app)
     assert(entry.slide == nil, "what flies is not carried")
 end
 
+-- The mine's rail leaves the dwarfs' cave by its west door, where the cart stands on it and stays.
+local function assert_npc_stays_in_room(app)
+    local loaded = RoomLoad.place(app, { map = 0x0A, room_x = 5, room_y = 5, tile_x = 4, tile_y = 8 })
+    assert(loaded.ok, loaded.error)
+    local entry = { position = { x = 50.5, y = app.simulation.position.y, z = 44 }, collision_flags = 0x81, direction = 8 }
+    local words = LiveTiles.words(app)
+    NpcSlide.settle(entry, app.world, words)
+    assert(entry.slide == "west", "the doorway's rail leads west")
+    NpcSlide.tick(entry, app.world, nil, words)
+    assert(entry.position.x == 50.5 and not entry.slide, "the rail carried the cart out of its room")
+    entry.position.x, entry.slide = 51, "west"
+    for _ = 1, 20 do if entry.slide then NpcSlide.tick(entry, app.world, nil, words) end end
+    assert(entry.position.x == 50.5, "it is carried up to the room's edge")
+end
+
 function Selftest.run(filesystem, rom)
     assert_ways()
     local app = Activation.unharmed(Activation.new_session(filesystem, rom))
@@ -82,6 +97,7 @@ function Selftest.run(filesystem, rom)
     assert_stride(app)
     assert_whirl(app)
     assert_carried_npc(app)
+    assert_npc_stays_in_room(app)
     print("player steps: a tap walks eight pixels, and the marsh cave's whirl carries player and NPC round")
     return true
 end

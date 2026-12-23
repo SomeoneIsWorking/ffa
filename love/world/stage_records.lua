@@ -221,15 +221,18 @@ function Parser.grown(stage, row, where)
 end
 
 -- A cave mouth in the south face of (x, z), or of `width=N` cells from x on, or with a `skull` over it. FFA enters it by touching its picture.
+-- One `behind=$xx` is plain rock as long as FFA draws that tile there.
 function Parser.cave(stage, row, where)
     local cave = { x = tonumber(row[2]), z = tonumber(row[3]), skull = row[4] == "skull", width = 1 }
-    if row[4] and not cave.skull then cave.width = assert(tonumber(row[4]:match("^width=(%d)$")), where .. ": malformed cave") end
+    cave.behind = row[4] and row[4]:match("^behind=") and picture(row[4]:sub(8), where)
+    if row[4] and not cave.skull and not cave.behind then cave.width = assert(tonumber(row[4]:match("^width=(%d)$")), where .. ": malformed cave") end
     local rock, before = stage:area_at(cave.x, cave.z), stage:area_at(cave.x, cave.z + 1)
     assert(rock and before and rock.level - before.level >= 1.5, where .. ": the cave has no cliff to open in")
     assert(not cave.skull or rock.level - before.level >= 4, where .. ": the cliff is too low for a skull")
     for x = cave.x, cave.x + cave.width - 1 do
         assert(stage:area_at(x, cave.z) == rock and stage:area_at(x, cave.z + 1) == before, where .. ": the cave's cliff is not one face")
     end
+    cave.row = cave.behind and cave.z - before.row
     cave.top, cave.bottom, cave.flooded = rock.level, before.level, before.kind == "water"
     stage.caves[#stage.caves + 1] = cave
     if cave.skull then stage.skulls[#stage.skulls + 1] = cave end

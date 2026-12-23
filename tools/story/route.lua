@@ -30,21 +30,36 @@ local function destinations(touch)
     return touch.destinations
 end
 
--- Steps on every floor plate of the room that changes one of its tiles: a stair may lie under one. False with none left.
+-- Steps on every floor plate of the room that changes one of its tiles: a stair may lie under one, and one may open the way to
+-- another. False with none left.
 function Route:step_on_plates(map, x, z)
     local stepped = false
     self.plates = self.plates or {}
-    for _, touch in ipairs(self:record_of(map, x, z).touch_scripts or {}) do
+    local function reached(touch)
+        local plate = self:spot(x, z, touch.x, touch.y)
+        local _, short = self:path(function(at) return math.max(math.abs(at.x - plate.x), math.abs(at.z - plate.z)) end, 0.5)
+        return not short
+    end
+    local function step_on(touch)
         local plate = name(map, x, z) .. touch.position
-        for _, program in pairs(not self.plates[plate] and #destinations(touch) == 0 and touch.story and touch.story.programs or {}) do
+        if self.plates[plate] or #destinations(touch) > 0 then return false end
+        for _, program in pairs(touch.story and touch.story.programs or {}) do
             for _, instruction in ipairs(program.instructions) do
-                if instruction.op == "set_room_tile" and not self.plates[plate] then
-                    self.plates[plate], stepped = true, true
+                if instruction.op == "set_room_tile" and reached(touch) then
+                    self.plates[plate] = true
                     self:say("steps on the plate (%d,%d)", touch.x, touch.y)
                     self:switch(x, z, touch.x, touch.y, instruction.x, instruction.y)
+                    return true
                 end
             end
         end
+        return false
+    end
+    local again = true
+    while again do
+        again = false
+        for _, touch in ipairs(self:record_of(map, x, z).touch_scripts or {}) do again = step_on(touch) or again end
+        stepped = stepped or again
     end
     return stepped
 end
@@ -63,6 +78,9 @@ function Route:flood()
     local function key(position) return Reach.key(position) end
     local seen, queue, head, rooms, touches = { [key(start)] = true }, { start }, 1, {}, {}
     local arrived = self:on_door(start)
+    -- The door one stands at leads on too: off it and on again.
+    local begun = arrived and self.app.world:room_position(start)
+    if begun then touches[begun.x .. "," .. begun.z .. ":" .. arrived.position] = true end
     while head <= #queue do
         local position = queue[head]
         head = head + 1
@@ -165,11 +183,9 @@ function Route:plan(map, x, z, struck)
                 end
             end
         end
-        if rooms and node[1] == here.map then
-            if rooms[node[2] .. "," .. node[3]] then
-                for _, way in ipairs(self:ways(node[1], node[2], node[3], true)) do
-                    if way.touch and touches[node[2] .. "," .. node[3] .. ":" .. way.touch.position] then consider(way) end
-                end
+        if rooms and node[1] == here.map and rooms[node[2] .. "," .. node[3]] then
+            for _, way in ipairs(self:ways(node[1], node[2], node[3], true)) do
+                if way.touch and touches[node[2] .. "," .. node[3] .. ":" .. way.touch.position] then consider(way) end
             end
         else for _, way in ipairs(self:ways(node[1], node[2], node[3])) do consider(way) end end
     end
@@ -191,7 +207,7 @@ function Route:win_door(index)
     local here, side = self:here().room, self:side(index)
     local function open() return math.floor(self.app.room_session.doors.states / 2 ^ (index - 1)) % 2 == 1 end
     self:clear()
-    for try = 1, 4 do
+    for try = 1, 8 do
         if open() then self:say("a hidden way opens") return true end
         self:walk({ x = here.x * 10 + side.x, z = here.z * 8 + side.z + (side.dx ~= 0 and (try % 2) * 0.5 - 0.5 or 0) }, 0.3)
         for _ = 1, 20 do self:tick(side.key) end
@@ -227,6 +243,8 @@ function Route:go(map, x, z)
             if taken[mark] > 3 then self:fail("walks in circles on the way to %s", name(map, x, z)) end
             local before = self:where()
             if not self:take(room[2], room[3], way.touch.x, way.touch.y)
+                and not (self:at(unpack(room)) and self:break_rock(self:spot(room[2], room[3], way.touch.x, way.touch.y))
+                    and self:take(room[2], room[3], way.touch.x, way.touch.y))
                 and not (self:step_on_plates(unpack(room)) and self:take(room[2], room[3], way.touch.x, way.touch.y)) then
                 struck[name(unpack(room)) .. way.mark] = true
                 self:say("(%d,%d) of %s leads nowhere", way.touch.x, way.touch.y, name(unpack(room)))
@@ -242,6 +260,42 @@ function Route:go(map, x, z)
         end
     end
     self:fail("lost on the way to %s", name(map, x, z))
+end
+
+-- From room to room of a map whose rooms join by doors, to the room (x, z).
+function Route:travel(x, z)
+    local map, shut, sides = self:here().map, {}, { self:side(1), self:side(2), self:side(3), self:side(4) }
+    for _ = 1, 80 do
+        local here = self:here()
+        if here.map ~= map then self:fail("the way to (%d,%d) left the map", x, z) end
+        if here.room.x == x and here.room.z == z then return true end
+        local function name(rx, rz) return rx .. "," .. rz end
+        local start = name(here.room.x, here.room.z)
+        local seen, queue, head, found = { [start] = {} }, { { here.room.x, here.room.z } }, 1, nil
+        while head <= #queue and not found do
+            local rx, rz = queue[head][1], queue[head][2]
+            head = head + 1
+            local bytes = self:door_bytes(map, rx, rz)
+            for index, side in ipairs(sides) do
+                local nx, nz = rx + side.dx, rz + side.dz
+                local at = name(nx, nz)
+                if bytes and self:passable(rx, rz, index, bytes[index]) and not shut[name(rx, rz) .. side.key] and not seen[at]
+                    and self:door_bytes(map, nx, nz) then
+                    seen[at] = { from = name(rx, rz), side = side }
+                    if nx == x and nz == z then found = at break end
+                    queue[#queue + 1] = { nx, nz }
+                end
+            end
+        end
+        if not found then self:fail("no doors lead to %02X(%d,%d)", map, x, z) end
+        local side
+        while seen[found].from do side, found = seen[found].side, seen[found].from end
+        if not self:cross(side) then
+            shut[start .. side.key] = true
+            self:say("the %s door of (%s) stays shut", side.key, start)
+        end
+    end
+    self:fail("lost on the way to (%d,%d)", x, z)
 end
 
 return function(Player) for method, body in pairs(Route) do Player[method] = body end end

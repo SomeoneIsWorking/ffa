@@ -7,6 +7,7 @@ local Attack = require("love.game.attack")
 local AttackView = require("love.app.attack_view")
 local Playfield = require("love.game.playfield")
 local PushObject = require("love.app.push_object")
+local RoomLoad = require("love.app.room_load")
 local Walkability = require("love.world.walkability")
 local Will = require("love.game.will_charge")
 
@@ -263,6 +264,27 @@ local function assert_snowman(app, home)
         "a snowman leaves the room")
 end
 
+-- The river of map $00 (8,10) is as wide as the chain is long, from its very brink.
+local function assert_chain_over_river(filesystem, rom)
+    local app = Activation.unharmed(Activation.new_session(filesystem, rom))
+    Activation.finish_story(app)
+    local loaded = RoomLoad.place(app, { map = 0x00, room_x = 8, room_y = 10, tile_x = 2, tile_y = 8 })
+    assert(loaded.ok, loaded.error)
+    Activation.finish_story(app)
+    alone(app)
+    local home = { x = 81.5, z = 84.5 }
+    home.y = assert(app.world:floor_at(home))
+    stand(app, home, "east")
+    app.player_combat.weapon_id, app.will_charge.charge = 4, 0
+    app.input:keypressed("right")
+    step(app, 12)
+    app.input:keyreleased("right")
+    step(app, 8)
+    press(app, "z")
+    run_out(app, 700)
+    assert(app.simulation.position.x >= 84, "the chain does not reach the post over the river")
+end
+
 function Selftest.run(filesystem, rom)
     local app = Activation.new_session(filesystem, rom)
     Activation.finish_story(app)
@@ -280,6 +302,7 @@ function Selftest.run(filesystem, rom)
     assert_spell_damage(app, home)
     assert_slep(app, home)
     assert_snowman(app, home)
+    assert_chain_over_river(filesystem, rom)
     print(string.format("player attacks: %d swings of 16 weapons end by themselves (%d thrown), the sword flies out and "
         .. "back, the spin lasts while A is held, eight spells play, three of them spend their damage at the "
         .. "impact's end, and Ice leaves a snowman to push", attacks, thrown))

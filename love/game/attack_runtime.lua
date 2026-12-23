@@ -83,7 +83,8 @@ end
 -- `hooks`: heal_player(amount); strike_projectile(position, range_pixels), which answers whether a
 -- projectile was there to be struck out of the air; freeze(target), which answers the snowman in its place
 -- or nil; weigh_down(snowman), which tries the tiles under it; pull_player(), which draws the player on by a
--- chain and answers the new position; and run_script(script) for a tile that runs one.
+-- chain and answers the new position; run_script(script) for a tile that runs one; and
+-- player_source(position) where FFA has the player standing, when that is not the plain projection.
 -- `sound_effect_request` is the playback boundary, injected: the damage reaction's play_sfx id is
 -- handed to it at the moment the hit is applied, so it is dispatched once and never re-read from
 -- a field that still holds last tick's value.
@@ -152,7 +153,8 @@ function AttackRuntime:begin(frame_definition, program, facing, position, target
 end
 
 function AttackRuntime:_place_player(position, facing)
-    local source = type(self.source_projector) == "function" and position and self.source_projector(position) or nil
+    local project = self.hooks and self.hooks.player_source or self.source_projector
+    local source = type(project) == "function" and position and project(position) or nil
     if not AttackPlacement.is_source_position(source) then return false end
     self.player = { position = { x = position.x, y = position.y, z = position.z },
         source = { x = source.x, y = source.y }, facing = facing or self.player and self.player.facing or 0 }

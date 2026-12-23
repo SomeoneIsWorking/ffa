@@ -152,20 +152,32 @@ return {
         player:travel(6, 3)
         player:go_out(0x01, 1, 5)
     end },
-    { name = "Silver with Watts", play = function(player)
+    { name = "the dwarfs' cave", play = function(player)
         player:go(0x0E, 0, 6)
         player:leave(0, 6, 7, 4, { 0x02, 0, 1 })
         player:buy({ "Iron", 1, 185 }, { "Iron", 1, 140 }, { "Iron", 1, 315 })
         player:dress()
         player:go_out(0x0E, 0, 6)
-        -- Through the fir wood to the west, and out of it north to the dwarfs' cave.
+        -- Through the fir wood to the west, and by its chain posts to the south coast and back, whose shop sells oil for the dwarfs' cart.
         player:go(0x00, 11, 13)
         player:cut_way("Battle", { { 117, 107 }, { 116, 107 } })
+        player:go(0x00, 9, 13)
+        player:chain(9, 13, 3, 4, "down")
+        player:go(0x00, 10, 15)
+        player:leave(10, 15, 2, 2, { 0x02, 0, 0 })
+        player:buy({ "Oil", 1, 500 })
+        player:go_out(0x00, 10, 15)
+        player:chain(10, 14, 5, 6, "up")
+        -- Out of the wood north to the dwarfs' cave.
         player:go(0x00, 10, 12)
         player:cut_way("Battle", { { 103, 98 }, { 103, 97 }, { 105, 94 }, { 106, 94 }, { 106, 93 }, { 107, 93 }, { 107, 92 },
             { 105, 91 }, { 104, 91 }, { 104, 90 }, { 104, 89 }, { 103, 89 } })
-        player:go(0x0A, 0, 7)
-        player:leave(0, 7, 7, 5, { 0x0B, 1, 7 })
+        player:go(0x0A, 5, 5)
+    end },
+    { name = "Silver with Watts", play = function(player)
+        player:equip("Oil")
+        player:cross(player:side(2))
+        player:ride_to(0, 7, "Battle", { { 2, 6, 3, 2, 6, 3, "up" }, { 2, 7, 7, 2, 6, 5, "right" } })
         player:expect(0xA, 3, "Watts comes along")
         player:go(0x01, 0, 5)
         player:beat("Megapede")
@@ -174,16 +186,32 @@ return {
         player:expect(2, 4, "the Silver is found")
     end },
     { name = "through Gaia's mouth to Bogard", play = function(player)
-        player:go(0x0A, 5, 5)
-        player:buy({ "Silver", 1 })
+        -- Back through the fir wood, to Watts' own cave on its south side.
+        player:cut_way("Battle", { { 103, 89 }, { 104, 89 }, { 104, 90 }, { 104, 91 }, { 105, 91 }, { 107, 92 }, { 107, 93 },
+            { 106, 93 }, { 106, 94 }, { 105, 94 }, { 103, 97 }, { 103, 98 } })
+        player:go(0x0A, 6, 7)
+        player:buy({ "Silver", 1, 700 }, { "Silver", 1, 562 })
         player:dress()
+        player:equip("Silver", 5) -- the sword; armour and shield share its name
+        -- Two plates, and the second one trodden on opens the south door.
+        player:go(0x0A, 0, 4)
+        player:tread(0, 4, 2, 4, 0xF, 0, true)
+        player:tread(0, 4, 7, 4, 0xF, 0, false)
         player:go(0x0A, 0, 5)
         player:leave(0, 5, 8, 6, { 0x00, 8, 13 })
         player:expect(0xA, 4, "Bogard comes along")
     end },
     { name = "Glaive's airship", play = function(player)
+        -- West through the fir wood, over the river and up the cliff by the posts, and along the ledge to the hangar.
+        player:cut_way("Battle", { { 82, 115 }, { 82, 116 }, { 71, 101 }, { 75, 85 }, { 76, 85 }, { 77, 85 } })
+        player:chain(8, 10, 1, 4, "right")
+        player:chain(9, 9, 5, 5, "up")
+        player:chain(7, 9, 9, 5, "left")
+        player:equip("Silver", 5)
         player:go(0x0E, 6, 2)
         player:go(0x04, 2, 4)
+    end },
+    { name = "the girl behind the door", play = function(player)
         player:persuade(2, 6, "the girl is behind the locked door")
         player:go(0x0E, 4, 2)
         player:talk()
@@ -191,11 +219,21 @@ return {
         player:say("down from the sky")
     end },
     { name = "the egg", play = function(player)
+        player:go_out(0x0E, 5, 3)
         player:go(0x00, 6, 7)
+        player:chain(6, 7, 1, 5, "right")
         player:talk()
         player:expect(3, 1, "the Chocobo is out of its egg")
     end },
     { name = "Medusa", play = function(player)
+        player:chain(6, 7, 3, 2, "left")
+        player:equip("Silver", 5)
+        -- An eight walked round the two palms opens the desert's cave.
+        player:go(0x00, 2, 12)
+        player:tread(2, 12, 6, 3, 0xF, 0, true)
+        player:tread(2, 12, 8, 3, 0xF, 1, true)
+        player:tread(2, 12, 6, 3, 0xF, 2, true)
+        player:switch(2, 12, 4, 3, 7, 1)
         player:go(0x08, 5, 4)
         player:expect(0xA, 5, "Amanda comes along")
         player:go(0x01, 3, 0)

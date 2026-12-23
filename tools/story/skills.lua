@@ -134,13 +134,24 @@ end
 function Skills:clear_tile(x, z, tile_x, tile_y, button, weapon)
     local target = self:spot(x, z, tile_x, tile_y)
     local before = tile_word(self, x, z, tile_x, tile_y)
-    for _, side in ipairs(SIDES) do
+    for try = 1, 3 * #SIDES do
+        local side = SIDES[(try - 1) % #SIDES + 1]
+        if try > #SIDES and #self:enemies() > 0 then self:fight(1500) end
         local from = { x = target.x + side[1], z = target.z + side[2] }
         local off, short = self:walk(from, 0.3)
         if off and not short then
             self:forget()
+            -- Square before the tile, or the blow lands on the one beside it.
+            local across = side[1] == 0 and "x" or "z"
+            for _ = 1, 16 do
+                local aside = from[across] - self.app.simulation.position[across]
+                if math.abs(aside) < 0.1 then break end
+                self:tick(across == "x" and (aside > 0 and "right" or "left") or across == "z" and (aside > 0 and "down" or "up"))
+            end
             for _ = 1, 8 do
                 if weapon then self:equip(weapon) end
+                -- One who reels from a blow swings nothing.
+                for _ = 1, 200 do if self.app.player_hurt.timer == 0 then break end self:tick() end
                 self:tick(side[3])
                 self:tick(side[3])
                 self:tick(button)
@@ -189,17 +200,94 @@ function Skills:break_rock(target)
     return best ~= nil and self:clear_tile(room.x, room.z, best[1], best[2], "s")
 end
 
+-- Someone in the way, just spoken to, walks on when left alone for a while.
+function Skills:make_way()
+    local at = self.app.simulation.position
+    for index = 1, 8 do
+        local person = self:person(index)
+        if not person then return end
+        local dx, dz = person.position.x - at.x, person.position.z - at.z
+        if math.max(math.abs(dx), math.abs(dz)) < 1.3 then
+            local back = math.abs(dx) > math.abs(dz) and (dx > 0 and "left" or "right") or dz > 0 and "up" or "down"
+            for _ = 1, 32 do if self:busy() then break end self:tick(back) end
+            for _ = 1, 150 do if self:busy() then break end self:tick() end
+            return
+        end
+    end
+end
+
+-- Steps on a floor plate until it has set or cleared a flag.
+function Skills:tread(x, z, tile_x, tile_y, byte, bit, set)
+    for _ = 1, 6 do
+        if self:flag(byte, bit) == set then return self:forget() end
+        self:clear()
+        self:take(x, z, tile_x, tile_y, function() return self:flag(byte, bit) == set end)
+    end
+    self:fail("the plate (%d,%d) of (%d,%d) does nothing", tile_x, tile_y, x, z)
+end
+
+-- One go at walking onto the nearest rail of this room.
+local function board(player)
+    local room = player:here().room
+    local rails = {}
+    for tile_y = 0, 7 do
+        for tile_x = 0, 9 do
+            if math.floor(tile_word(player, room.x, room.z, tile_x, tile_y) / 0x4000) % 2 == 1 then rails[#rails + 1] = player:spot(room.x, room.z, tile_x, tile_y) end
+        end
+    end
+    if #rails == 0 then player:fail("no rail here") end
+    local directions = player:path(function(at)
+        local least = math.huge
+        for _, rail in ipairs(rails) do least = math.min(least, math.max(math.abs(at.x - rail.x), math.abs(at.z - rail.z))) end
+        return least
+    end, 0.1)
+    if #directions > 0 then return player:follow(directions) end
+    -- Thrown onto the rail's very edge: a step to its middle.
+    local at, nearest = player.app.simulation.position, rails[1]
+    local function off(rail) return math.max(math.abs(at.x - rail.x), math.abs(at.z - rail.z)) end
+    for _, rail in ipairs(rails) do if off(rail) < off(nearest) then nearest = rail end end
+    local across, down = nearest.x > at.x and "right" or "left", nearest.z > at.z and "down" or "up"
+    player:tick(({ across, down, "up" })[math.floor(player.ticks / 30) % 3 + 1])
+end
+
+-- Rides FFA's mine cart, which nothing steers, to the room (x, z). Its points are thrown by striking the levers beside the rail
+-- in passing: { room x, room z, lever's tile x, y, the tile it changes x, y, the button toward it }.
+function Skills:ride_to(x, z, weapon, levers)
+    local map, before = self:here().map, {}
+    for index, lever in ipairs(levers) do before[index] = tile_word(self, lever[1], lever[2], lever[5], lever[6]) end
+    self:equip(weapon)
+    for _ = 1, 6000 do
+        if self:busy() then self:settle() end
+        if self:here().map ~= map or self:at(map, x, z) and not self.app.simulation.slide then self:say("off the cart") return end
+        -- A blow knocks the hero off the rail.
+        if not self.app.simulation.slide then board(self) end
+        -- One swing a lap: when one comes too early, the next lap's comes later.
+        local button, swing
+        for index, lever in ipairs(levers) do
+            if self:at(map, lever[1], lever[2]) and tile_word(self, lever[1], lever[2], lever[5], lever[6]) == before[index] then
+                local spot, at = self:spot(lever[1], lever[2], lever[3], lever[4]), self.app.simulation.position
+                if math.abs(at.x - spot.x) + math.abs(at.z - spot.z) < 1 + math.floor(self.ticks / 900) % 4 * 0.5 then button, swing = lever[7], self.ticks % 4 == 0 end
+            end
+        end
+        self:tick(button, swing and "z" or nil)
+    end
+    self:fail("the cart never comes to (%d,%d)", x, z)
+end
+
 -- Swings the Chain at a post from a tile, over whatever lies between.
 function Skills:chain(x, z, tile_x, tile_y, button)
-    for _ = 1, 6 do
+    for try = 1, 6 do
+        if #self:enemies() > 0 then self:fight(1500) end
         self:walk(self:spot(x, z, tile_x, tile_y), 0.3)
         self:equip("Chain")
+        -- From the brink the chain, three tiles long, reaches farthest; a nearer post it only catches from farther back.
+        for _ = 1, try % 2 == 1 and 8 or 1 do self:tick(button) end
         local from = self.app.simulation.position
-        self:tick(button)
+        from = { x = from.x, z = from.z }
         self:tick(button, "z")
         for _ = 1, 90 do self:tick() end
         local at = self.app.simulation.position
-        if math.abs(at.x - from.x) + math.abs(at.z - from.z) > 1.5 then self:forget() self:say("the chain pulls the hero over") return end
+        if math.abs(at.x - from.x) + math.abs(at.z - from.z) > 0.8 then self:forget() self:say("the chain pulls the hero over") return end
     end
     self:fail("the chain finds no hold from (%d,%d) of (%d,%d)", tile_x, tile_y, x, z)
 end
