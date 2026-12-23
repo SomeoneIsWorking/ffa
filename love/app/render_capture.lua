@@ -114,6 +114,19 @@ local function attack(id, ticks)
     end
 end
 
+-- The player riding at a picture cell of the overworld; the boat stands on its water.
+local function riding(form, cell_x, cell_row)
+    return function(rom)
+        local app = new_game(rom)
+        app.simulation.form = form
+        local position = { x = cell_x + 0.5, z = cell_row + 1 }
+        position.y = assert(app.simulation:surface():floor_at(position), "nothing to ride on there")
+        assert(app.simulation:place(position))
+        app:update(app.FIXED_STEP_SECONDS)
+        return app
+    end
+end
+
 RenderCapture.SCENES = {
     ["hill-whole"] = wide(74, 38, 34),
     ["hill-hut"] = hillside(68, 36),
@@ -144,7 +157,8 @@ RenderCapture.SCENES = {
 -- `view-X-ROW-WIDTH` shows WIDTH cells of the hand-designed world around it. `place-MAP-X-ROW` and
 -- `place-MAP-X-ROW-WIDTH` do the same on another guest map; `dungeon-NAME` and `dungeon-NAME-PAGE` show a dungeon's
 -- rooms side by side; `boss-ID-TICKS` is a boss that long into its fight and
--- `attack-WEAPON-TICKS` a swing that long after the button, or a spell for 100 and its number.
+-- `attack-WEAPON-TICKS` a swing that long after the button, or a spell for 100 and its number; `ride-FORM-X-ROW` is
+-- the player on a mount.
 function RenderCapture.scene(name)
     if RenderCapture.SCENES[name] or name:match("^dungeon%-") then return RenderCapture.SCENES[name] or new_game end
     local map, at_x, at_row, across = name:match("^place%-(%x%x)%-(%d+)%-(%d+)%-?(%d*)$")
@@ -153,6 +167,8 @@ function RenderCapture.scene(name)
     if boss_id then return boss(tonumber(boss_id), tonumber(ticks)) end
     local attack_id, attack_ticks = name:match("^attack%-(%d+)%-(%d+)$")
     if attack_id then return attack(tonumber(attack_id), tonumber(attack_ticks)) end
+    local form, ride_x, ride_row = name:match("^ride%-(%l+)%-(%d+)%-(%d+)$")
+    if form then return riding(form, tonumber(ride_x), tonumber(ride_row)) end
     local x, row = name:match("^cell%-(%d+)%-(%d+)$")
     if x then return hillside(tonumber(x), tonumber(row)) end
     local width

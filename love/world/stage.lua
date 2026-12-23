@@ -21,6 +21,8 @@ local STEP_REACH = 0.3
 local TRAIL_STEP = 1.5
 -- The part of a gangway's picture rows that is its stair, and how far its deck hangs through.
 local GANGWAY_STAIR, GANGWAY_SLACK = 4 / 6, 0.2
+-- How far from FFA's picture a stage may draw its water, in cells.
+local WATER_REACH = 6
 local CORNERS, key = StageRecords.CORNERS, StageRecords.key
 Stage.CORNERS, Stage.key = CORNERS, key
 -- The records that lay the ground out; the rest stand on it, whichever sheet drew it.
@@ -94,6 +96,7 @@ function Stage.compose(sources, lend)
         sheet.records = nil
     end
     stage:_walk()
+    stage:_waters()
     return stage
 end
 
@@ -207,6 +210,51 @@ function Stage:_walk()
     for _, creeper in ipairs(self.creepers) do self:_climb_about(creeper) end
 end
 
+-- The water by picture cell. A water area has no picture row of its own: it is drawn as high up the picture as most of
+-- the walked ground nearest its level is.
+function Stage:_waters()
+    self.waters = {}
+    local breadth, rows = {}, {}
+    for _, cell in pairs(self.cells) do breadth[cell.area] = (breadth[cell.area] or 0) + 1 end
+    local function row_of(water)
+        local nearest, broad = math.huge, {}
+        for area, cells in pairs(breadth) do
+            local apart = math.abs(area.level - water.level)
+            if area.kind == "walk" and apart <= nearest then
+                if apart < nearest then nearest, broad = apart, {} end
+                broad[area.row] = (broad[area.row] or 0) + cells
+            end
+        end
+        local best
+        for row, cells in pairs(broad) do
+            if not best or cells > broad[best] or cells == broad[best] and row < best then best = row end
+        end
+        return best or 0
+    end
+    for at, cell in pairs(self.cells) do
+        local area = cell.area
+        if area.kind == "water" then
+            rows[area] = rows[area] or row_of(area)
+            local shown = at - rows[area] * key(0, 1)
+            local other = self.waters[shown]
+            if not other or other.level < area.level then self.waters[shown] = { level = area.level, row = rows[area] } end
+        end
+    end
+end
+
+-- The water at a picture cell as { level, row }: what is drawn there, or else the nearest, since a shore built by hand
+-- does not follow FFA's picture everywhere. Nil far from any.
+function Stage:water_at(column, row)
+    for reach = 0, WATER_REACH do
+        for across = -reach, reach do
+            local down = reach - math.abs(across)
+            local water = self.waters[key(column + across, row + down)] or self.waters[key(column + across, row - down)]
+            if water then return water, reach == 0 end
+        end
+    end
+    return nil
+end
+
 -- Ivy a player climbs about in, up, down and sideways, with ledges here and there: FFA's rows go straight up the rock, one
 -- to a level. Ground before that rock at its row's own height is such a ledge. All of it is one level to the walk, and
 -- `lift` knows how high each part is.
@@ -299,6 +347,11 @@ function Stage:lift(position)
     if position.z == row and (not walked or walked.level ~= position.y) then
         local above = self.walk[key(column, row - 1)]
         if above and (above.level == position.y or not walked) then walked = above end
+    end
+    -- Something afloat is on the water its level names.
+    local water = (not walked or walked.level ~= position.y) and self:water_at(column, math.ceil(position.z) - 1)
+    if water and water.level == position.y then
+        return { x = position.x, y = water.level, z = position.z + water.row }
     end
     if not walked then return nil end
     local bridge = walked.bridge

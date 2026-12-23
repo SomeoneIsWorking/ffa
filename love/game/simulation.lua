@@ -54,21 +54,39 @@ function Simulation.new(start_position, navigation, obstruction)
     }, Simulation)
 end
 
--- The authored map the player walks; a room load to another map rebinds it.
-function Simulation:bind_world(navigation, obstruction)
-    self.navigation, self.obstruction = navigation, obstruction
+-- The authored map the player walks and the water of it (love/world/water.lua) a chocoboat swims; a room load to
+-- another map rebinds them.
+function Simulation:bind_world(navigation, obstruction, water)
+    self.navigation, self.obstruction, self.water = navigation, obstruction, water
+end
+
+-- What the player's form moves over, and what stands in its way there.
+function Simulation:surface()
+    if self.form == PlayerForm.CHOCOBOAT and self.water then return self.water, nil end
+    return self.navigation, self.obstruction
+end
+
+function Simulation:_floor_for_step(destination)
+    local surface, obstruction = self:surface()
+    return Walkability.floor_for_step(surface, obstruction, self.position, destination)
 end
 
 -- snapObjectToNearestTile8: the player onto the 8px grid of its room.
 function Simulation:snap_to_grid()
-    local source = self.navigation:source_pixel_position(self.position)
-    local room = self.navigation:room_position(self.position)
+    local surface = self:surface()
+    local source, room = surface:source_pixel_position(self.position), surface:room_position(self.position)
     if not source or not room then
         return { ok = false, error = "player snap has no source room projection" }
     end
     local snapped = RoomObjectCollision.snap_position_to_nearest_tile_8px(source)
     if not snapped.ok then return snapped end
-    local projected = self.navigation:position_from_source(room, snapped.position)
+    -- The guest lets an object stand half over an edge; here it stands on the ground beside, as at a shore the
+    -- boat lands on.
+    local projected
+    for _, aside in ipairs({ { 0, 0 }, { -8, 0 }, { 8, 0 }, { 0, -8 }, { 0, 8 } }) do
+        projected = projected or surface:position_from_source(room,
+            { x = snapped.position.x + aside[1], y = snapped.position.y + aside[2] })
+    end
     if not projected then
         return { ok = false, error = "player snapped outside authored terrain" }
     end
@@ -85,7 +103,7 @@ function Simulation:push(facing, pixels)
     local room = self.navigation.room_position and self.navigation:room_position(self.position)
     for _ = 1, pixels do
         local destination = { x = self.position.x + step.x, y = self.position.y, z = self.position.z + step.z }
-        local floor = Walkability.floor_for_step(self.navigation, self.obstruction, self.position, destination)
+        local floor = self:_floor_for_step(destination)
         if floor == nil then break end
         destination.y = floor
         local entered = room and self.navigation:room_position(destination)
@@ -116,9 +134,14 @@ function Simulation:set_form(form)
         or type(self.navigation.position_from_source) ~= "function" then
         return { ok = false, error = "player form transition has no source position owner" }
     end
+    local before = self.form
+    self.form = form
     local snapped = self:snap_to_grid()
-    if not snapped.ok then return snapped end
-    self.form, self.walking, self.speed = form, false, form == PlayerForm.NORMAL and 1 or 2
+    if not snapped.ok then
+        self.form = before
+        return snapped
+    end
+    self.walking, self.speed = false, form == PlayerForm.NORMAL and 1 or 2
     return { ok = true, changed = true, form = form,
         collision_flags = PlayerForm.source_collision_flags(form), position = self.position }
 end
@@ -151,7 +174,7 @@ function Simulation:_step(direction)
     local step = STEPS[direction]
     local destination = { x = self.position.x + step.x, y = self.position.y, z = self.position.z + step.z }
     self.facing = direction
-    local floor = Walkability.floor_for_step(self.navigation, self.obstruction, self.position, destination)
+    local floor = self:_floor_for_step(destination)
     if floor == nil then
         return false
     end

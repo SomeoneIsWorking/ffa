@@ -24,7 +24,7 @@ local function redirect(app)
     if not target or not from or not crossed or (crossed.x == from.x and crossed.z == from.z) then
         return { ok = true }
     end
-    local position = app.world:position_from_source(target, app.world:source_pixel_position(app.simulation.position))
+    local position = app.simulation:surface():position_from_source(target, app.world:source_pixel_position(app.simulation.position))
     if not position then
         return { ok = false, error = string.format("the way out leads to room (%d,%d), which has no floor there",
             target.x, target.z) }

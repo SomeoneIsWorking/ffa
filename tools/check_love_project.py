@@ -59,6 +59,8 @@ LUA_FILES = (
     "love/app/boss_fight_selftest.lua",
     "love/app/follower.lua",
     "love/app/follower_selftest.lua",
+    "love/app/mount_selftest.lua",
+    "love/world/water.lua",
     "love/game/target_hit.lua",
     "love/app/boss_tick.lua",
     "love/assets/boss.lua",
