@@ -59,14 +59,14 @@ plan 25  cccccccccccccccccccccccccccccccccccccccc
 
 emblem 53 53 12
 emblem 66 66 12
-column 53 54 10
-column 57 58 10
-column 61 62 10
-column 65 66 10
-column 49 50 10
-column 49 50 14
-column 69 70 10
-column 69 70 14
+pillar 53 54 10
+pillar 57 58 10
+pillar 61 62 10
+pillar 65 66 10
+pillar 49 50 10
+pillar 49 50 14
+pillar 69 70 10
+pillar 69 70 14
 cornice 49 70 15
 entablature 49 70 10
 rail 51 52 9
@@ -74,10 +74,10 @@ rail 55 56 9
 rail 59 60 9
 rail 63 64 9
 rail 67 68 9
-peak 44 44 6 high=7.4 wide=6.0
-peak 56 56 3 high=7.4 wide=6.6
-peak 66 66 5 high=7.4 wide=5.5
-peak 44 44 20 high=2.7 wide=5.0
-peak 53 53 21 high=3.4 wide=5.0
-peak 62 62 22 high=3.1 wide=5.0
-peak 74 74 22 high=3.0 wide=5.0
+summit 44 44 6 high=7.4 wide=6.0
+summit 56 56 3 high=7.4 wide=6.6
+summit 66 66 5 high=7.4 wide=5.5
+summit 44 44 20 high=2.7 wide=5.0
+summit 53 53 21 high=3.4 wide=5.0
+summit 62 62 22 high=3.1 wide=5.0
+summit 74 74 22 high=3.0 wide=5.0

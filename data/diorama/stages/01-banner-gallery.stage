@@ -60,14 +60,14 @@ plan 17  KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK
 
 emblem 53 53 4
 emblem 66 66 4
-column 53 54 2
-column 57 58 2
-column 61 62 2
-column 65 66 2
-column 49 50 2
-column 49 50 6
-column 69 70 2
-column 69 70 6
+pillar 53 54 2
+pillar 57 58 2
+pillar 61 62 2
+pillar 65 66 2
+pillar 49 50 2
+pillar 49 50 6
+pillar 69 70 2
+pillar 69 70 6
 cornice 49 70 7
 entablature 49 70 2
 window 51 52 1 y=0 high=4

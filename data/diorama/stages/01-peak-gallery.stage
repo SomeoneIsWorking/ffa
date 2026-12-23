@@ -59,28 +59,28 @@ plan 65  cccccccccccccccccccccccccccccccccccccccc
 
 emblem 3 3 52
 emblem 16 16 52
-column 3 4 50
-column 7 8 50
-column 11 12 50
-column 15 16 50
-column -1 0 50
-column -1 0 54
-column 19 20 50
-column 19 20 54
+pillar 3 4 50
+pillar 7 8 50
+pillar 11 12 50
+pillar 15 16 50
+pillar -1 0 50
+pillar -1 0 54
+pillar 19 20 50
+pillar 19 20 54
 cornice -1 20 55
 entablature -1 20 50
-peak -8 -8 46 high=8.9 wide=6.1
-peak -4 -4 43 high=7.4 wide=5.7
-peak 2 2 45 high=9.2 wide=6.7
-peak 6 6 42 high=7.1 wide=6.1
-peak 8 8 44 high=8.9 wide=5.2
-peak 13 13 46 high=8.4 wide=5.6
-peak 18 18 43 high=9.5 wide=5.7
-peak 20 20 45 high=7.7 wide=6.2
-peak 24 24 42 high=7.6 wide=7.0
-peak -6 -6 62 high=3.0 wide=5.0
-peak 3 3 63 high=3.0 wide=5.0
-peak 12 12 60 high=3.1 wide=5.0
-peak 24 24 60 high=3.0 wide=5.0
+summit -8 -8 46 high=8.9 wide=6.1
+summit -4 -4 43 high=7.4 wide=5.7
+summit 2 2 45 high=9.2 wide=6.7
+summit 6 6 42 high=7.1 wide=6.1
+summit 8 8 44 high=8.9 wide=5.2
+summit 13 13 46 high=8.4 wide=5.6
+summit 18 18 43 high=9.5 wide=5.7
+summit 20 20 45 high=7.7 wide=6.2
+summit 24 24 42 high=7.6 wide=7.0
+summit -6 -6 62 high=3.0 wide=5.0
+summit 3 3 63 high=3.0 wide=5.0
+summit 12 12 60 high=3.1 wide=5.0
+summit 24 24 60 high=3.0 wide=5.0
 decided 6 48 the gap between two peaks is air
 decided 5 49 the gap between two peaks is air

@@ -36,7 +36,7 @@ end
 
 local function radius_of(column) return (column.x1 - column.x + 1) / 2 end
 
-local function column(builder, work)
+local function pillar(builder, work)
     local radius, y = radius_of(work), work.y
     local x, z, high = work.x + radius, work.z + 1 - radius, work.high
     local shaft = radius * COLUMN.shaft
@@ -333,12 +333,12 @@ local function shut_edge(builder, at, vertices)
 end
 
 StageTemple.block, StageTemple.plate, StageTemple.slab, StageTemple.STONE, StageTemple.BRICK = block, plate, slab, STONE, BRICK
-StageTemple.MODELS = { column = column, entablature = entablature, rail = rail, cornice = cornice, emblem = emblem, lattice = lattice, pilaster = pilaster,
+StageTemple.MODELS = { pillar = pillar, entablature = entablature, rail = rail, cornice = cornice, emblem = emblem, lattice = lattice, pilaster = pilaster,
     doorway = doorway, pennon = pennon, window = window, stairhead = stairhead, steps = steps }
 StageTemple.GROWTHS = { marble = marble, chequer = chequer }
 StageTemple.CHANGED = { [0x2F] = shut_edge }
 StageTemple.HEIGHTS = {
-    column = function(work, x, z)
+    pillar = function(work, x, z)
         local radius = radius_of(work)
         return (x - work.x - radius) ^ 2 + (z - work.z - 1 + radius) ^ 2 < (radius * 0.85) ^ 2 and work.high or nil
     end,

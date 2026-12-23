@@ -59,35 +59,35 @@ plan 25  mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm
 
 emblem 13 13 12
 emblem 26 26 12
-column 13 14 10
-column 17 18 10
-column 21 22 10
-column 25 26 10
-column 9 10 10
-column 9 10 14
-column 29 30 10
-column 29 30 14
+pillar 13 14 10
+pillar 17 18 10
+pillar 21 22 10
+pillar 25 26 10
+pillar 9 10 10
+pillar 9 10 14
+pillar 29 30 10
+pillar 29 30 14
 cornice 9 30 15
 entablature 9 30 10
-peak 1 1 4 high=5.8 wide=5.8
-peak 3 3 1 high=5.1 wide=6.5
-peak 5 5 3 high=5.4 wide=6.3
-peak 7 7 0 high=6.5 wide=6.3
-peak 9 9 2 high=7.3 wide=5.8
-peak 11 11 4 high=5.2 wide=6.5
-peak 13 13 1 high=6.2 wide=5.2
-peak 15 15 3 high=6.6 wide=5.2
-peak 17 17 0 high=5.3 wide=6.4
-peak 19 19 2 high=7.9 wide=6.1
-peak 21 21 4 high=6.7 wide=6.0
-peak 23 23 1 high=7.6 wide=6.9
-peak 25 25 3 high=7.6 wide=5.9
-peak 27 27 0 high=5.6 wide=5.7
-peak 29 29 2 high=5.3 wide=5.9
-peak 31 31 4 high=6.8 wide=5.9
-peak 33 33 1 high=5.1 wide=5.1
-peak 35 35 3 high=5.4 wide=5.4
-peak 37 37 0 high=6.5 wide=6.9
+summit 1 1 4 high=5.8 wide=5.8
+summit 3 3 1 high=5.1 wide=6.5
+summit 5 5 3 high=5.4 wide=6.3
+summit 7 7 0 high=6.5 wide=6.3
+summit 9 9 2 high=7.3 wide=5.8
+summit 11 11 4 high=5.2 wide=6.5
+summit 13 13 1 high=6.2 wide=5.2
+summit 15 15 3 high=6.6 wide=5.2
+summit 17 17 0 high=5.3 wide=6.4
+summit 19 19 2 high=7.9 wide=6.1
+summit 21 21 4 high=6.7 wide=6.0
+summit 23 23 1 high=7.6 wide=6.9
+summit 25 25 3 high=7.6 wide=5.9
+summit 27 27 0 high=5.6 wide=5.7
+summit 29 29 2 high=5.3 wide=5.9
+summit 31 31 4 high=6.8 wide=5.9
+summit 33 33 1 high=5.1 wide=5.1
+summit 35 35 3 high=5.4 wide=5.4
+summit 37 37 0 high=6.5 wide=6.9
 tree 0 4  1 4  2 4  3 4  4 4  6 4  9 4  10 4  11 4  13 4  14 4  15 4  17 4  18 4  19 4
 tree 22 4  27 4  28 4  29 4  30 4  31 4  32 4  37 4  38 4  39 4  0 5  1 5  2 5  3 5  5 5
 tree 6 5  8 5  9 5  10 5  11 5  14 5  18 5  20 5  21 5  22 5  23 5  24 5  25 5  27 5  29 5

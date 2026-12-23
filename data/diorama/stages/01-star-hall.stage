@@ -71,22 +71,22 @@ plan 28  cccccccccccccccccccccccccccccccc
 wedge 11 3 nw c  14 3 ne c  -6 5 nw c  -9 8 nw c  16 13 ne c  -6 14 sw r  -9 17 sw c
 wedge 16 19 se c  -6 20 sw c  -3 22 sw c  12 22 se c
 
-column -1 0 5 high=6
-column -1 0 10 high=6
-column 9 10 5 high=6
-column 9 10 10 high=6
-column 2 3 5
-column 6 7 5
+pillar -1 0 5 high=6
+pillar -1 0 10 high=6
+pillar 9 10 5 high=6
+pillar 9 10 10 high=6
+pillar 2 3 5
+pillar 6 7 5
 entablature -1 10 5
 rail 1 1 4
 rail 4 5 4
 rail 8 8 4
 climb stairs 1 10 F f depth=1
 cornice 2 10 10 high=0.1
-column 2 3 12 high=4 engaged=1
-column 6 7 12 high=4 engaged=1
-column -1 0 15 high=4
-column 9 10 15 high=4
+pillar 2 3 12 high=4 engaged=1
+pillar 6 7 12 high=4 engaged=1
+pillar -1 0 15 high=4
+pillar 9 10 15 high=4
 doorway 4 5 10 y=0 high=2.7
 window 8 8 10 y=0 high=3
 rail 4 5 11
@@ -94,18 +94,18 @@ rail 8 8 11
 cornice -1 7 16
 cornice 9 10 16
 stairhead 8 8 16
-peak -8 -8 2 high=8 wide=6
-peak -2 -2 -1 high=9 wide=7
-peak 5 5 -3 high=7 wide=6
-peak 12 12 0 high=10 wide=7
-peak 17 17 6 high=6 wide=6
-peak -8 -8 15 high=4 wide=5
-peak 16 16 20 high=4 wide=5
-peak 3 3 23 high=2.5 wide=4
-peak -5 -5 7 high=6 wide=5
-peak 13 13 7 high=5 wide=5
-peak -5 -5 18 high=3 wide=3.4
-peak 14 14 14 high=3.4 wide=4
-peak 10 10 20 high=2.6 wide=3.4
-peak -9 -9 8 high=5 wide=5
+summit -8 -8 2 high=8 wide=6
+summit -2 -2 -1 high=9 wide=7
+summit 5 5 -3 high=7 wide=6
+summit 12 12 0 high=10 wide=7
+summit 17 17 6 high=6 wide=6
+summit -8 -8 15 high=4 wide=5
+summit 16 16 20 high=4 wide=5
+summit 3 3 23 high=2.5 wide=4
+summit -5 -5 7 high=6 wide=5
+summit 13 13 7 high=5 wide=5
+summit -5 -5 18 high=3 wide=3.4
+summit 14 14 14 high=3.4 wide=4
+summit 10 10 20 high=2.6 wide=3.4
+summit -9 -9 8 high=5 wide=5
 stone -4.5 16.6 0.7  -3.6 17.4 0.45  12.5 15.4 0.8  13.6 16.2 0.5  2.4 18.7 0.6  6.6 19.4 0.8  9.2 18.5 0.4

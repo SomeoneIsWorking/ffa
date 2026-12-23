@@ -11,8 +11,8 @@ local WHITE, LIGHT, DARK = 0, 1, 2
 local SIDES, RINGS = 9, 5
 local DRIFT = 0.5
 
--- A peak of rock: a ragged pyramid with ridges running down from its top. Its foot reaches `wide` cells across, its top `high`.
-local function peak(builder, work)
+-- A summit: a ragged pyramid with ridges running down from its top. Its foot reaches `wide` cells across, its top `high`.
+local function summit(builder, work)
     local x, z, y = work.x + 0.5, work.z + 0.5, work.y
     local turn = chance(work.x, work.z, 231)
     local function at(ring, side)
@@ -95,7 +95,7 @@ local function firn(builder, x, z, level)
     end
 end
 
-StageAlps.MODELS = { peak = peak, puff = puff }
+StageAlps.MODELS = { summit = summit, puff = puff }
 StageAlps.GROWTHS = { cloud = cloud, firn = firn }
 
 return StageAlps

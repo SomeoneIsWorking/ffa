@@ -84,16 +84,16 @@ plan 49  WWWWWWWWWWWWWWWWWWWWWWWWWWWWvvvvvvvvWWWWWWWWWWWWWW
 wedge 62 30 se v  67 30 sw v  61 31 se v  68 31 sw v  44 33 sw W  48 34 sw W  38 36 se W
 wedge 60 36 se v  68 37 nw v  59 41 se v  66 42 nw v
 
-column 42 43 21
-column 46 47 21
-column 49 50 21
-column 52 53 21
-column 56 57 21
-column 59 60 21
-column 62 63 21
-column 66 67 21
-column 39 40 22
-column 69 70 22
+pillar 42 43 21
+pillar 46 47 21
+pillar 49 50 21
+pillar 52 53 21
+pillar 56 57 21
+pillar 59 60 21
+pillar 62 63 21
+pillar 66 67 21
+pillar 39 40 22
+pillar 69 70 22
 entablature 39 70 21
 rail 41 41 19
 rail 44 45 19

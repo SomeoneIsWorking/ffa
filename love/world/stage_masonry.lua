@@ -5,10 +5,10 @@ local StageMasonry = {}
 
 -- What may be said of each kind, and whether the player is kept off its cells.
 local KINDS = {
-    column = { high = 6, blocks = true, engaged = 0 }, entablature = { high = 6 }, rail = { high = 0.85, blocks = true }, cornice = { drop = 1, high = 0.3 },
+    pillar = { high = 6, blocks = true, engaged = 0 }, entablature = { high = 6 }, rail = { high = 0.85, blocks = true }, cornice = { drop = 1, high = 0.3 },
     emblem = {}, lattice = { high = 4 }, stairhead = {}, pilaster = { high = 5 }, doorway = { high = 3 }, pennon = { high = 4 }, window = { high = 3 },
     tower = { high = 6, blocks = true, roof = "cone" }, crenel = { side = "south", z1 = false }, gatehouse = { high = 4, gate = "open" },
-    hall = { high = 1.6, depth = 3, blocks = false }, peak = { high = 3, wide = 3 }, puff = { size = 1, over = 0 }, steps = { drop = 1, runs = 0.45 },
+    hall = { high = 1.6, depth = 3, blocks = false }, summit = { high = 3, wide = 3 }, puff = { size = 1, over = 0 }, steps = { drop = 1, runs = 0.45 },
 }
 StageMasonry.KINDS = KINDS
 
@@ -62,7 +62,7 @@ end
 -- Adds the records to a sheet's parser.
 function StageMasonry.register(parser)
     for kind, known in pairs(KINDS) do
-        assert(not parser[kind], kind)
+        assert(not parser[kind], kind .. " is another record already")
         parser[kind] = reader(kind, known)
     end
     parser.seal = seal
