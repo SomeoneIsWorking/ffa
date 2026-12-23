@@ -42,7 +42,7 @@ function Parser.stage(stage, row, where)
             end
         end
     end
-    local x, z = options.origin:match("^(%d+),(%d+)$")
+    local x, z = options.origin:match("^(-?%d+),(-?%d+)$")
     stage.x0, stage.z0 = tonumber(x), tonumber(z)
     stage.z1 = stage.z0
 end
@@ -244,7 +244,7 @@ local function plants(kind)
         end
     end
 end
-for _, kind in ipairs({ "tree", "aloe", "bush", "post", "palisade", "entrance" }) do Parser[kind] = plants(kind) end
+for _, kind in ipairs({ "tree", "aloe", "bush", "post", "palisade", "entrance", "thorn" }) do Parser[kind] = plants(kind) end
 
 StageRecords.read = Parser
 
