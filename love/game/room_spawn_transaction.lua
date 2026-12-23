@@ -4,7 +4,9 @@ local Coordinates = require("love.game.room_spawn_coordinates")
 
 local Transaction = {}
 Transaction.__index = Transaction
-Transaction.MAX_RANDOM_ATTEMPTS = 256
+-- The guest ($454b) draws tiles until one is allowed. The bound only turns a room without any allowed tile
+-- into an error; a single allowed tile of the 165 is missed by this many draws once in 10^43.
+Transaction.MAX_RANDOM_ATTEMPTS = 0x4000
 
 function Transaction.new(decoded, random)
     local result = setmetatable({ rows = {}, random = random, error = nil }, Transaction)
@@ -64,7 +66,7 @@ function Transaction:_tile_for_spawn(actor_id, column, spawn_index, player_tile,
         local placement = placement_query(actor_id, tile, player_tile)
         if placement.ok and placement.allowed then return { ok = true, source_tile = tile } end
     end
-    return { ok = false, error = "room random placement exceeded 256 attempts" }
+    return { ok = false, error = string.format("room random placement exceeded %d attempts", Transaction.MAX_RANDOM_ATTEMPTS) }
 end
 
 return Transaction
