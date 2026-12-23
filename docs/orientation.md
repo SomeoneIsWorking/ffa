@@ -129,7 +129,8 @@ ROM bytes are never committed and are not retained as a second gameplay state au
   on that ground. FFA's per-tile collision is not a walkability authority; an object's collision
   byte only chooses free (mode 0), blocked (modes 6 and 7) or the authored world
   (love/game/object_collision_mode.lua). Story `$B0` tile writes close or reopen authored cells
-  through love/game/room_tile_mutation.lua and refuse to open a cell the world has no ground for.
+  through love/game/room_tile_mutation.lua and refuse to open a cell the world has no ground for
+  when the player could walk to it; one out of reach just stays shut.
 - love/world/support_geometry.lua owns support queries for authored terrain.
 - love/render/projection.lua owns the shared camera projection basis: an orthographic camera that
   keeps FFA's axis-aligned view (screen x is world x) and pitches down 58° so heights read while the

@@ -120,7 +120,7 @@ local FACING_ORDER = { CollisionDirection.EAST, CollisionDirection.WEST, Collisi
 function NpcActor:_begin_recoil()
     local entry = self.entry
     entry.recoil_began = nil
-    self.current_action, self.action_phase = -1, 0
+    self.current_action, self.action_phase, entry.jump_height = -1, 0, nil
     for _, bit in ipairs(FACING_ORDER) do
         if math.floor(entry.direction / bit) % 2 == 1 then entry.direction = bit break end
     end
@@ -134,6 +134,10 @@ function NpcActor:tick(player_position, player_hp, due)
         return self.last_result
     end
     if self.entry.recoil_began then self:_begin_recoil() end
+    if self.entry.action_dropped then
+        self.entry.action_dropped, self.entry.jump_height = nil, nil
+        self.current_action, self.action_phase = -1, 0
+    end
     -- npcDamageKnockback 03:4118: it steps back from the blow, again and again until the timer passes $2c.
     if due and self.current_action < 0 and self.entry.current_behavior == NpcAction.STEP_BACKWARD then
         self.current_action, self.action_phase = NpcAction.STEP_BACKWARD, 0

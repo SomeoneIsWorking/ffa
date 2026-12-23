@@ -209,7 +209,17 @@ local function actor_presents_every_direction_mask()
         "the forward step refused a diagonal direction mask")
 end
 
+-- call_03_4e15: a push ends the running action, so the NPC chooses anew instead of ending its step.
+local function a_push_ends_the_action()
+    local value = entry({ behavior_delay = 5, action_dropped = true, jump_height = 9 })
+    local actor = actor_for(value)
+    actor.current_action, actor.action_phase = 0x04, 3
+    assert(actor:tick({ x = 0, y = 0, z = 0 }, 19).phase == "waiting" and actor.current_action == -1
+        and actor.action_phase == 0 and value.jump_height == nil and value.action_dropped == nil)
+end
+
 function Selftest.run()
+    a_push_ends_the_action()
     preflight_bytes()
     actor_owns_runtime_byte()
     actor_owns_object_direction()

@@ -81,6 +81,7 @@ end
 -- `before` is the player's position before this tick's move; `stepped` whether the move went ahead.
 function ObjectTouch.after_move(app, before, stepped)
     if PlayerForm.source_collision_flags(app.simulation.form) ~= Touch.PLAYER_COLLISION_FLAGS
+        or app.player_hurt and app.player_hurt.timer > 0 -- $C1 while it blinks (01:4F9E), and only $C9 touches
         or not app.room_npc_lifecycle or RoomFlow.script_running(app)
         or app.chest_session and app.chest_session:is_active() then
         return { ok = true, touched = false }
@@ -101,6 +102,8 @@ function ObjectTouch.after_move(app, before, stepped)
             local moved = place(app, room, target, { x = at.x + decided.delta.x, y = at.y + decided.delta.y })
             if not moved.ok then return moved end
             target.object_direction_byte = decided.object_direction
+            -- call_03_4e15: what it was doing is over and it chooses anew on its next tick.
+            target.action_dropped, target.behavior_delay = true, 1
             target.collision_flags = target.default_collision_flags or target.collision_flags
         end
     end

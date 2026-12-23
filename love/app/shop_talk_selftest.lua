@@ -94,6 +94,17 @@ function Selftest.run(filesystem, rom)
     assert(app.progression:add_money(400).ok)
     walk_below_salesman(app)
 
+    -- A player still blinking from a blow is class $C1, and only $C9 talks (01:4F9E).
+    local below = app.simulation.position
+    app.input:keypressed("up")
+    for _ = 1, 24 do
+        app.player_hurt.timer = 2
+        tick(app, 1)
+        assert(not (app.room_story_session and app.room_story_session:is_active()), "a hurt player talks")
+    end
+    app.input:keyreleased("up")
+    app.player_hurt:clear()
+    assert(app.simulation:place(below))
     talk(app, rom)
     run_until(app, shop_open(app), "the shop")
     local money = app.progression.money
