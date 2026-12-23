@@ -288,6 +288,8 @@ LUA_FILES = (
     "love/render/stage_grove.lua",
     "love/render/stage_models.lua",
     "love/render/stage_furniture.lua",
+    "love/render/stage_castle.lua",
+    "love/render/stage_snow.lua",
     "love/render/stage_village.lua",
     "love/render/stage_water.lua",
     "love/render/terrain_art_selftest.lua",

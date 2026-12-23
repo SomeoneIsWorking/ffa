@@ -85,6 +85,14 @@ map $00 rooms x 6-8, y 3-5, the area that does hold the hut, the vines and the w
      `vapour`; palms in `love/render/stage_grove.lua`). The chasm goes on north into the west sheet at x 39-40. The hillside's
      `pond` is now -1.25, level with the rivers it joins. The vapour does not yet clear with script flag 05.0. No east-west
      bridge lies in these rooms; the nearest is at row 92.
+   - The castle (`love/render/stage_castle.lua`, record `castle`) is a model for every castle front of FFA's overworld: brick wall, two round
+     towers, battlements, a deck with a hall, and an arched door or a gate with a portcullis. Width, towers, height and gate follow the record.
+   - The snowfield is one ground (`snowfield`, level 11, row 4): 1380 connected cells of FFA's snow, no climb on any of them. `love/render/stage_snow.lua`
+     draws the wind's ripples on it and FFA's leafless shrub (`thorn`).
+   - North, `00-north.stage`, built 2026-12-23: the desert to its sea cliff, the mountain behind the upper hut, the crags and the gorge, the
+     snow hut, and the castle, which is the gatehouse of Ish (its door loads $0F(3,7)). The planks in the bay are the Chocobot's landing, built
+     as a pier. High rock north of a walk is no trouble; rock south of one stays under 1.6 levels a cell, or it hides the player.
+     Open: Ish has no authored rooms, so its door stops the game; so does stepping on the pier (`script_0474`, Chocobot modes not ported).
 
 ### Heights across the world (2026-12-23)
 

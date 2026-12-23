@@ -42,7 +42,7 @@ function Parser.stage(stage, row, where)
             end
         end
     end
-    local x, z = options.origin:match("^(%d+),(%d+)$")
+    local x, z = options.origin:match("^(-?%d+),(-?%d+)$")
     stage.x0, stage.z0 = tonumber(x), tonumber(z)
     stage.z1 = stage.z0
 end
@@ -142,6 +142,34 @@ function Parser.hut(stage, row, where)
     stage.huts[#stage.huts + 1] = hut
 end
 
+-- A castle: x0..x1 with its towers, z of its front wall's cell, ground, door x (`124-125` for a wide gate). `gate=open`
+-- or `gate=shut` hangs a portcullis in place of the door, and an open one is walked into. `towers` and `depth` are in
+-- cells, `wall` is its height; the towers stand one cell before the wall.
+function Parser.castle(stage, row, where)
+    local door0, door1 = row[6]:match("^(%d+)%-?(%d*)$")
+    local castle = { x0 = tonumber(row[2]), x1 = tonumber(row[3]), z = tonumber(row[4]), area = assert(stage.areas[row[5]], where),
+        door0 = tonumber(door0), towers = 2, wall = 5, depth = 3 }
+    castle.door1 = tonumber(door1) or castle.door0
+    for index = 7, #row do
+        local name, value = row[index]:match("^(%l+)=(%S+)$")
+        assert(name == "gate" and (value == "open" or value == "shut") or (name == "towers" or name == "wall" or name == "depth") and tonumber(value),
+            where .. ": malformed castle option " .. row[index])
+        castle[name] = tonumber(value) or value
+    end
+    assert(castle.x0 + castle.towers <= castle.door0 and castle.door0 <= castle.door1 and castle.door1 <= castle.x1 - castle.towers,
+        where .. ": the castle's door is not in the wall between its towers")
+    for x = castle.x0, castle.x1 do
+        local tower = x < castle.x0 + castle.towers or x > castle.x1 - castle.towers
+        for z = castle.z - castle.depth + 1, castle.z + (tower and 1 or 0) do
+            local area = assert(stage:area_at(x, z), where .. ": castle is off the plan")
+            assert(area.level == castle.area.level, where .. ": the castle is not on level ground")
+            local passage = castle.gate == "open" and z == castle.z and x >= castle.door0 and x <= castle.door1
+            if not passage then stage.blocked[key(x, z)] = true end
+        end
+    end
+    stage.castles[#stage.castles + 1] = castle
+end
+
 -- Boulders: x z size, where nobody walks.
 function Parser.stone(stage, row, where)
     assert(#row % 3 == 1, where .. ": stones are x z size")
@@ -227,7 +255,7 @@ local function plants(kind)
         end
     end
 end
-for _, kind in ipairs({ "tree", "aloe", "bush", "post", "palisade", "entrance", "palm", "fellable" }) do Parser[kind] = plants(kind) end
+for _, kind in ipairs({ "tree", "aloe", "bush", "post", "palisade", "palm", "fellable", "thorn", "entrance" }) do Parser[kind] = plants(kind) end
 
 StageRecords.read = Parser
 

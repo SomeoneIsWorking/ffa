@@ -1,0 +1,203 @@
+# The desert north of the hillside, its sea coast, the river gorge, the castle of Ish and the corner of the snowfield: map $00,
+# rooms x 6-9, y 0-2, designed by hand (docs/plans/0188). How to read a stage file: README.md beside this one.
+#
+# How FFA's picture was read
+# - The desert is the high ground, 11: its picture row r lies at world z r + 4. It ends in a cliff 12 over the sea.
+# - The castle's door loads Ish (map $0F), a town inside battlemented walls, so the castle is a town's gatehouse.
+# - The planks in the bay (x 67, row 3, $7b) are where the Chocobot goes into the water and comes out of it: a pier.
+# - The desert plant at x 77 row 5 covers the way down to a cave (a story puts $4b there).
+# - The white ground beyond the river is the snowfield. Nothing climbs to it or from it anywhere, so it takes the desert's height.
+# What had to be decided
+# - The mountain behind the hut (19 and 17 where the hillside meets it) rises to 25 in the west, in steps to the north. Each step stays
+#   under the line of sight, about 1.6 up for each cell south, so nobody walking the desert behind it is hidden.
+# - FFA has no room for a gorge between two grounds at 11: the river there is five cells wide, between the snow's cliff and the crags.
+# - Invented: the pier's far end down on the sea, the stacks and skerries, a wooded shelf below the peak, snowy ledges in the gorge.
+# Borders, for the next designers
+# - North: open sea (-1.25); the rows below z 0 are only there to be seen from the cliff.
+# - West (x 60): sea to z 5; rock 12-15 at z 6-12, the peak 25 at z 13-18, 23 at z 19, the shelf 21 at z 20-23, then the hillside's 19.
+# - East (x 99): sea to z 4; snowfield 11 at z 5-10 with a ledge at 7; river at z 11-16 (z 11 is the ledge); rock 12-14 from z 17 to 27.
+# - South (x 90-98, z 27): desert 11, going on.
+stage north map=00 rooms=6,0:9,2 origin=60,-10 colours=hillside
+colour castle $55 $54 $09 $0a $58 $79 $1f
+colour snow $25 $23
+colour rock $42 $43
+colour house-face $35 $7b $29
+
+area ~ river    -1.25  $17  -  water
+area D desert   11     $05  4  walk
+area A crag     19     $41  -  rock
+area B shoulder 17     $41  -  rock
+area J north-quay 11   $7b  4  walk face=$29
+area S snowfield 11    $25  4  walk face=$42
+area s north-shore 11  $25  -  rock face=$42
+area e north-shelf 7   $25  -  rock face=$42
+area P north-pier -0.25 $7b  -  rock face=$29
+area a north-foot 12   $41  -  rock
+area g north-step 13   $41  -  rock
+area b north-ledge 14  $41  -  rock
+area h north-spur 15   $41  -  rock
+area i north-tooth 16  $41  -  rock
+area m north-high 23   $41  -  rock
+area k north-peak 25   $41  -  rock
+area G north-meadow 21  $00  -  rock
+area t north-pillar 9   $41  -  rock
+area v north-stack 6    $41  -  rock
+area u north-rock  3    $41  -  rock
+area w north-skerry 0   $41  -  rock
+
+#         x 60        70        80        90
+#           |         |         |         |
+plan -10 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+plan -9  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+plan -8  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+plan -7  ~~~~~~~~~~~~~~~ww~~~~~~~~~~~~~~~~~~~~~~~
+plan -6  ~~~~~~PPP~~~~~~~w~~~~~~~~~~~~~~~~~~~~~~~
+plan -5  ~~~~~~~P~~~~~~~~~~vv~~~~~~~~~~~~~~~~~~~~
+plan -4  ~~~~~~~P~~~~~~~~~~vvu~~~~~~~~~~~~~~~ww~~
+plan -3  ~~vv~~~P~~~ww~~~~~~uu~~~~~~~~~~~~~~~~~~~
+plan -2  ~~vvu~~P~~~~~~~~~~~~~~~~~~~tt~~~~~~~~~~~
+plan -1  ~~~uu~~P~~~~~~~~~~~~~~~~~~vtt~~~~~~~~~~~
+plan 0   ~~~~~~~P~~~~~~~~~~~~~~~~~~vv~~~~~~~~~~~~
+plan 1   ~~~~~~~P~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+plan 2   ~~~~~~~P~~w~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+plan 3   ~~~~~~~P~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+plan 4   ~~~~~~~P~~~~~~~~~~~~~~~~~~~~~~~~~~~~sss~
+plan 5   ~~~~~~~P~~~~~~~~~~~~~~~~~~~~~~~~~sssssss
+plan 6   aDDDDDD~~~~~~~~~DDDDDDDggbbD~~~~~sssssss
+plan 7   baDDDDDJ~~~~~~DDDDDDDDDggBBb~~~~~SSSSSSS
+plan 8   bbDDDDDDDDDDDDDDDDDDDDDDDBBBb~~~~SSSSSSS
+plan 9   bbDDDDDDDDDDDDDDDDDDDDDDDbBBb~~~~eSSSSSS
+plan 10  hhaaDDDDDDDDDDDDDDDDDDDDDbbbhhh~~~eSSSSS
+plan 11  hhbbDDDDDDDDDDDDDDDDDDDDDDDDhhh~~~~ee~ee
+plan 12  BBbbDDDDDDDDDDDDDDDDDDDDDDDDDhh~~~~~~~~~
+plan 13  kkBBDDDDDDDDDDDDDDDDDDDDDDDDDbh~~~~~~~~~
+plan 14  kkkBDDDDDDDDDDDDDDDDDDDDDDDDDbb~~~~~~~~~
+plan 15  kkkAaaaDDDDDDDDDDDDDDDDDDDDDDab~~~~~~~~~
+plan 16  kkkAaaaaDDDDDDDDDDDDDDDDDDDDDbiii~~~~~~~
+plan 17  kkkAbbbgaaDDDDDDDDDDDDDDDDDDDbiiiaaa~~~~
+plan 18  kkmAhhhbggaDDDDDDDDDDDDDDDDDDbiiBBBBaaaa
+plan 19  kmmmBBBibbgDDDDDDDDDDDDDDDDDDbbbBBBBBbbb
+plan 20  GmmmAAABhhbDDDDDDDDDDDDDDDDDDabbDDDDDDDb
+plan 21  GGmmAAAABBhDDDDDDDDDDDDDDDDDDDbbDDDDDDDb
+plan 22  GGmmmmmABBaDDDDDDDDDDDDDDDDDDDDDDDDDDDDb
+plan 23  GGAAmmAABBbaDDDDDDDDDDDDDDDDDDDDDDDDDDDb
+plan 24  ..............................DDDDDDDDDb
+plan 25  ..............................DDDDDDDDDb
+plan 26  ..............................DDDDDDDDDb
+plan 27  ..............................DDDDDDDDbb
+
+# The shore of the bay, then the feet of the mountain, the crags and the ridge, as FFA draws them.
+wedge 66 6 ne ~
+wedge 76 6 nw ~
+wedge 74 7 nw ~
+wedge 87 6 ne ~
+wedge 60 6 ne D
+wedge 61 7 ne D
+wedge 62 10 nw D
+wedge 63 10 ne D
+wedge 64 15 ne D
+wedge 65 15 nw D
+wedge 66 15 ne D
+wedge 67 16 ne D
+wedge 68 17 nw D
+wedge 69 17 ne D
+wedge 70 18 ne D
+wedge 71 23 ne D
+wedge 83 6 nw D
+wedge 84 6 ne D
+wedge 85 6 nw D
+wedge 86 6 ne D
+wedge 83 7 sw D
+wedge 87 7 ne ~
+wedge 85 8 sw D
+wedge 88 8 ne ~
+wedge 85 9 nw D
+wedge 88 9 ne ~
+wedge 85 10 sw D
+wedge 88 11 sw D
+wedge 89 13 sw D
+wedge 89 14 nw D
+wedge 89 15 sw D
+wedge 89 16 nw D
+wedge 92 16 ne ~
+wedge 89 17 sw D
+wedge 93 17 ne ~
+wedge 94 17 nw ~
+wedge 95 17 ne ~
+wedge 89 18 nw D
+wedge 96 18 ne ~
+wedge 97 18 nw ~
+wedge 98 18 ne ~
+wedge 99 18 nw ~
+wedge 89 20 sw D
+wedge 90 21 sw D
+wedge 99 23 sw D
+wedge 99 24 nw D
+wedge 99 25 sw D
+wedge 99 26 nw D
+wedge 98 27 nw D
+wedge 93 9 sw ~
+wedge 94 10 sw ~
+wedge 95 11 sw ~
+wedge 96 11 se ~
+wedge 98 11 sw ~
+
+# Rocks in the sea, and the upper steps of the mountain and the crags.
+wedge 62 -3 nw ~
+wedge 63 -3 ne ~
+wedge 62 -2 sw ~
+wedge 63 -2 se u
+wedge 64 -2 ne ~
+wedge 63 -1 sw ~
+wedge 64 -1 se ~
+wedge 71 -3 sw ~
+wedge 72 -3 se ~
+wedge 78 -5 nw ~
+wedge 79 -5 ne ~
+wedge 78 -4 sw ~
+wedge 79 -4 se u
+wedge 80 -4 ne ~
+wedge 79 -3 sw ~
+wedge 80 -3 se ~
+wedge 87 -2 nw ~
+wedge 88 -2 ne ~
+wedge 86 -1 nw ~
+wedge 88 -1 se ~
+wedge 86 0 sw ~
+wedge 87 0 se ~
+wedge 96 -4 sw ~
+wedge 97 -4 se ~
+wedge 76 -6 se ~
+wedge 75 -7 sw ~
+wedge 62 17 se A
+wedge 61 18 se m
+wedge 62 22 sw A
+wedge 66 22 se A
+wedge 64 23 sw A
+wedge 65 23 se A
+wedge 87 9 se b
+wedge 90 18 sw b
+wedge 91 18 se b
+wedge 63 19 ne A
+
+# A hut in the snow, and the gatehouse of Ish.
+hut 95 97 7 S 96
+castle 92 98 22 D 95
+# FFA's own plants; those from z 24 on x 60-89 stand on the hillside's cells.
+aloe 63 7  65 9  72 9  77 9  82 9  83 9  69 11  70 11  79 11  80 11  87 11  69 12
+aloe 70 12  79 12  80 12  87 12  88 12  66 13  88 13  73 14  85 14  86 14  82 15  82 16
+aloe 77 17  85 17  86 17  79 19  80 19  88 19  79 20  80 20  88 20  79 21  80 21  89 21
+aloe 76 22  82 22  89 22  90 22  91 22  74 23  77 24  75 25  86 25  94 25  96 25  89 26
+aloe 90 26  91 26  90 27  91 27
+# Invented: the wood on the shelf, and boulders.
+tree 60 20  60 21  61 21  60 22  61 23
+stone 61.4 8.6 0.7  60.5 9.3 0.45  62.6 11.5 0.6  61.6 15.4 0.8  60.6 14.4 0.4  64.5 20.6 0.7  63.4 20.3 0.35
+stone 67.4 21.5 0.6  69.4 21.3 0.5  68.4 19.6 0.75  69.5 19.5 0.35  66.4 18.4 0.5  67.5 17.6 0.4  70.5 22.4 0.5  62.6 23.6 0.5
+stone 85.5 7.4 0.6  86.5 10.4 0.5  89.6 11.4 0.7  90.4 12.5 0.4  90.5 14.4 0.5  90.5 17.4 0.7  91.6 19.6 0.6  91.4 20.5 0.4  93.6 18.4 0.6  95.4 18.5 0.45
+stone 63.4 -2.2 0.5  71.9 -2.5 0.6  79.2 -4.3 0.5  87.4 0.4 0.6  97.6 5.4 0.6
+thorn 98 7  99 7  99 10
+# Where the walked ground leaves FFA's collision on purpose.
+decided 66 19 the hut's door is its front
+decided 96 3 the hut's door is its front
+decided 95 18 the castle's door is its front
+decided 68 18 the ground behind the hut's corner is its yard
