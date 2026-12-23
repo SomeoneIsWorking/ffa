@@ -97,13 +97,19 @@ map $00 rooms x 6-8, y 3-5, the area that does hold the hut, the vines and the w
    - East done 2026-12-23 (`00-east.stage`): the desert's end over the gorge, the lake and its streams, two caves, the upland (level 4, row 3),
      the snowfield's southern end, the castle on its plateau (9, row 7) and the hut's field. The low river (-3.25) now ends: it goes under the
      mountain through a cave. New records: `cave`, `footbridge`; snow lips, snowy shrubs and pines are `love/render/stage_frost.lua`.
-     Open: FFA's shrubs now block as they do in FFA, so the way from the meadow to Topple goes round through rooms (11,8), (10,8) and (9,8), and
-     the last two have no ground yet. Until they are designed Topple cannot be walked to and `authored_reach_selftest` fails.
+     Open: FFA's shrubs now block as they do in FFA, so the way from the meadow to Topple goes round through rooms (11,8), (10,8) and (9,8), which
+     the south-eastern sheet holds.
    - West done 2026-12-23, `00-west.stage`, rooms (3..5, 2..7): the western mountains by FFA's own counts, from the low land
      (-1) to the top meadow (24), with the second great fall (18) out of an invented tarn at 17, the plank bridge under it
      (record `span`), two huts on their ledges, the cave, the lake and the chasm's head. The vine to the hut by the river is
      three tiles longer than its drop: where FFA moves it sideways it is a balcony. The top meadow's south-east corner is given
      up for the hut below it. Thistles, flowers, ivy and the bridge are `love/render/stage_highland.lua`.
+   - South-east done 2026-12-23, `00-southeast.stage`, rooms (9..12, 8..11): the shrub fields, the end of the shelf, Kett's manor (its door loads
+     map $03) in its overgrown garden, the marsh east of the river, the hut, the two ledges and the marsh cave. FFA's $24 is wild wet ground
+     here: sedge with invented pools the player wades through, cattails, and $45 as a big-leaved plant (`love/render/stage_marsh.lua`, records
+     `pool` and `marshleaf`, area option `growth=`). Topple is walked to again, over FFA's 25 rooms; `authored_reach_selftest` now
+     runs room (9,8)'s exit story (a music change) instead of refusing it.
+     Open: Kett's and the Cave of Marsh have no authored rooms, so their doors stay closed.
 
 ### Heights across the world (2026-12-23)
 

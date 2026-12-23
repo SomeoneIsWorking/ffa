@@ -65,7 +65,7 @@ local function build(chunk, pause)
     chunk.water = StageWater.mesh(StageWater.vertices(chunk, pause))
     chunk.mesh = #chunk.solid > 0
         and love.graphics.newMesh(WorldMeshGpu.vertex_format(true), chunk.solid, "triangles", "static") or nil
-    chunk.solid, chunk.water_tops, chunk.water_falls = nil, nil, nil
+    chunk.solid, chunk.water_tops, chunk.water_falls, chunk.pools_wet = nil, nil, nil, nil
     chunk.built = true
 end
 

@@ -144,6 +144,9 @@ function StageWater.vertices(builder, pause)
         end
         if pause then pause() end
     end
+    for _, point in ipairs(builder.pools_wet) do
+        add(point[1], point[2], point[3], point[1], point[3], point[4], FAR, 1 - (1 - LEAST_LIGHT) * (1 - point[5]), 0)
+    end
     for _, fall in ipairs(builder.water_falls) do
         local function corner(along, y)
             add(fall.x + along, y, fall.z0 + (fall.z1 - fall.z0) * along, fall.x + along, fall.top - y, fall.top - y, y - fall.bottom, 1, 1)

@@ -12,6 +12,7 @@ local Selftest = {}
 local ROOM_WIDTH, ROOM_DEPTH = 10, 8
 local LATTICE_TICKS = Reach.LATTICE_TICKS
 local TARGET = { x = 8, z = 7 }
+local EXIT_STORY_TICKS = 60
 -- script_0485's prefix reaches its sCALL script_0475 at 0e:5b4f only with wScriptFlags0C.0 set.
 local TARGET_STORY_FLAG, TARGET_STORY_ENTRY = 0x60, 0x39B4F
 -- AoM's room route from the spawn to the target.
@@ -137,6 +138,16 @@ local function check_separate_regions(app, spawn_seen, spawn_rooms)
     return regions
 end
 
+-- An area with an exit story (room (9,8)'s music change) hands over to its neighbour once the story has run, as in the App's
+-- modal ladder; nobody presses a button, so a story that waits for one fails here.
+local function finish_exit_story(app)
+    for _ = 1, EXIT_STORY_TICKS do
+        if not app.room_session:is_departing() then return end
+        RoomFlow.advance_story(app)
+    end
+    assert(not app.room_session:is_departing(), "an area's exit story does not end by itself")
+end
+
 function Selftest.run(filesystem, rom)
     local app = Activation.new_session(filesystem, rom)
     assert(app.progression:set_script_flag(TARGET_STORY_FLAG, true).ok)
@@ -153,8 +164,7 @@ function Selftest.run(filesystem, rom)
             assert(app.simulation:tick({ [direction] = true }), "the searched path refused a step")
             local activated = RoomFlow.activate(app, false)
             assert(activated.ok, activated.error)
-            assert(not (app.room_story_session and app.room_session:is_departing()),
-                "the walk crossed an area whose exit story needs ticking")
+            finish_exit_story(app)
         end
         local room_x, room_z = room_of(app.simulation.position)
         local room = string.format("(%d,%d)", room_x, room_z)
