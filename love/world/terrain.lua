@@ -192,6 +192,15 @@ function Terrain:adopt_stage(stage)
             bottom = math.min(bridge.north.level, bridge.south.level), top = math.max(bridge.north.level, bridge.south.level),
             half_width = 0.5 }
     end
+    -- A trail is walked at its north end's level; the height it climbs is crossed at its south end.
+    for _, trail in ipairs(stage.trails) do
+        if stage:area_at(trail.x, trail.z1) == trail.south then
+            local x, low, high = trail.x + 0.5, trail.north.level, trail.south.level
+            self.climbs[#self.climbs + 1] = { start_x = x, end_x = x, start_z = trail.row, end_z = trail.row + 2,
+                world_start_x = x, world_end_x = x, world_start_z = trail.row, world_end_z = trail.row + 2,
+                bottom = math.min(low, high), top = math.max(low, high), half_width = 0.5 }
+        end
+    end
 end
 
 -- The plant a hand-designed stage stands on a map cell, or nil.

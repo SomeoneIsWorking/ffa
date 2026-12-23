@@ -94,11 +94,16 @@ function Parser.plan(stage, row, where)
     stage.z1 = stage.z1 + 1
 end
 
+-- Cells cut corner to corner: x z corner LETTER, any number of them.
 function Parser.wedge(stage, row, where)
-    local cell = assert(stage.cells[key(row[2], row[3])], where .. ": wedge is off the plan")
-    assert(CORNERS[row[4]] and stage.areas[row[5]] and not cell.corner, where .. ": malformed wedge")
-    assert(stage.areas[row[5]] ~= cell.area, where .. ": wedge cuts an area from itself")
-    cell.corner, cell.cut = row[4], stage.areas[row[5]]
+    assert(#row > 1 and #row % 4 == 1, where .. ": wedges are x z corner LETTER")
+    for index = 2, #row, 4 do
+        local cell = assert(stage.cells[key(row[index], row[index + 1])], where .. ": wedge is off the plan")
+        local corner, cut = row[index + 2], stage.areas[row[index + 3]]
+        assert(CORNERS[corner] and cut and not cell.corner, where .. ": malformed wedge")
+        assert(cut ~= cell.area, where .. ": wedge cuts an area from itself")
+        cell.corner, cell.cut = corner, cut
+    end
 end
 
 -- A climb hangs on the south face of (x, z). Stairs may run out from it by whole cells (`depth=N`), over
@@ -127,6 +132,20 @@ function Parser.bridge(stage, row, where)
     assert(z0 - bridge.north.row == bridge.row and z1 - bridge.south.row == bridge.row + 1,
         where .. ": the bridge's banks are not beside its picture row")
     stage.bridges[#stage.bridges + 1] = bridge
+end
+
+-- One picture row of a mountain path, stretched over the world cells z0..z1 between grounds whose picture rows lie apart:
+-- columns, row, cells, and the grounds at the path's north and south ends. The plan draws its steps, as unwalked ground.
+function Parser.trail(stage, row, where)
+    local x0, x1, z0, z1 = tonumber(row[2]), tonumber(row[3]), tonumber(row[5]), tonumber(row[6]) + 1
+    local north, south = assert(stage.areas[row[7]], where), assert(stage.areas[row[8]], where)
+    for x = x0, x1 do
+        for z = z0, z1 - 1 do
+            local area = stage:area_at(x, z)
+            assert(area and area.kind == "rock", where .. ": the trail crosses no ground of its own at " .. x .. "," .. z)
+        end
+        stage.trails[#stage.trails + 1] = { x = x, row = tonumber(row[4]), z0 = z0, z1 = z1, north = north, south = south }
+    end
 end
 
 -- A gangway from a cliff's top to a lower bank: a timber stair down to `landing`, then planks on ropes over the water.

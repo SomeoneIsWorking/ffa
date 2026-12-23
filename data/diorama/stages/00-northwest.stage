@@ -1,0 +1,431 @@
+# The north-western shore, the alp over the northern sea and the open western grass: map $00, rooms x 0-5, y 0-1 and x 0-2, y 2-7,
+# designed by hand (docs/plans/0188-hand-designed-3d-map.md). README.md beside this file explains the records.
+#
+# The walkable grounds, worked out from FFA's collision before any level was chosen
+# - The western grass (rows 19-62) is one ground, joined to nothing but the ledge (4) and the croft by two stairs of 5. The ledge is west's,
+#   which stands at 4: so the grass is the low land (-1), and the croft with the third hut is at 4 too.
+# - The north-western shore (rows 2-18) is one ground. Its stairs of 5 go down to the cove's sand, which lies at the sea: so the shore is a
+#   tableland at 4. No climb joins it to the western grass.
+# - The northern alp (rows 2-15, x 26-58) is one ground with west's alp (17) through the trees at row 11, and one with west's top meadow (24)
+#   through the pass at x 33-35. Those two lie 7 levels and 12 rows apart.
+# - The landing over the alp's stairs is west's (21), its cave in the summit behind it.
+# - The ledge in the south-west (rows 58-61) hangs on a vine of 5, so it is at 4; all but its first row is the south-west sheet's.
+#   FFA closes its north and east with rock: the vine is the only way onto it.
+# What was decided
+# - The northern alp is west's alp, 17 over the sea. The pass, a single file way in FFA (rows 7-15), climbs to the top meadow in seven
+#   steps: record `trail`, which lays one picture row over two or three cells of ground, as the climbing bridge does.
+# - The way down to the cove is a long flight: 5 levels over 4 cells, so the cove lies open to the camera.
+# - FFA's small wood west of the top meadow (x 21-29, rows 17-21) is given up. At 24 and the meadow's own rows it would stand straight
+#   south of the croft's lawn and hide it. Its firs grow on the terraces of the mountain behind the croft.
+# - The strip of alp over the cove's eastern rock (x 26-30, rows 2-3) is given up for the pool.
+# - The round things ($3b) are rocks: an attack of class 2, FFA's rock breaker, clears them.
+# - The grass right behind the palace (x 11-19, rows 60-62) is closed: its walls and domes would hide whoever walks there.
+# - From the high mountains to the shore the land falls in terraces: 17, 11, 7, 4 to the cove; 17, 13, 9 to the croft; 20, 9, 7 to the ledge.
+# - Rock south of a walk stays under 1.6 levels a cell. Invented: the crags' shapes and turf, the beach, the stacks and skerries.
+# Borders
+# - South, z 62 (row 63), against `00-southwest.stage`: sea to x 3, its ledge (4, row 4) at x 4-8, rock 6 at x 9 and 0 to 2 at x 10-29.
+# - West: ten columns of sea (x -10 to -1) belong to this sheet, so that the shore never shows the table's edge. They go on south beside `00-southwest.stage` to its
+#   last row, z 132, for the same reason.
+stage northwest map=00 rooms=0,0:5,1+0,2:2,7 origin=-10,-10 colours=hillside
+
+colour rock $0c $3b
+colour tree $7f
+colour aloe $48 $35
+colour bloom $4a
+colour hut-face $29
+
+#    letter name         level picture row ground
+area G northwest-shore   4     $00  0  walk
+area D west-alp          17    $00  11 walk
+area O west-landing      21    $00  14 walk
+area T west-meadow       24    $00  23 walk
+area c northwest-croft   4     $00  3  walk
+area L west-ledge        4     $00  3  walk
+area o southwest-ledge   4     $00  4  walk
+area p plain             -1    $00  -1 walk
+area s west-sand         -1    $24  -1 walk
+area b south-sand        -1    $05  -1 walk
+area ~ river             -1.25 $17  -  water
+# Ground that is seen and never walked: the beach at the water, turf on the crags and terraces, the steps of the pass, and rock.
+area d northwest-beach   -1    $05  -  rock
+area a northwest-green-1  1     $00  -  rock
+area e northwest-green-2  2     $00  -  rock
+area f northwest-green-3  3     $00  -  rock
+area g northwest-green-4  4     $00  -  rock
+area h northwest-green-6  6     $00  -  rock
+area q northwest-green-7  7     $00  -  rock
+area i northwest-green-8  8     $00  -  rock
+area j northwest-green-11 11    $00  -  rock
+area k northwest-green-13 13    $00  -  rock
+area l northwest-green-17 17    $00  -  rock
+area t northwest-green-18 18    $00  -  rock
+area u northwest-green-19 19    $00  -  rock
+area v northwest-green-20 20    $00  -  rock
+area w northwest-green-21 21    $00  -  rock
+area x northwest-green-22 22    $00  -  rock
+area y northwest-green-23 23    $00  -  rock
+area 0 northwest-rock-0   0     $41  -  rock
+area 1 northwest-rock-1   1     $41  -  rock
+area 2 northwest-rock-2   2     $41  -  rock
+area 3 northwest-rock-3   3     $41  -  rock
+area 4 northwest-rock-4   4     $41  -  rock
+area 5 northwest-rock-5   5     $41  -  rock
+area 6 northwest-rock-6   6     $41  -  rock
+area 7 northwest-rock-7   7     $41  -  rock
+area 8 northwest-rock-8   8     $41  -  rock
+area 9 northwest-rock-9   9     $41  -  rock
+area A northwest-rock-11  11    $41  -  rock
+area B northwest-rock-13  13    $41  -  rock
+area C northwest-rock-15  15    $41  -  rock
+area E northwest-rock-17  17    $41  -  rock
+area N northwest-rock-18  18    $41  -  rock
+area F northwest-rock-20  20    $41  -  rock
+area H northwest-rock-21  21    $41  -  rock
+area I northwest-rock-23  23    $41  -  rock
+area J northwest-rock-25  25    $41  -  rock
+area K northwest-rock-27  27    $41  -  rock
+
+#        x -10     0         10        20        30        40        50
+#        |         |         |         |         |         |         |
+plan -10 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+plan -9  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+plan -8  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+plan -7  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+plan -6  ~~~~~~~~~~~~~~~~~~~12~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+plan -5  ~~~~~~~~~~~~~~~~~~~21~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+plan -4  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~22~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+plan -3  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~12~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+plan -2  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~11~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+plan -1  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~20~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+plan 0   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+plan 1   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+plan 2   ~~~~~~~~~3GGggg~~~~~~~~~~~~~~~~~~~~~559A3~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+plan 3   ~~~~~~~~34GGGGGGGGGGGGGGGGG~~~~~~~~~69AB3~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+plan 4   ~~~~~~~2445GGGGGGGGGGGGGGGGGGGGGGG~~79ABBB3~~~~~~~~~~~~~~~~~~~~~~~~~~~
+plan 5   ~~~12~~2456GGGGGGGGGGGGGGGGGGGGG21~~79ABBB3~~~~~~~~~~~~~~~~~~~~~~~~~~~
+plan 6   ~~~01~~2666GGG555GG5555GGGGGGgg311~~47AABB3~~~~~~~~~~~~~~~~~~~~~~~~~~A
+plan 7   ~~~~~~~~6676577775G6666655GGgg3301~~259AABB~~~~~~~~~~~~~~~~~~~~~~~~9AB
+plan 8   ~~~~~~~~57876iii76G6888886GGGG32d0~~~b37ABBB~~~~~~~~~~~~~~~~~~~~~~~ABB
+plan 9   ~~~~~~~25676GGG666GGGG6886GGGG30b~~~~~~58BBB~~~~~~~~~~~~~~~~~~~~~~~ABB
+plan 10  ~~~~~~~25566GGGGGGGGGGGGGGGGGG2bb~~~~~~49BBB~~~~~~~~~~~~~~~~~~~~~~9BCC
+plan 11  ~~~~~~~~35GGGGGGGGGGGGGGGGGGGG1bb~~~~~~38BBB~~~~~~~~~~~~~~~~~~~~~~9BCC
+plan 12  ~~~~~~~~25GGGGGGGGGGGGGGG55GGG1bbb~~~~b49BBB~~~~~~~~~~~~~~~~~~~~~~9BCC
+plan 13  ~~~~~~~~~1222GGGGGGGGG56577555110bbbb02AEDDDD~~~~~~~~~~~~~~~~~~~~~DDDH
+plan 14  ~~~~~~~~~~~~0GGGGGG55577799765520000112ABDDDDDDDDDDDDDD~~~~~~~~DDDDDDJ
+plan 15  ~~~~~~~~~~~~~GGGGG5666999AA988841000115ANDDDDDDDDDDDDDDDDDDDDDDDDDDDDJ
+plan 16  ~~~~~~~~~~~~~GGGGG57779978888887ffffff4ENDDDDDDNNDDDDDDDDDDDDDDDDDDNFJ
+plan 17  ~~~~~~~~~~~~~2GGGG556665444468AAffffff5EFFFDDDNFFNNNDDDDNNDDDDDDDDDFFJ
+plan 18  ~11~~~~~~~~~~~2GGG333341pppp48AAffffff7EFIIFlNFFFFFFNDDNFFNNFNDDDNNHHJ
+plan 19  ~12~~~~~~~~~~~~~~~~~~~~~ppppp8AAhhhhhh9EIIIFlFFIIIFFFDDFHHFFFNDDDFFIIJ
+plan 20  ~~~~~~~~~~~~~~~~~~~~~~~~ppppp8AAhhhhhhAEIIIFlNFIyyIHNDDDDDDDDDDDNHHJJJ
+plan 21  ~~~~~~~~~~~~~ppppppppppppppp4AAAhhhhhhBEIIIFtFFyyyFNDDDDDDDDDDNNHIIJKJ
+plan 22  ~~~~~~~~~~~dbppppp00000000004AAAjjjjjjBEIIIFtNFIyyFDDDDDDDDNNNNFHJKKKJ
+plan 23  ~~~~~~~~~~~dbbpppp1eeee111335AAAjjjjjjBEIwwFtNNFyyFDDDDDDDDFFFFHIJJKKJ
+plan 24  ~~~~~~~~~~~dbbpppp133331p1335iABjjjjjjClwwwFuuuuHIHDDDDDDDDHHHHIJJKKJJ
+plan 25  ~~~~~~~~~~~dbbppppp333pppppp5iABllllllllwwwFuuuuHIIHDDDDDDFHIIHHJJJJJJ
+plan 26  ~~~~~~~~~~~dbppppppppppppppppiABkkllllllwwwFuuuuHIHHHDNNNNFHHHHHOOOOOI
+plan 27  ~~~~~~12~~~dbpppppp00ppppppppiiA99kkkkllwvvvvvvvv.....................
+plan 28  ~~~~~~11~~~dbppppp122ppppppppiiA999999klHvvvvvvvv.....................
+plan 29  ~~~~~~~~~~~dbpp0013442pppppp35iihhgggg9BHvvvvvvvv.....................
+plan 30  ~~~~~~~~~~~~000123566410pppp35ii6ccccc9BHwwwwwwww.....................
+plan 31  ~~~~~~~~~~10122346888521pppp3556cccccccBIwwwwwwww.....................
+plan 32  ~~~~~~~~~~~0121ppp4883ppppppp556cccccccBIwwwwwwww.....................
+plan 33  ~~~~~~~~~~~~ppppppp75pppppppp2554c404c59IxxxxxxxI.....................
+plan 34  ~~~~~~~~~~~dbpppppp42pp~~~~pp22p211p1129IxxxxxxxI.....................
+plan 35  ~~~~~~~~~~~dbbppppppppp~~~~pppppppppppp9IIIxxxIII.....................
+plan 36  ~~~~~~~~~~~dbbppppppppppppppppppppppppp9IIIyyyIII.....................
+plan 37  ~~~~~~~~~~~db00pppp00pppppppp01ppppppppBKKKyyyKKK.....................
+plan 38  ~~~~~~~~~~~~01100001110p110p111aaaaaaaaCKKKyyyKKK.....................
+plan 39  ~~~~~~~~~~~~13321123321p221p233aaaaaaaaF..............................
+plan 40  ~~~~~~~~~~21d342pp24432p243p3554gggggg4F..............................
+plan 41  ~~~~~~~~~~10~~dpppp2331pppppp677gggggg5F..............................
+plan 42  ~~~~~~~~~~~~~~~pppppppppppppp4qqqqqqqq7F..............................
+plan 43  ~~~~~~~~~~~~~~~pppppppppppppp4qqqqqqii9F..............................
+plan 44  ~~~~22~~~~~~~~ppppp00pppppppp4qqqqqqii9E..............................
+plan 45  ~~~~31~~~~~~dbpppp122pppp00pp2ggLLLLLLLL..............................
+plan 46  ~~~~~~~~~~~~dbp0112431p0aa0pp2ggLLLLLLLL..............................
+plan 47  ~~~~~~~~~~~~dbp01e2531p0aa0pp2gggLLLLLLL..............................
+plan 48  ~~~~~~~~~~~~dbppp12452ppppppp1ee21011123..............................
+plan 49  ~~~~~~~~~~~~dbppppp23pppppppp1eee0pppp13..............................
+plan 50  ~~~~~~~~~~~~dbppppppppppppppp0110pppppp2..............................
+plan 51  ~~~~~~~~~~~~~pppppppppppppppppppppppppp2..............................
+plan 52  ~~~~~~~~~~~~~~ppppp0ppppppppppppppppppp1..............................
+plan 53  ~~~~~~~~~~~~~~~~ppp21ppp00ppp00pppp00pp1..............................
+plan 54  ~~~~~~~~~~~~~~~~011331p122ppp12100122102..............................
+plan 55  ~~~~~~~~~~~~~~~~122542p243ppp23211122123..............................
+plan 56  ~~~~~~~~~~~~~~~~233662p131ppp121sssss023..............................
+plan 57  ~~~~~~~~~~22~~01344771ppppppp00sssssss12..............................
+plan 58  ~~~~~~~~~~31~~13hhh98ppppppppssssssssss2..............................
+plan 59  ~~~~~~~~~~~~~~25hhh98000000000sss~~~sss2..............................
+plan 60  ~~~~~~~~~~~~~~25hhh960000000000ss~~~sss1..............................
+plan 61  ~~~~~~~~~~~~~~566778520000000110ssss0001..............................
+plan 62  ~~~~~~~~~~~~~~ooooo642110000112100000001..............................
+plan 63  ~~~~~~~~~~............................................................
+plan 64  ~~~~~~~~~~............................................................
+plan 65  ~~~~~~~~~~............................................................
+plan 66  ~~~~~~~~~~............................................................
+plan 67  ~~~~~~~~~~............................................................
+plan 68  ~~~~~~~~~~............................................................
+plan 69  ~~~~~~~~~~............................................................
+plan 70  ~~~12~~~~~............................................................
+plan 71  ~~~11~~~~~............................................................
+plan 72  ~~~~~~~~~~............................................................
+plan 73  ~~~~~~~~~~............................................................
+plan 74  ~~~~~~~~~~............................................................
+plan 75  ~~~~~~~~~~............................................................
+plan 76  ~~~~~~~~~~............................................................
+plan 77  ~~~~~~~~~~............................................................
+plan 78  ~~~~~~~~~~............................................................
+plan 79  ~~~~~~~~~~............................................................
+plan 80  ~~~~~~~~~~............................................................
+plan 81  ~~~~~~~~~~............................................................
+plan 82  ~~~~~~~~~~............................................................
+plan 83  ~~~~~~~~~~............................................................
+plan 84  ~~~~~~~~~~............................................................
+plan 85  ~~~~~~~~~~............................................................
+plan 86  ~~~~~~~~~~............................................................
+plan 87  ~~~~~~~~~~............................................................
+plan 88  ~~~~~~~~~~............................................................
+plan 89  ~~~~~~~~~~............................................................
+plan 90  ~~~~~~~~~~............................................................
+plan 91  ~~~~~~~~~~............................................................
+plan 92  ~~~~~~~~~~............................................................
+plan 93  ~~~~~~~~~~............................................................
+plan 94  ~~~~~~~~~~............................................................
+plan 95  ~~~~~~~~~~............................................................
+plan 96  ~~~~~~~~~~............................................................
+plan 97  ~~~~~22~~~............................................................
+plan 98  ~~~~~31~~~............................................................
+plan 99  ~~~~~~~~~~............................................................
+plan 100 ~~~~~~~~~~............................................................
+plan 101 ~~~~~~~~~~............................................................
+plan 102 ~~~~~~~~~~............................................................
+plan 103 ~~~~~~~~~~............................................................
+plan 104 ~~~~~~~~~~............................................................
+plan 105 ~~~~~~~~~~............................................................
+plan 106 ~~~~~~~~~~............................................................
+plan 107 ~~~~~~~~~~............................................................
+plan 108 ~~~~~~~~~~............................................................
+plan 109 ~~~~~~~~~~............................................................
+plan 110 ~~~~~~~~~~............................................................
+plan 111 ~~~~~~~~~~............................................................
+plan 112 ~~~~~~~~~~............................................................
+plan 113 ~~~~~~~~~~............................................................
+plan 114 ~~~~~~~~~~............................................................
+plan 115 ~~~~~~~~~~............................................................
+plan 116 ~~~~~~~~~~............................................................
+plan 117 ~~~~~~~~~~............................................................
+plan 118 ~~11~~~~~~............................................................
+plan 119 ~~21~~~~~~............................................................
+plan 120 ~~~~~~~~~~............................................................
+plan 121 ~~~~~~~~~~............................................................
+plan 122 ~~~~~~~~~~............................................................
+plan 123 ~~~~~~~~~~............................................................
+plan 124 ~~~~~~~~~~............................................................
+plan 125 ~~~~~~~~~~............................................................
+plan 126 ~~~~~~~~~~............................................................
+plan 127 ~~~~~~~~~~............................................................
+plan 128 ~~~~~~~~~~............................................................
+plan 129 ~~~~~~~~~~............................................................
+plan 130 ~~~~~~~~~~............................................................
+plan 131 ~~~~~~~~~~............................................................
+plan 132 ~~~~~~~~~~............................................................
+
+# Angled edges: the named corner of the cell belongs to the other area. The coast first, then the crags and terraces.
+wedge 9 -6 nw ~  10 -5 se ~  28 -4 ne ~  27 -3 sw ~  20 -2 nw ~  21 -1 se ~  -2 2 se 3  -1 2 nw ~  5 2 sw G
+wedge 26 2 nw ~  28 2 nw 5  30 2 ne ~  -3 3 se 2  -2 3 nw ~  -1 3 nw 3  17 3 sw G  26 3 nw 5  27 3 nw 6
+wedge 28 3 nw 9  -3 4 nw ~  -2 4 nw 3  26 4 nw 6  31 4 ne 3  32 4 ne ~  -1 5 nw 4  26 5 sw 4  27 5 sw 7
+wedge 29 5 sw A  -7 6 sw ~  -3 6 sw ~  -2 6 nw 4  4 6 nw G  6 6 ne G  9 6 nw G  12 6 ne G  20 6 se 3
+wedge 26 6 sw 2  27 6 sw 5  28 6 sw 9  30 6 sw A  58 6 se A  59 6 nw ~  -2 7 sw 5  1 7 ne 5  3 7 nw 5
+wedge 6 7 ne 5  7 7 ne G  9 7 nw 5  13 7 ne 5  15 7 ne G  21 7 se 2  26 7 sw ~  27 7 sw 2  28 7 sw 5
+wedge 29 7 sw 9  32 7 ne 3  33 7 sw B  57 7 nw ~  58 7 nw 9  59 7 nw A  6 8 se 6  7 8 ne 5  9 8 sw G
+wedge 14 8 ne 6  15 8 ne 5  21 8 se 0  28 8 sw b  29 8 sw 5  30 8 sw 8  33 8 ne ~  57 8 nw 9  58 8 nw A
+wedge -3 9 nw ~  -1 9 sw 5  5 9 sw G  7 9 se G  12 9 sw G  13 9 sw 6  14 9 se 6  15 9 se G  20 9 se 2
+wedge 21 9 se b  23 9 nw 0  29 9 sw 4  -3 10 sw ~  -2 10 sw 3  0 10 sw 5  1 10 se G  20 10 se 1  29 10 sw 3
+wedge 56 10 nw ~  57 10 nw A  58 10 nw B  -3 11 ne 2  -2 11 sw 2  23 11 sw b  -2 12 sw ~  15 12 nw G  16 12 ne G
+wedge 24 12 sw b  27 12 se 0  29 12 nw 3  30 12 nw 8  -2 13 ne 2  -1 13 sw ~  0 13 sw 1  12 13 nw G  15 13 nw 5
+wedge 16 13 ne 5  19 13 ne G  21 13 ne 0  22 13 ne b  27 13 nw b  28 13 nw 0  29 13 nw 4  35 13 sw D  55 13 se D
+wedge 59 13 nw D  2 14 sw ~  9 14 nw G  12 14 nw 5  15 14 nw 7  16 14 ne 7  17 14 ne 6  18 14 ne 5  20 14 ne 2
+wedge 21 14 ne 1  26 14 nw 0  45 14 sw D  52 14 se D  59 14 nw H  8 15 nw G  9 15 nw 5  12 15 nw 7  20 15 ne 5
+wedge 21 15 ne 2  22 15 ne 0  12 16 sw 7  13 16 se 7  15 16 sw 7  21 16 ne 4  29 16 nw A  37 16 nw D  38 16 ne D
+wedge 57 16 nw D  58 16 nw N  3 17 sw ~  8 17 sw G  10 17 sw 5  12 17 se 5  13 17 se 4  18 17 sw 4  20 17 nw 8
+wedge 21 17 ne 7  28 17 nw 4  30 17 nw N  32 17 ne D  36 17 nw D  37 17 nw N  38 17 ne N  41 17 ne D  46 17 nw D
+wedge 47 17 ne D  57 17 nw N  -9 18 nw ~  -8 18 ne ~  3 18 ne 2  4 18 sw ~  13 18 se p  18 18 sw p  28 18 nw 5
+wedge 31 18 nw F  32 18 ne F  33 18 ne D  35 18 nw D  36 18 nw N  41 18 ne N  42 18 ne D  45 18 nw D  46 18 nw N
+wedge 47 18 ne N  51 18 ne D  55 18 nw D  57 18 nw F  -9 19 sw ~  28 19 nw 7  30 19 nw F  37 19 nw F  39 19 ne F
+wedge 50 19 se N  51 19 se D  55 19 nw N  57 19 nw H  13 20 se p  28 20 nw 9  42 20 se D  54 20 nw D  55 20 nw F
+wedge 57 20 nw I  2 21 se b  18 21 nw p  19 21 nw 8  28 21 nw A  41 21 se D  52 21 nw D  54 21 nw N  55 21 nw H
+wedge 1 22 nw ~  8 22 nw p  32 22 se w  36 22 sw N  37 22 sw F  49 22 nw D  53 22 nw N  55 22 nw I  8 23 nw 0
+wedge 9 23 nw 1  12 23 ne 1  16 23 nw 1  18 23 nw 4  19 23 sw i  37 23 sw u  38 23 sw H  49 23 nw N  53 23 nw F
+wedge 54 23 nw H  58 23 se J  8 24 sw p  9 24 nw e  13 24 se p  15 24 sw p  16 24 sw 1  28 24 nw B  40 24 ne F
+wedge 49 24 nw F  54 24 nw I  57 24 se J  9 25 sw p  11 25 se p  18 25 sw p  41 25 ne D  48 25 nw D  54 25 sw O
+wedge 20 26 sw i  21 26 sw A  24 26 sw k  32 26 se v  38 26 sw v  42 26 ne D  44 26 nw D  -4 27 nw ~  9 27 nw p
+wedge 10 27 ne p  24 27 sw 9  28 27 sw k  -4 28 sw ~  -3 28 se ~  8 28 nw p  9 28 nw 1  10 28 ne 0  19 28 sw 5
+wedge 28 28 sw 9  29 28 sw B  1 29 sw ~  5 29 nw p  7 29 nw 0  8 29 nw 1  9 29 nw 3  10 29 ne 2  11 29 ne p
+wedge 18 29 nw p  23 29 se c  2 30 nw b  5 30 nw 0  6 30 nw 1  7 30 nw 2  8 30 nw 3  9 30 nw 5  10 30 ne 4
+wedge 11 30 ne 2  12 30 ne 0  13 30 ne p  20 30 sw 5  21 30 se 6  22 30 se c  28 30 sw c  2 31 nw 0  3 31 nw 1
+wedge 10 31 ne 6  18 31 sw p  0 32 ne 1  1 32 sw ~  2 32 sw 0  4 32 se p  8 32 sw p  9 32 sw 7  10 32 se 5
+wedge 11 32 se p  19 32 sw 2  29 32 sw 9  10 33 se 2  20 33 sw 2  21 33 se 4  24 33 se 1  26 33 sw 1  38 33 nw x
+wedge 1 34 nw ~  10 34 se p  13 34 nw p  16 34 ne p  19 34 sw p  20 34 se p  24 34 se p  26 34 sw p  28 34 sw 1
+wedge 13 35 sw p  16 35 se p  32 35 ne x  36 35 nw x  1 37 sw ~  3 37 nw b  4 37 ne p  9 37 nw p  10 37 ne p
+wedge 19 37 nw p  29 37 nw 9  30 37 nw I  32 37 ne I  36 37 nw I  1 38 ne d  2 38 nw b  3 38 nw 0  4 38 ne 0
+wedge 9 38 nw 0  11 38 ne 0  12 38 ne p  14 38 nw p  15 38 ne 0  16 38 ne p  18 38 nw p  29 38 nw B  1 39 se 1
+wedge 3 39 nw 1  4 39 ne 2  5 39 ne 1  8 39 nw 1  9 39 nw 2  10 39 ne 2  11 39 ne 1  12 39 ne 0  14 39 nw 1
+wedge 15 39 ne 1  16 39 ne 0  18 39 nw 1  19 39 nw 2  20 39 ne 1  29 39 nw C  3 40 sw d  5 40 se p  8 40 sw p
+wedge 11 40 ne 2  14 40 sw p  19 40 nw 3  20 40 ne 4  1 41 se ~  2 41 nw d  4 41 sw ~  9 41 sw p  10 41 sw 2
+wedge 11 41 se 1  12 41 se p  20 41 nw 6  21 41 ne 4  28 41 nw 4  4 42 ne d  4 43 se p  26 43 nw q  28 43 nw i
+wedge 29 43 sw E  -6 44 nw ~  3 44 se b  9 44 nw p  10 44 ne p  19 44 sw 2  20 44 sw g  26 44 sw q  28 44 sw i
+wedge 29 44 sw 9  -5 45 se ~  2 45 nw ~  8 45 nw p  9 45 nw 1  10 45 ne 0  15 45 nw p  16 45 ne p  5 46 nw p
+wedge 6 46 nw 0  8 46 nw 1  10 46 ne 2  11 46 ne p  13 46 nw p  14 46 nw 0  15 46 ne 0  5 47 sw p  6 47 sw 0
+wedge 13 47 sw p  14 47 sw 0  15 47 se 0  16 47 se p  19 47 sw 1  20 47 sw e  7 48 sw p  8 48 sw 1  9 48 sw 2
+wedge 23 48 se 0  25 48 sw 0  28 48 sw 1  9 49 sw p  19 49 sw 0  20 49 sw 1  22 49 se 0  23 49 se p  28 49 sw p
+wedge 29 49 sw 2  2 50 sw ~  19 50 sw p  20 50 sw 0  21 50 se 0  22 50 se p  2 51 ne d  29 51 sw 1  3 52 ne p
+wedge 5 53 ne p  10 53 ne p  14 53 nw p  15 53 ne p  19 53 nw p  20 53 ne p  25 53 nw p  26 53 ne p  6 54 nw p
+wedge 7 54 nw 0  9 54 nw 2  10 54 ne 1  11 54 ne p  13 54 nw p  14 54 nw 1  15 54 ne 0  19 54 nw 0  21 54 ne 0
+wedge 24 54 nw 0  25 54 nw 1  26 54 ne 1  27 54 ne 0  29 54 nw 1  6 55 nw 0  7 55 nw 1  10 55 ne 3  11 55 ne 1
+wedge 25 55 sw 1  26 55 se 1  28 55 nw 1  29 55 nw 2  5 56 se 1  6 56 nw 1  7 56 nw 2  9 56 nw 5  10 56 ne 4
+wedge 11 56 se 1  13 56 sw p  15 56 se p  19 56 sw 0  21 56 se s  27 56 sw s  28 56 sw 1  29 56 sw 2  0 57 nw ~
+wedge 4 57 nw ~  5 57 nw 0  6 57 nw 2  7 57 nw 3  9 57 nw 6  10 57 ne 6  11 57 se p  19 57 sw s  20 57 se s
+wedge 28 57 sw s  1 58 se ~  4 58 nw 0  5 58 nw 1  6 58 nw 3  10 58 ne 7  4 59 nw 1  5 59 nw 3  10 59 se 6
+wedge 19 59 ne s  23 59 nw s  25 59 ne s  29 59 sw 1  10 60 se 5  20 60 ne s  23 60 sw s  25 60 se s  10 61 se 4
+wedge 11 61 ne 0  19 61 nw 0  20 61 ne 0  21 61 ne s  26 61 nw s  13 62 ne 0  18 62 nw 0  21 62 ne 0  -7 70 nw ~
+wedge -7 71 sw ~  -6 71 se ~  -5 97 nw ~  -4 98 se ~  -8 118 nw ~  -7 118 ne ~  -7 119 se ~
+
+# Climbs: x, z of the cell on top, and the areas they join.
+climb stairs 22 4 G b depth=4    # 5, down to the cove
+climb stairs 25 32 c p depth=1   # 5
+climb stairs 24 47 L p depth=1   # 5
+
+# The pass: x0 x1, picture row, first and last z, and the grounds at its ends.
+trail 34 34 7  18 19 D T
+trail 34 34 8  20 21 D T
+trail 34 34 9  22 23 D T
+trail 34 37 10 24 26 D T
+trail 33 38 11 27 29 D T
+trail 32 38 12 30 32 D T
+trail 31 37 13 33 34 D T
+trail 33 35 14 35 36 D T
+trail 33 35 15 37 38 D T
+
+hut 2 4 3 G 3
+hut 24 26 30 c 25
+cave 16 17
+cave 57 25
+
+# FFA's plants and rocks, in its own places.
+boulder 6 3  14 3  7 4  13 4  2 5  6 5  12 5  16 5  15 6  16 10  2 11  6 11  12 11  3 12  7 12  4 13
+boulder 8 13  6 17
+thistle 42 15  55 15  44 16  52 16  53 16  14 18  15 18  17 18  17 19  18 19  18 20  4 22  6 22  4 23  6 23  4 25
+thistle 6 26  4 27  13 27  14 27  15 27  16 27  7 34  5 35  7 36  7 42  13 43  17 43  4 49  25 49  26 49  27 49
+thistle 16 50  17 50  18 50  27 50  28 50  5 51  15 51  16 51  28 51  14 52  15 52  13 53  14 58
+thorn 18 8  19 8  18 9  19 9  19 10  19 11  19 12
+tree 45 21  46 21  43 23  44 23  23 30
+fellable 44 22  45 22  46 22  47 22  48 22  41 23  42 23  45 23  42 24  43 24  44 24
+palisade 24 31  26 31
+flowers 22 58  23 58  24 58  25 58  26 58  21 59  22 59  26 59  27 59  21 60  22 60  26 60  27 60  22 61  23 61  24 61
+flowers 25 61
+# The thistles beside the pass.
+thistle 31 28  32 28  31 31
+# Invented: firs and shrubs on the terraces and crags.
+tree 22 17  24 18  25 17  27 18  22 21  24 20  26 21  23 21  27 20  25 23  22 24  27 24  26 25  24 25  28 25  27 26  25 27  38 20  39 22  37 21
+tree 22 42  24 42  26 42  23 43  25 43  27 40  22 41  24 40  25 41  26 39  21 42  20 43  20 28  19 27  30 24  31 25  30 26  32 24
+tree 6 58  8 58  6 60  14 46  7 47
+bush 23 18  26 17  39 21  38 23  23 39  25 39  28 38  7 59  15 47  10 23  11 23  3 8  5 8  22 40  26 43  27 44  23 29
+bush 19 25  21 29  20 30  21 46  20 45  21 48  21 49  31 26  29 25
+flowers 32 34  31 33  37 33  38 27  37 34
+# Boulders: in the surf, at the cliffs' feet and beside the pass: x z size.
+stone 0.5 24.4 0.9  0.2 25.3 0.6  -0.8 26.2 0.4  0.4 37.6 0.7  -0.3 38.4 0.45  1.6 42.4 0.8  2.4 43.3 0.6  0.8 43.5 0.4  0.5 47.5 1  1.3 48.3 0.6  -0.6 48.6 0.5
+stone 1.5 53.4 0.9  0.6 54.2 0.6  3.3 53.7 0.8  2.6 54.6 0.5  2.4 61.4 1  1.5 62.3 0.6  1.2 19.4 0.9  0.4 20.2 0.5  2.3 18.4 0.5  -1.5 15.3 0.9  -0.7 16.2 0.6
+stone 14.4 -3.5 1  15.3 -2.8 0.6  4.6 -4.6 0.9  5.4 -4 0.5  -5.5 1.4 1  -4.6 2.1 0.5  -5.4 12.6 1  -6.2 13.3 0.6  -8.4 33.4 1.1  -7.5 34.2 0.6  -5.5 39.3 0.9  -7.4 51.5 1  -6.5 52.2 0.5  -3.6 60.3 1  -2.8 61.1 0.6
+stone 40.4 -5.5 1  41.3 -4.9 0.6  46.6 2.4 0.9  47.4 3.2 0.5  38.5 5.4 0.7
+stone 13.4 17.6 0.5  26.5 15.6 0.6  27.5 13.5 0.5  28.4 17.5 0.6  22.4 29.6 0.5  28.4 29.4 0.5  32.5 26.4 0.6  36.6 34.6 0.7  32.4 35.5 0.6  52.4 25.5 0.7  59.4 25.4 0.6
+stone 20.5 32.5 0.5  26.5 48.4 0.4  22.6 48.6 0.5  6.5 31.5 0.6  4.4 32.4 0.5  27.6 56.5 0.5  13.5 55.6 0.4
+stone -3.5 66.4 1  -2.6 67.1 0.5  -8.5 78.5 0.9  -2.5 84.4 0.8  -7.4 90.5 1.1  -6.5 91.2 0.6  -3.4 104.5 0.9  -8.5 109.4 1  -4.5 114.5 0.7  -2.5 125.4 1  -7.5 128.5 0.8
+
+# Where the walked ground leaves FFA's collision on purpose: picture x and row, and why.
+decided 3 3 the hut's door is its front
+decided 25 27 the hut's door is its front
+decided 16 18 the cave's mouth is its front
+decided 57 11 the cave's mouth is its front
+decided 54 13 the landing's corner is one step of its lawn
+decided 58 13 the landing's corner is one step of its lawn
+decided 22 5 the long flight runs out farther than FFA draws it
+decided 22 6 the long flight runs out farther than FFA draws it
+decided 22 7 the long flight runs out farther than FFA draws it
+decided 22 8 the long flight runs out farther than FFA draws it
+decided 22 9 the long flight runs out farther than FFA draws it
+decided 31 11 its thistle stands beside the pass
+decided 32 11 its thistle stands beside the pass
+decided 31 12 its thistle stands beside the pass
+decided 26 2 the alp gives way to the cove's rock
+decided 27 2 the alp gives way to the cove's rock
+decided 28 2 the alp gives way to the cove's rock
+decided 29 2 the alp gives way to the cove's rock
+decided 30 2 the alp gives way to the cove's rock
+decided 28 3 the alp gives way to the cove's rock
+decided 29 3 the alp gives way to the cove's rock
+decided 30 3 the alp gives way to the cove's rock
+decided 22 17 the small wood gives way to the croft's view
+decided 23 17 the small wood gives way to the croft's view
+decided 24 17 the small wood gives way to the croft's view
+decided 25 17 the small wood gives way to the croft's view
+decided 26 17 the small wood gives way to the croft's view
+decided 27 17 the small wood gives way to the croft's view
+decided 28 17 the small wood gives way to the croft's view
+decided 29 17 the small wood gives way to the croft's view
+decided 21 18 the small wood gives way to the croft's view
+decided 22 18 the small wood gives way to the croft's view
+decided 23 18 the small wood gives way to the croft's view
+decided 24 18 the small wood gives way to the croft's view
+decided 25 18 the small wood gives way to the croft's view
+decided 26 18 the small wood gives way to the croft's view
+decided 27 18 the small wood gives way to the croft's view
+decided 28 18 the small wood gives way to the croft's view
+decided 29 18 the small wood gives way to the croft's view
+decided 21 19 the small wood gives way to the croft's view
+decided 22 19 the small wood gives way to the croft's view
+decided 23 19 the small wood gives way to the croft's view
+decided 24 19 the small wood gives way to the croft's view
+decided 25 19 the small wood gives way to the croft's view
+decided 26 19 the small wood gives way to the croft's view
+decided 27 19 the small wood gives way to the croft's view
+decided 28 19 the small wood gives way to the croft's view
+decided 29 19 the small wood gives way to the croft's view
+decided 21 20 the small wood gives way to the croft's view
+decided 22 20 the small wood gives way to the croft's view
+decided 23 20 the small wood gives way to the croft's view
+decided 24 20 the small wood gives way to the croft's view
+decided 25 20 the small wood gives way to the croft's view
+decided 26 20 the small wood gives way to the croft's view
+decided 27 20 the small wood gives way to the croft's view
+decided 28 20 the small wood gives way to the croft's view
+decided 29 20 the small wood gives way to the croft's view
+decided 22 21 the small wood gives way to the croft's view
+decided 23 21 the small wood gives way to the croft's view
+decided 24 21 the small wood gives way to the croft's view
+decided 25 21 the small wood gives way to the croft's view
+decided 26 21 the small wood gives way to the croft's view
+decided 27 21 the small wood gives way to the croft's view
+decided 28 21 the small wood gives way to the croft's view
+decided 29 21 the small wood gives way to the croft's view
+decided 11 60 the palace would hide whoever walks here
+decided 12 60 the palace would hide whoever walks here
+decided 13 60 the palace would hide whoever walks here
+decided 14 60 the palace would hide whoever walks here
+decided 15 60 the palace would hide whoever walks here
+decided 16 60 the palace would hide whoever walks here
+decided 17 60 the palace would hide whoever walks here
+decided 18 60 the palace would hide whoever walks here
+decided 19 60 the palace would hide whoever walks here
+decided 11 61 the palace would hide whoever walks here
+decided 12 61 the palace would hide whoever walks here
+decided 13 61 the palace would hide whoever walks here
+decided 14 61 the palace would hide whoever walks here
+decided 15 61 the palace would hide whoever walks here
+decided 16 61 the palace would hide whoever walks here
+decided 17 61 the palace would hide whoever walks here
+decided 18 61 the palace would hide whoever walks here
+decided 14 62 the palace would hide whoever walks here
+decided 15 62 the palace would hide whoever walks here
+decided 16 62 the palace would hide whoever walks here
+decided 17 62 the palace would hide whoever walks here

@@ -21,13 +21,15 @@ end
 function StageSnow.thorn(builder, plant, vertices)
     local x, z, ground = plant.x + 0.5, plant.z + 0.62, plant.y
     local light = builder:light(x, ground + 0.6, z + 0.25)
-    -- The snow blown against its root.
-    local drift = {}
-    for step = 0, 9 do
-        local angle = step * math.pi / 5
-        drift[#drift + 1] = { x + math.cos(angle) * 0.42, ground + 0.03 + 0.07 * (step % 5 == 0 and 0 or 1), z + math.sin(angle) * 0.22 }
+    -- The snow blown against its root, where it grows in snow.
+    if builder.stage:area_at(plant.x, plant.z).top == SNOW then
+        local drift = {}
+        for step = 0, 9 do
+            local angle = step * math.pi / 5
+            drift[#drift + 1] = { x + math.cos(angle) * 0.42, ground + 0.03 + 0.07 * (step % 5 == 0 and 0 or 1), z + math.sin(angle) * 0.22 }
+        end
+        painted(builder, SNOW, 0, light, drift, vertices)
     end
-    painted(builder, SNOW, 0, light, drift, vertices)
     local branches = 7
     for branch = 0, branches - 1 do
         local spread = (branch / (branches - 1) - 0.5) * 2
