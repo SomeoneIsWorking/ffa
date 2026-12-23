@@ -24,9 +24,11 @@ local RoomFlow = require("love.app.room_flow")
 local SessionLifecycle = require("love.app.session_lifecycle")
 local WorldMapInstall = require("love.app.world_map_install")
 local FrameView = require("love.app.frame_view")
+local GameFiles = require("love.app.game_files")
 local CameraLean = require("love.app.camera_lean")
 local Diorama = require("love.render.diorama")
 local ColourScheme = require("love.render.colour_scheme")
+local OptionsMenu = require("love.app.options_menu")
 local Settings = require("love.app.settings")
 local FfaFont = require("love.render.ffa_font")
 local StatusHud = require("love.render.status_hud")
@@ -35,25 +37,9 @@ local App = {}
 App.__index = App
 App.FIXED_STEP_SECONDS = 1 / 59.727500569606
 
-local function default_filesystem()
-    return {
-        read = function(_, path)
-            local data, error_message = love.filesystem.read(path)
-            assert(data, error_message or ("cannot read " .. path))
-            return data
-        end,
-        list = function(_, path)
-            return love.filesystem.getDirectoryItems(path)
-        end,
-        exists = function(_, path)
-            return love.filesystem.getInfo(path) ~= nil
-        end,
-    }
-end
-
 function App.new(filesystem, arguments)
     local app = setmetatable({
-        filesystem = filesystem or default_filesystem(),
+        filesystem = filesystem or GameFiles.new(),
         rom_path = RomSetup.argument(arguments),
         player_poses = nil,
         room_art_runtime = nil,
@@ -114,14 +100,10 @@ function App.new(filesystem, arguments)
         error_message = nil,
         rom_ready = false,
         settings = Settings.load(),
+        options_menu = OptionsMenu.new(),
         colours = nil,
     }, App)
-    local rom_store
-    if love and love.filesystem then
-        rom_store = RomStore.new()
-    else
-        rom_store = RomStore.unavailable()
-    end
+    local rom_store = love and love.filesystem and RomStore.new() or RomStore.unavailable()
     app.rom_setup = RomSetup.new(function(selection)
         app:load(selection.bytes)
     end, rom_store)
@@ -142,7 +124,8 @@ end
 -- the session never sees the button that started it.
 function App:advance_title_screen()
     if not self.title_screen:is_active() then return end
-    self.title_screen:handle(self.input:consume_frame().newly_pressed_buttons)
+    local result = self.title_screen:handle(self.input:consume_frame().newly_pressed_buttons)
+    if result.kind == "options" then self:toggle_options() end
 end
 
 -- Decodes the presentation assets and opens the startup menu. It installs no player owner and no
@@ -207,14 +190,23 @@ function App:colour_scheme()
 end
 
 function App:keypressed(key)
-    if self.settings:handle_key(key) ~= nil then return end
     if not self.rom_ready then
         local setup_result = self.rom_setup:keypressed(key)
         if setup_result.handled ~= false then
             return
         end
     end
+    if key == "escape" then
+        self:toggle_options()
+        return
+    end
     self.input:keypressed(key)
+end
+
+-- Presses made before it opened or closed belong to neither side.
+function App:toggle_options()
+    self.options_menu:toggle()
+    self.input:consume_frame()
 end
 
 function App:textinput(text)
@@ -247,6 +239,11 @@ function App:update(delta_seconds)
         self.control:poll_input(self.input)
     end
     if not self.rom_ready then
+        self:publish_control()
+        return
+    end
+    if self.options_menu:is_open() then
+        self.options_menu:handle(self.input:consume_frame().newly_pressed_buttons, self.settings)
         self:publish_control()
         return
     end

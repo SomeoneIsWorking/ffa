@@ -1,6 +1,8 @@
 -- The vines the player climbs, and the ivy on rock and walls nobody climbs: two round stems that twine about each other, out of
 -- the turf above, over the edge and down the rock, with folded leaves standing off them to both sides. In FFA's greens and ink.
+-- Where the field asks for `ffa_vines`, FFA's own tile with a body stands instead (love/render/stage_ffa_vine.lua).
 local Projection = require("love.render.projection")
+local StageFfaVine = require("love.render.stage_ffa_vine")
 local StageModels = require("love.render.stage_models")
 
 local StageVine = {}
@@ -64,6 +66,7 @@ local function leaf(builder, light, at, way, length, turn)
 end
 
 function StageVine.vine(builder, climb)
+    if builder.ffa_vines then return StageFfaVine.vine(builder, climb) end
     local top, bottom = climb.top.level, climb.bottom.level
     local before = builder.stage:area_at(climb.x, climb.z + 1)
     local free = before and bottom - before.level > 0.1

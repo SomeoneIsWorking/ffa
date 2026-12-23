@@ -12,6 +12,7 @@ NativeMenu.SYSTEM_OPTIONS = {
     { operation = "load", slot = 1 }, { operation = "load", slot = 2 },
     { operation = "map", label = "Map" },
     { operation = "ask", label = "Ask your companion" },
+    { operation = "options", label = "Options" },
 }
 
 local function name_of(definitions, id)
@@ -171,7 +172,7 @@ function NativeMenu:_select(entries)
         return { kind = "changed", selected = false }
     end
     local entry = entries[self.cursor]
-    if entry.operation == "ask" or entry.operation == "map" then
+    if entry.operation == "ask" or entry.operation == "map" or entry.operation == "options" then
         self:close()
         return { kind = entry.operation }
     end

@@ -9,7 +9,8 @@ local FOOTER_SPACING = 22
 function NativeMenuRender.draw(view, width, height)
     if not view.open then return end
     local panel_width, panel_height = math.min(width - 80, 460), 300
-    local left, top = (width - panel_width) * 0.5, (height - panel_height) * 0.5
+    -- `at_side` leaves the picture beside the panel in view.
+    local left, top = view.at_side and 24 or (width - panel_width) * 0.5, (height - panel_height) * 0.5
     love.graphics.setColor(0.025, 0.04, 0.08, 0.96)
     love.graphics.rectangle("fill", left, top, panel_width, panel_height)
     love.graphics.setColor(0.48, 0.68, 0.92, 0.95)
@@ -25,6 +26,7 @@ function NativeMenuRender.draw(view, width, height)
         end
         love.graphics.setColor(0.9, 0.94, 1, 1)
         love.graphics.print((option.selected and "> " or "  ") .. option.label, left + 30, y)
+        if option.value then love.graphics.printf(option.value, left + 30, y, panel_width - 60, "right") end
     end
     local footers = {}
     if view.message ~= nil and view.message ~= "" then

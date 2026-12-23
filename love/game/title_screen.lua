@@ -41,11 +41,12 @@ TitleScreen.__index = TitleScreen
 TitleScreen.TITLE = "title"
 TitleScreen.SLOTS = "slots"
 
--- The two entries the title offers, in bank02's order. `continue` opens the slot list; it does not
+-- The two entries the title offers, in bank02's order, and the port's own options (love/app/options_menu.lua). `continue` opens the slot list; it does not
 -- decide anything by itself.
 TitleScreen.OPTIONS = {
     { kind = "new_game", label = "New Game" },
     { kind = "continue", label = "Continue" },
+    { kind = "options", label = "Options" },
 }
 
 -- SaveStore:inspect is the authority for what each slot holds, and its `state` is what this table
@@ -203,9 +204,9 @@ function TitleScreen:_select()
 end
 
 function TitleScreen:_select_title()
-    if TitleScreen.OPTIONS[self.cursor].kind == "new_game" then
-        return self:_decide({ kind = "new_game" })
-    end
+    local kind = TitleScreen.OPTIONS[self.cursor].kind
+    if kind == "new_game" then return self:_decide({ kind = "new_game" }) end
+    if kind == "options" then return { kind = "options" } end
     self.phase, self.cursor, self.message = TitleScreen.SLOTS, 1, ""
     return { kind = "opened" }
 end

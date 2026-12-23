@@ -51,6 +51,7 @@ local MODULES = {
     "love.game.npc_action_family_selftest",
     "love.render.diorama_presentation_selftest",
     "love.app.settings_selftest",
+    "love.app.options_menu_selftest",
     "love.app.camera_lean_selftest",
 }
 

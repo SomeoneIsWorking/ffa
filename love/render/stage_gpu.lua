@@ -87,6 +87,13 @@ local function drop(chunk)
     chunk.built, chunk.dressed, chunk.dressing_name = nil, nil, nil
 end
 
+-- Which vines grow here: FFA's own or the twining ones. What is built grows anew when that changes.
+function StageGpu:grow(ffa_vines)
+    if (self.field.ffa_vines or false) == ffa_vines then return end
+    self.field.ffa_vines, self.work = ffa_vines, nil
+    for _, chunk in ipairs(self.chunks) do drop(chunk) end
+end
+
 -- How far a chunk is from the frame's middle, in half frames.
 local function distance(chunk, projection)
     local across, up = projection.matrix[1], projection.matrix[2]

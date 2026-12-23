@@ -26,7 +26,7 @@ import bootstrap  # noqa: E402
 HILLSIDE = ("hill-hut", "hill-landing", "hill-ledges", "hill-east", "hill-meadow", "hill-woods", "hill-lake",
             "hill-desert", "hill-stairs", "hill-vine", "hill-south-exit", "meadow-bridge", "meadow-wood", "meadow-field", "meadow-pond", "meadow-lake",
             "hill-whole")
-SCENES = ("spawn", "topple", "topple-inn", "cave", "overview", "bogards-house", "bogards-shutter", *HILLSIDE)
+SCENES = ("spawn", "options", "topple", "topple-inn", "cave", "overview", "bogards-house", "bogards-shutter", *HILLSIDE)
 # The player at a picture cell of the overworld, or WIDTH cells of the designed world around it.
 MADE_UP = re.compile(r"cell-\d+-\d+|view-\d+-\d+-\d+|place-[0-9a-f]{2}-\d+-\d+(-\d+)?|dungeon-[a-z-]+(-\d+)?"
                      r"|boss-\d+-\d+|attack-\d+-\d+|ending-\d+|ride-chocobo[a-z]*-\d+-\d+")
@@ -58,11 +58,13 @@ def hidden_fork() -> Path:
 
 
 def capture(fork: Path, scene: str, rom: Path, output: Path, colour_mode: str = "gb",
-            lean: str | None = None) -> Path:
+            lean: str | None = None, vines: str = "custom") -> Path:
     output.parent.mkdir(parents=True, exist_ok=True)
     output.unlink(missing_ok=True)
     command = [str(fork), "--hidden", str(ROOT), "--capture-scene", scene, "--capture-colour", colour_mode,
                "--capture-rom", str(rom), "--capture-output", str(output)]
+    if vines == "ffa":
+        command += ["--capture-vines", vines]
     if lean:
         command += ["--capture-lean", lean]
     result = subprocess.run(command, cwd=ROOT, capture_output=True, text=True, check=False,
@@ -97,6 +99,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--suffix", default="", help="appended to each PNG's name, e.g. --suffix=-before")
     parser.add_argument("--colour", choices=(*COLOUR_MODES, "both"), default="gb",
                         help="Game Boy shades, the authored colour palettes (adds -colour to the name), or both")
+    parser.add_argument("--vines", choices=("custom", "ffa"), default="custom", help="the twining vines or FFA's own")
     parser.add_argument("--lean", metavar="YAW,PITCH", help="degrees the camera leans off its place, e.g. --lean=6,-3")
     parser.add_argument("--check", action="store_true", help="render the gate scene and verify the PNG")
     args = parser.parse_args(argv)
@@ -118,7 +121,7 @@ def main(argv: list[str] | None = None) -> int:
         for scene in args.scenes or SCENES:
             for mode in modes:
                 name = f"{scene}{args.suffix}{'' if mode == 'gb' else '-colour'}.png"
-                written = capture(fork, scene, rom, OUTPUT_DIRECTORY / name, mode, args.lean)
+                written = capture(fork, scene, rom, OUTPUT_DIRECTORY / name, mode, args.lean, args.vines)
                 print(f"{scene} ({mode}): {written.relative_to(ROOT)}")
     except CaptureError as error:
         print(f"error: {error}", file=sys.stderr)

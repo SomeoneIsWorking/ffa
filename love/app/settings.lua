@@ -1,13 +1,11 @@
--- The player's presentation settings, the product's one config owner for them. Persisted as
+-- The player's presentation settings, the product's one config owner for them; love/app/options_menu.lua changes them. Persisted as
 -- `key value` lines in settings.txt in LÖVE's save directory, apart from the game saves.
 local Settings = {}
 Settings.__index = Settings
 
 Settings.PATH = "settings.txt"
-Settings.DEFAULTS = { colour_mode = "gb", tilt_shift = true, contact_shadows = true, diorama_base = true, camera_lean = true }
+Settings.DEFAULTS = { colour_mode = "gb", tilt_shift = true, contact_shadows = true, diorama_base = true, camera_lean = true, ffa_vines = false }
 Settings.COLOUR_MODES = { gb = "colour", colour = "gb" }
--- F1 switches the colour mode; F2 the tilt-shift blur; F3 the camera's lean.
-Settings.KEYS = { f1 = "colour_mode", f2 = "tilt_shift", f3 = "camera_lean" }
 
 local function love_store()
     return {
@@ -79,13 +77,6 @@ function Settings:toggle(key)
     end
     assert(self.store.write(Settings.PATH, self:encode()), "could not write " .. Settings.PATH)
     return self.values[key]
-end
-
--- The setting a key toggles, or nil when the key is not a settings key.
-function Settings:handle_key(key)
-    local setting = Settings.KEYS[key]
-    if not setting then return nil end
-    return self:toggle(setting)
 end
 
 return Settings

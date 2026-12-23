@@ -129,7 +129,11 @@ local function ask(app)
     press(app, "m")
     assert(app.player_menu:is_open())
     press(app, "left")
-    press(app, "up")
+    local menu = app.player_menu
+    for _ = 1, #menu:entries() do
+        if menu:entries()[menu.cursor].operation ~= "ask" then press(app, "down") end
+    end
+    assert(menu:entries()[menu.cursor].operation == "ask")
     press(app, "z")
     assert(not app.player_menu:is_open(), "Ask closes the menu")
     for _ = 1, 200 do

@@ -405,11 +405,7 @@ local duplicate_actor = Actors.parse(
 assert(not duplicate_actor)
 local real_fs
 if love and love.filesystem then
-    real_fs = {
-        read = function(_, path) return assert(love.filesystem.read(path)) end,
-        exists = function(_, path) return love.filesystem.getInfo(path) ~= nil end,
-        list = function(_, path) return love.filesystem.getDirectoryItems(path) end,
-    }
+    real_fs = require("love.app.game_files").new()
 else
     real_fs = {
         read = function(_, path)
