@@ -1,0 +1,96 @@
+# The ledge of two caves: map $01, room (7, 0), designed by hand (docs/plans/0188-hand-designed-3d-map.md, README.md beside this file).
+# A path of loose stone on the flank of a mountain, bent round a crag, with a cave at either end ($0C(4,3) and $0D(4,3)).
+#
+# How FFA's picture was read
+# - $49 is loose stone, $4c a cave mouth, the diagonal pictures the corners of the rock.
+# - The path is one level: no climb is drawn on it.
+# What was decided
+# - The crag inside the bend is low, so the player is seen behind it; the mountain rises over the caves and falls away in terraces with firs below the path.
+stage two-caves map=01 rooms=7,0:7,0 origin=59,-9 colours=hillside apart=1
+
+colour castle  $0c $55 $54 $6c $58
+colour cloud   $5c
+colour lawn    $00
+colour path    $49
+colour rock    $33 $41
+
+#    letter name          level picture row ground
+area g two-caves-path         0      $49  0   walk
+area 1 two-caves-rock7h5      7.5    $00  -   rock growth=bracken
+area 2 two-caves-rock5        5      $00  -   rock growth=bracken
+area 3 two-caves-rock3        3      $41  -   rock growth=crags
+area 4 two-caves-rock7        7      $41  -   rock growth=crags
+area 5 two-caves-rockm1       -1     $41  -   rock growth=rubble
+area 6 two-caves-rockm2h5     -2.5   $00  -   rock growth=bracken
+area 7 two-caves-rockm3h5     -3.5   $00  -   rock growth=bracken
+area 8 two-caves-rock9        9      $41  -   rock growth=crags
+area 9 two-caves-rock1        1      $41  -   rock growth=rubble
+area A two-caves-rock2h5      2.5    $41  -   rock growth=rubble
+
+plan -9  18888888888888888888888888881121
+plan -8  11888888888888888188888888811221
+plan -7  11118888888888818111881188111222
+plan -6  11118888881881118111881111111232
+plan -5  22111881111181111111111111112332
+plan -4  22211111111111111221111211122333
+plan -3  22221111111111221222112222222333
+plan -2  33221111222112221222222222223343
+plan -1  33322122222222222332222322233444
+plan 0   33332222222222333333223333333444
+plan 1   33332222333223333333333333344444
+plan 2   44333233333333339gg3333222444444
+plan 3   444433333333333AA9gg332224444444
+plan 4   4444433222333ggg99gg332224444444
+plan 5   444444222333gggg9gg9333222444444
+plan 6   4444442555556ggggggg333222444444
+plan 7   44444455566666555555533522556444
+plan 8   54444566666676666556655552666654
+plan 9   65555566666777666666655655666664
+plan 10  65555677777777777667666666777665
+plan 11  76666677777777777777766666777776
+plan 12  76666777777777777777777766777776
+plan 13  77776777777777777777777777777777
+plan 14  77777777777777777777777777777777
+plan 15  77777777777777777777777777777777
+plan 16  77777777777777777777777777777777
+plan 17  77777777777777777777777777777777
+
+wedge 60 -9 sw 1  86 -9 se 1  88 -9 se 2  61 -8 sw 1  85 -8 se 1  90 -8 sw 2  73 -7 se 1
+wedge 83 -7 sw 1  63 -6 sw 1  68 -6 se 1  70 -6 sw 1  75 -6 sw 1  79 -6 sw 1  80 -6 se 1
+wedge 87 -6 se 2  88 -6 se 3  64 -5 sw 1  65 -5 se 1  71 -5 sw 1  90 -5 sw 3  62 -4 sw 2
+wedge 78 -4 sw 2  81 -4 se 2  83 -4 sw 2  85 -4 se 2  72 -3 se 2  79 -3 sw 2  80 -3 se 2
+wedge 87 -3 se 3  61 -2 sw 3  63 -2 sw 2  66 -2 se 2  70 -2 sw 2  71 -2 se 2  75 -2 sw 2
+wedge 62 -1 sw 3  64 -1 sw 2  75 -1 se 3  78 -1 sw 3  81 -1 se 3  83 -1 sw 3  88 -1 nw 3
+wedge 79 0 sw 3  80 0 se 3  63 1 sw 3  66 1 se 3  70 1 sw 3  71 1 se 3  86 1 nw 3
+wedge 60 2 ne 3  64 2 sw 3  75 2 ne g  78 2 sw g  82 2 nw 3  76 3 ne g  79 3 sw g
+wedge 84 3 nw 2  63 4 ne 3  66 4 nw 3  68 4 se 3  71 4 se g  76 4 se g  79 4 nw g
+wedge 81 4 sw 3  70 5 ne g  75 5 se g  78 5 nw g  65 6 se 5  71 6 ne g  79 6 nw g
+wedge 64 7 se 5  67 7 se 6  72 7 ne g  73 7 nw g  74 7 ne g  75 7 nw g  76 7 ne g
+wedge 77 7 nw g  81 7 se 5  83 7 sw 5  86 7 se 6  88 7 sw 6  60 8 sw 5  63 8 se 5
+wedge 70 8 se 7  72 8 sw 7  76 8 sw 6  77 8 se 6  89 8 sw 6  64 9 se 6  73 9 sw 7
+wedge 80 9 sw 6  81 9 se 6  83 9 sw 6  84 9 se 6  60 10 sw 6  63 10 se 6  76 10 sw 7
+wedge 77 10 se 7  79 10 sw 7  90 10 sw 6  64 11 se 7  80 11 sw 7  60 12 sw 7  83 12 sw 7
+wedge 90 12 sw 7  63 13 sw 7
+
+cave 73 3
+cave 76 1
+decided 73 3 the cave is entered by touching its mouth
+decided 76 1 the cave is entered by touching its mouth
+stone 69.7 6.6 0.6  70.4 2.7 0.6  80.7 7.6 0.53  74.7 8.7 0.56  71.7 2.4 0.44  80.4 1.4 0.44  74.5 0.4 0.61  73.5 2.7 0.57  79.5 2.5 0.8  71.4 8.5 0.53
+stone 79.7 8.5 0.83  69.4 5.6 0.68  79.4 1.4 0.6  80.5 4.6 0.68  75.5 4.7 0.53  75.6 1.5 0.58
+tree 59 -9  59 -6  59 -5  59 -4  59 10  59 11  59 13  59 15  59 16  60 -8  60 -5  60 -4  60 13  60 14  60 15
+tree 60 16  60 17  61 -7  61 -6  61 -5  61 -4  61 -3  61 11  61 12  61 13  61 17  62 -5  62 -3  62 13  62 16
+tree 63 0  63 11  63 14  63 15  64 -3  64 -2  64 12  64 13  64 14  64 15  65 -3  65 -2  65 9  65 13  65 14
+tree 65 17  66 9  66 10  66 13  66 15  66 16  66 17  67 -2  67 -1  67 0  67 4  67 12  67 15  67 16  67 17
+tree 68 -4  68 -3  68 -1  68 0  68 7  68 9  68 10  68 12  68 13  68 14  68 15  68 16  68 17  69 -6  69 -5
+tree 69 -2  69 7  69 8  69 9  69 11  69 15  70 -4  70 -1  70 7  70 10  70 11  70 14  70 16  71 -3  71 -1
+tree 71 0  71 8  71 12  71 17  72 -6  72 -5  72 -2  72 -1  72 0  72 10  72 11  72 12  72 15  72 16  72 17
+tree 73 -4  73 -3  73 10  73 13  73 15  73 17  74 -7  74 -5  74 -1  74 8  74 9  74 14  74 16  74 17  75 -5
+tree 75 9  75 12  75 14  75 15  75 16  76 -6  76 -5  76 -2  76 11  76 12  76 14  76 15  76 17  77 -7  77 -6
+tree 77 -5  77 -3  77 9  77 13  77 14  77 15  77 16  78 -7  78 -6  78 -3  78 8  78 9  78 10  78 14  78 15
+tree 79 -1  79 9  79 11  79 12  79 13  79 15  80 -4  80 -2  80 -1  80 10  80 14  80 15  81 -6  81 -5  81 -3
+tree 81 -2  81 10  81 11  81 13  81 15  81 17  82 -5  82 -3  82 5  82 6  82 11  82 13  82 15  82 16  83 3
+tree 83 4  83 5  83 11  83 13  84 -5  84 -4  84 -3  84 -2  84 -1  84 5  84 7  84 8  84 10  84 11  84 12
+tree 84 14  84 15  84 17  85 -7  85 -2  85 9  85 10  85 11  85 12  85 13  85 17  86 -7  86 -6  86 -3  86 9
+tree 86 12  87 -7  87 -5  87 -4  87 9  87 12  87 14  87 16  88 8  88 11  88 16  89 -8  89 9  89 10  89 11
+tree 89 12  89 15  89 17  90 -9  90 -7  90 -6  90 13  90 14  90 15  90 16

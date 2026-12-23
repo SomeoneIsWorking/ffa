@@ -493,6 +493,7 @@ for _, kind in ipairs(StageRecords.INVENTED_PLANTS) do Parser[kind] = plants(kin
 for kind, read in pairs(require("love.world.stage_records_heights")) do Parser[kind] = read end
 
 require("love.world.stage_records_works")(Parser, key, picture)
+require("love.world.stage_masonry").register(Parser)
 
 StageRecords.read = Parser
 

@@ -1,0 +1,71 @@
+# The bridge over the Kraken's water: map $01, rooms (0..1, 7), designed by hand (docs/plans/0188-hand-designed-3d-map.md, README.md beside this file).
+# A cavern with a lake in it, a plank bridge from wall to wall, and stairs down from $0B(3,2). The Kraken rises here. When it is beaten the rubble at (18, 58) falls away from a cave, the way out to $00(0,14).
+#
+# How FFA's picture was read
+# - Three tiles of stairs: the ledge they come from lies three over the bridge.
+# - $29 is a bridge of planks, $11 the water. The black over the water is the cavern going on, and the points in it ($43, $44) hang from its roof.
+# What was decided
+# - The water lies three under the bridge. The far wall stands over it with two wide mouths, and the lake runs in.
+stage kraken-bridge map=01 rooms=0,7:1,7 origin=-11,42 colours=hillside apart=1
+
+colour bridge  $29 $56 $57
+colour grotto  $41 $33 $42 $05
+colour castle  $0c $55 $54 $6c $58
+colour cloud   $5c
+colour path    $49
+
+#    letter name          level picture row ground
+area L kraken-bridge-ledge    0      $05  0   walk
+area h kraken-bridge-high     3      $05  2   walk
+area v kraken-bridge-lake     -3     $17  -   water
+area H kraken-bridge-high-rock 6      $0c  -   rock face=$41
+area W kraken-bridge-far-rock 8      $0c  -   rock face=$41
+area m kraken-bridge-rock-wall 4      $0c  -   rock face=$41
+area 1 kraken-bridge-rock1    1      $41  -   rock growth=scree
+area 2 kraken-bridge-rockm1   -1     $41  -   rock growth=scree
+area 3 kraken-bridge-rock0h5  0.5    $41  -   rock growth=scree
+area 4 kraken-bridge-rockm2   -2     $41  -   rock growth=scree
+
+plan 42  WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW
+plan 43  WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW
+plan 44  WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW
+plan 45  WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW
+plan 46  WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW
+plan 47  WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW
+plan 48  WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW
+plan 49  WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW
+plan 50  WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW
+plan 51  WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW
+plan 52  HHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHH
+plan 53  HHHHHHHHHHHHHHHHHHvvHHHvvHHHHHHHHHHHHHHHHH
+plan 54  HHHHHHHHHHHHHHHHHvvvvvvvvvHHHHHHHHHHHHHHHH
+plan 55  HHHHHHHHHHHhhhHvvvvvvvvvvvvvHHHHHHHHHHHHHH
+plan 56  HHHHHHHHHHHhhhHvvvvvvvvvvvvvHmHHHHHHHHHHHH
+plan 57  HHHHHHHHHHHmhmmvvvvvvvvvvvvvHmHHHHHHHHHHHH
+plan 58  HHHHHHHHHHHm3m1vvvvvvvvvvvvv1LHHHHHHHHHHHH
+plan 59  HHHHHHHHHHmHLLvvvvvvvvvvvvvvvLmmHHHHHHHHHH
+plan 60  HHHHHHHHHHm2L22vvvvvvvvvvvvv22mmHHHHHHHHHH
+plan 61  HHHHHHHHHH44442vvvvvvvvvvvvv2222HHHHHHHHHH
+plan 62  HHHHHHHHHH44444vvvvvvvvvvvvv4444HHHHHHHHHH
+plan 63  HHHHHHHHHH44444vvvvvvvvvvvvv4444HHHHHHHHHH
+plan 64  HHHHHHHHH444444vvvvvvvvvvvvv4444HHHHHHHHHH
+plan 65  HHHHHHHHH444444vvvvvvvvvvvvv44444HHHHHHHHH
+plan 66  HHHHHHHHH444444vvvvvvvvvvvvv44444HHHHHHHHH
+plan 67  HHHHHHHHH444444444vvvvvvvvvv44444HHHHHHHHH
+plan 68  HHHHHHHHH444444444vvvvvvv44444444HHHHHHHHH
+plan 69  HHHHHHHHH444444444vvvvvvv44444444HHHHHHHHH
+plan 70  HHHHHHHHH444444444vvvvvvv44444444HHHHHHHHH
+plan 71  HHHHHHHHH444444vvvvvvvvvvvvv44444HHHHHHHHH
+plan 72  HHHHHHHHH444444vvvvvvvvvvvvv44444HHHHHHHHH
+
+wedge 0 57 ne h  2 57 nw h  3 58 se v  0 60 ne L  2 60 nw L  17 60 nw v  19 60 sw 2
+wedge 6 67 ne v  14 68 nw v  6 70 se v
+
+climb stairs 1 57 h L depth=1
+span 3 17 59 L
+cave 7 52 width=2
+cave 12 52 width=2
+cave 18 57
+seal rubble $51 18 58
+stone 3.7 62.5 0.36  18.4 61.5 0.36  19.3 61.5 0.67  1.5 58.5 0.7  1.7 62.6 0.53  0.5 62.3 0.6  2.5 61.4 0.63  -0.5 61.4 0.39  17.7 61.3 0.54  18.5 60.4 0.51
+stone 17.5 58.4 0.59  1.7 61.5 0.78  -0.7 62.6 0.7  3.3 61.6 0.39  0.6 61.7 0.7  3.7 60.7 0.37  20.3 61.6 0.65  2.5 62.6 0.76

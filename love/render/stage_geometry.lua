@@ -27,6 +27,7 @@ local StageSnow = require("love.render.stage_snow")
 local StageTown = require("love.render.stage_town")
 local StageRoom = require("love.render.stage_room")
 local StageVillage = require("love.render.stage_village")
+local StageMasonry = require("love.render.stage_masonry")
 local StageVine = require("love.render.stage_vine")
 local KitThings = require("love.render.kit_things")
 local StageWorks = require("love.render.stage_works")
@@ -81,7 +82,7 @@ function Builder:height(x, z)
     local castle = self.castles[Stage.key(cell_x, cell_z)]
     local wall = castle and StageCastle.height(castle, x, z)
     if wall then return area.level + wall end
-    return area.level
+    return StageMasonry.height(self.masses[Stage.key(cell_x, cell_z)], x, z) or area.level
 end
 
 -- The ground's height where water may lap at it: what hangs in the air over the water is no bank.
@@ -373,16 +374,19 @@ function Builder:dressing_key(art)
     return table.concat(tiles, " ")
 end
 
+-- Invented ground past the stage's rooms, such as the foot of a stair, is in no picture.
 function Builder:each_walked(visit)
     for _, at in ipairs(self.cells) do
         local area = at.cell.area
-        if area.kind == "walk" and not at.cell.corner then visit(at.x, at.z - area.row, at.z, area) end
+        if area.kind == "walk" and not at.cell.corner and self.stage:has_room(math.floor(at.x / 10), math.floor((at.z - area.row) / 8)) then
+            visit(at.x, at.z - area.row, at.z, area)
+        end
     end
 end
 
 -- The files that model plants, each kind in one of them.
 local PLANT_MODELS = { StageModels, StageGrove, StageSnow, StageFrost, StageHighland, StageMarsh, StageMire, StageShore, StageVillage, StageTown, StageWorks,
-    StageHeights }
+    StageHeights, StageMasonry.SEALS }
 
 function Builder:plant(plant, vertices)
     for _, models in ipairs(PLANT_MODELS) do
@@ -402,7 +406,10 @@ function Builder:dressing(art)
     if art.base then
         self:each_walked(function(x, row, z, area)
             local tile = TerrainArtGeometry.source_metatile(art, x, row)
-            if tile ~= TerrainArtGeometry.source_metatile(art.base, x, row) then
+            local rises = StageMasonry.changed(self, tile)
+            if tile ~= TerrainArtGeometry.source_metatile(art.base, x, row) and rises then
+                rises(self, { x = x, z = z, y = area.level }, vertices)
+            elseif tile ~= TerrainArtGeometry.source_metatile(art.base, x, row) and not StageMasonry.sealed(self.stage, x, z) then
                 local function corner(along, down)
                     self:vertex(self.own + tile, x + along, area.level + 1 / 128, z + down, along, down,
                         self:light(x + 0.5, area.level, z + 0.5), vertices)
@@ -419,7 +426,7 @@ function StageGeometry.field(stage, art)
     -- The outdoor pictures are map $00's own; a room's furniture uses its whole pictures.
     local atlas = stage.indoors and TerrainArtGeometry.atlas(art) or TerrainArtGeometry.atlas(art, StageGeometry.CUTOUTS,
         StageGeometry.LIGHTENED, StageGeometry.MASKED)
-    local field = { stage = stage, atlas = atlas, metatiles = art.metatiles, samples = {}, huts = {}, castles = {}, stairs = {},
+    local field = { stage = stage, atlas = atlas, metatiles = art.metatiles, samples = {}, huts = {}, castles = {}, masses = StageMasonry.masses(stage), stairs = {},
         fall_faces = {}, falls = {}, caves = {}, inks = {}, own = art.own or 0 }
     local lowest, highest = math.huge, -math.huge
     for _, area in pairs(stage.named) do
@@ -449,6 +456,7 @@ function StageGeometry.field(stage, art)
             for z = castle.z - castle.depth + 1, castle.z + 1 do field.castles[Stage.key(x, z)] = castle end
         end
     end
+    for _, work in ipairs(stage.masonry) do field.highest = math.max(field.highest, work.y1) end
     for _, cave in ipairs(stage.caves) do
         for x = cave.x, cave.x + cave.width - 1 do field.caves[Stage.key(x, cave.z)] = cave end
     end
@@ -530,6 +538,7 @@ function StageGeometry.chunks(field)
     stand(stage.pools, StageMarsh, "pool", "x")
     stand(stage.caves, StageCave, "cave", "x")
     stand(stage.skulls, StageSkull, "skull", "x")
+    stand(stage.masonry, StageMasonry.MODELS, nil, "x")
     stand(stage.footbridges, StageFootbridge, "footbridge", "x0")
     return chunks
 end
@@ -551,7 +560,8 @@ local function draw_cell(chunk, x, z, cell)
         StageModels.grass(chunk, x, z, cell.area.level, chunk:light(x + 0.5, cell.area.level, z + 0.6))
     end
     local grow = cell.area.growth and not cell.corner and (StageMarsh.GROWTHS[cell.area.growth] or StageMire.GROWTHS[cell.area.growth]
-        or StageShore.GROWTHS[cell.area.growth] or StageForest.GROWTHS[cell.area.growth] or StageHeights.GROWTHS[cell.area.growth])
+        or StageShore.GROWTHS[cell.area.growth] or StageForest.GROWTHS[cell.area.growth] or StageHeights.GROWTHS[cell.area.growth]
+        or StageMasonry.GROWTHS[cell.area.growth])
     if grow then grow(chunk, x, z, cell.area.level) end
     StageFringe.edge(chunk, x, z, cell)
     if cell.area.top == StageSnow.GROUND and not cell.corner then StageSnow.ground(chunk, x, z, cell.area.level) end

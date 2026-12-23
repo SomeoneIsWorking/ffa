@@ -69,6 +69,11 @@ palette masonry  #eceaf0 #b4b3c4 #716f8a #25232f
 palette slate    #dfeaf8 #7f9cd0 #42568e #171c38
 # Glazed domes of the palace in the sands: sea green, against the sand's orange.
 palette glaze    #e4f8ec #5cc0ac #267c80 #0e3440
+# The columned halls: warm marble, their stars of bronze, their banners a deep sacred blue as Wendel's roofs are.
+palette marble   #f4ecdd #d0c2b0 #94838a #2c2436
+palette bronze   #fbe9a8 #dca64c #8a582e #2e1a14
+# Cloud seen from above: white, its hollows a morning blue.
+palette cloud    #ffffff #dbe7f5 #a9bfdf #5f719c
 # Trees: deep pine green, darker than the meadow so a tree line reads as a wall.
 palette pine     #e2f2c4 #7cb45c #2e6a3a #0c2212
 # Caves: cool violet stone.
@@ -109,6 +114,7 @@ palette sump     #cfe8dc #5fa49c #2c6470 #0c2430
 map * grass=meadow path=tilled rock=stone vine=pine water=lake lava=clay bridge=timber stairs=stone
 map * floor=hearth wall=timber tree=pine bush=meadow boulder=stone house=clay house-face=timber fixture=timber
 map * palm=frond vapour=venom
+map * marble=marble star=bronze cloud=cloud grotto=cavern
 map * castle=masonry slate=slate snow=drift
 map * glaze=glaze thatch=thatch char=char
 map * bloom=bloom sedge=sedge marshleaf=bogleaf strand=strand nacre=nacre

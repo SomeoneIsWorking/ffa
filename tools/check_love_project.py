@@ -45,6 +45,7 @@ LUA_FILES = (
     "love/app/hillside_walk_selftest.lua",
     "love/app/stage_design_selftest.lua",
     "love/app/dungeon_selftest.lua",
+    "love/app/stage_story_selftest.lua",
     "love/app/dungeon_sheet.lua",
     "love/world/dungeon.lua",
     "love/world/kit_tiles.lua",
