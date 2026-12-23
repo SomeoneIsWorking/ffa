@@ -93,6 +93,11 @@ map $00 rooms x 6-8, y 3-5, the area that does hold the hut, the vines and the w
      snow hut, and the castle, which is the gatehouse of Ish (its door loads $0F(3,7)). The planks in the bay are the Chocobot's landing, built
      as a pier. High rock north of a walk is no trouble; rock south of one stays under 1.6 levels a cell, or it hides the player.
      Open: Ish has no authored rooms, so its door stops the game; so does stepping on the pier (`script_0474`, Chocobot modes not ported).
+   - East done 2026-12-23 (`00-east.stage`): the desert's end over the gorge, the lake and its streams, two caves, the upland (level 4, row 3),
+     the snowfield's southern end, the castle on its plateau (9, row 7) and the hut's field. The low river (-3.25) now ends: it goes under the
+     mountain through a cave. New records: `cave`, `footbridge`; snow lips, snowy shrubs and pines are `love/render/stage_frost.lua`.
+     Open: FFA's shrubs now block as they do in FFA, so the way from the meadow to Topple goes round through rooms (11,8), (10,8) and (9,8), and
+     the last two have no ground yet. Until they are designed Topple cannot be walked to and `authored_reach_selftest` fails.
 
 ### Heights across the world (2026-12-23)
 

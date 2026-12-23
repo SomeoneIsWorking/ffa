@@ -1,11 +1,11 @@
 ---
 id: 185
 title: 00(9,5)'s cave mouth cannot be entered on foot
-status: open
+status: resolved
 symptom: The player cannot walk onto 00(9,5)'s touch (6,4) (script_039b), so 0D(0,5) is reached only through the cave from 0D(0,7) or by script_039b's own load.
 tags: love,world,terrain,maps,S005,S015
 created: 2026-10-09
-updated: 2026-10-09
+updated: 2026-12-23
 state-items: S005, S015
 ---
 
@@ -23,3 +23,8 @@ spawn's region.
 ## Gap
 
 Find how AoM reaches this ground, if it does, before authoring anything here (G001).
+
+## Resolution
+
+The room is hand-designed (data/diorama/stages/00-east.stage): the ledge before the mouth is walked to from the
+hillside's far ledge down FFA's vine, and touching the mouth loads 0D(0,5).

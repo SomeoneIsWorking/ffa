@@ -4,7 +4,7 @@
 -- `decided` record lets one picture cell differ, with its reason. It prints every difference, by sheet, then fails.
 local Activation = require("love.app.room_story_activation_selftest")
 local Stage = require("love.world.stage")
-local StageModels = require("love.render.stage_models")
+local StageRecords = require("love.world.stage_records")
 local TerrainArtGeometry = require("love.render.terrain_art_geometry")
 local TileMutation = require("love.game.room_tile_mutation")
 
@@ -15,7 +15,6 @@ local OVERWORLD = 0x00
 local STEP = 1.2
 -- A gap between two sheets is at most this wide; wider empty land is a room nobody has designed yet.
 local GAP = 6
-local PLANTS = { "tree", "aloe", "bush", "post", "palisade", "palm", "fellable", "thorn" }
 -- Differences printed for each sheet.
 local SHOWN = 60
 
@@ -30,7 +29,9 @@ function Selftest.differences(app, stage)
     local art, words = app.room_art_runtime:current(), app.map_collision.metatile_attributes
     local found, compared, decided = {}, 0, 0
     local kinds = {}
-    for _, kind in ipairs(PLANTS) do kinds[StageModels.PICTURES[kind]] = kind end
+    for kind, tile in pairs(StageRecords.PLANTS) do
+        if kind ~= "entrance" then kinds[tile] = kind end
+    end
     local function differ(sheet, ...)
         found[#found + 1] = string.format("[%s] ", sheet) .. string.format(...)
     end
