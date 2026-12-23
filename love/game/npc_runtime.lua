@@ -127,7 +127,8 @@ function NpcRuntime:_reward(target, chest_selections)
     self.last_death_reward = reward
     if target.kind == "source_npc" then
         chest_selections[#chest_selections + 1] = {
-            object_id = target.object_id,
+            object_id = target.object_id, direction = target.direction, collision_flags = target.collision_flags,
+            script_index = target.definition and target.definition.script_index,
             selection = self:select_death_chest(target, reward.drop_roll_hit == true),
         }
     end

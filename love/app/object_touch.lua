@@ -36,14 +36,12 @@ local function talk_targets(lifecycle)
     return targets
 end
 
+-- What is pushed out of the room's picture, or off its floor, goes there all the same: FFA asks no tile (03:460F sets
+-- wMainGameStateFlags bits 1-3 for the move). It keeps its height.
 local function place(app, room, target, source)
     local position = app.world:position_from_source(room, source)
-    if not position then
-        return failure(string.format("object $%02x moved to source (%d,%d) with no authored floor",
-            target.object_id, source.x, source.y))
-    end
+        or { x = room.x * 10 + source.x / 16, y = target.position.y, z = room.z * 8 + source.y / 16 }
     target.position, target.y = position, position.y
-    return { ok = true }
 end
 
 -- Runs the script the touched object carries, or its scripted chest's; `side` is the player's side of it.
@@ -70,8 +68,7 @@ local function face_off(app, room, target, before, side, stepped)
     if not player or not app.simulation:place(player) then
         return failure("script-on-touch player snap has no authored floor")
     end
-    local moved = place(app, room, target, placed.object_source)
-    if not moved.ok then return moved end
+    place(app, room, target, placed.object_source)
     target.direction = placed.object_facing
     if not stepped then return { ok = true, touched = true, started = false } end
     local started = ObjectTouch.start_script(app, target, side)
@@ -100,8 +97,7 @@ function ObjectTouch.after_move(app, before, stepped)
             if decided.action == "script" then
                 return face_off(app, room, target, from, decided.direction, stepped)
             end
-            local moved = place(app, room, target, { x = at.x + decided.delta.x, y = at.y + decided.delta.y })
-            if not moved.ok then return moved end
+            place(app, room, target, { x = at.x + decided.delta.x, y = at.y + decided.delta.y })
             target.object_direction_byte = decided.object_direction
             -- call_03_4e15: what it was doing is over and it chooses anew on its next tick.
             target.action_dropped, target.behavior_delay = true, 1

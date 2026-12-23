@@ -17,7 +17,7 @@ listed stays as FFA does it.
 | Ordinary locked door | opens only with a Key held in hand | "Locked. Use a Key?" Yes / No; Yes spends one use from the pack; with no Key, FFA's "Locked." | `love/app/locked_door.lua` |
 | Door with a key of its own (Bone, Bronze) | the key must be held | opens for whoever carries the key, without a question; without it "Locked. Needs a special key." | `love/app/locked_door.lua` |
 | Other scripts that ask for an item in hand | the item must be equipped | carrying it is enough; a weapon or armour must still be worn | `love/game/script_events.lua` `_holds_all` |
-| Mattock | equipped as the item, then used | a button of its own. It does nothing unless a rock it can break is in front, so a wrong press wastes no use | `love/app/mattock_button.lua` |
+| Mattock | equipped as the item, then used | a button of its own. It does nothing unless a rock or a secret wall it can break is in front, so a wrong press wastes no use | `love/app/mattock_button.lua` |
 | Weapon change | in the menu | hold the wheel's button, point, let go; the game stands still meanwhile | `love/game/quick_wheel.lua`, `love/render/quick_wheel.lua` |
 | Spell change | in the menu | a second wheel; casting has had its own button since the spells were ported | same |
 

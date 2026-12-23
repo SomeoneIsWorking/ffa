@@ -4,6 +4,7 @@
 local BossFight = require("love.app.boss_fight")
 local BossTick = require("love.app.boss_tick")
 local LiveTiles = require("love.app.live_tiles")
+local NpcDeathScript = require("love.app.npc_death_script")
 local ObjectTouch = require("love.app.object_touch")
 local PlayerAttack = require("love.app.player_attack")
 local PlayerContact = require("love.app.player_contact")
@@ -34,6 +35,7 @@ local function tick_actors(app)
     local settled = app.room_session:settle_actors(npc_update.chest_selections, app.npc_runtime,
         app.simulation.position)
     assert(settled.ok, settled.error)
+    NpcDeathScript.queue(app, npc_update.chest_selections)
     for _, request in ipairs(npc_update.spawn_requests) do
         local spawned = app.projectile_runtime:spawn(request, app.simulation.position)
         assert(spawned.ok, spawned.error)

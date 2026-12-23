@@ -20,7 +20,7 @@ local function find(player, name)
         menu.page = candidate
         for row, entry in ipairs(menu:entries()) do
             local definition = player.app.inventory[definitions][entry.id]
-            if definition and definition.name:gsub("%s+$", "") == name then
+            if definition and definition.name:match("^%s*(.-)%s*$") == name then
                 menu.page, menu.cursor = page, cursor
                 return candidate, row, entry
             end
@@ -71,8 +71,25 @@ local function tile_word(player, x, z, tile_x, tile_y)
         { x = x, z = z }, tile_x * 2, tile_y * 2)
 end
 
+-- A tile that runs a script: stairs, a switch.
+local STAIRS = 0x8000
+
+-- Steps on a floor switch until the tile it changes is another one. FFA's floors ask nothing of a hero who blinks.
+function Skills:switch(x, z, tile_x, tile_y, shows_x, shows_y)
+    local before = tile_word(self, x, z, shows_x, shows_y)
+    if before >= STAIRS then return end -- trodden on already
+    for _ = 1, 6 do
+        self:clear()
+        for _ = 1, 200 do if self.app.player_hurt.timer == 0 then break end self:tick() end
+        self:take(x, z, tile_x, tile_y, function() return tile_word(self, x, z, shows_x, shows_y) ~= before end)
+        if tile_word(self, x, z, shows_x, shows_y) ~= before then self:forget() self:say("a switch at (%d,%d)", tile_x, tile_y) return end
+    end
+    self:fail("the switch (%d,%d) of (%d,%d) does nothing", tile_x, tile_y, x, z)
+end
+
 -- Clears a rock or a tree: goes beside the tile, faces it and uses the weapon ("z") or the item ("c") until it changes.
-function Skills:clear_tile(x, z, tile_x, tile_y, button)
+-- A fight on the way may have changed the weapon in hand.
+function Skills:clear_tile(x, z, tile_x, tile_y, button, weapon)
     local target = self:spot(x, z, tile_x, tile_y)
     local before = tile_word(self, x, z, tile_x, tile_y)
     for _, side in ipairs(SIDES) do
@@ -81,12 +98,14 @@ function Skills:clear_tile(x, z, tile_x, tile_y, button)
         if off and not short then
             self:forget()
             for _ = 1, 8 do
+                if weapon then self:equip(weapon) end
                 self:tick(side[3])
                 self:tick(side[3])
                 self:tick(button)
                 for _ = 1, 40 do self:tick() end
                 if self:busy() then self:settle() end
                 if tile_word(self, x, z, tile_x, tile_y) ~= before then
+                    self:forget()
                     self:say("the way is clear at (%d,%d)", tile_x, tile_y)
                     return true
                 end
@@ -98,10 +117,29 @@ function Skills:clear_tile(x, z, tile_x, tile_y, button)
     self:fail("tile (%d,%d) of (%d,%d) does not give way", tile_x, tile_y, x, z)
 end
 
+-- Swings the Chain at a post from a tile, over whatever lies between.
+function Skills:chain(x, z, tile_x, tile_y, button)
+    for _ = 1, 6 do
+        self:walk(self:spot(x, z, tile_x, tile_y), 0.3)
+        self:equip("Chain")
+        local from = self.app.simulation.position
+        self:tick(button)
+        self:tick(button, "z")
+        for _ = 1, 90 do self:tick() end
+        local at = self.app.simulation.position
+        if math.abs(at.x - from.x) + math.abs(at.z - from.z) > 1.5 then self:forget() self:say("the chain pulls the hero over") return end
+    end
+    self:fail("the chain finds no hold from (%d,%d) of (%d,%d)", tile_x, tile_y, x, z)
+end
+
 -- Opens the room's story chest, by walking into it.
 function Skills:open_chest(what)
     for _ = 1, 120 do if self:person() then break end self:tick() end
-    self:talk()
+    -- A fight may have run into the chest already.
+    for _ = 1, what and 4 or 1 do
+        if what and self:has(what) then break end
+        self:talk()
+    end
     if what and not self:has(what) then self:fail("the chest does not give %s", what) end
     self:say("found %s", what or "something")
 end

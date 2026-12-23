@@ -5,7 +5,8 @@ local Reach = require("love.game.navigation_reach")
 local Route = {}
 
 local KEY_DOOR = 5
--- A wall or a shut door whose other side is a way: it opens when the room's enemies are beaten.
+-- A wall or a shut door whose other side is a way: the Mattock breaks it (love/app/npc_death_script.lua), or beating the
+-- room's enemies opens it.
 local WON, OTHER_SIDE = { [2] = true, [9] = true }, { 2, 1, 4, 3 }
 local STEPS = { { 1, 0 }, { -1, 0 }, { 0, -1 }, { 0, 1 } }
 
@@ -75,13 +76,13 @@ function Route:ways(map, x, z, here)
             local cost = byte == KEY_DOOR and (self:has("Key") and 8 or 1000) or 1
             ways[#ways + 1] = { to = { map, nx, nz }, cost = cost, side = bytes and index }
         elseif beyond and (back == 0 or back == 1) then
-            ways[#ways + 1] = { to = { map, nx, nz }, cost = 30, side = index, won = true }
+            ways[#ways + 1] = { to = { map, nx, nz }, cost = (byte == 9 or self:has("Mattok")) and 8 or 60, side = index, won = true }
         end
     end
     for _, touch in ipairs(record.touch_scripts or {}) do
         local to = destination(touch)
         if to and self:record_of(to.map, to.x, to.z) then
-            ways[#ways + 1] = { to = { to.map, to.x, to.z }, cost = 2, touch = touch, from = { map, x, z } }
+            ways[#ways + 1] = { to = { to.map, to.x, to.z }, cost = 8, touch = touch, from = { map, x, z } }
         end
     end
     return ways
@@ -89,7 +90,7 @@ end
 
 function Route:passable_on(map, x, z, index, byte)
     if self:here().map == map then return self:passable(x, z, index, byte) end
-    return byte ~= 2 and byte ~= 12 and byte % 0x80 ~= 9
+    return byte ~= 2 and byte ~= 12 and byte ~= 9
 end
 
 -- The first way to take from here to the room, or nil.
@@ -145,14 +146,21 @@ function Route:plan(map, x, z, struck)
     return first, start
 end
 
--- Beats the room's enemies for the door they keep shut.
-function Route:win_door(side)
+-- Opens a side that looks shut: beats the room's enemies, then takes the Mattock to the wall.
+function Route:win_door(index)
+    local here, side = self:here().room, self:side(index)
+    local function open() return math.floor(self.app.room_session.doors.states / 2 ^ (index - 1)) % 2 == 1 end
     self:clear()
-    for _ = 1, 120 do
-        if math.floor(self.app.room_session.doors.states / 2 ^ (side - 1)) % 2 == 1 then return true end
-        self:tick()
+    for try = 1, 4 do
+        if open() then self:say("a hidden way opens") return true end
+        self:walk({ x = here.x * 10 + side.x, z = here.z * 8 + side.z + (side.dx ~= 0 and (try % 2) * 0.5 - 0.5 or 0) }, 0.3)
+        for _ = 1, 20 do self:tick(side.key) end
+        self:tick(side.key, "s")
+        for _ = 1, 90 do self:tick() end
+        if self:busy() then self:settle() end
+        if #self:enemies() > 0 then self:clear() end
     end
-    return false
+    return open()
 end
 
 -- To a room of any map.

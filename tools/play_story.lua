@@ -32,7 +32,8 @@ app:update(App.FIXED_STEP_SECONDS)
 app.input:keyreleased("z")
 local player = Player.new(app)
 local chapters = require("tools.story.chapters")
-for index = 1, math.min(tonumber(arg[1]) or #chapters, #chapters) do
+local last = math.min(tonumber(arg[1]) or #chapters, #chapters)
+for index = 1, last do
     local chapter = chapters[index]
     player:say("-- %s", chapter.name)
     local ok, problem = xpcall(function() chapter.play(player) end, function(e) return type(e) == "string" and e:find("^STUCK") and e or debug.traceback(e) end)
@@ -45,5 +46,5 @@ for index = 1, math.min(tonumber(arg[1]) or #chapters, #chapters) do
         os.exit(1)
     end
 end
-print(string.format("played %d chapters in %d ticks (%.0f minutes of play); healed %d times", #chapters, player.ticks,
+print(string.format("played %d chapters in %d ticks (%.0f minutes of play); healed %d times", last, player.ticks,
     player.ticks / 59.7 / 60, player.helped))
