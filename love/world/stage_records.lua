@@ -118,6 +118,9 @@ function Parser.climb(stage, row, where)
     assert(climb.kind == "vine" and depth == 0 or climb.kind == "stairs", where .. ": unknown climb " .. climb.kind)
     assert(stage:area_at(x, z) == top and stage:area_at(x, z + 1 + depth) == bottom,
         where .. ": climb does not stand between its two areas")
+    for step = 1, depth do
+        assert(stage:area_at(x, z + step).level <= top.level - (top.level - bottom.level) * step / depth, where .. ": rock lies on the stairs at " .. x .. "," .. z + step)
+    end
     assert(climb.last_row - climb.first_row + 1 == top.level - bottom.level,
         where .. ": climb's picture rows are not its drop")
     stage.climbs[#stage.climbs + 1] = climb

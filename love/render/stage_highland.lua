@@ -8,73 +8,37 @@ local PICTURES = StageModels.PICTURES
 local chance, painted, polygon, scaled = StageModels.chance, StageModels.painted, StageModels.polygon, StageModels.scaled
 -- FFA's bridge from west to east, and its bed of flowers.
 local DECK, FLOWERS = 0x29, 0x4A
-local PIXEL = 1 / 16
 
 StageHighland.ivy = require("love.render.stage_vine").vine
 
--- The bridge: planks laid across two long beams, a rail on posts each side, and struts down to the rock at both ends.
-local PLANKS, THICK, BEAM = 4, 0.12, 0.22
-local RAIL = { high = 0.62, post = 0.06, thick = 0.1 }
--- How far down the bank a strut stands, and how far along the bridge it reaches.
-local STRUT = { down = 1.7, reach = 1.2, wide = 0.16 }
+-- FFA's bridge in pixels: its three uneven slats, first and last column, between which darker ones lie deeper; they run from cord to cord.
+local SLATS, SPLIT = { { 1, 4 }, { 6, 10 }, { 12, 15 } }, 1 / 16
+local RAISED, DEEP = 0.07, 0.2
 
 local function plate(builder, number, light, x0, y0, x1, y1, z)
     painted(builder, PICTURES.wall, number, light, { { x0, y0, z }, { x1, y0, z }, { x1, y1, z }, { x0, y1, z } })
 end
 
-local function rail(builder, span, z)
-    local length = span.x1 + 1 - span.x
-    for part = 0, length * 2 - 1 do
-        local x0, x1 = span.x + part / 2, span.x + (part + 1) / 2
-        local light = builder:light((x0 + x1) / 2, span.y + RAIL.high, z + 0.1)
-        local y = span.y + RAIL.high
-        plate(builder, 2, light, x0, y - RAIL.thick, x1, y, z)
-        plate(builder, 3, light, x0, y - RAIL.thick - 0.03, x1, y - RAIL.thick, z)
-        painted(builder, PICTURES.wall, 0, light, { { x0, y, z }, { x1, y, z }, { x1, y, z - 0.1 }, { x0, y, z - 0.1 } })
-    end
-    for post = 0, length do
-        local x = span.x + post
-        local light = builder:light(x, span.y + 0.4, z + 0.1)
-        plate(builder, 3, light, x - RAIL.post - 0.03, span.y - 0.3, x + RAIL.post + 0.03, span.y + RAIL.high + 0.12, z + 0.01)
-        plate(builder, 1, light, x - RAIL.post, span.y - 0.27, x + RAIL.post, span.y + RAIL.high + 0.1, z + 0.02)
-        painted(builder, PICTURES.wall, 0, light, { { x - RAIL.post - 0.03, span.y + RAIL.high + 0.12, z + 0.02 },
-            { x + RAIL.post + 0.03, span.y + RAIL.high + 0.12, z + 0.02 }, { x + RAIL.post + 0.03, span.y + RAIL.high + 0.12, z - 0.12 },
-            { x - RAIL.post - 0.03, span.y + RAIL.high + 0.12, z - 0.12 } })
-    end
-end
-
+-- A foot-bridge of slats tied side by side on two cords, as FFA draws it: no rail, FFA's own picture on it, each slat standing up a little.
 function StageHighland.span(builder, span)
     if span.rope then return require("love.render.stage_sky").rope_bridge(builder, span) end
-    local x0, x1, north, south = span.x, span.x1 + 1, span.z + 0.06, span.z + 0.96
-    for plank = 0, (x1 - x0) * PLANKS - 1 do
-        local a, b = x0 + plank / PLANKS, x0 + (plank + 1) / PLANKS - 0.025
-        -- Worn boards: each lies a little higher or lower, and is a little darker or paler.
-        local y = span.y + 0.03 * chance(plank, span.z, 51)
-        local light = scaled(builder:light((a + b) / 2, span.y + 0.1, span.z + 0.6), 0.9 + 0.18 * chance(plank, span.z, 52))
-        local u = (plank % PLANKS) / PLANKS
-        polygon(builder, DECK, light, { { a, y, south, u + PIXEL * 0.1, 0.94 }, { b, y, south, u + PIXEL * 3.9, 0.94 },
-            { b, y, north, u + PIXEL * 3.9, 0.08 }, { a, y, north, u + PIXEL * 0.1, 0.08 } })
-        plate(builder, 2, scaled(light, 0.8), a, y - THICK, b, y, south)
-    end
-    for cell = x0, x1 - 1 do
-        local light = builder:light(cell + 0.5, span.y - 0.3, south + 0.1)
-        plate(builder, 3, light, cell, span.y - THICK - BEAM, cell + 1, span.y - THICK, south - 0.05)
-        plate(builder, 1, light, cell, span.y - THICK - BEAM + 0.04, cell + 1, span.y - THICK - 0.05, south - 0.04)
-    end
-    -- The struts lean out from the rock and hold the beam a third of the way over.
-    local foot = math.max(span.water, span.y - STRUT.down)
-    for _, side in ipairs({ { x0, 1 }, { x1, -1 } }) do
-        local wall, out = side[1], side[2]
-        local light = builder:light(wall + out * 0.7, (foot + span.y) / 2, south + 0.1)
-        for layer, number in ipairs({ 3, 1 }) do
-            local wide = STRUT.wide - (layer - 1) * 0.05
-            local z, top = south - 0.09 + layer / 100, span.y - THICK - BEAM
-            painted(builder, PICTURES.wall, number, light, { { wall, foot - wide, z }, { wall, foot + wide, z },
-                { wall + out * (STRUT.reach - wide), top, z }, { wall + out * (STRUT.reach + wide), top, z } })
+    local north, south = span.z, span.z + 1
+    for x = span.x, span.x1 do
+        local light = builder:light(x + 0.5, span.y + 0.1, span.z + 0.6)
+        polygon(builder, DECK, scaled(light, 0.82), { { x, span.y, south, 0, 1 }, { x + 1, span.y, south, 1, 1 }, { x + 1, span.y, north, 1, 0 }, { x, span.y, north, 0, 0 } })
+        for index, slat in ipairs(SLATS) do
+            -- Worn wood: one lies a little higher than the next, or is a little paler.
+            local a, b = slat[1] * SPLIT, (slat[2] + 1) * SPLIT
+            local y = span.y + RAISED * (0.7 + 0.6 * chance(x * 3 + index, span.z, 51))
+            local lit = scaled(light, 0.92 + 0.14 * chance(x * 3 + index, span.z, 52))
+            polygon(builder, DECK, lit, { { x + a, y, south - SPLIT, a, 1 - SPLIT }, { x + b, y, south - SPLIT, b, 1 - SPLIT }, { x + b, y, north + SPLIT, b, SPLIT }, { x + a, y, north + SPLIT, a, SPLIT } })
+            plate(builder, 3, light, x + a, span.y - DEEP * 0.6, x + b, y, south - SPLIT + 0.004)
+            plate(builder, 1, scaled(light, 0.85), x + a + SPLIT, span.y - DEEP * 0.6 + SPLIT, x + b - SPLIT, y, south - SPLIT + 0.008)
         end
+        -- The cord along the near side, and the dark under the bridge.
+        plate(builder, 3, light, x, span.y - DEEP, x + 1, span.y, south - SPLIT)
+        plate(builder, 2, light, x, span.y - DEEP + SPLIT * 0.5, x + 1, span.y - DEEP + SPLIT * 1.5, south - SPLIT + 0.01)
     end
-    rail(builder, span, north)
-    rail(builder, span, south)
 end
 
 -- FFA's $48: a mountain thistle, a sheaf of narrow toothed blades leaning with the wind over a low rosette.
