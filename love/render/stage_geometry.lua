@@ -9,6 +9,7 @@ local StageFurniture = require("love.render.stage_furniture")
 local StageGrove = require("love.render.stage_grove")
 local StageHighland = require("love.render.stage_highland")
 local StageModels = require("love.render.stage_models")
+local StageSnow = require("love.render.stage_snow")
 local StageVillage = require("love.render.stage_village")
 local TerrainArtGeometry = require("love.render.terrain_art_geometry")
 
@@ -264,6 +265,23 @@ function Builder:side_rims(x, z, cell)
     end
 end
 
+-- The far edge of ground, where it drops away to the north and only this line tells.
+function Builder:back_rim(x, z, cell)
+    local function line(area, beyond, x0, z0, x1, z1)
+        if not beyond or area.kind == "water" or area.level - beyond.level <= 0.5 then return end
+        local y, id, full = area.level + OUTLINE_LIFT, area.top == PICTURES.grass and PICTURES.rock_shade or self.atlas.contour_slot, { 1, 1, 1 }
+        local function corner(at_x, at_z) self:vertex(id, at_x, y, at_z, (at_x - x) * 0.98 + 0.01, 0.03, full) end
+        corner(x0, z0); corner(x1, z1); corner(x1, z1 + OUTLINE); corner(x0, z0); corner(x1, z1 + OUTLINE); corner(x0, z0 + OUTLINE)
+    end
+    if self.huts[Stage.key(x, z)] then return end
+    line(self.stage:half(x, z, 0, -0.5), self.stage:half(x, z - 1, 0, 0.5), x, z, x + 1, z)
+    if cell.corner then
+        local cut_south = cell.corner:sub(1, 1) == "s"
+        local rising = cell.corner == "se" or cell.corner == "nw"
+        line(cut_south and cell.cut or cell.area, cut_south and cell.area or cell.cut, x, rising and z + 1 or z, x + 1, rising and z or z + 1)
+    end
+end
+
 function Builder:outline(area, x0, z0, x1, z1)
     if not self.atlas.light_slots[area.top] then return end
     local y, full = area.level + OUTLINE_LIFT, { 1, 1, 1 }
@@ -328,7 +346,7 @@ function Builder:dressing(art)
     for _, plant in ipairs(self.plants) do
         local tile = plant.row and TerrainArtGeometry.source_metatile(art, plant.x, plant.row)
         if not tile or tile == PICTURES[plant.kind] then
-            (StageModels[plant.kind] or StageVillage[plant.kind] or StageGrove[plant.kind] or StageHighland[plant.kind])(self, plant, vertices)
+            (StageModels[plant.kind] or StageVillage[plant.kind] or StageGrove[plant.kind] or StageHighland[plant.kind] or StageSnow[plant.kind])(self, plant, vertices)
         end
     end
     if art.base then
@@ -443,9 +461,11 @@ function StageGeometry.build(chunk, pause)
         if cell.corner then chunk:top(x, z, cell, cell.cut) end
         chunk:cell_faces(x, z, cell)
         chunk:side_rims(x, z, cell)
+        chunk:back_rim(x, z, cell)
         if cell.area.top == PICTURES.grass and not stage.indoors and not cell.corner and not chunk.huts[Stage.key(x, z)] then
             StageModels.grass(chunk, x, z, cell.area.level, chunk:light(x + 0.5, cell.area.level, z + 0.6))
         end
+        if cell.area.top == StageSnow.GROUND and not cell.corner then StageSnow.ground(chunk, x, z, cell.area.level) end
         if pause then pause() end
     end
     for _, standing in ipairs(chunk.standing) do

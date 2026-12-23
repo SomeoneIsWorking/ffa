@@ -93,6 +93,8 @@ map $00 rooms x 6-8, y 3-5, the area that does hold the hut, the vines and the w
      is plain rock until the eastern sheet's `cave` record is here: `cave 48 34`.
    - The castle (`love/render/stage_castle.lua`, record `castle`) is a model for every castle front of FFA's overworld: brick wall, two round
      towers, battlements, a deck with a hall, and an arched door or a gate with a portcullis. Width, towers, height and gate follow the record.
+   - The snowfield is one ground (`snowfield`, level 11, row 4): 1380 connected cells of FFA's snow, no climb on any of them. `love/render/stage_snow.lua`
+     draws the wind's ripples on it and FFA's leafless shrub (`thorn`).
 
 ### Heights across the world (2026-12-23)
 

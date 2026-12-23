@@ -15,7 +15,7 @@ local OVERWORLD = 0x00
 local STEP = 1.2
 -- A gap between two sheets is at most this wide; wider empty land is a room nobody has designed yet.
 local GAP = 6
-local PLANTS = { "tree", "bush", "aloe", "post", "palisade", "palm", "fellable", "thistle" }
+local PLANTS = { "tree", "bush", "aloe", "post", "palisade", "palm", "fellable", "thistle", "thorn" }
 -- Differences printed for each sheet.
 local SHOWN = 60
 
