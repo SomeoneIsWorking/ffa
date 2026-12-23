@@ -17,8 +17,9 @@
 # Borders, for the next designer
 # - North and west: as 00-northeast.stage, 00-east.stage and 00-southeast.stage say.
 # - South, z 86 (row 87): rock 1 at x 130, 0 at x 131-137, 1 at x 138, 2 at x 139-140, 0 at x 141-142; plain -1 at x 143-148; rock 2 at x 149-150, 1 at
-#   x 151, 0 at x 152-156 (156 cut at the north-east for the sea); sea (-1.25) from x 157. The ridge is this low because rows 85-86 are walked right
-#   behind it: at 2 it would hide the player. From z 87 on it may rise, two a row.
+#   x 151, 0 at x 152-156 (156 cut at the north-east for the sea); sea (-1.25) from x 157. This is the northern edge of the two ridges that
+#   00-farsoutheast.stage carries on from z 87 at 3, 2 and 1.
+# - Open: that sheet's 3 at x 131-137, z 87, hides a player who stands on row 86 of the marsh behind it. 1 at z 87 and 2 at z 88 would not.
 stage eastcoast map=00 rooms=13,5:15,10 origin=130,39 colours=hillside
 
 colour strand $49

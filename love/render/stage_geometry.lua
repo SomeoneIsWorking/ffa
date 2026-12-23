@@ -6,6 +6,7 @@ local Stage = require("love.world.stage")
 local StageChasm = require("love.render.stage_chasm")
 local StageCastle = require("love.render.stage_castle")
 local StageCave = require("love.render.stage_cave")
+local StageForest = require("love.render.stage_forest")
 local StageFootbridge = require("love.render.stage_footbridge")
 local StageFrost = require("love.render.stage_frost")
 local StageFurniture = require("love.render.stage_furniture")
@@ -14,6 +15,7 @@ local StageGrove = require("love.render.stage_grove")
 local StageHighland = require("love.render.stage_highland")
 local StageMarsh = require("love.render.stage_marsh")
 local StageMire = require("love.render.stage_mire")
+local StageMoat = require("love.render.stage_moat")
 local StageModels = require("love.render.stage_models")
 local StageSands = require("love.render.stage_sands")
 local StageSkull = require("love.render.stage_skull")
@@ -478,6 +480,7 @@ function StageGeometry.chunks(field)
     stand(stage.climbs, StageModels, nil, "x")
     stand(stage.things, StageFurniture, nil, "x")
     stand(stage.bridges, { bridge = StageModels.bridge, gangway = StageGangway.gangway }, nil, "x")
+    stand(stage.moats, StageMoat, nil, "x")
     stand(stage.vaults, StageShore, "vault", "x")
     stand(stage.village, StageVillage, nil, "x")
     stand(stage.stones, StageModels, "stone", "x")
@@ -506,7 +509,8 @@ function StageGeometry.build(chunk, pause)
         if cell.area.top == PICTURES.grass and not stage.indoors and not cell.corner and not chunk.huts[Stage.key(x, z)] then
             StageModels.grass(chunk, x, z, cell.area.level, chunk:light(x + 0.5, cell.area.level, z + 0.6))
         end
-        local grow = cell.area.growth and not cell.corner and (StageMarsh.GROWTHS[cell.area.growth] or StageMire.GROWTHS[cell.area.growth] or StageShore.GROWTHS[cell.area.growth])
+        local grow = cell.area.growth and not cell.corner and (StageMarsh.GROWTHS[cell.area.growth] or StageMire.GROWTHS[cell.area.growth]
+            or StageShore.GROWTHS[cell.area.growth] or StageForest.GROWTHS[cell.area.growth])
         if grow then grow(chunk, x, z, cell.area.level) end
         if cell.area.top == StageSnow.GROUND and not cell.corner then StageSnow.ground(chunk, x, z, cell.area.level) end
         if pause then pause() end

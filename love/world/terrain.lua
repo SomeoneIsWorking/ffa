@@ -4,6 +4,8 @@ local SupportGeometry = require("love.world.support_geometry")
 -- One guest map's connected world: its rooms are <map>-<room x>-<room y>.terrain and its map-space
 -- supports <map>-map.terrain, all hex. love/world/world_maps.lua holds one Terrain per authored map.
 
+-- On hand-designed ground a step this low is walked over; anything higher needs a climb.
+local LOW_STEP = 0.5
 local ROOM_WIDTH = 10
 local ROOM_HEIGHT = 8
 local VOXEL_SIZE = 1 / 16
@@ -501,7 +503,8 @@ function Terrain:floor_for_step(from, destination)
     local destination_level, ground = self:_surface(destination, source_level,
         self:_footing(from, source_level))
     if not ground then return nil end
-    if source_level == destination_level or self:_climb_allows(from, destination, source_level, destination_level)
+    if source_level == destination_level or #self.stages > 0 and math.abs(source_level - destination_level) <= LOW_STEP
+        or self:_climb_allows(from, destination, source_level, destination_level)
         or #self.stages > 0 and self:_leaves_stage(from, destination) then
         return destination_level
     end

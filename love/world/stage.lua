@@ -56,7 +56,7 @@ end
 -- The place that `sources` ({ path, text }) draw together.
 function Stage.compose(sources)
     local stage = setmetatable({ sheets = {}, rooms = {}, named = {}, cells = {}, climbs = {}, falls = {}, shaded = {}, huts = {},
-        plants = {}, stones = {}, bridges = {}, trails = {}, highland = {}, sands = {}, footbridges = {}, caves = {}, vaults = {}, skulls = {}, vapours = {}, pools = {}, castles = {},
+        plants = {}, stones = {}, bridges = {}, trails = {}, highland = {}, sands = {}, footbridges = {}, trails = {}, caves = {}, vaults = {}, moats = {}, skulls = {}, vapours = {}, pools = {}, castles = {},
         village = {}, things = {},
         raised = {}, blocked = {}, decided = {},
         x0 = math.huge, z0 = math.huge, x1 = -math.huge, z1 = -math.huge }, Stage)
@@ -161,6 +161,17 @@ function Stage:_walk()
             self.walk[key(bridge.x, row)] = { area = bridge.south, level = bridge.south.level, bridge = bridge }
         end
     end
+    for _, bridge in ipairs(self.moats) do
+        if bridge.kind == "drawbridge" then
+            local rows, fall = bridge.z1 - bridge.z0, bridge.south.level - bridge.north.level
+            for z = bridge.z0, bridge.z1 - 1 do
+                for x = bridge.x0, bridge.x1 do
+                    self.walk[key(x, z - bridge.north.row)] = { area = bridge.north, level = bridge.north.level + fall * (z - bridge.z0 + 1) / (rows + 1),
+                        z = z, drawbridge = bridge }
+                end
+            end
+        end
+    end
     for _, trail in ipairs(self.trails) do
         local at = key(trail.x, trail.row)
         assert(not self.walk[at], string.format("%s: a trail crosses walked ground at %d,%d", self.name, trail.x, trail.row))
@@ -245,6 +256,10 @@ function Stage:lift(position)
     if bridge then
         local z, y, climbing = Stage.bridge_point(bridge, (position.z - bridge.row) / bridge.rows)
         return { x = position.x, y = y, z = z, climbing = climbing or nil }
+    end
+    if walked.drawbridge then
+        local z = position.z + walked.area.row
+        return { x = position.x, y = walked.drawbridge:height(z), z = z }
     end
     local trail = walked.trail
     if trail then

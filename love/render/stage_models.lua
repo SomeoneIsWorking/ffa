@@ -218,8 +218,9 @@ local POINTS = 9
 
 function StageModels.tree(builder, plant, vertices)
     local size = plant.size or 0.9 + 0.22 * chance(plant.x, plant.z, 1)
-    local x = plant.x + 0.5 + (chance(plant.x, plant.z, 2) - 0.5) * 0.12
-    local z, ground = plant.z + 0.58, plant.y
+    local stray = plant.stray or 0
+    local x = plant.x + 0.5 + (chance(plant.x, plant.z, 2) - 0.5) * (0.12 + stray)
+    local z, ground = plant.z + 0.58 + (chance(plant.x, plant.z, 234) - 0.5) * stray, plant.y
     local light = builder:light(plant.x + 0.5, ground + 1, plant.z + 0.9)
     local lit_id = builder.atlas.light_slots[PICTURES.tree]
     painted(builder, PICTURES.tree, 3, light, { { x - 0.09 * size, ground, z + 0.1 * size },
