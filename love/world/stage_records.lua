@@ -212,7 +212,7 @@ end
 
 -- A castle: x0..x1 with its towers, z of its front wall's cell, ground, door x (`124-125` for a wide gate). `gate=open`
 -- or `gate=shut` hangs a portcullis in place of the door, and an open one is walked into. `towers` and `depth` are in
--- cells, `wall` is its height; the towers stand one cell before the wall.
+-- cells, `wall` is its height, `style=palace` gives it domes and banners; the towers stand one cell before the wall.
 function Parser.castle(stage, row, where)
     local door0, door1 = row[6]:match("^(%d+)%-?(%d*)$")
     local castle = { x0 = tonumber(row[2]), x1 = tonumber(row[3]), z = tonumber(row[4]), area = assert(stage.areas[row[5]], where),
@@ -220,7 +220,7 @@ function Parser.castle(stage, row, where)
     castle.door1 = tonumber(door1) or castle.door0
     for index = 7, #row do
         local name, value = row[index]:match("^(%l+)=(%S+)$")
-        assert(name == "gate" and (value == "open" or value == "shut") or (name == "towers" or name == "wall" or name == "depth") and tonumber(value),
+        assert(name == "gate" and (value == "open" or value == "shut") or name == "style" and value == "palace" or (name == "towers" or name == "wall" or name == "depth") and tonumber(value),
             where .. ": malformed castle option " .. row[index])
         castle[name] = tonumber(value) or value
     end
@@ -246,6 +246,20 @@ function Parser.stone(stage, row, where)
         local area = assert(stage:area_at(math.floor(x), math.floor(z)), where .. ": stone is off the plan")
         assert(area.kind ~= "walk", where .. ": stone lies where the player walks")
         stage.stones[#stage.stones + 1] = { x = x, z = z, y = area.level, size = tonumber(row[index + 2]) }
+    end
+end
+
+-- What lies on the sands (love/render/stage_sands.lua), x z of its cells: whether the player walks through it.
+local SANDS = { ripples = true, shells = true, bones = true, driftwood = false, obelisk = false, pit = true }
+for kind, walked in pairs(SANDS) do
+    Parser[kind] = function(stage, row, where)
+        assert(#row % 2 == 1, where .. ": " .. kind .. " are x z pairs")
+        for index = 2, #row, 2 do
+            local x, z = tonumber(row[index]), tonumber(row[index + 1])
+            local area = assert(stage:area_at(x, z), where .. ": " .. kind .. " is off the plan")
+            assert(area.kind ~= "water" and (walked or area.kind ~= "walk"), where .. ": " .. kind .. " lies on " .. area.name)
+            stage.sands[#stage.sands + 1] = { kind = kind, x = x, z = z, y = area.level }
+        end
     end
 end
 
@@ -316,7 +330,7 @@ local function plants(kind)
         for index = 2, #row, 2 do
             local x, z = tonumber(row[index]), tonumber(row[index + 1])
             local area = assert(stage:area_at(x, z), where .. ": plant is off the plan")
-            assert(area.top == 0x00 or area.top == 0x25 or area.kind == "walk", where .. ": plant stands on " .. area.name)
+            assert(area.top == 0x00 or area.top == 0x25 or area.top == 0x05 or area.kind == "walk", where .. ": plant stands on " .. area.name)
             -- `row` is the plant's own picture row; an invented plant off the walked ground has none.
             stage.plants[#stage.plants + 1] = { kind = kind, x = x, z = z, y = area.level,
                 row = area.row and z - area.row }

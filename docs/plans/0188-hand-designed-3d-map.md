@@ -110,6 +110,11 @@ map $00 rooms x 6-8, y 3-5, the area that does hold the hut, the vines and the w
      one-high banks, three huts, the pool, the rivers with their bridges, the palm coast with its jetty, and the sea, which goes on
      six cells past FFA's last row. The two eastern caves are skulls (`cave x z skull`, `love/render/stage_skull.lua`); a `jetty`
      may now have its bank on either side. Open: the caves, huts and the jetty were not tried in play.
+   - Southwest done 2026-12-23, `00-southwest.stage`, rooms (0..2, 8..15): the palace in the sands (0E(1,5)) at the end of its paved avenue of
+     palms, the western sea with its landing, the shop under the rock, the mesas, the oasis, and the far island with its cave and shaft.
+     The castle has a `style=palace` (`love/render/stage_palace.lua`: glazed domes, banners); what lies on the sands is
+     `love/render/stage_sands.lua`. In play the palace and the shop open; the island's cave and shaft and the landing hold the player outside.
+     Open: the cave at (27, row 97) that the figure of eight round two palms opens has no mouth in the rock when the story draws it.
 
 ### Heights across the world (2026-12-23)
 
