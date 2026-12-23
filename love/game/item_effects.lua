@@ -18,11 +18,8 @@ function ItemEffects.resolve_consumable(item_id, definitions)
         or type(definitions) ~= "table" or not definitions[item_id] then
         return failure("item ID " .. tostring(item_id) .. " is not decoded")
     end
-    if ItemEffects.LIGHT_IDS[item_id] then
-        return failure("item ID " .. item_id .. " is in itemsListLights 02:7B31, which is not ported")
-    end
     -- doSpellOrItemEffect 02:6FB4 runs nothing for an item in none of its lists; only its frame launches.
-    if not ItemEffects.CURE_FAMILY_IDS[item_id] and not ItemEffects.HEAL_STATUS_IDS[item_id]
+    if not ItemEffects.LIGHT_IDS[item_id] and not ItemEffects.CURE_FAMILY_IDS[item_id] and not ItemEffects.HEAL_STATUS_IDS[item_id]
         and item_id ~= ItemEffects.CRYSTAL_ID and not ItemEffects.STAT_BUFF_IDS[item_id]
         and item_id ~= ItemEffects.MUTE_ID and item_id ~= ItemEffects.SLEEP_ID then
         return { ok = true, item_id = item_id, no_effect = true }
@@ -33,6 +30,7 @@ function ItemEffects.resolve_consumable(item_id, definitions)
         restore_hp = ItemEffects.CURE_FAMILY_IDS[item_id] and element or 0,
         restore_mana = ItemEffects.CURE_FAMILY_IDS[item_id] and (definition.bonus_mask or 0) or 0,
         clear_status_mask = ItemEffects.HEAL_STATUS_IDS[item_id] and element or 0,
+        light = ItemEffects.LIGHT_IDS[item_id] and element or nil,
         fill_will = item_id == ItemEffects.CRYSTAL_ID, stat_buff = ItemEffects.STAT_BUFF_IDS[item_id] or false,
         buff_element_mask = element, buff_bonus_mask = definition.bonus_mask or 0,
         npc_status_mask = item_id == ItemEffects.MUTE_ID and ItemEffects.MUTE_MASK

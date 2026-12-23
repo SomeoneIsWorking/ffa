@@ -40,6 +40,10 @@ function PlayerEffects:use_equipped_item(npc_targets, animation_types)
     if not mana_restored.ok then return mana_restored end
     local status_cleared = self.status:clear(effect.clear_status_mask)
     if not status_cleared.ok then return status_cleared end
+    if effect.light then
+        local lit = self.status:light(effect.light)
+        if not lit.ok then return lit end
+    end
     local will_filled = false
     if effect.fill_will then
         local filled = self.will:fill()

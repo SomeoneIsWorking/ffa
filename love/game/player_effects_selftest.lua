@@ -22,6 +22,7 @@ function PlayerEffectsSelftest.run()
         [9] = { multi_use = false, default_amount = 0, element_mask = 0x10, bonus_mask = 0 },
         [14] = { multi_use = false, default_amount = 0, element_mask = 0x0F, bonus_mask = 0 },
         [0x13] = { multi_use = false, default_amount = 0, element_mask = 0x80, bonus_mask = 0 },
+        [0x38] = { multi_use = false, default_amount = 0, element_mask = 2, bonus_mask = 0 },
         [0x32] = { multi_use = false, default_amount = 0, element_mask = 0, bonus_mask = 0 },
         [0x34] = { multi_use = false, default_amount = 0, element_mask = 0x0F, bonus_mask = 0 },
         [0x35] = { multi_use = false, default_amount = 0, element_mask = 0xF0, bonus_mask = 0 },
@@ -79,6 +80,17 @@ function PlayerEffectsSelftest.run()
     assert(inventory:give_magic(5).added and inventory:equip_magic(5))
     spell = effects:cast_equipped_spell()
     assert(spell.ok and spell.attack_spell and spell.magic_power == 8 and spell.mana_remaining == 1)
+    -- A light in a dark place: two times four frames, seen to only once an ailment runs.
+    status:set_script_darkness(true)
+    assert(status:is_dark() and inventory:give_item(0x38).added and inventory:equip_item(0x38))
+    item = effects:use_equipped_item()
+    assert(item.ok and item.removed and not status:is_dark())
+    for _ = 1, 20 do assert(status:tick(19, 19, 0).ok) end
+    assert(not status:is_dark(), "updateStatusEffects leaves early without an ailment")
+    assert(status:inflict(PlayerStatus.STONE).ok and status:tick(19, 19, 0).ok and status:is_dark())
+    assert(status:clear(PlayerStatus.STONE).ok)
+    status:set_script_darkness(false)
+    assert(not status:is_dark())
     local refused = effects:use_equipped_item()
     assert(not refused.ok and refused.error == "no item equipped")
     return true

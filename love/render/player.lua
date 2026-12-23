@@ -79,7 +79,7 @@ function PlayerRender.palette(pose_set)
 end
 
 function PlayerRender.dark_active(player)
-    if type(player) == "table" and player.status and player.status.script_darkness then return true end
+    if type(player) == "table" and player.status and player.status.is_dark then return player.status:is_dark() end
     local special_flags = PlayerRender.special_flags(player)
     if special_flags == nil then return false end
     return math.floor(special_flags / PlayerStatus.DARK) % 2 == 1

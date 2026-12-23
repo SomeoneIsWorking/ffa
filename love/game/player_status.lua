@@ -65,6 +65,7 @@ function PlayerStatus:inflict(mask)
     end
     local previous = self.flags
     self.flags = mask_or(self.flags, mask)
+    if mask_and(mask, PlayerStatus.DARK) ~= 0 then self.lit = false end
     for _, status_flag in ipairs(TIMED_FLAGS) do
         if mask_and(mask, status_flag) ~= 0 then
             self.duration_remaining[status_flag] = PlayerStatus.STATUS_DURATION_FRAMES
@@ -77,10 +78,31 @@ function PlayerStatus:inflict(mask)
         refreshed = mask_and(mask, previous) }
 end
 
--- wScriptDarknessEffect bit 0: a script's darkness, which no cure and no timer lifts.
+-- wScriptDarknessEffect bit 0: a script's darkness, which stays with the place; `lit` is its picture lifted.
 function PlayerStatus:set_script_darkness(active)
-    self.script_darkness = active == true
+    self.script_darkness, self.lit = active == true, false
     return { ok = true, active = self.script_darkness }
+end
+
+-- wPlayerSpecialFlags bit 1, setDarkGraphicEffect 00:01F4 and removeDarkGraphicEffect 00:0204.
+function PlayerStatus:is_dark()
+    if self.script_darkness then return not self.lit end
+    return self:has(PlayerStatus.DARK)
+end
+
+-- itemsListLights, 02:711C: the light burns its element byte times four frames.
+function PlayerStatus:light(element)
+    if not is_byte(element) then return failure("a light's element must be an unsigned byte") end
+    self.lit, self.light_remaining = true, element * 4
+    return { ok = true, light_remaining = self.light_remaining }
+end
+
+-- updateStatusEffects 02:78C6 looks at the burnt-out light only while some ailment runs, so a light in a dark
+-- place lasts until then or until a script darkens the place again.
+function PlayerStatus:_tick_light()
+    if not self.light_remaining then return end
+    self.light_remaining = math.max(self.light_remaining - 1, 0)
+    if self.light_remaining == 0 and self.flags ~= 0 then self.light_remaining, self.lit = nil, false end
 end
 
 function PlayerStatus:apply(mask)
@@ -190,6 +212,7 @@ function PlayerStatus:tick(max_hp, current_hp, main_game_state)
     if not is_byte(main_game_state) then
         return failure("status tick main-game-state must be an unsigned byte")
     end
+    if main_game_state == 0 and current_hp > 0 then self:_tick_light() end
     local working_hp, damage, healing, ticked, expired = current_hp, 0, 0, 0, 0
     for _, status_flag in ipairs(TIMED_FLAGS) do
         if mask_and(self.flags, status_flag) ~= 0 then
