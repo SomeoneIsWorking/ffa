@@ -24,7 +24,8 @@ sheets of one continuous world (`love/world/stage.lua` joins them); an `indoors=
 (z is its front wall's cell; the towers, `towers` cells wide, stand one cell before it; `124-125` is a door two wide; an open gate is walked into),
 `footbridge x0 x1 z area [jetty]` (a log bridge from west to east, `29` in the picture), `cave x z [width=N]` (a mouth in that cell's south face;
 over water the river runs in; needs a `decided` for its picture cell),
-plants `tree|fellable|bush|aloe|palm|thorn|drift|mound|snowpine|post|palisade|entrance x z…` in world cells (`StageRecords.PLANTS`), `stone x z size…`,
+`span x0 x1 z area` (a plank bridge on struts, high over water), `ivy x z top bottom` (vine in rock nobody climbs, between two heights),
+`flowers x z…` (walked through), plants `tree|fellable|bush|aloe|thistle|palm|thorn|drift|mound|snowpine|post|palisade|entrance x z…` in world cells (`StageRecords.PLANTS`), `stone x z size…`,
 `vapour x z size over…` on a chasm's floor (ground below -4 lies in the dark), villages `house|well|sapling`, `decided x row reason` where the
 walk leaves FFA on purpose.
 Letters belong to one file. Area names belong to the world: the same name in two sheets is the same ground and must be declared alike.

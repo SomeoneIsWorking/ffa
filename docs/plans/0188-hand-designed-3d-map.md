@@ -99,6 +99,11 @@ map $00 rooms x 6-8, y 3-5, the area that does hold the hut, the vines and the w
      mountain through a cave. New records: `cave`, `footbridge`; snow lips, snowy shrubs and pines are `love/render/stage_frost.lua`.
      Open: FFA's shrubs now block as they do in FFA, so the way from the meadow to Topple goes round through rooms (11,8), (10,8) and (9,8), and
      the last two have no ground yet. Until they are designed Topple cannot be walked to and `authored_reach_selftest` fails.
+   - West done 2026-12-23, `00-west.stage`, rooms (3..5, 2..7): the western mountains by FFA's own counts, from the low land
+     (-1) to the top meadow (24), with the second great fall (18) out of an invented tarn at 17, the plank bridge under it
+     (record `span`), two huts on their ledges, the cave, the lake and the chasm's head. The vine to the hut by the river is
+     three tiles longer than its drop: where FFA moves it sideways it is a balcony. The top meadow's south-east corner is given
+     up for the hut below it. Thistles, flowers, ivy and the bridge are `love/render/stage_highland.lua`.
 
 ### Heights across the world (2026-12-23)
 
