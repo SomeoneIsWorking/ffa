@@ -185,8 +185,8 @@ function Terrain:adopt_stage(stage)
     end
     for _, bridge in ipairs(stage.bridges) do
         local x = bridge.x + 0.5
-        self.climbs[#self.climbs + 1] = { start_x = x, end_x = x, start_z = bridge.row - 1, end_z = bridge.row + 2,
-            world_start_x = x, world_end_x = x, world_start_z = bridge.row - 1, world_end_z = bridge.row + 2,
+        self.climbs[#self.climbs + 1] = { start_x = x, end_x = x, start_z = bridge.row - 1, end_z = bridge.row + bridge.rows + 1,
+            world_start_x = x, world_end_x = x, world_start_z = bridge.row - 1, world_end_z = bridge.row + bridge.rows + 1,
             bottom = math.min(bridge.north.level, bridge.south.level), top = math.max(bridge.north.level, bridge.south.level),
             half_width = 0.5 }
     end
