@@ -42,7 +42,7 @@ Of ruins (`love/render/stage_ruin.lua`; `0e-ruins.stage`): `column x z height [b
 Mountain tops (`love/render/stage_peak.lua`): `peak|snowpeak x z width height…` (pinnacles, bare or snowed on; unwalked), `stack|snowstack …` (blunt pillars, as they stand in a chasm).
 A ship in the air (`love/render/stage_ship.lua`, `stage_rigging.lua`; `0e-airship.stage`): `hull LETTER fore aft rake x z…` (the water below, the ends of its straight
 sides, its stem's rake, and its deck's outline from the bow round by the north; the deck is the areas with `growth=hull`), `mast x z height yard`, `deckhouse x0 x1 z area door|- depth short`,
-`gallery x0 x1 z`, `port x z height…`, `bowsprit|lantern|helm|grating|coil x z…`, `hung ladder|chain x z $xx` (in place of a climb's vine; gone when its FFA picture is).
+`gallery x0 x1 z`, `port x z height…`, `bowsprit|lantern|helm|grating|coil x z…`, `hung ladder|chain x z $xx` (in place of a climb's vine; gone when its FFA picture is), `hung plunge x z $xx` (spray at the foot of a fall the hero is dropped down; `0e-great-falls.stage`: its brink and foot are walked areas with `growth=flood`, drawn as water).
 `cloud x z height size…` (`love/render/stage_cloud.lua`) lies in the air; its colours are `$0f`'s.
 A town's pictures: `$00`-`$7f` are the overworld's, and `$80` + n is picture n of its own map.
 A room's walls: `walls plaster|log HEIGHT`, thick, their tops dark, low toward the camera; the room lies in the dark; the plan's rock cells are where they stand.

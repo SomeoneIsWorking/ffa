@@ -1,12 +1,12 @@
 -- What draws each kind of `stage.works` (love/world/stage_records_works.lua).
 local StageWorks = {}
 
-for _, name in ipairs({ "stage_rampart", "stage_dune", "stage_ship", "stage_rigging", "stage_cloud", "stage_cottage", "stage_peak", "stage_ruin" }) do
+for _, name in ipairs({ "stage_rampart", "stage_dune", "stage_ship", "stage_rigging", "stage_cloud", "stage_cottage", "stage_peak", "stage_ruin", "stage_plunge" }) do
     for kind, model in pairs(require("love.render." .. name)) do StageWorks[kind] = model end
 end
 
 -- What hangs on a climb is drawn with the plants, for a story may take it down.
-for _, look in ipairs({ "ladder", "chain" }) do
+for _, look in ipairs({ "ladder", "chain", "plunge" }) do
     local model = StageWorks[look]
     StageWorks[look] = function(builder, hung, vertices)
         local solid = builder.solid
