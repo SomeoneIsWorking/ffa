@@ -44,6 +44,7 @@ local function rail(builder, span, z)
 end
 
 function StageHighland.span(builder, span)
+    if span.rope then return require("love.render.stage_sky").rope_bridge(builder, span) end
     local x0, x1, north, south = span.x, span.x1 + 1, span.z + 0.06, span.z + 0.96
     for plank = 0, (x1 - x0) * PLANKS - 1 do
         local a, b = x0 + plank / PLANKS, x0 + (plank + 1) / PLANKS - 0.025

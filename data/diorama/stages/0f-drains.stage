@@ -1,0 +1,130 @@
+# The drains under the castle: map $0F, rooms (1,2), (0..3,3) and (0,4), designed by hand (docs/plans/0192-the-rest-of-the-game.md).
+# Three levels of wet stone. The steps in the grass outside the wall ($4e at (38,21)) come down into the lowest corner of them, and the
+# steps in the east lead up into the castle's yard.
+#
+# How FFA's picture was read
+# - Black squares over the walks are drains' mouths; three of them pour, and the water of all runs into one long canal.
+# - $24 is a plank way down across the canal. The wall under the upper walk shows its bricks, so the upper walk is one over the lower.
+# - $25 are planks laid over a side channel. The lower walk has no planks at (12,29): its western end is reached from the west.
+# What was decided
+# - Upper walk 2, lower walk 1, the western corner 0. All that is not drain is black: the earth the castle stands on.
+# - Invented: the side channels FFA cuts off at its edge pour into a cistern in the south, a deep dark basin with piers in it. So the
+#   lower walk is a quay with a parapet over deep water.
+stage drains map=0f rooms=1,2:1,2+0,3:3,3+0,4:0,4 origin=-4,14 colours=hillside apart=1 gloom=1
+
+colour lawn    $24
+colour village $05
+colour flags   $98
+colour sky     $e4
+colour cloud   $0f $a2 $d3 $d4
+colour bark    $c4 $c5 $c6 $c7 $c8 $c9 $ca $cb
+colour castle  $55 $54 $58 $1f $79 $09 $0a $23 $5a
+colour slate   $0d
+colour fire    $e9
+colour bloom   $4a
+drawn tree $1c
+colour drain   $98 $55
+colour vault $c3
+colour bridge $29
+
+#    letter name            level picture row ground
+area u drains-upper         2     $98 2   walk face=$55
+area l drains-lower         1     $98 1   walk face=$55
+area b drains-bottom        0     $98 0   walk face=$55
+area X drains-earth         5     $8c -   rock face=$55
+area w drains-wall          5     $c3 -   rock face=$55
+area U drains-upper-kerb    2     $98 -   rock face=$55
+area L drains-quay          1     $98 -   rock face=$55
+area B drains-block         2.2   $c3 -   rock face=$55
+area k drains-kerb          0     $98 -   rock face=$55
+area q drains-feeder        1.7   $17 -   water
+area ~ drains-canal         0.7   $17 -   water
+area c drains-low-canal     -0.3  $17 -   water
+area d drains-cistern       -3.4  $17 -   water
+area P drains-pier          1.6   $c3 -   rock face=$55
+area p drains-broken-pier   -1.4  $c3 -   rock face=$55
+area s drains-silt          -3.1  $98 -   rock growth=rubble
+area e drains-cistern-ledge -1    $98 -   rock face=$55
+
+#            0         10        20        30        40
+#            |         |         |         |         |
+plan 14  XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX
+plan 15  XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX
+plan 16  XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX
+plan 17  XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX
+plan 18  XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX
+plan 19  XXXXXXXXXXXXXXXwwwwwwwwXXXXXXXXXXXXXXXXXXXXXXXXXX
+plan 20  XXXXXXXXXXXXXXXwwwwwquwXXXXXXXXXXXXXXXXXXXXXXXXXX
+plan 21  XXXXXXXXXXXXXXXwqqqqquwXXXXXXXXXXXXXXXXXXXXXXXXXX
+plan 22  XXXXXXXXXXXXXXXwuuuuquwXXXXXXXXXXXXXXXXXXXXXXXXXX
+plan 23  XXXXXXXXXXXXXXXwuuuuquwXXXXXXXXXXXXXXXXXXXXXXXXXX
+plan 24  XXXXXXXXXXXXXXXwuuuuquwXXXXXXXXXXXXXXXXXXXXXXXXXX
+plan 25  XXXXXXXXXXXXXXXwuuuuquwXXXXXXXXXXXXXXXXXXXXXXXXXX
+plan 26  XXXXXXXXXXXXXXXwuuuuquwXXXXXXXXXXXXXXXXXwwwXXXXXX
+plan 27  XXXXXwwwwwwwwwwwuuuuquwwwwwwwwwwwwwwwwwwwwwXXXXXX
+plan 28  XXwwwwuuuuuuuuuuuuuuquuuuuuuuuuuuuuuuuuuw~wwwXXXX
+plan 29  XXw~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~wXXXX
+plan 30  XXwwwwl~llllllll~lllllllllllll~lllll~LllllwwwXXXX
+plan 31  XXXXXwl~llBBBLLL~LLLLLLLLLLLLL~LLLLL~LllllwXXXXXX
+plan 32  XXXXXwl~llBBBBdddddddddddddddddddddd~LLLLLwXXXXXX
+plan 33  XXXXXwl~llBBBBsddddddddddddddddddddddddddssXXXXXX
+plan 34  XXXXXwl~llBBBBsddddddddddddddddddddddddddssXXXXXX
+plan 35  XXwwwwl~llBBBBsddddPPdddddPPdddddPPddddddddXXXXXX
+plan 36  XXwcccccccccccdddddPPdddddPPdddddPPddddPPddXXXXXX
+plan 37  XXwwwwwwbbbbkdddddddddsssddddddddddddddPPddXXXXXX
+plan 38  XXXXXwwwbbbbkdddpdddddsssddddddddddddddddddXXXXXX
+plan 39  XXXXXwwwkkkkkddddddddddddddddddddddddddddddXXXXXX
+plan 40  XXXXXXXXdddddddddddPPdddddPPdddddPPddddppddXXXXXX
+plan 41  XXXXXXXXdddddddddddPPdddddPPdddddPPddddppddXXXXXX
+plan 42  XXXXXXXXXXXXXddddddddddddddddsssddddddddddXXXXXXX
+plan 43  XXXXXXXXXXXXXXddddeeeeeeeeeeeeeeeeeeeeddddXXXXXXX
+plan 44  XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX
+plan 45  XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX
+plan 46  XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX
+
+fall 12 12 31 ~ d
+fall 26 26 31 ~ d
+fall 32 32 32 ~ d
+fall 3 3 35 ~ c
+fall 9 9 36 c d
+fall 16 16 28 q ~
+outfall 14 20 1.5
+outfall 37 27 1.6
+outfall 7 35 1.2
+
+portal 16 19 dark high=1.5 foot=1.8
+portal 3 27 bars high=1.5
+portal 5 27 dark high=1.5
+portal 7 27 bars high=1.5
+portal 21 27 bars high=1.5
+portal 23 27 bars high=1.5
+portal 25 27 dark high=1.5
+portal 27 27 bars high=1.5
+portal 29 27 bars high=1.5
+portal 31 27 dark high=1.5
+portal 33 27 bars high=1.5
+portal 35 27 bars high=1.5
+torch 9 27  19 27  30 27  13 20  24 27  8 35  34 27  38 32 
+stairwell 37 31 up
+stairwell 7 38 up
+
+bridge 2 29 29 u l 27 rows=2
+bridge 14 29 29 u l 27 rows=2
+bridge 22 29 29 u l 27 rows=2
+bridge 34 29 29 u l 27 rows=2
+bridge 5 36 36 l b 35 rows=2
+footbridge 16 16 23 u
+footbridge 26 26 30 l
+footbridge 3 3 34 l
+
+parapet 13 31 25 31 s  27 31 31 31 s  33 32 37 32 s  9 31 11 31 s
+
+# Roots of the wood above hang through the vault.
+stone 19.2 37.6 0.5  25.8 42.4 0.5  38.5 34.3 0.5  10.4 34.2 0.4
+
+decided 14 18 the water of a drain, which nobody can reach
+decided 37 25 the water of a drain, which nobody can reach
+decided 37 26 the water of a drain, which nobody can reach
+decided 37 27 the water of a drain, which nobody can reach
+decided 7 34 the water of a drain, which nobody can reach
+decided 7 35 the water of a drain, which nobody can reach

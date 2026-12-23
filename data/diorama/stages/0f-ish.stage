@@ -1,0 +1,146 @@
+# Ish: map $0F, rooms (2..4,6) and (3,7), designed by hand (docs/plans/0192-the-rest-of-the-game.md).
+# The walled town under the mountain, whose gate stands in the east of the overworld.
+#
+# How FFA's picture was read
+# - A brick wall with battlements round a green; the mountain closes the north, a pond lies under it. All is one level.
+# - The big house with three rows of windows and a porch is the inn. A dwelling stands on either side, and by the eastern wall the
+#   sword's shop and the kettle's shop under one roof.
+# - The road goes south between two gates to map $00.
+# What was decided
+# - The road from inner to outer gate runs on a spur of rock with a wall on either side, for FFA draws ivy-grown cliffs right and left of it.
+# - Invented: the wooded valley round the spur, the peaks, the meadow before the gate, the spring that feeds the pond.
+stage ish map=0f rooms=2,6:4,6+3,7:3,7 origin=8,32 colours=hillside apart=1
+
+colour lawn    $24
+colour village $05
+colour flags   $98
+colour cobble  $c3
+colour sky     $e4
+colour cloud   $0f $a2 $d3 $d4
+colour bark    $c4 $c5 $c6 $c7 $c8 $c9 $ca $cb
+colour castle  $55 $54 $58 $1f $79 $09 $0a $23 $5a
+colour slate   $0d
+colour fire    $e9
+colour bloom   $4a
+drawn tree $1c
+colour house   $8e $8f $9d
+
+#    letter name            level picture row ground
+area a ish-green            0     $24 0   walk
+area l ish-lane             0     $05 0   walk
+area g ish-grass            0     $00 0   walk
+area L ish-road             0     $05 -   rock
+area A ish-meadow           0     $00 -   rock growth=bracken
+area ~ ish-pond             -0.3  $17 -   water
+area w ish-wall             1     $58 -   rock face=$55
+area t ish-tower            2.6   $58 -   rock face=$55
+area m ish-cliff            3.5   $41 -   rock growth=rubble
+area f ish-alp              3.5   $00 -   rock growth=bracken
+area h ish-mountain         7     $41 -   rock growth=crags
+area H ish-peak             11    $41 -   rock growth=crags
+area v ish-valley           -3    $00 -   rock growth=bracken
+area k ish-spur-foot        -1.4  $41 -   rock growth=rubble
+area s ish-sea              -3.5  $17 -   water
+
+#          10        20        30        40        50        60
+#          |         |         |         |         |         |
+plan 32  vvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv
+plan 33  vvvvvvvvvvvvvvvvvvvvvvvvvvvvHHHHHHHHHHHHHHHHHvvvvvvvvvv
+plan 34  vvvvvvHHHHHHHHHHHHHHHHHhhhhhHHHHHHHHHHHHHHHHHvvvvvvvvvv
+plan 35  vvvvvvHHHHHHHHHHHHHHHHHhhhhhHHHHHHHHHHHHHHHHHvvvvvvvvvv
+plan 36  vvvvvvHHHHHHHHHHHHHHHHHhhhhhHHHHHHHHHHHHHHHHHvvvvvvvvvv
+plan 37  vvvvvvHHHHHHHHHHHHHHHHHhhhhhHHHHHHHHHHHHHHHHHvvvvvvvvvv
+plan 38  vvvvvvHHHHHHHHHHHHHHHHHhhhhhHHHHHHHHHHHHHHHHHvvvvvvvvvv
+plan 39  vvvvvvHHHHHHHHHHHHHHHHHhhhhhHHHHHHHHHHHHHHHHHvvvvvvvvvv
+plan 40  vvvvhhHHHHHHHHHHHHHHHHHhhhhhHHHHHHHHHHHHHHHHHhhhhhhvvvv
+plan 41  vvvvhhHHHHHHHHHHHHHHHHHhhhhhhhhhhhhhhhhhhhhhhhhhhhhvvvv
+plan 42  vvvvhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhvvvv
+plan 43  vvvvhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhvvvv
+plan 44  vvvvhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhvvvv
+plan 45  vvvvhhhhmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmhhhhvvvv
+plan 46  vvvvmmmmmmmmmmmmffffffffffmmmmmmmmfffffffffmmmmhhhhvvvv
+plan 47  vvvvmmmmmmmmmmmmffffffffffmmmmmmmmfffffffffmmmmvvvvvvvv
+plan 48  vvvvmmmmmmmmtmmmmmmmmmmmmmmmmmmmmmmmmmmmmtmmmmmvvvvvvvv
+plan 49  vvvvmmmmmvvkwmmggggmmmmmmmmmmmmmmmgggggggwkvvvvvvvvvvvv
+plan 50  vvvvmmmmmvvkwgg~~~gggggggggggggggggggggggwkvkkkvvvvvvvv
+plan 51  vvvvmmmmmvvkwggg~~gggggggggggggggggggggggwkvkkkvvvvvvvv
+plan 52  vvvvvvvvvvvkwggggggggggggggggaaaagggglglgwkvkkkvvvvvvvv
+plan 53  vvvvvvvvvvvkwggggaaaagggggaaaaaaagggglalawkvkkkvvvvvvvv
+plan 54  vvvvvvvvvvvkwallllllllllllllllllllllllaaawkvvvsssssssss
+plan 55  vvvvvvvvvvvktwwwwwwwwwwgggllgggwwwwwwwwwwtkvvvsssssssss
+plan 56  vvvvvvvvvvvkkkkkkkkkkkwgggllgggwkkkkkkkkkkkvvvsssssssss
+plan 57  vvvvvvvvvvvvvvvvvvvvkkwgggllgggwkkvvvvvvvvvvvvsssssssss
+plan 58  vvvvvvvvvvvvvvvvvvvvkkwgggllgggwkkvvvvvvvvvssssssssssss
+plan 59  vvvvvvvvvvvvvvvvvvvvkkwwwwllwwwwkkvvvvvvvvvssssssssssss
+plan 60  vvvvvvvvvvvvvvvvvvvvkkwwwwllwwwwkkvvvvvvvvvssssssssssss
+plan 61  vvvvvvvvvvvvvvvvvvvvkkwgggllgggwkkvvvvvvvvvssssssssssss
+plan 62  vvvvvvvvvvvvvvvvvvvvkkwwwwllwwwwkkvvvvvvvvvssssssssssss
+plan 63  vvvvvvvvvvvvvvvvvvvvkkwwwwllwwwwkkvvvvvvvssssssssssssss
+plan 64  vvvvvvvvvvvvvvvvAAAAAAAAAALLAAAAAAAAAAAvvssssssssssssss
+plan 65  vvvvvvvvvvvvvvkkAAAAAAAAAALLAAAAAAAAAAAkvssssssssssssss
+plan 66  vvvvvvvvvvvvvvkkAAAAAAAAAALLAAAAAAAAAAAkvssssssssssssss
+plan 67  vvvvvvvvvvvvvvkkAAAAAAAAAALLAAAAAAAAAAAkvssssssssssssss
+plan 68  vvvvvvvvvvvvvvkkAAAAAAAAALLLAAAAAAAAAAAvkssssssssssssss
+plan 69  vvvvvvvvvvvvvvvvAAAAAAAAALLLAAAAAAAAAAAvkssssssssssssss
+plan 70  vvvvvvvvvvvvvvvvvkkAAAAAAALLAAAAAAAAkvvvkssssssssssssss
+plan 71  vvvvvvvvvvvvvvvvvkkAAAAAAALLAAAAAAAAkvvvkssssssssssssss
+plan 72  vvvvvvvvvvvvvvvvvkkAAAAAAALLAAAAAAAAkvvvvssssssssssssss
+plan 73  vvvvvvvvvvvvvvvvvkkAAAAAAALLAAAAAAAAvvvvvssssssssssssss
+plan 74  vvvvvvvvvvvvvvvvvvvAAAAAAALLAAAAAAAAvvvvvssssssssssssss
+
+townhouse 27 35 52 g - storeys=3 gables=28,34
+townhouse 30 32 53 g 31 sign=$9d depth=1 gables=31
+townhouse 21 23 53 g 22
+townhouse 41 43 53 g 42
+townhouse 44 46 51 g 45 sign=$8e gables=44
+townhouse 47 48 51 g 47 sign=$8f gables=48
+barrel 48 52 full
+
+wedge 23 50 nw g  25 50 ne g
+
+parapet 21 55 29 55 s  40 55 48 55 s  20 49 20 54 w  49 49 49 54 e  30 56 30 58 w  39 56 39 58 e  30 60 33 60 s  36 60 39 60 s  30 63 33 63 s  36 63 39 63 s  30 61 30 62 w  39 61 39 62 e
+parapet 20 55 20 55 s  49 55 49 55 s
+torch 33 60  36 60  33 63  36 63
+
+ivy 26 48 3.5 0
+ivy 37 49 3 0
+ivy 40 49 3.4 0.4
+ivy 21 55 1 -1
+ivy 25 55 1 -1
+tree 26 50  36 50  37 50  38 50  26 51  25 52  26 52  29 53  32 57  33 57  36 57  37 57  46 52
+# The mountain's firs, the valley's wood and the trees before the gate.
+tree 24 46  27 46  28 46  29 46  32 46  33 46  43 46  45 46  46 46  48 46  24 47  25 47  26 47  28 47
+tree 29 47  30 47  31 47  32 47  33 47  42 47  43 47  44 47  45 47  46 47  47 47  48 47  10 32  11 32
+tree 15 32  19 32  21 32  27 32  28 32  29 32  31 32  32 32  36 32  37 32  38 32  39 32  43 32  50 32
+tree 53 32  62 32  15 33  16 33  18 33  20 33  22 33  29 33  30 33  34 33  55 33  57 33  59 33  60 33
+tree 62 33  10 34  11 34  54 34  55 34  56 34  58 34  60 34  62 34  8 35  10 35  11 35  13 35  53 35
+tree 55 35  56 35  57 35  60 35  61 35  62 35  55 36  57 36  58 36  61 36  8 37  10 37  12 37  54 37
+tree 56 37  57 37  58 37  59 37  60 37  11 38  13 38  57 38  60 38  61 38  8 39  10 39  11 39  12 39
+tree 13 39  53 39  56 39  58 39  10 40  60 40  61 40  8 41  59 41  61 41  62 41  9 42  10 42  60 42
+tree 9 43  11 43  59 43  60 43  62 43  9 44  11 44  61 44  62 44  8 45  9 45  61 45  11 46  61 46
+tree 56 47  57 47  59 47  10 48  11 48  56 48  58 48  59 48  8 49  9 49  10 49  52 49  56 49  59 49
+tree 17 50  51 50  57 50  11 51  56 51  62 51  13 52  51 52  57 52  60 52  62 52  10 53  13 53  15 53
+tree 16 53  58 53  59 53  61 53  62 53  9 54  16 54  17 54  18 54  52 54  53 54  10 55  12 55  15 55
+tree 52 55  8 56  12 56  14 56  16 56  53 56  8 57  10 57  11 57  13 57  15 57  16 57  17 57  18 57
+tree 20 57  22 57  42 57  43 57  44 57  45 57  47 57  48 57  50 57  9 58  21 58  24 58  25 58  26 58
+tree 42 58  45 58  47 58  48 58  49 58  50 58  13 59  15 59  16 59  18 59  19 59  21 59  22 59  23 59
+tree 24 59  26 59  27 59  42 59  43 59  45 59  46 59  48 59  49 59  10 60  13 60  16 60  18 60  21 60
+tree 46 60  47 60  49 60  10 61  11 61  13 61  14 61  15 61  16 61  17 61  19 61  22 61  24 61  27 61
+tree 43 61  44 61  50 61  9 62  10 62  11 62  12 62  13 62  14 62  15 62  22 62  23 62  26 62  27 62
+tree 42 62  45 62  50 62  10 63  14 63  16 63  17 63  24 63  43 63  44 63  45 63  48 63  12 64  13 64
+tree 16 64  47 64  8 65  10 65  11 65  13 65  16 65  48 65  9 66  10 66  12 66  15 66  16 66  19 66
+tree 9 67  10 67  12 67  13 67  15 67  16 67  17 67  18 67  20 67  9 68  11 68  12 68  14 68  15 68
+tree 47 68  8 69  11 69  17 69  18 69  19 69  21 69  23 69  9 70  11 70  12 70  13 70  16 70  19 70
+tree 23 70  10 71  11 71  13 71  14 71  15 71  20 71  22 71  45 71  46 71  10 72  11 72  14 72  16 72
+tree 23 72  24 72  46 72  10 73  16 73  17 73  22 73  24 73  44 73  8 74  10 74  11 74  12 74  13 74
+tree 16 74  18 74  23 74  26 74  24 64  29 64  30 64  38 64  39 64  45 64  28 65  38 65  27 66  28 66
+tree 29 66  28 67  40 67  43 67  44 67  24 68  27 68  28 68  31 68  39 68  24 69  26 69  27 69  30 69
+tree 31 69  39 70  27 71  30 71  39 71  29 72  30 72  39 72  39 73  43 73  28 74  29 74  38 74
+bush 33 65  36 65  33 67  36 67
+flowers 23 54  25 53  28 54  32 54  36 53  40 53  44 53  27 54  38 54  32 58  37 58  37 51  39 51  33 56
+flowers 32 61  37 61  43 50
+stone 22.4 49.4 0.5  38.4 49.6 0.4  41.6 49.3 0.5  28.6 60.4 0.5  40.8 59.6 0.6  23.6 66.4 0.5  53.4 51.6 0.6
+cloud 10 35 6 1.8  57 36 6 2.2
+
+wedge 12 51 sw v  16 51 se v  24 69 sw v  46 69 se v  12 40 nw v  24 64 nw v  46 64 ne v  54 53 se v
+wedge 22 65 nw v  23 68 sw v

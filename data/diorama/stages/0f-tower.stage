@@ -1,0 +1,155 @@
+# The twin towers' balconies: map $0F, rooms (5,2), (6,2), (5,3) and (6,3), designed by hand (docs/plans/0192-the-rest-of-the-game.md).
+# The outside of the castle, high over the clouds: two towers side by side, each with two balconies one over the other.
+#
+# How FFA's picture was read
+# - A vine 7 tiles long joins the balconies of each tower, so the upper ones are 7 over the lower. A wall parts the towers.
+# - The doors lead into the halls of maps $04, $05 and $06; the only way from door to door is over the balcony and down the vine.
+# - The black squares over the balconies are halls open to the air, with a low battlement in the opening.
+# What was decided
+# - The upper balcony stands out over the back row of the lower one, for that is where its vine hangs. That row is not walked.
+# - Invented: the towers' roofs, the keep and its turrets behind them, and more windows below, down to the clouds.
+stage tower map=0f rooms=5,2:6,3 origin=42,4 colours=hillside apart=1
+
+colour lawn    $24
+colour village $05
+colour flags   $98
+colour cobble  $c3
+colour sky     $e4
+colour cloud   $0f $a2 $d3 $d4
+colour bark    $c4 $c5 $c6 $c7 $c8 $c9 $ca $cb
+colour castle  $55 $54 $58 $1f $79 $09 $0a $23 $5a
+colour slate   $0d
+colour fire    $e9
+colour bloom   $4a
+drawn tree $1c
+
+#    letter name            level picture row ground
+area u tower-upper          12    $98 7   walk face=$55
+area U tower-upper-edge     12    $98 -   rock face=$55
+area l tower-lower          5     $98 0   walk face=$55
+area L tower-lower-edge     5     $98 -   rock face=$55
+area w tower-roof           16.5  $c3 -   rock face=$55
+area p tower-pier           14    $98 -   rock face=$55
+area P tower-low-pier       7     $98 -   rock face=$55
+area k tower-keep           21    $c3 -   rock face=$55
+area t tower-turret         18    $c3 -   rock face=$55
+area b tower-buttress       2     $98 -   rock face=$55
+area s tower-sky            -3.9  $e4 -   rock growth=sky
+area r tower-crag           -2    $41 -   rock growth=crags
+
+#                50        60        70
+#                |         |         |
+plan 4   ssssssssssssssssssssssssssssssssssss
+plan 5   ssssssssssssssssssssssssssssssssssss
+plan 6   ssssssssssssssssssssssssssssssssssss
+plan 7   ssssssssssssssssssssssssssssssssssss
+plan 8   ssssssssssssssssssssssssssssssssssss
+plan 9   ssssssssssssssssssssssssssssssssssss
+plan 10  ssssssssssssssssssssssssssssssssssss
+plan 11  sssssssssssskkkkkkkkkkkkssssssssssss
+plan 12  sssssssssssskkkkkkkkkkkkssssssssssss
+plan 13  sssssssssssskkkkkkkkkkkkssssssssssss
+plan 14  sssssssssssskkkkkkkkkkkkssssssssssss
+plan 15  sssssssssssskkkkkkkkkkkkssssssssssss
+plan 16  sssssssssssskkkkkkkkkkkkssssssssssss
+plan 17  sssssssswwwwkkkkkkkkkkkkwwwwssssssss
+plan 18  ssssttttwwwwkkkkkkkkkkkkwwwwttttssss
+plan 19  ssssttttwwwwkkkkkkkkkkkkwwwwttttssss
+plan 20  ssssttttwwwwwwwwwwwwwwwwwwwwttttssss
+plan 21  ssssttttwwwwwwwwwwwwwwwwwwwwttttssss
+plan 22  ssssttttwwwwwwwwwwwwwwwwwwwwttttssss
+plan 23  ssssttttwwwwwwwwwwwwwwwwwwwwttttssss
+plan 24  ssssttttwwwwwwwwwwwwwwwwwwwwttttssss
+plan 25  ssssssswwwwuuuuwwwwwwuuuuwwwwsssssss
+plan 26  ssssssssUuuuuuuuuppuuuuuuuuUssssssss
+plan 27  ssssssssUuUuUUuUuppuUuUUuUuUssssssss
+plan 28  ssssssssLllllllllPPllllllllLssssssss
+plan 29  ssssssssLlLlLLlLlPPlLlLLlLlLssssssss
+plan 30  ssssssssbbbssssbbbbbbssssbbbssssssss
+plan 31  ssssrrrrssssssssssssssssssssrrrrrsss
+plan 32  ssssrrrrssssssssssssssssssssrrrrrsss
+plan 33  sssssrrrssssssssrrrrrsssssssrrrrrsss
+plan 34  sssssssssssssssrrrrrrssssssssrrrssss
+plan 35  ssssssssssssssssrrrrssssssssssssssss
+plan 36  ssssssssssssssssssssssssssssssssssss
+plan 37  ssssssssssssssssssssssssssssssssssss
+plan 38  ssssssssssssssssssssssssssssssssssss
+plan 39  ssssssssssssssssssssssssssssssssssss
+plan 40  ssssssssssssssssssssssssssssssssssss
+plan 41  ssssssssssssssssssssssssssssssssssss
+plan 42  ssssssssssssssssssssssssssssssssssss
+plan 43  ssssssssssssssssssssssssssssssssssss
+plan 44  ssssssssssssssssssssssssssssssssssss
+
+wedge 46 31 nw s  49 31 ne s  47 33 sw s  49 33 se s
+wedge 70 31 nw s  74 31 ne s  71 34 sw s  73 34 se s
+wedge 58 33 nw s  62 33 ne s  58 35 sw s  61 35 se s
+climb vine 51 27 u l
+climb vine 68 27 u l
+
+portal 53 24 dark width=4 high=2.4 sill=1
+portal 63 24 dark width=4 high=2.4 sill=1
+portal 53 27 dark width=4 high=2.6 sill=1
+portal 63 27 dark width=4 high=2.6 sill=1
+portal 58 25 door
+portal 61 25 door
+portal 58 27 door
+portal 61 27 door
+portal 53 29 dark width=4 high=2.6 foot=0.6
+portal 63 29 dark width=4 high=2.6 foot=0.6
+portal 57 19 dark width=2 high=2 foot=17.6
+portal 61 19 dark width=2 high=2 foot=17.6
+banner 55 19  64 19  59 25  60 25
+torch 57 27  62 27
+
+parapet 50 27 50 27 s  52 27 52 27 s  54 27 55 27 s  57 27 57 27 s
+parapet 50 29 50 29 s  52 29 52 29 s  54 29 55 29 s  57 29 57 29 s
+parapet 62 27 62 27 s  64 27 65 27 s  67 27 67 27 s  69 27 69 27 s
+parapet 62 29 62 29 s  64 29 65 29 s  67 29 67 29 s  69 29 69 29 s
+parapet 50 26 50 26 w  50 28 50 28 w  69 26 69 26 e  69 28 69 28 e  59 29 60 29 s  59 27 60 27 s
+parapet 54 11 65 11 n  54 12 54 18 w  65 12 65 18 e  54 19 65 19 s  46 18 49 18 n  46 19 46 23 w  46 24 48 24 s  70 18 73 18 n  73 19 73 23 e  71 24 73 24 s
+parapet 50 17 53 17 n  66 17 69 17 n  50 25 52 25 s  57 25 58 25 s  61 25 62 25 s  67 25 69 25 s
+
+# Ivy over the wall between the towers, and under the balconies.
+ivy 59 27 11.5 7
+ivy 60 27 13 8.5
+ivy 62 27 11.5 7.5
+ivy 57 27 11 8
+ivy 52 27 11 6.5
+ivy 69 27 11 5.5
+ivy 50 27 10 7
+ivy 59 29 5 2
+ivy 52 29 4.6 2
+ivy 67 29 4.8 2
+ivy 47 24 17 11
+ivy 72 24 16.5 9
+cloud 44 9 -3 2.6  50 7 -3.3 2  70 8 -3 2.8  60 6 -3.4 2.2  44 16 -2.6 2  75 15 -3 2  44 27 -3 1.8  75 28 -3 1.8  52 34 -2.6 2.6  66 35 -2.4 2.8  47 38 -3 2.4  59 39 -3 3  72 40 -3 2.6  54 42 -3.4 2  65 42 -3.4 2
+
+decided 53 27 the upper balcony stands over the lower one's back row
+decided 54 27 the upper balcony stands over the lower one's back row
+decided 55 27 the upper balcony stands over the lower one's back row
+decided 56 27 the upper balcony stands over the lower one's back row
+decided 63 27 the upper balcony stands over the lower one's back row
+decided 64 27 the upper balcony stands over the lower one's back row
+decided 65 27 the upper balcony stands over the lower one's back row
+decided 66 27 the upper balcony stands over the lower one's back row
+decided 50 16 FFA's ivy high on the wall, where nobody can climb
+decided 61 16 FFA's ivy high on the wall, where nobody can climb
+decided 69 16 FFA's ivy high on the wall, where nobody can climb
+decided 58 22 FFA's ivy high on the wall, where nobody can climb
+decided 59 22 FFA's ivy high on the wall, where nobody can climb
+decided 60 22 FFA's ivy high on the wall, where nobody can climb
+decided 59 23 FFA's ivy high on the wall, where nobody can climb
+decided 60 23 FFA's ivy high on the wall, where nobody can climb
+decided 61 23 FFA's ivy high on the wall, where nobody can climb
+decided 58 24 FFA's ivy high on the wall, where nobody can climb
+decided 59 24 FFA's ivy high on the wall, where nobody can climb
+decided 60 24 FFA's ivy high on the wall, where nobody can climb
+decided 61 24 FFA's ivy high on the wall, where nobody can climb
+decided 58 25 FFA's ivy high on the wall, where nobody can climb
+decided 61 25 FFA's ivy high on the wall, where nobody can climb
+decided 59 31 FFA's ivy high on the wall, where nobody can climb
+decided 58 18 the door opens at the touch
+decided 61 18 the door opens at the touch
+decided 58 27 the door opens at the touch
+decided 61 27 the door opens at the touch
